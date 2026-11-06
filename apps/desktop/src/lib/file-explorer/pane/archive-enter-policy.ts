@@ -77,7 +77,7 @@ const BUNDLE_EXTENSIONS: readonly string[] = ['app', 'bundle', 'framework']
  *   the broader zip matcher would swallow it. `archive-enter-policy.test.ts` pins it.
  * - `zip`: true archives Cmdr can browse into, keyed off the backend's `isArchive`
  *   flag (its single source of truth — extension-only, never a directory) so the
- *   two stay in lockstep and future formats (tar/7z) join automatically. Default
+ *   two stay in lockstep and future formats (tar/7z/rar) join automatically. Default
  *   Ask (browse or open is a genuine per-file choice).
  * - `bundle`: macOS application/framework bundles. Directories, so browsing already
  *   works; Open launches them via LaunchServices. Default Ask.

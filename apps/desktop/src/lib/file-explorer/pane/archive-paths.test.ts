@@ -129,8 +129,8 @@ describe('archive suffix table ↔ the backend`s `format_for_name`', () => {
   })
 })
 
-describe('pathInsideArchive — tar family and 7z', () => {
-  it('recognizes the compressed-tar suffixes and 7z', () => {
+describe('pathInsideArchive — tar family, 7z, and rar', () => {
+  it('recognizes the compressed-tar suffixes, 7z, and rar', () => {
     for (const name of [
       'a.tar',
       'a.tar.gz',
@@ -141,6 +141,7 @@ describe('pathInsideArchive — tar family and 7z', () => {
       'a.tbz2',
       'a.tar.zst',
       'a.7z',
+      'a.rar',
     ]) {
       expect(pathInsideArchive(`/dir/${name}/inner`), name).toBe(true)
     }

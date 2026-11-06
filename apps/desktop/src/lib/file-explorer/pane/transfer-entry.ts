@@ -82,7 +82,7 @@ export function checkTransferDestinationGuard(
   if (!destCaps.canWrite && destCaps.kind === 'search-results') {
     return { ok: false, toast: { message: searchResultsNotAFolderToast(), level: 'warn' } }
   }
-  // A read-only archive (tar / 7z) can't accept a paste/move-in: browse + extract
+  // A read-only archive (tar / 7z / rar) can't accept a paste/move-in: browse + extract
   // only. Refuse up front rather than routing to the archive-edit flow that the
   // backend would reject. A writable zip has `canWrite: true` and falls through.
   if (!destCaps.canWrite && destCaps.kind === 'archive') {

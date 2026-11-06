@@ -244,7 +244,7 @@ fn display_name(name: Option<&std::ffi::OsStr>, fallback: &Path) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum OpenWithCopySource {
-    /// An entry inside a zip, tar, or 7z Cmdr browses like a folder.
+    /// An entry inside a zip, tar, 7z, or rar Cmdr browses like a folder.
     Archive,
     /// A blob in one of a repo's virtual `.git` history trees.
     RepoHistory,

@@ -13,7 +13,7 @@
 //!   make and model, lens, exposure, orientation, GPS) when the container carries one
 //!   (`exif.rs`), and a pointer to `image_facts` for what's IN the picture. Image BYTES
 //!   never cross (the DTO is text-only).
-//! - **archive**: the immediate children of a `.zip` / tar / 7z, or of a directory inside
+//! - **archive**: the immediate children of a `.zip` / tar / 7z / rar, or of a directory inside
 //!   one, listed through the same volume routing the pane browses with; a FILE inside an
 //!   archive is extracted to the viewer's bounded temp and read as its own kind
 //!   (`archive.rs`).

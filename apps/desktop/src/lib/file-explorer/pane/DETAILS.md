@@ -570,7 +570,7 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
 
 - **Transfer / delete** (`file-operation-commands.ts`): source routing (snapshot builder) off `!hasBackendListing`.
   `readOnlyRefusal` turns rename / mkdir / mkfile / delete away up front on a read-only routed pane, worded per kind
-  (`fileExplorer.readOnly.archive*` for tar/7z, `fileExplorer.readOnly.gitPortal*` for a snapshot). The destination
+  (`fileExplorer.readOnly.archive*` for tar/7z/rar, `fileExplorer.readOnly.gitPortal*` for a snapshot). The destination
   guards (search-results dest-paste block off `!canWrite` scoped to the `search-results` kind so the toast wording stays
   correct; the same two routed alerts; the `mountIsReadOnly` alert per-`VolumeInfo`) live in `transfer-entry.ts`'s
   `checkTransferDestinationGuard` so F5/F6, drag-and-drop, AND paste run the identical chain — see
@@ -1787,10 +1787,11 @@ routing happens backend-side in `VolumeManager::resolve(volume_id, path)`.
 
 - **`capabilitiesForPane(volumeId, path)`** returns the `archive` capability row when the path crosses an archive, else
   defers to `capabilitiesFor(volumeId)`. The pane's `caps` uses it (`capabilitiesForPane(volumeId, currentPath)`), so
-  `hasBackendListing` / `hasParentRow` / `syncsToMcp` / `canWrite` are all true for a zip; a tar, 7z, or OOXML boundary
-  gets the read-only variant (`canWrite: false`, `canBeSource: true` so extract-out still works). ⌘C/⌘X are refused
-  separately and route to F5/F6, since archive-inner paths aren't OS-resolvable URLs. ❌ The archive branch never folds
-  in the PARENT drive's published capabilities: they answer for the drive, and the pane is inside a file on it.
+  `hasBackendListing` / `hasParentRow` / `syncsToMcp` / `canWrite` are all true for a zip; a tar, 7z, rar, or OOXML
+  boundary gets the read-only variant (`canWrite: false`, `canBeSource: true` so extract-out still works). ⌘C/⌘X are
+  refused separately and route to F5/F6, since archive-inner paths aren't OS-resolvable URLs. ❌ The archive branch
+  never folds in the PARENT drive's published capabilities: they answer for the drive, and the pane is inside a file on
+  it.
 - **A DOCUMENT container (`.docx` / `.xlsx` / `.pptx` / `.jar` / `.apk`) browses but is never writable**, and two suffix
   tables express that here: `SUPPORTED_ARCHIVE_SUFFIXES` (browsable, mirrors the backend's `format_for_name` — a test
   parses the Rust table and asserts set equality) and `WRITABLE_ARCHIVE_SUFFIXES`, which is `['.zip']` and ❌ must stay
@@ -1892,7 +1893,7 @@ open in the default app, or ask. The decision is a pure function; the UI is a sm
 - **`archive-enter-policy.ts` is the pure resolver**:
   `resolveEnterPolicy(entry, behavior) -> 'browse' | 'open' | 'ask' | null`. `null` means the entry is an ordinary
   file/folder (the caller does its normal open/browse). Zip archives default Ask (matched off `entry.isArchive`, so
-  tar/7z join automatically when the backend flags them); bundles default Ask (matched by directory extension);
+  tar/7z/rar join automatically when the backend flags them); bundles default Ask (matched by directory extension);
   Office/app packages (`.docx`/`.xlsx`/`.pptx`/`.jar`/`.apk`) default Open. The actions come in as a per-format map;
   `enterBehaviorFromSettings(getSetting)` builds it by walking the format list, so the resolver stays a pure leaf and a
   new format is read for free.

@@ -113,9 +113,9 @@ Writing them:
 - `apps/desktop/`: `src/` (Svelte frontend), `src-tauri/` (Rust backend), `test/` (Vitest, Playwright, Linux Docker E2E,
   SMB fixtures), `scripts/`. The other three apps are above.
 - `crates/`: `cmdr-fs` (filesystem vocabulary + host primitives), `cmdr-index` (file, media, and folder-importance
-  indexes), `cmdr-archive` (zip/tar/7z; the model a new backend crate copies), `cmdr-smb` (SMB and its protocol layer),
-  `cmdr-adb` (Android over ADB), `cmdr-mtp` (USB phones), `cmdr-git` (repos, the `.git` portal), `cmdr-restic` (restic
-  backups), `cmdr-http` (proxy routing), `cmdr-listing` (pane listings), `cmdr-collation` (file-name order),
+  indexes), `cmdr-archive` (zip/tar/7z/rar; the model a new backend crate copies), `cmdr-smb` (SMB and its protocol
+  layer), `cmdr-adb` (Android over ADB), `cmdr-mtp` (USB phones), `cmdr-git` (repos, the `.git` portal), `cmdr-restic`
+  (restic backups), `cmdr-http` (proxy routing), `cmdr-listing` (pane listings), `cmdr-collation` (file-name order),
   `cmdr-local` (the local disk), `cmdr-media-meta` (EXIF, video dates, and media tags), `cmdr-operation-log` (the
   mutation journal and rollback planner), `cmdr-operations` (the write engine), `cmdr-update-trust` (the updater's trust
   check) carry no `tauri`, enforced by `index-crate-isolation`; plus two dev CLIs and a vendored `fsevent-stream` fork.

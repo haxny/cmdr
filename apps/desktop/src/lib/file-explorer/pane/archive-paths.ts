@@ -25,6 +25,7 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.tar',
   '.zip',
   '.7z',
+  '.rar',
   // Zip containers that are a DOCUMENT or an app package rather than an archive
   // the user assembled. Browsable, never writable — see below.
   '.docx',
@@ -35,12 +36,12 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
 ]
 
 /**
- * The WRITABLE archive suffixes: only zip. tar and 7z are browse + extract only,
+ * The WRITABLE archive suffixes: only zip. tar, 7z, and rar are browse + extract only,
  * so a pane inside one gets the read-only archive capability. Mirrors the backend
  * write chokepoint (`archive_edit::ensure_zip_writable`).
  *
  * A DOCUMENT container (`.docx`, `.jar`, …) is absent for a stronger reason than
- * tar and 7z are: those simply have no mutator, while a `.docx` IS a zip and the
+ * tar, 7z, and rar are: those simply have no mutator, while a `.docx` IS a zip and the
  * mutator would happily rewrite one. Letting a user rename or delete parts while
  * wandering inside a Word file hands them a corrupt document, so the backend
  * refuses it by TYPE (`ArchiveFormat::Ooxml` never satisfies `ensure_zip_writable`)
@@ -62,7 +63,7 @@ export function hasSupportedArchiveExtension(name: string): boolean {
   return SUPPORTED_ARCHIVE_SUFFIXES.some((s) => nameHasSuffix(name, s))
 }
 
-/** True if `name` is a WRITABLE archive (zip) — tar/7z return false. */
+/** True if `name` is a WRITABLE archive (zip) — tar/7z/rar return false. */
 export function isWritableArchiveName(name: string): boolean {
   return WRITABLE_ARCHIVE_SUFFIXES.some((s) => nameHasSuffix(name, s))
 }

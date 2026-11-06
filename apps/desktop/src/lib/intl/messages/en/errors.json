@@ -3206,13 +3206,13 @@
   },
   "errors.mutation.archiveNotEditable": "Cmdr can’t open this archive for editing right now.",
   "@errors.mutation.archiveNotEditable": {
-    "description": "Shown when a rename or create targets something inside a zip file that Cmdr can't open for writing. \"Archive\" means a zip/tar/7z file. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "description": "Shown when a rename or create targets something inside a zip file that Cmdr can't open for writing. \"Archive\" means a zip/tar/7z/rar file. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
   "errors.mutation.archiveReadOnly": "Only zip archives can be changed, and this one is read-only.",
   "@errors.mutation.archiveReadOnly": {
-    "description": "Shown when the target is inside a tar or 7z archive, which Cmdr can browse and extract but not modify. \"zip\" is a file format name; keep it. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "description": "Shown when the target is inside a tar, 7z, or rar archive, which Cmdr can browse and extract but not modify. \"zip\" is a file format name; keep it. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
@@ -3422,7 +3422,7 @@
   },
   "errors.volume.needsPassword": "This archive is password-protected.",
   "@errors.volume.needsPassword": {
-    "description": "Shown when reading from an encrypted zip or 7z needs a password Cmdr doesn't have yet. \"Archive\" means a zip/tar/7z file. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "description": "Shown when reading from an encrypted zip or 7z needs a password Cmdr doesn't have yet. \"Archive\" means a zip/tar/7z/rar file. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
@@ -3818,7 +3818,7 @@
   },
   "errors.write.readOnlyDevice.source.title": "Read-only source",
   "@errors.write.readOnlyDevice.source.title": {
-    "description": "Title of the copy/move error dialog when the SOURCE is read-only, so a move out of it can't happen (a file inside a repo's virtual `.git` history, or inside a tar/7z archive). Plain text.",
+    "description": "Title of the copy/move error dialog when the SOURCE is read-only, so a move out of it can't happen (a file inside a repo's virtual `.git` history, or inside a tar/7z/rar archive). Plain text.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },

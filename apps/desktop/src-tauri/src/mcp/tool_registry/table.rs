@@ -472,7 +472,7 @@ mcp_tools! {
     // PRIVACY: the windows egress to the agent's provider under the cloud AI consent gate;
     // see `agent/tools/read/inspect/`.
     "inspect_file" => {
-        desc: "Look inside files: metadata, the format the bytes really are, and per kind the content: a line window of text (any encoding), PDF text by page, an archive's entries (a zip, tar, or 7z, or a path inside one), or an image's dimensions and camera data (then image_facts for what's in it). find searches text files and PDFs. Up to 200 paths; every cut is reported.",
+        desc: "Look inside files: metadata, the format the bytes really are, and per kind the content: a line window of text (any encoding), PDF text by page, an archive's entries (a zip, tar, 7z, or rar, or a path inside one), or an image's dimensions and camera data (then image_facts for what's in it). find searches text files and PDFs. Up to 200 paths; every cut is reported.",
         schema: crate::agent::tools::read::inspect::inspect_file_schema(),
         consumers: &[Consumer::Agent],
         access: Access::Read,

@@ -1235,11 +1235,11 @@
   },
   "fileExplorer.readOnly.archiveTitle": "Read-only archive",
   "@fileExplorer.readOnly.archiveTitle": {
-    "description": "Alert dialog title shown when the user tries a write action (rename, create, paste) inside a read-only archive (a tar or 7z file). \"archive\" = a compressed file Cmdr browses like a folder."
+    "description": "Alert dialog title shown when the user tries a write action (rename, create, paste) inside a read-only archive (a tar, 7z, or rar file). \"archive\" = a compressed file Cmdr browses like a folder."
   },
-  "fileExplorer.readOnly.archiveMessage": "Cmdr browses and extracts tar and 7z archives, but only zip archives can be edited.",
+  "fileExplorer.readOnly.archiveMessage": "Cmdr browses and extracts tar, 7z, and rar archives, but only zip archives can be edited.",
   "@fileExplorer.readOnly.archiveMessage": {
-    "description": "Alert body when the user tries to modify the contents of a read-only archive. Explains that tar and 7z archives are browse + extract only, while zip archives can be edited. \"Cmdr\" is the app name; do NOT translate. \"tar\", \"7z\", and \"zip\" are archive file formats."
+    "description": "Alert body when the user tries to modify the contents of a read-only archive. Explains that tar, 7z, and rar archives are browse + extract only, while zip archives can be edited. \"Cmdr\" is the app name; do NOT translate. \"tar\", \"7z\", \"rar\", and \"zip\" are archive file formats."
   },
   "fileExplorer.readOnly.deviceTitle": "Read-only device",
   "@fileExplorer.readOnly.deviceTitle": {
@@ -1434,7 +1434,7 @@
   },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Couldn’t get {fileName} out of its archive to open it in {appName}. The archive may be damaged or use a format Cmdr can’t read.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
-    "description": "Toast shown after the user right-clicked a file inside an archive (a zip, tar, or 7z Cmdr browses like a folder), picked an app under \"Open with\", and nothing opened, because Cmdr couldn’t read that file out of the archive: the archive is corrupt or uses a compression method Cmdr doesn’t support. \"Archive\" means the zip/tar/7z file. Never use the words \"error\" or \"failed\".",
+    "description": "Toast shown after the user right-clicked a file inside an archive (a zip, tar, 7z, or rar Cmdr browses like a folder), picked an app under \"Open with\", and nothing opened, because Cmdr couldn’t read that file out of the archive: the archive is corrupt or uses a compression method Cmdr doesn’t support. \"Archive\" means the zip/tar/7z/rar file. Never use the words \"error\" or \"failed\".",
     "placeholders": {
       "fileName": "the file’s name, e.g. report.pdf. Never translate it",
       "appName": "the app the user picked, e.g. Preview. Never translate it"
@@ -1450,7 +1450,7 @@
   },
   "fileExplorer.openWith.readOnlyCopy": "{count, plural, one {{appName} opened a read-only copy of {fileName}. Changes you save there won’t go back to the original.} other {{appName} opened read-only copies of {countText} files. Changes you save there won’t go back to the originals.}}",
   "@fileExplorer.openWith.readOnlyCopy": {
-    "description": "Info toast shown right after the user right-clicked a file inside an archive (a zip, tar, or 7z Cmdr browses like a folder) or inside a Git repository’s history (read-only folders inside its `.git` folder), picked an app under \"Open with\", and the app opened. Such a file has no file of its own on disk, so Cmdr gave the app a temporary read-only copy instead. The point is to warn that edits saved in the app stay in that copy and never reach the file inside the archive or the repository. Keep \"the original\" generic: it can be an archive entry or a file in a repo’s history. Cmdr keeps any changed copy in the Trash, but the toast needn’t say so.",
+    "description": "Info toast shown right after the user right-clicked a file inside an archive (a zip, tar, 7z, or rar Cmdr browses like a folder) or inside a Git repository’s history (read-only folders inside its `.git` folder), picked an app under \"Open with\", and the app opened. Such a file has no file of its own on disk, so Cmdr gave the app a temporary read-only copy instead. The point is to warn that edits saved in the app stay in that copy and never reach the file inside the archive or the repository. Keep \"the original\" generic: it can be an archive entry or a file in a repo’s history. Cmdr keeps any changed copy in the Trash, but the toast needn’t say so.",
     "placeholders": {
       "appName": "the app the user picked, e.g. Preview or TextEdit. Never translate it",
       "fileName": "the first copied file’s name, e.g. report.pdf. Never translate it",

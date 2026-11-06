@@ -117,7 +117,7 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
     // `volumeId` is the writable parent drive, so the PATH decides, and the
     // routed branches of `capabilitiesForPane` ignore fsType/category, so passing
     // only the id + path is enough.
-    // - A read-only archive (tar / 7z) is browse + extract only. A writable zip
+    // - A read-only archive (tar / 7z / rar) is browse + extract only. A writable zip
     //   has `canWrite` on and falls through to the managed archive-edit flow.
     // - A git-portal pane is a snapshot of history with no directory behind it,
     //   so it's read-only whatever the drive under it says. A restic pane is a

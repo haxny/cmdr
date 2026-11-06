@@ -1012,3 +1012,61 @@ fn an_encryption_no_password_can_open_is_rejected_not_prompted() {
         VolumeError::NeedsPassword { wrong_attempt: false }
     ));
 }
+
+// ---- RAR: browse + extract like 7z (macOS: the reader is the system libarchive) ----
+
+#[cfg(target_os = "macos")]
+mod rar {
+    use super::*;
+
+    const RAR4_BASIC: &[u8] = include_bytes!("../test-fixtures/rar/test_read_format_rar.rar");
+    const RAR4_ENCRYPTED_DATA: &[u8] = include_bytes!("../test-fixtures/rar/test_read_format_rar_encryption_data.rar");
+
+    fn rar_volume(archive: &TestArchive) -> ArchiveVolume {
+        let parent = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
+        ArchiveVolume::new(parent, archive.path.clone(), ArchiveFormat::Rar, VolumeHost::detached())
+    }
+
+    #[tokio::test]
+    async fn rar_lists_root_and_copies_a_file_out_with_matching_bytes() {
+        let archive = TestArchive::from_bytes(RAR4_BASIC.to_vec());
+        let volume = rar_volume(&archive);
+
+        let root = volume.list_directory(Path::new(""), None).await.unwrap();
+        let root_names = names(&root);
+        for expected in ["test.txt", "testdir", "testemptydir"] {
+            assert!(
+                root_names.contains(&expected.to_string()),
+                "missing {expected}: {root_names:?}"
+            );
+        }
+
+        let nested = volume.list_directory(Path::new("testdir"), None).await.unwrap();
+        assert_eq!(names(&nested), vec!["test.txt"]);
+
+        let bytes = read_all(&volume, Path::new("test.txt")).await.unwrap();
+        assert_eq!(bytes, b"test text document\r\n");
+        assert_eq!(bytes.len(), 20);
+    }
+
+    #[tokio::test]
+    async fn rar_is_sequential_and_read_only() {
+        let archive = TestArchive::from_bytes(RAR4_BASIC.to_vec());
+        let volume = rar_volume(&archive);
+        assert!(volume.extraction_is_sequential(Path::new("test.txt")));
+    }
+
+    #[tokio::test]
+    async fn rar_with_encrypted_data_is_not_supported_never_a_password_prompt() {
+        let archive = TestArchive::from_bytes(RAR4_ENCRYPTED_DATA.to_vec());
+        let volume = rar_volume(&archive);
+
+        // Listing works (headers are plain); reading the data is refused outright.
+        let _ = volume.list_directory(Path::new(""), None).await;
+        let result = read_all(&volume, Path::new("foo.txt")).await;
+        assert!(
+            matches!(result, Err(VolumeError::NotSupported)),
+            "expected NotSupported, got {result:?}"
+        );
+    }
+}

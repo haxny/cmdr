@@ -479,9 +479,9 @@ two dev CLIs and the vendored fork are ordinary members.
 - `crates/cmdr-update-trust/`: what makes a macOS update archive a Cmdr release (the installer's extraction plus Cmdr's
   Developer ID code signature), shared by the updater and the release gate binary `cmdr-vet-update`. See
   `crates/cmdr-update-trust/CLAUDE.md`
-- `crates/cmdr-archive/`: the archive backend — a `Volume` over a zip / tar / 7z file that physically lives on another
-  volume. Browse + extract for every format, plus temp+rename WRITES for zip, over a decoupled `Volume`-free reading
-  core (central-directory parse, synthetic tree, streaming decompress, Zip Slip defense) and the shared boundary
+- `crates/cmdr-archive/`: the archive backend — a `Volume` over a zip / tar / 7z / rar file that physically lives on
+  another volume. Browse + extract for every format, plus temp+rename WRITES for zip, over a decoupled `Volume`-free
+  reading core (central-directory parse, synthetic tree, streaming decompress, Zip Slip defense) and the shared boundary
   detector its host routes with. The first backend in its own crate, so it's the worked example for the next one. See
   `crates/cmdr-archive/CLAUDE.md`
 - `crates/cmdr-sftp/`: everything Cmdr says to an SFTP server. `SftpVolume` over one SSH connection with one SFTP

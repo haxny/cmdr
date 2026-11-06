@@ -114,7 +114,7 @@ tool-result JSON the model reads. Every tool maps 1:1 to a `ToolId` variant.
   the header `version` still answered. Images give `format` + dimensions, the camera's `exif` when the container carries a block (`dateTaken`,
   `cameraMake`, `cameraModel`, `lens`, `orientation { value, spoken }`, `exposureTime`, `fNumber`, `iso`,
   `focalLength`, and `gps { latitude, longitude }` in decimal degrees: a photo's coordinates are a home address, and
-  they egress on request), and point at `image_facts`; an archive (`.zip`, tar, 7z), or a directory inside
+  they egress on request), and point at `image_facts`; an archive (`.zip`, tar, 7z, rar), or a directory inside
   one, lists its immediate children (`format`, `inner`, up to 200 `entries` with `isDir`, `size` + `sizeHuman`,
   `modified` + `modifiedHuman`, `encrypted`, plus `total` / `returned` / `truncated` and `hasEncryptedEntries`), and a
   FILE inside an archive is read as its own kind through the viewer's bounded temp; empty and binary carry metadata

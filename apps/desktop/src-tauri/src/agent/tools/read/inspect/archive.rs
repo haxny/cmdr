@@ -1,4 +1,4 @@
-//! The archive kind: a `.zip` (or tar, 7z) named in `paths`, a directory inside one, or a
+//! The archive kind: a `.zip` (or tar, 7z, rar) named in `paths`, a directory inside one, or a
 //! file inside one, each answered the way the pane browses an archive.
 //!
 //! Detection and routing are the volume manager's (`VolumeManager::resolve`: the shared
