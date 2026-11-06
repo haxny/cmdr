@@ -13,15 +13,18 @@
      *      Advanced (their single home); this page holds only its own settings,
      *      never a mirror.
      *   3. **Text editor** — which app F4 opens files in (`TextEditorSelect`).
-     *   4. **Terminal** — which app "Open terminal here" launches
+     *   4. **Open rules** — which app each file type opens in (`OpenRulesCard`,
+     *      `behavior.fileAssociations`), whatever macOS has as its default. It owns
+     *      its card frame and gates itself on search, like `RevealHandlerCard`.
+     *   5. **Terminal** — which app "Open terminal here" launches
      *      (`TerminalAppSelect`). Both rows read their options off this Mac, so
      *      neither is `SettingSelect`, and both cards render on macOS only: their
      *      settings carry `macOSOnly`, so search agrees.
-     *   5. **Show in Finder** — `RevealHandlerCard`, whose switch is backed by a
+     *   6. **Show in Finder** — `RevealHandlerCard`, whose switch is backed by a
      *      macOS preference rather than the registry, so it owns its own card
      *      and gates it on search itself (`RevealHandlerCard.rows.ts`). Its own
      *      doc comment says why.
-     *   6. **Operation log** — the recording switch (`operationLog.enabled`) and
+     *   7. **Operation log** — the recording switch (`operationLog.enabled`) and
      *      the retention limits (`operationLog.maxAge` / `operationLog.maxSize`)
      *      for the file-operation history and undo log.
      *
@@ -38,6 +41,7 @@
     import SettingSelect from '../components/SettingSelect.svelte'
     import TextEditorSelect from './TextEditorSelect.svelte'
     import TerminalAppSelect from './TerminalAppSelect.svelte'
+    import OpenRulesCard from './OpenRulesCard.svelte'
     import RevealHandlerCard from './RevealHandlerCard.svelte'
     import SectionCard from '#lib/ui/SectionCard.svelte'
     import { getSettingDefinition } from '#lib/settings/index.js'
@@ -164,6 +168,10 @@
             {/if}
         </SectionCard>
     {/if}
+
+    <!-- Owns its card frame: its rows are the entries of one map setting, and it's
+         findable through a searchable row rather than a registry row. -->
+    <OpenRulesCard {searchQuery} />
 
     {#if onMacOS && anyVisible(shouldShow, 'behavior.openTerminalHereApp')}
         <SectionCard label={tString('settings.navigationAndFileOps.card.terminal')}>

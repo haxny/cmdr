@@ -555,6 +555,7 @@ describe('NavigationAndFileOpsSection a11y', () => {
     if (key === 'fileOperations.allowFileExtensionChanges') return 'ask'
     if (key === 'behavior.doubleClickPaneNavigatesToParent') return true
     if (key === 'behavior.textEditorApp') return 'system'
+    if (key === 'behavior.fileAssociations') return { pdf: 'com.apple.Preview' }
     if (key === 'behavior.openTerminalHereApp') return 'com.apple.Terminal'
     return undefined
   })

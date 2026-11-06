@@ -38,6 +38,11 @@ sections compose).
   **`TextEditorSelect.svelte`** + **`text-editor-options.ts`**: the "Edit files in" control.
   **`TerminalAppSelect.svelte`** + **`terminal-app-options.ts`**: the "Open terminal here uses" control. See § "Rows
   that pick an app" below.
+- **`OpenRulesCard.svelte`** + **`open-rules-options.ts`** + **`OpenRulesCard.rows.ts`**: the "Open rules" card on that
+  page: one row per `behavior.fileAssociations` entry (file type, app menu, Remove) and an Add row. It owns its card
+  frame and gates itself on the `SearchableRow`, because the setting is one hidden map. Each row's app menu is
+  `AppChoiceSelect` in its CONTROLLED mode (`choice` + `onChoose`, no `settingId`) and lists only the stored app plus
+  "Choose an app…": no per-type candidate list, so no backend command. Every write builds a new object.
 - **`RevealHandlerCard.svelte`**: the fifth card on that page, "Show in Finder": one switch deciding whether another
   app's reveal lands in a Cmdr pane. It's the only OS-BACKED row in Settings, so it owns its card frame rather than
   taking one from the section (only it can tell whether there's anything to render), carries no registry entry, and
@@ -580,7 +585,9 @@ Two rows choose an app off this Mac: "Edit files in" (`TextEditorSelect.svelte`)
 (`TerminalAppSelect.svelte`). Both are thin wrappers over `AppChoiceSelect.svelte`, which owns the `Select`, the
 "Checking…" state, the picker, and the refresh after every write. Each wrapper hands it the list call, its own
 `*-options.ts` builders (the rows and the selected value), its strings, and optionally a `resolvePick` step.
-`app-choice-options.ts` holds the row shape and the `CHOOSE_APP_VALUE` sentinel both rows share.
+`app-choice-options.ts` holds the row shape and the `CHOOSE_APP_VALUE` sentinel both rows share. A third user, the Open
+rules card, runs the shell without a `settingId`: it passes `choice` and `onChoose` instead and the parent owns the
+value (the shell re-asks whenever `choice` changes).
 
 **Why it isn't `SettingSelect`.** Those options are registry constants. These are whatever is on this Mac at this
 moment, so the shell asks the backend on mount and again after every write of its setting. Each query is a few

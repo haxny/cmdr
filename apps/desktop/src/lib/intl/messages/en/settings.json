@@ -2440,6 +2440,72 @@
     "description": "Heading of the Text editor card in Settings > Behavior > Navigation & file ops, directly above the Terminal card. It holds the setting for which app F4 (edit) opens files in. Generic here: a text editor app in general, NOT Apple's app called TextEdit. macOS only.",
     "screenshot": "settings-behavior-navigation-and-file-ops.png"
   },
+  "settings.navigationAndFileOps.card.openRules": "Open rules",
+  "@settings.navigationAndFileOps.card.openRules": {
+    "description": "Heading of the Open rules card in Settings > Behavior > Navigation & file ops, after the Text editor card. The card lists rules that pin one app to one file type, so a file type always opens in that app whatever macOS has as the default. Also named in a message that points users here, so keep the wording the same as the toast that says \"Settings › Open rules\". macOS only.",
+    "screenshot": "settings-behavior-navigation-and-file-ops.png"
+  },
+  "settings.openRules.label": "Open rules",
+  "@settings.openRules.label": {
+    "description": "Search label for the Open rules card in Settings. Same words as the card heading (settings.navigationAndFileOps.card.openRules). Used as the accessible name of the list of rules."
+  },
+  "settings.openRules.keywords": "default app, file association, open with, always open in, file type, extension, pdf, preview",
+  "@settings.openRules.keywords": {
+    "description": "Search keywords for the Open rules card in Settings > Behavior > Navigation & file ops. What it does: pins an app to a file type so Cmdr always opens that type in the chosen app. Never shown. Search already matches the label, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.openRules.help": "Cmdr opens these file types in the app you pick here, whatever macOS has as the default.",
+  "@settings.openRules.help": {
+    "description": "Help line at the top of the Open rules card in Settings. \"Cmdr\" is the product name and \"macOS\" the system name; keep both. \"The default\" is the app macOS would normally open the file in.",
+    "screenshot": "settings-behavior-navigation-and-file-ops.png"
+  },
+  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "@settings.openRules.empty": {
+    "description": "Shown in the Open rules card in Settings while the list of rules is empty. \"Below\" points at the Add row under it."
+  },
+  "settings.openRules.appFor": "App for .{extension} files",
+  "@settings.openRules.appFor": {
+    "description": "Accessible name (screen reader only) of the app dropdown on one rule row in the Open rules card. {extension} is a file extension without the dot, like pdf or tar.gz; the dot before it stays in the text, so the result reads \"App for .pdf files\"."
+  },
+  "settings.openRules.remove": "Remove",
+  "@settings.openRules.remove": {
+    "description": "Visible label of the button that deletes one rule in the Open rules card. The file type stops being pinned to an app; the files are not touched."
+  },
+  "settings.openRules.removeFor": "Remove the rule for .{extension}",
+  "@settings.openRules.removeFor": {
+    "description": "Accessible name (screen reader only) of the Remove button on one rule row in the Open rules card. {extension} is a file extension without the dot, like pdf or tar.gz. Must start with the same word as the visible label settings.openRules.remove."
+  },
+  "settings.openRules.extensionLabel": "File type",
+  "@settings.openRules.extensionLabel": {
+    "description": "Accessible name of the text field in the Add row of the Open rules card, where the user types a file extension such as pdf or tar.gz."
+  },
+  "settings.openRules.extensionPlaceholder": "pdf",
+  "@settings.openRules.extensionPlaceholder": {
+    "description": "Example text shown inside the empty file-type field of the Open rules card: a file extension without the dot. File extensions are the same in every language; usually keep it as is."
+  },
+  "settings.openRules.newAppLabel": "App for the new rule",
+  "@settings.openRules.newAppLabel": {
+    "description": "Accessible name of the app dropdown in the Add row of the Open rules card, where the user picks the app for a rule they are about to add."
+  },
+  "settings.openRules.chooseApp": "Choose an app…",
+  "@settings.openRules.chooseApp": {
+    "description": "Placeholder and last row of the app dropdowns in the Open rules card in Settings. Picking it opens the macOS file picker so the user can point at any app on their Mac. The trailing … (U+2026) means \"this opens a dialog\"; keep it. Translate it identically to settings.behavior.textEditorApp.chooseApp."
+  },
+  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
+  "@settings.openRules.chooseAppTitle": {
+    "description": "Title of the macOS file-picker window that opens after picking \"Choose an app…\" in the Open rules card. The picker shows /Applications and only lets an app be selected. Imperative, addressed to the user."
+  },
+  "settings.openRules.add": "Add",
+  "@settings.openRules.add": {
+    "description": "Visible label of the button in the Open rules card that saves the file type and app the user entered as a rule. If the file type already has a rule, the new app replaces it."
+  },
+  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
+  "@settings.openRules.hintExtension": {
+    "description": "Hint shown under the Add row of the Open rules card when the file type the user typed can't be used (empty, or it contains a space or a slash). pdf and tar.gz are example file extensions; keep them as is."
+  },
+  "settings.openRules.hintApp": "Choose an app for this file type first.",
+  "@settings.openRules.hintApp": {
+    "description": "Hint shown under the Add row of the Open rules card when the user pressed Add before picking an app."
+  },
   "settings.navigationAndFileOps.card.terminal": "Terminal",
   "@settings.navigationAndFileOps.card.terminal": {
     "description": "Heading of the Terminal card in Settings > Behavior > Navigation & file ops. It holds the setting for which terminal app the \"Open terminal here\" action launches. Generic here: a terminal (command-line) app in general, NOT Apple's app called Terminal.",
