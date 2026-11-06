@@ -19,7 +19,7 @@
  * no longer available".
  */
 
-import { openFile } from '#lib/tauri-commands/index.js'
+import { openFile, openFileWithApp } from '#lib/tauri-commands/index.js'
 import type { FileEntry } from '../types'
 import type { Location } from '#lib/tauri-commands/index.js'
 import { getSetting } from '#lib/settings/index.js'
@@ -30,6 +30,17 @@ import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
 import { resolveLocationOrToast } from '../navigation/navigate-and-select'
 import type { LoadDirectoryArgs } from './types'
 import { announceOpening } from './opening-toast'
+import { ruleFor } from './open-rules'
+import { addToast } from '#lib/ui/toast/index.js'
+import { tString } from '#lib/intl/messages.svelte.js'
+
+/** Extensions whose "pinned app is gone" toast already showed this session. */
+const missingAppToastShown = new Set<string>()
+
+function openRulesNow(): Readonly<Record<string, string>> {
+  const rules: unknown = getSetting('behavior.fileAssociations')
+  return typeof rules === 'object' && rules !== null ? (rules as Record<string, string>) : {}
+}
 
 export interface EntryActivationDeps {
   getCurrentPath: () => string
@@ -76,15 +87,38 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     await deps.loadDirectory({ path: entry.path, selectName: currentFolderName })
   }
 
+  function tellPinnedAppIsGone(entry: FileEntry, extension: string, appName: string): void {
+    if (missingAppToastShown.has(extension)) return
+    missingAppToastShown.add(extension)
+    addToast(tString('fileExplorer.openRules.appMissing', { appName, fileName: entry.name }), {
+      id: `open-rule-app-missing-${extension}`,
+      dismissal: 'transient',
+      timeoutMs: 8000,
+    })
+  }
+
   /**
-   * Hand an entry to its default app via LaunchServices: a `.zip` opens in the OS
-   * archive tool, a `.app`/`.bundle` launches, any other file opens normally.
+   * Hand an entry to its app: the one pinned by an open rule for its extension
+   * (read live, so a change applies at once), else the default via LaunchServices:
+   * a `.zip` opens in the OS archive tool, a `.app`/`.bundle` launches, any other
+   * file opens normally. A rule wins over LaunchServices; if nothing launched for
+   * it, fall back to the plain open so Enter is never a silent no-op.
    */
   async function openEntryExternally(entry: FileEntry): Promise<void> {
     // Side by side with the launch, never in front of it: the toast is the
     // feedback a slow share otherwise lacks.
     void announceOpening(entry)
     try {
+      const rule = entry.isDirectory ? null : ruleFor(entry.name, openRulesNow())
+      if (rule) {
+        const outcome = await openFileWithApp(entry.path, rule.appChoice)
+        if (outcome === 'notOpened') {
+          await openFile(entry.path)
+        } else if (typeof outcome === 'object') {
+          tellPinnedAppIsGone(entry, rule.extension, outcome.appMissingOpenedDefault.appLabel)
+        }
+        return
+      }
       await openFile(entry.path)
     } catch {
       // Silently fail - file open errors are expected sometimes

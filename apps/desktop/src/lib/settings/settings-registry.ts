@@ -209,7 +209,20 @@ export function validateSettingValue(id: string, value: unknown): void {
         throw new SettingValidationError(id, `Expected an array of strings, got ${typeof value}`)
       }
       break
+
+    case 'string-map':
+      validateStringMap(id, value)
+      break
   }
+}
+
+function validateStringMap(id: string, value: unknown): void {
+  const isMap =
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => typeof v === 'string')
+  if (!isMap) throw new SettingValidationError(id, 'Expected an object with string values')
 }
 
 function validateNumberConstraints(id: string, value: number, def: SettingDefinition): void {

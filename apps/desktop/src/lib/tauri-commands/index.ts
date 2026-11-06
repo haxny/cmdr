@@ -147,6 +147,7 @@ export {
   cloudRemoveDownload,
   googleDriveLinks,
   copyShareLink,
+  openFileWithApp,
 } from './file-actions'
 export type {
   DriveItemLinks,

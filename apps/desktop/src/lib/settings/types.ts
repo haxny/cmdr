@@ -11,7 +11,7 @@ import type { SyncSettingsValues } from './sync-settings-values'
 // Core Types
 // ============================================================================
 
-export type SettingType = 'boolean' | 'number' | 'string' | 'enum' | 'duration' | 'string-array'
+export type SettingType = 'boolean' | 'number' | 'string' | 'enum' | 'duration' | 'string-array' | 'string-map'
 
 export type DurationUnit = 'ms' | 's' | 'min' | 'h' | 'd'
 
@@ -483,6 +483,8 @@ export interface SettingsValues extends SyncSettingsValues {
   // an app…" pick. Rust's `parse_choice` tells the three apart.
   'behavior.textEditorApp': string
   'behavior.textEditorHintSeen': boolean
+  // Open rules: extension (no dot, lowercase) to app choice (bundle id or `.app` path).
+  'behavior.fileAssociations': Record<string, string>
 
   // Open terminal here: a known terminal's bundle id, or an absolute `.app` path
   // for a "Choose an app…" pick. Rust's `parse_choice` tells the two apart.

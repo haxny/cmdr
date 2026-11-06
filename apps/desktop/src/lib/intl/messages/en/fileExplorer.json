@@ -461,6 +461,14 @@
       "fileName": "the file's name, for example notes or Safari.app (do not translate)"
     }
   },
+  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
+  "@fileExplorer.openRules.appMissing": {
+    "description": "Toast shown (once per file type per session) when the user pinned an app for a file type (an open rule) but that app was uninstalled or moved, so the file opened in the system default app instead. \"Settings › Open rules\" names the settings page where the rule can be changed; translate it the same way as that page's title.",
+    "placeholders": {
+      "appName": "the missing app's bundle id or file name without .app, for example com.example.pdfcraft or PDFCraft (do not translate)",
+      "fileName": "the file's name, for example report.pdf (do not translate)"
+    }
+  },
   "fileExplorer.functionKeyBar.terminalLabel": "Terminal",
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "description": "Button label on the function-key bar (macOS only) that opens the user's terminal app in the folder shown in the focused pane. Space is tight; keep it short.",

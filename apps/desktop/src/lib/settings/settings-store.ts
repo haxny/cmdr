@@ -405,12 +405,21 @@ function applyPolicyChange({ previous, next }: ManagedPolicyChange): void {
  * them too. If you add a setting whose shape neither branch settles, narrow the
  * comparison further rather than dropping the guard.
  */
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
 function isUnchanged(cached: unknown, value: unknown): boolean {
   if (cached === value) return true
   // Order-sensitive on purpose: these lists render in the order they're stored,
   // so a reorder is a real change.
   if (Array.isArray(cached) && Array.isArray(value)) {
     return cached.length === value.length && cached.every((entry, at) => entry === value[at])
+  }
+  // String maps (open rules) arrive fresh too; order doesn't matter for a map.
+  if (isPlainObject(cached) && isPlainObject(value)) {
+    const keys = Object.keys(cached)
+    return keys.length === Object.keys(value).length && keys.every((k) => cached[k] === value[k])
   }
   return false
 }

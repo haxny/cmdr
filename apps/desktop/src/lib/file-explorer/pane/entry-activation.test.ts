@@ -16,8 +16,9 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { toCanonical, type CanonicalPath } from '#lib/path/canonical.js'
 import type { FileEntry } from '../types'
 
-const { ipc, settings, policy, viewer, navigate, opening } = vi.hoisted<{
-  ipc: { openFile: Mock }
+const { ipc, settings, policy, viewer, navigate, opening, toast } = vi.hoisted<{
+  ipc: { openFile: Mock; openFileWithApp: Mock }
+  toast: { addToast: Mock }
   opening: { announceOpening: Mock }
   settings: { getSetting: Mock }
   policy: {
@@ -29,7 +30,8 @@ const { ipc, settings, policy, viewer, navigate, opening } = vi.hoisted<{
   viewer: { openFileViewer: Mock }
   navigate: { resolveLocationOrToast: Mock }
 }>(() => ({
-  ipc: { openFile: vi.fn() },
+  ipc: { openFile: vi.fn(), openFileWithApp: vi.fn() },
+  toast: { addToast: vi.fn() },
   opening: { announceOpening: vi.fn() },
   settings: { getSetting: vi.fn() },
   policy: {
@@ -46,7 +48,11 @@ const { ipc, settings, policy, viewer, navigate, opening } = vi.hoisted<{
   navigate: { resolveLocationOrToast: vi.fn() },
 }))
 
-vi.mock('#lib/tauri-commands/index.js', () => ({ openFile: ipc.openFile }))
+vi.mock('#lib/tauri-commands/index.js', () => ({ openFile: ipc.openFile, openFileWithApp: ipc.openFileWithApp }))
+vi.mock('#lib/ui/toast/index.js', () => ({ addToast: toast.addToast }))
+vi.mock('#lib/intl/messages.svelte.js', () => ({
+  tString: (key: string, params: Record<string, string>) => `${key} ${JSON.stringify(params)}`,
+}))
 vi.mock('#lib/settings/index.js', () => ({ getSetting: settings.getSetting }))
 vi.mock('./opening-toast', () => ({ announceOpening: opening.announceOpening }))
 vi.mock('./archive-enter-policy', () => ({
@@ -257,6 +263,45 @@ describe('createEntryActivation', () => {
     it('open hands the entry to LaunchServices', async () => {
       await createEntryActivation(deps).openEntryExternally(entryOf({ name: 'a.zip', path: '/dir/a.zip' }))
       expect(ipc.openFile).toHaveBeenCalledWith('/dir/a.zip')
+    })
+  })
+  describe('open rules', () => {
+    function withRules(rules: Record<string, string>): void {
+      settings.getSetting.mockImplementation((id: string) => (id === 'behavior.fileAssociations' ? rules : ''))
+    }
+
+    it('opens a file with the app pinned for its extension, not LaunchServices', async () => {
+      withRules({ pdf: 'com.pdfcraft' })
+      ipc.openFileWithApp.mockResolvedValue('opened')
+      await createEntryActivation(deps).handleNavigate(entryOf({ name: 'Doc.PDF', path: '/dir/Doc.PDF' }))
+      expect(ipc.openFileWithApp).toHaveBeenCalledWith('/dir/Doc.PDF', 'com.pdfcraft')
+      expect(ipc.openFile).not.toHaveBeenCalled()
+    })
+
+    it('uses the plain open when no rule matches', async () => {
+      withRules({ pdf: 'com.pdfcraft' })
+      await createEntryActivation(deps).handleNavigate(entryOf({ name: 'a.txt', path: '/dir/a.txt' }))
+      expect(ipc.openFileWithApp).not.toHaveBeenCalled()
+      expect(ipc.openFile).toHaveBeenCalledWith('/dir/a.txt')
+    })
+
+    it('falls back to the plain open when nothing launched', async () => {
+      withRules({ epub: 'com.reader' })
+      ipc.openFileWithApp.mockResolvedValue('notOpened')
+      await createEntryActivation(deps).openEntryExternally(entryOf({ name: 'b.epub', path: '/dir/b.epub' }))
+      expect(ipc.openFile).toHaveBeenCalledWith('/dir/b.epub')
+    })
+
+    it('tells the user once per extension when the pinned app is gone', async () => {
+      withRules({ djvu: 'com.gone' })
+      ipc.openFileWithApp.mockResolvedValue({ appMissingOpenedDefault: { appLabel: 'com.gone' } })
+      const activation = createEntryActivation(deps)
+      await activation.openEntryExternally(entryOf({ name: 'x.djvu', path: '/dir/x.djvu' }))
+      await activation.openEntryExternally(entryOf({ name: 'y.djvu', path: '/dir/y.djvu' }))
+      expect(toast.addToast).toHaveBeenCalledTimes(1)
+      expect(toast.addToast.mock.calls[0][0]).toContain('"appName":"com.gone"')
+      expect(toast.addToast.mock.calls[0][0]).toContain('"fileName":"x.djvu"')
+      expect(ipc.openFile).not.toHaveBeenCalled()
     })
   })
 })

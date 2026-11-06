@@ -12,6 +12,7 @@ import {
   type OpenInEditorError,
   type OpenTerminalError,
   type OpenTerminalOutcome,
+  type OpenWithAppOutcome,
   type TerminalAppList,
   type TextEditorList,
   type TimedOut,
@@ -29,6 +30,7 @@ export type {
   OpenInEditorError,
   OpenTerminalError,
   OpenTerminalOutcome,
+  OpenWithAppOutcome,
   TerminalApp,
   TerminalAppList,
   TextEditorApp,
@@ -47,6 +49,17 @@ export type {
 export async function openFile(path: string): Promise<void> {
   const res = await commands.openPath(path)
   if (res.status === 'error') throwIpcError(res.error)
+}
+
+/**
+ * Opens a file in a specific app (an open rule). `appChoice` is a bundle id or an
+ * absolute `.app` path, the same format as `behavior.textEditorApp`. When the app is
+ * gone the backend opens the file in the default app and says so
+ * (`appMissingOpenedDefault`); `notOpened` means nothing launched, so the caller
+ * should fall back to `openFile`.
+ */
+export async function openFileWithApp(path: string, appChoice: string): Promise<OpenWithAppOutcome> {
+  return commands.openPathWithApp(path, appChoice)
 }
 
 /**

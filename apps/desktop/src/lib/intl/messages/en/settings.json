@@ -2535,6 +2535,14 @@
   "@settings.behavior.textEditorHintSeen.description": {
     "description": "Internal, never shown in the UI. Pairs with the text editor hint label."
   },
+  "settings.behavior.fileAssociations.label": "Open rules",
+  "@settings.behavior.fileAssociations.label": {
+    "description": "Internal, never shown as its own row: the stored map from a file type (extension) to the app that always opens it. The Open rules card edits it."
+  },
+  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
+  "@settings.behavior.fileAssociations.description": {
+    "description": "Internal, never shown in the UI. Pairs with the open rules label."
+  },
   "settings.behavior.openTerminalHereApp.label": "Open terminal here uses",
   "@settings.behavior.openTerminalHereApp.label": {
     "description": "Label of the dropdown that picks which terminal app the \"Open terminal here\" action launches, in Settings > Behavior > Navigation & file ops. \"Open terminal here\" is Cmdr's own command name (it opens a terminal at the folder you're looking at), so translate it the same way as the command of that name. The sentence continues in the dropdown beside it, which names an app: \"Open terminal here uses [Ghostty]\". If your language can’t continue a label into an app name (a case language would have to inflect the dropdown value), a noun label like \"Terminal app\" is fine.",

@@ -270,6 +270,19 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     hidden: true,
     macOSOnly: true,
   },
+  {
+    // Open rules: file type to pinned app. Edited by the Open rules card (a later
+    // task); no registry-rendered row, hidden from search and the section tree.
+    // Read live on Enter / double-click, so a change applies immediately.
+    id: 'behavior.fileAssociations',
+    section: ['Behavior', 'Navigation & file ops'],
+    labelKey: 'settings.behavior.fileAssociations.label',
+    descriptionKey: 'settings.behavior.fileAssociations.description',
+    type: 'string-map',
+    default: {},
+    hidden: true,
+    macOSOnly: true,
+  },
 
   // ------------------------------------------------------------------------
   // Terminal, rendered as its own card inside Navigation & file ops.
