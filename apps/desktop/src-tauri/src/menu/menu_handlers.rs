@@ -665,6 +665,12 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
         return;
     }
 
+    // === Open with → Always open .{ext} files with: store the rule, open the rows now ===
+    #[cfg(target_os = "macos")]
+    if super::open_with::handle_always_click(app, id) {
+        return;
+    }
+
     // === Open with → Other… : show NSOpenPanel, then launch ===
     #[cfg(target_os = "macos")]
     if id == super::open_with::OPEN_WITH_OTHER_ID {

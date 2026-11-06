@@ -8,6 +8,7 @@
 import { type UnlistenFn } from '@tauri-apps/api/event'
 import {
   events,
+  type FileAssociationPicked,
   type MediaIndexFolderChoice,
   type MediaIndexFolderExclusion,
   type MenuBarRebuilt,
@@ -106,6 +107,17 @@ export function onOpenWithCopyRefused(handler: (payload: OpenWithCopyRefused) =>
  */
 export function onOpenWithCopyLaunched(handler: (payload: OpenWithCopyLaunched) => void): Promise<UnlistenFn> {
   return events.openWithCopyLaunched.listen((event) => {
+    handler(event.payload)
+  })
+}
+
+/**
+ * A pick in the file context menu's "Open with → Always open .{ext} files with" submenu.
+ * `appChoice` is the picked app's `.app` path, or `null` for "Use the macOS default". The
+ * native menu can't write the settings store, so the listener stores the rule.
+ */
+export function onFileAssociationPicked(handler: (payload: FileAssociationPicked) => void): Promise<UnlistenFn> {
+  return events.fileAssociationPicked.listen((event) => {
     handler(event.payload)
   })
 }

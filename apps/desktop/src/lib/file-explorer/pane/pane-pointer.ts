@@ -30,6 +30,7 @@ import { isFileListBackgroundClick } from './pane-background-dblclick'
 import { sameKindTargetFor } from './select-same-kind'
 import DoubleClickPaneHintToastContent from './DoubleClickPaneHintToastContent.svelte'
 import { readPressedRows } from './pressed-rows'
+import { contextMenuRuleApp } from './open-rules-setting'
 
 /** Shift+click args: extend the range from the cursor to the clicked row. */
 export interface ExtendSelectionFromMouseArgs {
@@ -179,6 +180,7 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
       // `⌃⏎` passes the cursor row), so this is what `selectSameKind` would act on. ❗ Computed
       // fresh, ❌ never the menu bar's 200 ms-debounced value.
       sameKindTargetFor(entry),
+      entry.isDirectory ? null : contextMenuRuleApp(entry.name),
     )
   }
 

@@ -217,6 +217,31 @@ fn open_with_is_one_run_in_its_submenu_with_a_gap_where_an_app_has_no_icon() {
     assert_eq!(described(image_runs(&info)), expected);
 }
 
+/// A pinned app leads the run, in the order the submenu builds it, and both marked rows get a
+/// styled title: the pin's and the OS default's.
+#[test]
+fn a_pinned_app_leads_the_open_with_run_and_both_marks_are_styled() {
+    let info = FileContextInfo {
+        open_with: Slow::Ready(OpenWithChoices {
+            candidates: vec![app("com.apple.Preview", true), app("com.apple.Safari", true)],
+        }),
+        open_rule: OpenRulePin {
+            extension: Some("pdf".to_string()),
+            rule_app: Some("/Applications/com.apple.Safari.app".to_string()),
+        },
+        ..FileContextInfo::default()
+    };
+    let runs = image_runs(&info);
+    let run = runs
+        .iter()
+        .find(|run| run.host == RunHost::Submenu(OPEN_WITH_SUBMENU_ID))
+        .expect("an Open with run");
+    let ids: Vec<&str> = run.items.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids, ["open-with:com.apple.Safari", "open-with:com.apple.Preview"]);
+    let styled: Vec<usize> = run.labels.iter().map(|(index, _)| *index).collect();
+    assert_eq!(styled, [0, 1]);
+}
+
 #[test]
 fn share_is_one_run_in_its_submenu_pointing_at_each_offered_service() {
     let info = FileContextInfo {

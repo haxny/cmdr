@@ -188,7 +188,7 @@ pub fn build_context_menu<R: Runtime>(
             // Open with submenu: Finder convention, shown for files, not directories.
             match &info.open_with {
                 Slow::Ready(choices) => {
-                    let (submenu, map) = build_open_with_submenu(app, &choices.candidates)?;
+                    let (submenu, map) = build_open_with_submenu(app, &choices.candidates, &info.open_rule)?;
                     menu.append(&submenu)?;
                     open_with_apps = map;
                 }
@@ -196,6 +196,7 @@ pub fn build_context_menu<R: Runtime>(
                     let pending = build_pending_open_with_submenu(app)?;
                     menu.append(&pending.submenu)?;
                     late.open_with = Some(pending);
+                    late.open_rule = info.open_rule.clone();
                 }
             }
         }

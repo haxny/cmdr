@@ -91,6 +91,18 @@ pub struct ShowSearchResultInFolder {
     pub path: String,
 }
 
+/// `file-association-picked`: a pick in the file context menu's "Open with → Always open
+/// .{ext} files with" submenu (`menu/open_with.rs`). `app_choice` is the picked app's absolute
+/// `.app` path, or `None` for "Use the macOS default", which drops the rule. The native menu
+/// can't write the frontend's settings store, so the main window stores it in
+/// `behavior.fileAssociations`. Emitted to `main`.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct FileAssociationPicked {
+    pub extension: String,
+    pub app_choice: Option<String>,
+}
+
 /// `open-settings`: open the settings window deep-linked to `section` (MCP
 /// `dialog open settings --section …`). Emitted to the main window.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]

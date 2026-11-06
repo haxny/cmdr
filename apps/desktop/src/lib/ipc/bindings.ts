@@ -5972,6 +5972,7 @@ export const events = {
   dryRunComplete: makeEvent<DryRunResult>('dry-run-complete'),
   errorReportAutoSent: makeEvent<ErrorReportAutoSent>('error-report-auto-sent'),
   executeCommand: makeEvent<ExecuteCommand>('execute-command'),
+  fileAssociationPicked: makeEvent<FileAssociationPicked>('file-association-picked'),
   focusAbout: makeEvent<FocusAbout>('focus-about'),
   focusConfirmation: makeEvent<FocusConfirmation>('focus-confirmation'),
   focusFileViewer: makeEvent<FocusFileViewer>('focus-file-viewer'),
@@ -9983,6 +9984,18 @@ export type FieldUsage = {
   missing: number
   // Files still being read.
   reading: number
+}
+
+/**
+ *  `file-association-picked`: a pick in the file context menu's "Open with → Always open
+ *  .{ext} files with" submenu (`menu/open_with.rs`). `app_choice` is the picked app's absolute
+ *  `.app` path, or `None` for "Use the macOS default", which drops the rule. The native menu
+ *  can't write the frontend's settings store, so the main window stores it in
+ *  `behavior.fileAssociations`. Emitted to `main`.
+ */
+export type FileAssociationPicked = {
+  extension: string
+  appChoice: string | null
 }
 
 // What a file's change looks like when the user reviews it before writing.

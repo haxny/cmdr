@@ -643,6 +643,7 @@ export {
   onMediaIndexFolderChoice,
   onMenuBarRebuilt,
   onOpenWithCopyRefused,
+  onFileAssociationPicked,
   onOpenWithCopyLaunched,
 } from './menu-events'
 

@@ -83,7 +83,8 @@ window focus context.
   submenu (`OPEN_WITH_SUBMENU_ID`). Returns the submenu plus a `bundle_id → app_path` map that callers stash in
   `MenuState.context.open_with_apps` so `on_menu_event` can resolve dynamic `open-with:<bundle-id>`
   click targets. `build_pending_open_with_submenu` / `fill_open_with_submenu` are the late pair, and `launch_with` runs
-  a click.
+  a click. Also the "Always open .{ext} files with" submenu and its click (`handle_always_click`); see § "Open rules
+  in Open with".
 - `share_submenu.rs` (macOS): `build_share_submenu` for the file context menu's `Share` (`SHARE_SUBMENU_ID`), one
   plain item per service in `FileContextInfo::share_services`, plus the `share-service:<index>` id
   pair (`share_service_id` / `share_service_index`). `build_pending_share_submenu` / `fill_share_submenu` are the late
@@ -122,8 +123,8 @@ active UI locale. Why the lookup lives in Rust rather than being handed over IPC
 Three shapes are worth knowing here:
 
 - **`menu_t_with` for the three labels that name what they act on** (`Copy "photo.jpg"`, `Eject (Backup)`, and the
-  `(busy)` variant, plus `Open with`'s `{app} (default)`, which `open_with::default_label` splits the same way so it
-  can dim the words). It's a literal `{token}` replacement, the same raw pipeline
+  `(busy)` variant, plus `Open with`'s `{app} (default)` and `{app} (always)`, which `open_with::candidate_label`
+  splits the same way so it can dim the words, and its `Always open .{ext} files with`). It's a literal `{token}` replacement, the same raw pipeline
   the `errors.*` family uses on the frontend, NOT ICU: there is no ICU engine in the app process and importing one for
   four labels would be a bad trade. ❌ Don't add a fifth without asking whether the label can be reshaped instead.
 - **`APP_MENU_TITLE` stays the literal `cmdr`.** macOS names the app menu after the application, so translating it would
@@ -221,6 +222,20 @@ Exceptions that do NOT use `"execute-command"`:
   `MenuState.context.paths`. The "Other…" entry shows an `NSOpenPanel` filtered to `.app`
   bundles and launches the chosen app the same way. `launch_with` swaps a file inside an archive for a fresh read-only
   copy first, off the main thread (`../file_viewer/DETAILS.md` § "Open with on a routed file").
+- **Open rules in Open with** (macOS): when every row the menu acts on shares one extension (the LAST one, as
+  `extension_cache_key` reads it; a `tar.gz` rule stays Settings-only), "Open with" ends its candidates with a separator
+  and an "Always open .{ext} files with" submenu: the same candidates as `CheckMenuItem`s
+  (`open-with-always:<bundle-id>`, resolved through the same `open_with_apps` map, so no second LaunchServices call),
+  the pinned one checked, then "Use the macOS default" (`open-with-always-system`) when a rule exists. It is built
+  wherever the candidates are, so the late `fill_open_with_submenu` inserts it too. The frontend owns
+  `behavior.fileAssociations`, so `show_file_context_menu` takes `open_rule_app` (the stored choice for the
+  right-clicked file's last extension) and folds it into `FileContextInfo::open_rule` (`OpenRulePin`); a mixed selection
+  drops it. The pinned candidate (matched by `.app` path OR bundle id, since a rule may hold either) moves to the top
+  and reads "{app} (always)"; the OS default keeps "(default)" below it (`open_with::candidate_rows`). A pick emits
+  `FileAssociationPicked { extension, app_choice }` to `main` (the `.app` path, so the Settings card can name it;
+  `None` drops the rule) and launches the rows in that app now; `file-association-bridge.ts` writes the setting.
+  Decision/Why the path and not the bundle id: the Settings "Open rules" card names a path rule by its `.app` folder but
+  shows a bundle-id rule raw.
 - **Finder tag colors** (macOS): the file context menu carries seven circle items
   (`file_context_menu.rs::append_tag_color_group`, shown for files AND folders wherever `can_tag` says the rows are
   real OS paths: hidden on a phone, ADB, SFTP, WebDAV, an archive's insides, and a `.git`-portal row, where the write
@@ -928,8 +943,9 @@ highlighted row.
 - **Sizes**: 16 × 16 pt for logos, app icons (32 px, so 2× on Retina), and share icons, the box the
   neighbouring symbols take; 18 pt for the tag circles (36 px). A share icon is macOS's own `NSImage`,
   copied before sizing because the system shares it.
-- **The OS default's " (default)" draws dimmed**, like Finder's. The "Open with" run carries the first
-  item's label as `LabelPart`s (`open_with::default_label` splits the translated `{app} (default)` at
+- **The OS default's " (default)" draws dimmed**, like Finder's, and so does a pinned app's " (always)". The "Open
+  with" run carries each marked item's label as `LabelPart`s by its index in the run (`ImageRun::labels`;
+  `open_with::candidate_label` splits the translated `{app} (default)` or `{app} (always)` at
   `{app}`: the name plain, the words around it dim), and `apply` sets it as an attributed title in the
   menu font with `secondaryLabelColor` on the dim parts. It rides this pass because it needs the same
   live `NSMenuItem`; neither muda nor Tauri can style a title (muda 0.21 swapped its `set_styled_text`

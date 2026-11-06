@@ -146,7 +146,8 @@ commands, and notable non-obvious placements.
   plus its target state; `listener-setup.ts` routes each into the ONE FE helper that also backs the Settings list.
   `onOpenWithCopyRefused` carries an "Open with" launch that couldn’t copy its file out of an archive or a repo’s
   history, and `onOpenWithCopyLaunched` one that launched on read-only copies, both for
-  `../file-explorer/open-with-copy-bridge.ts`.
+  `../file-explorer/open-with-copy-bridge.ts`. `onFileAssociationPicked` carries a pick in "Open with → Always open
+  .{ext} files with" for `../file-explorer/file-association-bridge.ts`, which stores it in `behavior.fileAssociations`.
 - **`directory-watcher.ts`**: `onDirectoryDiff` / `onDirectoryDeleted` over the file-watcher events (`onDirectoryDiff`
   casts the generated payload to the FE `DirectoryDiff` whose `entry` is the FE `FileEntry`).
 - **`native-drag.ts`**: `onDragImageSize` / `onDragModifiers` (macOS drag overlay) + `onDragOutSessionStarted` /

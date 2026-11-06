@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeExtension, ruleFor } from './open-rules'
+import { lastExtensionRuleApp, normalizeExtension, ruleFor, withRule } from './open-rules'
 
 describe('ruleFor', () => {
   it('matches the extension case-insensitively', () => {
@@ -37,5 +37,36 @@ describe('normalizeExtension', () => {
     expect(normalizeExtension('a/b')).toBeNull()
     expect(normalizeExtension('')).toBeNull()
     expect(normalizeExtension(' . ')).toBeNull()
+  })
+})
+
+describe('lastExtensionRuleApp', () => {
+  it('reads the rule for the last extension only, as the context menu names the type', () => {
+    expect(lastExtensionRuleApp('Report.PDF', { pdf: 'com.x' })).toBe('com.x')
+    expect(lastExtensionRuleApp('a.tar.gz', { 'tar.gz': 'B' })).toBeNull()
+    expect(lastExtensionRuleApp('a.tar.gz', { gz: 'A', 'tar.gz': 'B' })).toBe('A')
+  })
+
+  it('has nothing for a name without an extension', () => {
+    expect(lastExtensionRuleApp('Makefile', { makefile: 'A' })).toBeNull()
+    expect(lastExtensionRuleApp('.zshrc', { zshrc: 'A' })).toBeNull()
+    expect(lastExtensionRuleApp('trailing.', { '': 'A' })).toBeNull()
+  })
+})
+
+describe('withRule', () => {
+  it('adds or replaces a rule in a new object', () => {
+    const rules = { pdf: 'old' }
+    const next = withRule(rules, 'pdf', '/Applications/Skim.app')
+    expect(next).toEqual({ pdf: '/Applications/Skim.app' })
+    expect(rules).toEqual({ pdf: 'old' })
+    expect(withRule(rules, 'epub', 'B')).toEqual({ pdf: 'old', epub: 'B' })
+  })
+
+  it('drops the rule for a null choice, in a new object', () => {
+    const rules = { pdf: 'A', epub: 'B' }
+    expect(withRule(rules, 'pdf', null)).toEqual({ epub: 'B' })
+    expect(rules).toEqual({ pdf: 'A', epub: 'B' })
+    expect(withRule(rules, 'txt', null)).toEqual(rules)
   })
 })

@@ -31,16 +31,12 @@ import { resolveLocationOrToast } from '../navigation/navigate-and-select'
 import type { LoadDirectoryArgs } from './types'
 import { announceOpening } from './opening-toast'
 import { ruleFor } from './open-rules'
+import { openRulesNow } from './open-rules-setting'
 import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 
 /** Extensions whose "pinned app is gone" toast already showed this session. */
 const missingAppToastShown = new Set<string>()
-
-function openRulesNow(): Readonly<Record<string, string>> {
-  const rules: unknown = getSetting('behavior.fileAssociations')
-  return typeof rules === 'object' && rules !== null ? (rules as Record<string, string>) : {}
-}
 
 export interface EntryActivationDeps {
   getCurrentPath: () => string

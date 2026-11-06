@@ -36,6 +36,7 @@ import { startDragOutEventBridge } from '#lib/file-explorer/drag/drag-out-event-
 import { startOsMountNoticeBridge } from '#lib/file-explorer/network/os-mount-notice-bridge.js'
 import { startLeftoverNoticeBridge } from '#lib/file-operations/leftover-notice-bridge.js'
 import { startOpenWithCopyBridge } from '#lib/file-explorer/open-with-copy-bridge.js'
+import { startFileAssociationBridge } from '#lib/file-explorer/file-association-bridge.js'
 import { initQuickLookListeners } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
 import {
   startOperationConflictHost,
@@ -316,6 +317,10 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     // from Rust, so these events are all the frontend hears.
     async (s) => {
       s.add(await startOpenWithCopyBridge())
+    },
+    // "Always open .{ext} files with" picks: Rust opens the files, this stores the rule.
+    async (s) => {
+      s.add(await startFileAssociationBridge())
     },
     // Drag-out completion bridge: one `drag-out-session-started` + `drag-out-session-complete`
     // pair per drag session, turned into a single signs-of-life → completion toast (downloading

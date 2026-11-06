@@ -313,6 +313,11 @@ pub struct MenuContext {
     /// `open-with:<bundle-id>` item.
     #[cfg(target_os = "macos")]
     pub open_with_apps: HashMap<String, PathBuf>,
+    /// The extension the most recent "Always open .{ext} files with" submenu sets a rule for,
+    /// or `None` when that menu had no such submenu (a mixed selection). Read by an
+    /// `open-with-always:` or `open-with-always-system` click.
+    #[cfg(target_os = "macos")]
+    pub open_rule_extension: Option<String>,
     /// The File Provider actions the most recent file context menu offered, which an
     /// `fp-action:<index>` click indexes into. Set when the menu is built.
     #[cfg(target_os = "macos")]

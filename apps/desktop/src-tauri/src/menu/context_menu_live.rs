@@ -41,7 +41,7 @@ use super::context_menu_icons::{land_open_with_icons, land_provider_logos, land_
 use super::context_menu_slots::{Placeheld, SlotGroup};
 use super::file_provider_items::group_entries;
 use super::macos_appkit::{observe_menu_tracking, tracking_menu};
-use super::open_with::fill_open_with_submenu;
+use super::open_with::{OpenRulePin, fill_open_with_submenu};
 use super::share_submenu::fill_share_submenu;
 use crate::file_system::sync_status::SyncStatus;
 use crate::ignore_poison::IgnorePoison as _;
@@ -51,6 +51,8 @@ use crate::ignore_poison::IgnorePoison as _;
 pub struct LateTargets<R: Runtime> {
     pub app: AppHandle<R>,
     pub open_with: Option<Placeheld<R>>,
+    /// The open rule the late "Open with" list is marked and extended with.
+    pub open_rule: OpenRulePin,
     pub share: Option<Placeheld<R>>,
     /// Open in Google Drive, Copy Google Drive link, Ask Gemini.
     pub drive: Option<SlotGroup<R>>,
@@ -67,6 +69,7 @@ impl<R: Runtime> LateTargets<R> {
         Self {
             app: app.clone(),
             open_with: None,
+            open_rule: OpenRulePin::default(),
             share: None,
             drive: None,
             icloud: None,
@@ -107,9 +110,9 @@ impl<R: Runtime> LateTargets<R> {
         match fact {
             Fact::OpenWith(choices) => {
                 if let Some(pending) = &self.open_with {
-                    let map = fill_open_with_submenu(&self.app, pending, &choices.candidates)?;
+                    let map = fill_open_with_submenu(&self.app, pending, &choices.candidates, &self.open_rule)?;
                     state.context.lock_ignore_poison().open_with_apps = map;
-                    land_open_with_icons(mtm, root, &pending.submenu, &choices);
+                    land_open_with_icons(mtm, root, &pending.submenu, &choices, &self.open_rule);
                 }
             }
             Fact::Share(offer) => {

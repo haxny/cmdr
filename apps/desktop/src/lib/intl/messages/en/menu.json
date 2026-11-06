@@ -582,6 +582,24 @@
       "app": "the application's own display name, supplied by the system and never translated (e.g. \"Preview\", \"Xcode\")"
     }
   },
+  "menu.context.openWithPinned": "{app} (always)",
+  "@menu.context.openWithPinned": {
+    "description": "Entry of the \"Open with\" submenu marking the app the user chose to always open this kind of file with (it overrides the system default). Only the \"(always)\" part is translated; keep the {app} token exactly as written, braces included, since the app's own name goes there untouched. Everything outside {app} draws in a dimmed gray, like the \"{app} (default)\" entry beside it, so keep only the marker words there and mirror that entry's shape.",
+    "placeholders": {
+      "app": "the application's own display name, supplied by the system and never translated (e.g. \"Preview\", \"Skim\")"
+    }
+  },
+  "menu.context.openWithAlways": "Always open .{ext} files with",
+  "@menu.context.openWithAlways": {
+    "description": "Title of a submenu inside \"Open with\" listing apps; picking one makes Cmdr always open every file with this extension in that app, and opens the right-clicked files in it right away. It reads as the start of a sentence its children finish: \"Always open .pdf files with\" → \"Skim\". Keep the dot and the {ext} token exactly as written: {ext} is the file extension in lowercase, without the dot (e.g. \"pdf\").",
+    "placeholders": {
+      "ext": "a lowercase file extension without its dot, never translated (e.g. \"pdf\", \"epub\")"
+    }
+  },
+  "menu.context.openWithAlwaysSystem": "Use the macOS default",
+  "@menu.context.openWithAlwaysSystem": {
+    "description": "Last entry of the \"Always open .{ext} files with\" submenu, shown only when the user already chose an app for this file type. Picking it forgets that choice, so these files open in whatever app macOS assigns to them again. \"Default\" means the app macOS would pick on its own."
+  },
   "menu.context.openWithOther": "Other…",
   "@menu.context.openWithOther": {
     "description": "Last entry of the \"Open with\" submenu: opens a file picker so the user can choose an app that isn't listed. \"Other\" means another application. Use the exact word your macOS Finder uses in the same position. The trailing … is U+2026 and must stay."

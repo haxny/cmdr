@@ -316,6 +316,10 @@ pub struct FileContextInfo {
     /// one. `file_system/file_provider_actions/`.
     pub file_provider_offer: Slow<Option<ProviderOffer>>,
     pub open_with: Slow<OpenWithChoices>,
+    /// The open rule for the rows' shared extension, which marks the pinned app in "Open with"
+    /// and names the type its "Always open" submenu sets. From the frontend's settings, so
+    /// never pending.
+    pub open_rule: super::open_with::OpenRulePin,
     /// The services macOS offers for this selection, in its own order, one `Share`
     /// submenu item each. EMPTY means macOS offers none and the whole item is left
     /// out: an empty share sheet holding only `Edit Extensions…` is the symptom the

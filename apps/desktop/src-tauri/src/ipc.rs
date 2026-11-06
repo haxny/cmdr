@@ -87,11 +87,12 @@ use crate::volume_broadcast::{
 };
 // Window-management events: emit_to-targeted window lifecycle.
 use crate::window_events::{
-    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, ExecuteCommand, FocusAbout, FocusConfirmation,
-    FocusFileViewer, ForegroundOperation, FunctionKeyBarHideRequested, McpSettingsClose, MouseNav, OpenErrorReport,
-    OpenFavorite, OpenFileViewer, OpenSettings, PersistRestrictedSetting, QueueRowContextAction, QueueSelectAll,
-    RevealPath, ShowSearchResultInFolder, TabContextAction, TagsClipboard, TagsDeselectAll, TagsMenuKey, TagsSelectAll,
-    TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction, ViewerWordWrapToggled,
+    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, ExecuteCommand, FileAssociationPicked,
+    FocusAbout, FocusConfirmation, FocusFileViewer, ForegroundOperation, FunctionKeyBarHideRequested, McpSettingsClose,
+    MouseNav, OpenErrorReport, OpenFavorite, OpenFileViewer, OpenSettings, PersistRestrictedSetting,
+    QueueRowContextAction, QueueSelectAll, RevealPath, ShowSearchResultInFolder, TabContextAction, TagsClipboard,
+    TagsDeselectAll, TagsMenuKey, TagsSelectAll, TagsSkipped, ViewerContextMenuAction, ViewerEditAction,
+    ViewerHistoryAction, ViewerWordWrapToggled,
 };
 // AI + system/misc events.
 use crate::ai::{
@@ -1371,6 +1372,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             TagsMenuKey,
             TagsClipboard,
             ShowSearchResultInFolder,
+            FileAssociationPicked, // emit_to("main"): the "Always open" pick in "Open with" (menu/open_with.rs)
             OpenSettings,
             OpenFileViewer,
             FocusFileViewer,

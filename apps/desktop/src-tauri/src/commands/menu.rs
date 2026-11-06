@@ -148,6 +148,10 @@ pub fn show_file_context_menu<R: Runtime>(
     // row this menu is opening over. Computed live by the caller, ❗ never the menu bar's
     // debounced value: a right-click is the one moment a stale label would be read as truth.
     same_kind: Option<SameKindTarget>,
+    // The app choice `behavior.fileAssociations` holds for the right-clicked file's LAST
+    // extension (a bundle ID or an `.app` path), which "Open with" marks "(always)" and its
+    // "Always open" submenu checks. The frontend owns that setting, so it reads it here.
+    open_rule_app: Option<String>,
 ) -> Result<(), String> {
     let app = window.app_handle();
 
@@ -163,6 +167,11 @@ pub fn show_file_context_menu<R: Runtime>(
     // taken before `context_paths` moves into `MenuState`.
     #[cfg(target_os = "macos")]
     let services_paths: Vec<std::path::PathBuf> = context_paths.iter().map(std::path::PathBuf::from).collect();
+    // Path text only, so cheap on this thread: no disk, no LaunchServices.
+    #[cfg(target_os = "macos")]
+    let open_rule = crate::menu::open_with::OpenRulePin::for_paths(&services_paths, open_rule_app);
+    #[cfg(not(target_os = "macos"))]
+    let _ = open_rule_app;
 
     // ❗ Nothing on this thread asks the disk, a provider, or LaunchServices: this is a sync
     // command, so it runs on the MAIN thread, and on a network share every such question is
@@ -197,6 +206,7 @@ pub fn show_file_context_menu<R: Runtime>(
             // the last menu's apps or provider actions.
             context.open_with_apps.clear();
             context.file_provider_offer = None;
+            context.open_rule_extension = open_rule.extension.clone();
         }
     }
 
@@ -229,6 +239,7 @@ pub fn show_file_context_menu<R: Runtime>(
     let info = {
         let (info, share_offer) =
             context_menu_facts::file_context_info(is_icloud_drive, collected.ready, &collected.pending);
+        let info = context_menu_facts::FileContextInfo { open_rule, ..info };
         // What a `Share` click performs from: this menu's offer, or nothing until the late
         // one lands, so a click can never reach the last menu's. On the main thread, which a
         // sync command always is.
