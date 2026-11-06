@@ -2427,6 +2427,17 @@ export const commands = {
    */
   openPath: (path: string) => typedError<null, string>(__TAURI_INVOKE('open_path', { path })),
   /**
+   *  Opens a file in the app a person pinned to its file type.
+   *
+   *  `app_choice` is a bundle id or an absolute `.app` path. A pinned app that is
+   *  gone falls back to the system default and answers `AppMissingOpenedDefault`,
+   *  so the frontend can say so. Launch errors and a missed deadline answer
+   *  `NotOpened`. The `playwright-e2e` build records the file into
+   *  `crate::open_mock` instead of launching.
+   */
+  openPathWithApp: (path: string, appChoice: string) =>
+    __TAURI_INVOKE<OpenWithAppOutcome>('open_path_with_app', { path, appChoice }),
+  /**
    *  The Google Drive web URLs for an item, or `None` when the path isn't one we can
    *  identify. Backs "Open in Google Drive", "Copy Google Drive link", and "Ask Gemini".
    *
@@ -14908,6 +14919,23 @@ export type OpenTerminalOutcome =
    *  mount went away), so nothing was launched.
    */
   | 'not_a_local_path'
+
+// How a pinned-app launch ended.
+export type OpenWithAppOutcome =
+  // The file went to the pinned app.
+  | 'opened'
+  /**
+   *  The pinned app isn't installed, so the system default opened the file.
+   *  `app_label` names the missing app for the toast: its bundle id, or the
+   *  `.app` file stem for a path.
+   */
+  | {
+      appMissingOpenedDefault: {
+        appLabel: string
+      }
+    }
+  // Nothing opened the file.
+  | 'notOpened'
 
 /**
  *  `open-with-copy-launched`: an "Open with" launch went ahead on read-only copies of

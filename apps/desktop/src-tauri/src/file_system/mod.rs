@@ -13,6 +13,8 @@ pub mod git;
 pub mod google_drive;
 /// The app's `VolumeProvider`: what the index asks about mounted volumes.
 pub(crate) mod index_provider;
+/// Launching a file in a pinned app, falling back to the system default.
+pub mod open_rules;
 #[cfg(target_os = "macos")]
 pub mod open_with;
 /// Asking macOS which visible dotted folders are packages.

@@ -12,13 +12,20 @@ use tokio::time::Duration;
 
 use crate::file_system::get_info::GetInfoError;
 use crate::file_system::google_drive::DriveItemLinks;
+use crate::file_system::open_rules::OpenWithAppOutcome;
 #[cfg(target_os = "macos")]
 use crate::file_system::terminal::{OpenTerminalError, OpenTerminalOutcome, TerminalAppList};
 #[cfg(target_os = "macos")]
 use crate::file_system::text_editor::TextEditorList;
 use crate::file_system::text_editor::{EditorOpenReport, OpenInEditorError};
 #[cfg(target_os = "macos")]
-use cmdr_fs::deadline::{TimedOut, blocking_typed_result_with_timeout, blocking_with_timeout_flag};
+use cmdr_fs::deadline::{
+    TimedOut, blocking_typed_result_with_timeout, blocking_with_timeout, blocking_with_timeout_flag,
+};
+
+/// Launching is one LaunchServices lookup plus one hand-off; the wait is for the lookup.
+#[cfg(target_os = "macos")]
+const OPEN_WITH_APP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Listing terminals is a handful of LaunchServices lookups and bundle-icon
 /// reads. Generous enough for a custom pick sitting on a slow mount, short enough
@@ -260,6 +267,37 @@ pub fn open_path(_path: String) -> Result<(), String> {
 pub fn open_path(path: String) -> Result<(), String> {
     crate::open_mock::record(path);
     Ok(())
+}
+
+/// Opens a file in the app a person pinned to its file type.
+///
+/// `app_choice` is a bundle id or an absolute `.app` path. A pinned app that is
+/// gone falls back to the system default and answers `AppMissingOpenedDefault`,
+/// so the frontend can say so. Launch errors and a missed deadline answer
+/// `NotOpened`. The `playwright-e2e` build records the file into
+/// `crate::open_mock` instead of launching.
+#[tauri::command]
+#[specta::specta]
+#[cfg(target_os = "macos")]
+pub async fn open_path_with_app(path: String, app_choice: String) -> OpenWithAppOutcome {
+    blocking_with_timeout(OPEN_WITH_APP_TIMEOUT, OpenWithAppOutcome::NotOpened, move || {
+        crate::file_system::open_rules::open_with_pinned_app(&path, &app_choice)
+    })
+    .await
+}
+
+/// Off macOS there are no pinned apps: the system opener decides, as `open_path` does.
+#[tauri::command]
+#[specta::specta]
+#[cfg(not(target_os = "macos"))]
+pub fn open_path_with_app(path: String, _app_choice: String) -> OpenWithAppOutcome {
+    match open_path(path) {
+        Ok(()) => OpenWithAppOutcome::Opened,
+        Err(detail) => {
+            log::warn!(target: "file_actions", "open_path_with_app fallback failed: {detail}");
+            OpenWithAppOutcome::NotOpened
+        }
+    }
 }
 
 /// E2E: the paths `open_path` recorded (oldest first), so a spec can assert that
