@@ -26,7 +26,7 @@ use super::read::{ArchiveFormat, TarCodec, format_for_name, format_for_path};
 
 /// Longest header prefix any format's magic check needs. A plain `.tar`'s ustar
 /// magic sits at offset 257, so one 512-byte tar block covers every format
-/// (zip/gzip/bzip2/xz/zstd/7z magics all live at offset 0).
+/// (zip/gzip/bzip2/xz/zstd/7z/rar magics all live at offset 0).
 pub const ARCHIVE_MAGIC_PREFIX_LEN: usize = 512;
 
 // The extension predicate and the extension-only split live in
@@ -57,6 +57,12 @@ pub fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) -> bool {
         ArchiveFormat::Tar(TarCodec::Xz) => header.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0x00]),
         ArchiveFormat::Tar(TarCodec::Zstd) => header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]),
         ArchiveFormat::SevenZ => header.starts_with(&[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]),
+        // RAR4 is `Rar!\x1a\x07\x00`, RAR5 is `Rar!\x1a\x07\x01\x00`. Plain `Rar!`
+        // alone is not enough: the rest of the marker must match.
+        ArchiveFormat::Rar => {
+            header.starts_with(&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])
+                || header.starts_with(&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00])
+        }
     }
 }
 
@@ -298,6 +304,41 @@ mod tests {
         let sevenz = dir.path().join("real.7z");
         std::fs::write(&sevenz, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0x00]).expect("write 7z");
         assert!(confirm_archive_boundary(&sevenz.join("x")).is_some());
+    }
+
+    #[test]
+    fn rar_magic_confirms_both_generations_and_rejects_junk() {
+        let rar4: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00, 0xcf];
+        let rar5: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00, 0x33];
+        assert!(bytes_match_archive_magic(ArchiveFormat::Rar, rar4));
+        assert!(bytes_match_archive_magic(ArchiveFormat::Rar, rar5));
+        // `Rar!` followed by junk, a RAR5 marker missing its trailing 0x00, and a
+        // truncated header all decline.
+        assert!(!bytes_match_archive_magic(
+            ArchiveFormat::Rar,
+            b"Rar!junk-after-the-signature"
+        ));
+        assert!(!bytes_match_archive_magic(
+            ArchiveFormat::Rar,
+            &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01]
+        ));
+        assert!(!bytes_match_archive_magic(
+            ArchiveFormat::Rar,
+            &[0x52, 0x61, 0x72, 0x21]
+        ));
+        assert!(!bytes_match_archive_magic(ArchiveFormat::Rar, &[]));
+    }
+
+    #[test]
+    fn confirm_routes_a_rar_file_by_name_and_magic() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let rar = dir.path().join("real.rar");
+        std::fs::write(&rar, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00, 0x00]).expect("write rar");
+        assert!(confirm_archive_boundary(&rar.join("x")).is_some());
+
+        let fake = dir.path().join("fake.rar");
+        std::fs::write(&fake, b"Rar! but not really").expect("write fake");
+        assert!(confirm_archive_boundary(&fake.join("x")).is_none());
     }
 
     #[test]

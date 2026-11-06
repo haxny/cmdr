@@ -271,6 +271,8 @@ impl ArchiveIndex {
                 Ok(build_index(entries, SidecarLayout::None)?
                     .into_index(|members| EntryStore::SevenZ(super::sevenz::SevenZStore::new(meta, members))))
             }
+            // The reader (system libarchive) lands in the next task.
+            ArchiveFormat::Rar => Err(ArchiveError::Unsupported("rar".into())),
         }
     }
 

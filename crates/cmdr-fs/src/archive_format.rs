@@ -34,6 +34,9 @@ pub enum ArchiveFormat {
     Tar(TarCodec),
     /// A 7z archive (read-only).
     SevenZ,
+    /// A RAR archive, RAR4 or RAR5 (read-only; read through the system libarchive,
+    /// never UnRAR code).
+    Rar,
 }
 
 /// The outer compression wrapping a tar's byte stream. `Plain` is an
@@ -56,7 +59,7 @@ pub enum TarCodec {
 
 impl ArchiveFormat {
     /// The format as a person (or a model) names it: `zip`, `tar`, `tar.gz`,
-    /// `tar.bz2`, `tar.xz`, `tar.zst`, `7z`. The canonical suffix without its dot,
+    /// `tar.bz2`, `tar.xz`, `tar.zst`, `7z`, `rar`. The canonical suffix without its dot,
     /// so it round-trips through [`format_for_name`].
     ///
     /// [`Ooxml`](Self::Ooxml) is the one exception, and can't be otherwise: it
@@ -72,13 +75,14 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Xz) => "tar.xz",
             ArchiveFormat::Tar(TarCodec::Zstd) => "tar.zst",
             ArchiveFormat::SevenZ => "7z",
+            ArchiveFormat::Rar => "rar",
         }
     }
 
     /// Whether extracting from this format is inherently SEQUENTIAL: the whole
     /// stream (or a solid block) must be decoded front-to-back, so there's no
     /// cheap random access to an arbitrary entry. A plain `.tar` and a `.zip` are
-    /// random-access; a compressed tar and 7z are sequential.
+    /// random-access; a compressed tar, 7z and rar are sequential.
     ///
     /// Drives the copy planner's one-pass strategy (the O(n²) trap: a per-entry
     /// random read of a sequential archive re-decodes the prefix every time).
@@ -89,6 +93,8 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Plain) => false,
             ArchiveFormat::Tar(_) => true,
             ArchiveFormat::SevenZ => true,
+            // Solid blocks and RAR's own stream layout: no cheap random access.
+            ArchiveFormat::Rar => true,
         }
     }
 }
@@ -118,6 +124,7 @@ pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
         (".tar", ArchiveFormat::Tar(TarCodec::Plain)),
         (".zip", ArchiveFormat::Zip),
         (".7z", ArchiveFormat::SevenZ),
+        (".rar", ArchiveFormat::Rar),
         // Zip containers that are a DOCUMENT or an app package, not an archive
         // the user assembled. Browsable (they really are zips), never writable.
         (".docx", ArchiveFormat::Ooxml),
@@ -220,6 +227,7 @@ mod tests {
             ArchiveFormat::Tar(TarCodec::Xz),
             ArchiveFormat::Tar(TarCodec::Zstd),
             ArchiveFormat::SevenZ,
+            ArchiveFormat::Rar,
         ] {
             assert_eq!(format_for_name(&format!("a.{}", format.label())), Some(format));
         }
@@ -307,6 +315,18 @@ mod tests {
         assert!(!ArchiveFormat::Tar(TarCodec::Plain).is_sequential());
         assert!(ArchiveFormat::Tar(TarCodec::Gzip).is_sequential());
         assert!(ArchiveFormat::SevenZ.is_sequential());
+        assert!(ArchiveFormat::Rar.is_sequential());
+    }
+
+    #[test]
+    fn rar_is_recognized_by_suffix_case_insensitively() {
+        assert_eq!(format_for_name("a.rar"), Some(ArchiveFormat::Rar));
+        assert_eq!(format_for_name("a.RAR"), Some(ArchiveFormat::Rar));
+        assert_eq!(ArchiveFormat::Rar.label(), "rar");
+        assert!(has_supported_archive_extension("backup.Rar"));
+        // A dotfile with no stem, and a split-volume `.r00` suffix, are not archives.
+        assert_eq!(format_for_name(".rar"), None);
+        assert_eq!(format_for_name("a.r00"), None);
     }
 
     #[test]
