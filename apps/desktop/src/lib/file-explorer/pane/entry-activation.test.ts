@@ -292,6 +292,21 @@ describe('createEntryActivation', () => {
       expect(ipc.openFile).toHaveBeenCalledWith('/dir/b.epub')
     })
 
+    it('does not open a second time when the pinned launch timed out (it may still land)', async () => {
+      withRules({ epub: 'com.reader' })
+      ipc.openFileWithApp.mockResolvedValue('timedOut')
+      await createEntryActivation(deps).openEntryExternally(entryOf({ name: 'c.epub', path: '/dir/c.epub' }))
+      expect(ipc.openFile).not.toHaveBeenCalled()
+      expect(toast.addToast).not.toHaveBeenCalled()
+    })
+
+    it('falls back to the plain open when the pinned-app IPC throws', async () => {
+      withRules({ epub: 'com.reader' })
+      ipc.openFileWithApp.mockRejectedValue(new Error('ipc down'))
+      await createEntryActivation(deps).openEntryExternally(entryOf({ name: 'd.epub', path: '/dir/d.epub' }))
+      expect(ipc.openFile).toHaveBeenCalledWith('/dir/d.epub')
+    })
+
     it('tells the user once per extension when the pinned app is gone', async () => {
       withRules({ djvu: 'com.gone' })
       ipc.openFileWithApp.mockResolvedValue({ appMissingOpenedDefault: { appLabel: 'com.gone' } })

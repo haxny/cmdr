@@ -1,6 +1,7 @@
 //! Launching a file in the app a person pinned to its file type, with a fallback
 //! to the system default when that app is gone.
 
+#[cfg(any(target_os = "macos", test))]
 use std::path::PathBuf;
 
 /// How a pinned-app launch ended.
@@ -12,9 +13,20 @@ pub enum OpenWithAppOutcome {
     /// The pinned app isn't installed, so the system default opened the file.
     /// `app_label` names the missing app for the toast: its bundle id, or the
     /// `.app` file stem for a path.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        allow(dead_code, reason = "only macOS has pinned apps that can go missing")
+    )]
     AppMissingOpenedDefault { app_label: String },
     /// Nothing opened the file.
     NotOpened,
+    /// The launch didn't answer in time and may still go through, so the caller
+    /// must NOT fall back to another opener (the file could open twice).
+    #[cfg_attr(
+        not(target_os = "macos"),
+        allow(dead_code, reason = "only the macOS launch has a deadline")
+    )]
+    TimedOut,
 }
 
 /// What a stored app choice points at right now.
@@ -56,30 +68,51 @@ pub(crate) fn resolve_app_choice(choice: &str, installed: impl Fn(&str) -> Optio
 /// answers `Opened`, so a suite run launches nothing.
 #[cfg(target_os = "macos")]
 pub fn open_with_pinned_app(path: &str, app_choice: &str) -> OpenWithAppOutcome {
-    #[cfg(feature = "playwright-e2e")]
-    {
-        let _ = app_choice;
-        crate::open_mock::record(path.to_string());
-        OpenWithAppOutcome::Opened
+    use crate::file_system::open_with::installed_app_path;
+    match resolve_app_choice(app_choice, installed_app_path) {
+        ResolvedApp::App(app) => launch_in_app(path, &app),
+        ResolvedApp::Missing { label } => {
+            if launch_default(path) {
+                OpenWithAppOutcome::AppMissingOpenedDefault { app_label: label }
+            } else {
+                OpenWithAppOutcome::NotOpened
+            }
+        }
     }
-    #[cfg(not(feature = "playwright-e2e"))]
-    {
-        use crate::file_system::open_with::{installed_app_path, open_paths_with};
-        match resolve_app_choice(app_choice, installed_app_path) {
-            ResolvedApp::App(app) => match open_paths_with(&[PathBuf::from(path)], &app) {
-                Ok(()) => OpenWithAppOutcome::Opened,
-                Err(detail) => {
-                    log::warn!(target: "open_rules", "launching the pinned app failed: {detail}");
-                    OpenWithAppOutcome::NotOpened
-                }
-            },
-            ResolvedApp::Missing { label } => match std::process::Command::new("open").arg(path).spawn() {
-                Ok(_) => OpenWithAppOutcome::AppMissingOpenedDefault { app_label: label },
-                Err(e) => {
-                    log::warn!(target: "open_rules", "system default open failed: {e}");
-                    OpenWithAppOutcome::NotOpened
-                }
-            },
+}
+
+/// Hands `path` to `app`. The `playwright-e2e` build records instead of launching.
+#[cfg(all(target_os = "macos", feature = "playwright-e2e"))]
+fn launch_in_app(path: &str, _app: &std::path::Path) -> OpenWithAppOutcome {
+    crate::open_mock::record(path.to_string());
+    OpenWithAppOutcome::Opened
+}
+
+#[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
+fn launch_in_app(path: &str, app: &std::path::Path) -> OpenWithAppOutcome {
+    match crate::file_system::open_with::open_paths_with(&[PathBuf::from(path)], app) {
+        Ok(()) => OpenWithAppOutcome::Opened,
+        Err(detail) => {
+            log::warn!(target: "open_rules", "launching the pinned app failed: {detail}");
+            OpenWithAppOutcome::NotOpened
+        }
+    }
+}
+
+/// Opens `path` with the system default. The `playwright-e2e` build records instead.
+#[cfg(all(target_os = "macos", feature = "playwright-e2e"))]
+fn launch_default(path: &str) -> bool {
+    crate::open_mock::record(path.to_string());
+    true
+}
+
+#[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
+fn launch_default(path: &str) -> bool {
+    match std::process::Command::new("open").arg(path).spawn() {
+        Ok(_) => true,
+        Err(e) => {
+            log::warn!(target: "open_rules", "system default open failed: {e}");
+            false
         }
     }
 }

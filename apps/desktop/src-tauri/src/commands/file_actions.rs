@@ -19,9 +19,7 @@ use crate::file_system::terminal::{OpenTerminalError, OpenTerminalOutcome, Termi
 use crate::file_system::text_editor::TextEditorList;
 use crate::file_system::text_editor::{EditorOpenReport, OpenInEditorError};
 #[cfg(target_os = "macos")]
-use cmdr_fs::deadline::{
-    TimedOut, blocking_typed_result_with_timeout, blocking_with_timeout, blocking_with_timeout_flag,
-};
+use cmdr_fs::deadline::{TimedOut, blocking_typed_result_with_timeout, blocking_with_timeout_flag};
 
 /// Launching is one LaunchServices lookup plus one hand-off; the wait is for the lookup.
 #[cfg(target_os = "macos")]
@@ -273,17 +271,23 @@ pub fn open_path(path: String) -> Result<(), String> {
 ///
 /// `app_choice` is a bundle id or an absolute `.app` path. A pinned app that is
 /// gone falls back to the system default and answers `AppMissingOpenedDefault`,
-/// so the frontend can say so. Launch errors and a missed deadline answer
-/// `NotOpened`. The `playwright-e2e` build records the file into
-/// `crate::open_mock` instead of launching.
+/// so the frontend can say so. A launch error answers `NotOpened`; a missed
+/// deadline answers `TimedOut` (the launch may still land, so no second opener).
+/// The `playwright-e2e` build records the file into `crate::open_mock` instead of launching.
 #[tauri::command]
 #[specta::specta]
 #[cfg(target_os = "macos")]
 pub async fn open_path_with_app(path: String, app_choice: String) -> OpenWithAppOutcome {
-    blocking_with_timeout(OPEN_WITH_APP_TIMEOUT, OpenWithAppOutcome::NotOpened, move || {
+    let launched = blocking_with_timeout_flag(OPEN_WITH_APP_TIMEOUT, OpenWithAppOutcome::NotOpened, move || {
         crate::file_system::open_rules::open_with_pinned_app(&path, &app_choice)
     })
-    .await
+    .await;
+    if launched.timed_out {
+        // The launch isn't cancelled and may still fire, so the frontend must not open the file again.
+        log::warn!(target: "file_actions", "open_path_with_app missed its deadline");
+        return OpenWithAppOutcome::TimedOut;
+    }
+    launched.data
 }
 
 /// Off macOS there are no pinned apps: the system opener decides, as `open_path` does.

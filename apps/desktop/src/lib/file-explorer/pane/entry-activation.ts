@@ -98,7 +98,7 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
    * (read live, so a change applies at once), else the default via LaunchServices:
    * a `.zip` opens in the OS archive tool, a `.app`/`.bundle` launches, any other
    * file opens normally. A rule wins over LaunchServices; if nothing launched for
-   * it, fall back to the plain open so Enter is never a silent no-op.
+   * it (not opened, or the IPC threw), fall back to the plain open so Enter is never a silent no-op.
    */
   async function openEntryExternally(entry: FileEntry): Promise<void> {
     // Side by side with the launch, never in front of it: the toast is the
@@ -107,7 +107,15 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     try {
       const rule = entry.isDirectory ? null : ruleFor(entry.name, openRulesNow())
       if (rule) {
-        const outcome = await openFileWithApp(entry.path, rule.appChoice)
+        let outcome: Awaited<ReturnType<typeof openFileWithApp>>
+        try {
+          outcome = await openFileWithApp(entry.path, rule.appChoice)
+        } catch {
+          // The IPC itself failed: nothing launched, so the plain open is safe.
+          await openFile(entry.path)
+          return
+        }
+        // `timedOut` means the launch may still land, so a second opener would double-open the file.
         if (outcome === 'notOpened') {
           await openFile(entry.path)
         } else if (typeof outcome === 'object') {

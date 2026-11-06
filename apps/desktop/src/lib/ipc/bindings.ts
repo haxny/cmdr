@@ -2431,9 +2431,9 @@ export const commands = {
    *
    *  `app_choice` is a bundle id or an absolute `.app` path. A pinned app that is
    *  gone falls back to the system default and answers `AppMissingOpenedDefault`,
-   *  so the frontend can say so. Launch errors and a missed deadline answer
-   *  `NotOpened`. The `playwright-e2e` build records the file into
-   *  `crate::open_mock` instead of launching.
+   *  so the frontend can say so. A launch error answers `NotOpened`; a missed
+   *  deadline answers `TimedOut` (the launch may still land, so no second opener).
+   *  The `playwright-e2e` build records the file into `crate::open_mock` instead of launching.
    */
   openPathWithApp: (path: string, appChoice: string) =>
     __TAURI_INVOKE<OpenWithAppOutcome>('open_path_with_app', { path, appChoice }),
@@ -14949,6 +14949,11 @@ export type OpenWithAppOutcome =
     }
   // Nothing opened the file.
   | 'notOpened'
+  /**
+   *  The launch didn't answer in time and may still go through, so the caller
+   *  must NOT fall back to another opener (the file could open twice).
+   */
+  | 'timedOut'
 
 /**
  *  `open-with-copy-launched`: an "Open with" launch went ahead on read-only copies of
@@ -15004,7 +15009,7 @@ export type OpenWithCopyRefused = {
  *  `Unreadable`.
  */
 export type OpenWithCopySource =
-  // An entry inside a zip, tar, or 7z Cmdr browses like a folder.
+  // An entry inside a zip, tar, 7z, or rar Cmdr browses like a folder.
   | 'archive'
   // A blob in one of a repo's virtual `.git` history trees.
   | 'repoHistory'
