@@ -27,6 +27,8 @@ restic backup's snapshots: the overlay row, the parked hub, and the write guards
 - `google_drive/`: Drive item links, with `mirror_db.rs` as the mirror-mode fallback.
 - `file_provider_actions/`: every provider's own File Provider actions in the file context menu (Dropbox, Google Drive,
   MacDroid, any provider).
+- `open_rules.rs`: launches a file in the app pinned to its type (`open_with_pinned_app`), falling back to the system default
+  when that app is gone; `OpenWithAppOutcome` has a distinct `TimedOut` so the frontend never opens a file twice.
 - `open_with.rs`: the "Open with" candidate apps. `share.rs`: the `Share` submenu's services.
 - `get_info.rs`: Finder's Get Info window, through `osascript`, refusing up front when the user has turned off Cmdr's control
   of Finder (why `osascript` and not an in-process Apple Event: its module doc).
