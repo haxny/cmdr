@@ -8,10 +8,10 @@
 //! re-opens the archive and walks to its target ([`RarStore::open_read`]), and a
 //! bulk copy decodes the stream once ([`stream_subtree`]).
 //!
-//! Encryption: libarchive can't decrypt RAR without a passphrase API we don't
-//! use, so an encrypted entry lists (when its header is plaintext) and refuses to
-//! read with [`ArchiveError::Encrypted`]; a header-encrypted archive fails the
-//! parse with the same signal. Multi-volume sets aren't joined: one part lists
+//! Encryption: libarchive's RAR reader can't decrypt at all, so an encrypted
+//! entry lists (when its header is plaintext) and refuses to read with
+//! [`ArchiveError::EncryptedUnsupported`] (rejected, never a password prompt); a
+//! header-encrypted archive fails the parse with the same signal. Multi-volume sets aren't joined: one part lists
 //! what its headers say, and reading data past the part fails as `Corrupt`.
 
 use std::collections::HashMap;

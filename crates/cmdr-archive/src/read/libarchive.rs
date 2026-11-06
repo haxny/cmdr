@@ -251,11 +251,12 @@ impl LibArchive {
 
     /// Reads the current entry's data into `buf`, returning the bytes read (`0`
     /// at the end of the entry). An encrypted entry is refused up front with
-    /// [`ArchiveError::Encrypted`]: libarchive can't decrypt RAR without a
-    /// passphrase, which we don't pass.
+    /// [`ArchiveError::EncryptedUnsupported`]: libarchive's RAR reader has no
+    /// decryption at all ("RAR encryption support unavailable" in
+    /// `archive_read_support_format_rar.c` v3.7.4), so no password would help.
     pub(super) fn read_data(&mut self, buf: &mut [u8]) -> Result<usize, ArchiveError> {
         if self.current_encrypted {
-            return Err(ArchiveError::Encrypted);
+            return Err(ArchiveError::EncryptedUnsupported);
         }
         // SAFETY: `buf` is a live, writable slice of exactly `buf.len()` bytes,
         // and `self.archive` is an open reader positioned on an entry.
@@ -315,7 +316,7 @@ fn classify(recorded: Option<CallbackFailure>, encrypted: bool, errno: c_int, de
         None => {}
     }
     if encrypted {
-        return ArchiveError::Encrypted;
+        return ArchiveError::EncryptedUnsupported;
     }
     if errno == ENOMEM {
         return ArchiveError::TooLarge(format!("RAR: {detail}"));
@@ -429,12 +430,18 @@ unsafe extern "C" fn read_callback(_a: *mut RawArchive, client_data: *mut c_void
     }
 }
 
+/// What the skip callback returns on any failure: "skipped nothing". libarchive's
+/// `client_skip_proxy` (archive_read.c v3.7.4) reads ANY return as a byte count
+/// and loops on it, so a negative `ARCHIVE_FATAL` would be misread; `0` makes it
+/// fall back to the read callback, which surfaces the recorded failure as `-1`.
+const SKIP_CALLBACK_FAILED: i64 = 0;
+
 /// `archive_skip_callback`: skips up to `request` bytes without reading them,
-/// returning how many it skipped (never past the end of the file).
+/// returning how many it skipped (never past the end of the file), `0` on failure.
 unsafe extern "C" fn skip_callback(_a: *mut RawArchive, client_data: *mut c_void, request: i64) -> i64 {
     // SAFETY: libarchive passes back the data pointer we registered.
     unsafe {
-        with_data(client_data, i64::from(ARCHIVE_FATAL), |data| {
+        with_data(client_data, SKIP_CALLBACK_FAILED, |data| {
             if request <= 0 {
                 return 0;
             }
@@ -442,7 +449,7 @@ unsafe extern "C" fn skip_callback(_a: *mut RawArchive, client_data: *mut c_void
                 Ok(pos) => pos,
                 Err(err) => {
                     data.record(CallbackFailure::Io(err));
-                    return i64::from(ARCHIVE_FATAL);
+                    return SKIP_CALLBACK_FAILED;
                 }
             };
             let skip = (request as u64).min(data.size.saturating_sub(pos));
@@ -450,7 +457,7 @@ unsafe extern "C" fn skip_callback(_a: *mut RawArchive, client_data: *mut c_void
                 Ok(_) => skip as i64,
                 Err(err) => {
                     data.record(CallbackFailure::Io(err));
-                    i64::from(ARCHIVE_FATAL)
+                    SKIP_CALLBACK_FAILED
                 }
             }
         })
@@ -510,8 +517,19 @@ mod tests {
     }
 
     #[test]
-    fn an_encrypted_entry_is_the_encrypted_signal() {
-        assert_eq!(classify(None, true, 79, "x".into()), ArchiveError::Encrypted);
+    fn an_encrypted_entry_is_the_no_password_helps_signal() {
+        // Never `Encrypted`: that prompts, and libarchive can't use a RAR password.
+        assert_eq!(classify(None, true, 79, "x".into()), ArchiveError::EncryptedUnsupported);
+    }
+
+    #[test]
+    fn a_failed_skip_reports_nothing_skipped_never_a_negative_count() {
+        // A missing callback box is the failure path `with_data` takes; libarchive
+        // reads the return as a byte count, so it must be 0, not ARCHIVE_FATAL.
+        // SAFETY: a NULL archive and NULL data: `skip_callback` touches neither
+        // (`with_data` returns its on-error value for NULL data).
+        let skipped = unsafe { skip_callback(std::ptr::null_mut(), std::ptr::null_mut(), 4096) };
+        assert_eq!(skipped, 0);
     }
 
     #[test]

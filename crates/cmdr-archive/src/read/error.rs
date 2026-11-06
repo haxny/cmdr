@@ -37,6 +37,12 @@ pub enum ArchiveError {
     /// ZipCrypto, whose 1-byte open check false-accepts ~1/256 of wrong passwords.
     WrongPassword,
 
+    /// The entry (or a RAR's headers) is encrypted with a cipher this build can
+    /// detect but never decrypt, so no password would help: RAR, whose
+    /// libarchive reader has no decryption at all. Distinct from
+    /// [`Self::Encrypted`] so the volume layer rejects it instead of prompting.
+    EncryptedUnsupported,
+
     /// The archive is a valid zip but uses something we can't handle: a
     /// compression method this build doesn't decode, or an unsupported LZMA
     /// variant.
@@ -75,6 +81,9 @@ impl ErrorLogText for ArchiveError {
             Self::Corrupt(msg) => write!(out, "corrupt archive: {msg}"),
             Self::Encrypted => out.write_str("archive entry is encrypted"),
             Self::WrongPassword => out.write_str("archive password is incorrect"),
+            Self::EncryptedUnsupported => {
+                out.write_str("archive entry is encrypted with a cipher this reader can't decrypt")
+            }
             Self::Unsupported(msg) => write!(out, "unsupported archive feature: {msg}"),
             Self::TooLarge(msg) => write!(out, "archive is too large to browse: {msg}"),
             Self::NotFound(path) => {

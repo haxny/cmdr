@@ -267,10 +267,12 @@ macOS 27.0.1, `bsdtar --version` = bsdtar 3.5.3 - libarchive 3.7.4, FFI signatur
 `archive.h` / `archive_entry.h`, 2026-11-06.) Every symbol used predates libarchive 3.4 (RAR5 support), and macOS 12,
 the app's floor, ships 3.5.x; only 27.0.1 is verified.
 
-**Encryption is detected, never decrypted.** We pass libarchive no passphrase, so a data-encrypted entry lists (its
-header is plaintext) and reading it answers `Encrypted`; a header-encrypted RAR fails the parse with `Encrypted`.
-`Encrypted` maps to the same needs-password prompt as zip and 7z, but the RAR reader ignores the password the user then
-types, so the prompt comes back. Wiring it through (`archive_read_add_passphrase`) is a follow-up.
+**Encryption is detected, never decrypted, and never prompts.** libarchive's RAR reader has no decryption at all
+(`archive_read_support_format_rar.c` v3.7.4 answers "RAR encryption support unavailable", so
+`archive_read_add_passphrase` would change nothing). A data-encrypted entry lists (its header is plaintext) and reading
+it answers `ArchiveError::EncryptedUnsupported`; a header-encrypted RAR fails the parse with the same. That variant maps
+to `VolumeError::NotSupported` with the rejection family, NOT to `NeedsPassword`: a prompt whose answer can't be used
+would only come back. The listing still marks each entry `encrypted`.
 
 **Multi-volume sets aren't joined.** Opening `x.part1.rar` lists what its headers say; reading data that continues into
 the next part fails as `Corrupt`. Joining the parts is its own task.

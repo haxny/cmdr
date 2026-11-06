@@ -998,3 +998,17 @@ async fn a_batch_scan_stops_when_it_is_told_to() {
 
     cmdr_fs::volume::conformance::assert_batch_scan_stops_when_told(&volume, Path::new("dir")).await;
 }
+
+#[test]
+fn an_encryption_no_password_can_open_is_rejected_not_prompted() {
+    // RAR's reader can't decrypt at all: prompting would only bring the prompt
+    // back, so it joins the rejection family instead of `NeedsPassword`.
+    assert!(matches!(
+        to_volume_error(ArchiveError::EncryptedUnsupported),
+        VolumeError::NotSupported
+    ));
+    assert!(matches!(
+        to_volume_error(ArchiveError::Encrypted),
+        VolumeError::NeedsPassword { wrong_attempt: false }
+    ));
+}

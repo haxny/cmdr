@@ -138,7 +138,7 @@ impl EntryStore {
             }
             EntryStore::Tar(store) => store.open_read(inner, size, source),
             EntryStore::SevenZ(store) => store.open_read(inner, size, source, password),
-            // RAR decryption isn't wired: an encrypted entry answers `Encrypted`.
+            // libarchive can't decrypt RAR: an encrypted entry answers `EncryptedUnsupported`.
             EntryStore::Rar(store) => store.open_read(inner, size, source),
         }
     }

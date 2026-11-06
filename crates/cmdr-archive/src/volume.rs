@@ -842,10 +842,12 @@ fn to_volume_error(err: ArchiveError) -> VolumeError {
         ArchiveError::WrongPassword => VolumeError::NeedsPassword { wrong_attempt: true },
         // The rejection family — "this backend can't or won't serve this
         // archive": not-a-zip, an unsupported codec, or a synthesized tree past
-        // the node-count DoS cap. All collapse to `NotSupported`.
-        ArchiveError::NotAnArchive | ArchiveError::Unsupported(_) | ArchiveError::TooLarge(_) => {
-            VolumeError::NotSupported
-        }
+        // the node-count DoS cap, or an encryption no password can open (RAR:
+        // prompting would only bring the prompt back). All collapse to `NotSupported`.
+        ArchiveError::NotAnArchive
+        | ArchiveError::Unsupported(_)
+        | ArchiveError::TooLarge(_)
+        | ArchiveError::EncryptedUnsupported => VolumeError::NotSupported,
     }
 }
 

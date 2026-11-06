@@ -275,7 +275,7 @@ async fn one_pass_subtree_extract_over_a_solid_archive_reads_every_file() {
 // ---- Encryption ------------------------------------------------------------
 
 #[tokio::test]
-async fn data_encrypted_rar_lists_but_reading_is_the_encrypted_signal() {
+async fn data_encrypted_rar_lists_but_reading_is_refused_without_a_prompt() {
     let (index, src) = parse(RAR4_ENCRYPTED_DATA).expect("headers are plaintext, so it lists");
     assert_eq!(
         listing(&index, ""),
@@ -289,7 +289,7 @@ async fn data_encrypted_rar_lists_but_reading_is_the_encrypted_signal() {
     let err = read_all(&index, Arc::clone(&src), "foo.txt")
         .await
         .expect_err("encrypted");
-    assert_eq!(err, ArchiveError::Encrypted);
+    assert_eq!(err, ArchiveError::EncryptedUnsupported);
 
     let mut reader = index.open_subtree_extract("", src, None);
     let mut saw_encrypted = false;
@@ -297,24 +297,27 @@ async fn data_encrypted_rar_lists_but_reading_is_the_encrypted_signal() {
         match reader.next_member().await {
             Ok(Some(_)) => {
                 if let Err(err) = reader.next_chunk().await {
-                    saw_encrypted = err == ArchiveError::Encrypted;
+                    saw_encrypted = err == ArchiveError::EncryptedUnsupported;
                     break;
                 }
             }
             Ok(None) => break,
             Err(err) => {
-                saw_encrypted = err == ArchiveError::Encrypted;
+                saw_encrypted = err == ArchiveError::EncryptedUnsupported;
                 break;
             }
         }
     }
-    assert!(saw_encrypted, "the subtree extract reports the typed Encrypted signal");
+    assert!(
+        saw_encrypted,
+        "the subtree extract reports the typed EncryptedUnsupported signal"
+    );
 }
 
 #[test]
-fn header_encrypted_rar_is_the_encrypted_signal_at_parse() {
+fn header_encrypted_rar_is_refused_at_parse_without_a_prompt() {
     let err = parse_err(RAR4_ENCRYPTED_HEADER);
-    assert_eq!(err, ArchiveError::Encrypted);
+    assert_eq!(err, ArchiveError::EncryptedUnsupported);
 }
 
 // ---- Damage, hostile sources -----------------------------------------------

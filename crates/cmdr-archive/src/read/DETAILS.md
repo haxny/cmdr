@@ -385,15 +385,17 @@ it works.
 `Box::into_raw`'d `CallbackData` (a `SourceReader`, the block the read callback last handed out, and the callbacks'
 recorded failure). `Drop` frees the reader FIRST, then the box, so the data outlives every callback. Read / skip / seek
 / close callbacks are `extern "C"` and run inside `catch_unwind`: a panic or an I/O error is recorded in the box and
-turns into the callback's error return (`-1` for read, `ARCHIVE_FATAL` for skip/seek), never an unwind into C. Neither
-`Send` nor `Sync`: it lives and dies on one `spawn_blocking` thread.
+turns into the callback's error return (`-1` for read, `ARCHIVE_FATAL` for seek, `0` for skip: libarchive's
+`client_skip_proxy` reads any skip return as a byte count, so `0` makes it fall back to the read callback, which then
+reports the recorded failure), never an unwind into C. Neither `Send` nor `Sync`: it lives and dies on one
+`spawn_blocking` thread.
 
 **Errors by code, recorded failure, flag, and errno; never by text.** `classify` (unit-tested) ranks: the callback's
 recorded I/O error (`ArchiveError::from`, so a short read is `Corrupt` and a live fault stays `Io`), a recorded panic
-(`Corrupt`), the entry's `archive_entry_is_encrypted` (`Encrypted`), `ENOMEM` (`TooLarge`), else `Corrupt` with
-`archive_error_string` as detail only. A header-encrypted RAR4 is caught because `archive_read_next_header` hands back
-its freshly cleared entry even on `ARCHIVE_FATAL`, with the encryption flag set. `read_data` refuses an encrypted entry
-up front.
+(`Corrupt`), the entry's `archive_entry_is_encrypted` (`EncryptedUnsupported`: no password could help, so it rejects
+instead of prompting), `ENOMEM` (`TooLarge`), else `Corrupt` with `archive_error_string` as detail only. A
+header-encrypted RAR4 is caught because `archive_read_next_header` hands back its freshly cleared entry even on
+`ARCHIVE_FATAL`, with the encryption flag set. `read_data` refuses an encrypted entry up front.
 
 **Shape.** `rar::parse` walks every header with `archive_read_data_skip` between them: a seek over a non-solid entry's
 data (a 512-byte-block run lists the 14,617-byte `compress_normal` fixture reading 1,134 bytes), a decode for a solid
@@ -406,7 +408,8 @@ have). `RarStore::open_read` re-opens and walks to the first header whose saniti
 macOS 27.0.1 / libarchive 3.7.4, 2026-11-06): a 60 % cut of each fixture fails the PARSE as `Corrupt` ("Truncated input
 file", "Unsupported block header size"); a lone `part1.rar` of a multi-volume set lists its one file (20,111 B) and its
 read fails as `Corrupt` ("Truncated RAR file data"); non-RAR bytes are `Corrupt` ("Unrecognized archive format");
-`encryption_header.rar` is `Encrypted` at parse; `encryption_data.rar` lists and is `Encrypted` at read.
+`encryption_header.rar` is `EncryptedUnsupported` at parse; `encryption_data.rar` lists and is `EncryptedUnsupported` at
+read.
 
 ## Testing
 
