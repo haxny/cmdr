@@ -376,6 +376,38 @@ including the parent-backed `VolumeByteSource`, so a remote tar/7z browses and e
 reads with no new code. A compressed-tar index parse streams the whole file once over `read_range`; a 7z header parse
 benefits from `TailCachedSource`. The plain-tar random-access path issues one `read_range` per member read.
 
+## RAR (libarchive FFI)
+
+Why the system libarchive, and the platform scope: `../../DETAILS.md` § "RAR through the system libarchive". Here, how
+it works.
+
+**`libarchive.rs`, the only `unsafe` in the reader.** `LibArchive` owns one `archive*` (RAR + RAR5 formats only) and a
+`Box::into_raw`'d `CallbackData` (a `SourceReader`, the block the read callback last handed out, and the callbacks'
+recorded failure). `Drop` frees the reader FIRST, then the box, so the data outlives every callback. Read / skip / seek
+/ close callbacks are `extern "C"` and run inside `catch_unwind`: a panic or an I/O error is recorded in the box and
+turns into the callback's error return (`-1` for read, `ARCHIVE_FATAL` for skip/seek), never an unwind into C. Neither
+`Send` nor `Sync`: it lives and dies on one `spawn_blocking` thread.
+
+**Errors by code, recorded failure, flag, and errno; never by text.** `classify` (unit-tested) ranks: the callback's
+recorded I/O error (`ArchiveError::from`, so a short read is `Corrupt` and a live fault stays `Io`), a recorded panic
+(`Corrupt`), the entry's `archive_entry_is_encrypted` (`Encrypted`), `ENOMEM` (`TooLarge`), else `Corrupt` with
+`archive_error_string` as detail only. A header-encrypted RAR4 is caught because `archive_read_next_header` hands back
+its freshly cleared entry even on `ARCHIVE_FATAL`, with the encryption flag set. `read_data` refuses an encrypted entry
+up front.
+
+**Shape.** `rar::parse` walks every header with `archive_read_data_skip` between them: a seek over a non-solid entry's
+data (a 512-byte-block run lists the 14,617-byte `compress_normal` fixture reading 1,134 bytes), a decode for a solid
+one. Names go through `build_index` (sanitizer, `MAX_TREE_NODES`, child-before-parent order, which the RAR4 fixtures
+have). `RarStore::open_read` re-opens and walks to the first header whose sanitized name matches (like 7z);
+`stream_subtree` walks once and streams wanted members in archive order, stopping when the set empties. A read pumps
+`archive_read_data` in `CHUNK_SIZE` blocks.
+
+**What the fixtures showed** (`rar_test.rs`, libarchive's own fixtures, `../../test-fixtures/rar/README.md`; verified on
+macOS 27.0.1 / libarchive 3.7.4, 2026-11-06): a 60 % cut of each fixture fails the PARSE as `Corrupt` ("Truncated input
+file", "Unsupported block header size"); a lone `part1.rar` of a multi-volume set lists its one file (20,111 B) and its
+read fails as `Corrupt` ("Truncated RAR file data"); non-RAR bytes are `Corrupt` ("Unrecognized archive format");
+`encryption_header.rar` is `Encrypted` at parse; `encryption_data.rar` lists and is `Encrypted` at read.
+
 ## Testing
 
 `test_fixtures.rs` (lives at the archive root, shared with the volume/mutation/watch tests) builds clean zips with the
@@ -398,3 +430,7 @@ browse + solid-block extract of a later member. It also pins the ONE-PASS extrac
 reads = decode passes) proves `open_subtree_extract` decodes a compressed tar / solid 7z subtree exactly once (not once
 per file), delivers only the subtree's files, and round-trips a later chunk-spanning member. `format.rs` unit-tests
 suffix detection and the sequential class.
+
+`rar_test.rs` (macOS only) runs libarchive's RAR fixtures: exact listings, modes (incl. RAR5's read-only bit), stored,
+compressed, and solid reads (the LAST solid entry by SHA-256), the one-pass subtree extract, both encryption shapes,
+truncation, a failing and a panicking byte source, a lone multi-volume part, and the skip-not-read byte count.

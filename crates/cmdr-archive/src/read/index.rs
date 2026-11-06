@@ -111,6 +111,7 @@ pub(super) enum EntryStore {
     Zip(HashMap<String, super::zip::ZipHandle>),
     Tar(super::tar::TarStore),
     SevenZ(super::sevenz::SevenZStore),
+    Rar(super::rar::RarStore),
 }
 
 impl EntryStore {
@@ -137,6 +138,8 @@ impl EntryStore {
             }
             EntryStore::Tar(store) => store.open_read(inner, size, source),
             EntryStore::SevenZ(store) => store.open_read(inner, size, source, password),
+            // RAR decryption isn't wired: an encrypted entry answers `Encrypted`.
+            EntryStore::Rar(store) => store.open_read(inner, size, source),
         }
     }
 
@@ -163,6 +166,9 @@ impl EntryStore {
             EntryStore::SevenZ(_) => {
                 let password = password.map(str::to_owned);
                 spawn_blocking(move || super::sevenz::stream_subtree(source, wanted, password.as_deref(), &sink));
+            }
+            EntryStore::Rar(_) => {
+                spawn_blocking(move || super::rar::stream_subtree(source, wanted, &sink));
             }
             // Random-access: no one-pass producer. Dropping `sink` closes the
             // channel, so the reader yields no members.
@@ -271,8 +277,12 @@ impl ArchiveIndex {
                 Ok(build_index(entries, SidecarLayout::None)?
                     .into_index(|members| EntryStore::SevenZ(super::sevenz::SevenZStore::new(meta, members))))
             }
-            // The reader (system libarchive) lands in the next task.
-            ArchiveFormat::Rar => Err(ArchiveError::Unsupported("rar".into())),
+            // macOS only (the system libarchive); elsewhere `parse` is `Unsupported`.
+            ArchiveFormat::Rar => {
+                let entries = super::rar::parse(source)?;
+                Ok(build_index(entries, SidecarLayout::None)?
+                    .into_index(|members| EntryStore::Rar(super::rar::RarStore::new(members))))
+            }
         }
     }
 
@@ -317,7 +327,7 @@ impl ArchiveIndex {
             EntryStore::Zip(files) => files
                 .get(normalize_lookup(inner_path))
                 .map(super::zip::ZipHandle::header_offset),
-            EntryStore::Tar(_) | EntryStore::SevenZ(_) => None,
+            EntryStore::Tar(_) | EntryStore::SevenZ(_) | EntryStore::Rar(_) => None,
         }
     }
 

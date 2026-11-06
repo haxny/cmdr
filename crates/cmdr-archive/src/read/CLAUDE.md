@@ -1,8 +1,8 @@
 # Archive reading core
 
 The read-only engine under the `ArchiveVolume` backend: parse an archive's directory into a synthetic tree and
-stream-decompress entries. Serves zip, tar (+ gzip/xz/bzip2/zstd), and 7z behind ONE tree + query surface; only parsing
-and the per-entry read handle differ per format.
+stream-decompress entries. Serves zip, tar (+ gzip/xz/bzip2/zstd), 7z, and RAR behind ONE tree + query surface; only
+parsing and the per-entry read handle differ per format.
 
 **Volume-free by design.** Everything here deals in archive-native types (`ArchiveIndex` / `ArchiveNode` /
 `ArchiveError`); the [volume layer](../volume.rs) maps them onto `FileEntry` / `VolumeError`. Keep this module free of
@@ -16,8 +16,8 @@ the `Volume` trait, capability flags, and any write path.
 - `format.rs`: `open_tar_decoder` (the codecs), plus a re-export of the naming vocabulary — `ArchiveFormat`,
   `format_for_name` (detection SoT), `is_sequential` — which lives in `crates/cmdr-fs/src/archive_format.rs` because
   `FileEntry.is_archive` reads it.
-- `zip.rs` / `tar.rs` / `sevenz.rs`: per-format parse + producer + `EntryStore` arm. `zip_times.rs`: DOS-only entry
-  times (DETAILS § Entry times).
+- `zip.rs` / `tar.rs` / `sevenz.rs` / `rar.rs`: per-format parse + producer + `EntryStore` arm; RAR is macOS-only FFI
+  (`libarchive.rs`). `zip_times.rs`: DOS-only entry times.
 - `source.rs`: the `ArchiveByteSource` seam + `LocalFileSource` / `BytesSource` / `TailCachedSource`.
 - `reader.rs`: `ArchiveEntryReader` — chunked, off-executor decompression. `extract.rs`: `SubtreeExtractReader` — the
   one-pass subtree extractor for sequential formats (compressed tar, 7z), decode-once bulk extract.

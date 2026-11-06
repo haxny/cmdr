@@ -40,7 +40,16 @@ mod error;
 mod extract;
 mod format;
 mod index;
+// RAR reads through the system libarchive, which only macOS ships; elsewhere
+// `rar_unsupported.rs` answers `Unsupported` behind the same surface.
+#[cfg(target_os = "macos")]
+mod libarchive;
 mod name;
+#[cfg(target_os = "macos")]
+mod rar;
+#[cfg(not(target_os = "macos"))]
+#[path = "rar_unsupported.rs"]
+mod rar;
 mod raw;
 mod reader;
 mod sevenz;

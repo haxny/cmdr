@@ -252,6 +252,29 @@ password to read its metadata; zip and content-encrypted 7z ignore it at parse).
 
 Both are machine-readable.
 
+## RAR through the system libarchive
+
+RAR (1.5–4 and RAR5) browses and extracts read-only, **on macOS only**, through the libarchive macOS ships
+(`/usr/lib/libarchive.2.dylib`, linked as `#[link(name = "archive")]` against the SDK's `libarchive.tbd`). Mechanics
+(callbacks, error mapping, what each fixture proves): `src/read/DETAILS.md` § "RAR (libarchive FFI)".
+
+**Decision: FFI to the system libarchive, not a crate.** No pure-Rust RAR decoder exists; the `unrar` C source forbids
+using it to recreate the RAR compressor, which rules it out of a BSL repo; libarchive is BSD-2-Clause, already on every
+Mac, and adds nothing to the build or the bundle, so `cargo deny` is unchanged. The cost is a narrow `unsafe` FFI
+surface (`src/read/libarchive.rs`, 24 functions) and a macOS-only format: off macOS, `src/read/rar_unsupported.rs`
+answers `ArchiveError::Unsupported` behind the same surface, gated at module level in `src/read/mod.rs`. (Verified on
+macOS 27.0.1, `bsdtar --version` = bsdtar 3.5.3 - libarchive 3.7.4, FFI signatures checked against libarchive v3.7.4
+`archive.h` / `archive_entry.h`, 2026-11-06.) Every symbol used predates libarchive 3.4 (RAR5 support), and macOS 12,
+the app's floor, ships 3.5.x; only 27.0.1 is verified.
+
+**Encryption is detected, never decrypted.** We pass libarchive no passphrase, so a data-encrypted entry lists (its
+header is plaintext) and reading it answers `Encrypted`; a header-encrypted RAR fails the parse with `Encrypted`.
+`Encrypted` maps to the same needs-password prompt as zip and 7z, but the RAR reader ignores the password the user then
+types, so the prompt comes back. Wiring it through (`archive_read_add_passphrase`) is a follow-up.
+
+**Multi-volume sets aren't joined.** Opening `x.part1.rar` lists what its headers say; reading data that continues into
+the next part fails as `Corrupt`. Joining the parts is its own task.
+
 ## Routing and lifecycle (`src/boundary.rs` + `VolumeManager::resolve`)
 
 An `ArchiveVolume` is never constructed here directly in production — it's minted on demand by
