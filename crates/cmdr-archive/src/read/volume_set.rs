@@ -256,28 +256,34 @@ impl PartWalk {
 }
 
 /// Plans the parts of `path`'s set with a blocking `is_file` probe.
+///
+/// A probe that errors counts as "no such part": the probes are speculative (a
+/// plain `x.rar` asks for `x.r00`), so a denied or timed-out stat must not stop
+/// the entered file from opening alone. The entered file's own errors surface
+/// when it is opened.
 pub(crate) fn plan_parts(
     path: &Path,
     format: ArchiveFormat,
     mut is_file: impl FnMut(&Path) -> io::Result<bool>,
-) -> io::Result<SetPlan> {
+) -> SetPlan {
     let mut walk = PartWalk::new(path, format);
     while let Some(candidate) = walk.probe() {
-        let exists = is_file(candidate)?;
+        let exists = is_file(candidate).unwrap_or_else(|err| {
+            log::debug!(target: "archive", "Couldn't probe a RAR part, treating it as absent: {kind:?}", kind = err.kind());
+            false
+        });
         walk.answer(exists);
     }
-    Ok(walk.finish())
+    walk.finish()
 }
 
 /// Opens a LOCAL archive's byte source: a [`LocalFileSource`] over `path`, or,
 /// for a RAR set, a [`VolumeSetSource`] over its parts. Blocking (stats and
 /// opens files): call from `spawn_blocking`.
 pub(crate) fn open_local_source(path: &Path, format: ArchiveFormat) -> io::Result<Arc<dyn ArchiveByteSource>> {
-    let plan = plan_parts(path, format, |candidate| match std::fs::metadata(candidate) {
-        Ok(meta) => Ok(meta.is_file()),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(err) => Err(err),
-    })?;
+    let plan = plan_parts(path, format, |candidate| {
+        std::fs::metadata(candidate).map(|meta| meta.is_file())
+    });
     let paths = match plan {
         SetPlan::Single => return Ok(Arc::new(LocalFileSource::open(path)?)),
         SetPlan::Set(paths) => paths,

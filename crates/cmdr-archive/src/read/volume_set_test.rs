@@ -57,7 +57,7 @@ fn non_rar_and_degenerate_names_are_not_sets() {
 
 fn plan(path: &str, format: ArchiveFormat, existing: &[&str]) -> Option<Vec<PathBuf>> {
     let existing: HashSet<PathBuf> = existing.iter().map(PathBuf::from).collect();
-    match plan_parts(Path::new(path), format, |p| Ok(existing.contains(p))).expect("no probe error") {
+    match plan_parts(Path::new(path), format, |p| Ok(existing.contains(p))) {
         SetPlan::Single => None,
         SetPlan::Set(parts) => Some(parts),
     }
@@ -104,4 +104,27 @@ fn a_later_part_without_part_one_opens_alone_and_other_formats_never_gather() {
         ),
         None
     );
+}
+
+#[test]
+fn a_probe_that_errors_means_the_part_is_absent_not_a_failed_open() {
+    for kind in [io::ErrorKind::PermissionDenied, io::ErrorKind::TimedOut] {
+        let plan = plan_parts(Path::new("/d/x.rar"), ArchiveFormat::Rar, |_| {
+            Err(io::Error::from(kind))
+        });
+        assert!(matches!(plan, SetPlan::Single), "{kind:?}");
+    }
+}
+
+#[test]
+fn a_probe_error_after_some_parts_ends_the_walk_with_the_parts_found() {
+    let plan = plan_parts(Path::new("/d/x.part1.rar"), ArchiveFormat::Rar, |p| {
+        if p == Path::new("/d/x.part1.rar") {
+            Ok(true)
+        } else {
+            Err(io::Error::from(io::ErrorKind::TimedOut))
+        }
+    });
+    // A lone first part is still a (one-part) set, and only the found part is in it.
+    assert!(matches!(plan, SetPlan::Set(ref parts) if parts.len() == 1));
 }

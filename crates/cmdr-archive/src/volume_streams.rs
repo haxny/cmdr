@@ -16,6 +16,7 @@ use super::to_volume_error;
 use crate::read::{PartWalk, SetPlan, VolumeSetSource};
 use crate::{ArchiveByteSource, ArchiveEntryReader, ArchiveFormat, SubtreeExtractReader};
 use cmdr_fs::error_detail::ErrorDetail;
+use cmdr_fs::log_error::LogError;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses, Xattr};
 use cmdr_fs::volume::{ExtractedFile, SequentialExtract, Volume, VolumeError, VolumeReadStream};
 
@@ -302,7 +303,11 @@ pub(super) async fn remote_set_source(
                 true
             }
             Ok(_) | Err(VolumeError::NotFound(_)) => false,
-            Err(err) => return Err(err),
+            // Speculative probe (a plain `x.rar` asks for `x.r00`): no answer means no such part.
+            Err(err) => {
+                log::debug!(target: "archive", "Couldn't probe a RAR part, treating it as absent: {e}", e = LogError(&err));
+                false
+            }
         };
         walk.answer(found);
     }

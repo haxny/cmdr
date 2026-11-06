@@ -1100,6 +1100,26 @@ mod rar {
     }
 
     #[tokio::test]
+    async fn a_remote_plain_rar_opens_when_probing_its_next_part_cannot_be_answered() {
+        let parent = Arc::new(InMemoryVolume::new("remote"));
+        let path = PathBuf::from("/remote/plain.rar");
+        parent.create_file(&path, RAR4_BASIC).await.expect("load the rar");
+        // The speculative `plain.r00` stat gets no answer (a timeout, a denied share).
+        parent.set_stat_failing(Path::new("/remote/plain.r00"));
+        let volume = ArchiveVolume::new(
+            Arc::clone(&parent) as Arc<dyn Volume>,
+            path,
+            ArchiveFormat::Rar,
+            VolumeHost::detached(),
+        );
+        let root = volume
+            .list_directory(Path::new(""), None)
+            .await
+            .expect("the rar still lists");
+        assert!(names(&root).contains(&"test.txt".to_string()));
+    }
+
+    #[tokio::test]
     async fn a_remote_rar_set_reads_every_part_through_the_parent() {
         let parent = Arc::new(InMemoryVolume::new("remote"));
         for (n, bytes) in [SET_PART1, SET_PART2, SET_PART3].into_iter().enumerate() {
