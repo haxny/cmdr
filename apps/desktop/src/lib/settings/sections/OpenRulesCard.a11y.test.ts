@@ -8,7 +8,7 @@ import { mount, tick } from 'svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import OpenRulesCard from './OpenRulesCard.svelte'
 
-const rules = vi.hoisted(() => ({ current: {} as Record<string, string> }))
+const rules = vi.hoisted((): { current: Record<string, string> } => ({ current: {} }))
 
 vi.mock('#lib/settings/index.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
