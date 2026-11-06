@@ -1021,6 +1021,100 @@ mod rar {
 
     const RAR4_BASIC: &[u8] = include_bytes!("../test-fixtures/rar/test_read_format_rar.rar");
     const RAR4_ENCRYPTED_DATA: &[u8] = include_bytes!("../test-fixtures/rar/test_read_format_rar_encryption_data.rar");
+    const SET_PART1: &[u8] = include_bytes!("../test-fixtures/rar/test_rar_multivolume_single_file.part1.rar");
+    const SET_PART2: &[u8] = include_bytes!("../test-fixtures/rar/test_rar_multivolume_single_file.part2.rar");
+    const SET_PART3: &[u8] = include_bytes!("../test-fixtures/rar/test_rar_multivolume_single_file.part3.rar");
+    const SET_ENTRY: &str = "LibarchiveAddingTest.html";
+    const SET_ENTRY_SIZE: usize = 20111;
+    /// The tail libarchive's own multivolume test checks for (`test-fixtures/rar/README.md`).
+    const SET_ENTRY_TAIL: &[u8] = b"</P>\n</BODY>\n</HTML>";
+
+    /// Writes the set's `parts` (1-based numbers) into a fresh dir as `set.partN.rar`.
+    fn write_set(parts: &[usize]) -> (TestDir, PathBuf) {
+        let dir = TestDir::new("archive-rar-set");
+        for &n in parts {
+            let bytes = [SET_PART1, SET_PART2, SET_PART3][n - 1];
+            std::fs::write(dir.join(format!("set.part{n}.rar")), bytes).expect("write part");
+        }
+        let root = dir.join("");
+        (dir, root)
+    }
+
+    fn local_rar(path: PathBuf) -> ArchiveVolume {
+        let parent = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
+        ArchiveVolume::new(parent, path, ArchiveFormat::Rar, VolumeHost::detached())
+    }
+
+    fn assert_is_the_set_entry(bytes: &[u8]) {
+        assert_eq!(bytes.len(), SET_ENTRY_SIZE);
+        assert!(
+            bytes.ends_with(SET_ENTRY_TAIL),
+            "tail: {:?}",
+            &bytes[bytes.len() - 40..]
+        );
+    }
+
+    #[tokio::test]
+    async fn rar_folder_copy_streams_a_directory_through_the_one_pass_extract() {
+        let archive = TestArchive::from_bytes(RAR4_BASIC.to_vec());
+        let volume = rar_volume(&archive);
+
+        let mut extract = volume
+            .open_sequential_extract(Path::new("testdir"))
+            .await
+            .expect("open the extract");
+        let file = extract.next_file().await.expect("next_file").expect("one member");
+        assert_eq!(file.source_path, archive.path.join("testdir/test.txt"));
+        assert_eq!(file.size, 20);
+        let bytes = drain(extract.current_stream().as_mut()).await.expect("member bytes");
+        assert_eq!(bytes, b"test text document\r\n");
+        assert!(extract.next_file().await.expect("end").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_local_rar_set_lists_and_reads_from_any_part() {
+        let (_dir, root) = write_set(&[1, 2, 3]);
+        for entered in ["set.part1.rar", "set.part2.rar"] {
+            let volume = local_rar(root.join(entered));
+            let listing = volume.list_directory(Path::new(""), None).await.expect("list");
+            assert_eq!(names(&listing), [SET_ENTRY], "entered {entered}");
+            assert_eq!(listing[0].size, Some(SET_ENTRY_SIZE as u64));
+            let bytes = read_all(&volume, Path::new(SET_ENTRY)).await.expect("read the set");
+            assert_is_the_set_entry(&bytes);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_local_rar_set_missing_a_part_lists_but_does_not_read() {
+        let (_dir, root) = write_set(&[1, 2]);
+        let volume = local_rar(root.join("set.part1.rar"));
+        let listing = volume.list_directory(Path::new(""), None).await.expect("list");
+        assert_eq!(names(&listing), [SET_ENTRY]);
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            read_all(&volume, Path::new(SET_ENTRY)),
+        )
+        .await
+        .expect("never hangs");
+        assert!(matches!(result, Err(VolumeError::IoError { .. })), "got {result:?}");
+    }
+
+    #[tokio::test]
+    async fn a_remote_rar_set_reads_every_part_through_the_parent() {
+        let parent = Arc::new(InMemoryVolume::new("remote"));
+        for (n, bytes) in [SET_PART1, SET_PART2, SET_PART3].into_iter().enumerate() {
+            let path = PathBuf::from(format!("/remote/set.part{}.rar", n + 1));
+            parent.create_file(&path, bytes).await.expect("load part");
+        }
+        let volume = ArchiveVolume::new(
+            Arc::clone(&parent) as Arc<dyn Volume>,
+            PathBuf::from("/remote/set.part1.rar"),
+            ArchiveFormat::Rar,
+            VolumeHost::detached(),
+        );
+        let bytes = read_all(&volume, Path::new(SET_ENTRY)).await.expect("read the set");
+        assert_is_the_set_entry(&bytes);
+    }
 
     fn rar_volume(archive: &TestArchive) -> ArchiveVolume {
         let parent = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());

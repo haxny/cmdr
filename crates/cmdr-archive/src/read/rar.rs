@@ -11,8 +11,11 @@
 //! Encryption: libarchive's RAR reader can't decrypt at all, so an encrypted
 //! entry lists (when its header is plaintext) and refuses to read with
 //! [`ArchiveError::EncryptedUnsupported`] (rejected, never a password prompt); a
-//! header-encrypted archive fails the parse with the same signal. Multi-volume sets aren't joined: one part lists
-//! what its headers say, and reading data past the part fails as `Corrupt`.
+//! header-encrypted archive fails the parse with the same signal.
+//!
+//! Multi-volume sets: a [`VolumeSetSource`](super::volume_set::VolumeSetSource)
+//! hands [`LibArchive`] every part, so an entry spanning parts lists and reads
+//! whole; a missing later part fails the read `Corrupt` naming the part.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -179,3 +182,7 @@ pub(super) fn stream_subtree(
 #[cfg(test)]
 #[path = "rar_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "rar_multivolume_test.rs"]
+mod multivolume_tests;

@@ -41,6 +41,14 @@ pub trait ArchiveByteSource: Send + Sync {
     /// read. A return of `0` means end of file. Like `pread`, this may return a
     /// short read; callers loop as needed (the fsm drivers do).
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize>;
+
+    /// Every part of the multi-volume set this source opens, in order (this
+    /// source's own bytes are part 1), or `None` for a plain single file. Only
+    /// `VolumeSetSource` (`volume_set.rs`) answers `Some`;
+    /// the RAR reader hands each part to libarchive as its own volume.
+    fn volume_parts(&self) -> Option<&[Arc<dyn ArchiveByteSource>]> {
+        None
+    }
 }
 
 impl<T: ArchiveByteSource + ?Sized> ArchiveByteSource for Arc<T> {
@@ -49,6 +57,9 @@ impl<T: ArchiveByteSource + ?Sized> ArchiveByteSource for Arc<T> {
     }
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {
         (**self).read_at(offset, buf)
+    }
+    fn volume_parts(&self) -> Option<&[Arc<dyn ArchiveByteSource>]> {
+        (**self).volume_parts()
     }
 }
 

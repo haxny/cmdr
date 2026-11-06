@@ -381,19 +381,32 @@ benefits from `TailCachedSource`. The plain-tar random-access path issues one `r
 Why the system libarchive, and the platform scope: `../../DETAILS.md` § "RAR through the system libarchive". Here, how
 it works.
 
-**`libarchive.rs`, the only `unsafe` in the reader.** `LibArchive` owns one `archive*` (RAR + RAR5 formats only) and a
-`Box::into_raw`'d `CallbackData` (a `SourceReader`, the block the read callback last handed out, and the callbacks'
-recorded failure). `Drop` frees the reader FIRST, then the box, so the data outlives every callback. Read / skip / seek
-/ close callbacks are `extern "C"` and run inside `catch_unwind`: a panic or an I/O error is recorded in the box and
-turns into the callback's error return (`-1` for read, `ARCHIVE_FATAL` for seek, `0` for skip: libarchive's
-`client_skip_proxy` reads any skip return as a byte count, so `0` makes it fall back to the read callback, which then
-reports the recorded failure), never an unwind into C. Neither `Send` nor `Sync`: it lives and dies on one
-`spawn_blocking` thread.
+**`libarchive.rs`, the only `unsafe` in the reader.** `LibArchive` owns one `archive*` (RAR + RAR5 formats only) and one
+`Box::into_raw`'d `CallbackData` per volume (a `SourceReader`, the block the read callback last handed out, the
+callbacks' recorded failure, and whether the part's end was reached). The boxes are owned by the `LibArchive` before
+`archive_read_new` runs, so every early return frees them; `Drop` frees the reader FIRST, then each box exactly once, so
+the data outlives every callback. Read / skip / seek / switch / close callbacks are `extern "C"` and run inside
+`catch_unwind`: a panic or an I/O error is recorded in the box and turns into the callback's error return (`-1` for
+read, `ARCHIVE_FATAL` for seek, `0` for skip: libarchive's `client_skip_proxy` reads any skip return as a byte count, so
+`0` makes it fall back to the read callback, which then reports the recorded failure), never an unwind into C. Neither
+`Send` nor `Sync`: it lives and dies on one `spawn_blocking` thread.
+
+**Multi-volume sets** (`volume_set.rs`). The volume layer finds the parts by name (`RarSetNaming`, walked by `PartWalk`
+so the blocking local probe and the async remote one share the rules) and hands a `VolumeSetSource`: reads go to part 1,
+and `ArchiveByteSource::volume_parts` lists every part. `LibArchive` registers part 1 with
+`archive_read_set_callback_data` and appends the rest with `archive_read_append_callback_data`; libarchive moves to the
+next node when a part's read callback returns `0` (`__archive_read_filter_ahead`), calling our switch callback, which
+rewinds the part it moves to (as libarchive's own `file_switch` reopens a file), while a seek across parts probes each
+with `SEEK_END` then positions with `SEEK_SET` (`__archive_read_filter_seek`). (Verified against libarchive v3.7.4
+`archive.h` / `archive_read.c`, and on macOS 27.0.1 by `rar_multivolume_test.rs`: the 3-part fixture reads 20,111 B with
+the SHA-256 that libarchive's own `archive_read_open_filenames` yields, 2026-11-06.)
 
 **Errors by code, recorded failure, flag, and errno; never by text.** `classify` (unit-tested) ranks: the callback's
 recorded I/O error (`ArchiveError::from`, so a short read is `Corrupt` and a live fault stays `Io`), a recorded panic
 (`Corrupt`), the entry's `archive_entry_is_encrypted` (`EncryptedUnsupported`: no password could help, so it rejects
-instead of prompting), `ENOMEM` (`TooLarge`), else `Corrupt` with `archive_error_string` as detail only. A
+instead of prompting), a set whose LAST part's read callback reached its end
+(`Corrupt("RAR: part N of the set is missing")`: libarchive wanted more than the gathered parts hold; a cut-short final
+part reads the same way), `ENOMEM` (`TooLarge`), else `Corrupt` with `archive_error_string` as detail only. A
 header-encrypted RAR4 is caught because `archive_read_next_header` hands back its freshly cleared entry even on
 `ARCHIVE_FATAL`, with the encryption flag set. `read_data` refuses an encrypted entry up front.
 
@@ -406,10 +419,10 @@ have). `RarStore::open_read` re-opens and walks to the first header whose saniti
 
 **What the fixtures showed** (`rar_test.rs`, libarchive's own fixtures, `../../test-fixtures/rar/README.md`; verified on
 macOS 27.0.1 / libarchive 3.7.4, 2026-11-06): a 60 % cut of each fixture fails the PARSE as `Corrupt` ("Truncated input
-file", "Unsupported block header size"); a lone `part1.rar` of a multi-volume set lists its one file (20,111 B) and its
-read fails as `Corrupt` ("Truncated RAR file data"); non-RAR bytes are `Corrupt` ("Unrecognized archive format");
-`encryption_header.rar` is `EncryptedUnsupported` at parse; `encryption_data.rar` lists and is `EncryptedUnsupported` at
-read.
+file", "Unsupported block header size"); a lone `part1.rar` handed over as a plain file lists its one file (20,111 B)
+and its read fails as `Corrupt` ("Truncated RAR file data"), and as a set of one it names part 2 as missing; non-RAR
+bytes are `Corrupt` ("Unrecognized archive format"); `encryption_header.rar` is `EncryptedUnsupported` at parse;
+`encryption_data.rar` lists and is `EncryptedUnsupported` at read.
 
 ## Testing
 
@@ -437,3 +450,5 @@ suffix detection and the sequential class.
 `rar_test.rs` (macOS only) runs libarchive's RAR fixtures: exact listings, modes (incl. RAR5's read-only bit), stored,
 compressed, and solid reads (the LAST solid entry by SHA-256), the one-pass subtree extract, both encryption shapes,
 truncation, a failing and a panicking byte source, a lone multi-volume part, and the skip-not-read byte count.
+`rar_multivolume_test.rs` lists, reads, and one-pass-extracts the 3-part set and names a missing part 2 or 3;
+`volume_set_test.rs` pins the naming and the gathering rules.

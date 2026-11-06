@@ -400,7 +400,8 @@ fn a_panicking_byte_source_is_caught_at_the_callback() {
     assert!(is_damage(&err), "got {err:?}");
 }
 
-// ---- Multi-volume (Task 8 territory): one part alone must not hang or panic --
+// ---- Multi-volume: one part handed over as a plain file must not hang or panic --
+// (sets proper: `rar_multivolume_test.rs`)
 
 #[tokio::test]
 async fn a_lone_multivolume_part_lists_and_fails_its_read_cleanly() {

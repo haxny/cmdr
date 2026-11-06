@@ -99,9 +99,11 @@ never panic.
 ### `test_rar_multivolume_single_file.part1.rar` .. `part3.rar`
 
 One stored file across three volumes (`test_read_format_rar_multivolume_stored_file`): `LibarchiveAddingTest.html`,
-20111 bytes, mode 33188, ends with `<P STYLE="margin-bottom: 0in"><BR>\n</P>\n</BODY>\n</HTML>`; 1 entry. The libarchive
-test opens all three parts together (`archive_read_open_filenames`); `bsdtar -tvf` on one part lists the same name and
-size, but reading data needs every part.
+20111 bytes, mode 33188, ends with `<P STYLE="margin-bottom: 0in"><BR>\n</P>\n</BODY>\n</HTML>` (no final newline); 1
+entry. Its SHA-256 is `ee16390e87152d7dec632ae2b37566da6135966e46b5166e6f40a1c827fa61ad`, the same file as in
+`..._compress_normal.rar` (both by libarchive 3.7.4: `archive_read_open_filenames` over the three parts, and
+`bsdtar -xO`, 2026-11-06). The libarchive test opens all three parts together (`archive_read_open_filenames`);
+`bsdtar -tvf` on one part lists the same name and size, but reading data needs every part.
 
 ## SHA-256
 

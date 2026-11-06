@@ -262,6 +262,9 @@ impl ArchiveVolume {
         // key. Second granularity is enough to catch an external edit (size also
         // guards), and it round-trips the same way on every browse.
         let mtime_nanos = meta.modified_at.map(|s| i128::from(s) * 1_000_000_000);
+        if let Some(set) = streams::remote_set_source(&self.parent, &self.archive_path, size, self.format).await? {
+            return Ok((size, mtime_nanos, set));
+        }
         let raw: Arc<dyn ArchiveByteSource> = Arc::new(VolumeByteSource::new(
             Arc::clone(&self.parent),
             self.archive_path.clone(),
@@ -336,9 +339,8 @@ impl ArchiveVolume {
                     let index = cache
                         .index_for_local(&archive_path, format, password.as_deref().map(String::as_str))
                         .map_err(to_volume_error)?;
-                    let source: Arc<dyn ArchiveByteSource> = Arc::new(
-                        LocalFileSource::open(&archive_path).map_err(|e| VolumeError::from_io_at(&e, &archive_path))?,
-                    );
+                    let source = crate::read::open_local_source(&archive_path, format)
+                        .map_err(|e| VolumeError::from_io_at(&e, &archive_path))?;
                     Ok((index, source))
                 },
             )

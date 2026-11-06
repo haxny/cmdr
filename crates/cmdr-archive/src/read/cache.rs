@@ -20,7 +20,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use super::error::ArchiveError;
 use super::format::ArchiveFormat;
 use super::index::ArchiveIndex;
-use super::source::{ArchiveByteSource, LocalFileSource};
+use super::source::ArchiveByteSource;
+use super::volume_set::open_local_source;
 
 /// Identity of a cached archive: its path plus the size and mtime that were
 /// current when it was parsed. Any change to size or mtime misses the cache.
@@ -64,7 +65,8 @@ impl ArchiveIndexCache {
             return Ok(hit);
         }
 
-        let source: Arc<dyn ArchiveByteSource> = Arc::new(LocalFileSource::open(path)?);
+        // A RAR set brings its sibling parts along (`volume_set.rs`).
+        let source = open_local_source(path, format)?;
         let index = Arc::new(ArchiveIndex::parse(source, format, password)?);
         self.insert(key, Arc::clone(&index));
         Ok(index)

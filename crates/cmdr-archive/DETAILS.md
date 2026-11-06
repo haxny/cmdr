@@ -261,7 +261,7 @@ RAR (1.5–4 and RAR5) browses and extracts read-only, **on macOS only**, throug
 **Decision: FFI to the system libarchive, not a crate.** No pure-Rust RAR decoder exists; the `unrar` C source forbids
 using it to recreate the RAR compressor, which rules it out of a BSL repo; libarchive is BSD-2-Clause, already on every
 Mac, and adds nothing to the build or the bundle, so `cargo deny` is unchanged. The cost is a narrow `unsafe` FFI
-surface (`src/read/libarchive.rs`, 24 functions) and a macOS-only format: off macOS, `src/read/rar_unsupported.rs`
+surface (`src/read/libarchive.rs`, 26 functions) and a macOS-only format: off macOS, `src/read/rar_unsupported.rs`
 answers `ArchiveError::Unsupported` behind the same surface, gated at module level in `src/read/mod.rs`. (Verified on
 macOS 27.0.1, `bsdtar --version` = bsdtar 3.5.3 - libarchive 3.7.4, FFI signatures checked against libarchive v3.7.4
 `archive.h` / `archive_entry.h`, 2026-11-06.) Every symbol used predates libarchive 3.4 (RAR5 support), and macOS 12,
@@ -274,8 +274,14 @@ it answers `ArchiveError::EncryptedUnsupported`; a header-encrypted RAR fails th
 to `VolumeError::NotSupported` with the rejection family, NOT to `NeedsPassword`: a prompt whose answer can't be used
 would only come back. The listing still marks each entry `encrypted`.
 
-**Multi-volume sets aren't joined.** Opening `x.part1.rar` lists what its headers say; reading data that continues into
-the next part fails as `Corrupt`. Joining the parts is its own task.
+**Multi-volume sets are joined from the entered file's name.** `x.part1.rar` (any digit width) or old-style `x.rar` +
+`x.r00`… gathers its parts from the same directory, in order, until the first missing one (local: `std::fs`; remote: one
+parent `get_metadata` per probe), and libarchive reads them as one stream. **Decision: entering a later part
+(`x.part2.rar`) browses the whole set from part 1**, as WinRAR does; only when part 1 is missing does the entered part
+open alone. A missing later part doesn't block the listing; reading an entry that runs into the gap fails `Corrupt`
+("part 3 of the set is missing"). The index cache keys on the entered file only, so a part added later shows up on the
+next read (every read re-gathers) but not in a cached listing. Mechanics: `src/read/DETAILS.md` § "RAR (libarchive
+FFI)".
 
 ## Routing and lifecycle (`src/boundary.rs` + `VolumeManager::resolve`)
 

@@ -5,14 +5,16 @@
 //! None of them touches `ArchiveVolume`'s fields; they depend only on the
 //! reading core's types and [`to_volume_error`].
 
+use std::collections::HashMap;
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::to_volume_error;
-use crate::{ArchiveByteSource, ArchiveEntryReader, SubtreeExtractReader};
+use crate::read::{PartWalk, SetPlan, VolumeSetSource};
+use crate::{ArchiveByteSource, ArchiveEntryReader, ArchiveFormat, SubtreeExtractReader};
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses, Xattr};
 use cmdr_fs::volume::{ExtractedFile, SequentialExtract, Volume, VolumeError, VolumeReadStream};
@@ -279,4 +281,44 @@ impl ArchiveByteSource for VolumeByteSource {
         buf[..n].copy_from_slice(&data[..n]);
         Ok(n)
     }
+}
+
+/// For a RAR set on a REMOTE parent: the set's parts (`read/volume_set.rs`) as
+/// one source, each part read through the parent, or `None` when `archive_path`
+/// opens alone. Each probe is one metadata round-trip; a plain `name.rar` costs
+/// one (for `name.r00`). `entered_size` is `archive_path`'s size, already known.
+pub(super) async fn remote_set_source(
+    parent: &Arc<dyn Volume>,
+    archive_path: &Path,
+    entered_size: u64,
+    format: ArchiveFormat,
+) -> Result<Option<Arc<dyn ArchiveByteSource>>, VolumeError> {
+    let mut sizes: HashMap<PathBuf, u64> = HashMap::from([(archive_path.to_path_buf(), entered_size)]);
+    let mut walk = PartWalk::new(archive_path, format);
+    while let Some(candidate) = walk.probe().map(Path::to_path_buf) {
+        let found = match parent.get_metadata(&candidate).await {
+            Ok(meta) if !meta.is_directory => {
+                sizes.insert(candidate, meta.size.unwrap_or(0));
+                true
+            }
+            Ok(_) | Err(VolumeError::NotFound(_)) => false,
+            Err(err) => return Err(err),
+        };
+        walk.answer(found);
+    }
+    let SetPlan::Set(paths) = walk.finish() else {
+        return Ok(None);
+    };
+    let mut parts = Vec::with_capacity(paths.len());
+    for path in paths {
+        let size = match sizes.get(&path) {
+            Some(&size) => size,
+            None => parent.get_metadata(&path).await?.size.unwrap_or(0),
+        };
+        parts.push(Arc::new(VolumeByteSource::new(Arc::clone(parent), path, size)) as Arc<dyn ArchiveByteSource>);
+    }
+    let mut parts = parts.into_iter();
+    Ok(parts
+        .next()
+        .map(|first| Arc::new(VolumeSetSource::new(first, parts.collect())) as Arc<dyn ArchiveByteSource>))
 }

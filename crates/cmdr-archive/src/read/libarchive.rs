@@ -74,6 +74,7 @@ type ReadCallback = unsafe extern "C" fn(*mut RawArchive, *mut c_void, *mut *con
 type SkipCallback = unsafe extern "C" fn(*mut RawArchive, *mut c_void, i64) -> i64;
 type SeekCallback = unsafe extern "C" fn(*mut RawArchive, *mut c_void, i64, c_int) -> i64;
 type CloseCallback = unsafe extern "C" fn(*mut RawArchive, *mut c_void) -> c_int;
+type SwitchCallback = unsafe extern "C" fn(*mut RawArchive, *mut c_void, *mut c_void) -> c_int;
 
 #[link(name = "archive")]
 unsafe extern "C" {
@@ -84,7 +85,9 @@ unsafe extern "C" {
     fn archive_read_set_seek_callback(a: *mut RawArchive, cb: Option<SeekCallback>) -> c_int;
     fn archive_read_set_skip_callback(a: *mut RawArchive, cb: Option<SkipCallback>) -> c_int;
     fn archive_read_set_close_callback(a: *mut RawArchive, cb: Option<CloseCallback>) -> c_int;
+    fn archive_read_set_switch_callback(a: *mut RawArchive, cb: Option<SwitchCallback>) -> c_int;
     fn archive_read_set_callback_data(a: *mut RawArchive, data: *mut c_void) -> c_int;
+    fn archive_read_append_callback_data(a: *mut RawArchive, data: *mut c_void) -> c_int;
     fn archive_read_open1(a: *mut RawArchive) -> c_int;
     fn archive_read_next_header(a: *mut RawArchive, entry: *mut *mut RawEntry) -> c_int;
     fn archive_read_data(a: *mut RawArchive, buf: *mut c_void, len: usize) -> isize;
@@ -120,15 +123,18 @@ pub(super) struct EntryMeta {
     pub encrypted: bool,
 }
 
-/// What the callbacks own: the byte cursor, the block the read callback last
-/// handed out (it must stay valid until the next callback call), and the I/O
-/// error that made a callback fail, so the failure maps to a typed
-/// [`ArchiveError::Io`] instead of libarchive's generic `ARCHIVE_FATAL`.
+/// What the callbacks own, one per volume (part) of the archive: the byte
+/// cursor, the block the read callback last handed out (it must stay valid
+/// until the next callback call), the I/O error that made a callback fail, so
+/// the failure maps to a typed [`ArchiveError::Io`] instead of libarchive's
+/// generic `ARCHIVE_FATAL`, and whether the read callback reached this part's
+/// end.
 struct CallbackData {
     reader: SourceReader,
     size: u64,
     block: Vec<u8>,
     failure: Option<CallbackFailure>,
+    reached_end: bool,
 }
 
 enum CallbackFailure {
@@ -137,6 +143,16 @@ enum CallbackFailure {
 }
 
 impl CallbackData {
+    fn new(source: Arc<dyn ArchiveByteSource>, block_size: usize) -> Self {
+        Self {
+            size: source.size(),
+            reader: SourceReader::new(source),
+            block: vec![0; block_size.max(1)],
+            failure: None,
+            reached_end: false,
+        }
+    }
+
     fn record(&mut self, failure: CallbackFailure) {
         // Keep the FIRST failure: later ones are usually its echo.
         if self.failure.is_none() {
@@ -145,15 +161,21 @@ impl CallbackData {
     }
 }
 
-/// An open libarchive read handle over one [`ArchiveByteSource`].
+/// An open libarchive read handle over one [`ArchiveByteSource`], or over every
+/// part of a multi-volume set when the source carries
+/// [`ArchiveByteSource::volume_parts`].
 ///
 /// Neither `Send` nor `Sync` (it holds raw pointers): build it, drive it, and
 /// drop it on the one `spawn_blocking` thread that needs it.
 pub(super) struct LibArchive {
     archive: *mut RawArchive,
-    /// `Box::into_raw` of the callbacks' data; freed in `Drop`, AFTER
-    /// `archive_read_free`, so it outlives every callback call.
-    data: *mut CallbackData,
+    /// `Box::into_raw` of each part's callback data, part 1 first; never empty.
+    /// Each is freed exactly once in `Drop`, AFTER `archive_read_free`, so it
+    /// outlives every callback call.
+    data: Vec<*mut CallbackData>,
+    /// The source is a multi-volume set (named so), so running off the end of
+    /// its last part means the next part is missing.
+    is_set: bool,
     /// The encryption flag of the entry the last `next_entry` returned.
     current_encrypted: bool,
 }
@@ -170,38 +192,57 @@ impl LibArchive {
         source: Arc<dyn ArchiveByteSource>,
         block_size: usize,
     ) -> Result<Self, ArchiveError> {
-        let size = source.size();
-        let data = Box::into_raw(Box::new(CallbackData {
-            reader: SourceReader::new(source),
-            size,
-            block: vec![0; block_size.max(1)],
-            failure: None,
-        }));
-        // SAFETY: `archive_read_new` has no preconditions; it returns NULL only
-        // when allocation fails, which is checked right below.
-        let archive = unsafe { archive_read_new() };
+        let (parts, is_set) = match source.volume_parts() {
+            Some(parts) if !parts.is_empty() => (parts.to_vec(), true),
+            _ => (vec![source], false),
+        };
+        // Owned by `this` from here on, so every return below (and a panic)
+        // frees each box exactly once, in `Drop`.
+        let data: Vec<*mut CallbackData> = parts
+            .into_iter()
+            .map(|part| Box::into_raw(Box::new(CallbackData::new(part, block_size))))
+            .collect();
         let mut this = Self {
-            archive,
+            archive: std::ptr::null_mut(),
             data,
+            is_set,
             current_encrypted: false,
         };
+        // SAFETY: `archive_read_new` has no preconditions; it returns NULL only
+        // when allocation fails, which is checked right below.
+        this.archive = unsafe { archive_read_new() };
+        let archive = this.archive;
         if archive.is_null() {
             return Err(ArchiveError::TooLarge("libarchive could not allocate a reader".into()));
         }
         // SAFETY: `archive` is a live, not-yet-opened reader (non-null above), and
-        // `data` stays allocated until `Drop`, which frees the reader first. Each
-        // callback has the exact `archive.h` v3.7.4 signature.
-        let setup = unsafe {
-            [
+        // every `data` box stays allocated until `Drop`, which frees the reader
+        // first. Each callback has the exact `archive.h` v3.7.4 signature.
+        let mut setup = unsafe {
+            vec![
                 archive_read_support_format_rar(archive),
                 archive_read_support_format_rar5(archive),
                 archive_read_set_read_callback(archive, Some(read_callback)),
                 archive_read_set_skip_callback(archive, Some(skip_callback)),
                 archive_read_set_seek_callback(archive, Some(seek_callback)),
                 archive_read_set_close_callback(archive, Some(close_callback)),
-                archive_read_set_callback_data(archive, data.cast::<c_void>()),
+                archive_read_set_switch_callback(archive, Some(switch_callback)),
             ]
         };
+        // Part 1 is node 0; each later part is appended after it, in order.
+        // libarchive moves to the next node when a part's read callback reports
+        // its end (`__archive_read_filter_ahead`, archive_read.c v3.7.4).
+        for (index, &part) in this.data.iter().enumerate() {
+            // SAFETY: as above: a live, unopened reader and a box `Drop` frees
+            // only after the reader is gone.
+            setup.push(unsafe {
+                if index == 0 {
+                    archive_read_set_callback_data(archive, part.cast::<c_void>())
+                } else {
+                    archive_read_append_callback_data(archive, part.cast::<c_void>())
+                }
+            });
+        }
         if let Some(&code) = setup.iter().find(|&&code| code != ARCHIVE_OK) {
             return Err(this.failure(code));
         }
@@ -292,22 +333,34 @@ impl LibArchive {
         unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
     }
 
-    /// Classifies a failed call. The callbacks' recorded failure wins (a live I/O
-    /// fault stays typed); then the entry's encryption flag; then `errno`.
+    /// Classifies a failed call. A callback's recorded failure wins (a live I/O
+    /// fault stays typed); then the entry's encryption flag; then a set that ran
+    /// off the end of its last part; then `errno`.
     fn failure(&mut self, code: c_int) -> ArchiveError {
-        // SAFETY: `self.data` is the live callback box (freed only in `Drop`), and
-        // no libarchive call is running, so no callback holds a reference to it.
-        let recorded = unsafe { (*self.data).failure.take() };
+        // SAFETY: each `self.data` box is live (freed only in `Drop`), and no
+        // libarchive call is running, so no callback holds a reference to it.
+        let recorded = self.data.iter().find_map(|&part| unsafe { (*part).failure.take() });
+        // SAFETY: as above.
+        let last_part_ended = self.data.last().is_some_and(|&part| unsafe { (*part).reached_end });
+        let missing_part = (self.is_set && last_part_ended).then_some(self.data.len() + 1);
         // SAFETY: `self.archive` is a live reader (`failure` is never called on NULL).
         let errno = unsafe { archive_errno(self.archive) };
         let detail = self.error_text();
         log::debug!(target: "archive", "RAR read stopped (code {code}, errno {errno}): {detail}");
-        classify(recorded, self.current_encrypted, errno, detail)
+        classify(recorded, self.current_encrypted, missing_part, errno, detail)
     }
 }
 
-/// The pure part of [`LibArchive::failure`], so the order of precedence is unit-tested.
-fn classify(recorded: Option<CallbackFailure>, encrypted: bool, errno: c_int, detail: String) -> ArchiveError {
+/// The pure part of [`LibArchive::failure`], so the order of precedence is
+/// unit-tested. `missing_part` is the 1-based number of the part a set needed
+/// next when the read ran off the end of the last part it has.
+fn classify(
+    recorded: Option<CallbackFailure>,
+    encrypted: bool,
+    missing_part: Option<usize>,
+    errno: c_int,
+    detail: String,
+) -> ArchiveError {
     match recorded {
         Some(CallbackFailure::Io(err)) => return ArchiveError::from(err),
         Some(CallbackFailure::Panicked) => {
@@ -317,6 +370,9 @@ fn classify(recorded: Option<CallbackFailure>, encrypted: bool, errno: c_int, de
     }
     if encrypted {
         return ArchiveError::EncryptedUnsupported;
+    }
+    if let Some(part) = missing_part {
+        return ArchiveError::Corrupt(format!("RAR: part {part} of the set is missing"));
     }
     if errno == ENOMEM {
         return ArchiveError::TooLarge(format!("RAR: {detail}"));
@@ -328,14 +384,17 @@ impl Drop for LibArchive {
     fn drop(&mut self) {
         if !self.archive.is_null() {
             // SAFETY: `self.archive` came from `archive_read_new` and is freed
-            // exactly once, here. It calls the close callback, which only touches
-            // `self.data`, still alive.
+            // exactly once, here. It calls the close callback once per part,
+            // which touches nothing, while every `self.data` box is still alive.
             unsafe { archive_read_free(self.archive) };
         }
-        // SAFETY: `self.data` came from `Box::into_raw` in `open_with_block_size`
-        // and is reclaimed exactly once, after the reader (its only other user) is
-        // gone.
-        drop(unsafe { Box::from_raw(self.data) });
+        for part in self.data.drain(..) {
+            // SAFETY: each pointer came from `Box::into_raw` in
+            // `open_with_block_size`, appears once in `self.data`, and is
+            // reclaimed exactly once (drained), after the reader (its only other
+            // user) is gone.
+            drop(unsafe { Box::from_raw(part) });
+        }
     }
 }
 
@@ -386,8 +445,9 @@ unsafe fn read_meta(entry: *mut RawEntry) -> EntryMeta {
 ///
 /// # Safety
 ///
-/// `client_data` must be the `CallbackData` pointer registered with
-/// `archive_read_set_callback_data`, with no other live reference to it.
+/// `client_data` must be one of the `CallbackData` pointers registered with
+/// `archive_read_set_callback_data` / `archive_read_append_callback_data`, with
+/// no other live reference to it.
 unsafe fn with_data<T>(client_data: *mut c_void, on_error: T, body: impl FnOnce(&mut CallbackData) -> T) -> T {
     if client_data.is_null() {
         return on_error;
@@ -413,6 +473,9 @@ unsafe extern "C" fn read_callback(_a: *mut RawArchive, client_data: *mut c_void
         with_data(client_data, READ_CALLBACK_ERROR, |data| {
             match data.reader.read(&mut data.block) {
                 Ok(n) => {
+                    if n == 0 {
+                        data.reached_end = true;
+                    }
                     if !buffer.is_null() {
                         // SAFETY: `buffer` is libarchive's non-null out-pointer. The
                         // block lives in `data` and isn't touched until the next
@@ -490,6 +553,28 @@ unsafe extern "C" fn seek_callback(_a: *mut RawArchive, client_data: *mut c_void
     }
 }
 
+/// `archive_switch_callback`: libarchive moves from one part of a set to
+/// another (`client_switch_proxy`, archive_read.c v3.7.4). The part it moves TO
+/// restarts at its first byte, as libarchive's own file-set reader reopens it
+/// (`file_switch`, archive_read_open_filename.c); a seek that follows positions
+/// it anyway. The part it leaves keeps its state.
+unsafe extern "C" fn switch_callback(_a: *mut RawArchive, _from: *mut c_void, to: *mut c_void) -> c_int {
+    // SAFETY: libarchive passes one of the data pointers we registered as `to`;
+    // `_from` is never touched, so only one reference to a box is live.
+    unsafe {
+        with_data(to, ARCHIVE_FATAL, |data| match data.reader.seek(SeekFrom::Start(0)) {
+            Ok(_) => {
+                data.reached_end = false;
+                ARCHIVE_OK
+            }
+            Err(err) => {
+                data.record(CallbackFailure::Io(err));
+                ARCHIVE_FATAL
+            }
+        })
+    }
+}
+
 /// `archive_close_callback`: nothing to release (the data box is freed by
 /// `LibArchive::drop`, after `archive_read_free` returns).
 unsafe extern "C" fn close_callback(_a: *mut RawArchive, _client_data: *mut c_void) -> c_int {
@@ -503,7 +588,7 @@ mod tests {
     #[test]
     fn a_recorded_io_failure_beats_every_other_signal() {
         let io = io::Error::new(io::ErrorKind::PermissionDenied, "denied");
-        let err = classify(Some(CallbackFailure::Io(io)), true, ENOMEM, "x".into());
+        let err = classify(Some(CallbackFailure::Io(io)), true, Some(2), ENOMEM, "x".into());
         assert!(matches!(err, ArchiveError::Io(_)), "got {err:?}");
     }
 
@@ -511,7 +596,7 @@ mod tests {
     fn a_short_read_is_damage_not_a_live_fault() {
         let io = io::Error::new(io::ErrorKind::UnexpectedEof, "short");
         assert!(matches!(
-            classify(Some(CallbackFailure::Io(io)), false, 0, "x".into()),
+            classify(Some(CallbackFailure::Io(io)), false, None, 0, "x".into()),
             ArchiveError::Corrupt(_)
         ));
     }
@@ -519,7 +604,10 @@ mod tests {
     #[test]
     fn an_encrypted_entry_is_the_no_password_helps_signal() {
         // Never `Encrypted`: that prompts, and libarchive can't use a RAR password.
-        assert_eq!(classify(None, true, 79, "x".into()), ArchiveError::EncryptedUnsupported);
+        assert_eq!(
+            classify(None, true, Some(2), 79, "x".into()),
+            ArchiveError::EncryptedUnsupported
+        );
     }
 
     #[test]
@@ -533,17 +621,25 @@ mod tests {
     }
 
     #[test]
+    fn a_set_that_ran_out_of_parts_names_the_missing_one() {
+        assert_eq!(
+            classify(None, false, Some(3), ENOMEM, "x".into()),
+            ArchiveError::Corrupt("RAR: part 3 of the set is missing".into())
+        );
+    }
+
+    #[test]
     fn out_of_memory_is_too_large_and_the_rest_is_corrupt() {
         assert!(matches!(
-            classify(None, false, ENOMEM, "x".into()),
+            classify(None, false, None, ENOMEM, "x".into()),
             ArchiveError::TooLarge(_)
         ));
         assert!(matches!(
-            classify(None, false, 79, "x".into()),
+            classify(None, false, None, 79, "x".into()),
             ArchiveError::Corrupt(_)
         ));
         assert!(matches!(
-            classify(Some(CallbackFailure::Panicked), false, 0, "x".into()),
+            classify(Some(CallbackFailure::Panicked), false, None, 0, "x".into()),
             ArchiveError::Corrupt(_)
         ));
     }
