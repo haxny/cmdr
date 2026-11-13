@@ -11,6 +11,13 @@ export type CommandLineHint =
   | { kind: 'shell' }
   | { kind: 'unknown' }
   | { kind: 'options'; text: string }
+  | { kind: 'notice'; notice: CommandLineNotice }
+
+/**
+ * What the last Enter or Tab ran into, until the text changes: a command the dispatch refused, a `cd`
+ * that went nowhere, or Tab on a pane whose folders aren't on this Mac.
+ */
+export type CommandLineNotice = 'commandRefused' | 'cdFailed' | 'notLocal'
 
 /** Past this many characters the option list is cut with an ellipsis: the hint is one line. */
 export const MAX_OPTIONS_LENGTH = 120
@@ -21,9 +28,11 @@ export interface HintInput {
   submitted: boolean
   /** The candidates the last Tab found, when it found more than one. */
   options: readonly string[]
+  notice?: CommandLineNotice
 }
 
-export function hintFor({ parsed, submitted, options }: HintInput): CommandLineHint {
+export function hintFor({ parsed, submitted, options, notice }: HintInput): CommandLineHint {
+  if (notice) return { kind: 'notice', notice }
   if (options.length > 1) return { kind: 'options', text: formatOptions(options) }
   switch (parsed.kind) {
     case 'command':

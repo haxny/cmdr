@@ -13,13 +13,20 @@ const mocks = vi.hoisted(() => {
     goToPath: vi.fn(),
     completeGoToPath: vi.fn(),
     push: vi.fn(),
+    volumeKind: 'local',
   }
 })
 
-vi.mock('#lib/go-to-path/go-to-path.js', () => ({ goToPath: mocks.goToPath }))
+vi.mock('#lib/go-to-path/go-to-path.js', () => ({ goToPathReporting: mocks.goToPath }))
 vi.mock('#lib/tauri-commands/index.js', () => ({ completeGoToPath: mocks.completeGoToPath }))
 vi.mock('#lib/command-palette/palette-conditions.js', () => ({ paletteConditionHolds: () => true }))
-vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({ getFocusedPanePath: () => '/Users/me/Projects' }))
+vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({
+  getFocusedPanePath: () => '/Users/me/Projects',
+  getFocusedPaneVolumeId: () => 'root',
+}))
+vi.mock('#lib/file-explorer/pane/volume-capabilities.js', () => ({
+  capabilitiesForPane: () => ({ kind: mocks.volumeKind }),
+}))
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: () => Promise.resolve('/Users/me') }))
 vi.mock('./command-line-history-store', async () => {
   const { createCommandLineHistory } = await import('./command-line-history')
@@ -28,6 +35,7 @@ vi.mock('./command-line-history-store', async () => {
       const history = createCommandLineHistory(
         () => Promise.resolve(['cd /tmp', 'About Cmdr']),
         () => Promise.resolve(),
+        () => {},
       )
       const push = history.push.bind(history)
       return {
@@ -81,7 +89,7 @@ function type(input: HTMLInputElement, text: string) {
 function press(
   input: HTMLInputElement,
   key: string,
-  mods: { metaKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {},
+  mods: { metaKey?: boolean; altKey?: boolean; shiftKey?: boolean; isComposing?: boolean } = {},
 ) {
   const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods })
   input.dispatchEvent(e)
@@ -96,6 +104,8 @@ describe('CommandLine', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     onExecute.mockResolvedValue(true)
+    mocks.goToPath.mockResolvedValue({ outcome: { kind: 'directory', path: '/tmp' }, navigated: true })
+    mocks.volumeKind = 'local'
     resetCommandLineForTests()
     initShortcutDispatch()
   })
@@ -182,7 +192,7 @@ describe('CommandLine', () => {
     type(input, '/Users')
     press(input, 'Enter')
     await settle()
-    expect(hint()).toBe('No Cmdr command matches')
+    expect(hint()).toBe('No Cmdr command matches.')
     expect(mocks.goToPath).not.toHaveBeenCalled()
     expect(mocks.push).not.toHaveBeenCalled()
   })
@@ -208,7 +218,6 @@ describe('CommandLine', () => {
   })
 
   it('cd runs through go to path, remembers the canonical line, and closes', async () => {
-    mocks.goToPath.mockResolvedValue({ kind: 'directory', path: '/tmp' })
     const input = await setup()
     type(input, '  cd   /tmp ')
     press(input, 'Enter')
@@ -218,14 +227,111 @@ describe('CommandLine', () => {
     expect(isCommandLineOpen()).toBe(false)
   })
 
-  it('a cd that goes nowhere stays open and is not remembered', async () => {
-    mocks.goToPath.mockResolvedValue({ kind: 'invalid', reason: 'x' })
+  it('a cd that goes nowhere stays open with its text, says so, and is not remembered', async () => {
+    mocks.goToPath.mockResolvedValue({ outcome: { kind: 'directory', path: '/nope' }, navigated: false })
     const input = await setup()
     type(input, 'cd /nope')
     press(input, 'Enter')
     await settle()
     expect(isCommandLineOpen()).toBe(true)
+    expect(input.value).toBe('cd /nope')
+    expect(hint()).toBe('Cmdr couldn’t go to that folder.')
     expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it('a refused command keeps the line open with its text and says so', async () => {
+    onExecute.mockResolvedValue(false)
+    const input = await setup()
+    type(input, 'About Cmdr')
+    press(input, 'Enter')
+    await settle()
+    expect(isCommandLineOpen()).toBe(true)
+    expect(input.value).toBe('About Cmdr')
+    expect(hint()).toBe('That command isn’t available right now.')
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it('running "Command line" from the line keeps it open and does nothing', async () => {
+    const input = await setup()
+    type(input, 'Command line')
+    press(input, 'Enter')
+    await settle()
+    expect(onExecute).not.toHaveBeenCalled()
+    expect(isCommandLineOpen()).toBe(true)
+  })
+
+  it('a slow cd that lands after the line was closed and reopened leaves the new line alone', async () => {
+    let land: (report: unknown) => void = () => {}
+    mocks.goToPath.mockReturnValue(
+      new Promise((resolve) => {
+        land = resolve
+      }),
+    )
+    const input = await setup()
+    type(input, 'cd /slow')
+    press(input, 'Enter')
+    press(input, 'Escape')
+    openCommandLine()
+    expect(isCommandLineOpen()).toBe(true)
+    land({ outcome: { kind: 'directory', path: '/slow' }, navigated: true })
+    await settle()
+    expect(isCommandLineOpen()).toBe(true)
+  })
+
+  // An input method composes a candidate with these keys: they belong to it, not to the line.
+  it.each(['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'])(
+    '%s while composing is left to the input method',
+    async (key) => {
+      const input = await setup()
+      type(input, 'cd wendang')
+      const e = press(input, key, { isComposing: true })
+      await settle()
+      expect(e.defaultPrevented).toBe(false)
+      expect(isCommandLineOpen()).toBe(true)
+      expect(input.value).toBe('cd wendang')
+      expect(mocks.goToPath).not.toHaveBeenCalled()
+    },
+  )
+
+  it('the key that starts a composition (keyCode 229, isComposing not yet set) is left alone too', async () => {
+    const input = await setup()
+    type(input, 'cd wendang')
+    const e = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true, cancelable: true })
+    input.dispatchEvent(e)
+    await settle()
+    expect(e.defaultPrevented).toBe(false)
+    expect(mocks.goToPath).not.toHaveBeenCalled()
+  })
+
+  it('Tab on a pane that is not a local folder completes nothing and says so', async () => {
+    mocks.volumeKind = 'sftp'
+    const input = await setup()
+    type(input, 'cd /srv/da')
+    press(input, 'Tab')
+    await settle(200)
+    expect(mocks.completeGoToPath).not.toHaveBeenCalled()
+    expect(hint()).toBe('Tab completion works on local folders.')
+  })
+
+  it('Tab on a mounted SMB share completes, since its folders are on the Mac', async () => {
+    mocks.volumeKind = 'smb'
+    mocks.completeGoToPath.mockResolvedValue({ status: 'ok', data: ['/Volumes/share/docs/'] })
+    const input = await setup()
+    type(input, 'cd /Volumes/share/d')
+    press(input, 'Tab')
+    await settle(200)
+    expect(input.value).toBe('cd /Volumes/share/docs/')
+  })
+
+  // Defence in depth beside the focus flag: a bare F-key or Delete whose command is blocked over dialogs
+  // never leaves the bar.
+  it.each(['F5', 'F8', 'Delete'])('bare %s stays in the bar', async (key) => {
+    const input = await setup()
+    const reached = vi.fn()
+    document.addEventListener('keydown', reached)
+    press(input, key)
+    document.removeEventListener('keydown', reached)
+    expect(reached).not.toHaveBeenCalled()
   })
 
   // ⌘⌫ is "delete to line start" in a text field and Move to Trash in the file list: inside the bar it must

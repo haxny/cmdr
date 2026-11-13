@@ -3221,8 +3221,23 @@
     "description": "Same as commandLine.hint.shell, when \"Open terminal here\" has no keyboard shortcut. Use the same words as commands.fileOpenTerminalHere.label."
   },
 
-  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches",
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches.",
   "@fileExplorer.commandLine.hint.unknown": {
     "description": "Hint above the command line after the user pressed Enter on text that is neither cd nor the name of a Cmdr command."
+  },
+
+  "fileExplorer.commandLine.hint.commandRefused": "That command isn’t available right now.",
+  "@fileExplorer.commandLine.hint.commandRefused": {
+    "description": "Hint above the command line after the user pressed Enter on an exact command name, but Cmdr couldn't run that command right now (for example a dialog is in the way, or the current folder doesn't support it). The line stays open with the text."
+  },
+
+  "fileExplorer.commandLine.hint.cdFailed": "Cmdr couldn’t go to that folder.",
+  "@fileExplorer.commandLine.hint.cdFailed": {
+    "description": "Hint above the command line after the user pressed Enter on cd and a path, and the pane couldn't open it (the path doesn't exist, the drive didn't answer in time, or the pane refused). The line stays open with the text so the user can fix the path."
+  },
+
+  "fileExplorer.commandLine.hint.notLocal": "Tab completion works on local folders.",
+  "@fileExplorer.commandLine.hint.notLocal": {
+    "description": "Hint above the command line after the user pressed Tab to complete a folder name while the pane shows a server, a phone, a cloud bucket, or the inside of an archive: completing names only works for folders on this Mac. \"Tab\" is the key."
   }
 }

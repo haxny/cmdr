@@ -19,6 +19,7 @@
         closeCommandLine,
         isCommandLineFocused,
         isCommandLineOpen,
+        leaveCommandLineFor,
     } from '#lib/command-line/command-line-state.svelte.js'
     import SearchDialog from '#lib/search/SearchDialog.svelte'
     import SelectionDialog from '#lib/selection-dialog/SelectionDialog.svelte'
@@ -774,6 +775,9 @@
     function gestureDispatcherFor(source: DispatchSource): CommandDispatcher {
         const dispatch = strictDispatcherFor(source)
         return async (commandId, ...args) => {
+            // A click (F-key bar, mouse buttons) means the person left the command line: it closes
+            // first, so the command isn't refused by the focused line (`leaveCommandLineFor`).
+            leaveCommandLineFor(source)
             try {
                 await dispatch(commandId, ...args)
             } catch (e) {

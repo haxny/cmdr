@@ -5,10 +5,11 @@
  * the bar to take focus again. `closeCommandLine` puts focus back where it was (the focused pane, through
  * the focus home), so Esc lands on the files.
  */
-import { captureFocusOrigin, focusHome, restoreFocus, type FocusOrigin } from '#lib/ui/focus-restore.js'
+import { captureFocusOrigin, restoreFocus, type FocusOrigin } from '#lib/ui/focus-restore.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { CommandLineHistory } from './command-line-history'
 import { createPersistedCommandLineHistory } from './command-line-history-store'
+import type { DispatchSource } from '../../routes/(main)/command-dispatch-context'
 
 const log = getAppLogger('command-line')
 
@@ -16,6 +17,8 @@ let open = $state(false)
 /** Bumped on every open, so the bar refocuses its input on a second ⌘L. */
 let focusRequest = $state(0)
 let focusOrigin: FocusOrigin | null = null
+/** Bumped on every opening, so work started for one opening (a slow `cd`) can't close the next. */
+let generation = 0
 /** Whether focus is inside the bar. Reactive, so the native menu greys what the bar holds back. */
 let focused = $state(false)
 
@@ -37,6 +40,21 @@ export function setCommandLineFocused(value: boolean): void {
   focused = value
 }
 
+/** Which opening of the line this is. Pass it to `closeCommandLine` from async work. */
+export function getCommandLineGeneration(): number {
+  return generation
+}
+
+/**
+ * Before a pointer-driven command (an F-key bar click, a mouse back/forward button): the person left the
+ * line, so a focused line closes first and the command runs normally. The F-key bar's mousedown keeps DOM
+ * focus in the input, so without this the dialog gate would see the focused line and refuse the click.
+ * Keystrokes and menu accelerators stay held by the gate: they may be text edits.
+ */
+export function leaveCommandLineFor(source: DispatchSource): void {
+  if ((source === 'explorer' || source === 'mouse') && isCommandLineFocused()) closeCommandLine()
+}
+
 export function getCommandLineFocusRequest(): number {
   return focusRequest
 }
@@ -44,23 +62,23 @@ export function getCommandLineFocusRequest(): number {
 export function openCommandLine(): void {
   if (!open) {
     focusOrigin = captureFocusOrigin()
+    generation += 1
     open = true
   }
   focusRequest += 1
 }
 
-export function closeCommandLine(): void {
-  if (!open) return
+/** Closes the line; with `forGeneration`, only if it's still that opening. */
+export function closeCommandLine(forGeneration?: number): void {
+  if (!open || (forGeneration !== undefined && forGeneration !== generation)) return
   open = false
   focused = false
   const origin = focusOrigin
   focusOrigin = null
   // Opened from a palette row, the origin is the palette's input, gone by now: go to the focused pane.
-  if (origin === null || (origin.kind === 'element' && !origin.element.isConnected)) {
-    focusHome()
-    return
-  }
-  restoreFocus(origin)
+  // `restoreFocus` still leaves focus that already moved into a dialog where it is.
+  const gone = origin === null || (origin.kind === 'element' && !origin.element.isConnected)
+  restoreFocus(gone ? { kind: 'home' } : origin)
 }
 
 let history: { lines: CommandLineHistory; ready: Promise<void> } | undefined

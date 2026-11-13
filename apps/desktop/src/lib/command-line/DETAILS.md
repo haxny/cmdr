@@ -29,14 +29,30 @@ fuzzy suggestion (Enter then does nothing); the shell refusal, naming `file.open
 shortcut store; "No Cmdr command matches"; or the folders a `cd` Tab found, joined by spaces and cut to one line. The
 two refusals appear only after Enter, so typing a word isn't scolded letter by letter.
 
-Running: a command closes the line first (focus goes home), then runs down the palette's dispatch road (`+page.svelte` §
-`runFromCommandLine`), so the dialog gate treats it like a palette row. The bar waits for `handleCommandExecute`'s
-outcome: only `'ran'` adds the line to history, never one the dedup, the dialog gate, or the pane's capabilities
-refused, or whose handler threw. A `cd` goes through `goToPath`; only `'done'` closes the line and adds the canonical
-line to history.
+Running a command moves focus to the pane first (`focusHome()`, so the gate no longer sees a focused line and a dialog
+the command opens remembers the pane), then runs down the palette's dispatch road (`+page.svelte` §
+`runFromCommandLine`), so the dialog gate treats it like a palette row. The line stays open until the outcome is in:
+`'ran'` adds the canonical line to history and closes; a refusal (the dedup, the dialog gate, the pane's capabilities,
+or a handler that threw) puts focus back in the line, keeps the text, and says "That command isn’t available right now."
+Naming "Command line" itself does nothing and keeps the line open.
+
+A `cd` goes through `goToPathReporting`, which says whether the pane went anywhere. Only a navigation that happened (or
+a sign-in sheet that took a server address over) closes the line and enters history; a resolve that timed out, an
+invalid path, a folder with no volume, or a refused navigation keep the text and say "Cmdr couldn’t go to that folder."
+Work started for one opening never closes the next: `submit` carries `getCommandLineGeneration()`, so a slow `cd` that
+lands after Esc and a new ⌘L leaves the new line alone.
+
+`cd` takes the no-space habits too: `cd..`, `cd/x`, `cd~/x`, `cd./x`. An exact name ignores a trailing "…" or "...", so
+"go to folder" runs "Go to folder…".
 
 Tab captures the line it was pressed on; typing during the 150 ms wait cancels it, and a result for a line that changed
-meanwhile is dropped. A completion or an accepted suggestion ends any history walk: it becomes the new draft.
+meanwhile is dropped. A completion or an accepted suggestion ends any history walk: it becomes the new draft. Tab
+completes only on a pane whose folders are on this Mac (`local`, or a mounted `smb` share): the backend reads the local
+disk, so on a server, phone, bucket, or archive pane it would offer folders that aren't there. There the hint says "Tab
+completion works on local folders."
+
+While an input method composes (`isComposing`, or keyCode 229), the bar leaves every key alone: Enter confirms a
+candidate, Esc cancels it, and Tab and the arrows move through the candidates, as in `lib/ui/list-cursor.ts`.
 
 ## Decision: modifier combos stay in the bar unless their command may run over a dialog
 
@@ -46,9 +62,14 @@ allow-list is the registry's own `whileDialogOpen` rule, so it can't drift: a co
 command is `always` (Settings, zoom) or `inTextInput` (cut, copy, paste, select all, whose handlers edit the text). ⌘L
 in the bar closes it. Two layers, since a native-menu accelerator never passes through the bar's keydown:
 
-- `CommandLine.svelte` § `keepsInInput` stops propagation of the rest (no `preventDefault`, so the native edit happens).
+- `CommandLine.svelte` § `keepsInInput` stops propagation of the rest, bare F-keys and Delete included (no
+  `preventDefault`, so the native edit happens).
 - `isCommandLineFocused()` is part of `dialogOpen` in `+page.svelte` § `dialogsOnScreen`, so the dispatch core refuses
   the same commands from the menu road, and the menu greys them while the bar has focus.
+
+A click is not a text edit. The F-key bar's mousedown keeps DOM focus in the line, so a click there would meet the
+focused line in the gate and do nothing. The `explorer` and `mouse` dispatchers call `leaveCommandLineFor(source)`
+first: a focused line closes and the command runs normally.
 
 ## Focus return
 

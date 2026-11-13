@@ -36,6 +36,13 @@ describe('hintFor', () => {
   })
 })
 
+describe('notices', () => {
+  it('a notice wins until the text changes', () => {
+    const parsed = { kind: 'command', commandId: 'app.about', label: 'About Cmdr' } as const
+    expect(hintFor({ ...none, parsed, notice: 'commandRefused' })).toEqual({ kind: 'notice', notice: 'commandRefused' })
+  })
+})
+
 describe('formatOptions', () => {
   it('cuts a long list to one line', () => {
     const text = formatOptions(Array.from({ length: 50 }, (_, i) => `/x/folder-${String(i)}/`))

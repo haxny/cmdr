@@ -27,8 +27,10 @@ history, and the bar itself.
 - **History holds the canonical form** (`historyTextFor`: `cd <path>` or the command's display name), and refused input
   never reaches it: the bar pushes `historyTextFor(parsed)` only after a run returns `'done'`.
 - **The focused bar counts as a dialog** (`isCommandLineFocused()` in `+page.svelte` § `dialogsOnScreen`), and its
-  keydown keeps every modifier combo whose command is `BLOCKED_BY_DIALOGS`. Drop either and ⌘⌫ typed in the bar trashes
-  the selected files (keyboard or menu accelerator).
+  keydown keeps every key whose command is `BLOCKED_BY_DIALOGS`. Drop either and ⌘⌫ typed in the bar trashes the
+  selected files. Pointer roads (`explorer`, `mouse`) close a focused bar first (`leaveCommandLineFor`).
+- **The line closes only after a run happened** (a command that `'ran'`, a `cd` the pane took), and only its own opening
+  (`getCommandLineGeneration`). Refusals keep the text and say why.
 - **Tab is debounced and single-flight** (150 ms, a Tab during a lookup is ignored), so a hung mount can't pile up
   backend completions.
 

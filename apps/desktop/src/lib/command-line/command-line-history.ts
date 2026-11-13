@@ -23,13 +23,16 @@ export interface CommandLineHistory {
 export function createCommandLineHistory(
   load: () => Promise<string[]>,
   save: (text: string) => Promise<void>,
+  onSaveError: (error: unknown) => void,
 ): CommandLineHistory {
   let items: string[] = []
   let cursor = -1
 
   return {
     async init() {
-      items = (await load()).slice(0, MAX_HISTORY)
+      const loaded = await load()
+      // A line pushed while the load was in flight is newer than anything on disk: keep it on top.
+      items = [...items, ...loaded.filter((line) => !items.includes(line))].slice(0, MAX_HISTORY)
       cursor = -1
     },
     push(text) {
@@ -37,7 +40,7 @@ export function createCommandLineHistory(
       if (line === '') return
       items = [line, ...items.filter((item) => item !== line)].slice(0, MAX_HISTORY)
       cursor = -1
-      void save(line)
+      save(line).catch(onSaveError)
     },
     older() {
       if (items.length === 0) return undefined

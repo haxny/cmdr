@@ -5,7 +5,6 @@
  * a line that looks like a path or a program (`/Users`, `ls -la`) is refused, never navigated.
  */
 
-import type { GoToPathOutcome } from '#lib/go-to-path/go-to-path.js'
 import { completeGoToPath } from '#lib/tauri-commands/index.js'
 import type { PaletteCondition } from '#lib/commands/index.js'
 import { getPaletteCommands } from '#lib/commands/command-registry.js'
@@ -30,7 +29,12 @@ export type PaletteHolds = (condition: PaletteCondition) => boolean
 const MIN_SUGGEST_LENGTH = 3
 
 const SHELL_MARKERS = ['|', ';', '&&', '>', '`', '$(']
-const CD_PATTERN = /^cd(?:\s+(.*))?$/i
+/** `cd`, `cd <path>`, and the no-space habits `cd..`, `cd/x`, `cd~/x`, `cd./x` (Total Commander, DOS). */
+const CD_PATTERN = /^cd(?:\s+(.*)|([./~].*))?$/i
+/** The text after `cd` that completion works on, with or without the space. */
+const CD_COMPLETE_PATTERN = /^cd(?:\s+|(?=[./~]))(.*)$/is
+/** A trailing "…" (or "..."), which labels that open more UI carry and a typed name may leave out. */
+const TRAILING_ELLIPSIS = /\s*(?:…|\.\.\.)$/
 
 function looksLikeShell(text: string): boolean {
   if (/^sudo(\s|$)/i.test(text)) return true
@@ -60,7 +64,7 @@ export function parseCommandLine(
 
   const cd = CD_PATTERN.exec(trimmed)
   if (cd) {
-    const rest = (cd.at(1) ?? '').trim()
+    const rest = (cd.at(1) ?? cd.at(2) ?? '').trim()
     const path = stripQuotes(rest)
     // `cd "` and `cd ""` name nothing: going home would be a surprise.
     if (rest !== '' && path === '') return { kind: 'refused', reason: 'unknown' }
@@ -82,12 +86,18 @@ export function parseCommandLine(
  * commands. Nothing else runs: a fuzzy or prefix hit would execute a command the person didn't name.
  */
 export function findCommandForLine(query: string, holds: PaletteHolds): FoundCommand | undefined {
-  const needle = query.trim().toLowerCase()
+  const typed = query.trim().toLowerCase()
+  const needle = withoutEllipsis(typed)
   if (needle === '') return undefined
   const exact = getPaletteCommands(holds).find(
-    (c) => c.displayName.toLowerCase() === needle || c.id.toLowerCase() === needle,
+    (c) => withoutEllipsis(c.displayName.toLowerCase()) === needle || c.id.toLowerCase() === typed,
   )
   return exact ? { id: exact.id, label: exact.displayName } : undefined
+}
+
+/** "Go to folder…" and "Go to folder" (or "Go to folder...") name the same command. */
+function withoutEllipsis(label: string): string {
+  return label.replace(TRAILING_ELLIPSIS, '')
 }
 
 /** The top fuzzy hit for a refused line, to offer (never run). Needs three characters. */
@@ -121,18 +131,22 @@ export function historyTextFor(parsed: ParsedLine): string | undefined {
 }
 
 export interface RunDeps {
-  goToPath: (explorer: ExplorerAPI | undefined, input: string) => Promise<GoToPathOutcome | undefined>
+  /** Jumps like ⌘G; resolves `true` only when the pane went there (`goToPathReporting`). */
+  goToPath: (explorer: ExplorerAPI | undefined, input: string) => Promise<boolean>
   /** Runs the command; resolves `true` once it ran, `false` when the dispatch refused it. */
   execute: (id: string) => Promise<boolean>
   explorer: ExplorerAPI | undefined
 }
 
-/** `'done'` closes the line; `'stay'` keeps it open (refused, empty, or a `cd` that went nowhere). */
+/**
+ * `'done'` closes the line; `'stay'` keeps it open (refused, empty, a `cd` that went nowhere, or a command
+ * the dispatch refused).
+ */
 export async function runCommandLine(parsed: ParsedLine, deps: RunDeps): Promise<'done' | 'stay'> {
   switch (parsed.kind) {
     case 'cd': {
-      const outcome = await deps.goToPath(deps.explorer, parsed.path === '' ? '~' : parsed.path)
-      return outcome === undefined || outcome.kind === 'invalid' ? 'stay' : 'done'
+      const navigated = await deps.goToPath(deps.explorer, parsed.path === '' ? '~' : parsed.path)
+      return navigated ? 'done' : 'stay'
     }
     case 'command':
       return (await deps.execute(parsed.commandId)) ? 'done' : 'stay'
@@ -167,7 +181,7 @@ export async function completeCd(
   complete: typeof completeGoToPath,
 ): Promise<{ text: string; options: string[] }> {
   const unchanged = { text, options: [] as string[] }
-  const match = /^cd\s+(.*)$/is.exec(text) ?? (/^cd$/i.test(text.trim()) ? ['', ''] : null)
+  const match = CD_COMPLETE_PATTERN.exec(text) ?? (/^cd$/i.test(text.trim()) ? ['', ''] : null)
   if (!match) return unchanged
 
   const path = stripQuotes(match[1].replace(/^\s+/, ''))

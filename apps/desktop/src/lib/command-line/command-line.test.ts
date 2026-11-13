@@ -55,6 +55,17 @@ describe('parseCommandLine', () => {
     expect(parseCommandLine('cd a>b', none)).toEqual({ kind: 'cd', path: 'a>b' })
   })
 
+  it.each([
+    ['cd..', '..'],
+    ['cd/', '/'],
+    ['cd/tmp', '/tmp'],
+    ['cd~', '~'],
+    ['cd~/Documents', '~/Documents'],
+    ['cd./a', './a'],
+  ])('%s without a space is cd', (t, path) => {
+    expect(parseCommandLine(t, none)).toEqual({ kind: 'cd', path })
+  })
+
   it('cdx is not cd', () => {
     expect(parseCommandLine('cdx', none)).toEqual({ kind: 'refused', reason: 'unknown' })
   })
@@ -115,6 +126,13 @@ describe('findCommandForLine', () => {
 
   it('exact id runs that command', () => {
     expect(findCommandForLine('APP.ABOUT', all)?.id).toBe('app.about')
+  })
+
+  it('a label ending in an ellipsis matches without it, and with three dots', () => {
+    expect(findCommandForLine('go to folder', all)?.id).toBe('nav.goToPath')
+    expect(findCommandForLine('Go to folder...', all)?.id).toBe('nav.goToPath')
+    expect(findCommandForLine('Go to folder…', all)?.id).toBe('nav.goToPath')
+    expect(findCommandForLine('…', all)).toBeUndefined()
   })
 
   it('a fuzzy or prefix query is not a match', () => {
@@ -178,25 +196,20 @@ describe('runCommandLine', () => {
   const explorer = {} as ExplorerAPI
 
   it('cd calls goToPath with the focused explorer', async () => {
-    const goToPath = vi.fn().mockResolvedValue({ kind: 'directory', path: '/tmp' })
+    const goToPath = vi.fn().mockResolvedValue(true)
     const execute = vi.fn()
     expect(await runCommandLine({ kind: 'cd', path: '/tmp' }, { goToPath, execute, explorer })).toBe('done')
     expect(goToPath).toHaveBeenCalledWith(explorer, '/tmp')
   })
 
   it('cd without a path goes to ~', async () => {
-    const goToPath = vi.fn().mockResolvedValue({ kind: 'directory', path: '/h' })
+    const goToPath = vi.fn().mockResolvedValue(true)
     await runCommandLine({ kind: 'cd', path: '' }, { goToPath, execute: vi.fn(), explorer })
     expect(goToPath).toHaveBeenCalledWith(explorer, '~')
   })
 
-  it('cd that resolves to nothing stays open', async () => {
-    const goToPath = vi.fn().mockResolvedValue(undefined)
-    expect(await runCommandLine({ kind: 'cd', path: '/nope' }, { goToPath, execute: vi.fn(), explorer })).toBe('stay')
-  })
-
-  it('cd to an invalid path stays open', async () => {
-    const goToPath = vi.fn().mockResolvedValue({ kind: 'invalid', reason: 'x' })
+  it('cd that went nowhere (timed out, invalid, refused) stays open', async () => {
+    const goToPath = vi.fn().mockResolvedValue(false)
     expect(await runCommandLine({ kind: 'cd', path: '/nope' }, { goToPath, execute: vi.fn(), explorer })).toBe('stay')
   })
 
@@ -274,6 +287,12 @@ describe('completeCd', () => {
     const out = await completeCd('cd "My Folder/su', '/b', complete)
     expect(complete).toHaveBeenCalledWith('My Folder/su', '/b')
     expect(out.text).toBe('cd "My Folder/sub dir/')
+  })
+
+  it('cd.. and cd/x complete without a space too', async () => {
+    const complete = ok(['../sibling/'])
+    expect(await completeCd('cd../s', '/b', complete)).toEqual({ text: 'cd ../sibling/', options: ['../sibling/'] })
+    expect(complete).toHaveBeenCalledWith('../s', '/b')
   })
 
   it('text that is not a cd is left alone', async () => {

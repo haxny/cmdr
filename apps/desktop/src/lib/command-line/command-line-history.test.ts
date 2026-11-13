@@ -3,7 +3,7 @@ import { createCommandLineHistory } from './command-line-history'
 
 async function make(initial: string[] = []) {
   const save = vi.fn().mockResolvedValue(undefined)
-  const history = createCommandLineHistory(() => Promise.resolve(initial), save)
+  const history = createCommandLineHistory(() => Promise.resolve(initial), save, vi.fn())
   await history.init()
   return { history, save }
 }
@@ -57,5 +57,35 @@ describe('command line history', () => {
   it('older on an empty history is undefined', async () => {
     const { history } = await make()
     expect(history.older()).toBeUndefined()
+  })
+
+  it('a line pushed before the load lands stays, newest first', async () => {
+    let finish: (lines: string[]) => void = () => {}
+    const history = createCommandLineHistory(
+      () =>
+        new Promise<string[]>((resolve) => {
+          finish = resolve
+        }),
+      vi.fn().mockResolvedValue(undefined),
+      vi.fn(),
+    )
+    const ready = history.init()
+    history.push('cd /new')
+    finish(['cd /old', 'cd /new'])
+    await ready
+    expect(history.entries()).toEqual(['cd /new', 'cd /old'])
+  })
+
+  it('a save that rejects is reported, never left unhandled', async () => {
+    const onSaveError = vi.fn()
+    const history = createCommandLineHistory(
+      () => Promise.resolve([]),
+      () => Promise.reject(new Error('ipc gone')),
+      onSaveError,
+    )
+    await history.init()
+    history.push('cd /tmp')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(onSaveError).toHaveBeenCalledOnce()
   })
 })

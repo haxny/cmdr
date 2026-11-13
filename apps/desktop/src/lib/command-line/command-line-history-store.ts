@@ -14,5 +14,8 @@ export function createPersistedCommandLineHistory(): CommandLineHistory {
       if (result.status === 'error')
         log.warn("Couldn't save the command line history: {error}", { error: result.error })
     },
+    (error) => {
+      log.warn("Couldn't save the command line history: {error}", { error })
+    },
   )
 }

@@ -13,10 +13,12 @@
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { whileDialogOpenFor, type CommandId } from '#lib/commands/index.js'
-    import { goToPath } from '#lib/go-to-path/go-to-path.js'
+    import { goToPathReporting } from '#lib/go-to-path/go-to-path.js'
     import { completeGoToPath } from '#lib/tauri-commands/index.js'
     import { paletteConditionHolds } from '#lib/command-palette/palette-conditions.js'
-    import { getFocusedPanePath } from '#lib/file-explorer/pane/focused-pane-reads.js'
+    import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
+    import { capabilitiesForPane, type VolumeKind } from '#lib/file-explorer/pane/volume-capabilities.js'
+    import { focusHome } from '#lib/ui/focus-restore.js'
     import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
     import { eventMatchesCommand, formatKeyCombo } from '#lib/shortcuts/index.js'
     import { lookupCommand } from '#lib/shortcuts/shortcut-dispatch.js'
@@ -35,11 +37,12 @@
         suggestCommandForLine,
         type ParsedLine,
     } from './command-line'
-    import { hintFor, type CommandLineHint } from './command-line-hint'
+    import { hintFor, type CommandLineHint, type CommandLineNotice } from './command-line-hint'
     import {
         closeCommandLine,
         commandLineHistoryReady,
         getCommandLineFocusRequest,
+        getCommandLineGeneration,
         getCommandLineHistory,
         promptPath,
         setCommandLineFocused,
@@ -49,7 +52,16 @@
     const TAB_DEBOUNCE_MS = 150
     /** How long typing must pause before a changed hint is said, so a word typed is one message. */
     const ANNOUNCE_DELAY_MS = 500
+    /** WebKit's keyCode for a keydown an input method is processing (`isComposing` can lag on the first key). */
+    const IME_PROCESS_KEY_CODE = 229
     const HINT_ID = 'command-line-hint'
+    /**
+     * Pane kinds whose folders are on this Mac, so the backend's local `read_dir` sees what the pane shows.
+     * A mounted SMB share is a real mount; servers, phones, buckets, and archive insides aren't.
+     */
+    const LOCAL_FOLDER_KINDS: ReadonlySet<VolumeKind> = new Set(['local', 'smb'])
+    /** Running this from the line would only reopen the line it came from. */
+    const OPEN_COMMAND_LINE: CommandId = 'pane.commandLine'
 
     interface Props {
         /** Where `cd` navigates (the focused pane). */
@@ -64,6 +76,7 @@
     let text = $state('')
     let options = $state<string[]>([])
     let submitted = $state(false)
+    let notice = $state<CommandLineNotice | undefined>()
     let home = $state<string | undefined>()
     let inputElement: HTMLInputElement | undefined = $state()
     let announcer: { announce: (message: string) => void } | undefined = $state()
@@ -81,7 +94,7 @@
             (query) => suggestCommandForLine(query, paletteConditionHolds),
         ),
     )
-    const hint = $derived(hintFor({ parsed, submitted, options }))
+    const hint = $derived(hintFor({ parsed, submitted, options, notice }))
     const terminalShortcut = $derived(getFirstShortcutReactive('file.openTerminalHere'))
     const hintText = $derived(textFor(hint))
     const prompt = $derived(`${promptPath(getFocusedPanePath(), home)}>`)
@@ -102,6 +115,19 @@
                 return tString('fileExplorer.commandLine.hint.unknown')
             case 'options':
                 return h.text
+            case 'notice':
+                return noticeText(h.notice)
+        }
+    }
+
+    function noticeText(n: CommandLineNotice): string {
+        switch (n) {
+            case 'commandRefused':
+                return tString('fileExplorer.commandLine.hint.commandRefused')
+            case 'cdFailed':
+                return tString('fileExplorer.commandLine.hint.cdFailed')
+            case 'notLocal':
+                return tString('fileExplorer.commandLine.hint.notLocal')
         }
     }
 
@@ -144,6 +170,7 @@
         text = next
         options = []
         submitted = false
+        notice = undefined
     }
 
     /** An edit that isn't typing (a completion, an accepted suggestion) is new text: it ends any history walk. */
@@ -156,6 +183,7 @@
     function handleInput(): void {
         options = []
         submitted = false
+        notice = undefined
         draft = undefined
         getCommandLineHistory().resetCursor()
     }
@@ -179,12 +207,18 @@
     }
 
     function isCdLine(line: string): boolean {
-        return /^cd(\s|$)/i.test(line.trimStart())
+        return /^cd(\s|$|[./~])/i.test(line.trimStart())
+    }
+
+    /** The backend completes from this Mac's disk, so only a pane on it gets candidates. */
+    function completesOnFocusedPane(): boolean {
+        return LOCAL_FOLDER_KINDS.has(capabilitiesForPane(getFocusedPaneVolumeId(), getFocusedPanePath()).kind)
     }
 
     function handleTab(): void {
         if (isCdLine(text)) {
-            scheduleCompletion(text)
+            if (completesOnFocusedPane()) scheduleCompletion(text)
+            else notice = 'notLocal'
             return
         }
         if (parsed.kind === 'refused' && parsed.suggestion) editText(acceptSuggestion(parsed.suggestion))
@@ -221,27 +255,42 @@
         if (running) return
         const line = parsed
         submitted = true
+        notice = undefined
         if (line.kind !== 'cd' && line.kind !== 'command') return
+        if (line.kind === 'command' && line.commandId === OPEN_COMMAND_LINE) return
+        const opening = getCommandLineGeneration()
         running = true
         try {
             const outcome = await runCommandLine(line, {
-                goToPath,
+                goToPath: async (target, input) => (await goToPathReporting(target, input)).navigated,
                 explorer,
-                // Close first, so focus is home before the command opens its dialog or moves it.
-                execute: (commandId) => {
-                    closeCommandLine()
-                    return onExecute(commandId as CommandId)
-                },
+                execute: (commandId) => runCommand(commandId as CommandId),
             })
-            if (outcome !== 'done') return
+            // A slow run that lands after Esc and a new ⌘L belongs to a line that's gone.
+            if (opening !== getCommandLineGeneration()) return
+            if (outcome !== 'done') {
+                notice = line.kind === 'cd' ? 'cdFailed' : 'commandRefused'
+                inputElement?.focus()
+                return
+            }
             const entry = historyTextFor(line)
             if (entry !== undefined) getCommandLineHistory().push(entry)
-            closeCommandLine()
+            closeCommandLine(opening)
         } catch (error) {
             log.warn("Couldn't run the command line: {error}", { error })
         } finally {
             running = false
         }
+    }
+
+    /**
+     * Runs a command with focus on the pane, not in the line: the dialog gate counts a focused line as in
+     * the way, and a dialog the command opens must remember the pane as where focus goes back. The line
+     * stays open until the command ran, so a refusal keeps its text.
+     */
+    function runCommand(commandId: CommandId): Promise<boolean> {
+        focusHome()
+        return onExecute(commandId)
     }
 
     /**
@@ -257,6 +306,9 @@
     }
 
     function handleKeyDown(e: KeyboardEvent): void {
+        // An input method composing a candidate owns Enter, Esc, Tab, and the arrows.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- WebKit sends the key that starts a composition with isComposing false and keyCode 229; no other field says so
+        if (e.isComposing || e.keyCode === IME_PROCESS_KEY_CODE) return
         if (eventMatchesCommand(e, 'pane.commandLine')) {
             claimKey(e)
             closeCommandLine()
@@ -289,6 +341,8 @@
                 showNewer()
                 return
         }
+        // Bare keys too (F5, F8, Delete): typing keys never dispatch from an input, but F-keys do.
+        if (keepsInInput(e)) e.stopPropagation()
     }
 </script>
 

@@ -5,10 +5,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount, tick } from 'svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
-vi.mock('#lib/go-to-path/go-to-path.js', () => ({ goToPath: vi.fn() }))
+vi.mock('#lib/go-to-path/go-to-path.js', () => ({ goToPathReporting: vi.fn() }))
 vi.mock('#lib/tauri-commands/index.js', () => ({ completeGoToPath: vi.fn() }))
 vi.mock('#lib/command-palette/palette-conditions.js', () => ({ paletteConditionHolds: () => true }))
-vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({ getFocusedPanePath: () => '/tmp' }))
+vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({
+  getFocusedPanePath: () => '/tmp',
+  getFocusedPaneVolumeId: () => 'root',
+}))
+vi.mock('#lib/file-explorer/pane/volume-capabilities.js', () => ({ capabilitiesForPane: () => ({ kind: 'local' }) }))
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: () => Promise.resolve('/Users/me') }))
 vi.mock('./command-line-history-store', async () => {
   const { createCommandLineHistory } = await import('./command-line-history')
@@ -17,6 +21,7 @@ vi.mock('./command-line-history-store', async () => {
       createCommandLineHistory(
         () => Promise.resolve([]),
         () => Promise.resolve(),
+        () => {},
       ),
   }
 })
