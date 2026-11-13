@@ -8,7 +8,6 @@
 //! No remote completion in v1: `scheme://` input answers an empty list.
 
 use std::fs;
-use std::path::Path;
 
 use cmdr_collation::NameCollator;
 use unicode_normalization::UnicodeNormalization;
@@ -17,6 +16,12 @@ use super::resolve_input_path;
 
 /// Most entries returned; the command line shows a short candidate list.
 pub const MAX_COMPLETIONS: usize = 50;
+
+/// Most directory entries looked at. The candidates have to be sorted like the
+/// panes, so the scan can't stop at the first 50; this cap keeps an empty
+/// prefix in a huge network folder inside the caller's 2 s deadline. Matches
+/// past it are left out (rare: the user types more of the name).
+pub const MAX_SCANNED_ENTRIES: usize = 20_000;
 
 /// Case- and normalization-insensitive form of a name: a typed `č` (NFC) must
 /// find a folder stored as `c` + combining caron (NFD), as on older HFS+
@@ -28,10 +33,14 @@ fn match_key(name: &str) -> String {
 /// Folder names completing `input`, ordered like the panes (`collator`), capped
 /// at [`MAX_COMPLETIONS`]. Hidden folders only show when the prefix starts with
 /// `.`. An unreadable or missing directory yields an empty list, and so does a
-/// `scheme://` input. Names that are not valid UTF-8 are skipped.
+/// `scheme://` input. Names that are not valid UTF-8 are skipped. A bare `~`
+/// completes to `~/`, so Tab steps into home like a shell.
 pub fn complete(input: &str, base_dir: &str, collator: &NameCollator) -> Vec<String> {
     if input.contains("://") {
         return Vec::new();
+    }
+    if input == "~" {
+        return vec!["~/".to_string()];
     }
     let (dir_part, prefix) = match input.rfind('/') {
         Some(idx) => input.split_at(idx + 1),
@@ -45,6 +54,7 @@ pub fn complete(input: &str, base_dir: &str, collator: &NameCollator) -> Vec<Str
     let want_hidden = prefix.starts_with('.');
     let wanted = match_key(prefix);
     let mut matches: Vec<(cmdr_collation::NameKey, String)> = entries
+        .take(MAX_SCANNED_ENTRIES)
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
@@ -54,7 +64,8 @@ pub fn complete(input: &str, base_dir: &str, collator: &NameCollator) -> Vec<Str
             if !match_key(&name).starts_with(&wanted) {
                 return None;
             }
-            is_dir(&entry.path()).then(|| (collator.key(&name), name))
+            // The name filter runs first, so only matches pay for a type check.
+            is_dir(&entry).then(|| (collator.key(&name), name))
         })
         .collect();
     matches.sort_by(|(key_a, name_a), (key_b, name_b)| {
@@ -69,14 +80,21 @@ pub fn complete(input: &str, base_dir: &str, collator: &NameCollator) -> Vec<Str
         .collect()
 }
 
-/// `metadata` follows symlinks, so a symlinked folder completes and a broken
-/// link is skipped.
-fn is_dir(path: &Path) -> bool {
-    fs::metadata(path).map(|m| m.is_dir()).unwrap_or(false)
+/// The entry's own type comes with the directory read on most filesystems, so a
+/// plain folder or file costs no extra call. Only a symlink pays a `metadata`
+/// (which follows it): a symlinked folder completes, a broken link is skipped.
+fn is_dir(entry: &fs::DirEntry) -> bool {
+    match entry.file_type() {
+        Ok(kind) if kind.is_symlink() => fs::metadata(entry.path()).map(|m| m.is_dir()).unwrap_or(false),
+        Ok(kind) => kind.is_dir(),
+        Err(_) => false,
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     fn fixture() -> tempfile::TempDir {
@@ -143,10 +161,32 @@ mod tests {
             .filter_map(|e| e.file_name().into_string().ok())
             .collect();
         assert_eq!(on_disk.len(), 1);
-        let expected = vec![format!("{}/", on_disk[0])];
+        if on_disk[0] != nfd {
+            // Clippy denies `print_stderr` crate-wide; `log::info!` is the clippy-clean way to say why.
+            log::info!(
+                "skipped: this filesystem stored {nfd:?} as {:?}, so the NFD path can't be tested here",
+                on_disk[0]
+            );
+            return;
+        }
+        let expected = vec![format!("{nfd}/")];
         assert_eq!(complete(nfc, base(&dir), &collator()), expected);
         assert_eq!(complete(nfd, base(&dir), &collator()), expected);
         assert_eq!(complete("\u{10c}", base(&dir), &collator()), expected);
+    }
+
+    #[test]
+    fn bare_tilde_completes_to_home_slash() {
+        let dir = fixture();
+        assert_eq!(complete("~", base(&dir), &collator()), vec!["~/"]);
+    }
+
+    #[test]
+    fn symlinked_folder_completes_and_broken_link_does_not() {
+        let dir = fixture();
+        std::os::unix::fs::symlink(dir.path().join("beta"), dir.path().join("bridge")).expect("link");
+        std::os::unix::fs::symlink(dir.path().join("gone"), dir.path().join("broken")).expect("link");
+        assert_eq!(complete("b", base(&dir), &collator()), vec!["beta/", "bridge/"]);
     }
 
     #[test]

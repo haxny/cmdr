@@ -7,8 +7,8 @@ reasoning plus the recent-paths store; the IPC layer (`commands/go_to_path.rs`) 
 
 - **`mod.rs`**: pure `resolve(input, base_dir) -> GoToPathResolution` (`~` expansion, relative-to-`base_dir` join,
   lexical `.`/`..` normalization, nearest-ancestor walk, dir/file classify) + unit tests
-- **`complete.rs`**: `complete(input, base_dir)`, folder-name Tab completion for the command line's `cd` (same input
-  handling as `resolve`, empty for `scheme://`)
+- **`complete.rs`**: `complete(input, base_dir, collator)`, folder-name Tab completion for the command line's `cd`
+  (same input handling as `resolve`, empty for `scheme://`, NFC- and case-insensitive, ordered by the panes' collator)
 - **`history.rs`**: the `RecentPathEntry` shape and `RECENT_PATHS`, a `crate::recents` list keyed on the resolved path
   with a fixed cap
 - **`command_line_history.rs`**: `COMMAND_LINE_HISTORY`, the command line's lines (`command-line-history.json`, dedupe by

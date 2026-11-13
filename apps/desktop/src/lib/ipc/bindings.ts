@@ -7811,7 +7811,7 @@ export type CommandLineHistoryEntry = {
   id: string
   // Unix epoch milliseconds.
   timestamp: number
-  // The line as typed, trimmed.
+  // The line in its canonical form (`cd <path>` or the command's display name), never raw input.
   text: string
 }
 

@@ -22,7 +22,7 @@ pub struct CommandLineHistoryEntry {
     pub id: String,
     /// Unix epoch milliseconds.
     pub timestamp: i64,
-    /// The line as typed, trimmed.
+    /// The line in its canonical form (`cd <path>` or the command's display name), never raw input.
     pub text: String,
 }
 
