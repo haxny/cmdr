@@ -13,7 +13,7 @@
       "outsideSeam": 3
     },
     "apps/desktop/src-tauri/src/app_lifecycle.rs": {
-      "outsideSeam": 5
+      "outsideSeam": 9
     },
     "apps/desktop/src-tauri/src/child_window_lifecycle/ledger.rs": {
       "negated": 2,
@@ -32,7 +32,7 @@
       "outsideSeam": 7
     },
     "apps/desktop/src-tauri/src/commands/file_actions.rs": {
-      "outsideSeam": 12
+      "outsideSeam": 15
     },
     "apps/desktop/src-tauri/src/commands/file_viewer.rs": {
       "negated": 5,
@@ -40,14 +40,14 @@
     },
     "apps/desktop/src-tauri/src/commands/menu.rs": {
       "negated": 4,
-      "outsideSeam": 22
+      "outsideSeam": 24
     },
     "apps/desktop/src-tauri/src/commands/menu_state.rs": {
       "negated": 1,
       "outsideSeam": 7
     },
     "apps/desktop/src-tauri/src/commands/mod.rs": {
-      "outsideSeam": 4
+      "outsideSeam": 5
     },
     "apps/desktop/src-tauri/src/commands/settings.rs": {
       "outsideSeam": 2
@@ -55,6 +55,9 @@
     "apps/desktop/src-tauri/src/commands/sync_status.rs": {
       "negated": 1,
       "outsideSeam": 4
+    },
+    "apps/desktop/src-tauri/src/commands/tag_editor.rs": {
+      "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/commands/window_ordering.rs": {
       "negated": 2,
@@ -116,6 +119,9 @@
     "apps/desktop/src-tauri/src/file_system/mod.rs": {
       "negated": 2,
       "outsideSeam": 16
+    },
+    "apps/desktop/src-tauri/src/file_system/open_rules.rs": {
+      "outsideSeam": 10
     },
     "apps/desktop/src-tauri/src/file_system/open_with.rs": {
       "negated": 4,
@@ -266,7 +272,7 @@
       "outsideSeam": 4
     },
     "apps/desktop/src-tauri/src/menu/menu_handlers.rs": {
-      "outsideSeam": 14
+      "outsideSeam": 15
     },
     "apps/desktop/src-tauri/src/menu/menu_structure.rs": {
       "negated": 2,
@@ -277,10 +283,10 @@
     },
     "apps/desktop/src-tauri/src/menu/mod.rs": {
       "negated": 4,
-      "outsideSeam": 51
+      "outsideSeam": 52
     },
     "apps/desktop/src-tauri/src/menu/open_with.rs": {
-      "outsideSeam": 5
+      "outsideSeam": 6
     },
     "apps/desktop/src-tauri/src/menu/rebuild.rs": {
       "negated": 1,
@@ -363,6 +369,12 @@
       "negated": 2,
       "outsideSeam": 14
     },
+    "apps/desktop/src-tauri/src/tag_editor/playback.rs": {
+      "outsideSeam": 8
+    },
+    "apps/desktop/src-tauri/src/tag_editor/window.rs": {
+      "outsideSeam": 1
+    },
     "apps/desktop/src-tauri/src/tauri_builder.rs": {
       "negated": 1,
       "outsideSeam": 2
@@ -409,6 +421,10 @@
     },
     "crates/cmdr-archive/src/mutation/mutator.rs": {
       "outsideSeam": 4
+    },
+    "crates/cmdr-archive/src/read/mod.rs": {
+      "negated": 1,
+      "outsideSeam": 3
     },
     "crates/cmdr-fs/src/apple_double.rs": {
       "outsideSeam": 3
@@ -664,6 +680,12 @@
     },
     "crates/cmdr-search/src/name_rules.rs": {
       "outsideSeam": 1
+    },
+    "crates/cmdr-sync/src/caps.rs": {
+      "outsideSeam": 1
+    },
+    "crates/cmdr-tags/src/fingerprint.rs": {
+      "outsideSeam": 2
     },
     "crates/cmdr-update-trust/src/lib.rs": {
       "outsideSeam": 4

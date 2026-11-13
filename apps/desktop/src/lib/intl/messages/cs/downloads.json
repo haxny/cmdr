@@ -11,7 +11,7 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "V aplikaci: stiskni <chip>{key}</chip> a přejdeš sem",
+  "downloads.toast.inAppHint": "V aplikaci: stiskněte <chip></chip> a přejdete sem",
   "@downloads.toast.inAppHint": {
     "sourceHash": "5b70d9c"
   },
@@ -19,11 +19,11 @@
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "Přejdi zkratkou <inApp>{inAppKey}</inApp> v aplikaci, <global>{globalKey}</global> globálně.",
+  "downloads.toast.summaryBoth": "Přejděte zkratkou <inApp></inApp> v aplikaci, <global>{globalKey}</global> globálně.",
   "@downloads.toast.summaryBoth": {
     "sourceHash": "59c4131"
   },
-  "downloads.toast.summaryInApp": "Přejdi zkratkou <inApp>{inAppKey}</inApp> v aplikaci.",
+  "downloads.toast.summaryInApp": "Přejděte zkratkou <inApp></inApp> v aplikaci.",
   "@downloads.toast.summaryInApp": {
     "sourceHash": "2c0fd22"
   },
@@ -71,7 +71,7 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "Cmdr potřebuje plný přístup k disku, aby mohl sledovat tvou složku Stahování.",
+  "downloads.fda.message": "{platform, select, macos {Cmdr potřebuje plný přístup k disku, aby mohl sledovat tvou složku Stahování.} other {Cmdr nemůže sledovat tvou složku Stahování. Zkontroluj, že složka existuje a že ji můžeš otevřít.}}",
   "@downloads.fda.message": {
     "sourceHash": "82c82c6"
   },
@@ -131,7 +131,7 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "Přidej modifikační klávesu (⌘, ⌃, ⌥ nebo ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Přidej modifikační klávesu (⌘, ⌃, ⌥ nebo ⇧)} windows {Přidej modifikační klávesu (Ctrl, Alt, Shift nebo Win)} other {Přidej modifikační klávesu (Ctrl, Alt, Shift nebo Super)}}",
   "@downloads.shortcutRow.addModifier": {
     "sourceHash": "28a5ba2"
   },

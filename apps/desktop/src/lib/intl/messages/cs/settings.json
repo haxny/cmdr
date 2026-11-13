@@ -3,7 +3,7 @@
   "@settings.appearance.language.label": {
     "sourceHash": "a4fe652"
   },
-  "settings.appearance.language.description": "Vyber jazyk, který Cmdr používá. „Podle systému“ se řídí jazykem tvého Macu.",
+  "settings.appearance.language.description": "{platform, select, macos {Vyber jazyk, který Cmdr používá. „Podle systému“ se řídí jazykem tvého Macu.} windows {Vyber jazyk, který Cmdr používá. „Podle systému“ se řídí jazykem zobrazení ve Windows.} other {Vyber jazyk, který Cmdr používá. „Podle systému“ se řídí jazykem tvého systému.}}",
   "@settings.appearance.language.description": {
     "sourceHash": "2dd7f63"
   },
@@ -47,7 +47,7 @@
   "@settings.appearance.appColor.label": {
     "sourceHash": "b1107c8"
   },
-  "settings.appearance.appColor.description": "Pro změnu barvy zvýraznění systému přejdi do Nastavení systému > Vzhled.",
+  "settings.appearance.appColor.description": "{platform, select, macos {Pro změnu barvy zvýraznění systému přejdi do Nastavení systému > Vzhled.} windows {Pro změnu barvy zvýraznění systému přejdi do Nastavení > Přizpůsobení > Barvy.} other {Pro změnu barvy zvýraznění systému přejdi do nastavení vzhledu systému.}}",
   "@settings.appearance.appColor.description": {
     "sourceHash": "7dc4ab7"
   },
@@ -212,7 +212,7 @@
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"
   },
-  "settings.appearance.textSize.description": "Mění velikost textu a rozhraní v celé aplikaci. Násobí se s velikostí textu ze Zpřístupnění v macOS, kde 100 % znamená „přesně systémová velikost“.",
+  "settings.appearance.textSize.description": "{platform, select, macos {Mění velikost textu a rozhraní v celé aplikaci. Násobí se s velikostí textu ze Zpřístupnění v macOS, kde 100 % znamená „přesně systémová velikost“.} other {Mění velikost textu a rozhraní v celé aplikaci.}}",
   "@settings.appearance.textSize.description": {
     "sourceHash": "49a0a6b"
   },
@@ -348,7 +348,7 @@
   "@settings.listing.showHiddenFiles.label": {
     "sourceHash": "b5ede7f"
   },
-  "settings.listing.showHiddenFiles.description": "Zobrazí soubory začínající tečkou (třeba .zshrc) a položky, které systém označuje jako skryté. Platí pro oba panely.",
+  "settings.listing.showHiddenFiles.description": "{platform, select, macos {Zobrazí soubory začínající tečkou (třeba .zshrc) a položky, které systém označuje jako skryté. Platí pro oba panely.} windows {Zobrazí soubory začínající tečkou (třeba .zshrc) a položky, které systém označuje jako skryté. Platí pro oba panely.} other {Zobrazí soubory začínající tečkou (třeba .bashrc) a položky, které systém označuje jako skryté. Platí pro oba panely.}}",
   "@settings.listing.showHiddenFiles.description": {
     "sourceHash": "8e77c67"
   },
@@ -532,7 +532,7 @@
   "@settings.fileOperations.macOnlyFiles.keywords": {
     "sourceHash": "b668774"
   },
-  "settings.fileOperations.skipConfirmation.label": "Přeskočit potvrzení u kopírování, přesunu a koše",
+  "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Přeskočit potvrzení u kopírování, přesunu a smazání} other {Přeskočit potvrzení u kopírování, přesunu a koše}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "6af6546"
   },
@@ -540,7 +540,7 @@
   "@settings.fileOperations.skipConfirmation.explanation": {
     "sourceHash": "564f000"
   },
-  "settings.fileOperations.skipConfirmation.keywords": "potvrdit, potvrzení, dialog, zeptat se, kopírovat, přesunout, koš, smazat, přeskočit, kliknutí",
+  "settings.fileOperations.skipConfirmation.keywords": "{platform, select, windows {potvrdit, potvrzení, dialog, zeptat se, kopírovat, přesunout, koš, smazat, přeskočit, kliknutí} other {potvrdit, potvrzení, dialog, zeptat se, kopírovat, přesunout, koš, smazat, přeskočit, kliknutí}}",
   "@settings.fileOperations.skipConfirmation.keywords": {
     "sourceHash": "9f61258"
   },
@@ -564,7 +564,7 @@
   "@settings.fileOperations.keepProgressOpenWhenDone.description": {
     "sourceHash": "005448f"
   },
-  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "průběh, hotovo, dokončeno, shrnutí, výsledek, zpráva, nechat, ponechat, zavřít, okno, dialog, kopírovat, přesunout, smazat, koš",
+  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "{platform, select, windows {průběh, hotovo, dokončeno, shrnutí, výsledek, zpráva, nechat, ponechat, zavřít, okno, dialog, kopírovat, přesunout, smazat, koš} other {průběh, hotovo, dokončeno, shrnutí, výsledek, zpráva, nechat, ponechat, zavřít, okno, dialog, kopírovat, přesunout, smazat, koš}}",
   "@settings.fileOperations.keepProgressOpenWhenDone.keywords": {
     "sourceHash": "978b2ff"
   },
@@ -1076,7 +1076,7 @@
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {Systém}}",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": {
     "sourceHash": "aed6b7a",
     "sameAsSourceJustification": "Brand name macOS, kept verbatim (BRAND_WORDS; style.md Brand)."
@@ -1153,7 +1153,7 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
     "sourceHash": "911b74b"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "Jak tě upozornit, když na startovacím disku dochází volné místo.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "{platform, select, macos {Jak tě upozornit, když na startovacím disku dochází volné místo.} windows {Jak tě upozornit, když na systémové jednotce dochází volné místo.} other {Jak tě upozornit, když na systémovém disku dochází volné místo.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
     "sourceHash": "32b852d"
   },
@@ -1161,7 +1161,7 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {Systém}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": {
     "sourceHash": "aed6b7a",
     "sameAsSourceJustification": "Brand name macOS, kept verbatim (BRAND_WORDS; style.md Brand)."
@@ -1178,7 +1178,7 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.label": {
     "sourceHash": "fd1382f"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "Varovat, když volné místo klesne pod toto procento kapacity startovacího disku.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "{platform, select, macos {Varovat, když volné místo klesne pod toto procento kapacity startovacího disku.} windows {Varovat, když volné místo klesne pod toto procento kapacity systémové jednotky.} other {Varovat, když volné místo klesne pod toto procento kapacity systémového disku.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": {
     "sourceHash": "9ed41b8"
   },
@@ -1190,7 +1190,7 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "Hledání podle názvu souboru a podle regulárního výrazu se spustí automaticky během psaní (1 sekundu poté, co přestaneš psát). Hledání pomocí AI vždy čeká na klávesu Enter, protože stojí peníze. Když je volba vypnutá, spusť hledání klávesou Enter nebo kliknutím na tlačítko spuštění.",
+  "settings.search.autoApply.description": "{platform, select, windows {Hledání podle názvu souboru a podle regulárního výrazu se spustí automaticky během psaní (1 sekundu poté, co přestaneš psát). Hledání pomocí AI vždy čeká na klávesu Enter, protože stojí peníze. Když je volba vypnutá, spusť hledání klávesou Enter nebo kliknutím na tlačítko spuštění.} other {Hledání podle názvu souboru a podle regulárního výrazu se spustí automaticky během psaní (1 sekundu poté, co přestaneš psát). Hledání pomocí AI vždy čeká na klávesu Enter, protože stojí peníze. Když je volba vypnutá, spusť hledání klávesou Enter nebo kliknutím na tlačítko spuštění.}}",
   "@settings.search.autoApply.description": {
     "sourceHash": "19fcaf7"
   },
@@ -1290,11 +1290,11 @@
   "@settings.ai.localContextSize.keywords": {
     "sourceHash": "cf1e449"
   },
-  "settings.network.enabled.label": "Zapnout síťové funkce",
+  "settings.network.enabled.label": "{platform, select, windows {Zapnout síťové funkce} other {Zapnout síťové funkce}}",
   "@settings.network.enabled.label": {
     "sourceHash": "10f5de9"
   },
-  "settings.network.enabled.description": "Vyhledá servery SMB ve tvé místní síti a připojí se k nim. Když je volba vypnutá, Cmdr dál může číst a zapisovat soubory na už připojených sdílených složkách, ale nebude macOS žádat o přístup k místní síti.",
+  "settings.network.enabled.description": "{platform, select, macos {Vyhledá servery SMB ve tvé místní síti a připojí se k nim. Když je volba vypnutá, Cmdr dál může číst a zapisovat soubory na už připojených sdílených složkách, ale nebude macOS žádat o přístup k místní síti.} windows {Vyhledá servery SMB ve tvé místní síti a připojí se k nim. Když je volba vypnutá, Cmdr dál může číst a zapisovat soubory na už připojených sdílených složkách a Windows nebude žádat o propuštění Cmdru přes bránu firewall.} other {Vyhledá servery SMB ve tvé místní síti a připojí se k nim. Když je volba vypnutá, Cmdr dál může číst a zapisovat soubory na už připojených sdílených složkách.}}",
   "@settings.network.enabled.description": {
     "sourceHash": "72a0854"
   },
@@ -1318,7 +1318,7 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "Když je volba zapnutá, Cmdr naváže se sdílenými složkami SMB přímé připojení pro rychlejší operace se soubory. Systémové připojení zůstává pro Finder a další aplikace.",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Když je volba zapnutá, Cmdr naváže se sdílenými složkami SMB přímé připojení pro rychlejší operace se soubory. Systémové připojení zůstává pro Finder a další aplikace.} windows {Když je volba zapnutá, Cmdr naváže se sdílenými složkami SMB přímé připojení pro rychlejší operace se soubory. Systémové připojení zůstává pro Průzkumník souborů a další aplikace.} other {Když je volba zapnutá, Cmdr naváže se sdílenými složkami SMB přímé připojení pro rychlejší operace se soubory. Systémové připojení zůstává pro správce souborů a další aplikace.}}",
   "@settings.network.directSmbConnection.description": {
     "sourceHash": "44a5a6d"
   },
@@ -1442,7 +1442,7 @@
   "@settings.fileOperations.adbEnabled.label": {
     "sourceHash": "3651356"
   },
-  "settings.fileOperations.adbEnabled.description": "Zpřístupní celý souborový systém telefonu s Androidem, který má zapnuté ladění přes USB, což MTP ukázat neumí. Vyžaduje na tomto Macu nástroje platformy Android (příkaz „adb“). Když to necháš zapnuté a nemáš nainstalované žádné nástroje pro Android, nic tě to nestojí.",
+  "settings.fileOperations.adbEnabled.description": "{platform, select, macos {Zpřístupní celý souborový systém telefonu s Androidem, který má zapnuté ladění přes USB, což MTP ukázat neumí. Vyžaduje na tomto Macu nástroje platformy Android (příkaz „adb“). Když to necháš zapnuté a nemáš nainstalované žádné nástroje pro Android, nic tě to nestojí.} windows {Zpřístupní celý souborový systém telefonu s Androidem, který má zapnuté ladění přes USB, což MTP ukázat neumí. Vyžaduje na tomto počítači nástroje platformy Android (příkaz „adb“). Když to necháš zapnuté a nemáš nainstalované žádné nástroje pro Android, nic tě to nestojí.} other {Zpřístupní celý souborový systém telefonu s Androidem, který má zapnuté ladění přes USB, což MTP ukázat neumí. Vyžaduje na tomto počítači nástroje platformy Android (příkaz „adb“). Když to necháš zapnuté a nemáš nainstalované žádné nástroje pro Android, nic tě to nestojí.}}",
   "@settings.fileOperations.adbEnabled.description": {
     "sourceHash": "a89c957"
   },
@@ -1454,7 +1454,7 @@
   "@settings.fileOperations.adbBinaryPath.label": {
     "sourceHash": "a67fbbd"
   },
-  "settings.fileOperations.adbBinaryPath.description": "Když pole necháš prázdné, Cmdr hledá adb obvyklým způsobem, včetně Android SDK a Homebrew. Pokud máš nástroje platformy na vlastním místě, zadej sem jejich umístění.",
+  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Když pole necháš prázdné, Cmdr hledá adb obvyklým způsobem, včetně Android SDK a Homebrew. Pokud máš nástroje platformy na vlastním místě, zadej sem jejich umístění.} other {Když pole necháš prázdné, Cmdr hledá adb obvyklým způsobem, včetně Android SDK a proměnné PATH. Pokud máš nástroje platformy na vlastním místě, zadej sem jejich umístění.}}",
   "@settings.fileOperations.adbBinaryPath.description": {
     "sourceHash": "940ff29"
   },
@@ -1534,7 +1534,7 @@
   "@settings.viewer.showTextCursor.keywords": {
     "sourceHash": "1214804"
   },
-  "settings.developer.mcpEnabled.label": "Zapnout server MCP",
+  "settings.developer.mcpEnabled.label": "{platform, select, windows {Zapnout server MCP} other {Zapnout server MCP}}",
   "@settings.developer.mcpEnabled.label": {
     "sourceHash": "32b62ff"
   },
@@ -1615,7 +1615,7 @@
   "@settings.analytics.enabled.label": {
     "sourceHash": "89b309e"
   },
-  "settings.analytics.enabled.description": "Zapni prosím tuto volbu, ať během otevřené bety vidíme, na kterých funkcích záleží.\nStatistiky nejsou spojené s tvým jménem ani e‑mailem, jen s náhodným ID.\nCmdr nikdy neodesílá názvy souborů, cesty, hledané výrazy ani dotazy pro AI.\nKdyž je volba vypnutá, Cmdr neodesílá žádné statistiky.",
+  "settings.analytics.enabled.description": "{platform, select, windows {Zapni prosím tuto volbu, ať během otevřené bety vidíme, na kterých funkcích záleží.\nStatistiky nejsou spojené s tvým jménem ani e‑mailem, jen s náhodným ID.\nCmdr nikdy neodesílá názvy souborů, cesty, hledané výrazy ani dotazy pro AI.\nKdyž je volba vypnutá, Cmdr neodesílá žádné statistiky.} other {Zapni prosím tuto volbu, ať během otevřené bety vidíme, na kterých funkcích záleží.\nStatistiky nejsou spojené s tvým jménem ani e‑mailem, jen s náhodným ID.\nCmdr nikdy neodesílá názvy souborů, cesty, hledané výrazy ani dotazy pro AI.\nKdyž je volba vypnutá, Cmdr neodesílá žádné statistiky.}}",
   "@settings.analytics.enabled.description": {
     "sourceHash": "f5534ee"
   },
@@ -1639,7 +1639,7 @@
   "@settings.updates.crashReports.label": {
     "sourceHash": "2b8f06d"
   },
-  "settings.updates.crashReports.description": "Automaticky odešle zprávu, když Cmdr neočekávaně skončí nebo na pozadí narazí na problém. Obsahuje verzi aplikace, verzi macOS a místo v kódu, kde k problému došlo. Nikdy neobsahuje názvy souborů ani osobní údaje.",
+  "settings.updates.crashReports.description": "{platform, select, macos {Automaticky odešle zprávu, když Cmdr neočekávaně skončí nebo na pozadí narazí na problém. Obsahuje verzi aplikace, verzi macOS a místo v kódu, kde k problému došlo. Nikdy neobsahuje názvy souborů ani osobní údaje.} windows {Automaticky odešle zprávu, když Cmdr neočekávaně skončí nebo na pozadí narazí na problém. Obsahuje verzi aplikace, verzi Windows a místo v kódu, kde k problému došlo. Nikdy neobsahuje názvy souborů ani osobní údaje.} other {Automaticky odešle zprávu, když Cmdr neočekávaně skončí nebo na pozadí narazí na problém. Obsahuje verzi aplikace, distribuci a verzi Linuxu a místo v kódu, kde k problému došlo. Nikdy neobsahuje názvy souborů ani osobní údaje.}}",
   "@settings.updates.crashReports.description": {
     "sourceHash": "e726766"
   },
@@ -1799,7 +1799,7 @@
   "@settings.fileOperations.showAlreadyGoneToast.label": {
     "sourceHash": "3fd8c41"
   },
-  "settings.fileOperations.showAlreadyGoneToast.description": "Když smažeš něco, co už jiná aplikace přesunula nebo smazala, Cmdr to bere jako hotové a zobrazí o tom krátkou poznámku. Vypnutím této volby (nebo kliknutím na „Už nezobrazovat“ v poznámce) poznámku přeskočíš.",
+  "settings.fileOperations.showAlreadyGoneToast.description": "{platform, select, windows {Když smažeš něco, co už jiná aplikace přesunula nebo smazala, Cmdr to bere jako hotové a zobrazí o tom krátkou poznámku. Vypnutím této volby (nebo kliknutím na „Už nezobrazovat“ v poznámce) poznámku přeskočíš.} other {Když smažeš něco, co už jiná aplikace přesunula nebo smazala, Cmdr to bere jako hotové a zobrazí o tom krátkou poznámku. Vypnutím této volby (nebo kliknutím na „Už nezobrazovat“ v poznámce) poznámku přeskočíš.}}",
   "@settings.fileOperations.showAlreadyGoneToast.description": {
     "sourceHash": "84abd5b"
   },
@@ -1887,7 +1887,7 @@
   "@settings.fileExplorer.typeToJump.mode.label": {
     "sourceHash": "4ee8ef5"
   },
-  "settings.fileExplorer.typeToJump.mode.description": "Skok přesune kurzor na nejlepší shodu. Filtr zobrazí jen soubory a složky, jejichž názvy obsahují to, co píšeš, podobně jako rychlý filtr v programu Total Commander; klávesou Delete (⌫) ho upravíš a klávesou Esc vymažeš.",
+  "settings.fileExplorer.typeToJump.mode.description": "{platform, select, macos {Skok přesune kurzor na nejlepší shodu. Filtr zobrazí jen soubory a složky, jejichž názvy obsahují to, co píšeš, podobně jako rychlý filtr v programu Total Commander; klávesou Delete (⌫) ho upravíš a klávesou Esc vymažeš.} other {Skok přesune kurzor na nejlepší shodu. Filtr zobrazí jen soubory a složky, jejichž názvy obsahují to, co píšeš, podobně jako rychlý filtr v programu Total Commander; klávesou Backspace ho upravíš a klávesou Esc vymažeš.}}",
   "@settings.fileExplorer.typeToJump.mode.description": {
     "sourceHash": "e142e97"
   },
@@ -1979,7 +1979,7 @@
   "@settings.advanced.logLlmCalls.label": {
     "sourceHash": "f865b3e"
   },
-  "settings.advanced.logLlmCalls.description": "Uloží každý požadavek na AI a každou odpověď do místní složky (llm-logs) pro účely ladění. Tyto soubory zůstávají na tvém Macu a obsahují názvy souborů a cesty, které Cmdr odesílá tvému poskytovateli.",
+  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Uloží každý požadavek na AI a každou odpověď do místní složky (llm-logs) pro účely ladění. Tyto soubory zůstávají na tvém Macu a obsahují názvy souborů a cesty, které Cmdr odesílá tvému poskytovateli.} windows {Uloží každý požadavek na AI a každou odpověď do místní složky (llm-logs) pro účely ladění. Tyto soubory zůstávají na tvém počítači a obsahují názvy souborů a cesty, které Cmdr odesílá tvému poskytovateli.} other {Uloží každý požadavek na AI a každou odpověď do místní složky (llm-logs) pro účely ladění. Tyto soubory zůstávají na tvém počítači a obsahují názvy souborů a cesty, které Cmdr odesílá tvému poskytovateli.}}",
   "@settings.advanced.logLlmCalls.description": {
     "sourceHash": "86b3d34"
   },
@@ -1991,7 +1991,7 @@
   "@settings.advanced.serviceResolveTimeout.label": {
     "sourceHash": "a4b4e3e"
   },
-  "settings.advanced.serviceResolveTimeout.description": "Časový limit pro zjištění adresy síťové služby přes Bonjour.",
+  "settings.advanced.serviceResolveTimeout.description": "{platform, select, macos {Časový limit pro zjištění adresy síťové služby přes Bonjour.} other {Časový limit pro zjištění adresy síťových služeb nalezených ve tvé místní síti (mDNS).}}",
   "@settings.advanced.serviceResolveTimeout.description": {
     "sourceHash": "5cf231d"
   },
@@ -2764,7 +2764,7 @@
   "@settings.summary.search": {
     "sourceHash": "0e1d70f"
   },
-  "settings.summary.smbNetworkShares": "Zapnutí síťových funkcí, přímá připojení SMB, mezipaměť sdílených složek a časové limity.",
+  "settings.summary.smbNetworkShares": "{platform, select, windows {Zapnutí síťových funkcí, přímá připojení SMB, mezipaměť sdílených složek a časové limity.} other {Zapnutí síťových funkcí, přímá připojení SMB, mezipaměť sdílených složek a časové limity.}}",
   "@settings.summary.smbNetworkShares": {
     "sourceHash": "10604ac"
   },
@@ -2941,11 +2941,11 @@
   "@settings.sidebar.matchCount": {
     "sourceHash": "fb95dc1"
   },
-  "settings.appearance.themeColorSwatchAria": "Otevřít Nastavení systému a změnit barvu zvýraznění systému",
+  "settings.appearance.themeColorSwatchAria": "{platform, select, macos {Otevřít Nastavení systému a změnit barvu zvýraznění systému} windows {Otevřít Nastavení Windows a změnit barvu zvýraznění systému} other {Otevřít nastavení systému a změnit barvu zvýraznění systému}}",
   "@settings.appearance.themeColorSwatchAria": {
     "sourceHash": "4cad022"
   },
-  "settings.appearance.appColorHintPrefix": "Pro změnu barvy zvýraznění systému přejdi do",
+  "settings.appearance.appColorHintPrefix": "{platform, select, macos {Pro změnu barvy zvýraznění systému přejdi do} other {Pro změnu barvy zvýraznění systému přejdi do}}",
   "@settings.appearance.appColorHintPrefix": {
     "sourceHash": "748470a"
   },
@@ -3186,7 +3186,7 @@
   "@settings.securityLog.enabled.label": {
     "sourceHash": "9f5e32e"
   },
-  "settings.securityLog.enabled.description": "Uchovávat na tomto Macu malý soubor, který zaznamenává změny a odmítnutí důležité pro bezpečnost, třeba souhlas s cloudovou AI, nainstalovanou aktualizaci nebo aplikaci odmítnutou serverem MCP. Neobsahuje žádné názvy souborů, obsah ani hesla a nikdy neopustí tvůj Mac.",
+  "settings.securityLog.enabled.description": "{platform, select, macos {Uchovávat na tomto Macu malý soubor, který zaznamenává změny a odmítnutí důležité pro bezpečnost, třeba souhlas s cloudovou AI, nainstalovanou aktualizaci nebo aplikaci odmítnutou serverem MCP. Neobsahuje žádné názvy souborů, obsah ani hesla a nikdy neopustí tvůj Mac.} windows {Uchovávat na tomto počítači malý soubor, který zaznamenává změny a odmítnutí důležité pro bezpečnost, třeba souhlas s cloudovou AI, nainstalovanou aktualizaci nebo aplikaci odmítnutou serverem MCP. Neobsahuje žádné názvy souborů, obsah ani hesla a nikdy neopustí tvůj počítač.} other {Uchovávat na tomto počítači malý soubor, který zaznamenává změny a odmítnutí důležité pro bezpečnost, třeba souhlas s cloudovou AI, nainstalovanou aktualizaci nebo aplikaci odmítnutou serverem MCP. Neobsahuje žádné názvy souborů, obsah ani hesla a nikdy neopustí tvůj počítač.}}",
   "@settings.securityLog.enabled.description": {
     "sourceHash": "11361eb"
   },
@@ -3194,7 +3194,7 @@
   "@settings.securityLog.enabled.keywords": {
     "sourceHash": "6f113c0"
   },
-  "settings.securityLog.showInFinder": "Zobrazit ve Finderu",
+  "settings.securityLog.showInFinder": "{platform, select, macos {Zobrazit ve Finderu} windows {Zobrazit v Průzkumníku souborů} other {Zobrazit ve správci souborů}}",
   "@settings.securityLog.showInFinder": {
     "sourceHash": "c2a9c77"
   },
@@ -3259,7 +3259,7 @@
   "@settings.updates.emailSignupError": {
     "sourceHash": "14adb30"
   },
-  "settings.updates.emailPrivacyNote": "Je uložený jen na tvém Macu. Nikdy ho neodesíláme spolu se statistikami využití, takže je k tobě nejde zpětně přiřadit. Slouží jen k tomu, abychom se ti mohli ozvat, a k volitelnému přiložení ke zprávě, kterou odešleš. Pokud už nechceš dostávat e‑maily, použij odkaz pro odhlášení v kterékoli zprávě, kterou ti pošleme.",
+  "settings.updates.emailPrivacyNote": "{platform, select, macos {Je uložený jen na tvém Macu. Nikdy ho neodesíláme spolu se statistikami využití, takže je k tobě nejde zpětně přiřadit. Slouží jen k tomu, abychom se ti mohli ozvat, a k volitelnému přiložení ke zprávě, kterou odešleš. Pokud už nechceš dostávat e‑maily, použij odkaz pro odhlášení v kterékoli zprávě, kterou ti pošleme.} windows {Je uložený jen na tvém počítači. Nikdy ho neodesíláme spolu se statistikami využití, takže je k tobě nejde zpětně přiřadit. Slouží jen k tomu, abychom se ti mohli ozvat, a k volitelnému přiložení ke zprávě, kterou odešleš. Pokud už nechceš dostávat e‑maily, použij odkaz pro odhlášení v kterékoli zprávě, kterou ti pošleme.} other {Je uložený jen na tvém počítači. Nikdy ho neodesíláme spolu se statistikami využití, takže je k tobě nejde zpětně přiřadit. Slouží jen k tomu, abychom se ti mohli ozvat, a k volitelnému přiložení ke zprávě, kterou odešleš. Pokud už nechceš dostávat e‑maily, použij odkaz pro odhlášení v kterékoli zprávě, kterou ti pošleme.}}",
   "@settings.updates.emailPrivacyNote": {
     "sourceHash": "cf92795"
   },
@@ -3427,11 +3427,11 @@
   "@settings.network.trustedCertificates.keywords": {
     "sourceHash": "554a965"
   },
-  "settings.servers.trustedCertificates.description": "Když macOS certifikátu serveru nedůvěřuje, Cmdr se tě zeptá, než mu začne důvěřovat za tebe, a tvoji odpověď si tady zapamatuje. Domácí servery si často vytvářejí vlastní.",
+  "settings.servers.trustedCertificates.description": "{platform, select, macos {Když macOS certifikátu serveru nedůvěřuje, Cmdr se tě zeptá, než mu začne důvěřovat za tebe, a tvoji odpověď si tady zapamatuje. Domácí servery si často vytvářejí vlastní.} windows {Když systém Windows certifikátu serveru nedůvěřuje, Cmdr se tě zeptá, než mu začne důvěřovat za tebe, a tvoji odpověď si tady zapamatuje. Domácí servery si často vytvářejí vlastní.} other {Když tvůj systém certifikátu serveru nedůvěřuje, Cmdr se tě zeptá, než mu začne důvěřovat za tebe, a tvoji odpověď si tady zapamatuje. Domácí servery si často vytvářejí vlastní.}}",
   "@settings.servers.trustedCertificates.description": {
     "sourceHash": "0b00c1e"
   },
-  "settings.servers.trustedCertificates.empty": "Zatím nic důvěryhodného. Když se připojíš k serveru WebDAV, kterému macOS nedůvěřuje, Cmdr ti ukáže otisk jeho certifikátu a zeptá se.",
+  "settings.servers.trustedCertificates.empty": "{platform, select, macos {Zatím nic důvěryhodného. Když se připojíš k serveru WebDAV, kterému macOS nedůvěřuje, Cmdr ti ukáže otisk jeho certifikátu a zeptá se.} windows {Zatím nic důvěryhodného. Když se připojíš k serveru WebDAV, kterému systém Windows nedůvěřuje, Cmdr ti ukáže otisk jeho certifikátu a zeptá se.} other {Zatím nic důvěryhodného. Když se připojíš k serveru WebDAV, kterému tvůj systém nedůvěřuje, Cmdr ti ukáže otisk jeho certifikátu a zeptá se.}}",
   "@settings.servers.trustedCertificates.empty": {
     "sourceHash": "a3c2089"
   },
@@ -3523,11 +3523,11 @@
   "@settings.fileExplorer.quickFilterIntroSeen.keywords": {
     "sourceHash": "c02e93d"
   },
-  "settings.dataWipe.card": "Tvoje data na tomto Macu",
+  "settings.dataWipe.card": "{platform, select, macos {Tvoje data na tomto Macu} windows {Tvoje data na tomto počítači} other {Tvoje data na tomto počítači}}",
   "@settings.dataWipe.card": {
     "sourceHash": "e4b3cee"
   },
-  "settings.dataWipe.description": "Smaže všechno, co Cmdr na tomto Macu uchovává: nastavení, uložená hesla, historie, indexy a stažené modely. Pak se Cmdr ukončí.",
+  "settings.dataWipe.description": "{platform, select, macos {Smaže všechno, co Cmdr na tomto Macu uchovává: nastavení, uložená hesla, historie, indexy a stažené modely. Pak se Cmdr ukončí.} windows {Smaže všechno, co Cmdr na tomto počítači uchovává: nastavení, uložená hesla, historie, indexy a stažené modely. Pak se Cmdr zavře.} other {Smaže všechno, co Cmdr na tomto počítači uchovává: nastavení, uložená hesla, historie, indexy a stažené modely. Pak se Cmdr ukončí.}}",
   "@settings.dataWipe.description": {
     "sourceHash": "f1012f4"
   },
@@ -3539,15 +3539,15 @@
   "@settings.updates.deleteAllData.keywords": {
     "sourceHash": "0ffb0f6"
   },
-  "settings.dataWipe.title": "Smazat všechna data Cmdru na tomto Macu?",
+  "settings.dataWipe.title": "{platform, select, macos {Smazat všechna data Cmdru na tomto Macu?} windows {Smazat všechna data Cmdru na tomto počítači?} other {Smazat všechna data Cmdru na tomto počítači?}}",
   "@settings.dataWipe.title": {
     "sourceHash": "35db003"
   },
-  "settings.dataWipe.intro": "Cmdr smaže všechno, co na tomto Macu uchovává, a pak se ukončí. Tuto akci nelze odvolat.",
+  "settings.dataWipe.intro": "{platform, select, macos {Cmdr smaže všechno, co na tomto Macu uchovává, a pak se ukončí. Tuto akci nelze odvolat.} windows {Cmdr smaže všechno, co na tomto počítači uchovává, a pak se zavře. Tuto akci nelze odvolat.} other {Cmdr smaže všechno, co na tomto počítači uchovává, a pak se ukončí. Tuto akci nelze odvolat.}}",
   "@settings.dataWipe.intro": {
     "sourceHash": "61ed875"
   },
-  "settings.dataWipe.introWithSize": "Cmdr smaže všechno, co na tomto Macu uchovává ({sizeText}), a pak se ukončí. Tuto akci nelze odvolat.",
+  "settings.dataWipe.introWithSize": "{platform, select, macos {Cmdr smaže všechno, co na tomto Macu uchovává ({sizeText}), a pak se ukončí. Tuto akci nelze odvolat.} windows {Cmdr smaže všechno, co na tomto počítači uchovává ({sizeText}), a pak se zavře. Tuto akci nelze odvolat.} other {Cmdr smaže všechno, co na tomto počítači uchovává ({sizeText}), a pak se ukončí. Tuto akci nelze odvolat.}}",
   "@settings.dataWipe.introWithSize": {
     "sourceHash": "e5262e8"
   },
@@ -3567,11 +3567,11 @@
   "@settings.dataWipe.goes.apiKeys": {
     "sourceHash": "146397c"
   },
-  "settings.dataWipe.goes.license": "Licence na tomto Macu. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.",
+  "settings.dataWipe.goes.license": "{platform, select, macos {Licence na tomto Macu. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.} windows {Licence na tomto počítači. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.} other {Licence na tomto počítači. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.}}",
   "@settings.dataWipe.goes.license": {
     "sourceHash": "90b5b06"
   },
-  "settings.dataWipe.goes.licenseIfAny": "Licence na tomto Macu, pokud nějaká byla aktivovaná. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.",
+  "settings.dataWipe.goes.licenseIfAny": "{platform, select, macos {Licence na tomto Macu, pokud nějaká byla aktivovaná. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.} windows {Licence na tomto počítači, pokud nějaká byla aktivovaná. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.} other {Licence na tomto počítači, pokud nějaká byla aktivovaná. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.}}",
   "@settings.dataWipe.goes.licenseIfAny": {
     "sourceHash": "db7f6f2"
   },
@@ -3615,7 +3615,7 @@
   "@settings.dataWipe.cancel": {
     "sourceHash": "19766ed"
   },
-  "settings.dataWipe.confirm": "Smazat vše a ukončit",
+  "settings.dataWipe.confirm": "{platform, select, windows {Smazat vše a ukončit} other {Smazat vše a ukončit}}",
   "@settings.dataWipe.confirm": {
     "sourceHash": "5efdab7"
   },
@@ -3639,7 +3639,7 @@
   "@settings.dataWipe.doneTitle": {
     "sourceHash": "18aa13d"
   },
-  "settings.dataWipe.doneMessage": "Všechno, co Cmdr na tomto Macu uchovával, je pryč. Pokud chceš odstranit i aplikaci, přesuň ji po ukončení Cmdru do koše.",
+  "settings.dataWipe.doneMessage": "{platform, select, macos {Všechno, co Cmdr na tomto Macu uchovával, je pryč. Pokud chceš odstranit i aplikaci, přesuň ji po ukončení Cmdru do koše.} windows {Všechno, co Cmdr na tomto počítači uchovával, je pryč. Pokud chceš odstranit i aplikaci, odinstaluj ji po zavření Cmdru v Nastavení > Aplikace.} other {Všechno, co Cmdr na tomto počítači uchovával, je pryč. Pokud chceš odstranit i aplikaci, odinstaluj ji po ukončení Cmdru stejným způsobem, jakým se instalovala.}}",
   "@settings.dataWipe.doneMessage": {
     "sourceHash": "a0d09dc"
   },
@@ -3651,15 +3651,15 @@
   "@settings.dataWipe.partialMessage": {
     "sourceHash": "24d0b58"
   },
-  "settings.dataWipe.leftover.secretItems": "{count, plural, one {Jedna položka v aplikaci Klíčenka s názvem „{itemName}“} few {{countText} položky v aplikaci Klíčenka s názvem „{itemName}“} many {{countText} položky v aplikaci Klíčenka s názvem „{itemName}“} other {{countText} položek v aplikaci Klíčenka s názvem „{itemName}“}}",
+  "settings.dataWipe.leftover.secretItems": "{platform, select, macos {{count, plural, one {Jedna položka v aplikaci Klíčenka s názvem „{itemName}“} few {{countText} položky v aplikaci Klíčenka s názvem „{itemName}“} many {{countText} položky v aplikaci Klíčenka s názvem „{itemName}“} other {{countText} položek v aplikaci Klíčenka s názvem „{itemName}“}}} windows {{count, plural, one {Jedna položka ve Správci přihlašovacích údajů s názvem „{itemName}“} few {{countText} položky ve Správci přihlašovacích údajů s názvem „{itemName}“} many {{countText} položky ve Správci přihlašovacích údajů s názvem „{itemName}“} other {{countText} položek ve Správci přihlašovacích údajů s názvem „{itemName}“}}} other {{count, plural, one {Jedna položka v systémové klíčence s názvem „{itemName}“} few {{countText} položky v systémové klíčence s názvem „{itemName}“} many {{countText} položky v systémové klíčence s názvem „{itemName}“} other {{countText} položek v systémové klíčence s názvem „{itemName}“}}}}",
   "@settings.dataWipe.leftover.secretItems": {
     "sourceHash": "91321bb"
   },
-  "settings.dataWipe.leftover.secretsUnreadable": "Všechny položky v aplikaci Klíčenka s názvem „{itemName}“",
+  "settings.dataWipe.leftover.secretsUnreadable": "{platform, select, macos {Všechny položky v aplikaci Klíčenka s názvem „{itemName}“} windows {Všechny položky ve Správci přihlašovacích údajů s názvem „{itemName}“} other {Všechny položky v systémové klíčence s názvem „{itemName}“}}",
   "@settings.dataWipe.leftover.secretsUnreadable": {
     "sourceHash": "e3b3312"
   },
-  "settings.dataWipe.quit": "Ukončit Cmdr",
+  "settings.dataWipe.quit": "{platform, select, windows {Ukončit Cmdr} other {Ukončit Cmdr}}",
   "@settings.dataWipe.quit": {
     "sourceHash": "b3455b4"
   },

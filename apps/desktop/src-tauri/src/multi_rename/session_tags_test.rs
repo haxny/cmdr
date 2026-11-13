@@ -2,7 +2,9 @@
 //! below the listing's folder, with the caps and refusals that keep a huge or remote folder out.
 
 use super::tags::{TAGS_FOLDER_DEPTH, TAGS_FOLDER_FILE_CAP};
-use super::{MultiRenameError, OpenHandshake, close, files_of, held_twin, hold, open_for_tags, release, reopen};
+use super::{
+    MultiRenameError, OpenHandshake, close, files_of, held_twin, hold, hold_with_twin, open_for_tags, release, reopen,
+};
 use crate::test_support::TestDir;
 use cmdr_listing::ListingId;
 use cmdr_listing::testing::{TestListing, TestListingGuard};
@@ -200,6 +202,46 @@ fn held_twin_tells_two_windows_over_the_same_book_apart_from_one_over_another() 
     for id in [first, again, other] {
         close(&id);
     }
+}
+
+/// Holding and looking for a twin is one step, so two windows over the same book that hold at the
+/// same moment can't each find the other: the one that holds second is the duplicate.
+#[test]
+fn of_two_windows_holding_the_same_book_at_once_exactly_one_is_the_duplicate() {
+    let (_dir, listing) = tree("tags-folder-twin-race", "root", &["A/Disc 1/01.mp3"]);
+    let a = row_of(&listing, "A");
+    for _ in 0..50 {
+        let (first, second) = (
+            opened(&listing, true, &[a]).expect("opens"),
+            opened(&listing, true, &[a]).expect("opens"),
+        );
+        let (x, y) = (first.clone(), second.clone());
+        let (hx, hy) = (
+            std::thread::spawn(move || hold_with_twin(&x).expect("held")),
+            std::thread::spawn(move || hold_with_twin(&y).expect("held")),
+        );
+        let (tx, ty) = (hx.join().expect("joined"), hy.join().expect("joined"));
+        assert_eq!(
+            usize::from(tx.is_some()) + usize::from(ty.is_some()),
+            1,
+            "twins: {tx:?} {ty:?}"
+        );
+        for id in [first, second] {
+            release(&id);
+            close(&id);
+        }
+    }
+}
+
+/// A sheet's listing that is gone can't say which rows are folders, so the copy refuses instead of
+/// quietly keeping the folder rows the Tags window must not get.
+#[test]
+fn reopening_when_the_listing_is_gone_refuses_instead_of_keeping_the_folders() {
+    let (_dir, listing) = tree("tags-folder-reopen-gone", "root", &["x.mp3/", "y.mp3"]);
+    let sheet = super::open(listing.id(), true, None, 0).expect("the sheet opens");
+    drop(listing);
+    assert!(matches!(reopen(&sheet.session_id), Err(MultiRenameError::Gone { .. })));
+    close(&sheet.session_id);
 }
 
 #[test]

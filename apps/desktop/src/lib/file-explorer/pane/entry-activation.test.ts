@@ -17,11 +17,11 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { toCanonical, type CanonicalPath } from '#lib/path/canonical.js'
 import type { FileEntry } from '../types'
 
-const { launcher, settings, policy, viewer, navigate, ipc, toast, opening } = vi.hoisted<{
+const { launcher, settings, policy, viewer, navigate, ipc, toast, gate } = vi.hoisted<{
+  gate: { rowHasFileOnThisMac: Mock }
   launcher: { open: Mock<(path: string) => Promise<void>>; openOnVolume: Mock }
   ipc: { openFileWithApp: Mock }
   toast: { addToast: Mock }
-  opening: { announceOpening: Mock }
   settings: { getSetting: Mock }
   policy: {
     resolveEnterPolicy: Mock
@@ -35,9 +35,9 @@ const { launcher, settings, policy, viewer, navigate, ipc, toast, opening } = vi
   // `open` sees the path alone, so most assertions stay one-argument; `openOnVolume`
   // is the module's real two-argument seam, for the test that pins the volume.
   launcher: { open: vi.fn(), openOnVolume: vi.fn() },
+  gate: { rowHasFileOnThisMac: vi.fn() },
   ipc: { openFileWithApp: vi.fn() },
   toast: { addToast: vi.fn() },
-  opening: { announceOpening: vi.fn() },
   settings: { getSetting: vi.fn() },
   policy: {
     resolveEnterPolicy: vi.fn(),
@@ -65,7 +65,8 @@ vi.mock('#lib/ui/toast/index.js', () => ({ addToast: toast.addToast }))
 vi.mock('#lib/intl/messages.svelte.js', () => ({
   tString: (key: string, params: Record<string, string>) => `${key} ${JSON.stringify(params)}`,
 }))
-vi.mock('./opening-toast', () => ({ announceOpening: opening.announceOpening }))
+// The "is there a file on this Mac" gate: real rows pass by default, a test flips it for virtual ones.
+vi.mock('./volume-capabilities', () => ({ rowHasFileOnThisMac: gate.rowHasFileOnThisMac }))
 vi.mock('./archive-enter-policy', () => ({
   resolveEnterPolicy: policy.resolveEnterPolicy,
   enterBehaviorFromSettings: policy.enterBehaviorFromSettings,
@@ -108,6 +109,7 @@ describe('createEntryActivation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     launcher.open.mockResolvedValue(undefined)
+    gate.rowHasFileOnThisMac.mockReturnValue(true)
     policy.pathInsideArchive.mockReturnValue(false)
     policy.pathCrossesArchiveBoundary.mockReturnValue(false)
     policy.resolveEnterPolicy.mockReturnValue(null)
@@ -299,6 +301,7 @@ describe('what a tool has to ask about', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     launcher.open.mockResolvedValue(undefined)
+    gate.rowHasFileOnThisMac.mockReturnValue(true)
     policy.pathInsideArchive.mockReturnValue(false)
     policy.pathCrossesArchiveBoundary.mockReturnValue(false)
     policy.resolveEnterPolicy.mockReturnValue(null)
@@ -397,6 +400,15 @@ describe('what a tool has to ask about', () => {
       expect(launcher.open).not.toHaveBeenCalled()
     })
 
+    it('skips the rule for a row with no file on this Mac (phone, SFTP, archive inside) and takes the default open', async () => {
+      withRules({ pdf: 'com.pdfcraft' })
+      gate.rowHasFileOnThisMac.mockReturnValue(false)
+      await activate().activation.openEntryExternally(entryOf({ name: 'a.pdf', path: '/Documents/a.pdf' }))
+      expect(gate.rowHasFileOnThisMac).toHaveBeenCalledWith('root', '/Documents/a.pdf')
+      expect(ipc.openFileWithApp).not.toHaveBeenCalled()
+      expect(launcher.openOnVolume).toHaveBeenCalledWith('root', expect.objectContaining({ path: '/Documents/a.pdf' }))
+    })
+
     it('uses the plain open when no rule matches', async () => {
       withRules({ pdf: 'com.pdfcraft' })
       await activate().activation.handleNavigate(entryOf({ name: 'a.txt', path: '/dir/a.txt' }))
@@ -424,6 +436,18 @@ describe('what a tool has to ask about', () => {
       ipc.openFileWithApp.mockRejectedValue(new Error('ipc down'))
       await activate().activation.openEntryExternally(entryOf({ name: 'd.epub', path: '/dir/d.epub' }))
       expect(launcher.open).toHaveBeenCalledWith('/dir/d.epub')
+    })
+
+    it('tells the user again when the rule is repointed at another missing app', async () => {
+      withRules({ mobi: 'com.gone.one' })
+      ipc.openFileWithApp.mockResolvedValue({ appMissingOpenedDefault: { appLabel: 'com.gone.one' } })
+      const { activation } = activate()
+      await activation.openEntryExternally(entryOf({ name: 'a.mobi', path: '/dir/a.mobi' }))
+      withRules({ mobi: 'com.gone.two' })
+      ipc.openFileWithApp.mockResolvedValue({ appMissingOpenedDefault: { appLabel: 'com.gone.two' } })
+      await activation.openEntryExternally(entryOf({ name: 'b.mobi', path: '/dir/b.mobi' }))
+      expect(toast.addToast).toHaveBeenCalledTimes(2)
+      expect(toast.addToast.mock.calls[1][0]).toContain('"appName":"com.gone.two"')
     })
 
     it('tells the user once per extension when the pinned app is gone', async () => {

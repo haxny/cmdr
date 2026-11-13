@@ -9,8 +9,9 @@ the same sheet. Hosts: `apps/desktop/src-tauri/src/multi_rename/` and `crates/cm
   `transliterate.rs` Greek to Latin; `plan.rs` the spec, `Compiled`, rows and statuses; `error.rs`.
 - `presets.rs`, `history.rs` types and pure list ops; `names_file.rs` the Results file; `rule_kinds.rs` which rules a
   spec uses (the app's `multi_rename_applied` analytics).
-- `session.rs` `MultiRename` (sessions, over a host's `Listings`, runtime, and `MultiRenameHost` in `host.rs`);
-  `media.rs` the media cache and loader; `run.rs` apply; `started.rs` its result, apart so `host` never imports `run`.
+- `session.rs` `MultiRename` (sessions, over a host's `Listings`, runtime, and `MultiRenameHost` in `host.rs`;
+  `src/session/tags.rs` the Tags window's hold, twin, and order API); `media.rs` the media cache and loader; `run.rs`
+  apply; `started.rs` its result, apart so `host` never imports `run`.
 
 ## Must-knows
 

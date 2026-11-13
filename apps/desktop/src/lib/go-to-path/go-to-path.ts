@@ -125,7 +125,6 @@ async function jump(explorer: ExplorerAPI, input: string): Promise<Jumped> {
 
   const resolution = result.data
   const pane = explorer.getFocusedPane()
-  const report = (navigated: boolean): GoToPathReport => ({ outcome: resolution, navigated })
 
   // Exhaustive switch on the typed enum. Never branch on a message string —
   // the `kind` discriminator is the contract. Each jump resolves its target dir

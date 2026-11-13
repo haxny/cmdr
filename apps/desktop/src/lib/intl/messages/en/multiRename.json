@@ -1654,9 +1654,9 @@
   "@multiRename.tags.cover.choicesFailed": {
     "description": "Shown in the cover section of the tag editor window when the list of the files' cover pictures couldn't be had."
   },
-  "multiRename.tags.cover.pasteHint": "Paste a picture (⌘V) or drop one here to make it the cover of every file.",
+  "multiRename.tags.cover.pasteHint": "{platform, select, macos {Paste a picture (⌘V) or drop one here to make it the cover of every file.} other {Paste a picture (Ctrl+V) or drop one here to make it the cover of every file.}}",
   "@multiRename.tags.cover.pasteHint": {
-    "description": "Hint in the cover section of the tag editor window: how to give every file a new cover picture. Nothing is written into the files until Write."
+    "description": "Hint in the cover section of the tag editor window: how to give every file a new cover picture. Nothing is written into the files until Write. Per OS: the paste key is ⌘V on a Mac and Ctrl+V on Windows and Linux."
   },
   "multiRename.tags.cover.pasteNoImage": "There’s no picture on the clipboard. Copy a JPEG, PNG, or WebP picture, then paste again.",
   "@multiRename.tags.cover.pasteNoImage": {
@@ -1767,9 +1767,9 @@
   "@multiRename.tags.cover.pasteButton": {
     "description": "Button in the cover section of the tag editor window: makes the picture on the clipboard the cover of every file. Nothing is written into the files until Write."
   },
-  "multiRename.tags.cover.pasteUnavailable": "Couldn’t read the clipboard. Select the cover section and press ⌘V instead.",
+  "multiRename.tags.cover.pasteUnavailable": "{platform, select, macos {Couldn’t read the clipboard. Select the cover section and press ⌘V instead.} other {Couldn’t read the clipboard. Select the cover section and press Ctrl+V instead.}}",
   "@multiRename.tags.cover.pasteUnavailable": {
-    "description": "Shown in the cover section of the tag editor window when the Paste picture button couldn't read the clipboard."
+    "description": "Shown in the cover section of the tag editor window when the Paste picture button couldn't read the clipboard. Per OS: the paste key is ⌘V on a Mac and Ctrl+V on Windows and Linux."
   },
   "multiRename.tags.cover.loading": "Loading the picture…",
   "@multiRename.tags.cover.loading": {
@@ -1783,9 +1783,9 @@
   "@multiRename.tags.editor.largeKeys": {
     "description": "Line under the large text panel that opens in the tag editor window when you edit a value too long for its cell (for example a long Title). Lists the keys: Enter saves the text to the tags, Esc closes the panel without saving. Keep the key names as they are on the keyboard (Enter, Esc)."
   },
-  "multiRename.tags.editor.largeKeysLine": "Enter saves, ⌥Enter adds a line, Esc cancels.",
+  "multiRename.tags.editor.largeKeysLine": "{platform, select, macos {Enter saves, ⌥Enter adds a line, Esc cancels.} other {Enter saves, Alt+Enter adds a line, Esc cancels.}}",
   "@multiRename.tags.editor.largeKeysLine": {
-    "description": "Line under the large text panel that opens in the tag editor window when you edit a long Comment or Description. Lists the keys: Enter saves the text to the tags, Option+Enter (⌥Enter) starts a new line in the text, Esc closes the panel without saving. Keep the key names and the ⌥ symbol as they are on the keyboard."
+    "description": "Line under the large text panel that opens in the tag editor window when you edit a long Comment or Description. Lists the keys: Enter saves the text to the tags, Option+Enter (⌥Enter) starts a new line in the text, Esc closes the panel without saving. Keep the key names and the ⌥ symbol as they are on the keyboard. Per OS: the new-line key is ⌥Enter on a Mac and Alt+Enter on Windows and Linux."
   },
   "multiRename.tags.discard.title": "Discard tag changes?",
   "@multiRename.tags.discard.title": {
@@ -2698,9 +2698,9 @@
   "@multiRename.tags.clearField.run": {
     "description": "Button in the Clear a field dialog that empties the field. Nothing is written into the files until Write."
   },
-  "multiRename.tags.clipboard.readFailed": "Couldn’t read the clipboard. Try ⌘V again.",
+  "multiRename.tags.clipboard.readFailed": "{platform, select, macos {Couldn’t read the clipboard. Try ⌘V again.} other {Couldn’t read the clipboard. Try Ctrl+V again.}}",
   "@multiRename.tags.clipboard.readFailed": {
-    "description": "Status line in the tag editor window (the separate window that edits audio files’ tags) when Command+V on a tag field couldn't read the clipboard, so nothing was pasted."
+    "description": "Status line in the tag editor window (the separate window that edits audio files’ tags) when Command+V on a tag field couldn't read the clipboard, so nothing was pasted. Per OS: the paste key is ⌘V on a Mac and Ctrl+V on Windows and Linux."
   },
   "multiRename.tags.clipboard.noText": "The clipboard holds no text to paste.",
   "@multiRename.tags.clipboard.noText": {

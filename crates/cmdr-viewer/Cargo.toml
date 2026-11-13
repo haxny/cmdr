@@ -22,8 +22,6 @@ testing = ["cmdr-fs/testing"]
 [dependencies]
 # The filesystem vocabulary (volumes, errors, the executor-and-clock seam, logging).
 cmdr-fs = { path = "../cmdr-fs" }
-# Audio container sniffing for the viewer's content kind (shared with the tag editor).
-cmdr-tags = { path = "../cmdr-tags" }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 # The wire types' TypeScript schema, which the app exports into `bindings.ts`.

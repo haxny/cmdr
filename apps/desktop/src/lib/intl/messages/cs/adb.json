@@ -7,7 +7,7 @@
   "@adb.connect.openSettings": {
     "sourceHash": "3f94010"
   },
-  "adb.connect.serverUnreachable": "Nástroje pro Android na tomto Macu neodpověděly.",
+  "adb.connect.serverUnreachable": "{platform, select, macos {Nástroje pro Android na tomto Macu neodpověděly.} windows {Nástroje pro Android na tomto počítači neodpověděly.} other {Nástroje pro Android na tomto počítači neodpověděly.}}",
   "@adb.connect.serverUnreachable": {
     "sourceHash": "b53716b"
   },
@@ -55,7 +55,7 @@
   "@adb.readiness.offline": {
     "sourceHash": "6061885"
   },
-  "adb.readiness.noPermissions": "Tvůj telefon je pro tento Mac přes USB nedostupný. Zkus jiný kabel nebo port.",
+  "adb.readiness.noPermissions": "{platform, select, macos {Tvůj telefon je pro tento Mac přes USB nedostupný. Zkus jiný kabel nebo port.} windows {Tvůj telefon je pro tento počítač přes USB nedostupný. Zkus jiný kabel nebo port.} other {Tvůj telefon je pro tento počítač přes USB nedostupný. Zkus jiný kabel nebo port.}}",
   "@adb.readiness.noPermissions": {
     "sourceHash": "265d7ed"
   },

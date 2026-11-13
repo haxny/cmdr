@@ -543,7 +543,7 @@ pub async fn tags_native_edit(
             log::warn!("couldn't hand an edit action back to a Tags window: {e}");
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     let _ = (app, action);
 }
 

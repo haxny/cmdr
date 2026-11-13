@@ -705,13 +705,25 @@ var surfaceGuardedCrates = []struct {
 		// fills (`Loader`, `FileJob`, `FileReader`, `ProgressEmit`), the
 		// `SessionMedia` calls the MCP tool shares, and the pure engine's tokens,
 		// list ops, and Results file. A wider surface is argued in that DETAILS first.
+		//
+		// Widened for the haxny fork (v0.61.0 merge): 15 root promises, 27 handle
+		// methods, 12 modules, 130 items. Two more modules, `foobar` (the foobar2000
+		// mask engine, a second `MaskSyntax`) and `transliterate`, each with the
+		// types its wire shape names. Nine more handle methods are the Tags window's
+		// held sessions (`hold`, `hold_with_twin`, `release`, `is_held`, `held_twin`,
+		// `files_of`, `set_order`, `reopen_files_only`, `insert_new`, all in
+		// `session/tags.rs` but `insert_new`), plus `on_session_end` on the builder, the
+		// hook that lets the host drop its tag-editor state when a session closes.
+		// None of them has a fold: a held session outlives the sheet that opened it,
+		// so each is its own question to the session table. See the fork notes in
+		// `crates/cmdr-multi-rename/DETAILS.md` § "The public surface".
 		Name:       "cmdr-multi-rename",
 		HandleType: "MultiRename",
 		Ceilings: surfaceCeilings{
-			RootPromises:   13,
-			HandleMethods:  18,
-			PublicModules:  10,
-			SubsystemItems: 110,
+			RootPromises:   15,
+			HandleMethods:  27,
+			PublicModules:  12,
+			SubsystemItems: 130,
 		},
 	},
 }

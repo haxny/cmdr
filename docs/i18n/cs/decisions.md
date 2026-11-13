@@ -119,7 +119,7 @@ Errno titles reuse macOS ErrnoErrors (Prostředek je zaneprázdněný); Host is 
 Zkus sem přejít znovu; Here's what to try → Co můžeš zkusit:. Raw counts use colon frames; titles verbal noun + se
 nepodařilo.
 
-## macOS app and pane names (`errors.listing.diskReadProblem.suggestion`, `errors.write.permissionDenied.suggestion.*`, `errors.write.fileLocked.suggestion.mac`, `settings.behavior.fileSystemWatching.lowDiskSpace*`, `settings.appearance.appColor.*`)
+## macOS app and pane names (`errors.listing.diskReadProblem.suggestion`, `errors.write.permissionDenied.suggestion.*`, `errors.write.fileLocked.suggestion`, `settings.behavior.fileSystemWatching.lowDiskSpace*`, `settings.appearance.appColor.*`)
 
 Quote macOS byte for byte: **Disková utilita**, **Záchrana**, Informace > zruš zaškrtnutí políčka Zamčeno, Startovací
 disk, Barva zvýraznění. balík for bundles, balíček for packages; Apple silicon → čip Apple.

@@ -140,7 +140,8 @@ record the outcome in `terms.json` or `decisions.md`).
 
 - `settings.ai.cloudConsent.lockedHint`: quotes „Povolit cloudovou AI“; `ai.cloudConsent.label` is still English, make
   the label match when translated
-- `settings.fileExplorer.suppressQuickLookHint.description`: quotes „Už nezobrazovat“;
+- `settings.fileExplorer.suppressQuickLookHint.descriptionWithKey`,
+  `settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey`: quotes „Už nezobrazovat“;
   `fileExplorer.quickLookHint.dontShowAgain` is still English, translate it identically (macOS uses Nezobrazovat, TC již
   příště nezobrazovat)
 - `settings.network.permissionIntroPrefix`: names the Cmdr section as Síť; check against
@@ -223,7 +224,7 @@ record the outcome in `terms.json` or `decisions.md`).
 - `ai.cloudConsent.askCmdr.item.sizes`: datumy (colloquial plural) chosen over data to avoid clashing with data = data;
   confirm
 - `ai.local.installStepExtracting`: modul runtime (MS) vs běhové prostředí
-- `ai.secretError.keyringBody`: Hesla a klíče is GNOME Seahorse's Czech name, unverified in the pile; KDE names its app
+- `ai.secretError.body`: Hesla a klíče is GNOME Seahorse's Czech name, unverified in the pile; KDE names its app
   differently
 - `ai.local.ramLegendProjected`: Odhad navíc as the RAM legend for extra projected memory
 - `ai.translateError.rateLimited.body`: tarif for the provider plan (MS plán)
@@ -332,13 +333,11 @@ record the outcome in `terms.json` or `decisions.md`).
 
 - `operationLog.initiator.user`: bare provenance label „Ty“ for English You; check it reads as a label next to „Agent“ /
   „Klient AI“ and not as an epistolary capital Ty.
-- `operationLog.dialog.rollbackOf`, `operationLog.dialog.latestRollback`: „… z {time}“ with a formatted date-time (z
-  2026-10-06 14:32); check it reads as dated, not as a source.
 - `search.walkHandoff.finished`, `search.walkHandoff.stoppedShort`, `search.walkHandoff.superseded`: uncontrolled
   {label} placed as „{label}: nalezeno # shod.“ / „výsledky hledání {label}“ to avoid inflecting it; check naturalness
   with a long AI title.
-- `search.coverage.uncovered.unavailable`: when {drive} falls back to search.coverage.unnamedDrive the server line reads
-  „neumí prohledat tento disk“ although it is a server.
+- `search.coverage.line.uncovered.unavailable`: when {drive} falls back to search.coverage.unnamedDrive the server line
+  reads „neumí prohledat tento disk“ although it is a server.
 - `suggestedOps.changedUnderReview`: English past „while you were reading it“ rendered present „zatímco ho čteš“ to
   avoid a gendered past (četl/četla).
 

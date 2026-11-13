@@ -24,7 +24,7 @@
   "@common.attachEmailPrompt": {
     "sourceHash": "703760b"
   },
-  "common.downloadsFdaHint": "Cmdr potřebuje plný přístup k disku, aby mohl sledovat tvou složku Stahování. <settingsLink>Otevřít Nastavení systému</settingsLink>",
+  "common.downloadsFdaHint": "{platform, select, macos {Cmdr potřebuje plný přístup k disku, aby mohl sledovat tvou složku Stahování. <settingsLink>Otevřít Nastavení systému</settingsLink>} other {Cmdr nemůže sledovat tvou složku Stahování. Zkontroluj, že složka existuje a že ji můžeš otevřít.}}",
   "@common.downloadsFdaHint": {
     "sourceHash": "315e1d8"
   },

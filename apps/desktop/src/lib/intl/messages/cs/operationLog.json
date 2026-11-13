@@ -255,7 +255,7 @@
   "@operationLog.summary.delete": {
     "sourceHash": "97ec6b7"
   },
-  "operationLog.summary.trash": "{count, plural, one {Do koše přesunuta {countText} položka} few {Do koše přesunuty {countText} položky} many {Do koše přesunuto {countText} položky} other {Do koše přesunuto {countText} položek}}",
+  "operationLog.summary.trash": "{platform, select, windows {{count, plural, one {Do koše přesunuta {countText} položka} few {Do koše přesunuty {countText} položky} many {Do koše přesunuto {countText} položky} other {Do koše přesunuto {countText} položek}}} other {{count, plural, one {Do koše přesunuta {countText} položka} few {Do koše přesunuty {countText} položky} many {Do koše přesunuto {countText} položky} other {Do koše přesunuto {countText} položek}}}}",
   "@operationLog.summary.trash": {
     "sourceHash": "34b4457"
   },

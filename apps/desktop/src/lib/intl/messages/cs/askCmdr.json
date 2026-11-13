@@ -1425,11 +1425,11 @@
   "@askCmdr.wakeToast.openThread": {
     "sourceHash": "0a641f8"
   },
-  "askCmdr.decision.rejected": "Odmítnuto: {verbName} {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}",
+  "askCmdr.decision.rejected": "{platform, select, windows {{verb, select, trash {Odmítli jste přesunutí {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}} do koše} other {Odmítli jste: {verbName} {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}}}} other {Odmítli jste: {verbName} {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}}}",
   "@askCmdr.decision.rejected": {
     "sourceHash": "19d12c1"
   },
-  "askCmdr.decision.approved": "Schváleno: {verbName} {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}",
+  "askCmdr.decision.approved": "{platform, select, windows {{verb, select, trash {Schválili jste přesunutí {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}} do koše} other {Schválili jste: {verbName} {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}}}} other {Schválili jste: {verbName} {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}}}",
   "@askCmdr.decision.approved": {
     "sourceHash": "aa911e6"
   },
@@ -1441,7 +1441,7 @@
   "@askCmdr.decision.running": {
     "sourceHash": "46c5413"
   },
-  "askCmdr.decision.interrupted": "Cmdr se ukončil dřív, než to doběhlo",
+  "askCmdr.decision.interrupted": "{platform, select, windows {Cmdr se zavřel dřív, než to doběhlo} other {Cmdr se ukončil dřív, než to doběhlo}}",
   "@askCmdr.decision.interrupted": {
     "sourceHash": "ece92cc"
   },

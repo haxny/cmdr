@@ -34,6 +34,9 @@ use crate::plan::{
     Compiled, MultiRenameSpec, NameEdits, PreviewRow, RowStatus, SpecError, folder_names, preview_names,
 };
 
+mod tags;
+pub use tags::SessionFiles;
+
 /// How many sessions live at once unless the host says otherwise
 /// ([`MultiRenameBuilder::max_sessions`]). A sheet is modal, so more than one or
 /// two is a window that closed without saying so.
@@ -394,96 +397,6 @@ impl MultiRename {
         }
     }
 
-    /// A host window owns the session: eviction passes it by until [`release`](Self::release).
-    pub fn hold(&self, session_id: &str) -> Result<(), MultiRenameError> {
-        self.with_session(session_id, |s| s.held = true)
-    }
-
-    /// The host window let go: the session is an ordinary one again.
-    pub fn release(&self, session_id: &str) {
-        if let Some(session) = self.inner.sessions.lock_ignore_poison().get_mut(session_id) {
-            session.held = false;
-        }
-    }
-
-    /// Whether a host window holds the session.
-    pub fn is_held(&self, session_id: &str) -> bool {
-        self.inner
-            .sessions
-            .lock_ignore_poison()
-            .get(session_id)
-            .is_some_and(|s| s.held)
-    }
-
-    /// Another HELD session over the same files in the same folder, if any, whatever their order.
-    pub fn held_twin(&self, session_id: &str) -> Option<String> {
-        let sessions = self.inner.sessions.lock_ignore_poison();
-        let this = sessions.get(session_id)?;
-        let sorted = |names: &[String]| {
-            let mut names = names.to_vec();
-            names.sort_unstable();
-            names
-        };
-        let files = sorted(&this.names);
-        sessions
-            .iter()
-            .find(|(id, other)| {
-                id.as_str() != session_id
-                    && other.held
-                    && other.volume_id == this.volume_id
-                    && other.dir == this.dir
-                    && sorted(&other.names) == files
-            })
-            .map(|(id, _)| id.clone())
-    }
-
-    /// Where a session's files are: the volume, the folder, and the files in the CURRENT rename
-    /// order. The tag editor keys its edits by path and walks this order for its view.
-    pub fn files_of(&self, session_id: &str) -> Result<SessionFiles, MultiRenameError> {
-        self.with_session(session_id, |s| SessionFiles {
-            volume_id: s.volume_id.clone(),
-            dir: s.dir.clone(),
-            names: Arc::clone(&s.names),
-        })
-    }
-
-    /// Puts the session's files in `names`' order. `names` must be exactly the session's files.
-    pub fn set_order(&self, session_id: &str, names: Vec<String>) -> Result<(), MultiRenameError> {
-        self.with_session(session_id, |s| {
-            let mut wanted: Vec<&String> = names.iter().collect();
-            let mut current: Vec<&String> = s.names.iter().collect();
-            wanted.sort_unstable();
-            current.sort_unstable();
-            if wanted != current {
-                return Err(MultiRenameError::NotAPermutation);
-            }
-            s.names = names.into();
-            s.latest = None;
-            Ok(())
-        })?
-    }
-
-    /// A new session over the same files minus the folders (a Tags window opened over a book
-    /// folder's rows reopens as the sheet's tracks), its media cache empty.
-    pub fn reopen_files_only(&self, session_id: &str) -> Result<MultiRenameOpened, MultiRenameError> {
-        let (listing_id, volume_id, dir, names) = self.with_session(session_id, |s| {
-            (
-                s.listing_id.clone(),
-                s.volume_id.clone(),
-                s.dir.clone(),
-                Arc::clone(&s.names),
-            )
-        })?;
-        let folders: std::collections::HashSet<String> = self
-            .inner
-            .listings
-            .entries(&ListingId::new(&listing_id))
-            .map(|entries| entries.into_iter().filter(|e| e.is_directory).map(|e| e.name).collect())
-            .unwrap_or_default();
-        let names: Arc<[String]> = names.iter().filter(|name| !folders.contains(*name)).cloned().collect();
-        Ok(self.insert_new(listing_id, volume_id, dir, names, &[]))
-    }
-
     fn with_session<R>(&self, session_id: &str, f: impl FnOnce(&mut Session) -> R) -> Result<R, MultiRenameError> {
         let mut sessions = self.inner.sessions.lock_ignore_poison();
         let session = sessions.get_mut(session_id).ok_or(MultiRenameError::SessionClosed)?;
@@ -794,13 +707,6 @@ fn evict_to(sessions: &mut HashMap<String, Session>, now: Instant, cap: usize) -
     evicted
 }
 
-/// Where a session's files are ([`MultiRename::files_of`]).
-pub struct SessionFiles {
-    pub volume_id: String,
-    pub dir: PathBuf,
-    pub names: Arc<[String]>,
-}
-
 /// What a computation needs from a session, copied out so no lock is held while
 /// it runs.
 struct Inputs {
@@ -865,89 +771,5 @@ pub struct TakenChars {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn session(last_used: Instant) -> Session {
-        Session {
-            listing_id: String::new(),
-            volume_id: "root".to_string(),
-            dir: PathBuf::new(),
-            names: Vec::new().into(),
-            edits: Arc::default(),
-            written: None,
-            next_preview: 1,
-            latest: None,
-            last_used,
-            media: Arc::new(SessionMedia::seed("", PathBuf::new(), &[], &[])),
-            held: false,
-        }
-    }
-
-    fn row(status: RowStatus) -> PreviewRow {
-        PreviewRow {
-            row: 0,
-            old_name: "a.jpg".to_string(),
-            new_name: "a.jpg".to_string(),
-            status,
-            icon_id: None,
-            is_directory: false,
-            edited: false,
-        }
-    }
-
-    #[test]
-    fn rows_still_reading_count_as_reading_and_never_as_problems() {
-        let field = cmdr_media_meta::MediaField::ExifTaken;
-        let rows = [
-            row(RowStatus::Ready),
-            row(RowStatus::Unchanged),
-            row(RowStatus::Reading),
-            row(RowStatus::Reading),
-            row(RowStatus::NoValue { field }),
-            row(RowStatus::Unreadable { field }),
-            row(RowStatus::Missing),
-        ];
-
-        assert_eq!(
-            PreviewCounts::of(&rows),
-            PreviewCounts {
-                ready: 1,
-                unchanged: 1,
-                problems: 3,
-                reading: 2,
-            }
-        );
-    }
-
-    #[test]
-    fn an_evicted_session_stops_its_media_read() {
-        let now = rt::now();
-        let evicted = session(now - Duration::from_secs(60));
-        let kept = session(now);
-        let (evicted_media, kept_media) = (Arc::clone(&evicted.media), Arc::clone(&kept.media));
-        let mut sessions = HashMap::from([("evicted".to_string(), evicted), ("kept".to_string(), kept)]);
-
-        evict_to(&mut sessions, now, 2);
-
-        assert!(evicted_media.is_cancelled());
-        assert!(!kept_media.is_cancelled());
-    }
-
-    #[test]
-    fn a_forgotten_sheet_goes_and_the_cap_drops_the_least_recently_used() {
-        let now = rt::now();
-        let mut sessions = HashMap::from([
-            ("idle".to_string(), session(now - IDLE_LIMIT - Duration::from_secs(1))),
-            ("old".to_string(), session(now - Duration::from_secs(60))),
-            ("recent".to_string(), session(now - Duration::from_secs(5))),
-            ("newest".to_string(), session(now)),
-        ]);
-
-        evict_to(&mut sessions, now, 3);
-
-        let mut left: Vec<&str> = sessions.keys().map(String::as_str).collect();
-        left.sort_unstable();
-        assert_eq!(left, vec!["newest", "recent"]);
-    }
-}
+#[path = "session_test.rs"]
+mod tests;

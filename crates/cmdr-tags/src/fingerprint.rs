@@ -48,7 +48,7 @@ fn unix_ids(meta: &std::fs::Metadata) -> (Option<u64>, Option<(i64, i64)>) {
     (Some(meta.ino()), Some((meta.ctime(), meta.ctime_nsec())))
 }
 
-#[cfg(not(unix))]
+#[cfg(any(target_os = "windows", target_family = "wasm"))]
 fn unix_ids(_meta: &std::fs::Metadata) -> (Option<u64>, Option<(i64, i64)>) {
     (None, None)
 }

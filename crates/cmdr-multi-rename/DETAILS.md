@@ -373,6 +373,16 @@ exposes only what the MCP tool shares (`seed`, `adopt_where`, `read_all`, `progr
 the engine alone calls is `pub(crate)`. `start_media_with` and `is_open` are behind the `testing` feature. A new `pub`
 item is argued here first.
 
+**The haxny fork widens it** (ceilings 15 / 27 / 12 / 130, up from 13 / 18 / 10 / 110): two more public modules,
+`foobar` (the foobar2000 mask engine, a second `MaskSyntax`) and `transliterate`, with the types their wire shapes name;
+and nine more handle methods for the Tags window's held sessions (`hold`, `hold_with_twin`, `release`, `is_held`,
+`held_twin`, `files_of`, `set_order`, `reopen_files_only`, `insert_new`), plus `on_session_end` on the builder, the hook
+that lets the host drop its tag-editor state when a session closes. All but `insert_new` live in `src/session/tags.rs`.
+**`hold_with_twin` is the one the Tags window calls**: it holds and looks for a twin under one lock, so two windows over
+the same files that hold at once can't each find the other (`hold` and `held_twin` stay for tests and single use). A
+held session outlives the sheet that opened it and survives eviction, so none of these folds into an existing call. If
+upstream grows an equivalent, take theirs and shrink this.
+
 ## The browser build
 
 - The browser demo links it (`crates/cmdr-listing-wasm/src/multi_rename.rs`, its host: no media reader, no Results).

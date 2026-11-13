@@ -226,7 +226,8 @@ describe('TagValueEditor looks like the cell', () => {
       expect(area.style.minHeight).toBe('')
       expect(area.value).toBe('Long text '.repeat(40))
       const keys = mounted.root.querySelector('.tag-value-keys')
-      expect(keys?.textContent).toContain('⌥Enter')
+      // Vitest runs as Linux, so the per-OS keys line shows the Windows and Linux key name.
+      expect(keys?.textContent).toContain('Alt+Enter')
       expect(area.getAttribute('aria-describedby')).toContain(keys?.id ?? 'missing')
       const rule =
         /\.tag-value-editor\.large \{[^}]*\}/.exec(editorSource.slice(editorSource.indexOf('<style>')))?.[0] ?? ''
@@ -249,7 +250,9 @@ describe('TagValueEditor looks like the cell', () => {
       area.setSelectionRange(3, 3)
       await press(area, 'Enter', { altKey: true })
       expect(area.value).toBe('abc')
-      expect(mounted.root.querySelector('.tag-value-keys')?.textContent).not.toContain('⌥')
+      const oneLineKeys = mounted.root.querySelector('.tag-value-keys')?.textContent
+      expect(oneLineKeys).not.toContain('⌥')
+      expect(oneLineKeys).not.toContain('Alt+Enter')
     })
 
     it('Esc closes without sending', async () => {

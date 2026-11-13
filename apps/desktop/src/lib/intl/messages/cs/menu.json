@@ -71,7 +71,7 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "Nastavení…",
+  "menu.app.settings": "{platform, select, windows {Nastavení} other {Nastavení…}}",
   "@menu.app.settings": {
     "sourceHash": "7a04083"
   },
@@ -175,15 +175,15 @@
   "@menu.edit.redo": {
     "sourceHash": "7427398"
   },
-  "menu.edit.undoTrash": "Odvolat přesunutí do koše",
+  "menu.edit.undoTrash": "{platform, select, windows {Odvolat smazání} other {Odvolat přesunutí do koše}}",
   "@menu.edit.undoTrash": {
     "sourceHash": "c6fea33"
   },
-  "menu.edit.undoTrashOne": "Odvolat přesunutí „{name}“ do koše",
+  "menu.edit.undoTrashOne": "{platform, select, windows {Odvolat smazání „{name}“} other {Odvolat přesunutí „{name}“ do koše}}",
   "@menu.edit.undoTrashOne": {
     "sourceHash": "45494c8"
   },
-  "menu.edit.undoTrashMany": "Odvolat přesunutí položek do koše ({countText})",
+  "menu.edit.undoTrashMany": "{platform, select, windows {Odvolat smazání položek ({countText})} other {Odvolat přesunutí položek do koše ({countText})}}",
   "@menu.edit.undoTrashMany": {
     "sourceHash": "bb9192a"
   },
@@ -396,7 +396,7 @@
   "@menu.go.rootFolder": {
     "sourceHash": "6d92528"
   },
-  "menu.go.home": "Domov",
+  "menu.go.home": "{platform, select, windows {Uživatelská složka} other {Domov}}",
   "@menu.go.home": {
     "sourceHash": "3a78695"
   },

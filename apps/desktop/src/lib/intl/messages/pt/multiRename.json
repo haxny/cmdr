@@ -1353,7 +1353,7 @@
   "@multiRename.tags.cover.choicesFailed": {
     "sourceHash": "298b99c"
   },
-  "multiRename.tags.cover.pasteHint": "Paste a picture (⌘V) or drop one here to make it the cover of every file.",
+  "multiRename.tags.cover.pasteHint": "{platform, select, macos {Paste a picture (⌘V) or drop one here to make it the cover of every file.} other {Paste a picture (Ctrl+V) or drop one here to make it the cover of every file.}}",
   "@multiRename.tags.cover.pasteHint": {
     "sourceHash": "62469e3"
   },
@@ -1441,7 +1441,7 @@
   "@multiRename.tags.cover.pasteButton": {
     "sourceHash": "fa34bdb"
   },
-  "multiRename.tags.cover.pasteUnavailable": "Couldn’t read the clipboard. Select the cover section and press ⌘V instead.",
+  "multiRename.tags.cover.pasteUnavailable": "{platform, select, macos {Couldn’t read the clipboard. Select the cover section and press ⌘V instead.} other {Couldn’t read the clipboard. Select the cover section and press Ctrl+V instead.}}",
   "@multiRename.tags.cover.pasteUnavailable": {
     "sourceHash": "e7a30af"
   },
@@ -1457,7 +1457,7 @@
   "@multiRename.tags.editor.largeKeys": {
     "sourceHash": "618854c"
   },
-  "multiRename.tags.editor.largeKeysLine": "Enter saves, ⌥Enter adds a line, Esc cancels.",
+  "multiRename.tags.editor.largeKeysLine": "{platform, select, macos {Enter saves, ⌥Enter adds a line, Esc cancels.} other {Enter saves, Alt+Enter adds a line, Esc cancels.}}",
   "@multiRename.tags.editor.largeKeysLine": {
     "sourceHash": "94d9915"
   },
@@ -2285,7 +2285,7 @@
   "@multiRename.tags.clearField.run": {
     "sourceHash": "83b12c2"
   },
-  "multiRename.tags.clipboard.readFailed": "Couldn’t read the clipboard. Try ⌘V again.",
+  "multiRename.tags.clipboard.readFailed": "{platform, select, macos {Couldn’t read the clipboard. Try ⌘V again.} other {Couldn’t read the clipboard. Try Ctrl+V again.}}",
   "@multiRename.tags.clipboard.readFailed": {
     "sourceHash": "db20129"
   },

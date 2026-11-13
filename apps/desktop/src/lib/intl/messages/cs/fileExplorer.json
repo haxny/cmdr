@@ -144,7 +144,7 @@
   "@fileExplorer.pane.directConnectionUnreachableToast": {
     "sourceHash": "4a5ca66"
   },
-  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "Něco na tomto Macu brání Cmdru připojit se k serveru „{server}“ přímo, takže tato sdílená složka dál používá systémové připojení. Zkus Cmdr v části {localNetwork} vypnout a znovu zapnout, nebo zkontroluj svou aplikaci firewallu.",
+  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "{platform, select, macos {Něco na tomto Macu brání Cmdru připojit se k serveru „{server}“ přímo, takže tato sdílená složka dál používá systémové připojení. Zkus Cmdr v části {localNetwork} vypnout a znovu zapnout, nebo zkontroluj svou aplikaci firewallu.} windows {Něco na tomto počítači brání Cmdru připojit se k serveru „{server}“ přímo, takže tato sdílená složka dál používá systémové připojení. Zkontroluj nastavení brány firewall.} other {Něco na tomto počítači brání Cmdru připojit se k serveru „{server}“ přímo, takže tato sdílená složka dál používá systémové připojení. Zkontroluj nastavení brány firewall.}}",
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
     "sourceHash": "74f758e"
   },
@@ -184,7 +184,7 @@
   "@fileExplorer.pane.directConnectionNotNetworkShareToast": {
     "sourceHash": "f634743"
   },
-  "fileExplorer.pane.trashUnconfirmedToast": "Nepodařilo se potvrdit, že se soubor přesunul do koše. Svazek může být pomalý, ale soubor se možná přesto přesunul. Pro jistotu zkontroluj koš.",
+  "fileExplorer.pane.trashUnconfirmedToast": "{platform, select, windows {Nepodařilo se potvrdit, že se soubor přesunul do koše. Svazek může být pomalý, ale soubor se možná přesto přesunul. Pro jistotu zkontroluj koš.} other {Nepodařilo se potvrdit, že se soubor přesunul do koše. Svazek může být pomalý, ale soubor se možná přesto přesunul. Pro jistotu zkontroluj koš.}}",
   "@fileExplorer.pane.trashUnconfirmedToast": {
     "sourceHash": "6764112"
   },
@@ -240,7 +240,7 @@
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
   },
-  "fileExplorer.errorPane.goHome": "Přejít do domovské složky",
+  "fileExplorer.errorPane.goHome": "{platform, select, windows {Přejít do uživatelské složky} other {Přejít do domovské složky}}",
   "@fileExplorer.errorPane.goHome": {
     "sourceHash": "74b2a8b"
   },
@@ -340,7 +340,7 @@
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v <settingsLink>Nastavení</settingsLink>.",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v <settingsLink>Nastavení</settingsLink>.} other {Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v <settingsLink>Nastavení</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
     "sourceHash": "f961d3b"
   },
@@ -380,11 +380,11 @@
   "@fileExplorer.network.signIn": {
     "sourceHash": "bfd402b"
   },
-  "fileExplorer.network.osMountFallback.message": "Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo. Připojení funguje, ale jen přes nativní síťové připojení SMB v macOS, které je u většiny připojení 4× pomalejší (někdy i 100×) než přímé připojení Cmdru. Kliknutím na tlačítko níže to zkusíš znovu.",
+  "fileExplorer.network.osMountFallback.message": "{platform, select, macos {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo. Připojení funguje, ale jen přes nativní síťové připojení SMB v macOS, které je u většiny připojení 4× pomalejší (někdy i 100×) než přímé připojení Cmdru. Kliknutím na tlačítko níže to zkusíš znovu.} windows {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo. Připojení funguje, ale jen přes vlastní připojení SMB systému Windows, které je často pomalejší než přímé připojení Cmdru. Kliknutím na tlačítko níže to zkusíš znovu.} other {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo. Připojení funguje, ale jen přes systémové připojení SMB (GVFS), které je často mnohem pomalejší než přímé připojení Cmdru. Kliknutím na tlačítko níže to zkusíš znovu.}}",
   "@fileExplorer.network.osMountFallback.message": {
     "sourceHash": "cb53372"
   },
-  "fileExplorer.network.osMountFallback.shareNotOnServer": "Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server hlásí, že žádnou sdílenou složku s tímto názvem nemá. Připojení dál běží přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší. Tohle se samo nevyřeší: sdílená složka mohla být na serveru přejmenována nebo odstraněna, takže se vyplatí to zkontrolovat přímo tam.",
+  "fileExplorer.network.osMountFallback.shareNotOnServer": "{platform, select, macos {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server hlásí, že žádnou sdílenou složku s tímto názvem nemá. Připojení dál běží přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší. Tohle se samo nevyřeší: sdílená složka mohla být na serveru přejmenována nebo odstraněna, takže se vyplatí to zkontrolovat přímo tam.} windows {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server hlásí, že žádnou sdílenou složku s tímto názvem nemá. Připojení dál běží přes vlastní připojení SMB systému Windows, které je mnohem pomalejší. Tohle se samo nevyřeší: sdílená složka mohla být na serveru přejmenována nebo odstraněna, takže se vyplatí to zkontrolovat přímo tam.} other {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server hlásí, že žádnou sdílenou složku s tímto názvem nemá. Připojení dál běží přes systémové připojení SMB, které je mnohem pomalejší. Tohle se samo nevyřeší: sdílená složka mohla být na serveru přejmenována nebo odstraněna, takže se vyplatí to zkontrolovat přímo tam.}}",
   "@fileExplorer.network.osMountFallback.shareNotOnServer": {
     "sourceHash": "3ae984e"
   },
@@ -404,7 +404,7 @@
   "@fileExplorer.network.browser.refresh": {
     "sourceHash": "0e91610"
   },
-  "fileExplorer.network.browser.refreshHint": "Stiskni <key></key> nebo sem klikni a seznam se obnoví",
+  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Stiskni <key></key> nebo sem klikni a seznam se obnoví} other {Stiskni <key></key> nebo sem klikni a seznam se obnoví}}",
   "@fileExplorer.network.browser.refreshHint": {
     "sourceHash": "7f65c7d"
   },
@@ -488,7 +488,7 @@
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
   },
-  "fileExplorer.network.browser.removeHostConfirm": "Zapomenout hostitele {hostName}? Cmdr přestane vypisovat tohoto hostitele i sdílené složky uložené pod ním. Nic připojeného se neodpojí.",
+  "fileExplorer.network.browser.removeHostConfirm": "{platform, select, windows {Zapomenout hostitele {hostName}? Cmdr přestane vypisovat tohoto hostitele i sdílené složky uložené pod ním. Nic připojeného se neodpojí.} other {Zapomenout hostitele {hostName}? Cmdr přestane vypisovat tohoto hostitele i sdílené složky uložené pod ním. Nic připojeného se neodpojí.}}",
   "@fileExplorer.network.browser.removeHostConfirm": {
     "sourceHash": "25262e0"
   },
@@ -520,7 +520,7 @@
   "@fileExplorer.network.browser.disconnectFailed": {
     "sourceHash": "e394098"
   },
-  "fileExplorer.network.share.credentialsStoredLocally": "Přihlašovací údaje jsou uložené místně (systémový svazek klíčů nebyl nalezen)",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Přihlašovací údaje jsou uložené místně (Správce přihlašovacích údajů není dostupný)} other {Přihlašovací údaje jsou uložené místně (systémový svazek klíčů nebyl nalezen)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
     "sourceHash": "18dd24e"
   },
@@ -556,7 +556,7 @@
   "@fileExplorer.network.share.backArrow": {
     "sourceHash": "76900f1"
   },
-  "fileExplorer.network.share.forgetPasswordTooltip": "Odstranit uložené heslo ze svazku klíčů",
+  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Odstranit uložené heslo ze svazku klíčů} windows {Odstranit uložené heslo ze Správce přihlašovacích údajů} other {Odstranit uložené heslo ze systémové klíčenky}}",
   "@fileExplorer.network.share.forgetPasswordTooltip": {
     "sourceHash": "f067186"
   },
@@ -596,7 +596,7 @@
   "@fileExplorer.network.reconnect.willTryMore": {
     "sourceHash": "a7d887a"
   },
-  "fileExplorer.networkMount.mountingSlow": "Pořád se čeká, až se macOS připojí. Můžeš to kdykoli zrušit.",
+  "fileExplorer.networkMount.mountingSlow": "{platform, select, macos {Pořád se čeká, až se macOS připojí. Můžeš to kdykoli zrušit.} windows {Pořád se čeká, až se připojí Windows. Můžeš to kdykoli zrušit.} other {Pořád se připojuje ke sdílené složce. Můžeš to kdykoli zrušit.}}",
   "@fileExplorer.networkMount.mountingSlow": {
     "sourceHash": "e8e9040"
   },
@@ -644,7 +644,7 @@
   "@fileExplorer.unreachable.disconnect": {
     "sourceHash": "acfc5be"
   },
-  "fileExplorer.unreachable.openHome": "Otevřít domovskou složku",
+  "fileExplorer.unreachable.openHome": "{platform, select, windows {Otevřít uživatelskou složku} other {Otevřít domovskou složku}}",
   "@fileExplorer.unreachable.openHome": {
     "sourceHash": "a178b4d"
   },
@@ -948,7 +948,7 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "Cmdr zálohu {name} zatím zamkl, ale svazek klíčů si uložené heslo ponechal. Pokud ho chceš odstranit natrvalo, smaž ho v Klíčence.",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr zálohu {name} zatím zamkl, ale svazek klíčů si uložené heslo ponechal. Pokud ho chceš odstranit natrvalo, smaž ho v Klíčence.} windows {Cmdr zálohu {name} zatím zamkl, ale Správce přihlašovacích údajů si uložené heslo ponechal. Pokud ho chceš odstranit natrvalo, smaž ho ve Správci přihlašovacích údajů.} other {Cmdr zálohu {name} zatím zamkl, ale systémová klíčenka si uložené heslo ponechala. Pokud ho chceš odstranit natrvalo, smaž ho v aplikaci klíčenky.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
     "sourceHash": "56adfb0"
   },
@@ -1056,7 +1056,7 @@
   "@fileExplorer.openWith.copyRefused.tooLargeInBackup": {
     "sourceHash": "071fe99"
   },
-  "fileExplorer.openWith.copyRefused.notEnoughSpace": "Na disku tohoto Macu není místo pro kopii souboru {fileName} o velikosti {size}, takže ho Cmdr nemůže otevřít v aplikaci {appName}. Uvolni trochu místa a zkus to znovu.",
+  "fileExplorer.openWith.copyRefused.notEnoughSpace": "{platform, select, macos {Na disku tohoto Macu není místo pro kopii souboru {fileName} o velikosti {size}, takže ho Cmdr nemůže otevřít v aplikaci {appName}. Uvolni trochu místa a zkus to znovu.} windows {Na tomto počítači není místo pro kopii souboru {fileName} o velikosti {size}, takže ho Cmdr nemůže otevřít v aplikaci {appName}. Uvolni trochu místa a zkus to znovu.} other {Na disku tohoto počítače není místo pro kopii souboru {fileName} o velikosti {size}, takže ho Cmdr nemůže otevřít v aplikaci {appName}. Uvolni trochu místa a zkus to znovu.}}",
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "5cd8e49"
   },
@@ -1645,15 +1645,15 @@
   "@fileExplorer.renameConflict.modified": {
     "sourceHash": "e8ce5dc"
   },
-  "fileExplorer.renameConflict.overwriteTrash": "Přepsat a starý soubor přesunout do koše",
+  "fileExplorer.renameConflict.overwriteTrash": "{platform, select, windows {Přepsat a starý soubor smazat} other {Přepsat a starý soubor přesunout do koše}}",
   "@fileExplorer.renameConflict.overwriteTrash": {
     "sourceHash": "e0192f6"
   },
-  "fileExplorer.renameConflict.overwriteTrashFolder": "Přepsat a starou složku přesunout do koše",
+  "fileExplorer.renameConflict.overwriteTrashFolder": "{platform, select, windows {Přepsat a starou složku smazat} other {Přepsat a starou složku přesunout do koše}}",
   "@fileExplorer.renameConflict.overwriteTrashFolder": {
     "sourceHash": "7f94bfa"
   },
-  "fileExplorer.renameConflict.overwriteDelete": "Přepsat a starý soubor smazat",
+  "fileExplorer.renameConflict.overwriteDelete": "{platform, select, windows {Přepsat a starý soubor trvale smazat} other {Přepsat a starý soubor smazat}}",
   "@fileExplorer.renameConflict.overwriteDelete": {
     "sourceHash": "02093d5"
   },
@@ -1673,11 +1673,11 @@
   "@fileExplorer.extensionChange.description": {
     "sourceHash": "ef7ac59"
   },
-  "fileExplorer.extensionChange.descriptionRemove": "{kind, select, folder {Opravdu chceš odstranit příponu „.{oldExt}“? macOS pak tuto položku bude zobrazovat jako obyčejnou složku, ne jako jednu položku.} other {Opravdu chceš odstranit příponu „.{oldExt}“? Tvůj Mac pak možná nebude vědět, která aplikace má soubor otevřít.}}",
+  "fileExplorer.extensionChange.descriptionRemove": "{platform, select, macos {{kind, select, folder {Opravdu chceš odstranit příponu „.{oldExt}“? macOS pak tuto položku bude zobrazovat jako obyčejnou složku, ne jako jednu položku.} other {Opravdu chceš odstranit příponu „.{oldExt}“? Tvůj Mac pak možná nebude vědět, která aplikace má soubor otevřít.}}} windows {{kind, select, folder {Opravdu chceš odstranit příponu „.{oldExt}“?} other {Opravdu chceš odstranit příponu „.{oldExt}“? Systém Windows pak možná nebude vědět, která aplikace má soubor otevřít.}}} other {{kind, select, folder {Opravdu chceš odstranit příponu „.{oldExt}“?} other {Opravdu chceš odstranit příponu „.{oldExt}“? Tvůj počítač pak možná nebude vědět, která aplikace má soubor otevřít.}}}}",
   "@fileExplorer.extensionChange.descriptionRemove": {
     "sourceHash": "8c87a3d"
   },
-  "fileExplorer.extensionChange.descriptionAdd": "{kind, select, folder {Opravdu chceš přidat příponu „.{newExt}“? macOS pak může tuto složku zobrazovat jako jednu položku.} other {Opravdu chceš přidat příponu „.{newExt}“? Soubor se příště možná otevře v jiné aplikaci.}}",
+  "fileExplorer.extensionChange.descriptionAdd": "{platform, select, macos {{kind, select, folder {Opravdu chceš přidat příponu „.{newExt}“? macOS pak může tuto složku zobrazovat jako jednu položku.} other {Opravdu chceš přidat příponu „.{newExt}“? Soubor se příště možná otevře v jiné aplikaci.}}} other {{kind, select, folder {Opravdu chceš přidat příponu „.{newExt}“?} other {Opravdu chceš přidat příponu „.{newExt}“? Soubor se příště možná otevře v jiné aplikaci.}}}}",
   "@fileExplorer.extensionChange.descriptionAdd": {
     "sourceHash": "c18c736"
   },
@@ -1774,7 +1774,7 @@
   "@fileExplorer.navigation.favoritesAlreadyAdded": {
     "sourceHash": "731a929"
   },
-  "fileExplorer.navigation.favoritesCantAddHere": "Tato složka nemůže být v oblíbených: oblíbené položky odkazují na složky na discích, sdílených složkách, serverech a telefonech",
+  "fileExplorer.navigation.favoritesCantAddHere": "{platform, select, windows {Tato složka nemůže být v oblíbených: oblíbené položky odkazují na složky na jednotkách, sdílených složkách, serverech a telefonech} other {Tato složka nemůže být v oblíbených: oblíbené položky odkazují na složky na discích, sdílených složkách, serverech a telefonech}}",
   "@fileExplorer.navigation.favoritesCantAddHere": {
     "sourceHash": "03886b7"
   },
@@ -1818,7 +1818,7 @@
   "@fileExplorer.navigation.reorderFavoritesFailed": {
     "sourceHash": "875befb"
   },
-  "fileExplorer.navigation.favoriteStatus.connects": "Nepřipojeno. Po otevření se Cmdr připojí k umístění {place}.",
+  "fileExplorer.navigation.favoriteStatus.connects": "Nepřipojeno. Při otevření této oblíbené položky se Cmdr připojí {kind, select, share {ke sdílené složce „{place}“} server {k serveru „{place}“} phone {k telefonu „{place}“} other {k umístění „{place}“}}.",
   "@fileExplorer.navigation.favoriteStatus.connects": {
     "sourceHash": "a30b8cd"
   },
@@ -1846,7 +1846,7 @@
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
     "sourceHash": "4fba610"
   },
-  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr už neví, jak se dostat k umístění „{place}“. Připoj se k němu znovu ze Serverů a tato oblíbená položka bude zase fungovat.",
+  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr už neví, jak se připojit {kind, select, share {ke sdílené složce „{place}“} server {k serveru „{place}“} phone {k telefonu „{place}“} other {k umístění „{place}“}}. Připojte se znovu přes Servery a tato oblíbená položka zase začne fungovat.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
     "sourceHash": "842858c"
   },
@@ -2130,15 +2130,15 @@
   "@fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": {
     "sourceHash": "0703785"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "macOS {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle jde o mezipaměti plné malých souborů a Cmdr to napraví při příští úplné kontrole {remaining, plural, one {za hodinu} few {za {remainingText} hodiny} many {za {remainingText} hodiny} other {za {remainingText} hodin}}.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "{platform, select, macos {macOS {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle jde o mezipaměti plné malých souborů a Cmdr to napraví při příští úplné kontrole {remaining, plural, one {za hodinu} few {za {remainingText} hodiny} many {za {remainingText} hodiny} other {za {remainingText} hodin}}.} windows {Systém Windows {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle se to stane, když se najednou změní hodně souborů, a Cmdr to napraví při příští úplné kontrole {remaining, plural, one {za hodinu} few {za {remainingText} hodiny} many {za {remainingText} hodiny} other {za {remainingText} hodin}}.} other {Tvůj systém {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle se to stane, když se najednou změní hodně souborů, a Cmdr to napraví při příští úplné kontrole {remaining, plural, one {za hodinu} few {za {remainingText} hodiny} many {za {remainingText} hodiny} other {za {remainingText} hodin}}.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalesced": {
     "sourceHash": "eb09aed"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "macOS {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle jde o mezipaměti plné malých souborů a kontrola, která právě běží, velikosti opraví.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "{platform, select, macos {macOS {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle jde o mezipaměti plné malých souborů a kontrola, která právě běží, velikosti opraví.} windows {Systém Windows {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle se to stane, když se najednou změní hodně souborů, a kontrola, která právě běží, velikosti opraví.} other {Tvůj systém {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle se to stane, když se najednou změní hodně souborů, a kontrola, která právě běží, velikosti opraví.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": {
     "sourceHash": "0ff330c"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "macOS {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle jde o mezipaměti plné malých souborů, takže o nic vážného nejde.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "{platform, select, macos {macOS {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle jde o mezipaměti plné malých souborů, takže o nic vážného nejde.} windows {Systém Windows {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle se to stane, když se najednou změní hodně souborů, a Cmdr to napraví při příští úplné kontrole.} other {Tvůj systém {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle se to stane, když se najednou změní hodně souborů, a Cmdr to napraví při příští úplné kontrole.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": {
     "sourceHash": "68420b0"
   },
@@ -2344,7 +2344,7 @@
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "Nastavení…",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Nastavení} other {Nastavení…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
     "sourceHash": "7a04083"
   },
@@ -2364,7 +2364,7 @@
   "@fileExplorer.pane.directConnectionOtherServerNotAllowedToast": {
     "sourceHash": "c350d80"
   },
-  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože její soubory jsou na jiném serveru a Cmdr se tam sám nepřihlásí. Připojení dál běží přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší.",
+  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "{platform, select, macos {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože její soubory jsou na jiném serveru a Cmdr se tam sám nepřihlásí. Připojení dál běží přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší.} windows {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože její soubory jsou na jiném serveru a Cmdr se tam sám nepřihlásí. Připojení dál běží přes vlastní připojení SMB systému Windows, které je mnohem pomalejší.} other {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože její soubory jsou na jiném serveru a Cmdr se tam sám nepřihlásí. Připojení dál běží přes systémové připojení SMB, které je mnohem pomalejší.}}",
   "@fileExplorer.network.osMountFallback.otherServerNotAllowed": {
     "sourceHash": "9c9c5a5"
   },

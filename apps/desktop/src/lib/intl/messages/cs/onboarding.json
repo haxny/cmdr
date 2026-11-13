@@ -303,7 +303,7 @@
   "@onboarding.stepAi.localTooltip": {
     "sourceHash": "f95b4a9"
   },
-  "onboarding.stepAi.missingKeyWarning": "AI je zapnutá, ale chybí klíč API. AI nebude fungovat a uvidíš varování. Doplň ho prosím výše.\n\n<strong>Pokud to chceš přeskočit a pokračovat dál, klikni znovu na „{nextLabel}“.</strong>",
+  "onboarding.stepAi.missingKeyWarning": "{platform, select, windows {AI je zapnutá, ale chybí klíč API. AI nebude fungovat a uvidíš varování. Doplň ho prosím výše.\n\n<strong>Pokud to chceš přeskočit a pokračovat dál, klikni znovu na „{nextLabel}“.</strong>} other {AI je zapnutá, ale chybí klíč API. AI nebude fungovat a uvidíš varování. Doplň ho prosím výše.\n\n<strong>Pokud to chceš přeskočit a pokračovat dál, klikni znovu na „{nextLabel}“.</strong>}}",
   "@onboarding.stepAi.missingKeyWarning": {
     "sourceHash": "b942278"
   },
@@ -395,7 +395,7 @@
   "@onboarding.stepBeta.analyticsCaption": {
     "sourceHash": "06ce4eb"
   },
-  "onboarding.stepBeta.crashReportsNote": "Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.",
+  "onboarding.stepBeta.crashReportsNote": "{platform, select, macos {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.} windows {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi Windows a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.} other {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.}}",
   "@onboarding.stepBeta.crashReportsNote": {
     "sourceHash": "9be0be1"
   },
@@ -403,7 +403,7 @@
   "@onboarding.stepBeta.analyticsManaged": {
     "sourceHash": "49484ee"
   },
-  "onboarding.stepBeta.crashReportsNoteAlone": "Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.",
+  "onboarding.stepBeta.crashReportsNoteAlone": "{platform, select, macos {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.} windows {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi Windows a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.} other {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.}}",
   "@onboarding.stepBeta.crashReportsNoteAlone": {
     "sourceHash": "5084dd0"
   },
@@ -427,11 +427,11 @@
   "@onboarding.stepBeta.signup.rejected": {
     "sourceHash": "5a1bca7"
   },
-  "onboarding.stepBeta.signup.unreachable": "Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto Macu: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.",
+  "onboarding.stepBeta.signup.unreachable": "{platform, select, macos {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto Macu: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.} windows {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto počítači: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.} other {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto počítači: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.}}",
   "@onboarding.stepBeta.signup.unreachable": {
     "sourceHash": "e4d8f67"
   },
-  "onboarding.stepBeta.emailNote": "Nech mi tu svůj e‑mail a občas se ti ozvu s otázkou nebo novinkou.\nE‑mailová adresa, kterou sem zadáš, je uložená jen na tvém Macu a nikdy se nespojuje se statistikami využití: jsou to záměrně dva oddělené subsystémy.",
+  "onboarding.stepBeta.emailNote": "{platform, select, macos {Nech mi tu svůj e‑mail a občas se ti ozvu s otázkou nebo novinkou.\nE‑mailová adresa, kterou sem zadáš, je uložená jen na tvém Macu a nikdy se nespojuje se statistikami využití: jsou to záměrně dva oddělené subsystémy.} windows {Nech mi tu svůj e‑mail a občas se ti ozvu s otázkou nebo novinkou.\nE‑mailová adresa, kterou sem zadáš, je uložená jen na tvém počítači a nikdy se nespojuje se statistikami využití: jsou to záměrně dva oddělené subsystémy.} other {Nech mi tu svůj e‑mail a občas se ti ozvu s otázkou nebo novinkou.\nE‑mailová adresa, kterou sem zadáš, je uložená jen na tvém počítači a nikdy se nespojuje se statistikami využití: jsou to záměrně dva oddělené subsystémy.}}",
   "@onboarding.stepBeta.emailNote": {
     "sourceHash": "0a793b1"
   },
@@ -459,7 +459,7 @@
   "@onboarding.stepOptional.title": {
     "sourceHash": "a7bb760"
   },
-  "onboarding.stepOptional.lede": "Jdeš cestou podrobného nastavení, takže tady je pár rychlých voleb. Pokud ti na tom moc nezáleží, klikni na tlačítko níže. Všechno je to nepovinné a výchozí hodnoty jsou nastavené tak, aby ti co nejvíc vyhovovaly.",
+  "onboarding.stepOptional.lede": "{platform, select, windows {Jdeš cestou podrobného nastavení, takže tady je pár rychlých voleb. Pokud ti na tom moc nezáleží, klikni na tlačítko níže. Všechno je to nepovinné a výchozí hodnoty jsou nastavené tak, aby ti co nejvíc vyhovovaly.} other {Jdeš cestou podrobného nastavení, takže tady je pár rychlých voleb. Pokud ti na tom moc nezáleží, klikni na tlačítko níže. Všechno je to nepovinné a výchozí hodnoty jsou nastavené tak, aby ti co nejvíc vyhovovaly.}}",
   "@onboarding.stepOptional.lede": {
     "sourceHash": "94c3a5a"
   },
@@ -475,11 +475,11 @@
   "@onboarding.stepOptional.networking.title": {
     "sourceHash": "204de4b"
   },
-  "onboarding.stepOptional.networking.summary": "Jednou je potřeba povolit „Místní síť“",
+  "onboarding.stepOptional.networking.summary": "{platform, select, macos {Jednou je potřeba povolit „Místní síť“} windows {Windows se může zeptat, jestli má Cmdr propustit přes bránu firewall} other {Žádné oprávnění není potřeba}}",
   "@onboarding.stepOptional.networking.summary": {
     "sourceHash": "f49fbc6"
   },
-  "onboarding.stepOptional.networking.desc": "Když je tohle <em>zapnuté</em>, můžeš se připojovat k serverům SMB, jako jsou firemní sdílené síťové složky, domácí NAS a podobně.\nStojí to jen dialogové okno macOS s žádostí o oprávnění, které vyskočí a požádá o povolení „Místní síť“, a ještě jedno kvůli „Přijímání příchozích připojení“.\nObě dialogová okna jsou neškodná, ale pokud nevíš, co znamenají, můžou působit děsivě nebo otravně.",
+  "onboarding.stepOptional.networking.desc": "{platform, select, macos {Když je tohle <em>zapnuté</em>, můžeš se připojovat k serverům SMB, jako jsou firemní sdílené síťové složky, domácí NAS a podobně.\nStojí to jen dialogové okno macOS s žádostí o oprávnění, které vyskočí a požádá o povolení „Místní síť“, a ještě jedno kvůli „Přijímání příchozích připojení“.\nObě dialogová okna jsou neškodná, ale pokud nevíš, co znamenají, můžou působit děsivě nebo otravně.} windows {Když je tohle <em>zapnuté</em>, můžeš se připojovat k serverům SMB, jako jsou firemní sdílené síťové složky, domácí NAS a podobně.\nWindows se jednou může zeptat, jestli má Cmdr propustit přes bránu firewall.} other {Když je tohle <em>zapnuté</em>, můžeš se připojovat k serverům SMB, jako jsou firemní sdílené síťové složky, domácí NAS a podobně.}}",
   "@onboarding.stepOptional.networking.desc": {
     "sourceHash": "d473c62"
   },
@@ -495,7 +495,7 @@
   "@onboarding.stepOptional.indexing.descIntro": {
     "sourceHash": "6b86a1f"
   },
-  "onboarding.stepOptional.indexing.benefit1": "Okamžité hledání na celém disku. Jako Spotlight, jen ještě rychlejší.",
+  "onboarding.stepOptional.indexing.benefit1": "{platform, select, macos {Okamžité hledání na celém disku. Jako Spotlight, jen ještě rychlejší.} windows {Okamžité hledání na celém disku. Jako Windows Search, jen mnohem rychlejší.} other {Okamžité hledání na celém disku.}}",
   "@onboarding.stepOptional.indexing.benefit1": {
     "sourceHash": "5fa0e9f"
   },
@@ -515,7 +515,7 @@
   "@onboarding.stepOptional.updates.summary": {
     "sourceHash": "c44fcd4"
   },
-  "onboarding.stepOptional.updates.desc": "Když tohle zapneš, Cmdr při každém spuštění aplikace a navíc jednou za 24 hodin pošle drobný síťový požadavek na centrální licenční server a ty budeš mít vždy nejnovější aktualizace.\nKdyž to vypneš, zůstane ti současná verze a Cmdr nebude posílat vůbec žádné automatické síťové požadavky (kromě pravidelných kontrol licence, pokud máš komerční licenci).",
+  "onboarding.stepOptional.updates.desc": "{platform, select, windows {Když tohle zapneš, Cmdr při každém spuštění aplikace a navíc jednou za 24 hodin pošle drobný síťový požadavek na centrální licenční server a ty budeš mít vždy nejnovější aktualizace.\nKdyž to vypneš, zůstane ti současná verze a Cmdr nebude posílat vůbec žádné automatické síťové požadavky (kromě pravidelných kontrol licence, pokud máš komerční licenci).} other {Když tohle zapneš, Cmdr při každém spuštění aplikace a navíc jednou za 24 hodin pošle drobný síťový požadavek na centrální licenční server a ty budeš mít vždy nejnovější aktualizace.\nKdyž to vypneš, zůstane ti současná verze a Cmdr nebude posílat vůbec žádné automatické síťové požadavky (kromě pravidelných kontrol licence, pokud máš komerční licenci).}}",
   "@onboarding.stepOptional.updates.desc": {
     "sourceHash": "e1a0582"
   },
@@ -523,11 +523,11 @@
   "@onboarding.stepOptional.mtp.title": {
     "sourceHash": "473e8e9"
   },
-  "onboarding.stepOptional.mtp.summary": "Umožní připojit telefony s Androidem a podobně, potlačí nativní obsluhu v macOS",
+  "onboarding.stepOptional.mtp.summary": "{platform, select, macos {Umožní připojit telefony s Androidem a podobně, potlačí nativní obsluhu v macOS} other {Umožní připojit telefony s Androidem a podobná zařízení}}",
   "@onboarding.stepOptional.mtp.summary": {
     "sourceHash": "d5b9a6e"
   },
-  "onboarding.stepOptional.mtp.desc": "Když tohle zapneš, Cmdr se může <strong>připojit k telefonům s Androidem, čtečkám Kindle a fotoaparátům</strong>, některým hudebním přehrávačům a jakémukoli dalšímu zařízení, které podporuje protokoly MTP nebo PTP.\nStojí to jen tohle: macOS se k nim <em>taky</em> chce připojit (a většinou se mu to nepovede, proto taky nejde fotky z telefonu s Androidem jednoduše zkopírovat ve Finderu), takže Cmdr musí po dobu svého běhu tenhle proces macOS potlačit.\nAž Cmdr ukončíš, proces se zase zdvořile obnoví.",
+  "onboarding.stepOptional.mtp.desc": "{platform, select, macos {Když tohle zapneš, Cmdr se může <strong>připojit k telefonům s Androidem, čtečkám Kindle a fotoaparátům</strong>, některým hudebním přehrávačům a jakémukoli dalšímu zařízení, které podporuje protokoly MTP nebo PTP.\nStojí to jen tohle: macOS se k nim <em>taky</em> chce připojit (a většinou se mu to nepovede, proto taky nejde fotky z telefonu s Androidem jednoduše zkopírovat ve Finderu), takže Cmdr musí po dobu svého běhu tenhle proces macOS potlačit.\nAž Cmdr ukončíš, proces se zase zdvořile obnoví.} windows {Když tohle zapneš, Cmdr se může <strong>připojit k telefonům s Androidem, čtečkám Kindle a fotoaparátům</strong>, některým hudebním přehrávačům a jakémukoli dalšímu zařízení, které podporuje protokoly MTP nebo PTP.} other {Když tohle zapneš, Cmdr se může <strong>připojit k telefonům s Androidem, čtečkám Kindle a fotoaparátům</strong>, některým hudebním přehrávačům a jakémukoli dalšímu zařízení, které podporuje protokoly MTP nebo PTP.\nTvé desktopové prostředí se k těmto zařízením může připojit taky; pokud zařízení působí jako obsazené, nejdřív ho odpoj ve správci souborů.}}",
   "@onboarding.stepOptional.mtp.desc": {
     "sourceHash": "8a60e7f"
   },

@@ -31,13 +31,13 @@ import { resolveLocationOrToast } from '../navigation/navigate-and-select'
 import type { LoadDirectoryArgs } from './types'
 import { openWithDefaultAppOrExplain } from './default-app-open'
 import { openFileWithApp } from '#lib/tauri-commands/index.js'
-import { announceOpening } from './opening-toast'
+import { rowHasFileOnThisMac } from './volume-capabilities'
 import { ruleFor } from './open-rules'
 import { openRulesNow } from './open-rules-setting'
 import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 
-/** Extensions whose "pinned app is gone" toast already showed this session. */
+/** Extension and app pairs whose "pinned app is gone" toast already showed this session: repointing a rule at another missing app warns again. */
 const missingAppToastShown = new Set<string>()
 
 /**
@@ -144,8 +144,9 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
   }
 
   function tellPinnedAppIsGone(entry: FileEntry, extension: string, appName: string): void {
-    if (missingAppToastShown.has(extension)) return
-    missingAppToastShown.add(extension)
+    const shown = `${extension}\u0000${appName}`
+    if (missingAppToastShown.has(shown)) return
+    missingAppToastShown.add(shown)
     addToast(tString('fileExplorer.openRules.appMissing', { appName, fileName: entry.name }), {
       id: `open-rule-app-missing-${extension}`,
       dismissal: 'transient',
@@ -161,9 +162,15 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     // Fork: the app pinned by an open rule for the extension wins over the default (read live, so
     // a change applies at once). If nothing launched for it, fall back to the default open so
     // Enter is never a silent no-op.
-    const rule = entry.isDirectory ? null : ruleFor(entry.name, openRulesNow())
+    // Only a row with a real file on this Mac takes the rule: a phone, SFTP, archive-inside, or
+    // dead-mount row has a virtual path, and handing that to the OS could open a different local
+    // file or nothing. Those rows take the default open, which explains itself.
+    const rule =
+      entry.isDirectory || !rowHasFileOnThisMac(deps.getVolumeId(), entry.path)
+        ? null
+        : ruleFor(entry.name, openRulesNow())
     if (rule) {
-      void announceOpening(entry)
+      // No "Opening…" toast here: it would name the system default app, not the pinned one.
       let outcome: Awaited<ReturnType<typeof openFileWithApp>>
       try {
         outcome = await openFileWithApp(entry.path, rule.appChoice)

@@ -173,7 +173,7 @@
   "@errorReporter.bundleSavedToast.dismiss": {
     "sourceHash": "48845bf"
   },
-  "errorReporter.bundleSavedToast.reveal": "Zobrazit ve Finderu",
+  "errorReporter.bundleSavedToast.reveal": "{platform, select, macos {Zobrazit ve Finderu} windows {Zobrazit v Průzkumníku souborů} other {Zobrazit ve správci souborů}}",
   "@errorReporter.bundleSavedToast.reveal": {
     "sourceHash": "cc84938"
   },

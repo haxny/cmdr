@@ -175,7 +175,7 @@ pub fn show_file_context_menu<R: Runtime>(
     // Path text only, so cheap on this thread: no disk, no LaunchServices.
     #[cfg(target_os = "macos")]
     let open_rule = crate::menu::open_with::OpenRulePin::for_paths(&services_paths, open_rule_app);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     let _ = open_rule_app;
 
     // ❗ Nothing on this thread asks the disk, a provider, or LaunchServices: this is a sync

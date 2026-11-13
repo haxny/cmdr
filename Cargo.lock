@@ -2117,7 +2117,6 @@ dependencies = [
  "ammonia",
  "arc-swap",
  "cmdr-fs",
- "cmdr-tags",
  "encoding_rs",
  "getrandom 0.4.3",
  "image",

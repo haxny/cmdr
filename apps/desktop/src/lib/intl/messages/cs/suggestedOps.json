@@ -63,11 +63,11 @@
   "@suggestedOps.action.copy": {
     "sourceHash": "e21f935"
   },
-  "suggestedOps.action.trash": "Přesunout do koše",
+  "suggestedOps.action.trash": "{platform, select, windows {Smazat} other {Přesunout do koše}}",
   "@suggestedOps.action.trash": {
     "sourceHash": "9adcdf3"
   },
-  "suggestedOps.action.delete": "Smazat",
+  "suggestedOps.action.delete": "{platform, select, windows {Smazat trvale} other {Smazat}}",
   "@suggestedOps.action.delete": {
     "sourceHash": "e2d0a54"
   },
@@ -95,11 +95,11 @@
   "@suggestedOps.approve.copy": {
     "sourceHash": "e10c490"
   },
-  "suggestedOps.approve.trash": "Přesunout {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}} do koše",
+  "suggestedOps.approve.trash": "{platform, select, windows {Smazat {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}} other {Přesunout {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}} do koše}}",
   "@suggestedOps.approve.trash": {
     "sourceHash": "3c82946"
   },
-  "suggestedOps.approve.delete": "Smazat {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}",
+  "suggestedOps.approve.delete": "{platform, select, windows {Smazat {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}} trvale} other {Smazat {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}}}",
   "@suggestedOps.approve.delete": {
     "sourceHash": "218cf04"
   },
@@ -143,7 +143,7 @@
   "@suggestedOps.facts.archive": {
     "sourceHash": "66f4804"
   },
-  "suggestedOps.facts.trash": "Koš",
+  "suggestedOps.facts.trash": "{platform, select, windows {Koš} other {Koš}}",
   "@suggestedOps.facts.trash": {
     "sourceHash": "4e42c6e"
   },
@@ -151,7 +151,7 @@
   "@suggestedOps.facts.severalFolders": {
     "sourceHash": "7c32950"
   },
-  "suggestedOps.reversible.trash": "Dá se to odvolat: {count, plural, one {soubor jde} few {soubory jdou} many {soubory jdou} other {soubory jdou}} do koše",
+  "suggestedOps.reversible.trash": "{platform, select, windows {Dá se to odvolat: {count, plural, one {soubor jde} few {soubory jdou} many {soubory jdou} other {soubory jdou}} do koše} other {Dá se to odvolat: {count, plural, one {soubor jde} few {soubory jdou} many {soubory jdou} other {soubory jdou}} do koše}}",
   "@suggestedOps.reversible.trash": {
     "sourceHash": "55bf957"
   },
@@ -179,11 +179,11 @@
   "@suggestedOps.irreversible.delete": {
     "sourceHash": "e32da9a"
   },
-  "suggestedOps.noTrash": "Tento disk nemá koš",
+  "suggestedOps.noTrash": "{platform, select, windows {Tento disk nemá koš} other {Tento disk nemá koš}}",
   "@suggestedOps.noTrash": {
     "sourceHash": "38a6adc"
   },
-  "suggestedOps.noTrashTooltip": "Disk, na kterém tyto soubory jsou, nemá koš, takže je schválením trvale smažeš.",
+  "suggestedOps.noTrashTooltip": "{platform, select, windows {Disk, na kterém tyto soubory jsou, nemá koš, takže je schválením trvale smažeš.} other {Disk, na kterém tyto soubory jsou, nemá koš, takže je schválením trvale smažeš.}}",
   "@suggestedOps.noTrashTooltip": {
     "sourceHash": "4327cb2"
   },
@@ -437,7 +437,7 @@
   "@suggestedOps.server.sharesAffected": {
     "sourceHash": "390f931"
   },
-  "suggestedOps.indicatorTooltip": "Čekají návrhy od AI. Klikni a posuď je.",
+  "suggestedOps.indicatorTooltip": "{platform, select, windows {Čekají návrhy od AI. Klikni a posuď je.} other {Čekají návrhy od AI. Klikni a posuď je.}}",
   "@suggestedOps.indicatorTooltip": {
     "sourceHash": "4508b0b"
   },

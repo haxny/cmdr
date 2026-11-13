@@ -112,7 +112,7 @@
   "@updates.status.managedOff": {
     "sourceHash": "aa342dc"
   },
-  "updates.status.heldByPolicy": "Vyšla verze Cmdr {available}, ale tvoje organizace drží tento Mac na verzi {ceiling} nebo starší.",
+  "updates.status.heldByPolicy": "{platform, select, macos {Vyšla verze Cmdr {available}, ale tvoje organizace drží tento Mac na verzi {ceiling} nebo starší.} windows {Vyšla verze Cmdr {available}, ale tvoje organizace drží tento počítač na verzi {ceiling} nebo starší.} other {Vyšla verze Cmdr {available}, ale tvoje organizace drží tento počítač na verzi {ceiling} nebo starší.}}",
   "@updates.status.heldByPolicy": {
     "sourceHash": "5c9b196"
   },

@@ -118,6 +118,10 @@ All under `apps/desktop/src/lib/`.
   size/date matcher, cloud AI translation
 - `multi-rename/`: the Multi-Rename sheet (⌃M): spec, debounced live preview, presets, Start.
   `apps/desktop/src/lib/multi-rename/CLAUDE.md`
+- `command-line/`: the line under the panes (⌘L): parse `cd` and Cmdr commands (no shell), Tab-complete, history.
+  `apps/desktop/src/lib/command-line/CLAUDE.md`
+- `sync/`: the Synchronize folders dialog (⇧F12): the two panes' folders compared by the backend, an arrow grid you
+  review and override row by row. `apps/desktop/src/lib/sync/CLAUDE.md`
 - `mtp/`: MTP (Android device) file browsing UI
 - `adb/`: Everything the app SHOWS about a phone reached over ADB (`crates/cmdr-adb/` is the wire): the
   `adb://<serial>/path` spelling, a row's device readiness, the words for a dial that stopped, the two settings, and the
@@ -308,6 +312,8 @@ All under `apps/desktop/src-tauri/src/`.
 - `multi_rename/`: the Multi-Rename Tool's desktop host (the app's engine, volume media reads, the presets, last
   settings, history, and Results files) over `crates/cmdr-multi-rename`.
   `apps/desktop/src-tauri/src/multi_rename/CLAUDE.md`
+- `sync/`: Synchronize folders on the app side: saved profiles, the dialog's compare and run sessions, and the
+  `SyncEngine` adapter over `crates/cmdr-sync`. `apps/desktop/src-tauri/src/sync/CLAUDE.md`
 - `go_to_path/`: "Go to folder" backend: pure path resolution + fixed-cap recent-paths store. IPC in
   `commands/go_to_path.rs`
 - `recents/`: The persisted recents list all three of those keep (dedupe, cap, durable JSON file, quarantine). A
@@ -478,6 +484,12 @@ audits landed on. The vendored fork is an ordinary member.
   and character steps, presets and history as pure list ops, sessions with their media cache, and apply through the
   write engine, behind one `MultiRenameHost` seam. Hosted by the app (`src-tauri/src/multi_rename/`) and the browser
   demo (`cmdr-listing-wasm`'s `multi_rename.rs`: no media reads, no Results). See `crates/cmdr-multi-rename/CLAUDE.md`
+- `crates/cmdr-sync/`: Synchronize folders, the pure part: what a volume can do, how names pair up across volumes, the
+  one answer to "is this copy newer?", and the walk that lists a folder on any `Volume`. No `tauri`, `cmdr-fs` only. See
+  `crates/cmdr-sync/CLAUDE.md`
+- `crates/cmdr-tags/`: the tag editor's engine: read and write the text tags and front cover of audio files (MP3,
+  M4A/M4B, FLAC, Ogg Vorbis, Opus), plus the tag tools and undo. Pure file work, no `tauri`; `cmdr-media-meta` is the
+  read-only sibling. See `crates/cmdr-tags/CLAUDE.md`
 - `crates/cmdr-recents/`: the rules of a most-recently-used list (newest first, dedupe, cap, unique ids), pure `Vec`
   work every recents list keeps; the app's `src-tauri/src/recents/` persists each one. See
   `crates/cmdr-recents/CLAUDE.md`

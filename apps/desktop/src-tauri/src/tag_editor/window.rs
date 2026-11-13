@@ -74,7 +74,7 @@ pub(crate) fn may_hand_back(label: &str, focused: bool) -> bool {
 /// The Edit item whose native action (`cut:`, `copy:`, `paste:`) `action` hands back to the
 /// window's first responder, for a text box or the cover section (`tags_native_edit`).
 #[cfg_attr(
-    not(target_os = "macos"),
+    any(target_os = "linux", target_os = "windows"),
     allow(
         dead_code,
         reason = "the responder chain is macOS-only; the mapping is still pinned by tests"
@@ -123,7 +123,7 @@ pub(crate) fn menu_key_command_of(id: &str) -> Option<&'static str> {
 /// Holds `session_id` for its window and says what it holds, and which window already shows the
 /// same files, if one does.
 pub(crate) fn hold(session_id: &str) -> Result<TagsSessionInfo, MultiRenameError> {
-    rename_session::hold(session_id)?;
+    let already_open = rename_session::hold_with_twin(session_id)?;
     let files = files_of(session_id)?;
     let tracks = files
         .names
@@ -139,7 +139,7 @@ pub(crate) fn hold(session_id: &str) -> Result<TagsSessionInfo, MultiRenameError
     Ok(TagsSessionInfo {
         tracks,
         folder_name,
-        already_open: rename_session::held_twin(session_id),
+        already_open,
     })
 }
 

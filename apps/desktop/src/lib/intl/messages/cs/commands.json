@@ -1,5 +1,5 @@
 {
-  "commands.appQuit.label": "Ukončit Cmdr",
+  "commands.appQuit.label": "{platform, select, windows {Ukončit Cmdr} other {Ukončit Cmdr}}",
   "@commands.appQuit.label": {
     "sourceHash": "b3455b4"
   },
@@ -192,7 +192,7 @@
   "@commands.downloadsGoToLatest.label": {
     "sourceHash": "492d0b6"
   },
-  "commands.downloadsGoToLatest.description": "Otevře ~/Downloads a vybere naposledy stažený soubor.",
+  "commands.downloadsGoToLatest.description": "{platform, select, windows {Otevře tvou složku Stahování a vybere naposledy stažený soubor.} other {Otevře ~/Downloads a vybere naposledy stažený soubor.}}",
   "@commands.downloadsGoToLatest.description": {
     "sourceHash": "42a26a2"
   },
@@ -320,19 +320,19 @@
   "@commands.appFocusNotifications.description": {
     "sourceHash": "87886a4"
   },
-  "commands.editUndoTrash.label": "Odvolat přesunutí do koše",
+  "commands.editUndoTrash.label": "{platform, select, windows {Odvolat smazání} other {Odvolat přesunutí do koše}}",
   "@commands.editUndoTrash.label": {
     "sourceHash": "c6fea33"
   },
-  "commands.editUndoTrash.one": "Odvolat přesunutí „{name}“ do koše",
+  "commands.editUndoTrash.one": "{platform, select, windows {Odvolat smazání „{name}“} other {Odvolat přesunutí „{name}“ do koše}}",
   "@commands.editUndoTrash.one": {
     "sourceHash": "45494c8"
   },
-  "commands.editUndoTrash.many": "Odvolat přesunutí {count, plural, one {{countText} položky} few {{countText} položek} many {{countText} položky} other {{countText} položek}} do koše",
+  "commands.editUndoTrash.many": "{platform, select, windows {Odvolat smazání {count, plural, one {{countText} položky} few {{countText} položek} many {{countText} položky} other {{countText} položek}}} other {Odvolat přesunutí {count, plural, one {{countText} položky} few {{countText} položek} many {{countText} položky} other {{countText} položek}} do koše}}",
   "@commands.editUndoTrash.many": {
     "sourceHash": "69c4966"
   },
-  "commands.editUndoTrash.description": "Vrátit zpět soubory naposledy přesunuté do koše",
+  "commands.editUndoTrash.description": "{platform, select, windows {Vrátit zpět soubory naposledy přesunuté do koše} other {Vrátit zpět soubory naposledy přesunuté do koše}}",
   "@commands.editUndoTrash.description": {
     "sourceHash": "3aa756f"
   },
@@ -464,7 +464,7 @@
   "@commands.navGoToRoot.label": {
     "sourceHash": "3822d7b"
   },
-  "commands.navGoHome.label": "Přejít do domovské složky",
+  "commands.navGoHome.label": "{platform, select, windows {Přejít do uživatelské složky} other {Přejít do domovské složky}}",
   "@commands.navGoHome.label": {
     "sourceHash": "74b2a8b"
   },
@@ -928,11 +928,11 @@
   "@commands.fileDeletePermanently.label": {
     "sourceHash": "280b10c"
   },
-  "commands.fileGoToTrash.label": "Přejít do koše",
+  "commands.fileGoToTrash.label": "{platform, select, windows {Přejít do koše} other {Přejít do koše}}",
   "@commands.fileGoToTrash.label": {
     "sourceHash": "5332858"
   },
-  "commands.fileGoToTrash.description": "Otevře koš na disku, který právě procházíš",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Otevře koš na disku, který právě procházíš} other {Otevře koš na disku, který právě procházíš}}",
   "@commands.fileGoToTrash.description": {
     "sourceHash": "73eae92"
   },
@@ -1024,7 +1024,7 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "Odstraní uložené heslo zálohy restic, ve které právě jsi, ze svazku klíčů a zálohu znovu zamkne",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze svazku klíčů a zálohu znovu zamkne} windows {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze Správce přihlašovacích údajů a zálohu znovu zamkne} other {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze systémové klíčenky a zálohu znovu zamkne}}",
   "@commands.resticForgetPassword.description": {
     "sourceHash": "e51ac69"
   },

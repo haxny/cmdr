@@ -234,7 +234,7 @@ fn bring_windows_back(app: &AppHandle<Wry>, has_visible_windows: bool) {
 
 /// One window as a Dock click sees it.
 #[cfg_attr(
-    not(target_os = "macos"),
+    any(target_os = "linux", target_os = "windows"),
     allow(
         dead_code,
         reason = "only macOS has a Dock reopen; the decision is still pinned by tests"
@@ -247,7 +247,7 @@ pub(crate) struct ShownState<'a> {
 }
 
 #[cfg_attr(
-    not(target_os = "macos"),
+    any(target_os = "linux", target_os = "windows"),
     allow(
         dead_code,
         reason = "only macOS has a Dock reopen; the decision is still pinned by tests"

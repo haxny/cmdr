@@ -14,7 +14,7 @@ pub enum OpenWithAppOutcome {
     /// `app_label` names the missing app for the toast: its bundle id, or the
     /// `.app` file stem for a path.
     #[cfg_attr(
-        not(target_os = "macos"),
+        any(target_os = "linux", target_os = "windows"),
         allow(dead_code, reason = "only macOS has pinned apps that can go missing")
     )]
     AppMissingOpenedDefault { app_label: String },
@@ -23,7 +23,7 @@ pub enum OpenWithAppOutcome {
     /// The launch didn't answer in time and may still go through, so the caller
     /// must NOT fall back to another opener (the file could open twice).
     #[cfg_attr(
-        not(target_os = "macos"),
+        any(target_os = "linux", target_os = "windows"),
         allow(dead_code, reason = "only the macOS launch has a deadline")
     )]
     TimedOut,

@@ -323,7 +323,7 @@
   "@multiRename.results.gone": {
     "sourceHash": "8aa255a"
   },
-  "multiRename.error.couldntWriteNames": "Seznam názvů se nepodařilo zapsat. Zkontroluj, že je na startovacím disku volné místo.",
+  "multiRename.error.couldntWriteNames": "{platform, select, macos {Seznam názvů se nepodařilo zapsat. Zkontroluj, že je na startovacím disku volné místo.} windows {Seznam názvů se nepodařilo zapsat. Zkontroluj, že je na systémové jednotce volné místo.} other {Seznam názvů se nepodařilo zapsat. Zkontroluj, že je na systémovém disku volné místo.}}",
   "@multiRename.error.couldntWriteNames": {
     "sourceHash": "bb5e415"
   },
@@ -1362,7 +1362,7 @@
   "@multiRename.tags.cover.choicesFailed": {
     "sourceHash": "298b99c"
   },
-  "multiRename.tags.cover.pasteHint": "Vlož obrázek (⌘V) nebo ho sem přetáhni a stane se obalem všech souborů.",
+  "multiRename.tags.cover.pasteHint": "{platform, select, macos {Vlož obrázek (⌘V) nebo ho sem přetáhni a stane se obalem všech souborů.} other {Vlož obrázek (Ctrl+V) nebo ho sem přetáhni a stane se obalem všech souborů.}}",
   "@multiRename.tags.cover.pasteHint": {
     "sourceHash": "62469e3"
   },
@@ -1450,7 +1450,7 @@
   "@multiRename.tags.cover.pasteButton": {
     "sourceHash": "fa34bdb"
   },
-  "multiRename.tags.cover.pasteUnavailable": "Schránku se nepodařilo přečíst. Vyber oblast obalu a stiskni ⌘V.",
+  "multiRename.tags.cover.pasteUnavailable": "{platform, select, macos {Schránku se nepodařilo přečíst. Vyber oblast obalu a stiskni ⌘V.} other {Schránku se nepodařilo přečíst. Vyber oblast obalu a stiskni Ctrl+V.}}",
   "@multiRename.tags.cover.pasteUnavailable": {
     "sourceHash": "e7a30af"
   },
@@ -1466,7 +1466,7 @@
   "@multiRename.tags.editor.largeKeys": {
     "sourceHash": "618854c"
   },
-  "multiRename.tags.editor.largeKeysLine": "Enter uloží, ⌥Enter přidá řádek, Esc zruší.",
+  "multiRename.tags.editor.largeKeysLine": "{platform, select, macos {Enter uloží, ⌥Enter přidá řádek, Esc zruší.} other {Enter uloží, Alt+Enter přidá řádek, Esc zruší.}}",
   "@multiRename.tags.editor.largeKeysLine": {
     "sourceHash": "94d9915"
   },
@@ -2301,7 +2301,7 @@
   "@multiRename.tags.clearField.run": {
     "sourceHash": "83b12c2"
   },
-  "multiRename.tags.clipboard.readFailed": "Schránku se nepodařilo přečíst. Zkus znovu ⌘V.",
+  "multiRename.tags.clipboard.readFailed": "{platform, select, macos {Schránku se nepodařilo přečíst. Zkus znovu ⌘V.} other {Schránku se nepodařilo přečíst. Zkus znovu Ctrl+V.}}",
   "@multiRename.tags.clipboard.readFailed": {
     "sourceHash": "db20129"
   },

@@ -19,7 +19,7 @@
   "@errors.listing.notEnoughMemory.explanation": {
     "sourceHash": "ff103cd"
   },
-  "errors.listing.notEnoughMemory.suggestion": "Co můžeš zkusit:\n- Zavři některé aplikace a uvolni paměť, hlavně ty, které spotřebovávají hodně prostředků (prohlížeče s mnoha záložkami, editory, multimediální aplikace)\n- Zkontroluj využití paměti v aplikaci **Monitor aktivity** (vyhledej ji ve Spotlightu)\n- Zkus sem přejít znovu",
+  "errors.listing.notEnoughMemory.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zavři některé aplikace a uvolni paměť, hlavně ty, které spotřebovávají hodně prostředků (prohlížeče s mnoha záložkami, editory, multimediální aplikace)\n- Zkontroluj využití paměti v aplikaci **Monitor aktivity** (vyhledej ji ve Spotlightu)\n- Zkus sem přejít znovu} windows {Co můžeš zkusit:\n- Zavři některé aplikace a uvolni paměť, hlavně ty, které spotřebovávají hodně prostředků (prohlížeče s mnoha záložkami, editory, multimediální aplikace)\n- Zkontroluj využití paměti ve **Správci úloh** (stiskni Ctrl+Shift+Esc)\n- Zkus sem přejít znovu} other {Co můžeš zkusit:\n- Zavři některé aplikace a uvolni paměť, hlavně ty, které spotřebovávají hodně prostředků (prohlížeče s mnoha záložkami, editory, multimediální aplikace)\n- Zkontroluj využití paměti v systémovém monitoru\n- Zkus sem přejít znovu}}",
   "@errors.listing.notEnoughMemory.suggestion": {
     "sourceHash": "d05a4e4"
   },
@@ -31,7 +31,7 @@
   "@errors.listing.resourceBusy.explanation": {
     "sourceHash": "18a07d9"
   },
-  "errors.listing.resourceBusy.suggestion": "Chvíli počkej a pak sem přejdi znovu. Pokud se to opakuje, zkontroluj, která aplikace může mít soubor otevřený (v Terminálu spusť `lsof +D <folder-path>` a uvidíš, které procesy tuto složku používají).",
+  "errors.listing.resourceBusy.suggestion": "{platform, select, macos {Chvíli počkej a pak sem přejdi znovu. Pokud se to opakuje, zkontroluj, která aplikace může mít soubor otevřený (v Terminálu spusť `lsof +D <folder-path>` a uvidíš, které procesy tuto složku používají).} windows {Chvíli počkej a pak sem přejdi znovu. Pokud se to opakuje, zkontroluj, která aplikace může mít složku otevřenou: v aplikaci **Sledování prostředků** (vyhledej ji v nabídce Start) otevři kartu CPU a v poli **Přidružené popisovače** hledej název složky.} other {Chvíli počkej a pak sem přejdi znovu. Pokud se to opakuje, zkontroluj, která aplikace může mít soubor otevřený (v terminálu spusť `lsof +D <folder-path>` a uvidíš, které procesy tuto složku používají).}}",
   "@errors.listing.resourceBusy.suggestion": {
     "sourceHash": "fa266e6"
   },
@@ -43,7 +43,7 @@
   "@errors.listing.temporarilyUnavailable.explanation": {
     "sourceHash": "2193876"
   },
-  "errors.listing.temporarilyUnavailable.suggestion": "Zkus sem přejít znovu. Obvykle se to vyřeší samo. Pokud se to opakuje, systém může být silně vytížený. V aplikaci **Monitor aktivity** zkontroluj, které aplikace spotřebovávají hodně prostředků.",
+  "errors.listing.temporarilyUnavailable.suggestion": "{platform, select, macos {Zkus sem přejít znovu. Obvykle se to vyřeší samo. Pokud se to opakuje, systém může být silně vytížený. V aplikaci **Monitor aktivity** zkontroluj, které aplikace spotřebovávají hodně prostředků.} windows {Zkus sem přejít znovu. Obvykle se to vyřeší samo. Pokud se to opakuje, systém může být silně vytížený. Ve **Správci úloh** zkontroluj, které aplikace spotřebovávají hodně prostředků.} other {Zkus sem přejít znovu. Obvykle se to vyřeší samo. Pokud se to opakuje, systém může být silně vytížený. V systémovém monitoru zkontroluj, které aplikace spotřebovávají hodně prostředků.}}",
   "@errors.listing.temporarilyUnavailable.suggestion": {
     "sourceHash": "1ec4aef"
   },
@@ -51,11 +51,11 @@
   "@errors.listing.networkDown.title": {
     "sourceHash": "399ab40"
   },
-  "errors.listing.networkDown.explanation": "Síťové připojení tvého Macu nefunguje, takže je tento svazek pro Cmdr nedostupný. Může to znamenat, že je Wi-Fi odpojená, kabel Ethernet vytažený nebo síťové rozhraní vypnuté.",
+  "errors.listing.networkDown.explanation": "{platform, select, macos {Síťové připojení tvého Macu nefunguje, takže je tento svazek pro Cmdr nedostupný. Může to znamenat, že je Wi-Fi odpojená, kabel Ethernet vytažený nebo síťové rozhraní vypnuté.} windows {Síťové připojení tvého počítače nefunguje, takže je tento svazek pro Cmdr nedostupný. Může to znamenat, že je Wi-Fi odpojená, kabel Ethernet vytažený nebo síťový adaptér vypnutý.} other {Síťové připojení tvého počítače nefunguje, takže je tento svazek pro Cmdr nedostupný. Může to znamenat, že je Wi-Fi odpojená, kabel Ethernet vytažený nebo síťové rozhraní vypnuté.}}",
   "@errors.listing.networkDown.explanation": {
     "sourceHash": "179f8bb"
   },
-  "errors.listing.networkDown.suggestion": "Co můžeš zkusit:\n- Zkontroluj stav Wi-Fi nebo Ethernetu v **{system_settings} > Síť**\n- Pokud jsi na Wi-Fi, zkus ji vypnout a znovu zapnout\n- V Terminálu spusť `ping google.com` a otestuj připojení\n- Až budeš zase online, přejdi sem znovu",
+  "errors.listing.networkDown.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj stav Wi-Fi nebo Ethernetu v **{system_settings} > Síť**\n- Pokud jsi na Wi-Fi, zkus ji vypnout a znovu zapnout\n- V Terminálu spusť `ping google.com` a otestuj připojení\n- Až budeš zase online, přejdi sem znovu} windows {Co můžeš zkusit:\n- Zkontroluj stav Wi-Fi nebo Ethernetu v **Nastavení > Síť a internet**\n- Pokud jsi na Wi-Fi, zkus ji vypnout a znovu zapnout\n- V PowerShellu spusť `ping google.com` a otestuj připojení\n- Až budeš zase online, přejdi sem znovu} other {Co můžeš zkusit:\n- Zkontroluj stav Wi-Fi nebo Ethernetu v síťových nastaveních systému\n- Pokud jsi na Wi-Fi, zkus ji vypnout a znovu zapnout\n- V terminálu spusť `ping google.com` a otestuj připojení\n- Až budeš zase online, přejdi sem znovu}}",
   "@errors.listing.networkDown.suggestion": {
     "sourceHash": "bf4b517"
   },
@@ -91,7 +91,7 @@
   "@errors.listing.connectionReset.explanation": {
     "sourceHash": "3ccfa1c"
   },
-  "errors.listing.connectionReset.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že server běží\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus sem přejít znovu",
+  "errors.listing.connectionReset.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že server běží\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus sem přejít znovu} windows {Co můžeš zkusit:\n- Zkontroluj, že server běží\n- V PowerShellu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus sem přejít znovu} other {Co můžeš zkusit:\n- Zkontroluj, že server běží\n- V terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus sem přejít znovu}}",
   "@errors.listing.connectionReset.suggestion": {
     "sourceHash": "d980663"
   },
@@ -103,7 +103,7 @@
   "@errors.listing.connectionTimedOutErrno.explanation": {
     "sourceHash": "c088c41"
   },
-  "errors.listing.connectionTimedOutErrno.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V Terminálu zkus `ping <hostname>` a otestuj připojení\n- Zkus sem přejít znovu",
+  "errors.listing.connectionTimedOutErrno.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V Terminálu zkus `ping <hostname>` a otestuj připojení\n- Zkus sem přejít znovu} windows {Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V PowerShellu zkus `ping <hostname>` a otestuj připojení\n- Zkus sem přejít znovu} other {Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V terminálu zkus `ping <hostname>` a otestuj připojení\n- Zkus sem přejít znovu}}",
   "@errors.listing.connectionTimedOutErrno.suggestion": {
     "sourceHash": "230ef64"
   },
@@ -115,7 +115,7 @@
   "@errors.listing.hostDown.explanation": {
     "sourceHash": "e175712"
   },
-  "errors.listing.hostDown.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a připojený k síti\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je dostupný\n- Pokud jde o NAS nebo server, zkontroluj jeho rozhraní pro správu\n- Až bude hostitel zase dostupný, přejdi sem znovu",
+  "errors.listing.hostDown.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a připojený k síti\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je dostupný\n- Pokud jde o NAS nebo server, zkontroluj jeho rozhraní pro správu\n- Až bude hostitel zase dostupný, přejdi sem znovu} windows {Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a připojený k síti\n- V PowerShellu zkus `ping <hostname>` a ověř, jestli je dostupný\n- Pokud jde o NAS nebo server, zkontroluj jeho rozhraní pro správu\n- Až bude hostitel zase dostupný, přejdi sem znovu} other {Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a připojený k síti\n- V terminálu zkus `ping <hostname>` a ověř, jestli je dostupný\n- Pokud jde o NAS nebo server, zkontroluj jeho rozhraní pro správu\n- Až bude hostitel zase dostupný, přejdi sem znovu}}",
   "@errors.listing.hostDown.suggestion": {
     "sourceHash": "7a8ecd8"
   },
@@ -127,7 +127,7 @@
   "@errors.listing.staleConnection.explanation": {
     "sourceHash": "3712df2"
   },
-  "errors.listing.staleConnection.suggestion": "Co můžeš zkusit:\n- Přejdi z této složky jinam a pak se do ní vrať\n- Pokud jde o síťový disk, zkus ho ve Finderu odpojit a znovu připojit\n- Zkontroluj, že server, na kterém tato složka je, běží\n- V Terminálu spusť `mount` a uvidíš právě připojené svazky",
+  "errors.listing.staleConnection.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Přejdi z této složky jinam a pak se do ní vrať\n- Pokud jde o síťový disk, zkus ho ve Finderu odpojit a znovu připojit\n- Zkontroluj, že server, na kterém tato složka je, běží\n- V Terminálu spusť `mount` a uvidíš právě připojené svazky} windows {Co můžeš zkusit:\n- Přejdi z této složky jinam a pak se do ní vrať\n- Pokud jde o síťový disk, zkus ho v Průzkumníku souborů odpojit a znovu připojit\n- Zkontroluj, že server, na kterém tato složka je, běží\n- V PowerShellu spusť `net use` a uvidíš své připojené síťové disky} other {Co můžeš zkusit:\n- Přejdi z této složky jinam a pak se do ní vrať\n- Pokud jde o síťový disk, zkus ho ve správci souborů odpojit a znovu připojit\n- Zkontroluj, že server, na kterém tato složka je, běží\n- V terminálu spusť `mount` a uvidíš právě připojené svazky}}",
   "@errors.listing.staleConnection.suggestion": {
     "sourceHash": "73de81d"
   },
@@ -139,7 +139,7 @@
   "@errors.listing.lockUnavailable.explanation": {
     "sourceHash": "154df3c"
   },
-  "errors.listing.lockUnavailable.suggestion": "Co můžeš zkusit:\n- Zavři některé aplikace, hlavně ty, které pracují s mnoha soubory (editory, IDE, zálohovací nástroje)\n- V Terminálu spusť `lsof | wc -l` a uvidíš, kolik souborů mají všechny aplikace dohromady otevřeno\n- Pokud se problém opakuje, můžeš limit zvýšit příkazem `ulimit -n 4096` v Terminálu\n- Zkus sem přejít znovu",
+  "errors.listing.lockUnavailable.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zavři některé aplikace, hlavně ty, které pracují s mnoha soubory (editory, IDE, zálohovací nástroje)\n- V Terminálu spusť `lsof | wc -l` a uvidíš, kolik souborů mají všechny aplikace dohromady otevřeno\n- Pokud se problém opakuje, můžeš limit zvýšit příkazem `ulimit -n 4096` v Terminálu\n- Zkus sem přejít znovu} windows {Co můžeš zkusit:\n- Zavři některé aplikace, hlavně ty, které pracují s mnoha soubory (editory, IDE, zálohovací nástroje)\n- Pokud se to opakuje, restartuj počítač\n- Zkus sem přejít znovu} other {Co můžeš zkusit:\n- Zavři některé aplikace, hlavně ty, které pracují s mnoha soubory (editory, IDE, zálohovací nástroje)\n- V terminálu spusť `lsof | wc -l` a uvidíš, kolik souborů mají všechny aplikace dohromady otevřeno\n- Pokud se problém opakuje, můžeš limit zvýšit příkazem `ulimit -n 4096` v terminálu\n- Zkus sem přejít znovu}}",
   "@errors.listing.lockUnavailable.suggestion": {
     "sourceHash": "a9f23bd"
   },
@@ -159,11 +159,11 @@
   "@errors.listing.notPermitted.title": {
     "sourceHash": "8ec5f4b"
   },
-  "errors.listing.notPermitted.explanation": "macOS zablokoval Cmdru přístup ke složce `{path}`. Obvykle to znamená, že je složka chráněná bezpečnostními zásadami macOS, nebo že Cmdr zatím nedostal potřebná oprávnění.",
+  "errors.listing.notPermitted.explanation": "{platform, select, macos {macOS zablokoval Cmdru přístup ke složce `{path}`. Obvykle to znamená, že je složka chráněná bezpečnostními zásadami macOS, nebo že Cmdr zatím nedostal potřebná oprávnění.} windows {Systém Windows zablokoval Cmdru přístup ke složce `{path}`. Obvykle to znamená, že je složka chráněná systémem Windows, nebo že tvůj účet nemá oprávnění ji otevřít.} other {Cmdru nebylo povoleno přistoupit ke složce `{path}`. Obvykle to znamená, že to oprávnění složky nedovolují, nebo že ji chrání bezpečnostní zásady (třeba SELinux nebo AppArmor).}}",
   "@errors.listing.notPermitted.explanation": {
     "sourceHash": "e28dd0e"
   },
-  "errors.listing.notPermitted.suggestion": "Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Pokud jde o složku chráněnou systémem, možná budeš muset Cmdru udělit **{full_disk_access}** v sekci {privacy_and_security}\n- V Terminálu spusť `ls -la` pro tuto cestu a zkontroluj vlastníka a oprávnění",
+  "errors.listing.notPermitted.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Pokud jde o složku chráněnou systémem, možná budeš muset Cmdru udělit **{full_disk_access}** v sekci {privacy_and_security}\n- V Terminálu spusť `ls -la` pro tuto cestu a zkontroluj vlastníka a oprávnění} windows {Co můžeš zkusit:\n- Zkontroluj oprávnění složky v Průzkumníku souborů: klikni na ni pravým tlačítkem, vyber **Vlastnosti** a podívej se na kartu **Zabezpečení**\n- Pokud jde o systémovou složku, systém Windows k ní možná záměrně nepouští\n- V PowerShellu spusť `icacls \"<folder-path>\"` a uvidíš, kdo má přístup} other {Co můžeš zkusit:\n- Zkontroluj oprávnění složky ve správci souborů: otevři její vlastnosti a podívej se do části **Oprávnění**\n- Pokud jde o systémovou složku, mohou být potřeba práva správce\n- V terminálu spusť `ls -la` pro tuto cestu a zkontroluj vlastníka a oprávnění}}",
   "@errors.listing.notPermitted.suggestion": {
     "sourceHash": "2926956"
   },
@@ -175,7 +175,7 @@
   "@errors.listing.pathNotFoundErrno.explanation": {
     "sourceHash": "bfb9636"
   },
-  "errors.listing.pathNotFoundErrno.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V Terminálu spusť `ls -la` v nadřazené složce a uvidíš, co v ní je",
+  "errors.listing.pathNotFoundErrno.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V Terminálu spusť `ls -la` v nadřazené složce a uvidíš, co v ní je} windows {Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V PowerShellu spusť v nadřazené složce `dir` a uvidíš, co v ní je} other {Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V terminálu spusť `ls -la` v nadřazené složce a uvidíš, co v ní je}}",
   "@errors.listing.pathNotFoundErrno.suggestion": {
     "sourceHash": "8a51477"
   },
@@ -183,11 +183,11 @@
   "@errors.listing.noPermissionErrno.title": {
     "sourceHash": "201c89b"
   },
-  "errors.listing.noPermissionErrno.explanation": "Cmdr nemá oprávnění k přístupu ke složce `{path}`. macOS určuje, které aplikace mají přístup ke kterým složkám, a Cmdr k této složce zatím přístup nedostal.",
+  "errors.listing.noPermissionErrno.explanation": "{platform, select, macos {Cmdr nemá oprávnění k přístupu ke složce `{path}`. macOS určuje, které aplikace mají přístup ke kterým složkám, a Cmdr k této složce zatím přístup nedostal.} windows {Cmdr nemá oprávnění k přístupu ke složce `{path}`. Tvůj účet ve Windows nemá povoleno tuto složku otevřít.} other {Cmdr nemá oprávnění k přístupu ke složce `{path}`. Tvůj uživatelský účet nemá povoleno tuto složku otevřít.}}",
   "@errors.listing.noPermissionErrno.explanation": {
     "sourceHash": "3871273"
   },
-  "errors.listing.noPermissionErrno.suggestion": "Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Zkontroluj oprávnění složky ve Finderu: klikni na ni pravým tlačítkem, vyber Informace a podívej se do sekce Sdílení a oprávnění\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš aktuální oprávnění",
+  "errors.listing.noPermissionErrno.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Zkontroluj oprávnění složky ve Finderu: klikni na ni pravým tlačítkem, vyber Informace a podívej se do sekce Sdílení a oprávnění\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš aktuální oprávnění} windows {Co můžeš zkusit:\n- Zkontroluj oprávnění složky v Průzkumníku souborů: klikni na ni pravým tlačítkem, vyber **Vlastnosti** a podívej se na kartu **Zabezpečení**\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V PowerShellu spusť `icacls \"<folder-path>\"` a uvidíš aktuální oprávnění} other {Co můžeš zkusit:\n- Zkontroluj oprávnění složky ve správci souborů: otevři její vlastnosti a podívej se do části **Oprávnění**\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V terminálu spusť `ls -la` pro tuto cestu a uvidíš aktuální oprávnění}}",
   "@errors.listing.noPermissionErrno.suggestion": {
     "sourceHash": "4b513ef"
   },
@@ -247,7 +247,7 @@
   "@errors.listing.diskFullErrno.explanation": {
     "sourceHash": "3915993"
   },
-  "errors.listing.diskFullErrno.suggestion": "Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš (klikni pravým tlačítkem na ikonu koše v Docku)\n- V Terminálu spusť `df -h` a uvidíš, kolik místa zbývá na jednotlivých svazcích\n- Zkontroluj **{system_settings} > Obecné > Úložiště**, kde najdeš přehled, co zabírá místo",
+  "errors.listing.diskFullErrno.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš (klikni pravým tlačítkem na ikonu koše v Docku)\n- V Terminálu spusť `df -h` a uvidíš, kolik místa zbývá na jednotlivých svazcích\n- Zkontroluj **{system_settings} > Obecné > Úložiště**, kde najdeš přehled, co zabírá místo} windows {Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš (klikni na něj na ploše pravým tlačítkem a vyber **Vysypat koš**)\n- V **Nastavení > Systém > Úložiště** najdeš přehled, co zabírá místo} other {Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš ve správci souborů\n- V terminálu spusť `df -h` a uvidíš, kolik místa zbývá na jednotlivých svazcích}}",
   "@errors.listing.diskFullErrno.suggestion": {
     "sourceHash": "f2eb27b"
   },
@@ -271,7 +271,7 @@
   "@errors.listing.notSupportedErrno.explanation": {
     "sourceHash": "a0ca28f"
   },
-  "errors.listing.notSupportedErrno.suggestion": "Zkus to jinak, nebo pro tuto operaci použij Finder. Pokud pracuješ s externím diskem, může být naformátovaný souborovým systémem s omezeními (třeba FAT32 neumí uložit soubory o velikosti 4 GiB a víc).",
+  "errors.listing.notSupportedErrno.suggestion": "{platform, select, macos {Zkus to jinak, nebo pro tuto operaci použij Finder. Pokud pracuješ s externím diskem, může být naformátovaný souborovým systémem s omezeními (třeba FAT32 neumí uložit soubory o velikosti 4 GiB a víc).} windows {Zkus to jinak, nebo pro tuto operaci použij Průzkumník souborů. Pokud pracuješ s externím diskem, může být naformátovaný souborovým systémem s omezeními (třeba FAT32 neumí uložit soubory o velikosti 4 GiB a víc).} other {Zkus to jinak, nebo pro tuto operaci použij správce souborů. Pokud pracuješ s externím diskem, může být naformátovaný souborovým systémem s omezeními (třeba FAT32 neumí uložit soubory o velikosti 4 GiB a víc).}}",
   "@errors.listing.notSupportedErrno.suggestion": {
     "sourceHash": "8fea918"
   },
@@ -283,7 +283,7 @@
   "@errors.listing.networkUnreachable.explanation": {
     "sourceHash": "d3c1975"
   },
-  "errors.listing.networkUnreachable.suggestion": "Co můžeš zkusit:\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- Ověř, že jsi ve správné síti (třeba ve firemní Wi-Fi nebo VPN)\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Až se připojíš, přejdi sem znovu",
+  "errors.listing.networkUnreachable.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- Ověř, že jsi ve správné síti (třeba ve firemní Wi-Fi nebo VPN)\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Až se připojíš, přejdi sem znovu} windows {Co můžeš zkusit:\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- Ověř, že jsi ve správné síti (třeba ve firemní Wi-Fi nebo VPN)\n- V PowerShellu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Až se připojíš, přejdi sem znovu} other {Co můžeš zkusit:\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- Ověř, že jsi ve správné síti (třeba ve firemní Wi-Fi nebo VPN)\n- V terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Až se připojíš, přejdi sem znovu}}",
   "@errors.listing.networkUnreachable.suggestion": {
     "sourceHash": "7feb3cb"
   },
@@ -291,11 +291,11 @@
   "@errors.listing.connectionRefused.title": {
     "sourceHash": "1a28032"
   },
-  "errors.listing.connectionRefused.explanation": "Server připojení aktivně odmítl. Obvykle to znamená, že serverový software (třeba služba SMB nebo NFS) neběží, nebo je nastavený tak, aby odmítal připojení z tohoto Macu.",
+  "errors.listing.connectionRefused.explanation": "{platform, select, macos {Server připojení aktivně odmítl. Obvykle to znamená, že serverový software (třeba služba SMB nebo NFS) neběží, nebo je nastavený tak, aby odmítal připojení z tohoto Macu.} windows {Server připojení aktivně odmítl. Obvykle to znamená, že serverový software (třeba služba SMB nebo NFS) neběží, nebo je nastavený tak, aby odmítal připojení z tohoto počítače.} other {Server připojení aktivně odmítl. Obvykle to znamená, že serverový software (třeba služba SMB nebo NFS) neběží, nebo je nastavený tak, aby odmítal připojení z tohoto počítače.}}",
   "@errors.listing.connectionRefused.explanation": {
     "sourceHash": "88e1ac7"
   },
-  "errors.listing.connectionRefused.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že server běží a jeho služba sdílení souborů je aktivní\n- Ověř, že adresa serveru a port jsou správné\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server vůbec dostupný\n- Zkus sem přejít znovu",
+  "errors.listing.connectionRefused.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že server běží a jeho služba sdílení souborů je aktivní\n- Ověř, že adresa serveru a port jsou správné\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server vůbec dostupný\n- Zkus sem přejít znovu} windows {Co můžeš zkusit:\n- Zkontroluj, že server běží a jeho služba sdílení souborů je aktivní\n- Ověř, že adresa serveru a port jsou správné\n- V PowerShellu zkus `ping <hostname>` a ověř, jestli je server vůbec dostupný\n- Zkus sem přejít znovu} other {Co můžeš zkusit:\n- Zkontroluj, že server běží a jeho služba sdílení souborů je aktivní\n- Ověř, že adresa serveru a port jsou správné\n- V terminálu zkus `ping <hostname>` a ověř, jestli je server vůbec dostupný\n- Zkus sem přejít znovu}}",
   "@errors.listing.connectionRefused.suggestion": {
     "sourceHash": "17decc3"
   },
@@ -307,7 +307,7 @@
   "@errors.listing.symlinkLoopErrno.explanation": {
     "sourceHash": "4157be6"
   },
-  "errors.listing.symlinkLoopErrno.suggestion": "Co můžeš zkusit:\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš, kam symbolické odkazy vedou\n- Najdi a oprav odkaz, který smyčku vytváří\n- Pokud nevíš, který odkaz za problémem stojí, projdi je jeden po druhém příkazem `readlink <path>`",
+  "errors.listing.symlinkLoopErrno.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš, kam symbolické odkazy vedou\n- Najdi a oprav odkaz, který smyčku vytváří\n- Pokud nevíš, který odkaz za problémem stojí, projdi je jeden po druhém příkazem `readlink <path>`} windows {Co můžeš zkusit:\n- V PowerShellu spusť v této složce `Get-ChildItem -Force | Select-Object Name, LinkType, Target` a uvidíš, kam odkazy vedou\n- Najdi a oprav odkaz, který smyčku vytváří\n- Pokud nevíš, který odkaz za problémem stojí, projdi je jeden po druhém} other {Co můžeš zkusit:\n- V terminálu spusť `ls -la` pro tuto cestu a uvidíš, kam symbolické odkazy vedou\n- Najdi a oprav odkaz, který smyčku vytváří\n- Pokud nevíš, který odkaz za problémem stojí, projdi je jeden po druhém příkazem `readlink <path>`}}",
   "@errors.listing.symlinkLoopErrno.suggestion": {
     "sourceHash": "eed9a5a"
   },
@@ -315,7 +315,7 @@
   "@errors.listing.nameTooLongErrno.title": {
     "sourceHash": "de4bc1d"
   },
-  "errors.listing.nameTooLongErrno.explanation": "Název souboru nebo složky překračuje limit systému (na většině svazků Macu je to 255 znaků). Může se to stát i tehdy, když celá cesta (všechny složky dohromady) překročí maximální délku cesty v systému.",
+  "errors.listing.nameTooLongErrno.explanation": "{platform, select, macos {Název souboru nebo složky překračuje limit systému (na většině svazků Macu je to 255 znaků). Může se to stát i tehdy, když celá cesta (všechny složky dohromady) překročí maximální délku cesty v systému.} windows {Název souboru nebo složky překračuje limit systému (na NTFS je to 255 znaků pro jeden název). Může se to stát i tehdy, když celá cesta (všechny složky dohromady) překročí maximální délku cesty v systému.} other {Název souboru nebo složky překračuje limit systému (na většině souborových systémů Linuxu je to 255 bajtů). Může se to stát i tehdy, když celá cesta (všechny složky dohromady) překročí maximální délku cesty v systému.}}",
   "@errors.listing.nameTooLongErrno.explanation": {
     "sourceHash": "8b9a6ff"
   },
@@ -331,7 +331,7 @@
   "@errors.listing.hostUnreachable.explanation": {
     "sourceHash": "184b0fc"
   },
-  "errors.listing.hostUnreachable.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a ve stejné síti\n- Pokud se k němu dostaneš jen přes VPN, ověř, že je VPN připojená\n- V Terminálu zkus `ping <hostname>` a otestuj připojení\n- Až bude hostitel dostupný, přejdi sem znovu",
+  "errors.listing.hostUnreachable.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a ve stejné síti\n- Pokud se k němu dostaneš jen přes VPN, ověř, že je VPN připojená\n- V Terminálu zkus `ping <hostname>` a otestuj připojení\n- Až bude hostitel dostupný, přejdi sem znovu} windows {Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a ve stejné síti\n- Pokud se k němu dostaneš jen přes VPN, ověř, že je VPN připojená\n- V PowerShellu zkus `ping <hostname>` a otestuj připojení\n- Až bude hostitel dostupný, přejdi sem znovu} other {Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a ve stejné síti\n- Pokud se k němu dostaneš jen přes VPN, ověř, že je VPN připojená\n- V terminálu zkus `ping <hostname>` a otestuj připojení\n- Až bude hostitel dostupný, přejdi sem znovu}}",
   "@errors.listing.hostUnreachable.suggestion": {
     "sourceHash": "c222f76"
   },
@@ -355,7 +355,7 @@
   "@errors.listing.quotaExceeded.explanation": {
     "sourceHash": "b9b0b0e"
   },
-  "errors.listing.quotaExceeded.suggestion": "Co můžeš zkusit:\n- Uvolni místo odstraněním souborů, které už na tomto svazku nepotřebuješ\n- Požádej správce systému o navýšení kvóty\n- V Terminálu spusť `quota` a uvidíš své aktuální využití a limit",
+  "errors.listing.quotaExceeded.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Uvolni místo odstraněním souborů, které už na tomto svazku nepotřebuješ\n- Požádej správce systému o navýšení kvóty\n- V Terminálu spusť `quota` a uvidíš své aktuální využití a limit} windows {Co můžeš zkusit:\n- Uvolni místo odstraněním souborů, které už na tomto svazku nepotřebuješ\n- Požádej správce systému o navýšení kvóty} other {Co můžeš zkusit:\n- Uvolni místo odstraněním souborů, které už na tomto svazku nepotřebuješ\n- Požádej správce systému o navýšení kvóty\n- V terminálu spusť `quota` a uvidíš své aktuální využití a limit}}",
   "@errors.listing.quotaExceeded.suggestion": {
     "sourceHash": "1b5f0df"
   },
@@ -379,7 +379,7 @@
   "@errors.listing.authRequiredEneedauth.explanation": {
     "sourceHash": "b4e86e5"
   },
-  "errors.listing.authRequiredEneedauth.suggestion": "Co můžeš zkusit:\n- Ve Finderu svazek odpoj a znovu připoj\n- Až se zobrazí výzva, zadej uživatelské jméno a heslo\n- Pokud nevíš, jaké přihlašovací údaje použít, obrať se na správce serveru",
+  "errors.listing.authRequiredEneedauth.suggestion": "{platform, select, windows {Co můžeš zkusit:\n- V Průzkumníku souborů síťový disk odpoj a znovu ho připoj\n- Až se zobrazí výzva, zadej uživatelské jméno a heslo\n- Pokud nevíš, jaké přihlašovací údaje použít, obrať se na správce serveru} other {Co můžeš zkusit:\n- Ve Finderu svazek odpoj a znovu připoj\n- Až se zobrazí výzva, zadej uživatelské jméno a heslo\n- Pokud nevíš, jaké přihlašovací údaje použít, obrať se na správce serveru}}",
   "@errors.listing.authRequiredEneedauth.suggestion": {
     "sourceHash": "a90b520"
   },
@@ -403,7 +403,7 @@
   "@errors.listing.attributeNotFound.explanation": {
     "sourceHash": "ee39dd8"
   },
-  "errors.listing.attributeNotFound.suggestion": "Tento souborový systém možná nepodporuje metadata, která Cmdr potřebuje. Zkus operaci provést na jiném svazku, nebo nejdřív zkopíruj soubor na interní disk tvého Macu.",
+  "errors.listing.attributeNotFound.suggestion": "{platform, select, macos {Tento souborový systém možná nepodporuje metadata, která Cmdr potřebuje. Zkus operaci provést na jiném svazku, nebo nejdřív zkopíruj soubor na interní disk tvého Macu.} windows {Tento souborový systém možná nepodporuje metadata, která Cmdr potřebuje. Zkus operaci provést na jiném svazku, nebo nejdřív zkopíruj soubor na interní disk tohoto počítače.} other {Tento souborový systém možná nepodporuje metadata, která Cmdr potřebuje. Zkus operaci provést na jiném svazku, nebo nejdřív zkopíruj soubor na interní disk tohoto počítače.}}",
   "@errors.listing.attributeNotFound.suggestion": {
     "sourceHash": "463ee44"
   },
@@ -415,7 +415,7 @@
   "@errors.listing.diskReadProblem.explanation": {
     "sourceHash": "9e9cd43"
   },
-  "errors.listing.diskReadProblem.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád správně připojené\n- Otevři aplikaci **Disková utilita** (vyhledej ji ve Spotlightu) a spusť pro tento svazek nástroj **Záchrana**\n- Pokud se to opakuje, co nejdřív si zazálohuj data. Na disku se možná objevují vadné sektory, nebo se začíná opotřebovávat.",
+  "errors.listing.diskReadProblem.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád správně připojené\n- Otevři aplikaci **Disková utilita** (vyhledej ji ve Spotlightu) a spusť pro tento svazek nástroj **Záchrana**\n- Pokud se to opakuje, co nejdřív si zazálohuj data. Na disku se možná objevují vadné sektory, nebo se začíná opotřebovávat.} windows {Co můžeš zkusit:\n- Zkontroluj, že je jednotka nebo zařízení pořád správně připojené\n- V Průzkumníku souborů klikni na jednotku pravým tlačítkem, vyber **Vlastnosti** a potom **Nástroje > Zkontrolovat**, aby se jednotka zkontrolovala\n- Pokud se to opakuje, co nejdřív si zazálohuj data. Na jednotce se možná objevují vadné sektory, nebo se začíná opotřebovávat.} other {Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád správně připojené\n- Zkontroluj souborový systém diskovým nástrojem svého desktopového prostředí (třeba Disky GNOME)\n- Pokud se to opakuje, co nejdřív si zazálohuj data. Na disku se možná objevují vadné sektory, nebo se začíná opotřebovávat.}}",
   "@errors.listing.diskReadProblem.suggestion": {
     "sourceHash": "614a5fe"
   },
@@ -427,7 +427,7 @@
   "@errors.listing.unexpectedSystemResponse.explanation": {
     "sourceHash": "a834896"
   },
-  "errors.listing.unexpectedSystemResponse.suggestion": "Co můžeš zkusit:\n- Zkus sem přejít znovu\n- Pokud se to opakuje, otevři aplikaci **Disková utilita** (vyhledej ji ve Spotlightu) a spusť pro tento svazek nástroj **Záchrana**, který zkontroluje problémy souborového systému",
+  "errors.listing.unexpectedSystemResponse.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkus sem přejít znovu\n- Pokud se to opakuje, otevři aplikaci **Disková utilita** (vyhledej ji ve Spotlightu) a spusť pro tento svazek nástroj **Záchrana**, který zkontroluje problémy souborového systému} windows {Co můžeš zkusit:\n- Zkus sem přejít znovu\n- Pokud se to opakuje, klikni v Průzkumníku souborů na jednotku pravým tlačítkem, vyber **Vlastnosti** a potom **Nástroje > Zkontrolovat**, aby se zkontrolovaly problémy souborového systému} other {Co můžeš zkusit:\n- Zkus sem přejít znovu\n- Pokud se to opakuje, zkontroluj souborový systém diskovým nástrojem svého desktopového prostředí (třeba Disky GNOME)}}",
   "@errors.listing.unexpectedSystemResponse.suggestion": {
     "sourceHash": "f63d225"
   },
@@ -451,7 +451,7 @@
   "@errors.listing.couldntReadUnknown.explanation": {
     "sourceHash": "80b9ff5"
   },
-  "errors.listing.couldntReadUnknown.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád připojené\n- Zkus sem přejít znovu\n- Pokud se to opakuje, otevři aplikaci **Disková utilita** a spusť pro tento svazek nástroj **Záchrana**",
+  "errors.listing.couldntReadUnknown.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád připojené\n- Zkus sem přejít znovu\n- Pokud se to opakuje, otevři aplikaci **Disková utilita** a spusť pro tento svazek nástroj **Záchrana**} windows {Co můžeš zkusit:\n- Zkontroluj, že je jednotka nebo zařízení pořád připojené\n- Zkus sem přejít znovu\n- Pokud se to opakuje, klikni v Průzkumníku souborů na jednotku pravým tlačítkem, vyber **Vlastnosti** a potom **Nástroje > Zkontrolovat**} other {Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád připojené\n- Zkus sem přejít znovu\n- Pokud se to opakuje, zkontroluj souborový systém diskovým nástrojem svého desktopového prostředí}}",
   "@errors.listing.couldntReadUnknown.suggestion": {
     "sourceHash": "5155626"
   },
@@ -463,7 +463,7 @@
   "@errors.listing.notFound.explanation": {
     "sourceHash": "bfb9636"
   },
-  "errors.listing.notFound.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V Terminálu spusť `ls -la` v nadřazené složce a uvidíš, co v ní je",
+  "errors.listing.notFound.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V Terminálu spusť `ls -la` v nadřazené složce a uvidíš, co v ní je} windows {Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V PowerShellu spusť v nadřazené složce `dir` a uvidíš, co v ní je} other {Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V terminálu spusť `ls -la` v nadřazené složce a uvidíš, co v ní je}}",
   "@errors.listing.notFound.suggestion": {
     "sourceHash": "8a51477"
   },
@@ -483,11 +483,11 @@
   "@errors.listing.permissionDenied.title": {
     "sourceHash": "201c89b"
   },
-  "errors.listing.permissionDenied.explanation": "Cmdr nemá oprávnění k přístupu ke složce `{path}`. macOS určuje, které aplikace mají přístup ke kterým složkám, a Cmdr k této složce zatím přístup nedostal.",
+  "errors.listing.permissionDenied.explanation": "{platform, select, macos {Cmdr nemá oprávnění k přístupu ke složce `{path}`. macOS určuje, které aplikace mají přístup ke kterým složkám, a Cmdr k této složce zatím přístup nedostal.} windows {Cmdr nemá oprávnění k přístupu ke složce `{path}`. Tvůj účet ve Windows nemá povoleno tuto složku otevřít.} other {Cmdr nemá oprávnění k přístupu ke složce `{path}`. Tvůj uživatelský účet nemá povoleno tuto složku otevřít.}}",
   "@errors.listing.permissionDenied.explanation": {
     "sourceHash": "3871273"
   },
-  "errors.listing.permissionDenied.suggestion": "Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Zkontroluj oprávnění složky ve Finderu: klikni na složku pravým tlačítkem, vyber Informace a podívej se do sekce Sdílení a oprávnění\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš aktuální oprávnění",
+  "errors.listing.permissionDenied.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Zkontroluj oprávnění složky ve Finderu: klikni na složku pravým tlačítkem, vyber Informace a podívej se do sekce Sdílení a oprávnění\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš aktuální oprávnění} windows {Co můžeš zkusit:\n- Zkontroluj oprávnění složky v Průzkumníku souborů: klikni na složku pravým tlačítkem, vyber **Vlastnosti** a podívej se na kartu **Zabezpečení**\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V PowerShellu spusť `icacls \"<folder-path>\"` a uvidíš aktuální oprávnění} other {Co můžeš zkusit:\n- Zkontroluj oprávnění složky ve správci souborů: otevři její vlastnosti a podívej se do části **Oprávnění**\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V terminálu spusť `ls -la` pro tuto cestu a uvidíš aktuální oprávnění}}",
   "@errors.listing.permissionDenied.suggestion": {
     "sourceHash": "3450aff"
   },
@@ -507,11 +507,11 @@
   "@errors.listing.remotePermissionDenied.title": {
     "sourceHash": "f9cb7bd"
   },
-  "errors.listing.remotePermissionDenied.explanation": "Složka `{path}` je na síťové sdílené složce a účet použitý k připojení nemá oprávnění ji otevřít. Server požadavek odmítne dřív, než se do toho zapojí macOS, takže nejde o nastavení soukromí na tvém Macu.",
+  "errors.listing.remotePermissionDenied.explanation": "{platform, select, macos {Složka `{path}` je na síťové sdílené složce a účet použitý k připojení nemá oprávnění ji otevřít. Server požadavek odmítne dřív, než se do toho zapojí macOS, takže nejde o nastavení soukromí na tvém Macu.} windows {Složka `{path}` je na síťové sdílené složce a účet použitý k připojení nemá oprávnění ji otevřít. Server požadavek odmítne, takže to nezměníš ničím na tvém počítači.} other {Složka `{path}` je na síťové sdílené složce a účet použitý k připojení nemá oprávnění ji otevřít. Server požadavek odmítne, takže to nezměníš ničím na tvém počítači.}}",
   "@errors.listing.remotePermissionDenied.explanation": {
     "sourceHash": "d8463b0"
   },
-  "errors.listing.remotePermissionDenied.suggestion": "Co můžeš zkusit:\n- Zkontroluj oprávnění složky na serveru a to, jakým účtem je sdílená složka připojená\n- Některé složky patří vlastnímu systémovému účtu serveru (třeba `lost+found` na sdílené složce s Linuxem) a pro všechny ostatní zůstávají zavřené\n- Pokud se chceš přihlásit jako někdo jiný, sdílenou složku vysuň a připoj ji znovu s přihlašovacími údaji toho uživatele",
+  "errors.listing.remotePermissionDenied.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj oprávnění složky na serveru a to, jakým účtem je sdílená složka připojená\n- Některé složky patří vlastnímu systémovému účtu serveru (třeba `lost+found` na sdílené složce s Linuxem) a pro všechny ostatní zůstávají zavřené\n- Pokud se chceš přihlásit jako někdo jiný, sdílenou složku vysuň a připoj ji znovu s přihlašovacími údaji toho uživatele} windows {Co můžeš zkusit:\n- Zkontroluj oprávnění složky na serveru a to, jakým účtem je sdílená složka připojená\n- Některé složky patří vlastnímu systémovému účtu serveru (třeba `lost+found` na sdílené složce s Linuxem) a pro všechny ostatní zůstávají zavřené\n- Pokud se chceš přihlásit jako někdo jiný, sdílenou složku odpoj a připoj ji znovu s přihlašovacími údaji toho uživatele} other {Co můžeš zkusit:\n- Zkontroluj oprávnění složky na serveru a to, jakým účtem je sdílená složka připojená\n- Některé složky patří vlastnímu systémovému účtu serveru (třeba `lost+found` na sdílené složce s Linuxem) a pro všechny ostatní zůstávají zavřené\n- Pokud se chceš přihlásit jako někdo jiný, sdílenou složku odpoj a připoj ji znovu s přihlašovacími údaji toho uživatele}}",
   "@errors.listing.remotePermissionDenied.suggestion": {
     "sourceHash": "3e6497d"
   },
@@ -531,7 +531,7 @@
   "@errors.listing.serverRefused.title": {
     "sourceHash": "f9cb7bd"
   },
-  "errors.listing.serverRefused.explanation": "Tato složka je na serveru a účet použitý pro připojení nemá oprávnění ji otevřít. Rozhoduje o tom server, takže to žádné nastavení na tomto počítači nezmění.",
+  "errors.listing.serverRefused.explanation": "{platform, select, windows {Tato složka je na serveru a účet použitý pro připojení nemá oprávnění ji otevřít. Rozhoduje o tom server, takže to žádné nastavení na tomto počítači nezmění.} other {Tato složka je na serveru a účet použitý pro připojení nemá oprávnění ji otevřít. Rozhoduje o tom server, takže to žádné nastavení na tomto počítači nezmění.}}",
   "@errors.listing.serverRefused.explanation": {
     "sourceHash": "bba853c"
   },
@@ -631,7 +631,7 @@
   "@errors.listing.storageFull.explanation": {
     "sourceHash": "3915993"
   },
-  "errors.listing.storageFull.suggestion": "Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš (klikni pravým tlačítkem na ikonu koše v Docku)\n- V Terminálu spusť `df -h` a uvidíš, kolik místa zbývá na jednotlivých svazcích",
+  "errors.listing.storageFull.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš (klikni pravým tlačítkem na ikonu koše v Docku)\n- V Terminálu spusť `df -h` a uvidíš, kolik místa zbývá na jednotlivých svazcích} windows {Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš (klikni na něj na ploše pravým tlačítkem a vyber **Vysypat koš**)\n- V **Nastavení > Systém > Úložiště** zjistíš, kolik místa zbývá} other {Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš ve správci souborů\n- V terminálu spusť `df -h` a uvidíš, kolik místa zbývá na jednotlivých svazcích}}",
   "@errors.listing.storageFull.suggestion": {
     "sourceHash": "101099b"
   },
@@ -643,7 +643,7 @@
   "@errors.listing.connectionTimedOut.explanation": {
     "sourceHash": "15d3054"
   },
-  "errors.listing.connectionTimedOut.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus to znovu",
+  "errors.listing.connectionTimedOut.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus to znovu} windows {Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V PowerShellu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus to znovu} other {Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus to znovu}}",
   "@errors.listing.connectionTimedOut.suggestion": {
     "sourceHash": "f474938"
   },
@@ -655,7 +655,7 @@
   "@errors.listing.notSupported.explanation": {
     "sourceHash": "d074574"
   },
-  "errors.listing.notSupported.suggestion": "Zkus to jinak, nebo pro tuto operaci použij Finder.",
+  "errors.listing.notSupported.suggestion": "{platform, select, macos {Zkus to jinak, nebo pro tuto operaci použij Finder.} windows {Zkus to jinak, nebo pro tuto operaci použij Průzkumník souborů.} other {Zkus to jinak, nebo pro tuto operaci použij správce souborů.}}",
   "@errors.listing.notSupported.suggestion": {
     "sourceHash": "d4e3965"
   },
@@ -727,7 +727,7 @@
   "@errors.listing.ioSerious.explanation": {
     "sourceHash": "6c3b625"
   },
-  "errors.listing.ioSerious.suggestion": "Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád připojené\n- Zkus to znovu\n- Pokud se to opakuje, zkus pro tento svazek spustit **Disková utilita > Záchrana**",
+  "errors.listing.ioSerious.suggestion": "{platform, select, macos {Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád připojené\n- Zkus to znovu\n- Pokud se to opakuje, zkus pro tento svazek spustit **Disková utilita > Záchrana**} windows {Co můžeš zkusit:\n- Zkontroluj, že je jednotka nebo zařízení pořád připojené\n- Zkus to znovu\n- Pokud se to opakuje, klikni v Průzkumníku souborů na jednotku pravým tlačítkem, vyber **Vlastnosti** a potom **Nástroje > Zkontrolovat**} other {Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád připojené\n- Zkus to znovu\n- Pokud se to opakuje, zkontroluj souborový systém diskovým nástrojem svého desktopového prostředí}}",
   "@errors.listing.ioSerious.suggestion": {
     "sourceHash": "6e83ebb"
   },
@@ -847,7 +847,7 @@
   "@errors.git.permissionDenied.message": {
     "sourceHash": "53012e9"
   },
-  "errors.git.permissionDenied.suggestion": "Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup ke složce.",
+  "errors.git.permissionDenied.suggestion": "{platform, select, macos {Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup ke složce.} windows {Zkontroluj, že tvůj účet může číst složku `.git` tohoto repozitáře: v Průzkumníku souborů na ni klikni pravým tlačítkem, vyber **Vlastnosti** a podívej se na kartu **Zabezpečení**.} other {Zkontroluj, že tvůj účet může číst složku `.git` tohoto repozitáře. V terminálu příkaz `ls -la .git` zobrazí jejího vlastníka a režim.}}",
   "@errors.git.permissionDenied.suggestion": {
     "sourceHash": "7396b5a"
   },
@@ -907,7 +907,7 @@
   "@errors.git.gitDirPermissionDenied.message": {
     "sourceHash": "2db5cf0"
   },
-  "errors.git.gitDirPermissionDenied.suggestion": "Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup. V Terminálu příkaz `ls -la .git` zobrazí aktuálního vlastníka a režim.",
+  "errors.git.gitDirPermissionDenied.suggestion": "{platform, select, macos {Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup. V Terminálu příkaz `ls -la .git` zobrazí aktuálního vlastníka a režim.} windows {Zkontroluj, že tvůj účet může tuto složku číst: v Průzkumníku souborů klikni pravým tlačítkem na složku `.git`, vyber **Vlastnosti** a podívej se na kartu **Zabezpečení**. V PowerShellu příkaz `icacls .git` zobrazí, kdo má přístup.} other {Zkontroluj, že tvůj účet může číst složku `.git`. V terminálu příkaz `ls -la .git` zobrazí aktuálního vlastníka a režim.}}",
   "@errors.git.gitDirPermissionDenied.suggestion": {
     "sourceHash": "b091738"
   },
@@ -1157,7 +1157,7 @@
   "@errors.provider.appBased.needsAction": {
     "sourceHash": "f69fe61"
   },
-  "errors.provider.appBased.serious": "Tuto složku spravuje **{name}**. Co můžeš zkusit:\n- Ukonči aplikaci {app} a znovu ji otevři\n- V aplikaci {app} se odhlas a znovu se přihlas\n- Na stránce se stavem služby {name} zkontroluj, jestli nehlásí výpadek",
+  "errors.provider.appBased.serious": "{platform, select, windows {Tuto složku spravuje **{name}**. Co můžeš zkusit:\n- Zavři aplikaci {app} a znovu ji otevři\n- V aplikaci {app} se odhlas a znovu se přihlas\n- Na stránce se stavem služby {name} zkontroluj, jestli nehlásí výpadek} other {Tuto složku spravuje **{name}**. Co můžeš zkusit:\n- Ukonči aplikaci {app} a znovu ji otevři\n- V aplikaci {app} se odhlas a znovu se přihlas\n- Na stránce se stavem služby {name} zkontroluj, jestli nehlásí výpadek}}",
   "@errors.provider.appBased.serious": {
     "sourceHash": "5a4e14e"
   },
@@ -1177,7 +1177,7 @@
   "@errors.write.sourceNotFound.message.delete": {
     "sourceHash": "cb0ab8f"
   },
-  "errors.write.sourceNotFound.message.trash": "Soubor nebo složka, kterou se pokoušíš přesunout do koše, už neexistuje.",
+  "errors.write.sourceNotFound.message.trash": "{platform, select, windows {Soubor nebo složka, kterou se pokoušíš přesunout do koše, už neexistuje.} other {Soubor nebo složka, kterou se pokoušíš přesunout do koše, už neexistuje.}}",
   "@errors.write.sourceNotFound.message.trash": {
     "sourceHash": "dbc0bbe"
   },
@@ -1301,7 +1301,7 @@
   "@errors.write.cancelled.title.delete": {
     "sourceHash": "546aac1"
   },
-  "errors.write.cancelled.title.trash": "Přesun do koše zrušen",
+  "errors.write.cancelled.title.trash": "{platform, select, windows {Přesun do koše zrušen} other {Přesun do koše zrušen}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "52a8954"
   },
@@ -1317,7 +1317,7 @@
   "@errors.write.cancelled.message.delete": {
     "sourceHash": "8e573dc"
   },
-  "errors.write.cancelled.message.trash": "Operace přesunu do koše byla zrušena.",
+  "errors.write.cancelled.message.trash": "{platform, select, windows {Operace přesunu do koše byla zrušena.} other {Operace přesunu do koše byla zrušena.}}",
   "@errors.write.cancelled.message.trash": {
     "sourceHash": "9585f1b"
   },
@@ -1341,7 +1341,7 @@
   "@errors.write.deviceDisconnected.message.delete": {
     "sourceHash": "195562e"
   },
-  "errors.write.deviceDisconnected.message.trash": "Zařízení bylo odpojeno během přesunu do koše.",
+  "errors.write.deviceDisconnected.message.trash": "{platform, select, windows {Zařízení bylo odpojeno během přesunu do koše.} other {Zařízení bylo odpojeno během přesunu do koše.}}",
   "@errors.write.deviceDisconnected.message.trash": {
     "sourceHash": "9d5a47a"
   },
@@ -1381,11 +1381,11 @@
   "@errors.write.moveNotConfirmed.suggestion": {
     "sourceHash": "4d7fedc"
   },
-  "errors.write.trashNotSupported.title": "Koš není podporovaný",
+  "errors.write.trashNotSupported.title": "{platform, select, windows {Koš není podporovaný} other {Koš není podporovaný}}",
   "@errors.write.trashNotSupported.title": {
     "sourceHash": "af90a02"
   },
-  "errors.write.trashNotSupported.message": "Tento svazek nepodporuje koš.",
+  "errors.write.trashNotSupported.message": "{platform, select, windows {Tento svazek nemá koš.} other {Tento svazek nepodporuje koš.}}",
   "@errors.write.trashNotSupported.message": {
     "sourceHash": "911688a"
   },
@@ -1509,7 +1509,7 @@
   "@errors.write.readError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.readError.title.trash": "Přesun do koše se nepodařil",
+  "errors.write.readError.title.trash": "{platform, select, windows {Přesun do koše se nepodařil} other {Přesun do koše se nepodařil}}",
   "@errors.write.readError.title.trash": {
     "sourceHash": "44e3a2e"
   },
@@ -1533,7 +1533,7 @@
   "@errors.write.writeError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.writeError.title.trash": "Přesun do koše se nepodařil",
+  "errors.write.writeError.title.trash": "{platform, select, windows {Přesun do koše se nepodařil} other {Přesun do koše se nepodařil}}",
   "@errors.write.writeError.title.trash": {
     "sourceHash": "44e3a2e"
   },
@@ -1641,11 +1641,11 @@
   "@errors.write.invalidName.suggestion": {
     "sourceHash": "77cff09"
   },
-  "errors.write.trashRefused.title": "Přesun do koše se nepodařil",
+  "errors.write.trashRefused.title": "{platform, select, windows {Přesun do koše se nepodařil} other {Přesun do koše se nepodařil}}",
   "@errors.write.trashRefused.title": {
     "sourceHash": "44e3a2e"
   },
-  "errors.write.trashRefused.message.notPermitted": "Vybrané položky, na které macOS Cmdru nedovolil sáhnout: {count}.",
+  "errors.write.trashRefused.message.notPermitted": "{platform, select, macos {Vybrané položky, na které macOS Cmdru nedovolil sáhnout: {count}.} windows {Vybrané položky, na které systém Windows Cmdru nedovolil sáhnout: {count}.} other {Vybrané položky, na které Cmdr nedostal povolení sáhnout: {count}.}}",
   "@errors.write.trashRefused.message.notPermitted": {
     "sourceHash": "57a38d7"
   },
@@ -1665,15 +1665,15 @@
   "@errors.write.trashRefused.message.trashNotWritable": {
     "sourceHash": "c3d5e1e"
   },
-  "errors.write.trashRefused.message.noTrashForVolume": "Vybrané položky, pro které macOS nenašel koš: {count}.",
+  "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {Vybrané položky, pro které macOS nenašel koš: {count}.} windows {Vybrané položky, pro které systém Windows nenašel koš: {count}.} other {Vybrané položky, pro které Cmdr nenašel koš: {count}.}}",
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "702ae17"
   },
-  "errors.write.trashRefused.message.other": "Vybrané položky, které macOS odmítl přesunout do koše: {count}.",
+  "errors.write.trashRefused.message.other": "{platform, select, macos {Vybrané položky, které macOS odmítl přesunout do koše: {count}.} windows {Vybrané položky, které systém Windows odmítl přesunout do koše: {count}.} other {Vybrané položky, které Cmdr nedokázal přesunout do koše: {count}.}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "6f71e12"
   },
-  "errors.write.trashRefused.suggestion.notPermitted": "Položky můžou být na místě, které si macOS hlídá jen pro sebe.",
+  "errors.write.trashRefused.suggestion.notPermitted": "{platform, select, macos {Položky můžou být na místě, které si macOS hlídá jen pro sebe.} windows {Položky můžou být na místě, které si Windows hlídá jen pro sebe. Průzkumník souborů je někdy přesunout dokáže, protože se může zeptat na oprávnění správce.} other {Položky můžou být na místě, které smí měnit jen správce. Zkontroluj oprávnění složky, nebo se zeptej toho, kdo tento počítač spravuje.}}",
   "@errors.write.trashRefused.suggestion.notPermitted": {
     "sourceHash": "f544942"
   },
@@ -1681,7 +1681,7 @@
   "@errors.write.trashRefused.suggestion.locked": {
     "sourceHash": "ece70f5"
   },
-  "errors.write.trashRefused.suggestion.folderNotWritable": "Aby šly přesunout, potřebuješ oprávnění měnit jejich složku. Kdo ho má, ukáže Finder v Informacích o složce v části Sdílení a oprávnění.",
+  "errors.write.trashRefused.suggestion.folderNotWritable": "{platform, select, macos {Aby šly přesunout, potřebuješ oprávnění měnit jejich složku. Kdo ho má, ukáže Finder v Informacích o složce v části Sdílení a oprávnění.} windows {Aby šly přesunout, potřebuješ oprávnění měnit jejich složku. Kdo ho má, ukáže Průzkumník souborů ve Vlastnostech složky na kartě Zabezpečení.} other {Aby šly přesunout, potřebuješ oprávnění měnit jejich složku. Kdo ho má, ukáže správce souborů ve vlastnostech složky v části Oprávnění.}}",
   "@errors.write.trashRefused.suggestion.folderNotWritable": {
     "sourceHash": "8614665"
   },
@@ -1705,7 +1705,7 @@
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
   },
-  "errors.write.trashRefused.suggestion.other": "Zkontroluj níže v technických podrobnostech, co macOS nahlásil.",
+  "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Zkontroluj níže v technických podrobnostech, co macOS nahlásil.} windows {Zkontroluj níže v technických podrobnostech, co Windows nahlásil.} other {Zkontroluj níže v technických podrobnostech přesný důvod.}}",
   "@errors.write.trashRefused.suggestion.other": {
     "sourceHash": "b61b3c1"
   },
@@ -1725,7 +1725,7 @@
   "@errors.write.ioError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.ioError.title.trash": "Přesun do koše se nepodařil",
+  "errors.write.ioError.title.trash": "{platform, select, windows {Přesun do koše se nepodařil} other {Přesun do koše se nepodařil}}",
   "@errors.write.ioError.title.trash": {
     "sourceHash": "44e3a2e"
   },
@@ -1741,7 +1741,7 @@
   "@errors.write.ioError.message.delete": {
     "sourceHash": "9e79007"
   },
-  "errors.write.ioError.message.trash": "Soubor se nepodařilo přesunout do koše.",
+  "errors.write.ioError.message.trash": "{platform, select, windows {Soubor se nepodařilo přesunout do koše.} other {Soubor se nepodařilo přesunout do koše.}}",
   "@errors.write.ioError.message.trash": {
     "sourceHash": "948e289"
   },
@@ -1765,7 +1765,7 @@
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
   },
-  "errors.write.permissionDenied.message.trash": "Nemáš oprávnění tady přesouvat soubory do koše.",
+  "errors.write.permissionDenied.message.trash": "{platform, select, windows {Nemáš oprávnění tady přesouvat soubory do koše.} other {Nemáš oprávnění tady přesouvat soubory do koše.}}",
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "cca028a"
   },
@@ -1777,7 +1777,7 @@
   "@errors.write.permissionDenied.suggestion.default": {
     "sourceHash": "ec02093"
   },
-  "errors.write.permissionDenied.message.named": "Tvůj uživatelský účet v macOS nemůže měnit složku {folder}.",
+  "errors.write.permissionDenied.message.named": "{platform, select, macos {Tvůj uživatelský účet v macOS nemůže měnit složku {folder}.} windows {Tvůj účet ve Windows nemůže měnit složku {folder}.} other {Tvůj uživatelský účet nemůže měnit složku {folder}.}}",
   "@errors.write.permissionDenied.message.named": {
     "sourceHash": "0ffd79b"
   },
@@ -2069,7 +2069,7 @@
   "@errors.write.landingNotRecorded.message": {
     "sourceHash": "6ca4881"
   },
-  "errors.write.landingNotRecorded.suggestion": "Zkus to znovu. Pokud se to opakuje, zkontroluj, že je na disku tohoto Macu volné místo, a restartuj Cmdr.",
+  "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Zkus to znovu. Pokud se to opakuje, zkontroluj, že je na disku tohoto Macu volné místo, a restartuj Cmdr.} windows {Zkus to znovu. Pokud se to opakuje, zkontroluj, že je na počítači volné místo, a restartuj Cmdr.} other {Zkus to znovu. Pokud se to opakuje, zkontroluj, že je na disku tohoto počítače volné místo, a restartuj Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "e99aa6e"
   },
@@ -2145,7 +2145,7 @@
   "@errors.write.fallback.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.fallback.title.trash": "Přesun do koše se nepodařil",
+  "errors.write.fallback.title.trash": "{platform, select, windows {Přesun do koše se nepodařil} other {Přesun do koše se nepodařil}}",
   "@errors.write.fallback.title.trash": {
     "sourceHash": "44e3a2e"
   },
@@ -2161,7 +2161,7 @@
   "@errors.write.fallback.message.delete": {
     "sourceHash": "9a08b89"
   },
-  "errors.write.fallback.message.trash": "Něco se pokazilo při přesouvání do koše.",
+  "errors.write.fallback.message.trash": "{platform, select, windows {Něco se pokazilo při přesouvání do koše.} other {Něco se pokazilo při přesouvání do koše.}}",
   "@errors.write.fallback.message.trash": {
     "sourceHash": "63f8393"
   },
@@ -2177,7 +2177,7 @@
   "@errors.mutation.cantRenameVolumeRoot": {
     "sourceHash": "0845c57"
   },
-  "errors.mutation.parentNotWritable": "Cmdr nemůže zapisovat do složky „{path}“. Zkontroluj oprávnění složky ve Finderu.",
+  "errors.mutation.parentNotWritable": "{platform, select, macos {Cmdr nemůže zapisovat do složky „{path}“. Zkontroluj oprávnění složky ve Finderu.} windows {Cmdr nemůže zapisovat do složky „{path}“. Zkontroluj oprávnění složky v Průzkumníku souborů.} other {Cmdr nemůže zapisovat do složky „{path}“. Zkontroluj oprávnění složky ve správci souborů.}}",
   "@errors.mutation.parentNotWritable": {
     "sourceHash": "e0a7ad6"
   },
@@ -2341,11 +2341,11 @@
   "@errors.volume.passwordRejected": {
     "sourceHash": "fe9b44a"
   },
-  "errors.mutation.trashNotSupported": "Tento svazek nemá koš, takže položku jde jen trvale smazat.",
+  "errors.mutation.trashNotSupported": "{platform, select, windows {Tento svazek nemá koš, takže položku jde jen trvale smazat.} other {Tento svazek nemá koš, takže položku jde jen trvale smazat.}}",
   "@errors.mutation.trashNotSupported": {
     "sourceHash": "525ef25"
   },
-  "errors.mutation.trashRefused": "macOS tuto položku odmítl přesunout do koše.",
+  "errors.mutation.trashRefused": "{platform, select, macos {macOS tuto položku odmítl přesunout do koše.} windows {Systém Windows tuto položku odmítl přesunout do koše.} other {Cmdr tuto položku nedokázal přesunout do koše.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7a6d1a5"
   },
@@ -2429,7 +2429,7 @@
   "@errors.eject.unmountRefusedByDiskImage": {
     "sourceHash": "1fa3d53"
   },
-  "errors.eject.unmountRefusedBySystem": "macOS tam pořád něco používá. Počkej minutku a zkus to znovu.",
+  "errors.eject.unmountRefusedBySystem": "{platform, select, macos {macOS tam pořád něco používá. Počkej minutku a zkus to znovu.} windows {Systém Windows tam pořád něco používá. Počkej minutku a zkus to znovu.} other {Počítač tam pořád něco používá. Počkej minutku a zkus to znovu.}}",
   "@errors.eject.unmountRefusedBySystem": {
     "sourceHash": "9b066c9"
   },
@@ -2449,7 +2449,7 @@
   "@errors.eject.unexpected": {
     "sourceHash": "2978e2a"
   },
-  "errors.mount.hostUnreachable": "Server „{server}“ je pro Cmdr nedostupný. Zkontroluj, že je zapnutý a ve stejné síti jako tento počítač.",
+  "errors.mount.hostUnreachable": "{platform, select, windows {Server „{server}“ je pro Cmdr nedostupný. Zkontroluj, že je zapnutý a ve stejné síti jako tento počítač.} other {Server „{server}“ je pro Cmdr nedostupný. Zkontroluj, že je zapnutý a ve stejné síti jako tento počítač.}}",
   "@errors.mount.hostUnreachable": {
     "sourceHash": "45ac92c"
   },
@@ -2481,7 +2481,7 @@
   "@errors.mount.cancelled": {
     "sourceHash": "bc771b3"
   },
-  "errors.mount.unsupportedProtocol": "Tento počítač a server „{server}“ nemají žádnou společnou verzi SMB. Zapni v nastavení serveru SMB 2 nebo novější a zkus to znovu.",
+  "errors.mount.unsupportedProtocol": "{platform, select, windows {Tento počítač a server „{server}“ nemají žádnou společnou verzi SMB. Zapni v nastavení serveru SMB 2 nebo novější a zkus to znovu.} other {Tento počítač a server „{server}“ nemají žádnou společnou verzi SMB. Zapni v nastavení serveru SMB 2 nebo novější a zkus to znovu.}}",
   "@errors.mount.unsupportedProtocol": {
     "sourceHash": "8afe4cb"
   },
@@ -2489,7 +2489,7 @@
   "@errors.mount.mountRefused": {
     "sourceHash": "6cf694d"
   },
-  "errors.mount.mountMissing": "Tvůj počítač hlásil, že je sdílená složka „{share}“ na serveru „{server}“ připojená, ale nikdy se neobjevila. Zkus to znovu.",
+  "errors.mount.mountMissing": "{platform, select, windows {Tvůj počítač hlásil, že je sdílená složka „{share}“ na serveru „{server}“ připojená, ale nikdy se neobjevila. Zkus to znovu.} other {Tvůj počítač hlásil, že je sdílená složka „{share}“ na serveru „{server}“ připojená, ale nikdy se neobjevila. Zkus to znovu.}}",
   "@errors.mount.mountMissing": {
     "sourceHash": "72ab946"
   },
@@ -2501,7 +2501,7 @@
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"
   },
-  "errors.shareList.hostUnreachable": "Server „{server}“ je pro Cmdr nedostupný. Zkontroluj, že je zapnutý a ve stejné síti jako tento počítač.",
+  "errors.shareList.hostUnreachable": "{platform, select, windows {Server „{server}“ je pro Cmdr nedostupný. Zkontroluj, že je zapnutý a ve stejné síti jako tento počítač.} other {Server „{server}“ je pro Cmdr nedostupný. Zkontroluj, že je zapnutý a ve stejné síti jako tento počítač.}}",
   "@errors.shareList.hostUnreachable": {
     "sourceHash": "45ac92c"
   },

@@ -251,6 +251,18 @@ describe('CommandLine', () => {
     expect(mocks.push).not.toHaveBeenCalled()
   })
 
+  it('a cd whose IPC throws keeps the line open with its text and says so, instead of staying silent', async () => {
+    mocks.goToPath.mockRejectedValue(new Error('ipc down'))
+    const input = await setup()
+    type(input, 'cd /tmp')
+    press(input, 'Enter')
+    await settle()
+    expect(isCommandLineOpen()).toBe(true)
+    expect(input.value).toBe('cd /tmp')
+    expect(hint()).toBe('Cmdr couldn’t go to that folder.')
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
+
   it('a refused command keeps the line open with its text and says so', async () => {
     onExecute.mockResolvedValue(false)
     const input = await setup()

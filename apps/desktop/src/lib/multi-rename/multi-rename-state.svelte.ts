@@ -90,7 +90,7 @@ const NO_COUNTS: PreviewCounts = { ready: 0, unchanged: 0, problems: 0, reading:
 /** How the backend tells two preset names apart (`presets.rs`'s `name_key`). */
 const nameKey = (name: string): string => name.trim().toLowerCase()
 
-export { rowsAround, type MultiRenameState, type RowWindow, type SampleRows } from './multi-rename-state-api'
+export { rowsAround, type MultiRenameState, type SampleRows } from './multi-rename-state-api'
 
 export function createMultiRenameState(sessionId: string): MultiRenameState {
   let spec = $state<MultiRenameSpec>({ ...DEFAULT_SPEC })

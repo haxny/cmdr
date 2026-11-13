@@ -52,7 +52,9 @@ pub(crate) fn media_over(volume_id: &str, dir: &Path) -> Vec<Arc<SessionMedia>> 
     app_multi_rename().media_over(volume_id, dir)
 }
 
-/// A Tags window owns the session: eviction passes it by.
+/// A Tags window owns the session: eviction passes it by. The window itself holds through
+/// [`hold_with_twin`]; tests hold with this alone.
+#[cfg(test)]
 pub(crate) fn hold(session_id: &str) -> Result<(), MultiRenameError> {
     app_multi_rename().hold(session_id)
 }
@@ -65,8 +67,14 @@ pub(crate) fn is_held(session_id: &str) -> bool {
     app_multi_rename().is_held(session_id)
 }
 
+#[cfg(test)]
 pub(crate) fn held_twin(session_id: &str) -> Option<String> {
     app_multi_rename().held_twin(session_id)
+}
+
+/// Holds the session and names the window that already shows the same files, as one step.
+pub(crate) fn hold_with_twin(session_id: &str) -> Result<Option<String>, MultiRenameError> {
+    app_multi_rename().hold_with_twin(session_id)
 }
 
 pub(crate) fn set_order(session_id: &str, names: Vec<String>) -> Result<(), MultiRenameError> {

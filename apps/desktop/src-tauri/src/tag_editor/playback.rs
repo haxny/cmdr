@@ -10,17 +10,28 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
-use cmdr_tags::format_of;
+use cmdr_tags::{AudioFormat, format_of};
 use serde::Serialize;
 use tauri::{AppHandle, Runtime};
 
 use super::session::{TagEditorError, is_open, loaded_tracks};
-use crate::file_viewer::content_kind::{ViewerContentKind, audio_mime};
+use crate::file_viewer::content_kind::ViewerContentKind;
 use crate::file_viewer::media::MediaEntry;
 use crate::file_viewer::media_protocol::SCHEME;
 use crate::ignore_poison::IgnorePoison;
 
 const LOG_TARGET: &str = "tag_editor::playback";
+
+/// The MIME type an `<audio>` element gets for a track of `format`, chosen by the tag editor's
+/// format (the session lists only files `cmdr_tags::format_of` knows).
+pub(crate) fn audio_mime(format: AudioFormat) -> &'static str {
+    match format {
+        AudioFormat::Mp3 => "audio/mpeg",
+        AudioFormat::Mp4 => "audio/mp4",
+        AudioFormat::Flac => "audio/flac",
+        AudioFormat::OggVorbis | AudioFormat::Opus => "audio/ogg",
+    }
+}
 
 /// The app's viewer holds the media tokens the `cmdr-media` protocol serves.
 fn mint_token(entry: MediaEntry) -> String {
@@ -362,22 +373,22 @@ fn pick_player() -> Option<AppChoice> {
 }
 
 /// Never off macOS, and never in the E2E build, which must not launch apps it can't close or open panels.
-#[cfg(not(all(target_os = "macos", not(feature = "playwright-e2e"))))]
+#[cfg(any(target_os = "linux", target_os = "windows", feature = "playwright-e2e"))]
 fn installed_app(_bundle_id: &str) -> Option<PathBuf> {
     None
 }
 
-#[cfg(not(all(target_os = "macos", not(feature = "playwright-e2e"))))]
+#[cfg(any(target_os = "linux", target_os = "windows", feature = "playwright-e2e"))]
 fn candidates_of(_sample: Vec<PathBuf>) -> Vec<crate::file_system::open_with::AppCandidate> {
     Vec::new()
 }
 
-#[cfg(not(all(target_os = "macos", not(feature = "playwright-e2e"))))]
+#[cfg(any(target_os = "linux", target_os = "windows", feature = "playwright-e2e"))]
 fn choice_of_bundle(_bundle_id: &str) -> Option<AppChoice> {
     None
 }
 
-#[cfg(not(all(target_os = "macos", not(feature = "playwright-e2e"))))]
+#[cfg(any(target_os = "linux", target_os = "windows", feature = "playwright-e2e"))]
 fn pick_player() -> Option<AppChoice> {
     None
 }

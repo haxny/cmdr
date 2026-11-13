@@ -159,6 +159,8 @@ describe.each(['windows', 'linux'] as const)('the %s arm', (platform) => {
       .filter((c) => c.fixedKey === true)
       .filter((c) => defaultShortcuts(c.id, platform).some((combo) => withheld.has(combo)))
       .map((c) => c.id)
-    expect(stuck).toEqual(['search.newQuery'])
+    // `tags.close` (Ctrl+W) is the Tags window's own key: that window is desktop-only, so the demo
+    // never shows it or a hint for it, and the key being the browser's changes nothing there.
+    expect(stuck).toEqual(['tags.close', 'search.newQuery'])
   })
 })

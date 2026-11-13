@@ -9,8 +9,6 @@ import type { Action, Category, Rung, ViewRowWire } from '#lib/tauri-commands/sy
 
 /** A plan row of the grid (the other kind is a folder header). */
 export type SyncItemRow = Extract<ViewRowWire, { type: 'item' }>
-/** A folder header row: "folder 3 of 12". */
-export type SyncFolderRow = Extract<ViewRowWire, { type: 'folder' }>
 
 const CATEGORY_LABEL: Record<Category, MessageKey> = {
   leftOnly: 'sync.category.label.leftOnly',

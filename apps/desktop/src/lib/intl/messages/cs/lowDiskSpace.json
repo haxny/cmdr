@@ -1,5 +1,5 @@
 {
-  "lowDiskSpace.toast.message": "Na startovacím disku ti dochází volné místo: zbývá {freeText} ({percentText} %).",
+  "lowDiskSpace.toast.message": "{platform, select, macos {Na startovacím disku ti dochází volné místo: zbývá {freeText} ({percentText} %).} windows {Na systémové jednotce ti dochází volné místo: zbývá {freeText} ({percentText} %).} other {Na systémovém disku ti dochází volné místo: zbývá {freeText} ({percentText} %).}}",
   "@lowDiskSpace.toast.message": {
     "sourceHash": "44b701f"
   },
@@ -15,7 +15,7 @@
   "@lowDiskSpace.notification.title": {
     "sourceHash": "5b1f5bf"
   },
-  "lowDiskSpace.notification.body": "Volno {freeText} ({percentText} %) na startovacím disku.",
+  "lowDiskSpace.notification.body": "{platform, select, macos {Volno {freeText} ({percentText} %) na startovacím disku.} windows {Volno {freeText} ({percentText} %) na systémové jednotce.} other {Volno {freeText} ({percentText} %) na systémovém disku.}}",
   "@lowDiskSpace.notification.body": {
     "sourceHash": "b17ee43"
   }

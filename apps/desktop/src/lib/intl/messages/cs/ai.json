@@ -159,11 +159,11 @@
   "@ai.cloudConsent.askCmdr.proactive": {
     "sourceHash": "abfa80b"
   },
-  "ai.cloudConsent.askCmdr.chatsStayLocal": "Tvoje chaty v panelu Ask Cmdr zůstávají na tvém Macu, v místní databázi, kterou můžeš otevřít a přečíst.",
+  "ai.cloudConsent.askCmdr.chatsStayLocal": "{platform, select, macos {Tvoje chaty v panelu Ask Cmdr zůstávají na tvém Macu, v místní databázi, kterou můžeš otevřít a přečíst.} windows {Tvoje chaty v panelu Ask Cmdr zůstávají na tvém počítači, v místní databázi, kterou můžeš otevřít a přečíst.} other {Tvoje chaty v panelu Ask Cmdr zůstávají na tvém počítači, v místní databázi, kterou můžeš otevřít a přečíst.}}",
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
     "sourceHash": "283cdd7"
   },
-  "ai.cloudConsent.logsNote": "Pokud v nastavení Pokročilé zapneš protokolování volání LLM, Cmdr navíc ukládá každý požadavek a odpověď do složky na tvém Macu. Tyto protokoly taky zůstávají místně a nikdy se nikam neodesílají.",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {Pokud v nastavení Pokročilé zapneš protokolování volání LLM, Cmdr navíc ukládá každý požadavek a odpověď do složky na tvém Macu. Tyto protokoly taky zůstávají místně a nikdy se nikam neodesílají.} windows {Pokud v nastavení Pokročilé zapneš protokolování volání LLM, Cmdr navíc ukládá každý požadavek a odpověď do složky na tvém počítači. Tyto protokoly taky zůstávají místně a nikdy se nikam neodesílají.} other {Pokud v nastavení Pokročilé zapneš protokolování volání LLM, Cmdr navíc ukládá každý požadavek a odpověď do složky na tvém počítači. Tyto protokoly taky zůstávají místně a nikdy se nikam neodesílají.}}",
   "@ai.cloudConsent.logsNote": {
     "sourceHash": "7e211fc"
   },
@@ -543,7 +543,7 @@
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "Zkontroluj, že je systémová klíčenka dostupná, a zkus to znovu. Pokud problém přetrvává, restartuj aplikaci.",
+  "ai.secretError.genericBody": "{platform, select, macos {Zkontroluj, že je systémová klíčenka dostupná, a zkus to znovu. Pokud problém přetrvává, restartuj aplikaci.} windows {Zkontroluj, že je Správce přihlašovacích údajů dostupný, a zkus to znovu. Pokud se to opakuje, restartuj Cmdr.} other {Zkontroluj, že je systémová klíčenka dostupná, a zkus to znovu. Pokud problém přetrvává, restartuj aplikaci.}}",
   "@ai.secretError.genericBody": {
     "sourceHash": "2ee417d"
   },
@@ -567,7 +567,7 @@
   "@ai.managed.hostNotAllowed": {
     "sourceHash": "845a19f"
   },
-  "ai.managed.localOnlyUnsupported": "Tvoje organizace povoluje jen AI, která běží přímo na Macu, a tento Mac ji spustit nedokáže.",
+  "ai.managed.localOnlyUnsupported": "{platform, select, macos {Tvoje organizace povoluje jen AI, která běží přímo na Macu, a tento Mac ji spustit nedokáže.} windows {Tvoje organizace povoluje jen AI, která běží přímo na počítači, a tento počítač ji spustit nedokáže.} other {Tvoje organizace povoluje jen AI, která běží přímo na počítači, a tento počítač ji spustit nedokáže.}}",
   "@ai.managed.localOnlyUnsupported": {
     "sourceHash": "b760ca4"
   },

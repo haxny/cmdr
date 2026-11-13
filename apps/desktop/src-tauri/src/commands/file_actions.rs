@@ -143,7 +143,7 @@ pub async fn open_path_with_app(path: String, app_choice: String) -> OpenWithApp
 /// Off macOS there are no pinned apps: the system opener decides, as `open_path` does.
 #[tauri::command]
 #[specta::specta]
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 pub fn open_path_with_app(path: String, _app_choice: String) -> OpenWithAppOutcome {
     match open_path(path) {
         Ok(()) => OpenWithAppOutcome::Opened,

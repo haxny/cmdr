@@ -6,12 +6,12 @@ use std::path::PathBuf;
 use cmdr_tags::AudioFormat;
 
 use super::playback::{
-    AppChoice, DEFAULT_PLAYER, DefaultLaunch, LaunchPlan, audio_url, choices_of, defaults_agree, group_by_default_app,
-    plan_launch, player_targets, release,
+    AppChoice, DEFAULT_PLAYER, DefaultLaunch, LaunchPlan, audio_mime, audio_url, choices_of, defaults_agree,
+    group_by_default_app, plan_launch, player_targets, release,
 };
 use super::session::{TagEditorError, close, open};
 use super::session_test::{album, path_of};
-use crate::file_viewer::content_kind::{ViewerContentKind, audio_mime};
+use crate::file_viewer::content_kind::ViewerContentKind;
 use crate::file_viewer::media::MediaEntry;
 
 fn mint_token(entry: MediaEntry) -> String {

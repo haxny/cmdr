@@ -29,7 +29,7 @@
   "@indexing.phase.priorityFolders": {
     "sourceHash": "09dd19d"
   },
-  "indexing.phase.home": "Indexování zbytku domovské složky",
+  "indexing.phase.home": "{platform, select, windows {Indexování zbytku uživatelské složky} other {Indexování zbytku domovské složky}}",
   "@indexing.phase.home": {
     "sourceHash": "8c31671"
   },
@@ -209,7 +209,7 @@
   "@indexing.firstConnect.body": {
     "sourceHash": "56ec1e5"
   },
-  "indexing.firstConnect.enable": "Zapnout indexování",
+  "indexing.firstConnect.enable": "{platform, select, windows {Zapnout indexování} other {Zapnout indexování}}",
   "@indexing.firstConnect.enable": {
     "sourceHash": "3dc7ddf"
   },
@@ -249,7 +249,7 @@
   "@indexing.enrich.label": {
     "sourceHash": "442068b"
   },
-  "indexing.enrich.progress": "{done, plural, one {Obrázky: {doneText} z {totalText}} few {Obrázky: {doneText} z {totalText}} many {Obrázky: {doneText} z {totalText}} other {Obrázky: {doneText} z {totalText}}}",
+  "indexing.enrich.progress": "{total, plural, one {{doneText} z {totalText} obrázku} few {{doneText} z {totalText} obrázků} many {{doneText} z {totalText} obrázku} other {{doneText} z {totalText} obrázků}}",
   "@indexing.enrich.progress": {
     "sourceHash": "b307416"
   },

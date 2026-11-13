@@ -106,7 +106,7 @@ re-reads or follows a file that something else renamed.
 - **Audio tokens are per tag session.** `playback::audio_url` mints a `cmdr-media://` token only for a readable track
   of the session (canonical-path match, never a path the frontend made up) and keeps it under the session id;
   `release` drops one, and `session::close` drops all that remain. The viewer's `session::close_session` is not
-  the only place a media token is freed (`file_viewer/media.rs`). `open_in_player` follows the
+  the only place a media token is freed (`crates/cmdr-viewer/src/media.rs`). `open_in_player` follows the
   `multiRename.tagEditor.player` setting the frontend passes (`"default"`: each file in its default app; else a bundle
   id, all files in one launch of that app on the main thread; an app that is gone falls back to the default and the
   answer's `fellBack` says so; the E2E build looks no app up and launches nothing); `UnknownTrack` for a path outside the
@@ -279,7 +279,7 @@ lossy form, so a skip may cover two files whose names differ only in invalid byt
   `store` normalizes every edit for its format (M4A track `01` → `1`).
 - **The no-track rule is about the BOOK**: only a one-track session loses its track number, counting every audio track
   the session lists, readable or not (`ToolContext::session_files`); one selected track of a bigger book is numbered.
-- **Only the `root` volume is editable**, as `multi_rename/run.rs` decides locality. Other volumes: `editable: false`,
+- **Only the `root` volume is editable**, as `crates/cmdr-multi-rename/src/run.rs` decides locality. Other volumes: `editable: false`,
   `RemoteVolume`; `edit` / `tool` / `apply` refuse with `ReadOnly`. Files are listed only if `std::fs` reaches the
   volume.
 - **Every lofty call goes through `contain_panics`**; a panic is a `readError` or `failed` row, never a crash.

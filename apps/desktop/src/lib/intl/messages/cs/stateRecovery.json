@@ -27,7 +27,7 @@
   "@stateRecovery.license.openSettings": {
     "sourceHash": "3f94010"
   },
-  "stateRecovery.appStatus.title": "Cmdr nemohl přečíst, které složky měly panely otevřené, takže začínají v domovské složce",
+  "stateRecovery.appStatus.title": "{platform, select, windows {Cmdr nemohl přečíst, které složky měly panely otevřené, takže začínají v uživatelské složce} other {Cmdr nemohl přečíst, které složky měly panely otevřené, takže začínají v domovské složce}}",
   "@stateRecovery.appStatus.title": {
     "sourceHash": "521f5eb"
   },
@@ -119,7 +119,7 @@
   "@stateRecovery.credentials.title": {
     "sourceHash": "e4821b8"
   },
-  "stateRecovery.credentials.body": "To se stává po přechodu na nový počítač. Cmdr se na každé heslo znovu zeptá, až ho bude příště potřebovat.",
+  "stateRecovery.credentials.body": "{platform, select, windows {To se stává po přechodu na nový počítač. Cmdr se na každé heslo znovu zeptá, až ho bude příště potřebovat.} other {To se stává po přechodu na nový počítač. Cmdr se na každé heslo znovu zeptá, až ho bude příště potřebovat.}}",
   "@stateRecovery.credentials.body": {
     "sourceHash": "afac266"
   },
@@ -127,7 +127,7 @@
   "@stateRecovery.keptCopy": {
     "sourceHash": "634e87d"
   },
-  "stateRecovery.showInFinder": "Zobrazit ve Finderu",
+  "stateRecovery.showInFinder": "{platform, select, macos {Zobrazit ve Finderu} windows {Zobrazit v Průzkumníku souborů} other {Zobrazit ve správci souborů}}",
   "@stateRecovery.showInFinder": {
     "sourceHash": "c2a9c77"
   },

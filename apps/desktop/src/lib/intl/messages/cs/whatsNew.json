@@ -39,7 +39,7 @@
   "@whatsNew.dialog.close": {
     "sourceHash": "7d9eb7a"
   },
-  "whatsNew.optOutToast": "Dobře, poznámky k verzím se už nebudou zobrazovat. Znovu je můžeš kdykoli zapnout v Nastavení > Aktualizace a soukromí.",
+  "whatsNew.optOutToast": "{platform, select, windows {Dobře, poznámky k verzím se už nebudou zobrazovat. Znovu je můžeš kdykoli zapnout v Nastavení > Aktualizace a soukromí.} other {Dobře, poznámky k verzím se už nebudou zobrazovat. Znovu je můžeš kdykoli zapnout v Nastavení > Aktualizace a soukromí.}}",
   "@whatsNew.optOutToast": {
     "sourceHash": "368591b"
   }

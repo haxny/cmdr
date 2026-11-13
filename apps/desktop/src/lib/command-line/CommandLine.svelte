@@ -19,6 +19,7 @@
     import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
     import { capabilitiesForPane, type VolumeKind } from '#lib/file-explorer/pane/volume-capabilities.js'
     import { focusHome } from '#lib/ui/focus-restore.js'
+    // eslint-disable-next-line cmdr/no-raw-shortcut-text -- The shell hint's key is a `{shortcut}` param in 13 locales' copy, so a ShortcutChip needs the message re-translated first (docs/guides/i18n-translation.md). Live keys only, with the keyless `shellNoShortcut` sibling, as the rule asks.
     import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
     import { eventMatchesCommand, formatKeyCombo } from '#lib/shortcuts/index.js'
     import { lookupCommand } from '#lib/shortcuts/shortcut-dispatch.js'
@@ -278,6 +279,11 @@
             closeCommandLine(opening)
         } catch (error) {
             log.warn("Couldn't run the command line: {error}", { error })
+            // A throw (a rejected IPC) is a refusal the person should see, for this opening only.
+            if (opening === getCommandLineGeneration()) {
+                notice = line.kind === 'cd' ? 'cdFailed' : 'commandRefused'
+                inputElement?.focus()
+            }
         } finally {
             running = false
         }

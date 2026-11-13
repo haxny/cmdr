@@ -56,11 +56,11 @@
   "@mtp.ptpcameradDialog.inUseGeneric": {
     "sourceHash": "cfba635"
   },
-  "mtp.ptpcameradDialog.explanation": "V macOS si zařízení s Androidem automaticky zabírá systémový proces <code>ptpcamerad</code>. Obejdeš to tak, že v Terminálu spustíš následující příkaz (nech ho běžet, dokud používáš Cmdr):",
+  "mtp.ptpcameradDialog.explanation": "{platform, select, macos {V macOS si zařízení s Androidem automaticky zabírá systémový proces <code>ptpcamerad</code>. Obejdeš to tak, že v Terminálu spustíš následující příkaz (nech ho běžet, dokud používáš Cmdr):} windows {Telefon drží jiná aplikace a musí ho uvolnit, než se Cmdr může připojit.} other {S telefonem přes MTP může v jednu chvíli komunikovat jen jedna aplikace a tvé desktopové prostředí telefon obvykle připojí hned po zapojení.}}",
   "@mtp.ptpcameradDialog.explanation": {
     "sourceHash": "65b6ee3"
   },
-  "mtp.ptpcameradDialog.helpText": "Tento příkaz po celou dobu běhu průběžně zastavuje ptpcamerad. Až bude hotovo, zastav ho v Terminálu klávesami <key>Ctrl+C</key>.",
+  "mtp.ptpcameradDialog.helpText": "{platform, select, macos {Tento příkaz po celou dobu běhu průběžně zastavuje ptpcamerad. Až bude hotovo, zastav ho v Terminálu klávesami <key>Ctrl+C</key>.} windows {Zavři aplikaci, která telefon používá, a pak to zkus znovu.} other {Odpoj telefon ve správci souborů a pak to zkus znovu.}}",
   "@mtp.ptpcameradDialog.helpText": {
     "sourceHash": "85b5060"
   },

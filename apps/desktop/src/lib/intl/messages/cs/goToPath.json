@@ -7,7 +7,7 @@
   "@goToPath.dialog.inputAriaLabel": {
     "sourceHash": "ac4d152"
   },
-  "goToPath.dialog.inputPlaceholder": "Zadej nebo vlož cestu, např. ~/Documents",
+  "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Zadej nebo vlož cestu, např. C:\\Users} other {Zadej nebo vlož cestu, např. ~/Documents}}",
   "@goToPath.dialog.inputPlaceholder": {
     "sourceHash": "d84d343"
   },
