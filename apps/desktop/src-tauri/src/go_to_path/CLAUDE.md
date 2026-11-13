@@ -11,6 +11,8 @@ reasoning plus the recent-paths store; the IPC layer (`commands/go_to_path.rs`) 
   handling as `resolve`, empty for `scheme://`)
 - **`history.rs`**: the `RecentPathEntry` shape and `RECENT_PATHS`, a `crate::recents` list keyed on the resolved path
   with a fixed cap
+- **`command_line_history.rs`**: `COMMAND_LINE_HISTORY`, the command line's lines (`command-line-history.json`, dedupe by
+  text, cap 50), same `crate::recents` machinery
 
 Decision rationale and v1 limitations: `DETAILS.md`.
 

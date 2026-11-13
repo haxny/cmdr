@@ -47,6 +47,10 @@
   "@stateRecovery.goToPathHistory.title": {
     "description": "Headline of a notice shown once: the list of recently visited paths in the \"Go to folder\" dialog was damaged, so it's empty now. \"Go to folder\" is the dialog's name: use its translated title (goToPath.dialog.title). \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
   },
+  "stateRecovery.commandLineHistory.title": "Cmdr couldn’t read your command line history, so the list starts fresh",
+  "@stateRecovery.commandLineHistory.title": {
+    "description": "Headline of a notice shown once: the list of lines recently run in the command line under the file panes was damaged, so it's empty now. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+  },
   "stateRecovery.searchHistory.title": "Cmdr couldn’t read your recent searches, so the list starts fresh",
   "@stateRecovery.searchHistory.title": {
     "description": "Headline of a notice shown once: the list of recent searches in the search dialog was damaged, so it's empty now. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."

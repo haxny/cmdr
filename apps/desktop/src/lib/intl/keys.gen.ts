@@ -5367,6 +5367,7 @@ export type MessageKey =
   | 'shortcuts.window.title'
   | 'stateRecovery.appStatus.title'
   | 'stateRecovery.chatHistory.title'
+  | 'stateRecovery.commandLineHistory.title'
   | 'stateRecovery.credentials.body'
   | 'stateRecovery.credentials.title'
   | 'stateRecovery.dismiss'

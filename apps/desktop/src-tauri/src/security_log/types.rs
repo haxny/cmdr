@@ -164,6 +164,8 @@ pub enum StateFile {
     Favorites,
     /// The Go to path dialog's recent paths.
     GoToPathHistory,
+    /// The command line's typed history.
+    CommandLineHistory,
     /// The search dialog's recent queries.
     SearchHistory,
     /// The Selection dialog's recent selections.

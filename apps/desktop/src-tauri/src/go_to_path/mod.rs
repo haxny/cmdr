@@ -46,6 +46,7 @@
 //!   `/Users/x/Foo` and `/Users/x/foo` show as two entries. Worst case: a
 //!   duplicate-looking row. We don't `canonicalize()` (reasons above) to fix it.
 
+pub mod command_line_history;
 pub mod complete;
 pub mod history;
 

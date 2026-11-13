@@ -6,6 +6,9 @@
 
 use tokio::time::Duration;
 
+use crate::go_to_path::command_line_history::{
+    COMMAND_LINE_HISTORY, CommandLineHistoryEntry, MAX_COMMAND_LINE_HISTORY,
+};
 use crate::go_to_path::history::{MAX_RECENTS, RECENT_PATHS, RecentPathEntry};
 use crate::go_to_path::{self, GoToPathResolution};
 use cmdr_fs::deadline::{DeadlineError, blocking_typed_result_with_timeout};
@@ -76,5 +79,29 @@ pub fn remove_recent_path(app: tauri::AppHandle, id: String) -> Result<(), Strin
 #[specta::specta]
 pub fn clear_recent_paths(app: tauri::AppHandle) -> Result<(), String> {
     RECENT_PATHS.clear(&app);
+    Ok(())
+}
+
+/// Reads the command line's persisted history (newest first).
+#[tauri::command]
+#[specta::specta]
+pub fn get_command_line_history() -> Vec<CommandLineHistoryEntry> {
+    COMMAND_LINE_HISTORY.entries(None)
+}
+
+/// Adds a command-line entry. Dedupes by text, moves the match to the top, and
+/// trims to the fixed cap.
+#[tauri::command]
+#[specta::specta]
+pub fn add_command_line_history(app: tauri::AppHandle, entry: CommandLineHistoryEntry) -> Result<(), String> {
+    COMMAND_LINE_HISTORY.add(&app, entry, MAX_COMMAND_LINE_HISTORY);
+    Ok(())
+}
+
+/// Clears the command line's history.
+#[tauri::command]
+#[specta::specta]
+pub fn clear_command_line_history(app: tauri::AppHandle) -> Result<(), String> {
+    COMMAND_LINE_HISTORY.clear(&app);
     Ok(())
 }
