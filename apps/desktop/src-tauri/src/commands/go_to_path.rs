@@ -39,7 +39,10 @@ pub async fn complete_go_to_path(input: String, base_dir: String) -> Result<Vec<
         RESOLVE_TIMEOUT,
         || DeadlineError::TimedOut,
         |detail| DeadlineError::Unexpected { detail },
-        move || Ok(go_to_path::complete(&input, &base_dir)),
+        move || {
+            let collator = crate::listing_host::listings().collator();
+            Ok(go_to_path::complete(&input, &base_dir, &collator))
+        },
     )
     .await
 }
