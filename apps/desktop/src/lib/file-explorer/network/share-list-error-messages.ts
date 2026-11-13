@@ -33,6 +33,9 @@ const SHARE_LIST_MESSAGE: { [K in ShareListError['type']]: (server: string) => s
   signing_required: (server) => raw('errors.shareList.signingRequired', { server }),
   auth_failed: (server) => raw('errors.shareList.authFailed', { server }),
   signature_invalid: (server) => raw('errors.shareList.signatureInvalid', { server }),
+  negotiation_invalid: (server) => raw('errors.shareList.negotiationInvalid', { server }),
+  encryption_unavailable: (server) => raw('errors.shareList.encryptionUnavailable', { server }),
+  encryption_required: (server) => raw('errors.shareList.encryptionRequired', { server }),
   protocol_error: (server) => raw('errors.shareList.protocolError', { server }),
   resolution_failed: (server) => raw('errors.shareList.resolutionFailed', { server }),
   missing_dependency: () => raw('errors.shareList.missingDependency'),
@@ -40,7 +43,7 @@ const SHARE_LIST_MESSAGE: { [K in ShareListError['type']]: (server: string) => s
 
 /**
  * The sentence a share listing that didn't load says. `serverName` is what the
- * pane and the servers list call the host (like `Naspolya`).
+ * pane and the servers list call the host (like `Testnas`).
  */
 export function renderShareListError(error: ShareListError, serverName: string): string {
   return SHARE_LIST_MESSAGE[error.type](serverName)

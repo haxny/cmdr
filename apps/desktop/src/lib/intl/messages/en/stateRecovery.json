@@ -27,11 +27,11 @@
   "@stateRecovery.license.openSettings": {
     "description": "Button on the notice above that opens Cmdr's Settings on the License section. VERB phrase, short control label. Pop-up notice (toast) in the corner of Cmdr's main window."
   },
-  "stateRecovery.appStatus.title": "Cmdr couldn’t read which folders your panes had open, so they start at your home folder",
+  "stateRecovery.appStatus.title": "{platform, select, windows {Cmdr couldn’t read which folders your panes had open, so they start at your user folder} other {Cmdr couldn’t read which folders your panes had open, so they start at your home folder}}",
   "@stateRecovery.appStatus.title": {
-    "description": "Headline of a notice shown once at launch: the file remembering each pane's folders, tabs, and layout was damaged, so both panes open at the home folder with the default layout. \"Cmdr\" is the product name; a \"pane\" is one of the two side-by-side file lists. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+    "description": "Headline of a notice shown once at launch: the file remembering each pane's folders, tabs, and layout was damaged, so both panes open at the home folder (the Windows branch says “user folder”, Windows’ name for it) with the default layout. \"Cmdr\" is the product name; a \"pane\" is one of the two side-by-side file lists. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
   },
-  "stateRecovery.operationLog.title": "Cmdr couldn’t read your operation log, so it starts fresh",
+  "stateRecovery.operationLog.title": "Cmdr couldn’t read your operation log, so the log starts fresh",
   "@stateRecovery.operationLog.title": {
     "description": "Headline of a notice shown once: the operation log (the record of past file operations that undo reads) was damaged, so earlier operations can't be undone any more; new ones can. “Operation log” is the name the rest of Cmdr uses for it: use the same words as operationLog.dialog.title. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
   },
@@ -109,7 +109,7 @@
   },
   "stateRecovery.webdavCertificates.title": "Cmdr couldn’t read all the server certificates you trusted, so it may ask about some of them again",
   "@stateRecovery.webdavCertificates.title": {
-    "description": "Headline of a notice shown once: Cmdr remembers which WebDAV servers’ HTTPS certificates the person chose to trust although macOS didn’t (usually a home NAS that made its own certificate), and that file couldn’t be read, either the whole file or only some entries in it. So for some or all of those servers, Cmdr will show the trust question again. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
+    "description": "Headline of a notice shown once: Cmdr remembers which WebDAV servers’ HTTPS certificates the person chose to trust although the system didn’t (usually a home NAS that made its own certificate), and that file couldn’t be read, either the whole file or only some entries in it. So for some or all of those servers, Cmdr will show the trust question again. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
   },
   "stateRecovery.localAi.title": "Cmdr couldn’t read its local AI setup, so it may offer to set it up again",
   "@stateRecovery.localAi.title": {
@@ -119,7 +119,7 @@
   "@stateRecovery.credentials.title": {
     "description": "Headline of a notice shown once, on Linux computers without a system keyring only: Cmdr keeps saved server passwords, AI API keys, and the license key in its own encrypted file there, locked to this computer. After a move to a new computer (or a reinstall), that file can't be opened any more, so Cmdr set it aside and started an empty one. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
   },
-  "stateRecovery.credentials.body": "This happens after a move to a new computer. Cmdr asks for each password again the next time it needs it.",
+  "stateRecovery.credentials.body": "{platform, select, windows {This happens after a move to a new PC. Cmdr asks for each password again the next time it needs it.} other {This happens after a move to a new computer. Cmdr asks for each password again the next time it needs it.}}",
   "@stateRecovery.credentials.body": {
     "description": "Body of the notice above: why the saved passwords are gone (the file is locked to the computer it was saved on) and what happens next (Cmdr asks again when it connects). Plain text. Pop-up notice (toast) in the corner of Cmdr's main window."
   },
@@ -127,12 +127,12 @@
   "@stateRecovery.keptCopy": {
     "description": "Line under any of the notices above that a damaged file was set aside rather than deleted, and where. Plain text. Pop-up notice (toast) in the corner of Cmdr's main window.",
     "placeholders": {
-      "path": "the full path of the set-aside copy, like /Users/anna/Library/Application Support/com.veszelovszki.cmdr/settings.json.broken-2026-10-16T101500. Never translated."
+      "path": "the full path of the set-aside copy, like /Users/test_user_16/Library/Application Support/com.veszelovszki.cmdr/settings.json.broken-2026-10-16T101500. Never translated."
     }
   },
-  "stateRecovery.showInFinder": "Show in Finder",
+  "stateRecovery.showInFinder": "{platform, select, macos {Show in Finder} windows {Show in File Explorer} other {Show in file manager}}",
   "@stateRecovery.showInFinder": {
-    "description": "Button on any of the notices above that opens a Finder window with the set-aside copy of the damaged file highlighted. VERB phrase (imperative). ❗ \"Finder\" is Apple's app name and stays verbatim as \"Finder\" in every language. Pop-up notice (toast) in the corner of Cmdr's main window."
+    "description": "Button on any of the notices above that opens the file manager with the set-aside copy of the damaged file highlighted. VERB phrase (imperative). ❗ In the macOS branch, \"Finder\" is Apple's app name and stays verbatim as \"Finder\" in every language; the Windows branch names File Explorer (use Microsoft's name for it in your language), and the Linux branch says \"file manager\". Pop-up notice (toast) in the corner of Cmdr's main window."
   },
   "stateRecovery.dismiss": "Dismiss",
   "@stateRecovery.dismiss": {

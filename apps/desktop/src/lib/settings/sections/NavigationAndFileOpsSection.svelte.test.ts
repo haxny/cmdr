@@ -12,6 +12,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { withCapabilities } from '#lib/platform/test-platform.js'
 import { mount, tick } from 'svelte'
 import { clearSearchIndex } from '#lib/settings/settings-search.js'
 import NavigationAndFileOpsSection from './NavigationAndFileOpsSection.svelte'
@@ -36,12 +37,8 @@ vi.mock('#lib/settings/settings-store.js', () => ({
   onSettingChange: vi.fn(() => () => {}),
 }))
 
-// `isMacOS()` reads false under jsdom on every host, so each test says which platform it's on.
-const isMacOS = vi.hoisted(() => vi.fn(() => true))
-vi.mock('#lib/shortcuts/key-capture.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#lib/shortcuts/key-capture.js')>()),
-  isMacOS: () => isMacOS(),
-}))
+// macOS by default (the platform at module load; the capabilities per test, below).
+vi.hoisted(() => vi.stubGlobal('__CMDR_PLATFORM__', 'macos'))
 
 // The Text editor and Terminal rows ask the backend which apps are on this Mac on
 // mount. The Show in Finder card asks macOS too; `null` keeps it hidden here.
@@ -82,8 +79,8 @@ function labelFors(target: HTMLElement): (string | null)[] {
 }
 
 beforeEach(() => {
-  isMacOS.mockReturnValue(true)
-  // The index drops macOS-only settings off macOS, and it memoizes.
+  withCapabilities('textEditorChoice', 'openTerminalHere', 'getInfo')
+  // The index drops capability-gated settings without their capability, and it memoizes.
   clearSearchIndex()
 })
 
@@ -101,8 +98,8 @@ describe('NavigationAndFileOpsSection', () => {
     target.remove()
   })
 
-  it('renders none of the Text editor, Open rules, and Terminal cards off macOS', async () => {
-    isMacOS.mockReturnValue(false)
+  it('renders neither the Text editor nor the Terminal card where the OS offers neither', async () => {
+    withCapabilities()
     const target = await mountSection()
     expect(cardLabels(target)).toEqual(['Navigation', 'File operations', 'Operation log'])
     const fors = labelFors(target)

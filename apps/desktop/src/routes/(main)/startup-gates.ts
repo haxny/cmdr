@@ -17,6 +17,7 @@ import {
   getMacosMajorVersion,
   getLaunchDayCount,
   getDockPinState,
+  getFinderExtensionStatus,
   getRevealHandlerState,
   startIndexingAfterFdaDecision,
 } from '#lib/tauri-commands/index.js'
@@ -25,7 +26,7 @@ import { runWhatsNewStartupTrigger } from '#lib/whats-new/whats-new-trigger.svel
 import { forceSave, getSetting, setSetting } from '#lib/settings/index.js'
 import { isE2eRun } from '#lib/app-mode.js'
 import { notifyOnboardingComplete } from '#lib/updates/updater.svelte.js'
-import { isMacOS } from '#lib/shortcuts/key-capture.js'
+import { isMacOS, platformCapabilities } from '#lib/platform/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -36,6 +37,8 @@ import { nudgeCouldFire, type NudgeContext } from '#lib/nudges/nudge-ledger.js'
 import { readNudgeLedger } from '#lib/nudges/nudge-store.js'
 import { shouldShowRevealNudge } from '#lib/reveal/should-show-reveal-nudge.js'
 import { offerRevealHandler } from '#lib/reveal/reveal-nudge.js'
+import { shouldShowFinderExtensionNudge } from '#lib/reveal/should-show-finder-extension-nudge.js'
+import { offerFinderExtension } from '#lib/reveal/finder-extension-nudge.js'
 
 // Same category as the rest of the app shell's logging: these gates read as
 // `+page.svelte`'s startup in a log file, wherever the code sits.
@@ -163,8 +166,18 @@ export async function resolveOnboardingMount(ctx: StartupGatesContext): Promise<
 }
 
 /**
+ * Records a finished wizard: someone who walked through it has seen every current option, so the
+ * upgrade nudge (meant for people who onboarded before it) is spent too. Without this, a fresh
+ * install's second launch said "We've added new onboarding options".
+ */
+export async function completeOnboardingWizard(): Promise<void> {
+  setSetting('onboarding.upgradeNudgeShown', true)
+  await notifyOnboardingComplete()
+}
+
+/**
  * Fires the one-time `info` toast pointing existing users at the new
- * `Cmdr > Onboarding…` menu item (and the matching palette entry on Linux).
+ * `Cmdr > Onboarding…` menu item (the palette entry where the menu has none).
  * Persists `onboarding.upgradeNudgeShown: true` after firing so the toast
  * never appears again on this machine.
  *
@@ -180,8 +193,7 @@ export async function resolveOnboardingMount(ctx: StartupGatesContext): Promise<
 export function maybeFireUpgradeNudge(): void {
   if (isE2eRun()) return
   if (getSetting('onboarding.upgradeNudgeShown')) return
-  const message = isMacOS() ? tString('main.upgradeNudge.mac') : tString('main.upgradeNudge.other')
-  addToast(message, { level: 'info' })
+  addToast(tString('main.upgradeNudge'), { level: 'info' })
   setSetting('onboarding.upgradeNudgeShown', true)
 }
 
@@ -230,7 +242,7 @@ export async function maybeShowOldMacosNotice(ctx: StartupGatesContext): Promise
 function nudgeContext(ctx: StartupGatesContext): NudgeContext {
   return {
     automatedRun: isE2eRun(),
-    onMacOs: isMacOS(),
+    capabilities: platformCapabilities(),
     onboarded: getSetting('onboarding.completed'),
     onboardingShowing: ctx.isOnboardingVisible(),
     ledger: readNudgeLedger(),
@@ -245,11 +257,29 @@ function nudgeContext(ctx: StartupGatesContext): NudgeContext {
  * after its own IPC round trips, so two started together would both read an
  * unstamped ledger and both speak on the same launch — exactly what the cooldown
  * exists to prevent. The reveal handler goes first because it's the more
- * valuable offer; the Dock then waits out the cooldown.
+ * valuable offer; the Dock then waits out the cooldown, and the Finder extension,
+ * the only offer with an ongoing cost, comes last.
  */
 export async function maybeOfferNudges(ctx: StartupGatesContext): Promise<void> {
   await maybeOfferRevealHandler(ctx)
   await maybeOfferDockPin(ctx)
+  await maybeOfferFinderExtension(ctx)
+}
+
+/**
+ * Offers the Finder extension, once, a week of launch days in. The last of the offers,
+ * since it's the only one with an ongoing cost. Re-attempted when the wizard closes, for
+ * the reason `maybeOfferDockPin` is.
+ */
+export async function maybeOfferFinderExtension(ctx: StartupGatesContext): Promise<void> {
+  const context = nudgeContext(ctx)
+  if (!nudgeCouldFire(context, 'finderExtension')) return
+
+  const [launchDayCount, extensionStatus] = await Promise.all([getLaunchDayCount(), getFinderExtensionStatus()])
+  if (!shouldShowFinderExtensionNudge({ ...context, launchDayCount, extensionStatus })) return
+
+  log.info('Offering the Finder extension after {launchDayCount} launch days', { launchDayCount })
+  offerFinderExtension()
 }
 
 /**

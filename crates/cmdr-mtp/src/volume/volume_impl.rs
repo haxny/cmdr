@@ -5,11 +5,12 @@
 use super::MtpVolume;
 use super::cancel::MtpCancelBridge;
 use super::mapping::map_mtp_error;
-use super::streams::{MtpReadStream, mtp_read_window, volume_read_stream_to_chunk_stream};
+use super::streams::{MtpReadStream, mtp_read_pacing, volume_read_stream_to_chunk_stream};
 use crate::connection::{MtpConnectionError, MtpDeleteScope, UploadedFile, twins};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::Presence;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, LaneKey, MutationEvent, ScanConflict, SourceItemInfo, SpaceInfo, StreamLength,
     StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeReadStream, WatchCoverage, WriteMode,
@@ -185,15 +186,15 @@ impl Volume for MtpVolume {
         })
     }
 
-    /// A name two items share is TAKEN: the default (`get_metadata(..).is_ok()`)
-    /// would read its `DuplicateName` as free, and a no-clobber rename or upload
-    /// onto it would add a third.
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    /// A name two items share is TAKEN: the default (`Presence::of` on
+    /// `get_metadata`) would read its `DuplicateName` as "couldn't tell", and a
+    /// no-clobber rename or upload onto it would add a third.
+    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
         Box::pin(async move {
-            matches!(
-                self.get_metadata(path).await,
-                Ok(_) | Err(VolumeError::DuplicateName(_))
-            )
+            match self.get_metadata(path).await {
+                Err(VolumeError::DuplicateName(_)) => Presence::Present,
+                stat => Presence::of(&stat),
+            }
         })
     }
 
@@ -654,12 +655,14 @@ impl Volume for MtpVolume {
         Box::pin(async move {
             let mtp_path = self.to_mtp_path(path);
 
-            // The window size (`mtp_read_window()`, shrinkable in tests) and the
+            // The pacing (`mtp_read_pacing()`, small fixed windows in tests) and the
             // start `offset` (non-zero resumes a reopened read; see
-            // `CheckpointStream`) are baked into the `WindowedDownload` here.
+            // `CheckpointStream`) are baked into the `FileDownload` here. A
+            // non-zero offset on a device without partial reads is refused at
+            // open: that device can only hand over whole objects.
             let session = self
                 .manager
-                .open_read_session(&self.device_id, self.storage_id, &mtp_path, offset, mtp_read_window())
+                .open_read_session(&self.device_id, self.storage_id, &mtp_path, offset, mtp_read_pacing())
                 .await
                 .map_err(map_mtp_error)?;
 
@@ -722,6 +725,9 @@ impl Volume for MtpVolume {
         // pause has nothing scarce to release: it just stops starting the next
         // window (park-in-place, like every other backend). The phone stays
         // navigable while paused because the copy isn't holding the session.
+        // The exception is a device without partial reads: its one held-open
+        // transfer can't be released and resumed, so a pause there keeps the
+        // device until the copy resumes or stops.
         false
     }
 
@@ -735,8 +741,10 @@ impl Volume for MtpVolume {
         true
     }
 
+    /// `false` while a held-open read owns the device: the pending op is queued
+    /// behind that very transfer, so yielding to it would park both.
     fn foreground_pending<'a>(&'a self) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-        Box::pin(async move { self.manager.foreground_pending(&self.device_id).await })
+        Box::pin(async move { self.manager.transfer_should_yield(&self.device_id).await })
     }
 
     fn wait_until_foreground_idle<'a>(&'a self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
@@ -759,12 +767,8 @@ impl Volume for MtpVolume {
             return Box::pin(async { Err(VolumeError::NotSupported) });
         };
         Box::pin(async move {
-            let report_progress = |bytes_written, _| {
-                on_progress(StreamWriteProgress {
-                    bytes_written,
-                    expected_length: StreamLength::Known(size),
-                })
-            };
+            let report_progress =
+                |bytes_written, _| on_progress(StreamWriteProgress::new(bytes_written, StreamLength::Known(size)));
             // A new name: a pick on it means nothing (see `rename`).
             let dest = cmdr_fs::twin_path::unpicked(dest);
             let dest = dest.as_ref();

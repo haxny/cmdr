@@ -11,21 +11,21 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "App 內：按 <chip>{key}</chip> 就能跳至這裡",
+  "downloads.toast.inAppHint": "App 內：按 <chip></chip> 就能跳至這裡",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "5b70d9c"
+    "sourceHash": "c579b1f"
   },
   "downloads.toast.globalHint": "在<em>任何</em> App 中（全域快速鍵），按 <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "App 內按 <inApp>{inAppKey}</inApp> 跳至下載項目，全域則按 <global>{globalKey}</global>。",
+  "downloads.toast.summaryBoth": "App 內按 <inApp></inApp> 跳至下載項目，全域則按 <global>{globalKey}</global>。",
   "@downloads.toast.summaryBoth": {
-    "sourceHash": "59c4131"
+    "sourceHash": "a53ec51"
   },
-  "downloads.toast.summaryInApp": "App 內按 <inApp>{inAppKey}</inApp> 跳至下載項目。",
+  "downloads.toast.summaryInApp": "App 內按 <inApp></inApp> 跳至下載項目。",
   "@downloads.toast.summaryInApp": {
-    "sourceHash": "2c0fd22"
+    "sourceHash": "f73c3e3"
   },
   "downloads.toast.summaryGlobal": "全域按 <global>{globalKey}</global> 跳至下載項目。",
   "@downloads.toast.summaryGlobal": {
@@ -71,9 +71,9 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "Cmdr 需要「完全取用磁碟」權限才能監視你的「下載項目」資料夾。",
+  "downloads.fda.message": "{platform, select, macos {Cmdr 需要「完全取用磁碟」權限才能監視你的「下載項目」資料夾。} other {Cmdr 無法監視你的「下載」資料夾。請確認這個資料夾存在，而且你可以開啟它。}}",
   "@downloads.fda.message": {
-    "sourceHash": "82c82c6"
+    "sourceHash": "dd37803"
   },
   "downloads.fda.dismiss": "關閉",
   "@downloads.fda.dismiss": {
@@ -131,9 +131,9 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "請加上一個變更鍵（⌘、⌃、⌥ 或 ⇧）",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {請加上一個變更鍵（⌘、⌃、⌥ 或 ⇧）} windows {請加上一個輔助按鍵（Ctrl、Alt、Shift 或 Win）} other {請加上一個輔助按鍵（Ctrl、Alt、Shift 或 Super）}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "28a5ba2"
+    "sourceHash": "a56bd6c"
   },
   "downloads.toggleDescription.bound": "在任何 App 中按 {binding} 就能跳至你最近的下載項目。",
   "@downloads.toggleDescription.bound": {

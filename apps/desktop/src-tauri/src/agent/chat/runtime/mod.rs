@@ -62,6 +62,7 @@ mod dispatch;
 mod events;
 mod limits;
 mod repeats;
+mod retry;
 mod turn;
 mod types;
 
@@ -304,7 +305,7 @@ impl PrefixParts {
         Self {
             cmdr_md: read_cmdr_md(),
             memory: crate::agent::memory::read_for_turn(app, prompt_budget),
-            tools: crate::agent::tools::agent_tool_declarations(),
+            tools: crate::tools::agent_tool_declarations(),
         }
     }
 }
@@ -408,6 +409,12 @@ pub(crate) fn now_secs() -> i64 {
 mod test_support;
 
 #[cfg(test)]
+mod busy_tests;
+#[cfg(test)]
+mod capability_tests;
+#[cfg(test)]
+mod class_smoke_tests;
+#[cfg(test)]
 mod context_budget_tests;
 #[cfg(test)]
 mod limit_tests;
@@ -421,5 +428,7 @@ mod repeat_tests;
 mod slot_change_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod use_tool_tests;
 #[cfg(test)]
 mod wake_tests;

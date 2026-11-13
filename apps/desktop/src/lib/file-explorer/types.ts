@@ -168,7 +168,7 @@ export interface StreamingListingStartResult {
 // tauri-specta. Import them from `#lib/tauri-commands`.
 
 /** Action kind for errors that require a specific user action (mirrors Rust `ErrorActionKind`). */
-export type ErrorActionKind = 'open_privacy_settings'
+export type ErrorActionKind = 'open_privacy_settings' | 'open_smb_encryption_setting'
 
 /**
  * Rendered, displayable error copy for `ErrorPane`. The backend ships a typed,
@@ -227,6 +227,8 @@ export interface DirectoryDiffBatch {
   fromSequence: number
   sequence: number
   totalCount: number
+  /** Hidden items revealing hidden files would add, counted only when `totalCount` is zero (the empty state's hint). */
+  hiddenCount: number
   changes: DiffChange[]
   /** The column the rows are now ordered by, when this batch moved it (a re-read into a volume recording other dates). */
   effectiveSortBy: SortColumn | null
@@ -297,6 +299,8 @@ export interface VolumeBackendCapabilities {
   renamesCanCopy: boolean
   /** The same place can also be reached through the OS's own mount (SMB), so a live session is the "direct" one of two. */
   hasOsMountFallback: boolean
+  /** Finder tags can be stored here: the backend stores extended attributes. */
+  canStoreXattrs: boolean
 }
 
 /**
@@ -338,6 +342,12 @@ export interface VolumeInfo {
    * directory on the data volume and stays indexable.
    */
   isCloudMount?: boolean
+  /**
+   * Whether names here tell `Test_user_1` from `test_user_1`: the volume's own answer (Rust's `LocationInfo.case_sensitive`),
+   * ❌ never the OS's. What `#lib/path/grammar`'s comparisons take wherever typed text meets this volume's listing.
+   * `undefined` compares exactly, as a path spelled by the backend always matches itself.
+   */
+  caseSensitive?: boolean
   /** Filesystem type from statfs (for example, "apfs", "smbfs", "exfat") */
   fsType?: string
   /** Whether this volume supports macOS trash. `undefined` means unknown (treat as `true`). */
@@ -449,14 +459,15 @@ export type { ResortResult } from '#lib/ipc/bindings.js'
 /**
  * A row click/context-menu selection, threaded from `BriefList` / `FullList` /
  * `SearchResultsView`'s `onSelect` prop down through `PanePointer.handleSelect`.
- * `shiftKey` extends the range from the cursor; `metaKey` toggles the row (Shift
- * wins when both are held). Both are omitted, not `false`, for a plain click or
- * a context-menu select.
+ * `shiftKey` extends the range from the cursor; `toggle` toggles the row (the
+ * platform's primary modifier was held: ⌘ on macOS, Ctrl elsewhere,
+ * `views/row-click.ts`). Shift wins when both are held. Both are omitted, not
+ * `false`, for a context-menu select.
  */
 export interface SelectPayload {
   index: number
   shiftKey?: boolean
-  metaKey?: boolean
+  toggle?: boolean
 }
 
 /**

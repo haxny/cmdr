@@ -21,7 +21,7 @@ readings drive it, and the readout's time line shows at most one, below a stall 
   is no countdown to protect, so there's nothing to wait out; the backend heartbeats from the first still second for
   exactly this. Past 10 s with nothing arriving, the stall notice takes over and names the source.
 
-- `waitingOn: 'reconnecting'`: "Waiting for Naspolya to come back…", named by `reconnectingVolume`. A share dropped off
+- `waitingOn: 'reconnecting'`: "Waiting for Testnas to come back…", named by `reconnectingVolume`. A share dropped off
   the network and the backend is reconnecting it for a bounded time (`crates/cmdr-operations/src/transfer/DETAILS.md` §
   "Waiting out a volume that went away"). It outranks the other two (nothing arrives from a volume that's gone), shows
   from the first second, holds back the stall notice (the wait is named), and wears the stalled tone, since it's the
@@ -94,13 +94,13 @@ live here:
   the whole indicator on `direction`: a dialog that named neither end of the transfer is worse than one that names both
   without pointing at a pane.
 - **`conflict-policy.ts` is the ONE map from an MCP `onConflict` name to a conflict policy**, read by both programmatic
-  entries: `TransferDialog.svelte` (a `copy` / `move` with `autoConfirm`, which confirms itself on mount) and
-  `pane/dialog-state.svelte.ts` (`dialog confirm` on an already-open one). They each used to carry a private copy, and
+  entries: `TransferDialog.svelte` (a `copy` / `move`'s `onConflict`, the preset it opens on) and
+  `pane/dialog-state.svelte.ts` (`dialog_confirm` on an already-open one). They each used to carry a private copy, and
   the copies had drifted — one spelled the conditional policies `overwrite_all_smaller`, the other
   `overwrite_smaller_all` — with neither spelling reachable through any tool, so nothing surfaced it. The drift matters
   because the fallback is silent: a name the map doesn't know becomes `skip`, so a caller asking to be asked per file
   would instead watch every clash get skipped. The backend validates the name against one list
-  (`mcp/executor/mod.rs::CONFLICT_POLICIES`), and both callers now log a name this map has never heard of.
+  (`tools/actions/mod.rs::CONFLICT_POLICIES`), and both callers now log a name this map has never heard of.
 - **The progress dialog's Rollback is a controller plus a button.** `transfer-rollback.svelte.ts` owns the one reversal
   decision (blocked or live, what it promises, the confirmation's asked state) and `TransferRollbackControls.svelte`
   renders the button in its three readings. It's split that way because the two halves can't share a subtree: the button
@@ -140,11 +140,11 @@ live here:
   move still reads as a success, and the toast stays `success`, not a warning: nothing went wrong, some files simply
   arrived too late to travel. Absent on every other ending, so the historic wordings render byte-identical.
 - **A copy or move whose destination couldn't keep some metadata appends one calm sentence**, LAST, naming the classes
-  ("This server can't store creation dates or Finder tags, so those stayed behind."), off
-  `WriteCompleteEvent.metadataLeftBehind`: typed classes and counts, never prose. Names only, joined with the UI
-  language's "or" (`formatDisjunctionList`); the counts go to the backend's log line. The toast stays `success`: every
-  byte landed. ❗ The wording is David's placeholder (the `@key` descriptions say so). There's no queue-row line: the
-  queue window hides finished rows (`queue/CLAUDE.md`), so the toast is the one surface. Backend contract:
+  ("This destination can't store some details, so they stayed behind: creation dates and Finder tags."), off
+  `WriteCompleteEvent.metadataLeftBehind`: typed classes and counts, never prose. Names only, after a colon, joined with
+  the UI language's "and" (`formatConjunctionList`: an "or" inside a negation read stiff in fr, hu, and nl); the counts
+  go to the backend's log line. The toast stays `success`: every byte landed. There's no queue-row line: the queue
+  window hides finished rows (`queue/CLAUDE.md`), so the toast is the one surface. Backend contract:
   `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata".
 - **A move that left Locked items in place appends a sentence per kind**, after the metadata note, off
   `WriteCompleteEvent.lockedKept`: the ones the person chose to skip, then the ones macOS keeps locked. The toast stays
@@ -160,9 +160,12 @@ live here:
 A single-item Copy/Move target always includes the destination leaf, prefilled with the original name. Absolute local
 paths name the exact location, including the mount root; an absolute remote path names a location within the selected
 volume. Relative paths resolve from the source folder and volume, including nested paths and `..`; `~/` resolves from
-the local home directory. `resolveTransferFilename` splits and normalizes the path, and `transfer-target.ts` selects the
-effective volume. Empty leaves and final `.` / `..` components cannot confirm. A folder copy names the copied or moved
-folder itself. Multiple selections still target a directory, preserving each selected item's name.
+the local home directory. `resolveTransferFilename` splits and normalizes the path through the grammar
+(`#lib/path/grammar`), and `transfer-target.ts` selects the effective volume. On Windows a typed `\` separates like `/`
+(`typedSeparators`), and a drive or share path (`D:\backup\x`, `\\nas\share\x`) is absolute and always this machine's,
+whatever volume is picked, so its root survives the split; `\\nas` with no share is refused with its own message
+(`validateShareNamed`, #1118). Empty leaves and final `.` / `..` components cannot confirm. A folder copy names the
+copied or moved folder itself. Multiple selections still target a directory, preserving each selected item's name.
 
 **A trailing slash means "into this folder"**: `/Users/me/Documents/` keeps the item's own name inside `Documents`.
 Without it the last segment is always the new name, so a pasted folder path would rename the item after that folder: a
@@ -174,7 +177,7 @@ the named target is an existing folder under a different name than the source's,
 ordinary merge, so it stays quiet.
 
 A complete target equal to its source shows the existing "already in this location" warning and disables confirm for
-both Copy and Move, including Enter and MCP auto-confirm. The comparison uses the full canonical destination, so
+both Copy and Move, including Enter and MCP `dialog_confirm`. The comparison uses the full canonical destination, so
 matching volume-relative names on different volumes remain valid. A different name in the source folder is valid.
 Copy/Move toggles preserve the complete edited target; switching to/from Compress derives a target from the same parent.
 
@@ -229,8 +232,7 @@ destinations".
      contract.
    - **Folders always merge; the upfront check classifies collisions.** The conflict check (`conflicts.check()`, from
      `transfer-conflict-check.svelte.ts`) runs on mount **in parallel with the scan preview** (it's one cheap dest
-     listing, not the recursive byte scan — `conflictCheckPromise` is assigned synchronously in `onMount` BEFORE the
-     auto-confirm branch so the MCP `Skip all` fast path dispatches with `conflictNames` populated). "Cheap" is
+     listing, not the recursive byte scan — `conflictCheckPromise` is assigned synchronously in `onMount`). "Cheap" is
      relative: on a big remote directory that one listing still runs for minutes, which is why the confirm doesn't wait
      for it (§ "The confirm dispatches without waiting for the conflict check"). Each collision is classified by the
      backend-resolved `sourceIsDirectory` / `destIsDirectory` flags (the BE resolves real per-item types + sizes from
@@ -273,11 +275,12 @@ destinations".
    - Dynamic stage indicator: "Scanning" → "Copying" → "Writing the last piece..." (+ "Removing the originals..." for a
      cross-disk move, § below).
    - **Flushing phase.** When a `write-progress` event arrives with `phase: 'flushing'`, the dialog title shows
-     **"Writing the last piece..."** (exact copy). This is the backend's closing `fdatasync` over the freshly written
-     destinations — on slow media (USB sticks, SD cards) it's a real multi-second pause, so the bar must not sit frozen
-     at 100% pretending the work is done. The phase maps back to the active stage chip (copying/moving) in
-     `getStageStatus`, since it's the tail of the copy, not a separate chip. Shown for both copy and move. Pinned by
-     `TransferProgressDialog.flushing.test.ts`. See the BE doc § "Durability" for what the flush actually does.
+     **"Writing the last piece..."** (exact copy). This is the backend's closing flush (the syncs and the drive's cache
+     barrier) over the freshly written destinations — on slow media (USB sticks, SD cards) it's a real multi-second
+     pause, so the bar must not sit frozen at 100% pretending the work is done. The phase maps back to the active stage
+     chip (copying/moving) in `getStageStatus`, since it's the tail of the copy, not a separate chip. Shown for both
+     copy and move. Pinned by `TransferProgressDialog.flushing.test.ts`. See the BE doc § "Durability" for what the
+     flush actually does.
    - **Removing the originals** (`phase === 'deleting'` on a MOVE): the closing stage of a move BETWEEN disks, which
      copies first and only then removes the sources. The title reads "Removing the originals..."; the readout counts
      ITEMS over the top-level sources (`progressCountKind`), because `remove_dir_all` takes a whole subtree in one call
@@ -330,6 +333,18 @@ destinations".
      `transfer-error-catalog.ts`). All words live on the FE.
    - Container colors and icon vary by category: error-bg + CircleAlert (`serious`), warning-bg + TriangleAlert
      (`transient`), neutral secondary-bg + Info (`needs_action`).
+   - The same category sets the failure's log level (`logLevelFor`, `transfer-error-log-level.ts`): `serious` at error,
+     the rest at warn, a cause-carrying wrapper at its cause's. An error line feeds the auto-sent error report, so an
+     expected refusal (permission, space, a name) must never log at error (ERR-4K2HT, a refused delete in a system
+     folder; ERR-XFP5T, an SMB file open elsewhere, `file_in_use`). The backend's own line for a failed copy (local and
+     volume) follows the same rule: `WriteOperationError::is_expected_refusal`
+     (`crates/cmdr-operations/src/error_classification.rs`) answers false for exactly the `serious` kinds, and only
+     those raise the `LocalCopyFailed` / `VolumeCopyFailed` error report. Both sides are pinned to one shared table,
+     `crates/cmdr-operations/src/write_error_log_levels.json` (a sample of every variant and its level), from
+     `transfer-error-log-level.test.ts` and the Rust classifier's test, so they can't drift; a new variant fails the FE
+     test until its sample is there. Each failure logs ONCE, FE side: `reportOutcome` for a failed run,
+     `startTransferOperation` for a refused start; the pane's `handleTransferError` / adopted `handleError` log nothing,
+     since a second error line pushed one failure over the "two errors in 60 s" threshold by itself.
    - "Retry" button shows when `category === 'transient'` or the variant's `retryHint` is true, AND there's something to
      retry: `DialogManager` passes `onRetry` only when `TransferErrorPropsData.retry` holds the failed operation's birth
      context. Retry settles the failure like Close, then starts that context again through `startBirthOperation` as a
@@ -342,24 +357,26 @@ destinations".
      exists precisely because the flattened `io_error` version said "Try again. If the problem persists, check the
      technical details below" over a permission refusal that retrying cannot change, with the OS's actual reason folded
      away behind a disclosure. Each reason gets its own explanation and its own way through: permanent delete only for
-     `noTrashForVolume`, ❌ never for a permission-shaped reason, since a permanent delete needs the same permission the
-     trash was refused (ERR-JQK62 sent a user from one refusal into the next). When this Mac is ALSO missing Full Disk
-     Access and the reason is permission-shaped, one extra line offers that — additive, never a replacement, and never
-     on a reason Cmdr couldn't classify. The rule and why it's narrow: `#lib/onboarding/DETAILS.md` § "What an error
-     message may add about it".
+     `noTrashForVolume` and `trashNotWritable` (where the TRASH refused, not the item), ❌ never for a permission-shaped
+     reason, since a permanent delete needs the same permission the trash was refused (ERR-JQK62 sent a user from one
+     refusal into the next). When this Mac is ALSO missing Full Disk Access and the reason is permission-shaped, one
+     extra line offers that — additive, never a replacement, and never on a reason Cmdr couldn't classify. The rule and
+     why it's narrow: `#lib/onboarding/DETAILS.md` § "What an error message may add about it".
 
 ## The unlock prompt (archives and restic repos)
 
 Copying or moving a source out of an encrypted archive (legacy PKWARE ZipCrypto zip today) or a restic backup repo needs
 a password before the read can decrypt. The backend raises a typed `WriteOperationError` of type
-`archive_needs_password` carrying the source `path` and a `wrongAttempt` flag; the frontend turns that into a
-prompt-and-retry loop instead of the generic error dialog. A listing that needs the password (a header-encrypted
-archive, a repo's snapshots) raises the same `UnlockDialog` in browse mode, from the listing loader's `onNeedsPassword`.
+`archive_needs_password` carrying the source `path`, the `container` that asked, and a `wrongAttempt` flag; the frontend
+turns that into a prompt-and-retry loop instead of the generic error dialog. A listing that needs the password (a
+header-encrypted archive, a repo's snapshots) raises the same `UnlockDialog` in browse mode, from the listing loader's
+`onNeedsPassword`.
 
-The two containers answer differently, and the PATH says which one this is (`describeContainer` in
-`pane/unlock-flow.svelte.ts`: under a `Browse snapshots` component is a repo, via
-`apps/desktop/src/lib/file-explorer/restic/path-detection.ts`; anything else an archive). The backend's `NeedsPassword`
-deliberately carries no container field, so every archive mapping site stays untouched.
+The two containers answer differently, and the backend's typed `VolumeError::NeedsPassword { container }` says which one
+this is (`LockedContainer`, raised by `cmdr-archive` and `cmdr-restic`, carried on both `ListingErrorReason` and
+`WriteOperationError`). ❌ Never classify by path: a header-encrypted 7z backed up in a restic snapshot sits under
+`Browse snapshots`, yet the archive is what's locked, and a path test once worded its prompt as a backup's and sent its
+password to the repo check. Only the display name reads the path (`containerName` in `pane/unlock-flow.svelte.ts`).
 
 - **A repo verifies before the dialog closes.** Submit calls `unlockContainer` with the "Remember in Keychain" choice
   (on by default) and a fresh `unlockId`; the dialog stays up with the field and Unlock disabled and a spinner (its
@@ -378,8 +395,8 @@ deliberately carries no container field, so every archive mapping site stays unt
   `forgetContainerPassword`, in that order: a check finishing between a forget and a later cancel would keep the
   password behind the forget. A check whose id the flow no longer holds (cancelled, answered over MCP, swept) is ignored
   when it answers. The backend half: `src-tauri/src/commands/DETAILS.md` § "The one deliberate drop".
-- **The fallback pane behind the prompt names a backup**: `renderListingError(error, { path })` picks
-  `errors.listing.resticRepoNeedsPassword` for a repo path, since it's visible for the whole check.
+- **The fallback pane behind the prompt names a backup**: `renderListingError(error)` picks
+  `errors.listing.resticRepoNeedsPassword` for a `resticRepo` container, since it's visible for the whole check.
 
 - **Interception is a branch in `handleTransferError`** (`pane/dialog-state.svelte.ts`), NOT in the transfer dialogs.
   When `error.type === 'archive_needs_password'`, it shows `UnlockDialog` and returns before the generic-error path. It
@@ -500,8 +517,8 @@ Who answers what, and why:
 - **Paste** (`clipboard-operations.ts`) and **batch F5** (`file-operation-commands.ts::openUnifiedTransferDialog`) say
   `openRenameEditor`. They're the gestures where a person has just DIRECTED a copy somewhere, and they're what issue #50
   actually asked for ("all file managers I used so far would ask for a new name **when pasting**").
-- **An auto-confirmed F5 is MCP**, and says `nothing`: an agent's copy has no business pulling focus into a text field
-  in front of whoever is watching.
+- **An F5 anyone but a person started** says `nothing` (`initiator === 'user'` picks): an agent's copy has no business
+  pulling focus into a text field in front of whoever is watching, and the next keystroke there would edit a name.
 - **Drag and drop** (`drag-drop-controller.svelte.ts::DROP_DUPLICATE_FOLLOW_UP`) says `nothing`. A drag ends with the
   mouse, and stealing focus into a text field on mouse-release is the wrong shape.
 - **The Duplicate command** (`pane/duplicate-command.ts`) says `nothing`. ⌘D _is_ Finder's Duplicate, and the
@@ -555,12 +572,6 @@ copy/move:
   yellow "a file with this name is already here — Cmdr will replace it" warning (`targetWillBeOverwritten`); the
   conflict-policy radios never render. The inner-conflict policy passed to the backend is a fixed `overwrite` constant
   (a fresh empty zip has no entries, and two sources in one folder can't share a name).
-- **Auto-confirm never silently overwrites (data-safety gate).** For the MCP `compress {autoConfirm}` path,
-  `handleConfirm(isAuto=true)` proceeds unattended ONLY when the target doesn't already exist; if it does, it clears
-  `confirmed` and leaves the dialog open for the user to decide. The MCP tool's start round trip
-  (`mcp_await_operation_start`: the FE replies with the spawned `operationId`, or without one when the dialog stayed
-  open) honestly reflects both outcomes; see `execute_compress` in
-  `apps/desktop/src-tauri/src/mcp/executor/file_ops.rs`. Don't refactor this gate away.
 - **Confirm routes to `compressFiles`**, not `copyBetweenVolumes` (`transfer-dispatch.ts::dispatchCompress`). One
   command handles local and (later) remote sources; the scan preview still runs for the Size bar.
 - **A compression-level slider shows in compress mode only** (`CompressLevelControl.svelte`, below the scan tallies). It
@@ -657,7 +668,7 @@ The "files already exist" radios open on `fileOperations.defaultConflictPolicy` 
 ops, default "Ask later" = `stop`), the Total Commander habit of setting "overwrite older" once. A person opts in
 explicitly: a "Remember this choice" checkbox (with an `InfoTip`) sits right under the radios in
 `TransferConflictsSection.svelte`. The rules live in `remembered-conflict-policy.ts`, keyed on where the dialog's policy
-came from (`ConflictPolicySource`: `remembered`, `picked`, or `explicit`):
+came from (`ConflictPolicySource`: `remembered`, `picked`, `preset`, or `explicit`):
 
 - **One setting, and the box is derived from it.** It starts ticked exactly when the saved policy isn't `stop`
   (`rememberStartsTicked`). A confirm saves the selected policy when it's ticked and `stop` when it isn't, so unticking
@@ -671,26 +682,45 @@ came from (`ConflictPolicySource`: `remembered`, `picked`, or `explicit`):
   confirm while the radios (so the box) are off screen. It's skipped when the outcome equals the saved value, so sparse
   persistence never pins the default (`lib/settings/DETAILS.md` § Sparse persistence), and for compress, which has no
   conflict choice. An MDM lock refuses it inside `setSetting`.
-- **MCP neither reads nor writes it.** `autoConfirm` opens on its named policy (or `stop`) without reading the setting,
-  and a `dialog confirm` marks its policy `explicit`, even over a person's ticked box: an agent's choice is not the
-  person's habit.
-- **A remembered policy goes out only while its radios are on screen** (`conflictChoiceVisible`). Still checking,
-  "couldn't find out", or no clash at all: the confirm sends `stop` instead. Decision/why: a saved `overwrite` the
-  person never saw would otherwise apply to a clash the upfront check missed (a listing that couldn't run, a file that
-  appeared meanwhile), and confirming before the check answered would send a remembered `skip` without the names it
-  needs (below). A `picked` or `explicit` policy is sent as is.
-- **A remembered overwriting policy says so in words.** Under the radios, `.remembered-overwrite-note` (warning text,
-  icon, and a warning-colored rule on the dialog background, so it stands apart from the card's own warning tint) names
-  which files it replaces, and the radio group's `aria-describedby` points at it. It's gone once the person picks
-  anything, including another overwriting option, since that's no longer an unnoticed carry-over.
+- **MCP never writes it.** A `copy` / `move`'s `onConflict` is a `preset`, taking the remembered policy's place for that
+  one dialog, and a `dialog_confirm` marks its policy `explicit`, even over a person's ticked box: an agent's choice is
+  not the person's habit. A person picking a radio over a preset makes it `picked`, and the box saves it as usual.
+- **A remembered or preset policy goes out only while its radios are on screen** (`conflictChoiceVisible`). Still
+  checking, "couldn't find out", or no clash at all: the confirm sends `stop` instead. Decision/why: a saved `overwrite`
+  the person never saw would otherwise apply to a clash the upfront check missed (a listing that couldn't run, a file
+  that appeared meanwhile), and confirming before the check answered would send a remembered `skip` without the names it
+  needs (below). For a preset the stakes are a model's choice: an Enter while the check is pending must not send
+  `overwrite` with nothing on screen. A `picked` or `explicit` policy is sent as is.
+- **A remembered or preset overwriting policy says so in words.** Under the radios, `.remembered-overwrite-note`
+  (warning text, icon, and a warning-colored rule on the dialog background, so it stands apart from the card's own
+  warning tint) names which files it replaces, and the radio group's `aria-describedby` points at it. It's gone once the
+  person picks anything, including another overwriting option, since that's no longer an unnoticed carry-over. A preset
+  has its own wording: nobody saved it.
 
 E2E specs share one app per shard, so a saved policy would leak into the next spec; the conflict-family specs reset it
 through `resetRememberedConflictPolicy` (`test/e2e-playwright/conflict-helpers.ts`).
 
+### "Skip Mac-only hidden files" (#314)
+
+The "To" card ends with a checkbox and a link. The rules live in `mac-only-files.ts`; which names match, and what a
+transfer then does with them (the walks, the totals, a move's husk folders, a zip's `__MACOSX` sidecars), is the
+backend's: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Mac-only files a transfer leaves out".
+
+- **It starts from `fileOperations.macOnlyFiles`** (`include` / `skip` / `ask`, default `ask`): ticked only on `skip`.
+  The link names that default ("Including by default", "Skipping by default"), or on `ask` offers "Don't ask again", and
+  opens Settings at the row either way.
+- **The checkbox is always a one-off override**: ❌ it never writes the setting. Until the person touches it, it follows
+  a default they change through the link while the dialog is open.
+- **The preview walks with the same choice**, so the tallies match what the operation writes, and a flip walks again
+  (`transfer-scan-state.svelte.ts`'s mac-only `$effect`; the backend treats a preview that left out something else as a
+  miss, so a flip racing the confirm costs a rescan, never wrong totals).
+- **A confirm nobody saw** (skipped confirmation, a start with no dialog) sends the setting's starting state, so `ask`
+  includes them (`transfer-dispatch.ts`, `defaultMacOnlyFiles`). **A rename never leaves anything out**: rename mode
+  shows no checkbox, and the dispatch sends `include` for any `newName`.
+
 ### The confirm dispatches without waiting for the conflict check
 
-`handleConfirm` awaits `conflictCheckPromise` **only when the policy it sends is `skip`**. Every other policy dispatches
-as soon as the preview id is in hand, even with the check still running.
+A confirm dispatches as soon as the preview id is in hand, even with the check still running.
 
 **Why it's safe.** The upfront conflict list is not a correctness input, it's a bulk-skip perf optimization:
 `build_pre_skip_set` (`crates/cmdr-operations/src/transfer/transfer_driver/mod.rs`) returns an empty set unless
@@ -701,11 +731,12 @@ apply-to-all latching (`crates/cmdr-operations/src/conflict.rs`), and a backgrou
 the user through `../operation-conflict.svelte.ts`. So dispatching with `conflicts: []` costs pre-flight _information_,
 never safety.
 
-**Why `skip` is the exception, and why no human waits for it.** Under `Skip all` the names let the backend drop the
-clashing sources upfront instead of discovering each one serially through per-file `get_metadata` stats, so the progress
-bar reflects them immediately. A human can't select `skip` while the check is running — the policy radios live in the
-`{:else if totalConflictCount > 0 || mergeFolderCount > 0}` branch, unreachable while `isCheckingConflicts` — so that
-await belongs to the MCP auto-confirm path (`autoConfirmOnConflict: 'skip_all'`), where nobody is watching a button.
+**What `skip` gives up.** Under `Skip all` the names let the backend drop the clashing sources upfront instead of
+discovering each one serially through per-file `get_metadata` stats, so the progress bar reflects them immediately. A
+human can't select `skip` while the check is running — the policy radios live in the
+`{:else if totalConflictCount > 0 || mergeFolderCount > 0}` branch, unreachable while `isCheckingConflicts` — and a
+preset waits for those radios too. Only a `dialog_confirm` naming `skip_all` can get there first, and it costs that
+operation the head start.
 
 **What still gets awaited on every path:** `scan.scanStarted`. Dropping it is a three-part failure, not a missing id.
 The operation would dispatch with nothing to claim, fall into the backend's miss case, and re-walk the tree CONCURRENTLY
@@ -806,10 +837,10 @@ Two niceties on top:
   structural red error still wins. While it shows, Confirm is disabled and Enter does nothing (`confirmFromUser`), the
   way a path error disables them, with the notice as the reason. Decision/Why: the transfer asks the same question
   before it writes and refuses with the typed `destination_not_writable` error anyway, so an enabled button led only to
-  that refusal in an extra dialog. ❗ The gate sits in `confirmFromUser`, ❌ never `handleConfirm`: an MCP confirm and
-  the auto-confirm go through `handleConfirm` and meet the backend's typed refusal, where a refused confirm would leave
-  their round trip waiting. `unknown` shows nothing and blocks nothing. The phone case this exists for: copying onto a
-  Pixel's `/` surfaced only after confirm, as "Not enough space".
+  that refusal in an extra dialog. ❗ The gate sits in `confirmFromUser`, ❌ never `handleConfirm`: an MCP confirm goes
+  through `handleConfirm` and meets the backend's typed refusal, where a refused confirm would leave its round trip
+  waiting. `unknown` shows nothing and blocks nothing. The phone case this exists for: copying onto a Pixel's `/`
+  surfaced only after confirm, as "Not enough space".
 - **Yellow "this path repeats the place's folder" warning (#164).** The same debounced probe asks `destinationRootEcho`
   (the `destination_root_echo` command over `cmdr_fs::volume::root_echo`, whose rule and why live in
   `crates/cmdr-fs/DETAILS.md` § "`root_anchored`"). On a place rooted at a server folder, `/srv/data/photos` reads two
@@ -884,9 +915,9 @@ pane leaves a non-local volume id nothing registers. `start_scan_preview` refuse
 (`SourceNotConnected`) instead of walking `adb://…` on the Mac, and the wrapper hands it back as `{ refusal }`, which
 the scan state keeps as `sourceRefusal`. The dialog reads `unavailable`, says the phone or server isn't connected any
 more, and disables Confirm (Enter too): retrying or proceeding can only fail until it's back. A confirm that beats the
-refusal (MCP auto-confirm) reaches the backend, which answers `source_no_longer_connected` and its own error dialog. The
-delete dialog treats the refusal like a walk that stopped. Pinned by `TransferDialog.unavailable.test.ts` § "a source no
-volume answers for".
+refusal (MCP `dialog_confirm`) reaches the backend, which answers `source_no_longer_connected` and its own error dialog.
+The delete dialog treats the refusal like a walk that stopped. Pinned by `TransferDialog.unavailable.test.ts` § "a
+source no volume answers for".
 
 **The conflict check.** `transfer-conflict-check.svelte.ts` carries a `status` of `idle` / `checking` / `answered` /
 `unknown` (a bounded `withTimeout` at 35 s over the IPC, just above the backend's own 30 s budget, catches a call that
@@ -950,12 +981,14 @@ replace couldn't be saved, so the file stays; `transfer-error-messages.ts`).
 
 `insufficient_space` is a question, not a verdict: its `required` is an upper bound (files already at the destination
 can make a copy need less, and the backend only looks at them on a local disk), so the copy is worded "may not have
-enough space" and the error dialog offers **Copy anyway** beside Close. The click runs
-`dialog-state.handleTransferErrorCopyAnyway`, which starts the failed copy's birth context again (`retryPropsFrom`,
-fresh preview, same conflict policy) with `spaceShortfall: 'proceed'`, settling the failed one like a close. The field
-rides `TransferProgressPropsData` → `TransferProgressDialog` → `TransferDispatchConfig` → `copyBetweenVolumes`, and the
-backend then skips its free-space check (`SpaceShortfall` in `crates/cmdr-operations/DETAILS.md` § "The free-space
-pre-flight"). A destination that really fills up still stops the copy, as `destination_full`.
+enough space" and the error dialog offers **Copy anyway** beside Retry and Close (Retry, because freeing up space is
+what the suggestion asks for, and then the same copy is the way out; `destination_full` offers Retry for the same
+reason, in the dialog and on a retained queue row). The click runs `dialog-state.handleTransferErrorCopyAnyway`, which
+starts the failed copy's birth context again (`retryPropsFrom`, fresh preview, same conflict policy) with
+`spaceShortfall: 'proceed'`, settling the failed one like a close. The field rides `TransferProgressPropsData` →
+`TransferProgressDialog` → `TransferDispatchConfig` → `copyBetweenVolumes`, and the backend then skips its free-space
+check (`SpaceShortfall` in `crates/cmdr-operations/DETAILS.md` § "The free-space pre-flight"). A destination that really
+fills up still stops the copy, as `destination_full`.
 
 Close stays primary, so Enter takes the safe way out. The button appears only for a `copy` with a birth context: an
 adopted operation (queue window) and a retained failure have nothing to start again, and the suggestion text never names
@@ -1024,7 +1057,7 @@ Pinned by `TransferErrorDialog.typed.test.ts`, `DialogManager.svelte.test.ts`, a
   preview on teardown: the operation owns it, and a viewer detaching is not a cancel. The scan-error and scan-cancelled
   listeners also flip `started = true` as a terminal signal, so a late `scan-preview-complete` event can't dispatch an
   operation after we've errored or cancelled.
-- **A `transfer-scan-state` start can be overtaken before it's under way.** An MCP `dialog confirm` unmounts the dialog,
+- **A `transfer-scan-state` start can be overtaken before it's under way.** An MCP `dialog_confirm` unmounts the dialog,
   or the Copy/Move toggle lands on a same-volume move and `cancelPreview()` resets the scan, while the listeners are
   still registering. `startScan` reads its getters before the first await, and each start carries a generation that the
   next start and `cancelPreview()` bump. An overtaken start keeps no listener, starts nothing, and frees a preview whose
@@ -1431,9 +1464,9 @@ change, but it holds the slot until the id lands and can flash a frame.
 - **Cancel and rollback**: from the queue window's row, like any background job. **Quit gate**: backend-owned, it sees
   the registry, so nothing to do here. **Foreground claim**: none, on purpose (above).
 
-**MCP.** `dialog confirm` with `background: true` presses the same button: both confirmers take
+**MCP.** `dialog_confirm` with `background: true` presses the same button: both confirmers take
 `{ startInBackground, mcpRequestId }` (`../../file-explorer/pane/dialog-props.ts::ConfirmOptions`) and resolve a
 `ConfirmPress`. The request id rides the payload into `background.start`, so `startTransferOperation` answers the agent
 with the operation's id; the delete one answers `refusedPermanentDelete` instead of pressing, and a press a guard stops
 answers `notStarted`, both reaching the agent as `data.refusal`. Flow and contract:
-`apps/desktop/src-tauri/src/mcp/DETAILS.md` (the dialogs entry).
+`apps/desktop/src-tauri/src/tools/actions/DETAILS.md` (the dialogs entry).

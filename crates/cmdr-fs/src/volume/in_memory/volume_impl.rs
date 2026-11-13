@@ -2,19 +2,22 @@
 //! store, plus its read stream. What the double can be TOLD to be (the knobs,
 //! and the lies it tells on request) lives in the parent module.
 
-use super::{InMemoryEntry, InMemoryVolume};
+use super::carry_on::InMemoryVersion;
+use super::device::{Bandwidth, ContentSink, Yielder};
+use super::{InMemoryContent, InMemoryEntry, InMemoryVolume};
 use crate::entry::FileEntry;
 use crate::ignore_poison::IgnorePoison;
 use crate::ignore_poison::RwLockIgnorePoison;
 use crate::metadata::{CarriedMetadata, ClassOutcome, MetadataCaps, MetadataClasses, MetadataReport};
 use crate::volume::{
-    BackendKind, ConnectionState, CopyScanResult, IndexWalk, LaneKey, NodeIdentity, RenameWork, ScanConflict,
+    BackendKind, ConnectionState, CopyScanResult, IndexWalk, LaneKey, NodeIdentity, Presence, RenameWork, ScanConflict,
     SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, Volume, VolumeError,
-    VolumeReadStream, WriteAccess, WriteMode,
+    VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrReadMode,
 };
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::Arc;
 
 /// Chunk size for InMemoryReadStream (64 KB, small enough to test multi-chunk behavior
 /// without needing large test data).
@@ -22,38 +25,49 @@ const IN_MEMORY_STREAM_CHUNK_SIZE: usize = 64 * 1024;
 
 /// Streaming reader for in-memory files.
 struct InMemoryReadStream {
-    data: Vec<u8>,
-    offset: usize,
+    content: InMemoryContent,
+    offset: u64,
     /// The entry's `modified_at`, as the stream reports it.
     modified_at: Option<std::time::SystemTime>,
     /// Every other class the entry carries, as the stream reports it.
     metadata: CarriedMetadata,
     /// See [`InMemoryVolume::with_read_chunk_delay`]. `None` ⇒ no await ever pends.
     chunk_delay: Option<std::time::Duration>,
+    /// The device's shared throughput (`with_bandwidth`), when it has one.
+    bandwidth: Option<Arc<Bandwidth>>,
+    /// The device's breath between chunks (`with_yielding`), when it has one.
+    yielder: Option<Arc<Yielder>>,
+    /// Which version of the file this stream reads (`Volume::resume_read_stream`).
+    version: InMemoryVersion,
 }
 
 impl VolumeReadStream for InMemoryReadStream {
     fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
         Box::pin(async move {
-            if self.offset >= self.data.len() {
+            if self.offset >= self.content.len() {
                 return None;
             }
             if let Some(delay) = self.chunk_delay {
-                tokio::time::sleep(delay).await;
+                crate::rt::time::sleep(delay).await;
             }
-            let end = (self.offset + IN_MEMORY_STREAM_CHUNK_SIZE).min(self.data.len());
-            let chunk = self.data[self.offset..end].to_vec();
-            self.offset = end;
+            let chunk = self.content.read_at(self.offset, IN_MEMORY_STREAM_CHUNK_SIZE);
+            if let Some(bandwidth) = &self.bandwidth {
+                bandwidth.transfer(chunk.len()).await;
+            }
+            if let Some(yielder) = &self.yielder {
+                yielder.breathe().await;
+            }
+            self.offset += chunk.len() as u64;
             Some(Ok(chunk))
         })
     }
 
     fn total_size(&self) -> StreamLength {
-        StreamLength::Known(self.data.len() as u64)
+        StreamLength::Known(self.content.len())
     }
 
     fn bytes_read(&self) -> u64 {
-        self.offset as u64
+        self.offset
     }
 
     fn modified_at(&self) -> Option<std::time::SystemTime> {
@@ -63,11 +77,19 @@ impl VolumeReadStream for InMemoryReadStream {
     fn metadata(&self, wanted: MetadataClasses) -> CarriedMetadata {
         self.metadata.clone().restricted_to(wanted)
     }
+
+    fn source_version(&self) -> Option<crate::volume::SourceVersion> {
+        Some(crate::volume::SourceVersion::new(self.version.clone()))
+    }
 }
 
 impl Volume for InMemoryVolume {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn stands_in_for_own_disk(&self) -> Option<&Path> {
+        self.own_disk_home()
     }
 
     fn connection_state(&self) -> Option<ConnectionState> {
@@ -106,6 +128,8 @@ impl Volume for InMemoryVolume {
         _on_progress: Option<&'a (dyn Fn(crate::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
+            // A device breathes at every call (`with_yielding`; a no-op otherwise).
+            self.breathe().await;
             // Check for injected error (E2E testing). Cleared after one use to enable retry testing.
             #[cfg(feature = "playwright-e2e")]
             {
@@ -124,6 +148,15 @@ impl Volume for InMemoryVolume {
             })?;
 
             let target_dir = self.normalize(path);
+            if self.held_folders_only && target_dir != self.root && target_dir != Path::new("/") {
+                match entries.get(&target_dir) {
+                    None => return Err(VolumeError::NotFound(target_dir.display().to_string())),
+                    Some(entry) if !entry.metadata.is_directory => {
+                        return Err(VolumeError::NotADirectory(target_dir.display().to_string()));
+                    }
+                    Some(_) => {}
+                }
+            }
 
             // Find all entries whose parent matches this directory
             let mut result: Vec<FileEntry> = entries
@@ -158,13 +191,25 @@ impl Volume for InMemoryVolume {
         &'a self,
         path: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.stat_with(path, |entry| self.as_listed(entry.clone())) })
+        Box::pin(async move {
+            // A device breathes at every call (`with_yielding`; a no-op otherwise).
+            self.breathe().await;
+            self.stat_with(path, |entry| self.as_listed(entry.clone()))
+        })
     }
 
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
         Box::pin(async move {
+            // A device breathes at every call (`with_yielding`; a no-op otherwise).
+            self.breathe().await;
             let normalized = self.normalize(path);
-            self.entries.read_ignore_poison().contains_key(&normalized)
+            // The root has no stored entry, but it's there as long as the volume is: a
+            // "no" here once walked the demo's pane off `/` and home (the deleted-folder poll).
+            if normalized == self.root || self.entries.read_ignore_poison().contains_key(&normalized) {
+                Presence::Present
+            } else {
+                Presence::Absent
+            }
         })
     }
 
@@ -218,19 +263,28 @@ impl Volume for InMemoryVolume {
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let mut entries = self.entries.write().map_err(|_| VolumeError::IoError {
-                message: "Lock poisoned".into(),
-                raw_os_error: None,
-            })?;
+            let result: Result<(), VolumeError> = async {
+                // A device breathes at every call (`with_yielding`; a no-op otherwise).
+                self.breathe().await;
+                let mut entries = self.entries.write().map_err(|_| VolumeError::IoError {
+                    message: "Lock poisoned".into(),
+                    raw_os_error: None,
+                })?;
 
-            let normalized = self.normalize(path);
+                let normalized = self.normalize(path);
 
-            if entries.contains_key(&normalized) {
-                return Err(VolumeError::AlreadyExists(normalized.display().to_string()));
+                if entries.contains_key(&normalized) {
+                    return Err(VolumeError::AlreadyExists(normalized.display().to_string()));
+                }
+
+                Self::insert_file(&mut entries, normalized, InMemoryContent::bytes(content));
+                Ok(())
             }
-
-            Self::insert_file(&mut entries, normalized, content.to_vec());
-            Ok(())
+            .await;
+            if result.is_ok() {
+                self.patch_created_at(&self.normalize(path)).await;
+            }
+            result
         })
     }
 
@@ -239,43 +293,52 @@ impl Volume for InMemoryVolume {
         path: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            if self.create_directory_not_found {
-                return Err(VolumeError::NotFound(self.normalize(path).display().to_string()));
+            let result: Result<(), VolumeError> = async {
+                // A device breathes at every call (`with_yielding`; a no-op otherwise).
+                self.breathe().await;
+                if self.create_directory_not_found {
+                    return Err(VolumeError::NotFound(self.normalize(path).display().to_string()));
+                }
+
+                let mut entries = self.entries.write().map_err(|_| VolumeError::IoError {
+                    message: "Lock poisoned".into(),
+                    raw_os_error: None,
+                })?;
+
+                let normalized = self.normalize(path);
+
+                // Mirror `std::fs::create_dir`: error on an existing entry rather
+                // than overwriting it. This is what lets the folder-merge walker use
+                // `AlreadyExists` as the "this level pre-existed, merge into it"
+                // signal (see `Volume::create_directory_errors_on_existing_dir`).
+                if entries.contains_key(&normalized) {
+                    return Err(VolumeError::AlreadyExists(normalized.display().to_string()));
+                }
+
+                let name = normalized
+                    .file_name()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_default();
+
+                let metadata = FileEntry {
+                    modified_at: Some(Self::now_secs()),
+                    created_at: Some(Self::now_secs()),
+                    permissions: 0o755,
+                    owner: "testuser".to_string(),
+                    group: "staff".to_string(),
+                    ..FileEntry::new(name, normalized.display().to_string(), true, false)
+                };
+
+                Self::touch_parent_of(&mut entries, &normalized);
+                entries.insert(normalized, InMemoryEntry::new(metadata, None));
+
+                Ok(())
             }
-
-            let mut entries = self.entries.write().map_err(|_| VolumeError::IoError {
-                message: "Lock poisoned".into(),
-                raw_os_error: None,
-            })?;
-
-            let normalized = self.normalize(path);
-
-            // Mirror `std::fs::create_dir`: error on an existing entry rather
-            // than overwriting it. This is what lets the folder-merge walker use
-            // `AlreadyExists` as the "this level pre-existed, merge into it"
-            // signal (see `Volume::create_directory_errors_on_existing_dir`).
-            if entries.contains_key(&normalized) {
-                return Err(VolumeError::AlreadyExists(normalized.display().to_string()));
+            .await;
+            if result.is_ok() {
+                self.patch_created_at(&self.normalize(path)).await;
             }
-
-            let name = normalized
-                .file_name()
-                .map(|s| s.to_string_lossy().to_string())
-                .unwrap_or_default();
-
-            let metadata = FileEntry {
-                modified_at: Some(Self::now_secs()),
-                created_at: Some(Self::now_secs()),
-                permissions: 0o755,
-                owner: "testuser".to_string(),
-                group: "staff".to_string(),
-                ..FileEntry::new(name, normalized.display().to_string(), true, false)
-            };
-
-            Self::touch_parent_of(&mut entries, &normalized);
-            entries.insert(normalized, InMemoryEntry::new(metadata, None));
-
-            Ok(())
+            result
         })
     }
 
@@ -283,6 +346,36 @@ impl Volume for InMemoryVolume {
     /// folder's date only with `folder_dates`), like the reference it is: a listing shows the dates and the mode,
     /// [`InMemoryVolume::carried_metadata`] the rest. A class outside its caps
     /// is `NotApplicable`; a path that isn't there refuses every class.
+    fn supports_xattrs(&self) -> bool {
+        true
+    }
+
+    fn read_xattr_many<'a>(
+        &'a self,
+        paths: &'a [PathBuf],
+        name: &'a str,
+        mode: XattrReadMode,
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
+        Box::pin(async move { self.read_xattr_many_impl(paths, name, mode) })
+    }
+
+    fn write_xattr<'a>(
+        &'a self,
+        path: &'a Path,
+        name: &'a str,
+        value: &'a [u8],
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.write_xattr_impl(path, name, value) })
+    }
+
+    fn remove_xattr<'a>(
+        &'a self,
+        path: &'a Path,
+        name: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.remove_xattr_impl(path, name) })
+    }
+
     fn apply_metadata<'a>(
         &'a self,
         path: &'a Path,
@@ -348,36 +441,45 @@ impl Volume for InMemoryVolume {
 
     fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            if self.delete_fails {
-                return Err(VolumeError::IoError {
-                    message: "injected delete failure".into(),
+            let result: Result<(), VolumeError> = async {
+                // A device breathes at every call (`with_yielding`; a no-op otherwise).
+                self.breathe().await;
+                if self.delete_fails {
+                    return Err(VolumeError::IoError {
+                        message: "injected delete failure".into(),
+                        raw_os_error: None,
+                    });
+                }
+
+                let mut entries = self.entries.write().map_err(|_| VolumeError::IoError {
+                    message: "Lock poisoned".into(),
                     raw_os_error: None,
-                });
+                })?;
+
+                let normalized = self.normalize(path);
+
+                // `Volume::delete`'s contract is "file or EMPTY directory only"
+                // (LocalPosix uses `std::fs::remove_dir`, which fails `ENOTEMPTY`;
+                // SMB returns STATUS_DIRECTORY_NOT_EMPTY). Honor it here, because
+                // real data-safety logic LEANS on the refusal: the same-volume
+                // rename-merge preserves a skipped child's source purely by letting
+                // its parent's cleanup delete fail, and the volume move's source
+                // sweep relies on the same shape. A test double that deleted a
+                // non-empty directory would orphan the children in the map and let
+                // every such regression pass silently.
+                Self::refuse_if_held(&entries, &normalized)?;
+
+                entries
+                    .remove(&normalized)
+                    .ok_or_else(|| VolumeError::NotFound(normalized.display().to_string()))?;
+                Self::touch_parent_of(&mut entries, &normalized);
+                Ok(())
             }
-
-            let mut entries = self.entries.write().map_err(|_| VolumeError::IoError {
-                message: "Lock poisoned".into(),
-                raw_os_error: None,
-            })?;
-
-            let normalized = self.normalize(path);
-
-            // `Volume::delete`'s contract is "file or EMPTY directory only"
-            // (LocalPosix uses `std::fs::remove_dir`, which fails `ENOTEMPTY`;
-            // SMB returns STATUS_DIRECTORY_NOT_EMPTY). Honor it here, because
-            // real data-safety logic LEANS on the refusal: the same-volume
-            // rename-merge preserves a skipped child's source purely by letting
-            // its parent's cleanup delete fail, and the volume move's source
-            // sweep relies on the same shape. A test double that deleted a
-            // non-empty directory would orphan the children in the map and let
-            // every such regression pass silently.
-            Self::refuse_if_held(&entries, &normalized)?;
-
-            entries
-                .remove(&normalized)
-                .ok_or_else(|| VolumeError::NotFound(normalized.display().to_string()))?;
-            Self::touch_parent_of(&mut entries, &normalized);
-            Ok(())
+            .await;
+            if result.is_ok() {
+                self.patch_deleted_at(&self.normalize(path)).await;
+            }
+            result
         })
     }
 
@@ -426,80 +528,89 @@ impl Volume for InMemoryVolume {
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            if self.renames_by_copy {
-                return Err(VolumeError::NotSupported);
-            }
-            if let Some(failure) = &self.rename_failure {
-                return Err(failure.clone());
-            }
-            let mut entries = self.entries.write().map_err(|_| VolumeError::IoError {
-                message: "Lock poisoned".into(),
-                raw_os_error: None,
-            })?;
-
-            let from_normalized = self.normalize(from);
-            let to_normalized = self.normalize(to);
-
-            if !force && from_normalized != to_normalized && entries.contains_key(&to_normalized) {
-                return Err(VolumeError::AlreadyExists(to_normalized.display().to_string()));
-            }
-            // Even forced, never a folder that holds something (`Volume::rename`).
-            if from_normalized != to_normalized {
-                Self::refuse_if_held(&entries, &to_normalized)?;
-            }
-            if self.rename_to_failing.read_ignore_poison().contains(&to_normalized) {
-                return Err(VolumeError::IoError {
-                    message: crate::error_detail::ErrorDetail::at_path(
-                        "configured to fail a rename to ",
-                        to.to_string_lossy(),
-                    ),
+            let result: Result<(), VolumeError> = async {
+                // A device breathes at every call (`with_yielding`; a no-op otherwise).
+                self.breathe().await;
+                if self.renames_by_copy {
+                    return Err(VolumeError::NotSupported);
+                }
+                if let Some(failure) = &self.rename_failure {
+                    return Err(failure.clone());
+                }
+                let mut entries = self.entries.write().map_err(|_| VolumeError::IoError {
+                    message: "Lock poisoned".into(),
                     raw_os_error: None,
-                });
-            }
+                })?;
 
-            let mut entry = entries
-                .remove(&from_normalized)
-                .ok_or_else(|| VolumeError::NotFound(from_normalized.display().to_string()))?;
+                let from_normalized = self.normalize(from);
+                let to_normalized = self.normalize(to);
 
-            // Update the metadata to reflect the new name and path
-            let new_name = to_normalized
-                .file_name()
-                .map(|s| s.to_string_lossy().to_string())
-                .unwrap_or_default();
-            entry.metadata.name = new_name;
-            entry.metadata.path = to_normalized.display().to_string();
-            let was_directory = entry.metadata.is_directory;
+                if !force && from_normalized != to_normalized && entries.contains_key(&to_normalized) {
+                    return Err(VolumeError::AlreadyExists(to_normalized.display().to_string()));
+                }
+                // Even forced, never a folder that holds something (`Volume::rename`).
+                if from_normalized != to_normalized {
+                    Self::refuse_if_held(&entries, &to_normalized)?;
+                }
+                if self.rename_to_failing.read_ignore_poison().contains(&to_normalized) {
+                    return Err(VolumeError::IoError {
+                        message: crate::error_detail::ErrorDetail::at_path(
+                            "configured to fail a rename to ",
+                            to.to_string_lossy(),
+                        ),
+                        raw_os_error: None,
+                    });
+                }
 
-            Self::touch_parent_of(&mut entries, &from_normalized);
-            Self::touch_parent_of(&mut entries, &to_normalized);
-            entries.insert(to_normalized.clone(), entry);
+                let mut entry = entries
+                    .remove(&from_normalized)
+                    .ok_or_else(|| VolumeError::NotFound(from_normalized.display().to_string()))?;
 
-            // Renaming a DIRECTORY carries its whole subtree along — that's the
-            // single server-side call the same-volume move is built on ("a whole
-            // subtree moves with one rename, never descended"). Re-key every
-            // descendant. Moving only the directory node would silently orphan
-            // the contents: they'd vanish from every listing while still sitting
-            // in the map, so a test asserting by exact path would still find them
-            // and a subtree walk would not — passing vacuously over exactly the
-            // data-loss shape these tests exist to catch.
-            if was_directory {
-                let descendants: Vec<PathBuf> = entries
-                    .keys()
-                    .filter(|k| k.starts_with(&from_normalized) && *k != &from_normalized)
-                    .cloned()
-                    .collect();
-                for old_key in descendants {
-                    let Ok(suffix) = old_key.strip_prefix(&from_normalized) else {
-                        continue;
-                    };
-                    let new_key = to_normalized.join(suffix);
-                    if let Some(mut moved) = entries.remove(&old_key) {
-                        moved.metadata.path = new_key.display().to_string();
-                        entries.insert(new_key, moved);
+                // Update the metadata to reflect the new name and path
+                let new_name = to_normalized
+                    .file_name()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                entry.metadata.name = new_name;
+                entry.metadata.path = to_normalized.display().to_string();
+                let was_directory = entry.metadata.is_directory;
+
+                Self::touch_parent_of(&mut entries, &from_normalized);
+                Self::touch_parent_of(&mut entries, &to_normalized);
+                entries.insert(to_normalized.clone(), entry);
+
+                // Renaming a DIRECTORY carries its whole subtree along — that's the
+                // single server-side call the same-volume move is built on ("a whole
+                // subtree moves with one rename, never descended"). Re-key every
+                // descendant. Moving only the directory node would silently orphan
+                // the contents: they'd vanish from every listing while still sitting
+                // in the map, so a test asserting by exact path would still find them
+                // and a subtree walk would not — passing vacuously over exactly the
+                // data-loss shape these tests exist to catch.
+                if was_directory {
+                    let descendants: Vec<PathBuf> = entries
+                        .keys()
+                        .filter(|k| k.starts_with(&from_normalized) && *k != &from_normalized)
+                        .cloned()
+                        .collect();
+                    for old_key in descendants {
+                        let Ok(suffix) = old_key.strip_prefix(&from_normalized) else {
+                            continue;
+                        };
+                        let new_key = to_normalized.join(suffix);
+                        if let Some(mut moved) = entries.remove(&old_key) {
+                            moved.metadata.path = new_key.display().to_string();
+                            entries.insert(new_key, moved);
+                        }
                     }
                 }
+                Ok(())
             }
-            Ok(())
+            .await;
+            if result.is_ok() {
+                self.patch_renamed_at(&self.normalize(from), &self.normalize(to)).await;
+            }
+            result
         })
     }
 
@@ -526,84 +637,31 @@ impl Volume for InMemoryVolume {
         path: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let normalized = self.normalize(path);
-            let entries = self.entries.read().map_err(|_| VolumeError::IoError {
-                message: "Lock poisoned".into(),
-                raw_os_error: None,
-            })?;
-
-            // Check if the path is a file
-            if let Some(entry) = entries.get(&normalized)
-                && !entry.metadata.is_directory
-            {
-                return Ok(CopyScanResult {
-                    file_count: 1,
-                    dir_count: 0,
-                    total_bytes: entry.metadata.size.unwrap_or(0),
-                    // In-memory volume has no hardlinks: footprints are equal.
-                    dedup_bytes: entry.metadata.size.unwrap_or(0),
-                    top_level_is_directory: false,
-                    top_level_modified_at: entry.metadata.modified_at,
-                    top_level_created_at: entry.metadata.created_at,
-                });
-            }
-
-            // Recursively scan all descendants
-            let mut file_count = 0;
-            let mut dir_count = 0;
-            let mut total_bytes = 0u64;
-
-            for (entry_path, entry) in entries.iter() {
-                // Skip the root path itself, only count descendants
-                if entry_path == &normalized {
-                    continue;
-                }
-                if !entry_path.starts_with(&normalized) {
-                    continue;
-                }
-                if entry.metadata.is_directory {
-                    dir_count += 1;
-                } else {
-                    file_count += 1;
-                    total_bytes += entry.metadata.size.unwrap_or(0);
-                }
-            }
-
-            Ok(CopyScanResult {
-                file_count,
-                dir_count,
-                total_bytes,
-                // In-memory volume has no hardlinks: footprints are equal.
-                dedup_bytes: total_bytes,
-                // We only reach this branch if the path isn't a known file
-                // entry. In-memory roots and unknown paths both report `true`
-                // to match how callers use the flag (fall through to the
-                // directory-recursion path). Empty roots or unknown paths
-                // behave like empty directories, which is the existing
-                // contract on this backend.
-                top_level_is_directory: true,
-                top_level_modified_at: entries.get(&normalized).and_then(|entry| entry.metadata.modified_at),
-                top_level_created_at: entries.get(&normalized).and_then(|entry| entry.metadata.created_at),
-            })
+            // A device breathes at every call (`with_yielding`; a no-op otherwise).
+            self.breathe().await;
+            self.scan_subtree(path, crate::mac_only_files::MacOnlyFiles::Include)
         })
     }
 
     /// The trait's per-path default, plus every entry handed to the boundary's
     /// recorder, so a transfer over the double draws as complete a tree as one
     /// over a walking backend. The counts and their one-report-per-path rhythm
-    /// are the default's, unchanged.
+    /// are the default's, unchanged. What the boundary leaves out (#314) is
+    /// neither counted nor recorded.
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
         paths: &'a [PathBuf],
         boundary: &'a crate::volume::ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<crate::volume::BatchScanResult, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
+            // A device breathes at every call (`with_yielding`; a no-op otherwise).
+            self.breathe().await;
             let mut per_path = Vec::with_capacity(paths.len());
             for path in paths {
                 boundary.check().await?;
-                let scan = self.scan_for_copy(path).await?;
+                let scan = self.scan_subtree(path, boundary.mac_only())?;
                 if let Some(recorder) = boundary.recorder() {
-                    self.record_subtree(path, recorder.as_ref());
+                    self.record_subtree(path, recorder.as_ref(), boundary.mac_only());
                 }
                 boundary.counted(&scan).await?;
                 per_path.push((path.clone(), scan));
@@ -637,6 +695,8 @@ impl Volume for InMemoryVolume {
         path: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
+            // A device breathes at every call (`with_yielding`; a no-op otherwise).
+            self.breathe().await;
             let normalized = self.normalize(path);
             let entries = self.entries.read().map_err(|_| VolumeError::IoError {
                 message: "Lock poisoned".into(),
@@ -654,17 +714,59 @@ impl Volume for InMemoryVolume {
                 });
             }
 
-            let data = entry.content.clone().unwrap_or_default();
+            let content = entry
+                .content
+                .clone()
+                .unwrap_or_else(|| InMemoryContent::bytes(Vec::new()));
             let modified_at = entry
                 .metadata
                 .modified_at
                 .map(|secs| std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs));
             Ok(Box::new(InMemoryReadStream {
-                data,
+                content,
                 offset: 0,
                 modified_at,
                 metadata: Self::carried_of(entry).restricted_to(self.metadata_caps.reports),
                 chunk_delay: self.read_chunk_delay,
+                bandwidth: self.bandwidth(),
+                yielder: self.yielder(),
+                version: InMemoryVersion::of(entry),
+            }) as Box<dyn VolumeReadStream>)
+        })
+    }
+
+    /// The same bytes from `offset`, once the entry still holds the very bytes
+    /// and date `version` saw; `SourceChanged` after any rewrite.
+    fn resume_read_stream<'a>(
+        &'a self,
+        path: &'a Path,
+        version: &'a crate::volume::SourceVersion,
+        offset: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            self.breathe().await;
+            let Some(version) = version.downcast_ref::<InMemoryVersion>() else {
+                return Err(VolumeError::NotSupported);
+            };
+            let normalized = self.normalize(path);
+            let entries = self.entries.read_ignore_poison();
+            let entry = entries
+                .get(&normalized)
+                .ok_or_else(|| VolumeError::NotFound(normalized.display().to_string()))?;
+            if !version.matches(entry) {
+                return Err(VolumeError::SourceChanged(path.display().to_string()));
+            }
+            Ok(Box::new(InMemoryReadStream {
+                content: version.content.clone(),
+                offset: offset.min(version.content.len()),
+                modified_at: version
+                    .modified_at
+                    .map(|secs| std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)),
+                metadata: Self::carried_of(entry).restricted_to(self.metadata_caps.reports),
+                chunk_delay: self.read_chunk_delay,
+                bandwidth: self.bandwidth(),
+                yielder: self.yielder(),
+                version: version.clone(),
             }) as Box<dyn VolumeReadStream>)
         })
     }
@@ -691,10 +793,11 @@ impl Volume for InMemoryVolume {
             if entry.metadata.is_directory {
                 return Err(VolumeError::IsADirectory(normalized.display().to_string()));
             }
-            let content = entry.content.as_deref().unwrap_or_default();
-            let start = (offset as usize).min(content.len());
-            let end = start.saturating_add(len).min(content.len());
-            Ok(content[start..end].to_vec())
+            // Never paced: positioned reads are the viewer's, which polls once.
+            Ok(entry
+                .content
+                .as_ref()
+                .map_or_else(Vec::new, |content| content.read_at(offset, len)))
         })
     }
 
@@ -714,52 +817,85 @@ impl Volume for InMemoryVolume {
             return Box::pin(async { Err(VolumeError::NotSupported) });
         };
         Box::pin(async move {
-            // What it keeps: of the flags only `staged_flags`, the ones a real
-            // destination puts on the staged temp; the copy puts the rest on
-            // after the landing rename (`Volume::apply_metadata`).
-            let mut carried = stream.metadata(self.metadata_caps.stores);
-            carried.flags = carried.flags.intersection(self.metadata_caps.staged_flags);
-            let kept = carried
-                .clone()
-                .restricted_to(MetadataClasses::ALL.without(self.write_refuses));
-            let mut data = Vec::new();
-            let mut bytes_written = 0u64;
+            let result: Result<StreamWritten, VolumeError> = async {
+                // What it keeps: of the flags only `staged_flags`, the ones a real
+                // destination puts on the staged temp; the copy puts the rest on
+                // after the landing rename (`Volume::apply_metadata`).
+                let mut carried = stream.metadata(self.metadata_caps.stores);
+                carried.flags = carried.flags.intersection(self.metadata_caps.staged_flags);
+                let kept = carried
+                    .clone()
+                    .restricted_to(MetadataClasses::ALL.without(self.write_refuses));
+                self.check_room_for(size)?;
+                let mut data = ContentSink::default();
+                let mut bytes_written = 0u64;
 
-            while let Some(result) = stream.next_chunk().await {
-                let chunk = result?;
-                bytes_written += chunk.len() as u64;
-                data.extend_from_slice(&chunk);
+                while let Some(result) = stream.next_chunk().await {
+                    let chunk = match result {
+                        Ok(chunk) => chunk,
+                        Err(e) => {
+                            // A disk keeps what reached it; the engine carries on from there.
+                            if self.continues_writes {
+                                let _ = self.replace_whole(dest, data.finish());
+                            }
+                            return Err(e);
+                        }
+                    };
+                    bytes_written += chunk.len() as u64;
+                    data.push(&chunk);
+                    self.breathe().await;
 
-                if on_progress(StreamWriteProgress {
-                    bytes_written,
-                    expected_length: StreamLength::Known(size),
-                }) == std::ops::ControlFlow::Break(())
-                {
-                    return Err(VolumeError::IoError {
-                        message: "Operation cancelled".into(),
-                        raw_os_error: None,
-                    });
+                    if on_progress(StreamWriteProgress::in_order(bytes_written, StreamLength::Known(size)))
+                        == std::ops::ControlFlow::Break(())
+                    {
+                        // `Cancelled`, as every real backend answers a stopped stream:
+                        // an `IoError` here made a cancelled copy end in `write-error`.
+                        return Err(VolumeError::Cancelled("Operation cancelled".into()));
+                    }
                 }
-            }
 
-            if self.publishes_writes_whole && mode == WriteMode::CreateOrReplace {
-                self.replace_whole(dest, data)?;
-            } else {
-                self.create_file(dest, &data).await?;
+                let data = data.finish();
+                if self.publishes_writes_whole && mode == WriteMode::CreateOrReplace {
+                    self.replace_whole(dest, data)?;
+                } else {
+                    self.create_content(dest, data)?;
+                }
+                // Keeps the source's date the way a real destination does, so an
+                // engine test copying onto the double sees the same answer.
+                if let Some(secs) = stream
+                    .modified_at()
+                    .and_then(|date| date.duration_since(std::time::UNIX_EPOCH).ok())
+                {
+                    self.set_modified_at(dest, Some(secs.as_secs()));
+                }
+                if !kept.is_empty() {
+                    self.set_carried_metadata(dest, kept);
+                }
+                Ok(self.written(dest, bytes_written, &carried, stream.modified_at()))
             }
-            // Keeps the source's date the way a real destination does, so an
-            // engine test copying onto the double sees the same answer.
-            if let Some(secs) = stream
-                .modified_at()
-                .and_then(|date| date.duration_since(std::time::UNIX_EPOCH).ok())
-            {
-                self.set_modified_at(dest, Some(secs.as_secs()));
+            .await;
+            if result.is_ok() {
+                self.patch_created_at(&self.normalize(dest)).await;
             }
-            if !kept.is_empty() {
-                self.set_carried_metadata(dest, kept);
-            }
-            Ok(self.written(dest, bytes_written, &carried, stream.modified_at()))
+            result
         })
+    }
+
+    fn continues_writes(&self) -> bool {
+        self.continues_writes
+    }
+
+    /// The partial at `target`, cut to `at`, then the stream after it
+    /// (`carry_on.rs`).
+    fn continue_write_from_stream<'a>(
+        &'a self,
+        target: &'a Path,
+        at: u64,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
+        self.continue_write_impl(target, at, length, stream, on_progress)
     }
 
     #[cfg(feature = "playwright-e2e")]
@@ -768,7 +904,11 @@ impl Volume for InMemoryVolume {
     }
 
     fn get_space_info<'a>(&'a self) -> Pin<Box<dyn Future<Output = Result<SpaceInfo, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.space_info.ok_or(VolumeError::NotSupported) })
+        Box::pin(async move {
+            self.capacity_space()
+                .or(self.space_info)
+                .ok_or(VolumeError::NotSupported)
+        })
     }
 
     /// The deepest [`with_space_info_under`](Self::with_space_info_under) subtree
@@ -808,6 +948,15 @@ impl Volume for InMemoryVolume {
 
     fn hold_for_transfer(&self) -> Option<crate::volume::TransferHold> {
         self.transfer_hold()
+    }
+
+    fn notify_mutation<'a>(
+        &'a self,
+        _volume_id: &'a str,
+        parent_path: &'a Path,
+        mutation: crate::volume::MutationEvent,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+        Box::pin(async move { self.patch_reported(parent_path, mutation).await })
     }
 
     fn supports_local_fs_access(&self) -> bool {

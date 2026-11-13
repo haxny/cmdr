@@ -52,13 +52,16 @@ use super::scan_cache::{ScanOutcome, ScanPreviews};
 use super::scan_watchdog::{SCAN_INACTIVITY_LIMIT, ScanTarget, ScanWatchdog};
 use super::state::ScanPreviewState;
 use super::types::{
-    ScanPreviewErrorEvent, ScanPreviewPurpose, ScanPreviewStartResult, ScanPreviewTotals, WriteOperationError,
+    ScanPreviewErrorEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanPreviewTotals,
+    WriteOperationError,
 };
 use cmdr_fs::volume::Volume;
 
+#[cfg(not(target_family = "wasm"))]
 mod local;
 mod volume;
 
+#[cfg(not(target_family = "wasm"))]
 pub(super) use local::run_scan_preview;
 #[cfg(test)]
 pub(super) use volume::count_selected_links_as_links;
@@ -82,6 +85,15 @@ impl Operations {
     /// the operation's live tree (`super::transfer_tree`), carried to the
     /// operation in the cached result. A compress's LOCAL walk samples a
     /// compressed-size estimate (`compress_estimate`); a volume walk never samples.
+    /// A DELETE preview over the person's own home folder, or a folder holding
+    /// it, refuses before anything walks (`home_folder.rs`).
+    /// `mac_only` is what the transfer will leave out (`cmdr_fs::mac_only_files`):
+    /// the walk leaves the same files out, and the dialog starts a new preview
+    /// when the person flips it. A delete passes `Include`.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the IPC command's arguments, one each: what to walk, where, how often to report, and what for"
+    )]
     pub fn start_scan_preview(
         &self,
         events: Arc<dyn ScanPreviewEventSink>,
@@ -90,13 +102,36 @@ impl Operations {
         source_volume_id: String,
         progress_interval_ms: u64,
         purpose: ScanPreviewPurpose,
-    ) -> ScanPreviewStartResult {
+        mac_only: cmdr_fs::mac_only_files::MacOnlyFiles,
+    ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
+        // A delete of the person's own home folder, or a folder holding it, is
+        // refused at its start (`home_folder.rs`); refusing here too lets the
+        // dialog say so up front, without sizing up the whole disk first.
+        if purpose == ScanPreviewPurpose::Delete
+            && let Some(hit) = self.home_folder_hit(&source_volume_id, &sources)
+        {
+            return Err(ScanPreviewRefusal::HomeFolder {
+                path: hit.path,
+                relation: hit.relation,
+            });
+        }
         let preview_id = Uuid::new_v4().to_string();
         let preview_id_clone = preview_id.clone();
+        // `None` means "walk the local disk". A host with no local disk (the browser
+        // demo) walks the volume its id names instead.
+        let source_volume = source_volume.or_else(|| {
+            let volumes = self.host().volumes();
+            volumes
+                .local_disk(&source_volume_id)
+                .is_none()
+                .then(|| volumes.get(&source_volume_id))
+                .flatten()
+        });
 
         let state = Arc::new(ScanPreviewState {
             cancelled: AtomicBool::new(false),
             progress_interval: Duration::from_millis(progress_interval_ms),
+            mac_only,
         });
 
         self.stores()
@@ -135,6 +170,16 @@ impl Operations {
                 .await;
             });
         } else {
+            #[cfg(target_family = "wasm")]
+            {
+                // No local disk here and no volume under the id: nothing to walk.
+                if watchdog.claim_outcome() {
+                    let path = sources.first().map(|p| p.display().to_string()).unwrap_or_default();
+                    let error = WriteOperationError::SourceNoLongerConnected { path };
+                    settle_failed_preview(self.stores().previews(), &*events, &watchdog, preview_id.clone(), error);
+                }
+            }
+            #[cfg(not(target_family = "wasm"))]
             // The same panic a bare `thread::spawn` raises when the OS refuses a
             // thread; the name is what's new.
             std::thread::Builder::new()
@@ -145,7 +190,7 @@ impl Operations {
                 .expect("the OS starts the scan preview's thread");
         }
 
-        ScanPreviewStartResult { preview_id }
+        Ok(ScanPreviewStartResult { preview_id })
     }
 
     /// Returns the cached totals from a completed scan preview, or `None` if the

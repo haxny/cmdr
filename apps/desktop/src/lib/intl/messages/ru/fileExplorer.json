@@ -55,6 +55,11 @@
   "@fileExplorer.pane.locationEmpty": {
     "sourceHash": "4c4231e"
   },
+  "fileExplorer.pane.locationHiddenItems": "{location}. {emptyState}",
+  "@fileExplorer.pane.locationHiddenItems": {
+    "sourceHash": "c357dc8",
+    "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Ничего не выделено} one {Выделено: {countText}} few {Выделено: {countText}} many {Выделено: {countText}} other {Выделено: {countText}}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -85,7 +90,7 @@
   },
   "fileExplorer.archivedFile.label": "В архивном хранилище",
   "@fileExplorer.archivedFile.label": {
-    "sourceHash": "bdb8650"
+    "sourceHash": "78bf854"
   },
   "fileExplorer.archivedFile.tooltip": "Файл в архивном хранилище. Восстановите его в консоли поставщика хранилища, прежде чем открывать или копировать.",
   "@fileExplorer.archivedFile.tooltip": {
@@ -140,9 +145,13 @@
   "@fileExplorer.pane.directConnectionUnreachableToast": {
     "sourceHash": "4a5ca66"
   },
-  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "Что-то на этом Mac не дает Cmdr подключиться к серверу {server} напрямую, поэтому общая папка продолжает работать через системное подключение. Выключите и снова включите Cmdr в разделе «{localNetwork}» или проверьте приложение-брандмауэр.",
+  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "{platform, select, macos {Что-то на этом Mac не дает Cmdr подключиться к серверу {server} напрямую, поэтому общая папка продолжает работать через системное подключение. Выключите и снова включите Cmdr в разделе «{localNetwork}» или проверьте приложение-брандмауэр.} windows {Что-то на этом компьютере не дает Cmdr подключиться к серверу {server} напрямую, поэтому общая папка продолжает работать через системное подключение. Проверьте настройки брандмауэра.} other {Что-то на этом компьютере не дает Cmdr подключиться к серверу {server} напрямую, поэтому общая папка продолжает работать через системное подключение. Проверьте настройки брандмауэра.}}",
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
-    "sourceHash": "74f758e"
+    "sourceHash": "48523c1"
+  },
+  "fileExplorer.pane.directConnectionBlockedAfterUpdateToast": "Cmdr обновился, и после этого macOS иногда продолжает блокировать его прямое подключение к серверу {server}. Чтобы это исправить, выключите и снова включите Cmdr в разделе «{localNetwork}». До тех пор общая папка продолжает работать через более медленное системное подключение.",
+  "@fileExplorer.pane.directConnectionBlockedAfterUpdateToast": {
+    "sourceHash": "c0dba06"
   },
   "fileExplorer.pane.openLocalNetworkSettings": "Открыть настройки «{localNetwork}»",
   "@fileExplorer.pane.openLocalNetworkSettings": {
@@ -176,9 +185,9 @@
   "@fileExplorer.pane.directConnectionNotNetworkShareToast": {
     "sourceHash": "f634743"
   },
-  "fileExplorer.pane.trashUnconfirmedToast": "Не удалось подтвердить перемещение файла в Корзину. Возможно, том отвечает медленно и файл все же перемещен. Проверьте Корзину.",
+  "fileExplorer.pane.trashUnconfirmedToast": "{platform, select, windows {Не удалось подтвердить перемещение файла в Корзину. Возможно, том отвечает медленно и файл все же перемещен. Проверьте Корзину.} other {Не удалось подтвердить перемещение файла в Корзину. Возможно, том отвечает медленно и файл все же перемещен. Проверьте Корзину.}}",
   "@fileExplorer.pane.trashUnconfirmedToast": {
-    "sourceHash": "6764112"
+    "sourceHash": "46967f6"
   },
   "fileExplorer.pane.refreshStillRunningToast": "Чтение папки продолжается. Список обновится сразу после получения данных.",
   "@fileExplorer.pane.refreshStillRunningToast": {
@@ -212,9 +221,17 @@
   "@fileExplorer.pane.ejectFailedToast": {
     "sourceHash": "f4072a7"
   },
+  "fileExplorer.pane.detachShareFailedToast": "{platform, select, macos {Том {volumeName} не извлечен: {message}} windows {Том {volumeName} не отключен: {message}} other {Том {volumeName} не отключен: {message}}}",
+  "@fileExplorer.pane.detachShareFailedToast": {
+    "sourceHash": "2e00aff"
+  },
   "fileExplorer.errorPane.tryAgain": "Повторить попытку",
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
+  },
+  "fileExplorer.errorPane.openSmbEncryptionSetting": "Открыть настройки SMB",
+  "@fileExplorer.errorPane.openSmbEncryptionSetting": {
+    "sourceHash": "f428144"
   },
   "fileExplorer.errorPane.openSystemSettings": "Открыть {systemSettings}",
   "@fileExplorer.errorPane.openSystemSettings": {
@@ -224,9 +241,9 @@
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
   },
-  "fileExplorer.errorPane.goHome": "Перейти в папку пользователя",
+  "fileExplorer.errorPane.goHome": "{platform, select, windows {Перейти в папку пользователя} other {Перейти в папку пользователя}}",
   "@fileExplorer.errorPane.goHome": {
-    "sourceHash": "74b2a8b"
+    "sourceHash": "0ae4c72"
   },
   "fileExplorer.errorPane.technicalDetails": "Технические подробности",
   "@fileExplorer.errorPane.technicalDetails": {
@@ -304,6 +321,18 @@
   "@fileExplorer.openingToast.withApp": {
     "sourceHash": "68aaf91"
   },
+  "fileExplorer.open.notOnThisMac": "{platform, select, macos {Cmdr пока не может открыть этот файл в другом приложении: это не обычный файл на вашем Mac. Нажмите {viewKey} для просмотра.} windows {Cmdr пока не может открыть этот файл в другом приложении: это не обычный файл на вашем компьютере. Нажмите {viewKey} для просмотра.} other {Cmdr пока не может открыть этот файл в другом приложении: это не обычный файл на вашем компьютере. Нажмите {viewKey} для просмотра.}}",
+  "@fileExplorer.open.notOnThisMac": {
+    "sourceHash": "f927dac"
+  },
+  "fileExplorer.open.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr пока не может открыть этот файл в другом приложении: это не обычный файл на вашем Mac. Для просмотра используйте команду «Просмотр».} windows {Cmdr пока не может открыть этот файл в другом приложении: это не обычный файл на вашем компьютере. Для просмотра используйте команду «Просмотр».} other {Cmdr пока не может открыть этот файл в другом приложении: это не обычный файл на вашем компьютере. Для просмотра используйте команду «Просмотр».}}",
+  "@fileExplorer.open.notOnThisMacWithoutKey": {
+    "sourceHash": "b281a7e"
+  },
+  "fileExplorer.open.didNotOpen": "{platform, select, macos {Файл {fileName} не открылся. macOS не нашла этот файл, или нет приложения, которое его открывает.} windows {Файл {fileName} не открылся. Windows не нашла этот файл, или для него не назначено приложение.} other {Файл {fileName} не открылся. Возможно, файла уже нет, или нет приложения, которое его открывает.}}",
+  "@fileExplorer.open.didNotOpen": {
+    "sourceHash": "5df1868"
+  },
   "fileExplorer.openingToast.noApp": "Открытие «{fileName}»…",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -312,9 +341,9 @@
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "Панель функциональных клавиш скрыта. Снова включить ее можно в <settingsLink>настройках</settingsLink>.",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {Панель функциональных клавиш скрыта. Снова включить ее можно в <settingsLink>настройках</settingsLink>.} other {Панель функциональных клавиш скрыта. Снова включить ее можно в <settingsLink>настройках</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
-    "sourceHash": "f961d3b"
+    "sourceHash": "cb00b6d"
   },
   "fileExplorer.typeToJump.prefix": "Переход: ",
   "@fileExplorer.typeToJump.prefix": {
@@ -352,13 +381,13 @@
   "@fileExplorer.network.signIn": {
     "sourceHash": "bfd402b"
   },
-  "fileExplorer.network.osMountFallback.message": "Не удалось подключиться напрямую к <shareName>{share}</shareName>. Подключение установлено через системное SMB-подключение macOS. Обычно оно в 4 раза медленнее прямого подключения Cmdr, а иногда — в 100 раз. Нажмите кнопку ниже, чтобы попробовать еще раз.",
+  "fileExplorer.network.osMountFallback.message": "{platform, select, macos {Не удалось подключиться напрямую к <shareName>{share}</shareName>. Подключение установлено через системное SMB-подключение macOS. Обычно оно в 4 раза медленнее прямого подключения Cmdr, а иногда — в 100 раз. Нажмите кнопку ниже, чтобы попробовать еще раз.} windows {Не удалось подключиться напрямую к <shareName>{share}</shareName>. Подключение установлено через собственное SMB-подключение Windows. Обычно оно медленнее прямого подключения Cmdr. Нажмите кнопку ниже, чтобы попробовать еще раз.} other {Не удалось подключиться напрямую к <shareName>{share}</shareName>. Подключение установлено через системное SMB-подключение (GVFS). Обычно оно намного медленнее прямого подключения Cmdr. Нажмите кнопку ниже, чтобы попробовать еще раз.}}",
   "@fileExplorer.network.osMountFallback.message": {
-    "sourceHash": "cb53372"
+    "sourceHash": "1279133"
   },
-  "fileExplorer.network.osMountFallback.shareNotOnServer": "Не удалось подключиться напрямую к <shareName>{share}</shareName>: сервер сообщает, что общей папки с таким именем нет. Подключение по-прежнему идет через системное SMB-подключение macOS, а оно намного медленнее. Повторная попытка тут не поможет: возможно, папку переименовали или удалили на сервере, так что стоит проверить там.",
+  "fileExplorer.network.osMountFallback.shareNotOnServer": "{platform, select, macos {Не удалось подключиться напрямую к <shareName>{share}</shareName>: сервер сообщает, что общей папки с таким именем нет. Подключение по-прежнему идет через системное SMB-подключение macOS, а оно намного медленнее. Повторная попытка тут не поможет: возможно, папку переименовали или удалили на сервере, так что стоит проверить там.} windows {Не удалось подключиться напрямую к <shareName>{share}</shareName>: сервер сообщает, что общей папки с таким именем нет. Подключение по-прежнему идет через собственное SMB-подключение Windows, а оно намного медленнее. Повторная попытка тут не поможет: возможно, папку переименовали или удалили на сервере, так что стоит проверить там.} other {Не удалось подключиться напрямую к <shareName>{share}</shareName>: сервер сообщает, что общей папки с таким именем нет. Подключение по-прежнему идет через системное SMB-подключение, а оно намного медленнее. Повторная попытка тут не поможет: возможно, папку переименовали или удалили на сервере, так что стоит проверить там.}}",
   "@fileExplorer.network.osMountFallback.shareNotOnServer": {
-    "sourceHash": "3ae984e"
+    "sourceHash": "aef7f41"
   },
   "fileExplorer.network.osMountFallback.retry": "Попробовать подключиться напрямую",
   "@fileExplorer.network.osMountFallback.retry": {
@@ -376,9 +405,9 @@
   "@fileExplorer.network.browser.refresh": {
     "sourceHash": "0e91610"
   },
-  "fileExplorer.network.browser.refreshHint": "Чтобы обновить, нажмите <key></key> или сюда",
+  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Чтобы обновить, нажмите <key></key> или сюда} other {Чтобы обновить, нажмите <key></key> или сюда}}",
   "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "7f65c7d"
+    "sourceHash": "3e17581"
   },
   "fileExplorer.network.browser.status.resolving": "Определение адреса…",
   "@fileExplorer.network.browser.status.resolving": {
@@ -460,9 +489,9 @@
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
   },
-  "fileExplorer.network.browser.removeHostConfirm": "Забыть {hostName}? Cmdr перестанет показывать этот хост и сохраненные для него общие папки. Подключенные тома останутся подключенными.",
+  "fileExplorer.network.browser.removeHostConfirm": "{platform, select, windows {Забыть {hostName}? Cmdr перестанет показывать этот хост и сохраненные для него общие папки. Подключенные тома останутся подключенными.} other {Забыть {hostName}? Cmdr перестанет показывать этот хост и сохраненные для него общие папки. Подключенные тома останутся подключенными.}}",
   "@fileExplorer.network.browser.removeHostConfirm": {
-    "sourceHash": "25262e0"
+    "sourceHash": "274c4b9"
   },
   "fileExplorer.network.browser.hostRemoved": "Хост забыт: {hostName}",
   "@fileExplorer.network.browser.hostRemoved": {
@@ -492,9 +521,9 @@
   "@fileExplorer.network.browser.disconnectFailed": {
     "sourceHash": "e394098"
   },
-  "fileExplorer.network.share.credentialsStoredLocally": "Учетные данные сохранены локально (системное хранилище ключей не найдено)",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Учетные данные сохранены локально (Диспетчер учетных данных недоступен)} other {Учетные данные сохранены локально (системное хранилище ключей не найдено)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
-    "sourceHash": "18dd24e"
+    "sourceHash": "e14f91d"
   },
   "fileExplorer.network.share.notFound": "Общая папка «{shareName}» не найдена на сервере {hostName}",
   "@fileExplorer.network.share.notFound": {
@@ -528,9 +557,9 @@
   "@fileExplorer.network.share.backArrow": {
     "sourceHash": "76900f1"
   },
-  "fileExplorer.network.share.forgetPasswordTooltip": "Удалить сохраненный пароль из Связки ключей",
+  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Удалить сохраненный пароль из Связки ключей} windows {Удалить сохраненный пароль из Диспетчера учетных данных} other {Удалить сохраненный пароль из хранилища ключей}}",
   "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "f067186"
+    "sourceHash": "4ae6a02"
   },
   "fileExplorer.network.share.useGuest": "Просмотреть как гость",
   "@fileExplorer.network.share.useGuest": {
@@ -568,9 +597,9 @@
   "@fileExplorer.network.reconnect.willTryMore": {
     "sourceHash": "a7d887a"
   },
-  "fileExplorer.networkMount.mountingSlow": "Ожидание подключения macOS продолжается. Отменить можно в любой момент.",
+  "fileExplorer.networkMount.mountingSlow": "{platform, select, macos {Ожидание подключения macOS продолжается. Отменить можно в любой момент.} windows {Ожидание подключения Windows продолжается. Отменить можно в любой момент.} other {Подключение к общей папке продолжается. Отменить можно в любой момент.}}",
   "@fileExplorer.networkMount.mountingSlow": {
-    "sourceHash": "e8e9040"
+    "sourceHash": "8267138"
   },
   "fileExplorer.networkMount.mountFailedTitle": "Не удалось подключить общую папку",
   "@fileExplorer.networkMount.mountFailedTitle": {
@@ -616,9 +645,9 @@
   "@fileExplorer.unreachable.disconnect": {
     "sourceHash": "acfc5be"
   },
-  "fileExplorer.unreachable.openHome": "Открыть папку пользователя",
+  "fileExplorer.unreachable.openHome": "{platform, select, windows {Открыть папку пользователя} other {Открыть папку пользователя}}",
   "@fileExplorer.unreachable.openHome": {
-    "sourceHash": "a178b4d"
+    "sourceHash": "c5f1d02"
   },
   "fileExplorer.listingStalled.title": "Ожидание этой папки продолжается",
   "@fileExplorer.listingStalled.title": {
@@ -688,29 +717,57 @@
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
   },
+  "fileExplorer.clipboard.copyFromDeviceWithoutKey": "Буфер обмена не поддерживает файлы с этого устройства. Для копирования используйте команду «Скопировать».",
+  "@fileExplorer.clipboard.copyFromDeviceWithoutKey": {
+    "sourceHash": "ec9f6a4"
+  },
   "fileExplorer.clipboard.moveFromDevice": "Буфер обмена не поддерживает файлы с этого устройства. Для перемещения используйте {moveKey}.",
   "@fileExplorer.clipboard.moveFromDevice": {
     "sourceHash": "e7da049"
+  },
+  "fileExplorer.clipboard.moveFromDeviceWithoutKey": "Буфер обмена не поддерживает файлы с этого устройства. Для перемещения используйте команду «Переместить».",
+  "@fileExplorer.clipboard.moveFromDeviceWithoutKey": {
+    "sourceHash": "3e1a8d6"
   },
   "fileExplorer.clipboard.copyFromServer": "Буфер обмена не поддерживает файлы с этого сервера. Для копирования используйте {copyKey}.",
   "@fileExplorer.clipboard.copyFromServer": {
     "sourceHash": "12cb39f"
   },
+  "fileExplorer.clipboard.copyFromServerWithoutKey": "Буфер обмена не поддерживает файлы с этого сервера. Для копирования используйте команду «Скопировать».",
+  "@fileExplorer.clipboard.copyFromServerWithoutKey": {
+    "sourceHash": "a0b8b71"
+  },
   "fileExplorer.clipboard.moveFromServer": "Буфер обмена не поддерживает файлы с этого сервера. Для перемещения используйте {moveKey}.",
   "@fileExplorer.clipboard.moveFromServer": {
     "sourceHash": "4ae83d7"
+  },
+  "fileExplorer.clipboard.moveFromServerWithoutKey": "Буфер обмена не поддерживает файлы с этого сервера. Для перемещения используйте команду «Переместить».",
+  "@fileExplorer.clipboard.moveFromServerWithoutKey": {
+    "sourceHash": "958bc4b"
   },
   "fileExplorer.clipboard.copyFromUnknown": "Эти файлы нельзя поместить в буфер обмена. Для копирования используйте {copyKey}.",
   "@fileExplorer.clipboard.copyFromUnknown": {
     "sourceHash": "7aaabdb"
   },
+  "fileExplorer.clipboard.copyFromUnknownWithoutKey": "Эти файлы нельзя поместить в буфер обмена. Для копирования используйте команду «Скопировать».",
+  "@fileExplorer.clipboard.copyFromUnknownWithoutKey": {
+    "sourceHash": "eef58a6"
+  },
   "fileExplorer.clipboard.moveFromUnknown": "Эти файлы нельзя поместить в буфер обмена. Для перемещения используйте {moveKey}.",
   "@fileExplorer.clipboard.moveFromUnknown": {
     "sourceHash": "7fed360"
   },
-  "fileExplorer.edit.notOnThisMac": "Cmdr пока не может открыть этот файл в редакторе: это не обычный файл на вашем Mac. Нажмите F3 для просмотра.",
-  "@fileExplorer.edit.notOnThisMac": {
-    "sourceHash": "710100c"
+  "fileExplorer.clipboard.moveFromUnknownWithoutKey": "Эти файлы нельзя поместить в буфер обмена. Для перемещения используйте команду «Переместить».",
+  "@fileExplorer.clipboard.moveFromUnknownWithoutKey": {
+    "sourceHash": "9148b09"
+  },
+  "fileExplorer.edit.notOnThisMacWithKey": "{platform, select, macos {Cmdr пока не может открыть этот файл в редакторе: это не обычный файл на вашем Mac. Нажмите {viewKey} для просмотра.} windows {Cmdr пока не может открыть этот файл в редакторе: это не обычный файл на вашем компьютере. Нажмите {viewKey} для просмотра.} other {Cmdr пока не может открыть этот файл в редакторе: это не обычный файл на вашем компьютере. Нажмите {viewKey} для просмотра.}}",
+  "@fileExplorer.edit.notOnThisMacWithKey": {
+    "sourceHash": "6bc5d46"
+  },
+  "fileExplorer.edit.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr пока не может открыть этот файл в редакторе: это не обычный файл на вашем Mac. Для просмотра используйте команду «Просмотр».} windows {Cmdr пока не может открыть этот файл в редакторе: это не обычный файл на вашем компьютере. Для просмотра используйте команду «Просмотр».} other {Cmdr пока не может открыть этот файл в редакторе: это не обычный файл на вашем компьютере. Для просмотра используйте команду «Просмотр».}}",
+  "@fileExplorer.edit.notOnThisMacWithoutKey": {
+    "sourceHash": "4572115"
   },
   "fileExplorer.edit.hint": "Файл открыт в {app}. Хотите другой редактор в следующий раз? Выберите его в настройках.",
   "@fileExplorer.edit.hint": {
@@ -748,13 +805,25 @@
   "@fileExplorer.clipboard.copyToDevice": {
     "sourceHash": "f56d0c4"
   },
+  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Для копирования файлов на это устройство используйте команду «Скопировать».",
+  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
+    "sourceHash": "06a1d58"
+  },
   "fileExplorer.clipboard.copyToServer": "Для копирования файлов на этот сервер используйте {copyKey}.",
   "@fileExplorer.clipboard.copyToServer": {
     "sourceHash": "f6002a0"
   },
-  "fileExplorer.clipboard.empty": "В буфере обмена нет файлов. Сначала скопируйте файлы с помощью ⌘C.",
-  "@fileExplorer.clipboard.empty": {
-    "sourceHash": "0cbe304"
+  "fileExplorer.clipboard.copyToServerWithoutKey": "Для копирования файлов на этот сервер используйте команду «Скопировать».",
+  "@fileExplorer.clipboard.copyToServerWithoutKey": {
+    "sourceHash": "1229e3a"
+  },
+  "fileExplorer.clipboard.noFilesWithKey": "В буфере обмена нет файлов. Сначала скопируйте файлы, нажав {combo}.",
+  "@fileExplorer.clipboard.noFilesWithKey": {
+    "sourceHash": "1eb6ea9"
+  },
+  "fileExplorer.clipboard.noFiles": "В буфере обмена нет файлов. Сначала скопируйте файлы.",
+  "@fileExplorer.clipboard.noFiles": {
+    "sourceHash": "295341a"
   },
   "fileExplorer.clipboard.stillPasting": "Файл из буфера обмена все еще создается. Том медленно отвечает.",
   "@fileExplorer.clipboard.stillPasting": {
@@ -856,9 +925,13 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
-  "fileExplorer.restic.useTransferToCopyOut": "Для копирования файлов из резервной копии используйте F5.",
-  "@fileExplorer.restic.useTransferToCopyOut": {
-    "sourceHash": "b3674bd"
+  "fileExplorer.restic.copyOutWithKey": "Файлы из резервной копии можно скопировать, нажав {copyKey}.",
+  "@fileExplorer.restic.copyOutWithKey": {
+    "sourceHash": "d49d631"
+  },
+  "fileExplorer.restic.copyOutWithoutKey": "Файлы из резервной копии можно скопировать командой «Скопировать».",
+  "@fileExplorer.restic.copyOutWithoutKey": {
+    "sourceHash": "7cfa21e"
   },
   "fileExplorer.restic.snapshot.host": "Резервная копия с компьютера {host}",
   "@fileExplorer.restic.snapshot.host": {
@@ -876,9 +949,9 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в Связке ключей. Чтобы избавиться от него навсегда, удалите его в приложении «Связка ключей».",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в Связке ключей. Чтобы избавиться от него навсегда, удалите его в приложении «Связка ключей».} windows {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в Диспетчере учетных данных. Чтобы избавиться от него навсегда, удалите его в Диспетчере учетных данных.} other {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в хранилище ключей. Чтобы избавиться от него навсегда, удалите его в приложении для управления ключами.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
-    "sourceHash": "56adfb0"
+    "sourceHash": "20277f3"
   },
   "fileExplorer.restic.forgetPassword.unreachable": "Сейчас Cmdr не удалось получить доступ к резервной копии {name}, поэтому пароль остается сохраненным. Попробуйте еще раз чуть позже.",
   "@fileExplorer.restic.forgetPassword.unreachable": {
@@ -888,9 +961,17 @@
   "@fileExplorer.restic.forgetPassword.noBackup": {
     "sourceHash": "50d7aff"
   },
-  "fileExplorer.archive.useTransferToCopyOut": "Для копирования файлов из архива используйте F5, для перемещения — F6.",
-  "@fileExplorer.archive.useTransferToCopyOut": {
-    "sourceHash": "3edbc36"
+  "fileExplorer.archive.copyOutWithKeys": "Файлы из архива можно скопировать, нажав {copyKey}, или переместить, нажав {moveKey}.",
+  "@fileExplorer.archive.copyOutWithKeys": {
+    "sourceHash": "f68d0ba"
+  },
+  "fileExplorer.archive.copyOutWithCopyKey": "Файлы из архива можно скопировать, нажав {copyKey}.",
+  "@fileExplorer.archive.copyOutWithCopyKey": {
+    "sourceHash": "adf47d1"
+  },
+  "fileExplorer.archive.copyOutWithoutKey": "Файлы из архива можно скопировать или переместить командами «Скопировать» и «Переместить».",
+  "@fileExplorer.archive.copyOutWithoutKey": {
+    "sourceHash": "ea37784"
   },
   "fileExplorer.git.portalIntro.title": "У Cmdr есть для вас немного git-магии!",
   "@fileExplorer.git.portalIntro.title": {
@@ -952,9 +1033,17 @@
   "@fileExplorer.git.status.conflicted": {
     "sourceHash": "916a464"
   },
-  "fileExplorer.git.useTransferToCopyOut": "Для копирования файлов из снимка git используйте F5, для перемещения — F6.",
-  "@fileExplorer.git.useTransferToCopyOut": {
-    "sourceHash": "a0d65fe"
+  "fileExplorer.git.copyOutWithKeys": "Файлы из снимка git можно скопировать, нажав {copyKey}, или переместить, нажав {moveKey}.",
+  "@fileExplorer.git.copyOutWithKeys": {
+    "sourceHash": "12e26a2"
+  },
+  "fileExplorer.git.copyOutWithCopyKey": "Файлы из снимка git можно скопировать, нажав {copyKey}.",
+  "@fileExplorer.git.copyOutWithCopyKey": {
+    "sourceHash": "8a75857"
+  },
+  "fileExplorer.git.copyOutWithoutKey": "Файлы из снимка git можно скопировать или переместить командами «Скопировать» и «Переместить».",
+  "@fileExplorer.git.copyOutWithoutKey": {
+    "sourceHash": "a8ebbf0"
   },
   "fileExplorer.openWith.copyRefused.tooLarge": "Размер файла {fileName} превышает {limit}. Cmdr не может открыть его в программе {appName} прямо из архива.",
   "@fileExplorer.openWith.copyRefused.tooLarge": {
@@ -968,9 +1057,9 @@
   "@fileExplorer.openWith.copyRefused.tooLargeInBackup": {
     "sourceHash": "071fe99"
   },
-  "fileExplorer.openWith.copyRefused.notEnoughSpace": "На диске вашего Mac не хватает места для копии файла {fileName} размером {size}, поэтому Cmdr не может открыть файл в {appName}. Освободите немного места и попробуйте еще раз.",
+  "fileExplorer.openWith.copyRefused.notEnoughSpace": "{platform, select, macos {На диске вашего Mac не хватает места для копии файла {fileName} размером {size}, поэтому Cmdr не может открыть файл в {appName}. Освободите немного места и попробуйте еще раз.} windows {На вашем компьютере не хватает места для копии файла {fileName} размером {size}, поэтому Cmdr не может открыть файл в приложении {appName}. Освободите немного места и попробуйте еще раз.} other {На диске вашего компьютера не хватает места для копии файла {fileName} размером {size}, поэтому Cmdr не может открыть файл в приложении {appName}. Освободите немного места и попробуйте еще раз.}}",
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
-    "sourceHash": "5cd8e49"
+    "sourceHash": "67ac459"
   },
   "fileExplorer.openWith.copyRefused.needsPassword": "Файл {fileName} находится в архиве, защищенном паролем. Сначала скопируйте его в папку (Cmdr запросит пароль), затем откройте в {appName}.",
   "@fileExplorer.openWith.copyRefused.needsPassword": {
@@ -979,6 +1068,14 @@
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Не удалось извлечь файл {fileName} из архива для открытия в {appName}. Возможно, архив поврежден или его формат не поддерживается Cmdr.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
+  },
+  "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} не может открыть этот файл: это не обычный файл на вашем Mac. Нажмите {viewKey}, чтобы просмотреть его в Cmdr.} windows {{appName} не может открыть этот файл: это не обычный файл на вашем компьютере. Нажмите {viewKey}, чтобы просмотреть его в Cmdr.} other {{appName} не может открыть этот файл: это не обычный файл на вашем компьютере. Нажмите {viewKey}, чтобы просмотреть его в Cmdr.}}",
+  "@fileExplorer.openWith.notOnThisMac": {
+    "sourceHash": "94bd635"
+  },
+  "fileExplorer.openWith.notOnThisMacWithoutKey": "{platform, select, macos {{appName} не может открыть этот файл: это не обычный файл на вашем Mac. Чтобы просмотреть его в Cmdr, используйте команду «Просмотр».} windows {{appName} не может открыть этот файл: это не обычный файл на вашем компьютере. Чтобы просмотреть его в Cmdr, используйте команду «Просмотр».} other {{appName} не может открыть этот файл: это не обычный файл на вашем компьютере. Чтобы просмотреть его в Cmdr, используйте команду «Просмотр».}}",
+  "@fileExplorer.openWith.notOnThisMacWithoutKey": {
+    "sourceHash": "9d98d51"
   },
   "fileExplorer.openWith.copyRefused.unreadable": "Не удалось прочитать файл {fileName} для открытия в {appName}. Проверьте подключение диска и попробуйте еще раз.",
   "@fileExplorer.openWith.copyRefused.unreadable": {
@@ -1073,6 +1170,18 @@
   "fileExplorer.list.empty": "Пустая папка",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.hiddenItems": "{count, plural, =1 {В этой папке один скрытый объект.} one {В этой папке {countText} скрытый объект.} few {В этой папке {countText} скрытых объекта.} many {В этой папке {countText} скрытых объектов.} other {В этой папке {countText} скрытого объекта.}}",
+  "@fileExplorer.list.hiddenItems": {
+    "sourceHash": "78a4459"
+  },
+  "fileExplorer.list.hiddenItemsHowToShortcut": "Чтобы увидеть скрытые объекты, нажмите <key></key> или выберите «{menu} > {item}».",
+  "@fileExplorer.list.hiddenItemsHowToShortcut": {
+    "sourceHash": "be0e475"
+  },
+  "fileExplorer.list.hiddenItemsHowToMenu": "Чтобы увидеть скрытые объекты, выберите «{menu} > {item}».",
+  "@fileExplorer.list.hiddenItemsHowToMenu": {
+    "sourceHash": "34d817b"
   },
   "fileExplorer.list.fileListAriaLabel": "Список файлов",
   "@fileExplorer.list.fileListAriaLabel": {
@@ -1185,6 +1294,14 @@
   "fileExplorer.dirSize.staleLine": "Эти размеры получены при предыдущем сканировании и могут быть неактуальны.",
   "@fileExplorer.dirSize.staleLine": {
     "sourceHash": "4d6d21c"
+  },
+  "fileExplorer.dirSize.pausedForSpaceThisDrive": "Этот размер может быть неактуальным: индексация приостановлена, потому что этот диск почти заполнен.",
+  "@fileExplorer.dirSize.pausedForSpaceThisDrive": {
+    "sourceHash": "c655c6f"
+  },
+  "fileExplorer.dirSize.pausedForSpaceOtherDrive": "{platform, select, macos {Этот размер может быть неактуальным: индексация приостановлена, потому что загрузочный диск, на котором Cmdr хранит свой индекс, почти заполнен.} windows {Этот размер может быть неактуальным: индексация приостановлена, потому что системный диск, на котором Cmdr хранит свой индекс, почти заполнен.} other {Этот размер может быть неактуальным: индексация приостановлена, потому что системный диск, на котором Cmdr хранит свой индекс, почти заполнен.}}",
+  "@fileExplorer.dirSize.pausedForSpaceOtherDrive": {
+    "sourceHash": "0063d50"
   },
   "fileExplorer.git.size.branches": "{count, plural, one {{countText} ветка} few {{countText} ветки} many {{countText} веток} other {{countText} ветки}}",
   "@fileExplorer.git.size.branches": {
@@ -1415,10 +1532,6 @@
   "@fileExplorer.imageIndex.drive.done": {
     "sourceHash": "0f4f795"
   },
-  "fileExplorer.selectionInfo.nothingHere": "Здесь ничего нет.",
-  "@fileExplorer.selectionInfo.nothingHere": {
-    "sourceHash": "140a431"
-  },
   "fileExplorer.selectionInfo.dir": "ПАПКА",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -1531,17 +1644,17 @@
   "@fileExplorer.renameConflict.modified": {
     "sourceHash": "e8ce5dc"
   },
-  "fileExplorer.renameConflict.overwriteTrash": "Заменить, отправив старый файл в Корзину",
+  "fileExplorer.renameConflict.overwriteTrash": "{platform, select, windows {Заменить, удалив старый файл} other {Заменить, отправив старый файл в Корзину}}",
   "@fileExplorer.renameConflict.overwriteTrash": {
-    "sourceHash": "e0192f6"
+    "sourceHash": "4461739"
   },
-  "fileExplorer.renameConflict.overwriteTrashFolder": "Заменить, отправив старую папку в Корзину",
+  "fileExplorer.renameConflict.overwriteTrashFolder": "{platform, select, windows {Заменить, удалив старую папку} other {Заменить, отправив старую папку в Корзину}}",
   "@fileExplorer.renameConflict.overwriteTrashFolder": {
-    "sourceHash": "7f94bfa"
+    "sourceHash": "c3945c1"
   },
-  "fileExplorer.renameConflict.overwriteDelete": "Заменить, удалив старый файл",
+  "fileExplorer.renameConflict.overwriteDelete": "{platform, select, windows {Заменить, безвозвратно удалив старый файл} other {Заменить, удалив старый файл}}",
   "@fileExplorer.renameConflict.overwriteDelete": {
-    "sourceHash": "02093d5"
+    "sourceHash": "4cf34c9"
   },
   "fileExplorer.renameConflict.cancel": "Отменить",
   "@fileExplorer.renameConflict.cancel": {
@@ -1559,13 +1672,13 @@
   "@fileExplorer.extensionChange.description": {
     "sourceHash": "ef7ac59"
   },
-  "fileExplorer.extensionChange.descriptionRemove": "{kind, select, folder {Убрать расширение «.{oldExt}»? macOS будет показывать этот объект как обычную папку, а не как единый объект.} other {Убрать расширение «.{oldExt}»? Без него ваш Mac может не знать, в каком приложении открывать файл.}}",
+  "fileExplorer.extensionChange.descriptionRemove": "{platform, select, macos {{kind, select, folder {Убрать расширение «.{oldExt}»? macOS будет показывать этот объект как обычную папку, а не как единый объект.} other {Убрать расширение «.{oldExt}»? Без него ваш Mac может не знать, в каком приложении открывать файл.}}} windows {{kind, select, folder {Убрать расширение «.{oldExt}»?} other {Убрать расширение «.{oldExt}»? Без него Windows может не знать, в каком приложении открывать файл.}}} other {{kind, select, folder {Убрать расширение «.{oldExt}»?} other {Убрать расширение «.{oldExt}»? Без него ваш компьютер может не знать, в каком приложении открывать файл.}}}}",
   "@fileExplorer.extensionChange.descriptionRemove": {
-    "sourceHash": "8c87a3d"
+    "sourceHash": "e33975c"
   },
-  "fileExplorer.extensionChange.descriptionAdd": "{kind, select, folder {Добавить расширение «.{newExt}»? macOS может начать показывать эту папку как единый объект.} other {Добавить расширение «.{newExt}»? При следующем открытии файл может открыться в другом приложении.}}",
+  "fileExplorer.extensionChange.descriptionAdd": "{platform, select, macos {{kind, select, folder {Добавить расширение «.{newExt}»? macOS может начать показывать эту папку как единый объект.} other {Добавить расширение «.{newExt}»? При следующем открытии файл может открыться в другом приложении.}}} other {{kind, select, folder {Добавить расширение «.{newExt}»?} other {Добавить расширение «.{newExt}»? При следующем открытии файл может открыться в другом приложении.}}}}",
   "@fileExplorer.extensionChange.descriptionAdd": {
-    "sourceHash": "c18c736"
+    "sourceHash": "e3f2b28"
   },
   "fileExplorer.extensionChange.keepNone": "Оставить без расширения",
   "@fileExplorer.extensionChange.keepNone": {
@@ -1598,6 +1711,10 @@
   "fileExplorer.quickLookHint.quickView": "В Cmdr Быстрый просмотр открывается клавишами <key></key>. (Кстати, <key></key> работает и в Finder!)",
   "@fileExplorer.quickLookHint.quickView": {
     "sourceHash": "5ddbea1"
+  },
+  "fileExplorer.quickLookHint.quickViewRebound": "В Cmdr Быстрый просмотр открывается клавишами <key></key>.",
+  "@fileExplorer.quickLookHint.quickViewRebound": {
+    "sourceHash": "27e87e5"
   },
   "fileExplorer.quickLookHint.enterOpens": "Клавиша <enter></enter> также открывает файлы в приложении по умолчанию.",
   "@fileExplorer.quickLookHint.enterOpens": {
@@ -1655,9 +1772,9 @@
   "@fileExplorer.navigation.favoritesAlreadyAdded": {
     "sourceHash": "731a929"
   },
-  "fileExplorer.navigation.favoritesCantAddHere": "Эту папку нельзя добавить в избранное: избранное ведет к папкам на дисках, серверах, телефонах и в общих папках",
+  "fileExplorer.navigation.favoritesCantAddHere": "{platform, select, windows {Эту папку нельзя добавить в избранное: избранное ведет к папкам на дисках, серверах, телефонах и в общих папках} other {Эту папку нельзя добавить в избранное: избранное ведет к папкам на дисках, серверах, телефонах и в общих папках}}",
   "@fileExplorer.navigation.favoritesCantAddHere": {
-    "sourceHash": "03886b7"
+    "sourceHash": "8949eb3"
   },
   "fileExplorer.navigation.switcherFavorites": "Избранное",
   "@fileExplorer.navigation.switcherFavorites": {
@@ -1679,13 +1796,13 @@
   "@fileExplorer.navigation.favoriteShortcutPrompt": {
     "sourceHash": "51f3d7d"
   },
-  "fileExplorer.navigation.favoriteShortcutAriaLabel": "Сочетание клавиш для «{name}». Нажмите A–Z или Delete, чтобы очистить.",
+  "fileExplorer.navigation.favoriteShortcutAriaLabel": "Клавиша для «{name}». Нажмите A–Z или Delete, чтобы очистить.",
   "@fileExplorer.navigation.favoriteShortcutAriaLabel": {
-    "sourceHash": "31515c1"
+    "sourceHash": "0c5db95"
   },
-  "fileExplorer.navigation.favoriteShortcutSaveFailed": "Не удалось сохранить сочетание клавиш. Попробуйте еще раз.",
+  "fileExplorer.navigation.favoriteShortcutSaveFailed": "Не удалось сохранить эту клавишу. Попробуйте еще раз.",
   "@fileExplorer.navigation.favoriteShortcutSaveFailed": {
-    "sourceHash": "38e7225"
+    "sourceHash": "de62c34"
   },
   "fileExplorer.navigation.removeFavoriteFailed": "Не удалось убрать пункт из избранного. Попробуйте еще раз.",
   "@fileExplorer.navigation.removeFavoriteFailed": {
@@ -1699,9 +1816,9 @@
   "@fileExplorer.navigation.reorderFavoritesFailed": {
     "sourceHash": "875befb"
   },
-  "fileExplorer.navigation.favoriteStatus.connects": "Не подключено: {place}. Если открыть папку, Cmdr подключится сам.",
+  "fileExplorer.navigation.favoriteStatus.connects": "Не подключено. Если открыть эту папку из избранного, Cmdr сначала подключится к {kind, select, share {общей папке «{place}»} server {серверу «{place}»} phone {телефону «{place}»} other {«{place}»}}.",
   "@fileExplorer.navigation.favoriteStatus.connects": {
-    "sourceHash": "a30b8cd"
+    "sourceHash": "0ed263f"
   },
   "fileExplorer.navigation.favoriteStatus.notFound": "Этой папки больше нет там, где она была.",
   "@fileExplorer.navigation.favoriteStatus.notFound": {
@@ -1713,7 +1830,7 @@
   },
   "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "Хранилище, на котором была эта папка, сейчас недоступно на телефоне «{device}».",
   "@fileExplorer.navigation.favoriteUnreachable.storageUnplugged": {
-    "sourceHash": "a06d5ae"
+    "sourceHash": "ef526cd"
   },
   "fileExplorer.navigation.favoriteUnreachable.driveUnplugged": "Диск «{drive}» не подключен. Подключите его и попробуйте еще раз.",
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
@@ -1727,9 +1844,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
     "sourceHash": "4fba610"
   },
-  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr больше не знает, как подключиться к этому месту ({place}). Подключитесь заново в разделе «Серверы», и этот пункт избранного снова заработает.",
+  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr больше не знает, как подключиться к {kind, select, share {общей папке «{place}»} server {серверу «{place}»} phone {телефону «{place}»} other {«{place}»}}. Подключитесь снова в разделе «Серверы», и эта папка из избранного снова заработает.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
-    "sourceHash": "842858c"
+    "sourceHash": "59f7041"
   },
   "fileExplorer.navigation.favoriteUnreachable.notFound": "Папки «{name}» больше нет по пути {path}.",
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
@@ -1835,9 +1952,9 @@
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "fileExplorer.navigation.disconnectBusyTooltip": "Cmdr еще работает с файлами на этом сервере. Отключитесь после завершения.",
+  "fileExplorer.navigation.disconnectBusyTooltip": "Cmdr еще работает с файлами на этом сервере. Отключиться можно будет, когда работа завершится.",
   "@fileExplorer.navigation.disconnectBusyTooltip": {
-    "sourceHash": "bd52d60"
+    "sourceHash": "760edfd"
   },
   "fileExplorer.navigation.serverPinnedToast": "Сервер {name} добавлен в переключатель томов.",
   "@fileExplorer.navigation.serverPinnedToast": {
@@ -1861,6 +1978,10 @@
   },
   "fileExplorer.navigation.forgetConfirmButton": "Забыть",
   "@fileExplorer.navigation.forgetConfirmButton": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.navigation.forgetPasswordConfirmButton": "Забыть",
+  "@fileExplorer.navigation.forgetPasswordConfirmButton": {
     "sourceHash": "a6bd489"
   },
   "fileExplorer.navigation.forgetServerConfirm": "Забыть {name}? Cmdr закроет подключение и перестанет показывать сервер. Ваши файлы останутся на сервере.",
@@ -1903,13 +2024,25 @@
   "@fileExplorer.navigation.ejectVolumeAriaLabel": {
     "sourceHash": "61db18b"
   },
-  "fileExplorer.navigation.ejectBusyTooltip": "Cmdr еще работает с файлами на этом устройстве. Извлеките его после завершения.",
+  "fileExplorer.navigation.ejectBusyTooltip": "Cmdr еще работает с файлами на этом устройстве. Его можно будет извлечь, когда работа завершится.",
   "@fileExplorer.navigation.ejectBusyTooltip": {
-    "sourceHash": "3da6312"
+    "sourceHash": "b298e2f"
   },
   "fileExplorer.navigation.ejectingVolumeAriaLabel": "Извлечение «{name}»…",
   "@fileExplorer.navigation.ejectingVolumeAriaLabel": {
     "sourceHash": "e8bca64"
+  },
+  "fileExplorer.navigation.detachShareAriaLabel": "{platform, select, macos {Извлечь «{name}»} windows {Отключить {name}} other {Отключить «{name}»}}",
+  "@fileExplorer.navigation.detachShareAriaLabel": {
+    "sourceHash": "063ed02"
+  },
+  "fileExplorer.navigation.detachingShareAriaLabel": "{platform, select, macos {Извлечение «{name}»…} windows {Отключение: {name}…} other {Отключение «{name}»…}}",
+  "@fileExplorer.navigation.detachingShareAriaLabel": {
+    "sourceHash": "d902264"
+  },
+  "fileExplorer.navigation.detachShareBusyTooltip": "{platform, select, macos {Cmdr еще работает с файлами на этом устройстве. Его можно будет извлечь, когда работа завершится.} windows {Cmdr еще работает с файлами на этом устройстве. Его можно будет отключить, когда работа завершится.} other {Cmdr еще работает с файлами на этом устройстве. Его можно будет отключить, когда работа завершится.}}",
+  "@fileExplorer.navigation.detachShareBusyTooltip": {
+    "sourceHash": "4614293"
   },
   "fileExplorer.navigation.usbSpeed": "{label} (макс. {mbps} МБ/с)",
   "@fileExplorer.navigation.usbSpeed": {
@@ -1987,17 +2120,25 @@
   "@fileExplorer.navigation.driveIndex.tooltipFailed": {
     "sourceHash": "7c7e776"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "{hours, plural, =1 {За последний час} one {За последний {hoursText} час} few {За последние {hoursText} часа} many {За последние {hoursText} часов} other {За последние {hoursText} часа}} macOS {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно это кэши с множеством мелких файлов. Следующая полная проверка Cmdr {remaining, plural, =1 {через час} one {через {remainingText} час} few {через {remainingText} часа} many {через {remainingText} часов} other {через {remainingText} часа}} все исправит.",
+  "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Индексация приостановлена, потому что этот диск почти заполнен. Размеры папок могут быть неактуальны, пока индексация не возобновится. Она возобновится сама, как только освободится больше места.",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
+    "sourceHash": "5714115"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": "{platform, select, macos {Индексация приостановлена, потому что загрузочный диск, на котором Cmdr хранит свой индекс, почти заполнен. Размеры папок на этом диске могут быть неактуальны, пока индексация не возобновится. Она возобновится сама, как только на загрузочном диске освободится больше места.} windows {Индексация приостановлена, потому что системный диск, на котором Cmdr хранит свой индекс, почти заполнен. Размеры папок на этом диске могут быть неактуальны, пока индексация не возобновится. Она возобновится сама, как только на системном диске освободится больше места.} other {Индексация приостановлена, потому что системный диск, на котором Cmdr хранит свой индекс, почти заполнен. Размеры папок на этом диске могут быть неактуальны, пока индексация не возобновится. Она возобновится сама, как только на системном диске освободится больше места.}}",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": {
+    "sourceHash": "0703785"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "{platform, select, macos {{hours, plural, =1 {За последний час} one {За последний {hoursText} час} few {За последние {hoursText} часа} many {За последние {hoursText} часов} other {За последние {hoursText} часа}} macOS {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно это кэши с множеством мелких файлов. Следующая полная проверка Cmdr {remaining, plural, =1 {через час} one {через {remainingText} час} few {через {remainingText} часа} many {через {remainingText} часов} other {через {remainingText} часа}} все исправит.} windows {{hours, plural, =1 {За последний час} one {За последний {hoursText} час} few {За последние {hoursText} часа} many {За последние {hoursText} часов} other {За последние {hoursText} часа}} Windows {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно так бывает, когда много файлов меняется одновременно. Следующая полная проверка Cmdr {remaining, plural, =1 {через час} one {через {remainingText} час} few {через {remainingText} часа} many {через {remainingText} часов} other {через {remainingText} часа}} все исправит.} other {{hours, plural, =1 {За последний час} one {За последний {hoursText} час} few {За последние {hoursText} часа} many {За последние {hoursText} часов} other {За последние {hoursText} часа}} ваша система {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно так бывает, когда много файлов меняется одновременно. Следующая полная проверка Cmdr {remaining, plural, =1 {через час} one {через {remainingText} час} few {через {remainingText} часа} many {через {remainingText} часов} other {через {remainingText} часа}} все исправит.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalesced": {
-    "sourceHash": "eb09aed"
+    "sourceHash": "2e13468"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "macOS {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно это кэши с множеством мелких файлов. Текущая проверка все исправит.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "{platform, select, macos {macOS {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно это кэши с множеством мелких файлов. Текущая проверка все исправит.} windows {Windows {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно так бывает, когда много файлов меняется одновременно. Текущая проверка все исправит.} other {Ваша система {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно так бывает, когда много файлов меняется одновременно. Текущая проверка все исправит.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": {
-    "sourceHash": "0ff330c"
+    "sourceHash": "056944a"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "{hours, plural, =1 {За последний час} one {За последний {hoursText} час} few {За последние {hoursText} часа} many {За последние {hoursText} часов} other {За последние {hoursText} часа}} macOS {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно это кэши с множеством мелких файлов, так что ничего страшного.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "{platform, select, macos {{hours, plural, =1 {За последний час} one {За последний {hoursText} час} few {За последние {hoursText} часа} many {За последние {hoursText} часов} other {За последние {hoursText} часа}} macOS {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно это кэши с множеством мелких файлов, так что ничего страшного.} windows {{hours, plural, =1 {За последний час} one {За последний {hoursText} час} few {За последние {hoursText} часа} many {За последние {hoursText} часов} other {За последние {hoursText} часа}} Windows {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно так бывает, когда много файлов меняется одновременно. Следующая полная проверка Cmdr все исправит.} other {{hours, plural, =1 {За последний час} one {За последний {hoursText} час} few {За последние {hoursText} часа} many {За последние {hoursText} часов} other {За последние {hoursText} часа}} ваша система {count, plural, =1 {один раз} one {{countText} раз} few {{countText} раза} many {{countText} раз} other {{countText} раза}} потеряла часть изменений файловой системы, поэтому размеры некоторых папок могут быть немного неточными. Обычно так бывает, когда много файлов меняется одновременно. Следующая полная проверка Cmdr все исправит.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": {
-    "sourceHash": "68420b0"
+    "sourceHash": "c2e72eb"
   },
   "fileExplorer.navigation.driveIndex.tooltipUnreadable": "Cmdr не удалось прочитать {count, plural, =1 {одно расположение} one {{countText} расположение} few {{countText} расположения} many {{countText} расположений} other {{countText} расположения}} на этом диске, поэтому поиск здесь может найти не все.",
   "@fileExplorer.navigation.driveIndex.tooltipUnreadable": {
@@ -2071,9 +2212,9 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "Индексация дисков отключена в настройках, поэтому {name} не индексируется. Включите ее в разделе «Индексация» > «Индексация дисков».",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "Индексация дисков выключена в настройках, поэтому {name} не индексируется. Включите ее в разделе «Индексация > Индексация дисков».",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
-    "sourceHash": "ce0d45c"
+    "sourceHash": "0253edd"
   },
   "fileExplorer.navigation.driveIndex.driveLeaving": "Диск {name} отключается, поэтому Cmdr оставил его индекс без изменений. Если диск останется подключенным, попробуйте еще раз чуть позже.",
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
@@ -2083,9 +2224,9 @@
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
     "sourceHash": "6ebf6f4"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "Индексация дисков отключена в настройках. Включите ее в разделе «Индексация» > «Индексация дисков», и работа с этим диском продолжится.",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "Индексация дисков выключена в настройках. Включите ее в разделе «Индексация > Индексация дисков», и этот диск продолжит с того места, где остановился.",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
-    "sourceHash": "e045664"
+    "sourceHash": "26e250c"
   },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Не удалось скопировать «{name}».} one {Не удалось скопировать {countText} объект.} few {Не удалось скопировать {countText} объекта.} many {Не удалось скопировать {countText} объектов.} other {Не удалось скопировать {countText} объекта.}}",
   "@fileExplorer.dragOut.failed": {
@@ -2094,6 +2235,62 @@
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Не удалось скопировать «{name}».} one {Не удалось скопировать {countText} объект.} few {Не удалось скопировать {countText} объекта.} many {Не удалось скопировать {countText} объектов.} other {Не удалось скопировать {countText} объекта.}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} из приложения {appName} ({host})",
+  "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
+    "sourceHash": "94c2e01"
+  },
+  "fileExplorer.dropIn.sourceNameFromApp": "{name} из приложения {appName}",
+  "@fileExplorer.dropIn.sourceNameFromApp": {
+    "sourceHash": "c08306c"
+  },
+  "fileExplorer.dropIn.sourceNameFromHost": "{name} с сайта {host}",
+  "@fileExplorer.dropIn.sourceNameFromHost": {
+    "sourceHash": "c29d126"
+  },
+  "fileExplorer.dropIn.sourceCountFromAppAndHost": "{count, plural, one {{countText} файл} few {{countText} файла} many {{countText} файлов} other {{countText} файла}} из приложения {appName} ({host})",
+  "@fileExplorer.dropIn.sourceCountFromAppAndHost": {
+    "sourceHash": "013a1fe"
+  },
+  "fileExplorer.dropIn.sourceCountFromApp": "{count, plural, one {{countText} файл} few {{countText} файла} many {{countText} файлов} other {{countText} файла}} из приложения {appName}",
+  "@fileExplorer.dropIn.sourceCountFromApp": {
+    "sourceHash": "f1434f5"
+  },
+  "fileExplorer.dropIn.sourceCountFromHost": "{count, plural, one {{countText} файл} few {{countText} файла} many {{countText} файлов} other {{countText} файла}} с сайта {host}",
+  "@fileExplorer.dropIn.sourceCountFromHost": {
+    "sourceHash": "8e00637"
+  },
+  "fileExplorer.dropIn.sourceCount": "{count, plural, one {{countText} перетянутый файл} few {{countText} перетянутых файла} many {{countText} перетянутых файлов} other {{countText} перетянутого файла}}",
+  "@fileExplorer.dropIn.sourceCount": {
+    "sourceHash": "ed46fe2"
+  },
+  "fileExplorer.dropIn.receiving": "{count, plural, =1 {Получение перетянутого файла…} one {Получение {countText} перетянутого файла…} few {Получение {countText} перетянутых файлов…} many {Получение {countText} перетянутых файлов…} other {Получение {countText} перетянутого файла…}}",
+  "@fileExplorer.dropIn.receiving": {
+    "sourceHash": "599f539"
+  },
+  "fileExplorer.dropIn.receivingFromApp": "{count, plural, =1 {Получение перетянутого файла из приложения {appName}…} one {Получение {countText} перетянутого файла из приложения {appName}…} few {Получение {countText} перетянутых файлов из приложения {appName}…} many {Получение {countText} перетянутых файлов из приложения {appName}…} other {Получение {countText} перетянутого файла из приложения {appName}…}}",
+  "@fileExplorer.dropIn.receivingFromApp": {
+    "sourceHash": "c10dca2"
+  },
+  "fileExplorer.dropIn.nothingReceived": "Приложение, из которого вы перетягивали, не передало файл. Перетяните его еще раз или сначала сохраните файл в этом приложении.",
+  "@fileExplorer.dropIn.nothingReceived": {
+    "sourceHash": "6636842"
+  },
+  "fileExplorer.dropIn.nothingReceivedFromApp": "Приложение {appName} не передало файл. Перетяните его еще раз или сначала сохраните файл в приложении {appName}.",
+  "@fileExplorer.dropIn.nothingReceivedFromApp": {
+    "sourceHash": "439543b"
+  },
+  "fileExplorer.dropIn.timedOut": "Перетянутый файл не пришел вовремя. Перетяните его еще раз.",
+  "@fileExplorer.dropIn.timedOut": {
+    "sourceHash": "7591ca5"
+  },
+  "fileExplorer.dropIn.noFolder": "{platform, select, windows {Cmdr не удалось подготовить место для перетянутого файла. Проверьте, есть ли свободное место на компьютере, и попробуйте еще раз.} other {Cmdr не удалось подготовить место для перетянутого файла. Проверьте, есть ли свободное место на диске, и попробуйте еще раз.}}",
+  "@fileExplorer.dropIn.noFolder": {
+    "sourceHash": "19630a6"
+  },
+  "fileExplorer.dropIn.someMissing": "{count, plural, =1 {Один перетянутый файл не пришел, поэтому он не будет скопирован.} one {{countText} перетянутый файл не пришел, поэтому он не будет скопирован.} few {{countText} перетянутых файла не пришли, поэтому они не будут скопированы.} many {{countText} перетянутых файлов не пришло, поэтому они не будут скопированы.} other {{countText} перетянутого файла не пришло, поэтому они не будут скопированы.}}",
+  "@fileExplorer.dropIn.someMissing": {
+    "sourceHash": "e3fbd8a"
   },
   "fileExplorer.folderSizes.unreadable": "{count, plural, =1 {Не удалось полностью прочитать # папку, поэтому ее размер может быть неполным.} one {Не удалось полностью прочитать # папку, поэтому их размеры могут быть неполными.} few {Не удалось полностью прочитать # папки, поэтому их размеры могут быть неполными.} many {Не удалось полностью прочитать # папок, поэтому их размеры могут быть неполными.} other {Не удалось полностью прочитать # папки, поэтому их размеры могут быть неполными.}}",
   "@fileExplorer.folderSizes.unreadable": {
@@ -2107,13 +2304,21 @@
   "@fileExplorer.typeToJump.modeJump": {
     "sourceHash": "292fdf5"
   },
-  "fileExplorer.typeToJump.clear": "Очистить поле «Переход»",
+  "fileExplorer.typeToJump.clear": "Очистить введенный текст",
   "@fileExplorer.typeToJump.clear": {
-    "sourceHash": "42ec82f"
+    "sourceHash": "61920c5"
   },
   "fileExplorer.quickFilter.clear": "Снять фильтр",
   "@fileExplorer.quickFilter.clear": {
     "sourceHash": "ba59e2d"
+  },
+  "fileExplorer.quickFilter.typingHint.title": "Что сейчас произошло?",
+  "@fileExplorer.quickFilter.typingHint.title": {
+    "sourceHash": "865b71e"
+  },
+  "fileExplorer.quickFilter.typingHint.body": "Вы нажали <keyName>{key}</keyName>, и клавиша выполнила свое обычное действие, а не ввела символ в фильтр. Чтобы ввести его в фильтр, нажмите клавишу не позже чем через {seconds, plural, one {{secondsText} секунду} few {{secondsText} секунды} many {{secondsText} секунд} other {{secondsText} секунды}} после предыдущей.",
+  "@fileExplorer.quickFilter.typingHint.body": {
+    "sourceHash": "b91a5e4"
   },
   "fileExplorer.quickFilter.intro.title": "Панель отфильтрована по вводу",
   "@fileExplorer.quickFilter.intro.title": {
@@ -2135,9 +2340,9 @@
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "Настройки…",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Настройки} other {Настройки…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "fileExplorer.quickFilter.intro.gotIt": "Понятно",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -2155,9 +2360,33 @@
   "@fileExplorer.pane.directConnectionOtherServerNotAllowedToast": {
     "sourceHash": "c350d80"
   },
-  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "Не удалось напрямую подключиться к <shareName>{share}</shareName>: файлы находятся на другом сервере, а Cmdr не входит туда сам. Вы по-прежнему подключены через встроенное сетевое подключение SMB в macOS, которое намного медленнее.",
+  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "{platform, select, macos {Не удалось напрямую подключиться к <shareName>{share}</shareName>: файлы находятся на другом сервере, а Cmdr не входит туда сам. Подключение по-прежнему идет через системное SMB-подключение macOS, а оно намного медленнее.} windows {Не удалось напрямую подключиться к <shareName>{share}</shareName>: файлы находятся на другом сервере, а Cmdr не входит туда сам. Подключение по-прежнему идет через собственное SMB-подключение Windows, а оно намного медленнее.} other {Не удалось напрямую подключиться к <shareName>{share}</shareName>: файлы находятся на другом сервере, а Cmdr не входит туда сам. Подключение по-прежнему идет через системное SMB-подключение, а оно намного медленнее.}}",
   "@fileExplorer.network.osMountFallback.otherServerNotAllowed": {
-    "sourceHash": "9c9c5a5"
+    "sourceHash": "c07ebf8"
+  },
+  "fileExplorer.pane.directConnectionNegotiationInvalidToast": "Сервер {server} не подтвердил параметры безопасности, согласованные с Cmdr, поэтому эта общая папка по-прежнему использует системное подключение. Причиной может быть сервер, работающий со сбоями, или чье-то вмешательство в соединение.",
+  "@fileExplorer.pane.directConnectionNegotiationInvalidToast": {
+    "sourceHash": "9b3a6ae"
+  },
+  "fileExplorer.pane.directConnectionEncryptionUnavailableToast": "Сервер {server} принимает только зашифрованные подключения и не договорился с Cmdr о способе шифрования, поэтому эта общая папка по-прежнему использует системное подключение.",
+  "@fileExplorer.pane.directConnectionEncryptionUnavailableToast": {
+    "sourceHash": "4df31b6"
+  },
+  "fileExplorer.pane.directConnectionEncryptionRequiredToast": "Сервер {server} не может зашифровать подключение, а в Cmdr включен параметр «Всегда требовать шифрование SMB», поэтому Cmdr не стал подключаться напрямую.",
+  "@fileExplorer.pane.directConnectionEncryptionRequiredToast": {
+    "sourceHash": "fe17565"
+  },
+  "fileExplorer.network.osMountFallback.encryptionRequired": "{platform, select, macos {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: сервер не может зашифровать подключение, а в Cmdr включен параметр «Всегда требовать шифрование SMB». Подключение по-прежнему идет через системное SMB-подключение macOS, а оно намного медленнее.} windows {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: сервер не может зашифровать подключение, а в Cmdr включен параметр «Всегда требовать шифрование SMB». Подключение по-прежнему идет через собственное SMB-подключение Windows, а оно намного медленнее.} other {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: сервер не может зашифровать подключение, а в Cmdr включен параметр «Всегда требовать шифрование SMB». Подключение по-прежнему идет через системное SMB-подключение, а оно намного медленнее.}}",
+  "@fileExplorer.network.osMountFallback.encryptionRequired": {
+    "sourceHash": "ce39f58"
+  },
+  "fileExplorer.network.osMountFallback.negotiationInvalid": "{platform, select, macos {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: сервер не подтвердил параметры безопасности, согласованные с Cmdr. Причиной может быть сервер, работающий со сбоями, или чье-то вмешательство в соединение. Подключение по-прежнему идет через системное SMB-подключение macOS, а оно намного медленнее.} windows {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: сервер не подтвердил параметры безопасности, согласованные с Cmdr. Причиной может быть сервер, работающий со сбоями, или чье-то вмешательство в соединение. Подключение по-прежнему идет через собственное SMB-подключение Windows, а оно намного медленнее.} other {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: сервер не подтвердил параметры безопасности, согласованные с Cmdr. Причиной может быть сервер, работающий со сбоями, или чье-то вмешательство в соединение. Подключение по-прежнему идет через системное SMB-подключение, а оно намного медленнее.}}",
+  "@fileExplorer.network.osMountFallback.negotiationInvalid": {
+    "sourceHash": "fb0da3f"
+  },
+  "fileExplorer.network.osMountFallback.encryptionUnavailable": "{platform, select, macos {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: она принимает только зашифрованные подключения, а сервер не смог договориться с Cmdr о способе шифрования. Подключение по-прежнему идет через системное SMB-подключение macOS, а оно намного медленнее.} windows {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: она принимает только зашифрованные подключения, а сервер не смог договориться с Cmdr о способе шифрования. Подключение по-прежнему идет через собственное SMB-подключение Windows, а оно намного медленнее.} other {Не удалось напрямую подключиться к общей папке <shareName>{share}</shareName>: она принимает только зашифрованные подключения, а сервер не смог договориться с Cmdr о способе шифрования. Подключение по-прежнему идет через системное SMB-подключение, а оно намного медленнее.}}",
+  "@fileExplorer.network.osMountFallback.encryptionUnavailable": {
+    "sourceHash": "cd7c5d3"
   },
   "fileExplorer.smbLinkConsent.title": "Войти на другой сервер?",
   "@fileExplorer.smbLinkConsent.title": {
@@ -2182,5 +2411,53 @@
   "fileExplorer.smbLinkConsent.notNow": "Не сейчас",
   "@fileExplorer.smbLinkConsent.notNow": {
     "sourceHash": "a0e63d7"
+  },
+  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
+  "@fileExplorer.openRules.appMissing": {
+    "sourceHash": "9406abd"
+  },
+  "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
+  "@fileExplorer.quickFilter.committedHint": {
+    "sourceHash": "bc0a152"
+  },
+  "fileExplorer.commandLine.ariaLabel": "Command line",
+  "@fileExplorer.commandLine.ariaLabel": {
+    "sourceHash": "c925a11"
+  },
+  "fileExplorer.commandLine.placeholder": "cd to a folder, or a command name",
+  "@fileExplorer.commandLine.placeholder": {
+    "sourceHash": "ab113be"
+  },
+  "fileExplorer.commandLine.hint.runs": "Enter runs: {label}",
+  "@fileExplorer.commandLine.hint.runs": {
+    "sourceHash": "f1280b5"
+  },
+  "fileExplorer.commandLine.hint.suggest": "Did you mean {label}? Press Tab.",
+  "@fileExplorer.commandLine.hint.suggest": {
+    "sourceHash": "30db211"
+  },
+  "fileExplorer.commandLine.hint.shell": "Cmdr doesn’t run shell commands. Open a terminal here with {shortcut}.",
+  "@fileExplorer.commandLine.hint.shell": {
+    "sourceHash": "2b6b479"
+  },
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use “Open terminal here” instead.",
+  "@fileExplorer.commandLine.hint.shellNoShortcut": {
+    "sourceHash": "046a847"
+  },
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches.",
+  "@fileExplorer.commandLine.hint.unknown": {
+    "sourceHash": "8e29b34"
+  },
+  "fileExplorer.commandLine.hint.commandRefused": "That command isn’t available right now.",
+  "@fileExplorer.commandLine.hint.commandRefused": {
+    "sourceHash": "c996d15"
+  },
+  "fileExplorer.commandLine.hint.cdFailed": "Cmdr couldn’t go to that folder.",
+  "@fileExplorer.commandLine.hint.cdFailed": {
+    "sourceHash": "fb8b7d8"
+  },
+  "fileExplorer.commandLine.hint.notLocal": "Tab completion works on local folders.",
+  "@fileExplorer.commandLine.hint.notLocal": {
+    "sourceHash": "dbd9929"
   }
 }

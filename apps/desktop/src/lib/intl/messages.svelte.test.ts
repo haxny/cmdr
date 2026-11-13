@@ -8,12 +8,15 @@
  * `_setLocaleForTests` (value only, no rune bump) would NOT re-render: that's
  * the seam distinction Decision 6 warns about.
  */
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, onTestFinished } from 'vitest'
 import { mount, unmount, flushSync } from 'svelte'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import {
   t,
   tString,
+  tStringIn,
   getMessage,
+  pathParam,
   setLocale,
   availableLocales,
   resolvedCatalogLocale,
@@ -142,6 +145,43 @@ describe('t() resolution', () => {
       'From: /DCIM/IMG_1.JPG',
     )
   })
+
+  it('shows a path param with backslashes on Windows, and as is elsewhere', () => {
+    _setLocaleForTests('en-US')
+    onTestFinished(withPlatform('windows'))
+    expect(tString('fileOperations.delete.fromPath', { path: pathParam('C:/Users/test_user_1') })).toBe(
+      'From: C:\\Users\\test_user_1',
+    )
+    onTestFinished(withPlatform('macos'))
+    expect(tString('fileOperations.delete.fromPath', { path: pathParam('C:/Users/test_user_1') })).toBe(
+      'From: C:/Users/test_user_1',
+    )
+    onTestFinished(withPlatform('linux'))
+    expect(tString('fileOperations.delete.fromPath', { path: pathParam('/home/test_user_1') })).toBe(
+      'From: /home/test_user_1',
+    )
+  })
+
+  /** #1118: only a param its caller marks as a path is spelled as one; prose stays prose. */
+  it('leaves an unmarked string param alone on Windows, even one shaped like a path', () => {
+    _setLocaleForTests('en-US')
+    onTestFinished(withPlatform('windows'))
+    expect(tString('main.revealNotShown.notAnswering', { name: 'C:' })).toBe(
+      'Couldn’t show “C:”: the drive or server it’s on isn’t answering.',
+    )
+    expect(tString('main.revealNotShown.notAnswering', { name: '//a/b' })).toBe(
+      'Couldn’t show “//a/b”: the drive or server it’s on isn’t answering.',
+    )
+  })
+
+  it('spells a marked drive root the way Windows shows it', () => {
+    _setLocaleForTests('en-US')
+    onTestFinished(withPlatform('windows'))
+    expect(tString('fileOperations.delete.fromPath', { path: pathParam('C:/') })).toBe('From: C:\\')
+    expect(tString('fileOperations.delete.fromPath', { path: pathParam('//nas/share/x') })).toBe(
+      'From: \\\\nas\\share\\x',
+    )
+  })
 })
 
 describe('the script boundary in the fallback chain', () => {
@@ -241,6 +281,8 @@ describe('fallback chain (locale → base language → en → key)', () => {
 describe('getMessage() raw accessor', () => {
   it('returns the raw catalog string without ICU parsing', () => {
     _setLocaleForTests('en-US')
+    // A per-OS value: the raw reader hands back this OS's branch, tags and all.
+    onTestFinished(withPlatform('macos'))
     expect(getMessage('common.downloadsFdaHint')).toBe(
       'Cmdr needs Full Disk Access to watch your Downloads folder. <settingsLink>Open System Settings</settingsLink>',
     )
@@ -250,6 +292,75 @@ describe('getMessage() raw accessor', () => {
     _setCatalogForTests(TEST_LOCALE, { 'transfer.trash': 'RAW EXACT' })
     _setLocaleForTests(TEST_LOCALE)
     expect(getMessage('transfer.trash')).toBe('RAW EXACT')
+  })
+})
+
+describe('platform variants', () => {
+  const ICU_BLOCK =
+    // allowed-pluralize-noun: `} windows` is a platform block's branch keyword, not a count and a noun
+    '{platform, select, macos {Moved {count, plural, one {# file} other {# files}} to the Trash} windows {Moved {count, plural, one {# file} other {# files}} to the Recycle Bin} other {Moved {count, plural, one {# file} other {# files}} to the trash}}'
+  const RAW_BLOCK =
+    '{platform, select, macos {Open {system_settings} and unlock it.} other {Run `chmod u+w` on it, e.g. via a terminal.}}'
+
+  function seed(): void {
+    _setCatalogForTests(TEST_LOCALE, {
+      'transfer.trash': ICU_BLOCK,
+      'errors.write.fileLocked.message': RAW_BLOCK,
+    })
+    _setLocaleForTests(TEST_LOCALE)
+  }
+
+  it('t() renders the branch of the platform it runs on, with no cache reset between flips', () => {
+    seed()
+    onTestFinished(withPlatform('macos'))
+    expect(tString('transfer.trash', { count: 2 })).toBe('Moved 2 files to the Trash')
+    withPlatform('windows')
+    expect(tString('transfer.trash', { count: 1 })).toBe('Moved 1 file to the Recycle Bin')
+    withPlatform('linux')
+    expect(tString('transfer.trash', { count: 3 })).toBe('Moved 3 files to the trash')
+    withPlatform('macos')
+    expect(tString('transfer.trash', { count: 1 })).toBe('Moved 1 file to the Trash')
+  })
+
+  it('t() with no params still selects', () => {
+    _setCatalogForTests(TEST_LOCALE, { 'transfer.trash': '{platform, select, macos {Finder} other {Files}}' })
+    _setLocaleForTests(TEST_LOCALE)
+    onTestFinished(withPlatform('macos'))
+    expect(t('transfer.trash')).toBe('Finder')
+    withPlatform('windows')
+    expect(t('transfer.trash')).toBe('Files')
+  })
+
+  it('getMessage() returns the raw branch text, tokens untouched', () => {
+    seed()
+    onTestFinished(withPlatform('macos'))
+    expect(getMessage('errors.write.fileLocked.message')).toBe('Open {system_settings} and unlock it.')
+    withPlatform('windows')
+    expect(getMessage('errors.write.fileLocked.message')).toBe('Run `chmod u+w` on it, e.g. via a terminal.')
+    withPlatform('linux')
+    expect(getMessage('errors.write.fileLocked.message')).toBe('Run `chmod u+w` on it, e.g. via a terminal.')
+    withPlatform('macos')
+    expect(getMessage('errors.write.fileLocked.message')).toBe('Open {system_settings} and unlock it.')
+  })
+
+  it('tStringIn() picks the branch too', () => {
+    _setCatalogForTests('en', { 'transfer.trash': ICU_BLOCK })
+    onTestFinished(() => {
+      _setCatalogForTests('en', null)
+    })
+    onTestFinished(withPlatform('windows'))
+    expect(tStringIn('en', 'transfer.trash', { count: 2 })).toBe('Moved 2 files to the Recycle Bin')
+    withPlatform('macos')
+    expect(tStringIn('en', 'transfer.trash', { count: 2 })).toBe('Moved 2 files to the Trash')
+  })
+
+  it('a caller can’t pass `platform` itself', () => {
+    seed()
+    onTestFinished(withPlatform('macos'))
+    // @ts-expect-error `platform` is the runtime's to inject
+    const forced = tString('transfer.trash', { count: 1, platform: 'windows' })
+    // And even an untyped caller loses: the runtime's answer wins.
+    expect(forced).toBe('Moved 1 file to the Trash')
   })
 })
 

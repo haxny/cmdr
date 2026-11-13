@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
 
 use super::super::Operations;
 use super::super::error_classification::classify_io_error;
@@ -65,7 +64,7 @@ pub(crate) fn run_scan_preview(
     // hardlink context. See `walk_dir_recursive`.
     let mut total_bytes = 0u64;
     let mut dedup_bytes = 0u64;
-    let mut last_progress_time = Instant::now();
+    let mut last_progress_time = crate::rt::now();
     let mut visited = HashSet::new();
     // Shared across sources so hardlinks crossing source roots count once,
     // matching `indexing/scanner.rs`'s dir_stats aggregation policy.
@@ -154,8 +153,10 @@ pub(crate) fn run_scan_preview(
         let refuse_mounted_volume = |path: &Path| refused_at(path, MountedVolumeAction::Delete);
         let ctx = WalkContext {
             sidecars: &sidecars,
+            mac_only: state.mac_only,
             progress_interval: state.progress_interval,
-            is_cancelled: &|| state.cancelled.load(Ordering::Relaxed),
+            // The owner's cancel as well as the preview's own flag; see `told_to_stop`.
+            is_cancelled: &|| pause.told_to_stop(),
             park_while_paused: &|| pause.park_while_paused(),
             // Typed and naming the entry, because a confirmed transfer waiting on
             // this preview reports exactly this as its own failure.
@@ -236,11 +237,12 @@ pub(crate) fn run_scan_preview(
     drop(estimate_tx);
     let estimate = estimate_worker.and_then(|handle| handle.join().ok());
 
-    // The cancel flag, not the shape of `result`, decides whether this was a
+    // The cancel signal, not the shape of `result`, decides whether this was a
     // cancel: a cancelled walk unwinds through `on_cancelled` into the Err arm,
     // so reading the error would reach a waiting operation as a failure whose
-    // message merely says "cancelled".
-    let cancelled = state.cancelled.load(Ordering::Relaxed);
+    // message merely says "cancelled". The same signal the walk stopped on, so a
+    // walk its owner cancelled never settles as complete.
+    let cancelled = pause.told_to_stop();
     // The watchdog may have already given this preview an outcome and told the
     // dialog about it. Publishing a second one would resurrect a spinner the
     // user has already been told is over, or overwrite a timeout with a result
@@ -296,7 +298,8 @@ pub(crate) fn run_scan_preview(
                         per_path,
                         estimate.clone(),
                     )
-                    .with_tree(tree),
+                    .with_tree(tree)
+                    .leaving_out(state.mac_only),
                 ),
             );
 

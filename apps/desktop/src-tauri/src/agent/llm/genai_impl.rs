@@ -428,7 +428,7 @@ fn genai_content_to_agent_parts(content: &MessageContent, origin: &ReasoningOrig
             // Anthropic `redacted_thinking`, OpenRouter `reasoning_details`. They go back as is.
             ContentPart::Custom(custom) => out.push(origin.reasoning_part(custom_blob(custom.data.clone()))),
             ContentPart::Binary(_) => {
-                // The agent's read-only toolset never produces these; drop them.
+                // The agent's toolset never produces these; drop them.
             }
         }
     }
@@ -526,8 +526,9 @@ fn map_usage(usage: GenaiUsage) -> AgentUsage {
 // region: --- Error + provider mapping
 
 /// Maps `crate::ai`'s transport error to the agent seam's typed error. The status
-/// classification (401/403 → auth, 429 → rate-limited) happened upstream by HTTP
-/// status, so this stays a variant-to-variant mapping.
+/// classification (401/403 → auth, 413 → too large, 429 → rate-limited, or not in the plan when
+/// its request limit is zero, 503/529 → overloaded with its `Retry-After`) happened upstream by
+/// HTTP status and headers, so this stays a variant-to-variant mapping.
 impl From<AiError> for AgentLlmError {
     fn from(error: AiError) -> Self {
         match error {
@@ -535,6 +536,9 @@ impl From<AiError> for AgentLlmError {
             AiError::Timeout => AgentLlmError::Timeout,
             AiError::AuthFailed(detail) => AgentLlmError::AuthFailed(detail),
             AiError::RateLimited(detail) => AgentLlmError::RateLimited(detail),
+            AiError::RequestTooLarge(detail) => AgentLlmError::RequestTooLarge(detail),
+            AiError::ModelNotInPlan(detail) => AgentLlmError::ModelNotInPlan(detail),
+            AiError::Overloaded { detail, retry_after } => AgentLlmError::Overloaded { detail, retry_after },
             AiError::NotFound(detail) => AgentLlmError::Provider(detail),
             AiError::EmptyResponse => AgentLlmError::Provider("the model returned no text".to_string()),
             AiError::ServerError(detail) => AgentLlmError::Provider(detail),

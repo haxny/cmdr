@@ -10,8 +10,8 @@ notification, both, neither) and owns go-to-latest navigation. Backend counterpa
   settings enum.
 - **`global-shortcut-bridge.svelte.ts`**: one `global-shortcut-fired` subscription; calls `goToLatestDownload` plus the
   first-trigger warn toast.
-- **`go-to-latest.ts`**: `goToLatestDownload(explorer)` (ring + scan fallback) and `goToDownload(explorer, dir, name)`
-  (a specific file).
+- **`go-to-latest.ts`**: `goToLatestDownload(explorer, trigger)` (ring + scan fallback),
+  `goToDownload(explorer, dir, name)` (one file).
 - **`DownloadToastContent.svelte`**: the teaching toast (collapsible; two shortcut hints; jump/stop buttons).
 - Helpers and the `GlobalShortcut*` / `LatestDownload*` components: see the DETAILS.md per-file rundown.
 
@@ -23,15 +23,14 @@ when they're off, never throws), `'both'` → both, `'neither'` → no-op. We DO
 
 ## Must-knows
 
-- **Snapshot-at-creation**: both shortcut values are captured when the toast is created and passed as props; a remap
-  while a toast is up does NOT change what it shows (a stale hint would mismatch what the user pressed). Hence literal
-  chips, not `commandId` mode. The one deliberate live `$state` is the collapse toggle.
+- **The in-app hint is a live `commandId` chip** (goes away when unbound); the global hotkey is no command, so the
+  bridge snapshots it into `globalBinding` for a literal chip.
 - **Skip-the-whole-toast edge case**: when NEITHER shortcut is teachable (in-app `⌘J` unbound AND global off/unbound),
   `dispatchToast` skips the toast even when the mode isn't `'neither'` — teaching them is its reason to exist. A
   `'both'`-mode macOS notification still fires (separate surface, never carried a hint).
-- **Two shortcut hints**: in-app `⌘J` (`getEffectiveShortcuts('downloads.goToLatest')[0]`, `''` when unbound) and global
-  `⌃⌥⌘J` (`''` unless the hotkey is BOTH enabled and bound). `GlobalShortcutAnimation` renders ONLY for the default
-  global combo, because the SVG lights up literal keys.
+- **Two shortcut hints**: in-app `⌘J` (shown while a key runs `downloads.goToLatest`) and global `⌃⌥⌘J` (`''` unless
+  offered, enabled, and bound). The animation renders ONLY when this OS's drawn keyboard has every key
+  (`chordOnKeyboard`).
 - **FDA defense-in-depth**: the watcher won't emit when the FDA gate is closed (`runtime::refresh_runtime`), but the
   bridge re-checks `commands.downloadsWatcherStatus()` per event anyway, guarding a stale event during a gate flip.
   `goToLatestDownload` mirrors this.
@@ -45,9 +44,9 @@ when they're off, never throws), `'both'` → both, `'neither'` → no-op. We DO
 - **Pane reuse**: all jump entry points reveal through `revealFileInBestPane` / `navigateToDirInBestPane`
   (`file-explorer/navigation/navigate-and-select.ts`), NOT `navigateToFileInPane`, so an already-open Downloads view
   isn't duplicated. "Go to path" (⌘G) deliberately does NOT reuse panes.
-- **Global hotkey binding mapping**: `global-shortcut-binding.ts` translates the stored macOS-symbol form (`'⌃⌥⌘J'`) to
-  the plugin accelerator (`'Control+Alt+Super+J'`). ⌘ maps to `Super` (global-hotkey rejects `Meta`). Registration
-  lifecycle is backend; the FE owns the trigger handler.
+- **Global hotkey binding mapping**: stored in the OS's own spelling (default per OS:
+  `getDefaultGlobalGoToLatestBinding`); `global-shortcut-binding.ts` maps either to `'Control+Alt+Super+J'`. ⌘ → `Super`
+  (global-hotkey rejects `Meta`). Registration lifecycle is backend; the FE owns the trigger handler.
 - **`setGlobalGoToLatestBinding` resets `acknowledged` to `false`** so a rebound combo gets its own first-trigger warn
   toast. It's the single chokepoint: don't write `binding` through plain `setSetting`, that bypasses the reset.
 - **The global binding's persistent home is `settings.json`** (key

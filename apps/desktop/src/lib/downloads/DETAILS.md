@@ -6,27 +6,35 @@ mechanics, deep-link wiring, and the smoke-test guide.
 ## Per-file rundown
 
 - **`go-to-latest.ts`**: `goToLatestDownload(explorer)` consults the watcher ring with a Downloads-scan fallback;
-  `goToDownload(explorer, dir, name)` jumps to a specific file.
+  `goToDownload(explorer, dir, name)` jumps to a specific file. Neither throws when the file isn't in the listing
+  (renamed or deleted since, or the listing hasn't caught up): the user lands in the folder without the cursor on it.
+  The global hotkey fires them with `void`, so a throw was an unhandled rejection and an auto-sent report (ERR-CFHX6).
+  The guard is `revealFileInBestPane`'s (`../file-explorer/navigation/DETAILS.md` § `PaneRevealAPI`).
 - **`go-to-latest-ids.ts`**: dedup ids for the go-to-latest INFO toasts.
 - **`event-bridge.svelte.ts`**: one `download-detected` subscription (`startDownloadsEventBridge`), dispatches per the
   settings enum, re-checks the FDA gate per event, and coalesces the macOS banner (see § One toast at a time).
-- **`DownloadToastContent.svelte`**: in-app toast: title with filename + size, optional subdir line, two snapshotted
-  shortcut hints (in-app `⌘J` and global `⌃⌥⌘J`, each a literal `ShortcutChip`), `GlobalShortcutAnimation` for the
-  default global combo, and a button row (secondary "Stop showing these" + primary "Jump to file"). Collapsible;
-  auto-hides at 10s; `widthPx: 432` (wider than the 360 default so the animation reads). Carries
+- **`DownloadToastContent.svelte`**: in-app toast: title with filename + size, optional subdir line, two shortcut hints
+  (in-app `⌘J` as a live `commandId` chip, global `⌃⌥⌘J` as a literal chip of the snapshotted binding),
+  `GlobalShortcutAnimation` pressing the global one, and a button row (secondary "Stop showing these" + primary "Jump to
+  file"). Collapsible; auto-hides at 10s; `widthPx: 432` (wider than the 360 default so the animation reads). Carries
   `toastGroup: 'downloads'` with `maxInGroup: 1` (see § One toast at a time).
 - **`downloads-toast-collapsed.ts`**: getter/setter for the hidden `behavior.fileSystemWatching.downloadsToastCollapsed`
   setting. No Settings UI.
-- **`download-toast-shortcuts.ts`**: pure `buildShortcutSummary(shortcutHint, globalBinding)` → `{ inApp, global }`
-  (nullable) for the collapsed summary line. Unit-tested in isolation.
-- **`GlobalShortcutAnimation.svelte`**: decorative looping keyboard SVG showing ⌃⌥⌘J pressed. Tokenized colors,
-  `aria-hidden`, honors `prefers-reduced-motion` (static lit frame). Hard-coded to ⌃⌥⌘J.
+- **`download-toast-shortcuts.ts`**: pure `buildShortcutSummary(inAppBound, globalBinding)` → `{ inApp, global }` (a
+  boolean and a nullable key) for the collapsed summary line. Unit-tested in isolation.
+- **`GlobalShortcutAnimation.svelte`**: decorative looping keyboard SVG pressing the `binding` prop on `platform`'s
+  keyboard. Tokenized colors, `aria-hidden`, honors `prefers-reduced-motion` (static lit frame). Debug > Graphics shows
+  all three.
+- **`global-shortcut-keyboard.ts`**: the drawn keyboard per OS (`keyboardFor`: one geometry; Apple's caps on macOS, a PC
+  laptop's Ctrl, Fn, the Windows key (its logo on Windows, `Super` on Linux), Alt elsewhere) and `chordOnKeyboard`, the
+  keys a binding presses, or `null` when the keyboard can't draw one (`P`, an F-key, Space).
 - **`notifications-mode.ts`**: reader, writer, and deep-link helper for
   `behavior.fileSystemWatching.downloadsNotifications`. Exports `DOWNLOADS_NOTIFICATIONS_ANCHOR_ID`.
 - **`global-shortcut-bridge.svelte.ts`**: one `global-shortcut-fired` subscription; calls `goToLatestDownload` plus, on
   the first un-acknowledged trigger, the warn toast.
 - **`GlobalShortcutWarnToastContent.svelte`**: first-trigger persistent warn toast for ⌃⌥⌘J.
-- **`global-shortcut-binding.ts`**: macOS-symbol binding → plugin accelerator (`⌘` → `Super`).
+- **`global-shortcut-binding.ts`**: the stored binding (either OS spelling) → plugin accelerator (`⌘` / `Super` →
+  `Super`), through `parseBinding`, which the keyboard reads too.
 - **`global-shortcut-setting.ts`**: getters/setters for `behavior.fileSystemWatching.globalGoToLatestShortcut.*`.
   `setGlobalGoToLatestBinding` resets `acknowledged` to `false`.
 - **`global-shortcut-description.ts`**: pure builder for the on/off toggle's helper text, tracking the live binding.
@@ -36,20 +44,24 @@ mechanics, deep-link wiring, and the smoke-test guide.
   a refusal the backend keeps the previous combo registered, so the row keeps showing it, with "Another app may be using
   that combo" for `unavailable`. It doesn't log a refusal; the backend already did.
 - **`LatestDownloadEmptyToastContent.svelte`**: INFO toast "Your Downloads folder is empty…" with "Go to Downloads".
-- **`LatestDownloadFdaToastContent.svelte`**: INFO toast "Cmdr needs Full Disk Access…" with "Open System Settings".
+- **`LatestDownloadFdaToastContent.svelte`**: INFO toast for "Cmdr isn't watching Downloads". On macOS: "Cmdr needs Full
+  Disk Access…" with "Open System Settings" (shown under `hasCapability('fullDiskAccess')`). Windows and Linux have no
+  such permission, and there the watcher is down only when `notify` couldn't attach to the folder, so
+  `downloads.fda.message`'s other branch says to check the folder, and Dismiss is the one button.
 
 ## Collapsible toast
 
 Two states, toggled by a chevron button:
 
-- **Expanded** (default): full teaching view (intro line, both shortcut hints, `GlobalShortcutAnimation` for the default
-  combo) plus an up-chevron under the animation.
+- **Expanded** (default): full teaching view (intro line, both shortcut hints, `GlobalShortcutAnimation`) plus an
+  up-chevron under the animation.
 - **Collapsed**: same title, one compact summary (`Jump with ⌘J in-app, ⌃⌥⌘J globally.`, dynamic on which shortcuts are
   set, keys as literal `ShortcutChip`s, from the pure `buildShortcutSummary`), and a down-chevron.
 
-`GlobalShortcutAnimation` renders ONLY when `globalBinding === DEFAULT_GLOBAL_GO_TO_LATEST_BINDING`: the SVG lights up
-the literal default key caps, so a remapped combo would animate the wrong keys. A remapped combo therefore keeps the
-text chip and drops the animation.
+`GlobalShortcutAnimation` presses the toast's own `globalBinding` snapshot on this OS's keyboard, and renders ONLY when
+`chordOnKeyboard` finds every key of it there: a chord on a key the drawing leaves out keeps the text chip and drops the
+animation rather than light the wrong keys. `globalBinding` is `''` where the OS has no global shortcuts (a Linux
+Wayland session), so neither the hint nor the animation shows there.
 
 The action button row is identical in both states. The bridge passes `getDownloadsToastCollapsed()` as
 `initialCollapsed`; the component holds the live toggle in local `$state` (seeded from it), and the chevron's `onclick`
@@ -130,10 +142,11 @@ so notifications from a dev build are attributed to Terminal, not Cmdr. Test thi
 
 ## Global go-to-latest hotkey
 
-Default `⌃⌥⌘J`. The on/off switch lives under Behavior > Notifications > Go to latest download (a plain `Switch`, its
-description references the live binding via `global-shortcut-description.ts`); the combo is edited under Keyboard
-shortcuts via `GlobalShortcutRow.svelte`. Both surfaces call `set_global_go_to_latest_shortcut(enabled, binding)` for
-live-apply.
+Default `⌃⌥⌘J` on macOS and the same chord spelled `Ctrl+Alt+Super+J` on Windows and Linux (the setting's
+`platformDefault`; Rust's startup read mirrors it as `downloads::runtime::DEFAULT_BINDINGS`). The on/off switch lives
+under Behavior > Notifications > Go to latest download (a plain `Switch`, its description references the live binding
+via `global-shortcut-description.ts`); the combo is edited under Keyboard shortcuts via `GlobalShortcutRow.svelte`. Both
+surfaces call `set_global_go_to_latest_shortcut(enabled, binding)` for live-apply.
 
 **First-trigger warn toast**: persistent, level `warn`. Fires only when the hotkey triggered AND
 `acknowledged === false`. The bridge flips `acknowledged = true` BEFORE opening the toast so back-to-back presses don't
@@ -189,7 +202,8 @@ is independent; stop after the ones that cover your change.
 All user-facing copy in this area lives in `#lib/intl/messages/en/downloads.json` (prefix `downloads.*`), resolved via
 `tString()` / `<Trans>` from `#lib/intl`; `cmdr/no-raw-user-facing-string` is enforced on `lib/downloads/`. Don't
 hardcode copy. The download-toast sentences with inline `ShortcutChip`s / `<code>` / `<em>` use `<Trans>` (snippet per
-tag; the chip snippets discard the tag's inner text and render a literal chip from the snapshotted binding). The
-keyboard-animation SVG's key-cap labels are NOT copy (the lint skips SVG `<text>`). `GlobalShortcutRow`'s status line
-carries a typed `statusIsWarn` flag for the warn styling (not a substring match on the localized status text). Base-en
-output is parity-pinned by `downloads-i18n-parity.test.ts`.
+tag; the chip snippets discard the tag's inner text; the in-app tag is empty and its chip reads the live binding, the
+global one renders a literal chip from the snapshotted binding). The keyboard-animation SVG's key-cap labels are NOT
+copy (the lint skips SVG `<text>`). `GlobalShortcutRow`'s status line carries a typed `statusIsWarn` flag for the warn
+styling (not a substring match on the localized status text). Base-en output is parity-pinned by
+`downloads-i18n-parity.test.ts`.

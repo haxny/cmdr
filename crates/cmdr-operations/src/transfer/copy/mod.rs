@@ -32,7 +32,7 @@ use super::super::types::{
     WriteSourceItemDoneEvent,
 };
 use super::super::unique_name::{create_unique_dir, next_available_name};
-use super::super::validation::{is_same_file, validate_file_sizes_for_filesystem};
+use super::super::validation::{may_be_same_file, validate_file_sizes_for_filesystem};
 use super::transfer_driver::{DriverConfig, PostLoopIntent, TransferOutcome, drive_transfer_serial_sync};
 
 mod dest_chain;
@@ -197,7 +197,7 @@ pub(crate) fn copy_files_with_progress_inner(
         // hit the same as a miss and fall through to a fresh local scan.
         let previews = state.scope().stores().previews();
         if let Some(cached) = previews
-            .take_cached_scan_result(preview_id, sources)
+            .take_cached_transfer_scan(preview_id, sources, state.mac_only)
             .filter(|c| !c.files.is_empty())
         {
             log::debug!(
@@ -260,12 +260,12 @@ pub(crate) fn copy_files_with_progress_inner(
     let mut skipped_subtrees: HashSet<PathBuf> = HashSet::new();
     // Destinations the copy strategy already flushed (chunked) or for which a
     // flush is moot (clonefile/reflink); the end-of-op flush pass skips these.
-    let mut already_synced: HashSet<PathBuf> = HashSet::new();
+    let mut data_covered: HashSet<PathBuf> = HashSet::new();
 
     // A source that already lives at the destination is a request to DUPLICATE
     // it, not a conflict: redirect its whole subtree to a free ` (N)` name here
     // and the conflict machinery is never consulted for it. Identity is
-    // `dev+ino` (`is_same_file`), which settles a symlinked parent, a
+    // `dev+ino` (`may_be_same_file`), which settles a symlinked parent, a
     // case-differing path, and NFC/NFD in one comparison.
     //
     // Asked per TOP-LEVEL source, once, BEFORE the loop: the loop iterates the
@@ -280,7 +280,7 @@ pub(crate) fn copy_files_with_progress_inner(
         let Some(file_name) = source.file_name() else { continue };
         let default_dest = destination.join(file_name);
         let original_dest = apply_dir_remap(&default_dest, &dir_remap);
-        if !is_same_file(source, &original_dest) {
+        if !may_be_same_file(source, &original_dest) {
             continue;
         }
         let unique_dest = if source.is_dir() {
@@ -518,7 +518,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 &mut created_dirs,
                 &mut dir_remap,
                 &mut skipped_subtrees,
-                &mut already_synced,
+                &mut data_covered,
                 // Lands where it stays, so the ACL and flags go on at once.
                 None,
                 &row,
@@ -674,7 +674,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 total_bytes,
                 &transaction.created_file_paths(),
                 &transaction.created_dirs,
-                &already_synced,
+                &data_covered,
             );
             let durability_unconfirmed = unconfirmed_copy(flushed, operation_id, state);
             commit_journaling_created_dirs(transaction, state.scope());
@@ -767,16 +767,29 @@ pub(crate) fn copy_files_with_progress_inner(
             // failures are exactly the kind of "this didn't work" we want signal
             // on). A folder that replaced one of the user's FILES keeps its name
             // too, so the file it displaced becomes a ` (recovered)` sibling
-            // rather than going with the aside.
-            state
-                .scope()
-                .host()
-                .events()
-                .error_report(OperationErrorReport::LocalCopyFailed {
-                    operation_id: operation_id.into(),
-                    error: e.clone(),
-                    kept_files: transaction.created_files().len(),
-                });
+            // rather than going with the aside. An expected refusal (a permission,
+            // a full disk, a file gone or in use) is the world's doing and the
+            // dialog says what to do, so it logs at warn and files no report
+            // (`WriteOperationError::is_expected_refusal`, cmdr-reports#99).
+            if e.is_expected_refusal() {
+                log::warn!(
+                    target: "copy",
+                    "copy_files_with_progress: refused op={} detail={:?}, keeping {} completed files",
+                    operation_id,
+                    e.log_detail(),
+                    transaction.created_files().len(),
+                );
+            } else {
+                state
+                    .scope()
+                    .host()
+                    .events()
+                    .error_report(OperationErrorReport::LocalCopyFailed {
+                        operation_id: operation_id.into(),
+                        error: e.clone(),
+                        kept_files: transaction.created_files().len(),
+                    });
+            }
             let e = fail_keeping_displaced_aside(transaction, state.scope(), operation_id, e);
             let event = transfer_stop_event(operation_id, WriteOperationType::Copy, state, e, None);
             let e = event.error.clone();

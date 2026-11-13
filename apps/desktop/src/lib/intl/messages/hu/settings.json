@@ -3,9 +3,9 @@
   "@settings.appearance.language.label": {
     "sourceHash": "a4fe652"
   },
-  "settings.appearance.language.description": "Válaszd ki, milyen nyelvet használjon a Cmdr. A „Rendszer szerinti” a Mac nyelvét követi.",
+  "settings.appearance.language.description": "{platform, select, macos {Válaszd ki, milyen nyelvet használjon a Cmdr. A „Rendszer szerinti” a Mac nyelvét követi.} windows {Válaszd ki, milyen nyelvet használjon a Cmdr. A „Rendszer szerinti” a Windows megjelenítési nyelvét követi.} other {Válaszd ki, milyen nyelvet használjon a Cmdr. A „Rendszer szerinti” a rendszered nyelvét követi.}}",
   "@settings.appearance.language.description": {
-    "sourceHash": "2dd7f63"
+    "sourceHash": "7ca0276"
   },
   "settings.appearance.language.opt.system": "Rendszer szerinti",
   "@settings.appearance.language.opt.system": {
@@ -47,9 +47,9 @@
   "@settings.appearance.appColor.label": {
     "sourceHash": "b1107c8"
   },
-  "settings.appearance.appColor.description": "A rendszer témaszínének módosításához nyisd meg a Rendszerbeállítások > Megjelenés panelt.",
+  "settings.appearance.appColor.description": "{platform, select, macos {A rendszer témaszínének módosításához nyisd meg a Rendszerbeállítások > Megjelenés panelt.} windows {A rendszer kiemelőszínének módosításához nyisd meg a Gépház > Személyre szabás > Színek oldalt.} other {A rendszer kiemelőszínének módosításához nyisd meg a rendszer megjelenési beállításait.}}",
   "@settings.appearance.appColor.description": {
-    "sourceHash": "7dc4ab7"
+    "sourceHash": "0045d05"
   },
   "settings.appearance.appColor.opt.system": "Rendszer témaszíne",
   "@settings.appearance.appColor.opt.system": {
@@ -166,9 +166,9 @@
   "@settings.listing.stripedRows.label": {
     "sourceHash": "c1537df"
   },
-  "settings.listing.stripedRows.description": "Váltakozó sorárnyalás a könnyebb sorkövetéshez. Teljes és Rövid nézetmódban egyaránt érvényesül.",
+  "settings.listing.stripedRows.description": "Váltakozó sorárnyalás a könnyebb sorkövetéshez. A Teljes nézetre és a Rövid nézetre egyaránt érvényes.",
   "@settings.listing.stripedRows.description": {
-    "sourceHash": "e95776a"
+    "sourceHash": "15c8cef"
   },
   "settings.listing.stripedRows.keywords": "csík, csíkos, csíkozás, zebra, váltakozó, sor, sorok, árnyalás, sávozás, kisegítő lehetőségek",
   "@settings.listing.stripedRows.keywords": {
@@ -214,9 +214,9 @@
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"
   },
-  "settings.appearance.textSize.description": "Az app egészében méretezi a szöveget és a felületet. A macOS kisegítő lehetőségek szövegméretével együtt hat, ahol a 100% „pontosan a rendszerméretet” jelenti.",
+  "settings.appearance.textSize.description": "{platform, select, macos {Az app egészében méretezi a szöveget és a felületet. A macOS kisegítő lehetőségek szövegméretével együtt hat, ahol a 100% „pontosan a rendszerméretet” jelenti.} other {Az app egészében méretezi a szöveget és a felületet.}}",
   "@settings.appearance.textSize.description": {
-    "sourceHash": "49a0a6b"
+    "sourceHash": "c460c56"
   },
   "settings.appearance.textSize.keywords": "szöveg, méret, szövegméret, betűméret, betűtípus, betű, nagyobb, kisebb, kisegítő lehetőségek, nagyítás, méretezés",
   "@settings.appearance.textSize.keywords": {
@@ -350,9 +350,9 @@
   "@settings.listing.showHiddenFiles.label": {
     "sourceHash": "b5ede7f"
   },
-  "settings.listing.showHiddenFiles.description": "Megmutatja a ponttal kezdődő fájlokat (például .zshrc) és azokat az elemeket, amelyeket a rendszer rejtettként jelöl. Mindkét panelre vonatkozik.",
+  "settings.listing.showHiddenFiles.description": "{platform, select, macos {Megmutatja a ponttal kezdődő fájlokat (például .zshrc) és azokat az elemeket, amelyeket a rendszer rejtettként jelöl. Mindkét panelre vonatkozik.} windows {Megmutatja a ponttal kezdődő fájlokat (például .zshrc) és azokat az elemeket, amelyeket a rendszer rejtettként jelöl. Mindkét panelre vonatkozik.} other {Megmutatja a ponttal kezdődő fájlokat (például .bashrc) és azokat az elemeket, amelyeket a rendszer rejtettként jelöl. Mindkét panelre vonatkozik.}}",
   "@settings.listing.showHiddenFiles.description": {
-    "sourceHash": "8e77c67"
+    "sourceHash": "2526fb4"
   },
   "settings.listing.showHiddenFiles.keywords": "rejtett, elrejtett, pontfájl, ponttal kezdődő, láthatatlan, rendszer, rendszerfájl, megjelenítés",
   "@settings.listing.showHiddenFiles.keywords": {
@@ -486,9 +486,13 @@
   "@settings.fileOperations.pasteClipboardAsFile.label": {
     "sourceHash": "bf8c48d"
   },
-  "settings.fileOperations.pasteClipboardAsFile.description": "Mit tesz a ⌘V egy mappában, amikor a vágólapon szöveg, kép vagy PDF van másolt fájlok helyett.",
-  "@settings.fileOperations.pasteClipboardAsFile.description": {
-    "sourceHash": "7513ae5"
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": "Mit tesz egy mappában a beillesztés ({combo}), amikor a vágólapon szöveg, kép vagy PDF van másolt fájlok helyett.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": {
+    "sourceHash": "446ff1a"
+  },
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": "Mit tesz egy mappában a beillesztés, amikor a vágólapon szöveg, kép vagy PDF van másolt fájlok helyett.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": {
+    "sourceHash": "4f57260"
   },
   "settings.fileOperations.pasteClipboardAsFile.opt.doNothing": "Nincs művelet",
   "@settings.fileOperations.pasteClipboardAsFile.opt.doNothing": {
@@ -506,17 +510,41 @@
   "@settings.fileOperations.pasteClipboardAsFile.keywords": {
     "sourceHash": "3e077e3"
   },
-  "settings.fileOperations.skipConfirmation.label": "Megerősítés kihagyása másoláskor, áthelyezéskor és Kukába helyezéskor",
+  "settings.fileOperations.macOnlyFiles.label": "Mac-specifikus rejtett fájlok átugrása",
+  "@settings.fileOperations.macOnlyFiles.label": {
+    "sourceHash": "be693c6"
+  },
+  "settings.fileOperations.macOnlyFiles.description": "Másoláskor, áthelyezéskor vagy tömörítéskor kihagyja ezeket a fájlokat: .DS_Store, ._*.",
+  "@settings.fileOperations.macOnlyFiles.description": {
+    "sourceHash": "02578a7"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.include": "Belefoglalás",
+  "@settings.fileOperations.macOnlyFiles.opt.include": {
+    "sourceHash": "7285576"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.skip": "Átugrás",
+  "@settings.fileOperations.macOnlyFiles.opt.skip": {
+    "sourceHash": "28d0359"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.ask": "Mindig kérdezzen",
+  "@settings.fileOperations.macOnlyFiles.opt.ask": {
+    "sourceHash": "3c42771"
+  },
+  "settings.fileOperations.macOnlyFiles.keywords": "metaadat, szemét, kacat, felesleges fájlok, pontfájlok, erőforrás-elágazás, resource fork, archívum, tömörítés, másolás, áthelyezés, más rendszerek, csak Mac",
+  "@settings.fileOperations.macOnlyFiles.keywords": {
+    "sourceHash": "b668774"
+  },
+  "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Megerősítés kihagyása másoláskor, áthelyezéskor és törléskor} other {Megerősítés kihagyása másoláskor, áthelyezéskor és Kukába helyezéskor}}",
   "@settings.fileOperations.skipConfirmation.label": {
-    "sourceHash": "6af6546"
+    "sourceHash": "f1b1b39"
   },
-  "settings.fileOperations.skipConfirmation.description": "Az F5 és az F6 azonnal másol és áthelyez a másik panelre, az F8 pedig kérdés nélkül a Kukába helyez. Kicsit kockázatos, mert egyetlen billentyűleütés rögtön végrehajtja a műveletet. Végleges törlés előtt a Cmdr mindig rákérdez.",
-  "@settings.fileOperations.skipConfirmation.description": {
-    "sourceHash": "086379d"
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {A Másolás és az Áthelyezés azonnal a másik panelre másol, illetve helyez át, a Törlés pedig kérdés nélkül a Lomtárba helyez. Kicsit kockázatos, mert egyetlen billentyűleütés rögtön végrehajtja a műveletet. Végleges törlés előtt a Cmdr mindig rákérdez.} other {A Másolás és az Áthelyezés azonnal a másik panelre másol, illetve helyez át, a Törlés pedig kérdés nélkül a Kukába helyez. Kicsit kockázatos, mert egyetlen billentyűleütés rögtön végrehajtja a műveletet. Végleges törlés előtt a Cmdr mindig rákérdez.}}",
+  "@settings.fileOperations.skipConfirmation.explanation": {
+    "sourceHash": "564f000"
   },
-  "settings.fileOperations.skipConfirmation.keywords": "megerősítés, párbeszédablak, rákérdezés, kérdés, másolás, áthelyezés, kuka, törlés, kihagyás, átugrás, kattintás",
+  "settings.fileOperations.skipConfirmation.keywords": "{platform, select, windows {megerősítés, párbeszédablak, rákérdezés, kérdés, másolás, áthelyezés, lomtár, törlés, kihagyás, átugrás, kattintás} other {megerősítés, párbeszédablak, rákérdezés, kérdés, másolás, áthelyezés, kuka, törlés, kihagyás, átugrás, kattintás}}",
   "@settings.fileOperations.skipConfirmation.keywords": {
-    "sourceHash": "9f61258"
+    "sourceHash": "8179d90"
   },
   "settings.fileOperations.defaultConflictPolicy.label": "Ha a fájl már létezik",
   "@settings.fileOperations.defaultConflictPolicy.label": {
@@ -538,9 +566,9 @@
   "@settings.fileOperations.keepProgressOpenWhenDone.description": {
     "sourceHash": "005448f"
   },
-  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "kész, befejezve, vége, összegzés, összefoglaló, eredmény, jelentés, statisztika, sebesség, marad, nyitva, ablak, párbeszédablak, másolás, áthelyezés, törlés, kuka",
+  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "{platform, select, windows {kész, befejezve, vége, összegzés, összefoglaló, eredmény, jelentés, statisztika, sebesség, marad, nyitva, ablak, párbeszédablak, másolás, áthelyezés, törlés, lomtár} other {kész, befejezve, vége, összegzés, összefoglaló, eredmény, jelentés, statisztika, sebesség, marad, nyitva, ablak, párbeszédablak, másolás, áthelyezés, törlés, kuka}}",
   "@settings.fileOperations.keepProgressOpenWhenDone.keywords": {
-    "sourceHash": "978b2ff"
+    "sourceHash": "1f64fb0"
   },
   "settings.fileOperations.defaultConflictPolicy.opt.skip": "Átugrás",
   "@settings.fileOperations.defaultConflictPolicy.opt.skip": {
@@ -822,9 +850,9 @@
   "@settings.mediaIndex.networkVolumes.alwaysHelp": {
     "sourceHash": "47f4a66"
   },
-  "settings.mediaIndex.networkVolumes.alwaysAria": "{name} fotói mindig legyenek indexelve",
+  "settings.mediaIndex.networkVolumes.alwaysAria": "Ez a meghajtó mindig legyen indexelve: {name}",
   "@settings.mediaIndex.networkVolumes.alwaysAria": {
-    "sourceHash": "10ee003"
+    "sourceHash": "187bf3d"
   },
   "settings.mediaIndex.networkVolumes.paused": "Szüneteltetve, folytatódik, amikor a meghajtó újra csatlakozik",
   "@settings.mediaIndex.networkVolumes.paused": {
@@ -942,9 +970,9 @@
   "@settings.mediaIndex.reclaim.button": {
     "sourceHash": "21c3b4b"
   },
-  "settings.mediaIndex.reclaim.confirmTitle": "További indexelt bejegyzések törlése",
+  "settings.mediaIndex.reclaim.confirmTitle": "Törlöd a további indexelt bejegyzéseket?",
   "@settings.mediaIndex.reclaim.confirmTitle": {
-    "sourceHash": "778e9c6"
+    "sourceHash": "185109a"
   },
   "settings.mediaIndex.reclaim.confirmBody": "Törlöd {doomed, plural, one {a további {doomedText} indexelt bejegyzést} other {a további {doomedText} indexelt bejegyzést}}, hogy kb. {size} szabaduljon fel? Ezeket a képeket később újraindexelheted, de az újraolvasásuk időbe telik.",
   "@settings.mediaIndex.reclaim.confirmBody": {
@@ -1026,13 +1054,17 @@
   "@settings.indexing.silencedDrives.description": {
     "sourceHash": "dc3defb"
   },
-  "settings.indexing.firstStaleDialogShown.label": "Elavulási párbeszéd megjelent",
+  "settings.indexing.firstStaleDialogShown.label": "Elavult indexről szóló magyarázat elnyomása",
   "@settings.indexing.firstStaleDialogShown.label": {
-    "sourceHash": "5734f1a"
+    "sourceHash": "5289aef"
   },
-  "settings.indexing.firstStaleDialogShown.description": "Belső: hogy az egyszeri elavult-meghajtó párbeszéd megjelent-e már.",
+  "settings.indexing.firstStaleDialogShown.description": "Amikor először fordul elő, hogy egy külső meghajtó indexe elavulhatott, a Cmdr elmagyarázza, mit jelent ez. Kapcsold ezt ki, hogy még egyszer lásd a magyarázatot. A magyarázat így is csak akkor jelenik meg, ha be van kapcsolva az „Értesítsen, ha bármelyik külső meghajtó indexe elavul” beállítás.",
   "@settings.indexing.firstStaleDialogShown.description": {
-    "sourceHash": "a879dbb"
+    "sourceHash": "649976c"
+  },
+  "settings.indexing.firstStaleDialogShown.keywords": "index, elavult, régi, meghajtó, külső, párbeszédablak, magyarázat, tipp, újra",
+  "@settings.indexing.firstStaleDialogShown.keywords": {
+    "sourceHash": "06af8ea"
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.label": "Értesítés letöltésekről",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.label": {
@@ -1046,10 +1078,10 @@
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {Rendszer}}",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "Brand name; kept verbatim in every locale (do-not-translate list)."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macos and windows branches are the brand names macOS and Windows, kept verbatim; the Linux branch is translated."
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": "Mindkettő",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": {
@@ -1067,9 +1099,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label": {
     "sourceHash": "492d0b6"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": "Nyomd meg a ⌃⌥⌘J kombinációt bármelyik appból, hogy a legutóbbi letöltésedhez ugorj. Teljes lemezhozzáférést igényel.",
-  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": {
-    "sourceHash": "ed2f65d"
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "Ugorj a legutóbbi letöltésedhez bármelyik appból egy rendszerszintű billentyűparanccsal. Teljes lemezhozzáférést igényel.",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
+    "sourceHash": "88e2e48"
   },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": "billentyűparancs, gyorsbillentyű, globális, letöltés, letöltések, legutóbbi, ugrás",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": {
@@ -1087,13 +1119,17 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.keywords": {
     "sourceHash": "a90591b"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Globális „ugrás a legutóbbi letöltéshez” figyelmeztető buborék nyugtázva",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Ne kérdezzen rá újra a legutóbbi letöltés billentyűparancsára",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": {
-    "sourceHash": "f45f095"
+    "sourceHash": "10be1ae"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Belső. Elnyomja az első indításkori figyelmeztető buborékot.",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Amikor először nyomod meg a billentyűparancsot, amellyel bármelyik appból a legutóbbi letöltésedhez ugorhatsz, a Cmdr megkérdezi, bekapcsolva hagyod-e. A billentyűparancs módosítása ezt kikapcsolja, így az új kombinációra is rákérdez. Kapcsold ezt ki, hogy még egyszer lásd a kérdést.",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": {
-    "sourceHash": "5f4247c"
+    "sourceHash": "93da205"
+  },
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": "letöltés, billentyűparancs, gyorsbillentyű, globális, kérdés, figyelmeztetés, buborék, legutóbbi",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": {
+    "sourceHash": "e0bc8c5"
   },
   "settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": "Letöltések buborék összecsukva",
   "@settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": {
@@ -1119,18 +1155,18 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
     "sourceHash": "911b74b"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "Hogyan figyelmeztessen, amikor az indítólemezeden kevés a szabad hely.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "{platform, select, macos {Hogyan figyelmeztessen, amikor az indítólemezeden kevés a szabad hely.} windows {Hogyan figyelmeztessen, amikor a rendszermeghajtódon kevés a szabad hely.} other {Hogyan figyelmeztessen, amikor a rendszerlemezeden kevés a szabad hely.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
-    "sourceHash": "32b852d"
+    "sourceHash": "07714d7"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": "Appon belül",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {Rendszer}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "Brand name; kept verbatim in every locale (do-not-translate list)."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macos and windows branches are the brand names macOS and Windows, kept verbatim; the Linux branch is translated."
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": "Ki",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": {
@@ -1144,9 +1180,9 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.label": {
     "sourceHash": "fd1382f"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "Figyelmeztessen, amikor a szabad hely az indítólemezed ekkora százaléka alá esik.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "{platform, select, macos {Figyelmeztessen, amikor a szabad hely az indítólemezed ekkora százaléka alá esik.} windows {Figyelmeztessen, amikor a szabad hely a rendszermeghajtód ekkora százaléka alá esik.} other {Figyelmeztessen, amikor a szabad hely a rendszerlemezed ekkora százaléka alá esik.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": {
-    "sourceHash": "9ed41b8"
+    "sourceHash": "b4d0378"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": "lemez, lemezterület, szabad hely, küszöb, százalék, kevés, figyelmeztetés",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": {
@@ -1156,9 +1192,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "A fájlnév- és regex-kereséseket automatikusan futtatja gépelés közben (1 másodperccel azután, hogy abbahagytad). Az AI-keresések mindig az Enterre várnak, mivel pénzbe kerülnek. Ha ki van kapcsolva, nyomd meg az Entert, vagy kattints a futtatás gombra a kereséshez.",
+  "settings.search.autoApply.description": "{platform, select, windows {A fájlnév- és regex-kereséseket automatikusan futtatja gépelés közben (1 másodperccel azután, hogy abbahagytad). Az AI-keresések mindig az Enterre várnak, mivel pénzbe kerülnek. Ha ki van kapcsolva, nyomd meg az Entert, vagy válaszd a futtatás gombot a kereséshez.} other {A fájlnév- és regex-kereséseket automatikusan futtatja gépelés közben (1 másodperccel azután, hogy abbahagytad). Az AI-keresések mindig az Enterre várnak, mivel pénzbe kerülnek. Ha ki van kapcsolva, nyomd meg az Entert, vagy kattints a futtatás gombra a kereséshez.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "19fcaf7"
+    "sourceHash": "b0f85fd"
   },
   "settings.search.autoApply.keywords": "keresés, automatikus, alkalmazás, élő, azonnali, gépelés közben, pergésmentesítés, fájlnév",
   "@settings.search.autoApply.keywords": {
@@ -1183,6 +1219,10 @@
   "settings.ai.provider.opt.local": "Helyi LLM",
   "@settings.ai.provider.opt.local": {
     "sourceHash": "6689271"
+  },
+  "settings.ai.provider.localUnavailable": "{platform, select, windows {A beállításaid a „Helyi LLM” lehetőséget kérik, de ez a gép nem tudja futtatni, ezért az AI ki van kapcsolva.} other {A beállításaid a „Helyi LLM” lehetőséget kérik, de ez a számítógép nem tudja futtatni, ezért az AI ki van kapcsolva.}}",
+  "@settings.ai.provider.localUnavailable": {
+    "sourceHash": "5974157"
   },
   "settings.ai.provider.keywords": "ai, mesterséges intelligencia, szolgáltató, felhő, helyi, kikapcsolva, modell",
   "@settings.ai.provider.keywords": {
@@ -1234,7 +1274,7 @@
   },
   "settings.ai.reasoningEfforts.description": "Mennyi ideig gondolkodik a modell, mielőtt válaszol. Több gondolkodás segít a trükkös feladatoknál, de a válaszok lassabban érkeznek, és a gondolkodást kimenetként számlázzák.",
   "@settings.ai.reasoningEfforts.description": {
-    "sourceHash": "2c0938f"
+    "sourceHash": "0ad6737"
   },
   "settings.ai.reasoningEfforts.keywords": "érvelés mértéke, erőfeszítés, ráfordítás, érvelés, gondolkodás, gondolkodik, mélység, sebesség, költség, minőség",
   "@settings.ai.reasoningEfforts.keywords": {
@@ -1252,13 +1292,13 @@
   "@settings.ai.localContextSize.keywords": {
     "sourceHash": "cf1e449"
   },
-  "settings.network.enabled.label": "Hálózatkezelés bekapcsolása",
+  "settings.network.enabled.label": "{platform, select, windows {Hálózatkezelés bekapcsolása} other {Hálózatkezelés bekapcsolása}}",
   "@settings.network.enabled.label": {
-    "sourceHash": "10f5de9"
+    "sourceHash": "ecb8b03"
   },
-  "settings.network.enabled.description": "SMB-szerverek felderítése a helyi hálózaton, és kapcsolódás hozzájuk. Ha ki van kapcsolva, a Cmdr a már csatolt megosztásokon továbbra is tud fájlokat olvasni és írni, de nem kéri a macOS-tól a Helyi hálózat hozzáférést.",
+  "settings.network.enabled.description": "{platform, select, macos {SMB-szerverek felderítése a helyi hálózaton, és kapcsolódás hozzájuk. Ha ki van kapcsolva, a Cmdr a már csatolt megosztásokon továbbra is tud fájlokat olvasni és írni, de nem kéri a macOS-tól a Helyi hálózat hozzáférést.} windows {SMB-szerverek felderítése a helyi hálózaton, és kapcsolódás hozzájuk. Ha ki van kapcsolva, a Cmdr a már csatolt megosztásokon továbbra is tud fájlokat olvasni és írni, és a Windows nem kérdezi meg, hogy átengedje-e a Cmdrt a tűzfalon.} other {SMB-szerverek felderítése a helyi hálózaton, és kapcsolódás hozzájuk. Ha ki van kapcsolva, a Cmdr a már csatolt megosztásokon továbbra is tud fájlokat olvasni és írni.}}",
   "@settings.network.enabled.description": {
-    "sourceHash": "72a0854"
+    "sourceHash": "6994272"
   },
   "settings.network.enabled.keywords": "hálózat, hálózatkezelés, bekapcsolás, engedélyezés, felderítés, helyi hálózat, engedély",
   "@settings.network.enabled.keywords": {
@@ -1280,13 +1320,25 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a Findernek és más appoknak.",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a Findernek és más appoknak.} windows {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszerkapcsolat megmarad a Fájlkezelőnek és más appoknak.} other {Ha be van kapcsolva, a Cmdr közvetlenül kapcsolódik az SMB-megosztásokhoz, így gyorsabbak a fájlműveletek. A rendszercsatolás megmarad a fájlkezelődnek és más appoknak.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "44a5a6d"
+    "sourceHash": "429c68c"
   },
   "settings.network.directSmbConnection.keywords": "közvetlen, gyors, kapcsolat, kapcsolódás, csatlakozás, hálózat, teljesítmény, sebesség",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.requireSmbEncryption.label": "Mindig kötelező SMB-titkosítás",
+  "@settings.network.requireSmbEncryption.label": {
+    "sourceHash": "4519b09"
+  },
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {A Cmdr akkor is titkosítja az SMB-megosztásokhoz nyitott kapcsolatait, ha a szerver nem kéri, és nem nyit meg olyan megosztást, amelynek a kapcsolata nem titkosítható, azt sem, amelyhez a Mac-ed titkosítás nélkül csatlakozott. A vendégkapcsolatok nem titkosíthatók, ezért be kell jelentkezned. A Cmdr már megnyitott kapcsolatai változatlanok maradnak, amíg újra nem csatlakoznak.} windows {A Cmdr akkor is titkosítja az SMB-megosztásokhoz nyitott kapcsolatait, ha a szerver nem kéri, és nem nyit meg olyan megosztást, amelynek a kapcsolata nem titkosítható, azt sem, amelyhez a géped titkosítás nélkül csatlakozott. A vendégkapcsolatok nem titkosíthatók, ezért be kell jelentkezned. A Cmdr már megnyitott kapcsolatai változatlanok maradnak, amíg újra nem csatlakoznak.} other {A Cmdr akkor is titkosítja az SMB-megosztásokhoz nyitott kapcsolatait, ha a szerver nem kéri, és nem nyit meg olyan megosztást, amelynek a kapcsolata nem titkosítható, azt sem, amelyhez a számítógéped titkosítás nélkül csatlakozott. A vendégkapcsolatok nem titkosíthatók, ezért be kell jelentkezned. A Cmdr már megnyitott kapcsolatai változatlanok maradnak, amíg újra nem csatlakoznak.}}",
+  "@settings.network.requireSmbEncryption.description": {
+    "sourceHash": "26291fe"
+  },
+  "settings.network.requireSmbEncryption.keywords": "titkosít, titkosított, rejtjelezés, biztonság, biztonságos, adatvédelem, védelem",
+  "@settings.network.requireSmbEncryption.keywords": {
+    "sourceHash": "1fc0e27"
   },
   "settings.network.shareCacheDuration.label": "Megosztásgyorsítótár élettartama",
   "@settings.network.shareCacheDuration.label": {
@@ -1392,9 +1444,9 @@
   "@settings.fileOperations.adbEnabled.label": {
     "sourceHash": "3651356"
   },
-  "settings.fileOperations.adbEnabled.description": "Eléred egy olyan Android-telefon teljes fájlrendszerét, amelyen be van kapcsolva az USB-hibakeresés; az MTP ezt nem mutatja meg. Ehhez kell az Android platform tools csomag (az „adb” parancs) ezen a Macen. Ha nincs telepítve Android-fejlesztőeszköz, nem kerül semmibe, ha bekapcsolva hagyod.",
+  "settings.fileOperations.adbEnabled.description": "{platform, select, macos {Eléred egy olyan Android-telefon teljes fájlrendszerét, amelyen be van kapcsolva az USB-hibakeresés; az MTP ezt nem mutatja meg. Ehhez kell az Android platform tools csomag (az „adb” parancs) ezen a Macen. Ha nincs telepítve Android-fejlesztőeszköz, nem kerül semmibe, ha bekapcsolva hagyod.} windows {Eléred egy olyan Android-telefon teljes fájlrendszerét, amelyen be van kapcsolva az USB-hibakeresés; az MTP ezt nem mutatja meg. Ehhez kell az Android platform tools csomag (az „adb” parancs) ezen a gépen. Ha nincs telepítve Android-fejlesztőeszköz, nem kerül semmibe, ha bekapcsolva hagyod.} other {Eléred egy olyan Android-telefon teljes fájlrendszerét, amelyen be van kapcsolva az USB-hibakeresés; az MTP ezt nem mutatja meg. Ehhez kell az Android platform tools csomag (az „adb” parancs) ezen a számítógépen. Ha nincs telepítve Android-fejlesztőeszköz, nem kerül semmibe, ha bekapcsolva hagyod.}}",
   "@settings.fileOperations.adbEnabled.description": {
-    "sourceHash": "a89c957"
+    "sourceHash": "4c92b52"
   },
   "settings.fileOperations.adbEnabled.keywords": "usb-hibakeresés, hibakeresés, fejlesztői beállítások, telefon, eszköz",
   "@settings.fileOperations.adbEnabled.keywords": {
@@ -1404,9 +1456,9 @@
   "@settings.fileOperations.adbBinaryPath.label": {
     "sourceHash": "a67fbbd"
   },
-  "settings.fileOperations.adbBinaryPath.description": "Hagyd üresen, és a Cmdr a szokásos módon keresi az adb-t, többek között az Android SDK-ban és a Homebrew-ban. Adj meg másik elérési utat, ha a platform tools csomagot külön helyen tartod.",
+  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Hagyd üresen, és a Cmdr a szokásos módon keresi az adb-t, többek között az Android SDK-ban és a Homebrew-ban. Adj meg másik elérési utat, ha a platform tools csomagot külön helyen tartod.} other {Hagyd üresen, és a Cmdr a szokásos módon keresi az adb-t, többek között az Android SDK-ban és a PATH-ban. Adj meg másik elérési utat, ha a platform tools csomagot külön helyen tartod.}}",
   "@settings.fileOperations.adbBinaryPath.description": {
-    "sourceHash": "940ff29"
+    "sourceHash": "e8cde17"
   },
   "settings.fileOperations.adbBinaryPath.keywords": "útvonal, elérési út, bináris, program, hely",
   "@settings.fileOperations.adbBinaryPath.keywords": {
@@ -1442,7 +1494,7 @@
   },
   "settings.fileExplorer.git.showStatusColumn.description": "Egy oszlopot ad hozzá, amely a fájlonkénti git státuszt (módosítva, nem követett stb.) mutatja Teljes nézetben.",
   "@settings.fileExplorer.git.showStatusColumn.description": {
-    "sourceHash": "7ff07e4"
+    "sourceHash": "fc74b38"
   },
   "settings.fileExplorer.git.showStatusColumn.keywords": "állapot, státusz, oszlop, státuszoszlop, módosítva, nem követett, figyelmen kívül hagyva, hozzáadva, törölve",
   "@settings.fileExplorer.git.showStatusColumn.keywords": {
@@ -1484,9 +1536,9 @@
   "@settings.viewer.showTextCursor.keywords": {
     "sourceHash": "1214804"
   },
-  "settings.developer.mcpEnabled.label": "MCP-szerver bekapcsolása",
+  "settings.developer.mcpEnabled.label": "{platform, select, windows {MCP-szerver bekapcsolása} other {MCP-szerver bekapcsolása}}",
   "@settings.developer.mcpEnabled.label": {
-    "sourceHash": "32b62ff"
+    "sourceHash": "a2e166c"
   },
   "settings.developer.mcpEnabled.description": "Model Context Protocol szervert indít az AI-asszisztens integrációhoz.",
   "@settings.developer.mcpEnabled.description": {
@@ -1565,9 +1617,9 @@
   "@settings.analytics.enabled.label": {
     "sourceHash": "89b309e"
   },
-  "settings.analytics.enabled.description": "Kérlek, kapcsold be, hogy lássuk, mely funkciók számítanak a nyílt béta alatt.\nA statisztika nem a nevedhez vagy az e-mail-címedhez kötődik, hanem egy véletlenszerű azonosítóhoz.\nA Cmdr sosem küld fájlneveket, útvonalakat, keresési kifejezéseket vagy promptokat.\nKikapcsolva a Cmdr semmilyen statisztikát nem küld.",
+  "settings.analytics.enabled.description": "{platform, select, windows {Kérlek, kapcsold be, hogy lássuk, mely funkciók számítanak a nyílt béta alatt.\nA statisztika nem a nevedhez vagy az e-mail-címedhez kötődik, hanem egy véletlenszerű azonosítóhoz.\nA Cmdr sosem küld fájlneveket, útvonalakat, keresési kifejezéseket vagy promptokat.\nKikapcsolva a Cmdr semmilyen statisztikát nem küld.} other {Kérlek, kapcsold be, hogy lássuk, mely funkciók számítanak a nyílt béta alatt.\nA statisztika nem a nevedhez vagy az e-mail-címedhez kötődik, hanem egy véletlenszerű azonosítóhoz.\nA Cmdr sosem küld fájlneveket, útvonalakat, keresési kifejezéseket vagy promptokat.\nKikapcsolva a Cmdr semmilyen statisztikát nem küld.}}",
   "@settings.analytics.enabled.description": {
-    "sourceHash": "f5534ee"
+    "sourceHash": "2527a03"
   },
   "settings.analytics.enabled.keywords": "analitika, használat, használati statisztika, statisztika, adatvédelem, telemetria, béta, követés, kikapcsolás, leiratkozás",
   "@settings.analytics.enabled.keywords": {
@@ -1589,9 +1641,9 @@
   "@settings.updates.crashReports.label": {
     "sourceHash": "2b8f06d"
   },
-  "settings.updates.crashReports.description": "Automatikusan elküld egy jelentést, ha a Cmdr váratlanul bezárul, vagy a háttérben problémába ütközik. Tartalmazza az app verzióját, a macOS verzióját, és hogy a kód melyik része ütközött a problémába. Fájlneveket vagy személyes adatokat soha.",
+  "settings.updates.crashReports.description": "{platform, select, macos {Automatikusan elküld egy jelentést, ha a Cmdr váratlanul bezárul, vagy a háttérben problémába ütközik. Tartalmazza az app verzióját, a macOS verzióját, és hogy a kód melyik része ütközött a problémába. Fájlneveket vagy személyes adatokat soha.} windows {Automatikusan elküld egy jelentést, ha a Cmdr váratlanul bezárul, vagy a háttérben problémába ütközik. Tartalmazza az app verzióját, a Windows verzióját, és hogy a kód melyik része ütközött a problémába. Fájlneveket vagy személyes adatokat soha.} other {Automatikusan elküld egy jelentést, ha a Cmdr váratlanul bezárul, vagy a háttérben problémába ütközik. Tartalmazza az app verzióját, a Linux-disztribúciót és annak verzióját, és hogy a kód melyik része ütközött a problémába. Fájlneveket vagy személyes adatokat soha.}}",
   "@settings.updates.crashReports.description": {
-    "sourceHash": "e726766"
+    "sourceHash": "abfdc61"
   },
   "settings.updates.crashReports.keywords": "összeomlás, összeomlási jelentés, jelentés, adatvédelem, telemetria, hiba, programhiba",
   "@settings.updates.crashReports.keywords": {
@@ -1681,13 +1733,25 @@
   "@settings.advanced.diskSpaceChangeThreshold.keywords": {
     "sourceHash": "74628c1"
   },
+  "settings.advanced.indexPauseFreeSpacePercent.label": "Indexelés szüneteltetése ennyi szabad hely alatt (%)",
+  "@settings.advanced.indexPauseFreeSpacePercent.label": {
+    "sourceHash": "c6fe418"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.description": "{platform, select, macos {A Cmdr szünetelteti a meghajtó indexelését, ha az indítólemezeden a szabad hely e százalék alá csökken, hogy az index ne foglalja el a helyet a saját fájljaid elől. Az indexelés ott folytatódik, ahol abbamaradt, amint a szabad hely egy százalékponttal e határ fölé emelkedik. Ez attól függetlenül működik, hogy a „Kevés lemezterület figyelmeztetés” be van-e kapcsolva.} windows {A Cmdr szünetelteti a meghajtó indexelését, ha a rendszermeghajtódon a szabad hely e százalék alá csökken, hogy az index ne foglalja el a helyet a saját fájljaid elől. Az indexelés ott folytatódik, ahol abbamaradt, amint a szabad hely egy százalékponttal e határ fölé emelkedik. Ez attól függetlenül működik, hogy a „Kevés lemezterület figyelmeztetés” be van-e kapcsolva.} other {A Cmdr szünetelteti a meghajtó indexelését, ha a rendszerlemezeden a szabad hely e százalék alá csökken, hogy az index ne foglalja el a helyet a saját fájljaid elől. Az indexelés ott folytatódik, ahol abbamaradt, amint a szabad hely egy százalékponttal e határ fölé emelkedik. Ez attól függetlenül működik, hogy a „Kevés lemezterület figyelmeztetés” be van-e kapcsolva.}}",
+  "@settings.advanced.indexPauseFreeSpacePercent.description": {
+    "sourceHash": "bb41d41"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.keywords": "lemez, lemezterület, hely, tele, megtelt, szabad hely, tárhely, küszöb, százalék, kevés, szünet, leállítás",
+  "@settings.advanced.indexPauseFreeSpacePercent.keywords": {
+    "sourceHash": "1af2a91"
+  },
   "settings.fileViewer.suppressBinaryWarning.label": "Nyersnézet figyelmeztetésének elnyomása bináris fájloknál",
   "@settings.fileViewer.suppressBinaryWarning.label": {
     "sourceHash": "8cdaada"
   },
-  "settings.fileViewer.suppressBinaryWarning.description": "Az F3 megnyitja a Cmdr fájlmegjelenítőjét, amely nyers bájtokat mutat (nem szöveges tartalomnál veszteséges UTF-8-cal). Amikor képet, PDF-et, archívumot vagy más bináris fájlt nyitsz meg, a megjelenítő piros sávot mutat, amely elmagyarázza, hogy valószínűleg a ⇧Szóköz (Gyorsnézet) vagy az Enter (megnyitás a társított appban) az, amit szerettél volna. Kapcsold ezt be (vagy kattints a sávban a „Ne jelenjen meg többé ez a figyelmeztetés” gombra), hogy végleg elnyomd a figyelmeztetést.",
-  "@settings.fileViewer.suppressBinaryWarning.description": {
-    "sourceHash": "a93b4cb"
+  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {A Cmdr fájlmegjelenítője nyers bájtokat mutat (nem szöveges tartalomnál veszteséges UTF-8-cal). Amikor képet, PDF-et, archívumot vagy más bináris fájlt nyitsz meg, a megjelenítő piros sávot mutat, amely elmagyarázza, hogy valószínűleg a Gyorsnézet vagy a fájl megnyitása a társított appban az, amit szerettél volna. Kapcsold ezt be (vagy kattints a sávban a „Ne jelenjen meg többé ez a figyelmeztetés” gombra), hogy végleg elnyomd a figyelmeztetést.} windows {A Cmdr fájlmegjelenítője nyers bájtokat mutat (nem szöveges tartalomnál veszteséges UTF-8-cal). Amikor képet, PDF-et, archívumot vagy más bináris fájlt nyitsz meg, a megjelenítő piros sávot mutat, amely elmagyarázza, hogy valószínűleg a fájl megnyitása a társított appban az, amit szerettél volna. Kapcsold ezt be (vagy válaszd a sávban a „Ne jelenjen meg többé ez a figyelmeztetés” gombot), hogy végleg elnyomd a figyelmeztetést.} other {A Cmdr fájlmegjelenítője nyers bájtokat mutat (nem szöveges tartalomnál veszteséges UTF-8-cal). Amikor képet, PDF-et, archívumot vagy más bináris fájlt nyitsz meg, a megjelenítő piros sávot mutat, amely elmagyarázza, hogy valószínűleg a fájl megnyitása a társított appban az, amit szerettél volna. Kapcsold ezt be (vagy kattints a sávban a „Ne jelenjen meg többé ez a figyelmeztetés” gombra), hogy végleg elnyomd a figyelmeztetést.}}",
+  "@settings.fileViewer.suppressBinaryWarning.explanation": {
+    "sourceHash": "9f90a50"
   },
   "settings.fileViewer.suppressBinaryWarning.keywords": "megjelenítő, bináris, kép, nyers, nyers nézet, figyelmeztetés, sáv, szalag, gyorsnézet",
   "@settings.fileViewer.suppressBinaryWarning.keywords": {
@@ -1697,13 +1761,29 @@
   "@settings.fileExplorer.suppressQuickLookHint.label": {
     "sourceHash": "bd9da35"
   },
-  "settings.fileExplorer.suppressQuickLookHint.description": "A Cmdr a Szóközzel váltja a fájlkijelölést, és a ⇧Szóközzel a Gyorsnézetet (a Finder sima Szóközzel hozza a Gyorsnézetet). Valahányszor megnyomod a Szóközt a fájllistában, a Cmdr egy bekezdésnyi emlékeztetőt mutat erről a különbségről. Kapcsold ezt be (vagy kattints a buborékban a „Ne jelenjen meg többé” gombra), hogy végleg elnyomd az emlékeztetőt.",
-  "@settings.fileExplorer.suppressQuickLookHint.description": {
-    "sourceHash": "10357b4"
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": "A Cmdr a Szóközzel váltja a fájlkijelölést, a Gyorsnézetet pedig ezzel nyitja meg: {combo} (a Finder sima Szóközzel hozza a Gyorsnézetet). Valahányszor megnyomod a Szóközt a fájllistában, a Cmdr egy bekezdésnyi emlékeztetőt mutat erről a különbségről. Kapcsold ezt be (vagy kattints a buborékban a „Ne jelenjen meg többé” gombra), hogy végleg elnyomd az emlékeztetőt.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": {
+    "sourceHash": "f78b805"
+  },
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": "A Cmdr a Szóközzel váltja a fájlkijelölést, a Finder viszont a Gyorsnézethez használja. Valahányszor megnyomod a Szóközt a fájllistában, a Cmdr egy bekezdésnyi emlékeztetőt mutat erről a különbségről. Kapcsold ezt be (vagy kattints a buborékban a „Ne jelenjen meg többé” gombra), hogy végleg elnyomd az emlékeztetőt.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": {
+    "sourceHash": "42f8704"
   },
   "settings.fileExplorer.suppressQuickLookHint.keywords": "gyorsnézet, előnézet, szóköz, tipp, buborék, emlékeztető, értesítés",
   "@settings.fileExplorer.suppressQuickLookHint.keywords": {
     "sourceHash": "8f4a843"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.label": "Gyorsszűrős gépelési tipp elnyomása",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.label": {
+    "sourceHash": "874f4ac"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.description": "Amíg aktív a gyorsszűrő, az olyan billentyűk, mint a Szóköz, a - és a *, csak addig írnak bele, amíg folyamatosan gépelsz. Egy kis szünet után újra a szokásos dolgukat végzik, például a Szóköz kijelöl egy fájlt. Amikor ez először történik meg, a Cmdr egyszer elmagyarázza. Kapcsold ezt ki, hogy újra lásd a magyarázatot.",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.description": {
+    "sourceHash": "497ddd9"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.keywords": "tipp, súgó, buborék, szűrő, szóköz, gépelés, helyettesítő karakter, csillag",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.keywords": {
+    "sourceHash": "65ea83e"
   },
   "settings.suggestedOps.suppressApprovalNotice.label": "Jóváhagyási tájékoztató elnyomása az AI-javaslatokban",
   "@settings.suggestedOps.suppressApprovalNotice.label": {
@@ -1717,13 +1797,13 @@
   "@settings.suggestedOps.suppressApprovalNotice.keywords": {
     "sourceHash": "ad9377a"
   },
-  "settings.fileOperations.showAlreadyGoneToast.label": "Jelzés, ha egy törölt elem már nem volt meg",
+  "settings.fileOperations.showAlreadyGoneToast.label": "Értesítés megjelenítése, ha egy törölt elem már nem volt meg",
   "@settings.fileOperations.showAlreadyGoneToast.label": {
-    "sourceHash": "3fd8c41"
+    "sourceHash": "c7626c3"
   },
-  "settings.fileOperations.showAlreadyGoneToast.description": "Ha olyasmit törölsz, amit egy másik app már áthelyezett vagy törölt, a Cmdr késznek tekinti, és egy rövid üzenetben jelzi ezt. Kapcsold ki (vagy kattints az üzenet „Soha ne jelenjen meg újra” gombjára), és a Cmdr ezután kihagyja ezt az üzenetet.",
+  "settings.fileOperations.showAlreadyGoneToast.description": "{platform, select, windows {Ha olyasmit törölsz, amit egy másik app már áthelyezett vagy törölt, a Cmdr késznek tekinti, és egy rövid értesítésben jelzi ezt. Kapcsold ki ezt (vagy válaszd az értesítés „Soha ne jelenjen meg újra” gombját), hogy leállítsd ezeket az értesítéseket.} other {Ha olyasmit törölsz, amit egy másik app már áthelyezett vagy törölt, a Cmdr késznek tekinti, és egy rövid értesítésben jelzi ezt. Kapcsold ki ezt (vagy kattints az értesítés „Soha ne jelenjen meg újra” gombjára), hogy leállítsd ezeket az értesítéseket.}}",
   "@settings.fileOperations.showAlreadyGoneToast.description": {
-    "sourceHash": "84abd5b"
+    "sourceHash": "72a3ead"
   },
   "settings.fileOperations.showAlreadyGoneToast.keywords": "hiányzik, eltűnt, nincs meg, értesítés, buborék, figyelmeztetés, áthelyezve, törölve",
   "@settings.fileOperations.showAlreadyGoneToast.keywords": {
@@ -1733,9 +1813,13 @@
   "@settings.fileExplorer.tabs.closedTabHistorySize.label": {
     "sourceHash": "726894f"
   },
-  "settings.fileExplorer.tabs.closedTabHistorySize.description": "Hány nemrég bezárt lapot őrizzen meg a Cmdr panelenként, hogy a „Bezárt lap újranyitása” (⌘⇧T) visszahozhassa őket. A nagyobb érték messzebbre enged visszanyúlni; a kisebb hamarabb felszabadítja a memóriát. Csak az aktuális munkamenetben bezárt lapokra vonatkozik.",
-  "@settings.fileExplorer.tabs.closedTabHistorySize.description": {
-    "sourceHash": "e53df3a"
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": "Hány nemrég bezárt lapot őrizzen meg a Cmdr panelenként, hogy a „Bezárt lap újranyitása” ({combo}) visszahozhassa őket. A nagyobb érték messzebbre enged visszanyúlni; a kisebb hamarabb felszabadítja a memóriát. Csak az aktuális munkamenetben bezárt lapokra vonatkozik.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": {
+    "sourceHash": "0b55c5e"
+  },
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": "Hány nemrég bezárt lapot őrizzen meg a Cmdr panelenként, hogy a „Bezárt lap újranyitása” visszahozhassa őket. A nagyobb érték messzebbre enged visszanyúlni; a kisebb hamarabb felszabadítja a memóriát. Csak az aktuális munkamenetben bezárt lapokra vonatkozik.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": {
+    "sourceHash": "9caded4"
   },
   "settings.fileExplorer.tabs.closedTabHistorySize.keywords": "lap, bezárt, bezárt lap, újranyitás, előzmények, visszavonás, panel",
   "@settings.fileExplorer.tabs.closedTabHistorySize.keywords": {
@@ -1765,13 +1849,17 @@
   "@settings.advanced.exitFullScreenOnEscape.keywords": {
     "sourceHash": "592c454"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Teljes képernyős Escape-értesítés megjelent",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Teljes képernyős Escape-értesítés elnyomása",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.label": {
-    "sourceHash": "583b08f"
+    "sourceHash": "e22e870"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "Belső: követi, hogy megjelent-e már az egyszeri értesítés arról, hogy az Escape billentyű kiléptette az ablakot a teljes képernyős módból. Rejtve a felülettől.",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "Amikor az Escape billentyű először kilépteti a Cmdrt a teljes képernyős módból, a Cmdr szól erről, és felajánlja a kapcsolót, amellyel kikapcsolhatod ezt a viselkedést. Kapcsold ezt ki, hogy még egyszer lásd az értesítést.",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.description": {
-    "sourceHash": "76ba76c"
+    "sourceHash": "be9de24"
+  },
+  "settings.advanced.exitFullScreenOnEscapeHintShown.keywords": "esc, teljes képernyő, kilépés, maximalizálás, tipp, értesítés, buborék",
+  "@settings.advanced.exitFullScreenOnEscapeHintShown.keywords": {
+    "sourceHash": "b1c163a"
   },
   "settings.fileExplorer.typeToJump.resetDelay.label": "Gépeléses ugrás visszaállítási késleltetése",
   "@settings.fileExplorer.typeToJump.resetDelay.label": {
@@ -1781,6 +1869,18 @@
   "@settings.fileExplorer.typeToJump.resetDelay.description": {
     "sourceHash": "ff59a6a"
   },
+  "settings.fileExplorer.quickFilter.typingWindow.label": "Gyorsszűrős gépelés időablaka",
+  "@settings.fileExplorer.quickFilter.typingWindow.label": {
+    "sourceHash": "b370484"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.description": "Az előző billentyűtől számítva mennyi ideig írnak még a gyorsszűrőbe a Szóköz, a -, a * és a többi saját művelettel bíró billentyű, ezredmásodpercben. Hosszabb szünet után újra a szokásos dolgukat végzik, például a Szóköz kijelöl egy fájlt. A kurzor mozgatása azonnal lezárja a gépelést.",
+  "@settings.fileExplorer.quickFilter.typingWindow.description": {
+    "sourceHash": "60af485"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.keywords": "szűrő, gépelés, szünet, késleltetés, időkorlát, szóköz, csillag, ezredmásodperc",
+  "@settings.fileExplorer.quickFilter.typingWindow.keywords": {
+    "sourceHash": "b02c87b"
+  },
   "settings.fileExplorer.typeToJump.resetDelay.keywords": "gépelés, ugrás, visszaállítás, késleltetés, közelítő, keresés, navigáció, billentyűleütés, puffer",
   "@settings.fileExplorer.typeToJump.resetDelay.keywords": {
     "sourceHash": "179755f"
@@ -1789,9 +1889,9 @@
   "@settings.fileExplorer.typeToJump.mode.label": {
     "sourceHash": "4ee8ef5"
   },
-  "settings.fileExplorer.typeToJump.mode.description": "Az Ugrás mód a legjobb találatra viszi a kurzort. A Szűrés mód csak azokat a fájlokat és mappákat mutatja, amelyek nevében szerepel, amit beírsz, mint a Total Commander gyorsszűrője. A Delete (⌫) billentyűvel módosíthatod, az Escape billentyűvel törölheted.",
+  "settings.fileExplorer.typeToJump.mode.description": "{platform, select, macos {Az Ugrás mód a legjobb találatra viszi a kurzort. A Szűrés mód csak azokat a fájlokat és mappákat mutatja, amelyek nevében szerepel, amit beírsz, mint a Total Commander gyorsszűrője. A Delete (⌫) billentyűvel módosíthatod, az Escape billentyűvel törölheted.} other {Az Ugrás mód a legjobb találatra viszi a kurzort. A Szűrés mód csak azokat a fájlokat és mappákat mutatja, amelyek nevében szerepel, amit beírsz, mint a Total Commander gyorsszűrője. A Backspace billentyűvel módosíthatod, az Escape billentyűvel törölheted.}}",
   "@settings.fileExplorer.typeToJump.mode.description": {
-    "sourceHash": "e142e97"
+    "sourceHash": "2d19407"
   },
   "settings.fileExplorer.typeToJump.mode.opt.jump": "Ugrás",
   "@settings.fileExplorer.typeToJump.mode.opt.jump": {
@@ -1881,9 +1981,9 @@
   "@settings.advanced.logLlmCalls.label": {
     "sourceHash": "f865b3e"
   },
-  "settings.advanced.logLlmCalls.description": "Elmenti minden AI-kérést és -választ egy helyi mappába (llm-logs) hibakereséshez. Ezek a fájlok a Mac-eden maradnak, és tartalmazzák azokat a fájlneveket és útvonalakat, amiket a Cmdr elküld a szolgáltatódnak.",
+  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Elmenti minden AI-kérést és -választ egy helyi mappába (llm-logs) hibakereséshez. Ezek a fájlok a Mac-eden maradnak, és tartalmazzák azokat a fájlneveket és útvonalakat, amiket a Cmdr elküld a szolgáltatódnak.} windows {Elmenti minden AI-kérést és -választ egy helyi mappába (llm-logs) hibakereséshez. Ezek a fájlok a gépeden maradnak, és tartalmazzák azokat a fájlneveket és útvonalakat, amiket a Cmdr elküld a szolgáltatódnak.} other {Elmenti minden AI-kérést és -választ egy helyi mappába (llm-logs) hibakereséshez. Ezek a fájlok a számítógépeden maradnak, és tartalmazzák azokat a fájlneveket és útvonalakat, amiket a Cmdr elküld a szolgáltatódnak.}}",
   "@settings.advanced.logLlmCalls.description": {
-    "sourceHash": "86b3d34"
+    "sourceHash": "0f9361b"
   },
   "settings.advanced.logLlmCalls.keywords": "ai, napló, naplózás, hibakeresés, kérés, válasz, prompt, utasítás",
   "@settings.advanced.logLlmCalls.keywords": {
@@ -1893,9 +1993,9 @@
   "@settings.advanced.serviceResolveTimeout.label": {
     "sourceHash": "a4b4e3e"
   },
-  "settings.advanced.serviceResolveTimeout.description": "Időtúllépés a hálózati szolgáltatások Bonjour-on keresztüli feloldásához.",
+  "settings.advanced.serviceResolveTimeout.description": "{platform, select, macos {Időtúllépés a hálózati szolgáltatások Bonjour-on keresztüli feloldásához.} other {Időtúllépés a helyi hálózaton talált hálózati szolgáltatások (mDNS) feloldásához.}}",
   "@settings.advanced.serviceResolveTimeout.description": {
-    "sourceHash": "5cf231d"
+    "sourceHash": "cb44fa3"
   },
   "settings.advanced.serviceResolveTimeout.keywords": "feloldás, időtúllépés, időkorlát, szolgáltatás, szolgáltatáskeresés, hálózatfelderítés, felderítés, keresés, kikeresés, helyi hálózat, várakozás, várakozási idő",
   "@settings.advanced.serviceResolveTimeout.keywords": {
@@ -2077,9 +2177,33 @@
   "@settings.navigationAndFileOps.card.showInFinder": {
     "sourceHash": "c2a9c77"
   },
+  "settings.finderExtension.card": "Megnyitás a Cmdrben",
+  "@settings.finderExtension.card": {
+    "sourceHash": "49b51d0"
+  },
+  "settings.finderExtension.label": "Megjelenítés a Finder helyi menüjének tetején",
+  "@settings.finderExtension.label": {
+    "sourceHash": "02e8895"
+  },
+  "settings.finderExtension.description": "A „Megnyitás a Cmdrben” mindig ott van a menü Szolgáltatások részében. Ez a kapcsoló a legfelső szintre helyezi, az indítólemezeden. Emellett hozzáad egy kis folyamatot, ami a Finder mellett fut.",
+  "@settings.finderExtension.description": {
+    "sourceHash": "66672fe"
+  },
+  "settings.finderExtension.notInApplications": "Helyezd át a Cmdr appot az Alkalmazások mappádba, hogy bekapcsolhasd.",
+  "@settings.finderExtension.notInApplications": {
+    "sourceHash": "de8d7fd"
+  },
+  "settings.finderExtension.notProductionBuild": "Csak a Cmdr kiadott verziójában kapcsolhatod be. A fejlesztői és a tesztbuildek nem tartalmazzák a Finder-bővítményt.",
+  "@settings.finderExtension.notProductionBuild": {
+    "sourceHash": "d991773"
+  },
   "settings.revealHandler.label": "Más appok a Cmdrben jelenítsék meg a fájlokat",
   "@settings.revealHandler.label": {
     "sourceHash": "8c39a2f"
+  },
+  "settings.behavior.finderExtension.keywords": "helyi menü, jobb klikk, jobb gomb, jobb egérgomb, Finder-bővítmény",
+  "@settings.behavior.finderExtension.keywords": {
+    "sourceHash": "29d5b1a"
   },
   "settings.behavior.revealHandler.keywords": "megjelenítés, megmutatás, alapértelmezett fájlkezelő, fájlkezelő, böngésző, letöltések",
   "@settings.behavior.revealHandler.keywords": {
@@ -2137,13 +2261,21 @@
   "@settings.behavior.textEditorApp.keywords": {
     "sourceHash": "2e247fe"
   },
-  "settings.behavior.textEditorHintSeen.label": "A szövegszerkesztő tippje megjelent",
+  "settings.behavior.textEditorHintSeen.label": "Szövegszerkesztő-tipp elnyomása",
   "@settings.behavior.textEditorHintSeen.label": {
-    "sourceHash": "4d2a7fc"
+    "sourceHash": "28c8305"
   },
-  "settings.behavior.textEditorHintSeen.description": "Hogy a szövegszerkesztő választásáról szóló egyszeri tipp megjelent-e már.",
-  "@settings.behavior.textEditorHintSeen.description": {
-    "sourceHash": "65440fb"
+  "settings.behavior.textEditorHintSeen.descriptionWithKey": "Amikor a szerkesztés billentyűje ({combo}) először nyit meg egy fájlt az alapértelmezett szerkesztőben, miközben másik szerkesztő is telepítve van, a Cmdr megemlíti, hogy választhatsz másikat. Kapcsold ezt ki, hogy még egyszer lásd a tippet.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithKey": {
+    "sourceHash": "2edc690"
+  },
+  "settings.behavior.textEditorHintSeen.descriptionWithoutKey": "Amikor a Cmdr először nyit meg egy fájlt az alapértelmezett szerkesztőben, miközben másik szerkesztő is telepítve van, megemlíti, hogy választhatsz másikat. Kapcsold ezt ki, hogy még egyszer lásd a tippet.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
+    "sourceHash": "4aceea3"
+  },
+  "settings.behavior.textEditorHintSeen.keywords": "szerkesztés, szerkesztő, szöveg, alkalmazás, tipp, buborék",
+  "@settings.behavior.textEditorHintSeen.keywords": {
+    "sourceHash": "4b1acc2"
   },
   "settings.behavior.openTerminalHereApp.label": "A „Terminál megnyitása itt” appja",
   "@settings.behavior.openTerminalHereApp.label": {
@@ -2169,21 +2301,29 @@
   "@settings.behavior.openTerminalHereApp.keywords": {
     "sourceHash": "4e548b8"
   },
-  "settings.fileExplorer.git.portalIntroSeen.label": "A .git mappa bemutatója megjelent",
+  "settings.fileExplorer.git.portalIntroSeen.label": "A .git mappa bemutatójának elnyomása",
   "@settings.fileExplorer.git.portalIntroSeen.label": {
-    "sourceHash": "8c1ae20"
+    "sourceHash": "c04ec04"
   },
-  "settings.fileExplorer.git.portalIntroSeen.description": "Megjelent-e már az egyszeri bemutató a .git mappa böngészéséről.",
+  "settings.fileExplorer.git.portalIntroSeen.description": "Amikor egy panel először nyitja meg egy git repó legfelső mappáját, a Cmdr bemutatja a .git mappát, ahol az ágakat, címkéket és régi commitokat sima mappákként böngészheted. Kapcsold ezt ki, hogy még egyszer lásd a bemutatót.",
   "@settings.fileExplorer.git.portalIntroSeen.description": {
-    "sourceHash": "623d981"
+    "sourceHash": "cae21f7"
   },
-  "settings.behavior.openTerminalHereToastSeen.label": "A „Terminál megnyitása itt” tippje megjelent",
+  "settings.fileExplorer.git.portalIntroSeen.keywords": "repó, repozitórium, ág, commit, címke, bemutató, buborék",
+  "@settings.fileExplorer.git.portalIntroSeen.keywords": {
+    "sourceHash": "e50231b"
+  },
+  "settings.behavior.openTerminalHereToastSeen.label": "A „Terminál megnyitása itt” tippjének elnyomása",
   "@settings.behavior.openTerminalHereToastSeen.label": {
-    "sourceHash": "22f31aa"
+    "sourceHash": "cd14dce"
   },
-  "settings.behavior.openTerminalHereToastSeen.description": "Hogy a terminálapp választásáról szóló egyszeri tipp megjelent-e már.",
+  "settings.behavior.openTerminalHereToastSeen.description": "Amikor először nyitsz meg egy mappát terminálban, a Cmdr megmondja, melyik appot használta, és hol választhatsz másikat. Kapcsold ezt ki, hogy még egyszer lásd a tippet.",
   "@settings.behavior.openTerminalHereToastSeen.description": {
-    "sourceHash": "f976886"
+    "sourceHash": "5f1d5d8"
+  },
+  "settings.behavior.openTerminalHereToastSeen.keywords": "terminál, parancssor, parancsértelmező, shell, konzol, alkalmazás, tipp, buborék",
+  "@settings.behavior.openTerminalHereToastSeen.keywords": {
+    "sourceHash": "a7e75dc"
   },
   "settings.section.archives": "Archívumok",
   "@settings.section.archives": {
@@ -2201,21 +2341,29 @@
   "@settings.behavior.doubleClickPaneNavigatesToParent.keywords": {
     "sourceHash": "091f9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "A szülőmappába vivő dupla kattintás tippje megjelent",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "A szülőmappába vivő dupla kattintás tippjének elnyomása",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.label": {
-    "sourceHash": "e830535"
+    "sourceHash": "0e1e9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "Hogy az egyszeri, szülőmappába vivő dupla kattintás tippje megjelent-e már.",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "Amikor először kattintasz duplán egy panel üres részére, a Cmdr egy mappával feljebb lép, és elmondja, miért. Kapcsold ezt ki, hogy még egyszer lásd a tippet.",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.description": {
-    "sourceHash": "56238d4"
+    "sourceHash": "936672b"
   },
-  "settings.behavior.serversPinHintSeen.label": "A „Rögzítés feloldása a kötetválasztóban” tippje megjelent",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.keywords": "duplakattintás, duplán kattint, szülőmappa, feljebb, háttér, üres, tipp, buborék",
+  "@settings.behavior.doubleClickOnPaneNotificationSeen.keywords": {
+    "sourceHash": "98e1c97"
+  },
+  "settings.behavior.serversPinHintSeen.label": "A hosszú Hálózat csoport tippjének elnyomása",
   "@settings.behavior.serversPinHintSeen.label": {
-    "sourceHash": "8513a3c"
+    "sourceHash": "040f89e"
   },
-  "settings.behavior.serversPinHintSeen.description": "Megjelent-e már az egyszeri tipp a szerverek rögzítésének feloldásáról.",
+  "settings.behavior.serversPinHintSeen.description": "Amikor már öt vagy több szerver van rögzítve a kötetválasztóban, a Cmdr megmutatja, hogyan oldhatod fel néhány rögzítését, hogy rövid maradjon a Hálózat csoport. Kapcsold ezt ki, hogy még egyszer lásd a tippet.",
   "@settings.behavior.serversPinHintSeen.description": {
-    "sourceHash": "fc0722f"
+    "sourceHash": "5527df2"
+  },
+  "settings.behavior.serversPinHintSeen.keywords": "szerver, rögzítés, feloldás, hálózat, kötetválasztó, lista, tipp, buborék",
+  "@settings.behavior.serversPinHintSeen.keywords": {
+    "sourceHash": "64da081"
   },
   "settings.behavior.switcherFavoritesExpanded.label": "Kedvencek nyitva a kötetválasztóban",
   "@settings.behavior.switcherFavoritesExpanded.label": {
@@ -2233,6 +2381,14 @@
   "@settings.behavior.dockPinNudgeOfferedAt.description": {
     "sourceHash": "fa3d324"
   },
+  "settings.behavior.finderExtensionNudgeOfferedAt.label": "A Finder-menüpontra vonatkozó ajánlat ideje",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.label": {
+    "sourceHash": "204988e"
+  },
+  "settings.behavior.finderExtensionNudgeOfferedAt.description": "Mikor jelent meg az egyszeri ajánlat, hogy a „Megnyitás a Cmdrben” bekerüljön a Finder helyi menüjébe.",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
+    "sourceHash": "18bb28e"
+  },
   "settings.behavior.revealNudgeOfferedAt.label": "A „Megjelenítés a Finderben” ajánlat ideje",
   "@settings.behavior.revealNudgeOfferedAt.label": {
     "sourceHash": "aaae0a8"
@@ -2241,21 +2397,29 @@
   "@settings.behavior.revealNudgeOfferedAt.description": {
     "sourceHash": "b6a8933"
   },
-  "settings.behavior.revealActivationNoticeSeen.label": "Az első megjelenítésről szóló értesítés megjelent",
+  "settings.behavior.revealActivationNoticeSeen.label": "A „Megjelenítés a Finderben” értesítés elnyomása",
   "@settings.behavior.revealActivationNoticeSeen.label": {
-    "sourceHash": "a62b8f1"
+    "sourceHash": "d234df3"
   },
-  "settings.behavior.revealActivationNoticeSeen.description": "Megjelent-e már az értesítés az első „Megjelenítés a Finderben” parancsról, amelyik a Cmdrben nyílt meg.",
+  "settings.behavior.revealActivationNoticeSeen.description": "Ha a Cmdr úgy van beállítva, hogy elkapja a „Megjelenítés a Finderben” parancsot, az első ilyen mellé egy rövid üzenet is érkezik, amely elmondja, miért egy panel nyílt meg a Finder helyett. Kapcsold ezt ki, hogy még egyszer lásd az üzenetet.",
   "@settings.behavior.revealActivationNoticeSeen.description": {
-    "sourceHash": "009056a"
+    "sourceHash": "b9438eb"
   },
-  "settings.behavior.adbHintDismissed.label": "Az USB-hibakeresés tippje elvetve",
+  "settings.behavior.revealActivationNoticeSeen.keywords": "megjelenítés, mutatás, megnyitás, mappa, hely, értesítés, buborék, elkapás",
+  "@settings.behavior.revealActivationNoticeSeen.keywords": {
+    "sourceHash": "1e3e612"
+  },
+  "settings.behavior.adbHintDismissed.label": "Az USB-hibakeresés tippjének elnyomása",
   "@settings.behavior.adbHintDismissed.label": {
-    "sourceHash": "ba3d7fc"
+    "sourceHash": "46ee148"
   },
-  "settings.behavior.adbHintDismissed.description": "Elvetették-e már az USB-hibakeresést felajánló egyszeri sort.",
+  "settings.behavior.adbHintDismissed.description": "Ha USB-hibakeresés nélkül csatlakoztatsz egy telefont, a panele tetején megjelenik egy sor, amely azt javasolja, hogy kapcsold be, mert így a Cmdr a teljes telefont eléri. Ha a sort a × gombjával bezárod, ez bekapcsolódik. Kapcsold ezt ki, hogy újra lásd a sort.",
   "@settings.behavior.adbHintDismissed.description": {
-    "sourceHash": "37afcbc"
+    "sourceHash": "fd177b6"
+  },
+  "settings.behavior.adbHintDismissed.keywords": "telefon, mobil, hibakeresés, fejlesztői beállítások, fejlesztő, tipp, sor",
+  "@settings.behavior.adbHintDismissed.keywords": {
+    "sourceHash": "c520d8c"
   },
   "settings.section.notifications": "Értesítések",
   "@settings.section.notifications": {
@@ -2308,9 +2472,9 @@
   "@settings.askCmdr.enabled.keywords": {
     "sourceHash": "3ca6b54"
   },
-  "settings.askCmdr.cloudOffHint": "Az Ask Cmdr a felhő-AI-szolgáltatásodat használja. A csevegéshez engedélyezd a felhő-AI-t az AI-beállításokban.",
+  "settings.askCmdr.cloudOffHint": "Az Ask Cmdr a felhő-AI-szolgáltatásodat használja. A csevegéshez kapcsold be a „Felhő-AI engedélyezése” kapcsolót az AI-beállításokban.",
   "@settings.askCmdr.cloudOffHint": {
-    "sourceHash": "1d3ec5d"
+    "sourceHash": "ab62e7d"
   },
   "settings.askCmdr.openAiSettings": "AI-beállítások megnyitása",
   "@settings.askCmdr.openAiSettings": {
@@ -2602,9 +2766,9 @@
   "@settings.summary.search": {
     "sourceHash": "0e1d70f"
   },
-  "settings.summary.smbNetworkShares": "Hálózatkezelés bekapcsolása, közvetlen SMB-kapcsolatok, megosztásgyorsítótár és időtúllépések.",
+  "settings.summary.smbNetworkShares": "{platform, select, windows {Hálózatkezelés bekapcsolása, közvetlen SMB-kapcsolatok, megosztásgyorsítótár és időtúllépések.} other {Hálózatkezelés bekapcsolása, közvetlen SMB-kapcsolatok, megosztásgyorsítótár és időtúllépések.}}",
   "@settings.summary.smbNetworkShares": {
-    "sourceHash": "10604ac"
+    "sourceHash": "47e037d"
   },
   "settings.summary.servers": "A megbízhatónak tekintett SSH-szerverkulcsok.",
   "@settings.summary.servers": {
@@ -2718,6 +2882,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.smbEncryption": "SMB-titkosítás",
+  "@settings.managed.summary.smbEncryption": {
+    "sourceHash": "059bf46"
+  },
+  "settings.managed.summary.smbEncryptionRequired": "Mindig kötelező",
+  "@settings.managed.summary.smbEncryptionRequired": {
+    "sourceHash": "8bac3f7"
+  },
   "settings.managed.summary.updates": "Frissítések",
   "@settings.managed.summary.updates": {
     "sourceHash": "22e2bad"
@@ -2771,22 +2943,18 @@
   "@settings.sidebar.matchCount": {
     "sourceHash": "fb95dc1"
   },
-  "settings.appearance.themeColorSwatchAria": "A Rendszerbeállítások megnyitása a rendszer témaszínének módosításához",
+  "settings.appearance.themeColorSwatchAria": "{platform, select, macos {A Rendszerbeállítások megnyitása a rendszer témaszínének módosításához} windows {A Gépház megnyitása a rendszer kiemelőszínének módosításához} other {A rendszerbeállítások megnyitása a rendszer kiemelőszínének módosításához}}",
   "@settings.appearance.themeColorSwatchAria": {
-    "sourceHash": "4cad022"
+    "sourceHash": "b76cab4"
   },
-  "settings.appearance.appColorHintPrefix": "A rendszer témaszínének módosításához nyisd meg:",
+  "settings.appearance.appColorHintPrefix": "{platform, select, macos {A rendszer témaszínének módosításához nyisd meg:} other {A rendszer kiemelőszínének módosításához nyisd meg}}",
   "@settings.appearance.appColorHintPrefix": {
-    "sourceHash": "748470a"
+    "sourceHash": "f06932f"
   },
-  "settings.appearance.appColorHintLinkMac": "{systemSettings} > {appearance}",
-  "@settings.appearance.appColorHintLinkMac": {
-    "sourceHash": "5c94206",
-    "sameAsSourceJustification": "Placeholder-only path '{systemSettings} > {appearance}': both parts are already-localized inserts (Rendszerbeállítások / Megjelenés), the '> ' arrow is the neutral path separator. No literal text to translate. Listed as kept-verbatim in glossary (settings pass)."
-  },
-  "settings.appearance.appColorHintLinkOther": "a rendszer megjelenési beállításait",
-  "@settings.appearance.appColorHintLinkOther": {
-    "sourceHash": "0aad057"
+  "settings.appearance.appColorHintLink": "{platform, select, macos {{systemSettings} > {appearance}} windows {a Gépház > Személyre szabás > Színek oldalt} other {a rendszer megjelenési beállításait}}",
+  "@settings.appearance.appColorHintLink": {
+    "sourceHash": "551a3a4",
+    "sameAsSourceJustification": "The macos branch is placeholders only ({systemSettings} > {appearance}), which macOS supplies already localized."
   },
   "settings.appearance.datePreviewLabel": "Előnézet:",
   "@settings.appearance.datePreviewLabel": {
@@ -2812,25 +2980,25 @@
   "@settings.appearance.formatHelpYear": {
     "sourceHash": "467ff57"
   },
-  "settings.appearance.formatHelpMonth": "2 számjegyű hónap (01-12)",
+  "settings.appearance.formatHelpMonth": "2 számjegyű hónap (01–12)",
   "@settings.appearance.formatHelpMonth": {
-    "sourceHash": "b11b1a6"
+    "sourceHash": "af28e63"
   },
-  "settings.appearance.formatHelpDay": "2 számjegyű nap (01-31)",
+  "settings.appearance.formatHelpDay": "2 számjegyű nap (01–31)",
   "@settings.appearance.formatHelpDay": {
-    "sourceHash": "cb5c2d8"
+    "sourceHash": "a8934b5"
   },
-  "settings.appearance.formatHelpHour": "2 számjegyű óra (00-23)",
+  "settings.appearance.formatHelpHour": "2 számjegyű óra (00–23)",
   "@settings.appearance.formatHelpHour": {
-    "sourceHash": "01feb4d"
+    "sourceHash": "80741e8"
   },
-  "settings.appearance.formatHelpMinute": "2 számjegyű perc (00-59)",
+  "settings.appearance.formatHelpMinute": "2 számjegyű perc (00–59)",
   "@settings.appearance.formatHelpMinute": {
-    "sourceHash": "6dffd33"
+    "sourceHash": "3c1e170"
   },
-  "settings.appearance.formatHelpSecond": "2 számjegyű másodperc (00-59)",
+  "settings.appearance.formatHelpSecond": "2 számjegyű másodperc (00–59)",
   "@settings.appearance.formatHelpSecond": {
-    "sourceHash": "982834c"
+    "sourceHash": "b48a952"
   },
   "settings.appearance.tintGroupDescription": "Halvány háttérszínezést ad a paneleknek, hogy egy pillantással megkülönböztethesd a kötettípusokat.",
   "@settings.appearance.tintGroupDescription": {
@@ -3021,25 +3189,25 @@
   "@settings.securityLog.enabled.label": {
     "sourceHash": "9f5e32e"
   },
-  "settings.securityLog.enabled.description": "Egy kis fájlban rögzíti ezen a Macen a biztonsági szempontból fontos változásokat és elutasításokat, például a felhő-AI-hoz adott hozzájárulást, egy telepített frissítést vagy egy appot, amelyet az MCP-szerver visszautasított. A fájl nem tartalmaz se fájlnevet, se tartalmat, se jelszót, és sosem kerül ki erről a Macről.",
+  "settings.securityLog.enabled.description": "{platform, select, macos {Egy kis fájlban rögzíti ezen a Macen a biztonsági szempontból fontos változásokat és elutasításokat, például a felhő-AI-hoz adott hozzájárulást, egy telepített frissítést vagy egy appot, amelyet az MCP-szerver visszautasított. A fájl nem tartalmaz se fájlnevet, se tartalmat, se jelszót, és sosem kerül ki erről a Macről.} windows {Egy kis fájlban rögzíti ezen a gépen a biztonsági szempontból fontos változásokat és elutasításokat, például a felhő-AI-hoz adott hozzájárulást, egy telepített frissítést vagy egy appot, amelyet az MCP-szerver visszautasított. A fájl nem tartalmaz se fájlnevet, se tartalmat, se jelszót, és sosem kerül ki erről a gépről.} other {Egy kis fájlban rögzíti ezen a számítógépen a biztonsági szempontból fontos változásokat és elutasításokat, például a felhő-AI-hoz adott hozzájárulást, egy telepített frissítést vagy egy appot, amelyet az MCP-szerver visszautasított. A fájl nem tartalmaz se fájlnevet, se tartalmat, se jelszót, és sosem kerül ki erről a számítógépről.}}",
   "@settings.securityLog.enabled.description": {
-    "sourceHash": "11361eb"
+    "sourceHash": "c0d2160"
   },
   "settings.securityLog.enabled.keywords": "biztonság, biztonsági, napló, ellenőrzés, audit, rögzítés, események, hozzáférés, adatvédelem",
   "@settings.securityLog.enabled.keywords": {
     "sourceHash": "6f113c0"
   },
-  "settings.securityLog.showInFinder": "Megjelenítés a Finderben",
+  "settings.securityLog.showInFinder": "{platform, select, macos {Megjelenítés a Finderben} windows {Megjelenítés a Fájlkezelőben} other {Megjelenítés a fájlkezelőben}}",
   "@settings.securityLog.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "settings.updates.showSecurityLog.keywords": "biztonság, biztonsági napló, napló, audit, események, fájl, megnyitás, megjelenítés, mutatás, mappa, hely, helye",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
   },
-  "settings.fileSystemWatching.globalShortcutHint": "A parancsot a Billentyűparancsok → Ugrás a legutóbbi letöltéshez (globális) alatt módosíthatod.",
+  "settings.fileSystemWatching.globalShortcutHint": "A billentyűparancsot itt módosíthatod: „Billentyűparancsok → Ugrás a legutóbbi letöltéshez”.",
   "@settings.fileSystemWatching.globalShortcutHint": {
-    "sourceHash": "1af3da4"
+    "sourceHash": "0020750"
   },
   "settings.network.localNetworkAccessLabel": "{localNetwork} hozzáférés",
   "@settings.network.localNetworkAccessLabel": {
@@ -3094,9 +3262,9 @@
   "@settings.updates.emailSignupError": {
     "sourceHash": "14adb30"
   },
-  "settings.updates.emailPrivacyNote": "Csak a Mac-eden tárolódik. Sosem küldjük el a használati statisztikáddal együtt, így az nem köthető vissza hozzád. Csak kapcsolatfelvételre és egy általad küldött jelentéshez való opcionális csatolásra használjuk. Hogy ne kapj több e-mailt, használd a leiratkozási linket bármelyik üzenetünkben.",
+  "settings.updates.emailPrivacyNote": "{platform, select, macos {Csak a Mac-eden tárolódik. Sosem küldjük el a használati statisztikáddal együtt, így az nem köthető vissza hozzád. Csak kapcsolatfelvételre és egy általad küldött jelentéshez való opcionális csatolásra használjuk. Hogy ne kapj több e-mailt, használd a leiratkozási linket bármelyik üzenetünkben.} windows {Csak a gépeden tárolódik. Sosem küldjük el a használati statisztikáddal együtt, így az nem köthető vissza hozzád. Csak kapcsolatfelvételre és egy általad küldött jelentéshez való opcionális csatolásra használjuk. Hogy ne kapj több e-mailt, használd a leiratkozási linket bármelyik üzenetünkben.} other {Csak a számítógépeden tárolódik. Sosem küldjük el a használati statisztikáddal együtt, így az nem köthető vissza hozzád. Csak kapcsolatfelvételre és egy általad küldött jelentéshez való opcionális csatolásra használjuk. Hogy ne kapj több e-mailt, használd a leiratkozási linket bármelyik üzenetünkben.}}",
   "@settings.updates.emailPrivacyNote": {
-    "sourceHash": "cf92795"
+    "sourceHash": "d8146b0"
   },
   "settings.logging.openLogFile": "Naplófájl megnyitása",
   "@settings.logging.openLogFile": {
@@ -3262,13 +3430,13 @@
   "@settings.network.trustedCertificates.keywords": {
     "sourceHash": "554a965"
   },
-  "settings.servers.trustedCertificates.description": "Ha a macOS nem tekinti megbízhatónak egy szerver tanúsítványát, a Cmdr rákérdez, mielőtt helyetted megbízhatónak tekintené, és itt jegyzi meg a válaszodat. Az otthoni szerverek gyakran maguk készítik a tanúsítványukat.",
+  "settings.servers.trustedCertificates.description": "{platform, select, macos {Ha a macOS nem tekinti megbízhatónak egy szerver tanúsítványát, a Cmdr rákérdez, mielőtt helyetted megbízhatónak tekintené, és itt jegyzi meg a válaszodat. Az otthoni szerverek gyakran maguk készítik a tanúsítványukat.} windows {Ha a Windows nem tekinti megbízhatónak egy szerver tanúsítványát, a Cmdr rákérdez, mielőtt helyetted megbízhatónak tekintené, és itt jegyzi meg a válaszodat. Az otthoni szerverek gyakran maguk készítik a tanúsítványukat.} other {Ha a rendszered nem tekinti megbízhatónak egy szerver tanúsítványát, a Cmdr rákérdez, mielőtt helyetted megbízhatónak tekintené, és itt jegyzi meg a válaszodat. Az otthoni szerverek gyakran maguk készítik a tanúsítványukat.}}",
   "@settings.servers.trustedCertificates.description": {
-    "sourceHash": "0b00c1e"
+    "sourceHash": "9eb44db"
   },
-  "settings.servers.trustedCertificates.empty": "Még nincs megbízhatónak tekintett tanúsítvány. Amikor olyan WebDAV-szerverre kapcsolódsz, amelyet a macOS nem tekint megbízhatónak, a Cmdr megmutatja a tanúsítványa ujjlenyomatát, és rákérdez.",
+  "settings.servers.trustedCertificates.empty": "{platform, select, macos {Még nincs megbízhatónak tekintett tanúsítvány. Amikor olyan WebDAV-szerverre kapcsolódsz, amelyet a macOS nem tekint megbízhatónak, a Cmdr megmutatja a tanúsítványa ujjlenyomatát, és rákérdez.} windows {Még nincs megbízhatónak tekintett tanúsítvány. Amikor olyan WebDAV-szerverre kapcsolódsz, amelyet a Windows nem tekint megbízhatónak, a Cmdr megmutatja a tanúsítványa ujjlenyomatát, és rákérdez.} other {Még nincs megbízhatónak tekintett tanúsítvány. Amikor olyan WebDAV-szerverre kapcsolódsz, amelyet a rendszered nem tekint megbízhatónak, a Cmdr megmutatja a tanúsítványa ujjlenyomatát, és rákérdez.}}",
   "@settings.servers.trustedCertificates.empty": {
-    "sourceHash": "a3c2089"
+    "sourceHash": "da34116"
   },
   "settings.servers.trustedCertificates.confirmTitle": "Elfelejted ezt a tanúsítványt?",
   "@settings.servers.trustedCertificates.confirmTitle": {
@@ -3346,21 +3514,25 @@
   "@settings.adb.pickerTitle": {
     "sourceHash": "d6fc142"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.label": "Gyorsszűrő-magyarázat megjelent",
+  "settings.fileExplorer.quickFilterIntroSeen.label": "Gyorsszűrő-magyarázat elnyomása",
   "@settings.fileExplorer.quickFilterIntroSeen.label": {
-    "sourceHash": "5d124bb"
+    "sourceHash": "0f3c44b"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.description": "Megjelent-e már az értesítés, amely az első gyorsszűrést elmagyarázza.",
+  "settings.fileExplorer.quickFilterIntroSeen.description": "Amikor a gépelésed először szűr egy panelt, a Cmdr elmagyarázza, mi történt, és hogy az Escape billentyűvel újra látod az összes fájlt. Kapcsold ezt ki, hogy még egyszer lásd a magyarázatot.",
   "@settings.fileExplorer.quickFilterIntroSeen.description": {
-    "sourceHash": "855c661"
+    "sourceHash": "cf08219"
   },
-  "settings.dataWipe.card": "Az adataid ezen a Macen",
+  "settings.fileExplorer.quickFilterIntroSeen.keywords": "szűrő, szűrés, gépelés, magyarázat, bemutató, tipp, buborék",
+  "@settings.fileExplorer.quickFilterIntroSeen.keywords": {
+    "sourceHash": "c02e93d"
+  },
+  "settings.dataWipe.card": "{platform, select, macos {Az adataid ezen a Macen} windows {Az adataid ezen a gépen} other {Az adataid ezen a számítógépen}}",
   "@settings.dataWipe.card": {
-    "sourceHash": "e4b3cee"
+    "sourceHash": "3d21fb8"
   },
-  "settings.dataWipe.description": "Töröld mindazt, amit a Cmdr ezen a Macen tárol: a beállításokat, a mentett jelszavakat, az előzményeket, az indexeket és a letöltött modelleket. Utána a Cmdr kilép.",
+  "settings.dataWipe.description": "{platform, select, macos {Töröld mindazt, amit a Cmdr ezen a Macen tárol: a beállításokat, a mentett jelszavakat, az előzményeket, az indexeket és a letöltött modelleket. Utána a Cmdr kilép.} windows {Töröld mindazt, amit a Cmdr ezen a gépen tárol: a beállításokat, a mentett jelszavakat, az előzményeket, az indexeket és a letöltött modelleket. Utána a Cmdr bezárul.} other {Töröld mindazt, amit a Cmdr ezen a számítógépen tárol: a beállításokat, a mentett jelszavakat, az előzményeket, az indexeket és a letöltött modelleket. Utána a Cmdr kilép.}}",
   "@settings.dataWipe.description": {
-    "sourceHash": "f1012f4"
+    "sourceHash": "7dc0c1c"
   },
   "settings.dataWipe.button": "A Cmdr összes adatának törlése",
   "@settings.dataWipe.button": {
@@ -3370,17 +3542,17 @@
   "@settings.updates.deleteAllData.keywords": {
     "sourceHash": "0ffb0f6"
   },
-  "settings.dataWipe.title": "Törlöd a Cmdr összes adatát erről a Macről?",
+  "settings.dataWipe.title": "{platform, select, macos {Törlöd a Cmdr összes adatát erről a Macről?} windows {Törlöd a Cmdr összes adatát erről a gépről?} other {Törlöd a Cmdr összes adatát erről a számítógépről?}}",
   "@settings.dataWipe.title": {
-    "sourceHash": "35db003"
+    "sourceHash": "63322b8"
   },
-  "settings.dataWipe.intro": "A Cmdr töröl mindent, amit ezen a Macen tárol, aztán kilép. Ezt nem lehet visszavonni.",
+  "settings.dataWipe.intro": "{platform, select, macos {A Cmdr töröl mindent, amit ezen a Macen tárol, aztán kilép. Ezt nem lehet visszavonni.} windows {A Cmdr töröl mindent, amit ezen a gépen tárol, aztán bezárul. Ezt nem lehet visszavonni.} other {A Cmdr töröl mindent, amit ezen a számítógépen tárol, aztán kilép. Ezt nem lehet visszavonni.}}",
   "@settings.dataWipe.intro": {
-    "sourceHash": "61ed875"
+    "sourceHash": "75dd0c6"
   },
-  "settings.dataWipe.introWithSize": "A Cmdr töröl mindent, amit ezen a Macen tárol ({sizeText}), aztán kilép. Ezt nem lehet visszavonni.",
+  "settings.dataWipe.introWithSize": "{platform, select, macos {A Cmdr töröl mindent, amit ezen a Macen tárol ({sizeText}), aztán kilép. Ezt nem lehet visszavonni.} windows {A Cmdr töröl mindent, amit ezen a gépen tárol ({sizeText}), aztán bezárul. Ezt nem lehet visszavonni.} other {A Cmdr töröl mindent, amit ezen a számítógépen tárol ({sizeText}), aztán kilép. Ezt nem lehet visszavonni.}}",
   "@settings.dataWipe.introWithSize": {
-    "sourceHash": "e5262e8"
+    "sourceHash": "8dacc9c"
   },
   "settings.dataWipe.goesHeading": "Ami törlődik",
   "@settings.dataWipe.goesHeading": {
@@ -3398,13 +3570,13 @@
   "@settings.dataWipe.goes.apiKeys": {
     "sourceHash": "146397c"
   },
-  "settings.dataWipe.goes.license": "A licenc ezen a Macen. Ha újra aktiválnád, add meg a licenckulcsot a vásárlási e-mailedből.",
+  "settings.dataWipe.goes.license": "{platform, select, macos {A licenc ezen a Macen. Ha újra aktiválnád, add meg a licenckulcsot a vásárlási e-mailedből.} windows {A licenc ezen a gépen. Ha újra aktiválnád, add meg a licenckulcsot a vásárlási e-mailedből.} other {A licenc ezen a számítógépen. Ha újra aktiválnád, add meg a licenckulcsot a vásárlási e-mailedből.}}",
   "@settings.dataWipe.goes.license": {
-    "sourceHash": "90b5b06"
+    "sourceHash": "12597d5"
   },
-  "settings.dataWipe.goes.licenseIfAny": "A licenc ezen a Macen, ha aktiváltál licencet. Ha újra aktiválnád, add meg a licenckulcsot a vásárlási e-mailedből.",
+  "settings.dataWipe.goes.licenseIfAny": "{platform, select, macos {A licenc ezen a Macen, ha aktiváltál licencet. Ha újra aktiválnád, add meg a licenckulcsot a vásárlási e-mailedből.} windows {A licenc ezen a gépen, ha aktiváltál licencet. Ha újra aktiválnád, add meg a licenckulcsot a vásárlási e-mailedből.} other {A licenc ezen a számítógépen, ha aktiváltál licencet. Ha újra aktiválnád, add meg a licenckulcsot a vásárlási e-mailedből.}}",
   "@settings.dataWipe.goes.licenseIfAny": {
-    "sourceHash": "db7f6f2"
+    "sourceHash": "93cc028"
   },
   "settings.dataWipe.goes.askCmdr": "Ask Cmdr-csevegések és mindaz, amire a Cmdr emlékszik rólad",
   "@settings.dataWipe.goes.askCmdr": {
@@ -3446,9 +3618,9 @@
   "@settings.dataWipe.cancel": {
     "sourceHash": "19766ed"
   },
-  "settings.dataWipe.confirm": "Minden törlése és kilépés",
+  "settings.dataWipe.confirm": "{platform, select, windows {Minden törlése és kilépés} other {Minden törlése és kilépés}}",
   "@settings.dataWipe.confirm": {
-    "sourceHash": "5efdab7"
+    "sourceHash": "8b73f1a"
   },
   "settings.dataWipe.deleting": "Törlés…",
   "@settings.dataWipe.deleting": {
@@ -3470,9 +3642,9 @@
   "@settings.dataWipe.doneTitle": {
     "sourceHash": "18aa13d"
   },
-  "settings.dataWipe.doneMessage": "Minden, amit a Cmdr ezen a Macen tárolt, eltűnt. Ha az appot is eltávolítanád, a Cmdr kilépése után helyezd át a Kukába.",
+  "settings.dataWipe.doneMessage": "{platform, select, macos {Minden, amit a Cmdr ezen a Macen tárolt, eltűnt. Ha az appot is eltávolítanád, a Cmdr kilépése után helyezd át a Kukába.} windows {Minden, amit a Cmdr ezen a gépen tárolt, eltűnt. Ha az appot is eltávolítanád, miután a Cmdr bezárult, távolítsd el itt: Gépház > Alkalmazások.} other {Minden, amit a Cmdr ezen a számítógépen tárolt, eltűnt. Ha az appot is eltávolítanád, a Cmdr kilépése után távolítsd el ugyanúgy, ahogy telepítetted.}}",
   "@settings.dataWipe.doneMessage": {
-    "sourceHash": "a0d09dc"
+    "sourceHash": "a18fa9f"
   },
   "settings.dataWipe.partialTitle": "A Cmdr törölte az adatai nagy részét",
   "@settings.dataWipe.partialTitle": {
@@ -3482,17 +3654,17 @@
   "@settings.dataWipe.partialMessage": {
     "sourceHash": "24d0b58"
   },
-  "settings.dataWipe.leftover.secretItems": "{count, plural, one {Egy „{itemName}” nevű elem a Kulcskarika-elérés appban} other {{countText} „{itemName}” nevű elem a Kulcskarika-elérés appban}}",
+  "settings.dataWipe.leftover.secretItems": "{platform, select, macos {{count, plural, one {Egy „{itemName}” nevű elem a Kulcskarika-elérés appban} other {{countText} „{itemName}” nevű elem a Kulcskarika-elérés appban}}} windows {{count, plural, one {Egy „{itemName}” nevű elem a Hitelesítőadat-kezelőben} other {{countText} „{itemName}” nevű elem a Hitelesítőadat-kezelőben}}} other {{count, plural, one {Egy „{itemName}” nevű elem a kulcstartódban} other {{countText} „{itemName}” nevű elem a kulcstartódban}}}}",
   "@settings.dataWipe.leftover.secretItems": {
-    "sourceHash": "91321bb"
+    "sourceHash": "6cf1e9c"
   },
-  "settings.dataWipe.leftover.secretsUnreadable": "Az esetleges „{itemName}” nevű elemek a Kulcskarika-elérés appban",
+  "settings.dataWipe.leftover.secretsUnreadable": "{platform, select, macos {Az esetleges „{itemName}” nevű elemek a Kulcskarika-elérés appban} windows {Az esetleges „{itemName}” nevű elemek a Hitelesítőadat-kezelőben} other {Az esetleges „{itemName}” nevű elemek a kulcstartódban}}",
   "@settings.dataWipe.leftover.secretsUnreadable": {
-    "sourceHash": "e3b3312"
+    "sourceHash": "0e9e95b"
   },
-  "settings.dataWipe.quit": "Kilépés a Cmdrből",
+  "settings.dataWipe.quit": "{platform, select, windows {Kilépés a Cmdrből} other {Kilépés a Cmdrből}}",
   "@settings.dataWipe.quit": {
-    "sourceHash": "b3455b4"
+    "sourceHash": "af7cf85"
   },
   "settings.askCmdr.forgetMemory.keywords": "elfelejtés, felejtés, memória, törlés, kitörlés, emlékszik, megjegyzett, adatvédelem",
   "@settings.askCmdr.forgetMemory.keywords": {
@@ -3513,6 +3685,106 @@
   "settings.license.getLicense.keywords": "licenc, vásárlás, megvásárlás, vétel, ár, árak, árazás, kereskedelmi, személyes, magáncélú, előfizetés, frissítés",
   "@settings.license.getLicense.keywords": {
     "sourceHash": "5454f6d"
+  },
+  "settings.servers.card.smbLinkConsents": "SMB-linkek bejelentkezései",
+  "@settings.servers.card.smbLinkConsents": {
+    "sourceHash": "831477d"
+  },
+  "settings.network.smbLinkConsents.keywords": "SMB, DFS, link, bejelentkezés, másik szerver, engedélyezés, megbízható, elfelejtés",
+  "@settings.network.smbLinkConsents.keywords": {
+    "sourceHash": "d88f7c7"
+  },
+  "settings.servers.smbLinkConsents.description": "Egy SMB-megosztásban lévő link egy másik szerveren lévő mappához is vezethet. A Cmdr rákérdez, mielőtt bejelentkezne oda, és itt jegyzi meg a válaszodat.",
+  "@settings.servers.smbLinkConsents.description": {
+    "sourceHash": "03ed8ee"
+  },
+  "settings.servers.smbLinkConsents.empty": "Még nincs engedélyezve semmi. Ha egy megosztásban lévő link másik szerverre vezet, a Cmdr előbb rákérdez.",
+  "@settings.servers.smbLinkConsents.empty": {
+    "sourceHash": "16326ce"
+  },
+  "settings.servers.smbLinkConsents.pair": "Innen: {server}, a linkek bejelentkezhetnek ide: {target}",
+  "@settings.servers.smbLinkConsents.pair": {
+    "sourceHash": "093a03d"
+  },
+  "settings.servers.smbLinkConsents.confirmTitle": "Elfelejted ezt a bejelentkezést?",
+  "@settings.servers.smbLinkConsents.confirmTitle": {
+    "sourceHash": "edc2567"
+  },
+  "settings.servers.smbLinkConsents.confirm": "Amikor legközelebb egy link innen: {server}, ide vezet: {target}, a Cmdr újra rákérdez.",
+  "@settings.servers.smbLinkConsents.confirm": {
+    "sourceHash": "0218465"
+  },
+  "settings.navigationAndFileOps.card.openRules": "Open rules",
+  "@settings.navigationAndFileOps.card.openRules": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.label": "Open rules",
+  "@settings.openRules.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.keywords": "default app, file association, open with, always open in, file type, extension, pdf, preview",
+  "@settings.openRules.keywords": {
+    "sourceHash": "fd1f1af"
+  },
+  "settings.openRules.help": "Cmdr opens these file types in the app you pick here, whatever macOS has as the default.",
+  "@settings.openRules.help": {
+    "sourceHash": "163831b"
+  },
+  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "@settings.openRules.empty": {
+    "sourceHash": "69b99a3"
+  },
+  "settings.openRules.appFor": "App for .{extension} files",
+  "@settings.openRules.appFor": {
+    "sourceHash": "3c21858"
+  },
+  "settings.openRules.remove": "Remove",
+  "@settings.openRules.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.openRules.removeFor": "Remove the rule for .{extension}",
+  "@settings.openRules.removeFor": {
+    "sourceHash": "5949807"
+  },
+  "settings.openRules.extensionLabel": "File type",
+  "@settings.openRules.extensionLabel": {
+    "sourceHash": "ea1df05"
+  },
+  "settings.openRules.extensionPlaceholder": "pdf",
+  "@settings.openRules.extensionPlaceholder": {
+    "sourceHash": "c35b21d"
+  },
+  "settings.openRules.newAppLabel": "App for the new rule",
+  "@settings.openRules.newAppLabel": {
+    "sourceHash": "d5b3571"
+  },
+  "settings.openRules.chooseApp": "Choose an app…",
+  "@settings.openRules.chooseApp": {
+    "sourceHash": "26c3b61"
+  },
+  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
+  "@settings.openRules.chooseAppTitle": {
+    "sourceHash": "e824ae8"
+  },
+  "settings.openRules.add": "Add",
+  "@settings.openRules.add": {
+    "sourceHash": "9fd728c"
+  },
+  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
+  "@settings.openRules.hintExtension": {
+    "sourceHash": "6c86b6d"
+  },
+  "settings.openRules.hintApp": "Choose an app for this file type first.",
+  "@settings.openRules.hintApp": {
+    "sourceHash": "94a5787"
+  },
+  "settings.behavior.fileAssociations.label": "Open rules",
+  "@settings.behavior.fileAssociations.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
+  "@settings.behavior.fileAssociations.description": {
+    "sourceHash": "9a82bee"
   },
   "settings.multiRename.tagEditor.player.label": "Player for Open in player",
   "@settings.multiRename.tagEditor.player.label": {
@@ -3549,34 +3821,6 @@
   "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
   "@settings.multiRename.tagEditor.absSideFiles.keywords": {
     "sourceHash": "806b0cd"
-  },
-  "settings.servers.card.smbLinkConsents": "SMB-linkek bejelentkezései",
-  "@settings.servers.card.smbLinkConsents": {
-    "sourceHash": "831477d"
-  },
-  "settings.network.smbLinkConsents.keywords": "SMB, DFS, link, bejelentkezés, másik szerver, engedélyezés, megbízható, elfelejtés",
-  "@settings.network.smbLinkConsents.keywords": {
-    "sourceHash": "d88f7c7"
-  },
-  "settings.servers.smbLinkConsents.description": "Egy SMB-megosztásban lévő link egy másik szerveren lévő mappához is vezethet. A Cmdr rákérdez, mielőtt bejelentkezne oda, és itt jegyzi meg a válaszodat.",
-  "@settings.servers.smbLinkConsents.description": {
-    "sourceHash": "03ed8ee"
-  },
-  "settings.servers.smbLinkConsents.empty": "Még nincs engedélyezve semmi. Ha egy megosztásban lévő link másik szerverre vezet, a Cmdr előbb rákérdez.",
-  "@settings.servers.smbLinkConsents.empty": {
-    "sourceHash": "16326ce"
-  },
-  "settings.servers.smbLinkConsents.pair": "Innen: {server}, a linkek bejelentkezhetnek ide: {target}",
-  "@settings.servers.smbLinkConsents.pair": {
-    "sourceHash": "093a03d"
-  },
-  "settings.servers.smbLinkConsents.confirmTitle": "Elfelejted ezt a bejelentkezést?",
-  "@settings.servers.smbLinkConsents.confirmTitle": {
-    "sourceHash": "edc2567"
-  },
-  "settings.servers.smbLinkConsents.confirm": "Amikor legközelebb egy link innen: {server}, ide vezet: {target}, a Cmdr újra rákérdez.",
-  "@settings.servers.smbLinkConsents.confirm": {
-    "sourceHash": "0218465"
   },
   "settings.section.synchronizeFolders": "Synchronize folders",
   "@settings.section.synchronizeFolders": {

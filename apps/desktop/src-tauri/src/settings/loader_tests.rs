@@ -107,6 +107,15 @@ fn restricted_window_settings_parse_set_values() {
     assert_eq!(parsed.appearance_app_color.as_deref(), Some("blue"));
 }
 
+/// Direct mode was once a setting. A file that still says it parses, and the key turns nothing on:
+/// direct mode comes from the environment only (`tools::policy::direct_mode`).
+#[test]
+fn a_stale_direct_mode_key_is_ignored_harmlessly() {
+    let parsed =
+        parse_settings(r#"{ "developer.mcpDirectMode": true, "developer.mcpEnabled": true }"#).expect("parses");
+    assert_eq!(parsed.developer_mcp_enabled, Some(true));
+}
+
 #[test]
 fn restricted_window_settings_carry_the_size_format() {
     // The operation queue window is restricted (no `store:default`) but renders

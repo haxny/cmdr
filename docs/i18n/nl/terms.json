@@ -96,12 +96,25 @@
     "confidence": "high",
     "sources": "Microsoft terminology (agent → agent); catalog (queryUi.ai.lead); macOS has no AI-agent sense"
   },
+  "ai-client": {
+    "accept": ["AI-clients"],
+    "chosen": "AI-client",
+    "confidence": "high",
+    "forms": "started by an outside AI app → Een AI-client heeft dit gestart",
+    "sources": "catalog (operationLog.initiator.aiClient); MS (client → client)"
+  },
   "ai-feature": {
     "accept": ["de AI", "AI-"],
     "chosen": "AI-functies",
     "confidence": "high",
     "forms": "AI features → AI-functies; the AI (acting subject) → de AI; Cmdr's AI → de AI van Cmdr",
     "sources": "catalog (settings.ai.tooltipOff, settings.ai.provider.description, settings.askCmdr.intro)"
+  },
+  "ai-plan": {
+    "chosen": "abonnement",
+    "confidence": "high",
+    "forms": "upgrade your plan → upgrade je abonnement",
+    "sources": "MS data plan → data-abonnement; catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*)"
   },
   "ai-provider": {
     "accept": ["AI-aanbieder", "cloudaanbieder"],
@@ -117,7 +130,7 @@
     "sources": "general NL; catalog throughout (askCmdr.error.notConfigured)"
   },
   "ai-reply": {
-    "accept": ["antwoorden"],
+    "accept": ["antwoorden", "antwoordde"],
     "chosen": "antwoord",
     "confidence": "tentative",
     "forms": "het antwoord; an AI answer and a server reply are both antwoord in this catalog",
@@ -135,7 +148,13 @@
     "chosen": "hulpmiddel",
     "confidence": "high",
     "forms": "tool status lines: present tense without subject for doing (Kijkt in bestanden), participle-led for done (In bestanden gekeken); Android platform tools stays English, Android tooling → Android-tools",
-    "sources": "MS terminology (tool → hulpmiddel)"
+    "sources": "MS terminology (tool → hulpmiddel)",
+    "exceptions": {
+      "errors.listing.diskReadProblem.suggestion": "Not the AI-tool sense: the English names a desktop disk tool (schijfprogramma) and Windows' Tools tab (Extra).",
+      "errors.listing.unexpectedSystemResponse.suggestion": "Not the AI-tool sense: a desktop disk tool (schijfprogramma) and Windows' Tools tab (Extra).",
+      "errors.listing.couldntReadUnknown.suggestion": "Not the AI-tool sense: a desktop disk tool (schijfprogramma) and Windows' Tools tab (Extra).",
+      "errors.listing.ioSerious.suggestion": "Not the AI-tool sense: a desktop disk tool (schijfprogramma) and Windows' Tools tab (Extra)."
+    }
   },
   "allow": {
     "accept": [
@@ -163,6 +182,13 @@
     "confidence": "high",
     "forms": "\"Er bestaat al … op deze locatie\"; conflict title Bestand bestaat al; a subordinate clause puts the verb last (Als een bestand in die map al bestaat:)",
     "sources": "macOS Finder (\"Er bestaat al een onderdeel … op deze locatie\")"
+  },
+  "always": {
+    "chosen": "altijd",
+    "accept": ["Altijd"],
+    "forms": "Always ask (segmented option) → Altijd vragen",
+    "confidence": "high",
+    "sources": "macOS Finder (VO14 Open altijd in symboolweergave; Always reveal in a new Finder window → Toon altijd in een nieuw Finder-venster); catalog (settings.fileOperations.allowFileExtensionChanges.opt.ask)"
   },
   "android-platform-tools": {
     "accept": ["platform tools"],
@@ -258,10 +284,10 @@
         "why": "macOS's accept-something sense; approving grants permission"
       }
     ],
-    "chosen": "Goedkeuren",
+    "chosen": "goedkeuren",
     "confidence": "high",
     "decision": "AI-suggesties",
-    "forms": "suggested-ops buttons are bare-stem imperatives like every Cmdr button: the approve button names its action (Verplaats {countText} bestanden), the reject button is Weiger; in prose goedkeuren, Na goedkeuring",
+    "forms": "the prose verb; never an infinitive button. Suggested-ops buttons are bare-stem imperatives like every Cmdr button: the approve button names its action (Verplaats {countText} bestanden), a bare approve button reads Keur goed, the reject button is Weiger; in prose goedkeuren, Na goedkeuring",
     "sources": "MS / standard NL"
   },
   "archive": {
@@ -275,10 +301,6 @@
     "accept": ["gearchiveerd", "Uit archief halen", "archiveren"],
     "chosen": "Archiveer",
     "confidence": "tentative",
-    "exceptions": {
-      "fileExplorer.list.rowKind.archive": "English sense: a zip-style archive file (the archive concept, archief), not hiding a chat.",
-      "suggestedOps.facts.archive": "English sense: the NOUN label before the zip file a compress suggestion creates (the archive concept, archief), not hiding a chat."
-    },
     "forms": "button Archiveer; restore Uit archief halen (no single-word reverse verb); badge gearchiveerd",
     "sources": "coined from the settled noun archief; no pile source for this sense"
   },
@@ -375,6 +397,13 @@
     "confidence": "high",
     "forms": "badge → markering, status badge → statusmarkering",
     "sources": "macOS Finder Markeer (QK4); catalog gemarkeerd"
+  },
+  "batch": {
+    "accept": ["reeks", "groep", "groepen"],
+    "chosen": "reeks",
+    "confidence": "tentative",
+    "forms": "the files in one Multi-rename → deze reeks; one batch of an Ask Cmdr rename run → groep (Alle {countText} groepen ongedaan maken)",
+    "sources": "catalog (multiRename.reason.duplicate, askCmdr.renameUndo.undoJobLabel); no pile precedent for a rename batch"
   },
   "binary-view": {
     "chosen": "Binair",
@@ -578,6 +607,12 @@
     "forms": "Index wissen, Zoekopdracht wissen, Druk op ESC om te wissen",
     "sources": "macOS Finder + AppKit (Clear Menu → Wis menu)"
   },
+  "client": {
+    "accept": ["clients"],
+    "chosen": "client",
+    "confidence": "high",
+    "sources": "MS (client → client); catalog (operationLog.initiator.aiClient)"
+  },
   "clipboard": {
     "chosen": "klembord",
     "confidence": "high",
@@ -617,6 +652,12 @@
     "confidence": "high",
     "forms": "your cloud provider → je cloudprovider; cloud folders → cloudmappen; cloud mount → Cloudkoppeling; provider app names (Dropbox, Google Drive, OneDrive, iCloud Drive, macFUSE) stay verbatim",
     "sources": "compositional; brands do-not-translate"
+  },
+  "cold-storage": {
+    "chosen": "koude opslag",
+    "confidence": "high",
+    "forms": "the file-row label In koude opslag; tooltip Gearchiveerd in koude opslag",
+    "sources": "Microsoft Terminology (cold storage → koude opslag, per the storage ruling); catalog fileExplorer.archivedFile.tooltip"
   },
   "column": {
     "accept": ["kolommen"],
@@ -716,6 +757,46 @@
     "sources": "MS terminology (gesprek); shipped settings.askCmdr.chatMemorySize.description",
     "accept": ["chat"]
   },
+  "dropped-file": {
+    "accept": ["gesleept"],
+    "chosen": "gesleept bestand",
+    "confidence": "tentative",
+    "sources": "GNOME Nautilus (Dropped Image → Neergezette afbeelding); gesleept follows the catalog's drag ruling (slepen)"
+  },
+  "finder-extension": {
+    "chosen": "Finder-extensie",
+    "accept": ["extensie"],
+    "confidence": "high",
+    "sources": "macOS pane Inlogonderdelen en extensies (errors.provider.pCloudFuse.needsAction); systeemextensie"
+  },
+  "focus": {
+    "accept": ["toetsenbordfocus", "actieve paneel", "actief"],
+    "chosen": "focus",
+    "confidence": "high",
+    "forms": "Move focus to … → Verplaats focus naar …; keyboard focus → toetsenbordfocus; the focused pane → het actieve paneel",
+    "sources": "Microsoft Terminology (focus → focus); catalog commands.paneFocusControls.label and 30+ keys saying actieve paneel"
+  },
+  "grant": {
+    "accept": ["verleend", "verlenen", "verleende", "verleen", "verleent", "geef", "geven", "gegeven", "gekregen"],
+    "chosen": "verlenen",
+    "confidence": "high",
+    "forms": "granted full disk access → volledige schijftoegang verleend; an instruction in everyday prose → geef Cmdr toegang (macOS-style); not yet granted → heeft nog geen toegang gekregen",
+    "sources": "Microsoft Terminology (grant access to → toegang verlenen tot); catalog onboarding.stepFda.granted.title"
+  },
+  "guide": {
+    "accept": ["gids", "Toegankelijkheidsgids"],
+    "chosen": "gids",
+    "confidence": "tentative",
+    "forms": "Accessibility guide → Toegankelijkheidsgids; the guide to X → de gids over X",
+    "sources": "catalog commands.helpAccessibility.label, menu.help.accessibility"
+  },
+  "include-in-approval": {
+    "chosen": "Meenemen",
+    "accept": ["meenemen", "meegenomen", "neem mee"],
+    "forms": "the Include column → Meenemen; Include {name} → {name} meenemen; a settings option meaning keep these files in → Meenemen; its default as a link → Standaard meegenomen",
+    "confidence": "high",
+    "sources": "catalog (suggestedOps.columnInclude, suggestedOps.includeFile); macOS Finder RV_SYSTEM_FILES_SLICE_DESCRIPTION uses Inclusief, a preposition that can't name an option"
+  },
   "learn-more": {
     "chosen": "Meer over",
     "confidence": "high",
@@ -742,7 +823,7 @@
   "menu": {
     "chosen": "menu",
     "accept": ["menu’s", "menu's"],
-    "forms": "compounds close up (contextmenu, Favorietenmenu, voorinstellingenmenu); Open the X menu → Open X-menu, closed up (Open voorinstellingenmenu)",
+    "forms": "compounds close up (contextmenu, Favorietenmenu, voorinstellingenmenu); Open the X menu → Open X-menu, closed up (Open voorinstellingenmenu); menu bar → menubalk (macOS 27 System Settings pane, ControlCenterSettings)",
     "confidence": "high",
     "sources": "macOS 27.0.1 live (AXAction Open Menu → Open menu); catalog Favorietenmenu, contextmenu"
   },
@@ -775,9 +856,6 @@
     ],
     "chosen": "contextmenu",
     "confidence": "high",
-    "exceptions": {
-      "queryUi.recent.popoverHint": "Terse key-hint line: rechtsklik keeps it short next to the other hints."
-    },
     "forms": "Right-click <x> → Klik met de rechtermuisknop op <x>",
     "sources": "Double Commander (Toon contextmenu)"
   },
@@ -830,7 +908,12 @@
   "credentials": {
     "chosen": "inloggegevens",
     "confidence": "tentative",
-    "sources": "standard NL; macOS uses naam en wachtwoord descriptively"
+    "sources": "standard NL; macOS uses naam en wachtwoord descriptively",
+    "windows": {
+      "chosen": "inloggegevens",
+      "accept": ["Windows-referenties", "referentie", "referenties"],
+      "note": "Credential Manager's own section is Windows-referenties; one saved entry there is a referentie (see credential-manager)."
+    }
   },
   "current-folder": {
     "chosen": "huidige map",
@@ -880,6 +963,13 @@
     "confidence": "high",
     "forms": "system default → Systeemstandaard; default app → standaardapp; default text editor → standaardeditor; Reset to default → Herstel naar standaard",
     "sources": "macOS (Default → Standaard), Finder (no default app specified → Er is geen standaardapp opgegeven)"
+  },
+  "data": {
+    "accept": ["gegeven"],
+    "chosen": "gegevens",
+    "confidence": "high",
+    "forms": "mass noun, plural: de eigen gegevens van Cmdr, browsergegevens",
+    "sources": "macOS Finder (De gegevens op deze schijf); TC (Ontvangen gegevens); catalog (ai.cloudConsent.whereItGoes)"
   },
   "delete": {
     "accept": ["verwijderen", "verwijderd", "verwijdering", "Delete"],
@@ -946,6 +1036,13 @@
     "note": "MS's doel is the Windows word for the destination side; macOS wins.",
     "sources": "macOS Finder (destination folder → doelmap, at Destination → op bestemming)"
   },
+  "details": {
+    "accept": ["detail", "gegevens"],
+    "chosen": "details",
+    "confidence": "high",
+    "forms": "behind a disclosure → Toon details; facts a file or the app holds → gegevens (Gegevens van foto''s en nummers, de gegevens van Cmdr); camera details → cameragegevens",
+    "sources": "catalog (errors.write.originalsKeptAside.message.many, multiRename.mediaField.* file metadata → gegevens)"
+  },
   "device": {
     "accept": ["apparaten"],
     "avoid": [
@@ -976,6 +1073,13 @@
     "confidence": "high",
     "forms": "a feature switched off, referenced from elsewhere → … staat uit",
     "sources": "MS (disable → uitschakelen)"
+  },
+  "direct-connection": {
+    "accept": ["direct", "directe", "rechtstreeks", "rechtstreekse"],
+    "chosen": "directe verbinding",
+    "confidence": "high",
+    "forms": "Connect directly → Verbind direct; asking for one → Vraagt om een directe verbinding",
+    "sources": "catalog (fileExplorer.navigation.connectDirectly, fileExplorer.pane.connectedDirectlyToast)"
   },
   "disconnect": {
     "accept": ["verbreken", "verbroken", "Verbreek verbinding", "losgekoppeld", "koppel"],
@@ -1059,7 +1163,15 @@
     "chosen": "schijf",
     "confidence": "high",
     "forms": "de-woord (hij/hem); compounds schijfindex, schijfruimte, schijfkopie",
-    "sources": "macOS Finder (schijf throughout)"
+    "sources": "macOS Finder (schijf throughout)",
+    "windows": {
+      "chosen": "schijf",
+      "accept": ["schijven", "netwerkschijf", "netwerkschijven", "systeemstation"],
+      "note": "MS terminology system drive → systeemstation (NLD, BEL); a drive in general stays schijf, like Verkenner's Lokale schijf (C:)."
+    },
+    "exceptions": {
+      "fileOperations.validation.pathNotAbsolute": "Windows branch: drive letter is stationsletter, Microsoft's term (MS terminology drive letter)."
+    }
   },
   "duplicate": {
     "accept": ["dupliceren"],
@@ -1266,11 +1378,18 @@
       "errors.write.readOnlyDevice.source.suggestion": "Pronoun ze for the files already named.",
       "fileOperations.rollbackConfirm.bodyStopAndMoveBack": "Restructured into a free relative (Wat daarbij is vervangen).",
       "menu.bar.file": "The menu bar's File menu is Apple's title: Archief.",
-      "onboarding.stepAi.table.selectWith": "Quoted example prompt: selecteer alle afbeeldingen."
+      "onboarding.stepAi.table.selectWith": "Quoted example prompt: selecteer alle afbeeldingen.",
+      "errorReporter.bundleSavedToast.reveal": "The windows branch names the app File Explorer: Verkenner.",
+      "stateRecovery.showInFinder": "The windows branch names the app File Explorer: Verkenner."
     },
     "forms": "pl. bestanden; compounds bestandsnaam, bestandenlijst",
     "note": "The menu bar's File menu is Apple's Archief; never replace a menu-bar title with the ordinary word.",
-    "sources": "macOS, MS, Nautilus"
+    "sources": "macOS, MS, Nautilus",
+    "windows": {
+      "chosen": "bestand",
+      "accept": ["bestanden", "bestands", "Verkenner"],
+      "note": "The English concept also matches the app name File Explorer, which Dutch Windows calls Verkenner, with no bestand in it."
+    }
   },
   "file-list": {
     "chosen": "bestandenlijst",
@@ -1377,8 +1496,19 @@
     "chosen": "schermvullende weergave",
     "confidence": "high",
     "decision": "Escape en de schermvullende weergave",
+    "exceptions": {
+      "menu.view.fullScreen": "A View-menu row only Windows and Linux show (AppKit adds its own on macOS), so it takes their word: Volledig scherm (MS terminology full screen → volledig scherm; Double Commander Volledig scherm)."
+    },
     "forms": "noun schermvullende weergave, adjective schermvullend; Exit full screen on Escape → Schermvullende weergave uitschakelen met Escape",
-    "sources": "macOS AppKit (Enter Full Screen → Schakel schermvullende weergave in, Full Screen → Schermvullend)"
+    "sources": "macOS AppKit (Enter Full Screen → Schakel schermvullende weergave in, Full Screen → Schermvullend)",
+    "windows": {
+      "chosen": "volledig scherm",
+      "note": "Windows and the browsers say Volledig scherm (MS TBX full screen / full-screen mode → volledig scherm); Toggle → Volledig scherm aan/uit."
+    },
+    "other": {
+      "chosen": "volledig scherm",
+      "note": "Tentative: the pile's Linux catalogs have no full-screen string; MS TBX full-screen mode → volledig scherm and cross-platform Double Commander Volledig scherm agree."
+    }
   },
   "full-view": {
     "chosen": "Volledige weergave",
@@ -1607,10 +1737,7 @@
   "hint": {
     "chosen": "hint",
     "confidence": "high",
-    "exceptions": {
-      "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Internal flag, never shown; names the one-time notice (melding)."
-    },
-    "forms": "internal seen-flags: Hint voor … getoond / … gesloten",
+    "forms": "Hints and warnings switch label: De hint over … onderdrukken (an explainer is De uitleg over …, the Show in Finder notice De melding over …); its description: Zet dit uit om de hint nog een keer te zien",
     "sources": "MS terminology (hint → hint)"
   },
   "history": {
@@ -1775,7 +1902,11 @@
     "confidence": "high",
     "decision": "Namen die er hetzelfde uitzien",
     "forms": "het-woord; one other file → één ander bestand, N other items → N andere onderdelen; keeps item only for non-files (menu-item, stash-item, recent-list entries)",
-    "sources": "macOS Finder (items → onderdelen), Keychain Access (Alle onderdelen)"
+    "sources": "macOS Finder (items → onderdelen), Keychain Access (Alle onderdelen)",
+    "exceptions": {
+      "settings.dataWipe.leftover.secretItems": "Windows branch: an entry in Referentiebeheer is a referentie, the store's own word for one saved entry (the key's description asks for it).",
+      "settings.dataWipe.leftover.secretsUnreadable": "Windows branch: an entry in Referentiebeheer is a referentie, the store's own word for one saved entry (the key's description asks for it)."
+    }
   },
   "just-now": {
     "accept": ["net", "nu even"],
@@ -1790,7 +1921,8 @@
     "confidence": "high",
     "decision": "Terugdraaien",
     "exceptions": {
-      "fileOperations.rollbackConfirm.bodyUndoByRenamingBack": "\"May keep the names they have now\": houden misschien hun huidige naam."
+      "fileOperations.rollbackConfirm.bodyUndoByRenamingBack": "\"May keep the names they have now\": houden misschien hun huidige naam.",
+      "fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": "Same sentence as bodyUndoByRenamingBack: houden misschien hun huidige naam."
     },
     "forms": "rollback prompt's safe button Behoud de bestanden; a rename that kept its name → behoudt zijn naam",
     "sources": "macOS AppKit Revisions (Behoud beide), Finder (Behoud origineel)"
@@ -2038,6 +2170,13 @@
     "confidence": "high",
     "sources": "Nautilus (Merge → Samenvoegen)"
   },
+  "message": {
+    "accept": ["berichten"],
+    "chosen": "bericht",
+    "confidence": "high",
+    "forms": "the Apple app → Berichten",
+    "sources": "macOS (Berichten); catalog (ai.cloudConsent.askCmdr.item.memory)"
+  },
   "model": {
     "accept": ["modellen"],
     "chosen": "model",
@@ -2054,10 +2193,17 @@
     "sources": "macOS Finder (Date Modified → Bewerkingsdatum)"
   },
   "modifier-key": {
-    "accept": ["wijzigingstoetsen"],
-    "chosen": "wijzigingstoets",
-    "confidence": "high",
-    "sources": "macOS / standard NL"
+    "accept": ["speciale toetsen"],
+    "avoid": [
+      {
+        "form": "wijzigingstoets",
+        "why": "Microsoft's form; macOS nl says Speciale toetsen"
+      }
+    ],
+    "chosen": "speciale toets",
+    "confidence": "confirmed",
+    "forms": "pl. speciale toetsen; Voeg een speciale toets toe (⌘, ⌃, ⌥ of ⇧)",
+    "sources": "macOS nl Speciale toetsen (KeyboardSettings Modifier Keys sheet, macOS 27.0.1 26A434, 2026-11-02); David's decision"
   },
   "mount": {
     "accept": ["koppel", "gekoppeld"],
@@ -2086,7 +2232,13 @@
     "decision": "Verplaatsen dat niet afkwam",
     "exceptions": {
       "fileOperations.cancelRollback.stoppedMovingBack": "Moving back is the put-back concept: terugzetten.",
-      "fileOperations.transferProgress.rollbackAlreadyLandedTooltip": "Undoing the move is the rollback concept: terugdraaien."
+      "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "Moving back is the put-back concept: zet … terug, as bodyUndoByMovingBack.",
+      "operationLog.rollback.rollbackableNoticeMoveBack": "Moving back is the put-back concept: zet … terug.",
+      "operationLog.tree.statusMovedBack": "Moved back is the put-back concept: Teruggezet.",
+      "fileOperations.transferProgress.rollbackAlreadyLandedTooltip": "Undoing the move is the rollback concept: terugdraaien.",
+      "fileOperations.delete.trashSwitch": "Windows branch mirrors the switch label Naar prullenbak, the move-to-trash ruling.",
+      "fileOperations.transferProgress.scanTitleTrash": "Windows branch mirrors the other branch: Onderdelen tellen voor de prullenbak…",
+      "stateRecovery.credentials.body": "A move to a new PC is a change of computer: overstap, not the file move."
     },
     "forms": "button Verplaats; the move as a noun → het verplaatsen (voordat Cmdr het verplaatsen kon voltooien)",
     "sources": "macOS Finder (move → verplaatsen; NE111 het kopiëren)"
@@ -2096,7 +2248,17 @@
     "chosen": "Naar prullenmand",
     "confidence": "high",
     "forms": "switch and confirm button Naar prullenmand; sentence and gerund Naar prullenmand verplaatsen / naar de prullenmand verplaatsen",
-    "sources": "macOS Finder (Verplaats naar prullenmand, AL13 / N153)"
+    "sources": "macOS Finder (Verplaats naar prullenmand, AL13 / N153)",
+    "windows": {
+      "chosen": "naar de prullenbak",
+      "accept": ["naar prullenbak"],
+      "note": "Titles mirror the other branch without the article: Verplaatsen naar prullenbak lukte niet."
+    },
+    "other": {
+      "chosen": "naar de prullenbak",
+      "accept": ["naar prullenbak", "naar de prullenmand", "Naar prullenmand"],
+      "note": "Linux file managers say prullenbak; an other branch macOS also reads keeps prullenmand."
+    }
   },
   "name": {
     "accept": ["namen", "Naam"],
@@ -2161,7 +2323,7 @@
     "sources": "nieuw + macOS bestand"
   },
   "new-folder": {
-    "accept": ["map aanmaken", "maak", "aangemaakt"],
+    "accept": ["map aanmaken", "maak", "aangemaakt", "aan te maken"],
     "chosen": "Nieuwe map",
     "confidence": "high",
     "sources": "macOS Finder (New Folder → Nieuwe map)"
@@ -2211,9 +2373,6 @@
     "accept": ["notities", "bericht"],
     "chosen": "notitie",
     "confidence": "high",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "English-sense: the “note” is Cmdr’s own short toast, not text the user writes, so it takes the notification ruling’s melding (as settings.suggestedOps.suppressApprovalNotice.description does)"
-    },
     "forms": "error-report notes and the free-text field → notitie; the feedback dialog's Your note → je bericht (that surface only; never mix the two in one dialog)",
     "sources": "MS (note → notitie)"
   },
@@ -2442,7 +2601,12 @@
     "chosen": "bevoegdheid",
     "confidence": "high",
     "forms": "file-system permission → bevoegdheid / bevoegdheden (leesbevoegdheden)",
-    "sources": "macOS (geen bevoegdheden, leesbevoegdheden, bevoegdhedenfout)"
+    "sources": "macOS (geen bevoegdheden, leesbevoegdheden, bevoegdhedenfout)",
+    "windows": {
+      "chosen": "machtigingen",
+      "accept": ["machtiging", "bevoegdheid", "bevoegdheden", "rechten", "toegang"],
+      "note": "MS terminology permissions → machtigingen; bevoegdheid stays accepted for a server's refusal and the shipped trashNotWritable pair; geen toegang where the sentence states the outcome."
+    }
   },
   "phone": {
     "accept": ["telefoons", "Android"],
@@ -2731,13 +2895,6 @@
     "confidence": "high",
     "sources": "macOS Finder (Replace → Vervang)"
   },
-  "reply": {
-    "accept": ["antwoorden", "antwoordde"],
-    "chosen": "antwoord",
-    "confidence": "high",
-    "forms": "het antwoord van de server; answered without → antwoordde zonder",
-    "sources": "catalog (errors.write.replySignatureRefused.title Antwoord van de server geweigerd, errors.shareList.signatureInvalid)"
-  },
   "report": {
     "accept": ["rapporten", "rapportdetails"],
     "chosen": "rapport",
@@ -2806,7 +2963,12 @@
     "chosen": "Herstart",
     "confidence": "high",
     "forms": "button Herstart; Restart to update → Herstart om bij te werken; a restart (of the Mac) → herstarten",
-    "sources": "macOS (Restart → Herstart)"
+    "sources": "macOS (Restart → Herstart)",
+    "windows": {
+      "chosen": "opnieuw opstarten",
+      "accept": ["opnieuw", "herstart"],
+      "note": "Restarting the PC is Windows' Opnieuw opstarten (start je pc opnieuw op); restarting Cmdr keeps herstart."
+    }
   },
   "restore": {
     "accept": ["herstel", "hersteld", "Herstellen"],
@@ -2855,7 +3017,7 @@
     "confidence": "high",
     "decision": "Terugdraaien",
     "forms": "button Terugdraaien (kept identical to the button that opened the prompt, over the imperative rule); roll them back → draai ze terug; status Teruggedraaid, Gedeeltelijk teruggedraaid; progress Bezig met terugdraaien; badges Terug te draaien / Niet terug te draaien; Finish rolling back → Voltooi terugdraaien",
-    "note": "Never for a single item: an item is deleted (verwijderen) or put back (terugzetten).",
+    "note": "A single item's OUTCOME is named by what happened to it (Verwijderd, Teruggezet, Naam teruggezet); terugdraaien names the act, also on one item in the Operation log tree ({name} terugdraaien, kon dit onderdeel niet terugdraaien, {countText} teruggedraaid).",
     "sources": "standard NL; MS (roll back → terugdraaien)"
   },
   "root-folder": {
@@ -2941,7 +3103,7 @@
     "sources": "macOS Dutch (schermafbeelding)"
   },
   "scroll": {
-    "accept": ["schuif", "scroll"],
+    "accept": ["schuif", "scroll", "scrolt", "gescrold"],
     "chosen": "schuiven",
     "confidence": "tentative",
     "forms": "the catalog's prose and tooltips say scrollen / Scroll (viewer, settings, fileOperations.transferTree.followTooltip); Schuif only in commands.cursorScrollTo.label",
@@ -3002,9 +3164,6 @@
     "chosen": "Selecteer",
     "confidence": "high",
     "decision": "Selecteren",
-    "exceptions": {
-      "ui.select.placeholder": "Dropdown placeholder, the choose concept: Kies..."
-    },
     "forms": "button and menu Selecteer, Selecteer alles; the selection (a noun, the submenu title) → Selectie; recent selections → recente selecties; onboarding feature-row name → Selecteren",
     "sources": "macOS AppKit / Finder (Select All → Selecteer alles, MenuBar 172.title), Double Commander"
   },
@@ -3066,7 +3225,7 @@
     "chosen": "Delen en bevoegdheden",
     "forms": "quoted in prose: onder ‘Delen en bevoegdheden’",
     "confidence": "high",
-    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdminMac` (panel label Delen en bevoegdheden:)"
+    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdmin` (panel label Delen en bevoegdheden:)"
   },
   "shortcut": {
     "accept": ["sneltoetsen", "toets"],
@@ -3103,12 +3262,18 @@
       "log in",
       "log opnieuw in",
       "log één keer in",
-      "in te loggen"
+      "in te loggen",
+      "logt "
     ],
     "chosen": "Log in",
     "confidence": "high",
-    "forms": "button Log in / Log in…; Sign in to X → Log in bij X; sign in with → Log in met …; sign-in method → inlogmethode (tentative); status Ingelogd",
-    "sources": "macOS Finder (Log In… → Log in…), CloudKit (Sign In to %1$@ → Log in bij %1$@)"
+    "forms": "button Log in / Log in…; Sign in to X → Log in bij X; sign in with → Log in met …; sign-in method → inlogmethode (tentative); status Ingelogd; finite separable verb in prose: Cmdr logt daar … in",
+    "sources": "macOS Finder (Log In… → Log in…), CloudKit (Sign In to %1$@ → Log in bij %1$@)",
+    "windows": {
+      "chosen": "aanmelden",
+      "accept": ["aanmeld", "aangemeld", "aan te melden", "meld je"],
+      "note": "MS terminology sign in → aanmelden (NLD, BEL); in prose de volgende keer dat je je aanmeldt; om je aan te melden; meld je één keer aan."
+    }
   },
   "sign-out": {
     "accept": ["uitloggen", "Log uit", "uitgelogd"],
@@ -3121,7 +3286,15 @@
     "chosen": "Uitgelogd",
     "confidence": "high",
     "forms": "status Uitgelogd; Signed out of X → Uitgelogd bij X; log out of the Mac → uitloggen",
-    "sources": "macOS Localizable.loctable (iCloud Signed Out → Uitgelogd bij iCloud), menu Log uit"
+    "sources": "macOS Localizable.loctable (iCloud Signed Out → Uitgelogd bij iCloud), menu Log uit; Windows: MS terminology Sign Out → Afmelden",
+    "windows": {
+      "chosen": "afmelden",
+      "accept": ["afgemeld", "Afmelden"],
+      "note": "Windows names signing out of the PC afmelden (main.quit.countdown)."
+    },
+    "exceptions": {
+      "errors.provider.appBased.serious": "Signing out of a cloud app ({app}), not of the PC: Log uit en weer in, like the app's own UI."
+    }
   },
   "signature": {
     "chosen": "handtekening",
@@ -3175,9 +3348,6 @@
     "accept": ["overslaan", "overgeslagen", "slaat", "sla", "sloeg"],
     "chosen": "Sla over",
     "confidence": "high",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "English-sense: “skip the note” means not seeing a toast again, not leaving an item out of an operation (om geen melding meer te krijgen)"
-    },
     "forms": "button Sla over / Sla alles over; outcome Overgeslagen; Cmdr skips anything it isn't sure about → Cmdr slaat alles over waar het niet zeker van is",
     "sources": "Nautilus (Overslaan), bare-stem imperative per the button rule"
   },
@@ -3188,12 +3358,18 @@
     "forms": "The volume may be slow → Het volume is mogelijk traag; speed multipliers 4x zo langzaam als …; a lot slower → een stuk langzamer",
     "sources": "macOS Finder LA20 (… zijn erg traag)"
   },
+  "smb-negotiated-security": {
+    "chosen": "de beveiligingsinstellingen die met Cmdr waren afgesproken",
+    "confidence": "high",
+    "forms": "one fixed phrase across the negotiationInvalid family",
+    "sources": "catalog (errors.volume.negotiationInvalid and six siblings)"
+  },
   "snapshot": {
     "accept": ["momentopnames", "momentopnamen", "git-momentopname"],
     "chosen": "momentopname",
     "confidence": "high",
     "exceptions": {
-      "search.coverage.declined": "APFS system snapshot folders, a technical folder kind: snapshotmappen names them the way the disk does."
+      "search.coverage.line.declined": "APFS system snapshot folders, a technical folder kind: snapshotmappen names them the way the disk does."
     },
     "forms": "pl. momentopnames (the catalog's form; momentopnamen also correct); git snapshot → git-momentopname; a backup's snapshots → de momentopnames van een back-up",
     "sources": "macOS Finder (de back-up van de momentopname met de datum …), Microsoft terminology (momentopname), shipped catalog (fileExplorer.readOnly.gitPortalMessage, fileExplorer.git.useTransferToCopyOut)"
@@ -3285,6 +3461,19 @@
     "confidence": "high",
     "forms": "not supported → niet ondersteund; X and up → X en nieuwer",
     "sources": "macOS (worden niet ondersteund op het doelvolume; … omdat deze niet wordt ondersteund)"
+  },
+  "swap-panes": {
+    "accept": ["verwissel"],
+    "avoid": [
+      {
+        "form": "Wissel panelen om",
+        "why": "Double Commander's form; the catalog already says Verwissel, and wisselen is the switch-pane verb"
+      }
+    ],
+    "chosen": "Verwissel panelen",
+    "confidence": "high",
+    "forms": "tool lines Verwisselt de panelen / Panelen verwisseld; switching focus to the other pane is a different act → Wisselt van paneel",
+    "sources": "catalog (commands.paneSwap.label, menu.view.swapPanes); DC (Wissel panelen om); TC (Vensters omwisselen)"
   },
   "symlink": {
     "accept": ["symbolische koppelingen"],
@@ -3481,6 +3670,11 @@
   "trash": {
     "chosen": "prullenmand",
     "confidence": "high",
+    "other": {
+      "chosen": "prullenbak",
+      "accept": ["prullenmand"],
+      "note": "Nautilus, Dolphin, and Thunar all say prullenbak; an other branch that macOS also reads keeps macOS's prullenmand"
+    },
     "forms": "naar de prullenmand; This volume has no Trash → Dit volume heeft geen prullenmand",
     "note": "A cloud service's own deleted-files history is not a prullenmand: say bewaart verwijderde bestanden (fileOperations.delete.cloudOnlineOnlyMixedWarning, fileOperations.delete.cloudOnlineOnlyAllWarning).",
     "sources": "macOS Finder (Trash → Prullenmand, to the Trash → naar de prullenmand)"
@@ -3511,6 +3705,12 @@
     "confidence": "high",
     "forms": "the mode and badge word Ga naar (Ga naar: …), beside Filter; quoted in running text (Schakel naar ‘Ga naar’); clear the typed text → Getypte tekst wissen (a bare Ga naar wissen doesn't parse)",
     "sources": "catalog (fileExplorer.typeToJump.prefix, settings.fileExplorer.typeToJump.mode.opt.jump)"
+  },
+  "typing-badge": {
+    "chosen": "vakje",
+    "confidence": "tentative",
+    "forms": "Opens the badge with what you’ve typed → Opent het vakje met wat je tot nu toe hebt getypt",
+    "sources": "coined: no pile source names this UI; markering reads as a status badge and filtermarkering names it after one mode"
   },
   "typo": {
     "accept": ["typefouten"],
@@ -3562,6 +3762,13 @@
       }
     ],
     "sources": "MS terminology (uninstall → verwijderen, id 125612); catalog menu.app.cliCommandUninstall"
+  },
+  "unix-group": {
+    "accept": ["groepen", "groeps-ID", "groeps-ID’s"],
+    "chosen": "groep",
+    "confidence": "high",
+    "forms": "other group IDs → andere groeps-ID’s; the macOS pane → Gebruikers en groepen",
+    "sources": "Microsoft Terminology (Groepen); macOS System Settings Gebruikers en groepen (catalog errors.write.homeFolderRename.suggestion.isHome)"
   },
   "unknown": {
     "chosen": "onbekend",
@@ -3656,7 +3863,10 @@
     "chosen": "gebruiker",
     "confidence": "high",
     "forms": "user ID → gebruikers-ID; group ID → groeps-ID (the catalog writes -ID uppercase in compounds: Referentie-ID, Account-ID)",
-    "sources": "MS terminology DUTCH.tbx (user → gebruiker; user ID → gebruikers-id)"
+    "sources": "MS terminology DUTCH.tbx (user → gebruiker; user ID → gebruikers-id)",
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "Windows branch: C:\\Users is a literal example path, kept as is."
+    }
   },
   "username": {
     "chosen": "gebruikersnaam",
@@ -3738,6 +3948,13 @@
     "confidence": "high",
     "sources": "standard NL",
     "accept": ["wat er nieuw is"]
+  },
+  "wizard": {
+    "accept": ["onboardingwizard"],
+    "chosen": "wizard",
+    "confidence": "tentative",
+    "forms": "closed compound onboardingwizard",
+    "sources": "catalog commands.cmdrOpenOnboarding.description, settings.onboarding.upgradeNudgeShown.description"
   },
   "word-wrap": {
     "accept": ["terugloop", "teruglopen", "lopen terug"],
@@ -3858,7 +4075,9 @@
     "accept": ["onderdelen", "vermelding", "vermeldingen", "item", "items"],
     "confidence": "high",
     "exceptions": {
-      "stateRecovery.goToPathHistory.title": "Every entry in that list is a path, so ‘je recente paden in ‘Ga naar map’’ names what it holds; ‘items’ would read vaguer"
+      "stateRecovery.goToPathHistory.title": "Every entry in that list is a path, so ‘je recente paden in ‘Ga naar map’’ names what it holds; ‘items’ would read vaguer",
+      "ai.secretError.body": "Windows branch: a Credential Manager entry is a referentie, Windows' own word.",
+      "ai.secretError.removeBody": "Windows branch: a Credential Manager entry is a referentie, Windows' own word."
     },
     "forms": "a scanned or indexed file or folder → onderdeel (indexing.scan.counters, queryUi.results.*); an image-index record → vermelding (settings.mediaIndex.reclaim.*); a stash or recent-list entry → item",
     "sources": "catalog (queryUi.empty.indexReady, settings.mediaIndex.reclaim.*, fileExplorer.git.size.stashEntries); MS terminology (entry → vermelding); macOS has no vermelding, and says onderdelen for Finder items"
@@ -3901,6 +4120,9 @@
     "chosen": "venster",
     "accept": ["vensters", "Venster"],
     "confidence": "high",
+    "exceptions": {
+      "shortcuts.system.windowMenu": "The Alt+Space menu is Windows' own systeemmenu (MS terminology system menu → systeemmenu)."
+    },
     "forms": "the Window menu is Venster; compounds close up (Over-venster keeps its hyphen after a capitalized name)",
     "sources": "macOS (83 hits in nl.lproj, menu Venster); MS terminology (window → venster); catalog (38 hits)"
   },
@@ -4024,6 +4246,144 @@
     "confidence": "high",
     "forms": "the greyed menu marker: the base label word for word, then (bezet)",
     "sources": "catalog (menu.volume.ejectBusy, disconnectBusy, forgetServerBusy, forgetSavedPasswordBusy)",
-    "accept": ["druk", "in gebruik"]
+    "accept": ["druk", "in gebruik"],
+    "proseAccept": ["bezig"]
+  },
+  "revoke": {
+    "chosen": "intrekken",
+    "accept": ["ingetrokken", "intrek", "trek"],
+    "forms": "a revoked certificate → ingetrokken certificaat",
+    "confidence": "high",
+    "sources": "MS terminology revoke → intrekken, revoked certificate → ingetrokken certificaat"
+  },
+  "this-pc": {
+    "chosen": "deze pc",
+    "accept": ["pc"],
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → pc (lowercase); Windows names This PC Deze pc"
+  },
+  "recycle-bin": {
+    "chosen": "prullenbak",
+    "confidence": "high",
+    "forms": "lowercase in a sentence: naar de prullenbak, geen eigen prullenbak; never macOS's prullenmand in a Windows branch",
+    "sources": "MS terminology (Recycle Bin → prullenbak, NLD and BEL)"
+  },
+  "task-manager": {
+    "chosen": "Taakbeheer",
+    "confidence": "high",
+    "forms": "a name, no article: Taakbeheer",
+    "sources": "MS terminology (Task Manager → Taakbeheer)"
+  },
+  "exit": {
+    "chosen": "Sluit",
+    "accept": ["afsluiten"],
+    "confidence": "high",
+    "forms": "Windows' verb afsluiten, in this catalog's bare-stem imperative with the particle at the end: Exit Cmdr → Sluit Cmdr af; in a sentence afsluiten",
+    "sources": "MS terminology (Exit → Afsluiten); style.md (buttons and menu items take the bare-stem imperative, separable particle last)"
+  },
+  "desktop": {
+    "chosen": "bureaublad",
+    "confidence": "high",
+    "forms": "the Desktop folder → Bureaublad; on the desktop → op het bureaublad",
+    "sources": "macOS Finder (Bureaublad, Op bureaublad); MS terminology (Desktop → Bureaublad)",
+    "exceptions": {
+      "mtp.ptpcameradDialog.explanation": "Linux branch: desktop means the desktop environment (desktopomgeving), not the Desktop folder.",
+      "onboarding.stepOptional.mtp.desc": "Linux branch: desktop means the desktop environment (desktopomgeving), not the Desktop folder."
+    }
+  },
+  "toggle": {
+    "chosen": "aan/uit",
+    "accept": ["aan of uit", "in-/uit", "wissel", "omkeren", "zet"],
+    "confidence": "high",
+    "forms": "a Toggle <x> command → <x> aan/uit (Verborgen bestanden aan/uit, Selectie aan/uit, Schermvullende weergave aan/uit); a viewer row that says Turn … on or off → Zet … aan of uit; toggle a file's selection in prose → de bestandsselectie wisselen; Toggle sort order → Sorteervolgorde omkeren",
+    "sources": "catalog (commands.viewShowHidden.label, commands.selectionToggle.label, commands.viewerToggleWordWrap.label); style.md § register follows the English shape"
+  },
+  "file-explorer": {
+    "chosen": "Verkenner",
+    "confidence": "high",
+    "forms": "a name, no article: in Verkenner, gebruik Verkenner",
+    "sources": "MS terminology File Explorer → Verkenner (NLD, BEL); the older Windows Verkenner and Bestandenverkenner are skipped"
+  },
+  "file-manager": {
+    "chosen": "bestandsbeheerder",
+    "accept": ["bestandsbeheer", "bestandsbeheerders"],
+    "confidence": "high",
+    "forms": "in prose je bestandsbeheerder; a short label keeps the catalog's bestandsbeheer (Toon in bestandsbeheer)",
+    "sources": "KDE Dolphin File Manager → Bestandsbeheerder; MS terminology file manager → bestandsbeheer; catalog errors.write.permissionDenied.suggestion.delete"
+  },
+  "empty-trash": {
+    "chosen": "Leeg prullenmand",
+    "accept": ["leeg", "leegmaken", "legen"],
+    "confidence": "high",
+    "forms": "in prose Leeg de prullenmand",
+    "sources": "macOS Finder Empty Trash → Leeg prullenmand (N157)",
+    "windows": {
+      "chosen": "Prullenbak leegmaken",
+      "accept": ["leeg", "leegmaken"],
+      "note": "Tentative: the TBX has no Empty Recycle Bin entry; Dutch Windows' context-menu label is Prullenbak leegmaken; in prose Leeg de prullenbak."
+    },
+    "other": {
+      "chosen": "Prullenbak legen",
+      "accept": ["leeg", "legen", "ledigen"],
+      "note": "Nautilus and Dolphin Empty Trash → Prullenbak legen (Thunar ledigen); in prose Leeg de prullenbak."
+    }
+  },
+  "internet": {
+    "chosen": "internet",
+    "accept": ["internetverbinding"],
+    "confidence": "high",
+    "sources": "MS terminology Network & Internet → Netwerk en internet; catalog licensing.error.networkHint (internetverbinding)"
+  },
+  "metadata": {
+    "chosen": "metadata",
+    "accept": ["metagegevens"],
+    "confidence": "high",
+    "sources": "GNOME Nautilus Metadata → Metadata; catalog errors.listing.attributeNotFound.*; MS and Thunar say metagegevens"
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "confidence": "high",
+    "forms": "a name, no article: Voer in PowerShell … uit",
+    "sources": "Microsoft keeps PowerShell English in every locale"
+  },
+  "privacy-permission": {
+    "chosen": "toegang",
+    "accept": ["bevoegdheid", "bevoegdheden", "toestemming", "machtiging"],
+    "confidence": "tentative",
+    "sources": "macOS Privacy en beveiliging consent copy phrases it as toegang geven; catalog errors.listing.noPermissionErrno.explanation (Cmdr heeft geen toegang)"
+  },
+  "software": {
+    "chosen": "software",
+    "accept": ["serversoftware", "hardware"],
+    "confidence": "high",
+    "note": "The concept's English pattern also matches hardware; accept hardware so hardwareniveau passes.",
+    "sources": "MS terminology software → software; catalog errors.listing.connectionRefused.explanation (serversoftware)"
+  },
+  "user-folder": {
+    "chosen": "gebruikersmap",
+    "confidence": "tentative",
+    "forms": "je gebruikersmap",
+    "sources": "Dutch Windows shows C:\\Users as Gebruikers; the TBX has no user-folder entry (its home folder is the admin-assigned sense)"
+  },
+  "credential-manager": {
+    "chosen": "Referentiebeheer",
+    "confidence": "high",
+    "accept": ["referentie", "referenties"],
+    "note": "A name, no article: in Referentiebeheer. One saved entry → referentie. The TBX's Aanmeldingsgegevensbeheer is not what Windows shows.",
+    "sources": "Microsoft support nl-nl (page title Referentiebeheer in Windows; Zoek in het menu Start naar Referentiebeheer, 2026-11-13); TBX lists Aanmeldingsgegevensbeheer"
+  },
+  "app-closes": {
+    "chosen": "afsluiten",
+    "confidence": "tentative",
+    "accept": ["sluit", "afgesloten"],
+    "note": "Cmdr as subject on Windows: Cmdr sluit daarna af; nadat Cmdr is afgesloten. Pairs with exit → Sluit Cmdr af.",
+    "sources": "MS terminology exit/close app → afsluiten (NLD, BEL); this catalog's Sluit Cmdr af"
+  },
+  "linux-distribution": {
+    "chosen": "distributie",
+    "confidence": "high",
+    "accept": ["Linux-distributie", "distributies"],
+    "forms": "Linux-distributie en de versie daarvan",
+    "sources": "MS terminology distribution → distributie; catalog already ships distributie (errors, crash-report keys)"
   }
 }

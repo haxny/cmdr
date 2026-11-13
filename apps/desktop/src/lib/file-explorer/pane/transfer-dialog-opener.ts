@@ -1,4 +1,3 @@
-import type { Initiator } from '#lib/tauri-commands/index.js'
 import { getSnapshot, resolveSnapshotEntries, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
 import {
   type TransferContext,
@@ -9,9 +8,10 @@ import {
 } from './transfer-operations'
 import { capabilitiesFor } from './volume-capabilities'
 import { announceRowsStillSettling } from './operation-start-gate'
+import { passesHomeFolderGuard } from './home-folder-guard'
 import { ROW_SETTLE_BUDGET_MS } from './pressed-rows'
 import type { DuplicateFollowUp } from './duplicate-rename'
-import type { FilePaneAPI } from './types'
+import type { FilePaneAPI, OpenTransferDialogArgs } from './types'
 import type { TransferOperationType } from '../types'
 import type { createDialogState } from './dialog-state.svelte'
 import type { PaneAccess } from './pane-access'
@@ -24,7 +24,10 @@ type DialogState = ReturnType<typeof createDialogState>
  * backend listing) and open the transfer dialog on it. The guards before it (the start gate,
  * the destination guard) live in `file-operation-commands.ts`.
  */
-export function createTransferDialogOpener(access: PaneAccess, dialogs: Pick<DialogState, 'showTransfer'>) {
+export function createTransferDialogOpener(
+  access: PaneAccess,
+  dialogs: Pick<DialogState, 'showTransfer' | 'showHomeFolderRefusal'>,
+) {
   /** Builds a TransferContext from pane state. */
   function buildTransferContext(pane: 'left' | 'right', mcpRequestId?: string): TransferContext {
     const other = access.otherPane(pane)
@@ -97,27 +100,33 @@ export function createTransferDialogOpener(access: PaneAccess, dialogs: Pick<Dia
     )
   }
 
-  /** Who asked, and how: stamped onto the dialog props whichever source built them. */
-  interface Trigger {
-    autoConfirm?: boolean
-    onConflict?: string
-    mcpRequestId?: string
-    initiator?: Initiator
-  }
-
-  function showWithTrigger(props: TransferDialogPropsDraft, trigger: Trigger): void {
-    if (trigger.autoConfirm) {
-      props.autoConfirm = true
-      props.autoConfirmOnConflict = trigger.onConflict
-      props.mcpRequestId = trigger.mcpRequestId
+  /** Stamps who asked, and how, onto the dialog props, whichever source built them, and
+   *  opens the dialog. A MOVE of the person's own home folder (or a folder holding it) is
+   *  asked about first and refused in its place, so its confirm UI never shows
+   *  (`home-folder-guard.ts`). Answers whether the dialog opened. */
+  async function showWithTrigger(props: TransferDialogPropsDraft, trigger: OpenTransferDialogArgs): Promise<boolean> {
+    if (props.operationType === 'move') {
+      const request = {
+        sources: props.sourcePaths,
+        volumeId: props.sourceVolumeId,
+        action: 'move' as const,
+        mcpRequestId: trigger.mcpRequestId,
+      }
+      if (!(await passesHomeFolderGuard(dialogs, request))) return false
     }
-    props.initiator = trigger.initiator
     // F5/F6 is a person at the keyboard directing this transfer, so a single-item
-    // duplicate ends in the rename editor. An auto-confirmed one is MCP: an agent's
-    // copy has no business pulling focus into a text field in front of whoever is
-    // watching, so it takes the same route every other trigger does.
-    const duplicateFollowUp: DuplicateFollowUp = trigger.autoConfirm ? 'nothing' : 'openRenameEditor'
-    dialogs.showTransfer({ ...props, duplicateFollowUp })
+    // duplicate ends in the rename editor. ❗ Anyone else's takes the same route every
+    // other trigger does: an agent's copy has no business pulling focus into a text
+    // field in front of whoever is watching, where the next keystroke edits a name.
+    const duplicateFollowUp: DuplicateFollowUp = trigger.initiator === 'user' ? 'openRenameEditor' : 'nothing'
+    dialogs.showTransfer({
+      ...props,
+      presetOnConflict: trigger.onConflict,
+      initiator: trigger.initiator,
+      guard: trigger.guard,
+      duplicateFollowUp,
+    })
+    return true
   }
 
   /**
@@ -160,17 +169,17 @@ export function createTransferDialogOpener(access: PaneAccess, dialogs: Pick<Dia
     return props ? { props, listingId, generation } : null
   }
 
-  /** Opens the unified transfer dialog for all volume types (local, MTP, search-results, etc.). */
+  /**
+   * Opens the unified transfer dialog for all volume types (local, MTP, search-results, etc.).
+   * Answers whether it did: a `false` may already have told the user, and any MCP caller, why.
+   */
   async function openUnifiedTransferDialog(
     operationType: TransferOperationType,
     sourcePaneRef: FilePaneAPI | undefined,
     pane: 'left' | 'right',
-    autoConfirm?: boolean,
-    onConflict?: string,
-    mcpRequestId?: string,
-    initiator?: Initiator,
-  ) {
-    const trigger: Trigger = { autoConfirm, onConflict, mcpRequestId, initiator }
+    trigger: OpenTransferDialogArgs,
+  ): Promise<boolean> {
+    const { mcpRequestId } = trigger
 
     // Snapshot source pane: no backend listing exists, so the listing-id-driven
     // builders don't apply — build from the snapshot's selected (or cursor)
@@ -180,10 +189,10 @@ export function createTransferDialogOpener(access: PaneAccess, dialogs: Pick<Dia
     // (a network pane can't be a transfer source — `canBeSource: false`).
     if (!capabilitiesFor(access.getPaneVolumeId(pane)).hasBackendListing) {
       const snapshotProps = buildSnapshotTransferProps(operationType, sourcePaneRef, pane)
-      if (snapshotProps) showWithTrigger(snapshotProps, trigger)
-      return
+      if (!snapshotProps) return false
+      return showWithTrigger(snapshotProps, trigger)
     }
-    if (!sourcePaneRef) return
+    if (!sourcePaneRef) return false
 
     // Selected row numbers only mean something against settled rows, and the rows can move
     // under the build (a listing reload, a resort, a watcher diff). Either way the press
@@ -197,20 +206,19 @@ export function createTransferDialogOpener(access: PaneAccess, dialogs: Pick<Dia
       mcpRequestId,
     }
     for (;;) {
-      if (!(await rowsSettled(sourcePaneRef, press))) return
+      if (!(await rowsSettled(sourcePaneRef, press))) return false
       const built = await buildListingProps(operationType, sourcePaneRef, pane, press)
-      if (!built) return
+      if (!built) return false
       const { props, listingId, generation } = built
       if (transferSourceIsCurrent({ ref: sourcePaneRef, pane, listingId, generation })) {
-        showWithTrigger(props, trigger)
-        return
+        return showWithTrigger(props, trigger)
       }
       // The pane itself was swapped out (a tab switch), so the press belonged to rows that
       // are gone: dropping it is right. Otherwise the same rows moved; build again.
-      if (access.getPaneRef(pane) !== sourcePaneRef) return
+      if (access.getPaneRef(pane) !== sourcePaneRef) return false
       if (Date.now() >= press.deadline) {
         announceRowsStillSettling(mcpRequestId)
-        return
+        return false
       }
     }
   }

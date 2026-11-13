@@ -71,6 +71,12 @@
     "forms": "Cmdr Settings section → Nâng cao; quote settings.section.advanced exactly in navigation paths",
     "sources": "Network.appex Localizable (ADVANCED); catalog settings.section.advanced (macOS 26.6.2 build 25G83, live loctable key cross-reference, 2026-10-02)"
   },
+  "ai-client": {
+    "chosen": "máy khách AI",
+    "confidence": "high",
+    "forms": "label Máy khách AI; An AI client started this → Một máy khách AI đã bắt đầu việc này.",
+    "sources": "catalog (operationLog.initiator.aiClient); MS terminology (client → máy khách, a program that connects to another entity)"
+  },
   "ai-context": {
     "chosen": "ngữ cảnh",
     "confidence": "high",
@@ -89,6 +95,12 @@
     "forms": "AI features → các tính năng AI; the AI as a subject → AI (❌ not Cmdr); AI-powered → do AI hỗ trợ",
     "sources": "catalog (settings.askCmdr.interactiveModel.description); AI kept verbatim across vi tech UI"
   },
+  "ai-plan": {
+    "chosen": "gói",
+    "confidence": "high",
+    "forms": "upgrade your plan → nâng cấp gói của bạn",
+    "sources": "MS service plan → gói dịch vụ, data plan → gói dữ liệu; catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*)"
+  },
   "ai-provider": {
     "chosen": "nhà cung cấp",
     "confidence": "high",
@@ -105,7 +117,7 @@
   "ai-tool": {
     "chosen": "công cụ",
     "confidence": "high",
-    "forms": "tool status lines Đang … / Đã … (Đang liệt kê một thư mục, Đã xem bên trong tệp); tool calls → lần gọi công cụ; shown to the AI → cho xem / cho mô hình xem (hiển thị is on screen), N of M → N trên M; outcome notes stay pronoun-free (không có công cụ này), never nó",
+    "forms": "tool status lines Đang … / Đã … / Đã thử … on one object phrase (Đang liệt kê một thư mục, Đã xem bên trong tệp, Đã thử gửi mật khẩu); tool that opens a dialog → mở hộp thoại <Tên> with the dialog’s own title; the inline rename editor → ô đổi tên; Forward → đi tới thư mục tiếp theo, Back → trở lại thư mục trước; moving the file-list cursor → đổi vị trí con trỏ (di chuyển is the Move operation); group header Worked through → Đã xử lý; tool calls → lần gọi công cụ; shown to the AI → cho xem / cho mô hình xem (hiển thị is on screen), N of M → N trên M; outcome notes stay pronoun-free (không có công cụ này), never nó",
     "sources": "MS terminology (tool → công cụ); catalog"
   },
   "allow": {
@@ -117,6 +129,11 @@
     },
     "forms": "button Cho phép / Cho phép tất cả; Android's own button quoted bare as Cho phép; not allowed → không được phép",
     "sources": "MS terminology (Allow … → Cho phép …), macOS TCC (REQUEST_ACCESS_ALLOW), AOSP usb_debugging_allow = Cho phép"
+  },
+  "always": {
+    "chosen": "luôn",
+    "confidence": "high",
+    "sources": "macOS Finder vi (Always Open With → Luôn mở bằng; Luôn nén dưới dạng ^0; Luôn hiển thị…); catalog (Always ask → Luôn hỏi)"
   },
   "already-exists": {
     "accept": ["đã có"],
@@ -159,9 +176,6 @@
   "app": {
     "chosen": "ứng dụng",
     "confidence": "high",
-    "exceptions": {
-      "settings.archives.bundle.description": "English-sense: `.app` is a filename extension here, kept verbatim."
-    },
     "sources": "macOS Finder (Ứng dụng)"
   },
   "app-bundle": {
@@ -240,14 +254,14 @@
     ],
     "chosen": "Lưu trữ",
     "confidence": "high",
-    "exceptions": {
-      "fileExplorer.list.rowKind.archive": "English-sense: the zip-file row kind (concept `archive`), not a chat; `tệp nén` carries it.",
-      "suggestedOps.facts.archive": "English-sense: the zip file a compress suggestion creates (concept `archive`), not a chat; `Tệp nén`."
-    },
     "forms": "archive → Lưu trữ, archived → đã lưu trữ, unarchive → Bỏ lưu trữ",
     "sources": "macOS Finder AR40 (Archive → Lưu trữ); Bỏ lưu trữ mirrors Gmail/Zalo (tentative)"
   },
   "ask": {
+    "exceptions": {
+      "askCmdr.tool.upgradeSmbToDirect.tried": "Asking Cmdr for a connection is a request, yêu cầu, not a question to the user",
+      "errors.write.trashRefused.suggestion.notPermitted": "Windows branch: File Explorer asks for administrator permission, a request (xin quyền), not a question"
+    },
     "accept": ["Ask Cmdr"],
     "chosen": "hỏi",
     "confidence": "high",
@@ -499,6 +513,11 @@
     "forms": "clearing a field, search, or list removes no files",
     "sources": "macOS AppKit (Xóa)"
   },
+  "client": {
+    "chosen": "máy khách",
+    "confidence": "high",
+    "sources": "MS terminology (client → máy khách); catalog (operationLog.initiator.aiClient)"
+  },
   "clipboard": {
     "chosen": "bảng nhớ tạm",
     "confidence": "high",
@@ -559,7 +578,7 @@
   "command": {
     "chosen": "lệnh",
     "confidence": "high",
-    "forms": "a palette command or a shell command alike; name one as lệnh \"adb\"",
+    "forms": "a palette command or a shell command alike; name one as lệnh \"adb\"; a keyless *WithoutKey sibling names a Cmdr command as lệnh <Tên>, the label copied bare from commands.*.label (Dùng lệnh Sao chép để…), every other word as in the with-key sibling",
     "sources": "MS (command → lệnh); macOS loctables (What command should be run? → Nên chạy lệnh nào?)"
   },
   "command-palette": {
@@ -590,11 +609,7 @@
     "chosen": "hoàn tất",
     "confidence": "high",
     "decision": "Thao tác mới hoàn tác được một nửa: làm tiếp cho hết",
-    "exceptions": {
-      "fileOperations.rollbackConfirm.finishRollBack": "Finish rolling back is `Tiếp tục hoàn tác`: `Hoàn tất việc hoàn tác` puts two words one mark apart side by side.",
-      "operationLog.dialog.finishRollBack": "Finish rolling back is `Tiếp tục hoàn tác`: `Hoàn tất việc hoàn tác` puts two words one mark apart side by side."
-    },
-    "forms": "a finished job → hoàn tất; an incomplete thing (a copy, a record) → chưa hoàn chỉnh / chưa đầy đủ; Finish rolling back → Tiếp tục hoàn tác",
+    "forms": "a finished job → hoàn tất; an incomplete thing (a copy, a record) → chưa hoàn chỉnh / chưa đầy đủ; Roll back the rest → Hoàn tác phần còn lại",
     "sources": "macOS Finder (Không thể hoàn tất thao tác này, LA33 không hoàn chỉnh)"
   },
   "compress": {
@@ -648,7 +663,41 @@
     "accept": ["trò chuyện"],
     "sources": "MS terminology (cuộc trò chuyện); shipped settings.askCmdr.chatMemorySize.description"
   },
+  "data": {
+    "chosen": "dữ liệu",
+    "confidence": "high",
+    "forms": "browser data → dữ liệu trình duyệt; Cmdr’s own data → dữ liệu của chính Cmdr",
+    "sources": "MS terminology (data → dữ liệu); catalog (settings.dataWipe.card)"
+  },
+  "details": {
+    "chosen": "chi tiết",
+    "accept": ["thông tin"],
+    "confidence": "high",
+    "forms": "plain details left in a redacted log → chi tiết đơn giản; a photo’s EXIF stays thông tin máy ảnh (camera-details); a file’s metadata → thông tin tệp",
+    "sources": "MS terminology (Details → Chi tiết); catalog (errors.write.fallback.suggestion, crashReporter.dialog.body.ended)"
+  },
+  "direct-connection": {
+    "chosen": "kết nối trực tiếp",
+    "confidence": "high",
+    "forms": "Asking for a direct connection to a share → Đang yêu cầu kết nối trực tiếp tới một mục chia sẻ",
+    "sources": "catalog (fileExplorer.navigation.useDirectConnection, settings.network.directSmbConnection.description)"
+  },
+  "dropped-file": {
+    "accept": ["đã thả"],
+    "chosen": "tệp đã thả",
+    "confidence": "high",
+    "sources": "GNOME Nautilus (Dropped Image → Ảnh đã thả; the file that you dropped → thả vào); matches the drag ruling's accepted thả"
+  },
+  "finder-extension": {
+    "chosen": "phần mở rộng Finder",
+    "accept": ["phần mở rộng"],
+    "confidence": "high",
+    "sources": "macOS pane Mục đăng nhập & Phần mở rộng (errors.provider.pCloudFuse.needsAction); kept apart from the file name ending đuôi tệp"
+  },
   "learn-more": {
+    "exceptions": {
+      "ai.cloudConsent.askCmdr.contentsRule": "\"needs to know more about a file\" is prose about Cmdr, not an info link"
+    },
     "chosen": "Tìm hiểu thêm về",
     "confidence": "high",
     "forms": "More about “X” → Tìm hiểu thêm về “X”",
@@ -663,7 +712,7 @@
   "link": {
     "chosen": "liên kết",
     "confidence": "high",
-    "forms": "web link → liên kết web; sits behind a DFS link → nằm sau một liên kết, as the catalog's nằm sau tường lửa; errors.volume.linkTargetUnreachable opens Vị trí này because a new folder isn't a mục yet",
+    "forms": "web link → liên kết web; leads through a DFS link → dẫn qua một liên kết (`{path}` / Đường dẫn này / Đường dẫn của tệp này dẫn qua …)",
     "sources": "catalog (share-link and Google Drive link commands, viewer.markdown.link.*); MS terminology"
   },
   "mcp-server": {
@@ -673,9 +722,16 @@
   },
   "menu": {
     "chosen": "menu",
-    "forms": "Open the X menu → Mở menu X (Mở menu chuột phải, Menu mục ưa thích)",
+    "forms": "Open the X menu → Mở menu X (Mở menu chuột phải, Menu mục ưa thích); menu bar → thanh menu (macOS 27 System Settings pane, ControlCenterSettings)",
     "confidence": "high",
     "sources": "macOS 27.0.1 live (AXAction Open Menu → Mở menu); catalog Menu mục ưa thích"
+  },
+  "message": {
+    "chosen": "tin nhắn",
+    "accept": ["thông báo", "lời nhắn", "nhắn", "thư"],
+    "confidence": "high",
+    "forms": "a chat message → tin nhắn; a small notice in the corner → thông báo; a feedback message → lời nhắn; an email we send → thư; Apple’s Messages app → Tin nhắn (bundle name, InfoPlist.loctable)",
+    "sources": "MS terminology (message → tin nhắn); catalog (settings.askCmdr.memory.description, ai.cloudConsent.askCmdr.item.memory); macOS Messages.app (macOS on this Mac, plutil on InfoPlist.loctable, 2026-11-02)"
   },
   "nfs-export": {
     "avoid": [
@@ -772,7 +828,12 @@
   "credentials": {
     "chosen": "thông tin đăng nhập",
     "confidence": "high",
-    "sources": "MS terminology"
+    "sources": "MS terminology",
+    "windows": {
+      "chosen": "thông tin xác thực",
+      "accept": ["thông tin đăng nhập"],
+      "note": "Credential Manager's own section name: Thông tin xác thực Windows (the app is Trình quản lý thông tin xác thực, already shipped); a generic sign-in in prose may stay thông tin đăng nhập. Tentative: no TBX entry for Windows Credentials, built from the shipped Credential Manager name"
+    }
   },
   "current-folder": {
     "chosen": "thư mục hiện tại",
@@ -961,7 +1022,10 @@
     "confidence": "high",
     "decision": "Rà soát trôi thuật ngữ toàn catalog",
     "forms": "noun and verb alike: Đang tải về; a downloaded item → bản tải về; the Downloads folder → Tải về; re-download → tải lại; separable tải … về is fine in prose",
-    "sources": "macOS vi (Đang tải về, Xóa bản tải về)"
+    "sources": "macOS vi (Đang tải về, Xóa bản tải về)",
+    "exceptions": {
+      "commands.downloadsGoToLatest.description": "The windows branch names the Downloads folder as Windows vi shows it in File Explorer (Tải xuống); quoting the OS folder name wins over the tải về prose rule."
+    }
   },
   "drag": {
     "accept": ["thả"],
@@ -1173,9 +1237,25 @@
     "chosen": "tệp",
     "confidence": "high",
     "exceptions": {
-      "errors.git.missingObject.message": "English-sense: git's pack files are git jargon, kept English (`pack file`)."
+      "errors.git.missingObject.message": "English-sense: git's pack files are git jargon, kept English (`pack file`).",
+      "errors.git.gitDirPermissionDenied.suggestion": "Windows branch: the English file only appears in the app name File Explorer, which vi Windows keeps in English",
+      "errors.git.permissionDenied.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.authRequiredEneedauth.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.couldntReadUnknown.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.diskReadProblem.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.ioSerious.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.noPermissionErrno.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.notPermitted.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.notSupported.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.permissionDenied.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.listing.staleConnection.suggestion": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.mutation.parentNotWritable": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.write.permissionDenied.suggestion.needsAdmin": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.write.trashRefused.suggestion.folderNotWritable": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows",
+      "errors.write.trashRefused.suggestion.notPermitted": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows"
     },
-    "sources": "macOS/MS convention (tệp). Total Commander vi uses the older tập tin throughout (332 strings, no tệp), the folder-vs-directory kind of split; first-party vendors outrank it"
+    "sources": "macOS/MS convention (tệp). Total Commander vi uses the older tập tin throughout (332 strings, no tệp), the folder-vs-directory kind of split; first-party vendors outrank it",
+    "accept": ["File Explorer"]
   },
   "file-list": {
     "chosen": "danh sách tệp",
@@ -1827,7 +1907,7 @@
     "chosen": "Chia sẻ & quyền",
     "forms": "in prose: ở phần Chia sẻ & quyền",
     "confidence": "high",
-    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdminMac` (panel label Chia sẻ & quyền:)"
+    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdmin` (panel label Chia sẻ & quyền:)"
   },
   "signature": {
     "chosen": "chữ ký",
@@ -1885,6 +1965,12 @@
     "confidence": "high",
     "forms": "Remove diacritics → Bỏ dấu (as in tiếng Việt không dấu); the technical noun → dấu phụ",
     "sources": "MS terminology (diacritic → dấu phụ); shipped catalog (multiRename.removeDiacritics Bỏ dấu)"
+  },
+  "swap-panes": {
+    "chosen": "hoán đổi khung",
+    "confidence": "high",
+    "forms": "command and menu Hoán đổi khung; tool line Đang hoán đổi khung",
+    "sources": "MS terminology (swap → hoán đổi); catalog (commands.paneSwap.label, menu.view.swapPanes)"
   },
   "this-mac": {
     "chosen": "máy Mac",
@@ -1948,8 +2034,8 @@
   },
   "modifier-key": {
     "chosen": "phím bổ trợ",
-    "confidence": "tentative",
-    "sources": "descriptive; glyphs ⌘ ⌥ ⌃ ⇧ stay literal"
+    "confidence": "high",
+    "sources": "macOS vi Phím bổ trợ (KeyboardSettings Modifier Keys sheet, macOS 27.0.1 26A434, 2026-11-02); glyphs ⌘ ⌥ ⌃ ⇧ stay literal"
   },
   "mount": {
     "chosen": "gắn kết",
@@ -1958,6 +2044,12 @@
     "sources": "Xfce Thunar (Gắn kết, Bỏ gắn kết)"
   },
   "move": {
+    "exceptions": {
+      "askCmdr.tool.moveCursor.done": "Moving the file-list cursor is not the Move operation, so di chuyển stays reserved: đổi vị trí con trỏ",
+      "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "Moving back is a rollback, not the Move operation: the `đưa … về lại` frame of its shipped sibling `fileOperations.rollbackConfirm.bodyUndoByMovingBack`.",
+      "operationLog.rollback.rollbackableNoticeMoveBack": "Same `đưa … về lại` move-back frame as `fileOperations.rollbackConfirm.bodyUndoByMovingBack`.",
+      "operationLog.tree.statusMovedBack": "Done form of the `đưa … về` move-back frame: `Đã đưa về chỗ cũ`."
+    },
     "accept": ["chuyển"],
     "chosen": "di chuyển",
     "confidence": "high",
@@ -2078,9 +2170,6 @@
     "accept": ["lời nhắn", "ghi-chu"],
     "chosen": "ghi chú",
     "confidence": "high",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "This “note” is the short toast Cmdr shows, not text the user writes: thông báo."
-    },
     "forms": "a feedback message → lời nhắn; sample filename ghi-chu.txt (ASCII-folded)",
     "sources": "MS terminology"
   },
@@ -2198,6 +2287,9 @@
     "sources": "MS terminology (organization → tổ chức); macOS live sweep 2026-10-05: SoftwareUpdateSettingsExtension (This setting is currently managed by your organization → Cài đặt này hiện được tổ chức của bạn quản lý), DMCUtilities (tổ chức của bạn ×20); catalog licensing.about.fallbackOrg"
   },
   "original": {
+    "exceptions": {
+      "operationLog.skipReason.restoreTargetOccupied": "“The original spot” is the item's old location, not an original file: `chỗ cũ`."
+    },
     "accept": ["gốc"],
     "chosen": "bản gốc",
     "confidence": "high",
@@ -2267,7 +2359,10 @@
   "path": {
     "chosen": "đường dẫn",
     "confidence": "high",
-    "sources": "macOS AppKit"
+    "sources": "macOS AppKit",
+    "exceptions": {
+      "settings.fileOperations.adbBinaryPath.description": "PATH here is the environment variable name, kept verbatim, not a file path."
+    }
   },
   "pattern": {
     "chosen": "mẫu",
@@ -2458,7 +2553,9 @@
     "forms": "most recent → mới nhất",
     "sources": "macOS Finder (Gần đây)",
     "exceptions": {
-      "commands.handler.noRecentlyClosedTabs": "recently closed tabs read as tabs just closed (vừa đóng)"
+      "commands.handler.noRecentlyClosedTabs": "recently closed tabs read as tabs just closed (vừa đóng)",
+      "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": "recently closed tabs read as tabs just closed (vừa đóng), as commands.handler.noRecentlyClosedTabs",
+      "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": "recently closed tabs read as tabs just closed (vừa đóng), as commands.handler.noRecentlyClosedTabs"
     }
   },
   "reclaim": {
@@ -2560,12 +2657,17 @@
       "menu.context.removeDownload": "Finder's own item: Remove Download → `Xóa bản tải về`; identical to `commands.cloudRemoveDownload.label`.",
       "multiRename.removeDiacritics": "Remove diacritics is a letter transform, not taking an item off a list: Vietnamese says `bỏ dấu` for stripping accents (tiếng Việt không dấu); `gỡ bỏ dấu` is not idiomatic. MS terminology: diacritic → dấu phụ.",
       "multiRename.preset.removeDiacritics": "Same letter transform as `multiRename.removeDiacritics`, so the identical `Bỏ dấu`.",
-      "commands.multiRenameRemoveDiacritics.label": "Quotes the checkbox `multiRename.removeDiacritics` byte for byte (`Bật/tắt “Bỏ dấu”`), so it carries that key's `bỏ dấu` exception."
+      "commands.multiRenameRemoveDiacritics.label": "Quotes the checkbox `multiRename.removeDiacritics` byte for byte (`Bật/tắt “Bỏ dấu”`), so it carries that key's `bỏ dấu` exception.",
+      "operationLog.tree.statusRemoved": "A rollback deleted the copy or created item for real, so `Đã xóa` (the concept excludes a rollback's removed items).",
+      "operationLog.skipReason.locked": "Removing here is deleting a copy while undoing it, so `xóa`."
     },
     "forms": "taking an item off a list while it lives on → gỡ bỏ (one form, even with an object); the tag row → Gỡ bỏ “{color}”; forget a saved item → Quên; strip diacritics → bỏ dấu",
     "sources": "Xfce Thunar (_Remove → Gỡ bỏ), GNOME Nautilus (Gỡ bỏ ổ đĩa một cách an toàn)"
   },
   "rename": {
+    "exceptions": {
+      "operationLog.tree.statusRenamedBack": "Old names coming back take the put-back form `đặt lại tên cũ` (style digest; `queue.row.reversalRenamingBack` = `Đang đặt lại tên cũ`)."
+    },
     "chosen": "đổi tên",
     "confidence": "high",
     "forms": "this rename (one row) → lần đổi tên này; the renames → các lần đổi tên; the rename of X → việc đổi tên \"{name}\"",
@@ -2664,7 +2766,7 @@
     "chosen": "hoàn tác",
     "confidence": "high",
     "decision": "Nhật ký thao tác",
-    "forms": "Roll back / Rolling back / Rolled back / Partly rolled back → Hoàn tác / Đang hoàn tác / Đã hoàn tác / Đã hoàn tác một phần; Finish rolling back → Tiếp tục hoàn tác; the rollback tooltip's Stop → Dừng lại",
+    "forms": "Roll back / Rolling back / Rolled back / Partly rolled back → Hoàn tác / Đang hoàn tác / Đã hoàn tác / Đã hoàn tác một phần; Roll back the rest → Hoàn tác phần còn lại; Roll back selected → Hoàn tác mục đã chọn; the rollback tooltip's Stop → Dừng lại",
     "sources": "macOS AppKit (Undo → Hoàn tác); catalog"
   },
   "root-folder": {
@@ -2774,7 +2876,10 @@
     "chosen": "máy chủ",
     "confidence": "high",
     "forms": "the switcher row and scope Máy chủ; \"in/from Servers\" (the view) → trong/từ danh sách Máy chủ (servers.sheet.addedToast); connect to a server → kết nối tới (prose); the AI-suggestion kind tags Add a server / Change server settings → Thêm một máy chủ / Sửa cài đặt máy chủ (Sửa, as Sửa máy chủ…, never đổi, which reads as swapping servers)",
-    "sources": "macOS AppKit (Servers → Máy chủ), Finder N84, GNOME"
+    "sources": "macOS AppKit (Servers → Máy chủ), Finder N84, GNOME",
+    "exceptions": {
+      "fileOperations.validation.pathNotAbsolute": "the windows branch's “server” sits inside the literal sample UNC path \\\\server\\share, which stays as typed"
+    }
   },
   "server-address": {
     "chosen": "địa chỉ",
@@ -2944,7 +3049,7 @@
     "chosen": "lưu trữ",
     "confidence": "high",
     "forms": "S3 storage → kho lưu trữ S3; cold storage → kho lưu trữ lạnh; storage provider → nhà cung cấp dịch vụ lưu trữ; free space on a drive or iCloud → dung lượng; a phone's storage → bộ nhớ; storing logs → lưu trữ nhật ký (catalog settings.applier.logStorageRestart)",
-    "note": "The cold-storage \"Archived\" (S3 Glacier, `*coldStorage*`, `fileExplorer.archivedFile.*`) is `kho lưu trữ lạnh`, label `Lưu trữ lạnh`, over the chat's `Đã lưu trữ` (`archive-chat`): every file is stored, so the bare word says nothing.",
+    "note": "The cold-storage label (S3 Glacier, `*coldStorage*`, `fileExplorer.archivedFile.*`) is `kho lưu trữ lạnh` (label `Ở kho lưu trữ lạnh`), apart from the chat's `Đã lưu trữ` (`archive-chat`): every file is stored, so the bare word says nothing.",
     "sources": "MS terminology (Storage → Lưu trữ, cloud storage → kho lưu trữ đám mây); catalog (dung lượng, bộ nhớ)"
   },
   "store": {
@@ -3099,6 +3204,12 @@
     "sources": "macOS Finder N67 (Mở trong Terminal)"
   },
   "text-editor": {
+    "exceptions": {
+      "ai.cloudConsent.askCmdr.actions": "The editor here is the inline field on a file name, not an editor app: ô đổi tên, same as askCmdr.tool.rename.*",
+      "askCmdr.tool.rename.doing": "The rename editor is the inline field on a file name, not an editor app: ô đổi tên",
+      "askCmdr.tool.rename.done": "The rename editor is the inline field on a file name, not an editor app: ô đổi tên",
+      "askCmdr.tool.rename.tried": "The rename editor is the inline field on a file name, not an editor app: ô đổi tên"
+    },
     "chosen": "trình soạn thảo",
     "confidence": "high",
     "forms": "text editor → trình soạn thảo văn bản; default → trình soạn thảo văn bản mặc định",
@@ -3199,7 +3310,7 @@
     "accept": ["gõ-để-nhảy"],
     "chosen": "Nhảy tới",
     "confidence": "tentative",
-    "forms": "the mode and badge → Nhảy tới (Nhảy tới: …), quoted inside a sentence (Chuyển sang “Nhảy tới”); Clear jump → Xóa nội dung “Nhảy tới” over Xóa nhảy tới, since the button removes the typed text; the buffer setting → gõ-để-nhảy",
+    "forms": "the mode and badge → Nhảy tới (Nhảy tới: …), quoted inside a sentence (Chuyển sang “Nhảy tới”); the × that clears the typed text → Xóa nội dung đã gõ (names the text, not the mode); the buffer setting → gõ-để-nhảy",
     "sources": "catalog (settings.fileExplorer.typeToJump.mode.opt.jump, fileExplorer.typeToJump.prefix); TC has only Tìm nhanh for its own quick search, a different feature"
   },
   "typo": {
@@ -3307,7 +3418,10 @@
     "chosen": "người dùng",
     "confidence": "high",
     "forms": "user ID → ID người dùng; group ID → ID nhóm",
-    "sources": "MS terminology (user ID, UID → ID người dùng); catalog (settings.json, errors.json)"
+    "sources": "MS terminology (user ID, UID → ID người dùng); catalog (settings.json, errors.json)",
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "the windows branch's “Users” is the literal sample path C:\\Users, which stays as typed"
+    }
   },
   "username": {
     "chosen": "tên người dùng",
@@ -3632,19 +3746,7 @@
     "chosen": "câu trả lời",
     "confidence": "high",
     "forms": "the AI's reply → câu trả lời của AI; a server's reply is the respond concept (phản hồi), not this one",
-    "sources": "catalog (askCmdr.error.unfinishedReply, ai.translateError.parseError.title, askCmdr.softCap.message, ai.cloudConsent.logsNote)",
-    "exceptions": {
-      "securityNotices.smbSignatureRefused.body": "English-sense: the reply is an SMB server's signed response (respond concept, phản hồi), not an AI reply"
-    }
-  },
-  "reply": {
-    "chosen": "câu trả lời",
-    "confidence": "high",
-    "forms": "the AI's reply → câu trả lời; a server's reply is the respond concept (phản hồi), not this one",
-    "sources": "catalog (askCmdr.error.unfinishedReply Câu trả lời chưa hoàn tất được, ai.translateError.parseError.title)",
-    "exceptions": {
-      "securityNotices.smbSignatureRefused.body": "English-sense: the reply is an SMB server's signed response (respond concept, phản hồi), not an AI reply"
-    }
+    "sources": "catalog (askCmdr.error.unfinishedReply, ai.translateError.parseError.title, askCmdr.softCap.message, ai.cloudConsent.logsNote)"
   },
   "reasoning-effort": {
     "chosen": "Mức nỗ lực suy luận",
@@ -3677,5 +3779,136 @@
     "confidence": "high",
     "forms": "the greyed menu marker: the base label word for word, then (đang bận)",
     "sources": "catalog (menu.volume.ejectBusy, disconnectBusy, forgetServerBusy, forgetSavedPasswordBusy)"
+  },
+  "cold-storage": {
+    "chosen": "kho lưu trữ lạnh",
+    "confidence": "high",
+    "forms": "In cold storage (the row label) → Ở kho lưu trữ lạnh; is archived → đang ở kho lưu trữ lạnh",
+    "avoid": [
+      {
+        "form": "đã lưu trữ",
+        "why": "the archive-chat state; says nothing about a file that must be restored"
+      }
+    ],
+    "sources": "catalog (errors.listing.coldStorage.*, errors.volume.coldStorage, fileExplorer.archivedFile.tooltip); MS terminology (cloud storage → kho lưu trữ đám mây); no macOS string in the pile"
+  },
+  "focus": {
+    "accept": ["đang chọn", "đang hoạt động", "đang được chọn"],
+    "chosen": "tiêu điểm",
+    "confidence": "high",
+    "forms": "keyboard focus → tiêu điểm bàn phím; move focus to X → chuyển tiêu điểm bàn phím tới X; the focused pane → khung đang chọn (see pane)",
+    "sources": "macOS Finder MenuBar (Đặt tiêu điểm vào trường tìm kiếm); catalog (commands.paneFocusControls.description, commands.appFocusNotifications.description)"
+  },
+  "grant": {
+    "accept": ["cấp"],
+    "chosen": "cấp quyền",
+    "confidence": "high",
+    "forms": "granted full disk access → cấp quyền truy cập toàn bộ đĩa (prose); turned it off → đã tắt quyền này",
+    "sources": "macOS Finder (Không thể cấp quyền vào “%@”…); catalog (onboarding.stepFda.*)"
+  },
+  "revoke": {
+    "chosen": "thu hồi",
+    "forms": "a revoked certificate → chứng nhận đã bị thu hồi",
+    "confidence": "high",
+    "sources": "MS terminology revoke → thu hồi, revoked certificate → chứng chỉ bị thu hồi (certificate stays chứng nhận per macOS)"
+  },
+  "this-pc": {
+    "chosen": "PC này",
+    "accept": ["PC"],
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → PC; Windows names This PC PC này"
+  },
+  "recycle-bin": {
+    "chosen": "Thùng rác",
+    "confidence": "high",
+    "forms": "Windows names the Recycle Bin Thùng rác, the same word as the macOS and Linux trash; capitalized as the location’s name in a windows branch",
+    "sources": "MS terminology (Recycle Bin → Thùng rác); GNOME Nautilus, Xfce Thunar, KDE Dolphin (Trash → Thùng rác)"
+  },
+  "exit": {
+    "chosen": "thoát",
+    "confidence": "high",
+    "forms": "Exit Cmdr → Thoát Cmdr, the same verb as Quit, so a windows branch reads like the other one",
+    "sources": "MS terminology (Exit → Thoát); Nautilus (Quit → Thoát)"
+  },
+  "task-manager": {
+    "chosen": "Trình quản lý Tác vụ",
+    "confidence": "tentative",
+    "forms": "Windows’ own capitalization, Tác vụ capitalized",
+    "sources": "Windows vi UI name (from memory: the MS TBX has no Task Manager entry; its taskbar is thanh tác vụ)"
+  },
+  "toggle": {
+    "chosen": "Bật/tắt",
+    "confidence": "high",
+    "forms": "a toggle command label → Bật/tắt <thing> (Bật/tắt tệp ẩn, Bật/tắt toàn màn hình); Turn X on or off rows use the same Bật/tắt",
+    "sources": "catalog (23 shipped Bật/tắt labels, commands.viewShowHidden.label and siblings); MS terminology toggle → chuyển đổi is the generic verb, not the on/off label"
+  },
+  "file-explorer": {
+    "chosen": "File Explorer",
+    "confidence": "high",
+    "sources": "MS terminology (File Explorer → File Explorer); vi Windows keeps the app name in English",
+    "note": "Kept English like Finder; avoid the older Windows Explorer entries in the TBX",
+    "exceptions": {
+      "fileExplorer.pane.fileExplorerAriaLabel": "Names Cmdr's own file pane generically (Trình duyệt tệp), not the Windows app"
+    }
+  },
+  "credential-manager": {
+    "chosen": "Trình quản lý thông tin xác thực",
+    "accept": ["trình quản lý thông tin xác thực"],
+    "forms": "only in a platform select's windows branch, capitalized as the Windows app: trong Trình quản lý thông tin xác thực, khỏi Trình quản lý thông tin xác thực (macOS says chuỗi khóa, Linux kho khóa)",
+    "confidence": "tentative",
+    "sources": "ms TBX (Credential Manager → Bộ quản lí tín liệu, an old Windows-7-era form); current Windows vi Control Panel names it Trình quản lý thông tin xác thực (not in the pile, from Microsoft's vi terminology for credential → thông tin xác thực)"
+  },
+  "user-folder": {
+    "chosen": "thư mục người dùng",
+    "forms": "menu.go.home windows branch → Thư mục người dùng; Go to user folder → Đi tới thư mục người dùng; Open user folder → Mở thư mục người dùng",
+    "confidence": "tentative",
+    "sources": "catalog (shipped windows branches: thư mục người dùng của bạn); the pile has no user folder entry"
+  },
+  "app-closes": {
+    "chosen": "đóng",
+    "forms": "Cmdr closes afterwards → Sau đó Cmdr sẽ đóng; then closes → rồi đóng; after Cmdr closes → sau khi Cmdr đóng; only in a windows branch (macOS and Linux say thoát)",
+    "confidence": "high",
+    "sources": "ms (close → đóng); Windows vi says an app đóng"
+  },
+  "file-manager": {
+    "chosen": "trình quản lý tệp",
+    "accept": ["Trình quản lý tệp"],
+    "confidence": "high",
+    "sources": "ms TBX (file manager → trình quản lý tệp); Thunar and Dolphin (File Manager → Trình quản lí tệp, older lí spelling); catalog (Hiển thị trong trình quản lý tệp)"
+  },
+  "linux-distribution": {
+    "chosen": "bản phân phối",
+    "forms": "Linux distribution and version → bản phân phối và phiên bản Linux",
+    "confidence": "tentative",
+    "sources": "ms TBX (distribution → phân phối); standard vi Linux usage bản phân phối"
+  },
+  "detect": {
+    "chosen": "phát hiện",
+    "forms": "no system keyring detected → không phát hiện thấy kho khóa hệ thống",
+    "confidence": "high",
+    "sources": "ms TBX (detect → phát hiện); catalog"
+  },
+  "theme": {
+    "chosen": "giao diện",
+    "forms": "macOS theme color → màu giao diện hệ thống; the Windows and Linux accent color → màu chủ đề hệ thống",
+    "confidence": "tentative",
+    "sources": "catalog (macOS branch màu giao diện hệ thống); ms TBX (theme → chủ đề / Giao diện; accent color → màu chủ đề)"
+  },
+  "language": {
+    "chosen": "ngôn ngữ",
+    "forms": "Windows display language → ngôn ngữ hiển thị Windows",
+    "confidence": "high",
+    "sources": "catalog; Windows vi Settings (Ngôn ngữ hiển thị Windows)"
+  },
+  "personal-data": {
+    "chosen": "dữ liệu cá nhân",
+    "confidence": "high",
+    "sources": "catalog (settings.updates.crashReports.description macOS branch)",
+    "accept": ["thông tin riêng tư"]
+  },
+  "smb-negotiated-security": {
+    "chosen": "các thiết lập bảo mật đã thống nhất",
+    "confidence": "tentative",
+    "sources": "catalog (fileExplorer.network.osMountFallback.negotiationInvalid macOS branch)"
   }
 }

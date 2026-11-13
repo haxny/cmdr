@@ -173,7 +173,7 @@ async fn listing_dates_honor_the_shared_claim_contract() {
     volume.create_directory(Path::new("dated")).await.unwrap();
     volume.create_directory(Path::new("dated/folder")).await.unwrap();
     volume.create_file(Path::new("dated/file.txt"), b"bytes").await.unwrap();
-    std::os::unix::fs::symlink("file.txt", test_dir.join("dated/link")).unwrap();
+    cmdr_fs::testing::symlink("file.txt", test_dir.join("dated/link")).unwrap();
 
     cmdr_fs::volume::conformance::assert_listing_dates_are_claimed(&volume, Path::new("dated")).await;
     let claimed = volume.supported_dates(Path::new("dated")).await;
@@ -292,7 +292,7 @@ async fn create_directory_all_honors_the_shared_through_a_link_contract() {
     let volume = LocalPosixVolume::local_folder("Test", &*test_dir, VolumeHost::detached());
 
     volume.create_directory(Path::new("real")).await.unwrap();
-    std::os::unix::fs::symlink(test_dir.join("real"), test_dir.join("link")).unwrap();
+    cmdr_fs::testing::symlink(test_dir.join("real"), test_dir.join("link")).unwrap();
 
     cmdr_fs::volume::conformance::assert_create_directory_all_goes_through_a_link_to_a_folder(
         &volume,
@@ -311,7 +311,7 @@ async fn delete_of_a_link_to_a_folder_honors_the_shared_contract() {
 
     volume.create_directory(Path::new("real")).await.unwrap();
     volume.create_file(Path::new("real/keep.txt"), b"keep").await.unwrap();
-    std::os::unix::fs::symlink(test_dir.join("real"), test_dir.join("link")).unwrap();
+    cmdr_fs::testing::symlink(test_dir.join("real"), test_dir.join("link")).unwrap();
 
     cmdr_fs::volume::conformance::assert_delete_of_a_link_to_a_folder_removes_the_link_alone(
         &volume,
@@ -332,7 +332,7 @@ async fn a_link_to_a_folder_moves_as_the_link_per_the_shared_contract() {
     volume.create_directory(Path::new("real")).await.unwrap();
     volume.create_file(Path::new("real/keep.txt"), b"keep").await.unwrap();
     volume.create_directory(Path::new("moved")).await.unwrap();
-    std::os::unix::fs::symlink(test_dir.join("real"), test_dir.join("link")).unwrap();
+    cmdr_fs::testing::symlink(test_dir.join("real"), test_dir.join("link")).unwrap();
 
     cmdr_fs::volume::conformance::assert_a_link_to_a_folder_moves_as_the_link(
         &volume,
@@ -421,4 +421,19 @@ async fn a_link_lands_verbatim() {
     let dir = TestDir::new("conformance-link-landing");
     let volume = LocalPosixVolume::local_folder("Conformance", dir.to_path_buf(), VolumeHost::detached());
     cmdr_fs::volume::conformance::assert_a_link_lands_verbatim(&volume, Path::new("/")).await;
+}
+
+/// The contract under `user.*`, a name both macOS and Linux take. The reading of a Finder
+/// tag lives with the rest of the tag rules (`file_system/tags_write_test.rs`).
+#[tokio::test]
+async fn xattrs_keep_the_shared_contract() {
+    let test_dir = TestDir::new("xattrs_contract_test");
+    let volume = LocalPosixVolume::local_folder("Test", &*test_dir, VolumeHost::detached());
+    volume.create_file(Path::new("plain.txt"), b"x").await.unwrap();
+    cmdr_fs::volume::conformance::assert_xattrs_keep_their_promises(
+        &volume,
+        Path::new("plain.txt"),
+        Path::new("gone.txt"),
+    )
+    .await;
 }

@@ -48,7 +48,7 @@ async function mountSheet(): Promise<HTMLElement> {
   mount(MultiRenameDialog, {
     target,
     props: {
-      session: { sessionId: 'S', count: 1 },
+      session: { sessionId: 'S', count: 1, resultsAvailable: false },
       nothingSelected: false,
       onApplied: vi.fn(),
       onUndoStarted: vi.fn(),

@@ -1,6 +1,6 @@
 //! Everything handed to `tauri::Builder` before `setup` runs: the
 //! `cmdr-media://` URI scheme, and every plugin including the three registered
-//! conditionally.
+//! conditionally and the one that tells each webview its platform and capabilities.
 //!
 //! This is the half of launch that is genuinely INDEPENDENT: no registration
 //! here cares which one ran before it, and none of them observes app state.
@@ -28,6 +28,20 @@ pub fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::W
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(crate::downloads::global_shortcut::plugin_builder())
+        .plugin(platform_plugin())
+}
+
+/// Hands every webview its platform and capabilities before any of its scripts run, as
+/// `window.__CMDR_PLATFORM__` and `window.__CMDR_CAPABILITIES__` (`platform::frontend_init_script`).
+///
+/// A plugin's init script reaches every webview the app creates, the config's main window and each
+/// one the frontend opens later (viewer, Settings, …), so no window can paint without it. It's an
+/// init script rather than an IPC command because the frontend reads both synchronously, some of
+/// it at module load. See `apps/desktop/src/lib/platform/DETAILS.md`.
+fn platform_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("cmdr-platform")
+        .js_init_script(crate::platform::frontend_init_script())
+        .build()
 }
 
 /// The `cmdr-media://` async scheme the file viewer serves images and PDFs

@@ -27,7 +27,20 @@ export type { CommandScope }
  *   is the clearest case — it deliberately shadows whatever ⌘D is bound to
  *   elsewhere, and that's not a conflict to report.
  * - `Main window/Multi-rename` is a sibling too: the ⌃M sheet is a modal over the panes, so
- *   its F2 (the Presets menu) never meets the file list's F2 (Rename).
+ *   its F2 (the Presets menu) never meets the file list's F2 (Rename). So is
+ *   `Main window/Operation log` (⌥⌘L), whose Space, Insert, and ⌘A check items in its tree,
+ *   never files in a pane.
+ *
+ * `Main window/Ask Cmdr` skips `Main window` on purpose: while the rail has focus its find
+ * keys (⌘F, ⌘G, ⇧⌘G) SHADOW Search files and Go to path, and everywhere else those keep
+ * their keys. Under `Main window` that deliberate shadow would read as a permanent conflict
+ * in Settings, for keys nobody can rebind (they're fixed).
+ *
+ * `Main window/Search dialog` skips `Main window` for the same reason: the Search and Select
+ * files dialogs own the keyboard while they're up (central dispatch is suppressed behind a
+ * dialog), so their fixed ⌘N, ⌘H, and ⌘1–⌘3 SHADOW Ask Cmdr's new chat and the view modes
+ * and sorts there, by design. The Multi-rename sheet's shape (under `Main window`) would read
+ * that shadow as a permanent conflict.
  *
  * `Operation queue window` is a window of its own, like `About window`: its arrows and
  * Enter never meet the main window's, so they share only `App`. So is `Viewer window`, whose
@@ -50,6 +63,9 @@ const scopeHierarchy: Record<CommandScope, CommandScope[]> = {
   'Main window/Favorites menu': ['Main window/Favorites menu', 'Main window', 'App'],
   'Main window/Error screen': ['Main window/Error screen', 'Main window', 'App'],
   'Main window/Multi-rename': ['Main window/Multi-rename', 'Main window', 'App'],
+  'Main window/Operation log': ['Main window/Operation log', 'Main window', 'App'],
+  'Main window/Ask Cmdr': ['Main window/Ask Cmdr', 'App'],
+  'Main window/Search dialog': ['Main window/Search dialog', 'App'],
   'About window': ['About window', 'App'],
   'Operation queue window': ['Operation queue window', 'App'],
   'Viewer window': ['Viewer window', 'App'],

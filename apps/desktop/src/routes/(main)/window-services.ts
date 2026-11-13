@@ -60,6 +60,8 @@ import {
   destroyIndexState,
   initMediaEnrichState,
   destroyMediaEnrichState,
+  initSpacePause,
+  destroySpacePause,
 } from '#lib/indexing/index.js'
 import { startLowDiskSpaceEventBridge } from '#lib/low-disk-space/event-bridge.svelte.js'
 import { startOpenTerminalMenuGate } from '#lib/open-terminal/menu-gate.svelte.js'
@@ -69,6 +71,8 @@ import { initSnapshotPurge, destroySnapshotPurge } from '#lib/search/snapshot-pu
 import { getSetting } from '#lib/settings/index.js'
 import { drainPendingReveals } from '#lib/tauri-commands/index.js'
 import { startRevealActivationNotice } from '#lib/reveal/reveal-activation-notice.js'
+import { startRevealTabsDroppedNotice } from '#lib/reveal/reveal-tabs-dropped-notice.js'
+import { startRevealNotShownNotice } from '#lib/reveal/reveal-not-shown-notice.js'
 import { refreshCliCommandName } from '#lib/cli-command/toggle-cli-command.js'
 import {
   startOperationFailureWatch,
@@ -216,6 +220,11 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
       s.add(destroyIndexState)
       await initIndexState()
     },
+    // Which drives are paused for disk space, for the folder-size warning (`#lib/indexing/space-pause.svelte.ts`).
+    async (s) => {
+      s.add(destroySpacePause)
+      await initSpacePause()
+    },
     // Image-enrichment progress joins the same top-right indicator, a second publisher;
     // listen-first-then-query, like initIndexState.
     async (s) => {
@@ -333,6 +342,14 @@ export async function startWindowServices(scope: MountScope, ctx: WindowServices
     // people ever see — delivers with nobody listening. See `#lib/reveal/CLAUDE.md`.
     async (s) => {
       s.add(await startRevealActivationNotice())
+    },
+    // Same ordering rule: a cold launch from "Open in Cmdr" with more folders than fit.
+    async (s) => {
+      s.add(await startRevealTabsDroppedNotice())
+    },
+    // Same ordering rule: a cold-launch reveal that can't show its file says so (#1020).
+    async (s) => {
+      s.add(await startRevealNotShownNotice())
     },
     // A "Show in Cmdr" that arrived before this window existed: a cold launch delivers the OS
     // event long before we mount, so the backend parks it and this drains it. ⚠️ Must stay

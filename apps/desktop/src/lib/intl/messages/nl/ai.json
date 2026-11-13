@@ -27,9 +27,13 @@
   "@ai.toast.readyTitle": {
     "sourceHash": "276c384"
   },
-  "ai.toast.readyDescription": "Maak een nieuwe map (F7) om door AI voorgestelde namen te zien.",
-  "@ai.toast.readyDescription": {
-    "sourceHash": "b3ae1b2"
+  "ai.toast.readyDescriptionWithKey": "Maak een nieuwe map (<key></key>) om door AI voorgestelde namen te zien.",
+  "@ai.toast.readyDescriptionWithKey": {
+    "sourceHash": "5285d4f"
+  },
+  "ai.toast.readyDescriptionWithoutKey": "Maak een nieuwe map om door AI voorgestelde namen te zien.",
+  "@ai.toast.readyDescriptionWithoutKey": {
+    "sourceHash": "2ec8316"
   },
   "ai.toast.gotIt": "Begrepen",
   "@ai.toast.gotIt": {
@@ -87,25 +91,25 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
-  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, als je chat of als het uit zichzelf een chat begint:",
+  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, als je chat of als Cmdr uit zichzelf een gesprek begint:",
   "@ai.cloudConsent.askCmdr.title": {
-    "sourceHash": "26e139c"
+    "sourceHash": "bd006c2"
   },
-  "ai.cloudConsent.askCmdr.item.messages": "Je berichten",
+  "ai.cloudConsent.askCmdr.item.messages": "Je berichten, inclusief elk wachtwoord dat je daar typt om een archief of back-up te ontgrendelen",
   "@ai.cloudConsent.askCmdr.item.messages": {
-    "sourceHash": "befc6e9"
+    "sourceHash": "66e656b"
   },
-  "ai.cloudConsent.askCmdr.item.names": "De namen en paden van bestanden en mappen die Cmdr bekijkt om je te antwoorden",
+  "ai.cloudConsent.askCmdr.item.names": "De namen en paden van bestanden en mappen die Cmdr bekijkt",
   "@ai.cloudConsent.askCmdr.item.names": {
-    "sourceHash": "ce3259d"
+    "sourceHash": "4d5ea2c"
   },
   "ai.cloudConsent.askCmdr.item.sizes": "Hun groottes en datums",
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Delen van bestanden die Cmdr opent om je te antwoorden: wat tekst, PDF-pagina''s, wat er in een archief zit, en de cameragegevens en locatie van een foto",
+  "ai.cloudConsent.askCmdr.item.contents": "Delen van bestanden die Cmdr opent: wat tekst, PDF-pagina''s, wat er in een archief zit, de cameragegevens en locatie van een foto, en tekst die Cmdr in foto''s heeft herkend",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "fcd0b73"
+    "sourceHash": "5e8355f"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "Wat je nu bekijkt: je huidige map, cursor, selectie en verbonden schijven",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -115,29 +119,53 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
+  "ai.cloudConsent.askCmdr.item.mediaFields": "Gegevens van foto''s en nummers als een naamwijziging ze gebruikt: opnamedatum, camera, titel, artiest, album en dergelijke",
+  "@ai.cloudConsent.askCmdr.item.mediaFields": {
+    "sourceHash": "e96157a"
+  },
+  "ai.cloudConsent.askCmdr.item.appState": "Waar Cmdr mee bezig is: lopende en eerdere bewerkingen, open dialoogvensters, favorieten, opgeslagen locaties, het indexeren van schijven, en welke mappen het belangrijkst zijn",
+  "@ai.cloudConsent.askCmdr.item.appState": {
+    "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.settings": "Je Cmdr-instellingen en sneltoetsen, inclusief mappen die je hebt gekozen voor het indexeren van afbeeldingen en het adres van je AI-service. Alles wat op een wachtwoord, sleutel of token lijkt, wordt afgeschermd, en je e-mailadres ook",
+  "@ai.cloudConsent.askCmdr.item.settings": {
+    "sourceHash": "c7c0657"
+  },
+  "ai.cloudConsent.askCmdr.item.logs": "De recente logregels van Cmdr, waarbij namen, paden, adressen en alles wat op een sleutel lijkt eerst door plaatshouders zijn vervangen. Een paar gewone details blijven staan, zoals bestandsextensies en veelvoorkomende mapnamen als ‘Documenten’",
+  "@ai.cloudConsent.askCmdr.item.logs": {
+    "sourceHash": "7aabf35"
+  },
   "ai.cloudConsent.askCmdr.item.memory": "De notities die Cmdr over je bijhoudt, bij elk bericht opnieuw meegestuurd",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr verstuurt nooit hele bestanden, foto''s of miniaturen. Als je iets over een bestand vraagt, kan het een beperkt deel ervan lezen: wat regels tekst, een paar pagina''s van een PDF met de titel en auteur erbij, de lijst met bestanden in een archief, of de cameragegevens van een foto, inclusief waar die gemaakt is. De fotozoekfunctie werkt net zo: de tekst die Cmdr in de gevonden foto''s heeft herkend en hun tags gaan naar je aanbieder zodat die ze kan vinden. Cmdr kan voorstellen om namen te wijzigen, bestanden te verplaatsen en op te ruimen, en er gebeurt niets met een bestand tot jij het goedkeurt.",
+  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr verstuurt nooit hele bestanden, foto''s of miniaturen. Als het meer over een bestand moet weten, kan het een beperkt deel ervan lezen: wat regels tekst, een paar pagina''s van een PDF met de titel en auteur erbij, de lijst met bestanden in een archief, of de cameragegevens van een foto, inclusief waar die gemaakt is. De fotozoekfunctie werkt net zo: de tekst die Cmdr in de gevonden foto''s heeft herkend en hun tags gaan naar je aanbieder zodat die ze kan vinden.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "5a378c1"
+    "sourceHash": "38dedbb"
+  },
+  "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Van sommige bestanden blijft de inhoud thuis, wat iemand ook vraagt: SSH-sleutels, inloggegevens voor cloudservices en tools, je sleutelhangers, browsergegevens, Mail, Berichten, Notities, de eigen gegevens van Cmdr, en elk bestand met een persoonlijke sleutel. Hun namen kunnen nog steeds bij je aanbieder terechtkomen.} windows {Van sommige bestanden blijft de inhoud thuis, wat iemand ook vraagt: SSH-sleutels, inloggegevens voor cloudservices en tools, Windows-referenties, browsergegevens, e-mailgegevens, de eigen gegevens van Cmdr, en elk bestand met een persoonlijke sleutel. Hun namen kunnen nog steeds bij je aanbieder terechtkomen.} other {Van sommige bestanden blijft de inhoud thuis, wat iemand ook vraagt: SSH-sleutels, inloggegevens voor cloudservices en tools, je sleutelhangers, browsergegevens, e-mailgegevens, de eigen gegevens van Cmdr, en elk bestand met een persoonlijke sleutel. Hun namen kunnen nog steeds bij je aanbieder terechtkomen.}}",
+  "@ai.cloudConsent.askCmdr.protectedContents": {
+    "sourceHash": "a533066"
+  },
+  "ai.cloudConsent.askCmdr.actions": "In een chat die jij begon, kan Ask Cmdr de app ook voor je bedienen: navigeren, selecteren, sorteren, tabbladen en dialoogvensters openen, en verbinding maken met een opgeslagen locatie. Kopiëren, verplaatsen, comprimeren, verwijderen, de naam wijzigen en een bewerking ongedaan maken openen elk een dialoogvenster of editor die jij bevestigt, en er gebeurt niets tot je dat doet. Een bestand openen, een instelling wijzigen (behalve hoe Cmdr eruitziet), stoppen, een schijf uitwerpen, een server verwijderen en het indexeren wijzigen: daarvoor vraagt het je eerst. Een map of bestand met een naam aanmaken en bestanden taggen gebeurt meteen, zonder vraag, en een tagwijziging kun je ongedaan maken. Naamwijzigingen en opruimacties die het als plan voorbereidt, wachten op je goedkeuring.",
+  "@ai.cloudConsent.askCmdr.actions": {
+    "sourceHash": "3a26068"
   },
   "ai.cloudConsent.askCmdr.memory": "Cmdr schrijft notities over je: hoe je dingen graag ordent, wat je eerder hebt afgewezen, alles wat je het vraagt te onthouden. Die notities gaan mee met elk bericht dat je stuurt, zolang ze bestaan, en ze kunnen tekst bevatten die Cmdr in je foto''s heeft herkend. Je kunt ze op elk moment lezen of wissen in de Ask Cmdr-instellingen.",
   "@ai.cloudConsent.askCmdr.memory": {
     "sourceHash": "496c78d"
   },
-  "ai.cloudConsent.askCmdr.proactive": "Cmdr houdt ook de mappen in de gaten die je gebruikt en begint een chat zodra het iets voor te stellen heeft, dus er kunnen berichten naar je aanbieder gaan zonder dat je er zelf om vraagt. Je zet dat uit in de Ask Cmdr-instellingen, onder ‘Uit zichzelf’.",
+  "ai.cloudConsent.askCmdr.proactive": "Cmdr houdt ook de mappen in de gaten die je gebruikt en begint een chat zodra het iets voor te stellen heeft, dus er kunnen berichten naar je aanbieder gaan zonder dat je er zelf om vraagt. In die chats kan het lezen wat hierboven staat, plannen voorbereiden en zijn notities schrijven, en meer niet. Je zet dat uit in de Ask Cmdr-instellingen, onder ‘Uit zichzelf’.",
   "@ai.cloudConsent.askCmdr.proactive": {
-    "sourceHash": "abfa80b"
+    "sourceHash": "95b18ac"
   },
-  "ai.cloudConsent.askCmdr.chatsStayLocal": "Je Ask Cmdr-chats blijven op je Mac, in een lokale database die je kunt openen en lezen.",
+  "ai.cloudConsent.askCmdr.chatsStayLocal": "{platform, select, macos {Je Ask Cmdr-chats blijven op je Mac, in een lokale database die je kunt openen en lezen.} windows {Je Ask Cmdr-chats blijven op je pc, in een lokale database die je kunt openen en lezen.} other {Je Ask Cmdr-chats blijven op je computer, in een lokale database die je kunt openen en lezen.}}",
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
-    "sourceHash": "283cdd7"
+    "sourceHash": "9557acc"
   },
-  "ai.cloudConsent.logsNote": "Als je logboekregistratie voor LLM-aanroepen aanzet in Geavanceerde instellingen, bewaart Cmdr ook elk verzoek en antwoord in een map op je Mac. Die logs blijven ook lokaal en worden nooit verstuurd.",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {Als je ‘Log AI-modelaanroepen’ aanzet in de geavanceerde instellingen, bewaart Cmdr ook elk verzoek en antwoord in een map op je Mac. Die aanroeplogs blijven lokaal en worden nooit verstuurd.} windows {Als je ‘Log AI-modelaanroepen’ aanzet in de geavanceerde instellingen, bewaart Cmdr ook elk verzoek en antwoord in een map op je pc. Die aanroeplogs blijven lokaal en worden nooit verstuurd.} other {Als je ‘Log AI-modelaanroepen’ aanzet in de geavanceerde instellingen, bewaart Cmdr ook elk verzoek en antwoord in een map op je computer. Die aanroeplogs blijven lokaal en worden nooit verstuurd.}}",
   "@ai.cloudConsent.logsNote": {
-    "sourceHash": "7e211fc"
+    "sourceHash": "e34c082"
   },
   "ai.cloudConsent.turnOffAnyTime": "Zet dit op elk moment uit en Cmdr stopt meteen met versturen. Je service, sleutel en chats blijven zoals ze zijn.",
   "@ai.cloudConsent.turnOffAnyTime": {
@@ -199,9 +227,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Je model heeft hier mogelijk een hogere limiet voor nodig. Probeer een sneller model zoals gpt-4.1-mini bij Instellingen > AI.",
+  "ai.translateError.emptyResponse.body": "Je model heeft misschien zijn tokenlimiet opgebruikt voordat het antwoordde. Probeer een sneller model zoals gpt-4.1-mini bij Instellingen > AI.",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "f1704cc"
+    "sourceHash": "d74db0d"
   },
   "ai.translateError.serverError.title": "Je AI-aanbieder liep tegen een probleem aan",
   "@ai.translateError.serverError.title": {
@@ -323,9 +351,9 @@
   "@ai.cloud.genericError": {
     "sourceHash": "ab827e3"
   },
-  "ai.cloud.timedOut": "De server reageerde niet op tijd. Probeer het zo meteen opnieuw.",
+  "ai.cloud.timedOut": "De service reageerde niet op tijd. Probeer het zo meteen opnieuw.",
   "@ai.cloud.timedOut": {
-    "sourceHash": "d6888fb"
+    "sourceHash": "fd562b8"
   },
   "ai.cloud.invalidEndpoint": "Dat adres lijkt niet te kloppen. Gebruik een volledig webadres dat begint met https://.",
   "@ai.cloud.invalidEndpoint": {
@@ -507,37 +535,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.keychainTitle": "{op, select, save {Je API-sleutel kon niet worden bewaard: de macOS-sleutelhanger weigerde toegang} other {Je bewaarde API-sleutel kon niet worden gelezen: de macOS-sleutelhanger weigerde toegang}}",
-  "@ai.secretError.keychainTitle": {
-    "sourceHash": "2b2ef89"
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Je API-sleutel kon niet worden bewaard: de macOS-sleutelhanger weigerde toegang} other {Je bewaarde API-sleutel kon niet worden gelezen: de macOS-sleutelhanger weigerde toegang}}} windows {{op, select, save {Je API-sleutel kon niet worden bewaard: Referentiebeheer weigerde toegang} other {Je bewaarde API-sleutel kon niet worden gelezen: Referentiebeheer weigerde toegang}}} other {{op, select, save {Je API-sleutel kon niet worden bewaard: de sleutelhanger van je systeem weigerde toegang} other {Je bewaarde API-sleutel kon niet worden gelezen: de sleutelhanger van je systeem weigerde toegang}}}}",
+  "@ai.secretError.title": {
+    "sourceHash": "25b34c4"
   },
-  "ai.secretError.keychainBody": "{op, select, save {Open Sleutelhangertoegang en controleer het onderdeel ‘Cmdr’, of verwijder het en bewaar opnieuw.} other {Open Sleutelhangertoegang, zoek het onderdeel ‘Cmdr’, verleen toegang, of verwijder het en voer je sleutel opnieuw in.}}",
-  "@ai.secretError.keychainBody": {
-    "sourceHash": "8f1380e"
-  },
-  "ai.secretError.keyringTitle": "{op, select, save {Je API-sleutel kon niet worden bewaard: de sleutelhanger van je systeem weigerde toegang} other {Je bewaarde API-sleutel kon niet worden gelezen: de sleutelhanger van je systeem weigerde toegang}}",
-  "@ai.secretError.keyringTitle": {
-    "sourceHash": "60f5401"
-  },
-  "ai.secretError.keyringBody": "Ontgrendel je sleutelhanger (de app Wachtwoorden / Sleutelhangers) en probeer het opnieuw.",
-  "@ai.secretError.keyringBody": {
-    "sourceHash": "023bde3"
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Open Sleutelhangertoegang en controleer het onderdeel ‘Cmdr’, of verwijder het en bewaar opnieuw.} other {Open Sleutelhangertoegang, zoek het onderdeel ‘Cmdr’, verleen toegang, of verwijder het en voer je sleutel opnieuw in.}}} windows {{op, select, save {Open Referentiebeheer en controleer de referentie ‘Cmdr’ onder Windows-referenties, of verwijder die en bewaar opnieuw.} other {Open Referentiebeheer, zoek de referentie ‘Cmdr’ onder Windows-referenties, of verwijder die en voer je sleutel opnieuw in.}}} other {Ontgrendel je sleutelhanger (de app Wachtwoorden / Sleutelhangers) en probeer het opnieuw.}}",
+  "@ai.secretError.body": {
+    "sourceHash": "d65c5e3"
   },
   "ai.secretError.genericTitle": "{op, select, save {Je API-sleutel kon niet worden bewaard.} other {Je bewaarde API-sleutel kon niet worden gelezen.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "Controleer of de sleutelhanger van je systeem beschikbaar is en probeer het opnieuw. Blijft het gebeuren, herstart dan de app.",
+  "ai.secretError.genericBody": "{platform, select, macos {Controleer of de sleutelhanger van je systeem beschikbaar is en probeer het opnieuw. Blijft het gebeuren, herstart dan de app.} windows {Controleer of Referentiebeheer beschikbaar is en probeer het opnieuw. Blijft het gebeuren, herstart dan Cmdr.} other {Controleer of de sleutelhanger van je systeem beschikbaar is en probeer het opnieuw. Blijft het gebeuren, herstart dan de app.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "2ee417d"
+    "sourceHash": "9fc0702"
   },
   "ai.secretError.removeTitle": "Je bewaarde API-sleutel kon niet worden verwijderd.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeKeychainBody": "Open Sleutelhangertoegang, zoek het onderdeel ‘Cmdr’ en verwijder het daar.",
-  "@ai.secretError.removeKeychainBody": {
-    "sourceHash": "4e3abe7"
+  "ai.secretError.removeBody": "{platform, select, macos {Open Sleutelhangertoegang, zoek het onderdeel ‘Cmdr’ en verwijder het daar.} windows {Open Referentiebeheer, zoek de referentie ‘Cmdr’ onder Windows-referenties en verwijder die daar.} other {Ontgrendel je sleutelhanger (de app Wachtwoorden / Sleutelhangers) en probeer het opnieuw.}}",
+  "@ai.secretError.removeBody": {
+    "sourceHash": "3a85511"
   },
   "ai.managed.aiOff": "Je organisatie heeft AI in Cmdr uitgezet.",
   "@ai.managed.aiOff": {
@@ -551,9 +571,9 @@
   "@ai.managed.hostNotAllowed": {
     "sourceHash": "845a19f"
   },
-  "ai.managed.localOnlyUnsupported": "Je organisatie staat alleen lokale AI toe, en deze Mac kan die niet draaien.",
+  "ai.managed.localOnlyUnsupported": "{platform, select, macos {Je organisatie staat alleen lokale AI toe, en deze Mac kan die niet draaien.} windows {Je organisatie staat alleen lokale AI toe, en deze pc kan die niet draaien.} other {Je organisatie staat alleen lokale AI toe, en deze computer kan die niet draaien.}}",
   "@ai.managed.localOnlyUnsupported": {
-    "sourceHash": "b760ca4"
+    "sourceHash": "b468f8f"
   },
   "ai.managed.serviceNotAllowed": "niet toegestaan door je organisatie",
   "@ai.managed.serviceNotAllowed": {

@@ -40,6 +40,19 @@
   "@shortcuts.scope.multiRename": {
     "sourceHash": "5ceb1a2"
   },
+  "shortcuts.scope.operationLog": "Vorgangsprotokoll",
+  "@shortcuts.scope.operationLog": {
+    "sourceHash": "2c97965"
+  },
+  "shortcuts.scope.askCmdr": "Ask Cmdr",
+  "@shortcuts.scope.askCmdr": {
+    "sourceHash": "aafb1ce",
+    "sameAsSourceJustification": "Produktname; bleibt in jeder Sprache unverändert (do-not-translate), hier als Gruppentitel der Kurzbefehle für das Ask-Cmdr-Panel."
+  },
+  "shortcuts.scope.searchDialog": "Suche und Dateien auswählen",
+  "@shortcuts.scope.searchDialog": {
+    "sourceHash": "eec03a0"
+  },
   "shortcuts.scope.favoritesMenu": "Favoritenmenü",
   "@shortcuts.scope.favoritesMenu": {
     "sourceHash": "7e9f06e"
@@ -88,9 +101,29 @@
   "@shortcuts.conflict.fixedKey": {
     "sourceHash": "42c3c0e"
   },
-  "shortcuts.conflict.systemShortcut": "{combo} wird meist von macOS belegt ({label}) und erreicht Cmdr daher womöglich nie. Du kannst sie in Systemeinstellungen > Tastatur freigeben.",
+  "shortcuts.conflict.bareKey": "Tut mir leid, wenn du {combo} in der Dateiliste tippst, filterst du oder springst zu einer Datei, daher kann das hier kein Kurzbefehl sein. Füge am besten eine Sondertaste hinzu.",
+  "@shortcuts.conflict.bareKey": {
+    "sourceHash": "6c50fbe"
+  },
+  "shortcuts.conflict.shiftLetter": "Tut mir leid, mit {combo} tippst du einen Großbuchstaben, daher kann das kein Kurzbefehl sein. Füge am besten noch eine Sondertaste hinzu.",
+  "@shortcuts.conflict.shiftLetter": {
+    "sourceHash": "15f52bd"
+  },
+  "shortcuts.conflict.systemShortcut": "{combo} wird meist von macOS belegt ({label}) und erreicht Cmdr daher womöglich nie. Du kannst den Kurzbefehl in Systemeinstellungen > Tastatur freigeben.",
   "@shortcuts.conflict.systemShortcut": {
-    "sourceHash": "9ef197f"
+    "sourceHash": "bdcd845"
+  },
+  "shortcuts.conflict.takenByWindows": "{combo} wird meist von Windows belegt ({label}), daher erreicht der Kurzbefehl Cmdr womöglich nie.",
+  "@shortcuts.conflict.takenByWindows": {
+    "sourceHash": "ced2a90"
+  },
+  "shortcuts.conflict.takenByLinuxDesktops": "Unter {desktops} belegt die Arbeitsumgebung {combo} meist selbst, daher erreicht der Kurzbefehl Cmdr womöglich nie. Du kannst ihn in den Tastatureinstellungen deiner Arbeitsumgebung freigeben.",
+  "@shortcuts.conflict.takenByLinuxDesktops": {
+    "sourceHash": "610146a"
+  },
+  "shortcuts.conflict.opensMenuBarMenu": "{combo} öffnet das Menü „{menu}“ in der Menüleiste von Cmdr, daher erreicht der Kurzbefehl diesen Befehl nur, wenn ein Dialog geöffnet ist.",
+  "@shortcuts.conflict.opensMenuBarMenu": {
+    "sourceHash": "f4b330a"
   },
   "shortcuts.system.spotlight": "Spotlight",
   "@shortcuts.system.spotlight": {
@@ -146,6 +179,38 @@
   "shortcuts.system.forceQuit": "Sofort beenden",
   "@shortcuts.system.forceQuit": {
     "sourceHash": "6f38ccf"
+  },
+  "shortcuts.system.switchingApps": "das Wechseln zwischen Apps",
+  "@shortcuts.system.switchingApps": {
+    "sourceHash": "0113527"
+  },
+  "shortcuts.system.cyclingWindows": "das Durchschalten der Fenster",
+  "@shortcuts.system.cyclingWindows": {
+    "sourceHash": "a2a7a18"
+  },
+  "shortcuts.system.windowMenu": "das Fenstermenü",
+  "@shortcuts.system.windowMenu": {
+    "sourceHash": "50afaf9"
+  },
+  "shortcuts.system.closingWindow": "das Schließen des Fensters",
+  "@shortcuts.system.closingWindow": {
+    "sourceHash": "82fe00f"
+  },
+  "shortcuts.system.startMenu": "das Startmenü",
+  "@shortcuts.system.startMenu": {
+    "sourceHash": "b05bc4f"
+  },
+  "shortcuts.system.taskManager": "Task-Manager",
+  "@shortcuts.system.taskManager": {
+    "sourceHash": "58d65c2"
+  },
+  "shortcuts.system.securityScreen": "der Sicherheitsbildschirm",
+  "@shortcuts.system.securityScreen": {
+    "sourceHash": "5fdc327"
+  },
+  "shortcuts.system.inputMethodToggle": "das Ein- und Ausschalten einer Eingabemethode",
+  "@shortcuts.system.inputMethodToggle": {
+    "sourceHash": "fe0b8a0"
   },
   "shortcuts.section.title": "Tastaturkurzbefehle",
   "@shortcuts.section.title": {
@@ -243,6 +308,18 @@
   "shortcuts.section.resetAll": "Alle auf Standard zurücksetzen",
   "@shortcuts.section.resetAll": {
     "sourceHash": "a04d9be"
+  },
+  "shortcuts.section.resetAllConfirm": "Alle Tastaturkurzbefehle auf Standard zurücksetzen?",
+  "@shortcuts.section.resetAllConfirm": {
+    "sourceHash": "3fc5074"
+  },
+  "shortcuts.section.resetAllConfirmTitle": "Tastaturkurzbefehle zurücksetzen",
+  "@shortcuts.section.resetAllConfirmTitle": {
+    "sourceHash": "5dac863"
+  },
+  "shortcuts.section.resetAllConfirmButton": "Zurücksetzen",
+  "@shortcuts.section.resetAllConfirmButton": {
+    "sourceHash": "daee760"
   },
   "shortcuts.window.title": "Tastaturkurzbefehle",
   "@shortcuts.window.title": {

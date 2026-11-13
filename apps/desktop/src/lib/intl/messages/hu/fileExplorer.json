@@ -55,6 +55,11 @@
   "@fileExplorer.pane.locationEmpty": {
     "sourceHash": "4c4231e"
   },
+  "fileExplorer.pane.locationHiddenItems": "{location}. {emptyState}",
+  "@fileExplorer.pane.locationHiddenItems": {
+    "sourceHash": "c357dc8",
+    "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Nincs kijelölés} one {{countText} kijelölve} other {{countText} kijelölve}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -83,9 +88,9 @@
   "@fileExplorer.restrictedFolder.label": {
     "sourceHash": "bbcf72f"
   },
-  "fileExplorer.archivedFile.label": "Archivált",
+  "fileExplorer.archivedFile.label": "Offline tárolásban",
   "@fileExplorer.archivedFile.label": {
-    "sourceHash": "bdb8650"
+    "sourceHash": "78bf854"
   },
   "fileExplorer.archivedFile.tooltip": "Archiválva, offline tárolásban. Állítsd vissza a tárhelyszolgáltatód konzolján, mielőtt megnyitod vagy átmásolod.",
   "@fileExplorer.archivedFile.tooltip": {
@@ -140,9 +145,13 @@
   "@fileExplorer.pane.directConnectionUnreachableToast": {
     "sourceHash": "4a5ca66"
   },
-  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "Valami ezen a Macen megakadályozza, hogy a Cmdr közvetlenül kapcsolódjon ehhez: {server}, ezért ez a megosztás a rendszerkapcsolaton marad. Próbáld ki- és bekapcsolni a Cmdrt itt: {localNetwork}, vagy nézd meg a tűzfal-alkalmazásodat.",
+  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "{platform, select, macos {Valami ezen a Macen megakadályozza, hogy a Cmdr közvetlenül kapcsolódjon ehhez: {server}, ezért ez a megosztás a rendszerkapcsolaton marad. Próbáld ki- és bekapcsolni a Cmdrt itt: {localNetwork}, vagy nézd meg a tűzfal-alkalmazásodat.} windows {Valami ezen a gépen megakadályozza, hogy a Cmdr közvetlenül kapcsolódjon ehhez: {server}, ezért ez a megosztás a rendszerkapcsolaton marad. Nézd meg a tűzfalbeállításaidat.} other {Valami ezen a számítógépen megakadályozza, hogy a Cmdr közvetlenül kapcsolódjon ehhez: {server}, ezért ez a megosztás a rendszerkapcsolaton marad. Nézd meg a tűzfalbeállításaidat.}}",
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
-    "sourceHash": "74f758e"
+    "sourceHash": "48523c1"
+  },
+  "fileExplorer.pane.directConnectionBlockedAfterUpdateToast": "A Cmdr frissült, és a macOS ilyenkor néha továbbra is blokkolja a Cmdr közvetlen kapcsolatát ezzel: {server}. A javításhoz kapcsold ki, majd vissza a Cmdrt itt: {localNetwork}. Addig ez a megosztás a lassabb rendszerkapcsolaton marad.",
+  "@fileExplorer.pane.directConnectionBlockedAfterUpdateToast": {
+    "sourceHash": "c0dba06"
   },
   "fileExplorer.pane.openLocalNetworkSettings": "Beállítások megnyitása: {localNetwork}",
   "@fileExplorer.pane.openLocalNetworkSettings": {
@@ -176,9 +185,9 @@
   "@fileExplorer.pane.directConnectionNotNetworkShareToast": {
     "sourceHash": "f634743"
   },
-  "fileExplorer.pane.trashUnconfirmedToast": "Nem sikerült megerősíteni, hogy a fájl a Kukába került. Lehet, hogy a kötet lassú, de a fájl így is áthelyeződhetett. A biztonság kedvéért nézd meg a Kukát.",
+  "fileExplorer.pane.trashUnconfirmedToast": "{platform, select, windows {Nem sikerült megerősíteni, hogy a fájl a Lomtárba került. Lehet, hogy a kötet lassú, de a fájl így is áthelyeződhetett. A biztonság kedvéért nézd meg a Lomtárat.} other {Nem sikerült megerősíteni, hogy a fájl a Kukába került. Lehet, hogy a kötet lassú, de a fájl így is áthelyeződhetett. A biztonság kedvéért nézd meg a Kukát.}}",
   "@fileExplorer.pane.trashUnconfirmedToast": {
-    "sourceHash": "6764112"
+    "sourceHash": "46967f6"
   },
   "fileExplorer.pane.refreshStillRunningToast": "Még olvassuk ezt a mappát. A lista frissül, amint megérkezik.",
   "@fileExplorer.pane.refreshStillRunningToast": {
@@ -212,9 +221,17 @@
   "@fileExplorer.pane.ejectFailedToast": {
     "sourceHash": "f4072a7"
   },
+  "fileExplorer.pane.detachShareFailedToast": "{platform, select, macos {Nem sikerült kiadni: {volumeName}: {message}} windows {Nem sikerült leválasztani: {volumeName}: {message}} other {Nem sikerült leválasztani: {volumeName}: {message}}}",
+  "@fileExplorer.pane.detachShareFailedToast": {
+    "sourceHash": "2e00aff"
+  },
   "fileExplorer.errorPane.tryAgain": "Próbáld újra",
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
+  },
+  "fileExplorer.errorPane.openSmbEncryptionSetting": "SMB-beállítások megnyitása",
+  "@fileExplorer.errorPane.openSmbEncryptionSetting": {
+    "sourceHash": "f428144"
   },
   "fileExplorer.errorPane.openSystemSettings": "{systemSettings} megnyitása",
   "@fileExplorer.errorPane.openSystemSettings": {
@@ -224,9 +241,9 @@
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
   },
-  "fileExplorer.errorPane.goHome": "Ugrás a saját mappára",
+  "fileExplorer.errorPane.goHome": "{platform, select, windows {Ugrás a felhasználói mappára} other {Ugrás a saját mappára}}",
   "@fileExplorer.errorPane.goHome": {
-    "sourceHash": "74b2a8b"
+    "sourceHash": "0ae4c72"
   },
   "fileExplorer.errorPane.technicalDetails": "Technikai részletek",
   "@fileExplorer.errorPane.technicalDetails": {
@@ -304,6 +321,18 @@
   "@fileExplorer.openingToast.withApp": {
     "sourceHash": "68aaf91"
   },
+  "fileExplorer.open.notOnThisMac": "{platform, select, macos {A Cmdr ezt a fájlt még nem tudja másik appban megnyitni, mert nem szokásos fájl a Macen. Megtekintéshez nyomd meg ezt a billentyűt: {viewKey}.} windows {A Cmdr ezt a fájlt még nem tudja másik appban megnyitni, mert nem szokásos fájl a gépen. Megtekintéshez nyomd meg ezt a billentyűt: {viewKey}.} other {A Cmdr ezt a fájlt még nem tudja másik appban megnyitni, mert nem szokásos fájl a számítógépen. Megtekintéshez nyomd meg ezt a billentyűt: {viewKey}.}}",
+  "@fileExplorer.open.notOnThisMac": {
+    "sourceHash": "f927dac"
+  },
+  "fileExplorer.open.notOnThisMacWithoutKey": "{platform, select, macos {A Cmdr ezt a fájlt még nem tudja másik appban megnyitni, mert nem szokásos fájl a Macen. Tekintsd meg inkább a Megtekintés paranccsal.} windows {A Cmdr ezt a fájlt még nem tudja másik appban megnyitni, mert nem szokásos fájl a gépen. Tekintsd meg inkább a Megtekintés paranccsal.} other {A Cmdr ezt a fájlt még nem tudja másik appban megnyitni, mert nem szokásos fájl a számítógépen. Tekintsd meg inkább a Megtekintés paranccsal.}}",
+  "@fileExplorer.open.notOnThisMacWithoutKey": {
+    "sourceHash": "b281a7e"
+  },
+  "fileExplorer.open.didNotOpen": "{platform, select, macos {„{fileName}” nem nyílt meg. A macOS nem találta meg a fájlt, vagy nincs olyan app, amely megnyitná.} windows {„{fileName}” nem nyílt meg. A Windows nem találta meg a fájlt, vagy nincs beállítva app a megnyitásához.} other {„{fileName}” nem nyílt meg. Lehet, hogy a fájl már nincs meg, vagy nincs olyan app, amely megnyitná.}}",
+  "@fileExplorer.open.didNotOpen": {
+    "sourceHash": "5df1868"
+  },
   "fileExplorer.openingToast.noApp": "{fileName} megnyitása…",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -312,9 +341,9 @@
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "A funkcióbillentyű-sáv mostantól el van rejtve. Bármikor újra bekapcsolhatod itt: <settingsLink>Beállítások</settingsLink>.",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {A funkcióbillentyű-sáv mostantól el van rejtve. Bármikor újra bekapcsolhatod itt: <settingsLink>Beállítások</settingsLink>.} other {A funkcióbillentyű-sáv mostantól el van rejtve. Bármikor újra bekapcsolhatod itt: <settingsLink>Beállítások</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
-    "sourceHash": "f961d3b"
+    "sourceHash": "cb00b6d"
   },
   "fileExplorer.typeToJump.prefix": "Ugrás: ",
   "@fileExplorer.typeToJump.prefix": {
@@ -352,13 +381,13 @@
   "@fileExplorer.network.signIn": {
     "sourceHash": "bfd402b"
   },
-  "fileExplorer.network.osMountFallback.message": "Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>. Csatlakozva vagy, de csak a macOS natív SMB-hálózati kapcsolatán keresztül, ami a legtöbb esetben négyszer (néha százszor is) lassabb a Cmdr közvetlen kapcsolatánál. Az újrapróbálkozáshoz kattints az alábbi gombra.",
+  "fileExplorer.network.osMountFallback.message": "{platform, select, macos {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>. Csatlakozva vagy, de csak a macOS natív SMB-hálózati kapcsolatán keresztül, ami a legtöbb esetben négyszer (néha százszor is) lassabb a Cmdr közvetlen kapcsolatánál. Az újrapróbálkozáshoz kattints az alábbi gombra.} windows {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>. Csatlakozva vagy, de csak a Windows saját SMB-kapcsolatán keresztül, ami gyakran lassabb a Cmdr közvetlen kapcsolatánál. Az újrapróbálkozáshoz válaszd az alábbi gombot.} other {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>. Csatlakozva vagy, de csak a rendszered SMB-kapcsolatán (GVFS) keresztül, ami gyakran sokkal lassabb a Cmdr közvetlen kapcsolatánál. Az újrapróbálkozáshoz kattints az alábbi gombra.}}",
   "@fileExplorer.network.osMountFallback.message": {
-    "sourceHash": "cb53372"
+    "sourceHash": "1279133"
   },
-  "fileExplorer.network.osMountFallback.shareNotOnServer": "Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>. A szerver szerint ugyanis nincs ilyen nevű megosztás. Továbbra is csatlakozva vagy, de csak a macOS natív SMB-hálózati kapcsolatán keresztül, ami sokkal lassabb. Ez magától nem fog megoldódni: lehet, hogy a megosztást átnevezték vagy eltávolították a szerveren, úgyhogy érdemes ott körülnézni.",
+  "fileExplorer.network.osMountFallback.shareNotOnServer": "{platform, select, macos {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>. A szerver szerint ugyanis nincs ilyen nevű megosztás. Továbbra is csatlakozva vagy, de csak a macOS natív SMB-hálózati kapcsolatán keresztül, ami sokkal lassabb. Ez magától nem fog megoldódni: lehet, hogy a megosztást átnevezték vagy eltávolították a szerveren, úgyhogy érdemes ott körülnézni.} windows {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>. A szerver szerint ugyanis nincs ilyen nevű megosztás. Továbbra is csatlakozva vagy, de csak a Windows saját SMB-kapcsolatán keresztül, ami sokkal lassabb. Ez magától nem fog megoldódni: lehet, hogy a megosztást átnevezték vagy eltávolították a szerveren, úgyhogy érdemes ott körülnézni.} other {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>. A szerver szerint ugyanis nincs ilyen nevű megosztás. Továbbra is csatlakozva vagy, de csak a rendszered SMB-kapcsolatán keresztül, ami sokkal lassabb. Ez magától nem fog megoldódni: lehet, hogy a megosztást átnevezték vagy eltávolították a szerveren, úgyhogy érdemes ott körülnézni.}}",
   "@fileExplorer.network.osMountFallback.shareNotOnServer": {
-    "sourceHash": "3ae984e"
+    "sourceHash": "aef7f41"
   },
   "fileExplorer.network.osMountFallback.retry": "Próbálkozás közvetlen kapcsolattal",
   "@fileExplorer.network.osMountFallback.retry": {
@@ -376,9 +405,9 @@
   "@fileExplorer.network.browser.refresh": {
     "sourceHash": "0e91610"
   },
-  "fileExplorer.network.browser.refreshHint": "A frissítéshez nyomd meg ezt: <key></key>, vagy kattints ide",
+  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {A frissítéshez nyomd meg ezt: <key></key>, vagy válaszd ezt a sort} other {A frissítéshez nyomd meg ezt: <key></key>, vagy kattints ide}}",
   "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "7f65c7d"
+    "sourceHash": "3e17581"
   },
   "fileExplorer.network.browser.status.resolving": "Feloldás…",
   "@fileExplorer.network.browser.status.resolving": {
@@ -460,9 +489,9 @@
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
   },
-  "fileExplorer.network.browser.removeHostConfirm": "Elfelejted ezt a gépet: {hostName}? A Cmdr leveszi a listáról a hozzá mentett megosztásokkal együtt. Semmit nem csatol le.",
+  "fileExplorer.network.browser.removeHostConfirm": "{platform, select, windows {Elfelejted ezt a gépet: {hostName}? A Cmdr leveszi a listáról a hozzá mentett megosztásokkal együtt. Semmit nem választ le.} other {Elfelejted ezt a gépet: {hostName}? A Cmdr leveszi a listáról a hozzá mentett megosztásokkal együtt. Semmit nem csatol le.}}",
   "@fileExplorer.network.browser.removeHostConfirm": {
-    "sourceHash": "25262e0"
+    "sourceHash": "274c4b9"
   },
   "fileExplorer.network.browser.hostRemoved": "Elfelejtve: {hostName}",
   "@fileExplorer.network.browser.hostRemoved": {
@@ -492,9 +521,9 @@
   "@fileExplorer.network.browser.disconnectFailed": {
     "sourceHash": "e394098"
   },
-  "fileExplorer.network.share.credentialsStoredLocally": "A hitelesítő adatok helyben tárolódnak (nem található rendszerszintű kulcstartó)",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {A hitelesítő adatok helyben tárolódnak (a Hitelesítőadat-kezelő nem érhető el)} other {A hitelesítő adatok helyben tárolódnak (nem található rendszerszintű kulcstartó)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
-    "sourceHash": "18dd24e"
+    "sourceHash": "e14f91d"
   },
   "fileExplorer.network.share.notFound": "Nem található „{shareName}” nevű megosztás itt: {hostName}",
   "@fileExplorer.network.share.notFound": {
@@ -528,9 +557,9 @@
   "@fileExplorer.network.share.backArrow": {
     "sourceHash": "76900f1"
   },
-  "fileExplorer.network.share.forgetPasswordTooltip": "Mentett jelszó eltávolítása a kulcskarikából",
+  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Mentett jelszó eltávolítása a kulcskarikából} windows {Mentett jelszó eltávolítása a Hitelesítőadat-kezelőből} other {Mentett jelszó eltávolítása a kulcstartódból}}",
   "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "f067186"
+    "sourceHash": "4ae6a02"
   },
   "fileExplorer.network.share.useGuest": "Böngészés vendégként",
   "@fileExplorer.network.share.useGuest": {
@@ -568,9 +597,9 @@
   "@fileExplorer.network.reconnect.willTryMore": {
     "sourceHash": "a7d887a"
   },
-  "fileExplorer.networkMount.mountingSlow": "A Cmdr még mindig vár, hogy a macOS csatlakozzon. Bármikor megszakíthatod.",
+  "fileExplorer.networkMount.mountingSlow": "{platform, select, macos {A Cmdr még mindig vár, hogy a macOS csatlakozzon. Bármikor megszakíthatod.} windows {A Cmdr még mindig vár, hogy a Windows csatlakozzon. Bármikor megszakíthatod.} other {Még mindig tart a csatlakozás a megosztáshoz. Bármikor megszakíthatod.}}",
   "@fileExplorer.networkMount.mountingSlow": {
-    "sourceHash": "e8e9040"
+    "sourceHash": "8267138"
   },
   "fileExplorer.networkMount.mountFailedTitle": "Nem sikerült csatolni a megosztást",
   "@fileExplorer.networkMount.mountFailedTitle": {
@@ -616,9 +645,9 @@
   "@fileExplorer.unreachable.disconnect": {
     "sourceHash": "acfc5be"
   },
-  "fileExplorer.unreachable.openHome": "Saját mappa megnyitása",
+  "fileExplorer.unreachable.openHome": "{platform, select, windows {Felhasználói mappa megnyitása} other {Saját mappa megnyitása}}",
   "@fileExplorer.unreachable.openHome": {
-    "sourceHash": "a178b4d"
+    "sourceHash": "c5f1d02"
   },
   "fileExplorer.listingStalled.title": "A Cmdr még mindig vár erre a mappára",
   "@fileExplorer.listingStalled.title": {
@@ -688,29 +717,57 @@
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
   },
+  "fileExplorer.clipboard.copyFromDeviceWithoutKey": "A vágólap nem tud fájlokat átvinni erről az eszközről. Másold át őket inkább a Másolás paranccsal.",
+  "@fileExplorer.clipboard.copyFromDeviceWithoutKey": {
+    "sourceHash": "ec9f6a4"
+  },
   "fileExplorer.clipboard.moveFromDevice": "A vágólap nem tud fájlokat átvinni erről az eszközről. Helyezd át őket ezzel: {moveKey}.",
   "@fileExplorer.clipboard.moveFromDevice": {
     "sourceHash": "e7da049"
+  },
+  "fileExplorer.clipboard.moveFromDeviceWithoutKey": "A vágólap nem tud fájlokat átvinni erről az eszközről. Helyezd át őket inkább az Áthelyezés paranccsal.",
+  "@fileExplorer.clipboard.moveFromDeviceWithoutKey": {
+    "sourceHash": "3e1a8d6"
   },
   "fileExplorer.clipboard.copyFromServer": "A vágólap nem tud fájlokat átvinni erről a szerverről. Másold át őket ezzel: {copyKey}.",
   "@fileExplorer.clipboard.copyFromServer": {
     "sourceHash": "12cb39f"
   },
+  "fileExplorer.clipboard.copyFromServerWithoutKey": "A vágólap nem tud fájlokat átvinni erről a szerverről. Másold át őket inkább a Másolás paranccsal.",
+  "@fileExplorer.clipboard.copyFromServerWithoutKey": {
+    "sourceHash": "a0b8b71"
+  },
   "fileExplorer.clipboard.moveFromServer": "A vágólap nem tud fájlokat átvinni erről a szerverről. Helyezd át őket ezzel: {moveKey}.",
   "@fileExplorer.clipboard.moveFromServer": {
     "sourceHash": "4ae83d7"
+  },
+  "fileExplorer.clipboard.moveFromServerWithoutKey": "A vágólap nem tud fájlokat átvinni erről a szerverről. Helyezd át őket inkább az Áthelyezés paranccsal.",
+  "@fileExplorer.clipboard.moveFromServerWithoutKey": {
+    "sourceHash": "958bc4b"
   },
   "fileExplorer.clipboard.copyFromUnknown": "Ezek a fájlok nem kerülhetnek a vágólapra. Másold át őket ezzel: {copyKey}.",
   "@fileExplorer.clipboard.copyFromUnknown": {
     "sourceHash": "7aaabdb"
   },
+  "fileExplorer.clipboard.copyFromUnknownWithoutKey": "Ezek a fájlok nem kerülhetnek a vágólapra. Másold át őket inkább a Másolás paranccsal.",
+  "@fileExplorer.clipboard.copyFromUnknownWithoutKey": {
+    "sourceHash": "eef58a6"
+  },
   "fileExplorer.clipboard.moveFromUnknown": "Ezek a fájlok nem kerülhetnek a vágólapra. Helyezd át őket ezzel: {moveKey}.",
   "@fileExplorer.clipboard.moveFromUnknown": {
     "sourceHash": "7fed360"
   },
-  "fileExplorer.edit.notOnThisMac": "A Cmdr ezt a fájlt még nem tudja megnyitni szerkesztésre, mert nem szokásos fájl a Macen. Az F3 billentyűvel megtekintheted.",
-  "@fileExplorer.edit.notOnThisMac": {
-    "sourceHash": "710100c"
+  "fileExplorer.clipboard.moveFromUnknownWithoutKey": "Ezek a fájlok nem kerülhetnek a vágólapra. Helyezd át őket inkább az Áthelyezés paranccsal.",
+  "@fileExplorer.clipboard.moveFromUnknownWithoutKey": {
+    "sourceHash": "9148b09"
+  },
+  "fileExplorer.edit.notOnThisMacWithKey": "{platform, select, macos {A Cmdr ezt a fájlt még nem tudja megnyitni szerkesztésre, mert nem szokásos fájl a Macen. Megtekintéshez nyomd meg ezt a billentyűt: {viewKey}.} windows {A Cmdr ezt a fájlt még nem tudja megnyitni szerkesztésre, mert nem szokásos fájl a gépen. Megtekintéshez nyomd meg ezt a billentyűt: {viewKey}.} other {A Cmdr ezt a fájlt még nem tudja megnyitni szerkesztésre, mert nem szokásos fájl a számítógépen. Megtekintéshez nyomd meg ezt a billentyűt: {viewKey}.}}",
+  "@fileExplorer.edit.notOnThisMacWithKey": {
+    "sourceHash": "6bc5d46"
+  },
+  "fileExplorer.edit.notOnThisMacWithoutKey": "{platform, select, macos {A Cmdr ezt a fájlt még nem tudja megnyitni szerkesztésre, mert nem szokásos fájl a Macen. Tekintsd meg inkább a Megtekintés paranccsal.} windows {A Cmdr ezt a fájlt még nem tudja megnyitni szerkesztésre, mert nem szokásos fájl a gépen. Tekintsd meg inkább a Megtekintés paranccsal.} other {A Cmdr ezt a fájlt még nem tudja megnyitni szerkesztésre, mert nem szokásos fájl a számítógépen. Tekintsd meg inkább a Megtekintés paranccsal.}}",
+  "@fileExplorer.edit.notOnThisMacWithoutKey": {
+    "sourceHash": "4572115"
   },
   "fileExplorer.edit.hint": "A fájl ebben nyílt meg: {app}. Legközelebb másik szerkesztőt szeretnél? Válaszd ki a Beállításokban.",
   "@fileExplorer.edit.hint": {
@@ -748,13 +805,25 @@
   "@fileExplorer.clipboard.copyToDevice": {
     "sourceHash": "f56d0c4"
   },
+  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Erre az eszközre a Másolás paranccsal másolhatsz fájlokat.",
+  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
+    "sourceHash": "06a1d58"
+  },
   "fileExplorer.clipboard.copyToServer": "Erre a szerverre ezzel másolhatsz fájlokat: {copyKey}.",
   "@fileExplorer.clipboard.copyToServer": {
     "sourceHash": "f6002a0"
   },
-  "fileExplorer.clipboard.empty": "Nincs fájl a vágólapon. Előbb másolj fájlokat a ⌘C billentyűvel.",
-  "@fileExplorer.clipboard.empty": {
-    "sourceHash": "0cbe304"
+  "fileExplorer.clipboard.copyToServerWithoutKey": "Erre a szerverre a Másolás paranccsal másolhatsz fájlokat.",
+  "@fileExplorer.clipboard.copyToServerWithoutKey": {
+    "sourceHash": "1229e3a"
+  },
+  "fileExplorer.clipboard.noFilesWithKey": "Nincs fájl a vágólapon. Előbb másolj fájlokat ezzel: {combo}.",
+  "@fileExplorer.clipboard.noFilesWithKey": {
+    "sourceHash": "1eb6ea9"
+  },
+  "fileExplorer.clipboard.noFiles": "Nincs fájl a vágólapon. Előbb másolj fájlokat.",
+  "@fileExplorer.clipboard.noFiles": {
+    "sourceHash": "295341a"
   },
   "fileExplorer.clipboard.stillPasting": "Egy fájl létrehozása a vágólap tartalmából még folyamatban van. A kötet lassan válaszol.",
   "@fileExplorer.clipboard.stillPasting": {
@@ -856,9 +925,13 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
-  "fileExplorer.restic.useTransferToCopyOut": "Ha fájlokat szeretnél kimásolni egy biztonsági mentésből, használd az F5-öt.",
-  "@fileExplorer.restic.useTransferToCopyOut": {
-    "sourceHash": "b3674bd"
+  "fileExplorer.restic.copyOutWithKey": "Ha fájlokat szeretnél kimásolni egy biztonsági mentésből, használd ezt: {copyKey}.",
+  "@fileExplorer.restic.copyOutWithKey": {
+    "sourceHash": "d49d631"
+  },
+  "fileExplorer.restic.copyOutWithoutKey": "Ha fájlokat szeretnél kimásolni egy biztonsági mentésből, használd a Másolás parancsot.",
+  "@fileExplorer.restic.copyOutWithoutKey": {
+    "sourceHash": "7cfa21e"
   },
   "fileExplorer.restic.snapshot.host": "Biztonsági mentés innen: {host}",
   "@fileExplorer.restic.snapshot.host": {
@@ -876,9 +949,9 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "A Cmdr egyelőre lezárta ezt a biztonsági mentést: {name}, de a mentett jelszó a kulcskarikában maradt. Ha végleg el akarod távolítani, töröld a Kulcskarika-elérés appban.",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {A Cmdr egyelőre lezárta ezt a biztonsági mentést: {name}, de a mentett jelszó a kulcskarikában maradt. Ha végleg el akarod távolítani, töröld a Kulcskarika-elérés appban.} windows {A Cmdr egyelőre lezárta ezt a biztonsági mentést: {name}, de a mentett jelszó a Hitelesítőadat-kezelőben maradt. Ha végleg el akarod távolítani, töröld a Hitelesítőadat-kezelőben.} other {A Cmdr egyelőre lezárta ezt a biztonsági mentést: {name}, de a mentett jelszó a kulcstartódban maradt. Ha végleg el akarod távolítani, töröld a kulcstartódat kezelő appban.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
-    "sourceHash": "56adfb0"
+    "sourceHash": "20277f3"
   },
   "fileExplorer.restic.forgetPassword.unreachable": "A Cmdr most nem érte el ezt: {name}, így a jelszó mentve marad. Próbáld újra egy pillanat múlva.",
   "@fileExplorer.restic.forgetPassword.unreachable": {
@@ -888,9 +961,17 @@
   "@fileExplorer.restic.forgetPassword.noBackup": {
     "sourceHash": "50d7aff"
   },
-  "fileExplorer.archive.useTransferToCopyOut": "Ha fájlokat szeretnél kimásolni egy archívumból, használd az F5-öt másoláshoz vagy az F6-ot áthelyezéshez.",
-  "@fileExplorer.archive.useTransferToCopyOut": {
-    "sourceHash": "3edbc36"
+  "fileExplorer.archive.copyOutWithKeys": "Ha fájlokat szeretnél kimásolni egy archívumból, másoláshoz használd ezt: {copyKey}, áthelyezéshez ezt: {moveKey}.",
+  "@fileExplorer.archive.copyOutWithKeys": {
+    "sourceHash": "f68d0ba"
+  },
+  "fileExplorer.archive.copyOutWithCopyKey": "Ha fájlokat szeretnél kimásolni egy archívumból, használd ezt: {copyKey}.",
+  "@fileExplorer.archive.copyOutWithCopyKey": {
+    "sourceHash": "adf47d1"
+  },
+  "fileExplorer.archive.copyOutWithoutKey": "Ha fájlokat szeretnél kimásolni egy archívumból, használd a Másolás vagy az Áthelyezés parancsot.",
+  "@fileExplorer.archive.copyOutWithoutKey": {
+    "sourceHash": "ea37784"
   },
   "fileExplorer.git.portalIntro.title": "A Cmdr tartogat neked egy kis git-varázslatot!",
   "@fileExplorer.git.portalIntro.title": {
@@ -952,9 +1033,17 @@
   "@fileExplorer.git.status.conflicted": {
     "sourceHash": "916a464"
   },
-  "fileExplorer.git.useTransferToCopyOut": "Ha fájlokat szeretnél kimásolni egy git-pillanatképből, használd az F5-öt másoláshoz vagy az F6-ot áthelyezéshez.",
-  "@fileExplorer.git.useTransferToCopyOut": {
-    "sourceHash": "a0d65fe"
+  "fileExplorer.git.copyOutWithKeys": "Ha fájlokat szeretnél kimásolni egy git-pillanatképből, másoláshoz használd ezt: {copyKey}, áthelyezéshez ezt: {moveKey}.",
+  "@fileExplorer.git.copyOutWithKeys": {
+    "sourceHash": "12e26a2"
+  },
+  "fileExplorer.git.copyOutWithCopyKey": "Ha fájlokat szeretnél kimásolni egy git-pillanatképből, használd ezt: {copyKey}.",
+  "@fileExplorer.git.copyOutWithCopyKey": {
+    "sourceHash": "8a75857"
+  },
+  "fileExplorer.git.copyOutWithoutKey": "Ha fájlokat szeretnél kimásolni egy git-pillanatképből, használd a Másolás vagy az Áthelyezés parancsot.",
+  "@fileExplorer.git.copyOutWithoutKey": {
+    "sourceHash": "a8ebbf0"
   },
   "fileExplorer.openWith.copyRefused.tooLarge": "„{fileName}” nagyobb {limit} méretnél, ezért a Cmdr nem tudja megnyitni az archívumból ezzel: {appName}.",
   "@fileExplorer.openWith.copyRefused.tooLarge": {
@@ -968,9 +1057,9 @@
   "@fileExplorer.openWith.copyRefused.tooLargeInBackup": {
     "sourceHash": "071fe99"
   },
-  "fileExplorer.openWith.copyRefused.notEnoughSpace": "A Mac lemezén nincs elég hely „{fileName}” {size} méretű másolatának, ezért a Cmdr nem tudja megnyitni ezzel: {appName}. Szabadíts fel egy kis helyet, aztán próbáld újra.",
+  "fileExplorer.openWith.copyRefused.notEnoughSpace": "{platform, select, macos {A Mac lemezén nincs elég hely „{fileName}” {size} méretű másolatának, ezért a Cmdr nem tudja megnyitni ezzel: {appName}. Szabadíts fel egy kis helyet, aztán próbáld újra.} windows {A gépeden nincs elég hely „{fileName}” {size} méretű másolatának, ezért a Cmdr nem tudja megnyitni ezzel: {appName}. Szabadíts fel egy kis helyet, aztán próbáld újra.} other {A számítógéped lemezén nincs elég hely „{fileName}” {size} méretű másolatának, ezért a Cmdr nem tudja megnyitni ezzel: {appName}. Szabadíts fel egy kis helyet, aztán próbáld újra.}}",
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
-    "sourceHash": "5cd8e49"
+    "sourceHash": "67ac459"
   },
   "fileExplorer.openWith.copyRefused.needsPassword": "„{fileName}” egy jelszóval védett archívumban van. Előbb másold egy mappába (a Cmdr majd elkéri a jelszót), aztán nyisd meg ezzel: {appName}.",
   "@fileExplorer.openWith.copyRefused.needsPassword": {
@@ -979,6 +1068,14 @@
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "„{fileName}” kicsomagolása az archívumból nem sikerült, így nem nyitható meg ezzel: {appName}. Lehet, hogy az archívum sérült, vagy olyan formátumú, amelyet a Cmdr nem tud elolvasni.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
+  },
+  "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} nem tudja megnyitni ezt a fájlt, mert nem szokásos fájl a Macen. A Cmdrben ezzel a billentyűvel tekintheted meg: {viewKey}.} windows {{appName} nem tudja megnyitni ezt a fájlt, mert nem szokásos fájl a gépen. A Cmdrben ezzel a billentyűvel tekintheted meg: {viewKey}.} other {{appName} nem tudja megnyitni ezt a fájlt, mert nem szokásos fájl a számítógépen. A Cmdrben ezzel a billentyűvel tekintheted meg: {viewKey}.}}",
+  "@fileExplorer.openWith.notOnThisMac": {
+    "sourceHash": "94bd635"
+  },
+  "fileExplorer.openWith.notOnThisMacWithoutKey": "{platform, select, macos {{appName} nem tudja megnyitni ezt a fájlt, mert nem szokásos fájl a Macen. Tekintsd meg inkább a Cmdrben a Megtekintés paranccsal.} windows {{appName} nem tudja megnyitni ezt a fájlt, mert nem szokásos fájl a gépen. Tekintsd meg inkább a Cmdrben a Megtekintés paranccsal.} other {{appName} nem tudja megnyitni ezt a fájlt, mert nem szokásos fájl a számítógépen. Tekintsd meg inkább a Cmdrben a Megtekintés paranccsal.}}",
+  "@fileExplorer.openWith.notOnThisMacWithoutKey": {
+    "sourceHash": "9d98d51"
   },
   "fileExplorer.openWith.copyRefused.unreadable": "„{fileName}” beolvasása nem sikerült, így nem nyitható meg ezzel: {appName}. Ellenőrizd, hogy a fájlt tároló meghajtó még csatlakozik, aztán próbáld újra.",
   "@fileExplorer.openWith.copyRefused.unreadable": {
@@ -1073,6 +1170,18 @@
   "fileExplorer.list.empty": "Üres mappa",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.hiddenItems": "{count, plural, one {Ebben a mappában egy rejtett elem van.} other {Ebben a mappában {countText} rejtett elem van.}}",
+  "@fileExplorer.list.hiddenItems": {
+    "sourceHash": "78a4459"
+  },
+  "fileExplorer.list.hiddenItemsHowToShortcut": "A rejtett elemek megjelenítéséhez nyomd meg ezt a billentyűparancsot: <key></key>, vagy válaszd ezt a menüpontot: „{menu} > {item}”.",
+  "@fileExplorer.list.hiddenItemsHowToShortcut": {
+    "sourceHash": "be0e475"
+  },
+  "fileExplorer.list.hiddenItemsHowToMenu": "A rejtett elemek megjelenítéséhez válaszd ezt a menüpontot: „{menu} > {item}”.",
+  "@fileExplorer.list.hiddenItemsHowToMenu": {
+    "sourceHash": "34d817b"
   },
   "fileExplorer.list.fileListAriaLabel": "Fájllista",
   "@fileExplorer.list.fileListAriaLabel": {
@@ -1185,6 +1294,14 @@
   "fileExplorer.dirSize.staleLine": "Ezek a méretek egy korábbi átvizsgálásból származnak, és elavultak lehetnek.",
   "@fileExplorer.dirSize.staleLine": {
     "sourceHash": "4d6d21c"
+  },
+  "fileExplorer.dirSize.pausedForSpaceThisDrive": "Ez a méret elavult lehet: az indexelés szünetel, mert ez a meghajtó majdnem megtelt.",
+  "@fileExplorer.dirSize.pausedForSpaceThisDrive": {
+    "sourceHash": "c655c6f"
+  },
+  "fileExplorer.dirSize.pausedForSpaceOtherDrive": "{platform, select, macos {Ez a méret elavult lehet: az indexelés szünetel, mert az indítólemezed, amelyen a Cmdr az indexét tárolja, majdnem megtelt.} windows {Ez a méret elavult lehet: az indexelés szünetel, mert a rendszermeghajtód, amelyen a Cmdr az indexét tárolja, majdnem megtelt.} other {Ez a méret elavult lehet: az indexelés szünetel, mert a rendszerlemezed, amelyen a Cmdr az indexét tárolja, majdnem megtelt.}}",
+  "@fileExplorer.dirSize.pausedForSpaceOtherDrive": {
+    "sourceHash": "0063d50"
   },
   "fileExplorer.git.size.branches": "{count, plural, one {{countText} ág} other {{countText} ág}}",
   "@fileExplorer.git.size.branches": {
@@ -1416,10 +1533,6 @@
   "@fileExplorer.imageIndex.drive.done": {
     "sourceHash": "0f4f795"
   },
-  "fileExplorer.selectionInfo.nothingHere": "Itt nincs semmi.",
-  "@fileExplorer.selectionInfo.nothingHere": {
-    "sourceHash": "140a431"
-  },
   "fileExplorer.selectionInfo.dir": "MAPPA",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -1532,17 +1645,17 @@
   "@fileExplorer.renameConflict.modified": {
     "sourceHash": "e8ce5dc"
   },
-  "fileExplorer.renameConflict.overwriteTrash": "Felülírás, és a régi fájl Kukába helyezése",
+  "fileExplorer.renameConflict.overwriteTrash": "{platform, select, windows {Felülírás, és a régi fájl törlése} other {Felülírás, és a régi fájl Kukába helyezése}}",
   "@fileExplorer.renameConflict.overwriteTrash": {
-    "sourceHash": "e0192f6"
+    "sourceHash": "4461739"
   },
-  "fileExplorer.renameConflict.overwriteTrashFolder": "Felülírás, és a régi mappa Kukába helyezése",
+  "fileExplorer.renameConflict.overwriteTrashFolder": "{platform, select, windows {Felülírás, és a régi mappa törlése} other {Felülírás, és a régi mappa Kukába helyezése}}",
   "@fileExplorer.renameConflict.overwriteTrashFolder": {
-    "sourceHash": "7f94bfa"
+    "sourceHash": "c3945c1"
   },
-  "fileExplorer.renameConflict.overwriteDelete": "Felülírás, és a régi fájl törlése",
+  "fileExplorer.renameConflict.overwriteDelete": "{platform, select, windows {Felülírás, és a régi fájl végleges törlése} other {Felülírás, és a régi fájl törlése}}",
   "@fileExplorer.renameConflict.overwriteDelete": {
-    "sourceHash": "02093d5"
+    "sourceHash": "4cf34c9"
   },
   "fileExplorer.renameConflict.cancel": "Mégsem",
   "@fileExplorer.renameConflict.cancel": {
@@ -1560,13 +1673,13 @@
   "@fileExplorer.extensionChange.description": {
     "sourceHash": "ef7ac59"
   },
-  "fileExplorer.extensionChange.descriptionRemove": "{kind, select, folder {Biztosan eltávolítod ezt a kiterjesztést: „.{oldExt}”? A macOS ezután sima mappaként jeleníti meg, nem egyetlen elemként.} other {Biztosan eltávolítod ezt a kiterjesztést: „.{oldExt}”? Nélküle lehet, hogy a Mac nem tudja, melyik app nyissa meg a fájlt.}}",
+  "fileExplorer.extensionChange.descriptionRemove": "{platform, select, macos {{kind, select, folder {Biztosan eltávolítod ezt a kiterjesztést: „.{oldExt}”? A macOS ezután sima mappaként jeleníti meg, nem egyetlen elemként.} other {Biztosan eltávolítod ezt a kiterjesztést: „.{oldExt}”? Nélküle lehet, hogy a Mac nem tudja, melyik app nyissa meg a fájlt.}}} windows {{kind, select, folder {Biztosan eltávolítod ezt a kiterjesztést: „.{oldExt}”?} other {Biztosan eltávolítod ezt a kiterjesztést: „.{oldExt}”? Nélküle lehet, hogy a Windows nem tudja, melyik app nyissa meg a fájlt.}}} other {{kind, select, folder {Biztosan eltávolítod ezt a kiterjesztést: „.{oldExt}”?} other {Biztosan eltávolítod ezt a kiterjesztést: „.{oldExt}”? Nélküle lehet, hogy a számítógéped nem tudja, melyik app nyissa meg a fájlt.}}}}",
   "@fileExplorer.extensionChange.descriptionRemove": {
-    "sourceHash": "8c87a3d"
+    "sourceHash": "e33975c"
   },
-  "fileExplorer.extensionChange.descriptionAdd": "{kind, select, folder {Biztosan hozzáadod ezt a kiterjesztést: „.{newExt}”? Lehet, hogy a macOS ezután egyetlen elemként jeleníti meg ezt a mappát.} other {Biztosan hozzáadod ezt a kiterjesztést: „.{newExt}”? Lehet, hogy a fájl legközelebb más appban nyílik meg.}}",
+  "fileExplorer.extensionChange.descriptionAdd": "{platform, select, macos {{kind, select, folder {Biztosan hozzáadod ezt a kiterjesztést: „.{newExt}”? Lehet, hogy a macOS ezután egyetlen elemként jeleníti meg ezt a mappát.} other {Biztosan hozzáadod ezt a kiterjesztést: „.{newExt}”? Lehet, hogy a fájl legközelebb más appban nyílik meg.}}} other {{kind, select, folder {Biztosan hozzáadod ezt a kiterjesztést: „.{newExt}”?} other {Biztosan hozzáadod ezt a kiterjesztést: „.{newExt}”? Lehet, hogy a fájl legközelebb más appban nyílik meg.}}}}",
   "@fileExplorer.extensionChange.descriptionAdd": {
-    "sourceHash": "c18c736"
+    "sourceHash": "e3f2b28"
   },
   "fileExplorer.extensionChange.keepNone": "Megtartás kiterjesztés nélkül",
   "@fileExplorer.extensionChange.keepNone": {
@@ -1599,6 +1712,10 @@
   "fileExplorer.quickLookHint.quickView": "A Cmdrben a Gyorsnézetet a <key></key> billentyűvel nyithatod meg. (A <key></key> egyébként a Finderben is működik!)",
   "@fileExplorer.quickLookHint.quickView": {
     "sourceHash": "5ddbea1"
+  },
+  "fileExplorer.quickLookHint.quickViewRebound": "A Cmdrben ezzel a billentyűvel nyithatod meg a Gyorsnézetet: <key></key>.",
+  "@fileExplorer.quickLookHint.quickViewRebound": {
+    "sourceHash": "27e87e5"
   },
   "fileExplorer.quickLookHint.enterOpens": "Az <enter></enter> billentyűvel is megnyithatod a fájlokat az alapértelmezett appban.",
   "@fileExplorer.quickLookHint.enterOpens": {
@@ -1656,9 +1773,9 @@
   "@fileExplorer.navigation.favoritesAlreadyAdded": {
     "sourceHash": "731a929"
   },
-  "fileExplorer.navigation.favoritesCantAddHere": "Ez a mappa nem lehet kedvenc: a kedvencek lemezeken, megosztásokon, szervereken és telefonokon lévő mappák",
+  "fileExplorer.navigation.favoritesCantAddHere": "{platform, select, windows {Ez a mappa nem lehet kedvenc: a kedvencek meghajtókon, megosztásokon, szervereken és telefonokon lévő mappák} other {Ez a mappa nem lehet kedvenc: a kedvencek lemezeken, megosztásokon, szervereken és telefonokon lévő mappák}}",
   "@fileExplorer.navigation.favoritesCantAddHere": {
-    "sourceHash": "03886b7"
+    "sourceHash": "8949eb3"
   },
   "fileExplorer.navigation.switcherFavorites": "Kedvencek",
   "@fileExplorer.navigation.switcherFavorites": {
@@ -1682,11 +1799,11 @@
   },
   "fileExplorer.navigation.favoriteShortcutAriaLabel": "{name} billentyűparancsa. Nyomj meg egy A–Z betűt, vagy a Delete gombot a törléshez.",
   "@fileExplorer.navigation.favoriteShortcutAriaLabel": {
-    "sourceHash": "31515c1"
+    "sourceHash": "0c5db95"
   },
   "fileExplorer.navigation.favoriteShortcutSaveFailed": "Nem sikerült menteni a billentyűparancsot. Megpróbálod újra?",
   "@fileExplorer.navigation.favoriteShortcutSaveFailed": {
-    "sourceHash": "38e7225"
+    "sourceHash": "de62c34"
   },
   "fileExplorer.navigation.removeFavoriteFailed": "Nem sikerült eltávolítani a kedvencet. Megpróbálod újra?",
   "@fileExplorer.navigation.removeFavoriteFailed": {
@@ -1700,9 +1817,9 @@
   "@fileExplorer.navigation.reorderFavoritesFailed": {
     "sourceHash": "875befb"
   },
-  "fileExplorer.navigation.favoriteStatus.connects": "Nincs csatlakoztatva. Ha megnyitod, a Cmdr csatlakozik ide: {place}.",
+  "fileExplorer.navigation.favoriteStatus.connects": "Nincs kapcsolódva. Ha megnyitod ezt a kedvencet, a Cmdr kapcsolódik {kind, select, share {ehhez a megosztáshoz: „{place}”} server {ehhez a szerverhez: „{place}”} phone {ehhez a telefonhoz: „{place}”} other {ehhez: „{place}”}}.",
   "@fileExplorer.navigation.favoriteStatus.connects": {
-    "sourceHash": "a30b8cd"
+    "sourceHash": "0ed263f"
   },
   "fileExplorer.navigation.favoriteStatus.notFound": "Ez a mappa már nincs ott.",
   "@fileExplorer.navigation.favoriteStatus.notFound": {
@@ -1712,9 +1829,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.phoneUnplugged": {
     "sourceHash": "00f7bf0"
   },
-  "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "Az a tárhely, amelyen ez a mappa volt, most nem érhető el ezen a telefonon: {device}.",
+  "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "Az a tárhely, amelyen ez a mappa volt, most nem érhető el ezen a telefonon: „{device}”.",
   "@fileExplorer.navigation.favoriteUnreachable.storageUnplugged": {
-    "sourceHash": "a06d5ae"
+    "sourceHash": "ef526cd"
   },
   "fileExplorer.navigation.favoriteUnreachable.driveUnplugged": "„{drive}” nincs csatlakoztatva. Csatlakoztasd, majd próbáld újra.",
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
@@ -1728,9 +1845,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
     "sourceHash": "4fba610"
   },
-  "fileExplorer.navigation.favoriteUnreachable.forgotten": "A Cmdr már nem tudja, hogyan érje el ezt: „{place}”. Csatlakozz újra a Szerverek listájából, és ez a kedvenc ismét működik.",
+  "fileExplorer.navigation.favoriteUnreachable.forgotten": "A Cmdr már nem tudja, hogyan érje el {kind, select, share {ezt a megosztást: „{place}”} server {ezt a szervert: „{place}”} phone {ezt a telefont: „{place}”} other {ezt: „{place}”}}. Kapcsolódj hozzá újra a Szerverek listából, és ez a kedvenc ismét működni fog.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
-    "sourceHash": "842858c"
+    "sourceHash": "59f7041"
   },
   "fileExplorer.navigation.favoriteUnreachable.notFound": "„{name}” már nincs itt: {path}.",
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
@@ -1836,9 +1953,9 @@
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "fileExplorer.navigation.disconnectBusyTooltip": "A Cmdr még fájlokkal dolgozik ezen a szerveren. Válaszd le, amint ez befejeződik.",
+  "fileExplorer.navigation.disconnectBusyTooltip": "A Cmdr még fájlokkal dolgozik ezen a szerveren. Leválaszthatod, amint ez befejeződik.",
   "@fileExplorer.navigation.disconnectBusyTooltip": {
-    "sourceHash": "bd52d60"
+    "sourceHash": "760edfd"
   },
   "fileExplorer.navigation.serverPinnedToast": "{name} mostantól ott van a kötetválasztódban.",
   "@fileExplorer.navigation.serverPinnedToast": {
@@ -1862,6 +1979,10 @@
   },
   "fileExplorer.navigation.forgetConfirmButton": "Elfelejtés",
   "@fileExplorer.navigation.forgetConfirmButton": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.navigation.forgetPasswordConfirmButton": "Elfelejtés",
+  "@fileExplorer.navigation.forgetPasswordConfirmButton": {
     "sourceHash": "a6bd489"
   },
   "fileExplorer.navigation.forgetServerConfirm": "Elfelejted ezt a szervert: „{name}”? A Cmdr bontja a kapcsolatot, és leveszi a listáról. A fájljaid a szerveren maradnak.",
@@ -1904,13 +2025,25 @@
   "@fileExplorer.navigation.ejectVolumeAriaLabel": {
     "sourceHash": "61db18b"
   },
-  "fileExplorer.navigation.ejectBusyTooltip": "A Cmdr még fájlokkal dolgozik ezen az eszközön. Add ki, amint ez befejeződik.",
+  "fileExplorer.navigation.ejectBusyTooltip": "A Cmdr még fájlokkal dolgozik ezen az eszközön. Kiadhatod, amint ez befejeződik.",
   "@fileExplorer.navigation.ejectBusyTooltip": {
-    "sourceHash": "3da6312"
+    "sourceHash": "b298e2f"
   },
   "fileExplorer.navigation.ejectingVolumeAriaLabel": "{name} kiadása folyamatban…",
   "@fileExplorer.navigation.ejectingVolumeAriaLabel": {
     "sourceHash": "e8bca64"
+  },
+  "fileExplorer.navigation.detachShareAriaLabel": "{platform, select, macos {{name} kiadása} windows {{name} leválasztása} other {{name} leválasztása}}",
+  "@fileExplorer.navigation.detachShareAriaLabel": {
+    "sourceHash": "063ed02"
+  },
+  "fileExplorer.navigation.detachingShareAriaLabel": "{platform, select, macos {{name} kiadása folyamatban…} windows {{name} leválasztása folyamatban…} other {{name} leválasztása folyamatban…}}",
+  "@fileExplorer.navigation.detachingShareAriaLabel": {
+    "sourceHash": "d902264"
+  },
+  "fileExplorer.navigation.detachShareBusyTooltip": "{platform, select, macos {A Cmdr még fájlokkal dolgozik ezen az eszközön. Kiadhatod, amint ez befejeződik.} windows {A Cmdr még fájlokkal dolgozik ezen az eszközön. Leválaszthatod, amint ez befejeződik.} other {A Cmdr még fájlokkal dolgozik ezen az eszközön. Leválaszthatod, amint ez befejeződik.}}",
+  "@fileExplorer.navigation.detachShareBusyTooltip": {
+    "sourceHash": "4614293"
   },
   "fileExplorer.navigation.usbSpeed": "{label} (max. {mbps} MB/s)",
   "@fileExplorer.navigation.usbSpeed": {
@@ -1988,17 +2121,25 @@
   "@fileExplorer.navigation.driveIndex.tooltipFailed": {
     "sourceHash": "7c7e776"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "A macOS {hours, plural, one {az elmúlt órában} other {az elmúlt {hoursText} órában}} {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Általában csak apró fájlokkal teli gyorsítótárakról van szó, és a Cmdr következő teljes átvizsgálása {remaining, plural, one {egy óra múlva} other {{remainingText} óra múlva}} ezt rendbe hozza.",
+  "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Az indexelés szünetel, mert ez a meghajtó majdnem megtelt. A mappaméretek az indexelés folytatásáig elavultak lehetnek. Ez magától megtörténik, amint több lesz a szabad hely.",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
+    "sourceHash": "5714115"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": "{platform, select, macos {Az indexelés szünetel, mert az indítólemezed, amelyen a Cmdr az indexét tárolja, majdnem megtelt. Az ezen a meghajtón lévő mappaméretek az indexelés folytatásáig elavultak lehetnek. Ez magától megtörténik, amint több lesz a szabad hely az indítólemezen.} windows {Az indexelés szünetel, mert a rendszermeghajtód, amelyen a Cmdr az indexét tárolja, majdnem megtelt. Az ezen a meghajtón lévő mappaméretek az indexelés folytatásáig elavultak lehetnek. Ez magától megtörténik, amint több lesz a szabad hely a rendszermeghajtón.} other {Az indexelés szünetel, mert a rendszerlemezed, amelyen a Cmdr az indexét tárolja, majdnem megtelt. Az ezen a meghajtón lévő mappaméretek az indexelés folytatásáig elavultak lehetnek. Ez magától megtörténik, amint több lesz a szabad hely a rendszerlemezen.}}",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": {
+    "sourceHash": "0703785"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "{platform, select, macos {A macOS {hours, plural, one {az elmúlt órában} other {az elmúlt {hoursText} órában}} {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Általában csak apró fájlokkal teli gyorsítótárakról van szó, és a Cmdr következő teljes átvizsgálása {remaining, plural, one {egy óra múlva} other {{remainingText} óra múlva}} ezt rendbe hozza.} windows {A Windows {hours, plural, one {az elmúlt órában} other {az elmúlt {hoursText} órában}} {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Ez általában akkor történik, amikor egyszerre sok fájl változik, és a Cmdr következő teljes átvizsgálása {remaining, plural, one {egy óra múlva} other {{remainingText} óra múlva}} ezt rendbe hozza.} other {A rendszered {hours, plural, one {az elmúlt órában} other {az elmúlt {hoursText} órában}} {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Ez általában akkor történik, amikor egyszerre sok fájl változik, és a Cmdr következő teljes átvizsgálása {remaining, plural, one {egy óra múlva} other {{remainingText} óra múlva}} ezt rendbe hozza.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalesced": {
-    "sourceHash": "eb09aed"
+    "sourceHash": "2e13468"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "A macOS {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Általában csak apró fájlokkal teli gyorsítótárakról van szó, és az éppen futó átvizsgálás ezt rendbe hozza.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "{platform, select, macos {A macOS {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Általában csak apró fájlokkal teli gyorsítótárakról van szó, és az éppen futó átvizsgálás ezt rendbe hozza.} windows {A Windows {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Ez általában akkor történik, amikor egyszerre sok fájl változik, és az éppen futó átvizsgálás ezt rendbe hozza.} other {A rendszered {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Ez általában akkor történik, amikor egyszerre sok fájl változik, és az éppen futó átvizsgálás ezt rendbe hozza.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": {
-    "sourceHash": "0ff330c"
+    "sourceHash": "056944a"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "A macOS {hours, plural, one {az elmúlt órában} other {az elmúlt {hoursText} órában}} {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Általában csak apró fájlokkal teli gyorsítótárakról van szó, szóval nem nagy ügy.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "{platform, select, macos {A macOS {hours, plural, one {az elmúlt órában} other {az elmúlt {hoursText} órában}} {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Általában csak apró fájlokkal teli gyorsítótárakról van szó, szóval nem nagy ügy.} windows {A Windows {hours, plural, one {az elmúlt órában} other {az elmúlt {hoursText} órában}} {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Ez általában akkor történik, amikor egyszerre sok fájl változik, és a Cmdr következő teljes átvizsgálása ezt rendbe hozza.} other {A rendszered {hours, plural, one {az elmúlt órában} other {az elmúlt {hoursText} órában}} {count, plural, one {egyszer} other {{countText} alkalommal}} elvesztette a fonalat a fájlrendszer-változásoknál, ezért néhány mappaméret kissé pontatlan lehet. Ez általában akkor történik, amikor egyszerre sok fájl változik, és a Cmdr következő teljes átvizsgálása ezt rendbe hozza.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": {
-    "sourceHash": "68420b0"
+    "sourceHash": "c2e72eb"
   },
   "fileExplorer.navigation.driveIndex.tooltipUnreadable": "A Cmdr {count, plural, one {egy helyet} other {{countText} helyet}} nem tudott elolvasni ezen a meghajtón, ezért egy keresés itt kicsit hiányos lehet.",
   "@fileExplorer.navigation.driveIndex.tooltipUnreadable": {
@@ -2072,9 +2213,9 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "A meghajtó indexelése ki van kapcsolva a Beállításokban, ezért {name} továbbra sem lesz indexelve. Kapcsold be itt: Indexelés > Meghajtó indexelése.",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "A meghajtó indexelése ki van kapcsolva a Beállításokban, ezért {name} továbbra sem lesz indexelve. Kapcsold be itt: „Indexelés > Meghajtó indexelése”.",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
-    "sourceHash": "ce0d45c"
+    "sourceHash": "0253edd"
   },
   "fileExplorer.navigation.driveIndex.driveLeaving": "{name} leválasztása folyamatban van, ezért a Cmdr úgy hagyta az indexét, ahogy volt. Ha a meghajtó csatlakoztatva marad, próbáld újra egy pillanat múlva.",
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
@@ -2084,9 +2225,9 @@
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
     "sourceHash": "6ebf6f4"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "A meghajtó indexelése ki van kapcsolva a Beállításokban. Kapcsold be itt: Indexelés > Meghajtó indexelése. Ez a meghajtó ott folytatja majd, ahol abbahagyta.",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "A meghajtó indexelése ki van kapcsolva a Beállításokban. Kapcsold be itt: „Indexelés > Meghajtó indexelése”, és ez a meghajtó ott folytatja, ahol abbahagyta.",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
-    "sourceHash": "e045664"
+    "sourceHash": "26e250c"
   },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Nem sikerült átmásolni: „{name}”.} one {Nem sikerült átmásolni {countText} elemet.} other {Nem sikerült átmásolni {countText} elemet.}}",
   "@fileExplorer.dragOut.failed": {
@@ -2095,6 +2236,62 @@
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Nem sikerült átmásolni: „{name}”.} one {Nem sikerült átmásolni {countText} elemet.} other {Nem sikerült átmásolni {countText} elemet.}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name}, innen: {appName} ({host})",
+  "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
+    "sourceHash": "94c2e01"
+  },
+  "fileExplorer.dropIn.sourceNameFromApp": "{name}, innen: {appName}",
+  "@fileExplorer.dropIn.sourceNameFromApp": {
+    "sourceHash": "c08306c"
+  },
+  "fileExplorer.dropIn.sourceNameFromHost": "{name}, innen: {host}",
+  "@fileExplorer.dropIn.sourceNameFromHost": {
+    "sourceHash": "c29d126"
+  },
+  "fileExplorer.dropIn.sourceCountFromAppAndHost": "{count, plural, one {{countText} fájl} other {{countText} fájl}}, innen: {appName} ({host})",
+  "@fileExplorer.dropIn.sourceCountFromAppAndHost": {
+    "sourceHash": "013a1fe"
+  },
+  "fileExplorer.dropIn.sourceCountFromApp": "{count, plural, one {{countText} fájl} other {{countText} fájl}}, innen: {appName}",
+  "@fileExplorer.dropIn.sourceCountFromApp": {
+    "sourceHash": "f1434f5"
+  },
+  "fileExplorer.dropIn.sourceCountFromHost": "{count, plural, one {{countText} fájl} other {{countText} fájl}}, innen: {host}",
+  "@fileExplorer.dropIn.sourceCountFromHost": {
+    "sourceHash": "8e00637"
+  },
+  "fileExplorer.dropIn.sourceCount": "{count, plural, one {{countText} behúzott fájl} other {{countText} behúzott fájl}}",
+  "@fileExplorer.dropIn.sourceCount": {
+    "sourceHash": "ed46fe2"
+  },
+  "fileExplorer.dropIn.receiving": "{count, plural, one {A behúzott fájl átvétele…} other {{countText} behúzott fájl átvétele…}}",
+  "@fileExplorer.dropIn.receiving": {
+    "sourceHash": "599f539"
+  },
+  "fileExplorer.dropIn.receivingFromApp": "{count, plural, one {A behúzott fájl átvétele innen: {appName}…} other {{countText} behúzott fájl átvétele innen: {appName}…}}",
+  "@fileExplorer.dropIn.receivingFromApp": {
+    "sourceHash": "c10dca2"
+  },
+  "fileExplorer.dropIn.nothingReceived": "Az app, ahonnan áthúztad, nem adta át a fájlt. Próbáld újra behúzni, vagy előbb mentsd el onnan.",
+  "@fileExplorer.dropIn.nothingReceived": {
+    "sourceHash": "6636842"
+  },
+  "fileExplorer.dropIn.nothingReceivedFromApp": "{appName} nem adta át a fájlt. Próbáld újra behúzni, vagy előbb mentsd el innen: {appName}.",
+  "@fileExplorer.dropIn.nothingReceivedFromApp": {
+    "sourceHash": "439543b"
+  },
+  "fileExplorer.dropIn.timedOut": "A behúzott fájl nem érkezett meg időben. Próbáld újra behúzni.",
+  "@fileExplorer.dropIn.timedOut": {
+    "sourceHash": "7591ca5"
+  },
+  "fileExplorer.dropIn.noFolder": "{platform, select, windows {A Cmdr nem tudott helyet csinálni a behúzott fájlnak. Nézd meg, van-e szabad hely a gépeden, aztán próbáld újra.} other {A Cmdr nem tudott helyet csinálni a behúzott fájlnak. Nézd meg, van-e szabad hely a lemezeden, aztán próbáld újra.}}",
+  "@fileExplorer.dropIn.noFolder": {
+    "sourceHash": "19630a6"
+  },
+  "fileExplorer.dropIn.someMissing": "{count, plural, one {Egy behúzott fájl nem érkezett meg, így nem kerül bele ebbe a másolásba.} other {{countText} behúzott fájl nem érkezett meg, így ezek nem kerülnek bele ebbe a másolásba.}}",
+  "@fileExplorer.dropIn.someMissing": {
+    "sourceHash": "e3fbd8a"
   },
   "fileExplorer.folderSizes.unreadable": "{count, plural, one {Nem sikerült teljesen beolvasni # mappát, ezért lehet, hogy a mérete hiányos.} other {Nem sikerült teljesen beolvasni # mappát, ezért lehet, hogy a méretük hiányos.}}",
   "@fileExplorer.folderSizes.unreadable": {
@@ -2108,13 +2305,21 @@
   "@fileExplorer.typeToJump.modeJump": {
     "sourceHash": "292fdf5"
   },
-  "fileExplorer.typeToJump.clear": "Ugrás törlése",
+  "fileExplorer.typeToJump.clear": "Begépelt szöveg törlése",
   "@fileExplorer.typeToJump.clear": {
-    "sourceHash": "42ec82f"
+    "sourceHash": "61920c5"
   },
   "fileExplorer.quickFilter.clear": "Szűrő törlése",
   "@fileExplorer.quickFilter.clear": {
     "sourceHash": "ba59e2d"
+  },
+  "fileExplorer.quickFilter.typingHint.title": "Mi történt az imént?",
+  "@fileExplorer.quickFilter.typingHint.title": {
+    "sourceHash": "865b71e"
+  },
+  "fileExplorer.quickFilter.typingHint.body": "Megnyomtad ezt a billentyűt: <keyName>{key}</keyName>, és a szűrőbe írás helyett a szokásos műveletét hajtotta végre. Ha a szűrőbe szeretnéd írni, az előző billentyű után {seconds, plural, one {{secondsText} másodpercen} other {{secondsText} másodpercen}} belül nyomd meg.",
+  "@fileExplorer.quickFilter.typingHint.body": {
+    "sourceHash": "b91a5e4"
   },
   "fileExplorer.quickFilter.intro.title": "Gépeléssel szűrted ezt a panelt",
   "@fileExplorer.quickFilter.intro.title": {
@@ -2136,9 +2341,9 @@
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "Beállítások…",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Beállítások} other {Beállítások…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "fileExplorer.quickFilter.intro.gotIt": "Értem",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -2156,9 +2361,33 @@
   "@fileExplorer.pane.directConnectionOtherServerNotAllowedToast": {
     "sourceHash": "c350d80"
   },
-  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a fájljai egy másik szerveren vannak, és a Cmdr magától nem jelentkezik be oda. Továbbra is a macOS natív SMB-hálózati kapcsolatán keresztül csatlakozol, ami jóval lassabb.",
+  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "{platform, select, macos {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a fájljai egy másik szerveren vannak, és a Cmdr magától nem jelentkezik be oda. Továbbra is a macOS natív SMB-hálózati kapcsolatán keresztül csatlakozol, ami jóval lassabb.} windows {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a fájljai egy másik szerveren vannak, és a Cmdr magától nem jelentkezik be oda. Továbbra is a Windows saját SMB-kapcsolatán keresztül csatlakozol, ami jóval lassabb.} other {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a fájljai egy másik szerveren vannak, és a Cmdr magától nem jelentkezik be oda. Továbbra is a rendszered SMB-kapcsolatán keresztül csatlakozol, ami jóval lassabb.}}",
   "@fileExplorer.network.osMountFallback.otherServerNotAllowed": {
-    "sourceHash": "9c9c5a5"
+    "sourceHash": "c07ebf8"
+  },
+  "fileExplorer.pane.directConnectionNegotiationInvalidToast": "{server} nem erősítette meg a Cmdrrel egyeztetett biztonsági beállításokat, ezért ez a megosztás a rendszerkapcsolaton marad. Ezt okozhatja egy rosszul működő szerver, de az is, ha valaki beavatkozik a kapcsolatba.",
+  "@fileExplorer.pane.directConnectionNegotiationInvalidToast": {
+    "sourceHash": "9b3a6ae"
+  },
+  "fileExplorer.pane.directConnectionEncryptionUnavailableToast": "{server} csak titkosított kapcsolatot fogad el, és nem egyezett meg a Cmdrrel a titkosítás módjáról, ezért ez a megosztás a rendszerkapcsolaton marad.",
+  "@fileExplorer.pane.directConnectionEncryptionUnavailableToast": {
+    "sourceHash": "4df31b6"
+  },
+  "fileExplorer.pane.directConnectionEncryptionRequiredToast": "{server} nem tudja titkosítani a kapcsolatot, a Cmdrben pedig be van kapcsolva a „Mindig kötelező SMB-titkosítás” beállítás, ezért a Cmdr nem csatlakozott közvetlenül.",
+  "@fileExplorer.pane.directConnectionEncryptionRequiredToast": {
+    "sourceHash": "fe17565"
+  },
+  "fileExplorer.network.osMountFallback.encryptionRequired": "{platform, select, macos {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a szerver nem tudja titkosítani a kapcsolatot, a Cmdrben pedig be van kapcsolva a „Mindig kötelező SMB-titkosítás” beállítás. Továbbra is a macOS natív SMB-hálózati kapcsolatán keresztül csatlakozol, ami jóval lassabb.} windows {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a szerver nem tudja titkosítani a kapcsolatot, a Cmdrben pedig be van kapcsolva a „Mindig kötelező SMB-titkosítás” beállítás. Továbbra is a Windows saját SMB-kapcsolatán keresztül csatlakozol, ami jóval lassabb.} other {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a szerver nem tudja titkosítani a kapcsolatot, a Cmdrben pedig be van kapcsolva a „Mindig kötelező SMB-titkosítás” beállítás. Továbbra is a rendszered SMB-kapcsolatán keresztül csatlakozol, ami jóval lassabb.}}",
+  "@fileExplorer.network.osMountFallback.encryptionRequired": {
+    "sourceHash": "ce39f58"
+  },
+  "fileExplorer.network.osMountFallback.negotiationInvalid": "{platform, select, macos {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a szerver nem erősítette meg a Cmdrrel egyeztetett biztonsági beállításokat. Ezt okozhatja egy rosszul működő szerver, de az is, ha valaki beavatkozik a kapcsolatba. Továbbra is a macOS natív SMB-hálózati kapcsolatán keresztül csatlakozol, ami jóval lassabb.} windows {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a szerver nem erősítette meg a Cmdrrel egyeztetett biztonsági beállításokat. Ezt okozhatja egy rosszul működő szerver, de az is, ha valaki beavatkozik a kapcsolatba. Továbbra is a Windows saját SMB-kapcsolatán keresztül csatlakozol, ami jóval lassabb.} other {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert a szerver nem erősítette meg a Cmdrrel egyeztetett biztonsági beállításokat. Ezt okozhatja egy rosszul működő szerver, de az is, ha valaki beavatkozik a kapcsolatba. Továbbra is a rendszered SMB-kapcsolatán keresztül csatlakozol, ami jóval lassabb.}}",
+  "@fileExplorer.network.osMountFallback.negotiationInvalid": {
+    "sourceHash": "fb0da3f"
+  },
+  "fileExplorer.network.osMountFallback.encryptionUnavailable": "{platform, select, macos {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert ez a megosztás csak titkosított kapcsolatot fogad el, és a szerver nem egyezett meg a Cmdrrel a titkosítás módjáról. Továbbra is a macOS natív SMB-hálózati kapcsolatán keresztül csatlakozol, ami jóval lassabb.} windows {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert ez a megosztás csak titkosított kapcsolatot fogad el, és a szerver nem egyezett meg a Cmdrrel a titkosítás módjáról. Továbbra is a Windows saját SMB-kapcsolatán keresztül csatlakozol, ami jóval lassabb.} other {Nem sikerült közvetlenül csatlakozni ehhez: <shareName>{share}</shareName>, mert ez a megosztás csak titkosított kapcsolatot fogad el, és a szerver nem egyezett meg a Cmdrrel a titkosítás módjáról. Továbbra is a rendszered SMB-kapcsolatán keresztül csatlakozol, ami jóval lassabb.}}",
+  "@fileExplorer.network.osMountFallback.encryptionUnavailable": {
+    "sourceHash": "cd7c5d3"
   },
   "fileExplorer.smbLinkConsent.title": "Bejelentkezel egy másik szerverre?",
   "@fileExplorer.smbLinkConsent.title": {
@@ -2183,5 +2412,53 @@
   "fileExplorer.smbLinkConsent.notNow": "Most nem",
   "@fileExplorer.smbLinkConsent.notNow": {
     "sourceHash": "a0e63d7"
+  },
+  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
+  "@fileExplorer.openRules.appMissing": {
+    "sourceHash": "9406abd"
+  },
+  "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
+  "@fileExplorer.quickFilter.committedHint": {
+    "sourceHash": "bc0a152"
+  },
+  "fileExplorer.commandLine.ariaLabel": "Command line",
+  "@fileExplorer.commandLine.ariaLabel": {
+    "sourceHash": "c925a11"
+  },
+  "fileExplorer.commandLine.placeholder": "cd to a folder, or a command name",
+  "@fileExplorer.commandLine.placeholder": {
+    "sourceHash": "ab113be"
+  },
+  "fileExplorer.commandLine.hint.runs": "Enter runs: {label}",
+  "@fileExplorer.commandLine.hint.runs": {
+    "sourceHash": "f1280b5"
+  },
+  "fileExplorer.commandLine.hint.suggest": "Did you mean {label}? Press Tab.",
+  "@fileExplorer.commandLine.hint.suggest": {
+    "sourceHash": "30db211"
+  },
+  "fileExplorer.commandLine.hint.shell": "Cmdr doesn’t run shell commands. Open a terminal here with {shortcut}.",
+  "@fileExplorer.commandLine.hint.shell": {
+    "sourceHash": "2b6b479"
+  },
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use “Open terminal here” instead.",
+  "@fileExplorer.commandLine.hint.shellNoShortcut": {
+    "sourceHash": "046a847"
+  },
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches.",
+  "@fileExplorer.commandLine.hint.unknown": {
+    "sourceHash": "8e29b34"
+  },
+  "fileExplorer.commandLine.hint.commandRefused": "That command isn’t available right now.",
+  "@fileExplorer.commandLine.hint.commandRefused": {
+    "sourceHash": "c996d15"
+  },
+  "fileExplorer.commandLine.hint.cdFailed": "Cmdr couldn’t go to that folder.",
+  "@fileExplorer.commandLine.hint.cdFailed": {
+    "sourceHash": "fb8b7d8"
+  },
+  "fileExplorer.commandLine.hint.notLocal": "Tab completion works on local folders.",
+  "@fileExplorer.commandLine.hint.notLocal": {
+    "sourceHash": "dbd9929"
   }
 }

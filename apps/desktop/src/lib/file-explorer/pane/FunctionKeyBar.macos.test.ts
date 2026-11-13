@@ -1,16 +1,15 @@
 /**
- * The F-key bar on macOS, where "Open terminal here" exists and takes the F9 slot.
- * Its own file because `isMacOS()` is read at module load (by the command registry
- * too), so the mock has to be in place before either imports; the platform-neutral
+ * The F-key bar on macOS, where "Open terminal here" exists (`openTerminalHere`) and takes the F9 slot.
+ * Its own file because the platform and capabilities are set before anything imports; the platform-neutral
  * cases live in `FunctionKeyBar.test.ts`.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { mount, flushSync } from 'svelte'
 
-vi.mock('#lib/shortcuts/key-capture.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#lib/shortcuts/key-capture.js')>()),
-  isMacOS: () => true,
-}))
+vi.hoisted(() => {
+  vi.stubGlobal('__CMDR_PLATFORM__', 'macos')
+  vi.stubGlobal('__CMDR_CAPABILITIES__', { openTerminalHere: true })
+})
 vi.mock('@tauri-apps/plugin-store', () => ({
   load: vi.fn(() =>
     Promise.resolve({
@@ -28,7 +27,6 @@ vi.mock('#lib/ipc/bindings.js', () => ({
 
 import FunctionKeyBar from './FunctionKeyBar.svelte'
 import type { CommandId } from '#lib/commands/index.js'
-import { toPlatformShortcut } from '#lib/shortcuts/key-capture.js'
 
 describe('FunctionKeyBar on macOS', () => {
   it('adds a Terminal button in the F9 slot that opens a terminal here', () => {
@@ -59,8 +57,7 @@ describe('FunctionKeyBar on macOS', () => {
     const buttons = target.querySelectorAll('button')
     expect(buttons).toHaveLength(8)
     expect(buttons[7].disabled).toBe(true)
-    // The chip goes through `toPlatformShortcut`, whose own platform read isn't mocked.
-    expect(buttons[7].querySelector('kbd')?.textContent).toBe(toPlatformShortcut('⇧F9'))
+    expect(buttons[7].querySelector('kbd')?.textContent).toBe('⇧F9')
 
     document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
     document.body.removeChild(target)

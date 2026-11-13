@@ -11,7 +11,7 @@
     import Icon from '#lib/ui/Icon.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import { errorMessage, undoSkipMessage } from './ask-cmdr-labels'
+    import { errorMessage, providerBusyMessage, undoSkipMessage } from './ask-cmdr-labels'
     import { renderAssistantMarkdown } from './ask-cmdr-markdown'
     import { displaySegments, groupKey } from './ask-cmdr-rounds'
     import { groupSummaryText } from './ask-cmdr-tool-group-summary'
@@ -96,7 +96,7 @@
 {#if message.kind === 'user'}
     <div class="msg user">
         <div class="user-stack">
-            <div class="bubble" data-text-region>{message.text}</div>
+            <div class="bubble" data-text-region data-find-region>{message.text}</div>
             {#if message.attachments.length > 0}
                 <div class="user-attachments">
                     {#each message.attachments as attachment (attachment.path)}
@@ -132,7 +132,7 @@
                     {/if}
                 </div>
             {:else}
-                <div class="prose" data-text-region aria-live={segment.lastRound ? 'polite' : undefined}>
+                <div class="prose" data-text-region data-find-region aria-live={segment.lastRound ? 'polite' : undefined}>
                     <!-- eslint-disable-next-line svelte/no-at-html-tags -- untrusted model text is HTML-entity-escaped (escapeForMarkdownLite) before snarkdown inside renderAssistantMarkdown; this is the XSS boundary. -->
                     {@html renderAssistantMarkdown(segment.text)}{#if message.streaming && index === segments.length - 1}<span
                             class="cursor"
@@ -141,7 +141,13 @@
                 </div>
             {/if}
         {/each}
-        {#if message.thinking || message.stalled}
+        {#if message.busy}
+            <!-- Before the stall line: a busy provider's wait is progress the backend reports. -->
+            <div class="status-line" role="status">
+                <span class="status-glyph"><Spinner size="sm" /></span>
+                <span>{providerBusyMessage(message.busy)}</span>
+            </div>
+        {:else if message.thinking || message.stalled}
             <div class="status-line" role="status">
                 <span class="status-glyph"><Spinner size="sm" /></span>
                 <span>{message.stalled ? tString('askCmdr.stalled') : tString('askCmdr.thinking')}</span>
@@ -165,7 +171,7 @@
     <div class="msg error" role="status">
         <Icon name="triangle-alert" size={14} aria-hidden="true" />
         <div class="error-stack">
-            <span>{errorMessage(message.errorKind, message.managed)}</span>
+            <span>{errorMessage(message.errorKind, message.managed, message.provider)}</span>
             {#if message.detail}
                 <!-- The provider's own wording, so the user sees what to fix. Plain {text}
                      (Svelte auto-escapes) — never {@html}; this string is untrusted. -->

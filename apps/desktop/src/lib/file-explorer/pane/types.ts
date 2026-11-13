@@ -6,10 +6,20 @@ import type { FavoritesMenuOpenTrigger } from '../navigation/favorites-analytics
 import type { HistoryCursor } from '../navigation/navigation-history'
 import type { PaneRowState } from './pane-row-state'
 import type { CursorReadOptions } from './pressed-rows'
+import type { CreatePress } from './dialog-props'
+import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './entry-activation'
 import type { ResortResult, SortColumn } from '../types'
 
 /** Options for `startRename`. */
 export interface StartRenameOptions {
+  /** The pane whose cursor item to rename, defaulting to the focused one. */
+  pane?: 'left' | 'right'
+  /** Who asked, for the operation log. Absent, it's a person's F2. */
+  initiator?: Initiator
+  /** It opened by itself, so the editor must arm before a keystroke can touch it. */
+  guard?: boolean
+  /** The MCP round trip that asked: answered when the editor is on its way, or with why it isn't. */
+  mcpRequestId?: string
   /**
    * Suppresses the extension-change confirmation for THIS auto-started rename
    * only (used by paste-clipboard-as-file, where renaming a fresh `pasted.txt`
@@ -116,29 +126,42 @@ export interface CopyPathBetweenPanesArgs {
 }
 
 /**
- * Shared args for the copy / move / compress dialog openers: an optional
- * pre-answered conflict policy and MCP round-trip id, both `string`. Used by
- * `ExplorerAPI.openCopyDialog` / `.openMoveDialog` / `.openCompressDialog`, each
- * of which took `(autoConfirm?, onConflict?, mcpRequestId?, initiator?)` as four
- * positional params with `onConflict` and `mcpRequestId` sharing `string`.
+ * Shared args for the copy / move / compress dialog openers. Used by
+ * `ExplorerAPI.openCopyDialog` / `.openMoveDialog` / `.openCompressDialog`.
+ * `pane` is the source, defaulting to the focused one. `onConflict` is an MCP
+ * policy name the dialog opens on as a preset (`remembered-conflict-policy.ts`).
+ * `mcpRequestId` is the round trip that asked: the opener answers it when the
+ * dialog is up, or says why nothing opened.
  */
 export interface OpenTransferDialogArgs {
-  autoConfirm?: boolean
+  pane?: 'left' | 'right'
   onConflict?: string
   mcpRequestId?: string
-  initiator?: Initiator
+  initiator: Initiator
+  /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
+  guard?: boolean
 }
 
 /**
- * Args for `ExplorerAPI.openDeleteDialog`, which took
- * `(permanent, autoConfirm?, mcpRequestId?, initiator?)` with `permanent` and
- * `autoConfirm` sharing `boolean`.
+ * Args for `ExplorerAPI.openDeleteDialog`. `pane` and `mcpRequestId` as in
+ * `OpenTransferDialogArgs`.
  */
 export interface OpenDeleteDialogArgs {
+  pane?: 'left' | 'right'
   permanent: boolean
-  autoConfirm?: boolean
   mcpRequestId?: string
-  initiator?: Initiator
+  initiator: Initiator
+  /** As in `OpenTransferDialogArgs`. */
+  guard?: boolean
+}
+
+/** Args for `ExplorerAPI.openNewFolderDialog` and `.openNewFileDialog`. */
+export interface OpenNamingDialogArgs {
+  pane?: 'left' | 'right'
+  mcpRequestId?: string
+  initiator: Initiator
+  /** As in `OpenTransferDialogArgs`. */
+  guard?: boolean
 }
 
 /** State snapshot for swapping panes without backend calls. */
@@ -146,6 +169,8 @@ export interface SwapState {
   currentPath: string
   listingId: string
   totalCount: number
+  /** The hidden items the pane's empty state names: it travels with the rows. */
+  hiddenCount: number
   /** The column the listing's rows are ordered by: it travels with them. */
   effectiveSortBy: SortColumn | null
   cursorIndex: number
@@ -281,6 +306,8 @@ export interface FilePaneAPI {
   clearOperationSnapshot(): string[] | 'all' | null
 
   isRenaming(): boolean
+  /** The MCP `dialog_confirm`: commits the open editor, under `name` when given. */
+  commitRenameFromTool(name?: string): Promise<CreatePress>
   startRename(options?: StartRenameOptions): void
   cancelRename(): void
 
@@ -317,6 +344,10 @@ export interface FilePaneAPI {
 
   /** Opens the entry under the cursor; awaits directory load or OS handoff. */
   openCursorItem(): Promise<void>
+  /** What opening the entry under the cursor would do, `null` with nothing to say about. */
+  describeCursorItem(): CursorItemDescription | null
+  /** `openCursorItem` for a tool, checked against what a person agreed to. */
+  openCursorItemForTool(gate: ToolOpenGate): Promise<ToolOpenAnswer>
 
   /** Type-to-jump: route one printable keystroke into the pane's buffer. */
   handleJumpKeystroke(char: string): void
@@ -343,6 +374,12 @@ export interface FilePaneAPI {
   commitQuickFilter(): void
   /** Quick filter: re-open a committed pattern for editing. */
   uncommitQuickFilter(): void
+  /** Quick filter: whether the person is still typing into it (`quick-filter-typing.ts`). */
+  isFilterTypingLive(): boolean
+  /** Quick filter: the cursor moved, so the next bound key runs its command. */
+  endFilterTyping(): void
+  /** Quick filter: a key that could have typed `char` ran its command (the once-ever hint). */
+  noteFilterKeyRanCommand(char: string): void
 
   /** Debug only: inject a FriendlyError into this pane's error state. */
   injectError(friendly: FriendlyError): void
@@ -470,6 +507,7 @@ export interface SearchResultsViewAPI {
   setCursorIndex(index: number): void
   findItemIndex(name: string): number
   openCursorItem(): void
+  getCursorEntry(): FileEntry | undefined
   isMissing(): boolean
 }
 

@@ -17,7 +17,9 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_fs::volume::WriteMode;
-use cmdr_fs::volume::{ListingProgress, StreamLength, UnlockOutcome, Volume, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{
+    ListingProgress, LockedContainer, Presence, StreamLength, UnlockOutcome, Volume, VolumeError, VolumeReadStream,
+};
 
 /// A zip written into a scratch dir, cleaned up on drop. Hands out
 /// `ArchiveVolume`s backed by a configurable parent (default: a plain
@@ -490,7 +492,10 @@ async fn browsing_works_but_extracting_an_encrypted_entry_needs_a_password() {
     // "damaged"), so the frontend prompts.
     assert!(matches!(
         volume.open_read_stream(Path::new("secret.txt")).await,
-        Err(VolumeError::NeedsPassword { wrong_attempt: false })
+        Err(VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: false,
+        })
     ));
 }
 
@@ -505,7 +510,10 @@ async fn set_password_lets_the_volume_extract_an_encrypted_entry() {
     // No password yet: typed needs-password.
     assert!(matches!(
         volume.open_read_stream(Path::new("secret.txt")).await,
-        Err(VolumeError::NeedsPassword { wrong_attempt: false })
+        Err(VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: false,
+        })
     ));
 
     // After storing the password, the same read decrypts.
@@ -533,7 +541,13 @@ async fn a_wrong_password_surfaces_as_needs_password_wrong_attempt() {
     let mut stream = volume.open_read_stream(Path::new("secret.txt")).await.unwrap();
     let err = drain(stream.as_mut()).await.unwrap_err();
     assert!(
-        matches!(err, VolumeError::NeedsPassword { wrong_attempt: true }),
+        matches!(
+            err,
+            VolumeError::NeedsPassword {
+                container: LockedContainer::Archive,
+                wrong_attempt: true,
+            }
+        ),
         "got {err:?}"
     );
 }
@@ -552,7 +566,10 @@ async fn header_encrypted_7z_browse_prompts_then_lists_and_extracts() {
     // signal — the browse-time prompt (a zip would have listed fine here).
     assert!(matches!(
         volume.list_directory(Path::new(""), None).await,
-        Err(VolumeError::NeedsPassword { wrong_attempt: false })
+        Err(VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: false,
+        })
     ));
 
     // After storing the password, browsing AND extraction work.
@@ -568,6 +585,20 @@ async fn header_encrypted_7z_browse_prompts_then_lists_and_extracts() {
 }
 
 #[tokio::test]
+async fn a_locked_archive_cant_say_whats_inside_but_an_open_one_can() {
+    // Before the password, the index won't open: "couldn't tell", ❌ never "absent",
+    // which the pane's deleted-folder walk-up reads as "deleted" (#1018).
+    let bytes = build_encrypted_7z(&[("secret.txt", b"top secret 7z")], "hunter2", true);
+    let archive = TestArchive::from_bytes(bytes);
+    let volume = archive.sevenz_volume();
+    assert_eq!(volume.presence(Path::new("secret.txt")).await, Presence::Unknown);
+
+    volume.set_password("hunter2".to_string());
+    assert_eq!(volume.presence(Path::new("secret.txt")).await, Presence::Present);
+    assert_eq!(volume.presence(Path::new("missing.txt")).await, Presence::Absent);
+}
+
+#[tokio::test]
 async fn header_encrypted_7z_wrong_password_browse_is_wrong_attempt() {
     let bytes = build_encrypted_7z(&[("secret.txt", b"top secret")], "correct", true);
     let archive = TestArchive::from_bytes(bytes);
@@ -576,7 +607,10 @@ async fn header_encrypted_7z_wrong_password_browse_is_wrong_attempt() {
     // Browsing with the wrong password re-prompts with the wrong-attempt copy.
     assert!(matches!(
         volume.list_directory(Path::new(""), None).await,
-        Err(VolumeError::NeedsPassword { wrong_attempt: true })
+        Err(VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: true,
+        })
     ));
 }
 
@@ -596,7 +630,10 @@ async fn a_freshly_minted_volume_forgets_the_password_lru_eviction_semantic() {
     let reminted = archive.volume();
     assert!(matches!(
         reminted.open_read_stream(Path::new("secret.txt")).await,
-        Err(VolumeError::NeedsPassword { wrong_attempt: false })
+        Err(VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: false,
+        })
     ));
 }
 
@@ -625,7 +662,10 @@ async fn the_unlock_seam_stores_the_password_unchecked() {
     locked.forget_password();
     assert!(matches!(
         volume.open_read_stream(Path::new("secret.txt")).await,
-        Err(VolumeError::NeedsPassword { wrong_attempt: false })
+        Err(VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: false,
+        })
     ));
 }
 
@@ -838,7 +878,7 @@ async fn entry_paths_keep_a_url_rooted_archive_path_spelled_exactly() {
     //
     // Built the way the host builds it, from the boundary split of a pane path,
     // so this covers the whole seam rather than just the join at the end.
-    let pane_path = Path::new("sftp://ada@nas.local:22/srv/data/archive.zip");
+    let pane_path = Path::new("sftp://test_user_1@testnas.local:22/srv/data/archive.zip");
     let (archive_path, inner) = cmdr_fs::archive_format::archive_boundary_candidate(pane_path).expect("boundary");
     assert!(inner.as_os_str().is_empty(), "the pane sits at the archive root");
 
@@ -862,19 +902,22 @@ async fn entry_paths_keep_a_url_rooted_archive_path_spelled_exactly() {
     assert_eq!(
         paths,
         vec![
-            "sftp://ada@nas.local:22/srv/data/archive.zip/dir",
-            "sftp://ada@nas.local:22/srv/data/archive.zip/a.txt"
+            "sftp://test_user_1@testnas.local:22/srv/data/archive.zip/dir",
+            "sftp://test_user_1@testnas.local:22/srv/data/archive.zip/a.txt"
         ]
     );
 
     // And one level in, reached by the path the pane just got handed.
     let inner = volume
-        .list_directory(Path::new("sftp://ada@nas.local:22/srv/data/archive.zip/dir"), None)
+        .list_directory(
+            Path::new("sftp://test_user_1@testnas.local:22/srv/data/archive.zip/dir"),
+            None,
+        )
         .await
         .unwrap();
     assert_eq!(
         inner.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
-        vec!["sftp://ada@nas.local:22/srv/data/archive.zip/dir/b.txt"]
+        vec!["sftp://test_user_1@testnas.local:22/srv/data/archive.zip/dir/b.txt"]
     );
 }
 
@@ -1009,7 +1052,10 @@ fn an_encryption_no_password_can_open_is_rejected_not_prompted() {
     ));
     assert!(matches!(
         to_volume_error(ArchiveError::Encrypted),
-        VolumeError::NeedsPassword { wrong_attempt: false }
+        VolumeError::NeedsPassword {
+            wrong_attempt: false,
+            ..
+        }
     ));
 }
 

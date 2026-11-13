@@ -27,13 +27,13 @@
   "@stateRecovery.license.openSettings": {
     "sourceHash": "3f94010"
   },
-  "stateRecovery.appStatus.title": "Cmdr не вдалося прочитати, які папки були відкриті на ваших панелях, тож панелі відкриються в домашній папці",
+  "stateRecovery.appStatus.title": "{platform, select, windows {Cmdr не вдалося прочитати, які папки були відкриті на ваших панелях, тож панелі відкриються в папці користувача} other {Cmdr не вдалося прочитати, які папки були відкриті на ваших панелях, тож панелі відкриються в домашній папці}}",
   "@stateRecovery.appStatus.title": {
-    "sourceHash": "521f5eb"
+    "sourceHash": "1f92563"
   },
   "stateRecovery.operationLog.title": "Cmdr не вдалося прочитати ваш журнал операцій, тож журнал почнеться з нуля",
   "@stateRecovery.operationLog.title": {
-    "sourceHash": "0bfa904"
+    "sourceHash": "e4e9fb0"
   },
   "stateRecovery.chatHistory.title": "Cmdr не вдалося прочитати ваші чати Ask Cmdr, тож список чатів порожній",
   "@stateRecovery.chatHistory.title": {
@@ -46,6 +46,10 @@
   "stateRecovery.goToPathHistory.title": "Cmdr не вдалося прочитати ваші недавні записи «Перейти до папки», тож список починається спочатку",
   "@stateRecovery.goToPathHistory.title": {
     "sourceHash": "c1c95a1"
+  },
+  "stateRecovery.commandLineHistory.title": "Cmdr couldn’t read your command line history, so the list starts fresh",
+  "@stateRecovery.commandLineHistory.title": {
+    "sourceHash": "46eed5a"
   },
   "stateRecovery.searchHistory.title": "Cmdr не вдалося прочитати ваші недавні пошуки, тож список починається спочатку",
   "@stateRecovery.searchHistory.title": {
@@ -115,17 +119,17 @@
   "@stateRecovery.credentials.title": {
     "sourceHash": "e4821b8"
   },
-  "stateRecovery.credentials.body": "Так буває після перенесення на новий компʼютер. Cmdr знову запитає кожен пароль, коли він знадобиться наступного разу.",
+  "stateRecovery.credentials.body": "{platform, select, windows {Так буває після перенесення на новий ПК. Cmdr знову запитає кожен пароль, коли він знадобиться наступного разу.} other {Так буває після перенесення на новий компʼютер. Cmdr знову запитає кожен пароль, коли він знадобиться наступного разу.}}",
   "@stateRecovery.credentials.body": {
-    "sourceHash": "afac266"
+    "sourceHash": "c89f267"
   },
   "stateRecovery.keptCopy": "Cmdr зберіг старий файл тут: {path}.",
   "@stateRecovery.keptCopy": {
     "sourceHash": "634e87d"
   },
-  "stateRecovery.showInFinder": "Показати у Finder",
+  "stateRecovery.showInFinder": "{platform, select, macos {Показати у Finder} windows {Показати у Провіднику} other {Показати у файловому менеджері}}",
   "@stateRecovery.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "stateRecovery.dismiss": "Закрити",
   "@stateRecovery.dismiss": {

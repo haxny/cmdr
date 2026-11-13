@@ -72,7 +72,9 @@ emits `write-complete` and reports an `InstantMutationFact` instead.
 The engine's payloads (`crates/cmdr-operations/src/types/events.rs`, plus `OperationsChanged` and `MutationSettled`) derive only
 `serde` + `specta::Type`; the Tauri event, with its wire name, is the app's. `wire_event!` gives each a newtype that
 derives `tauri_specta::Event` with `#[serde(transparent)]`, `ipc.rs`'s `collect_events!` registers the newtypes, and
-every emit site writes `wire::WriteProgress(event).emit(&app)`. A payload emitted unwrapped doesn't compile.
+every emit site writes `wire::WriteProgress(event).emit(&app)`. A payload emitted unwrapped doesn't compile. One
+wrapper carries the operation log's payload rather than the engine's: `OperationLogTreeBackfill` (the item tree's
+backfill steps, emitted by `commands/operation_log.rs`), here because it needs the same foreign-type wrapper.
 
 - **Decision: wrappers, not app-side mirror structs.** Why: the orphan rule forbids implementing `tauri_specta::Event`
   on another crate's type, and once the engine is a crate its payloads are foreign. A newtype is one line per payload;
@@ -341,8 +343,14 @@ other modules reach `smb_test_support` from there: `listing_host/tests/smb_pane_
   module path, so moving where the SMB client lives silently empties the capture rather than failing anything.
 - **SMB soak test** (`smb_soak_copy_loop` in `smb_soak_test.rs`): repeats the SMB→Local copy pipeline for hundreds to
   thousands of iterations and watches RSS, open FDs, SMB credits, and per-iteration wall-clock drift. Catches
-  accumulating bugs the single-shot integration tests can't see (credit leak, FD leak, memory growth, slowdown).
-  Default mode: `CMDR_SOAK_ITERATIONS=100` (≈5 s against Docker). Long mode: `CMDR_SOAK_DURATION_SECS=1800` (30 min,
-  via `./scripts/soak-smb.sh`). CI has a `workflow_dispatch`-only job in `slow-checks.yml`. It is deliberately outside
-  the gating lane, so it carries no `smb_integration_` prefix.
+  accumulating bugs the single-shot integration tests can't see (credit leak, FD leak, memory growth, slowdown). The
+  memory check samples CURRENT RSS (`sysinfo`) every iteration and fails when the last-10% median exceeds 1.3× the
+  median of iterations 10–20% (the first 10% is warm-up); `rss_trend` is pure and unit-tested. Peak RSS (`getrusage`)
+  is logged only: it never falls, so a slow leak stays invisible until it beats the setup's biggest spike.
+  Short mode: `CMDR_SOAK_ITERATIONS=100 ./scripts/soak-smb.sh` (≈90 s against Docker). Long mode: the script with no
+  env runs `CMDR_SOAK_DURATION_SECS=1800` (30 min). CI has a `workflow_dispatch`-only job in `slow-checks.yml`. It is
+  deliberately outside the gating lane, so it carries no `smb_integration_` prefix. ❗ Always go through the script:
+  it's the one SMB test that runs outside the check runner, so the script exports the stack's `SMB_CONSUMER_*_PORT`
+  itself (`stack-lease ports smb`). A raw `cargo test` dials smb2's 10481, where nothing listens, which is how the CI
+  soak sat red with `ConnectionRefused` from 2026-09-23 to 2026-11-03.
 

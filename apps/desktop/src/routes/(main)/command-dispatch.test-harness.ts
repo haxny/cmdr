@@ -19,8 +19,8 @@ import type { ExplorerAPI } from './explorer-api'
 // --- The exempt-id set (derived; the suite self-checks the count) ----------
 /**
  * The ids registered (for the rebinding UI) but with NO dispatch handler —
- * four families: native-menu-owned (`app.quit`/`hide`/`hideOthers`/`showAll`),
- * per-keystroke P2 (`nav.up`/`down`/`left`/`right`/`firstInFull`),
+ * four families: app-menu-only (`app.hide`/`hideOthers`/`showAll`),
+ * per-keystroke P2 (`nav.up`/`down`/`left`/`right`/`firstInFull`/`lastInFull`),
  * component-scoped (palette/volume/network/share/errorPane/queue), and the viewer
  * window's own keys (`viewer.*`). Mirrors the
  * production `DispatchExemptId` union (`command-handlers/types.ts`), kept as an
@@ -28,7 +28,6 @@ import type { ExplorerAPI } from './explorer-api'
  * vs exempt split rather than trusting the code it characterizes.
  */
 export const EXEMPT_IDS = [
-  'app.quit',
   'app.hide',
   'app.hideOthers',
   'app.showAll',
@@ -63,6 +62,12 @@ export const EXEMPT_IDS = [
   'multiRename.moveRowUp',
   'multiRename.moveRowDown',
   'multiRename.rename',
+  'operationLog.goToItems',
+  'operationLog.toggleItem',
+  'operationLog.toggleItemAndDown',
+  'operationLog.selectAll',
+  'operationLog.deselectAll',
+  'operationLog.rollBack',
   'network.selectHost',
   'share.back',
   'share.selectShare',
@@ -103,6 +108,15 @@ export const EXEMPT_IDS = [
   'tags.undo',
   'tags.redo',
   'tags.filter',
+  'askCmdr.find',
+  'askCmdr.findNext',
+  'askCmdr.findPrevious',
+  'search.newQuery',
+  'search.toggleRecent',
+  'search.modeByNumber',
+  'viewer.search',
+  'viewer.toggleSearchRegex',
+  'viewer.toggleSearchCase',
   'errorPane.toggleTechnicalDetails',
   'viewer.toggleWordWrap',
   'viewer.toggleTail',
@@ -640,16 +654,43 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   {
     id: 'file.copy',
     expect: (e) => {
-      expect(e.openCopyDialog).toHaveBeenCalledExactlyOnceWith(undefined)
+      expect(e.openCopyDialog).toHaveBeenCalledExactlyOnceWith({ initiator: 'user' })
+    },
+  },
+  {
+    // Only an ABSENT payload is a person. A payload that names nobody stays
+    // unnamed, so it fails closed at `confirmation-skip.ts`.
+    id: 'file.copy',
+    args: { onConflict: 'skip_all' },
+    expect: (e) => {
+      expect(e.openCopyDialog).toHaveBeenCalledExactlyOnceWith({ onConflict: 'skip_all' })
+    },
+  },
+  {
+    id: 'file.delete',
+    args: { permanent: true },
+    expect: (e) => {
+      expect(e.openDeleteDialog).toHaveBeenCalledExactlyOnceWith({
+        pane: undefined,
+        permanent: true,
+        mcpRequestId: undefined,
+        initiator: undefined,
+      })
+    },
+  },
+  {
+    id: 'file.compress',
+    expect: (e) => {
+      expect(e.openCompressDialog).toHaveBeenCalledExactlyOnceWith({ initiator: 'user' })
     },
   },
   {
     id: 'file.copy',
-    args: { autoConfirm: true, onConflict: 'overwrite_all', initiator: 'aiClient' },
+    args: { pane: 'right', onConflict: 'overwrite_all', initiator: 'aiClient' },
     expect: (e) => {
-      // The MCP `initiator` rides the same handler path as autoConfirm/onConflict.
+      // The MCP `initiator` rides the same handler path as pane/onConflict.
       expect(e.openCopyDialog).toHaveBeenCalledExactlyOnceWith({
-        autoConfirm: true,
+        pane: 'right',
         onConflict: 'overwrite_all',
         initiator: 'aiClient',
       })
@@ -665,15 +706,15 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   {
     id: 'file.move',
     expect: (e) => {
-      expect(e.openMoveDialog).toHaveBeenCalledExactlyOnceWith(undefined)
+      expect(e.openMoveDialog).toHaveBeenCalledExactlyOnceWith({ initiator: 'user' })
     },
   },
   {
     id: 'file.move',
-    args: { autoConfirm: false, onConflict: 'skip_all', initiator: 'aiClient' },
+    args: { pane: 'left', onConflict: 'skip_all', initiator: 'aiClient' },
     expect: (e) => {
       expect(e.openMoveDialog).toHaveBeenCalledExactlyOnceWith({
-        autoConfirm: false,
+        pane: 'left',
         onConflict: 'skip_all',
         initiator: 'aiClient',
       })
@@ -682,47 +723,47 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   {
     id: 'file.newFolder',
     expect: (e) => {
-      expect(e.openNewFolderDialog).toHaveBeenCalledExactlyOnceWith(undefined, undefined, undefined)
+      expect(e.openNewFolderDialog).toHaveBeenCalledExactlyOnceWith({ initiator: 'user' })
     },
   },
   {
     id: 'file.newFolder',
     args: { initiator: 'aiClient' },
     expect: (e) => {
-      expect(e.openNewFolderDialog).toHaveBeenCalledExactlyOnceWith(undefined, undefined, 'aiClient')
+      expect(e.openNewFolderDialog).toHaveBeenCalledExactlyOnceWith({ initiator: 'aiClient' })
     },
   },
   {
     id: 'file.newFile',
     expect: (e) => {
-      expect(e.openNewFileDialog).toHaveBeenCalledExactlyOnceWith(undefined, undefined, undefined)
+      expect(e.openNewFileDialog).toHaveBeenCalledExactlyOnceWith({ initiator: 'user' })
     },
   },
   {
     id: 'file.newFile',
     args: { initiator: 'aiClient' },
     expect: (e) => {
-      expect(e.openNewFileDialog).toHaveBeenCalledExactlyOnceWith(undefined, undefined, 'aiClient')
+      expect(e.openNewFileDialog).toHaveBeenCalledExactlyOnceWith({ initiator: 'aiClient' })
     },
   },
   {
     id: 'file.delete',
     expect: (e) => {
       expect(e.openDeleteDialog).toHaveBeenCalledExactlyOnceWith({
+        pane: undefined,
         permanent: false,
-        autoConfirm: undefined,
         mcpRequestId: undefined,
-        initiator: undefined,
+        initiator: 'user',
       })
     },
   },
   {
     id: 'file.delete',
-    args: { autoConfirm: true, initiator: 'aiClient' },
+    args: { pane: 'right', initiator: 'aiClient' },
     expect: (e) => {
       expect(e.openDeleteDialog).toHaveBeenCalledExactlyOnceWith({
+        pane: 'right',
         permanent: false,
-        autoConfirm: true,
         mcpRequestId: undefined,
         initiator: 'aiClient',
       })
@@ -731,7 +772,7 @@ export const DELEGATE_ROWS: DelegateRow[] = [
   {
     id: 'file.deletePermanently',
     expect: (e) => {
-      expect(e.openDeleteDialog).toHaveBeenCalledExactlyOnceWith({ permanent: true })
+      expect(e.openDeleteDialog).toHaveBeenCalledExactlyOnceWith({ permanent: true, initiator: 'user' })
     },
   },
   {
@@ -784,7 +825,7 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     },
   },
 
-  // --- Edit (pasteAsMove: no activeElement check) ---
+  // --- Edit (pasteAsMove, with no text field focused) ---
   {
     id: 'edit.pasteAsMove',
     expect: (e) => {

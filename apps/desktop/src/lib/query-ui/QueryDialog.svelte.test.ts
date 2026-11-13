@@ -8,8 +8,9 @@
  * regressions there don't cascade through every consumer.
  */
 
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { mount, unmount, tick } from 'svelte'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { computeAccessibleName } from 'dom-accessibility-api'
 import { writable } from 'svelte/store'
 import QueryDialog from './QueryDialog.svelte'
@@ -17,6 +18,7 @@ import { createQueryFilterState, type QueryFilterState } from './query-filter-st
 import { createRecentItemsState } from './recent-items/recent-items-state.svelte'
 import type { QueryDialogConfig, AiTranslateResult } from './query-dialog-config'
 import { getToasts, clearAllToasts } from '#lib/ui/toast/toast-store.svelte.js'
+import { pastPendingFrames, untilFocusNamesARow } from '#lib/test-frames.js'
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import type { HistoryEntry } from '#lib/tauri-commands/index.js'
 
@@ -38,6 +40,10 @@ vi.mock('#lib/icon-cache.js', () => ({
   getCachedIcon: vi.fn(() => undefined),
   getCachedCustomFolderIcon: () => undefined,
 }))
+
+// The dialog's keys are spoken in macOS's chords here (⌘N, ⌥⏎); `query-shortcuts.test.ts` covers
+// Windows and Linux.
+beforeEach(() => withPlatform('macos'))
 
 interface MountedDialog {
   overlay: Element
@@ -140,6 +146,7 @@ function mountQueryDialog(opts: MountOptions = {}): MountedDialog {
       if (opts.runQueryError !== undefined) return Promise.reject(opts.runQueryError)
       return Promise.resolve(opts.runQueryResult ?? { entries: [], totalCount: 0 })
     },
+    loadMore: () => Promise.resolve(null),
     translateAi: opts.translateAi
       ? (() => {
           const fn = opts.translateAi
@@ -151,14 +158,14 @@ function mountQueryDialog(opts: MountOptions = {}): MountedDialog {
       : undefined,
     primaryAction: {
       label: 'Primary',
-      shortcutHint: '⌥⏎',
+      shortcut: 'primaryAction',
       handler: (entries) => {
         calls.primary.push(entries)
       },
     },
     secondaryAction: {
       label: 'Secondary',
-      shortcutHint: '⏎',
+      shortcut: 'enter',
       handler: (entry) => {
         calls.secondary.push(entry)
       },
@@ -317,7 +324,7 @@ describe('QueryDialog primary / secondary actions', () => {
   })
 })
 
-describe('QueryDialog ⌘N and ⌘H', () => {
+describe('QueryDialog ⌘N and ⌘Y', () => {
   it('⌘N invokes the consumer onClearState hook', async () => {
     const { overlay, calls, cleanup } = mountQueryDialog()
     await tick()
@@ -331,17 +338,17 @@ describe('QueryDialog ⌘N and ⌘H', () => {
     cleanup()
   })
 
-  it('⌘H opens the recent-items dropdown, and toggles it shut again', async () => {
+  it('⌘Y opens the recent-items dropdown, and toggles it shut again', async () => {
     const { overlay, cleanup } = mountQueryDialog({ recentEntries: [RECENT_ENTRY] })
     await settle()
 
     expect(document.body.querySelector('.recent-popover')).toBeNull()
 
-    dispatchKey(overlay, 'h', { meta: true })
+    dispatchKey(overlay, 'y', { meta: true })
     await tick()
     expect(document.body.querySelector('.recent-popover')).not.toBeNull()
 
-    dispatchKey(overlay, 'h', { meta: true })
+    dispatchKey(overlay, 'y', { meta: true })
     await tick()
     expect(document.body.querySelector('.recent-popover')).toBeNull()
 
@@ -350,7 +357,7 @@ describe('QueryDialog ⌘N and ⌘H', () => {
 })
 
 /**
- * The query field is a combobox over the recent-items history: the chevron, `⌘H`, and
+ * The query field is a combobox over the recent-items history: the chevron, `⌘Y`, and
  * `ArrowDown` (when there's no result list to walk) all open the same dropdown, and picking
  * a row LOADS the entry without running it.
  */
@@ -380,6 +387,24 @@ describe('QueryDialog recent-items dropdown', () => {
     dispatchKey(overlay, 'ArrowDown')
     await tick()
     expect(document.body.querySelector('.recent-popover')).toBeNull()
+    expect(state.getCursorIndex()).toBe(1)
+    cleanup()
+  })
+
+  it('holds ↓ on the last row while more results are still to come, instead of looping to the top', async () => {
+    const { overlay, state, cleanup } = mountQueryDialog({
+      initialQuery: '*.jpg',
+      // Two rows on screen of 50 found: the list's end isn't the results' end.
+      runQueryResult: { entries: [SAMPLE_RESULT, { ...SAMPLE_RESULT, path: '/b', name: 'b.jpg' }], totalCount: 50 },
+    })
+    await settle()
+    dispatchKey(overlay, 'Enter')
+    await settle()
+
+    dispatchKey(overlay, 'ArrowDown')
+    expect(state.getCursorIndex()).toBe(1)
+    const held = dispatchKey(overlay, 'ArrowDown')
+    expect(held.defaultPrevented).toBe(true)
     expect(state.getCursorIndex()).toBe(1)
     cleanup()
   })
@@ -438,7 +463,7 @@ describe('QueryDialog recent-items dropdown', () => {
     await settle()
     const runsBefore = calls.runQuery
 
-    dispatchKey(overlay, 'h', { meta: true })
+    dispatchKey(overlay, 'y', { meta: true })
     await tick()
     const popover = document.body.querySelector('.recent-popover')
     expect(popover).not.toBeNull()
@@ -461,7 +486,7 @@ describe('QueryDialog recent-items dropdown', () => {
     await settle()
     const runsBefore = calls.runQuery
 
-    dispatchKey(overlay, 'h', { meta: true })
+    dispatchKey(overlay, 'y', { meta: true })
     await tick()
     const row = document.body.querySelector('.recent-popover .result-row') as HTMLButtonElement
     expect(row).not.toBeNull()
@@ -825,12 +850,6 @@ describe('QueryDialog focus restore', () => {
 // cursor was on. The id lands a frame after the field takes focus (deferred helper), so
 // each check waits past that frame.
 describe('QueryDialog query field as a combobox', () => {
-  /** Past the deferred active descendant's frame (or its 100 ms fallback). */
-  async function frame(): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    await tick()
-  }
-
   function activeOption(input: HTMLInputElement): Element | null {
     const id = input.getAttribute('aria-activedescendant')
     if (!id) return null
@@ -851,7 +870,9 @@ describe('QueryDialog query field as a combobox', () => {
     const input = overlay.querySelector('.query-bar input') as HTMLInputElement
     input.blur()
     input.focus()
-    await frame()
+    // Flushed first: the id from before the blur is still in the DOM until the refocus holds it back.
+    await tick()
+    await untilFocusNamesARow()
     const listbox = overlay.querySelector('[role="listbox"]')
     expect(input.getAttribute('role')).toBe('combobox')
     expect(input.getAttribute('aria-expanded')).toBe('true')
@@ -870,8 +891,9 @@ describe('QueryDialog query field as a combobox', () => {
   it('is collapsed and names nothing while there are no results', async () => {
     const { overlay, cleanup } = mountQueryDialog()
     await settle()
-    await frame()
     const input = overlay.querySelector('.query-bar input') as HTMLInputElement
+    expect(document.activeElement).toBe(input)
+    await pastPendingFrames()
     expect(input.getAttribute('role')).toBe('combobox')
     expect(input.getAttribute('aria-expanded')).toBe('false')
     expect(input.hasAttribute('aria-activedescendant')).toBe(false)

@@ -23,7 +23,7 @@ use crate::event_sinks::OperationEventSink;
 use crate::routed_writes::{first_routed, routed_transfer_refusal};
 use crate::source_binding::ExpectedSources;
 use crate::transfer::volume::{PathRole, unregistered_volume_error};
-use crate::types::{ConflictResolution, ReadOnlySide, VolumeCopyConfig, WriteOperationStartResult};
+use crate::types::{ConflictResolution, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationStartResult};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::twin_path;
 use cmdr_fs::volume::{RenameWork, Volume};
@@ -62,6 +62,11 @@ impl crate::Operations {
         // share one folder, so the refusal names the source side.
         // Collected, ❌ not a lazy `flat_map`: a closure held across the await makes the
         // future not general enough for a Tauri command to hold.
+        // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
+        let sources: Vec<PathBuf> = rows.iter().map(|row| row.source.clone()).collect();
+        if let Some(error) = self.home_folder_guard(&volume_id, &sources, HomeFolderAction::Rename) {
+            return Err(RenameStartError::Engine { error });
+        }
         let touched: Vec<&Path> = rows
             .iter()
             .flat_map(|row| [row.source.as_path(), row.destination.as_path()])
@@ -71,7 +76,7 @@ impl crate::Operations {
                 error: routed_transfer_refusal(&routed, ReadOnlySide::Source),
             });
         }
-        if volume_id != "root" {
+        if self.host().volumes().local_disk(&volume_id).is_none() {
             // Plain `get`: the route gate above refused an in-zip or `.git` row.
             let Some(volume) = self.host().volumes().get(&volume_id) else {
                 // Asked before anything runs, so a phone or server nobody connected is worded the way

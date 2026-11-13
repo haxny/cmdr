@@ -21,6 +21,11 @@ import {
 import { getDefaultShortcuts } from '#lib/shortcuts/shortcuts-store.js'
 import { getPaletteCommands } from '#lib/commands/index.js'
 
+import { beforeEach as beforeEachTest } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+beforeEachTest(() => withPlatform('macos'))
+
 describe('the tag editor’s commands in Settings › Keyboard shortcuts', () => {
   it('add no conflict: the count stays at upstream’s zero', () => {
     expect(getConflictCount()).toBe(0)

@@ -25,9 +25,9 @@ use super::super::types::{
     CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
     WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
+use crate::local_disk::rename_exclusive as rename_local_exclusive;
 use cmdr_fs::twin_path;
 use cmdr_fs::volume::{LaneKey, Volume};
-use cmdr_local::rename_local_exclusive;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
 
 mod by_move;
@@ -77,12 +77,23 @@ pub enum RenameStartError {
 }
 
 impl std::fmt::Display for RenameStartError {
-    /// ❗ For logs and debugging only.
+    /// ❗ For logs and debugging only. A log line prints it through `LogError`.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        cmdr_fs::log_error::write_plain(self, f)
+    }
+}
+
+/// The one text behind `Display` and `LogError`: the engine's refusal marks its own paths.
+impl cmdr_fs::log_error::ErrorLogText for RenameStartError {
+    fn write_log_text(&self, out: &mut cmdr_fs::log_error::ErrorText<'_>) -> std::fmt::Result {
+        use std::fmt::Write as _;
         match self {
-            Self::NothingToRename => f.write_str("no rename left to run"),
-            Self::NotInOneFolder => f.write_str("a row would change folders"),
-            Self::Engine { error } => write!(f, "the engine refused: {error:?}"),
+            Self::NothingToRename => out.write_str("no rename left to run"),
+            Self::NotInOneFolder => out.write_str("a row would change folders"),
+            Self::Engine { error } => {
+                out.write_str("the engine refused: ")?;
+                out.error(error)
+            }
         }
     }
 }
@@ -135,7 +146,7 @@ impl crate::Operations {
         // `root` is the only backend that owns raw local paths here. Every mounted
         // volume, including a locally mounted removable drive, stays on its Volume
         // route so its listing and connection semantics remain authoritative.
-        let uses_local_paths = volume_id == "root";
+        let uses_local_paths = self.host().volumes().local_disk(&volume_id).is_some();
         let (lanes, volume_ids, settled_volume, rows) = if uses_local_paths {
             (vec![LaneKey::new("root")], Vec::new(), None, rows)
         } else {

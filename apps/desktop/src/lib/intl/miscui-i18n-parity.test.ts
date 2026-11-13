@@ -12,9 +12,13 @@
  * strings.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { beforeEach, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { t, tString } from '#lib/intl/messages.svelte.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// These goldens pin the English a Mac shows, so they read the macOS branch of platform-variant copy.
+beforeEach(() => withPlatform('macos'))
 
 beforeAll(() => {
   _setLocaleForTests('en-US')
@@ -28,7 +32,7 @@ describe('ui area parity (en)', () => {
     expect(tString('ui.alertDialog.defaultButton')).toBe('OK')
     expect(tString('ui.modalDialog.close')).toBe('Close')
     expect(tString('ui.popover.defaultAriaLabel')).toBe('Options')
-    expect(tString('ui.select.placeholder')).toBe('Select…')
+    expect(tString('ui.select.placeholder')).toBe('Choose…')
     expect(tString('ui.combobox.emptyText')).toBe('No matches. Keep typing to use your own value.')
     expect(tString('ui.toast.dismissAria')).toBe('Dismiss notification')
     expect(tString('ui.copyBox.copy')).toBe('Copy')
@@ -69,8 +73,11 @@ describe('ai area parity (en)', () => {
     expect(tString('ai.toast.installingTitle')).toBe('Setting up AI…')
     expect(tString('ai.toast.installingDescription')).toBe('Starting server')
     expect(tString('ai.toast.readyTitle')).toBe('AI ready')
-    expect(tString('ai.toast.readyDescription')).toBe(
+    expect(tString('ai.toast.readyDescriptionWithKey', { key: () => 'F7' })).toBe(
       'Try creating a new folder (F7) to see AI-powered name suggestions.',
+    )
+    expect(tString('ai.toast.readyDescriptionWithoutKey')).toBe(
+      'Try creating a new folder to see AI-powered name suggestions.',
     )
     expect(tString('ai.toast.gotIt')).toBe('Got it')
     expect(tString('ai.toast.startingTitle')).toBe('AI starting…')
@@ -138,7 +145,7 @@ describe('ai area parity (en)', () => {
 describe('mtp area parity (en)', () => {
   it('resolves the connected-toast copy', () => {
     expect(t('mtp.connectedToast.title', { deviceName: 'Pixel 7' })).toBe('Connected to Pixel 7')
-    expect(tString('mtp.connectedToast.bodyMac')).toBe(
+    expect(tString('mtp.connectedToast.body')).toBe(
       'Cmdr paused the macOS camera daemon (ptpcamerad) to access this device. To use it in another app, disable MTP support in settings.',
     )
     expect(tString('mtp.connectedToast.dontShowAgain')).toBe('Don’t show again')

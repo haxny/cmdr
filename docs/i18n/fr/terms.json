@@ -66,13 +66,20 @@
     "chosen": "administrateur",
     "confidence": "high",
     "forms": "an administrator password → un mot de passe d’administrateur; administrator rights → des droits d’administrateur; the person running a server → l’administrateur du serveur; the person who manages a Mac → la personne qui gère ce Mac (style.md gender rule)",
-    "sources": "macOS (« saisir un nom et un mot de passe d’administrateur »); catalog (errors.write.permissionDenied.suggestion.needsAdminMac, main.cliCommand.canceled)"
+    "proseAccept": ["la personne qui gère", "la personne qui administre"],
+    "sources": "macOS (« saisir un nom et un mot de passe d’administrateur »); catalog (errors.write.permissionDenied.suggestion.needsAdmin, main.cliCommand.canceled)"
   },
   "advanced": {
     "chosen": "Avancé",
     "confidence": "high",
     "forms": "Cmdr Settings section → Avancé; quote settings.section.advanced exactly in navigation paths; the shipped section name stays distinct from Apple’s generic Advanced label",
     "sources": "Network.appex Localizable (ADVANCED); catalog settings.section.advanced (macOS 26.6.2 build 25G83, live loctable key cross-reference, 2026-10-02)"
+  },
+  "ai-client": {
+    "chosen": "client IA",
+    "confidence": "high",
+    "forms": "label Client IA; An AI client started this → Un client IA a lancé ceci.",
+    "sources": "catalog (operationLog.initiator.aiClient); MS terminology (client → client)"
   },
   "ai-context": {
     "chosen": "contexte",
@@ -91,6 +98,12 @@
     "confidence": "high",
     "forms": "AI → IA (section name); the AI acting as subject → l’IA; AI features → fonctionnalités d’IA",
     "sources": "catalog (settings.ai.tooltipOff, settings.ai.provider.description, onboarding.stepAi.intro)"
+  },
+  "ai-plan": {
+    "chosen": "forfait",
+    "confidence": "high",
+    "forms": "upgrade your plan → passer à un forfait supérieur; your {provider} plan → votre forfait chez {provider}",
+    "sources": "MS data plan → forfait de données; catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*)"
   },
   "ai-provider": {
     "chosen": "fournisseur",
@@ -116,7 +129,7 @@
     "chosen": "outil",
     "confidence": "high",
     "decision": "Ask Cmdr",
-    "forms": "tool status lines: present = deverbal noun phrase (Vérification de vos disques), past = `A <participe> …` (A vérifié vos disques), same shape on every pair; unknown tool → Travail en cours / A utilisé un outil; Android platform tools → Android Platform Tools (kept English, product name)",
+    "forms": "tool status lines: present = deverbal noun phrase (Vérification de vos disques), past = `A <participe> …` (A vérifié vos disques), same shape on every pair; unknown tool → Travail en cours / A utilisé un outil; être verbs → Est <participe> (Est remonté, masculine like Cmdr); Back / Forward → Est revenu au dossier précédent / Est passé au dossier suivant (retour en arrière is the rollback); changing → Modification, switching → Changement; detaching covers disks, shares, and phones → Déconnexion d’un disque; Android platform tools → Android Platform Tools (kept English, product name)",
     "sources": "MS terminology FRA (tool → outil); Google's French Android docs for Platform Tools"
   },
   "allow": {
@@ -258,15 +271,11 @@
     "chosen": "Archiver",
     "confidence": "high",
     "decision": "Ask Cmdr",
-    "exceptions": {
-      "fileExplorer.list.rowKind.archive": "a zip-file row kind, the archive concept (archive), not a chat being archived",
-      "suggestedOps.facts.archive": "a label naming the archive file a compress suggestion creates, the archive noun, not a chat being archived"
-    },
     "forms": "badge Archivée (agrees with the implicit conversation); unarchive → Désarchiver (tentative, no pile hit)",
     "sources": "MS terminology FRA (archive verb → archiver)"
   },
   "ask": {
-    "accept": ["demande"],
+    "accept": ["demande", "demandiez"],
     "chosen": "Demander",
     "confidence": "high",
     "forms": "segmented cell Demander; Toujours demander; Tout demander",
@@ -591,8 +600,9 @@
       "errors.write.readError.suggestion": "English-sense: check the technical details means read them (consultez).",
       "errors.write.trashRefused.suggestion.other": "English-sense: check the technical details means read them (consultez).",
       "errors.write.writeError.suggestion": "English-sense: check the technical details means read them (consultez).",
-      "fileExplorer.navigation.driveIndex.tooltipCoalesced": "The drive-index check is the catalog's analyse (a full pass), as in the rest of the driveIndex family.",
-      "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "The drive-index check is the catalog's analyse (a full pass), as in the rest of the driveIndex family."
+      "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "The drive-index check is the catalog's analyse (a full pass), as in the rest of the driveIndex family.",
+      "errors.listing.storageFull.suggestion": "English-sense: check Settings to see how much space is left means look it up (consultez).",
+      "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "The full check is the index’s scheduled scan, named analyse complète like its siblings tooltipCoalesced and its macOS branch."
     },
     "forms": "Check that … → Vérifiez que …; Check for updates → Rechercher les mises à jour; Re-check (adb) → Rechercher à nouveau; checking (update check) → Recherche / vérification",
     "sources": "macOS AppKit (Review Changes… → Vérifier les modifications…); macOS Software Update (Check for Updates → Rechercher les mises à jour, macOS 26.6.2 build 25G83, 2026-08-30)"
@@ -646,6 +656,11 @@
     "forms": "click X → cliquez sur X; pressing a key is appuyer sur, never cliquer",
     "sources": "macOS AppKit (Cliquez sur Enregistrer quand même, cliquez sur Rétablir); catalog"
   },
+  "client": {
+    "chosen": "client",
+    "confidence": "high",
+    "sources": "catalog (operationLog.initiator.aiClient); MS terminology (client → client)"
+  },
   "clipboard": {
     "chosen": "presse-papiers",
     "confidence": "high",
@@ -686,6 +701,13 @@
     "confidence": "high",
     "forms": "cloud folders → dossiers cloud",
     "sources": "catalog"
+  },
+  "cold-storage": {
+    "accept": ["archivé"],
+    "chosen": "stockage froid",
+    "confidence": "high",
+    "forms": "the file-row label → En stockage froid; the tooltip keeps Archivé en stockage froid",
+    "sources": "MS terminology FRA (cold storage → stockage froid); catalog fileExplorer.archivedFile.tooltip"
   },
   "column": {
     "chosen": "colonne",
@@ -740,7 +762,7 @@
     "chosen": "terminer",
     "confidence": "high",
     "decision": "Retour en arrière",
-    "forms": "Finish rolling back → Terminer le retour en arrière (Apple’s `Terminer + <nom>`); an active final phase → Finalisation de…; unfinished copy/move → copie incomplète / déplacement incomplet",
+    "forms": "the rest of a rollback → Revenir en arrière sur le reste (no Terminer); an active final phase → Finalisation de…; unfinished copy/move → copie incomplète / déplacement incomplet",
     "sources": "macOS Finder (Finish Copying → Terminer la copie; LA33 « endommagée ou incomplète »)"
   },
   "compress": {
@@ -803,6 +825,39 @@
     "sources": "MS terminology (conversation, f.); same word as the chat ruling",
     "accept": ["conversations", "discut"]
   },
+  "data": {
+    "chosen": "données",
+    "accept": ["donnée"],
+    "confidence": "high",
+    "forms": "browser data → données de navigateur; Cmdr’s own data → les données de Cmdr lui-même",
+    "sources": "catalog (ai.cloudConsent.whereItGoes: vos données); macOS fr"
+  },
+  "details": {
+    "chosen": "détails",
+    "accept": ["détail"],
+    "confidence": "high",
+    "forms": "plain details that stay in a redacted log → détails ordinaires",
+    "sources": "catalog (détails de l’appareil photo); macOS fr"
+  },
+  "direct-connection": {
+    "chosen": "connexion directe",
+    "accept": ["se connecter directement", "connectez-vous directement", "connecté directement"],
+    "confidence": "high",
+    "forms": "Asking for a direct connection to a share → Demande de connexion directe à un partage",
+    "sources": "catalog (fileExplorer.pane.connectedDirectlyToast, settings.network.directSmbConnection.description)"
+  },
+  "dropped-file": {
+    "accept": ["déposé"],
+    "chosen": "fichier déposé",
+    "confidence": "high",
+    "sources": "GNOME Nautilus (Dropped Image → Image déposée; the file that you dropped → déposé); matches the drag ruling's accepted déposer"
+  },
+  "finder-extension": {
+    "chosen": "extension du Finder",
+    "accept": ["extension"],
+    "confidence": "high",
+    "sources": "macOS pane Ouverture et extensions (errors.provider.pCloudFuse.needsAction); le Finder takes its article"
+  },
   "learn-more": {
     "chosen": "En savoir plus sur",
     "confidence": "high",
@@ -829,9 +884,15 @@
   "menu": {
     "chosen": "menu",
     "accept": ["menus"],
-    "forms": "Open the X menu → Ouvrir le menu des X (Ouvrir le menu contextuel, Menu des favoris)",
+    "forms": "Open the X menu → Ouvrir le menu des X (Ouvrir le menu contextuel, Menu des favoris); menu bar → barre des menus (macOS 27 System Settings pane, ControlCenterSettings)",
     "confidence": "high",
     "sources": "macOS 27.0.1 live (AXAction Open Menu → Ouvrir le menu); catalog Menu des favoris, menu contextuel"
+  },
+  "message": {
+    "chosen": "message",
+    "accept": ["écrivez-nous"],
+    "confidence": "high",
+    "sources": "catalog (ai.cloudConsent.askCmdr.item.memory, feedback.dialog.description); Apple’s Messages app keeps its name"
   },
   "pane-divider": {
     "accept": ["séparateur"],
@@ -919,7 +980,11 @@
     "chosen": "identifiants",
     "confidence": "high",
     "forms": "when the source names both fields, name both: S’identifier avec un nom d’utilisateur et un mot de passe",
-    "sources": "standard FR UI term; MS \"infos de connexion\" is the consumer-account sense"
+    "sources": "standard FR UI term; MS \"infos de connexion\" is the consumer-account sense",
+    "exceptions": {
+      "ai.secretError.body": "windows branch quotes the Credential Manager section by its Windows fr name, Informations d’identification Windows",
+      "ai.secretError.removeBody": "windows branch quotes the Credential Manager section by its Windows fr name, Informations d’identification Windows"
+    }
   },
   "current-folder": {
     "avoid": [
@@ -1053,17 +1118,17 @@
     "sources": "macOS; catalog"
   },
   "dialog": {
-    "accept": ["fenêtre"],
+    "accept": ["fenêtre", "boîtes de dialogue"],
     "chosen": "boîte de dialogue",
     "confidence": "high",
     "forms": "a named Cmdr dialog → la boîte de dialogue Déplacer (the dialog’s own title, unquoted)",
     "sources": "MS terminology FRA (dialog box → boîte de dialogue); catalog (boîte de dialogue, nine uses)"
   },
   "disable": {
-    "accept": ["désactive", "désactivé"],
+    "accept": ["désactive", "désactivé", "Désactivation"],
     "chosen": "désactiver",
     "confidence": "high",
-    "forms": "X is off → X est désactivé or X est désactivée, agreeing with the feature; the badge Off with drive indexing → Désactivé avec l’indexation",
+    "forms": "X is off → X est désactivé or X est désactivée, agreeing with the feature; Couldn’t turn off X → Désactivation de X impossible; the badge Off with drive indexing → Désactivé avec l’indexation",
     "sources": "macOS; catalog"
   },
   "disconnect": {
@@ -1117,7 +1182,7 @@
     "chosen": "Terminé",
     "confidence": "high",
     "forms": "status Terminé (masculine, agreeing with the implied operation); almost done → bientôt terminé",
-    "sources": "catalog (queue.row.status, operationLog.status.done)"
+    "sources": "catalog (queue.row.status)"
   },
   "double-click": {
     "accept": ["double-cliqu"],
@@ -1155,7 +1220,12 @@
       "settings.indexing.silencedDrives.label": "The prompts ask whether to index a drive; Demandes d'indexation names them without stacking disque."
     },
     "forms": "masculine (le disque, ce disque); network drive → disque réseau",
-    "sources": "macOS Finder (Disque de démarrage, Disques externes)"
+    "sources": "macOS Finder (Disque de démarrage, Disques externes)",
+    "windows": {
+      "accept": ["lecteurs"],
+      "chosen": "lecteur",
+      "note": "Windows names a drive lecteur (lecteur réseau, MS id 84433); only the windows branch takes it."
+    }
   },
   "duplicate": {
     "chosen": "Dupliquer",
@@ -1164,7 +1234,7 @@
     "sources": "macOS Finder fr (Fichier > Dupliquer, N154; verified on macOS 26.6.1, 2026-08-19)"
   },
   "edit": {
-    "accept": ["modification", "modifié", "modifiable", "Édition", "modifiez"],
+    "accept": ["modification", "modifié", "modifiable", "Édition", "modifiez", "modifie"],
     "chosen": "Modifier",
     "confidence": "high",
     "exceptions": {
@@ -1182,18 +1252,21 @@
     "sources": "macOS AppKit (NSNavEjectButton), Finder (Éjecter, Tout éjecter)"
   },
   "email": {
-    "accept": ["écrivez-nous"],
+    "accept": ["écrivez-nous", "messagerie"],
     "chosen": "e-mail",
     "confidence": "high",
     "forms": "adresse e-mail; email us (verb) → écrivez-nous; placeholder vous@example.com (never exemple.com, a real domain)",
     "sources": "catalog"
   },
   "enable": {
-    "accept": ["active", "activé"],
+    "accept": ["active", "activé", "Activation"],
     "chosen": "Activer",
     "confidence": "high",
-    "forms": "turn it on in Settings → Activez-la dans les Réglages; button Activer Ask Cmdr",
-    "sources": "macOS; catalog"
+    "forms": "turn it on in Settings → Activez-la dans les Réglages; Couldn’t turn on X → Activation de X impossible; button Activer Ask Cmdr",
+    "sources": "macOS; catalog",
+    "exceptions": {
+      "servers.hub.emptyMessage": "turn on a computer or NAS means powering it on (allumer), not enabling a setting"
+    }
   },
   "encoding": {
     "chosen": "encodage",
@@ -1418,6 +1491,19 @@
     "decision": "Le hub des serveurs : la feuille",
     "forms": "feminine; Key fingerprint → Empreinte de la clé; certificate → Empreinte du certificat (SHA-256)",
     "sources": "macOS Security Certificate.loctable (Fingerprints → Empreintes); Safari (empreinte numérique)"
+  },
+  "focus": {
+    "accept": ["actif", "active"],
+    "avoid": [
+      {
+        "form": "focus",
+        "why": "MS loanword; the shipped Move focus labels already say cible"
+      }
+    ],
+    "chosen": "cible",
+    "confidence": "tentative",
+    "forms": "Move focus to → Déplacer la cible sur; keyboard focus in prose → la cible du clavier; the focused pane → le panneau actif (Total Commander’s Panneau actif)",
+    "sources": "catalog commands.paneFocusControls.label and commands.appFocusNotifications.label; Total Commander FR; no macOS pile hit"
   },
   "folder": {
     "accept": ["répertoire", "rép."],
@@ -1978,6 +2064,9 @@
     "accept": ["journalisation", "journaux"],
     "chosen": "journal",
     "confidence": "high",
+    "exceptions": {
+      "operationLog.rollback.refusalIsARollback": "the log here is the Operation log dialog, so l’historique (operation-log ruling), not the log file"
+    },
     "forms": "logging → journalisation; log file → fichier journal (Cmdr’s log FILE, never bare journal when it points at the file); debug log → journal de débogage (the qualifier already names the file, so no fichier: Visualiser le journal de débogage, `menu.help.viewDebugLog`)",
     "sources": "MS terminology FRA"
   },
@@ -2000,6 +2089,22 @@
     "chosen": "fenêtre principale",
     "confidence": "high",
     "sources": "descriptive FR"
+  },
+  "maker": {
+    "avoid": [
+      {
+        "form": "créateur",
+        "why": "a masculine agent noun genders the person; concepts.json maker note"
+      },
+      {
+        "form": "développeur",
+        "why": "masculine agent noun, same reason"
+      }
+    ],
+    "chosen": "personne qui développe Cmdr",
+    "confidence": "tentative",
+    "forms": "the maker of Cmdr → la personne qui développe Cmdr (commands.feedbackSend.description, feedback.dialog.description)",
+    "sources": "concepts.json maker note (« la personne qui fait Cmdr »; développe is the everyday verb for software)"
   },
   "manifest": {
     "chosen": "manifeste",
@@ -2042,7 +2147,7 @@
     "sources": "macOS FR convention"
   },
   "mount": {
-    "accept": ["montage", "monté"],
+    "accept": ["montage", "monté", "monte", "démont"],
     "chosen": "monter",
     "confidence": "high",
     "forms": "mounted share → un partage monté",
@@ -2054,18 +2159,21 @@
     "confidence": "high",
     "exceptions": {
       "commands.editUndoTrash.description": "English-sense: moving to the trash is placer dans la corbeille.",
-      "settings.dataWipe.doneMessage": "English-sense: moving to the trash is placer dans la corbeille.",
       "errors.mutation.trashRefused": "English-sense: moving to the trash is placer dans la corbeille.",
       "errors.write.fallback.message.trash": "English-sense: moving to the trash is placer dans la corbeille.",
       "errors.write.ioError.message.trash": "English-sense: moving to the trash is placer dans la corbeille.",
       "errors.write.permissionDenied.message.trash": "English-sense: moving to the trash is placer dans la corbeille.",
       "errors.write.trashRefused.message.other": "English-sense: moving to the trash is placer dans la corbeille.",
+      "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "moving files back where they came from → replacer, like its shipped sibling bodyUndoByMovingBack",
       "fileOperations.transferProgress.rollbackAlreadyLandedTooltip": "French names what the button no longer does (le retour en arrière n'est plus possible) instead of undoing the move.",
+      "operationLog.rollback.rollbackableNoticeMoveBack": "moving files back where they came from → replacer, like rollbackConfirm.bodyUndoByMovingBack",
       "operationLog.summary.trash": "English-sense: moving to the trash is placer dans la corbeille.",
+      "operationLog.tree.statusMovedBack": "moved back where it came from → Remis en place (the put-back ruling), the outcome of a rollback, not a new move",
+      "settings.dataWipe.doneMessage": "English-sense: moving to the trash is placer dans la corbeille.",
       "suggestedOps.approve.trash": "English-sense: moving to the trash is placer dans la corbeille.",
       "suggestedOps.reversible.moveBack": "Moving files back where they were is remettre à sa place, the put-back verb Finder uses (Remettre).",
-      "queryUi.recent.popoverHint": "English-sense: the arrow keys move the highlight, so naviguer.",
-      "transfer.trash": "English-sense: moving to the trash is placer dans la corbeille."
+      "transfer.trash": "English-sense: moving to the trash is placer dans la corbeille.",
+      "stateRecovery.credentials.body": "a move to a new computer is changing machines (un passage à un nouveau PC/ordinateur), not moving files"
     },
     "forms": "progress noun Déplacement (Déplacement vers {destination}); participles déplacé/déplacés",
     "sources": "macOS Finder (Déplacer les éléments ici)"
@@ -2081,6 +2189,9 @@
     "chosen": "placer dans la corbeille",
     "confidence": "high",
     "decision": "Corbeille",
+    "exceptions": {
+      "operationLog.route.fromToTrash": "a route line naming the destination (vers la corbeille), not the command"
+    },
     "forms": "the delete dialog’s switch → Placer dans la corbeille; the queue row → Placement dans la corbeille",
     "sources": "macOS Finder (Placer ${entities} dans la corbeille; AL13/N153)"
   },
@@ -2106,6 +2217,7 @@
   },
   "navigate": {
     "accept": ["accédez", "revenez", "navigation", "aller", "allez", "remonte"],
+    "proseAccept": ["naviguer"],
     "chosen": "accéder à",
     "confidence": "high",
     "exceptions": {
@@ -2131,14 +2243,20 @@
     ],
     "chosen": "disque réseau",
     "confidence": "high",
-    "sources": "macOS Finder (disque, Réseau)"
+    "sources": "macOS Finder (disque, Réseau)",
+    "windows": {
+      "accept": ["lecteurs réseau"],
+      "chosen": "lecteur réseau",
+      "note": "Windows’ own term (MS id 84433); the base avoid covers macOS and Linux only."
+    }
   },
   "network-share": {
     "chosen": "partage",
     "confidence": "high",
     "decision": "Réseau : connexion, identification et partages",
     "forms": "network share → partage réseau (masculine); SMB share → partage SMB",
-    "sources": "macOS (Partage et permissions); NetAuthAgent EINFO_NO_SHARE; MS terminology FRA"
+    "sources": "macOS (Partage et permissions); NetAuthAgent EINFO_NO_SHARE; MS terminology FRA",
+    "accept": ["partagé", "partagés"]
   },
   "nfs-export": {
     "accept": ["partages", "partagé"],
@@ -2316,6 +2434,9 @@
     "accept": ["originaux"],
     "chosen": "original",
     "confidence": "high",
+    "exceptions": {
+      "operationLog.skipReason.restoreTargetOccupied": "the original spot is a place, not the source files: l’emplacement d’origine"
+    },
     "forms": "the originals → les originaux",
     "sources": "macOS Finder PE117 (…the original could not be deleted): l’original; catalog (errors.write.destinationNotFound.message.copy, errors.write.deviceDisconnected.sided.destination.copy)"
   },
@@ -2536,7 +2657,7 @@
     "sources": "AddPrinter IP.loctable; System Profiler (Protocole)"
   },
   "put-back": {
-    "accept": ["remis en place", "remettre"],
+    "accept": ["remis en place", "remettre", "remet en place"],
     "avoid": [
       {
         "form": "restaurer",
@@ -2577,7 +2698,10 @@
     "sources": "macOS Finder (TL14)"
   },
   "quit": {
-    "accept": ["quitte", "quitté"],
+    "exceptions": {
+      "askCmdr.tool.quit.doing": "Quitter has no verbal noun in French, so the progress line says Fermeture de Cmdr, as ui.toolAsk.quit.body says Ceci ferme Cmdr"
+    },
+    "accept": ["quitte", "quitté", "quittiez"],
     "chosen": "Quitter",
     "confidence": "high",
     "decision": "La barrière de sortie",
@@ -2628,7 +2752,7 @@
     "sources": "catalog (settings.operationLog.intro enregistre, settings.search.recentSearches.maxCount.description enregistrée); macOS has no data-recording sense (AppKit's only Record strings are media start/stop recording)"
   },
   "reconnect": {
-    "accept": ["reconnecte", "reconnexion"],
+    "accept": ["reconnecte", "reconnexion", "reconnecté"],
     "chosen": "se reconnecter",
     "confidence": "high",
     "decision": "Le hub des serveurs : la table",
@@ -2717,7 +2841,11 @@
     "confidence": "high",
     "decision": "Index d'images",
     "exceptions": {
-      "errors.git.orphanedWorktree.suggestion": "English-sense: removing a git worktree deletes it."
+      "errors.git.orphanedWorktree.suggestion": "English-sense: removing a git worktree deletes it.",
+      "operationLog.skipReason.locked": "removing here deletes the copy (undoing a copy), so supprimer, the delete term",
+      "operationLog.tree.statusRemoved": "a rollback deleted the copy, so Supprimé, the delete term",
+      "ai.secretError.body": "windows branch: Credential Manager’s own button for an entry reads Supprimer",
+      "ai.secretError.removeBody": "windows branch: Credential Manager’s own button for an entry reads Supprimer"
     },
     "forms": "take off a list without deleting anything (a favorite, a folder from indexing, a tag, an attachment)",
     "sources": "catalog (Retirer la pièce jointe)"
@@ -2726,6 +2854,9 @@
     "accept": ["renomme", "renommé", "renommage"],
     "chosen": "Renommer",
     "confidence": "high",
+    "exceptions": {
+      "operationLog.tree.statusRenamedBack": "old name back → restaurer (put-back ruling’s names form, like askCmdr.renameUndo.partial): Ancien nom restauré"
+    },
     "forms": "noun renommage (queue row Renommage); batch rename → renommage par lot; mass-rename → renommage en masse (tentative); rename cycle → cycle de renommage; rotate through a cycle → permuter",
     "sources": "macOS Finder; Nautilus"
   },
@@ -2734,12 +2865,6 @@
     "chosen": "Remplacer",
     "confidence": "high",
     "sources": "macOS Finder (« Souhaitez-vous le remplacer… »)"
-  },
-  "reply": {
-    "chosen": "réponse",
-    "confidence": "high",
-    "forms": "an AI reply → la réponse (Une nouvelle conversation garde les réponses rapides); a server’s reply is the same word (La réponse du serveur n’était pas signée)",
-    "sources": "catalog: askCmdr.softCap.message, askCmdr.error.unfinishedReply, errors.volume.signatureInvalid"
   },
   "report": {
     "chosen": "rapport",
@@ -2855,6 +2980,9 @@
     "chosen": "revenir en arrière",
     "confidence": "tentative",
     "decision": "Retour en arrière",
+    "exceptions": {
+      "operationLog.tree.rollupRolledBack": "a count-led folder-row tally beside {countText} ignorés: rétablis fits the participle slot where retour en arrière can’t (tentative, review-queue)"
+    },
     "forms": "verb revenir en arrière (button and confirm title); noun retour en arrière (status pills, progress title Retour en arrière..., Terminer le retour en arrière); pills Retour en arrière possible / impossible / en cours / effectué / partiel",
     "sources": "composed; MS roll back → restaurer is the database-transaction sense (trap 4 in how-to-mine.md)"
   },
@@ -3044,7 +3172,12 @@
       "servers.sheet.s3GcsKeyHelp": "Third-party UI: Google Cloud’s French console names Cloud Storage’s settings page Paramètres, so the hint quotes the vendor’s word (tentative)."
     },
     "forms": "Cmdr’s own window → les Réglages (Ouvrir les réglages, Activez-la dans les Réglages); breadcrumbs Réglages > IA, Réglages › Mises à jour et confidentialité (mirror EN’s separator); Apple’s app is Réglages Système",
-    "sources": "macOS (Réglages Système CFBundleName)"
+    "sources": "macOS (Réglages Système CFBundleName)",
+    "windows": {
+      "chosen": "Paramètres",
+      "accept": ["paramètre", "paramètres", "réglage", "réglages", "Réglages"],
+      "note": "Windows names its own Settings app Paramètres (Paramètres > Système > Stockage, Paramètres > Réseau et Internet; a setting on the PC is un paramètre); Cmdr’s own Réglages and a server’s réglages keep the base form."
+    }
   },
   "share-menu": {
     "accept": ["partage"],
@@ -3057,7 +3190,7 @@
     "chosen": "Partage et permissions",
     "forms": "unquoted in prose: section Partage et permissions",
     "confidence": "high",
-    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdminMac` (panel label Partage et permissions :)"
+    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdmin` (panel label Partage et permissions :)"
   },
   "shortcut": {
     "chosen": "raccourci",
@@ -3182,12 +3315,9 @@
     "sources": "catalog common.sizeUnit.tebibyte; IEC 80000-13 (binary) / SI (decimal)"
   },
   "skip": {
-    "accept": ["ignoré", "laisse de côté", "ignore"],
+    "accept": ["ignoré", "laisse de côté", "ignore", "laissé de côté"],
     "chosen": "Ignorer",
     "confidence": "high",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "English-sense: “skip the note” means not seeing a toast again, not leaving an item out of an operation (pour ne plus voir cette note)"
-    },
     "forms": "skip all → Tout ignorer; outcome Ignoré",
     "sources": "macOS Finder/AppKit (Ignorer); Nautilus"
   },
@@ -3334,6 +3464,13 @@
     "forms": "not supported → n’est pas pris en charge, agreeing with the subject; doesn’t support yet → ne prend pas encore en charge",
     "sources": "macOS Finder; NetAuthAgent (… ne sont pas prises en charge.)"
   },
+  "swap-panes": {
+    "chosen": "permuter les panneaux",
+    "accept": ["permutation", "permuté"],
+    "confidence": "high",
+    "forms": "tool line Permutation des panneaux / A permuté les panneaux",
+    "sources": "catalog (menu.view.swapPanes, commands.paneSwap.label); Total Commander; Double Commander"
+  },
   "symlink": {
     "accept": ["liens symboliques"],
     "chosen": "lien symbolique",
@@ -3359,7 +3496,11 @@
     "chosen": "Réglages Système",
     "confidence": "high",
     "forms": "capital S when naming the app or a breadcrumb; lowercase réglages système only as a common noun mid-sentence; usually the {system_settings} token",
-    "sources": "macOS SystemSettings CFBundleName"
+    "sources": "macOS SystemSettings CFBundleName",
+    "exceptions": {
+      "settings.appearance.themeColorSwatchAria": "The Linux branch names no app: les réglages de votre système is a common noun, never Apple’s Réglages Système.",
+      "servers.refusal.clockSkewed": "other (Linux) branch names the desktop’s own settings generically (les réglages de votre système), not Apple’s Réglages Système"
+    }
   },
   "system-settings-pane": {
     "accept": ["Ouverture et extensions", "Stockage", "Apparence"],
@@ -3588,6 +3729,9 @@
     "chosen": "Annuler",
     "confidence": "high",
     "decision": "Corbeille",
+    "exceptions": {
+      "operationLog.rollback.refusalIsARollback": "the undo is a rollback here (retour en arrière); doesn’t get undone → ne se défait pas, since Annuler would read as Cancel"
+    },
     "forms": "text undo and the trash toast → Annuler; AI rename undo → restaurer les anciens noms; This can’t be undone → Cette opération est irréversible",
     "note": "French renders Undo and Cancel both as Annuler; macOS lives with it. Remettre (Finder’s Put Back) is the sourced fallback if a surface needs the two apart.",
     "sources": "macOS AppKit MenuCommands (Undo Smart Dash → Annuler Tirets intelligents); Nautilus"
@@ -3615,7 +3759,7 @@
     "sources": "macOS (Moniteur inconnu, erreur inconnue); Nautilus/Thunar (Inconnu); catalog (ai.local.modelUnknown, fileOperations.transferProgress.sizeUnknown)"
   },
   "unlock": {
-    "accept": ["déverrouillez", "déverrouillé"],
+    "accept": ["déverrouillez", "déverrouillé", "déverrouillage"],
     "chosen": "Déverrouiller",
     "confidence": "high",
     "forms": "unlock an archive → la déverrouiller (the feminine archive, never {name})",
@@ -3707,7 +3851,10 @@
     "chosen": "utilisateur",
     "confidence": "high",
     "forms": "user ID (Unix uid) → ID utilisateur, group ID → ID de groupe (MS FRA identifiant utilisateur, UID); give user ID 0 no rights → n’accorder aucun droit à l’ID utilisateur 0; a person in prose → name the object or vous, never a gendered role noun",
-    "sources": "MS terminology FRA (user → utilisateur; user ID → identifiant utilisateur / UID); catalog (compte utilisateur, nom d’utilisateur)"
+    "sources": "MS terminology FRA (user → utilisateur; user ID → identifiant utilisateur / UID); catalog (compte utilisateur, nom d’utilisateur)",
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "windows branch shows the literal sample path C:\\Users, never translated"
+    }
   },
   "username": {
     "chosen": "nom d’utilisateur",
@@ -3978,5 +4125,217 @@
     "chosen": "cet ordinateur",
     "confidence": "high",
     "sources": "catalog (errors.mount.hostUnreachable, errors.mount.unsupportedProtocol)"
+  },
+  "always": {
+    "chosen": "toujours",
+    "accept": ["toujours"],
+    "forms": "before the verb, as macOS writes it: Always ask → Toujours demander; Always open with → Toujours ouvrir avec",
+    "confidence": "high",
+    "sources": "macOS Finder (Toujours ouvrir avec, Toujours présenter par liste); catalog settings.fileOperations.allowFileExtensionChanges.opt.ask"
+  },
+  "include-in-approval": {
+    "chosen": "inclure",
+    "accept": ["inclu"],
+    "forms": "column and option label → Inclure; Include {name} → Inclure {name}; status including by default → Inclus par défaut",
+    "confidence": "high",
+    "sources": "macOS AppKit NSSearchBar (Inclure les pièces jointes); catalog suggestedOps.columnInclude"
+  },
+  "revoke": {
+    "chosen": "révoquer",
+    "accept": ["révoqu", "révocation"],
+    "forms": "a revoked certificate → certificat révoqué",
+    "confidence": "high",
+    "sources": "MS terminology revoke → révoquer, revoked certificate → certificat révoqué, certificate revocation list → liste de révocation de certificats"
+  },
+  "this-pc": {
+    "chosen": "ce PC",
+    "accept": ["PC"],
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → PC (m.); Windows names This PC Ce PC"
+  },
+  "desktop": {
+    "accept": ["bureau"],
+    "chosen": "Bureau",
+    "confidence": "high",
+    "forms": "the Desktop folder → le dossier Bureau; a Linux desktop environment (GNOME, KDE Plasma) → l’environnement de bureau",
+    "sources": "macOS Finder (Bureau); MS terminology desktop (work area) → bureau (id 2249365); Thunar (« l’environnement de bureau Xfce »)"
+  },
+  "exit": {
+    "chosen": "Quitter",
+    "confidence": "high",
+    "forms": "Exit Cmdr → Quitter Cmdr, so the windows branch reads like the Linux one",
+    "sources": "MS terminology Exit → Quitter (id 185684, the menu item sense)"
+  },
+  "recycle-bin": {
+    "chosen": "Corbeille",
+    "confidence": "high",
+    "forms": "capitalized proper noun in sentences (la Corbeille, vers la Corbeille), where the macOS and Linux branches write la corbeille",
+    "sources": "MS terminology Recycle Bin → Corbeille (id 2129760, feminine proper noun)"
+  },
+  "task-manager": {
+    "chosen": "Gestionnaire des tâches",
+    "confidence": "high",
+    "forms": "masculine (le Gestionnaire des tâches)",
+    "sources": "MS terminology Task Manager → Gestionnaire des tâches (id 119989)"
+  },
+  "toggle": {
+    "accept": [
+      "activer ou désactiver",
+      "afficher ou masquer",
+      "épingler ou désépingler",
+      "sélectionner ou désélectionner",
+      "inverser"
+    ],
+    "chosen": "Activer ou désactiver",
+    "confidence": "high",
+    "exceptions": {
+      "commands.tagsToggleBlue.label": "Shipped slash form Activer/désactiver, which style.md forbids; a macOS-read fix waits in review-queue.md § Bascules.",
+      "commands.tagsToggleGreen.label": "Shipped slash form Activer/désactiver, which style.md forbids; a macOS-read fix waits in review-queue.md § Bascules.",
+      "commands.tagsToggleGrey.label": "Shipped slash form Activer/désactiver, which style.md forbids; a macOS-read fix waits in review-queue.md § Bascules.",
+      "commands.tagsToggleOrange.label": "Shipped slash form Activer/désactiver, which style.md forbids; a macOS-read fix waits in review-queue.md § Bascules.",
+      "commands.tagsTogglePurple.label": "Shipped slash form Activer/désactiver, which style.md forbids; a macOS-read fix waits in review-queue.md § Bascules.",
+      "commands.tagsToggleRed.label": "Shipped slash form Activer/désactiver, which style.md forbids; a macOS-read fix waits in review-queue.md § Bascules.",
+      "commands.tagsToggleYellow.label": "Shipped slash form Activer/désactiver, which style.md forbids; a macOS-read fix waits in review-queue.md § Bascules."
+    },
+    "forms": "on/off state → Activer ou désactiver (le mode plein écran); visibility → Afficher ou masquer; file selection → sélectionner ou désélectionner, the command Inverser la sélection; never a slash (style.md)",
+    "sources": "catalog (commands.viewerToggleWordWrap.label, commands.viewShowHidden.label, commands.tabTogglePin.label, commands.selectionToggle.label); MS terminology toggle → bascule (id 1088687) reads as jargon in a label"
+  },
+  "unix-group": {
+    "accept": ["groupe", "groupes"],
+    "chosen": "groupe",
+    "confidence": "high",
+    "forms": "the macOS pane Users & Groups → « Utilisateurs et groupes »; group ID → ID de groupe",
+    "sources": "macOS 27 UsersGroups.appex InfoPlist.loctable CFBundleDisplayName (live bundle, 2026-11-12); MS FRA group ID → ID de groupe"
+  },
+  "file-explorer": {
+    "chosen": "Explorateur de fichiers",
+    "confidence": "high",
+    "forms": "masculine with elision (l’Explorateur de fichiers, dans l’Explorateur de fichiers)",
+    "sources": "MS terminology File Explorer → Explorateur de fichiers (fr/microsoft-terminology/FRENCH.tbx)",
+    "avoid": [
+      {
+        "form": "Explorateur Windows",
+        "why": "the older Windows Explorer name the TBX also lists"
+      }
+    ],
+    "exceptions": {
+      "fileExplorer.pane.fileExplorerAriaLabel": "Names Cmdr’s own pane (file explorer in the generic sense), not Windows’ File Explorer app."
+    }
+  },
+  "file-manager": {
+    "chosen": "gestionnaire de fichiers",
+    "confidence": "high",
+    "forms": "masculine (votre gestionnaire de fichiers)",
+    "sources": "MS terminology file manager → gestionnaire de fichiers; Thunar and Dolphin File Manager → Gestionnaire de fichiers"
+  },
+  "user-folder": {
+    "chosen": "dossier utilisateur",
+    "confidence": "tentative",
+    "forms": "masculine (votre dossier utilisateur)",
+    "sources": "No TBX or pile entry; built from Windows French, which names C:\\Users Utilisateurs and the per-user folder under it the dossier utilisateur"
+  },
+  "software": {
+    "chosen": "logiciel",
+    "confidence": "high",
+    "forms": "server software → logiciel serveur",
+    "sources": "MS terminology software → logiciel; catalog (logiciel serveur in the macOS branch)",
+    "accept": ["logiciel", "logiciels", "matériel"],
+    "note": "The concept also matches hardware: matériel (problème matériel) is accepted for that sense.",
+    "exceptions": {
+      "settings.network.smbConcurrency.description": "home NAS hardware is rendered by naming the NAS itself, with no word for hardware."
+    }
+  },
+  "credential-manager": {
+    "chosen": "Gestionnaire d’identification",
+    "confidence": "tentative",
+    "forms": "masculine, capitalized as the Windows app name (le Gestionnaire d’identification, dans le Gestionnaire d’identification)",
+    "avoid": [
+      {
+        "form": "Gestionnaire d’informations d’identification",
+        "why": "the TBX’s long form; the Windows Control Panel item reads Gestionnaire d’identification"
+      }
+    ],
+    "sources": "microsoft-terminology TBX (Credential Manager → Gestionnaire d’informations d’identification); Windows Control Panel item name (Gestionnaire d’identification), not in the pile"
+  },
+  "app-closes": {
+    "chosen": "se fermer",
+    "confidence": "tentative",
+    "accept": ["se ferme", "s’est fermé", "Fermeture"],
+    "forms": "windows branch only: Cmdr se ferme ensuite; puis se ferme; une fois que Cmdr s’est fermé",
+    "sources": "microsoft-terminology TBX (close → fermer); an app closing is pronominal in French"
+  },
+  "appearance": {
+    "chosen": "apparence",
+    "confidence": "high",
+    "accept": ["Apparence"],
+    "forms": "the macOS pane → Apparence; Linux generic → les réglages d’apparence de votre système",
+    "sources": "macOS Réglages Système (Apparence); catalog (settings.appearance.appColorHintLink other)"
+  },
+  "language": {
+    "chosen": "langue",
+    "confidence": "high",
+    "forms": "a human language Cmdr shows → langue; Windows display language → la langue d’affichage de Windows; natural language and a language model → langage (langage naturel, modèle de langage)",
+    "sources": "catalog; microsoft-terminology TBX (display language → langue d’affichage)",
+    "accept": ["langage"]
+  },
+  "linux-distribution": {
+    "chosen": "distribution",
+    "confidence": "high",
+    "forms": "la distribution Linux et sa version",
+    "sources": "standard French Linux usage (distribution Linux)"
+  },
+  "theme": {
+    "chosen": "thème",
+    "confidence": "high",
+    "forms": "macOS theme color → couleur du thème; Windows and Linux say accent color → couleur d’accentuation (MS TBX)",
+    "sources": "catalog (settings.appearance.appColor.description macos); microsoft-terminology TBX (accent color → couleur d’accentuation)"
+  },
+  "accent": {
+    "chosen": "accent",
+    "confidence": "high",
+    "exceptions": {
+      "settings.appearance.appColor.description": "accent color is a UI color (couleur d’accentuation, MS TBX), not a diacritic",
+      "settings.appearance.themeColorSwatchAria": "accent color is a UI color (couleur d’accentuation, MS TBX), not a diacritic",
+      "settings.appearance.appColorHintPrefix": "accent color is a UI color (couleur d’accentuation, MS TBX), not a diacritic"
+    },
+    "sources": "French orthography"
+  },
+  "attribute": {
+    "chosen": "attribut",
+    "accept": ["attributs"],
+    "confidence": "high",
+    "forms": "extended attributes → les attributs étendus",
+    "sources": "Double Commander fr (« attributs étendus »); MS terminology attribute → attribut"
+  },
+  "database": {
+    "chosen": "base de données",
+    "confidence": "high",
+    "sources": "MS terminology database → base de données; catalog ai.cloudConsent.askCmdr.chatsStayLocal"
+  },
+  "personal-data": {
+    "chosen": "données personnelles",
+    "accept": ["donnée personnelle"],
+    "confidence": "high",
+    "sources": "MS terminology personal data → données personnelles; catalog crashReporter.dialog.privacyNote",
+    "exceptions": {
+      "crashReporter.sentToast.sendLogHint": "the log hint’s “private info like file and folder names” is a description, rendered informations privées"
+    }
+  },
+  "private-key": {
+    "chosen": "clé privée",
+    "confidence": "high",
+    "sources": "MS terminology private key → clé privée"
+  },
+  "release-notes": {
+    "chosen": "notes de mise à jour",
+    "accept": ["notes de version"],
+    "confidence": "high",
+    "sources": "catalog whatsNew.optOutToast; MS terminology release notes → notes de publication (Cmdr keeps the everyday form)"
+  },
+  "privacy-permission": {
+    "chosen": "autorisation",
+    "accept": ["autorisations"],
+    "confidence": "high",
+    "sources": "macOS fr Confidentialité et sécurité (autorisations); catalog onboarding.stepOptional.networking.desc"
   }
 }

@@ -40,6 +40,14 @@
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
   },
+  "askCmdr.providerBusy.named": "{provider} 现在很忙，正在重试（第 {attemptText} 次，共 {attemptsText} 次）…",
+  "@askCmdr.providerBusy.named": {
+    "sourceHash": "9929ca9"
+  },
+  "askCmdr.providerBusy.unnamed": "你的 AI 提供方现在很忙，正在重试（第 {attemptText} 次，共 {attemptsText} 次）…",
+  "@askCmdr.providerBusy.unnamed": {
+    "sourceHash": "d011865"
+  },
   "askCmdr.softCap.message": "这段聊天已经有点长了，开一段新的能让回复更快、更专注。",
   "@askCmdr.softCap.message": {
     "sourceHash": "60d2c54"
@@ -47,6 +55,10 @@
   "askCmdr.softCap.action": "开始新的聊天",
   "@askCmdr.softCap.action": {
     "sourceHash": "677d4c2"
+  },
+  "askCmdr.softCap.dismiss": "关闭",
+  "@askCmdr.softCap.dismiss": {
+    "sourceHash": "48845bf"
   },
   "askCmdr.tool.appState.doing": "正在查看你正在看的内容",
   "@askCmdr.tool.appState.doing": {
@@ -408,6 +420,14 @@
   "@askCmdr.tool.outcome.toolUnavailable": {
     "sourceHash": "9d46d4e"
   },
+  "askCmdr.tool.outcome.inBackground": "要等你开口才会做",
+  "@askCmdr.tool.outcome.inBackground": {
+    "sourceHash": "9fbcafe"
+  },
+  "askCmdr.tool.outcome.outcomeUnknown": "可能还在进行",
+  "@askCmdr.tool.outcome.outcomeUnknown": {
+    "sourceHash": "9cfa28d"
+  },
   "askCmdr.tool.outcome.repeatedCall": "已跳过：它之前已经试过了",
   "@askCmdr.tool.outcome.repeatedCall": {
     "sourceHash": "059d9db"
@@ -592,6 +612,10 @@
   "@askCmdr.tool.preview.status.unsupportedVolume": {
     "sourceHash": "945bf7c"
   },
+  "askCmdr.tool.preview.status.protected": "不公开",
+  "@askCmdr.tool.preview.status.protected": {
+    "sourceHash": "6a22c60"
+  },
   "askCmdr.tool.preview.status.noVolumeAtPath": "在没有连接的驱动器上",
   "@askCmdr.tool.preview.status.noVolumeAtPath": {
     "sourceHash": "3b32abe"
@@ -616,13 +640,13 @@
   "@askCmdr.tool.preview.copyRefused": {
     "sourceHash": "5b856ff"
   },
-  "askCmdr.toolGroup.summary": "已查看：{parts}",
+  "askCmdr.toolGroup.summary": "已处理：{parts}",
   "@askCmdr.toolGroup.summary": {
-    "sourceHash": "2808d11"
+    "sourceHash": "36aa191"
   },
-  "askCmdr.toolGroup.summaryRunning": "正在查看：{parts}",
+  "askCmdr.toolGroup.summaryRunning": "正在处理：{parts}",
   "@askCmdr.toolGroup.summaryRunning": {
-    "sourceHash": "db287ea"
+    "sourceHash": "07bb931"
   },
   "askCmdr.toolGroup.folders": "{count, plural, other {{countText} 个文件夹}}",
   "@askCmdr.toolGroup.folders": {
@@ -704,6 +728,30 @@
   "@askCmdr.error.rateLimited": {
     "sourceHash": "7b441e9"
   },
+  "askCmdr.error.modelNotInPlan.named": "你的 {provider} 套餐不包含这个模型。请在“设置”中换一个模型，或者升级你的套餐。",
+  "@askCmdr.error.modelNotInPlan.named": {
+    "sourceHash": "9f2c237"
+  },
+  "askCmdr.error.modelNotInPlan.unnamed": "你在这个 AI 提供方的套餐不包含这个模型。请在“设置”中换一个模型，或者升级你的套餐。",
+  "@askCmdr.error.modelNotInPlan.unnamed": {
+    "sourceHash": "b90bf30"
+  },
+  "askCmdr.error.requestTooLarge.named": "{provider} 拒绝了这个请求：你的套餐上限比 Cmdr 的一个请求还小，因为每个请求都会带上 Cmdr 的指令。把消息写短也没用。可以在 {provider} 换一个更大的套餐，或者在“设置”中换一个提供方。",
+  "@askCmdr.error.requestTooLarge.named": {
+    "sourceHash": "f878555"
+  },
+  "askCmdr.error.requestTooLarge.unnamed": "你的 AI 提供方拒绝了这个请求：你的套餐上限比 Cmdr 的一个请求还小，因为每个请求都会带上 Cmdr 的指令。把消息写短也没用。可以换一个更大的套餐，或者在“设置”中换一个提供方。",
+  "@askCmdr.error.requestTooLarge.unnamed": {
+    "sourceHash": "b81536f"
+  },
+  "askCmdr.error.providerBusy.named": "{provider} 现在太忙，试了几次还是没能回答。等几分钟，再重新发送你的消息。",
+  "@askCmdr.error.providerBusy.named": {
+    "sourceHash": "9c1fad9"
+  },
+  "askCmdr.error.providerBusy.unnamed": "你的 AI 提供方现在太忙，试了几次还是没能回答。等几分钟，再重新发送你的消息。",
+  "@askCmdr.error.providerBusy.unnamed": {
+    "sourceHash": "bf08be4"
+  },
   "askCmdr.error.budgetExhausted": "这次回答在完成前达到了限制，试着问一些更具体的问题吧。",
   "@askCmdr.error.budgetExhausted": {
     "sourceHash": "ea2beb2"
@@ -722,7 +770,7 @@
   },
   "askCmdr.limit.repeatedCall.answered": "这次回答反复进行同一次查询，所以 Cmdr 让它停止查找，用已经找到的内容作答。",
   "@askCmdr.limit.repeatedCall.answered": {
-    "sourceHash": "884a9ae"
+    "sourceHash": "c603b8c"
   },
   "askCmdr.limit.repeatedCall.unfinished": "这次回答反复进行同一次查询，所以 Cmdr 在它完成前就停止了它。",
   "@askCmdr.limit.repeatedCall.unfinished": {
@@ -730,7 +778,7 @@
   },
   "askCmdr.limit.noProgress.answered": "这次回答最近 {maxText} {max, plural, other {轮查询}}都没有找到新内容，所以 Cmdr 让它停止查找，用已经找到的内容作答。",
   "@askCmdr.limit.noProgress.answered": {
-    "sourceHash": "6dc1bc0"
+    "sourceHash": "574fe02"
   },
   "askCmdr.limit.noProgress.unfinished": "这次回答最近 {maxText} {max, plural, other {轮查询}}都没有找到新内容，所以 Cmdr 在它完成前就停止了它。",
   "@askCmdr.limit.noProgress.unfinished": {
@@ -744,9 +792,9 @@
   "@askCmdr.spendPause.question": {
     "sourceHash": "a59f9e2"
   },
-  "askCmdr.spendPause.estimateNote": "这是按标价估算的金额。提供方那边的缓存通常会让实际费用更低。",
+  "askCmdr.spendPause.estimateNote": "这是按标价估算的金额，缓存的 token 按较低的价格计算。",
   "@askCmdr.spendPause.estimateNote": {
-    "sourceHash": "0ca2362"
+    "sourceHash": "cc8b4d1"
   },
   "askCmdr.spendPause.keepGoing": "继续",
   "@askCmdr.spendPause.keepGoing": {
@@ -795,6 +843,22 @@
   "askCmdr.loadEarlier": "加载更早的消息",
   "@askCmdr.loadEarlier": {
     "sourceHash": "33fd46b"
+  },
+  "askCmdr.find.region": "在聊天中查找",
+  "@askCmdr.find.region": {
+    "sourceHash": "df9554c"
+  },
+  "askCmdr.find.ariaLabel": "在这段聊天中查找",
+  "@askCmdr.find.ariaLabel": {
+    "sourceHash": "49be9b7"
+  },
+  "askCmdr.find.placeholder": "在聊天中查找…",
+  "@askCmdr.find.placeholder": {
+    "sourceHash": "b26600e"
+  },
+  "askCmdr.find.loadedOnly": "正在搜索已加载的消息",
+  "@askCmdr.find.loadedOnly": {
+    "sourceHash": "8b4e09d"
   },
   "askCmdr.threads.open": "聊天记录",
   "@askCmdr.threads.open": {
@@ -852,9 +916,9 @@
   "@askCmdr.sessions.renameLabel": {
     "sourceHash": "17a3048"
   },
-  "askCmdr.sessions.archive": "存档",
+  "askCmdr.sessions.archive": "存档聊天",
   "@askCmdr.sessions.archive": {
-    "sourceHash": "66f4804"
+    "sourceHash": "9bd687c"
   },
   "askCmdr.sessions.unarchive": "取消存档",
   "@askCmdr.sessions.unarchive": {
@@ -863,6 +927,22 @@
   "askCmdr.sessions.archivedBadge": "已存档",
   "@askCmdr.sessions.archivedBadge": {
     "sourceHash": "bdb8650"
+  },
+  "askCmdr.sessions.clearSearch": "清除搜索",
+  "@askCmdr.sessions.clearSearch": {
+    "sourceHash": "3b7ea51"
+  },
+  "askCmdr.sessions.resultsLabel": "匹配的聊天记录",
+  "@askCmdr.sessions.resultsLabel": {
+    "sourceHash": "420272e"
+  },
+  "askCmdr.sessions.resultCount": "{count, plural, other {{countText} 段聊天}}",
+  "@askCmdr.sessions.resultCount": {
+    "sourceHash": "e9d3144"
+  },
+  "askCmdr.sessions.wakeTitle": "{otherCount, plural, =0 {“{folder}”中的活动} other {“{folder}”和其他 {otherCountText} 个文件夹中的活动}}",
+  "@askCmdr.sessions.wakeTitle": {
+    "sourceHash": "923c7d2"
   },
   "askCmdr.composer.attach": "询问所选内容",
   "@askCmdr.composer.attach": {
@@ -952,6 +1032,10 @@
   "@askCmdr.cost.tokens": {
     "sourceHash": "6718764"
   },
+  "askCmdr.cost.tokensWithCache": "{countText} {count, plural, other {个 token}}，{cached, plural, other {其中 {cachedText} 个来自缓存}}",
+  "@askCmdr.cost.tokensWithCache": {
+    "sourceHash": "243a4d9"
+  },
   "askCmdr.cost.free": "免费，本地运行",
   "@askCmdr.cost.free": {
     "sourceHash": "f04f869"
@@ -964,9 +1048,9 @@
   "@askCmdr.cost.underAmount": {
     "sourceHash": "4d8de57"
   },
-  "askCmdr.cost.estimateTooltip": "金额以 USD 计，且没有算上你的提供方那边的缓存。你实际的账单很可能只是这个数的一小部分，因为我们各次调用之间共享的上下文会被缓存。",
+  "askCmdr.cost.estimateTooltip": "这是按你的提供方的标价估算的 USD 金额，缓存的 token 按较低的价格计算。",
   "@askCmdr.cost.estimateTooltip": {
-    "sourceHash": "200cd80"
+    "sourceHash": "d2b6d84"
   },
   "askCmdr.cost.unknown": "费用未知",
   "@askCmdr.cost.unknown": {
@@ -1140,17 +1224,17 @@
   "@askCmdr.renameReview.stopChecking": {
     "sourceHash": "4373037"
   },
-  "askCmdr.renameReview.checkUnfinished": "Cmdr 还有 {count, plural, other {# 个文件}}没检查完，所以还不能重命名。",
+  "askCmdr.renameReview.checkUnfinished": "{count, plural, other {# 个文件}}还没检查，所以 Cmdr 还不能重命名。",
   "@askCmdr.renameReview.checkUnfinished": {
-    "sourceHash": "c3c05ce"
+    "sourceHash": "1160511"
   },
   "askCmdr.renameReview.checkAgain": "再次检查",
   "@askCmdr.renameReview.checkAgain": {
     "sourceHash": "fb7099a"
   },
-  "askCmdr.renameReview.needsAnotherLook": "在 Cmdr 检查这些名称之后，有些地方变了，所以 Cmdr 什么都没有重命名。请再看一遍，然后再试一次。",
+  "askCmdr.renameReview.needsAnotherLook": "在 Cmdr 检查这些名称之后，有些地方变了，所以 Cmdr 什么都没有重命名。请检查一下这些名称，然后再试一次。",
   "@askCmdr.renameReview.needsAnotherLook": {
-    "sourceHash": "36c6050"
+    "sourceHash": "5e7d2da"
   },
   "askCmdr.renameReview.couldntStart": "Cmdr 无法开始这次重命名，什么都没有改变。请稍后重试。",
   "@askCmdr.renameReview.couldntStart": {
@@ -1172,9 +1256,9 @@
   "@askCmdr.renameUndo.applied": {
     "sourceHash": "b06c599"
   },
-  "askCmdr.renameUndo.swapsSkipped": "已跳过 {countText} {count, plural, other {项互换名称的重命名}}。请一个一个地重命名这些文件。",
+  "askCmdr.renameUndo.swapsSkipped": "已跳过 {countText} {count, plural, other {项互换名称的重命名}}。请一个一个地重命名这些项目。",
   "@askCmdr.renameUndo.swapsSkipped": {
-    "sourceHash": "90e8dfc"
+    "sourceHash": "bb3ee75"
   },
   "askCmdr.renameUndo.notRecorded": "操作日志已关闭，所以没法恢复原来的名称。",
   "@askCmdr.renameUndo.notRecorded": {
@@ -1216,9 +1300,9 @@
   "@askCmdr.renameUndo.skipReason.drift.named": {
     "sourceHash": "70f663f"
   },
-  "askCmdr.renameUndo.skipReason.drift.counted": "保留了 {countText} {count, plural, other {个文件}}：重命名后它们有改动。",
+  "askCmdr.renameUndo.skipReason.drift.counted": "保留了 {countText} {count, plural, other {个项目}}：重命名后它们有改动。",
   "@askCmdr.renameUndo.skipReason.drift.counted": {
-    "sourceHash": "217d1e8"
+    "sourceHash": "5c3e633"
   },
   "askCmdr.renameUndo.skipReason.vanished.named": "找不到 {name}：重命名后它被移动或删除了。",
   "@askCmdr.renameUndo.skipReason.vanished.named": {
@@ -1226,23 +1310,23 @@
   },
   "askCmdr.renameUndo.skipReason.vanished.counted": "找不到 {countText} {count, plural, other {个项目}}：重命名后它们被移动或删除了。",
   "@askCmdr.renameUndo.skipReason.vanished.counted": {
-    "sourceHash": "c8d1788"
+    "sourceHash": "738f396"
   },
   "askCmdr.renameUndo.skipReason.nameTaken.named": "保留了 {name}：它原来的名称已被占用。",
   "@askCmdr.renameUndo.skipReason.nameTaken.named": {
     "sourceHash": "ed5bd8e"
   },
-  "askCmdr.renameUndo.skipReason.nameTaken.counted": "保留了 {countText} {count, plural, other {个文件}}：它们原来的名称已被占用。",
+  "askCmdr.renameUndo.skipReason.nameTaken.counted": "保留了 {countText} {count, plural, other {个项目}}：它们原来的名称已被占用。",
   "@askCmdr.renameUndo.skipReason.nameTaken.counted": {
-    "sourceHash": "2fd2e7a"
+    "sourceHash": "c5faa4d"
   },
   "askCmdr.renameUndo.skipReason.unverifiable.named": "保留了 {name}：Cmdr 无法确认它有没有改动。",
   "@askCmdr.renameUndo.skipReason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "askCmdr.renameUndo.skipReason.unverifiable.counted": "保留了 {countText} {count, plural, other {个文件}}：Cmdr 无法确认它们有没有改动。",
+  "askCmdr.renameUndo.skipReason.unverifiable.counted": "保留了 {countText} {count, plural, other {个项目}}：Cmdr 无法确认它们有没有改动。",
   "@askCmdr.renameUndo.skipReason.unverifiable.counted": {
-    "sourceHash": "5964166"
+    "sourceHash": "f352e13"
   },
   "askCmdr.renameUndo.skipReason.folderNotEmpty.named": "保留了文件夹 {name}：里面现在有东西了。",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.named": {
@@ -1250,15 +1334,15 @@
   },
   "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "保留了 {countText} {count, plural, other {个文件夹}}：里面现在有东西了。",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "askCmdr.renameUndo.skipReason.failed.named": "保留了 {name}：Cmdr 无法把原来的名称改回去。",
   "@askCmdr.renameUndo.skipReason.failed.named": {
     "sourceHash": "35bb622"
   },
-  "askCmdr.renameUndo.skipReason.failed.counted": "保留了 {countText} {count, plural, other {个文件}}：Cmdr 无法把原来的名称改回去。",
+  "askCmdr.renameUndo.skipReason.failed.counted": "保留了 {countText} {count, plural, other {个项目}}：Cmdr 无法把原来的名称改回去。",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
-    "sourceHash": "f13c021"
+    "sourceHash": "0c68461"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr 无法撤销 {countText} {count, plural, other {批}}。详情请看操作日志。",
   "@askCmdr.renameUndo.refusedBatches": {
@@ -1340,13 +1424,13 @@
   "@askCmdr.wakeToast.openThread": {
     "sourceHash": "0a641f8"
   },
-  "askCmdr.decision.rejected": "你拒绝了{verbName} {countText} {count, plural, other {个项目}}",
+  "askCmdr.decision.rejected": "{platform, select, windows {{verb, select, trash {你拒绝了将 {countText} {count, plural, other {个项目}}移到回收站} other {你拒绝了{verbName} {countText} {count, plural, other {个项目}}}}} other {你拒绝了{verbName} {countText} {count, plural, other {个项目}}}}",
   "@askCmdr.decision.rejected": {
-    "sourceHash": "19d12c1"
+    "sourceHash": "da3b52e"
   },
-  "askCmdr.decision.approved": "你批准了{verbName} {countText} {count, plural, other {个项目}}",
+  "askCmdr.decision.approved": "{platform, select, windows {{verb, select, trash {你批准了将 {countText} {count, plural, other {个项目}}移到回收站} other {你批准了{verbName} {countText} {count, plural, other {个项目}}}}} other {你批准了{verbName} {countText} {count, plural, other {个项目}}}}",
   "@askCmdr.decision.approved": {
-    "sourceHash": "aa911e6"
+    "sourceHash": "3f61860"
   },
   "askCmdr.decision.result": "{doneText} 个完成，{skippedText} 个跳过，{failedText} 个无法完成",
   "@askCmdr.decision.result": {
@@ -1356,9 +1440,9 @@
   "@askCmdr.decision.running": {
     "sourceHash": "46c5413"
   },
-  "askCmdr.decision.interrupted": "Cmdr 在这项操作完成前退出了",
+  "askCmdr.decision.interrupted": "{platform, select, windows {Cmdr 在这项操作完成前关闭了} other {Cmdr 在这项操作完成前退出了}}",
   "@askCmdr.decision.interrupted": {
-    "sourceHash": "ece92cc"
+    "sourceHash": "de4a5c0"
   },
   "askCmdr.decision.verbMove": "移动",
   "@askCmdr.decision.verbMove": {
@@ -1415,5 +1499,653 @@
   "askCmdr.railBoundary.closedToast": "Ask Cmdr 遇到了问题，已关闭。重新打开即可继续。",
   "@askCmdr.railBoundary.closedToast": {
     "sourceHash": "18caa70"
+  },
+  "askCmdr.tool.selectVolume.doing": "正在切换窗格的驱动器",
+  "@askCmdr.tool.selectVolume.doing": {
+    "sourceHash": "b02b8f9"
+  },
+  "askCmdr.tool.selectVolume.done": "已切换窗格的驱动器",
+  "@askCmdr.tool.selectVolume.done": {
+    "sourceHash": "d18ed0e"
+  },
+  "askCmdr.tool.selectVolume.tried": "尝试切换窗格的驱动器",
+  "@askCmdr.tool.selectVolume.tried": {
+    "sourceHash": "de9108a"
+  },
+  "askCmdr.tool.navToPath.doing": "正在前往一个文件夹",
+  "@askCmdr.tool.navToPath.doing": {
+    "sourceHash": "dbf8820"
+  },
+  "askCmdr.tool.navToPath.done": "已前往一个文件夹",
+  "@askCmdr.tool.navToPath.done": {
+    "sourceHash": "b59db66"
+  },
+  "askCmdr.tool.navToPath.tried": "尝试前往一个文件夹",
+  "@askCmdr.tool.navToPath.tried": {
+    "sourceHash": "3ddcff2"
+  },
+  "askCmdr.tool.navToParent.doing": "正在前往上层文件夹",
+  "@askCmdr.tool.navToParent.doing": {
+    "sourceHash": "3280f0c"
+  },
+  "askCmdr.tool.navToParent.done": "已前往上层文件夹",
+  "@askCmdr.tool.navToParent.done": {
+    "sourceHash": "8779297"
+  },
+  "askCmdr.tool.navToParent.tried": "尝试前往上层文件夹",
+  "@askCmdr.tool.navToParent.tried": {
+    "sourceHash": "8088d5e"
+  },
+  "askCmdr.tool.navBack.doing": "正在返回上一个文件夹",
+  "@askCmdr.tool.navBack.doing": {
+    "sourceHash": "b8e89aa"
+  },
+  "askCmdr.tool.navBack.done": "已返回上一个文件夹",
+  "@askCmdr.tool.navBack.done": {
+    "sourceHash": "76896a6"
+  },
+  "askCmdr.tool.navBack.tried": "尝试返回上一个文件夹",
+  "@askCmdr.tool.navBack.tried": {
+    "sourceHash": "02594af"
+  },
+  "askCmdr.tool.navForward.doing": "正在前进到下一个文件夹",
+  "@askCmdr.tool.navForward.doing": {
+    "sourceHash": "0c416a2"
+  },
+  "askCmdr.tool.navForward.done": "已前进到下一个文件夹",
+  "@askCmdr.tool.navForward.done": {
+    "sourceHash": "2b8fbb7"
+  },
+  "askCmdr.tool.navForward.tried": "尝试前进到下一个文件夹",
+  "@askCmdr.tool.navForward.tried": {
+    "sourceHash": "20d2a3c"
+  },
+  "askCmdr.tool.scrollTo.doing": "正在滚动窗格",
+  "@askCmdr.tool.scrollTo.doing": {
+    "sourceHash": "b09900f"
+  },
+  "askCmdr.tool.scrollTo.done": "已滚动窗格",
+  "@askCmdr.tool.scrollTo.done": {
+    "sourceHash": "5067ed3"
+  },
+  "askCmdr.tool.scrollTo.tried": "尝试滚动窗格",
+  "@askCmdr.tool.scrollTo.tried": {
+    "sourceHash": "c96b5f8"
+  },
+  "askCmdr.tool.moveCursor.doing": "正在移动光标",
+  "@askCmdr.tool.moveCursor.doing": {
+    "sourceHash": "90a9627"
+  },
+  "askCmdr.tool.moveCursor.done": "已移动光标",
+  "@askCmdr.tool.moveCursor.done": {
+    "sourceHash": "f0f8cc9"
+  },
+  "askCmdr.tool.moveCursor.tried": "尝试移动光标",
+  "@askCmdr.tool.moveCursor.tried": {
+    "sourceHash": "70b7cb0"
+  },
+  "askCmdr.tool.openUnderCursor.doing": "正在打开光标所在的项目",
+  "@askCmdr.tool.openUnderCursor.doing": {
+    "sourceHash": "cdfffda"
+  },
+  "askCmdr.tool.openUnderCursor.done": "已打开光标所在的项目",
+  "@askCmdr.tool.openUnderCursor.done": {
+    "sourceHash": "09c7e77"
+  },
+  "askCmdr.tool.openUnderCursor.tried": "尝试打开光标所在的项目",
+  "@askCmdr.tool.openUnderCursor.tried": {
+    "sourceHash": "3dc0896"
+  },
+  "askCmdr.tool.select.doing": "正在选择文件",
+  "@askCmdr.tool.select.doing": {
+    "sourceHash": "21aed4d"
+  },
+  "askCmdr.tool.select.done": "已选择文件",
+  "@askCmdr.tool.select.done": {
+    "sourceHash": "d9ac098"
+  },
+  "askCmdr.tool.select.tried": "尝试选择文件",
+  "@askCmdr.tool.select.tried": {
+    "sourceHash": "e87c070"
+  },
+  "askCmdr.tool.copy.doing": "正在打开“拷贝”对话框",
+  "@askCmdr.tool.copy.doing": {
+    "sourceHash": "f12697b"
+  },
+  "askCmdr.tool.copy.done": "已打开“拷贝”对话框",
+  "@askCmdr.tool.copy.done": {
+    "sourceHash": "08643aa"
+  },
+  "askCmdr.tool.copy.tried": "尝试打开“拷贝”对话框",
+  "@askCmdr.tool.copy.tried": {
+    "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.move.doing": "正在打开“移动”对话框",
+  "@askCmdr.tool.move.doing": {
+    "sourceHash": "4320e9e"
+  },
+  "askCmdr.tool.move.done": "已打开“移动”对话框",
+  "@askCmdr.tool.move.done": {
+    "sourceHash": "dc9afd0"
+  },
+  "askCmdr.tool.move.tried": "尝试打开“移动”对话框",
+  "@askCmdr.tool.move.tried": {
+    "sourceHash": "6d259bf"
+  },
+  "askCmdr.tool.compress.doing": "正在打开“压缩”对话框",
+  "@askCmdr.tool.compress.doing": {
+    "sourceHash": "3a5f25d"
+  },
+  "askCmdr.tool.compress.done": "已打开“压缩”对话框",
+  "@askCmdr.tool.compress.done": {
+    "sourceHash": "486c68f"
+  },
+  "askCmdr.tool.compress.tried": "尝试打开“压缩”对话框",
+  "@askCmdr.tool.compress.tried": {
+    "sourceHash": "05ee679"
+  },
+  "askCmdr.tool.delete.doing": "正在打开“删除”对话框",
+  "@askCmdr.tool.delete.doing": {
+    "sourceHash": "d32692c"
+  },
+  "askCmdr.tool.delete.done": "已打开“删除”对话框",
+  "@askCmdr.tool.delete.done": {
+    "sourceHash": "bb1551b"
+  },
+  "askCmdr.tool.delete.tried": "尝试打开“删除”对话框",
+  "@askCmdr.tool.delete.tried": {
+    "sourceHash": "f713143"
+  },
+  "askCmdr.tool.rename.doing": "正在打开重命名编辑器",
+  "@askCmdr.tool.rename.doing": {
+    "sourceHash": "c808a09"
+  },
+  "askCmdr.tool.rename.done": "已打开重命名编辑器",
+  "@askCmdr.tool.rename.done": {
+    "sourceHash": "4e17e71"
+  },
+  "askCmdr.tool.rename.tried": "尝试打开重命名编辑器",
+  "@askCmdr.tool.rename.tried": {
+    "sourceHash": "576a72e"
+  },
+  "askCmdr.tool.multiRename.doing": "正在拟定新名称",
+  "@askCmdr.tool.multiRename.doing": {
+    "sourceHash": "67ddd5b"
+  },
+  "askCmdr.tool.multiRename.done": "已拟定新名称",
+  "@askCmdr.tool.multiRename.done": {
+    "sourceHash": "27945de"
+  },
+  "askCmdr.tool.multiRename.tried": "尝试拟定新名称",
+  "@askCmdr.tool.multiRename.tried": {
+    "sourceHash": "3595757"
+  },
+  "askCmdr.tool.mkdir.doing": "正在创建文件夹",
+  "@askCmdr.tool.mkdir.doing": {
+    "sourceHash": "e1827e9"
+  },
+  "askCmdr.tool.mkdir.done": "已创建文件夹",
+  "@askCmdr.tool.mkdir.done": {
+    "sourceHash": "af38948"
+  },
+  "askCmdr.tool.mkdir.tried": "尝试创建文件夹",
+  "@askCmdr.tool.mkdir.tried": {
+    "sourceHash": "ce4aae3"
+  },
+  "askCmdr.tool.mkfile.doing": "正在创建文件",
+  "@askCmdr.tool.mkfile.doing": {
+    "sourceHash": "689cfca"
+  },
+  "askCmdr.tool.mkfile.done": "已创建文件",
+  "@askCmdr.tool.mkfile.done": {
+    "sourceHash": "ca289f0"
+  },
+  "askCmdr.tool.mkfile.tried": "尝试创建文件",
+  "@askCmdr.tool.mkfile.tried": {
+    "sourceHash": "7d64656"
+  },
+  "askCmdr.tool.refresh.doing": "正在刷新窗格",
+  "@askCmdr.tool.refresh.doing": {
+    "sourceHash": "1ff91da"
+  },
+  "askCmdr.tool.refresh.done": "已刷新窗格",
+  "@askCmdr.tool.refresh.done": {
+    "sourceHash": "04496fa"
+  },
+  "askCmdr.tool.refresh.tried": "尝试刷新窗格",
+  "@askCmdr.tool.refresh.tried": {
+    "sourceHash": "0485890"
+  },
+  "askCmdr.tool.tag.doing": "正在更改 Finder 标签",
+  "@askCmdr.tool.tag.doing": {
+    "sourceHash": "f5d1dc8"
+  },
+  "askCmdr.tool.tag.done": "已更改 Finder 标签",
+  "@askCmdr.tool.tag.done": {
+    "sourceHash": "49b80d2"
+  },
+  "askCmdr.tool.tag.tried": "尝试更改 Finder 标签",
+  "@askCmdr.tool.tag.tried": {
+    "sourceHash": "ec93cb8"
+  },
+  "askCmdr.tool.toggleHidden.doing": "正在更改是否显示隐藏文件",
+  "@askCmdr.tool.toggleHidden.doing": {
+    "sourceHash": "24cc396"
+  },
+  "askCmdr.tool.toggleHidden.done": "已更改是否显示隐藏文件",
+  "@askCmdr.tool.toggleHidden.done": {
+    "sourceHash": "cbb61cc"
+  },
+  "askCmdr.tool.toggleHidden.tried": "尝试更改是否显示隐藏文件",
+  "@askCmdr.tool.toggleHidden.tried": {
+    "sourceHash": "e5d138f"
+  },
+  "askCmdr.tool.setViewMode.doing": "正在更改窗格的视图",
+  "@askCmdr.tool.setViewMode.doing": {
+    "sourceHash": "3453107"
+  },
+  "askCmdr.tool.setViewMode.done": "已更改窗格的视图",
+  "@askCmdr.tool.setViewMode.done": {
+    "sourceHash": "bd7a8d6"
+  },
+  "askCmdr.tool.setViewMode.tried": "尝试更改窗格的视图",
+  "@askCmdr.tool.setViewMode.tried": {
+    "sourceHash": "f48bda1"
+  },
+  "askCmdr.tool.sort.doing": "正在给窗格排序",
+  "@askCmdr.tool.sort.doing": {
+    "sourceHash": "d5f69d2"
+  },
+  "askCmdr.tool.sort.done": "已给窗格排序",
+  "@askCmdr.tool.sort.done": {
+    "sourceHash": "0127d82"
+  },
+  "askCmdr.tool.sort.tried": "尝试给窗格排序",
+  "@askCmdr.tool.sort.tried": {
+    "sourceHash": "f8465cb"
+  },
+  "askCmdr.tool.tab.doing": "正在更改窗格的标签页",
+  "@askCmdr.tool.tab.doing": {
+    "sourceHash": "60de709"
+  },
+  "askCmdr.tool.tab.done": "已更改窗格的标签页",
+  "@askCmdr.tool.tab.done": {
+    "sourceHash": "6d0e53d"
+  },
+  "askCmdr.tool.tab.tried": "尝试更改窗格的标签页",
+  "@askCmdr.tool.tab.tried": {
+    "sourceHash": "0dc72d7"
+  },
+  "askCmdr.tool.dialog.doing": "正在使用对话框",
+  "@askCmdr.tool.dialog.doing": {
+    "sourceHash": "db95cc2"
+  },
+  "askCmdr.tool.dialog.done": "已使用对话框",
+  "@askCmdr.tool.dialog.done": {
+    "sourceHash": "ae69f4d"
+  },
+  "askCmdr.tool.dialog.tried": "尝试使用对话框",
+  "@askCmdr.tool.dialog.tried": {
+    "sourceHash": "0e8b968"
+  },
+  "askCmdr.tool.openSearchDialog.doing": "正在打开搜索",
+  "@askCmdr.tool.openSearchDialog.doing": {
+    "sourceHash": "12dbca8"
+  },
+  "askCmdr.tool.openSearchDialog.done": "已打开搜索",
+  "@askCmdr.tool.openSearchDialog.done": {
+    "sourceHash": "408d2d6"
+  },
+  "askCmdr.tool.openSearchDialog.tried": "尝试打开搜索",
+  "@askCmdr.tool.openSearchDialog.tried": {
+    "sourceHash": "729d49f"
+  },
+  "askCmdr.tool.quit.doing": "{platform, select, windows {正在关闭 Cmdr} other {正在退出 Cmdr}}",
+  "@askCmdr.tool.quit.doing": {
+    "sourceHash": "b1e13d3"
+  },
+  "askCmdr.tool.quit.done": "{platform, select, windows {已请求关闭 Cmdr} other {已请求退出 Cmdr}}",
+  "@askCmdr.tool.quit.done": {
+    "sourceHash": "17a08e9"
+  },
+  "askCmdr.tool.quit.tried": "{platform, select, windows {尝试关闭 Cmdr} other {尝试退出 Cmdr}}",
+  "@askCmdr.tool.quit.tried": {
+    "sourceHash": "c05f3a9"
+  },
+  "askCmdr.tool.switchPane.doing": "正在切换窗格",
+  "@askCmdr.tool.switchPane.doing": {
+    "sourceHash": "ef8cd35"
+  },
+  "askCmdr.tool.switchPane.done": "已切换窗格",
+  "@askCmdr.tool.switchPane.done": {
+    "sourceHash": "c5d4f4e"
+  },
+  "askCmdr.tool.switchPane.tried": "尝试切换窗格",
+  "@askCmdr.tool.switchPane.tried": {
+    "sourceHash": "59e64b4"
+  },
+  "askCmdr.tool.swapPanes.doing": "正在交换窗格",
+  "@askCmdr.tool.swapPanes.doing": {
+    "sourceHash": "dc3eb2d"
+  },
+  "askCmdr.tool.swapPanes.done": "已交换窗格",
+  "@askCmdr.tool.swapPanes.done": {
+    "sourceHash": "75e181c"
+  },
+  "askCmdr.tool.swapPanes.tried": "尝试交换窗格",
+  "@askCmdr.tool.swapPanes.tried": {
+    "sourceHash": "acf2e50"
+  },
+  "askCmdr.tool.aiSearch.doing": "正在用 AI 搜索",
+  "@askCmdr.tool.aiSearch.doing": {
+    "sourceHash": "8a62bc1"
+  },
+  "askCmdr.tool.aiSearch.done": "已用 AI 搜索",
+  "@askCmdr.tool.aiSearch.done": {
+    "sourceHash": "3140020"
+  },
+  "askCmdr.tool.setSetting.doing": "正在更改设置",
+  "@askCmdr.tool.setSetting.doing": {
+    "sourceHash": "63af0fd"
+  },
+  "askCmdr.tool.setSetting.done": "已更改设置",
+  "@askCmdr.tool.setSetting.done": {
+    "sourceHash": "e584650"
+  },
+  "askCmdr.tool.setSetting.tried": "尝试更改设置",
+  "@askCmdr.tool.setSetting.tried": {
+    "sourceHash": "14df8c7"
+  },
+  "askCmdr.tool.toolDetails.doing": "正在查看工具的用法",
+  "@askCmdr.tool.toolDetails.doing": {
+    "sourceHash": "2674ec0"
+  },
+  "askCmdr.tool.toolDetails.done": "已查看工具的用法",
+  "@askCmdr.tool.toolDetails.done": {
+    "sourceHash": "df55774"
+  },
+  "askCmdr.tool.readResource.doing": "正在读取 Cmdr 的信息",
+  "@askCmdr.tool.readResource.doing": {
+    "sourceHash": "fc4138a"
+  },
+  "askCmdr.tool.readResource.done": "已读取 Cmdr 的信息",
+  "@askCmdr.tool.readResource.done": {
+    "sourceHash": "d3fa3e1"
+  },
+  "askCmdr.tool.readResource.state.doing": "正在查看 Cmdr 中打开的内容",
+  "@askCmdr.tool.readResource.state.doing": {
+    "sourceHash": "2e59e7e"
+  },
+  "askCmdr.tool.readResource.state.done": "已查看 Cmdr 中打开的内容",
+  "@askCmdr.tool.readResource.state.done": {
+    "sourceHash": "df11436"
+  },
+  "askCmdr.tool.readResource.dialogs.doing": "正在检查 Cmdr 有哪些对话框",
+  "@askCmdr.tool.readResource.dialogs.doing": {
+    "sourceHash": "4a2eeb2"
+  },
+  "askCmdr.tool.readResource.dialogs.done": "已检查 Cmdr 有哪些对话框",
+  "@askCmdr.tool.readResource.dialogs.done": {
+    "sourceHash": "fb0068a"
+  },
+  "askCmdr.tool.readResource.indexing.doing": "正在检查驱动器索引",
+  "@askCmdr.tool.readResource.indexing.doing": {
+    "sourceHash": "f60df29"
+  },
+  "askCmdr.tool.readResource.indexing.done": "已检查驱动器索引",
+  "@askCmdr.tool.readResource.indexing.done": {
+    "sourceHash": "218ab6e"
+  },
+  "askCmdr.tool.readResource.importance.doing": "正在检查哪些文件夹重要",
+  "@askCmdr.tool.readResource.importance.doing": {
+    "sourceHash": "f82cdf6"
+  },
+  "askCmdr.tool.readResource.importance.done": "已检查哪些文件夹重要",
+  "@askCmdr.tool.readResource.importance.done": {
+    "sourceHash": "88f26b9"
+  },
+  "askCmdr.tool.readResource.settings.doing": "正在读取 Cmdr 的设置",
+  "@askCmdr.tool.readResource.settings.doing": {
+    "sourceHash": "612fd8e"
+  },
+  "askCmdr.tool.readResource.settings.done": "已读取 Cmdr 的设置",
+  "@askCmdr.tool.readResource.settings.done": {
+    "sourceHash": "064e6e7"
+  },
+  "askCmdr.tool.readResource.logs.doing": "正在读取 Cmdr 的日志",
+  "@askCmdr.tool.readResource.logs.doing": {
+    "sourceHash": "1ae660b"
+  },
+  "askCmdr.tool.readResource.logs.done": "已读取 Cmdr 的日志",
+  "@askCmdr.tool.readResource.logs.done": {
+    "sourceHash": "feb72f1"
+  },
+  "askCmdr.tool.readResource.tried": "尝试读取 Cmdr 的信息",
+  "@askCmdr.tool.readResource.tried": {
+    "sourceHash": "345e6ff"
+  },
+  "askCmdr.tool.indexing.doing": "正在更改驱动器的索引",
+  "@askCmdr.tool.indexing.doing": {
+    "sourceHash": "0cb6fe3"
+  },
+  "askCmdr.tool.indexing.done": "已更改驱动器的索引",
+  "@askCmdr.tool.indexing.done": {
+    "sourceHash": "a7d4c42"
+  },
+  "askCmdr.tool.indexing.tried": "尝试更改驱动器的索引",
+  "@askCmdr.tool.indexing.tried": {
+    "sourceHash": "47c6703"
+  },
+  "askCmdr.tool.queue.doing": "正在调整进行中的操作",
+  "@askCmdr.tool.queue.doing": {
+    "sourceHash": "7f264bc"
+  },
+  "askCmdr.tool.queue.done": "已调整进行中的操作",
+  "@askCmdr.tool.queue.done": {
+    "sourceHash": "9d514ca"
+  },
+  "askCmdr.tool.queue.tried": "尝试调整进行中的操作",
+  "@askCmdr.tool.queue.tried": {
+    "sourceHash": "a3fd260"
+  },
+  "askCmdr.tool.queueMoveLocked.doing": "正在解锁“已锁定”的项目以便移动",
+  "@askCmdr.tool.queueMoveLocked.doing": {
+    "sourceHash": "d21d66f"
+  },
+  "askCmdr.tool.queueMoveLocked.done": "已解锁“已锁定”的项目以便移动",
+  "@askCmdr.tool.queueMoveLocked.done": {
+    "sourceHash": "c526a08"
+  },
+  "askCmdr.tool.queueMoveLocked.tried": "尝试解锁“已锁定”的项目以便移动",
+  "@askCmdr.tool.queueMoveLocked.tried": {
+    "sourceHash": "a4eafda"
+  },
+  "askCmdr.tool.dialogConfirm.doing": "正在确认对话框",
+  "@askCmdr.tool.dialogConfirm.doing": {
+    "sourceHash": "8dd9fec"
+  },
+  "askCmdr.tool.dialogConfirm.done": "已确认对话框",
+  "@askCmdr.tool.dialogConfirm.done": {
+    "sourceHash": "e8b7aa1"
+  },
+  "askCmdr.tool.dialogConfirm.tried": "尝试确认对话框",
+  "@askCmdr.tool.dialogConfirm.tried": {
+    "sourceHash": "04b9203"
+  },
+  "askCmdr.tool.resolveConflict.doing": "正在处理同名冲突",
+  "@askCmdr.tool.resolveConflict.doing": {
+    "sourceHash": "32d516f"
+  },
+  "askCmdr.tool.resolveConflict.done": "已处理同名冲突",
+  "@askCmdr.tool.resolveConflict.done": {
+    "sourceHash": "a88de7b"
+  },
+  "askCmdr.tool.resolveConflict.tried": "尝试处理同名冲突",
+  "@askCmdr.tool.resolveConflict.tried": {
+    "sourceHash": "4d098ef"
+  },
+  "askCmdr.tool.unlock.doing": "正在发送密码",
+  "@askCmdr.tool.unlock.doing": {
+    "sourceHash": "c7d516f"
+  },
+  "askCmdr.tool.unlock.done": "已发送密码",
+  "@askCmdr.tool.unlock.done": {
+    "sourceHash": "0c13633"
+  },
+  "askCmdr.tool.unlock.tried": "尝试发送密码",
+  "@askCmdr.tool.unlock.tried": {
+    "sourceHash": "e82e99a"
+  },
+  "askCmdr.tool.favorites.doing": "正在更改你的个人收藏",
+  "@askCmdr.tool.favorites.doing": {
+    "sourceHash": "e7a267b"
+  },
+  "askCmdr.tool.favorites.done": "已更改你的个人收藏",
+  "@askCmdr.tool.favorites.done": {
+    "sourceHash": "e5b7117"
+  },
+  "askCmdr.tool.favorites.tried": "尝试更改你的个人收藏",
+  "@askCmdr.tool.favorites.tried": {
+    "sourceHash": "cd7fc23"
+  },
+  "askCmdr.tool.connectToServer.doing": "正在添加服务器",
+  "@askCmdr.tool.connectToServer.doing": {
+    "sourceHash": "108385d"
+  },
+  "askCmdr.tool.connectToServer.done": "已添加服务器",
+  "@askCmdr.tool.connectToServer.done": {
+    "sourceHash": "9e4c43b"
+  },
+  "askCmdr.tool.connectToServer.tried": "尝试添加服务器",
+  "@askCmdr.tool.connectToServer.tried": {
+    "sourceHash": "4d270a5"
+  },
+  "askCmdr.tool.removeManualServer.doing": "正在移除服务器",
+  "@askCmdr.tool.removeManualServer.doing": {
+    "sourceHash": "871c0c3"
+  },
+  "askCmdr.tool.removeManualServer.done": "已移除服务器",
+  "@askCmdr.tool.removeManualServer.done": {
+    "sourceHash": "2b85c19"
+  },
+  "askCmdr.tool.removeManualServer.tried": "尝试移除服务器",
+  "@askCmdr.tool.removeManualServer.tried": {
+    "sourceHash": "d7749ce"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.doing": "正在请求直接连接到一个共享",
+  "@askCmdr.tool.upgradeSmbToDirect.doing": {
+    "sourceHash": "a927be1"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.done": "已请求直接连接到一个共享",
+  "@askCmdr.tool.upgradeSmbToDirect.done": {
+    "sourceHash": "0b8f767"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.tried": "尝试请求直接连接到一个共享",
+  "@askCmdr.tool.upgradeSmbToDirect.tried": {
+    "sourceHash": "fdaca5e"
+  },
+  "askCmdr.tool.eject.doing": "正在推出驱动器",
+  "@askCmdr.tool.eject.doing": {
+    "sourceHash": "bb735ba"
+  },
+  "askCmdr.tool.eject.done": "已推出驱动器",
+  "@askCmdr.tool.eject.done": {
+    "sourceHash": "44306fb"
+  },
+  "askCmdr.tool.eject.tried": "尝试推出驱动器",
+  "@askCmdr.tool.eject.tried": {
+    "sourceHash": "4cbe93f"
+  },
+  "askCmdr.tool.await.doing": "正在等待 Cmdr",
+  "@askCmdr.tool.await.doing": {
+    "sourceHash": "3f28b35"
+  },
+  "askCmdr.tool.await.done": "已等待 Cmdr",
+  "@askCmdr.tool.await.done": {
+    "sourceHash": "049e100"
+  },
+  "askCmdr.tool.goToLatestDownload.doing": "正在前往你最新的下载内容",
+  "@askCmdr.tool.goToLatestDownload.doing": {
+    "sourceHash": "7a88382"
+  },
+  "askCmdr.tool.goToLatestDownload.done": "已前往你最新的下载内容",
+  "@askCmdr.tool.goToLatestDownload.done": {
+    "sourceHash": "18c886c"
+  },
+  "askCmdr.tool.goToLatestDownload.tried": "尝试前往你最新的下载内容",
+  "@askCmdr.tool.goToLatestDownload.tried": {
+    "sourceHash": "6c30209"
+  },
+  "askCmdr.tool.operationsRollback.doing": "正在打开“回滚”对话框",
+  "@askCmdr.tool.operationsRollback.doing": {
+    "sourceHash": "c974842"
+  },
+  "askCmdr.tool.operationsRollback.done": "已打开“回滚”对话框",
+  "@askCmdr.tool.operationsRollback.done": {
+    "sourceHash": "d70feb4"
+  },
+  "askCmdr.tool.operationsRollback.tried": "尝试打开“回滚”对话框",
+  "@askCmdr.tool.operationsRollback.tried": {
+    "sourceHash": "419c9d2"
+  },
+  "askCmdr.tool.memoryDiagnostics.doing": "正在检查 Cmdr 的内存占用",
+  "@askCmdr.tool.memoryDiagnostics.doing": {
+    "sourceHash": "52f1541"
+  },
+  "askCmdr.tool.memoryDiagnostics.done": "已检查 Cmdr 的内存占用",
+  "@askCmdr.tool.memoryDiagnostics.done": {
+    "sourceHash": "f0485d9"
+  },
+  "askCmdr.tool.cpuDiagnostics.doing": "正在检查 Cmdr 的 CPU 占用",
+  "@askCmdr.tool.cpuDiagnostics.doing": {
+    "sourceHash": "d1330e2"
+  },
+  "askCmdr.tool.cpuDiagnostics.done": "已检查 Cmdr 的 CPU 占用",
+  "@askCmdr.tool.cpuDiagnostics.done": {
+    "sourceHash": "0393d6f"
+  },
+  "askCmdr.tool.navToPath.place.doing": "正在前往 <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.doing": {
+    "sourceHash": "0719a4d"
+  },
+  "askCmdr.tool.navToPath.place.done": "已前往 <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.done": {
+    "sourceHash": "29b2a5d"
+  },
+  "askCmdr.tool.navToPath.place.tried": "尝试前往 <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.tried": {
+    "sourceHash": "9974955"
+  },
+  "askCmdr.tool.unlock.place.doing": "正在发送 <place>{name}</place> 的密码",
+  "@askCmdr.tool.unlock.place.doing": {
+    "sourceHash": "1322d1d"
+  },
+  "askCmdr.tool.unlock.place.done": "已发送 <place>{name}</place> 的密码",
+  "@askCmdr.tool.unlock.place.done": {
+    "sourceHash": "8e0f9a5"
+  },
+  "askCmdr.tool.unlock.place.tried": "尝试发送 <place>{name}</place> 的密码",
+  "@askCmdr.tool.unlock.place.tried": {
+    "sourceHash": "3c519dd"
+  },
+  "askCmdr.tool.mkdir.waiting": "已打开“新建文件夹”对话框",
+  "@askCmdr.tool.mkdir.waiting": {
+    "sourceHash": "fa83e05"
+  },
+  "askCmdr.tool.mkfile.waiting": "已打开“新建文件”对话框",
+  "@askCmdr.tool.mkfile.waiting": {
+    "sourceHash": "651559c"
+  },
+  "askCmdr.tool.outcome.awaitingPerson": "等你处理",
+  "@askCmdr.tool.outcome.awaitingPerson": {
+    "sourceHash": "7d49e28"
+  },
+  "askCmdr.tool.outcome.declined": "你没有允许",
+  "@askCmdr.tool.outcome.declined": {
+    "sourceHash": "b8fd119"
+  },
+  "askCmdr.tool.outcome.protected": "不公开",
+  "@askCmdr.tool.outcome.protected": {
+    "sourceHash": "6a22c60"
   }
 }

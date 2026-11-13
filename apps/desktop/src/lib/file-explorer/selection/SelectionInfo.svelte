@@ -29,8 +29,10 @@
         buildFileSizeTooltip,
         buildDirSizeTooltip,
         buildSelectionSizeTooltip,
+        showsPausedSizeWarning,
     } from '../views/full-list-utils'
     import { isVolumeScanning, isVolumeAggregating, getWalkedGround } from '#lib/indexing/index-state.svelte.js'
+    import { getSpacePause, pausedSizeTooltipKey } from '#lib/indexing/space-pause.svelte.js'
     import { isPathAffectedByWalk } from '#lib/indexing/walked-ground.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
@@ -38,6 +40,7 @@
     import { formatDiskSpaceStatus, formatSpaceNotes } from '../disk-space-utils'
     import { formatByteSizeTiered } from '#lib/units/index.js'
     import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
+    import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 
     // Free-space text is intentionally uncolored: red GB would falsely signal "low space".
     function diskSpaceStatusText(space: SpaceInfo): string {
@@ -85,8 +88,8 @@
          * rather than claiming the pane holds every hit. Absent on a normal pane.
          */
         totalMatches?: number
-        /** Live `nav.parent` display binding for a search-results pane. */
-        showInFolderShortcut?: string
+        /** A search-results pane: the footer teaches “Show in folder” with the live `nav.parent` chip, when bound. */
+        showInFolderHint?: boolean
         /**
          * Phone-storage caveat for the disk-space readout, set only on MTP
          * volumes. When present, it tooltips the free/total text to explain why
@@ -105,7 +108,7 @@
         volumeSpace,
         showVolumeSpace = true,
         totalMatches,
-        showInFolderShortcut,
+        showInFolderHint = false,
         mtpSpaceHint,
     }: Props = $props()
 
@@ -153,6 +156,11 @@
     const indexing = $derived(
         isVolumeAggregating(volumeId) || isPathAffectedByWalk(getWalkedGround(volumeId), entry?.path ?? ''),
     )
+
+    // Paused for disk space: the folder size is the last-known one, so it carries a
+    // warning, the same one FullList draws (`showsPausedSizeWarning`).
+    const spacePause = $derived(getSpacePause(volumeId))
+    const pausedSizeText = $derived(spacePause ? tString(pausedSizeTooltipKey(spacePause)) : '')
 
     const sizeDisplayMode = $derived(getSizeDisplayMode())
     const sizeFormatOpts = $derived({
@@ -304,7 +312,7 @@
 
 <div class="selection-info" data-pane-footer>
     {#if displayMode === 'empty'}
-        <span class="summary-text">{tString('fileExplorer.selectionInfo.nothingHere')}</span>
+        <!-- No words on the left: the list's own empty state says why it's empty. -->
         {#if spaceReadout}
             <span class="disk-space-text" use:tooltip={diskSpaceTooltipText(spaceReadout)}>{diskSpaceStatusText(spaceReadout)}</span>
         {/if}
@@ -342,6 +350,11 @@
                         use:tooltip={tString('fileExplorer.selectionInfo.indexUpdatingTooltip')}
                     >
                         <Icon name="hourglass" size={12} />
+                    </span>
+                {/if}
+                {#if showsPausedSizeWarning(dirSizeState, spacePause !== undefined)}
+                    <span class="stale-indicator paused-icon" role="img" aria-label={pausedSizeText} use:tooltip={pausedSizeText}>
+                        <Icon name="triangle-alert" size={12} />
                     </span>
                 {/if}
             {/if}
@@ -407,10 +420,10 @@
             {/if}
         </span>
     {/if}
-    {#if showInFolderShortcut}
+    {#if showInFolderHint && commandHasShortcut('nav.parent')}
         <span class="search-result-hint" data-search-result-hint>
             {tString('menu.context.showInFolder')}
-            <ShortcutChip key={showInFolderShortcut} size="sm" />
+            <ShortcutChip commandId="nav.parent" size="sm" clickable={false} />
         </span>
     {/if}
 </div>
@@ -495,5 +508,10 @@
     .stale-icon {
         /* stylelint-disable-next-line declaration-property-value-disallowed-list -- small icon indicator, not body text */
         color: var(--color-accent);
+    }
+
+    /* The drive's index is paused for disk space, so this size is the last-known one. */
+    .paused-icon {
+        color: var(--color-warning);
     }
 </style>

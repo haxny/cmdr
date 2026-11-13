@@ -7,9 +7,9 @@
   "@adb.connect.openSettings": {
     "sourceHash": "3f94010"
   },
-  "adb.connect.serverUnreachable": "Інструменти Android на цьому Mac не відповіли.",
+  "adb.connect.serverUnreachable": "{platform, select, macos {Інструменти Android на цьому Mac не відповіли.} windows {Інструменти Android на цьому ПК не відповіли.} other {Інструменти Android на цьому компʼютері не відповіли.}}",
   "@adb.connect.serverUnreachable": {
-    "sourceHash": "b53716b"
+    "sourceHash": "0b8e427"
   },
   "adb.connect.deviceGone": "Ваш телефон більше не підʼєднано.",
   "@adb.connect.deviceGone": {
@@ -55,9 +55,9 @@
   "@adb.readiness.offline": {
     "sourceHash": "6061885"
   },
-  "adb.readiness.noPermissions": "Цей Mac не може звʼязатися з вашим телефоном через USB. Спробуйте інший кабель або порт.",
+  "adb.readiness.noPermissions": "{platform, select, macos {Цей Mac не може звʼязатися з вашим телефоном через USB. Спробуйте інший кабель або порт.} windows {Цей ПК не може звʼязатися з вашим телефоном через USB. Спробуйте інший кабель або порт.} other {Цей компʼютер не може звʼязатися з вашим телефоном через USB. Спробуйте інший кабель або порт.}}",
   "@adb.readiness.noPermissions": {
-    "sourceHash": "265d7ed"
+    "sourceHash": "30bcbc3"
   },
   "adb.hint.text": "Потрібна вся файлова система? Увімкніть «Налагодження USB».",
   "@adb.hint.text": {
@@ -77,7 +77,7 @@
   },
   "adb.disconnectBusyTooltip": "Cmdr ще працює з файлами на цьому пристрої. Його можна буде відʼєднати, коли все буде готово.",
   "@adb.disconnectBusyTooltip": {
-    "sourceHash": "73c355e"
+    "sourceHash": "7a49436"
   },
   "adb.disconnectingDeviceAriaLabel": "Відʼєднання «{name}»…",
   "@adb.disconnectingDeviceAriaLabel": {

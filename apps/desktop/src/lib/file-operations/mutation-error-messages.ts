@@ -71,6 +71,7 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   notADirectory: (e) => raw('errors.volume.notADirectory', { path: e.data }),
   invalidName: () => raw('errors.volume.invalidName'),
   deletePending: () => raw('errors.volume.deletePending'),
+  fileInUse: () => raw('errors.volume.fileInUse'),
   coldStorage: (e) => raw('errors.volume.coldStorage', { path: e.data }),
   sourceChanged: (e) => raw('errors.volume.sourceChanged', { path: e.data }),
   noContent: (e) => raw('errors.volume.noContent', { path: e.data }),
@@ -78,8 +79,14 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   duplicateName: (e) => raw('errors.volume.duplicateName', { path: e.data }),
   staleDestinationHandle: () => raw('errors.volume.staleDestinationHandle'),
   signatureInvalid: () => raw('errors.volume.signatureInvalid'),
+  encryptionRequired: () => raw('errors.volume.encryptionRequired'),
+  negotiationInvalid: () => raw('errors.volume.negotiationInvalid'),
+  encryptionUnavailable: () => raw('errors.volume.encryptionUnavailable'),
   ioError: () => raw('errors.volume.ioError'),
-  needsPassword: (e) => raw(e.data.wrongAttempt ? 'errors.volume.passwordRejected' : 'errors.volume.needsPassword'),
+  needsPassword: (e) => {
+    if (e.data.wrongAttempt) return raw('errors.volume.passwordRejected')
+    return raw(e.data.container === 'resticRepo' ? 'errors.volume.backupNeedsPassword' : 'errors.volume.needsPassword')
+  },
   // Git already has its own typed kinds and its own translated factory, so a
   // git-shaped failure keeps speaking git rather than being flattened into a
   // generic "the volume refused".
@@ -101,6 +108,9 @@ const MUTATION_MESSAGE: {
 
   notFound: (e) => raw('errors.mutation.notFound', { path: e.path }),
   cantRenameVolumeRoot: () => raw('errors.mutation.cantRenameVolumeRoot'),
+  // The home folder's refusal normally shows as its own dialog before the editor
+  // opens (`rename-flow.svelte.ts`); a line is all a toast has room for.
+  homeFolder: () => raw('errors.write.homeFolderRename.title'),
   parentNotWritable: (e) => raw('errors.mutation.parentNotWritable', { path: e.path }),
   fileLocked: () => raw('errors.mutation.fileLocked'),
   sipProtected: () => raw('errors.mutation.sipProtected'),

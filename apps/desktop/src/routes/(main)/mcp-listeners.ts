@@ -32,7 +32,10 @@ import type {
   SortColumn,
 } from '#lib/commands/index.js'
 import { applySearchPrefill, type SearchPrefill, type SearchMode } from '#lib/search/search-state.svelte.js'
-import type { Initiator } from '#lib/tauri-commands/index.js'
+import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
+import { noteToolNavigation } from '#lib/ui/tool-raised.js'
+import type { OpKind } from '#lib/ipc/bindings.js'
+import { raiseToolRollback, type ToolRollbackFacts } from '#lib/file-operations/tool-rollback.svelte.js'
 import { resolveLocation } from '#lib/file-explorer/navigation/resolve-location.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
@@ -47,6 +50,7 @@ import {
   type PaneQuietProbe,
   type PaneRest,
 } from './mcp-nav-landing'
+import { listenForOpenUnderCursor } from './mcp-open-under-cursor'
 
 const log = getAppLogger('mcpListeners')
 
@@ -127,11 +131,63 @@ export function parseViewMode(value: unknown): ViewMode | undefined {
   return value === 'full' || value === 'brief' ? value : undefined
 }
 
+/**
+ * Who a tool event says asked, which rides the same bus args as `pane`/`onConflict` down to the
+ * write-start command and the operation log. A person's `user` is no answer here: every `mcp-*`
+ * event comes from a tool, so anything but `agent` reads as `aiClient`, and "Skip confirmation" only
+ * trusts `user`.
+ */
+export function parseInitiator(value: unknown): ToolInitiator {
+  return value === 'agent' ? 'agent' : 'aiClient'
+}
+
+/**
+ * Who asked, and whether what opens must arm before a keystroke can touch it. Only a plain `false`
+ * turns the guard off, so a payload that says nothing is guarded.
+ */
+type StartedBy = { initiator: ToolInitiator; guard: boolean }
+
+export function parseStartedBy(raw: Record<string, unknown>): StartedBy {
+  return { initiator: parseInitiator(raw.initiator), guard: raw.guard !== false }
+}
+
 /** Confirm-dialog type. */
 export function parseConfirmDialogType(value: unknown): ConfirmDialogType | undefined {
-  return value === 'transfer-confirmation' || value === 'delete-confirmation' || value === 'archive-password'
+  return value === 'transfer-confirmation' ||
+    value === 'delete-confirmation' ||
+    value === 'archive-password' ||
+    value === 'rename' ||
+    value === 'mkdir-confirmation' ||
+    value === 'new-file-confirmation' ||
+    value === 'rollback-confirmation'
     ? value
     : undefined
+}
+
+/** Every `OpKind`, as a `Record` so a new kind is a compile error here rather than a rollback
+ *  question dropped as malformed (a `tag` one once would have been). */
+const OP_KIND_SET: Record<OpKind, true> = {
+  copy: true,
+  move: true,
+  delete: true,
+  trash: true,
+  rename: true,
+  createFolder: true,
+  createFile: true,
+  archiveEdit: true,
+  tag: true,
+}
+const OP_KINDS = Object.keys(OP_KIND_SET) as OpKind[]
+
+/** The `mcp-rollback-dialog` payload, or `undefined` if it's malformed. */
+export function parseToolRollbackFacts(raw: Record<string, unknown>): ToolRollbackFacts | undefined {
+  const operationId = raw.operationId
+  if (typeof operationId !== 'string' || operationId === '') return undefined
+  const startedBy = parseStartedBy(raw)
+  if (raw.target === 'live') return { target: 'live', operationId, ...startedBy }
+  const kind = OP_KINDS.find((known) => known === raw.kind)
+  if (raw.target !== 'logged' || kind === undefined || typeof raw.rest !== 'boolean') return undefined
+  return { target: 'logged', operationId, kind, rest: raw.rest, ...startedBy }
 }
 
 /** Selection count: a number, or the `'all'` sentinel. */
@@ -157,6 +213,8 @@ const cursorMoveToCommand: CommandId = 'cursor.moveTo'
 const cursorScrollToCommand: CommandId = 'cursor.scrollTo'
 const viewSetModeCommand: CommandId = 'view.setMode'
 const paneRefreshCommand: CommandId = 'pane.refresh'
+const paneSwitchCommand: CommandId = 'pane.switch'
+const paneSwapCommand: CommandId = 'pane.swap'
 const fileCopyCommand: CommandId = 'file.copy'
 const fileMoveCommand: CommandId = 'file.move'
 const fileCompressCommand: CommandId = 'file.compress'
@@ -167,27 +225,21 @@ const fileRenameCommand: CommandId = 'file.rename'
 const dialogConfirmCommand: CommandId = 'dialog.confirm'
 const navBackCommand: CommandId = 'nav.back'
 const navForwardCommand: CommandId = 'nav.forward'
-const navOpenUnderCursorCommand: CommandId = 'nav.openUnderCursor'
 const searchOpenCommand: CommandId = 'search.open'
 const tabMcpActionCommand: CommandId = 'tab.mcpAction'
 
 /**
- * Runs an MCP direct-create (mkdir/mkfile autoConfirm) and replies on the
+ * Runs an MCP direct-create (mkdir/mkfile given a name) and replies on the
  * `requestId` round-trip: ok on success, or the backend conflict / read-only
  * refusal error. `create` returns `undefined` when the explorer isn't ready
  * (HMR / teardown), which we surface as a clean failure rather than a false ok.
  */
 async function createDirectlyThenReply(
   create: () => Promise<void> | undefined,
-  name: string | undefined,
   requestId: string | undefined,
 ): Promise<void> {
   if (requestId === undefined) return
   const { emit } = await import('@tauri-apps/api/event')
-  if (name === undefined) {
-    await emit('mcp-response', { requestId, ok: false, error: 'autoConfirm requires a name' })
-    return
-  }
   const pending = create()
   if (pending === undefined) {
     await emit('mcp-response', { requestId, ok: false, error: 'Explorer is not ready' })
@@ -201,11 +253,6 @@ async function createDirectlyThenReply(
     await emit('mcp-response', { requestId, ok: false, error })
   }
 }
-
-// Every write an MCP tool triggers is tagged with this provenance so the
-// backend's operation log records `initiator = ai_client` (not `user`). It rides
-// the same bus args as `autoConfirm`/`onConflict` down to the write-start command.
-const aiClientInitiator: Initiator = 'aiClient'
 
 /** Register all MCP event listeners. Call from onMount after listenTauri is ready. */
 export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> {
@@ -243,10 +290,21 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     void dispatch(searchOpenCommand)
   })
 
+  // `switch_pane` and `swap_panes`. Their own events, since `execute-command` can't say who asked,
+  // and a person's own command must take focus where a tool's must not.
+  await listenTauri('mcp-switch-pane', () => {
+    void dispatch(paneSwitchCommand, { by: 'tool' })
+  })
+
+  await listenTauri('mcp-swap-panes', () => {
+    void dispatch(paneSwapCommand, { by: 'tool' })
+  })
+
   await listenTauri('mcp-key', (event) => {
     const raw = asRecord(event.payload)
     const key = typeof raw.key === 'string' ? raw.key : undefined
     if (key === undefined) return
+    noteToolNavigation()
     if (key === 'GoBack') {
       // Routes through the bus; the `nav.back` handler drives the `navigate()`
       // transaction (a keystroke is transport, the resolved command is not).
@@ -269,7 +327,7 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
   })
 
   await listenTauri('mcp-volume-select', (event) => {
-    // Round-trip through the bus, like the auto-confirmed file ops: the request id rides
+    // Round-trip through the bus, like the tools that open a dialog: the request id rides
     // the command args, and the handler replies once the pane has come to rest
     // (`mcp-volume-select.ts`). MCP is exempt from the dialog gate, so this runs behind an
     // open dialog (`DETAILS.md` § The dialog gate).
@@ -279,6 +337,8 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     const volumeId = typeof raw.volumeId === 'string' ? raw.volumeId : undefined
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
     if (!pane || (name === undefined && volumeId === undefined)) return
+    // A real tool always waits on a reply; the E2E harness's resets don't, and must not read as one.
+    if (mcpRequestId !== undefined) noteToolNavigation()
     void dispatch(volumeSelectByNameCommand, { pane, name, volumeId, mcpRequestId })
   })
 
@@ -346,6 +406,8 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
   const navDeclines = new LogOnceGate()
 
   await listenTauri('mcp-nav-to-path', (event) => {
+    // A real tool always waits on a reply; the E2E harness's resets don't, and must not read as one.
+    if (asRecord(event.payload).requestId !== undefined) noteToolNavigation()
     // STAYS OFF THE BUS (master § Bus interplay). `navigate()` returns a typed
     // `NavigateResult` value the fire-and-forget `dispatch` can't surface, so the
     // adapter calls `navigate()` directly and forwards the refusal `message`
@@ -487,30 +549,7 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     })()
   })
 
-  // Round-trip for open-under-cursor: backend can't infer outcome from state pushes
-  // alone (Enter on a non-directory file delegates to the OS default app and produces
-  // no MCP-observable signal). The bus dispatches the intent; the adapter awaits the
-  // dispatch's promise (which awaits `openItemUnderCursor`) and replies via mcp-response.
-  await listenTauri('mcp-open-under-cursor', (event) => {
-    const raw = asRecord(event.payload)
-    const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    if (requestId === undefined) return
-    void (async () => {
-      const { emit } = await import('@tauri-apps/api/event')
-      // HMR can land this with no explorer; reply ok:false rather than crashing.
-      if (!getExplorer()) {
-        await emit('mcp-response', { requestId, ok: false, error: 'Explorer is not ready' })
-        return
-      }
-      try {
-        await dispatch(navOpenUnderCursorCommand)
-        await emit('mcp-response', { requestId, ok: true })
-      } catch (e) {
-        const error = e instanceof Error ? e.message : String(e)
-        await emit('mcp-response', { requestId, ok: false, error })
-      }
-    })()
-  })
+  await listenForOpenUnderCursor(ctx)
 
   await listenTauri('mcp-move-cursor', (event) => {
     const raw = asRecord(event.payload)
@@ -602,37 +641,34 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
 
   await listenTauri('mcp-copy', (event) => {
     const raw = asRecord(event.payload)
-    const autoConfirm = typeof raw.autoConfirm === 'boolean' ? raw.autoConfirm : undefined
+    const pane = parsePane(raw.pane)
     const onConflict = typeof raw.onConflict === 'string' ? raw.onConflict : undefined
-    // Auto-confirm carries a round-trip id: the FE replies `mcp-response` with the
-    // spawned operationId once the op starts (see transfer-progress-state).
+    // The opener answers this round trip once the dialog is up, or says why it isn't.
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    void dispatch(fileCopyCommand, { autoConfirm, onConflict, mcpRequestId, initiator: aiClientInitiator })
+    void dispatch(fileCopyCommand, { pane, onConflict, mcpRequestId, ...parseStartedBy(raw) })
   })
 
   await listenTauri('mcp-move', (event) => {
     const raw = asRecord(event.payload)
-    const autoConfirm = typeof raw.autoConfirm === 'boolean' ? raw.autoConfirm : undefined
+    const pane = parsePane(raw.pane)
     const onConflict = typeof raw.onConflict === 'string' ? raw.onConflict : undefined
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    void dispatch(fileMoveCommand, { autoConfirm, onConflict, mcpRequestId, initiator: aiClientInitiator })
+    void dispatch(fileMoveCommand, { pane, onConflict, mcpRequestId, ...parseStartedBy(raw) })
   })
 
   await listenTauri('mcp-compress', (event) => {
     const raw = asRecord(event.payload)
-    const autoConfirm = typeof raw.autoConfirm === 'boolean' ? raw.autoConfirm : undefined
+    const pane = parsePane(raw.pane)
     // No onConflict, unlike copy/move: compress has no inner-file conflicts, and an
     // existing target archive is the dialog's overwrite affordance, not a policy.
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    void dispatch(fileCompressCommand, { autoConfirm, mcpRequestId, initiator: aiClientInitiator })
+    void dispatch(fileCompressCommand, { pane, mcpRequestId, ...parseStartedBy(raw) })
   })
 
   await listenTauri('mcp-rename', (event) => {
-    // Round-trip: the non-autoConfirm `rename` tool starts the inline editor
-    // prefilled with `newName` for the user to review. Resolution lives here (the
-    // FE holds the live listing): when `name` is given we move the cursor to that
-    // row first (which errors honestly if it isn't in the listing and pins
-    // activation via `expectedName`); without a name we rename the cursor item.
+    // Round-trip: the `rename` tool starts the inline editor prefilled with `newName`
+    // for a person to review. The backend put the cursor on the row and names it here,
+    // which pins activation via `expectedName`.
     const raw = asRecord(event.payload)
     const pane = parsePane(raw.pane)
     const name = typeof raw.name === 'string' ? raw.name : undefined
@@ -646,11 +682,13 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
         return
       }
       try {
-        if (name !== undefined) {
-          await dispatch(cursorMoveToCommand, { pane, to: name })
-        }
-        await dispatch(fileRenameCommand, { initialName: newName, expectedName: name })
-        await emit('mcp-response', { requestId, ok: true })
+        await dispatch(fileRenameCommand, {
+          pane,
+          initialName: newName,
+          expectedName: name,
+          mcpRequestId: requestId,
+          ...parseStartedBy(raw),
+        })
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e)
         await emit('mcp-response', { requestId, ok: false, error })
@@ -658,49 +696,65 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     })()
   })
 
-  await listenTauri('mcp-mkdir', (event) => {
-    // `name` prefills the naming dialog; with `autoConfirm` it's a round-trip that
-    // creates directly on the target pane's LIVE path (so it can't land in a stale
-    // dir) and replies OK or the backend conflict error. `pane` defaults to focused.
-    const raw = asRecord(event.payload)
+  // With a `name` it creates directly on the target pane's LIVE path (so it can't land in a stale
+  // dir) and replies OK or the backend conflict error. With none it opens the naming dialog, whose
+  // opener answers the round trip.
+  const createOrOpenDialog = (
+    payload: unknown,
+    createDirect: (
+      name: string,
+      pane: 'left' | 'right' | undefined,
+      initiator: ToolInitiator,
+    ) => Promise<void> | undefined,
+    openDialog: (args: { pane: 'left' | 'right' | undefined; mcpRequestId: string | undefined } & StartedBy) => void,
+  ): void => {
+    const raw = asRecord(payload)
     const name = typeof raw.name === 'string' ? raw.name : undefined
     const pane = parsePane(raw.pane)
     const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    if (raw.autoConfirm === true) {
-      void createDirectlyThenReply(
-        () => getExplorer()?.createFolderDirect(name ?? '', pane, aiClientInitiator),
-        name,
-        requestId,
-      )
+    if (name !== undefined) {
+      const { initiator } = parseStartedBy(raw)
+      void createDirectlyThenReply(() => createDirect(name, pane, initiator), requestId)
     } else {
-      void dispatch(fileNewFolderCommand, { name, pane, initiator: aiClientInitiator })
+      openDialog({ pane, mcpRequestId: requestId, ...parseStartedBy(raw) })
     }
+  }
+
+  await listenTauri('mcp-mkdir', (event) => {
+    createOrOpenDialog(
+      event.payload,
+      (name, pane, initiator) => getExplorer()?.createFolderDirect(name, pane, initiator),
+      (args) => void dispatch(fileNewFolderCommand, args),
+    )
   })
 
   await listenTauri('mcp-mkfile', (event) => {
-    const raw = asRecord(event.payload)
-    const name = typeof raw.name === 'string' ? raw.name : undefined
-    const pane = parsePane(raw.pane)
-    const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    if (raw.autoConfirm === true) {
-      void createDirectlyThenReply(
-        () => getExplorer()?.createFileDirect(name ?? '', pane, aiClientInitiator),
-        name,
-        requestId,
-      )
-    } else {
-      void dispatch(fileNewFileCommand, { name, pane, initiator: aiClientInitiator })
-    }
+    createOrOpenDialog(
+      event.payload,
+      (name, pane, initiator) => getExplorer()?.createFileDirect(name, pane, initiator),
+      (args) => void dispatch(fileNewFileCommand, args),
+    )
   })
 
   await listenTauri('mcp-delete', (event) => {
     const raw = asRecord(event.payload)
-    const autoConfirm = typeof raw.autoConfirm === 'boolean' ? raw.autoConfirm : undefined
+    const pane = parsePane(raw.pane)
     // `permanent` rides the event only when the tool's `mode` was given; otherwise
     // the FE applies its per-volume default (trash where supported).
     const permanent = typeof raw.permanent === 'boolean' ? raw.permanent : undefined
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
-    void dispatch(fileDeleteCommand, { autoConfirm, permanent, mcpRequestId, initiator: aiClientInitiator })
+    void dispatch(fileDeleteCommand, { pane, permanent, mcpRequestId, ...parseStartedBy(raw) })
+  })
+
+  await listenTauri('mcp-rollback-dialog', (event) => {
+    // Round-trip: answered once the question is up, or with what's in the way. No dispatch: the
+    // question is a person's, and `dialog_confirm` is its one other answer.
+    const raw = asRecord(event.payload)
+    const requestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
+    if (requestId === undefined) return
+    const facts = parseToolRollbackFacts(raw)
+    const reply = facts ? raiseToolRollback(facts) : { ok: false, error: 'Invalid rollback payload' }
+    void import('@tauri-apps/api/event').then(({ emit }) => emit('mcp-response', { requestId, ...reply }))
   })
 
   await listenTauri('mcp-confirm-dialog', (event) => {
@@ -710,8 +764,9 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
     // A background confirm is a round-trip, so it carries a request id to answer on.
     const startInBackground = raw.startInBackground === true ? true : undefined
     const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
+    const name = typeof raw.name === 'string' ? raw.name : undefined
     if (!type) return
-    void dispatch(dialogConfirmCommand, { type, onConflict, startInBackground, mcpRequestId })
+    void dispatch(dialogConfirmCommand, { type, onConflict, startInBackground, name, mcpRequestId })
   })
 
   await listenTauri('mcp-tab', (event) => {
@@ -728,6 +783,10 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
       const toIndex = typeof raw.toIndex === 'number' ? raw.toIndex : undefined
       const mcpRequestId = typeof raw.requestId === 'string' ? raw.requestId : undefined
       void dispatch(tabMcpActionCommand, { pane, action, tabId, toPane, toIndex, mcpRequestId })
+      return
+    }
+    if (action === 'new' && typeof raw.requestId === 'string') {
+      void dispatch(tabMcpActionCommand, { pane, action, mcpRequestId: raw.requestId })
       return
     }
     const pinned = typeof raw.pinned === 'boolean' ? raw.pinned : undefined

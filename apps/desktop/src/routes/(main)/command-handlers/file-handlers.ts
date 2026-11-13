@@ -30,7 +30,7 @@ import { resolveTerminalFolder } from '#lib/open-terminal/terminal-target.js'
 import { getShowVirtualGitPortal } from '#lib/settings/reactive-settings.svelte.js'
 import { openTerminalHereForFolder } from '#lib/open-terminal/open-terminal-here.js'
 import { tString } from '#lib/intl/messages.svelte.js'
-import { displayPath } from '#lib/utils/display-path.js'
+import { copiedPath, displayPath } from '#lib/utils/display-path.js'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { extractFilename } from '#lib/file-explorer/operations/selection-adjustment.js'
 import { trackEvent } from '#lib/tauri-commands/index.js'
@@ -41,6 +41,14 @@ import { detached } from './detached'
 import { openTagsForSelection } from '#lib/multi-rename/tag-editor/open-tags.js'
 import { confirmDialogForMcp } from '../mcp-dialog-confirm'
 import type { CommandHandlerContext, CommandHandlerRecord } from './types'
+
+/**
+ * What an arg-less `file.*` dispatch means: a person's F-key, menu, or palette press.
+ * Only an ABSENT payload maps here, in these handlers and nowhere below them. A
+ * payload always names its own `initiator`, so one that somehow doesn't stays
+ * unnamed and fails closed at `confirmation-skip.ts`.
+ */
+const PRESSED_BY_A_PERSON = { initiator: 'user' } as const
 
 /** The file entry the focused pane's cursor sits on (path + filename). */
 type EntryUnderCursor = { path: string; filename: string }
@@ -71,7 +79,8 @@ async function withEntryUnderCursor(
 const COPIED_PATH_TOAST_WIDTH_PX = 432
 
 /**
- * Puts `path` on the clipboard and confirms it with a transient info toast that
+ * Puts `path` on the clipboard as the OS spells it (`copiedPath`: `C:\Users\test_user_1` on
+ * Windows) and confirms it with a transient info toast that
  * shows what landed there.
  *
  * The toast joins a one-slot group rather than reusing a fixed toast id: dedup by
@@ -80,7 +89,7 @@ const COPIED_PATH_TOAST_WIDTH_PX = 432
  * one, which also restarts the auto-dismiss timer.
  */
 async function copyPathAndAnnounce(path: string): Promise<void> {
-  await copyToClipboard(path)
+  await copyToClipboard(copiedPath(path))
   addToast(CopiedPathToastContent, {
     level: 'info',
     props: { path: displayPath(path) },
@@ -102,7 +111,7 @@ const CLIPBOARD_LINE_SEPARATOR = '\n'
  * either kind replaces the first instead of stacking.
  */
 async function copyPathsAndAnnounce(paths: string[]): Promise<void> {
-  await copyToClipboard(paths.join(CLIPBOARD_LINE_SEPARATOR))
+  await copyToClipboard(paths.map(copiedPath).join(CLIPBOARD_LINE_SEPARATOR))
   addToast(
     tString('fileExplorer.clipboard.copiedPaths', { countText: formatNumber(paths.length), count: paths.length }),
     {
@@ -167,8 +176,7 @@ export const fileHandlers = {
     // Arg-less from F2 / the palette (seed the current name); the MCP `rename`
     // tool passes `{ initialName, expectedName }` to seed a proposed name and pin
     // activation to the target row.
-    const renameArgs = dispatchArgs as CommandArgs['file.rename'] | undefined
-    explorerRef?.startRename(renameArgs)
+    explorerRef?.startRename(dispatchArgs as CommandArgs['file.rename'] | undefined)
   },
 
   'file.edit': (hctx) => {
@@ -190,10 +198,9 @@ export const fileHandlers = {
 
   'file.copy': ({ explorerRef, dispatchArgs }) => {
     // Arg-less from the F-bar / palette / keyboard (open the dialog with no
-    // preset); the MCP `copy` tool may pass `{ autoConfirm, onConflict, initiator }`
-    // to pre-answer the conflict policy and tag provenance. `dispatchArgs` is
-    // `undefined` in the arg-less case, so the openers default them all.
-    const copyArgs = dispatchArgs as CommandArgs['file.copy'] | undefined
+    // preset); the MCP `copy` tool passes `{ pane, onConflict, mcpRequestId, initiator }`
+    // to aim it, preset the conflict policy, hear the dialog opened, and tag provenance.
+    const copyArgs = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.copy']
     detached(explorerRef?.openCopyDialog(copyArgs))
   },
 
@@ -204,52 +211,59 @@ export const fileHandlers = {
   },
 
   'file.move': ({ explorerRef, dispatchArgs }) => {
-    const moveArgs = dispatchArgs as CommandArgs['file.move'] | undefined
+    const moveArgs = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.move']
     detached(explorerRef?.openMoveDialog(moveArgs))
   },
 
   'file.compress': ({ explorerRef, dispatchArgs }) => {
-    const compressArgs = dispatchArgs as CommandArgs['file.compress'] | undefined
+    const compressArgs = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.compress']
     detached(explorerRef?.openCompressDialog(compressArgs))
   },
 
   'file.newFolder': ({ explorerRef, dispatchArgs }) => {
-    // Arg-less from F7 / the palette; the MCP `mkdir` tool may pass `{ name }` to
-    // prefill the dialog and `{ pane }` to target a specific pane, plus `{ initiator }`
-    // to tag provenance. (autoConfirm creates directly in Rust, never reaching here.)
-    const args = dispatchArgs as CommandArgs['file.newFolder'] | undefined
-    detached(explorerRef?.openNewFolderDialog(args?.name, args?.pane, args?.initiator))
+    // Arg-less from F7 / the palette; the MCP `mkdir` tool with no name passes `{ pane }`
+    // to target a specific pane, plus `{ initiator }` to tag provenance. (With a name it
+    // creates directly, never reaching here.)
+    const args = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.newFolder']
+    detached(explorerRef?.openNewFolderDialog(args))
   },
 
   'file.newFile': ({ explorerRef, dispatchArgs }) => {
-    const args = dispatchArgs as CommandArgs['file.newFile'] | undefined
-    detached(explorerRef?.openNewFileDialog(args?.name, args?.pane, args?.initiator))
+    const args = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.newFile']
+    detached(explorerRef?.openNewFileDialog(args))
   },
 
   'file.delete': ({ explorerRef, dispatchArgs }) => {
     // The MCP `delete` tool may pass `permanent` (from its `mode`); F8 omits it
     // (trash-default). The dialog still clamps to permanent on no-trash volumes.
-    const deleteArgs = dispatchArgs as CommandArgs['file.delete'] | undefined
+    const deleteArgs = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.delete']
     detached(
       explorerRef?.openDeleteDialog({
-        permanent: deleteArgs?.permanent ?? false,
-        autoConfirm: deleteArgs?.autoConfirm,
-        mcpRequestId: deleteArgs?.mcpRequestId,
-        initiator: deleteArgs?.initiator,
+        pane: deleteArgs.pane,
+        permanent: deleteArgs.permanent ?? false,
+        mcpRequestId: deleteArgs.mcpRequestId,
+        initiator: deleteArgs.initiator,
+        guard: deleteArgs.guard,
       }),
     )
   },
 
   'file.deletePermanently': ({ explorerRef }) => {
-    detached(explorerRef?.openDeleteDialog({ permanent: true }))
+    detached(explorerRef?.openDeleteDialog({ permanent: true, initiator: 'user' }))
   },
 
   'dialog.confirm': ({ explorerRef, dispatchArgs }) => {
-    // MCP `dialog confirm` tool: programmatically confirm an already-open
-    // transfer/delete dialog.
-    const { type, onConflict, startInBackground, mcpRequestId } = dispatchArgs as CommandArgs['dialog.confirm']
+    // The MCP `dialog_confirm` tool: programmatically confirm what's open.
+    const { type, onConflict, startInBackground, name, mcpRequestId } = dispatchArgs as CommandArgs['dialog.confirm']
     detached(
-      confirmDialogForMcp({ explorer: explorerRef, type, onConflict, startInBackground, requestId: mcpRequestId }),
+      confirmDialogForMcp({
+        explorer: explorerRef,
+        type,
+        onConflict,
+        startInBackground,
+        name,
+        requestId: mcpRequestId,
+      }),
     )
   },
 

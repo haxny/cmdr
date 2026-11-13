@@ -20,6 +20,9 @@ import {
   parseTabAction,
   parseViewMode,
   parseConfirmDialogType,
+  parseInitiator,
+  parseStartedBy,
+  parseToolRollbackFacts,
   parseSelectCount,
   parseCursorTarget,
   setupMcpListeners,
@@ -27,6 +30,8 @@ import {
 } from './mcp-listeners'
 import type { ExplorerAPI } from './explorer-api'
 import { NAV_QUIET_WAIT } from './mcp-nav-landing'
+import { parseToolOpenGate } from './mcp-open-under-cursor'
+import { TOOL_NAVIGATION_WINDOW_MS, mayBeToolRaised } from '#lib/ui/tool-raised.js'
 import type { NavigateResult } from '#lib/file-explorer/pane/navigate.js'
 
 const { resolveLocationMock } = vi.hoisted(() => ({ resolveLocationMock: vi.fn() }))
@@ -115,10 +120,65 @@ describe('parseViewMode', () => {
   })
 })
 
+describe('who a tool event says asked', () => {
+  it('passes the agent through, and reads anything else as an AI client', () => {
+    expect(parseInitiator('agent')).toBe('agent')
+    expect(parseInitiator('aiClient')).toBe('aiClient')
+    // `user` is the one answer that may skip a confirmation, and every `mcp-*` event is a tool's.
+    for (const malformed of ['user', 'agentEdited', '', 7, null, undefined]) {
+      expect(parseInitiator(malformed)).toBe('aiClient')
+    }
+  })
+
+  it('stays guarded unless the event plainly says otherwise', () => {
+    expect(parseStartedBy({ guard: false }).guard).toBe(false)
+    for (const guard of [true, undefined, null, 'false', 0]) {
+      expect(parseStartedBy({ guard }).guard).toBe(true)
+    }
+  })
+})
+
+describe('parseToolRollbackFacts', () => {
+  it('reads both questions, and names the outside client as who asked', () => {
+    expect(parseToolRollbackFacts({ operationId: 'op-1', target: 'live' })).toEqual({
+      target: 'live',
+      operationId: 'op-1',
+      initiator: 'aiClient',
+      guard: true,
+    })
+    expect(parseToolRollbackFacts({ operationId: 'op-1', target: 'logged', kind: 'trash', rest: true })).toEqual({
+      target: 'logged',
+      operationId: 'op-1',
+      kind: 'trash',
+      rest: true,
+      initiator: 'aiClient',
+      guard: true,
+    })
+  })
+  it('carries who asked, so what a person confirms records them', () => {
+    expect(
+      parseToolRollbackFacts({ operationId: 'op-1', target: 'live', initiator: 'agent', guard: false }),
+    ).toMatchObject({ initiator: 'agent', guard: false })
+  })
+  it('rejects anything it would have to guess the wording of', () => {
+    for (const bad of [
+      {},
+      { operationId: '', target: 'live' },
+      { operationId: 'op-1' },
+      { operationId: 'op-1', target: 'logged', rest: false },
+      { operationId: 'op-1', target: 'logged', kind: 'nonsense', rest: false },
+      { operationId: 'op-1', target: 'logged', kind: 'copy' },
+    ]) {
+      expect(parseToolRollbackFacts(bad)).toBeUndefined()
+    }
+  })
+})
+
 describe('parseConfirmDialogType', () => {
-  it('accepts the two dialog kinds', () => {
+  it('accepts the dialog kinds', () => {
     expect(parseConfirmDialogType('transfer-confirmation')).toBe('transfer-confirmation')
     expect(parseConfirmDialogType('delete-confirmation')).toBe('delete-confirmation')
+    expect(parseConfirmDialogType('rollback-confirmation')).toBe('rollback-confirmation')
   })
   it('rejects unknowns (including the bare `transfer` short form)', () => {
     for (const bad of ['transfer', 'delete', '', null]) {
@@ -161,10 +221,13 @@ describe('parseCursorTarget', () => {
 
 type TauriEventHandler = (event: { payload: unknown }) => void
 
-async function setupWithHandlers(dispatch: CommandDispatch): Promise<Map<string, TauriEventHandler>> {
+async function setupWithHandlers(
+  dispatch: CommandDispatch,
+  explorer?: Partial<ExplorerAPI>,
+): Promise<Map<string, TauriEventHandler>> {
   const handlers = new Map<string, TauriEventHandler>()
   await setupMcpListeners({
-    getExplorer: () => undefined,
+    getExplorer: () => explorer as ExplorerAPI | undefined,
     dispatch,
     listenTauri: (event, handler) => {
       handlers.set(event, handler)
@@ -322,6 +385,21 @@ describe('mcp-volume-select listener', () => {
     })
   })
 
+  it('counts as a tool navigating only when a tool is waiting on it, never for the harness', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const handlers = await setupWithHandlers(dispatch)
+    // Past any note an earlier test here left.
+    vi.useFakeTimers()
+    vi.setSystemTime(Date.now() + 2 * TOOL_NAVIGATION_WINDOW_MS)
+
+    getHandler(handlers, 'mcp-volume-select')({ payload: { pane: 'right', name: 'Macintosh HD' } })
+    expect(mayBeToolRaised()).toBe(false)
+
+    getHandler(handlers, 'mcp-volume-select')({ payload: { pane: 'right', name: 'Macintosh HD', requestId: 'req-v' } })
+    expect(mayBeToolRaised()).toBe(true)
+    vi.useRealTimers()
+  })
+
   it('still dispatches for a fire-and-forget caller that sends no request id', async () => {
     const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
     const handlers = await setupWithHandlers(dispatch)
@@ -341,33 +419,36 @@ describe('mcp-volume-select listener', () => {
 // Every write an MCP tool triggers must carry `initiator: 'aiClient'` through the
 // bus so the backend's operation log records the AI as the initiator, not the
 // user. These pin the tag on each of the six write dispatches (copy, move,
-// compress, mkdir, mkfile, delete) alongside the existing autoConfirm/onConflict
+// compress, mkdir, mkfile, delete) alongside the pane and onConflict
 // pass-through.
 
 describe('MCP write dispatches tag initiator: aiClient', () => {
-  it('mcp-copy forwards initiator alongside autoConfirm/onConflict', async () => {
+  it('mcp-copy forwards initiator alongside pane/onConflict', async () => {
     const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
     const handlers = await setupWithHandlers(dispatch)
 
-    getHandler(handlers, 'mcp-copy')({ payload: { autoConfirm: true, onConflict: 'overwrite_all' } })
+    getHandler(handlers, 'mcp-copy')({ payload: { pane: 'right', onConflict: 'overwrite_all', requestId: 'r-1' } })
 
     expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.copy', {
-      autoConfirm: true,
+      pane: 'right',
       onConflict: 'overwrite_all',
+      mcpRequestId: 'r-1',
       initiator: 'aiClient',
+      guard: true,
     })
   })
 
-  it('mcp-move forwards initiator alongside autoConfirm/onConflict', async () => {
+  it('mcp-move forwards initiator alongside pane/onConflict', async () => {
     const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
     const handlers = await setupWithHandlers(dispatch)
 
-    getHandler(handlers, 'mcp-move')({ payload: { autoConfirm: false, onConflict: 'skip_all' } })
+    getHandler(handlers, 'mcp-move')({ payload: { pane: 'left', onConflict: 'skip_all' } })
 
     expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.move', {
-      autoConfirm: false,
+      pane: 'left',
       onConflict: 'skip_all',
       initiator: 'aiClient',
+      guard: true,
     })
   })
 
@@ -375,11 +456,12 @@ describe('MCP write dispatches tag initiator: aiClient', () => {
     const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
     const handlers = await setupWithHandlers(dispatch)
 
-    getHandler(handlers, 'mcp-compress')({ payload: { autoConfirm: true } })
+    getHandler(handlers, 'mcp-compress')({ payload: { pane: 'left' } })
 
     expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.compress', {
-      autoConfirm: true,
+      pane: 'left',
       initiator: 'aiClient',
+      guard: true,
     })
   })
 
@@ -389,7 +471,56 @@ describe('MCP write dispatches tag initiator: aiClient', () => {
 
     getHandler(handlers, 'mcp-mkdir')({ payload: {} })
 
-    expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.newFolder', { initiator: 'aiClient' })
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.newFolder', { initiator: 'aiClient', guard: true })
+  })
+
+  it('mcp-mkdir with a name creates directly and never opens the dialog', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const createFolderDirect = vi.fn(() => Promise.resolve())
+    const handlers = await setupWithHandlers(dispatch, { createFolderDirect })
+
+    getHandler(handlers, 'mcp-mkdir')({ payload: { name: 'made', pane: 'right', requestId: 'r-1' } })
+    await vi.waitFor(() => {
+      expect(createFolderDirect).toHaveBeenCalledExactlyOnceWith('made', 'right', 'aiClient')
+    })
+
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('mcp-mkfile with a name creates directly and never opens the dialog', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const createFileDirect = vi.fn(() => Promise.resolve())
+    const handlers = await setupWithHandlers(dispatch, { createFileDirect })
+
+    getHandler(handlers, 'mcp-mkfile')({ payload: { name: 'made.txt', pane: 'left', requestId: 'r-1' } })
+    await vi.waitFor(() => {
+      expect(createFileDirect).toHaveBeenCalledExactlyOnceWith('made.txt', 'left', 'aiClient')
+    })
+
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('mcp-rename aims the editor at the named pane and row, and leaves the answer to the opener', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const handlers = await setupWithHandlers(dispatch)
+
+    getHandler(
+      handlers,
+      'mcp-rename',
+    )({
+      payload: { pane: 'right', name: 'a.txt', newName: 'b.txt', requestId: 'r-1' },
+    })
+
+    await vi.waitFor(() => {
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.rename', {
+        pane: 'right',
+        initialName: 'b.txt',
+        expectedName: 'a.txt',
+        mcpRequestId: 'r-1',
+        initiator: 'aiClient',
+        guard: true,
+      })
+    })
   })
 
   it('mcp-mkfile dispatches with initiator even though it carries no other args', async () => {
@@ -398,18 +529,49 @@ describe('MCP write dispatches tag initiator: aiClient', () => {
 
     getHandler(handlers, 'mcp-mkfile')({ payload: {} })
 
-    expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.newFile', { initiator: 'aiClient' })
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.newFile', { initiator: 'aiClient', guard: true })
   })
 
-  it('mcp-delete forwards initiator alongside autoConfirm', async () => {
+  it("an agent's call says so, all the way to the dialog's props", async () => {
     const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
     const handlers = await setupWithHandlers(dispatch)
 
-    getHandler(handlers, 'mcp-delete')({ payload: { autoConfirm: true } })
+    for (const [event, command] of [
+      ['mcp-copy', 'file.copy'],
+      ['mcp-move', 'file.move'],
+      ['mcp-compress', 'file.compress'],
+      ['mcp-delete', 'file.delete'],
+      ['mcp-mkdir', 'file.newFolder'],
+      ['mcp-mkfile', 'file.newFile'],
+    ] as const) {
+      getHandler(handlers, event)({ payload: { pane: 'left', initiator: 'agent', guard: true } })
+      expect(dispatch).toHaveBeenLastCalledWith(command, expect.objectContaining({ initiator: 'agent', guard: true }))
+    }
+  })
+
+  it("a direct-mode client's call opens without the guard", async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const handlers = await setupWithHandlers(dispatch)
+
+    getHandler(handlers, 'mcp-copy')({ payload: { pane: 'left', initiator: 'aiClient', guard: false } })
+
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.copy', {
+      pane: 'left',
+      initiator: 'aiClient',
+      guard: false,
+    })
+  })
+
+  it('mcp-delete forwards initiator alongside pane', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const handlers = await setupWithHandlers(dispatch)
+
+    getHandler(handlers, 'mcp-delete')({ payload: { pane: 'left' } })
 
     expect(dispatch).toHaveBeenCalledExactlyOnceWith('file.delete', {
-      autoConfirm: true,
+      pane: 'left',
       initiator: 'aiClient',
+      guard: true,
     })
   })
 })
@@ -697,7 +859,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
 
   it('acks `navigated` once the switched pane has come to rest on the target', async () => {
     resolveLocationMock.mockResolvedValue({ ok: true, location: { volumeId: 'usb-1', path: '/Volumes/Stick/photos' } })
-    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/david', listingId: 'L0' })
+    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/test_user_3', listingId: 'L0' })
     const handlers = await setup(explorer)
 
     getHandler(
@@ -725,7 +887,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
 
   it('acks `fell-back` with the resting place when the listing dies and an edge flow redirects the pane', async () => {
     resolveLocationMock.mockResolvedValue({ ok: true, location: { volumeId: 'mtp-1', path: 'mtp://phone/DCIM' } })
-    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/david', listingId: 'L0' })
+    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/test_user_3', listingId: 'L0' })
     const handlers = await setup(explorer)
 
     getHandler(
@@ -740,7 +902,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
     // …and the MTP-fatal fallback puts the pane back on the home folder.
     await vi.advanceTimersByTimeAsync(100)
     pane.volumeId = 'root'
-    pane.path = '/Users/david'
+    pane.path = '/Users/test_user_3'
     pane.listingId = 'L2'
     pane.loading = true
     await vi.advanceTimersByTimeAsync(200)
@@ -752,7 +914,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
       ok: false,
       outcome: 'fell-back',
       volumeId: 'root',
-      path: '/Users/david',
+      path: '/Users/test_user_3',
     })
   })
 
@@ -761,7 +923,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
   // not after the backend's 30 s budget.
   it('acks `stalled` as soon as a switched pane’s folder stops answering', async () => {
     resolveLocationMock.mockResolvedValue({ ok: true, location: { volumeId: 'nas', path: '/Volumes/nas/photos' } })
-    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/david', listingId: 'L0' })
+    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/test_user_3', listingId: 'L0' })
     const handlers = await setup(explorer)
 
     getHandler(
@@ -784,15 +946,15 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
   })
 
   it('acks `stalled` for a same-volume navigation whose listing never lands', async () => {
-    resolveLocationMock.mockResolvedValue({ ok: true, location: { volumeId: 'root', path: '/Users/david/nfs' } })
+    resolveLocationMock.mockResolvedValue({ ok: true, location: { volumeId: 'root', path: '/Users/test_user_3/nfs' } })
     const neverLands = new Promise<void>(() => {})
-    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/david', listingId: 'L0' }, neverLands)
+    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/test_user_3', listingId: 'L0' }, neverLands)
     const handlers = await setup(explorer)
 
     getHandler(
       handlers,
       'mcp-nav-to-path',
-    )({ payload: { pane: 'left', path: '/Users/david/nfs', requestId: 'req-in-place' } })
+    )({ payload: { pane: 'left', path: '/Users/test_user_3/nfs', requestId: 'req-in-place' } })
     await vi.advanceTimersByTimeAsync(300)
     expect(emit).not.toHaveBeenCalled()
 
@@ -804,7 +966,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
       ok: false,
       outcome: 'stalled',
       volumeId: 'root',
-      path: '/Users/david/nfs',
+      path: '/Users/test_user_3/nfs',
     })
   })
 
@@ -812,7 +974,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
     // The E2E harness navigates by raw Tauri event with no `requestId`. Polling a
     // switched pane for up to 20 s to answer nobody is pure waste.
     resolveLocationMock.mockResolvedValue({ ok: true, location: { volumeId: 'usb-1', path: '/Volumes/Stick' } })
-    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/david', listingId: 'L0' })
+    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/test_user_3', listingId: 'L0' })
     const handlers = await setup(explorer)
 
     getHandler(handlers, 'mcp-nav-to-path')({ payload: { pane: 'left', path: '/Volumes/Stick' } })
@@ -826,7 +988,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
 
   it('acks `did-not-settle` when no listing ever completes, rather than trusting the optimistic path', async () => {
     resolveLocationMock.mockResolvedValue({ ok: true, location: { volumeId: 'smb-1', path: 'smb://nas/share' } })
-    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/david', listingId: 'L0' })
+    const { pane, explorer } = fakePane({ volumeId: 'root', path: '/Users/test_user_3', listingId: 'L0' })
     const handlers = await setup(explorer)
 
     getHandler(
@@ -846,5 +1008,22 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
       volumeId: 'smb-1',
       path: 'smb://nas/share',
     })
+  })
+})
+
+describe('parseToolOpenGate', () => {
+  it('no gate is a client in direct mode', () => {
+    expect(parseToolOpenGate({})).toBeUndefined()
+  })
+
+  it('a yes names its path', () => {
+    expect(parseToolOpenGate({ gate: { expectedPath: '/a' } })).toEqual({ expectedPath: '/a' })
+  })
+
+  it('anything else launches nothing, since it is no yes', () => {
+    expect(parseToolOpenGate({ gate: { mayLaunch: false } })).toEqual({ mayLaunch: false })
+    expect(parseToolOpenGate({ gate: {} })).toEqual({ mayLaunch: false })
+    expect(parseToolOpenGate({ gate: 'yes' })).toEqual({ mayLaunch: false })
+    expect(parseToolOpenGate({ gate: { expectedPath: 1 } })).toEqual({ mayLaunch: false })
   })
 })

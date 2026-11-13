@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
+import { withCapabilities, withEveryCapability } from '#lib/platform/test-platform.js'
 import { _setSystemLocalesForTests } from '#lib/intl/os-locales.js'
 import {
   settingsRegistry,
@@ -11,6 +12,12 @@ import {
 } from './settings-registry'
 import { searchSettings, clearSearchIndex } from './settings-search'
 import { tString } from '#lib/intl/messages.svelte.js'
+
+/**
+ * Every capability on by default, so the tree under test holds every setting, `needsCapability` ones too
+ * (Vitest offers none otherwise). Tests that need fewer say so.
+ */
+withEveryCapability()
 
 describe('settingsRegistry', () => {
   it('should have at least one setting defined', () => {
@@ -339,6 +346,58 @@ describe('appearance.showFunctionKeyBar', () => {
 })
 
 describe('buildSectionTree', () => {
+  afterEach(() => {
+    withEveryCapability()
+  })
+
+  function indexingPages(): string[] {
+    const indexing = buildSectionTree().find((s) => s.name === 'Indexing')
+    return indexing?.subsections.map((s) => s.name) ?? []
+  }
+
+  it('lists the Image indexing page where there is an image engine', () => {
+    expect(indexingPages()).toEqual(['Drive indexing', 'Image indexing'])
+  })
+
+  // #943: off macOS there's no on-device image engine (no `imageIndexing`), so the backend starts no
+  // scheduler and the page has nothing it can honestly offer.
+  it('drops the Image indexing page without an image engine, keeping Drive indexing', () => {
+    withCapabilities()
+    expect(indexingPages()).toEqual(['Drive indexing'])
+  })
+
+  // The Linux E2E build runs a fake engine, so the image-indexing specs keep running there.
+  it('keeps the Image indexing page wherever the backend says there is an engine', () => {
+    withCapabilities('imageIndexing')
+    expect(indexingPages()).toEqual(['Drive indexing', 'Image indexing'])
+  })
+
+  it('gates every image-indexing setting on the image engine, so search agrees with the sidebar', () => {
+    const imageIndexing = settingsRegistry.filter((s) => s.section[1] === 'Image indexing')
+    expect(imageIndexing.length).toBeGreaterThan(0)
+    for (const s of imageIndexing) expect(s.needsCapability, s.id).toBe('imageIndexing')
+  })
+
+  // A setting for an OS feature exists only where the OS has it: these rows describe a macOS
+  // surface, so Windows and Linux never list them (search, sidebar, sections, MCP).
+  it('gates each OS-feature setting on its capability', () => {
+    const expected: Record<string, string> = {
+      'fileExplorer.suppressQuickLookHint': 'quickLook',
+      'listing.showTags': 'colorTags',
+      'advanced.showSafeSaveFiles': 'safeSaveFiles',
+      'behavior.archiveEnter.bundle': 'appBundles',
+      'advanced.exitFullScreenOnEscape': 'fullScreen',
+      'advanced.exitFullScreenOnEscapeHintShown': 'fullScreen',
+      'behavior.fileSystemWatching.globalGoToLatestShortcut.enabled': 'globalShortcuts',
+      'behavior.fileSystemWatching.globalGoToLatestShortcut.binding': 'globalShortcuts',
+      'behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged': 'globalShortcuts',
+      'ai.localContextSize': 'localAi',
+    }
+    for (const [id, capability] of Object.entries(expected)) {
+      expect(getSettingDefinition(id)?.needsCapability, id).toBe(capability)
+    }
+  })
+
   it('should build a tree from settings', () => {
     const tree = buildSectionTree()
     expect(Array.isArray(tree)).toBe(true)

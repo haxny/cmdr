@@ -15,20 +15,18 @@ use tauri::{AppHandle, Manager};
 
 use crate::ignore_poison::IgnorePoison;
 use crate::volume_broadcast::VolumeContextActionKind;
-use crate::window_events::{QueueRowMenuAction, ViewerEditActionKind, ViewerHistoryDirection};
+use crate::window_events::{ViewerEditActionKind, ViewerHistoryDirection};
+
+use cmdr_menu::click::{BarClick, bar_click};
+use cmdr_menu::context::click::{ContextClick, NetworkHostAction, VolumeAction, context_click};
+use cmdr_menu::spec::{Pane, Platform};
 
 use super::{
-    CLOSE_TAB_ID, CommandScope, EDIT_COPY_ID, EDIT_CUT_ID, EDIT_PASTE_ID, EJECT_ALL_VOLUMES_ID, EJECT_VOLUME_ID,
-    FAVORITES_ADD_CONTEXT_ID, FUNCTION_KEY_BAR_HIDE_ID, MEDIA_INDEX_ADD_FOLDER_ID, MEDIA_INDEX_EXCLUDE_FOLDER_ID,
-    MEDIA_INDEX_INCLUDE_FOLDER_ID, MEDIA_INDEX_REMOVE_FOLDER_ID, MediaIndexFolderChoice, MediaIndexFolderExclusion,
-    MenuSort, MenuState, NETWORK_HOST_DISCONNECT_ID, NETWORK_HOST_EDIT_ID, NETWORK_HOST_FORGET_SECRET_ID,
-    NETWORK_HOST_FORGET_SERVER_ID, SELECT_ALL_ID, SHOW_HIDDEN_FILES_ID, SHOW_SEARCH_RESULT_IN_FOLDER_ID,
-    SORT_ASCENDING_ID, SORT_BY_ADDED_ID, SORT_BY_CREATED_ID, SORT_BY_EXTENSION_ID, SORT_BY_MODIFIED_ID,
-    SORT_BY_NAME_ID, SORT_BY_SIZE_ID, SORT_DESCENDING_ID, SettingsChanged, TAB_CLOSE_ID, TAB_CLOSE_OTHERS_ID,
-    TAB_PIN_ID, VIEW_MODE_BRIEF_LEFT_ID, VIEW_MODE_BRIEF_RIGHT_ID, VIEW_MODE_FULL_LEFT_ID, VIEW_MODE_FULL_RIGHT_ID,
-    VIEW_SET_MODE_COMMAND_ID, VIEW_SHOW_HIDDEN_COMMAND_ID, VIEWER_CONTEXT_COPY_ID, VIEWER_CONTEXT_SELECT_ALL_ID,
-    VIEWER_EDIT_COPY_ID, VIEWER_EDIT_CUT_ID, VIEWER_EDIT_PASTE_ID, VIEWER_GO_BACK_ID, VIEWER_GO_FORWARD_ID,
-    VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID, ViewMode, ViewModeChanged, menu_id_to_command,
+    CLOSE_TAB_ID, CommandScope, EDIT_COPY_ID, EDIT_CUT_ID, EDIT_PASTE_ID, MediaIndexFolderChoice,
+    MediaIndexFolderExclusion, MenuSort, MenuState, SELECT_ALL_ID, SHOW_HIDDEN_FILES_ID, SettingsChanged,
+    VIEW_SET_MODE_COMMAND_ID, VIEW_SHOW_HIDDEN_COMMAND_ID, VIEWER_EDIT_COPY_ID, VIEWER_EDIT_CUT_ID,
+    VIEWER_EDIT_PASTE_ID, VIEWER_GO_BACK_ID, VIEWER_GO_FORWARD_ID, VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID,
+    ViewModeChanged, menu_id_to_command,
 };
 
 /// Removes macOS system-injected items from the Edit menu and registers the Help menu.
@@ -127,13 +125,6 @@ pub(crate) enum NativeEditSelector {
 /// viewer's search box is the only editable field in that window. ❗ The viewer bar's Copy and
 /// Select all are deliberately absent — they act on the viewer's own offset-based selection,
 /// which no native selector can reach (`viewer_edit_action_for`).
-#[cfg_attr(
-    not(target_os = "macos"),
-    allow(
-        dead_code,
-        reason = "the responder chain is macOS-only; the mapping is still pinned by tests everywhere"
-    )
-)]
 pub(crate) fn native_edit_selector_for(menu_id: &str) -> Option<NativeEditSelector> {
     match menu_id {
         EDIT_CUT_ID | VIEWER_EDIT_CUT_ID => Some(NativeEditSelector::Cut),
@@ -144,28 +135,41 @@ pub(crate) fn native_edit_selector_for(menu_id: &str) -> Option<NativeEditSelect
     }
 }
 
-/// Sends a native edit action (copy:/cut:/paste:/selectAll:) through the responder chain.
+/// Runs menu item `menu_id`'s native text edit (cut, copy, paste, select all) in the focused
+/// window's focused field.
 ///
 /// Used when a non-main window is focused: the custom Edit/Select menu items can't use the
-/// native responder chain like PredefinedMenuItems do, so we replicate it manually via
-/// `NSApplication.sendAction:to:from:` with nil target (routes to the first responder).
-///
-/// Also the Tags window's road back (`tags_native_edit`): it takes ⌘X/⌘C/⌘V for its fields and
-/// hands them back here while a text box or its cover section has focus. Main thread only.
+/// native machinery like PredefinedMenuItems do, and the bar took the key before the page saw it,
+/// so this is the key's only road (`super::focused_field_edit`).
+pub(crate) fn send_native_edit_action(app: &AppHandle<tauri::Wry>, menu_id: &str) {
+    if let Some(selector) = native_edit_selector_for(menu_id) {
+        super::focused_field_edit::run_in_focused_window(app, selector);
+    }
+}
+
+/// The native selector the viewer page asks for when the view on screen keeps its selection
+/// where only the responder chain reaches it: the PDF embed (`viewer_forward_edit_action_to_page`).
+pub(crate) fn native_edit_selector_for_viewer_page(action: ViewerEditActionKind) -> NativeEditSelector {
+    match action {
+        ViewerEditActionKind::Copy => NativeEditSelector::Copy,
+        ViewerEditActionKind::SelectAll => NativeEditSelector::SelectAll,
+    }
+}
+
+/// Sends `selector` to the key window's first responder, exactly like a Predefined menu item.
 #[cfg(target_os = "macos")]
-pub(crate) fn send_native_edit_action(menu_id: &str) {
+pub(crate) fn send_native_edit_selector(selector: NativeEditSelector) {
     use objc2::sel;
     use objc2_app_kit::NSApplication;
 
-    let selector = match native_edit_selector_for(menu_id) {
-        Some(NativeEditSelector::Cut) => sel!(cut:),
-        Some(NativeEditSelector::Copy) => sel!(copy:),
-        Some(NativeEditSelector::Paste) => sel!(paste:),
-        Some(NativeEditSelector::SelectAll) => sel!(selectAll:),
-        None => return,
+    let selector = match selector {
+        NativeEditSelector::Cut => sel!(cut:),
+        NativeEditSelector::Copy => sel!(copy:),
+        NativeEditSelector::Paste => sel!(paste:),
+        NativeEditSelector::SelectAll => sel!(selectAll:),
     };
 
-    let mtm = objc2::MainThreadMarker::new().expect("send_native_edit_action must be called from the main thread");
+    let mtm = objc2::MainThreadMarker::new().expect("send_native_edit_selector must be called from the main thread");
     let ns_app = NSApplication::sharedApplication(mtm);
 
     // sendAction:to:from: with nil `to` sends to the first responder, exactly like
@@ -214,16 +218,6 @@ fn viewer_history_direction_for(menu_id: &str) -> Option<ViewerHistoryDirection>
     }
 }
 
-/// The viewer right-click menu's action a clicked item id names, or `None` when the id isn't one
-/// of them.
-fn viewer_context_action_for(menu_id: &str) -> Option<ViewerEditActionKind> {
-    match menu_id {
-        VIEWER_CONTEXT_COPY_ID => Some(ViewerEditActionKind::Copy),
-        VIEWER_CONTEXT_SELECT_ALL_ID => Some(ViewerEditActionKind::SelectAll),
-        _ => None,
-    }
-}
-
 /// Dispatches a global-menu click to the right window or frontend command.
 ///
 /// Wired into the Tauri builder as `.on_menu_event(menu::handle_menu_event)`. Most items flow
@@ -233,17 +227,15 @@ fn viewer_context_action_for(menu_id: &str) -> Option<ViewerEditActionKind> {
 pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEvent) {
     let id = event.id().as_ref();
 
-    if id == SHOW_SEARCH_RESULT_IN_FOLDER_ID {
-        let state = app.state::<MenuState<tauri::Wry>>();
-        let path = {
-            let context = state.context.lock_ignore_poison();
-            search_result_reveal_path(id, &context)
-        };
-        if let Some(path) = path {
-            use tauri_specta::Event as _;
-            let _ = crate::window_events::ShowSearchResultInFolder { path }.emit_to(app, "main");
+    // === A context-menu row's own lane: what it asks for comes off its id (`cmdr_menu::context::click`),
+    // the same answer the browser demo's context menu gets. A plain command falls through to the
+    // unified dispatch at the bottom, with the bar's.
+    match context_click(id) {
+        Some(ContextClick::Command { .. }) | None => {}
+        Some(click) => {
+            dispatch_context_click(app, click);
+            return;
         }
-        return;
     }
 
     // === CheckMenuItem exceptions: sync checked state and emit directly ===
@@ -270,43 +262,29 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
         }
         return;
     }
-    if id == VIEW_MODE_FULL_LEFT_ID
-        || id == VIEW_MODE_BRIEF_LEFT_ID
-        || id == VIEW_MODE_FULL_RIGHT_ID
-        || id == VIEW_MODE_BRIEF_RIGHT_ID
-    {
+    // What the bar's own rows ask for comes off the row (`cmdr_menu::click`), the same answer the
+    // browser demo's bar gets.
+    let bar = bar_click(id, Platform::current());
+    if let Some(BarClick::ViewMode { pane, mode }) = bar {
         // Per-pane view mode click. Sync the affected pane's pair (the muda click
         // already toggled the clicked item, so unchecking the sibling is enough),
         // store the new mode in MenuState, and notify the frontend with the target
         // pane so it can update without changing focus.
-        let (pane, mode_str) = match id {
-            VIEW_MODE_FULL_LEFT_ID => ("left", "full"),
-            VIEW_MODE_BRIEF_LEFT_ID => ("left", "brief"),
-            VIEW_MODE_FULL_RIGHT_ID => ("right", "full"),
-            VIEW_MODE_BRIEF_RIGHT_ID => ("right", "brief"),
-            _ => unreachable!(),
-        };
         let menu_state = app.state::<MenuState<tauri::Wry>>();
         if menu_state.refuses_over_dialog(VIEW_SET_MODE_COMMAND_ID) {
             // Re-sync every check from the stored modes, which undoes muda's toggle.
             let _ = super::view_mode_items::sync_view_mode_check_states(&menu_state);
             return;
         }
-        let new_mode = if mode_str == "full" {
-            ViewMode::Full
-        } else {
-            ViewMode::Brief
-        };
-        if pane == "left" {
-            *menu_state.view_mode_left.lock_ignore_poison() = new_mode;
-        } else {
-            *menu_state.view_mode_right.lock_ignore_poison() = new_mode;
+        match pane {
+            Pane::Left => *menu_state.view_mode_left.lock_ignore_poison() = mode,
+            Pane::Right => *menu_state.view_mode_right.lock_ignore_poison() = mode,
         }
         let _ = super::view_mode_items::sync_view_mode_check_states(&menu_state);
         use tauri_specta::Event as _;
         let _ = ViewModeChanged {
-            mode: mode_str.to_string(),
-            pane: pane.to_string(),
+            mode: mode.wire().to_string(),
+            pane: pane.wire().to_string(),
         }
         .emit_to(app, "main");
         return;
@@ -330,70 +308,6 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
                 }
             }
         }
-        return;
-    }
-
-    // === Add to favorites (folder-row + parent-row context menus) ===
-    // Favorites the right-clicked path stashed in `MenuState.context.path` (the folder for a folder
-    // row, the parent dir for `..`). Intercepted here so it never routes through `favorites.add`
-    // (which favorites the focused-pane dir instead). ❗ It goes through the `add_favorite` COMMAND
-    // rather than `favorites::store::add`, so this surface meets the same add gate as the palette
-    // and the MCP tool; a `store::add` here would let a right-click inside an archive or on a phone
-    // store a favorite nothing can ever show. The command also owns the blocking pool, the timeout,
-    // and the `volumes-changed` re-emit.
-    if id == FAVORITES_ADD_CONTEXT_ID {
-        let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let path = menu_state.context.lock_ignore_poison().path.clone();
-        if path.is_empty() {
-            log::warn!(target: "favorites", "Add to favorites: empty context path, ignoring");
-            return;
-        }
-        tauri::async_runtime::spawn(async move {
-            if let Err(e) = crate::commands::favorites::add_favorite(path, None).await {
-                log::warn!(target: "favorites", "Add to favorites: {e}");
-            }
-        });
-        return;
-    }
-
-    // === Image-search folder exclusion (media_index privacy veto) ===
-    // Acts on the RIGHT-CLICKED folder in `MenuState.context.path` (not the focused-pane
-    // selection), so it can't route through `execute-command`. Emit the target folder +
-    // state to the FE, which persists `mediaIndex.excludedFolders` and calls
-    // `media_index_set_excluded_folder` (the native menu can't write the FE store).
-    if id == MEDIA_INDEX_EXCLUDE_FOLDER_ID || id == MEDIA_INDEX_INCLUDE_FOLDER_ID {
-        let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let folder = menu_state.context.lock_ignore_poison().path.clone();
-        if folder.is_empty() {
-            log::warn!(target: "media_index", "folder exclusion clicked with no context path, ignoring");
-            return;
-        }
-        use tauri_specta::Event as _;
-        let _ = MediaIndexFolderExclusion {
-            folder,
-            excluded: id == MEDIA_INDEX_EXCLUDE_FOLDER_ID,
-        }
-        .emit_to(app, "main");
-        return;
-    }
-
-    // === Image-search chosen-folder membership (media_index "Folders to index") ===
-    // Same shape as the exclusion above: acts on the RIGHT-CLICKED folder and emits the
-    // target membership to the FE, which persists `mediaIndex.alwaysIndexFolders` and
-    // calls `media_index_set_always_index_folder` (adding kicks a pass backend-side).
-    if id == MEDIA_INDEX_ADD_FOLDER_ID || id == MEDIA_INDEX_REMOVE_FOLDER_ID {
-        let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let folder = menu_state.context.lock_ignore_poison().path.clone();
-        if folder.is_empty() {
-            log::warn!(target: "media_index", "folder choice clicked with no context path, ignoring");
-            return;
-        }
-        use tauri_specta::Event as _;
-        let _ = MediaIndexFolderChoice {
-            folder,
-            chosen: id == MEDIA_INDEX_ADD_FOLDER_ID,
-        }
-        .emit_to(app, "main");
         return;
     }
 
@@ -430,45 +344,13 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
         return;
     }
 
-    // === The viewer's right-click menu: emit to the viewer it was popped over ===
-    // `show_viewer_context_menu` focused that window before the popup, so the focused one is it.
-    if let Some(action) = viewer_context_action_for(id) {
-        let Some(label) = focused_viewer_label(app) else {
-            log::warn!(target: "menu", "Viewer context item {id} clicked with no viewer focused, ignoring");
-            return;
-        };
-        use tauri_specta::Event as _;
-        let _ = crate::window_events::ViewerContextMenuAction { action }.emit_to(app, &label);
-        return;
-    }
-
-    // === A queue row's right-click menu: emit to the queue window, which knows the row ===
-    if let Some(action) = QueueRowMenuAction::from_menu_id(id) {
-        use tauri_specta::Event as _;
-        let event = crate::window_events::QueueRowContextAction { action };
-        if let Err(e) = event.emit_to(app, "queue") {
-            log::warn!(target: "menu", "failed to emit queue-row-context-action: {e}");
-        }
-        return;
-    }
-
-    // === A file list header's Sort by popup: emit to the main window with the pane it opened over ===
-    if let Some(pick) = super::DateSortMenuPick::from_menu_id(id) {
-        use tauri_specta::Event as _;
-        if let Err(e) = pick.emit_to(app, "main") {
-            log::warn!(target: "menu", "failed to emit date-sort-menu-pick: {e}");
-        }
-        return;
-    }
-
     // === Viewer Edit > Cut / Paste: forward the native selector to the focused text field ===
     // The viewer's search box, the only editable thing in that window, which is also why
     // `apply_menu_item_states` greys these two out while it doesn't have focus. ❗ Never the
     // main bar's lane below: that one asks whether the MAIN window is focused, and a viewer
     // click would answer no and land in the same place by accident rather than by rule.
     if id == VIEWER_EDIT_CUT_ID || id == VIEWER_EDIT_PASTE_ID {
-        #[cfg(target_os = "macos")]
-        send_native_edit_action(id);
+        send_native_edit_action(app, id);
         return;
     }
 
@@ -476,116 +358,15 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
     // They're check items, and muda has already toggled the clicked one by now. Put every check
     // back on the stored request first: the check moves when the frontend's sort lands and it
     // re-pushes (`update_sort_menu`), and a sort the frontend refuses (over a dialog) leaves it be.
-    let is_sort_item = [
-        SORT_BY_NAME_ID,
-        SORT_BY_EXTENSION_ID,
-        SORT_BY_SIZE_ID,
-        SORT_BY_MODIFIED_ID,
-        SORT_BY_CREATED_ID,
-        SORT_BY_ADDED_ID,
-        SORT_ASCENDING_ID,
-        SORT_DESCENDING_ID,
-    ]
-    .contains(&id);
-    if is_sort_item {
+    if let Some(BarClick::Sort(check)) = bar {
         super::sync_sort_check_states(&app.state::<MenuState<tauri::Wry>>());
-    }
-    if id == SORT_BY_NAME_ID
-        || id == SORT_BY_EXTENSION_ID
-        || id == SORT_BY_SIZE_ID
-        || id == SORT_BY_MODIFIED_ID
-        || id == SORT_BY_CREATED_ID
-        || id == SORT_BY_ADDED_ID
-    {
-        let column = match id {
-            SORT_BY_NAME_ID => "name",
-            SORT_BY_EXTENSION_ID => "extension",
-            SORT_BY_SIZE_ID => "size",
-            SORT_BY_MODIFIED_ID => "modified",
-            SORT_BY_CREATED_ID => "created",
-            _ => "added",
-        };
+        let (action, value) = check.wire();
         use tauri_specta::Event as _;
         let _ = MenuSort {
-            action: "sortBy".to_string(),
-            value: column.to_string(),
+            action: action.to_string(),
+            value: value.to_string(),
         }
         .emit_to(app, "main");
-        return;
-    }
-    if id == SORT_ASCENDING_ID || id == SORT_DESCENDING_ID {
-        let order = if id == SORT_ASCENDING_ID { "asc" } else { "desc" };
-        use tauri_specta::Event as _;
-        let _ = MenuSort {
-            action: "sortOrder".to_string(),
-            value: order.to_string(),
-        }
-        .emit_to(app, "main");
-        return;
-    }
-
-    // === Tab context menu actions: emit tab-context-action directly ===
-    if id == TAB_PIN_ID || id == TAB_CLOSE_OTHERS_ID || id == TAB_CLOSE_ID {
-        use tauri_specta::Event as _;
-        let _ = crate::window_events::TabContextAction { action: id.to_string() }.emit_to(app, "main");
-        return;
-    }
-
-    // === Function key bar context menu: emit function-key-bar-hide-requested ===
-    // No context to stash: the frontend owns both the setting write and the toast.
-    if id == FUNCTION_KEY_BAR_HIDE_ID {
-        use tauri_specta::Event as _;
-        let _ = crate::window_events::FunctionKeyBarHideRequested.emit_to(app, "main");
-        return;
-    }
-
-    // === The breadcrumb menu's Eject ===
-    // Routed back to the frontend through the `volume-context-action` event with the target
-    // stashed in `volume_row_context`. (A switcher row's and a favorite's actions never come
-    // through here: they're the in-app `Menu`'s, picked in the frontend.)
-    if let Some(action) = volume_row_action(id) {
-        let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let ctx = menu_state.volume_row_context.lock_ignore_poison();
-        if ctx.volume_id.is_empty() {
-            log::warn!(target: "menu", "Volume row menu item {id} clicked with no volume_id stashed");
-            return;
-        }
-        use tauri_specta::Event as _;
-        let payload = crate::volume_broadcast::VolumeContextAction {
-            action,
-            volume_id: ctx.volume_id.clone(),
-            volume_name: ctx.volume_name.clone(),
-        };
-        let _ = payload.emit_to(app, "main");
-        return;
-    }
-
-    // === Network host context menu actions ===
-    if id == NETWORK_HOST_FORGET_SERVER_ID
-        || id == NETWORK_HOST_FORGET_SECRET_ID
-        || id == NETWORK_HOST_DISCONNECT_ID
-        || id == NETWORK_HOST_EDIT_ID
-    {
-        use crate::network::NetworkHostContextActionKind;
-        let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let ctx = menu_state.network_host_context.lock_ignore_poison();
-        let action = if id == NETWORK_HOST_FORGET_SERVER_ID {
-            NetworkHostContextActionKind::ForgetServer
-        } else if id == NETWORK_HOST_FORGET_SECRET_ID {
-            NetworkHostContextActionKind::ForgetSecret
-        } else if id == NETWORK_HOST_EDIT_ID {
-            NetworkHostContextActionKind::Edit
-        } else {
-            NetworkHostContextActionKind::Disconnect
-        };
-        use tauri_specta::Event as _;
-        let payload = crate::network::NetworkHostContextAction {
-            action,
-            row_id: ctx.row_id.clone(),
-            host_id: ctx.host_id.clone(),
-            host_name: ctx.host_name.clone(),
-        };
-        let _ = payload.emit_to(app, "main");
         return;
     }
 
@@ -634,10 +415,15 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
             }
             .emit_to(app, "main");
         } else {
-            // Send the native action to the first responder chain
-            #[cfg(target_os = "macos")]
-            send_native_edit_action(id);
+            // The focused window's focused field does the text edit.
+            send_native_edit_action(app, id);
         }
+        return;
+    }
+
+    // === Open with → Always open .{ext} files with: store the rule, open the rows now ===
+    #[cfg(target_os = "macos")]
+    if super::open_with::handle_always_click(app, id) {
         return;
     }
 
@@ -653,21 +439,16 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
         let ctx = menu_state.context.lock_ignore_poison();
         let app_path = ctx.open_with_apps.get(bundle_id).cloned();
         let paths: Vec<PathBuf> = ctx.paths.iter().map(PathBuf::from).collect();
+        let listing_id = ctx.listing_id.clone();
         drop(ctx);
 
         if let Some(app_path) = app_path
             && !paths.is_empty()
         {
-            super::open_with::launch_with(app, paths, app_path);
+            super::open_with::launch_with(app, paths, app_path, &listing_id);
         } else {
             log::warn!("Open with: missing app or paths for {bundle_id}");
         }
-        return;
-    }
-
-    // === Open with → Always open .{ext} files with: store the rule, open the rows now ===
-    #[cfg(target_os = "macos")]
-    if super::open_with::handle_always_click(app, id) {
         return;
     }
 
@@ -678,20 +459,17 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
         use std::path::PathBuf;
 
         let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let paths: Vec<PathBuf> = menu_state
-            .context
-            .lock_ignore_poison()
-            .paths
-            .iter()
-            .map(PathBuf::from)
-            .collect();
+        let ctx = menu_state.context.lock_ignore_poison();
+        let paths: Vec<PathBuf> = ctx.paths.iter().map(PathBuf::from).collect();
+        let listing_id = ctx.listing_id.clone();
+        drop(ctx);
 
         // NSOpenPanel must run on the main thread. on_menu_event is invoked on
         // the main thread by Tauri/muda, so this is safe.
         if let Some(app_path) = pick_app_via_open_panel()
             && !paths.is_empty()
         {
-            super::open_with::launch_with(app, paths, app_path);
+            super::open_with::launch_with(app, paths, app_path, &listing_id);
         }
         return;
     }
@@ -778,25 +556,10 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
             let menu_state = app.state::<MenuState<tauri::Wry>>();
             let ctx = menu_state.context.lock_ignore_poison();
             let paths = ctx.paths.clone();
-            let listing_id = ctx.tags_listing_id.clone();
+            let listing_id = ctx.listing_id.clone();
             drop(ctx);
             if !paths.is_empty() {
-                // `setxattr` is blocking I/O; keep it off the main (menu) thread.
-                let app = app.clone();
-                tauri::async_runtime::spawn_blocking(move || {
-                    match crate::file_system::tags::toggle_color(&paths, color) {
-                        Ok(outcome) => {
-                            crate::file_system::tags::report_skips(&app, &outcome.skipped);
-                            if !outcome.updates.is_empty() {
-                                crate::listing_host::listings().apply_row_facts(
-                                    &cmdr_listing::ListingId::new(listing_id),
-                                    cmdr_listing::RowFacts::Tags(outcome.updates),
-                                );
-                            }
-                        }
-                        Err(e) => log::warn!(target: "tags", "context-menu tag toggle failed (color={color}): {e}"),
-                    }
-                });
+                crate::file_system::tags_io::toggle_from_menu(app.clone(), listing_id, paths, color);
             }
         }
         return;
@@ -834,48 +597,168 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
     // Unknown menu ID: no-op (all known IDs are handled above)
 }
 
-/// The primary row path carried by the snapshot-only context action.
-fn search_result_reveal_path(menu_id: &str, context: &super::MenuContext) -> Option<String> {
-    (menu_id == SHOW_SEARCH_RESULT_IN_FOLDER_ID && !context.path.is_empty()).then(|| context.path.clone())
+/// Runs a context-menu row's own lane. Every one acts on what the popup was opened over, which the
+/// `show_*` command stashed in `MenuState` (a path, a volume, a host row), or carries it in the id
+/// (a tab action, a date-sort pane).
+fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick) {
+    use tauri_specta::Event as _;
+    let menu_state = app.state::<MenuState<tauri::Wry>>();
+    let context_path = || menu_state.context.lock_ignore_poison().path.clone();
+    match click {
+        // Handled by the caller: it shares the bar's unified dispatch.
+        ContextClick::Command { .. } => {}
+        ContextClick::ShowSearchResultInFolder => {
+            let path = search_result_reveal_path(&menu_state.context.lock_ignore_poison());
+            if let Some(path) = path {
+                let _ = crate::window_events::ShowSearchResultInFolder { path }.emit_to(app, "main");
+            }
+        }
+        // Favorites the right-clicked path (the folder for a folder row, the parent dir for `..`),
+        // never the focused pane's folder. ❗ Through the `add_favorite` COMMAND rather than
+        // `favorites::store::add`, so this surface meets the same add gate as the palette and the
+        // MCP tool; a `store::add` here would let a right-click inside an archive or on a phone
+        // store a favorite nothing can ever show. The command also owns the blocking pool, the
+        // timeout, and the `volumes-changed` re-emit.
+        ContextClick::AddFavorite => {
+            let path = context_path();
+            if path.is_empty() {
+                log::warn!(target: "favorites", "Add to favorites: empty context path, ignoring");
+                return;
+            }
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = crate::commands::favorites::add_favorite(path, None).await {
+                    log::warn!(target: "favorites", "Add to favorites: {e}");
+                }
+            });
+        }
+        // The image-search pair act on the RIGHT-CLICKED folder and drive a frontend persist path
+        // (the native menu can't write the frontend store): the frontend writes
+        // `mediaIndex.excludedFolders` / `alwaysIndexFolders` and calls the matching command.
+        ContextClick::MediaIndexExclusion { excluded } => {
+            let folder = context_path();
+            if folder.is_empty() {
+                log::warn!(target: "media_index", "folder exclusion clicked with no context path, ignoring");
+                return;
+            }
+            let _ = MediaIndexFolderExclusion { folder, excluded }.emit_to(app, "main");
+        }
+        ContextClick::MediaIndexChoice { chosen } => {
+            let folder = context_path();
+            if folder.is_empty() {
+                log::warn!(target: "media_index", "folder choice clicked with no context path, ignoring");
+                return;
+            }
+            let _ = MediaIndexFolderChoice { folder, chosen }.emit_to(app, "main");
+        }
+        ContextClick::Tab(action) => {
+            let _ = crate::window_events::TabContextAction {
+                action: action.to_string(),
+            }
+            .emit_to(app, "main");
+        }
+        // No context to stash: the frontend owns both the setting write and the toast.
+        ContextClick::HideFunctionKeyBar => {
+            let _ = crate::window_events::FunctionKeyBarHideRequested.emit_to(app, "main");
+        }
+        // The breadcrumb's detach items. (A switcher row's and a favorite's actions never come
+        // through here: they're the in-app `Menu`'s, picked in the frontend.)
+        ContextClick::Volume(action) => {
+            let ctx = menu_state.volume_row_context.lock_ignore_poison();
+            if ctx.volume_id.is_empty() {
+                log::warn!(target: "menu", "Volume row menu item {action:?} clicked with no volume_id stashed");
+                return;
+            }
+            let _ = crate::volume_broadcast::VolumeContextAction {
+                action: volume_action_kind(action),
+                volume_id: ctx.volume_id.clone(),
+                volume_name: ctx.volume_name.clone(),
+            }
+            .emit_to(app, "main");
+        }
+        ContextClick::NetworkHost(action) => {
+            let ctx = menu_state.network_host_context.lock_ignore_poison();
+            let _ = crate::network::NetworkHostContextAction {
+                action: network_host_action_kind(action),
+                row_id: ctx.row_id.clone(),
+                host_id: ctx.host_id.clone(),
+                host_name: ctx.host_name.clone(),
+            }
+            .emit_to(app, "main");
+        }
+        // `show_viewer_context_menu` focused the viewer before the popup, so the focused one is
+        // the one it was popped over.
+        ContextClick::ViewerText(action) => {
+            let Some(label) = focused_viewer_label(app) else {
+                log::warn!(target: "menu", "Viewer context item {action:?} clicked with no viewer focused, ignoring");
+                return;
+            };
+            let _ = crate::window_events::ViewerContextMenuAction { action }.emit_to(app, &label);
+        }
+        ContextClick::QueueRow(action) => {
+            let event = crate::window_events::QueueRowContextAction { action };
+            if let Err(e) = event.emit_to(app, "queue") {
+                log::warn!(target: "menu", "failed to emit queue-row-context-action: {e}");
+            }
+        }
+        ContextClick::DateSort { pane, column } => {
+            if let Err(e) = (super::DateSortMenuPick { pane, column }).emit_to(app, "main") {
+                log::warn!(target: "menu", "failed to emit date-sort-menu-pick: {e}");
+            }
+        }
+    }
 }
 
-/// The action a volume menu id stands for, or `None` when the id belongs to some
-/// other menu.
-///
-/// ❗ One table, so the ids the handler recognizes and the actions it emits can't
-/// drift apart: every id that reaches the branch above answers here, and every
-/// answer is a typed variant rather than a string the frontend has to guess.
-fn volume_row_action(id: &str) -> Option<VolumeContextActionKind> {
-    match id {
-        EJECT_VOLUME_ID => Some(VolumeContextActionKind::Eject),
-        EJECT_ALL_VOLUMES_ID => Some(VolumeContextActionKind::EjectAll),
-        _ => None,
+/// The frontend's volume action for a breadcrumb detach item. Exhaustive both ways, so a new
+/// variant on either side is a compile error here.
+fn volume_action_kind(action: VolumeAction) -> VolumeContextActionKind {
+    match action {
+        VolumeAction::Eject => VolumeContextActionKind::Eject,
+        VolumeAction::EjectAll => VolumeContextActionKind::EjectAll,
+    }
+}
+
+/// The frontend's host action for a servers hub host item.
+fn network_host_action_kind(action: NetworkHostAction) -> crate::network::NetworkHostContextActionKind {
+    use crate::network::NetworkHostContextActionKind as Kind;
+    match action {
+        NetworkHostAction::ForgetServer => Kind::ForgetServer,
+        NetworkHostAction::ForgetSecret => Kind::ForgetSecret,
+        NetworkHostAction::Disconnect => Kind::Disconnect,
+        NetworkHostAction::Edit => Kind::Edit,
     }
 }
 
 #[cfg(test)]
-mod volume_row_action_tests {
+mod context_click_wire_tests {
     use super::*;
 
+    /// The demo reads these lanes' wire words off the crate (`VolumeAction::wire`), and the
+    /// desktop emits its own enums: the two have to serialize alike.
     #[test]
-    fn the_breadcrumb_eject_id_maps_to_eject() {
-        assert_eq!(volume_row_action(EJECT_VOLUME_ID), Some(VolumeContextActionKind::Eject));
-        assert_eq!(
-            volume_row_action(EJECT_ALL_VOLUMES_ID),
-            Some(VolumeContextActionKind::EjectAll)
-        );
+    fn the_crate_s_wire_words_are_the_events_own() {
+        for action in [VolumeAction::Eject, VolumeAction::EjectAll] {
+            assert_eq!(
+                serde_json::to_value(volume_action_kind(action)).expect("serializes"),
+                action.wire()
+            );
+        }
+        for action in [
+            NetworkHostAction::ForgetServer,
+            NetworkHostAction::ForgetSecret,
+            NetworkHostAction::Disconnect,
+            NetworkHostAction::Edit,
+        ] {
+            assert_eq!(
+                serde_json::to_value(network_host_action_kind(action)).expect("serializes"),
+                action.wire()
+            );
+        }
     }
+}
 
-    /// ❗ The SMB hub's host menu rides its OWN event with a host id, so an id
-    /// from it must not fall into the volume-row branch and emit a volume action
-    /// against whatever id happened to be stashed.
-    #[test]
-    fn a_network_host_menu_id_is_not_a_volume_row_action() {
-        assert_eq!(volume_row_action(NETWORK_HOST_DISCONNECT_ID), None);
-        assert_eq!(volume_row_action(NETWORK_HOST_FORGET_SERVER_ID), None);
-        assert_eq!(volume_row_action(NETWORK_HOST_FORGET_SECRET_ID), None);
-        assert_eq!(volume_row_action("tab_close"), None);
-    }
+/// The primary row path carried by the snapshot-only context action.
+fn search_result_reveal_path(context: &super::MenuContext) -> Option<String> {
+    (!context.path.is_empty()).then(|| context.path.clone())
 }
 
 #[cfg(test)]
@@ -908,7 +791,15 @@ mod viewer_history_direction_tests {
 #[cfg(test)]
 mod viewer_edit_action_tests {
     use super::*;
-    use crate::menu::{EDIT_COPY_ID, SELECT_ALL_ID};
+    use crate::menu::{EDIT_COPY_ID, SELECT_ALL_ID, VIEWER_CONTEXT_COPY_ID, VIEWER_CONTEXT_SELECT_ALL_ID};
+
+    /// The viewer text menu's action, as the context-menu lane reads it.
+    fn viewer_context_action_for(menu_id: &str) -> Option<ViewerEditActionKind> {
+        match context_click(menu_id) {
+            Some(ContextClick::ViewerText(action)) => Some(action),
+            _ => None,
+        }
+    }
 
     #[test]
     fn the_viewer_bars_edit_items_name_their_action() {
@@ -987,6 +878,20 @@ mod native_edit_selector_tests {
         );
     }
 
+    /// The PDF view's Copy and Select all go native: its text lives in the embed, which only
+    /// the responder chain reaches, and a Copy anywhere else would miss it.
+    #[test]
+    fn the_viewer_pages_pdf_copy_and_select_all_map_to_the_native_pair() {
+        assert_eq!(
+            native_edit_selector_for_viewer_page(ViewerEditActionKind::Copy),
+            NativeEditSelector::Copy
+        );
+        assert_eq!(
+            native_edit_selector_for_viewer_page(ViewerEditActionKind::SelectAll),
+            NativeEditSelector::SelectAll
+        );
+    }
+
     /// ❗ The viewer's Copy and Select all act on its own offset-based selection, which lives
     /// outside the DOM the responder chain reaches. A native selector would land on the status
     /// bar instead, which is the bug `viewer_edit_action_for` exists to avoid.
@@ -1002,7 +907,7 @@ mod native_edit_selector_tests {
 #[cfg(test)]
 mod search_result_reveal_tests {
     use super::*;
-    use crate::menu::{MenuContext, SHOW_IN_FINDER_ID};
+    use crate::menu::MenuContext;
 
     #[test]
     fn show_in_folder_carries_the_primary_right_clicked_path_not_the_selection() {
@@ -1012,10 +917,7 @@ mod search_result_reveal_tests {
             ..MenuContext::default()
         };
 
-        assert_eq!(
-            search_result_reveal_path(SHOW_SEARCH_RESULT_IN_FOLDER_ID, &context),
-            Some("/share/B.txt".to_string())
-        );
-        assert_eq!(search_result_reveal_path(SHOW_IN_FINDER_ID, &context), None);
+        assert_eq!(search_result_reveal_path(&context), Some("/share/B.txt".to_string()));
+        assert_eq!(search_result_reveal_path(&MenuContext::default()), None);
     }
 }

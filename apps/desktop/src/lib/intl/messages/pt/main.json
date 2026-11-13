@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "Adicionamos novas opções de introdução. Abra Cmdr > Introdução… para revisá-las.",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "Adicionamos novas opções de introdução. Abra a paleta de comandos e execute Introdução… para revisá-las.",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {Adicionamos novas opções de introdução. Abra Cmdr > Introdução… para revisá-las.} other {Adicionamos novas opções de introdução. Abra a paleta de comandos e execute Introdução… para revisá-las.}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "Manter o Cmdr no Dock?",
   "@main.dockPinNudge.title": {
@@ -83,6 +79,54 @@
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
   },
+  "main.finderExtensionNudge.title": "Adicionar “Abrir no Cmdr” ao menu de contexto do Finder?",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "Com isso, o Cmdr fica a um clique de qualquer arquivo ou pasta no seu disco de inicialização. Isso adiciona um pequeno processo que roda junto com o Finder.",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "Você pode desfazer isso quando quiser nos Ajustes.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "Não precisa",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "Sim, adicionar",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "“Abrir no Cmdr” agora está no menu de contexto do Finder.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "O Cmdr não conseguiu adicionar o item de menu desta vez. O botão está nos Ajustes quando você quiser tentar de novo.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "Não foi possível mostrar “{name}”: o disco ou servidor onde o item está não está respondendo.",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "Não foi possível abrir a pasta {folder} para mostrar “{name}”.",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Não foi possível abrir a pasta “{name}”.",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "O Cmdr abriu a pasta {folder}, mas “{name}” não está nela agora. O item pode ter sido movido, ou pode ser um arquivo oculto.",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "{opened, plural, one {# pasta aberta} many {# pastas abertas} other {# pastas abertas}}. Não houve espaço para mais {dropped}, porque um painel comporta até {limit} abas.",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
+  },
   "main.revealActivation.title": "“Mostrar no Finder” abriu aqui",
   "@main.revealActivation.title": {
     "sourceHash": "6bb18bb"
@@ -95,41 +139,41 @@
   "@main.revealActivation.openSettings": {
     "sourceHash": "673f711"
   },
-  "main.quit.title": "{count, plural, one {Encerrar com uma operação em andamento?} many {Encerrar com {countText} operações em andamento?} other {Encerrar com {countText} operações em andamento?}}",
+  "main.quit.title": "{platform, select, windows {{count, plural, one {Sair com uma operação em andamento?} many {Sair com {countText} operações em andamento?} other {Sair com {countText} operações em andamento?}}} other {{count, plural, one {Encerrar com uma operação em andamento?} many {Encerrar com {countText} operações em andamento?} other {Encerrar com {countText} operações em andamento?}}}}",
   "@main.quit.title": {
-    "sourceHash": "2671a89"
+    "sourceHash": "a3f024b"
   },
   "main.quit.body": "Tudo o que já terminou continua concluído. O que ainda está sendo gravado é interrompido onde está, e o Cmdr remove o que ficou gravado pela metade.",
   "@main.quit.body": {
     "sourceHash": "79a69f9"
   },
-  "main.quit.countdown": "{seconds, plural, one {Encerrando em {secondsText} segundo, para o Cmdr nunca atrasar uma reinicialização ou o encerramento da sessão.} many {Encerrando em {secondsText} segundos, para o Cmdr nunca atrasar uma reinicialização ou o encerramento da sessão.} other {Encerrando em {secondsText} segundos, para o Cmdr nunca atrasar uma reinicialização ou o encerramento da sessão.}}",
+  "main.quit.countdown": "{platform, select, windows {{seconds, plural, one {Fechando em {secondsText} segundo, para o Cmdr nunca atrasar uma reinicialização ou a saída da conta.} many {Fechando em {secondsText} segundos, para o Cmdr nunca atrasar uma reinicialização ou a saída da conta.} other {Fechando em {secondsText} segundos, para o Cmdr nunca atrasar uma reinicialização ou a saída da conta.}}} other {{seconds, plural, one {Encerrando em {secondsText} segundo, para o Cmdr nunca atrasar uma reinicialização ou o encerramento da sessão.} many {Encerrando em {secondsText} segundos, para o Cmdr nunca atrasar uma reinicialização ou o encerramento da sessão.} other {Encerrando em {secondsText} segundos, para o Cmdr nunca atrasar uma reinicialização ou o encerramento da sessão.}}}}",
   "@main.quit.countdown": {
-    "sourceHash": "a389e0c"
+    "sourceHash": "e220441"
   },
-  "main.quit.countdownAria": "Tempo até o Cmdr encerrar sozinho",
+  "main.quit.countdownAria": "{platform, select, windows {Tempo até o Cmdr fechar sozinho} other {Tempo até o Cmdr encerrar sozinho}}",
   "@main.quit.countdownAria": {
-    "sourceHash": "6b0b5c2"
+    "sourceHash": "c9dd122"
   },
   "main.quit.keepWorking": "Continuar trabalhando",
   "@main.quit.keepWorking": {
     "sourceHash": "5ed03f2"
   },
-  "main.quit.quitNow": "Encerrar agora",
+  "main.quit.quitNow": "{platform, select, windows {Sair agora} other {Encerrar agora}}",
   "@main.quit.quitNow": {
-    "sourceHash": "c96bcc8"
+    "sourceHash": "2895d9d"
   },
   "main.quit.operationsHeading": "Ainda em andamento",
   "@main.quit.operationsHeading": {
     "sourceHash": "89acce5"
   },
-  "main.oldWebkit.title": "O Cmdr precisa de uma versão mais recente do Safari",
+  "main.oldWebkit.title": "{platform, select, macos {O Cmdr precisa de uma versão mais recente do Safari} other {O Cmdr precisa de uma versão mais recente do WebKitGTK}}",
   "@main.oldWebkit.title": {
-    "sourceHash": "03e502b"
+    "sourceHash": "760c868"
   },
-  "main.oldWebkit.body": "A interface do Cmdr precisa do Safari 15.4 ou mais recente, e este Mac tem uma versão mais antiga. Abra Atualização de Software e instale tudo o que estiver pendente. Isso deve resolver.",
+  "main.oldWebkit.body": "{platform, select, macos {A interface do Cmdr precisa do Safari 15.4 ou mais recente, e este Mac tem uma versão mais antiga. Abra Atualização de Software e instale tudo o que estiver pendente. Isso deve resolver.} other {A interface do Cmdr precisa de uma versão do WebKitGTK mais recente do que a deste computador. Instale as atualizações pendentes do seu sistema. Isso deve resolver.}}",
   "@main.oldWebkit.body": {
-    "sourceHash": "a7112ec"
+    "sourceHash": "200e524"
   },
   "main.oldMacos.title": "O Cmdr no macOS {version}",
   "@main.oldMacos.title": {

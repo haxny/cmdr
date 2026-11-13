@@ -10,6 +10,7 @@
 mod links;
 mod scan;
 mod streams;
+mod xattrs;
 
 use crate::reading::{ListingTally, get_single_entry, list_directory_core_with_tally, supported_dates_of};
 use crate::space::{get_space_info_for_path, live_space_info_for_path};
@@ -17,8 +18,9 @@ use cmdr_fs::entry::FileEntry;
 #[cfg(feature = "playwright-e2e")]
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::metadata::{CarriedMetadata, MetadataCaps, MetadataClasses, MetadataReport, Unblock, UserFlags};
+use cmdr_fs::metadata::{CarriedMetadata, MetadataCaps, MetadataClasses, MetadataReport, Unblock};
 use cmdr_fs::volume::MountClass;
+use cmdr_fs::volume::Presence;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::listing_progress::report_while;
 use cmdr_fs::volume::{
@@ -26,7 +28,7 @@ use cmdr_fs::volume::{
 };
 use cmdr_fs::volume::{
     EntryKind, ListingProgress, NodeIdentity, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates,
-    WriteMode,
+    WriteMode, XattrAnswer, XattrReadMode,
 };
 use std::future::Future;
 use std::io;
@@ -208,6 +210,10 @@ pub struct LocalPosixVolume {
     /// a detached host silently turns off the scan oracle's fast path and leaves
     /// panes stale after every local copy.
     host: VolumeHost,
+    /// The device barriers this volume's finished writes still owe, run on an
+    /// interval and by [`Volume::flush_writes`] (`local_posix/streams.rs`).
+    /// Shared with the blocking threads each write syncs on.
+    barriers: Arc<cmdr_fs::durable::DeviceBarriers>,
     /// Handed to every `list_directory` tally: see [`Self::with_listing_hook`].
     #[cfg(any(test, feature = "testing"))]
     listing_hook: Option<crate::reading::ListingHook>,
@@ -242,6 +248,7 @@ impl LocalPosixVolume {
             mount,
             sidecar_probe: cmdr_fs::apple_double::volume_keeps_sidecars,
             host,
+            barriers: Arc::new(cmdr_fs::durable::DeviceBarriers::new()),
             #[cfg(any(test, feature = "testing"))]
             listing_hook: None,
             #[cfg(feature = "playwright-e2e")]
@@ -257,6 +264,29 @@ impl LocalPosixVolume {
     #[cfg(any(test, feature = "testing"))]
     pub fn with_listing_hook(mut self, hook: crate::reading::ListingHook) -> Self {
         self.listing_hook = Some(hook);
+        self
+    }
+
+    /// How many device barriers this volume's writes have issued, so a test can
+    /// pin "one per interval and one at the close, never one per file".
+    #[cfg(any(test, feature = "testing"))]
+    pub fn barriers_issued(&self) -> u64 {
+        self.barriers.barriers_issued()
+    }
+
+    /// This volume's barriers, so a test can see which files they synced and
+    /// script a sync to fail (`DeviceBarriers::script_syncs`).
+    #[cfg(any(test, feature = "testing"))]
+    pub fn barriers(&self) -> &cmdr_fs::durable::DeviceBarriers {
+        &self.barriers
+    }
+
+    /// This volume with its barrier pass every `interval` instead of
+    /// [`cmdr_fs::durable::BARRIER_INTERVAL`], so a test can leave only the
+    /// closing one (`Duration::MAX`).
+    #[cfg(any(test, feature = "testing"))]
+    pub fn with_barrier_interval(mut self, interval: Duration) -> Self {
+        self.barriers = Arc::new(cmdr_fs::durable::DeviceBarriers::with_interval(interval));
         self
     }
 
@@ -289,31 +319,9 @@ impl LocalPosixVolume {
 }
 
 impl LocalPosixVolume {
-    /// What local disk keeps of a copy routed through the volume engine, and
-    /// what its streams report off the open's `stat` and fd. Every user flag
-    /// waits for the landing (`staged_flags` is empty): the copy puts them on
-    /// with `apply_metadata` once the file has its final name, since Locked
-    /// refuses the rename and the set goes on as one. Linux can't set a
-    /// creation date (`statx` reads it) and has no user flags.
-    #[cfg(target_os = "macos")]
-    pub const METADATA_CAPS: MetadataCaps = MetadataCaps {
-        stores: MetadataClasses::ALL,
-        reports: MetadataClasses::ALL,
-        folder_stores: MetadataClasses::ALL,
-        folder_dates: true,
-        staged_flags: UserFlags::NONE,
-    };
-    /// See the macOS twin.
-    #[cfg(not(target_os = "macos"))]
-    pub const METADATA_CAPS: MetadataCaps = MetadataCaps {
-        stores: MetadataClasses::MODE.union(MetadataClasses::XATTRS),
-        reports: MetadataClasses::CREATED
-            .union(MetadataClasses::MODE)
-            .union(MetadataClasses::XATTRS),
-        folder_stores: MetadataClasses::MODE.union(MetadataClasses::XATTRS),
-        folder_dates: true,
-        staged_flags: UserFlags::NONE,
-    };
+    /// What local disk keeps of a copy routed through the volume engine
+    /// ([`cmdr_fs::metadata::LOCAL_DISK_CAPS`], per OS beside the classes it describes).
+    pub const METADATA_CAPS: MetadataCaps = cmdr_fs::metadata::LOCAL_DISK_CAPS;
 }
 
 impl Volume for LocalPosixVolume {
@@ -399,6 +407,43 @@ impl Volume for LocalPosixVolume {
         *self.injected_error.lock_ignore_poison() = Some(errno);
     }
 
+    /// `xattr` on the path, whatever the mount under it: a share the OS mounted reads
+    /// through `smbfs`, one round trip per file, and each call can block on a hung
+    /// mount, so the caller bounds the wait (`Volume::read_xattr_many`).
+    fn supports_xattrs(&self) -> bool {
+        true
+    }
+
+    fn read_xattr_many<'a>(
+        &'a self,
+        paths: &'a [PathBuf],
+        name: &'a str,
+        mode: XattrReadMode,
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
+        Box::pin(xattrs::read_many(
+            paths.iter().map(|path| self.resolve(path)).collect(),
+            name.to_string(),
+            mode,
+        ))
+    }
+
+    fn write_xattr<'a>(
+        &'a self,
+        path: &'a Path,
+        name: &'a str,
+        value: &'a [u8],
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(xattrs::write(self.resolve(path), name.to_string(), value.to_vec()))
+    }
+
+    fn remove_xattr<'a>(
+        &'a self,
+        path: &'a Path,
+        name: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(xattrs::remove(self.resolve(path), name.to_string()))
+    }
+
     fn get_metadata<'a>(
         &'a self,
         path: &'a Path,
@@ -411,14 +456,21 @@ impl Volume for LocalPosixVolume {
         })
     }
 
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-        // Use symlink_metadata instead of exists() to detect broken symlinks
-        // Path::exists() follows symlinks and returns false for broken ones
+    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
+        // `symlink_metadata`, ❌ not `Path::exists()`, which follows a link and
+        // answers false for a broken one. Only ENOENT / ENOTDIR are a definite
+        // miss: EACCES, EIO, or a stalled FUSE daemon say nothing about the path.
         let abs_path = self.resolve(path);
         Box::pin(async move {
-            spawn_blocking(move || std::fs::symlink_metadata(abs_path).is_ok())
-                .await
-                .expect("spawn_blocking symlink_metadata closure doesn't panic and the task is uncancelable")
+            spawn_blocking(move || match std::fs::symlink_metadata(abs_path) {
+                Ok(_) => Presence::Present,
+                Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => {
+                    Presence::Absent
+                }
+                Err(_) => Presence::Unknown,
+            })
+            .await
+            .expect("spawn_blocking symlink_metadata closure doesn't panic and the task is uncancelable")
         })
     }
 
@@ -675,6 +727,7 @@ impl Volume for LocalPosixVolume {
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let from_abs = self.resolve(from);
         let to_abs = self.resolve(to);
+        let barriers = Arc::clone(&self.barriers);
         Box::pin(async move {
             spawn_blocking(move || {
                 if !force && from_abs != to_abs {
@@ -683,6 +736,9 @@ impl Volume for LocalPosixVolume {
                 } else {
                     std::fs::rename(&from_abs, &to_abs).map_err(|e| rename_volume_error(&e, &from_abs, &to_abs))?;
                 }
+                // A sync failure noted under the temp's name follows it, so
+                // the flush names the file the user sees.
+                barriers.note_renamed(&from_abs, &to_abs);
                 Ok(())
             })
             .await
@@ -728,12 +784,17 @@ impl Volume for LocalPosixVolume {
         &'a self,
         path: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        self.scan_subtree(path, cmdr_fs::volume::ScanStop::none(), None)
+        self.scan_subtree(
+            path,
+            cmdr_fs::volume::ScanStop::none(),
+            None,
+            cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        )
     }
 
     /// ❗ Overridden so `scan_subtree` gets the stop. The trait default loops
     /// `scan_for_copy` per path, which asks only BETWEEN paths — and one path here
-    /// can be a whole mounted share: `/Volumes/naspi` over a sleeping NAS is
+    /// can be a whole mounted share: `/Volumes/testshare` over a sleeping NAS is
     /// minutes of `readdir` with nothing in between, which is precisely the scan
     /// somebody cancels.
     fn scan_for_copy_batch_with_boundary<'a>(
@@ -811,6 +872,36 @@ impl Volume for LocalPosixVolume {
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
         self.write_from_stream_impl(dest, mode, length, stream, on_progress)
+    }
+
+    fn flush_writes(&self) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + '_>> {
+        self.flush_writes_impl()
+    }
+
+    fn resume_read_stream<'a>(
+        &'a self,
+        path: &'a Path,
+        version: &'a cmdr_fs::volume::SourceVersion,
+        offset: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        self.resume_read_stream_impl(path, version, offset)
+    }
+
+    /// A local write lands its chunks in order with `write_all`, so its
+    /// progress count is a prefix of the file, and a failed write leaves it.
+    fn continues_writes(&self) -> bool {
+        true
+    }
+
+    fn continue_write_from_stream<'a>(
+        &'a self,
+        target: &'a Path,
+        at: u64,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
+        self.continue_write_from_stream_impl(target, at, length, stream, on_progress)
     }
 
     fn scan_for_conflicts<'a>(

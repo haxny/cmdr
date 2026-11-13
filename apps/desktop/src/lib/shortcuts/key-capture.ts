@@ -9,19 +9,16 @@
  *   `frontend_shortcut_to_accelerator` parses. Platform-neutral WORD forms:
  *   `Enter`, `Backspace`, `Escape`, `PageUp`.
  * - **Display** (`toDisplayShortcut`) turns that into what a Mac user expects to
- *   read (`↩`, `⌫`, `⎋`). Rendering only, never stored or compared.
+ *   read (`↩`, `⌫`, `⎋`, and modifiers in the menu bar's `⌃⌥⇧⌘` order). Rendering
+ *   only, never stored or compared.
  *
  * Keeping the symbols out of the canonical form is load-bearing: a combo spelled
  * `↩` can never be looked up from a keypress, can never clash with `Enter` in
  * conflict detection, and turns into a broken native accelerator.
  */
 
-/** Check if running on macOS */
-export function isMacOS(): boolean {
-  if (typeof navigator === 'undefined') return false
-  // eslint-disable-next-line cmdr/no-error-string-match -- canonical isMacOS() implementation; no platform API available
-  return navigator.userAgent.toLowerCase().includes('mac')
-}
+import type { CommandScope } from '#lib/commands/types.js'
+import { getPlatform, isMacOS } from '#lib/platform/index.js'
 
 /** `event.key` → its canonical name. Arrows are symbols on every platform. */
 const canonicalKeyNames: Record<string, string> = {
@@ -169,19 +166,58 @@ function mapKeyName(shortcut: string, map: Record<string, string>): string {
 }
 
 /**
- * Render a canonical combo the way this platform's users read it: `⌘Backspace`
- * shows as `⌘⌫` on macOS, `Escape` as `Esc` elsewhere. Display only — never
+ * The Windows key's token: stored, compared, and dispatched as `Super` on Windows and Linux alike,
+ * but a Windows user reads `Win` (`docs/style-guide.md` § "Platform vocabulary"). Linux keeps
+ * `Super`, the name its desktops print.
+ */
+const SUPER_TOKEN = /(^|\+)Super(?=\+|$)/
+const WIN_TOKEN = /(^|\+)Win(?=\+|$)/
+
+/**
+ * The macOS modifier glyphs in the two orders they're written in. Canonical is the order
+ * `formatKeyCombo` emits (`modifierTokens`); display is the order the macOS menu bar and
+ * Apple's style guide use, so a key cap reads the same as the menu item beside it.
+ */
+const MAC_CANONICAL_MODIFIER_ORDER = '⌘⌃⌥⇧'
+const MAC_DISPLAY_MODIFIER_ORDER = '⌃⌥⇧⌘'
+const MAC_MODIFIER_PREFIX = /^[⌘⌃⌥⇧]+/u
+
+/** Rewrite a combo's leading macOS modifier glyphs in `order`. A combo with none (every Windows and Linux one) is untouched. */
+function orderMacModifiers(shortcut: string, order: string): string {
+  return shortcut.replace(MAC_MODIFIER_PREFIX, (prefix) =>
+    Array.from(order)
+      .filter((glyph) => prefix.includes(glyph))
+      .join(''),
+  )
+}
+
+/**
+ * Render a canonical combo the way this platform's users read it: `⌘⇧Backspace`
+ * shows as `⇧⌘⌫` on macOS (key glyph, modifiers in the menu bar's order), `Escape`
+ * as `Esc` elsewhere, and `Super+E` as `Win+E` on Windows. Display only — never
  * store, compare, or dispatch the result. Idempotent, so wrapping an
  * already-displayed value is harmless.
  */
 export function toDisplayShortcut(shortcut: string): string {
   if (!shortcut) return shortcut
-  return mapKeyName(shortcut, isMacOS() ? macDisplayKeyNames : nonMacDisplayKeyNames)
+  const named = mapKeyName(shortcut, isMacOS() ? macDisplayKeyNames : nonMacDisplayKeyNames)
+  return toDisplayModifiers(orderMacModifiers(named, MAC_DISPLAY_MODIFIER_ORDER))
 }
 
 /**
- * The canonical spelling of a combo that may carry a display or legacy key name
- * (`⌘⌫` → `⌘Backspace`). Used to heal persisted shortcuts on load. Idempotent.
+ * The modifier half of `toDisplayShortcut`: names each modifier the way this platform's users
+ * read it (`Super` → `Win` on Windows), leaving the key name as stored. The Settings key filter
+ * shows its value through this alone, so it keeps showing the word key names it filters by.
+ */
+export function toDisplayModifiers(shortcut: string): string {
+  return getPlatform() === 'windows' ? shortcut.replace(SUPER_TOKEN, '$1Win') : shortcut
+}
+
+/**
+ * The canonical spelling of a combo that may carry a display or legacy key name, or
+ * macOS modifiers in display order (`⇧⌘⌫` → `⌘⇧Backspace`, Windows' `Win+E` →
+ * `Super+E`). Used to heal persisted shortcuts on load and to read back the key
+ * filter's displayed value. Idempotent.
  *
  * Also heals a Shift-only key POSITION (`⇧8`, `Shift+=`), which no keypress
  * produces since typed symbols are named by their character (`formatKeyCombo`).
@@ -191,7 +227,8 @@ export function toCanonicalShortcut(shortcut: string): string {
   if (!shortcut) return shortcut
   const shiftOnly = /^(?:⇧|Shift\+)(.)$/u.exec(shortcut)?.[1]
   if (shiftOnly !== undefined && shiftOnly in usShiftedCharacter) return usShiftedCharacter[shiftOnly]
-  return mapKeyName(shortcut, displayToCanonicalKeyNames)
+  const named = mapKeyName(shortcut, displayToCanonicalKeyNames).replace(WIN_TOKEN, '$1Super')
+  return orderMacModifiers(named, MAC_CANONICAL_MODIFIER_ORDER)
 }
 
 /**
@@ -207,6 +244,19 @@ function isTypedSymbol(key: string): boolean {
 /** True when ⌘ / ⌃ (Ctrl / Super off macOS) is held: the combo is a command, never typing. */
 function hasCommandModifier(event: KeyboardEvent): boolean {
   return event.metaKey || event.ctrlKey
+}
+
+/**
+ * True when AltGr is held off macOS: the keypress is typing a character, though Windows
+ * reports it as Ctrl+Alt. Linux sets neither flag, so there this only marks the event.
+ *
+ * Off on macOS by construction, not by luck: whether WebKit reports `AltGraph` for ⌥ there
+ * is unverified, and if it did, a platform-blind guard would kill ⌘⌥R, ⌥⇧=, and every other
+ * ⌥ physical match. A plain-object event without `getModifierState` (several tests build
+ * those) reads as no AltGr.
+ */
+export function isAltGraphHeld(event: KeyboardEvent): boolean {
+  return !isMacOS() && 'getModifierState' in event && event.getModifierState('AltGraph')
 }
 
 /**
@@ -235,20 +285,40 @@ export function isModifierKey(key: string): boolean {
  */
 export function formatKeyCombo(event: KeyboardEvent): string {
   const shiftTypedTheKey = event.shiftKey && !hasCommandModifier(event) && !event.altKey && isTypedSymbol(event.key)
-  const parts = modifierTokens({ ...eventModifiers(event), shiftKey: event.shiftKey && !shiftTypedTheKey })
-
+  const modifiers = { ...eventModifiers(event), shiftKey: event.shiftKey && !shiftTypedTheKey }
   // Don't include modifier keys themselves as the main key
-  if (!isModifierKey(event.key)) {
-    const key = normalizeKeyName(event.key, event.code, event.altKey)
-    parts.push(key)
-  }
+  const key = isModifierKey(event.key) ? '' : comboKeyName(event)
+  return formatChord(modifiers, key)
+}
 
+/**
+ * The key name `formatKeyCombo` writes. An AltGr dead key stays `Dead`: it's the first half
+ * of a character, and the key-position stand-in macOS's ⌥ needs (`⌘⌥E`) would make it
+ * `Ctrl+Alt+1` on Windows and a bare `1` on Linux, both bindable. No binding names `Dead`,
+ * so the keypress resolves to nothing.
+ */
+function comboKeyName(event: KeyboardEvent): string {
+  if (event.key === 'Dead' && isAltGraphHeld(event)) return 'Dead'
+  return normalizeKeyName(event.key, event.code, event.altKey)
+}
+
+/** Which modifiers a chord holds, by the `KeyboardEvent` flag each one sets. */
+export type ChordModifiers = Partial<Pick<KeyboardEvent, 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>>
+
+/**
+ * A chord in this platform's canonical spelling, from its modifiers and its canonical key name:
+ * the token writer `formatKeyCombo` uses, for a surface that shows a fixed chord with no command
+ * behind it (`formatChord({ shiftKey: true }, 'F9')` is `⇧F9` on macOS, `Shift+F9` elsewhere).
+ */
+export function formatChord(modifiers: ChordModifiers, key: string): string {
+  const parts = modifierTokens(modifiers)
+  if (key) parts.push(key)
   return isMacOS() ? parts.join('') : parts.join('+')
 }
 
 /** The held modifiers as combo tokens, in the fixed order: ⌘⌃⌥⇧ on macOS, Ctrl+Alt+Shift+Super elsewhere. */
-function modifierTokens(modifiers: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>): string[] {
-  const { metaKey, ctrlKey, altKey, shiftKey } = modifiers
+function modifierTokens(modifiers: ChordModifiers): string[] {
+  const { metaKey = false, ctrlKey = false, altKey = false, shiftKey = false } = modifiers
   const ordered: [boolean, string][] = isMacOS()
     ? [
         [metaKey, '⌘'],
@@ -297,13 +367,60 @@ function eventModifiers(event: KeyboardEvent): Pick<KeyboardEvent, 'metaKey' | '
  * never the key position. Letters count only with ⌘ or ⌃ held as well: ⌘⌥R reports
  * `®`, never typing, so the key position names it, as the `Dead` branch of
  * `normalizeKeyName` does for ⌘⌥E. A bare ⌥ + letter is typing (`å`), so it stays.
+ *
+ * Never with AltGr held (`isAltGraphHeld`): that keypress typed its character, and German
+ * AltGr+Q (`@`) must not also mean `Ctrl+Alt+Q`. One widening, off macOS only: the ISO key
+ * left of Z (`isoBackslashCombo`).
  */
 export function physicalKeyCombo(event: KeyboardEvent): string | null {
+  if (isAltGraphHeld(event)) return null
+  const isoBackslash = isoBackslashCombo(event)
+  if (isoBackslash !== undefined) return isoBackslash
   if (!event.altKey && !(event.shiftKey && hasCommandModifier(event))) return null
   const letter = hasCommandModifier(event) ? /^Key([A-Z])$/.exec(event.code)?.[1].toLowerCase() : undefined
   const physical = letter ?? physicalKeyCharacter(event.code)
   if (physical === undefined || physical === event.key) return null
   return formatKeyCombo({ ...eventModifiers(event), key: physical, code: event.code } as KeyboardEvent)
+}
+
+/**
+ * Off macOS, the ISO key left of Z (`IntlBackslash`) with Ctrl or Super alone is named `<`
+ * by position: Go to root's `Ctrl+<`, which types `<` on German and Nordic layouts, `í` on
+ * Hungarian, and `\` on UK. `null` where it already typed `<`; `undefined` when the rule
+ * doesn't apply. A US ANSI keyboard has no such key, so its `Ctrl+Shift+,` stays its own
+ * combo. Off on macOS: no default needs it there, and Mac ISO keyboards are widely reported
+ * to swap this code with `Backquote` (unverified here).
+ */
+function isoBackslashCombo(event: KeyboardEvent): string | null | undefined {
+  if (isMacOS() || event.code !== 'IntlBackslash') return undefined
+  if (event.altKey || event.shiftKey || event.ctrlKey === event.metaKey) return undefined
+  if (event.key === '<') return null
+  return formatKeyCombo({ ...eventModifiers(event), key: '<', code: event.code } as KeyboardEvent)
+}
+
+/**
+ * The combo a non-Latin letter makes, named by its Latin key position, or `null`.
+ * On a Russian, Greek, Hebrew, or other non-Latin layout, `event.key` is that
+ * script's letter (`⇧D` reports `⇧В`), so every letter binding was dead in the
+ * JS-dispatched scopes while the native menu's accelerators worked (GitHub #1044).
+ * The `KeyA`–`KeyZ` code is the US keycap, which is what these users' shortcuts
+ * are spelled by, as in every macOS app.
+ *
+ * Only for non-Latin SCRIPTS: a Latin layout's letter is the identity (Dvorak's J
+ * is J, wherever it sits), and so is an ⌥-typed `å`. Bare ⌥ (no ⌘ / ⌃) is typing,
+ * as in `physicalKeyCombo`: US ⌥P types `π`. So is AltGr (`isAltGraphHeld`).
+ */
+export function latinKeyCombo(event: KeyboardEvent): string | null {
+  if (isAltGraphHeld(event)) return null
+  if (event.altKey && !hasCommandModifier(event)) return null
+  const letter = /^Key([A-Z])$/.exec(event.code)?.[1]
+  if (letter === undefined || !isNonLatinLetter(event.key)) return null
+  return formatKeyCombo({ ...eventModifiers(event), key: letter, code: event.code } as KeyboardEvent)
+}
+
+/** True for one letter of a script other than Latin: `в`, `ψ`, `ש`. Not `å`, not `.`. */
+function isNonLatinLetter(key: string): boolean {
+  return Array.from(key).length === 1 && /\p{L}/u.test(key) && !/\p{Script=Latin}/u.test(key)
 }
 
 /**
@@ -313,99 +430,41 @@ export function physicalKeyCombo(event: KeyboardEvent): string | null {
  * one. Only without ⌘ / ⌃ (those make a command, whatever ⌥ typed), and only
  * for symbols: ⌥ + a letter is a real ⌥ combo, never typing a different letter.
  *
+ * AltGr off macOS is the same thing (`isAltGraphHeld`), though Windows reports it with Ctrl
+ * held: there only Super still makes a command.
+ *
  * A FALLBACK, tried after the exact combo and the physical key
  * (`keyComboCandidates`): a user who bound the ⌥ combo itself keeps it.
  */
 export function typedCharacterCombo(event: KeyboardEvent): string | null {
-  if (!event.altKey || hasCommandModifier(event) || !isTypedSymbol(event.key)) return null
-  return normalizeKeyName(event.key, event.code)
+  if (!isTypedSymbol(event.key)) return null
+  const typing = isAltGraphHeld(event) ? !event.metaKey : event.altKey && !hasCommandModifier(event)
+  return typing ? normalizeKeyName(event.key, event.code) : null
 }
 
 /**
  * Every combo this keypress may mean, most specific first: the exact combo, then
- * the physical key (`physicalKeyCombo`), then the bare typed character
+ * the physical key (`physicalKeyCombo`), then the Latin key position of a
+ * non-Latin letter (`latinKeyCombo`), then the bare typed character
  * (`typedCharacterCombo`). No repeats. ❗ The ONE answer to "which bindings can
  * this keypress trigger?": the document dispatcher and every local handler
  * (`eventMatchesCommand`) resolve through it, so a binding can't work in one place
  * and be dead in another.
  */
 export function keyComboCandidates(event: KeyboardEvent): string[] {
-  const candidates = [formatKeyCombo(event), physicalKeyCombo(event), typedCharacterCombo(event)]
+  const candidates = [formatKeyCombo(event), physicalKeyCombo(event), latinKeyCombo(event), typedCharacterCombo(event)]
   return candidates.filter((combo, i): combo is string => combo !== null && candidates.indexOf(combo) === i)
 }
 
 /**
  * The combo the Settings capture field (and its key-filter box) records for a
  * keypress: the physical key where a modifier retyped it (a rebind persists `⌥⇧=`,
- * not the `⌥⇧±` macOS reports), the canonical combo otherwise. Always the first or
- * second of `keyComboCandidates`, so whatever gets recorded also dispatches.
+ * not the `⌥⇧±` macOS reports), a non-Latin letter by its Latin key position (`⇧D`,
+ * not `⇧В`, so the binding survives a layout switch), the canonical combo otherwise.
+ * Always one of `keyComboCandidates`, so whatever gets recorded also dispatches.
  */
 export function capturedKeyCombo(event: KeyboardEvent): string {
-  return physicalKeyCombo(event) ?? formatKeyCombo(event)
-}
-
-/** Modifier symbols used in macOS shortcut format */
-const macModifierToLinux: Record<string, string> = {
-  '⌘': 'Ctrl',
-  '⌥': 'Alt',
-  '⇧': 'Shift',
-  '⌃': 'Ctrl',
-}
-
-const macModifierSymbols = new Set(Object.keys(macModifierToLinux))
-
-/**
- * Convert a macOS-format shortcut string to the current platform's format.
- * On macOS, returns as-is. On Linux, converts symbols to names with `+` separator.
- * Special case: when both ⌃ and ⌘ are present, one maps to Ctrl and the other to Shift
- * (since both would otherwise become Ctrl).
- */
-export function toPlatformShortcut(shortcut: string): string {
-  if (isMacOS()) return shortcut
-
-  // Check if the shortcut contains any macOS modifier symbols
-  const chars = Array.from(shortcut)
-  const hasModifierSymbols = chars.some((ch) => macModifierSymbols.has(ch))
-  if (!hasModifierSymbols) return shortcut
-
-  // Parse the macOS symbol string character by character
-  const modifiers: string[] = []
-  let key = ''
-  let hasCmdSymbol = false
-  let hasCtrlSymbol = false
-
-  for (const ch of chars) {
-    if (macModifierSymbols.has(ch)) {
-      if (ch === '⌘') hasCmdSymbol = true
-      if (ch === '⌃') hasCtrlSymbol = true
-      modifiers.push(ch)
-    } else {
-      key += ch
-    }
-  }
-
-  // Build the Linux modifier list, handling the ⌃+⌘ collision
-  const linuxModifiers: string[] = []
-  const hasCollision = hasCmdSymbol && hasCtrlSymbol
-
-  for (const mod of modifiers) {
-    if (hasCollision && mod === '⌃') {
-      // When both ⌃ and ⌘ are present, ⌃ maps to Shift instead of Ctrl
-      linuxModifiers.push('Shift')
-    } else {
-      linuxModifiers.push(macModifierToLinux[mod])
-    }
-  }
-
-  // Deduplicate modifiers while preserving order
-  const seen = new Set<string>()
-  const uniqueModifiers = linuxModifiers.filter((m) => {
-    if (seen.has(m)) return false
-    seen.add(m)
-    return true
-  })
-
-  return [...uniqueModifiers, key].join('+')
+  return physicalKeyCombo(event) ?? latinKeyCombo(event) ?? formatKeyCombo(event)
 }
 
 /** Both platforms' modifier tokens → the modifier names `aria-keyshortcuts` uses. */
@@ -472,6 +531,28 @@ const shiftModifierTokens = ['⇧', 'Shift+']
  */
 export function comboHasShift(shortcut: string): boolean {
   return shiftModifierTokens.some((token) => shortcut.includes(token))
+}
+
+/** The windows with no typing intercept: a bare `W` or `1` there reaches its command. */
+const SCOPES_WITHOUT_TYPING: ReadonlySet<CommandScope> = new Set<CommandScope>([
+  'About window',
+  'Operation queue window',
+  'Viewer window',
+])
+
+/**
+ * Why a combo can't be a shortcut, or `null` when it can. The file list takes these
+ * as a filter or jump keystroke (`routeTypingKey`) before any command sees them, so
+ * a binding on one would look saved and never fire. The store refuses both.
+ *
+ * - `shiftLetter`: `⇧A` is a capital letter. Refused in every scope.
+ * - `bareKey`: a lone letter or digit in any script, the class `isTypeToJumpChar`
+ *   starts on. Refused unless the scope's window has no typing intercept.
+ */
+export function typingRefusal(shortcut: string, scope: CommandScope): 'shiftLetter' | 'bareKey' | null {
+  if (/^(?:⇧|Shift\+)\p{L}$/u.test(shortcut)) return 'shiftLetter'
+  if (/^[\p{L}\p{N}]$/u.test(shortcut) && !SCOPES_WITHOUT_TYPING.has(scope)) return 'bareKey'
+  return null
 }
 
 /**

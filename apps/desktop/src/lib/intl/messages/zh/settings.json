@@ -3,9 +3,9 @@
   "@settings.appearance.language.label": {
     "sourceHash": "a4fe652"
   },
-  "settings.appearance.language.description": "选择 Cmdr 使用的语言。“跟随系统”会采用你 Mac 的语言。",
+  "settings.appearance.language.description": "{platform, select, macos {选择 Cmdr 使用的语言。“跟随系统”会采用你 Mac 的语言。} windows {选择 Cmdr 使用的语言。“跟随系统”会采用你的 Windows 显示语言。} other {选择 Cmdr 使用的语言。“跟随系统”会采用你系统的语言。}}",
   "@settings.appearance.language.description": {
-    "sourceHash": "2dd7f63"
+    "sourceHash": "7ca0276"
   },
   "settings.appearance.language.opt.system": "跟随系统",
   "@settings.appearance.language.opt.system": {
@@ -47,9 +47,9 @@
   "@settings.appearance.appColor.label": {
     "sourceHash": "b1107c8"
   },
-  "settings.appearance.appColor.description": "要更改系统主题色，请前往“系统设置 > 外观”。",
+  "settings.appearance.appColor.description": "{platform, select, macos {要更改系统主题色，请前往“系统设置 > 外观”。} windows {要更改系统主题色，请前往“设置 > 个性化 > 颜色”。} other {要更改系统主题色，请前往你的系统外观设置。}}",
   "@settings.appearance.appColor.description": {
-    "sourceHash": "7dc4ab7"
+    "sourceHash": "0045d05"
   },
   "settings.appearance.appColor.opt.system": "系统主题色",
   "@settings.appearance.appColor.opt.system": {
@@ -166,9 +166,9 @@
   "@settings.listing.stripedRows.label": {
     "sourceHash": "c1537df"
   },
-  "settings.listing.stripedRows.description": "交替的行底纹，方便逐行查看。完整和简洁视图模式都适用。",
+  "settings.listing.stripedRows.description": "交替的行底纹，方便逐行查看。完整视图和简洁视图都适用。",
   "@settings.listing.stripedRows.description": {
-    "sourceHash": "e95776a"
+    "sourceHash": "15c8cef"
   },
   "settings.listing.stripedRows.keywords": "条纹、斑马纹、交替、隔行、行、底色、辅助功能、可读性",
   "@settings.listing.stripedRows.keywords": {
@@ -214,9 +214,9 @@
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"
   },
-  "settings.appearance.textSize.description": "缩放整个 App 的文本和界面。与 macOS 辅助功能的文本大小叠加，其中 100% 表示“与系统大小完全一致”。",
+  "settings.appearance.textSize.description": "{platform, select, macos {缩放整个 App 的文本和界面。与 macOS 辅助功能的文本大小叠加，其中 100% 表示“与系统大小完全一致”。} other {缩放整个 App 的文本和界面。}}",
   "@settings.appearance.textSize.description": {
-    "sourceHash": "49a0a6b"
+    "sourceHash": "c460c56"
   },
   "settings.appearance.textSize.keywords": "文本、文字、字号、字体、大小、放大、缩小、辅助功能、缩放、比例",
   "@settings.appearance.textSize.keywords": {
@@ -350,9 +350,9 @@
   "@settings.listing.showHiddenFiles.label": {
     "sourceHash": "b5ede7f"
   },
-  "settings.listing.showHiddenFiles.description": "显示以点开头的文件（如 .zshrc）以及系统标记为隐藏的项目。对两个窗格都生效。",
+  "settings.listing.showHiddenFiles.description": "{platform, select, macos {显示以点开头的文件（如 .zshrc）以及系统标记为隐藏的项目。对两个窗格都生效。} windows {显示以点开头的文件（如 .zshrc）以及系统标记为隐藏的项目。对两个窗格都生效。} other {显示以点开头的文件（如 .bashrc）以及系统标记为隐藏的项目。对两个窗格都生效。}}",
   "@settings.listing.showHiddenFiles.description": {
-    "sourceHash": "8e77c67"
+    "sourceHash": "2526fb4"
   },
   "settings.listing.showHiddenFiles.keywords": "隐藏、隐藏文件、点文件、不可见、系统文件、系统、显示",
   "@settings.listing.showHiddenFiles.keywords": {
@@ -486,9 +486,13 @@
   "@settings.fileOperations.pasteClipboardAsFile.label": {
     "sourceHash": "bf8c48d"
   },
-  "settings.fileOperations.pasteClipboardAsFile.description": "当剪贴板中存放的是文本、图像或 PDF，而不是已拷贝的文件时，在文件夹中按 ⌘V 的行为。",
-  "@settings.fileOperations.pasteClipboardAsFile.description": {
-    "sourceHash": "7513ae5"
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": "当剪贴板中存放的是文本、图像或 PDF，而不是已拷贝的文件时，在文件夹中按 {combo} 的行为。",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": {
+    "sourceHash": "446ff1a"
+  },
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": "当剪贴板中存放的是文本、图像或 PDF，而不是已拷贝的文件时，在文件夹中粘贴的行为。",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": {
+    "sourceHash": "4f57260"
   },
   "settings.fileOperations.pasteClipboardAsFile.opt.doNothing": "什么都不做",
   "@settings.fileOperations.pasteClipboardAsFile.opt.doNothing": {
@@ -506,17 +510,41 @@
   "@settings.fileOperations.pasteClipboardAsFile.keywords": {
     "sourceHash": "3e077e3"
   },
-  "settings.fileOperations.skipConfirmation.label": "拷贝、移动和移到废纸篓前跳过确认",
+  "settings.fileOperations.macOnlyFiles.label": "跳过 Mac 专用的隐藏文件",
+  "@settings.fileOperations.macOnlyFiles.label": {
+    "sourceHash": "be693c6"
+  },
+  "settings.fileOperations.macOnlyFiles.description": "拷贝、移动或压缩时跳过 .DS_Store 和 ._* 文件。",
+  "@settings.fileOperations.macOnlyFiles.description": {
+    "sourceHash": "02578a7"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.include": "包含",
+  "@settings.fileOperations.macOnlyFiles.opt.include": {
+    "sourceHash": "7285576"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.skip": "跳过",
+  "@settings.fileOperations.macOnlyFiles.opt.skip": {
+    "sourceHash": "28d0359"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.ask": "每次询问",
+  "@settings.fileOperations.macOnlyFiles.opt.ask": {
+    "sourceHash": "3c42771"
+  },
+  "settings.fileOperations.macOnlyFiles.keywords": "元数据、垃圾文件、垃圾、杂乱、清理、资源分支、压缩、拷贝、复制、移动、其他系统、苹果",
+  "@settings.fileOperations.macOnlyFiles.keywords": {
+    "sourceHash": "b668774"
+  },
+  "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {拷贝、移动和删除前跳过确认} other {拷贝、移动和移到废纸篓前跳过确认}}",
   "@settings.fileOperations.skipConfirmation.label": {
-    "sourceHash": "6af6546"
+    "sourceHash": "f1b1b39"
   },
-  "settings.fileOperations.skipConfirmation.description": "F5 和 F6 会立即拷贝、移动到另一个窗格，F8 会直接移到废纸篓，不先问你。这样有点冒险，因为按一下键就会立刻执行。彻底删除总会先问你。",
-  "@settings.fileOperations.skipConfirmation.description": {
-    "sourceHash": "086379d"
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {“拷贝”和“移动”会立即把文件放进另一个窗格，“删除”会直接移到回收站，不先问你。这样有点冒险，因为按一下键就会立刻执行。彻底删除总会先问你。} other {“拷贝”和“移动”会立即把文件放进另一个窗格，“删除”会直接移到废纸篓，不先问你。这样有点冒险，因为按一下键就会立刻执行。彻底删除总会先问你。}}",
+  "@settings.fileOperations.skipConfirmation.explanation": {
+    "sourceHash": "564f000"
   },
-  "settings.fileOperations.skipConfirmation.keywords": "确认、对话框、弹窗、询问、拷贝、复制、移动、废纸篓、回收站、删除、跳过",
+  "settings.fileOperations.skipConfirmation.keywords": "{platform, select, windows {确认、对话框、弹窗、询问、拷贝、复制、移动、回收站、删除、跳过} other {确认、对话框、弹窗、询问、拷贝、复制、移动、废纸篓、回收站、删除、跳过}}",
   "@settings.fileOperations.skipConfirmation.keywords": {
-    "sourceHash": "9f61258"
+    "sourceHash": "8179d90"
   },
   "settings.fileOperations.defaultConflictPolicy.label": "文件已存在时",
   "@settings.fileOperations.defaultConflictPolicy.label": {
@@ -538,9 +566,9 @@
   "@settings.fileOperations.keepProgressOpenWhenDone.description": {
     "sourceHash": "005448f"
   },
-  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "结束、做完、总结、摘要、结果、报告、统计、留着、不关、停留、对话框、弹窗、拷贝、复制、移动、删除、废纸篓、回收站、撤销、速度、耗时",
+  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "{platform, select, windows {结束、做完、总结、摘要、结果、报告、统计、留着、不关、停留、对话框、弹窗、拷贝、复制、移动、删除、回收站、撤销、速度、耗时} other {结束、做完、总结、摘要、结果、报告、统计、留着、不关、停留、对话框、弹窗、拷贝、复制、移动、删除、废纸篓、回收站、撤销、速度、耗时}}",
   "@settings.fileOperations.keepProgressOpenWhenDone.keywords": {
-    "sourceHash": "978b2ff"
+    "sourceHash": "1f64fb0"
   },
   "settings.fileOperations.defaultConflictPolicy.opt.skip": "全部跳过",
   "@settings.fileOperations.defaultConflictPolicy.opt.skip": {
@@ -822,9 +850,9 @@
   "@settings.mediaIndex.networkVolumes.alwaysHelp": {
     "sourceHash": "47f4a66"
   },
-  "settings.mediaIndex.networkVolumes.alwaysAria": "始终为 {name} 上的照片建立索引",
+  "settings.mediaIndex.networkVolumes.alwaysAria": "始终索引此驱动器：{name}",
   "@settings.mediaIndex.networkVolumes.alwaysAria": {
-    "sourceHash": "10ee003"
+    "sourceHash": "187bf3d"
   },
   "settings.mediaIndex.networkVolumes.paused": "已暂停，将在此驱动器重新连接时继续",
   "@settings.mediaIndex.networkVolumes.paused": {
@@ -942,9 +970,9 @@
   "@settings.mediaIndex.reclaim.button": {
     "sourceHash": "21c3b4b"
   },
-  "settings.mediaIndex.reclaim.confirmTitle": "删除多余的已索引条目",
+  "settings.mediaIndex.reclaim.confirmTitle": "要删除多余的已索引条目吗？",
   "@settings.mediaIndex.reclaim.confirmTitle": {
-    "sourceHash": "778e9c6"
+    "sourceHash": "185109a"
   },
   "settings.mediaIndex.reclaim.confirmBody": "删除 {doomed, plural, one {{doomedText} 个已索引条目} other {{doomedText} 个已索引条目}} 以释放约 {size}？你之后可以重新为这些图像建立索引，但重新读取需要时间。",
   "@settings.mediaIndex.reclaim.confirmBody": {
@@ -1026,13 +1054,17 @@
   "@settings.indexing.silencedDrives.description": {
     "sourceHash": "dc3defb"
   },
-  "settings.indexing.firstStaleDialogShown.label": "已显示过时对话框",
+  "settings.indexing.firstStaleDialogShown.label": "不显示索引过期说明",
   "@settings.indexing.firstStaleDialogShown.label": {
-    "sourceHash": "5734f1a"
+    "sourceHash": "5289aef"
   },
-  "settings.indexing.firstStaleDialogShown.description": "内部：是否已显示过一次性的过时驱动器对话框。",
+  "settings.indexing.firstStaleDialogShown.description": "外置驱动器的索引第一次可能过期时，Cmdr 会解释这意味着什么。关闭这一项，就能再看一次这个说明。这个说明仍然只在“当任一外置驱动器的索引过时时通知我”开启时显示。",
   "@settings.indexing.firstStaleDialogShown.description": {
-    "sourceHash": "a879dbb"
+    "sourceHash": "649976c"
+  },
+  "settings.indexing.firstStaleDialogShown.keywords": "索引、过期、过时、旧、外置、驱动器、硬盘、对话框、说明、解释",
+  "@settings.indexing.firstStaleDialogShown.keywords": {
+    "sourceHash": "06af8ea"
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.label": "下载时通知",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.label": {
@@ -1046,10 +1078,10 @@
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {系统}}",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "Brand name; kept verbatim in every locale (do-not-translate list)."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macos and windows branches are the OS brand names macOS and Windows, kept verbatim per the key description and the brand list."
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": "两者都用",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": {
@@ -1067,9 +1099,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label": {
     "sourceHash": "492d0b6"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": "在任意 App 中按 ⌃⌥⌘J 即可跳转到你最近的下载。需要完全磁盘访问权限。",
-  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": {
-    "sourceHash": "ed2f65d"
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "用系统级快捷键从任意应用跳转到你最近的下载内容。需要完全磁盘访问权限。",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
+    "sourceHash": "88e2e48"
   },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": "快捷键、热键、全局、下载、最新、跳转、前往",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": {
@@ -1087,13 +1119,17 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.keywords": {
     "sourceHash": "a90591b"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "已确认全局前往最新下载的警告提示",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "不再询问最新下载快捷键的事",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": {
-    "sourceHash": "f45f095"
+    "sourceHash": "10be1ae"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "内部。抑制首次触发的警告提示。",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "你第一次在任意 App 中按下跳转到最新下载的快捷键时，Cmdr 会问你要不要保持开启。更改快捷键会关闭这一项，这样新的按键组合也会被问到。关闭这一项，就能再看一次这个询问。",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": {
-    "sourceHash": "5f4247c"
+    "sourceHash": "93da205"
+  },
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": "下载、快捷键、热键、全局、警告、保持开启、提示、询问",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": {
+    "sourceHash": "e0bc8c5"
   },
   "settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": "下载提示已折叠",
   "@settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": {
@@ -1119,18 +1155,18 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
     "sourceHash": "911b74b"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "当你的启动磁盘可用空间不足时，如何向你发出警告。",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "{platform, select, macos {当你的启动磁盘可用空间不足时，如何向你发出警告。} windows {当你的系统驱动器可用空间不足时，如何向你发出警告。} other {当你的系统盘可用空间不足时，如何向你发出警告。}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
-    "sourceHash": "32b852d"
+    "sourceHash": "07714d7"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": "App 内",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {系统}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "Brand name; kept verbatim in every locale (do-not-translate list)."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macos and windows branches are the OS brand names macOS and Windows, kept verbatim per the key description and the brand list."
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": "关闭",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": {
@@ -1144,9 +1180,9 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.label": {
     "sourceHash": "fd1382f"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "可用空间低于启动磁盘的这个百分比时发出警告。",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "{platform, select, macos {可用空间低于启动磁盘的这个百分比时发出警告。} windows {可用空间低于系统驱动器的这个百分比时发出警告。} other {可用空间低于系统盘的这个百分比时发出警告。}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": {
-    "sourceHash": "9ed41b8"
+    "sourceHash": "b4d0378"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": "磁盘、空间、阈值、百分比、不足、剩余、可用、警告",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": {
@@ -1156,9 +1192,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "在你输入时自动运行文件名和正则表达式搜索（停止输入 1 秒后）。AI 搜索因为会产生费用，所以始终等待按 Enter 键。关闭时，按 Enter 键或点按运行按钮来搜索。",
+  "settings.search.autoApply.description": "{platform, select, windows {在你输入时自动运行文件名和正则表达式搜索（停止输入 1 秒后）。AI 搜索因为会产生费用，所以始终等待按 Enter 键。关闭时，按 Enter 键或选择运行按钮来搜索。} other {在你输入时自动运行文件名和正则表达式搜索（停止输入 1 秒后）。AI 搜索因为会产生费用，所以始终等待按 Enter 键。关闭时，按 Enter 键或点按运行按钮来搜索。}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "19fcaf7"
+    "sourceHash": "b0f85fd"
   },
   "settings.search.autoApply.keywords": "搜索、自动、应用、实时、即时、立即、防抖、文件名",
   "@settings.search.autoApply.keywords": {
@@ -1183,6 +1219,10 @@
   "settings.ai.provider.opt.local": "本地 LLM",
   "@settings.ai.provider.opt.local": {
     "sourceHash": "6689271"
+  },
+  "settings.ai.provider.localUnavailable": "{platform, select, windows {你的设置要求使用“本地 LLM”，但这台电脑无法运行它，所以 AI 已关闭。} other {你的设置要求使用“本地 LLM”，但这台电脑无法运行它，所以 AI 已关闭。}}",
+  "@settings.ai.provider.localUnavailable": {
+    "sourceHash": "5974157"
   },
   "settings.ai.provider.keywords": "人工智能、提供方、提供商、服务商、云端、本地、关闭、模型、大模型",
   "@settings.ai.provider.keywords": {
@@ -1232,9 +1272,9 @@
   "@settings.ai.reasoningEfforts.label.thinkingLevel": {
     "sourceHash": "96f115b"
   },
-  "settings.ai.reasoningEfforts.description": "模型在回答前思考多久。强度越高，越能处理棘手的任务，但回复会更慢，思考过程也按输出计费。",
+  "settings.ai.reasoningEfforts.description": "模型在回答前思考多久。思考越多，越能处理棘手的任务，但回复会更慢，思考过程也按输出计费。",
   "@settings.ai.reasoningEfforts.description": {
-    "sourceHash": "2c0938f"
+    "sourceHash": "0ad6737"
   },
   "settings.ai.reasoningEfforts.keywords": "推理强度、努力程度、推理、思考、强度、深度、速度、费用、成本、质量",
   "@settings.ai.reasoningEfforts.keywords": {
@@ -1252,13 +1292,13 @@
   "@settings.ai.localContextSize.keywords": {
     "sourceHash": "cf1e449"
   },
-  "settings.network.enabled.label": "启用网络",
+  "settings.network.enabled.label": "{platform, select, windows {开启网络} other {启用网络}}",
   "@settings.network.enabled.label": {
-    "sourceHash": "10f5de9"
+    "sourceHash": "ecb8b03"
   },
-  "settings.network.enabled.description": "发现你本地网络上的 SMB 服务器并连接它们。关闭时，Cmdr 仍可在已装载的共享上读写文件，但不会向 macOS 请求本地网络访问权限。",
+  "settings.network.enabled.description": "{platform, select, macos {发现你本地网络上的 SMB 服务器并连接它们。关闭时，Cmdr 仍可在已装载的共享上读写文件，但不会向 macOS 请求本地网络访问权限。} windows {发现你本地网络上的 SMB 服务器并连接它们。关闭时，Cmdr 仍可在已连接的共享上读写文件，Windows 也不会询问是否允许 Cmdr 通过防火墙。} other {发现你本地网络上的 SMB 服务器并连接它们。关闭时，Cmdr 仍可在已装载的共享上读写文件。}}",
   "@settings.network.enabled.description": {
-    "sourceHash": "72a0854"
+    "sourceHash": "6994272"
   },
   "settings.network.enabled.keywords": "网络、启用、开启、发现、本地、本地网络、权限",
   "@settings.network.enabled.keywords": {
@@ -1280,13 +1320,25 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "启用后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统装载仍会保留，供 Finder 和其他 App 使用。",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {启用后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统装载仍会保留，供 Finder 和其他 App 使用。} windows {开启后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统连接仍会保留，供文件资源管理器和其他 App 使用。} other {启用后，Cmdr 会与 SMB 共享建立直接连接，以加快文件操作。系统装载仍会保留，供你的文件管理器和其他 App 使用。}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "44a5a6d"
+    "sourceHash": "429c68c"
   },
   "settings.network.directSmbConnection.keywords": "直接、直连、快速、连接、网络、性能、速度",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.requireSmbEncryption.label": "始终要求 SMB 加密",
+  "@settings.network.requireSmbEncryption.label": {
+    "sourceHash": "4519b09"
+  },
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr 会加密自己建立的 SMB 共享连接，即使服务器没有要求也一样，并且不会打开连接无法加密的共享，包括你的 Mac 在未加密的情况下连接的共享。以客人身份连接时无法加密，所以你需要登录。Cmdr 已经打开的连接会保持原样，直到重新连接。} windows {Cmdr 会加密自己建立的 SMB 共享连接，即使服务器没有要求也一样，并且不会打开连接无法加密的共享，包括你的电脑在未加密的情况下连接的共享。以客人身份连接时无法加密，所以你需要登录。Cmdr 已经打开的连接会保持原样，直到重新连接。} other {Cmdr 会加密自己建立的 SMB 共享连接，即使服务器没有要求也一样，并且不会打开连接无法加密的共享，包括你的电脑在未加密的情况下连接的共享。以客人身份连接时无法加密，所以你需要登录。Cmdr 已经打开的连接会保持原样，直到重新连接。}}",
+  "@settings.network.requireSmbEncryption.description": {
+    "sourceHash": "26291fe"
+  },
+  "settings.network.requireSmbEncryption.keywords": "安全、隐私、保护、保密、加密连接、强制加密",
+  "@settings.network.requireSmbEncryption.keywords": {
+    "sourceHash": "1fc0e27"
   },
   "settings.network.shareCacheDuration.label": "共享缓存时长",
   "@settings.network.shareCacheDuration.label": {
@@ -1392,9 +1444,9 @@
   "@settings.fileOperations.adbEnabled.label": {
     "sourceHash": "3651356"
   },
-  "settings.fileOperations.adbEnabled.description": "只要 Android 手机开启了 USB 调试，就能访问它的整个文件系统，包括 MTP 显示不了的部分。需要在这台 Mac 上安装 Android 平台工具（也就是 adb 命令）。如果你没装任何 Android 工具，开着这一项也不会有任何开销。",
+  "settings.fileOperations.adbEnabled.description": "{platform, select, macos {只要 Android 手机开启了 USB 调试，就能访问它的整个文件系统，包括 MTP 显示不了的部分。需要在这台 Mac 上安装 Android 平台工具（也就是 adb 命令）。如果你没装任何 Android 工具，开着这一项也不会有任何开销。} windows {只要 Android 手机开启了 USB 调试，就能访问它的整个文件系统，包括 MTP 显示不了的部分。需要在这台电脑上安装 Android 平台工具（也就是 adb 命令）。如果你没装任何 Android 工具，开着这一项也不会有任何开销。} other {只要 Android 手机开启了 USB 调试，就能访问它的整个文件系统，包括 MTP 显示不了的部分。需要在这台电脑上安装 Android 平台工具（也就是 adb 命令）。如果你没装任何 Android 工具，开着这一项也不会有任何开销。}}",
   "@settings.fileOperations.adbEnabled.description": {
-    "sourceHash": "a89c957"
+    "sourceHash": "4c92b52"
   },
   "settings.fileOperations.adbEnabled.keywords": "USB 调试、开发者选项、手机、设备",
   "@settings.fileOperations.adbEnabled.keywords": {
@@ -1404,9 +1456,9 @@
   "@settings.fileOperations.adbBinaryPath.label": {
     "sourceHash": "a67fbbd"
   },
-  "settings.fileOperations.adbBinaryPath.description": "留空则 Cmdr 会按常规方式查找 adb，包括 Android SDK 和 Homebrew 的安装位置。如果你把平台工具放在别处，就在这里指向它。",
+  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {留空则 Cmdr 会按常规方式查找 adb，包括 Android SDK 和 Homebrew 的安装位置。如果你把平台工具放在别处，就在这里指向它。} other {留空则 Cmdr 会按常规方式查找 adb，包括 Android SDK 和你的 PATH。如果你把平台工具放在别处，就在这里指向它。}}",
   "@settings.fileOperations.adbBinaryPath.description": {
-    "sourceHash": "940ff29"
+    "sourceHash": "e8cde17"
   },
   "settings.fileOperations.adbBinaryPath.keywords": "路径、二进制、位置、可执行文件、程序",
   "@settings.fileOperations.adbBinaryPath.keywords": {
@@ -1440,9 +1492,9 @@
   "@settings.fileExplorer.git.showStatusColumn.label": {
     "sourceHash": "0f6a836"
   },
-  "settings.fileExplorer.git.showStatusColumn.description": "在完整模式下添加一列，显示每个文件的 git 状态（已修改、未跟踪等）。",
+  "settings.fileExplorer.git.showStatusColumn.description": "在完整视图中添加一列，显示每个文件的 git 状态（已修改、未跟踪等）。",
   "@settings.fileExplorer.git.showStatusColumn.description": {
-    "sourceHash": "7ff07e4"
+    "sourceHash": "fc74b38"
   },
   "settings.fileExplorer.git.showStatusColumn.keywords": "状态、列、已修改、未跟踪、已忽略、已添加、已删除",
   "@settings.fileExplorer.git.showStatusColumn.keywords": {
@@ -1484,9 +1536,9 @@
   "@settings.viewer.showTextCursor.keywords": {
     "sourceHash": "1214804"
   },
-  "settings.developer.mcpEnabled.label": "启用 MCP 服务器",
+  "settings.developer.mcpEnabled.label": "{platform, select, windows {开启 MCP 服务器} other {启用 MCP 服务器}}",
   "@settings.developer.mcpEnabled.label": {
-    "sourceHash": "32b62ff"
+    "sourceHash": "a2e166c"
   },
   "settings.developer.mcpEnabled.description": "启动一个 Model Context Protocol 服务器，以集成 AI 助手。",
   "@settings.developer.mcpEnabled.description": {
@@ -1564,9 +1616,9 @@
   "@settings.analytics.enabled.label": {
     "sourceHash": "89b309e"
   },
-  "settings.analytics.enabled.description": "请打开这一项，帮助我们在公开测试期间了解哪些功能更重要。\n统计不会关联到你的姓名或邮箱，而是关联到一个随机标识符。\nCmdr 绝不会发送文件名、路径、搜索词或提示词。\n关闭后，Cmdr 不会发送任何统计。",
+  "settings.analytics.enabled.description": "{platform, select, windows {请打开这一项，帮助我们在公开测试期间了解哪些功能更重要。\n统计不会关联到你的姓名或邮箱，而是关联到一个随机标识符。\nCmdr 绝不会发送文件名、路径、搜索词或提示词。\n关闭后，Cmdr 不会发送任何统计。} other {请打开这一项，帮助我们在公开测试期间了解哪些功能更重要。\n统计不会关联到你的姓名或邮箱，而是关联到一个随机标识符。\nCmdr 绝不会发送文件名、路径、搜索词或提示词。\n关闭后，Cmdr 不会发送任何统计。}}",
   "@settings.analytics.enabled.description": {
-    "sourceHash": "f5534ee"
+    "sourceHash": "2527a03"
   },
   "settings.analytics.enabled.keywords": "分析、使用情况、统计、使用统计、隐私、遥测、测试版、公测、跟踪、追踪、退出",
   "@settings.analytics.enabled.keywords": {
@@ -1588,9 +1640,9 @@
   "@settings.updates.crashReports.label": {
     "sourceHash": "2b8f06d"
   },
-  "settings.updates.crashReports.description": "当 Cmdr 意外退出或在后台出现问题时，自动发送一份报告。包含应用版本、macOS 版本，以及代码中出现问题的部分。绝不包含文件名或个人数据。",
+  "settings.updates.crashReports.description": "{platform, select, macos {当 Cmdr 意外退出或在后台出现问题时，自动发送一份报告。包含应用版本、macOS 版本，以及代码中出现问题的部分。绝不包含文件名或个人数据。} windows {当 Cmdr 意外退出或在后台出现问题时，自动发送一份报告。包含应用版本、Windows 版本，以及代码中出现问题的部分。绝不包含文件名或个人数据。} other {当 Cmdr 意外退出或在后台出现问题时，自动发送一份报告。包含应用版本、Linux 发行版及其版本，以及代码中出现问题的部分。绝不包含文件名或个人数据。}}",
   "@settings.updates.crashReports.description": {
-    "sourceHash": "e726766"
+    "sourceHash": "abfdc61"
   },
   "settings.updates.crashReports.keywords": "崩溃、闪退、报告、崩溃报告、隐私、遥测、问题、错误报告",
   "@settings.updates.crashReports.keywords": {
@@ -1680,13 +1732,25 @@
   "@settings.advanced.diskSpaceChangeThreshold.keywords": {
     "sourceHash": "74628c1"
   },
+  "settings.advanced.indexPauseFreeSpacePercent.label": "暂停索引的可用空间阈值（%）",
+  "@settings.advanced.indexPauseFreeSpacePercent.label": {
+    "sourceHash": "c6fe418"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.description": "{platform, select, macos {启动磁盘的可用空间低于这个百分比时，Cmdr 会暂停驱动器索引，以免索引占用你自己的文件所需的空间。可用空间回升到比它高一个百分点后，索引会从中断的地方继续。无论“磁盘空间不足警告”是否打开，这个设置都有效。} windows {系统驱动器的可用空间低于这个百分比时，Cmdr 会暂停驱动器索引，以免索引占用你自己的文件所需的空间。可用空间回升到比它高一个百分点后，索引会从中断的地方继续。无论“磁盘空间不足警告”是否打开，这个设置都有效。} other {系统盘的可用空间低于这个百分比时，Cmdr 会暂停驱动器索引，以免索引占用你自己的文件所需的空间。可用空间回升到比它高一个百分点后，索引会从中断的地方继续。无论“磁盘空间不足警告”是否打开，这个设置都有效。}}",
+  "@settings.advanced.indexPauseFreeSpacePercent.description": {
+    "sourceHash": "bb41d41"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.keywords": "磁盘、空间、已满、剩余、可用、索引、暂停、存储空间、阈值、百分比、不足",
+  "@settings.advanced.indexPauseFreeSpacePercent.keywords": {
+    "sourceHash": "1af2a91"
+  },
   "settings.fileViewer.suppressBinaryWarning.label": "对二进制文件不显示原始查看警告",
   "@settings.fileViewer.suppressBinaryWarning.label": {
     "sourceHash": "8cdaada"
   },
-  "settings.fileViewer.suppressBinaryWarning.description": "F3 会打开 Cmdr 的文件查看器，它显示原始字节（非文本内容按有损的 UTF-8 显示）。当你打开图像、PDF、归档或其他二进制文件时，查看器会显示一条红色横幅，告诉你⇧空格键（快速查看）或 Enter（在关联 App 中打开）很可能才是你想要的。打开这一项（或点按横幅里的“不再显示此警告”），就能永久关掉这条警告。",
-  "@settings.fileViewer.suppressBinaryWarning.description": {
-    "sourceHash": "a93b4cb"
+  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {Cmdr 的文件查看器显示原始字节（非文本内容按有损的 UTF-8 显示）。当你打开图像、PDF、压缩文件或其他二进制文件时，查看器会显示一条红色横幅，告诉你快速查看或者用关联的 App 打开它很可能才是你想要的。打开这一项（或点按横幅里的“不再显示此警告”），就能永久关掉这条警告。} windows {Cmdr 的文件查看器显示原始字节（非文本内容按有损的 UTF-8 显示）。当你打开图像、PDF、压缩文件或其他二进制文件时，查看器会显示一条红色横幅，告诉你用关联的应用打开它很可能才是你想要的。打开这一项（或选择横幅里的“不再显示此警告”），就能永久关掉这条警告。} other {Cmdr 的文件查看器显示原始字节（非文本内容按有损的 UTF-8 显示）。当你打开图像、PDF、压缩文件或其他二进制文件时，查看器会显示一条红色横幅，告诉你用关联的应用打开它很可能才是你想要的。打开这一项（或点按横幅里的“不再显示此警告”），就能永久关掉这条警告。}}",
+  "@settings.fileViewer.suppressBinaryWarning.explanation": {
+    "sourceHash": "9f90a50"
   },
   "settings.fileViewer.suppressBinaryWarning.keywords": "查看器、二进制、图像、图片、原始、警告、横幅、快速查看",
   "@settings.fileViewer.suppressBinaryWarning.keywords": {
@@ -1696,13 +1760,29 @@
   "@settings.fileExplorer.suppressQuickLookHint.label": {
     "sourceHash": "bd9da35"
   },
-  "settings.fileExplorer.suppressQuickLookHint.description": "Cmdr 用空格键切换文件选择，用⇧空格键触发快速查看（Finder 用单独的空格键触发快速查看）。每次你在文件列表中按空格键，Cmdr 都会显示一段简短的提醒，说明这一差别。打开这一项（或点按提示里的“不再显示”），就能永久关掉这条提醒。",
-  "@settings.fileExplorer.suppressQuickLookHint.description": {
-    "sourceHash": "10357b4"
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": "Cmdr 用空格键切换文件选择，用 {combo} 触发快速查看（Finder 用单独的空格键触发快速查看）。每次你在文件列表中按空格键，Cmdr 都会显示一段简短的提醒，说明这一差别。打开这一项（或点按提示里的“不再显示”），就能永久关掉这条提醒。",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": {
+    "sourceHash": "f78b805"
+  },
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": "Cmdr 用空格键切换文件选择，而 Finder 用它触发快速查看。每次你在文件列表中按空格键，Cmdr 都会显示一段简短的提醒，说明这一差别。打开这一项（或点按提示里的“不再显示”），就能永久关掉这条提醒。",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": {
+    "sourceHash": "42f8704"
   },
   "settings.fileExplorer.suppressQuickLookHint.keywords": "快速查看、预览、空格、空格键、提示、提醒",
   "@settings.fileExplorer.suppressQuickLookHint.keywords": {
     "sourceHash": "8f4a843"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.label": "不显示快速筛选输入提示",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.label": {
+    "sourceHash": "874f4ac"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.description": "快速筛选开启时，空格键、- 和 * 这类按键只有在你连续输入时才会输入到筛选里。停顿一下之后，它们会恢复平常的作用，比如空格键会选择文件。第一次出现这种情况时，Cmdr 会解释一次。关闭这一项，就能再看到这个解释。",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.description": {
+    "sourceHash": "497ddd9"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.keywords": "提示、小提示、筛选、过滤、空格、输入、打字、通配符、星号",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.keywords": {
+    "sourceHash": "65ea83e"
   },
   "settings.suggestedOps.suppressApprovalNotice.label": "隐藏“AI 建议”里的批准提示",
   "@settings.suggestedOps.suppressApprovalNotice.label": {
@@ -1718,11 +1798,11 @@
   },
   "settings.fileOperations.showAlreadyGoneToast.label": "要删除的项目已经不在时显示提示",
   "@settings.fileOperations.showAlreadyGoneToast.label": {
-    "sourceHash": "3fd8c41"
+    "sourceHash": "c7626c3"
   },
-  "settings.fileOperations.showAlreadyGoneToast.description": "如果你删除的东西已经被其他 App 移走或删除，Cmdr 会当作已完成，并显示一条简短的提示。关闭这个选项（或在提示里点按“不再显示”），就不会再看到这条提示。",
+  "settings.fileOperations.showAlreadyGoneToast.description": "{platform, select, windows {如果你删除的东西已经被其他 App 移走或删除，Cmdr 会当作已完成，并显示一条简短的提示。关闭这个选项（或在提示里选择“不再显示”），就不会再看到这类提示。} other {如果你删除的东西已经被其他 App 移走或删除，Cmdr 会当作已完成，并显示一条简短的提示。关闭这个选项（或在提示里点按“不再显示”），就不会再看到这类提示。}}",
   "@settings.fileOperations.showAlreadyGoneToast.description": {
-    "sourceHash": "84abd5b"
+    "sourceHash": "72a3ead"
   },
   "settings.fileOperations.showAlreadyGoneToast.keywords": "消失、不见了、找不到、移走、通知、提示、弹出",
   "@settings.fileOperations.showAlreadyGoneToast.keywords": {
@@ -1732,9 +1812,13 @@
   "@settings.fileExplorer.tabs.closedTabHistorySize.label": {
     "sourceHash": "726894f"
   },
-  "settings.fileExplorer.tabs.closedTabHistorySize.description": "为“重新打开关闭的标签页”（⌘⇧T）每个窗格保留多少个最近关闭的标签页。数值越高，可往回重新打开的历史越多；数值越低，越早释放内存。仅适用于在当前会话中关闭的标签页。",
-  "@settings.fileExplorer.tabs.closedTabHistorySize.description": {
-    "sourceHash": "e53df3a"
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": "为“重新打开关闭的标签页”（{combo}）每个窗格保留多少个最近关闭的标签页。数值越高，可往回重新打开的历史越多；数值越低，越早释放内存。仅适用于在当前会话中关闭的标签页。",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": {
+    "sourceHash": "0b55c5e"
+  },
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": "为“重新打开关闭的标签页”每个窗格保留多少个最近关闭的标签页。数值越高，可往回重新打开的历史越多；数值越低，越早释放内存。仅适用于在当前会话中关闭的标签页。",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": {
+    "sourceHash": "9caded4"
   },
   "settings.fileExplorer.tabs.closedTabHistorySize.keywords": "标签页、已关闭、重新打开、恢复、历史、历史记录、撤销、窗格",
   "@settings.fileExplorer.tabs.closedTabHistorySize.keywords": {
@@ -1764,13 +1848,17 @@
   "@settings.advanced.exitFullScreenOnEscape.keywords": {
     "sourceHash": "592c454"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "已显示 Esc 键全屏幕提示",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "不显示按 Esc 键退出全屏幕的提示",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.label": {
-    "sourceHash": "583b08f"
+    "sourceHash": "e22e870"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "内部：记录那条关于按 Esc 键退出全屏幕的一次性提示是否已显示。对界面隐藏。",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "第一次按 Esc 键让 Cmdr 退出全屏幕时，Cmdr 会告诉你，并给出关闭这项行为的开关。关闭这一项，就能再看一次这个提示。",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.description": {
-    "sourceHash": "76ba76c"
+    "sourceHash": "be9de24"
+  },
+  "settings.advanced.exitFullScreenOnEscapeHintShown.keywords": "全屏幕、全屏、退出、最大化、提示、通知",
+  "@settings.advanced.exitFullScreenOnEscapeHintShown.keywords": {
+    "sourceHash": "b1c163a"
   },
   "settings.fileExplorer.typeToJump.resetDelay.label": "输入跳转重置延迟",
   "@settings.fileExplorer.typeToJump.resetDelay.label": {
@@ -1780,6 +1868,18 @@
   "@settings.fileExplorer.typeToJump.resetDelay.description": {
     "sourceHash": "ff59a6a"
   },
+  "settings.fileExplorer.quickFilter.typingWindow.label": "快速筛选输入间隔",
+  "@settings.fileExplorer.quickFilter.typingWindow.label": {
+    "sourceHash": "b370484"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.description": "按上一个键之后多长时间内，空格键、-、* 和其他带操作的按键仍会输入到快速筛选里，单位为毫秒。停顿更久之后，它们会恢复平常的作用，比如空格键会选择文件。移动光标会立即结束输入。",
+  "@settings.fileExplorer.quickFilter.typingWindow.description": {
+    "sourceHash": "60af485"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.keywords": "筛选、过滤、输入、打字、停顿、延迟、超时、空格、通配符、毫秒",
+  "@settings.fileExplorer.quickFilter.typingWindow.keywords": {
+    "sourceHash": "b02c87b"
+  },
   "settings.fileExplorer.typeToJump.resetDelay.keywords": "输入、跳转、重置、延迟、模糊、搜索、导航、按键、击键、缓冲",
   "@settings.fileExplorer.typeToJump.resetDelay.keywords": {
     "sourceHash": "179755f"
@@ -1788,9 +1888,9 @@
   "@settings.fileExplorer.typeToJump.mode.label": {
     "sourceHash": "4ee8ef5"
   },
-  "settings.fileExplorer.typeToJump.mode.description": "“跳转”会把光标移到最佳匹配项上。“筛选”只显示名称中包含你所输入内容的文件和文件夹，类似 Total Commander 的快速筛选。按 Delete（⌫）键可修改，按 Esc 键可清除。",
+  "settings.fileExplorer.typeToJump.mode.description": "{platform, select, macos {“跳转”会把光标移到最佳匹配项上。“筛选”只显示名称中包含你所输入内容的文件和文件夹，类似 Total Commander 的快速筛选。按 Delete（⌫）键可修改，按 Esc 键可清除。} other {“跳转”会把光标移到最佳匹配项上。“筛选”只显示名称中包含你所输入内容的文件和文件夹，类似 Total Commander 的快速筛选。按 Backspace 键可修改，按 Esc 键可清除。}}",
   "@settings.fileExplorer.typeToJump.mode.description": {
-    "sourceHash": "e142e97"
+    "sourceHash": "2d19407"
   },
   "settings.fileExplorer.typeToJump.mode.opt.jump": "跳转",
   "@settings.fileExplorer.typeToJump.mode.opt.jump": {
@@ -1880,9 +1980,9 @@
   "@settings.advanced.logLlmCalls.label": {
     "sourceHash": "f865b3e"
   },
-  "settings.advanced.logLlmCalls.description": "为方便调试，把每次 AI 请求和响应保存到本地文件夹（llm-logs）中。这些文件保留在你的 Mac 上，其中包含 Cmdr 发送给你的提供方的文件名和路径。",
+  "settings.advanced.logLlmCalls.description": "{platform, select, macos {为方便调试，把每次 AI 请求和响应保存到本地文件夹（llm-logs）中。这些文件保留在你的 Mac 上，其中包含 Cmdr 发送给你的提供方的文件名和路径。} windows {为方便调试，把每次 AI 请求和响应保存到本地文件夹（llm-logs）中。这些文件保留在你的电脑上，其中包含 Cmdr 发送给你的提供方的文件名和路径。} other {为方便调试，把每次 AI 请求和响应保存到本地文件夹（llm-logs）中。这些文件保留在你的电脑上，其中包含 Cmdr 发送给你的提供方的文件名和路径。}}",
   "@settings.advanced.logLlmCalls.description": {
-    "sourceHash": "86b3d34"
+    "sourceHash": "0f9361b"
   },
   "settings.advanced.logLlmCalls.keywords": "人工智能、日志、调试、请求、响应、回复、提示词、模型",
   "@settings.advanced.logLlmCalls.keywords": {
@@ -1892,9 +1992,9 @@
   "@settings.advanced.serviceResolveTimeout.label": {
     "sourceHash": "a4b4e3e"
   },
-  "settings.advanced.serviceResolveTimeout.description": "通过 Bonjour 解析网络服务的超时。",
+  "settings.advanced.serviceResolveTimeout.description": "{platform, select, macos {通过 Bonjour 解析网络服务的超时。} other {解析在本地网络上发现的网络服务（mDNS）的超时。}}",
   "@settings.advanced.serviceResolveTimeout.description": {
-    "sourceHash": "5cf231d"
+    "sourceHash": "cb44fa3"
   },
   "settings.advanced.serviceResolveTimeout.keywords": "解析、超时、服务、服务发现、网络发现、发现、查找、局域网、本地网络、等待",
   "@settings.advanced.serviceResolveTimeout.keywords": {
@@ -2076,9 +2176,33 @@
   "@settings.navigationAndFileOps.card.showInFinder": {
     "sourceHash": "c2a9c77"
   },
+  "settings.finderExtension.card": "在 Cmdr 中打开",
+  "@settings.finderExtension.card": {
+    "sourceHash": "49b51d0"
+  },
+  "settings.finderExtension.label": "显示在 Finder 右键菜单顶部",
+  "@settings.finderExtension.label": {
+    "sourceHash": "02e8895"
+  },
+  "settings.finderExtension.description": "“在 Cmdr 中打开”始终在菜单的“服务”部分。这个开关会在你的启动磁盘上把它移到顶层。它会添加一个小进程，和 Finder 一起运行。",
+  "@settings.finderExtension.description": {
+    "sourceHash": "66672fe"
+  },
+  "settings.finderExtension.notInApplications": "把 Cmdr 移到你的“应用程序”文件夹，才能开启这一项。",
+  "@settings.finderExtension.notInApplications": {
+    "sourceHash": "de8d7fd"
+  },
+  "settings.finderExtension.notProductionBuild": "只有正式发布的 Cmdr 版本才能开启这一项。开发版和测试版不带 Finder 扩展。",
+  "@settings.finderExtension.notProductionBuild": {
+    "sourceHash": "d991773"
+  },
   "settings.revealHandler.label": "让其他 App 在 Cmdr 中显示文件",
   "@settings.revealHandler.label": {
     "sourceHash": "8c39a2f"
+  },
+  "settings.behavior.finderExtension.keywords": "右键菜单、右键、快捷菜单、上下文菜单、Finder 扩展",
+  "@settings.behavior.finderExtension.keywords": {
+    "sourceHash": "29d5b1a"
   },
   "settings.behavior.revealHandler.keywords": "默认文件管理器、文件管理器、显示位置、所在位置、打开所在文件夹、浏览器、下载",
   "@settings.behavior.revealHandler.keywords": {
@@ -2136,13 +2260,21 @@
   "@settings.behavior.textEditorApp.keywords": {
     "sourceHash": "2e247fe"
   },
-  "settings.behavior.textEditorHintSeen.label": "已显示文本编辑器提示",
+  "settings.behavior.textEditorHintSeen.label": "不显示文本编辑器提示",
   "@settings.behavior.textEditorHintSeen.label": {
-    "sourceHash": "4d2a7fc"
+    "sourceHash": "28c8305"
   },
-  "settings.behavior.textEditorHintSeen.description": "是否已显示过关于选择文本编辑器的一次性提示。",
-  "@settings.behavior.textEditorHintSeen.description": {
-    "sourceHash": "65440fb"
+  "settings.behavior.textEditorHintSeen.descriptionWithKey": "第一次用 {combo} 在默认编辑器中打开文件、而你还安装了别的编辑器时，Cmdr 会提一句你可以换一个。关闭这一项，就能再看一次这个提示。",
+  "@settings.behavior.textEditorHintSeen.descriptionWithKey": {
+    "sourceHash": "2edc690"
+  },
+  "settings.behavior.textEditorHintSeen.descriptionWithoutKey": "Cmdr 第一次在默认编辑器中打开文件、而你还安装了别的编辑器时，会提一句你可以换一个。关闭这一项，就能再看一次这个提示。",
+  "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
+    "sourceHash": "4aceea3"
+  },
+  "settings.behavior.textEditorHintSeen.keywords": "编辑、编辑器、文本、应用、提示",
+  "@settings.behavior.textEditorHintSeen.keywords": {
+    "sourceHash": "4b1acc2"
   },
   "settings.behavior.openTerminalHereApp.label": "“在此处打开终端”使用",
   "@settings.behavior.openTerminalHereApp.label": {
@@ -2168,21 +2300,29 @@
   "@settings.behavior.openTerminalHereApp.keywords": {
     "sourceHash": "4e548b8"
   },
-  "settings.fileExplorer.git.portalIntroSeen.label": "已显示 Git 文件夹说明",
+  "settings.fileExplorer.git.portalIntroSeen.label": "不显示 git 文件夹介绍",
   "@settings.fileExplorer.git.portalIntroSeen.label": {
-    "sourceHash": "8c1ae20"
+    "sourceHash": "c04ec04"
   },
-  "settings.fileExplorer.git.portalIntroSeen.description": "是否已显示过关于浏览 .git 文件夹的一次性说明。",
+  "settings.fileExplorer.git.portalIntroSeen.description": "窗格第一次打开 git 仓库的顶层文件夹时，Cmdr 会介绍 .git 文件夹，你可以在里面像普通文件夹一样浏览分支、标签和历史提交。关闭这一项，就能再看一次这个介绍。",
   "@settings.fileExplorer.git.portalIntroSeen.description": {
-    "sourceHash": "623d981"
+    "sourceHash": "cae21f7"
   },
-  "settings.behavior.openTerminalHereToastSeen.label": "已显示“在此处打开终端”提示",
+  "settings.fileExplorer.git.portalIntroSeen.keywords": "仓库、代码库、分支、提交、标签、介绍、提示",
+  "@settings.fileExplorer.git.portalIntroSeen.keywords": {
+    "sourceHash": "e50231b"
+  },
+  "settings.behavior.openTerminalHereToastSeen.label": "不显示“在此处打开终端”提示",
   "@settings.behavior.openTerminalHereToastSeen.label": {
-    "sourceHash": "22f31aa"
+    "sourceHash": "cd14dce"
   },
-  "settings.behavior.openTerminalHereToastSeen.description": "是否已显示过关于选择终端 App 的一次性提示。",
+  "settings.behavior.openTerminalHereToastSeen.description": "你第一次在终端中打开文件夹时，Cmdr 会告诉你用了哪个 App，以及在哪里换一个。关闭这一项，就能再看一次这个提示。",
   "@settings.behavior.openTerminalHereToastSeen.description": {
-    "sourceHash": "f976886"
+    "sourceHash": "5f1d5d8"
+  },
+  "settings.behavior.openTerminalHereToastSeen.keywords": "终端、命令行、控制台、shell、应用、提示",
+  "@settings.behavior.openTerminalHereToastSeen.keywords": {
+    "sourceHash": "a7e75dc"
   },
   "settings.section.archives": "压缩文件",
   "@settings.section.archives": {
@@ -2200,21 +2340,29 @@
   "@settings.behavior.doubleClickPaneNavigatesToParent.keywords": {
     "sourceHash": "091f9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "双击前往上层文件夹提示已显示",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "不显示双击前往上层文件夹的提示",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.label": {
-    "sourceHash": "e830535"
+    "sourceHash": "0e1e9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "是否已显示一次性的双击前往上层文件夹提示。",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "你第一次双击窗格里的空白处时，Cmdr 会前往上层文件夹，并告诉你原因。关闭这一项，就能再看一次这个提示。",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.description": {
-    "sourceHash": "56238d4"
+    "sourceHash": "936672b"
   },
-  "settings.behavior.serversPinHintSeen.label": "已显示“从宗卷选择器中取消固定”提示",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.keywords": "双击、上层文件夹、上一级、向上、背景、空白处、提示",
+  "@settings.behavior.doubleClickOnPaneNotificationSeen.keywords": {
+    "sourceHash": "98e1c97"
+  },
+  "settings.behavior.serversPinHintSeen.label": "不显示“网络”分组变长的提示",
   "@settings.behavior.serversPinHintSeen.label": {
-    "sourceHash": "8513a3c"
+    "sourceHash": "040f89e"
   },
-  "settings.behavior.serversPinHintSeen.description": "是否已显示过关于取消固定服务器的一次性提示。",
+  "settings.behavior.serversPinHintSeen.description": "宗卷选择器里固定了 5 台或更多服务器时，Cmdr 会显示一条提示，告诉你怎样取消固定一些服务器，让“网络”分组保持简短。关闭这一项，就能再看一次这个提示。",
   "@settings.behavior.serversPinHintSeen.description": {
-    "sourceHash": "fc0722f"
+    "sourceHash": "5527df2"
+  },
+  "settings.behavior.serversPinHintSeen.keywords": "服务器、固定、取消固定、网络、宗卷选择器、列表、提示",
+  "@settings.behavior.serversPinHintSeen.keywords": {
+    "sourceHash": "64da081"
   },
   "settings.behavior.switcherFavoritesExpanded.label": "宗卷选择器中的个人收藏已展开",
   "@settings.behavior.switcherFavoritesExpanded.label": {
@@ -2232,6 +2380,14 @@
   "@settings.behavior.dockPinNudgeOfferedAt.description": {
     "sourceHash": "fa3d324"
   },
+  "settings.behavior.finderExtensionNudgeOfferedAt.label": "Finder 菜单项邀请发出时间",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.label": {
+    "sourceHash": "204988e"
+  },
+  "settings.behavior.finderExtensionNudgeOfferedAt.description": "将“在 Cmdr 中打开”添加到 Finder 右键菜单的一次性邀请是什么时候发出的。",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
+    "sourceHash": "18bb28e"
+  },
   "settings.behavior.revealNudgeOfferedAt.label": "“在 Finder 中显示”邀请发出时间",
   "@settings.behavior.revealNudgeOfferedAt.label": {
     "sourceHash": "aaae0a8"
@@ -2240,21 +2396,29 @@
   "@settings.behavior.revealNudgeOfferedAt.description": {
     "sourceHash": "b6a8933"
   },
-  "settings.behavior.revealActivationNoticeSeen.label": "已显示首次接手提示",
+  "settings.behavior.revealActivationNoticeSeen.label": "不显示“在 Finder 中显示”提示",
   "@settings.behavior.revealActivationNoticeSeen.label": {
-    "sourceHash": "a62b8f1"
+    "sourceHash": "d234df3"
   },
-  "settings.behavior.revealActivationNoticeSeen.description": "是否已经显示过关于首次在 Cmdr 中打开“在 Finder 中显示”的提示。",
+  "settings.behavior.revealActivationNoticeSeen.description": "Cmdr 设置成接手“在 Finder 中显示”时，第一次转到这里的请求会附带一条留言，告诉你为什么打开的是窗格，而不是 Finder。关闭这一项，就能再看一次这条留言。",
   "@settings.behavior.revealActivationNoticeSeen.description": {
-    "sourceHash": "009056a"
+    "sourceHash": "b9438eb"
   },
-  "settings.behavior.adbHintDismissed.label": "已关闭 USB 调试提示",
+  "settings.behavior.revealActivationNoticeSeen.keywords": "显示、打开、文件夹、位置、提示、通知、接手",
+  "@settings.behavior.revealActivationNoticeSeen.keywords": {
+    "sourceHash": "1e3e612"
+  },
+  "settings.behavior.adbHintDismissed.label": "不显示 USB 调试提示",
   "@settings.behavior.adbHintDismissed.label": {
-    "sourceHash": "ba3d7fc"
+    "sourceHash": "46ee148"
   },
-  "settings.behavior.adbHintDismissed.description": "是否已关闭那条建议开启 USB 调试的一次性提示。",
+  "settings.behavior.adbHintDismissed.description": "没开启 USB 调试的手机连接后，它的窗格顶部会显示一行提示，建议你开启 USB 调试，这样 Cmdr 就能访问整部手机。用这行提示上的 × 关闭它，会开启这一项。关闭这一项，就能再看到这行提示。",
   "@settings.behavior.adbHintDismissed.description": {
-    "sourceHash": "37afcbc"
+    "sourceHash": "fd177b6"
+  },
+  "settings.behavior.adbHintDismissed.keywords": "手机、移动设备、调试、开发者、开发者选项、提示",
+  "@settings.behavior.adbHintDismissed.keywords": {
+    "sourceHash": "c520d8c"
   },
   "settings.section.notifications": "通知",
   "@settings.section.notifications": {
@@ -2307,9 +2471,9 @@
   "@settings.askCmdr.enabled.keywords": {
     "sourceHash": "3ca6b54"
   },
-  "settings.askCmdr.cloudOffHint": "Ask Cmdr 使用你的云端 AI 服务。在 AI 设置中允许使用云端 AI，即可开始聊天。",
+  "settings.askCmdr.cloudOffHint": "Ask Cmdr 使用你的云端 AI 服务。在 AI 设置中开启“允许使用云端 AI”，即可开始聊天。",
   "@settings.askCmdr.cloudOffHint": {
-    "sourceHash": "1d3ec5d"
+    "sourceHash": "ab62e7d"
   },
   "settings.askCmdr.openAiSettings": "打开 AI 设置",
   "@settings.askCmdr.openAiSettings": {
@@ -2600,9 +2764,9 @@
   "@settings.summary.search": {
     "sourceHash": "0e1d70f"
   },
-  "settings.summary.smbNetworkShares": "启用网络、直接 SMB 连接、共享缓存和超时。",
+  "settings.summary.smbNetworkShares": "{platform, select, windows {开启网络、直接 SMB 连接、共享缓存和超时。} other {启用网络、直接 SMB 连接、共享缓存和超时。}}",
   "@settings.summary.smbNetworkShares": {
-    "sourceHash": "10604ac"
+    "sourceHash": "47e037d"
   },
   "settings.summary.servers": "你信任过的 SSH 主机密钥。",
   "@settings.summary.servers": {
@@ -2716,6 +2880,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.smbEncryption": "SMB 加密",
+  "@settings.managed.summary.smbEncryption": {
+    "sourceHash": "059bf46"
+  },
+  "settings.managed.summary.smbEncryptionRequired": "始终要求",
+  "@settings.managed.summary.smbEncryptionRequired": {
+    "sourceHash": "8bac3f7"
+  },
   "settings.managed.summary.updates": "更新",
   "@settings.managed.summary.updates": {
     "sourceHash": "22e2bad"
@@ -2769,22 +2941,18 @@
   "@settings.sidebar.matchCount": {
     "sourceHash": "fb95dc1"
   },
-  "settings.appearance.themeColorSwatchAria": "打开“系统设置”以更改系统主题色",
+  "settings.appearance.themeColorSwatchAria": "{platform, select, macos {打开“系统设置”以更改系统主题色} windows {打开“Windows 设置”以更改系统主题色} other {打开你的系统设置以更改系统主题色}}",
   "@settings.appearance.themeColorSwatchAria": {
-    "sourceHash": "4cad022"
+    "sourceHash": "b76cab4"
   },
-  "settings.appearance.appColorHintPrefix": "要更改系统主题色，请前往",
+  "settings.appearance.appColorHintPrefix": "{platform, select, macos {要更改系统主题色，请前往} other {要更改系统主题色，请前往}}",
   "@settings.appearance.appColorHintPrefix": {
-    "sourceHash": "748470a"
+    "sourceHash": "f06932f"
   },
-  "settings.appearance.appColorHintLinkMac": "{systemSettings} > {appearance}",
-  "@settings.appearance.appColorHintLinkMac": {
-    "sourceHash": "5c94206",
-    "sameAsSourceJustification": "\"{systemSettings} > {appearance}\": a System Settings navigation path built from two OS-localized macOS-label tokens joined by \" > \". The tokens are injected at runtime (never hand-translated) and the \"> \" arrow is kept; no translatable text remains."
-  },
-  "settings.appearance.appColorHintLinkOther": "你的系统外观设置",
-  "@settings.appearance.appColorHintLinkOther": {
-    "sourceHash": "0aad057"
+  "settings.appearance.appColorHintLink": "{platform, select, macos {{systemSettings} > {appearance}} windows {设置 > 个性化 > 颜色} other {你的系统外观设置}}",
+  "@settings.appearance.appColorHintLink": {
+    "sourceHash": "551a3a4",
+    "sameAsSourceJustification": "The macos branch is only the two OS-localized placeholders joined by the path arrow, so it has no text to translate."
   },
   "settings.appearance.datePreviewLabel": "预览：",
   "@settings.appearance.datePreviewLabel": {
@@ -2810,25 +2978,25 @@
   "@settings.appearance.formatHelpYear": {
     "sourceHash": "467ff57"
   },
-  "settings.appearance.formatHelpMonth": "2 位月份（01-12）",
+  "settings.appearance.formatHelpMonth": "2 位月份（01–12）",
   "@settings.appearance.formatHelpMonth": {
-    "sourceHash": "b11b1a6"
+    "sourceHash": "af28e63"
   },
-  "settings.appearance.formatHelpDay": "2 位日期（01-31）",
+  "settings.appearance.formatHelpDay": "2 位日期（01–31）",
   "@settings.appearance.formatHelpDay": {
-    "sourceHash": "cb5c2d8"
+    "sourceHash": "a8934b5"
   },
-  "settings.appearance.formatHelpHour": "2 位小时（00-23）",
+  "settings.appearance.formatHelpHour": "2 位小时（00–23）",
   "@settings.appearance.formatHelpHour": {
-    "sourceHash": "01feb4d"
+    "sourceHash": "80741e8"
   },
-  "settings.appearance.formatHelpMinute": "2 位分钟（00-59）",
+  "settings.appearance.formatHelpMinute": "2 位分钟（00–59）",
   "@settings.appearance.formatHelpMinute": {
-    "sourceHash": "6dffd33"
+    "sourceHash": "3c1e170"
   },
-  "settings.appearance.formatHelpSecond": "2 位秒（00-59）",
+  "settings.appearance.formatHelpSecond": "2 位秒（00–59）",
   "@settings.appearance.formatHelpSecond": {
-    "sourceHash": "982834c"
+    "sourceHash": "b48a952"
   },
   "settings.appearance.tintGroupDescription": "为窗格添加一层淡淡的背景着色，让你一眼就能区分宗卷类型。",
   "@settings.appearance.tintGroupDescription": {
@@ -3019,25 +3187,25 @@
   "@settings.securityLog.enabled.label": {
     "sourceHash": "9f5e32e"
   },
-  "settings.securityLog.enabled.description": "在这台 Mac 上保留一个小文件，记下与安全相关的更改和拒绝，比如对云端 AI 的同意、安装的更新，或被 MCP 服务器拒绝的 App。这个文件不含文件名、文件内容或密码，也绝不会离开你的 Mac。",
+  "settings.securityLog.enabled.description": "{platform, select, macos {在这台 Mac 上保留一个小文件，记下与安全相关的更改和拒绝，比如对云端 AI 的同意、安装的更新，或被 MCP 服务器拒绝的 App。这个文件不含文件名、文件内容或密码，也绝不会离开你的 Mac。} windows {在这台电脑上保留一个小文件，记下与安全相关的更改和拒绝，比如对云端 AI 的同意、安装的更新，或被 MCP 服务器拒绝的 App。这个文件不含文件名、文件内容或密码，也绝不会离开你的电脑。} other {在这台电脑上保留一个小文件，记下与安全相关的更改和拒绝，比如对云端 AI 的同意、安装的更新，或被 MCP 服务器拒绝的 App。这个文件不含文件名、文件内容或密码，也绝不会离开你的电脑。}}",
   "@settings.securityLog.enabled.description": {
-    "sourceHash": "11361eb"
+    "sourceHash": "c0d2160"
   },
   "settings.securityLog.enabled.keywords": "安全、日志、审计、记录、事件、访问、隐私",
   "@settings.securityLog.enabled.keywords": {
     "sourceHash": "6f113c0"
   },
-  "settings.securityLog.showInFinder": "在 Finder 中显示",
+  "settings.securityLog.showInFinder": "{platform, select, macos {在 Finder 中显示} windows {在文件资源管理器中显示} other {在文件管理器中显示}}",
   "@settings.securityLog.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "settings.updates.showSecurityLog.keywords": "安全、日志、审计、事件、文件、打开、显示、文件夹、位置",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
   },
-  "settings.fileSystemWatching.globalShortcutHint": "在“键盘快捷键 → 前往最新下载（全局）”下更改这个快捷键。",
+  "settings.fileSystemWatching.globalShortcutHint": "在“键盘快捷键 → 前往最新下载”下更改这个快捷键。",
   "@settings.fileSystemWatching.globalShortcutHint": {
-    "sourceHash": "1af3da4"
+    "sourceHash": "0020750"
   },
   "settings.network.localNetworkAccessLabel": "{localNetwork}访问权限",
   "@settings.network.localNetworkAccessLabel": {
@@ -3093,9 +3261,9 @@
   "@settings.updates.emailSignupError": {
     "sourceHash": "14adb30"
   },
-  "settings.updates.emailPrivacyNote": "仅存储在你的 Mac 上。我们绝不会把它和你的使用统计一起发送，因此这些统计无法被关联到你本人。它只用于联系你，以及在你发送报告时可选地附上。要停止接收邮件，请使用我们任意一封邮件中的退订链接。",
+  "settings.updates.emailPrivacyNote": "{platform, select, macos {仅存储在你的 Mac 上。我们绝不会把它和你的使用统计一起发送，因此这些统计无法被关联到你本人。它只用于联系你，以及在你发送报告时可选地附上。要停止接收邮件，请使用我们任意一封邮件中的退订链接。} windows {仅存储在你的电脑上。我们绝不会把它和你的使用统计一起发送，因此这些统计无法被关联到你本人。它只用于联系你，以及在你发送报告时可选地附上。要停止接收邮件，请使用我们任意一封邮件中的退订链接。} other {仅存储在你的电脑上。我们绝不会把它和你的使用统计一起发送，因此这些统计无法被关联到你本人。它只用于联系你，以及在你发送报告时可选地附上。要停止接收邮件，请使用我们任意一封邮件中的退订链接。}}",
   "@settings.updates.emailPrivacyNote": {
-    "sourceHash": "cf92795"
+    "sourceHash": "d8146b0"
   },
   "settings.logging.openLogFile": "打开日志文件",
   "@settings.logging.openLogFile": {
@@ -3261,13 +3429,13 @@
   "@settings.network.trustedCertificates.keywords": {
     "sourceHash": "554a965"
   },
-  "settings.servers.trustedCertificates.description": "macOS 不信任某台服务器的证书时，Cmdr 会先问过你再替你信任它，并把你的答复记在这里。家用服务器常常会自己生成证书。",
+  "settings.servers.trustedCertificates.description": "{platform, select, macos {macOS 不信任某台服务器的证书时，Cmdr 会先问过你再替你信任它，并把你的答复记在这里。家用服务器常常会自己生成证书。} windows {Windows 不信任某台服务器的证书时，Cmdr 会先问过你再替你信任它，并把你的答复记在这里。家用服务器常常会自己生成证书。} other {你的系统不信任某台服务器的证书时，Cmdr 会先问过你再替你信任它，并把你的答复记在这里。家用服务器常常会自己生成证书。}}",
   "@settings.servers.trustedCertificates.description": {
-    "sourceHash": "0b00c1e"
+    "sourceHash": "9eb44db"
   },
-  "settings.servers.trustedCertificates.empty": "还没有信任过任何证书。连接 macOS 不信任的 WebDAV 服务器时，Cmdr 会给你看它的证书指纹并询问你。",
+  "settings.servers.trustedCertificates.empty": "{platform, select, macos {还没有信任过任何证书。连接 macOS 不信任的 WebDAV 服务器时，Cmdr 会给你看它的证书指纹并询问你。} windows {还没有信任过任何证书。连接 Windows 不信任的 WebDAV 服务器时，Cmdr 会给你看它的证书指纹并询问你。} other {还没有信任过任何证书。连接你的系统不信任的 WebDAV 服务器时，Cmdr 会给你看它的证书指纹并询问你。}}",
   "@settings.servers.trustedCertificates.empty": {
-    "sourceHash": "a3c2089"
+    "sourceHash": "da34116"
   },
   "settings.servers.trustedCertificates.confirmTitle": "要忘记这个证书吗？",
   "@settings.servers.trustedCertificates.confirmTitle": {
@@ -3345,21 +3513,25 @@
   "@settings.adb.pickerTitle": {
     "sourceHash": "d6fc142"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.label": "已显示快速筛选说明",
+  "settings.fileExplorer.quickFilterIntroSeen.label": "不显示快速筛选说明",
   "@settings.fileExplorer.quickFilterIntroSeen.label": {
-    "sourceHash": "5d124bb"
+    "sourceHash": "0f3c44b"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.description": "是否已经显示过解释首次快速筛选的提示。",
+  "settings.fileExplorer.quickFilterIntroSeen.description": "你的输入第一次筛选窗格时，Cmdr 会解释发生了什么，并告诉你按 Esc 键就能让所有文件重新出现。关闭这一项，就能再看一次这个说明。",
   "@settings.fileExplorer.quickFilterIntroSeen.description": {
-    "sourceHash": "855c661"
+    "sourceHash": "cf08219"
   },
-  "settings.dataWipe.card": "你在这台 Mac 上的数据",
+  "settings.fileExplorer.quickFilterIntroSeen.keywords": "筛选、过滤、输入、打字、说明、介绍、提示",
+  "@settings.fileExplorer.quickFilterIntroSeen.keywords": {
+    "sourceHash": "c02e93d"
+  },
+  "settings.dataWipe.card": "{platform, select, macos {你在这台 Mac 上的数据} windows {你在这台电脑上的数据} other {你在这台电脑上的数据}}",
   "@settings.dataWipe.card": {
-    "sourceHash": "e4b3cee"
+    "sourceHash": "3d21fb8"
   },
-  "settings.dataWipe.description": "删除 Cmdr 在这台 Mac 上存放的所有内容：设置、保存的密码、历史记录、索引和下载的模型。之后 Cmdr 会退出。",
+  "settings.dataWipe.description": "{platform, select, macos {删除 Cmdr 在这台 Mac 上存放的所有内容：设置、保存的密码、历史记录、索引和下载的模型。之后 Cmdr 会退出。} windows {删除 Cmdr 在这台电脑上存放的所有内容：设置、保存的密码、历史记录、索引和下载的模型。之后 Cmdr 会关闭。} other {删除 Cmdr 在这台电脑上存放的所有内容：设置、保存的密码、历史记录、索引和下载的模型。之后 Cmdr 会退出。}}",
   "@settings.dataWipe.description": {
-    "sourceHash": "f1012f4"
+    "sourceHash": "7dc0c1c"
   },
   "settings.dataWipe.button": "删除所有 Cmdr 数据",
   "@settings.dataWipe.button": {
@@ -3369,17 +3541,17 @@
   "@settings.updates.deleteAllData.keywords": {
     "sourceHash": "0ffb0f6"
   },
-  "settings.dataWipe.title": "删除这台 Mac 上的所有 Cmdr 数据？",
+  "settings.dataWipe.title": "{platform, select, macos {删除这台 Mac 上的所有 Cmdr 数据？} windows {删除这台电脑上的所有 Cmdr 数据？} other {删除这台电脑上的所有 Cmdr 数据？}}",
   "@settings.dataWipe.title": {
-    "sourceHash": "35db003"
+    "sourceHash": "63322b8"
   },
-  "settings.dataWipe.intro": "Cmdr 会删除它在这台 Mac 上存放的所有内容，然后退出。这项操作无法撤销。",
+  "settings.dataWipe.intro": "{platform, select, macos {Cmdr 会删除它在这台 Mac 上存放的所有内容，然后退出。这项操作无法撤销。} windows {Cmdr 会删除它在这台电脑上存放的所有内容，然后关闭。这项操作无法撤销。} other {Cmdr 会删除它在这台电脑上存放的所有内容，然后退出。这项操作无法撤销。}}",
   "@settings.dataWipe.intro": {
-    "sourceHash": "61ed875"
+    "sourceHash": "75dd0c6"
   },
-  "settings.dataWipe.introWithSize": "Cmdr 会删除它在这台 Mac 上存放的所有内容（{sizeText}），然后退出。这项操作无法撤销。",
+  "settings.dataWipe.introWithSize": "{platform, select, macos {Cmdr 会删除它在这台 Mac 上存放的所有内容（{sizeText}），然后退出。这项操作无法撤销。} windows {Cmdr 会删除它在这台电脑上存放的所有内容（{sizeText}），然后关闭。这项操作无法撤销。} other {Cmdr 会删除它在这台电脑上存放的所有内容（{sizeText}），然后退出。这项操作无法撤销。}}",
   "@settings.dataWipe.introWithSize": {
-    "sourceHash": "e5262e8"
+    "sourceHash": "8dacc9c"
   },
   "settings.dataWipe.goesHeading": "会删除的内容",
   "@settings.dataWipe.goesHeading": {
@@ -3397,13 +3569,13 @@
   "@settings.dataWipe.goes.apiKeys": {
     "sourceHash": "146397c"
   },
-  "settings.dataWipe.goes.license": "这台 Mac 上的许可证。要重新激活，请输入购买邮件中的许可证密钥。",
+  "settings.dataWipe.goes.license": "{platform, select, macos {这台 Mac 上的许可证。要重新激活，请输入购买邮件中的许可证密钥。} windows {这台电脑上的许可证。要重新激活，请输入购买邮件中的许可证密钥。} other {这台电脑上的许可证。要重新激活，请输入购买邮件中的许可证密钥。}}",
   "@settings.dataWipe.goes.license": {
-    "sourceHash": "90b5b06"
+    "sourceHash": "12597d5"
   },
-  "settings.dataWipe.goes.licenseIfAny": "这台 Mac 上的许可证，如果你激活过的话。要重新激活，请输入购买邮件中的许可证密钥。",
+  "settings.dataWipe.goes.licenseIfAny": "{platform, select, macos {这台 Mac 上的许可证，如果你激活过的话。要重新激活，请输入购买邮件中的许可证密钥。} windows {这台电脑上的许可证，如果你激活过的话。要重新激活，请输入购买邮件中的许可证密钥。} other {这台电脑上的许可证，如果你激活过的话。要重新激活，请输入购买邮件中的许可证密钥。}}",
   "@settings.dataWipe.goes.licenseIfAny": {
-    "sourceHash": "db7f6f2"
+    "sourceHash": "93cc028"
   },
   "settings.dataWipe.goes.askCmdr": "Ask Cmdr 聊天记录，以及 Cmdr 记住的关于你的内容",
   "@settings.dataWipe.goes.askCmdr": {
@@ -3445,9 +3617,9 @@
   "@settings.dataWipe.cancel": {
     "sourceHash": "19766ed"
   },
-  "settings.dataWipe.confirm": "全部删除并退出",
+  "settings.dataWipe.confirm": "{platform, select, windows {全部删除并退出} other {全部删除并退出}}",
   "@settings.dataWipe.confirm": {
-    "sourceHash": "5efdab7"
+    "sourceHash": "8b73f1a"
   },
   "settings.dataWipe.deleting": "正在删除…",
   "@settings.dataWipe.deleting": {
@@ -3469,9 +3641,9 @@
   "@settings.dataWipe.doneTitle": {
     "sourceHash": "18aa13d"
   },
-  "settings.dataWipe.doneMessage": "Cmdr 在这台 Mac 上存放的所有内容都已删除。要把 App 也删掉，请在 Cmdr 退出后把它移到废纸篓。",
+  "settings.dataWipe.doneMessage": "{platform, select, macos {Cmdr 在这台 Mac 上存放的所有内容都已删除。要把 App 也删掉，请在 Cmdr 退出后把它移到废纸篓。} windows {Cmdr 在这台电脑上存放的所有内容都已删除。要把 App 也删掉，请在 Cmdr 关闭后，到“设置 > 应用”中卸载它。} other {Cmdr 在这台电脑上存放的所有内容都已删除。要把 App 也删掉，请在 Cmdr 退出后，按你安装它的方式卸载它。}}",
   "@settings.dataWipe.doneMessage": {
-    "sourceHash": "a0d09dc"
+    "sourceHash": "a18fa9f"
   },
   "settings.dataWipe.partialTitle": "Cmdr 已删除它的大部分数据",
   "@settings.dataWipe.partialTitle": {
@@ -3481,17 +3653,17 @@
   "@settings.dataWipe.partialMessage": {
     "sourceHash": "24d0b58"
   },
-  "settings.dataWipe.leftover.secretItems": "{count, plural, other {“钥匙串访问”中名为“{itemName}”的 {countText} 个项目}}",
+  "settings.dataWipe.leftover.secretItems": "{platform, select, macos {{count, plural, other {“钥匙串访问”中名为“{itemName}”的 {countText} 个项目}}} windows {{count, plural, other {“凭据管理器”中名为“{itemName}”的 {countText} 个项目}}} other {{count, plural, other {你的密钥环中名为“{itemName}”的 {countText} 个项目}}}}",
   "@settings.dataWipe.leftover.secretItems": {
-    "sourceHash": "91321bb"
+    "sourceHash": "6cf1e9c"
   },
-  "settings.dataWipe.leftover.secretsUnreadable": "“钥匙串访问”中名为“{itemName}”的项目，如果有的话",
+  "settings.dataWipe.leftover.secretsUnreadable": "{platform, select, macos {“钥匙串访问”中名为“{itemName}”的项目，如果有的话} windows {“凭据管理器”中名为“{itemName}”的项目，如果有的话} other {你的密钥环中名为“{itemName}”的项目，如果有的话}}",
   "@settings.dataWipe.leftover.secretsUnreadable": {
-    "sourceHash": "e3b3312"
+    "sourceHash": "0e9e95b"
   },
-  "settings.dataWipe.quit": "退出 Cmdr",
+  "settings.dataWipe.quit": "{platform, select, windows {退出 Cmdr} other {退出 Cmdr}}",
   "@settings.dataWipe.quit": {
-    "sourceHash": "b3455b4"
+    "sourceHash": "af7cf85"
   },
   "settings.askCmdr.forgetMemory.keywords": "忘记、记忆、抹掉、清除、删除、记住的内容、隐私",
   "@settings.askCmdr.forgetMemory.keywords": {
@@ -3512,6 +3684,106 @@
   "settings.license.getLicense.keywords": "许可证、授权、购买、价格、定价、商业、商用、个人、升级",
   "@settings.license.getLicense.keywords": {
     "sourceHash": "5454f6d"
+  },
+  "settings.servers.card.smbLinkConsents": "SMB 链接登录",
+  "@settings.servers.card.smbLinkConsents": {
+    "sourceHash": "831477d"
+  },
+  "settings.network.smbLinkConsents.keywords": "SMB，DFS，链接，登录，其他服务器，允许，信任，忘记",
+  "@settings.network.smbLinkConsents.keywords": {
+    "sourceHash": "d88f7c7"
+  },
+  "settings.servers.smbLinkConsents.description": "SMB 共享中的链接可能指向另一台服务器上的文件夹。Cmdr 会先问过你再登录那里，并把你的答复记在这里。",
+  "@settings.servers.smbLinkConsents.description": {
+    "sourceHash": "03ed8ee"
+  },
+  "settings.servers.smbLinkConsents.empty": "还没有允许任何登录。当共享中的链接指向另一台服务器时，Cmdr 会先询问。",
+  "@settings.servers.smbLinkConsents.empty": {
+    "sourceHash": "16326ce"
+  },
+  "settings.servers.smbLinkConsents.pair": "{server} 上的链接可以登录 {target}",
+  "@settings.servers.smbLinkConsents.pair": {
+    "sourceHash": "093a03d"
+  },
+  "settings.servers.smbLinkConsents.confirmTitle": "要忘记这次登录吗？",
+  "@settings.servers.smbLinkConsents.confirmTitle": {
+    "sourceHash": "edc2567"
+  },
+  "settings.servers.smbLinkConsents.confirm": "下次 {server} 上的链接指向 {target} 时，Cmdr 会再次询问。",
+  "@settings.servers.smbLinkConsents.confirm": {
+    "sourceHash": "0218465"
+  },
+  "settings.navigationAndFileOps.card.openRules": "Open rules",
+  "@settings.navigationAndFileOps.card.openRules": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.label": "Open rules",
+  "@settings.openRules.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.keywords": "default app, file association, open with, always open in, file type, extension, pdf, preview",
+  "@settings.openRules.keywords": {
+    "sourceHash": "fd1f1af"
+  },
+  "settings.openRules.help": "Cmdr opens these file types in the app you pick here, whatever macOS has as the default.",
+  "@settings.openRules.help": {
+    "sourceHash": "163831b"
+  },
+  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "@settings.openRules.empty": {
+    "sourceHash": "69b99a3"
+  },
+  "settings.openRules.appFor": "App for .{extension} files",
+  "@settings.openRules.appFor": {
+    "sourceHash": "3c21858"
+  },
+  "settings.openRules.remove": "Remove",
+  "@settings.openRules.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.openRules.removeFor": "Remove the rule for .{extension}",
+  "@settings.openRules.removeFor": {
+    "sourceHash": "5949807"
+  },
+  "settings.openRules.extensionLabel": "File type",
+  "@settings.openRules.extensionLabel": {
+    "sourceHash": "ea1df05"
+  },
+  "settings.openRules.extensionPlaceholder": "pdf",
+  "@settings.openRules.extensionPlaceholder": {
+    "sourceHash": "c35b21d"
+  },
+  "settings.openRules.newAppLabel": "App for the new rule",
+  "@settings.openRules.newAppLabel": {
+    "sourceHash": "d5b3571"
+  },
+  "settings.openRules.chooseApp": "Choose an app…",
+  "@settings.openRules.chooseApp": {
+    "sourceHash": "26c3b61"
+  },
+  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
+  "@settings.openRules.chooseAppTitle": {
+    "sourceHash": "e824ae8"
+  },
+  "settings.openRules.add": "Add",
+  "@settings.openRules.add": {
+    "sourceHash": "9fd728c"
+  },
+  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
+  "@settings.openRules.hintExtension": {
+    "sourceHash": "6c86b6d"
+  },
+  "settings.openRules.hintApp": "Choose an app for this file type first.",
+  "@settings.openRules.hintApp": {
+    "sourceHash": "94a5787"
+  },
+  "settings.behavior.fileAssociations.label": "Open rules",
+  "@settings.behavior.fileAssociations.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
+  "@settings.behavior.fileAssociations.description": {
+    "sourceHash": "9a82bee"
   },
   "settings.multiRename.tagEditor.player.label": "Player for Open in player",
   "@settings.multiRename.tagEditor.player.label": {
@@ -3548,34 +3820,6 @@
   "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
   "@settings.multiRename.tagEditor.absSideFiles.keywords": {
     "sourceHash": "806b0cd"
-  },
-  "settings.servers.card.smbLinkConsents": "SMB 链接登录",
-  "@settings.servers.card.smbLinkConsents": {
-    "sourceHash": "831477d"
-  },
-  "settings.network.smbLinkConsents.keywords": "SMB，DFS，链接，登录，其他服务器，允许，信任，忘记",
-  "@settings.network.smbLinkConsents.keywords": {
-    "sourceHash": "d88f7c7"
-  },
-  "settings.servers.smbLinkConsents.description": "SMB 共享中的链接可能指向另一台服务器上的文件夹。Cmdr 会先问过你再登录那里，并把你的答复记在这里。",
-  "@settings.servers.smbLinkConsents.description": {
-    "sourceHash": "03ed8ee"
-  },
-  "settings.servers.smbLinkConsents.empty": "还没有允许任何登录。当共享中的链接指向另一台服务器时，Cmdr 会先询问。",
-  "@settings.servers.smbLinkConsents.empty": {
-    "sourceHash": "16326ce"
-  },
-  "settings.servers.smbLinkConsents.pair": "{server} 上的链接可以登录 {target}",
-  "@settings.servers.smbLinkConsents.pair": {
-    "sourceHash": "093a03d"
-  },
-  "settings.servers.smbLinkConsents.confirmTitle": "要忘记这次登录吗？",
-  "@settings.servers.smbLinkConsents.confirmTitle": {
-    "sourceHash": "edc2567"
-  },
-  "settings.servers.smbLinkConsents.confirm": "下次 {server} 上的链接指向 {target} 时，Cmdr 会再次询问。",
-  "@settings.servers.smbLinkConsents.confirm": {
-    "sourceHash": "0218465"
   },
   "settings.section.synchronizeFolders": "Synchronize folders",
   "@settings.section.synchronizeFolders": {

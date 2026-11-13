@@ -11,7 +11,11 @@
 import type {
   ArchiveNameRefusal,
   FilesystemKind,
+  HomeFolderAction,
+  HomeFolderRelation,
   ItemKinds,
+  LockedContainer,
+  MacOnlyFiles,
   MountedVolumeAction,
   NamedLeavesRefusal,
   StagedLeftovers,
@@ -24,7 +28,8 @@ import type {
 
 /** Type of write operation. Mirrors the `WriteOperationType` enum in `bindings.ts`
  *  (the managed instant ops `rename` / `create_folder` / `create_file`, plus
- *  `archive_edit` — the zip mutation op — included). */
+ *  `archive_edit` — the zip mutation op — included). `tag` reaches the queue only as
+ *  the reversal of a Finder-tag change; the change itself is instant. */
 export type WriteOperationType =
   | 'copy'
   | 'move'
@@ -35,6 +40,7 @@ export type WriteOperationType =
   | 'create_file'
   | 'archive_edit'
   | 'compress'
+  | 'tag'
 
 /** Transfer-style operations that share the progress UI. `archive_edit` (a zip
  *  temp+rename rewrite) reports progress like a transfer, so it rides this set.
@@ -79,6 +85,8 @@ export interface WriteOperationConfig {
   preKnownConflicts?: string[]
   /** The top-level sources split into files and folders, for the queue row's "2 folders and 1 file". */
   sourceKinds?: ItemKinds
+  /** Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`) out of its destination. */
+  macOnlyFiles?: MacOnlyFiles
 }
 
 /** Result of starting a write operation. */
@@ -228,6 +236,9 @@ export type WriteOperationError =
   // drive or server is mounted on. Refused before anything is removed or
   // copied, as Finder does. `action` is what it would have done to the drive.
   | { type: 'mounted_volume_inside'; mountPoint: string; action: MountedVolumeAction }
+  // A delete, trash, move, or rename of the person's own home folder, or a folder
+  // holding it. Refused before anything happens, whoever asked.
+  | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
   // A fresh zip would hold an entry the archive reader hides: a macOS `..\x`
   // reads as `../x`. Refused from the plan, before anything is compressed.
   | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
@@ -270,11 +281,22 @@ export type WriteOperationError =
   // A server reply on a signed session carried a bad or missing signature, so Cmdr refused
   // it and stopped. `message` is the backend's diagnostic, for the technical details only.
   | { type: 'reply_signature_refused'; path: string; message: string }
+  // "Always require SMB encryption" is on, and a share this transfer touches can't encrypt
+  // its connection, so Cmdr sent nothing over it. Not a blip: the same server answers the
+  // same until it or the setting changes.
+  | { type: 'smb_encryption_required'; path: string }
+  // The share's server didn't confirm the security settings it agreed on, so Cmdr closed the
+  // connection and stopped. `message` is the backend's diagnostic, for the technical details only.
+  | { type: 'smb_negotiation_invalid'; path: string; message: string }
+  // The share only accepts encrypted connections, and the connection agreed on no way to encrypt.
+  | { type: 'smb_encryption_unavailable'; path: string }
   | { type: 'read_error'; path: string; message: string }
   | { type: 'write_error'; path: string; message: string }
   | { type: 'name_too_long'; path: string }
   | { type: 'invalid_name'; path: string; message: string }
   | { type: 'delete_pending'; path: string }
+  // Open somewhere else (an SMB sharing violation or lock conflict).
+  | { type: 'file_in_use'; path: string }
   | { type: 'source_in_cold_storage'; path: string }
   | { type: 'source_changed'; path: string }
   | {
@@ -320,7 +342,8 @@ export type WriteOperationError =
   // `crates/cmdr-operations/src/delete/cloud_trash.rs`.
   | { type: 'trash_refused'; itemCount: number; reason: TrashRefusalKind; message: string; onlineOnly?: boolean }
   | { type: 'io_error'; path: string; message: string }
-  // Extracting from a password-protected archive. `wrongAttempt` is true when the
-  // stored password was rejected. The FE should intercept this before the generic
-  // error dialog and prompt for a password (then retry via `setArchivePassword`).
-  | { type: 'archive_needs_password'; path: string; wrongAttempt: boolean }
+  // Reading a source inside a locked archive or restic repo; `container` says
+  // which one asked. `wrongAttempt` is true when the stored password was
+  // rejected. The FE intercepts this before the generic error dialog and prompts
+  // for a password (then retries via `unlockContainer`).
+  | { type: 'archive_needs_password'; path: string; container: LockedContainer; wrongAttempt: boolean }

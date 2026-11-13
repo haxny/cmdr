@@ -36,6 +36,7 @@ const VOLUME_CASES: VolumeError[] = [
   { type: 'notADirectory', data: '/Volumes/share/album/notes' },
   { type: 'invalidName', data: 'STATUS_OBJECT_NAME_INVALID' },
   { type: 'deletePending', data: '/Volumes/share/doomed.txt' },
+  { type: 'fileInUse', data: '/Volumes/share/report.pdf' },
   { type: 'coldStorage', data: '/photos/2019.tar' },
   { type: 'linkTargetUnreachable', data: '/smb/nas/data/holiday.raw' },
   { type: 'linkNeedsConsent', data: { path: '/smb/nas/data/holiday.raw', server: 'nas', target: 'fs01' } },
@@ -45,9 +46,11 @@ const VOLUME_CASES: VolumeError[] = [
   { type: 'duplicateName', data: '/DCIM/IMG_0001.JPG' },
   { type: 'staleDestinationHandle', data: '/DCIM/Camera' },
   { type: 'signatureInvalid', data: 'the server READ response (message 7) has a signature that doesn’t match' },
+  { type: 'encryptionRequired', data: '/Volumes/public' },
   { type: 'ioError', data: { message: 'input/output error', rawOsError: 5 } },
-  { type: 'needsPassword', data: { wrongAttempt: false } },
-  { type: 'needsPassword', data: { wrongAttempt: true } },
+  { type: 'needsPassword', data: { container: 'archive', wrongAttempt: false } },
+  { type: 'needsPassword', data: { container: 'archive', wrongAttempt: true } },
+  { type: 'needsPassword', data: { container: 'resticRepo', wrongAttempt: false } },
   { type: 'friendlyGit', data: { kind: 'notARepo', path: '/repo', raw: null } },
 ]
 
@@ -60,7 +63,7 @@ const MUTATION_CASES: MutationError[] = [
   { type: 'parentNotWritable', path: '/Users/me/locked' },
   { type: 'fileLocked', path: '/Users/me/locked.txt' },
   { type: 'sipProtected', path: '/System/Library' },
-  { type: 'volumeGone', volumeId: 'smb-naspi-papers' },
+  { type: 'volumeGone', volumeId: 'smb-testshare-papers' },
   { type: 'archiveNotEditable' },
   { type: 'archiveReadOnly' },
   { type: 'renameOutOfArchive' },
@@ -92,7 +95,9 @@ function assertErrorCopyRules(message: string, label: string): void {
 describe('renderVolumeError', () => {
   for (const error of VOLUME_CASES) {
     const label =
-      error.type === 'needsPassword' ? `needsPassword(wrong=${String(error.data.wrongAttempt)})` : error.type
+      error.type === 'needsPassword'
+        ? `needsPassword(${error.data.container}, wrong=${String(error.data.wrongAttempt)})`
+        : error.type
     it(`words ${label}`, () => {
       assertErrorCopyRules(renderVolumeError(error), `volume ${label}`)
     })
@@ -102,6 +107,21 @@ describe('renderVolumeError', () => {
     expect(renderVolumeError({ type: 'notFound', data: '/Volumes/share/holiday.raw' })).toContain(
       '/Volumes/share/holiday.raw',
     )
+  })
+
+  it('names the locked container the backend said, a backup or an archive', () => {
+    const backup = renderVolumeError({ type: 'needsPassword', data: { container: 'resticRepo', wrongAttempt: false } })
+    expect(backup).toContain('backup')
+    expect(backup).not.toContain('archive')
+    const archive = renderVolumeError({ type: 'needsPassword', data: { container: 'archive', wrongAttempt: false } })
+    expect(archive).toContain('archive')
+  })
+
+  // cmdr-reports#110: an SMB sharing violation, which a rename of an open file meets too.
+  it('says a file in use is open somewhere else, and what to do about it', () => {
+    const inUse = renderVolumeError({ type: 'fileInUse', data: '/Volumes/share/report.pdf' })
+    expect(inUse).toContain('open somewhere else')
+    expect(inUse).toContain('try again')
   })
 
   it('keeps a git failure speaking git rather than flattening it', () => {

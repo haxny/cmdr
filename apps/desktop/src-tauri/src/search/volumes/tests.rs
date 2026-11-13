@@ -39,7 +39,7 @@ pub(crate) fn make_importance_db(data_dir: &Path, volume_id: &str, rows: &[(&str
     use cmdr_index::importance::testing::importance_db_path;
     use cmdr_index::importance::testing::{ImportanceWriter, WeightRow};
     let db_path = importance_db_path(data_dir, volume_id);
-    let writer = ImportanceWriter::spawn(&db_path).expect("spawn writer");
+    let writer = ImportanceWriter::spawn(&db_path, None).expect("spawn writer");
     let weight_rows: Vec<WeightRow> = rows
         .iter()
         .map(|(path, score)| WeightRow {
@@ -69,7 +69,7 @@ fn loads_non_root_volume_with_mount_root_from_meta() {
     // volume being mounted or registered.
     assert_eq!(loaded.mount_root.as_deref(), Some("/Volumes/nas"));
     // Root sentinel + `sub` + `report.pdf`.
-    assert_eq!(loaded.index.entries.len(), 3);
+    assert_eq!(loaded.index.len(), 3);
 }
 
 #[test]
@@ -172,8 +172,8 @@ fn mount_root_falls_back_to_the_volume_registry() {
     manager.unregister(vid);
 }
 
-/// A share remounted at `/Volumes/naspi-1` still carries its last scan's
-/// `/Volumes/naspi` in the meta. Its root is the one root function's answer, live
+/// A share remounted at `/Volumes/testshare-1` still carries its last scan's
+/// `/Volumes/testshare` in the meta. Its root is the one root function's answer, live
 /// first, so search strips and prefixes the same root `list_dir` checks against;
 /// the meta's would make every scope under the live mount match nothing.
 #[test]

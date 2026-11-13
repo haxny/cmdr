@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { skippedDeleteConfirmation, skippedTransferConfirmation } from './confirmation-skip'
 import type { DeleteDialogPropsData } from './dialog-props'
 import type { TransferDialogPropsData } from './transfer-operations'
+import type { Initiator } from '#lib/tauri-commands/index.js'
 import type { VolumeInfo } from '../types'
 
 const VOLUMES: VolumeInfo[] = [
@@ -30,12 +31,14 @@ function transferProps(overrides: Partial<TransferDialogPropsData> = {}): Transf
     sourceVolumeId: 'root',
     destVolumeId: 'root',
     duplicateFollowUp: 'openRenameEditor',
+    initiator: 'user',
     ...overrides,
   }
 }
 
 function deleteProps(overrides: Partial<DeleteDialogPropsData> = {}): DeleteDialogPropsData {
   return {
+    sourcePaneSide: 'left',
     sourceItems: [{ name: 'first.jpg', size: 10, isDirectory: false, isSymlink: false }],
     sourcePaths: ['/Users/me/photos/first.jpg'],
     sourceFolderPath: '/Users/me/photos',
@@ -43,8 +46,16 @@ function deleteProps(overrides: Partial<DeleteDialogPropsData> = {}): DeleteDial
     supportsTrash: true,
     isFromCursor: true,
     sourceVolumeId: 'root',
+    initiator: 'user',
     ...overrides,
   }
+}
+
+const NON_USER_INITIATORS: readonly Exclude<Initiator, 'user'>[] = ['agent', 'agentEdited', 'aiClient']
+
+/** A payload that slipped past the types (an untyped dispatch) has to fail closed. */
+function withoutInitiator<T extends { initiator: Initiator }>(props: T): T {
+  return { ...props, initiator: undefined }
 }
 
 describe('skippedTransferConfirmation', () => {
@@ -80,10 +91,16 @@ describe('skippedTransferConfirmation', () => {
     expect(skippedTransferConfirmation(transferProps({ operationType: 'move', newName: 'b' }), VOLUMES)).toBeNull()
   })
 
-  it('shows the dialog for anything an agent started over MCP', () => {
-    expect(skippedTransferConfirmation(transferProps({ initiator: 'aiClient' }), VOLUMES)).toBeNull()
-    expect(skippedTransferConfirmation(transferProps({ autoConfirm: true }), VOLUMES)).toBeNull()
-    expect(skippedTransferConfirmation(transferProps({ mcpRequestId: 'req-1' }), VOLUMES)).toBeNull()
+  it.each(NON_USER_INITIATORS)('shows the dialog when %s started it', (initiator) => {
+    expect(skippedTransferConfirmation(transferProps({ initiator }), VOLUMES)).toBeNull()
+  })
+
+  it('skips for a person', () => {
+    expect(skippedTransferConfirmation(transferProps({ initiator: 'user' }), VOLUMES)).not.toBeNull()
+  })
+
+  it('shows the dialog when nothing says who started it', () => {
+    expect(skippedTransferConfirmation(withoutInitiator(transferProps()), VOLUMES)).toBeNull()
   })
 
   it('shows the dialog when the destination is inside a source, so its error gets seen', () => {
@@ -160,8 +177,15 @@ describe('skippedDeleteConfirmation', () => {
     expect(skippedDeleteConfirmation(deleteProps({ cloudOnlineOnly: 'mixed' }))).toBeNull()
   })
 
-  it('never skips for an agent', () => {
-    expect(skippedDeleteConfirmation(deleteProps({ initiator: 'aiClient' }))).toBeNull()
-    expect(skippedDeleteConfirmation(deleteProps({ autoConfirm: true }))).toBeNull()
+  it.each(NON_USER_INITIATORS)('never skips when %s started it', (initiator) => {
+    expect(skippedDeleteConfirmation(deleteProps({ initiator }))).toBeNull()
+  })
+
+  it('skips for a person', () => {
+    expect(skippedDeleteConfirmation(deleteProps({ initiator: 'user' }))).not.toBeNull()
+  })
+
+  it('never skips when nothing says who started it', () => {
+    expect(skippedDeleteConfirmation(withoutInitiator(deleteProps()))).toBeNull()
   })
 })

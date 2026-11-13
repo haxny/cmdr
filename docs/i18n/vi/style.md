@@ -60,8 +60,8 @@ The must-know rules; the rest of this file elaborates them.
     (only when EN really says pull the cable).
   - operation → `thao tác` (queue `Hàng đợi thao tác`, log `Nhật ký thao tác`); transfer → `lần truyền`, narrow
     copy-or-move only; `di chuyển` is the Move operation alone, a loose "moving files" is `chuyển tệp`.
-  - rollback and undo → `hoàn tác`; Finish rolling back → `Tiếp tục hoàn tác`; put back from the trash → `đưa trở lại`;
-    old names back → `đặt lại tên cũ`.
+  - rollback and undo → `hoàn tác`; Roll back the rest → `Hoàn tác phần còn lại`; put back from the trash →
+    `đưa trở lại`; old names back → `đặt lại tên cũ`.
   - crash report → `báo cáo sự cố`, error report → `báo cáo trục trặc`, bare "report" → `báo cáo`; `sự cố` alone is
     "problem" and never claims Cmdr quit; quit unexpectedly → `thoát bất ngờ`.
   - Back in the folder history → `Trở lại`; back to a screen or step → `Quay lại`.
@@ -302,6 +302,10 @@ Vietnamese has no grammatical number, so one form covers all counts.
   ngoặc (`menu.dock.locationInParent`).
 - **Một lệnh xuất hiện ở hai menu thì hai nhãn phải khớp từng chữ.** `menu.dock.searchFiles` và `menu.edit.searchFiles`
   đều là `Tìm kiếm tệp…`; một biến thể "hay hơn" ở một chỗ sẽ đọc thành hai chức năng khác nhau.
+- **The cloud AI consent stays exact.** `ai.cloudConsent.askCmdr.protectedContents`: "stay home" is
+  `luôn ở lại trên máy Mac này`, and Messages and Notes are Apple's `Tin nhắn` and `Ghi chú` while Mail stays Mail
+  (macOS `InfoPlist.loctable`). `ai.cloudConsent.askCmdr.actions`: a tag change can be undone from the operation log, so
+  it's `bạn có thể hoàn tác một lần thay đổi thẻ`, the same `hoàn tác` as undoing an operation. ❌ Don't hedge either.
 - **Two first persons, and they're not interchangeable.** David speaking is `mình` (`onboarding.stepBeta.greeting`,
   `.feedback.call`, `.star`, `.openBeta`); the USER speaking, as on a radio option, is `tôi`
   (`onboarding.stepAi.cloud.label` = `Có, tôi muốn AI`). Picking the wrong one flips who is talking.

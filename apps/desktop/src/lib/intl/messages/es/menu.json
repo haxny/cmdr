@@ -71,9 +71,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "Ajustes…",
+  "menu.app.settings": "{platform, select, windows {Ajustes} other {Ajustes…}}",
   "@menu.app.settings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "menu.app.services": "Servicios",
   "@menu.app.services": {
@@ -147,13 +147,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFinder": "Mostrar en el Finder",
-  "@menu.file.showInFinder": {
-    "sourceHash": "c2a9c77"
-  },
-  "menu.file.showInFileManager": "Mostrar en el gestor de archivos",
+  "menu.file.showInFileManager": "{platform, select, macos {Mostrar en el Finder} windows {Mostrar en el Explorador de archivos} other {Mostrar en el gestor de archivos}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "3ca4dad"
+    "sourceHash": "21f1ff1"
   },
   "menu.file.openTerminalHere": "Abrir terminal aquí",
   "@menu.file.openTerminalHere": {
@@ -162,6 +158,10 @@
   "menu.file.getInfo": "Obtener información",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.quit": "{platform, select, windows {Salir de Cmdr} other {Salir de Cmdr}}",
+  "@menu.file.quit": {
+    "sourceHash": "af7cf85"
   },
   "menu.file.quickLook": "Vista rápida",
   "@menu.file.quickLook": {
@@ -175,17 +175,17 @@
   "@menu.edit.redo": {
     "sourceHash": "7427398"
   },
-  "menu.edit.undoTrash": "Deshacer movimiento a la papelera",
+  "menu.edit.undoTrash": "{platform, select, windows {Deshacer eliminación} other {Deshacer movimiento a la papelera}}",
   "@menu.edit.undoTrash": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "menu.edit.undoTrashOne": "Deshacer movimiento de “{name}” a la papelera",
+  "menu.edit.undoTrashOne": "{platform, select, windows {Deshacer eliminación de “{name}”} other {Deshacer movimiento de “{name}” a la papelera}}",
   "@menu.edit.undoTrashOne": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "menu.edit.undoTrashMany": "Deshacer movimiento de {countText} elementos a la papelera",
+  "menu.edit.undoTrashMany": "{platform, select, windows {Deshacer eliminación de {countText} elementos} other {Deshacer movimiento de {countText} elementos a la papelera}}",
   "@menu.edit.undoTrashMany": {
-    "sourceHash": "bb9192a"
+    "sourceHash": "4ad492a"
   },
   "menu.edit.cut": "Cortar",
   "@menu.edit.cut": {
@@ -300,6 +300,10 @@
   "@menu.view.calculateFolderSizes": {
     "sourceHash": "d2a83da"
   },
+  "menu.view.fullScreen": "Pantalla completa",
+  "@menu.view.fullScreen": {
+    "sourceHash": "674fe2a"
+  },
   "menu.view.commandPalette": "Paleta de comandos…",
   "@menu.view.commandPalette": {
     "sourceHash": "6b1c93d"
@@ -397,9 +401,9 @@
   "@menu.go.rootFolder": {
     "sourceHash": "6d92528"
   },
-  "menu.go.home": "Inicio",
+  "menu.go.home": "{platform, select, windows {Carpeta de usuario} other {Inicio}}",
   "@menu.go.home": {
-    "sourceHash": "3a78695"
+    "sourceHash": "4ff1502"
   },
   "menu.go.goToPath": "Ir a la carpeta…",
   "@menu.go.goToPath": {
@@ -574,6 +578,18 @@
   "@menu.context.openWithDefault": {
     "sourceHash": "32a7cca"
   },
+  "menu.context.openWithPinned": "{app} (always)",
+  "@menu.context.openWithPinned": {
+    "sourceHash": "42f77aa"
+  },
+  "menu.context.openWithAlways": "Always open .{ext} files with",
+  "@menu.context.openWithAlways": {
+    "sourceHash": "a575375"
+  },
+  "menu.context.openWithAlwaysSystem": "Use the macOS default",
+  "@menu.context.openWithAlwaysSystem": {
+    "sourceHash": "6a5833f"
+  },
   "menu.context.openWithOther": "Otro…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
@@ -653,6 +669,14 @@
   "menu.volume.ejectBusy": "Expulsar ({name}) (ocupado)",
   "@menu.volume.ejectBusy": {
     "sourceHash": "e2145a6"
+  },
+  "menu.volume.detachShare": "{platform, select, macos {Expulsar ({name})} windows {Desconectar ({name})} other {Desmontar ({name})}}",
+  "@menu.volume.detachShare": {
+    "sourceHash": "458748f"
+  },
+  "menu.volume.detachShareBusy": "{platform, select, macos {Expulsar ({name}) (ocupado)} windows {Desconectar ({name}) (ocupado)} other {Desmontar ({name}) (ocupado)}}",
+  "@menu.volume.detachShareBusy": {
+    "sourceHash": "d3578bf"
   },
   "menu.volume.ejectAll": "Expulsar todo",
   "@menu.volume.ejectAll": {

@@ -14,9 +14,13 @@
  * Those goldens carry an extra job: each has to stay TRUE for its case.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { beforeEach, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// These goldens pin the English a Mac shows, so they read the macOS branch of platform-variant copy.
+beforeEach(() => withPlatform('macos'))
 
 beforeAll(() => {
   _setLocaleForTests('en-US')
@@ -96,5 +100,16 @@ describe('crash-reporter sent-toast copy parity (en)', () => {
     const sent = tString('crashReporter.sentToast.message.report')
     expect(sent).toBe('Report sent. Thanks for helping improve Cmdr.')
     expect(sent).not.toContain('rash')
+  })
+})
+
+describe('crash-reporter copy in each OS’s own words', () => {
+  it.each([
+    ['windows', 'Cmdr closed unexpectedly last time.', 'the app version, Windows version,'],
+    ['linux', 'Cmdr quit unexpectedly last time.', 'the app version, Linux distribution and version,'],
+  ] as const)('on %s, narrates the crash and names the OS version it sends', (platform, ended, sends) => {
+    withPlatform(platform)
+    expect(tString('crashReporter.dialog.body.ended')).toContain(ended)
+    expect(tString('crashReporter.dialog.privacyNote')).toContain(sends)
   })
 })

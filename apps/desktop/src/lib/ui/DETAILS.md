@@ -6,9 +6,13 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
 ## Key files
 
 - **`ModalDialog.svelte`**: Central modal container: overlay, dragging, Escape, focus, MCP tracking
+- **`started-elsewhere-guard.ts`**: the arming guard behind `ModalDialog`'s `startedBy` and the inline rename editor's.
+  `tool-raised.ts` says when a sheet a tool raises indirectly should use it. § The started-elsewhere guard
 - **`modal-resize.ts`**: `ModalDialog`'s edge-and-corner resize geometry as pure functions (`resizeStep`, the limits,
   which bands show)
 - **`modal-drag.ts`**: where `ModalDialog` may be dragged: the clamp that keeps the title bar grabbable
+- **`scrollbar-width.ts`**: `trackScrollbarWidth`, the live `--spacing-scrollbar-width` on `:root`, installed once per
+  window by `routes/+layout.svelte`. § Scrollbar gutters
 - **`focus-trap.ts`**: `use:trapFocus` action: Tab wrapping, focus-leak guard, Escape fallback, trap stack
 - **`dialog-registry.ts`**: `SOFT_DIALOG_REGISTRY` array: single source of truth for all dialog IDs
 - **`markdown-link-click.ts`**: `handleMarkdownLinkClick`, the click delegate every `{@html}`-rendered markdown block
@@ -17,10 +21,16 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
   to `openSystemSettingsUrl` for the `x-apple.systempreferences:` scheme Tauri's opener swallows. It does NOT allowlist
   URLs, so it belongs on trusted markdown only
 - **`Button.svelte`**: Styled button with variant and size props
+- **`CloseButton.svelte`**: The round × (toasts, inline notices). Required `ariaLabel`; an optional `children` snippet
+  draws under the × (the toast's countdown ring). It never positions itself: the caller pins it via `class` plus a
+  `:global(...)` rule, and the class doubles as a selector contract (`.toast-close` for `toast-focus.ts` and E2E).
 - **`Select.svelte`**: Presentational Ark `Select`: items-driven single-pick, the house dropdown (native-`<select>`
   replacement)
 - **`TextInput.svelte`** / **`TextArea.svelte`**: The house text fields (single-line / multi-line); chrome in `app.css`
   § "Text fields", shared prop types in `text-field-types.ts`
+- **`FindBar.svelte`**: The house find bar (field, polite counter, Previous / Next / Close, owner snippets). With
+  **`find-bar.ts`** (`stepMatchIndex`, the wrap-around step every owner shares) and **`find-in-dom.ts`** (find over a
+  live DOM tree's `data-find-region` text, painted through the CSS Custom Highlight API). See § FindBar
 - **`Combobox.svelte`**: Presentational Ark `Combobox`: text-field-with-suggestions, async list, free text (model
   picker)
 - **`portal-target.ts`**: Where `Select` / `Combobox` menus portal: `document.body`, or the overlay a modal layer
@@ -48,6 +58,7 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
 - **`LinkButton.svelte`**: Link-styled `<button>` (default) or `<a>` (with `href`); the only sanctioned
   `cursor: pointer`
 - **`CopyBox.svelte`**: Copyable monospace text, a command or a path (+ Copy button)
+- **`CopyButton.svelte`**: the quiet icon-only Copy, for a line that summarizes what it copies; check glyph for 2 s
 - **`LiveAnnouncer.svelte`**: a live region with `announce(message)`, polite unless `politeness="assertive"`, mounted
   empty with its owner (a region inserted with its message says nothing); the same text twice is heard twice. File
   panes, the command palette, the Settings sidebar, and the toast stack (one of each politeness) speak through them.
@@ -56,7 +67,8 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
 - **`AlertDialog.svelte`**: Single-action confirmation dialog built on `ModalDialog`
 - **`ProgressBar.svelte`**: Reusable progress bar (just the bar, no labels or layout)
 - **`Size.svelte`**: Canonical inline byte-count renderer: human-friendly + rainbow tier color
-- **`InfoTip.svelte`**: info glyph parking a long explanation in a tooltip; plain `text` or a rich `children` snippet
+- **`InfoTip.svelte`**: info glyph parking a long explanation in a tooltip; plain `text` or a rich `children` snippet;
+  `tone="warning"` swaps in the warning triangle where there's something to act on
 - **`StatusGlyph.svelte`**: `InfoTip`'s non-interactive twin: a 12px glyph marking a condition on the thing beside it,
   its one sentence serving as both accessible name and tooltip
 - **`SectionCard.svelte`**: macOS-style grouped card with optional label above; used for Debug/Settings groupings
@@ -67,8 +79,9 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
 - **`NumberInput.svelte`**: Presentational Ark `NumberInput`: framed field with −/+ steppers and a unit;
   `SettingNumberInput` wraps it
 - **`ColumnList.svelte`**: The house list of rows in measured columns: one shared grid template, a single cursor,
-  virtual scrolling, listbox, table, or grid semantics. Math in `column-list-layout.ts`, DOM reads in
-  `column-list-tracks.svelte.ts`, types in `column-list-types.ts`, the cursor keys in `list-cursor.ts`. See § ColumnList
+  virtual scrolling (scaled past the browser's height cap), listbox, table, grid, or treegrid semantics. Math in
+  `column-list-layout.ts`, DOM reads in `column-list-tracks.svelte.ts`, types in `column-list-types.ts`, the cursor keys
+  in `list-cursor.ts`, a tree's ← / → in `tree-cursor.ts`. See § ColumnList
 - **`DateLabel.svelte`**: Canonical inline modified-date renderer: format + per-component age-tier coloring
 - **`ShortcutChip.svelte`**: Canonical keyboard-shortcut renderer: live `commandId` mode (clickable) or literal `key`
   mode
@@ -289,12 +302,13 @@ dark mode where a light-mode-strength shadow would be invisible against the canv
 On mount, once a tick has passed and nothing inside claimed focus, the dialog focuses the first field a person can type
 into (`focus-trap.ts::focusFirstField`: an enabled, writable text `<input>` or `<textarea>`), else the overlay, which
 carries `tabindex="-1"` so Escape/keydown events are captured either way. ❗ Never a button, checkbox, or radio: Enter
-on a focused button activates that button instead of the dialog's default action. So a dialog opened from a context menu
-or a shortcut takes keys at once, and one with fields never opens on a field it has locked ("Edit server…" opened on the
-scrim because its sheet focused the disabled Address). A dialog that wants a specific field focuses it itself, or calls
-`focusFirstField` on the part it means. The overlay also carries `use:trapFocus` with Escape's action
-(`onescape ?? onclose`) (see § "Focus trapping" below), so every `ModalDialog` consumer gets Tab containment and the
-Escape fallback for free. `trapFocus` deliberately doesn't move focus on mount.
+on a focused button activates that button instead of the dialog's default action (a modified Enter, like a dialog's own
+⌘↩, still reaches `onkeydown`). So a dialog opened from a context menu or a shortcut takes keys at once, and one with
+fields never opens on a field it has locked ("Edit server…" opened on the scrim because its sheet focused the disabled
+Address). A dialog that wants a specific field focuses it itself, or calls `focusFirstField` on the part it means. The
+overlay also carries `use:trapFocus` with Escape's action (`onescape ?? onclose`) (see § "Focus trapping" below), so
+every `ModalDialog` consumer gets Tab containment and the Escape fallback for free. `trapFocus` deliberately doesn't
+move focus on mount.
 
 ### Scrim clicks
 
@@ -326,6 +340,81 @@ So on a machine whose OS accent is Green while `appearance.appColor` is `cmdr-go
 (`--color-apple-green`, the exact `NSColor.controlAccentColor()` green) in an otherwise gold UI, and the color is no
 help in tracing it back to a focus ring. Any element we focus programmatically and don't style owes itself the same
 `outline: none` (verified on macOS 15 / WKWebView, from a user screenshot of 0.38.1, 2026-08-12).
+
+### Scrollbar gutters
+
+**Every scroller inside a dialog reserves its gutter (`scrollbar-gutter: stable`) and gives it back from its spacing.**
+With a mouse connected, macOS shows classic scrollbars, and WebKit lays out a scroller inside the `position: fixed` flex
+overlay as if its bar weren't there: the content ran 17 px wider than its box and panned sideways, and the right inset
+shrank from 20 px to 3 px (#889). It reproduces in plain DOM and survives every centering, `display`, and containment
+variant tried; only a reserved gutter avoids it, because then the bar never changes the content box.
+
+- **The scroller owns the inset** (`.modal-body.scrolls`, onboarding's `.step-shell`): `padding-right` is the inset
+  minus `--spacing-scrollbar-width`, so the content's right edge sits on the title's inset with or without a bar.
+  `.scrolls` marks the modes whose body IS the scroller (`bodyScrolls`: `growDownward` or `resizable`, minus `resizable`
+  - `fillBody`); a body that doesn't scroll gets no gutter.
+- **The scroller sits inside the body's inset** (What's new `.scroll-area`, Acknowledgements `.packages-scroll`): it
+  pulls its right margin out by the bar's width, so the gutter lands in the inset. `.packages-scroll` already overhangs
+  8 px for its striped rows, and 8 + 17 doesn't fit in 20, so it stops at the panel edge (`min()`): the stripes end at
+  the bar and their text sits 5 px inside the title's inset.
+- **The token** comes from `trackScrollbarWidth` (`scrollbar-width.ts`): an off-screen unstyled probe, read as
+  `offsetWidth - clientWidth`, re-read by a content-box `ResizeObserver`. macOS flips the scrollbar style live (a mouse
+  plugged in or out, "Show scroll bars" changed) and WebKit re-lays-out the scrollers that can scroll, which is why the
+  probe holds an oversized filler: an empty one followed a flip to overlay but not back to classic. (Verified on macOS
+  27 WKWebView, `AppleShowScrollBars` changed with its `AppleShowScrollBarsSettingChanged` distributed notification,
+  both directions, 2026-11-04.)
+- **Measured on 2026-11-04 at 125 % text, classic bars**, content right inset from the panel edge, title at 21:
+  `delete-all-data`, `alert/path-past-display-cap`, `suggested-ops/servers` went from 21 with `scrollWidth` 17 px over
+  `clientWidth` (content under the bar) to 21 with no sideways scroll; What's new's text stayed at 25 (its 4 px
+  breathing room) and Acknowledgements' stripes moved from under the bar to its edge. Overlay bars read the same as
+  before the fix. The E2E lanes pin overlay bars, so this is covered only by the unpinned runs in
+  `test/e2e-playwright/DETAILS.md` § "The scrollbar pin".
+
+## The started-elsewhere guard
+
+A tool can open a dialog or the inline rename editor while a person types in the rail. `ModalDialog` takes focus as it
+appears, so the Enter that ends their sentence would confirm a copy they never read. `started-elsewhere-guard.ts` is the
+one answer, active when a host passes `startedBy` (`ModalDialog`, `InlineRenameEditor`). That comes from the opening
+event's `guard: true`, which the backend sets for the agent and for an outside client off direct mode
+(`tools/policy.rs`), and which `mcp-listeners.ts` reads failing closed. A direct-mode client's dialog opens as before.
+
+`opensOnItsOwn` is the same guard for a dialog that appears by itself whoever started the work behind it, like a running
+operation's question. It names nobody, so its line only says the keyboard waits. `letterKeysAnswer` lets a bare letter
+through once armed, with no click or Tab first, for a dialog with no field whose letters are its answers. It only drops
+the gesture rule: the quiet window still applies.
+
+`tool-raised.ts` decides `opensOnItsOwn` for a sheet a tool only raises indirectly, several async steps away, like
+`SignInSheet`, `UnlockDialog`, and `BulkRenameReviewDialog`: the rail holds focus, or a tool navigated in the last 30 s.
+Decision/Why: this reads two facts over threading an initiator through navigation and connecting, since both are wrong
+only in the safe direction (a person's own sheet takes one click or Tab before it takes text).
+
+- **It starts unarmed.** It arms once `ARM_QUIET_MS` (800) have passed with no key activity anywhere and no key down.
+  Every keydown and keyup restarts the clock, repeats and IME composition included, since a modifier sends no repeats
+  and a held Shift would otherwise arm.
+- **Unarmed, every key but Escape is swallowed**, in the capture phase on `window`, ahead of the dialog's handlers, the
+  focus trap, and the field. Primary-button presses in scope are ignored for the first `PRESS_IGNORE_MS` (300).
+- **Arming doesn't let text in.** Someone who pauses and carries on typing would edit the destination, and Enter would
+  commit it. Until a click or Tab, only Enter, Escape, Tab, and bare modifiers get through, focus stays parked on the
+  overlay (an autofocusing child comes back to it through `focusin`), and `beforeinput` is refused for paste and
+  dictation.
+- **A click works from 300 ms on, armed or not.** The muted button says the keyboard can't reach it yet. It isn't
+  `disabled`, and `dialog_confirm` isn't input, so neither is filtered.
+- **A key held from before the guard exists** only shows in later events: an unseen modifier in an event's state, or a
+  repeat of a key it never saw go down. Either disarms it and is swallowed.
+- **Keys that lie.** A blur clears what's down (its keyup won't arrive), macOS sends no keyup for a key released under
+  Command (a Meta keyup clears those), and Caps Lock is "down" for as long as it's on, so it isn't tracked.
+- **A dialog** also passes `shiftUpgradesToPermanent = false` when it's `DeleteDialog`. **An editor**: the first Tab
+  only unlocks text (a later one cancels as ever), a click away cancels instead of saving a name nobody chose, an arrow
+  doesn't chain (a step saves the name it leaves, unasked), and focus goes back where it came from, ❌ never the pane
+  (`rename-flow.svelte.ts`). `../file-explorer/rename/DETAILS.md` § Ending a rename session.
+- **Look**: `data-armed` on the overlay or the field is the state to read. The primary or danger button trades its fill
+  for tokens that hold AA, since opacity wouldn't. A `role="status"` line says who started it, and while unarmed, that
+  the keyboard waits. No motion, so `prefers-reduced-motion` has nothing to change.
+
+Gotcha/Why: `ModalDialog` reads `startedBy` once at init. A host's prop getter can read state that's gone by the time
+`onMount`'s `await` comes back (`ToolRollbackDialog`'s `question`).
+
+Timing is David's to QA by hand, ❌ never from captured frames. The state machine is pure and fake-timer tested.
 
 ## AlertDialog
 
@@ -436,8 +525,8 @@ The same paired announcement feeds a reactive `SvelteSet` that anything can ask:
 `blockingSoftDialog()` (the topmost one that blocks a file operation), and `isDialogOpen(id)` for one named dialog. The
 last one is how an ambient affordance steps aside for the dialog it points at, without the hosting component threading
 its own visibility flag down: `#lib/onboarding/`'s FDA badge hides while the onboarding wizard's own FDA step is up.
-Reads only. ❌ Marking a dialog open from anywhere but `ModalDialog` (or `OnboardingWizard`, the one hand-registrar)
-breaks the set's exhaustiveness.
+Reads only. ❌ Marking a dialog open from anywhere but `ModalDialog` (or the two hand-registrars, `OnboardingWizard` and
+`rename-editor-presence.ts`) breaks the set's exhaustiveness.
 
 ### Generic close (`dialog-close-registry.ts`)
 
@@ -612,6 +701,10 @@ line:
   vertical padding, landing it on the LABEL's line. `content-box` keeps that padding outside the line box. `StepAi`'s
   local-model option is the caller. ❌ Don't reach for it in a row whose first line isn't `--font-size-sm` text with
   `--spacing-xs` above it: the numbers are `RadioGroup`'s, and nothing checks the match.
+
+`tone` is `info` (the default) or `warning`, chosen by whether the explained thing asks anything of the reader, ❌ not
+by how serious it sounds. The warning glyph takes `--color-warning-text` rather than the brand `--color-warning`, which
+misses the non-text contrast floor on tinted surfaces.
 
 Not every info glyph is an `InfoTip`. A non-interactive one marking a row's state is `StatusMarker`; a purely decorative
 one leading a banner or dialog header is a bare `<Icon>` in a `<span>` (`AdbHint`, `TransferErrorDialog`).
@@ -938,6 +1031,23 @@ wrapping `TextInput` around them would mean giving up Ark's collection, keyboard
 text-field tokens instead. When the field look changes, change the tokens; if you change a `.text-field*` class in a way
 the tokens don't carry, mirror it in both.
 
+## FindBar
+
+- **Presentational, keys stay with the owner.** The viewer hears Enter / ⇧Enter / Escape at its window
+  (`routes/viewer/viewer-keyboard.ts`); the Ask Cmdr rail hears them on its own element
+  (`../ask-cmdr/ask-cmdr-find.svelte.ts`). The bar only passes `onkeydown` through to its field.
+- **The root's `.search-bar` class is a contract**: the viewer's copy handler lets a copy inside it through, and the
+  viewer's E2E specs find the field by it. Its button chrome is `:global`, so an owner's snippet buttons (the viewer's
+  toggles and Stop) wear it too.
+- **Strings default to `ui.findBar.*`**; the viewer passes its own `viewer.search.*` labels and counter (`status`
+  snippet: spinner, percent, "(partial)", an invalid regex), which already carry their translations.
+- **`find-in-dom.ts` never mutates the searched tree.** Wrapping hits in `<mark>` would split text nodes a component
+  still holds and updates (a streaming answer), garbling the next update; a highlight range touches nothing. Ranges die
+  when their nodes re-render, so the owner re-runs the find on content change. Where the API is missing (WebKit before
+  Safari 17.2: macOS 10.15 and 11), the current match's region gets `data-find-current`, which the owner outlines, and
+  the other hits go unpainted (the count and the scroll still work). Case folding is per code point and keeps the
+  string's length, so an offset in the folded text is an offset in the DOM text.
+
 ## Combobox
 
 `Combobox.svelte`: presentational text-field-with-suggestions built on Ark UI's `Combobox`. Pick from the list OR type
@@ -1256,13 +1366,13 @@ switcher's port is what moved them here):
 - **VoiceOver reads every house menu, submenus included** (macOS 27.0, VoiceOver 10, dev builds at `1e669900c` and
   `f58df3754`, real keys with the spoken text polled through VoiceOver's AppleScript bridge, 2026-10-15). Volume
   switcher: ⌥F1 "Macintosh HD APFS current location menu item, group Volumes group (2 of 4)" (the deferred active
-  descendant at work: without it, only "menu Volume switcher"); → "naspi on 100.127.48.122 expanded submenu", ↓ "Connect
-  directly now selected menu item (2 of 4)", ↓ "Use Cmdr's fast direct connection selected checked menu item (4 of 4)",
-  ← "… collapsed submenu", Escape twice back to the list's cursor row; ⌥F1 then `Tab` keeps focus on the moved chooser.
-  Favorites (⌃D): "Applications collapsed submenu Favorites group (1 of 2)", ↓ "Desktop collapsed submenu". Archive
-  Enter popup: "Browse like a folder menu item menu Open archive or bundle", ↓ "Open with default app menu item".
-  Drive-index badge menu: "Rescan now menu item menu Drive index status", ↓ "Turn off indexing for this drive menu
-  item", Escape back to the badge. A submenu that never takes focus itself stays silent on every ↓. The viewer's
+  descendant at work: without it, only "menu Volume switcher"); → "testshare on 100.64.0.10 expanded submenu", ↓
+  "Connect directly now selected menu item (2 of 4)", ↓ "Use Cmdr's fast direct connection selected checked menu item (4
+  of 4)", ← "… collapsed submenu", Escape twice back to the list's cursor row; ⌥F1 then `Tab` keeps focus on the moved
+  chooser. Favorites (⌃D): "Applications collapsed submenu Favorites group (1 of 2)", ↓ "Desktop collapsed submenu".
+  Archive Enter popup: "Browse like a folder menu item menu Open archive or bundle", ↓ "Open with default app menu
+  item". Drive-index badge menu: "Rescan now menu item menu Drive index status", ↓ "Turn off indexing for this drive
+  menu item", Escape back to the badge. A submenu that never takes focus itself stays silent on every ↓. The viewer's
   right-click menu (native muda, not this primitive) was heard by ear in David's VoiceOver guide run on `main` at
   `8feba4c02` (2026-10-15). Full log: `docs/notes/accessibility-audit-2026-10.md` § VoiceOver listening runs.
 
@@ -1407,7 +1517,8 @@ Centralized toast notifications with stacking, levels, and two dismissal modes.
   plain `string`. Optional `id` for dedup (replace in place, which also re-stamps `postedAt`). Max 5 visible.
 - **Container** (`ToastContainer.svelte`): Mounted once in `(main)/+layout.svelte`, always (empty while no toast is up).
   Fixed top-right, stacks vertically, with the two live regions beside it. Reads "Keep notifications until I close
-  them".
+  them". The top stack starts below the status corner's measured bottom (`--titlebar-status-corner-bottom`,
+  `lib/status-corner/DETAILS.md` § Layout model), so no toast covers the copy's progress chip.
 - **Item** (`ToastItem.svelte`): Frame (a `role="group"` named by what it says), level icon, close button, age label,
   auto-dismiss timer for transient toasts.
 - **Speech** (`toast-speech.ts`), **keyboard reach** (`toast-focus.ts`), and **placement** (`toast-placement.ts`): the
@@ -1490,7 +1601,7 @@ Five levels. Pick by what kind of feedback the toast carries, not by how the mes
   password forgotten, direct SMB upgrade succeeded, transfer completed with at least one file actually transferred.
 - **`warn`** (amber): the user tried something that didn't go through, but no operation failed and no data is at risk.
   Soft refusals and limits hit: `Tab limit reached`, `Can't remove discovered hosts`, `Share 'X' not found on Y`,
-  `No files on the clipboard. Copy files first with ⌘C.`, `No recently closed tabs in this pane.`, rename-conflict
+  `No files on the clipboard. Copy files first with Ctrl+C.`, `No recently closed tabs in this pane.`, rename-conflict
   notices that don't abort the rename.
 - **`error`** (red): an attempted operation actually failed. Examples: `Couldn't remove ${host}`,
   `Direct connection failed: …`, `Couldn't delete saved password`. An error toast offers "Send error report…" (see
@@ -1717,10 +1828,10 @@ mismatch-warning + cursor-row neutralization treatment.
 ## ColumnList
 
 Every dialog that lists files or records in columns renders `ColumnList`: Search and Selection (`QueryResults`) today,
-Ask Cmdr's rename review (`table` semantics, content-sized rows), and the Multi-rename preview (`grid` semantics, a
-windowed source). One look, one cursor model, one width contract. The name says what it is: a list (one cursor, listbox
-semantics by default) laid out in columns. Ark UI has no table or data grid, and its `Listbox` owns selection and keys
-itself, which is exactly what this leaves to the parent.
+Ask Cmdr's rename review (`table` semantics, content-sized rows), the Multi-rename preview (`grid` semantics, a windowed
+source), and a `treegrid` mode for item trees (the Operation log's, issue #1033). One look, one cursor model, one width
+contract. The name says what it is: a list (one cursor, listbox semantics by default) laid out in columns. Ark UI has no
+table or data grid, and its `Listbox` owns selection and keys itself, which is exactly what this leaves to the parent.
 
 ### Consumer contract
 
@@ -1740,6 +1851,11 @@ itself, which is exactly what this leaves to the parent.
   ❗ the consumer must cover ALL of `start`–`end`, not just `start`: AI suggestions once checked only `start`, and the
   bottom of the drawn range sat on blank placeholders whenever it ran past the held page's end. `rowKey` keys an array's
   rows; a windowed source is keyed by index.
+- **`onReachEnd`** is for a consumer that grows the list as it's scrolled (the query dialogs' paging): it fires when the
+  rows IN VIEW (not the overscan) come within `REACH_END_ROWS` (10) of the end, which a list short enough to fit meets
+  at once, and again on every scroll or count change while that holds, so the consumer keeps one request in flight. It
+  stays quiet before the list has a layout (`reachesEnd`), so jsdom never pages. Overscan was the wrong yardstick: at 20
+  rows it covers a whole 30-row first page, so every list would ask for more the moment it opened.
 - **A cell always reads its OWN row, even while it tears down** (`heldRowOf`). Each block reads its row through its
   drawn item (`{ index, key }`), checks the row at that index still has its key (`liveRowOf`), and hands its cells the
   last row it drew when it doesn't. Ark's checkbox reads its props on the way out, and a block keyed by its row but
@@ -1747,6 +1863,12 @@ itself, which is exactly what this leaves to the parent.
   suggestions and bulk rename reviews each crashed the main window that way from Debug > Soft dialogs. So a consumer's
   `getRow` may answer `undefined` honestly, and ❌ no consumer keeps its own copy of drawn rows for teardown. Regression
   anchor: `ColumnList.teardown.svelte.test.ts` (jsdom reproduces the windowed case; the array cases showed in WebKit).
+- **Two rows with one `rowKey` are both drawn, and logged** (`drawnPass`). Svelte throws on a repeated `{#each}` key,
+  and a production build's throw names neither the list nor the key, so the dialog around the list closed with a report
+  nobody could trace (ERR-XVTB2: Search's results held one path twice). The repeat is drawn under a key of its own
+  (`DrawnItem.key`), while `rowKey` stays the row's and is what `liveRowOf` compares; `FE:columnList` logs the list's
+  `ariaLabel` and the key once. A repeat is still the consumer's bug to fix: that block loses its reuse across a
+  re-sort. Regression anchor: `ColumnList.duplicate-keys.svelte.test.ts`.
 - **Cursor**: the parent owns the index. `cursorIndex` paints `.is-under-cursor` (and `aria-selected` in a listbox or
   grid). The list reports every move it makes through `onCursorChange(index)`: a click on a data row, a `grid`'s own
   cursor keys, and `mouseenter` when `hoverMovesCursor` is on. Writing it back to `cursorIndex` is what makes them one
@@ -1777,6 +1899,27 @@ itself, which is exactly what this leaves to the parent.
   with columns: a listbox's option reads as one run of text ("a.pdf b.pdf"), while a grid keeps the column headers and
   the row count. Its focus ring (`:focus-visible`, the accent) sits inside the edge, since a consumer's rounded well
   clips what overhangs.
+- **`treegrid`**: a `grid` whose rows form a tree, for a tree too big to hold (the Operation log's item tree). The props
+  are a union on `semantics` (`ColumnListTreeProps`): a treegrid takes a WINDOWED source only, a required
+  `rowAria(row) → { level, expanded?, setSize, posInSet, describedBy? }`, and no group headings. The root is
+  `role="treegrid"`; each loaded row carries `aria-level` (1-based), `aria-expanded` only when `expanded` is set (a row
+  that can open), `aria-setsize` / `aria-posinset` among its siblings, and `aria-describedby` naming an element the
+  consumer renders in the row (a skip reason, where it came from: what a pointer user reads in a tooltip).
+  **Decision/Why: no `aria-selected` in a treegrid.** A grid marks its cursor row selected, but a tree row with a
+  checkbox would then read "selected" whatever its box says; the active descendant marks the cursor, the checkbox its
+  state. **Decision/Why: the tree stays the consumer's.** `ColumnList` knows nothing of folders: the source hands it a
+  flattened window (built in Rust, never in TS), the first column's snippet draws the indent and disclosure (a pointer
+  target, not a Tab stop), and ← / → reach the consumer's `onKeydown`, which asks `tree-cursor.ts` (`treeCursorKeyOf`,
+  `nextTreeCursor`: → opens a shut folder or steps into an open one, ← shuts an open one, steps to the parent the
+  consumer locates, or answers `leave` on a top-level row). ↑ ↓ PageUp PageDown Home End stay the grid's.
+- **A grid keeps focus on itself, never on a cell control** (`grid` and `treegrid`). A `mousedown` on a focusable thing
+  in a cell (input, label, button, `[tabindex]`) is `preventDefault`ed and the grid focused, and a `focusin` on one
+  hands focus straight back, for an engine whose label click focuses its input anyway. Why: a focused cell control drops
+  the grid's `aria-activedescendant`, and a focused checkbox toggles on the same Space the consumer answers, so it would
+  flip twice. The click still lands: the row takes the cursor and the control acts. Give such a control `tabindex={-1}`
+  too (`Checkbox`'s `tabindex` prop). Pinned in `ColumnList.svelte.test.ts` (treegrid block).
+- **A cursor moved onto a row still loading** (End into a windowed source) has no active descendant until the row lands,
+  then names it at once: `activeDescendantId` is reactive on `getRow`, so VoiceOver reads the row as a change.
 - **Named by a combobox**: a listbox given `id` takes it, and every option gets `{id}-option-{index}`, so a field
   outside the list (Search's query field) can `aria-controls` it. The exported `activeDescendantId(index)` returns that
   id only while the row is drawn (a data row, not a heading), since an `aria-activedescendant` naming an unmounted row
@@ -1833,6 +1976,21 @@ itself, which is exactly what this leaves to the parent.
   on the inner box standing in for the rest, so the scrollbar spans the whole list. Before the row height or viewport is
   known (the first frame, or the test DOM) it draws the first `FALLBACK_ROWS` (100), so a short list renders whole and
   behaves exactly like an unvirtualized one.
+- **Past the browser's height cap, the scroll is scaled** (`scrollMapping`, `windowPlacement`). WebKit stores layout
+  lengths as 1/64 px in an int32, so it clamps any box past 2^25 px (33,554,432) without a word: at the default 23.6 px
+  row, rows past about 1,421,000 sat beyond the scrollbar (verified on macOS 27.0.1 WKWebView, a Swift probe padding a
+  scroller to 47.2M px read `scrollHeight` 33,554,432, 2026-11-07). Above `MAX_SCROLL_HEIGHT_PX` (32M, under the cap
+  with room) the content is the cap, and one scrolled pixel moves `ratio` virtual ones, mapped so the scroller's last
+  position shows the last row. The window computes in virtual pixels; the drawn rows sit at
+  `start × rowHeight − (virtualTop − scrollTop)` in the content, a negative top margin when that's above the top (a
+  padding can't go negative), and the bottom spacer keeps the content at the cap. `revealScrollTop` takes the ratio, so
+  `scrollIndexIntoView` and End reach row 1,999,999 of 2,000,000. Below the cap the ratio is 1 and the spacers are
+  exactly `start × rowHeight` and `(count − end) × rowHeight`, as always. Costs of the scaled mode: the wheel moves
+  `ratio` rows per row's worth of scrolling (1.5 at 2M rows), and the rows move within the content while scrolling, so
+  the viewport sets `overflow-anchor: none` (an anchoring engine would scroll back against it). ❗ Scaled spacers snap
+  to the 1/64 px layout unit: a float difference a hair off zero once printed as `1.4e-8px`, which CSS rejects, so the
+  old spacer stayed and the content doubled. Pinned in `column-list-layout.test.ts` and `ColumnList.svelte.test.ts`
+  ("past the browser height cap"). The panes' `virtual-scroll.ts` has the same uncapped shape: #1039.
 - **Virtual rows can't grow**: content taller than the row height spills over its neighbors rather than growing the row,
   because every row's position is `index × height`. A consumer whose rows need more either raises `rowHeight` for every
   row, or, for a short list, turns virtualization off.
@@ -1881,8 +2039,9 @@ and new call sites can't hand-roll a divergent style. Two mutually exclusive mod
 
 | Prop        | Type            | Notes                                                                                               |
 | ----------- | --------------- | --------------------------------------------------------------------------------------------------- |
-| `commandId` | `CommandId?`    | Dynamic mode. Renders the command's first shortcut via `getFirstShortcutReactive`, reactively.      |
-| `key`       | `string?`       | Literal mode. A fixed key string (toast snapshots, fixed interaction keys). Never clickable.        |
+| `commandId` | `CommandId?`    | Dynamic mode. Renders the command's shortcut (the first, or `index`), reactively.                   |
+| `index`     | `number?`       | Which binding a `commandId` chip shows, from 0; past the last it renders nothing (the palette's 3). |
+| `key`       | `string?`       | Literal mode. A key no command owns (`⏎`, the typed key, a global hotkey). Never clickable.         |
 | `clickable` | `boolean?`      | Default `true` in `commandId` mode; ignored (forced non-clickable) in literal mode.                 |
 | `size`      | `'sm' \| 'md'?` | Visual density. `md` (default) is the standalone pill; `sm` tightens padding/radius for dense rows. |
 
@@ -1890,9 +2049,10 @@ Exactly one of `commandId` / `key` must be set (a dev-time error otherwise).
 
 **Truthfulness rule.** A `commandId` chip is a _claim about live app behavior_ ("pressing this does X"), so it reads the
 reactive store and updates live when the user rebinds. It renders **nothing** when the command has no binding — callers
-embedding it in prose must conditionalize the surrounding sentence. A `key` chip is just typography. Keeping both modes
-in one component is what guarantees the uniform look, while the prop split keeps the rule mechanical: customizable →
-`commandId`; fixed → `key`.
+embedding it in prose conditionalize the surrounding sentence on `commandHasShortcut`. Toasts use live chips too
+(`../shortcuts/DETAILS.md` § Shortcuts as text). A `key` chip is just typography. Keeping both modes in one component is
+what guarantees the uniform look, while the prop split keeps the rule mechanical: customizable → `commandId`; fixed →
+`key`.
 
 **Clickable variant.** In `commandId` mode (and `clickable` not set to `false`) the chip is a real
 `<button type="button">` wrapping the `<kbd>` and an `sr-only` "Customize the {command name} shortcut", so its name is
@@ -1926,12 +2086,12 @@ The `shortcut-<commandId>` anchor-id convention (shared with the Settings sectio
 exported `shortcutAnchorId(commandId)` in `lib/settings/settings-window.ts` so it can't drift.
 
 **Where literal chips render the fixed interaction keys (Class B).** Beyond the live `commandId` sites, literal-mode
-chips give the uniform key look to fixed (non-customizable) interaction keys: the search dialog's empty-state tip (`⌘N`
-/ `⌘H` / `⌘Enter`), the run button's `⏎`, the scope popover's `⌥C` / `⌥V`, the recent-items dropdown's `↑↓` / `Enter`,
-the viewer's binary-warning `⇧Space` / `Enter`, `LoadingIcon`'s `Esc` cancel hint, and the `PtpcameradDialog` `Ctrl+C`.
-These keys are static by nature (no registry command, never clickable); the chip only unifies their appearance. The
-network browser's refresh hint is NOT one of them any more: it names `pane.refresh`, so the hint moves with a rebind
-(non-clickable, because the whole status bar is already a refresh button).
+chips give the uniform key look to fixed (non-customizable) interaction keys: the run button's `⏎`, the scope popover's
+`⌥C` / `⌥V`, the recent-items dropdown's `↑↓` / `Enter`, the viewer's binary-warning `⇧Space` / `Enter`, `LoadingIcon`'s
+`Esc` cancel hint, and the `PtpcameradDialog` `Ctrl+C`. These keys are static by nature (no registry command, never
+clickable); the chip only unifies their appearance. The network browser's refresh hint is NOT one of them any more: it
+names `pane.refresh`, so the hint moves with a rebind (non-clickable, because the whole status bar is already a refresh
+button).
 
 **Class B sites kept un-migrated (deliberate exceptions):**
 

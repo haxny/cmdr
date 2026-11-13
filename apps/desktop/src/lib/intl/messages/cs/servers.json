@@ -191,6 +191,10 @@
   "@servers.refusal.certificateUntrusted": {
     "sourceHash": "b8f3b4a"
   },
+  "servers.refusal.certificateRejected": "Certifikát tohoto serveru je odvolaný nebo poškozený, takže se k němu Cmdr nepřipojí. Požádejte toho, kdo server spravuje, aby certifikát nahradil.",
+  "@servers.refusal.certificateRejected": {
+    "sourceHash": "95c3159"
+  },
   "servers.refusal.notAWebdavServer": "Na této adrese neodpovídá žádný server WebDAV.",
   "@servers.refusal.notAWebdavServer": {
     "sourceHash": "4c702d4"
@@ -889,6 +893,18 @@
   "servers.paneState.guestSessionRefused": "Cmdr se ke sdílené složce {name} nepřihlásil jako host",
   "@servers.paneState.guestSessionRefused": {
     "sourceHash": "36ad371"
+  },
+  "servers.paneState.encryptionRequired": "Cmdr se znovu nepřipojil: server připojení zašifrovat nedokáže a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“.",
+  "@servers.paneState.encryptionRequired": {
+    "sourceHash": "f04a96a"
+  },
+  "servers.paneState.negotiationInvalid": "Cmdr se znovu nepřipojil: server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl. Může to způsobit server, který nefunguje správně, ale také někdo, kdo zasahuje do připojení. Zkontrolujte svou síť a nastavení serveru.",
+  "@servers.paneState.negotiationInvalid": {
+    "sourceHash": "8a4a845"
+  },
+  "servers.paneState.encryptionUnavailable": "Cmdr se znovu nepřipojil: sdílená složka přijímá jen šifrovaná připojení a server se s Cmdrem nedohodl na způsobu, jak připojení zašifrovat. Zkontrolujte nastavení šifrování SMB na serveru.",
+  "@servers.paneState.encryptionUnavailable": {
+    "sourceHash": "d64e081"
   },
   "servers.paneState.guestSessionRefusedHint": "Přihlášení mělo proběhnout tvým účtem, ale server místo toho nabídl relaci hosta. Obvykle to znamená, že heslo bylo špatně. Výjimečně to znamená, že někdo zasahuje do připojení.",
   "@servers.paneState.guestSessionRefusedHint": {

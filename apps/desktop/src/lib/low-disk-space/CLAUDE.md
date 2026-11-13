@@ -35,8 +35,11 @@ detector, the `set_low_disk_space_config` live-apply command).
   is noise. Don't add a fourth enum value.
 - **NOT FDA-gated** (unlike the Downloads siblings in the same Settings section): the backend poller reads `statfs`,
   which needs no TCC permission. Don't add a gate.
-- **The bridge bails on `'off'` as defense in depth**: the backend removes its watcher when off, so no event should
-  arrive, but the bridge re-checks the mode per event in case a settings flip races an in-flight emit.
+- **The bridge bails on `'off'` as defense in depth**: the backend emits no `low-disk-space` when off, but the bridge
+  re-checks the mode per event in case a settings flip races an in-flight emit.
+- **The warning's threshold is the warning's alone.** The drive index pauses on its own Advanced setting
+  (`advanced.indexPauseFreeSpacePercent`, cmdr#1002) and reads the boot volume on demand, so the boot-volume watcher is
+  registered only while the warning is on. DETAILS § The two settings.
 
 Architecture, flows, and decisions: `DETAILS.md`. Read it before any non-trivial work here: editing, planning,
 reorganizing, or advising.

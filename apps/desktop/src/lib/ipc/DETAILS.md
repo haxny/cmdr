@@ -61,13 +61,13 @@ the only place outside `lib/ipc/` that calls `events.*.emit`.
 
 ### Two families stay string-based (can't be typed)
 
-- **The `mcp-*` MCP-dispatch relay** (`mcp/executor/mod.rs`, `mcp/resources/mod.rs`): a generic
+- **The `mcp-*` MCP-dispatch relay** (`tools/actions/mod.rs`, `tools/resources/mod.rs`): a generic
   `mcp_round_trip_with_timeout(app, event: &str, payload: Value, …)` emits a runtime-built name with a free-form
   `serde_json::Value` payload, both specta blockers. The test is "goes through the generic relay", NOT "starts with
   `mcp-`": `mcp-settings-close` is named `mcp-*` but is a distinct static `emit_to("settings", …)` with a unit payload,
   so it IS a typed `Event`.
-- **`viewer:file-changed:<session-id>`** (`file_viewer/session.rs`): the session id is interpolated into the event name
-  at runtime, so there's no static struct to collect.
+- **`viewer:file-changed:<session-id>`** (`apps/desktop/src-tauri/src/file_viewer/app_host.rs`): the session id is
+  interpolated into the event name at runtime, so there's no static struct to collect.
 
 The same type-shape constraints as commands apply (no `skip_serializing_if`, no `serde_json::Value`); see § Type shape
 constraints below.
@@ -263,8 +263,8 @@ regenerate, migrate the call site to `commands.foo(...)`.
 2. `cd apps/desktop && pnpm bindings:regen`.
 3. Manually inspect the `bindings.ts` diff before merging. RC bumps can shift output format (whitespace, type names,
    helper layout). If the diff is purely cosmetic, fine. If it changes API shapes the FE consumes, walk the consumers.
-4. Run `pnpm check`, then `pnpm check --only-slow`, to catch Linux-stub breakage (ask: did the new specta version change
-   which derives it requires?).
+4. Run `pnpm check clippy`, then `pnpm check --only-slow`, to catch Linux-stub breakage (ask: did the new specta version
+   change which derives it requires?).
 5. Re-evaluate § Excluded commands: if the new RC supports `skip_serializing_if` or `serde_json::Value`, migrate the
    relevant commands and shrink the table.
 
@@ -324,7 +324,7 @@ import { commands } from './bindings'
 
 const ipc = installIpcMock()
 ipc.mock('move_files', () => null)
-await commands.moveFiles(sources, destination, config, null)
+await commands.moveFiles(sources, destination, config, 'user')
 const call = ipc.lastCall('move_files')
 expect(call?.payload).toMatchObject({ sources, destination /* ... */ })
 ```

@@ -39,23 +39,54 @@ mod caps;
 mod carried;
 mod classes;
 mod flags;
+mod items;
 mod mode;
+mod platform;
 mod staged;
 
 use std::path::Path;
 
-use crate::log_private::LogPrivate;
-
 pub use blockers::{
-    OpenedFolder, ParentOpening, RemovalLock, RemovalRefusal, Unblock, clear_blockers, open_parent_folder,
-    removal_lock, remove_dir_clearing_blockers, remove_file_clearing_blockers, remove_tree_clearing_blockers,
+    OpenedFolder, ParentOpening, RemovalLock, RemovalRefusal, Unblock, remove_dir_clearing_blockers,
+    remove_file_clearing_blockers, remove_tree_clearing_blockers,
 };
-pub use caps::MetadataCaps;
-pub use carried::{CarriedMetadata, Xattr};
+pub use caps::{MetadataAsk, MetadataCaps};
+pub use carried::CarriedMetadata;
 pub use classes::MetadataClasses;
 pub use flags::UserFlags;
+pub use items::{StagedItem, StagedTimes, Xattr};
 pub use mode::{default_file_mode, default_folder_mode, routed_mode};
-pub use staged::{StagedItem, StagedTimes, apply_staged};
+pub use staged::apply_staged;
+
+// The blockers' public doors sit here, not in `blockers.rs`: that module holds the types the
+// per-OS arms answer in, so a door there would make it and `platform/` import each other.
+
+/// Clears `path`'s own `uchg`/`uappnd` and strips its ACL, flags first because
+/// `uchg` refuses an ACL write. Never follows a symlink. On Linux there's never
+/// anything to clear (`blockers.rs`' module docs).
+pub fn clear_blockers(path: &Path) -> Unblock {
+    platform::clear_blockers(path)
+}
+
+/// Whether `path` itself (never a symlink's target) wears a [`RemovalLock`].
+/// System flags win over the user's lock: an item wearing both can't move
+/// either way. A deny entry that only reaches the item's future children
+/// (`only_inherit`) doesn't count, and neither does an ACL that can't be read:
+/// the move then meets the refusal where it would have anyway. Always
+/// [`RemovalLock::Free`] off macOS (`blockers.rs`' module docs).
+pub fn removal_lock(path: &Path) -> RemovalLock {
+    platform::removal_lock(path)
+}
+
+/// Opens the folder holding `child` so `child` can leave it: clears its own
+/// `uchg`/`uappnd`, strips its ACL (a `deny delete_child` refuses the unlink),
+/// and adds owner write and search when it lacks them (a `0500` folder refuses
+/// it too). For a folder a copy made and carried a source's metadata onto, which
+/// a reversal now empties. ❗ The folder isn't removed here: what's opened is put
+/// back by [`OpenedFolder::close`].
+pub fn open_parent_folder(child: &Path) -> ParentOpening {
+    platform::open_parent_folder(child)
+}
 
 /// What happened to one metadata class on one item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +100,24 @@ pub enum ClassOutcome {
     NotApplicable,
     /// The source had nothing of this class to carry.
     Absent,
+}
+
+impl ClassOutcome {
+    /// The outcome that says more about what the copy lost: a refusal outranks a
+    /// class the destination can't hold, which outranks a kept one.
+    #[cfg_attr(
+        target_family = "wasm",
+        allow(dead_code, reason = "the browser build writes no xattrs")
+    )]
+    pub(super) fn worse(self, other: ClassOutcome) -> ClassOutcome {
+        use ClassOutcome::{Kept, NotApplicable, Refused};
+        match (self, other) {
+            (Refused, _) | (_, Refused) => Refused,
+            (NotApplicable, _) | (_, NotApplicable) => NotApplicable,
+            (Kept, other) | (other, Kept) => other,
+            (a, _) => a,
+        }
+    }
 }
 
 /// Per class, what one apply call did. Returned by every apply function in
@@ -168,9 +217,7 @@ impl MetadataReport {
     }
 }
 
-/// An ACL as the helper carries it: opaque entries, read and written whole.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Acl(Vec<exacl::AclEntry>);
+pub use platform::{Acl, LOCAL_DISK_CAPS};
 
 /// The metadata that goes on an item only after its landing rename, because on
 /// the staged item it would refuse that rename or a later one.
@@ -196,7 +243,7 @@ impl LandedMetadata {
     pub fn of_source_acl(source: &Path) -> Self {
         Self {
             mode: None,
-            acl: read_acl(source),
+            acl: platform::read_acl(source),
             flags: UserFlags::NONE,
         }
     }
@@ -252,80 +299,22 @@ pub fn apply_landed(path: &Path, set: &LandedMetadata) -> MetadataReport {
     note_helper_call();
     let mode = match set.mode {
         None => ClassOutcome::Absent,
-        Some(mode) => write_mode(path, mode),
+        Some(mode) => platform::write_mode_at(path, mode),
     };
     let acl = match &set.acl {
         None => ClassOutcome::Absent,
-        Some(acl) => write_acl(path, acl),
+        Some(acl) => platform::write_acl(path, acl),
     };
     let flags = if set.flags.is_empty() {
         ClassOutcome::Absent
     } else {
-        flags::add_flags(path, set.flags)
+        platform::add_flags(path, set.flags)
     };
     MetadataReport {
         mode,
         acl,
         flags,
         ..MetadataReport::ABSENT
-    }
-}
-
-/// `chmod` by path. Only ever a folder, which isn't a link, so following one
-/// can't reach anywhere else.
-fn write_mode(path: &Path, mode: u32) -> ClassOutcome {
-    use std::os::unix::fs::PermissionsExt as _;
-    match std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)) {
-        Ok(()) => ClassOutcome::Kept,
-        Err(e) => {
-            log::debug!(target: "metadata", "couldn't set mode {mode:o} on {}: {e}", LogPrivate::path(path));
-            ClassOutcome::Refused
-        }
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn read_acl(path: &Path) -> Option<Acl> {
-    match exacl::getfacl(path, exacl::AclOption::SYMLINK_ACL) {
-        Ok(entries) if !entries.is_empty() => Some(Acl(entries)),
-        Ok(_) => None,
-        Err(e) => {
-            log::debug!(target: "metadata", "couldn't read the ACL of {}: {e}", LogPrivate::path(path));
-            None
-        }
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn read_acl(path: &Path) -> Option<Acl> {
-    match exacl::getfacl(path, None) {
-        // A named user or group, or a default ACL, is what makes it more than the mode.
-        Ok(entries)
-            if entries
-                .iter()
-                .any(|e| !e.name.is_empty() || e.flags.contains(exacl::Flag::DEFAULT)) =>
-        {
-            Some(Acl(entries))
-        }
-        Ok(_) => None,
-        Err(e) => {
-            log::debug!(target: "metadata", "couldn't read the ACL of {}: {e}", LogPrivate::path(path));
-            None
-        }
-    }
-}
-
-fn write_acl(path: &Path, acl: &Acl) -> ClassOutcome {
-    #[cfg(target_os = "macos")]
-    let written = exacl::setfacl(&[path], &acl.0, exacl::AclOption::SYMLINK_ACL);
-    #[cfg(not(target_os = "macos"))]
-    let written = exacl::setfacl(&[path], &acl.0, None);
-    match written {
-        Ok(()) => ClassOutcome::Kept,
-        Err(e) => {
-            log::debug!(target: "metadata", "couldn't set the ACL on {}: {e}", LogPrivate::path(path));
-            ClassOutcome::Refused
-        }
     }
 }
 
@@ -350,3 +339,6 @@ fn note_helper_call() {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_characterization_tests;

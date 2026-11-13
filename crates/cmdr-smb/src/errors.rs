@@ -39,6 +39,14 @@ pub fn classify_error(err: &smb2::Error) -> ShareListError {
     {
         return ShareListError::HostUnreachable { message };
     }
+    // By variant: the two share the `Unsupported` kind and mean different things. The
+    // server requiring encryption it couldn't agree on is the server's setting;
+    // `EncryptionRequired` is Cmdr's own (`SmbEncryption`).
+    match err {
+        smb2::Error::EncryptionUnavailable { .. } => return ShareListError::EncryptionUnavailable { message },
+        smb2::Error::EncryptionRequired => return ShareListError::EncryptionRequired { message },
+        _ => {}
+    }
     match err.kind() {
         ErrorKind::AuthRequired => ShareListError::AuthRequired { message },
         ErrorKind::AccessDenied => ShareListError::AuthFailed { message },
@@ -46,6 +54,7 @@ pub fn classify_error(err: &smb2::Error) -> ShareListError {
         // Only a named login gets here, so the credentials are what's wrong.
         ErrorKind::GuestSessionRefused => ShareListError::AuthFailed { message },
         ErrorKind::SignatureInvalid => ShareListError::SignatureInvalid { message },
+        ErrorKind::NegotiateValidationFailed => ShareListError::NegotiationInvalid { message },
         ErrorKind::NotFound => ShareListError::ProtocolError { message },
         ErrorKind::ConnectionLost => ShareListError::HostUnreachable { message },
         ErrorKind::TimedOut => ShareListError::Timeout { message },
@@ -80,7 +89,7 @@ mod tests {
 
     fn guest_offered() -> smb2::Error {
         smb2::Error::GuestSessionRefused {
-            username: "david".to_string(),
+            username: "test_user_3".to_string(),
             anonymous: false,
         }
     }
@@ -123,6 +132,54 @@ mod tests {
         ));
     }
 
+    /// A negotiation the server didn't confirm (smb2 0.41) is a possible sign of tampering, like a
+    /// refused signature: typed, not auth, and never the `ProtocolError` that sends a listing down
+    /// the unverified CLI fallback.
+    #[test]
+    fn an_unconfirmed_negotiation_is_typed_and_not_an_auth_error() {
+        let err = smb2::Error::NegotiateValidationFailed {
+            reason: "the server answered a different dialect".to_string(),
+        };
+        assert!(!is_auth_error(&err));
+        assert!(matches!(
+            classify_error(&err),
+            ShareListError::NegotiationInvalid { .. }
+        ));
+        assert!(matches!(
+            classify_authenticated_error(&err),
+            ShareListError::NegotiationInvalid { .. }
+        ));
+    }
+
+    /// A server that only accepts encrypted connections, on a connection that agreed on no cipher.
+    /// Its own answer, ❌ never `ProtocolError`: the CLI fallback lists unencrypted.
+    #[test]
+    fn a_server_requiring_encryption_it_did_not_negotiate_is_typed() {
+        let err = smb2::Error::EncryptionUnavailable { share: None };
+        assert!(!is_auth_error(&err));
+        assert!(matches!(
+            classify_error(&err),
+            ShareListError::EncryptionUnavailable { .. }
+        ));
+    }
+
+    /// Cmdr requiring encryption on a connection that can't have it (a guest session, or no
+    /// cipher). Its own answer, ❌ never `ProtocolError`, whose CLI fallback lists unencrypted,
+    /// and not an auth error, so no retry path reads it as "try other credentials".
+    #[test]
+    fn encryption_cmdr_requires_and_cannot_get_is_typed() {
+        let err = smb2::Error::EncryptionRequired;
+        assert!(!is_auth_error(&err));
+        assert!(matches!(
+            classify_error(&err),
+            ShareListError::EncryptionRequired { .. }
+        ));
+        assert!(matches!(
+            classify_authenticated_error(&err),
+            ShareListError::EncryptionRequired { .. }
+        ));
+    }
+
     #[test]
     fn test_is_auth_error() {
         assert!(is_auth_error(&smb2::Error::Auth {
@@ -156,7 +213,7 @@ mod tests {
     /// credentials are WRONG, not that authentication is required. Without the
     /// context-aware classifier, a wrong password surfaced as "Authentication required.
     /// Please enter your credentials." in the login form (observed in QA against the
-    /// Naspolya NAS) instead of "Invalid username or password."
+    /// Testnas NAS) instead of "Invalid username or password."
     #[test]
     fn test_classify_authenticated_error_maps_rejection_to_auth_failed() {
         match classify_authenticated_error(&smb2::Error::Auth {

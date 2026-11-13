@@ -20,7 +20,7 @@ Two implementations:
   `exec_chat_stream_request` (the prompt-only helpers can't express a multipart tool loop).
 - `FakeAgentLlm` (`fake.rs`) is scripted with `ScriptedTurn`s (one consumed per `respond`, or picked per call from the
   prompt with `by_prompt`, which `latest_user_turn` serves) and records every `messages` slice via `calls_seen()`, so a
-  test asserts the exact assembled prompts. `CallRawTool(name, args)` emits a raw tool name to exercise the read-only
+  test asserts the exact assembled prompts. `CallRawTool(name, args)` emits a raw tool name to exercise the
   parse gate. `SayThenCall` narrates, then calls: its text and call starts interleave on the wire while its `End`
   message holds one text, then every call (genai's `StreamEnd` order). Each turn's `End` reports zero usage, or what `script_with_usage` gives it. Call ids are
   `fake-call-{index}` PER ROUND, so they collide across rounds on purpose: the tool-line tests rely on it (❌ don't
@@ -64,7 +64,7 @@ genai → agent (parse), per `genai_content_to_agent_parts(content, origin)`, st
   back is right for all three; any dedupe here would have to know which copy each adapter reads.
 - `ToolCall` → `AgentToolCall`, with `tool = ToolId::from_wire_name(fn_name)` and its own `thought_signatures` kept as
   its reasoning. A call with a blank `fn_name` is dropped instead.
-- `Binary` → dropped (the agent's read-only toolset never produces it).
+- `Binary` → dropped (no tool result carries bytes).
 - After the parts, `build_agent_message_from_stream_end` adds the stream's `captured_reasoning_content` as a LEADING
   `Reasoning{reasoning_content}` part, for a chat-completions endpoint that takes it back, when the content holds no
   `ReasoningContent` already: genai's chat-completions streamer keeps reasoning text out of `captured_content`.
@@ -125,8 +125,10 @@ call's split). Verified 2026-10-29 with the real keys:
 - **`gpt-6.1-terra`** (`Automatic`): calls 2 and 3 read 2,032 and 2,116 and wrote 84 and 105 (call 1 read too: the
   same prefix from a run minutes earlier, inside the 30-minute TTL). Metered $0.0004 and $0.0003 against $0.0023 and
   $0.0022.
-- **OpenRouter to Claude** (`TopLevel`): not reached, the key has no credits (HTTP 402). The request body is pinned by
-  the fixture test; `smoke_openrouter_claude_cache_reads` is the live check once the account has credits.
+- **OpenRouter to Claude** (`TopLevel`, verified 2026-11-05, `smoke_openrouter_claude_cache_reads`): every call read
+  the prefix back, 3,345, 3,493, and 3,493 tokens (call 1 too: the same prefix from a run minutes earlier), and call 3
+  wrote only the new round (162). Metered $0.0009, $0.0012, and $0.0015 against $0.0072, $0.0078, and $0.0081
+  uncached.
 
 Tests: `genai_impl/cache.rs` (which plan each model gets), `genai_impl/tests.rs`
 (`the_automatic_plan_marks_no_message`), `replay_fixtures.rs`
@@ -184,7 +186,7 @@ runs below, 2026-10-27):
   top-level `{type: "reasoning", encrypted_content}` input item ahead of the `function_call`. Requests run `store:
   false`, so the encrypted copy is the only one (`include: ["reasoning.encrypted_content"]`). genai captures it as
   a `ThoughtSignature` and sends it back as that input item.
-- **OpenAI chat-completions** (`o3`, `gpt-4.1`, Azure OpenAI): stateless. OpenAI keeps the reasoning server-side and
+- **OpenAI chat-completions** (`gpt-4.1`, o-series on Azure OpenAI): stateless. OpenAI keeps the reasoning server-side and
   returns none, so nothing round-trips and nothing has to.
 - **Gemini** (native API): the `thoughtSignature` on each `functionCall` part, back on that same part (Gemini 3
   validates the first call's signature in the current turn), and one on a text part back on that text. genai 0.7 keeps
@@ -198,7 +200,7 @@ runs below, 2026-10-27):
   live (no DeepSeek key); Fireworks' DeepSeek V4.1 below speaks the same format.
 - **Mistral** (`magistral-*`): reasoning streams as `thinking` content chunks and must go back as a leading `thinking`
   chunk; a `reasoning_content` field 422s (extra fields forbidden). The host routes to genai's Mistral dialect, which
-  does both. Not yet run live (the key was rate-limited on every call, 2026-10-27): `smoke_mistral_tool_loop`.
+  does both. Not yet run live: our free key gets no requests on `magistral-*` (§ Tests), `smoke_mistral_tool_loop`.
 - **Groq**: returns reasoning in `reasoning`, and 400s an assistant turn carrying `reasoning_content` ("property
   'reasoning_content' is unsupported", verified on `openai/gpt-oss-120b`, live tool loop, 2026-10-27). Reasoning stays
   out of the replay.
@@ -206,9 +208,8 @@ runs below, 2026-10-27):
   DeepSeek and Kimi there keep their continuity.
 - **OpenRouter**: continuity rides `reasoning_details` (signed, encrypted, and summary blocks), wanted back verbatim
   and in order; `reasoning_content` is accepted beside them (OpenRouter's reasoning-tokens guide, "Preserving
-  Reasoning", checked 2026-10-27). Upstream genai 0.7.1 captures the blocks on the non-streaming path only, so Cmdr
-  vendors a patch that merges the streamed pieces too (`vendor/genai/CMDR-PATCH.md`); they arrive as `Custom`
-  parts and go back as `reasoning_details`. Unverified live (the key has no credits).
+  Reasoning", checked 2026-10-27). genai captures them on both paths (the streamed pieces merge into blocks since 0.7.3, upstreamed from
+  Cmdr's jeremychone/rust-genai#360); they arrive as `Custom` parts and go back as `reasoning_details`. Unverified live (the key has no credits).
 - **Everything else on chat-completions** (Together, xAI, Qwen/DashScope, Perplexity, Ollama, LM Studio, custom, and
   Cmdr's own llama-server): unverified, so they keep what they always got, no reasoning back. Wrongly sending it is a
   400 that wedges the loop (Groq); wrongly withholding it costs continuity, except on a provider that requires it.
@@ -264,26 +265,48 @@ Caveats for the picker:
 ## Error mapping
 
 Provider transport errors are classified by HTTP status once, upstream, in `crate::ai` (`ai_error_for_status`:
-401/403 → auth, 429 → rate-limited). `genai_impl` maps that `AiError` to the seam's `AgentLlmError` variant-to-variant
+401/403 → auth, 413 → request too large, 429 → rate-limited, or `ModelNotInPlan` when its request-limit header is zero, 503/529 → `Overloaded` with its `Retry-After`). `Overloaded` is the one transient kind the runtime retries (`../chat/DETAILS.md` § A busy provider); `genai_impl/tests/overloaded.rs` pins a real 503 through genai's Gemini adapter. `RequestTooLarge` is the plan-too-small case and `ModelNotInPlan` the plan-without-this-model case (§ Tests); the rail words both with the provider's name and the wake loop treats both as settled, like a spent quota. `genai_impl` maps that `AiError` to the seam's `AgentLlmError` variant-to-variant
 (`impl From<AiError>`), so there is no message-string matching anywhere. `AiError::Managed` stays typed as
 `AgentLlmError::Managed(refusal)` (the runtime's `ManagedByOrganization`), never a `Provider` string
 (`../../ai/DETAILS.md` § Managed policy). `AgentLlmError::NoKey` /
 `NotConfigured` / `BudgetExhausted` are pre-flight/runtime states the runtime raises, not transport errors.
 
-## `ToolId` and the read-only gate
+## `ToolId` and the gate
 
 `ToolId` is a typed tool name with an `Unrecognized(String)` fallback, serialized transparently as its bare wire name
-(the genai `fn_name`, the DB token, and the IPC string are one identical value). `from_wire_name` is total: an unknown
-name resolves to `Unrecognized` rather than failing, so the raw name stays representable for the transparent UI and the
-typed "tool not available" result. The read-only guarantee is that `Unrecognized` (and any future write tool) is never
-in `agent_tool_view()`, so dispatch refuses it — a typed view-membership check, not a string match. The known variants
-are the read-only families, pinned 1:1 to `agent_tool_view()` by a structural test in `agent/tools` (so the catalog
-lives in `agent/tools/DETAILS.md` and this list can't rot beside it); `ToolId::KNOWN` excludes `Unrecognized` by design.
-`ProposeRenamePlan` and `ProposeSuggestions` are the proposing variants: they stage a reviewable plan and remain subject
-to the same typed-view gate, never an approval or write route. `NothingToSuggest` is the odd one out — a pure SIGNAL
-whose handler changes nothing, so that a wake's outcome is observable typed rather than read out of the model's wording.
+(the genai `fn_name`, the DB token, and the IPC string are one identical value). `mcp_tools!` generates it from the tool
+table, one variant per entry; `types.rs` re-exports it (`../../tools/DETAILS.md` § The table). `from_wire_name` is total:
+a name outside the table resolves to `Unrecognized` rather than failing, so the raw name stays representable for the
+transparent UI and the typed "tool not available" result. Being known says nothing about being allowed: `delete` parses
+as `ToolId::Delete`, and the gate refuses it by a typed view-membership check, never a string match
+(`../tool_gate.rs::refuse_unavailable`). `ToolId::KNOWN` is every table entry and excludes `Unrecognized` by design. A
+stored call reloads through the same parse, so an old thread's refused `delete` line now reads as that tool, refused.
+`NothingToSuggest` is the odd one out — a pure SIGNAL whose handler changes nothing, so that a wake's outcome is
+observable typed rather than read out of the model's wording.
 
 ## Tests
+
+**Lazy tool loading, live** (verified on these models, `smoke_*_deferred_tool`, 2026-11-02; each is one turn on the real
+prefix): `claude-haiku-5-5`, `gpt-5.5`, and `gemini-3.6-flash` read `tool_details`, then `use_tool`, with no problem on the
+way, and each provider takes the stored `use_tool` back on replay. `gpt-4.1-mini` and Ministral 3B on Cmdr's llama-server
+skip `tool_details` and guess. What they do: `../../tools/DETAILS.md` § Lazy loading.
+
+- **`gemini-3.8-flash`** (the Gemini preset's default): reads `tool_details`, then `use_tool`, with no problem on the
+  way (verified `smoke_gemini_default_deferred_tool`, 2026-11-03). The model was under "high demand" that night: a
+  tiny `generateContent` 503'd, and the three-call turn took 372 s, so a single call can come close to the rail's
+  120 s stall limit (`chat::context::STREAM_STALL_TIMEOUT`) while Google is overloaded. A 503 is now retried (`../chat/DETAILS.md` § A busy provider), and `ask_cmdr_turn` counts busy retries and stalls per preset and model; the default stays `gemini-3.8-flash` unless those numbers show a pattern (decided 2026-11-04, #921).
+- **Mistral**: the host takes the prefix, the tool-search pair, and a stored `use_tool` back (verified on
+  `ministral-14b-latest`, `MISTRAL_MODEL=ministral-14b-latest smoke_mistral_deferred_tool`, 2026-11-03). Like Ministral
+  3B locally, it skips `tool_details`, guesses `sortBy`, and gets it right on the gate's second try. That's why
+  `ministral-14b-latest` is the preset's default: `mistral-small-latest` stays unproven, since our key's free workspace gets
+  `x-ratelimit-limit-req-minute: 0` on it (and on `mistral-medium-*`, `magistral-small-*`, `devstral-small-*`), so even
+  a five-token request 429s, while the Ministral models and `open-mistral-nemo` answer (probed five times,
+  04:04–04:25 UTC, 2026-11-03). Proving `mistral-small-latest` needs a key on a paid plan. That zero-limit 429 is its own typed kind (`AiError::ModelNotInPlan` → `AgentErrorKind::ModelNotInPlan`, wire `modelNotInPlan`), so the rail says the plan lacks the model instead of "busy or out of quota".
+- **Groq's free tier**: refuses every turn, because its 8,000-tokens-a-minute cap is below the fixed prefix (HTTP 413,
+  "Request too large … Limit 8000, Requested 9,077", 2026-11-03). That 413 is its own typed kind
+  (`AiError::RequestTooLarge` → `AgentErrorKind::RequestTooLarge`), and the rail names the provider and says the
+  plan's limit is the problem. We keep the core prefix rather than trim it under 8,000, which would cost every other
+  provider a `tool_details` round trip (#895).
 
 - `types.rs`: `ToolId` serializes as a bare wire name; the `from_wire_name` gate shape; an `AgentMessage` with a
   tool-call-with-reasoning survives a serde round-trip with the blob intact (DB persistence fidelity).

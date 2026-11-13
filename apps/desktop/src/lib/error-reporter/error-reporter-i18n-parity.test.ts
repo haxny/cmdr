@@ -13,9 +13,13 @@
  * `one` for 1, `other` for 0 and 2+, matching `pluralize` exactly.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { beforeEach, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { t, tString } from '#lib/intl/messages.svelte.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// These goldens pin the English a Mac shows, so they read the macOS branch of platform-variant copy.
+beforeEach(() => withPlatform('macos'))
 
 beforeAll(() => {
   _setLocaleForTests('en-US')
@@ -77,7 +81,7 @@ describe('error-reporter dialog copy parity (en)', () => {
 
 describe('error-reporter toast copy parity (en)', () => {
   it('resolves the post-send toast', () => {
-    expect(tString('errorReporter.sentToast.message')).toBe('Error report sent. Your reference ID is')
+    expect(tString('errorReporter.sentToast.message')).toBe('Error report sent. Your reference ID:')
     expect(tString('errorReporter.sentToast.dismiss')).toBe('Dismiss')
     expect(tString('errorReporter.sentToast.copyId')).toBe('Copy ID')
     expect(tString('errorReporter.sentToast.copied')).toBe('Copied')
@@ -97,7 +101,7 @@ describe('error-reporter toast copy parity (en)', () => {
   })
 
   it('resolves the amended-report toast', () => {
-    expect(tString('errorReporter.amendedToast.message')).toBe('Note added to your report. Your reference ID is')
+    expect(tString('errorReporter.amendedToast.message')).toBe('Note added to your report. Your reference ID:')
   })
 })
 

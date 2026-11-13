@@ -6,12 +6,20 @@ Two MCP servers are available when the app is running via `pnpm dev`.
 
 - **cmdr** (Cmdr MCP HTTP server): High-level app control: navigation, file operations, search, dialogs, state
   inspection. This is the primary way to test and interact with the running app. Architecture docs:
-  `src-tauri/src/mcp/CLAUDE.md`.
+  `src-tauri/src/mcp/CLAUDE.md` (the transport) and `src-tauri/src/tools/CLAUDE.md` (the tools).
 - **tauri** (`tauri-plugin-mcp-bridge` WebSocket bridge): Low-level Tauri access: screenshots, DOM inspection, JS
   execution, IPC calls. Use for visual verification and UI automation.
 
 Both bind `127.0.0.1` only (the bridge had to be forced; the plugin default is `0.0.0.0`, which would expose the
 WebSocket to the LAN).
+
+## Direct mode
+
+Off direct mode a client refuses the `DevOnly` tools (`dialog_confirm`, `resolve_conflict`, `queue_move_locked`,
+`connect_to_server`, `ai_search`), memory, and file contents, with `data: { reason: "directModeOff" }`, and a
+`Sensitive` tool shows a person a question. To drive a dev app fully, start it with `CMDR_MCP_DIRECT_MODE=1 pnpm dev`.
+An E2E or capture run has it on by itself. Only debug and `playwright-e2e` builds honor either; a release build never
+has direct mode. `apps/desktop/src-tauri/src/tools/DETAILS.md` § Direct mode.
 
 ## Port discovery
 
@@ -106,7 +114,7 @@ Full token model (why a per-launch CSPRNG token, the `CMDR_MCP_TOKEN` override, 
 ## Action-tool ack contract
 
 Action tools (`copy`, `move`, `delete`, `mkdir`, `mkfile`, `select`, `toggle_hidden`, `set_view_mode`, `sort`, `tab`,
-`nav_to_parent`, `nav_back`, `nav_forward`, and `dialog` open/close/focus/confirm) now wait for the frontend to
+`nav_to_parent`, `nav_back`, `nav_forward`, `dialog` open/close/focus, and `dialog_confirm`) wait for the frontend to
 acknowledge the dispatched action before returning `OK`. Default budget is 1500 ms; the navigation family
 (`nav_to_parent`, `nav_back`, `nav_forward`) gets 5 s because remote backends (SMB, MTP) routinely need a few seconds
 for their directory listing even on success. `open_under_cursor` uses a true round-trip (`mcp-response` from the FE
@@ -123,7 +131,7 @@ no state push fires.
 `nav_to_path` goes one step further: its reply carries a typed outcome, so the result says what the pane DID, not what
 was asked of it. Three shapes, and only the first is an `OK`:
 
-- **Navigated**: the pane came to rest on the target. `OK: Navigated left pane to /Users/david`.
+- **Navigated**: the pane came to rest on the target. `OK: Navigated left pane to /Users/test_user_3`.
 - **Fell back**: the pane came to rest somewhere else, which is what an edge-flow fallback (MTP-fatal, retry, open-home)
   does after a destination fails to list. The error names both places: read `cmdr://state` for what the pane is showing.
 - **Didn't settle**: no listing completed inside the FE's 20 s window. The pane reports its destination optimistically
@@ -135,8 +143,10 @@ directory the pane never reached.
 
 What this means for automation:
 
-- `OK` is now a meaningful contract: the FE accepted the action. The downstream operation may still be running (a copy
-  of 10 GB returns `OK` when the FE accepts the dialog, not when bytes finish).
+- `OK` is a meaningful contract: the FE accepted the action. The downstream operation may still be running. `copy`,
+  `move`, `compress`, `delete`, and `rename` answer `{ awaitingPerson: true, dialog, next }` once the dialog or editor
+  is open, and nothing has happened yet; `dialog_confirm` answers with the `operationId` when the operation starts, not
+  when bytes finish.
 - For long-running operations, poll completion via the `await` tool just like before.
 - A timeout is an UNKNOWN outcome, not a failure: the action was dispatched and may still run (under heavy load, a
   `copy` started 2 s after its 10 s budget ran out). It surfaces as a JSON-RPC error with `data.outcome: "unknown"` and
@@ -150,7 +160,7 @@ What this means for automation:
 - A `nav_to_path` that fell back or didn't settle is a real answer about the pane, not a transport failure. Don't retry
   it blindly: read `cmdr://state` first, since the pane usually holds the reason (a mount failure, an error pane).
 
-Architecture details: `apps/desktop/src-tauri/src/mcp/executor/DETAILS.md` § "Ack contract".
+Architecture details: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Ack contract".
 
 ## Why isn't this operation moving?
 
@@ -168,8 +178,8 @@ apart without subscribing to anything:
 A row carrying a `pendingSourcesGone` block is a queued operation that found some of its sources gone (moved or deleted)
 when its turn came, and waits for an answer: `queue` with `continue_without_gone` carries on with the rest, `cancel`
 ends it. A row carrying a `pendingLockedSources` block is a move that found the user's Locked items among what it moves,
-waiting before any byte moves: `queue` with `move_locked` unlocks them for the move (they end up Locked where they
-land), `skip_locked` leaves them where they are and moves the rest, `cancel` ends it.
+waiting before any byte moves: `queue_move_locked` (direct mode) unlocks them for the move (they end up Locked where
+they land), `skip_locked` leaves them where they are and moves the rest, `cancel` ends it.
 
 A row with no `waitingOn` at all means the backend can't classify itself (a local copy keeps no in-flight table). Read
 that as "can't tell", never as "it's fine".
@@ -181,8 +191,8 @@ answer, which is what a person gets by leaving the dialog on "Ask for each". Dri
 
 ```bash
 ./scripts/mcp-call.sh select '{"pane":"left","names":["photos"]}'
-./scripts/mcp-call.sh copy '{}'
-./scripts/mcp-call.sh dialog '{"action":"confirm","type":"transfer-confirmation","onConflict":"stop"}'
+./scripts/mcp-call.sh copy '{"pane":"left"}'
+./scripts/mcp-call.sh dialog_confirm '{"type":"transfer-confirmation","onConflict":"stop"}'
 
 # The parked clash shows up under the operation, with the id an answer must carry.
 ./scripts/mcp-call.sh --read-resource 'cmdr://state?include=operations'
@@ -200,8 +210,8 @@ answer, which is what a person gets by leaving the dialog on "Ask for each". Dri
 The reply carries a typed `outcome`: `resolved` (yours is the answer the operation used) or `already_resolved` (somebody
 answered the same clash first). A refusal carries `data.outcome` instead: `stale_answer` (the operation has moved on,
 re-read `cmdr://state`), `no_pending_conflict`, or `unknown_operation`. Branch on those, never on the sentence.
-`applyToAll: true` answers the rest of the operation's clashes the same way. Both `dialog confirm` and
-`resolve_conflict` require the authenticated connection, so route them through `./scripts/mcp-call.sh`.
+`applyToAll: true` answers the rest of the operation's clashes the same way. Both `dialog_confirm` and
+`resolve_conflict` need direct mode.
 
 ## Unlocking an encrypted archive or a restic backup
 
@@ -237,14 +247,15 @@ What happens next depends on `mode`:
 Storing an archive password proves nothing about it. Re-read `cmdr://state` either way: the prompt is back with
 `wrongAttempt: true` when it was wrong. A restic repo checks first: a wrong one answers `outcome: "wrong_password"`,
 keeps nothing, and leaves the prompt up; a right one answers with `verified: true`. An agent's unlock never saves to the
-Keychain. The full contract: `apps/desktop/src-tauri/src/mcp/DETAILS.md` § "Answering the password prompt".
+Keychain. The full contract: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Answering the password prompt".
 `dialog close archive-password` cancels instead, and forgets the password.
 
 ## Quitting the app
 
-`quit` goes through the same gate ⌘Q does, so it can't kill a running transfer by surprise. With nothing that moves data
-running it answers `{"outcome": "quitting"}` and the app goes. While a copy, move, delete, trash, or archive edit is
-still going it does **not** quit: it raises the quit confirmation, starts the 15-second countdown, and answers
+`quit` is `Sensitive`, so off direct mode a person confirms it first. Then it goes through the same gate ⌘Q does, so it
+can't kill a running transfer by surprise. With nothing that moves data running it answers `{"outcome": "quitting"}` and
+the app goes. While a copy, move, delete, trash, or archive edit is still going it does **not** quit: it raises the quit
+confirmation, starts the 15-second countdown, and answers
 
 ```json
 {
@@ -260,14 +271,14 @@ Answer it, either way:
 
 ```bash
 # Quit now, stopping what's running.
-./scripts/mcp-call.sh dialog '{"action":"confirm","type":"quit-confirmation"}'
+./scripts/mcp-call.sh dialog_confirm '{"type":"quit-confirmation"}'
 
 # Or leave the operations alone. The countdown is deleted, not deferred.
 ./scripts/mcp-call.sh dialog '{"action":"close","type":"quit-confirmation"}'
 ```
 
-`confirm` answers `{"outcome": "quitting"}`, `close` answers `{"outcome": "kept_working"}` plus `promptClosed` (whether
-the dialog left the screen; a `false` there doesn't undo the answer), and either is a refusal carrying
+`dialog_confirm` answers `{"outcome": "quitting"}`, `close` answers `{"outcome": "kept_working"}` plus `promptClosed`
+(whether the dialog left the screen; a `false` there doesn't undo the answer), and either is a refusal carrying
 `data.outcome: "no_quit_pending"` when the gate had nothing pending: the countdown ran out, or somebody answered first.
 Branch on those, never on the sentence. `dialog open quit-confirmation` is refused, since only the gate raises it.
 
@@ -281,8 +292,8 @@ decide.
 
 `memory_diagnostics` asks the running app about itself: the physical footprint, both allocators' own accounting, the
 Rust heap split into live data and allocator slack, SQLite's page-cache slab, and the kernel's VM map folded by tag.
-Read-only, macOS only, and it works against a shipped release, which is the only condition the interesting numbers
-appear under.
+Read-only, macOS only (Linux and Windows don't list it, or `cpu_diagnostics`), and it works against a shipped release,
+which is the only condition the interesting numbers appear under.
 
 ```bash
 ./scripts/mcp-call.sh memory_diagnostics '{}'

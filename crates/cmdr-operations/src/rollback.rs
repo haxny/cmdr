@@ -13,7 +13,7 @@
 //! - [`Operations::dispatch_rollback`](super::Operations::dispatch_rollback) returns after DISPATCH, not after the reversal finishes:
 //!   the inverse is an async managed op, so the caller polls the original op's
 //!   `rollback_state` until it leaves `rolling_back` to observe the terminal result
-//!   (the "dispatch then poll" contract). The MCP `operations_rollback` tool uses it.
+//!   (the "dispatch then poll" contract). The history dialog's Roll back uses it, and so does a yes to `operations_rollback`'s question.
 //! - [`Operations::undo_operations`](super::Operations::undo_operations) reverses SEVERAL operations as one action, **newest first**,
 //!   awaiting each before dispatching the next, and resolves with the whole tally. The
 //!   frontend's undo (`commands::operation_log::undo_operations`) uses it: a user-facing
@@ -26,21 +26,24 @@
 //! them. The runner also owns the loop's three live answers: stop ([`StopMeans`]),
 //! pause (the op's `PauseGate`), and progress (`write-progress` frames).
 
+use crate::rt::Instant;
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use tokio::runtime::Handle;
+use cmdr_fs::rt::Runtime as Handle;
 use tokio::sync::oneshot;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume};
+use cmdr_operation_log::query::RollbackSelection;
 use cmdr_operation_log::rollback::{
     ActRefusal, InverseAct, InversePlan, RollbackDispatch, RollbackProgress, RollbackRefusal, RollbackReport,
-    RollbackRunner, SkipBreakdown, execute_rollback, inverse_kind, rollback_operation, undo_order,
+    RollbackRunner, SkipBreakdown, execute_rollback_with_selection, inverse_kind, rollback_operation_with_selection,
+    undo_order,
 };
 use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{Initiator, OpKind, OperationId, RollbackState};
@@ -55,11 +58,12 @@ use super::unblocked_removal::{NodeKind, RemovalRefused};
 
 /// Map the inverse op's journal kind to the manager's `WriteOperationType` (for
 /// the queue row + busy registration). The inverse kind is only ever delete /
-/// move / rename (see [`inverse_kind`]).
+/// move / rename / tag (see [`inverse_kind`]).
 fn write_op_type(kind: OpKind) -> WriteOperationType {
     match kind {
         OpKind::Move => WriteOperationType::Move,
         OpKind::Rename => WriteOperationType::Rename,
+        OpKind::Tag => WriteOperationType::Tag,
         // Copy/create/compress undo is a delete; the fallthrough can't be reached
         // for a real inverse kind.
         _ => WriteOperationType::Delete,
@@ -130,11 +134,11 @@ impl ReversalRunner {
             let due = must_send
                 || stand
                     .last_emit
-                    .is_none_or(|at| at.elapsed() >= self.state.progress_interval);
+                    .is_none_or(|at| crate::rt::since(at) >= self.state.progress_interval);
             if !due {
                 return;
             }
-            stand.last_emit = Some(Instant::now());
+            stand.last_emit = Some(crate::rt::now());
             WriteProgressEvent::new(
                 self.operation_id.clone(),
                 self.operation_type,
@@ -225,6 +229,27 @@ impl RollbackRunner for ReversalRunner {
                         )
                     }
                 }
+                // A tag write's undo: one attribute, atomic per attribute on every
+                // store, verified by the planner to still hold what the write left.
+                // A tag lands with no new size (and on a QNAP no new date), so a re-stat
+                // can't show it: ask the panes showing the file to read its tags again.
+                InverseAct::WriteXattr {
+                    volume_id,
+                    volume,
+                    path,
+                    name,
+                    value,
+                } => {
+                    volume.write_xattr(path, name, value).await?;
+                    if let Some(parent) = path.parent() {
+                        self.state.scope().host().listings().row_xattrs_may_have_changed(
+                            volume_id,
+                            parent,
+                            vec![path.to_path_buf()],
+                        );
+                    }
+                    Ok(())
+                }
             }
         })
     }
@@ -279,13 +304,25 @@ async fn delete_clearing_blockers(
         })
 }
 
+impl super::types::OperationSnapshot {
+    /// Whether this operation's strategy can reverse. Whether to offer it right now is the
+    /// view's call on top of it, keyed on the phase.
+    pub fn can_reverse(&self) -> bool {
+        self.rollback_support == super::types::RollbackSupport::Supported
+    }
+}
+
 impl crate::Operations {
     /// Roll back operation `op_id`: gate it, set it `rolling_back`, and spawn its
     /// inverse as a managed op. Returns the inverse op's id (the reversal runs
     /// asynchronously; poll the original op's `rollback_state` for the terminal
     /// result). A refusal (unknown / already rolling back / not rollbackable / a
-    /// volume disconnected) surfaces typed; the entry resets `rolling_back` on a
-    /// synchronous spawn failure so a retry isn't wedged.
+    /// volume disconnected / a selection it can't run) surfaces typed; the entry
+    /// resets `rolling_back` on a synchronous spawn failure so a retry isn't wedged.
+    ///
+    /// `selection` narrows the reversal to the rows it takes (the Operation log's
+    /// item tree); `None` takes every row, the default "undo the whole thing" and
+    /// "Roll back the rest". MCP and undo always pass `None`.
     ///
     /// `events` is built at the IPC/MCP edge like every other managed op's sink: the
     /// pipeline in here never constructs one (see `mod.rs`).
@@ -293,9 +330,10 @@ impl crate::Operations {
         &self,
         op_id: &OperationId,
         initiator: Initiator,
+        selection: Option<&RollbackSelection>,
         events: Arc<dyn OperationEventSink>,
     ) -> Result<RollbackDispatch, RollbackRefusal> {
-        self.dispatch_inverse(op_id.as_str(), initiator, events, None)
+        self.dispatch_inverse(op_id.as_str(), initiator, selection, events, None)
     }
 
     /// [`Self::dispatch_rollback`] plus a channel that resolves with the inverse's
@@ -313,7 +351,8 @@ impl crate::Operations {
         events: Arc<dyn OperationEventSink>,
     ) -> Result<oneshot::Receiver<RollbackReport>, RollbackRefusal> {
         let (report_tx, report_rx) = oneshot::channel();
-        self.dispatch_inverse(op_id, initiator, events, Some(report_tx))?;
+        // An undo reverses the whole operation.
+        self.dispatch_inverse(op_id, initiator, None, events, Some(report_tx))?;
         Ok(report_rx)
     }
 
@@ -321,6 +360,7 @@ impl crate::Operations {
         &self,
         op_id: &str,
         initiator: Initiator,
+        selection: Option<&RollbackSelection>,
         events: Arc<dyn OperationEventSink>,
         report: Option<oneshot::Sender<RollbackReport>>,
     ) -> Result<RollbackDispatch, RollbackRefusal> {
@@ -328,7 +368,7 @@ impl crate::Operations {
         let writer = self.operation_log().writer().ok_or(RollbackRefusal::UnknownOperation)?;
         let vm = self.host().volumes();
 
-        let plan = rollback_operation(vm, &writer, op_id, |plan| {
+        let plan = rollback_operation_with_selection(vm, &writer, op_id, selection, |plan| {
             self.spawn_managed_inverse(&writer, plan, initiator, Arc::clone(&events), report)
         })?;
         Ok(RollbackDispatch {
@@ -337,7 +377,7 @@ impl crate::Operations {
     }
 
     /// Register the inverse operation with the manager. Runs synchronously inside
-    /// [`rollback_operation`]'s spawn hook: a volume that dropped between the gate and
+    /// [`rollback_operation_with_selection`]'s spawn hook: a volume that dropped between the gate and
     /// here is a synchronous spawn failure — returned typed so the entry
     /// resets `rolling_back`.
     fn spawn_managed_inverse(
@@ -350,6 +390,8 @@ impl crate::Operations {
     ) -> Result<(), RollbackRefusal> {
         let vm = self.host().volumes();
         let original = plan.original.clone();
+        // The gate's normalized selection; the engine normalizes it again before it runs.
+        let selection = plan.selection.clone();
         let inverse_op_id = OperationId::from(plan.inverse_op_id.clone());
 
         // Resolve the lanes + ejectable volume ids from the volumes the op touches.
@@ -421,8 +463,21 @@ impl crate::Operations {
                 // somebody stopping the reversal itself.
                 let runner = ReversalRunner::new(inverse_op_id.to_string(), op_type, state_for_op, events);
                 let vm = ops.host().volumes();
-                let outcome =
-                    execute_rollback(vm, &writer, &original, inverse_op_id.as_str(), initiator, &runner).await;
+                let outcome = execute_rollback_with_selection(
+                    vm,
+                    &writer,
+                    &original,
+                    inverse_op_id.as_str(),
+                    initiator,
+                    selection.as_ref(),
+                    &runner,
+                )
+                .await;
+                // Every reversal that ran, from either entry point, ends here, so this
+                // is the one place its analytics can't be missed or doubled.
+                ops.host()
+                    .events()
+                    .rollback_settled(initiator, selection.is_some(), &outcome);
                 // Hand the tally to a caller awaiting it (a multi-operation undo). A
                 // dropped receiver (the caller went away) is not a problem: the reversal
                 // already happened and is journaled.
@@ -696,85 +751,8 @@ impl Reversal {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::testing::TestOperations;
-
-    /// Two rules govern which frames go out, and both matter: the throttle keeps a
-    /// million-item reversal from emitting an event per item, and the "landed on
-    /// the total" exemption keeps a throttled run from ending on a stale frame that
-    /// says 1 of 3.
-    #[test]
-    fn the_throttle_holds_frames_back_but_never_the_one_that_lands_on_the_total() {
-        let engine = TestOperations::new();
-        let reversal = Reversal::emitting_every(&engine, "progress-throttle", Duration::from_secs(600));
-        let runner = reversal.runner();
-        let report = |files_done: u64| RollbackProgress {
-            files_done,
-            files_total: 3,
-            bytes_done: files_done,
-            bytes_total: 3,
-            current_name: None,
-        };
-
-        runner.report_progress(report(0));
-        runner.report_progress(report(1));
-        runner.report_progress(report(2));
-        assert_eq!(
-            reversal.frames().len(),
-            1,
-            "the first frame goes out at once; the interval holds the rest back"
-        );
-
-        runner.report_progress(report(3));
-        let frames = reversal.frames();
-        assert_eq!(frames.len(), 2, "the frame that reaches the total ignores the throttle");
-        assert_eq!(frames[1].files_done, 3);
-        assert_eq!(frames[1].phase, WriteOperationPhase::RollingBack);
-    }
-
-    /// ❗ Undoing a move on an object store, where a big file's rename is a copy
-    /// (`Volume::rename_work`) and `rename` refuses it: the file goes back
-    /// copied and then deleted, never through the `rename` that would fail.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_same_volume_restore_that_renames_by_copy_goes_back_by_copy() {
-        use cmdr_fs::volume::{InMemoryVolume, Volume};
-        use std::path::Path;
-
-        let volume: Arc<dyn Volume> = Arc::new(
-            InMemoryVolume::new("Bucket")
-                .with_whole_publish()
-                .with_renames_by_copy()
-                .with_space_info(1_000_000, 1_000_000),
-        );
-        volume.create_directory(Path::new("/moved")).await.unwrap();
-        volume
-            .create_file(Path::new("/moved/big.mov"), b"frames")
-            .await
-            .unwrap();
-        let engine = TestOperations::new();
-        let reversal = Reversal::on(&engine, "restore-by-copy");
-
-        reversal
-            .runner()
-            .perform(InverseAct::Restore {
-                from: &volume,
-                from_path: Path::new("/moved/big.mov"),
-                to: &volume,
-                to_path: Path::new("/home/big.mov"),
-                same_volume: true,
-                force: false,
-            })
-            .await
-            .expect("the restore lands");
-
-        assert!(volume.exists(Path::new("/home/big.mov")).await, "back where it started");
-        assert!(
-            !volume.exists(Path::new("/moved/big.mov")).await,
-            "and gone from where it was"
-        );
-    }
-}
+#[path = "rollback/runner_tests.rs"]
+mod tests;
 
 // The operation log's rollback planner, driven end to end by this executor. The
 // planner lives in `cmdr-operation-log`; its pure helpers are tested there.

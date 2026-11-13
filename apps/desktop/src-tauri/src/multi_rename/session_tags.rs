@@ -4,16 +4,19 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use serde::Serialize;
 
 use cmdr_collation::NameCollator;
 
-use super::{
-    FileEntry, ListingId, ListingLookupError, MultiRenameError, MultiRenameOpened, SESSIONS, insert_new, with_session,
-};
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::entry::FileEntry;
+use cmdr_listing::{ListingId, ListingLookupError};
+use cmdr_multi_rename::session::MultiRenameOpened;
+
+use super::MultiRenameError;
+use super::app_multi_rename;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// The most audio files a Tags window takes from the folders it was given.
 pub(crate) const TAGS_FOLDER_FILE_CAP: usize = 2000;
@@ -145,7 +148,7 @@ impl TagsPlan {
             handshake,
         )?;
         let opened = handshake
-            .store(|| insert_new(self.listing_id, self.volume_id, self.dir, names.into(), &[]))
+            .store(|| app_multi_rename().insert_new(self.listing_id, self.volume_id, self.dir, names.into(), &[]))
             .ok_or(MultiRenameError::TimedOut)?;
         Ok(TagsOpened {
             session_id: opened.session_id,
@@ -327,90 +330,4 @@ fn audio_files_under(
         }
     }
     Ok((found, skipped))
-}
-
-/// Holds a session a Tags window owns: `evict_to` passes it by (idle or not) until [`release`].
-/// `SessionClosed` when it's gone already.
-pub(crate) fn hold(session_id: &str) -> Result<(), MultiRenameError> {
-    with_session(session_id, |s| s.held = true)
-}
-
-/// Another held session over the same volume, folder, and files (in any order) as `session_id`:
-/// the session of a Tags window already showing them. `None` when there's none or it's gone.
-pub(crate) fn held_twin(session_id: &str) -> Option<String> {
-    let sessions = SESSIONS.lock_ignore_poison();
-    let this = sessions.get(session_id)?;
-    let sorted = |names: &[String]| {
-        let mut names = names.to_vec();
-        names.sort_unstable();
-        names
-    };
-    let files = sorted(&this.names);
-    sessions
-        .iter()
-        .find(|(id, other)| {
-            id.as_str() != session_id
-                && other.held
-                && other.volume_id == this.volume_id
-                && other.dir == this.dir
-                && sorted(&other.names) == files
-        })
-        .map(|(id, _)| id.clone())
-}
-
-/// Lets eviction take the session again. No-op when it's already gone.
-pub(crate) fn release(session_id: &str) {
-    if let Some(session) = SESSIONS.lock_ignore_poison().get_mut(session_id) {
-        session.held = false;
-    }
-}
-
-/// A new session over the same folder and the same files, in the session's current order: what
-/// the Tags window takes from an open sheet, so closing the sheet never ends the window's
-/// session. It reads no media (nothing previews a rename over it).
-pub(crate) fn reopen(session_id: &str) -> Result<MultiRenameOpened, MultiRenameError> {
-    let (listing_id, volume_id, dir, names) = with_session(session_id, |s| {
-        (
-            s.listing_id.clone(),
-            s.volume_id.clone(),
-            s.dir.clone(),
-            Arc::clone(&s.names),
-        )
-    })?;
-    // The sheet lists folders too, and a folder named like a track (`x.mp3/`) is no track: leave them out.
-    let folders: HashSet<String> = crate::listing_host::listings()
-        .entries(&ListingId::new(&listing_id))
-        .map(|entries| {
-            entries
-                .into_iter()
-                .filter(|entry| entry.is_directory)
-                .map(|entry| entry.name)
-                .collect()
-        })
-        .unwrap_or_default();
-    let names: Arc<[String]> = names.iter().filter(|name| !folders.contains(*name)).cloned().collect();
-    Ok(insert_new(listing_id, volume_id, dir, names, &[]))
-}
-
-/// Whether a Tags window still holds `session_id`: `false` once released or gone.
-pub(crate) fn is_held(session_id: &str) -> bool {
-    SESSIONS.lock_ignore_poison().get(session_id).is_some_and(|s| s.held)
-}
-
-/// Replaces the rename order with `names`, which must be the session's own files, each
-/// exactly once (anything else is `NotAPermutation`, nothing changed). Like [`super::move_row`] it
-/// retires the latest preview.
-pub(crate) fn set_order(session_id: &str, names: Vec<String>) -> Result<(), MultiRenameError> {
-    with_session(session_id, |s| {
-        let mut wanted: Vec<&String> = names.iter().collect();
-        let mut current: Vec<&String> = s.names.iter().collect();
-        wanted.sort_unstable();
-        current.sort_unstable();
-        if wanted != current {
-            return Err(MultiRenameError::NotAPermutation);
-        }
-        s.names = names.into();
-        s.latest = None;
-        Ok(())
-    })?
 }

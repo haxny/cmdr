@@ -8,8 +8,8 @@ must-knows.
 ## What it replaces
 
 Favorites used to be a hardcoded `Vec<LocationInfo>` of four folders, computed fresh on every
-`get_favorites()` call with no write path. Now `get_favorites()` (both the macOS `volumes/mod.rs` and
-the Linux `volumes_linux/mod.rs` twins) reads `favorites::store::list()` and maps each entry to a
+`get_favorites()` call with no write path. Now `get_favorites()` (in the macOS and Linux arms,
+`volumes/platform/macos/mod.rs` and `volumes/platform/linux/mod.rs`) reads `favorites::store::list()` and maps each entry to a
 `LocationInfo` with `category: Favorite`. The frontend already tells favorites apart from volumes via
 `category`, so no extra "user-removable" flag is needed: every favorite is now a user favorite.
 
@@ -23,8 +23,8 @@ the Linux `volumes_linux/mod.rs` twins) reads `favorites::store::list()` and map
   "favorites": [
     { "id": "9f1c…", "path": "/Applications", "name": "Applications", "shortcut": "A",
       "volume": { "id": "root", "root": "/", "name": "Macintosh HD" } },
-    { "id": "a83e…", "path": "/Volumes/naspi/docs", "name": "docs",
-      "volume": { "id": "smb-naspi-…", "root": "/Volumes/naspi", "name": "naspi on nas.local" } }
+    { "id": "a83e…", "path": "/Volumes/testshare/docs", "name": "docs",
+      "volume": { "id": "smb-testshare-…", "root": "/Volumes/testshare", "name": "testshare on testnas.local" } }
   ]
 }
 ```
@@ -70,19 +70,26 @@ Existing beta users (data dir present, no `favorites.json` yet) hit the absent b
 launch after the update and get the platform defaults seeded, so there's no regression from the old
 hardcoded behavior.
 
-Platform defaults (`default_favorites`, platform-native per `design-principles.md`):
+Platform defaults (`platform::default_seed`, one arm per OS, platform-native per `design-principles.md`):
 
 - macOS: `/Applications`, `~/Desktop`, `~/Documents`, `~/Downloads` (the previous hardcoded four).
-- Linux: Home, `~/Desktop`, `~/Documents`, `~/Downloads` (matching the old `volumes_linux`
+- Linux: Home, `~/Desktop`, `~/Documents`, `~/Downloads` (matching the old Linux discovery
   favorites).
+- Windows: User folder, then Desktop, Documents, and Downloads under it. ❌ Never "Home" for the
+  first row: on Windows 11 that's File Explorer's landing page, a different place
+  (`docs/notes/windows-port/copy-decisions.md` § Glossary).
+
+Seeded names are English on every OS and in every UI language: a name is written to
+`favorites.json` once, and it's the user's to rename from then on. Localizing the seed would need
+the UI language at first launch, before any window has resolved it.
 
 ## Operations (pure core)
 
 All in `store.rs`, unit-tested without disk or an `AppHandle`:
 
 - `add(path, name?, volume)`: dedups by `(volume.id, path under volume.root)` when both sides know
-  their volume, else by normalized path, so one share mounted at `/Volumes/naspi` and later at
-  `/Volumes/naspi-1` is one favorite, and a legacy entry meets its own re-add. A re-add moves the
+  their volume, else by normalized path, so one share mounted at `/Volumes/testshare` and later at
+  `/Volumes/testshare-1` is one favorite, and a legacy entry meets its own re-add. A re-add moves the
   existing entry to the end, keeps its id (applying a `name` override if given), and takes the add's
   `path` and `volume` (the root and name may have moved). A fresh add appends with a UUID id and a
   label defaulting to the path's file name. Move-to-end (not move-to-top) because favorites are a
@@ -168,7 +175,7 @@ The listing builds a favorite row in two stages (`target.rs` header), because ne
 enough. ❗ Every stored favorite publishes a row, a missing or offline one included: hiding is what
 made favorites on an unmounted share silently vanish.
 
-**Stage 1, discovery** (`volumes::favorite_location`, `volumes_linux::favorite_location`). Blocking,
+**Stage 1, discovery** (each `volumes/platform/` arm's `favorite_location`). Blocking,
 under `discover_local`'s 2 s timeout, so it may look at the disk but ❌ never at a network path:
 
 - The containing mount's fs type comes from the mount-table snapshot the listing already took
@@ -197,7 +204,7 @@ plus two in-memory settings (`ReachFacts`: MTP's manager bit, `adb::volume_wirin
 ❌ never a disk. Per favorite: the target is the stored volume id, or a claim (§ Claiming legacy
 entries). With a row for that id, `volume_root` is the row's path, a mount-rooted volume
 (`VolumeScheme::is_mount_rooted`: root, local, path, SMB, cloud) has the favorite's `path` REBASED
-from the stored root onto the row's (a share back at `/Volumes/naspi-1`, a renamed drive), and a
+from the stored root onto the row's (a share back at `/Volumes/testshare-1`, a renamed drive), and a
 server or phone path stays verbatim (it's in that namespace; an edited remote root doesn't move it, and a server that
 moved to a new address respells it in the store, `follow_server_move`).
 Discovery's `OnDisk::No` counts only when no rebase happened, since it probed the stored path.
@@ -230,7 +237,7 @@ never at load: load stays syscall-free and `AppHandle`-free.
   path, server places, device storages).
 - ❗ **Claim only from evidence.** The boot volume claims a folder only when discovery SAW it
   (`OnDisk::Yes`) or took a TCC-protected home folder on trust while the FDA gate is pending
-  (`Assumed`). Otherwise `/Volumes/naspi/docs` on an unmounted share nobody saved would be
+  (`Assumed`). Otherwise `/Volumes/testshare/docs` on an unmounted share nobody saved would be
   claimed by `/`, written down, and read "not found" forever after the share comes back. Any other
   row names the volume by being there.
 - Claims persist through `store::claim_volumes`, which fills `None` only, reports nothing to
@@ -262,7 +269,7 @@ servers-hub path would be written down with nothing able to reopen it.
    if the registry holds a place backend AT that mount point (`find_by_root`), that's the volume,
    named as its switcher row is. ❗ AT, ❌ never above: a mount nested inside a registered share is
    another filesystem, and a prefix match would give it the share's id. On Linux a GVFS share names
-   its own folder, ❌ never the one FUSE root serving them all (`volumes_linux/DETAILS.md` § "A path
+   its own folder, ❌ never the one FUSE root serving them all (`volumes/platform/linux/DETAILS.md` § "A path
    inside a GVFS share resolves to the share"). Tests inject the resolver to see whether the gate
    asked it, ❌ not a zero deadline: Linux's lexical resolver beats the timer. Local disks skip this (their
    `statfs` is cheap, and the resolver knows a cloud folder on the boot disk is its own row); a miss
@@ -282,7 +289,7 @@ servers-hub path would be written down with nothing able to reopen it.
    unregistered (the servers hub) answers `NotAPlace`.
 
 It answers `FavoriteVolume { id, root, name }` from the resolved row. On macOS the resolver names an
-SMB share the way its switcher row does ("naspi on nas.local", `volumes/mounts.rs::smb_share_name`),
+SMB share the way its switcher row does ("testshare on testnas.local", `volumes/platform/macos/mounts.rs::smb_share_name`),
 so a pick after the share is forgotten says which server it means; a bare share name couldn't. An OS-mounted SMB share
 served by `LocalPosixVolume` reports `BackendKind::Local`, which is admitted like any drive.
 
@@ -333,7 +340,7 @@ portal no, each switch exhaustive), so a change to one is a prompt to check the 
 
 The MCP `favorites` tool wraps the `commands::favorites` pass-throughs (add / rename / remove / reorder), and
 `cmdr://state` `favorites:` reads the favorite rows of the completed listing (id, volume, reach), falling back to
-`store::list()` when discovery timed out (`mcp/resources/favorites.rs`). See `mcp/DETAILS.md`.
+`store::list()` when discovery timed out (`tools/resources/favorites.rs`). See `tools/resources/DETAILS.md`.
 
 ## Analytics
 

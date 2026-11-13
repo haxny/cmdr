@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "Ми додали нові параметри до початкового налаштування. Відкрийте «Cmdr > Початкове налаштування…», щоб переглянути їх.",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "Ми додали нові параметри до початкового налаштування. Відкрийте палітру команд і виконайте «Початкове налаштування…», щоб переглянути їх.",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {Ми додали нові параметри до початкового налаштування. Відкрийте «Cmdr > Початкове налаштування…», щоб переглянути їх.} other {Ми додали нові параметри до початкового налаштування. Відкрийте палітру команд і виконайте «Початкове налаштування…», щоб переглянути їх.}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "Закріпити Cmdr у Dock?",
   "@main.dockPinNudge.title": {
@@ -83,6 +79,54 @@
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
   },
+  "main.finderExtensionNudge.title": "Додати «Відкрити у Cmdr» до контекстного меню Finder?",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "Так Cmdr буде на відстані одного клацання від будь-якого файлу чи папки на стартовому диску. Додається невеликий процес, який працює поруч із Finder.",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "Повернути все як було можна будь-коли в Параметрах.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "Ні, дякую",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "Так, додати",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "«Відкрити у Cmdr» тепер є в контекстному меню Finder.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "Цього разу Cmdr не вдалося додати пункт меню. Перемикач є в Параметрах, коли захочете спробувати ще раз.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "Не вдалося показати «{name}»: диск або сервер, де розміщено цей елемент, не відповідає.",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "Не вдалося відкрити папку «{folder}», щоб показати «{name}».",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Не вдалося відкрити папку «{name}».",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "Папку «{folder}» відкрито, але «{name}» зараз у ній немає. Можливо, файл перемістили, або він прихований.",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "Відкрито: {opened, plural, one {# папка} few {# папки} many {# папок} other {# папки}}. Не вмістилося: {dropped}, бо вкладок на одній панелі може бути не більше ніж {limit}.",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
+  },
   "main.revealActivation.title": "Команда «Показати у Finder» відкрила папку тут",
   "@main.revealActivation.title": {
     "sourceHash": "6bb18bb"
@@ -95,41 +139,41 @@
   "@main.revealActivation.openSettings": {
     "sourceHash": "673f711"
   },
-  "main.quit.title": "{count, plural, =1 {Завершити, поки виконується операція?} one {Завершити, поки виконується {countText} операція?} few {Завершити, поки виконуються {countText} операції?} many {Завершити, поки виконується {countText} операцій?} other {Завершити, поки виконується {countText} операції?}}",
+  "main.quit.title": "{platform, select, windows {{count, plural, =1 {Вийти, поки виконується операція?} one {Вийти, поки виконується {countText} операція?} few {Вийти, поки виконуються {countText} операції?} many {Вийти, поки виконується {countText} операцій?} other {Вийти, поки виконується {countText} операції?}}} other {{count, plural, =1 {Завершити, поки виконується операція?} one {Завершити, поки виконується {countText} операція?} few {Завершити, поки виконуються {countText} операції?} many {Завершити, поки виконується {countText} операцій?} other {Завершити, поки виконується {countText} операції?}}}}",
   "@main.quit.title": {
-    "sourceHash": "2671a89"
+    "sourceHash": "a3f024b"
   },
   "main.quit.body": "Усе, що вже завершено, так і залишиться. Те, що ще записується, зупиниться там, де є, а все недописане Cmdr прибере.",
   "@main.quit.body": {
     "sourceHash": "79a69f9"
   },
-  "main.quit.countdown": "{seconds, plural, one {Завершення через {secondsText} секунду, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} few {Завершення через {secondsText} секунди, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} many {Завершення через {secondsText} секунд, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} other {Завершення через {secondsText} секунди, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.}}",
+  "main.quit.countdown": "{platform, select, windows {{seconds, plural, one {Закриття через {secondsText} секунду, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} few {Закриття через {secondsText} секунди, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} many {Закриття через {secondsText} секунд, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} other {Закриття через {secondsText} секунди, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.}}} other {{seconds, plural, one {Завершення через {secondsText} секунду, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} few {Завершення через {secondsText} секунди, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} many {Завершення через {secondsText} секунд, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.} other {Завершення через {secondsText} секунди, щоб перезапуск або вихід із системи ніколи не чекали на Cmdr.}}}}",
   "@main.quit.countdown": {
-    "sourceHash": "a389e0c"
+    "sourceHash": "e220441"
   },
-  "main.quit.countdownAria": "Час до автоматичного завершення Cmdr",
+  "main.quit.countdownAria": "{platform, select, windows {Час до автоматичного закриття Cmdr} other {Час до автоматичного завершення Cmdr}}",
   "@main.quit.countdownAria": {
-    "sourceHash": "6b0b5c2"
+    "sourceHash": "c9dd122"
   },
   "main.quit.keepWorking": "Продовжити роботу",
   "@main.quit.keepWorking": {
     "sourceHash": "5ed03f2"
   },
-  "main.quit.quitNow": "Завершити зараз",
+  "main.quit.quitNow": "{platform, select, windows {Вийти зараз} other {Завершити зараз}}",
   "@main.quit.quitNow": {
-    "sourceHash": "c96bcc8"
+    "sourceHash": "2895d9d"
   },
   "main.quit.operationsHeading": "Ще виконуються",
   "@main.quit.operationsHeading": {
     "sourceHash": "89acce5"
   },
-  "main.oldWebkit.title": "Cmdr потрібна новіша версія Safari",
+  "main.oldWebkit.title": "{platform, select, macos {Cmdr потрібна новіша версія Safari} other {Cmdr потрібна новіша версія WebKitGTK}}",
   "@main.oldWebkit.title": {
-    "sourceHash": "03e502b"
+    "sourceHash": "760c868"
   },
-  "main.oldWebkit.body": "Інтерфейсу Cmdr потрібен Safari 15.4 або новіший, а на цьому Mac стоїть старіша версія. Відкрийте «Оновлення ПЗ» й інсталюйте всі доступні оновлення. Це має допомогти.",
+  "main.oldWebkit.body": "{platform, select, macos {Інтерфейсу Cmdr потрібен Safari 15.4 або новіший, а на цьому Mac стоїть старіша версія. Відкрийте «Оновлення ПЗ» й інсталюйте всі доступні оновлення. Це має допомогти.} other {Інтерфейсу Cmdr потрібна новіша версія WebKitGTK, ніж є на цьому компʼютері. Інсталюйте всі доступні оновлення системи. Це має допомогти.}}",
   "@main.oldWebkit.body": {
-    "sourceHash": "a7112ec"
+    "sourceHash": "200e524"
   },
   "main.oldMacos.title": "Cmdr на macOS {version}",
   "@main.oldMacos.title": {

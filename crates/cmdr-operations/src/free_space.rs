@@ -24,7 +24,7 @@ use super::cancellable::run_cancellable;
 use super::scan_cache::{FileInfo, ScanResult};
 use super::state::WriteOperationState;
 use super::types::{ConflictResolution, SpaceShortfall, WriteOperationConfig, WriteOperationError};
-use super::validation::is_same_file;
+use super::validation::may_be_same_file;
 use cmdr_fs::log_private::LogPrivate;
 
 /// The local copy's free-space pre-flight, skipped when the person chose "Copy
@@ -53,7 +53,7 @@ pub(super) fn check_local_copy_space(
         operation_id,
     )?;
     check_copy_space(destination, total_bytes, available, config.space_shortfall, || {
-        if cmdr_local::filesystem_kind::path_is_on_network_mount(destination) {
+        if crate::local_disk::is_on_network_mount(destination) {
             return Ok(None);
         }
         let cancelled = || state.intent().is_cancelled();
@@ -84,7 +84,7 @@ pub(super) fn available_space(destination: &Path, required_bytes: u64) -> Option
     )
 }
 
-#[cfg(not(unix))]
+#[cfg(target_family = "wasm")]
 pub(super) fn available_space(_destination: &Path, _required_bytes: u64) -> Option<u64> {
     None
 }
@@ -141,7 +141,7 @@ fn important_usage_available(destination: &Path) -> Option<u64> {
 }
 
 /// Linux has no purgeable space, so `statvfs` is the whole answer.
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(target_os = "linux")]
 fn important_usage_available(_destination: &Path) -> Option<u64> {
     None
 }
@@ -212,7 +212,7 @@ pub(super) fn local_copy_need(
         .filter(|source| {
             source
                 .file_name()
-                .is_some_and(|name| is_same_file(source, &destination.join(name)))
+                .is_some_and(|name| may_be_same_file(source, &destination.join(name)))
         })
         .collect();
 

@@ -1,6 +1,5 @@
-use crate::mcp::pane_state::PaneFileEntry;
-use crate::mcp::protocol::McpRequest;
-use crate::mcp::tool_registry::get_all_tools;
+use crate::tools::every_listed_tool;
+use crate::ui_state::pane_state::PaneFileEntry;
 
 // =============================================================================
 // Security-focused tests
@@ -8,7 +7,7 @@ use crate::mcp::tool_registry::get_all_tools;
 
 #[test]
 fn test_tool_names_no_shell_injection() {
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     let dangerous_chars = [
         '|', '&', ';', '$', '`', '(', ')', '{', '}', '[', ']', '<', '>', '!', '\n', '\r',
     ];
@@ -28,7 +27,7 @@ fn test_tool_names_no_shell_injection() {
 #[test]
 fn test_no_fs_tools_exist() {
     // Security: We removed fs.* tools to prevent file system access
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     let fs_tools: Vec<_> = tools.iter().filter(|t| t.name.starts_with("fs.")).collect();
     assert!(
         fs_tools.is_empty(),
@@ -40,7 +39,7 @@ fn test_no_fs_tools_exist() {
 #[test]
 fn test_no_shell_tools_exist() {
     // Security: We removed shell.* tools to prevent command execution
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     let shell_tools: Vec<_> = tools.iter().filter(|t| t.name.starts_with("shell.")).collect();
     assert!(
         shell_tools.is_empty(),
@@ -52,7 +51,7 @@ fn test_no_shell_tools_exist() {
 #[test]
 fn test_no_exec_tools_exist() {
     // Security: We should not have any exec/run tools
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     let dangerous_patterns = ["exec.", "run.", "execute.", "command.", "spawn.", "process."];
 
     for tool in tools {
@@ -76,13 +75,12 @@ fn test_no_exec_tools_exist() {
 /// stay under. The one that legitimately runs longer is `search`, a ROUTING description:
 /// it draws the line against `list_dir` (a whole drive versus one folder's children) and
 /// says what a name search cannot answer. Getting that wrong costs a whole wrong tool
-/// call, which is worth more than the bytes. `inspect_file` runs longer still, for the
-/// same reason, in the agent view this test doesn't reach.
+/// call, which is worth more than the bytes.
 const MAX_TOOL_DESCRIPTION_CHARS: usize = 512;
 
 #[test]
 fn test_tools_have_bounded_descriptions() {
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     for tool in tools {
         assert!(
             tool.description.len() <= MAX_TOOL_DESCRIPTION_CHARS,
@@ -112,27 +110,13 @@ fn test_malicious_tool_name_injection() {
         "nav_up\x00hidden",
     ];
 
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     for name in malicious_names {
         assert!(
             !tools.iter().any(|t| t.name == name),
             "Dangerous tool name should not exist: {}",
             name
         );
-    }
-}
-
-#[test]
-fn test_request_with_very_long_method() {
-    // A request with an extremely long method name should still parse
-    let long_method = "a".repeat(10000);
-    let json = format!(r#"{{"jsonrpc": "2.0", "id": 1, "method": "{}"}}"#, long_method);
-
-    let result: Result<McpRequest, _> = serde_json::from_str(&json);
-    if let Ok(req) = result {
-        // It parsed, but the method should not match any tool
-        let tools = get_all_tools();
-        assert!(!tools.iter().any(|t| t.name == req.method));
     }
 }
 

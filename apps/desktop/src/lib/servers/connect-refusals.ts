@@ -37,6 +37,8 @@ export type ConnectRefusalKind =
   | 'account_not_permitted'
   | 'auth_method_unsupported'
   | 'certificate_untrusted'
+  /** Revoked, malformed, or badly signed: no trust store or pin answers it, so its words never say to trust it (#1111). */
+  | 'certificate_rejected'
   /** WebDAV: macOS refused the certificate and Cmdr has no pin for it yet; the sheet's trust step pins it. */
   | 'certificate_unapproved'
   | 'not_a_webdav_server'
@@ -147,6 +149,7 @@ const REFUSAL_KEYS: Record<ConnectRefusalKind, MessageKey> = {
   account_not_permitted: 'servers.refusal.accountNotPermitted',
   auth_method_unsupported: 'servers.refusal.authMethodUnsupported',
   certificate_untrusted: 'servers.refusal.certificateUntrusted',
+  certificate_rejected: 'servers.refusal.certificateRejected',
   certificate_unapproved: 'servers.refusal.certificateUnapproved',
   not_a_webdav_server: 'servers.refusal.notAWebdavServer',
   invalid_url: 'servers.refusal.invalidUrl',
@@ -243,7 +246,7 @@ export interface PaneRefusalSubject extends RefusalSubject {
 
 /**
  * The sentence a pane standing on a saved place says. ❗ `unreachable` names the
- * place by the name the user gave it ("Naspolya", not "nas.local"); the sheet and
+ * place by the name the user gave it ("Testnas", not "testnas.local"); the sheet and
  * the Add form keep the host, since there it's the address the person typed.
  */
 export function wordPaneRefusal(kind: ConnectRefusalKind, subject: PaneRefusalSubject): string {
@@ -309,6 +312,7 @@ const REFUSAL_FIELDS: Record<ConnectRefusalKind, RefusalField> = {
   // ❗ The secret was never sent, so the field is not where the fix is.
   auth_method_unsupported: 'form',
   certificate_untrusted: 'form',
+  certificate_rejected: 'form',
   certificate_unapproved: 'form',
   not_a_webdav_server: 'address',
   invalid_url: 'address',

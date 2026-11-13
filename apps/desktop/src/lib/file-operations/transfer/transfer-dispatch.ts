@@ -27,9 +27,11 @@ import { emit } from '@tauri-apps/api/event'
 import type { ConflictResolution, TransferOperationType, WriteOperationError } from '#lib/file-explorer/types.js'
 import { getSetting } from '#lib/settings/index.js'
 import { pathCrossesArchiveBoundary, pathInsideArchive } from '#lib/file-explorer/pane/archive-paths.js'
-import type { ItemKinds, SpaceShortfall } from '#lib/ipc/bindings.js'
+import type { ItemKinds, MacOnlyFiles, SpaceShortfall } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { pluralize } from '#lib/utils/pluralize.js'
+import { logLevelFor } from './transfer-error-log-level'
+import { MAC_ONLY_FILES_SETTING, defaultMacOnlyFiles } from './mac-only-files'
 
 const log = getAppLogger('transferProgress')
 
@@ -52,13 +54,17 @@ export interface TransferDispatchConfig {
   conflictResolution?: ConflictResolution
   /** Source filenames known to conflict at dest (forwarded so the BE bulk-skips them under `Skip all`). */
   preKnownConflicts?: string[]
+  /** Copy, move, compress: whether to leave Mac-only hidden files out, as the dialog's toggle
+   *  said. Absent (nobody saw the toggle), the `fileOperations.macOnlyFiles` default
+   *  decides (`mac-only-files.ts`). */
+  macOnlyFiles?: MacOnlyFiles
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Per-item sizes for trash progress (from scan or drive index). */
   itemSizes?: number[]
-  /** Who triggered this operation. `undefined`/`user` for direct UI actions;
-   *  `aiClient` when an MCP tool initiated it (drives the operation-log provenance). */
-  initiator?: Initiator
+  /** Who triggered this operation: `user` for a person's own action, `aiClient` or `agent` for a
+   *  tool's, whoever confirmed it. Drives the operation-log provenance, so it has no default. */
+  initiator: Initiator
   /** Rename mode: a move of the ONE source into `destinationPath` under this name
    *  (F2 on a big S3 folder, confirmed in the Move dialog). */
   newName?: string
@@ -114,7 +120,7 @@ export function isVolumeMove(config: TransferDispatchConfig): boolean {
 
 export interface TransferStartConfig extends TransferDispatchConfig {
   /** The MCP round-trip request id, present only for an operation an agent
-   *  started (`mcp/executor/file_ops.rs`), which waits for the spawned id. */
+   *  started (`tools/actions/file_ops.rs`), which waits for the spawned id. */
   mcpRequestId?: string
 }
 
@@ -123,7 +129,7 @@ export interface TransferStartConfig extends TransferDispatchConfig {
  * slowly on purpose: the press is waiting up to `holdMs` on something it must
  * know before it may start anything (a cloud folder's walk deciding trash versus
  * delete). The round-trip moves its deadline out by that much (`mcp_round_trip_parsed`
- * in `mcp/executor/mod.rs`), and the start still answers the moment it can.
+ * in `tools/actions/mod.rs`), and the start still answers the moment it can.
  */
 export function holdOperationStartReply(mcpRequestId: string, holdMs: number): void {
   void emit('mcp-response', { requestId: mcpRequestId, holdMs })
@@ -157,7 +163,6 @@ export async function startTransferOperation(config: TransferStartConfig): Promi
     }
     return { started: true, operationId }
   } catch (err: unknown) {
-    log.error('Failed to start {op} operation: {error}', { op: config.operationType, error: err })
     // The op never spawned, so the round-trip fails with no operationId.
     if (config.mcpRequestId) {
       const message = err instanceof Error ? err.message : String(err)
@@ -166,16 +171,31 @@ export async function startTransferOperation(config: TransferStartConfig): Promi
     // Tauri commands reject with a structured `WriteOperationError` on a
     // validation failure (like `destination_inside_source`); pass it through so
     // the error dialog can speak to the specific case.
-    const error: WriteOperationError =
-      typeof err === 'object' && err !== null && 'type' in err
-        ? (err as WriteOperationError)
-        : {
-            type: 'io_error',
-            path: config.sourcePaths[0] ?? '',
-            message: `Failed to start ${config.operationType}: ${String(err)}`,
-          }
+    const typed = typeof err === 'object' && err !== null && 'type' in err
+    const error: WriteOperationError = typed
+      ? (err as WriteOperationError)
+      : {
+          type: 'io_error',
+          path: config.sourcePaths[0] ?? '',
+          message: `Failed to start ${config.operationType}: ${String(err)}`,
+        }
+    // The ONE log line for a refused start (the error dialog's opener logs
+    // nothing more): an expected refusal at warn, so it never auto-sends a
+    // report; a `serious` kind, or a rejection that isn't typed at all, at error.
+    if (typed && logLevelFor(error) === 'warn') {
+      log.warn('Failed to start {op} operation: {error}', { op: config.operationType, error })
+    } else {
+      log.error('Failed to start {op} operation: {error}', { op: config.operationType, error: err })
+    }
     return { started: false, error }
   }
+}
+
+/** The toggle's answer, or for a confirm nobody saw, the setting's default. A rename leaves
+ *  nothing out, whatever the default: it's the same items under a new name. */
+function resolveMacOnlyFiles(config: TransferDispatchConfig): MacOnlyFiles {
+  if (config.newName !== undefined) return 'include'
+  return config.macOnlyFiles ?? defaultMacOnlyFiles(getSetting(MAC_ONLY_FILES_SETTING))
 }
 
 /** Starts the operation and resolves with the id the backend gave it. Rejects
@@ -187,6 +207,7 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
   // archive); the backend clamps it to 1..=9 and ignores it for non-archive
   // copies.
   const compressionLevel = getSetting('behavior.archiveCompressionLevel')
+  const macOnlyFiles = resolveMacOnlyFiles(config)
   const sourceKinds = sourceKindsOf(config)
 
   if (config.operationType === 'trash') {
@@ -215,6 +236,7 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
       preKnownConflicts: config.preKnownConflicts ?? [],
       compressionLevel,
       sourceKinds,
+      macOnlyFiles,
     }
     // A rename that copies, confirmed in the Move dialog: one source, one volume.
     if (config.newName !== undefined) {
@@ -250,14 +272,15 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
         preKnownConflicts: config.preKnownConflicts ?? [],
         destinationName: config.destinationName,
         sourceKinds,
+        macOnlyFiles,
       },
       config.initiator,
     )
   }
   if (config.operationType === 'compress') {
-    return dispatchCompress(config, progressIntervalMs, maxConflictsToShow, compressionLevel)
+    return dispatchCompress(config, progressIntervalMs, maxConflictsToShow, compressionLevel, macOnlyFiles)
   }
-  return dispatchCopy(config, progressIntervalMs, maxConflictsToShow, compressionLevel, sourceKinds)
+  return dispatchCopy(config, progressIntervalMs, maxConflictsToShow, compressionLevel, sourceKinds, macOnlyFiles)
 }
 
 /** Copy: always via `copyBetweenVolumes`; the backend optimizes local-to-local. */
@@ -267,6 +290,7 @@ function dispatchCopy(
   maxConflictsToShow: number,
   compressionLevel: number,
   sourceKinds: ItemKinds | undefined,
+  macOnlyFiles: MacOnlyFiles,
 ): Promise<{ operationId: string }> {
   return copyBetweenVolumes(
     config.sourceVolumeId,
@@ -283,6 +307,7 @@ function dispatchCopy(
       destinationName: config.destinationName,
       spaceShortfall: config.spaceShortfall ?? 'refuse',
       sourceKinds,
+      macOnlyFiles,
     },
     config.initiator,
   )
@@ -300,6 +325,7 @@ function dispatchCompress(
   progressIntervalMs: number,
   maxConflictsToShow: number,
   compressionLevel: number,
+  macOnlyFiles: MacOnlyFiles,
 ): Promise<{ operationId: string }> {
   return compressFiles(
     config.sourceVolumeId,
@@ -312,6 +338,7 @@ function dispatchCompress(
       maxConflictsToShow,
       previewId: config.previewId,
       compressionLevel,
+      macOnlyFiles,
     },
     config.initiator,
   )

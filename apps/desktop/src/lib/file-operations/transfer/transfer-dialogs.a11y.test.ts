@@ -18,7 +18,8 @@
  * clear the 800-line `file-length` mark.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick } from 'svelte'
 import type { VolumeConflictInfo, WriteConflictEvent } from '#lib/tauri-commands/index.js'
 import type { RollbackSupport } from '#lib/ipc/bindings.js'
@@ -159,10 +160,11 @@ describe('UnlockDialog a11y', () => {
   })
 
   it('repo prompt with its Keychain checkbox has no a11y violations, and the box is named', async () => {
+    onTestFinished(withPlatform('macos'))
     const target = container()
     mount(UnlockDialog, {
       target,
-      props: { container: 'resticRepo', name: 'm3-restic', wrongAttempt: false, ...callbacks },
+      props: { container: 'resticRepo', name: 'test-restic', wrongAttempt: false, ...callbacks },
     })
     await tick()
     await expectNoA11yViolations(target)
@@ -175,7 +177,7 @@ describe('UnlockDialog a11y', () => {
     const target = container()
     mount(UnlockDialog, {
       target,
-      props: { container: 'resticRepo', name: 'm3-restic', wrongAttempt: false, checking: true, ...callbacks },
+      props: { container: 'resticRepo', name: 'test-restic', wrongAttempt: false, checking: true, ...callbacks },
     })
     await tick()
     await expectNoA11yViolations(target)
@@ -187,7 +189,7 @@ describe('UnlockDialog a11y', () => {
     const target = container()
     mount(UnlockDialog, {
       target,
-      props: { container: 'resticRepo', name: 'm3-restic', wrongAttempt: false, unreachable: true, ...callbacks },
+      props: { container: 'resticRepo', name: 'test-restic', wrongAttempt: false, unreachable: true, ...callbacks },
     })
     await tick()
     await expectNoA11yViolations(target)

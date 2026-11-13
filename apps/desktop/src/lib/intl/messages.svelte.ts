@@ -33,21 +33,43 @@ import { inheritableAncestors } from './locale-inheritance'
 import { setDocumentLanguage } from './document-language'
 import { rememberedStartupCatalog, rememberStartupCatalog } from './startup-catalog'
 import type { MessageKey } from './keys.gen'
+import { PLATFORM_SELECT_PREFIX, pickPlatformBranch } from './platform-select'
 import { displayPath } from '#lib/utils/display-path.js'
+import { getPlatform, type Platform } from '#lib/platform/index.js'
+import { shownPath } from '#lib/path/grammar.js'
 import enCatalog from 'virtual:cmdr-catalog/en'
 import { loaders, manifestMessages, shippedLocales } from 'virtual:cmdr-locale-manifest'
 
 const BASE_LOCALE = 'en'
 
 /**
- * Logs a catalog that didn't load. The logger is imported lazily, on this rare path only: it
- * pulls in IPC and the settings store, which the always-loaded i18n runtime (and every test
- * file, through `test-setup.ts`) must not.
+ * What the runtime needs from the rest of the app, handed in by the boot code
+ * (`routes/+layout.ts`) and, in tests, by `test-setup.ts`. ❌ Never import the logger or
+ * the settings store here, not even lazily: they reach IPC, all of `tauri-commands/`, and
+ * the settings registry, and `test-setup.ts` loads this module, so every one of those
+ * modules would select the whole vitest suite in `svelte-tests-related`
+ * (`src/test-setup-closure.test.ts` guards it).
  */
+export interface MessageRuntimeHooks {
+  /** Logs a warning under the `i18n` category. */
+  warn: (message: string, properties: Record<string, unknown>) => void
+  /** Writes the `appearance.textSize` setting. Only the E2E capture API calls it. */
+  setTextSize: (percent: number) => void
+}
+
+let hooks: MessageRuntimeHooks | undefined
+/** Warnings raised before the boot code installed the hooks, flushed on install. */
+const pendingWarnings: Array<[string, Record<string, unknown>]> = []
+
+/** Boot seam: wire in the logger and the settings writer. The latest call wins. */
+export function installMessageRuntimeHooks(next: MessageRuntimeHooks): void {
+  hooks = next
+  for (const [message, properties] of pendingWarnings.splice(0)) next.warn(message, properties)
+}
+
 function warnCatalogLoad(message: string, properties: Record<string, unknown>): void {
-  void import('#lib/logging/logger.js').then(({ getAppLogger }) => {
-    getAppLogger('i18n').warn(message, properties)
-  })
+  if (hooks) hooks.warn(message, properties)
+  else pendingWarnings.push([message, properties])
 }
 
 /**
@@ -307,10 +329,10 @@ interface I18nCaptureApi {
    * supported zoom while the pseudolocale already inflates the strings. Drives
    * the exact production path the Language/zoom UI uses: `setSetting` updates the
    * store, which cross-window-syncs and re-runs `text-size.svelte`'s
-   * `computeAndApply` (the `--font-scale` root var + the reactive scale). Lazily
-   * imports `#lib/settings` so the intl runtime stays decoupled from settings
-   * outside an E2E build. Returns a promise the driver awaits before the
-   * shot so the new scale has applied.
+   * `computeAndApply` (the `--font-scale` root var + the reactive scale). The
+   * write goes through the boot-installed `MessageRuntimeHooks.setTextSize`, so
+   * the intl runtime stays decoupled from settings. Returns a promise the driver
+   * awaits before the shot so the new scale has applied.
    */
   setTextSize: (percent: number | string) => Promise<void>
 }
@@ -343,15 +365,14 @@ if (__CMDR_E2E_BUILD__ && typeof window !== 'undefined') {
       // Returned so the driver's `captureCall` (a `page.evaluate`) waits for the catalog.
       return setLocale(tag)
     },
-    async setTextSize(percent: number | string) {
-      // Lazy import: keeps the always-loaded intl runtime free of a settings
-      // dependency; this method only ever runs in a capture run.
-      const { setSetting } = await import('#lib/settings/index.js')
+    setTextSize(percent: number | string) {
+      if (!hooks) return Promise.reject(new Error('The message runtime hooks are not installed yet'))
       // Coerce: the E2E driver reaches this through `captureCall`, which
       // JSON-stringifies every arg, so `percent` arrives as a string ("100").
       // `appearance.textSize` is a typed number setting and rejects a string, so
       // normalize before writing (hence `number | string` on the signature).
-      setSetting('appearance.textSize', Number(percent))
+      hooks.setTextSize(Number(percent))
+      return Promise.resolve()
     },
   }
   ;(window as unknown as { __cmdrI18nCapture?: I18nCaptureApi }).__cmdrI18nCapture = api
@@ -369,7 +390,8 @@ export function _resetCaptureForTests(): void {
 
 /**
  * The raw catalog value for `key` (RAW string, no ICU parsing), via the
- * fallback chain. Reads the version rune first so it's reactive in markup.
+ * fallback chain, with a platform block cut down to this OS's branch
+ * (`platform-select.ts`). Reads the version rune first so it's reactive in markup.
  */
 export function getMessage(key: MessageKey): string {
   // Read the rune UNCONDITIONALLY and FIRST. See the reactivity note above.
@@ -377,11 +399,39 @@ export function getMessage(key: MessageKey): string {
   localeVersion
   if (__CMDR_E2E_BUILD__ && captureActive) recordCapturedKey(key)
   const locale = getUiLocale()
-  return resolveRaw(locale, key)
+  const value = resolveRaw(locale, key)
+  return value.startsWith(PLATFORM_SELECT_PREFIX) ? pickPlatformBranch(value, getPlatform()) : value
 }
 
-/** Params accepted by `t()`: primitives, dates, or `<tag>` handler functions. */
-export type TranslationParams = Record<string, PrimitiveType | Date | FormatXMLElementFn<unknown>>
+const SHOWN_PATH: unique symbol = Symbol('shown path')
+
+/** A param its caller marked as an app path ({@link pathParam}). */
+export interface PathParam {
+  readonly [SHOWN_PATH]: string
+}
+
+/**
+ * Marks `path` (an app path: `/…`, `C:/…`, `//server/share/…`) as a path, so `t()` spells
+ * it the way this OS shows it (`C:\Users\test_user_1` on Windows; as is elsewhere). ❌ Never
+ * guessed: an unmarked string param is prose and passes through untouched on every OS, so
+ * a drive's name (`C:`) or an `a//b` in a message can't turn into a path.
+ */
+export function pathParam(path: string): PathParam {
+  return { [SHOWN_PATH]: path }
+}
+
+function isPathParam(value: unknown): value is PathParam {
+  return typeof value === 'object' && value !== null && SHOWN_PATH in value
+}
+
+/**
+ * Params accepted by `t()`: primitives, dates, `<tag>` handler functions, or a path
+ * ({@link pathParam}). `platform` is the runtime's to inject (`format`), so passing it is
+ * a type error.
+ */
+export type TranslationParams = Record<string, PrimitiveType | Date | FormatXMLElementFn<unknown> | PathParam> & {
+  platform?: never
+}
 
 /**
  * The result of `t()`: a string for plain/interpolated messages, or an array of
@@ -420,8 +470,49 @@ export function t(key: MessageKey, params?: TranslationParams): TranslationResul
   localeVersion
   if (__CMDR_E2E_BUILD__ && captureActive) recordCapturedKey(key)
   const locale = getUiLocale()
-  return asShown(getCompiled(locale, key).format(params))
+  return format(getCompiled(locale, key), params)
 }
+
+/** One frozen `{ platform }` per platform, for the no-params call: `t()` runs per visible row in some lists. */
+const BARE_PLATFORM_PARAMS: Readonly<Record<Platform, Readonly<{ platform: Platform }>>> = Object.freeze({
+  macos: Object.freeze({ platform: 'macos' }),
+  windows: Object.freeze({ platform: 'windows' }),
+  linux: Object.freeze({ platform: 'linux' }),
+})
+
+/**
+ * The ONE format call, behind `t()` and `tStringIn()`. It injects `platform`, so a
+ * `{platform, select, …}` block renders this OS's branch (Linux reads `other`): last in
+ * the spread, so even an untyped caller can't override it, and a format ARG, not part of
+ * the compiled cache's key, so a cached message serves every platform. And it spells each
+ * param that IS a local path the way this OS shows it ({@link withShownPaths}).
+ */
+function format(compiled: IntlMessageFormat, params: TranslationParams | undefined): TranslationResult {
+  const platform = getPlatform()
+  if (params === undefined) return asShown(compiled.format(BARE_PLATFORM_PARAMS[platform]))
+  return asShown(compiled.format({ ...withShownPaths(params), platform }))
+}
+
+/**
+ * `params` with each {@link pathParam} spelled as a person reads it (on Windows,
+ * `C:\Users\test_user_1`; `#lib/path/grammar`'s `shownPath`, which is a no-op elsewhere). Per param,
+ * because `asShown` sees the whole message, where a `/` may be prose. A call with no path
+ * param gets its own object back.
+ */
+function withShownPaths(params: TranslationParams): FormatValues {
+  // Every value but a `PathParam` is already one the engine formats; each of those is replaced below.
+  const values = params as FormatValues
+  let shown: FormatValues | null = null
+  for (const [name, value] of Object.entries(params)) {
+    if (!isPathParam(value)) continue
+    shown ??= { ...values }
+    shown[name] = shownPath(value[SHOWN_PATH])
+  }
+  return shown ?? values
+}
+
+/** What the ICU engine itself formats. */
+type FormatValues = Record<string, PrimitiveType | Date | FormatXMLElementFn<unknown>>
 
 /**
  * A formatted message as a person reads it: a same-named twin's pick taken out of
@@ -461,7 +552,7 @@ export function tStringIn(locale: string, key: MessageKey, params?: TranslationP
   if (unloaded !== undefined && !import.meta.env.PROD) {
     throw new Error(`tStringIn("${locale}"): the "${unloaded}" catalog is not loaded in this window`)
   }
-  const result = asShown(getCompiled(locale, key).format(params))
+  const result = format(getCompiled(locale, key), params)
   if (typeof result !== 'string') {
     throw new Error(`Message "${key}" produced rich-text output; use <Trans> or t() and read the array`)
   }

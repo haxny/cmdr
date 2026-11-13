@@ -47,9 +47,9 @@
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
   },
-  "viewer.error.linkTargetUnreachable": "O acesso a este arquivo passa por um link para outro servidor, e o Cmdr não consegue alcançar esse servidor agora. Verifique se o servidor está em execução e tente novamente.",
+  "viewer.error.linkTargetUnreachable": "O caminho deste arquivo passa por um link para outro servidor, e o Cmdr não consegue alcançar esse servidor agora. Confira se o servidor está em execução e tente de novo.",
   "@viewer.error.linkTargetUnreachable": {
-    "sourceHash": "8dcb736"
+    "sourceHash": "0540c9a"
   },
   "viewer.error.retry": "Tentar novamente",
   "@viewer.error.retry": {
@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "Esta é a visualização bruta do arquivo. Talvez você prefira ver <kindName>{category, select, image {a imagem} document {o documento} other {o arquivo {ext}}}</kindName> de verdade. Para isso, feche esta janela e pressione <quickLookKey></quickLookKey> para abrir a Visualização rápida, ou pressione <openKey></openKey> (ou clique duas vezes no arquivo) para abri-lo no app associado.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "Esta é a visualização bruta do arquivo. Talvez você prefira ver {category, select, image {a <kindName>imagem</kindName> de verdade} document {o <kindName>documento</kindName> de verdade} other {o <kindName>arquivo {ext}</kindName> de verdade}}. Para isso, feche esta janela e pressione <quickLookKey></quickLookKey> para abrir a Visualização rápida, ou pressione <openKey></openKey> (ou clique duas vezes no arquivo) para abri-lo no app associado.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "Esta é a visualização bruta do arquivo. Talvez você prefira ver {category, select, image {a <kindName>imagem</kindName> de verdade} document {o <kindName>documento</kindName> de verdade} other {o <kindName>arquivo {ext}</kindName> de verdade}}. Para isso, feche esta janela e pressione <quickLookKey></quickLookKey> para abrir a Visualização rápida, ou clique duas vezes no arquivo para abri-lo no app associado.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "Esta é a visualização bruta do arquivo. Talvez você prefira ver {category, select, image {a <kindName>imagem</kindName> de verdade} document {o <kindName>documento</kindName> de verdade} other {o <kindName>arquivo {ext}</kindName> de verdade}}. Para isso, feche esta janela e pressione <openKey></openKey> (ou clique duas vezes no arquivo) para abri-lo no app associado.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "Esta é a visualização bruta do arquivo. Talvez você prefira ver {category, select, image {a <kindName>imagem</kindName> de verdade} document {o <kindName>documento</kindName> de verdade} other {o <kindName>arquivo {ext}</kindName> de verdade}}. Para isso, feche esta janela e clique duas vezes no arquivo para abri-lo no app associado.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "Fechar",
   "@viewer.binaryWarning.dismiss": {
@@ -327,17 +339,17 @@
   "@viewer.statusBar.hint.image": {
     "sourceHash": "bca0205"
   },
-  "viewer.statusBar.hint.wrap": "{key} quebra",
+  "viewer.statusBar.hint.wrap": "<key></key> quebra",
   "@viewer.statusBar.hint.wrap": {
-    "sourceHash": "b30ce00"
+    "sourceHash": "3460cf6"
   },
-  "viewer.statusBar.hint.tail": "{key} acompanhar",
+  "viewer.statusBar.hint.tail": "<key></key> acompanhar",
   "@viewer.statusBar.hint.tail": {
-    "sourceHash": "63d25d1"
+    "sourceHash": "55206fc"
   },
-  "viewer.statusBar.hint.search": "{key} buscar",
+  "viewer.statusBar.hint.search": "<key></key> buscar",
   "@viewer.statusBar.hint.search": {
-    "sourceHash": "1cf8c07"
+    "sourceHash": "a638ec6"
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
@@ -364,9 +376,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "Colagens grandes podem deixar outros apps lentos. Tente a busca (⌘F) para reduzir a seleção.",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "Colar muita coisa de uma vez pode deixar outros apps mais lentos. Experimente a busca (<key></key>) para diminuir a seleção.",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "Cancelar",
   "@viewer.copyDialog.cancel": {
@@ -380,9 +392,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "Isso é maior que o limite de 100 MB da área de transferência. Tente a busca (⌘F) para encontrar o que você precisa, ou salve a seleção como arquivo.",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "Isso é maior que o limite de 100 MB da área de transferência. Experimente a busca (<key></key>) para encontrar o que você precisa, ou salve a seleção como arquivo.",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "O arquivo mudou no disco. Recarregar?",
   "@viewer.reloadToast.grew": {
@@ -400,9 +412,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "Este arquivo não está mais lá. Se ele voltar, tente de novo.",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "Não foi possível ler o arquivo outra vez. Confira se você ainda consegue abri-lo e tente de novo.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "Tentar novamente",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "O disco está demorando para responder. Tentar de novo daqui a pouco?",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "Não foi possível ativar o modo de acompanhamento. Tentar de novo?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "Não foi possível desativar o modo de acompanhamento. Tentar de novo?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "Não foi possível trocar a codificação. Tentar de novo?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "{size} na sua área de transferência",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "Nada selecionado, então nada foi copiado. Selecione algum texto primeiro.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "Não foi possível acessar a área de transferência. Tentar de novo?",
   "@viewer.copy.clipboardUnreachable": {
@@ -415,10 +459,6 @@
   "viewer.copy.copyFailed": "Não foi possível copiar a seleção. Tentar de novo?",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "Não foi possível ler a seleção. Tentar de novo?",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "Salvar seleção",
   "@viewer.saveAs.title": {
@@ -480,7 +520,7 @@
   "@viewer.selection.toEndOfFileNoLine": {
     "sourceHash": "e7e0442"
   },
-  "viewer.error.linkNeedsConsent": "Este arquivo está atrás de um link para outro servidor em que o Cmdr ainda não pode iniciar sessão. Abra a pasta dele em um painel para decidir.",
+  "viewer.error.linkNeedsConsent": "Este arquivo está atrás de um link para outro servidor em que o Cmdr ainda não tem permissão para iniciar sessão. Abra a pasta dele em um painel para decidir.",
   "@viewer.error.linkNeedsConsent": {
     "sourceHash": "b9b3e1f"
   }

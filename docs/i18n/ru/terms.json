@@ -36,7 +36,12 @@
       }
     ],
     "confidence": "high",
-    "sources": "Thunar (_Match diacritics → Сопоставить диакритические знаки); DC (Diacritics and ligatures → Диакритика и лигатуры); macOS AppKit MenuCommands (Accent → Акцент, the color sense)"
+    "sources": "Thunar (_Match diacritics → Сопоставить диакритические знаки); DC (Diacritics and ligatures → Диакритика и лигатуры); macOS AppKit MenuCommands (Accent → Акцент, the color sense)",
+    "exceptions": {
+      "settings.appearance.appColor.description": "Here accent is Windows' accent color, «контрастный цвет» (MS TBX accent color), not a diacritic.",
+      "settings.appearance.themeColorSwatchAria": "Here accent is Windows' accent color, «контрастный цвет» (MS TBX accent color), not a diacritic.",
+      "settings.appearance.appColorHintPrefix": "Here accent is Windows' accent color, «контрастный цвет» (MS TBX accent color), not a diacritic."
+    }
   },
   "access": {
     "chosen": "доступ",
@@ -172,6 +177,12 @@
     "confidence": "high",
     "sources": "macOS 27.0 live loctable sweep (feature(s) → функция/функции 200+, возможности 9); MS (feature → функция; AI → ИИ)"
   },
+  "ai-plan": {
+    "chosen": "тариф",
+    "confidence": "high",
+    "forms": "upgrade your plan → перейти на более высокий тариф; your {provider} plan → ваш тариф у поставщика {provider}",
+    "sources": "MS data plan → тарифный план; catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*)"
+  },
   "ai-provider": {
     "chosen": "поставщик",
     "accept": ["поставщик"],
@@ -212,7 +223,16 @@
       }
     ],
     "confidence": "high",
-    "sources": "macOS live Grapher, Books (Tools → Инструменты), AppKit WritingTools (Инструменты для письма); MS (tool → инструмент / средство); DC (Tools → Инструменты)"
+    "sources": "macOS live Grapher, Books (Tools → Инструменты), AppKit WritingTools (Инструменты для письма); MS (tool → инструмент / средство); DC (Tools → Инструменты)",
+    "windows": {
+      "chosen": "Сервис",
+      "accept": ["Сервис"],
+      "note": "The Tools tab of a drive's Properties is «Сервис» in Russian Windows, its Check button «Проверить»: **Свойства**, затем **Сервис > Проверить** (built from Windows itself, no exact pile hit)."
+    },
+    "other": {
+      "chosen": "инструмент",
+      "note": "A desktop's disk tool → инструмент для работы с дисками в вашей среде рабочего стола."
+    }
   },
   "alias": {
     "chosen": "псевдоним",
@@ -226,7 +246,10 @@
     "accept": ["разреш"],
     "forms": "Allow all → Разрешить все; Always allow → Всегда разрешать; Never allow → Никогда не разрешать; Allow cloud AI → Разрешить облачный ИИ",
     "confidence": "high",
-    "sources": "macOS live FindMy, Maps, Tips (Allow → Разрешить); macOS Finder MR18 (Разрешить мое обнаружение); MS (allow → разрешить); DC, Thunar"
+    "sources": "macOS live FindMy, Maps, Tips (Allow → Разрешить); macOS Finder MR18 (Разрешить мое обнаружение); MS (allow → разрешить); DC, Thunar",
+    "exceptions": {
+      "ui.toolAsk.decline": "Don’t allow is the safe button, and the deny evidence says Запретить (macOS live Books Don’t Allow → Запретить; MS deny → запретить)"
+    }
   },
   "already-exists": {
     "chosen": "уже существует",
@@ -296,10 +319,7 @@
       }
     ],
     "confidence": "high",
-    "sources": "macOS Finder KIND_FORMATTER_20_1 (App → Приложение), Localizable (Apps → Приложения); MS (app → приложение); Nautilus (Program → Приложение)",
-    "exceptions": {
-      "settings.archives.bundle.description": "\".app\" here is a file extension, kept verbatim; the row label above names the kind («Пакеты приложений»)."
-    }
+    "sources": "macOS Finder KIND_FORMATTER_20_1 (App → Приложение), Localizable (Apps → Приложения); MS (app → приложение); Nautilus (Program → Приложение)"
   },
   "app-bundle": {
     "chosen": "пакет",
@@ -393,7 +413,7 @@
   "ask": {
     "chosen": "Спрашивать",
     "accept": ["спрашива"],
-    "proseAccept": ["спрос", "запрос"],
+    "proseAccept": ["спрос", "запрос", "запрашива"],
     "forms": "the option label (ask every time) → Спрашивать, imperfective; Always ask → Всегда спрашивать; running prose → Cmdr спросит",
     "avoid": [
       {
@@ -405,6 +425,7 @@
     "sources": "macOS live Mail MainMenu (Ask → Спрашивать), Podcasts (Always Ask → Спрашивать всегда); DC (Ask;Overwrite;Skip → Спрашивать;Перезаписывать;Пропускать); Dolphin (Always ask → Всегда спрашивать)",
     "decision": "Option labels",
     "exceptions": {
+      "askCmdr.tool.outcome.inBackground": "English sense: “for you to ask” is the person requesting something, not Cmdr asking a question, so it says просьба",
       "settings.fileOperations.defaultConflictPolicy.opt.stop": "Reuses the one-clash wording of the dialog radio fileOperations.transferDialog.policyStop (Спросить позже), so Settings and the dialog name the choice identically."
     }
   },
@@ -537,6 +558,13 @@
     "confidence": "high",
     "sources": "macOS live Photos (badge → значок), Localizable (Badge → Значок); MS (badge → значок)"
   },
+  "batch": {
+    "chosen": "группа",
+    "accept": ["групп", "пакет"],
+    "forms": "in this batch → в этой группе",
+    "confidence": "tentative",
+    "sources": "Ties to групповое переименование (TC 6601, DC, Nautilus); MS terminology keeps пакетная обработка for technical batch jobs, which reads too technical for a set of renames"
+  },
   "batch-rename": {
     "chosen": "групповое переименование",
     "accept": ["группов", "переименовать объекты"],
@@ -590,11 +618,7 @@
     "accept": ["просм"],
     "forms": "Browse like a folder → Просматривать как папку; the drive you're browsing → просматриваемый диск; Enter the password to browse it → для просмотра",
     "confidence": "high",
-    "sources": "macOS Finder ConnectToWindow 48.title (Browse → Просмотреть); MS (browse → просмотреть)",
-    "exceptions": {
-      "settings.adb.browse": "The Browse… button opens a file picker: that's the browse-file-picker concept, whose ruling is «Обзор…».",
-      "servers.sheet.browse": "The Browse… button opens a file picker (browse-file-picker sense), not browsing a folder; «Обзор…» is the standard Russian picker button. Better fixed once by adding browse… to the concept's notMatch."
-    }
+    "sources": "macOS Finder ConnectToWindow 48.title (Browse → Просмотреть); MS (browse → просмотреть)"
   },
   "browse-file-picker": {
     "chosen": "Обзор…",
@@ -1184,6 +1208,15 @@
     "confidence": "tentative",
     "sources": "no pile source for a vendor's billing page; MS (dashboard → панель мониторинга, an analytics view)"
   },
+  "data": {
+    "chosen": "данные",
+    "accept": ["данн"],
+    "confidence": "high",
+    "sources": "catalog (ai.cloudConsent.whereItGoes, ai.cloudConsent.turnOffAnyTime); MS (data → данные); macOS live (database → база данных, same root)",
+    "exceptions": {
+      "errors.listing.diskReadProblem.suggestion": "“Back up your data” is the whole phrase создайте резервную копию; backing up already says what it covers"
+    }
+  },
   "database": {
     "chosen": "база данных",
     "accept": ["баз"],
@@ -1279,7 +1312,17 @@
     "accept": ["Рабочий стол", "Рабочего стола", "Рабочем столе", "Рабочему столу"],
     "forms": "the folder in prose: папка «Рабочий стол»; the settings pane Desktop & Dock → Рабочий стол и Dock",
     "confidence": "high",
-    "sources": "macOS Finder MenuBar 254.title and LocalizableMerged N5 (Desktop → Рабочий стол); macOS live (Desktop & Dock → Рабочий стол и Dock)"
+    "sources": "macOS Finder MenuBar 254.title and LocalizableMerged N5 (Desktop → Рабочий стол); macOS live (Desktop & Dock → Рабочий стол и Dock)",
+    "windows": {
+      "chosen": "рабочий стол",
+      "accept": ["рабочем столе", "рабочий стол"],
+      "note": "Russian Windows writes the desktop the Recycle Bin sits on in lowercase (на рабочем столе)."
+    },
+    "other": {
+      "chosen": "среда рабочего стола",
+      "accept": ["рабочего стола"],
+      "note": "A Linux branch means the desktop environment: инструмент для работы с дисками в вашей среде рабочего стола."
+    }
   },
   "destination": {
     "chosen": "место назначения",
@@ -1288,10 +1331,7 @@
     "confidence": "high",
     "sources": "macOS Finder (в папке назначения, целевой том, на диске назначения); Nautilus (Место назначения не является папкой); MS (destination → назначение)",
     "note": "A symlink's target is цель ссылки (Thunar), a different sense.",
-    "proseAccept": ["мест"],
-    "exceptions": {
-      "fileOperations.delete.symlinkNoticeSingle": "'target' is a symlink's target, not a transfer destination; phrased as «то, на что она указывает», like its sibling symlinkNoticeMany."
-    }
+    "proseAccept": ["мест"]
   },
   "details": {
     "chosen": "Подробнее",
@@ -1499,6 +1539,12 @@
     },
     "confidence": "high",
     "sources": "macOS Finder (AL8 Eject → Извлечь диск; Hard disks → Жесткие диски; NE79 Том «^0» используется); Total Commander (жёсткий диск, Сетевой диск)"
+  },
+  "dropped-file": {
+    "accept": ["перетянут"],
+    "chosen": "перетянутый файл",
+    "confidence": "tentative",
+    "sources": "GNOME Nautilus (Dropped Image → Перенесенное изображение; the file that you dropped → Файл, который вы перетащили); перетянутый follows the catalog's drag ruling (перетянуть, macOS), перетащ is prose-only there"
   },
   "duplicate": {
     "chosen": "Дублировать",
@@ -1786,7 +1832,12 @@
       "onboarding.stepAi.table.rowRename": "Row label in a noun-only column (Поиск, Выделение); «Групповое переименование» is the batch-rename name and already means renaming many files."
     },
     "confidence": "high",
-    "sources": "macOS Finder (LocalizableMerged, InfoPlist); MS; every file manager"
+    "sources": "macOS Finder (LocalizableMerged, InfoPlist); MS; every file manager",
+    "windows": {
+      "chosen": "файл",
+      "accept": ["файл", "Проводник"],
+      "note": "The English \"File Explorer\" hits this concept; Проводник is that app's Russian name, not a file."
+    }
   },
   "file-handle": {
     "chosen": "дескриптор",
@@ -1860,6 +1911,12 @@
     "confidence": "high",
     "sources": "macOS Finder MenuBar (О приложении Finder); Finder keeps its English name in Russian"
   },
+  "finder-extension": {
+    "chosen": "расширение для Finder",
+    "accept": ["расширени"],
+    "confidence": "high",
+    "sources": "macOS pane Объекты входа и расширения (errors.provider.pCloudFuse.needsAction); системное расширение"
+  },
   "fingerprint": {
     "chosen": "отпечаток ключа",
     "accept": ["отпечат"],
@@ -1889,6 +1946,9 @@
       }
     ],
     "exceptions": {
+      "askCmdr.tool.navToParent.doing": "Same spatial phrase as commands.navParent.label.",
+      "askCmdr.tool.navToParent.done": "Same spatial phrase as commands.navParent.label.",
+      "askCmdr.tool.navToParent.tried": "Same spatial phrase as commands.navParent.label.",
       "commands.navParent.label": "Navigation uses the conventional spatial label «на уровень выше»; folder is implicit, not renamed.",
       "menu.go.parentFolder": "Native navigation label expresses parent relation as «на уровень выше».",
       "settings.behavior.doubleClickPaneNavigatesToParent.label": "The parent folder is expressed by the spatial navigation phrase «на уровень выше».",
@@ -1968,7 +2028,11 @@
     "accept": ["Откуда", "Куда", "Из:"],
     "forms": "source heading → Откуда; destination heading → Куда; the delete dialog’s From: {path} → Из: {path}",
     "confidence": "tentative",
-    "sources": "Double Commander (From: → Из:, To: → в:). No macOS source; Откуда / Куда is the established Russian copy-dialog pair"
+    "sources": "Double Commander (From: → Из:, To: → в:). No macOS source; Откуда / Куда is the established Russian copy-dialog pair",
+    "exceptions": {
+      "operationLog.route.from": "A route line under the Operation log’s header, not the copy dialog’s headings: a folder path takes the type noun «папка» so the insert stays nominative. «Из папки {from}».",
+      "operationLog.route.to": "A route line under the Operation log’s header, not the copy dialog’s headings: a folder path takes the type noun «папка» so the insert stays nominative. «В папку {to}»."
+    }
   },
   "full-disk-access": {
     "chosen": "Полный доступ к диску",
@@ -2441,6 +2505,14 @@
     "confidence": "high",
     "sources": "macOS Finder (NE79 A disk on “^0” is in use… → Том «^0» используется…; PE7 … объект «^0» используется); AppKit (Key is already in use → Ключ уже используется); live (In use → Используется)"
   },
+  "include-in-approval": {
+    "chosen": "Включить",
+    "accept": ["включ", "не пропуска"],
+    "forms": "the Include column → Включить; Include {name} → Включить «{name}»; a settings option meaning keep these files in → Включить (same English, same value); its default as a link → По умолчанию не пропускаются",
+    "confidence": "tentative",
+    "sources": "macOS ru Finder (RV_SYSTEM_FILES_SLICE_DESCRIPTION Включать системные файлы…); catalog (suggestedOps.columnInclude, suggestedOps.includeFile)",
+    "note": "Under a switch-like label Включить can read as turn on; settings.fileOperations.macOnlyFiles.opt.include keeps it only for term consistency (review-queue.md)."
+  },
   "incoming-connections": {
     "chosen": "входящие подключения",
     "accept": ["входящ"],
@@ -2541,7 +2613,9 @@
     "accept": ["объект"],
     "exceptions": {
       "errors.listing.attributeNotFound.explanation": "The item is carried by «атрибут файла» earlier in the same sentence.",
-      "settings.control.unitItems": "A unit after a number the user types: объект can't agree with every number (1 объектов), so the counting unit шт. stands in, like сек. for seconds."
+      "settings.control.unitItems": "A unit after a number the user types: объект can't agree with every number (1 объектов), so the counting unit шт. stands in, like сек. for seconds.",
+      "settings.dataWipe.leftover.secretItems": "An item here is one saved entry in a password store, «запись», as the shipped macOS branch says for Keychain Access.",
+      "settings.dataWipe.leftover.secretsUnreadable": "An item here is one saved entry in a password store, «запись», as the shipped macOS branch says for Keychain Access."
     },
     "forms": "plural: {countText} объект / объекта / объектов; Copied N items → Скопировано: {countText} …",
     "avoid": [
@@ -2557,9 +2631,6 @@
     "chosen": "только что",
     "accept": ["только что", "сейчас"],
     "note": "Couldn’t X just now (a passing failure) → «Сейчас не удалось X».",
-    "exceptions": {
-      "onboarding.stepBeta.signup.unreachable": "The retry advice that follows («снова нажмите … через минуту») already marks the failure as passing."
-    },
     "confidence": "high",
     "sources": "macOS live (ControlCenter Just now → Только что; FindMy Just Now)"
   },
@@ -2650,7 +2721,10 @@
     "accept": ["подробн"],
     "forms": "More about X → Подробнее о X",
     "confidence": "high",
-    "sources": "macOS Finder (NE115 Learn More → Подробнее; InfoWindowMoreInfoView More Info: → Подробнее:)"
+    "sources": "macOS Finder (NE115 Learn More → Подробнее; InfoWindowMoreInfoView More Info: → Подробнее:)",
+    "exceptions": {
+      "ai.cloudConsent.askCmdr.contentsRule": "English sense: “needs to know more” is Cmdr needing information, not an info link"
+    }
   },
   "leave-alone": {
     "chosen": "оставлено как есть",
@@ -3048,7 +3122,6 @@
     "sources": "macOS live (Disk Utility) Mount → «Подключить», Mounted → «Подключен», Unmount → «Отключить»; NetAuthAgent «Выберите тома, которые Вы хотите подключить»; MS mount → «подключение»; Double Commander Mount → «Смонтировать»",
     "note": "Russian folds mount into connect («подключить»); where both meet in one string, say what gets connected (том, сервер) to keep them apart.",
     "exceptions": {
-      "errors.provider.cmVolumes.displayName": "\"Cloud mount\" names a kind of volume; macOS calls a mounted thing a volume, so «Облачный том» is the name.",
       "errors.provider.macFuse.transient": "\"a macFUSE mount\" names what appears in the volume list, which macOS calls a volume: «том macFUSE»."
     }
   },
@@ -3057,7 +3130,13 @@
     "accept": ["перемещ", "перемест"],
     "forms": "button/command → «Переместить»; progress → Перемещение; Move to → Переместить в",
     "confidence": "high",
-    "sources": "macOS Finder LocalizableMerged MV12 Move → «Переместить», AppKit MenuCommands Move To → «Переместить в»; MS move → «переместить»; Double Commander Move → «Переместить», Moving → «Перемещение»; Total Commander 97 «Переместить/переименовать файлы»; Xfce Thunar, GNOME Nautilus"
+    "sources": "macOS Finder LocalizableMerged MV12 Move → «Переместить», AppKit MenuCommands Move To → «Переместить в»; MS move → «переместить»; Double Commander Move → «Переместить», Moving → «Перемещение»; Total Commander 97 «Переместить/переименовать файлы»; Xfce Thunar, GNOME Nautilus",
+    "exceptions": {
+      "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "Moving back where things came from is a return: «вернуть на прежние места», as the shipped `fileOperations.rollbackConfirm.bodyUndoByMovingBack` says.",
+      "operationLog.rollback.rollbackableNoticeMoveBack": "Moving back where things came from is a return: «вернуть на прежние места», as the shipped `fileOperations.rollbackConfirm.bodyUndoByMovingBack` says.",
+      "operationLog.tree.statusMovedBack": "Moving back where things came from is a return: «вернуть на прежние места», as the shipped `fileOperations.rollbackConfirm.bodyUndoByMovingBack` says. Status cell «Возвращено на место».",
+      "stateRecovery.credentials.body": "\"A move to a new PC\" is moving house to new hardware, «переезд», not a file move."
+    }
   },
   "move-to-trash": {
     "chosen": "Переместить в Корзину",
@@ -3255,11 +3334,7 @@
       }
     ],
     "confidence": "high",
-    "sources": "MS notification → «уведомление»; macOS live Notification → «Уведомление»",
-    "exceptions": {
-      "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Internal setting; the toast is a warning, so «предупреждение» names it.",
-      "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Internal setting; the toast is a warning, so «предупреждение» names it."
-    }
+    "sources": "MS notification → «уведомление»; macOS live Notification → «Уведомление»"
   },
   "offline": {
     "chosen": "офлайн",
@@ -3666,7 +3741,7 @@
   "preview": {
     "chosen": "Просмотр",
     "accept": ["просмотр", "Предпросмотр"],
-    "forms": "noun → «Просмотр»; Preparing preview… → Подготовка просмотра…; Apple's Preview app → «Просмотр» (its localized name); the non-macOS Quick Look command (`commands.fileQuickLook.other.label`) → «Предпросмотр», because the F3 viewer command is already «Просмотр» in the same palette",
+    "forms": "noun → «Просмотр»; Preparing preview… → Подготовка просмотра…; Apple's Preview app → «Просмотр» (its localized name); the non-macOS Quick Look command (`commands.fileQuickLook.label`) → «Предпросмотр», because the F3 viewer command is already «Просмотр» in the same palette",
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged TL45 Preview → «Просмотр»; AppKit Printing and NSFontOptionsPanel Preview → «Просмотр»",
     "exceptions": {
@@ -3850,7 +3925,12 @@
       }
     ],
     "confidence": "high",
-    "sources": "macOS Finder InfoWindowPermissionsView 138 Read only → «Только чтение»; macOS live disk image read-only → «только чтение»; MS read-only → «только для чтения»"
+    "sources": "macOS Finder InfoWindowPermissionsView 138 Read only → «Только чтение»; macOS live disk image read-only → «только чтение»; MS read-only → «только для чтения»",
+    "windows": {
+      "chosen": "только для чтения",
+      "accept": ["только для чтения", "Только чтение"],
+      "note": "The attribute checkbox in a file's Properties is quoted «Только чтение» (tentative: built from Windows itself; MS TBX read-only attribute → атрибут только для чтения)."
+    }
   },
   "ready": {
     "chosen": "готово",
@@ -4079,13 +4159,6 @@
     "forms": "the conflict button → «Заменить»; replaced → заменен",
     "confidence": "high",
     "sources": "macOS AppKit SavePanel Replace → «Заменить», NSFindPanel Replace → «Заменить»; Double Commander and GNOME Nautilus Replace → «Заменить»"
-  },
-  "reply": {
-    "chosen": "ответ",
-    "accept": ["ответ", "отвеча"],
-    "forms": "The reply didn't finish → Ответ не завершен; keeps replies fast → поможет отвечать быстро",
-    "confidence": "high",
-    "sources": "MS reply (noun) → «ответ», reply (verb) → «ответить»; macOS live Reply → «Ответить»"
   },
   "report": {
     "chosen": "отчет",
@@ -4486,14 +4559,12 @@
     "sources": "TC menu: Mark → Выделение, Markierung umkehren → Инвертировать выделение, Auswahl reduzieren → Снять выделение, Auswahl temporär merken → Временно сохранить выделение; DC: Select All → Выделить всё, Selection → Выделение, Unselect mask → Снять выделение по маске; Nautilus: Select All → Выделить все, Invert Selection → Инвертировать выделение, %d item selected → Выделено %d объектов; Dolphin: Unselect All → Снять всё выделение; MS: select (mark items) → выделить, selection → выделение. Finder alone has AppKit FindPanel Select All → Выбрать все",
     "note": "Product-owner decision: Total Commander's vocabulary for marking files. Ticking operation-queue rows and picking a server, volume, or dropdown option is choose («выбрать»), listed under exceptions.",
     "exceptions": {
-      "ui.select.placeholder": "Dropdown placeholder: picking an option is «Выберите…».",
+      "commands.downloadsGoToLatest.description": "The command puts the cursor on the newest file and marks nothing: «поставить курсор на самый новый файл».",
       "commands.volumeSelect.label": "Picking a volume for the pane is choose: «Выбрать том».",
       "commands.volumeSelectByName.label": "Picking a volume by name is choose: «Выбрать том панели по имени».",
       "commands.networkSelectHost.label": "Opening a network host is choose: «Выбрать сетевой хост».",
       "servers.hub.editPickHint": "Picking one server in the list to edit is choose.",
       "servers.hub.editShareHint": "Picking the server's row to edit it is choose.",
-      "commands.navDown.label": "Moves the cursor, marks nothing; say «Следующий файл».",
-      "commands.navUp.label": "Moves the cursor, marks nothing; say «Предыдущий файл».",
       "queue.row.selectAria": "Checkbox picking operation rows to cancel together: choosing items in a list, not marking files in a pane, so «выбрать» stays.",
       "menu.queue.select": "The queue row's right-click Select ticks the same checkbox as `queue.row.selectAria`: list-item choosing, so «Выбрать».",
       "queue.toolbar.cancelSelected": "Cancels the operation rows ticked by checkbox; list-item choosing, so «выбранные».",
@@ -4501,9 +4572,40 @@
       "commands.queueExtendUp.label": "Shift-arrow extends the ticked queue rows that «Отменить выбранные» acts on; list-item choosing, so «Расширить выбор вверх»",
       "commands.queueExtendDown.label": "Shift-arrow extends the ticked queue rows; list-item choosing, so «Расширить выбор вниз»",
       "commands.queueToggleSelected.label": "Space ticks or unticks a queue row; list-item choosing, so «Выбрать операцию или снять выбор», mirroring «Выделить или снять выделение»",
-      "commands.queueSelectAll.label": "Ticks every cancelable queue row; list-item choosing, so «Выбрать все операции»"
+      "commands.queueSelectAll.label": "Ticks every cancelable queue row; list-item choosing, so «Выбрать все операции»",
+      "fileOperations.rollbackConfirm.titleSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "fileOperations.rollbackConfirm.rollBackSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "operationLog.tree.selectAll": "The item tree’s header checkbox ticks every rollbackable item: list-item choosing like the rest of the tree, so «Выбрать все», never «Выделить все» (nothing in a pane is marked).",
+      "operationLog.dialog.rollBackSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "operationLog.dialog.selectedCount": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked). «Выбрано: {selectedText} из {selectableText}», like `queue.toolbar.selectedCount`.",
+      "operationLog.rollback.rollbackableNoticeCopy": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "operationLog.rollback.rollbackableNoticeDelete": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "operationLog.rollback.rollbackableNoticeMoveBack": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "operationLog.rollback.rollbackableNoticeRenameBack": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "operationLog.rollback.rollbackableNoticeTagsBack": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбранные / выбрано», never «выделенные» (nothing in a pane is marked).",
+      "commands.operationLogToggleItem.label": "Ticks or unticks a checkbox in the Operation log’s item tree: list-item choosing like the queue, so «Выбрать объект или снять выбор», mirroring `commands.queueToggleSelected.label`.",
+      "commands.operationLogToggleItemAndDown.label": "Ticks or unticks a checkbox in the Operation log’s item tree, then moves down: list-item choosing like the queue, so «Выбрать объект или снять выбор и перейти вниз».",
+      "commands.operationLogSelectAll.label": "Ticks every checkbox in the Operation log’s item tree: list-item choosing like the queue, so «Выбрать все объекты», mirroring `commands.queueSelectAll.label`.",
+      "commands.operationLogRollBack.label": "Items ticked by checkbox in the Operation log’s item tree: «Откатить выбранные объекты», matching `fileOperations.rollbackConfirm.titleSelected`.",
+      "operationLog.rollback.refusalNothingSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выберите хотя бы один объект».",
+      "operationLog.tree.togglesCapped": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбрать по одному» / «Выберите папку целиком».",
+      "operationLog.rollback.refusalTooManyToggles": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбрать по одному» / «Выберите папку целиком».",
+      "fileExplorer.network.browser.refreshHint": "Windows' select here means pressing a control, the click ruling's нажать, not marking files.",
+      "fileExplorer.network.osMountFallback.message": "Windows' select here means pressing a control, the click ruling's нажать, not marking files.",
+      "settings.fileOperations.showAlreadyGoneToast.description": "Windows' select here means pressing a control, the click ruling's нажать, not marking files.",
+      "settings.search.autoApply.description": "Windows' select here means pressing a control, the click ruling's нажать, not marking files.",
+      "fileOperations.delete.cloudOnlineOnlyHandedBack": "\"Your selection\" is the marked files, «выделенных файлов» (marking stays выделить); no pick from a menu here."
     },
-    "decision": "Selection: выделение"
+    "decision": "Selection: выделение",
+    "windows": {
+      "chosen": "выбрать",
+      "accept": ["выбер", "выбр"],
+      "note": "A Windows branch's select means picking a context-menu row (select **Properties** → выберите **Свойства**), Russian Windows' выбрать; marking files stays выделить."
+    }
   },
   "send": {
     "chosen": "Отправить",
@@ -4533,7 +4635,10 @@
       }
     ],
     "confidence": "high",
-    "sources": "AppKit Menus: Servers → Серверы; MS: server → сервер; Nautilus: Server address → Адрес сервера"
+    "sources": "AppKit Menus: Servers → Серверы; MS: server → сервер; Nautilus: Server address → Адрес сервера",
+    "exceptions": {
+      "fileOperations.validation.pathNotAbsolute": "\\\\server\\share is a literal example UNC path, kept as typed."
+    }
   },
   "server-address": {
     "chosen": "адрес сервера",
@@ -4576,6 +4681,11 @@
       "settings.mediaIndex.progress.kept": "Broader settings mean indexing coverage, explicitly named «охват».",
       "settings.mediaIndex.reclaim.line": "The indexing setting is described by its resulting coverage, «охват».",
       "settings.sidebar.searchPlaceholder": "The Settings sidebar supplies the context; «Поиск…» fits the actual input at 125% text size, while «Поиск настроек…» exceeds its available width."
+    },
+    "windows": {
+      "chosen": "Параметры",
+      "accept": ["Параметр", "настро"],
+      "note": "The Windows Settings app is «Параметры» in Russian Windows (MS TBX Network & Internet → Сеть и Интернет, the Settings section); quote its paths as **Параметры > Сеть и Интернет**, **Параметры > Система > Память**. A server's or Cmdr's own settings stay настройки."
     }
   },
   "share-link": {
@@ -4642,7 +4752,9 @@
     "confidence": "high",
     "sources": "MS: keyboard shortcut → сочетание клавиш; TC: Tastenkürzel → Сочетание клавиш; Thunar: Keyboard shortcut already in use → Сочетание клавиш уже используется; DC: Hotkeys → Горячие клавиши; AppKit Services: Shortcuts → Быстрые команды (the app)",
     "exceptions": {
-      "menu.volume.editFavoriteShortcut": "A favorite takes one A–Z key, not a combination, and English says “shortcut key”: «Назначить клавишу…»."
+      "menu.volume.editFavoriteShortcut": "A favorite takes one A–Z key, not a combination, and English says “shortcut key”: «Назначить клавишу…».",
+      "fileExplorer.navigation.favoriteShortcutAriaLabel": "Same one A–Z key as `menu.volume.editFavoriteShortcut`, so «Клавиша для «{name}»».",
+      "fileExplorer.navigation.favoriteShortcutSaveFailed": "Same one A–Z key as `menu.volume.editFavoriteShortcut`: «Не удалось сохранить эту клавишу»."
     }
   },
   "show": {
@@ -4994,7 +5106,17 @@
     "accept": ["загрузочн"],
     "forms": "«на загрузочном диске»",
     "confidence": "high",
-    "sources": "Finder Localizable: Startup Disk → Загрузочный диск; AppKit Menus: Startup Disk… → Загрузочный диск…; MS: boot disk → загрузочный диск"
+    "sources": "Finder Localizable: Startup Disk → Загрузочный диск; AppKit Menus: Startup Disk… → Загрузочный диск…; MS: boot disk → загрузочный диск",
+    "windows": {
+      "chosen": "системный диск",
+      "accept": ["системн"],
+      "note": "MS TBX system drive → системный диск."
+    },
+    "other": {
+      "chosen": "системный диск",
+      "accept": ["системн"],
+      "note": "Thunar says Системный накопитель; the desktop-neutral системный диск matches the Windows branch."
+    }
   },
   "status": {
     "chosen": "состояние",
@@ -5070,6 +5192,11 @@
     "note": "A phone's built-in space is «память» (Apple and Microsoft both); everything else is «хранилище».",
     "exceptions": {
       "errors.provider.iCloud.needsAction": "iCloud storage isn't full → «свободное место в iCloud»."
+    },
+    "windows": {
+      "chosen": "Память",
+      "accept": ["Память"],
+      "note": "Settings > System > Storage is **Параметры > Система > Память** in Russian Windows (MS TBX Storage → Память / Контроль памяти, the storage page)."
     }
   },
   "store": {
@@ -5237,7 +5364,15 @@
     "forms": "quote as the app name: «Системные настройки» > «Клавиатура»; open it: «Откройте Системные настройки»",
     "confidence": "high",
     "sources": "Finder LocalizableMerged.json GROUP_SYSTEM_PREFS: System Settings → Системные настройки; Finder: Choose Apple menu > System Settings → Выберите меню Apple > «Системные настройки»",
-    "note": "Usually a runtime placeholder; Finder quotes the app name in prose, so keep the case-bearing words outside the quotes."
+    "note": "Usually a runtime placeholder; Finder quotes the app name in prose, so keep the case-bearing words outside the quotes.",
+    "exceptions": {
+      "settings.appearance.themeColorSwatchAria": "The Linux branch names the desktop's own settings generically (настройки системы), not the macOS app."
+    },
+    "other": {
+      "chosen": "настройки системы",
+      "accept": ["настройк"],
+      "note": "Tentative. Linux has no single Settings app across desktops, so the other branch says «в настройках системы» (desktop-neutral where GNOME and KDE split)."
+    }
   },
   "system-settings-pane": {
     "chosen": "Основные",
@@ -5705,7 +5840,12 @@
       }
     ],
     "confidence": "high",
-    "sources": "Live macOS (password unlock): Enter your password to unlock “%@” → Чтобы разблокировать доступ …, введите пароль; password you use to unlock Mac → для разблокировки Mac; MS: unlock → разблокировать; DC: Unlock → Разблокировать; AppKit Document: Unlock → Снять защиту (the Locked-file sense)"
+    "sources": "Live macOS (password unlock): Enter your password to unlock “%@” → Чтобы разблокировать доступ …, введите пароль; password you use to unlock Mac → для разблокировки Mac; MS: unlock → разблокировать; DC: Unlock → Разблокировать; AppKit Document: Unlock → Снять защиту (the Locked-file sense)",
+    "exceptions": {
+      "askCmdr.tool.queueMoveLocked.doing": "The Finder Locked flag, so the `locked` ruling’s снять защиту",
+      "askCmdr.tool.queueMoveLocked.done": "The Finder Locked flag, so the `locked` ruling’s снять защиту",
+      "askCmdr.tool.queueMoveLocked.tried": "The Finder Locked flag, so the `locked` ruling’s снять защиту"
+    }
   },
   "unplug": {
     "chosen": "отсоединить",
@@ -5827,7 +5967,8 @@
     "confidence": "high",
     "sources": "AppKit FunctionKeyNames: User → Пользователь; live macOS SystemFolderLocalizations: Users → Пользователи; ControlCenter: User → Пользователь; MS: user → пользователь",
     "exceptions": {
-      "settings.mediaIndex.networkVolumes.description": "Internal description phrased impersonally («разрешена»)."
+      "settings.mediaIndex.networkVolumes.description": "Internal description phrased impersonally («разрешена»).",
+      "goToPath.dialog.inputPlaceholder": "C:\\Users is a literal example path, kept as Windows spells it."
     }
   },
   "username": {
@@ -6037,8 +6178,8 @@
   },
   "window": {
     "chosen": "окно",
-    "accept": ["окн"],
-    "forms": "menu «Окно»; «Новое окно», «окно «О приложении»», «у края окна»",
+    "accept": ["окн", "окон"],
+    "forms": "menu «Окно»; «Новое окно», «окно «О приложении»», «у края окна»; gen. pl. окон («перебор окон»)",
     "confidence": "high",
     "sources": "AppKit MenuCommands: Window → Окно; Finder LocalizableMerged: New Window → Новое окно; DC: New Window → Новое окно; Thunar: Window → Окно; TC menu: Window → Окно программы"
   },
@@ -6164,7 +6305,7 @@
     "accept": ["администратор"],
     "forms": "administrator password → пароль администратора; administrator rights → права администратора; a server’s administrator → администратор сервера; system administrator → системный администратор",
     "confidence": "high",
-    "sources": "macOS Install Assistant (INSTALL_ASSISTANT_AUTH_WARNING … пароль администратора этого компьютера); MS (administrator → администратор, системный администратор); catalog (needsAdminMac, cliCommand.canceled)"
+    "sources": "macOS Install Assistant (INSTALL_ASSISTANT_AUTH_WARNING … пароль администратора этого компьютера); MS (administrator → администратор, системный администратор); catalog (needsAdmin, cliCommand.canceled)"
   },
   "blocked-by": {
     "chosen": "заблокировать",
@@ -6234,5 +6375,110 @@
     "confidence": "high",
     "note": "Android's own word, over the storage ruling's «память телефона»; накопитель stays avoided for a drive.",
     "sources": "AOSP frameworks/base core/res values-ru storage_internal (read 2026-10-30): Внутренний общий накопитель"
+  },
+  "this-pc": {
+    "chosen": "этот компьютер",
+    "accept": ["компьютер"],
+    "avoid": [
+      {
+        "form": "ПК",
+        "why": "reads as jargon; Windows names This PC «Этот компьютер»"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → персональный компьютер; Windows names This PC Этот компьютер; same noun as this-computer"
+  },
+  "exit": {
+    "chosen": "Выйти",
+    "accept": ["выйт", "выход"],
+    "forms": "Exit Cmdr → Выйти из Cmdr (an infinitive, like every Russian menu command); Windows' own File menu row says the noun «Выход»",
+    "confidence": "high",
+    "sources": "MS terminology exit → выйти (id 52276), Exit (menu item) → Выход (id 336599)"
+  },
+  "recycle-bin": {
+    "chosen": "Корзина",
+    "accept": ["Корзин"],
+    "forms": "capitalized proper noun, the same word as macOS's Trash: «в Корзину», «своей Корзины», «права доступа к Корзине»",
+    "confidence": "high",
+    "sources": "MS terminology Recycle Bin → корзина (id 100144); Russian Windows titles the desktop item «Корзина»"
+  },
+  "task-manager": {
+    "chosen": "Диспетчер задач",
+    "accept": ["диспетчер задач", "Диспетчер"],
+    "forms": "the app name, capitalized like «Мониторинг системы»: Диспетчер задач",
+    "confidence": "high",
+    "sources": "MS terminology Task Manager → диспетчер задач (id 119998); the Windows app titles itself «Диспетчер задач»"
+  },
+  "unix-group": {
+    "chosen": "группа",
+    "accept": ["групп"],
+    "forms": "the macOS pane Users & Groups → «Пользователи и группы» (в разделе «Пользователи и группы»)",
+    "confidence": "high",
+    "sources": "macOS 27 UsersGroups.appex InfoPlist.loctable CFBundleDisplayName ru «Пользователи и группы» (live bundle, 2026-11-12)"
+  },
+  "file-explorer": {
+    "chosen": "Проводник",
+    "confidence": "high",
+    "accept": ["Проводник"],
+    "forms": "capitalized and inflected as Russian Windows writes it: в Проводнике, Проводник иногда может…",
+    "avoid": [
+      {
+        "form": "Windows Explorer",
+        "why": "the older English name; Russian Windows shows Проводник"
+      }
+    ],
+    "sources": "MS TBX (File Explorer → проводник; pnpm i18n:pile --term \"File Explorer\", 2026-11-13); Russian Windows capitalizes the app name in its UI",
+    "exceptions": {
+      "fileExplorer.pane.fileExplorerAriaLabel": "names Cmdr's own two-pane area, not the Windows app: Файловый менеджер"
+    }
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "confidence": "high",
+    "accept": ["PowerShell"],
+    "forms": "stays Latin and uninflected: в PowerShell выполните …",
+    "sources": "MS TBX (PowerShell → Windows PowerShell; pnpm i18n:pile --term PowerShell, 2026-11-13)"
+  },
+  "user-folder": {
+    "chosen": "папка пользователя",
+    "confidence": "tentative",
+    "accept": ["папка пользователя", "папку пользователя", "папке пользователя", "папки пользователя"],
+    "note": "The same words as the home-folder ruling, so the Windows branch reads identically to macOS and Linux; Russian Windows names C:\\Users\\<name> after the user and has no separate common noun the pile shows.",
+    "sources": "no pile hit (pnpm i18n:pile --term \"user folder\", 2026-11-13); matches the home-folder ruling"
+  },
+  "privacy-permission": {
+    "chosen": "разрешение",
+    "confidence": "high",
+    "accept": ["разреш", "прав доступа", "права доступа"],
+    "forms": "macOS privacy grant → разрешение (разрешите доступ Cmdr); in a Windows or Linux branch the same English means file rights → права доступа (У Cmdr нет прав доступа к …)",
+    "sources": "macOS SystemSettings Privacy (разрешить доступ); catalog errors.listing.noPermissionErrno.explanation macos branch; permission ruling for the file-rights sense"
+  },
+  "credential-manager": {
+    "chosen": "Диспетчер учетных данных",
+    "accept": ["Диспетчер учетных данных", "Диспетчера учетных данных", "Диспетчере учетных данных"],
+    "forms": "capitalized as an app name and inflected: из Диспетчера учетных данных, в Диспетчере учетных данных",
+    "confidence": "high",
+    "sources": "MS TBX (Credential Manager → диспетчер учетных данных); the Control Panel app title capitalizes it"
+  },
+  "app-closes": {
+    "chosen": "закроется",
+    "accept": ["закро", "закрыт", "заверш", "закрыл"],
+    "forms": "then closes → и закроется / Затем Cmdr закроется; after Cmdr closes → пока Cmdr закроется",
+    "confidence": "tentative",
+    "sources": "MS (close → закрыть); Russian Windows narrates an app closing with закрыться; no exact pile hit"
+  },
+  "lock": {
+    "chosen": "заблокировать",
+    "accept": ["заблокир", "блокир"],
+    "forms": "lock the backup again → снова заблокировать резервную копию; Cmdr locked {name} → Cmdr заблокировал резервную копию {name}",
+    "confidence": "high",
+    "sources": "the shipped macOS branches of commands.resticForgetPassword.description and fileExplorer.restic.forgetPassword.keychainKeptIt; MS (lock → заблокировать)",
+    "note": "Never the Finder Locked flag, which is «Защита» / «защищен»."
+  },
+  "smb-negotiated-security": {
+    "chosen": "параметры безопасности, согласованные с Cmdr",
+    "accept": ["параметры безопасности", "согласован"],
+    "confidence": "high",
+    "sources": "the shipped macOS branch of fileExplorer.network.osMountFallback.negotiationInvalid"
   }
 }

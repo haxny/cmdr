@@ -4,7 +4,7 @@
  * When a captured combo conflicts, the banner's shape depends on WHAT it
  * conflicts with:
  *
- * - A conflict set that includes a macOS-native command (`nativeShortcut`) is
+ * - A conflict set that includes a command the app menu owns (`ownedByAppMenu`, macOS only) is
  *   unusable no matter what the user picks: AppKit owns the combo, so it can't
  *   reach Cmdr. The banner says so and offers only Cancel — no "Remove from
  *   other" (a lie: removing Cmdr's binding doesn't free the OS accelerator) and
@@ -14,9 +14,13 @@
  * - A purely non-native conflict keeps the existing resolvable banner
  *   (Remove-from-other / Keep-both / Cancel).
  */
-import type { Command } from '#lib/commands/types.js'
-import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { ownedByAppMenu } from '#lib/commands/command-registry.js'
+import type { Command, CommandScope } from '#lib/commands/types.js'
+import type { BarTitleMnemonic } from '#lib/ipc/bindings.js'
+import { getPlatform } from '#lib/platform/index.js'
+import { formatConjunctionList } from '#lib/intl/list-format.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { systemReservation, type SystemReservation } from './system-reserved-keys'
 
 /** A native conflict: the combo is reserved by macOS and can't reach Cmdr. */
 export interface NativeConflict {
@@ -39,7 +43,16 @@ export interface NormalConflict {
   command: Command
 }
 
-export type ConflictKind = NativeConflict | FixedConflict | SystemConflict | NormalConflict
+/** A refusal, not a clash: typing takes the key first (`typingRefusal`), so a binding would never fire. */
+export type TypingConflict = { kind: 'shiftLetter' } | { kind: 'bareKey' }
+
+export type ConflictKind =
+  | NativeConflict
+  | FixedConflict
+  | SystemConflict
+  | MenuBarMnemonicConflict
+  | NormalConflict
+  | TypingConflict
 
 /**
  * Classify a non-empty conflict set. A native command anywhere in the set makes
@@ -48,7 +61,7 @@ export type ConflictKind = NativeConflict | FixedConflict | SystemConflict | Nor
  */
 export function classifyConflict(conflicts: Command[]): ConflictKind | null {
   if (conflicts.length === 0) return null
-  const native = conflicts.find((c) => c.nativeShortcut)
+  const native = conflicts.find(ownedByAppMenu)
   if (native) return { kind: 'native', command: native }
   // A fixed-key command's binding can't be removed ("Remove from other" would be
   // refused by the store) and always keeps firing ("Keep both" would race it), so
@@ -75,53 +88,92 @@ export function fixedKeyMessage(combo: string, fixedCommand: Command): string {
   return tString('shortcuts.conflict.fixedKey', { combo, command: fixedCommand.name })
 }
 
-/** A system conflict: macOS itself usually owns the combo (Spotlight, Mission Control, …). */
+/** The banner copy for a combo typing takes first, like `Sorry, ⇧A is how you type a capital letter, …`. */
+export function typingConflictMessage(combo: string, kind: TypingConflict['kind']): string {
+  return tString(kind === 'shiftLetter' ? 'shortcuts.conflict.shiftLetter' : 'shortcuts.conflict.bareKey', { combo })
+}
+
+/** A system conflict: the OS (or, on Linux, a desktop) usually takes the combo before Cmdr sees it. */
 export interface SystemConflict {
   kind: 'system'
-  /** The macOS feature that owns the combo (drives the banner copy). */
-  label: string
+  /** Who takes it (drives the banner copy). */
+  reservation: SystemReservation
 }
 
 /**
- * Default macOS system-wide shortcuts, keyed by the CANONICAL combo string
- * `formatKeyCombo` produces (⌘⌃⌥⇧ modifier order, word key names) — Apple's own
- * spelling of these (⌥⌘⎋) would silently never match what the user pressed.
- * Best-effort: users can disable or remap these in System Settings, so the
- * banner warns and offers "Use anyway" instead of refusing. Keys only ever match
- * on macOS — other platforms capture `Ctrl+…`-style strings.
- */
-const macSystemShortcutToFeatureKey: Partial<Record<string, MessageKey>> = {
-  '⌘Space': 'shortcuts.system.spotlight',
-  '⌘⌥Space': 'shortcuts.system.finderSearch',
-  '⌘⌃Space': 'shortcuts.system.characterViewer',
-  '⌃Space': 'shortcuts.system.inputSourceSwitching',
-  '⌘Tab': 'shortcuts.system.appSwitcher',
-  '⌃↑': 'shortcuts.system.missionControl',
-  '⌃↓': 'shortcuts.system.appWindows',
-  '⌃←': 'shortcuts.system.spaces',
-  '⌃→': 'shortcuts.system.spaces',
-  '⌘⇧3': 'shortcuts.system.screenshots',
-  '⌘⇧4': 'shortcuts.system.screenshots',
-  '⌘⇧5': 'shortcuts.system.screenRecording',
-  '⌘⇧Q': 'shortcuts.system.loggingOut',
-  '⌘⌃Q': 'shortcuts.system.lockingScreen',
-  '⌘⌥Escape': 'shortcuts.system.forceQuit',
-}
-
-/**
- * Classify a combo against the macOS system-shortcut list. Checked only when
- * there's no in-app conflict (those banners take priority); a match produces a
- * soft warning, not a refusal. `label` is the resolved (rendered) feature name.
+ * Classify a combo against this OS's reserved-key table (`system-reserved-keys.ts`). Checked
+ * only when there's no in-app conflict (those banners take priority); a match produces a soft
+ * warning with "Use anyway", not a refusal, since the user can free most of these.
  */
 export function classifySystemShortcut(combo: string): SystemConflict | null {
-  const labelKey = macSystemShortcutToFeatureKey[combo]
-  return labelKey ? { kind: 'system', label: tString(labelKey) } : null
+  const reservation = systemReservation(combo)
+  return reservation ? { kind: 'system', reservation } : null
 }
 
 /**
  * The banner copy for a system-owned combo, like
- * `⌘Space is usually taken by macOS (Spotlight), so it may never reach Cmdr.`
+ * `⌘Space is usually taken by macOS (Spotlight), so the shortcut may never reach Cmdr. …`, or on Linux
+ * `On KDE Plasma and Xfce, the desktop usually takes Ctrl+F3 for itself, …`. Each owner has its
+ * own sentence: what's reserved, who reserves it, and where to free it differ per OS.
  */
-export function systemShortcutMessage(combo: string, label: string): string {
-  return tString('shortcuts.conflict.systemShortcut', { combo, label })
+export function systemShortcutMessage(combo: string, reservation: SystemReservation): string {
+  switch (reservation.os) {
+    case 'macos':
+      return tString('shortcuts.conflict.systemShortcut', { combo, label: tString(reservation.featureKey) })
+    case 'windows':
+      return tString('shortcuts.conflict.takenByWindows', { combo, label: tString(reservation.featureKey) })
+    case 'linux':
+      // Proper nouns, joined the UI language's way (`formatConjunctionList`, never a `', '` join).
+      return tString('shortcuts.conflict.takenByLinuxDesktops', {
+        combo,
+        desktops: formatConjunctionList(reservation.desktops),
+      })
+  }
+}
+
+/** A menu bar title's mnemonic: on Linux GTK opens `menu` on this `Alt+<letter>` before Cmdr sees it. */
+export interface MenuBarMnemonicConflict {
+  kind: 'menuBarMnemonic'
+  /** The menu's title in the UI language (drives the banner copy). */
+  menu: string
+}
+
+/**
+ * The scopes whose keys only run while a modal surface holds the window's mnemonics off (the main
+ * window's dialog gate: a dialog, an explorer overlay, the palette), or in a window whose bar has
+ * none (the viewer's). Anything else wears a live bar: the panes, the Ask Cmdr rail, the operation
+ * queue and About windows.
+ */
+const MNEMONICS_OFF_SCOPES: ReadonlySet<CommandScope> = new Set<CommandScope>([
+  'Main window/Search dialog',
+  'Main window/Multi-rename',
+  'Main window/Operation log',
+  'Main window/Volume chooser',
+  'Main window/Favorites menu',
+  'Command palette',
+  'Onboarding',
+  'Viewer window',
+])
+
+/**
+ * On Linux, a recorded `Alt+<letter>` that a bar title underlines in the UI language
+ * (`mnemonics`, from `getMenuBarTitleMnemonics`) opens that menu instead, for a command whose
+ * scope wears a live bar. Soft, like the other reserved-key warnings: the key still works while a
+ * dialog is up.
+ */
+export function classifyMenuBarMnemonic(
+  combo: string,
+  scope: CommandScope,
+  mnemonics: readonly BarTitleMnemonic[],
+): MenuBarMnemonicConflict | null {
+  if (getPlatform() !== 'linux' || MNEMONICS_OFF_SCOPES.has(scope)) return null
+  const letter = /^Alt\+(.)$/u.exec(combo)?.[1]?.toLowerCase()
+  if (letter === undefined) return null
+  const mnemonic = mnemonics.find((candidate) => candidate.letter === letter)
+  return mnemonic ? { kind: 'menuBarMnemonic', menu: mnemonic.menu } : null
+}
+
+/** The banner copy for a bar-title mnemonic, like `Alt+F opens the File menu in Cmdr’s menu bar, …`. */
+export function menuBarMnemonicMessage(combo: string, menu: string): string {
+  return tString('shortcuts.conflict.opensMenuBarMenu', { combo, menu })
 }

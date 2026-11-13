@@ -1,6 +1,45 @@
 # Volumes details
 
-Depth and rationale. `CLAUDE.md` holds the must-knows; the decision detail lives here.
+Depth and rationale for the seam and the macOS arm. `CLAUDE.md` holds the must-knows; the Linux arm's detail is
+`platform/linux/DETAILS.md`.
+
+## The seam
+
+`platform/mod.rs` pins every fn an arm answers (the locations, the mount a path sits on, the SMB mounts, the mount
+table's identity and rows, the live space reading, the watcher's start and stop, and `NETWORK_FS_TYPE`, which the
+synthetic `network` volume reports), and `mod.rs` re-exports them, so a caller asks `crate::volumes` and never names an
+OS. The model (`LocationInfo`, `LocationCategory`, `SmbMountInfo`, `NetworkMount`, `DEFAULT_VOLUME_ID`) is defined once
+in `model.rs`: the frontend reads one shape everywhere, and a field one OS forgets is a compile error, not a drifted
+twin.
+
+**Decision**: `model.rs` is a leaf, and the seam takes the watcher's start and stop from each arm's `watcher` module,
+❌ never through the arm's root. **Why**: the watchers announce through `volume_broadcast`, which lists through
+`volume_listing`, which reads the model and the arm root. A model in `mod.rs` beside the seam's re-exports, or a watcher
+re-exported by the arm root, closes that into a module cycle (`desktop-rust-module-cycles`).
+`platform/windows.rs` lists the root and three home folders and answers "nothing here" to every mount-table question.
+
+`local_volume_id_for_path` answers which local volume a path lies on, from the path alone, for a command handed a path
+without its volume (`commands/rename.rs`, `commands/file_system/path_checks.rs`): macOS and Linux have one local root
+volume, so every path answers `DEFAULT_VOLUME_ID`, exactly what those commands hard-coded. On Windows each drive and UNC
+share will be its own volume (`cmdr_fs::volume::path_grammar` names the root); until their volume ids are decided, the
+Windows arm answers the root volume too, a marked seam.
+
+What only one OS has stays in its arm, re-exported under a positive gate: on macOS, disk images, whole-disk units, the
+unmount approver, and the readers eject and the SMB paths use; on Linux, the GVFS dirname parser the mount helper reads.
+
+**Decision**: one command module, `commands/volumes.rs`, for every OS, over the seam.
+**Why**: a file existing only to be a registration target reads like an OS implementation and invites someone to put
+OS behavior in it, which then has to be kept in step with its twin by hand. The pair of hand-maintained command modules
+this replaced had drifted: both Linux `list_volumes` and `get_volume_space` ran their blocking work straight on the
+async thread with no deadline, so one wedged CIFS mount or a stuck `gvfsd-fuse` held the IPC handler for as long as the
+kernel did, while macOS had wrapped both in `blocking_with_timeout_flag` for months.
+
+The shared `confirm_archive_boundary` call in `resolve_path_to_volume` is NOT one of those fixes, despite looking like
+one. macOS needs it because `statfs` fails outright on `…/bundle.zip/docs/readme.txt`; Linux's `get_mount_point` is a
+longest-prefix match over `/proc/mounts` that never fails, so Linux already resolved such a path to the containing
+drive (verified by running the macOS test against the pre-merge Linux module in the Docker lane, where it passed). It's
+shared so the contract is explicit: a stat-based fast path added later would otherwise silently start answering `None`
+for archive-inner paths.
 
 ## Location categories
 
@@ -21,6 +60,22 @@ pCloud, else `Other` carrying the first `-`-segment), and `locate` resolves a pa
 `parse_cloud_provider_name` and `match_cloud_drive_root` here are thin adapters over it, so the switcher and the file
 context menu can't drift on who owns a path. The file context menu needs the same answer plus what each provider can
 DO (`supports_eviction`), which is why the enum sits in `file_system/` rather than in `crate::volumes`.
+
+## Case sensitivity
+
+Every row carries `case_sensitive`: whether names on it tell `Test_user_1` from `test_user_1`, which the frontend's path comparisons
+follow (`apps/desktop/src/lib/path/DETAILS.md` § "Case sensitivity is the volume's"). It's the volume's property, ❌
+never inferred from the OS by a caller, and no row asks the mount: a `pathconf(_PC_CASE_SENSITIVE)` or a probe file is a
+call on the mount, which can hang on a dead share (§ Hung mounts). So each answer is a stated default:
+
+- A local disk answers its arm's pinned `LOCAL_DISK_CASE_SENSITIVE`: `false` on macOS (APFS and HFS+ fold case by
+  default; a case-sensitive APFS volume reads wrong, the one known gap), `true` on Linux (ext4, Btrfs, XFS; a CIFS mount
+  too, since the kernel client compares exactly unless mounted `nocase`), `false` on Windows (NTFS, ReFS, FAT, exFAT).
+  The macOS arm gives every row this answer, network mounts included, since it can't tell them apart without a call.
+- A GVFS SMB share, a saved share, and the `smb://` network row: `SMB_SHARE_CASE_SENSITIVE` (`false`; Windows servers
+  and Samba's default fold case).
+- An MTP or ADB storage: `DEVICE_STORAGE_CASE_SENSITIVE` (`false`; FAT and exFAT cards, Android's shared storage).
+- A server place (SFTP, WebDAV, S3, NFS): `SERVER_PLACE_CASE_SENSITIVE` (`true`).
 
 ## Which mounts get a row
 
@@ -98,12 +153,12 @@ for exactly the rows whose owner isn't 0 (verified with the same probe beside `m
 **Why network mounts are left alone**: whether another account's SMB, NFS, WebDAV, or AFP mount is usable from this one
 is unverified, and hiding a share someone can reach is worse than showing one they can't. The test Mac has one account,
 so nothing could be tried from a second. What's known: an SMB mount's root is `drwx------` and owned by the mounting
-user (`/Volumes/naspi`, macOS 27.0, `stat`, 2026-09-30), which suggests another account can't enter it. To widen the
+user (`/Volumes/testshare`, macOS 27.0, `stat`, 2026-09-30), which suggests another account can't enter it. To widen the
 rule, mount a share as one account, fast-user-switch, and list it from the other; if it refuses, drop the
 `is_network_fs_type` clause and its test. ❗ `is_network_fs_type` also picks the volume-ID derivation and which mounts
 skip blocking enrichment: this rule only reads it.
 
-Linux has the same rule for FUSE, read off the mount options: `volumes_linux/DETAILS.md` § "Another account's FUSE
+Linux has the same rule for FUSE, read off the mount options: `platform/linux/DETAILS.md` § "Another account's FUSE
 mounts".
 
 ## Location IDs (two cross-file sync points)
@@ -120,7 +175,7 @@ Every other ID is minted by `cmdr_fs::volume::ids` (below).
 ## `list_locations()`
 
 Aggregates all `LocationCategory` entries in order (favorites first) and deduplicates through
-`cmdr_fs::volume::published_locations::dedupe_locations`, shared with `volumes_linux/`: the first row per ID, and the
+`cmdr_fs::volume::published_locations::dedupe_locations`, shared with the Linux arm: the first row per ID, and the
 first volume row per path.
 
 **Decision: a favorite never claims its path.** A favorite is a `fav-<uuid>` shortcut into a volume, not a volume, so
@@ -164,7 +219,7 @@ refresh into a round of network traffic. The device-provider seam is deliberatel
 ### Enrichment has two twins
 
 `smb.rs::enrich_from_volume_registry` is the only place a `LocationInfo` learns anything from the `VolumeManager`, and
-`volumes_linux/smb.rs` carries the twin. Both copy `capabilities()` and `connection_state()`; only the macOS one adds
+`platform/linux/smb.rs` carries the twin. Both copy `capabilities()` and `connection_state()`; only the macOS one adds
 the `OsMount` fallback, because that fallback is a `mount_smbfs` the Linux build never performs. ❗ A field filled on one
 twin and not the other is a pane whose buttons differ by OS, which is exactly what the Docker E2E lane would have hit
 with a registered SFTP volume greying out under Linux while it stayed live on a Mac. Each twin has a cell for that.
@@ -176,18 +231,18 @@ with a registered SFTP volume greying out under Linux while it stayed live on a 
 lexicographically. `list_locations` then dedupes on ID as well as path (favorites on ID only; see above).
 
 The collapse lives in `cmdr-fs` rather than here because it's a pure list transform over `(volume id, mount root)`
-pairs, and Linux needs the identical rule (`volumes_linux/DETAILS.md`): bind mounts and container mounts make "one ID,
+pairs, and Linux needs the identical rule (`platform/linux/DETAILS.md`): bind mounts and container mounts make "one ID,
 several roots" routine there. Each platform implements `MountRootCandidate` on its own `LocationInfo` and keeps its own
 platform-specific ID derivation. A second copy would rot independently, which is the whole reason the two enumerations
 share this one.
 
 **Why**: a volume ID is identity, and one filesystem can legitimately be mounted twice: macOS mounts the same SMB share
-at `/Volumes/naspi` and `/Volumes/naspi-1`, and both derive the same ID (a share keys on `(server, port, share)`; a
+at `/Volumes/testshare` and `/Volumes/testshare-1`, and both derive the same ID (a share keys on `(server, port, share)`; a
 local disk on its filesystem UUID). Deduplicating on path alone let both survive under one ID, and everything
 downstream keys on the ID:
 
 - `file_system::register_discovered_volumes` registered both, so the registry ended up rooted at whichever mount
-  registered last. A pane restoring a saved `/Volumes/naspi/…` path then hit a backend rooted at `/Volumes/naspi-1` and
+  registered last. A pane restoring a saved `/Volumes/testshare/…` path then hit a backend rooted at `/Volumes/testshare-1` and
   the listing failed.
 - The frontend builds keyed lists from the volume list, and duplicate keys throw during render (Svelte
   `each_key_duplicate`), which took the transfer dialog down with it.
@@ -209,7 +264,7 @@ collapse stays purely about what the switcher SHOWS, and it still runs without t
 with such syscalls, and a single dead mount used to take the whole app down at launch: `init_volume_manager` ran
 `get_attached_volumes` synchronously on the main thread (inside the Tauri `setup` closure), and NSFileManager's
 `mountedVolumeURLsIncludingResourceValuesForKeys` `getattrlist`s every mount to build the URL array. On a wedged
-`/Volumes/naspi` the main thread stuck in `__getattrlist` for 90s+ and the webview never recovered (its startup IPC piled
+`/Volumes/testshare` the main thread stuck in `__getattrlist` for 90s+ and the webview never recovered (its startup IPC piled
 up behind the frozen process). The MCP `cmdr://state` resource hit the same wall through `list_locations`: reads took a
 flat ~30s (one smbfs kernel timeout). (Incident: live NAS QA, 2026-07-13.)
 
@@ -289,9 +344,8 @@ panes off ejected volumes.
 ## Volume space
 
 The space reading (`get_volume_space`, the live readout's memo, and the NSURL resource readers behind them) is the local
-backend's: `crates/cmdr-local/DETAILS.md` § "Local volume space". `volumes/` calls it by crate name, and re-exports
-only `get_volume_space`, the macOS half of the `platform::get_volume_space` facade `commands/volumes.rs` reaches
-(`volumes_linux/` re-exports the same function for Linux).
+backend's: `crates/cmdr-local/DETAILS.md` § "Local volume space". `mod.rs` re-exports `get_volume_space`, the same
+reading on every OS; the seam's `live_volume_space` is the polling readout's (the memoized NSURL figure on macOS).
 
 ## The unmount approver
 
@@ -334,8 +388,16 @@ DiskArbitration-535.0.10, 2026-09-14).
 5. `drive_release::release(group, deadline)`: the one wait a DA queue may make.
 6. Records every volume it stopped while indexing, and carries an earlier ask's record forward to this epoch and
    generation. A volume Cmdr's own eject is taking down belongs to that flight, so the approver records none of those.
-7. Answers: dissent (`kDAReturnBusy`) if anything is still letting go, a repo wouldn't let go in time, a write op is
-   busy on the disk, or the unit read came back unreadable; otherwise approve.
+7. Answers: dissent (`kDAReturnBusy`) if a volume that had work is still letting go, a repo wouldn't let go in time, a
+   write op is busy on the disk, or the unit read came back unreadable; otherwise approve. ❗ **"Had work" is read
+   before the release, after step 4**: a local external index, or a start holding the ticket. With neither, nothing can
+   start there until the unmount settles, so a stop the deadline cut short on such a volume is no reason to refuse.
+   Background work never blocks an eject that has nothing to wait for. **Why**: an ask arriving with milliseconds of a
+   busy chain's budget left can't even collect a no-op stop's answer, and refusing over it failed the unmount of a disk
+   image Cmdr never indexed (production Cmdr against the disk-images lane, 2026-11-02, `ask.rs`'s `VolumeAnswer`).
+   Residual, shared with the no-time-left answer: a cancelled start's half-built manager that holds the volume with no
+   registry key and no ticket isn't seen. A volume that HAD work and is still letting go keeps the dissent, since
+   unmounting under a live FSEvents watcher can wedge FSKit (`file_system/volume/DETAILS.md` § "Eject").
 
 **The shared deadline** (`ask.rs`). DA times each callback from when it QUEUED it (10 s, `DAQueue.c:178-180`), not from
 when the client runs it, and a session runs its callbacks one at a time. So an ask starting while an earlier ask's
@@ -382,7 +444,7 @@ still have overrun DA's timer, which started when DA queued it. The eject approv
 unmounts anyway (`DARequest.c:1610`), so the stop work happens on every ask and the dissent is only the non-force
 fallback. When several indexed drives are ejected together and the chain's budget runs out, the later asks dissent with
 their stops detached; under force that leaves the FSKit wedge exposure for that drive. Per-disk DA sessions are the only
-thing that would beat it, and they're deferred (GitHub [#248](https://github.com/vdavid/cmdr/issues/248)). A raw
+thing that would beat it, and they're deferred (GitHub [#248](https://github.com/getcmdr/cmdr/issues/248)). A raw
 `/sbin/umount` bypasses DA entirely: no ask, no `WillUnmount`, only the aftermath.
 
 **Evidence.** The DA behavior this section rests on (which requests ask, the queue-time timer, the timed-out session
@@ -396,10 +458,13 @@ approver couldn't install, and logs an `error`. ❌ Never both: two pre-unmount 
 (`real_image.rs`, `pnpm check disk-images`) installs a session that acts only on its own image's BSD nodes and drives
 real `diskutil` unmounts: verified on macOS 27.0 (2026-09-16) that an idle volume's unmount is asked about while it's
 still mounted, a held file's refusal hands the index back after the idle, the first ask of a two-partition disk lets go
-of both partitions, a dissent refuses a non-force unmount, `hdiutil detach -force` ignores that dissent, and a person's
+of both partitions, a dissent refuses a non-force unmount, a forced detach ignores that dissent (`hdiutil detach -force` then; `diskutil eject force` since 2026-11-03, #849), and a person's
 enable issued during an ask never lands an index on the drive that's leaving. A repo open on the drive with its pack
 mapped lets go during the ask, so a plain `diskutil unmount` goes through (Darwin 27.0.0, 2026-10-19); the test host
-releases through a real `GitPortal` set on `FakeHost::git`.
+releases through a real `GitPortal` set on `FakeHost::git`. ❗ A running Cmdr is asked about the lane's images too: they
+attach `-nobrowse`, which only keeps them out of the switcher, and the registry takes every mount (§ "Which mounts get a
+row"). So that Cmdr's own approver answers each lane unmount alongside the test's, and it must approve a volume it has
+no work on (step 7).
 
 ## Key decisions
 
@@ -461,7 +526,7 @@ Three properties make that unreachable rather than unlikely:
 
 1. **Injective encoding.** Every derived ID is `{scheme}-{slug}-{digest}`, where the digest is 64 bits of BLAKE3 over
    the length-prefixed, scheme-separated canonical tuple. The slug is lossy and cosmetic (so a data dir stays
-   eyeballable); nothing may key off it. Length-prefixing is what stops `("nas", "polyashare")` and `("naspolya",
+   eyeballable); nothing may key off it. Length-prefixing is what stops `("test", "nasshare")` and `("testnas",
    "share")` hashing the same bytes. Cryptographic rather than a fast hash because volume names are user-controlled, so
    a *chosen* collision has to be out of reach too. The bounded length matters: these are filename components
    (`index-{id}.db`).
@@ -569,14 +634,14 @@ The escaping half lives with the mount: `network/mount.rs::build_smb_mount_url`.
 ## A mount can sit inside its share
 
 A share name is ONE path segment: it's what goes to TreeConnect, so it can never carry a separator. A mount source with
-more segments than that (`//dana@example.com/SYSVOL/example.com`) names a DIRECTORY inside the share, and
+more segments than that (`//test_user_13@example.com/SYSVOL/example.com`) names a DIRECTORY inside the share, and
 `parse_smb_mount_source` splits it accordingly into `share` plus `SmbMountInfo::subpath` (`None` at the share root,
 never `Some("")`, which would make the downstream join prepend a `/`).
 
 macOS produces this shape on its own: it follows a DFS referral by making a SECOND mount underneath the namespace root,
 so `smb://example.com/SYSVOL` leaves `/Volumes/SYSVOL/example.com` live beside `/Volumes/SYSVOL`. A subdirectory mount
 (`mount_smbfs //server/share/sub`) is the same shape asked for deliberately, and Linux's `mount -t cifs` records it the
-same way, which is why `volumes_linux/smb.rs` parses identically.
+same way, which is why `platform/linux/smb.rs` parses identically.
 
 Swallowing the whole tail into `share` sent `SYSVOL/example.com` to TreeConnect, which no server has a share for:
 `STATUS_BAD_NETWORK_NAME`, so the share stayed on the slow kernel mount and the user was warned about a share already

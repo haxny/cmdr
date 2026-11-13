@@ -144,6 +144,12 @@ impl SmbVolume {
             LogPrivate::path(&smb_path)
         );
 
+        // A read of this file may still be closing on the transfer session, and a
+        // delete overtaking that leaves the file listed (`closing_reads.rs`).
+        self.inner.closing_reads.settled(&smb_path).await;
+        // A failed upload's temp the engine gives up on, rather than carries on.
+        self.inner.write_checkpoints.forget(&smb_path);
+
         // `delete_link` opens the entry's reparse point itself with no
         // file-or-directory condition, so one round trip takes a file, an empty
         // folder, or a junction or symlink AS the link, ❌ never its target (a
@@ -163,7 +169,15 @@ impl SmbVolume {
                     link_delete,
                 )
                 .await;
+            // A sidecar an earlier delete took along (`apple_double.rs`): a
+            // walk that listed `._a` beside `a` still sends its delete, and the
+            // file is gone, which is what it asked for.
+            let r = match r {
+                Err(e) if e.kind() == smb2::ErrorKind::NotFound && self.inner.sidecars.take_back(&smb_path) => Ok(()),
+                r => r,
+            };
             self.handle_smb_result("delete", &smb_path, generation, r)?;
+            self.delete_apple_double_sidecar(&tree, &conn, &smb_path).await;
         }
 
         if let (Some(parent), Some(name)) = (path.parent(), path.file_name())

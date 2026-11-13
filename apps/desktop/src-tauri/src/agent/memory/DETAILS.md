@@ -72,7 +72,7 @@ Asserting only the `Err` would pass for a refusal that wrote first.
 
 **`shown_location(root, requested)` is steps 1 and 2 only**, joined onto the root: no syscall, no directory created.
 It exists so the rail's tool line can turn the path a memory call named into a place to go
-(`../tools/line/DETAILS.md`), and `None` keeps the path plain text. ❌ Never a write gate: it skips the symlink walk
+(`../line/DETAILS.md`), and `None` keeps the path plain text. ❌ Never a write gate: it skips the symlink walk
 and the containment re-check.
 
 ## Refusal tokens (`refusal.rs`)
@@ -154,7 +154,7 @@ the agent's, the notes in it are about the user.
 ## What diagnostic bundles do NOT pick up
 
 Verified rather than assumed, and recorded so nobody re-audits it every time something new lands in the data dir
-(against `main`, 2026-08-23): crash and error report bundles never reach this folder. `diagnostics_snapshot.rs` does one
+(against `main`, 2026-08-23): crash and error report bundles never reach this folder. `diagnostics_snapshot/` does one
 non-recursive `read_dir` of the drive-index dir (in the cache dir, outside the data dir) and keeps only `index-*.db`
 names, reading sizes; the log half takes
 `cmdr.log*` out of the LOG dir. The full walk, and the one residual hole (`cmdr.log` itself does ship, so memory content

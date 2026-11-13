@@ -63,7 +63,6 @@ function makeState() {
     getLeftPaneRef: () => pane,
     getRightPaneRef: () => pane,
     getFocusedPaneRef: () => pane,
-    getFocusedPaneSide: () => 'left',
     getShowHiddenFiles: () => false,
     getExplorer: () => explorer,
     onRefocus,
@@ -75,6 +74,7 @@ function makeState() {
 
 function props(operationType: TransferProgressPropsData['operationType']): TransferProgressPropsData {
   return {
+    initiator: 'user',
     operationType,
     sourcePaths: [`${FOLDER}/photo.jpg`],
     sourceFolderPath: FOLDER,

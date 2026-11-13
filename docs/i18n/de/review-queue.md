@@ -21,7 +21,7 @@ settled wording into `terms.json` (and `decisions.md` when the reason is worth k
 - **`Gib Cmdr auf AlternativeTo ein Like`** (`onboarding.stepBeta.checklist.alternativeTo`): Duden has `das Like`, and
   it keeps the parallel with `Vergib dem Repo auf GitHub einen Stern`, but it reads young.
 
-- **The bold file kind carries its article** (`viewer.binaryWarning.body`: **das eigentliche Bild**, **die eigentliche
+- **The bold file kind carries its article** (`viewer.binaryWarning.body*`: **das eigentliche Bild**, **die eigentliche
   ZIP-Datei**): `<kindName>` wraps the whole select, and `Bild`/`Dokument` (n.) vs `Datei` (f.) need different articles.
   Confirm the wider bold reads fine in the banner.
 
@@ -156,3 +156,18 @@ German runs 20–35% longer than English. Look at these against the pseudolocale
   stumbles.
 - `fileExplorer.typeToJump.clear`: `Eingabe zum Springen löschen` is a screen-reader name only, coined because
   `Springen löschen` doesn't parse.
+- **`bleiben zu Hause`** (`ai.cloudConsent.askCmdr.protectedContents`): literal for „stay home“ so the promise stays as
+  strong as the English; confirm it doesn't read as too cute in a consent text.
+- **`Schritt zurück wird ausgeführt`** (`askCmdr.tool.navBack.doing`): coined to dodge the passive of `zurückgehen`;
+  confirm it reads naturally in the chat rail.
+- **Windows reserved-shortcut labels** (`shortcuts.system.windowMenu`, `.securityScreen`): `das Fenstermenü` and
+  `der Sicherheitsbildschirm` are coined (the TBX has only `Systemmenü`). Their macOS sibling
+  `shortcuts.system.appSwitcher` reads accusative (`den App-Umschalter`) where the new labels read nominative in the
+  `(…)` aside; align the family.
+- **`Esc-Taste` / `Rücktaste`** (`settings.fileExplorer.typeToJump.mode.description`, `other` branch): the PC key-cap
+  names (TBX Rücktaste), beside the macOS branch's `esc-Taste` / `Löschtaste (⌫)`; confirm the capital `Esc` reads right
+  on Windows and Linux.
+- **`Besitzer` on Windows and Linux** (`errors.write.trashRefused.message.ownedByAnotherUser`): the `windows` and
+  `other` branches take the OS word `Besitzer` (TBX, Nautilus, Thunar) beside the macOS branch's `Eigentümer`, so they
+  read `besitzt … der Besitzer`; confirm the echo reads fine, and whether the generic masculine
+  `der Besitzer`/`der Eigentümer` should become `das Konto, dem ein Objekt gehört`.

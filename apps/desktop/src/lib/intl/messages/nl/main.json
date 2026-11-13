@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "We hebben nieuwe onboardingopties toegevoegd. Open Cmdr > Onboarding… om ze te bekijken.",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "We hebben nieuwe onboardingopties toegevoegd. Open het opdrachtenpalet en voer Onboarding… uit om ze te bekijken.",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {We hebben nieuwe onboardingopties toegevoegd. Open Cmdr > Onboarding… om ze te bekijken.} other {We hebben nieuwe onboardingopties toegevoegd. Open het opdrachtenpalet en voer Onboarding… uit om ze te bekijken.}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "Cmdr in je Dock houden?",
   "@main.dockPinNudge.title": {
@@ -83,6 +79,54 @@
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
   },
+  "main.finderExtensionNudge.title": "‘Open in Cmdr’ toevoegen aan het contextmenu van Finder?",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "Daarmee staat Cmdr op één klik afstand van elk bestand en elke map op je opstartschijf. Dit voegt een klein proces toe dat naast Finder draait.",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "Je kunt dit altijd terugzetten in Instellingen.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "Nee, bedankt",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "Ja, voeg toe",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "‘Open in Cmdr’ staat nu in het contextmenu van Finder.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "Cmdr kon het menu-item deze keer niet toevoegen. De schakelaar staat in Instellingen als je het opnieuw wilt proberen.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "Kon ‘{name}’ niet tonen: de schijf of server waar dit onderdeel op staat, reageert niet.",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "Kon de map {folder} niet openen om ‘{name}’ te tonen.",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Kon de map ‘{name}’ niet openen.",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "De map {folder} is geopend, maar ‘{name}’ staat er nu niet in. Misschien is dit onderdeel verplaatst, of het is een verborgen bestand.",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "{opened, plural, one {# map geopend} other {# mappen geopend}}. Voor nog {dropped} was geen plek, omdat een paneel maximaal {limit} tabbladen kan bevatten.",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
+  },
   "main.revealActivation.title": "‘Toon in Finder’ is hier geopend",
   "@main.revealActivation.title": {
     "sourceHash": "6bb18bb"
@@ -95,41 +139,41 @@
   "@main.revealActivation.openSettings": {
     "sourceHash": "673f711"
   },
-  "main.quit.title": "Stoppen terwijl er nog {count, plural, one {een bewerking wordt} other {{countText} bewerkingen worden}} uitgevoerd?",
+  "main.quit.title": "{platform, select, windows {Afsluiten terwijl er nog {count, plural, one {een bewerking wordt} other {{countText} bewerkingen worden}} uitgevoerd?} other {Stoppen terwijl er nog {count, plural, one {een bewerking wordt} other {{countText} bewerkingen worden}} uitgevoerd?}}",
   "@main.quit.title": {
-    "sourceHash": "2671a89"
+    "sourceHash": "a3f024b"
   },
   "main.quit.body": "Wat al klaar is, blijft klaar. Alles wat nog wordt geschreven, stopt waar het is, en wat gedeeltelijk geschreven achterblijft, ruimt Cmdr op.",
   "@main.quit.body": {
     "sourceHash": "79a69f9"
   },
-  "main.quit.countdown": "Over {seconds, plural, one {{secondsText} seconde} other {{secondsText} seconden}} stopt Cmdr vanzelf, zodat herstarten of uitloggen nooit hoeft te wachten.",
+  "main.quit.countdown": "{platform, select, windows {Over {seconds, plural, one {{secondsText} seconde} other {{secondsText} seconden}} sluit Cmdr vanzelf af, zodat opnieuw opstarten of afmelden nooit hoeft te wachten.} other {Over {seconds, plural, one {{secondsText} seconde} other {{secondsText} seconden}} stopt Cmdr vanzelf, zodat herstarten of uitloggen nooit hoeft te wachten.}}",
   "@main.quit.countdown": {
-    "sourceHash": "a389e0c"
+    "sourceHash": "e220441"
   },
-  "main.quit.countdownAria": "Tijd totdat Cmdr vanzelf stopt",
+  "main.quit.countdownAria": "{platform, select, windows {Tijd totdat Cmdr vanzelf afsluit} other {Tijd totdat Cmdr vanzelf stopt}}",
   "@main.quit.countdownAria": {
-    "sourceHash": "6b0b5c2"
+    "sourceHash": "c9dd122"
   },
   "main.quit.keepWorking": "Werk door",
   "@main.quit.keepWorking": {
     "sourceHash": "5ed03f2"
   },
-  "main.quit.quitNow": "Stop nu",
+  "main.quit.quitNow": "{platform, select, windows {Sluit nu af} other {Stop nu}}",
   "@main.quit.quitNow": {
-    "sourceHash": "c96bcc8"
+    "sourceHash": "2895d9d"
   },
   "main.quit.operationsHeading": "Nog bezig",
   "@main.quit.operationsHeading": {
     "sourceHash": "89acce5"
   },
-  "main.oldWebkit.title": "Cmdr heeft een nieuwere Safari nodig",
+  "main.oldWebkit.title": "{platform, select, macos {Cmdr heeft een nieuwere Safari nodig} other {Cmdr heeft een nieuwere WebKitGTK nodig}}",
   "@main.oldWebkit.title": {
-    "sourceHash": "03e502b"
+    "sourceHash": "760c868"
   },
-  "main.oldWebkit.body": "De interface van Cmdr heeft Safari 15.4 of nieuwer nodig, en op deze Mac staat een oudere versie. Open Software-update en installeer alles wat klaarstaat. Dat lost het meestal op.",
+  "main.oldWebkit.body": "{platform, select, macos {De interface van Cmdr heeft Safari 15.4 of nieuwer nodig, en op deze Mac staat een oudere versie. Open Software-update en installeer alles wat klaarstaat. Dat lost het meestal op.} other {De interface van Cmdr heeft een nieuwere WebKitGTK nodig dan er op deze computer staat. Installeer de openstaande updates van je systeem. Dat lost het meestal op.}}",
   "@main.oldWebkit.body": {
-    "sourceHash": "a7112ec"
+    "sourceHash": "200e524"
   },
   "main.oldMacos.title": "Cmdr op macOS {version}",
   "@main.oldMacos.title": {

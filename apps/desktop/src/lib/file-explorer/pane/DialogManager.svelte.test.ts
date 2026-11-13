@@ -66,6 +66,8 @@ function baseProps(onDismissAll: () => void): DialogManagerProps {
     onTransferConfirm: noop,
     registerTransferConfirmer: () => noop,
     registerDeleteConfirmer: () => noop,
+    registerNewFolderConfirmer: () => noop,
+    registerNewFileConfirmer: () => noop,
     onTransferCancel: noop,
     onTransferComplete: noop,
     onTransferDoneClosed: noop,
@@ -177,6 +179,7 @@ describe('DialogManager progress dialog', () => {
   }
 
   const dispatching: TransferProgressPropsData = {
+    initiator: 'user',
     operationType: 'copy',
     sourcePaths: ['/src/a.txt'],
     sourceFolderPath: '/src',
@@ -254,11 +257,12 @@ describe('DialogManager transfer error Retry', () => {
   })
 
   const failedMove: TransferProgressPropsData = {
+    initiator: 'user',
     operationType: 'move',
     sourcePaths: ['/Users/me/a.jpg'],
     sourceFolderPath: '/Users/me',
     sourcePaneSide: 'right',
-    destinationPath: '/Volumes/naspi/photos',
+    destinationPath: '/Volumes/testshare/photos',
     previewId: null,
     sourceVolumeId: 'root',
     duplicateFollowUp: 'nothing',
@@ -282,7 +286,7 @@ describe('DialogManager transfer error Retry', () => {
       showTransferErrorDialog: true,
       transferErrorProps: {
         operationType: 'move',
-        error: { type: 'delete_pending', path: '/Volumes/naspi/photos/a.jpg' },
+        error: { type: 'delete_pending', path: '/Volumes/testshare/photos/a.jpg' },
         progressAtStop: null,
         retry: failedMove,
       },
@@ -300,7 +304,7 @@ describe('DialogManager transfer error Retry', () => {
       showTransferErrorDialog: true,
       transferErrorProps: {
         operationType: 'move',
-        error: { type: 'delete_pending', path: '/Volumes/naspi/photos/a.jpg' },
+        error: { type: 'delete_pending', path: '/Volumes/testshare/photos/a.jpg' },
         progressAtStop: null,
         retry: null,
       },

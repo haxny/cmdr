@@ -11,21 +11,21 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "Trong ứng dụng: Nhấn <chip>{key}</chip> để nhảy đến đây",
+  "downloads.toast.inAppHint": "Trong ứng dụng: Nhấn <chip></chip> để nhảy đến đây",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "5b70d9c"
+    "sourceHash": "c579b1f"
   },
   "downloads.toast.globalHint": "Trong <em>bất kỳ</em> ứng dụng nào (phím tắt toàn cục), nhấn <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "Nhảy đến bằng <inApp>{inAppKey}</inApp> trong ứng dụng, <global>{globalKey}</global> toàn cục.",
+  "downloads.toast.summaryBoth": "Nhảy đến bằng <inApp></inApp> trong ứng dụng, <global>{globalKey}</global> toàn cục.",
   "@downloads.toast.summaryBoth": {
-    "sourceHash": "59c4131"
+    "sourceHash": "a53ec51"
   },
-  "downloads.toast.summaryInApp": "Nhảy đến bằng <inApp>{inAppKey}</inApp> trong ứng dụng.",
+  "downloads.toast.summaryInApp": "Nhảy đến bằng <inApp></inApp> trong ứng dụng.",
   "@downloads.toast.summaryInApp": {
-    "sourceHash": "2c0fd22"
+    "sourceHash": "f73c3e3"
   },
   "downloads.toast.summaryGlobal": "Nhảy đến bằng <global>{globalKey}</global> toàn cục.",
   "@downloads.toast.summaryGlobal": {
@@ -71,9 +71,9 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "Cmdr cần quyền truy cập đầy đủ vào ổ đĩa để theo dõi thư mục Tải về của bạn.",
+  "downloads.fda.message": "{platform, select, macos {Cmdr cần quyền truy cập đầy đủ vào ổ đĩa để theo dõi thư mục Tải về của bạn.} other {Cmdr không thể theo dõi thư mục tải về của bạn. Hãy kiểm tra xem thư mục đó có tồn tại không và bạn có mở được thư mục đó không.}}",
   "@downloads.fda.message": {
-    "sourceHash": "82c82c6"
+    "sourceHash": "dd37803"
   },
   "downloads.fda.dismiss": "Bỏ qua",
   "@downloads.fda.dismiss": {
@@ -131,9 +131,9 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "Thêm một phím bổ trợ (⌘, ⌃, ⌥, hoặc ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Thêm một phím bổ trợ (⌘, ⌃, ⌥, hoặc ⇧)} windows {Thêm một phím bổ trợ (Ctrl, Alt, Shift, hoặc Win)} other {Thêm một phím bổ trợ (Ctrl, Alt, Shift, hoặc Super)}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "28a5ba2"
+    "sourceHash": "a56bd6c"
   },
   "downloads.toggleDescription.bound": "Nhấn {binding} từ bất kỳ ứng dụng nào để nhảy đến mục tải về gần đây nhất của bạn.",
   "@downloads.toggleDescription.bound": {

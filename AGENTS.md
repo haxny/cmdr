@@ -88,10 +88,11 @@ Writing them:
   touching it (like `test/e2e-playwright/CLAUDE.md` before the E2E suite).
 - **Before planning**, read `docs/architecture.md`: the subsystem map (what + where + a pointer per area).
 - **Filing or triaging an issue**: `docs/tooling/backlog-board.md` (labels and board fields).
-- **A procedure** (release, screenshots, deps, adding a window): `docs/guides/` and the skills. Building a dialog,
-  settings screen, window, or form control: `docs/guides/building-ui.md` (house primitives, and where each deeper doc
-  lives). Two "icon" docs: a UI glyph is `docs/guides/icons.md`; the app icon and every logo raster come from
-  `brand/logos/cmdr.svg` via `docs/guides/updating-icon.md`.
+- **A procedure** (release, screenshots, deps, a window): `docs/guides/` and the skills. New crate:
+  `docs/guides/adding-a-crate.md`. Building a dialog, settings screen, window, or form control:
+  `docs/guides/building-ui.md` (house primitives, and where each deeper doc lives). Two "icon" docs: a UI glyph is
+  `docs/guides/icons.md`; the app icon and every logo raster come from `brand/logos/cmdr.svg` via
+  `docs/guides/updating-icon.md`.
 - **Debugging a running app / reading logs**: [This](docs/tooling/logging.md) is the first stop, before `Console.app` or
   grepping code. All (FE & BE) log paths, format, and `RUST_LOG` recipes, plus how to read a past Ask Cmdr chat.
 - **CPU, RAM, or idle cost**: `docs/notes/performance/README.md` first.
@@ -100,7 +101,7 @@ Writing them:
 - **A privacy request** (someone asks for their data, or for it to be deleted): `docs/guides/privacy-requests.md`.
 - **A security incident** (leaked key, fake update, exploited flaw): `docs/security-incident-procedure.md`, first hour
   first.
-- **Branding / marketing**: `brand/CLAUDE.md`, `apps/website/`, and `README.md`. You don't need app internals.
+- **Branding / marketing**: `brand/CLAUDE.md`, `apps/website/`, and `README.md`.
 - **Pricing, licensing, anything commercial**: `docs/business/README.md`, and `product-facts.md` beside it FIRST (code
   facts that change business answers). Private strategy is in David's vault, linked from there.
 - **Writing, code, or UI-copy style**: `docs/style-guide.md` (read before writing user-facing strings or non-trivial
@@ -111,24 +112,27 @@ Writing them:
 ## File structure
 
 - `apps/desktop/`: `src/` (Svelte frontend), `src-tauri/` (Rust backend), `test/` (Vitest, Playwright, Linux Docker E2E,
-  SMB fixtures), `scripts/`. The other three apps are above.
-- `crates/`: `cmdr-fs` (filesystem vocabulary + host primitives), `cmdr-index` (file, media, and folder-importance
-  indexes), `cmdr-archive` (zip/tar/7z/rar; the model a new backend crate copies), `cmdr-smb` (SMB and its protocol
-  layer), `cmdr-adb` (Android over ADB), `cmdr-mtp` (USB phones), `cmdr-git` (repos, the `.git` portal), `cmdr-restic`
-  (restic backups), `cmdr-http` (proxy routing), `cmdr-listing` (pane listings), `cmdr-collation` (file-name order),
-  `cmdr-local` (the local disk), `cmdr-media-meta` (EXIF, video dates, and media tags), `cmdr-operation-log` (the
-  mutation journal and rollback planner), `cmdr-operations` (the write engine), `cmdr-update-trust` (the updater's trust
-  check) carry no `tauri`, enforced by `index-crate-isolation`; plus two dev CLIs and a vendored `fsevent-stream` fork.
-  Map: `docs/architecture.md`.
+  SMB fixtures), `scripts/`.
+- `crates/`: `cmdr-fs` (filesystem vocabulary + host primitives), `cmdr-index` (file, media, folder-importance indexes),
+  `cmdr-archive` (zip/tar/7z; the model a new backend crate copies), `cmdr-smb` (SMB and its protocol layer),
+  `cmdr-nfs`, `cmdr-s3`, `cmdr-sftp`, and `cmdr-webdav` (those servers), `cmdr-adb` (Android over ADB), `cmdr-mtp` (USB
+  phones), `cmdr-git` (repos, the `.git` portal), `cmdr-restic` (restic backups), `cmdr-search` (⌘F), `cmdr-recents`
+  (recents), `cmdr-http` (proxy routing), `cmdr-listing` (pane listings), `cmdr-collation` (file-name order),
+  `cmdr-sort` (sort vocabulary), `cmdr-brief-columns` (Brief columns), `cmdr-local` (local disk), `cmdr-media-meta`
+  (media tags), `cmdr-menu` (menu bar data), `cmdr-operation-log` (mutation journal, rollback planner),
+  `cmdr-operations` (the write engine), `cmdr-platform-cfg` (platform cfgs), `cmdr-viewer` (the viewer),
+  `cmdr-multi-rename` (⌃M), `cmdr-update-trust`, `cmdr-listing-wasm` (the listing engine in a browser), and two dev CLIs
+  carry no `tauri`, enforced by `index-crate-isolation`; plus `fsevent-stream` (our FSEvents fork).
 - `brand/`: brand and press-kit assets.
 - `docs/`: `docs/architecture.md` (the map), `docs/guides/` (how-tos), `tooling/` (service and workflow references),
   `docs/business/README.md` (pricing, licensing, product facts), `docs/specs/DETAILS.md` (big design docs; open work is
   GitHub issues, ❌ not specs), `docs/notes/README.md`, `style-guide.md`, `design-principles.md`, `security.md`,
   `maintenance.md`.
-- `tools/`: dev tooling outside every workspace and check: `tools/intellij-plugin/`, `tools/privatesize-poc/README.md`.
-- `vendor/`: third-party crates we patch (today `genai`, `rc-zip`, `rustic_core`, `tauri-plugin-store`, and `zip`),
-  swapped in via `[patch.crates-io]` and identical to upstream apart from the fix its `CMDR-PATCH.md` lists. Tooling
-  skips it; `desktop-rust-vendor-patch-applied` guards the patch.
+- `tools/`: dev tooling outside every workspace and check: `tools/intellij-plugin/`, `tools/privatesize-poc/README.md`,
+  `tools/demo-video/CLAUDE.md` (Remotion promo videos).
+- `vendor/`: third-party crates we patch (today `rc-zip`, `rustic_core`, `tauri-plugin-store`, and `zip`), swapped in
+  via `[patch.crates-io]` and identical to upstream apart from the fix its `CMDR-PATCH.md` lists. Tooling skips it;
+  `desktop-rust-vendor-patch-applied` guards the patch.
 - `scripts/check/`: the Go check runner. `.github/workflows/`: CI.
 
 ## Dependencies
@@ -140,15 +144,15 @@ Writing them:
 
 ## Checker script
 
-Always use **`pnpm check`** at the repo root (never raw `cargo` / `vitest` / etc.); it's cache-aware. **Before each
-commit: `pnpm check --fast && pnpm check svelte-tests-related`**, plus, if you touched Rust, `pnpm check clippy` (naming
-a check runs only that one) and the Rust tests you touched (`cargo nextest run <name>`, see `docs/tooling/testing.md`).
-`--fast` (~6 s) is light scanners only, no compilers, typecheckers, test suites, or formatters; `svelte-tests-related`
-runs the vitest files that reach your branch's changes; clippy (~25 s warm) catches in seconds what would otherwise cost
-a 30-minute CI cycle. CI runs the rest (§ Workflow). Scope by name (`pnpm check clippy`), tech (`rust`), or app
-(`desktop`). Full docs in `scripts/check/CLAUDE.md`. Before landing, run `pnpm check` in the background (it can pass 10
-min on a busy Mac). Add `pnpm check --only-slow`, also backgrounded, only after the last milestone of a large effort (5+
-non-translator subagents). ❌ Never `--include-slow`.
+Always use **`pnpm check`** at the repo root (never raw `cargo` or `vitest`); it's cache-aware. **Before each commit:
+`pnpm check --fast && pnpm check svelte-tests-related`**, plus, if you touched Rust, `pnpm check clippy` and the Rust
+tests you touched (`cargo nextest run <name>`, `docs/tooling/testing.md`). `--fast` (~9 s) is scanners plus knip, no
+compilers, typecheckers, test suites, or formatters; `svelte-tests-related` runs the vitest files that reach your
+branch's changes; clippy (~25 s warm) catches in seconds what CI finds later. Scope by name (`pnpm check clippy`), tech
+(`rust`), or app (`desktop`). Docs: `scripts/check/CLAUDE.md`. Run only the checks your change touches, ❌ never a local
+full `pnpm check`: it takes 8–10 min and slows every session on the Mac, and `pnpm land`'s CI is the full run. Add
+`pnpm check --only-slow`, also backgrounded, only after the last milestone of a large effort (5+ non-translator
+subagents). ❌ Never `--include-slow`.
 
 ## Testing
 
@@ -173,9 +177,10 @@ inventory). Desktop-specific test, MCP, and E2E mechanics live in `apps/desktop/
 - ❌ **No callback type with 2+ confusable positional params** (same type, or a bare generic): an implementation may
   declare fewer params than its type, silently binding the wrong slot. Use one object payload; opt out per-line with a
   reason. Enforced by `cmdr/no-confusable-callback-params`.
-- ❌ Never put real customer/user PII in this public (!) repo.
-- Tool versions are mise-managed (`.mise.toml`; if `go` / `node` isn't found, check that `~/.local/share/mise/shims` is
-  on `$PATH`),
+- ❌ Never put real customer/user PII in this public (!) repo. Test data looks obviously fake (`test_user_1`,
+  `testnas.local`, `12345678`), never real-looking (`alice`, a real folder name); user-visible sample data is copy that
+  David writes.
+- Tool versions are mise-managed (`.mise.toml`).
 - Icons come from `unplugin-icons` + `@iconify-json/lucide` (see `docs/guides/icons.md`).
 
 ## Workflow
@@ -187,15 +192,14 @@ inventory). Desktop-specific test, MCP, and E2E mechanics live in `apps/desktop/
 - Step back per milestone: is it solid AND elegant AND documented?
 - An **outside contributor's PR**: land it without asking them for anything, and have GitHub mark it merged.
   `docs/guides/handling-prs.md`.
-- **Landing**: a worktree branch reaches `main` only through `pnpm land`, on green CI. CI takes 25–35 min, so run it in
-  the background (only the lead lands). Push each green milestone with `pnpm land -no-wait` and keep working. Several
-  ready branches land as one batch (`docs/guides/multi-agent-refactors.md`). `scripts/land/CLAUDE.md`.
+- **Landing**: a worktree branch reaches `main` only through `pnpm land`, on green CI (the lead lands in the background;
+  ETA: `pnpm land eta`). Push each green milestone with `pnpm land -no-wait`: a light run (no Rust lanes, macOS, or
+  E2E). Several ready branches land as one batch (`docs/guides/multi-agent-refactors.md`). `scripts/land/CLAUDE.md`.
 - Commits: nobody reads PRs, so the message explains the change. Conventional-commits style, leading with impact: the
   title says what the change achieves and why, which feeds our release notes. No title length cap, comprehensive bodies
   fine, no wraps, entities in backticks. Never `Co-Authored-By`.
-- **The delivery pipeline is fully wired; don't re-audit it.** Releases are agent-automated end to end (tag → CI
-  build/sign/notarize → `latest.json` → website deploy → FDA-preserving silent update), and the feedback loops are live
-  (every crash, error report, and feedback → a card on the private reports board plus one three-hour digest email; usage
-  stats → D1). `docs/guides/releasing.md`.
+- **The delivery pipeline is fully wired; don't re-audit it.** Releases are agent-automated (tag → CI build → David
+  approves → sign/notarize → deploy → silent update), and the feedback loops are live (reports and feedback → board
+  cards and a digest; usage stats → D1). `docs/guides/releasing.md`.
 
 Happy coding! 🦀✨

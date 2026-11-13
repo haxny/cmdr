@@ -33,6 +33,8 @@ const {
 }))
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
+  notifyDialogOpened: vi.fn(() => Promise.resolve()),
+  notifyDialogClosed: vi.fn(() => Promise.resolve()),
   getFileAt: vi.fn(),
   getFileRange: vi.fn(),
   refreshListing: vi.fn(),
@@ -89,6 +91,108 @@ beforeEach(() => {
   executeRenameSaveSpy.mockResolvedValue({ type: 'success', newName: 'notes.md' })
 })
 
+describe('a commit from the MCP `dialog_confirm`', () => {
+  it('saves the name it brought, skips the extension question, and answers once it landed', async () => {
+    const { flow, rename } = buildFlow()
+    flow.startRename()
+
+    const end = await flow.commitFromTool('notes.md')
+
+    expect(end).toEqual({ kind: 'done' })
+    expect(executeRenameSaveSpy.mock.calls[0]?.[1]).toBe('notes.md')
+    expect(executeRenameSaveSpy.mock.calls[0]?.[3]).toBe(true)
+    expect(rename.active).toBe(false)
+  })
+
+  it('commits what the field holds when it brought no name', async () => {
+    const { flow } = buildFlow()
+    flow.startRename()
+    flow.handleRenameInput('typed.txt')
+
+    await flow.commitFromTool()
+
+    expect(executeRenameSaveSpy.mock.calls[0]?.[1]).toBe('typed.txt')
+  })
+
+  it('closes on no change, with nothing saved', async () => {
+    const { flow, rename } = buildFlow()
+    flow.startRename()
+
+    expect(await flow.commitFromTool()).toEqual({ kind: 'done' })
+
+    expect(executeRenameSaveSpy).not.toHaveBeenCalled()
+    expect(rename.active).toBe(false)
+  })
+
+  it('refuses an invalid name, editor open and nothing sent', async () => {
+    const { flow, rename } = buildFlow()
+    flow.startRename()
+    validateFilenameSpy.mockReturnValue(ERROR_VALIDATION)
+
+    const end = await flow.commitFromTool('a/b')
+
+    expect(end).toEqual({ kind: 'refused', reason: ERROR_VALIDATION.message })
+    expect(executeRenameSaveSpy).not.toHaveBeenCalled()
+    expect(rename.active).toBe(true)
+  })
+
+  it('refuses a taken name without raising the conflict dialog over nobody', async () => {
+    const { flow, rename } = buildFlow()
+    flow.startRename()
+    executeRenameSaveSpy.mockResolvedValue({ type: 'conflict', validity: {} })
+
+    const end = await flow.commitFromTool('taken.txt')
+
+    expect(end.kind).toBe('refused')
+    expect(flow.conflictDialogState).toBeNull()
+    expect(rename.active).toBe(true)
+  })
+
+  it('carries the volume’s refusal, editor open', async () => {
+    const { flow, rename } = buildFlow()
+    flow.startRename()
+    executeRenameSaveSpy.mockResolvedValue({ type: 'error', message: 'Read-only' })
+
+    expect(await flow.commitFromTool('x.txt')).toEqual({ kind: 'refused', reason: 'Read-only' })
+    expect(rename.active).toBe(true)
+  })
+
+  it('says a slow volume is still on it, and lets go', async () => {
+    const { flow, rename } = buildFlow()
+    flow.startRename()
+    executeRenameSaveSpy.mockResolvedValue({
+      type: 'still-renaming',
+      settled: new Promise(() => {}),
+    })
+
+    expect(await flow.commitFromTool('x.txt')).toEqual({ kind: 'stillRunning' })
+    expect(rename.active).toBe(false)
+  })
+
+  it('says when it moved on to the Move dialog', async () => {
+    const { flow, onConfirmRenameAsMove } = buildFlow()
+    flow.startRename()
+    executeRenameSaveSpy.mockResolvedValue({ type: 'confirm-move', newName: 'x.txt' })
+
+    expect(await flow.commitFromTool('x.txt')).toEqual({ kind: 'needsMoveDialog' })
+    expect(onConfirmRenameAsMove).toHaveBeenCalled()
+  })
+
+  it('owns the session while it saves, so a click-away can’t send a second save', async () => {
+    const { flow } = buildFlow()
+    flow.startRename()
+    const held = deferred<{ type: 'noop' }>()
+    executeRenameSaveSpy.mockReturnValue(held.promise)
+
+    const end = flow.commitFromTool('x.txt')
+    flow.handleRenameClickAway()
+
+    expect(executeRenameSaveSpy).toHaveBeenCalledTimes(1)
+    held.resolve({ type: 'noop' })
+    await end
+  })
+})
+
 describe('rename pre-flight permission check (archive-inner paths skip it)', () => {
   it('asks the NARROW archive question about the entry, and runs the check when it says no', async () => {
     // The flow skips the permission check only for a path with no real file behind
@@ -128,12 +232,12 @@ describe('rename pre-flight permission check (archive-inner paths skip it)', () 
     // on every backend that arrived after MTP (ERR-KVERS: SFTP renames died on a
     // `NotFound` naming the `sftp://` URL). The volume rides along instead, and
     // `check_rename_permission_for_volume` asks the volume itself.
-    const { flow } = buildFlow(undefined, true, undefined, 'sftp-nas-local-22-ada-9f3c')
+    const { flow } = buildFlow(undefined, true, undefined, 'sftp-nas-local-22-test_user_1-9f3c')
 
     flow.startRename()
 
     await vi.waitFor(() => {
-      expect(checkPermissionSpy).toHaveBeenCalledWith(PASTED.path, false, 'sftp-nas-local-22-ada-9f3c')
+      expect(checkPermissionSpy).toHaveBeenCalledWith(PASTED.path, false, 'sftp-nas-local-22-test_user_1-9f3c')
     })
   })
 
@@ -326,6 +430,8 @@ describe('Enter (submit) ends the session the way the user asked', () => {
         parentPath: '/dir',
         newName: 'notes.md',
         isDirectory: false,
+        initiator: 'user',
+        guard: false,
       })
     })
     expect(rename.active).toBe(false)
@@ -693,6 +799,104 @@ describe('a row the .git portal serves never opens the editor (#529)', () => {
 
     flow.startRename()
 
+    expect(rename.active).toBe(true)
+  })
+})
+
+describe('a rename a tool opened', () => {
+  it('saves under whoever asked, though a person pressed Enter', async () => {
+    const { rename, flow } = buildFlow()
+    flow.startRename({ initialName: 'chosen.txt', initiator: 'agent', guard: true })
+
+    expect(rename.target?.initiator).toBe('agent')
+    expect(rename.target?.startedBy).toBe('agent')
+    flow.handleRenameSubmit()
+    await vi.waitFor(() => {
+      expect(executeRenameSaveSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ initiator: 'agent' }),
+        'chosen.txt',
+        expect.anything(),
+        undefined,
+        'root',
+      )
+    })
+  })
+
+  it("a person's F2 answers to the person, and isn't guarded", () => {
+    const { rename, flow } = buildFlow()
+    flow.startRename()
+    expect(rename.target?.initiator).toBe('user')
+    expect(rename.target?.startedBy).toBeUndefined()
+  })
+
+  it("a direct-mode client's editor records it, unguarded", () => {
+    const { rename, flow } = buildFlow()
+    flow.startRename({ initialName: 'chosen.txt', initiator: 'aiClient', guard: false })
+    expect(rename.target?.initiator).toBe('aiClient')
+    expect(rename.target?.startedBy).toBeUndefined()
+  })
+
+  it('hands focus back to where it came from, never the pane', () => {
+    const rail = document.createElement('textarea')
+    document.body.append(rail)
+    rail.focus()
+    const { flow, onRequestFocus } = buildFlow()
+
+    flow.startRename({ initialName: 'chosen.txt', initiator: 'agent', guard: true })
+    const editor = document.createElement('input')
+    document.body.append(editor)
+    editor.focus()
+    flow.cancelRename()
+
+    expect(document.activeElement).toBe(rail)
+    expect(onRequestFocus).not.toHaveBeenCalled()
+    rail.remove()
+    editor.remove()
+  })
+
+  it("a person's F2 still ends in the pane", () => {
+    const { flow, onRequestFocus } = buildFlow()
+    flow.startRename()
+    flow.cancelRename()
+    expect(onRequestFocus).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the home-folder guard before a folder’s editor opens', () => {
+  const HOME: Entry = { name: 'me', path: '/Users/me', isDirectory: true }
+
+  it('never opens the editor on a refused folder, so no Enter can act on it', async () => {
+    const answer = deferred<boolean>()
+    const guard = vi.fn(() => answer.promise)
+    const { rename, flow } = buildFlow(() => HOME, true, undefined, 'root', guard)
+
+    flow.startRename()
+    // Asked, not answered yet: no editor.
+    expect(guard).toHaveBeenCalledWith('/Users/me')
+    expect(rename.active).toBe(false)
+
+    answer.resolve(false)
+    await answer.promise
+    await Promise.resolve()
+    expect(rename.active).toBe(false)
+  })
+
+  it('opens the editor once the guard lets the folder through', async () => {
+    const guard = vi.fn(() => Promise.resolve(true))
+    const { rename, flow } = buildFlow(() => HOME, true, undefined, 'root', guard)
+
+    flow.startRename()
+    await vi.waitFor(() => {
+      expect(rename.active).toBe(true)
+    })
+  })
+
+  it('opens a file’s editor at once: only a folder can be a home folder', () => {
+    const guard = vi.fn(() => Promise.resolve(true))
+    const { rename, flow } = buildFlow(() => PASTED, true, undefined, 'root', guard)
+
+    flow.startRename()
+    expect(guard).not.toHaveBeenCalled()
     expect(rename.active).toBe(true)
   })
 })

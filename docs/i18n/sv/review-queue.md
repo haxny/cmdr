@@ -12,7 +12,6 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   `introduktionsguiden`, title `Kom igång med Cmdr`): no macOS source for either.
 - **Character Viewer → `Teckenvisare`**, **Force Quit → `Avsluta tvingat`**, **input source switching →
   `byte av inmatningskälla`**: Apple-style Swedish that isn't in the pile; check against a live Swedish Mac.
-- **modifier key → `modifierare`**: MS's `låstangent` is the lock-key sense, so the word is composed.
 - **Apple silicon** kept English: Apple's Swedish marketing says `Apple-kisel`; confirm which a Swedish Mac user
   expects.
 - **token plural `tokens`** (`askCmdr.cost.tokens`): identical to English, from Swedish tech press, no pile source.
@@ -57,6 +56,10 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   term; Microsoft gives only advisory → `rekommendation`.
 - **`settings.ai.reasoningEfforts.label.*` → `Ansträngning för resonemang` / `Ansträngning` / `Tankenivå`**: no provider
   ships Swedish docs; confirm the phrase form beats a compound (`Resonemangsinsats`) and that `Tankenivå` reads natural.
+- **Windows Ctrl+Alt+Delete screen → `säkerhetsskärmen`** (`shortcuts.system.securityScreen`): Windows sv names no such
+  screen and the TBX has nothing; Alt+Space's menu → `systemmenyn` comes from the TBX's developer term.
+- **`Sök och Markera filer`** (`shortcuts.scope.searchDialog`): joins the two dialog titles verbatim, so `Markera` keeps
+  its capital mid-heading; confirm it reads as two names, or prefer `Sökning och filmarkering`.
 
 ## Phrasing and tone
 
@@ -78,9 +81,6 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   hand only; confirm it reads as update checks, or whether `Bara när du söker själv` is clearer.
 - **`din organisation håller den här Macen på {ceiling} eller tidigare`** (`updates.status.heldByPolicy`): confirm
   `håller … på` reads naturally for a version cap.
-- **`Ångrade ”…” från {time}` / `Ångrades senast av ”…” från {time}`** (`operationLog.dialog.rollbackOf`,
-  `.latestRollback`): verbs over the stilted noun `ångring`; confirm the past tense reads right on a row whose rollback
-  is still running, and that `från {time}` reads as dated.
 
 - **`Varje Ord Med Versal`** (`multiRename.case.words`): title-case demo, which Swedish never writes; TC's
   `Versal Först I Varje Ord` is the attested alternative. Confirm it reads as an option, not a typo.
@@ -109,6 +109,10 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **AI-förslag batch headings and cells** (`suggestedOps.sweepWhen.*`, `.factUnknown`, `.refusal.nothingSelected.*`):
   the passive `Föreslogs nyss` has no subject to make active; `Okänt` (neuter) stands for a size or a date; ticking is
   `bocka för`. Confirm all three read naturally in the dialog.
+- **Operation log item tree** (`operationLog.tree.*`, `commands.operationLog*`): ticking is `markera` / `avmarkera` (the
+  dialog's own English says "selected"; AI-förslag uses `bocka för`); the counter is a colon form `Markerade: 3 av 12`
+  to dodge agreement; statuses `Raderad`, `Flyttad tillbaka`, `Namnet återställt`, `Taggar återställda`. Confirm they
+  read naturally side by side.
 
 ## Layout (overflow-check against the pseudolocale)
 

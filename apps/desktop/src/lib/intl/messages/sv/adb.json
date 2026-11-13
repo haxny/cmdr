@@ -7,9 +7,9 @@
   "@adb.connect.openSettings": {
     "sourceHash": "3f94010"
   },
-  "adb.connect.serverUnreachable": "Android-verktygen på den här Macen svarade inte.",
+  "adb.connect.serverUnreachable": "{platform, select, macos {Android-verktygen på den här Macen svarade inte.} windows {Android-verktygen på den här datorn svarade inte.} other {Android-verktygen på den här datorn svarade inte.}}",
   "@adb.connect.serverUnreachable": {
-    "sourceHash": "b53716b"
+    "sourceHash": "0b8e427"
   },
   "adb.connect.deviceGone": "Din telefon är inte ansluten längre.",
   "@adb.connect.deviceGone": {
@@ -55,9 +55,9 @@
   "@adb.readiness.offline": {
     "sourceHash": "6061885"
   },
-  "adb.readiness.noPermissions": "Den här Macen når inte din telefon via USB. Prova en annan kabel eller port.",
+  "adb.readiness.noPermissions": "{platform, select, macos {Den här Macen når inte din telefon via USB. Prova en annan kabel eller port.} windows {Den här datorn når inte din telefon via USB. Prova en annan kabel eller port.} other {Den här datorn når inte din telefon via USB. Prova en annan kabel eller port.}}",
   "@adb.readiness.noPermissions": {
-    "sourceHash": "265d7ed"
+    "sourceHash": "30bcbc3"
   },
   "adb.hint.text": "Vill du åt hela filsystemet? Slå på USB-felsökning.",
   "@adb.hint.text": {
@@ -75,9 +75,9 @@
   "@adb.disconnectDeviceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "adb.disconnectBusyTooltip": "Cmdr arbetar fortfarande med filer på den här enheten. Koppla från när det är klart.",
+  "adb.disconnectBusyTooltip": "Cmdr arbetar fortfarande med filer på den här enheten. Du kan koppla från den när det är klart.",
   "@adb.disconnectBusyTooltip": {
-    "sourceHash": "73c355e"
+    "sourceHash": "7a49436"
   },
   "adb.disconnectingDeviceAriaLabel": "Kopplar från {name}…",
   "@adb.disconnectingDeviceAriaLabel": {

@@ -1,6 +1,7 @@
 /** Client-side filename validation for instant keystroke feedback. */
 
 import { tString } from '#lib/intl/messages.svelte.js'
+import { fromUserInput, isLocalPath, joinPath, parsePath } from '#lib/path/grammar.js'
 import { fileExtension, kindOfRenamedName, type NameKind } from './file-extension'
 
 /** Defaults match macOS. Call initPathLimits() at startup to get platform-specific values from the backend. */
@@ -61,6 +62,7 @@ export function validateNameLength(name: string, isDir = false): ValidationResul
         kind: nameKind(isDir),
         byteCount: String(byteLength),
         maxBytes: String(maxNameBytes),
+        max: maxNameBytes,
       }),
     }
   }
@@ -69,7 +71,7 @@ export function validateNameLength(name: string, isDir = false): ValidationResul
 
 /** Validates full path byte length (max 1024 bytes). */
 export function validatePathLength(parentPath: string, name: string): ValidationResult {
-  const fullPath = parentPath.endsWith('/') ? parentPath + name.trim() : parentPath + '/' + name.trim()
+  const fullPath = joinPath(parentPath, name.trim())
   const byteLength = new TextEncoder().encode(fullPath).length
   if (byteLength >= maxPathBytes) {
     return {
@@ -77,6 +79,7 @@ export function validatePathLength(parentPath: string, name: string): Validation
       message: tString('fileOperations.validation.pathTooLong', {
         byteCount: String(byteLength),
         maxBytes: String(maxPathBytes),
+        max: maxPathBytes,
       }),
     }
   }
@@ -164,7 +167,10 @@ export function validateExtensionChange(
 }
 
 /**
- * Checks if the new name matches an existing sibling (case-insensitive on APFS).
+ * Checks if the new name matches an existing sibling, case-insensitively on every
+ * volume: on a case-insensitive one (APFS, NTFS, SMB) that's a real clash, and on a
+ * case-sensitive one a case-only twin is still worth a warning (it's not a refusal).
+ * So this deliberately ignores the volume's `caseSensitive`.
  * Exception: case-only rename of the same file produces no warning.
  */
 export function validateConflict(newName: string, siblingNames: string[], originalName: string): ValidationResult {
@@ -182,6 +188,19 @@ export function validateConflict(newName: string, siblingNames: string[], origin
   return OK_RESULT
 }
 
+/**
+ * Refuses a server with no share (`\\server`, `//server/`): the grammar reads no folder
+ * there on Windows, and without this the field shows nothing until the backend refuses.
+ * On macOS and Linux a `//` path is an ordinary absolute one, so this always passes there.
+ */
+export function validateShareNamed(path: string): ValidationResult {
+  const wire = fromUserInput(path.trim())
+  if (wire.startsWith('//') && parsePath(wire) === null) {
+    return { severity: 'error', message: tString('fileOperations.validation.pathShareMissing') }
+  }
+  return OK_RESULT
+}
+
 /** Validates a full directory path (not a filename). Checks structure only, not existence. */
 export function validateDirectoryPath(path: string): ValidationResult {
   const trimmed = path.trim()
@@ -190,11 +209,18 @@ export function validateDirectoryPath(path: string): ValidationResult {
     return { severity: 'error', message: tString('fileOperations.validation.pathEmpty') }
   }
 
-  // Accept absolute paths (`/…`) and the home shortcut (`~` or `~/…`). `~` is the
-  // app's internal stand-in for the user's home dir, expanded to an absolute path
-  // by the backend. A bare `~foo` (no slash) isn't a home shortcut, so it stays
-  // rejected as relative.
-  if (!trimmed.startsWith('/') && trimmed !== '~' && !trimmed.startsWith('~/')) {
+  // Accept absolute paths (`/…`, which is also how a volume-relative destination
+  // reads on every volume; on Windows also `C:/…` or `C:\…` and a UNC share) and
+  // the home shortcut (`~` or `~/…`). `~` is the app's internal stand-in for the
+  // user's home dir, expanded to an absolute path by the backend. A bare `~foo` (no
+  // slash) isn't a home shortcut, so it stays rejected as relative.
+  // Every structural check reads the wire form, where `/` alone separates: on Windows a
+  // typed `\` is a separator too (`~\Documents`, `\Users`), elsewhere it's a name character.
+  const wire = fromUserInput(trimmed)
+  const shareNamed = validateShareNamed(trimmed)
+  if (shareNamed.severity === 'error') return shareNamed
+  const isAbsolute = wire.startsWith('/') || isLocalPath(wire)
+  if (!isAbsolute && wire !== '~' && !wire.startsWith('~/')) {
     return { severity: 'error', message: tString('fileOperations.validation.pathNotAbsolute') }
   }
 
@@ -210,11 +236,12 @@ export function validateDirectoryPath(path: string): ValidationResult {
       message: tString('fileOperations.validation.pathTotalTooLong', {
         byteCount: String(totalBytes),
         maxBytes: String(maxPathBytes),
+        max: maxPathBytes,
       }),
     }
   }
 
-  const segments = trimmed.split('/').filter((s) => s.length > 0)
+  const segments = wire.split('/').filter((s) => s.length > 0)
   for (const segment of segments) {
     const segmentBytes = encoder.encode(segment).length
     if (segmentBytes >= maxNameBytes) {
@@ -223,6 +250,7 @@ export function validateDirectoryPath(path: string): ValidationResult {
         message: tString('fileOperations.validation.pathSegmentTooLong', {
           byteCount: String(segmentBytes),
           maxBytes: String(maxNameBytes),
+          max: maxNameBytes,
         }),
       }
     }

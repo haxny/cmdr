@@ -21,16 +21,38 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Dated records:**
 
+- `ci-gate-review-2026-11-05.md`: the adversarial review of the per-lane CI (lane markers, Rust test scope, runner
+  allowlist) before it landed: every false-green path it found, the fixes, and what it checked and found sound.
+- `local-network-after-update-2026-11-06.md`: why Local Network stopped applying after each in-place update (#1019),
+  measured on real releases on macOS 27.0.1: `nehelper` caches the replaced binary's UUID, and what does and doesn't
+  make it re-read. Read it before touching `updater/local_network_refresh.rs` or the updater's bundle touch.
+- `dock-duplicate-icon-2026-11-07.md`: why a second Cmdr icon shows up in the Dock after an update (#1023), measured on
+  real releases on macOS 27.0.1: the Restart button's `open -n` relaunch starts a second instance, which the Dock gives
+  its own tile. Read it before changing how Cmdr relaunches.
+- `ci-light-runs-2026-11-05.md`: the live validation of light runs and land runs (throwaway PRs #976 and #978): what
+  each run skipped, how GitHub treats a `CI light` gate against the required `CI OK`, and the timings.
+- `linux-target-volume-gc-spike-2026-11.md`: why the Linux lanes' target volume grew to 92 GiB, what cargo and
+  cargo-sweep can't do about it, and the reflink-clone experiments behind the mark-and-sweep's rules (dropping
+  `incremental/` wholesale made a new worktree's first clippy-linux run 2m39s instead of 29 s). The evidence behind
+  `scripts/check/checks/DETAILS.md` § "The target volume sweeps itself".
+
 - `docs/hackathon-submission.md`: what changed for OpenAI Build Week (2026) and how it was built. Kept for the record;
   nothing current depends on it.
 
 **QA handoffs**, deleted once QA'd:
+
+- `demo-video-footage.md` — the long-form footage `pnpm marketing:clips --video` recorded for the 90-second demo video
+  (#693): what each beat shows, where it lives, what's missing, and the app bugs the recording surfaced.
+- `demo-video-report.md` — the two 90-second promos rendered from that footage (`tools/demo-video/`): what's in them,
+  the review's frame and audio-level results, what needs David's ear and eye, and how to swap in real webcam footage.
 
 - `smb2-030-qa-2026-10-14.md` — what the `smb2` 0.30.0 upgrade changed for a share user, how to see each change, and the
   four proposals it didn't build (streamed rows, resumable uploads, atomic landing, rename detection).
 
 **Runbooks for a one-off operation**, deleted once it's done:
 
+- `eu-data-moves-2026-11.md`: keeping Cmdr's data in the EU (#805): what's live, the email, R2, and D1 cutovers with
+  their rollbacks, the local-only copy tool, and the public passages that changed.
 - `github-org-move.md`: moving the repo from `vdavid/cmdr` to the `getcmdr` org (#476): the swap script, what only David
   can click, the transfer-day order, and how to verify or reverse the move.
 
@@ -90,6 +112,12 @@ Some notes here are load-bearing rather than historical. Those are grouped below
   read the four gotchas regardless (ASCII is the wire default and corrupts files, a dropped data stream wedges the
   connection unless it goes through `abort()`, FTPS session reuse works on rustls and fails on native-tls, and non-UTF-8
   filenames are unaddressable without patching the crate).
+- `show-hn-capacity-2026-11.md` — whether getcmdr.com, the `/demo/`, and the api-server survive a Show HN front-page
+  day, measured on 2026-11-04. **The static site and demo hold (Cloudflare cache, a fast origin); the risk is D1's
+  Free-plan cap of 100,000 row writes a day, already about half used on a normal day**, then the Workers Free cap of
+  100,000 requests, which fails closed on the download button. Both go away with Workers Paid. Carries the traffic
+  estimates with sources, the request path, ranked failure modes, and the fixes waiting on David. Read it before a
+  launch post or before changing what the api-server writes per request.
 
 **Load-bearing as the evidence behind a decision that would otherwise look arbitrary:**
 
@@ -184,6 +212,9 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 - `search-arena-row-2026-08-06.md` — what shrinking `SearchEntry` from 56 to 40 bytes actually bought (−92 MiB of arena,
   measured two ways), that it cost no scan latency, and the A/B method for comparing two builds on a machine running
   other work.
+- `search-crate-baseline-2026-11-04.md` — the arena scan, per-query allocations, and arena load on a 10.8 M-row boot
+  index, before and after the search engine moved into `cmdr-search`. Read it before claiming the move cost or saved any
+  speed.
 - `cargo-lane-feature-thrash.md` — what it cost when the cargo check lanes asked cargo different questions about one
   `target/` (20-100 s of rebuild per flip), the before/after of aligning them, and the two measurements that ruled out
   splitting the Rust test lane per package.

@@ -4,10 +4,9 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
 
 ## File inventory
 
-- **`mod.rs`**: re-exports. `mtp` / `network` / `sftp` / `webdav` / `volumes` gated behind
-  `#[cfg(any(target_os = "macos", target_os = "linux"))]`. There's no `volumes_linux` module and no alias for one: the
-  volume commands are cross-platform and `commands/volumes.rs` serves both. See `../volumes_linux/DETAILS.md` § "One
-  command module".
+- **`mod.rs`**: re-exports. `eject` is gated behind `#[cfg(any(target_os = "macos", target_os = "linux"))]` until it
+  gets a Windows arm; every other module compiles everywhere. `commands/volumes.rs` serves every OS over the `volumes`
+  seam: `../volumes/DETAILS.md` § "The seam".
 - **`file_system/`**: directory module split by operation type. `mod.rs` has `expand_tilde()`, re-exports, tests.
   `listing.rs`: streaming + virtual-scroll listing, `find_first_fuzzy_match` (type-to-jump),
   benchmarking, `get_brief_column_text_widths` (per-column widest-filename text widths for Brief mode). The guarded
@@ -41,8 +40,10 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   nobody dialed, or a saved SFTP / WebDAV server nobody connected (`server_volumes::place_root`). On a volume `std::fs`
   reaches (`local_path()`), both stat it themselves (`path_checks.rs::local_exists`): only `NotFound` / `NotADirectory` is a
   "no", and any other error (EIO, ETIMEDOUT, EACCES from a struggling FUSE daemon like pCloud's) is `timedOut: true`,
-  ❌ never a `false` that walks a pane off the drive. `Volume::exists` keeps folding errors into `false` for the copy/move
-  conflict checks. `TimedOut<T>`'s TS twin lives in
+  ❌ never a `false` that walks a pane off the drive. Every other volume is asked `Volume::presence`: only `Absent`
+  (a `NotFound`) is a "no", and `Unknown` (a refusal, a locked archive, a dropped session) is `timedOut: true` (#1018: a
+  share folder the account may not read once read as deleted). `Volume::exists` keeps folding "couldn't tell" into
+  `false` for the copy/move conflict checks. `TimedOut<T>`'s TS twin lives in
   `#lib/tauri-commands/ipc-types.ts`; every typed error enum's twin is generated into `#lib/ipc/bindings.ts`.
 - **`volumes.rs`** (macOS): `list_volumes`, `get_default_volume_id`, `get_volume_space`, `resolve_path_volume`
   (statfs-based, no volume enumeration), `resolve_location`. The latter two share one `resolve_path_to_volume` body
@@ -54,8 +55,6 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   (`#lib/tauri-commands/storage.ts`, with the outer FE timeout layer) and
   `lib/file-explorer/navigation/resolve-location.ts` maps it to a typed `{ ok }` outcome. Calling
   `resolve_path_volume_fast` alone would return `None` for `smb://` / `mtp://` paths, so don't bypass the shared body.
-- **`volumes_linux.rs`** (Linux): same interface as `volumes.rs` (including `resolve_location`), delegates to the
-  `volumes_linux` module.
 - **`mtp.rs`**: the MTP on/off switch, the dial (`connect_mtp_device`), and the ptpcamerad workaround text. Browsing
   and file operations go through `MtpVolume`, and the device list reaches the frontend as volumes.
 - **`sftp.rs`**: the SFTP surface minus connecting (that's `servers.rs`, below) and minus editing a saved entry
@@ -174,7 +173,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `Volume::sign_in_prompt`, a `SignInShape` tagged on `kind`, read live when a banner renders, ❌ never carried on a
   connect result and ❌ never derived from the protocol or the sheet's mode; an unregistered id and a backend with no
   story of its own both answer `password`, the safe way to be wrong, and a share answers `username_password` because
-  the share is the identity and the account is a field on it). Off macOS and Linux, `stubs/network.rs` stands in.
+  the share is the identity and the account is a field on it). Real on every OS.
 - **`network.rs`**: SMB/network shares: discovery, share listing, keychain, mounting, direct-connection upgrade,
   per-volume disconnect (`disconnect_smb_volume`: macOS shells out to
   `diskutil unmount`, Linux drops the smb2 session). Borrow Finder's saved password (macOS):
@@ -213,7 +212,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `debug_assertions`-gated:
   the readings that matter come from a shipped build under a real workload, which is the one condition a debug-only
   command can't reach. Carries no paths or names, only counts. Runs off the IPC thread (one syscall per map entry) with
-  a 5 s backstop. Its caller is the `memory_diagnostics` MCP tool (`../mcp/executor/memory.rs`), which is what makes the
+  a 5 s backstop. Its caller is the `memory_diagnostics` MCP tool (`../tools/actions/memory.rs`), which is what makes the
   reading reachable from outside the app; recipes live in `docs/tooling/memory-debugging.md`.
 - **`eject.rs`**: `eject_volume(volume_id)` + `eject_all_on_disk(volume_id)` + `get_busy_volume_ids()` + `get_ejecting_volume_ids()`, thin delegates.
   The teardown logic (joining an eject already running, kind dispatch, the pure unit-tested `decide_eject_action`, the
@@ -251,18 +250,23 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   volume whose `supports_local_fs_access()` is false (and an id that resolves to no volume at all) answers `Ok`
   untouched. ❗ It used to run unconditionally, which made every F2 on an SFTP / WebDAV / ADB pane fail with a
   `NotFound` naming the scheme-prefixed path (ERR-KVERS).
-- **`operation_log.rs`**: the journal's read side (`get_recent_operation_log_entries`, `get_operation_log_detail`, both
-  thin pass-throughs over `operation_log::query` on a short-lived read-only connection) plus two write entries over the
-  same rollback engine. `rollback_operation` reverses ONE and returns after DISPATCH, so the history dialog's Roll back
-  button hands the reversal to the operation queue; `undo_operations` reverses SEVERAL and awaits each, because Ask
-  Cmdr's rename undo has to report a tally. Both refuse with the typed `RollbackRefusal`, never a sentence.
+- **`operation_log.rs`**: the journal's read side (`get_recent_operation_log_entries`, `get_operation_log_detail`, and
+  the item tree's window `get_operation_log_tree`, all thin pass-throughs over `operation_log::query` on a short-lived
+  read-only connection) plus two write entries over the same rollback engine. `rollback_operation` reverses ONE and returns after DISPATCH, so the history dialog's Roll back
+  button hands the reversal to the operation queue, and its optional `selection` (the item tree's, `null` for
+  everything) narrows the run to what's checked; `undo_operations` reverses SEVERAL and awaits each, because Ask
+  Cmdr's rename undo has to report a tally. Both refuse with the typed `RollbackRefusal`, never a sentence. The item
+  tree's backfill: `start_operation_log_tree_backfill` answers `TreeBackfillStart` at once and drives a started job on
+  the blocking pool, emitting each step as `operation-log-tree-backfill`; `cancel_operation_log_tree_backfill` asks it to
+  stop (`crates/cmdr-operation-log/DETAILS.md` § "Tree summary"). `get_operation_log_tree` hands the read the log's
+  own registry (`tree_backfills`), so an op its backfill is building answers `building`.
 - **`restricted_paths.rs`**: `get_restricted_paths`: read-only snapshot for the frontend store bootstrap. See
   `crate::restricted_paths` for the state machine and the `restricted-paths-changed` event payload.
 - **`file_viewer.rs`**: session lifecycle, regex/literal search with mode flags, word wrap, menu state (including
   `viewer_set_search_input_focused`, which greys the viewer bar's Edit > Cut / Paste with its search box), encoding
   pickers (`viewer_set_encoding` / `viewer_get_encoding_options`), tail mode (`viewer_set_tail_mode`), `viewer_reload`.
   `viewer_get_lines` runs through `get_lines_within`, which flips the fetch's cancel flag when its deadline fires
-  (`file_viewer/DETAILS.md` § Tauri commands).
+  (`apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § Tauri commands).
 - **`menu.rs`**: the context-menu popups (file / breadcrumb / parent row / tab / a file list header's date Sort by /
   network host / function key bar),
   plus `update_menu_context`.
@@ -304,9 +308,9 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   Cmdr visible (the window is created `"visible": false`; the frontend calls it from `onMount`), and it takes a
   `ShowReason`: a `launch` show follows `show()` with `set_focus()`, a `repaint-repair` re-show doesn't. The activation
   is load-bearing, because `show()` is only `makeKeyAndOrderFront:`, which makes the window key within Cmdr without
-  making Cmdr the active app: the update toast's relaunch spawns the binary directly
-  (`tauri::process::restart_macos_app`), bypassing LaunchServices, so the new process is granted no activation and its
-  window opens behind whatever is frontmost (verified on macOS 15.5 with Tauri 2.11.5, from a user-reported background
+  making Cmdr the active app: a relaunch that spawns the binary directly (Tauri 2.12.1 and older, which older builds
+  still run when they update), bypassing LaunchServices, is granted no activation and its window opens behind whatever
+  is frontmost (verified on macOS 15.5 with Tauri 2.11.5, from a user-reported background
   start after "Restart now", 2026-08-27). `order_window_to_back` is E2E-only z-ordering (order to back without focus),
   a no-op off macOS / outside E2E, and the E2E branch of `show_main_window` orders back instead of showing.
   `raise_child_window(label)` is how a singleton opener (Settings, Keyboard shortcuts, the queue) brings its
@@ -314,7 +318,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `set_focus`, which tao makes a silent no-op on a minimized or hidden window, so a minimized queue window used to
   ignore every click on the corner chip (verified in the tao 0.37.1 source of its macOS `set_focus`, from
   ERR-APXNK, 2026-10-24).
-- **`file_actions.rs`**: direct file actions from the palette / menus: `show_in_finder`, `get_info`, `open_in_editor`,
+- **`file_actions.rs`**: direct file actions from the palette / menus: `reveal_in_file_manager`, `get_info`, `open_in_editor`,
   `copy_to_clipboard`, and `cloud_make_available_offline` / `cloud_remove_download` (iCloud Drive download/eviction via
   `FileManager` ubiquity APIs; see `file_system/cloud_actions.rs`). `google_drive_links(path)` returns a Drive item's
   `viewUrl` plus its `geminiUrl` (absent for folders) or `None`, backing the three Drive menu items from ONE
@@ -328,15 +332,18 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   uninstalled, so the table is all that's left to read a name from. `open_in_editor(path, app_choice,
   ask_about_other_editors)` is F4's launch, passing through to `../file_system/text_editor.rs`: async on macOS (5 s),
   answering an `EditorOpenReport` or a typed `OpenInEditorError`, and a sync `xdg-open` with a plain report on Linux.
-  Beside it sits the macOS-only `list_text_editors(app_choice)` (2 s, `TimedOut`). `open_path`, `open_in_editor`, and
-  `open_terminal_here` all record into `crate::open_mock` instead of launching under `playwright-e2e`, so a suite run
-  leaves no orphan windows.
-- **`child_window_state.rs`**: also `close_child_window(label)`, the only way a child webview closes itself. It hides
-  the window and destroys it 100 ms later, in Rust rather than in the page, because WebKit throttles timers in a hidden
-  page to roughly 1 Hz. `docs/notes/child-window-close-webkit-crash.md`.
+  Beside it sits the macOS-only `list_text_editors(app_choice)` (2 s, `TimedOut`). `open_path(path, volume_id)` is the
+  default-app open, async on every platform and passing through to `../file_system/default_app.rs`, answering a typed
+  `OpenPathError`. `open_path`, `open_in_editor`,
+  `open_terminal_here`, and `reveal_in_file_manager` all record into `crate::open_mock` instead of launching under
+  `playwright-e2e`, so a suite run leaves no orphan windows, and `get_info` skips Finder there too: Finder takes the
+  front position, which blanks capture shots.
+- **`child_window_state.rs`**: also `show_child_window(label)` and `close_child_window(label)`, pass-throughs to
+  `crate::child_window_lifecycle` (the slide in and out, and the WebKit-safe close every close path lands in; see its
+  `CLAUDE.md`). `raise_child_window` cancels a close under way, so a reopen brings the window back.
 - **`child_window_state.rs`**: `get_child_window_rect` / `set_child_window_rect(label, rect)` cache per-label
-  child-window geometry via `State<ChildWindowRectStore>`. In-memory and session-only, never on disk; used by Settings
-  and Debug. Viewers don't use it (they cascade, see `lib/window-positioning.ts`). Only the main window persists across
+  child-window geometry via `State<ChildWindowRectStore>`, dropping writes while the window slides. In-memory and
+  session-only, never on disk; used by every singleton child window. Viewers don't use it (they cascade, see `lib/window-positioning.ts`). Only the main window persists across
   launches, via `window_state/`.
 - **`settings.rs`**: port availability check, watcher debounce, menu accelerator updates, live-apply setters for
   `network.directSmbConnection`, `advanced.showSafeSaveFiles`, `advanced.showStagingTempFiles`,
@@ -424,7 +431,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   production): `get_e2e_start_path`, `is_e2e_mode`, `is_force_onboarding`. Everything below them
   is `#[cfg(feature = "playwright-e2e")]`, so no production binary carries a command that CHANGES behavior:
   `set_test_throttle`,
-  `set_test_rollback_throttle` (the same idea for the operation-log rollback engine's item loop, on its own knob so
+  `set_test_rollback_throttle` (the same idea for the operation-log rollback engine's item loop and a
+  Rollback-cancelled transfer's own reversal, on its own knob so
   pacing a reversal doesn't pace the copy that staged it), `set_test_scan_preview_delay`, `flush_file_watcher`, `force_agent_wake` (stages one folder's activity on the wake
   loop's real channel and makes it act now, on that folder alone; it skips the timer and the proactive toggle, never a
   gate, and its `quiet` flag picks which script the wake's fake assistant plays), `stage_agent_rollup` (the same
@@ -454,7 +462,7 @@ Its four pre-turn gates (no agent store, consent not accepted, no resolvable pro
 one-turn floor) are also the ONLY account of the Ask Cmdr funnel's top, because none of them reach `run_turn`. That's
 why `AskCmdrSendRefusal` has two constructors and no struct literal: `of` and `detailed` both report the anonymous
 `ask_cmdr_turn` refusal, and a literal would silently lose the gate. `agent/chat/DETAILS.md` § The turn event. `apply_bulk_rename` consumes an exact accepted preflight then delegates
-the batch to `Operations::start_renames`; it never accepts frontend paths or model approval. `preflight_bulk_rename` and apply's recheck are the exception to the timeout tiers, on purpose: they report progress and stop on `cancel_bulk_rename_check`, because a slow-but-working job must not fail (`agent/tools/propose/DETAILS.md` § A check with no time limit).
+the batch to `Operations::start_renames`; it never accepts frontend paths or model approval. `preflight_bulk_rename` and apply's recheck are the exception to the timeout tiers, on purpose: they report progress and stop on `cancel_bulk_rename_check`, because a slow-but-working job must not fail (`tools/propose/DETAILS.md` § A check with no time limit).
 
 **One commands file per domain, no business logic in commands.** Tauri command functions are the IPC boundary
 (deserialization, state extraction, error mapping). Mixing business logic here makes it untestable (Tauri commands need

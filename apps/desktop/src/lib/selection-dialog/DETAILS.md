@@ -24,11 +24,11 @@ have no path column and shouldn't dominate the viewport), `max-height: 80vh`.
 - **`folder-sampler.test.ts`**: Pins the bucket math, the cursor-band clamp at both ends, dedup, empty folder, and the
   custom cap.
 - **`selection-matching.ts`**: Pure: `matchEntries(accessors, total, query) → number[]`. Compiles the glob to a JS
-  RegExp (anchored, mirrors the Rust `glob_to_regex` in `src-tauri/src/search/query.rs`), composes pattern + size + date
-  predicates with AND. **Glob mode gets the `s` (dotAll) flag, regex mode does not**: `*` and `?` mean "any characters"
-  and "one character", and a filename may contain a newline, while a regex author expects `.` to stop at one. Same
-  asymmetry the Rust matcher makes (`src-tauri/src/search/DETAILS.md`), with one difference to know: JavaScript has no
-  inline `(?s)`, so the escape hatch in regex mode here is `[\s\S]` rather than a flag.
+  RegExp (anchored, mirrors the Rust `glob_to_regex` in `crates/cmdr-search/src/query.rs`), composes pattern + size +
+  date predicates with AND. **Glob mode gets the `s` (dotAll) flag, regex mode does not**: `*` and `?` mean "any
+  characters" and "one character", and a filename may contain a newline, while a regex author expects `.` to stop at
+  one. Same asymmetry the Rust matcher makes (`src-tauri/src/search/DETAILS.md`), with one difference to know:
+  JavaScript has no inline `(?s)`, so the escape hatch in regex mode here is `[\s\S]` rather than a flag.
 - **`selection-matching.test.ts`**: Glob / regex / case-sensitive / size / date / snapshot-pane accessor / empty pattern
   / bad regex / stress invariants (sorted, no dups, in-range).
 - **`selection-history-state.svelte.ts`**: Instantiates the recent-items factory for Selection (uses
@@ -90,9 +90,12 @@ focused-pane change (per plan G15).
 ## Apply-on-commit
 
 The matcher runs at COMMIT time (Enter / button click), not at preview time. The preview list above the footer shows the
-matching rows live as the user types; pressing Enter re-runs the matcher one more time against the open-time snapshot
-and hands the matched indices to `applyIndicesToFocusedPane(indices, mode)`. We do NOT mutate the focused pane's
-selection while the user previews, matching Total Commander's "+" / "-" behaviour.
+matching rows live as the user types, a page at a time like every `QueryDialog` list (`runQuery` answers the first
+`page.limit` matches and the full count; `loadMore` slices further into the SAME run's `lastMatchedIndices`, so an edit
+made since can't change what a page shows). Only shown rows get adapted into `SearchResultEntry`s, which keeps a
+100,000-file folder's `*` cheap. Pressing Enter re-runs the matcher one more time against the open-time snapshot and
+hands the matched indices to `applyIndicesToFocusedPane(indices, mode)`. We do NOT mutate the focused pane's selection
+while the user previews, matching Total Commander's "+" / "-" behaviour.
 
 ## Mid-dialog AI-provider fallback
 
@@ -110,7 +113,7 @@ The user keeps their words and can refine or delete them. QueryDialog's own fall
 
 ## Keyboard contract
 
-The Selection dialog inherits the shared QueryDialog keyboard contract (⌘N reset, ⌘H popover, ⌘1/⌘2/⌘3 mode switch,
+The Selection dialog inherits the shared QueryDialog keyboard contract (⌘N reset, ⌘Y popover, ⌘1/⌘2/⌘3 mode switch,
 ⌥A/F/R mode chip shortcuts, ⌥⏎ primary action, bare Enter ownership swap, IME guard, etc.).
 
 The bare `+` / `-` keys that open the dialog from a file pane are NOT a QueryDialog concern, they live on the focused

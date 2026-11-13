@@ -3,7 +3,7 @@
 //! mtp-rs on the way up.
 
 use super::mapping::map_mtp_error;
-use crate::connection::{MtpConnectionManager, MtpReadSession};
+use crate::connection::{MtpConnectionManager, MtpReadSession, ReadPacing};
 use cmdr_fs::volume::{StreamLength, VolumeError, VolumeReadStream};
 use std::future::Future;
 use std::pin::Pin;
@@ -45,33 +45,33 @@ pub fn volume_read_stream_to_chunk_stream<'a>(
     )
 }
 
-/// Bytes-per-window for a [`MtpReadStream`]. Production uses the session layer's
-/// `MTP_READ_WINDOW`; a test shrinks it through `testing::set_read_window` so a
-/// small fixture spans several windows.
-pub(super) fn mtp_read_window() -> u32 {
+/// How a [`MtpReadStream`] paces its windows. Production uses the session
+/// layer's `MTP_READ_PACING`; a test swaps in small fixed windows through
+/// `testing::set_read_window` so a small fixture spans several windows.
+pub(super) fn mtp_read_pacing() -> ReadPacing {
     #[cfg(any(test, feature = "testing"))]
     {
         let override_window = super::testing::read_window_override();
         if override_window != 0 {
-            return override_window;
+            return ReadPacing::fixed_window(override_window);
         }
     }
-    crate::connection::MTP_READ_WINDOW
+    crate::connection::MTP_READ_PACING
 }
 
-/// Bounded-window MTP read stream.
+/// Bounded-window MTP read stream: at most `MTP_READ_PACING.call_limit` bytes
+/// per `next_chunk`.
 ///
-/// Reads a file as a sequence of bounded `GetPartialObject64` windows instead of
-/// one held-open `GetObject`. Between windows nothing is in flight and the
-/// one-per-device PTP session is free, so a foreground listing slips in at window
-/// granularity (the whole point — navigate the phone during a copy).
+/// On a phone, each window is one `GetPartialObject64` and the one-per-device PTP
+/// session is free between them, so a foreground listing slips in at window
+/// granularity (the whole point: navigate the phone during a copy). A device
+/// without partial reads gets one held-open `GetObject`, and the session keeps
+/// the device until EOF or a cancel.
 ///
 /// `next_chunk` delegates to the connection layer's `read_next_window`, which
-/// takes the per-device lock for each `GetPartialObject64`. The window
-/// bookkeeping (total size, offset, clamp-to-remaining, EOF, advance-by-returned-
-/// length, the 0-byte-before-EOF stall guard) lives in mtp-rs's `WindowedDownload`
-/// inside the cached [`MtpReadSession`]; this struct just relays windows and
-/// reports progress.
+/// owns the device lock and both paths; the window bookkeeping lives in mtp-rs's
+/// `FileDownload` inside the cached [`MtpReadSession`]. This struct just relays
+/// windows and reports progress.
 pub(super) struct MtpReadStream {
     pub(super) manager: Arc<MtpConnectionManager>,
     pub(super) session: MtpReadSession,
@@ -97,10 +97,17 @@ impl VolumeReadStream for MtpReadStream {
         self.session.bytes_read()
     }
 
-    // `cancel_and_release` uses the trait default (no-op): bounded windows hold
-    // nothing between reads, so there's no in-flight transaction to abort. A
-    // window read in flight when the stream is dropped self-heals via mtp-rs's
-    // `TransactionScope` (see the connection layer's `read_next_window`).
+    /// Between windows this costs nothing. Mid-transfer (a held-open read on a
+    /// device without partial reads) it stops the transfer and gives the device
+    /// back before returning; a plain drop does the same on the runtime
+    /// (`MtpReadSession`'s `Drop`).
+    #[allow(
+        clippy::type_complexity,
+        reason = "async trait method returns a pinned boxed future by design"
+    )]
+    fn cancel_and_release(&mut self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(self.session.cancel())
+    }
 
     fn modified_at(&self) -> Option<std::time::SystemTime> {
         self.session.modified_at()

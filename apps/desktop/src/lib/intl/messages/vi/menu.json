@@ -72,9 +72,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "Cài đặt…",
+  "menu.app.settings": "{platform, select, windows {Cài đặt} other {Cài đặt…}}",
   "@menu.app.settings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "menu.app.services": "Dịch vụ",
   "@menu.app.services": {
@@ -148,13 +148,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFinder": "Hiển thị trong Finder",
-  "@menu.file.showInFinder": {
-    "sourceHash": "c2a9c77"
-  },
-  "menu.file.showInFileManager": "Hiển thị trong trình quản lý tệp",
+  "menu.file.showInFileManager": "{platform, select, macos {Hiển thị trong Finder} windows {Hiển thị trong File Explorer} other {Hiển thị trong trình quản lý tệp}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "3ca4dad"
+    "sourceHash": "21f1ff1"
   },
   "menu.file.openTerminalHere": "Mở terminal tại đây",
   "@menu.file.openTerminalHere": {
@@ -163,6 +159,10 @@
   "menu.file.getInfo": "Lấy thông tin",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.quit": "{platform, select, windows {Thoát Cmdr} other {Thoát Cmdr}}",
+  "@menu.file.quit": {
+    "sourceHash": "af7cf85"
   },
   "menu.file.quickLook": "Xem nhanh",
   "@menu.file.quickLook": {
@@ -176,17 +176,17 @@
   "@menu.edit.redo": {
     "sourceHash": "7427398"
   },
-  "menu.edit.undoTrash": "Hoàn tác thao tác chuyển vào thùng rác",
+  "menu.edit.undoTrash": "{platform, select, windows {Hoàn tác thao tác xóa} other {Hoàn tác thao tác chuyển vào thùng rác}}",
   "@menu.edit.undoTrash": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "menu.edit.undoTrashOne": "Hoàn tác thao tác chuyển “{name}” vào thùng rác",
+  "menu.edit.undoTrashOne": "{platform, select, windows {Hoàn tác thao tác xóa “{name}”} other {Hoàn tác thao tác chuyển “{name}” vào thùng rác}}",
   "@menu.edit.undoTrashOne": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "menu.edit.undoTrashMany": "Hoàn tác thao tác chuyển {countText} mục vào thùng rác",
+  "menu.edit.undoTrashMany": "{platform, select, windows {Hoàn tác thao tác xóa {countText} mục} other {Hoàn tác thao tác chuyển {countText} mục vào thùng rác}}",
   "@menu.edit.undoTrashMany": {
-    "sourceHash": "bb9192a"
+    "sourceHash": "4ad492a"
   },
   "menu.edit.cut": "Cắt",
   "@menu.edit.cut": {
@@ -300,6 +300,10 @@
   "@menu.view.calculateFolderSizes": {
     "sourceHash": "d2a83da"
   },
+  "menu.view.fullScreen": "Toàn màn hình",
+  "@menu.view.fullScreen": {
+    "sourceHash": "674fe2a"
+  },
   "menu.view.commandPalette": "Bảng lệnh…",
   "@menu.view.commandPalette": {
     "sourceHash": "6b1c93d"
@@ -397,9 +401,9 @@
   "@menu.go.rootFolder": {
     "sourceHash": "6d92528"
   },
-  "menu.go.home": "Nhà",
+  "menu.go.home": "{platform, select, windows {Thư mục người dùng} other {Nhà}}",
   "@menu.go.home": {
-    "sourceHash": "3a78695"
+    "sourceHash": "4ff1502"
   },
   "menu.go.goToPath": "Đi tới thư mục…",
   "@menu.go.goToPath": {
@@ -573,6 +577,18 @@
   "@menu.context.openWithDefault": {
     "sourceHash": "32a7cca"
   },
+  "menu.context.openWithPinned": "{app} (always)",
+  "@menu.context.openWithPinned": {
+    "sourceHash": "42f77aa"
+  },
+  "menu.context.openWithAlways": "Always open .{ext} files with",
+  "@menu.context.openWithAlways": {
+    "sourceHash": "a575375"
+  },
+  "menu.context.openWithAlwaysSystem": "Use the macOS default",
+  "@menu.context.openWithAlwaysSystem": {
+    "sourceHash": "6a5833f"
+  },
   "menu.context.openWithOther": "Khác…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
@@ -652,6 +668,14 @@
   "menu.volume.ejectBusy": "Tháo ({name}) (đang bận)",
   "@menu.volume.ejectBusy": {
     "sourceHash": "e2145a6"
+  },
+  "menu.volume.detachShare": "{platform, select, macos {Tháo ({name})} windows {Ngắt kết nối ({name})} other {Bỏ gắn kết ({name})}}",
+  "@menu.volume.detachShare": {
+    "sourceHash": "458748f"
+  },
+  "menu.volume.detachShareBusy": "{platform, select, macos {Tháo ({name}) (đang bận)} windows {Ngắt kết nối ({name}) (đang bận)} other {Bỏ gắn kết ({name}) (đang bận)}}",
+  "@menu.volume.detachShareBusy": {
+    "sourceHash": "d3578bf"
   },
   "menu.volume.ejectAll": "Tháo tất cả",
   "@menu.volume.ejectAll": {

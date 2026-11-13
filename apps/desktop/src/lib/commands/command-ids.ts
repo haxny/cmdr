@@ -81,6 +81,10 @@ export const COMMAND_IDS = [
   'viewer.toggleImageZoom',
   'viewer.goBack',
   'viewer.goForward',
+  // …and its search bar's fixed keys.
+  'viewer.search',
+  'viewer.toggleSearchRegex',
+  'viewer.toggleSearchCase',
 
   // Operation log (alpha)
   'log.operationLog',
@@ -91,9 +95,16 @@ export const COMMAND_IDS = [
   // Ask Cmdr chat rail (alpha)
   'askCmdr.toggle',
   'askCmdr.newChat',
+  'askCmdr.find',
+  'askCmdr.findNext',
+  'askCmdr.findPrevious',
 
   // Search
   'search.open',
+  // The search and selection dialog's own fixed keys (`sources/search-dialog.ts`)
+  'search.newQuery',
+  'search.toggleRecent',
+  'search.modeByNumber',
 
   // Navigation (Go to path)
   'nav.goToPath',
@@ -121,6 +132,9 @@ export const COMMAND_IDS = [
   'view.zoom.set150',
   'view.zoom.in',
   'view.zoom.out',
+
+  // Full screen
+  'view.toggleFullScreen',
 
   // Sort commands
   'sort.byName',
@@ -231,6 +245,13 @@ export const COMMAND_IDS = [
   // Synchronize folders (⇧F12)
   'sync.openDialog',
   'sync.openProfiles',
+  // Keys the Operation log dialog answers itself
+  'operationLog.goToItems',
+  'operationLog.toggleItem',
+  'operationLog.toggleItemAndDown',
+  'operationLog.selectAll',
+  'operationLog.deselectAll',
+  'operationLog.rollBack',
   'file.view',
   'file.edit',
   'file.copy',
@@ -249,8 +270,8 @@ export const COMMAND_IDS = [
   'file.delete',
   'file.deletePermanently',
   'file.goToTrash',
-  // Programmatically confirm an already-open transfer/delete dialog, carried by
-  // the MCP `dialog confirm` tool.
+  // Programmatically confirm an already-open dialog or the rename editor, carried
+  // by the MCP `dialog_confirm` tool.
   'dialog.confirm',
   'file.showInFinder',
   'file.openTerminalHere',

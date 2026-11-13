@@ -77,13 +77,9 @@
     "sourceHash": "11fb682",
     "sameAsSourceJustification": "Vietnamese tech UI keeps the acronym AI verbatim, as the catalog does (terms.json ai-feature: AI; queryUi.empty.tipAi tìm kiếm AI)."
   },
-  "queryUi.empty.tip": "Mẹo: <newKey>⌘N</newKey> bắt đầu lại, <historyKey>⌘H</historyKey> hiển thị các tìm kiếm gần đây.",
-  "@queryUi.empty.tip": {
-    "sourceHash": "6d00976"
-  },
-  "queryUi.empty.tipAi": "Mẹo: <newKey>⌘N</newKey> bắt đầu lại, <historyKey>⌘H</historyKey> hiển thị các tìm kiếm gần đây, <aiKey>⌘Enter</aiKey> chạy tìm kiếm AI.",
-  "@queryUi.empty.tipAi": {
-    "sourceHash": "e83a0d6"
+  "queryUi.empty.keysTip": "Mẹo: <newChip></newChip> để bắt đầu lại từ đầu, <historyChip></historyChip> để hiển thị tìm kiếm gần đây.",
+  "@queryUi.empty.keysTip": {
+    "sourceHash": "cbc047b"
   },
   "queryUi.ai.cloudOff.body": "AI đám mây đang tắt. Hãy cho phép trong Cài đặt > AI để dùng chế độ này.",
   "@queryUi.ai.cloudOff.body": {
@@ -625,13 +621,15 @@
   "@queryUi.date.preset.lastWeek": {
     "sourceHash": "1e4419c"
   },
-  "queryUi.date.preset.thisMonth": "ngày 1 {month} {time}",
+  "queryUi.date.preset.thisMonth": "{date} {time}",
   "@queryUi.date.preset.thisMonth": {
-    "sourceHash": "030ee23"
+    "sourceHash": "ed860a4",
+    "sameAsSourceJustification": "Placeholders only: {date} arrives already worded by the vi date formatter, and Vietnamese writes a date before a time with a plain space, as English does."
   },
-  "queryUi.date.preset.lastMonth": "ngày 1 {month}, {year}, {time}",
+  "queryUi.date.preset.lastMonth": "{date}, {time}",
   "@queryUi.date.preset.lastMonth": {
-    "sourceHash": "0838509"
+    "sourceHash": "1a88956",
+    "sameAsSourceJustification": "Placeholders only: {date} arrives already worded by the vi date formatter (year included); the comma before {time} reads naturally in Vietnamese too."
   },
   "queryUi.date.preset.yearStart": "ngày 1 tháng 1, {year}, {time}",
   "@queryUi.date.preset.yearStart": {

@@ -27,9 +27,13 @@
   "@ai.toast.readyTitle": {
     "sourceHash": "276c384"
   },
-  "ai.toast.readyDescription": "Erstelle einen neuen Ordner (F7), um KI-gestützte Namensvorschläge zu sehen.",
-  "@ai.toast.readyDescription": {
-    "sourceHash": "b3ae1b2"
+  "ai.toast.readyDescriptionWithKey": "Erstelle einen neuen Ordner (<key></key>), um KI-gestützte Namensvorschläge zu sehen.",
+  "@ai.toast.readyDescriptionWithKey": {
+    "sourceHash": "5285d4f"
+  },
+  "ai.toast.readyDescriptionWithoutKey": "Erstelle einen neuen Ordner, um KI-gestützte Namensvorschläge zu sehen.",
+  "@ai.toast.readyDescriptionWithoutKey": {
+    "sourceHash": "2ec8316"
   },
   "ai.toast.gotIt": "Alles klar",
   "@ai.toast.gotIt": {
@@ -87,25 +91,25 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
-  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, wenn du chattest oder wenn es von selbst einen Chat beginnt:",
+  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, wenn du chattest oder wenn Cmdr von selbst einen Chat beginnt:",
   "@ai.cloudConsent.askCmdr.title": {
-    "sourceHash": "26e139c"
+    "sourceHash": "bd006c2"
   },
-  "ai.cloudConsent.askCmdr.item.messages": "Deine Nachrichten",
+  "ai.cloudConsent.askCmdr.item.messages": "Deine Nachrichten, auch jedes Passwort, das du dort eingibst, um ein Archiv oder ein Backup zu entsperren",
   "@ai.cloudConsent.askCmdr.item.messages": {
-    "sourceHash": "befc6e9"
+    "sourceHash": "66e656b"
   },
-  "ai.cloudConsent.askCmdr.item.names": "Die Namen und Pfade der Dateien und Ordner, die Cmdr sich ansieht, um dir zu antworten",
+  "ai.cloudConsent.askCmdr.item.names": "Die Namen und Pfade der Dateien und Ordner, die Cmdr sich ansieht",
   "@ai.cloudConsent.askCmdr.item.names": {
-    "sourceHash": "ce3259d"
+    "sourceHash": "4d5ea2c"
   },
   "ai.cloudConsent.askCmdr.item.sizes": "Ihre Größen und Daten",
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Teile der Dateien, die Cmdr öffnet, um dir zu antworten: etwas Text, PDF-Seiten, was in einem Archiv steckt, sowie die Kameraangaben und der Aufnahmeort eines Fotos",
+  "ai.cloudConsent.askCmdr.item.contents": "Teile der Dateien, die Cmdr öffnet: etwas Text, PDF-Seiten, was in einem Archiv steckt, die Kameraangaben und der Aufnahmeort eines Fotos sowie Text, den Cmdr in Fotos erkannt hat",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "fcd0b73"
+    "sourceHash": "5e8355f"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "Was du dir gerade ansiehst: dein aktueller Ordner, der Cursor, die Auswahl und verbundene Laufwerke",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -115,29 +119,53 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
+  "ai.cloudConsent.askCmdr.item.mediaFields": "Angaben zu Fotos und Songs, wenn eine Umbenennung sie verwendet: Aufnahmedatum, Kamera, Titel, Interpret, Album und Ähnliches",
+  "@ai.cloudConsent.askCmdr.item.mediaFields": {
+    "sourceHash": "e96157a"
+  },
+  "ai.cloudConsent.askCmdr.item.appState": "Was Cmdr gerade macht: laufende und frühere Vorgänge, offene Dialoge, Favoriten, gespeicherte Orte, Laufwerksindizierung und welche Ordner am wichtigsten sind",
+  "@ai.cloudConsent.askCmdr.item.appState": {
+    "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.settings": "Deine Cmdr-Einstellungen und Tastaturkurzbefehle, auch die für die Bildindizierung gewählten Ordner und die Adresse deines KI-Dienstes. Alles, was nach einem Passwort, Schlüssel oder Token aussieht, wird unkenntlich gemacht, ebenso deine E-Mail-Adresse",
+  "@ai.cloudConsent.askCmdr.item.settings": {
+    "sourceHash": "c7c0657"
+  },
+  "ai.cloudConsent.askCmdr.item.logs": "Die letzten Protokollzeilen von Cmdr, in denen Namen, Pfade, Adressen und alles, was nach einem Schlüssel aussieht, vorher durch Platzhalter ersetzt werden. Ein paar einfache Angaben bleiben, etwa Dateiendungen und gängige Ordnernamen wie Dokumente",
+  "@ai.cloudConsent.askCmdr.item.logs": {
+    "sourceHash": "7aabf35"
+  },
   "ai.cloudConsent.askCmdr.item.memory": "Die Notizen, die Cmdr über dich führt, bei jeder Nachricht erneut gesendet",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr sendet nie ganze Dateien, Fotos oder Miniaturen. Wenn du nach einer Datei fragst, kann es einen begrenzten Teil davon lesen: ein paar Zeilen Text, einige Seiten eines PDFs samt Titel und Autor, die Liste der Dateien in einem Archiv oder die Kameraangaben eines Fotos, einschließlich des Aufnahmeorts. Die Fotosuche funktioniert genauso: Der Text, den Cmdr in den passenden Fotos erkannt hat, und deren Tags gehen an deinen Anbieter, damit er sie finden kann. Cmdr kann vorschlagen, Dateien umzubenennen, zu bewegen und aufzuräumen, und an keiner Datei passiert etwas, bevor du zustimmst.",
+  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr sendet nie ganze Dateien, Fotos oder Miniaturen. Wenn es mehr über eine Datei wissen muss, kann es einen begrenzten Teil davon lesen: ein paar Zeilen Text, einige Seiten eines PDFs samt Titel und Autor, die Liste der Dateien in einem Archiv oder die Kameraangaben eines Fotos, einschließlich des Aufnahmeorts. Die Fotosuche funktioniert genauso: Der Text, den Cmdr in den passenden Fotos erkannt hat, und deren Tags gehen an deinen Anbieter, damit er sie finden kann.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "5a378c1"
+    "sourceHash": "38dedbb"
+  },
+  "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Manche Inhalte bleiben zu Hause, egal wer danach fragt: SSH-Schlüssel, Anmeldedaten von Cloud-Diensten und Tools, deine Schlüsselbunde, Browserdaten, Mail, Nachrichten, Notizen, die eigenen Daten von Cmdr und jede Datei mit einem privaten Schlüssel. Die Dateinamen können trotzdem an deinen Anbieter gehen.} windows {Manche Inhalte bleiben zu Hause, egal wer danach fragt: SSH-Schlüssel, Anmeldedaten von Cloud-Diensten und Tools, Windows-Anmeldeinformationen, Browserdaten, E-Mail-Daten, die eigenen Daten von Cmdr und jede Datei mit einem privaten Schlüssel. Die Dateinamen können trotzdem an deinen Anbieter gehen.} other {Manche Inhalte bleiben zu Hause, egal wer danach fragt: SSH-Schlüssel, Anmeldedaten von Cloud-Diensten und Tools, deine Schlüsselbunde, Browserdaten, E-Mail-Daten, die eigenen Daten von Cmdr und jede Datei mit einem privaten Schlüssel. Die Dateinamen können trotzdem an deinen Anbieter gehen.}}",
+  "@ai.cloudConsent.askCmdr.protectedContents": {
+    "sourceHash": "a533066"
+  },
+  "ai.cloudConsent.askCmdr.actions": "In einem Chat, den du begonnen hast, kann Ask Cmdr auch die App für dich bedienen: navigieren, auswählen, sortieren, Tabs und Dialoge öffnen und sich mit einem gespeicherten Ort verbinden. Zum Kopieren, Bewegen, Komprimieren, Löschen, Umbenennen und zum Rückgängigmachen eines Vorgangs öffnet es jeweils einen Dialog oder Editor, den du bestätigst, und es passiert nichts, bevor du das tust. Bevor Ask Cmdr eine Datei öffnet, eine Einstellung ändert (außer dem Aussehen von Cmdr), sich beendet, ein Laufwerk auswirft, einen Server entfernt oder die Indizierung ändert, fragt es dich. Das Erstellen eines benannten Ordners oder einer benannten Datei und das Vergeben von Tags passieren sofort und ohne Nachfrage; eine Änderung der Tags kannst du widerrufen. Umbenennungen und Aufräumaktionen, die es als Plan vorbereitet, warten auf deine Zustimmung.",
+  "@ai.cloudConsent.askCmdr.actions": {
+    "sourceHash": "3a26068"
   },
   "ai.cloudConsent.askCmdr.memory": "Cmdr schreibt sich Notizen über dich: wie du Dinge gern sortierst, was du früher abgelehnt hast, alles, worum du es bittest. Diese Notizen gehen mit jeder Nachricht mit, die du sendest, solange es sie gibt, und sie können Text enthalten, den Cmdr in deinen Fotos erkannt hat. Du kannst sie jederzeit in den Ask-Cmdr-Einstellungen lesen oder löschen.",
   "@ai.cloudConsent.askCmdr.memory": {
     "sourceHash": "496c78d"
   },
-  "ai.cloudConsent.askCmdr.proactive": "Cmdr behält außerdem die Ordner im Blick, die du nutzt, und beginnt einen Chat, wenn es etwas vorzuschlagen hat. Nachrichten können also zu deinem Anbieter gehen, ohne dass du gefragt hast. Du kannst das in den Ask-Cmdr-Einstellungen unter „Von selbst“ abschalten.",
+  "ai.cloudConsent.askCmdr.proactive": "Cmdr behält außerdem die Ordner im Blick, die du nutzt, und beginnt einen Chat, wenn es etwas vorzuschlagen hat. Nachrichten können also zu deinem Anbieter gehen, ohne dass du gefragt hast. In diesen Chats kann es lesen, was oben aufgeführt ist, Pläne vorbereiten und seine Notizen schreiben, mehr nicht. Du kannst das in den Ask-Cmdr-Einstellungen unter „Von selbst“ abschalten.",
   "@ai.cloudConsent.askCmdr.proactive": {
-    "sourceHash": "abfa80b"
+    "sourceHash": "95b18ac"
   },
-  "ai.cloudConsent.askCmdr.chatsStayLocal": "Deine Ask-Cmdr-Chats bleiben auf deinem Mac, in einer lokalen Datenbank, die du öffnen und lesen kannst.",
+  "ai.cloudConsent.askCmdr.chatsStayLocal": "{platform, select, macos {Deine Ask-Cmdr-Chats bleiben auf deinem Mac, in einer lokalen Datenbank, die du öffnen und lesen kannst.} windows {Deine Ask-Cmdr-Chats bleiben auf deinem PC, in einer lokalen Datenbank, die du öffnen und lesen kannst.} other {Deine Ask-Cmdr-Chats bleiben auf deinem Computer, in einer lokalen Datenbank, die du öffnen und lesen kannst.}}",
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
-    "sourceHash": "283cdd7"
+    "sourceHash": "9557acc"
   },
-  "ai.cloudConsent.logsNote": "Wenn du in den erweiterten Einstellungen die Protokollierung von KI-Modellaufrufen aktivierst, speichert Cmdr außerdem jede Anfrage und Antwort in einem Ordner auf deinem Mac. Auch diese Protokolle bleiben lokal und werden nie irgendwohin gesendet.",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {Wenn du in den erweiterten Einstellungen „KI-Modellaufrufe protokollieren“ einschaltest, speichert Cmdr außerdem jede Anfrage und Antwort in einem Ordner auf deinem Mac. Diese Aufrufprotokolle bleiben lokal und werden nie irgendwohin gesendet.} windows {Wenn du in den erweiterten Einstellungen „KI-Modellaufrufe protokollieren“ einschaltest, speichert Cmdr außerdem jede Anfrage und Antwort in einem Ordner auf deinem PC. Diese Aufrufprotokolle bleiben lokal und werden nie irgendwohin gesendet.} other {Wenn du in den erweiterten Einstellungen „KI-Modellaufrufe protokollieren“ einschaltest, speichert Cmdr außerdem jede Anfrage und Antwort in einem Ordner auf deinem Computer. Diese Aufrufprotokolle bleiben lokal und werden nie irgendwohin gesendet.}}",
   "@ai.cloudConsent.logsNote": {
-    "sourceHash": "7e211fc"
+    "sourceHash": "e34c082"
   },
   "ai.cloudConsent.turnOffAnyTime": "Du kannst das jederzeit ausschalten, dann hört Cmdr sofort auf zu senden. Dein Dienst, dein Schlüssel und deine Chats bleiben, wie sie sind.",
   "@ai.cloudConsent.turnOffAnyTime": {
@@ -199,9 +227,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Dein Modell braucht dafür möglicherweise ein größeres Budget. Probiere unter Einstellungen > KI ein schnelleres Modell wie gpt-4.1-mini.",
+  "ai.translateError.emptyResponse.body": "Dein Modell hat sein Token-Budget möglicherweise aufgebraucht, bevor es geantwortet hat. Probiere unter Einstellungen > KI ein schnelleres Modell wie gpt-4.1-mini.",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "f1704cc"
+    "sourceHash": "d74db0d"
   },
   "ai.translateError.serverError.title": "Dein KI-Anbieter hatte ein Problem",
   "@ai.translateError.serverError.title": {
@@ -323,9 +351,9 @@
   "@ai.cloud.genericError": {
     "sourceHash": "ab827e3"
   },
-  "ai.cloud.timedOut": "Der Server hat nicht rechtzeitig geantwortet. Versuche es gleich noch einmal.",
+  "ai.cloud.timedOut": "Der Dienst hat nicht rechtzeitig geantwortet. Versuche es gleich noch einmal.",
   "@ai.cloud.timedOut": {
-    "sourceHash": "d6888fb"
+    "sourceHash": "fd562b8"
   },
   "ai.cloud.invalidEndpoint": "Diese Adresse sieht nicht richtig aus. Verwende eine vollständige Webadresse, die mit https:// beginnt.",
   "@ai.cloud.invalidEndpoint": {
@@ -503,37 +531,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.keychainTitle": "{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Der macOS-Schlüsselbund hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Der macOS-Schlüsselbund hat den Zugriff verweigert}}",
-  "@ai.secretError.keychainTitle": {
-    "sourceHash": "2b2ef89"
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Der macOS-Schlüsselbund hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Der macOS-Schlüsselbund hat den Zugriff verweigert}}} windows {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Die Anmeldeinformationsverwaltung hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Die Anmeldeinformationsverwaltung hat den Zugriff verweigert}}} other {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Dein System-Schlüsselbund hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Dein System-Schlüsselbund hat den Zugriff verweigert}}}}",
+  "@ai.secretError.title": {
+    "sourceHash": "25b34c4"
   },
-  "ai.secretError.keychainBody": "{op, select, save {Öffne die Schlüsselbundverwaltung und prüfe den Eintrag „Cmdr“, oder lösche ihn und speichere noch einmal.} other {Öffne die Schlüsselbundverwaltung, suche den Eintrag „Cmdr“ und gewähre den Zugriff, oder lösche ihn und gib deinen Schlüssel neu ein.}}",
-  "@ai.secretError.keychainBody": {
-    "sourceHash": "8f1380e"
-  },
-  "ai.secretError.keyringTitle": "{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Dein System-Schlüsselbund hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Dein System-Schlüsselbund hat den Zugriff verweigert}}",
-  "@ai.secretError.keyringTitle": {
-    "sourceHash": "60f5401"
-  },
-  "ai.secretError.keyringBody": "Entsperre deinen Schlüsselbund (App „Passwörter“ / „Schlüsselbunde“) und versuche es erneut.",
-  "@ai.secretError.keyringBody": {
-    "sourceHash": "023bde3"
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Öffne die Schlüsselbundverwaltung und prüfe den Eintrag „Cmdr“, oder lösche ihn und speichere noch einmal.} other {Öffne die Schlüsselbundverwaltung, suche den Eintrag „Cmdr“ und gewähre den Zugriff, oder lösche ihn und gib deinen Schlüssel neu ein.}}} windows {{op, select, save {Öffne die Anmeldeinformationsverwaltung und prüfe den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“, oder entferne ihn und speichere noch einmal.} other {Öffne die Anmeldeinformationsverwaltung, suche den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“, oder entferne ihn und gib deinen Schlüssel noch einmal ein.}}} other {Entsperre deinen Schlüsselbund (App „Passwörter“ / „Schlüsselbunde“) und versuche es erneut.}}",
+  "@ai.secretError.body": {
+    "sourceHash": "d65c5e3"
   },
   "ai.secretError.genericTitle": "{op, select, save {Dein API-Schlüssel ließ sich nicht speichern.} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "Prüfe, ob dein System-Schlüsselbund verfügbar ist, und versuche es erneut. Wenn es weiterhin auftritt, starte die App neu.",
+  "ai.secretError.genericBody": "{platform, select, macos {Prüfe, ob dein System-Schlüsselbund verfügbar ist, und versuche es erneut. Wenn es weiterhin auftritt, starte die App neu.} windows {Prüfe, ob die Anmeldeinformationsverwaltung verfügbar ist, und versuche es erneut. Wenn es weiterhin passiert, starte Cmdr neu.} other {Prüfe, ob dein System-Schlüsselbund verfügbar ist, und versuche es erneut. Wenn es weiterhin auftritt, starte die App neu.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "2ee417d"
+    "sourceHash": "9fc0702"
   },
   "ai.secretError.removeTitle": "Dein gespeicherter API-Schlüssel ließ sich nicht entfernen.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeKeychainBody": "Öffne die Schlüsselbundverwaltung, suche den Eintrag „Cmdr“ und lösche ihn dort.",
-  "@ai.secretError.removeKeychainBody": {
-    "sourceHash": "4e3abe7"
+  "ai.secretError.removeBody": "{platform, select, macos {Öffne die Schlüsselbundverwaltung, suche den Eintrag „Cmdr“ und lösche ihn dort.} windows {Öffne die Anmeldeinformationsverwaltung, suche den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“ und entferne ihn dort.} other {Entsperre deinen Schlüsselbund (App „Passwörter“ / „Schlüsselbunde“) und versuche es erneut.}}",
+  "@ai.secretError.removeBody": {
+    "sourceHash": "3a85511"
   },
   "ai.managed.aiOff": "Deine Organisation hat die KI in Cmdr ausgeschaltet.",
   "@ai.managed.aiOff": {
@@ -547,9 +567,9 @@
   "@ai.managed.hostNotAllowed": {
     "sourceHash": "845a19f"
   },
-  "ai.managed.localOnlyUnsupported": "Deine Organisation erlaubt nur lokale KI, und dieser Mac kann sie nicht ausführen.",
+  "ai.managed.localOnlyUnsupported": "{platform, select, macos {Deine Organisation erlaubt nur lokale KI, und dieser Mac kann sie nicht ausführen.} windows {Deine Organisation erlaubt nur lokale KI, und dieser PC kann sie nicht ausführen.} other {Deine Organisation erlaubt nur lokale KI, und dieser Computer kann sie nicht ausführen.}}",
   "@ai.managed.localOnlyUnsupported": {
-    "sourceHash": "b760ca4"
+    "sourceHash": "b468f8f"
   },
   "ai.managed.serviceNotAllowed": "von deiner Organisation nicht erlaubt",
   "@ai.managed.serviceNotAllowed": {

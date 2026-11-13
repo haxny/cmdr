@@ -1,22 +1,16 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { getUserFriendlyMessage, getTechnicalDetails, getErrorDisplayMeta } from './transfer-error-messages'
 import type { DisconnectedSide, WriteOperationError } from '#lib/file-explorer/types.js'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { formatDuration, seconds } from '#lib/units/index.js'
+import errorsCatalog from '#lib/intl/messages/en/errors.json'
 
-// Mock navigator to control isMacOS() behavior
-const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
-
+/** Runs the rest of the current test on macOS or, with `false`, off it. */
 function setMacOS(isMac: boolean) {
-  navigatorSpy.mockReturnValue({
-    userAgent: isMac ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' : 'Mozilla/5.0 (X11; Linux x86_64)',
-  } as Navigator)
+  onTestFinished(withPlatform(isMac ? 'macos' : 'linux'))
 }
-
-afterEach(() => {
-  navigatorSpy.mockReset()
-})
 
 describe('getUserFriendlyMessage', () => {
   describe('copy operation (default)', () => {
@@ -184,7 +178,7 @@ describe('getUserFriendlyMessage', () => {
       const stickAsDestination: DisconnectedSide = {
         role: 'destination',
         volumeId: 'vol-stick',
-        volumeName: 'Fältkamera',
+        volumeName: 'Tëstkamera',
         counterpartName: 'Macintosh HD',
       }
       const stickAsSource: DisconnectedSide = { ...stickAsDestination, role: 'source' }
@@ -201,7 +195,7 @@ describe('getUserFriendlyMessage', () => {
         const error: WriteOperationError = { type: 'device_disconnected', path: '/p', side: stickAsDestination }
         const result = getUserFriendlyMessage(error, 'copy', progress)
 
-        expect(result.message).toContain('Fältkamera')
+        expect(result.message).toContain('Tëstkamera')
         expect(result.message).toContain(`${formatInteger(1284)} of ${formatInteger(12900)} files`)
         expect(result.message).toContain('Your originals are untouched')
       })
@@ -228,7 +222,7 @@ describe('getUserFriendlyMessage', () => {
         const error: WriteOperationError = { type: 'device_disconnected', path: '/p', side: stickAsSource }
         const result = getUserFriendlyMessage(error, 'copy', progress)
 
-        expect(result.message).toContain('Fältkamera was disconnected')
+        expect(result.message).toContain('Tëstkamera was disconnected')
         expect(result.message).toContain('to Macintosh HD')
         expect(result.message).toContain('The rest are still on the drive')
       })
@@ -255,18 +249,18 @@ describe('getUserFriendlyMessage', () => {
     describe('a server whose connection was lost', () => {
       const gaveUp: WriteOperationError = {
         type: 'server_connection_lost',
-        path: '/Volumes/naspi/photos/DSC09241.arw',
-        volumeName: 'Naspolya',
+        path: '/Volumes/testshare/photos/DSC09241.arw',
+        volumeName: 'Testnas',
         gaveUpAfterSecs: 900,
       }
 
       it('names the server as the cause, how long Cmdr waited, and the file it was on', () => {
         const result = getUserFriendlyMessage(gaveUp, 'copy')
 
-        expect(result.title).toBe('Lost the connection to Naspolya')
-        expect(result.message).toContain(`waited ${formatDuration(seconds(900))} for Naspolya`)
+        expect(result.title).toBe('Lost the connection to Testnas')
+        expect(result.message).toContain(`waited ${formatDuration(seconds(900))} for Testnas`)
         expect(result.message).toContain('copying DSC09241.arw')
-        expect(result.message).not.toContain('/Volumes/naspi')
+        expect(result.message).not.toContain('/Volumes/testshare')
       })
 
       it('follows the operation’s verb', () => {
@@ -279,7 +273,7 @@ describe('getUserFriendlyMessage', () => {
       it('says the connection dropped when Cmdr could not wait for it', () => {
         const result = getUserFriendlyMessage({ ...gaveUp, gaveUpAfterSecs: null }, 'copy')
 
-        expect(result.message).toBe('The connection to Naspolya dropped while Cmdr was copying DSC09241.arw.')
+        expect(result.message).toBe('The connection to Testnas dropped while Cmdr was copying DSC09241.arw.')
       })
 
       it('escapes the names it interpolates', () => {
@@ -296,8 +290,8 @@ describe('getUserFriendlyMessage', () => {
       it('lists the server and the wait in the technical details', () => {
         const details = getTechnicalDetails(gaveUp)
 
-        expect(details).toContain('Path: /Volumes/naspi/photos/DSC09241.arw')
-        expect(details).toContain('Server: Naspolya')
+        expect(details).toContain('Path: /Volumes/testshare/photos/DSC09241.arw')
+        expect(details).toContain('Server: Testnas')
         expect(details).toContain('Waited: 900 s')
         expect(getTechnicalDetails({ ...gaveUp, gaveUpAfterSecs: null })).toContain('Waited: no')
       })
@@ -309,14 +303,14 @@ describe('getUserFriendlyMessage', () => {
       it('names the destination drive and says the originals stayed', () => {
         const error: WriteOperationError = {
           type: 'move_not_confirmed',
-          path: '/Volumes/Fältkamera/DCIM',
+          path: '/Volumes/Tëstkamera/DCIM',
           errno: 5,
-          volumeName: 'Fältkamera',
+          volumeName: 'Tëstkamera',
         }
         const result = getUserFriendlyMessage(error, 'move')
 
         expect(result.title).toBe('Couldn’t confirm the move')
-        expect(result.message).toContain('saved on Fältkamera')
+        expect(result.message).toContain('saved on Tëstkamera')
         expect(result.message).toContain('kept your originals')
       })
 
@@ -336,15 +330,15 @@ describe('getUserFriendlyMessage', () => {
       it('puts the errno and the volume in the technical details', () => {
         const error: WriteOperationError = {
           type: 'move_not_confirmed',
-          path: '/Volumes/Fältkamera/DCIM',
+          path: '/Volumes/Tëstkamera/DCIM',
           errno: 5,
-          volumeName: 'Fältkamera',
+          volumeName: 'Tëstkamera',
         }
         const result = getTechnicalDetails(error)
 
-        expect(result).toContain('Path: /Volumes/Fältkamera/DCIM')
+        expect(result).toContain('Path: /Volumes/Tëstkamera/DCIM')
         expect(result).toContain('Errno: 5')
-        expect(result).toContain('Volume: Fältkamera')
+        expect(result).toContain('Volume: Tëstkamera')
       })
     })
 
@@ -408,7 +402,7 @@ describe('getUserFriendlyMessage', () => {
       }
       const result = getUserFriendlyMessage(error)
 
-      expect(result.message).toContain('The target device')
+      expect(result.message).toContain('The destination')
       expect(result.message).toContain('read-only')
     })
 
@@ -446,7 +440,10 @@ describe('getUserFriendlyMessage', () => {
       expect(destination.message).toContain('destination phone or server')
       expect(destination.suggestion).toContain('volume switcher')
 
-      const source = getUserFriendlyMessage({ type: 'source_not_connected', path: 'sftp://ada@nas/photos' }, 'delete')
+      const source = getUserFriendlyMessage(
+        { type: 'source_not_connected', path: 'sftp://test_user_1@nas/photos' },
+        'delete',
+      )
       expect(source.title).toBe('Not connected yet')
       expect(source.message).toContain('holding these files')
       expect(source.suggestion).toContain('volume switcher')
@@ -506,7 +503,7 @@ describe('getUserFriendlyMessage', () => {
       const result = getUserFriendlyMessage(error, 'move')
 
       expect(result.message).toContain('The source')
-      expect(result.message).not.toContain('The target device')
+      expect(result.message).not.toContain('The destination')
     })
 
     it('handles invalid_name', () => {
@@ -529,6 +526,19 @@ describe('getUserFriendlyMessage', () => {
       expect(result.title).toBe('File is being removed')
       expect(result.message).toContain('marked it for deletion')
       expect(result.suggestion).toContain('Wait a moment')
+    })
+
+    // cmdr-reports#110: an SMB sharing violation read as "Couldn't copy" with `copy/io_error`.
+    it('handles file_in_use with a dedicated message that says what to do', () => {
+      const error: WriteOperationError = { type: 'file_in_use', path: '/Volumes/share/report.pdf' }
+      for (const op of ['copy', 'move', 'delete'] as const) {
+        const result = getUserFriendlyMessage(error, op)
+
+        expect(result.title).toBe('File is in use')
+        expect(result.message).toContain('/Volumes/share/report.pdf')
+        expect(result.message).toContain('open somewhere else')
+        expect(result.suggestion).toContain('try again')
+      }
     })
 
     it('handles read_only_device with a dedicated message (no fallthrough)', () => {
@@ -667,12 +677,12 @@ describe('getTechnicalDetails', () => {
     // these lines stay purely diagnostic and don't restate it.
     const error: WriteOperationError = {
       type: 'invalid_name',
-      path: '/Volumes/naspi/export/how_are_you_feeling.json',
+      path: '/Volumes/testshare/export/how_are_you_feeling.json',
       message: 'Protocol error: STATUS_OBJECT_NAME_INVALID during Create',
     }
 
     expect(getTechnicalDetails(error)).toBe(
-      'Path: /Volumes/naspi/export/how_are_you_feeling.json\n' +
+      'Path: /Volumes/testshare/export/how_are_you_feeling.json\n' +
         'Error: Protocol error: STATUS_OBJECT_NAME_INVALID during Create\n' +
         'Error type: invalid_name',
     )
@@ -966,12 +976,13 @@ describe('getErrorDisplayMeta', () => {
       category: 'needs_action',
       retryHint: true,
     },
+    // Retry: once the person frees up space, the same copy is the way out.
     {
       error: { type: 'insufficient_space', required: 1, available: 0, volumeName: null },
       category: 'needs_action',
-      retryHint: false,
+      retryHint: true,
     },
-    { error: { type: 'destination_full', path: '/p' }, category: 'needs_action', retryHint: false },
+    { error: { type: 'destination_full', path: '/p' }, category: 'needs_action', retryHint: true },
     // No Retry: the delete stopped at someone else's file on purpose.
     {
       error: { type: 'changed_while_disconnected', path: '/p', volumeName: 'NAS' },
@@ -984,6 +995,15 @@ describe('getErrorDisplayMeta', () => {
       category: 'needs_action',
       retryHint: false,
     },
+    // No Retry: the server answers the same until it or the setting changes.
+    { error: { type: 'smb_encryption_required', path: '/p' }, category: 'needs_action', retryHint: false },
+    // No Retry: the same server answers the same (#1000).
+    {
+      error: { type: 'smb_negotiation_invalid', path: '/p', message: 'dialect' },
+      category: 'needs_action',
+      retryHint: false,
+    },
+    { error: { type: 'smb_encryption_unavailable', path: '/p' }, category: 'needs_action', retryHint: false },
     {
       error: { type: 'destination_inside_source', source: '/a', destination: '/a/b' },
       category: 'needs_action',
@@ -1002,6 +1022,7 @@ describe('getErrorDisplayMeta', () => {
     { error: { type: 'name_too_long', path: '/p' }, category: 'needs_action', retryHint: false },
     { error: { type: 'invalid_name', path: '/p', message: 'm' }, category: 'needs_action', retryHint: false },
     { error: { type: 'delete_pending', path: '/p' }, category: 'transient', retryHint: true },
+    { error: { type: 'file_in_use', path: '/p' }, category: 'needs_action', retryHint: true },
     { error: { type: 'source_in_cold_storage', path: '/p' }, category: 'needs_action', retryHint: false },
     { error: { type: 'source_changed', path: '/p' }, category: 'transient', retryHint: true },
     {
@@ -1083,5 +1104,92 @@ describe('new_files_kept', () => {
     })
 
     expect(result.message).toBe(plain.message)
+  })
+})
+
+describe('advice that names an OS feature reads in that OS’s words', () => {
+  const denied = (refusal: 'unclassified' | 'folderPermissions' | 'systemProtected'): WriteOperationError => ({
+    type: 'permission_denied',
+    path: '/protected',
+    message: 'denied',
+    errno: null,
+    refusal,
+    refusedFolder: null,
+    side: null,
+  })
+  const suggestionOf = (error: WriteOperationError): string => getUserFriendlyMessage(error, 'delete').suggestion
+
+  it.each([
+    ['macos', 'Unlock it in Finder (Get Info > uncheck Locked) and try again.'],
+    ['windows', 'The file may be read-only. In File Explorer, open its Properties, clear “Read-only”, and try again.'],
+    ['linux', 'The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.'],
+  ] as const)('a locked file on %s', (platform, suggestion) => {
+    onTestFinished(withPlatform(platform))
+    expect(suggestionOf({ type: 'file_locked', path: '/path/to/locked.txt' })).toBe(suggestion)
+  })
+
+  it.each([
+    [
+      'macos',
+      'Check that you have write access to the parent folder. The file may be locked. Unlock it in Finder (Get Info > uncheck Locked) and try again.',
+    ],
+    [
+      'windows',
+      'Check that you have write access to the parent folder. The file may be read-only: in File Explorer, open its Properties, clear “Read-only”, and try again.',
+    ],
+    [
+      'linux',
+      'Check that you have write access to the parent folder. The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.',
+    ],
+  ] as const)('a refused delete on %s', (platform, suggestion) => {
+    onTestFinished(withPlatform(platform))
+    expect(suggestionOf(denied('unclassified'))).toBe(suggestion)
+  })
+
+  it.each([
+    [
+      'macos',
+      'Changing it needs administrator rights. To give your own account access, select the folder in Finder, choose Get Info, and look under Sharing & Permissions.',
+    ],
+    [
+      'windows',
+      'Changing it needs administrator rights. To give your own account access, open the folder’s Properties in File Explorer and look under “Security”.',
+    ],
+    [
+      'linux',
+      'Changing it needs administrator rights. To give your own account access, adjust the folder’s permissions (for example with chmod) and try again.',
+    ],
+  ] as const)('a folder that needs an administrator on %s', (platform, suggestion) => {
+    onTestFinished(withPlatform(platform))
+    expect(suggestionOf(denied('folderPermissions'))).toBe(suggestion)
+  })
+
+  it.each([
+    [
+      'macos',
+      'macOS protects this one itself, so administrator rights won’t change it. The item may be locked: select it in Finder, choose Get Info, and uncheck Locked.',
+    ],
+    [
+      'windows',
+      'Windows protects this one itself, so administrator rights alone won’t change it. System files usually belong to Windows and are best left alone.',
+    ],
+    [
+      'linux',
+      'The system protects this one itself, so administrator rights won’t change it. The item may carry a protection flag that has to be cleared first.',
+    ],
+  ] as const)('an item the OS protects on %s', (platform, suggestion) => {
+    onTestFinished(withPlatform(platform))
+    expect(suggestionOf(denied('systemProtected'))).toBe(suggestion)
+  })
+
+  // `FallbackErrorContent` shows a suggestion as plain text, so markdown would reach the reader as
+  // asterisks and backticks. Every branch counts: a Windows-only label in bold never shows on a Mac.
+  it('no write-error suggestion carries markdown, on any OS', () => {
+    const offenders = Object.entries(errorsCatalog as Record<string, unknown>)
+      .filter(([key, value]) => /^errors\.write\..*\.suggestion(\.|$)/.test(key) && typeof value === 'string')
+      .filter(([, value]) => /\*\*|`/.test(value as string))
+      .map(([key]) => key)
+
+    expect(offenders).toEqual([])
   })
 })

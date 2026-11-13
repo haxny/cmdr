@@ -199,7 +199,8 @@ RAW family. Finder (`MenuBar.strings`, `LocalizableMerged.strings`) decides, Saf
 ## El aviso de la conexión que macOS presta (`fileExplorer.network.osMountFallback.*`)
 
 `la conexión del sistema` when macOS isn't named. "for most connections" moves to the end, so `más lenta que…` sits
-beside its term.
+beside its term. require → `requerir` (macOS `Requerir contraseña`): `Requerir siempre cifrado SMB`, quoted in prose
+after `Cmdr tiene activado`; `El proveedor {provider}` keeps `ocupado` off the brand.
 
 ## Avisos de una línea de renombrar / crear (`errors.mutation.*`, `errors.volume.*`)
 
@@ -275,10 +276,9 @@ them, an article or contraction may not. The iCloud keys open `Abre {system_sett
 The verb agrees with the names: `Se han restaurado los nombres anteriores de N archivos.`, `one`
 `Se ha restaurado el nombre anterior de 1 archivo.`
 
-## Terminar la reversión (`operationLog.dialog.finishRollBack`, `operationLog.rollback.partiallyRolledBackNotice`, `fileOperations.rollbackConfirm.titleFinish`/`.finishRollBack`, `queue.row.reversalInFolder`)
+## Terminar la reversión (`operationLog.dialog.rollBackRest`, `operationLog.rollback.partiallyRolledBackNotice`, `fileOperations.rollbackConfirm.titleRest`/`.rollBackRest`, `queue.row.reversalInFolder`)
 
-`Terminar de revertir` (never "start over"; shorter than `Completar la reversión`). `en “{folder}”` quoted, so the
-folder doesn't read as what gets removed.
+`Revertir el resto` everywhere. `en “{folder}”` quoted. Tree checkboxes → `seleccionar` / `deseleccionar`.
 
 ## El aviso de una reversión que no lo pudo todo (`fileOperations.cancelRollback.*`, `rollbackConfirm.body`)
 
@@ -288,8 +288,7 @@ Cmdr did the careful thing: no apology, no alarm.
 - `todos los {countText} elementos` is what separates `done*` from `some*`; lose it and the partial notice promises a
   clean destination.
 - Rolling back a copy `elimina`, a move `devuelve … a su sitio`. "Cmdr had written" → `que Cmdr había creado`.
-- `*.counted` keys show only for two or more: plural verb outside the branches, `one` unused; if one can ever be 1, redo
-  all five.
+- `*.counted`: each branch is a whole sentence, verb and tail agreeing (`se ha quedado` / `se han quedado`).
 - `stagedLeftover.*` retries `la próxima vez que se conecte a ese sitio`, never a time; `es-419` forks only the tense
   and `lugar`.
 

@@ -5,6 +5,10 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
+[package.metadata.cmdr]
+# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
+platforms = ["linux", "macos"]
+
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -41,12 +45,14 @@ virtual-device = ["mtp-rs/virtual-device"]
 cmdr-fs = { path = "../cmdr-fs" }
 # The MTP/PTP client: USB enumeration, the PTP session, and the virtual device.
 # 0.36.0 is the floor: older releases wrap a name past 254 UTF-16 units into a
-# garbled length byte instead of refusing it (`Error::NameTooLong`).
-mtp-rs = "0.37.0"
+# garbled length byte instead of refusing it (`Error::NameTooLong`). 0.38 is the
+# floor for reads: `FileDownload::holds_session`, which the read session's
+# device-lock ownership is built on (`connection/file_ops.rs`).
+mtp-rs = "0.38.0"
 # The Mac's time zone, with its DST rules, for reading a phone's zoneless dates
 # (`connection/dates.rs`). Already in the app's graph through `gix-date`, at the
 # same version and default features, so this adds no crate.
-jiff = "0.2.31"
+jiff = "0.2.39"
 serde = { version = "1", features = ["derive"] }
 # Type export for the Rust↔TS bindings: the device list, the storage list, the
 # typed connection error, and the disconnect reason all cross IPC. Pinned to the

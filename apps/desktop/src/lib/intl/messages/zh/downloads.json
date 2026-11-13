@@ -11,21 +11,21 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "应用内：按 <chip>{key}</chip> 跳转到这里",
+  "downloads.toast.inAppHint": "应用内：按 <chip></chip> 跳转到这里",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "5b70d9c"
+    "sourceHash": "c579b1f"
   },
   "downloads.toast.globalHint": "在<em>任意</em>应用中（全局快捷键），按 <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "应用内按 <inApp>{inAppKey}</inApp> 跳转，全局按 <global>{globalKey}</global>。",
+  "downloads.toast.summaryBoth": "应用内按 <inApp></inApp> 跳转，全局按 <global>{globalKey}</global>。",
   "@downloads.toast.summaryBoth": {
-    "sourceHash": "59c4131"
+    "sourceHash": "a53ec51"
   },
-  "downloads.toast.summaryInApp": "应用内按 <inApp>{inAppKey}</inApp> 跳转。",
+  "downloads.toast.summaryInApp": "应用内按 <inApp></inApp> 跳转。",
   "@downloads.toast.summaryInApp": {
-    "sourceHash": "2c0fd22"
+    "sourceHash": "f73c3e3"
   },
   "downloads.toast.summaryGlobal": "全局按 <global>{globalKey}</global> 跳转。",
   "@downloads.toast.summaryGlobal": {
@@ -71,9 +71,9 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "Cmdr 需要完全磁盘访问权限才能监视你的“下载”文件夹。",
+  "downloads.fda.message": "{platform, select, macos {Cmdr 需要完全磁盘访问权限才能监视你的“下载”文件夹。} other {Cmdr 无法监视你的“下载”文件夹。请确认这个文件夹存在，并且你可以打开它。}}",
   "@downloads.fda.message": {
-    "sourceHash": "82c82c6"
+    "sourceHash": "dd37803"
   },
   "downloads.fda.dismiss": "关闭",
   "@downloads.fda.dismiss": {
@@ -131,9 +131,9 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "请添加一个修饰键（⌘、⌃、⌥ 或 ⇧）",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {请添加一个修饰键（⌘、⌃、⌥ 或 ⇧）} windows {请添加一个修饰键（Ctrl、Alt、Shift 或 Win）} other {请添加一个修饰键（Ctrl、Alt、Shift 或 Super）}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "28a5ba2"
+    "sourceHash": "a56bd6c"
   },
   "downloads.toggleDescription.bound": "在任意应用中按 {binding} 即可跳转到你最近的下载内容。",
   "@downloads.toggleDescription.bound": {

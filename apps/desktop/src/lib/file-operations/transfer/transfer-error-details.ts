@@ -22,6 +22,7 @@ const pathOnlyTypes = new Set<WriteOperationError['type']>([
   'link_needs_consent',
   'name_too_long',
   'delete_pending',
+  'file_in_use',
   'destination_not_writable',
   'destination_full',
   'landing_not_recorded',
@@ -71,6 +72,7 @@ const variantDetailFormatters: VariantDetailFormatters = {
   ],
   destination_inside_source: (error) => [`Source: ${error.source}`, `Destination: ${error.destination}`],
   mounted_volume_inside: (error) => [`Mount point: ${error.mountPoint}`],
+  home_folder: (error) => [`Path: ${error.path}`, `Relation: ${error.relation}`, `Action: ${error.action}`],
   duplicate_source_names: (error) => [`Name: ${error.name}`, `First: ${error.first}`, `Second: ${error.second}`],
   named_leaves_refused: (error) => [`Path: ${error.path}`, `Reason: ${error.reason}`],
   files_too_large_for_filesystem: (error) => [

@@ -52,6 +52,9 @@ pub struct ListingProgressEvent {
 pub struct ListingCompleteEvent {
     pub listing_id: String,
     pub total_count: usize,
+    /// How many hidden items revealing hidden files would add, counted only when
+    /// `total_count` is zero: what the pane's empty state says. Zero otherwise.
+    pub hidden_count: usize,
     /// Root path of the volume this listing belongs to
     pub volume_root: String,
     /// The directory in its volume's own spelling, when that differs from the
@@ -223,6 +226,7 @@ impl ListingWire for tauri::AppHandle {
             batches,
         };
         if let Err(e) = diff.emit(self) {
+            // allowed-log-private: Tauri's emit error, which names no path
             log::warn!("diff_emitter: couldn't emit batched event: {}", e);
         }
     }
@@ -233,6 +237,7 @@ impl ListingWire for tauri::AppHandle {
             path: path.to_string_lossy().into_owned(),
         };
         if let Err(e) = event.emit(self) {
+            // allowed-log-private: Tauri's emit error, which names no path
             log::warn!("respell_listing: couldn't emit listing-respelled: {e}");
         }
     }
@@ -270,7 +275,7 @@ pub(crate) struct AppListingEndEffects;
 
 impl ListingEndEffects for AppListingEndEffects {
     fn record_recent_error(&self, listing_id: &str, volume_id: &str, path: &Path, message: &str, error: &ListingError) {
-        crate::mcp::listing_errors::record(listing_id, volume_id, &path.to_string_lossy(), message, Some(error));
+        crate::ui_state::listing_errors::record(listing_id, volume_id, &path.to_string_lossy(), message, Some(error));
     }
 
     fn record_denial(&self, path: &Path) {
@@ -313,8 +318,9 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
     /// A listing that landed in the cache: `listing-complete`, or the
     /// restricted-empty-root hint in its place.
     fn complete(&self, listing_id: &str, end: Completed<'_>) {
-        // Restricted-empty hint: if the listing succeeded but came back empty AT the
-        // volume root, and the volume is one we know is commonly hidden by macOS TCC
+        // Restricted-empty hint: if the listing succeeded but the read found nothing AT
+        // the volume root (a root holding only hidden items doesn't count: the read saw
+        // it, so the pane says how many it hides), and the volume is one we know is commonly hidden by macOS TCC
         // (e.g. iCloud Drive without Full Disk Access), surface a friendly hint instead
         // of a blank pane. Real "I have zero files at the volume root" is rare enough
         // that this hint is acceptable noise, and the FE shows a "Try again" button.
@@ -330,6 +336,7 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
         self.wire.emit_complete(ListingCompleteEvent {
             listing_id: listing_id.to_string(),
             total_count: end.total_count,
+            hidden_count: end.hidden_count,
             volume_root: end.volume_root.to_string_lossy().to_string(),
             stored_path: end.stored_path.map(|path| path.to_string_lossy().into_owned()),
             effective_sort_by: end.effective_sort_by,
@@ -346,11 +353,15 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
         // so the pane doesn't show a generic listing error. A valid archive
         // with a missing inner path stays `NotFound` (not an integrity fault),
         // and the archive case skips provider enrichment (no cloud suggestion).
-        let listing_error = if let VolumeError::NeedsPassword { wrong_attempt } = e {
-            // A HEADER-encrypted archive needs its password to even list; the
-            // FE renders a password prompt, not an error pane. Skip provider
-            // enrichment (no cloud suggestion on a password prompt).
-            archive_needs_password_listing_error(wrong_attempt)
+        let listing_error = if let VolumeError::NeedsPassword {
+            container,
+            wrong_attempt,
+        } = e
+        {
+            // A HEADER-encrypted archive or a locked repo needs its password to
+            // even list; the FE renders a password prompt, not an error pane.
+            // Skip provider enrichment (no cloud suggestion on a password prompt).
+            archive_needs_password_listing_error(container, wrong_attempt)
         } else if matches!(e, VolumeError::NotSupported | VolumeError::IoError { .. })
             && cmdr_archive::path_targets_archive_file(path)
         {
@@ -377,6 +388,7 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
         // answers "why did this listing fail" without reading code.
         log::debug!(
             "listing {listing_id} on volume {volume_id} ended in error: {:?} ({:?}){}",
+            // allowed-log-private: a `ListingErrorReason`, a closed enum of our own
             listing_error.reason,
             listing_error.category,
             e.errno_field(),
@@ -391,6 +403,7 @@ struct Completed<'a> {
     /// The directory as listed: the stored spelling when there was one.
     listed_path: &'a Path,
     total_count: usize,
+    hidden_count: usize,
     volume_root: &'a Path,
     stored_path: Option<PathBuf>,
     empty_at_volume_root: bool,
@@ -421,6 +434,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
                 volume_id,
                 path,
                 total_count,
+                hidden_count,
                 volume_root,
                 stored_path,
                 empty_at_volume_root,
@@ -433,6 +447,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
                         volume_id: &volume_id,
                         listed_path: &listed_path,
                         total_count,
+                        hidden_count,
                         volume_root: &volume_root,
                         stored_path,
                         empty_at_volume_root,

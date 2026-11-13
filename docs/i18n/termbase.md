@@ -89,7 +89,11 @@ fork table `apps/desktop/scripts/i18n-en-overlays.test.ts` mirrors.
 - `notMatch` (optional): patterns in the same syntax as `match`. A key whose English hits one doesn't count for this
   concept, in the brief and the drift check alike. This is where an ENGLISH-sense exclusion goes ("come back" isn't the
   Back button, "apps like TextEdit" isn't the Like action), written once for every locale. A locale's `exceptions` are
-  only for deviations specific to that language.
+  only for deviations specific to that language. A form with a capital letter (never a `=` one) matches case for case:
+  `Windows` keeps the OS name out of `window`, which still reads "close all windows". When no phrase tells the senses
+  apart (the bare label `Archive` names the zip noun in one key and archiving a chat in another), an entry can be
+  `{ "key": "<message key>", "why": "…" }` instead of a form: it excludes that one key, which must exist in the English
+  catalog. An `exceptions` entry for that key then turns stale, so drop it.
 - `sense` (required): one sentence, what this concept means in Cmdr. Split one English word into several concepts when
   it has several senses (`browse-file-picker` vs `browse-archive`), give each a `match` as specific as possible (they
   may overlap; the brief shows both), and link them with `distinct`.
@@ -139,6 +143,13 @@ fork table `apps/desktop/scripts/i18n-en-overlays.test.ts` mirrors.
   or a list of them. Each is the exact heading or a prefix only one heading starts with (`"Operation queue"` for
   `Operation queue: de hernoeming (…, 2026-08-08)`), so a heading can gain a date or a cited key without breaking the
   pointer. A prefix that fits several headings is an error: lengthen it.
+- `windows` / `other` (optional): per-OS forms, `{ chosen, accept?, proseAccept?, avoid?, note? }` (same field rules as
+  the ruling's own), for a concept a Windows or Linux UI names differently from macOS (Portuguese Windows says "Excluir"
+  where a macOS ruling may list it under `avoid`). The drift check judges a platform block's `windows` branch against
+  `windows` and its `other` branch (Linux, plus Windows where the block has no `windows` branch) against `other`, each
+  REPLACING the base forms for that branch; a branch whose OS has no forms, a `macos` branch, and a plain value all meet
+  the base ruling. `exceptions` and `decision` stay ruling-wide. The brief prints them beside the base form. Add them
+  only once a translated branch needs them; no locale carries any yet.
 - A concept this locale deliberately keeps English still gets an entry, with `chosen` = the English form.
 - A locale may omit concepts it has no ruling for; the brief then says "no ruling" for it.
 
@@ -216,7 +227,7 @@ A `###` section whose `##` parent also matches is left out, since the parent's b
 
 ## Tooling
 
-### `pnpm i18n:brief` (`apps/desktop/scripts/i18n-brief.ts`, assembly in `i18n-brief-lib.ts`, key selection in `i18n-brief-select.ts`, memory in `i18n-brief-memory.ts`)
+### `pnpm i18n:brief` (`apps/desktop/scripts/i18n-brief.ts`, assembly in `i18n-brief-lib.ts`, key selection in `i18n-brief-select.ts`, memory in `i18n-brief-memory.ts`, the per-OS key note in `i18n-brief-per-os.ts`, the word diff and current-value lines in `i18n-brief-changes.ts`, the run-directory and frozen-macOS notes in `i18n-brief-run.ts`)
 
 - `--lang nl` | `--lang nl,de` | `--lang all` (every full translation; overlays are refused).
 - Key selectors, which narrow each other when combined: `--keys a.b.c,servers.sheet.*` (exact keys or `*` globs; a
@@ -228,9 +239,14 @@ A `###` section whose `##` parent also matches is left out, since the parent's b
   older English, the stale check's definition. Without it, the header names those keys so an English edit committed
   beside the batch isn't missed.
 - `--parallel`: several translators run at once. The instructions gain a block routing writes to shared files elsewhere:
-  a new concept to `<tag>/concepts-proposed.json`, a `notMatch` or a source-queue proposal to the report's Source
-  feedback. Each locale's own files can't race, so they stay as usual.
-- `--out <file>` (default stdout), `--stats` (chars and rough tokens per section, to stderr).
+  a new concept to `<tag>/concepts-proposed.json` (`pnpm i18n:apply-terms --proposed`), a `notMatch`, a source-queue
+  proposal, or process feedback to the report. Each locale's own files can't race, so they stay as usual.
+- `--out <file>` (`-` for stdout), `--stats` (chars and rough tokens per section, to stderr). Without `--out`, the brief
+  goes into each language's run directory, `_ignored/i18n-work/<tag>/<timestamp>/` in the checkout (gitignored, so
+  neither git nor the doc checks see it, and per run, so parallel translators never share a file name), beside
+  `keys.txt`, the batch. The header names the directory, the `values.json` to write there, and the batch-scoped
+  `pnpm i18n:check-locale <tag> --keys-file <dir>/keys.txt`. A key whose macOS text the frozen copy baseline holds gets
+  a note saying so, plain values included, with the `ACCEPTED_TRANSLATION_CHANGES` path for a wrong one.
 - `--exclude-target-values`: a blind run for A/B tests. Withholds the batch keys' current translations and the decision
   excerpts (a section citing a batch key discusses exactly those translations), drops a ruling's batch-key `exceptions`
   and its `decision` pointer, and redacts the batch's shipped values, whole or clause by clause (10+ chars), wherever
@@ -256,10 +272,15 @@ Sections, each selected by the batch:
    value, and "No concept yet": the key's content words no concept's `match` covers, leaving out generic English, brand
    words, and words fewer than three English keys use (a concept recurs). That line is how a missing concept ("offline")
    shows up as work instead of passing for settled. A search keyword list gets a one-line note instead (§ Search keyword
-   lists below).
+   lists below). A per-OS value gets a note naming which OS reads each of its branches, that OS's pile folders, and
+   which branch macOS reads (its translation stays). A per-OS batch says each repeated thing once
+   (`i18n-brief-changes.ts` and the two note modules): the per-OS and frozen-macOS notes are full on the first key that
+   carries each and one line after, an English that only became a block says which branch is the old text where the diff
+   would repeat the value, and a half-done value shows only its translated branches. Why: every model turn re-reads the
+   brief, and an 88-key per-OS batch went from about 108k to 81k tokens (2026-11-13).
    - Regional overlays, when a target language has one (`es-419` for `es`): the batch keys it already forks (values
      withheld in a blind run), that a value using a form it replaces needs a fork, and the
-     `sync-locale-keys.ts <overlay> --restamp <key>` that stamps a fork with the hash of the base value it overrides.
+     `pnpm i18n:apply --lang <overlay>` call that writes a fork stamped with the hash of the base value it overrides.
 6. Terms in play: every concept whose `match` hits (and `notMatch` doesn't) a batch key's English. The sense, note, and
    hit keys print once; then one line per language with chosen / accept / prose only / forms / avoid / note /
    confidence, the `exceptions` for batch keys, and the `decision` heading, or "no ruling". Then up to eight `distinct`
@@ -277,6 +298,71 @@ Sections, each selected by the batch:
 
 Deterministic (no time, RNG, or model; the change diff reads committed history only): about 4 s for a 36-key batch, plus
 about 2 s when most of the batch is stale (measured on sv, 2026-09-25).
+
+### `pnpm i18n:apply` (`apps/desktop/scripts/i18n-apply.ts`, logic in `i18n-apply-lib.ts`)
+
+The translator's one write path into a catalog. `--lang <tag> --values <file.json>`, one locale per call.
+
+- `"key": { "keep": true }` stamps the translation already there against the new source, unchanged: the explicit,
+  per-key "still fits" (refused while a branch is still English, or for a key an overlay doesn't fork).
+- Every value it prints (a refusal, the brief's keys and current values) is JSON with invisible characters escaped
+  (`visibleJson`: a no-break space reads `\u00a0`), so two values that differ only there look different and paste back
+  exactly.
+- `--values` defaults to `values.json` in the language's newest run directory, and the expected keys to the `keys.txt`
+  beside the values file.
+- The values file maps key → a string (the whole value), `{ "macos"?, "windows"?, "other"? }` (a per-OS value given
+  branch by branch: a branch left out keeps what that OS reads in the catalog now), or `null` (an overlay drops its
+  fork). `"@<key>": { "sameAsSourceJustification": "…" }` records a justification, ARB-style as in the catalogs.
+- The whole batch is planned first, and one refused value writes nothing. Refused: a key English lacks; a key a full
+  translation's catalog lacks (it names the `sync-locale-keys.ts` call); placeholder/tag parity, ICU validity and
+  raw-family apostrophes, the per-OS block shape, and plural coverage, each by the ERROR-class check's own function; a
+  `macos` text the frozen baseline holds (`frozenMacosIssue`), unless the values file gives the key
+  `"@<key>": { "macosChangeReason": "…" }`, which records an accepted change in the catalog's own
+  `src/lib/intl/__fixtures__/macos-copy-accepted/<tag>.json` (an overlay keeps its own; a value back at the frozen text
+  drops its entry); for an overlay, a fork identical to what it overrides, or one carrying a justification.
+- Stamping: `@key.sourceHash` becomes the hash of the source (`en`, or an overlay's layered base); a value or hash that
+  moves drops `reviewed` and `sameAsSourceJustification`, as `--restamp` does. A per-OS value with a branch still
+  byte-identical to English is written but keeps its old stamp, so it stays on the stale list, unless the file justifies
+  it.
+- Files are written in the canonical `JSON.stringify` shape `sync-locale-keys.ts` writes, through a temp file and a
+  rename; a file in any other shape is refused. A new overlay fork lands in English order.
+- `--expect-keys <file>` (one key per line, `#` comments) and `--changed-since <ref>` list the expected keys the batch
+  didn't cover; `--dry-run` writes nothing. Exit 1 on a refusal, 2 on a usage error.
+
+### `pnpm i18n:apply-terms` (`apps/desktop/scripts/i18n-apply-terms.ts`, logic in `i18n-apply-terms-lib.ts`)
+
+Patches one termbase file: `--lang <tag>` (its `terms.json`), `--concepts` (`concepts.json`), or
+`--lang <tag> --proposed` (its `concepts-proposed.json`), each with `--patch <file.json>`.
+
+- The patch maps concept ID → the fields to change, or `null` to delete the entry. A field's value replaces the stored
+  one and `null` deletes it; `exceptions` merges key by key (`null` drops one); a list field may be
+  `{ "add": […], "remove": […] }` (an `avoid` entry is removed by its `form`). A new ID goes last; nothing is re-sorted.
+- The result is checked with this check's own validators, and the patch is refused only for problems it adds.
+- A `--concepts` edit that turns locale `exceptions` stale (a new `notMatch` usually does) lists them and refuses;
+  `--drop-stale-exceptions` drops them across the locales in the same write.
+- Written through `JSON.stringify` then oxfmt, which reproduces an oxfmt-formatted file byte for byte. `--dry-run`.
+
+### `pnpm i18n:term` (`apps/desktop/scripts/i18n-term.ts`)
+
+- `pnpm i18n:term <word|concept-id> [--lang <tag>[,…]]`: every concept the word names (its ID, a `match` form, or its
+  headword), each with its sense, note, `match` and `notMatch`, every `distinct` neighbor's sense, and one ruling line
+  per language (the brief's own renderer, `rulingParts`). Default: every locale with a `terms.json`.
+- `--key <key>`: the concepts a key's English hits, and those a `notMatch` keeps out.
+
+### `pnpm i18n:pile` (`apps/desktop/scripts/i18n-pile.ts`, logic in `i18n-pile-lib.ts`)
+
+The reference pile, from any worktree: the main clone comes from git's common dir, and a tag's folders from
+`pileFolders` in `i18n-repo-lib.ts` (`pt` → `pt-BR/`, `zh-Hant` → `zh-Hant/` + `zh-TW/`).
+
+- `--lang <tag> --term "<English>"` (repeatable): macOS strings joined by key against `en/macOS/` (a value still English
+  in the target is skipped), every Microsoft TBX sense with its definition and region, and the gettext catalogs
+  (Nautilus, Thunar, Dolphin, Double Commander, git) by `msgid`, mnemonics ignored. Exact matches (`=`) before ones that
+  contain the words (`~`), grouped by source in authority order.
+- `--target "<word>"`: the reverse, by the translation, which also reads Total Commander (no English side).
+- `--key <key>` (repeatable): `--term` for each branch of the key's English short enough to be a label, and each concept
+  it hits. Every flag repeats, so one call takes a whole batch's lookups: a worktree guard refuses a shell loop.
+- `--source macos,microsoft,linux,orthodox,git`, `--limit <n>` (per source, default 6). Not covered: the live macOS
+  bundles and the style-guide PDFs (`reference-pile/how-to-mine.md`).
 
 ### `pnpm i18n:check-termbase` (`apps/desktop/scripts/i18n-check-termbase.ts`, Go check `desktop-i18n-termbase`)
 
@@ -300,6 +386,10 @@ about 2 s when most of the batch is stale (measured on sv, 2026-09-25).
   (`decisionsBytes`), and a file past its number warns. Local runs ratchet it down to the current size, record a
   locale's first `decisions.md` at its size, and drop one that's gone. Bump the number by hand when new decisions need
   room; distilling (editing an entry in place, deleting what's superseded) lowers it for good.
+- A platform block (`{platform, select, …}`) is judged branch by branch against the English same branch, with that OS's
+  forms (`windows` / `other` above). A branch still byte-identical to its English is pending translation (the stale
+  check's worklist), so it's skipped (`judgedBranchPairs` in `apps/desktop/scripts/i18n-catalog-lib.ts`); a finding
+  names its branch.
 - A locale without `terms.json` is skipped silently.
 - `--list` prints every drifting key even under the baseline: the cleanup view.
 
@@ -336,6 +426,10 @@ still apply.
   design as termbase drift. A locale not listed is strict; `node scripts/i18n-check-mechanics.ts --adopt <tag>` records
   a newly declared locale at its current count, once (it refuses a locale that already has a number), so a locale can
   declare its rules first and clean up after.
+- A platform block is scanned branch by branch (read whole, a raw block's brace-free body would read as a `{token}`). A
+  translating locale's branch still byte-identical to `en`'s same branch is pending translation and skipped, since it's
+  English typography by design; `en` and the English overlays scan every branch (`pendingTranslationOf` in
+  `apps/desktop/scripts/i18n-catalog-lib.ts`).
 - A locale without `mechanics.json` is skipped (not declared yet); an overlay without one inherits its base language's.
 - `--list` prints every finding even under the baseline.
 
@@ -347,10 +441,15 @@ doc-citation check".
 
 ## Writing back during translation
 
+Every write below goes through `pnpm i18n:apply-terms` (§ Tooling), never a hand edit or a script.
+
 - New concept: add it to `concepts.json`. When several agents work in parallel (a fan-out across locales), each adds its
   new concepts to `<tag>/concepts-proposed.json` instead (same schema), and one agent merges them into `concepts.json`
   afterwards, so they don't collide on the shared file.
 - New or changed ruling: edit the entry in place in `terms.json`; a replaced form moves to `avoid` with its reason.
+  Seeding or changing one, read the locale's rulings for the concept's `distinct` siblings too (`select`, `deselect`,
+  `invert-selection`) and make them share one root word, fixing the outlier in the same pass: uk's first pass ruled the
+  three apart.
 - A key whose English uses the concept but whose translation rightly doesn't use the ruling: add it to that term's
   `exceptions` with the reason.
 - An everyday synonym that reads better in running prose (never in a name): the ruling's `proseAccept`.

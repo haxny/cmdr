@@ -5,7 +5,7 @@
  * **Paddle rows are a fulfillment record.** Minting codes must happen exactly once per transaction;
  * emailing them is fine to repeat. This module keeps those two apart: a row is claimed atomically
  * before any side effect, the minted codes are stored before the email goes out, and the row is
- * marked delivered only after Resend accepts it. A redelivery therefore re-sends the SAME codes
+ * marked delivered only after SMTP2Go accepts it. A redelivery therefore re-sends the SAME codes
  * instead of minting a second set. Rows never expire: "this purchase was fulfilled" has no useful
  * end date. A full refund or a chargeback sets `revoked_at` (`refunds.ts`), the one fact about a
  * purchase `/validate` reads from here rather than from Paddle.
@@ -147,12 +147,62 @@ export async function recordIssuedCodes(
     .run()
 }
 
-/** Mark the purchase fulfilled. Only reached once Resend has accepted the license email. */
+/** Mark the purchase fulfilled. Only reached once SMTP2Go has accepted the license email. */
 export async function markIssuanceDelivered(db: D1Database, transactionId: string, now: Date): Promise<void> {
   await db
     .prepare(`UPDATE license_issuance SET emailed_at = ? WHERE transaction_id = ?`)
     .bind(now.toISOString(), transactionId)
     .run()
+}
+
+/**
+ * Claim the right to send a Paddle row's sale notice (`sale-notices.ts`). Conditional on
+ * `sale_notified_at IS NULL`, so of every redelivery and backfill run, exactly one wins.
+ * `not_in_ledger` covers a missing row and a manual one: only a purchase gets a notice.
+ */
+export async function claimSaleNotice(
+  db: D1Database,
+  transactionId: string,
+  now: Date,
+): Promise<'claimed' | 'already_notified' | 'not_in_ledger'> {
+  const claimed = await db
+    .prepare(
+      `UPDATE license_issuance SET sale_notified_at = ?
+       WHERE transaction_id = ? AND source = 'paddle' AND sale_notified_at IS NULL
+       RETURNING transaction_id`,
+    )
+    .bind(now.toISOString(), transactionId)
+    .first()
+  if (claimed !== null) return 'claimed'
+  const existing = await db
+    .prepare(`SELECT 1 AS found FROM license_issuance WHERE transaction_id = ? AND source = 'paddle'`)
+    .bind(transactionId)
+    .first()
+  return existing === null ? 'not_in_ledger' : 'already_notified'
+}
+
+/** Give a claimed sale notice back after its send failed, so the backfill route can retry it. */
+export async function releaseSaleNotice(db: D1Database, transactionId: string, claimedAt: Date): Promise<void> {
+  await db
+    .prepare(`UPDATE license_issuance SET sale_notified_at = NULL WHERE transaction_id = ? AND sale_notified_at = ?`)
+    .bind(transactionId, claimedAt.toISOString())
+    .run()
+}
+
+/**
+ * The running count: how many purchases the ledger holds up to and including this one, by claim
+ * time. Counts refunded sales too (they happened), so the number never moves backwards.
+ */
+export async function countSalesThrough(db: D1Database, transactionId: string): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS sales FROM license_issuance
+       WHERE source = 'paddle'
+         AND claimed_at <= (SELECT claimed_at FROM license_issuance WHERE transaction_id = ?)`,
+    )
+    .bind(transactionId)
+    .first<{ sales: number }>()
+  return row?.sales ?? 0
 }
 
 /**

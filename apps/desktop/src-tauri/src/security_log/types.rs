@@ -3,13 +3,15 @@
 //! renaming a Rust variant is free.
 //!
 //! ❌ No free-text field, and no `String` built from an error's `Display`. The only strings are
-//! versions, volume ids, and managed-policy key names, so a secret can't slip in by accident;
+//! versions, volume and host ids, and managed-policy key names, so a secret can't slip in by accident;
 //! `tests::no_variant_grows_a_field_unnoticed` pins each variant's field list.
 
 use serde::{Deserialize, Serialize};
 
-/// The format version written as `v` on every line.
-pub const FORMAT_VERSION: u32 = 1;
+/// The format version written as `v` on every line. 2: the SMB signature events carry `scope`
+/// (`{"volume": …}` or `{"host": …}`) where 1 carried `volume_id` (#1000). 3: they also carry
+/// `source`, which path refused the reply (#1007).
+pub const FORMAT_VERSION: u32 = 3;
 
 /// One security-relevant thing that happened. The one enum both the log and any other consumer
 /// (see `subscribe` in `mod.rs`) match on.
@@ -25,6 +27,11 @@ pub enum SecurityEvent {
     },
     McpServerTurnedOff {
         by: Initiator,
+    },
+    /// An outside client read file contents through Cmdr, under direct mode (a dev or test build
+    /// only), with `tool`. Never the path.
+    McpContentRead {
+        tool: ContentTool,
     },
     /// The first MCP request turned away for `reason` since the last quiet spell.
     McpRejectionsStarted {
@@ -57,13 +64,25 @@ pub enum SecurityEvent {
         version: String,
         check: SignatureCheck,
     },
-    /// The first SMB reply refused for a bad or missing signature on `volume_id` since its last
-    /// quiet spell.
+    /// The first SMB reply refused for a bad or missing signature on `scope`, through `source`,
+    /// since its last quiet spell.
     SmbSignatureRejectionsStarted {
-        volume_id: String,
+        scope: SmbScope,
+        source: SmbSignatureSource,
     },
     SmbSignatureRejectionsEnded {
-        volume_id: String,
+        scope: SmbScope,
+        source: SmbSignatureSource,
+        count: u64,
+    },
+    /// The first SMB connection closed since its last quiet spell because the server didn't
+    /// confirm the security settings it agreed on (a misbehaving server, or someone tampering
+    /// with the connection), on `scope`.
+    SmbNegotiationRejectionsStarted {
+        scope: SmbScope,
+    },
+    SmbNegotiationRejectionsEnded {
+        scope: SmbScope,
         count: u64,
     },
     RecordingTurnedOn {
@@ -78,6 +97,72 @@ pub enum SecurityEvent {
     StateFileRecovered {
         file: StateFile,
     },
+    /// The first read of protected contents `tool` refused for `reason` since the last quiet
+    /// spell. Never the path: a refused path is often exactly what shouldn't be written down.
+    ContentRefusalsStarted {
+        tool: ContentTool,
+        reason: ProtectedContent,
+    },
+    ContentRefusalsEnded {
+        tool: ContentTool,
+        reason: ProtectedContent,
+        count: u64,
+    },
+}
+
+/// Which SMB connection a refusal was on: a share's volume (a direct connection or a reconnect), or
+/// a server before any share is open (a share listing), by the id Cmdr knows it under.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SmbScope {
+    /// A share's volume id.
+    Volume(String),
+    /// A server's host id, the one its share listing is cached under.
+    Host(String),
+}
+
+/// Which path met a reply refused for its signature. It decides what the person can do about it:
+/// a session can reconnect, a direct connection that never got in leaves the share on the kernel
+/// mount with no Cmdr session to reconnect, and a listing has no share open at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SmbSignatureSource {
+    /// A share's established session (a transfer, a listing inside it, or a reconnect's), on
+    /// [`SmbScope::Volume`].
+    Session,
+    /// Cmdr's direct connection to a share mounted by macOS, refused while signing in, on
+    /// [`SmbScope::Volume`]. The share stays on the kernel mount.
+    DirectConnection,
+    /// A server's share listing, on [`SmbScope::Host`].
+    ShareListing,
+}
+
+/// An AI tool that reads file contents or image-derived text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContentTool {
+    InspectFile,
+    ImageFacts,
+    SearchPhotos,
+    MultiRename,
+    /// `cmdr://logs`, the one resource that reads a file's text.
+    CmdrLogs,
+}
+
+/// Why an AI tool wasn't given a file's contents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProtectedContent {
+    /// SSH, GPG, cloud, and tool credentials, and the OS keychains.
+    Credentials,
+    /// A browser's profile.
+    BrowserData,
+    /// Mail, Messages, or Notes.
+    MessageStore,
+    /// Cmdr's own data dir.
+    CmdrData,
+    /// The file's text holds a private key.
+    PrivateKey,
 }
 
 /// Who started or stopped something.
@@ -206,7 +291,7 @@ pub enum StateFile {
     Credentials,
 }
 
-/// One line of the file: `{"v":1,"at":"<UTC ISO 8601>","event":{"kind":…}}`.
+/// One line of the file: `{"v":3,"at":"<UTC ISO 8601>","event":{"kind":…}}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogLine {
     pub v: u32,
@@ -235,16 +320,21 @@ mod tests {
         match event {
             SecurityEvent::CloudAiConsentGiven | SecurityEvent::CloudAiConsentWithdrawn => &[],
             SecurityEvent::McpServerTurnedOn { .. } | SecurityEvent::McpServerTurnedOff { .. } => &["by"],
+            SecurityEvent::McpContentRead { .. } => &["tool"],
             SecurityEvent::McpRejectionsStarted { .. } => &["reason"],
             SecurityEvent::McpRejectionsEnded { .. } => &["reason", "count"],
             SecurityEvent::ManagedPolicyApplied { .. } => &["trigger", "keys_before", "keys_after"],
             SecurityEvent::UpdateInstalled { .. } => &["from_version", "to_version"],
             SecurityEvent::UpdateRefusedByPolicy { .. } => &["version", "reason"],
             SecurityEvent::UpdateSignatureInvalid { .. } => &["version", "check"],
-            SecurityEvent::SmbSignatureRejectionsStarted { .. } => &["volume_id"],
-            SecurityEvent::SmbSignatureRejectionsEnded { .. } => &["volume_id", "count"],
+            SecurityEvent::SmbSignatureRejectionsStarted { .. } => &["scope", "source"],
+            SecurityEvent::SmbSignatureRejectionsEnded { .. } => &["scope", "source", "count"],
+            SecurityEvent::SmbNegotiationRejectionsStarted { .. } => &["scope"],
+            SecurityEvent::SmbNegotiationRejectionsEnded { .. } => &["scope", "count"],
             SecurityEvent::RecordingTurnedOn { .. } | SecurityEvent::RecordingTurnedOff { .. } => &["by"],
             SecurityEvent::StateFileRecovered { .. } => &["file"],
+            SecurityEvent::ContentRefusalsStarted { .. } => &["tool", "reason"],
+            SecurityEvent::ContentRefusalsEnded { .. } => &["tool", "reason", "count"],
         }
     }
 
@@ -312,16 +402,59 @@ mod tests {
             ),
             (
                 SecurityEvent::SmbSignatureRejectionsStarted {
-                    volume_id: "smb-nas".into(),
+                    scope: SmbScope::Volume("smb-nas".into()),
+                    source: SmbSignatureSource::Session,
                 },
-                r#"{"kind":"smb_signature_rejections_started","volume_id":"smb-nas"}"#,
+                r#"{"kind":"smb_signature_rejections_started","scope":{"volume":"smb-nas"},"source":"session"}"#,
+            ),
+            (
+                SecurityEvent::SmbSignatureRejectionsStarted {
+                    scope: SmbScope::Volume("smb-nas".into()),
+                    source: SmbSignatureSource::DirectConnection,
+                },
+                r#"{"kind":"smb_signature_rejections_started","scope":{"volume":"smb-nas"},"source":"direct_connection"}"#,
             ),
             (
                 SecurityEvent::SmbSignatureRejectionsEnded {
-                    volume_id: "smb-nas".into(),
+                    scope: SmbScope::Host("testnas".into()),
+                    source: SmbSignatureSource::ShareListing,
                     count: 3,
                 },
-                r#"{"kind":"smb_signature_rejections_ended","volume_id":"smb-nas","count":3}"#,
+                r#"{"kind":"smb_signature_rejections_ended","scope":{"host":"testnas"},"source":"share_listing","count":3}"#,
+            ),
+            (
+                SecurityEvent::SmbNegotiationRejectionsStarted {
+                    scope: SmbScope::Volume("smb-nas".into()),
+                },
+                r#"{"kind":"smb_negotiation_rejections_started","scope":{"volume":"smb-nas"}}"#,
+            ),
+            (
+                SecurityEvent::SmbNegotiationRejectionsEnded {
+                    scope: SmbScope::Host("testnas".into()),
+                    count: 2,
+                },
+                r#"{"kind":"smb_negotiation_rejections_ended","scope":{"host":"testnas"},"count":2}"#,
+            ),
+            (
+                SecurityEvent::McpContentRead {
+                    tool: ContentTool::ImageFacts,
+                },
+                r#"{"kind":"mcp_content_read","tool":"image_facts"}"#,
+            ),
+            (
+                SecurityEvent::ContentRefusalsStarted {
+                    tool: ContentTool::InspectFile,
+                    reason: ProtectedContent::PrivateKey,
+                },
+                r#"{"kind":"content_refusals_started","tool":"inspect_file","reason":"private_key"}"#,
+            ),
+            (
+                SecurityEvent::ContentRefusalsEnded {
+                    tool: ContentTool::MultiRename,
+                    reason: ProtectedContent::CmdrData,
+                    count: 4,
+                },
+                r#"{"kind":"content_refusals_ended","tool":"multi_rename","reason":"cmdr_data","count":4}"#,
             ),
             (
                 SecurityEvent::RecordingTurnedOn {
@@ -370,7 +503,7 @@ mod tests {
     fn a_line_carries_the_format_version_and_a_utc_timestamp() {
         let line = LogLine::now(SecurityEvent::CloudAiConsentGiven);
         let json = serde_json::to_string(&line).expect("serializes");
-        assert!(json.starts_with(r#"{"v":1,"at":""#), "{json}");
+        assert!(json.starts_with(r#"{"v":3,"at":""#), "{json}");
         assert!(
             json.ends_with(r#"","event":{"kind":"cloud_ai_consent_given"}}"#),
             "{json}"

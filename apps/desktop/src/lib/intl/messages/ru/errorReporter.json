@@ -146,7 +146,7 @@
   },
   "errorReporter.sentToast.message": "Отчет об ошибке отправлен. Идентификатор обращения:",
   "@errorReporter.sentToast.message": {
-    "sourceHash": "75be6ba"
+    "sourceHash": "d1e9bfc"
   },
   "errorReporter.sentToast.dismiss": "Закрыть",
   "@errorReporter.sentToast.dismiss": {
@@ -162,7 +162,7 @@
   },
   "errorReporter.amendedToast.message": "Примечание добавлено к отчету. Идентификатор обращения:",
   "@errorReporter.amendedToast.message": {
-    "sourceHash": "5471d7f"
+    "sourceHash": "fc7535b"
   },
   "errorReporter.bundleSavedToast.message": "Пакет сохранен на диск",
   "@errorReporter.bundleSavedToast.message": {
@@ -172,9 +172,9 @@
   "@errorReporter.bundleSavedToast.dismiss": {
     "sourceHash": "48845bf"
   },
-  "errorReporter.bundleSavedToast.reveal": "Показать в Finder",
+  "errorReporter.bundleSavedToast.reveal": "{platform, select, macos {Показать в Finder} windows {Показать в Проводнике} other {Показать в файловом менеджере}}",
   "@errorReporter.bundleSavedToast.reveal": {
-    "sourceHash": "cc84938"
+    "sourceHash": "4d7fe91"
   },
   "errorReporter.autoSentToast.title": "Отчет об ошибке отправлен",
   "@errorReporter.autoSentToast.title": {

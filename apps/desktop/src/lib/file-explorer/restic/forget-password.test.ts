@@ -3,7 +3,8 @@
  * where it leaves the panes, and what it says.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#lib/tauri-commands/index.js')>()
@@ -17,12 +18,12 @@ import type { NavigateIntent } from '../pane/navigate'
 import { forgetResticPassword, type ForgetPasswordExplorer } from './forget-password'
 
 const NAS = 'smb-nas'
-const REPO = '/Volumes/naspi/backups/m3-macbook-restic'
+const REPO = '/Volumes/testshare/backups/test-restic-repo'
 const VIEW = `${REPO}/Browse snapshots`
 
 function explorerAt(
   left: string,
-  right = '/Users/david',
+  right = '/Users/test_user_3',
   underCursor: string | null = null,
 ): ForgetPasswordExplorer & { navigated: NavigateIntent[] } {
   const navigated: NavigateIntent[] = []
@@ -74,11 +75,11 @@ describe('forgetResticPassword', () => {
       },
     ])
     expect(lastToast().level).toBe('success')
-    expect(lastToast().message).toContain('m3-macbook-restic')
+    expect(lastToast().message).toContain('test-restic-repo')
   })
 
   it('forgets the repo whose Browse snapshots row is under the cursor, and leaves the pane where it is', async () => {
-    const explorer = explorerAt(REPO, '/Users/david', VIEW)
+    const explorer = explorerAt(REPO, '/Users/test_user_3', VIEW)
 
     await forgetResticPassword(explorer)
 
@@ -88,7 +89,7 @@ describe('forgetResticPassword', () => {
   })
 
   it('says so when it isn’t near a backup, and calls nothing', async () => {
-    const explorer = explorerAt('/Users/david', '/tmp', '/Users/david/notes.txt')
+    const explorer = explorerAt('/Users/test_user_3', '/tmp', '/Users/test_user_3/notes.txt')
 
     await forgetResticPassword(explorer)
 
@@ -97,16 +98,25 @@ describe('forgetResticPassword', () => {
     expect(lastToast().level).toBe('info')
   })
 
-  it('warns when the Keychain kept its copy, though the backup is locked for now', async () => {
-    vi.mocked(forgetSavedContainerPassword).mockResolvedValueOnce('storeKeptIt')
-    const explorer = explorerAt(`${VIEW}/latest`)
+  it.each([
+    ['macos', 'Keychain Access'],
+    ['windows', 'Credential Manager'],
+    ['linux', 'your keyring app'],
+  ] as const)(
+    'warns when the store kept its copy, though the backup is locked for now (%s)',
+    async (platform, store) => {
+      onTestFinished(withPlatform(platform))
+      vi.mocked(forgetSavedContainerPassword).mockResolvedValueOnce('storeKeptIt')
+      const explorer = explorerAt(`${VIEW}/latest`)
 
-    await forgetResticPassword(explorer)
+      await forgetResticPassword(explorer)
 
-    expect(explorer.navigated).toHaveLength(1)
-    expect(lastToast().level).toBe('warn')
-    expect(lastToast().message).toContain('Keychain')
-  })
+      expect(explorer.navigated).toHaveLength(1)
+      expect(lastToast().level).toBe('warn')
+      // It names where to go to remove the password for good.
+      expect(lastToast().message).toContain(store)
+    },
+  )
 
   it('leaves the panes alone and says the password stays when the backup couldn’t be reached', async () => {
     vi.mocked(forgetSavedContainerPassword).mockRejectedValueOnce(new UnlockFailure({ type: 'notLocked' }))
@@ -116,6 +126,6 @@ describe('forgetResticPassword', () => {
 
     expect(explorer.navigated).toEqual([])
     expect(lastToast().level).toBe('warn')
-    expect(lastToast().message).toContain('m3-macbook-restic')
+    expect(lastToast().message).toContain('test-restic-repo')
   })
 })

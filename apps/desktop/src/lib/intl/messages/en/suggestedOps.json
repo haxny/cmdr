@@ -9,9 +9,9 @@
     "description": "Warning note at the top of the AI suggestions dialog, above the suggested actions: the AI agent made these suggestions, and nothing happens unless the person approves one. It only shows when there is something to approve. The user can close it for good with its × (suggestedOps.approvalNoticeDismiss), and bring it back in Settings > Advanced.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.approvalNoticeDismiss": "Don’t show this again",
+  "suggestedOps.approvalNoticeDismiss": "Don’t show again",
   "@suggestedOps.approvalNoticeDismiss": {
-    "description": "Tooltip and screen-reader name of the × that closes the note at the top of the AI suggestions dialog (suggestedOps.description) for good. It can be turned back on in Settings > Advanced.",
+    "description": "Tooltip and screen-reader name of the × that closes the note at the top of the AI suggestions dialog (suggestedOps.description) for good. It can be turned back on in Settings > Advanced. Same words as the app's other “Don’t show again” controls (fileExplorer.quickLookHint.dontShowAgain).",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.sweepWhen.justNow": "Suggested just now",
@@ -76,14 +76,14 @@
     "description": "The action a suggestion takes, leading its title in the AI suggestions dialog, before the name the AI gave it (for example \"Copy Old installers\"). This one copies files to another folder. A short VERB phrase in the imperative, like a menu command; it must read as what happens when the person approves.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.action.trash": "Move to Trash",
+  "suggestedOps.action.trash": "{platform, select, windows {Delete} other {Move to Trash}}",
   "@suggestedOps.action.trash": {
-    "description": "The action a suggestion takes, leading its title in the AI suggestions dialog, before the name the AI gave it (for example \"Move to Trash Old installers\"). This one moves files to the Trash. Use the same name for the Trash as the macOS Finder does. A short VERB phrase in the imperative, like a menu command; it must read as what happens when the person approves.",
+    "description": "The action a suggestion takes, leading its title in the AI suggestions dialog, before the name the AI gave it (for example \"Move to Trash Old installers\"). This one moves files to the Trash. The windows branch says \"Delete\", the action’s name in File Explorer; the other branch names the Trash the way macOS and Linux do. A short VERB phrase in the imperative, like a menu command; it must read as what happens when the person approves. The screenshot shows the macOS wording.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.action.delete": "Delete",
+  "suggestedOps.action.delete": "{platform, select, windows {Delete permanently} other {Delete}}",
   "@suggestedOps.action.delete": {
-    "description": "The action a suggestion takes, leading its title in the AI suggestions dialog, before the name the AI gave it (for example \"Delete Old installers\"). This one deletes files permanently, skipping the Trash. A short VERB phrase in the imperative, like a menu command; it must read as what happens when the person approves.",
+    "description": "The action a suggestion takes, leading its title in the AI suggestions dialog, before the name the AI gave it (for example \"Delete Old installers\"). This one deletes files permanently, skipping the Trash. The windows branch says \"Delete permanently\", since the trash action reads \"Delete\" there. A short VERB phrase in the imperative, like a menu command; it must read as what happens when the person approves. The screenshot shows the macOS wording.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.action.rename": "Rename",
@@ -100,6 +100,15 @@
   "@suggestedOps.action.extract": {
     "description": "The action a suggestion takes, leading its title in the AI suggestions dialog, before the name the AI gave it (for example \"Extract Old installers\"). This one unpacks archives (zip files and the like) into a folder. A short VERB phrase in the imperative, like a menu command; it must read as what happens when the person approves."
   },
+  "suggestedOps.groupTitle": "<actionPart>{action}</actionPart> <titlePart>{title}</titlePart>",
+  "@suggestedOps.groupTitle": {
+    "description": "Heading of one suggestion in the AI suggestions dialog: the action (one of the suggestedOps.action.* labels, shown in an accent color) and the name the AI gave the suggestion, for example “Move Old installers”. Put the two in the order your language wants (a verb-final language may put the action last) and keep both tags around their placeholders. Add only the spacing or punctuation your language needs between them.",
+    "placeholders": {
+      "action": "the action label, already translated (for example “Move”, “Move to Trash”)",
+      "title": "the suggestion's name as the AI wrote it, in the user's language or not; never translated"
+    },
+    "screenshot": "suggested-ops-downloads-cleanup.png"
+  },
   "suggestedOps.approve.move": "Move {countText} {count, plural, one {file} other {files}}",
   "@suggestedOps.approve.move": {
     "description": "Primary button on a suggestion that moves files to another folder. Pressing it starts the move. {countText} is how many files would run (the ones the user left ticked), already formatted.",
@@ -110,14 +119,14 @@
     "description": "Primary button on a suggestion that copies files to another folder. Pressing it starts the copy. {countText} is how many files would run, already formatted.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.approve.trash": "Move {countText} {count, plural, one {file} other {files}} to Trash",
+  "suggestedOps.approve.trash": "{platform, select, windows {Delete {countText} {count, plural, one {file} other {files}}} other {Move {countText} {count, plural, one {file} other {files}} to Trash}}",
   "@suggestedOps.approve.trash": {
-    "description": "Primary button on a suggestion that moves files to the Trash. Use the same name for the Trash as the macOS Finder does in your language. {countText} is how many files would run, already formatted.",
+    "description": "Primary button on a suggestion that moves files to the Trash. The windows branch says \"Delete\", the action’s name in File Explorer; the other branch names the Trash the way macOS and Linux do. {countText} is how many files would run, already formatted. The screenshot shows the macOS wording.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.approve.delete": "Delete {countText} {count, plural, one {file} other {files}}",
+  "suggestedOps.approve.delete": "{platform, select, windows {Delete {countText} {count, plural, one {file} other {files}} permanently} other {Delete {countText} {count, plural, one {file} other {files}}}}",
   "@suggestedOps.approve.delete": {
-    "description": "Primary button on a suggestion that deletes files permanently (not to the Trash). {countText} is how many files would run, already formatted.",
+    "description": "Primary button on a suggestion that deletes files permanently (not to the Trash). The windows branch says \"permanently\", since the trash button reads \"Delete\" there. {countText} is how many files would run, already formatted. The screenshot shows the macOS wording.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.approve.rename": "Rename {countText} {count, plural, one {file} other {files}}",
@@ -169,9 +178,9 @@
     "description": "Short label before the archive file (for example a .zip) a compress suggestion would create. Followed by a drive name and a file path.",
     "screenshot": "suggested-ops-hard-cases.png"
   },
-  "suggestedOps.facts.trash": "The Trash",
+  "suggestedOps.facts.trash": "{platform, select, windows {The Recycle Bin} other {The Trash}}",
   "@suggestedOps.facts.trash": {
-    "description": "Shown after the \"To\" label (suggestedOps.facts.to) when the suggestion moves files to the Trash. Use the same name for the Trash as the macOS Finder does in your language.",
+    "description": "Shown after the \"To\" label (suggestedOps.facts.to) when the suggestion moves files to the Trash. In each branch, name that OS’s trash the way it does: the Trash on macOS and Linux, the Recycle Bin on Windows. The screenshot shows the macOS wording.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.facts.severalFolders": "Several folders",
@@ -179,14 +188,14 @@
     "description": "Shown after the \"From\" label (suggestedOps.facts.from) when the suggested files sit in different folders, so there's no one folder to name. Each file's folder then shows in the list.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.reversible.trash": "You can undo this: {count, plural, one {it goes} other {they go}} to the Trash",
+  "suggestedOps.reversible.trash": "{platform, select, windows {You can undo this: {count, plural, one {it goes} other {they go}} to the Recycle Bin} other {You can undo this: {count, plural, one {it goes} other {they go}} to the Trash}}",
   "@suggestedOps.reversible.trash": {
-    "description": "Note under a suggestion’s file list, beside its buttons on a suggestion that moves files to the Trash, saying the user can take it back and why. {count} is the number of files, only used to pick \"it\" or \"they\". Use the same name for the Trash as the macOS Finder does. \"It\" and \"they\" are the suggested files; a language that needs a noun can say \"the file\" / \"the files\". The items can be files or folders.",
+    "description": "Note under a suggestion’s file list, beside its buttons on a suggestion that moves files to the Trash, saying the user can take it back and why. {count} is the number of files, only used to pick \"it\" or \"they\". In each branch, name that OS’s trash the way it does: the Trash on macOS and Linux, the Recycle Bin on Windows. \"It\" and \"they\" are the suggested files; a language that needs a noun can say \"the file\" / \"the files\". The items can be files or folders. The screenshot shows the macOS wording.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.reversible.moveBack": "You can undo this: Cmdr can move {count, plural, one {it} other {them}} back",
   "@suggestedOps.reversible.moveBack": {
-    "description": "Note under a suggestion’s file list, beside its buttons on a suggestion that moves files, saying the user can take it back because Cmdr can move the files back where they were. {count} only picks \"it\" or \"them\". The items can be files or folders.",
+    "description": "Note under a suggestion’s file list, beside its buttons on a suggestion that moves files, saying the user can take it back because Cmdr can move the files back where they were. {count} only picks \"it\" or \"them\"; a language without grammatical number may write one wording in every branch and leave the number out. The items can be files or folders.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.reversible.renameBack": "You can undo this: Cmdr can change the {count, plural, one {name} other {names}} back",
@@ -212,14 +221,14 @@
     "description": "Warning note under a suggestion’s file list, beside its buttons on a suggestion that deletes files permanently, skipping the Trash. Disclosure only: the user can still approve it.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.noTrash": "This drive has no Trash",
+  "suggestedOps.noTrash": "{platform, select, windows {This drive has no Recycle Bin} other {This drive has no Trash}}",
   "@suggestedOps.noTrash": {
-    "description": "Pill beside the title of a suggestion to move files to the Trash when the files are on a drive or server that keeps no Trash. The suggestion then deletes the files permanently instead, and its title and button say \"Delete\". Use the same name for the Trash as the macOS Finder does. The tooltip is suggestedOps.noTrashTooltip.",
+    "description": "Pill beside the title of a suggestion to move files to the Trash when the files are on a drive or server that keeps no Trash. The suggestion then deletes the files permanently instead, and its title and button say \"Delete\" (\"Delete permanently\" on Windows). In each branch, name that OS’s trash the way it does: the Trash on macOS and Linux, the Recycle Bin on Windows. The tooltip is suggestedOps.noTrashTooltip. The screenshot shows the macOS wording.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
-  "suggestedOps.noTrashTooltip": "The drive these files are on keeps no Trash, so approving this deletes them for good.",
+  "suggestedOps.noTrashTooltip": "{platform, select, windows {The drive these files are on keeps no Recycle Bin, so approving this deletes them for good.} other {The drive these files are on keeps no Trash, so approving this deletes them for good.}}",
   "@suggestedOps.noTrashTooltip": {
-    "description": "Tooltip on the suggestedOps.noTrash pill. Use the same name for the Trash as the macOS Finder does.",
+    "description": "Tooltip on the suggestedOps.noTrash pill. In each branch, name that OS’s trash the way it does: the Trash on macOS and Linux, the Recycle Bin on Windows. The screenshot shows the macOS wording.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.irreversible.overwrite": "This can’t be undone: it replaces an existing archive",
@@ -316,8 +325,16 @@
   },
   "suggestedOps.columnModified": "Last modified",
   "@suggestedOps.columnModified": {
-    "description": "Column heading for when each file was last changed, as Cmdr finds it on disk now.",
+    "description": "Column heading for when each file was last changed, as Cmdr finds it on disk now. A column heading, so keep it short; a shorter form (“Modified”) is fine.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
+  },
+  "suggestedOps.factUnknownSize": "Unknown",
+  "@suggestedOps.factUnknownSize": {
+    "description": "Shown in a file's Size column when Cmdr has no size at all: it couldn't check the file now and recorded nothing when the AI made the suggestion. Never a zero, which would read as an empty file. Agrees with “size” where your language must; its twin suggestedOps.factUnknownDate stands for a date."
+  },
+  "suggestedOps.factUnknownDate": "Unknown",
+  "@suggestedOps.factUnknownDate": {
+    "description": "Shown in a file's Last modified column when Cmdr has no date at all: it couldn't check the file now and recorded nothing when the AI made the suggestion. Agrees with “date” where your language must; its twin suggestedOps.factUnknownSize stands for a size."
   },
   "suggestedOps.factChanged": "Changed since the suggestion",
   "@suggestedOps.factChanged": {
@@ -351,10 +368,6 @@
   "suggestedOps.sourceGone": "The drive these files were on isn’t here any more, so their sizes and dates are from when the AI suggested this.",
   "@suggestedOps.sourceGone": {
     "description": "Note above a suggestion's file list when the drive or server holding the files was disconnected or removed, so Cmdr couldn't look at them now. The sizes and dates shown are the ones recorded when the AI made the suggestion. \"Dates\" means the files' last-modified dates, not data."
-  },
-  "suggestedOps.factUnknown": "Unknown",
-  "@suggestedOps.factUnknown": {
-    "description": "Shown in a file's Size or Last modified column when Cmdr has no value at all: it couldn't check the file now and recorded nothing when the AI made the suggestion. Never a zero, which would read as an empty file. The same string stands in for either a size or a date, so in a gendered language pick a form that reads right for both (or a neutral one)."
   },
   "suggestedOps.includeFile": "Include {name}",
   "@suggestedOps.includeFile": {
@@ -450,7 +463,7 @@
   "@suggestedOps.refusal.nameTaken.message": {
     "description": "Reason shown under a suggestion to add or rename a server, when another saved server took the same name after the AI suggested this. Two servers with one name could be mistaken for each other, so nothing was saved. Followed by suggestedOps.refusal.nameTaken.suggestion.",
     "placeholders": {
-      "name": "the name the other saved server already has, like Naspolya; never translated"
+      "name": "the name the other saved server already has, like Testnas; never translated"
     },
     "screenshot": "suggested-ops-server-refused.png"
   },
@@ -515,13 +528,14 @@
     },
     "screenshot": "suggested-ops-servers.png"
   },
-  "suggestedOps.indicatorTooltip": "AI suggestions are waiting. Click to review them.",
+  "suggestedOps.indicatorTooltip": "{platform, select, windows {AI suggestions are waiting. Select to review them.} other {AI suggestions are waiting. Click to review them.}}",
   "@suggestedOps.indicatorTooltip": {
-    "description": "Tooltip and screen-reader text for the status-corner indicator that opens the AI suggestions dialog. The number itself is in the badge beside it, so the sentence doesn't repeat it. A screen reader reads this sentence, then the number (\"AI suggestions are waiting. Click to review them. 3\")."
+    "description": "Tooltip and screen-reader text for the status-corner indicator that opens the AI suggestions dialog. The number itself is in the badge beside it, so the sentence doesn't repeat it. A screen reader reads this sentence, then the number (\"AI suggestions are waiting. Click to review them. 3\"). The screenshot shows the macOS wording.",
+    "screenshot": "ask-cmdr-rename-undo.png"
   },
   "suggestedOps.newNameTaken": "Name already taken",
   "@suggestedOps.newNameTaken": {
-    "description": "Screen-reader name of a small warning glyph beside the new name a suggestion gives a file, when a file or folder with that name is already where the file would land. The tooltip is suggestedOps.newNameTakenTooltip.",
+    "description": "Screen-reader name of a small warning glyph beside the new name a suggestion gives a file, when a file or folder with that name is already where the file would land. The tooltip is suggestedOps.newNameTakenTooltip. Same words as multiRename.status.targetExists.",
     "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.newNameTakenTooltip": "Something called “{name}” is already there.",

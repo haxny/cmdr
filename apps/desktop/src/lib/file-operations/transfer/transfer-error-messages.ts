@@ -21,14 +21,20 @@ import type {
   FriendlyError,
   PermissionRefusal,
 } from '#lib/file-explorer/types.js'
-import type { MountedVolumeAction, StagedLeftovers, TrashRefusalKind } from '#lib/ipc/bindings.js'
+import type {
+  HomeFolderAction,
+  HomeFolderRelation,
+  MountedVolumeAction,
+  StagedLeftovers,
+  TrashRefusalKind,
+} from '#lib/ipc/bindings.js'
 import { fdaIsMissing } from '#lib/onboarding/fda-status.svelte.js'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import { w, type FriendlyErrorMessage } from './transfer-error-catalog'
 import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { formatInteger } from '#lib/intl/number-format.js'
-import { isMacOS } from '#lib/shortcuts/key-capture.js'
-import { getEffectiveShortcuts, toDisplayShortcut } from '#lib/shortcuts/index.js'
+import { hasCapability } from '#lib/platform/index.js'
+import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
 import { formatByteSizeTiered } from '#lib/units/index.js'
@@ -100,16 +106,14 @@ const simpleMessageFactories: Partial<
     suggestion: w('cancelled.suggestion'),
   }),
   trash_not_supported: () => {
-    // Interpolate the live `file.deletePermanently` binding (platform-formatted)
-    // at message-build time. Snapshot semantics are right here: a transient error
-    // string isn't a live-updating surface. Falls back to the default if unbound.
-    const deletePermanentlyKey = toDisplayShortcut(
-      getEffectiveShortcuts('file.deletePermanently')[0] ?? (isMacOS() ? '⇧F8' : 'Shift+F8'),
-    )
+    const deletePermanentlyKey = liveShortcut('file.deletePermanently')
     return {
       title: w('trashNotSupported.title'),
       message: w('trashNotSupported.message'),
-      suggestion: w('trashNotSupported.suggestion', { deletePermanentlyKey }),
+      suggestion:
+        deletePermanentlyKey === undefined
+          ? w('trashNotSupported.suggestionWithoutKey')
+          : w('trashNotSupported.suggestion', { deletePermanentlyKey }),
     }
   },
   connection_interrupted: () => ({
@@ -123,6 +127,24 @@ const simpleMessageFactories: Partial<
     title: w('replySignatureRefused.title'),
     message: w('replySignatureRefused.message'),
     suggestion: w('replySignatureRefused.suggestion'),
+  }),
+  // "Always require SMB encryption" is on, and a share this transfer touches can't encrypt (#966).
+  smb_encryption_required: () => ({
+    title: w('smbEncryptionRequired.title'),
+    message: w('smbEncryptionRequired.message'),
+    suggestion: w('smbEncryptionRequired.suggestion'),
+  }),
+  // A share's server didn't confirm the negotiation, or its share only accepts encryption the
+  // connection couldn't agree on (#1000).
+  smb_negotiation_invalid: () => ({
+    title: w('smbNegotiationInvalid.title'),
+    message: w('smbNegotiationInvalid.message'),
+    suggestion: w('smbNegotiationInvalid.suggestion'),
+  }),
+  smb_encryption_unavailable: () => ({
+    title: w('smbEncryptionUnavailable.title'),
+    message: w('smbEncryptionUnavailable.message'),
+    suggestion: w('smbEncryptionUnavailable.suggestion'),
   }),
   // The destination refused a write for lack of room or quota. Nothing measured
   // it, so the copy names no sizes (a measured refusal is `insufficient_space`).
@@ -154,7 +176,7 @@ const simpleMessageFactories: Partial<
   file_locked: () => ({
     title: w('fileLocked.title'),
     message: w('fileLocked.message'),
-    suggestion: isMacOS() ? w('fileLocked.suggestion.mac') : w('fileLocked.suggestion.other'),
+    suggestion: w('fileLocked.suggestion'),
   }),
 }
 
@@ -187,6 +209,9 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // person looks first, then deletes again if they still want it gone.
   changed_while_disconnected: { category: 'needs_action', retryHint: false },
   delete_pending: { category: 'transient', retryHint: true },
+  // Retry: the suggestion asks the person to close the file where it's open, and
+  // once they have, the same request is the way out (cmdr-reports#110).
+  file_in_use: { category: 'needs_action', retryHint: true },
   // No Retry: the file stays archived until someone restores it, which Cmdr
   // can't do yet, so the identical request can only meet it again.
   source_in_cold_storage: { category: 'needs_action', retryHint: false },
@@ -220,11 +245,19 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   source_no_longer_connected: { category: 'needs_action', retryHint: false },
   destination_exists: { category: 'needs_action', retryHint: false },
   permission_denied: { category: 'needs_action', retryHint: false },
-  insufficient_space: { category: 'needs_action', retryHint: false },
-  destination_full: { category: 'needs_action', retryHint: false },
+  // Retry: the suggestion asks the person to free up some space, and once they have, the
+  // same copy is the way out. A Retry of a refused copy asks about space again; one of a copy
+  // started with Copy anyway keeps going ahead (`DETAILS.md` § Copy anyway).
+  insufficient_space: { category: 'needs_action', retryHint: true },
+  destination_full: { category: 'needs_action', retryHint: true },
   // No Retry: the same reply would be refused again, and the backend never retries it either.
   // The way out is reconnecting, which the suggestion says.
   reply_signature_refused: { category: 'needs_action', retryHint: false },
+  // No Retry: the server answers the same until it or the setting changes (#966).
+  smb_encryption_required: { category: 'needs_action', retryHint: false },
+  // No Retry: the same server answers the same (#1000).
+  smb_negotiation_invalid: { category: 'needs_action', retryHint: false },
+  smb_encryption_unavailable: { category: 'needs_action', retryHint: false },
   destination_inside_source: { category: 'needs_action', retryHint: false },
   // No Retry: the same selection can only be refused again. The way out is
   // picking one of the two, or transferring them one at a time.
@@ -238,6 +271,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // No Retry: the drive is still mounted there, so the same request refuses
   // again. The way out is ejecting it, which the suggestion says.
   mounted_volume_inside: { category: 'needs_action', retryHint: false },
+  // No Retry: the home folder stays where it is, so the same request refuses again.
+  home_folder: { category: 'needs_action', retryHint: false },
   // No Retry: the same name is refused again. The way out is renaming the file
   // or leaving it out of the selection.
   archive_entry_name_refused: { category: 'needs_action', retryHint: false },
@@ -368,9 +403,9 @@ function readOnlyMessage(error: Extract<WriteOperationError, { type: 'read_only_
  * no, where administrator rights change nothing, and sending someone chasing
  * permissions for that is a wrong answer they'd act on.
  *
- * The `unclassified` arm keeps the older split, which is per-operation and
- * platform: a refused delete sends a macOS user to a locked file, everyone else to
- * permissions, and a refused copy to the destination.
+ * The `unclassified` arm keeps the older split, which is per-operation: a refused
+ * delete points at the file itself (each OS in its own words, inside the one key),
+ * and a refused copy at the destination.
  *
  * `side` is the third fact, also the backend's: a copy or move whose SOURCE refused
  * gets its own sentence, since "you don't have permission to copy files here"
@@ -398,10 +433,9 @@ function permissionSuggestionKey(refusal: PermissionRefusal, op: TransferOperati
   // met it: an object store's key or paused account, Android's reserved folders,
   // or a server's account. None of it can mention this Mac.
   if (refusal === 'objectStoreAccount' || refusal === 'phone' || refusal === 'server') return refusal
-  const mac = isMacOS()
-  if (refusal === 'folderPermissions') return mac ? 'needsAdminMac' : 'needsAdminOther'
-  if (refusal === 'systemProtected') return mac ? 'systemProtectedMac' : 'systemProtectedOther'
-  if (op === 'delete' || op === 'trash' || (sourceSide && op === 'move')) return mac ? 'deleteMac' : 'deleteOther'
+  if (refusal === 'folderPermissions') return 'needsAdmin'
+  if (refusal === 'systemProtected') return 'systemProtected'
+  if (op === 'delete' || op === 'trash' || (sourceSide && op === 'move')) return 'delete'
   return sourceSide ? 'sourceRead' : 'default'
 }
 
@@ -504,6 +538,25 @@ export function trashRefusedCountSentence(reason: TrashRefusalKind, itemCount: n
 }
 
 /**
+ * The key that runs `commandId` right now, display-formatted, or `undefined` once no key
+ * runs it, for a message that names it (its keyless sibling then names the command).
+ * Snapshot semantics are right here: a transient error string isn't a live-updating
+ * surface. ❌ Never a fall back to the default: a default the user removed runs nothing.
+ */
+function liveShortcut(commandId: 'file.deletePermanently' | 'file.rename'): string | undefined {
+  return shortcutAsText(commandId, 'errorMessage')
+}
+
+/** A refused trash's advice; the two reasons that offer deleting permanently name its live key. */
+function trashRefusedSuggestion(reason: TrashRefusalKind): string {
+  if (reason !== 'trashNotWritable' && reason !== 'noTrashForVolume') return w(`trashRefused.suggestion.${reason}`)
+  const deletePermanentlyKey = liveShortcut('file.deletePermanently')
+  return deletePermanentlyKey === undefined
+    ? w(`trashRefused.suggestion.${reason}WithoutKey`)
+    : w(`trashRefused.suggestion.${reason}WithKey`, { deletePermanentlyKey })
+}
+
+/**
  * A refused trash, worded from the reason the OS gave rather than from its sentence.
  *
  * ❗ It never says "try again" for a permission-shaped refusal. Retrying cannot change
@@ -511,14 +564,15 @@ export function trashRefusedCountSentence(reason: TrashRefusalKind, itemCount: n
  * "Technical details" that held the only useful part.
  */
 function trashRefusedMessage(error: Extract<WriteOperationError, { type: 'trash_refused' }>): FriendlyErrorMessage {
-  const suggestion = w(`trashRefused.suggestion.${error.reason}`)
+  const suggestion = trashRefusedSuggestion(error.reason)
   // ❗ `onlineOnly` overrides the reason. An evicted cloud file refuses as 513
   // (`notPermitted`) as readily as 3328 (`noTrashForVolume`), so the reason can't
   // tell the two apart, and sending someone to System Settings to grant Full Disk
   // Access when their real problem is a file that lives on Dropbox's servers is a
   // wrong answer they'd act on. The backend reads the flag at the refusal
   // (`delete/cloud_trash.rs`).
-  const offerGrant = isMacOS() && fdaIsMissing() && !error.onlineOnly && mayBeAPermissionGrantAway(error.reason)
+  const offerGrant =
+    hasCapability('fullDiskAccess') && fdaIsMissing() && !error.onlineOnly && mayBeAPermissionGrantAway(error.reason)
   return {
     title: w('trashRefused.title'),
     message: trashRefusedCountSentence(error.reason, error.itemCount),
@@ -536,7 +590,50 @@ function trashRefusedMessage(error: Extract<WriteOperationError, { type: 'trash_
  */
 function fieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessage | null {
   if (error.type === 'link_needs_consent') return linkNeedsConsentMessage(error)
-  return otherFieldDrivenMessage(error)
+  return namedItemMessage(error) ?? otherFieldDrivenMessage(error)
+}
+
+/**
+ * The refusals whose words name one item and take nothing else from the error: that
+ * item is the whole problem, so naming it is the message's job, and one sentence fits
+ * every operation. Each family is `errors.write.<family>.{title,message,suggestion}`,
+ * its message taking `{path}`.
+ */
+const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = {
+  // A file sits where the destination folder, or one above it, has to be.
+  // `error.path` is that FILE, which is often not the folder the user typed.
+  // Refused before copy or move writes anything.
+  destination_not_a_folder: 'destinationNotAFolder',
+  // STATUS_DELETE_PENDING: the file is marked for deletion on the server but an
+  // open handle is keeping it alive. Transient: retry-after-a-moment. Named,
+  // because a move involves two files and "this file" didn't say which.
+  delete_pending: 'deletePending',
+  // An SMB sharing violation: another app, computer, or the server holds the
+  // file open. Named for the same reason as `delete_pending` (cmdr-reports#110).
+  file_in_use: 'fileInUse',
+  // An S3 object in Glacier: one archived file deep in a selected folder is the
+  // whole problem, and only a restore gets it back.
+  source_in_cold_storage: 'sourceInColdStorage',
+  // A selection straddling a view (a backup's snapshots, an archive's inside, a
+  // repository's history) and its drive. The item to leave out is the user's to find.
+  sources_span_volumes: 'sourcesSpanVolumes',
+  // A server-side copy whose source was replaced mid-copy. It says the source
+  // stays, because a move would otherwise look like it lost it.
+  source_changed: 'sourceChanged',
+  // Cmdr refused to clear the way because its note of the replace couldn't be
+  // saved. It says the file stays, because that's what was at stake.
+  landing_not_recorded: 'landingNotRecorded',
+}
+
+/** A `NAMED_ITEM_FAMILY` variant's message, or `null` for any other variant. */
+function namedItemMessage(error: WriteOperationError): FriendlyErrorMessage | null {
+  const family = NAMED_ITEM_FAMILY[error.type]
+  if (family === undefined || !('path' in error)) return null
+  return {
+    title: w(`${family}.title`),
+    message: w(`${family}.message`, { path: escapeHtml(error.path) }),
+    suggestion: w(`${family}.suggestion`),
+  }
 }
 
 /**
@@ -561,64 +658,12 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
       return readOnlyMessage(error)
     case 'destination_not_writable':
       return destinationNotWritableMessage(error)
-    // A file sits where the destination folder, or one above it, has to be.
-    // `error.path` is that FILE, which is often not the folder the user typed,
-    // so naming it is the message's whole job. One sentence for copy and move
-    // alike: it's refused before either writes anything.
-    case 'destination_not_a_folder':
-      return {
-        title: w('destinationNotAFolder.title'),
-        message: w('destinationNotAFolder.message', { path: escapeHtml(error.path) }),
-        suggestion: w('destinationNotAFolder.suggestion'),
-      }
     case 'archive_entry_name_refused':
     case 'archive_entry_names_collide':
     case 'archive_duplicate_entry_name':
     case 'archive_encrypted_entry':
     case 'archive_entry_under_file':
       return archiveEditMessage(error)
-    // STATUS_DELETE_PENDING: the file is marked for deletion on the server but an
-    // open handle is keeping it alive. Transient: retry-after-a-moment. Named,
-    // because a move involves two files and "this file" didn't say which.
-    case 'delete_pending':
-      return {
-        title: w('deletePending.title'),
-        message: w('deletePending.message', { path: escapeHtml(error.path) }),
-        suggestion: w('deletePending.suggestion'),
-      }
-    // An S3 object in Glacier: named, because one archived file deep in a
-    // selected folder is the whole problem, and only a restore gets it back.
-    case 'source_in_cold_storage':
-      return {
-        title: w('sourceInColdStorage.title'),
-        message: w('sourceInColdStorage.message', { path: escapeHtml(error.path) }),
-        suggestion: w('sourceInColdStorage.suggestion'),
-      }
-    // A selection straddling a view (a backup's snapshots, an archive's inside, a
-    // repository's history) and its drive. Named, because the item to leave out
-    // is the user's to find, and one sentence fits copy, move, and compress.
-    case 'sources_span_volumes':
-      return {
-        title: w('sourcesSpanVolumes.title'),
-        message: w('sourcesSpanVolumes.message', { path: escapeHtml(error.path) }),
-        suggestion: w('sourcesSpanVolumes.suggestion'),
-      }
-    // A server-side copy whose source was replaced mid-copy: named, and it says
-    // the source stays, because a move would otherwise look like it lost it.
-    case 'source_changed':
-      return {
-        title: w('sourceChanged.title'),
-        message: w('sourceChanged.message', { path: escapeHtml(error.path) }),
-        suggestion: w('sourceChanged.suggestion'),
-      }
-    // Cmdr refused to clear the way because its note of the replace couldn't be
-    // saved: named, and it says the file stays, because that's what was at stake.
-    case 'landing_not_recorded':
-      return {
-        title: w('landingNotRecorded.title'),
-        message: w('landingNotRecorded.message', { path: escapeHtml(error.path) }),
-        suggestion: w('landingNotRecorded.suggestion'),
-      }
     default:
       return null
   }
@@ -631,6 +676,38 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
  * carrying its files off. A move can refuse either of the last two, so the
  * operation type can't pick.
  */
+/** Each action reads differently: a delete loses the files, a move or a rename
+ *  leaves macOS looking for the account in the wrong place. */
+const HOME_FOLDER_FAMILY: Record<HomeFolderAction, string> = {
+  delete: 'homeFolder',
+  move: 'homeFolderMove',
+  rename: 'homeFolderRename',
+}
+
+/** The home-folder refusal's copy, shared by the error dialog and the delete
+ *  dialog's backstop refusal. `path` lands inside `<code>`, escaped. */
+export function homeFolderMessage(
+  path: string,
+  relation: HomeFolderRelation,
+  action: HomeFolderAction,
+): FriendlyErrorMessage {
+  const family = HOME_FOLDER_FAMILY[action]
+  return {
+    title: w(`${family}.title`),
+    message: w(`${family}.message.${relation}`, { path: escapeHtml(path) }),
+    suggestion: homeFolderSuggestion(family, relation),
+  }
+}
+
+/** Renaming the home folder itself jokes about the rename key, so it names the live one. */
+function homeFolderSuggestion(family: string, relation: HomeFolderRelation): string {
+  if (family !== 'homeFolderRename' || relation !== 'isHome') return w(`${family}.suggestion.${relation}`)
+  const renameKey = liveShortcut('file.rename')
+  return renameKey === undefined
+    ? w('homeFolderRename.suggestion.isHomeWithoutKey')
+    : w('homeFolderRename.suggestion.isHomeWithKey', { renameKey })
+}
+
 function mountedVolumeMessage(mountPoint: string, action: MountedVolumeAction): FriendlyErrorMessage {
   return {
     title: w('mountedVolumeInside.title'),
@@ -712,6 +789,11 @@ function operationWordedMessage(
     // eject.
     case 'mounted_volume_inside':
       return mountedVolumeMessage(error.mountPoint, error.action)
+    // The person's own home folder, or a folder holding it. The same words the
+    // delete dialog shows when it refuses up front (`DeleteDialog.svelte`); this is
+    // the path for a start that skipped the dialog (MCP, an AI suggestion).
+    case 'home_folder':
+      return homeFolderMessage(error.path, error.relation, error.action)
     // Names given per item (an approved suggestion) that can't all be used. One
     // sentence per rule, since each has its own way out, and none varies by
     // operation: nothing started.

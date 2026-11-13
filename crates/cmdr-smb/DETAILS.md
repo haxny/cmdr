@@ -20,24 +20,40 @@ The test for the second one is a single question: **can the protocol and its own
 
 Here, because the answer is yes:
 
-- `build_smb_addr` — an `smb2` address string. Strips a `.local` suffix, because `smb2` puts the addr's host component
-  into UNC paths (`\\server\IPC$`) and some servers reject `.local` there. An IPv6 literal goes in bare (`fe80::1:445`)
-  and still dials: an address that doesn't parse as a socket address reaches the resolver split on its LAST colon. Bare,
-  bracketed, and expanded spellings all opened a share (verified on smb2 0.21.0 / tokio 1.53.1, `try_open_share` against
-  the `guest` fixture through a `[::1]` forwarder, 2026-09-10), so brackets would change nothing. In every spelling smb2
-  takes the UNC server name as what comes before the FIRST colon, and Samba ignores it.
+- `smb_addr` — an `smb2` address string. `smb2` uses ONE string for the TCP dial and the UNC server name
+  (`\\server\IPC$`), and some servers reject `.local` there, so an mDNS `.local` name is resolved (the system resolver
+  answers it through mDNS, bounded at 5 s) and dialed by its IPv4 address. ❗ Never by the stripped name when the name
+  resolves (#912): `nas` alone isn't an mDNS name, so a typed `testnas.local` with no discovered IP never connected.
+  Only IPv6 dials as typed (a link-local scope can't ride an addr string); nothing resolved falls back to the stripped
+  name for unicast DNS. Every dial goes through it (listings, `try_open_share`, `probe_server_guid`, `build_session`,
+  the watcher), so a reconnect re-resolves. An IPv6 literal goes in bare (`fe80::1:445`) and still dials: an address
+  that doesn't parse as a socket address reaches the resolver split on its LAST colon. Bare, bracketed, and expanded
+  spellings all opened a share (verified on smb2 0.21.0 / tokio 1.53.1, `try_open_share` against the `guest` fixture
+  through a `[::1]` forwarder, 2026-09-10), so brackets would change nothing. In every spelling smb2 takes the UNC
+  server name as what comes before the FIRST colon, and Samba ignores it.
 - `is_auth_error` / `classify_error` / `classify_authenticated_error` — reading an `smb2::Error`. Every retry, fallback,
   and sign-in path branches on the first one, and it's the reason the `UpgradeFailure` log can name a rejected password
   even though its own enum has no auth variant. A named login answered with a guest session (`GuestSessionRefused`, smb2
   0.31) counts as auth: it's how a Samba server set to `map to guest = bad user` answers a wrong password. A reply
   refused for its signature (`SignatureInvalid`) is ❌ not auth, and becomes `ShareListError::SignatureInvalid` /
-  `VolumeError::SignatureInvalid`, never the `ProtocolError` that sends a listing down the CLI fallback.
+  `VolumeError::SignatureInvalid`, never the `ProtocolError` that sends a listing down the CLI fallback. The same goes
+  for a negotiation the server didn't confirm (`NegotiateValidationFailed`, smb2 0.41:
+  `ShareListError::NegotiationInvalid`) and a server requiring encryption the connection has no cipher for
+  (`Error::EncryptionUnavailable`, by variant: `ShareListError::EncryptionUnavailable`), and Cmdr's own requirement the
+  connection can't meet (`Error::EncryptionRequired`, by variant: `ShareListError::EncryptionRequired`, § "Requiring
+  encryption"). All three are connect-time answers; on a volume they arrive only through a rebuilt session (a reconnect,
+  or an extra scan or transfer session). Each maps to its own `VolumeError` (`NegotiationInvalid`,
+  `EncryptionUnavailable`, `EncryptionRequired`), never an `IoError` the reconnect backoff would retry (§ "Requiring
+  encryption").
 - Every smb2 error on the main session passes ONE funnel, `SmbVolumeInner::note_smb_error` (called by
   `handle_smb_result`, the streaming-read producer, the random reader, and the copy scan's stat pipeline), which calls
-  `session::report_security_refusal` to tell the host's `security_refusal` seam about a refused signature. A refused
-  signature also drops the main session, like a lost connection (`state::ends_the_session`): nothing can vouch for a
-  signed session's state after a refused reply, so the next dial (the pane's reconnect, the notice's Reconnect) builds a
-  fresh, freshly signed one (#457).
+  `session::report_security_refusal` to tell the host's `security_refusal` seam about a tampering signal: a refused
+  signature (`SecurityRefusal::ReplySignatureInvalid`) or an unconfirmed negotiation (`NegotiationInvalid`, #931). A
+  session build never passes that funnel, so a failed reconnect reports its error itself (`report_reconnect_refusal`);
+  the app records a listing's (a refused signature or an unconfirmed negotiation, both host-scoped) and a direct
+  connection's (`apps/desktop/src-tauri/src/security_log/DETAILS.md`). A refused signature also drops the main session,
+  like a lost connection (`state::ends_the_session`): nothing can vouch for a signed session's state after a refused
+  reply, so the next dial (the pane's reconnect, the notice's Reconnect) builds a fresh, freshly signed one (#457).
 - A reconnect the saved credentials can't bring back emits `VolumeConnection::GuestSessionRefused` when the server
   answered the named login with a guest session, else `NeedsCredentials` (`reconnect::credentials_refusal_state`), so
   the pane names what Cmdr refused.
@@ -48,11 +64,12 @@ In the app, because the answer is no:
 
 - **Discovery** (`network/mdns_discovery.rs`, `manual_servers.rs`, `virtual_smb_hosts.rs`) — mDNS is a different
   protocol, and the discovered-host registry is app state the frontend subscribes to.
-- **Mounts** (`network/mount.rs`, `mount_linux.rs`) — `NetFSMountURLSync` and `gio mount` are OS APIs, not SMB.
+- **Mounts** (`apps/desktop/src-tauri/src/network/os_mount/platform/`, one arm per OS) — `NetFSMountURLSync` and
+  `gio mount` are OS APIs, not SMB.
 - **The keychain** (`network/keychain.rs`, `credential_store.rs`) — the backend asks for credentials through the
   `CredentialStore` seam; where they're stored is the host's business.
-- **The CLI fallback** (`network/smb_smbutil.rs`, `smb_smbclient.rs`) — subprocesses under the app's deadline wrapper,
-  reading app settings.
+- **The CLI fallback** (the same arms: `smbutil` on macOS, `smbclient` on Linux) — subprocesses under the app's deadline
+  wrapper, reading app settings.
 - **The upgrade passes** (`network/smb_upgrade.rs`) — they decide when to replace a kernel mount with a direct session,
   which needs the volume registry, the index, and analytics.
 - **Every event and every word** (`network/events.rs`'s `VolumeConnectionChanged`, `SmbFellBackToOsMount`,
@@ -91,7 +108,7 @@ Whichever crate's test target enables the feature, the one `smb2` gets it.
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 17 root promises, 4 public modules, and 23 public items inside them. The
+`index-crate-isolation` holds this crate to 18 root promises, 4 public modules, and 23 public items inside them. The
 numbers were set to exactly what the crate exposed the day the extraction finished, with no headroom, so an addition has
 to be argued for, and each raise since carries its argument below.
 
@@ -99,13 +116,19 @@ to be argued for, and each raise since carries its argument below.
 of its methods are counted here. Everything that IS counted exists because something outside has to build a share or ask
 after one, and a new item should name which of three audiences it serves:
 
-- **The protocol layer**, for `network/`'s discovery, share-listing, and mount passes: `build_smb_addr`, the two
+- **The protocol layer**, for `network/`'s discovery, share-listing, and mount passes: `smb_addr`, the two
   `try_list_shares_*` calls, `try_open_share`, `probe_server_guid` (the server GUID a NEGOTIATE answers; a live
   session's comes off `SmbVolume::diagnostics`), the three `classify_*` / `is_auth_error` readers, `convert_shares`, and
   the four vocabulary types that cross IPC.
 - **Recording a person's yes**: `LinkConsents` (§ "Signing in through a link"). Every smb2 session here has to read the
   set, and the app owns the file and the question, so one type crosses, with no module and no reader: only the crate can
   ask it.
+- **Requiring encryption**: `SmbEncryption` (§ "Requiring encryption"). The same shape for the same reason: every
+  session reads the switch, and the app owns the setting and the policy. Root 17 → 18 (2026-11-05, #932). The four
+  dispositions: a facade would be the app setting `ClientConfig::require_encryption` itself, on configs it never builds;
+  folding it into `SmbConnectionParams` would miss both listings (they take no params) and freeze the value a reconnect
+  reads at the volume's first dial; folding it into `LinkConsents` would weld two unrelated consents into one name; and
+  it's the feature, so neither deletable nor gateable.
 - **Constructing and asking after a share**, for `network/smb_upgrade.rs` and the debug window's diagnostics dashboard:
   `connect_smb_volume`, `SmbVolume` with `volume_id` / `session_state` / `diagnostics`, `SmbConnectionParams` with its
   five fields, and `ConnectionState`. `SmbVolume::new` is `pub(crate)`: outside, a share is dialed, which is the only
@@ -159,15 +182,19 @@ on", not by watching a number.
   volume-relative paths and the share-relative ones smb2 speaks; `query` reads the share without changing it (listings,
   metadata, existence, space); `mutation` changes it and patches the listings that showed it; then `session`,
   `session_build` (opens a fresh smb2 session, for every owner of one), `reconnect`, `state`, `read_stream` (a file read
-  as chunks), `write_stream` (a stream written into a file), `random_reader` (one held-open `FileReader` read by offset,
-  which the file viewer keeps for a whole session, #303), `scan`, `scan_pool`, `transfer_session` (the extra session
-  byte-moving calls ride), `dfs_links` (any call through a DFS link inside the share), `link_watch` (a shown link's own
-  watch), `watcher`, `foreground_yield`, `links` (what a stat reads as through a link), `slow_calls` (the rolled-up
-  `warn` for a metadata call the server held over a second), `attributes` (Hidden and Locked by path), and the stateless
-  `mapping`. Splitting further needs a responsibility you can name the same way; a line count is not one. `e5ea10d02`
-  reverted four splits invented to satisfy the counter, and every one of them had widened a visibility or torn a struct
-  from its trait impl to do it. These carry the same `pub(super)` the crate already used and leave no module reaching
-  into another's internals.
+  as chunks), `write_stream` (a stream written into a file), `checkpointed_write` (the streamed upload a long outage
+  carries on, § "Carrying an upload on"; `write_stream` calls down into it, never the reverse), `write_carries` (the
+  values both pass around: what a write carries onto its file and learns closing it, a leaf so that edge stays one-way),
+  `random_reader` (one held-open `FileReader` read by offset, which the file viewer keeps for a whole session, #303),
+  `resume` (how a held handle waits for the session after the one it lost), `scan`, `scan_pool`, `transfer_session` (the
+  extra session byte-moving calls ride), `dfs_links` (any call through a DFS link inside the share), `link_watch` (a
+  shown link's own watch), `watcher`, `foreground_yield`, `links` (what a stat reads as through a link), `slow_calls`
+  (the rolled-up `warn` for a metadata call the server held over a second), `attributes` (Hidden and Locked by path),
+  `xattrs` (`Volume`'s xattr methods, over named streams), `apple_double` (a deleted file's `._` sidecar), and the
+  stateless `mapping`. Splitting further needs a responsibility you can name the same way; a line count is not one.
+  `e5ea10d02` reverted four splits invented to satisfy the counter, and every one of them had widened a visibility or
+  torn a struct from its trait impl to do it. These carry the same `pub(super)` the crate already used and leave no
+  module reaching into another's internals.
 - **`volume/foreground_yield.rs` answers "should a background transfer stand aside?" from the WORK, not the transport.**
   MTP has an explicit holder for its single scarce USB pipe; SMB frames just interleave over a connection, so there is
   nothing on the transport to count. It survives the transfer session because the copy and the pane still share the link
@@ -213,6 +240,18 @@ When a hot-path op hits an error that ends the session (§ "Which session a loss
 `Disconnected` and `transition_to_disconnected` emits `volume-connection-changed { volumeId, state: "disconnected" }`.
 The frontend reconnect manager listens for this event and runs a per-volume backoff cycle (timer-driven, calling the
 `reconnect_smb_volume(volumeId)` Tauri command on each tick).
+
+**A connection the server closed while idle comes back on the next lease, silently.** Samba's `deadtime` (`10` minutes
+on David's QNAP, verified 2026-11-05 via `testparm -sv` over SSH) hangs up on a connection with no open files. With
+nothing outstanding, no call sees it go: smb2's receiver logs `idle teardown (no waiters)` and the share still reads
+`Direct` (prod logs showed it about every 11 minutes of quiet, the watcher's own session staying up). `clone_session`
+checks the leased connection's `is_disconnected()`, and on a torn-down one calls `revive_idle_closed`: the same
+`reconnect_once` rebuild below, allowed past its "already `Direct`" exit because it names the closed session's
+generation. The state never leaves `Direct`, so `transition_to_direct` reports no flip and the pane shows nothing; the
+call that found it runs on the new session. Only a revival that fails calls `transition_to_disconnected`, which
+announces the loss and starts the frontend's cycle. ❌ No keepalive to stop the hang-up: it would hold a session (and
+the NAS's disks) awake forever, and the dial costs about 0.2 s. Pinned by
+`smb_integration_a_connection_the_server_closed_while_idle_comes_back_on_next_use` and its failure-path sibling.
 
 `SmbVolume::do_attempt_reconnect` is the single source of truth for re-establishing the session:
 
@@ -293,8 +332,8 @@ is about.
   generation. A transfer lease carries `RanOn` (`state.rs`): `Main(generation)`, or `Transfer(TransferGeneration)` on
   the transfer session, whose loss `note_error` routes to `TransferSession::lose` and ❌ never to the main state (§ "The
   transfer session"). `handle_smb_result` and the stamp helpers take `impl Into<RanOn>`, so a main-session call passes
-  its generation as before. Probes whose failure only means "no" (`exists`, the rename's directory and destination
-  stats) report nothing to the funnel.
+  its generation as before. Probes whose failure only means "no" or "couldn't tell" (`presence`, the rename's directory
+  and destination stats) report nothing to the funnel.
 - Pinned by `state_test.rs` (the cell, the predicate) and `reconnect_test.rs` (`a_late_loss_from_a_replaced_session_*`,
   `a_send_failure_and_a_disconnect_*`, `the_reported_generation_moves_only_when_a_session_is_installed`), through both
   `handle_smb_result` and `note_smb_error`.
@@ -357,6 +396,55 @@ hooks close that, both funneling through the ONE reconnect path (`do_attempt_rec
   disconnected); a rescan restores Fresh. Canonical detail lives in `indexing/DETAILS.md` § "SMB indexing and the
   freshness model"; this bullet is the volume-side trigger map.
 
+### Carrying a handle across a reconnect
+
+A handle outlives the call that opened it in two places: the random reader (`random_reader.rs`, held by the viewer for a
+whole session and by restic per pack) and a streaming download's producer (`read_stream.rs`). Before smb2 0.43 a
+reconnect killed both: every later `read_at` failed, and a copy failed its file and the transfer engine ran it again
+from byte 0. Now each carries on, on the next session, from where it was (`resume.rs`).
+
+- **Same funnel, then wait.** The loss goes through `note_smb_error` / `note_error` with the handle's own generation
+  like any call's, which marks its session lost. Then `Reattach` hands out tries on `REATTACH_BACKOFF` (at once, then 1,
+  3, and 10 s, the transfer session's cadence), each bringing the share back through `do_attempt_reconnect` when it
+  reads `Disconnected` (single-flight, so ten downloads meeting one outage dial once), and the owner leases and reopens.
+  An error that ends the NEW session funnels as that session's and takes the next try. ❌ No second reconnect path, and
+  no wait of its own past the steps: a copy still down after them reports the loss as before, and the transfer engine's
+  outage wait (`cmdr-operations`' `transfer/volume_outage.rs`, which owns the budget, the Cancel, and the "waiting"
+  line) takes it from there, restarting the file. Unmounted, or a reconnect a person must answer (auth, encryption,
+  `reconnect_backoff_should_give_up`), stops at once.
+- **smb2 proves the file, Cmdr never assumes.** The reader reopens with `Tree::reopen_file_reader`, the download with
+  `resume_file_download` from `FileDownload::checkpoint()` (bytes handed out, never bytes in flight, so the consumer
+  gets each byte exactly once). Both reopen read-only by path and compare the file's version (identity, length,
+  last-write and change times); a file that changed is `Error::FileChanged`, mapped to `VolumeError::SourceChanged`. The
+  reader then refuses every read with it at once (`changed`), the viewer reloads on it (`crates/cmdr-viewer/DETAILS.md`
+  § "A file read through its volume"), and a copy stops on the file, ❌ never a quiet restart. The version is the FIRST
+  open's, through every resume, so a change while the first download still read is caught at the resume. Best-effort: a
+  server rewriting a file in place to the same length while holding back both times gets past it.
+- **No durable handles.** `ReaderOptions::durable(true)` would reclaim the old open instead, at the price of a batch
+  oplock that bills every other client's open of the file a break. A path reopen plus the version check is as safe for a
+  reader, and the old session is named away anyway (§ "A replacement session names the one it replaces").
+- **Reads that race one dead handle reopen once**: the reader's `reopening` lock, and a read that finds the handle
+  already swapped reads through the new one.
+- **A DFS link.** A reader or download opened through a link (`link_open_reader`, `open_link_download`) reopens through
+  it: the reader by `or_through_link` (smb2's `SmbClient::reopen_file_reader` on the target tree), the download by
+  `resume_link_download` (the link resolved again on the new session). A reader whose share session is still up when its
+  handle's connection went lost only the TARGET's, so it funnels nothing and reopens at once
+  (`installed_session_is_up`). A download keeps the known gap below: its target's loss still marks the session it rode
+  lost (the transfer session, or main), which then reconnects.
+- **The download's hold** moves to the new lease (`Resumed.on`), so a dead transfer session's hold doesn't keep the idle
+  close away.
+- **Past these tries, the engine carries the copy on.** The streaming download names its version
+  (`VolumeReadStream::source_version`, smb2's `FileVersion` off its own open) and `SmbVolume::resume_read_stream` opens
+  it again from an offset through the same producer (`open_smb_download_stream`'s `from`), so when the transfer engine's
+  outage wait outlasts `REATTACH_BACKOFF` the download to a local disk keeps what it already wrote. The engine side:
+  `crates/cmdr-operations/src/transfer/DETAILS.md` § "Carrying a file on after a long outage".
+- Pinned by `reattach_integration_test.rs` (Docker: a reader across a no-FIN drop, eight racing reads, a rewritten file
+  refused twice, a 32 MiB download byte for byte, a download refused for a file rewritten while the network stayed down
+  through `BlackHoleProxy::refuse_new`), `dfs_links_integration_test.rs`
+  (`smb_dfs_a_held_reader_behind_a_link_reopens_after_the_target_drops`, which also proves the share never flapped, and
+  `smb_dfs_a_download_behind_a_link_resumes_after_the_target_drops`, through `BlackHoleProxy::cut`), and
+  `resume_test.rs` (the tries, server-free).
+
 ## Scanning: where the copy scan asks whether to carry on
 
 `scan_recursive` threads a `cmdr_fs::volume::ScanBoundary` and asks it at three places: once before the top-level stat,
@@ -392,7 +480,7 @@ growing its own near-miss.
 
 ## The transfer session
 
-Canonical home for the share's transfer session (`crates/cmdr-smb/src/volume/transfer_session.rs`, vdavid/cmdr#133).
+Canonical home for the share's transfer session (`crates/cmdr-smb/src/volume/transfer_session.rs`, getcmdr/cmdr#133).
 
 One SMB connection is strictly ordered both ways: a listing response waits behind every READ response queued ahead of
 it, a listing request waits behind every WRITE frame already in the send queue, and the server serializes per connection
@@ -573,8 +661,8 @@ filesystem in it; what a refresh DOES to the cache is
 
 An SMB name is a byte string the server matches exactly: no Unicode folding, no case folding. One directory can hold its
 own name composed (NFC) and its children's composed or decomposed (NFD) in any mix, and case is significant too.
-Measured against David's QNAP (`naspi`) with the `smb2` CLI on 2026-09-22: in a Google Takeout album whose directory is
-NFC and whose `retusált -185.jpg` is NFD, only the `(NFC directory, NFD file)` spelling opened; the all-NFC, all-NFD,
+Measured against David's QNAP (`testshare`) with the `smb2` CLI on 2026-09-22: in a Google Takeout album whose directory
+is NFC and whose `retusált -185.jpg` is NFD, only the `(NFC directory, NFD file)` spelling opened; the all-NFC, all-NFD,
 and `(NFD, NFC)` spellings answered `STATUS_OBJECT_NAME_NOT_FOUND` or `STATUS_OBJECT_PATH_NOT_FOUND`, and so did the
 right bytes in the wrong case. The fixture's Samba stores names as sent too (verified on the `smb-consumer-guest`
 container, `unicode_names_integration_test.rs`, 2026-09-23). So "SMB servers use form X" is false (ERR-VETBX). The rule,
@@ -713,8 +801,8 @@ is the invariant the anchor is built on.
 A share can hold an `msdfs:` link to a folder on another server (one to a different host only with a person's consent: §
 "Signing in through a link"). smb2 follows one on every `SmbClient` call that takes a path (0.27.0, vdavid/smb2#15), but
 Cmdr drives the lock-free `Tree` API on cloned connections, which doesn't, and the `SmbClient` calls take
-`&mut SmbClient`. `dfs_links.rs` bridges it for every call that takes a path (vdavid/cmdr#133 for the transfers,
-vdavid/cmdr#815 for the rest):
+`&mut SmbClient`. `dfs_links.rs` bridges it for every call that takes a path (getcmdr/cmdr#133 for the transfers,
+getcmdr/cmdr#815 for the rest):
 
 - **A known link goes straight to its target; any other path, Tree first.** Every path a call followed a link from is
   remembered by its link folder (`LinkPaths`). A call under one asks smb2's resolver (`SmbClient::resolve_dfs_link`,
@@ -745,10 +833,12 @@ vdavid/cmdr#815 for the rest):
   - **`LinkTargetUnreachable` is no transport fault**: the volume's connection is fine, so an outage wait would never
     end. A listing shows its own Transient panel with a retry hint; a transfer fails that file as
     `ConnectionInterrupted` and moves on.
-  - **Known gap**: a handle ALREADY open through a link (a held `FileReader`, a streaming download or upload) owns the
-    target's connection and has no link to name, so a target dropping mid-stream still funnels as `ConnectionLost` on
-    the lease's session: the transfer session for a transfer (the share stays up), the MAIN session for the random
-    reader or a stream on a main lease. Only an open or a one-shot call gets the typed refusal.
+  - **Known gap**: a handle ALREADY open through a link (a streaming download or upload) owns the target's connection
+    and has no link to name, so a target dropping mid-stream still funnels as `ConnectionLost` on the lease's session:
+    the transfer session for a transfer (the share stays up), the MAIN session for a stream on a main lease. A download
+    then resumes through the link. The held reader is the exception: it checks whether its share session is still up and
+    funnels nothing if so (§ "Carrying a handle across a reconnect"). Only an open or a one-shot call gets the typed
+    refusal.
 - **Cost**: under a known link, nothing extra on the share's connection
   (`smb_dfs_a_call_under_a_known_link_skips_the_refused_round_trip`: 0 requests there, 6 before the resolver). The first
   call into a link pays one refused CREATE and the referral. A streamed read or write under a known link opens through
@@ -762,7 +852,7 @@ vdavid/cmdr#815 for the rest):
   client (and so every listing) for as long as the file takes. The hinted compound read refused at a link falls through
   to it.
 - **The server-side copy** answers `NotSupported` through a link (`handle_copy_result`), and the engine streams.
-- ❗ **A link is watched only while a pane shows a folder behind it** (`link_watch.rs`, vdavid/cmdr#822). The share's
+- ❗ **A link is watched only while a pane shows a folder behind it** (`link_watch.rs`, getcmdr/cmdr#822). The share's
   `CHANGE_NOTIFY` runs on the share's own server, and a link's target never reports to it. So every path a call followed
   a link from is remembered (`LinkPaths`, one entry per link a person walked into, kept for the share's life), and:
   - **The listing engine holds a watch per open listing** through `Volume::watch_listing` (taken on open, dropped on
@@ -809,8 +899,9 @@ different host until a person allows that (share's server, target host) pair**: 
 
 - **smb2 asks before it dials** (`ClientConfig::dfs_target_policy`, smb2 0.38.0): its one target dial, its pooled-target
   lookup, and a target's reviver. Namespace roots and Interlinks go through the same dial. Every `ClientConfig` here
-  with `dfs_enabled` carries `link_consent::dfs_target_policy()`, an `Ask` over the in-memory set; a config that forgets
-  refuses everything different, since smb2's default is `SameServerOnly`.
+  carries `link_consent::dfs_target_policy()`, an `Ask` over the in-memory set, through `encryption::session_config()`
+  (§ "Requiring encryption"); a config that forgets refuses everything different, since smb2's default is
+  `SameServerOnly`.
 - **"The same server" takes proof** (smb2's `same_server`): the same host once ASCII case, one trailing dot, and an IP's
   spelling are set aside, and the same port. A short name and its FQDN, or a name and its IP, count as different, and ❌
   `network::server_identity` stays out of this: it pairs names through mDNS, which anyone on the network can answer.
@@ -843,12 +934,54 @@ different host until a person allows that (share's server, target host) pair**: 
   `smb_dfs_a_link_to_another_host_stops_when_consent_is_forgotten` (verified against smb2 0.38.0, Samba on Alpine 3.21,
   2026-10-31).
 
+## Requiring encryption
+
+"Always require SMB encryption" (Settings > File systems > SMB/Network shares, or the managed policy's
+`RequireSMBEncryption`) reaches this crate as ONE process-wide switch, `SmbEncryption::set_required` (`encryption.rs`).
+The app's `network::smb_encryption` sets it to the setting OR the policy; nothing else calls it.
+
+- **Every `ClientConfig` here starts from `encryption::session_config()`** (`..session_config()` where a config would
+  say `..Default::default()`): the volume's main session and every reconnect, the scan pool, transfer sessions, a link
+  watch (all through `session_build::build_session`), the watcher, both share listings, and `try_open_share`. It also
+  carries the DFS consent policy (§ "Signing in through a link"). `every_client_config_starts_from_session_config` scans
+  the sources and fails on a literal that skips it. `probe_server_guid` builds no session (NEGOTIATE only, no
+  credentials, no file data), so it has nothing to encrypt.
+- **The switch is read when a session is BUILT.** ❗ Flipping it never touches a session that's up: tearing one down
+  would cut a running copy, and smb2 decides encryption at session setup anyway. The next session built (a new share, a
+  reconnect, a fresh pool member) follows the new value (decided 2026-11-05, #932).
+- **What "can't encrypt" means** (smb2 0.41's `session_cipher`): no cipher negotiated (a dialect below SMB 3.0, or a
+  server with encryption off), or a guest or anonymous session, which has no keys. Both fail the connect with
+  `Error::EncryptionRequired` before anything past the login goes out. Samba at its default offers a cipher, so a NAS
+  that never asks for encryption still gets an encrypted session when an account signs in.
+- **No CLI fallback under the requirement**: `smbutil` / `smbclient` don't know about it, so the app's listing skips
+  them while it's on, and a guest listing refused for it asks for an account
+  (`apps/desktop/src-tauri/src/network/DETAILS.md` § "Requiring SMB encryption").
+- **The kernel mount isn't this crate's**: the app gates it (`apps/desktop/src-tauri/src/network/DETAILS.md` §
+  "Requiring SMB encryption", `smb_mount_gate.rs`) and refuses an SMB mount that doesn't prove encrypted with the same
+  `VolumeError::EncryptionRequired`.
+- **A rebuilt session the backend can't use is typed and final** (#966, #931). Three answers, whatever the credentials:
+  Cmdr's own requirement (`Error::EncryptionRequired`), the share's requirement the session agreed on no cipher for
+  (`Error::EncryptionUnavailable`; both read by variant, since smb2 files them under `ErrorKind::Unsupported`), and a
+  negotiation the server didn't confirm (`ErrorKind::NegotiateValidationFailed`). `map_smb_error` turns each into its
+  own `VolumeError`, and `do_attempt_reconnect` emits the matching `VolumeConnection`
+  (`reconnect::session_refusal_state`) before returning it, so the frontend's backoff stops and the pane says why (and,
+  for the first, offers the setting). The watcher-death loop (`reconnect_backoff_should_give_up`) and a transfer's
+  outage wait (`cmdr-operations`'s `volume_outage.rs`, `Attempt::Hopeless`) stop on all three too: the same server
+  answers the same until it or the setting changes. Why: as a generic `IoError` each read as a blip and was retried for
+  minutes. A listing or a transfer that meets the last two (from an extra scan or transfer session) has its own words
+  too: `ListingErrorReason::SmbNegotiationInvalid` / `SmbEncryptionUnavailable`, and
+  `WriteOperationError::SmbNegotiationInvalid` / `SmbEncryptionUnavailable`, with no Retry.
+- Pinned by `src/volume/encryption_integration_test.rs` against the `auth` fixture (encrypts) and a guest session on the
+  `guest` fixture (can't), off and on, including a guest volume that reconnects after the switch turned on
+  (`smb_integration_a_reconnect_that_cant_encrypt_says_so_and_stops`) (verified on smb2 0.41.0, Samba on Alpine,
+  2026-11-05). No fixture negotiates below SMB 3.0, so "no cipher" rests on smb2's own unit tests.
+
 ## Re-rooting a share
 
-macOS mounts one share at several roots (`/Volumes/naspi` AND `/Volumes/naspi-1`) and they all derive one volume ID, so
-the registry tracks the SET of roots and promotes a survivor when the active one dies (`volume/DETAILS.md` § "A volume
-ID owns a set of mount roots"). `SmbVolume` implements `Volume::rerooted`, because the OS mount is only an addressing
-prefix here: Cmdr's own I/O rides the smb2 session.
+macOS mounts one share at several roots (`/Volumes/testshare` AND `/Volumes/testshare-1`) and they all derive one volume
+ID, so the registry tracks the SET of roots and promotes a survivor when the active one dies (`volume/DETAILS.md` § "A
+volume ID owns a set of mount roots"). `SmbVolume` implements `Volume::rerooted`, because the OS mount is only an
+addressing prefix here: Cmdr's own I/O rides the smb2 session.
 
 **Shape**: `SmbVolume` is a thin instance over an `Arc<SmbVolumeInner>`. The instance holds what belongs to ONE mount
 root (`name`, `mount_path`, `mount_root_gone`); the inner holds the session and everything scoped to the SHARE (client,
@@ -919,20 +1052,20 @@ The contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies
 - **The scan pool's prefetch stays dateless**: enrichment never copies those bytes.
 - **Destination half: `write_from_stream_impl` stamps `LastWriteTime` and `CreationTime`**, both in the one
   `FILE_BASIC_INFORMATION` (`stamping.rs::source_times`; access and change times go as 0, "don't change"), so the
-  creation date costs no frame. It asks the stream for `CREATED` and the flags (§ "Hidden and Locked on copies"); a
-  share has no mode, and xattrs wait for named streams. Best effort: a refused stamp is a `warn!` and the copy succeeds,
-  and the write reports the creation date and Hidden refused (`stamping.rs::stamped`) for the copy's loss note. ❗ A
-  stamp that meets the session ending fails the write with `DeviceDisconnected` through the funnel
-  (`stamping.rs::stamp_taken`): a write never reports `Ok` past its own last step seeing the connection die, or the
-  transfer lands the file or starts the next one on a dead session. The compound path deletes nothing on that error (its
-  CLOSE already ran, at what may be the user's real name); the transfer settles the create by comparing bytes and puts
-  the source's dates on by path (`transfer/interrupted_landing.rs::settle_unanswered_create`). The streaming path cleans
-  up as for a failed chunk. Gotcha/Why: the server rewrites a file's date when the handle that WROTE it closes, so the
-  moment matters. The streaming writer stamps its own handle before `finish()` (`stamp_writer`, which
-  `FileWriter::set_times` orders after the pending writes); the one-frame compound write has already closed its handle,
-  so it stamps by path right after, one more compound frame (CREATE+SET_INFO+CLOSE). ❌ Never stamp by path while a
-  writer is still open: its close wins. A one-shot write to the user's real name (unstaged, `write_is_single_shot`)
-  shows the server's dates for that one frame.
+  creation date costs no frame. It asks the stream for `CREATED` and the flags (§ "Hidden and Locked on copies") and, on
+  a share with named streams, the xattrs, which go on first (§ "Xattrs on copies"); a share has no mode. Best effort: a
+  refused stamp is a `warn!` and the copy succeeds, and the write reports the creation date and Hidden refused
+  (`stamping.rs::stamped`) for the copy's loss note. ❗ A stamp that meets the session ending fails the write with
+  `DeviceDisconnected` through the funnel (`stamping.rs::stamp_taken`): a write never reports `Ok` past its own last
+  step seeing the connection die, or the transfer lands the file or starts the next one on a dead session. The compound
+  path deletes nothing on that error (its CLOSE already ran, at what may be the user's real name); the transfer settles
+  the create by comparing bytes and puts the source's dates on by path
+  (`transfer/interrupted_landing.rs::settle_unanswered_create`). The streaming path cleans up as for a failed chunk.
+  Gotcha/Why: the server rewrites a file's date when the handle that WROTE it closes, so the moment matters. The
+  streaming writer stamps its own handle before `finish()` (`stamp_writer`, which `FileWriter::set_times` orders after
+  the pending writes); the one-frame compound write has already closed its handle, so it stamps by path right after, one
+  more compound frame (CREATE+SET_INFO+CLOSE). ❌ Never stamp by path while a writer is still open: its close wins. A
+  one-shot write to the user's real name (unstaged, `write_is_single_shot`) shows the server's dates for that one frame.
 - **The landing rename keeps `CreationTime`** (verified on the Docker guest share, Samba 4.20.6 with
   `store dos attributes = yes`,
   `conformance_test.rs::smb_integration_a_copy_keeps_the_creation_date_per_the_shared_contract`, 2026-10-11):
@@ -954,8 +1087,9 @@ The contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies
 - **Folders: `apply_metadata` stamps `CreationTime` and `LastWriteTime` by path** (`mutation.rs::set_times_impl`,
   `Tree::set_times`, which opens with no create options so a directory opens like a file; one frame for both), then
   patches the parent listing with a `Modified`. The copy engine calls it on each folder it created once the contents
-  landed. Mode and xattrs answer `NotApplicable`. Pinned by `smb_integration_apply_metadata_dates_a_folder`, the
-  creation-date conformance cell, and the engine's `smb_integration_folders_copied_*` cells.
+  landed, after its xattrs (§ "Xattrs on copies"). Mode answers `NotApplicable`. Pinned by
+  `smb_integration_apply_metadata_dates_a_folder`, the creation-date conformance cell, and the engine's
+  `smb_integration_folders_copied_*` cells.
 
 ## Hidden and Locked on copies
 
@@ -986,24 +1120,184 @@ Append-only and no-dump have no attribute and drop.
   app's pipeline: `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_flags_test.rs` (onto and off the share,
   and a rollback of Locked copies). The QNAP answer is unverified.
 
-## Finder tags and other xattrs on copies (open gap)
+## Extended attributes
 
-A direct-SMB copy keeps no xattrs either way: Finder tags, comments, custom icons (FinderInfo), and resource forks stay
-behind, and the loss note says so (`METADATA_CAPS` claims no `XATTRS`). Tracked as
-[#405](https://github.com/vdavid/cmdr/issues/405), blocked on `smb2` named streams
-([vdavid/smb2#9](https://github.com/vdavid/smb2/issues/9)); Finder tags alone on a share are
-[#289](https://github.com/vdavid/cmdr/issues/289), which shares the trait capability.
+`src/volume/xattrs.rs`, behind `Volume::read_xattr_many` / `write_xattr` / `remove_xattr`. An xattr is a named stream of
+the same name, stored the way macOS's own client stores it, so a mount of the same share sees it byte for byte. Finder
+tags are their one caller today (`apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Finder tags"). What each server
+does, measured by smb2: `~/projects-git/vdavid/smb2/docs/notes/named-streams-and-xattrs.md`. Sweep numbers:
+`docs/notes/smb-finder-tags-2026-10-31.md`.
 
-- **What it has to write**: what `smbfs` writes, so Finder on any Mac sees it: `AFP_AfpInfo`, `AFP_Resource`, and each
-  other xattr as a stream whose name carries the `U+F022` mapping for `:` (#289's verified QNAP finding).
-- **The caps come from probing each share**: a server without `vfs_fruit` or streams refuses them, so a backend-wide
-  claim would lie, and a refusal counts as a reported loss.
-- **Ordering**: written as streams on the staged temp before its landing rename, like any staged xattr; read off the
-  CREATE plus a stream enumeration the read can compound.
-- **The Finder-mounted share already keeps them** (the native chunked arm through `smbfs`; on the Docker fixture, which
-  has no `vfs_fruit`, as `._` sidecars, and a resource fork is lost: `crates/cmdr-operations/src/transfer/DETAILS.md` §
-  "Local copies stage"). The QNAP-shaped `vfs_fruit` answer is unverified until a `fruit` fixture exists, which comes
-  with smb2#9.
+- **The batch rides the MAIN session** with smb2's window of 16, which keeps it fair to what else is on that connection:
+  past 16 only adds latency. A sweep is 500 paths per call, and a scan-pool session for it would cost a login nearly
+  every time a folder opens.
+- **A path behind a DFS link answers `DfsReferral` in a batch**, so each such item retries by itself through
+  `or_through_link`.
+- **Every failure funnels with its lease's generation**, like every other call. A store's own refusal doesn't:
+  `NamedStreamsUnsupported` (a plain Samba) and `StreamDeleteIgnored` (a QNAP keeping a stream it reported deleted) are
+  `VolumeError::NotSupported`, an answer rather than a failing session.
+- **`supports_xattrs` is the share's `supports_named_streams` bit**, asked once at connect (`learn_xattr_support`, one
+  round trip). `FileFsAttributeInformation`'s NAME says `NTFS` on every Samba tested, so only the bit means anything. A
+  failed ask keeps the optimistic `true`.
+- ❗ **A QNAP keeps two streams it reports deleted**: `_kMDItemUserTags` and `AFP_Resource`. So `remove_xattr` on a tag
+  answers `NotSupported` there, and tags clear by writing the empty plist. (verified on QTS hero with Samba 4.20, by
+  smb2, 2026-10-31)
+- **A stream write moves the modification date on `streams_xattr` and not on a QNAP** (`qnap_macea`), which is why a tag
+  writer skips a file already in the target state, and why the watcher's follow-up stat can't notice a tag.
+- **The watcher opts into the metadata bits** (`WatchOptions::metadata`). Another client's tag then arrives as a
+  `Modified` under the plain file name; `listings.row_xattrs_may_have_changed` is how a pane reads it again. Neither
+  Samba tested sends the stream actions (6–8), which `watcher.rs::fold_stream_event` folds into `Modified` for a server
+  that does.
+- Pinned by `xattrs_integration_test.rs` against `smb-consumer-fruit`: the shared contract, a batch's order, working
+  with the mount gone, another client's tag reaching the listing host, and against the plain guest fixture, a server
+  with no streams saying so.
+
+## Xattrs on copies
+
+`copy_xattrs.rs`. A direct-SMB copy keeps a file's and a folder's Finder tags, comments, custom icons (FinderInfo), and
+resource forks, both ways, on a share with named streams, as the streams macOS's own client stores them in (smb2's xattr
+mapping: `AFP_AfpInfo`, `AFP_Resource`, and each other xattr under its own name with `:` as `U+F022`). So Finder through
+a mount of the same share sees what Cmdr wrote, and the other way round. On a share without streams the copy lands and
+the loss note names them. The contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies keep the
+source's metadata".
+
+- **Caps per share**: `metadata_caps()` is `NAMED_STREAM_CAPS` (`METADATA_CAPS` plus `XATTRS` stored, reported, and kept
+  on folders) only when the connect probe found `supports_named_streams` (`learn_xattr_support`). A backend-wide claim
+  would lie on a plain Samba.
+- **Source: the listing rides the read's own frame.** The engine tells the open what the copy will ask
+  (`Volume::open_read_stream_for_copy`, `cmdr_fs::metadata::MetadataAsk`), and `XattrAsk::of` turns it into a listing
+  only for a share with streams and a copy that asks about xattrs: smb2's `read_file_compound_sized_with_streams`
+  (CREATE + READ + QUERY_INFO + CLOSE) or `download_with_streams` (CREATE + QUERY_INFO). A file listing none costs no
+  round trip more (pinned `(1, 4)` against today's `(1, 3)`); a file with some costs one, its values read overlapped
+  (`Tree::get_xattrs`, `(2, 7)` for one tag). Values only for a destination that keeps them; for one that can't, the
+  names alone go to `metadata_outline` for the loss note (❌ never to `metadata`, where an empty value would be written
+  as a real one). A read that isn't a copy's, and a file behind a DFS link, lists nothing.
+- **Destination: on the staged temp, before the dates.** `write_from_stream_impl` asks the stream for `XATTRS` on a
+  share that has them and `put_copied_xattrs` writes them overlapped (`set_xattrs_on_new_file`, one round trip for small
+  ones, no existence probe: the copy just made the file). The one-frame path writes them after its CLOSE and before the
+  path stamp; the streaming path beside the still-open writer and before `stamp_writer`. Gotcha/Why: a stream write
+  moves the file's `LastWriteTime` on `streams_xattr`, so anything after the dates would undo them. A refusal (a value
+  past the server's limit, a name that isn't UTF-8, a path behind a DFS link) is `Refused` in the write's report, a
+  counted loss; only the session ending fails the write, as `stamp_taken` does.
+- **Folders** through `apply_metadata` after their subtree lands: the xattrs through smb2's `set_xattr` (which checks
+  the folder is still there), then the dates and flags in one frame. `folder_metadata` reads a source folder's with a
+  listing and one overlapped read.
+- **Copychunk moves no streams**, so a copy inside the share carries them itself: the listing runs beside the source's
+  open and stat (no round trip of its own), then a tagged file pays one to read them and one to write them on the open
+  copy, before its dates. Pinned by `smb_integration_a_server_side_copy_carries_the_streams_copychunk_leaves_behind`.
+- **Evidence** (verified on `smb-consumer-fruit`, Samba 4.20.6 with `catia fruit streams_xattr`, 2026-11-03, smb2 0.40.0
+  and `copy_xattrs_integration_test.rs`): a stream opens beside a `FileWriter` holding the file with `ShareAccess(0)`;
+  the writer's own date stamp outlasts the stream writes; the landing rename keeps every stream, one-frame and streamed
+  alike; a delete takes them with the file, so both rollbacks leave nothing behind
+  (`smb_xattrs_test.rs::smb_integration_a_rollback_takes_back_tagged_copies_on_the_share`). A plain Samba answers the
+  compounded listing with the default stream alone, so a read there reads "none". The fixture's file system keeps all of
+  a file's xattrs in one 4 KiB block (`STATUS_DISK_FULL` past it): a large resource fork needs a real NAS.
+- **On a QNAP** (verified on David's TS-464, QuTS hero, Samba 4.20 with `catia fruit qnap_macea streams_depot`,
+  2026-11-03, smb2's `nas_a_copy_keeps_its_xattrs_and_a_deleted_temp_leaves_its_fork_file` and a one-off probe through
+  `SmbVolume`): tags, a comment, FinderInfo, a 300 KiB resource fork, and a plain xattr round-trip byte for byte, and
+  the landing rename keeps them. The resource fork lives in a visible `._<name>` file (`fruit:resource = file`), and the
+  share's recycle bin turns a delete into a move that leaves it behind, through macOS's own client too. So every delete
+  takes its `._` file along, a staging temp's included: § "AppleDouble sidecars".
+- **Cost** (`examples/copy_xattrs_bench.rs`, `docs/notes/smb-copy-xattrs-bench-2026-11-03.md`): big-file reads and
+  writes unchanged within noise; a plain small file's read with the listing costs about 20–40 µs more of the server's
+  time on loopback (8–18% of a 0.2 ms read) and 0.3–0.4 ms on the QNAP over the LAN (+5–7% of a 6 ms read, one at a
+  time); a tagged file's read about 0.25 ms more and its write 0.5–1.4 ms more on loopback.
+- **Not verified**: a Synology, and Finder showing the tags through a mount (the byte-level match is smb2's proof).
+- **The Finder-mounted share keeps them on its own path** (the native chunked arm through `smbfs`; on the guest fixture,
+  which has no `vfs_fruit`, as `._` sidecars, and a resource fork is lost:
+  `crates/cmdr-operations/src/transfer/DETAILS.md` § "Local copies stage").
+
+## AppleDouble sidecars
+
+`apple_double.rs`. A QNAP keeps a file's resource fork in a visible `._<name>` (`vfs_fruit` with
+`fruit:resource = file`), and its recycle bin (`recycle bin = yes`) turns a delete into a move that leaves the `._` file
+behind, through macOS's own client and Finder too (`~/projects-git/vdavid/smb2/docs/notes/named-streams-and-xattrs.md`,
+seen over SSH on 2026-11-03). So after `delete_impl` (and a failed write's `delete_partial`) takes `<name>`, the volume
+deletes `._<name>` beside it when that file's first four bytes are AppleDouble's magic `00 05 16 07`; a person's own
+`._notes` stays.
+
+- **Cheap**: nothing goes out on a share without named streams, behind a DFS link, or before the share has shown a
+  sidecar: `Sidecars::seen` flips on a listing or stat naming a `._` entry (`read_listing`, `get_metadata_impl`) or a
+  copy writing `com.apple.ResourceFork` (`put_copied_xattrs`, `apply_xattrs_by_path`). Then each delete sends ONE probe
+  after it, `read_file_compound_sized` of 4 KiB (CREATE+READ+CLOSE, `NotFound` the usual answer; a bigger file reads its
+  head through a `FileReader`), and the delete only when the magic matches. Pinned `(1, 3)` before and `(2, 6)` after by
+  `apple_double_integration_test.rs`. Decision/Why sequential and not beside the delete: an open of `._<name>` racing
+  the delete could stand in the way of a server that unlinks the sidecar itself (`vfs_fruit` without a recycle bin).
+- **A share without streams keeps its `._` files.** There they're Finder's own AppleDouble (smbfs writes xattrs that
+  way), which a copy never reads, so a move off the share would lose them for good. On a share with streams a copy
+  carries the fork as the `AFP_Resource` stream (§ "Xattrs on copies"), so the sidecar is a duplicate once the file is
+  gone.
+- **A walk's own delete of a taken sidecar is done.** A folder delete lists `._a` beside `a`; if `a` goes first, the
+  walk's delete of `._a` would answer `NotFound`, which the volume walker reads as a failure on a first try
+  (`crates/cmdr-operations/src/delete/DETAILS.md` § "Waiting out a dropped share"). So a taken sidecar is remembered
+  (FIFO, 4,096, `Sidecars::take_back`) BEFORE its delete goes out, and one later `NotFound` for exactly that path
+  answers `Ok`. A batch (`delete_files`) already reads `NotFound` as done.
+- **Best-effort**: a probe that can't read logs at debug, a sidecar that won't delete at warn, and neither fails the
+  user's delete. A taken sidecar patches its folder's listing with its own `Deleted`.
+- **Folders** too: `._Folder` beside a deleted folder goes the same way.
+- **Rename and move within the share**: the server takes the sidecar along (verified on the QNAP by smb2, 2026-11-03),
+  so Cmdr does nothing there. A move OFF the share is a copy plus a delete of the source, so the delete takes it.
+- **Trash**: SMB has no trash (`trash_dir_for_path` answers `None`), so a direct-SMB "trash" is a delete. A Finder mount
+  trashes through macOS, which moves the sidecar itself.
+- **Undo and the recycle bin**: a delete isn't rollbackable, and the sidecar isn't journaled; the deleted file's own
+  journal row is unchanged. A rollback that deletes a copy Cmdr made takes its server-made sidecar too, and an undone
+  move off the share writes the fork back as a stream, which the server stores as a fresh `._` file. On a QNAP the
+  sidecar's delete is a move into `@Recycle` beside its file, so restoring both there restores the fork (by design of
+  the recycle bin; not verified).
+- **Not verified on the QNAP itself**: the fixture is the guest share playing one (visible `._` files plus a forced
+  `stores_xattrs`), since `smb-consumer-fruit` vetoes `._` names (`fruit:veto_appledouble`'s default).
+
+## Carrying an upload on
+
+**Decision**: a streamed write into a staging temp (`.cmdr-tmp-*`) takes smb2's `FileWriter::flush_checkpoint` every
+`CHECKPOINT_EVERY` (64 MiB) and reports the checkpoint's offset as `StreamWriteProgress::continues_from`, so
+`SmbVolume::continues_writes` says yes and the engine carries an upload on after a long outage rather than sending it
+again (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Carrying a file on after a long outage"). Code:
+`src/volume/checkpointed_write.rs`; `write_stream.rs` hands its streaming path to it.
+
+**Why a checkpoint, not the count.** `FileWriter::bytes_written` adds WRITEs up as they're answered, out of order, so it
+isn't a contiguous prefix, and an answered WRITE isn't durable until a FLUSH: a NAS that reboots can come back with a
+hole. A checkpoint is a drained window plus a FLUSH, so every byte before it is on the server's disk. The progress bar
+still shows the live count; only the carry-on point is the checkpoint.
+
+**How:**
+
+- **Kept as it's taken.** Each checkpoint goes into `SmbVolumeInner::write_checkpoints` by share path, so a write future
+  the engine drops (the stall watchdog) still leaves one. A transport fault (a write, the FLUSH, the source, `finish`)
+  closes the handle and keeps the temp; a source fault takes one more checkpoint first, since the share is up. Any other
+  failure, and a cancel, deletes the temp and forgets its checkpoint, as before. A landed write, a delete of the path
+  (`delete_impl`, which the engine's `abandon_attempt` reaches), and a fresh write to it forget it too.
+- **❗ Proven before a byte goes out.** `continue_write_from_stream` takes the kept checkpoint (refusing an `at` past
+  it; an earlier `at` is fine, every byte before it is flushed), stats the temp, and requires the same `FileIdentity`
+  AND the creation time read at the temp's first checkpoint, then opens it with smb2's `resume_file_writer`, which
+  checks identity and length again. The rest streams through the same loop, checkpointing as it goes, and smb2's
+  `finish` cuts what the failed write left past the last byte.
+- **Why the creation time too.** `FileIdentity` is the volume serial plus the server's index number, which on Samba is
+  the inode, and a filesystem hands an inode out again (ext4 does at once). A temp deleted and recreated at its name
+  could wear the old identity and pass smb2's check with someone else's bytes; it can't wear the old birth. Pinned by
+  the "reborn" cell, which fails with the check removed.
+- **Falls back, never splices.** A refusal (no checkpoint, past it, gone, replaced, reborn, shorter, `ResumeRefused`,
+  any server error) answers `NotSupported`, and the engine deletes the temp and runs the file from its first byte. A
+  transport fault before the reopen answers puts the checkpoint back for the next try.
+- **Bytes the dead session still had on their way** can land after the continuation's: they're the same source version
+  (the engine proved it) at the same offsets, so they rewrite identical bytes, and none sits past the file's end.
+- **Out of scope**: the one-frame compound path (a temp up to `max_write`, 8 MiB on Samba once the uplink is measured)
+  has nothing to carry on; a temp behind a DFS link fails the stat on the share's own tree, so it never checkpoints; a
+  server that won't identify the file never checkpoints either. An in-place rewrite of the temp that keeps its identity,
+  birth, and length is undetectable short of reading it back; nothing but Cmdr writes a `.cmdr-tmp-*` name.
+
+**What a checkpoint costs** (verified on the Docker guest share, Samba 4.23.8 on Alpine over overlayfs, macOS 27.0.1
+loopback, debug build, `smb_integration_checkpoint_cost` with 256 MiB × 5 rounds interleaved, two runs, 2026-11-11):
+with none 867–975 MB/s; every 1 MiB 301–340 MB/s (+2.0–2.3 ms per checkpoint); every 4 MiB 739–762 MB/s (+0.8–1.2 ms);
+every 16 MiB 961–1,084 MB/s; every 64 MiB 1,243–1,259 MB/s. From 16 MiB up the checkpointed write was FASTER than the
+unflushed one: the FLUSH keeps the server's dirty data bounded instead of leaving it all to the last `finish`. So a
+checkpoint costs about 2 ms of loopback time, a LAN adds about one round trip to that, and at 64 MiB that's well under 1
+% even at gigabit speed (64 MiB is about 0.6 s there). 64 MiB keeps what an outage sends again to at most 64 MiB plus a
+window; smaller buys little and costs more round trips on a slow link. Not measured on a real NAS's disks.
+
+**smb2 gaps worth closing upstream** (not blocking): `FileWriter` could hand out the CREATE response's creation time
+beside `identity()`, saving the stat at the first checkpoint, and `WriteCheckpoint` / `resume_file_writer` could carry
+and check it, so the reborn-inode case is closed inside smb2 for every consumer.
 
 ## Server-side copy (copychunk)
 
@@ -1156,7 +1450,7 @@ delete that descended into a junction deleted the target's files, a folder tree 
   the tag. So a selected link copies the way every cross-volume copy treats one, materializing its target, as a local
   link does (`crates/cmdr-operations/src/transfer/volume/copy_selected_link_tests.rs`). Up to two extra round trips, for
   such a link only. Pinned by `links_integration_test.rs`.
-- `exists`, `attributes_impl`, the rename's `either_end_is_a_directory`, and `copy_on_server`'s date stat describe the
+- `presence`, `attributes_impl`, the rename's `either_end_is_a_directory`, and `copy_on_server`'s date stat describe the
   link itself. On Windows a junction or `mklink /D` link keeps its `DIRECTORY` attribute, so nothing that asks "folder?"
   changes. `spelling.rs`'s probe only asks whether a prefix opens, which a link does.
 - `write_stream.rs` and `copy.rs` delete only a partial they wrote, never a link.
@@ -1192,17 +1486,18 @@ No fixture serves a junction.
 **Decision**: `SmbVolume::to_smb_path` returns `Result<String, VolumeError>` and refuses a path outside the mount root
 **Why**: it turns a path the frontend sent into the share-relative string that goes on the wire, and every way of
 GUESSING an answer for an out-of-root path put a real request at a real, wrong place. It compared the root as a raw
-STRING, so with root `/Volumes/naspi` a path under the sibling mount `/Volumes/naspi-1/x` stripped to `-1/x` — a legal
-file name on the share, which the server would happily create or delete. Anything that matched neither fell through to
-"strip the leading slash", so `/Users/me/notes.txt` went out as the share-relative `Users/me/notes.txt`. Matching whole
-path COMPONENTS (`Path::strip_prefix`) kills the first, and `VolumeError::NotFound` for the rest kills the second: a
-path that isn't on this volume genuinely isn't found there, and the caller surfaces that instead of acting elsewhere.
-`exists` maps the error to `false` (the honest answer to the question it was asked), and the post-mutation listing-cache
-patches go through `display_path_for`, which returns an `Option` so a write that already succeeded is never reported as
-failed because its parent path didn't convert. The Docker integration tests address the fixture share the same way
-production does, through `volume::testing::share_path` (and, app-side, `smb_index_scan_test::unique_base`), so a test
-path is either relative or absolute under `TEST_MOUNT_ROOT`; ❌ never a bare `format!("/{name}")`, which reads as a real
-absolute path somewhere else entirely.
+STRING, so with root `/Volumes/testshare` a path under the sibling mount `/Volumes/testshare-1/x` stripped to `-1/x` — a
+legal file name on the share, which the server would happily create or delete. Anything that matched neither fell
+through to "strip the leading slash", so `/Users/me/notes.txt` went out as the share-relative `Users/me/notes.txt`.
+Matching whole path COMPONENTS (`Path::strip_prefix`) kills the first, and `VolumeError::NotFound` for the rest kills
+the second: a path that isn't on this volume genuinely isn't found there, and the caller surfaces that instead of acting
+elsewhere. `presence` maps the error to `Absent` (the honest answer to the question it was asked; a refusal or a session
+that won't clone is `Unknown`, `mapping.rs::stat_presence`), and the post-mutation listing-cache patches go through
+`display_path_for`, which returns an `Option` so a write that already succeeded is never reported as failed because its
+parent path didn't convert. The Docker integration tests address the fixture share the same way production does, through
+`volume::testing::share_path` (and, app-side, `smb_index_scan_test::unique_base`), so a test path is either relative or
+absolute under `TEST_MOUNT_ROOT`; ❌ never a bare `format!("/{name}")`, which reads as a real absolute path somewhere
+else entirely.
 
 **Decision**: `map_smb_error` maps `ErrorKind::InvalidName` to its own `VolumeError::InvalidName`, never the `IoError`
 catch-all **Why**: `STATUS_OBJECT_NAME_INVALID` means the server refused the NAME, so it never looked for the file and
@@ -1444,12 +1739,18 @@ CLOSE's answer **Why**: smb2's `FileDownload::next_chunk` puts the CLOSE on the 
 and only the call after it waits for the answer. Waiting for that `None` before dropping `chunk_tx` cost every streamed
 file one round trip (+200 ms: 4 MiB about 830 → 630 ms). The producer breaks on `bytes_received() == total_size`, drops
 `chunk_tx`, then collects the CLOSE's answer, logging an error at debug and feeding a dead connection to the volume's
-state. A file that shrank mid-download still ends on `None`, which smb2 sends its CLOSE for inline. **Move safety**: a
-move deletes the source after the copy's stream ends. That's safe without the answer: `send_and_count` returns only once
-the per-socket FIFO writer task has written the CLOSE, so any delete issued afterwards on any clone of the connection
-sits behind it on the wire, and `Tree::open_file` opens with `FILE_SHARE_DELETE`, so even a delete overtaking it would
-only mark the file delete-pending until the CLOSE lands (verified against smb2 0.24.2's `stream.rs` and `connection.rs`,
-2026-09-23). Pinned by `smb_integration_a_streamed_read_ends_before_the_close_is_answered` on the `slow` fixture.
+state. A file that shrank mid-download still ends on `None`, which smb2 sends its CLOSE for inline. Pinned by
+`smb_integration_a_streamed_read_ends_before_the_close_is_answered` on the `slow` fixture. **Delete safety**: the read
+rides the transfer session and a delete the main one, so nothing orders that CLOSE against the delete on the wire, and a
+delete that overtakes it leaves the file delete-pending: still listed, its folder refusing removal, until the CLOSE
+lands (`closing_reads.rs`, pinned by `smb_integration_a_file_deleted_right_after_its_read_is_gone_from_the_listing`). An
+undo read such a folder as not empty and left it behind (#638, about 2 in 1,000 under 16 concurrent loops). So the read
+registers its path before handing out the last byte, and `delete_impl` waits for that path alone, which keeps both this
+round trip's saving and "a delete that returned means the file is gone" as far as our own reads go. Another client's
+handle can still hold a deleted entry listed for a moment: with a second session listing a folder in a loop, 21 of 2,000
+deletes of it were still listed right after and none 100 ms later (Samba 4.20.6, Docker guest share, 2026-11-01). It
+clears by itself and no client can prevent it, so a suite on the shared fixture waits for a listing after a delete to
+settle (`network_named_leaves_test_support.rs::names_settle_to`).
 
 **Decision**: streaming-write progress reports the SERVER-CONFIRMED byte count (`FileWriter::bytes_written()`), never
 the count handed to the pipeline **Why**: `write_chunk` returns as soon as a chunk's WRITEs are on the wire, inside
@@ -1505,9 +1806,10 @@ while the window fills (a strictly increasing sequence is the signature of count
 
 ## What a `VolumeError` payload carries
 
-`VolumeError::NotFound`, `PermissionDenied`, `AlreadyExists`, `IsADirectory`, and `DeletePending` are DEFINED to carry
-the PATH (`cmdr-fs/src/volume/types.rs`), and the transfer layer takes that literally:
-`transfer_error.rs::map_volume_error` forwards the payload straight into `SourceNotFound { path }` /
+`VolumeError::NotFound`, `PermissionDenied`, `AlreadyExists`, `IsADirectory`, `DeletePending`, and `FileInUse` (smb2's
+`ErrorKind::SharingViolation`: `STATUS_SHARING_VIOLATION` or `STATUS_FILE_LOCK_CONFLICT`, a file open somewhere else,
+cmdr-reports#110) are DEFINED to carry the PATH (`cmdr-fs/src/volume/types.rs`), and the transfer layer takes that
+literally: `transfer_error.rs::map_volume_error` forwards the payload straight into `SourceNotFound { path }` /
 `DestinationNotFound { path }`, which the frontend renders as the name of the file the user is missing.
 
 So `mapping.rs::map_smb_error` takes the path it is mapping a failure for, and `session.rs::handle_smb_result` takes the
@@ -1564,9 +1866,9 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   cache), `volume_impl_test.rs` (re-rooting and every capability flag), `reconnect_test.rs` (the reconnect early-exits,
   the transitions and the events they suppress, the watch-coverage gate, both retirement paths), `read_stream_test.rs`
   (the channel-backed read-stream consumer and the compound read's limit), `write_stream_test.rs` (the one-frame write's
-  limit and the single-shot write promise), `scan_test.rs` (the progress ticker), `retirement_test.rs`,
-  `watcher/archive_refresh_test.rs`, and the inline `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run
-  by default.
+  limit and the single-shot write promise), `scan_test.rs` (the progress ticker), `resume_test.rs` (when a held handle
+  gets a try at the next session, and when it stops), `retirement_test.rs`, `watcher/archive_refresh_test.rs`, and the
+  inline `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run by default.
 - `host_seam_test.rs` — the PACE of what this backend tells the listing seam, which no type can hold: one call per
   mutation, none per directory entry. Its server-free cells pin the addressing and that an un-stattable creation patches
   nothing; its Docker cell seeds a directory, walks it with a listing and a copy scan, and asserts
@@ -1586,6 +1888,8 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   or period, and so on), which the `unicode` fixture container seeds in the private-use bytes macOS smbfs writes: they
   list as the characters themselves with no private-use code point left, open and read (also through a directory whose
   own name carries one), and a name Cmdr writes round-trips.
+- `apple_double_integration_test.rs` — a delete taking its AppleDouble sidecar along (§ "AppleDouble sidecars"), on the
+  guest share playing a QNAP; `apple_double_test.rs` holds its server-free half.
 - `transfer_session_test.rs` — the transfer session against a real server, plus two server-free cells (§ "The transfer
   session").
 - `dfs_links_integration_test.rs` — every call family through a DFS link, against smb2's internal DFS fixtures, run by
@@ -1594,9 +1898,11 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   reconnect cycle, the refcounted scan pool, and what a supersede leaves alone.
 - `previous_session_integration_test.rs` — a reconnect naming the session it replaces, on the `auth` fixture through
   `black_hole_proxy.rs` (§ "A replacement session names the one it replaces").
+- `reattach_integration_test.rs` — a held reader and a streaming download carrying on after their connection drops, and
+  refusing a file rewritten meanwhile (§ "Carrying a handle across a reconnect"), through `black_hole_proxy.rs`.
 - `src/connection_integration_test.rs` — the three answers `try_open_share` hears from the `both` fixture: a guest
   refused at TreeConnect, the allowed account let in, and a missing share's bad network name. What the app makes of them
-  is `apps/desktop/src-tauri/src/network/share_access_test.rs`.
+  is `apps/desktop/src-tauri/src/network/os_mount/share_access_test.rs`.
 - **The byte path is three files split by contract**, all declared from `volume/mod.rs`. A new byte-path cell adds
   itself to the matching contract rather than growing one file; a cell that straddles goes where its ASSERTION lives,
   not where its setup does.
@@ -1607,26 +1913,34 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
     shape (server-confirmed, never queued), cancel and mid-write cancel, multi-chunk sources, and the error /
     partial-cleanup path with the `ErroringReadStream` double. The cross-volume streaming copy is here because every
     assertion it makes is about what arrived on the share, even though its source is an `InMemoryVolume`.
+  - `checkpointed_write_integration_test.rs` — `continue_write_from_stream` (§ "Carrying an upload on"): a temp cut on
+    the transport carries on from its checkpoint, or from an earlier one, byte for byte; a tail past the checkpoint is
+    overwritten and trimmed; a temp past its checkpoint, truncated, replaced, reborn (same identity, another creation
+    time), gone, or never checkpointed is refused with nothing created; a refusal that isn't the transport keeps
+    nothing. Plus `smb_integration_checkpoint_cost`, the interval measurement: opt-in with
+    `CMDR_MEASURE_CHECKPOINT_COST=1` and `--nocapture`, a no-op in the fixture lane (a full run outran its nextest cap).
   - `wire_shape_integration_test.rs` — what a byte-path op COSTS, which neither of the above asks: the hinted read's ONE
     compound frame and the `quick_read_limit` boundary where it gives way to streaming (on a cold connection `(1, 3)` at
-    512 KiB, `(0, 4)` one byte over, in two chunks; after a measuring download, `(1, 3)` for 2 MiB), the streamed read
-    ending at its last byte rather than at the CLOSE's answer (timed on the `slow` fixture, where that answer is 200 ms
-    away), the single-shot write promise the transfer layer skips `.cmdr-tmp-*` staging on (the wire proof and the
-    `write_is_single_shot` predicate behind it, kept together, and where that promise stops: one upload chunk on a cold
-    connection, what a measured uplink moves in 250 ms after, with a staged write over it streaming and a promised one
-    still `(2, 9)`), the copy-slot clamp, and a delete's one frame (§ "Junctions and symlinks"). Its frame assertions
-    read `test_support.rs::request_counts`, the diagnostics-metric reader. **Every cell here asserts on the PAIR
-    `(compound_requests_sent, requests_sent)`, because `requests_sent` alone reads like a frame count and is not one**:
-    smb2 ticks it once per sub-op of a chain (`allocate_msg_id` is the funnel every send path goes through), while
-    `compound_requests_sent` counts the chain, and `execute_compound` hands the whole chain to one `send_and_count`. So
-    a hinted read is `(1, 3)` for one frame carrying CREATE+READ+CLOSE, and the single-shot write is `(2, 9)` for two
-    frames, its own four ops and the post-write stat's five (CREATE, three QUERY_INFOs, the last the reparse tag, CLOSE;
-    verified against Samba 4.23.8 in the `smb-consumer` container on smb2 0.34.0, 2026-10-20). Reading the second number
-    as round trips costs an afternoon: it makes `requests == 1` look like the fast path's proof, and that assertion is
-    unsatisfiable by construction. The pair also asserts more than either half: a streaming open reads as `(0, 3)`, a
-    loose round trip beside the compound as `(1, 4)`. The copy-concurrency cell exercises neither byte path; it sits
-    here because its subject is the credit window of § "Copy concurrency and the credit window", which the sized read
-    and the slot clamp are the two halves of.
+    512 KiB, `(1, 8)` one byte over (the open is a compound carrying its version), in two chunks; after a measuring
+    download, `(1, 3)` for 2 MiB), the streamed read ending at its last byte rather than at the CLOSE's answer (timed on
+    the `slow` fixture, where that answer is 200 ms away), the single-shot write promise the transfer layer skips
+    `.cmdr-tmp-*` staging on (the wire proof and the `write_is_single_shot` predicate behind it, kept together, and
+    where that promise stops: one upload chunk on a cold connection, what a measured uplink moves in 250 ms after, with
+    a staged write over it streaming and a promised one still `(2, 9)`), the copy-slot clamp, and a delete's one frame
+    (§ "Junctions and symlinks"). Its frame assertions read `test_support.rs::request_counts`, the diagnostics-metric
+    reader, on a volume with no watcher (`make_counting_volume`: a watcher stats every change on the fixture's shared
+    share over the main session, so another suite's writes landed in a count, #638). **Every cell here asserts on the
+    PAIR `(compound_requests_sent, requests_sent)`, because `requests_sent` alone reads like a frame count and is not
+    one**: smb2 ticks it once per sub-op of a chain (`allocate_msg_id` is the funnel every send path goes through),
+    while `compound_requests_sent` counts the chain, and `execute_compound` hands the whole chain to one
+    `send_and_count`. So a hinted read is `(1, 3)` for one frame carrying CREATE+READ+CLOSE, and the single-shot write
+    is `(2, 9)` for two frames, its own four ops and the post-write stat's five (CREATE, three QUERY_INFOs, the last the
+    reparse tag, CLOSE; verified against Samba 4.23.8 in the `smb-consumer` container on smb2 0.34.0, 2026-10-20).
+    Reading the second number as round trips costs an afternoon: it makes `requests == 1` look like the fast path's
+    proof, and that assertion is unsatisfiable by construction. The pair also asserts more than either half: a streaming
+    open reads as `(0, 3)`, a loose round trip beside the compound as `(1, 4)`. The copy-concurrency cell exercises
+    neither byte path; it sits here because its subject is the credit window of § "Copy concurrency and the credit
+    window", which the sized read and the slot clamp are the two halves of.
 - `links_integration_test.rs` — a Unix symlink made inside the guest container (`run_in_the_guest_container`): a stat
   reports it, deleting it leaves its target, a selected folder symlink scans and reads as its folder, Samba's listing
   doesn't mark it, and `entry_kind` names it in one frame (§ "Junctions and symlinks").

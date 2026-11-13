@@ -33,6 +33,7 @@
 //! land, a remote parent supplies bytes by implementing [`ArchiveByteSource`]
 //! over its ranged reads, with no change to the index/reader layer.
 
+use cmdr_fs::volume::Presence;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -52,8 +53,8 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
-    BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, PasswordLocked, ScanBoundary,
-    SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeReadStream, WatchCoverage,
+    BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, LockedContainer, PasswordLocked,
+    ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeReadStream, WatchCoverage,
 };
 use streams::{ArchiveSequentialExtract, ArchiveVolumeReadStream, VolumeByteSource};
 
@@ -495,14 +496,17 @@ impl Volume for ArchiveVolume {
         })
     }
 
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
         let inner = self.inner_path(path);
         Box::pin(async move {
-            // An unreadable archive (parse error or a lost remote) has no
-            // browsable entries.
+            // An archive that won't open (it needs a password, it doesn't parse,
+            // its remote is lost) can't say what's inside: `Unknown`, ❌ never
+            // `Absent`, which walked a pane out of a locked archive as if its
+            // folder were deleted.
             match self.index().await {
-                Ok(index) => index.exists(&inner),
-                Err(_) => false,
+                Ok(index) if index.exists(&inner) => Presence::Present,
+                Ok(_) => Presence::Absent,
+                Err(_) => Presence::Unknown,
             }
         })
     }
@@ -583,7 +587,7 @@ impl Volume for ArchiveVolume {
         &'a self,
         path: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.scan_subtree(path))
+        Box::pin(self.scan_subtree(path, cmdr_fs::mac_only_files::MacOnlyFiles::Include))
     }
 
     /// Overridden so a transfer's tree gets every entry, not one opaque row per
@@ -840,8 +844,14 @@ fn to_volume_error(err: ArchiveError) -> VolumeError {
         // Password-protected: a typed signal the frontend prompts on (distinct
         // from the rejection family below so it never reads as "damaged"). No
         // password tried yet vs. a rejected one:
-        ArchiveError::Encrypted => VolumeError::NeedsPassword { wrong_attempt: false },
-        ArchiveError::WrongPassword => VolumeError::NeedsPassword { wrong_attempt: true },
+        ArchiveError::Encrypted => VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: false,
+        },
+        ArchiveError::WrongPassword => VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: true,
+        },
         // The rejection family — "this backend can't or won't serve this
         // archive": not-a-zip, an unsupported codec, or a synthesized tree past
         // the node-count DoS cap, or an encryption no password can open (RAR:

@@ -102,14 +102,9 @@
     "screenshot": "search-dialog.png",
     "screenshotNote": "Cmdr’s search, select, and filter surfaces are one shared dialog: a mode row at the top, the query bar, the scope and filter controls under it, and results below. This shows that dialog; your string is one of those controls, one of the filter or date options, or a line in the results area."
   },
-  "queryUi.empty.tip": "Tip: <newKey>⌘N</newKey> starts fresh, <historyKey>⌘H</historyKey> shows recent searches.",
-  "@queryUi.empty.tip": {
-    "description": "Keyboard tip at the bottom of the search dialog's empty state, when AI search is off. The <newKey> and <historyKey> tags wrap keyboard-shortcut glyphs (rendered as small key badges); keep them around the shortcut text and keep the surrounding sentence reading naturally. The glyphs ⌘N and ⌘H are macOS shortcuts and must stay as-is.",
-    "screenshot": "search-dialog.png"
-  },
-  "queryUi.empty.tipAi": "Tip: <newKey>⌘N</newKey> starts fresh, <historyKey>⌘H</historyKey> shows recent searches, <aiKey>⌘Enter</aiKey> runs an AI search.",
-  "@queryUi.empty.tipAi": {
-    "description": "Keyboard tip at the bottom of the search dialog's empty state, when AI search is on (adds the AI-run shortcut). The tags wrap keyboard-shortcut glyphs (rendered as small key badges). The glyphs ⌘N, ⌘H, and ⌘Enter are macOS shortcuts and must stay as-is.",
+  "queryUi.empty.keysTip": "Tip: <newChip></newChip> starts fresh, <historyChip></historyChip> shows recent searches.",
+  "@queryUi.empty.keysTip": {
+    "description": "Keyboard tip at the bottom of the search dialog's empty state (the Search and Select files dialogs). The empty <newChip></newChip> and <historyChip></historyChip> tags are where the two keys show, as key caps: the key that clears the dialog for a new search (⌘N on a Mac, Ctrl+N on Windows and Linux) and the key that shows the recent searches (⌘Y on a Mac, Ctrl+H on Windows and Linux). Keep each empty tag where its key belongs and keep the sentence reading naturally around them. \"Starts fresh\" means it clears the query, filters, and results for a new search.",
     "screenshot": "search-dialog.png",
     "screenshotNote": "Cmdr’s search, select, and filter surfaces are one shared dialog: a mode row at the top, the query bar, the scope and filter controls under it, and results below. This shows that dialog; your string is one of those controls, one of the filter or date options, or a line in the results area."
   },
@@ -132,7 +127,7 @@
       "countText": "the number of indexed entries, already formatted for display (for example 1,234,567)",
       "count": "the same number of entries (drives the singular/plural form of the noun)"
     },
-    "screenshot": "filter-popover.png"
+    "screenshot": "search-dialog.png"
   },
   "queryUi.ai.lead": "Here’s what the agent did:",
   "@queryUi.ai.lead": {
@@ -1034,22 +1029,21 @@
     "screenshot": "search-dialog.png",
     "screenshotNote": "Cmdr’s search, select, and filter surfaces are one shared dialog: a mode row at the top, the query bar, the scope and filter controls under it, and results below. This shows that dialog; your string is one of those controls, one of the filter or date options, or a line in the results area."
   },
-  "queryUi.date.preset.thisMonth": "1st of {month} {time}",
+  "queryUi.date.preset.thisMonth": "{date} {time}",
   "@queryUi.date.preset.thisMonth": {
-    "description": "Preset cell in the Modified popover meaning 'since the 1st of the current month'. The year is omitted because it's the current year. '1st' is an ordinal (first day); adapt the ordinal form to your language.",
+    "description": "Preset cell in the Modified popover meaning 'since the 1st of the current month'. The year is omitted because it's the current year.",
     "placeholders": {
-      "month": "the localized current month name (for example May)",
+      "date": "the first day of the current month, already worded by your language's own date format with day and month (for example “May 1”, “1 мая”), so it's in the right case",
       "time": "the start-of-day time, here always '0:00' (midnight)"
     },
     "screenshot": "search-dialog.png",
     "screenshotNote": "Cmdr’s search, select, and filter surfaces are one shared dialog: a mode row at the top, the query bar, the scope and filter controls under it, and results below. This shows that dialog; your string is one of those controls, one of the filter or date options, or a line in the results area."
   },
-  "queryUi.date.preset.lastMonth": "1st of {month}, {year}, {time}",
+  "queryUi.date.preset.lastMonth": "{date}, {time}",
   "@queryUi.date.preset.lastMonth": {
-    "description": "Preset cell in the Modified popover meaning 'since the 1st of last month'. The year is always included so a reader in January isn't confused about which December is meant. '1st' is an ordinal (first day).",
+    "description": "Preset cell in the Modified popover meaning 'since the 1st of last month'. The date always carries the year so a reader in January isn't confused about which December is meant.",
     "placeholders": {
-      "month": "the localized previous-month name (for example April)",
-      "year": "the four-digit year of that month (for example 2026)",
+      "date": "the first day of last month with its year, already worded by your language's own date format (for example “April 1, 2026”, “1 апреля 2026 г.”)",
       "time": "the start-of-day time, here always '0:00' (midnight)"
     },
     "screenshot": "search-dialog.png",

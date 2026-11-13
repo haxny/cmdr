@@ -47,7 +47,6 @@ use tauri_specta::{Builder, collect_events};
 
 use crate::agent::chat::stream::AskCmdrTurn;
 use crate::agent::suggested_ops::SuggestionsChanged;
-use crate::agent::tools::propose::rename::BulkRenameCheckProgress;
 use crate::agent::wake::{AgentWakeStaged, AgentWakeStatus};
 use crate::clipboard::ClipboardPasteSettled;
 use crate::commands::search::SearchIndexReadyEvent;
@@ -77,11 +76,12 @@ use crate::network::{
     SmbFellBackToOsMount, SmbOsMountNoticeWithdrawn, VolumeConnectionChanged, VolumeReconnectRequested,
 };
 use crate::operations_host::{VolumesBusyChanged, wire};
-use crate::reveal::RevealDelivered;
+use crate::reveal::{RevealDelivered, RevealNotShown, RevealTabsDropped};
 use crate::search::live::events::{SearchCancelledEvent, SearchCompleteEvent, SearchErrorEvent, SearchProgressEvent};
 use crate::security_notices::SecurityNoticeRaised;
 use crate::space_poller::{LowDiskSpacePayload, VolumeSpaceChanged};
 use crate::state_recovery::StateRecoveryQueued;
+use crate::tools::propose::rename::BulkRenameCheckProgress;
 use crate::volume_broadcast::{
     ServerPlaceMoved, VolumeContextAction, VolumeMounted, VolumeRootChanged, VolumeUnmounted, VolumesChanged,
 };
@@ -100,6 +100,7 @@ use crate::ai::{
 };
 use crate::downloads::global_shortcut::GlobalShortcutFired;
 use crate::downloads::watcher::DownloadDetectedEvent;
+use crate::drop_in::events::{DragPayloadKindEvent, PromiseDropFailed, PromiseDropReady, PromiseDropStarted};
 use crate::error_reporter::auto_dispatcher::ErrorReportAutoSent;
 use crate::file_system::watcher::DirectoryDeletedEvent;
 use crate::menu::{
@@ -173,6 +174,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::delete_files,
                     crate::commands::file_system::trash_files,
                     crate::commands::file_system::trash_routing_for_paths,
+                    crate::commands::file_system::check_home_folder_guard,
                     crate::commands::file_system::cancel_write_operation,
                     crate::commands::file_system::start_scan_preview,
                     crate::commands::file_system::cancel_scan_preview,
@@ -208,6 +210,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::prepare_self_drag_overlay,
                     crate::commands::file_system::clear_self_drag_overlay,
                     crate::commands::file_system::set_self_drag_resolved_op,
+                    crate::commands::file_system::release_promise_drop,
                     crate::commands::file_system::get_git_repo_info,
                     crate::commands::file_system::subscribe_git_state,
                     crate::commands::file_system::unsubscribe_git_state,
@@ -305,6 +308,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::child_window_state::get_child_window_rect,
                     crate::commands::child_window_state::set_child_window_rect,
                     crate::commands::child_window_state::close_child_window,
+                    crate::commands::child_window_state::show_child_window,
                     crate::commands::window_ordering::raise_child_window,
                     crate::commands::file_viewer::viewer_open,
                     crate::commands::file_viewer::viewer_open_as_text,
@@ -323,6 +327,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_viewer::viewer_write_range_to_file,
                     crate::commands::file_viewer::viewer_setup_menu,
                     crate::commands::file_viewer::viewer_set_word_wrap,
+                    crate::commands::menu::viewer_forward_edit_action_to_page,
                     crate::commands::file_viewer::viewer_set_search_input_focused,
                     crate::commands::file_viewer::viewer_set_history_state,
                     crate::commands::file_viewer::viewer_get_encoding_options,
@@ -352,7 +357,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::menu::show_function_key_bar_context_menu,
                     crate::commands::menu::show_viewer_context_menu,
                     crate::commands::menu::show_queue_row_context_menu,
-                    crate::commands::file_actions::show_in_finder,
+                    crate::commands::file_actions::reveal_in_file_manager,
                     crate::commands::quick_look::quick_look_open,
                     crate::commands::quick_look::quick_look_set_path,
                     crate::commands::quick_look::quick_look_close,
@@ -364,15 +369,16 @@ macro_rules! ipc_command_manifest {
                     crate::commands::share_link::copy_share_link,
                     crate::commands::file_actions::cloud_make_available_offline,
                     crate::commands::file_actions::cloud_remove_download,
-                    crate::mcp::pane_state::update_left_pane_state,
-                    crate::mcp::pane_state::update_right_pane_state,
-                    crate::mcp::pane_state::update_focused_pane,
-                    crate::mcp::pane_state::update_pane_tabs,
-                    crate::mcp::dialog_state::notify_dialog_opened,
-                    crate::mcp::dialog_state::notify_dialog_closed,
-                    crate::mcp::dialog_state::register_known_dialogs,
-                    crate::mcp::archive_password::notify_archive_password_prompt,
-                    crate::mcp::archive_password::notify_archive_password_dismissed,
+                    crate::ui_state::pane_state::update_left_pane_state,
+                    crate::ui_state::pane_state::update_right_pane_state,
+                    crate::ui_state::pane_state::update_focused_pane,
+                    crate::ui_state::pane_state::update_pane_tabs,
+                    crate::ui_state::dialog_state::notify_dialog_opened,
+                    crate::ui_state::dialog_state::notify_dialog_closed,
+                    crate::ui_state::dialog_state::register_known_dialogs,
+                    crate::tools::ask::answer_tool_ask,
+                    crate::ui_state::archive_password::notify_archive_password_prompt,
+                    crate::ui_state::archive_password::notify_archive_password_dismissed,
                     crate::commands::sync_status::get_sync_status,
                     crate::commands::smb_diagnostics::list_smb_volumes,
                     crate::commands::smb_diagnostics::get_smb_diagnostics,
@@ -384,6 +390,7 @@ macro_rules! ipc_command_manifest {
                     crate::space_poller::unwatch_volume_space,
                     crate::space_poller::set_disk_space_threshold,
                     crate::space_poller::set_low_disk_space_config,
+                    crate::space_poller::set_index_pause_free_space_percent,
                     crate::commands::analytics::track_event,
                     crate::update_schedule::update_check_due_in,
                     crate::update_schedule::record_update_check,
@@ -447,6 +454,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::settings::set_show_safe_save_files_cmd,
                     crate::commands::settings::set_show_staging_temp_files_cmd,
                     crate::commands::settings::set_smb_concurrency_cmd,
+                    crate::commands::settings::set_require_smb_encryption,
                     crate::commands::settings::set_log_llm_calls,
                     crate::commands::settings::set_image_index_enabled,
                     crate::commands::settings::set_operation_log_enabled,
@@ -513,6 +521,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::search::sort_search_results,
                     crate::commands::search::search_files_streaming,
                     crate::commands::search::cancel_search,
+                    crate::commands::search::is_search_run_live,
                     crate::commands::search::release_search_index,
                     crate::commands::search::translate_search_query,
                     crate::commands::search::parse_search_scope,
@@ -540,8 +549,13 @@ macro_rules! ipc_command_manifest {
                     crate::commands::whats_new::get_security_advisories,
                     crate::quit::commands::quit_confirm,
                     crate::quit::commands::quit_cancel,
+                    crate::quit::commands::quit_app,
+                    crate::quit::commands::relaunch_app,
                     crate::commands::operation_log::get_recent_operation_log_entries,
                     crate::commands::operation_log::get_operation_log_detail,
+                    crate::commands::operation_log::start_operation_log_tree_backfill,
+                    crate::commands::operation_log::cancel_operation_log_tree_backfill,
+                    crate::commands::operation_log::get_operation_log_tree,
                     crate::commands::operation_log::rollback_operation,
                     crate::commands::operation_log::undo_operations,
                     crate::commands::agent::ask_cmdr_send_message,
@@ -599,6 +613,8 @@ macro_rules! ipc_command_manifest {
                     crate::space_poller::set_disk_space_size_format,
                     crate::main_window_visibility::set_main_window_visible,
                     crate::commands::menu_state::update_sort_menu,
+                    crate::commands::menu_state::set_menu_mnemonics_suspended,
+                    crate::commands::menu_state::get_menu_bar_title_mnemonics,
                 ]
                 dispatch_only: [
                     // Generic over `R: tauri::Runtime`, which `collect_functions!` can't take.
@@ -639,14 +655,18 @@ macro_rules! ipc_command_manifest {
                     crate::commands::error_reporter::get_auto_sent_report_preview,
                 ]
             }
-            // MTP devices, and the stubs every other target answers with.
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            // MTP devices, through `mtp-rs` on every OS.
+            cfg(all()) {
                 typed: [
                     crate::commands::mtp::set_mtp_enabled,
                     crate::commands::mtp::connect_mtp_device,
                     crate::commands::mtp::get_ptpcamerad_workaround_command,
-                    // Android over ADB. ❌ No stub counterpart, like SFTP: the
-                    // backend is macOS + Linux only.
+                ]
+                dispatch_only: []
+            }
+            // Android over ADB: pure Rust over the local `adb` server's socket, so every OS.
+            cfg(all()) {
+                typed: [
                     crate::adb::commands::set_adb_settings,
                     crate::adb::commands::connect_adb_device,
                     crate::adb::commands::cancel_adb_connect,
@@ -655,20 +675,12 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            cfg(not(any(target_os = "macos", target_os = "linux"))) {
-                typed: [
-                    crate::stubs::mtp::set_mtp_enabled,
-                    crate::stubs::mtp::connect_mtp_device,
-                    crate::stubs::mtp::get_ptpcamerad_workaround_command,
-                ]
-                dispatch_only: []
-            }
             // The bindings a user runs must not move when a lane turns on a test-only feature: the
             // regen runs while the crate compiles its own tests (that's where `export_bindings_test`
             // writes the file), so holding these back there is what lets every cargo lane share one
             // feature set, and so one `target/`. The E2E specs reach them by raw invoke.
             // `scripts/check/checks/DETAILS.md` § "One feature set across the cargo lanes".
-            cfg(all(feature = "virtual-mtp", any(target_os = "macos", target_os = "linux"))) {
+            cfg(feature = "virtual-mtp") {
                 typed unless cfg(test): [
                     crate::commands::mtp::rescan_virtual_mtp,
                     crate::commands::mtp::pause_virtual_mtp_watcher,
@@ -676,10 +688,8 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // Volumes. One block for both platforms: `commands::volumes` is the whole
-            // command layer, and the platform difference lives a layer down in
-            // `crate::volumes` vs `crate::volumes_linux`, which it picks by `cfg`.
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            // Volumes: one command layer over the `volumes` seam.
+            cfg(all()) {
                 typed: [
                     crate::commands::volumes::list_volumes,
                     crate::commands::volumes::resolve_path_volume,
@@ -689,18 +699,8 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            cfg(not(any(target_os = "macos", target_os = "linux"))) {
-                typed: [
-                    crate::stubs::volumes::list_volumes,
-                    crate::stubs::volumes::resolve_path_volume,
-                    crate::stubs::volumes::resolve_location,
-                    crate::stubs::volumes::get_default_volume_id,
-                    crate::stubs::volumes::get_volume_space,
-                ]
-                dispatch_only: []
-            }
-            // Network hosts and shares.
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            // Network hosts and shares, and signing in to a volume that asked, whatever its backend.
+            cfg(all()) {
                 typed: [
                     crate::commands::network::list_network_hosts,
                     crate::commands::network::resolve_host,
@@ -732,9 +732,21 @@ macro_rules! ipc_command_manifest {
                     crate::commands::volume_sign_in::remember_volume_sign_in,
                     crate::commands::volume_sign_in::get_volume_sign_in_state,
                     crate::commands::network::disconnect_smb_volume,
+                ]
+                dispatch_only: []
+            }
+            // Eject: the volumes seam's, macOS and Linux for now. Between the network halves only
+            // so `bindings.ts` keeps its order.
+            cfg(any(target_os = "macos", target_os = "linux")) {
+                typed: [
                     crate::commands::eject::eject_volume,
                     crate::commands::eject::eject_all_on_disk,
                     crate::commands::eject::get_ejecting_volume_ids,
+                ]
+                dispatch_only: []
+            }
+            cfg(all()) {
+                typed: [
                     crate::commands::network::set_smb_account_preference,
                     crate::commands::network::disconnect_network_host,
                     crate::commands::network::note_network_action,
@@ -745,10 +757,8 @@ macro_rules! ipc_command_manifest {
             }
             // SFTP servers: host-key trust, secrets, and the server list. Connecting
             // goes through the protocol-agnostic `commands::servers` block below.
-            // ❌ Deliberately no `stubs::` counterpart — that file exists because SMB
-            // browsing is macOS-only, and stubbing SFTP would turn it off on Linux, where
-            // the Docker E2E lane runs.
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            // Pure Rust, so every OS, like the WebDAV, S3, NFS, and server blocks below.
+            cfg(all()) {
                 typed: [
                     crate::commands::sftp::approve_sftp_host_key,
                     crate::commands::sftp::forget_sftp_host_key,
@@ -760,9 +770,8 @@ macro_rules! ipc_command_manifest {
                 dispatch_only: []
             }
             // WebDAV servers: certificate pins, secrets, and the server list. Connecting
-            // goes through the protocol-agnostic `commands::servers` block below. Same
-            // gate and same no-stub reasoning as the SFTP block above.
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            // goes through the protocol-agnostic `commands::servers` block below.
+            cfg(all()) {
                 typed: [
                     crate::commands::webdav::approve_webdav_certificate,
                     crate::commands::webdav::forget_webdav_certificate,
@@ -774,9 +783,8 @@ macro_rules! ipc_command_manifest {
                 dispatch_only: []
             }
             // S3 accounts: the secret and the unattended-reconnect answer.
-            // Connecting goes through `commands::servers` below. Same gate and same
-            // no-stub reasoning as the SFTP block.
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            // Connecting goes through `commands::servers` below.
+            cfg(all()) {
                 typed: [
                     crate::commands::s3::save_s3_credentials,
                     crate::commands::s3::get_s3_unattended_reconnect,
@@ -786,9 +794,8 @@ macro_rules! ipc_command_manifest {
                 dispatch_only: []
             }
             // NFS servers: what the add form asks before a place exists. Connecting
-            // goes through `commands::servers` below. Same gate and same no-stub
-            // reasoning as the SFTP block.
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            // goes through `commands::servers` below.
+            cfg(all()) {
                 typed: [
                     crate::commands::nfs::list_nfs_exports,
                     crate::commands::nfs::guess_nfs_identity,
@@ -796,9 +803,8 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // The protocol-agnostic server family, over the two blocks above. Same
-            // gate and same no-stub reasoning.
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            // The protocol-agnostic server family, over the blocks above.
+            cfg(all()) {
                 typed: [
                     crate::commands::servers::list_saved_servers,
                     crate::commands::servers::connect_saved_place,
@@ -821,59 +827,10 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            cfg(not(any(target_os = "macos", target_os = "linux"))) {
-                typed: [
-                    crate::stubs::network::note_network_action,
-                    crate::stubs::network::set_servers_view_shown,
-                    crate::stubs::network::set_network_enabled,
-                    crate::stubs::network::list_network_hosts,
-                    crate::stubs::network::resolve_host,
-                    crate::stubs::network::connect_to_server,
-                    crate::stubs::network::get_network_discovery_state,
-                    crate::stubs::network::list_shares_on_host,
-                    crate::stubs::network::prefetch_shares,
-                    crate::stubs::network::get_known_share_by_name,
-                    crate::stubs::network::update_known_share,
-                    crate::stubs::network::get_username_hint,
-                    crate::stubs::network::save_smb_credentials,
-                    crate::stubs::network::get_smb_credentials,
-                    crate::stubs::network::has_cached_smb_credentials,
-                    crate::stubs::network::delete_smb_credentials,
-                    crate::stubs::network::is_using_credential_file_fallback,
-                    crate::stubs::network::list_shares_with_credentials,
-                    crate::stubs::network::mount_network_share,
-                    crate::stubs::network::upgrade_to_smb_volume,
-                    crate::stubs::network::upgrade_to_smb_volume_with_credentials,
-                    crate::stubs::network::system_has_saved_smb_password,
-                    crate::stubs::network::upgrade_to_smb_volume_using_saved_password,
-                    crate::stubs::network::get_smb_direct_connection_enabled,
-                    crate::stubs::network::set_smb_direct_connection_enabled,
-                    crate::stubs::network::reconnect_volume,
-                    crate::stubs::network::reconnect_volume_with_credentials,
-                    crate::stubs::network::remember_volume_sign_in,
-                    crate::stubs::network::get_volume_sign_in_state,
-                    crate::stubs::network::disconnect_smb_volume,
-                    crate::stubs::network::set_smb_account_preference,
-                    crate::stubs::network::disconnect_network_host,
-                ]
-                dispatch_only: []
-            }
             // Accent color.
-            cfg(target_os = "macos") {
+            cfg(all()) {
                 typed: [
-                    crate::accent_color::get_accent_color,
-                ]
-                dispatch_only: []
-            }
-            cfg(target_os = "linux") {
-                typed: [
-                    crate::accent_color_linux::get_accent_color,
-                ]
-                dispatch_only: []
-            }
-            cfg(not(any(target_os = "macos", target_os = "linux"))) {
-                typed: [
-                    crate::stubs::accent_color::get_accent_color,
+                    crate::system_look::get_accent_color,
                 ]
                 dispatch_only: []
             }
@@ -924,75 +881,35 @@ macro_rules! ipc_command_manifest {
             }
             // Accessibility > Display options (Reduce transparency, Increase contrast,
             // Differentiate without color).
-            cfg(target_os = "macos") {
+            cfg(all()) {
                 typed: [
-                    crate::display_accessibility::get_display_accessibility,
-                ]
-                dispatch_only: []
-            }
-            cfg(not(target_os = "macos")) {
-                typed: [
-                    crate::stubs::display_accessibility::get_display_accessibility,
+                    crate::system_look::get_display_accessibility,
                 ]
                 dispatch_only: []
             }
             // Liquid Glass slider.
-            cfg(target_os = "macos") {
+            cfg(all()) {
                 typed: [
-                    crate::glass_tint::get_glass_tint_amount,
-                ]
-                dispatch_only: []
-            }
-            cfg(not(target_os = "macos")) {
-                typed: [
-                    crate::stubs::glass_tint::get_glass_tint_amount,
+                    crate::system_look::get_glass_tint_amount,
                 ]
                 dispatch_only: []
             }
             // System text size.
-            cfg(target_os = "macos") {
+            cfg(all()) {
                 typed: [
-                    crate::text_size::get_system_text_size_multiplier,
-                ]
-                dispatch_only: []
-            }
-            cfg(not(target_os = "macos")) {
-                typed: [
-                    crate::stubs::text_size::get_system_text_size_multiplier,
+                    crate::system_look::get_system_text_size_multiplier,
                 ]
                 dispatch_only: []
             }
             // Permissions.
-            cfg(target_os = "macos") {
+            cfg(all()) {
                 typed: [
                     crate::permissions::check_full_disk_access,
                     crate::permissions::check_full_disk_access_quiet,
-                    crate::permissions::get_macos_major_version,
+                    crate::permissions::get_os_major_version,
                     crate::permissions::open_privacy_settings,
                     crate::permissions::open_appearance_settings,
                     crate::permissions::open_system_settings_url,
-                ]
-                dispatch_only: []
-            }
-            cfg(target_os = "linux") {
-                typed: [
-                    crate::permissions_linux::check_full_disk_access,
-                    crate::permissions_linux::check_full_disk_access_quiet,
-                    crate::permissions_linux::get_macos_major_version,
-                    crate::permissions_linux::open_privacy_settings,
-                    crate::permissions_linux::open_appearance_settings,
-                    crate::permissions_linux::open_system_settings_url,
-                ]
-                dispatch_only: []
-            }
-            cfg(not(any(target_os = "macos", target_os = "linux"))) {
-                typed: [
-                    crate::stubs::permissions::check_full_disk_access,
-                    crate::stubs::permissions::check_full_disk_access_quiet,
-                    crate::stubs::permissions::get_macos_major_version,
-                    crate::stubs::permissions::open_privacy_settings,
-                    crate::stubs::permissions::open_appearance_settings,
-                    crate::stubs::permissions::open_system_settings_url,
                 ]
                 dispatch_only: []
             }
@@ -1014,6 +931,8 @@ macro_rules! ipc_command_manifest {
                     crate::reveal::commands::get_reveal_handler_state,
                     crate::reveal::commands::set_reveal_handler_enabled,
                     crate::reveal::commands::drain_pending_reveals,
+                    crate::reveal::commands::get_finder_extension_status,
+                    crate::reveal::commands::set_finder_extension_enabled,
                 ]
                 dispatch_only: []
             }
@@ -1039,7 +958,7 @@ macro_rules! ipc_command_manifest {
                 dispatch_only: []
             }
             // What the organization's MDM profile restricts (`managed_policy/`).
-            cfg(any(target_os = "macos", target_os = "linux")) {
+            cfg(all()) {
                 typed: [
                     crate::managed_policy::view::get_managed_policy,
                 ]
@@ -1061,6 +980,8 @@ macro_rules! ipc_command_manifest {
                     crate::commands::e2e::stage_agent_rollup,
                 ]
                 dispatch_only: [
+                    // The i18n capture's stubbed answers (`i18n-capture-ipc-stub.ts`).
+                    crate::commands::e2e::set_test_ipc_answer,
                     // The specs read these two through raw `__TAURI_INTERNALS__.invoke`
                     // (`test/e2e-playwright/helpers/core.ts`).
                     crate::commands::file_actions::e2e_opened_paths,
@@ -1157,6 +1078,9 @@ pub fn builder() -> Builder<tauri::Wry> {
         // The error type of `start_ai_server` / `start_ai_download`, which are generic and so
         // missing from the collected commands: the frontend branches on its `type`.
         .typ::<crate::ai::server::LocalAiError>()
+        // Reaches the frontend through the platform init script, not a command
+        // (`platform/frontend.rs`); exported so `#lib/platform` types what it reads.
+        .typ::<crate::platform::PlatformCapabilities>()
         // Typed events. Each registered struct derives `tauri_specta::Event`;
         // its kebab-cased name is the wire event name and its TS type + a typed
         // `events.<name>.listen(...)` helper are generated into `bindings.ts`.
@@ -1191,15 +1115,26 @@ pub fn builder() -> Builder<tauri::Wry> {
             // The leftover sweep, which belongs to no operation
             // (crates/cmdr-operations/src/in_flight_sweep.rs).
             wire::LeftoversKept,
+            // A tree-summary backfill's progress and end (commands/operation_log.rs).
+            wire::OperationLogTreeBackfill,
+            // The journal's folder-index build settled, so a waiting item tree reads again
+            // (operation_log_host/mod.rs).
+            crate::operation_log_host::OperationLogTreeIndexesSettled,
             // An "Open with" click on a file inside an archive that couldn't be copied
             // out, so no app launched (file_viewer/open_with_extract.rs).
             OpenWithCopyRefused,
             // The same launch that did go ahead, on read-only copies the app got.
             OpenWithCopyLaunched,
+            // An "Open with" click on a file whose volume has no macOS mount behind
+            // its paths, so no app launched (file_system/default_app.rs).
+            crate::file_system::default_app::OpenWithNotOnThisMac,
+            // A question for a person, and its withdrawal (tools/ask.rs).
+            crate::tools::ask::ToolAskRequested,
+            crate::tools::ask::ToolAskDismissed,
             // Operation manager registry snapshot (crates/cmdr-operations/src/manager.rs).
             wire::OperationsChanged,
             SuggestionsChanged,
-            // How far a rename review's check has got (agent/tools/propose/rename/check.rs).
+            // How far a rename review's check has got (tools/propose/rename/check.rs).
             BulkRenameCheckProgress,
             // Every Ask Cmdr turn's progress, keyed by conversation: rail sends and wakes
             // alike (agent/chat/stream.rs).
@@ -1235,13 +1170,13 @@ pub fn builder() -> Builder<tauri::Wry> {
             wire::ScanPreviewComplete,
             wire::ScanPreviewError,
             wire::ScanPreviewCancelled,
-            // Volumes + disk space (volumes/, volumes_linux/, space_poller/,
+            // Volumes + disk space (volumes/, space_poller/,
             // crates/cmdr-operations/src/state.rs busy set, menu eject action).
             VolumesChanged,
             VolumeMounted,
             VolumeUnmounted,
             // A volume's root or landing moved: an edit to a connected SFTP or WebDAV
-            // place (network/live_server_edit.rs), or a renamed drive (volumes/lifecycle.rs).
+            // place (network/live_server_edit.rs), or a renamed drive (volumes/platform/macos/lifecycle.rs).
             VolumeRootChanged,
             // A saved server moved to a new address, so its places have new ids
             // (server_move.rs).
@@ -1268,6 +1203,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             // The mechanism is macOS-only but the type resolves everywhere, for
             // the same reason the two above it do.
             RevealDelivered,
+            RevealNotShown,
+            RevealTabsDropped,
             // Indexing (indexing/, commands/search.rs). Each pins its wire name
             // via `event_name` because the struct names carry an `…Event` suffix
             // (or live in a differently-named module) that wouldn't kebab-case to
@@ -1363,9 +1300,14 @@ pub fn builder() -> Builder<tauri::Wry> {
             RestrictedPathsChangedPayload, // event_name = "restricted-paths-changed"
             SessionStartedEvent,           // event_name = "drag-out-session-started"
             SessionCompleteEvent,          // event_name = "drag-out-session-complete"
+            // Drops from other apps (`drop_in/`): what a drag carries, and a promised drop's lifecycle.
+            DragPayloadKindEvent, // event_name = "drag-payload-kind"
+            PromiseDropStarted,   // event_name = "promise-drop-started"
+            PromiseDropReady,     // event_name = "promise-drop-ready"
+            PromiseDropFailed,    // event_name = "promise-drop-failed"
             ErrorReportAutoSent,
             // Window management: `emit_to`-targeted window lifecycle
-            // (mcp/executor/, menu/menu_handlers.rs, commands/settings.rs). Struct
+            // (tools/actions/, menu/menu_handlers.rs, commands/settings.rs). Struct
             // names kebab-case directly to the wire names, so no `event_name`
             // overrides. `execute-command` is also FE-emitted (LicenseSection).
             ExecuteCommand,
@@ -1418,8 +1360,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             OpenFavorite,
             // The organization's managed policy changed while Cmdr runs (managed_policy/cache.rs).
             ManagedPolicyChanged,
-            // A Multi-Rename session's EXIF and tag read moved on (multi_rename/media.rs).
-            crate::multi_rename::media::MultiRenameMediaProgress,
+            // A Multi-Rename session's EXIF and tag read moved on (multi_rename/app_host.rs).
+            crate::multi_rename::app_host::MultiRenameMediaProgress,
         ])
 }
 

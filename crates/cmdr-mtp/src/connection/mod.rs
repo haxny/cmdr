@@ -14,6 +14,7 @@
 
 mod bulk_ops;
 mod cache;
+mod connect_gate;
 mod dates;
 mod directory_ops;
 pub(crate) mod errors;
@@ -35,6 +36,12 @@ mod mutation_ops;
 /// Every test here drives a virtual MTP device, so it carries that feature gate.
 #[cfg(all(test, feature = "virtual-device"))]
 mod path_cache_sync_test;
+/// Who holds the device during a streamed read, windowed and held-open.
+#[cfg(all(test, feature = "virtual-device"))]
+mod read_session_test;
+/// How much one read call takes from a download, against a scripted one.
+#[cfg(test)]
+mod read_window_test;
 mod resolve;
 /// Path → handle resolution on a cache miss: the heal, and the typed not-found.
 #[cfg(all(test, feature = "virtual-device"))]
@@ -67,7 +74,7 @@ use errors::map_mtp_error;
 #[cfg(any(test, feature = "testing"))]
 pub use events::RecordingMtpDeviceEvents;
 pub use events::{MtpDeviceEvent, MtpDeviceEvents, no_device_events};
-pub(crate) use file_ops::{MtpReadSession, UploadedFile};
+pub(crate) use file_ops::{MtpReadSession, ReadPacing, UploadedFile};
 pub use handle_resolver::ResolvedMtpObject;
 pub use mutation_ops::MtpDeleteScope;
 use scheduler::{DevicePriorityGate, ForegroundGuard};
@@ -109,15 +116,24 @@ const USB_TRANSFER_TIMEOUT_SECS: u64 = 30;
 /// waiting its turn.
 const DEVICE_LOCK_WAIT_SECS: u64 = 300;
 
-/// Window size for one bounded MTP read transaction (`GetPartialObject64`).
+/// How a streamed MTP read spreads a file over device transactions, and the
+/// most one `read_next_window` call returns.
 ///
-/// 8 MiB is the spike-validated value: large enough for healthy USB throughput,
-/// small enough that the per-window device-lock hold (~80 ms on a Pixel) lets a
-/// foreground listing slip in between windows. It's the throughput-vs-yield-
-/// latency knob, tuned on real hardware. The volume backend's read stream
-/// caches this at open and can shrink it in tests. See
+/// Windows follow mtp-rs's default pacing: each `GetPartialObject64` is sized
+/// from the measured link speed to take about `DEFAULT_MAX_CANCEL_DELAY` (2 s),
+/// so a listing queued behind a copy waits about that long on a slow cable as
+/// much as on a fast one. If 2 s proves too slow for browsing during a copy,
+/// the next step is `MaxCancelDelay(Duration::from_secs(1))`.
+///
+/// A time-paced window can run to tens of MiB on a fast link, so the per-call
+/// memory bound is its own number: 8 MiB plus one 64 KiB chunk, on both the
+/// windowed and the held-open path. The volume backend's read stream reads this
+/// at open, and a test swaps in small fixed windows. The decision and its why:
 /// [DETAILS.md](DETAILS.md) § "Bounded-window reads".
-pub(crate) const MTP_READ_WINDOW: u32 = 8 * 1024 * 1024;
+pub(crate) const MTP_READ_PACING: ReadPacing = ReadPacing {
+    download: mtp_rs::DownloadPacing::MaxCancelDelay(mtp_rs::DEFAULT_MAX_CANCEL_DELAY),
+    call_limit: 8 * 1024 * 1024,
+};
 
 /// Why an MTP device was disconnected.
 ///
@@ -248,6 +264,8 @@ pub struct MtpConnectionManager {
     /// Devices whose session-reset recovery is already in flight, so N
     /// operations failing against the same dead session schedule ONE recovery.
     recovering: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// One `connect()` per device at a time, whoever calls it. See `connect_gate.rs`.
+    connect_gates: connect_gate::ConnectGates,
     /// Whether MTP support is on, as the user's setting last left it.
     ///
     /// The one bit of product policy this layer holds, and it holds it because
@@ -283,8 +301,28 @@ async fn acquire_device_lock<'a>(
     device_id: &str,
     operation: &str,
 ) -> Result<tokio::sync::MutexGuard<'a, MtpDevice>, MtpConnectionError> {
+    wait_for_device_lock(device_arc.lock(), device_id, operation).await
+}
+
+/// [`acquire_device_lock`] for a holder that keeps the lock past the call that
+/// took it: a read session whose download holds the PTP session between calls
+/// (`file_ops.rs`). Same wait, same timeout.
+async fn acquire_device_lock_owned(
+    device_arc: &Arc<Mutex<MtpDevice>>,
+    device_id: &str,
+    operation: &str,
+) -> Result<tokio::sync::OwnedMutexGuard<MtpDevice>, MtpConnectionError> {
+    wait_for_device_lock(Arc::clone(device_arc).lock_owned(), device_id, operation).await
+}
+
+/// Waits up to [`DEVICE_LOCK_WAIT_SECS`] for a device-lock acquisition.
+async fn wait_for_device_lock<G>(
+    lock: impl Future<Output = G>,
+    device_id: &str,
+    operation: &str,
+) -> Result<G, MtpConnectionError> {
     // allowed-dropping-timeout: waiting on a `tokio::Mutex` holds nothing on the wire, so giving up on the wait abandons no transaction.
-    tokio::time::timeout(Duration::from_secs(DEVICE_LOCK_WAIT_SECS), device_arc.lock())
+    tokio::time::timeout(Duration::from_secs(DEVICE_LOCK_WAIT_SECS), lock)
         .await
         .map_err(|_| {
             error!("MTP {}: timed out waiting for device lock", operation);
@@ -311,6 +349,7 @@ impl MtpConnectionManager {
             events,
             registrar,
             recovering: std::sync::Mutex::new(std::collections::HashSet::new()),
+            connect_gates: connect_gate::ConnectGates::default(),
             enabled: std::sync::atomic::AtomicBool::new(true),
             self_ref: self_ref.clone(),
             #[cfg(any(test, feature = "testing"))]
@@ -425,6 +464,11 @@ impl MtpConnectionManager {
         watch: DeviceWatch,
     ) -> Result<ConnectedDeviceInfo, MtpConnectionError> {
         let events = &self.events;
+        // ❗ One open per device at a time: the auto-connect retry loop, the user's
+        // connect, and the session-reset reopen all land here on their own schedule,
+        // and the check below alone is a check-then-act. A caller that waited comes
+        // through to the session the first one opened.
+        let _slot = self.connect_gates.claim(device_id).await;
         // Check if already connected - if so, return existing connection info (idempotent)
         {
             let devices = self.devices.lock().await;
@@ -459,7 +503,7 @@ impl MtpConnectionManager {
                 if e.is_exclusive_access() {
                     #[cfg(target_os = "macos")]
                     let blocking_process = usb_owner::get_usb_exclusive_owner();
-                    #[cfg(not(target_os = "macos"))]
+                    #[cfg(any(target_os = "linux", target_os = "windows"))]
                     let blocking_process: Option<String> = None;
 
                     // Report it so the app can offer the workaround.
@@ -742,17 +786,18 @@ impl MtpConnectionManager {
         }
     }
 
-    /// `true` when any foreground op is currently pending on this device.
+    /// Whether a running transfer reading from this device should stop at its
+    /// checkpoint and `background_yield_point`, the way the scan does between
+    /// units: a foreground op pends and no read owns the device lock between
+    /// calls (`DevicePriorityGate::transfer_should_yield` says why that half
+    /// matters).
     ///
-    /// The cheap "should I yield?" probe a running transfer's per-chunk
-    /// checkpoint polls (see `CheckpointStream`): when it returns `true` the
-    /// transfer releases the PTP session and `background_yield_point`s, exactly
-    /// like the scan does between units. `false` when the device isn't connected
-    /// (no gate ⇒ nothing to yield to), so a transfer over a vanished device
-    /// never wedges on a missing gate.
-    pub(crate) async fn foreground_pending(&self, device_id: &str) -> bool {
+    /// The cheap per-chunk probe `CheckpointStream` polls. `false` when the
+    /// device isn't connected (no gate ⇒ nothing to yield to), so a transfer
+    /// over a vanished device never wedges on a missing gate.
+    pub(crate) async fn transfer_should_yield(&self, device_id: &str) -> bool {
         match self.priority_gate(device_id).await {
-            Some(gate) => gate.foreground_pending(),
+            Some(gate) => gate.transfer_should_yield(),
             None => false,
         }
     }
@@ -1058,7 +1103,7 @@ impl MtpConnectionManager {
 // Remaining impl blocks are in submodules:
 // - directory_ops.rs: list_directory, resolve_path_to_handle, handle_device_disconnected
 // - event_loop.rs: start_event_loop, stop_event_loop, event handling
-// - file_ops.rs: open_read_session + read_next_window (bounded-window reads), upload_from_stream
+// - file_ops.rs: open_read_session + read_next_window (streamed reads), read_range_direct, upload_from_stream
 // - mutation_ops.rs: delete_object, create_folder, rename_object, move_object
 // - bulk_ops.rs: scan_for_copy, upload_recursive
 

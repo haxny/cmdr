@@ -11,17 +11,24 @@
 /// read this" — which is what every ordinary row carries and what a successful
 /// listing restores (`mark_dirs_listed` clears the column).
 ///
-/// It's a CAUSE rather than a flag because the three reach the user as different
-/// sentences: one is a permission they can grant, one is a decision Cmdr made for
-/// them, and one is ground Cmdr will come back to. Telling them apart from the
+/// It's a CAUSE rather than a flag because the four reach the user as different
+/// sentences: one is a permission they can grant, one is a lock nobody can open,
+/// one is a decision Cmdr made for them, and one is ground Cmdr will come back to. Telling them apart from the
 /// paths alone would mean matching folder names, which would break the moment a
 /// NAS vendor renamed a directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnreadableCause {
-    /// A walk tried to read it and the OS refused (permission denied). The
-    /// durable, user-fixable case: on macOS, granting Full Disk Access and
-    /// searching again heals it, because the successful listing clears the mark.
+    /// A walk tried to read it and macOS's privacy protection (TCC) refused:
+    /// `EPERM` on a folder that isn't sealed (`scanner/refusal.rs`). The durable,
+    /// user-fixable case: granting Full Disk Access and searching again heals it,
+    /// because the successful listing clears the mark.
     Denied,
+    /// A walk tried to read it and the OS refused in a way no permission the user
+    /// can grant Cmdr changes: plain POSIX permissions (`EACCES`, a root-only
+    /// folder), SIP (`EPERM` on an `SF_RESTRICTED` folder), or a data vault, and
+    /// every refusal off macOS. Durable like [`Denied`](Self::Denied), but ❌
+    /// never offered Full Disk Access: that's advice that does nothing.
+    OffLimits,
     /// No walk will read it at all, by Cmdr's own choice: a NAS snapshot
     /// directory, whose per-snapshot hardlinked copies both whole-volume scanners
     /// refuse on purpose (44 TB reported on a 10 TB volume). Nothing for the user
@@ -50,6 +57,7 @@ impl UnreadableCause {
             Some(Self::Denied) => 1,
             Some(Self::Declined) => 2,
             Some(Self::Abandoned) => 3,
+            Some(Self::OffLimits) => 4,
         }
     }
 
@@ -62,6 +70,7 @@ impl UnreadableCause {
             0 => None,
             2 => Some(Self::Declined),
             3 => Some(Self::Abandoned),
+            4 => Some(Self::OffLimits),
             _ => Some(Self::Denied),
         }
     }
@@ -115,8 +124,8 @@ impl std::fmt::Display for IndexStoreError {
 impl std::error::Error for IndexStoreError {}
 
 /// A fatal storage failure that stopped a volume's index: the SQLite result codes
-/// that classified the DB as unusable (a dead disk, a corrupt file, a full or
-/// read-only volume). Carried on the `IndexPhase::Failed` phase (see `lifecycle/state.rs`)
+/// that classified the DB as unusable (a dead disk, a corrupt file, a read-only
+/// volume; a full one pauses instead). Carried on the `IndexPhase::Failed` phase (see `lifecycle/state.rs`)
 /// and surfaced to the UI and logs so the failure is specific.
 ///
 /// `code` is the primary SQLite result code (for example `SQLITE_IOERR` = 10);
@@ -150,22 +159,50 @@ impl IndexStoreError {
     /// subsequent read and write will fail the same way, so the index must stop and
     /// fail rather than retry forever (the 12,700-warning livelock this guards
     /// against). Transient contention (`SQLITE_BUSY` / `SQLITE_LOCKED`) is
-    /// deliberately NOT fatal: the busy handler already backs those off. Classified
-    /// on the typed primary `ErrorCode`.
+    /// deliberately NOT fatal: the busy handler already backs those off. Neither is
+    /// a full disk ([`is_disk_full`](Self::is_disk_full)): it stops the index too,
+    /// but as a pause that resumes once space returns, never as a failure.
+    /// Classified on the typed primary `ErrorCode`.
     pub fn is_fatal_storage_error(&self) -> bool {
-        use rusqlite::ErrorCode::{CannotOpen, DatabaseCorrupt, DiskFull, NotADatabase, ReadOnly, SystemIoFailure};
+        use rusqlite::ErrorCode::{CannotOpen, DatabaseCorrupt, NotADatabase, ReadOnly, SystemIoFailure};
         matches!(
             self.sqlite_code(),
             Some((
                 SystemIoFailure     // SQLITE_IOERR*
                     | DatabaseCorrupt   // SQLITE_CORRUPT
                     | CannotOpen        // SQLITE_CANTOPEN
-                    | DiskFull          // SQLITE_FULL
                     | ReadOnly          // SQLITE_READONLY
                     | NotADatabase, // SQLITE_NOTADB
                 _
             ))
         )
+    }
+
+    /// Whether the disk the database lives on ran out of space (`SQLITE_FULL`).
+    ///
+    /// Every later write fails the same way, so the index stops, exactly like a
+    /// fatal error. But it's the environment, not the database: the file is intact,
+    /// the user can free space, and nothing is worth reporting as a bug. So it
+    /// PAUSES the index until space returns (`lifecycle/space_pause.rs`), logs at
+    /// warn, and keeps the database.
+    pub fn is_disk_full(&self) -> bool {
+        matches!(self.sqlite_code(), Some((rusqlite::ErrorCode::DiskFull, _)))
+    }
+
+    /// Whether this is a fatal error that a nearly full disk can also cause: an I/O
+    /// error (`SQLITE_IOERR*`, any extended code) or a file SQLite couldn't open
+    /// (`SQLITE_CANTOPEN`, which it also returns when it can't create a journal or
+    /// temp file).
+    ///
+    /// Fatal on its own, but on a disk that's nearly out of room it's far more
+    /// likely the environment than a dying drive (cmdr-reports#105: a WAL truncate
+    /// failed `SQLITE_IOERR_TRUNCATE` at 0.2% free; cmdr-reports#109: a write
+    /// failed `SQLITE_CANTOPEN` at 0.3% free), so `IndexFailureSignal::note` asks
+    /// the host about free space before calling it a failure. Corruption and the
+    /// rest aren't in it: a full disk doesn't break a B-tree.
+    pub fn could_be_low_disk_space(&self) -> bool {
+        use rusqlite::ErrorCode::{CannotOpen, SystemIoFailure};
+        matches!(self.sqlite_code(), Some((SystemIoFailure | CannotOpen, _)))
     }
 
     /// Whether this is TRANSIENT lock contention: another connection (or another

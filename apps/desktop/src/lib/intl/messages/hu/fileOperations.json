@@ -16,29 +16,29 @@
   "@fileOperations.delete.fromPath": {
     "sourceHash": "12851d4"
   },
-  "fileOperations.delete.noTrashWarningStrong": "Ez a kötet nem támogatja a Kukát.",
+  "fileOperations.delete.noTrashWarningStrong": "{platform, select, windows {Ezen a köteten nincs Lomtár.} other {Ez a kötet nem támogatja a Kukát.}}",
   "@fileOperations.delete.noTrashWarningStrong": {
-    "sourceHash": "911688a"
+    "sourceHash": "63875e3"
   },
   "fileOperations.delete.noTrashWarningRest": "A fájlok véglegesen törlődnek.",
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
-  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "A kijelölésed egy része csak online érhető el. Ha ezek a Kukába kerülnének, előbb <strong>le kellene tölteni őket</strong>. Ezért a Cmdr itt csak a teljes kijelölés <strong>törlését</strong> ajánlja fel. A Kukában nem marad másolat, de a felhőszolgáltatások a sajátjukban általában 30 napig őrzik a törölt fájlokat. Kattints a „Törlés” gombra, ha ez így rendben van, különben zárd be ezt az ablakot, és vagy tedd offline is elérhetővé az összes fájlt, vagy töröld a csak online elérhető fájlok kijelölését.",
+  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {A kijelölésed egy része csak online érhető el. Ha ezek a Lomtárba kerülnének, előbb <strong>le kellene tölteni őket</strong>. Ezért a Cmdr itt csak a teljes kijelölés <strong>törlését</strong> ajánlja fel. A Lomtárban nem marad másolat, de a felhőszolgáltatások általában 30 napig megőrzik a törölt fájlokat. Válaszd a „Végleges törlés” gombot, ha ez így rendben van, különben zárd be ezt az ablakot, és vagy tedd offline is elérhetővé az összes fájlt, vagy töröld a csak online elérhető fájlok kijelölését.} other {A kijelölésed egy része csak online érhető el. Ha ezek a Kukába kerülnének, előbb <strong>le kellene tölteni őket</strong>. Ezért a Cmdr itt csak a teljes kijelölés <strong>törlését</strong> ajánlja fel. A Kukában nem marad másolat, de a felhőszolgáltatások a sajátjukban általában 30 napig őrzik a törölt fájlokat. Kattints a „Törlés” gombra, ha ez így rendben van, különben zárd be ezt az ablakot, és vagy tedd offline is elérhetővé az összes fájlt, vagy töröld a csak online elérhető fájlok kijelölését.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
-    "sourceHash": "2468db5"
+    "sourceHash": "88a6cc7"
   },
-  "fileOperations.delete.cloudOnlineOnlyAllWarning": "Minden, amit kijelöltél, csak online érhető el. Ha a Kukába kerülne, előbb <strong>le kellene tölteni</strong>. Ezért a Cmdr itt csak a teljes kijelölés <strong>törlését</strong> ajánlja fel. A Kukában nem marad másolat, de a felhőszolgáltatások a sajátjukban általában 30 napig őrzik a törölt fájlokat. Kattints a „Törlés” gombra, ha ez így rendben van, különben zárd be ezt az ablakot, és előbb tedd offline is elérhetővé ezeket a fájlokat.",
+  "fileOperations.delete.cloudOnlineOnlyAllWarning": "{platform, select, windows {Minden, amit kijelöltél, csak online érhető el. Ha a Lomtárba kerülne, előbb <strong>le kellene tölteni</strong>. Ezért a Cmdr itt csak a teljes kijelölés <strong>törlését</strong> ajánlja fel. A Lomtárban nem marad másolat, de a felhőszolgáltatások általában 30 napig megőrzik a törölt fájlokat. Válaszd a „Végleges törlés” gombot, ha ez így rendben van, különben zárd be ezt az ablakot, és előbb tedd offline is elérhetővé ezeket a fájlokat.} other {Minden, amit kijelöltél, csak online érhető el. Ha a Kukába kerülne, előbb <strong>le kellene tölteni</strong>. Ezért a Cmdr itt csak a teljes kijelölés <strong>törlését</strong> ajánlja fel. A Kukában nem marad másolat, de a felhőszolgáltatások a sajátjukban általában 30 napig őrzik a törölt fájlokat. Kattints a „Törlés” gombra, ha ez így rendben van, különben zárd be ezt az ablakot, és előbb tedd offline is elérhetővé ezeket a fájlokat.}}",
   "@fileOperations.delete.cloudOnlineOnlyAllWarning": {
-    "sourceHash": "dd04d39"
+    "sourceHash": "7228d5a"
   },
-  "fileOperations.delete.cloudOnlineOnlyHandedBack": "A kijelölés mégis tartalmaz csak online elérhető tartalmat, ezért a lenti gomb most a „Törlés” műveletet ajánlja fel. Olvasd el a fenti megjegyzést, majd nyomd meg újra, ha ez így rendben van.",
+  "fileOperations.delete.cloudOnlineOnlyHandedBack": "{platform, select, windows {A kijelölés mégis tartalmaz csak online elérhető tartalmat, ezért a lenti gomb most a „Végleges törlés” műveletet ajánlja fel. Olvasd el a fenti megjegyzést, majd nyomd meg újra, ha ez így rendben van.} other {A kijelölés mégis tartalmaz csak online elérhető tartalmat, ezért a lenti gomb most a „Törlés” műveletet ajánlja fel. Olvasd el a fenti megjegyzést, majd nyomd meg újra, ha ez így rendben van.}}",
   "@fileOperations.delete.cloudOnlineOnlyHandedBack": {
-    "sourceHash": "d3f4a7a"
+    "sourceHash": "04a6895"
   },
-  "fileOperations.delete.archiveWarningStrong": "Egy archívumon belül nincs Kuka.",
+  "fileOperations.delete.archiveWarningStrong": "{platform, select, windows {Egy archívumon belül nincs Lomtár.} other {Egy archívumon belül nincs Kuka.}}",
   "@fileOperations.delete.archiveWarningStrong": {
-    "sourceHash": "d25cd46"
+    "sourceHash": "423ca00"
   },
   "fileOperations.delete.archiveWarningRest": "Ezek az elemek véglegesen törlődnek a zipből.",
   "@fileOperations.delete.archiveWarningRest": {
@@ -48,9 +48,9 @@
   "@fileOperations.trash.undoAction": {
     "sourceHash": "a8283ad"
   },
-  "fileOperations.trash.goToTrashAction": "Ugrás a Kukába",
+  "fileOperations.trash.goToTrashAction": "{platform, select, windows {Ugrás a Lomtárba} other {Ugrás a Kukába}}",
   "@fileOperations.trash.goToTrashAction": {
-    "sourceHash": "5332858"
+    "sourceHash": "687dada"
   },
   "fileOperations.trash.undoing": "Az elemek visszahelyezése…",
   "@fileOperations.trash.undoing": {
@@ -60,29 +60,29 @@
   "@fileOperations.trash.undone": {
     "sourceHash": "a76ffee"
   },
-  "fileOperations.trash.undonePartial": "{restoredText} {restored, plural, one {fájl} other {fájl}} visszahelyezve; {skippedText} {skipped, plural, one {elem} other {elem}} a Kukában maradt.",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {fájl} other {fájl}} visszahelyezve; {skippedText} {skipped, plural, one {elem} other {elem}} a Lomtárban maradt.} other {{restoredText} {restored, plural, one {fájl} other {fájl}} visszahelyezve; {skippedText} {skipped, plural, one {elem} other {elem}} a Kukában maradt.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "371413d"
+    "sourceHash": "820579a"
   },
   "fileOperations.trash.undoUnavailable": "Nincs mit visszahelyezni. Lehet, hogy ezek az elemek már a helyükön vannak, vagy a meghajtójuk nincs csatlakoztatva.",
   "@fileOperations.trash.undoUnavailable": {
     "sourceHash": "ee17b5f"
   },
-  "fileOperations.trash.undoGone": "Nincs mit visszahelyezni: {count, plural, one {az elem már nem volt a Kukában} other {az elemek már nem voltak a Kukában}}.",
+  "fileOperations.trash.undoGone": "{platform, select, windows {Nincs mit visszahelyezni: {count, plural, one {az elem már nem volt a Lomtárban} other {az elemek már nem voltak a Lomtárban}}.} other {Nincs mit visszahelyezni: {count, plural, one {az elem már nem volt a Kukában} other {az elemek már nem voltak a Kukában}}.}}",
   "@fileOperations.trash.undoGone": {
-    "sourceHash": "69a90c2"
+    "sourceHash": "7a2975c"
   },
-  "fileOperations.trash.undoPartlyGone": "{countText} {count, plural, one {elem} other {elem}} már nem volt a Kukában.",
+  "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, one {elem} other {elem}} már nem volt a Lomtárban.} other {{countText} {count, plural, one {elem} other {elem}} már nem volt a Kukában.}}",
   "@fileOperations.trash.undoPartlyGone": {
-    "sourceHash": "2e23577"
+    "sourceHash": "acece5b"
   },
-  "fileOperations.trash.noTrashHere": "Ezen a meghajtón nincs Kuka.",
+  "fileOperations.trash.noTrashHere": "{platform, select, windows {Ezen a meghajtón nincs Lomtár.} other {Ezen a meghajtón nincs Kuka.}}",
   "@fileOperations.trash.noTrashHere": {
-    "sourceHash": "f58bdab"
+    "sourceHash": "cff83da"
   },
-  "fileOperations.delete.trashSwitch": "Áthelyezés a Kukába",
+  "fileOperations.delete.trashSwitch": "{platform, select, windows {Áthelyezés a Lomtárba} other {Áthelyezés a Kukába}}",
   "@fileOperations.delete.trashSwitch": {
-    "sourceHash": "b250a45"
+    "sourceHash": "287751e"
   },
   "fileOperations.delete.overflowMore": "… és még {countText} {count, plural, one {elem} other {elem}}",
   "@fileOperations.delete.overflowMore": {
@@ -96,13 +96,13 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
-  "fileOperations.delete.confirmDelete": "Törlés",
+  "fileOperations.delete.confirmDelete": "{platform, select, windows {Végleges törlés} other {Törlés}}",
   "@fileOperations.delete.confirmDelete": {
-    "sourceHash": "e2d0a54"
+    "sourceHash": "45efa80"
   },
-  "fileOperations.delete.confirmMoveToTrash": "Áthelyezés a Kukába",
+  "fileOperations.delete.confirmMoveToTrash": "{platform, select, windows {Törlés} other {Áthelyezés a Kukába}}",
   "@fileOperations.delete.confirmMoveToTrash": {
-    "sourceHash": "b250a45"
+    "sourceHash": "362a813"
   },
   "fileOperations.delete.titleCursorFile": "A kurzor alatti 1 fájl törlése",
   "@fileOperations.delete.titleCursorFile": {
@@ -255,7 +255,7 @@
   },
   "fileOperations.transferDialog.smbNativeNote": "Ez a megosztás a rendszerkapcsolatot használja. A megszakítás késhet. A gyorsabb átvitelhez és a megbízható megszakításhoz használd a kötetválasztóban a „Közvetlen kapcsolat a gyorsabb hozzáférésért” menüpontot.",
   "@fileOperations.transferDialog.smbNativeNote": {
-    "sourceHash": "60af535"
+    "sourceHash": "95b30c0"
   },
   "fileOperations.transferDialog.targetWillBeCreatedCopy": "Ez a mappa még nem létezik. A Cmdr létrehozza a másolás során.",
   "@fileOperations.transferDialog.targetWillBeCreatedCopy": {
@@ -357,9 +357,9 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
-  "fileOperations.transferDialog.namedFolderHint": "„{target}” egy meglévő mappa, így „{name}” a mappa nevét kapná. Ha a mappába szeretnéd tenni, az útvonal végére írj egy „/” jelet.",
+  "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {„{target}” egy meglévő mappa, így „{name}” a mappa nevét kapná. Ha a mappába szeretnéd tenni, az útvonal végére írj egy „\\” jelet.} other {„{target}” egy meglévő mappa, így „{name}” a mappa nevét kapná. Ha a mappába szeretnéd tenni, az útvonal végére írj egy „/” jelet.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
-    "sourceHash": "41dc88c"
+    "sourceHash": "aaa65e6"
   },
   "fileOperations.transferDialog.mergeInfoMany": "{countText} {count, plural, one {mappa már létezik ott, így a tartalma} other {mappa már létezik ott, így a tartalmuk}} egyesül.",
   "@fileOperations.transferDialog.mergeInfoMany": {
@@ -397,9 +397,29 @@
   "@fileOperations.transferDialog.policyAskEach": {
     "sourceHash": "4302843"
   },
+  "fileOperations.transferDialog.presetOverwriteNote": "{reach, select, smaller {Ez a párbeszédablak a célhelyen már meglévő, kisebb fájlok felülírására beállítva nyílt meg.} older {Ez a párbeszédablak a célhelyen már meglévő, régebbi fájlok felülírására beállítva nyílt meg.} other {Ez a párbeszédablak a célhelyen már meglévő fájlok felülírására beállítva nyílt meg.}}",
+  "@fileOperations.transferDialog.presetOverwriteNote": {
+    "sourceHash": "241c70e"
+  },
   "fileOperations.transferDialog.rememberedOverwriteNote": "{reach, select, smaller {A mentett választásod felülírja a célhelyen már meglévő, kisebb fájlokat.} older {A mentett választásod felülírja a célhelyen már meglévő, régebbi fájlokat.} other {A mentett választásod felülírja a célhelyen már meglévő fájlokat.}}",
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.toggle": "Mac-specifikus rejtett fájlok átugrása (.DS_Store, ._*)",
+  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
+    "sourceHash": "0f28753"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Ne kérdezd újra",
+  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+    "sourceHash": "3f6e4da"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Alapból nem ugorja át",
+  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+    "sourceHash": "23a2743"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Alapból átugorja",
+  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+    "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Választás megjegyzése",
   "@fileOperations.transferDialog.rememberChoice": {
@@ -417,13 +437,13 @@
   "@fileOperations.transferDialog.typeMismatchWarning": {
     "sourceHash": "76f1ab1"
   },
-  "fileOperations.transferDialog.titleVerbOnly": "{verb, select, copy {Másolás} move {Áthelyezés} compress {Tömörítés} delete {Törlés} other {Áthelyezés a Kukába}}",
+  "fileOperations.transferDialog.titleVerbOnly": "{platform, select, windows {{verb, select, copy {Másolás} move {Áthelyezés} compress {Tömörítés} delete {Törlés} other {Áthelyezés a Lomtárba}}} other {{verb, select, copy {Másolás} move {Áthelyezés} compress {Tömörítés} delete {Törlés} other {Áthelyezés a Kukába}}}}",
   "@fileOperations.transferDialog.titleVerbOnly": {
-    "sourceHash": "b18b6e3"
+    "sourceHash": "61043bf"
   },
-  "fileOperations.transferDialog.titleWithCounts": "{phrase} {verb, select, copy {másolása} move {áthelyezése} compress {tömörítése} delete {törlése} other {áthelyezése a Kukába}}",
+  "fileOperations.transferDialog.titleWithCounts": "{platform, select, windows {{verb, select, copy {{phrase} másolása} move {{phrase} áthelyezése} compress {{phrase} tömörítése} delete {{phrase} törlése} other {{phrase} áthelyezése a Lomtárba}}} other {{phrase} {verb, select, copy {másolása} move {áthelyezése} compress {tömörítése} delete {törlése} other {áthelyezése a Kukába}}}}",
   "@fileOperations.transferDialog.titleWithCounts": {
-    "sourceHash": "d21c910"
+    "sourceHash": "9892d81"
   },
   "fileOperations.transferDialog.filesPart": "{countText} {count, plural, one {fájl} other {fájl}}",
   "@fileOperations.transferDialog.filesPart": {
@@ -485,9 +505,9 @@
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
   },
-  "fileOperations.transferProgress.scanTitleTrash": "Kukába helyezendő elemek számolása…",
+  "fileOperations.transferProgress.scanTitleTrash": "{platform, select, windows {Lomtárba helyezendő elemek számolása…} other {Kukába helyezendő elemek számolása…}}",
   "@fileOperations.transferProgress.scanTitleTrash": {
-    "sourceHash": "6df6c7f"
+    "sourceHash": "44b29fd"
   },
   "fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": "Kötetek közötti áthelyezésnél nem érhető el a visszagörgetés. A Cmdr minden eredetit eltávolít, amint a másolata biztonságban a helyére került, így nem marad eredeti, amihez vissza lehetne térni. A Mégsem leállítja az áthelyezést, és minden fájl épen marad: vagy a régi, vagy az új helyén.",
   "@fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": {
@@ -521,6 +541,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Régi címkék visszaállítása} one {{countText} fájl régi címkéinek visszaállítása} other {{countText} fájl régi címkéinek visszaállítása}}…",
+  "@fileOperations.transferProgress.titleReversalRestoringTags": {
+    "sourceHash": "71e6947"
+  },
   "fileOperations.transferProgress.titleReversalRenamingBack": "{count, plural, =0 {Régi nevek visszaadása} one {A régi név visszaadása} other {{countText} régi név visszaadása}}…",
   "@fileOperations.transferProgress.titleReversalRenamingBack": {
     "sourceHash": "2ad8510"
@@ -529,13 +553,13 @@
   "@fileOperations.transferProgress.titleCancelling": {
     "sourceHash": "7d0901a"
   },
-  "fileOperations.transferProgress.canceledAlertTitle": "{type, select, copy {A másolás megszakítva} move {Az áthelyezés megszakítva} compress {A tömörítés megszakítva} delete {A törlés megszakítva} trash {A Kukába helyezés megszakítva} other {Megszakítva}}",
+  "fileOperations.transferProgress.canceledAlertTitle": "{platform, select, windows {{type, select, copy {A másolás megszakítva} move {Az áthelyezés megszakítva} compress {A tömörítés megszakítva} delete {A törlés megszakítva} trash {A Lomtárba helyezés megszakítva} other {Megszakítva}}} other {{type, select, copy {A másolás megszakítva} move {Az áthelyezés megszakítva} compress {A tömörítés megszakítva} delete {A törlés megszakítva} trash {A Kukába helyezés megszakítva} other {Megszakítva}}}}",
   "@fileOperations.transferProgress.canceledAlertTitle": {
-    "sourceHash": "3cba939"
+    "sourceHash": "b041c89"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, copy {Megszakítottad ezt a másolást. Az eddig átmásolt fájlok ott maradnak, ahol vannak.} move {Megszakítottad ezt az áthelyezést. Az eddig áthelyezett fájlok ott maradnak, ahová kerültek.} compress {Megszakítottad ezt a tömörítést.} delete {Megszakítottad ezt a törlést. Az eddig törölt fájlok eltűntek, a többi még megvan.} trash {Megszakítottad ezt a Kukába helyezést. Az eddig áthelyezett fájlok a Kukában maradnak, a többi ott van, ahol volt.} other {Megszakítottad ezt a műveletet.}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Megszakítottad ezt a másolást. Az eddig átmásolt fájlok ott maradnak, ahol vannak.} move {Megszakítottad ezt az áthelyezést. Az eddig áthelyezett fájlok ott maradnak, ahová kerültek.} compress {Megszakítottad ezt a tömörítést.} delete {Megszakítottad ezt a törlést. Az eddig törölt fájlok eltűntek, a többi még megvan.} trash {Megszakítottad ezt a Lomtárba helyezést. Az eddig áthelyezett fájlok a Lomtárban maradnak, a többi ott van, ahol volt.} other {Megszakítottad ezt a műveletet.}}} other {{type, select, copy {Megszakítottad ezt a másolást. Az eddig átmásolt fájlok ott maradnak, ahol vannak.} move {Megszakítottad ezt az áthelyezést. Az eddig áthelyezett fájlok ott maradnak, ahová kerültek.} compress {Megszakítottad ezt a tömörítést.} delete {Megszakítottad ezt a törlést. Az eddig törölt fájlok eltűntek, a többi még megvan.} trash {Megszakítottad ezt a Kukába helyezést. Az eddig áthelyezett fájlok a Kukában maradnak, a többi ott van, ahol volt.} other {Megszakítottad ezt a műveletet.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "1d1de76"
+    "sourceHash": "c2ed004"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Megszakítás… (rendrakás)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -605,9 +629,33 @@
   "@fileOperations.transferProgress.conflictPolicyCaption": {
     "sourceHash": "cec5c27"
   },
-  "fileOperations.transferProgress.titleDone": "{type, select, copy {{count, plural, =0 {Nem történt másolás} one {{countText} fájl másolva} other {{countText} fájl másolva}}} move {{count, plural, =0 {Nem történt áthelyezés} one {{countText} fájl áthelyezve} other {{countText} fájl áthelyezve}}} delete {{count, plural, =0 {Nem történt törlés} one {{countText} fájl törölve} other {{countText} fájl törölve}}} trash {{count, plural, =0 {Semmi sem került a Kukába} one {{countText} fájl áthelyezve a Kukába} other {{countText} fájl áthelyezve a Kukába}}} compress {{count, plural, =0 {Nem történt tömörítés} one {{countText} fájl tömörítve} other {{countText} fájl tömörítve}}} other {Kész}}",
+  "fileOperations.transferProgress.policyName.skip": "Átugrás",
+  "@fileOperations.transferProgress.policyName.skip": {
+    "sourceHash": "28d0359"
+  },
+  "fileOperations.transferProgress.policyName.overwrite": "Felülírás",
+  "@fileOperations.transferProgress.policyName.overwrite": {
+    "sourceHash": "b24963e"
+  },
+  "fileOperations.transferProgress.policyName.overwriteSmaller": "Felülírás, ha kisebb",
+  "@fileOperations.transferProgress.policyName.overwriteSmaller": {
+    "sourceHash": "0473dc5"
+  },
+  "fileOperations.transferProgress.policyName.overwriteOlder": "Felülírás, ha régebbi",
+  "@fileOperations.transferProgress.policyName.overwriteOlder": {
+    "sourceHash": "6c111a2"
+  },
+  "fileOperations.transferProgress.policyName.askEach": "Rákérdezés mindegyiknél",
+  "@fileOperations.transferProgress.policyName.askEach": {
+    "sourceHash": "4302843"
+  },
+  "fileOperations.transferProgress.policyName.rename": "Átnevezés",
+  "@fileOperations.transferProgress.policyName.rename": {
+    "sourceHash": "3064d79"
+  },
+  "fileOperations.transferProgress.titleDone": "{platform, select, windows {{type, select, copy {{count, plural, =0 {Nem történt másolás} one {{countText} fájl másolva} other {{countText} fájl másolva}}} move {{count, plural, =0 {Nem történt áthelyezés} one {{countText} fájl áthelyezve} other {{countText} fájl áthelyezve}}} delete {{count, plural, =0 {Nem történt törlés} one {{countText} fájl törölve} other {{countText} fájl törölve}}} trash {{count, plural, =0 {Semmi sem került a Lomtárba} one {{countText} fájl áthelyezve a Lomtárba} other {{countText} fájl áthelyezve a Lomtárba}}} compress {{count, plural, =0 {Nem történt tömörítés} one {{countText} fájl tömörítve} other {{countText} fájl tömörítve}}} other {Kész}}} other {{type, select, copy {{count, plural, =0 {Nem történt másolás} one {{countText} fájl másolva} other {{countText} fájl másolva}}} move {{count, plural, =0 {Nem történt áthelyezés} one {{countText} fájl áthelyezve} other {{countText} fájl áthelyezve}}} delete {{count, plural, =0 {Nem történt törlés} one {{countText} fájl törölve} other {{countText} fájl törölve}}} trash {{count, plural, =0 {Semmi sem került a Kukába} one {{countText} fájl áthelyezve a Kukába} other {{countText} fájl áthelyezve a Kukába}}} compress {{count, plural, =0 {Nem történt tömörítés} one {{countText} fájl tömörítve} other {{countText} fájl tömörítve}}} other {Kész}}}}",
   "@fileOperations.transferProgress.titleDone": {
-    "sourceHash": "3db0154"
+    "sourceHash": "74225e6"
   },
   "fileOperations.transferProgress.doneSummaryRate": "<size></size> {duration} alatt, átlagosan <rate></rate>/s",
   "@fileOperations.transferProgress.doneSummaryRate": {
@@ -645,9 +693,9 @@
   "@fileOperations.transferProgress.titleRemovingOriginals": {
     "sourceHash": "15a457d"
   },
-  "fileOperations.transferProgress.titleActive": "{gerund, select, copy {Másolás} move {Áthelyezés} compress {Tömörítés} delete {Törlés} other {Áthelyezés a Kukába}}…",
+  "fileOperations.transferProgress.titleActive": "{platform, select, windows {{gerund, select, copy {Másolás} move {Áthelyezés} compress {Tömörítés} delete {Törlés} other {Áthelyezés a Lomtárba}}…} other {{gerund, select, copy {Másolás} move {Áthelyezés} compress {Tömörítés} delete {Törlés} other {Áthelyezés a Kukába}}…}}",
   "@fileOperations.transferProgress.titleActive": {
-    "sourceHash": "0c636e5"
+    "sourceHash": "f40304c"
   },
   "fileOperations.transferProgress.stageScanning": "Átvizsgálás",
   "@fileOperations.transferProgress.stageScanning": {
@@ -797,25 +845,25 @@
   "@fileOperations.sourcesGone.title": {
     "sourceHash": "9f8e2cb"
   },
-  "fileOperations.sourcesGone.message": "{type, select, copy {A másolásra váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} move {A áthelyezésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} delete {A törlésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} trash {A Kukába helyezésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} other {A művelethez tartozó {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.}}",
+  "fileOperations.sourcesGone.message": "{platform, select, windows {{type, select, copy {A másolásra váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} move {Az áthelyezésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} delete {A törlésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} trash {A Lomtárba helyezésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} other {A művelethez tartozó {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.}}} other {{type, select, copy {A másolásra váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} move {Az áthelyezésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} delete {A törlésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} trash {A Kukába helyezésre váró {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.} other {A művelethez tartozó {totalText} elemből {goneText} {gone, plural, one {máshová került vagy törlődött} other {máshová került vagy törlődött}}, amíg a művelet a sorára várt.}}}}",
   "@fileOperations.sourcesGone.message": {
-    "sourceHash": "0512078"
+    "sourceHash": "bb8d9df"
   },
   "fileOperations.sourcesGone.moreItems": "{count, plural, one {és {countText} további elem} other {és {countText} további elem}}",
   "@fileOperations.sourcesGone.moreItems": {
     "sourceHash": "c39507d"
   },
-  "fileOperations.sourcesGone.continue": "{type, select, copy {A többi másolása} move {A többi áthelyezése} delete {A többi törlése} trash {A többi áthelyezése a Kukába} other {Folytatás a többivel}}",
+  "fileOperations.sourcesGone.continue": "{platform, select, windows {{type, select, copy {A többi másolása} move {A többi áthelyezése} delete {A többi végleges törlése} trash {A többi törlése} other {Folytatás a többivel}}} other {{type, select, copy {A többi másolása} move {A többi áthelyezése} delete {A többi törlése} trash {A többi áthelyezése a Kukába} other {Folytatás a többivel}}}}",
   "@fileOperations.sourcesGone.continue": {
-    "sourceHash": "2790bfb"
+    "sourceHash": "079ea59"
   },
-  "fileOperations.sourcesGone.heldToast": "{type, select, copy {Egy várakozó másolásnak kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} move {Egy várakozó áthelyezésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} delete {Egy várakozó törlésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} trash {Egy várakozó Kukába helyezésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} other {Egy várakozó műveletnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.}}",
+  "fileOperations.sourcesGone.heldToast": "{platform, select, windows {{type, select, copy {Egy várakozó másolásnak kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} move {Egy várakozó áthelyezésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} delete {Egy várakozó törlésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} trash {Egy várakozó Lomtárba helyezésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} other {Egy várakozó műveletnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.}}} other {{type, select, copy {Egy várakozó másolásnak kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} move {Egy várakozó áthelyezésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} delete {Egy várakozó törlésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} trash {Egy várakozó Kukába helyezésnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.} other {Egy várakozó műveletnek kérdése van hozzád. Látni fogod, amint bezárul a nyitott párbeszédablak.}}}}",
   "@fileOperations.sourcesGone.heldToast": {
-    "sourceHash": "75f645d"
+    "sourceHash": "fc21ca7"
   },
-  "fileOperations.sourcesGone.nothingLeftToast": "{type, select, copy {Nincs mit másolni: {total, plural, one {a másolásra váró elem} other {a másolásra váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} move {Nincs mit áthelyezni: {total, plural, one {a áthelyezésre váró elem} other {a áthelyezésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} delete {Nincs mit törölni: {total, plural, one {a törlésre váró elem} other {a törlésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} trash {Nincs mit a Kukába helyezni: {total, plural, one {a Kukába helyezésre váró elem} other {a Kukába helyezésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} other {Nincs több teendő: {total, plural, one {a művelethez tartozó elem} other {a művelethez tartozó összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.}}",
+  "fileOperations.sourcesGone.nothingLeftToast": "{platform, select, windows {{type, select, copy {Nincs mit másolni: {total, plural, one {a másolásra váró elem} other {a másolásra váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} move {Nincs mit áthelyezni: {total, plural, one {az áthelyezésre váró elem} other {az áthelyezésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} delete {Nincs mit törölni: {total, plural, one {a törlésre váró elem} other {a törlésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} trash {Nincs mit a Lomtárba helyezni: {total, plural, one {a Lomtárba helyezésre váró elem} other {a Lomtárba helyezésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} other {Nincs több teendő: {total, plural, one {a művelethez tartozó elem} other {a művelethez tartozó összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.}}} other {{type, select, copy {Nincs mit másolni: {total, plural, one {a másolásra váró elem} other {a másolásra váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} move {Nincs mit áthelyezni: {total, plural, one {az áthelyezésre váró elem} other {az áthelyezésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} delete {Nincs mit törölni: {total, plural, one {a törlésre váró elem} other {a törlésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} trash {Nincs mit a Kukába helyezni: {total, plural, one {a Kukába helyezésre váró elem} other {a Kukába helyezésre váró összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.} other {Nincs több teendő: {total, plural, one {a művelethez tartozó elem} other {a művelethez tartozó összes elem ({totalText})}} máshová került vagy törlődött, amíg a művelet a sorára várt.}}}}",
   "@fileOperations.sourcesGone.nothingLeftToast": {
-    "sourceHash": "4d62b7d"
+    "sourceHash": "936d7b4"
   },
   "fileOperations.alreadyGone.one": "„{name}” már nem volt meg. Valószínűleg egy másik app áthelyezte vagy törölte.",
   "@fileOperations.alreadyGone.one": {
@@ -1001,9 +1049,9 @@
   "@fileOperations.rollbackConfirm.bodyStopAndMoveBack": {
     "sourceHash": "a058f98"
   },
-  "fileOperations.rollbackConfirm.titleFinish": "Befejezed a művelet visszagörgetését?",
-  "@fileOperations.rollbackConfirm.titleFinish": {
-    "sourceHash": "cfc998a"
+  "fileOperations.rollbackConfirm.titleRest": "Visszagörgeted a többit?",
+  "@fileOperations.rollbackConfirm.titleRest": {
+    "sourceHash": "08a5c9b"
   },
   "fileOperations.rollbackConfirm.bodyUndoByDeleting": "Ez törli a fájlokat és mappákat, amiket a művelet létrehozott. Amiben a Cmdr nem biztos, azt kihagyja, szóval maradhat belőlük egy-kettő.",
   "@fileOperations.rollbackConfirm.bodyUndoByDeleting": {
@@ -1017,6 +1065,10 @@
   "@fileOperations.rollbackConfirm.bodyUndoByRenamingBack": {
     "sourceHash": "37932e7"
   },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTags": "Ez visszaadja a fájlok korábbi címkéit. Ha egy fájl címkéi azóta megváltoztak, a Cmdr kihagyja, szóval egy-kettő megtarthatja a mostani címkéit.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTags": {
+    "sourceHash": "9dc7b0d"
+  },
   "fileOperations.rollbackConfirm.leaveAsIs": "Maradjon így",
   "@fileOperations.rollbackConfirm.leaveAsIs": {
     "sourceHash": "2352119"
@@ -1029,9 +1081,33 @@
   "@fileOperations.rollbackConfirm.rollBack": {
     "sourceHash": "931f703"
   },
-  "fileOperations.rollbackConfirm.finishRollBack": "Visszagörgetés befejezése",
-  "@fileOperations.rollbackConfirm.finishRollBack": {
-    "sourceHash": "dbe3771"
+  "fileOperations.rollbackConfirm.rollBackRest": "A többi visszagörgetése",
+  "@fileOperations.rollbackConfirm.rollBackRest": {
+    "sourceHash": "f954882"
+  },
+  "fileOperations.rollbackConfirm.titleSelected": "A kijelölt elemek visszagörgetése?",
+  "@fileOperations.rollbackConfirm.titleSelected": {
+    "sourceHash": "94d4cad"
+  },
+  "fileOperations.rollbackConfirm.rollBackSelected": "Kijelöltek visszagörgetése",
+  "@fileOperations.rollbackConfirm.rollBackSelected": {
+    "sourceHash": "32a94c5"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": "Ez törli a kijelölt fájlokat és mappákat, amiket a művelet létrehozott. Amiben a Cmdr nem biztos, azt kihagyja, szóval maradhat belőlük egy-kettő.",
+  "@fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": {
+    "sourceHash": "a2ed919"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "Ez visszaviszi a kijelölt fájlokat oda, ahonnan jöttek. Amiben a Cmdr nem biztos, azt kihagyja, szóval egy-kettő ottmaradhat.",
+  "@fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": {
+    "sourceHash": "b90e365"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": "Ez visszaadja a kijelölt fájlok régi nevét. Amiben a Cmdr nem biztos, azt kihagyja, szóval egy-kettő megtarthatja a mostani nevét.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": {
+    "sourceHash": "2d2606f"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": "Ez visszaadja a kijelölt fájlok korábbi címkéit. Ha egy fájl címkéi azóta megváltoztak, a Cmdr kihagyja, szóval egy-kettő megtarthatja a mostani címkéit.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": {
+    "sourceHash": "e388f91"
   },
   "fileOperations.cancelRollback.doneDeleting": "{count, plural, one {A Cmdr eltávolította az elemet, amelyet létrehozott.} other {A Cmdr mindent eltávolított, amit létrehozott: {countText} elem.}}",
   "@fileOperations.cancelRollback.doneDeleting": {
@@ -1073,49 +1149,49 @@
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
   },
-  "fileOperations.cancelRollback.reason.drift.counted": "{countText} {count, plural, one {elem} other {elem}} változatlan maradt: módosultak, miután a Cmdr odatette őket.",
+  "fileOperations.cancelRollback.reason.drift.counted": "{count, plural, one {{countText} elem változatlan maradt: módosult, miután a Cmdr odatette.} other {{countText} elem változatlan maradt: módosultak, miután a Cmdr odatette őket.}}",
   "@fileOperations.cancelRollback.reason.drift.counted": {
-    "sourceHash": "233b2f5"
+    "sourceHash": "b7514e3"
   },
   "fileOperations.cancelRollback.reason.unverifiable.named": "„{name}” változatlan maradt: a Cmdr nem tudta ellenőrizni, hogy módosult-e.",
   "@fileOperations.cancelRollback.reason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "fileOperations.cancelRollback.reason.unverifiable.counted": "{countText} {count, plural, one {elem} other {elem}} változatlan maradt: a Cmdr nem tudta ellenőrizni, hogy módosultak-e.",
+  "fileOperations.cancelRollback.reason.unverifiable.counted": "{count, plural, one {{countText} elem változatlan maradt: a Cmdr nem tudta ellenőrizni, hogy módosult-e.} other {{countText} elem változatlan maradt: a Cmdr nem tudta ellenőrizni, hogy módosultak-e.}}",
   "@fileOperations.cancelRollback.reason.unverifiable.counted": {
-    "sourceHash": "25fe620"
+    "sourceHash": "f352e13"
   },
   "fileOperations.cancelRollback.reason.spotTaken.named": "„{name}” változatlan maradt: már valami más van ott, ahonnan jött.",
   "@fileOperations.cancelRollback.reason.spotTaken.named": {
     "sourceHash": "5e38d8d"
   },
-  "fileOperations.cancelRollback.reason.spotTaken.counted": "{countText} {count, plural, one {elem} other {elem}} változatlan maradt: már valami más van ott, ahonnan jöttek.",
+  "fileOperations.cancelRollback.reason.spotTaken.counted": "{count, plural, one {{countText} elem változatlan maradt: már valami más van ott, ahonnan jött.} other {{countText} elem változatlan maradt: már valami más van ott, ahonnan jöttek.}}",
   "@fileOperations.cancelRollback.reason.spotTaken.counted": {
-    "sourceHash": "a55ac9a"
+    "sourceHash": "aae0dc9"
   },
   "fileOperations.cancelRollback.reason.folderNotEmpty.named": "„{name}” változatlan maradt: a mappában már van valami.",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.named": {
     "sourceHash": "b487d24"
   },
-  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "{countText} {count, plural, one {mappa} other {mappa}} változatlan maradt: már van bennük valami.",
+  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "{count, plural, one {{countText} mappa változatlan maradt: már van benne valami.} other {{countText} mappa változatlan maradt: már van bennük valami.}}",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "fileOperations.cancelRollback.reason.failed.named": "Nem sikerült visszagörgetni: „{name}”. Lehet, hogy a meghajtója nincs csatlakoztatva, vagy csak olvasható.",
   "@fileOperations.cancelRollback.reason.failed.named": {
     "sourceHash": "d22eda5"
   },
-  "fileOperations.cancelRollback.reason.failed.counted": "{countText} {count, plural, one {elem} other {elem}} visszagörgetése nem sikerült. Lehet, hogy a meghajtójuk nincs csatlakoztatva, vagy csak olvasható.",
+  "fileOperations.cancelRollback.reason.failed.counted": "{count, plural, one {Nem sikerült visszagörgetni {countText} elemet. Lehet, hogy a meghajtója nincs csatlakoztatva, vagy csak olvasható.} other {Nem sikerült visszagörgetni {countText} elemet. Lehet, hogy a meghajtójuk nincs csatlakoztatva, vagy csak olvasható.}}",
   "@fileOperations.cancelRollback.reason.failed.counted": {
-    "sourceHash": "fa172fb"
+    "sourceHash": "69b4096"
   },
   "fileOperations.cancelRollback.reason.locked.named": "„{name}” változatlan maradt: zárolva van, és a Cmdr nem tudja feloldani a zárolást.",
   "@fileOperations.cancelRollback.reason.locked.named": {
     "sourceHash": "5d36672"
   },
-  "fileOperations.cancelRollback.reason.locked.counted": "{countText} {count, plural, one {elem} other {elem}} változatlan maradt: zárolva vannak, és a Cmdr nem tudja feloldani a zárolást.",
+  "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {{countText} elem változatlan maradt: zárolva van, és a Cmdr nem tudja feloldani a zárolást.} other {{countText} elem változatlan maradt: zárolva vannak, és a Cmdr nem tudja feloldani a zárolást.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
-    "sourceHash": "4830a5e"
+    "sourceHash": "17d44dd"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Nem sikerült eltávolítani: „{name}”. Ez egy hiányos másolat, amely a célhelyen maradt. Nyugodtan törölheted, a Cmdr pedig újra megpróbálja, amikor legközelebb kapcsolódik oda.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1229,9 +1305,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "Megjegyzés a kulcskarikában",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Megjegyzés a kulcskarikában} windows {Jelszó megjegyzése} other {Megjegyzés a kulcstartóban}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "3fd7384"
+    "sourceHash": "42237e1"
   },
   "fileOperations.resticPassword.checking": "Jelszó ellenőrzése…",
   "@fileOperations.resticPassword.checking": {
@@ -1249,13 +1325,13 @@
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {A mappa neve túl hosszú ({byteCount}/{maxBytes} bájt)} other {A fájlnév túl hosszú ({byteCount}/{maxBytes} bájt)}}",
+  "fileOperations.validation.nameTooLong": "{kind, select, folder {A mappa neve túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})} other {A fájlnév túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})}}",
   "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "76a85fd"
+    "sourceHash": "4978a6f"
   },
-  "fileOperations.validation.pathTooLong": "A teljes útvonal túl hosszú ({byteCount}/{maxBytes} bájt)",
+  "fileOperations.validation.pathTooLong": "A teljes útvonal túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})",
   "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "1658c7a"
+    "sourceHash": "9aa3b43"
   },
   "fileOperations.validation.extensionChangeBlocked": "A fájlkiterjesztés módosítása nem engedélyezett (eredeti: „{oldExt}”)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1273,21 +1349,25 @@
   "@fileOperations.validation.pathEmpty": {
     "sourceHash": "c7afbbc"
   },
-  "fileOperations.validation.pathNotAbsolute": "Az útvonalnak abszolútnak kell lennie (/ jellel kell kezdődnie)",
+  "fileOperations.validation.pathNotAbsolute": "{platform, select, windows {Az útvonalnak abszolútnak kell lennie (meghajtóbetűjellel kell kezdődnie, például C:\\, vagy megosztással, például \\\\server\\share)} other {Az útvonalnak abszolútnak kell lennie (/ jellel kell kezdődnie)}}",
   "@fileOperations.validation.pathNotAbsolute": {
-    "sourceHash": "3c08374"
+    "sourceHash": "f910f77"
+  },
+  "fileOperations.validation.pathShareMissing": "Add meg a szerver után a megosztás nevét is, például \\\\szerver\\megosztás",
+  "@fileOperations.validation.pathShareMissing": {
+    "sourceHash": "53f173e"
   },
   "fileOperations.validation.pathNullChar": "Az útvonal null karaktert tartalmaz",
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Az útvonal túl hosszú ({byteCount}/{maxBytes} bájt)",
+  "fileOperations.validation.pathTotalTooLong": "Az útvonal túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})",
   "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "30aca7d"
+    "sourceHash": "dd75780"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Az útvonalban egy mappanév túl hosszú ({byteCount}/{maxBytes} bájt)",
+  "fileOperations.validation.pathSegmentTooLong": "Az útvonal egyik mappaneve túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})",
   "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "75b2602"
+    "sourceHash": "c0773d3"
   },
   "fileOperations.transferTree.treeLabel": "Fájlok ebben az átvitelben",
   "@fileOperations.transferTree.treeLabel": {

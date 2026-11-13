@@ -41,6 +41,14 @@
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
   },
+  "askCmdr.providerBusy.named": "{provider} heeft het nu druk. Opnieuw proberen ({attemptText} van {attemptsText})…",
+  "@askCmdr.providerBusy.named": {
+    "sourceHash": "9929ca9"
+  },
+  "askCmdr.providerBusy.unnamed": "Je AI-aanbieder heeft het nu druk. Opnieuw proberen ({attemptText} van {attemptsText})…",
+  "@askCmdr.providerBusy.unnamed": {
+    "sourceHash": "d011865"
+  },
   "askCmdr.softCap.message": "Deze chat wordt lang. Een nieuwe chat houdt de antwoorden snel en gefocust.",
   "@askCmdr.softCap.message": {
     "sourceHash": "60d2c54"
@@ -48,6 +56,10 @@
   "askCmdr.softCap.action": "Start een nieuwe chat",
   "@askCmdr.softCap.action": {
     "sourceHash": "677d4c2"
+  },
+  "askCmdr.softCap.dismiss": "Sluit",
+  "@askCmdr.softCap.dismiss": {
+    "sourceHash": "48845bf"
   },
   "askCmdr.tool.appState.doing": "Controleert wat je bekijkt",
   "@askCmdr.tool.appState.doing": {
@@ -410,6 +422,14 @@
   "@askCmdr.tool.outcome.toolUnavailable": {
     "sourceHash": "9d46d4e"
   },
+  "askCmdr.tool.outcome.inBackground": "wacht tot je erom vraagt",
+  "@askCmdr.tool.outcome.inBackground": {
+    "sourceHash": "9fbcafe"
+  },
+  "askCmdr.tool.outcome.outcomeUnknown": "is misschien nog bezig",
+  "@askCmdr.tool.outcome.outcomeUnknown": {
+    "sourceHash": "9cfa28d"
+  },
   "askCmdr.tool.outcome.repeatedCall": "overgeslagen: dat had het al geprobeerd",
   "@askCmdr.tool.outcome.repeatedCall": {
     "sourceHash": "059d9db"
@@ -594,6 +614,10 @@
   "@askCmdr.tool.preview.status.unsupportedVolume": {
     "sourceHash": "945bf7c"
   },
+  "askCmdr.tool.preview.status.protected": "blijft privé",
+  "@askCmdr.tool.preview.status.protected": {
+    "sourceHash": "6a22c60"
+  },
   "askCmdr.tool.preview.status.noVolumeAtPath": "op een schijf die niet verbonden is",
   "@askCmdr.tool.preview.status.noVolumeAtPath": {
     "sourceHash": "3b32abe"
@@ -618,13 +642,13 @@
   "@askCmdr.tool.preview.copyRefused": {
     "sourceHash": "5b856ff"
   },
-  "askCmdr.toolGroup.summary": "Rondgekeken: {parts}",
+  "askCmdr.toolGroup.summary": "Afgehandeld: {parts}",
   "@askCmdr.toolGroup.summary": {
-    "sourceHash": "2808d11"
+    "sourceHash": "36aa191"
   },
-  "askCmdr.toolGroup.summaryRunning": "Kijkt rond: {parts}",
+  "askCmdr.toolGroup.summaryRunning": "Handelt af: {parts}",
   "@askCmdr.toolGroup.summaryRunning": {
-    "sourceHash": "db287ea"
+    "sourceHash": "07bb931"
   },
   "askCmdr.toolGroup.folders": "{count, plural, one {{countText} map} other {{countText} mappen}}",
   "@askCmdr.toolGroup.folders": {
@@ -706,6 +730,30 @@
   "@askCmdr.error.rateLimited": {
     "sourceHash": "7b441e9"
   },
+  "askCmdr.error.modelNotInPlan.named": "Je abonnement bij {provider} bevat dit model niet. Kies een ander model bij Instellingen, of upgrade je abonnement.",
+  "@askCmdr.error.modelNotInPlan.named": {
+    "sourceHash": "9f2c237"
+  },
+  "askCmdr.error.modelNotInPlan.unnamed": "Je abonnement bij deze AI-aanbieder bevat dit model niet. Kies een ander model bij Instellingen, of upgrade je abonnement.",
+  "@askCmdr.error.modelNotInPlan.unnamed": {
+    "sourceHash": "b90bf30"
+  },
+  "askCmdr.error.requestTooLarge.named": "{provider} heeft dit geweigerd: de limiet van je abonnement is kleiner dan één verzoek van Cmdr, want daar zitten altijd de instructies van Cmdr in. Een korter bericht helpt niet. Neem een groter abonnement bij {provider} of kies een andere aanbieder bij Instellingen.",
+  "@askCmdr.error.requestTooLarge.named": {
+    "sourceHash": "f878555"
+  },
+  "askCmdr.error.requestTooLarge.unnamed": "Je AI-aanbieder heeft dit geweigerd: de limiet van je abonnement is kleiner dan één verzoek van Cmdr, want daar zitten altijd de instructies van Cmdr in. Een korter bericht helpt niet. Neem een groter abonnement of kies een andere aanbieder bij Instellingen.",
+  "@askCmdr.error.requestTooLarge.unnamed": {
+    "sourceHash": "b81536f"
+  },
+  "askCmdr.error.providerBusy.named": "{provider} heeft het nu te druk om te antwoorden, ook na een paar pogingen. Wacht een paar minuten en verstuur je bericht daarna opnieuw.",
+  "@askCmdr.error.providerBusy.named": {
+    "sourceHash": "9c1fad9"
+  },
+  "askCmdr.error.providerBusy.unnamed": "Je AI-aanbieder heeft het nu te druk om te antwoorden, ook na een paar pogingen. Wacht een paar minuten en verstuur je bericht daarna opnieuw.",
+  "@askCmdr.error.providerBusy.unnamed": {
+    "sourceHash": "bf08be4"
+  },
   "askCmdr.error.budgetExhausted": "Dit antwoord liep tegen zijn limiet aan voordat het klaar was. Probeer iets specifiekers te vragen.",
   "@askCmdr.error.budgetExhausted": {
     "sourceHash": "ea2beb2"
@@ -724,7 +772,7 @@
   },
   "askCmdr.limit.repeatedCall.answered": "Dit antwoord bleef dezelfde opzoeking herhalen, dus Cmdr liet het stoppen met zoeken en antwoorden met wat het had gevonden.",
   "@askCmdr.limit.repeatedCall.answered": {
-    "sourceHash": "884a9ae"
+    "sourceHash": "c603b8c"
   },
   "askCmdr.limit.repeatedCall.unfinished": "Dit antwoord bleef dezelfde opzoeking herhalen, dus Cmdr heeft het gestopt voordat het klaar was.",
   "@askCmdr.limit.repeatedCall.unfinished": {
@@ -732,7 +780,7 @@
   },
   "askCmdr.limit.noProgress.answered": "In de laatste {maxText} {max, plural, one {opzoekronde} other {opzoekrondes}} vond dit antwoord niets nieuws, dus Cmdr liet het stoppen met zoeken en antwoorden met wat het had gevonden.",
   "@askCmdr.limit.noProgress.answered": {
-    "sourceHash": "6dc1bc0"
+    "sourceHash": "574fe02"
   },
   "askCmdr.limit.noProgress.unfinished": "In de laatste {maxText} {max, plural, one {opzoekronde} other {opzoekrondes}} vond dit antwoord niets nieuws, dus Cmdr heeft het gestopt voordat het klaar was.",
   "@askCmdr.limit.noProgress.unfinished": {
@@ -746,9 +794,9 @@
   "@askCmdr.spendPause.question": {
     "sourceHash": "a59f9e2"
   },
-  "askCmdr.spendPause.estimateNote": "Een schatting op basis van lijstprijzen. Door het cachen bij je aanbieder vallen de echte kosten meestal lager uit.",
+  "askCmdr.spendPause.estimateNote": "Een schatting op basis van lijstprijzen, met tokens uit de cache tegen hun lagere tarief.",
   "@askCmdr.spendPause.estimateNote": {
-    "sourceHash": "0ca2362"
+    "sourceHash": "cc8b4d1"
   },
   "askCmdr.spendPause.keepGoing": "Ga door",
   "@askCmdr.spendPause.keepGoing": {
@@ -798,6 +846,22 @@
   "askCmdr.loadEarlier": "Laad eerdere berichten",
   "@askCmdr.loadEarlier": {
     "sourceHash": "33fd46b"
+  },
+  "askCmdr.find.region": "Zoek in chat",
+  "@askCmdr.find.region": {
+    "sourceHash": "df9554c"
+  },
+  "askCmdr.find.ariaLabel": "Zoek in deze chat",
+  "@askCmdr.find.ariaLabel": {
+    "sourceHash": "49be9b7"
+  },
+  "askCmdr.find.placeholder": "Zoek in chat…",
+  "@askCmdr.find.placeholder": {
+    "sourceHash": "b26600e"
+  },
+  "askCmdr.find.loadedOnly": "Zoeken in geladen berichten",
+  "@askCmdr.find.loadedOnly": {
+    "sourceHash": "8b4e09d"
   },
   "askCmdr.threads.open": "Chats",
   "@askCmdr.threads.open": {
@@ -857,9 +921,9 @@
   "@askCmdr.sessions.renameLabel": {
     "sourceHash": "17a3048"
   },
-  "askCmdr.sessions.archive": "Archiveer",
+  "askCmdr.sessions.archive": "Archiveer chat",
   "@askCmdr.sessions.archive": {
-    "sourceHash": "66f4804"
+    "sourceHash": "9bd687c"
   },
   "askCmdr.sessions.unarchive": "Uit archief halen",
   "@askCmdr.sessions.unarchive": {
@@ -868,6 +932,23 @@
   "askCmdr.sessions.archivedBadge": "Gearchiveerd",
   "@askCmdr.sessions.archivedBadge": {
     "sourceHash": "bdb8650"
+  },
+  "askCmdr.sessions.clearSearch": "Zoekopdracht wissen",
+  "@askCmdr.sessions.clearSearch": {
+    "sourceHash": "3b7ea51"
+  },
+  "askCmdr.sessions.resultsLabel": "Gevonden chats",
+  "@askCmdr.sessions.resultsLabel": {
+    "sourceHash": "420272e"
+  },
+  "askCmdr.sessions.resultCount": "{count, plural, one {{countText} chat} other {{countText} chats}}",
+  "@askCmdr.sessions.resultCount": {
+    "sourceHash": "e9d3144",
+    "sameAsSourceJustification": "Dutch uses chat / chats as its own word, ruled in docs/i18n/nl/terms.json (chat, accept chats) and shipped in askCmdr.sessions.title (Chats); only the formatted count sits beside it."
+  },
+  "askCmdr.sessions.wakeTitle": "{otherCount, plural, =0 {Activiteit in {folder}} one {Activiteit in {folder} en {otherCountText} andere map} other {Activiteit in {folder} en {otherCountText} andere mappen}}",
+  "@askCmdr.sessions.wakeTitle": {
+    "sourceHash": "923c7d2"
   },
   "askCmdr.composer.attach": "Vraag over de selectie",
   "@askCmdr.composer.attach": {
@@ -958,6 +1039,10 @@
     "sourceHash": "6718764",
     "sameAsSourceJustification": "Dutch CLDR has the same one/other plural categories as English, and 'token(s)' is the settled kept AI loanword (glossary: token (AI) -> token, high) - so the whole ICU string is identical to the English source."
   },
+  "askCmdr.cost.tokensWithCache": "{countText} {count, plural, one {token} other {tokens}}, {cached, plural, one {waarvan {cachedText} uit de cache} other {waarvan {cachedText} uit de cache}}",
+  "@askCmdr.cost.tokensWithCache": {
+    "sourceHash": "243a4d9"
+  },
   "askCmdr.cost.free": "gratis, lokaal",
   "@askCmdr.cost.free": {
     "sourceHash": "f04f869"
@@ -970,9 +1055,9 @@
   "@askCmdr.cost.underAmount": {
     "sourceHash": "4d8de57"
   },
-  "askCmdr.cost.estimateTooltip": "Het bedrag is in USD en houdt geen rekening met het cachen bij je aanbieder. Je echte rekening is waarschijnlijk maar een fractie hiervan, omdat de context die onze aanroepen delen in de cache staat.",
+  "askCmdr.cost.estimateTooltip": "Een schatting in USD op basis van de lijstprijzen van je aanbieder, met tokens uit de cache tegen hun lagere tarief.",
   "@askCmdr.cost.estimateTooltip": {
-    "sourceHash": "200cd80"
+    "sourceHash": "d2b6d84"
   },
   "askCmdr.cost.unknown": "kosten onbekend",
   "@askCmdr.cost.unknown": {
@@ -1146,17 +1231,17 @@
   "@askCmdr.renameReview.stopChecking": {
     "sourceHash": "4373037"
   },
-  "askCmdr.renameReview.checkUnfinished": "Cmdr is nog niet klaar met het controleren van {count, plural, one {# bestand} other {# bestanden}}, dus Cmdr kan de namen nog niet wijzigen.",
+  "askCmdr.renameReview.checkUnfinished": "{count, plural, one {# bestand is} other {# bestanden zijn}} nog niet gecontroleerd, dus Cmdr kan de namen nog niet wijzigen.",
   "@askCmdr.renameReview.checkUnfinished": {
-    "sourceHash": "c3c05ce"
+    "sourceHash": "1160511"
   },
   "askCmdr.renameReview.checkAgain": "Controleer opnieuw",
   "@askCmdr.renameReview.checkAgain": {
     "sourceHash": "fb7099a"
   },
-  "askCmdr.renameReview.needsAnotherLook": "Er is iets veranderd sinds Cmdr deze namen heeft gecontroleerd, dus Cmdr heeft geen namen gewijzigd. Bekijk ze nog eens en probeer het opnieuw.",
+  "askCmdr.renameReview.needsAnotherLook": "Er is iets veranderd sinds Cmdr deze namen heeft gecontroleerd, dus Cmdr heeft geen namen gewijzigd. Controleer de namen en probeer het opnieuw.",
   "@askCmdr.renameReview.needsAnotherLook": {
-    "sourceHash": "36c6050"
+    "sourceHash": "5e7d2da"
   },
   "askCmdr.renameReview.couldntStart": "Cmdr kon het wijzigen van deze namen niet starten, en er is niets veranderd. Probeer het zo meteen opnieuw.",
   "@askCmdr.renameReview.couldntStart": {
@@ -1178,9 +1263,9 @@
   "@askCmdr.renameUndo.applied": {
     "sourceHash": "b06c599"
   },
-  "askCmdr.renameUndo.swapsSkipped": "Overgeslagen: {countText} {count, plural, one {naamwijziging} other {naamwijzigingen}} waarbij bestanden van naam wisselen. Wijzig de namen van die bestanden één voor één.",
+  "askCmdr.renameUndo.swapsSkipped": "Overgeslagen: {countText} {count, plural, one {naamwijziging} other {naamwijzigingen}} waarbij onderdelen van naam wisselen. Wijzig de namen van die onderdelen één voor één.",
   "@askCmdr.renameUndo.swapsSkipped": {
-    "sourceHash": "90e8dfc"
+    "sourceHash": "bb3ee75"
   },
   "askCmdr.renameUndo.notRecorded": "Het bewerkingenlogboek staat uit, dus dit kun je niet ongedaan maken.",
   "@askCmdr.renameUndo.notRecorded": {
@@ -1222,49 +1307,49 @@
   "@askCmdr.renameUndo.skipReason.drift.named": {
     "sourceHash": "70f663f"
   },
-  "askCmdr.renameUndo.skipReason.drift.counted": "{countText} {count, plural, one {bestand} other {bestanden}} ongemoeid gelaten: ze zijn na de naamwijziging gewijzigd.",
+  "askCmdr.renameUndo.skipReason.drift.counted": "{count, plural, one {{countText} onderdeel ongemoeid gelaten: daar is iets aan gewijzigd na de naamwijziging.} other {{countText} onderdelen ongemoeid gelaten: daar is iets aan gewijzigd na de naamwijziging.}}",
   "@askCmdr.renameUndo.skipReason.drift.counted": {
-    "sourceHash": "217d1e8"
+    "sourceHash": "5c3e633"
   },
   "askCmdr.renameUndo.skipReason.vanished.named": "Kon {name} niet vinden: het bestand is na de naamwijziging verplaatst of verwijderd.",
   "@askCmdr.renameUndo.skipReason.vanished.named": {
     "sourceHash": "4daa75c"
   },
-  "askCmdr.renameUndo.skipReason.vanished.counted": "Kon {countText} {count, plural, one {onderdeel niet vinden: het is} other {onderdelen niet vinden: ze zijn}} na de naamwijziging verplaatst of verwijderd.",
+  "askCmdr.renameUndo.skipReason.vanished.counted": "{count, plural, one {Kon {countText} onderdeel niet vinden: het is na de naamwijziging verplaatst of verwijderd.} other {Kon {countText} onderdelen niet vinden: ze zijn na de naamwijziging verplaatst of verwijderd.}}",
   "@askCmdr.renameUndo.skipReason.vanished.counted": {
-    "sourceHash": "c8d1788"
+    "sourceHash": "738f396"
   },
   "askCmdr.renameUndo.skipReason.nameTaken.named": "{name} ongemoeid gelaten: de oude naam is weer in gebruik.",
   "@askCmdr.renameUndo.skipReason.nameTaken.named": {
     "sourceHash": "ed5bd8e"
   },
-  "askCmdr.renameUndo.skipReason.nameTaken.counted": "{countText} {count, plural, one {bestand} other {bestanden}} ongemoeid gelaten: hun oude namen zijn weer in gebruik.",
+  "askCmdr.renameUndo.skipReason.nameTaken.counted": "{count, plural, one {{countText} onderdeel ongemoeid gelaten: de oude naam is weer in gebruik.} other {{countText} onderdelen ongemoeid gelaten: hun oude namen zijn weer in gebruik.}}",
   "@askCmdr.renameUndo.skipReason.nameTaken.counted": {
-    "sourceHash": "2fd2e7a"
+    "sourceHash": "c5faa4d"
   },
   "askCmdr.renameUndo.skipReason.unverifiable.named": "{name} ongemoeid gelaten: Cmdr kon niet controleren of daar iets aan gewijzigd is.",
   "@askCmdr.renameUndo.skipReason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "askCmdr.renameUndo.skipReason.unverifiable.counted": "{countText} {count, plural, one {bestand} other {bestanden}} ongemoeid gelaten: Cmdr kon niet controleren of ze gewijzigd zijn.",
+  "askCmdr.renameUndo.skipReason.unverifiable.counted": "{count, plural, one {{countText} onderdeel ongemoeid gelaten: Cmdr kon niet controleren of daar iets aan gewijzigd is.} other {{countText} onderdelen ongemoeid gelaten: Cmdr kon niet controleren of daar iets aan gewijzigd is.}}",
   "@askCmdr.renameUndo.skipReason.unverifiable.counted": {
-    "sourceHash": "5964166"
+    "sourceHash": "f352e13"
   },
   "askCmdr.renameUndo.skipReason.folderNotEmpty.named": "Map {name} ongemoeid gelaten: er staat nu iets in.",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.named": {
     "sourceHash": "b487d24"
   },
-  "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "{countText} {count, plural, one {map} other {mappen}} ongemoeid gelaten: er staat nu iets in.",
+  "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "{count, plural, one {{countText} map ongemoeid gelaten: er staat nu iets in.} other {{countText} mappen ongemoeid gelaten: er staat nu iets in.}}",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "askCmdr.renameUndo.skipReason.failed.named": "{name} ongemoeid gelaten: Cmdr kon de oude naam niet terugzetten.",
   "@askCmdr.renameUndo.skipReason.failed.named": {
     "sourceHash": "35bb622"
   },
-  "askCmdr.renameUndo.skipReason.failed.counted": "{countText} {count, plural, one {bestand} other {bestanden}} ongemoeid gelaten: Cmdr kon hun oude namen niet terugzetten.",
+  "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {{countText} onderdeel ongemoeid gelaten: Cmdr kon de oude naam niet terugzetten.} other {{countText} onderdelen ongemoeid gelaten: Cmdr kon hun oude namen niet terugzetten.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
-    "sourceHash": "f13c021"
+    "sourceHash": "0c68461"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr kon {countText} {count, plural, one {groep} other {groepen}} niet ongedaan maken. Het bewerkingenlogboek heeft de details.",
   "@askCmdr.renameUndo.refusedBatches": {
@@ -1346,13 +1431,13 @@
   "@askCmdr.wakeToast.openThread": {
     "sourceHash": "0a641f8"
   },
-  "askCmdr.decision.rejected": "Je hebt het {verbName} van {countText} {count, plural, one {onderdeel} other {onderdelen}} afgewezen",
+  "askCmdr.decision.rejected": "{platform, select, windows {{verb, select, trash {Je hebt het verplaatsen van {countText} {count, plural, one {onderdeel} other {onderdelen}} naar de prullenbak afgewezen} other {Je hebt het {verbName} van {countText} {count, plural, one {onderdeel} other {onderdelen}} afgewezen}}} other {Je hebt het {verbName} van {countText} {count, plural, one {onderdeel} other {onderdelen}} afgewezen}}",
   "@askCmdr.decision.rejected": {
-    "sourceHash": "19d12c1"
+    "sourceHash": "da3b52e"
   },
-  "askCmdr.decision.approved": "Je hebt het {verbName} van {countText} {count, plural, one {onderdeel} other {onderdelen}} goedgekeurd",
+  "askCmdr.decision.approved": "{platform, select, windows {{verb, select, trash {Je hebt het verplaatsen van {countText} {count, plural, one {onderdeel} other {onderdelen}} naar de prullenbak goedgekeurd} other {Je hebt het {verbName} van {countText} {count, plural, one {onderdeel} other {onderdelen}} goedgekeurd}}} other {Je hebt het {verbName} van {countText} {count, plural, one {onderdeel} other {onderdelen}} goedgekeurd}}",
   "@askCmdr.decision.approved": {
-    "sourceHash": "aa911e6"
+    "sourceHash": "3f61860"
   },
   "askCmdr.decision.result": "{doneText} klaar, {skippedText} overgeslagen, {failedText} niet voltooid",
   "@askCmdr.decision.result": {
@@ -1362,9 +1447,9 @@
   "@askCmdr.decision.running": {
     "sourceHash": "46c5413"
   },
-  "askCmdr.decision.interrupted": "Cmdr is gestopt voordat de bewerking klaar was",
+  "askCmdr.decision.interrupted": "{platform, select, windows {Cmdr is afgesloten voordat de bewerking klaar was} other {Cmdr is gestopt voordat de bewerking klaar was}}",
   "@askCmdr.decision.interrupted": {
-    "sourceHash": "ece92cc"
+    "sourceHash": "de4a5c0"
   },
   "askCmdr.decision.verbMove": "verplaatsen",
   "@askCmdr.decision.verbMove": {
@@ -1421,5 +1506,653 @@
   "askCmdr.railBoundary.closedToast": "Ask Cmdr liep tegen een probleem aan en is gesloten. Open het opnieuw om verder te gaan.",
   "@askCmdr.railBoundary.closedToast": {
     "sourceHash": "18caa70"
+  },
+  "askCmdr.tool.selectVolume.doing": "Wisselt de schijf van een paneel",
+  "@askCmdr.tool.selectVolume.doing": {
+    "sourceHash": "b02b8f9"
+  },
+  "askCmdr.tool.selectVolume.done": "Schijf van een paneel gewisseld",
+  "@askCmdr.tool.selectVolume.done": {
+    "sourceHash": "d18ed0e"
+  },
+  "askCmdr.tool.selectVolume.tried": "Probeerde de schijf van een paneel te wisselen",
+  "@askCmdr.tool.selectVolume.tried": {
+    "sourceHash": "de9108a"
+  },
+  "askCmdr.tool.navToPath.doing": "Gaat naar een map",
+  "@askCmdr.tool.navToPath.doing": {
+    "sourceHash": "dbf8820"
+  },
+  "askCmdr.tool.navToPath.done": "Naar een map gegaan",
+  "@askCmdr.tool.navToPath.done": {
+    "sourceHash": "b59db66"
+  },
+  "askCmdr.tool.navToPath.tried": "Probeerde naar een map te gaan",
+  "@askCmdr.tool.navToPath.tried": {
+    "sourceHash": "3ddcff2"
+  },
+  "askCmdr.tool.navToParent.doing": "Gaat een map omhoog",
+  "@askCmdr.tool.navToParent.doing": {
+    "sourceHash": "3280f0c"
+  },
+  "askCmdr.tool.navToParent.done": "Een map omhoog gegaan",
+  "@askCmdr.tool.navToParent.done": {
+    "sourceHash": "8779297"
+  },
+  "askCmdr.tool.navToParent.tried": "Probeerde een map omhoog te gaan",
+  "@askCmdr.tool.navToParent.tried": {
+    "sourceHash": "8088d5e"
+  },
+  "askCmdr.tool.navBack.doing": "Gaat een stap terug",
+  "@askCmdr.tool.navBack.doing": {
+    "sourceHash": "b8e89aa"
+  },
+  "askCmdr.tool.navBack.done": "Een stap teruggegaan",
+  "@askCmdr.tool.navBack.done": {
+    "sourceHash": "76896a6"
+  },
+  "askCmdr.tool.navBack.tried": "Probeerde een stap terug te gaan",
+  "@askCmdr.tool.navBack.tried": {
+    "sourceHash": "02594af"
+  },
+  "askCmdr.tool.navForward.doing": "Gaat een stap vooruit",
+  "@askCmdr.tool.navForward.doing": {
+    "sourceHash": "0c416a2"
+  },
+  "askCmdr.tool.navForward.done": "Een stap vooruitgegaan",
+  "@askCmdr.tool.navForward.done": {
+    "sourceHash": "2b8fbb7"
+  },
+  "askCmdr.tool.navForward.tried": "Probeerde een stap vooruit te gaan",
+  "@askCmdr.tool.navForward.tried": {
+    "sourceHash": "20d2a3c"
+  },
+  "askCmdr.tool.scrollTo.doing": "Scrolt in een paneel",
+  "@askCmdr.tool.scrollTo.doing": {
+    "sourceHash": "b09900f"
+  },
+  "askCmdr.tool.scrollTo.done": "In een paneel gescrold",
+  "@askCmdr.tool.scrollTo.done": {
+    "sourceHash": "5067ed3"
+  },
+  "askCmdr.tool.scrollTo.tried": "Probeerde in een paneel te scrollen",
+  "@askCmdr.tool.scrollTo.tried": {
+    "sourceHash": "c96b5f8"
+  },
+  "askCmdr.tool.moveCursor.doing": "Verplaatst de cursor",
+  "@askCmdr.tool.moveCursor.doing": {
+    "sourceHash": "90a9627"
+  },
+  "askCmdr.tool.moveCursor.done": "Cursor verplaatst",
+  "@askCmdr.tool.moveCursor.done": {
+    "sourceHash": "f0f8cc9"
+  },
+  "askCmdr.tool.moveCursor.tried": "Probeerde de cursor te verplaatsen",
+  "@askCmdr.tool.moveCursor.tried": {
+    "sourceHash": "70b7cb0"
+  },
+  "askCmdr.tool.openUnderCursor.doing": "Opent het onderdeel onder de cursor",
+  "@askCmdr.tool.openUnderCursor.doing": {
+    "sourceHash": "cdfffda"
+  },
+  "askCmdr.tool.openUnderCursor.done": "Onderdeel onder de cursor geopend",
+  "@askCmdr.tool.openUnderCursor.done": {
+    "sourceHash": "09c7e77"
+  },
+  "askCmdr.tool.openUnderCursor.tried": "Probeerde het onderdeel onder de cursor te openen",
+  "@askCmdr.tool.openUnderCursor.tried": {
+    "sourceHash": "3dc0896"
+  },
+  "askCmdr.tool.select.doing": "Selecteert bestanden",
+  "@askCmdr.tool.select.doing": {
+    "sourceHash": "21aed4d"
+  },
+  "askCmdr.tool.select.done": "Bestanden geselecteerd",
+  "@askCmdr.tool.select.done": {
+    "sourceHash": "d9ac098"
+  },
+  "askCmdr.tool.select.tried": "Probeerde bestanden te selecteren",
+  "@askCmdr.tool.select.tried": {
+    "sourceHash": "e87c070"
+  },
+  "askCmdr.tool.copy.doing": "Opent het venster ‘Kopieer’",
+  "@askCmdr.tool.copy.doing": {
+    "sourceHash": "f12697b"
+  },
+  "askCmdr.tool.copy.done": "Venster ‘Kopieer’ geopend",
+  "@askCmdr.tool.copy.done": {
+    "sourceHash": "08643aa"
+  },
+  "askCmdr.tool.copy.tried": "Probeerde het venster ‘Kopieer’ te openen",
+  "@askCmdr.tool.copy.tried": {
+    "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.move.doing": "Opent het venster ‘Verplaats’",
+  "@askCmdr.tool.move.doing": {
+    "sourceHash": "4320e9e"
+  },
+  "askCmdr.tool.move.done": "Venster ‘Verplaats’ geopend",
+  "@askCmdr.tool.move.done": {
+    "sourceHash": "dc9afd0"
+  },
+  "askCmdr.tool.move.tried": "Probeerde het venster ‘Verplaats’ te openen",
+  "@askCmdr.tool.move.tried": {
+    "sourceHash": "6d259bf"
+  },
+  "askCmdr.tool.compress.doing": "Opent het venster ‘Comprimeer’",
+  "@askCmdr.tool.compress.doing": {
+    "sourceHash": "3a5f25d"
+  },
+  "askCmdr.tool.compress.done": "Venster ‘Comprimeer’ geopend",
+  "@askCmdr.tool.compress.done": {
+    "sourceHash": "486c68f"
+  },
+  "askCmdr.tool.compress.tried": "Probeerde het venster ‘Comprimeer’ te openen",
+  "@askCmdr.tool.compress.tried": {
+    "sourceHash": "05ee679"
+  },
+  "askCmdr.tool.delete.doing": "Opent het venster ‘Verwijder’",
+  "@askCmdr.tool.delete.doing": {
+    "sourceHash": "d32692c"
+  },
+  "askCmdr.tool.delete.done": "Venster ‘Verwijder’ geopend",
+  "@askCmdr.tool.delete.done": {
+    "sourceHash": "bb1551b"
+  },
+  "askCmdr.tool.delete.tried": "Probeerde het venster ‘Verwijder’ te openen",
+  "@askCmdr.tool.delete.tried": {
+    "sourceHash": "f713143"
+  },
+  "askCmdr.tool.rename.doing": "Opent de editor voor naamwijziging",
+  "@askCmdr.tool.rename.doing": {
+    "sourceHash": "c808a09"
+  },
+  "askCmdr.tool.rename.done": "Editor voor naamwijziging geopend",
+  "@askCmdr.tool.rename.done": {
+    "sourceHash": "4e17e71"
+  },
+  "askCmdr.tool.rename.tried": "Probeerde de editor voor naamwijziging te openen",
+  "@askCmdr.tool.rename.tried": {
+    "sourceHash": "576a72e"
+  },
+  "askCmdr.tool.multiRename.doing": "Bedenkt nieuwe namen",
+  "@askCmdr.tool.multiRename.doing": {
+    "sourceHash": "67ddd5b"
+  },
+  "askCmdr.tool.multiRename.done": "Nieuwe namen bedacht",
+  "@askCmdr.tool.multiRename.done": {
+    "sourceHash": "27945de"
+  },
+  "askCmdr.tool.multiRename.tried": "Probeerde nieuwe namen te bedenken",
+  "@askCmdr.tool.multiRename.tried": {
+    "sourceHash": "3595757"
+  },
+  "askCmdr.tool.mkdir.doing": "Maakt een map aan",
+  "@askCmdr.tool.mkdir.doing": {
+    "sourceHash": "e1827e9"
+  },
+  "askCmdr.tool.mkdir.done": "Map aangemaakt",
+  "@askCmdr.tool.mkdir.done": {
+    "sourceHash": "af38948"
+  },
+  "askCmdr.tool.mkdir.tried": "Probeerde een map aan te maken",
+  "@askCmdr.tool.mkdir.tried": {
+    "sourceHash": "ce4aae3"
+  },
+  "askCmdr.tool.mkfile.doing": "Maakt een bestand aan",
+  "@askCmdr.tool.mkfile.doing": {
+    "sourceHash": "689cfca"
+  },
+  "askCmdr.tool.mkfile.done": "Bestand aangemaakt",
+  "@askCmdr.tool.mkfile.done": {
+    "sourceHash": "ca289f0"
+  },
+  "askCmdr.tool.mkfile.tried": "Probeerde een bestand aan te maken",
+  "@askCmdr.tool.mkfile.tried": {
+    "sourceHash": "7d64656"
+  },
+  "askCmdr.tool.refresh.doing": "Ververst een paneel",
+  "@askCmdr.tool.refresh.doing": {
+    "sourceHash": "1ff91da"
+  },
+  "askCmdr.tool.refresh.done": "Paneel ververst",
+  "@askCmdr.tool.refresh.done": {
+    "sourceHash": "04496fa"
+  },
+  "askCmdr.tool.refresh.tried": "Probeerde een paneel te verversen",
+  "@askCmdr.tool.refresh.tried": {
+    "sourceHash": "0485890"
+  },
+  "askCmdr.tool.tag.doing": "Wijzigt Finder-tags",
+  "@askCmdr.tool.tag.doing": {
+    "sourceHash": "f5d1dc8"
+  },
+  "askCmdr.tool.tag.done": "Finder-tags gewijzigd",
+  "@askCmdr.tool.tag.done": {
+    "sourceHash": "49b80d2"
+  },
+  "askCmdr.tool.tag.tried": "Probeerde Finder-tags te wijzigen",
+  "@askCmdr.tool.tag.tried": {
+    "sourceHash": "ec93cb8"
+  },
+  "askCmdr.tool.toggleHidden.doing": "Wijzigt of verborgen bestanden te zien zijn",
+  "@askCmdr.tool.toggleHidden.doing": {
+    "sourceHash": "24cc396"
+  },
+  "askCmdr.tool.toggleHidden.done": "Gewijzigd of verborgen bestanden te zien zijn",
+  "@askCmdr.tool.toggleHidden.done": {
+    "sourceHash": "cbb61cc"
+  },
+  "askCmdr.tool.toggleHidden.tried": "Probeerde te wijzigen of verborgen bestanden te zien zijn",
+  "@askCmdr.tool.toggleHidden.tried": {
+    "sourceHash": "e5d138f"
+  },
+  "askCmdr.tool.setViewMode.doing": "Wijzigt de weergave van een paneel",
+  "@askCmdr.tool.setViewMode.doing": {
+    "sourceHash": "3453107"
+  },
+  "askCmdr.tool.setViewMode.done": "Weergave van een paneel gewijzigd",
+  "@askCmdr.tool.setViewMode.done": {
+    "sourceHash": "bd7a8d6"
+  },
+  "askCmdr.tool.setViewMode.tried": "Probeerde de weergave van een paneel te wijzigen",
+  "@askCmdr.tool.setViewMode.tried": {
+    "sourceHash": "f48bda1"
+  },
+  "askCmdr.tool.sort.doing": "Sorteert een paneel",
+  "@askCmdr.tool.sort.doing": {
+    "sourceHash": "d5f69d2"
+  },
+  "askCmdr.tool.sort.done": "Paneel gesorteerd",
+  "@askCmdr.tool.sort.done": {
+    "sourceHash": "0127d82"
+  },
+  "askCmdr.tool.sort.tried": "Probeerde een paneel te sorteren",
+  "@askCmdr.tool.sort.tried": {
+    "sourceHash": "f8465cb"
+  },
+  "askCmdr.tool.tab.doing": "Wijzigt de tabbladen van een paneel",
+  "@askCmdr.tool.tab.doing": {
+    "sourceHash": "60de709"
+  },
+  "askCmdr.tool.tab.done": "Tabbladen van een paneel gewijzigd",
+  "@askCmdr.tool.tab.done": {
+    "sourceHash": "6d0e53d"
+  },
+  "askCmdr.tool.tab.tried": "Probeerde de tabbladen van een paneel te wijzigen",
+  "@askCmdr.tool.tab.tried": {
+    "sourceHash": "0dc72d7"
+  },
+  "askCmdr.tool.dialog.doing": "Gebruikt een dialoogvenster",
+  "@askCmdr.tool.dialog.doing": {
+    "sourceHash": "db95cc2"
+  },
+  "askCmdr.tool.dialog.done": "Dialoogvenster gebruikt",
+  "@askCmdr.tool.dialog.done": {
+    "sourceHash": "ae69f4d"
+  },
+  "askCmdr.tool.dialog.tried": "Probeerde een dialoogvenster te gebruiken",
+  "@askCmdr.tool.dialog.tried": {
+    "sourceHash": "0e8b968"
+  },
+  "askCmdr.tool.openSearchDialog.doing": "Opent het zoekvenster",
+  "@askCmdr.tool.openSearchDialog.doing": {
+    "sourceHash": "12dbca8"
+  },
+  "askCmdr.tool.openSearchDialog.done": "Zoekvenster geopend",
+  "@askCmdr.tool.openSearchDialog.done": {
+    "sourceHash": "408d2d6"
+  },
+  "askCmdr.tool.openSearchDialog.tried": "Probeerde het zoekvenster te openen",
+  "@askCmdr.tool.openSearchDialog.tried": {
+    "sourceHash": "729d49f"
+  },
+  "askCmdr.tool.quit.doing": "{platform, select, windows {Sluit Cmdr af} other {Stopt Cmdr}}",
+  "@askCmdr.tool.quit.doing": {
+    "sourceHash": "b1e13d3"
+  },
+  "askCmdr.tool.quit.done": "{platform, select, windows {Cmdr gevraagd af te sluiten} other {Cmdr gevraagd te stoppen}}",
+  "@askCmdr.tool.quit.done": {
+    "sourceHash": "17a08e9"
+  },
+  "askCmdr.tool.quit.tried": "{platform, select, windows {Probeerde Cmdr af te sluiten} other {Probeerde Cmdr te stoppen}}",
+  "@askCmdr.tool.quit.tried": {
+    "sourceHash": "c05f3a9"
+  },
+  "askCmdr.tool.switchPane.doing": "Wisselt van paneel",
+  "@askCmdr.tool.switchPane.doing": {
+    "sourceHash": "ef8cd35"
+  },
+  "askCmdr.tool.switchPane.done": "Van paneel gewisseld",
+  "@askCmdr.tool.switchPane.done": {
+    "sourceHash": "c5d4f4e"
+  },
+  "askCmdr.tool.switchPane.tried": "Probeerde van paneel te wisselen",
+  "@askCmdr.tool.switchPane.tried": {
+    "sourceHash": "59e64b4"
+  },
+  "askCmdr.tool.swapPanes.doing": "Verwisselt de panelen",
+  "@askCmdr.tool.swapPanes.doing": {
+    "sourceHash": "dc3eb2d"
+  },
+  "askCmdr.tool.swapPanes.done": "Panelen verwisseld",
+  "@askCmdr.tool.swapPanes.done": {
+    "sourceHash": "75e181c"
+  },
+  "askCmdr.tool.swapPanes.tried": "Probeerde de panelen te verwisselen",
+  "@askCmdr.tool.swapPanes.tried": {
+    "sourceHash": "acf2e50"
+  },
+  "askCmdr.tool.aiSearch.doing": "Zoekt met AI",
+  "@askCmdr.tool.aiSearch.doing": {
+    "sourceHash": "8a62bc1"
+  },
+  "askCmdr.tool.aiSearch.done": "Gezocht met AI",
+  "@askCmdr.tool.aiSearch.done": {
+    "sourceHash": "3140020"
+  },
+  "askCmdr.tool.setSetting.doing": "Wijzigt een instelling",
+  "@askCmdr.tool.setSetting.doing": {
+    "sourceHash": "63af0fd"
+  },
+  "askCmdr.tool.setSetting.done": "Instelling gewijzigd",
+  "@askCmdr.tool.setSetting.done": {
+    "sourceHash": "e584650"
+  },
+  "askCmdr.tool.setSetting.tried": "Probeerde een instelling te wijzigen",
+  "@askCmdr.tool.setSetting.tried": {
+    "sourceHash": "14df8c7"
+  },
+  "askCmdr.tool.toolDetails.doing": "Leest hoe een hulpmiddel werkt",
+  "@askCmdr.tool.toolDetails.doing": {
+    "sourceHash": "2674ec0"
+  },
+  "askCmdr.tool.toolDetails.done": "Gelezen hoe een hulpmiddel werkt",
+  "@askCmdr.tool.toolDetails.done": {
+    "sourceHash": "df55774"
+  },
+  "askCmdr.tool.readResource.doing": "Leest de gegevens van Cmdr",
+  "@askCmdr.tool.readResource.doing": {
+    "sourceHash": "fc4138a"
+  },
+  "askCmdr.tool.readResource.done": "Gegevens van Cmdr gelezen",
+  "@askCmdr.tool.readResource.done": {
+    "sourceHash": "d3fa3e1"
+  },
+  "askCmdr.tool.readResource.state.doing": "Kijkt wat er openstaat in Cmdr",
+  "@askCmdr.tool.readResource.state.doing": {
+    "sourceHash": "2e59e7e"
+  },
+  "askCmdr.tool.readResource.state.done": "Gekeken wat er openstaat in Cmdr",
+  "@askCmdr.tool.readResource.state.done": {
+    "sourceHash": "df11436"
+  },
+  "askCmdr.tool.readResource.dialogs.doing": "Controleert welke dialoogvensters Cmdr heeft",
+  "@askCmdr.tool.readResource.dialogs.doing": {
+    "sourceHash": "4a2eeb2"
+  },
+  "askCmdr.tool.readResource.dialogs.done": "Gecontroleerd welke dialoogvensters Cmdr heeft",
+  "@askCmdr.tool.readResource.dialogs.done": {
+    "sourceHash": "fb0068a"
+  },
+  "askCmdr.tool.readResource.indexing.doing": "Controleert de schijfindexering",
+  "@askCmdr.tool.readResource.indexing.doing": {
+    "sourceHash": "f60df29"
+  },
+  "askCmdr.tool.readResource.indexing.done": "Schijfindexering gecontroleerd",
+  "@askCmdr.tool.readResource.indexing.done": {
+    "sourceHash": "218ab6e"
+  },
+  "askCmdr.tool.readResource.importance.doing": "Controleert welke mappen belangrijk zijn",
+  "@askCmdr.tool.readResource.importance.doing": {
+    "sourceHash": "f82cdf6"
+  },
+  "askCmdr.tool.readResource.importance.done": "Gecontroleerd welke mappen belangrijk zijn",
+  "@askCmdr.tool.readResource.importance.done": {
+    "sourceHash": "88f26b9"
+  },
+  "askCmdr.tool.readResource.settings.doing": "Leest de instellingen van Cmdr",
+  "@askCmdr.tool.readResource.settings.doing": {
+    "sourceHash": "612fd8e"
+  },
+  "askCmdr.tool.readResource.settings.done": "Instellingen van Cmdr gelezen",
+  "@askCmdr.tool.readResource.settings.done": {
+    "sourceHash": "064e6e7"
+  },
+  "askCmdr.tool.readResource.logs.doing": "Leest de logbestanden van Cmdr",
+  "@askCmdr.tool.readResource.logs.doing": {
+    "sourceHash": "1ae660b"
+  },
+  "askCmdr.tool.readResource.logs.done": "Logbestanden van Cmdr gelezen",
+  "@askCmdr.tool.readResource.logs.done": {
+    "sourceHash": "feb72f1"
+  },
+  "askCmdr.tool.readResource.tried": "Probeerde de gegevens van Cmdr te lezen",
+  "@askCmdr.tool.readResource.tried": {
+    "sourceHash": "345e6ff"
+  },
+  "askCmdr.tool.indexing.doing": "Wijzigt de indexering van een schijf",
+  "@askCmdr.tool.indexing.doing": {
+    "sourceHash": "0cb6fe3"
+  },
+  "askCmdr.tool.indexing.done": "Indexering van een schijf gewijzigd",
+  "@askCmdr.tool.indexing.done": {
+    "sourceHash": "a7d4c42"
+  },
+  "askCmdr.tool.indexing.tried": "Probeerde de indexering van een schijf te wijzigen",
+  "@askCmdr.tool.indexing.tried": {
+    "sourceHash": "47c6703"
+  },
+  "askCmdr.tool.queue.doing": "Past lopende bewerkingen aan",
+  "@askCmdr.tool.queue.doing": {
+    "sourceHash": "7f264bc"
+  },
+  "askCmdr.tool.queue.done": "Lopende bewerkingen aangepast",
+  "@askCmdr.tool.queue.done": {
+    "sourceHash": "9d514ca"
+  },
+  "askCmdr.tool.queue.tried": "Probeerde lopende bewerkingen aan te passen",
+  "@askCmdr.tool.queue.tried": {
+    "sourceHash": "a3fd260"
+  },
+  "askCmdr.tool.queueMoveLocked.doing": "Heft de beveiliging op van beveiligde onderdelen om ze te verplaatsen",
+  "@askCmdr.tool.queueMoveLocked.doing": {
+    "sourceHash": "d21d66f"
+  },
+  "askCmdr.tool.queueMoveLocked.done": "Beveiliging opgeheven van beveiligde onderdelen om ze te verplaatsen",
+  "@askCmdr.tool.queueMoveLocked.done": {
+    "sourceHash": "c526a08"
+  },
+  "askCmdr.tool.queueMoveLocked.tried": "Probeerde de beveiliging op te heffen van beveiligde onderdelen om ze te verplaatsen",
+  "@askCmdr.tool.queueMoveLocked.tried": {
+    "sourceHash": "a4eafda"
+  },
+  "askCmdr.tool.dialogConfirm.doing": "Bevestigt een dialoogvenster",
+  "@askCmdr.tool.dialogConfirm.doing": {
+    "sourceHash": "8dd9fec"
+  },
+  "askCmdr.tool.dialogConfirm.done": "Dialoogvenster bevestigd",
+  "@askCmdr.tool.dialogConfirm.done": {
+    "sourceHash": "e8b7aa1"
+  },
+  "askCmdr.tool.dialogConfirm.tried": "Probeerde een dialoogvenster te bevestigen",
+  "@askCmdr.tool.dialogConfirm.tried": {
+    "sourceHash": "04b9203"
+  },
+  "askCmdr.tool.resolveConflict.doing": "Reageert op een naambotsing",
+  "@askCmdr.tool.resolveConflict.doing": {
+    "sourceHash": "32d516f"
+  },
+  "askCmdr.tool.resolveConflict.done": "Op een naambotsing gereageerd",
+  "@askCmdr.tool.resolveConflict.done": {
+    "sourceHash": "a88de7b"
+  },
+  "askCmdr.tool.resolveConflict.tried": "Probeerde op een naambotsing te reageren",
+  "@askCmdr.tool.resolveConflict.tried": {
+    "sourceHash": "4d098ef"
+  },
+  "askCmdr.tool.unlock.doing": "Verstuurt een wachtwoord",
+  "@askCmdr.tool.unlock.doing": {
+    "sourceHash": "c7d516f"
+  },
+  "askCmdr.tool.unlock.done": "Wachtwoord verstuurd",
+  "@askCmdr.tool.unlock.done": {
+    "sourceHash": "0c13633"
+  },
+  "askCmdr.tool.unlock.tried": "Probeerde een wachtwoord te versturen",
+  "@askCmdr.tool.unlock.tried": {
+    "sourceHash": "e82e99a"
+  },
+  "askCmdr.tool.favorites.doing": "Wijzigt je favorieten",
+  "@askCmdr.tool.favorites.doing": {
+    "sourceHash": "e7a267b"
+  },
+  "askCmdr.tool.favorites.done": "Je favorieten gewijzigd",
+  "@askCmdr.tool.favorites.done": {
+    "sourceHash": "e5b7117"
+  },
+  "askCmdr.tool.favorites.tried": "Probeerde je favorieten te wijzigen",
+  "@askCmdr.tool.favorites.tried": {
+    "sourceHash": "cd7fc23"
+  },
+  "askCmdr.tool.connectToServer.doing": "Voegt een server toe",
+  "@askCmdr.tool.connectToServer.doing": {
+    "sourceHash": "108385d"
+  },
+  "askCmdr.tool.connectToServer.done": "Server toegevoegd",
+  "@askCmdr.tool.connectToServer.done": {
+    "sourceHash": "9e4c43b"
+  },
+  "askCmdr.tool.connectToServer.tried": "Probeerde een server toe te voegen",
+  "@askCmdr.tool.connectToServer.tried": {
+    "sourceHash": "4d270a5"
+  },
+  "askCmdr.tool.removeManualServer.doing": "Verwijdert een server",
+  "@askCmdr.tool.removeManualServer.doing": {
+    "sourceHash": "871c0c3"
+  },
+  "askCmdr.tool.removeManualServer.done": "Server verwijderd",
+  "@askCmdr.tool.removeManualServer.done": {
+    "sourceHash": "2b85c19"
+  },
+  "askCmdr.tool.removeManualServer.tried": "Probeerde een server te verwijderen",
+  "@askCmdr.tool.removeManualServer.tried": {
+    "sourceHash": "d7749ce"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.doing": "Vraagt om een directe verbinding met een gedeelde map",
+  "@askCmdr.tool.upgradeSmbToDirect.doing": {
+    "sourceHash": "a927be1"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.done": "Gevraagd om een directe verbinding met een gedeelde map",
+  "@askCmdr.tool.upgradeSmbToDirect.done": {
+    "sourceHash": "0b8f767"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.tried": "Probeerde te vragen om een directe verbinding met een gedeelde map",
+  "@askCmdr.tool.upgradeSmbToDirect.tried": {
+    "sourceHash": "fdaca5e"
+  },
+  "askCmdr.tool.eject.doing": "Koppelt een schijf los",
+  "@askCmdr.tool.eject.doing": {
+    "sourceHash": "bb735ba"
+  },
+  "askCmdr.tool.eject.done": "Schijf losgekoppeld",
+  "@askCmdr.tool.eject.done": {
+    "sourceHash": "44306fb"
+  },
+  "askCmdr.tool.eject.tried": "Probeerde een schijf los te koppelen",
+  "@askCmdr.tool.eject.tried": {
+    "sourceHash": "4cbe93f"
+  },
+  "askCmdr.tool.await.doing": "Wacht op Cmdr",
+  "@askCmdr.tool.await.doing": {
+    "sourceHash": "3f28b35"
+  },
+  "askCmdr.tool.await.done": "Op Cmdr gewacht",
+  "@askCmdr.tool.await.done": {
+    "sourceHash": "049e100"
+  },
+  "askCmdr.tool.goToLatestDownload.doing": "Gaat naar je meest recente download",
+  "@askCmdr.tool.goToLatestDownload.doing": {
+    "sourceHash": "7a88382"
+  },
+  "askCmdr.tool.goToLatestDownload.done": "Naar je meest recente download gegaan",
+  "@askCmdr.tool.goToLatestDownload.done": {
+    "sourceHash": "18c886c"
+  },
+  "askCmdr.tool.goToLatestDownload.tried": "Probeerde naar je meest recente download te gaan",
+  "@askCmdr.tool.goToLatestDownload.tried": {
+    "sourceHash": "6c30209"
+  },
+  "askCmdr.tool.operationsRollback.doing": "Opent het terugdraaivenster",
+  "@askCmdr.tool.operationsRollback.doing": {
+    "sourceHash": "c974842"
+  },
+  "askCmdr.tool.operationsRollback.done": "Terugdraaivenster geopend",
+  "@askCmdr.tool.operationsRollback.done": {
+    "sourceHash": "d70feb4"
+  },
+  "askCmdr.tool.operationsRollback.tried": "Probeerde het terugdraaivenster te openen",
+  "@askCmdr.tool.operationsRollback.tried": {
+    "sourceHash": "419c9d2"
+  },
+  "askCmdr.tool.memoryDiagnostics.doing": "Controleert het geheugengebruik van Cmdr",
+  "@askCmdr.tool.memoryDiagnostics.doing": {
+    "sourceHash": "52f1541"
+  },
+  "askCmdr.tool.memoryDiagnostics.done": "Geheugengebruik van Cmdr gecontroleerd",
+  "@askCmdr.tool.memoryDiagnostics.done": {
+    "sourceHash": "f0485d9"
+  },
+  "askCmdr.tool.cpuDiagnostics.doing": "Controleert het CPU-gebruik van Cmdr",
+  "@askCmdr.tool.cpuDiagnostics.doing": {
+    "sourceHash": "d1330e2"
+  },
+  "askCmdr.tool.cpuDiagnostics.done": "CPU-gebruik van Cmdr gecontroleerd",
+  "@askCmdr.tool.cpuDiagnostics.done": {
+    "sourceHash": "0393d6f"
+  },
+  "askCmdr.tool.navToPath.place.doing": "Gaat naar <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.doing": {
+    "sourceHash": "0719a4d"
+  },
+  "askCmdr.tool.navToPath.place.done": "Naar <place>{name}</place> gegaan",
+  "@askCmdr.tool.navToPath.place.done": {
+    "sourceHash": "29b2a5d"
+  },
+  "askCmdr.tool.navToPath.place.tried": "Probeerde naar <place>{name}</place> te gaan",
+  "@askCmdr.tool.navToPath.place.tried": {
+    "sourceHash": "9974955"
+  },
+  "askCmdr.tool.unlock.place.doing": "Verstuurt het wachtwoord voor <place>{name}</place>",
+  "@askCmdr.tool.unlock.place.doing": {
+    "sourceHash": "1322d1d"
+  },
+  "askCmdr.tool.unlock.place.done": "Wachtwoord voor <place>{name}</place> verstuurd",
+  "@askCmdr.tool.unlock.place.done": {
+    "sourceHash": "8e0f9a5"
+  },
+  "askCmdr.tool.unlock.place.tried": "Probeerde het wachtwoord voor <place>{name}</place> te versturen",
+  "@askCmdr.tool.unlock.place.tried": {
+    "sourceHash": "3c519dd"
+  },
+  "askCmdr.tool.mkdir.waiting": "Venster ‘Nieuwe map’ geopend",
+  "@askCmdr.tool.mkdir.waiting": {
+    "sourceHash": "fa83e05"
+  },
+  "askCmdr.tool.mkfile.waiting": "Venster ‘Nieuw bestand’ geopend",
+  "@askCmdr.tool.mkfile.waiting": {
+    "sourceHash": "651559c"
+  },
+  "askCmdr.tool.outcome.awaitingPerson": "wacht op jou",
+  "@askCmdr.tool.outcome.awaitingPerson": {
+    "sourceHash": "7d49e28"
+  },
+  "askCmdr.tool.outcome.declined": "je zei nee",
+  "@askCmdr.tool.outcome.declined": {
+    "sourceHash": "b8fd119"
+  },
+  "askCmdr.tool.outcome.protected": "blijft privé",
+  "@askCmdr.tool.outcome.protected": {
+    "sourceHash": "6a22c60"
   }
 }

@@ -54,6 +54,7 @@ const SOURCE_FOLDER = '/Users/me/photos'
 
 function copyProps(over: Partial<TransferProgressPropsData> = {}): TransferProgressPropsData {
   return {
+    initiator: 'user',
     operationType: 'copy',
     sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
     sourceFolderPath: SOURCE_FOLDER,
@@ -96,6 +97,7 @@ function makeBackground() {
 const needsPassword: WriteOperationError = {
   type: 'archive_needs_password',
   path: '/Users/me/secret.zip',
+  container: 'archive',
   wrongAttempt: false,
 }
 
@@ -123,7 +125,7 @@ describe('starting in the background', () => {
       'root',
       '/Users/me/backup',
       expect.objectContaining({ conflictResolution: 'stop', previewId: 'preview-1', preKnownConflicts: [] }),
-      undefined,
+      'user',
     )
   })
 

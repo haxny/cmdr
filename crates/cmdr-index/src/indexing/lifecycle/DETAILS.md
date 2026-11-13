@@ -36,6 +36,8 @@ concurrently without corrupting each other. Every invariant below holds independ
     not style), plus `bump_current_epoch_for` / `get_freshness`.
   - `supervisor.rs` — `spawn_failure_supervisor` + `fail_index`, the `Failed`-phase transition (the signal itself is
     `failure.rs`).
+  - `space_pause.rs` — `pause_for_space`, the out-of-disk-space stop and the waiter that restarts the volume (§ "Pausing
+    for disk space").
   - `tests.rs` — the registry-level lifecycle tests.
 
   A volume's IDENTITY (`VolumeId`, `ROOT_VOLUME_ID`, `IndexVolumeKind`) is deliberately NOT here: it's the leaf
@@ -259,10 +261,10 @@ per volume id, keyed independently so two volumes can't corrupt each other: sing
 reservation, drop-guard-before-drain, reads-via-`ReadPool`-never-under-the-lifecycle-lock.
 
 **Disabled is the absence of a key.** There is no `IndexPhase::Disabled`. An `IndexInstance` only ever exists in
-`Initializing` / `Running` / `Detached` / `ShuttingDown` / `Failed`; a stopped or never-started volume has no entry.
-`get_status`/ `is_active` treat an absent key as disabled, and `stop_indexing`/`clear_index` `remove()` the instance
-after the drain. This is why IPC `get_index_status` for a stopped volume returns the same "not initialized" response a
-never-started one does.
+`Initializing` / `Running` / `Detached` / `ShuttingDown` / `Failed` / `Paused`; a stopped or never-started volume has no
+entry. `get_status`/ `is_active` treat an absent key as disabled, and `stop_indexing`/`clear_index` `remove()` the
+instance after the drain. This is why IPC `get_index_status` for a stopped volume returns the same "not initialized"
+response a never-started one does.
 
 **Why one bundled instance** (vs. parallel `HashMap`s or a `DashMap`): keeping `{phase, kind, signals}` in one struct
 keyed by volume id means a volume's phase and the handles its manager fires through are taken and dropped together. One
@@ -297,7 +299,9 @@ callback parameter or any other reach-out to `../read/handles.rs` — that's wha
 pool BEFORE the drain and before any DB file is deleted. Withdrawal is what makes reads skip: after it returns, the
 volume routes `None`, so no reader can still be holding — or can still open — a connection to a file that's about to go.
 This is also why the `Failed` phase needs no read-path special case: a `Failed` instance stays registered for the badge,
-but `fail_index` withdrew its handles before flipping the phase, so reads already skip.
+but `fail_index` withdrew its handles before flipping the phase, so reads already skip. `Paused` is the one phase that
+KEEPS them (§ "Pausing for disk space"): its database is fine and nothing deletes it, so every teardown of a paused
+volume withdraws them first like any other, and a start swaps them for its own inside the reservation.
 
 The withdrawal also retires the connections threads have already cached to the volume's databases
 (`volume_files::retire_read_connections`), so a stopped share stops being held open by every blocking thread that read
@@ -368,10 +372,11 @@ captured up front cancels correctly in that case.
 ## The `IndexPhase` machine (and where the pipeline-phase EVENT lives)
 
 `IndexPhase` (state.rs) is the LIFECYCLE state: `Initializing { store }` → `Running` →
-`ShuttingDown { restart, then_clear }` (transient) → absent, plus the terminal `Failed { reason, db_path }` and the
-transient `Detached { writer, teardown }` a scan start publishes (§ "The detached window").
+`ShuttingDown { restart, then_clear, paused_for }` (transient) → absent, plus the terminal `Failed { reason, db_path }`,
+`Paused { db_path, why }` (§ "Pausing for disk space"), and the transient `Detached { writer, teardown }` a scan start
+publishes (§ "The detached window").
 
-Five phases, and what each one does with a request that arrives while it holds the volume's key:
+Six phases, and what each one does with a request that arrives while it holds the volume's key:
 
 - **`Initializing { store }`** — a start is already in flight and will land `Running`. A START is refused, and rightly:
   the volume the caller wants is on its way. A TEARDOWN cancels the volume's stop signal, then removes the instance; the
@@ -386,6 +391,8 @@ Five phases, and what each one does with a request that arrives while it holds t
   out by the drain; a further teardown DROPS the recorded start, and a CLEAR is recorded too (`then_clear`).
 - **`Failed { reason, db_path }`** — the database died, § "The Failed state". A start CLEARS it and rebuilds, at the
   choke point, before it ever reserves.
+- **`Paused { db_path, why }`** — out of disk space, read handles kept, § "Pausing for disk space". A start TAKES THE
+  SLOT OVER in the reservation; a teardown removes it with no drain (a clear deletes the database).
 
 This is distinct from the pipeline-phase (`ActivityPhase`: Replaying/Scanning/Aggregating/Reconciling/Live/Idle) that
 drives the FE step checklist — that lives in `../events/CLAUDE.md` as the `index-phase-changed` event. Fire every
@@ -421,7 +428,8 @@ volume in different places. Two claims in one window resolve by `TeardownClaim::
 out, `Drop` included, so a `?` or a panic in the work restores the volume instead of stranding it. It is the only
 constructor of the phase, and `off_the_registry` is the only production caller;
 `state::tests::every_manager_extraction_says_what_a_teardown_in_the_window_does` scans the sources to keep both true.
-The three teardown files may extract too, and each is checked for a `claim_the_teardown` call.
+The teardown files (`teardown.rs`, `supervisor.rs`, `relocation.rs`, `space_pause.rs`) may extract too, and each is
+checked for a `claim_the_teardown` call.
 
 ⚠️ **The sticky per-drive veto travels ON the claim** (`PersistDisable`), ❌ never written where the request lands.
 `IndexStore::set_drive_index_intent` opens its own short-lived write connection, and the volume's writer thread is live
@@ -834,7 +842,8 @@ Local disk gets freshness free from FSEvents' journal (replay from `last_event_i
 have NO journal — events arrive only while connected and watching, and any gap loses them irrecoverably — so freshness
 is binary: continuously-watched-since-scan ⇒ Fresh, any break ⇒ Stale. UI colors: **gray** = no registered instance (the
 "disabled = no key" model, NOT a `Freshness` variant); **blue** = `Scanning`; **green** = `Fresh`; **yellow** = `Stale`;
-**red** = `Failed`.
+**red** = `Failed`, or `Paused` (out of disk space, sizes still serving). Both are sticky in `Freshness::on`: only
+`ScanStarted` leaves them, so a completion or watcher event unwinding as the writer stops can't repaint the badge.
 
 `Freshness::on(event)` is the single, total transition table (pure, exhaustively tested in `freshness::tests`). It lives
 on the `IndexInstance` as `Arc<Mutex<Option<Freshness>>>` so scan-transition tasks and the watcher layer can flip it
@@ -901,9 +910,10 @@ show an honest state.
 
 **Classification is typed, never on the message string**. `store::IndexStoreError::sqlite_code()` extracts
 `(rusqlite::ErrorCode, extended_code)`; `is_fatal_storage_error()` is `true` for the storage-death classes
-(`SQLITE_IOERR*`, `SQLITE_CORRUPT`, `SQLITE_CANTOPEN`, `SQLITE_FULL`, `SQLITE_READONLY`, `SQLITE_NOTADB`). Transient
-contention (`SQLITE_BUSY`/`SQLITE_LOCKED`) is deliberately NOT fatal (the busy handler backs those off). The detector
-lives in the writer (`../writer/CLAUDE.md`); this area owns the LIFECYCLE representation of the trip.
+(`SQLITE_IOERR*`, `SQLITE_CORRUPT`, `SQLITE_CANTOPEN`, `SQLITE_READONLY`, `SQLITE_NOTADB`). Transient contention
+(`SQLITE_BUSY`/`SQLITE_LOCKED`) is deliberately NOT fatal (the busy handler backs those off), and `SQLITE_FULL` is a
+pause (§ "Pausing for disk space"). The detector lives in the writer (`../writer/CLAUDE.md`); this area owns the
+LIFECYCLE representation of the trip.
 
 **Detection lives in the writer, the signal is `failure.rs::IndexFailureSignal`.** A one-shot per-volume
 `Arc<IndexFailureSignal>` created in `IndexWriter::spawn_for`, cloned into the writer thread and exposed via
@@ -949,6 +959,67 @@ falls through to a fresh start. `clear_index`/`stop_indexing` each grew a `Faile
 reconciler's failing-resolve churn is bounded to at most one batch after the trip. A pure read-only flood (the event
 loop's `resolve_path` failing fatally while the writer never writes) is still not independently detected — in practice
 live processing always writes, so the writer trips.
+
+## Pausing for disk space (`state/space_pause.rs`)
+
+**Decision: a full disk PAUSES a volume's index and resumes it by itself, ❌ never `Failed`.** cmdr-reports#100: a
+replay filled a disk already at 0.5% free, SQLite said `SQLITE_FULL`, the volume failed, and an ERROR auto-sent a report
+about the user's own environment. Three triggers, one path:
+
+- **`SQLITE_FULL`** (`store::IndexStoreError::is_disk_full`, its own class, out of `is_fatal_storage_error`).
+- **The host's low-disk-space answer** (`HostPolicy::index_storage_low`), asked by every writer about once a second
+  while it writes (`../writer/space_guard.rs`). App side it's the boot volume's free space against a threshold
+  (`space_poller`). The databases live in the cache dir on the boot volume, so that's the disk that matters for every
+  volume, which is why `VolumeIndexStatus::holds_index_storage` exists: the badge words a paused external drive
+  differently from a paused boot disk. This one stops the index before it takes the last free space rather than after.
+- **An `SQLITE_IOERR*` or `SQLITE_CANTOPEN` while that host answer is true** (`IndexFailureSignal::note` via
+  `IndexStoreError::could_be_low_disk_space`; cmdr-reports#105: a WAL truncate failed `SQLITE_IOERR_TRUNCATE` at 0.2%
+  free; cmdr-reports#109: a write failed `SQLITE_CANTOPEN` at 0.3% free, where SQLite couldn't create a journal or temp
+  file). On a disk that full either is the environment far more often than a dying drive, and the guard asks only once a
+  second, so an error can beat it. It doesn't hide a dying drive: once space returns the volume restarts, and the same
+  error with room to spare fails it. ❌ Only those two classes: corruption on a full disk still fails.
+
+Each trips the writer's `IndexFailureSignal` as `IndexStop::OutOfSpace`: the writer exits (an open explicit chunk rolls
+back with the connection), the live loop stops on `is_tripped`, the replay stops at its next drain, and the signal logs
+ONE warn and emits ❌ no `IndexEvent::Error`. The supervisor then calls `pause_for_space` instead of `fail_index`.
+
+**The pause is a drain that KEEPS the reads.** `pause_for_space` takes the manager out under a transient
+`ShuttingDown { paused_for: Some(why) }` (or CLAIMS a `Detached` volume with `TeardownClaim::Paused`, finished at the
+handback: the signal is one-shot), and `finish_pausing` drains it off the lock and installs `IndexPhase::Paused`. It
+drops the pending-sizes tracker (nothing will ever drain the queue that clears it, so an hourglass would stick), the
+remembered rescan, and the branch set, but ❌ not the read pool: `mgr.shutdown()` never touches it, so listings keep
+their last-known sizes, served as stale. Then `set_phase_for(Idle)` and `FreshnessEvent::SpacePaused` (red badge).
+`get_status` reads a paused volume's last-scan facts off the file (`StoredIndex`, off the lock), so the tooltip and menu
+still work. Per-drive intent is untouched.
+
+- **Somebody else's word outranks the pause.** A stop or clear that lands in the pause's drain publishes a fresh marker
+  without `paused_for`, and a start records a `restart` on it; `finish_pausing` then ends the volume exactly where
+  `finish_stopping` would have (`teardown::retire_after_the_drain`). A teardown of a `Paused` volume removes it with no
+  drain (read handles withdrawn first, as always); a relocation retargets its `started_as`.
+- **A start takes the slot over** (`reservation.rs`), in the same critical section that installs the new read pool, so
+  the volume never routes no reads. It emits the new seed as `FreshnessChanged`, since a seeded value fires no
+  transition and the badge would otherwise stay red.
+- **The waiter** rechecks every 30 s and restarts through `StartRequest::after_space_pause`
+  (`StartCause::SpacePauseEnded`) once the host says there's room. Whatever happened meanwhile wins (`decide`): no
+  longer `Paused` (started, stopped, cleared, the master switch), database gone, turned off (`user_disabled`), or a
+  memory-watchdog stop since the pause (`memory_watchdog::stop_generation` moved). A pause's restart that finds the key
+  gone in the reservation refuses, so a stop landing after the waiter's last look still stands. The master switch still
+  gates it (`start_indexing_for`).
+- **What the restart does, by capability** (`IndexVolumeKind::has_event_journal`, ❌ never by id): a journaled volume
+  replays from its last committed chunk (`../watch/DETAILS.md` § "A replay commits in chunks"), falling back to the walk
+  the launch table gives a journal it can't serve. A `LocalExternal` drive has its own `.fseventsd`, but Cmdr doesn't
+  replay it (`../watch/DETAILS.md`, #808: a same-UUID journal can hide a hole nothing reports), so it takes the walk it
+  takes at every mount: a whole-volume reconcile in place, sizes serving throughout, ending `Fresh`. Only a volume with
+  no event history at all comes back `Stale` with no walk for the user to rescan: a trait-scanned share or phone
+  (`resume_or_scan_network`). A first index still in phases carries on, add-only. Pinned by
+  `cover::cold_drive_tests::space`.
+- **A volume that fills the disk straight back up backs off**: each pause within an hour doubles the first wait, capped
+  at 30 minutes, so a threshold set lower than one chunk needs can't churn a replay every 30 s.
+- **Why a stop and not a writer that waits in place**: a parked writer backs its bounded channel up into every sender; a
+  blocked replay or live loop stops draining FSEvents, whose unbounded queue then grows into the RAM guard's forced full
+  scan.
+- ⚠️ Known limit: with the host's reading stale or absent, only `SQLITE_FULL` catches a full disk. A "Rescan now" on a
+  `Paused` volume finds no running manager (`force_scan` answers not initialized); the restart is what brings it back.
 
 ## What a cover walk asks of the lifecycle
 

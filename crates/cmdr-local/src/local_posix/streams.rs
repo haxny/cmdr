@@ -9,6 +9,7 @@
 //! files, so the trait side stays in `local_posix.rs` and the work lives here.
 
 use super::LocalPosixVolume;
+use cmdr_fs::file_identity::FileId;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{
     CarriedMetadata, LandedMetadata, MetadataClasses, MetadataReport, StagedItem, StagedTimes, UserFlags, apply_landed,
@@ -35,6 +36,52 @@ struct LocalPosixReadStream {
     /// The `stat` the open already took: the date, the creation date, the
     /// mode, and the flags, for nothing.
     stat: std::fs::Metadata,
+}
+
+/// Which version of a local file a read saw: its device and inode, its length,
+/// and its modification and change times to the nanosecond. The change time
+/// moves on any change at all, so a rewrite in place is refused at any length.
+/// What a copy carries on from after an outage (`Volume::resume_read_stream`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct LocalVersion {
+    id: Option<FileId>,
+    len: u64,
+    mtime: (i64, i64),
+    ctime: (i64, i64),
+}
+
+impl LocalVersion {
+    fn of(stat: &std::fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt as _;
+        Self {
+            id: FileId::of(stat),
+            len: stat.len(),
+            mtime: (stat.mtime(), stat.mtime_nsec()),
+            ctime: (stat.ctime(), stat.ctime_nsec()),
+        }
+    }
+}
+
+/// How a streamed write opens its file.
+#[derive(Clone, Copy)]
+enum Opening {
+    /// A new write, under its mode.
+    Fresh(WriteMode),
+    /// Carrying on the file a failed write left, from this byte.
+    Continue(u64),
+}
+
+/// Why a streamed write's open didn't hand back a file.
+enum OpenRefusal {
+    /// The file to carry on is gone or shorter than the byte to carry on from.
+    CantContinue,
+    Io(std::io::Error),
+}
+
+impl From<std::io::Error> for OpenRefusal {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e)
+    }
 }
 
 /// 1 MiB chunks, matching `chunked_copy.rs`'s constant.
@@ -108,6 +155,10 @@ impl VolumeReadStream for LocalPosixReadStream {
             None => self.metadata(wanted),
         }
     }
+
+    fn source_version(&self) -> Option<cmdr_fs::volume::SourceVersion> {
+        Some(cmdr_fs::volume::SourceVersion::new(LocalVersion::of(&self.stat)))
+    }
 }
 
 impl LocalPosixVolume {
@@ -144,6 +195,47 @@ impl LocalPosixVolume {
         })
     }
 
+    /// [`Volume::resume_read_stream`](cmdr_fs::volume::Volume::resume_read_stream):
+    /// the file opened again and read from `offset`, once its own `fstat` still
+    /// names the device, inode, length, and both times `version` saw; any other
+    /// file is `SourceChanged` before a byte is read.
+    #[allow(
+        clippy::type_complexity,
+        reason = "carries the trait method's own signature, which returns a pinned boxed future by design"
+    )]
+    pub(super) fn resume_read_stream_impl<'a>(
+        &'a self,
+        path: &'a Path,
+        version: &'a cmdr_fs::volume::SourceVersion,
+        offset: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        let abs_path = self.resolve(path);
+        let expected = version.downcast_ref::<LocalVersion>().copied();
+        Box::pin(async move {
+            let Some(expected) = expected else {
+                return Err(VolumeError::NotSupported);
+            };
+            spawn_blocking(move || {
+                use std::io::Seek;
+                let mut file = std::fs::File::open(&abs_path).map_err(|e| VolumeError::from_io_at(&e, &abs_path))?;
+                let stat = file.metadata().map_err(|e| VolumeError::from_io_at(&e, &abs_path))?;
+                if LocalVersion::of(&stat) != expected {
+                    return Err(VolumeError::SourceChanged(abs_path.display().to_string()));
+                }
+                file.seek(std::io::SeekFrom::Start(offset))
+                    .map_err(|e| VolumeError::from_io_at(&e, &abs_path))?;
+                Ok(Box::new(LocalPosixReadStream {
+                    file: Some(file),
+                    total_size: stat.len(),
+                    bytes_read: 0,
+                    stat,
+                }) as Box<dyn VolumeReadStream>)
+            })
+            .await
+            .expect("spawn_blocking resume_read_stream closure doesn't panic and the task is uncancelable")
+        })
+    }
+
     /// One `pread` window, looped until it's full or the file ends.
     pub(super) fn read_range_impl<'a>(
         &'a self,
@@ -177,9 +269,11 @@ impl LocalPosixVolume {
         })
     }
 
-    /// Streams `stream` into `dest`, then `sync_data`s the file, puts the
-    /// source's metadata on it, and best-effort fsyncs the parent dir before
-    /// reporting success.
+    /// Streams `stream` into `dest`, then hands the file to the drive
+    /// (`durable::sync_to_drive`), puts the source's metadata on it, and notes
+    /// the file and its parent for the next barrier pass before reporting
+    /// success. Durable once [`flush_writes_impl`](Self::flush_writes_impl), or
+    /// an interval pass, has run since.
     ///
     /// The source's user flags aren't put on: Locked would refuse the landing
     /// rename, so the caller applies them after it (`Volume::apply_metadata`).
@@ -187,6 +281,56 @@ impl LocalPosixVolume {
         &'a self,
         dest: &'a Path,
         mode: WriteMode,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
+        self.stream_into(dest, Opening::Fresh(mode), length, stream, on_progress)
+    }
+
+    /// [`Volume::continue_write_from_stream`](cmdr_fs::volume::Volume::continue_write_from_stream):
+    /// the same write, into the file a failed one left, cut to `at` and carried
+    /// on from there. Refuses (`NotSupported`) a target that's gone or shorter
+    /// than `at`, creating nothing.
+    pub(super) fn continue_write_from_stream_impl<'a>(
+        &'a self,
+        target: &'a Path,
+        at: u64,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
+        self.stream_into(target, Opening::Continue(at), length, stream, on_progress)
+    }
+
+    /// [`Volume::flush_writes`](cmdr_fs::volume::Volume::flush_writes): the
+    /// closing pass of this volume's barriers, on the blocking pool. Each noted
+    /// directory gets its `fsync`, then every device a write reached since the
+    /// last pass gets one barrier. A file sync that failed since the last
+    /// flush, or a barrier the drive refuses, is the answer, as an I/O error
+    /// naming the item.
+    ///
+    /// ❗ The barriers are the VOLUME's, shared by every operation writing to
+    /// it, so a file sync that failed answers whichever flush comes next. With
+    /// two operations writing to one local volume at once, that can be the
+    /// other one's: it reports a failure that wasn't its own, and the one whose
+    /// file failed then flushes clean. Accepted: it takes a failing `fsync`
+    /// during two overlapping writes to one volume, and a failed sync here used
+    /// to reach no flush at all.
+    pub(super) fn flush_writes_impl(&self) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + '_>> {
+        let barriers = std::sync::Arc::clone(&self.barriers);
+        Box::pin(async move {
+            spawn_blocking(move || barriers.flush())
+                .await
+                .expect("spawn_blocking flush closure doesn't panic and the task is uncancelable")
+                .map_err(|failure| VolumeError::from_io_at(&failure.error, &failure.path))
+        })
+    }
+
+    fn stream_into<'a>(
+        &'a self,
+        dest: &'a Path,
+        opening: Opening,
         length: StreamLength,
         mut stream: Box<dyn VolumeReadStream>,
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
@@ -220,23 +364,46 @@ impl LocalPosixVolume {
             // after its last byte, so a private file is never readable by
             // others while it streams; one without keeps the umask's default.
             let dest_for_open = dest_abs.clone();
-            let mut file = spawn_blocking(move || {
+            let mut file = spawn_blocking(move || -> Result<std::fs::File, OpenRefusal> {
                 let mut options = std::fs::OpenOptions::new();
                 options.write(true);
-                if landed_mode.is_some() {
-                    options.mode(0o600);
+                match opening {
+                    Opening::Fresh(mode) => {
+                        if landed_mode.is_some() {
+                            options.mode(0o600);
+                        }
+                        match mode {
+                            WriteMode::CreateNew | WriteMode::CreateNewInFreshFolder => options.create_new(true),
+                            WriteMode::CreateOrReplace => options.create(true).truncate(true),
+                        };
+                        Ok(options.open(&dest_for_open)?)
+                    }
+                    // The file a failed write left, never a new one: a gone or
+                    // short one can't be carried on, and a byte past `at` is
+                    // one nobody reported, so it's cut.
+                    Opening::Continue(at) => {
+                        use std::io::Seek;
+                        let mut file = options.open(&dest_for_open).map_err(|_| OpenRefusal::CantContinue)?;
+                        if file.metadata()?.len() < at {
+                            return Err(OpenRefusal::CantContinue);
+                        }
+                        file.set_len(at)?;
+                        file.seek(std::io::SeekFrom::Start(at))?;
+                        Ok(file)
+                    }
                 }
-                match mode {
-                    WriteMode::CreateNew | WriteMode::CreateNewInFreshFolder => options.create_new(true),
-                    WriteMode::CreateOrReplace => options.create(true).truncate(true),
-                };
-                options.open(&dest_for_open)
             })
             .await
             .expect("spawn_blocking open closure doesn't panic and the task is uncancelable")
-            .map_err(|e| VolumeError::from_io_at(&e, &dest_abs))?;
+            .map_err(|refusal| match refusal {
+                OpenRefusal::CantContinue => VolumeError::NotSupported,
+                OpenRefusal::Io(e) => VolumeError::from_io_at(&e, &dest_abs),
+            })?;
 
-            let mut bytes_written = 0u64;
+            let mut bytes_written = match opening {
+                Opening::Fresh(_) => 0u64,
+                Opening::Continue(at) => at,
+            };
             while let Some(chunk_result) = stream.next_chunk().await {
                 let chunk = chunk_result?;
                 if chunk.is_empty() {
@@ -257,10 +424,7 @@ impl LocalPosixVolume {
 
                 bytes_written += chunk_len;
 
-                if on_progress(StreamWriteProgress {
-                    bytes_written,
-                    expected_length: length,
-                }) == std::ops::ControlFlow::Break(())
+                if on_progress(StreamWriteProgress::in_order(bytes_written, length)) == std::ops::ControlFlow::Break(())
                 {
                     // Drop the file handle and try to clean up the partial file.
                     drop(file);
@@ -270,23 +434,28 @@ impl LocalPosixVolume {
                 }
             }
 
-            // Make the file durable before signalling success. A bare
+            // Hand the file to the drive before signalling success. A bare
             // `file.flush()` is a userspace no-op on a raw `std::fs::File`, so
-            // without `sync_data` the bytes would live only in the OS page
-            // cache. A cross-volume copy/move landing on a local disk (MTP →
-            // Local, SMB → Local, USB import) all flows through this method, so
-            // reporting "complete" here without an fdatasync would let the user
-            // eject / sleep and lose data (on a move, from both sides). This
-            // gives the same "durable as each file completes" property the
-            // local-FS chunked copy path already has (`transfer/chunked_copy.rs`):
-            // a crash mid-batch leaves earlier files safe.
+            // without the sync the bytes would live only in the OS page cache.
+            // A cross-volume copy/move landing on a local disk (MTP → Local,
+            // SMB → Local, USB import) all flows through this method. The sync
+            // is a plain `fsync`, and the device barrier that empties the
+            // drive's cache comes from `self.barriers`: on an interval, and in
+            // `flush_writes`, which the caller runs before reporting complete
+            // or deleting a moved source (`../../DETAILS.md`, the durability
+            // decision). One barrier per file was the whole cost of a
+            // many-small-file copy (#1145).
             //
-            // Best-effort on error, matching `durability::flush_created_destinations`:
-            // a failed sync is logged under `target: "write_durability"`, NOT
-            // propagated. The bytes are written either way, and failing a
-            // completed multi-GB transfer at the final fsync is worse UX than
-            // accepting a small durability-window risk on a filesystem that
-            // can't sync.
+            // ❗ A sync per file HERE, unlike the local engine's, which waits for
+            // the pass: this engine's copies run concurrently and overlap their
+            // syncs, and a pass that took them over measured slower
+            // (`../../../cmdr-operations/src/transfer/DETAILS.md` § Durability).
+            //
+            // A sync that fails doesn't fail the write (the bytes are written
+            // either way). It's left in the barriers, so the closing
+            // `flush_writes` answers it and a move keeps its source. Where no
+            // barrier follows the sync (Linux, a network mount), that's the
+            // only place it can surface.
             //
             // Then the source's metadata, on the open handle, after the last
             // byte AND the flush: xattrs, the mode, then birth and mtime in one
@@ -300,17 +469,19 @@ impl LocalPosixVolume {
             };
             let dest_for_sync = dest_abs.clone();
             let carried_for_apply = carried.clone();
+            let barriers = std::sync::Arc::clone(&self.barriers);
             let (file, report) = spawn_blocking(move || {
                 use std::io::Write;
                 // Userspace flush first (harmless no-op on a raw File, but
                 // correct if the writer is ever wrapped in a BufWriter).
                 let _ = file.flush();
-                if let Err(e) = cmdr_fs::durable::sync_file_data(&file) {
-                    log::warn!(
-                        target: "write_durability",
-                        "write_from_stream: fdatasync failed for {}: {e}",
-                        LogPrivate::file_path(&dest_for_sync)
-                    );
+                if let Err(e) = barriers.hand_over_file(&file, &dest_for_sync) {
+                    barriers.note_unconfirmed(&dest_for_sync, e);
+                }
+                // The entry naming it gets its `fsync` at the next pass, each
+                // directory once however many files it gained.
+                if let Some(parent) = dest_for_sync.parent() {
+                    barriers.note_dir(parent);
                 }
                 let report = apply_staged(StagedItem::File(&file), &carried_for_apply, times);
                 if report.any_refused() {
@@ -325,22 +496,6 @@ impl LocalPosixVolume {
             .await
             .expect("spawn_blocking sync_data closure doesn't panic and the task is uncancelable");
             drop(file);
-
-            // Best-effort: fsync the parent directory so the new file's
-            // directory entry (the create) is durable too. Some filesystems
-            // reject directory fsync; log and continue.
-            if let Some(parent) = dest_abs.parent() {
-                let parent = parent.to_path_buf();
-                let _ = spawn_blocking(move || match std::fs::File::open(&parent).and_then(|d| d.sync_all()) {
-                    Ok(()) => {}
-                    Err(e) => log::debug!(
-                        target: "write_durability",
-                        "write_from_stream: parent dir fsync skipped for {}: {e}",
-                        LogPrivate::dir_path(&parent)
-                    ),
-                })
-                .await;
-            }
 
             // No `notify_mutation` call here: `LocalPosixVolume`'s mutation
             // methods (create_file/delete/rename) all rely on FSEvents to

@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::store::RollbackUnit;
+use super::super::types::EntryType;
 use super::removal_target;
 use cmdr_fs::volume::{Volume, VolumeError};
 
@@ -69,6 +70,21 @@ pub enum InverseAct<'a> {
         /// folded onto one name by a case-insensitive volume. Only ever set for a
         /// same-volume restore (a cross-volume target can never be self).
         force: bool,
+    },
+    /// Replace extended attribute `name` on `path` with `value` (a tag write's undo,
+    /// verified to still carry what the write left). Never creates the file.
+    WriteXattr {
+        /// The id `volume` is registered under, so the panes showing the file can
+        /// read its tags again.
+        volume_id: &'a str,
+        /// The volume the file is on.
+        volume: &'a Arc<dyn Volume>,
+        /// The file.
+        path: &'a Path,
+        /// The attribute.
+        name: &'a str,
+        /// The value to put back.
+        value: &'a [u8],
     },
 }
 
@@ -188,8 +204,12 @@ impl ProgressStand {
         });
     }
 
+    /// One item done. Only a file adds bytes: a folder's recorded `size` is an inode
+    /// length, never bytes, so the totals carry none for it either.
     pub(super) fn credit(&mut self, unit: &RollbackUnit) {
         self.files_done += 1;
-        self.bytes_done += unit.size.unwrap_or(0).max(0) as u64;
+        if unit.entry_type == EntryType::File {
+            self.bytes_done += unit.size.unwrap_or(0).max(0) as u64;
+        }
     }
 }

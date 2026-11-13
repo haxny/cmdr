@@ -7,9 +7,9 @@
   "@adb.connect.openSettings": {
     "sourceHash": "3f94010"
   },
-  "adb.connect.serverUnreachable": "Las herramientas de Android en este Mac no han respondido.",
+  "adb.connect.serverUnreachable": "{platform, select, macos {Las herramientas de Android en este Mac no han respondido.} windows {Las herramientas de Android en este PC no han respondido.} other {Las herramientas de Android en este ordenador no han respondido.}}",
   "@adb.connect.serverUnreachable": {
-    "sourceHash": "b53716b"
+    "sourceHash": "0b8e427"
   },
   "adb.connect.deviceGone": "Tu teléfono ya no está conectado.",
   "@adb.connect.deviceGone": {
@@ -55,9 +55,9 @@
   "@adb.readiness.offline": {
     "sourceHash": "6061885"
   },
-  "adb.readiness.noPermissions": "Este Mac no puede acceder a tu teléfono por USB. Prueba con otro cable u otro puerto.",
+  "adb.readiness.noPermissions": "{platform, select, macos {Este Mac no puede acceder a tu teléfono por USB. Prueba con otro cable u otro puerto.} windows {Este PC no puede acceder a tu teléfono por USB. Prueba con otro cable u otro puerto.} other {Este ordenador no puede acceder a tu teléfono por USB. Prueba con otro cable u otro puerto.}}",
   "@adb.readiness.noPermissions": {
-    "sourceHash": "265d7ed"
+    "sourceHash": "30bcbc3"
   },
   "adb.hint.text": "¿Quieres todo el sistema de archivos? Activa la depuración por USB.",
   "@adb.hint.text": {
@@ -75,9 +75,9 @@
   "@adb.disconnectDeviceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "adb.disconnectBusyTooltip": "Cmdr sigue trabajando con archivos en este dispositivo. Desconéctalo cuando termine.",
+  "adb.disconnectBusyTooltip": "Cmdr sigue trabajando con archivos en este dispositivo. Podrás desconectarlo cuando termine.",
   "@adb.disconnectBusyTooltip": {
-    "sourceHash": "73c355e"
+    "sourceHash": "7a49436"
   },
   "adb.disconnectingDeviceAriaLabel": "Desconectando {name}…",
   "@adb.disconnectingDeviceAriaLabel": {

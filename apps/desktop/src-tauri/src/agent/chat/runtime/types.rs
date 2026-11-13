@@ -60,7 +60,7 @@ impl UserTurn<'_> {
 pub struct TurnParams<'a> {
     pub conversation_id: i64,
     /// Who started the turn, stated by the caller rather than read off `user`'s shape: the
-    /// dispatch gate reads it per call (`agent::tools::view`).
+    /// dispatch gate reads it per call (`agent::tool_gate`).
     pub origin: TurnOrigin,
     pub user: Option<UserTurn<'a>>,
     pub cmdr_md: Option<&'a str>,
@@ -118,6 +118,8 @@ pub struct TurnTally {
     /// meter sums.
     pub prompt_tokens: u32,
     pub completion_tokens: u32,
+    /// Of `prompt_tokens`, what the provider's prompt cache served.
+    pub cache_read_tokens: u32,
     /// How many tool calls staged a proposal for the user to review. The funnel's join to
     /// `suggestion_group_proposed`: turns with proposals but no proposal events downstream
     /// would be a real instrumentation bug, and nothing else could tell us.
@@ -128,6 +130,9 @@ pub struct TurnTally {
     /// What the turn's completed calls cost, estimated by `agent::pricing` (micro-USD; an
     /// unpriced call adds nothing). What the spend pause compares against its threshold.
     pub cost_micros: i64,
+    /// How many times a model call was sent again because the provider was overloaded
+    /// (`retry.rs`), for the turn's analytics: how busy each provider and model runs.
+    pub busy_retries: u32,
 }
 
 impl TurnTally {
@@ -140,6 +145,7 @@ impl TurnTally {
             wall_ms: Some(wall_ms),
             prompt_tokens: self.prompt_tokens,
             completion_tokens: self.completion_tokens,
+            cache_read_tokens: self.cache_read_tokens,
             stopped,
             limit: self.limit,
         })

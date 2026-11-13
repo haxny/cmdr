@@ -11,6 +11,7 @@ import { rehypeBlogMedia } from './src/plugins/blog-media.ts'
 import { stripEmptySrcsetIntegration } from './src/plugins/strip-empty-srcset.ts'
 import { assetVersionsIntegration } from './src/plugins/asset-versions.ts'
 import { cspHashesIntegration } from './src/plugins/csp-hashes.ts'
+import { demoIntegration } from './src/plugins/demo.ts'
 import { fileURLToPath } from 'node:url'
 import { blogEditorDevServer } from './src/dev/blog-editor/dev-server.mjs'
 
@@ -29,17 +30,37 @@ export default defineConfig({
     inlineStylesheets: 'always',
   },
   integrations: [
-    // /visual-fixture is the Playwright rendering fixture (src/pages/visual-fixture.astro): it has to
-    // build so the baselines can shoot it, but it's not content, so keep it out of the sitemap. It
-    // carries `noindex` too.
-    sitemap({ filter: (page) => !page.includes('/visual-fixture') }),
+    // /visual-fixture and /clip-fixture are Playwright fixtures (src/pages/visual-fixture.astro,
+    // src/pages/clip-fixture.astro): they have to build so the E2E can load them, but they're not
+    // content, so keep them out of the sitemap. They carry `noindex` too.
+    // /demo/ is copied in after the build (demoIntegration), so it's no Astro route: it's listed by
+    // hand when the build publishes it. Only the page itself: the app's own routes under it
+    // (`/demo/settings` and the like, its secondary windows) stay out, and nginx marks them `noindex`.
+    sitemap({
+      customPages: process.env.CMDR_WEBSITE_DEMO === '1' ? ['https://getcmdr.com/demo/'] : [],
+      filter: (page) => {
+        const path = new URL(page).pathname
+        return (
+          !path.startsWith('/visual-fixture') &&
+          !path.startsWith('/clip-fixture') &&
+          (!path.startsWith('/demo/') || path === '/demo/')
+        )
+      },
+    }),
     smartQuotesIntegration(),
     stripEmptySrcsetIntegration(),
     // After every integration that rewrites HTML, so it versions the URLs they've finished writing.
     assetVersionsIntegration(),
-    // Truly last: a hash covers a script's exact bytes, so nothing may touch the HTML after it.
+    // Last of the site's HTML passes: a hash covers a script's exact bytes, so nothing may touch the
+    // site's HTML after it.
     cspHashesIntegration({
       snippetPath: fileURLToPath(new URL('./nginx-generated/csp-script-hashes.conf', import.meta.url)),
+    }),
+    // After the hashes: it adds the browser demo's own files, which the site's HTML passes never
+    // touch and whose inline scripts get their own policy (src/plugins/demo.ts).
+    demoIntegration({
+      sourceDir: fileURLToPath(new URL('../desktop/build-demo', import.meta.url)),
+      snippetPath: fileURLToPath(new URL('./nginx-generated/csp-demo-script-hashes.conf', import.meta.url)),
     }),
   ],
   server: {

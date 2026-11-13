@@ -91,6 +91,12 @@
     "forms": "operation-log initiator 代理; `ssh-agent` stays verbatim",
     "sources": "catalog"
   },
+  "ai-client": {
+    "chosen": "AI 客户端",
+    "confidence": "high",
+    "forms": "started by an AI client 这是 AI 客户端发起的",
+    "sources": "catalog operationLog.initiator.aiClient, ui.startedElsewhere.aiClient; MS terminology client → 客户端"
+  },
   "ai-context": {
     "chosen": "上下文",
     "confidence": "high",
@@ -104,6 +110,12 @@
     "forms": "AI features → AI 功能 (AI 功能已关闭); the AI as a sentence subject → AI (AI 提出建议时)",
     "note": "Where the English subject is Cmdr, write Cmdr; `suggestedOps.*` keeps AI deliberately to separate the model's claims from Cmdr's facts.",
     "sources": "catalog (settings.ai.tooltipOff)"
+  },
+  "ai-plan": {
+    "chosen": "套餐",
+    "confidence": "high",
+    "forms": "upgrade your plan → 升级你的套餐",
+    "sources": "MS data plan → 流量套餐; catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*)"
   },
   "ai-provider": {
     "avoid": [
@@ -135,11 +147,18 @@
     "confidence": "confirmed",
     "decision": "Cloud AI consent",
     "exceptions": {
-      "search.coverage.denied": "\"Wasn't allowed to look inside\" is a permission refusal, rendered 没有权限查看 like the rest of the permission copy.",
       "errors.write.trashRefused.message.folderNotWritable": "English sense: “isn’t allowed to change” is a file-system permission, not granting consent, so it takes 没有权限"
     },
     "forms": "Allow all → 全部允许; settings label 允许使用云端 AI (允许 alone reads as missing a verb); Android's own button quoted as “允许” with 点按",
-    "sources": "macOS permission dialogs; AOSP usb_debugging_allow"
+    "sources": "macOS permission dialogs; AOSP usb_debugging_allow",
+    "accept": ["没有权限", "不能", "不让"]
+  },
+  "always": {
+    "chosen": "始终",
+    "accept": ["每次"],
+    "confidence": "high",
+    "forms": "Always + verb → 始终… (始终以此方式打开); the ask option Always ask → 每次询问 (an every-time option, as the catalog ships it)",
+    "sources": "macOS Finder zh-CN (Always Open With → 始终以此方式打开; 始终压缩成^0); catalog (Always ask → 每次询问)"
   },
   "already-exists": {
     "accept": ["已经有", "已经在"],
@@ -276,19 +295,20 @@
     ],
     "chosen": "存档",
     "confidence": "high",
-    "exceptions": {
-      "fileExplorer.list.rowKind.archive": "A zip-style archive file (the archive concept), not a chat: 压缩文件, matching fileExplorer.archiveEnterMenu.ariaLabel.",
-      "suggestedOps.facts.archive": "The noun label before the zip a compress suggestion creates (the archive concept), not a chat: 压缩文件, like fileExplorer.list.rowKind.archive."
-    },
     "forms": "unarchive 取消存档; the badge 已存档",
     "sources": "MS terminology (archive → 存档)"
   },
   "ask": {
     "chosen": "询问",
     "confidence": "tentative",
+    "exceptions": {
+      "askCmdr.tool.outcome.inBackground": "Short status after a tool line: 要等你开口才会做 carries “waits for you to ask”; a bare 问你 would read as Cmdr asking the person.",
+      "askCmdr.tool.upgradeSmbToDirect.tried": "Asking Cmdr for a connection is a request (请求), matching the doing and done lines; 询问 is asking the person."
+    },
     "proseAccept": ["问你"],
     "forms": "setting option 询问 / 每次询问; don't-ask-again 不再询问; prose asking the user (问你要不要信任它, 问你要密码) → 问你",
-    "sources": "catalog"
+    "sources": "catalog",
+    "accept": ["请求"]
   },
   "ask-cmdr": {
     "chosen": "Ask Cmdr",
@@ -500,10 +520,10 @@
     "sources": "MS terminology"
   },
   "check": {
-    "accept": ["核对", "确认", "查看", "看看", "看一下", "校验", "比对", "验证"],
+    "accept": ["核对", "确认", "查看", "看看", "看一下", "校验", "比对", "验证", "勾选"],
     "chosen": "检查",
     "confidence": "high",
-    "forms": "checking for updates / conflicts → 检查 (正在检查); \"check that …\" (make sure) → 确认; \"check X\" (look at it) → 查看 / 看看; a host key's fingerprint → 核对; a download → 校验; Re-check → 再次检查 (Apple's Check Again)",
+    "forms": "checking for updates / conflicts → 检查 (正在检查); \"check that …\" (make sure) → 确认; \"check X\" (look at it) → 查看 / 看看; a host key's fingerprint → 核对; a download → 校验; Re-check → 再次检查 (Apple's Check Again); ticking a checkbox → 勾选, uncheck → 取消勾选 (the catalog's 取消勾选“已锁定”, the Operation log tree)",
     "note": "检查 is reserved for check, so it can't carry review (复查).",
     "sources": "macOS Finder"
   },
@@ -560,6 +580,11 @@
     "forms": "\"Click to …\" → 点按即可…; a quoted button: 点按“再次检查”",
     "note": "Compounds follow the Tier-3 consensus: double-click 双击, right-click 右键点击.",
     "sources": "macOS zh-CN"
+  },
+  "client": {
+    "chosen": "客户端",
+    "confidence": "high",
+    "sources": "MS terminology (client → 客户端); Total Commander zh-CN (FTP 客户端); catalog operationLog.initiator.aiClient"
   },
   "clipboard": {
     "chosen": "剪贴板",
@@ -710,6 +735,41 @@
     "accept": ["聊天内容", "聊天"],
     "sources": "MS terminology (对话); the chat ruling accepts 对话 mid-sentence"
   },
+  "data": {
+    "chosen": "数据",
+    "confidence": "high",
+    "forms": "browser data 浏览器数据; Cmdr's own data Cmdr 自己的数据",
+    "sources": "macOS zh-CN (数据, 24 hits); catalog ai.cloudConsent.whereItGoes"
+  },
+  "details": {
+    "accept": ["详情", "信息", "细节"],
+    "chosen": "详细信息",
+    "confidence": "high",
+    "exceptions": {
+      "main.oldMacos.body": "“little layout details” reads 细小的布局; the sense is small things, not information."
+    },
+    "forms": "behind a disclosure 详情 (查看许可证详情); facts about a thing 信息 (Cmdr 的信息, 照片和歌曲的信息, a photo's 相机信息); \"the log has the details\" 日志里有详细信息",
+    "sources": "macOS zh-CN (显示详细信息, 图像详细信息); MS terminology; Nautilus, Double Commander, Dolphin; catalog"
+  },
+  "direct-connection": {
+    "accept": ["直接连"],
+    "chosen": "直接连接",
+    "confidence": "high",
+    "forms": "noun and verb 直接连接 (建立直接连接, 直接连接到 {server}); asking for one 请求直接连接到一个共享",
+    "sources": "catalog fileExplorer.pane.directConnectionUnavailableToast, fileExplorer.network.osMountFallback.message"
+  },
+  "dropped-file": {
+    "accept": ["拖放的"],
+    "chosen": "拖放的文件",
+    "confidence": "high",
+    "sources": "GNOME Nautilus zh-CN (Dropped Image → 拖放的图像; the file that you dropped → 拖放的文件)"
+  },
+  "finder-extension": {
+    "chosen": "Finder 扩展",
+    "accept": ["扩展"],
+    "confidence": "high",
+    "sources": "macOS pane 登录项与扩展 (errors.provider.pCloudFuse.needsAction); 系统扩展; kept apart from the file name ending 扩展名"
+  },
   "learn-more": {
     "chosen": "进一步了解",
     "confidence": "high",
@@ -735,9 +795,20 @@
   },
   "menu": {
     "chosen": "菜单",
-    "forms": "X menu → X菜单, tight (个人收藏菜单, 预置菜单); context menu → 右键菜单; a named menu in prose → “帮助”菜单",
+    "forms": "X menu → X菜单, tight (个人收藏菜单, 预置菜单); context menu → 右键菜单; a named menu in prose → “帮助”菜单; menu bar → 菜单栏 (macOS 27 System Settings pane, ControlCenterSettings)",
     "confidence": "high",
     "sources": "macOS 27.0.1 live (AXAction Open Menu → 打开菜单); catalog 个人收藏菜单, 右键菜单"
+  },
+  "message": {
+    "chosen": "消息",
+    "confidence": "high",
+    "exceptions": {
+      "ai.cloudConsent.askCmdr.protectedContents": "Names Apple's Messages app, “信息” (Messages.app zh_CN CFBundleName), not a chat message.",
+      "settings.askCmdr.wakeToast.description": "“a small message” is a toast, 提示 (notification sense), not a chat message.",
+      "settings.updates.emailPrivacyNote": "“messages” here are emails, 邮件 (the email ruling), not chat messages."
+    },
+    "forms": "a chat message 消息, counted 条 (每条消息); Apple's Messages app “信息”",
+    "sources": "MS terminology (消息, 190 entries); catalog ai.cloudConsent.askCmdr.item.memory, askCmdr.composer.send"
   },
   "nfs-export": {
     "avoid": [
@@ -763,6 +834,11 @@
     "chosen": "窗格分隔条",
     "confidence": "high",
     "sources": "Microsoft (divider → 分隔条), Total Commander (文件面板分隔条), with the pane ruling 窗格"
+  },
+  "private-key": {
+    "chosen": "私钥",
+    "confidence": "high",
+    "sources": "MS terminology private key → 私钥 (id 94997)"
   },
   "provider-console": {
     "chosen": "控制台",
@@ -852,7 +928,11 @@
     "chosen": "凭证",
     "confidence": "high",
     "forms": "sign-in copy 登录信息; low-level error copy 凭证",
-    "sources": "MS terminology"
+    "sources": "MS terminology",
+    "exceptions": {
+      "ai.secretError.body": "Windows branch quotes Credential Manager's own section name “Windows 凭据” (Microsoft zh-CN), not the generic credentials word.",
+      "ai.secretError.removeBody": "Windows branch quotes Credential Manager's own section name “Windows 凭据” (Microsoft zh-CN), not the generic credentials word."
+    }
   },
   "current-folder": {
     "accept": ["当前目录"],
@@ -1081,7 +1161,7 @@
     "sources": "catalog (拖动 in fileExplorer.navigation.favoriteTooltip and settings.mediaIndex.importanceThreshold.previewNone; 拖到 in updates.moveToApplicationsDialog.howTo); macOS zh AppKit (拖移 ×10, 拖到 ×5): the catalog outranks the pile for which of two correct forms"
   },
   "drive": {
-    "accept": ["磁盘"],
+    "accept": ["磁盘", "系统盘"],
     "chosen": "驱动器",
     "confidence": "confirmed",
     "forms": "驱动器 (even where Finder's eject copy says 磁盘, because the English says drive); the terse drive-index family keeps 此驱动器; physical disk senses 磁盘",
@@ -1125,7 +1205,10 @@
     "confidence": "high",
     "decision": "Drive-indexing master-switch strings",
     "forms": "turning a settings toggle on → 开启 (在“设置 > …”中开启); a card title or label 启用 (启用索引, 启用网络); the per-drive index menu keeps its own 打开索引",
-    "sources": "macOS/MS"
+    "sources": "macOS/MS",
+    "exceptions": {
+      "servers.hub.emptyMessage": "\"turn on a computer or NAS\" is powering a machine on (开机), not switching a setting on; matches the macOS branch."
+    }
   },
   "encoding": {
     "avoid": [
@@ -1245,9 +1328,6 @@
     ],
     "chosen": "无法",
     "confidence": "high",
-    "exceptions": {
-      "fileExplorer.network.reconnect.finalAttempt": "\"if it fails\" reads as the calm 若仍不成功."
-    },
     "forms": "Couldn't X → 无法 X; a one-off miss → 没能 X; a second clause after a wrapper that already spent 无法 → 没法",
     "sources": "style.md"
   },
@@ -1404,8 +1484,19 @@
   "full-screen": {
     "chosen": "全屏幕",
     "confidence": "confirmed",
+    "exceptions": {
+      "menu.view.fullScreen": "The View-menu row shows on Windows and Linux only (macOS adds its own), so it takes the Windows and browser label 全屏 (MS TBX full screen → 全屏; Edge and Chrome zh-CN)."
+    },
     "forms": "按 Esc 键退出全屏幕",
-    "sources": "macOS AppKit"
+    "sources": "macOS AppKit (全屏幕); MS TBX full screen → 全屏 / 全屏幕, Edge and Chrome zh-CN 全屏; Double Commander 全屏显示",
+    "windows": {
+      "chosen": "全屏",
+      "note": "Windows and the browsers say 全屏 (the same label as menu.view.fullScreen)."
+    },
+    "other": {
+      "chosen": "全屏",
+      "note": "Linux takes 全屏 too; the command label writes 全屏模式 where the English says full screen mode (KDE's Full Screen Mode; no zh Linux catalog in the pile has it, so tentative)."
+    }
   },
   "full-view": {
     "chosen": "完整",
@@ -1588,12 +1679,6 @@
     ],
     "chosen": "分组",
     "confidence": "tentative",
-    "exceptions": {
-      "servers.sheet.nfsGid": "A Unix file group, not a group of rows: 群组 ID, Finder's own word for a permission group (Get Info 选择新用户或群组, IN_S20.1) and Synology DSM's 用户与群组.",
-      "servers.sheet.nfsOtherGids": "Same Unix group as servers.sheet.nfsGid, so the field reads 其他群组 ID right under 群组 ID.",
-      "servers.sheet.nfsOtherGidsNotIds": "Same Unix group as servers.sheet.nfsGid; names that field's 群组 ID.",
-      "servers.sheet.nfsOtherGidsTooMany": "Same Unix group as servers.sheet.nfsGid; counts what that field calls 群组."
-    },
     "forms": "a named group takes the quoted name before it (“网络”分组); the servers found nearby → 附近服务器分组",
     "sources": "catalog (servers.pinHint.title); macOS Finder zh-CN MenuBar (Group By → 分组方式, Use Groups → 使用群组), verified on macOS 27.0 (26A428), live bundle, 2026-09-30"
   },
@@ -1639,7 +1724,7 @@
   "hint": {
     "chosen": "提示",
     "confidence": "high",
-    "forms": "one-time hint 一次性…提示; internal flags 已显示…提示",
+    "forms": "one-time hint 一次性…提示; a Hints and warnings switch (Suppress the X hint) → 不显示…提示",
     "sources": "descriptive"
   },
   "history": {
@@ -1791,8 +1876,7 @@
     "chosen": "项目",
     "confidence": "high",
     "exceptions": {
-      "errors.write.permissionDenied.suggestion.systemProtectedMac": "\"The item\" refers back to \"this one\" and reads as the pronoun 它.",
-      "errors.write.permissionDenied.suggestion.systemProtectedOther": "\"The item\" refers back to \"this one\" and reads as the pronoun 它."
+      "errors.write.permissionDenied.suggestion.systemProtected": "\"The item\" refers back to \"this one\" and reads as the pronoun 它."
     },
     "forms": "counted {count} 个项目; a classifier back-reference 这一项 / 那一项",
     "note": "A list-final item placeholder takes no measure word (其他 App).",
@@ -2049,10 +2133,13 @@
     "confidence": "high",
     "forms": "a network share (Finder-evidenced) 装载 (已装载的共享); FUSE, force-unmount, and remount error copy 挂载 / 卸载",
     "note": "Pick by surface: user-facing share copy 装载, low-level error copy 挂载.",
-    "sources": "MS terminology; macOS Finder"
+    "sources": "MS terminology; macOS Finder",
+    "exceptions": {
+      "settings.network.enabled.description": "Windows branch: Windows doesn't mount shares, it connects them (File Explorer's mapped network drive), so already-mounted shares → 已连接的共享."
+    }
   },
   "move": {
-    "accept": ["移到", "移出", "移入", "移过", "移回", "移走"],
+    "accept": ["移到", "移出", "移入", "移过", "移回", "移走", "放回"],
     "avoid": [
       {
         "form": "挪",
@@ -2062,9 +2149,12 @@
     "chosen": "移动",
     "confidence": "high",
     "decision": "Standalone conflict prompt",
-    "forms": "F6 移动; in a sentence with a destination 移动到“{destination}”; out of / into an archive 移出 / 移入; moving back 移回原处; a file something moved away 已被移走",
+    "forms": "F6 移动; in a sentence with a destination 移动到“{destination}”; out of / into an archive 移出 / 移入; moving back 移回原处, a rollback's moving back 放回原处 / 放回原来的位置 (fileOperations.rollbackConfirm.bodyUndoByMovingBack); a file something moved away 已被移走",
     "note": "A progress line or conflict prompt naming the operation writes 移动到 so it matches the queue row's 正在移动; everyday prose may use Finder's contraction 移到 (移到废纸篓, 把 Cmdr 移到“应用程序”文件夹).",
-    "sources": "macOS"
+    "sources": "macOS",
+    "exceptions": {
+      "stateRecovery.credentials.body": "\"a move to a new PC\" is the user switching computers (换了新电脑), not moving files."
+    }
   },
   "move-to-trash": {
     "avoid": [
@@ -2076,7 +2166,12 @@
     "chosen": "移到废纸篓",
     "confidence": "high",
     "forms": "the switch and the queue arm 移到废纸篓; \"couldn't confirm\" 无法确认文件是否已移到废纸篓",
-    "sources": "macOS Finder"
+    "sources": "macOS Finder",
+    "other": {
+      "chosen": "移到回收站",
+      "accept": ["移到废纸篓"],
+      "note": "Linux's trash is 回收站 (Nautilus, Dolphin, Thunar), so a Linux-only branch moves items 移到回收站. 移到废纸篓 stays accepted for an other branch that macOS also reads (a block with no macos branch)."
+    }
   },
   "name": {
     "accept": ["文件名", "名字", "同名", "重名", "文件夹名"],
@@ -2159,7 +2254,8 @@
     "chosen": "新建文件夹",
     "confidence": "high",
     "exceptions": {
-      "ai.toast.readyDescription": "\"Try creating a new folder\" reads naturally as 新建一个文件夹, with the measure word splitting the command name."
+      "ai.toast.readyDescriptionWithKey": "\"Try creating a new folder\" reads naturally as 新建一个文件夹, with the measure word splitting the command name.",
+      "ai.toast.readyDescriptionWithoutKey": "\"Try creating a new folder\" reads naturally as 新建一个文件夹, with the measure word splitting the command name."
     },
     "note": "The menu label is 新建文件夹; the act of making one is 创建文件夹 (正在创建文件夹).",
     "sources": "macOS"
@@ -2193,7 +2289,7 @@
     "chosen": "备注",
     "confidence": "high",
     "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "This “note” is the short toast Cmdr shows, not text the user writes: 提示."
+      "ai.cloudConsent.askCmdr.protectedContents": "Names Apple's Notes app, “备忘录” (Notes.app zh_CN CFBundleName, macOS 26), not a note the user writes."
     },
     "forms": "a note on an error report 备注 (添加备注（可选）); the feedback message 留言; Ask Cmdr's saved notes 笔记; saving one 记下",
     "sources": "macOS"
@@ -2418,15 +2514,17 @@
   "path": {
     "chosen": "路径",
     "confidence": "confirmed",
-    "sources": "macOS/MS"
+    "sources": "macOS/MS",
+    "exceptions": {
+      "settings.fileOperations.adbBinaryPath.description": "English sense: PATH is the shell's environment variable name, kept Latin, not a file path (路径)."
+    }
   },
   "pattern": {
     "accept": ["规则"],
     "chosen": "模式",
     "confidence": "high",
     "exceptions": {
-      "queryUi.bar.placeholder.regex": "\"Regular expression pattern\" folds into 正则表达式; the noun needs no second word in Chinese.",
-      "commands.paneQuickFilter.description": "The pattern is the typed text (quick-filter-session.svelte.ts carries it over), and beside 筛选 / 跳转 the word 模式 would read as the typing mode, so 当前输入的内容, like fileExplorer.quickFilter.intro.title's 输入内容."
+      "queryUi.bar.placeholder.regex": "\"Regular expression pattern\" folds into 正则表达式; the noun needs no second word in Chinese."
     },
     "forms": "a match pattern 模式; a rename pattern 重命名规则",
     "sources": "standard"
@@ -2604,7 +2702,7 @@
     "chosen": "退出",
     "confidence": "confirmed",
     "decision": "Quit-while-running gate",
-    "forms": "Quit Cmdr 退出 Cmdr; Quit now 立即退出; the OS's logout 退出登录, with 系统 in front when the sentence also says 退出",
+    "forms": "the ask dialog title 退出 Cmdr？ (byte-matched with menu.app.quit, unlike its 要…吗？ siblings); Quit Cmdr 退出 Cmdr; Quit now 立即退出; the OS's logout 退出登录, with 系统 in front when the sentence also says 退出",
     "sources": "macOS AppKit"
   },
   "quota": {
@@ -2722,6 +2820,10 @@
   "remove": {
     "chosen": "移除",
     "confidence": "high",
+    "exceptions": {
+      "operationLog.skipReason.locked": "Removing the copy means deleting it from disk, so 删除, per this term's note.",
+      "operationLog.tree.statusRemoved": "A rollback deleted what the operation wrote, so 已删除, per this term's note."
+    },
     "forms": "从列表中移除; tags 移除“{color}”",
     "note": "Deleting what a rollback wrote, a leftover, or a model is 删除; 移除 only takes something out of a list or an archive.",
     "sources": "macOS"
@@ -2736,6 +2838,9 @@
     ],
     "chosen": "重命名",
     "confidence": "confirmed",
+    "exceptions": {
+      "operationLog.tree.statusRenamedBack": "An undone rename is 已恢复…原来的名称 (decisions.md § Deliberate splits), matching queue.row.reversalRenamingBack."
+    },
     "forms": "command and progress 重命名 (正在重命名); spoken error prose 改名; a rename cycle 重命名循环",
     "sources": "Double Commander; macOS"
   },
@@ -3033,7 +3138,10 @@
     "chosen": "服务器",
     "confidence": "confirmed",
     "forms": "classifier 台 (这台服务器, {countText} 台服务器); the volume-switcher row and shortcut scope 服务器, the group around it 网络",
-    "sources": "macOS"
+    "sources": "macOS",
+    "exceptions": {
+      "fileOperations.validation.pathNotAbsolute": "The Windows branch's \\\\server\\share is a literal example UNC path, kept verbatim."
+    }
   },
   "server-address": {
     "chosen": "地址",
@@ -3069,13 +3177,18 @@
     "chosen": "共享与权限",
     "forms": "quoted in prose: 在“共享与权限”下",
     "confidence": "high",
-    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdminMac` (panel label 共享与权限：)"
+    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdmin` (panel label 共享与权限：)"
   },
   "shortcut": {
     "chosen": "快捷键",
     "confidence": "high",
     "forms": "Keyboard shortcuts 键盘快捷键; key combination 按键组合",
-    "sources": "standard"
+    "sources": "standard",
+    "exceptions": {
+      "shortcuts.conflict.systemShortcut": "Chinese drops the subject: 因此可能永远传不到 Cmdr reads {combo} as what can't get through, with no pronoun to mis-point, so the English 'the shortcut' needs no noun.",
+      "shortcuts.conflict.takenByWindows": "Same zero-subject frame as shortcuts.conflict.systemShortcut (因此可能永远传不到 Cmdr).",
+      "shortcuts.conflict.takenByLinuxDesktops": "Same zero-subject frame as shortcuts.conflict.systemShortcut (因此可能永远传不到 Cmdr)."
+    }
   },
   "show": {
     "chosen": "显示",
@@ -3092,7 +3205,8 @@
     },
     "forms": "Show X → 显示X (显示服务器, 显示个人收藏); Show in X → 在X中显示; Show less on a disclosure → 收起",
     "note": "See X (a look) is 查看.",
-    "sources": "macOS"
+    "sources": "macOS",
+    "accept": ["看到"]
   },
   "show-in-finder": {
     "chosen": "在 Finder 中显示",
@@ -3178,9 +3292,6 @@
   "skip": {
     "chosen": "跳过",
     "confidence": "confirmed",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "“Skip the note” means not seeing a toast, not leaving an item out of an operation: 就不会再看到这条提示."
-    },
     "forms": "Skip all 全部跳过 (Chinese collapses one/other, so the single case reads 全部 too); skipped 已跳过",
     "sources": "Double Commander; Nautilus"
   },
@@ -3247,6 +3358,9 @@
     "chosen": "停止",
     "confidence": "confirmed",
     "decision": "Awaiting-answer row + rollback confirm",
+    "exceptions": {
+      "settings.fileOperations.showAlreadyGoneToast.description": "“Stop these notices” means the toasts no longer appear, not halting a running task: 就不会再看到这类提示."
+    },
     "forms": "the rollback tooltip's stop 停止 (never 取消); you stopped opening your phone 你停止了打开手机",
     "sources": "macOS AppKit"
   },
@@ -3299,6 +3413,12 @@
     "forms": "X and up → X 及更高版本",
     "sources": "macOS Finder"
   },
+  "swap-panes": {
+    "chosen": "交换窗格",
+    "confidence": "high",
+    "forms": "tool lines 正在交换窗格 / 已交换窗格 / 尝试交换窗格",
+    "sources": "catalog menu.view.swapPanes, commands.paneSwap.label"
+  },
   "symlink": {
     "chosen": "符号链接",
     "confidence": "high",
@@ -3332,7 +3452,10 @@
   "tab": {
     "chosen": "标签页",
     "confidence": "confirmed",
-    "sources": "macOS/MS"
+    "sources": "macOS/MS",
+    "exceptions": {
+      "errors.listing.resourceBusy.suggestion": "the Windows branch names a tab in Resource Monitor's window, which Windows zh-CN calls a 选项卡 (the “CPU”选项卡), not a pane tab"
+    }
   },
   "tag": {
     "chosen": "标签",
@@ -3472,6 +3595,11 @@
     "chosen": "废纸篓",
     "confidence": "high",
     "forms": "the volume has no trash 这个驱动器没有废纸篓; stayed in the trash 仍在废纸篓中",
+    "other": {
+      "chosen": "回收站",
+      "accept": ["废纸篓"],
+      "note": "Linux's trash: Nautilus, Dolphin, and Thunar all say 回收站. 废纸篓 stays accepted for an other branch that macOS also reads (a block with no macos branch)."
+    },
     "sources": "macOS"
   },
   "trust": {
@@ -3518,6 +3646,7 @@
     "chosen": "撤销",
     "confidence": "high",
     "exceptions": {
+      "ai.cloudConsent.askCmdr.actions": "Both undos here (undoing an operation, undoing a tag change) run through the operation log's rollback dialog, so both say 回滚.",
       "askCmdr.renameUndo.notRecorded": "Undoing an Ask Cmdr rename run puts the old names back, which this catalog says as 恢复…原来的名称 (style.md digest)."
     },
     "forms": "the toast button 撤销; undoing one file 撤销…的改动",
@@ -3597,7 +3726,10 @@
     "chosen": "用户",
     "confidence": "high",
     "forms": "a numeric Unix uid → 用户 ID (servers.sheet.nfsUid, servers.sheet.nfsUidZeroWarning); the person reading the UI is 你",
-    "sources": "macOS Finder zh-CN Get Info (选择新用户或群组 IN_S20.1, 该用户没有权限执行此任务 PE88); Microsoft zh-Hans terminology (user → 用户, user ID → 用户 ID); pile, 2026-10-22"
+    "sources": "macOS Finder zh-CN Get Info (选择新用户或群组 IN_S20.1, 该用户没有权限执行此任务 PE88); Microsoft zh-Hans terminology (user → 用户, user ID → 用户 ID); pile, 2026-10-22",
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "The Windows branch's C:\\Users is a literal example path, kept verbatim."
+    }
   },
   "username": {
     "chosen": "用户名",
@@ -3908,12 +4040,6 @@
     "forms": "an administrator password → 管理员密码; administrator rights → 管理员权限",
     "sources": "MS terminology (系统管理员密码); the catalog's 8 uses (管理员权限, 管理员密码)"
   },
-  "reply": {
-    "chosen": "回复",
-    "confidence": "high",
-    "forms": "a server's reply → 服务器的回复 (这个回复); an Ask Cmdr answer → 回复",
-    "sources": "MS terminology (reply → 回复, \"to answer a message\"); the catalog's 16 uses"
-  },
   "ai-reply": {
     "chosen": "回复",
     "confidence": "high",
@@ -3988,5 +4114,185 @@
     "forms": "the greyed menu marker: base label + （占用中）",
     "sources": "catalog (menu.volume.ejectBusy, disconnectBusy, forgetServerBusy, forgetSavedPasswordBusy)",
     "accept": ["忙"]
+  },
+  "revoke": {
+    "chosen": "吊销",
+    "accept": ["撤销"],
+    "forms": "a revoked certificate → 证书已被吊销",
+    "confidence": "high",
+    "sources": "MS terminology revoked certificate → 吊销的证书 (the certificate sense; the bare verb revoke → 撤销 covers permissions)"
+  },
+  "this-pc": {
+    "chosen": "这台电脑",
+    "accept": ["电脑", "此电脑"],
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → 个人电脑; Windows names This PC 此电脑; prose 这台电脑, same as this-computer"
+  },
+  "recycle-bin": {
+    "chosen": "回收站",
+    "confidence": "high",
+    "sources": "MS TBX Recycle Bin → 回收站 (the Windows storage-place sense, not SharePoint's first/second-stage bins); Dolphin and Thunar say the same"
+  },
+  "exit": {
+    "chosen": "退出",
+    "confidence": "high",
+    "forms": "Exit Cmdr 退出 Cmdr, byte-identical to the macOS and Linux Quit",
+    "sources": "MS TBX Exit → 退出 (menu-item sense); Chinese Windows has no separate Exit word, so it matches quit"
+  },
+  "task-manager": {
+    "chosen": "任务管理器",
+    "confidence": "high",
+    "sources": "MS TBX Task Manager → 任务管理器"
+  },
+  "toggle": {
+    "chosen": "切换",
+    "accept": ["开启或关闭", "显示或隐藏", "打开", "开关"],
+    "confidence": "high",
+    "forms": "a command label Toggle X → 切换X (切换隐藏文件, 切换全屏幕); Turn X on or off → 开启或关闭X; Show or hide → 显示或隐藏; \"turn this on\" in a switch's help text → 打开这一项; the noun (a settings switch) → 开关",
+    "sources": "MS TBX toggle → 切换; catalog commands.viewShowHidden.label, commands.selectionToggle.label, commands.viewerToggleWordWrap.label"
+  },
+  "desktop": {
+    "chosen": "桌面",
+    "confidence": "high",
+    "forms": "the Desktop folder 桌面; a Linux desktop environment (GNOME, KDE Plasma) 桌面环境",
+    "sources": "macOS Finder 桌面; Thunar 桌面文件夹; desktop environment 桌面环境 is the standard zh-CN term"
+  },
+  "unix-group": {
+    "chosen": "群组",
+    "confidence": "high",
+    "forms": "the Users & Groups pane “用户与群组”; owner, group, and permissions 所有者、群组和权限",
+    "sources": "macOS Finder zh-CN (群组, 所有者、群组和权限); catalog errors.write.homeFolderRename.suggestion.isHome*"
+  },
+  "file-explorer": {
+    "chosen": "文件资源管理器",
+    "confidence": "high",
+    "avoid": [
+      {
+        "form": "Windows 资源管理器",
+        "why": "the older Windows Explorer name; the TBX lists it beside 文件资源管理器, and the concept asks for the current one"
+      }
+    ],
+    "sources": "MS TBX File Explorer → 文件资源管理器 (pnpm i18n:pile --term \"File Explorer\", 2026-11-13)",
+    "exceptions": {
+      "fileExplorer.pane.fileExplorerAriaLabel": "names Cmdr's own two-pane area, not the Windows app: 文件浏览器"
+    }
+  },
+  "file-manager": {
+    "chosen": "文件管理器",
+    "confidence": "high",
+    "forms": "the Linux branch's \"your file manager\" → 你的文件管理器",
+    "sources": "MS TBX file manager → 文件管理器; Thunar and Dolphin File Manager → 文件管理器; catalog commands.fileShowInFileManager.label"
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "confidence": "high",
+    "forms": "在 PowerShell 里运行 …",
+    "sources": "MS TBX PowerShell → PowerShell"
+  },
+  "user-folder": {
+    "chosen": "用户文件夹",
+    "confidence": "tentative",
+    "forms": "your user folder → 你的用户文件夹",
+    "sources": "Windows zh-CN names C:\\Users\\<name> 用户文件夹 (the pile has no entry; the TBX home folder is the admin-assigned server sense)"
+  },
+  "empty-trash": {
+    "chosen": "清倒废纸篓",
+    "confidence": "high",
+    "sources": "macOS Finder Empty Trash → 清倒废纸篓 (catalog errors.listing.diskFullErrno.suggestion macos branch)",
+    "windows": {
+      "chosen": "清空回收站",
+      "note": "Windows' desktop Recycle Bin context-menu command; the pile has no exact entry, built from MS TBX empty + Recycle Bin → 回收站 (tentative)"
+    },
+    "other": {
+      "chosen": "清空回收站",
+      "note": "Nautilus, Dolphin, and Thunar empty the trash as 清空回收站"
+    }
+  },
+  "internet": {
+    "chosen": "互联网",
+    "accept": ["联网", "网络", "Internet"],
+    "confidence": "high",
+    "sources": "macOS AppKit Internet → 互联网; MS TBX Internet → Internet / 互联网",
+    "windows": {
+      "chosen": "Internet",
+      "note": "the Windows Settings pane is 网络和 Internet (MS TBX Network & Internet)"
+    }
+  },
+  "metadata": {
+    "chosen": "元数据",
+    "confidence": "high",
+    "sources": "MS TBX metadata → 元数据; Nautilus Metadata → 元数据"
+  },
+  "grant": {
+    "chosen": "授予",
+    "accept": ["授权", "获得", "允许", "给"],
+    "confidence": "high",
+    "forms": "grant Cmdr access → 授予 Cmdr 访问权限; hasn't been granted → 还没获得…权限; give your account access → 给你自己的账户授权",
+    "sources": "catalog (fileExplorer.restrictedFolder.tooltip 授予 Cmdr {fullDiskAccess}); MS TBX grant → 授权"
+  },
+  "software": {
+    "chosen": "软件",
+    "confidence": "high",
+    "sources": "MS TBX software → 软件; Nautilus Software → 软件",
+    "exceptions": {
+      "errors.listing.deviceProblem.explanation": "the English says hardware, not software: 硬件",
+      "errors.listing.diskReadProblem.explanation": "the English says hardware, not software: 硬件",
+      "settings.network.smbConcurrency.description": "the English says NAS hardware, not software: 硬件"
+    }
+  },
+  "privacy-permission": {
+    "chosen": "访问权限",
+    "accept": ["权限", "允许"],
+    "confidence": "tentative",
+    "sources": "catalog errors.listing.*.explanation macOS branches (Cmdr 还没获得这个文件夹的访问权限); macOS Privacy & Security consent wording not mined yet"
+  },
+  "credential-manager": {
+    "chosen": "凭据管理器",
+    "confidence": "high",
+    "forms": "only in a platform select's windows branch; prose 从凭据管理器中 / 留在凭据管理器里; the app as a place to go or a list's container is quoted: 到“凭据管理器”里, “凭据管理器”中名为…; its unavailable state 凭据管理器不可用",
+    "sources": "zh/microsoft-terminology/CHINESE (SIMPLIFIED).tbx (Credential Manager → 凭据管理器, SGP, CHN)"
+  },
+  "app-closes": {
+    "chosen": "关闭",
+    "confidence": "tentative",
+    "forms": "then closes → 然后关闭; Cmdr closes afterwards → 之后 Cmdr 会关闭; after Cmdr closes → 在 Cmdr 关闭后",
+    "note": "Windows branch only; the action button Exit stays 退出 (exit concept).",
+    "sources": "zh/microsoft-terminology TBX close → 关闭; the catalog's own 关闭 for close"
+  },
+  "appearance": {
+    "chosen": "外观",
+    "confidence": "high",
+    "forms": "the Linux branch's 'your system appearance settings' → 你的系统外观设置",
+    "sources": "macOS System Settings 外观; catalog settings.appearance.appColorHintLink other"
+  },
+  "linux-distribution": {
+    "chosen": "发行版",
+    "confidence": "tentative",
+    "forms": "Linux distribution and version → Linux 发行版及其版本",
+    "sources": "no pile hit (TBX 'distribution' is goods distribution, a different sense); 发行版 is the standard zh-CN Linux term"
+  },
+  "language": {
+    "chosen": "语言",
+    "confidence": "high",
+    "forms": "Windows display language → 你的 Windows 显示语言; your system's language → 你系统的语言",
+    "sources": "zh/microsoft-terminology TBX display language → 显示语言; catalog settings.appearance.language.description macos"
+  },
+  "lock": {
+    "chosen": "锁定",
+    "confidence": "high",
+    "forms": "locks the backup again → 重新锁定这个备份; locked for now → 暂时锁定了",
+    "sources": "catalog commands.resticForgetPassword.description and fileExplorer.restic.forgetPassword.keychainKeptIt macos branches"
+  },
+  "smb-negotiated-security": {
+    "chosen": "商定好的安全设置",
+    "confidence": "high",
+    "forms": "the security settings it agreed on with Cmdr → 和 Cmdr 商定好的安全设置",
+    "sources": "catalog fileExplorer.network.osMountFallback.negotiationInvalid macos branch"
+  },
+  "detect": {
+    "chosen": "检测",
+    "confidence": "high",
+    "forms": "no system keyring detected → 未检测到系统钥匙串",
+    "sources": "catalog fileExplorer.network.share.credentialsStoredLocally other branch"
   }
 }

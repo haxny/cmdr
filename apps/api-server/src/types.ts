@@ -14,7 +14,7 @@ export type Bindings = {
   // Workers rate-limit binding gating POST /heartbeat, keyed by the caller IP (never stored).
   // Optional so tests and incomplete envs can omit it; the route skips the gate when absent.
   HEARTBEAT_LIMITER?: RateLimit
-  // Workers rate-limit binding gating POST /beta-signup and /newsletter-signup (one shared window),
+  // Workers rate-limit binding gating every Listmonk signup route (one shared window),
   // keyed by the caller IP (never stored). Tighter than the heartbeat (signups are rare). Optional;
   // the routes skip the gate when absent.
   SIGNUP_LIMITER?: RateLimit
@@ -67,7 +67,7 @@ export type Bindings = {
   // deployed environment.
   IP_HASH_PEPPER?: string
   // Email
-  RESEND_API_KEY: string
+  SMTP2GO_API_KEY: string
   // Config
   PRODUCT_NAME: string
   SUPPORT_EMAIL: string
@@ -113,14 +113,23 @@ export type Bindings = {
   // The login the report-triage agent's token posts as. Only its comments that start with the triage
   // marker are read for a `Rating:` line (`report-ratings.ts`); unset turns the rating job off.
   GITHUB_TRIAGE_AUTHOR?: string
+  // The PUBLIC repo whose GitHub Actions health the cron watches (`ci-health.ts`) and the morning
+  // brief sums up (`ci-brief.ts`), as `owner/name`. A var; unset turns both off.
+  CI_HEALTH_REPO?: string
   // R2 S3-compatible credentials, used to mint presigned bundle download URLs
   // for the digest and the card comment. Bindings can't presign on their own, but the S3 API can.
   R2_ACCOUNT_ID?: string
   R2_ACCESS_KEY_ID?: string
   R2_SECRET_ACCESS_KEY?: string
-  // R2 bucket name (used in presigned URL host/path). Defaults to "cmdr-error-reports".
+  // R2 bucket name (used in the presigned URL path). Defaults to "cmdr-error-reports".
   R2_ERROR_REPORTS_BUCKET_NAME?: string
-  // Listmonk (the beta-tester and newsletter lists), at its base URL (for example
+  // The bucket's jurisdiction (`eu`), which picks the presigned URL's host. Unset for a bucket
+  // outside any jurisdiction. Must match the ERROR_REPORTS_BUCKET binding in wrangler.toml.
+  R2_ERROR_REPORTS_JURISDICTION?: string
+  // D1's per-database cap on the account's plan, in MB (`[vars]` in wrangler.toml, where the plan
+  // is recorded). The daily size check alerts at steps of it.
+  D1_MAX_DB_MB: number
+  // Listmonk (the beta-tester, newsletter, and subprocessor-updates lists), at its base URL (for example
   // https://mail.getcmdr.com). The signup routes subscribe by list UUID through the public endpoint,
   // which needs no credentials; the API user and token (sent as `Authorization: token <user>:<token>`)
   // are only for GET /admin/funnel. The numeric ids feed the funnel's per-day signups column.
@@ -133,6 +142,10 @@ export type Bindings = {
   LISTMONK_BETA_LIST_UUID?: string
   LISTMONK_NEWSLETTER_LIST_ID?: number
   LISTMONK_NEWSLETTER_LIST_UUID?: string
+  // The "Cmdr subprocessor updates" list (getcmdr.com/trust). The funnel leaves it out on purpose:
+  // it counts interest in Cmdr, and this list is due diligence. The id is kept for parity.
+  LISTMONK_SUBPROCESSOR_LIST_ID?: number
+  LISTMONK_SUBPROCESSOR_LIST_UUID?: string
 }
 
 export interface PaddleWebhookPayload {
@@ -223,7 +236,7 @@ export function isValidLicenseType(type: string): type is LicenseType {
   return (licenseTypes as readonly string[]).includes(type)
 }
 
-/** Redact an email for logging: "john@example.com" -> "j***@example.com" */
+/** Redact an email for logging: "test_user_14@example.com" -> "t***@example.com" */
 export function redactEmail(email: string): string {
   const atIndex = email.indexOf('@')
   if (atIndex <= 0) return '***'

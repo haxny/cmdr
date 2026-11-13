@@ -50,7 +50,7 @@ it reliably: the FE's post-op `refresh_listing` skips an archive listing (not lo
 local content watch rides FSEvents (late or dropped for the app's own swap; `crates/cmdr-archive/src/watch/DETAILS.md` §
 "Interaction with mutation"), and a remote parent has no watch at all. Living in the chokepoint, it covers copy and move
 into, delete, rename, mkdir, mkfile, and move out with no per-route call. Pinned by
-`driver_tests::an_open_listing_inside_the_zip` (vdavid/cmdr-reports#55).
+`driver_tests::an_open_listing_inside_the_zip` (getcmdr/cmdr-reports#55).
 
 Because the local mutator's `raw_copy_file` needs a `Read + Seek` source (which async ranged reads can't give), a remote
 edit does NOT edit in place — it PULLS the `.zip` to a local temp, runs the ordinary local closure there, uploads the
@@ -296,7 +296,9 @@ reaped, fresh spared, other-archive ignored, delete-failure doesn't fail the edi
   flagged with a data descriptor it never gets loses ditto its place ("Couldn't read pkzip signature") while `unzip` and
   Cmdr, which read the central directory, pass. `zip` 8.6's stream mode did exactly that (#400); 9.0.1 sets no
   descriptor flag on a directory. Pinned for a folder, its files, and their tags by
-  `fresh_zip_tests.rs::a_tagged_local_file_and_folder_compress_with_sidecars_ditto_reads` (macOS).
+  `fresh_zip_tests.rs::a_tagged_local_file_and_folder_compress_with_sidecars_ditto_reads` (macOS). A compress that
+  leaves Mac-only files out writes no sidecar at all (`FreshPlan.sidecars`): `../transfer/DETAILS.md` § "Mac-only files
+  a transfer leaves out".
 
   **Validation precedes publication.** After producer close and destination close/sync, producer bytes, writer bytes,
   and staged stat size must agree. `ArchiveVolume` then parses the staged ZIP, which must read back as exactly the
@@ -395,22 +397,23 @@ reaped, fresh spared, other-archive ignored, delete-failure doesn't fail the edi
   `SuppressTerminalsSink` that withholds the copy's terminal event so the compound op emits the single Move terminal,
   reads `files_skipped`, and collects the fully-extracted sources via `note_source_landed_clean`); (2) a batch
   `{ delete }` archive rewrite via the mutator. **MOVE INVARIANT**: an entry is deleted ONLY after its destination copy
-  is durably committed (the copy engine fsyncs each file) AND won't be rolled back, so a crash or cancel never loses
-  both copies. **Partial-move policy: per-source convergence.** The batch drops exactly the top-level sources that
-  extracted with ZERO deep skips: a source with a skipped child stays in the archive (deleting its subtree would drop
-  the un-landed child — the partial-merge-skip hazard); a HARD error deletes the durable PREFIX so a retry moves only
-  the remainder; CANCEL and ROLLBACK delete nothing (cancel matches the plain cross-volume move, whose source-delete
-  never runs on cancel; rollback removes the dest copies, so nothing durable remains). The delete stays ONE atomic
-  O(archive) rewrite over the converged subset, never n per-entry rewrites. It sets `Changeset::deletes_spare_hidden`,
-  so a dir source takes only the entries the reader's tree SHOWED under it, which are exactly what extracted: a raw
-  entry the tree hides (a `..` component, a file under a file, a file at a folder's path) never landed, so a raw-name
-  prefix match would have deleted its only copy (#525, pinned by
-  `move_out_of_a_folder_keeps_the_entries_the_reader_hid_under_it`). F8 keeps the prefix match. **The deep-skip count is
-  load-bearing**: a merge child resolved to Skip is invisible to the driver's top-level accounting, so the copy engine
-  folds each source's `CreatedPaths::skipped_file_count` into `files_skipped`; without that fold a directory source with
-  a deep skip would report zero skips and the delete would drop its whole subtree (data loss). Progress is two honest
-  phases (extract bytes, then rewrite bytes). Pinned by the `move_out_*` tests (incl. the deep-skipped-child,
-  partial-converge, durable-prefix-on-error, and rollback pins).
+  is durably committed (the copy engine syncs each file, and the destination's `Volume::flush_writes` barrier confirms
+  them before the delete; a refusal deletes nothing, and a clean extract then completes with `durability_unconfirmed`)
+  AND won't be rolled back, so a crash or cancel never loses both copies. **Partial-move policy: per-source
+  convergence.** The batch drops exactly the top-level sources that extracted with ZERO deep skips: a source with a
+  skipped child stays in the archive (deleting its subtree would drop the un-landed child — the partial-merge-skip
+  hazard); a HARD error deletes the durable PREFIX so a retry moves only the remainder; CANCEL and ROLLBACK delete
+  nothing (cancel matches the plain cross-volume move, whose source-delete never runs on cancel; rollback removes the
+  dest copies, so nothing durable remains). The delete stays ONE atomic O(archive) rewrite over the converged subset,
+  never n per-entry rewrites. It sets `Changeset::deletes_spare_hidden`, so a dir source takes only the entries the
+  reader's tree SHOWED under it, which are exactly what extracted: a raw entry the tree hides (a `..` component, a file
+  under a file, a file at a folder's path) never landed, so a raw-name prefix match would have deleted its only copy
+  (#525, pinned by `move_out_of_a_folder_keeps_the_entries_the_reader_hid_under_it`). F8 keeps the prefix match. **The
+  deep-skip count is load-bearing**: a merge child resolved to Skip is invisible to the driver's top-level accounting,
+  so the copy engine folds each source's `CreatedPaths::skipped_file_count` into `files_skipped`; without that fold a
+  directory source with a deep skip would report zero skips and the delete would drop its whole subtree (data loss).
+  Progress is two honest phases (extract bytes, then rewrite bytes). Pinned by the `move_out_*` tests (incl. the
+  deep-skipped-child, partial-converge, durable-prefix-on-error, and rollback pins).
 - **Conflicts.** An add whose inner path already exists is resolved against the archive index. BOTH the pre-resolved
   policies and Stop PLAN inside the managed op (`archive_copy_into_start`), against the working copy `run_managed_edit`
   hands the closure — the real archive for a LOCAL parent, the pulled-local copy for a REMOTE one. Planning up front

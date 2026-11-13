@@ -1,6 +1,7 @@
 <script lang="ts">
     import CatalogPage from '../CatalogPage.svelte'
     import Buttons from './sections/Buttons.svelte'
+    import CloseButtonSection from './sections/CloseButtonSection.svelte'
     import Links from './sections/Links.svelte'
     import Groups from './sections/Groups.svelte'
     import ToggleGroupSection from './sections/ToggleGroupSection.svelte'
@@ -28,6 +29,7 @@
     import ColumnListSection from './sections/ColumnListSection.svelte'
     import ShortcutChipSection from './sections/ShortcutChip.svelte'
     import CopyBoxSection from './sections/CopyBoxSection.svelte'
+    import FindBarSection from './sections/FindBarSection.svelte'
     import EmptyStates from './sections/EmptyStates.svelte'
     import TransferTreeSection from './sections/TransferTreeSection.svelte'
 
@@ -93,6 +95,7 @@
         {/snippet}
 
         <Buttons />
+        <CloseButtonSection />
         <Links />
         <Groups />
         <ToggleGroupSection />
@@ -104,6 +107,7 @@
         <SliderSection />
         <NumberInputSection />
         <TextInputSection />
+        <FindBarSection />
         <PopoverSection />
         <MenuSection />
         <FilterPopoverSection />

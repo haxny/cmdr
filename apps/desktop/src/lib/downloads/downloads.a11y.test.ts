@@ -111,7 +111,6 @@ describe('DownloadToastContent a11y', () => {
         toastId: 'downloads:a11y',
         explorer: undefined,
         event: baseEvent,
-        shortcutHint: '⌘J',
         globalBinding: '⌃⌥⌘J',
         initialCollapsed: false,
       },
@@ -129,7 +128,6 @@ describe('DownloadToastContent a11y', () => {
         toastId: 'downloads:a11y-collapsed',
         explorer: undefined,
         event: baseEvent,
-        shortcutHint: '⌘J',
         globalBinding: '⌃⌥⌘J',
         initialCollapsed: true,
       },
@@ -143,7 +141,7 @@ describe('GlobalShortcutAnimation a11y', () => {
   it('is a decorative, aria-hidden SVG with no a11y violations', async () => {
     const target = document.createElement('div')
     document.body.appendChild(target)
-    mount(GlobalShortcutAnimation, { target })
+    mount(GlobalShortcutAnimation, { target, props: { binding: '⌃⌥⌘J', platform: 'macos' } })
     await tick()
 
     // Decorative only: the toast states the keys in text, so the SVG is hidden

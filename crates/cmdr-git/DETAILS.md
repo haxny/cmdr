@@ -54,9 +54,9 @@ which:
 - **Filling in commit counts** (`apps/desktop/src-tauri/src/file_system/git/commit_counts.rs`):
   `GitPortal::commit_rows_with_counts` and `GitPortal::COUNT_ALL_LIMIT`, a method and an associated const on the
   browsing type rather than new root exports (approved 2026-10-14), so the count stays 11 while the list names them.
-- **Letting a drive eject** (`apps/desktop/src-tauri/src/volumes/unmount_approver/mod.rs`): `GitPortal::release_volume`,
-  one method on the browsing type for the same reason (added 2026-10-19 for GitHub #488, pending David's say-so; §
-  "Letting go of a volume that's about to unmount").
+- **Letting a drive eject** (`apps/desktop/src-tauri/src/volumes/platform/macos/unmount_approver/mod.rs`):
+  `GitPortal::release_volume`, one method on the browsing type for the same reason (added 2026-10-19 for GitHub #488,
+  pending David's say-so; § "Letting go of a volume that's about to unmount").
 
 **A `pub` inside a private module isn't measured either**, which is exactly why one may not sit there waiting for a
 caller: nothing would ever notice. So a helper here earns its place from a caller that exists today, ❌ never from a
@@ -340,7 +340,8 @@ listing.
   `scan_for_copy` and streams with `open_read_stream`; the viewer and the agent's `inspect_file` stream one blob to a
   bounded temp and open that. All three ask the host's routing whether a path is served here, ❌ never this crate
   directly, so an archive and a snapshot travel the same seam. The app-side halves are
-  `crates/cmdr-operations/DETAILS.md` § "Routing a transfer" and `file_viewer/DETAILS.md` § "Preview of a routed file".
+  `crates/cmdr-operations/DETAILS.md` § "Routing a transfer" and `apps/desktop/src-tauri/src/file_viewer/DETAILS.md` §
+  "Preview of a routed file".
 - **A MOVE out of a snapshot is refused by the host, not here.** Every mutation stays at the trait default, so this
   volume simply has no delete; the app refuses the move before it copies anything, rather than copying and then failing
   the half it can never do.
@@ -414,8 +415,9 @@ then stay pending). The watcher's recompute and the chip's handshake go through 
 - **Packed-refs off the startup disk is read, ❌ never mapped.** gix maps a `packed-refs` over 32 KiB, and its one knob
   (`set_packed_buffer_mmap_threshold(u64::MAX)`) turns that into a read. `is_on_the_startup_disk` compares the common
   dir's device with `/`'s and the home directory's; anything else counts as a disk that can go away, a second internal
-  volume included, which costs only memory. The startup devices are read once into a static: a fact about the machine,
-  not state.
+  volume included, which costs only memory. A device the OS can't name (`cmdr_fs::file_identity::device_of` answers
+  `None`) counts as one that can go away. The startup devices are read once into a static: a fact about the machine, not
+  state.
 - **One allocation from a repo's object data is capped** at `OBJECT_ALLOC_LIMIT` (twice `tree::MAX_BLOB_BYTES`), via
   `gitoxide.objects.allocLimit` on the FULL-trust open options only: a size field decoded from zeros mustn't size an
   allocation, and a reduced-trust repo already gets gix's own 16 MiB cap, which an explicit limit would raise.

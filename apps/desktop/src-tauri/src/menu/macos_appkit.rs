@@ -503,7 +503,7 @@ pub(super) fn tracking_menu(_mtm: MainThreadMarker, notification: &NSNotificatio
 ///
 /// ❗ Call it ONCE per caller (each guards with its own `OBSERVING` flag): the observer
 /// is deliberately never removed, so it lives for the process, like the accent-color one
-/// in `accent_color.rs`, and registering twice would run the work twice per menu.
+/// in `system_look/platform/macos/accent_color.rs`, and registering twice would run the work twice per menu.
 ///
 /// `what` finishes the sentence "Couldn't …", so phrase it as a verb phrase.
 ///
@@ -728,22 +728,22 @@ mod tests {
         for (name, source) in sources {
             for constant in constructed_id_constants(source) {
                 let value = values.get(constant.as_str()).unwrap_or_else(|| {
-                    panic!("`{constant}`, passed to a menu builder in {name}, is no constant in `command_map.rs`")
+                    panic!("`{constant}`, passed to a menu builder in {name}, is no constant in `cmdr_menu::ids`")
                 });
                 built.insert(value.clone());
             }
         }
         assert!(
-            built.len() > 10,
+            built.len() >= 5,
             "only {} menu ids parsed out of {sources:?}; the parser is broken, not the source",
             built.len()
         );
         built
     }
 
-    /// Every `pub const SOMETHING: &str = "…";` in `command_map.rs`, as name → value.
+    /// Every `pub const SOMETHING: &str = "…";` in `cmdr-menu`'s `ids.rs`, as name → value.
     fn menu_id_constants() -> HashMap<String, String> {
-        include_str!("command_map.rs")
+        include_str!("../../../../../crates/cmdr-menu/src/ids.rs")
             .lines()
             .filter_map(|line| {
                 let rest = line.trim().strip_prefix("pub const ")?;

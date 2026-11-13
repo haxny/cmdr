@@ -86,7 +86,6 @@ function makeState() {
     getLeftPaneRef: () => left,
     getRightPaneRef: () => right,
     getFocusedPaneRef: () => left,
-    getFocusedPaneSide: () => 'left',
     getShowHiddenFiles: () => false,
     getExplorer: () => undefined,
     onRefocus,
@@ -98,6 +97,7 @@ function makeState() {
 
 function transferDialogProps(): TransferDialogPropsData {
   return {
+    initiator: 'user',
     operationType: 'copy',
     sourcePaths: [`${SOURCE_FOLDER}/a.jpg`, `${SOURCE_FOLDER}/b.jpg`],
     destinationPath: '/Users/me/backup',
@@ -126,6 +126,8 @@ function confirmPayload(over: Partial<TransferConfirmPayload> = {}): TransferCon
 
 function deleteDialogProps(): DeleteDialogPropsData {
   return {
+    sourcePaneSide: 'left',
+    initiator: 'user',
     sourceItems: [{ name: 'a.jpg', isDirectory: false, isSymlink: false, size: 10 }],
     sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
     sourceFolderPath: SOURCE_FOLDER,
@@ -139,6 +141,7 @@ function deleteDialogProps(): DeleteDialogPropsData {
 const needsPassword: WriteOperationError = {
   type: 'archive_needs_password',
   path: '/Users/me/secret.zip',
+  container: 'archive',
   wrongAttempt: false,
 }
 
@@ -205,8 +208,8 @@ describe('F2 in the transfer dialog', () => {
 })
 
 describe('an MCP confirm in the background', () => {
-  // The `dialog confirm` round-trip's id rides the press into the start, which
-  // answers it with the id the backend minted, as an auto-confirmed `copy` does.
+  // The `dialog_confirm` round-trip's id rides the press into the start, which
+  // answers it with the id the backend minted.
   it('answers its round-trip with the started copy’s operationId', async () => {
     const { dialogs } = makeState()
     dialogs.showTransfer(transferDialogProps())
@@ -240,7 +243,7 @@ describe('F2 in the delete dialog', () => {
       [`${SOURCE_FOLDER}/a.jpg`],
       [10],
       expect.objectContaining({ previewId: 'preview-9' }),
-      undefined,
+      'user',
     )
     expect(deleteFiles).not.toHaveBeenCalled()
     expect(dialogs.showDeleteDialog).toBe(false)
@@ -521,6 +524,7 @@ describe('an archive password, for a job with no dialog', () => {
     dialogs.showUnlockForBrowse({
       volumeId: 'root',
       path: '/Users/me/other.zip',
+      container: 'archive',
       wrongAttempt: false,
       retry,
     })
@@ -541,6 +545,7 @@ describe('an archive password, for a job with no dialog', () => {
   it('restarts a permanent delete sent off with Queue in the progress dialog, never out of sight', async () => {
     const { dialogs } = makeState()
     dialogs.startTransferProgress({
+      initiator: 'user',
       operationType: 'delete',
       sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
       sourceFolderPath: SOURCE_FOLDER,

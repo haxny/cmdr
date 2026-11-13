@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestNextStartStep(t *testing.T) {
@@ -160,6 +161,41 @@ func TestPRBodyListsEveryCommit(t *testing.T) {
 	}
 }
 
+func TestPRBodyPastGitHubsLimitListsSubjectsAndSaysWhereTheMessagesAre(t *testing.T) {
+	long := commit{Subject: "feat: a huge change", Body: strings.Repeat("x", maxPRBodyBytes)}
+	got := prBody([]commit{long, second})
+	want := prBodyTooLongNote + "\n\n- feat: a huge change\n- fix: the size filter rounds like Finder\n"
+	if got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestPRBodyWithTooManySubjectsTruncatesOnARuneBoundary(t *testing.T) {
+	// Two-byte runes, offset by one byte, so a cut at the byte limit would split one.
+	commits := make([]commit, 0, 40_000)
+	for range 40_000 {
+		commits = append(commits, commit{Subject: "fix: é"})
+	}
+	got := prBody(commits)
+	if len(got) > maxPRBodyBytes {
+		t.Fatalf("the body is %d bytes, past the %d GitHub takes", len(got), maxPRBodyBytes)
+	}
+	if !utf8.ValidString(got) {
+		t.Fatal("the body was cut inside a rune")
+	}
+	if !strings.HasPrefix(got, prBodyTooLongNote) || !strings.HasSuffix(got, "\n…\n") {
+		t.Errorf("want the note first and an ellipsis last, got the tail %q", got[len(got)-40:])
+	}
+}
+
+func TestPRBodyAtExactlyTheLimitIsKeptWhole(t *testing.T) {
+	// "### " + subject + "\n" is 5 bytes around the subject.
+	exact := commit{Subject: strings.Repeat("y", maxPRBodyBytes-5)}
+	if got := prBody([]commit{exact}); got != "### "+exact.Subject+"\n" {
+		t.Errorf("a body of exactly %d bytes must stay whole, got %d bytes", maxPRBodyBytes, len(got))
+	}
+}
+
 func TestSquashMessage(t *testing.T) {
 	want := "feat: search finds files by size\n\n- `SizeFilter` parses `>10mb`\n\n" +
 		"fix: the size filter rounds like Finder\n\n" +
@@ -189,12 +225,20 @@ func TestNeedsSquash(t *testing.T) {
 
 func TestCIVerdict(t *testing.T) {
 	at := func(m int) time.Time { return time.Date(2026, 10, 18, 12, m, 0, 0, time.UTC) }
-	running := workflowRun{ID: 2, Status: "in_progress", CreatedAt: at(5)}
-	red := workflowRun{ID: 1, Status: "completed", Conclusion: "failure", CreatedAt: at(1)}
-	done := workflowRun{ID: 2, Status: "completed", Conclusion: "success", CreatedAt: at(5)}
-	ok := checkRun{ID: 20, Status: "completed", Conclusion: "success"}
-	failed := checkRun{ID: 10, Status: "completed", Conclusion: "failure"}
-	skipped := checkRun{ID: 30, Status: "completed", Conclusion: "skipped"}
+	run := func(id int64, status string, created int) workflowRun {
+		return workflowRun{ID: id, Status: status, CreatedAt: at(created), RunStartedAt: at(created), CheckSuiteID: 100 + id}
+	}
+	check := func(id int64, status, conclusion string, suite int64, started int) checkRun {
+		c := checkRun{ID: id, Status: status, Conclusion: conclusion, StartedAt: at(started)}
+		c.CheckSuite.ID = suite
+		return c
+	}
+	running := run(2, "in_progress", 5)
+	red := run(1, "completed", 1)
+	done := run(2, "completed", 5)
+	ok := check(20, "completed", "success", 102, 30)
+	failed := check(10, "completed", "failure", 101, 20)
+	skipped := check(30, "completed", "skipped", 102, 30)
 
 	cases := []struct {
 		name   string
@@ -207,12 +251,18 @@ func TestCIVerdict(t *testing.T) {
 		{"running", []workflowRun{running}, nil, verdictPending, 2},
 		{"a re-run in flight outranks the old red check", []workflowRun{red, running}, []checkRun{failed}, verdictPending, 2},
 		{"green", []workflowRun{done}, []checkRun{failed, ok}, verdictGreen, 2},
-		{"the newest check decides", []workflowRun{done}, []checkRun{ok, {ID: 40, Status: "completed", Conclusion: "failure"}}, verdictRed, 2},
+		{"the newest check decides", []workflowRun{done}, []checkRun{ok, check(40, "completed", "failure", 102, 31)}, verdictRed, 2},
 		{"red run", []workflowRun{red}, []checkRun{failed}, verdictRed, 1},
 		{"finished with no CI OK at all", []workflowRun{red}, nil, verdictRed, 1},
 		{"a skipped CI OK is not green", []workflowRun{done}, []checkRun{skipped}, verdictRed, 2},
 		// GitHub can mark the run completed while its `CI OK` is still queued (seen 2026-10-22).
-		{"a finished run whose CI OK has not run yet", []workflowRun{done}, []checkRun{{ID: 50, Status: "queued"}}, verdictPending, 2},
+		{"a finished run whose CI OK has not run yet", []workflowRun{done}, []checkRun{check(50, "queued", "", 102, 0)}, verdictPending, 2},
+		// PR #944 (2026-11-04): `CI OK` went green 16 minutes before GitHub marked the run done.
+		{"a green CI OK beats a run still in progress", []workflowRun{running}, []checkRun{ok}, verdictGreen, 2},
+		{"a red CI OK beats a run still in progress", []workflowRun{running}, []checkRun{check(20, "completed", "failure", 102, 30)}, verdictRed, 2},
+		{"a running CI OK is pending", []workflowRun{running}, []checkRun{check(20, "in_progress", "", 102, 30)}, verdictPending, 2},
+		// The same SHA's other run (a release's dispatch run beside its PR run) has its own suite.
+		{"another run's green CI OK doesn't count", []workflowRun{red, running}, []checkRun{check(15, "completed", "success", 101, 3)}, verdictPending, 2},
 	}
 	for _, c := range cases {
 		got, run := ciVerdict(c.runs, c.checks)
@@ -222,10 +272,172 @@ func TestCIVerdict(t *testing.T) {
 	}
 }
 
+// Issue #1127: a refused push after a green `CI OK` says what GitHub reads and how to get past it,
+// with commands that keep the commit's ID where it must stay (a release commit, a record).
+func TestLandRefusedSaysWhatToDo(t *testing.T) {
+	pr := pullRequest{Number: 1116, URL: "https://github.com/getcmdr/cmdr/pull/1116"}
+	cause := errors.New("remote: error: GH013: Repository rule violations found")
+	plain := landRefused("30ac144c45d47dedcb7e919c2027402fe533929e", pr, "push declined due to repository rule violations", cause, config{}).Error()
+	for _, want := range []string{"30ac144c45d4", "push declined due to repository rule violations", "GH013", "gh pr edit 1116", "--remove-label land", "--add-label land", "git commit --amend --no-edit && pnpm land"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("the message misses %q:\n%s", want, plain)
+		}
+	}
+	for _, cfg := range []config{{merge: true}, {record: 7}} {
+		msg := landRefused("30ac144c45d47dedcb7e919c2027402fe533929e", pr, "x", cause, cfg).Error()
+		if strings.Contains(msg, "--amend") || !strings.Contains(msg, cfg.command()) {
+			t.Errorf("%s keeps the commit's ID, so no amend:\n%s", cfg.command(), msg)
+		}
+	}
+}
+
+// A light run (a `-no-wait` push nobody asked to land) never reports `CI OK`, so the wait follows
+// the newest land run and ignores light ones, however new or green.
+
+func TestCIVerdictIgnoresLightRuns(t *testing.T) {
+	at := func(m int) time.Time { return time.Date(2026, 11, 5, 9, m, 0, 0, time.UTC) }
+	run := func(id int64, status, title string, created int) workflowRun {
+		return workflowRun{ID: id, Status: status, DisplayTitle: title, CreatedAt: at(created), RunStartedAt: at(created), CheckSuiteID: 100 + id}
+	}
+	green := func(suite int64) checkRun {
+		c := checkRun{ID: suite, Status: "completed", Conclusion: "success", StartedAt: at(30)}
+		c.CheckSuite.ID = suite
+		return c
+	}
+	light := run(1, "completed", "Light: feat: a thing", 1)
+	newerLight := run(3, "in_progress", "Light: feat: a thing", 9)
+	landing := run(2, "in_progress", "feat: a thing", 5)
+
+	cases := []struct {
+		name   string
+		runs   []workflowRun
+		checks []checkRun
+		want   verdict
+		wantID int64
+	}{
+		{"a finished light run alone is no run yet, never red", []workflowRun{light}, nil, verdictMissing, 0},
+		{"the land run decides over an older light run", []workflowRun{light, landing}, nil, verdictPending, 2},
+		{"a newer light run (another label) doesn't shadow the land run", []workflowRun{light, landing, newerLight}, []checkRun{green(102)}, verdictGreen, 2},
+	}
+	for _, c := range cases {
+		got, run := ciVerdict(c.runs, c.checks)
+		if got != c.want || run.ID != c.wantID {
+			t.Errorf("%s: got %d (run %d), want %d (run %d)", c.name, got, run.ID, c.want, c.wantID)
+		}
+	}
+}
+
+// PR #982 (2026-11-05): one PR open set off three land runs in the same second (`created_at` has
+// one-second precision), and the concurrency group cancelled all but the last. The wait has to
+// follow the survivor, never a cancelled sibling that tied with it.
+func TestCIVerdictFollowsTheNewestOfABurst(t *testing.T) {
+	second := time.Date(2026, 11, 5, 11, 39, 48, 0, time.UTC)
+	burst := func(id int64, status, conclusion string) workflowRun {
+		return workflowRun{ID: id, Status: status, Conclusion: conclusion, DisplayTitle: "feat: a thing", CreatedAt: second, RunStartedAt: second, CheckSuiteID: id}
+	}
+	cancelledA := burst(42020776853, "completed", "cancelled")
+	cancelledB := burst(42020777514, "completed", "cancelled")
+	alive := burst(42020777999, "in_progress", "")
+	// If the IDs ever disagree with the order the group cancelled them in, the live run still wins.
+	cancelledHigh := burst(42020778500, "completed", "cancelled")
+	later := workflowRun{ID: 1, Status: "completed", Conclusion: "cancelled", DisplayTitle: "feat: a thing", CreatedAt: second.Add(time.Minute), CheckSuiteID: 1}
+
+	cases := []struct {
+		name   string
+		runs   []workflowRun
+		want   verdict
+		wantID int64
+	}{
+		{"a cancelled sibling listed first doesn't win the tie", []workflowRun{cancelledA, cancelledB, alive}, verdictPending, alive.ID},
+		{"order in the list doesn't matter", []workflowRun{alive, cancelledB, cancelledA}, verdictPending, alive.ID},
+		{"a cancelled tie with a higher ID doesn't hide the live run", []workflowRun{cancelledHigh, alive}, verdictPending, alive.ID},
+		// Nothing newer runs, so someone cancelled it: not green.
+		{"a cancelled run that is genuinely the newest reads red", []workflowRun{alive, later}, verdictRed, later.ID},
+		{"a whole cancelled burst reads red, on the newest", []workflowRun{cancelledA, cancelledB}, verdictRed, cancelledB.ID},
+	}
+	for _, c := range cases {
+		got, run := ciVerdict(c.runs, nil)
+		if got != c.want || run.ID != c.wantID {
+			t.Errorf("%s: got %d (run %d), want %d (run %d)", c.name, got, run.ID, c.want, c.wantID)
+		}
+	}
+}
+
+// A new PR opens with only `claude-created`; `askToLand` adds `land` in a call of its own, so one
+// event starts the land run (§ Gotcha: labels on `gh pr create` in DETAILS.md).
+func TestPRCreateArgsCarryOnlyTheAgentLabel(t *testing.T) {
+	args := prCreateArgs("vdavid/cmdr", "worktree-x", []commit{first})
+	var labels []string
+	for i, a := range args {
+		if a == "--label" && i+1 < len(args) {
+			labels = append(labels, args[i+1])
+		}
+	}
+	if !slices.Equal(labels, []string{agentLabel}) {
+		t.Errorf("labels: got %q, want only %q", labels, agentLabel)
+	}
+	if !slices.Contains(args, "worktree-x") || !slices.Contains(args, "vdavid/cmdr") || !slices.Contains(args, first.Subject) {
+		t.Errorf("args miss the branch, repo, or title: %q", args)
+	}
+}
+
+func TestCIFailureForACancelledRunSaysSo(t *testing.T) {
+	run := workflowRun{ID: 42, Status: "completed", Conclusion: "cancelled"}
+	msg := ciFailure(run, nil, nil, false, "pnpm land").Error()
+	if !strings.Contains(msg, "cancelled") || !strings.Contains(msg, "gh run rerun 42 -R") || strings.Contains(msg, "--failed") {
+		t.Errorf("a cancelled run should say so and re-run the whole run:\n%s", msg)
+	}
+}
+
+func TestHasLabel(t *testing.T) {
+	pr := pullRequest{Labels: []prLabel{{Name: agentLabel}, {Name: landLabel}}}
+	if !pr.hasLabel(landLabel) || (pullRequest{Labels: []prLabel{{Name: agentLabel}}}).hasLabel(landLabel) {
+		t.Error("hasLabel should find exactly the labels the PR carries")
+	}
+}
+
+// A re-run reopens the run as a new attempt in the same check suite, and the earlier attempt's
+// `CI OK` stays in the list (run 41854674280, 2026-11-04). Only the current attempt's counts, so
+// an old green can't land a SHA whose re-run is still going, and an old red can't stop one.
+func TestCIVerdictAcrossReRuns(t *testing.T) {
+	at := func(m int) time.Time { return time.Date(2026, 11, 4, 15, m, 0, 0, time.UTC) }
+	attempt := func(n int, status string, started int) workflowRun {
+		return workflowRun{ID: 7, Status: status, CreatedAt: at(0), RunAttempt: n, RunStartedAt: at(started), CheckSuiteID: 70}
+	}
+	check := func(id int64, status, conclusion string, started int) checkRun {
+		c := checkRun{ID: id, Status: status, Conclusion: conclusion, StartedAt: at(started)}
+		c.CheckSuite.ID = 70
+		return c
+	}
+	oldGreen := check(1, "completed", "success", 30)
+	oldRed := check(1, "completed", "failure", 30)
+	reRun := attempt(2, "in_progress", 40)
+
+	cases := []struct {
+		name   string
+		run    workflowRun
+		checks []checkRun
+		want   verdict
+	}{
+		{"the first attempt's green", attempt(1, "in_progress", 0), []checkRun{oldGreen}, verdictGreen},
+		{"a re-run in flight outranks the old green", reRun, []checkRun{oldGreen}, verdictPending},
+		{"a re-run in flight outranks the old red", reRun, []checkRun{oldRed}, verdictPending},
+		{"the re-run's CI OK is queued", reRun, []checkRun{oldGreen, check(2, "queued", "", 0)}, verdictPending},
+		{"the re-run's red beats the old green", reRun, []checkRun{oldGreen, check(2, "completed", "failure", 55)}, verdictRed},
+		{"the re-run's green beats the old red", reRun, []checkRun{oldRed, check(2, "completed", "success", 55)}, verdictGreen},
+		{"a finished re-run that never reached CI OK", attempt(2, "completed", 40), []checkRun{oldGreen}, verdictRed},
+	}
+	for _, c := range cases {
+		if got, _ := ciVerdict([]workflowRun{c.run}, c.checks); got != c.want {
+			t.Errorf("%s: got %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
 func TestLeftoverRuns(t *testing.T) {
 	ours := func(id int64, status string) workflowRun {
 		run := workflowRun{ID: id, Status: status}
-		// The org the repo may move to (#476): the match follows the resolved name, not a pin.
+		// The org the repo moved to (#476): the match follows the resolved name, not a pin.
 		run.HeadRepository.FullName = "getcmdr/cmdr"
 		return run
 	}
@@ -249,14 +461,28 @@ func TestPollDelay(t *testing.T) {
 		runAge time.Duration
 		want   time.Duration
 	}{
-		{"waiting for the run to show up", verdictMissing, 0, appearPoll},
-		{"a young run can't be done yet", verdictPending, 2 * time.Minute, earlyPoll},
-		{"an older run may finish any time", verdictPending, 20 * time.Minute, latePoll},
+		{"waiting for the run to show up", verdictMissing, 0, fastPoll},
+		{"a just-started run may skip every lane", verdictPending, 10 * time.Second, fastPoll},
+		{"still fast at the minute a skipping CI takes", verdictPending, 50 * time.Second, fastPoll},
+		{"backing off with age", verdictPending, 2 * time.Minute, 12 * time.Second},
+		{"a long run stays at the cap", verdictPending, 20 * time.Minute, slowPoll},
 	}
 	for _, c := range cases {
 		if got := pollDelay(c.v, c.runAge); got != c.want {
 			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
 		}
+	}
+}
+
+// A re-run restarts the clock, so its first minute is polled fast too.
+func TestAttemptStart(t *testing.T) {
+	created := time.Date(2026, 11, 4, 15, 0, 0, 0, time.UTC)
+	if got := (workflowRun{CreatedAt: created}).attemptStart(); !got.Equal(created) {
+		t.Errorf("no run_started_at: got %s, want the creation time", got)
+	}
+	reRun := workflowRun{CreatedAt: created, RunStartedAt: created.Add(time.Hour)}
+	if got := reRun.attemptStart(); !got.Equal(reRun.RunStartedAt) {
+		t.Errorf("a re-run: got %s, want its attempt's start", got)
 	}
 }
 
@@ -417,5 +643,147 @@ func TestFailedRequiredJobs(t *testing.T) {
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// Regression: on 2026-11-05 a re-run of `pnpm land` (after a poll error) found `main` moved and
+// rebased the batch PR #992, though its land run was already going. A head that's already origin's
+// branch, with a PR GitHub can merge, keeps that CI; the land then makes a merge commit.
+func TestNextStartStepKeepsAPushedMergeableHead(t *testing.T) {
+	pushed := branchState{branch: "worktree-x", pushedMergeable: true}
+	if got := nextStartStep(pushed, false); got != stepProceed {
+		t.Errorf("a pushed, mergeable head: got %d, want %d", got, stepProceed)
+	}
+	if got := nextStartStep(branchState{branch: "worktree-x"}, false); got != stepRebase {
+		t.Errorf("not pushed, or not mergeable: got %d, want %d", got, stepRebase)
+	}
+	if got := nextStartStep(branchState{branch: "worktree-x", pushedMergeable: true, dirty: true}, false); got != stepRefuseDirty {
+		t.Errorf("a dirty tree still refuses: got %d, want %d", got, stepRefuseDirty)
+	}
+}
+
+// Regression: on 2026-11-05 (PR #999) the push's run and the `land` label's run started in the
+// same second; the label's cancelled the push's, and the next poll listed only the cancelled one,
+// so `land` quit with "CI was cancelled" while the land run was going. A cancelled newest run
+// waits a while for the run that replaced it to show up before it counts as stopped by hand.
+func TestCancelledRunGivesUp(t *testing.T) {
+	cases := []struct {
+		name  string
+		since time.Duration
+		want  bool
+	}{
+		{"just cancelled: its successor may not be listed yet", 10 * time.Second, false},
+		{"still alone after the grace", successorWithin + time.Second, true},
+	}
+	for _, c := range cases {
+		if got := cancelledRunGivesUp(c.since); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// A cancelled newest run reads as pending through the grace, then red; anything else resets it.
+func TestCancelWaitHoldsACancelledRunThroughTheGrace(t *testing.T) {
+	t0 := time.Date(2026, 11, 5, 18, 56, 47, 0, time.UTC)
+	gone := workflowRun{Status: "completed", Conclusion: "cancelled"}
+	var c cancelWait
+	if got := c.verdict(verdictRed, gone, t0); got != verdictPending {
+		t.Errorf("first sight: got %d, want pending", got)
+	}
+	if got := c.verdict(verdictRed, gone, t0.Add(successorWithin+time.Second)); got != verdictRed {
+		t.Errorf("after the grace: got %d, want red", got)
+	}
+	if got := c.verdict(verdictRed, workflowRun{Status: "completed", Conclusion: "failure"}, t0); got != verdictRed {
+		t.Errorf("a real failure: got %d, want red", got)
+	}
+	if got := c.verdict(verdictRed, gone, t0.Add(time.Hour)); got != verdictPending {
+		t.Errorf("a later cancel restarts the grace: got %d, want pending", got)
+	}
+}
+
+// Regression: PR #1004 (2026-11-06), where `gh pr merge` failed on a 502, a bare EOF, and a GraphQL
+// "Something went wrong", and land sent the reader to repo settings that were fine. The REST
+// merge's HTTP status tells GitHub's side failing from GitHub saying no.
+func TestClassifyMerge(t *testing.T) {
+	cases := []struct {
+		name     string
+		resp     apiResponse
+		answered bool
+		want     mergeOutcome
+	}{
+		{"merged", apiResponse{status: 200}, true, mergeDone},
+		{"no answer (EOF, a dropped connection)", apiResponse{}, false, mergeGitHubFailing},
+		{"502 Bad Gateway", apiResponse{status: 502, budget: apiBudget{serverError: true}}, true, mergeGitHubFailing},
+		{"a spent budget", apiResponse{status: 403, budget: apiBudget{spent: true}}, true, mergeGitHubFailing},
+		{"a secondary limit", apiResponse{status: 429, budget: apiBudget{limited: true}}, true, mergeGitHubFailing},
+		{"not mergeable", apiResponse{status: 405}, true, mergeRefused},
+		{"head moved", apiResponse{status: 409}, true, mergeRefused},
+		{"invalid", apiResponse{status: 422}, true, mergeRefused},
+		{"forbidden", apiResponse{status: 403}, true, mergeRefused},
+	}
+	for _, c := range cases {
+		if got := classifyMerge(c.resp, c.answered); got != c.want {
+			t.Errorf("%s: got %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+// The settings advice is for a real refusal only; GitHub failing says so, with its request ID.
+func TestMergeFailureMessages(t *testing.T) {
+	head := "0123456789abcdef"
+	failing := mergeFailure(mergeGitHubFailing, apiResponse{status: 502, requestID: "C0FE:1234", body: "<html>502</html>"}, true, head, "pnpm land", errors.New("gh: HTTP 502"))
+	if msg := failing.Error(); !strings.Contains(msg, "GitHub's side") || !strings.Contains(msg, "C0FE:1234") ||
+		!strings.Contains(msg, "nothing landed") || strings.Contains(msg, "allowed merge methods") || strings.Contains(msg, "<html>") {
+		t.Errorf("GitHub failing:\n%s", msg)
+	}
+	eof := mergeFailure(mergeGitHubFailing, apiResponse{}, false, head, "pnpm land", errors.New("gh: EOF"))
+	if msg := eof.Error(); !strings.Contains(msg, "GitHub's side") || !strings.Contains(msg, "EOF") {
+		t.Errorf("no answer keeps gh's own words:\n%s", msg)
+	}
+	refused := mergeFailure(mergeRefused, apiResponse{status: 405, body: `{"message":"Merge commits are not allowed on this repository."}`}, true, head, "pnpm land", nil)
+	if msg := refused.Error(); !strings.Contains(msg, "allowed merge methods") || !strings.Contains(msg, "Merge commits are not allowed") || strings.Contains(msg, "GitHub's side") {
+		t.Errorf("a refusal:\n%s", msg)
+	}
+	moved := mergeFailure(mergeRefused, apiResponse{status: 409, body: `{"message":"Head branch was modified."}`}, true, head, "pnpm land", nil)
+	if msg := moved.Error(); !strings.Contains(msg, head[:12]) || strings.Contains(msg, "allowed merge methods") {
+		t.Errorf("head moved:\n%s", msg)
+	}
+}
+
+// `git push --porcelain` reports each ref as `<flag>\t<from>:<to>\t<summary>`, its summary opening
+// with a fixed token from git-push(1)'s OUTPUT section. Shapes captured from git 2.56.0 against a
+// bare origin, plus GitHub's own from PR #1004's day.
+func TestRemoteRejection(t *testing.T) {
+	ref := "refs/heads/feat"
+	cases := []struct {
+		name       string
+		out        string
+		want       bool
+		wantReason string
+	}{
+		{"GitHub's own failure", "To github.com:o/r.git\n!\tHEAD:refs/heads/feat\t[remote rejected] (failure)\nDone\n", true, "failure"},
+		{"a remote failure", "To o\n!\tHEAD:refs/heads/feat\t[remote failure] (remote failed to report status)\nDone\n", true, "remote failed to report status"},
+		{"a stale lease is ours to fix", "To o\n!\tHEAD:refs/heads/feat\t[rejected] (stale info)\nDone\n", false, ""},
+		{"the pre-push hook stopped it: no ref line", "", false, ""},
+		{"another ref's rejection", "To o\n!\tHEAD:refs/heads/other\t[remote rejected] (failure)\nDone\n", false, ""},
+		{"pushed", "To o\n*\tHEAD:refs/heads/feat\t[new branch]\nDone\n", false, ""},
+	}
+	for _, c := range cases {
+		reason, got := remoteRejection(c.out, ref)
+		if got != c.want || reason != c.wantReason {
+			t.Errorf("%s: got %v %q, want %v %q", c.name, got, reason, c.want, c.wantReason)
+		}
+	}
+}
+
+// Two lands of one branch at once: the first lands between the second's start check and its PR
+// step, and every worktree shares `origin/main`, so the second finds nothing left to land. It
+// must finish like any landed branch, never ask GitHub for a PR with no title.
+func TestLandedMeanwhile(t *testing.T) {
+	if !landedMeanwhile(nil) {
+		t.Error("no commits past origin/main means the branch landed since this run started")
+	}
+	if landedMeanwhile([]commit{first}) {
+		t.Error("a commit past origin/main is still to land")
 	}
 }

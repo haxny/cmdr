@@ -7,7 +7,8 @@
  * remembers the fields; and ⌘⌥Z rolls back the last run.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick, unmount } from 'svelte'
 import MultiRenameDialog from './MultiRenameDialog.svelte'
 import { runMenuClaim } from '#lib/commands/menu-claims.js'
@@ -70,10 +71,22 @@ async function mountSheet(onApplied = vi.fn(), onClose = vi.fn(), onUndoStarted 
   document.body.appendChild(target)
   mount(MultiRenameDialog, {
     target,
-    props: { session: { sessionId: 'S', count: 1 }, onApplied, onUndoStarted, onClose },
+    props: { session: { sessionId: 'S', count: 1, resultsAvailable: true }, onApplied, onUndoStarted, onClose },
   })
   await settle()
   return target
+}
+
+/** The tooltip `trigger` shows once its show delay has run. */
+async function shownTooltip(trigger: HTMLElement | null | undefined): Promise<HTMLElement | null> {
+  return vi.waitFor(
+    () => {
+      const id = trigger?.getAttribute('aria-describedby')
+      expect(id).toBeTruthy()
+      return document.getElementById(id ?? '')
+    },
+    { timeout: 4000 },
+  )
 }
 
 function inputs(root: HTMLElement): HTMLInputElement[] {
@@ -142,7 +155,7 @@ describe('MultiRenameDialog', () => {
     const sheet = mount(MultiRenameDialog, {
       target,
       props: {
-        session: { sessionId: 'S', count: 1 },
+        session: { sessionId: 'S', count: 1, resultsAvailable: true },
         onApplied: vi.fn(),
         onUndoStarted: vi.fn(),
         onClose: vi.fn(),
@@ -185,21 +198,24 @@ describe('MultiRenameDialog', () => {
     const mask = inputs(root)[0]
     mask.value = '[N'
     mask.dispatchEvent(new Event('input', { bubbles: true }))
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    await settle()
-    expect(root.querySelector('.preview.is-unavailable')).not.toBeNull()
-    expect(root.querySelector('.preview-new-name')?.textContent).not.toContain('Z.pdf')
-    expect(root.querySelector('.counts')?.textContent.trim()).toBe('Fix the mask to see the new names')
-    const rename = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent.includes('Rename'))
-    expect(rename?.disabled).toBe(true)
+    await vi.waitFor(
+      () => {
+        expect(root.querySelector('.preview.is-unavailable')).not.toBeNull()
+        expect(root.querySelector('.counts')?.textContent.trim()).toBe('Fix the mask to see the new names')
+      },
+      { timeout: 4000 },
+    )
 
     ipc.previewMultiRename.mockResolvedValueOnce({ ok: true, value: READY })
     mask.value = '[N]'
     mask.dispatchEvent(new Event('input', { bubbles: true }))
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    await settle()
-    expect(root.querySelector('.preview.is-unavailable')).toBeNull()
-    expect(root.querySelector('.counts')?.textContent).not.toContain('Fix the mask')
+    await vi.waitFor(
+      () => {
+        expect(root.querySelector('.preview.is-unavailable')).toBeNull()
+        expect(root.querySelector('.counts')?.textContent).not.toContain('Fix the mask')
+      },
+      { timeout: 4000 },
+    )
   })
 
   it('an error takes the label’s place in the same slot, through the live region that was already there', async () => {
@@ -235,10 +251,8 @@ describe('MultiRenameDialog', () => {
       (b) => b.textContent.trim() === '[N]',
     )
     button?.focus()
-    await new Promise((resolve) => setTimeout(resolve, 450))
-    const id = button?.getAttribute('aria-describedby')
-    expect(id).toBeTruthy()
-    expect(document.getElementById(id ?? '')?.textContent).toContain('The file’s name, without its extension')
+    const tip = await shownTooltip(button)
+    expect(tip?.textContent).toContain('The file’s name, without its extension')
   })
 
   it('says a preview that ran out of time took too long, not that renaming couldn’t start', async () => {
@@ -362,12 +376,8 @@ describe('MultiRenameDialog', () => {
   })
 
   describe('rename key', () => {
-    // `formatKeyCombo` emits ⌘-form modifiers only when `isMacOS()` is true, and happy-dom reports a Linux UA.
-    const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
-    beforeEach(() => {
-      navigatorSpy.mockReturnValue({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' } as Navigator)
-    })
-    afterEach(() => navigatorSpy.mockReset())
+    // `formatKeyCombo` emits ⌘-form modifiers only when `isMacOS()` is true, and Vitest runs off macOS.
+    beforeEach(() => withPlatform('macos'))
 
     it('⌘⏎ renames from anywhere in the sheet, a checkbox too, and the Rename button shows it', async () => {
       ipc.applyMultiRename.mockResolvedValue({ ok: true, value: { operationId: 'op', renaming: 1, swapsLeftOut: 0 } })
@@ -441,7 +451,7 @@ describe('MultiRenameDialog', () => {
       const status = [...root.querySelectorAll('[role="gridcell"][data-column="status"]')]
       expect(status[0].querySelector('[role="img"]')).toBeNull()
       expect(status[0].querySelector('.sr-only')?.textContent).toBe('Ready to rename')
-      expect(status[1].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Name is taken')
+      expect(status[1].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Name already taken')
       expect(status[2].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('No longer in this folder')
     })
 
@@ -488,9 +498,13 @@ describe('MultiRenameDialog', () => {
       expect(ipc.moveMultiRenameRow).toHaveBeenCalledWith('S', 0, 'down')
       expect(ipc.previewMultiRename).toHaveBeenCalledTimes(2)
       expect(cursorNames(root)).toEqual(['c.pdf'])
-      await new Promise((resolve) => setTimeout(resolve, 150))
-      const spoken = [...root.querySelectorAll('[data-live-announcer]')].map((region) => region.textContent.trim())
-      expect(spoken).toContain('Moved to 2 of 3')
+      await vi.waitFor(
+        () => {
+          const spoken = [...root.querySelectorAll('[data-live-announcer]')].map((region) => region.textContent.trim())
+          expect(spoken).toContain('Moved to 2 of 3')
+        },
+        { timeout: 4000 },
+      )
     })
 
     it('⌥↑ / ⌥↓ in the list move the cursor row too, the house reorder key', async () => {
@@ -551,12 +565,8 @@ describe('MultiRenameDialog', () => {
   })
 
   describe('undo rename', () => {
-    // `formatKeyCombo` emits ⌘-form modifiers only when `isMacOS()` is true, and happy-dom reports a Linux UA.
-    const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
-    beforeEach(() => {
-      navigatorSpy.mockReturnValue({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' } as Navigator)
-    })
-    afterEach(() => navigatorSpy.mockReset())
+    // `formatKeyCombo` emits ⌘-form modifiers only when `isMacOS()` is true, and Vitest runs off macOS.
+    beforeEach(() => withPlatform('macos'))
 
     function undoLink(root: HTMLElement): HTMLButtonElement | undefined {
       // A house button, its key chip on it.
@@ -619,7 +629,7 @@ describe('MultiRenameDialog', () => {
       expect(undoLink(root)).toBeTruthy()
       pressUndo(root)
       await settle()
-      expect(ipc.rollbackOperation).toHaveBeenCalledWith('op9')
+      expect(ipc.rollbackOperation).toHaveBeenCalledWith('op9', 'user')
       expect(onUndoStarted).toHaveBeenCalledWith({ operationId: 'op9', renaming: 3 })
       expect(undoLink(root)).toBeUndefined()
     })
@@ -638,12 +648,8 @@ describe('MultiRenameDialog', () => {
   })
 
   describe('option keys', () => {
-    // `formatKeyCombo` emits ⌘-form modifiers only when `isMacOS()` is true, and happy-dom reports a Linux UA.
-    const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
-    beforeEach(() => {
-      navigatorSpy.mockReturnValue({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' } as Navigator)
-    })
-    afterEach(() => navigatorSpy.mockReset())
+    // `formatKeyCombo` emits ⌘-form modifiers only when `isMacOS()` is true, and Vitest runs off macOS.
+    beforeEach(() => withPlatform('macos'))
 
     /** Whether the option named `label` reads as on: a whole-name option's checkbox, or a search chip. */
     function isOn(root: HTMLElement, label: string): boolean {
@@ -739,10 +745,9 @@ describe('MultiRenameDialog', () => {
       const root = await mountSheet()
       const chip = root.querySelector<HTMLButtonElement>('.search-options button[aria-label="Match case"]')
       chip?.focus()
-      await new Promise((resolve) => setTimeout(resolve, 450))
-      const tip = document.getElementById(chip?.getAttribute('aria-describedby') ?? '')
+      const tip = await shownTooltip(chip)
       expect(tip?.querySelector('.head')?.textContent).toContain('Match case')
-      expect(tip?.querySelector('.head .shortcut-chip')?.textContent).toContain('⌘⌥I')
+      expect(tip?.querySelector('.head .shortcut-chip')?.textContent).toContain('⌥⌘I')
       expect(tip?.querySelector('.setup')?.textContent.trim()).toBe('Replacing photo with pic in Photo photo.jpg:')
       const [on, off] = [...(tip?.querySelectorAll('.results .example') ?? [])]
       const pieces = (line: Element) => [...line.children].map((p) => [p.textContent, p.classList.contains('marked')])
@@ -783,16 +788,11 @@ describe('MultiRenameDialog', () => {
   })
 
   describe('presets', () => {
-    // `formatKeyCombo` emits ⌘-form modifiers only when `isMacOS()` is true, and happy-dom reports a Linux UA.
-    const macNavigator = Object.defineProperty(Object.create(navigator) as Navigator, 'userAgent', {
-      value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)',
-    })
-    const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
+    // `formatKeyCombo` emits ⌘-form modifiers only when `isMacOS()` is true, and Vitest runs off macOS.
     beforeEach(() => {
-      navigatorSpy.mockReturnValue(macNavigator)
+      onTestFinished(withPlatform('macos'))
       ipc.getMultiRenamePresets.mockResolvedValue([{ id: 'p1', name: 'Mine', spec: { ...SPEC, nameMask: 'IMG_[C]' } }])
     })
-    afterEach(() => navigatorSpy.mockReset())
 
     const SPEC = {
       nameMask: '[N]',

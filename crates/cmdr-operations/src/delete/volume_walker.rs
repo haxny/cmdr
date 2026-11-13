@@ -5,7 +5,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::state::WriteOperationState;
@@ -14,8 +13,9 @@ use super::super::types::{
     CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
     WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
-use super::outage::{EntryStop, Listed, delete_entry};
+use super::outage::{EntryStop, Listed, Removed, delete_entry};
 use super::volume_scan::{VolumeDeleteEntry, VolumeScanTracker, listed_in_parent_listing, scan_volume_recursive};
+use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume};
 
 /// Counts each top-level source's entries down as the delete removes them, so
@@ -105,7 +105,7 @@ async fn delete_batch(
     volume: &Arc<dyn Volume>,
     state: &Arc<WriteOperationState>,
     batch: &[&VolumeDeleteEntry],
-) -> Vec<Result<(), EntryStop>> {
+) -> Vec<Result<Removed, EntryStop>> {
     let paths: Vec<PathBuf> = batch.iter().map(|entry| entry.path.clone()).collect();
     let started_on = StartedOn::now(&[volume]);
     let answers = volume.delete_files(&paths).await;
@@ -113,7 +113,7 @@ async fn delete_batch(
     let mut stopped = false;
     for (entry, answer) in batch.iter().zip(answers) {
         let result = match answer {
-            Ok(()) => Ok(()),
+            Ok(()) => Ok(Removed::Deleted),
             Err(error) if stopped => Err(EntryStop::Failed { error, lost: None }),
             Err(error) => {
                 delete_entry(
@@ -130,6 +130,24 @@ async fn delete_batch(
         results.push(result);
     }
     results
+}
+
+/// Journals a deleted leaf under the REAL volume id so "when did I delete
+/// dog.jpg" is searchable for SMB / MTP too. Delete is never rollbackable (the
+/// op finalizes `permanent_delete`), so these rows exist purely for search —
+/// one per leaf, deliberately.
+fn record_deleted_leaf(state: &Arc<WriteOperationState>, volume_id: &str, entry: &VolumeDeleteEntry) {
+    super::super::journal::record_volume_leaf(
+        state.scope(),
+        cmdr_operation_log::types::EntryType::File,
+        volume_id,
+        &entry.path,
+        None,
+        Some(entry.progress_bytes as i64),
+        None,
+        false,
+        cmdr_operation_log::types::ItemOutcome::Done,
+    );
 }
 
 /// Emits `write-cancelled` when `result` is `Err(Cancelled)`. Use this after
@@ -230,7 +248,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
     // `scan.rs::walk_dir_recursive`). Empty for backends without inode info.
     let mut seen_inodes: std::collections::HashSet<u64> = std::collections::HashSet::new();
     let tracker = Arc::new(VolumeScanTracker::new(state.progress_interval));
-    let mut last_scan_emit = Instant::now();
+    let mut last_scan_emit = crate::rt::now();
 
     if let Some(scan) = cached_scan.as_ref() {
         log::debug!(
@@ -346,7 +364,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
             // emit per interval so the FE dialog shows movement during the
             // entry-list build. Without this the user sees "Scanning…" frozen
             // until the actual delete phase starts.
-            if last_scan_emit.elapsed() >= state.progress_interval {
+            if crate::rt::since(last_scan_emit) >= state.progress_interval {
                 let files_done = tracker.files_so_far.load(Ordering::Relaxed);
                 let dirs_done = tracker.dirs_so_far.load(Ordering::Relaxed);
                 let bytes_done = tracker.bytes_so_far.load(Ordering::Relaxed);
@@ -373,7 +391,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                     bytes_done,
                     0,
                 );
-                last_scan_emit = Instant::now();
+                last_scan_emit = crate::rt::now();
             }
         }
     } else {
@@ -462,7 +480,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
     // We process files first, then dirs in reverse order.
     let mut files_done = 0;
     let mut bytes_done = 0u64;
-    let mut last_progress_time = Instant::now();
+    let mut last_progress_time = crate::rt::now();
     let mut countdown = SourceCountdown::new(sources, &entries);
 
     // Delete files: one at a time, or in the backend's own batches
@@ -491,7 +509,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         // gone. Reuses the copy throttle knob (`set_test_throttle` exposes a
         // generic per-step throttle). Zero-cost outside E2E.
         if let Some(pause) = state.scope().host().pacing().copy_throttle() {
-            tokio::time::sleep(pause).await;
+            crate::rt::time::sleep(pause).await;
         }
 
         let results = match batch_size {
@@ -511,7 +529,15 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         let mut first_failure: Option<WriteOperationError> = None;
         for (entry, result) in batch.iter().zip(results) {
             match result {
-                Ok(()) => {}
+                Ok(Removed::Deleted) => record_deleted_leaf(state, volume_id, entry),
+                // Gone between the scan and its delete: its absence is what this
+                // delete is for, so it counts as done (`already_gone.rs`), with no
+                // journal row: we removed nothing.
+                Ok(Removed::AlreadyGone) => log::info!(
+                    target: "already_gone",
+                    "op={operation_id}: {} vanished before its delete; counting it as done",
+                    LogPrivate::path(&entry.path)
+                ),
                 // Cancel landed mid-iteration (during the throttle sleep, an
                 // outage wait, or inside delete_with_cancel itself). The
                 // top-of-loop cancel check only catches cancels that land
@@ -538,22 +564,6 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                 }
             }
 
-            // Journal the deleted leaf under the REAL volume id so "when did I
-            // delete dog.jpg" is searchable for SMB / MTP too. Delete is never
-            // rollbackable (the op finalizes `permanent_delete`), so these rows
-            // exist purely for search — one per leaf, deliberately.
-            super::super::journal::record_volume_leaf(
-                state.scope(),
-                cmdr_operation_log::types::EntryType::File,
-                volume_id,
-                &entry.path,
-                None,
-                Some(entry.progress_bytes as i64),
-                None,
-                false,
-                cmdr_operation_log::types::ItemOutcome::Done,
-            );
-
             files_done += 1;
             // `progress_bytes` (not `size`) so the numerator stays in lockstep
             // with the dedup'd `total_bytes` denominator. See
@@ -565,7 +575,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
             return Err(failure);
         }
 
-        if last_progress_time.elapsed() >= state.progress_interval
+        if crate::rt::since(last_progress_time) >= state.progress_interval
             && let Some(entry) = batch.last()
         {
             let current_file = entry.path.file_name().map(|n| n.to_string_lossy().to_string());
@@ -591,7 +601,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                 bytes_done,
                 total_bytes,
             );
-            last_progress_time = Instant::now();
+            last_progress_time = crate::rt::now();
         }
     }
 
@@ -611,7 +621,10 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         }
 
         match delete_entry(&volume, state, &entry.path, entry.listed, None).await {
-            Ok(()) => countdown.entry_done(events, operation_id, &entry.path, true),
+            // A folder already gone is as removed as one we took.
+            Ok(Removed::Deleted | Removed::AlreadyGone) => {
+                countdown.entry_done(events, operation_id, &entry.path, true)
+            }
             Err(EntryStop::Cancelled) => {
                 events.emit_cancelled(WriteCancelledEvent {
                     operation_id: operation_id.to_string(),

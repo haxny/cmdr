@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[cfg(target_os = "macos")]
 use super::super::macos_copy::copy_symlink;
@@ -34,7 +34,7 @@ use crate::transfer_tree::TreeLeaf;
 use crate::types::{
     WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
-use crate::validation::{is_same_file, path_exists_or_is_symlink, validate_path_length};
+use crate::validation::{may_be_same_file, path_exists_or_is_symlink, validate_path_length};
 
 /// Operation-wide context for the per-file milestone emit. Bundled into one
 /// struct so the six emit sites in [`copy_single_item`] don't each restate
@@ -258,11 +258,11 @@ pub(in crate::transfer) fn copy_single_item(
     // asking again. The person answered for the folder, not for the one child
     // that happened to reach the clash first. Empty in the common case.
     skipped_subtrees: &mut HashSet<PathBuf>,
-    // Destinations already made durable by the copy strategy (chunked copy's
-    // inline `sync_data`) or for which a flush is moot (APFS clonefile /
-    // reflink). The end-of-op flush pass skips these so a long chunked batch
-    // isn't fsynced twice. See `durability::flush_created_destinations`.
-    already_synced: &mut HashSet<PathBuf>,
+    // Destinations whose sync `state.barriers` carries (chunked copy's
+    // `note_written`) or for which a flush is moot (APFS clonefile / reflink).
+    // The end-of-op flush pass skips these so a long chunked batch isn't
+    // synced twice. See `durability::flush_created_destinations`.
+    data_covered: &mut HashSet<PathBuf>,
     // `Some` when the caller renames what lands here AGAIN (a cross-FS move's
     // staging tree): each file's rename-blocking set (ACL, Locked) goes in here
     // under the path it landed at, for the caller to apply once it's in its
@@ -522,13 +522,13 @@ pub(in crate::transfer) fn copy_single_item(
             {
                 copy_symlink(&source_for_symlink, target)?;
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
             {
                 let link_target = fs::read_link(&source_for_symlink).map_err(|e| WriteOperationError::IoError {
                     path: source_for_symlink.display().to_string(),
                     message: format!("Failed to read symlink: {}", e).into(),
                 })?;
-                std::os::unix::fs::symlink(&link_target, target).map_err(|e| WriteOperationError::IoError {
+                crate::local_disk::symlink(&link_target, target).map_err(|e| WriteOperationError::IoError {
                     path: target.display().to_string(),
                     message: format!("Failed to create symlink: {}", e).into(),
                 })?;
@@ -624,7 +624,7 @@ pub(in crate::transfer) fn copy_single_item(
         }
 
         // Prevent copying a file over itself via symlinks (same inode + device)
-        if is_same_file(source, &actual_dest) {
+        if may_be_same_file(source, &actual_dest) {
             log::warn!(
                 "copy: skipping {}: source and destination resolve to the same file",
                 LogPrivate::file_path(source)
@@ -664,7 +664,7 @@ pub(in crate::transfer) fn copy_single_item(
         // Create progress callback for intra-file progress reporting on network filesystems
         let base_bytes_done = *bytes_done;
         let current_file_name = file_name.to_string_lossy().to_string();
-        let last_emit_time = std::cell::Cell::new(Instant::now());
+        let last_emit_time = std::cell::Cell::new(crate::rt::now());
 
         // Mid-file progress credits raw chunk bytes against the write-footprint
         // denominator: a copy writes every byte (including hardlink dupes), so
@@ -672,7 +672,7 @@ pub(in crate::transfer) fn copy_single_item(
         let progress_cb: ChunkedCopyProgressFn = &|chunk_bytes: u64, _total: u64| {
             // The row's live bytes: one atomic store, ❌ never the tree's lock.
             row.bytes().store(chunk_bytes, std::sync::atomic::Ordering::Relaxed);
-            if last_emit_time.get().elapsed() >= *progress_interval {
+            if crate::rt::since(last_emit_time.get()) >= *progress_interval {
                 let effective_bytes_done = base_bytes_done + chunk_bytes;
                 log::debug!(
                     "copy: emitting chunked progress op={} files={}/{} bytes={}/{}",
@@ -704,7 +704,7 @@ pub(in crate::transfer) fn copy_single_item(
                     effective_bytes_done,
                     bytes_total,
                 );
-                last_emit_time.set(Instant::now());
+                last_emit_time.set(crate::rt::now());
             }
         };
 
@@ -753,8 +753,8 @@ pub(in crate::transfer) fn copy_single_item(
         // pass skips it. Strategies that leave bytes in the page cache
         // (Linux `copy_file_range`, the std fallback) are NOT recorded, so the
         // pass `fdatasync`s them before we report complete.
-        if outcome.already_durable {
-            already_synced.insert(actual_dest.clone());
+        if outcome.data_covered {
+            data_covered.insert(actual_dest.clone());
         }
 
         // Final accounting credits the full write weight (the file's size).

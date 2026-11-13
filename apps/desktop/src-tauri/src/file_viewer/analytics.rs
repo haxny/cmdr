@@ -13,8 +13,8 @@
 //! opens that worked.
 
 use super::ViewerError;
+use super::ViewerOpenResult;
 use super::content_kind::ViewerContentKind;
-use super::session_store::ViewerOpenResult;
 
 /// The content class as a stable token. Mirrors the enum rather than reusing its
 /// serde form, so renaming a variant can't silently rewrite months of history.
@@ -67,6 +67,7 @@ pub(super) fn failure_token(error: &ViewerError) -> &'static str {
         ViewerError::DestinationIsReadOnly => "destination_read_only",
         ViewerError::Archive { .. } => "archive",
         ViewerError::ColdStorage => "cold_storage",
+        ViewerError::FileInUse => "file_in_use",
         ViewerError::LinkTargetUnreachable => "link_target_unreachable",
         ViewerError::LinkNeedsConsent => "link_needs_consent",
         // Only an "Open with" pull checks for room, so a viewer open never carries it.

@@ -76,13 +76,9 @@
   "@queryUi.empty.aiBadge": {
     "sourceHash": "11fb682"
   },
-  "queryUi.empty.tip": "Consejo: <newKey>⌘N</newKey> empieza de cero, <historyKey>⌘H</historyKey> muestra las búsquedas recientes.",
-  "@queryUi.empty.tip": {
-    "sourceHash": "6d00976"
-  },
-  "queryUi.empty.tipAi": "Consejo: <newKey>⌘N</newKey> empieza de cero, <historyKey>⌘H</historyKey> muestra las búsquedas recientes, <aiKey>⌘Enter</aiKey> ejecuta una búsqueda con IA.",
-  "@queryUi.empty.tipAi": {
-    "sourceHash": "e83a0d6"
+  "queryUi.empty.keysTip": "Consejo: <newChip></newChip> empieza de cero, <historyChip></historyChip> muestra las búsquedas recientes.",
+  "@queryUi.empty.keysTip": {
+    "sourceHash": "cbc047b"
   },
   "queryUi.ai.cloudOff.body": "La IA en la nube está desactivada. Permítela en Ajustes > IA para usar esto.",
   "@queryUi.ai.cloudOff.body": {
@@ -623,13 +619,15 @@
   "@queryUi.date.preset.lastWeek": {
     "sourceHash": "1e4419c"
   },
-  "queryUi.date.preset.thisMonth": "1 de {month} {time}",
+  "queryUi.date.preset.thisMonth": "{date} {time}",
   "@queryUi.date.preset.thisMonth": {
-    "sourceHash": "030ee23"
+    "sourceHash": "ed860a4",
+    "sameAsSourceJustification": "Placeholders only: {date} arrives already worded by the Spanish date format (1 may), and Spanish sets the time after it with a space."
   },
-  "queryUi.date.preset.lastMonth": "1 de {month} de {year}, {time}",
+  "queryUi.date.preset.lastMonth": "{date}, {time}",
   "@queryUi.date.preset.lastMonth": {
-    "sourceHash": "0838509"
+    "sourceHash": "1a88956",
+    "sameAsSourceJustification": "Placeholders only: {date} arrives already worded with its year (1 abr 2026), and a comma before the time reads naturally in Spanish."
   },
   "queryUi.date.preset.yearStart": "1 de enero de {year}, {time}",
   "@queryUi.date.preset.yearStart": {

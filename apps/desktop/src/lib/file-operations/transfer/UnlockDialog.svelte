@@ -1,6 +1,7 @@
 <script lang="ts">
     import { tick, untrack } from 'svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
+    import { mayBeToolRaised } from '#lib/ui/tool-raised.js'
     import TextInput from '#lib/ui/TextInput.svelte'
     import Button from '#lib/ui/Button.svelte'
     import Checkbox from '#lib/ui/Checkbox.svelte'
@@ -13,7 +14,7 @@
     interface Props {
         /** What's locked: picks the wording, and whether the Keychain box shows. */
         container: UnlockContainer
-        /** Display name: the archive file ("photos.zip") or the repo folder ("m3-restic"). */
+        /** Display name: the archive file ("photos.zip") or the repo folder ("test-restic"). */
         name: string
         /** True when a password was just rejected: re-prompt with distinct copy. */
         wrongAttempt: boolean
@@ -95,6 +96,9 @@
         })
     })
 
+    /** Read once, before this takes focus: chat text mustn't land here as a password. */
+    const toolRaised = mayBeToolRaised()
+
     function handleSubmit() {
         if (!canSubmit) return
         onSubmit({ password, remember: isRepo && remember })
@@ -115,6 +119,7 @@
     dialogId="archive-password"
     onclose={onCancel}
     containerStyle="width: 400px"
+    opensOnItsOwn={toolRaised}
 >
     {#snippet title()}{tString(titleKey)}{/snippet}
 

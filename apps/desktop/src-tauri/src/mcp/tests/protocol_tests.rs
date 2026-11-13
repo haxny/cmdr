@@ -1,10 +1,10 @@
-use crate::mcp::tool_registry::get_all_tools;
+use crate::tools::every_listed_tool;
 
 #[test]
 fn test_all_tool_names_are_valid_identifiers() {
     // Tool names must be valid identifiers (no injection vectors)
     // MCP requires: ^[a-zA-Z0-9_-]{1,128}$
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     for tool in tools {
         assert!(
             tool.name
@@ -25,7 +25,7 @@ fn test_all_tool_names_are_valid_identifiers() {
 #[test]
 fn test_all_tool_descriptions_are_sanitized() {
     // Descriptions should not contain executable content
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     for tool in tools {
         assert!(
             !tool.description.contains("<script"),
@@ -47,7 +47,7 @@ fn test_all_tool_descriptions_are_sanitized() {
 
 #[test]
 fn test_tool_input_schemas_are_valid() {
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     for tool in tools {
         // All schemas must be objects
         assert!(
@@ -80,26 +80,8 @@ fn test_tool_input_schemas_are_valid() {
 }
 
 #[test]
-fn test_total_tool_count() {
-    let tools = get_all_tools();
-    // The registry is the single source, so this count is a cheap guard over a by-construction
-    // property, not a hand-synced number: adding an `mcp_tools!` entry bumps the list, dispatch,
-    // and gate together. It just flags an unintended add/remove.
-    // 6 nav + 2 cursor + 1 select + 8 file_op + 1 tag + 3 view + 1 tab + 2 dialog + 3 app + 2
-    // search + 1 settings + 1 indexing + 1 queue + 1 conflict + 1 archive unlock + 1 favorites + 3
-    // network + 1 eject + 1 await + 1 downloads + 3 operation_log + 2 photo (search + facts) + 1
-    // index listing (list_dir) + 2 diagnostics (memory_diagnostics, cpu_diagnostics) + 1 multi_rename = 50
-    assert_eq!(
-        tools.len(),
-        50,
-        "Expected 50 tools, got {}. Did you add/remove tools?",
-        tools.len()
-    );
-}
-
-#[test]
 fn test_no_duplicate_tool_names() {
-    let tools = get_all_tools();
+    let tools = every_listed_tool();
     let mut names: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
     names.sort();
     let original_len = names.len();

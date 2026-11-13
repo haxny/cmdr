@@ -55,6 +55,11 @@
   "@fileExplorer.pane.locationEmpty": {
     "sourceHash": "4c4231e"
   },
+  "fileExplorer.pane.locationHiddenItems": "{location}. {emptyState}",
+  "@fileExplorer.pane.locationHiddenItems": {
+    "sourceHash": "c357dc8",
+    "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Niets geselecteerd} one {{countText} geselecteerd} other {{countText} geselecteerd}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -83,9 +88,9 @@
   "@fileExplorer.restrictedFolder.label": {
     "sourceHash": "bbcf72f"
   },
-  "fileExplorer.archivedFile.label": "Gearchiveerd",
+  "fileExplorer.archivedFile.label": "In koude opslag",
   "@fileExplorer.archivedFile.label": {
-    "sourceHash": "bdb8650"
+    "sourceHash": "78bf854"
   },
   "fileExplorer.archivedFile.tooltip": "Gearchiveerd in koude opslag. Herstel het bestand in de console van je opslagaanbieder voordat je het opent of kopieert.",
   "@fileExplorer.archivedFile.tooltip": {
@@ -140,9 +145,13 @@
   "@fileExplorer.pane.directConnectionUnreachableToast": {
     "sourceHash": "4a5ca66"
   },
-  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "Iets op deze Mac verhindert dat Cmdr direct verbinding maakt met {server}, dus deze gedeelde map blijft op de systeemverbinding. Probeer Cmdr onder {localNetwork} uit en weer aan te zetten, of controleer je firewallapp.",
+  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "{platform, select, macos {Iets op deze Mac verhindert dat Cmdr direct verbinding maakt met {server}, dus deze gedeelde map blijft op de systeemverbinding. Probeer Cmdr onder {localNetwork} uit en weer aan te zetten, of controleer je firewallapp.} windows {Iets op deze pc verhindert dat Cmdr direct verbinding maakt met {server}, dus deze gedeelde map blijft op de systeemverbinding. Controleer je firewallinstellingen.} other {Iets op deze computer verhindert dat Cmdr direct verbinding maakt met {server}, dus deze gedeelde map blijft op de systeemverbinding. Controleer je firewallinstellingen.}}",
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
-    "sourceHash": "74f758e"
+    "sourceHash": "48523c1"
+  },
+  "fileExplorer.pane.directConnectionBlockedAfterUpdateToast": "Cmdr is bijgewerkt, en macOS blokkeert daarna soms nog de directe verbinding van Cmdr met {server}. Zet Cmdr uit en weer aan bij {localNetwork} om dit op te lossen. Tot die tijd blijft deze gedeelde map op de tragere systeemverbinding.",
+  "@fileExplorer.pane.directConnectionBlockedAfterUpdateToast": {
+    "sourceHash": "c0dba06"
   },
   "fileExplorer.pane.openLocalNetworkSettings": "Open instellingen voor {localNetwork}",
   "@fileExplorer.pane.openLocalNetworkSettings": {
@@ -176,9 +185,9 @@
   "@fileExplorer.pane.directConnectionNotNetworkShareToast": {
     "sourceHash": "f634743"
   },
-  "fileExplorer.pane.trashUnconfirmedToast": "We konden niet bevestigen dat het bestand naar de prullenmand is verplaatst. Het volume is misschien traag, maar het bestand is mogelijk wel verplaatst. Controleer je prullenmand voor de zekerheid.",
+  "fileExplorer.pane.trashUnconfirmedToast": "{platform, select, windows {We konden niet bevestigen dat het bestand naar de prullenbak is verplaatst. Het volume is misschien traag, maar het bestand is mogelijk wel verplaatst. Controleer de prullenbak voor de zekerheid.} other {We konden niet bevestigen dat het bestand naar de prullenmand is verplaatst. Het volume is misschien traag, maar het bestand is mogelijk wel verplaatst. Controleer je prullenmand voor de zekerheid.}}",
   "@fileExplorer.pane.trashUnconfirmedToast": {
-    "sourceHash": "6764112"
+    "sourceHash": "46967f6"
   },
   "fileExplorer.pane.refreshStillRunningToast": "We lezen deze map nog. De lijst wordt bijgewerkt zodra hij binnen is.",
   "@fileExplorer.pane.refreshStillRunningToast": {
@@ -212,9 +221,17 @@
   "@fileExplorer.pane.ejectFailedToast": {
     "sourceHash": "f4072a7"
   },
+  "fileExplorer.pane.detachShareFailedToast": "{platform, select, macos {{volumeName} uitwerpen lukte niet: {message}} windows {Verbinding met {volumeName} verbreken lukte niet: {message}} other {{volumeName} ontkoppelen lukte niet: {message}}}",
+  "@fileExplorer.pane.detachShareFailedToast": {
+    "sourceHash": "2e00aff"
+  },
   "fileExplorer.errorPane.tryAgain": "Probeer opnieuw",
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
+  },
+  "fileExplorer.errorPane.openSmbEncryptionSetting": "Open instellingen voor SMB",
+  "@fileExplorer.errorPane.openSmbEncryptionSetting": {
+    "sourceHash": "f428144"
   },
   "fileExplorer.errorPane.openSystemSettings": "Open {systemSettings}",
   "@fileExplorer.errorPane.openSystemSettings": {
@@ -225,9 +242,9 @@
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
   },
-  "fileExplorer.errorPane.goHome": "Ga naar thuismap",
+  "fileExplorer.errorPane.goHome": "{platform, select, windows {Ga naar gebruikersmap} other {Ga naar thuismap}}",
   "@fileExplorer.errorPane.goHome": {
-    "sourceHash": "74b2a8b"
+    "sourceHash": "0ae4c72"
   },
   "fileExplorer.errorPane.technicalDetails": "Technische details",
   "@fileExplorer.errorPane.technicalDetails": {
@@ -305,6 +322,18 @@
   "@fileExplorer.openingToast.withApp": {
     "sourceHash": "68aaf91"
   },
+  "fileExplorer.open.notOnThisMac": "{platform, select, macos {Cmdr kan dit bestand nog niet in een andere app openen, omdat het geen gewoon bestand op je Mac is. Druk op {viewKey} om het te tonen.} windows {Cmdr kan dit bestand nog niet in een andere app openen, omdat het geen gewoon bestand op je pc is. Druk op {viewKey} om het te tonen.} other {Cmdr kan dit bestand nog niet in een andere app openen, omdat het geen gewoon bestand op je computer is. Druk op {viewKey} om het te tonen.}}",
+  "@fileExplorer.open.notOnThisMac": {
+    "sourceHash": "f927dac"
+  },
+  "fileExplorer.open.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr kan dit bestand nog niet in een andere app openen, omdat het geen gewoon bestand op je Mac is. Toon het in plaats daarvan met de opdracht ‘Toon’.} windows {Cmdr kan dit bestand nog niet in een andere app openen, omdat het geen gewoon bestand op je pc is. Toon het in plaats daarvan met de opdracht ‘Toon’.} other {Cmdr kan dit bestand nog niet in een andere app openen, omdat het geen gewoon bestand op je computer is. Toon het in plaats daarvan met de opdracht ‘Toon’.}}",
+  "@fileExplorer.open.notOnThisMacWithoutKey": {
+    "sourceHash": "b281a7e"
+  },
+  "fileExplorer.open.didNotOpen": "{platform, select, macos {{fileName} ging niet open. macOS kon het bestand niet vinden, of geen enkele app opent het.} windows {{fileName} ging niet open. Windows kon het bestand niet vinden, of er is geen app ingesteld om het te openen.} other {{fileName} ging niet open. Het bestand is misschien weg, of geen enkele app opent het.}}",
+  "@fileExplorer.open.didNotOpen": {
+    "sourceHash": "5df1868"
+  },
   "fileExplorer.openingToast.noApp": "{fileName} openen…",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -314,9 +343,9 @@
     "sourceHash": "e0926fd",
     "sameAsSourceJustification": "Loanword: the generic name for this class of app is \"Terminal\" here too, and Apple keeps the app name English in its localized Finder (\"Open in Terminal\", key N67); same as settings.navigationAndFileOps.card.terminal."
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "De functietoetsbalk is nu verborgen. Zet hem op elk moment weer aan in <settingsLink>Instellingen</settingsLink>.",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {De functietoetsbalk is nu verborgen. Zet hem op elk moment weer aan in <settingsLink>Instellingen</settingsLink>.} other {De functietoetsbalk is nu verborgen. Zet hem op elk moment weer aan in <settingsLink>Instellingen</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
-    "sourceHash": "f961d3b"
+    "sourceHash": "cb00b6d"
   },
   "fileExplorer.typeToJump.prefix": "Ga naar: ",
   "@fileExplorer.typeToJump.prefix": {
@@ -355,13 +384,13 @@
   "@fileExplorer.network.signIn": {
     "sourceHash": "bfd402b"
   },
-  "fileExplorer.network.osMountFallback.message": "Direct verbinden met <shareName>{share}</shareName> lukte niet. Je bent verbonden, maar alleen via de systeemeigen SMB-netwerkverbinding van macOS, die voor de meeste verbindingen 4x zo langzaam is als de directe verbinding van Cmdr (soms 100x). Klik op de knop hieronder om het opnieuw te proberen.",
+  "fileExplorer.network.osMountFallback.message": "{platform, select, macos {Direct verbinden met <shareName>{share}</shareName> lukte niet. Je bent verbonden, maar alleen via de systeemeigen SMB-netwerkverbinding van macOS, die voor de meeste verbindingen 4x zo langzaam is als de directe verbinding van Cmdr (soms 100x). Klik op de knop hieronder om het opnieuw te proberen.} windows {Direct verbinden met <shareName>{share}</shareName> lukte niet. Je bent verbonden, maar alleen via de eigen SMB-verbinding van Windows, die vaak langzamer is dan de directe verbinding van Cmdr. Selecteer de knop hieronder om het opnieuw te proberen.} other {Direct verbinden met <shareName>{share}</shareName> lukte niet. Je bent verbonden, maar alleen via de SMB-verbinding van je systeem (GVFS), die vaak een stuk langzamer is dan de directe verbinding van Cmdr. Klik op de knop hieronder om het opnieuw te proberen.}}",
   "@fileExplorer.network.osMountFallback.message": {
-    "sourceHash": "cb53372"
+    "sourceHash": "1279133"
   },
-  "fileExplorer.network.osMountFallback.shareNotOnServer": "Direct verbinden met <shareName>{share}</shareName> lukte niet, want de server zegt dat hij geen gedeelde map met die naam heeft. Je bent nog steeds verbonden, maar via de systeemeigen SMB-netwerkverbinding van macOS, die een stuk langzamer is. Dit lost zichzelf niet op: de gedeelde map is misschien van naam veranderd of verwijderd op de server, dus daar kun je het beste even kijken.",
+  "fileExplorer.network.osMountFallback.shareNotOnServer": "{platform, select, macos {Direct verbinden met <shareName>{share}</shareName> lukte niet, want de server zegt dat hij geen gedeelde map met die naam heeft. Je bent nog steeds verbonden, maar via de systeemeigen SMB-netwerkverbinding van macOS, die een stuk langzamer is. Dit lost zichzelf niet op: de gedeelde map is misschien van naam veranderd of verwijderd op de server, dus daar kun je het beste even kijken.} windows {Direct verbinden met <shareName>{share}</shareName> lukte niet, want de server zegt dat hij geen gedeelde map met die naam heeft. Je bent nog steeds verbonden, maar via de eigen SMB-verbinding van Windows, die een stuk langzamer is. Dit lost zichzelf niet op: de gedeelde map is misschien van naam veranderd of verwijderd op de server, dus daar kun je het beste even kijken.} other {Direct verbinden met <shareName>{share}</shareName> lukte niet, want de server zegt dat hij geen gedeelde map met die naam heeft. Je bent nog steeds verbonden, maar via de SMB-verbinding van je systeem, die een stuk langzamer is. Dit lost zichzelf niet op: de gedeelde map is misschien van naam veranderd of verwijderd op de server, dus daar kun je het beste even kijken.}}",
   "@fileExplorer.network.osMountFallback.shareNotOnServer": {
-    "sourceHash": "3ae984e"
+    "sourceHash": "aef7f41"
   },
   "fileExplorer.network.osMountFallback.retry": "Probeer direct te verbinden",
   "@fileExplorer.network.osMountFallback.retry": {
@@ -379,9 +408,9 @@
   "@fileExplorer.network.browser.refresh": {
     "sourceHash": "0e91610"
   },
-  "fileExplorer.network.browser.refreshHint": "Druk op <key></key> of klik hier om te verversen",
+  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Druk op <key></key> of selecteer hier om te verversen} other {Druk op <key></key> of klik hier om te verversen}}",
   "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "7f65c7d"
+    "sourceHash": "3e17581"
   },
   "fileExplorer.network.browser.status.resolving": "Omzetten…",
   "@fileExplorer.network.browser.status.resolving": {
@@ -463,9 +492,9 @@
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
   },
-  "fileExplorer.network.browser.removeHostConfirm": "{hostName} vergeten? Cmdr haalt de server en de gedeelde mappen die daaronder zijn opgeslagen uit de lijst. Cmdr koppelt niets los.",
+  "fileExplorer.network.browser.removeHostConfirm": "{platform, select, windows {{hostName} vergeten? Cmdr haalt de server en de gedeelde mappen die daaronder zijn opgeslagen uit de lijst. Er wordt geen verbinding verbroken.} other {{hostName} vergeten? Cmdr haalt de server en de gedeelde mappen die daaronder zijn opgeslagen uit de lijst. Cmdr koppelt niets los.}}",
   "@fileExplorer.network.browser.removeHostConfirm": {
-    "sourceHash": "25262e0"
+    "sourceHash": "274c4b9"
   },
   "fileExplorer.network.browser.hostRemoved": "{hostName} vergeten",
   "@fileExplorer.network.browser.hostRemoved": {
@@ -495,9 +524,9 @@
   "@fileExplorer.network.browser.disconnectFailed": {
     "sourceHash": "e394098"
   },
-  "fileExplorer.network.share.credentialsStoredLocally": "Inloggegevens lokaal opgeslagen (geen systeemsleutelhanger gevonden)",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Inloggegevens lokaal opgeslagen (Referentiebeheer niet beschikbaar)} other {Inloggegevens lokaal opgeslagen (geen systeemsleutelhanger gevonden)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
-    "sourceHash": "18dd24e"
+    "sourceHash": "e14f91d"
   },
   "fileExplorer.network.share.notFound": "Gedeelde map ‘{shareName}’ niet gevonden op {hostName}",
   "@fileExplorer.network.share.notFound": {
@@ -531,9 +560,9 @@
   "@fileExplorer.network.share.backArrow": {
     "sourceHash": "76900f1"
   },
-  "fileExplorer.network.share.forgetPasswordTooltip": "Verwijder opgeslagen wachtwoord uit Sleutelhanger",
+  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Verwijder opgeslagen wachtwoord uit Sleutelhanger} windows {Verwijder opgeslagen wachtwoord uit Referentiebeheer} other {Verwijder opgeslagen wachtwoord uit je sleutelhanger}}",
   "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "f067186"
+    "sourceHash": "4ae6a02"
   },
   "fileExplorer.network.share.useGuest": "Blader als gast",
   "@fileExplorer.network.share.useGuest": {
@@ -571,9 +600,9 @@
   "@fileExplorer.network.reconnect.willTryMore": {
     "sourceHash": "a7d887a"
   },
-  "fileExplorer.networkMount.mountingSlow": "Nog steeds wachten tot macOS verbinding maakt. Je kunt op elk moment annuleren.",
+  "fileExplorer.networkMount.mountingSlow": "{platform, select, macos {Nog steeds wachten tot macOS verbinding maakt. Je kunt op elk moment annuleren.} windows {Nog steeds wachten tot Windows verbinding maakt. Je kunt op elk moment annuleren.} other {Nog steeds bezig met verbinden met de gedeelde map. Je kunt op elk moment annuleren.}}",
   "@fileExplorer.networkMount.mountingSlow": {
-    "sourceHash": "e8e9040"
+    "sourceHash": "8267138"
   },
   "fileExplorer.networkMount.mountFailedTitle": "Gedeelde map aankoppelen lukte niet",
   "@fileExplorer.networkMount.mountFailedTitle": {
@@ -619,9 +648,9 @@
   "@fileExplorer.unreachable.disconnect": {
     "sourceHash": "acfc5be"
   },
-  "fileExplorer.unreachable.openHome": "Open thuismap",
+  "fileExplorer.unreachable.openHome": "{platform, select, windows {Open gebruikersmap} other {Open thuismap}}",
   "@fileExplorer.unreachable.openHome": {
-    "sourceHash": "a178b4d"
+    "sourceHash": "c5f1d02"
   },
   "fileExplorer.listingStalled.title": "Nog steeds wachten op deze map",
   "@fileExplorer.listingStalled.title": {
@@ -691,29 +720,57 @@
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
   },
+  "fileExplorer.clipboard.copyFromDeviceWithoutKey": "Bestanden van dit apparaat kunnen niet op het klembord. Kopieer ze in plaats daarvan met de opdracht ‘Kopieer’.",
+  "@fileExplorer.clipboard.copyFromDeviceWithoutKey": {
+    "sourceHash": "ec9f6a4"
+  },
   "fileExplorer.clipboard.moveFromDevice": "Bestanden van dit apparaat kunnen niet op het klembord. Gebruik {moveKey} om ze te verplaatsen.",
   "@fileExplorer.clipboard.moveFromDevice": {
     "sourceHash": "e7da049"
+  },
+  "fileExplorer.clipboard.moveFromDeviceWithoutKey": "Bestanden van dit apparaat kunnen niet op het klembord. Verplaats ze in plaats daarvan met de opdracht ‘Verplaats’.",
+  "@fileExplorer.clipboard.moveFromDeviceWithoutKey": {
+    "sourceHash": "3e1a8d6"
   },
   "fileExplorer.clipboard.copyFromServer": "Bestanden van deze server kunnen niet op het klembord. Gebruik {copyKey} om ze te kopiëren.",
   "@fileExplorer.clipboard.copyFromServer": {
     "sourceHash": "12cb39f"
   },
+  "fileExplorer.clipboard.copyFromServerWithoutKey": "Bestanden van deze server kunnen niet op het klembord. Kopieer ze in plaats daarvan met de opdracht ‘Kopieer’.",
+  "@fileExplorer.clipboard.copyFromServerWithoutKey": {
+    "sourceHash": "a0b8b71"
+  },
   "fileExplorer.clipboard.moveFromServer": "Bestanden van deze server kunnen niet op het klembord. Gebruik {moveKey} om ze te verplaatsen.",
   "@fileExplorer.clipboard.moveFromServer": {
     "sourceHash": "4ae83d7"
+  },
+  "fileExplorer.clipboard.moveFromServerWithoutKey": "Bestanden van deze server kunnen niet op het klembord. Verplaats ze in plaats daarvan met de opdracht ‘Verplaats’.",
+  "@fileExplorer.clipboard.moveFromServerWithoutKey": {
+    "sourceHash": "958bc4b"
   },
   "fileExplorer.clipboard.copyFromUnknown": "Deze bestanden kunnen niet op het klembord. Gebruik {copyKey} om ze te kopiëren.",
   "@fileExplorer.clipboard.copyFromUnknown": {
     "sourceHash": "7aaabdb"
   },
+  "fileExplorer.clipboard.copyFromUnknownWithoutKey": "Deze bestanden kunnen niet op het klembord. Kopieer ze in plaats daarvan met de opdracht ‘Kopieer’.",
+  "@fileExplorer.clipboard.copyFromUnknownWithoutKey": {
+    "sourceHash": "eef58a6"
+  },
   "fileExplorer.clipboard.moveFromUnknown": "Deze bestanden kunnen niet op het klembord. Gebruik {moveKey} om ze te verplaatsen.",
   "@fileExplorer.clipboard.moveFromUnknown": {
     "sourceHash": "7fed360"
   },
-  "fileExplorer.edit.notOnThisMac": "Cmdr kan dit bestand nog niet in een editor bewerken, omdat het geen gewoon bestand op je Mac is. Druk op F3 om het te tonen.",
-  "@fileExplorer.edit.notOnThisMac": {
-    "sourceHash": "710100c"
+  "fileExplorer.clipboard.moveFromUnknownWithoutKey": "Deze bestanden kunnen niet op het klembord. Verplaats ze in plaats daarvan met de opdracht ‘Verplaats’.",
+  "@fileExplorer.clipboard.moveFromUnknownWithoutKey": {
+    "sourceHash": "9148b09"
+  },
+  "fileExplorer.edit.notOnThisMacWithKey": "{platform, select, macos {Cmdr kan dit bestand nog niet in een editor bewerken, omdat het geen gewoon bestand op je Mac is. Druk op {viewKey} om het te tonen.} windows {Cmdr kan dit bestand nog niet in een editor bewerken, omdat het geen gewoon bestand op je pc is. Druk op {viewKey} om het te tonen.} other {Cmdr kan dit bestand nog niet in een editor bewerken, omdat het geen gewoon bestand op je computer is. Druk op {viewKey} om het te tonen.}}",
+  "@fileExplorer.edit.notOnThisMacWithKey": {
+    "sourceHash": "6bc5d46"
+  },
+  "fileExplorer.edit.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr kan dit bestand nog niet in een editor bewerken, omdat het geen gewoon bestand op je Mac is. Toon het in plaats daarvan met de opdracht ‘Toon’.} windows {Cmdr kan dit bestand nog niet in een editor bewerken, omdat het geen gewoon bestand op je pc is. Toon het in plaats daarvan met de opdracht ‘Toon’.} other {Cmdr kan dit bestand nog niet in een editor bewerken, omdat het geen gewoon bestand op je computer is. Toon het in plaats daarvan met de opdracht ‘Toon’.}}",
+  "@fileExplorer.edit.notOnThisMacWithoutKey": {
+    "sourceHash": "4572115"
   },
   "fileExplorer.edit.hint": "Geopend in {app}. Wil je de volgende keer een andere editor? Kies er een in Instellingen.",
   "@fileExplorer.edit.hint": {
@@ -751,13 +808,25 @@
   "@fileExplorer.clipboard.copyToDevice": {
     "sourceHash": "f56d0c4"
   },
+  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Kopieer bestanden naar dit apparaat met de opdracht ‘Kopieer’.",
+  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
+    "sourceHash": "06a1d58"
+  },
   "fileExplorer.clipboard.copyToServer": "Gebruik {copyKey} om bestanden naar deze server te kopiëren.",
   "@fileExplorer.clipboard.copyToServer": {
     "sourceHash": "f6002a0"
   },
-  "fileExplorer.clipboard.empty": "Geen bestanden op het klembord. Kopieer eerst bestanden met ⌘C.",
-  "@fileExplorer.clipboard.empty": {
-    "sourceHash": "0cbe304"
+  "fileExplorer.clipboard.copyToServerWithoutKey": "Kopieer bestanden naar deze server met de opdracht ‘Kopieer’.",
+  "@fileExplorer.clipboard.copyToServerWithoutKey": {
+    "sourceHash": "1229e3a"
+  },
+  "fileExplorer.clipboard.noFilesWithKey": "Geen bestanden op het klembord. Kopieer eerst bestanden met {combo}.",
+  "@fileExplorer.clipboard.noFilesWithKey": {
+    "sourceHash": "1eb6ea9"
+  },
+  "fileExplorer.clipboard.noFiles": "Geen bestanden op het klembord. Kopieer eerst bestanden.",
+  "@fileExplorer.clipboard.noFiles": {
+    "sourceHash": "295341a"
   },
   "fileExplorer.clipboard.stillPasting": "Er wordt nog een bestand aangemaakt met de klembordinhoud. Het volume reageert traag.",
   "@fileExplorer.clipboard.stillPasting": {
@@ -859,9 +928,13 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
-  "fileExplorer.restic.useTransferToCopyOut": "Om bestanden uit een back-up te kopiëren, gebruik je F5.",
-  "@fileExplorer.restic.useTransferToCopyOut": {
-    "sourceHash": "b3674bd"
+  "fileExplorer.restic.copyOutWithKey": "Om bestanden uit een back-up te kopiëren, gebruik je {copyKey}.",
+  "@fileExplorer.restic.copyOutWithKey": {
+    "sourceHash": "d49d631"
+  },
+  "fileExplorer.restic.copyOutWithoutKey": "Om bestanden uit een back-up te kopiëren, gebruik je de opdracht ‘Kopieer’.",
+  "@fileExplorer.restic.copyOutWithoutKey": {
+    "sourceHash": "7cfa21e"
   },
   "fileExplorer.restic.snapshot.host": "Back-up van {host}",
   "@fileExplorer.restic.snapshot.host": {
@@ -880,9 +953,9 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "Cmdr heeft {name} voorlopig vergrendeld, maar het opgeslagen wachtwoord staat nog in Sleutelhanger. Wil je het voorgoed kwijt, verwijder het dan in Sleutelhangertoegang.",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr heeft {name} voorlopig vergrendeld, maar het opgeslagen wachtwoord staat nog in Sleutelhanger. Wil je het voorgoed kwijt, verwijder het dan in Sleutelhangertoegang.} windows {Cmdr heeft {name} voorlopig vergrendeld, maar het opgeslagen wachtwoord staat nog in Referentiebeheer. Wil je het voorgoed kwijt, verwijder het dan in Referentiebeheer.} other {Cmdr heeft {name} voorlopig vergrendeld, maar het opgeslagen wachtwoord staat nog in je sleutelhanger. Wil je het voorgoed kwijt, verwijder het dan in je sleutelhangerapp.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
-    "sourceHash": "56adfb0"
+    "sourceHash": "20277f3"
   },
   "fileExplorer.restic.forgetPassword.unreachable": "Cmdr kon {name} zojuist niet bereiken, dus het wachtwoord blijft opgeslagen. Probeer het zo meteen opnieuw.",
   "@fileExplorer.restic.forgetPassword.unreachable": {
@@ -892,9 +965,17 @@
   "@fileExplorer.restic.forgetPassword.noBackup": {
     "sourceHash": "50d7aff"
   },
-  "fileExplorer.archive.useTransferToCopyOut": "Om bestanden uit een archief te halen, gebruik je F5 om te kopiëren of F6 om te verplaatsen.",
-  "@fileExplorer.archive.useTransferToCopyOut": {
-    "sourceHash": "3edbc36"
+  "fileExplorer.archive.copyOutWithKeys": "Om bestanden uit een archief te halen, gebruik je {copyKey} om te kopiëren of {moveKey} om te verplaatsen.",
+  "@fileExplorer.archive.copyOutWithKeys": {
+    "sourceHash": "f68d0ba"
+  },
+  "fileExplorer.archive.copyOutWithCopyKey": "Om bestanden uit een archief te kopiëren, gebruik je {copyKey}.",
+  "@fileExplorer.archive.copyOutWithCopyKey": {
+    "sourceHash": "adf47d1"
+  },
+  "fileExplorer.archive.copyOutWithoutKey": "Om bestanden uit een archief te halen, gebruik je de opdracht ‘Kopieer’ of ‘Verplaats’.",
+  "@fileExplorer.archive.copyOutWithoutKey": {
+    "sourceHash": "ea37784"
   },
   "fileExplorer.git.portalIntro.title": "Cmdr heeft wat git-magie voor je!",
   "@fileExplorer.git.portalIntro.title": {
@@ -956,9 +1037,17 @@
   "@fileExplorer.git.status.conflicted": {
     "sourceHash": "916a464"
   },
-  "fileExplorer.git.useTransferToCopyOut": "Om bestanden uit een git-momentopname te halen, gebruik je F5 om te kopiëren of F6 om te verplaatsen.",
-  "@fileExplorer.git.useTransferToCopyOut": {
-    "sourceHash": "a0d65fe"
+  "fileExplorer.git.copyOutWithKeys": "Om bestanden uit een git-momentopname te halen, gebruik je {copyKey} om te kopiëren of {moveKey} om te verplaatsen.",
+  "@fileExplorer.git.copyOutWithKeys": {
+    "sourceHash": "12e26a2"
+  },
+  "fileExplorer.git.copyOutWithCopyKey": "Om bestanden uit een git-momentopname te kopiëren, gebruik je {copyKey}.",
+  "@fileExplorer.git.copyOutWithCopyKey": {
+    "sourceHash": "8a75857"
+  },
+  "fileExplorer.git.copyOutWithoutKey": "Om bestanden uit een git-momentopname te halen, gebruik je de opdracht ‘Kopieer’ of ‘Verplaats’.",
+  "@fileExplorer.git.copyOutWithoutKey": {
+    "sourceHash": "a8ebbf0"
   },
   "fileExplorer.openWith.copyRefused.tooLarge": "{fileName} is groter dan {limit}, dus Cmdr kan het bestand niet vanuit het archief in {appName} openen.",
   "@fileExplorer.openWith.copyRefused.tooLarge": {
@@ -972,9 +1061,9 @@
   "@fileExplorer.openWith.copyRefused.tooLargeInBackup": {
     "sourceHash": "071fe99"
   },
-  "fileExplorer.openWith.copyRefused.notEnoughSpace": "De schijf van je Mac heeft niet genoeg ruimte voor een kopie van {fileName} ({size}), dus Cmdr kan het bestand niet in {appName} openen. Maak wat ruimte vrij en probeer het dan opnieuw.",
+  "fileExplorer.openWith.copyRefused.notEnoughSpace": "{platform, select, macos {De schijf van je Mac heeft niet genoeg ruimte voor een kopie van {fileName} ({size}), dus Cmdr kan het bestand niet in {appName} openen. Maak wat ruimte vrij en probeer het dan opnieuw.} windows {Je pc heeft niet genoeg ruimte voor een kopie van {fileName} ({size}), dus Cmdr kan het bestand niet in {appName} openen. Maak wat ruimte vrij en probeer het dan opnieuw.} other {De schijf van je computer heeft niet genoeg ruimte voor een kopie van {fileName} ({size}), dus Cmdr kan het bestand niet in {appName} openen. Maak wat ruimte vrij en probeer het dan opnieuw.}}",
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
-    "sourceHash": "5cd8e49"
+    "sourceHash": "67ac459"
   },
   "fileExplorer.openWith.copyRefused.needsPassword": "{fileName} staat in een met een wachtwoord beveiligd archief. Kopieer het bestand eerst naar een map (Cmdr zal dan om het wachtwoord vragen) en open het daarna in {appName}.",
   "@fileExplorer.openWith.copyRefused.needsPassword": {
@@ -983,6 +1072,14 @@
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Kon {fileName} niet uit het archief halen om in {appName} te openen. Het archief is mogelijk beschadigd, of het gebruikt een structuur die Cmdr niet kan lezen.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
+  },
+  "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je Mac is. Druk op {viewKey} om het in Cmdr te tonen.} windows {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je pc is. Druk op {viewKey} om het in Cmdr te tonen.} other {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je computer is. Druk op {viewKey} om het in Cmdr te tonen.}}",
+  "@fileExplorer.openWith.notOnThisMac": {
+    "sourceHash": "94bd635"
+  },
+  "fileExplorer.openWith.notOnThisMacWithoutKey": "{platform, select, macos {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je Mac is. Toon het in plaats daarvan in Cmdr met de opdracht ‘Toon’.} windows {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je pc is. Toon het in plaats daarvan in Cmdr met de opdracht ‘Toon’.} other {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je computer is. Toon het in plaats daarvan in Cmdr met de opdracht ‘Toon’.}}",
+  "@fileExplorer.openWith.notOnThisMacWithoutKey": {
+    "sourceHash": "9d98d51"
   },
   "fileExplorer.openWith.copyRefused.unreadable": "Kon {fileName} niet lezen om in {appName} te openen. Controleer of de schijf nog is aangesloten en probeer het dan opnieuw.",
   "@fileExplorer.openWith.copyRefused.unreadable": {
@@ -1078,6 +1175,18 @@
   "fileExplorer.list.empty": "Lege map",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.hiddenItems": "{count, plural, one {Er staat één verborgen onderdeel in deze map.} other {Er staan {countText} verborgen onderdelen in deze map.}}",
+  "@fileExplorer.list.hiddenItems": {
+    "sourceHash": "78a4459"
+  },
+  "fileExplorer.list.hiddenItemsHowToShortcut": "Om verborgen onderdelen te zien, druk je op <key></key> of kies je ‘{menu} > {item}’.",
+  "@fileExplorer.list.hiddenItemsHowToShortcut": {
+    "sourceHash": "be0e475"
+  },
+  "fileExplorer.list.hiddenItemsHowToMenu": "Om verborgen onderdelen te zien, kies je ‘{menu} > {item}’.",
+  "@fileExplorer.list.hiddenItemsHowToMenu": {
+    "sourceHash": "34d817b"
   },
   "fileExplorer.list.fileListAriaLabel": "Bestandenlijst",
   "@fileExplorer.list.fileListAriaLabel": {
@@ -1191,6 +1300,14 @@
   "fileExplorer.dirSize.staleLine": "Deze groottes komen uit een eerdere scan en zijn mogelijk verouderd.",
   "@fileExplorer.dirSize.staleLine": {
     "sourceHash": "4d6d21c"
+  },
+  "fileExplorer.dirSize.pausedForSpaceThisDrive": "Deze grootte is mogelijk verouderd: het indexeren is gepauzeerd, omdat deze schijf bijna vol is.",
+  "@fileExplorer.dirSize.pausedForSpaceThisDrive": {
+    "sourceHash": "c655c6f"
+  },
+  "fileExplorer.dirSize.pausedForSpaceOtherDrive": "{platform, select, macos {Deze grootte is mogelijk verouderd: het indexeren is gepauzeerd, omdat je opstartschijf, waarop Cmdr zijn index bewaart, bijna vol is.} windows {Deze grootte is mogelijk verouderd: het indexeren is gepauzeerd, omdat je systeemstation, waarop Cmdr zijn index bewaart, bijna vol is.} other {Deze grootte is mogelijk verouderd: het indexeren is gepauzeerd, omdat je systeemschijf, waarop Cmdr zijn index bewaart, bijna vol is.}}",
+  "@fileExplorer.dirSize.pausedForSpaceOtherDrive": {
+    "sourceHash": "0063d50"
   },
   "fileExplorer.git.size.branches": "{count, plural, one {{countText} branch} other {{countText} branches}}",
   "@fileExplorer.git.size.branches": {
@@ -1425,10 +1542,6 @@
   "@fileExplorer.imageIndex.drive.done": {
     "sourceHash": "0f4f795"
   },
-  "fileExplorer.selectionInfo.nothingHere": "Hier staat niets.",
-  "@fileExplorer.selectionInfo.nothingHere": {
-    "sourceHash": "140a431"
-  },
   "fileExplorer.selectionInfo.dir": "MAP",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -1541,17 +1654,17 @@
   "@fileExplorer.renameConflict.modified": {
     "sourceHash": "e8ce5dc"
   },
-  "fileExplorer.renameConflict.overwriteTrash": "Overschrijf en verplaats oud bestand naar prullenmand",
+  "fileExplorer.renameConflict.overwriteTrash": "{platform, select, windows {Overschrijf en verwijder oud bestand} other {Overschrijf en verplaats oud bestand naar prullenmand}}",
   "@fileExplorer.renameConflict.overwriteTrash": {
-    "sourceHash": "e0192f6"
+    "sourceHash": "4461739"
   },
-  "fileExplorer.renameConflict.overwriteTrashFolder": "Overschrijf en verplaats oude map naar prullenmand",
+  "fileExplorer.renameConflict.overwriteTrashFolder": "{platform, select, windows {Overschrijf en verwijder oude map} other {Overschrijf en verplaats oude map naar prullenmand}}",
   "@fileExplorer.renameConflict.overwriteTrashFolder": {
-    "sourceHash": "7f94bfa"
+    "sourceHash": "c3945c1"
   },
-  "fileExplorer.renameConflict.overwriteDelete": "Overschrijf en verwijder oud bestand",
+  "fileExplorer.renameConflict.overwriteDelete": "{platform, select, windows {Overschrijf en verwijder oud bestand definitief} other {Overschrijf en verwijder oud bestand}}",
   "@fileExplorer.renameConflict.overwriteDelete": {
-    "sourceHash": "02093d5"
+    "sourceHash": "4cf34c9"
   },
   "fileExplorer.renameConflict.cancel": "Annuleer",
   "@fileExplorer.renameConflict.cancel": {
@@ -1569,13 +1682,13 @@
   "@fileExplorer.extensionChange.description": {
     "sourceHash": "ef7ac59"
   },
-  "fileExplorer.extensionChange.descriptionRemove": "{kind, select, folder {Weet je zeker dat je de extensie ‘.{oldExt}’ wilt verwijderen? macOS toont dit onderdeel dan als een gewone map in plaats van als één onderdeel.} other {Weet je zeker dat je de extensie ‘.{oldExt}’ wilt verwijderen? Zonder extensie weet je Mac misschien niet met welke app het bestand moet openen.}}",
+  "fileExplorer.extensionChange.descriptionRemove": "{platform, select, macos {{kind, select, folder {Weet je zeker dat je de extensie ‘.{oldExt}’ wilt verwijderen? macOS toont dit onderdeel dan als een gewone map in plaats van als één onderdeel.} other {Weet je zeker dat je de extensie ‘.{oldExt}’ wilt verwijderen? Zonder extensie weet je Mac misschien niet met welke app het bestand moet openen.}}} windows {{kind, select, folder {Weet je zeker dat je de extensie ‘.{oldExt}’ wilt verwijderen?} other {Weet je zeker dat je de extensie ‘.{oldExt}’ wilt verwijderen? Zonder extensie weet Windows misschien niet met welke app het bestand moet openen.}}} other {{kind, select, folder {Weet je zeker dat je de extensie ‘.{oldExt}’ wilt verwijderen?} other {Weet je zeker dat je de extensie ‘.{oldExt}’ wilt verwijderen? Zonder extensie weet je computer misschien niet met welke app het bestand moet openen.}}}}",
   "@fileExplorer.extensionChange.descriptionRemove": {
-    "sourceHash": "8c87a3d"
+    "sourceHash": "e33975c"
   },
-  "fileExplorer.extensionChange.descriptionAdd": "{kind, select, folder {Weet je zeker dat je de extensie ‘.{newExt}’ wilt toevoegen? macOS toont deze map dan mogelijk als één onderdeel.} other {Weet je zeker dat je de extensie ‘.{newExt}’ wilt toevoegen? Je bestand opent de volgende keer mogelijk in een andere app.}}",
+  "fileExplorer.extensionChange.descriptionAdd": "{platform, select, macos {{kind, select, folder {Weet je zeker dat je de extensie ‘.{newExt}’ wilt toevoegen? macOS toont deze map dan mogelijk als één onderdeel.} other {Weet je zeker dat je de extensie ‘.{newExt}’ wilt toevoegen? Je bestand opent de volgende keer mogelijk in een andere app.}}} other {{kind, select, folder {Weet je zeker dat je de extensie ‘.{newExt}’ wilt toevoegen?} other {Weet je zeker dat je de extensie ‘.{newExt}’ wilt toevoegen? Je bestand opent de volgende keer mogelijk in een andere app.}}}}",
   "@fileExplorer.extensionChange.descriptionAdd": {
-    "sourceHash": "c18c736"
+    "sourceHash": "e3f2b28"
   },
   "fileExplorer.extensionChange.keepNone": "Behoud zonder extensie",
   "@fileExplorer.extensionChange.keepNone": {
@@ -1608,6 +1721,10 @@
   "fileExplorer.quickLookHint.quickView": "In Cmdr open je de snelle weergave met <key></key>. (<key></key> werkt trouwens ook in Finder!)",
   "@fileExplorer.quickLookHint.quickView": {
     "sourceHash": "5ddbea1"
+  },
+  "fileExplorer.quickLookHint.quickViewRebound": "In Cmdr open je de snelle weergave met <key></key>.",
+  "@fileExplorer.quickLookHint.quickViewRebound": {
+    "sourceHash": "27e87e5"
   },
   "fileExplorer.quickLookHint.enterOpens": "Je kunt ook <enter></enter> gebruiken om bestanden in de standaardapp te openen.",
   "@fileExplorer.quickLookHint.enterOpens": {
@@ -1669,9 +1786,9 @@
   "@fileExplorer.navigation.favoritesAlreadyAdded": {
     "sourceHash": "731a929"
   },
-  "fileExplorer.navigation.favoritesCantAddHere": "Deze map kan geen favoriet worden: favorieten verwijzen naar mappen op schijven, netwerkshares, servers en telefoons",
+  "fileExplorer.navigation.favoritesCantAddHere": "{platform, select, windows {Deze map kan geen favoriet worden: favorieten verwijzen naar mappen op schijven, netwerkshares, servers en telefoons} other {Deze map kan geen favoriet worden: favorieten verwijzen naar mappen op schijven, netwerkshares, servers en telefoons}}",
   "@fileExplorer.navigation.favoritesCantAddHere": {
-    "sourceHash": "03886b7"
+    "sourceHash": "8949eb3"
   },
   "fileExplorer.navigation.switcherFavorites": "Favorieten",
   "@fileExplorer.navigation.switcherFavorites": {
@@ -1693,13 +1810,13 @@
   "@fileExplorer.navigation.favoriteShortcutPrompt": {
     "sourceHash": "51f3d7d"
   },
-  "fileExplorer.navigation.favoriteShortcutAriaLabel": "Sneltoets voor {name}. Druk op A–Z of Delete om deze te wissen.",
+  "fileExplorer.navigation.favoriteShortcutAriaLabel": "Sneltoets voor {name}. Druk op A–Z, of op Delete om te wissen.",
   "@fileExplorer.navigation.favoriteShortcutAriaLabel": {
-    "sourceHash": "31515c1"
+    "sourceHash": "0c5db95"
   },
   "fileExplorer.navigation.favoriteShortcutSaveFailed": "Deze sneltoets kon niet worden bewaard. Opnieuw proberen?",
   "@fileExplorer.navigation.favoriteShortcutSaveFailed": {
-    "sourceHash": "38e7225"
+    "sourceHash": "de62c34"
   },
   "fileExplorer.navigation.removeFavoriteFailed": "Die favoriet verwijderen lukte niet. Opnieuw proberen?",
   "@fileExplorer.navigation.removeFavoriteFailed": {
@@ -1713,9 +1830,9 @@
   "@fileExplorer.navigation.reorderFavoritesFailed": {
     "sourceHash": "875befb"
   },
-  "fileExplorer.navigation.favoriteStatus.connects": "Niet verbonden. Bij het openen maakt Cmdr verbinding met {place}.",
+  "fileExplorer.navigation.favoriteStatus.connects": "Niet verbonden. Als je deze favoriet opent, maakt Cmdr verbinding met {kind, select, share {de gedeelde map ‘{place}’} server {de server ‘{place}’} phone {de telefoon ‘{place}’} other {‘{place}’}}.",
   "@fileExplorer.navigation.favoriteStatus.connects": {
-    "sourceHash": "a30b8cd"
+    "sourceHash": "0ed263f"
   },
   "fileExplorer.navigation.favoriteStatus.notFound": "Deze map is er niet meer.",
   "@fileExplorer.navigation.favoriteStatus.notFound": {
@@ -1725,9 +1842,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.phoneUnplugged": {
     "sourceHash": "00f7bf0"
   },
-  "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "De opslag waarop deze map stond, is nu niet beschikbaar op {device}.",
+  "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "De opslag waarop deze map stond, is nu niet beschikbaar op ‘{device}’.",
   "@fileExplorer.navigation.favoriteUnreachable.storageUnplugged": {
-    "sourceHash": "a06d5ae"
+    "sourceHash": "ef526cd"
   },
   "fileExplorer.navigation.favoriteUnreachable.driveUnplugged": "‘{drive}’ is niet verbonden. Sluit de schijf aan en probeer het daarna opnieuw.",
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
@@ -1741,9 +1858,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
     "sourceHash": "4fba610"
   },
-  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr weet niet meer hoe het ‘{place}’ kan bereiken. Maak opnieuw verbinding via Servers, dan werkt deze favoriet weer.",
+  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr weet niet meer hoe het {kind, select, share {de gedeelde map ‘{place}’} server {de server ‘{place}’} phone {de telefoon ‘{place}’} other {‘{place}’}} kan bereiken. Maak er opnieuw verbinding mee vanuit Servers, dan werkt deze favoriet weer.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
-    "sourceHash": "842858c"
+    "sourceHash": "59f7041"
   },
   "fileExplorer.navigation.favoriteUnreachable.notFound": "‘{name}’ staat niet meer op {path}.",
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
@@ -1849,9 +1966,9 @@
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "fileExplorer.navigation.disconnectBusyTooltip": "Cmdr is nog bezig met bestanden op deze server. Verbreek de verbinding zodra dat klaar is.",
+  "fileExplorer.navigation.disconnectBusyTooltip": "Cmdr is nog bezig met bestanden op deze server. Je kunt de verbinding verbreken zodra dat klaar is.",
   "@fileExplorer.navigation.disconnectBusyTooltip": {
-    "sourceHash": "bd52d60"
+    "sourceHash": "760edfd"
   },
   "fileExplorer.navigation.serverPinnedToast": "{name} staat nu in je volumekiezer.",
   "@fileExplorer.navigation.serverPinnedToast": {
@@ -1875,6 +1992,10 @@
   },
   "fileExplorer.navigation.forgetConfirmButton": "Vergeet",
   "@fileExplorer.navigation.forgetConfirmButton": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.navigation.forgetPasswordConfirmButton": "Vergeet",
+  "@fileExplorer.navigation.forgetPasswordConfirmButton": {
     "sourceHash": "a6bd489"
   },
   "fileExplorer.navigation.forgetServerConfirm": "{name} vergeten? Cmdr verbreekt de verbinding en haalt de server uit de lijst. Je bestanden blijven op de server staan.",
@@ -1917,13 +2038,25 @@
   "@fileExplorer.navigation.ejectVolumeAriaLabel": {
     "sourceHash": "61db18b"
   },
-  "fileExplorer.navigation.ejectBusyTooltip": "Cmdr is nog bezig met bestanden op dit apparaat. Werp het uit zodra dat klaar is.",
+  "fileExplorer.navigation.ejectBusyTooltip": "Cmdr is nog bezig met bestanden op dit apparaat. Je kunt het uitwerpen zodra dat klaar is.",
   "@fileExplorer.navigation.ejectBusyTooltip": {
-    "sourceHash": "3da6312"
+    "sourceHash": "b298e2f"
   },
   "fileExplorer.navigation.ejectingVolumeAriaLabel": "{name} wordt uitgeworpen…",
   "@fileExplorer.navigation.ejectingVolumeAriaLabel": {
     "sourceHash": "e8bca64"
+  },
+  "fileExplorer.navigation.detachShareAriaLabel": "{platform, select, macos {Werp {name} uit} windows {Verbreek de verbinding met {name}} other {Ontkoppel {name}}}",
+  "@fileExplorer.navigation.detachShareAriaLabel": {
+    "sourceHash": "063ed02"
+  },
+  "fileExplorer.navigation.detachingShareAriaLabel": "{platform, select, macos {{name} wordt uitgeworpen…} windows {Verbinding met {name} wordt verbroken…} other {{name} wordt ontkoppeld…}}",
+  "@fileExplorer.navigation.detachingShareAriaLabel": {
+    "sourceHash": "d902264"
+  },
+  "fileExplorer.navigation.detachShareBusyTooltip": "{platform, select, macos {Cmdr is nog bezig met bestanden op dit apparaat. Je kunt het uitwerpen zodra dat klaar is.} windows {Cmdr is nog bezig met bestanden op dit apparaat. Je kunt de verbinding verbreken zodra dat klaar is.} other {Cmdr is nog bezig met bestanden op dit apparaat. Je kunt het ontkoppelen zodra dat klaar is.}}",
+  "@fileExplorer.navigation.detachShareBusyTooltip": {
+    "sourceHash": "4614293"
   },
   "fileExplorer.navigation.usbSpeed": "{label} (Max. {mbps} MB/s)",
   "@fileExplorer.navigation.usbSpeed": {
@@ -2002,17 +2135,25 @@
   "@fileExplorer.navigation.driveIndex.tooltipFailed": {
     "sourceHash": "7c7e776"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "macOS is {hours, plural, one {in het afgelopen uur} other {in de afgelopen {hoursText} uur}} {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gaat het om caches vol kleine bestanden, en de volgende volledige controle van Cmdr {remaining, plural, one {over een uur} other {over {remainingText} uur}} zet dat weer recht.",
+  "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Het indexeren is gepauzeerd, omdat deze schijf bijna vol is. Mapgroottes zijn mogelijk verouderd tot het indexeren wordt hervat. Dat gebeurt vanzelf zodra er meer vrije ruimte is.",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
+    "sourceHash": "5714115"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": "{platform, select, macos {Het indexeren is gepauzeerd, omdat je opstartschijf, waarop Cmdr zijn index bewaart, bijna vol is. Mapgroottes op deze schijf zijn mogelijk verouderd tot het indexeren wordt hervat. Dat gebeurt vanzelf zodra er op de opstartschijf meer vrije ruimte is.} windows {Het indexeren is gepauzeerd, omdat je systeemstation, waarop Cmdr zijn index bewaart, bijna vol is. Mapgroottes op deze schijf zijn mogelijk verouderd tot het indexeren wordt hervat. Dat gebeurt vanzelf zodra er op het systeemstation meer vrije ruimte is.} other {Het indexeren is gepauzeerd, omdat je systeemschijf, waarop Cmdr zijn index bewaart, bijna vol is. Mapgroottes op deze schijf zijn mogelijk verouderd tot het indexeren wordt hervat. Dat gebeurt vanzelf zodra er op de systeemschijf meer vrije ruimte is.}}",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": {
+    "sourceHash": "0703785"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "{platform, select, macos {macOS is {hours, plural, one {in het afgelopen uur} other {in de afgelopen {hoursText} uur}} {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gaat het om caches vol kleine bestanden, en de volgende volledige controle van Cmdr {remaining, plural, one {over een uur} other {over {remainingText} uur}} zet dat weer recht.} windows {Windows is {hours, plural, one {in het afgelopen uur} other {in de afgelopen {hoursText} uur}} {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gebeurt dat als er veel bestanden tegelijk veranderen, en de volgende volledige controle van Cmdr {remaining, plural, one {over een uur} other {over {remainingText} uur}} zet dat weer recht.} other {Je systeem is {hours, plural, one {in het afgelopen uur} other {in de afgelopen {hoursText} uur}} {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gebeurt dat als er veel bestanden tegelijk veranderen, en de volgende volledige controle van Cmdr {remaining, plural, one {over een uur} other {over {remainingText} uur}} zet dat weer recht.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalesced": {
-    "sourceHash": "eb09aed"
+    "sourceHash": "2e13468"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "macOS is {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gaat het om caches vol kleine bestanden, en de controle die nu bezig is zet dat weer recht.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "{platform, select, macos {macOS is {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gaat het om caches vol kleine bestanden, en de controle die nu bezig is zet dat weer recht.} windows {Windows is {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gebeurt dat als er veel bestanden tegelijk veranderen, en de controle die nu bezig is zet dat weer recht.} other {Je systeem is {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gebeurt dat als er veel bestanden tegelijk veranderen, en de controle die nu bezig is zet dat weer recht.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": {
-    "sourceHash": "0ff330c"
+    "sourceHash": "056944a"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "macOS is {hours, plural, one {in het afgelopen uur} other {in de afgelopen {hoursText} uur}} {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gaat het om caches vol kleine bestanden, dus dat is geen probleem.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "{platform, select, macos {macOS is {hours, plural, one {in het afgelopen uur} other {in de afgelopen {hoursText} uur}} {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gaat het om caches vol kleine bestanden, dus dat is geen probleem.} windows {Windows is {hours, plural, one {in het afgelopen uur} other {in de afgelopen {hoursText} uur}} {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gebeurt dat als er veel bestanden tegelijk veranderen, en de volgende volledige controle van Cmdr zet dat weer recht.} other {Je systeem is {hours, plural, one {in het afgelopen uur} other {in de afgelopen {hoursText} uur}} {count, plural, one {één keer} other {{countText} keer}} het spoor van wijzigingen in het bestandssysteem kwijtgeraakt, dus een paar mapgroottes kunnen iets afwijken. Meestal gebeurt dat als er veel bestanden tegelijk veranderen, en de volgende volledige controle van Cmdr zet dat weer recht.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": {
-    "sourceHash": "68420b0"
+    "sourceHash": "c2e72eb"
   },
   "fileExplorer.navigation.driveIndex.tooltipUnreadable": "Cmdr kon {count, plural, one {één plek} other {{countText} plekken}} op deze schijf niet lezen, dus een zoekopdracht hier komt misschien iets tekort.",
   "@fileExplorer.navigation.driveIndex.tooltipUnreadable": {
@@ -2088,9 +2229,9 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "Het indexeren van schijven staat uit in Instellingen, dus {name} wordt niet geïndexeerd. Zet het aan bij Indexeren > Schijf indexeren.",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "Het indexeren van schijven staat uit in Instellingen, dus {name} wordt niet geïndexeerd. Zet het aan bij ‘Indexeren > Schijf indexeren’.",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
-    "sourceHash": "ce0d45c"
+    "sourceHash": "0253edd"
   },
   "fileExplorer.navigation.driveIndex.driveLeaving": "{name} wordt losgekoppeld, dus Cmdr heeft de index gelaten zoals die was. Als de schijf verbonden blijft, probeer het dan zo meteen opnieuw.",
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
@@ -2100,9 +2241,9 @@
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
     "sourceHash": "6ebf6f4"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "Het indexeren van schijven staat uit in Instellingen. Zet het aan bij Indexeren > Schijf indexeren, dan pakt deze schijf de draad weer op.",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "Het indexeren van schijven staat uit in Instellingen. Zet het aan bij ‘Indexeren > Schijf indexeren’, dan pakt deze schijf de draad weer op.",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
-    "sourceHash": "e045664"
+    "sourceHash": "26e250c"
   },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Kon ‘{name}’ niet kopiëren.} one {Kon {countText} onderdeel niet kopiëren.} other {Kon {countText} onderdelen niet kopiëren.}}",
   "@fileExplorer.dragOut.failed": {
@@ -2111,6 +2252,62 @@
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Kon ‘{name}’ niet kopiëren.} one {Kon {countText} onderdeel niet kopiëren.} other {Kon {countText} onderdelen niet kopiëren.}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} uit {appName} ({host})",
+  "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
+    "sourceHash": "94c2e01"
+  },
+  "fileExplorer.dropIn.sourceNameFromApp": "{name} uit {appName}",
+  "@fileExplorer.dropIn.sourceNameFromApp": {
+    "sourceHash": "c08306c"
+  },
+  "fileExplorer.dropIn.sourceNameFromHost": "{name} van {host}",
+  "@fileExplorer.dropIn.sourceNameFromHost": {
+    "sourceHash": "c29d126"
+  },
+  "fileExplorer.dropIn.sourceCountFromAppAndHost": "{count, plural, one {{countText} bestand} other {{countText} bestanden}} uit {appName} ({host})",
+  "@fileExplorer.dropIn.sourceCountFromAppAndHost": {
+    "sourceHash": "013a1fe"
+  },
+  "fileExplorer.dropIn.sourceCountFromApp": "{count, plural, one {{countText} bestand} other {{countText} bestanden}} uit {appName}",
+  "@fileExplorer.dropIn.sourceCountFromApp": {
+    "sourceHash": "f1434f5"
+  },
+  "fileExplorer.dropIn.sourceCountFromHost": "{count, plural, one {{countText} bestand} other {{countText} bestanden}} van {host}",
+  "@fileExplorer.dropIn.sourceCountFromHost": {
+    "sourceHash": "8e00637"
+  },
+  "fileExplorer.dropIn.sourceCount": "{count, plural, one {{countText} gesleept bestand} other {{countText} gesleepte bestanden}}",
+  "@fileExplorer.dropIn.sourceCount": {
+    "sourceHash": "ed46fe2"
+  },
+  "fileExplorer.dropIn.receiving": "{count, plural, one {Gesleept bestand ophalen…} other {{countText} gesleepte bestanden ophalen…}}",
+  "@fileExplorer.dropIn.receiving": {
+    "sourceHash": "599f539"
+  },
+  "fileExplorer.dropIn.receivingFromApp": "{count, plural, one {Gesleept bestand ophalen uit {appName}…} other {{countText} gesleepte bestanden ophalen uit {appName}…}}",
+  "@fileExplorer.dropIn.receivingFromApp": {
+    "sourceHash": "c10dca2"
+  },
+  "fileExplorer.dropIn.nothingReceived": "De app waaruit je sleepte, heeft het bestand niet doorgegeven. Sleep het opnieuw of bewaar het daar eerst.",
+  "@fileExplorer.dropIn.nothingReceived": {
+    "sourceHash": "6636842"
+  },
+  "fileExplorer.dropIn.nothingReceivedFromApp": "{appName} heeft het bestand niet doorgegeven. Sleep het opnieuw of bewaar het eerst vanuit {appName}.",
+  "@fileExplorer.dropIn.nothingReceivedFromApp": {
+    "sourceHash": "439543b"
+  },
+  "fileExplorer.dropIn.timedOut": "Het gesleepte bestand kwam niet op tijd aan. Sleep het opnieuw.",
+  "@fileExplorer.dropIn.timedOut": {
+    "sourceHash": "7591ca5"
+  },
+  "fileExplorer.dropIn.noFolder": "{platform, select, windows {Cmdr kon geen ruimte maken voor het gesleepte bestand. Controleer of je pc nog vrije ruimte heeft en probeer het dan opnieuw.} other {Cmdr kon geen ruimte maken voor het gesleepte bestand. Controleer of je schijf nog vrije ruimte heeft en probeer het dan opnieuw.}}",
+  "@fileExplorer.dropIn.noFolder": {
+    "sourceHash": "19630a6"
+  },
+  "fileExplorer.dropIn.someMissing": "{count, plural, one {Eén gesleept bestand is niet aangekomen, dus het zit niet in deze kopie.} other {{countText} gesleepte bestanden zijn niet aangekomen, dus ze zitten niet in deze kopie.}}",
+  "@fileExplorer.dropIn.someMissing": {
+    "sourceHash": "e3fbd8a"
   },
   "fileExplorer.folderSizes.unreadable": "{count, plural, one {Kon # map niet volledig lezen, dus de grootte ervan is misschien onvolledig.} other {Kon # mappen niet volledig lezen, dus de groottes ervan zijn misschien onvolledig.}}",
   "@fileExplorer.folderSizes.unreadable": {
@@ -2126,11 +2323,19 @@
   },
   "fileExplorer.typeToJump.clear": "Getypte tekst wissen",
   "@fileExplorer.typeToJump.clear": {
-    "sourceHash": "42ec82f"
+    "sourceHash": "61920c5"
   },
   "fileExplorer.quickFilter.clear": "Filter wissen",
   "@fileExplorer.quickFilter.clear": {
     "sourceHash": "ba59e2d"
+  },
+  "fileExplorer.quickFilter.typingHint.title": "Wat is er net gebeurd?",
+  "@fileExplorer.quickFilter.typingHint.title": {
+    "sourceHash": "865b71e"
+  },
+  "fileExplorer.quickFilter.typingHint.body": "Je drukte op <keyName>{key}</keyName> en die toets voerde zijn gewone actie uit in plaats van in het filter te typen. Om het teken in het filter te typen, druk je binnen {seconds, plural, one {{secondsText} seconde} other {{secondsText} seconden}} na de vorige toets op dezelfde toets.",
+  "@fileExplorer.quickFilter.typingHint.body": {
+    "sourceHash": "b91a5e4"
   },
   "fileExplorer.quickFilter.intro.title": "Typen heeft dit paneel gefilterd",
   "@fileExplorer.quickFilter.intro.title": {
@@ -2152,9 +2357,9 @@
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "Instellingen…",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Instellingen} other {Instellingen…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "fileExplorer.quickFilter.intro.gotIt": "Begrepen",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -2172,9 +2377,33 @@
   "@fileExplorer.pane.directConnectionOtherServerNotAllowedToast": {
     "sourceHash": "c350d80"
   },
-  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "Geen directe verbinding met <shareName>{share}</shareName> gelukt, omdat de bestanden op een andere server staan en Cmdr daar niet uit zichzelf inlogt. Je bent nog steeds verbonden via de eigen SMB-netwerkverbinding van macOS, die een stuk langzamer is.",
+  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "{platform, select, macos {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de bestanden op een andere server staan en Cmdr daar niet uit zichzelf inlogt. Je bent nog steeds verbonden, maar via de systeemeigen SMB-netwerkverbinding van macOS, die een stuk langzamer is.} windows {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de bestanden op een andere server staan en Cmdr zich daar niet uit zichzelf aanmeldt. Je bent nog steeds verbonden, maar via de eigen SMB-verbinding van Windows, die een stuk langzamer is.} other {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de bestanden op een andere server staan en Cmdr daar niet uit zichzelf inlogt. Je bent nog steeds verbonden, maar via de SMB-verbinding van je systeem, die een stuk langzamer is.}}",
   "@fileExplorer.network.osMountFallback.otherServerNotAllowed": {
-    "sourceHash": "9c9c5a5"
+    "sourceHash": "c07ebf8"
+  },
+  "fileExplorer.pane.directConnectionNegotiationInvalidToast": "{server} bevestigde de beveiligingsinstellingen die met Cmdr waren afgesproken niet, dus deze gedeelde map blijft op de systeemverbinding. Een server die niet goed werkt kan dit veroorzaken, maar ook iemand die met de verbinding knoeit.",
+  "@fileExplorer.pane.directConnectionNegotiationInvalidToast": {
+    "sourceHash": "9b3a6ae"
+  },
+  "fileExplorer.pane.directConnectionEncryptionUnavailableToast": "{server} accepteert alleen versleutelde verbindingen en kon met Cmdr geen manier afspreken om de verbinding te versleutelen, dus deze gedeelde map blijft op de systeemverbinding.",
+  "@fileExplorer.pane.directConnectionEncryptionUnavailableToast": {
+    "sourceHash": "4df31b6"
+  },
+  "fileExplorer.pane.directConnectionEncryptionRequiredToast": "{server} kan de verbinding niet versleutelen en in Cmdr staat ‘Altijd SMB-versleuteling vereisen’ aan, dus Cmdr heeft geen directe verbinding gemaakt.",
+  "@fileExplorer.pane.directConnectionEncryptionRequiredToast": {
+    "sourceHash": "fe17565"
+  },
+  "fileExplorer.network.osMountFallback.encryptionRequired": "{platform, select, macos {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de server de verbinding niet kan versleutelen en in Cmdr ‘Altijd SMB-versleuteling vereisen’ aanstaat. Je bent nog steeds verbonden, maar via de systeemeigen SMB-netwerkverbinding van macOS, die een stuk langzamer is.} windows {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de server de verbinding niet kan versleutelen en in Cmdr ‘Altijd SMB-versleuteling vereisen’ aanstaat. Je bent nog steeds verbonden, maar via de eigen SMB-verbinding van Windows, die een stuk langzamer is.} other {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de server de verbinding niet kan versleutelen en in Cmdr ‘Altijd SMB-versleuteling vereisen’ aanstaat. Je bent nog steeds verbonden, maar via de SMB-verbinding van je systeem, die een stuk langzamer is.}}",
+  "@fileExplorer.network.osMountFallback.encryptionRequired": {
+    "sourceHash": "ce39f58"
+  },
+  "fileExplorer.network.osMountFallback.negotiationInvalid": "{platform, select, macos {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de server de beveiligingsinstellingen die met Cmdr waren afgesproken niet bevestigde. Een server die niet goed werkt kan dit veroorzaken, maar ook iemand die met de verbinding knoeit. Je bent nog steeds verbonden, maar via de systeemeigen SMB-netwerkverbinding van macOS, die een stuk langzamer is.} windows {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de server de beveiligingsinstellingen die met Cmdr waren afgesproken niet bevestigde. Een server die niet goed werkt kan dit veroorzaken, maar ook iemand die met de verbinding knoeit. Je bent nog steeds verbonden, maar via de eigen SMB-verbinding van Windows, die een stuk langzamer is.} other {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat de server de beveiligingsinstellingen die met Cmdr waren afgesproken niet bevestigde. Een server die niet goed werkt kan dit veroorzaken, maar ook iemand die met de verbinding knoeit. Je bent nog steeds verbonden, maar via de SMB-verbinding van je systeem, die een stuk langzamer is.}}",
+  "@fileExplorer.network.osMountFallback.negotiationInvalid": {
+    "sourceHash": "fb0da3f"
+  },
+  "fileExplorer.network.osMountFallback.encryptionUnavailable": "{platform, select, macos {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat deze gedeelde map alleen versleutelde verbindingen accepteert en de server met Cmdr geen manier kon afspreken om de verbinding te versleutelen. Je bent nog steeds verbonden, maar via de systeemeigen SMB-netwerkverbinding van macOS, die een stuk langzamer is.} windows {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat deze gedeelde map alleen versleutelde verbindingen accepteert en de server met Cmdr geen manier kon afspreken om de verbinding te versleutelen. Je bent nog steeds verbonden, maar via de eigen SMB-verbinding van Windows, die een stuk langzamer is.} other {Direct verbinden met <shareName>{share}</shareName> lukte niet, omdat deze gedeelde map alleen versleutelde verbindingen accepteert en de server met Cmdr geen manier kon afspreken om de verbinding te versleutelen. Je bent nog steeds verbonden, maar via de SMB-verbinding van je systeem, die een stuk langzamer is.}}",
+  "@fileExplorer.network.osMountFallback.encryptionUnavailable": {
+    "sourceHash": "cd7c5d3"
   },
   "fileExplorer.smbLinkConsent.title": "Inloggen bij een andere server?",
   "@fileExplorer.smbLinkConsent.title": {
@@ -2199,5 +2428,53 @@
   "fileExplorer.smbLinkConsent.notNow": "Niet nu",
   "@fileExplorer.smbLinkConsent.notNow": {
     "sourceHash": "a0e63d7"
+  },
+  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
+  "@fileExplorer.openRules.appMissing": {
+    "sourceHash": "9406abd"
+  },
+  "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
+  "@fileExplorer.quickFilter.committedHint": {
+    "sourceHash": "bc0a152"
+  },
+  "fileExplorer.commandLine.ariaLabel": "Command line",
+  "@fileExplorer.commandLine.ariaLabel": {
+    "sourceHash": "c925a11"
+  },
+  "fileExplorer.commandLine.placeholder": "cd to a folder, or a command name",
+  "@fileExplorer.commandLine.placeholder": {
+    "sourceHash": "ab113be"
+  },
+  "fileExplorer.commandLine.hint.runs": "Enter runs: {label}",
+  "@fileExplorer.commandLine.hint.runs": {
+    "sourceHash": "f1280b5"
+  },
+  "fileExplorer.commandLine.hint.suggest": "Did you mean {label}? Press Tab.",
+  "@fileExplorer.commandLine.hint.suggest": {
+    "sourceHash": "30db211"
+  },
+  "fileExplorer.commandLine.hint.shell": "Cmdr doesn’t run shell commands. Open a terminal here with {shortcut}.",
+  "@fileExplorer.commandLine.hint.shell": {
+    "sourceHash": "2b6b479"
+  },
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use “Open terminal here” instead.",
+  "@fileExplorer.commandLine.hint.shellNoShortcut": {
+    "sourceHash": "046a847"
+  },
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches.",
+  "@fileExplorer.commandLine.hint.unknown": {
+    "sourceHash": "8e29b34"
+  },
+  "fileExplorer.commandLine.hint.commandRefused": "That command isn’t available right now.",
+  "@fileExplorer.commandLine.hint.commandRefused": {
+    "sourceHash": "c996d15"
+  },
+  "fileExplorer.commandLine.hint.cdFailed": "Cmdr couldn’t go to that folder.",
+  "@fileExplorer.commandLine.hint.cdFailed": {
+    "sourceHash": "fb8b7d8"
+  },
+  "fileExplorer.commandLine.hint.notLocal": "Tab completion works on local folders.",
+  "@fileExplorer.commandLine.hint.notLocal": {
+    "sourceHash": "dbd9929"
   }
 }

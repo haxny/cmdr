@@ -5,7 +5,7 @@
 use super::mapping::map_smb_error;
 use super::state::{ConnectionState, RanOn, SessionGeneration};
 use super::transfer_session::{Member, TransferHold};
-use super::{SmbConnectionParams, SmbVolume};
+use super::{SmbConnectionParams, SmbVolume, SmbVolumeInner};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::host::VolumeHost;
@@ -76,11 +76,11 @@ pub(super) enum LeaseOn {
     Transfer { member: Arc<Member>, _hold: TransferHold },
 }
 
-impl SmbVolume {
+impl SmbVolumeInner {
     /// Checks that the connection is in `Direct` state. Returns
     /// `DeviceDisconnected` for `Disconnected`.
     fn check_connection(&self) -> Result<(), VolumeError> {
-        match self.inner.connection_state() {
+        match self.connection_state() {
             ConnectionState::Direct => Ok(()),
             ConnectionState::Disconnected => {
                 Err(VolumeError::DeviceDisconnected("SMB connection is disconnected".into()))
@@ -96,7 +96,42 @@ impl SmbVolume {
     /// Callers can then drive `Tree::download` / `Tree::read_file_compound_sized` /
     /// `Tree::write_file_compound` on the owned `Connection` without holding
     /// any lock, enabling multiple concurrent copies on a single `SmbVolume`.
+    ///
+    /// ❗ A connection the server closed while IDLE (Samba's `deadtime`: a QNAP
+    /// hangs up after 10 quiet minutes) is torn down with nobody waiting on it,
+    /// so the share still reads `Direct`. This lease is where that's found: it
+    /// dials a fresh session in place, silently, and leases that one
+    /// (`SmbVolumeInner::revive_idle_closed`). Only a revival that fails marks
+    /// the share lost, which starts the pane's reconnect cycle.
     pub(super) async fn clone_session(&self) -> Result<SessionLease, VolumeError> {
+        let lease = self.lease_installed_session().await?;
+        if !lease.conn.is_disconnected() {
+            return Ok(self.measured(lease));
+        }
+        let closed = lease.generation;
+        drop(lease);
+        if let Err(e) = self.revive_idle_closed(closed).await {
+            self.transition_to_disconnected(closed);
+            return Err(e);
+        }
+        let lease = self.lease_installed_session().await?;
+        Ok(self.measured(lease))
+    }
+
+    /// Notes the credit window off a fresh lease, before any transfer has: a
+    /// small-window server's first batch is clamped too. Once a transfer session
+    /// is up, ITS window is what copies spend, and only `transfer_lease`
+    /// measures it.
+    fn measured(&self, lease: SessionLease) -> SessionLease {
+        if !self.transfer.is_up() {
+            self.note_credit_capacity(&lease.conn);
+        }
+        lease
+    }
+
+    /// [`clone_session`](Self::clone_session)'s lease of whatever session is
+    /// installed, live or not.
+    async fn lease_installed_session(&self) -> Result<SessionLease, VolumeError> {
         self.check_connection()?;
         let ticket = CLIENT_LOCK_TICKET.fetch_add(1, Ordering::Relaxed);
         let start = std::time::Instant::now();
@@ -107,14 +142,14 @@ impl SmbVolume {
         log::trace!(
             "client-mutex: waiting ticket={} caller=clone_session share={:?}",
             ticket,
-            LogPrivate::volume(&self.inner.share_name)
+            LogPrivate::volume(&self.share_name)
         );
         let lease = {
-            let mut guard = self.inner.session.lock().await;
+            let mut guard = self.session.lock().await;
             log::trace!(
                 "client-mutex: acquired ticket={} caller=clone_session share={:?} waited={:?}",
                 ticket,
-                LogPrivate::volume(&self.inner.share_name),
+                LogPrivate::volume(&self.share_name),
                 start.elapsed()
             );
             let acquired_at = std::time::Instant::now();
@@ -138,12 +173,6 @@ impl SmbVolume {
             );
             lease
         };
-        // Measure the window before any transfer has: a small-window server's
-        // first batch is clamped too. Once a transfer session is up, ITS window
-        // is what copies spend, and only `transfer_lease` measures it.
-        if !self.inner.transfer.is_up() {
-            self.note_credit_capacity(&lease.conn);
-        }
         Ok(lease)
     }
 
@@ -151,7 +180,7 @@ impl SmbVolume {
     /// hand: `Volume::max_concurrent_ops` is sync and can't reach one. See
     /// `REPRESENTATIVE_COPY_REQUEST_BYTES`.
     fn note_credit_capacity(&self, conn: &smb2::client::Connection) {
-        self.inner.credit_copy_capacity.store(
+        self.credit_copy_capacity.store(
             conn.credit_capacity_for(super::REPRESENTATIVE_COPY_REQUEST_BYTES),
             Ordering::Relaxed,
         );
@@ -162,10 +191,10 @@ impl SmbVolume {
     /// the main session's, which is where [`transfer_lease`](Self::transfer_lease)
     /// falls back to.
     pub(super) fn transfer_connection(&self) -> &super::liveness::LiveConnection {
-        if self.inner.transfer.is_up() {
-            &self.inner.transfer.live
+        if self.transfer.is_up() {
+            &self.transfer.live
         } else {
-            &self.inner.live_connection
+            &self.live_connection
         }
     }
 
@@ -177,8 +206,8 @@ impl SmbVolume {
     /// answer to "is the share up", which a transfer's outage wait asks.
     pub(super) async fn transfer_lease(&self) -> Result<TransferLease, VolumeError> {
         self.check_connection()?;
-        if !self.inner.unmounted.load(Ordering::Relaxed)
-            && let Some(leased) = self.inner.transfer.lease().await
+        if !self.unmounted.load(Ordering::Relaxed)
+            && let Some(leased) = self.transfer.lease().await
         {
             self.note_credit_capacity(&leased.conn);
             return Ok(TransferLease {
@@ -199,6 +228,27 @@ impl SmbVolume {
             ran_on: RanOn::Main(generation),
             on: LeaseOn::Main,
         })
+    }
+}
+
+/// The leases, reached from a mount-root instance. They live on the share
+/// (`SmbVolumeInner`) so a task that outlives its call and holds only the share
+/// (a streaming download's producer, a held reader) leases the same way after a
+/// reconnect (`resume.rs`).
+impl SmbVolume {
+    /// [`SmbVolumeInner::clone_session`].
+    pub(super) async fn clone_session(&self) -> Result<SessionLease, VolumeError> {
+        self.inner.clone_session().await
+    }
+
+    /// [`SmbVolumeInner::transfer_lease`].
+    pub(super) async fn transfer_lease(&self) -> Result<TransferLease, VolumeError> {
+        self.inner.transfer_lease().await
+    }
+
+    /// [`SmbVolumeInner::transfer_connection`].
+    pub(super) fn transfer_connection(&self) -> &super::liveness::LiveConnection {
+        self.inner.transfer_connection()
     }
 
     /// Maps an smb2 result, handling connection state transitions on error.
@@ -357,14 +407,16 @@ pub(super) async fn refresh_remembered_credentials(
     matches!(written, Ok(Ok(())))
 }
 
-/// Tells the host about a reply smb2 refused for its signature, for the app's security record.
-/// The error funnel (`SmbVolumeInner::note_smb_error`) calls it for every smb2 error; the host
-/// coalesces repeats.
+/// Tells the host about a tampering signal smb2 refused, for the app's security record: a reply
+/// refused for its signature, or a negotiation the server didn't confirm (#931). The error funnel
+/// (`SmbVolumeInner::note_smb_error`) and a failed reconnect call it for every smb2 error; the
+/// host coalesces repeats. Read by kind, ❌ never the message.
 pub(super) fn report_security_refusal(host: &VolumeHost, volume_id: &str, err: &smb2::Error) {
-    if err.kind() == smb2::ErrorKind::SignatureInvalid {
-        host.events().security_refusal(
-            volume_id,
-            cmdr_fs::volume::host::events::SecurityRefusal::ReplySignatureInvalid,
-        );
-    }
+    use cmdr_fs::volume::host::events::SecurityRefusal;
+    let refusal = match err.kind() {
+        smb2::ErrorKind::SignatureInvalid => SecurityRefusal::ReplySignatureInvalid,
+        smb2::ErrorKind::NegotiateValidationFailed => SecurityRefusal::NegotiationInvalid,
+        _ => return,
+    };
+    host.events().security_refusal(volume_id, refusal);
 }

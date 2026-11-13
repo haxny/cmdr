@@ -7,9 +7,9 @@
   "@adb.connect.openSettings": {
     "sourceHash": "3f94010"
   },
-  "adb.connect.serverUnreachable": "Die Android-Tools auf diesem Mac haben nicht geantwortet.",
+  "adb.connect.serverUnreachable": "{platform, select, macos {Die Android-Tools auf diesem Mac haben nicht geantwortet.} windows {Die Android-Tools auf diesem PC haben nicht geantwortet.} other {Die Android-Tools auf diesem Computer haben nicht geantwortet.}}",
   "@adb.connect.serverUnreachable": {
-    "sourceHash": "b53716b"
+    "sourceHash": "0b8e427"
   },
   "adb.connect.deviceGone": "Dein Telefon ist nicht mehr verbunden.",
   "@adb.connect.deviceGone": {
@@ -55,9 +55,9 @@
   "@adb.readiness.offline": {
     "sourceHash": "6061885"
   },
-  "adb.readiness.noPermissions": "Dieser Mac kann dein Telefon nicht über USB erreichen. Versuche ein anderes Kabel oder einen anderen Anschluss.",
+  "adb.readiness.noPermissions": "{platform, select, macos {Dieser Mac kann dein Telefon nicht über USB erreichen. Versuche ein anderes Kabel oder einen anderen Anschluss.} windows {Dieser PC kann dein Telefon nicht über USB erreichen. Versuche ein anderes Kabel oder einen anderen Anschluss.} other {Dieser Computer kann dein Telefon nicht über USB erreichen. Versuche ein anderes Kabel oder einen anderen Anschluss.}}",
   "@adb.readiness.noPermissions": {
-    "sourceHash": "265d7ed"
+    "sourceHash": "30bcbc3"
   },
   "adb.hint.text": "Möchtest du das gesamte Dateisystem sehen? Schalte USB-Debugging ein.",
   "@adb.hint.text": {
@@ -75,9 +75,9 @@
   "@adb.disconnectDeviceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "adb.disconnectBusyTooltip": "Cmdr arbeitet noch mit Dateien auf diesem Gerät. Trenne die Verbindung, sobald das erledigt ist.",
+  "adb.disconnectBusyTooltip": "Cmdr arbeitet noch mit Dateien auf diesem Gerät. Du kannst die Verbindung zum Gerät trennen, sobald das erledigt ist.",
   "@adb.disconnectBusyTooltip": {
-    "sourceHash": "73c355e"
+    "sourceHash": "7a49436"
   },
   "adb.disconnectingDeviceAriaLabel": "Verbindung zu {name} wird getrennt …",
   "@adb.disconnectingDeviceAriaLabel": {

@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { withCapabilities } from '#lib/platform/test-platform.js'
 import {
   ARCHIVE_ENTER_FORMATS,
   enterBehaviorFromSettings,
+  enterFormatOf,
   resolveEnterPolicy,
   type ArchiveEnterSettingId,
   type EnterAction,
@@ -22,6 +24,9 @@ function dir(name: string): EnterCandidate {
   return { name, isDirectory: true, isArchive: false }
 }
 
+// Bundles are an OS concept only where the OS opens `X.app` as an app; most tests are about one.
+beforeEach(() => withCapabilities('appBundles'))
+
 describe('resolveEnterPolicy classification', () => {
   it('classifies a zip file as the zip format (default ask)', () => {
     expect(resolveEnterPolicy(file('foo.zip', true), {})).toBe('ask')
@@ -37,6 +42,15 @@ describe('resolveEnterPolicy classification', () => {
     for (const name of ['Safari.app', 'Some.bundle', 'Foundation.framework']) {
       expect(resolveEnterPolicy(dir(name), {})).toBe('ask')
     }
+  })
+
+  it('treats a folder named like a bundle as a plain folder where the OS has no app bundles', () => {
+    withCapabilities()
+    for (const name of ['Safari.app', 'Some.bundle', 'Foundation.framework']) {
+      expect(resolveEnterPolicy(dir(name), {})).toBeNull()
+      expect(enterFormatOf(dir(name))).toBeNull()
+    }
+    expect(resolveEnterPolicy(file('foo.zip', true), {})).toBe('ask')
   })
 
   it('returns null for entries that are neither archives, documents, nor bundles', () => {
@@ -70,6 +84,21 @@ describe('resolveEnterPolicy classification', () => {
     const flaggedDocx = file('report.docx', true)
     expect(resolveEnterPolicy(flaggedDocx, {})).toBe('open')
     expect(resolveEnterPolicy(flaggedDocx, { zip: 'browse', ooxml: 'ask' })).toBe('ask')
+  })
+})
+
+describe('enterFormatOf', () => {
+  it('names the format an entry belongs to, by the same first-match order the policy uses', () => {
+    expect(enterFormatOf(file('photos.zip', true))).toBe('zip')
+    expect(enterFormatOf(file('backup.tar.gz', true))).toBe('zip')
+    // A document package the backend flags as an archive is still a document.
+    expect(enterFormatOf(file('report.docx', true))).toBe('ooxml')
+    expect(enterFormatOf(dir('Safari.app'))).toBe('bundle')
+  })
+
+  it('answers null for an ordinary file or folder', () => {
+    expect(enterFormatOf(file('notes.md'))).toBeNull()
+    expect(enterFormatOf(dir('Documents'))).toBeNull()
   })
 })
 
@@ -135,6 +164,12 @@ describe('ARCHIVE_ENTER_FORMATS ↔ settings registry parity', () => {
       // missing a choice the policy can still resolve to.
       const values = definition?.constraints?.options?.map((o) => o.value)
       expect(values, `options of ${format.settingId}`).toEqual(['browse', 'open', 'ask'])
+    }
+  })
+
+  it('gates each format and its setting on the same capability, so a hidden row decides nothing', () => {
+    for (const format of ARCHIVE_ENTER_FORMATS) {
+      expect(getSettingDefinition(format.settingId)?.needsCapability, format.settingId).toBe(format.needsCapability)
     }
   })
 

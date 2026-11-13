@@ -158,6 +158,8 @@ and the top traps live in `style.md`; don't repeat them here.
 - Share not on the server is the one case where retrying can't help, so nothing temporary:
   `le serveur indique qu’il n’a aucun partage de ce nom` (over `dit`), `Vous y avez toujours accès`,
   `Cette situation ne se réglera pas d’elle-même`. In the toast, `qui` binds to `ce partage` (`il` could be `{server}`).
+- require → `exiger` (macOS `Exiger un mot de passe`): `Toujours exiger le chiffrement SMB`, in prose
+  `l’option « … » est activée dans Cmdr`.
 
 ## Transferts à l'arrêt et déplacements incomplets (`transferProgress.stall*`, `transferProgress.close`, `errors.write.deviceDisconnected.*`, `errors.write.moveNotConfirmed.*`, `errors.write.sourceNotRemoved.*`, `errors.write.permissionDenied.*`, `errors.write.deletePending.message`, `fileOperations.leftovers.*`)
 
@@ -193,18 +195,17 @@ and the top traps live in `style.md`; don't repeat them here.
 - `statistiques d’usage` `relié à` `un identifiant aléatoire`, over `anonymes` (false) and `pseudonyme` (jargon the
   English avoids); `identifiant` over MS `identificateur`.
 
-## Retour en arrière (`transferProgress.rollback*`, `transferProgress.conflictRollback`, `transferProgress.titleRollingBack`, `operationLog.rollback.*`, `operationLog.outcome.rolledBack`, `operationLog.dialog.rollBack`, `operationLog.dialog.finishRollBack`, `commands.logOperationLog.description`, `settings.operationLog.intro`, `fileOperations.rollbackConfirm.*`, `fileOperations.cancelRollback.*`, `queue.row.reversalInFolder`)
+## Retour en arrière (`transferProgress.rollback*`, `transferProgress.conflictRollback`, `transferProgress.titleRollingBack`, `operationLog.rollback.*`, `operationLog.tree.rollupRolledBack`, `operationLog.dialog.rollBack`, `operationLog.dialog.rollBackRest`, `commands.logOperationLog.description`, `settings.operationLog.intro`, `fileOperations.rollbackConfirm.*`, `fileOperations.cancelRollback.*`, `queue.row.reversalInFolder`)
 
 - A rollback DELETES what the operation wrote, so `restaurer` promises the opposite (and names real restores); `annul-`
   collides with Cancel and `Annulé`. Always with `en`: `retour arrière` is Backspace and a rewind. Pills:
   `Retour en arrière possible` / `impossible` / `en cours` / `effectué` / `partiel`.
-- Finish → `Terminer le retour en arrière` (Finder `Terminer la copie`), both `finishRollBack` keys identical. another
-  pass → `un nouveau passage` (tentative) over `reprend l’opération` and `une seconde passe`; `dans {folder}`, or the
-  folder itself seems deleted.
+- Roll back the rest → `Revenir en arrière sur le reste`, both `rollBackRest` keys identical; selected →
+  `sur la sélection`. another pass → `un nouveau passage` (tentative); `dans {folder}`, or the folder seems deleted.
 - Confirm: carries on → `continuera` (`reprendre` is resume); `Conserver les fichiers`; `Arrêter et …`, never `Annuler`.
   `Arrêter et remettre en place tous les fichiers déplacés jusqu’à présent` (undoing a move deletes nothing).
-- Interrupted: `reason.*` reuse `askCmdr.renameUndo.skipReason.*` (`{name} laissé tel quel : …`); `élément` here,
-  `fichier` in the rename twins. Totality → `tout` and the count after a colon
+- Interrupted: `reason.*` reuse `askCmdr.renameUndo.skipReason.*` (`{name} laissé tel quel : …`); `élément` in both
+  families. Totality → `tout` and the count after a colon
   (`Cmdr a supprimé tout ce qu’il avait écrit : {countText} éléments.`). `Retour en arrière arrêté après …` over
   `Cmdr s’est arrêté` (quitting); `donc voici ce qui n’a pas bougé :` (`en place` means put back);
   `Cmdr n’a pas pu revenir en arrière sur {name}.`; `réessaiera la prochaine fois qu’il se connectera à cet endroit`.
@@ -300,7 +301,8 @@ and the top traps live in `style.md`; don't repeat them here.
 ## Le hub des serveurs : la table et le panneau (`servers.hub.*`, `servers.paneState.*`, `servers.refusal.*`, `servers.pinHint.*`, `settings.servers.*`, `settings.section.servers`, `commands.servers*`, `navigation.groupNetwork`, `navigation.forget*`, `navigation.disconnect*`, `menu.network.*`, `shortcuts.scope.servers`, `shortcuts.scope.places`, `settings.appearance.tintSmb.*`)
 
 - Row `Serveurs` in group `Réseau`; Places → `Emplacements` (Finder's sidebar), broader than `Partages`. Columns `Nom`,
-  `Type` (Finder's Kind), `Adresse`, `État`, `Dernière utilisation`; never → `Jamais`. Empty → `Pas encore de serveur`.
+  `Type` (Finder's Kind), `Adresse`, `État`, `Dernière utilisation`; never used → `Jamais utilisé`. Empty →
+  `Pas encore de serveur`.
 - States: `Connecté`, `Enregistré` (never `Inactif` / `Hors ligne`: verdicts), `Découvert à proximité`,
   `En attente de votre vérification de la clé` (`examiner` is looking at a key).
 - `Épingler ou désépingler le serveur`. `Épingler au sélecteur` shortens `sélecteur de volume` where English says

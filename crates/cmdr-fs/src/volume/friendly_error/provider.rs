@@ -150,7 +150,7 @@ fn detect_provider(path: &Path) -> Option<Provider> {
 
 /// Detects the provider from the path's name patterns. There's no `statfs` fs-type
 /// fallback off macOS.
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
 fn detect_provider(path: &Path) -> Option<Provider> {
     provider_by_path(path)
 }
@@ -259,7 +259,7 @@ mod tests {
         let cases = [
             ("Library/CloudStorage/Dropbox/docs/file.txt", Provider::Dropbox),
             (
-                "Library/CloudStorage/GoogleDrive-me@gmail.com/My Drive/file.txt",
+                "Library/CloudStorage/GoogleDrive-test_user_1@example.com/My Drive/file.txt",
                 Provider::GoogleDrive,
             ),
             ("Library/CloudStorage/OneDrive-Personal/file.txt", Provider::OneDrive),

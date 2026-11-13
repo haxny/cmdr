@@ -50,7 +50,7 @@ use super::{ArchiveFailureKind, ViewerError};
 use crate::file_system::volume::RoutedKind;
 #[cfg(any(target_os = "macos", test))]
 use crate::file_system::volume::manager::{get_volume_manager, path_routes_over_its_parent};
-use crate::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 #[cfg(any(target_os = "macos", test))]
 use cmdr_fs::log_private::LogPrivate;
 
@@ -256,7 +256,7 @@ pub enum OpenWithCopySource {
 impl From<RoutedKind> for OpenWithCopySource {
     fn from(routed: RoutedKind) -> Self {
         match routed {
-            RoutedKind::Archive => Self::Archive,
+            RoutedKind::Archive | RoutedKind::ArchiveInSnapshot => Self::Archive,
             RoutedKind::GitPortal => Self::RepoHistory,
             RoutedKind::Restic => Self::Backup,
         }
@@ -301,6 +301,8 @@ impl From<&ViewerError> for OpenWithCopyRefusal {
             | ViewerError::DestinationIsReadOnly
             // An archive in S3 cold storage can't be opened to copy a row out of it.
             | ViewerError::ColdStorage
+            // Open somewhere else: the row can't be read until it's closed there.
+            | ViewerError::FileInUse
             | ViewerError::LinkTargetUnreachable
             | ViewerError::LinkNeedsConsent => Self::Unreadable,
         }

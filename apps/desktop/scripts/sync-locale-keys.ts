@@ -46,10 +46,20 @@
  * `--restamp` does reach an overlay (`restampOverlay`): a fork's hash is the hash
  * of the value it overrides (`es` for `es-419`), which nobody should compute by hand.
  *
+ * ## Termbase exceptions follow deleted keys out
+ *
+ * A locale's `docs/i18n/<tag>/terms.json` `exceptions` name catalog keys, and the
+ * termbase check fails on one `en` no longer has. So a sync also drops each
+ * exception naming a deleted key (`pruneTermbaseExceptions`), then runs oxfmt on
+ * the termbases it rewrote. A retired key otherwise failed every locale that had
+ * ruled on it.
+ *
  * Run: node scripts/sync-locale-keys.ts <tag> [<tag> …]   (omit tags = every non-en locale)
  * Pass `--messages-root <dir>` to point at a fixture, `--restamp <key>` to refresh
- * one key's stored hash across the synced locales and the overlays' forks. A tag
- * that isn't a locale dir is refused.
+ * one key's stored hash across the synced locales and the overlays' forks, and
+ * `--restamp-file <file>` for a list of them (one key per line, `#` comments). A
+ * tag that isn't a locale dir is refused. A translator's own batch needs neither:
+ * `pnpm i18n:apply` stamps what it writes.
  */
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -66,6 +76,8 @@ import {
   resolveMessagesRoot,
   sourceHash,
 } from './i18n-catalog-lib.ts'
+import { termsPath } from './i18n-termbase-lib.ts'
+import { formatJson, readListFile } from './i18n-repo-lib.ts'
 
 /**
  * `@key` fields that vouch for one specific English value and so can't outlive it:
@@ -78,7 +90,7 @@ const SOURCE_BOUND_META: ReadonlySet<string> = new Set(['reviewed', 'sameAsSourc
  * Restamps one `@key` block: the hash becomes `currentHash` and every source-bound
  * vouch is dropped. Rebuilt rather than mutated so field order stays stable.
  */
-function restampMeta(meta: Record<string, unknown>, currentHash: string): Record<string, unknown> {
+export function restampMeta(meta: Record<string, unknown>, currentHash: string): Record<string, unknown> {
   const kept = Object.entries(meta).filter(([field]) => !SOURCE_BOUND_META.has(field))
   return { ...Object.fromEntries(kept), sourceHash: currentHash }
 }
@@ -196,6 +208,38 @@ export function syncLocale(tag: string, opts: SyncLocaleOptions = {}): SyncLocal
   return { added, kept, dropped, restamped: restampedKeys.size, restampedKeys: [...restampedKeys].sort(), files }
 }
 
+/**
+ * Drops every `exceptions` entry in a locale's termbase that names a key `en` no
+ * longer has, and an `exceptions` map left empty. Rewrites the file only when
+ * something went, so an untouched termbase keeps its formatting byte for byte.
+ * `dropped` lists `concept: key` pairs, sorted.
+ */
+export function pruneTermbaseExceptions(
+  tag: string,
+  opts: { messagesRoot?: string; docsRoot?: string } = {},
+): { dropped: string[]; changed: boolean } {
+  const path = termsPath(tag, opts.docsRoot)
+  if (!existsSync(path)) return { dropped: [], changed: false }
+  const english = loadCatalog(BASE_LOCALE, resolveMessagesRoot(opts.messagesRoot)).messages
+  const termbase = JSON.parse(readFileSync(path, 'utf8')) as Record<string, Record<string, unknown>>
+  const dropped: string[] = []
+  for (const [id, term] of Object.entries(termbase)) {
+    const exceptions = term.exceptions
+    if (typeof exceptions !== 'object' || exceptions === null) continue
+    const kept = Object.entries(exceptions as Record<string, unknown>).filter(([key]) => {
+      if (key in english) return true
+      dropped.push(`${id}: ${key}`)
+      return false
+    })
+    if (kept.length === Object.keys(exceptions).length) continue
+    if (kept.length > 0) term.exceptions = Object.fromEntries(kept)
+    else delete term.exceptions
+  }
+  if (dropped.length === 0) return { dropped, changed: false }
+  writeFileSync(path, JSON.stringify(termbase, null, 2) + '\n', 'utf8')
+  return { dropped: dropped.sort(), changed: true }
+}
+
 /** The parsed CLI arguments. */
 export interface SyncArgs {
   tags: string[]
@@ -204,8 +248,9 @@ export interface SyncArgs {
 }
 
 /**
- * Parses the CLI arguments: positional locale tags, `--messages-root <dir>`, and a
- * repeatable `--restamp <key>`.
+ * Parses the CLI arguments: positional locale tags, `--messages-root <dir>`, a
+ * repeatable `--restamp <key>`, and a repeatable `--restamp-file <file>` (one key
+ * per line), deduplicated together.
  * @param argv `process.argv.slice(2)`
  */
 export function parseSyncArgs(argv: string[]): SyncArgs {
@@ -214,10 +259,16 @@ export function parseSyncArgs(argv: string[]): SyncArgs {
     options: {
       'messages-root': { type: 'string' },
       restamp: { type: 'string', multiple: true },
+      'restamp-file': { type: 'string', multiple: true },
     },
     allowPositionals: true,
   })
-  return { tags: positionals, messagesRoot: values['messages-root'], restampKeys: values.restamp ?? [] }
+  const fromFiles = (values['restamp-file'] ?? []).flatMap((path) => readListFile(path))
+  return {
+    tags: positionals,
+    messagesRoot: values['messages-root'],
+    restampKeys: [...new Set([...(values.restamp ?? []), ...fromFiles])],
+  }
 }
 
 /**
@@ -336,6 +387,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(
       `Synced ${tag}/: +${String(added)} new (English, to translate), ${String(kept)} kept, -${String(dropped)} dropped${restampNote}, across ${String(files)} files.`,
     )
+  }
+  const rewrittenTermbases: string[] = []
+  // A fixture `--messages-root` would judge the real termbases against a fixture `en`.
+  for (const tag of messagesRoot === undefined ? tags : []) {
+    const { dropped, changed } = pruneTermbaseExceptions(tag)
+    if (!changed) continue
+    rewrittenTermbases.push(termsPath(tag))
+    console.log(`Dropped ${tag} termbase exceptions naming deleted keys: ${dropped.join(', ')}.`)
+  }
+  // JSON.stringify expands what oxfmt keeps inline; restore the house shape.
+  if (!formatJson(rewrittenTermbases)) {
+    console.warn('  warning: oxfmt did not exit cleanly; run `pnpm exec oxfmt` on the termbases.')
   }
   for (const key of restampKeys) {
     if (!restampedAnywhere.has(key)) {

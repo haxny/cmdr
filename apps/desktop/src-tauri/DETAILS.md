@@ -32,6 +32,11 @@ Second, a whole PHASE whose steps are independent of each other, so lifting it h
   behind a `cfg` (MCP bridge in debug, Playwright under its feature, Tauri's updater off macOS). Nothing here observes
   app state or cares what registered before it, which is exactly what makes the cut safe. A new order-free registration
   goes here.
+- `platform::startup::install(app)`: each OS's own installers (macOS: the system-look observers, mouse navigation,
+  Services, the volume watcher and unmount approver, `ptpcamerad`, the updater's state; Linux: the volume watcher, the
+  portal accent color, the title-bar revert; Windows: none yet), one arm per OS behind a pinned signature. They observe
+  or hook the OS and don't depend on each other; the call sits at the strictest point any of them needs, which its doc
+  names. An installer whose position is part of its contract (the E2E activation policy, first) stays on the spine.
 - `crate_deps`: the `use foo as _;` markers `unused_crate_dependencies` needs. Lint artifacts rather than structure, and
   a marker satisfies the lint from anywhere in the crate.
 
@@ -41,7 +46,7 @@ depend on each other. A block whose only home would be "startup, part 4" stays i
 ## The E2E build's launch mock (`open_mock.rs`)
 
 Every action that hands a path to another app records into `crate::open_mock` under the `playwright-e2e` feature
-instead of launching: `open_path` and `open_in_editor` (`commands/file_actions.rs`), and "open terminal here"
+instead of launching: `open_path` (`src/file_system/default_app.rs`) and `open_in_editor` (`commands/file_actions.rs`), and "open terminal here"
 (`src/file_system/terminal.rs`). The suite creates files and opens them, and it can't close a TextEdit or terminal window,
 so real launches would pile up unbounded across runs. It's crate-level rather than colocated with any one of them
 because all three share the store the specs read back through `e2e_opened_paths`. Same shape as the clipboard mock
@@ -113,3 +118,39 @@ set across the cargo lanes".
 
 The Ask Cmdr bulk-rename review commands register in the same builder and type collector as every other typed command.
 Their authority and filesystem behavior live with the agent and write-operation modules, not at this registration edge.
+
+## Tauri config per platform
+
+`tauri.conf.json` holds what every platform shares; `tauri.macos.conf.json`, `tauri.linux.conf.json`, and
+`tauri.windows.conf.json` hold what only that OS reads. Tauri merges the target's file over the shared one as a JSON
+Merge Patch (RFC 7396), in the CLI and again in tauri-build and `generate_context!`, and only then applies a `-c`
+override (the wrapper's instance config, the release's Finder-extension overlay), so an override still wins (verified on
+tauri-utils 2.10.2's config parser and tauri-cli 2.12.4's config loader, source read 2026-11-11).
+
+- **macOS**: the main window's overlay chrome (`titleBarStyle`, `trafficLightPosition`, `hiddenTitle`,
+  `acceptFirstMouse`, which tauri-runtime-wry and wry apply only on macOS), `bundle.macOS` (signing identity,
+  `minimumSystemVersion`, entitlements, extra bundle files), and `bundle.targets` `app`, `dmg`.
+- **Linux**: `bundle.linux` (the `.desktop` template) and `bundle.targets` `deb`, `rpm`, `appimage`.
+- **Windows**: `bundle.targets` `nsis`, an NSIS install per user (`currentUser`, no admin), and the WebView2 bootstrapper
+  embedded in the installer (`embedBootstrapper`, about 1.8 MB). MSI waits until an enterprise asks. Rationale:
+  `docs/notes/windows-port/frontend-build-audit.md` § 2.
+- Each platform's targets are exactly what `"all"` expanded to there (tauri-bundler filters the list by the target OS),
+  Windows' minus MSI.
+
+Gotcha/Why: a merge patch REPLACES arrays, so `tauri.macos.conf.json` restates the whole main window, and that copy can
+drift from the shared one. `tauri_config.rs` fails a test when it does, or when a macOS-only key lands in the shared
+file.
+
+Decision/Why: `macOSPrivateApi` stays shared, and the `macos-private-api` feature stays on for every target. tauri-build
+fails the build when the `tauri` dependency's features differ from what the effective config asks for, and it checks
+the `[dependencies]` entry, or else every `[target.*]` entry, against the one target being built (tauri-build 2.7.4's
+`manifest::check`, source read 2026-11-11), so the feature can't differ per target while the key does. The Tauri CLI rewrites `Cargo.toml` to
+match in the same way. Both are inert anyway: the feature has been a no-op since Tauri 2.12.1 (`tauri` 2.12.5 crate
+docs; `tauri-runtime`'s feature is empty, and wry 0.57 uses the private API unconditionally).
+
+**The Windows app manifest** is `windows/app.manifest`. `build.rs` hands it to tauri-build as
+`WindowsAttributes::app_manifest` and reads it only for a Windows target; tauri-build embeds it only there either way.
+It replaces tauri-build's default, so it repeats that default's Common Controls v6 dependency (the native dialogs need
+it) and adds `longPathAware` (paths past 260 characters, once the machine's `LongPathsEnabled` policy is on too) and
+per-monitor-v2 DPI awareness (`dpiAwareness` `PerMonitorV2`, with `dpiAware` `true/pm` for an OS that predates it).
+Element names and namespaces follow Microsoft's "Application manifests" reference (read 2026-11-11).

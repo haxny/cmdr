@@ -1,7 +1,9 @@
 import type { APIContext } from 'astro'
 import { getCollection } from 'astro:content'
 import { version, dmgUrls } from '../lib/release'
+import { CHAPTER_IDS, cardsByChapter, chapterLabels } from '../lib/features-page'
 import latestRelease from '../../public/latest.json'
+import { shippedLanguageCount } from '../lib/shipped-languages'
 
 export async function GET(context: APIContext) {
   const site = context.site!.origin
@@ -11,6 +13,14 @@ export async function GET(context: APIContext) {
   const blogLines = sortedPosts
     .map((post) => `- [${post.data.title}](${site}/blog/${post.id}/): ${post.data.description}`)
     .join('\n')
+
+  // Generated from `feature-status.json`, grouped like the features page, so it can't go stale.
+  const featureLines = CHAPTER_IDS.map((chapter) => {
+    const items = cardsByChapter[chapter].map(
+      (card) => `- **${card.title}** (${card.feature.status}): ${card.feature.note}`,
+    )
+    return `### ${chapterLabels[chapter]}\n\n${items.join('\n')}`
+  }).join('\n\n')
 
   const releaseNotes = latestRelease.notes
     .replace(/\[([a-f0-9]{7})\]\(https:\/\/github\.com\/[^)]+\)/g, '$1')
@@ -23,7 +33,7 @@ export async function GET(context: APIContext) {
 
 > The fastest two-pane file manager for macOS. Every folder sized. Every file found.
 
-Cmdr is an extremely fast, keyboard-driven, two-pane file manager for macOS (Linux in alpha), built with Rust, Tauri 2, and Svelte 5. It indexes your entire drive in minutes, shows directory sizes everywhere, and offers instant search and keyboard-driven everything. AI features (smart search, natural language rename, batch operations) are in active development. Free for personal use, source-available under BSL 1.1.
+Cmdr is an extremely fast, keyboard-driven, two-pane file manager for macOS (Linux in alpha), built with Rust, Tauri 2, and Svelte 5. It indexes your entire drive in minutes, shows directory sizes everywhere, and offers instant search and keyboard-driven everything. Optional AI features (natural-language search, Ask Cmdr chat, AI rename, and AI file organization) are off by default and can run fully on-device. Translated into ${shippedLanguageCount} languages. Free for personal use, source-available under BSL 1.1.
 
 Current version: ${version}
 Release date: ${latestRelease.pub_date.split('T')[0]}
@@ -33,11 +43,12 @@ Release date: ${latestRelease.pub_date.split('T')[0]}
 - [Download (Apple Silicon)](${dmgUrls.aarch64}): DMG installer for Apple Silicon Macs
 - [Download (Intel)](${dmgUrls.x86_64}): DMG installer for Intel Macs
 - [Download (Universal)](${dmgUrls.universal}): DMG installer that works on both architectures
+- [Live demo](${site}/demo/): The real app running in the browser on a sample drive, nothing to install
 - [Pricing](${site}/pricing/): Free for personal use, $59 once for commercial use
 - [Blog](${site}/blog/): Updates and news
 - [Changelog](${site}/changelog/): Release notes
 - [Roadmap](${site}/roadmap/): What's coming next
-- [GitHub](https://github.com/vdavid/cmdr): Source code and issues
+- [GitHub](https://github.com/getcmdr/cmdr): Source code and issues
 - [RSS feed](${site}/rss.xml): Subscribe to blog updates
 - [Privacy policy](${site}/privacy-policy/): How we handle your data
 - [Terms and conditions](${site}/terms-and-conditions/): Terms of use
@@ -46,27 +57,9 @@ Release date: ${latestRelease.pub_date.split('T')[0]}
 
 ## Features
 
-### Core features
+Every feature with its status (stable, beta, alpha, or planned) and an honest one-line note, the same list the [features page](${site}/features/) shows beside its product clips. AI features are optional and off by default.
 
-- **Live full-disk index**: Indexes your entire drive once in about 4 minutes. Then stays current forever, even across restarts. Shows precise, up-to-date folder sizes. Instant search.
-- **Blazing fast**: Built in Rust. Opens a 100k-file folder in 4 seconds with icons, sizes, and dates. Startup is near-instant.
-- **Keyboard-first**: Navigate, select, copy, move without touching your mouse. Two panes, tabs, command palette. Every action has a keyboard shortcut, and you can customize them all.
-
-### AI features (in active development)
-
-- **Smart search** (rough around the edges): Find files by describing them in plain English: "that PDF contract from last month" or "screenshots with error messages." No need to remember exact file names.
-- **Natural language rename** (coming soon): Type "make these lowercase and add date prefix" and watch it happen. No regex, no scripts, just words. Cmdr understands your intent and renames files accordingly.
-- **AI batch operations** (coming soon): Organize hundreds of files with a single command. Tell Cmdr to "sort these into folders by project name" and it figures out the rest.
-- **Tabs**: Multiple tabs per pane with pinning, persistence, and per-tab sorting.
-- **File viewer**: Built-in viewer for text files with search, syntax highlighting, and support for very large files.
-- **Drive indexing**: Index your drives for fast search with an efficient integer-keyed database schema.
-- **Clipboard**: Full clipboard support with Finder interop. Copy, cut, and paste files between Cmdr and Finder.
-- **Delete and trash**: Trash by default, permanent delete with confirmation. Batch operations with progress and cancellation.
-- **Network shares**: Connect to SMB network shares with saved credentials, mDNS discovery, and timeout protection.
-- **Disk space display**: See free space per volume in the status bar and volume dropdown.
-- **Custom tooltips**: Glass-effect tooltips with shortcut badges and smart positioning.
-- **Accent color**: Choose between macOS system accent or Cmdr gold, with optional gold folder icons.
-- **Command palette**: Quick access to every action in the app.
+${featureLines}
 
 ## Tech stack
 
@@ -82,7 +75,7 @@ Release date: ${latestRelease.pub_date.split('T')[0]}
 ### Personal (free)
 
 - The whole file manager
-- Cmdr AI, free during the beta (later it moves to a Pro plan with hosted models included; the file manager stays free for personal use)
+- Cmdr AI, free during the beta, on your own provider key or the on-device model (a Pro plan with hosted models may come later; the file manager stays free for personal use)
 - Unlimited machines
 - Automatic updates
 - No commercial use
@@ -115,11 +108,11 @@ Nothing breaks. The last version you were entitled to keeps working, for as long
 
 ### Do I pay extra for Cmdr AI?
 
-Not during the beta: Cmdr AI is free for everyone right now. It runs on an API key you bring from a provider you pick, or fully on-device with a local model. Later, Cmdr AI moves to a Pro plan that includes hosted models, so no API key is needed. The file manager itself stays free for personal use, and a Commercial license bought today keeps Cmdr AI with your own key or the on-device model for as long as your updates run.
+Not during the beta: Cmdr AI is free for everyone right now. It runs on an API key you bring from a provider you pick, or fully on-device with a local model. A Pro plan that includes hosted models, so no API key is needed, may come later. The file manager itself stays free for personal use, and a Commercial license bought today keeps Cmdr AI with your own key or the on-device model for as long as your updates run.
 
 ### Can I see the source code?
 
-Yes! Cmdr is source-available on GitHub at https://github.com/vdavid/cmdr. You can view, learn from, and modify the code. The license (BSL 1.1) converts to AGPL-3.0 after three years.
+Yes! Cmdr is source-available on GitHub at https://github.com/getcmdr/cmdr. You can view, learn from, and modify the code. The license (BSL 1.1) converts to AGPL-3.0 after three years.
 
 ### What if I regret the purchase?
 

@@ -19,9 +19,9 @@
   "@errors.listing.notEnoughMemory.explanation": {
     "sourceHash": "ff103cd"
   },
-  "errors.listing.notEnoughMemory.suggestion": "Voici ce que vous pouvez essayer :\n- Fermez quelques apps pour libérer de la mémoire, surtout celles qui consomment beaucoup de ressources (navigateurs avec de nombreux onglets, éditeurs, apps multimédias)\n- Vérifiez l’utilisation de la mémoire dans le **Moniteur d’activité** (cherchez-le dans Spotlight)\n- Revenez ici pour réessayer",
+  "errors.listing.notEnoughMemory.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Fermez quelques apps pour libérer de la mémoire, surtout celles qui consomment beaucoup de ressources (navigateurs avec de nombreux onglets, éditeurs, apps multimédias)\n- Vérifiez l’utilisation de la mémoire dans le **Moniteur d’activité** (cherchez-le dans Spotlight)\n- Revenez ici pour réessayer} windows {Voici ce que vous pouvez essayer :\n- Fermez quelques apps pour libérer de la mémoire, surtout celles qui consomment beaucoup de ressources (navigateurs avec de nombreux onglets, éditeurs, apps multimédias)\n- Vérifiez l’utilisation de la mémoire dans le **Gestionnaire des tâches** (appuyez sur Ctrl+Maj+Échap)\n- Revenez ici pour réessayer} other {Voici ce que vous pouvez essayer :\n- Fermez quelques apps pour libérer de la mémoire, surtout celles qui consomment beaucoup de ressources (navigateurs avec de nombreux onglets, éditeurs, apps multimédias)\n- Vérifiez l’utilisation de la mémoire dans votre moniteur système\n- Revenez ici pour réessayer}}",
   "@errors.listing.notEnoughMemory.suggestion": {
-    "sourceHash": "d05a4e4"
+    "sourceHash": "5b716f4"
   },
   "errors.listing.resourceBusy.title": "Ressource occupée",
   "@errors.listing.resourceBusy.title": {
@@ -31,9 +31,9 @@
   "@errors.listing.resourceBusy.explanation": {
     "sourceHash": "18a07d9"
   },
-  "errors.listing.resourceBusy.suggestion": "Patientez un instant, puis revenez ici. Si cela continue, vérifiez quelle app pourrait garder le fichier ouvert (dans Terminal, lancez `lsof +D <folder-path>` pour voir quels processus utilisent ce dossier).",
+  "errors.listing.resourceBusy.suggestion": "{platform, select, macos {Patientez un instant, puis revenez ici. Si cela continue, vérifiez quelle app pourrait garder le fichier ouvert (dans Terminal, lancez `lsof +D <folder-path>` pour voir quels processus utilisent ce dossier).} windows {Patientez un instant, puis revenez ici. Si cela continue, vérifiez quelle app pourrait garder le dossier ouvert : dans le **Moniteur de ressources** (cherchez-le dans Démarrer), ouvrez l’onglet Processeur et cherchez le nom du dossier dans **Handles associés**.} other {Patientez un instant, puis revenez ici. Si cela continue, vérifiez quelle app pourrait garder le fichier ouvert (dans un terminal, lancez `lsof +D <folder-path>` pour voir quels processus utilisent ce dossier).}}",
   "@errors.listing.resourceBusy.suggestion": {
-    "sourceHash": "fa266e6"
+    "sourceHash": "31ef425"
   },
   "errors.listing.temporarilyUnavailable.title": "Temporairement indisponible",
   "@errors.listing.temporarilyUnavailable.title": {
@@ -43,21 +43,21 @@
   "@errors.listing.temporarilyUnavailable.explanation": {
     "sourceHash": "2193876"
   },
-  "errors.listing.temporarilyUnavailable.suggestion": "Revenez ici pour réessayer. Cela se résout généralement tout seul. Si cela continue, le système est peut-être très sollicité. Consultez le **Moniteur d’activité** pour repérer les apps qui consomment beaucoup de ressources.",
+  "errors.listing.temporarilyUnavailable.suggestion": "{platform, select, macos {Revenez ici pour réessayer. Cela se résout généralement tout seul. Si cela continue, le système est peut-être très sollicité. Consultez le **Moniteur d’activité** pour repérer les apps qui consomment beaucoup de ressources.} windows {Revenez ici pour réessayer. Cela se résout généralement tout seul. Si cela continue, le système est peut-être très sollicité. Consultez le **Gestionnaire des tâches** pour repérer les apps qui consomment beaucoup de ressources.} other {Revenez ici pour réessayer. Cela se résout généralement tout seul. Si cela continue, le système est peut-être très sollicité. Consultez votre moniteur système pour repérer les apps qui consomment beaucoup de ressources.}}",
   "@errors.listing.temporarilyUnavailable.suggestion": {
-    "sourceHash": "1ec4aef"
+    "sourceHash": "a677915"
   },
   "errors.listing.networkDown.title": "Le réseau est hors service",
   "@errors.listing.networkDown.title": {
     "sourceHash": "399ab40"
   },
-  "errors.listing.networkDown.explanation": "La connexion réseau de votre Mac est hors service, Cmdr ne peut donc pas accéder à ce volume. Cela peut vouloir dire que le Wi-Fi est déconnecté, qu’un câble Ethernet est débranché ou que l’interface réseau est désactivée.",
+  "errors.listing.networkDown.explanation": "{platform, select, macos {La connexion réseau de votre Mac est hors service, Cmdr ne peut donc pas accéder à ce volume. Cela peut vouloir dire que le Wi-Fi est déconnecté, qu’un câble Ethernet est débranché ou que l’interface réseau est désactivée.} windows {La connexion réseau de votre PC est hors service, Cmdr ne peut donc pas accéder à ce volume. Cela peut vouloir dire que le Wi-Fi est déconnecté, qu’un câble Ethernet est débranché ou que la carte réseau est désactivée.} other {La connexion réseau de votre ordinateur est hors service, Cmdr ne peut donc pas accéder à ce volume. Cela peut vouloir dire que le Wi-Fi est déconnecté, qu’un câble Ethernet est débranché ou que l’interface réseau est désactivée.}}",
   "@errors.listing.networkDown.explanation": {
-    "sourceHash": "179f8bb"
+    "sourceHash": "e5fcd3d"
   },
-  "errors.listing.networkDown.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez l’état du Wi-Fi ou de l’Ethernet dans **{system_settings} > Réseau**\n- Si vous êtes en Wi-Fi, essayez de le désactiver puis de le réactiver\n- Dans Terminal, lancez `ping google.com` pour tester votre connexion\n- Revenez ici une fois de nouveau en ligne",
+  "errors.listing.networkDown.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez l’état du Wi-Fi ou de l’Ethernet dans **{system_settings} > Réseau**\n- Si vous êtes en Wi-Fi, essayez de le désactiver puis de le réactiver\n- Dans Terminal, lancez `ping google.com` pour tester votre connexion\n- Revenez ici une fois de nouveau en ligne} windows {Voici ce que vous pouvez essayer :\n- Vérifiez l’état du Wi-Fi ou de l’Ethernet dans **Paramètres > Réseau et Internet**\n- Si vous êtes en Wi-Fi, essayez de le désactiver puis de le réactiver\n- Dans PowerShell, lancez `ping google.com` pour tester votre connexion\n- Revenez ici une fois de nouveau en ligne} other {Voici ce que vous pouvez essayer :\n- Vérifiez l’état du Wi-Fi ou de l’Ethernet dans les réglages réseau de votre système\n- Si vous êtes en Wi-Fi, essayez de le désactiver puis de le réactiver\n- Dans un terminal, lancez `ping google.com` pour tester votre connexion\n- Revenez ici une fois de nouveau en ligne}}",
   "@errors.listing.networkDown.suggestion": {
-    "sourceHash": "bf4b517"
+    "sourceHash": "1712df1"
   },
   "errors.listing.networkConnectionDropped.title": "Connexion réseau perdue",
   "@errors.listing.networkConnectionDropped.title": {
@@ -91,9 +91,9 @@
   "@errors.listing.connectionReset.explanation": {
     "sourceHash": "3ccfa1c"
   },
-  "errors.listing.connectionReset.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que le serveur est en marche\n- Dans Terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici pour réessayer",
+  "errors.listing.connectionReset.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que le serveur est en marche\n- Dans Terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici pour réessayer} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que le serveur est en marche\n- Dans PowerShell, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici pour réessayer} other {Voici ce que vous pouvez essayer :\n- Vérifiez que le serveur est en marche\n- Dans un terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici pour réessayer}}",
   "@errors.listing.connectionReset.suggestion": {
-    "sourceHash": "d980663"
+    "sourceHash": "85ce28a"
   },
   "errors.listing.connectionTimedOutErrno.title": "Délai de connexion dépassé",
   "@errors.listing.connectionTimedOutErrno.title": {
@@ -103,9 +103,9 @@
   "@errors.listing.connectionTimedOutErrno.explanation": {
     "sourceHash": "c088c41"
   },
-  "errors.listing.connectionTimedOutErrno.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que l’appareil ou le serveur est allumé et joignable\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Dans Terminal, essayez `ping <hostname>` pour tester la connectivité\n- Revenez ici pour réessayer",
+  "errors.listing.connectionTimedOutErrno.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que l’appareil ou le serveur est allumé et joignable\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Dans Terminal, essayez `ping <hostname>` pour tester la connectivité\n- Revenez ici pour réessayer} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que l’appareil ou le serveur est allumé et joignable\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Dans PowerShell, essayez `ping <hostname>` pour tester la connectivité\n- Revenez ici pour réessayer} other {Voici ce que vous pouvez essayer :\n- Vérifiez que l’appareil ou le serveur est allumé et joignable\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Dans un terminal, essayez `ping <hostname>` pour tester la connectivité\n- Revenez ici pour réessayer}}",
   "@errors.listing.connectionTimedOutErrno.suggestion": {
-    "sourceHash": "230ef64"
+    "sourceHash": "446063f"
   },
   "errors.listing.hostDown.title": "L’hôte est hors service",
   "@errors.listing.hostDown.title": {
@@ -115,9 +115,9 @@
   "@errors.listing.hostDown.explanation": {
     "sourceHash": "e175712"
   },
-  "errors.listing.hostDown.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que l’hôte est allumé et connecté au réseau\n- Dans Terminal, essayez `ping <hostname>` pour vérifier s’il est joignable\n- Si c’est un NAS ou un serveur, consultez son interface d’administration\n- Revenez ici une fois l’hôte de retour",
+  "errors.listing.hostDown.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que l’hôte est allumé et connecté au réseau\n- Dans Terminal, essayez `ping <hostname>` pour vérifier s’il est joignable\n- Si c’est un NAS ou un serveur, consultez son interface d’administration\n- Revenez ici une fois l’hôte de retour} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que l’hôte est allumé et connecté au réseau\n- Dans PowerShell, essayez `ping <hostname>` pour vérifier s’il est joignable\n- Si c’est un NAS ou un serveur, consultez son interface d’administration\n- Revenez ici une fois l’hôte de retour} other {Voici ce que vous pouvez essayer :\n- Vérifiez que l’hôte est allumé et connecté au réseau\n- Dans un terminal, essayez `ping <hostname>` pour vérifier s’il est joignable\n- Si c’est un NAS ou un serveur, consultez son interface d’administration\n- Revenez ici une fois l’hôte de retour}}",
   "@errors.listing.hostDown.suggestion": {
-    "sourceHash": "7a8ecd8"
+    "sourceHash": "238aad1"
   },
   "errors.listing.staleConnection.title": "Connexion périmée",
   "@errors.listing.staleConnection.title": {
@@ -127,9 +127,9 @@
   "@errors.listing.staleConnection.explanation": {
     "sourceHash": "3712df2"
   },
-  "errors.listing.staleConnection.suggestion": "Voici ce que vous pouvez essayer :\n- Quittez ce dossier puis revenez-y\n- Si c’est un disque réseau, essayez de le démonter puis de le remonter dans le Finder\n- Vérifiez que le serveur qui héberge ce dossier est en marche\n- Dans Terminal, lancez `mount` pour voir les volumes actuellement montés",
+  "errors.listing.staleConnection.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Quittez ce dossier puis revenez-y\n- Si c’est un disque réseau, essayez de le démonter puis de le remonter dans le Finder\n- Vérifiez que le serveur qui héberge ce dossier est en marche\n- Dans Terminal, lancez `mount` pour voir les volumes actuellement montés} windows {Voici ce que vous pouvez essayer :\n- Quittez ce dossier puis revenez-y\n- Si c’est un lecteur réseau, essayez de le déconnecter puis de le reconnecter dans l’Explorateur de fichiers\n- Vérifiez que le serveur qui héberge ce dossier est en marche\n- Dans PowerShell, lancez `net use` pour voir vos lecteurs réseau connectés} other {Voici ce que vous pouvez essayer :\n- Quittez ce dossier puis revenez-y\n- Si c’est un disque réseau, essayez de le démonter puis de le remonter dans votre gestionnaire de fichiers\n- Vérifiez que le serveur qui héberge ce dossier est en marche\n- Dans un terminal, lancez `mount` pour voir les volumes actuellement montés}}",
   "@errors.listing.staleConnection.suggestion": {
-    "sourceHash": "73de81d"
+    "sourceHash": "0264ba5"
   },
   "errors.listing.lockUnavailable.title": "Verrou indisponible",
   "@errors.listing.lockUnavailable.title": {
@@ -139,9 +139,9 @@
   "@errors.listing.lockUnavailable.explanation": {
     "sourceHash": "154df3c"
   },
-  "errors.listing.lockUnavailable.suggestion": "Voici ce que vous pouvez essayer :\n- Fermez quelques apps, surtout celles qui travaillent avec de nombreux fichiers (éditeurs, IDE, outils de sauvegarde)\n- Dans Terminal, lancez `lsof | wc -l` pour voir combien de fichiers sont ouverts dans toutes les apps\n- Si le problème persiste, vous pouvez relever la limite avec `ulimit -n 4096` dans Terminal\n- Revenez ici pour réessayer",
+  "errors.listing.lockUnavailable.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Fermez quelques apps, surtout celles qui travaillent avec de nombreux fichiers (éditeurs, IDE, outils de sauvegarde)\n- Dans Terminal, lancez `lsof | wc -l` pour voir combien de fichiers sont ouverts dans toutes les apps\n- Si le problème persiste, vous pouvez relever la limite avec `ulimit -n 4096` dans Terminal\n- Revenez ici pour réessayer} windows {Voici ce que vous pouvez essayer :\n- Fermez quelques apps, surtout celles qui travaillent avec de nombreux fichiers (éditeurs, IDE, outils de sauvegarde)\n- Si cela continue, redémarrez votre PC\n- Revenez ici pour réessayer} other {Voici ce que vous pouvez essayer :\n- Fermez quelques apps, surtout celles qui travaillent avec de nombreux fichiers (éditeurs, IDE, outils de sauvegarde)\n- Dans un terminal, lancez `lsof | wc -l` pour voir combien de fichiers sont ouverts dans toutes les apps\n- Si le problème persiste, vous pouvez relever la limite avec `ulimit -n 4096` dans un terminal\n- Revenez ici pour réessayer}}",
   "@errors.listing.lockUnavailable.suggestion": {
-    "sourceHash": "a9f23bd"
+    "sourceHash": "1fa1762"
   },
   "errors.listing.cancelledErrno.title": "Opération annulée",
   "@errors.listing.cancelledErrno.title": {
@@ -159,13 +159,13 @@
   "@errors.listing.notPermitted.title": {
     "sourceHash": "8ec5f4b"
   },
-  "errors.listing.notPermitted.explanation": "macOS a empêché Cmdr d’accéder à `{path}`. Cela signifie généralement que le dossier est protégé par les règles de sécurité de macOS, ou que Cmdr n’a pas encore reçu les autorisations nécessaires.",
+  "errors.listing.notPermitted.explanation": "{platform, select, macos {macOS a empêché Cmdr d’accéder à `{path}`. Cela signifie généralement que le dossier est protégé par les règles de sécurité de macOS, ou que Cmdr n’a pas encore reçu les autorisations nécessaires.} windows {Windows a empêché Cmdr d’accéder à `{path}`. Cela signifie généralement que le dossier est protégé par Windows, ou que votre compte n’a pas l’autorisation de l’ouvrir.} other {Cmdr n’a pas été autorisé à accéder à `{path}`. Cela signifie généralement que les autorisations du dossier ne le permettent pas, ou qu’une règle de sécurité (comme SELinux ou AppArmor) le protège.}}",
   "@errors.listing.notPermitted.explanation": {
-    "sourceHash": "e28dd0e"
+    "sourceHash": "9f159af"
   },
-  "errors.listing.notPermitted.suggestion": "Voici ce que vous pouvez essayer :\n- Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez l’accès à Cmdr\n- Si c’est un dossier protégé par le système, vous devrez peut-être accorder à Cmdr l’**{full_disk_access}** sous {privacy_and_security}\n- Dans Terminal, lancez `ls -la` sur ce chemin pour vérifier le propriétaire et les autorisations",
+  "errors.listing.notPermitted.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez l’accès à Cmdr\n- Si c’est un dossier protégé par le système, vous devrez peut-être accorder à Cmdr l’**{full_disk_access}** sous {privacy_and_security}\n- Dans Terminal, lancez `ls -la` sur ce chemin pour vérifier le propriétaire et les autorisations} windows {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier dans l’Explorateur de fichiers : faites un clic droit dessus, sélectionnez **Propriétés** et regardez sous **Sécurité**\n- Si c’est un dossier système, Windows le garde peut-être inaccessible volontairement\n- Dans PowerShell, lancez `icacls \"<folder-path>\"` pour voir qui y a accès} other {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier dans votre gestionnaire de fichiers : ouvrez ses propriétés et regardez sous **Permissions**\n- Si c’est un dossier système, il faut peut-être des droits d’administrateur\n- Dans un terminal, lancez `ls -la` sur ce chemin pour vérifier le propriétaire et les autorisations}}",
   "@errors.listing.notPermitted.suggestion": {
-    "sourceHash": "2926956"
+    "sourceHash": "367f19a"
   },
   "errors.listing.pathNotFoundErrno.title": "Chemin introuvable",
   "@errors.listing.pathNotFoundErrno.title": {
@@ -175,21 +175,21 @@
   "@errors.listing.pathNotFoundErrno.explanation": {
     "sourceHash": "bfb9636"
   },
-  "errors.listing.pathNotFoundErrno.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que le chemin est correctement orthographié\n- Si c’est sur un disque réseau, assurez-vous qu’il est connecté et que le partage est accessible\n- Allez dans le dossier parent et cherchez-y l’élément\n- Dans Terminal, lancez `ls -la` sur le dossier parent pour voir ce qui s’y trouve",
+  "errors.listing.pathNotFoundErrno.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que le chemin est correctement orthographié\n- Si c’est sur un disque réseau, assurez-vous qu’il est connecté et que le partage est accessible\n- Allez dans le dossier parent et cherchez-y l’élément\n- Dans Terminal, lancez `ls -la` sur le dossier parent pour voir ce qui s’y trouve} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que le chemin est correctement orthographié\n- Si c’est sur un lecteur réseau, assurez-vous qu’il est connecté et que le partage est accessible\n- Allez dans le dossier parent et cherchez-y l’élément\n- Dans PowerShell, lancez `dir` dans le dossier parent pour voir ce qui s’y trouve} other {Voici ce que vous pouvez essayer :\n- Vérifiez que le chemin est correctement orthographié\n- Si c’est sur un disque réseau, assurez-vous qu’il est connecté et que le partage est accessible\n- Allez dans le dossier parent et cherchez-y l’élément\n- Dans un terminal, lancez `ls -la` sur le dossier parent pour voir ce qui s’y trouve}}",
   "@errors.listing.pathNotFoundErrno.suggestion": {
-    "sourceHash": "8a51477"
+    "sourceHash": "eabe5b2"
   },
   "errors.listing.noPermissionErrno.title": "Pas d’autorisation",
   "@errors.listing.noPermissionErrno.title": {
     "sourceHash": "201c89b"
   },
-  "errors.listing.noPermissionErrno.explanation": "Cmdr n’a pas l’autorisation d’accéder à `{path}`. macOS contrôle quelles apps peuvent accéder à quels dossiers, et Cmdr n’a pas encore reçu l’accès à celui-ci.",
+  "errors.listing.noPermissionErrno.explanation": "{platform, select, macos {Cmdr n’a pas l’autorisation d’accéder à `{path}`. macOS contrôle quelles apps peuvent accéder à quels dossiers, et Cmdr n’a pas encore reçu l’accès à celui-ci.} windows {Cmdr n’a pas l’autorisation d’accéder à `{path}`. Votre compte Windows n’est pas autorisé à ouvrir ce dossier.} other {Cmdr n’a pas l’autorisation d’accéder à `{path}`. Votre compte utilisateur n’est pas autorisé à ouvrir ce dossier.}}",
   "@errors.listing.noPermissionErrno.explanation": {
-    "sourceHash": "3871273"
+    "sourceHash": "08a2f03"
   },
-  "errors.listing.noPermissionErrno.suggestion": "Voici ce que vous pouvez essayer :\n- Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez l’accès à Cmdr\n- Vérifiez les autorisations du dossier dans le Finder : faites un clic droit dessus, choisissez Lire les informations, et regardez sous Partage et permissions\n- Si c’est un dossier partagé, demandez au propriétaire de mettre à jour les autorisations\n- Dans Terminal, lancez `ls -la` sur ce chemin pour voir les autorisations actuelles",
+  "errors.listing.noPermissionErrno.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez l’accès à Cmdr\n- Vérifiez les autorisations du dossier dans le Finder : faites un clic droit dessus, choisissez Lire les informations, et regardez sous Partage et permissions\n- Si c’est un dossier partagé, demandez au propriétaire de mettre à jour les autorisations\n- Dans Terminal, lancez `ls -la` sur ce chemin pour voir les autorisations actuelles} windows {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier dans l’Explorateur de fichiers : faites un clic droit dessus, sélectionnez **Propriétés** et regardez sous **Sécurité**\n- Si c’est un dossier partagé, demandez au propriétaire de mettre à jour les autorisations\n- Dans PowerShell, lancez `icacls \"<folder-path>\"` pour voir les autorisations actuelles} other {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier dans votre gestionnaire de fichiers : ouvrez ses propriétés et regardez sous **Permissions**\n- Si c’est un dossier partagé, demandez au propriétaire de mettre à jour les autorisations\n- Dans un terminal, lancez `ls -la` sur ce chemin pour voir les autorisations actuelles}}",
   "@errors.listing.noPermissionErrno.suggestion": {
-    "sourceHash": "4b513ef"
+    "sourceHash": "d1ce430"
   },
   "errors.listing.alreadyExistsErrno.title": "Existe déjà",
   "@errors.listing.alreadyExistsErrno.title": {
@@ -247,9 +247,9 @@
   "@errors.listing.diskFullErrno.explanation": {
     "sourceHash": "3915993"
   },
-  "errors.listing.diskFullErrno.suggestion": "Voici ce que vous pouvez essayer :\n- Libérez de l’espace en déplaçant ou en supprimant des fichiers dont vous n’avez plus besoin\n- Videz la corbeille (faites un clic droit sur l’icône de la corbeille dans le Dock)\n- Dans Terminal, lancez `df -h` pour voir l’espace restant sur chaque volume\n- Consultez **{system_settings} > Général > Stockage** pour un détail de ce qui occupe l’espace",
+  "errors.listing.diskFullErrno.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en déplaçant ou en supprimant des fichiers dont vous n’avez plus besoin\n- Videz la corbeille (faites un clic droit sur l’icône de la corbeille dans le Dock)\n- Dans Terminal, lancez `df -h` pour voir l’espace restant sur chaque volume\n- Consultez **{system_settings} > Général > Stockage** pour un détail de ce qui occupe l’espace} windows {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en déplaçant ou en supprimant des fichiers dont vous n’avez plus besoin\n- Videz la Corbeille (faites un clic droit dessus sur le Bureau et sélectionnez **Vider la Corbeille**)\n- Consultez **Paramètres > Système > Stockage** pour un détail de ce qui occupe l’espace} other {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en déplaçant ou en supprimant des fichiers dont vous n’avez plus besoin\n- Videz la corbeille dans votre gestionnaire de fichiers\n- Dans un terminal, lancez `df -h` pour voir l’espace restant sur chaque volume}}",
   "@errors.listing.diskFullErrno.suggestion": {
-    "sourceHash": "f2eb27b"
+    "sourceHash": "bba2927"
   },
   "errors.listing.readOnlyVolumeErrno.title": "Volume en lecture seule",
   "@errors.listing.readOnlyVolumeErrno.title": {
@@ -271,9 +271,9 @@
   "@errors.listing.notSupportedErrno.explanation": {
     "sourceHash": "a0ca28f"
   },
-  "errors.listing.notSupportedErrno.suggestion": "Essayez une autre approche, ou utilisez le Finder pour cette opération. Si vous travaillez avec un disque externe, il est peut-être formaté avec un système de fichiers qui a des limites (par exemple, FAT32 ne peut pas stocker de fichiers de 4 Gio ou plus).",
+  "errors.listing.notSupportedErrno.suggestion": "{platform, select, macos {Essayez une autre approche, ou utilisez le Finder pour cette opération. Si vous travaillez avec un disque externe, il est peut-être formaté avec un système de fichiers qui a des limites (par exemple, FAT32 ne peut pas stocker de fichiers de 4 Gio ou plus).} windows {Essayez une autre approche, ou utilisez l’Explorateur de fichiers pour cette opération. Si vous travaillez avec un lecteur externe, il est peut-être formaté avec un système de fichiers qui a des limites (par exemple, FAT32 ne peut pas stocker de fichiers de 4 Gio ou plus).} other {Essayez une autre approche, ou utilisez votre gestionnaire de fichiers pour cette opération. Si vous travaillez avec un disque externe, il est peut-être formaté avec un système de fichiers qui a des limites (par exemple, FAT32 ne peut pas stocker de fichiers de 4 Gio ou plus).}}",
   "@errors.listing.notSupportedErrno.suggestion": {
-    "sourceHash": "8fea918"
+    "sourceHash": "c5735be"
   },
   "errors.listing.networkUnreachable.title": "Réseau inaccessible",
   "@errors.listing.networkUnreachable.title": {
@@ -283,21 +283,21 @@
   "@errors.listing.networkUnreachable.explanation": {
     "sourceHash": "d3c1975"
   },
-  "errors.listing.networkUnreachable.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Assurez-vous d’être sur le bon réseau (par exemple, le Wi-Fi de votre bureau ou un VPN)\n- Dans Terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici une fois connecté",
+  "errors.listing.networkUnreachable.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Assurez-vous d’être sur le bon réseau (par exemple, le Wi-Fi de votre bureau ou un VPN)\n- Dans Terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici une fois connecté} windows {Voici ce que vous pouvez essayer :\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Assurez-vous d’être sur le bon réseau (par exemple, le Wi-Fi de votre bureau ou un VPN)\n- Dans PowerShell, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici une fois la connexion établie} other {Voici ce que vous pouvez essayer :\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Assurez-vous d’être sur le bon réseau (par exemple, le Wi-Fi de votre bureau ou un VPN)\n- Dans un terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici une fois la connexion établie}}",
   "@errors.listing.networkUnreachable.suggestion": {
-    "sourceHash": "7feb3cb"
+    "sourceHash": "75cc2f7"
   },
   "errors.listing.connectionRefused.title": "Connexion refusée",
   "@errors.listing.connectionRefused.title": {
     "sourceHash": "1a28032"
   },
-  "errors.listing.connectionRefused.explanation": "Le serveur a activement refusé la connexion. Cela signifie généralement que le logiciel serveur (par exemple, un service SMB ou NFS) n’est pas en marche, ou qu’il est configuré pour rejeter les connexions depuis ce Mac.",
+  "errors.listing.connectionRefused.explanation": "{platform, select, macos {Le serveur a activement refusé la connexion. Cela signifie généralement que le logiciel serveur (par exemple, un service SMB ou NFS) n’est pas en marche, ou qu’il est configuré pour rejeter les connexions depuis ce Mac.} windows {Le serveur a activement refusé la connexion. Cela signifie généralement que le logiciel serveur (par exemple, un service SMB ou NFS) n’est pas en marche, ou qu’il est configuré pour rejeter les connexions depuis ce PC.} other {Le serveur a activement refusé la connexion. Cela signifie généralement que le logiciel serveur (par exemple, un service SMB ou NFS) n’est pas en marche, ou qu’il est configuré pour rejeter les connexions depuis cet ordinateur.}}",
   "@errors.listing.connectionRefused.explanation": {
-    "sourceHash": "88e1ac7"
+    "sourceHash": "75e0ad7"
   },
-  "errors.listing.connectionRefused.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que le serveur est en marche et que son service de partage de fichiers est actif\n- Vérifiez que l’adresse et le port du serveur sont corrects\n- Dans Terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici pour réessayer",
+  "errors.listing.connectionRefused.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que le serveur est en marche et que son service de partage de fichiers est actif\n- Vérifiez que l’adresse et le port du serveur sont corrects\n- Dans Terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici pour réessayer} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que le serveur est en marche et que son service de partage de fichiers est actif\n- Vérifiez que l’adresse et le port du serveur sont corrects\n- Dans PowerShell, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici pour réessayer} other {Voici ce que vous pouvez essayer :\n- Vérifiez que le serveur est en marche et que son service de partage de fichiers est actif\n- Vérifiez que l’adresse et le port du serveur sont corrects\n- Dans un terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Revenez ici pour réessayer}}",
   "@errors.listing.connectionRefused.suggestion": {
-    "sourceHash": "17decc3"
+    "sourceHash": "aebd280"
   },
   "errors.listing.symlinkLoopErrno.title": "Boucle de liens symboliques",
   "@errors.listing.symlinkLoopErrno.title": {
@@ -307,17 +307,17 @@
   "@errors.listing.symlinkLoopErrno.explanation": {
     "sourceHash": "4157be6"
   },
-  "errors.listing.symlinkLoopErrno.suggestion": "Voici ce que vous pouvez essayer :\n- Dans Terminal, lancez `ls -la` sur ce chemin pour voir où pointent les liens symboliques\n- Trouvez et corrigez le lien qui crée la boucle\n- Si vous ne savez pas quel lien pose problème, suivez-les un par un avec `readlink <path>`",
+  "errors.listing.symlinkLoopErrno.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Dans Terminal, lancez `ls -la` sur ce chemin pour voir où pointent les liens symboliques\n- Trouvez et corrigez le lien qui crée la boucle\n- Si vous ne savez pas quel lien pose problème, suivez-les un par un avec `readlink <path>`} windows {Voici ce que vous pouvez essayer :\n- Dans PowerShell, lancez `Get-ChildItem -Force | Select-Object Name, LinkType, Target` dans ce dossier pour voir où pointent les liens\n- Trouvez et corrigez le lien qui crée la boucle\n- Si vous ne savez pas quel lien pose problème, suivez-les un par un} other {Voici ce que vous pouvez essayer :\n- Dans un terminal, lancez `ls -la` sur ce chemin pour voir où pointent les liens symboliques\n- Trouvez et corrigez le lien qui crée la boucle\n- Si vous ne savez pas quel lien pose problème, suivez-les un par un avec `readlink <path>`}}",
   "@errors.listing.symlinkLoopErrno.suggestion": {
-    "sourceHash": "eed9a5a"
+    "sourceHash": "9b5c2d2"
   },
   "errors.listing.nameTooLongErrno.title": "Nom trop long",
   "@errors.listing.nameTooLongErrno.title": {
     "sourceHash": "de4bc1d"
   },
-  "errors.listing.nameTooLongErrno.explanation": "Le nom du fichier ou du dossier dépasse la limite du système (255 caractères sur la plupart des volumes Mac). Cela peut aussi arriver quand le chemin complet (tous les dossiers réunis) dépasse la longueur de chemin maximale du système.",
+  "errors.listing.nameTooLongErrno.explanation": "{platform, select, macos {Le nom du fichier ou du dossier dépasse la limite du système (255 caractères sur la plupart des volumes Mac). Cela peut aussi arriver quand le chemin complet (tous les dossiers réunis) dépasse la longueur de chemin maximale du système.} windows {Le nom du fichier ou du dossier dépasse la limite du système (255 caractères pour un nom sur NTFS). Cela peut aussi arriver quand le chemin complet (tous les dossiers réunis) dépasse la longueur de chemin maximale du système.} other {Le nom du fichier ou du dossier dépasse la limite du système (255 octets sur la plupart des systèmes de fichiers Linux). Cela peut aussi arriver quand le chemin complet (tous les dossiers réunis) dépasse la longueur de chemin maximale du système.}}",
   "@errors.listing.nameTooLongErrno.explanation": {
-    "sourceHash": "8b9a6ff"
+    "sourceHash": "c0846c4"
   },
   "errors.listing.nameTooLongErrno.suggestion": "Renommez l’élément avec un nom plus court. Si le nom semble raisonnable, c’est peut-être le chemin complet (y compris tous les dossiers parents) qui est trop long. Essayez de le déplacer vers un chemin plus court.",
   "@errors.listing.nameTooLongErrno.suggestion": {
@@ -331,9 +331,9 @@
   "@errors.listing.hostUnreachable.explanation": {
     "sourceHash": "184b0fc"
   },
-  "errors.listing.hostUnreachable.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que l’hôte est allumé et sur le même réseau\n- Si vous avez besoin d’un VPN pour l’atteindre, assurez-vous que le VPN est connecté\n- Dans Terminal, essayez `ping <hostname>` pour tester la connectivité\n- Revenez ici une fois l’hôte joignable",
+  "errors.listing.hostUnreachable.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que l’hôte est allumé et sur le même réseau\n- Si vous avez besoin d’un VPN pour l’atteindre, assurez-vous que le VPN est connecté\n- Dans Terminal, essayez `ping <hostname>` pour tester la connectivité\n- Revenez ici une fois l’hôte joignable} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que l’hôte est allumé et sur le même réseau\n- Si vous avez besoin d’un VPN pour l’atteindre, assurez-vous que le VPN est connecté\n- Dans PowerShell, essayez `ping <hostname>` pour tester la connectivité\n- Revenez ici une fois l’hôte joignable} other {Voici ce que vous pouvez essayer :\n- Vérifiez que l’hôte est allumé et sur le même réseau\n- Si vous avez besoin d’un VPN pour l’atteindre, assurez-vous que le VPN est connecté\n- Dans un terminal, essayez `ping <hostname>` pour tester la connectivité\n- Revenez ici une fois l’hôte joignable}}",
   "@errors.listing.hostUnreachable.suggestion": {
-    "sourceHash": "c222f76"
+    "sourceHash": "d595833"
   },
   "errors.listing.folderNotEmpty.title": "Dossier non vide",
   "@errors.listing.folderNotEmpty.title": {
@@ -355,9 +355,9 @@
   "@errors.listing.quotaExceeded.explanation": {
     "sourceHash": "b9b0b0e"
   },
-  "errors.listing.quotaExceeded.suggestion": "Voici ce que vous pouvez essayer :\n- Libérez de l’espace en supprimant des fichiers dont vous n’avez plus besoin sur ce volume\n- Demandez à votre administrateur système d’augmenter votre quota\n- Dans Terminal, lancez `quota` pour voir votre utilisation et votre limite actuelles",
+  "errors.listing.quotaExceeded.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en supprimant des fichiers dont vous n’avez plus besoin sur ce volume\n- Demandez à votre administrateur système d’augmenter votre quota\n- Dans Terminal, lancez `quota` pour voir votre utilisation et votre limite actuelles} windows {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en supprimant des fichiers dont vous n’avez plus besoin sur ce volume\n- Demandez à votre administrateur système d’augmenter votre quota} other {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en supprimant des fichiers dont vous n’avez plus besoin sur ce volume\n- Demandez à votre administrateur système d’augmenter votre quota\n- Dans un terminal, lancez `quota` pour voir votre utilisation et votre limite actuelles}}",
   "@errors.listing.quotaExceeded.suggestion": {
-    "sourceHash": "1b5f0df"
+    "sourceHash": "9ad0632"
   },
   "errors.listing.authRequiredEauth.title": "Authentification requise",
   "@errors.listing.authRequiredEauth.title": {
@@ -379,9 +379,9 @@
   "@errors.listing.authRequiredEneedauth.explanation": {
     "sourceHash": "b4e86e5"
   },
-  "errors.listing.authRequiredEneedauth.suggestion": "Voici ce que vous pouvez essayer :\n- Déconnectez puis reconnectez le volume dans le Finder\n- Saisissez votre nom d’utilisateur et votre mot de passe à l’invite\n- Si vous n’êtes pas sûr des identifiants, vérifiez auprès de l’administrateur du serveur",
+  "errors.listing.authRequiredEneedauth.suggestion": "{platform, select, windows {Voici ce que vous pouvez essayer :\n- Déconnectez le lecteur réseau dans l’Explorateur de fichiers, puis reconnectez-le\n- Saisissez votre nom d’utilisateur et votre mot de passe à l’invite\n- En cas de doute sur les identifiants, vérifiez auprès de l’administrateur du serveur} other {Voici ce que vous pouvez essayer :\n- Déconnectez puis reconnectez le volume dans le Finder\n- Saisissez votre nom d’utilisateur et votre mot de passe à l’invite\n- Si vous n’êtes pas sûr des identifiants, vérifiez auprès de l’administrateur du serveur}}",
   "@errors.listing.authRequiredEneedauth.suggestion": {
-    "sourceHash": "a90b520"
+    "sourceHash": "64621a8"
   },
   "errors.listing.devicePoweredOff.title": "Appareil éteint",
   "@errors.listing.devicePoweredOff.title": {
@@ -403,9 +403,9 @@
   "@errors.listing.attributeNotFound.explanation": {
     "sourceHash": "ee39dd8"
   },
-  "errors.listing.attributeNotFound.suggestion": "Ce système de fichiers ne prend peut-être pas en charge les métadonnées dont Cmdr a besoin. Essayez l’opération sur un autre volume, ou copiez d’abord le fichier sur le disque interne de votre Mac.",
+  "errors.listing.attributeNotFound.suggestion": "{platform, select, macos {Ce système de fichiers ne prend peut-être pas en charge les métadonnées dont Cmdr a besoin. Essayez l’opération sur un autre volume, ou copiez d’abord le fichier sur le disque interne de votre Mac.} windows {Ce système de fichiers ne prend peut-être pas en charge les métadonnées dont Cmdr a besoin. Essayez l’opération sur un autre volume, ou copiez d’abord le fichier sur le lecteur interne de votre PC.} other {Ce système de fichiers ne prend peut-être pas en charge les métadonnées dont Cmdr a besoin. Essayez l’opération sur un autre volume, ou copiez d’abord le fichier sur le disque interne de votre ordinateur.}}",
   "@errors.listing.attributeNotFound.suggestion": {
-    "sourceHash": "463ee44"
+    "sourceHash": "e8c2492"
   },
   "errors.listing.diskReadProblem.title": "Problème de lecture du disque",
   "@errors.listing.diskReadProblem.title": {
@@ -415,9 +415,9 @@
   "@errors.listing.diskReadProblem.explanation": {
     "sourceHash": "9e9cd43"
   },
-  "errors.listing.diskReadProblem.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours correctement connecté\n- Ouvrez **Utilitaire de disque** (cherchez-le dans Spotlight) et lancez **S.O.S** sur ce volume\n- Si cela continue, sauvegardez vos données dès que possible. Le disque développe peut-être des secteurs défectueux ou commence à s’user.",
+  "errors.listing.diskReadProblem.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours correctement connecté\n- Ouvrez **Utilitaire de disque** (cherchez-le dans Spotlight) et lancez **S.O.S** sur ce volume\n- Si cela continue, sauvegardez vos données dès que possible. Le disque développe peut-être des secteurs défectueux ou commence à s’user.} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que le lecteur ou l’appareil est toujours correctement connecté\n- Dans l’Explorateur de fichiers, faites un clic droit sur le lecteur, sélectionnez **Propriétés**, puis **Outils > Vérifier** pour l’analyser et y rechercher des problèmes\n- Si cela continue, sauvegardez vos données dès que possible. Le lecteur développe peut-être des secteurs défectueux ou commence à s’user.} other {Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours correctement connecté\n- Vérifiez le système de fichiers avec l’outil de gestion des disques de votre environnement de bureau (par exemple, Disques sous GNOME)\n- Si cela continue, sauvegardez vos données dès que possible. Le disque développe peut-être des secteurs défectueux ou commence à s’user.}}",
   "@errors.listing.diskReadProblem.suggestion": {
-    "sourceHash": "614a5fe"
+    "sourceHash": "11fa23f"
   },
   "errors.listing.unexpectedSystemResponse.title": "Réponse système inattendue",
   "@errors.listing.unexpectedSystemResponse.title": {
@@ -427,9 +427,9 @@
   "@errors.listing.unexpectedSystemResponse.explanation": {
     "sourceHash": "a834896"
   },
-  "errors.listing.unexpectedSystemResponse.suggestion": "Voici ce que vous pouvez essayer :\n- Revenez ici pour réessayer\n- Si cela continue, ouvrez **Utilitaire de disque** (cherchez-le dans Spotlight) et lancez **S.O.S** sur ce volume pour vérifier le système de fichiers",
+  "errors.listing.unexpectedSystemResponse.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Revenez ici pour réessayer\n- Si cela continue, ouvrez **Utilitaire de disque** (cherchez-le dans Spotlight) et lancez **S.O.S** sur ce volume pour vérifier le système de fichiers} windows {Voici ce que vous pouvez essayer :\n- Revenez ici pour réessayer\n- Si cela continue, faites un clic droit sur le lecteur dans l’Explorateur de fichiers, sélectionnez **Propriétés**, puis **Outils > Vérifier** pour vérifier le système de fichiers} other {Voici ce que vous pouvez essayer :\n- Revenez ici pour réessayer\n- Si cela continue, vérifiez le système de fichiers avec l’outil de gestion des disques de votre environnement de bureau (par exemple, Disques sous GNOME)}}",
   "@errors.listing.unexpectedSystemResponse.suggestion": {
-    "sourceHash": "f63d225"
+    "sourceHash": "5a0ffb5"
   },
   "errors.listing.deviceProblem.title": "Problème d’appareil",
   "@errors.listing.deviceProblem.title": {
@@ -447,13 +447,13 @@
   "@errors.listing.couldntReadUnknown.title": {
     "sourceHash": "af30f30"
   },
-  "errors.listing.couldntReadUnknown.explanation": "Cmdr a rencontré un problème inattendu en lisant `{path}`. Consultez les détails techniques ci-dessous pour le code système précis, qui peut aider au dépannage.",
+  "errors.listing.couldntReadUnknown.explanation": "Cmdr a rencontré un problème inattendu en lisant `{path}`. Consultez « Détails techniques » ci-dessous pour le code système précis, qui peut aider au dépannage.",
   "@errors.listing.couldntReadUnknown.explanation": {
-    "sourceHash": "80b9ff5"
+    "sourceHash": "bade4a7"
   },
-  "errors.listing.couldntReadUnknown.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours connecté\n- Revenez ici pour réessayer\n- Si cela continue, ouvrez **Utilitaire de disque** et lancez **S.O.S** sur ce volume",
+  "errors.listing.couldntReadUnknown.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours connecté\n- Revenez ici pour réessayer\n- Si cela continue, ouvrez **Utilitaire de disque** et lancez **S.O.S** sur ce volume} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que le lecteur ou l’appareil est toujours connecté\n- Revenez ici pour réessayer\n- Si cela continue, faites un clic droit sur le lecteur dans l’Explorateur de fichiers, sélectionnez **Propriétés**, puis **Outils > Vérifier**} other {Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours connecté\n- Revenez ici pour réessayer\n- Si cela continue, vérifiez le système de fichiers avec l’outil de gestion des disques de votre environnement de bureau}}",
   "@errors.listing.couldntReadUnknown.suggestion": {
-    "sourceHash": "5155626"
+    "sourceHash": "625375f"
   },
   "errors.listing.notFound.title": "Chemin introuvable",
   "@errors.listing.notFound.title": {
@@ -463,9 +463,9 @@
   "@errors.listing.notFound.explanation": {
     "sourceHash": "bfb9636"
   },
-  "errors.listing.notFound.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que le chemin est correctement orthographié\n- Si c’est sur un disque réseau, assurez-vous qu’il est connecté et que le partage est accessible\n- Allez dans le dossier parent et cherchez-y l’élément\n- Dans Terminal, lancez `ls -la` sur le dossier parent pour voir ce qui s’y trouve",
+  "errors.listing.notFound.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que le chemin est correctement orthographié\n- Si c’est sur un disque réseau, assurez-vous qu’il est connecté et que le partage est accessible\n- Allez dans le dossier parent et cherchez-y l’élément\n- Dans Terminal, lancez `ls -la` sur le dossier parent pour voir ce qui s’y trouve} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que le chemin est correctement orthographié\n- Si c’est sur un lecteur réseau, assurez-vous qu’il est connecté et que le partage est accessible\n- Allez dans le dossier parent et cherchez-y l’élément\n- Dans PowerShell, lancez `dir` dans le dossier parent pour voir ce qui s’y trouve} other {Voici ce que vous pouvez essayer :\n- Vérifiez que le chemin est correctement orthographié\n- Si c’est sur un disque réseau, assurez-vous qu’il est connecté et que le partage est accessible\n- Allez dans le dossier parent et cherchez-y l’élément\n- Dans un terminal, lancez `ls -la` sur le dossier parent pour voir ce qui s’y trouve}}",
   "@errors.listing.notFound.suggestion": {
-    "sourceHash": "8a51477"
+    "sourceHash": "eabe5b2"
   },
   "errors.listing.tccRestricted.title": "Ce dossier est restreint par macOS",
   "@errors.listing.tccRestricted.title": {
@@ -483,13 +483,13 @@
   "@errors.listing.permissionDenied.title": {
     "sourceHash": "201c89b"
   },
-  "errors.listing.permissionDenied.explanation": "Cmdr n’a pas l’autorisation d’accéder à `{path}`. macOS contrôle quelles apps peuvent accéder à quels dossiers, et Cmdr n’a pas encore reçu l’accès à celui-ci.",
+  "errors.listing.permissionDenied.explanation": "{platform, select, macos {Cmdr n’a pas l’autorisation d’accéder à `{path}`. macOS contrôle quelles apps peuvent accéder à quels dossiers, et Cmdr n’a pas encore reçu l’accès à celui-ci.} windows {Cmdr n’a pas l’autorisation d’accéder à `{path}`. Votre compte Windows n’est pas autorisé à ouvrir ce dossier.} other {Cmdr n’a pas l’autorisation d’accéder à `{path}`. Votre compte utilisateur n’est pas autorisé à ouvrir ce dossier.}}",
   "@errors.listing.permissionDenied.explanation": {
-    "sourceHash": "3871273"
+    "sourceHash": "08a2f03"
   },
-  "errors.listing.permissionDenied.suggestion": "Voici ce que vous pouvez essayer :\n- Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez l’accès à Cmdr\n- Vérifiez les autorisations du dossier dans le Finder : faites un clic droit sur le dossier, choisissez Lire les informations, et regardez sous Partage et permissions\n- Si c’est un dossier partagé, demandez au propriétaire de mettre à jour les autorisations\n- Dans Terminal, lancez `ls -la` sur le chemin pour voir les autorisations actuelles",
+  "errors.listing.permissionDenied.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez l’accès à Cmdr\n- Vérifiez les autorisations du dossier dans le Finder : faites un clic droit sur le dossier, choisissez Lire les informations, et regardez sous Partage et permissions\n- Si c’est un dossier partagé, demandez au propriétaire de mettre à jour les autorisations\n- Dans Terminal, lancez `ls -la` sur le chemin pour voir les autorisations actuelles} windows {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier dans l’Explorateur de fichiers : faites un clic droit sur le dossier, sélectionnez **Propriétés** et regardez sous **Sécurité**\n- Si c’est un dossier partagé, demandez au propriétaire de mettre à jour les autorisations\n- Dans PowerShell, lancez `icacls \"<folder-path>\"` pour voir les autorisations actuelles} other {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier dans votre gestionnaire de fichiers : ouvrez ses propriétés et regardez sous **Permissions**\n- Si c’est un dossier partagé, demandez au propriétaire de mettre à jour les autorisations\n- Dans un terminal, lancez `ls -la` sur le chemin pour voir les autorisations actuelles}}",
   "@errors.listing.permissionDenied.suggestion": {
-    "sourceHash": "3450aff"
+    "sourceHash": "7015505"
   },
   "errors.listing.objectStoreRefused.title": "Votre fournisseur de stockage a refusé l’accès",
   "@errors.listing.objectStoreRefused.title": {
@@ -507,13 +507,13 @@
   "@errors.listing.remotePermissionDenied.title": {
     "sourceHash": "f9cb7bd"
   },
-  "errors.listing.remotePermissionDenied.explanation": "`{path}` se trouve sur un partage réseau, et le compte utilisé pour vous connecter n’a pas l’autorisation de l’ouvrir. Le serveur refuse la demande avant même que macOS n’intervienne, ce n’est donc pas un réglage de confidentialité sur votre Mac.",
+  "errors.listing.remotePermissionDenied.explanation": "{platform, select, macos {`{path}` se trouve sur un partage réseau, et le compte utilisé pour vous connecter n’a pas l’autorisation de l’ouvrir. Le serveur refuse la demande avant même que macOS n’intervienne, ce n’est donc pas un réglage de confidentialité sur votre Mac.} windows {`{path}` se trouve sur un partage réseau, et le compte utilisé pour vous connecter n’a pas l’autorisation de l’ouvrir. C’est le serveur qui refuse la demande, donc rien sur votre PC ne peut y changer quoi que ce soit.} other {`{path}` se trouve sur un partage réseau, et le compte utilisé pour vous connecter n’a pas l’autorisation de l’ouvrir. C’est le serveur qui refuse la demande, donc rien sur votre ordinateur ne peut y changer quoi que ce soit.}}",
   "@errors.listing.remotePermissionDenied.explanation": {
-    "sourceHash": "d8463b0"
+    "sourceHash": "dec659d"
   },
-  "errors.listing.remotePermissionDenied.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier sur le serveur, et le compte avec lequel vous avez monté le partage\n- Certains dossiers appartiennent au compte système du serveur lui-même (`lost+found` sur un partage Linux, par exemple) et restent fermés à tous les autres\n- Pour vous connecter sous un autre compte, éjectez le partage et remontez-le avec ces identifiants",
+  "errors.listing.remotePermissionDenied.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier sur le serveur, et le compte avec lequel vous avez monté le partage\n- Certains dossiers appartiennent au compte système du serveur lui-même (`lost+found` sur un partage Linux, par exemple) et restent fermés à tous les autres\n- Pour vous connecter sous un autre compte, éjectez le partage et remontez-le avec ces identifiants} windows {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier sur le serveur, et le compte avec lequel vous avez connecté le partage\n- Certains dossiers appartiennent au compte système du serveur lui-même (`lost+found` sur un partage Linux, par exemple) et restent fermés à tous les autres\n- Pour vous connecter sous un autre compte, déconnectez le partage et reconnectez-le avec ces identifiants} other {Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier sur le serveur, et le compte avec lequel vous avez monté le partage\n- Certains dossiers appartiennent au compte système du serveur lui-même (`lost+found` sur un partage Linux, par exemple) et restent fermés à tous les autres\n- Pour vous connecter sous un autre compte, démontez le partage et remontez-le avec ces identifiants}}",
   "@errors.listing.remotePermissionDenied.suggestion": {
-    "sourceHash": "3e6497d"
+    "sourceHash": "8481dce"
   },
   "errors.listing.phoneRefused.title": "Ce téléphone garde ce dossier privé",
   "@errors.listing.phoneRefused.title": {
@@ -531,9 +531,9 @@
   "@errors.listing.serverRefused.title": {
     "sourceHash": "f9cb7bd"
   },
-  "errors.listing.serverRefused.explanation": "Ce dossier se trouve sur un serveur, et le compte utilisé pour vous connecter n’a pas l’autorisation de l’ouvrir. C’est le serveur qui décide, donc aucun réglage sur cet ordinateur n’y changera rien.",
+  "errors.listing.serverRefused.explanation": "{platform, select, windows {Ce dossier se trouve sur un serveur, et le compte utilisé pour vous connecter n’a pas l’autorisation de l’ouvrir. C’est le serveur qui décide, donc aucun paramètre sur ce PC n’y changera rien.} other {Ce dossier se trouve sur un serveur, et le compte utilisé pour vous connecter n’a pas l’autorisation de l’ouvrir. C’est le serveur qui décide, donc aucun réglage sur cet ordinateur n’y changera rien.}}",
   "@errors.listing.serverRefused.explanation": {
-    "sourceHash": "bba853c"
+    "sourceHash": "c21c3d5"
   },
   "errors.listing.serverRefused.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez les autorisations du dossier sur le serveur\n- Certains dossiers appartiennent au compte système du serveur lui-même et restent fermés à tous les autres\n- Connectez-vous avec un compte qui y a accès",
   "@errors.listing.serverRefused.suggestion": {
@@ -591,9 +591,9 @@
   "@errors.listing.linkTargetUnreachable.title": {
     "sourceHash": "8aee94c"
   },
-  "errors.listing.linkTargetUnreachable.explanation": "`{path}` se trouve derrière un lien vers un autre serveur, et Cmdr ne peut pas joindre ce serveur pour le moment. Le reste de ce partage fonctionne normalement, et rien n’a été supprimé.",
+  "errors.listing.linkTargetUnreachable.explanation": "`{path}` passe par un lien vers un autre serveur, et Cmdr ne peut pas joindre ce serveur pour le moment. Le reste de ce partage fonctionne normalement, et rien n’a été supprimé.",
   "@errors.listing.linkTargetUnreachable.explanation": {
-    "sourceHash": "394e1e8"
+    "sourceHash": "21089df"
   },
   "errors.listing.linkTargetUnreachable.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que l’autre serveur est en marche et que votre réseau peut le joindre\n- Revenez ici pour réessayer",
   "@errors.listing.linkTargetUnreachable.suggestion": {
@@ -631,9 +631,9 @@
   "@errors.listing.storageFull.explanation": {
     "sourceHash": "3915993"
   },
-  "errors.listing.storageFull.suggestion": "Voici ce que vous pouvez essayer :\n- Libérez de l’espace en déplaçant ou en supprimant des fichiers dont vous n’avez plus besoin\n- Videz la corbeille (faites un clic droit sur l’icône de la corbeille dans le Dock)\n- Dans Terminal, lancez `df -h` pour voir l’espace restant sur chaque volume",
+  "errors.listing.storageFull.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en déplaçant ou en supprimant des fichiers dont vous n’avez plus besoin\n- Videz la corbeille (faites un clic droit sur l’icône de la corbeille dans le Dock)\n- Dans Terminal, lancez `df -h` pour voir l’espace restant sur chaque volume} windows {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en déplaçant ou en supprimant des fichiers dont vous n’avez plus besoin\n- Videz la Corbeille (faites un clic droit dessus sur le Bureau et sélectionnez **Vider la Corbeille**)\n- Consultez **Paramètres > Système > Stockage** pour voir l’espace restant} other {Voici ce que vous pouvez essayer :\n- Libérez de l’espace en déplaçant ou en supprimant des fichiers dont vous n’avez plus besoin\n- Videz la corbeille dans votre gestionnaire de fichiers\n- Dans un terminal, lancez `df -h` pour voir l’espace restant sur chaque volume}}",
   "@errors.listing.storageFull.suggestion": {
-    "sourceHash": "101099b"
+    "sourceHash": "c04afed"
   },
   "errors.listing.connectionTimedOut.title": "Délai de connexion dépassé",
   "@errors.listing.connectionTimedOut.title": {
@@ -643,9 +643,9 @@
   "@errors.listing.connectionTimedOut.explanation": {
     "sourceHash": "15d3054"
   },
-  "errors.listing.connectionTimedOut.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que l’appareil ou le serveur est allumé et joignable\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Dans Terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Réessayez",
+  "errors.listing.connectionTimedOut.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que l’appareil ou le serveur est allumé et joignable\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Dans Terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Réessayez} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que l’appareil ou le serveur est allumé et joignable\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Dans PowerShell, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Réessayez} other {Voici ce que vous pouvez essayer :\n- Vérifiez que l’appareil ou le serveur est allumé et joignable\n- Vérifiez votre connexion Wi-Fi ou Ethernet\n- Dans un terminal, essayez `ping <hostname>` pour vérifier si le serveur est joignable\n- Réessayez}}",
   "@errors.listing.connectionTimedOut.suggestion": {
-    "sourceHash": "f474938"
+    "sourceHash": "4e58263"
   },
   "errors.listing.notSupported.title": "Non pris en charge",
   "@errors.listing.notSupported.title": {
@@ -655,9 +655,9 @@
   "@errors.listing.notSupported.explanation": {
     "sourceHash": "d074574"
   },
-  "errors.listing.notSupported.suggestion": "Essayez une autre approche, ou utilisez le Finder pour cette opération.",
+  "errors.listing.notSupported.suggestion": "{platform, select, macos {Essayez une autre approche, ou utilisez le Finder pour cette opération.} windows {Essayez une autre approche, ou utilisez l’Explorateur de fichiers pour cette opération.} other {Essayez une autre approche, ou utilisez votre gestionnaire de fichiers pour cette opération.}}",
   "@errors.listing.notSupported.suggestion": {
-    "sourceHash": "d4e3965"
+    "sourceHash": "626b662"
   },
   "errors.listing.deletePending.title": "Le fichier est en cours de suppression",
   "@errors.listing.deletePending.title": {
@@ -727,9 +727,9 @@
   "@errors.listing.ioSerious.explanation": {
     "sourceHash": "6c3b625"
   },
-  "errors.listing.ioSerious.suggestion": "Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours connecté\n- Réessayez\n- Si cela continue, essayez de lancer **Utilitaire de disque > S.O.S** sur ce volume",
+  "errors.listing.ioSerious.suggestion": "{platform, select, macos {Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours connecté\n- Réessayez\n- Si cela continue, essayez de lancer **Utilitaire de disque > S.O.S** sur ce volume} windows {Voici ce que vous pouvez essayer :\n- Vérifiez que le lecteur ou l’appareil est toujours connecté\n- Réessayez\n- Si cela continue, faites un clic droit sur le lecteur dans l’Explorateur de fichiers, sélectionnez **Propriétés**, puis **Outils > Vérifier**} other {Voici ce que vous pouvez essayer :\n- Vérifiez que le disque ou l’appareil est toujours connecté\n- Réessayez\n- Si cela continue, vérifiez le système de fichiers avec l’outil de gestion des disques de votre environnement de bureau}}",
   "@errors.listing.ioSerious.suggestion": {
-    "sourceHash": "6e83ebb"
+    "sourceHash": "059416c"
   },
   "errors.listing.isADirectory.title": "C’est un dossier, pas un fichier",
   "@errors.listing.isADirectory.title": {
@@ -847,9 +847,9 @@
   "@errors.git.permissionDenied.message": {
     "sourceHash": "53012e9"
   },
-  "errors.git.permissionDenied.suggestion": "Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez à Cmdr l’accès au dossier.",
+  "errors.git.permissionDenied.suggestion": "{platform, select, macos {Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez à Cmdr l’accès au dossier.} windows {Vérifiez que votre compte peut lire le dossier `.git` de ce dépôt : dans l’Explorateur de fichiers, faites un clic droit dessus, sélectionnez **Propriétés** et regardez sous **Sécurité**.} other {Vérifiez que votre compte peut lire le dossier `.git` de ce dépôt. Dans un terminal, `ls -la .git` affiche son propriétaire et son mode.}}",
   "@errors.git.permissionDenied.suggestion": {
-    "sourceHash": "7396b5a"
+    "sourceHash": "aef68dd"
   },
   "errors.git.bareRepo.title": "Les dépôts nus ne sont pas encore pris en charge",
   "@errors.git.bareRepo.title": {
@@ -907,9 +907,9 @@
   "@errors.git.gitDirPermissionDenied.message": {
     "sourceHash": "2db5cf0"
   },
-  "errors.git.gitDirPermissionDenied.suggestion": "Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez l’accès à Cmdr. Dans Terminal, `ls -la .git` affiche le propriétaire et le mode actuels.",
+  "errors.git.gitDirPermissionDenied.suggestion": "{platform, select, macos {Ouvrez **{system_settings} > {privacy_and_security} > {files_and_folders}** et accordez l’accès à Cmdr. Dans Terminal, `ls -la .git` affiche le propriétaire et le mode actuels.} windows {Vérifiez que votre compte peut lire ce dossier : dans l’Explorateur de fichiers, faites un clic droit sur le dossier `.git`, sélectionnez **Propriétés** et regardez sous **Sécurité**. Dans PowerShell, `icacls .git` montre qui y a accès.} other {Vérifiez que votre compte peut lire le dossier `.git`. Dans un terminal, `ls -la .git` affiche le propriétaire et le mode actuels.}}",
   "@errors.git.gitDirPermissionDenied.suggestion": {
-    "sourceHash": "b091738"
+    "sourceHash": "7081e9a"
   },
   "errors.git.volumeGone.title": "Le disque de ce dépôt n’est plus là",
   "@errors.git.volumeGone.title": {
@@ -1073,14 +1073,6 @@
     "sourceHash": "46eeb7a",
     "sameAsSourceJustification": "Brand name; kept verbatim per the do-not-translate list."
   },
-  "errors.provider.cmVolumes.displayName": "Montage cloud",
-  "@errors.provider.cmVolumes.displayName": {
-    "sourceHash": "8dabeba"
-  },
-  "errors.provider.genericCloudStorage.displayName": "votre fournisseur cloud",
-  "@errors.provider.genericCloudStorage.displayName": {
-    "sourceHash": "1066349"
-  },
   "errors.provider.macDroid.transient": "Ce dossier est géré par **MacDroid**. Voici ce que vous pouvez essayer :\n- Ouvrez MacDroid et vérifiez que votre téléphone est connecté\n- Assurez-vous que votre téléphone est déverrouillé et en mode de transfert de fichiers\n- Débranchez puis rebranchez le câble USB, puis revenez ici",
   "@errors.provider.macDroid.transient": {
     "sourceHash": "5df1c20"
@@ -1165,9 +1157,9 @@
   "@errors.provider.appBased.needsAction": {
     "sourceHash": "f69fe61"
   },
-  "errors.provider.appBased.serious": "Ce dossier est géré par **{name}**. Voici ce que vous pouvez essayer :\n- Quittez et rouvrez {app}\n- Déconnectez-vous puis reconnectez-vous à {app}\n- Consultez la page d’état du service {name} pour d’éventuelles pannes",
+  "errors.provider.appBased.serious": "{platform, select, windows {Ce dossier est géré par **{name}**. Voici ce que vous pouvez essayer :\n- Fermez et rouvrez {app}\n- Déconnectez-vous puis reconnectez-vous à {app}\n- Consultez la page d’état du service {name} pour d’éventuelles pannes} other {Ce dossier est géré par **{name}**. Voici ce que vous pouvez essayer :\n- Quittez et rouvrez {app}\n- Déconnectez-vous puis reconnectez-vous à {app}\n- Consultez la page d’état du service {name} pour d’éventuelles pannes}}",
   "@errors.provider.appBased.serious": {
-    "sourceHash": "5a4e14e"
+    "sourceHash": "79006a7"
   },
   "errors.write.sourceNotFound.title": "Fichier introuvable",
   "@errors.write.sourceNotFound.title": {
@@ -1185,9 +1177,9 @@
   "@errors.write.sourceNotFound.message.delete": {
     "sourceHash": "cb0ab8f"
   },
-  "errors.write.sourceNotFound.message.trash": "Le fichier ou dossier que vous vouliez placer dans la corbeille n’existe plus.",
+  "errors.write.sourceNotFound.message.trash": "{platform, select, windows {Le fichier ou dossier que vous vouliez déplacer vers la Corbeille n’existe plus.} other {Le fichier ou dossier que vous vouliez placer dans la corbeille n’existe plus.}}",
   "@errors.write.sourceNotFound.message.trash": {
-    "sourceHash": "dbc0bbe"
+    "sourceHash": "31f9dd7"
   },
   "errors.write.sourceNotFound.suggestion": "Il a peut-être été déplacé, renommé ou supprimé. Essayez d’actualiser la liste des fichiers.",
   "@errors.write.sourceNotFound.suggestion": {
@@ -1309,9 +1301,9 @@
   "@errors.write.cancelled.title.delete": {
     "sourceHash": "546aac1"
   },
-  "errors.write.cancelled.title.trash": "Placement dans la corbeille annulé",
+  "errors.write.cancelled.title.trash": "{platform, select, windows {Déplacement vers la Corbeille annulé} other {Placement dans la corbeille annulé}}",
   "@errors.write.cancelled.title.trash": {
-    "sourceHash": "52a8954"
+    "sourceHash": "97c84cd"
   },
   "errors.write.cancelled.message.copy": "La copie a été annulée.",
   "@errors.write.cancelled.message.copy": {
@@ -1325,9 +1317,9 @@
   "@errors.write.cancelled.message.delete": {
     "sourceHash": "8e573dc"
   },
-  "errors.write.cancelled.message.trash": "Le placement dans la corbeille a été annulé.",
+  "errors.write.cancelled.message.trash": "{platform, select, windows {Le déplacement vers la Corbeille a été annulé.} other {Le placement dans la corbeille a été annulé.}}",
   "@errors.write.cancelled.message.trash": {
-    "sourceHash": "9585f1b"
+    "sourceHash": "7e76a39"
   },
   "errors.write.cancelled.suggestion": "Vous pouvez réessayer quand vous le souhaitez.",
   "@errors.write.cancelled.suggestion": {
@@ -1349,9 +1341,9 @@
   "@errors.write.deviceDisconnected.message.delete": {
     "sourceHash": "195562e"
   },
-  "errors.write.deviceDisconnected.message.trash": "L’appareil a été déconnecté pendant le placement dans la corbeille.",
+  "errors.write.deviceDisconnected.message.trash": "{platform, select, windows {L’appareil a été déconnecté pendant le déplacement vers la Corbeille.} other {L’appareil a été déconnecté pendant le placement dans la corbeille.}}",
   "@errors.write.deviceDisconnected.message.trash": {
-    "sourceHash": "9d5a47a"
+    "sourceHash": "bdadd25"
   },
   "errors.write.deviceDisconnected.suggestion": "Assurez-vous que l’appareil est correctement connecté et réessayez.",
   "@errors.write.deviceDisconnected.suggestion": {
@@ -1389,17 +1381,21 @@
   "@errors.write.moveNotConfirmed.suggestion": {
     "sourceHash": "4d7fedc"
   },
-  "errors.write.trashNotSupported.title": "Corbeille non prise en charge",
+  "errors.write.trashNotSupported.title": "{platform, select, windows {Corbeille non prise en charge} other {Corbeille non prise en charge}}",
   "@errors.write.trashNotSupported.title": {
-    "sourceHash": "af90a02"
+    "sourceHash": "fc24baf"
   },
-  "errors.write.trashNotSupported.message": "Ce volume ne prend pas en charge la corbeille.",
+  "errors.write.trashNotSupported.message": "{platform, select, windows {Ce volume n’a pas de Corbeille.} other {Ce volume ne prend pas en charge la corbeille.}}",
   "@errors.write.trashNotSupported.message": {
-    "sourceHash": "911688a"
+    "sourceHash": "63875e3"
   },
   "errors.write.trashNotSupported.suggestion": "Utilisez {deletePermanentlyKey} pour supprimer définitivement à la place.",
   "@errors.write.trashNotSupported.suggestion": {
     "sourceHash": "450dd8f"
+  },
+  "errors.write.trashNotSupported.suggestionWithoutKey": "Utilisez plutôt la commande « Supprimer définitivement ».",
+  "@errors.write.trashNotSupported.suggestionWithoutKey": {
+    "sourceHash": "f2f4572"
   },
   "errors.write.connectionInterrupted.title": "Connexion interrompue",
   "@errors.write.connectionInterrupted.title": {
@@ -1493,9 +1489,9 @@
   "@errors.write.replySignatureRefused.title": {
     "sourceHash": "829a591"
   },
-  "errors.write.replySignatureRefused.message": "La réponse du serveur ne portait pas de signature valide, donc Cmdr s’est arrêté.",
+  "errors.write.replySignatureRefused.message": "La réponse du serveur ne portait pas de signature valide, donc Cmdr a arrêté l’opération.",
   "@errors.write.replySignatureRefused.message": {
-    "sourceHash": "299f4c3"
+    "sourceHash": "1247eaf"
   },
   "errors.write.replySignatureRefused.suggestion": "Un appareil réseau capricieux peut en être la cause, tout comme quelqu’un qui trafique les échanges entre vous et le serveur. Reconnectez-vous, et si cela se reproduit, vérifiez votre réseau.",
   "@errors.write.replySignatureRefused.suggestion": {
@@ -1513,9 +1509,9 @@
   "@errors.write.readError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.readError.title.trash": "Placement dans la corbeille impossible",
+  "errors.write.readError.title.trash": "{platform, select, windows {Déplacement vers la Corbeille impossible} other {Placement dans la corbeille impossible}}",
   "@errors.write.readError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.readError.message": "Lecture de la source impossible.",
   "@errors.write.readError.message": {
@@ -1537,9 +1533,9 @@
   "@errors.write.writeError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.writeError.title.trash": "Placement dans la corbeille impossible",
+  "errors.write.writeError.title.trash": "{platform, select, windows {Déplacement vers la Corbeille impossible} other {Placement dans la corbeille impossible}}",
   "@errors.write.writeError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.writeError.message": "Écriture vers la destination impossible.",
   "@errors.write.writeError.message": {
@@ -1645,13 +1641,13 @@
   "@errors.write.invalidName.suggestion": {
     "sourceHash": "77cff09"
   },
-  "errors.write.trashRefused.title": "Placement dans la corbeille impossible",
+  "errors.write.trashRefused.title": "{platform, select, windows {Déplacement vers la Corbeille impossible} other {Placement dans la corbeille impossible}}",
   "@errors.write.trashRefused.title": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
-  "errors.write.trashRefused.message.notPermitted": "macOS n’a pas laissé Cmdr toucher à {count} des éléments que vous avez choisis.",
+  "errors.write.trashRefused.message.notPermitted": "{platform, select, macos {macOS n’a pas laissé Cmdr toucher à {count} des éléments que vous avez choisis.} windows {Windows n’a pas laissé Cmdr toucher à {count} des éléments que vous avez choisis.} other {Cmdr n’a pas été autorisé à toucher à {count} des éléments que vous avez choisis.}}",
   "@errors.write.trashRefused.message.notPermitted": {
-    "sourceHash": "57a38d7"
+    "sourceHash": "6ea1348"
   },
   "errors.write.trashRefused.message.locked": "macOS ne déplace pas les éléments verrouillés, et a donc laissé en place {count} des éléments que vous avez choisis.",
   "@errors.write.trashRefused.message.locked": {
@@ -1661,33 +1657,57 @@
   "@errors.write.trashRefused.message.folderNotWritable": {
     "sourceHash": "d2f7954"
   },
-  "errors.write.trashRefused.message.noTrashForVolume": "macOS n’a pas trouvé de corbeille pour {count} des éléments que vous avez choisis.",
+  "errors.write.trashRefused.message.ownedByAnotherUser": "{platform, select, macos {Un autre compte de ce Mac est propriétaire de {count} des éléments que vous avez choisis, et leur dossier ne permet qu’au propriétaire d’un élément de le déplacer.} windows {Un autre compte de ce PC est propriétaire de {count} des éléments que vous avez choisis, et leur dossier ne permet qu’au propriétaire d’un élément de le déplacer.} other {Un autre compte de cet ordinateur est propriétaire de {count} des éléments que vous avez choisis, et leur dossier ne permet qu’au propriétaire d’un élément de le déplacer.}}",
+  "@errors.write.trashRefused.message.ownedByAnotherUser": {
+    "sourceHash": "b65d875"
+  },
+  "errors.write.trashRefused.message.trashNotWritable": "{platform, select, windows {Cmdr ne peut rien placer dans la Corbeille de ce lecteur, et a donc laissé en place {count} des éléments que vous avez choisis.} other {Cmdr ne peut rien placer dans la corbeille de ce disque, et a donc laissé en place {count} des éléments que vous avez choisis.}}",
+  "@errors.write.trashRefused.message.trashNotWritable": {
+    "sourceHash": "c3d5e1e"
+  },
+  "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {macOS n’a pas trouvé de corbeille pour {count} des éléments que vous avez choisis.} windows {Windows n’a pas trouvé de Corbeille pour {count} des éléments que vous avez choisis.} other {Cmdr n’a pas trouvé de corbeille pour {count} des éléments que vous avez choisis.}}",
   "@errors.write.trashRefused.message.noTrashForVolume": {
-    "sourceHash": "702ae17"
+    "sourceHash": "07e7834"
   },
-  "errors.write.trashRefused.message.other": "macOS n’a pas voulu placer {count} des éléments que vous avez choisis dans la corbeille.",
+  "errors.write.trashRefused.message.other": "{platform, select, macos {macOS n’a pas voulu placer {count} des éléments que vous avez choisis dans la corbeille.} windows {Windows n’a pas voulu déplacer {count} des éléments que vous avez choisis vers la Corbeille.} other {Cmdr n’a pas pu placer {count} des éléments que vous avez choisis dans la corbeille.}}",
   "@errors.write.trashRefused.message.other": {
-    "sourceHash": "6f71e12"
+    "sourceHash": "cdd735e"
   },
-  "errors.write.trashRefused.suggestion.notPermitted": "Les éléments se trouvent peut-être à un endroit que macOS garde pour lui.",
+  "errors.write.trashRefused.suggestion.notPermitted": "{platform, select, macos {Les éléments se trouvent peut-être à un endroit que macOS garde pour lui. Le Finder peut parfois quand même les déplacer, car il peut vous demander votre mot de passe.} windows {Les éléments se trouvent peut-être à un endroit que Windows garde pour lui. L’Explorateur de fichiers peut parfois quand même les déplacer, car il peut demander l’autorisation d’un administrateur.} other {Les éléments se trouvent peut-être à un endroit que seul un administrateur peut modifier. Vérifiez les autorisations du dossier, ou demandez à la personne qui gère cet ordinateur.}}",
   "@errors.write.trashRefused.suggestion.notPermitted": {
-    "sourceHash": "f544942"
+    "sourceHash": "ad6373b"
   },
   "errors.write.trashRefused.suggestion.locked": "Pour les déplacer, déverrouillez-les d’abord dans le Finder : Lire les informations, puis décochez Verrouillé.",
   "@errors.write.trashRefused.suggestion.locked": {
     "sourceHash": "ece70f5"
   },
-  "errors.write.trashRefused.suggestion.folderNotWritable": "Pour les déplacer, vous devez avoir l’autorisation de modifier leur dossier. Le Finder indique qui peut le faire dans la fenêtre Lire les informations du dossier, section Partage et permissions.",
+  "errors.write.trashRefused.suggestion.folderNotWritable": "{platform, select, macos {Pour les déplacer, vous devez avoir l’autorisation de modifier leur dossier. Le Finder indique qui peut le faire dans la fenêtre Lire les informations du dossier, section Partage et permissions.} windows {Pour les déplacer, vous devez avoir l’autorisation de modifier leur dossier. L’Explorateur de fichiers indique qui peut le faire dans les Propriétés du dossier, onglet Sécurité.} other {Pour les déplacer, vous devez avoir l’autorisation de modifier leur dossier. Votre gestionnaire de fichiers indique qui peut le faire dans les propriétés du dossier, onglet Permissions.}}",
   "@errors.write.trashRefused.suggestion.folderNotWritable": {
-    "sourceHash": "8614665"
+    "sourceHash": "1f3b45d"
   },
-  "errors.write.trashRefused.suggestion.noTrashForVolume": "Certains emplacements n’ont pas de corbeille propre, notamment les dossiers cloud et la plupart des disques réseau. Vous pouvez quand même supprimer définitivement les éléments avec Shift+F8.",
-  "@errors.write.trashRefused.suggestion.noTrashForVolume": {
-    "sourceHash": "b6d08fa"
+  "errors.write.trashRefused.suggestion.ownedByAnotherUser": "{platform, select, macos {Le Finder peut quand même les déplacer après avoir demandé un mot de passe d’administrateur.} windows {Un administrateur peut quand même les déplacer. Demandez à la personne qui gère ce PC.} other {Un administrateur peut quand même les déplacer, par exemple avec sudo dans un terminal.}}",
+  "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
+    "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.other": "Consultez les détails techniques ci-dessous pour voir ce que macOS a signalé.",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouveau Mac. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.} windows {Cela peut arriver quand les autorisations de la Corbeille changent, par exemple après le passage à un nouveau PC. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.} other {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouvel ordinateur. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.}}",
+  "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
+    "sourceHash": "0025847"
+  },
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouveau Mac. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} windows {Cela peut arriver quand les autorisations de la Corbeille changent, par exemple après le passage à un nouveau PC. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} other {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouvel ordinateur. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».}}",
+  "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
+    "sourceHash": "e92ef8a"
+  },
+  "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Certains emplacements n’ont pas de Corbeille propre, notamment les dossiers cloud et la plupart des lecteurs réseau. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.} other {Certains emplacements n’ont pas de corbeille propre, notamment les dossiers cloud et la plupart des disques réseau. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.}}",
+  "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
+    "sourceHash": "705fa19"
+  },
+  "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Certains emplacements n’ont pas de Corbeille propre, notamment les dossiers cloud et la plupart des lecteurs réseau. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} other {Certains emplacements n’ont pas de corbeille propre, notamment les dossiers cloud et la plupart des disques réseau. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».}}",
+  "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
+    "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Consultez les détails techniques ci-dessous pour voir ce que macOS a signalé.} windows {Consultez les détails techniques ci-dessous pour voir ce que Windows a signalé.} other {Consultez les détails techniques ci-dessous pour connaître la raison exacte.}}",
   "@errors.write.trashRefused.suggestion.other": {
-    "sourceHash": "b61b3c1"
+    "sourceHash": "76a78a7"
   },
   "errors.write.trashRefused.suggestion.noFullDiskAccess": "Cmdr n’a pas non plus l’accès complet au disque sur ce Mac, ce qui est une cause fréquente. La pastille « Pas d’accès complet au disque » dans la barre de titre vous emmène à ce choix.",
   "@errors.write.trashRefused.suggestion.noFullDiskAccess": {
@@ -1705,9 +1725,9 @@
   "@errors.write.ioError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.ioError.title.trash": "Placement dans la corbeille impossible",
+  "errors.write.ioError.title.trash": "{platform, select, windows {Déplacement vers la Corbeille impossible} other {Placement dans la corbeille impossible}}",
   "@errors.write.ioError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.ioError.message.copy": "Impossible de copier le fichier.",
   "@errors.write.ioError.message.copy": {
@@ -1721,9 +1741,9 @@
   "@errors.write.ioError.message.delete": {
     "sourceHash": "9e79007"
   },
-  "errors.write.ioError.message.trash": "Impossible de placer le fichier dans la corbeille.",
+  "errors.write.ioError.message.trash": "{platform, select, windows {Impossible de déplacer le fichier vers la Corbeille.} other {Impossible de placer le fichier dans la corbeille.}}",
   "@errors.write.ioError.message.trash": {
-    "sourceHash": "948e289"
+    "sourceHash": "490dd97"
   },
   "errors.write.ioError.suggestion": "Réessayez. Si le problème persiste, consultez les détails techniques ci-dessous.",
   "@errors.write.ioError.suggestion": {
@@ -1745,25 +1765,21 @@
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
   },
-  "errors.write.permissionDenied.message.trash": "Vous n’avez pas l’autorisation de placer des fichiers dans la corbeille ici.",
+  "errors.write.permissionDenied.message.trash": "{platform, select, windows {Vous n’avez pas l’autorisation de déplacer des fichiers vers la Corbeille ici.} other {Vous n’avez pas l’autorisation de placer des fichiers dans la corbeille ici.}}",
   "@errors.write.permissionDenied.message.trash": {
-    "sourceHash": "cca028a"
+    "sourceHash": "7d53afa"
   },
-  "errors.write.permissionDenied.suggestion.deleteMac": "Vérifiez que vous avez l’accès en écriture au dossier parent. Le fichier est peut-être verrouillé. Déverrouillez-le dans le Finder (Lire les informations > décochez Verrouillé) et réessayez.",
-  "@errors.write.permissionDenied.suggestion.deleteMac": {
-    "sourceHash": "1e6e123"
-  },
-  "errors.write.permissionDenied.suggestion.deleteOther": "Vérifiez que vous avez l’accès en écriture au dossier parent. Le fichier est peut-être protégé. Vérifiez ses autorisations (par exemple via chmod ou votre gestionnaire de fichiers) et réessayez.",
-  "@errors.write.permissionDenied.suggestion.deleteOther": {
-    "sourceHash": "650bb53"
+  "errors.write.permissionDenied.suggestion.delete": "{platform, select, macos {Vérifiez que vous avez l’accès en écriture au dossier parent. Le fichier est peut-être verrouillé. Déverrouillez-le dans le Finder (Lire les informations > décochez Verrouillé) et réessayez.} windows {Vérifiez que vous avez l’accès en écriture au dossier parent. Le fichier est peut-être en lecture seule : dans l’Explorateur de fichiers, ouvrez ses Propriétés, décochez « Lecture seule » et réessayez.} other {Vérifiez que vous avez l’accès en écriture au dossier parent. Le fichier est peut-être protégé. Vérifiez ses autorisations (par exemple via chmod ou votre gestionnaire de fichiers) et réessayez.}}",
+  "@errors.write.permissionDenied.suggestion.delete": {
+    "sourceHash": "89a73d1"
   },
   "errors.write.permissionDenied.suggestion.default": "Vérifiez que vous avez l’accès en écriture au dossier de destination. Vous devrez peut-être déverrouiller l’appareil ou changer les autorisations du dossier.",
   "@errors.write.permissionDenied.suggestion.default": {
     "sourceHash": "ec02093"
   },
-  "errors.write.permissionDenied.message.named": "Votre utilisateur macOS ne peut pas modifier {folder}.",
+  "errors.write.permissionDenied.message.named": "{platform, select, macos {Votre utilisateur macOS ne peut pas modifier {folder}.} windows {Votre compte Windows ne peut pas modifier {folder}.} other {Votre compte utilisateur ne peut pas modifier {folder}.}}",
   "@errors.write.permissionDenied.message.named": {
-    "sourceHash": "0ffd79b"
+    "sourceHash": "7c12395"
   },
   "errors.write.permissionDenied.suggestion.phone": "Android réserve cet emplacement au système et à ses apps. Vos photos, téléchargements et autres fichiers se trouvent dans l’espace de stockage partagé du téléphone, alors essayez un dossier qui s’y trouve.",
   "@errors.write.permissionDenied.suggestion.phone": {
@@ -1777,21 +1793,13 @@
   "@errors.write.permissionDenied.suggestion.objectStoreAccount": {
     "sourceHash": "31deca5"
   },
-  "errors.write.permissionDenied.suggestion.needsAdminMac": "Cela demande des droits d’administrateur. Pour donner l’accès à votre propre compte, sélectionnez le dossier dans le Finder, choisissez Lire les informations, puis vérifiez la section Partage et permissions.",
-  "@errors.write.permissionDenied.suggestion.needsAdminMac": {
-    "sourceHash": "674192a"
+  "errors.write.permissionDenied.suggestion.needsAdmin": "{platform, select, macos {Cela demande des droits d’administrateur. Pour donner l’accès à votre propre compte, sélectionnez le dossier dans le Finder, choisissez Lire les informations, puis vérifiez la section Partage et permissions.} windows {Cela demande des droits d’administrateur. Pour donner l’accès à votre propre compte, ouvrez les Propriétés du dossier dans l’Explorateur de fichiers et regardez sous « Sécurité ».} other {Cela demande des droits d’administrateur. Pour donner l’accès à votre propre compte, modifiez les permissions du dossier (par exemple via chmod) et réessayez.}}",
+  "@errors.write.permissionDenied.suggestion.needsAdmin": {
+    "sourceHash": "3425cc6"
   },
-  "errors.write.permissionDenied.suggestion.needsAdminOther": "Cela demande des droits d’administrateur. Pour donner l’accès à votre propre compte, modifiez les permissions du dossier (par exemple via chmod) et réessayez.",
-  "@errors.write.permissionDenied.suggestion.needsAdminOther": {
-    "sourceHash": "5ce034b"
-  },
-  "errors.write.permissionDenied.suggestion.systemProtectedMac": "macOS protège lui-même cet élément, les droits d’administrateur n’y changeront rien. Il est peut-être verrouillé : sélectionnez-le dans le Finder, choisissez Lire les informations et décochez Verrouillé.",
-  "@errors.write.permissionDenied.suggestion.systemProtectedMac": {
-    "sourceHash": "64a71c8"
-  },
-  "errors.write.permissionDenied.suggestion.systemProtectedOther": "Le système protège lui-même cet élément, les droits d’administrateur n’y changeront rien. Il porte peut-être un indicateur de protection qu’il faut d’abord retirer.",
-  "@errors.write.permissionDenied.suggestion.systemProtectedOther": {
-    "sourceHash": "a4856dc"
+  "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS protège lui-même cet élément, les droits d’administrateur n’y changeront rien. Il est peut-être verrouillé : sélectionnez-le dans le Finder, choisissez Lire les informations et décochez Verrouillé.} windows {Windows protège lui-même cet élément, les droits d’administrateur seuls n’y changeront rien. Les fichiers système appartiennent généralement à Windows, et il vaut mieux ne pas y toucher.} other {Le système protège lui-même cet élément, les droits d’administrateur n’y changeront rien. Il porte peut-être un indicateur de protection qu’il faut d’abord retirer.}}",
+  "@errors.write.permissionDenied.suggestion.systemProtected": {
+    "sourceHash": "b1780bc"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Vous n’avez pas l’autorisation de lire cet élément, il ne peut donc pas être copié.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -1897,9 +1905,9 @@
   "@errors.write.destinationNotWritable.unexplained.suggestion": {
     "sourceHash": "a41f65a"
   },
-  "errors.write.readOnlyDevice.destination.fallbackName": "L’appareil cible",
+  "errors.write.readOnlyDevice.destination.fallbackName": "La destination",
   "@errors.write.readOnlyDevice.destination.fallbackName": {
-    "sourceHash": "ef2429e"
+    "sourceHash": "0b0f2aa"
   },
   "errors.write.fileLocked.title": "Le fichier est verrouillé",
   "@errors.write.fileLocked.title": {
@@ -1909,13 +1917,9 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
-  "errors.write.fileLocked.suggestion.mac": "Déverrouillez-le dans le Finder (Lire les informations > décochez Verrouillé) et réessayez.",
-  "@errors.write.fileLocked.suggestion.mac": {
-    "sourceHash": "8f84de5"
-  },
-  "errors.write.fileLocked.suggestion.other": "Le fichier est peut-être protégé. Vérifiez ses autorisations (par exemple via chmod ou votre gestionnaire de fichiers) et réessayez.",
-  "@errors.write.fileLocked.suggestion.other": {
-    "sourceHash": "6856879"
+  "errors.write.fileLocked.suggestion": "{platform, select, macos {Déverrouillez-le dans le Finder (Lire les informations > décochez Verrouillé) et réessayez.} windows {Le fichier est peut-être en lecture seule. Dans l’Explorateur de fichiers, ouvrez ses Propriétés, décochez « Lecture seule » et réessayez.} other {Le fichier est peut-être protégé. Vérifiez ses autorisations (par exemple via chmod ou votre gestionnaire de fichiers) et réessayez.}}",
+  "@errors.write.fileLocked.suggestion": {
+    "sourceHash": "2e9f5c6"
   },
   "errors.write.deletePending.title": "Le fichier est en cours de suppression",
   "@errors.write.deletePending.title": {
@@ -1928,6 +1932,18 @@
   "errors.write.deletePending.suggestion": "Patientez un instant et réessayez. Une fois le dernier handle fermé, le fichier disparaît. S’il persiste, fermez toute autre app qui pourrait l’avoir ouvert.",
   "@errors.write.deletePending.suggestion": {
     "sourceHash": "39e64a9"
+  },
+  "errors.write.fileInUse.title": "Le fichier est utilisé",
+  "@errors.write.fileInUse.title": {
+    "sourceHash": "c1679ff"
+  },
+  "errors.write.fileInUse.message": "Le fichier {path} est ouvert ailleurs : dans une autre app, sur un autre ordinateur ou sur le serveur lui-même.",
+  "@errors.write.fileInUse.message": {
+    "sourceHash": "81c630d"
+  },
+  "errors.write.fileInUse.suggestion": "Fermez-le là où il est ouvert, puis réessayez. Si rien ne semble l’avoir ouvert, patientez un instant : le serveur est peut-être occupé à le traiter.",
+  "@errors.write.fileInUse.suggestion": {
+    "sourceHash": "020fa85"
   },
   "errors.write.sourceInColdStorage.title": "Ce fichier est archivé",
   "@errors.write.sourceInColdStorage.title": {
@@ -1969,6 +1985,70 @@
   "@errors.write.mountedVolumeInside.suggestion.move": {
     "sourceHash": "a5d37f6"
   },
+  "errors.write.homeFolder.title": "{platform, select, windows {Ne supprimez pas votre dossier utilisateur, s’il vous plaît} other {Ne supprimez pas votre dossier personnel, s’il vous plaît}}",
+  "@errors.write.homeFolder.title": {
+    "sourceHash": "d7a7939"
+  },
+  "errors.write.homeFolder.message.isHome": "{platform, select, windows {Hé, vous ne pouvez pas supprimer votre propre dossier utilisateur.} other {Hé, vous ne pouvez pas supprimer votre propre dossier personnel.}}",
+  "@errors.write.homeFolder.message.isHome": {
+    "sourceHash": "a5d7a8a"
+  },
+  "errors.write.homeFolder.message.holdsHome": "{platform, select, windows {Vous ne pouvez pas supprimer <code>{path}</code>, car votre dossier utilisateur s’y trouve, et vous ne pouvez pas supprimer votre dossier utilisateur.} other {Vous ne pouvez pas supprimer <code>{path}</code>, car votre dossier personnel s’y trouve, et vous ne pouvez pas supprimer votre dossier personnel.}}",
+  "@errors.write.homeFolder.message.holdsHome": {
+    "sourceHash": "f11f80f"
+  },
+  "errors.write.homeFolder.suggestion.isHome": "Si vous voulez vous débarrasser de tous vos fichiers, allez dedans, sélectionnez tout et supprimez. Cela dit, ça a quand même l’air d’une très, très mauvaise idée.",
+  "@errors.write.homeFolder.suggestion.isHome": {
+    "sourceHash": "ddf083f"
+  },
+  "errors.write.homeFolder.suggestion.holdsHome": "Si vous voulez libérer de l’espace, visez un peu plus précisément. Si vous voulez vous débarrasser de tout ce qui se trouve sur cet ordinateur, réinitialisez le système.",
+  "@errors.write.homeFolder.suggestion.holdsHome": {
+    "sourceHash": "4893921"
+  },
+  "errors.write.homeFolderMove.title": "{platform, select, windows {Ne déplacez pas votre dossier utilisateur, s’il vous plaît} other {Ne déplacez pas votre dossier personnel, s’il vous plaît}}",
+  "@errors.write.homeFolderMove.title": {
+    "sourceHash": "df34b54"
+  },
+  "errors.write.homeFolderMove.message.isHome": "{platform, select, macos {Hé, votre dossier personnel est très bien là où il est. Si vous le déplacez, votre Mac vous cherchera au mauvais endroit à la prochaine ouverture de session.} windows {Hé, votre dossier utilisateur est très bien là où il est. Si vous le déplacez, Windows vous cherchera au mauvais endroit à la prochaine ouverture de session.} other {Hé, votre dossier personnel est très bien là où il est. Si vous le déplacez, votre ordinateur vous cherchera au mauvais endroit à la prochaine ouverture de session.}}",
+  "@errors.write.homeFolderMove.message.isHome": {
+    "sourceHash": "575bc91"
+  },
+  "errors.write.homeFolderMove.message.holdsHome": "{platform, select, macos {Vous ne pouvez pas déplacer <code>{path}</code>, car votre dossier personnel s’y trouve, et votre Mac s’attend à le trouver exactement là où il est.} windows {Vous ne pouvez pas déplacer <code>{path}</code>, car votre dossier utilisateur s’y trouve, et Windows s’attend à le trouver exactement là où il est.} other {Vous ne pouvez pas déplacer <code>{path}</code>, car votre dossier personnel s’y trouve, et votre ordinateur s’attend à le trouver exactement là où il est.}}",
+  "@errors.write.homeFolderMove.message.holdsHome": {
+    "sourceHash": "870f337"
+  },
+  "errors.write.homeFolderMove.suggestion.isHome": "{platform, select, macos {Si vous voulez mettre vos fichiers ailleurs, allez dedans, choisissez ce qu’il vous faut et déplacez-le. Votre Mac vous remerciera.} windows {Si vous voulez mettre vos fichiers ailleurs, allez dedans, choisissez ce qu’il vous faut et déplacez-le. Votre PC vous remerciera.} other {Si vous voulez mettre vos fichiers ailleurs, allez dedans, choisissez ce qu’il vous faut et déplacez-le. Votre ordinateur vous remerciera.}}",
+  "@errors.write.homeFolderMove.suggestion.isHome": {
+    "sourceHash": "01b6088"
+  },
+  "errors.write.homeFolderMove.suggestion.holdsHome": "Si vous voulez déplacer quelques fichiers, visez un peu plus précisément et choisissez-les à l’intérieur.",
+  "@errors.write.homeFolderMove.suggestion.holdsHome": {
+    "sourceHash": "a766ab5"
+  },
+  "errors.write.homeFolderRename.title": "{platform, select, windows {Ne renommez pas votre dossier utilisateur, s’il vous plaît} other {Ne renommez pas votre dossier personnel, s’il vous plaît}}",
+  "@errors.write.homeFolderRename.title": {
+    "sourceHash": "8775009"
+  },
+  "errors.write.homeFolderRename.message.isHome": "{platform, select, macos {Hé, votre Mac connaît votre dossier personnel sous ce nom. Si vous le renommez, votre Mac ne vous retrouvera plus à la prochaine ouverture de session.} windows {Hé, Windows connaît votre dossier utilisateur sous ce nom. Si vous le renommez, Windows ne vous retrouvera plus à la prochaine ouverture de session.} other {Hé, votre ordinateur connaît votre dossier personnel sous ce nom. Si vous le renommez, votre ordinateur ne vous retrouvera plus à la prochaine ouverture de session.}}",
+  "@errors.write.homeFolderRename.message.isHome": {
+    "sourceHash": "7e7be74"
+  },
+  "errors.write.homeFolderRename.message.holdsHome": "{platform, select, macos {Vous ne pouvez pas renommer <code>{path}</code>, car votre dossier personnel s’y trouve, et votre Mac s’attend à le trouver précisément à ce chemin.} windows {Vous ne pouvez pas renommer <code>{path}</code>, car votre dossier utilisateur s’y trouve, et Windows s’attend à le trouver précisément à ce chemin.} other {Vous ne pouvez pas renommer <code>{path}</code>, car votre dossier personnel s’y trouve, et votre ordinateur s’attend à le trouver précisément à ce chemin.}}",
+  "@errors.write.homeFolderRename.message.holdsHome": {
+    "sourceHash": "51b7f8f"
+  },
+  "errors.write.homeFolderRename.suggestion.isHomeWithKey": "{platform, select, macos {Si vous avez vraiment besoin d’un nouveau nom, macOS propose une méthode prudente dans « Utilisateurs et groupes ». Ce n’est pas un simple {renameKey}, cela dit.} windows {Windows ne propose aucune méthode intégrée sûre pour le renommer : mieux vaut le laisser tel quel.} other {Si vous avez vraiment besoin d’un nouveau nom, la personne qui administre cet ordinateur peut s’en charger prudemment avec usermod, depuis la session d’un autre utilisateur. Ce n’est pas un simple {renameKey}, cela dit.}}",
+  "@errors.write.homeFolderRename.suggestion.isHomeWithKey": {
+    "sourceHash": "770e18d"
+  },
+  "errors.write.homeFolderRename.suggestion.isHomeWithoutKey": "{platform, select, macos {Si vous avez vraiment besoin d’un nouveau nom, macOS propose une méthode prudente dans « Utilisateurs et groupes ». Ce n’est pas un simple renommage, cela dit.} windows {Windows ne propose aucune méthode intégrée sûre pour le renommer : mieux vaut le laisser tel quel.} other {Si vous avez vraiment besoin d’un nouveau nom, la personne qui administre cet ordinateur peut s’en charger prudemment avec usermod, depuis la session d’un autre utilisateur. Ce n’est pas un simple renommage, cela dit.}}",
+  "@errors.write.homeFolderRename.suggestion.isHomeWithoutKey": {
+    "sourceHash": "f3a1c07"
+  },
+  "errors.write.homeFolderRename.suggestion.holdsHome": "Renommez plutôt quelque chose à l’intérieur, ou laissez celui-ci tranquille. Il porte bien plus qu’il n’y paraît.",
+  "@errors.write.homeFolderRename.suggestion.holdsHome": {
+    "sourceHash": "aa28a28"
+  },
   "errors.write.sourceChanged.title": "Ce fichier a changé pendant la copie",
   "@errors.write.sourceChanged.title": {
     "sourceHash": "1c63c8b"
@@ -1989,9 +2069,9 @@
   "@errors.write.landingNotRecorded.message": {
     "sourceHash": "6ca4881"
   },
-  "errors.write.landingNotRecorded.suggestion": "Réessayez. Si cela se reproduit, vérifiez qu’il reste de l’espace libre sur le disque de votre Mac, puis redémarrez Cmdr.",
+  "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Réessayez. Si cela se reproduit, vérifiez qu’il reste de l’espace libre sur le disque de votre Mac, puis redémarrez Cmdr.} windows {Réessayez. Si cela se reproduit, vérifiez qu’il reste de l’espace libre sur votre PC, puis redémarrez Cmdr.} other {Réessayez. Si cela se reproduit, vérifiez qu’il reste de l’espace libre sur le disque de votre ordinateur, puis redémarrez Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
-    "sourceHash": "e99aa6e"
+    "sourceHash": "98864f9"
   },
   "errors.write.newDataKeptAt.title": "Votre nouveau fichier porte un autre nom",
   "@errors.write.newDataKeptAt.title": {
@@ -2065,9 +2145,9 @@
   "@errors.write.fallback.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.fallback.title.trash": "Placement dans la corbeille impossible",
+  "errors.write.fallback.title.trash": "{platform, select, windows {Déplacement vers la Corbeille impossible} other {Placement dans la corbeille impossible}}",
   "@errors.write.fallback.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.fallback.message.copy": "Un problème inattendu s’est produit pendant la copie.",
   "@errors.write.fallback.message.copy": {
@@ -2081,9 +2161,9 @@
   "@errors.write.fallback.message.delete": {
     "sourceHash": "9a08b89"
   },
-  "errors.write.fallback.message.trash": "Un problème inattendu s’est produit pendant le placement dans la corbeille.",
+  "errors.write.fallback.message.trash": "{platform, select, windows {Un problème inattendu s’est produit pendant le déplacement vers la Corbeille.} other {Un problème inattendu s’est produit pendant le placement dans la corbeille.}}",
   "@errors.write.fallback.message.trash": {
-    "sourceHash": "63f8393"
+    "sourceHash": "ba7128f"
   },
   "errors.write.fallback.suggestion": "Réessayez, ou consultez les détails techniques ci-dessous pour plus d’informations.",
   "@errors.write.fallback.suggestion": {
@@ -2097,9 +2177,9 @@
   "@errors.mutation.cantRenameVolumeRoot": {
     "sourceHash": "0845c57"
   },
-  "errors.mutation.parentNotWritable": "Cmdr ne peut pas écrire dans « {path} ». Vérifiez les autorisations du dossier dans le Finder.",
+  "errors.mutation.parentNotWritable": "{platform, select, macos {Cmdr ne peut pas écrire dans « {path} ». Vérifiez les autorisations du dossier dans le Finder.} windows {Cmdr ne peut pas écrire dans « {path} ». Vérifiez les autorisations du dossier dans l’Explorateur de fichiers.} other {Cmdr ne peut pas écrire dans « {path} ». Vérifiez les autorisations du dossier dans votre gestionnaire de fichiers.}}",
   "@errors.mutation.parentNotWritable": {
-    "sourceHash": "e0a7ad6"
+    "sourceHash": "23a1c44"
   },
   "errors.mutation.fileLocked": "Cet élément est verrouillé. Déverrouillez-le dans le Finder (Lire les informations), puis réessayez.",
   "@errors.mutation.fileLocked": {
@@ -2169,9 +2249,9 @@
   "@errors.volume.notConnected": {
     "sourceHash": "e128225"
   },
-  "errors.volume.linkTargetUnreachable": "Cet emplacement se trouve derrière un lien vers un autre serveur, et Cmdr ne peut pas joindre ce serveur pour le moment.",
+  "errors.volume.linkTargetUnreachable": "Ce chemin passe par un lien vers un autre serveur, et Cmdr ne peut pas joindre ce serveur pour le moment.",
   "@errors.volume.linkTargetUnreachable": {
-    "sourceHash": "5bd2fe8"
+    "sourceHash": "27e854a"
   },
   "errors.volume.deviceSessionReset": "L’appareil a redémarré sa connexion. Patientez quelques secondes, puis réessayez.",
   "@errors.volume.deviceSessionReset": {
@@ -2185,9 +2265,9 @@
   "@errors.volume.storageFull": {
     "sourceHash": "1fcdb67"
   },
-  "errors.volume.connectionTimeout": "La connexion n’a pas répondu à temps.",
+  "errors.volume.connectionTimeout": "Le serveur ou l’appareil n’a pas répondu à temps.",
   "@errors.volume.connectionTimeout": {
-    "sourceHash": "f21c934"
+    "sourceHash": "82f94eb"
   },
   "errors.volume.cancelled": "Cmdr a arrêté l’opération à votre demande.",
   "@errors.volume.cancelled": {
@@ -2213,6 +2293,10 @@
   "@errors.volume.deletePending": {
     "sourceHash": "f7d0ab7"
   },
+  "errors.volume.fileInUse": "Ce fichier est ouvert ailleurs. Fermez-le là où il est ouvert, puis réessayez.",
+  "@errors.volume.fileInUse": {
+    "sourceHash": "0a16cae"
+  },
   "errors.volume.coldStorage": "Le fichier « {path} » est archivé. Restaurez-le d’abord dans la console de votre fournisseur de stockage.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
@@ -2237,9 +2321,9 @@
   "@errors.volume.staleDestinationHandle": {
     "sourceHash": "b31958a"
   },
-  "errors.volume.signatureInvalid": "La réponse du serveur ne portait pas de signature valide, donc Cmdr s’est arrêté.",
+  "errors.volume.signatureInvalid": "La réponse du serveur ne portait pas de signature valide, donc Cmdr a arrêté l’opération.",
   "@errors.volume.signatureInvalid": {
-    "sourceHash": "299f4c3"
+    "sourceHash": "1247eaf"
   },
   "errors.volume.ioError": "Le volume n’a pas pu terminer cette opération.",
   "@errors.volume.ioError": {
@@ -2249,17 +2333,21 @@
   "@errors.volume.needsPassword": {
     "sourceHash": "8d9f648"
   },
+  "errors.volume.backupNeedsPassword": "Cette sauvegarde est protégée par un mot de passe.",
+  "@errors.volume.backupNeedsPassword": {
+    "sourceHash": "d29bcbb"
+  },
   "errors.volume.passwordRejected": "Ce mot de passe n’est pas le bon.",
   "@errors.volume.passwordRejected": {
     "sourceHash": "fe9b44a"
   },
-  "errors.mutation.trashNotSupported": "Ce volume n’a pas de corbeille : la seule option est de supprimer définitivement.",
+  "errors.mutation.trashNotSupported": "{platform, select, windows {Ce volume n’a pas de Corbeille : la seule option est de supprimer définitivement.} other {Ce volume n’a pas de corbeille : la seule option est de supprimer définitivement.}}",
   "@errors.mutation.trashNotSupported": {
-    "sourceHash": "525ef25"
+    "sourceHash": "519075e"
   },
-  "errors.mutation.trashRefused": "macOS a refusé de placer cet élément dans la corbeille.",
+  "errors.mutation.trashRefused": "{platform, select, macos {macOS a refusé de placer cet élément dans la corbeille.} windows {Windows a refusé de déplacer cet élément vers la Corbeille.} other {Cmdr n’a pas pu placer cet élément dans la corbeille.}}",
   "@errors.mutation.trashRefused": {
-    "sourceHash": "7a6d1a5"
+    "sourceHash": "7ad59d2"
   },
   "errors.serverRequest.unreachable": "Cmdr n’a pas pu joindre son serveur. Vérifiez votre connexion Internet et réessayez.",
   "@errors.serverRequest.unreachable": {
@@ -2315,11 +2403,11 @@
   },
   "errors.eject.unmountRefusedByApp": "{app} y utilise encore quelque chose. Fermez cette app, puis réessayez.",
   "@errors.eject.unmountRefusedByApp": {
-    "sourceHash": "6ccda65"
+    "sourceHash": "f44f710"
   },
   "errors.eject.unmountRefusedByApps": "{apps} y utilisent encore quelque chose. Fermez ces apps, puis réessayez.",
   "@errors.eject.unmountRefusedByApps": {
-    "sourceHash": "f46e410"
+    "sourceHash": "1a3c768"
   },
   "errors.eject.otherApps": "d’autres apps",
   "@errors.eject.otherApps": {
@@ -2341,9 +2429,9 @@
   "@errors.eject.unmountRefusedByDiskImage": {
     "sourceHash": "1fa3d53"
   },
-  "errors.eject.unmountRefusedBySystem": "macOS y utilise encore quelque chose. Patientez une minute, puis réessayez.",
+  "errors.eject.unmountRefusedBySystem": "{platform, select, macos {macOS y utilise encore quelque chose. Patientez une minute, puis réessayez.} windows {Windows y utilise encore quelque chose. Patientez une minute, puis réessayez.} other {Cet ordinateur y utilise encore quelque chose. Patientez une minute, puis réessayez.}}",
   "@errors.eject.unmountRefusedBySystem": {
-    "sourceHash": "9b066c9"
+    "sourceHash": "d9f40b9"
   },
   "errors.eject.unmountRefusedByCmdr": "Cmdr lui-même y utilise encore quelque chose. Patientez un instant et réessayez, ou envoyez un rapport si cela continue.",
   "@errors.eject.unmountRefusedByCmdr": {
@@ -2361,9 +2449,9 @@
   "@errors.eject.unexpected": {
     "sourceHash": "2978e2a"
   },
-  "errors.mount.hostUnreachable": "Cmdr n’a pas pu joindre « {server} ». Vérifiez qu’il est allumé et sur le même réseau que cet ordinateur.",
+  "errors.mount.hostUnreachable": "{platform, select, windows {Cmdr n’a pas pu joindre « {server} ». Vérifiez qu’il est allumé et sur le même réseau que ce PC.} other {Cmdr n’a pas pu joindre « {server} ». Vérifiez qu’il est allumé et sur le même réseau que cet ordinateur.}}",
   "@errors.mount.hostUnreachable": {
-    "sourceHash": "45ac92c"
+    "sourceHash": "5e2f5c7"
   },
   "errors.mount.timeout": "Cmdr a attendu, mais « {server} » n’a pas répondu à temps. Vérifiez qu’il est allumé et joignable, puis réessayez.",
   "@errors.mount.timeout": {
@@ -2393,17 +2481,17 @@
   "@errors.mount.cancelled": {
     "sourceHash": "bc771b3"
   },
-  "errors.mount.unsupportedProtocol": "Cet ordinateur et « {server} » n’ont aucune version de SMB en commun. Activez SMB 2 ou ultérieur dans les réglages du serveur, puis réessayez.",
+  "errors.mount.unsupportedProtocol": "{platform, select, windows {Ce PC et « {server} » n’ont aucune version de SMB en commun. Activez SMB 2 ou ultérieur dans les réglages du serveur, puis réessayez.} other {Cet ordinateur et « {server} » n’ont aucune version de SMB en commun. Activez SMB 2 ou ultérieur dans les réglages du serveur, puis réessayez.}}",
   "@errors.mount.unsupportedProtocol": {
-    "sourceHash": "8afe4cb"
+    "sourceHash": "b7d61a2"
   },
   "errors.mount.mountRefused": "L’identification sur « {server} » a réussi, mais le serveur a refusé d’ouvrir « {share} ». Vérifiez les réglages du partage sur le serveur, puis réessayez.",
   "@errors.mount.mountRefused": {
     "sourceHash": "6cf694d"
   },
-  "errors.mount.mountMissing": "Votre ordinateur a indiqué que « {share} » sur « {server} » était connecté, mais le partage n’est jamais apparu. Réessayez.",
+  "errors.mount.mountMissing": "{platform, select, windows {Votre PC a indiqué que « {share} » sur « {server} » était connecté, mais le partage n’est jamais apparu. Réessayez.} other {Votre ordinateur a indiqué que « {share} » sur « {server} » était connecté, mais le partage n’est jamais apparu. Réessayez.}}",
   "@errors.mount.mountMissing": {
-    "sourceHash": "72ab946"
+    "sourceHash": "9d2f8d5"
   },
   "errors.mount.gvfsMissing": "Sous Linux, la connexion aux partages réseau nécessite GVFS. Installez le paquet gvfs-smb de votre distribution, puis réessayez.",
   "@errors.mount.gvfsMissing": {
@@ -2413,9 +2501,9 @@
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"
   },
-  "errors.shareList.hostUnreachable": "Cmdr n’a pas pu joindre « {server} ». Vérifiez qu’il est allumé et sur le même réseau que cet ordinateur.",
+  "errors.shareList.hostUnreachable": "{platform, select, windows {Cmdr n’a pas pu joindre « {server} ». Vérifiez qu’il est allumé et sur le même réseau que ce PC.} other {Cmdr n’a pas pu joindre « {server} ». Vérifiez qu’il est allumé et sur le même réseau que cet ordinateur.}}",
   "@errors.shareList.hostUnreachable": {
-    "sourceHash": "45ac92c"
+    "sourceHash": "5e2f5c7"
   },
   "errors.shareList.timeout": "Cmdr a attendu, mais « {server} » n’a pas répondu à temps. Réessayez dans un instant.",
   "@errors.shareList.timeout": {
@@ -2436,6 +2524,18 @@
   "errors.shareList.signatureInvalid": "« {server} » a répondu sans signature valide, donc Cmdr n’a pas fait confiance à la réponse. Un appareil réseau capricieux peut en être la cause, tout comme quelqu’un qui trafique la connexion. Réessayez, et si cela continue, vérifiez votre réseau.",
   "@errors.shareList.signatureInvalid": {
     "sourceHash": "6523e32"
+  },
+  "errors.shareList.negotiationInvalid": "« {server} » n’a pas confirmé les réglages de sécurité convenus avec Cmdr, donc Cmdr a fermé la connexion. Un serveur qui fonctionne mal peut en être la cause, tout comme quelqu’un qui trafique la connexion. Si cela continue, vérifiez votre réseau et les réglages du serveur.",
+  "@errors.shareList.negotiationInvalid": {
+    "sourceHash": "80739f5"
+  },
+  "errors.shareList.encryptionUnavailable": "« {server} » n’accepte que les connexions chiffrées, mais n’a convenu avec Cmdr d’aucune façon de chiffrer la connexion. Vérifiez les réglages de chiffrement SMB du serveur.",
+  "@errors.shareList.encryptionUnavailable": {
+    "sourceHash": "ea3a52f"
+  },
+  "errors.shareList.encryptionRequired": "« {server} » ne peut pas chiffrer cette connexion et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr. Vérifiez les réglages de chiffrement SMB du serveur.",
+  "@errors.shareList.encryptionRequired": {
+    "sourceHash": "4dff9ea"
   },
   "errors.shareList.protocolError": "Un problème est survenu lors de la récupération des partages de « {server} ». Réessayez dans un instant.",
   "@errors.shareList.protocolError": {
@@ -2477,17 +2577,17 @@
   "@errors.write.duplicateSourceNames.suggestion.copy": {
     "sourceHash": "8bc2d76"
   },
-  "errors.write.sourcesSpanVolumes.title": "Une partie de votre sélection se trouve dans une vue",
+  "errors.write.sourcesSpanVolumes.title": "Une partie de votre sélection se trouve dans une sauvegarde, une archive ou un historique git",
   "@errors.write.sourcesSpanVolumes.title": {
-    "sourceHash": "0dad5e0"
+    "sourceHash": "078417c"
   },
   "errors.write.sourcesSpanVolumes.message": "{path} se trouve dans les instantanés d’une sauvegarde, dans une archive ou dans l’historique d’un dépôt, contrairement au reste de votre sélection : Cmdr ne peut donc pas lire les deux ensemble. Rien n’a été modifié.",
   "@errors.write.sourcesSpanVolumes.message": {
     "sourceHash": "46a2988"
   },
-  "errors.write.sourcesSpanVolumes.suggestion": "Procédez en deux étapes : d’abord les éléments qui se trouvent dans la vue, puis le reste.",
+  "errors.write.sourcesSpanVolumes.suggestion": "Procédez en deux étapes : d’abord ces éléments seuls, puis le reste.",
   "@errors.write.sourcesSpanVolumes.suggestion": {
-    "sourceHash": "c2f9729"
+    "sourceHash": "322f8f7"
   },
   "errors.write.duplicateSourceNames.suggestion.move": "Déplacez-les l’un après l’autre, ou renommez-en un d’abord.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
@@ -2537,6 +2637,90 @@
   "@errors.write.namedLeavesRefused.suggestion.routeCannotName": {
     "sourceHash": "b1e881c"
   },
+  "errors.listing.smbEncryptionRequired.title": "La connexion à ce partage n’est pas chiffrée",
+  "@errors.listing.smbEncryptionRequired.title": {
+    "sourceHash": "c1b612e"
+  },
+  "errors.listing.smbEncryptionRequired.explanation": "L’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr et la connexion à `{path}` ne peut pas être chiffrée, donc Cmdr n’a pas ouvert ce dossier. Rien n’est passé par cette connexion.",
+  "@errors.listing.smbEncryptionRequired.explanation": {
+    "sourceHash": "5eeef51"
+  },
+  "errors.listing.smbEncryptionRequired.suggestion": "Voici ce que vous pouvez essayer :\n- Identifiez-vous avec un compte : les connexions en tant qu’invité ne peuvent pas être chiffrées\n- Activez le chiffrement SMB sur le serveur\n- Désactivez « Toujours exiger le chiffrement SMB » dans les Réglages, si vous n’en avez pas besoin",
+  "@errors.listing.smbEncryptionRequired.suggestion": {
+    "sourceHash": "f16274b"
+  },
+  "errors.volume.encryptionRequired": "La connexion à ce partage ne peut pas être chiffrée et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr.",
+  "@errors.volume.encryptionRequired": {
+    "sourceHash": "9db2055"
+  },
+  "errors.volume.negotiationInvalid": "Le serveur n’a pas confirmé les réglages de sécurité convenus avec Cmdr, donc Cmdr a fermé la connexion.",
+  "@errors.volume.negotiationInvalid": {
+    "sourceHash": "4ac2873"
+  },
+  "errors.volume.encryptionUnavailable": "Ce partage n’accepte que les connexions chiffrées et le serveur n’a convenu avec Cmdr d’aucune façon de chiffrer la connexion.",
+  "@errors.volume.encryptionUnavailable": {
+    "sourceHash": "f20d547"
+  },
+  "errors.write.smbEncryptionRequired.title": "Connexion non chiffrée",
+  "@errors.write.smbEncryptionRequired.title": {
+    "sourceHash": "2b4d731"
+  },
+  "errors.write.smbEncryptionRequired.message": "La connexion au partage ne peut pas être chiffrée et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr, donc Cmdr a arrêté l’opération.",
+  "@errors.write.smbEncryptionRequired.message": {
+    "sourceHash": "ec53744"
+  },
+  "errors.write.smbEncryptionRequired.suggestion": "Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Réglages.",
+  "@errors.write.smbEncryptionRequired.suggestion": {
+    "sourceHash": "20a90d4"
+  },
+  "errors.listing.smbNegotiationInvalid.title": "Le serveur n’a pas confirmé cette connexion",
+  "@errors.listing.smbNegotiationInvalid.title": {
+    "sourceHash": "ab3a914"
+  },
+  "errors.listing.smbNegotiationInvalid.explanation": "Le serveur n’a pas confirmé les réglages de sécurité convenus avec Cmdr, donc Cmdr a fermé la connexion et n’a pas ouvert `{path}`. Un serveur qui fonctionne mal peut en être la cause, tout comme quelqu’un qui trafique la connexion.",
+  "@errors.listing.smbNegotiationInvalid.explanation": {
+    "sourceHash": "44135d7"
+  },
+  "errors.listing.smbNegotiationInvalid.suggestion": "Vérifiez votre réseau et les réglages du serveur, puis reconnectez-vous.",
+  "@errors.listing.smbNegotiationInvalid.suggestion": {
+    "sourceHash": "a84a62d"
+  },
+  "errors.listing.smbEncryptionUnavailable.title": "Ce partage n’accepte que les connexions chiffrées",
+  "@errors.listing.smbEncryptionUnavailable.title": {
+    "sourceHash": "1e50748"
+  },
+  "errors.listing.smbEncryptionUnavailable.explanation": "Le partage n’accepte que les connexions chiffrées et le serveur n’a convenu avec Cmdr d’aucune façon de chiffrer la connexion, donc Cmdr n’a pas ouvert `{path}`.",
+  "@errors.listing.smbEncryptionUnavailable.explanation": {
+    "sourceHash": "60d4768"
+  },
+  "errors.listing.smbEncryptionUnavailable.suggestion": "Vérifiez les réglages de chiffrement SMB du serveur.",
+  "@errors.listing.smbEncryptionUnavailable.suggestion": {
+    "sourceHash": "f522ddb"
+  },
+  "errors.write.smbNegotiationInvalid.title": "Connexion non confirmée",
+  "@errors.write.smbNegotiationInvalid.title": {
+    "sourceHash": "a4a73e3"
+  },
+  "errors.write.smbNegotiationInvalid.message": "Le serveur n’a pas confirmé les réglages de sécurité convenus avec Cmdr, donc Cmdr a fermé la connexion et arrêté l’opération. Un serveur qui fonctionne mal peut en être la cause, tout comme quelqu’un qui trafique la connexion.",
+  "@errors.write.smbNegotiationInvalid.message": {
+    "sourceHash": "3e9802e"
+  },
+  "errors.write.smbNegotiationInvalid.suggestion": "Vérifiez votre réseau et les réglages du serveur, puis reconnectez-vous.",
+  "@errors.write.smbNegotiationInvalid.suggestion": {
+    "sourceHash": "a84a62d"
+  },
+  "errors.write.smbEncryptionUnavailable.title": "Le partage exige le chiffrement",
+  "@errors.write.smbEncryptionUnavailable.title": {
+    "sourceHash": "9986cc3"
+  },
+  "errors.write.smbEncryptionUnavailable.message": "Le partage n’accepte que les connexions chiffrées et le serveur n’a convenu avec Cmdr d’aucune façon de chiffrer la connexion, donc Cmdr a arrêté l’opération.",
+  "@errors.write.smbEncryptionUnavailable.message": {
+    "sourceHash": "fafa49f"
+  },
+  "errors.write.smbEncryptionUnavailable.suggestion": "Vérifiez les réglages de chiffrement SMB du serveur.",
+  "@errors.write.smbEncryptionUnavailable.suggestion": {
+    "sourceHash": "f522ddb"
+  },
   "errors.listing.linkNeedsConsent.title": "Ce dossier se trouve sur un autre serveur",
   "@errors.listing.linkNeedsConsent.title": {
     "sourceHash": "c37d453"
@@ -2549,7 +2733,7 @@
   "@errors.listing.linkNeedsConsent.suggestion": {
     "sourceHash": "991cb6c"
   },
-  "errors.volume.linkNeedsConsent": "Cet élément se trouve derrière un lien vers un autre serveur sur lequel Cmdr n’a pas encore le droit de s’identifier. Ouvrez le dossier dans un panneau pour décider.",
+  "errors.volume.linkNeedsConsent": "Cet élément se trouve derrière un lien vers un autre serveur sur lequel Cmdr n’est pas encore autorisé à s’identifier. Ouvrez le dossier dans un panneau pour décider.",
   "@errors.volume.linkNeedsConsent": {
     "sourceHash": "79ff9fe"
   },
@@ -2557,7 +2741,7 @@
   "@errors.write.linkNeedsConsent.title": {
     "sourceHash": "ff31c7f"
   },
-  "errors.write.linkNeedsConsent.message": "Un lien sur {server} mène à {target}, et Cmdr n’a pas encore le droit de s’y identifier, donc rien n’a été envoyé à ce serveur.",
+  "errors.write.linkNeedsConsent.message": "Un lien sur {server} mène à {target}, et Cmdr n’est pas encore autorisé à s’y identifier, donc rien n’a été envoyé à ce serveur.",
   "@errors.write.linkNeedsConsent.message": {
     "sourceHash": "7893ce9"
   },

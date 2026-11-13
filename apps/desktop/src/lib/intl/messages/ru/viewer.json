@@ -47,9 +47,9 @@
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
   },
-  "viewer.error.linkTargetUnreachable": "К этому файлу ведет ссылка на другой сервер, а Cmdr сейчас не удается с ним связаться. Проверьте, что сервер работает, и попробуйте еще раз.",
+  "viewer.error.linkTargetUnreachable": "Путь к этому файлу ведет через ссылку на другой сервер, а Cmdr сейчас не удается связаться с этим сервером. Проверьте, что сервер работает, и попробуйте еще раз.",
   "@viewer.error.linkTargetUnreachable": {
-    "sourceHash": "8dcb736"
+    "sourceHash": "0540c9a"
   },
   "viewer.error.retry": "Повторить",
   "@viewer.error.retry": {
@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "Здесь показаны необработанные данные файла. Возможно, вы хотите посмотреть <kindName>{category, select, image {изображение} document {документ} other {файл {ext}}}</kindName>. Для этого закройте окно и нажмите <quickLookKey></quickLookKey>, чтобы открыть Быстрый просмотр, или нажмите <openKey></openKey> (либо дважды нажмите на файл), чтобы открыть файл в связанном приложении.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "Сейчас файл показан в необработанном виде. Возможно, вы хотели посмотреть {category, select, image {<kindName>изображение</kindName>} document {<kindName>документ</kindName>} other {<kindName>файл {ext}</kindName>}} в обычном виде. Для этого закройте окно и нажмите <quickLookKey></quickLookKey>, чтобы открыть Быстрый просмотр, или нажмите <openKey></openKey> (либо дважды нажмите на файл), чтобы открыть его в приложении по умолчанию.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "Сейчас файл показан в необработанном виде. Возможно, вы хотели посмотреть {category, select, image {<kindName>изображение</kindName>} document {<kindName>документ</kindName>} other {<kindName>файл {ext}</kindName>}} в обычном виде. Для этого закройте окно и нажмите <quickLookKey></quickLookKey>, чтобы открыть Быстрый просмотр, или дважды нажмите на файл, чтобы открыть его в приложении по умолчанию.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "Сейчас файл показан в необработанном виде. Возможно, вы хотели посмотреть {category, select, image {<kindName>изображение</kindName>} document {<kindName>документ</kindName>} other {<kindName>файл {ext}</kindName>}} в обычном виде. Для этого закройте окно и нажмите <openKey></openKey> (либо дважды нажмите на файл), чтобы открыть его в приложении по умолчанию.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "Сейчас файл показан в необработанном виде. Возможно, вы хотели посмотреть {category, select, image {<kindName>изображение</kindName>} document {<kindName>документ</kindName>} other {<kindName>файл {ext}</kindName>}} в обычном виде. Для этого закройте окно и дважды нажмите на файл, чтобы открыть его в приложении по умолчанию.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "Закрыть",
   "@viewer.binaryWarning.dismiss": {
@@ -328,17 +340,17 @@
   "@viewer.statusBar.hint.image": {
     "sourceHash": "bca0205"
   },
-  "viewer.statusBar.hint.wrap": "{key}: перенос",
+  "viewer.statusBar.hint.wrap": "<key></key>: перенос",
   "@viewer.statusBar.hint.wrap": {
-    "sourceHash": "b30ce00"
+    "sourceHash": "3460cf6"
   },
-  "viewer.statusBar.hint.tail": "{key}: слежение",
+  "viewer.statusBar.hint.tail": "<key></key>: слежение",
   "@viewer.statusBar.hint.tail": {
-    "sourceHash": "63d25d1"
+    "sourceHash": "55206fc"
   },
-  "viewer.statusBar.hint.search": "{key}: поиск",
+  "viewer.statusBar.hint.search": "<key></key>: поиск",
   "@viewer.statusBar.hint.search": {
-    "sourceHash": "1cf8c07"
+    "sourceHash": "a638ec6"
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
@@ -365,9 +377,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "Вставка большого объема данных может замедлить другие приложения. Попробуйте поиск (⌘F), чтобы сузить выделение.",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "Вставка большого объема текста может замедлить другие приложения. Попробуйте сузить выделение с помощью поиска (<key></key>).",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "Отменить",
   "@viewer.copyDialog.cancel": {
@@ -381,9 +393,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "Это больше лимита буфера обмена в 100 МБ. Попробуйте найти нужное поиском (⌘F) или сохраните выделение как файл.",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "Это больше, чем позволяет ограничение буфера обмена (100 МБ). Попробуйте найти нужное с помощью поиска (<key></key>) или сохраните выделение как файл.",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "Файл изменен на диске. Перезагрузить?",
   "@viewer.reloadToast.grew": {
@@ -401,9 +413,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "Этого файла больше нет. Если он появится снова, попробуйте еще раз.",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "Не удалось снова прочитать файл. Проверьте, что его по-прежнему можно открыть, и попробуйте еще раз.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "Повторить попытку",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "Диск долго не отвечает. Попробовать еще раз чуть позже?",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "Не удалось включить режим «Следить». Попробовать еще раз?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "Не удалось выключить режим «Следить». Попробовать еще раз?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "Не удалось переключить кодировку. Попробовать еще раз?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "{size} в буфере обмена",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "Ничего не выделено, поэтому ничего не скопировано. Сначала выделите текст.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "Не удалось получить доступ к буферу обмена. Попробуйте еще раз.",
   "@viewer.copy.clipboardUnreachable": {
@@ -416,10 +460,6 @@
   "viewer.copy.copyFailed": "Не удалось скопировать выделение. Попробуйте еще раз.",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "Не удалось прочитать выделение. Попробуйте еще раз.",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "Сохранить выделение",
   "@viewer.saveAs.title": {
@@ -481,7 +521,7 @@
   "@viewer.selection.toEndOfFileNoLine": {
     "sourceHash": "e7e0442"
   },
-  "viewer.error.linkNeedsConsent": "Этот файл находится за ссылкой на другой сервер, куда Cmdr пока нельзя входить. Чтобы решить, откройте его папку на панели.",
+  "viewer.error.linkNeedsConsent": "Этот файл находится за ссылкой на другой сервер, куда Cmdr пока не разрешено входить. Чтобы решить, откройте его папку на панели.",
   "@viewer.error.linkNeedsConsent": {
     "sourceHash": "b9b3e1f"
   }

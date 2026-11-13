@@ -32,7 +32,7 @@ fn quick_state(engine: &TestOperations) -> Arc<WriteOperationState> {
 }
 
 fn nas(lane: &str) -> (Arc<OutageVolume>, Arc<dyn Volume>) {
-    let volume = OutageVolume::wrap(Arc::new(InMemoryVolume::new("Naspolya")), lane);
+    let volume = OutageVolume::wrap(Arc::new(InMemoryVolume::new("Testnas")), lane);
     let dynamic: Arc<dyn Volume> = Arc::clone(&volume) as Arc<dyn Volume>;
     (volume, dynamic)
 }
@@ -358,6 +358,35 @@ async fn a_reconnect_refused_for_its_credentials_stops_the_wait() {
     );
 }
 
+/// A reconnect the same server answers the same way until it (or a setting) changes stops the wait
+/// at once instead of spending the item's outage budget on it: the server can't encrypt with
+/// "Always require SMB encryption" on (#966), didn't confirm the negotiation, or only accepts
+/// encryption the session agreed on no way to do (#931).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reconnect_refused_for_the_session_itself_stops_the_wait() {
+    let refusals = [
+        VolumeError::EncryptionRequired("/".to_owned()),
+        VolumeError::NegotiationInvalid("unconfirmed".into()),
+        VolumeError::EncryptionUnavailable("/".to_owned()),
+    ];
+    for (i, refusal) in refusals.into_iter().enumerate() {
+        let name = format!("outage-session-refusal-{i}");
+        let engine = TestOperations::new();
+        let op = engine.register_state(&name, quick_state(&engine));
+        let (nas, volume) = nas(&name);
+        nas.go_away();
+        nas.refuse_sessions_with(refusal.clone());
+
+        let ended = wait_while_out(op.state(), &[&volume], None).await;
+
+        assert!(
+            matches!(ended, OutageEnd::NotWaitable),
+            "the clock can't fix {refusal:?}: {ended:?}"
+        );
+        assert_eq!(nas.reconnect_attempts(), 1, "one answer is enough for {refusal:?}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_volume_that_is_not_out_is_not_waited_for() {
     let engine = TestOperations::new();
@@ -396,7 +425,7 @@ async fn the_operation_names_the_volume_while_it_waits() {
         .expect("the observer ran")
         .expect("a waiting op classifies itself");
     assert_eq!(activity.waiting_on, TransferWaitReason::Reconnecting);
-    assert_eq!(activity.reconnecting_volume.as_deref(), Some("Naspolya"));
+    assert_eq!(activity.reconnecting_volume.as_deref(), Some("Testnas"));
 }
 
 /// A pause outranks the wait in what the operation says, and stops the dialing.
@@ -719,7 +748,7 @@ async fn through_outages_stops_after_its_outage_cap() {
 
 const FIFTEEN_MINUTES: Duration = Duration::from_secs(15 * 60);
 
-/// The give-up the person reads as "Lost the connection to Naspolya": the
+/// The give-up the person reads as "Lost the connection to Testnas": the
 /// server's own name, and how long the work waited for it.
 #[test]
 fn a_server_given_up_on_is_named_with_how_long_the_work_waited() {
@@ -737,7 +766,7 @@ fn a_server_given_up_on_is_named_with_how_long_the_work_waited() {
     assert_eq!(
         lost,
         Some(LostConnection {
-            volume_name: "Naspolya".to_owned(),
+            volume_name: "Testnas".to_owned(),
             gave_up_after: Some(FIFTEEN_MINUTES),
         })
     );
@@ -755,7 +784,7 @@ fn a_server_the_work_could_not_wait_for_is_named_without_a_wait() {
     assert_eq!(
         lost,
         Some(LostConnection {
-            volume_name: "Naspolya".to_owned(),
+            volume_name: "Testnas".to_owned(),
             gave_up_after: None,
         })
     );

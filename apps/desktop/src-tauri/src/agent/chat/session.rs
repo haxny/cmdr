@@ -23,8 +23,8 @@ use crate::agent::llm::genai_impl::GenaiAgentLlm;
 use crate::agent::llm::types::{CallSettings, ProviderTag};
 use crate::ai::client::AiBackend;
 use crate::ai::llm_log::LlmLogContext;
-use crate::mcp::PaneStateStore;
-use crate::mcp::resources::volumes::{VolumeSummary, snapshot_volumes};
+use crate::tools::resources::volumes::{VolumeSummary, snapshot_volumes};
+use crate::ui_state::PaneStateStore;
 
 const LOG_TARGET: &str = "agent::chat";
 
@@ -141,7 +141,7 @@ pub fn resolve_agent_llm(
     // flag so it never activates in a normal run.
     if crate::test_mode::ask_cmdr_fake_active() {
         return Ok((
-            ResolvedAgentLlm::Fake(scripted_fake_llm(slot)),
+            ResolvedAgentLlm::Fake(super::e2e_fake::scripted_fake_llm(slot)),
             ProviderTag::Local,
             "fake".to_string(),
         ));
@@ -184,112 +184,6 @@ pub fn admit_send<T>(
         return Err(SendGateRefusal::AskCmdrOff);
     }
     resolve().map_err(SendGateRefusal::Slot)
-}
-
-/// The scripted turn the E2E fake streams: a short multi-chunk reply, so the test sees
-/// streamed text land and a `Done`. Kept trivially deterministic.
-///
-/// ⚠️ **One script per slot, and the RAIL's is load-bearing.** `ask-cmdr.spec.ts` counts
-/// replies by matching "test assistant", so changing that phrasing breaks specs that have
-/// nothing to do with the wake loop. A wake gets its own sentence instead, which is also what
-/// lets a wake spec tell a thread the agent opened apart from one the user did.
-///
-/// The wake slot has THREE scripts, selected by `test_mode::wake_fake_script` (which only the
-/// `playwright-e2e` force-wake command sets), because a wake ends three materially different
-/// ways and two of them are decided by a TOOL CALL rather than by what it says: it can reply,
-/// it can call `nothing_to_suggest` (and delete its own thread), or it can call
-/// `propose_suggestions` (and leave something for the user to review, which is what raises the
-/// toast). Nothing else can reach them, and the ordinary wake reply is what an untouched
-/// selector plays.
-fn scripted_fake_llm(slot: AgentSlot) -> FakeAgentLlm {
-    use crate::agent::llm::fake::ScriptedTurn;
-    use crate::test_mode::WakeFakeScript;
-    if slot == AgentSlot::Wake {
-        match crate::test_mode::wake_fake_script() {
-            WakeFakeScript::Quiet => {
-                return FakeAgentLlm::script(vec![
-                    ScriptedTurn::CallTools(vec![(
-                        crate::agent::llm::types::ToolId::NothingToSuggest,
-                        serde_json::json!({ "reason": "it was all scripted test churn" }),
-                    )]),
-                    ScriptedTurn::Say(vec!["Nothing worth raising.".to_string()]),
-                ]);
-            }
-            WakeFakeScript::Propose => return proposing_wake_fake(),
-            WakeFakeScript::Reply => {}
-        }
-    }
-    match slot {
-        AgentSlot::Rail => FakeAgentLlm::by_prompt(rail_fake_turn),
-        AgentSlot::Wake => FakeAgentLlm::script(vec![say(&["I had ", "a look at ", "what changed."])]),
-    }
-}
-
-/// What a rail message starting with this plays: [`rail_fake_turn`]'s tool-running turn.
-const RAIL_FAKE_TOOLS_MARKER: &str = "[tools]";
-
-/// The rail fake's turn for the prompt it's handed. A message starting with
-/// [`RAIL_FAKE_TOOLS_MARKER`] runs three rounds, so `ask-cmdr.spec.ts` can pin a tool-running
-/// turn's view live and after a reload: narration plus `app_state`, `list_volumes`, and a
-/// hallucinated `delete` (refused); narration plus `list_volumes` twice (both repeats of round
-/// one's, and reusing its call ids); then the answer. Anything else gets the one-line reply.
-///
-/// The round comes from the prompt (`latest_user_turn`), never a counter, so a retry or a second
-/// thread can't desync it. `app_state` and `list_volumes` read the machine's real state: a spec
-/// asserts their shape, never their values.
-fn rail_fake_turn(messages: &[crate::agent::llm::types::AgentMessage]) -> crate::agent::llm::fake::ScriptedTurn {
-    use crate::agent::llm::fake::{ScriptedTurn, latest_user_turn};
-    use crate::agent::llm::types::ToolId;
-    let no_args = || serde_json::json!({});
-    match latest_user_turn(messages) {
-        Some((text, round)) if text.starts_with(RAIL_FAKE_TOOLS_MARKER) => match round {
-            0 => ScriptedTurn::SayThenCall {
-                say: vec!["Let me look at ".into(), "your panes and drives.".into()],
-                calls: vec![
-                    (ToolId::AppState, no_args()),
-                    (ToolId::ListVolumes, no_args()),
-                    (ToolId::Unrecognized("delete".into()), no_args()),
-                ],
-            },
-            1 => ScriptedTurn::SayThenCall {
-                say: vec!["Checking the drives ".into(), "once more.".into()],
-                calls: vec![(ToolId::ListVolumes, no_args()), (ToolId::ListVolumes, no_args())],
-            },
-            _ => say(&["That's all, ", "from the test assistant."]),
-        },
-        _ => say(&["Hi! ", "I'm the ", "test assistant."]),
-    }
-}
-
-fn say(chunks: &[&str]) -> crate::agent::llm::fake::ScriptedTurn {
-    crate::agent::llm::fake::ScriptedTurn::Say(chunks.iter().map(|chunk| (*chunk).to_string()).collect())
-}
-
-/// A wake that stages one group and signs off, so a spec can drive the path where the user is
-/// told something is waiting.
-///
-/// ⚠️ **An explicit `paths` group, ❌ never a selector.** A selector resolves against the drive
-/// index at creation, which makes what the fake stages depend on whether the E2E fixture tree
-/// happens to be indexed yet. Explicit paths stage exactly one op, deterministically. Nothing
-/// runs from a staged group — approval is the user's, and no test approves this one — so the
-/// paths do not need to exist.
-fn proposing_wake_fake() -> FakeAgentLlm {
-    use crate::agent::llm::fake::ScriptedTurn;
-    FakeAgentLlm::script(vec![
-        ScriptedTurn::CallTools(vec![(
-            crate::agent::llm::types::ToolId::ProposeSuggestions,
-            serde_json::json!({
-                "rationale": "scripted test churn",
-                "groups": [{
-                    "verb": "trash",
-                    "sourceVolumeId": "root",
-                    "displayName": "Scripted wake suggestion",
-                    "paths": ["/Users/e2e/wake-staged/scripted.txt"],
-                }],
-            }),
-        )]),
-        ScriptedTurn::Say(vec!["I staged something for you.".to_string()]),
-    ])
 }
 
 /// The provider tag + effective model label for cost metering. The model is the
@@ -546,46 +440,6 @@ pub fn local_offset() -> FixedOffset {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The rail fake's tool turn plays its rounds by what the prompt holds, and every other
-    /// message keeps the one-line reply `ask-cmdr.spec.ts` counts.
-    #[test]
-    fn the_rail_fake_picks_its_round_from_the_prompt() {
-        use crate::agent::llm::fake::ScriptedTurn;
-        use crate::agent::llm::types::{AgentMessage, AgentPart, AgentRole, ToolId};
-        let message = |role, text: &str| AgentMessage {
-            role,
-            parts: vec![AgentPart::Text("<envelope>".into()), AgentPart::Text(text.into())],
-            at: 0,
-        };
-        let tools = message(AgentRole::User, "[tools] look around");
-        let answer = message(AgentRole::Assistant, "…");
-        let tools_of = |turn: ScriptedTurn| match turn {
-            ScriptedTurn::SayThenCall { calls, .. } => calls.into_iter().map(|(tool, _)| tool).collect(),
-            _ => Vec::new(),
-        };
-
-        assert_eq!(
-            tools_of(rail_fake_turn(std::slice::from_ref(&tools))),
-            [
-                ToolId::AppState,
-                ToolId::ListVolumes,
-                ToolId::Unrecognized("delete".into())
-            ]
-        );
-        assert_eq!(
-            tools_of(rail_fake_turn(&[tools.clone(), answer.clone()])),
-            [ToolId::ListVolumes, ToolId::ListVolumes]
-        );
-        assert!(matches!(
-            rail_fake_turn(&[tools, answer.clone(), answer.clone()]),
-            ScriptedTurn::Say(_)
-        ));
-        let ScriptedTurn::Say(chunks) = rail_fake_turn(&[message(AgentRole::User, "hello")]) else {
-            panic!("a plain message gets the one-line reply");
-        };
-        assert_eq!(chunks.concat(), "Hi! I'm the test assistant.");
-    }
 
     /// A slot refusal reaches the rail as its OWN wire kind: a missing cloud consent must not
     /// read as "set up a provider" to somebody whose provider is set up.

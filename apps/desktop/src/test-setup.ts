@@ -3,6 +3,7 @@
  * Polyfills browser APIs not available in jsdom.
  */
 
+import { mockConvertFileSrc } from '@tauri-apps/api/mocks'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { TestResizeObserver } from '#lib/test-layout.js'
 import { _forgetStartupCatalogForTests } from '#lib/intl/startup-catalog.js'
@@ -14,14 +15,21 @@ import { _forgetStartupCatalogForTests } from '#lib/intl/startup-catalog.js'
 _forgetStartupCatalogForTests()
 beforeEach(() => {
   _forgetStartupCatalogForTests()
+  // `mediaUrl` builds through Tauri's `convertFileSrc`, which reads the webview's internals:
+  // answer it as macOS's webview does, so a media URL reads `cmdr-media://localhost/<token>`.
+  mockConvertFileSrc('macos')
 })
 
 // The app loads a window's catalogs on demand, which makes `setLocale()` async. Every
 // catalog here, kept for the whole file, keeps it synchronous in tests, so a test can
 // `setLocale('de')` and assert on `t()` on the next line. `lazy-catalogs.svelte.test.ts`
 // covers the on-demand behavior itself.
-const { _loadAllCatalogsForTests } = await import('#lib/intl/messages.svelte.js')
+const { _loadAllCatalogsForTests, installMessageRuntimeHooks } = await import('#lib/intl/messages.svelte.js')
 await _loadAllCatalogsForTests()
+// Test doubles for what the app's boot code (`routes/+layout.ts`) wires in. ❌ Never import
+// the real logger or settings store into this file: every module this file reaches selects
+// the WHOLE suite in `svelte-tests-related` (`test-setup-closure.test.ts`).
+installMessageRuntimeHooks({ warn: () => {}, setTextSize: () => {} })
 
 // Every component a test mounts is unmounted once that test ends, whether or not the
 // test does it. A component left mounted keeps its timers, effects, and frame loops
@@ -70,6 +78,16 @@ afterEach(async () => {
 // `installLayoutMock().resize()` (`#lib/test-layout`) — there is no layout
 // engine here, so nothing else could ever make it fire.
 vi.stubGlobal('ResizeObserver', TestResizeObserver)
+
+// happy-dom answers `getModifierState('AltGraph')` with `altKey`, so every synthetic Alt
+// keydown would read as AltGr typing, which the shortcut matcher treats as typing off macOS.
+// A browser reports AltGr on its own, and only on a layout that has it. Here it's never held;
+// a test that means AltGr builds its event with `keydownWithAltGraph` (`#lib/shortcuts/test-key-events`).
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called with `.call(this)` below, never unbound.
+const happyDomGetModifierState = KeyboardEvent.prototype.getModifierState
+KeyboardEvent.prototype.getModifierState = function getModifierState(this: KeyboardEvent, key: string): boolean {
+  return key === 'AltGraph' ? false : happyDomGetModifierState.call(this, key)
+}
 
 // Mock Tauri event API to handle both static and dynamic imports
 vi.mock('@tauri-apps/api/event', () => ({
@@ -139,10 +157,13 @@ HTMLCanvasElement.prototype.getContext = vi.fn((contextId: string) => {
 // hits a null context and throws on `ctx.font = …`. Route it to the same
 // synthetic 2D context as the DOM canvas above.
 class OffscreenCanvasMock {
-  constructor(
-    public width: number,
-    public height: number,
-  ) {}
+  width: number
+  height: number
+
+  constructor(width: number, height: number) {
+    this.width = width
+    this.height = height
+  }
 
   getContext(contextId: string): CanvasRenderingContext2D | null {
     return contextId === '2d' ? createMockCanvas2DContext() : null

@@ -75,9 +75,9 @@
   "@onboarding.stepFda.welcome.title": {
     "sourceHash": "504b1bb"
   },
-  "onboarding.stepFda.revoked.intro": "On dirait que vous aviez accepté l’accès complet au disque, puis que vous l’avez révoqué.",
+  "onboarding.stepFda.revoked.intro": "On dirait que vous aviez accordé l’accès complet au disque, puis que vous l’avez désactivé.",
   "@onboarding.stepFda.revoked.intro": {
-    "sourceHash": "9087914"
+    "sourceHash": "6759357"
   },
   "onboarding.stepFda.revoked.noAccess": "L’app ne dispose actuellement d’aucun accès complet au disque.",
   "@onboarding.stepFda.revoked.noAccess": {
@@ -239,9 +239,9 @@
   "@onboarding.stepAi.table.rowRename": {
     "sourceHash": "5cc5e7f"
   },
-  "onboarding.stepAi.table.renameWithout": "Vous définissez un modèle de renommage à la main dans « Renommer par lot », puis vous le vérifiez et l’appliquez.",
+  "onboarding.stepAi.table.renameWithout": "Vous définissez un modèle de renommage à la main dans « Renommer par lot », puis vous vérifiez et appliquez ce modèle.",
   "@onboarding.stepAi.table.renameWithout": {
-    "sourceHash": "e7531dc"
+    "sourceHash": "1b85bf6"
   },
   "onboarding.stepAi.table.renameWith": "Vous dites « ajouter un préfixe de date ISO », l’agent règle votre modèle de renommage, vous vérifiez et appliquez à votre guise.",
   "@onboarding.stepAi.table.renameWith": {
@@ -303,9 +303,9 @@
   "@onboarding.stepAi.localTooltip": {
     "sourceHash": "f95b4a9"
   },
-  "onboarding.stepAi.missingKeyWarning": "Vous avez activé l’IA mais vous n’avez pas saisi de clé d’API. L’IA ne fonctionnera pas et vous verrez un avertissement. Corrigez cela ci-dessus.\n\n<strong>Cliquez à nouveau sur « {nextLabel} » pour ignorer ceci et continuer.</strong>",
+  "onboarding.stepAi.missingKeyWarning": "{platform, select, windows {Vous avez activé l’IA mais vous n’avez pas saisi de clé d’API. L’IA ne fonctionnera pas et vous verrez un avertissement. Corrigez cela ci-dessus.\n\n<strong>Sélectionnez à nouveau « {nextLabel} » pour ignorer ceci et continuer.</strong>} other {Vous avez activé l’IA mais vous n’avez pas saisi de clé d’API. L’IA ne fonctionnera pas et vous verrez un avertissement. Corrigez cela ci-dessus.\n\n<strong>Cliquez à nouveau sur « {nextLabel} » pour ignorer ceci et continuer.</strong>}}",
   "@onboarding.stepAi.missingKeyWarning": {
-    "sourceHash": "b942278"
+    "sourceHash": "2856a6e"
   },
   "onboarding.stepAi.cloudConsentOffNote": "L’IA dans le cloud reste désactivée tant que vous ne l’autorisez pas. Vous pourrez le faire plus tard dans Réglages > IA.",
   "@onboarding.stepAi.cloudConsentOffNote": {
@@ -395,17 +395,17 @@
   "@onboarding.stepBeta.analyticsCaption": {
     "sourceHash": "06ce4eb"
   },
-  "onboarding.stepBeta.crashReportsNote": "Les rapports d’incident sont eux aussi activés : si Cmdr s’arrête brutalement, il envoie la version de l’app, votre version de macOS et l’endroit où le code s’est arrêté.\nJamais vos fichiers.\nVous pouvez désactiver les deux dans les réglages quand vous voulez.",
+  "onboarding.stepBeta.crashReportsNote": "{platform, select, macos {Les rapports d’incident sont eux aussi activés : si Cmdr s’arrête brutalement, il envoie la version de l’app, votre version de macOS et l’endroit où le code s’est arrêté.\nJamais vos fichiers.\nVous pouvez désactiver les deux dans les réglages quand vous voulez.} windows {Les rapports d’incident sont eux aussi activés : si Cmdr s’arrête brutalement, il envoie la version de l’app, votre version de Windows et l’endroit où le code s’est arrêté.\nJamais vos fichiers.\nVous pouvez désactiver les deux dans les réglages quand vous voulez.} other {Les rapports d’incident sont eux aussi activés : si Cmdr s’arrête brutalement, il envoie la version de l’app, votre distribution Linux et sa version, et l’endroit où le code s’est arrêté.\nJamais vos fichiers.\nVous pouvez désactiver les deux dans les réglages quand vous voulez.}}",
   "@onboarding.stepBeta.crashReportsNote": {
-    "sourceHash": "9be0be1"
+    "sourceHash": "55b9634"
   },
   "onboarding.stepBeta.analyticsManaged": "Votre organisation a désactivé les statistiques d’usage.",
   "@onboarding.stepBeta.analyticsManaged": {
     "sourceHash": "49484ee"
   },
-  "onboarding.stepBeta.crashReportsNoteAlone": "Les rapports d’incident sont activés : si Cmdr s’arrête brutalement, il envoie la version de l’app, votre version de macOS et l’endroit où le code s’est arrêté.\nJamais vos fichiers.\nVous pouvez désactiver les rapports d’incident dans les réglages quand vous voulez.",
+  "onboarding.stepBeta.crashReportsNoteAlone": "{platform, select, macos {Les rapports d’incident sont activés : si Cmdr s’arrête brutalement, il envoie la version de l’app, votre version de macOS et l’endroit où le code s’est arrêté.\nJamais vos fichiers.\nVous pouvez désactiver les rapports d’incident dans les réglages quand vous voulez.} windows {Les rapports d’incident sont activés : si Cmdr s’arrête brutalement, il envoie la version de l’app, votre version de Windows et l’endroit où le code s’est arrêté.\nJamais vos fichiers.\nVous pouvez désactiver les rapports d’incident dans les réglages quand vous voulez.} other {Les rapports d’incident sont activés : si Cmdr s’arrête brutalement, il envoie la version de l’app, votre distribution Linux et sa version, et l’endroit où le code s’est arrêté.\nJamais vos fichiers.\nVous pouvez désactiver les rapports d’incident dans les réglages quand vous voulez.}}",
   "@onboarding.stepBeta.crashReportsNoteAlone": {
-    "sourceHash": "5084dd0"
+    "sourceHash": "27d4b1b"
   },
   "onboarding.stepBeta.emailTitle": "Restons en contact (facultatif)",
   "@onboarding.stepBeta.emailTitle": {
@@ -427,13 +427,13 @@
   "@onboarding.stepBeta.signup.rejected": {
     "sourceHash": "5a1bca7"
   },
-  "onboarding.stepBeta.signup.unreachable": "Impossible de joindre le serveur d’inscription pour l’instant, vous n’êtes donc pas encore sur la liste. Votre adresse est enregistrée sur ce Mac : cliquez à nouveau sur Enregistrer dans une minute, ou à tout moment depuis Réglages › Mises à jour et confidentialité.",
+  "onboarding.stepBeta.signup.unreachable": "{platform, select, macos {Impossible de joindre le serveur d’inscription pour l’instant, vous n’êtes donc pas encore sur la liste. Votre adresse est enregistrée sur ce Mac : cliquez à nouveau sur Enregistrer dans une minute, ou à tout moment depuis Réglages › Mises à jour et confidentialité.} windows {Impossible de joindre le serveur d’inscription pour l’instant, vous n’êtes donc pas encore sur la liste. Votre adresse est enregistrée sur ce PC : cliquez à nouveau sur Enregistrer dans une minute, ou à tout moment depuis Réglages › Mises à jour et confidentialité.} other {Impossible de joindre le serveur d’inscription pour l’instant, vous n’êtes donc pas encore sur la liste. Votre adresse est enregistrée sur cet ordinateur : cliquez à nouveau sur Enregistrer dans une minute, ou à tout moment depuis Réglages › Mises à jour et confidentialité.}}",
   "@onboarding.stepBeta.signup.unreachable": {
-    "sourceHash": "e4d8f67"
+    "sourceHash": "6032194"
   },
-  "onboarding.stepBeta.emailNote": "Laissez votre adresse e-mail et je vous contacterai à l’occasion pour une question ou une mise à jour.\nL’adresse e-mail que vous saisissez ici est stockée uniquement sur votre Mac et n’est jamais reliée à vos statistiques d’usage : ce sont volontairement deux sous-systèmes distincts.",
+  "onboarding.stepBeta.emailNote": "{platform, select, macos {Laissez votre adresse e-mail et je vous contacterai à l’occasion pour une question ou une mise à jour.\nL’adresse e-mail que vous saisissez ici est stockée uniquement sur votre Mac et n’est jamais reliée à vos statistiques d’usage : ce sont volontairement deux sous-systèmes distincts.} windows {Laissez votre adresse e-mail et je vous contacterai à l’occasion pour une question ou une mise à jour.\nL’adresse e-mail que vous saisissez ici est stockée uniquement sur votre PC et n’est jamais reliée à vos statistiques d’usage : ce sont volontairement deux sous-systèmes distincts.} other {Laissez votre adresse e-mail et je vous contacterai à l’occasion pour une question ou une mise à jour.\nL’adresse e-mail que vous saisissez ici est stockée uniquement sur votre ordinateur et n’est jamais reliée à vos statistiques d’usage : ce sont volontairement deux sous-systèmes distincts.}}",
   "@onboarding.stepBeta.emailNote": {
-    "sourceHash": "0a793b1"
+    "sourceHash": "494fcbc"
   },
   "onboarding.stepBeta.terms.title": "Ah, et ceci aussi, s’il vous plaît",
   "@onboarding.stepBeta.terms.title": {
@@ -459,9 +459,9 @@
   "@onboarding.stepOptional.title": {
     "sourceHash": "a7bb760"
   },
-  "onboarding.stepOptional.lede": "Vous avez choisi de suivre une configuration détaillée, voici donc quelques choix rapides. Si vous n’y tenez pas particulièrement, cliquez sur le bouton ci-dessous. Tous ces choix sont facultatifs, et les valeurs par défaut sont choisies dans votre intérêt.",
+  "onboarding.stepOptional.lede": "{platform, select, windows {Vous avez choisi de suivre une configuration détaillée, voici donc quelques choix rapides. Si vous n’y tenez pas particulièrement, sélectionnez le bouton ci-dessous. Tous ces choix sont facultatifs, et les valeurs par défaut sont choisies dans votre intérêt.} other {Vous avez choisi de suivre une configuration détaillée, voici donc quelques choix rapides. Si vous n’y tenez pas particulièrement, cliquez sur le bouton ci-dessous. Tous ces choix sont facultatifs, et les valeurs par défaut sont choisies dans votre intérêt.}}",
   "@onboarding.stepOptional.lede": {
-    "sourceHash": "94c3a5a"
+    "sourceHash": "d0e9a13"
   },
   "onboarding.stepOptional.recommendedOn": "Recommandé : activé",
   "@onboarding.stepOptional.recommendedOn": {
@@ -475,13 +475,13 @@
   "@onboarding.stepOptional.networking.title": {
     "sourceHash": "204de4b"
   },
-  "onboarding.stepOptional.networking.summary": "Demande d’accepter une fois le « Réseau local »",
+  "onboarding.stepOptional.networking.summary": "{platform, select, macos {Demande d’accepter une fois le « Réseau local »} windows {Windows peut demander de laisser passer Cmdr par son pare-feu} other {Aucune autorisation nécessaire}}",
   "@onboarding.stepOptional.networking.summary": {
-    "sourceHash": "f49fbc6"
+    "sourceHash": "d902dfe"
   },
-  "onboarding.stepOptional.networking.desc": "Quand c’est <em>activé</em>, vous pouvez vous connecter à des serveurs SMB comme les partages réseau d’entreprise, un NAS domestique et autres.\nLe seul coût est une fenêtre d’autorisation macOS qui apparaît et vous demande d’autoriser le « Réseau local », et une autre pour « accepter les connexions entrantes ».\nLes deux fenêtres sont inoffensives, mais si vous ne savez pas ce que c’est, elles peuvent faire peur ou être agaçantes.",
+  "onboarding.stepOptional.networking.desc": "{platform, select, macos {Quand c’est <em>activé</em>, vous pouvez vous connecter à des serveurs SMB comme les partages réseau d’entreprise, un NAS domestique et autres.\nLe seul coût est une fenêtre d’autorisation macOS qui apparaît et vous demande d’autoriser le « Réseau local », et une autre pour « accepter les connexions entrantes ».\nLes deux fenêtres sont inoffensives, mais si vous ne savez pas ce que c’est, elles peuvent faire peur ou être agaçantes.} windows {Quand c’est <em>activé</em>, vous pouvez vous connecter à des serveurs SMB comme les partages réseau d’entreprise, un NAS domestique et autres.\nWindows peut demander une fois s’il faut laisser passer Cmdr par son pare-feu.} other {Quand c’est <em>activé</em>, vous pouvez vous connecter à des serveurs SMB comme les partages réseau d’entreprise, un NAS domestique et autres.}}",
   "@onboarding.stepOptional.networking.desc": {
-    "sourceHash": "d473c62"
+    "sourceHash": "e479f6e"
   },
   "onboarding.stepOptional.indexing.title": "Indexation du disque",
   "@onboarding.stepOptional.indexing.title": {
@@ -495,9 +495,9 @@
   "@onboarding.stepOptional.indexing.descIntro": {
     "sourceHash": "6b86a1f"
   },
-  "onboarding.stepOptional.indexing.benefit1": "Une recherche instantanée sur tout votre disque. Comme Spotlight, mais encore plus rapide.",
+  "onboarding.stepOptional.indexing.benefit1": "{platform, select, macos {Une recherche instantanée sur tout votre disque. Comme Spotlight, mais encore plus rapide.} windows {Une recherche instantanée sur tout votre lecteur. Comme Windows Search, mais bien plus rapide.} other {Une recherche instantanée sur tout votre disque.}}",
   "@onboarding.stepOptional.indexing.benefit1": {
-    "sourceHash": "5fa0e9f"
+    "sourceHash": "bfe626a"
   },
   "onboarding.stepOptional.indexing.benefit2": "Les tailles de dossiers en temps réel pour tout votre disque. Vous savez toujours combien de choses vous avez dans chaque dossier.",
   "@onboarding.stepOptional.indexing.benefit2": {
@@ -515,21 +515,21 @@
   "@onboarding.stepOptional.updates.summary": {
     "sourceHash": "c44fcd4"
   },
-  "onboarding.stepOptional.updates.desc": "Si vous activez ceci, Cmdr envoie une toute petite requête réseau vers un serveur de licences central à chaque démarrage de l’app, plus une fois toutes les 24 heures, et vous obtenez toujours les dernières mises à jour.\nSi vous le désactivez, vous gardez votre version actuelle, et Cmdr n’envoie aucune requête réseau automatique (sauf les vérifications de licence périodiques, si vous avez une licence commerciale).",
+  "onboarding.stepOptional.updates.desc": "{platform, select, windows {Si vous activez ceci, Cmdr envoie une toute petite requête réseau vers un serveur de licences central à chaque démarrage de l’app, plus une fois toutes les 24 heures, et vous obtenez toujours les dernières mises à jour.\nSi vous le désactivez, vous gardez votre version actuelle, et Cmdr n’envoie aucune requête réseau automatique (sauf les vérifications de licence périodiques, si vous avez une licence commerciale).} other {Si vous activez ceci, Cmdr envoie une toute petite requête réseau vers un serveur de licences central à chaque démarrage de l’app, plus une fois toutes les 24 heures, et vous obtenez toujours les dernières mises à jour.\nSi vous le désactivez, vous gardez votre version actuelle, et Cmdr n’envoie aucune requête réseau automatique (sauf les vérifications de licence périodiques, si vous avez une licence commerciale).}}",
   "@onboarding.stepOptional.updates.desc": {
-    "sourceHash": "e1a0582"
+    "sourceHash": "f030fea"
   },
   "onboarding.stepOptional.mtp.title": "MTP (téléphones Android, Kindles, appareils photo)",
   "@onboarding.stepOptional.mtp.title": {
     "sourceHash": "473e8e9"
   },
-  "onboarding.stepOptional.mtp.summary": "Permet de connecter des téléphones Android et autres, suspend le processus macOS natif",
+  "onboarding.stepOptional.mtp.summary": "{platform, select, macos {Permet de connecter des téléphones Android et autres, suspend le processus macOS natif} other {Permet de connecter des téléphones Android et des appareils similaires}}",
   "@onboarding.stepOptional.mtp.summary": {
-    "sourceHash": "d5b9a6e"
+    "sourceHash": "b6bfad0"
   },
-  "onboarding.stepOptional.mtp.desc": "Si vous activez ceci, Cmdr peut <strong>se connecter aux téléphones Android, Kindles, appareils photo</strong>, à certains lecteurs de musique et à tout autre appareil prenant en charge les protocoles appelés MTP ou PTP.\nLe coût, c’est que macOS veut <em>lui aussi</em> se connecter à ces appareils (et il n’y arrive généralement pas, c’est pourquoi vous ne pouvez pas simplement utiliser le Finder pour copier des photos depuis des téléphones Android), donc Cmdr doit suspendre ce processus macOS pendant son exécution.\nQuand vous quittez Cmdr, ce processus est poliment rétabli.",
+  "onboarding.stepOptional.mtp.desc": "{platform, select, macos {Si vous activez ceci, Cmdr peut <strong>se connecter aux téléphones Android, Kindles, appareils photo</strong>, à certains lecteurs de musique et à tout autre appareil prenant en charge les protocoles appelés MTP ou PTP.\nLe coût, c’est que macOS veut <em>lui aussi</em> se connecter à ces appareils (et il n’y arrive généralement pas, c’est pourquoi vous ne pouvez pas simplement utiliser le Finder pour copier des photos depuis des téléphones Android), donc Cmdr doit suspendre ce processus macOS pendant son exécution.\nQuand vous quittez Cmdr, ce processus est poliment rétabli.} windows {Si vous activez ceci, Cmdr peut <strong>se connecter aux téléphones Android, Kindles, appareils photo</strong>, à certains lecteurs de musique et à tout autre appareil prenant en charge les protocoles appelés MTP ou PTP.} other {Si vous activez ceci, Cmdr peut <strong>se connecter aux téléphones Android, Kindles, appareils photo</strong>, à certains lecteurs de musique et à tout autre appareil prenant en charge les protocoles appelés MTP ou PTP.\nVotre bureau peut aussi essayer d’ouvrir ces appareils ; si un appareil semble occupé, démontez-le d’abord dans votre gestionnaire de fichiers.}}",
   "@onboarding.stepOptional.mtp.desc": {
-    "sourceHash": "8a60e7f"
+    "sourceHash": "ed865f5"
   },
   "onboarding.cloudPicker.listAria": "Fournisseurs d’IA dans le cloud",
   "@onboarding.cloudPicker.listAria": {

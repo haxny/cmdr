@@ -43,9 +43,9 @@ import (
 	"time"
 )
 
-// repo is GitHub's current name for this repo (`gh repo view`), set in `main`. Not a constant, so
-// a move to the `getcmdr` org (#476) needs no change here. A release built before the move still
-// verifies under the name it was built under (`builtin.go`).
+// repo is GitHub's current name for this repo (`gh repo view`), set in `main`. A release built
+// before the move to the `getcmdr` org (#476) still verifies under the name it was built under
+// (`builtin.go`), looked up by owner (`verifyAttestations`).
 var repo string
 
 const (
@@ -79,7 +79,7 @@ func main() {
 	sub := flag.Arg(0)
 	fs := flag.NewFlagSet(sub, flag.ExitOnError)
 	cfg := config{root: *root}
-	noPkg := fs.Bool("no-pkg", false, "accept a release without the installer package (the pkg job skips when the installer certificate is missing)")
+	noPkg := fs.Bool("no-pkg", false, "accept a release without the installer package (the sign job skips it when the installer certificate is missing)")
 	fs.DurationVar(&cfg.manifestWait, "manifest-wait", 2*time.Minute, "how long to wait for getcmdr.com/latest.json to name the version")
 	if sub == "evidence" {
 		fs.StringVar(&cfg.outDir, "out", "", "where to collect (into OUT/vX.Y.Z; default: a fresh temp dir)")
@@ -397,7 +397,11 @@ func verifyAttestations(cfg config, built, commit, work string) (string, error) 
 	if _, err := output("", "gh", "release", "download", cfg.tag, "-R", repo, "-p", dmg, "-D", work, "--clobber"); err != nil {
 		return "", err
 	}
-	pinned := []string{"--repo", built, "--format", "json",
+	// By owner, not `--repo`: GitHub keeps an attestation with the account that owned the repo
+	// when it was made, so `--repo vdavid/cmdr` 404s on a pre-move release (it resolves to the
+	// moved repo). The signer workflow still pins the repo. `docs/guides/releasing.md` § Provenance.
+	owner, _, _ := strings.Cut(built, "/")
+	pinned := []string{"--owner", owner, "--format", "json",
 		"--signer-workflow", built + "/" + pipelineWorkflow, "--signer-digest", commit,
 		"--source-ref", "refs/tags/" + cfg.tag, "--source-digest", commit, "--deny-self-hosted-runners"}
 	checks := []struct {
@@ -542,18 +546,57 @@ func saveRun(workflow string, id int64, dir string) error {
 		return err
 	}
 	zw := gzip.NewWriter(log)
-	cmd := exec.Command("gh", "run", "view", fmt.Sprint(id), "-R", repo, "--log")
-	var stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = zw, &stderr
-	runErr := cmd.Run()
+	jobIDs, err := loggedJobIDs([]byte(jobs))
+	runErr := err
+	if runErr == nil {
+		runErr = writeJobLogs(jobIDs, zw)
+	}
 	closeErr := errors.Join(zw.Close(), log.Close())
 	if runErr != nil {
-		return fmt.Errorf("gh run view %d --log: %w\n%s", id, runErr, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("run %d's log: %w", id, runErr)
 	}
 	if closeErr != nil {
 		return closeErr
 	}
-	ok("%s run %d: jobs JSON and gzipped log", workflow, id)
+	ok("%s run %d: jobs JSON and gzipped log (%d jobs)", workflow, id, len(jobIDs))
+	return nil
+}
+
+// loggedJobIDs lists the jobs of a `gh run view --json jobs` answer that have a log, in run
+// order. A skipped job never ran, so it has none.
+func loggedJobIDs(jobsJSON []byte) ([]int64, error) {
+	var run struct {
+		Jobs []struct {
+			DatabaseID int64  `json:"databaseId"`
+			Conclusion string `json:"conclusion"`
+		} `json:"jobs"`
+	}
+	if err := json.Unmarshal(jobsJSON, &run); err != nil {
+		return nil, fmt.Errorf("reading the jobs JSON: %w", err)
+	}
+	var ids []int64
+	for _, job := range run.Jobs {
+		if job.Conclusion != "skipped" {
+			ids = append(ids, job.DatabaseID)
+		}
+	}
+	return ids, nil
+}
+
+// writeJobLogs appends each job's log to w. One `gh run view --log` per job, never one for the
+// whole run: since CI split its lanes into slices, a full run has 30+ jobs, and gh refuses a
+// whole-run log past its API budget ("too many API requests needed to fetch logs", v0.60.0's
+// evidence run, 2026-11-06). Each job's lines carry the same `<job>\t<step>\t<timestamp> <text>`
+// shape, so `parseTestLanes` reads the joined log unchanged.
+func writeJobLogs(jobIDs []int64, w io.Writer) error {
+	for _, jobID := range jobIDs {
+		cmd := exec.Command("gh", "run", "view", "--job", fmt.Sprint(jobID), "-R", repo, "--log")
+		var stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = w, &stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("gh run view --job %d --log: %w\n%s", jobID, err, strings.TrimSpace(stderr.String()))
+		}
+	}
 	return nil
 }
 

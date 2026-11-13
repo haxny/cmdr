@@ -12,13 +12,14 @@
  * double fire itself.
  *
  * One claim per command, the newest winning; a dialog claims on mount and releases on
- * destroy.
+ * destroy. A claim that answers `false` passes this fire on: the command runs as if
+ * unclaimed (the Operation log takes ⌘A only while its item tree has focus).
  */
 
 import type { CommandId } from './command-ids'
 
-/** A claim's handler. Answering `false` declines this fire, so the command runs as if unclaimed (⌘C in a text field). */
-type MenuClaim = () => unknown
+/** A claim's answer: `false` passes the fire on to the command; anything else took it. */
+type MenuClaim = () => boolean | undefined
 
 const claims = new Map<CommandId, MenuClaim>()
 
@@ -31,7 +32,7 @@ export function claimMenuCommand(commandId: CommandId, run: MenuClaim): () => vo
   }
 }
 
-/** Runs `commandId`'s claim, if a dialog holds one. `true` when it took the fire (it didn't decline). */
+/** Runs `commandId`'s claim, if a dialog holds one. `true` when the claim took the fire. */
 export function runMenuClaim(commandId: CommandId): boolean {
   const run = claims.get(commandId)
   if (!run) return false

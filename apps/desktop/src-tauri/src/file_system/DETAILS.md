@@ -27,15 +27,16 @@ restic backup's snapshots: the overlay row, the parked hub, and the write guards
 - `google_drive/`: Drive item links, with `mirror_db.rs` as the mirror-mode fallback.
 - `file_provider_actions/`: every provider's own File Provider actions in the file context menu (Dropbox, Google Drive,
   MacDroid, any provider).
-- `open_rules.rs`: launches a file in the app pinned to its type (`open_with_pinned_app`), falling back to the system default
-  when that app is gone; `OpenWithAppOutcome` has a distinct `TimedOut` so the frontend never opens a file twice.
+- `default_app.rs`: Enter's open in the default app (§ "Default app").
 - `open_with.rs`: the "Open with" candidate apps. `share.rs`: the `Share` submenu's services.
 - `get_info.rs`: Finder's Get Info window, through `osascript`, refusing up front when the user has turned off Cmdr's control
   of Finder (why `osascript` and not an in-process Apple Event: its module doc).
 - `packages.rs`: asks macOS (`NSURLIsPackageKey`, on its own 8 MB-stack pool) which visible dotted folders are packages
-  the list doesn't know, for `enrich_packages`; local volumes only. The rule: `crates/cmdr-fs/DETAILS.md` § "What
-  counts as an extension".
-- `tags.rs`: Finder tags. `terminal.rs`: "open terminal here". `text_editor.rs`: which app F4 opens a file in (wire
+  the list doesn't know, for `enrich_packages`; local volumes only. The per-OS lookup is the `packages/platform/` seam
+  (the macOS arm holds the pool, budget, and `is_package_to_macos`; Linux and Windows answer from the list alone), lined
+  up with `cmdr-fs`'s `file_extension/platform/`. The rule: `crates/cmdr-fs/DETAILS.md` § "What counts as an
+  extension".
+- `tags.rs`: Finder tags, the pure half. `tags_io.rs`: their I/O, through the volume. `tags_journal.rs`: a tag write's operation-log entry, for undo. `terminal.rs`: "open terminal here". `text_editor.rs`: which app F4 opens a file in (wire
   types; the macOS half in `text_editor_macos.rs`, its tests in `text_editor_test.rs`).
 
 ## Local disk or not (`filesystem_kind.rs`)
@@ -139,7 +140,7 @@ module-doc comment in `cloud_actions.rs` has the full story.
 `crates/cmdr-fs/src/cloud_provider.rs` is the one source of truth for "is this path in a cloud folder, and whose?", shared by the volume switcher (which wants a
 display name and a stable volume ID) and the file context menu (which wants to know what the provider can do).
 `locate(home, path)` is pure, so it's cheap on every navigation and unit-testable without a real cloud folder;
-`volumes/cloud.rs` is a thin adapter over it, and a test pins `CloudProvider::ICloudDrive.volume_id()` against
+`volumes/platform/macos/cloud.rs` is a thin adapter over it, and a test pins `CloudProvider::ICloudDrive.volume_id()` against
 `ICLOUD_VOLUME_ID` so the two can't drift.
 
 `supports_eviction()` is the point of the enum: it states once that the eviction pair is iCloud's alone, so a provider
@@ -309,6 +310,25 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
   (verified on macOS 26.6.2 with VS Code 1.137.0, compiled probe, 2026-09-11). The terminal row, the text editor row,
   and the file-viewer row in `reveal/` name apps through it too.
 
+## Default app (`default_app.rs`)
+
+- `open_path` (the command) passes straight through to `open_with_default_app(path, volume_id)`. `volume_id` is the
+  volume the ROW lives on; a registered one answering `paths_are_os_visible() == false` refuses with `NotOnThisMac`
+  before anything launches. That's the direct SMB share whose macOS mount went away: smb2 keeps browsing, the rows keep
+  their `/Volumes/…` paths, and nothing lives there. The frontend can't see it (a stranded volume has no switcher row,
+  so it classifies as `local`), which is why the check is here. An unregistered id (the search-results snapshot, a
+  favorite) skips it.
+- Then it runs `open` (`xdg-open` on Linux) to its exit under `crate::subprocess::output_within` (15 s), off the IPC
+  thread. A non-zero exit is `NotOpened { exit_code }`: `open` exits 1 for a missing file and for one no app takes
+  alike (verified on macOS 27.0, `open /nonexistent…` in `default_app_test.rs`, 2026-11-03). ❌ Never read its stderr
+  to tell them apart: the wording is the OS's. A spawn failure is `LaunchRefused { errno }`, the deadline `TimedOut`.
+- Why it waits: a spawned-and-forgotten `open` hides every refusal, and Enter on a stranded share did nothing at all
+  (ERR-NHM5T).
+- "Open with" (`menu/open_with.rs::launch_with`) asks the same question through `listing_paths_reach_other_apps`, since
+  the menu knows the pane's listing, not its volume, and announces a refusal as `OpenWithNotOnThisMac`. Rows that need
+  extraction (an archive's insides, a `.git` snapshot, a backup) skip it: the copy is what the app opens.
+- The `playwright-e2e` build asks the volume the same way, then records into `crate::open_mock` instead of launching.
+
 ## The Share submenu (`share.rs`)
 
 The file context menu's `Share` is an inline submenu, one item per service macOS offers for the right-clicked rows, the
@@ -474,43 +494,39 @@ Which app F4 opens a file in: the regular pane, the search-results pane, and the
   every `e2e_opened_paths` consumer is untouched. On macOS that's `text_editor_macos.rs`'s own `launch`; off macOS it's the
   command's E2E arm.
 
-## Finder tags (`tags.rs`)
+## Finder tags (`tags.rs`, `tags_io.rs`)
 
 What a tag is, why reading them is deferred, and how the listing carries them forward across a re-stat:
 `crates/cmdr-listing/DETAILS.md` § "Finder tags". This is the app's half: reading and writing the xattr.
 
-**Write path.** `tags.rs::set_tags(path, &[TagRef])` encodes the full desired set as a **binary** plist
-(`plist::Value::to_writer_binary` — `plist` defaults to XML, which is NOT Finder-compatible) of `"Name\nN"` strings
-(always with the `\nN` suffix, even color 0, matching Finder), and `xattr::set`s it. An empty set REMOVES the xattr
-(matching Finder clearing all tags), guarded so an already-untagged file doesn't surface a spurious ENOATTR. The
-encode↔decode round-trip is verified **semantically** (re-`read_tags` equals the input), not byte-for-byte against a
-Finder reference — valid bplists differ in object-table ordering/dedup.
+**Split.** `tags.rs` is pure (the plist both ways, the toggle rule, the applied-colors rule, the skip vocabulary). `tags_io.rs` is the I/O, through `Volume::read_xattr_many` / `write_xattr`, so a direct SMB share reads over smb2 and works with its macOS mount gone. It's macOS only: elsewhere `tags_io_off_macos.rs` takes the module's name and its commands answer "nothing to do", so callers stay `#[cfg]`-free. ❌ `tags::read_tags` (a local `getxattr`) is for a caller already in OS paths, a custom folder's icon, and never for a row.
 
-**Where the menu offers tags.** Only on rows that are real OS paths (`PaneContextMenuFacts.can_tag`, the frontend's
-`rowIsOsVisible`, the same reading `Share…` takes). Decision/Why: hiding an action that can't work beats explaining
-after the click, and the write is an `xattr::set` through the path, so a phone, an ADB device, an SFTP or WebDAV server,
-an archive's insides, or a `.git`-portal row takes the click and stores nothing. Keyed on the capability, ❌ never a
-list of backends, so a new protocol-only backend (S3) hides them for free. A share Cmdr talks to directly over smb2
-keeps them: its share stays mounted by macOS, its rows are `/Volumes/…` paths, and the xattr goes through that mount. A
-macOS-mounted filesystem that can't store xattrs still shows them; only trying can tell. Reading tags (`enrich_tags`)
-still runs everywhere, since an empty read is harmless.
+**Which volume.** `tag_store_for` asks `VolumeManager::resolve` about the row's PARENT with the listing's volume id: `photos.zip` is a file on the drive, and resolving the row itself would route to the archive inside it. A routed or undecided parent (an archive's insides, the `.git` portal, a restic view) stores nothing, and neither does a backend without xattrs. With no listing to ask (a search hit), the registered volume with the longest root over the path answers. A batch resolves each folder once.
 
-**Two readers.** `read_tags` is lenient, for display: a read error, a bad plist, or a non-array root reads as no tags,
-and non-string elements are dropped. `read_tags_strict` is the write path's: `Ok(None)` for no xattr, `Ok(Some(_))` for
-a fully decoded array, and a typed `TagReadError` (`Unreadable(io::Error)` / `Undecodable`) otherwise. Decision/Why: a
+**Timeouts.** Every wait is on the reply, ❌ never the work (`timeout_detached_typed`): the read or write lands behind a reply that gave up, and it's the work that patches the listing. The wait is `io_budget(state, tier)`: the 2 s read and 5 s write tiers on a disk or an OS mount, at least 10 s on a live session, whose transport tells slow from dead. All reads share `TAG_READS`, a `BlockingBudget` of four, so a sweep chunk that outran its reply keeps its place and a slow share slows the sweep down rather than piling up behind it.
+
+**Reading for display.** Paths a listing just named, so `XattrReadMode::AssumePathsExist`. Decision/Why: a steady cost whatever share of the folder is tagged: about 10% slower than `Verified` at 5% tagged, about twice as fast when every file is, with a tighter p99 under load, and a row gone since the listing is the same answer ("no tags"). Numbers: `docs/notes/smb-finder-tags-2026-10-31.md`. ❌ A failed read leaves its path out of the update rather than reading as empty: the listing replaces unconditionally, so a dropped connection would otherwise blank every dot in the pane.
+
+**Write path.** `tags_io::write_tags` encodes the full desired set as a **binary** plist (`plist::Value::to_writer_binary`; `plist` defaults to XML, which is NOT Finder-compatible) of `"Name\nN"` strings (always with the `\nN` suffix, even color 0, matching Finder) and writes it through the volume. The encode↔decode round-trip is verified **semantically**, not byte-for-byte against a Finder reference, since valid bplists differ in object-table ordering and dedup.
+
+**Clearing writes, ❌ never deletes.** An empty set is the 42-byte empty-array plist, on every volume. It's what macOS's own API leaves behind (verified on macOS 27.0.1, `NSURLTagNamesKey` = `[]`, then `xattr -px`, on APFS, 2026-10-31; `tags.rs::clearing_encodes_to_the_empty_plist_macos_writes` pins the bytes), and it's the only thing that works on a QNAP, which answers success to a delete and keeps the attribute (`crates/cmdr-smb/DETAILS.md` § "Extended attributes"). So the empty array reads as no tags everywhere. A file already in the target state is not written, whichever write got it there: no attribute or an empty array counts as cleared, and the merge writers compare first, since a stream write bumps the date on a `streams_xattr` server.
+
+**Where the menu offers tags.** Only where the volume stores xattrs (`Volume::supports_xattrs`, published as `canStoreXattrs`) and the row is a real entry on it (`PaneContextMenuFacts.can_tag`, the frontend's `rowCanHoldTags`). Decision/Why: hiding an action that can't work beats explaining after the click, so a phone, an ADB device, an SFTP or WebDAV server, an archive's insides, or a `.git`-portal row shows no circles. Keyed on the capability, ❌ never a list of backends, so a new protocol-only backend (S3) hides them for free. A direct SMB share keeps them with or without its mount, unless the server has no named streams (a plain Samba, asked at connect). (A deliberate unmount unregisters the volume, so "without its mount" means one proven dead while the session lives: `docs/notes/smb-finder-tags-2026-10-31.md`.) A macOS-mounted filesystem that can't store xattrs still shows them; only trying can tell.
+
+**Two readers.** `parse_tags_plist` is lenient, for display: a bad plist or a non-array root reads as no tags, and non-string elements are dropped. `tags_io::read_for_merge` is the write path's: `XattrReadMode::Verified`, so a missing file is an error, then `parse_tags_plist_strict`, and a typed `TagReadError` (`Unreadable(VolumeError)` / `Undecodable`) otherwise. Decision/Why: a
 read-modify-write that took "couldn't read" for "untagged" replaced every tag on the file with the one being toggled
 (#541; reachable through write-without-read permission, an ACL, or a value another tool wrote oddly). Every merging
-write (`toggle_color`, the MCP `set` and `toggle`) goes through the strict one and SKIPS a file it refuses, listing it
+write (`tags_io::toggle_color`, the MCP `set` and `toggle`) goes through it and SKIPS a file it refuses, listing it
 in `TagToggleOutcome.skipped`; a skipped file also stays out of the all-have decision. `report_skips` logs each one and
 emits `tags-skipped { count }` to the main window, which raises the `fileExplorer.tags.skipped` warning toast
 (`apps/desktop/src/lib/file-explorer/pane/tags-skipped-toast.ts`). Pinned in `tags_write_test.rs` (malformed, non-string element, mode
 `0200`, mixed selection).
 
-`tags.rs::toggle_color(paths, color)` is the higher-level op behind both triggers: it reads each path's current tags,
+`tags_io::toggle_color(volume_id, paths, color)` is the higher-level op behind both triggers: it reads each path's current tags,
 applies Finder's multi-file rule (if EVERY path already carries the color, remove it from all; otherwise add the
 canonical system tag — `Red\n6`, …, `Gray\n1` — to every path that lacks it), preserves all other tags, skips rewriting
 files already in the target state, and returns the new per-path sets. The `toggle_tags(listing_id, paths, color)` IPC
-command wraps it in the 5 s write-timeout tier and feeds the result to `Listings::apply_row_facts` (`RowFacts::Tags`) so the panes refresh
+command wraps it in the write tier above and feeds the result to `Listings::apply_row_facts` (`RowFacts::Tags`) so the panes refresh
 immediately. A same-color _custom_ tag counts as "applied" (no duplicate system tag is added; removing strips every tag
 of that color).
 
@@ -518,17 +534,26 @@ of that color).
 blob carries `kHasCustomIcon` (`0x0400` at offset 8, see `icons/per_path.rs`) plus type/creator codes; zeroing it would
 destroy custom folder icons and break `custom_folder_icon`. Modern Finder reads tags straight from
 `_kMDItemUserTags`, so the dot/color shows without the legacy label bits — verified to survive in
-`tags_write_test.rs::tagging_preserves_finder_info_custom_icon_flag`. `setxattr` is atomic per attribute, so a single
+`tags_write_test.rs::tagging_preserves_finder_info_custom_icon_flag`. A write is atomic per attribute, so a single
 file is never half-written; a multi-file toggle that fails mid-loop leaves earlier files updated and propagates the
 error (the IPC command logs it rather than surfacing a hard failure — tags are low-stakes and the panes still reflect
 what's on disk).
+
+**Every tag write is undoable from the operation log.** The writers (`write_tags` under `apply_merge`, `clear_tags`,
+`toggle_color`) note each file they changed in a `TagWrites` (`tags_journal.rs`): the raw value it replaced and the one
+it wrote. The caller journals that as ONE `tag` operation once its action ends, with its initiator: the keyboard
+command and the menu circles as `user`, the MCP `tag` tool by caller. A failure partway still journals the files before
+it. ❌ No writer writes a file whose current value it couldn't read: that file is a typed `TagSkip` in the outcome (`TagReadError::Unreadable`), because a write with no before can't be undone. Why bytes, why the empty array stands in for "no attribute", and the undo's recheck:
+`crates/cmdr-operation-log/DETAILS.md` § "A tag write restores the exact prior value".
+
+**Other clients' tags.** The share watcher opts into the metadata bits (`smb2::WatchOptions::metadata`), and a change on a row asks `ListingHost::row_xattrs_may_have_changed`, which `tags_io::refresh_rows` answers by reading those rows again for any pane showing their folder. Apart from `directory_changed` because a re-stat can't see a tag: no new size, and on a QNAP no new date either. A pane on an OS-mounted share hears no such thing: FSEvents on `smbfs` sees only this machine.
 
 ### Finder tags MCP consumer
 
 The MCP `tag` tool wraps `tags::toggle_color` / `set_tags` (and `system_color_name` for canonical names), resolving
 target paths off the pane state and refreshing via `Listings::apply_row_facts` (`RowFacts::Tags`). `set` and `toggle` merge, so they skip
-unreadable files and name them in the tool result; `clear` writes regardless (removing every tag is what was asked). `cmdr://state` file entries also surface a
-`[tags:…]` marker mirrored from `PaneFileEntry.tags`. See `mcp/DETAILS.md`.
+unreadable files and name them in the tool result; `clear` keeps nothing, so it overwrites a value it can't decode, but it skips a file it can't READ the same way, since a write with no known before couldn't be undone. `cmdr://state` file entries also surface a
+`[tags:…]` marker mirrored from `PaneFileEntry.tags`. See `tools/resources/DETAILS.md`.
 
 ## Threading
 

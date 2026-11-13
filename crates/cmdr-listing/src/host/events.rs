@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::DirectoryDiffBatch;
 use crate::listing_id::ListingId;
-use crate::sorting::SortColumn;
+use cmdr_sort::SortColumn;
 
 /// How one streaming listing ended. Exactly one per listing the engine starts.
 #[derive(Debug)]
@@ -27,14 +27,18 @@ pub enum ListingEnd {
         path: PathBuf,
         /// How many rows the pane shows, from the same filter every later fetch uses.
         total_count: usize,
+        /// How many hidden items revealing hidden files would add, counted only
+        /// when `total_count` is zero (`CachedListing::hidden_count`).
+        hidden_count: usize,
         /// The serving volume's root. For a path inside an archive, the archive file.
         volume_root: PathBuf,
         /// The volume's own spelling of the directory, when it differs from what the
         /// pane asked for; `None` for a path that listed as given. The real bytes:
         /// how the pane is told is the host's.
         stored_path: Option<PathBuf>,
-        /// The listing came back empty AT its volume's root, which on some volumes
-        /// means the OS hid the contents (iCloud Drive without Full Disk Access).
+        /// The read found nothing at all AT its volume's root (no rows and no hidden
+        /// items), which on some volumes means the OS hid the contents (iCloud Drive
+        /// without Full Disk Access).
         empty_at_volume_root: bool,
         /// The column the rows are ordered by: the requested one, or Modified when
         /// it's a date this volume doesn't record (`EffectiveSort`).

@@ -59,6 +59,13 @@ Manifest fields (`BundleManifest`):
   of truth at runtime. Then the organization's locks apply on every bundle
   (`ResolvedSettings::effective`, through `managed_policy::overlay`), so `aiProvider`,
   `errorReportsEnabled`, and `crashReportsEnabled` say what Cmdr ran with, as the heartbeat's config shape does.
+- `triageSettings`: about 20 hand-picked settings that change what Cmdr does (type-to-jump mode, conflict policy,
+  extension-change policy, SMB direct connection and encryption, network timeout mode, MTP/ADB, operation log, media
+  index, plus language and theme), keyed by setting id, at their effective values: stored value under the
+  organization's locks, else the FE-pushed registry default, else left out. Booleans, numbers, and enum tokens only
+  (`is_shippable`). Decision/Why: a short list, not the heartbeat's whole config shape, because the same rich snapshot
+  under both `diag_` and `anal_` would let the mix of changed settings join the two streams the id split keeps apart.
+  `every_listed_key_is_a_real_setting` catches a rename in the registry.
 - `logLevels`: `LogLevelSnapshot` with `stdoutDefault` (startup level), `stdoutCurrent`
   (live atomic), `fileChain` (always `"debug"`), and `stdoutModuleOverrides` (noise
   suppression + `RUST_LOG` directives in insertion order). Lets a triager tell whether
@@ -261,7 +268,7 @@ command exists in every build: under `DisableCrashAndErrorReports` the dialog's 
 - `BundleScope::Recent { window }`: Flow A. The default is five hours
   (`BundleScope::flow_a_default()`); the manual-send path uses it. One hour missed the
   interesting part: a stuck moment is often an hour or more before the user gets to
-  reporting it (vdavid/cmdr#605). The dialogs' copy says "the past five hours", so change
+  reporting it (getcmdr/cmdr#605). The dialogs' copy says "the past five hours", so change
   both together. The cap below still bounds a busy five hours, keeping the newest lines. The pipeline is
   **tail-walker + streaming-zip**:
   1. List active log files newest-first via `logging::list_recent_log_files`.
@@ -471,10 +478,10 @@ clones typed in-memory facts into an eight-entry, oldest-first ring:
 
 - **Panes**: path, volume, backend, connection, view/sort, counts, the cursor entry, selection split.
 - **Operations**: type, lifecycle, phase, source/destination, current file, progress counts.
-- **Volumes**: every row `mcp::resources::volumes::snapshot_volumes` lists (the app's own volume pipeline,
+- **Volumes**: every row `tools::resources::volumes::snapshot_volumes` lists (the app's own volume pipeline,
   timeout-guarded), with kind, connection state, and device readiness read back from its wire words
   (`from_token`, unknown ones absent; a test pins the round trip).
-- **Recent listing failures**: the newest five from `mcp::listing_errors`, each with its timestamp, volume, the
+- **Recent listing failures**: the newest five from `ui_state::listing_errors`, each with its timestamp, volume, the
   backend serving it at capture, the `ListingErrorReason` variant name (its serde tag, never its fields), the
   `ErrorCategory`, and the path. Never the raw message: the typed reason is what the user saw.
 

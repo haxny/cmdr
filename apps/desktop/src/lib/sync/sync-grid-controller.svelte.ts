@@ -55,7 +55,11 @@ export class SyncGridController {
   private anchorBeforeMove = -1
   private typed = { text: '', at: 0 }
 
-  constructor(private readonly deps: SyncGridControllerDeps) {}
+  private readonly deps: SyncGridControllerDeps
+
+  constructor(deps: SyncGridControllerDeps) {
+    this.deps = deps
+  }
 
   private get session(): SyncSession {
     return this.deps.session

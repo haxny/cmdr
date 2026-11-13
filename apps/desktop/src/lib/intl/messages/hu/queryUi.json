@@ -77,13 +77,9 @@
     "sourceHash": "11fb682",
     "sameAsSourceJustification": "Hungarian writes the acronym AI for artificial intelligence, as the catalog does (terms.json ai-feature: AI-funkciók; queryUi.empty.tipAi AI-keresést)."
   },
-  "queryUi.empty.tip": "Tipp: a <newKey>⌘N</newKey> új keresést indít, a <historyKey>⌘H</historyKey> a legutóbbi kereséseket mutatja.",
-  "@queryUi.empty.tip": {
-    "sourceHash": "6d00976"
-  },
-  "queryUi.empty.tipAi": "Tipp: a <newKey>⌘N</newKey> új keresést indít, a <historyKey>⌘H</historyKey> a legutóbbi kereséseket mutatja, a <aiKey>⌘Enter</aiKey> AI-keresést futtat.",
-  "@queryUi.empty.tipAi": {
-    "sourceHash": "e83a0d6"
+  "queryUi.empty.keysTip": "Tipp: új keresést ezzel indíthatsz: <newChip></newChip>, a legutóbbi kereséseket pedig ezzel jelenítheted meg: <historyChip></historyChip>.",
+  "@queryUi.empty.keysTip": {
+    "sourceHash": "cbc047b"
   },
   "queryUi.ai.cloudOff.body": "A felhő-AI ki van kapcsolva. A használatához engedélyezd itt: Beállítások > AI.",
   "@queryUi.ai.cloudOff.body": {
@@ -625,13 +621,15 @@
   "@queryUi.date.preset.lastWeek": {
     "sourceHash": "1e4419c"
   },
-  "queryUi.date.preset.thisMonth": "{month} 1. {time}",
+  "queryUi.date.preset.thisMonth": "{date} {time}",
   "@queryUi.date.preset.thisMonth": {
-    "sourceHash": "030ee23"
+    "sourceHash": "ed860a4",
+    "sameAsSourceJustification": "Placeholder-only: {date} arrives already worded by the Hungarian date formatter (május 1.), and {time} follows with a space, as in the sibling presets (tegnap {time})."
   },
-  "queryUi.date.preset.lastMonth": "{year}. {month} 1. {time}",
+  "queryUi.date.preset.lastMonth": "{date}, {time}",
   "@queryUi.date.preset.lastMonth": {
-    "sourceHash": "0838509"
+    "sourceHash": "1a88956",
+    "sameAsSourceJustification": "Placeholder-only: {date} arrives already worded with its year by the Hungarian date formatter (2026. április 1.); the comma before {time} is fine in Hungarian."
   },
   "queryUi.date.preset.yearStart": "{year}. január 1. {time}",
   "@queryUi.date.preset.yearStart": {

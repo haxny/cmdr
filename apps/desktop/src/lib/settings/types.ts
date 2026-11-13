@@ -6,6 +6,8 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { IconName } from '#lib/ui/icons/icon-map.js'
 import type { EnterAction } from '#lib/file-explorer/pane/archive-enter-policy.js'
 import type { SyncSettingsValues } from './sync-settings-values'
+import type { Capability } from '#lib/platform/index.js'
+import type { CommandId } from '#lib/commands/command-ids.js'
 
 // ============================================================================
 // Core Types
@@ -19,6 +21,8 @@ export interface EnumOption {
   value: string | number
   label: string
   description?: string
+  /** The option exists only where this OS offers the capability (`unofferedOption`, `settings-registry.ts`). */
+  needsCapability?: Capability
   /** Optional Lucide glyph rendered before the label (toggle-group options only). */
   icon?: IconName
   lang?: string // BCP 47 tag of `label`'s language when it isn't the UI's (the language picker's endonyms)
@@ -42,6 +46,11 @@ export interface EnumOptionSource {
   value: string | number
   labelKey: MessageKey
   descriptionKey?: MessageKey
+  /**
+   * The option exists only where this OS offers the capability. Elsewhere a stored value naming
+   * it reads as the setting's default, and a write of it is refused (`settings-store.ts`).
+   */
+  needsCapability?: Capability
   /** Optional Lucide glyph rendered before the label (toggle-group options only). */
   icon?: IconName
 }
@@ -69,6 +78,12 @@ export interface SettingDefinitionSource extends Omit<
   labelKey: MessageKey
   /** Omitted for settings with no description (rendered as an empty string). */
   descriptionKey?: MessageKey
+  /**
+   * A description that names a command's key: `key` with its `{combo}` filled from the command's
+   * first LIVE key, in this OS's display form, read reactively. While no key runs the command (the
+   * user removed it), `descriptionKey` renders instead, so it holds the same sentence without one.
+   */
+  descriptionWithKey?: { key: MessageKey; commandId: CommandId }
   /** i18n KEY for the in-page SectionCard group title this setting belongs to. Resolved to `card`. */
   cardKey?: MessageKey
   constraints?: SettingConstraintsSource
@@ -111,10 +126,11 @@ export interface SearchableRow {
   /** See `SettingDefinition.terms`. */
   terms?: string[]
   /**
-   * The row renders only on macOS, so it joins the search index only there. Off
-   * macOS a hit would land on a page with nothing to show for it.
+   * The row renders only where this capability holds (`hasCapability`, `#lib/platform`),
+   * so it joins the search index only there. Elsewhere a hit would land on a page with
+   * nothing to show for it.
    */
-  macOSOnly?: true
+  needsCapability?: Capability
   /**
    * This row is what puts its PAGE in the sidebar, right after the named sibling.
    *
@@ -238,12 +254,19 @@ export interface SettingDefinition {
   /** Internal state that should not appear in any section (main tree or Advanced). Persisted via the same store. */
   hidden?: boolean
   /**
-   * The setting renders only on macOS, so it joins the search index only there
-   * (`settings-search.ts`); off macOS a hit would open a page with nothing to show
-   * for it. Same meaning as `SearchableRow.macOSOnly`. It decides nothing about
-   * rendering: the section gates its own markup.
+   * The setting belongs to a feature only some OSes offer (`hasCapability`, `#lib/platform`),
+   * so it joins the search index only where that capability holds (`settings-search.ts`);
+   * elsewhere a hit would open a page with nothing to show for it. Same meaning as
+   * `SearchableRow.needsCapability`. Elsewhere it also stays out of `buildSectionTree`, so a
+   * page whose every visible setting carries it leaves the sidebar (the Image indexing page
+   * off macOS, #943). It decides nothing else about rendering: the section gates its own
+   * markup on the same capability.
+   *
+   * A `hidden` setting of such a feature carries it too (the nudge stamps, the Full Disk
+   * Access choice): nothing renders it, but the MCP `cmdr://settings` resource lists hidden
+   * settings with their labels, and drops only what `settingRendersHere` drops.
    */
-  macOSOnly?: true
+  needsCapability?: Capability
   /**
    * How far MCP `set_setting` may write this consent-bearing setting (`mcp-main-bridge.ts`), so an
    * AI client never undoes a person's answer. `false`: never (the terms acceptance, a held "no").
@@ -251,6 +274,23 @@ export interface SettingDefinition {
    * property, never an id list. Absent means settable, hidden settings included.
    */
   mcpSettable?: false | 'offOnly'
+  /**
+   * `set_setting` may change this with no question to a person: only looks, trivially reversed, with
+   * no reach past the window. ❌ Absent means a person sees the old and new value, so a new setting is
+   * safe by default. `mcp-main-bridge.test.ts` pins the set.
+   */
+  mcpAskFree?: true
+  /**
+   * The value names an app (a bundle id, an `.app` path, or the text editor's `system`), so
+   * `set_setting`'s question names the app beside the raw id. The backend resolves the name
+   * (`tools/ask_plans.rs` `app_display_name`).
+   */
+  valueNamesApp?: true
+  /**
+   * `cmdr://settings` and `set_setting`'s question say only whether this holds a value, never what:
+   * for a personal value no shape could catch half-typed. Every other value passes `maskSecrets`.
+   */
+  mcpMasked?: true
 
   // UI hints
   component?:
@@ -296,6 +336,12 @@ export type NearbyServersGroupChoice = 'auto' | 'expanded' | 'collapsed'
 export type ExtensionChangePolicy = 'yes' | 'no' | 'ask'
 /** What ⌘V does in a pane when the clipboard holds no file URLs but has pasteable content (text, image, PDF). */
 export type PasteClipboardAsFileMode = 'doNothing' | 'createFile' | 'createFileAndRename'
+/**
+ * Whether copy, move, and compress leave Finder's `.DS_Store` and AppleDouble `._*` files out
+ * (#314): the default the dialog's toggle starts from, or `ask` to start it off with a
+ * "Don't ask again" link. The backend matches the names (`cmdr_fs::mac_only_files`).
+ */
+export type MacOnlyFilesPolicy = 'include' | 'skip' | 'ask'
 /**
  * The policy the copy/move dialog's "files already exist" radios start on: the
  * dialog's own five choices, spelled as the wire `ConflictResolution` values
@@ -427,6 +473,8 @@ export interface SettingsValues extends SyncSettingsValues {
   'fileExplorer.typeToJump.mode': TypeToJumpMode
   'fileExplorer.quickFilterIntroSeen': boolean
   'fileExplorer.typeToJump.resetDelay': number
+  'fileExplorer.quickFilter.typingWindow': number
+  'fileExplorer.quickFilterTypingHintSeen': boolean
 
   // Quick Look
   'fileExplorer.suppressQuickLookHint': boolean
@@ -464,6 +512,7 @@ export interface SettingsValues extends SyncSettingsValues {
    * cooldown, stamped by `#lib/reveal/reveal-nudge`. macOS-only.
    */
   'behavior.revealNudgeOfferedAt': string
+  'behavior.finderExtensionNudgeOfferedAt': string
 
   /**
    * Whether the once-ever notice that fires the FIRST time a reveal from another
@@ -507,6 +556,7 @@ export interface SettingsValues extends SyncSettingsValues {
   'fileOperations.adbBinaryPath': string
   'fileOperations.allowFileExtensionChanges': ExtensionChangePolicy
   'fileOperations.pasteClipboardAsFile': PasteClipboardAsFileMode
+  'fileOperations.macOnlyFiles': MacOnlyFilesPolicy
   'fileOperations.skipConfirmation': boolean
   'fileOperations.defaultConflictPolicy': DefaultConflictPolicy
   'fileOperations.keepProgressOpenWhenDone': boolean
@@ -539,6 +589,7 @@ export interface SettingsValues extends SyncSettingsValues {
   /** Internal: the servers hub's "found nearby" group, as the person last left it. */
   'network.nearbyServersGroup': NearbyServersGroupChoice
   'network.directSmbConnection': boolean
+  'network.requireSmbEncryption': boolean
   'network.shareCacheDuration': number
   'network.timeoutMode': NetworkTimeoutMode
   'network.customTimeout': number
@@ -745,6 +796,7 @@ export interface SettingsValues extends SyncSettingsValues {
   'advanced.showStagingTempFiles': boolean
   'advanced.logLlmCalls': boolean
   'advanced.diskSpaceChangeThreshold': number
+  'advanced.indexPauseFreeSpacePercent': number
   'advanced.maxLogStorageMb': number
   /**
    * Whether the one-time "this Mac is below the supported floor" notice has been
@@ -811,11 +863,13 @@ export interface SettingSearchResult {
 // ============================================================================
 
 export class SettingValidationError extends Error {
-  constructor(
-    public settingId: string,
-    public reason: string,
-  ) {
+  settingId: string
+  reason: string
+
+  constructor(settingId: string, reason: string) {
     super(`Invalid value for setting '${settingId}': ${reason}`)
+    this.settingId = settingId
+    this.reason = reason
     this.name = 'SettingValidationError'
   }
 }

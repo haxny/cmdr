@@ -20,11 +20,11 @@ mod pasteboard;
 #[cfg(all(target_os = "macos", feature = "playwright-e2e"))]
 mod mock;
 
+// How each OS reaches its clipboard: the pasteboard reads and writes the commands go through.
+pub(crate) mod platform;
 mod state;
 
-pub use state::clear_cut_state;
-#[cfg(target_os = "macos")]
-pub use state::{get_cut_state, set_cut_state};
+pub use state::{clear_cut_state, get_cut_state, set_cut_state};
 
 /// The kind of clipboard content pasted as a file. Drives the paste toast's
 /// noun (text / image / PDF); the file name's extension carries the finer detail
@@ -117,6 +117,10 @@ pub enum ClipboardPasteOutcome {
 
 #[cfg(target_os = "macos")]
 pub use payload::{ClipboardPayload, payload_to_content, pick_clipboard_payload};
+/// The raw flavors `pick_clipboard_payload` reads; a drop of bare image bytes builds
+/// one too (`drop_in/macos.rs`).
+#[cfg(target_os = "macos")]
+pub(crate) use store::ClipboardData;
 
 // Paste clipboard content as a file: the payload goes through the engine's numbered-create instant op.
 #[cfg(target_os = "macos")]

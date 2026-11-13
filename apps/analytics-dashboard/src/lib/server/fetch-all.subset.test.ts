@@ -26,14 +26,14 @@ const emptyEnv: DashboardEnv = {
   WORKER_BASE_URL: undefined,
 }
 
-const selection = { range: '7d', day: null } as const
+const selection = { range: '7d', end: null } as const
 
 /**
  * Source keys: everything in the result except the shared envelope and the plain-config fields.
  * `umamiSiteUrls` is derived from env, not fetched, so it has no `SourceResult` shape and isn't a
  * source; it's asserted separately below.
  */
-const nonSourceKeys = new Set(['selection', 'updatedAt', 'umamiSiteUrls'])
+const nonSourceKeys = new Set(['selection', 'updatedAt', 'umamiSiteUrls', 'country'])
 
 function sourceKeys(data: object): string[] {
   return Object.keys(data)
@@ -51,7 +51,15 @@ describe('per-page data-loading split', () => {
 
   it('Acquisition loads exactly the funnel, awareness, interest, and download sources', async () => {
     const data = await fetchAcquisitionData(emptyEnv, selection)
-    expect(sourceKeys(data)).toEqual(['cloudflare', 'funnel', 'github', 'githubStars', 'posthog', 'umami'])
+    expect(sourceKeys(data)).toEqual([
+      'cloudflare',
+      'funnel',
+      'funnelCountries',
+      'github',
+      'githubStars',
+      'posthog',
+      'umami',
+    ])
     // It must NOT carry the Product-only sources.
     expect(data).not.toHaveProperty('paddle')
     expect(data).not.toHaveProperty('license')
@@ -84,7 +92,14 @@ describe('per-page data-loading split', () => {
 
   it('Product loads exactly the active-use, settings, payment, retention, and feedback sources', async () => {
     const data = await fetchProductData(emptyEnv, selection)
-    expect(sourceKeys(data)).toEqual(['cloudflare', 'feedbackAndErrors', 'license', 'paddle', 'settingsAdoption'])
+    expect(sourceKeys(data)).toEqual([
+      'cloudflare',
+      'featureUsage',
+      'feedbackAndErrors',
+      'license',
+      'paddle',
+      'settingsAdoption',
+    ])
     // It must NOT carry the Acquisition-only sources.
     expect(data).not.toHaveProperty('funnel')
     expect(data).not.toHaveProperty('umami')
@@ -95,9 +110,10 @@ describe('per-page data-loading split', () => {
   })
 
   it('the report still loads every source (the union of both pages)', async () => {
-    const data = await fetchDashboardData(emptyEnv, '7d', null)
+    const data = await fetchDashboardData(emptyEnv, '7d')
     expect(sourceKeys(data)).toEqual([
       'cloudflare',
+      'featureUsage',
       'feedbackAndErrors',
       'funnel',
       'github',

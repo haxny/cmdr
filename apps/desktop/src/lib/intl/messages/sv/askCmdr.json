@@ -40,6 +40,14 @@
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
   },
+  "askCmdr.providerBusy.named": "{provider} har fullt upp just nu. Försöker igen ({attemptText} av {attemptsText})…",
+  "@askCmdr.providerBusy.named": {
+    "sourceHash": "9929ca9"
+  },
+  "askCmdr.providerBusy.unnamed": "Din AI-leverantör har fullt upp just nu. Försöker igen ({attemptText} av {attemptsText})…",
+  "@askCmdr.providerBusy.unnamed": {
+    "sourceHash": "d011865"
+  },
   "askCmdr.softCap.message": "Den här chatten börjar bli lång. En ny håller svaren snabba och fokuserade.",
   "@askCmdr.softCap.message": {
     "sourceHash": "60d2c54"
@@ -47,6 +55,10 @@
   "askCmdr.softCap.action": "Starta en ny chatt",
   "@askCmdr.softCap.action": {
     "sourceHash": "677d4c2"
+  },
+  "askCmdr.softCap.dismiss": "Avfärda",
+  "@askCmdr.softCap.dismiss": {
+    "sourceHash": "48845bf"
   },
   "askCmdr.tool.appState.doing": "Kontrollerar vad du tittar på",
   "@askCmdr.tool.appState.doing": {
@@ -409,6 +421,14 @@
   "@askCmdr.tool.outcome.toolUnavailable": {
     "sourceHash": "9d46d4e"
   },
+  "askCmdr.tool.outcome.inBackground": "väntar på att du frågar",
+  "@askCmdr.tool.outcome.inBackground": {
+    "sourceHash": "9fbcafe"
+  },
+  "askCmdr.tool.outcome.outcomeUnknown": "kan fortfarande pågå",
+  "@askCmdr.tool.outcome.outcomeUnknown": {
+    "sourceHash": "9cfa28d"
+  },
   "askCmdr.tool.outcome.repeatedCall": "hoppades över: AI:n har redan försökt med det här",
   "@askCmdr.tool.outcome.repeatedCall": {
     "sourceHash": "059d9db"
@@ -593,6 +613,10 @@
   "@askCmdr.tool.preview.status.unsupportedVolume": {
     "sourceHash": "945bf7c"
   },
+  "askCmdr.tool.preview.status.protected": "hålls privat",
+  "@askCmdr.tool.preview.status.protected": {
+    "sourceHash": "6a22c60"
+  },
   "askCmdr.tool.preview.status.noVolumeAtPath": "på en enhet som inte är ansluten",
   "@askCmdr.tool.preview.status.noVolumeAtPath": {
     "sourceHash": "3b32abe"
@@ -617,13 +641,13 @@
   "@askCmdr.tool.preview.copyRefused": {
     "sourceHash": "5b856ff"
   },
-  "askCmdr.toolGroup.summary": "Tittade runt: {parts}",
+  "askCmdr.toolGroup.summary": "Gick igenom: {parts}",
   "@askCmdr.toolGroup.summary": {
-    "sourceHash": "2808d11"
+    "sourceHash": "36aa191"
   },
-  "askCmdr.toolGroup.summaryRunning": "Tittar runt: {parts}",
+  "askCmdr.toolGroup.summaryRunning": "Går igenom: {parts}",
   "@askCmdr.toolGroup.summaryRunning": {
-    "sourceHash": "db287ea"
+    "sourceHash": "07bb931"
   },
   "askCmdr.toolGroup.folders": "{count, plural, one {{countText} mapp} other {{countText} mappar}}",
   "@askCmdr.toolGroup.folders": {
@@ -705,15 +729,39 @@
   "@askCmdr.error.rateLimited": {
     "sourceHash": "7b441e9"
   },
+  "askCmdr.error.modelNotInPlan.named": "Din plan hos {provider} innehåller inte den här modellen. Välj en annan modell i Inställningar eller uppgradera din plan.",
+  "@askCmdr.error.modelNotInPlan.named": {
+    "sourceHash": "9f2c237"
+  },
+  "askCmdr.error.modelNotInPlan.unnamed": "Din plan hos den här AI-leverantören innehåller inte den här modellen. Välj en annan modell i Inställningar eller uppgradera din plan.",
+  "@askCmdr.error.modelNotInPlan.unnamed": {
+    "sourceHash": "b90bf30"
+  },
+  "askCmdr.error.requestTooLarge.named": "{provider} avvisade det här: gränsen i din plan är lägre än en enda förfrågan från Cmdr, eftersom varje förfrågan alltid innehåller Cmdrs instruktioner. Ett kortare meddelande hjälper inte. Byt till en större plan hos {provider} eller välj en annan leverantör i Inställningar.",
+  "@askCmdr.error.requestTooLarge.named": {
+    "sourceHash": "f878555"
+  },
+  "askCmdr.error.requestTooLarge.unnamed": "Din AI-leverantör avvisade det här: gränsen i din plan är lägre än en enda förfrågan från Cmdr, eftersom varje förfrågan alltid innehåller Cmdrs instruktioner. Ett kortare meddelande hjälper inte. Byt till en större plan eller välj en annan leverantör i Inställningar.",
+  "@askCmdr.error.requestTooLarge.unnamed": {
+    "sourceHash": "b81536f"
+  },
+  "askCmdr.error.providerBusy.named": "{provider} har för mycket att göra för att svara just nu, även efter några försök. Vänta några minuter och skicka sedan ditt meddelande igen.",
+  "@askCmdr.error.providerBusy.named": {
+    "sourceHash": "9c1fad9"
+  },
+  "askCmdr.error.providerBusy.unnamed": "Din AI-leverantör har för mycket att göra för att svara just nu, även efter några försök. Vänta några minuter och skicka sedan ditt meddelande igen.",
+  "@askCmdr.error.providerBusy.unnamed": {
+    "sourceHash": "bf08be4"
+  },
   "askCmdr.error.budgetExhausted": "Svaret nådde sin gräns innan det blev klart. Försök fråga något mer specifikt.",
   "@askCmdr.error.budgetExhausted": {
     "sourceHash": "ea2beb2"
   },
-  "askCmdr.limit.toolRounds.answered": "Svaret nådde Cmdrs gräns på {maxText} {max, plural, one {sökomgång} other {sökomgångar}}, så det slutade söka och svarade med det som hade hittats.",
+  "askCmdr.limit.toolRounds.answered": "Svaret nådde Cmdrs gräns på {maxText} {max, plural, one {uppslagsomgång} other {uppslagsomgångar}}, så det slutade leta och svarade med det som hade hittats.",
   "@askCmdr.limit.toolRounds.answered": {
     "sourceHash": "3e45f64"
   },
-  "askCmdr.limit.toolRounds.unfinished": "Svaret nådde Cmdrs gräns på {maxText} {max, plural, one {sökomgång} other {sökomgångar}} innan det blev klart.",
+  "askCmdr.limit.toolRounds.unfinished": "Svaret nådde Cmdrs gräns på {maxText} {max, plural, one {uppslagsomgång} other {uppslagsomgångar}} innan det blev klart.",
   "@askCmdr.limit.toolRounds.unfinished": {
     "sourceHash": "ee13e2d"
   },
@@ -721,19 +769,19 @@
   "@askCmdr.limit.wallTime": {
     "sourceHash": "fc47e07"
   },
-  "askCmdr.limit.repeatedCall.answered": "Svaret upprepade samma sökning om och om igen, så Cmdr fick det att sluta söka och svara med det som hade hittats.",
+  "askCmdr.limit.repeatedCall.answered": "Svaret upprepade samma uppslagning om och om igen, så Cmdr fick det att sluta leta och svara med det som hade hittats.",
   "@askCmdr.limit.repeatedCall.answered": {
-    "sourceHash": "884a9ae"
+    "sourceHash": "c603b8c"
   },
-  "askCmdr.limit.repeatedCall.unfinished": "Svaret upprepade samma sökning om och om igen, så Cmdr stoppade det innan det blev klart.",
+  "askCmdr.limit.repeatedCall.unfinished": "Svaret upprepade samma uppslagning om och om igen, så Cmdr stoppade det innan det blev klart.",
   "@askCmdr.limit.repeatedCall.unfinished": {
     "sourceHash": "c21dbe9"
   },
-  "askCmdr.limit.noProgress.answered": "Svarets senaste {maxText} {max, plural, one {sökomgång} other {sökomgångar}} hittade inget nytt, så Cmdr fick det att sluta söka och svara med det som hade hittats.",
+  "askCmdr.limit.noProgress.answered": "Svarets senaste {maxText} {max, plural, one {uppslagsomgång} other {uppslagsomgångar}} hittade inget nytt, så Cmdr fick det att sluta leta och svara med det som hade hittats.",
   "@askCmdr.limit.noProgress.answered": {
-    "sourceHash": "6dc1bc0"
+    "sourceHash": "574fe02"
   },
-  "askCmdr.limit.noProgress.unfinished": "Svarets senaste {maxText} {max, plural, one {sökomgång} other {sökomgångar}} hittade inget nytt, så Cmdr stoppade det innan det blev klart.",
+  "askCmdr.limit.noProgress.unfinished": "Svarets senaste {maxText} {max, plural, one {uppslagsomgång} other {uppslagsomgångar}} hittade inget nytt, så Cmdr stoppade det innan det blev klart.",
   "@askCmdr.limit.noProgress.unfinished": {
     "sourceHash": "30c3354"
   },
@@ -745,9 +793,9 @@
   "@askCmdr.spendPause.question": {
     "sourceHash": "a59f9e2"
   },
-  "askCmdr.spendPause.estimateNote": "En uppskattning efter listpris. Med cachelagring hos din leverantör blir den verkliga kostnaden oftast lägre.",
+  "askCmdr.spendPause.estimateNote": "En uppskattning efter listpriser, där cachade tokens räknas till sitt lägre pris.",
   "@askCmdr.spendPause.estimateNote": {
-    "sourceHash": "0ca2362"
+    "sourceHash": "cc8b4d1"
   },
   "askCmdr.spendPause.keepGoing": "Fortsätt",
   "@askCmdr.spendPause.keepGoing": {
@@ -769,7 +817,7 @@
   "@askCmdr.limit.continueMessage": {
     "sourceHash": "8c7a012"
   },
-  "askCmdr.error.repeatedToolCall": "Den här fastnade i samma sökning om och om igen. Försök fråga på ett annat sätt.",
+  "askCmdr.error.repeatedToolCall": "Den här fastnade i samma uppslagning om och om igen. Försök fråga på ett annat sätt.",
   "@askCmdr.error.repeatedToolCall": {
     "sourceHash": "ea46ed7"
   },
@@ -785,7 +833,7 @@
   "@askCmdr.event.chatMemoryChanged": {
     "sourceHash": "6ba7124"
   },
-  "askCmdr.event.contextTrimmed": "{count, plural, one {# tidigare sökning} other {# tidigare sökningar}} togs bort för att passa modellens kontext.",
+  "askCmdr.event.contextTrimmed": "{count, plural, one {# tidigare uppslagning} other {# tidigare uppslagningar}} togs bort för att passa modellens kontext.",
   "@askCmdr.event.contextTrimmed": {
     "sourceHash": "baf10e5"
   },
@@ -796,6 +844,22 @@
   "askCmdr.loadEarlier": "Läs in tidigare meddelanden",
   "@askCmdr.loadEarlier": {
     "sourceHash": "33fd46b"
+  },
+  "askCmdr.find.region": "Sök i chatten",
+  "@askCmdr.find.region": {
+    "sourceHash": "df9554c"
+  },
+  "askCmdr.find.ariaLabel": "Sök i den här chatten",
+  "@askCmdr.find.ariaLabel": {
+    "sourceHash": "49be9b7"
+  },
+  "askCmdr.find.placeholder": "Sök i chatten…",
+  "@askCmdr.find.placeholder": {
+    "sourceHash": "b26600e"
+  },
+  "askCmdr.find.loadedOnly": "Söker i meddelanden som lästs in",
+  "@askCmdr.find.loadedOnly": {
+    "sourceHash": "8b4e09d"
   },
   "askCmdr.threads.open": "Chattar",
   "@askCmdr.threads.open": {
@@ -853,9 +917,9 @@
   "@askCmdr.sessions.renameLabel": {
     "sourceHash": "17a3048"
   },
-  "askCmdr.sessions.archive": "Arkivera",
+  "askCmdr.sessions.archive": "Arkivera chatt",
   "@askCmdr.sessions.archive": {
-    "sourceHash": "66f4804"
+    "sourceHash": "9bd687c"
   },
   "askCmdr.sessions.unarchive": "Avarkivera",
   "@askCmdr.sessions.unarchive": {
@@ -864,6 +928,22 @@
   "askCmdr.sessions.archivedBadge": "Arkiverad",
   "@askCmdr.sessions.archivedBadge": {
     "sourceHash": "bdb8650"
+  },
+  "askCmdr.sessions.clearSearch": "Rensa sökning",
+  "@askCmdr.sessions.clearSearch": {
+    "sourceHash": "3b7ea51"
+  },
+  "askCmdr.sessions.resultsLabel": "Matchande chattar",
+  "@askCmdr.sessions.resultsLabel": {
+    "sourceHash": "420272e"
+  },
+  "askCmdr.sessions.resultCount": "{count, plural, one {{countText} chatt} other {{countText} chattar}}",
+  "@askCmdr.sessions.resultCount": {
+    "sourceHash": "e9d3144"
+  },
+  "askCmdr.sessions.wakeTitle": "{otherCount, plural, =0 {Aktivitet i {folder}} one {Aktivitet i {folder} och {otherCountText} annan mapp} other {Aktivitet i {folder} och {otherCountText} andra mappar}}",
+  "@askCmdr.sessions.wakeTitle": {
+    "sourceHash": "923c7d2"
   },
   "askCmdr.composer.attach": "Fråga om markeringen",
   "@askCmdr.composer.attach": {
@@ -954,6 +1034,10 @@
     "sourceHash": "6718764",
     "sameAsSourceJustification": "'token'/'tokens' kept as the shared Swedish tech loanword for LLM tokens; no attested native Swedish plural in the reference pile (too new a sense), and Swedish tech press consistently uses the bare English plural 'tokens'."
   },
+  "askCmdr.cost.tokensWithCache": "{countText} {count, plural, one {token} other {tokens}}, {cached, plural, one {varav {cachedText} cachad} other {varav {cachedText} cachade}}",
+  "@askCmdr.cost.tokensWithCache": {
+    "sourceHash": "243a4d9"
+  },
   "askCmdr.cost.free": "gratis, på enheten",
   "@askCmdr.cost.free": {
     "sourceHash": "f04f869"
@@ -967,9 +1051,9 @@
     "sourceHash": "4d8de57",
     "sameAsSourceJustification": "Swedish shares the preposition: “under” is the everyday word for below a price (under 10 kr), so the frame is correctly identical."
   },
-  "askCmdr.cost.estimateTooltip": "Beloppet är i USD och räknar inte med cachelagring hos din leverantör. Din faktiska faktura är troligen bara en bråkdel av det här, eftersom kontexten som våra anrop delar cachelagras.",
+  "askCmdr.cost.estimateTooltip": "En uppskattning i USD efter din leverantörs listpriser, där cachade tokens räknas till sitt lägre pris.",
   "@askCmdr.cost.estimateTooltip": {
-    "sourceHash": "200cd80"
+    "sourceHash": "d2b6d84"
   },
   "askCmdr.cost.unknown": "kostnad okänd",
   "@askCmdr.cost.unknown": {
@@ -1143,17 +1227,17 @@
   "@askCmdr.renameReview.stopChecking": {
     "sourceHash": "4373037"
   },
-  "askCmdr.renameReview.checkUnfinished": "Cmdr har inte kontrollerat klart {count, plural, one {# fil} other {# filer}}, så det går inte att byta namn än.",
+  "askCmdr.renameReview.checkUnfinished": "{count, plural, one {# fil är fortfarande inte kontrollerad} other {# filer är fortfarande inte kontrollerade}}, så Cmdr kan inte byta namn än.",
   "@askCmdr.renameReview.checkUnfinished": {
-    "sourceHash": "c3c05ce"
+    "sourceHash": "1160511"
   },
   "askCmdr.renameReview.checkAgain": "Kontrollera igen",
   "@askCmdr.renameReview.checkAgain": {
     "sourceHash": "fb7099a"
   },
-  "askCmdr.renameReview.needsAnotherLook": "Något har ändrats sedan Cmdr kontrollerade de här namnen, så Cmdr bytte inte namn på något. Titta igenom dem en gång till och försök igen.",
+  "askCmdr.renameReview.needsAnotherLook": "Något har ändrats sedan Cmdr kontrollerade de här namnen, så Cmdr bytte inte namn på något. Kontrollera namnen och försök igen.",
   "@askCmdr.renameReview.needsAnotherLook": {
-    "sourceHash": "36c6050"
+    "sourceHash": "5e7d2da"
   },
   "askCmdr.renameReview.couldntStart": "Cmdr kunde inte starta det här namnbytet, så inget ändrades. Försök igen om en stund.",
   "@askCmdr.renameReview.couldntStart": {
@@ -1175,9 +1259,9 @@
   "@askCmdr.renameUndo.applied": {
     "sourceHash": "b06c599"
   },
-  "askCmdr.renameUndo.swapsSkipped": "Hoppade över {countText} {count, plural, one {namnbyte} other {namnbyten}} där filer byter namn med varandra. Byt namn på de filerna en i taget.",
+  "askCmdr.renameUndo.swapsSkipped": "Hoppade över {countText} {count, plural, one {namnbyte} other {namnbyten}} där objekt byter namn med varandra. Byt namn på de objekten ett i taget.",
   "@askCmdr.renameUndo.swapsSkipped": {
-    "sourceHash": "90e8dfc"
+    "sourceHash": "bb3ee75"
   },
   "askCmdr.renameUndo.notRecorded": "Åtgärdsloggen är avstängd, så det här går inte att ångra.",
   "@askCmdr.renameUndo.notRecorded": {
@@ -1219,49 +1303,49 @@
   "@askCmdr.renameUndo.skipReason.drift.named": {
     "sourceHash": "70f663f"
   },
-  "askCmdr.renameUndo.skipReason.drift.counted": "{countText} {count, plural, one {fil} other {filer}} lämnades som de är: de ändrades efter namnbytet.",
+  "askCmdr.renameUndo.skipReason.drift.counted": "{count, plural, one {{countText} objekt lämnades som det är: det ändrades efter namnbytet.} other {{countText} objekt lämnades som de är: de ändrades efter namnbytet.}}",
   "@askCmdr.renameUndo.skipReason.drift.counted": {
-    "sourceHash": "217d1e8"
+    "sourceHash": "5c3e633"
   },
   "askCmdr.renameUndo.skipReason.vanished.named": "Det gick inte att hitta {name}: filen har flyttats eller raderats sedan namnbytet.",
   "@askCmdr.renameUndo.skipReason.vanished.named": {
     "sourceHash": "4daa75c"
   },
-  "askCmdr.renameUndo.skipReason.vanished.counted": "Det gick inte att hitta {countText} {count, plural, one {objekt} other {objekt}}, som har flyttats eller raderats sedan namnbytet.",
+  "askCmdr.renameUndo.skipReason.vanished.counted": "{count, plural, one {Det gick inte att hitta {countText} objekt: det har flyttats eller raderats sedan namnbytet.} other {Det gick inte att hitta {countText} objekt: de har flyttats eller raderats sedan namnbytet.}}",
   "@askCmdr.renameUndo.skipReason.vanished.counted": {
-    "sourceHash": "c8d1788"
+    "sourceHash": "738f396"
   },
   "askCmdr.renameUndo.skipReason.nameTaken.named": "{name} lämnades som den är: det gamla namnet är taget igen.",
   "@askCmdr.renameUndo.skipReason.nameTaken.named": {
     "sourceHash": "ed5bd8e"
   },
-  "askCmdr.renameUndo.skipReason.nameTaken.counted": "{countText} {count, plural, one {fil} other {filer}} lämnades som de är: deras gamla namn är tagna igen.",
+  "askCmdr.renameUndo.skipReason.nameTaken.counted": "{count, plural, one {{countText} objekt lämnades som det är: det gamla namnet är taget igen.} other {{countText} objekt lämnades som de är: deras gamla namn är tagna igen.}}",
   "@askCmdr.renameUndo.skipReason.nameTaken.counted": {
-    "sourceHash": "2fd2e7a"
+    "sourceHash": "c5faa4d"
   },
   "askCmdr.renameUndo.skipReason.unverifiable.named": "{name} lämnades som den är: Cmdr kunde inte kontrollera om den ändrats.",
   "@askCmdr.renameUndo.skipReason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "askCmdr.renameUndo.skipReason.unverifiable.counted": "{countText} {count, plural, one {fil} other {filer}} lämnades som de är: Cmdr kunde inte kontrollera om de ändrats.",
+  "askCmdr.renameUndo.skipReason.unverifiable.counted": "{count, plural, one {{countText} objekt lämnades som det är: Cmdr kunde inte kontrollera om det ändrats.} other {{countText} objekt lämnades som de är: Cmdr kunde inte kontrollera om de ändrats.}}",
   "@askCmdr.renameUndo.skipReason.unverifiable.counted": {
-    "sourceHash": "5964166"
+    "sourceHash": "f352e13"
   },
   "askCmdr.renameUndo.skipReason.folderNotEmpty.named": "Mappen {name} lämnades som den är: det ligger något i den nu.",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.named": {
     "sourceHash": "b487d24"
   },
-  "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "{countText} {count, plural, one {mapp} other {mappar}} lämnades som de är: det ligger något i dem nu.",
+  "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "{count, plural, one {{countText} mapp lämnades som den är: det ligger något i den nu.} other {{countText} mappar lämnades som de är: det ligger något i dem nu.}}",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "askCmdr.renameUndo.skipReason.failed.named": "{name} lämnades som den är: Cmdr kunde inte ge tillbaka det gamla namnet.",
   "@askCmdr.renameUndo.skipReason.failed.named": {
     "sourceHash": "35bb622"
   },
-  "askCmdr.renameUndo.skipReason.failed.counted": "{countText} {count, plural, one {fil} other {filer}} lämnades som de är: Cmdr kunde inte ge tillbaka deras gamla namn.",
+  "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {{countText} objekt lämnades som det är: Cmdr kunde inte ge tillbaka det gamla namnet.} other {{countText} objekt lämnades som de är: Cmdr kunde inte ge tillbaka deras gamla namn.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
-    "sourceHash": "f13c021"
+    "sourceHash": "0c68461"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr kunde inte ångra {countText} {count, plural, one {omgång} other {omgångar}}. Detaljerna finns i åtgärdsloggen.",
   "@askCmdr.renameUndo.refusedBatches": {
@@ -1343,13 +1427,13 @@
   "@askCmdr.wakeToast.openThread": {
     "sourceHash": "0a641f8"
   },
-  "askCmdr.decision.rejected": "Du tackade nej till att {verbName} {countText} {count, plural, one {objekt} other {objekt}}",
+  "askCmdr.decision.rejected": "{platform, select, windows {{verb, select, trash {Du tackade nej till att flytta {countText} {count, plural, one {objekt} other {objekt}} till Papperskorgen} other {Du tackade nej till att {verbName} {countText} {count, plural, one {objekt} other {objekt}}}}} other {Du tackade nej till att {verbName} {countText} {count, plural, one {objekt} other {objekt}}}}",
   "@askCmdr.decision.rejected": {
-    "sourceHash": "19d12c1"
+    "sourceHash": "da3b52e"
   },
-  "askCmdr.decision.approved": "Du godkände att {verbName} {countText} {count, plural, one {objekt} other {objekt}}",
+  "askCmdr.decision.approved": "{platform, select, windows {{verb, select, trash {Du godkände att flytta {countText} {count, plural, one {objekt} other {objekt}} till Papperskorgen} other {Du godkände att {verbName} {countText} {count, plural, one {objekt} other {objekt}}}}} other {Du godkände att {verbName} {countText} {count, plural, one {objekt} other {objekt}}}}",
   "@askCmdr.decision.approved": {
-    "sourceHash": "aa911e6"
+    "sourceHash": "3f61860"
   },
   "askCmdr.decision.result": "{doneText} klara, {skippedText} överhoppade, {failedText} gick inte",
   "@askCmdr.decision.result": {
@@ -1359,9 +1443,9 @@
   "@askCmdr.decision.running": {
     "sourceHash": "46c5413"
   },
-  "askCmdr.decision.interrupted": "Cmdr avslutades innan åtgärden var klar",
+  "askCmdr.decision.interrupted": "{platform, select, windows {Cmdr stängdes innan åtgärden var klar} other {Cmdr avslutades innan åtgärden var klar}}",
   "@askCmdr.decision.interrupted": {
-    "sourceHash": "ece92cc"
+    "sourceHash": "de4a5c0"
   },
   "askCmdr.decision.verbMove": "flytta",
   "@askCmdr.decision.verbMove": {
@@ -1418,5 +1502,653 @@
   "askCmdr.railBoundary.closedToast": "Ask Cmdr stötte på ett problem och stängdes. Öppna Ask Cmdr igen för att fortsätta.",
   "@askCmdr.railBoundary.closedToast": {
     "sourceHash": "18caa70"
+  },
+  "askCmdr.tool.selectVolume.doing": "Byter enhet i en panel",
+  "@askCmdr.tool.selectVolume.doing": {
+    "sourceHash": "b02b8f9"
+  },
+  "askCmdr.tool.selectVolume.done": "Bytte enhet i en panel",
+  "@askCmdr.tool.selectVolume.done": {
+    "sourceHash": "d18ed0e"
+  },
+  "askCmdr.tool.selectVolume.tried": "Försökte byta enhet i en panel",
+  "@askCmdr.tool.selectVolume.tried": {
+    "sourceHash": "de9108a"
+  },
+  "askCmdr.tool.navToPath.doing": "Går till en mapp",
+  "@askCmdr.tool.navToPath.doing": {
+    "sourceHash": "dbf8820"
+  },
+  "askCmdr.tool.navToPath.done": "Gick till en mapp",
+  "@askCmdr.tool.navToPath.done": {
+    "sourceHash": "b59db66"
+  },
+  "askCmdr.tool.navToPath.tried": "Försökte gå till en mapp",
+  "@askCmdr.tool.navToPath.tried": {
+    "sourceHash": "3ddcff2"
+  },
+  "askCmdr.tool.navToParent.doing": "Går till överordnad mapp",
+  "@askCmdr.tool.navToParent.doing": {
+    "sourceHash": "3280f0c"
+  },
+  "askCmdr.tool.navToParent.done": "Gick till överordnad mapp",
+  "@askCmdr.tool.navToParent.done": {
+    "sourceHash": "8779297"
+  },
+  "askCmdr.tool.navToParent.tried": "Försökte gå till överordnad mapp",
+  "@askCmdr.tool.navToParent.tried": {
+    "sourceHash": "8088d5e"
+  },
+  "askCmdr.tool.navBack.doing": "Går ett steg bakåt",
+  "@askCmdr.tool.navBack.doing": {
+    "sourceHash": "b8e89aa"
+  },
+  "askCmdr.tool.navBack.done": "Gick ett steg bakåt",
+  "@askCmdr.tool.navBack.done": {
+    "sourceHash": "76896a6"
+  },
+  "askCmdr.tool.navBack.tried": "Försökte gå ett steg bakåt",
+  "@askCmdr.tool.navBack.tried": {
+    "sourceHash": "02594af"
+  },
+  "askCmdr.tool.navForward.doing": "Går ett steg framåt",
+  "@askCmdr.tool.navForward.doing": {
+    "sourceHash": "0c416a2"
+  },
+  "askCmdr.tool.navForward.done": "Gick ett steg framåt",
+  "@askCmdr.tool.navForward.done": {
+    "sourceHash": "2b8fbb7"
+  },
+  "askCmdr.tool.navForward.tried": "Försökte gå ett steg framåt",
+  "@askCmdr.tool.navForward.tried": {
+    "sourceHash": "20d2a3c"
+  },
+  "askCmdr.tool.scrollTo.doing": "Rullar i en panel",
+  "@askCmdr.tool.scrollTo.doing": {
+    "sourceHash": "b09900f"
+  },
+  "askCmdr.tool.scrollTo.done": "Rullade i en panel",
+  "@askCmdr.tool.scrollTo.done": {
+    "sourceHash": "5067ed3"
+  },
+  "askCmdr.tool.scrollTo.tried": "Försökte rulla i en panel",
+  "@askCmdr.tool.scrollTo.tried": {
+    "sourceHash": "c96b5f8"
+  },
+  "askCmdr.tool.moveCursor.doing": "Flyttar markören",
+  "@askCmdr.tool.moveCursor.doing": {
+    "sourceHash": "90a9627"
+  },
+  "askCmdr.tool.moveCursor.done": "Flyttade markören",
+  "@askCmdr.tool.moveCursor.done": {
+    "sourceHash": "f0f8cc9"
+  },
+  "askCmdr.tool.moveCursor.tried": "Försökte flytta markören",
+  "@askCmdr.tool.moveCursor.tried": {
+    "sourceHash": "70b7cb0"
+  },
+  "askCmdr.tool.openUnderCursor.doing": "Öppnar objektet under markören",
+  "@askCmdr.tool.openUnderCursor.doing": {
+    "sourceHash": "cdfffda"
+  },
+  "askCmdr.tool.openUnderCursor.done": "Öppnade objektet under markören",
+  "@askCmdr.tool.openUnderCursor.done": {
+    "sourceHash": "09c7e77"
+  },
+  "askCmdr.tool.openUnderCursor.tried": "Försökte öppna objektet under markören",
+  "@askCmdr.tool.openUnderCursor.tried": {
+    "sourceHash": "3dc0896"
+  },
+  "askCmdr.tool.select.doing": "Markerar filer",
+  "@askCmdr.tool.select.doing": {
+    "sourceHash": "21aed4d"
+  },
+  "askCmdr.tool.select.done": "Markerade filer",
+  "@askCmdr.tool.select.done": {
+    "sourceHash": "d9ac098"
+  },
+  "askCmdr.tool.select.tried": "Försökte markera filer",
+  "@askCmdr.tool.select.tried": {
+    "sourceHash": "e87c070"
+  },
+  "askCmdr.tool.copy.doing": "Öppnar Kopiera-dialogen",
+  "@askCmdr.tool.copy.doing": {
+    "sourceHash": "f12697b"
+  },
+  "askCmdr.tool.copy.done": "Öppnade Kopiera-dialogen",
+  "@askCmdr.tool.copy.done": {
+    "sourceHash": "08643aa"
+  },
+  "askCmdr.tool.copy.tried": "Försökte öppna Kopiera-dialogen",
+  "@askCmdr.tool.copy.tried": {
+    "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.move.doing": "Öppnar Flytta-dialogen",
+  "@askCmdr.tool.move.doing": {
+    "sourceHash": "4320e9e"
+  },
+  "askCmdr.tool.move.done": "Öppnade Flytta-dialogen",
+  "@askCmdr.tool.move.done": {
+    "sourceHash": "dc9afd0"
+  },
+  "askCmdr.tool.move.tried": "Försökte öppna Flytta-dialogen",
+  "@askCmdr.tool.move.tried": {
+    "sourceHash": "6d259bf"
+  },
+  "askCmdr.tool.compress.doing": "Öppnar Komprimera-dialogen",
+  "@askCmdr.tool.compress.doing": {
+    "sourceHash": "3a5f25d"
+  },
+  "askCmdr.tool.compress.done": "Öppnade Komprimera-dialogen",
+  "@askCmdr.tool.compress.done": {
+    "sourceHash": "486c68f"
+  },
+  "askCmdr.tool.compress.tried": "Försökte öppna Komprimera-dialogen",
+  "@askCmdr.tool.compress.tried": {
+    "sourceHash": "05ee679"
+  },
+  "askCmdr.tool.delete.doing": "Öppnar Radera-dialogen",
+  "@askCmdr.tool.delete.doing": {
+    "sourceHash": "d32692c"
+  },
+  "askCmdr.tool.delete.done": "Öppnade Radera-dialogen",
+  "@askCmdr.tool.delete.done": {
+    "sourceHash": "bb1551b"
+  },
+  "askCmdr.tool.delete.tried": "Försökte öppna Radera-dialogen",
+  "@askCmdr.tool.delete.tried": {
+    "sourceHash": "f713143"
+  },
+  "askCmdr.tool.rename.doing": "Öppnar redigeraren för namnbyte",
+  "@askCmdr.tool.rename.doing": {
+    "sourceHash": "c808a09"
+  },
+  "askCmdr.tool.rename.done": "Öppnade redigeraren för namnbyte",
+  "@askCmdr.tool.rename.done": {
+    "sourceHash": "4e17e71"
+  },
+  "askCmdr.tool.rename.tried": "Försökte öppna redigeraren för namnbyte",
+  "@askCmdr.tool.rename.tried": {
+    "sourceHash": "576a72e"
+  },
+  "askCmdr.tool.multiRename.doing": "Tar fram nya namn",
+  "@askCmdr.tool.multiRename.doing": {
+    "sourceHash": "67ddd5b"
+  },
+  "askCmdr.tool.multiRename.done": "Tog fram nya namn",
+  "@askCmdr.tool.multiRename.done": {
+    "sourceHash": "27945de"
+  },
+  "askCmdr.tool.multiRename.tried": "Försökte ta fram nya namn",
+  "@askCmdr.tool.multiRename.tried": {
+    "sourceHash": "3595757"
+  },
+  "askCmdr.tool.mkdir.doing": "Skapar en mapp",
+  "@askCmdr.tool.mkdir.doing": {
+    "sourceHash": "e1827e9"
+  },
+  "askCmdr.tool.mkdir.done": "Skapade en mapp",
+  "@askCmdr.tool.mkdir.done": {
+    "sourceHash": "af38948"
+  },
+  "askCmdr.tool.mkdir.tried": "Försökte skapa en mapp",
+  "@askCmdr.tool.mkdir.tried": {
+    "sourceHash": "ce4aae3"
+  },
+  "askCmdr.tool.mkfile.doing": "Skapar en fil",
+  "@askCmdr.tool.mkfile.doing": {
+    "sourceHash": "689cfca"
+  },
+  "askCmdr.tool.mkfile.done": "Skapade en fil",
+  "@askCmdr.tool.mkfile.done": {
+    "sourceHash": "ca289f0"
+  },
+  "askCmdr.tool.mkfile.tried": "Försökte skapa en fil",
+  "@askCmdr.tool.mkfile.tried": {
+    "sourceHash": "7d64656"
+  },
+  "askCmdr.tool.refresh.doing": "Uppdaterar en panel",
+  "@askCmdr.tool.refresh.doing": {
+    "sourceHash": "1ff91da"
+  },
+  "askCmdr.tool.refresh.done": "Uppdaterade en panel",
+  "@askCmdr.tool.refresh.done": {
+    "sourceHash": "04496fa"
+  },
+  "askCmdr.tool.refresh.tried": "Försökte uppdatera en panel",
+  "@askCmdr.tool.refresh.tried": {
+    "sourceHash": "0485890"
+  },
+  "askCmdr.tool.tag.doing": "Ändrar Finder-taggar",
+  "@askCmdr.tool.tag.doing": {
+    "sourceHash": "f5d1dc8"
+  },
+  "askCmdr.tool.tag.done": "Ändrade Finder-taggar",
+  "@askCmdr.tool.tag.done": {
+    "sourceHash": "49b80d2"
+  },
+  "askCmdr.tool.tag.tried": "Försökte ändra Finder-taggar",
+  "@askCmdr.tool.tag.tried": {
+    "sourceHash": "ec93cb8"
+  },
+  "askCmdr.tool.toggleHidden.doing": "Ändrar om dolda filer visas",
+  "@askCmdr.tool.toggleHidden.doing": {
+    "sourceHash": "24cc396"
+  },
+  "askCmdr.tool.toggleHidden.done": "Ändrade om dolda filer visas",
+  "@askCmdr.tool.toggleHidden.done": {
+    "sourceHash": "cbb61cc"
+  },
+  "askCmdr.tool.toggleHidden.tried": "Försökte ändra om dolda filer visas",
+  "@askCmdr.tool.toggleHidden.tried": {
+    "sourceHash": "e5d138f"
+  },
+  "askCmdr.tool.setViewMode.doing": "Ändrar vyn i en panel",
+  "@askCmdr.tool.setViewMode.doing": {
+    "sourceHash": "3453107"
+  },
+  "askCmdr.tool.setViewMode.done": "Ändrade vyn i en panel",
+  "@askCmdr.tool.setViewMode.done": {
+    "sourceHash": "bd7a8d6"
+  },
+  "askCmdr.tool.setViewMode.tried": "Försökte ändra vyn i en panel",
+  "@askCmdr.tool.setViewMode.tried": {
+    "sourceHash": "f48bda1"
+  },
+  "askCmdr.tool.sort.doing": "Sorterar en panel",
+  "@askCmdr.tool.sort.doing": {
+    "sourceHash": "d5f69d2"
+  },
+  "askCmdr.tool.sort.done": "Sorterade en panel",
+  "@askCmdr.tool.sort.done": {
+    "sourceHash": "0127d82"
+  },
+  "askCmdr.tool.sort.tried": "Försökte sortera en panel",
+  "@askCmdr.tool.sort.tried": {
+    "sourceHash": "f8465cb"
+  },
+  "askCmdr.tool.tab.doing": "Ändrar flikarna i en panel",
+  "@askCmdr.tool.tab.doing": {
+    "sourceHash": "60de709"
+  },
+  "askCmdr.tool.tab.done": "Ändrade flikarna i en panel",
+  "@askCmdr.tool.tab.done": {
+    "sourceHash": "6d0e53d"
+  },
+  "askCmdr.tool.tab.tried": "Försökte ändra flikarna i en panel",
+  "@askCmdr.tool.tab.tried": {
+    "sourceHash": "0dc72d7"
+  },
+  "askCmdr.tool.dialog.doing": "Använder en dialog",
+  "@askCmdr.tool.dialog.doing": {
+    "sourceHash": "db95cc2"
+  },
+  "askCmdr.tool.dialog.done": "Använde en dialog",
+  "@askCmdr.tool.dialog.done": {
+    "sourceHash": "ae69f4d"
+  },
+  "askCmdr.tool.dialog.tried": "Försökte använda en dialog",
+  "@askCmdr.tool.dialog.tried": {
+    "sourceHash": "0e8b968"
+  },
+  "askCmdr.tool.openSearchDialog.doing": "Öppnar sökningen",
+  "@askCmdr.tool.openSearchDialog.doing": {
+    "sourceHash": "12dbca8"
+  },
+  "askCmdr.tool.openSearchDialog.done": "Öppnade sökningen",
+  "@askCmdr.tool.openSearchDialog.done": {
+    "sourceHash": "408d2d6"
+  },
+  "askCmdr.tool.openSearchDialog.tried": "Försökte öppna sökningen",
+  "@askCmdr.tool.openSearchDialog.tried": {
+    "sourceHash": "729d49f"
+  },
+  "askCmdr.tool.quit.doing": "{platform, select, windows {Stänger Cmdr} other {Avslutar Cmdr}}",
+  "@askCmdr.tool.quit.doing": {
+    "sourceHash": "b1e13d3"
+  },
+  "askCmdr.tool.quit.done": "{platform, select, windows {Bad om att Cmdr ska stängas} other {Bad om att Cmdr ska avslutas}}",
+  "@askCmdr.tool.quit.done": {
+    "sourceHash": "17a08e9"
+  },
+  "askCmdr.tool.quit.tried": "{platform, select, windows {Försökte stänga Cmdr} other {Försökte avsluta Cmdr}}",
+  "@askCmdr.tool.quit.tried": {
+    "sourceHash": "c05f3a9"
+  },
+  "askCmdr.tool.switchPane.doing": "Byter panel",
+  "@askCmdr.tool.switchPane.doing": {
+    "sourceHash": "ef8cd35"
+  },
+  "askCmdr.tool.switchPane.done": "Bytte panel",
+  "@askCmdr.tool.switchPane.done": {
+    "sourceHash": "c5d4f4e"
+  },
+  "askCmdr.tool.switchPane.tried": "Försökte byta panel",
+  "@askCmdr.tool.switchPane.tried": {
+    "sourceHash": "59e64b4"
+  },
+  "askCmdr.tool.swapPanes.doing": "Byter plats på panelerna",
+  "@askCmdr.tool.swapPanes.doing": {
+    "sourceHash": "dc3eb2d"
+  },
+  "askCmdr.tool.swapPanes.done": "Bytte plats på panelerna",
+  "@askCmdr.tool.swapPanes.done": {
+    "sourceHash": "75e181c"
+  },
+  "askCmdr.tool.swapPanes.tried": "Försökte byta plats på panelerna",
+  "@askCmdr.tool.swapPanes.tried": {
+    "sourceHash": "acf2e50"
+  },
+  "askCmdr.tool.aiSearch.doing": "Söker med AI",
+  "@askCmdr.tool.aiSearch.doing": {
+    "sourceHash": "8a62bc1"
+  },
+  "askCmdr.tool.aiSearch.done": "Sökte med AI",
+  "@askCmdr.tool.aiSearch.done": {
+    "sourceHash": "3140020"
+  },
+  "askCmdr.tool.setSetting.doing": "Ändrar en inställning",
+  "@askCmdr.tool.setSetting.doing": {
+    "sourceHash": "63af0fd"
+  },
+  "askCmdr.tool.setSetting.done": "Ändrade en inställning",
+  "@askCmdr.tool.setSetting.done": {
+    "sourceHash": "e584650"
+  },
+  "askCmdr.tool.setSetting.tried": "Försökte ändra en inställning",
+  "@askCmdr.tool.setSetting.tried": {
+    "sourceHash": "14df8c7"
+  },
+  "askCmdr.tool.toolDetails.doing": "Läser hur ett verktyg fungerar",
+  "@askCmdr.tool.toolDetails.doing": {
+    "sourceHash": "2674ec0"
+  },
+  "askCmdr.tool.toolDetails.done": "Läste hur ett verktyg fungerar",
+  "@askCmdr.tool.toolDetails.done": {
+    "sourceHash": "df55774"
+  },
+  "askCmdr.tool.readResource.doing": "Läser Cmdrs uppgifter",
+  "@askCmdr.tool.readResource.doing": {
+    "sourceHash": "fc4138a"
+  },
+  "askCmdr.tool.readResource.done": "Läste Cmdrs uppgifter",
+  "@askCmdr.tool.readResource.done": {
+    "sourceHash": "d3fa3e1"
+  },
+  "askCmdr.tool.readResource.state.doing": "Tittar på vad som är öppet i Cmdr",
+  "@askCmdr.tool.readResource.state.doing": {
+    "sourceHash": "2e59e7e"
+  },
+  "askCmdr.tool.readResource.state.done": "Tittade på vad som är öppet i Cmdr",
+  "@askCmdr.tool.readResource.state.done": {
+    "sourceHash": "df11436"
+  },
+  "askCmdr.tool.readResource.dialogs.doing": "Kontrollerar vilka dialoger Cmdr har",
+  "@askCmdr.tool.readResource.dialogs.doing": {
+    "sourceHash": "4a2eeb2"
+  },
+  "askCmdr.tool.readResource.dialogs.done": "Kontrollerade vilka dialoger Cmdr har",
+  "@askCmdr.tool.readResource.dialogs.done": {
+    "sourceHash": "fb0068a"
+  },
+  "askCmdr.tool.readResource.indexing.doing": "Kontrollerar enhetsindexeringen",
+  "@askCmdr.tool.readResource.indexing.doing": {
+    "sourceHash": "f60df29"
+  },
+  "askCmdr.tool.readResource.indexing.done": "Kontrollerade enhetsindexeringen",
+  "@askCmdr.tool.readResource.indexing.done": {
+    "sourceHash": "218ab6e"
+  },
+  "askCmdr.tool.readResource.importance.doing": "Kontrollerar vilka mappar som är viktiga",
+  "@askCmdr.tool.readResource.importance.doing": {
+    "sourceHash": "f82cdf6"
+  },
+  "askCmdr.tool.readResource.importance.done": "Kontrollerade vilka mappar som är viktiga",
+  "@askCmdr.tool.readResource.importance.done": {
+    "sourceHash": "88f26b9"
+  },
+  "askCmdr.tool.readResource.settings.doing": "Läser Cmdrs inställningar",
+  "@askCmdr.tool.readResource.settings.doing": {
+    "sourceHash": "612fd8e"
+  },
+  "askCmdr.tool.readResource.settings.done": "Läste Cmdrs inställningar",
+  "@askCmdr.tool.readResource.settings.done": {
+    "sourceHash": "064e6e7"
+  },
+  "askCmdr.tool.readResource.logs.doing": "Läser Cmdrs loggar",
+  "@askCmdr.tool.readResource.logs.doing": {
+    "sourceHash": "1ae660b"
+  },
+  "askCmdr.tool.readResource.logs.done": "Läste Cmdrs loggar",
+  "@askCmdr.tool.readResource.logs.done": {
+    "sourceHash": "feb72f1"
+  },
+  "askCmdr.tool.readResource.tried": "Försökte läsa Cmdrs uppgifter",
+  "@askCmdr.tool.readResource.tried": {
+    "sourceHash": "345e6ff"
+  },
+  "askCmdr.tool.indexing.doing": "Ändrar enhetsindexeringen",
+  "@askCmdr.tool.indexing.doing": {
+    "sourceHash": "0cb6fe3"
+  },
+  "askCmdr.tool.indexing.done": "Ändrade enhetsindexeringen",
+  "@askCmdr.tool.indexing.done": {
+    "sourceHash": "a7d4c42"
+  },
+  "askCmdr.tool.indexing.tried": "Försökte ändra enhetsindexeringen",
+  "@askCmdr.tool.indexing.tried": {
+    "sourceHash": "47c6703"
+  },
+  "askCmdr.tool.queue.doing": "Justerar pågående åtgärder",
+  "@askCmdr.tool.queue.doing": {
+    "sourceHash": "7f264bc"
+  },
+  "askCmdr.tool.queue.done": "Justerade pågående åtgärder",
+  "@askCmdr.tool.queue.done": {
+    "sourceHash": "9d514ca"
+  },
+  "askCmdr.tool.queue.tried": "Försökte justera pågående åtgärder",
+  "@askCmdr.tool.queue.tried": {
+    "sourceHash": "a3fd260"
+  },
+  "askCmdr.tool.queueMoveLocked.doing": "Låser upp låsta objekt för en flytt",
+  "@askCmdr.tool.queueMoveLocked.doing": {
+    "sourceHash": "d21d66f"
+  },
+  "askCmdr.tool.queueMoveLocked.done": "Låste upp låsta objekt för en flytt",
+  "@askCmdr.tool.queueMoveLocked.done": {
+    "sourceHash": "c526a08"
+  },
+  "askCmdr.tool.queueMoveLocked.tried": "Försökte låsa upp låsta objekt för en flytt",
+  "@askCmdr.tool.queueMoveLocked.tried": {
+    "sourceHash": "a4eafda"
+  },
+  "askCmdr.tool.dialogConfirm.doing": "Bekräftar en dialog",
+  "@askCmdr.tool.dialogConfirm.doing": {
+    "sourceHash": "8dd9fec"
+  },
+  "askCmdr.tool.dialogConfirm.done": "Bekräftade en dialog",
+  "@askCmdr.tool.dialogConfirm.done": {
+    "sourceHash": "e8b7aa1"
+  },
+  "askCmdr.tool.dialogConfirm.tried": "Försökte bekräfta en dialog",
+  "@askCmdr.tool.dialogConfirm.tried": {
+    "sourceHash": "04b9203"
+  },
+  "askCmdr.tool.resolveConflict.doing": "Svarar på en namnkonflikt",
+  "@askCmdr.tool.resolveConflict.doing": {
+    "sourceHash": "32d516f"
+  },
+  "askCmdr.tool.resolveConflict.done": "Svarade på en namnkonflikt",
+  "@askCmdr.tool.resolveConflict.done": {
+    "sourceHash": "a88de7b"
+  },
+  "askCmdr.tool.resolveConflict.tried": "Försökte svara på en namnkonflikt",
+  "@askCmdr.tool.resolveConflict.tried": {
+    "sourceHash": "4d098ef"
+  },
+  "askCmdr.tool.unlock.doing": "Skickar ett lösenord",
+  "@askCmdr.tool.unlock.doing": {
+    "sourceHash": "c7d516f"
+  },
+  "askCmdr.tool.unlock.done": "Skickade ett lösenord",
+  "@askCmdr.tool.unlock.done": {
+    "sourceHash": "0c13633"
+  },
+  "askCmdr.tool.unlock.tried": "Försökte skicka ett lösenord",
+  "@askCmdr.tool.unlock.tried": {
+    "sourceHash": "e82e99a"
+  },
+  "askCmdr.tool.favorites.doing": "Ändrar dina favoriter",
+  "@askCmdr.tool.favorites.doing": {
+    "sourceHash": "e7a267b"
+  },
+  "askCmdr.tool.favorites.done": "Ändrade dina favoriter",
+  "@askCmdr.tool.favorites.done": {
+    "sourceHash": "e5b7117"
+  },
+  "askCmdr.tool.favorites.tried": "Försökte ändra dina favoriter",
+  "@askCmdr.tool.favorites.tried": {
+    "sourceHash": "cd7fc23"
+  },
+  "askCmdr.tool.connectToServer.doing": "Lägger till en server",
+  "@askCmdr.tool.connectToServer.doing": {
+    "sourceHash": "108385d"
+  },
+  "askCmdr.tool.connectToServer.done": "Lade till en server",
+  "@askCmdr.tool.connectToServer.done": {
+    "sourceHash": "9e4c43b"
+  },
+  "askCmdr.tool.connectToServer.tried": "Försökte lägga till en server",
+  "@askCmdr.tool.connectToServer.tried": {
+    "sourceHash": "4d270a5"
+  },
+  "askCmdr.tool.removeManualServer.doing": "Tar bort en server",
+  "@askCmdr.tool.removeManualServer.doing": {
+    "sourceHash": "871c0c3"
+  },
+  "askCmdr.tool.removeManualServer.done": "Tog bort en server",
+  "@askCmdr.tool.removeManualServer.done": {
+    "sourceHash": "2b85c19"
+  },
+  "askCmdr.tool.removeManualServer.tried": "Försökte ta bort en server",
+  "@askCmdr.tool.removeManualServer.tried": {
+    "sourceHash": "d7749ce"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.doing": "Ber om en direktanslutning till en delad mapp",
+  "@askCmdr.tool.upgradeSmbToDirect.doing": {
+    "sourceHash": "a927be1"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.done": "Bad om en direktanslutning till en delad mapp",
+  "@askCmdr.tool.upgradeSmbToDirect.done": {
+    "sourceHash": "0b8f767"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.tried": "Försökte be om en direktanslutning till en delad mapp",
+  "@askCmdr.tool.upgradeSmbToDirect.tried": {
+    "sourceHash": "fdaca5e"
+  },
+  "askCmdr.tool.eject.doing": "Kopplar från en enhet",
+  "@askCmdr.tool.eject.doing": {
+    "sourceHash": "bb735ba"
+  },
+  "askCmdr.tool.eject.done": "Kopplade från en enhet",
+  "@askCmdr.tool.eject.done": {
+    "sourceHash": "44306fb"
+  },
+  "askCmdr.tool.eject.tried": "Försökte koppla från en enhet",
+  "@askCmdr.tool.eject.tried": {
+    "sourceHash": "4cbe93f"
+  },
+  "askCmdr.tool.await.doing": "Väntar på Cmdr",
+  "@askCmdr.tool.await.doing": {
+    "sourceHash": "3f28b35"
+  },
+  "askCmdr.tool.await.done": "Väntade på Cmdr",
+  "@askCmdr.tool.await.done": {
+    "sourceHash": "049e100"
+  },
+  "askCmdr.tool.goToLatestDownload.doing": "Går till din senaste hämtning",
+  "@askCmdr.tool.goToLatestDownload.doing": {
+    "sourceHash": "7a88382"
+  },
+  "askCmdr.tool.goToLatestDownload.done": "Gick till din senaste hämtning",
+  "@askCmdr.tool.goToLatestDownload.done": {
+    "sourceHash": "18c886c"
+  },
+  "askCmdr.tool.goToLatestDownload.tried": "Försökte gå till din senaste hämtning",
+  "@askCmdr.tool.goToLatestDownload.tried": {
+    "sourceHash": "6c30209"
+  },
+  "askCmdr.tool.operationsRollback.doing": "Öppnar Ångra-dialogen",
+  "@askCmdr.tool.operationsRollback.doing": {
+    "sourceHash": "c974842"
+  },
+  "askCmdr.tool.operationsRollback.done": "Öppnade Ångra-dialogen",
+  "@askCmdr.tool.operationsRollback.done": {
+    "sourceHash": "d70feb4"
+  },
+  "askCmdr.tool.operationsRollback.tried": "Försökte öppna Ångra-dialogen",
+  "@askCmdr.tool.operationsRollback.tried": {
+    "sourceHash": "419c9d2"
+  },
+  "askCmdr.tool.memoryDiagnostics.doing": "Kontrollerar Cmdrs minnesanvändning",
+  "@askCmdr.tool.memoryDiagnostics.doing": {
+    "sourceHash": "52f1541"
+  },
+  "askCmdr.tool.memoryDiagnostics.done": "Kontrollerade Cmdrs minnesanvändning",
+  "@askCmdr.tool.memoryDiagnostics.done": {
+    "sourceHash": "f0485d9"
+  },
+  "askCmdr.tool.cpuDiagnostics.doing": "Kontrollerar Cmdrs CPU-användning",
+  "@askCmdr.tool.cpuDiagnostics.doing": {
+    "sourceHash": "d1330e2"
+  },
+  "askCmdr.tool.cpuDiagnostics.done": "Kontrollerade Cmdrs CPU-användning",
+  "@askCmdr.tool.cpuDiagnostics.done": {
+    "sourceHash": "0393d6f"
+  },
+  "askCmdr.tool.navToPath.place.doing": "Går till <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.doing": {
+    "sourceHash": "0719a4d"
+  },
+  "askCmdr.tool.navToPath.place.done": "Gick till <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.done": {
+    "sourceHash": "29b2a5d"
+  },
+  "askCmdr.tool.navToPath.place.tried": "Försökte gå till <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.tried": {
+    "sourceHash": "9974955"
+  },
+  "askCmdr.tool.unlock.place.doing": "Skickar lösenordet för <place>{name}</place>",
+  "@askCmdr.tool.unlock.place.doing": {
+    "sourceHash": "1322d1d"
+  },
+  "askCmdr.tool.unlock.place.done": "Skickade lösenordet för <place>{name}</place>",
+  "@askCmdr.tool.unlock.place.done": {
+    "sourceHash": "8e0f9a5"
+  },
+  "askCmdr.tool.unlock.place.tried": "Försökte skicka lösenordet för <place>{name}</place>",
+  "@askCmdr.tool.unlock.place.tried": {
+    "sourceHash": "3c519dd"
+  },
+  "askCmdr.tool.mkdir.waiting": "Öppnade dialogen Ny mapp",
+  "@askCmdr.tool.mkdir.waiting": {
+    "sourceHash": "fa83e05"
+  },
+  "askCmdr.tool.mkfile.waiting": "Öppnade dialogen Ny fil",
+  "@askCmdr.tool.mkfile.waiting": {
+    "sourceHash": "651559c"
+  },
+  "askCmdr.tool.outcome.awaitingPerson": "väntar på dig",
+  "@askCmdr.tool.outcome.awaitingPerson": {
+    "sourceHash": "7d49e28"
+  },
+  "askCmdr.tool.outcome.declined": "du sa nej",
+  "@askCmdr.tool.outcome.declined": {
+    "sourceHash": "b8fd119"
+  },
+  "askCmdr.tool.outcome.protected": "hålls privat",
+  "@askCmdr.tool.outcome.protected": {
+    "sourceHash": "6a22c60"
   }
 }

@@ -1,8 +1,9 @@
 <!--
   Shared shell for the whole dashboard: a sticky top bar with the page nav (Acquisition, Product,
-  Licenses, Link codes) and the range/day picker. The picker drives the shared time selection via
-  `?range=` / `?day=` and stays on the current page when you switch, so Acquisition and Product share
-  selection state. It's hidden on the two ledger pages (Licenses, Link codes), where a time range is
+  Licenses, Link codes) and the range picker (7d / 30d / 90d) beside the dates in view. The picker drives the
+  shared time selection via `?range=` and stays on the current page when you switch, so Acquisition and Product
+  share selection state. On Acquisition, ‹ and › step the window by its length (`?end=`, the window math in
+  `#lib/time-range.ts`); everywhere else the window ends today. It's hidden on the two ledger pages (Licenses, Link codes), where a time range is
   irrelevant. The selection comes from the layout load; `updatedAt` comes from whichever data page is
   active.
 -->
@@ -12,6 +13,14 @@
     import { page } from '$app/state'
     import { resolve } from '$app/paths'
     import { formatTime } from '#lib/format.js'
+    import {
+        formatWindow,
+        selectionQuery,
+        stepEnd,
+        timeRanges,
+        viewWindow,
+        type TimeRange,
+    } from '#lib/time-range.js'
 
     const { children, data }: LayoutProps = $props()
 
@@ -22,8 +31,6 @@
         { href: resolve('/links'), label: 'Link codes' },
     ]
 
-    /** The relative ranges shown as picker buttons, in display order. `day` is set via the date input. */
-    const rangeButtons = ['today', '24h', '7d', '30d'] as const
 
     /** The current pathname, used to keep the nav active state and to keep range switches on the same page. */
     const pathname = $derived(page.url.pathname)
@@ -37,35 +44,40 @@
     /** The freshness stamp, set by the active data page's load (absent on Link codes). */
     const updatedAt = $derived(page.data.updatedAt as string | undefined)
 
-    /** True when a single specific UTC day is selected (vs a relative range). */
-    const isDaySelected = $derived(data.selection.range === 'day')
-    /** The selected specific day, or '' for the date input when a relative range is active. */
-    const selectedDay = $derived(data.selection.day ?? '')
+    /** Pages whose sections step back through earlier windows (`?end=`); elsewhere every window ends today. */
+    const pathsWithSteps = ['/']
+    const canStep = $derived(pathsWithSteps.includes(pathname))
 
-    /** Today's UTC day as YYYY-MM-DD, the max selectable day (no future days). */
-    const todayIso = new Date().toISOString().slice(0, 10)
+    /** Today's UTC day. A load re-renders the layout, so a page open across midnight catches up on the next step. */
+    const today = new Date().toISOString().slice(0, 10)
 
-    /** Navigate to a relative range on the current page, clearing any specific-day selection. */
-    function selectRange(range: string) {
-        if (!(data.selection.range === range && !data.selection.day)) {
-            window.location.href = `${pathname}?range=${range}`
-        }
-    }
+    /** The past window's last day in view, or null for the window ending today. */
+    const end = $derived(canStep ? data.selection.end : null)
+    const shown = $derived(viewWindow(data.selection.range, end, today))
+    const backEnd = $derived(stepEnd(data.selection.range, end, today, 'back'))
+    const forwardEnd = $derived(stepEnd(data.selection.range, end, today, 'forward'))
 
-    /** Navigate to a single specific UTC day on the current page (or back to the default range when cleared). */
-    function selectDay(day: string) {
-        window.location.href = day ? `${pathname}?day=${day}` : `${pathname}?range=7d`
+    /** Navigate to a range and window on the current page, keeping the Acquisition page's `?country=` filter. */
+    function go(range: TimeRange, nextEnd: string | null) {
+        if (range === data.selection.range && nextEnd === end) return
+        // Read the live URL: the country chips update it shallowly, which `page.url` doesn't follow.
+        const country = new URL(window.location.href).searchParams.get('country')
+        // Switching range keeps a past window's last day; `normalizeEnd` on the server pulls it up if a
+        // longer range would start before the history.
+        window.location.href = `${pathname}${selectionQuery({ range, end: canStep ? nextEnd : null }, country)}`
     }
 </script>
 
-<div class="mx-auto max-w-[1800px] px-6 pt-14 pb-8">
-    <!-- Header (sticky): brand, page nav, and the range/day picker -->
-    <header
-        class="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-4 border-b border-border bg-surface/90 px-6 py-2 backdrop-blur-sm"
-    >
-        <div class="flex items-center gap-6">
+<!-- Header (sticky, outside the width-capped container so it spans the viewport): brand, page nav, and the
+     range/day picker. It wraps on narrow screens, and sticky (rather than fixed) lets the content flow below
+     whatever height that gives, so nothing gets cut off or covered. Wrapped on a phone it's ~190px tall, so it
+     only pins from `sm` up and scrolls away on a phone. -->
+<header
+    class="relative top-0 z-40 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-surface/90 px-6 py-2 backdrop-blur-sm sm:sticky"
+>
+        <div class="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1">
             <h1 class="text-lg font-bold text-text-primary">Cmdr analytics</h1>
-            <nav class="flex items-center gap-1">
+            <nav class="flex flex-wrap items-center gap-1">
                 {#each navItems as item (item.href)}
                     {@const active = pathname === item.href}
                     <!-- eslint-disable svelte/no-navigation-without-resolve -- every `navItems` href is built with resolve() above; the rule can't follow it through the array -->
@@ -83,13 +95,45 @@
         </div>
 
         {#if showPicker}
-            <div class="flex items-center gap-3">
-                <div class="flex rounded-lg border border-border bg-surface p-0.5">
-                    {#each rangeButtons as r (r)}
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div class="flex items-center gap-1">
+                    {#if canStep}
                         <button
-                            onclick={() => { selectRange(r); }}
+                            onclick={() => { if (backEnd !== undefined) go(data.selection.range, backEnd); }}
+                            disabled={backEnd === undefined}
+                            aria-label="Previous {data.selection.range}"
+                            title="Previous {data.selection.range}"
+                            class="rounded-md px-2.5 py-0.5 text-lg leading-none font-medium text-text-secondary transition-colors
+                                hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40
+                                disabled:hover:text-text-secondary"
+                        >
+                            ‹
+                        </button>
+                    {/if}
+                    <span class="text-sm whitespace-nowrap text-text-secondary tabular-nums" aria-live="polite">
+                        {formatWindow(shown)}
+                    </span>
+                    {#if canStep}
+                        <button
+                            onclick={() => { if (forwardEnd !== undefined) go(data.selection.range, forwardEnd); }}
+                            disabled={forwardEnd === undefined}
+                            aria-label="Next {data.selection.range}"
+                            title="Next {data.selection.range}"
+                            class="rounded-md px-2.5 py-0.5 text-lg leading-none font-medium text-text-secondary transition-colors
+                                hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40
+                                disabled:hover:text-text-secondary"
+                        >
+                            ›
+                        </button>
+                    {/if}
+                </div>
+                <div class="flex rounded-lg border border-border bg-surface p-0.5">
+                    {#each timeRanges as r (r)}
+                        <button
+                            onclick={() => { go(r, end); }}
+                            aria-pressed={data.selection.range === r}
                             class="rounded-md px-3 py-1 text-sm font-medium transition-colors
-                                {!isDaySelected && data.selection.range === r
+                                {data.selection.range === r
                                 ? 'bg-accent text-accent-contrast'
                                 : 'text-text-secondary hover:text-text-primary'}"
                         >
@@ -97,23 +141,13 @@
                         </button>
                     {/each}
                 </div>
-                <input
-                    type="date"
-                    max={todayIso}
-                    value={selectedDay}
-                    onchange={(e) => { selectDay((e.currentTarget).value); }}
-                    aria-label="View a specific UTC day"
-                    class="rounded-lg border px-2 py-1 text-sm transition-colors
-                        {isDaySelected
-                        ? 'border-accent bg-accent/10 text-text-primary'
-                        : 'border-border bg-surface text-text-secondary hover:text-text-primary'}"
-                />
                 {#if updatedAt}
                     <span class="text-xs text-text-tertiary"> Updated {formatTime(updatedAt)} </span>
                 {/if}
             </div>
         {/if}
-    </header>
+</header>
 
+<div class="mx-auto max-w-[1800px] px-6 pt-4 pb-8">
     {@render children()}
 </div>

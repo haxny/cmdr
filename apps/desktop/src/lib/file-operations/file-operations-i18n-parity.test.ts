@@ -16,9 +16,13 @@
  * markup-resolved keys those tests don't reach.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { beforeEach, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { t, tString } from '#lib/intl/messages.svelte.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// These goldens pin the English a Mac shows, so they read the macOS branch of platform-variant copy.
+beforeEach(() => withPlatform('macos'))
 
 beforeAll(() => {
   _setLocaleForTests('en-US')
@@ -124,7 +128,7 @@ describe('transfer dialog chrome (en)', () => {
 
   it('resolves the SMB note and checking-conflicts status', () => {
     expect(tString('fileOperations.transferDialog.smbNativeNote')).toBe(
-      'This share uses the system connection. Cancellation may be delayed. Use “Connect directly” in the volume picker for faster transfers and reliable cancel.',
+      'This share uses the system connection. Cancellation may be delayed. Use “Connect directly for faster access” in the volume switcher for faster transfers and reliable cancel.',
     )
     expect(tString('fileOperations.transferDialog.checkingConflicts')).toBe('Checking for conflicts…')
   })

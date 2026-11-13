@@ -156,17 +156,6 @@ pub(super) const OPENAI: SmokeProvider = SmokeProvider {
 /// The older `gpt-5-mini` still resolves, but its only snapshot retires 2026-12-11.)
 pub(super) const OPENAI_RESPONSES_MODEL: &str = "gpt-5.4-mini";
 
-/// OpenAI model that stays on `/v1/chat/completions` yet rejects a custom `temperature` —
-/// the case `is_openai_chat_reasoning_model` exists to catch. Needs an `o1`/`o3`/`o4`/
-/// `chatgpt-` prefix; a `gpt-5*` id would route to Responses and test the wrong branch.
-///
-/// (verified on 2026-09-04: present in `GET /v1/models`. **Retires 2026-10-23** together with
-/// `o4-mini`, per developers.openai.com/api/docs/deprecations — OpenAI's named replacement is
-/// `gpt-5.6-terra`, a Responses model. When this lane goes red on that date there is no
-/// o-series successor left: repoint it at a live `chatgpt-*` id, or retire the test and the
-/// `o1`/`o3`/`o4` arms of `is_openai_chat_reasoning_model` with it.)
-pub(super) const OPENAI_CHAT_REASONING_MODEL: &str = "o3-mini";
-
 /// Reads the provider's key from the environment.
 ///
 /// The check lane only starts the test process once it has resolved a key, so a missing one

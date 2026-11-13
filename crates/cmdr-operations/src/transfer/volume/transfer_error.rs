@@ -278,7 +278,7 @@ impl PathedVolumeError {
             path: path.to_path_buf(),
             role: PathRole::Destination,
             error: VolumeError::IoError {
-                message: format!("{refusal:?}").into(),
+                message: ErrorDetail::of(refusal.clone()),
                 raw_os_error: None,
             },
             aftermath: None,
@@ -417,14 +417,18 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // words its own refusals has none and keeps the generic sentence. `message`
         // is for the details block, which already shows the path: the OS's
         // sentence when there's an errno, else whatever the backend carried if
-        // it isn't that same path (MTP carries its own words). No folder: ❌
-        // naming one we didn't prove with `access(W_OK)` is what the local path
-        // exists to avoid.
+        // it isn't that same path (MTP carries its own words). That one is
+        // usually the staged temp beside the file, so it rides marked as a path,
+        // ❌ never as text: a name holding ", " shipped through the report's
+        // fallback (cmdr-reports#103). Failing closed costs MTP's words a token
+        // in a report; the details block still shows them. No folder: ❌ naming
+        // one we didn't prove with `access(W_OK)` is what the local path exists
+        // to avoid.
         VolumeError::PermissionDenied { path, raw_os_error } => {
-            let message = match raw_os_error {
-                Some(errno) => std::io::Error::from_raw_os_error(errno).to_string(),
-                None if path != context_path => path,
-                None => "Permission denied".to_string(),
+            let message: ErrorDetail = match raw_os_error {
+                Some(errno) => std::io::Error::from_raw_os_error(errno).to_string().into(),
+                None if path != context_path => ErrorDetail::path(path),
+                None => "Permission denied".into(),
             };
             let side = Some(match role {
                 PathRole::Source => PermissionSide::Source,
@@ -520,11 +524,28 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             path: context_path.to_string(),
             message,
         },
-        // Extracting from a password-protected archive: a typed signal the FE
-        // prompts on (then retries via `unlock_container`), never a generic
-        // read error.
-        VolumeError::NeedsPassword { wrong_attempt } => WriteOperationError::ArchiveNeedsPassword {
+        // A share that can't encrypt while "Always require SMB encryption" is on: the stopped state
+        // names the setting, and nothing retries it (#966).
+        VolumeError::EncryptionRequired(_) => WriteOperationError::SmbEncryptionRequired {
             path: context_path.to_string(),
+        },
+        // A session the transfer built (its own, or a reconnect) that the server didn't confirm or
+        // couldn't encrypt: each its own stopped state, with no Retry (#1000).
+        VolumeError::NegotiationInvalid(message) => WriteOperationError::SmbNegotiationInvalid {
+            path: context_path.to_string(),
+            message,
+        },
+        VolumeError::EncryptionUnavailable(_) => WriteOperationError::SmbEncryptionUnavailable {
+            path: context_path.to_string(),
+        },
+        // Reading from a locked archive or repo: a typed signal the FE prompts on
+        // (then retries via `unlock_container`), never a generic read error.
+        VolumeError::NeedsPassword {
+            container,
+            wrong_attempt,
+        } => WriteOperationError::ArchiveNeedsPassword {
+            path: context_path.to_string(),
+            container,
             wrong_attempt,
         },
         VolumeError::FriendlyGit(git_err) => WriteOperationError::IoError {
@@ -562,6 +583,10 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             message,
         },
         VolumeError::DeletePending(_) => WriteOperationError::DeletePending {
+            path: context_path.to_string(),
+        },
+        // Open somewhere else: the person closes it there, then retries.
+        VolumeError::FileInUse(_) => WriteOperationError::FileInUse {
             path: context_path.to_string(),
         },
         // Only a source can be archived: nothing writes into cold storage. Typed

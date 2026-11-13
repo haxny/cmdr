@@ -31,7 +31,7 @@
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
-    import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+    import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
     import type { CommandId } from '#lib/commands/index.js'
     import { rollbackOperation } from '#lib/tauri-commands/index.js'
     import { asRollbackRefusal } from '#lib/operation-log/rollback-refusal.js'
@@ -82,7 +82,7 @@
      */
     const MIN_WIDTH_PX = 880
 
-    // Alpha badge policy: the status comes from the repo-root feature-status.json.
+    // Badge policy: the status comes from the repo-root feature-status.json.
     const badge = getBadgeStatus('multi-rename')
 
     // One sheet renames one session; a new session remounts it.
@@ -141,8 +141,8 @@
     /** Why Undo rename didn't go, worded by the operation log's refusal notices. */
     let undoNotice = $state<MessageKey | null>(null)
 
-    const undoShortcut = $derived(getFirstShortcutReactive('multiRename.undoRename'))
-    const resultsShortcut = $derived(getFirstShortcutReactive('multiRename.results'))
+    const undoShortcut = $derived(shortcutAsText('multiRename.undoRename', 'tooltip'))
+    const resultsShortcut = $derived(shortcutAsText('multiRename.results', 'tooltip'))
 
     /**
      * Rename goes with ready rows, or queues while a mask's media fields are still being read. A
@@ -168,6 +168,8 @@
     )
     /** Results writes what the preview shows, so it waits for the same settled preview Start does. */
     const canResults = $derived(tool.error === null && !tool.pending && !tool.applying)
+    /** Whether this app can open Results at all (the browser demo can't): a permanent block, apart from `canResults`. */
+    const resultsAvailable = $derived(session.resultsAvailable)
     const shownError = $derived(tool.error ?? tool.applyError ?? results.error)
     /** The error line's words: the preview's, Start's, or Results' error, else why Undo rename didn't go. */
     const shownMessage = $derived(
@@ -237,7 +239,7 @@
     }
 
     function openResults(): void {
-        if (canResults) void results.start()
+        if (resultsAvailable && canResults) void results.start()
     }
 
     /** Hands the last run's reversal to the queue, as the operation log's Roll back does. */
@@ -247,7 +249,7 @@
         undoing = true
         undoNotice = null
         try {
-            await rollbackOperation(run.operationId)
+            await rollbackOperation(run.operationId, 'user')
             setLastMultiRenameRun(null)
             onUndoStarted(run)
         } catch (e) {
@@ -270,7 +272,7 @@
             else presetsControl?.openSave()
             return true
         }
-        // The option keys: ⌘⌥ plus a letter flips a checkbox or opens Letter case.
+        // The option keys (a letter with ⌘⌥, Alt off macOS) flip a checkbox or open Letter case.
         const optionKey = optionKeyOf(e)
         if (optionKey !== null) {
             claimKey(e)
@@ -521,10 +523,14 @@
                     {tString('multiRename.undo')}
                 </Button>
             {/if}
+            <!-- Without Results, stays focusable (`ariaDisabled`) so its tooltip can say why. -->
             <Button
-                disabled={!canResults}
+                disabled={resultsAvailable && !canResults}
+                ariaDisabled={!resultsAvailable}
                 onclick={openResults}
-                tooltipContent={{ text: tString('multiRename.resultsTooltip'), shortcut: resultsShortcut }}
+                tooltipContent={resultsAvailable
+                    ? { text: tString('multiRename.resultsTooltip'), shortcut: resultsShortcut }
+                    : { text: tString('multiRename.resultsUnavailable') }}
                 keyHint={{ commandId: 'multiRename.results' }}
             >
                 {tString('multiRename.results')}

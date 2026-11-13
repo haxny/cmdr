@@ -54,8 +54,9 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
 - **`transfer_probe_vocabulary.rs` is the probe's value half**, a `#[path]` child re-exported by `transfer_probe.rs`, so
   every caller still writes `transfer_probe::<item>`. It holds what a row and a driver can SAY (`TaskPhase`,
   `DriverPhase`, `TaskRole`, `TaskRow`) with each one's `label` and its round trip out of the `AtomicU8` it is stored
-  in; the live table, the registry, and the watchdog stay in `transfer_probe.rs`. The seam is that nothing in the
-  vocabulary takes a lock, holds an `Arc`, or reads the registry. ❌ Don't put a probe field or a counter here.
+  in; the live table stays in `transfer_probe.rs`, the registry and the watchdog in their own children (below). The seam
+  is that nothing in the vocabulary takes a lock, holds an `Arc`, or reads the registry. ❌ Don't put a probe field or a
+  counter here.
 - **`volume_outage.rs` is the wait for a volume that went away** (§ "Waiting out a volume that went away"), with
   `volume_outage_tests.rs` beside it and `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose
   session a test drops and restores, like the SMB share in `#398` (its arming API there, the `impl Volume` that fires it
@@ -70,9 +71,20 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   `InboundWindow` (the receive rate across the last few ticks, pure and tested on its own).
   `transfer_probe_opening_tests.rs` pins what a transfer says before its first byte and while a response is still
   arriving.
+- **`transfer_probe_watchdog.rs` is the stall watchdog**, a `#[path]` child of `transfer_probe.rs` that reaches the live
+  table's private fields: the cadence and patience constants (`STALL_TICK`, `STALL_AFTER`, `STALL_ABORT_AFTER`,
+  `HEARTBEAT_AFTER_SECS`, the test-only `StallAbortGuard`), `WatchdogState`, `spawn_watchdog`, and the
+  `impl OperationProbe` block that ticks, heartbeats, dumps, and (gated) aborts. The recorder half (atomics a phase
+  transition writes, `activity`, `render_dump`) stays in the parent: the seam is "who writes the table" against "the one
+  reader that acts on it".
+- **`transfer_probe_unseen.rs` is time the watchdog couldn't see**, the watchdog's own `#[path]` child:
+  `LATE_TICK_AFTER` and `gap` (when a tick counts as late), and `CpuWitness`, the per-thread CPU census a late tick logs
+  so a bundle can tell workers parked in blocking calls from a spinning task or an outbid runtime (§ "The watchdog
+  ACTS", the late-tick guard).
 - **`transfer_probe_registry.rs` is the engine's table of live transfers**, a third `#[path]` child: `Probes` (one per
   engine, in its `EngineStores`, reached through the op's scope), `register_operation`, and the guard that leaves the
-  table. The watchdog holds the table weakly and ends at the first tick after the guard removes its probe.
+  table. `register_operation` hands the watchdog a lookup closure over a weak handle to the table, so the watchdog ends
+  at the first tick after the guard removes its probe and never names `Probes` (registry → watchdog stays one-way).
 - **`metadata_matrix_tests.rs` pins what a LOCAL copy or move keeps of each metadata class** (birth, flags, ACL, xattrs,
   mode, symlink dates, folders), one cell per path and class, over `cmdr_fs::testing::metadata_fixture`. A cell still
   pinning a bug or a loss carries a `// FLIPS` comment saying what would turn it; it reaches the move engines through
@@ -669,11 +681,11 @@ conflict policy, and neither prompts. Why the suffix is ` (N)` rather than Finde
 selection") and a 10 GB video duplicates instantly, at no extra space. Worth not losing: anything that routes a
 duplicate through a rewrite rather than the ordinary copy path pays full bytes for what the filesystem gives away.
 
-**Why identity rather than paths.** `validation.rs::is_same_file` compares `dev+ino`, which settles a symlinked parent,
-a case-differing path on APFS, and NFC/NFD normalization in one comparison. It uses `fs::metadata`, which FOLLOWS
-symlinks — that is what makes the symlinked-parent case work, so ❌ don't "fix" it to `symlink_metadata`. (`rename/`
-answers a narrower question with `symlink_metadata` because it must treat a symlink as its own entry; the two are
-deliberately different.)
+**Why identity rather than paths.** `validation.rs::may_be_same_file` compares file ids (`dev+ino` on Unix), which
+settles a symlinked parent, a case-differing path on APFS, and NFC/NFD normalization in one comparison. It uses
+`fs::metadata`, which FOLLOWS symlinks — that is what makes the symlinked-parent case work, so ❌ don't "fix" it to
+`symlink_metadata`. (`rename/` answers a narrower question with `symlink_metadata` because it must treat a symlink as
+its own entry; the two are deliberately different.)
 
 **The guard and the identity rule are one change, and a self-collision never reaches the conflict machinery.** An
 operation-level lexical verdict (`source.parent() == destination`) answers the wrong question at the wrong altitude: it
@@ -737,7 +749,7 @@ the overwrite/skip/rename radios, and hands the backend a pre-known-conflict lis
 handed `SourceItemInfo` (a name and a size, no source path) and so cannot answer at all; widening that DTO would mean
 touching three backends and every test double for a question one place can answer. That one place has to fork the way
 `copy_between_volumes` forks, because the two engines answer identity differently: both-local goes to the local engine
-and `is_same_file`'s `dev+ino`, everything else to the cross-volume engine and `is_the_same_item`'s one volume, same
+and `may_be_same_file`'s file ids, everything else to the cross-volume engine and `is_the_same_item`'s one volume, same
 parent, folded leaf. The filter is inert when the caller sends no `source_paths`, which is the pre-`sourceVolumeId`
 name-only shape.
 
@@ -949,12 +961,12 @@ created `0600` and only takes the source's mode after its bytes are in, so a pri
 mid-copy. The chunked arm reads everything off ONE `fstat` of the open source plus one `flistxattr`. Its data flush goes
 BEFORE the dates: on a macOS SMB mount, writes still buffered when the dates go on reach the server at the handle's real
 close, which is the landing rename, and the server stamps that close's time as the mtime (verified against the Docker
-Samba share with `mount_smbfs`, macOS 27.0, 2026-10-11). `F_FULLFSYNC` answers `ENOTSUP` there, so the flush falls back
-to `fsync(2)`. Through that mount, birth, mtime, Hidden, Locked, tags, comments, quarantine, and `user.*` xattrs all
-land (the xattrs as `._` sidecars, since the fixture has no `vfs_fruit`); a resource fork doesn't, and the mode is the
-mount's (`noowners`). Linux's `copy_file_range` arm carries `user.*` xattrs, mode, and dates the same way (no birth:
-Linux can't set one). A copied symlink takes its source link's own birth, mtime, and xattrs (`FSOPT_NOFOLLOW`), macOS
-only.
+Samba share with `mount_smbfs`, macOS 27.0, 2026-10-11). The flush is a plain `fsync(2)` (§ Durability), which is what
+the `F_FULLFSYNC` it replaced fell back to there, since that mount answers `ENOTSUP` for the barrier. Through that
+mount, birth, mtime, Hidden, Locked, tags, comments, quarantine, and `user.*` xattrs all land (the xattrs as `._`
+sidecars, since the fixture has no `vfs_fruit`); a resource fork doesn't, and the mode is the mount's (`noowners`).
+Linux's `copy_file_range` arm carries `user.*` xattrs, mode, and dates the same way (no birth: Linux can't set one). A
+copied symlink takes its source link's own birth, mtime, and xattrs (`FSOPT_NOFOLLOW`), macOS only.
 
 **Rename-blocking metadata goes on AFTER the landing.** `uchg`/`uappnd` on the temp (`EPERM`) or a `deny delete` ACL on
 it (`EACCES`) makes the landing rename refuse. The chunked and Linux arms read their source's ACL (and the chunked arm
@@ -1022,6 +1034,37 @@ Three of the local engine's four emit points are non-obvious:
   partly skipped leaves the source directory on disk, so the flag is read rather than derived from the operation type.
   Pinned by `move_op_tests.rs`'s `a_same_fs_merge_that_skipped_a_child_reports_the_source_still_there`.
 
+## Mac-only files a transfer leaves out
+
+A copy, move, or compress can leave Finder's `.DS_Store` and the AppleDouble `._*` files out of its destination (#314,
+the person's choice per operation: `cmdr_fs::mac_only_files::MacOnlyFiles` on `WriteOperationConfig` /
+`VolumeCopyConfig`, carried on the op as `WriteOperationState::mac_only`). The match is on the NAME of a FILE, typed
+once in `cmdr-fs`; a folder of such a name always goes.
+
+- **It's a LISTING filter, applied to every listed child and ❌ never to a selected source.** A `.DS_Store` the person
+  picked goes, the same stance the AppleDouble sidecar rule takes (`cmdr_fs::apple_double`), and no per-source verdict
+  ever goes missing for a source that silently vanished. The walks: the local scan (`scan_walker.rs`
+  `WalkContext::mac_only`), every backend's copy scan (`ScanBoundary::leaves_out`, `cmdr_fs` `Volume` docs), the oracle
+  walk (`scan_oracle.rs`), the cross-volume merge level (`volume/merge.rs`), and the compress plan
+  (`archive_edit/fresh_plan.rs`). A left-out file is never counted, so it's not a skip either: the totals and the bars
+  simply don't include it.
+- **A preview walks with the same choice, and a cached preview is a hit only for an op leaving out the same thing**
+  (`ScanPreviews::take_cached_transfer_scan`). The dialog restarts its preview when the toggle flips; a flip that races
+  the confirm costs a rescan, ❌ never totals that name files the op won't write.
+- **A move takes them with the folders that moved, so it never leaves a husk.** The sweep deletes a LEDGER, and a
+  left-out file isn't in it, so a folder holding only such files would otherwise stay. Both sweeps finish such a folder:
+  locally `move_op/source_sweep.rs::remove_husk` on the `ENOTEMPTY`, across volumes `volume/source_sweep.rs`'s `husk`
+  list, deleted only once everything else in the folder went. A folder that stays for a real reason (a Skip, a newcomer)
+  keeps its metadata, and none of it counts as "appeared". Pinned by `move_op/move_mac_only_tests.rs` and
+  `volume/move_mac_only_tests.rs`.
+- **A compress also drops every `__MACOSX` sidecar** it would write from a local source's xattrs (`FreshPlan.sidecars`,
+  `FreshZipSource::LocalWithoutSidecar`): on another system those are the same `._` clutter.
+- **A same-volume move that RENAMES carries a folder whole, metadata included**, local `rename(2)` and a backend's
+  rename-merge alike: nothing is written, and the files keep describing the folder they sit in. A move that copies
+  (cross-filesystem, cross-volume) filters like a copy.
+- **Not yet: copying INTO an existing zip** (`archive_edit/copy_into.rs`, the mutator's own walk) carries what it lists
+  whatever the choice. Its op state never hears it (`archive_edit/driver.rs` builds it from the routed config).
+
 ## Processing order
 
 **Every driver STARTS files in tree order**, the order the transfer's progress tree lists its rows in
@@ -1047,42 +1090,199 @@ folders finished near the end.
 ## Durability (flush before reporting complete)
 
 Copy and move don't report `write-complete` until the freshly written destinations are durable on disk — "complete"
-means "you can eject now," not "buffered in the page cache." Two layers:
+means "you can eject now," not "buffered in the page cache" or in the drive's own cache.
 
-1. **Per-file, as it completes.** `chunked_copy.rs` calls `dst_file.sync_data()` (fdatasync) on each file before
-   returning. On a long transfer, a crash mid-batch leaves every already-completed file safe.
+**The rule: sync each item by the pass, barrier each device.** macOS splits durability in two. `fsync(2)` hands a file's
+bytes to the drive, which may still hold them in its write cache; `F_FULLFSYNC` (std's `sync_data` and `sync_all` there)
+asks the drive to empty that cache, and one barrier covers everything handed over before it. Both run through a
+`cmdr_fs::durable::DeviceBarriers` tracker, whose PASS runs every `BARRIER_INTERVAL` (2 s) while the operation writes
+and once at the end, before it reports complete or deletes a source: it syncs every file written since the last pass
+(`DeviceBarriers::note_written`), `fsync`s each noted directory (`sync_dir_to_drive`), then barriers each device. The
+tracker keeps one open handle per device written since the last barrier, so an operation that writes to two drives
+barriers each, and remembers the waiting files by NAME (❌ never an open handle each: two seconds of tiny files is
+thousands). On Linux `fdatasync` and `fsync` already flush the drive's cache, so the barrier there is nothing and each
+file keeps its own sync: putting a sync off buys nothing when each one IS a cache flush, and batching there would need
+`syncfs`, a whole-filesystem sync with other error semantics (not done). Windows' `FlushFileBuffers` is the same. A
+barrier answered with the unsupported class (an SMB mount's `ENOTSUP`) counts as done: each item already had its
+`fsync`, which on a network mount is the server's flush.
+
+Who waits for the pass and who syncs each file:
+
+- **The local engine's new files on a local volume (macOS) wait for the pass**, so a file between passes costs no sync
+  at all. `note_written` decides per device (`MNT_LOCAL`, `cmdr_fs::durable` `platform::defers_data_sync`). The pass
+  finds a file by name, so the landing reports its rename (`note_renamed`, in `overwrite::stage_and_land_file`) and a
+  discarded temp is forgotten (`forget`). A name the pass can't find (someone renamed or deleted it without saying)
+  falls back to a whole-volume sync (`fsync_volume_np`), so a missed rename costs time, never durability. ❗ That
+  fallback is never the ANSWER: xnu discards the volume sync's write errors (`handle_sync_volume` in
+  `bsd/vfs/vfs_syscalls.c`, `main` as of 2026-11-12, read at the source), so only a per-file `fsync` can report one,
+  which is also why the pass syncs by path rather than per volume.
+- **A landing that REPLACES an existing file syncs first** (`DeviceBarriers::hand_over`, before the original steps
+  aside), every strategy's temp, a clone's too: renaming unsynced bytes over the user's file means an OS crash can leave
+  neither version. A cross-FS move hands over everything still waiting before Phase 3 (`hand_over_written`), whose
+  renames move whole staged subtrees and whose merge Overwrites land staged files over the user's.
+- **A network mount syncs each file** (`smbfs`, `nfs`, `webdav`; no `MNT_LOCAL`). There the `fsync` IS the server's
+  flush (no barrier tier follows it), so deferring buys nothing, and re-opening each file by path at the pass would cost
+  more round trips than the inline flush. The sync before the dates is also what makes the mtime stick: see the finding
+  below.
+- **The volume engine syncs each file** (`LocalPosixVolume::write_from_stream`, `hand_over_file`). Its copies run
+  concurrently and overlap their syncs; a pass that took them over measured SLOWER (numbers below), so it barriers per
+  interval and per batch as before and nothing else changed.
+
+**Late errors.** A write problem only the sync reveals now surfaces at the pass, after the file counted and landed. A
+failed sync is never retried (a second `fsync` after a failed one proves nothing); the tracker keeps the first one, and
+the next `flush` answers it even if an interval pass met it. So a cross-FS move answers `MoveNotConfirmed` and keeps
+every source, a volume move keeps the batch's sources (`held_sweeps.rs`), a copy completes with
+`durability_unconfirmed`, and the log names the file. The volume engine's inline sync failures go the same way
+(`DeviceBarriers::note_unconfirmed`); they used to be logged and nothing else, so on Linux or a network mount, where no
+barrier follows, a move deleted sources over a refused sync. ❗ `LocalPosixVolume`'s tracker is shared by every
+operation writing to that volume, so a failure answers whichever flush comes next: two overlapping writes to one volume
+could each see the other's (accepted; it takes a refused `fsync` during the overlap).
+
+**Finding: dates on an SMB mount without a per-file flush** (verified against the Docker Samba guest share, Samba
+4.23.8, macOS 27.0.1, a 256 KiB file staged to a temp and renamed, read back after a remount, 2026-11-12): `futimes` on
+the open handle with no flush before it LOSES the date (the server stamps the close); `utimes` by path after the close,
+on the temp or on the landed name, KEEPS it; so does `F_FLUSH_DATA` before `futimes`, which isn't a guarantee for a file
+bigger than the probe. So the dates alone could do without the flush. The per-file flush stays anyway, for durability
+(above).
+
+**Why** (#1145): one `F_FULLFSYNC` per file was the whole cost of a many-small-file copy. A user's 16,708-file copy to a
+spinning disk ran at a flat 16 files/s (about 62 ms a file) while Finder took 34 s. Measured with 3,000 × 4 KiB files
+from the internal SSD onto a synthetic disk image that SSD backs (debug build, `real_image_small_files_tests.rs`, macOS
+27.0, 2026-11-12): local engine onto APFS 35.8 s → 0.80 s and onto HFS+ 18.5 s → 0.77 s, volume engine
+(`write_from_stream`) onto APFS 30.6 s → 0.45 s, each with one barrier. A disk image's barrier flushes its backing file
+(about 12 ms a file before); on a bare internal SSD it's ~4.3 ms per file against ~0.03 ms for `fsync(2)` (the same-FS
+move's measurement below). The 2 s interval bounds the trade: a power cut mid-copy can lose the last couple of seconds
+of finished files instead of at most one, while even a 50 ms flush every 2 s costs under 3% (an estimate for a spinning
+disk; a real one hasn't been measured yet). The copy hasn't reported done then, and a copy deletes nothing.
+
+**Why the pass syncs the files too** (the sync per file was what a many-small-file copy still paid after the barriers
+went per interval). Measured with the shapes above plus 10,000 × 4 KiB in 20 folders, debug build, onto disk images the
+internal SSD backs (`real_image_small_files_tests.rs`, macOS 27.0.1, 2026-11-12, interleaved runs of both rules on a
+busy machine, medians):
+
+- Local engine, a sync per file → syncs at the pass: 3,000 onto APFS 0.84 s → 0.72 s, onto HFS+ 0.90 s → 0.74 s; 10,000
+  onto APFS 2.61 s → 2.44 s, onto HFS+ 3.54 s → 2.53 s. The files' syncs themselves went from 0.25–0.88 s summed per
+  10,000 to 11–18 ms at the pass: by then the directory `fsync`s had written them.
+- Volume engine onto APFS, the same change: 10,000 files 1.4–2.0 s → 2.2–3.3 s, the pass's syncs 0.75–1.1 s of wall time
+  even on eight threads (APFS serializes them), against concurrent copies whose inline syncs overlapped. Hence that
+  engine keeps a sync per file.
+- A spinning disk is still unmeasured. A disk image's plain `fsync` lands in the host's page cache, so these runs can't
+  show what a sync per file costs on a USB drive, where the batching should matter most. Nor can they show Finder:
+  nothing here measures it.
+
+What the local engine does:
+
+1. **Per-file, as it completes.** `chunked_copy.rs` notes each file in the operation's `WriteOperationState::barriers`
+   (`note_written`), before its dates. The next pass syncs it within 2 s; a replacing landing syncs it at once.
 2. **End-of-op pass.** Before `write-complete`, every handler that wrote bytes calls
    `durability::flush_created_destinations` (the same-FS move, which wrote none, takes the directory-only sibling
    below). It emits a `Flushing`-phase `write-progress` event (the FE renders **"Writing the last piece..."** instead of
    a bar frozen at 100%; see the FE doc), then:
-   - `fdatasync`s every created file not in `already_synced` (chunked-synced files and clonefile/reflink dests, which
-     are CoW-shared and moot to flush). A symlink has no data of its own.
+   - syncs every created file not in `data_covered` (the chunked files, whose sync the barriers carry, and
+     clonefile/reflink dests, which are CoW-shared and moot to flush). A symlink has no data of its own.
    - `fsync`s every directory that gained an entry: the parent of every created file AND of every directory in
-     `created_dirs`, each distinct directory once, whatever `already_synced` says. A directory that only received a
-     `mkdir` is covered by its parent's fsync.
+     `created_dirs`, each distinct directory once, whatever `data_covered` says. A directory that only received a
+     `mkdir` is covered by its parent's fsync. On macOS that's a plain `fsync` too; the barrier below makes it durable.
+   - runs the closing pass (`state.barriers.flush()`): the written files still waiting, then one barrier per device
+     still owed one. A file sync it (or an interval pass) couldn't confirm, or a refused barrier, is an `Err` named
+     after the first directory that gained an entry (the user's destination, never a `.cmdr-tmp-` name); the log names
+     the file.
    - Answers `Result<(), FlushFailure { path, errno }>`, trying every path before answering the first failure. A
      directory fsync failing with the "this filesystem doesn't do that" class (`ENOTSUP`, `EOPNOTSUPP`, `EINVAL`,
-     `ENOSYS`, `ENOTTY`, matched as raw `libc` values that differ between macOS and Linux) counts as done, with one
-     `warn` per destination volume (by `st_dev`) per operation. Network and FUSE mounts are the likely ones, and failing
-     there would turn every move onto them into a failed move with duplicated files. Any other errno (`EIO`, `ENOSPC`,
-     `EROFS`, `ENXIO`, `ENOENT`, `EACCES`, and so on), and any file it can't stat, open, or sync, is an `Err`. Pinned by
-     `../durability_tests.rs`, a per-platform errno table included.
+     `ENOSYS`, `ENOTTY`, matched by class, since the numbers differ between macOS and Linux;
+     `cmdr_fs::durable::SYNC_UNSUPPORTED`) counts as done, with one `warn` per destination volume (by `st_dev`) per
+     operation. Network and FUSE mounts are the likely ones, and failing there would turn every move onto them into a
+     failed move with duplicated files. Any other errno (`EIO`, `ENOSPC`, `EROFS`, `ENXIO`, `ENOENT`, `EACCES`, and so
+     on), and any file it can't stat, open, or sync, is an `Err`. Pinned by `../durability_tests.rs`, a per-platform
+     errno table included, and the barrier count by
+     `copy_strategy.rs::a_chunked_many_small_file_copy_pays_one_barrier_at_the_close`, which also pins that a new file
+     costs no sync until the pass and then one under its final name.
 
-❌ Never let `already_synced` skip a directory fsync: a Mac → USB copy is always chunked, so every file is in the set,
-and a move would then delete its sources with no directory entry on disk. FAT/exFAT (the usual stick) keep no journal to
+An interval barrier that fails is logged and its device stays owed, so the closing pass tries again; a later barrier
+that holds covers everything before it, so the closing answer is the one that counts. An interval pass's failed FILE
+sync is kept for the closing answer instead (§ "Late errors" above).
+
+❌ Never let `data_covered` skip a directory fsync: a Mac → USB copy is always chunked, so every file is in the set, and
+a move would then delete its sources with no directory entry on disk. FAT/exFAT (the usual stick) keep no journal to
 replay a lost entry.
+
+The must-holds, and their pins: no sync per new file on a local destination
+(`copy_strategy.rs::a_chunked_many_small_file_copy_pays_one_barrier_at_the_close`, `cmdr-fs`
+`durable/tests.rs::written_files_on_a_local_volume_wait_for_the_pass`); a replace syncs before its rename
+(`copy_strategy.rs::a_chunked_copy_that_replaces_a_file_syncs_before_its_landing` and its clone twin); a pass failure
+fails the closing flush (`../durability_tests.rs::a_written_file_the_closing_pass_cant_confirm_fails_the_flush`), keeps
+every source of a cross-FS move and marks a copy unconfirmed (`real_image_small_files_tests.rs`, the two `unconfirmed`
+cells, disk images), and keeps a volume move's batch
+(`volume/move_held_sweep_tests.rs::a_sync_the_drive_refuses_keeps_the_whole_batch`); the pass's syncs stay out of the
+ETA's barrier time (`durable/tests.rs::time_spent_leaves_the_passs_file_syncs_out`).
 
 **Per-path specifics:**
 
-- **Local copy** (`copy_files_with_progress_inner`): `copy_single_item` populates `already_synced` from
-  `StrategyCopyOutcome::already_durable`, so the data sync reaches only the strategies that don't flush themselves
+- **Local copy** (`copy_files_with_progress_inner`): `copy_single_item` populates `data_covered` from
+  `StrategyCopyOutcome::data_covered`, so this loop's data sync reaches only the strategies whose sync nothing carries
   (Linux `copy_file_range`, the std fallback); the directory fsyncs run for every strategy. A copy deletes nothing, so
   an `Err` doesn't stop it: it logs a `warn` with the path and errno, and the copy completes with
   `WriteCompleteEvent.durability_unconfirmed` set (the destination's volume name, nothing else), which the FE shows as a
   persistent warning beside the completion (#461). Pinned by
   `copy/copy_tests.rs::local_copy_fsyncs_its_created_directories_and_completes_unconfirmed_on_a_flush_failure` and
-  `a_local_copy_whose_flush_holds_completes_with_nothing_unconfirmed`. The volume copy handlers don't run this pass
-  (each file's `write_from_stream` syncs itself and fails the copy when it can't), so only this path sets the field.
+  `a_local_copy_whose_flush_holds_completes_with_nothing_unconfirmed`.
+- **Volume engine** (`volume/copy.rs`, `volume/move_cross.rs`): each file's `write_from_stream` hands it to the drive (a
+  sync per file, above), and the destination's `Volume::flush_writes` is the closing barrier (default `Ok`: a remote
+  backend's write is the server's or device's to keep once answered; `LocalPosixVolume` runs its `DeviceBarriers` pass,
+  `cmdr-local`'s `DETAILS.md`). The volume copy runs it before `write-complete`, and a refusal completes with
+  `durability_unconfirmed` like the local copy. Archive move-out runs it before deleting anything from the archive,
+  covering both a clean extract and the durable prefix a failed one leaves. Pinned by
+  `volume/move_failure_tests.rs::a_move_whose_destination_wont_confirm_its_flush_keeps_the_source` and its copy twin,
+  through `FaultyOp::FlushWrites`.
+- **Cross-volume move** (`volume/move_cross.rs`, `volume/held_sweeps.rs`): **barrier each batch, sweep after it.** The
+  move copies one top-level source at a time and HOLDS each landed one (its `CarriedSource`, Skips, landed path, first
+  verdict, and journal rows) instead of sweeping it at once. Whenever the operation's barrier interval
+  (`state.barriers.interval()`, `BARRIER_INTERVAL`) has gone by since the last barrier started, and once when the loop
+  COMPLETES, it runs one `flush_writes` and then sweeps every held source in copy order. **Why** (#1148): a folder is
+  one source, but N loose files were N sources and paid N barriers (about 60 ms each on a spinning disk: 5,000 loose
+  photos onto one cost about five minutes of barriers alone). The rules:
+  - A source is swept only after a barrier that STARTED after its copy landed has confirmed. The driver is serial, so
+    every held copy finished before the batch's barrier is called, and `last_barrier` is stamped at its start.
+  - A refused barrier keeps the whole batch and answers `SourceNotRemoved` for its first source (the copy landed, the
+    original stayed), the cause mapped as the DESTINATION's. Earlier batches stay swept.
+  - A sweep that refuses one original stops there with `SourceNotRemoved` for that item; the rest of its batch stays.
+  - A cancel (before or during a batch) sweeps nothing more: every held source stays in both places, its last
+    `write-source-item-done` the copy's `source_removed: false`, and `write-cancelled` counts them in
+    `originals_still_in_place`. ❌ A cancel never runs a barrier or a delete it didn't have to (a stop means stop).
+  - A loop that FAILS on something else (a full destination, one unreadable file) still runs the closing barrier and
+    sweeps the held batch, best effort: those copies had nothing to do with the failure, and leaving them in both places
+    would undo a move that worked. The loop's own error stays the one reported; a barrier or sweep that refuses there is
+    logged and keeps its sources (a destination that died fails the barrier, a source that died fails the sweep, so
+    nothing unproven goes). A failure that IS a held source's (`SourceNotRemoved`) isn't retried, so its report stays
+    true. What a failure still leaves held carries no count on the error: `WriteFailure` holds only the error, and the
+    one count on the wire (`ProgressAtStop::sources_left`) means every original still standing, a different number.
+    Their last `write-source-item-done` still says `source_removed: false`.
+  - Between a batch's barrier and its first delete, the sweeps ask the mount table the local move's question ("The
+    destination-listed gate", below) about each side that is a local mount (`volume/local_mounts.rs`, through
+    `TransferSide::has_left`). A destination that left keeps the whole batch, and so does a source that left; either
+    stops the move with `DeviceDisconnected { side: Some(..) }` naming that volume. A source sweep that read something
+    as already gone (`FolderLeftovers::read_gone`: a folder listing's, a husk's, or an empty-only folder delete's
+    `NotFound`, or a top-level delete's after an outage wait) asks again about the source before the source can read as
+    removed. An unreadable table is never evidence. **Which sides are watched**: one with a `local_path` that the table
+    LISTED when the sweeps were set up. A side with no local path (direct SMB, MTP, ADB, S3, SFTP, WebDAV) has no mount
+    to leave: a dropped session fails the barrier or the sweep's next call with a typed `VolumeError`, which
+    `through_outages` waits out or maps, so nothing reads as removed. A local volume rooted at a plain folder (a
+    cloud-sync folder) was never in the table, so asking would read it as gone. **Why its own capture**: the engine
+    can't carry `state.sides`, which also homes its in-flight records (`in_flight_records.rs::home_for`). Pinned by
+    `volume/move_vanished_tests.rs` (a destination that left keeps every source and names it, a mounted one completes,
+    an unreadable table lets the sweep run, a never-mounted folder isn't watched, a source drive that left mid-sweep
+    isn't reported removed).
+  - Pause parks the driver with the batch held, and the next due barrier takes it.
+  - Per source, the post-sweep steps run in one order (`left_in_source`, `displaced.landed_under`, the closing
+    `write-source-item-done`, the journal rows), and sources keep copy order, so the journal's `seq` and the "last event
+    is the verdict" rule hold. Across sources, a batch's first words all come before its last ones.
+  - The trade: an original whose copy hasn't met its barrier can stay up to one interval (plus one source's copy)
+    longer, so a save over it in that window is caught by the same `SourceStamp` check as before
+    (`move_source_drift_tests.rs::an_original_saved_over_while_its_sweep_is_held_survives`). The move runs only through
+    the serial driver (`drive_transfer_serial_async`); the concurrent driver serves copies. Pinned by
+    `volume/move_held_sweep_tests.rs` (one barrier for 40 loose files, the interval pacing, a refused barrier mid-move
+    and at the close, a refused sweep, a failed copy that still sweeps and one whose closing barrier refuses) and
+    `volume/move_cancel_tests.rs::cross_volume_move_cancel_mid_batch_keeps_the_held_originals`.
 - **Cross-FS move** (`move_with_staging`): Phase 2 copies to staging (recording staging files and dirs), Phase 3 moves
   the staged items out. Before the flush, `landed_at` maps every recorded staged path to where it lives now. Phase 3
   records `landings` (staged → landed) for each conflict resolution and each rename a merge made
@@ -1113,7 +1313,11 @@ between the flush and the first delete, `move_with_staging` asks the mount table
 (`transfer_sides::TransferSide::has_left`, the same non-blocking `getfsstat` snapshot discovery and eject read). Gone ⇒
 keep every source, emit `DeviceDisconnected` naming that volume, return. An unreadable mount table is NOT evidence of
 leaving and lets the sweep run; a guess must never gate a delete either way. Pinned by `move_op/move_vanished_tests.rs`
-(the gate, and its twin proving a mounted destination still completes).
+(the gate, and its twin proving a mounted destination still completes). **A side the table didn't list at start never
+leaves** (`TransferSide::at_start`, which `volume/move.rs` and `volume/copy.rs` capture with): a local volume rooted at
+a plain folder (a cloud-sync folder like `~/Dropbox`) isn't a mount point, so asking about it later reads "gone", and
+`name_the_vanished_drive` would turn every failure of the transfer (a refused write, say) into that folder's drive
+having left. Pinned by `volume/move_tests.rs::a_local_move_from_a_folder_volume_never_reads_a_failure_as_a_disconnect`.
 
 **The sweep asks the same question at every "already gone" reading** (`source_sweep.rs`): `remove_landed_file`'s
 `NotFound`, `remove_swept_dir`'s failed stat and its own `NotFound`, the per-source presence check, and the
@@ -1122,11 +1326,11 @@ mount that left, and the second reading would report a user's untouched original
 sweep stops with `SweepStopped { error, counts }`, and the counts (`removed` / `left`, in top-level items) ride out on
 `WriteErrorEvent::progress_at_stop` so the copy can say which files are still theirs to find. This matches the
 cross-volume move (`volume/move.rs`, which finalizes before deleting the source). Happy-path cost: one `fsync` per
-distinct final directory, since Phase 2 already synced the data. Cancellation handling is unchanged: Phase 4 still owns
-the in-loop cancel check and the `write-cancelled` emit. Pinned by
-`move_op_tests.rs::cross_fs_local_move_flushes_final_dests_before_deleting_sources` (a custom sink snapshots that the
-source still exists at the instant the `Flushing` event fires) and `move_op/move_durability_tests.rs` (which
-directories, an `EIO` keeping every source, the unsupported class completing).
+distinct final directory plus one device barrier, since the data was synced by Phase 2's passes and the hand-over before
+Phase 3 (`hand_over_written`). Cancellation handling is unchanged: Phase 4 still owns the in-loop cancel check and the
+`write-cancelled` emit. Pinned by `move_op_tests.rs::cross_fs_local_move_flushes_final_dests_before_deleting_sources` (a
+custom sink snapshots that the source still exists at the instant the `Flushing` event fires) and
+`move_op/move_durability_tests.rs` (which directories, an `EIO` keeping every source, the unsupported class completing).
 
 - **Same-FS move** (`move_with_rename`): flushes DIRECTORIES, never the moved files, through the sibling pass
   `durability::flush_touched_directories`. A `rename(2)` moves a directory ENTRY: the file's data blocks and inode are
@@ -1134,12 +1338,12 @@ directories, an `EIO` keeping every source, the unsupported class completing).
   device-level barrier costing ~4.3 ms per file whether or not the file is dirty, versus ~0.03 ms for a plain `fsync(2)`
   (measured on APFS, internal SSD, 2,000 4 KiB files, 2026-09-02). What the move changed is the directory an entry left
   and the directory it arrived in, so `MoveTransaction::touched_directories` collects both sides of every recorded
-  rename, de-duped, and the pass `fsync`s each once: on those 2,000 files, 8.53 s of per-file syncs became 10.1 ms of
-  two directory syncs (847x). Both sides matter — fsyncing only the destination leaves the entry's removal from the
-  source directory unflushed, which is half a durable rename. Emits the `Flushing` event too, so the UI is consistent
-  across both move kinds. Pinned by `move_ledger_tests.rs::a_move_flushes_one_entry_per_directory_it_touched` (one entry
-  per directory, and every entry IS a directory) and
-  `move_progress_tests.rs::same_fs_local_move_emits_flushing_phase_before_complete`.
+  rename, de-duped, and the pass `fsync`s each once, then runs the one closing barrier: on those 2,000 files, 8.53 s of
+  per-file syncs became 10.1 ms of two directory syncs (847x, measured while those were still a barrier each). Both
+  sides matter — fsyncing only the destination leaves the entry's removal from the source directory unflushed, which is
+  half a durable rename. Emits the `Flushing` event too, so the UI is consistent across both move kinds. Pinned by
+  `move_ledger_tests.rs::a_move_flushes_one_entry_per_directory_it_touched` (one entry per directory, and every entry IS
+  a directory) and `move_progress_tests.rs::same_fs_local_move_emits_flushing_phase_before_complete`.
 
 Only the cross-FS move acts on a failed flush; the local copy and the same-FS move log it under
 `target: "write_durability"` and complete, since nothing is deleted after their flush. Delete and trash don't flush at
@@ -1477,7 +1681,7 @@ only trace of a leftover still sitting on the drive. Homed to the volume, it wai
 its path relative to the root, since a returning drive can mount somewhere else.
 
 **Decision: the record keys on the volume ID, not the mount root.** The ledger's whole point is surviving a restart, and
-a root doesn't: macOS remounts the same share at `/Volumes/naspi-1` after a wedge. A volume ID is identity by
+a root doesn't: macOS remounts the same share at `/Volumes/testshare-1` after a wedge. A volume ID is identity by
 construction (`cmdr_fs::volume::ids`) and is what the index DB and `lastUsedPaths` already key on.
 
 **Decision: an unreachable volume keeps its record; the sweep never goes looking.** The ledger claim runs before
@@ -1570,14 +1774,16 @@ destination's `write_from_stream` (and its safe-replace temp+rename) sees one co
 while parked lets the next chunk flow through to `on_progress`, so the cancel/cleanup contract is the park-in-place
 contract. Pinned by `volume::strategy::tests::paused_mtp_copy_parks_in_place_then_resumes_byte_exact` (pause freezes
 mid-file, never releases the source, resumes byte-exact with a single open at offset 0),
-`paused_mtp_copy_cancel_while_paused_keeps_no_partial`, and `unpaused_mtp_copy_streams_straight_through`.
+`paused_mtp_copy_cancel_while_paused_keeps_no_partial`, and `unpaused_mtp_copy_streams_straight_through`. The one
+exception is a device without partial reads (no phone): mtp-rs reads its file as one held-open transfer, so a pause
+there keeps the device until resume or cancel, and the auto-yield below never fires for it (`mtp/connection` §
+"Bounded-window reads").
 
 **No release/reopen machinery.** This bounded-window model has NO `cancel_and_release`/reopen path, because there is no
 held session to release between windows. `Volume::pause_releases_read_stream()` is `false` for every backend (kept only
 as a trait extension point), and `Volume::open_read_stream_at_offset` keeps its offset parameter (MTP implements it
 correctly) but the copy path only ever calls it with `offset == 0` via `open_read_stream`. The bounded-window read
-itself lives in `mtp/connection` (it needs `mtp-rs`'s `Storage::download_partial_64`, in `mtp-rs` 0.21.0 — the minimum
-`apps/desktop/src-tauri/Cargo.toml` pins).
+itself lives in `mtp/connection` (`crates/cmdr-mtp/Cargo.toml` pins the `mtp-rs` floor it needs).
 
 ### Foreground auto-yield (navigate the phone DURING a transfer, no pause)
 
@@ -1894,12 +2100,13 @@ copy, so naive per-window yielding thrashes under rapid nav. Two guards: (1) **d
 ~400 ms) — after foreground drains, stay parked until the device is quiet for the window; if a new foreground op arrives
 during it, re-park. A burst of listings is served as ONE suspension, not one park per window. (2) **min-progress floor**
 (`MIN_PROGRESS_FLOOR_BYTES`, ~4 MiB) — after a resume, the copy must move at least the floor before honoring the next
-yield, so continuous foreground nav can't starve the copy to zero throughput. The floor is currently SMALLER than one
-read window (`MTP_READ_WINDOW`, 8 MiB), so it's effectively "one window"; re-tune both together on real hardware. The
-destination arm exempts a single-shot write from it (§ above); the source arm never does, since a read window is a read
-window whatever the destination promised. The floor baseline (`last_resume_offset`) resets at the end of the arm on
-every resume. Both durations/sizes are injectable fields on `CheckpointStream` (defaulting to the constants) so tests
-set debounce ≈ 0 and a tiny floor for determinism; the production constants are tuned against a real device.
+yield, so continuous foreground nav can't starve the copy to zero throughput. An MTP read yields only at a window's end
+(windows take ~2 s, never under 1 MiB, and each call hands over at most 8 MiB: `MTP_READ_PACING`), so the floor is
+effectively "at least one window"; re-tune both together on real hardware. The destination arm exempts a single-shot
+write from it (§ above); the source arm never does, since a read window is a read window whatever the destination
+promised. The floor baseline (`last_resume_offset`) resets at the end of the arm on every resume. Both durations/sizes
+are injectable fields on `CheckpointStream` (defaulting to the constants) so tests set debounce ≈ 0 and a tiny floor for
+determinism; the production constants are tuned against a real device.
 
 **Cancel-awareness.** A cancel (or a sibling's failure: both fire `state.stop_work`) during an auto-yield must not be
 slept through and must not hang. The debounce wait and every `wait_until_foreground_idle` park (both arms) is RACED
@@ -1970,7 +2177,8 @@ attempt's target first — one case WIDER than the terminal `abandon`, because b
 it also removes what an `Unstaged` attempt left at the final name, which is only the partial we just gave up on. Leaving
 it would make the next attempt depend on how each backend treats a write onto an existing path (`LocalPosixVolume`
 truncates, `InMemoryVolume` refuses with `AlreadyExists`, MTP can make a duplicate object). A `SingleShot` write is
-still left entirely to its backend.
+still left entirely to its backend. The one exception keeps the temp on purpose: a write that can be carried on from its
+last confirmed byte (§ "Carrying a file on after a long outage").
 
 **What is retryable, and why by type.** Exactly a transport fault: `VolumeError::transport_fault`
 (`crates/cmdr-fs/src/volume/transport_fault.rs`), the ONE classifier the retry, the outage wait below, the
@@ -1983,12 +2191,11 @@ connection lost, session reset, stale handle, pause outlasted, transport errno).
 marks a session `Disconnected` every call fails at once, and nothing in this loop reconnects it. Only a sub-second blip,
 where the session never read `Disconnected`, is rescued here; a longer outage is the next section's. On MTP the device
 really is gone and each attempt fails immediately, costing a bounded 1.25 s), `DeviceSessionReset` (its own doc says
-retrying works), `StaleDestinationHandle`, and an `IoError` whose errno `cmdr_fs::volume::is_transport_errno` accepts
-(EPIPE, ECONNRESET, ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN, ENETUNREACH, EHOSTUNREACH, decided by `io::ErrorKind`)
-— the case where a write onto an OS-mounted share reports the blip as an errno rather than a typed backend error; the
-local engine maps the same set to `ConnectionInterrupted`. `Cancelled` and `NotConnected` (nothing is dialing it) are
-never faults. ❌ Everything else is a decision or a fact about the data: re-running the write fails the same way and
-only delays the report.
+retrying works), `StaleDestinationHandle`, and an `IoError` whose errno's class `OsErrorClass::is_transport` accepts
+(EPIPE, ECONNRESET, ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN, ENETUNREACH, EHOSTUNREACH) — the case where a write
+onto an OS-mounted share reports the blip as an errno rather than a typed backend error; the local engine maps the same
+set to `ConnectionInterrupted`. `Cancelled` and `NotConnected` (nothing is dialing it) are never faults. ❌ Everything
+else is a decision or a fact about the data: re-running the write fails the same way and only delays the report.
 
 **❌ A cancel is never retryable, and outranks a retryable error.** `should_retry` checks `work_stopped` first, the
 backoff is a `select!` against `state.stop_work` (not a `sleep`), and a cancel that lands while an attempt is failing on
@@ -2114,7 +2321,8 @@ again:
 - `stream_pipe_file`, a step runner: each pass walks the file's checkpoints (settle an unanswered create, open the
   source, write, land), and a failed step hands its `Fault` to ONE decision, `FileRun::on_fault`, which waits with that
   step's own `StartedOn` snapshot and resumes at the step's checkpoint. The open resumes by opening again (nothing
-  staged yet); the write by clearing the failed attempt's temp AFTER the wait, when the delete can reach the share, then
+  staged yet); the write by carrying it on from its last confirmed byte when both ends can (§ "Carrying a file on after
+  a long outage"), else by clearing the failed attempt's temp AFTER the wait, when the delete can reach the share, then
   running the file again; a landing step the transport cut off (`LandingError::CutOff`: a first rename, a claimed name's
   clearing delete, a swap's replacing rename or move aside, the rename after either) by settling it first, on the next
   pass's first checkpoint (`resume_landing`, § "A landing the drop cut off" below): what landed counts as done, a whole
@@ -2259,6 +2467,73 @@ the name then taken by someone else, a single-shot write the drop swallowed, wit
 different-size and a same-size file, and a late error in the concurrent window). `volume/copy_landing_race_tests.rs`
 pins a performed landing answered by a late error landing once, in both drivers.
 
+### Carrying a file on after a long outage
+
+**Decision**: a streamed write that fails on the transport keeps its `.cmdr-tmp-*` and, once the volume is back (after
+the outage wait above, or a blip's retry backoff), carries on from the last byte the destination confirmed, rather than
+running the file again from its first. Only when all three hold, else the file starts over exactly as before:
+
+- the source named its version (`VolumeReadStream::source_version`, asked of the stream the backend handed out, before
+  any wrapper),
+- the destination continues writes (`Volume::continues_writes`), and
+- the write went to a temp of its own (`StagedWrite::writes_a_temp`: never a single-shot frame at the final name, never
+  an unstaged write).
+
+**Why**: before this, a 20 GB download that met a NAS reboot at 19 GB read 19 GB twice, and a flapping link could keep a
+big file from ever finishing. The backend's own reconnect (SMB's `resume.rs`, about 15 s of tries) bridges a blip; this
+is what the engine's 15-minute wait now hands back to.
+
+**How** (`volume/stream_pipe.rs`, `volume/stream_pipe_steps.rs`): `write` builds a `CarryOn` (the version, the confirmed
+byte count fed by the destination's `StreamWriteProgress::continues_from`, and what the landing needs), and a
+`Fault::Write` carries it. `FileRun::carry_on_or_clear` turns it into a `Continuation` instead of `abandon_attempt`
+wherever the file would run again. The next pass's `continue_write` asks
+`Volume::resume_read_stream(path, version, at)`, wraps the stream as an open does (`remember`ed metadata,
+`source_reads::watch` held to the bytes LEFT, quarantine), and streams into
+`Volume::continue_write_from_stream(temp, at, ...)`, through the same `stream_into` a fresh write takes (yield, stall
+watchdog, tier 2), then lands as usual.
+
+- **Every byte once.** The carry-on point is the destination's last `continues_from`, which `continues_writes` promises
+  is a contiguous prefix of the target, ❌ never its live count (`bytes_written`, what the bar shows). The destination
+  writes from it and leaves nothing past the file's end. An in-order destination reports its count
+  (`StreamWriteProgress::in_order`); SMB, whose pipelined WRITEs are answered out of order, reports its last FLUSH
+  checkpoint.
+- **❗ Proof before bytes, ❌ never a splice.** The source's backend checks the version before reading: a file that
+  changed meanwhile is `VolumeError::SourceChanged`, the temp goes (`abandon`), and the file fails as the source having
+  changed, which the person reads as such. ❌ Not a quiet restart either: a copy that silently took a different version
+  of the file than the one it started on would hide that the source moved. The version is the FIRST open's through every
+  carry-on, so a change while the first stream still read is caught at the next one.
+- **The metadata is the first stream's** (`volume/remembered_source.rs`): the destination asks a stream once, before its
+  first chunk, and stamps the answers after its last, so the resumed stream replays the first one's answers by what was
+  asked, and no backend has to learn them again.
+- **Falls back, never fails, on "can't".** `NotSupported` from either end (a source that named a version another backend
+  can't read, a destination temp that's gone, replaced, or shorter than the point) clears the temp and runs the file
+  again from its first byte. A transport fault while reopening keeps the continuation and takes the outage wait again.
+
+**Where each backend stands.** A backend whose offset open already learns the version names it
+`SourceVersion::comparable` (its own "same file" rule) and takes the trait's default `resume_read_stream`: the offset
+open, kept only when the new stream's version passes the rule (S3, WebDAV, NFS). SMB, SFTP, and a local disk prove the
+version inside their own override. Sources that resume: SMB (smb2's `FileVersion`: identity, length, both times; a
+compound small-file read names none), S3 and WebDAV (`cmdr_fs::volume::HttpEntityVersion`: a strong ETag, else the date,
+and the length; a weak ETag never counts), NFS (`fsid`, `fileid`, length, both times), SFTP (length and date,
+best-effort: a same-size rewrite inside the second passes), a local disk (device, inode, length, both times to the
+nanosecond), and `InMemoryVolume`. MTP, ADB, archives, and the git portal name no version and start over. Destinations
+that continue: a local disk (`write_all` in order, so its progress is a prefix), SMB (a FLUSH checkpoint every 64 MiB,
+proven by identity and creation time before it carries on: `crates/cmdr-smb/DETAILS.md` § "Carrying an upload on",
+measurements included), and `InMemoryVolume::with_continuable_writes`. So a DOWNLOAD to the Mac and an UPLOAD to an SMB
+share carry on. SFTP, WebDAV, NFS, and S3 destinations say no until one can name a proven offset (S3: a multipart
+upload's completed parts could be).
+
+Pinned by `volume/copy_resume_tests.rs` (server-free, through the real pipeline: carried on from ~320 KiB with the
+source read once over, a file rewritten during the outage refused with nothing left, a destination that can't continue
+starting over), each backend's resume cell against its Docker fixture, and the app's live
+`operations_host/backend_suites/smb_outage_test.rs::smb_integration_a_download_carries_on_after_a_long_outage_instead_of_starting_over`
+(a 32 MiB SMB → local download cut half-way and kept out past the backend's own tries: under 1.3× the file sent, where
+starting over sent 1.58×), and its upload twin
+`smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_starting_over` (local → SMB with 2 MiB checkpoints:
+under 1.3× sent, where starting over sent 1.50×, verified 2026-11-11). The SMB destination's hostile cases (a temp
+truncated, replaced, reborn, or holding a tail past the checkpoint) are
+`crates/cmdr-smb/src/volume/checkpointed_write_integration_test.rs`.
+
 ### The watchdog ACTS
 
 **Decision**: the mechanism to end a wedged wait is built and wired, and its trigger is **gated on positive evidence
@@ -2316,17 +2591,17 @@ prevent, one layer up.
 The stillness window is what makes the pair sound. A NAS that drops a probe because it is busy writing has not ALSO
 moved zero bytes for `STALL_ABORT_AFTER`; a genuinely dead session has done both. Each condition covers the other's
 false positive. ❌ **Never collapse this to "trust the `Dead` verdict"** — the comment at the conjunction in
-`transfer_probe.rs` carries the same warning, and `transfer_probe::tests::a_task_that_keeps_moving_is_never_aborted`
-pins it (its probe reports `Dead` on every tick and the moving task is still never touched; removing the movement check
-turns that test red).
+`transfer_probe_watchdog.rs` carries the same warning, and
+`transfer_probe::tests::a_task_that_keeps_moving_is_never_aborted` pins it (its probe reports `Dead` on every tick and
+the moving task is still never touched; removing the movement check turns that test red).
 
 **Why 180 s for the second condition.** It is a LAST resort even once armed: a backend that can bound its own waits gets
 there first, so a dead SMB session errors on its own and the file's retry picks it up without the watchdog being
 involved. Which `smb2` deadline actually does that, and why `SEND_TIMEOUT` is not the one: the doc comment on
-`STALL_ABORT_AFTER` in `transfer_probe.rs`. What is left is the case with no deadline anywhere: an OS-mounted share, a
-USB stack, a future backend that forgot. The number clears the slowest HEALTHY gap between two byte reports, which is
-one chunk: a 1 MiB SMB read window needs a link under 6 KB/s to take this long, an 8 MiB MTP window needs USB at 45
-KB/s.
+`STALL_ABORT_AFTER` in `transfer_probe_watchdog.rs`. What is left is the case with no deadline anywhere: an OS-mounted
+share, a USB stack, a future backend that forgot. The number clears the slowest HEALTHY gap between two byte reports,
+which is one chunk: a 1 MiB SMB read window needs a link under 6 KB/s to take this long, an 8 MiB MTP window needs USB
+at 45 KB/s.
 
 **The guards, each load-bearing** (the liveness verdict above is the first and most important; these are the rest):
 
@@ -2346,6 +2621,17 @@ KB/s.
 - **Re-armed per attempt** (`TaskProbe::arm_stall_abort`, which also restarts the stillness clock). One task copies one
   top-level source, which for a directory is many files with their own attempts; a token that stayed tripped would abort
   every remaining child instantly and turn the retry budget into three no-ops.
+- **Only time the watchdog SAW counts** (`OperationProbe::forgive_unseen_time`). A tick landing `LATE_TICK_AFTER` (5 s)
+  or more past its due time means the runtime or the process went unscheduled, and every task's stillness clock moves
+  forward by the gap. ERR-P4GWB is why: the whole async runtime starved for ~10 minutes mid-move, `smb2`'s clocks
+  starved with it and read `Dead` on the first beat back, and the stillness half passed on minutes nobody watched, so
+  the first tick after the gap abandoned two healthy reads and filed an error report. Shifted, never reset (`smb2`'s
+  `forgive_scheduling_stall` rule): it forgives without exonerating, so a task still wedged afterwards is ended one
+  window later. The UI's and the dump's stillness are NOT shifted (the bar really sat still). ❌ Don't lower the
+  threshold toward the tick: forgiving a busy runtime's jitter would let a real wedge dodge the abort forever. Pinned by
+  `transfer_probe::tests::{a_tick_that_arrives_minutes_late_does_not_spend_the_abort_budget, ticks_that_run_a_little_late_still_spend_the_abort_budget}`.
+  The INFO line it logs ("transfer watchdog: op=… was not scheduled for …") is also the app's runtime-stall witness
+  while a transfer runs, at no idle cost; read it beside `smb2`'s "this process was not scheduled" lines.
 
 **Residual risk, accepted (an abandoned write handle).** Ending the wait drops the destination's `write_from_stream`
 future mid-write, so an SMB `FileWriter` goes away without `finish()` or `abort()` and its handle leaks until the server
@@ -2417,13 +2703,13 @@ backend; the intent, not the token, says which of the two it was.
 
 **Tier 2, hard abort (`state.backend_abort`).** What tier 1 cannot do is bound the WAIT. A write that never calls
 `on_progress` never sees the cancel, and `smb2`'s own deadline for a chunk is 30 s of server silence, stretching to 180
-s while an ECHO keeps proving the connection alive (see the `STALL_ABORT_AFTER` doc comment in `transfer_probe.rs`), so
-one chunk can hold a quit for minutes. Tier 2 is a deadline holder's answer: `volume/stream_pipe.rs::stream_pipe_file`
-races the source open and the destination write against it, so the wait ends on our clock whether or not the backend
-comes back. Fired only by `state::abort_write_operation` / `abort_all_write_operations`, which today means the quit
-deadline and nothing else. Both fire tier 1 first — an abort is a cancel that ran out of patience, never a cancel with a
-shorter fuse — and both work on an already-`Stopped` operation, which is the real sequence (cancel, wait a beat, abort
-what's left).
+s while an ECHO keeps proving the connection alive (see the `STALL_ABORT_AFTER` doc comment in
+`transfer_probe_watchdog.rs`), so one chunk can hold a quit for minutes. Tier 2 is a deadline holder's answer:
+`volume/stream_pipe.rs::stream_pipe_file` races the source open and the destination write against it, so the wait ends
+on our clock whether or not the backend comes back. Fired only by `state::abort_write_operation` /
+`abort_all_write_operations`, which today means the quit deadline and nothing else. Both fire tier 1 first — an abort is
+a cancel that ran out of patience, never a cancel with a shorter fuse — and both work on an already-`Stopped` operation,
+which is the real sequence (cancel, wait a beat, abort what's left).
 
 **What tier 2 costs, and where the cleanup goes instead.** The backend runs none of its own cleanup, and ❌ nothing may
 go back through that connection to tidy up: the delete would hold the very deadline the tier exists to keep, a second

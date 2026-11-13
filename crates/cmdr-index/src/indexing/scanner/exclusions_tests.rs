@@ -12,7 +12,7 @@ use super::*;
 /// test fails loudly before that ships.
 #[test]
 fn external_mount_prefixes_are_excluded() {
-    for prefix in EXTERNAL_MOUNT_PREFIXES {
+    for prefix in external_mount_prefixes() {
         assert!(
             EXCLUDED_PREFIXES.contains(prefix),
             "{prefix} must be in EXCLUDED_PREFIXES so root's scan disowns the mount",
@@ -117,7 +117,7 @@ fn the_unix_root_probe_needs_all_three_real_directories() {
 
     #[cfg(unix)]
     {
-        std::os::unix::fs::symlink(dir.path().join("sys"), dir.path().join("proc")).expect("symlink proc");
+        cmdr_fs::testing::symlink(dir.path().join("sys"), dir.path().join("proc")).expect("symlink proc");
         assert!(!has_pseudo_fs_trio(&root), "a symlink named proc is not the real thing");
         std::fs::remove_file(dir.path().join("proc")).expect("remove the symlink");
     }

@@ -21,24 +21,24 @@ of the app build.
 - **Manual servers**: `manual_servers.rs`: User-added servers via the "Add server" sheet. Parses addresses, checks TCP reachability (`manual_servers_reachability.rs`), persists to `manual-servers.json`, and injects synthetic `NetworkHost` entries with `source: Manual` into the discovery cache as pinned hosts, except one saved without contact until its first mount (§ "A manual server saved without contact"). Loaded at startup. An entry's `displayName` is a name a person typed, read through `label()` / `is_named()` (§ "A manual server's name").
 - **E2E testing**: `virtual_smb_hosts.rs`: Injects 14 synthetic `NetworkHost` entries for smb2's consumer Docker containers. Hosts come from `SMB_E2E_{SVC}_HOST` (default `localhost`). Ports come from `SMB_E2E_{SVC}_PORT` when set, else `smb2::testing::*_port()` (which reads `SMB_CONSUMER_*_PORT`, default 10480+). `SMB_E2E_*_PORT` is the test-suite contract (same var the frontend fixture reads), so backend and fixture agree on which port to connect to. This matters inside Docker where containers listen on `:445` internally but `SMB_CONSUMER_*_PORT` would point at the host-side mapping. Gated behind `smb-e2e` Cargo feature. Never enabled in production.
 - **Share listing**: Split across multiple files:
-  - `smb_client.rs`: Top-level share-listing entry point; orchestrates guest -> keychain -> prompt auth flow; tries smb2 first, falls back to smbutil (macOS only)
+  - `smb_client.rs`: Top-level share-listing entry point; orchestrates guest -> keychain -> prompt auth flow; tries smb2 first, then the OS's own share-list tool (`os_mount::list_shares_cli_*`)
   - `smb_cache.rs`: 30-second in-memory cache for share lists, keyed by server address
-  - `smb_smbutil.rs`: `smbutil view -G` fallback for older Samba/NAS servers (macOS); on Linux delegates to `smb_smbclient`
-  - `smb_smbclient.rs`: `smbclient -L` fallback for Linux (requires `samba-client` package)
-  - `linux_distro.rs`: Thin wrapper calling `crate::linux_distro::LinuxDistro` for smbclient install hints; `cfg(target_os = "linux")` gated
+  - The OS's share-list tools, one per arm of `os_mount/platform/`: `macos/smbutil.rs` (`smbutil view -G`, for older Samba/NAS servers; its output parser is `smbutil_output.rs`, compiled for the tests everywhere), `linux/smbclient.rs` (`smbclient -L`, needs the `samba-client` package; `linux/distro.rs` turns `crate::platform::LinuxDistro` into its install hint), and none on Windows yet. Only Linux's takes a password (`list_shares_cli_with_password` answers `None` on macOS)
   - The protocol layer under all of them is the `cmdr-smb` crate: the addr builder, the guest / authenticated `smb2::SmbClient` listing calls, the `classify_*` / `is_auth_error` classification, and the `ShareInfo` / `AuthMode` / `ShareListResult` / `ShareListError` vocabulary. `crates/cmdr-smb/DETAILS.md` says what belongs there and what stays here
   - `smb_upgrade.rs`: Upgrade OS-mounted SMB volumes to direct smb2 connections. Shared by four upgrade paths (startup, mount-time watcher, pane-open, manual "Connect directly"). Contains `shares_to_adopt` (the adopter pass's pick from the kernel mount table), `register_smb_volume`, `resolve_and_register_smb_volume` (the shared resolve+creds+register used by all three fire-and-forget auto-upgrade paths), `try_smb_upgrade`, the per-volume upgrade lock, and the bounded mount-identity read.
   - `smb_pane_upgrade.rs`: the pane-open upgrade. A pane landing on an OS-mounted share Cmdr hasn't upgraded tries the direct connection for that one share, behind a per-share cooldown (§ "A pane on an OS-mounted share tries the direct connection").
   - `smb_server_address.rs`: who a `statfs` server string is: what to dial (`resolve_server_address`, § "A server nothing has discovered is not dialed"), what to call it (`friendly_server_name`, `resolve_ip_to_hostname*`), and which saved credentials go with it (`get_keychain_password`, `system_keychain_aliases`). Shared by `smb_upgrade.rs` and `smb_connect_directly.rs`, so the auto and manual upgrade paths can't disagree about which server a mount is.
+  - `smb_share_label.rs`: what the UI calls a share ("private on Home NAS"), the one builder every surface calls (§ "Mount path disambiguation for same-name shares").
   - `smb_connect_failure.rs`: why an smb2 connect didn't get in, read by type. A `Refusal` (who the attempt went out as, and whether sign-in or the share said no, with the log advice for each) or an `UpgradeFailure` (read off a `FailedDial` plus `MountEvidence` by `of_dial`, § "This Mac refusing the route"); plus `UpgradeError` and `log_direct_connect_failure`. Shared by `share_access.rs` and both upgrade paths (§ "An auth rejection says what was actually rejected").
   - `smb_connect_directly.rs`: the manual "Connect directly" upgrade, with Cmdr's stored credentials, the sign-in sheet's, or Finder's saved password. Behind the three `upgrade_to_smb_volume*` commands, the MCP `upgrade_smb_to_direct` tool, and the indexer's `ensure_direct_smb`. Owns `UpgradeResult` (§ "Connect directly answers a gone volume").
   - `smb_direct_switch.rs`: the per-share "Use Cmdr's fast direct connection" switch, read and set by volume id for the volume switcher. Behind `get_smb_direct_connection_enabled` / `set_smb_direct_connection_enabled`. Owns `DirectConnectionSwitch` (§ "The per-share direct-connection switch").
-- **Mounting** (platform-specific via `#[path]` in `mod.rs`):
-  - `mount.rs`: macOS `NetFSMountURLSync` for native `/Volumes/` mounts, each success confirmed against `statfs` (§ "A reported mount counts once it's there"); also `unmount_smb_shares_from_host` (iterates `/Volumes/`, matches via `statfs`, unmounts via `diskutil`)
-  - `mount_linux.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way
-  - `share_access.rs`: both platforms' second opinion on a mount's "not found", asked of the server itself through
-    `mod.rs::mount_share`, the one async mount entry point both platforms share (§ "A share that says not found")
-  - `mount_watch.rs`: the `warn` while a mount call is stuck in the system's mount service. `mount_share` moves a
+- **Mounting** (`os_mount/`, a platform seam: `os_mount/platform/mod.rs` pins each arm's fns; `MountResult` and `MountError` are defined once in `os_mount/mod.rs`):
+  - `os_mount/platform/macos/mount.rs`: macOS `NetFSMountURLSync` for native `/Volumes/` mounts, each success confirmed against `statfs` (§ "A reported mount counts once it's there"); also `unmount_smb_shares_from_host` (iterates `/Volumes/`, matches via `statfs`, unmounts via `diskutil`)
+  - `os_mount/platform/linux/mount.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way
+  - `os_mount/platform/windows.rs`: no OS mount yet; a mount answers `MountError::Unexpected`
+  - `os_mount/share_access.rs`: every OS's second opinion on a mount's "not found", asked of the server itself through
+    `os_mount::mount_share`, the one async mount entry point every arm shares (§ "A share that says not found")
+  - `os_mount/mount_watch.rs`: the `warn` while a mount call is stuck in the system's mount service. `mount_share` moves a
     `MountWatch` into the blocking work, so it logs every 15 s (`SLOW_MOUNT`) for as long as the call is out, even past
     `DEFAULT_MOUNT_TIMEOUT_MS` (the timeout frees the caller, not the thread), and once more with the total when the call
     returns. Why: after a network change macOS's `NetAuthSysAgent` can wedge until `killall NetAuthSysAgent`, NetFS
@@ -137,7 +137,7 @@ guest/credentials toggle. `keychain.rs` delegates to `crate::secrets::store()` f
 (macOS Keychain, Linux Secret Service, encrypted file fallback). Passwords never stored in our settings file.
 `CMDR_SECRET_STORE=file` forces the plain file backend in dev and E2E builds (set by `tauri-wrapper.ts`); release builds ignore it (`secrets/CLAUDE.md`).
 
-To make this hold, every NetFS mount sets `UIOption = NoUI` (`open_option_entries` in `mount.rs`). Without it, NetFS
+To make this hold, every NetFS mount sets `UIOption = NoUI` (`open_option_entries` in `macos/mount.rs`). Without it, NetFS
 hands auth *failures* to NetAuthAgent even when we pass explicit credentials: the agent pops a system dialog ("You
 entered an invalid username or password...") on top of Cmdr, blocks the mount call while open, and returns
 `kNetAuthErrorInternal` (-6600) when dismissed. With `NoUI`, the same failure returns immediately as a typed code
@@ -175,7 +175,7 @@ cleartext password into `ps`-readable argv). See the "smbutil / smbclient fallba
 ### Always use IP when available
 
 Always pass the resolved IP from mDNS discovery when one is available; fall back to the hostname otherwise. The
-`.local` strip that fallback needs is `cmdr_smb::build_smb_addr`'s, and the reason for it lives with that code.
+`.local` resolution that fallback needs is `cmdr_smb::smb_addr`'s, and the reason for it lives with that code.
 
 ### Guest-first auth flow
 
@@ -215,13 +215,13 @@ discovery has paired the two.
 
 The fallback paths:
 - **macOS:** `smbutil view -G -N` (guest) or `smbutil view -N` (Keychain-backed; smbutil reads the system Keychain itself). **No authenticated smbutil fallback**; see the credential-channel note below.
-- **Linux:** `smbclient -L` (from `samba-client` package), guest or authenticated. If `smbclient` is not installed, returns a `MissingDependency` error with a distro-specific install command (detected via `/etc/os-release`). The `smb_smbutil.rs` Linux stubs delegate to `smb_smbclient.rs`.
+- **Linux:** `smbclient -L` (from `samba-client` package), guest or authenticated. If `smbclient` is not installed, returns a `MissingDependency` error with a distro-specific install command (detected via `/etc/os-release`). The Linux arm's `list_shares_cli_*` delegate to it.
 - **Other platforms:** stubs return `ProtocolError`.
 
 When smb2's authenticated listing returns empty or errors, the fallback diverges by platform (`smb_client.rs::list_shares_smb2`): **Linux** retries via `smbclient -A` (safe authfile); **macOS** surfaces the underlying smb2 failure (classified via `classify_error`, or `AuthFailed` on an empty result) so the user gets a real error and can still mount through the secure NetFS path.
 
 **Credential channel (keeping the password out of argv):** `smbclient` gets credentials via a 0o600 temp
-authentication file passed as `-A <file>` (`smb_smbclient.rs::write_smbclient_auth_file`), never `-U user%pass`, so the
+authentication file passed as `-A <file>` (`os_mount/platform/linux/smbclient.rs::write_smbclient_auth_file`), never `-U user%pass`, so the
 password never lands in the world-readable process argument list (`ps aux` / `/proc/<pid>/cmdline`). The temp file is
 created inside the blocking task and dropped (unlinked) the moment the call returns, success or error.
 
@@ -232,6 +232,54 @@ spawned child can't feed reliably. So Cmdr **never shells out to smbutil with an
 only ever builds passwordless `//host` / `//host:port` URLs, used by the guest (`-G -N`) and Keychain (`-N`) paths. The
 old URL-embedded-password leak is closed. The primary macOS mount path (`NetFSMountURLSync`) and smb2 share enumeration
 also never expose the password.
+
+### Requiring SMB encryption
+
+"Always require SMB encryption" (`network.requireSmbEncryption`, default off) or the managed policy's
+`RequireSMBEncryption`: `smb_encryption.rs` ORs the two (`effective`) into `cmdr_smb::SmbEncryption`, which every SMB
+session Cmdr builds reads at that moment (`crates/cmdr-smb/DETAILS.md` § "Requiring encryption"). Inputs: the stored
+setting at launch (`init`, beside `load_smb_link_consents`, before any volume is built), the settings applier's push
+(`set_require_smb_encryption`), and each policy change (`managed_policy::apply_change`). ❗ A session that's up keeps
+going until it's rebuilt; nothing is torn down on a flip (it would cut a running copy).
+
+What changes in this module while it's on:
+
+- **No CLI fallback at all** (`smb_client.rs::cli_fallback_allowed`): not the guest `smbutil view -G` on a
+  `ProtocolError`, not the Keychain `smbutil view -N`, and not Linux's `smbclient -A`. The CLIs know nothing about the
+  requirement, so their answer would come over a connection nobody checked.
+- **A guest listing refused for encryption reads as `AuthRequired`** (`guest_refusal_wants_an_account`): a guest
+  session has no keys, an account's may, so the frontend takes it to the Keychain and the sign-in sheet as it does for
+  any guest refusal. A server that can't encrypt at all then refuses the account too, and that listing answers
+  `ShareListError::EncryptionRequired` with its own words (`errors.shareList.encryptionRequired`).
+- **A direct connection refused for it is `UpgradeFailure::EncryptionRequired`**, a stuck reason with its own sentence
+  and no retry button (§ "Telling the user about a kernel-mount fallback").
+  Pinned by `smb_client_test.rs::smb_integration_required_encryption_sends_a_guest_listing_to_sign_in` against the
+  `guest` and `auth` fixtures (verified on smb2 0.41.0, 2026-11-05).
+- **The kernel mount is browsed only once it proves encrypted** (`smb_mount_gate.rs`, #966). macOS (or GVFS)
+  negotiates the mount on its own terms, and against a server that only offers encryption it runs in the clear, so a
+  share whose direct connection is refused, switched off, or not up yet would otherwise be browsed unencrypted.
+  - **Decision**: refuse, ❌ never browse with a warning. The setting promises Cmdr doesn't use an unencrypted SMB
+    connection, and `RequireSMBEncryption` makes the same promise to an organization. Not hostile in practice: Samba
+    and most NAS boxes offer a cipher, so an account's direct session encrypts and replaces the mount within seconds.
+  - **How**: under the requirement, `mount_volume` / `os_mount_volume` register an SMB kernel mount as an
+    `UnverifiedSmbMount`, which answers `VolumeError::EncryptionRequired` (the pane's "This share's connection isn't
+    encrypted" with "Open SMB settings"; a transfer's own stopped state). A background probe reads
+    `smbutil statshares -m <root>` (`SMB_CURR_ENCRYPT_ALGORITHM`: `OFF`, or the cipher, like `AES-128-GCM`) and hands
+    an encrypted mount to the plain `LocalPosixVolume`. A listing or stat waits for that same probe, so a pane opened
+    meanwhile lists normally. ❗ Fail closed: a probe that can't tell (no row, a hung mount, Linux's GVFS, which says
+    nothing about encryption) keeps the share refused (verified on macOS 27.0.1 against the `auth` fixture, a copy of it
+    with `smb encrypt = required`, and a QNAP, 2026-11-05; snapshots in `smb_mount_gate_test.rs`).
+  - **Every SMB kernel-mount volume is built there**: `mount_registration` (sweep, mount watcher, adoption),
+    `file_system::register_discovered_volumes`, Linux's mount watcher, and `smb_upgrade::return_to_os_mount`.
+  - **A flip applies at once** (`smb_encryption::apply` → `follow_requirement`): each SMB kernel mount swaps between
+    the plain mount and the gate through `register_replacing_predecessor`, so work running on it finishes and open
+    panes re-list. Unlike a direct session, the mount's own session can't be rebuilt by Cmdr, so waiting for "the next
+    session" would never come. The gate also reads the switch per call, so a lifted requirement lists at once.
+  - **The pane heals when the direct session lands**: live retry starts a new spell on `os_mount` → `direct`
+    (`apps/desktop/src/lib/file-explorer/pane/live-retry.svelte.ts`).
+  - **No slow-connection notice for a refused mount**: `register_smb_volume` skips it when the direct connection was
+    refused for encryption and `smb_mount_gate::refuses` the mount, since "you're still connected through macOS" would
+    be untrue; the pane's refusal says why. An encrypted mount still gets the notice.
 
 ### A listing names each share once
 
@@ -284,7 +332,8 @@ The password is fed to `gio mount` through the child's **stdin** (`run_gio_mount
 `known_shares.rs` uses an in-memory `Mutex<KnownSharesStore>` as single source of truth. Disk is a snapshot of the
 in-memory state, so concurrent mutations are safe (the mutex serializes all in-memory updates).
 
-`manual_servers.rs` uses a file-based read-modify-write pattern (no in-memory cache). A global `STORE_LOCK` mutex
+`manual_servers.rs` uses a file-based read-modify-write pattern (no in-memory cache of the entries; only the typed
+names are mirrored, for share labels, `manual_servers_names.rs`). A global `STORE_LOCK` mutex
 protects the entire read-modify-write cycle to prevent TOCTOU races where two threads could read the same disk state
 and one write clobbers the other.
 
@@ -340,8 +389,15 @@ already taken by a different server (via `statfs`), and if so picks `/Volumes/{s
 convention) and passes it as an explicit mount point to `NetFSMountURLSync`. The volume switcher shows
 `{share} on {server}` for SMB mounts so the user knows which server each volume belongs to.
 
+That label has one builder, `smb_share_label.rs` (mounted rows, saved rows, favorites, a moved share, and Ask Cmdr's
+facts all call it). The server half is the Name typed in the Add server sheet when a person named the server ("private
+on Home NAS", #913), matched by `SmbServer::is` (same port, same machine), else the address with the port off 445. The
+names come from `manual_servers_names.rs`, an in-memory mirror of the app's store refreshed on every read and write of
+that file (never a test's temp path), since the mount-table volume list has no `AppHandle` to read the file with.
+Finder's Get Info still shows the address.
+
 "Different server" is an identity comparison (`server_identity::same_machine`), never a string compare: `statfs`
-may report the existing mount as `Naspolya._smb._tcp.local` while we mount by `192.168.1.111`, and a string mismatch
+may report the existing mount as `Testnas._smb._tcp.local` while we mount by `192.168.50.10`, and a string mismatch
 would treat one NAS as two, force a second mount with `ForceNewSession`, and break session reuse. For the same reason,
 `mount_share_sync` returns early with `already_mounted: true` when `find_mount_path_for_share` finds the same
 server+share+port already mounted, skipping NetFS entirely.
@@ -349,7 +405,7 @@ server+share+port already mounted, skipping NetFS entirely.
 ### A mount gets its own session unless it shares server and account
 
 NetFS reuses an existing SMB session to the same HOSTNAME whatever the port, and a guest mount names no user to tell it
-otherwise. So `mount.rs::needs_own_session` also sets `ForceNewSession` when another SMB mount is up on the same machine
+otherwise. So `macos/mount.rs::needs_own_session` also sets `ForceNewSession` when another SMB mount is up on the same machine
 at a different port (another server), or on this server under a different account (guest counts as its own account).
 Without it, with 11482's `public` mounted at `public-1`, mounting 11480's `public` got NetFS's OK and nothing mounted
 (it rode 11482's session), and a guest mount of 11480's `public` next to 11482's `testuser` mount came up as
@@ -365,7 +421,7 @@ is `localhost`), so they take a machine-wide lock: `mount_test.rs::NetfsFixtureL
 
 NetFS has answered `0` for a share that never got mounted. In ERR-SHUSC, `observermch/data` came back OK, yet no FSEvents
 mount followed, `/Volumes` held only `Macintosh HD`, and the returned path listed as "Path not found". Why NetFS said so
-isn't known, so the code defends instead of explaining. `mount.rs::settle_netfs_answer` is the one place a NetFS code
+isn't known, so the code defends instead of explaining. `macos/mount.rs::settle_netfs_answer` is the one place a NetFS code
 becomes a `MountResult`, and a success (`0` or `EEXIST`) lands on the first sighting where `statfs` finds the mount:
 
 - **Where it looks, in order**: NetFS's own `mountpoints` answer, the disambiguation guess (`public-1`, which NetFS
@@ -380,14 +436,14 @@ becomes a `MountResult`, and a success (`0` or `EEXIST`) lands on the first sigh
   no credential answers it.
 
 Linux has the same shape: a zero exit from `gio mount` counts only for a folder GVFS lists under `/run/user/<uid>/gvfs`
-whose name says it's this share (`mount_linux.rs::find_gvfs_mount`, § "Linux GVFS folder names" below).
+whose name says it's this share (`linux/mount.rs::find_gvfs_mount`, § "Linux GVFS folder names" below).
 
 **No second guard in `register_smb_volume`.** Every caller hands it a live mount: the mount command only after the
 check above, and the watcher and the startup pass take the path from a `statfs` read that just succeeded. A mount whose
 identity reads `None` still dials, under the id built from the caller's server, port, and share.
 
 Pinned by `mount_test.rs` (`a_netfs_success_with_no_mount_of_the_share_is_not_a_mount` and its siblings, over fabricated
-`statfs` rows, since NetFS can't be made to lie on demand), `mount_linux.rs::a_share_is_found_by_its_port_and_account`,
+`statfs` rows, since NetFS can't be made to lie on demand), `linux/mount.rs::a_share_is_found_by_its_port_and_account`,
 and `NetworkMountView.test.ts` for the pane.
 
 ### Linux GVFS folder names
@@ -399,9 +455,9 @@ mount URL carried them. So `smb://testuser@localhost:11481/private` lands at
 `cmdr-e2e` image, `gio mount` then `ls`, 2026-10-10). Two consequences:
 
 - **The mount path is FOUND, ❌ never built.** `find_gvfs_mount` reads the folder names (`gvfsd-fuse` answers that
-  readdir from its own table, no server round trip) and matches each through `volumes_linux::parse_gvfs_smb_dirname`.
+  readdir from its own table, no server round trip) and matches each through `volumes::parse_gvfs_smb_dirname`.
   A path built from server and share alone missed every authenticated or off-445 share.
-- **The id comes off the name.** `volumes_linux::get_smb_mount_info` answers a GVFS share folder from its name (pure,
+- **The id comes off the name.** `volumes::get_smb_mount_info` answers a GVFS share folder from its name (pure,
   no syscall), so `volume_id_for_mount`, `identity_from_statfs`, and the saved row all key it by the same
   `(server, port, share)`. The Linux E2E fixtures sit on 445 by container name, which is why a port-less id never
   tripped them.
@@ -414,9 +470,9 @@ words it from the `errors.mount.*` catalog (`apps/desktop/src/lib/file-explorer/
 naming the host the way the pane shows it rather than by its address. ERR-SHUSC is why: a Hungarian UI showed the
 backend's English `Share "data" not found on "observermch"`.
 
-- **Every producer answers with data**: `mount.rs::error_from_code` (NetFS codes), `settle_netfs_answer`
-  (`MountMissing`), `share_access::clarified`, `mount_linux.rs::classify_mount_error` (`gio` stderr), and
-  `network::mount_share`'s timeout, cancel, and join-failure arms (`netfs_wedge::read_given_up`). Each keeps its diagnostic
+- **Every producer answers with data**: `macos/mount.rs::error_from_code` (NetFS codes), `settle_netfs_answer`
+  (`MountMissing`), `share_access::clarified`, `linux/mount.rs::classify_mount_error` (`gio` stderr), and
+  `network::os_mount::mount_share`'s timeout, cancel, and join-failure arms (`netfs_wedge::read_given_up`). Each keeps its diagnostic
   detail in the log.
 - **A variant exists where the fix differs.** `UnsupportedProtocol` (NetFS `-5996`) is fixed in the server's settings.
   `MountRefused` (NetAuth `-6602`) signed in and was still turned down, so ❌ it's not an auth question: the sign-in
@@ -428,7 +484,7 @@ backend's English `Share "data" not found on "observermch"`.
 - **A guest turned away is `AuthRequired`, ❌ never `AuthFailed`**: a guest typed no password to be wrong. NetFS answers a
   guest on a server that lets only accounts in with an auth code that maps to `AuthFailed` (-6600 in the field;
   verified on macOS 26.6.2 / 25G83 against the `auth` fixture, `smb_integration_mount_guest_on_an_accounts_only_server_asks_for_credentials`,
-  2026-09-11), so `network::mount_share` reads a guest's `AuthFailed` as `AuthRequired` on both platforms
+  2026-09-11), so `network::os_mount::mount_share` reads a guest's `AuthFailed` as `AuthRequired` on both platforms
   (`share_access::refusal_for_identity`). `gio`'s "permission denied" for a guest reads the same inside
   `classify_mount_error`, which is also the reading `share_access::clarified` gives any guest turned away.
 - **The wire tags are snake_case** (`share_not_found`), and `smb-sign-in.ts` branches on them. Change a variant on both
@@ -440,10 +496,10 @@ follow the error-copy rules).
 
 ## A mount Cmdr gave up on, and a wedged sign-in helper
 
-`network::mount_share` waits on `mount_share_sync` until the timeout or the caller's `CancellationToken`, whichever
+`network::os_mount::mount_share` waits on `mount_share_sync` until the timeout or the caller's `CancellationToken`, whichever
 comes first. Neither stops the NetFS call: its blocking thread stays inside `NetFSMountURLSync`. That matters because of
 the wedge in § Gotchas ("A wedged `NetAuthSysAgent` hangs every NetFS mount"): every call queues on the stuck daemon,
-so a retry only stacks another thread behind the first. `netfs_wedge.rs` owns both answers (#604, ERR-PRTPK); the
+so a retry only stacks another thread behind the first. `os_mount/netfs_wedge.rs` owns both answers (#604, ERR-PRTPK); the
 `warn` lines a stuck call leaves in the log come from `mount_watch.rs` (§ Module map), which rides the same thread.
 
 - **Reading a mount it gave up on** (`read_given_up`): waited at least `SUSPECT_AFTER` (10 s; a healthy mount takes
@@ -599,7 +655,7 @@ read refusals through the same `RefusedAt::of`, so the two can't disagree about 
 ## A share that says not found
 
 The kernel mount can't tell a missing share from a refused one. A guest mount of a share guests can list but not open
-and a mount of a share that doesn't exist both return `ENOENT`, which `mount.rs::error_from_code` maps to
+and a mount of a share that doesn't exist both return `ENOENT`, which `macos/mount.rs::error_from_code` maps to
 `ShareNotFound`. A wrong password is not one of them: it comes back as an auth code (`AuthFailed`). (verified on macOS
 26.6.2 / 25G83, `mount_share` against the `both` fixture's `private` share as guest, as `testuser` with a wrong and then
 the right password, and against a share that doesn't exist, 2026-09-10.) The server itself answers precisely: guest
@@ -647,7 +703,7 @@ The alternative is what this used to be: a command returning `HashMap<server_key
 which puts the KEY in the IPC contract. The caller then has to rebuild that key to read its own answer, so the rule
 exists twice, in two languages, and only one of them is the real one. It had already drifted. Rust keyed on
 `server_name.to_lowercase()` while the frontend looked up `host.name.toLowerCase()`, and neither is
-`credential_key`, so a server saved as `Naspolya` was invisible to a form opened on `Naspolya._smb._tcp.local`, which
+`credential_key`, so a server saved as `Testnas` was invisible to a form opened on `Testnas._smb._tcp.local`, which
 is exactly the case a hint exists for. The failure is silent (no pre-fill, no error), which is why it sat there.
 
 Keying on [`server_identity::credential_key`] is what pairs the name forms, and it is deliberately the SAME identity the
@@ -675,9 +731,12 @@ process. Rationale and the stdio trap it closes: the module doc on `subprocess.r
 
 ## The direct-connect fallback names its cause
 
-When smb2 can't connect, the share stays on the macOS kernel mount for the session: slower, and without the direct
-session's control surface. Both upgrade paths log that through `smb_connect_failure::log_direct_connect_failure`, on the
-`smb_fallback` target, naming who was turned away (the account, or a guest) and at which step.
+When smb2 can't connect, the share stays on the OS mount for the session: slower, and without the direct session's
+control surface. Both upgrade paths log that through `smb_connect_failure::log_direct_connect_failure`, on the
+`smb_fallback` target, naming who was turned away (the account, or a guest) and at which step. The line names this OS's
+own mount, machine, and route blockers from the `os_mount` seam's `MOUNT_LOG_WORDS` ("the macOS kernel mount" and "this
+Mac" on macOS, "the OS mount (GVFS or CIFS)" and "this computer" on Linux, #1112), since these lines land in error
+reports.
 
 It reads the refusal itself (`Refusal::of`) rather than describing the failure with `UpgradeFailure`. **`UpgradeFailure`
 has no refusal variant** and folds a rejected password into `Unexpected`: it crosses IPC to pick the network-error copy,
@@ -723,6 +782,17 @@ retries are spent would call a blip a block.
 announced through `SmbFellBackToOsMount`, which carries `display_name` for this sentence) and "Connect directly"
 (`try_smb_upgrade` → `UpgradeResult::NetworkError`). The frontend's words and button: `src/lib/file-explorer/network/DETAILS.md`
 § "This Mac blocked the connection".
+
+**Right after an update it's the permission, and the quiet sweep speaks.** An in-place update can leave the Local
+Network rule on the replaced binary's UUID (#1019, `../updater/DETAILS.md` § Local Network after an update). The first
+launch after an update re-announces the bundle, which fixes it; when a dial is still blocked on that launch,
+`os_mount_notice::effective_notice` turns even the launch sweep's `StayQuiet` into `Announce`, and the event's
+`after_update` makes the notice name the update and the switch. Only on that launch: a fresh install's first dial is
+refused the same way while macOS's prompt is still up, so `crate::after_update` tells an update from a first install
+(its version stamp, else an update check on record). And only where the OS has the permission
+(`os_mount_notice::update_explains_a_block` asks `PlatformCapabilities::local_network_permission`): `of_dial` reads the
+same evidence on Linux and Windows, where the blocker is a firewall whichever launch it is, so nothing is promoted and
+`after_update` stays `false` there.
 
 **The Add server probe only hints.** `check_reachability` has no mount to compare against, so a server that's off looks
 the same: it answers `AddServerError::Unreachable` as always, with `hint: LocalNetworkPermission` when the kernel refused
@@ -774,9 +844,9 @@ the migration, and what Forget does). What the code has to defend:
   wait; a kernel mount under way may still finish. A password the sheet offered is stored only after the mount went
   through.
 - **A Linux GVFS mount saves its place like a CIFS one**: `smb_upgrade::mounted_volume_id` reads the share folder's
-  name through `volumes_linux::get_smb_mount_info`, the same read the mount row's id comes off (§ "Linux GVFS folder
+  name through `volumes::get_smb_mount_info`, the same read the mount row's id comes off (§ "Linux GVFS folder
   names"). Known gap (#348): an unmount from outside Cmdr goes unnoticed, so the share stays registered and its saved
-  row stays hidden (`volumes_linux/DETAILS.md` § "A path inside a GVFS share resolves to the share").
+  row stays hidden (`volumes/platform/linux/DETAILS.md` § "A path inside a GVFS share resolves to the share").
 - **A restored tab on an unmounted saved share keeps its folder**: launch leaves the path unprobed and keeps the
   share's id (`pane/initialization.ts::restoreShareTab`), the `saved` row dials, and the pane enters that folder or the
   nearest one still there (`pane/DETAILS.md` § "A pane on a saved place").
@@ -826,13 +896,30 @@ an `authenticated` one on BOTH rows lets one id answer for the other.
 ## Telling the user about a kernel-mount fallback
 
 The log above answers "why is this share slow" for whoever reads logs. `os_mount_notice.rs` answers it for the person
-using the app: `announce_os_mount_fallback` emits `SmbFellBackToOsMount { volume_id, share, reason, display_name }`, and the frontend
+using the app: `announce_os_mount_fallback` emits `SmbFellBackToOsMount { volume_id, share, reason, display_name, after_update }`, and the frontend
 raises a notice with a "Try connecting directly" button (`src/lib/file-explorer/network/DETAILS.md` § "The OS-mount
 fallback notice").
 
 **A namespace on another server nobody allowed is `UpgradeFailure::OtherServerNotAllowed`**, which also drops the button,
 with its own sentence: repeating can't help, and nothing on this path can ask (`crates/cmdr-smb/DETAILS.md` § "Signing in
 through a link").
+
+**A connection whose security didn't check out is `NegotiationInvalid` or `EncryptionUnavailable`** (smb2 0.41), which
+drop the button too, each with its own sentence: smb2 closed a connection whose negotiation the server didn't confirm
+(`ErrorKind::NegotiateValidationFailed`, SMB 3.0 / 3.0.2; possible tampering), or the share requires encryption the
+connection agreed on no cipher for (`Error::EncryptionUnavailable`, read by variant since `EncryptionRequired` shares
+its `Unsupported` kind). Repeating gets the same negotiation. The kernel mount stays, and it checks its own negotiation.
+An unconfirmed negotiation also reaches the security log (`smb_connect_failure::record_security_refusal`, both upgrade
+paths; a share listing's through `smb_client.rs`, which also records a listing reply refused for its signature),
+`../security_log/DETAILS.md`. So does a dial whose sign-in reply was refused for its signature
+(`ErrorKind::SignatureInvalid`), marked `SmbSignatureSource::DirectConnection`: it raises its own security notice with no
+Reconnect, since the share stays on the kernel mount and there's no Cmdr session to reconnect (#1007,
+`../security_notices/DETAILS.md`). That notice replaces the fallback notice for this case: `record_security_refusal`
+answers `SecurityRecord::RaisesNotice`, and the auto path then skips `announce_os_mount_fallback`, whose "Try connecting
+directly" would only be refused again (#1013). An unconfirmed negotiation answers `RecordOnly`, so its fallback notice
+stays.
+`EncryptionRequired` (Cmdr's own "Always require SMB encryption", § "Requiring SMB encryption") is the third such
+reason: the same server gets the same answer until it or the setting changes.
 
 **The reason rides along so the notice can drop that button.** `UpgradeFailure::ShareNotOnServer` (the server answering
 `STATUS_BAD_NETWORK_NAME` at TreeConnect) is the one failure here that repeating cannot fix: the same identity asking
@@ -875,13 +962,13 @@ it identically. A NAS whose shares all remount at login would raise one notice p
 silence it replaces.
 
 **The ledger asks `server_identity::same_machine`, not a string key.** `statfs` echoes back whichever name form each
-mount used, so one NAS arrives as `192.168.1.111` on one mount and `Naspolya._smb._tcp.local` on the next. That's also
+mount used, so one NAS arrives as `192.168.50.10` on one mount and `Testnas._smb._tcp.local` on the next. That's also
 why the ledger is a `Vec` rather than a `HashSet`: identity here is an equivalence relation over the live mDNS state,
 not a value to hash. Its one weak spot is the same one `same_machine` documents: before discovery warms, an IP and a
 name look like two servers, so the worst case is two notices rather than one, never a missed one.
 
 **An E2E run never gets here at all.** The notice's one trigger is the auto-upgrade of a mount the app didn't make, and
-under E2E every such mount is the developer's own, on this machine reliably `/Volumes/naspi`. So the startup adopter
+under E2E every such mount is the developer's own, on this machine reliably `/Volumes/testshare`. So the startup adopter
 returns early (`test_mode::may_adopt_preexisting_network_mounts`, checked in
 `file_system::upgrade_existing_smb_mounts` BEFORE the scan), and no E2E run waits on mDNS for a real NAS, reaches for
 its Keychain entry, opens a session to it, or raises a toast about it that then fails whichever spec is running. The
@@ -933,8 +1020,8 @@ servers hub. Absence means on, so a
 without an `AppHandle` (the path is stashed at load), because "Connect directly" records consent from code the MCP
 executor calls too.
 
-**Matched by `server_identity::same_machine`, never a key.** `statfs` spells one NAS `192.168.1.111` on one mount and
-`Naspolya._smb._tcp.local` on the next, and a choice the other spelling can't see looks like the switch resetting
+**Matched by `server_identity::same_machine`, never a key.** `statfs` spells one NAS `192.168.50.10` on one mount and
+`Testnas._smb._tcp.local` on the next, and a choice the other spelling can't see looks like the switch resetting
 itself. Setting it clears every entry naming the share first, so one share keeps one entry. The auto path passes both
 the `statfs` name and the address it resolved, so discovery that has just resolved the name is what pairs them.
 
@@ -1203,7 +1290,7 @@ publishes `name_source: fallback` for an unnamed account so the frontend never d
 `connect_and_register` (the name a live volume is built with).
 
 ❗ **A label that looks exactly like the address sends a person to edit the wrong field.** Unnamed servers were saved
-with the whole typed address as their name (`sftp://david@192.168.1.111:22/share/ZFS18_DATA/naspi`), which left the
+with the whole typed address as their name (`sftp://test_user_3@192.168.50.10:22/share/ZFS1_DATA/testshare`), which left the
 edit sheet's name as its only URL-shaped field, and a root got widened through the name. So each store's load runs
 `clear_address_shaped_names`, which unnames an entry whose name `saved_server_fields::spells_own_address` reads as that
 entry's OWN address, and writes the file back only when one changed. Conservative, because a match erases a name:
@@ -1385,16 +1472,18 @@ credential's shape (`user_empty`, `user_domain=none|backslash|at`, `password_emp
 - **NetFS error 17 (EEXIST) is success** (macOS): the share is already mounted, so `already_mounted: true`, once `statfs` finds that mount (§ "A reported mount counts once it's there").
 - **mDNS service type must include `.local.`**: `mdns-sd` requires full form `"_smb._tcp.local."` (trailing dot). Without it, browse() fails silently.
 - **`mdns-sd` 0.21.5 is the floor**: older releases retry a failed IPv4 multicast join every 5 s, forever, on Macs whose VM or container runtime (OrbStack, Docker, UTM) brings `bridge1NN` interfaces up and down. The join comes back `AddrInUse`, the interface never got recorded, and every IP check retried it: 9,322 retries and 29 MB of logs from one `bridge102` in a 39-hour run. 0.21.5 treats `AddrInUse` as already joined and keeps a shared membership when one interface goes away (keepsimple1/mdns-sd#513). Windows reports a repeated join as `WSAEINVAL`, which 0.21.5 still retries (verified on 0.21.5, OrbStack network churn A/B and upstream CI, 2026-10-01).
-- **Account name is keyed by server identity, not the raw string**: `make_account_name` runs the server through `server_identity::credential_key` (lowercase + strip the mDNS service suffix / `.local` down to the bare instance name), so `Naspolya`, `naspolya.local`, and `Naspolya._smb._tcp.local` all key the same entry. Without this the frontend saved under the mDNS instance name while the OS-mount upgrade path looked up by the `statfs` service name, so a just-saved password was never found on the next connect (the picker kept showing the `os_mount` dot and re-prompted). IP literals have no bare form and pass through unchanged.
-- **A port off 445 is part of the key** (`smb://localhost:11482`): `credential_key` keeps it in whichever form it arrives (the sheet's discovery name `nas.local:11482`, or `server_identity::smb_server(host, port)` from the upgrade), and drops 445, so a standard NAS keys exactly as before. `smb_server_address::get_keychain_password` takes the mount's port and tries the port-keyed names first, then (off 445) the port-less ones a password saved earlier sits under. Without the port on the upgrade side, a password the sheet saved for `localhost:11482` was never found and the direct session went out as a guest while the macOS mount was signed in. ❗ The system-keychain (Finder) read in `smb_connect_directly` is still matched by server name only.
+- **Account name is keyed by server identity, not the raw string**: `make_account_name` runs the server through `server_identity::credential_key` (lowercase + strip the mDNS service suffix / `.local` down to the bare instance name), so `Testnas`, `testnas.local`, and `Testnas._smb._tcp.local` all key the same entry. Without this the frontend saved under the mDNS instance name while the OS-mount upgrade path looked up by the `statfs` service name, so a just-saved password was never found on the next connect (the picker kept showing the `os_mount` dot and re-prompted). IP literals have no bare form and pass through unchanged.
+- **A port off 445 is part of the key** (`smb://localhost:11482`): `credential_key` keeps it in whichever form it arrives (the sheet's discovery name `testnas.local:11482`, or `server_identity::smb_server(host, port)` from the upgrade), and drops 445, so a standard NAS keys exactly as before. `smb_server_address::get_keychain_password` takes the mount's port and tries the port-keyed names first, then (off 445) the port-less ones a password saved earlier sits under. Without the port on the upgrade side, a password the sheet saved for `localhost:11482` was never found and the direct session went out as a guest while the macOS mount was signed in. ❗ The system-keychain (Finder) read in `smb_connect_directly` is still matched by server name only.
+- **A trailing dot goes from the host half, before the port** (#915): the Add server sheet keeps a typed `testnas.local.:11481` as the discovery name, and `credential_key` used to trim the dot only off the whole string, so the sheet's sign-in filed `smb://testnas.local.:11481` while the upgrade and "Connect directly" filed `smb://nas:11481`. Now both key `nas:11481`. A forget also deletes the old spelling (`keychain::legacy_account_name`), so a password saved before the fix can't outlive its server.
+- **Every SMB secret Forget reads one scope** (`saved_servers::smb_hosts::smb_secret_scope`, #915): a host's listing id or a share's place id, resolved to every name the host's password can sit under (`SmbHostGroup::credential_names`: the dialed address, the discovery name, each row's server name and mount address, a discovered twin) plus the shares whose own entries go. `forget_server_secret`, `has_server_secret`, and `forget_saved_smb_host_password` all use it. Keyed by the share row's server name alone, the share's Forget missed the entries a mount or "Connect directly" filed under the dialed IP or the resolved hostname, and an SMB host's listing id answered a silent `false`.
 - **Linux `gio mount` requires GVFS**: The `gvfs-smb` package must be installed. Standard on Ubuntu/Fedora GNOME desktops. KDE desktops may need it explicitly.
 - **macOS smbutil and NetFSMountURLSync fail with loopback IP + non-standard port**: `//127.0.0.1:10480` gives "Broken pipe", but `//localhost:10480` works. `build_smbutil_url` and `NetworkMountView.svelte` both fall back to hostname when IP is `127.0.0.1` or `::1`. This matters for E2E testing against Docker containers on localhost.
-- **Mount URL must include port when non-standard**: `mount_share_sync` builds `smb://server:port/share` for non-445 ports. The port is passed as a separate parameter through `mount_share` → `mount_share_sync`, not embedded in the server string (embedding it would cause `cmdr_smb::build_smb_addr` to double the port: `localhost:10480:10480`). `SmbMountInfo.port` extracts the port from `statfs` mount source for upgrade paths.
+- **Mount URL must include port when non-standard**: `mount_share_sync` builds `smb://server:port/share` for non-445 ports. The port is passed as a separate parameter through `mount_share` → `mount_share_sync`, not embedded in the server string (embedding it would cause `cmdr_smb::smb_addr` to double the port: `localhost:10480:10480`). `SmbMountInfo.port` extracts the port from `statfs` mount source for upgrade paths.
 - **Manual hosts always set `hostname`**: The share listing pipeline guards on `host.hostname` being truthy. `create_network_host` always sets `hostname` (to the address, even for IPs) so manual hosts flow through the pipeline correctly.
 - **SMB upgrade waits briefly for mDNS to warm**: the browse runs only while something needs it (§ "Discovery runs only
   while something needs it"), so every upgrade meets a cold cache: `statfs` gives an IP (or an mDNS service name) and
   nothing fresh pairs it with a name yet. Stored Keychain credentials are keyed by mDNS hostname
-  (`smb://naspolya/share`), not by IP, so a sync IP→hostname lookup misses and we'd prompt the user for credentials they
+  (`smb://testnas/share`), not by IP, so a sync IP→hostname lookup misses and we'd prompt the user for credentials they
   already saved; a service name has nothing to dial at all. So every upgrade calls
   `smb_server_address::discover_server`, which holds the browse and polls the fresh host list every 100 ms up to 1500 ms
   for a private-range IPv4 or a service name. Other addresses (Tailscale, public DNS) skip the wait, since mDNS won't
@@ -1418,4 +1507,4 @@ credential's shape (`user_empty`, `user_domain=none|backslash|at`, `password_emp
   2026-09-05: 39 consecutive timeouts across two commits and two worktrees, then a 1.5 s pass immediately after the
   restart, with no code change.) What the app does about it for a user: § "A mount Cmdr gave up on, and a wedged
   sign-in helper".
-- **`statfs` can return mDNS service names instead of IPs**: When macOS auto-reconnects an SMB mount on login, `statfs.f_mntfromname` may contain `//user@Naspolya._smb._tcp.local/share` instead of `//user@192.168.1.111/share`. These service names are not DNS-resolvable. `resolve_server_address()` in `smb_server_address.rs` detects these (by checking for `._tcp`/`._udp`) and resolves them to IPs via `fresh_discovered_hosts()`. All upgrade paths (startup, mount-time, manual) go through this resolution. Similarly, `friendly_server_name()` extracts the display name (e.g., `Naspolya`) for UI display.
+- **`statfs` can return mDNS service names instead of IPs**: When macOS auto-reconnects an SMB mount on login, `statfs.f_mntfromname` may contain `//user@Testnas._smb._tcp.local/share` instead of `//user@192.168.50.10/share`. These service names are not DNS-resolvable. `resolve_server_address()` in `smb_server_address.rs` detects these (by checking for `._tcp`/`._udp`) and resolves them to IPs via `fresh_discovered_hosts()`. All upgrade paths (startup, mount-time, manual) go through this resolution. Similarly, `friendly_server_name()` extracts the display name (e.g., `Testnas`) for UI display.

@@ -59,6 +59,8 @@ mod pipeline;
 mod quick_filter;
 mod refresh;
 mod reread;
+mod rt;
+mod search_rows;
 mod sorting;
 mod stall;
 mod stalled_on;
@@ -80,21 +82,23 @@ pub use listing_id::ListingId;
 pub use operations::{ListingLookupError, PaneMarks, ResortResult, RowBeside, RowSpan, SelectionSnapshot};
 pub use quick_filter::{NameFilterResult, OnNoMatch};
 pub use reread::{ReadTicket, RefreshOutcome};
-pub use sorting::{
-    DirectorySortMode, EffectiveSort, SortColumn, SortOrder, SortableEntry, entry_comparator, sort_entries,
-};
+// The sort vocabulary is `cmdr-sort`'s; re-exported so a host names a sort and
+// the comparator that applies it from one place.
+pub use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
+pub use search_rows::{SearchSortAnswer, SearchSortRow, sort_search_rows};
+pub use sorting::{EffectiveSort, SortableEntry, entry_comparator, sort_entries};
 pub use stalled_on::StalledOn;
 pub use stats::ListingStats;
 pub use streaming::ListingRequest;
 pub use visible_rows::VisibleRows;
 
+use crate::rt::Instant;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock, Weak};
-use std::time::Instant;
 
-use tokio::runtime::Handle;
+use crate::rt::Runtime;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 
@@ -130,7 +134,7 @@ pub(crate) struct Inner {
     /// The runtime every spawn goes to. ❌ Never `tokio::spawn` in the engine:
     /// it INHERITS an ambient runtime, and a watcher's OS thread has none, so it
     /// panics there.
-    runtime: Handle,
+    runtime: Runtime,
     /// Rows a pane sees that no volume holds, in the order the host added them.
     overlays: Vec<Arc<dyn ListingOverlay>>,
     /// Who hears every open and close, in the order the host added them.
@@ -169,7 +173,7 @@ impl Inner {
 
     /// Milliseconds since this engine's epoch: what `last_accessed_ms` holds.
     pub(crate) fn epoch_millis_now(&self) -> u64 {
-        self.epoch.elapsed().as_millis() as u64
+        rt::since(self.epoch).as_millis() as u64
     }
 
     /// `path` in the spelling `volume_id`'s volume keys listings under.
@@ -292,6 +296,8 @@ mod engine_test;
 mod find_file_index_test;
 #[cfg(test)]
 mod fuzzy_jump_test;
+#[cfg(test)]
+mod hidden_count_test;
 #[cfg(test)]
 mod hidden_files_test;
 #[cfg(test)]

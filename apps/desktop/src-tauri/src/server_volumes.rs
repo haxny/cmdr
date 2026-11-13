@@ -229,6 +229,7 @@ pub(crate) fn location_from_place(place: ServerPlace) -> LocationInfo {
         is_disk_image: false,
         shares_disk_with_others: false,
         is_cloud_mount: false,
+        case_sensitive: crate::volumes::SERVER_PLACE_CASE_SENSITIVE,
         fs_type: Some(place.fs_type.to_string()),
         supports_trash: false,
         connection_state: Some(place.state),
@@ -312,6 +313,7 @@ fn fold_saved_smb_shares(
             is_disk_image: false,
             shares_disk_with_others: false,
             is_cloud_mount: false,
+            case_sensitive: crate::volumes::SMB_SHARE_CASE_SENSITIVE,
             fs_type: Some("smbfs".to_string()),
             supports_trash: false,
             connection_state: Some(ConnectionState::Saved),
@@ -327,9 +329,9 @@ fn fold_saved_smb_shares(
 }
 
 /// What a saved SMB share is called while unmounted: the mount row's own spelling
-/// (`volumes/mounts.rs::network_name`), so a share reads the same greyed as it does mounted.
+/// (`volumes/platform/macos/mounts.rs::network_name`), so a share reads the same greyed as it does mounted.
 fn saved_share_name(share: &crate::network::known_shares::KnownNetworkShare) -> String {
-    format!("{} on {}", share.share_name, share.server_name)
+    crate::network::smb_share_label::saved(share)
 }
 
 /// The switcher's name for a SAVED place nobody has connected (an SFTP, WebDAV, S3, or NFS

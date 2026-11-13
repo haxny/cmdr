@@ -23,8 +23,12 @@ use std::sync::Arc;
 use std::sync::RwLock as StdRwLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 
+mod apple_double;
 mod attributes;
+mod checkpointed_write;
+mod closing_reads;
 mod copy;
+mod copy_xattrs;
 mod dfs_links;
 mod foreground_yield;
 mod link_watch;
@@ -37,6 +41,7 @@ mod query;
 mod random_reader;
 mod read_stream;
 mod reconnect;
+mod resume;
 mod scan;
 mod scan_pool;
 mod session;
@@ -48,7 +53,9 @@ mod state;
 mod transfer_session;
 mod volume_impl;
 mod watcher;
+mod write_carries;
 mod write_stream;
+mod xattrs;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -113,7 +120,7 @@ const BACKEND: BackendName = "smb";
 #[derive(Clone)]
 pub struct SmbConnectionParams {
     /// Resolved server address (IP or hostname, ready to pass to
-    /// [`build_smb_addr`](crate::build_smb_addr)).
+    /// [`smb_addr`](crate::smb_addr)).
     ///
     /// NFC-normalized: see [`SmbConnectionParams::new`].
     pub server: String,
@@ -259,6 +266,9 @@ struct SmbVolumeInner {
     /// the next `spawn_watcher`, whose session names it to the server
     /// (`session_build::retired_session_id`). The watcher's own predecessor only.
     retired_watcher_session: std::sync::Mutex<Option<smb2::types::SessionId>>,
+    /// Whether the share has named streams, which is what an xattr is here. Learned
+    /// once at connect (`xattrs.rs`), `true` until then.
+    stores_xattrs: AtomicBool,
     /// Single-flight guard for `attempt_reconnect`. Concurrent callers (FE
     /// backoff cycle + lazy nav-time retry) wait on the same in-flight attempt
     /// instead of dog-piling the server.
@@ -331,6 +341,15 @@ struct SmbVolumeInner {
     /// The watches on DFS links a pane shows a folder behind, each held by the
     /// listings open there (`link_watch.rs`).
     link_watches: Arc<link_watch::LinkWatches>,
+    /// The streamed reads whose CLOSE is on its way, which a delete of the same
+    /// path waits for (`closing_reads.rs`).
+    closing_reads: Arc<closing_reads::ClosingReads>,
+    /// Whether this share keeps AppleDouble `._` files, and the ones a delete
+    /// took (`apple_double.rs`).
+    sidecars: apple_double::Sidecars,
+    /// The checkpoints failed uploads left in their temps, each waiting for its
+    /// continuation (`checkpointed_write.rs`).
+    write_checkpoints: checkpointed_write::WriteCheckpoints,
     /// The connection the current `client` owns, readable without the client
     /// mutex, so the transfer watchdog can ask whether the server is still talking
     /// (`Volume::connection_liveness`) and how many bytes it has sent. Swapped in
@@ -400,6 +419,7 @@ impl SmbVolume {
                 state: SessionCell::new(ConnectionState::Direct, SessionGeneration::FIRST),
                 watcher_cancel: std::sync::Mutex::new(None),
                 retired_watcher_session: std::sync::Mutex::new(None),
+                stores_xattrs: AtomicBool::new(true),
                 reconnect_lock: Arc::new(tokio::sync::Mutex::new(())),
                 unmounted: Arc::new(AtomicBool::new(false)),
                 retirement: Arc::new(Retirement::new()),
@@ -410,6 +430,9 @@ impl SmbVolume {
                 spellings: spelling::SpellingCache::default(),
                 link_paths: dfs_links::LinkPaths::default(),
                 link_watches: Arc::default(),
+                closing_reads: Arc::default(),
+                sidecars: apple_double::Sidecars::default(),
+                write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
                 live_connection,
                 transfer,
                 active_mount_path: Arc::new(StdRwLock::new(mount_path)),
@@ -462,7 +485,7 @@ impl SmbVolume {
     ///
     /// An unrecorded `new_root` is treated as another mount of the SHARE ROOT,
     /// which is what every ordinary mount is and what this method assumed before
-    /// anchored mounts existed at all (`/Volumes/naspi-1` beside `/Volumes/naspi`).
+    /// anchored mounts existed at all (`/Volumes/testshare-1` beside `/Volumes/testshare`).
     /// Roots reach the registry from more places than the SMB upgrade path (the
     /// FSEvents watcher registers a fallback volume too), so refusing an
     /// unrecorded one would strand a share on a dead mount for the common case.
@@ -580,6 +603,7 @@ pub async fn connect_smb_volume(
 ) -> Result<SmbVolume, smb2::Error> {
     let (client, tree) = build_session(&params, None).await?;
     let vol = SmbVolume::new(name, anchor, volume_id, params.clone(), client, tree, host);
+    vol.learn_xattr_support().await;
     vol.inner.spawn_watcher(&params, SessionGeneration::FIRST);
     // PII-free analytics: a direct SMB connection succeeded. No host / share / credential
     // identifiers ever cross.
@@ -656,10 +680,10 @@ mod params_test {
     /// not a rewrite.
     #[test]
     fn new_leaves_composed_names_alone() {
-        let params = SmbConnectionParams::new("naspolya", "R\u{e9}gi NAS", 445, Some("david"), Some("pw"));
+        let params = SmbConnectionParams::new("testnas", "R\u{e9}gi NAS", 445, Some("test_user_3"), Some("pw"));
         assert_eq!(params.share_name, "R\u{e9}gi NAS");
-        assert_eq!(params.server, "naspolya");
-        assert_eq!(params.username, "david");
+        assert_eq!(params.server, "testnas");
+        assert_eq!(params.username, "test_user_3");
     }
 
     /// The password stays out of `{:?}`, the way smb2's own `ClientConfig` keeps
@@ -668,10 +692,13 @@ mod params_test {
     /// user attaches to a report.
     #[test]
     fn debug_output_hides_the_password() {
-        let params = SmbConnectionParams::new("naspolya", "photos", 445, Some("david"), Some("hunter2-secret"));
+        let params = SmbConnectionParams::new("testnas", "photos", 445, Some("test_user_3"), Some("hunter2-secret"));
         let printed = format!("{params:?}");
         assert!(!printed.contains("hunter2-secret"), "leaked: {printed}");
-        assert!(printed.contains("david") && printed.contains("photos"), "{printed}");
+        assert!(
+            printed.contains("test_user_3") && printed.contains("photos"),
+            "{printed}"
+        );
     }
 }
 
@@ -683,15 +710,23 @@ mod params_test {
 // the volume registry, the listing cache); see `DETAILS.md` § "Which side a test
 // lives on".
 #[cfg(test)]
+mod apple_double_integration_test;
+#[cfg(test)]
 mod attributes_integration_test;
 #[cfg(test)]
 mod black_hole_proxy;
 #[cfg(test)]
+mod checkpointed_write_integration_test;
+#[cfg(test)]
 mod conformance_test;
+#[cfg(test)]
+mod copy_xattrs_integration_test;
 #[cfg(test)]
 mod credit_cap_proxy;
 #[cfg(test)]
 mod dfs_links_integration_test;
+#[cfg(test)]
+mod encryption_integration_test;
 #[cfg(test)]
 mod forbidden_chars_integration_test;
 #[cfg(test)]
@@ -705,6 +740,8 @@ mod previous_session_integration_test;
 #[cfg(test)]
 mod read_stream_integration_test;
 #[cfg(test)]
+mod reattach_integration_test;
+#[cfg(test)]
 mod retirement_test;
 #[cfg(test)]
 mod session_integration_test;
@@ -716,3 +753,5 @@ mod unicode_names_integration_test;
 mod wire_shape_integration_test;
 #[cfg(test)]
 mod write_stream_integration_test;
+#[cfg(test)]
+mod xattrs_integration_test;

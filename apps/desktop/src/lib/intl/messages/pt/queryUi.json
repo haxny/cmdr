@@ -76,13 +76,9 @@
   "@queryUi.empty.aiBadge": {
     "sourceHash": "11fb682"
   },
-  "queryUi.empty.tip": "Dica: <newKey>⌘N</newKey> começa do zero, <historyKey>⌘H</historyKey> mostra buscas recentes.",
-  "@queryUi.empty.tip": {
-    "sourceHash": "6d00976"
-  },
-  "queryUi.empty.tipAi": "Dica: <newKey>⌘N</newKey> começa do zero, <historyKey>⌘H</historyKey> mostra buscas recentes, <aiKey>⌘Enter</aiKey> executa uma busca por IA.",
-  "@queryUi.empty.tipAi": {
-    "sourceHash": "e83a0d6"
+  "queryUi.empty.keysTip": "Dica: <newChip></newChip> começa do zero, <historyChip></historyChip> mostra as buscas recentes.",
+  "@queryUi.empty.keysTip": {
+    "sourceHash": "cbc047b"
   },
   "queryUi.ai.cloudOff.body": "A IA na nuvem está desativada. Permita-a em Ajustes > IA para usar este modo.",
   "@queryUi.ai.cloudOff.body": {
@@ -623,13 +619,15 @@
   "@queryUi.date.preset.lastWeek": {
     "sourceHash": "1e4419c"
   },
-  "queryUi.date.preset.thisMonth": "1º de {month} {time}",
+  "queryUi.date.preset.thisMonth": "{date} {time}",
   "@queryUi.date.preset.thisMonth": {
-    "sourceHash": "030ee23"
+    "sourceHash": "ed860a4",
+    "sameAsSourceJustification": "Placeholder-only composer: {date} arrives already worded by pt-BR Intl (1 de mai.), and pt-BR puts the time after the date with a plain space, as English does."
   },
-  "queryUi.date.preset.lastMonth": "1º de {month} de {year}, {time}",
+  "queryUi.date.preset.lastMonth": "{date}, {time}",
   "@queryUi.date.preset.lastMonth": {
-    "sourceHash": "0838509"
+    "sourceHash": "1a88956",
+    "sameAsSourceJustification": "Placeholder-only composer: {date} arrives already worded by pt-BR Intl with its year, and pt-BR separates date and time with a comma, like the sibling yearStart (1º de janeiro de {year}, {time})."
   },
   "queryUi.date.preset.yearStart": "1º de janeiro de {year}, {time}",
   "@queryUi.date.preset.yearStart": {

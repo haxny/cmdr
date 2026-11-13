@@ -47,9 +47,9 @@
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
   },
-  "viewer.error.linkTargetUnreachable": "Den här filen ligger bakom en länk till en annan server, och Cmdr kan inte nå den servern just nu. Kontrollera att servern är igång och försök igen.",
+  "viewer.error.linkTargetUnreachable": "Sökvägen till den här filen leder via en länk till en annan server, och Cmdr kan inte nå den servern just nu. Kontrollera att servern är igång och försök igen.",
   "@viewer.error.linkTargetUnreachable": {
-    "sourceHash": "8dcb736"
+    "sourceHash": "0540c9a"
   },
   "viewer.error.retry": "Försök igen",
   "@viewer.error.retry": {
@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "Det här är råvyn av filen. Du vill nog hellre visa själva <kindName>{category, select, image {bilden} document {dokumentet} other {{ext}-filen}}</kindName>. Stäng då det här fönstret och tryck på <quickLookKey></quickLookKey> för att öppna Överblick, eller tryck på <openKey></openKey> (eller dubbelklicka på filen) för att öppna den i tillhörande app.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "Det här är råvyn av filen. Du vill nog hellre visa {category, select, image {själva <kindName>bilden</kindName>} document {själva <kindName>dokumentet</kindName>} other {själva <kindName>{ext}-filen</kindName>}}. Stäng då det här fönstret och tryck på <quickLookKey></quickLookKey> för att öppna Överblick, eller tryck på <openKey></openKey> (eller dubbelklicka på filen) för att öppna den i tillhörande app.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "Det här är råvyn av filen. Du vill nog hellre visa {category, select, image {själva <kindName>bilden</kindName>} document {själva <kindName>dokumentet</kindName>} other {själva <kindName>{ext}-filen</kindName>}}. Stäng då det här fönstret och tryck på <quickLookKey></quickLookKey> för att öppna Överblick, eller dubbelklicka på filen för att öppna den i tillhörande app.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "Det här är råvyn av filen. Du vill nog hellre visa {category, select, image {själva <kindName>bilden</kindName>} document {själva <kindName>dokumentet</kindName>} other {själva <kindName>{ext}-filen</kindName>}}. Stäng då det här fönstret och tryck på <openKey></openKey> (eller dubbelklicka på filen) för att öppna den i tillhörande app.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "Det här är råvyn av filen. Du vill nog hellre visa {category, select, image {själva <kindName>bilden</kindName>} document {själva <kindName>dokumentet</kindName>} other {själva <kindName>{ext}-filen</kindName>}}. Stäng då det här fönstret och dubbelklicka på filen för att öppna den i tillhörande app.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "Stäng",
   "@viewer.binaryWarning.dismiss": {
@@ -330,18 +342,18 @@
   "@viewer.statusBar.hint.image": {
     "sourceHash": "bca0205"
   },
-  "viewer.statusBar.hint.wrap": "{key} radbyte",
+  "viewer.statusBar.hint.wrap": "<key></key> radbyte",
   "@viewer.statusBar.hint.wrap": {
-    "sourceHash": "b30ce00"
+    "sourceHash": "3460cf6"
   },
-  "viewer.statusBar.hint.tail": "{key} tail",
+  "viewer.statusBar.hint.tail": "<key></key> tail",
   "@viewer.statusBar.hint.tail": {
-    "sourceHash": "63d25d1",
-    "sameAsSourceJustification": "'tail' is the Tail button's loanword (viewer.toolbar.tail.label, terms.json tail → Tail), lowercased like the sibling hints; the key glyph stays as is."
+    "sourceHash": "55206fc",
+    "sameAsSourceJustification": "'tail' is the Tail button's loanword (viewer.toolbar.tail.label, terms.json tail → Tail), lowercased like the sibling hints; the key cap stays as is."
   },
-  "viewer.statusBar.hint.search": "{key} sök",
+  "viewer.statusBar.hint.search": "<key></key> sök",
   "@viewer.statusBar.hint.search": {
-    "sourceHash": "1cf8c07"
+    "sourceHash": "a638ec6"
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
@@ -368,9 +380,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "Stora inklistringar kan göra andra appar långsammare. Prova att söka (⌘F) för att begränsa det.",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "Stora inklistringar kan göra andra appar långsammare. Prova att söka (<key></key>) för att begränsa det.",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "Avbryt",
   "@viewer.copyDialog.cancel": {
@@ -384,9 +396,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "Det är större än urklippsgränsen på 100 MB. Prova att söka (⌘F) för att hitta det du behöver, eller spara markeringen som en fil.",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "Det är större än urklippsgränsen på 100 MB. Prova att söka (<key></key>) för att hitta det du behöver, eller spara markeringen som en fil.",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "Filen ändrades på disken. Läs in på nytt?",
   "@viewer.reloadToast.grew": {
@@ -404,9 +416,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "Den här filen finns inte kvar längre. Försök igen om den kommer tillbaka.",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "Det gick inte att läsa in filen på nytt. Kontrollera att du fortfarande kan öppna den och försök sedan igen.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "Försök igen",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "Disken tar ett tag på sig att svara. Försök igen om en stund?",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "Det gick inte att slå på Tail-läget. Försök igen?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "Det gick inte att stänga av Tail-läget. Försök igen?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "Det gick inte att byta teckenkodning. Försök igen?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "{size} i urklipp",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "Inget är markerat, så inget kopierades. Markera lite text först.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "Det gick inte att nå urklipp. Försök igen?",
   "@viewer.copy.clipboardUnreachable": {
@@ -419,10 +463,6 @@
   "viewer.copy.copyFailed": "Det gick inte att kopiera markeringen. Försök igen?",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "Det gick inte att läsa markeringen. Försök igen?",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "Spara markering",
   "@viewer.saveAs.title": {
@@ -484,7 +524,7 @@
   "@viewer.selection.toEndOfFileNoLine": {
     "sourceHash": "e7e0442"
   },
-  "viewer.error.linkNeedsConsent": "Den här filen ligger bakom en länk till en annan server som Cmdr inte får logga in på ännu. Öppna dess mapp i en panel för att bestämma.",
+  "viewer.error.linkNeedsConsent": "Den här filen ligger bakom en länk till en annan server, och Cmdr har inte tillåtelse att logga in där ännu. Öppna dess mapp i en panel för att bestämma.",
   "@viewer.error.linkNeedsConsent": {
     "sourceHash": "b9b3e1f"
   }

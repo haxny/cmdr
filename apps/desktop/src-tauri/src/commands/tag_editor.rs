@@ -536,7 +536,10 @@ pub async fn tags_native_edit(
     #[cfg(target_os = "macos")]
     {
         let id = crate::tag_editor::window::native_edit_id_of(action);
-        if let Err(e) = app.run_on_main_thread(move || crate::menu::send_native_edit_action(id)) {
+        if let Err(e) = {
+            let handle = app.clone();
+            app.run_on_main_thread(move || crate::menu::send_native_edit_action(&handle, id))
+        } {
             log::warn!("couldn't hand an edit action back to a Tags window: {e}");
         }
     }

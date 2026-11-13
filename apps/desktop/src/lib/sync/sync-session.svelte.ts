@@ -141,7 +141,10 @@ class SyncSessionState {
   /** The compare that will open the session; another one waits for it, so the dialog never holds two. */
   private firstCompare: Promise<void> | null = null
 
-  constructor(private readonly deps: SyncSessionDeps) {
+  private readonly deps: SyncSessionDeps
+
+  constructor(deps: SyncSessionDeps) {
+    this.deps = deps
     this.roots = deps.roots
   }
 

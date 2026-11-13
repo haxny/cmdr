@@ -74,8 +74,14 @@ the mount/destroy hooks, the DOM refs, and the template.
   and the announcement throttle. No Tauri, no coverage vocabulary; § Streaming has the whole shape.
 - **`recent-popover.svelte.ts`** — the dropdown's open flag plus its focus-restore rules (`close()` defers a frame and
   yields to whoever claimed focus; `closeAndFocus()` waits a tick past the popover's own focus trap).
-- **`query-shortcuts.ts`** — pure key routing: `matchKey` (modifier-superset rejection + the macOS Option-glyph `code`
-  fallback), `modeForShortcutNumber`, and `routeModifierShortcut(e, handlers)`.
+- **`query-shortcuts.ts`** — pure key routing: `modeForShortcutNumber` and `routeModifierShortcut(e, handlers)`. New
+  query, recent items, and the numbered modes are fixed registry commands (`search.newQuery`, `search.toggleRecent`,
+  `search.modeByNumber` in `Main window/Search dialog`, `../commands/sources/search-dialog.ts`), matched with
+  `eventMatchesCommand`.
+- **`query-keys.ts`** — the dialog's other keys as one per-platform table (the mode chips, the filter popovers' openers,
+  the scope presets, `⌥⏎`, `⏎`): `matchesQueryKey` (whole combo, so supersets miss; an ⌥ / Alt letter also by its key
+  position, since macOS's ⌥ composes a glyph), `queryKeyLabel` (the chip text: `⌥F` / `Alt+F`, and `⏎` / `Enter`), and
+  `queryKeyAria`. A chip and its router read the same entry, so they can't drift.
 - **`result-actions.ts`** — what ⏎ / ⌥⏎ / a row click / the footer buttons do with the current result set, including the
   Selection-style "no secondary action" fallback.
 
@@ -201,10 +207,10 @@ fights Ark's focus routing and would put a focusable input among `role="option"`
 here instead, and `Popover` keeps supplying the `.ui-popover` Escape-deference contract that QueryDialog's capture-phase
 Escape depends on.
 
-**Openers**: the chevron, `⌘H` (toggles), and `ArrowDown` in the field. `ArrowDown` opens ONLY when there are no results
-to walk: with a result list, `↓` keeps moving the cursor, which is the more valuable use of the key. So the gesture
-lands on a key that was otherwise dead (`handleCursorKey` has no list to walk on an empty one), and it never steals
-result navigation. The chevron and `⌘H` work regardless.
+**Openers**: the chevron, `search.toggleRecent` (`⌘Y` / `Ctrl+H`, toggles), and `ArrowDown` in the field. `ArrowDown`
+opens ONLY when there are no results to walk: with a result list, `↓` keeps moving the cursor, which is the more
+valuable use of the key. So the gesture lands on a key that was otherwise dead (`handleCursorKey` has no list to walk on
+an empty one), and it never steals result navigation. The chevron and the key work regardless.
 
 **Keyboard contract inside the dropdown** (`RecentItemsPopover.handleKeydown`):
 
@@ -223,7 +229,7 @@ result navigation. The chevron and `⌘H` work regardless.
 **Focus return.** `Popover`'s Escape path calls `onClose()` then `anchor.focus()`, and the anchor is the pill `<div>`,
 which isn't focusable. `closeRecentPopover` therefore re-focuses the query input on the next frame, but only when
 nothing else has claimed focus by then — otherwise a click-outside would yank focus off whatever the user clicked. The
-keyboard paths (Enter-select, `↑`-at-top, `⌘H`) use `closeRecentPopoverAndFocus`, which focuses after a `tick()` so the
+keyboard paths (Enter-select, `↑`-at-top, `⌘Y`) use `closeRecentPopoverAndFocus`, which focuses after a `tick()` so the
 still-mounted popover's focus trap can't pull it back.
 
 **Row content.** Each row is a mode badge, the label with fuzzy-match highlighting, and a quiet meta line: the age, then
@@ -307,6 +313,36 @@ the close: the dialog is un-closable by keyboard until the window reloads. `canc
 since a run the backend never registered is one it has nothing to cancel. One such run in the Playwright suite left the
 search dialog open for the remaining 44 tests on its shard.
 
+### Paging: the list grows as it's scrolled
+
+Every consumer pages; there's no opt-in. A run asks for `RESULTS_PAGE_SIZE` (30) rows through `runQuery({ limit })`, and
+when the list's end comes into view the runner asks the SAME question again for `RESULTS_PAGE_STEP` (200) more through
+`config.loadMore({ limit })`, up to `MAX_LISTED_RESULTS` (10,000, the backend's `MAX_RESULT_ROWS`). The numbers and the
+merge live in `result-paging.ts`; the run state in `query-runner.svelte.ts`.
+
+- **The trigger is `ColumnList.onReachEnd`**, which fires when the rows IN VIEW come within 10 of the end. Scrolling and
+  the cursor keys share it, because a cursor move scrolls its row into view. `#lib/ui/DETAILS.md` § ColumnList.
+- **"The same question" is the consumer's to keep, ❌ never re-read off `state`.** The bar or a chip may have been
+  edited since without a re-run (auto-apply off, or inside its debounce), and a page of that other question appended to
+  this list would be silently wrong. Search re-sends the payload its last run SENT; Selection slices the last run's
+  match list. A `loadMore` must also skip a run's side effects (Search's coverage note and analytics).
+- **A page only ever ADDS.** It comes back ranked from the top, so `appendUnseen` keeps every row on screen in its place
+  and appends the unseen ones by path; nothing reorders under the reader and nothing leaves the screen. A live walk's
+  batches go through the same merge, since a page from the index can already hold a row the walk sends later. A one-shot
+  answer goes through it too (onto an empty list): the list keys rows by path, and a stale index can name one path
+  twice.
+- **Under a live walk, the walk keeps streaming at the limit it started with** (it can't be widened mid-flight), so a
+  page comes from the index and the walk's batches keep landing on top. The run's own counter stays the total's owner:
+  the index can't count what the walk hasn't written yet. Once a page has grown the list, the completion re-rank is
+  skipped, for the same reason a moved cursor skips it (Decision 8): the user scrolled into it to get there.
+- **Every answer carries its run's generation**, bumped by every run, by emptying the bar, and by adopting a run. A page
+  (or a one-shot answer) for a list that's gone is dropped. The one-shot path got the guard with paging: without it, a
+  debounced answer landing after a ⏎ walk started overwrote the walk's rows and cleared its spinner.
+- **One page in flight, and none that loops.** A page that adds nothing, or fails (toasted once, rows kept), parks
+  paging until the total moves; a live total climbs, and the index may have caught up.
+- **↓ off the last row holds while more is coming**, instead of looping to the top: the list's end isn't the results'
+  end, and the page it already asked for is on its way.
+
 ### Count-only results
 
 Count-only is Search-only (`config.filterChipsExtras.countOnly` / `onToggleCountOnly`; Selection leaves both undefined
@@ -389,14 +425,17 @@ index loads, so the re-run still lands.
 
 ### Test coverage
 
-`QueryDialog.svelte.test.ts` (orchestrator) pins the title rendering, primary + secondary action callbacks, ⌘N / ⌘H, the
-IME guard, and the `lastDialogEvent` ownership. Two siblings mount the dialog over a streaming source:
-`QueryDialog.escape.svelte.test.ts` (Escape stops a live run before it closes) and
+`QueryDialog.svelte.test.ts` (orchestrator) pins the title rendering, primary + secondary action callbacks, ⌘N / ⌘Y, the
+IME guard, the `lastDialogEvent` ownership, and ↓ holding at a partial list's end. Two siblings mount the dialog over a
+streaming source: `QueryDialog.escape.svelte.test.ts` (Escape stops a live run before it closes) and
 `QueryDialog.run-on-mount.svelte.test.ts` (a run asked for at mount starts once). The `QueryDialog` block of
 `dialog.a11y.test.ts` runs axe-core across loading / index-ready / AI-on against a minimal Search-shaped config.
 Search's full integration tests live in the `lib/search/SearchDialog.<concern>.svelte.test.ts` family (session,
 shortcuts, ai, auto-apply, open-in-pane, scope, images, coverage, handoff) plus the `SearchDialog` block of
 `lib/search/search.a11y.test.ts`, and they mount QueryDialog through the Search wrapper.
+
+Paging has its own runner suite, `query-runner.paging.test.ts` (one-shot and live, the merge, the generation guard,
+parking), over the pure `result-paging.test.ts`.
 
 The four controller modules carry their own suites (`query-runner.test.ts`, `recent-popover.test.ts`,
 `query-shortcuts.test.ts`, `result-actions.test.ts`), which is where a rule is cheapest to pin: the nothing-to-run
@@ -546,12 +585,14 @@ Small contracts that apply to every consumer of the query UI:
 - Each row's `title` tooltip leads with the full text so a CSS-ellipsis-truncated row stays readable on hover.
 - Path column font is `--font-size-sm` (matching the filename column) with `--spacing-xxs` row vertical padding so the
   row height stays compact.
-- **Fixed interaction keys render as literal `ShortcutChip`s** (`size="sm"` in dense slots): the run button's `⏎`, the
-  empty-state tip (`⌘N` / `⌘H` / `⌘Enter`, in `EmptyState.svelte`), the scope popover's `⌥C` / `⌥V`, and the
-  recent-items dropdown's `↑↓` / `Enter`. These are dialog-internal keys with no registry command, so the chip only
-  unifies their look — never clickable, never dynamic. The mode-chip `.tg-hint` glyphs (`⌥A` / `⌥F` / `⌥R`) and the
-  footer action-button hints (`Go to file ⏎`, `Show all in main window ⏎`) deliberately stay un-boxed; see
-  `lib/ui/CLAUDE.md` § ShortcutChip for the rationale.
+- **Fixed interaction keys render as `ShortcutChip`s in this platform's spelling** (`size="sm"` in dense slots): the run
+  button's `⏎` / `Enter` and the scope popover's `⌥C` / `⌥V` from `query-keys.ts`, the empty-state tip's new-query and
+  recent-items keys from their registry commands (`EmptyState.svelte`; `queryUi.empty.keysTip` places them with empty
+  tags), and the recent-items dropdown's `↑↓` / `Enter`. Never clickable. A keyed button carries no `aria-label` (its
+  visible label is the name, since off macOS the hint is the word `Enter`) and announces the key through
+  `aria-keyshortcuts`. The mode-chip `.tg-hint` glyphs (`⌥A` / `⌥F` / `⌥R`) and the footer action-button hints
+  (`Go to file ⏎`, `Show all in main window ⏎`) deliberately stay un-boxed; see `lib/ui/CLAUDE.md` § ShortcutChip for
+  the rationale.
 
 Chip-side behaviors live in `filter-chips/CLAUDE.md`; search-specific ones in `lib/search/CLAUDE.md`.
 
@@ -566,23 +607,24 @@ its hover fill stays the text's height. The container width comes from a `Resize
 
 ## Keyboard shortcuts (in-dialog, hard-coded)
 
-Both Search and Selection inherit these. ⏎ has dynamic ownership (see D8 below).
+Both Search and Selection inherit these. ⏎ has dynamic ownership (see D8 below). macOS keys shown; on Windows and Linux
+⌘ is Ctrl and ⌥ is Alt (the registry's per-OS defaults and `query-keys.ts`), except where a line says otherwise.
 
 - **`Enter`**: Dispatched via `enterAction`: "go-to-file" or "run-search" (D8)
 - **`⌥⏎`**: Show all results in the main window (Search) / no-op (Selection); see consumer
-- **`⌘Enter`**: No-op. Bare Enter is the only path that runs a search or opens the cursor row.
-- **`⇧Enter`**: No-op. Same rule as ⌘Enter.
-- **`⌘N`**: Clear all dialog state ("new search" / "new selection")
-- **`⌘H`**: Toggle the query field's recent-items dropdown (fuzzy over the full history)
-- **`⌘1`**: Switch to AI (AI on) or Filename (AI off)
-- **`⌘2`**: Switch to Filename (AI on) or Regex (AI off)
-- **`⌘3`**: Switch to Regex (AI on); no-op when AI is off
-- **`⌘4`**: Reserved for Content when it ships; not wired now
+- **`⌘Enter`**, **`⇧Enter`**, any other ⌥ Enter: No-op. Bare Enter is the only path that runs a search or opens the
+  cursor row.
+- **`⌘N`** (`search.newQuery`): Clear all dialog state ("new search" / "new selection")
+- **`⌘Y`** (`search.toggleRecent`; `Ctrl+H` on Windows and Linux, each OS's browser-history key): Toggle the query
+  field's recent-items dropdown (fuzzy over the full history). `⌘H` stays macOS's Hide: the dialog leaves it alone.
+- **`⌘1`–`⌘3`** (`search.modeByNumber`): `⌘1` switches to AI (AI on) or Filename (AI off), `⌘2` to Filename (AI on) or
+  Regex (AI off), `⌘3` to Regex (AI on; no-op when AI is off). Content gets a digit when it ships.
 - **`⌥A`**: Mode chip: AI (global inside the dialog; only when AI is enabled)
 - **`⌥F`**: Mode chip: Filename (global)
 - **`⌥R`**: Mode chip: Regex (global)
-- **`↑` / `↓`**: Move the cursor through the results list (loops top<->bottom). With NO results, `↓` opens the
-  recent-items dropdown instead (see § Recent-items dropdown)
+- **`↑` / `↓`**: Move the cursor through the results list (loops top<->bottom, except that `↓` holds on the last row
+  while more pages are coming: § Paging). With NO results, `↓` opens the recent-items dropdown instead (see §
+  Recent-items dropdown)
 - **`PageUp` / `PageDown`**: Page the cursor by the rows on screen, less one. The math is the house list's
   (`ColumnList.cursorTarget`, `#lib/ui/list-cursor.ts`), asked with `wrap` and `textField`: `Home` / `End` stay the
   query field's caret keys, as the editable-combobox pattern has them, so they don't move the cursor
@@ -641,8 +683,8 @@ makes that possible; see § Chrome.
 mouse + keyboard share one accent-colored cursor.
 
 **Live search with debounce**: 1 s debounce on filename/regex modes only, gated by the `search.autoApply` setting
-(default on). AI mode never auto-applies regardless: AI calls cost money and the user must explicitly opt in via Enter /
-`⌘Enter` / the `⏎` run button. Constant `SEARCH_AUTO_APPLY_DEBOUNCE_MS = 1000` lives in `query-filter-state.svelte.ts`.
+(default on). AI mode never auto-applies regardless: AI calls cost money and the user must explicitly opt in via Enter
+or the `⏎` run button. Constant `SEARCH_AUTO_APPLY_DEBOUNCE_MS = 1000` lives in `query-filter-state.svelte.ts`.
 
 **Auto-apply gates**: `scheduleSearch()` returns early in four cases:
 
@@ -734,11 +776,10 @@ row costs a second positioned layer for a shortcut the keyboard already has a ro
 Don't re-add an `⌥`+arrow folder-nav here; if a keyboard shortcut is wanted later, pick a combo with no text-editing
 meaning (for example `⌘↑` / `⌘↓`, Finder's enclosing/open keys).
 
-**Decision**: AI mode never auto-applies; only Enter / `⌘Enter` / the ⏎ button / example-chip clicks fire it (a
-recent-items pick loads without running). **Why**: AI calls cost money (cloud) or RAM + latency (local). Even a fast
-model has a per-call cost the user should opt into. Filename and regex modes auto-apply behind the `search.autoApply`
-setting (default on, 1,000 ms debounce). The split lives in `scheduleSearch()`'s early-return chain (mode, setting, IME
-composition).
+**Decision**: AI mode never auto-applies; only Enter / the ⏎ button / example-chip clicks fire it (a recent-items pick
+loads without running). **Why**: AI calls cost money (cloud) or RAM + latency (local). Even a fast model has a per-call
+cost the user should opt into. Filename and regex modes auto-apply behind the `search.autoApply` setting (default on,
+1,000 ms debounce). The split lives in `scheduleSearch()`'s early-return chain (mode, setting, IME composition).
 
 Filter-chip-specific decisions (popovers vs inline controls, the always-rendered Pattern chip) live in
 `filter-chips/CLAUDE.md`.
@@ -796,9 +837,9 @@ honest reading. ❌ Don't reuse `scanningAria` for the path here: another scan i
 
 How long the wait can actually run, and when it now gives up: `apps/desktop/src-tauri/src/search/DETAILS.md`.
 
-**Gotcha**: ⌘⏎ and ⇧⏎ are explicit no-ops in the dialog. Bare Enter is the only key that runs a search or opens the
-cursor row (dispatched via `enterAction` per D8). The dialog's `handleModifierShortcuts` swallows both modifier
-combinations with `preventDefault` so the bare-Enter handler never sees a modified Enter.
+**Gotcha**: ⌘⏎ (Ctrl+Enter off macOS), ⇧⏎, and a stray ⌥ Enter are explicit no-ops in the dialog. Bare Enter is the only
+key that runs a search or opens the cursor row (dispatched via `enterAction` per D8). The dialog's
+`handleModifierShortcuts` swallows them with `preventDefault` so the bare-Enter handler never sees a modified Enter.
 
 **Gotcha**: The AI's translation overwrites `query` and `mode`. **Why**: We want the bar to show what was searched, not
 the natural-language prompt. The original prompt is preserved separately in `lastAiPrompt` (set by `executeAiSearch`

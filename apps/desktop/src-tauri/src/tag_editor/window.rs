@@ -157,12 +157,12 @@ pub(crate) fn end(label: &str) {
 /// but somehow still there. Opening a Tags window calls it (`hold_tags_session`), so an orphan
 /// can't sit hidden for the life of the process, holding its web content process. Through the
 /// same hide-and-wait as any child-window close, since its page may still be committing layers.
-pub(crate) fn close_orphans<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+pub(crate) fn close_orphans(app: &tauri::AppHandle) {
     use tauri::Manager;
     let labels: Vec<String> = app.webview_windows().into_keys().collect();
     for label in orphaned_tags_windows(labels.iter().map(String::as_str), rename_session::is_held) {
         log::info!(target: "tag_editor", "Closing a Tags window whose session was already released");
-        crate::commands::child_window_state::hide_then_destroy(app, label);
+        crate::child_window_lifecycle::close(app, label);
     }
 }
 

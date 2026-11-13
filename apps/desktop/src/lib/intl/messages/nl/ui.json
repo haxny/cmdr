@@ -12,13 +12,25 @@
   "@ui.modalDialog.close": {
     "sourceHash": "7d9eb7a"
   },
+  "ui.menuBar.label": "Menubalk",
+  "@ui.menuBar.label": {
+    "sourceHash": "2d9de7e"
+  },
+  "ui.demoDrop.overBudget": "De demo neemt per bezoek tot {budgetText} van je bestanden op, dus {countText} {count, plural, one {onderdeel bleef} other {onderdelen bleven}} buiten.",
+  "@ui.demoDrop.overBudget": {
+    "sourceHash": "9a11992"
+  },
+  "ui.demoArchive.notBrowsable": "In deze demo kun je niet in archieven kijken. In de echte app kun je in archieven bladeren, ze bewerken en uitpakken, en bestanden comprimeren.",
+  "@ui.demoArchive.notBrowsable": {
+    "sourceHash": "760091f"
+  },
   "ui.popover.defaultAriaLabel": "Opties",
   "@ui.popover.defaultAriaLabel": {
     "sourceHash": "d0db8b5"
   },
   "ui.select.placeholder": "Kies…",
   "@ui.select.placeholder": {
-    "sourceHash": "731fe04"
+    "sourceHash": "7ca4161"
   },
   "ui.combobox.emptyText": "Geen resultaten. Blijf typen om je eigen waarde te gebruiken.",
   "@ui.combobox.emptyText": {
@@ -40,9 +52,33 @@
   "@ui.copyBox.copy": {
     "sourceHash": "e21f935"
   },
+  "ui.findBar.previous": "Vorig resultaat",
+  "@ui.findBar.previous": {
+    "sourceHash": "daa2f8c"
+  },
+  "ui.findBar.next": "Volgend resultaat",
+  "@ui.findBar.next": {
+    "sourceHash": "825e5ab"
+  },
+  "ui.findBar.close": "Sluit zoeken",
+  "@ui.findBar.close": {
+    "sourceHash": "eb903c9"
+  },
+  "ui.findBar.matchPosition": "{currentText} van {totalText}",
+  "@ui.findBar.matchPosition": {
+    "sourceHash": "1f6ce86"
+  },
+  "ui.findBar.noMatches": "Geen resultaten",
+  "@ui.findBar.noMatches": {
+    "sourceHash": "2df01a0"
+  },
   "ui.copyBox.copied": "Gekopieerd!",
   "@ui.copyBox.copied": {
     "sourceHash": "ea61bc1"
+  },
+  "ui.copyButton.copied": "Gekopieerd",
+  "@ui.copyButton.copied": {
+    "sourceHash": "8d525e5"
   },
   "ui.shortcutChip.customizeAria": "Pas de sneltoets voor {commandName} aan",
   "@ui.shortcutChip.customizeAria": {
@@ -107,6 +143,126 @@
   "ui.confirmDialog.cancel": "Annuleer",
   "@ui.confirmDialog.cancel": {
     "sourceHash": "19766ed"
+  },
+  "ui.startedElsewhere.agent": "Ask Cmdr heeft dit gestart.",
+  "@ui.startedElsewhere.agent": {
+    "sourceHash": "ca967be"
+  },
+  "ui.startedElsewhere.aiClient": "Een AI-client heeft dit gestart.",
+  "@ui.startedElsewhere.aiClient": {
+    "sourceHash": "3c290c7"
+  },
+  "ui.startedElsewhere.keysWait": "Het toetsenbord wacht tot je stopt met typen.",
+  "@ui.startedElsewhere.keysWait": {
+    "sourceHash": "ddc13ba"
+  },
+  "ui.toolAsk.allow": "Sta toe",
+  "@ui.toolAsk.allow": {
+    "sourceHash": "e213c16"
+  },
+  "ui.toolAsk.decline": "Sta niet toe",
+  "@ui.toolAsk.decline": {
+    "sourceHash": "aeba8b1"
+  },
+  "ui.toolAsk.openFile.title": "Dit bestand openen?",
+  "@ui.toolAsk.openFile.title": {
+    "sourceHash": "41da881"
+  },
+  "ui.toolAsk.openFile.body": "Dit opent {name} in {app}.",
+  "@ui.toolAsk.openFile.body": {
+    "sourceHash": "b0d7609"
+  },
+  "ui.toolAsk.openFile.bodyUnknownApp": "Dit opent {name}, en Cmdr kan niet zien welke app daarvoor wordt gebruikt.",
+  "@ui.toolAsk.openFile.bodyUnknownApp": {
+    "sourceHash": "82c1e2e"
+  },
+  "ui.toolAsk.openBundle.title": "Dit pakket starten?",
+  "@ui.toolAsk.openBundle.title": {
+    "sourceHash": "ad2c442"
+  },
+  "ui.toolAsk.openBundle.body": "{name} is een pakket, dus als je het opent, start het als programma.",
+  "@ui.toolAsk.openBundle.body": {
+    "sourceHash": "5643ed3"
+  },
+  "ui.toolAsk.setSetting.title": "Deze instelling wijzigen?",
+  "@ui.toolAsk.setSetting.title": {
+    "sourceHash": "ca3ee82"
+  },
+  "ui.toolAsk.setSetting.oldValue": "Oude waarde:",
+  "@ui.toolAsk.setSetting.oldValue": {
+    "sourceHash": "b692194"
+  },
+  "ui.toolAsk.setSetting.newValue": "Nieuwe waarde:",
+  "@ui.toolAsk.setSetting.newValue": {
+    "sourceHash": "dca4696"
+  },
+  "ui.toolAsk.setSetting.systemDefault": "Systeemstandaard",
+  "@ui.toolAsk.setSetting.systemDefault": {
+    "sourceHash": "b045921"
+  },
+  "ui.toolAsk.setSetting.emptyValue": "niets",
+  "@ui.toolAsk.setSetting.emptyValue": {
+    "sourceHash": "1785cfc"
+  },
+  "ui.toolAsk.quit.title": "{platform, select, windows {Sluit Cmdr af?} other {Stop Cmdr?}}",
+  "@ui.toolAsk.quit.title": {
+    "sourceHash": "38fe7a0"
+  },
+  "ui.toolAsk.quit.body": "Dit sluit Cmdr. Loopt er nog iets, dan mag je daar eerst over beslissen.",
+  "@ui.toolAsk.quit.body": {
+    "sourceHash": "c1ca732"
+  },
+  "ui.toolAsk.eject.title": "Dit volume uitwerpen?",
+  "@ui.toolAsk.eject.title": {
+    "sourceHash": "d0d7554"
+  },
+  "ui.toolAsk.eject.body": "Dit werpt {name} uit.",
+  "@ui.toolAsk.eject.body": {
+    "sourceHash": "56a93f1"
+  },
+  "ui.toolAsk.eject.bodyWholeDisk": "Dit werpt de hele schijf uit waar {name} op staat, met elk volume erop.",
+  "@ui.toolAsk.eject.bodyWholeDisk": {
+    "sourceHash": "0948b81"
+  },
+  "ui.toolAsk.removeServer.title": "Deze server verwijderen?",
+  "@ui.toolAsk.removeServer.title": {
+    "sourceHash": "6ec8216"
+  },
+  "ui.toolAsk.removeServer.body": "Dit verwijdert {name} uit je opgeslagen servers.",
+  "@ui.toolAsk.removeServer.body": {
+    "sourceHash": "fd047ab"
+  },
+  "ui.toolAsk.indexing.enable.title": "Indexeren aanzetten?",
+  "@ui.toolAsk.indexing.enable.title": {
+    "sourceHash": "ef30ae9"
+  },
+  "ui.toolAsk.indexing.enable.body": "Dit zet het indexeren van {name} aan en begint met doorzoeken.",
+  "@ui.toolAsk.indexing.enable.body": {
+    "sourceHash": "028739c"
+  },
+  "ui.toolAsk.indexing.disable.title": "Indexeren uitzetten?",
+  "@ui.toolAsk.indexing.disable.title": {
+    "sourceHash": "edfb775"
+  },
+  "ui.toolAsk.indexing.disable.body": "Dit zet het indexeren van {name} uit en bewaart wat er tot nu toe is geïndexeerd.",
+  "@ui.toolAsk.indexing.disable.body": {
+    "sourceHash": "d9c8371"
+  },
+  "ui.toolAsk.indexing.rescan.title": "Dit volume opnieuw doorzoeken?",
+  "@ui.toolAsk.indexing.rescan.title": {
+    "sourceHash": "f6e08c5"
+  },
+  "ui.toolAsk.indexing.rescan.body": "Dit doorzoekt heel {name} opnieuw, en dat kan even duren.",
+  "@ui.toolAsk.indexing.rescan.body": {
+    "sourceHash": "c3484a9"
+  },
+  "ui.toolAsk.indexing.forget.title": "Deze index vergeten?",
+  "@ui.toolAsk.indexing.forget.title": {
+    "sourceHash": "2a861bd"
+  },
+  "ui.toolAsk.indexing.forget.body": "Dit verwijdert de index van {name}. De bestanden erop blijven waar ze zijn.",
+  "@ui.toolAsk.indexing.forget.body": {
+    "sourceHash": "f9c5160"
   },
   "ui.dialogBoundary.closedToast": "Dat dialoogvenster liep tegen een probleem aan, dus we hebben het gesloten. Probeer het opnieuw.",
   "@ui.dialogBoundary.closedToast": {

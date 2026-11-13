@@ -1,4 +1,5 @@
 //! Reading what's on the device without changing it.
+use cmdr_fs::volume::Presence;
 use std::path::Path;
 
 use cmdr_fs::entry::FileEntry;
@@ -8,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use super::AdbVolume;
 use super::mapping::{stat_to_file_entry, with_link_target};
 use super::paths::join_device_path;
-use crate::errors::{EACCES, ENOENT, volume_error_from_errno};
+use crate::errors::{EACCES, ENOENT, ENOTDIR, volume_error_from_errno};
 use crate::sync::{SyncDirEntry, SyncEntryKind, SyncSession, SyncStat};
 
 /// How many entries go by between two progress reports.
@@ -232,10 +233,10 @@ impl AdbVolume {
         })
     }
 
-    /// Whether `path` is there, as a plain yes/no. A path off this volume
-    /// doesn't exist ON THIS VOLUME, which is the question asked.
-    pub(super) async fn exists_impl(&self, path: &Path) -> bool {
-        self.get_metadata_impl(path).await.is_ok()
+    /// Whether `path` is there. A path off this volume is `Absent` (nothing is
+    /// there ON THIS VOLUME, the question asked); a refusal is `Unknown`.
+    pub(super) async fn presence_impl(&self, path: &Path) -> Presence {
+        Presence::of(&self.get_metadata_impl(path).await)
     }
 
     /// What a symlink at `device` points at, or `None` when the target is
@@ -260,7 +261,3 @@ impl AdbVolume {
         session.stat(target).await.ok().filter(SyncStat::exists)
     }
 }
-
-/// Linux `ENOTDIR`, which `crate::errors` has no name for: the device numbers
-/// it, and every Android is Linux.
-const ENOTDIR: i32 = 20;

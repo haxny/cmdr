@@ -35,9 +35,9 @@ worth keeping).
 - **temperature** (an AI sampling setting): no ruling yet. Every Traditional source lacks the sense, and MS's
   `temperature` entry is `色溫` (colour temperature), so don't take it.
 - **`除錯`** (`debug`): inherited, unsourced; the Android option stays `「USB 偵錯」` either way.
-- **`完成復原`** (Finish rolling back, `operationLog.dialog.finishRollBack` =
-  `fileOperations.rollbackConfirm.finishRollBack`): `繼續復原` would be blunter about not restarting, but `繼續` is
-  spent on `queue.row.resume`.
+- **`完成復原`** (Finish rolling back, `operationLog.dialog.rollBackRest` =
+  `fileOperations.rollbackConfirm.rollBackRest`): `繼續復原` would be blunter about not restarting, but `繼續` is spent
+  on `queue.row.resume`.
 - **`警告標記`** for the title-bar badge (`errors.write.trashRefused.suggestion.noFullDiskAccess`): descriptive.
 - **`僅存在雲端`** (`online-only`; prose says `只存在雲端`) and the three `fileOperations.delete.cloudOnlineOnly*` rows:
   a draft never read by a human; check the long warning bar for overflow too.
@@ -57,9 +57,6 @@ worth keeping).
 - **`以 {username} 身分登入` / `以訪客身分登入`** (`servers.hub.shareAccount` / `.guestAccount`) and the buttons
   `以其他身分登入⋯` / `以訪客身分瀏覽` (`fileExplorer.network.share.*`): composed; check the quiet suffix reads well
   after a name and fits the share-list header.
-- **`復原的對象：{time} 的「…」` / `最近一次復原：{time} 的「…」`** (`operationLog.dialog.rollbackOf`,
-  `.latestRollback`, `.rollbackOfUnlisted`): composed colon frames for "Rollback of … from {time}"; check they read well
-  as quiet sub-lines.
 - **`開啟或關閉「…」`** (`commands.multiRename{MatchCase,FirstMatchOnly,…}.label`): "Turn X on or off" rows quote the
   checkbox label verbatim; the older toggle commands say `切換…`. Check the two styles sit well side by side in the
   Keyboard shortcuts list. **`起始值`** and **`依序編號 {first}、{second}、{third}⋯，顯示為 …`**
@@ -84,3 +81,12 @@ worth keeping).
   leaves the `清除篩選` frame and names what goes. Screen readers only.
 - **`要透過連結連到另一個伺服器`** (`*.linkTargetUnreachable*`): the plain rendering of "sits behind a link"; `連結`
   alone may read as a web link to someone who doesn't know DFS.
+- **Windows-only shortcut-conflict labels** (`shortcuts.system.*`): `安全畫面` (`securityScreen`, from Microsoft's zh-TW
+  keyboard-shortcuts page, which is machine-translated) and `視窗的系統功能表` (`windowMenu`, from the TBX's system
+  menu) are tentative, since Windows' UI never titles either. `「開始」功能表` keeps Windows' own `功能表` against the
+  `選單` ruling (key `exceptions` in `menu`). A Windows zh-TW reader should confirm all three.
+- **`對應的 App` for "the associated app"** (`viewer.binaryWarning.body*`,
+  `settings.fileViewer.suppressBinaryWarning.explanation`): kept from the shipped banner; Windows' own file-association
+  word is `關聯`, so the Windows branch may want `關聯的 App`.
+- **`這可不是按一下 {renameKey} 就能搞定的事` / `隨手改個名`** (`errors.write.homeFolderRename.suggestion.isHome*`): the
+  light joke, rephrased to drop the shipped `那麼簡單` (style: no 簡單). Confirm the tone lands.

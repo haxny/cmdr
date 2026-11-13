@@ -39,7 +39,9 @@ import type { BadgeStatus } from '#lib/feature-status.js'
 import type { SearchResultEntry } from '#lib/tauri-commands/index.js'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import type { QueryFilterState, SearchMode } from './query-filter-state.svelte'
+import type { QueryKey } from './query-keys'
 import type { QueryStreamSource } from './query-stream'
+import type { QueryAnswer, QueryPage } from './result-paging'
 import type { RecentItemAdapter, RecentItemKey } from './recent-items/recent-items-types'
 import type { RecentItemsStore } from './recent-items/recent-items-state.svelte'
 
@@ -148,14 +150,16 @@ export interface QueryDialogFilterChipsExtras {
 export interface QueryDialogAction {
   /** Button label, e.g. "Show all in main window" or "Select these files". */
   label: string
-  /** Inline shortcut hint, e.g. "⌥⏎" or "⏎". */
-  shortcutHint: string
+  /**
+   * The key that presses it (`query-keys.ts`), drawn as the button's key hint in this
+   * platform's spelling (⌥⏎ / Alt+Enter) and announced through `aria-keyshortcuts`. The
+   * visible label is the accessible name: an `aria-label` can't hold the on-screen key word.
+   */
+  shortcut: QueryKey
   /** Variant for the underlying Button component. Defaults to 'primary' for the primary slot. */
   variant?: 'primary' | 'secondary'
   /** Tooltip text shown on hover. */
   tooltip?: string
-  /** ARIA label. Defaults to `label`. */
-  ariaLabel?: string
 }
 
 /** Primary action handler: invoked on ⌥⏎ (Search) or ⏎ (Selection). Receives the current entries. */
@@ -312,13 +316,25 @@ export interface QueryDialogConfig<E = unknown> {
   resultsExtra?: import('svelte').Snippet
 
   /**
-   * Executes the query in the consumer's data source. Receives nothing; reads
-   * what it needs off `state`. Returns the result set. QueryDialog handles
-   * writing `state.results` / `state.totalCount` / `state.cursorIndex` and
-   * `state.lastDialogEvent = 'results-arrived'`. Do NOT write any of those from
-   * inside `runQuery`.
+   * Executes the query in the consumer's data source, answering with up to `page.limit`
+   * rows (ranked) plus the full match count. Reads the question off `state`. QueryDialog
+   * handles writing `state.results` / `state.totalCount` / `state.cursorIndex` and
+   * `state.lastDialogEvent = 'results-arrived'`. Do NOT write any of those from inside
+   * `runQuery`.
    */
-  runQuery: () => Promise<{ entries: SearchResultEntry[]; totalCount: number }>
+  runQuery: (page: QueryPage) => Promise<QueryAnswer>
+
+  /**
+   * The LAST run's question asked again for up to `page.limit` rows, for when the list's
+   * end comes into view (`result-paging.ts`). Every consumer pages, so it's required.
+   *
+   * ❗ The question is the run's, ❌ never re-read off `state`: the user may have edited the
+   * bar or a chip since without re-running (auto-apply off, or inside its debounce), and a
+   * page of a different question appended to this list would be silently wrong. Capture
+   * what the run asked. It also must not repeat a run's side effects (Search's coverage
+   * note and analytics). `null` means there's nothing more to give for that run.
+   */
+  loadMore: (page: QueryPage) => Promise<QueryAnswer | null>
 
   /**
    * Optional transport for a query that answers over TIME rather than in one promise.

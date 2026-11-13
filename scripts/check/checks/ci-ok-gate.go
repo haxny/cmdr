@@ -10,15 +10,21 @@ import (
 // ciOKJobID is the job behind the `CI OK` status check that `main`'s ruleset requires.
 const ciOKJobID = "ci-ok"
 
+// ciOKGateName is the gate's `name:`. Only a land run (`changes`' `land` output; every non-PR
+// event is one) reports `CI OK`; a light run, which skipped the heavy lanes because nobody asked
+// to land, reports `CI light`, a check `main`'s ruleset doesn't accept. GitHub names a job's check
+// run when the job is queued, after its `needs` finish, so the name is always the evaluated one
+// (`docs/tooling/ci.md` § Light runs and land runs).
+const ciOKGateName = "${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' || 'CI light' }}"
+
+// ciOKLandOutput is `changes`' `land` output, which the gate's name reads.
+const ciOKLandOutput = "${{ steps.mode.outputs.land }}"
+
 // ciOKGateExempt names the ci.yml jobs `ci-ok` deliberately doesn't wait for, each with
 // its reason. Everything else must be in its `needs`.
 var ciOKGateExempt = map[string]string{
-	ciOKJobID:                 "the gate itself",
-	"deploy-website":          "a post-land deploy on `main` pushes, not a check; a PR never runs it",
-	"warm-e2e-linux-cache":    "a post-land cache warm on `main` pushes, not a check; a failure only costs the next PR a cold E2E build",
-	"warm-rust-cache":         "a post-land cache warm on `main` pushes, not a check; a failure only costs the next PR a cold Linux Rust build",
-	"warm-rust-macos-cache":   "a post-land cache warm on `main` pushes, not a check; a failure only costs the next PR a cold macOS clippy build",
-	"prune-superseded-caches": "a post-land cache cleanup on `main` pushes, not a check; a failure only leaves old cache entries to age out",
+	ciOKJobID:        "the gate itself",
+	"deploy-website": "a post-land deploy on `main` pushes, not a check; a PR never runs it",
 }
 
 // validateCIOKGate is rule 5: `ci-ok` is the one required check, so it must see every
@@ -65,6 +71,16 @@ func validateCIOKGate(ciYml string) []string {
 
 	violations = append(violations, validateVerifiedPushSkipsLanes(jobs, jobNeeds(gate))...)
 
+	if name := jobScalar(gate, "name"); name != ciOKGateName {
+		violations = append(violations, fmt.Sprintf(
+			"ci.yml: `%s`'s name must be exactly %q (has %q): a light run skips the heavy lanes, so it must never report the `CI OK` main requires",
+			ciOKJobID, ciOKGateName, name))
+	}
+	if land := jobOutputs(jobs["changes"])["land"]; land != ciOKLandOutput {
+		violations = append(violations, fmt.Sprintf(
+			"ci.yml: `changes` output `land` must be exactly %q (has %q): it names the gate `CI OK`, so only the `mode` step may decide it",
+			ciOKLandOutput, land))
+	}
 	if cond := jobScalar(gate, "if"); cond != "always()" && cond != "${{ always() }}" {
 		violations = append(violations, fmt.Sprintf(
 			"ci.yml: `%s` must run with `if: always()` (has %q); a skipped required check counts as passing",
@@ -117,10 +133,13 @@ func validateVerifiedPushSkipsLanes(jobs map[string][]string, gateNeeds []string
 	return violations
 }
 
-// jobOutputs returns a job's `outputs:` map, key to raw value.
+// jobOutputs returns a job's `outputs:` map, key to raw value. A value the formatter folded
+// onto the lines below its key (indented deeper than it) is joined back, so a long output
+// can't slip past the rules that read it.
 func jobOutputs(body []string) map[string]string {
 	out := map[string]string{}
 	in := false
+	last := ""
 	for _, line := range body {
 		if strings.HasPrefix(line, "    outputs:") {
 			in = true
@@ -132,8 +151,19 @@ func jobOutputs(body []string) map[string]string {
 		if !strings.HasPrefix(line, "      ") {
 			break
 		}
-		if k, v, ok := strings.Cut(strings.TrimSpace(line), ":"); ok && !strings.HasPrefix(k, "#") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "       ") {
+			if last != "" {
+				out[last] = strings.TrimSpace(out[last] + " " + trimmed)
+			}
+			continue
+		}
+		if k, v, ok := strings.Cut(trimmed, ":"); ok {
 			out[k] = strings.TrimSpace(v)
+			last = k
 		}
 	}
 	return out
@@ -205,13 +235,27 @@ func jobNeeds(body []string) []string {
 	return names
 }
 
-// jobScalar returns a job-level `key: value` scalar, unquoted, or "" when absent.
+// jobScalar returns a job-level `key: value` scalar, unquoted, or "" when absent. A folded or
+// literal block (`if: >-` with the expression on the lines below, deeper indented) is joined
+// back into one line, so a long `if:` can't slip past the rules that read it.
 func jobScalar(body []string, key string) string {
 	prefix := "    " + key + ":"
-	for _, line := range body {
-		if strings.HasPrefix(line, prefix) {
-			return strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, prefix)), `'"`)
+	for i, line := range body {
+		if !strings.HasPrefix(line, prefix) {
+			continue
 		}
+		value := strings.TrimSpace(strings.TrimPrefix(line, prefix))
+		if value != ">-" && value != ">" && value != "|" && value != "|-" && value != "" {
+			return strings.Trim(value, `'"`)
+		}
+		var parts []string
+		for _, next := range body[i+1:] {
+			if !strings.HasPrefix(next, "     ") {
+				break
+			}
+			parts = append(parts, strings.TrimSpace(next))
+		}
+		return strings.Join(parts, " ")
 	}
 	return ""
 }

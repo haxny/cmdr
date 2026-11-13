@@ -14,6 +14,8 @@ import { buildBootGuardData, injectBootGuardData } from './scripts/gen-boot-guar
 import { listLocales } from './scripts/i18n-catalog-lib.ts'
 import { frontendSbom } from './scripts/vite-frontend-sbom.ts'
 import { localeCatalogs } from './scripts/vite-locale-catalogs.ts'
+import { demoVoidCommands } from './scripts/vite-demo-void-commands.ts'
+import { webkitFloor } from './scripts/vite-webkit-floor.ts'
 
 // Compiler warnings suppressed app-wide. The ONE list: `svelte-check` (the `svelte-check`
 // lane, which fails on any warning) and the Vite build both read this filter.
@@ -52,7 +54,17 @@ export const svelteOptions = {
 // The adapter rimrafs this dir on every build, so it must never BE a mount point
 // (rmdir on a mount point is EBUSY) — pointing it INSIDE the container's
 // `.svelte-kit` volume satisfies both.
-const pagesDir = process.env.CMDR_FRONTEND_BUILD_DIR ?? 'build'
+// The browser demo build (`pnpm build:demo`, `CMDR_DEMO_BUILD=1`): the same frontend on the fake
+// backend in `src/lib/demo/`, served from getcmdr.com/demo, so it gets that base path and its own
+// output dir (never `build`, which Tauri embeds). Every other build gets `__CMDR_DEMO_BUILD__`
+// false and `#lib/demo/boot.js` aliased to an empty module (grep a bundle for `__cmdrDemo`). See
+// `src/lib/demo/DETAILS.md`.
+const demoBuild = process.env.CMDR_DEMO_BUILD === '1'
+
+const pagesDir = process.env.CMDR_FRONTEND_BUILD_DIR ?? (demoBuild ? 'build-demo' : 'build')
+
+// The demo's WASM listing engine (`pnpm build:listing-wasm`'s output, gitignored).
+const listingWasmDir = fileURLToPath(new URL('../../crates/cmdr-listing-wasm/pkg', import.meta.url))
 
 /**
  * Bakes the old-WebKit boot guard's translated strings into the app shell, and
@@ -131,6 +143,8 @@ export default defineConfig(async () => ({
   // tests read the same catalogs the app does.
   plugins: [
     localeCatalogs(),
+    // The demo's void commands (`virtual:cmdr-demo-void-commands`), read off `bindings.ts`.
+    ...(demoBuild ? [demoVoidCommands()] : []),
     Icons({ compiler: 'svelte' }),
     sveltekit({
       ...svelteOptions,
@@ -142,12 +156,39 @@ export default defineConfig(async () => ({
       files: {
         appTemplate: generateAppTemplate(),
       },
+      paths: { base: demoBuild ? '/demo' : '' },
     }),
     ...(withFrontendSbom ? [frontendSbom()] : []),
+    // `build.target` can't lower a regex feature or a runtime API, so this fails the build on a
+    // regex or an unchecked call the Safari 15.4 floor can't run (0.59.0's blank window on
+    // Catalina). See the plugin's header.
+    webkitFloor(),
   ],
+
+  // Outside the demo build, `hooks.client.ts`'s import of the demo backend resolves to an empty
+  // module, so none of `src/lib/demo/` reaches the graph. `boot.ts`'s own `__CMDR_DEMO_BUILD__`
+  // guard alone would leave any module-level demo data in the bundle.
+  // In the demo build, `listing.ts`'s `virtual:cmdr-listing-wasm` is the WASM listing engine's JS
+  // glue, built by `pnpm build:listing-wasm` (which `build:demo` and `dev:demo` run first).
+  resolve: {
+    alias: demoBuild
+      ? [
+          {
+            find: /^virtual:cmdr-listing-wasm$/,
+            replacement: join(listingWasmDir, 'cmdr_listing_wasm.js'),
+          },
+        ]
+      : [
+          {
+            find: /^#lib\/demo\/boot\.js$/,
+            replacement: fileURLToPath(new URL('./src/lib/demo/boot-absent.ts', import.meta.url)),
+          },
+        ],
+  },
 
   define: {
     __CMDR_E2E_BUILD__: JSON.stringify(e2eBuild),
+    __CMDR_DEMO_BUILD__: JSON.stringify(demoBuild),
     __CMDR_WORKTREE_LABEL__: JSON.stringify(worktreeLabel),
   },
 
@@ -156,7 +197,7 @@ export default defineConfig(async () => ({
     // Vite's default target is `ESBUILD_BASELINE_WIDELY_AVAILABLE_TARGET`, a
     // moving "widely available" baseline (Safari 16.4 as of Vite 8), so leaving
     // it unset lets a routine Vite major bump raise the browser floor above the
-    // macOS version `tauri.conf.json`'s `minimumSystemVersion` promises, and the
+    // macOS version `tauri.macos.conf.json`'s `minimumSystemVersion` promises, and the
     // app just white-screens on a syntax it can't parse. Monterey ships Safari
     // 15.0 and a fully patched Catalina tops out at 15.6.1, so 15.0 is the worst
     // case on both. `build.cssTarget` follows `build.target`, so the CSS is
@@ -189,5 +230,7 @@ export default defineConfig(async () => ({
     watch: {
       ignored: ['**/src-tauri/**'],
     },
+    // SvelteKit's allow list covers the app; the demo's engine fetches its `.wasm` from outside it.
+    fs: demoBuild ? { allow: [listingWasmDir] } : undefined,
   },
 }))

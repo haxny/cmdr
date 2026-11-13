@@ -195,34 +195,6 @@
   "@multiRename.preset.normalizeUnicode": {
     "sourceHash": "6e1c97e"
   },
-  "multiRename.preset.foobarAuthorYearAlbumTrack": "Autor - (rok) Album - stopa",
-  "@multiRename.preset.foobarAuthorYearAlbumTrack": {
-    "sourceHash": "fe31675"
-  },
-  "multiRename.preset.foobarArtistAlbum": "Interpret - Album",
-  "@multiRename.preset.foobarArtistAlbum": {
-    "sourceHash": "144aa90"
-  },
-  "multiRename.preset.foobarAuthorYearAlbumTrackTitle": "Autor - (rok) Album - stopa název",
-  "@multiRename.preset.foobarAuthorYearAlbumTrackTitle": {
-    "sourceHash": "6234a2e"
-  },
-  "multiRename.preset.foobarReadByDiscTrackTitle": "… (čte) - disk stopa název",
-  "@multiRename.preset.foobarReadByDiscTrackTitle": {
-    "sourceHash": "82d5356"
-  },
-  "multiRename.preset.foobarReadByDiscTrack": "… (čte) - disk stopa",
-  "@multiRename.preset.foobarReadByDiscTrack": {
-    "sourceHash": "8678abb"
-  },
-  "multiRename.preset.foobarReadByPublisherDiscTrack": "… (čte, vydavatel) - disk stopa",
-  "@multiRename.preset.foobarReadByPublisherDiscTrack": {
-    "sourceHash": "3fab262"
-  },
-  "multiRename.preset.foobarSftRadioShow": "Rozhlasový pořad SFT",
-  "@multiRename.preset.foobarSftRadioShow": {
-    "sourceHash": "5015599"
-  },
   "multiRename.presetName": "Název předvolby",
   "@multiRename.presetName": {
     "sourceHash": "e534a66"
@@ -278,68 +250,6 @@
   "multiRename.error.badRegex": "Regulární výraz není platný",
   "@multiRename.error.badRegex": {
     "sourceHash": "176cb2f"
-  },
-  "multiRename.error.foobar.unknownField": "Cmdr nezná pole %{name}% (znak {position})",
-  "@multiRename.error.foobar.unknownField": {
-    "sourceHash": "52fecf4"
-  },
-  "multiRename.error.foobar.unknownFunction": "Cmdr nezná funkci ${name} (znak {position})",
-  "@multiRename.error.foobar.unknownFunction": {
-    "sourceHash": "4228e88"
-  },
-  "multiRename.error.foobar.badArguments": "${function} má špatný počet hodnot (znak {position})",
-  "@multiRename.error.foobar.badArguments": {
-    "sourceHash": "82bbce1"
-  },
-  "multiRename.error.foobar.unclosed": "{what, select, field {Pole nemá uzavírací „%“} bracket {„[“ nemá uzavírací „]“} quote {Text v uvozovkách nemá uzavírací apostrof} function {Funkce nemá uzavírací „)“} other {„(“ nemá uzavírací „)“}} (znak {position})",
-  "@multiRename.error.foobar.unclosed": {
-    "sourceHash": "ab1bd9b"
-  },
-  "multiRename.error.foobar.tooDeep": "Vzor do sebe vnořuje příliš mnoho sekcí a funkcí (znak {position})",
-  "@multiRename.error.foobar.tooDeep": {
-    "sourceHash": "98ae052"
-  },
-  "multiRename.syntax.label": "Syntaxe masky názvu",
-  "@multiRename.syntax.label": {
-    "sourceHash": "34e242b"
-  },
-  "multiRename.syntax.cmdr": "Cmdr",
-  "@multiRename.syntax.cmdr": {
-    "sourceHash": "40c6a1b",
-    "sameAsSourceJustification": "The app name Cmdr; kept verbatim (BRAND_WORDS)."
-  },
-  "multiRename.syntax.foobar": "foobar2000",
-  "@multiRename.syntax.foobar": {
-    "sourceHash": "6cc8688",
-    "sameAsSourceJustification": "Product name foobar2000, lowercase as its makers write it; Czech foobar2000 users see the same name."
-  },
-  "multiRename.syntax.cmdrTooltip": "Zástupné symboly jako [N], [C] a [=tag.title]",
-  "@multiRename.syntax.cmdrTooltip": {
-    "sourceHash": "fa7ac86"
-  },
-  "multiRename.syntax.foobarTooltip": "Vzor foobar2000 zapsaný jako ve foobaru: %artist%, [ … ], $num(…)",
-  "@multiRename.syntax.foobarTooltip": {
-    "sourceHash": "a129ed4"
-  },
-  "multiRename.syntax.switched": "Maska názvu vypadá jako vzor foobar2000, proto ji Cmdr tak i čte.",
-  "@multiRename.syntax.switched": {
-    "sourceHash": "5da6429"
-  },
-  "multiRename.syntax.useCmdr": "Použít syntaxi Cmdr",
-  "@multiRename.syntax.useCmdr": {
-    "sourceHash": "7d15664"
-  },
-  "multiRename.waitingForMask": "Oprav masku, ať vidíš nové názvy",
-  "@multiRename.waitingForMask": {
-    "sourceHash": "d07061c"
-  },
-  "multiRename.status.waitingForMask": "Čeká se na platnou masku",
-  "@multiRename.status.waitingForMask": {
-    "sourceHash": "ef7072b"
-  },
-  "multiRename.foobarFields": "Vložit pole foobar2000",
-  "@multiRename.foobarFields": {
-    "sourceHash": "a105d6b"
   },
   "multiRename.error.gone": "Tato složka už není otevřená. Zavři Hromadné přejmenování a otevři ho znovu.",
   "@multiRename.error.gone": {
@@ -420,6 +330,10 @@
   "multiRename.resultsTooltip": "Uprav nové názvy v textovém editoru a pak se sem vrať a použij je.",
   "@multiRename.resultsTooltip": {
     "sourceHash": "cc9b9ff"
+  },
+  "multiRename.resultsUnavailable": "Výsledky fungují jen v desktopové aplikaci Cmdr: otevírají názvy ve vašem textovém editoru.",
+  "@multiRename.resultsUnavailable": {
+    "sourceHash": "333c543"
   },
   "multiRename.editedName": "Název napsaný ručně ve Výsledcích",
   "@multiRename.editedName": {
@@ -587,42 +501,6 @@
   "@multiRename.mediaField.tagComment": {
     "sourceHash": "44f5e3f"
   },
-  "multiRename.mediaField.tagPerformer": "Účinkující",
-  "@multiRename.mediaField.tagPerformer": {
-    "sourceHash": "f4b163a"
-  },
-  "multiRename.mediaField.tagComposer": "Skladatel",
-  "@multiRename.mediaField.tagComposer": {
-    "sourceHash": "9cb2832"
-  },
-  "multiRename.mediaField.tagPublisher": "Vydavatel",
-  "@multiRename.mediaField.tagPublisher": {
-    "sourceHash": "2137854"
-  },
-  "multiRename.mediaField.tagDate": "Datum",
-  "@multiRename.mediaField.tagDate": {
-    "sourceHash": "99c40ab"
-  },
-  "multiRename.mediaField.tagTotalTracks": "Počet stop",
-  "@multiRename.mediaField.tagTotalTracks": {
-    "sourceHash": "5677198"
-  },
-  "multiRename.mediaField.tagTotalDiscs": "Počet disků",
-  "@multiRename.mediaField.tagTotalDiscs": {
-    "sourceHash": "2f1663d"
-  },
-  "multiRename.mediaField.tagDescription": "Popis",
-  "@multiRename.mediaField.tagDescription": {
-    "sourceHash": "526e008"
-  },
-  "multiRename.mediaField.tagTranslator": "Překladatel",
-  "@multiRename.mediaField.tagTranslator": {
-    "sourceHash": "e6fe8ee"
-  },
-  "multiRename.mediaField.tagWww": "Webová adresa",
-  "@multiRename.mediaField.tagWww": {
-    "sourceHash": "45099c5"
-  },
   "multiRename.mediaPicker.title": "Vložit pole",
   "@multiRename.mediaPicker.title": {
     "sourceHash": "b722b94"
@@ -702,14 +580,6 @@
   "multiRename.mediaEditor.digitsHint": "Doplní úvodní nuly, takže při 2 se z 3 stane 03. Pokud pole necháš prázdné, číslo zůstane, jak je.",
   "@multiRename.mediaEditor.digitsHint": {
     "sourceHash": "d71b7d7"
-  },
-  "multiRename.mediaEditor.digitsHintTrack": "Doplní úvodní nuly, takže při 2 se z 3 stane 03. Pokud pole necháš prázdné, doplní se na délku nejdelšího čísla v těchto souborech, třeba 07 při 42 stopách.",
-  "@multiRename.mediaEditor.digitsHintTrack": {
-    "sourceHash": "9931936"
-  },
-  "multiRename.mediaEditor.digitsInvalid": "Zadej počet číslic, třeba 2, nebo nuly, třeba 00.",
-  "@multiRename.mediaEditor.digitsInvalid": {
-    "sourceHash": "6f1da7c"
   },
   "multiRename.mediaEditor.characters": "Znaky",
   "@multiRename.mediaEditor.characters": {
@@ -1054,6 +924,140 @@
   "multiRename.placeholderHelp.rangeEditHint": "Dej kurzor do zástupného symbolu jako [N] a stiskni ↓ a vyber jeho znaky.",
   "@multiRename.placeholderHelp.rangeEditHint": {
     "sourceHash": "f1ef6fc"
+  },
+  "multiRename.preset.foobarAuthorYearAlbumTrack": "Autor - (rok) Album - stopa",
+  "@multiRename.preset.foobarAuthorYearAlbumTrack": {
+    "sourceHash": "fe31675"
+  },
+  "multiRename.preset.foobarArtistAlbum": "Interpret - Album",
+  "@multiRename.preset.foobarArtistAlbum": {
+    "sourceHash": "144aa90"
+  },
+  "multiRename.preset.foobarAuthorYearAlbumTrackTitle": "Autor - (rok) Album - stopa název",
+  "@multiRename.preset.foobarAuthorYearAlbumTrackTitle": {
+    "sourceHash": "6234a2e"
+  },
+  "multiRename.preset.foobarReadByDiscTrackTitle": "… (čte) - disk stopa název",
+  "@multiRename.preset.foobarReadByDiscTrackTitle": {
+    "sourceHash": "82d5356"
+  },
+  "multiRename.preset.foobarReadByDiscTrack": "… (čte) - disk stopa",
+  "@multiRename.preset.foobarReadByDiscTrack": {
+    "sourceHash": "8678abb"
+  },
+  "multiRename.preset.foobarReadByPublisherDiscTrack": "… (čte, vydavatel) - disk stopa",
+  "@multiRename.preset.foobarReadByPublisherDiscTrack": {
+    "sourceHash": "3fab262"
+  },
+  "multiRename.preset.foobarSftRadioShow": "Rozhlasový pořad SFT",
+  "@multiRename.preset.foobarSftRadioShow": {
+    "sourceHash": "5015599"
+  },
+  "multiRename.error.foobar.unknownField": "Cmdr nezná pole %{name}% (znak {position})",
+  "@multiRename.error.foobar.unknownField": {
+    "sourceHash": "52fecf4"
+  },
+  "multiRename.error.foobar.unknownFunction": "Cmdr nezná funkci ${name} (znak {position})",
+  "@multiRename.error.foobar.unknownFunction": {
+    "sourceHash": "4228e88"
+  },
+  "multiRename.error.foobar.badArguments": "${function} má špatný počet hodnot (znak {position})",
+  "@multiRename.error.foobar.badArguments": {
+    "sourceHash": "82bbce1"
+  },
+  "multiRename.error.foobar.unclosed": "{what, select, field {Pole nemá uzavírací „%“} bracket {„[“ nemá uzavírací „]“} quote {Text v uvozovkách nemá uzavírací apostrof} function {Funkce nemá uzavírací „)“} other {„(“ nemá uzavírací „)“}} (znak {position})",
+  "@multiRename.error.foobar.unclosed": {
+    "sourceHash": "ab1bd9b"
+  },
+  "multiRename.error.foobar.tooDeep": "Vzor do sebe vnořuje příliš mnoho sekcí a funkcí (znak {position})",
+  "@multiRename.error.foobar.tooDeep": {
+    "sourceHash": "98ae052"
+  },
+  "multiRename.syntax.label": "Syntaxe masky názvu",
+  "@multiRename.syntax.label": {
+    "sourceHash": "34e242b"
+  },
+  "multiRename.syntax.cmdr": "Cmdr",
+  "@multiRename.syntax.cmdr": {
+    "sourceHash": "40c6a1b",
+    "sameAsSourceJustification": "The app name Cmdr; kept verbatim (BRAND_WORDS)."
+  },
+  "multiRename.syntax.foobar": "foobar2000",
+  "@multiRename.syntax.foobar": {
+    "sourceHash": "6cc8688",
+    "sameAsSourceJustification": "Product name foobar2000, lowercase as its makers write it; Czech foobar2000 users see the same name."
+  },
+  "multiRename.syntax.cmdrTooltip": "Zástupné symboly jako [N], [C] a [=tag.title]",
+  "@multiRename.syntax.cmdrTooltip": {
+    "sourceHash": "fa7ac86"
+  },
+  "multiRename.syntax.foobarTooltip": "Vzor foobar2000 zapsaný jako ve foobaru: %artist%, [ … ], $num(…)",
+  "@multiRename.syntax.foobarTooltip": {
+    "sourceHash": "a129ed4"
+  },
+  "multiRename.syntax.switched": "Maska názvu vypadá jako vzor foobar2000, proto ji Cmdr tak i čte.",
+  "@multiRename.syntax.switched": {
+    "sourceHash": "5da6429"
+  },
+  "multiRename.syntax.useCmdr": "Použít syntaxi Cmdr",
+  "@multiRename.syntax.useCmdr": {
+    "sourceHash": "7d15664"
+  },
+  "multiRename.waitingForMask": "Oprav masku, ať vidíš nové názvy",
+  "@multiRename.waitingForMask": {
+    "sourceHash": "d07061c"
+  },
+  "multiRename.status.waitingForMask": "Čeká se na platnou masku",
+  "@multiRename.status.waitingForMask": {
+    "sourceHash": "ef7072b"
+  },
+  "multiRename.foobarFields": "Vložit pole foobar2000",
+  "@multiRename.foobarFields": {
+    "sourceHash": "a105d6b"
+  },
+  "multiRename.mediaField.tagPerformer": "Účinkující",
+  "@multiRename.mediaField.tagPerformer": {
+    "sourceHash": "f4b163a"
+  },
+  "multiRename.mediaField.tagComposer": "Skladatel",
+  "@multiRename.mediaField.tagComposer": {
+    "sourceHash": "9cb2832"
+  },
+  "multiRename.mediaField.tagPublisher": "Vydavatel",
+  "@multiRename.mediaField.tagPublisher": {
+    "sourceHash": "2137854"
+  },
+  "multiRename.mediaField.tagDate": "Datum",
+  "@multiRename.mediaField.tagDate": {
+    "sourceHash": "99c40ab"
+  },
+  "multiRename.mediaField.tagTotalTracks": "Počet stop",
+  "@multiRename.mediaField.tagTotalTracks": {
+    "sourceHash": "5677198"
+  },
+  "multiRename.mediaField.tagTotalDiscs": "Počet disků",
+  "@multiRename.mediaField.tagTotalDiscs": {
+    "sourceHash": "2f1663d"
+  },
+  "multiRename.mediaField.tagDescription": "Popis",
+  "@multiRename.mediaField.tagDescription": {
+    "sourceHash": "526e008"
+  },
+  "multiRename.mediaField.tagTranslator": "Překladatel",
+  "@multiRename.mediaField.tagTranslator": {
+    "sourceHash": "e6fe8ee"
+  },
+  "multiRename.mediaField.tagWww": "Webová adresa",
+  "@multiRename.mediaField.tagWww": {
+    "sourceHash": "45099c5"
+  },
+  "multiRename.mediaEditor.digitsHintTrack": "Doplní úvodní nuly, takže při 2 se z 3 stane 03. Pokud pole necháš prázdné, doplní se na délku nejdelšího čísla v těchto souborech, třeba 07 při 42 stopách.",
+  "@multiRename.mediaEditor.digitsHintTrack": {
+    "sourceHash": "9931936"
+  },
+  "multiRename.mediaEditor.digitsInvalid": "Zadej počet číslic, třeba 2, nebo nuly, třeba 00.",
+  "@multiRename.mediaEditor.digitsInvalid": {
+    "sourceHash": "6f1da7c"
   },
   "multiRename.tags.reading": "Čtou se tagy…",
   "@multiRename.tags.reading": {

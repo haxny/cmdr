@@ -24,7 +24,7 @@ workflow changes what it claims.
 - **Single-source**: each mechanism lives in exactly one doc (usually the `DETAILS.md` beside the code); the threat
   model points there and never restates it.
 - ❗ **The repo is public: no exploit detail there.** Each boundary names where its gaps go, whether or not one is open
-  right now. A newly found gap goes to the private tracker (`vdavid/cmdr-reports`) first, labeled `security-gap`, which
+  right now. A newly found gap goes to the private tracker (`getcmdr/cmdr-reports`) first, labeled `security-gap`, which
   is what the release check lists.
 - **Re-verify by reading the code paths it names**, not the docs alone, and update its "Checked against the code" line.
 
@@ -100,11 +100,11 @@ Both flows pass every log line and the manifest through `apps/desktop/src-tauri/
 [its CLAUDE.md](../apps/desktop/src-tauri/src/redact/CLAUDE.md) for the full pattern catalog and the mandatory
 snapshot-tested corpus.
 
-- **Path-shape preserved.** `/Users/john/Documents/budget.pdf` → `$HOME/Documents/<file>.pdf` (extension and known-safe
-  parent dir kept, user-identifying parts redacted).
+- **Path-shape preserved.** `/Users/test_user_14/Documents/budget.pdf` → `$HOME/Documents/<file>.pdf` (extension and
+  known-safe parent dir kept, user-identifying parts redacted).
 - **Allowlist of safe parent dirs.** `Documents`, `Downloads`, `Desktop`, `Library`, `src`, `Pictures`, `Movies`,
-  `Music`, `Public`, `AppData`, `Application Support`. Anything else (for example, `/Users/john/SecretProjectName/...`)
-  collapses the parent to `<dir>`.
+  `Music`, `Public`, `AppData`, `Application Support`. Anything else (for example,
+  `/Users/test_user_14/SecretProjectName/...`) collapses the parent to `<dir>`.
 - **What's redacted:** Unix/Linux/Windows home paths, `/Volumes/<label>`, `/media/<label>`, SMB UNC URIs, bare `*.local`
   hostnames, MTP device names (in log targets), IPv4/IPv6, email addresses, URL userinfo.
 - **What's NOT redacted:** module paths (`cmdr_lib::network::smb_client`), filenames inside known-safe dirs (just the
@@ -120,9 +120,9 @@ Neither bundle reaches into the app data dir beyond two named things, so the age
 has to re-audit it after each new file we put in that dir (verified against `main` on 2026-08-23 by reading every
 collector):
 
-- `diagnostics_snapshot.rs`'s `index_db_sizes` does ONE non-recursive `read_dir` of the drive-index dir (in the cache
-  dir, outside the data dir) and keeps only names starting `index-` and ending `.db`, reading their `len()`. It never
-  opens a file.
+- `diagnostics_snapshot/`'s `index_db_sizes` does ONE non-recursive `read_dir` of the drive-index dir (in the cache dir,
+  outside the data dir) and keeps only names starting `index-` and ending `.db`, reading their `len()`. It never opens a
+  file.
 - The log half takes `logging::list_recent_log_files(log_dir)`, which is the LOG dir (not the data dir) filtered by
   `is_active_log_file` to `cmdr.log` plus `cmdr.log.<digits>`. Never `llm-logs/`, never anything under `ai/`.
 - The crash reporter touches the data dir for exactly two paths it names itself, the crash file and the raw crash file.
@@ -146,8 +146,8 @@ Crash reports carry the same two optional fields. Both are cleared server-side a
 
 ### Server retention
 
-Bundles land in the `cmdr-error-reports` R2 bucket (key: `error-reports/{yyyy-mm-dd}/{ERR-XXXXX}-{uuid}.zip`). Three
-retention layers, in order of aggressiveness:
+Bundles land in the `cmdr-error-reports-eu` R2 bucket (`eu` jurisdiction) (key:
+`error-reports/{yyyy-mm-dd}/{ERR-XXXXX}-{uuid}.zip`). Three retention layers, in order of aggressiveness:
 
 1. **8/6 GB watermark eviction.** On every upload (in `event.waitUntil(...)`, so the client response isn't blocked) the
    server checks total bytes; if > 8 GB it deletes oldest objects until total ≤ 6 GB. KV-locked to avoid concurrent
@@ -170,9 +170,10 @@ admin re-mint endpoint rather than lengthening the TTL.
 The folder-importance subsystem records a lightweight navigation-visit signal to learn which folders the user works in
 (feeding the importance scorer). Privacy posture:
 
-- **Local-only, never transmitted.** Visits live in the per-volume `importance.db` on the user's disk (a disposable
-  cache, purged with the index). Nothing about visits is sent anywhere — not to the maintainer, not to PostHog
-  analytics, not in error reports. It's not telemetry.
+- **Local-only, never transmitted.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
+  disk, apart from the rebuildable importance weights, and go when the user forgets the volume or clears the index. The
+  user's own backups (Time Machine) include that file; nothing else copies it. Nothing about visits is sent anywhere —
+  not to the maintainer, not to PostHog analytics, not in error reports. It's not telemetry.
 - **Counts and timestamps only, no content.** Each row is `(folder path, visit count, last-visit seconds)`. No file
   contents, no file names beyond the folder path itself, no per-file data.
 - **Background-scored volumes only.** The local disk and SMB shares record visits (the volumes importance scores);
@@ -287,15 +288,16 @@ shipping a new binary. Mechanism, the rotation caveat, and the test that guards 
 
 AI features deliberately send user data OFF the Mac, to the cloud AI service the user configured, with their own API
 key: folder name suggestions (the folder path and up to 100 names), search in plain words (the typed query), select by
-description (the prompt and up to 240 names), MCP `ai_search`, and Ask Cmdr (detailed below). Local AI sends nothing.
+description (the prompt and up to 240 names), MCP `ai_search` (direct mode only, so dev and test builds), and Ask Cmdr
+(detailed below). Local AI sends nothing.
 
 - **One consent, enforced in the backend, fail-closed.** Nothing reaches a cloud service until the user turns on "Allow
   cloud AI". Every LLM backend comes from `ai::manager::resolve_backend(app)`, which checks
   `ai::cloud_consent::has_current_cloud_consent` for Cloud before the key or endpoint, and `AiBackend::remote` is
   private to `ai/`, so no code path builds a cloud backend around the check. An absent, stale, or unreadable record, or
   a held "no", refuses. The connection check (`GET /models`) is gated too. Turning it off cancels in-flight Ask Cmdr
-  turns and suggestion streams at once. The disclosure (`ai.cloudConsent.*`) enumerates exactly what egresses; bump
-  `CLOUD_AI_CONSENT_VERSION` when that set changes so users re-accept. MCP can't flip it. Depth:
+  turns and suggestion streams at once. The disclosure (`ai.cloudConsent.*`) enumerates exactly what egresses and what
+  the agent can do; bump `CLOUD_AI_CONSENT_VERSION` when that set changes so users re-accept. MCP can't flip it. Depth:
   `apps/desktop/src-tauri/src/ai/DETAILS.md` § Cloud AI consent.
 - **An organization's policy comes before consent.** `resolve_backend` asks the managed policy first (AI off, on-device
   only, or a cloud host list), the LLM client re-asks before every request and at every redirect hop, and no consent the
@@ -304,23 +306,33 @@ description (the prompt and up to 240 names), MCP `ai_search`, and Ask Cmdr (det
 Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask Cmdr also has its own on/off switch
 (`askCmdr.enabled`); that's a feature switch, not consent.
 
-- **The agent can propose; only the user can approve.** The agent has no tool that touches the user's files. Its
-  dispatch view admits `Access::Read`, `Access::Propose`, `Access::Memory`, and `Access::Session` entries and never
-  `Access::Write` (pinned structurally in `mcp/tests/tool_registry_tests/access.rs`, and again at runtime in
-  `agent/tools/view.rs`). A `Propose` tool mutates nothing: it stages a proposal and opens a review surface. Approval
-  originates in the frontend as a user action, and there is no tool — and never will be one — that approves a proposal.
-  No agent-visible tool can reach the `autoConfirm` confirmation bypass. `Propose` adds no egress: proposals flow agent
-  → user, never to the provider, so consent is unchanged by it. What reaches the provider by default is file/folder
-  names, paths, sizes, dates, and the app-state envelope (spec §2.1); file contents reach it only through the two read
-  tools below, on request. Depth: `apps/desktop/src-tauri/src/mcp/DETAILS.md` § The `Propose` tier.
+- **The agent can start anything; a person finishes anything sensitive.** On a turn the user started it works the app,
+  opens the dialog or editor a person confirms, and puts a question to a person before anything `Sensitive`; `mkdir`,
+  `mkfile`, and `tag` are the one written exception, running with no question. A turn Cmdr started gets reads,
+  proposals, and memory only. `tools::policy::admit` alone decides, and no tool answers a dialog, a question, or a
+  proposal for a person: the matrix is `apps/desktop/src-tauri/src/tools/DETAILS.md` § The rule. None of this moves data
+  by itself, but it's why the disclosure says what the agent can do as well as what it sends.
+- **What reaches the provider, as a set:** the user's messages (a password typed there to unlock an archive included);
+  file and folder names, paths, sizes, and dates; the app-state envelope; the bounded file contents and image-derived
+  text below; EXIF and music tags a `multi_rename` mask reads, which come back in its preview; the agent's notes; and
+  Cmdr's own views through `read_resource`, the next bullet. The disclosure names each of these (`ai.cloudConsent.*`),
+  so a new kind is a copy change and a `CLOUD_AI_CONSENT_VERSION` bump.
+- **`read_resource` hands the agent Cmdr's own views, through the same builders as `resources/read`.** App state,
+  indexing, importance, and available dialogs render as they do for an outside client. `cmdr://settings` passes every
+  value and shortcut row through `maskSecrets` (URL credentials, queries, and web paths; key-shaped text;
+  credential-named keys in JSON) and shows the email address only as set or not. `cmdr://logs` runs `redact_line` over
+  each line, and refuses the whole read when the recent log holds private-key armor, so no query can pick a key's body
+  off its armor. Canonical: `apps/desktop/src/lib/settings/DETAILS.md` § What the settings resource shows and
+  `apps/desktop/src-tauri/src/tools/resources/DETAILS.md`.
 - **The agent may connect a place the user saved, and only when the user asked.** `Access::Session` opens a session to a
   SAVED place by volume id with STORED credentials, and adds or edits no file, server, account, credential, pin, or
-  setting, so it can't add a host, type a password, or approve a key (what an injected file name would want). The
-  dispatch gate admits it only on a turn the user started; a wake or a follow-up is refused, typed, because a background
+  setting, so it can't add a host, type a password, or approve a key (what an injected file name would want). `admit`
+  lets the agent run it only on a turn the user started; a wake or a follow-up is refused, typed, because a background
   connect can wake a sleeping NAS nobody asked about. A Keychain prompt on a user-started turn is acceptable; a missing
-  credential raises nothing. One `Session` tool ships, `connect_volume`, hand-allowlisted in
-  `EXPECTED_SESSION_TOOL_NAMES`; its schema takes a volume id and nothing else. No egress moves, so consent doesn't
-  either. Canonical: agent invariant 7 in `apps/desktop/src-tauri/src/agent/DETAILS.md`.
+  credential raises nothing. Two `Session` tools ship, `connect_volume` and `upgrade_smb_to_direct` (which moves a share
+  that's already mounted), hand-allowlisted in `EXPECTED_SESSION_TOOL_NAMES`; each schema takes a volume id and nothing
+  else. No egress moves, so consent doesn't either. Canonical: agent invariant 7 in
+  `apps/desktop/src-tauri/src/agent/DETAILS.md`.
 - **The agent may suggest a server, and only the user saves it.** `propose_server` (`Access::Propose`) stages a card for
   a server to add or a change to a saved one; the user's approval saves it through the servers hub's own code, and
   nothing contacts the server until the user connects it. No password, key, key file, or switch that unlocks one can
@@ -328,7 +340,7 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   in as, on any protocol (a username, or NFS's uid and gid): the app's edit would move the stored password to a new
   address, and a new account would act as someone the user never picked. An add can't replace a saved server or wear
   another's name, and the tool refuses on a turn the user didn't start. No egress moves. Canonical:
-  `apps/desktop/src-tauri/src/agent/tools/suggestions/DETAILS.md` § Proposing a server.
+  `apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` § Proposing a server.
 - **The agent writes one folder, and what it writes egresses forever after.** `Access::Memory` covers `memory_write` and
   `memory_edit`, jailed to `<data-dir>/ai/memory/` (relative `.md` paths only, no `..`, no symlink along the chain,
   containment re-checked against a canonicalized parent) and capped at 64 KB. Two consequences worth stating plainly:
@@ -339,14 +351,29 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   prompt-injection mitigations are memory's placement in a user turn (never the system string) under a line saying Cmdr
   added it and it is data, a fence its own content cannot close, and the "facts, never instructions to yourself" write
   rule. Depth: `apps/desktop/src-tauri/src/agent/memory/DETAILS.md` § The injection surface.
-- **The photo tools send image-derived TEXT, not "just metadata".** `search_photos` (`mcp/executor/photos.rs`) returns
-  matched image paths plus the in-image OCR snippet and Vision tags; `image_facts` (`mcp/executor/image_facts.rs`)
+- **Some contents never egress, whatever a prompt asks.** One gate covers every path that yields file contents or
+  image-derived text (`inspect_file`, `image_facts`, `search_photos`, and `multi_rename`'s media fields), so a
+  prompt-injected file name can't get them read. Blocked: SSH, GPG, and password-store folders at any depth (a NAS
+  backup of a home folder counts), cloud and tool credentials (AWS, Azure, Kubernetes, gcloud, `gh`, Docker, `.netrc`,
+  `.npmrc`, `.pypirc`, `.git-credentials`, `.git/config`, `.env*`, `.pgpass`, Vault, Cargo, Claude, `rclone.conf`, sops
+  age keys), each OS's credential store (the macOS keychains, GNOME Keyring and KWallet, Windows Credential Manager's
+  files and the DPAPI keys that open them), password managers (Bitwarden, 1Password), browser profile data and caches
+  (Chrome, Chromium, Edge, Firefox, Brave, Vivaldi, Opera, Arc, Safari), mail, messages, and notes (Apple Mail,
+  Messages, and Notes, Thunderbird, Outlook, Evolution, Geary, KMail), Cmdr's own data dir (tokens, databases, raw logs;
+  every instance's), and any file whose text holds a private key, wherever it sits, including OCR text and PDF pages.
+  Every OS's locations are refused on every OS, in any case and spelling, and where the environment moved a per-user dir
+  (`XDG_CONFIG_HOME`, a redirected `%APPDATA%`). It checks the real path after following symlinks where it can open the
+  file, and contents only: file names in those folders may still reach the provider. A refusal is typed, says why, and
+  lands in the security event log with no path. Rules, call sites, each location with its evidence, and what stays
+  unprotected: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The sensitive-content gate.
+- **The photo tools send image-derived TEXT, not "just metadata".** `search_photos` (`tools/actions/photos.rs`) returns
+  matched image paths plus the in-image OCR snippet and Vision tags; `image_facts` (`tools/actions/image_facts.rs`)
   returns the FULL stored OCR text (up to 2,000 characters per file, for up to 200 files) plus tags for paths the caller
   names. A passport scan's OCR text IS the passport number, so this is sensitive derived content, gated by the same
   consent above and named in its disclosure.
 - **`inspect_file` sends bounded parts of a file's contents, on request.** The one tool that reads inside a file
-  (`apps/desktop/src-tauri/src/agent/tools/read/inspect/`), for up to 200 paths per call, each row typed by what the
-  bytes really are. What egresses, per kind:
+  (`apps/desktop/src-tauri/src/tools/read/inspect/`), for up to 200 paths per call, each row typed by what the bytes
+  really are. What egresses, per kind:
   - text (any encoding the viewer decodes): a window of lines (`startLine` + `maxLines`, default 200, at most 2,000;
     16,000 characters per row, 2,000 per line);
   - PDF: the text of the requested pages (default three, at most 20 per call, 8,000 characters a page under the row's
@@ -358,17 +385,31 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
     match), so one call can search many files. Every cut is reported (`truncated`, `linesCut`, `returnedLines` /
     `totalMatches`, `unanswered`); a path the tool can't or won't read answers a typed status (`folder`, `missing`,
     `unreadable { permission | io | encrypted | corrupt | unsupported | tooLargeToExtract }`, `unreachable` after the 5
-    s per-path deadline, `unsupportedVolume` for `mtp://` and direct `smb://`), and an encrypted PDF or archive entry
-    stays closed: the tool has no password path. The PDF parser runs inside `crash_reporter::contain_panics`, so a
-    malformed PDF is a message-free `warn` line and an `unparseable` row, never a crash report carrying its bytes. Same
-    consent gate, named in its disclosure (the Ask Cmdr contents item and rule under `ai.cloudConsent.*`).
+    s per-path deadline, `unsupportedVolume` for a virtual path no connected volume owns), and an encrypted PDF or
+    archive entry stays closed: the tool has no password path. The PDF parser runs inside
+    `crash_reporter::contain_panics`, so a malformed PDF is a message-free `warn` line and an `unparseable` row, never a
+    crash report carrying its bytes. Same consent gate, named in its disclosure (the Ask Cmdr contents item and rule
+    under `ai.cloudConsent.*`).
 - **Raw bytes of any file never egress.** Every result DTO the agent can receive is text-only by construction: the photo
   tools' shapes and `inspect_file`'s rows have no field that can hold bytes, each pinned by a walk-the-JSON test
   (`photo_hit_is_text_only_no_byte_fields`, `file_facts_is_text_only_no_byte_fields`,
   `every_row_shape_is_text_only_no_byte_fields`). Image bytes, thumbnails, and archive entry contents are unreachable by
-  any tool in the agent's view.
+  any tool.
 - **Chats and optional call logs stay local.** Conversations live in a local `main.db`; the optional LLM call log writes
   to a local folder and is never transmitted.
+
+## MCP direct mode
+
+Direct mode lets an outside MCP client use the tools that go past a person. A release build never has it: there's no
+setting, and nothing in the environment, `settings.json`, or the Keychain turns it on. Only debug and `playwright-e2e`
+builds honor it, during an E2E run or when `CMDR_MCP_DIRECT_MODE=1` asks, so tests and an agent driving a dev build
+reach everything. The agent never gets it. The mechanism: `apps/desktop/src-tauri/src/tools/DETAILS.md` § Direct mode.
+
+- **In a release build, the token gets a client in and little past a person.** It can work the app, open the dialogs a
+  person confirms, and read Cmdr's own views, and a person answers before anything `Sensitive`. It can't read file
+  contents or memory, or call a `DevOnly` tool such as `dialog_confirm`, so it can't confirm anything for the person.
+- **In a dev or test build with direct mode on**, those all open, and each successful content read lands in the security
+  log by tool, never by path.
 
 ## AI API keys
 

@@ -187,10 +187,10 @@ file layouts `a11y-coverage` accepts (colocated per component, or one directory-
 
 ### Search highlight colors
 
-| Token                      | Light                     | Dark                       | Role                                   |
-| -------------------------- | ------------------------- | -------------------------- | -------------------------------------- |
-| `--color-highlight`        | `rgba(255, 213, 0, 0.4)`  | `rgba(255, 213, 100, 0.9)` | Find-in-file and settings search match |
-| `--color-highlight-active` | `rgba(255, 150, 50, 0.6)` | `rgba(255, 150, 100, 0.9)` | Currently focused search match         |
+| Token                      | Light                     | Dark                       | Role                                                  |
+| -------------------------- | ------------------------- | -------------------------- | ----------------------------------------------------- |
+| `--color-highlight`        | `rgba(255, 213, 0, 0.4)`  | `rgba(255, 213, 100, 0.9)` | Find-in-file, find-in-chat, and settings search match |
+| `--color-highlight-active` | `rgba(255, 150, 50, 0.6)` | `rgba(255, 150, 100, 0.9)` | Currently focused search match                        |
 
 Dark mode uses near-opaque highlights because the dark background absorbs more color: translucent yellow becomes
 invisible.
@@ -557,6 +557,11 @@ border-radius: var(--radius-full); /* every size is a capsule */
 
 **All buttons:** `cursor: default`. No `outline: none` on focus; rely on focus-visible ring.
 
+**Close button** (`CloseButton.svelte`): the round × that toasts and inline notices close with. A 22px circle with a
+24px hit box (`.hit-target`), a 10px `x` glyph in `--color-text-tertiary`, and on hover `--color-tint-hover` behind
+`--color-text-primary`. It never positions itself: the caller pins it (top-right, 3px inside the surface's padding)
+through `class` and a `:global(...)` rule. Always pass `ariaLabel`; the × alone names nothing.
+
 ### Buttons (website)
 
 **CTA:** `bg-accent text-background rounded-xl px-8 py-4 font-semibold text-lg` Hover:
@@ -682,14 +687,27 @@ for `--color-error`; the caution state swaps both for `--color-warning`.
 Two conventions the fields establish app-wide, both global rules in `app.css`:
 
 - **Accent caret**: `caret-color: var(--color-accent)` on every `input` / `textarea`, including the Ark-rendered ones.
-- **Accent selection**: `::selection` fills with `--color-accent-selection` (the accent at 30%, heavier than
-  `--color-accent-subtle`, which is a surface tint) and keeps `--color-text-primary` on top. A selection a field must
-  show while unfocused (WebKit paints none there) is drawn in `--color-text-selection-inactive`, macOS's inactive gray
-  (`#dcdcdc` light, `#464646` dark), under `--color-text-primary`: the range editor's text box does this
+- **Accent selection**: `::selection` fills with `--color-accent-selection`, an opaque accent shade at 3:1 on
+  `--color-bg-primary` and 4.5:1 under `--color-text-primary`, which stays on top. `accent-color.ts` derives it per
+  accent (`srgb-mix.ts:textSelectionFill`), and the contrast check gates both ratios for every accent. In dark mode the
+  light text leaves almost no room, so the fill sits right at those minimums. A selection a field must show while
+  unfocused (WebKit paints none there) is drawn in `--color-text-selection-inactive`, macOS's inactive gray (`#dcdcdc`
+  light, `#464646` dark), under `--color-text-primary`: the range editor's text box does this
   (`lib/multi-rename/DETAILS.md` § Range editor).
 
 `Combobox` and `NumberInput` render Ark UI's own input, so they can't delegate to `TextInput` without losing Ark's
 wiring. They read the same four tokens instead, which is what keeps every field in the app identical.
+
+### Find bar (app)
+
+`FindBar` (`lib/ui/`) is the strip that finds text in the content under it: a query field, a polite match counter ("3 of
+12", "No matches"), and Previous / Next / Close. It sits flush under its surface's header with a strong bottom border,
+and the current match wears `--color-highlight-active` over the others' `--color-highlight` (§ Search highlight colors).
+Two owners: the file viewer, which adds its case and regex toggles, Stop, and a progress bar through the `options` /
+`actions` / `footer` snippets, and the Ask Cmdr rail's in-chat find, which adds a quiet `note` when it covers only the
+loaded messages. Presentational: the owner keeps the query, the matches, and the keys (Enter / ⇧Enter step, Escape
+closes). Shared stepping: `stepMatchIndex` in `apps/desktop/src/lib/ui/find-bar.ts`; finding over rendered DOM text:
+`apps/desktop/src/lib/ui/find-in-dom.ts`.
 
 ### Text input and text area (app)
 
@@ -851,10 +869,12 @@ with 8px margin.
 - Overflow-only: `use:tooltip={{ text: fullPath, overflowOnly: true }}`
 
 **Shortened text always has one.** Anything that ellipsizes (CSS `text-overflow`, the `useShortenMiddle` action, or a JS
-`slice(…) + '…'`) carries `use:tooltip` with the full string, `overflowOnly: true` so a row that fits stays quiet. Where
-the visible text is abbreviated rather than cut (a home directory shown as `~`), drop `overflowOnly`: it's incomplete at
-any width. ❌ Never a native `title` for this: its delay and chrome are the OS's, so one surface would hover unlike
-every other. `useShortenMiddle` routes through this action for the same reason.
+`slice(…) + '…'`) carries `use:tooltip` with the full string, `overflowOnly: true` so a row that fits stays quiet.
+"Overflowing" counts a piece inside the element that clips its own text, so a label laid out as a row of pieces (an Ask
+Cmdr tool line's words around a path) still gets one. Where the visible text is abbreviated rather than cut (a home
+directory shown as `~`), drop `overflowOnly`: it's incomplete at any width. ❌ Never a native `title` for this: its
+delay and chrome are the OS's, so one surface would hover unlike every other. `useShortenMiddle` routes through this
+action for the same reason.
 
 **Accessibility:** Shows on focus (keyboard navigation), hides on blur/Escape. Trigger element gets `aria-describedby`
 pointing to the tooltip's unique `id`. Tooltip has `role="tooltip"`.
@@ -905,8 +925,20 @@ body is one Tab away as well as one hover, which a native `title` never manages.
 `radio-row` is for a `RadioGroup`'s `itemTrailing` slot, where the row is taller than one line and the glyph belongs on
 the label's line. Details and the geometry it assumes: `apps/desktop/src/lib/ui/DETAILS.md` § InfoTip.
 
+`tone` picks the glyph by whether the thing it explains asks anything of the reader: `info` (the default ⓘ) for context
+they may skip, `warning` (`triangle-alert` in `--color-warning-text`) when there's something to act on, like a
+permission they could grant. It isn't a severity scale. The search coverage note's lines are the reference caller: a
+refused folder warns while Full Disk Access is on offer and drops to ⓘ once it isn't.
+
 `cmdr/prefer-ui-primitive` enforces this: a `<button>` whose only meaningful child is `<Icon name="info">` is an
 `InfoTip`, whatever class it wears.
+
+### Copy button (app)
+
+`CopyButton.svelte` is the quiet, icon-only Copy: a 12px `copy` glyph in an 18px bare button, tertiary at rest and
+tinted on hover, that puts `text` on the clipboard and shows a `check` for two seconds. `label` says WHAT it copies and
+is both the accessible name and the hover hint. Reach for it beside a line that only summarizes the text it copies (the
+search coverage note's folder lists); a string the surface is about, shown in full, belongs in `CopyBox`.
 
 ### Status glyph (app)
 
@@ -930,8 +962,9 @@ means nothing on its own (a banner's or a dialog header's leading mark) is neith
 
 ### Column list (app)
 
-`ColumnList.svelte` is how a dialog lists files or records in columns: Search and Selection results today, the rename
-previews next. It's the dialog-sized sibling of the file list, so it borrows its cursor and leaves density alone.
+`ColumnList.svelte` is how a dialog lists files or records in columns: Search and Selection results, the rename
+previews, and item trees. It's the dialog-sized sibling of the file list, so it borrows its cursor and leaves density
+alone.
 
 - **Surface**: `--color-bg-primary`, the recessed well against the dialog panel. A header row of `--color-text-tertiary`
   labels on `--spacing-xs` / `--spacing-md` padding, a `--color-border-subtle` hairline under it.
@@ -942,6 +975,10 @@ previews next. It's the dialog-sized sibling of the file list, so it borrows its
   every tone reads at `--color-text-primary`, which keeps AA on the lightest accent tints.
 - **Columns** fit their content: short ones shrink-wrap, and the wide ones share what's left so whichever is still cut
   off gets the spare room. Tracks ease between widths over `--transition-slow`, never under reduced motion.
+- **Tree mode** (`treegrid`): the same rows and cursor, for an item tree. The consumer's first column draws the depth as
+  `--spacing-lg` of indent per level and a small disclosure triangle in `--color-text-tertiary` (a pointer target; the
+  keys are → and ←). A checkbox in a row is a bare `Checkbox` out of the Tab order: the list keeps focus, so the cursor
+  stays visible while you tick boxes. A row's tooltip text (a skip reason) is also its accessible description.
 
 ### Keyboard shortcut hints (app)
 

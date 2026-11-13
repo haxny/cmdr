@@ -37,11 +37,11 @@ takes (threaded from the FE drag-start path; `null` defaults to local), and from
     [wry#1723](https://github.com/tauri-apps/wry/pull/1723) for the upstream fix. Drop this once wry ships a release
     containing the fix and we bump our `tauri-runtime-wry`.
   - NO `public.utf8-plain-text`. Finder publishes none, and the extra path-text item made some browser upload widgets
-    treat a Cmdr drop as text rather than a file ([issue #28](https://github.com/vdavid/cmdr/issues/28)): a file dragged
-    into a `<input type="file">` was ignored where the same file from Finder worked. Terminals (Warp, etc.) read the
-    file URL / filenames and insert the path themselves, exactly as for a Finder drag, so dropping the text item costs
-    nothing there. Verified with a browser drop probe: Finder/Forklift expose `types: ["Files"]`, Cmdr-with-text exposed
-    `["text/plain", "Files"]`.
+    treat a Cmdr drop as text rather than a file ([issue #28](https://github.com/getcmdr/cmdr/issues/28)): a file
+    dragged into a `<input type="file">` was ignored where the same file from Finder worked. Terminals (Warp, etc.) read
+    the file URL / filenames and insert the path themselves, exactly as for a Finder drag, so dropping the text item
+    costs nothing there. Verified with a browser drop probe: Finder/Forklift expose `types: ["Files"]`, Cmdr-with-text
+    exposed `["text/plain", "Files"]`.
 - **Virtual sessions** (MTP, search-results, archive-inner paths — no local backing) advertise NOTHING external apps can
   materialize: no file-url, no text, no filenames, across EVERY item. A virtual path's `file://` URL is bogus and the
   legacy types are exactly what Finder turned into the `.textClipping` junk file. Promise-only items still fire wry's
@@ -63,10 +63,34 @@ Key files:
 - `drag-out-toast.ts`: Pure `composeDragOutCompleteToast(payload)` — success counts via the shared transfer-toast
   composer, failure toast naming the file(s). Unit-tested
 - `drag-image-renderer.ts`: Canvas rendering for rich OS drag preview (retina-aware, fading edges)
-- `commands/file_system/drag.rs`: the `start_drag_paths` Tauri command; it hops to the AppKit main thread before calling
-  into `native_drag::start_drag`
+- `commands/file_system/drag/`: the `start_drag_paths` Tauri command (`mod.rs`), whose macOS arm (`platform/macos.rs`)
+  it hops to the AppKit main thread before calling into `native_drag::start_drag`
 - `native_drag.rs`: Builds `NSPasteboardItem`s as above, wraps each in an `NSDraggingItem`, and begins the dragging
   session via a custom `CmdrDragSource` that returns the permissive op mask
+
+### Touch drags
+
+A finger can't arm a drag on the press: a press and a swipe start the same way, and a swipe scrolls the list. So:
+
+- **Hold to arm** (`touch-hold.ts`): a touch or pen `pointerdown` on a row starts a 300 ms timer (`TOUCH_HOLD_MS`).
+  Moving more than 10 px first, lifting, `pointercancel`, or the OS's long-press `contextmenu` cancels it. On firing it
+  calls the view's own mousedown handler with the `pointerdown` (a `PointerEvent` is a `MouseEvent`), through
+  `../views/row-activation.ts`'s `hold` dep, so select-on-press, deferred selection, and the drag payload stay ONE path.
+- **Pointer tracking** (`drag-drop.ts::startSelectionDragTracking`): a press that `isTouchPress` names follows its own
+  `pointerId` through `pointermove` / `pointerup`, and also ends on `pointercancel` and `contextmenu`. A mouse press,
+  AND a tap's compatibility `mousedown` (which arrives after the tap's own `pointerup`), keep `mousemove` / `mouseup`.
+  Why not pointer events for both: the compatibility `mousedown` brings no `pointerup` after it, so a pointer-tracked
+  tap would wait for a release that never comes and drag on the next mouse move.
+- **No scroll while held**: one non-passive `touchmove` listener on the window, installed by the first view, cancels
+  every `touchmove` while a hold is active, until that finger lifts (through the async gap before the drag session too,
+  where a scroll would turn into a `pointercancel`). Why one listener from the start: a browser decides whether a touch
+  may scroll before any hold exists, and a `preventDefault` from a listener added mid-gesture is ignored (iOS Safari;
+  dnd-kit's `TouchSensor` registers the same no-op listener for this reason). It blocks nothing until a hold is active.
+- **Hold and move drags; hold still opens the menu**, as iPadOS Files does. 300 ms is under every OS long press, so the
+  menu only wins when the finger stays put past it.
+- The native desktop app never sees a touch, so this serves touch browsers (the browser demo, `../../demo/DETAILS.md` §
+  Drag and drop). Pinned by `touch-hold.test.ts`, `drag-drop.touch.test.ts`, and
+  `../views/row-activation.views.test.ts`.
 
 ### Drop-in (receiving drops)
 
@@ -101,7 +125,7 @@ reports 0 bytes / 0 files (and the move-vs-copy badge can read wrong).
 
 **Direct SMB is NOT one of the relative-path cases**, despite being non-local for every other purpose:
 `SmbVolume::list_directory_impl` builds each entry's path from `to_display_path()`, which prefixes the OS mount point,
-so an SMB pane holds `/Volumes/naspi/photos/sunset.jpg`. The reverse direction agrees: `to_smb_path` has an explicit
+so an SMB pane holds `/Volumes/testshare/photos/sunset.jpg`. The reverse direction agrees: `to_smb_path` has an explicit
 branch for "paths that start with the mount path (absolute paths from frontend)". An SMB self-drag would therefore
 resolve correctly through the resolver too; it takes the recorded-identity path for consistency, not out of necessity.
 This also means an SMB pane's drag-out publishes REAL file URLs (see `native_drag/type_plan.rs`) — the paths are
@@ -186,6 +210,73 @@ clipboard paste use, so all three entry points prepare a transfer identically. O
   store them composed and match bytes exactly. The paste path does the same. Rule and rationale:
   `crates/cmdr-listing/DETAILS.md` § "A pane path the volume stores another way".
 
+### Drops from other apps
+
+A drag from an app that has no file on disk to offer (an image in Chrome or Safari, a Mail attachment, a Photos item)
+puts a file PROMISE on the pasteboard, often with the image bytes and a URL, and no `public.file-url`. wry reads file
+URLs only, so its `enter` / `over` / `drop` fire with empty `paths`. Before
+[issue #1035](https://github.com/getcmdr/cmdr/issues/1035) folders lit up, the drop did nothing, and analytics counted
+it as a `transfer`.
+
+How it works now (backend: `apps/desktop/src-tauri/src/drop_in/CLAUDE.md`; frontend: `../pane/promise-drop.ts` and
+`../pane/promise-drop-controller.ts`):
+
+- **Enter**: the swizzle classifies the pasteboard (`fileUrls` / `promises` / `imageData` / `inApp` / `nothing`) and
+  emits `drag-payload-kind` before wry's enter. `handleDragOver` treats `nothing` like a drop onto its own source: no
+  highlight, "Can't drop here".
+- **Drop**: for `promises` / `imageData` the swizzle receives the files into a fresh drop folder and emits
+  `promise-drop-started` before wry's drop. `handleDrop` sees empty paths, reports `promise` (or `nothingUsable` for
+  anything else, ❌ never `transfer`), and hands the resolved target (pane + folder row) to the pairing. When
+  `promise-drop-ready` lands, the normal external path (`handleFileDrop`) opens the Copy dialog with the drop folder's
+  files and a source line from `dropSourceLabel` ("cat.jpg from Google Chrome (example.com)"), ❌ never the folder path.
+  A drop that takes over 400 ms shows a "Getting the dropped file…" toast meanwhile.
+- **Cleanup**: a cancelled dialog, a refused drop, or a drop that hit no target releases the folder
+  (`release_promise_drop`); a started copy owns it until it completes or is cancelled. Detail: `drop_in/DETAILS.md`.
+
+#### What the pasteboard holds (verified vs. assumed)
+
+- **Chrome (verified from source, Chromium `main` on 2026-11-07,
+  `content/app_shim_remote_cocoa/web_drag_source_mac.mm`)**: one pasteboard item with the Carbon-style promise
+  `com.apple.pasteboard.promised-file-url` + `com.apple.pasteboard.promised-file-content-type` (Chromium deliberately
+  doesn't use `NSFilePromiseProvider`), the image bytes under their UTI (`public.jpeg`, `public.png`, …), `public.url`,
+  `public.url-name`, Chromium's own tags, and HTML under a Chromium-only type. No `public.file-url`. The destination
+  asks for `promised-file-url` after setting `com.apple.pastelocation`; Chrome writes the file there and answers its
+  URL.
+- **Safari (verified from source, WebKit commits)**: since WebKit `1cea00ee072a` (2026-03-25, "Move away from -[NSView
+  dragImage:...] in WebViewImpl::startDrag()") image drags carry an `NSFilePromiseProvider` plus URL data. Older Safari
+  wrote the legacy `NSFilesPromisePboardType` with TIFF and URL types. Which Safari release ships the new path is not
+  checked.
+- **Mail (verified from source, WebKit `9a5dd61958c8`, 2026-05-06)**: an inline image carries `WebArchivePboardType` +
+  the legacy `NSFilesPromisePboardType`. A Mail attachment's layout is assumed to be a promise too.
+- **`NSFilePromiseReceiver` reads all three styles (verified with a standalone Swift probe on macOS 27.0.1,
+  2026-11-07)**: a Chrome-shaped item (data provider for `promised-file-url` / `-content-type` / `public.png`) yields
+  one receiver with `fileTypes = ["public.png"]`, a legacy `NSFilesPromisePboardType` declaration yields one with
+  `["png"]`, and a text-only pasteboard yields none. AppKit derives the legacy types from the Carbon ones on its own.
+  `fileNames` is empty before receiving. `readableDraggedTypes` is `com.apple.NSFilePromiseItemMetaData`, one `dyn.*`
+  type (the legacy promise), and `com.apple.pasteboard.promised-file-content-type`.
+- **Assumed, not verified (needs a real drag)**: that `receivePromisedFilesAtDestination:` fulfills Chrome's Carbon
+  promise and Safari's provider into our folder; that WKWebView's registered types (plus the promise types we add) let a
+  Mail attachment reach `draggingEntered:`; that the frontmost app during the drag is the source app. The probe could
+  only instantiate receivers: calling `receivePromisedFiles…` outside a drop raises `NSInternalInconsistencyException`.
+
+#### Manual QA plan (#1035)
+
+Run `pnpm dev`, two panes on local folders. For each, check the dialog's source line, the copied file, and that
+`<data dir>/drops/` is empty afterwards.
+
+1. Chrome: drag an image from a web page onto a pane, then onto a folder row. Copy dialog opens, source reads "name from
+   Google Chrome (host)", the file lands in the right folder.
+2. Safari: the same.
+3. Mail: drag an attachment, and an inline image, onto a pane.
+4. Finder: drag a file in: unchanged (dialog shows the folder path, Move/Copy default as before).
+5. Self-drag: pane to pane, local and from an MTP or SMB pane: unchanged.
+6. Text: drag selected text or a bare link from Chrome: no folder lights up, overlay says "Can't drop here", nothing
+   happens.
+7. Drop the Chrome image onto an SMB pane and an MTP pane: copies there; onto an open archive: refused as today.
+8. Cancel the dialog: the drop folder goes. Drop outside both panes: nothing opens, the folder goes.
+9. A big image on a slow connection (Network Link Conditioner, or a large file): the "Getting the dropped file…" toast
+   shows, then the dialog.
+
 ### Drag image detection (macOS-specific hack)
 
 **Problem**: Tauri's `DragDropEvent` doesn't include drag image size. Need size to decide whether to suppress Cmdr's
@@ -197,7 +288,8 @@ overlay (large source preview) or show it (tiny/no preview).
 
 Key files:
 
-- `drag_image_detection.rs`: Swizzle install + `draggingEntered:`/`draggingUpdated:`/`draggingExited:` overrides
+- `drag_image_detection.rs`: Swizzle install + `draggingEntered:`/`draggingUpdated:`/`draggingExited:`/
+  `performDragOperation:` overrides (the last two hooks feed `drop_in/`, § "Drops from other apps")
 - `drag_image_swap.rs`: Image swapping logic for self-drags (transparent inside window, rich outside)
 
 ## Key decisions
@@ -252,7 +344,7 @@ Key files:
   - **Why**: Publishing the file path as `public.utf8-plain-text` (a "drop into terminal" affordance) maps to a
     `text/plain` item in a browser's `DataTransfer`. Some upload widgets branch on that and treat the drop as text, not
     a file, so a file dragged from Cmdr into a `<input type="file">` was ignored where the same file from Finder worked
-    ([issue #28](https://github.com/vdavid/cmdr/issues/28)). Finder and Forklift publish files only, and terminals read
+    ([issue #28](https://github.com/getcmdr/cmdr/issues/28)). Finder and Forklift publish files only, and terminals read
     the file URL / filenames and insert the path themselves (a Finder drag into Warp inserts the path with no text
     item), so the text representation bought nothing and broke browser uploads.
   - **Guardrail**: don't re-add `public.utf8-plain-text` to local drags. If a future terminal genuinely needs it, scope
@@ -270,6 +362,11 @@ Key files:
     dialog still catches mistakes, so we don't lose the safety net.
   - The same `pickDropOperation` runs for both the live overlay (`handleDragOver`) and the actual drop (`handleDrop`),
     so the two can't diverge.
+  - **Gotcha**: a pane can sit at `~` or `~/Downloads` (a first run, the Home shortcut), which no volume root matches,
+    so a same-disk drop onto such a pane read as cross-volume and preselected Copy, and the descendant guard compared
+    two spellings of one folder. `targetPathOf` spells a `~` pane path out from the home folder (`toCanonical`, home
+    fetched once by the controller, injectable as `homeDir`) before either rule reads it. Found on the browser demo,
+    whose panes start at `~` (2026-11-04).
 - **Decision**: Internal-drop modifier semantics align with the outgoing arbitration macOS does for us
   - **Why**: For drags out to other apps, AppKit arbitrates the operation from the source mask plus modifiers (Alt →
     Copy, Cmd → Move, Ctrl-Alt → Link). We own the choice for internal drops, so we replicate the same Alt/Cmd

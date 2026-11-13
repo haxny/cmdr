@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::runtime::Handle;
+use cmdr_fs::rt::Runtime as Handle;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::types::{WriteOperationPhase, WriteProgressEvent};
@@ -40,6 +40,13 @@ impl WindDown {
     /// How often a progress frame may go out.
     pub(crate) fn progress_interval(&self) -> Duration {
         self.state.progress_interval
+    }
+
+    /// The host's rollback pace (`Pacing::rollback_pace`), taken after each item
+    /// the reversal walks. `None` in every real build; under E2E it holds the bar
+    /// long enough to watch it drain.
+    pub(crate) fn pace(&self) -> Option<Duration> {
+        self.state.scope().host().pacing().rollback_pace()
     }
 
     /// The engine's runtime, whose blocking pool a removal's syscalls run on.

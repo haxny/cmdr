@@ -12,17 +12,9 @@ pub use super::smb_cache::invalidate_cache;
 pub use cmdr_smb::{AuthMode, ShareListError, ShareListResult};
 
 // Internal imports
+use super::os_mount::{list_shares_cli_as_guest, list_shares_cli_with_keychain, list_shares_cli_with_password};
 use super::smb_cache::{DEFAULT_CACHE_TTL_MS, DEFAULT_LIST_SHARES_TIMEOUT_MS, cache_shares, get_cached_shares};
-use super::smb_smbutil::{list_shares_smbutil, list_shares_smbutil_authenticated_from_keychain};
-use cmdr_smb::{try_list_shares_as_guest, try_list_shares_authenticated};
-// macOS no longer shells out with explicit credentials (the URL-embedded password leaks into
-// argv); only the non-macOS authed fallback (smbclient `-A` authfile) still uses this.
-#[cfg(not(target_os = "macos"))]
-use super::smb_smbutil::list_shares_smbutil_with_auth;
-// Only the macOS arm classifies the raw smb2 failure of an authenticated listing
-// (Linux retries via the smbclient authfile fallback instead).
-#[cfg(target_os = "macos")]
-use cmdr_smb::classify_authenticated_error;
+use cmdr_smb::{classify_authenticated_error, try_list_shares_as_guest, try_list_shares_authenticated};
 use cmdr_smb::{classify_error, convert_shares, is_auth_error};
 
 /// Whether a listing may try guest access first.
@@ -95,14 +87,30 @@ pub async fn list_shares(
     let timeout = Duration::from_millis(timeout_ms.unwrap_or(DEFAULT_LIST_SHARES_TIMEOUT_MS));
 
     // Try to list shares
-    let result =
-        with_unique_share_names(list_shares_uncached(hostname, ip_address, port, credentials, guest, timeout).await?);
+    let listed = list_shares_uncached(hostname, ip_address, port, credentials, guest, timeout).await;
+    record_security_refusal(host_id, &listed);
+    let result = with_unique_share_names(listed?);
 
     // Cache successful result with configurable TTL
     let ttl = cache_ttl_ms.unwrap_or(DEFAULT_CACHE_TTL_MS);
     cache_shares(host_id, &result, ttl);
 
     Ok(result)
+}
+
+/// A listing whose reply was refused for its signature, or whose negotiation the server didn't
+/// confirm, is a tampering signal, so it reaches the security log under `host_id` (no share is open
+/// yet, so there's no volume to name). Read by the typed variant, ❌ never the message.
+fn record_security_refusal(host_id: &str, listed: &Result<ShareListResult, ShareListError>) {
+    let scope = || crate::security_log::SmbScope::Host(host_id.to_string());
+    match listed {
+        Err(ShareListError::SignatureInvalid { .. }) => crate::security_log::note_smb_signature_rejection(
+            scope(),
+            crate::security_log::SmbSignatureSource::ShareListing,
+        ),
+        Err(ShareListError::NegotiationInvalid { .. }) => crate::security_log::note_smb_negotiation_rejection(scope()),
+        _ => {}
+    }
 }
 
 /// Lists shares without checking cache.
@@ -133,7 +141,9 @@ async fn list_shares_uncached(
         Ok(result) => Ok(result),
         // ❗ The CLI fallback lists as GUEST (`smbutil view -G`), so a host that
         // wants an account never reaches it: the protocol error is the answer.
-        Err(ShareListError::ProtocolError { ref message }) if guest == GuestAttempt::Try => {
+        // Nor does a listing under "Always require SMB encryption", which the CLI
+        // can't honor.
+        Err(ShareListError::ProtocolError { ref message }) if guest == GuestAttempt::Try && cli_fallback_allowed() => {
             // Protocol error (likely RPC incompatibility with Samba). Try the
             // platform fallback: smbutil (macOS) / smbclient (Linux).
             // Logged at warn! so it's visible in the default E2E log without
@@ -147,7 +157,7 @@ async fn list_shares_uncached(
                 credentials.is_some(),
                 cmdr_fs::log_detail::LogDetail(message),
             );
-            list_shares_smbutil(hostname, ip_address, port).await
+            list_shares_cli_as_guest(hostname, ip_address, port).await
         }
         Err(e) => Err(e),
     }
@@ -215,7 +225,7 @@ async fn list_shares_smb2(
             debug!("Guest access succeeded, got {} shares", shares.len());
             Ok(converted(shares, AuthMode::GuestAllowed))
         }
-        Err(e) if is_auth_error(&e) => {
+        Err(e) if guest_refusal_wants_an_account(&e) => {
             // Guest refused. No credentials reach this leg (they skip guest), so
             // try smbutil, which reads the macOS Keychain itself.
             debug!(
@@ -224,7 +234,15 @@ async fn list_shares_smb2(
                 e.status(),
                 cmdr_fs::log_detail::LogDetail(&e.to_string())
             );
-            match list_shares_smbutil_authenticated_from_keychain(hostname, ip_address, port).await {
+            if !cli_fallback_allowed() {
+                // The frontend takes `AuthRequired` to the Keychain and then the
+                // sign-in sheet, and the account's listing goes through smb2, encrypted.
+                return Err(ShareListError::AuthRequired {
+                    message: "Encryption is required, so the guest listing can't be used and smbutil isn't tried"
+                        .to_string(),
+                });
+            }
+            match list_shares_cli_with_keychain(hostname, ip_address, port).await {
                 Ok(result) => {
                     debug!("smbutil with Keychain succeeded, got {} shares", result.shares.len());
                     Ok(result)
@@ -279,43 +297,21 @@ async fn list_authenticated(
             Ok(converted(shares, AuthMode::CredsRequired))
         }
         Ok(inner) => {
-            // smb2 returned 0 shares or failed with creds.
-            //
-            // Linux: fall back to `smbclient -L -A <authfile>`. The password
-            // rides in a 0o600 temp file, never argv, so the fallback is safe.
-            //
-            // macOS: there's NO argv-free way to pass an explicit password to
-            // `smbutil view` (the URL is the only channel, which leaks the
-            // cleartext password into `ps`-readable argv). We don't shell out
-            // with credentials here. Surface the underlying smb2 failure instead;
-            // the user can still mount via the secure NetFS path.
-            #[cfg(target_os = "macos")]
+            // smb2 returned 0 shares or failed with creds. The OS's own client gets a turn
+            // where it can take a password without argv (Linux: `smbclient -L -A <authfile>`,
+            // the password in a 0o600 temp file). macOS's `smbutil view` can't (the URL is its
+            // only channel, and it leaks the cleartext password into `ps`-readable argv), so
+            // there the underlying smb2 failure is the answer; the user can still mount via
+            // the secure NetFS path.
+            if cli_fallback_allowed()
+                && let Some(result) = list_shares_cli_with_password(hostname, ip_address, port, user, pass).await
             {
-                let _ = (hostname, ip_address, port, user, pass); // keep bindings used across cfgs
-                match inner {
-                    Ok(_) => Err(ShareListError::AuthFailed {
-                        message: "Invalid username or password".to_string(),
-                    }),
-                    Err(e) => {
-                        debug!(
-                            "Authenticated share listing stopped: source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}",
-                            e.kind(),
-                            e.status(),
-                            cmdr_fs::log_detail::LogDetail(&e.to_string())
-                        );
-                        // Authenticated context: a rejected session means
-                        // wrong credentials, not "authentication required".
-                        Err(classify_authenticated_error(&e))
-                    }
-                }
-            }
-            #[cfg(not(target_os = "macos"))]
-            {
-                let _ = inner;
-                debug!("smb2 auth returned empty or failed, trying smbclient with credentials");
-                match list_shares_smbutil_with_auth(hostname, ip_address, port, user, pass).await {
+                return match result {
                     Ok(result) => {
-                        debug!("smbclient with auth succeeded, got {} shares", result.shares.len());
+                        debug!(
+                            "CLI share list with credentials succeeded, got {} shares",
+                            result.shares.len()
+                        );
                         Ok(result)
                     }
                     Err(e) => {
@@ -325,6 +321,22 @@ async fn list_authenticated(
                         );
                         Err(e)
                     }
+                };
+            }
+            match inner {
+                Ok(_) => Err(ShareListError::AuthFailed {
+                    message: "Invalid username or password".to_string(),
+                }),
+                Err(e) => {
+                    debug!(
+                        "Authenticated share listing stopped: source=backend, backend=smb2, error_kind={:?}, nt_status={:?}, detail={:?}",
+                        e.kind(),
+                        e.status(),
+                        cmdr_fs::log_detail::LogDetail(&e.to_string())
+                    );
+                    // Authenticated context: a rejected session means
+                    // wrong credentials, not "authentication required".
+                    Err(classify_authenticated_error(&e))
                 }
             }
         }
@@ -357,6 +369,21 @@ fn with_unique_share_names(mut result: ShareListResult) -> ShareListResult {
         );
     }
     result
+}
+
+/// Whether a listing may fall back to `smbutil` / `smbclient`. ❌ Never under "Always
+/// require SMB encryption": the CLIs know nothing about it, so a fallback would answer
+/// over a connection nobody checked (`network/DETAILS.md` § "Requiring SMB encryption").
+fn cli_fallback_allowed() -> bool {
+    !cmdr_smb::SmbEncryption::is_required()
+}
+
+/// Whether the guest leg's refusal means "an account may get further": an auth
+/// refusal, or a guest session refused under the encryption requirement (a guest
+/// session has no keys, an account's may). A server that can't encrypt at all
+/// refuses the account too, and that listing words it (`EncryptionRequired`).
+fn guest_refusal_wants_an_account(err: &smb2::Error) -> bool {
+    is_auth_error(err) || matches!(err, smb2::Error::EncryptionRequired)
 }
 
 /// smb2's shares in Cmdr's `ShareInfo` shape, as a fresh listing.

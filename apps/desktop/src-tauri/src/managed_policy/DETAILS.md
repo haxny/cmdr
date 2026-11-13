@@ -17,8 +17,8 @@ The canonical key catalog for Cmdr's MDM support. `/trust` and the sample profil
 - `apps/website/public/mdm/cmdr-full-disk-access.mobileconfig`: a PPPC profile (`com.apple.TCC.configuration-profile-policy`)
   granting Full Disk Access plus the five narrower file services the app's `Info.plist` asks for. It's not a managed
   preference and Cmdr never reads it; it lives here because it's the other MDM file admins download. **Guard**
-  (`pppc_profile_test.rs`): every grant names `config::BUNDLE_ID` and a code requirement built from `tauri.conf.json`
-  (bundle id plus the Team ID in `signingIdentity`), `codeRequirement` in `trust-mdm.ts` equals it too, entries use
+  (`pppc_profile_test.rs`): every grant names `config::BUNDLE_ID` and a code requirement built from the Tauri config
+  (`tauri.conf.json`'s bundle id plus the Team ID in `tauri.macos.conf.json`'s `signingIdentity`), `codeRequirement` in `trust-mdm.ts` equals it too, entries use
   `Allowed` (`Authorization` needs macOS 11; the floor is 10.15), and neither profile reuses the other's identifiers or
   UUIDs. Which TCC services it carries and why: the comment at the top of the file and `/trust#mdm-deploy`. Not yet
   tested on an MDM-enrolled Mac (only the requirement, against the shipped 0.50.0 with `codesign -v -R=`, 2026-10-07);
@@ -77,6 +77,13 @@ Every key only turns something off or narrows it. Absent or forced to its permis
   ON: `securityLog.enabled` to on. The log's own state follows it live (`security_log::on_policy_applied`), writing
   "recording turned on/off by the organization" when the policy starts or stops requiring it (decided 2026-10-16, #456).
 
+- **`RequireSMBEncryption`** (bool): every SMB session Cmdr builds must be encrypted, and one that can't (no cipher, or
+  a guest session) is refused. It takes a plaintext connection away, so it still only restricts; like the security log
+  key it pins a switch ON: `network.requireSmbEncryption` to on. `network::smb_encryption` ORs it with the person's
+  setting live (`on_policy_applied` from `apply_change`); a session already up keeps going until it's rebuilt
+  (`crates/cmdr-smb/DETAILS.md` § "Requiring encryption"). The macOS kernel mount Finder uses isn't covered: macOS
+  negotiates it (decided 2026-11-04, #932).
+
 Not keys (stay out until an admin asks; decided 2026-10-05): `DisableMCPServer`, a Jamf JSON schema, and "force on"
 keys such as a pre-configured corporate AI gateway.
 
@@ -133,7 +140,8 @@ download, and the user-initiated feedback and beta signup.
 - A change calls `apply_change` (cache.rs): it logs, notes the change in the security event log (key names only, never
   values; `init` does the same for a policy present at launch), emits `managed-policy-changed`, and hands the change to
   `ai::managed::apply_policy_change`, which cancels in-flight AI calls on any narrowing and stops `llama-server` plus a
-  model download when `DisableAI` arrives (`ai/DETAILS.md` § Managed policy).
+  model download when `DisableAI` arrives (`ai/DETAILS.md` § Managed policy), and to
+  `network::smb_encryption::on_policy_applied`, which re-decides whether new SMB sessions must encrypt.
 
 ## Where the gates live
 
@@ -156,6 +164,8 @@ download, and the user-initiated feedback and beta signup.
   the LLM client before every request (the backstop, on a fresh read), plus each redirect hop.
   `any_cloud_refusal` is its host-independent half, for the consent predicate and cloud-only features.
   `ai/DETAILS.md` § Managed policy.
+- **SMB encryption**: `network::smb_encryption::effective` (setting OR policy) sets `cmdr_smb::SmbEncryption`, which
+  every SMB `ClientConfig` reads when its session is built.
 
 ## Accepted residuals
 

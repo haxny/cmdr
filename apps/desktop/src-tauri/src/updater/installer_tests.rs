@@ -44,10 +44,10 @@ fn find_app_bundle_above_returns_bundle_for_installed_layout() {
 
 #[test]
 fn find_app_bundle_above_returns_bundle_for_user_applications_layout() {
-    let exe = Path::new("/Users/jane/Applications/Cmdr.app/Contents/MacOS/Cmdr");
+    let exe = Path::new("/Users/test_user_12/Applications/Cmdr.app/Contents/MacOS/Cmdr");
     assert_eq!(
         find_app_bundle_above(exe),
-        Some(PathBuf::from("/Users/jane/Applications/Cmdr.app"))
+        Some(PathBuf::from("/Users/test_user_12/Applications/Cmdr.app"))
     );
 }
 
@@ -56,13 +56,14 @@ fn find_app_bundle_above_returns_none_for_dev_target_layout() {
     // Regression for the noisy auto-error-reports observed in v0.21.0: dev builds run from
     // `target/<triple>/release/Cmdr` have no `.app` ancestor, so the installer can't possibly
     // succeed. The wrapping `is_running_from_app_bundle()` gate uses exactly this distinction.
-    let exe = Path::new("/Users/jane/code/cmdr/target/aarch64-apple-darwin/release/Cmdr");
+    let exe = Path::new("/Users/test_user_12/code/cmdr/target/aarch64-apple-darwin/release/Cmdr");
     assert_eq!(find_app_bundle_above(exe), None);
 }
 
 #[test]
 fn find_app_bundle_above_returns_none_for_worktree_target_layout() {
-    let exe = Path::new("/Users/jane/code/cmdr/.claude/worktrees/feature/target/aarch64-apple-darwin/release/Cmdr");
+    let exe =
+        Path::new("/Users/test_user_12/code/cmdr/.claude/worktrees/feature/target/aarch64-apple-darwin/release/Cmdr");
     assert_eq!(find_app_bundle_above(exe), None);
 }
 
@@ -346,4 +347,27 @@ fn a_staged_bundle_without_a_readable_version_is_refused() {
     assert!(refuse_unless_newer(&dir.path().join("Cmdr.app"), "0.50.0").is_err());
     let empty = tempfile::tempdir().unwrap();
     assert!(refuse_unless_newer(&empty.path().join("Cmdr.app"), "0.50.0").is_err());
+}
+
+#[test]
+fn an_update_brings_the_finder_extension_along_and_a_bundle_without_one_still_syncs() {
+    use std::fs;
+
+    let staged = tempfile::tempdir().unwrap();
+    let installed = tempfile::tempdir().unwrap();
+    let appex = "PlugIns/CmdrFinderExtension.appex/Contents/MacOS/CmdrFinderExtension";
+    fs::create_dir_all(staged.path().join(appex).parent().unwrap()).unwrap();
+    fs::create_dir_all(staged.path().join("MacOS")).unwrap();
+    fs::write(staged.path().join(appex), "new extension").unwrap();
+    fs::write(staged.path().join("MacOS/Cmdr"), "new").unwrap();
+
+    sync_bundle(staged.path(), installed.path()).expect("the first sync");
+    assert_eq!(
+        fs::read_to_string(installed.path().join(appex)).unwrap(),
+        "new extension"
+    );
+
+    fs::remove_dir_all(staged.path().join("PlugIns")).unwrap();
+    sync_bundle(staged.path(), installed.path()).expect("a staged bundle with no extension");
+    assert!(!installed.path().join(appex).exists(), "a stale extension must go");
 }

@@ -16,7 +16,7 @@
  * one more of its own — ❌ never a serial, a diagnostic, or a protocol word.
  */
 
-import { describe, expect, it, beforeAll, afterAll } from 'vitest'
+import { beforeEach, describe, expect, it, beforeAll, afterAll } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { wordConnectRefusal, type ConnectRefusalKind } from '#lib/servers/connect-refusals.js'
@@ -28,6 +28,10 @@ import { getListingErrorMessage, type ListingErrorReason } from './listing-error
 import { getGitErrorMessage, type FriendlyGitErrorKind } from './git-error-messages'
 import { getProviderSuggestion, type Provider, type ProviderCategory } from './provider-error-messages'
 import type { FriendlyErrorMessage } from './friendly-error-message'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// Reads the macOS branch unless a block below picks another OS.
+beforeEach(() => withPlatform('macos'))
 
 // "error" / "failed" are forbidden everywhere (the always-on rule). The
 // trivializing words are also forbidden, EXCEPT where the pre-change Rust copy
@@ -114,7 +118,10 @@ const LISTING_REASONS: ListingErrorReason[] = [
   { reason: 'deviceReconnecting', path: PATH },
   { reason: 'notConnected', path: PATH },
   { reason: 'linkTargetUnreachable', path: PATH },
-  { reason: 'linkNeedsConsent', path: PATH, server: 'nas.local', target: 'fs01.local' },
+  { reason: 'linkNeedsConsent', path: PATH, server: 'testnas.local', target: 'fs01.local' },
+  { reason: 'smbEncryptionRequired', path: PATH },
+  { reason: 'smbNegotiationInvalid', path: PATH },
+  { reason: 'smbEncryptionUnavailable', path: PATH },
   { reason: 'readOnly' },
   { reason: 'storageFull' },
   { reason: 'connectionTimedOut' },
@@ -127,7 +134,7 @@ const LISTING_REASONS: ListingErrorReason[] = [
   { reason: 'ioSerious', path: PATH, osMessage: 'something went wrong' },
   { reason: 'isADirectory', path: PATH },
   { reason: 'archiveUnreadable' },
-  { reason: 'archiveNeedsPassword', wrongAttempt: false },
+  { reason: 'archiveNeedsPassword', container: 'archive', wrongAttempt: false },
   { reason: 'emptyRootICloud' },
 ]
 
@@ -168,41 +175,46 @@ const PROVIDERS: Provider[] = [
 
 const CATEGORIES: ProviderCategory[] = ['transient', 'needs_action', 'serious']
 
-describe('friendly-error copy obeys the writing rules', () => {
-  for (const r of LISTING_REASONS) {
-    it(`listing reason "${r.reason}" is clean`, () => {
-      const checkTrivializing = !PREEXISTING_TRIVIALIZING_EXCEPTIONS.has(r.reason)
-      assertClean(`listing:${r.reason}`, getListingErrorMessage(r), checkTrivializing)
-    })
-  }
+// Every OS reads its own branch of platform-variant copy, so each one is held to the rules.
+for (const platform of ['macos', 'windows', 'linux'] as const) {
+  describe(`friendly-error copy obeys the writing rules on ${platform}`, () => {
+    beforeEach(() => withPlatform(platform))
 
-  it('the locked restic repo wording is clean', () => {
-    const where = { path: '/Volumes/naspi/m3-restic/Browse snapshots/latest' }
-    assertClean(
-      'listing:resticRepoNeedsPassword',
-      getListingErrorMessage({ reason: 'archiveNeedsPassword', wrongAttempt: false }, where),
-    )
-  })
-
-  for (const kind of GIT_KINDS) {
-    it(`git kind "${kind}" is clean`, () => {
-      assertClean(`git:${kind}`, getGitErrorMessage(kind))
-    })
-  }
-
-  for (const provider of PROVIDERS) {
-    for (const cat of CATEGORIES) {
-      it(`provider "${provider}" × "${cat}" suggestion is clean`, () => {
-        const suggestion = getProviderSuggestion(provider, cat)
-        for (const word of [...NEVER_WORDS, ...TRIVIALIZING_WORDS]) {
-          expect(containsWord(suggestion, word), `provider ${provider}/${cat} contains "${word}": ${suggestion}`).toBe(
-            false,
-          )
-        }
+    for (const r of LISTING_REASONS) {
+      it(`listing reason "${r.reason}" is clean`, () => {
+        const checkTrivializing = !PREEXISTING_TRIVIALIZING_EXCEPTIONS.has(r.reason)
+        assertClean(`listing:${r.reason}`, getListingErrorMessage(r), checkTrivializing)
       })
     }
-  }
-})
+
+    it('the locked restic repo wording is clean', () => {
+      assertClean(
+        'listing:resticRepoNeedsPassword',
+        getListingErrorMessage({ reason: 'archiveNeedsPassword', container: 'resticRepo', wrongAttempt: false }),
+      )
+    })
+
+    for (const kind of GIT_KINDS) {
+      it(`git kind "${kind}" is clean`, () => {
+        assertClean(`git:${kind}`, getGitErrorMessage(kind))
+      })
+    }
+
+    for (const provider of PROVIDERS) {
+      for (const cat of CATEGORIES) {
+        it(`provider "${provider}" × "${cat}" suggestion is clean`, () => {
+          const suggestion = getProviderSuggestion(provider, cat)
+          for (const word of [...NEVER_WORDS, ...TRIVIALIZING_WORDS]) {
+            expect(
+              containsWord(suggestion, word),
+              `provider ${provider}/${cat} contains "${word}": ${suggestion}`,
+            ).toBe(false)
+          }
+        })
+      }
+    }
+  })
+}
 
 // ── The servers copy ─────────────────────────────────────────────────────────
 
@@ -215,6 +227,7 @@ const REFUSAL_KINDS: ConnectRefusalKind[] = [
   'needs_credentials',
   'auth_method_unsupported',
   'certificate_untrusted',
+  'certificate_rejected',
   'not_a_webdav_server',
   'invalid_url',
   'timed_out',
@@ -264,8 +277,8 @@ const PANE_STATE_KEYS = Object.keys(serversCatalog).filter(
  * WORDS around the placeholder rather than the value in it.
  */
 const PANE_STATE_PARAMS = {
-  name: 'Naspolya',
-  server: 'Naspolya',
+  name: 'Testnas',
+  server: 'Testnas',
   duration: '2 minutes',
   // The two duration keys carry an ICU plural: the raw number selects the form,
   // the `*Text` twin is what the reader sees (`#lib/intl/messages/CLAUDE.md`).
@@ -327,7 +340,7 @@ describe('servers copy obeys the writing rules', () => {
 
   for (const kind of REFUSAL_KINDS) {
     it(`refusal "${kind}" is clean`, () => {
-      const sentence = wordConnectRefusal(kind, { host: 'nas.local', username: 'ada' })
+      const sentence = wordConnectRefusal(kind, { host: 'testnas.local', username: 'test_user_1' })
       for (const word of [...NEVER_WORDS, ...TRIVIALIZING_WORDS]) {
         expect(containsWord(sentence, word), `servers.refusal.${kind} contains "${word}": ${sentence}`).toBe(false)
       }

@@ -17,7 +17,7 @@
 //! - **Before every call that changes a disk, the target is proven ours**: `diskutil`
 //!   resolves it to its physical whole disk and `hdiutil info` must list both under
 //!   this image's backing file. DiskArbitration reuses a freed BSD unit at once, so
-//!   a stored node is never trusted. `detach -force` also refuses nested and outer
+//!   a stored node is never trusted. A forced detach also refuses nested and outer
 //!   images.
 //! - **Unique volume names** (`CMDR<pid><n>`), `-nobrowse` everywhere, and a
 //!   [`DiskImage`] detaches and deletes itself on drop, unwind included.
@@ -25,6 +25,7 @@
 //!   run when the test process is SIGKILLed. See `reclaim_orphans` for why that's safe
 //!   only there.
 
+mod create;
 mod error;
 mod facts;
 mod file_holder;
@@ -161,9 +162,11 @@ impl DiskImageSession {
         let node = whole.strip_prefix("/dev/").unwrap_or(whole);
         match self.run(
             image_path,
+            // An orphan carries `CMDR<digits>` volumes, a name the FAT fixture never gives.
             Call::Detach {
                 whole: node,
                 force: false,
+                legacy_fat: false,
             },
         ) {
             Ok(_) => log::info!(
@@ -203,7 +206,7 @@ impl DiskImageSession {
     }
 
     /// Runs `call`. A call that changes a disk runs only after its target is proven
-    /// to belong to the image backed by `owner` (and, for `detach -force`, that the
+    /// to belong to the image backed by `owner` (and, for a forced detach, that the
     /// image isn't nested in or holding another).
     fn run(&self, owner: &Path, call: Call<'_>) -> Result<Finished, HarnessError> {
         runner::gated(
@@ -227,6 +230,58 @@ impl DiskImageSession {
         let call = Call::Info;
         let finished = runner::run(&call, TOOL_DEADLINE)?;
         parse(&call, &finished.stdout)
+    }
+
+    /// The physical whole disk of the image backed by `image_path`, resolved fresh from
+    /// `hdiutil info` and `diskutil`.
+    fn whole_of(&self, image_path: &Path) -> Result<String, HarnessError> {
+        let refused = |refusal| HarnessError::Refused {
+            call: format!("resolving the whole disk of {}", image_path.display()),
+            refusal,
+        };
+        let attached = self.attached_images()?;
+        let entity = attached
+            .images
+            .iter()
+            .find(|image| image.image_path == image_path)
+            .ok_or_else(|| refused(Refusal::ImageNotAttached))?
+            .entities
+            .first()
+            .ok_or_else(|| refused(Refusal::ImageNotAttached))?;
+        let facts = self.disk_facts(&entity.dev_entry).ok_or_else(|| {
+            refused(Refusal::UnknownTarget {
+                target: entity.dev_entry.clone(),
+            })
+        })?;
+        facts::physical_whole(&facts, &mut |node| self.disk_facts(node)).map_err(|stuck_at| {
+            refused(Refusal::UnresolvedWhole {
+                target: entity.dev_entry.clone(),
+                stuck_at,
+            })
+        })
+    }
+
+    /// Waits for `hdiutil info` to stop listing `image_path`, after a detach answered
+    /// success. Answers an error rather than panicking: `Drop` may already be unwinding.
+    fn until_unlisted(&self, image_path: &Path) -> Result<(), HarnessError> {
+        let mut unreadable = None;
+        let unlisted = holds_within(TOOL_DEADLINE, || match self.attached_images() {
+            Ok(attached) => {
+                unreadable = None;
+                !attached.images.iter().any(|image| image.image_path == image_path)
+            }
+            Err(error) => {
+                unreadable = Some(error);
+                false
+            }
+        });
+        match (unlisted, unreadable) {
+            (true, _) => Ok(()),
+            (false, Some(error)) => Err(error),
+            (false, None) => Err(HarnessError::StillListed {
+                image: image_path.to_path_buf(),
+            }),
+        }
     }
 
     /// `diskutil info -plist` for a node or mount point; `None` when `diskutil`
@@ -278,7 +333,7 @@ fn host_node(path: &Path) -> Option<String> {
 pub enum ImageSpec {
     /// One APFS volume.
     Apfs,
-    /// Two APFS volumes in one container. A 1.1 GB sparse image: `addVolume` answers
+    /// Two APFS volumes in one container. A 1.1 GB image: `addVolume` answers
     /// -69493 on a small container (APFS scales its volume cap with the container).
     ApfsTwoVolumes,
     /// One HFS+ volume, roomy enough for a tree of tens of thousands of files.
@@ -311,6 +366,8 @@ pub struct DiskImage {
     /// how `hdiutil info` spells it back.
     image_path: PathBuf,
     volumes: Vec<MountedVolume>,
+    /// A FAT or exFAT image, detached through `hdiutil` (`Call::Detach`).
+    legacy_fat: bool,
     /// Dropped after `Drop::drop` runs, so the file outlives the detach. `None` for an
     /// image stored on another image's volume, whose teardown takes the file with it.
     _dir: Option<TestDir>,
@@ -322,16 +379,15 @@ impl DiskImage {
         match spec {
             ImageSpec::Apfs => {
                 let name = session.unique_volume_name();
-                Self::create_and_attach(session, CreateFs::Apfs, CreateLayout::Gpt, "64m", false, &name)
+                Self::create_and_attach(session, CreateFs::Apfs, CreateLayout::Gpt, "64m", &name)
             }
             ImageSpec::Hfs => {
                 let name = session.unique_volume_name();
-                Self::create_and_attach(session, CreateFs::HfsPlus, CreateLayout::Gpt, "256m", false, &name)
+                Self::create_and_attach(session, CreateFs::HfsPlus, CreateLayout::Gpt, "256m", &name)
             }
             ImageSpec::ApfsTwoVolumes => {
                 let first = session.unique_volume_name();
-                let mut image =
-                    Self::create_and_attach(session, CreateFs::Apfs, CreateLayout::Gpt, "1100m", true, &first)?;
+                let mut image = Self::create_and_attach(session, CreateFs::Apfs, CreateLayout::Gpt, "1100m", &first)?;
                 let first_node = image.volume(0)?.node.clone();
                 let container = session
                     .disk_facts(&first_node)
@@ -352,14 +408,8 @@ impl DiskImage {
             }
             ImageSpec::HfsTwoPartitions => {
                 let placeholder = session.unique_volume_name();
-                let mut image = Self::create_and_attach(
-                    session,
-                    CreateFs::HfsPlus,
-                    CreateLayout::Gpt,
-                    "256m",
-                    false,
-                    &placeholder,
-                )?;
+                let mut image =
+                    Self::create_and_attach(session, CreateFs::HfsPlus, CreateLayout::Gpt, "256m", &placeholder)?;
                 let whole = image.whole()?;
                 let (first, second) = (session.unique_volume_name(), session.unique_volume_name());
                 image.run(Call::PartitionTwoJhfs {
@@ -394,7 +444,7 @@ impl DiskImage {
             matches!(fs, CreateFs::LegacyFat32 | CreateFs::LegacyExFat),
             "attach_legacy_fat_fixture is for the FAT fixture only; use DiskImage::attach"
         );
-        Self::create_and_attach(session, fs, CreateLayout::Mbr, "64m", false, volume_name)
+        Self::create_and_attach(session, fs, CreateLayout::Mbr, "64m", volume_name)
     }
 
     fn create_and_attach(
@@ -402,12 +452,11 @@ impl DiskImage {
         fs: CreateFs,
         layout: CreateLayout,
         size: &str,
-        sparse: bool,
         volume_name: &str,
     ) -> Result<Self, HarnessError> {
         let dir = TestDir::new("disk_image");
-        let image_path = dir.join(if sparse { "image.sparseimage" } else { "image.dmg" });
-        session.run(
+        let image_path = dir.join("image.dmg");
+        session.create_image(
             &image_path,
             Call::Create {
                 image: &image_path,
@@ -415,7 +464,6 @@ impl DiskImage {
                 fs,
                 layout,
                 volume_name,
-                sparse,
             },
         )?;
         if let Err(error) = session.run(&image_path, Call::Attach { image: &image_path }) {
@@ -434,6 +482,7 @@ impl DiskImage {
             session: Arc::clone(session),
             image_path,
             volumes: Vec::new(),
+            legacy_fat: fs.is_legacy_fat(),
             _dir: Some(dir),
         };
         image.volumes = image.mounted_volumes(&[volume_name])?;
@@ -449,7 +498,7 @@ impl DiskImage {
     pub fn attach_stored_here(&self, session: &Arc<DiskImageSession>) -> Result<Self, HarnessError> {
         let volume_name = session.unique_volume_name();
         let image_path = self.volume(0)?.mount_point.join("image.dmg");
-        session.run(
+        session.create_image(
             &image_path,
             Call::Create {
                 image: &image_path,
@@ -457,7 +506,6 @@ impl DiskImage {
                 fs: CreateFs::HfsPlus,
                 layout: CreateLayout::Gpt,
                 volume_name: &volume_name,
-                sparse: false,
             },
         )?;
         session.run(&image_path, Call::AttachThroughDaemon { image: &image_path })?;
@@ -467,6 +515,7 @@ impl DiskImage {
             session: Arc::clone(session),
             image_path,
             volumes: Vec::new(),
+            legacy_fat: false,
             _dir: None,
         };
         image.volumes = image.mounted_volumes(&[&volume_name])?;
@@ -582,13 +631,14 @@ impl DiskImage {
         self.volume(index)
     }
 
-    /// `hdiutil detach -force` of the whole image, once it's proven ours and not
+    /// `diskutil eject force` of the whole image, once it's proven ours and not
     /// nested. A detached image answers [`Refusal::ImageNotAttached`].
     pub fn force_detach(&self) -> Result<(), HarnessError> {
         let whole = self.whole()?;
         self.run(Call::Detach {
             whole: &whole,
             force: true,
+            legacy_fat: self.legacy_fat,
         })
         .map(|_| ())
     }
@@ -635,30 +685,7 @@ impl DiskImage {
     /// This image's physical whole disk, resolved fresh from `hdiutil info` and
     /// `diskutil`.
     fn whole(&self) -> Result<String, HarnessError> {
-        let refused = |refusal| HarnessError::Refused {
-            call: format!("resolving the whole disk of {}", self.image_path.display()),
-            refusal,
-        };
-        let attached = self.session.attached_images()?;
-        let entity = attached
-            .images
-            .iter()
-            .find(|image| image.image_path == self.image_path)
-            .ok_or_else(|| refused(Refusal::ImageNotAttached))?
-            .entities
-            .first()
-            .ok_or_else(|| refused(Refusal::ImageNotAttached))?;
-        let facts = self.session.disk_facts(&entity.dev_entry).ok_or_else(|| {
-            refused(Refusal::UnknownTarget {
-                target: entity.dev_entry.clone(),
-            })
-        })?;
-        facts::physical_whole(&facts, &mut |node| self.session.disk_facts(node)).map_err(|stuck_at| {
-            refused(Refusal::UnresolvedWhole {
-                target: entity.dev_entry.clone(),
-                stuck_at,
-            })
-        })
+        self.session.whole_of(&self.image_path)
     }
 
     /// The node of this image's volume named `name`, mounted or not.
@@ -714,8 +741,8 @@ impl DiskImage {
     ///
     /// ❗ A detach answering success doesn't mean the image is gone from `hdiutil info`
     /// yet: the image's teardown can trail the tool's exit under load, which is how a
-    /// test asserting "detached" right after the drop flaked (#830, on the sparse
-    /// two-volume image). Waiting here makes "dropped" mean "detached" for every
+    /// test asserting "detached" right after the drop flaked (#830, on the two-volume
+    /// image, then a sparse one). Waiting here makes "dropped" mean "detached" for every
     /// caller, and the next image's attach starts on a settled `hdiutil`.
     fn detach_for_good(&self) -> Result<(), HarnessError> {
         let whole = match self.whole() {
@@ -726,37 +753,15 @@ impl DiskImage {
         match self.run(Call::Detach {
             whole: &whole,
             force: false,
+            legacy_fat: self.legacy_fat,
         }) {
-            Ok(_) => self.until_unlisted(),
+            Ok(_) => self.session.until_unlisted(&self.image_path),
             Err(error) if error.refusal() == Some(&Refusal::ImageNotAttached) => Ok(()),
             Err(_) => match self.force_detach() {
-                Ok(()) => self.until_unlisted(),
+                Ok(()) => self.session.until_unlisted(&self.image_path),
                 Err(error) if error.refusal() == Some(&Refusal::ImageNotAttached) => Ok(()),
                 Err(error) => Err(error),
             },
-        }
-    }
-
-    /// Waits for `hdiutil info` to stop listing this image, after a detach answered
-    /// success. Answers an error rather than panicking: `Drop` may already be unwinding.
-    fn until_unlisted(&self) -> Result<(), HarnessError> {
-        let mut unreadable = None;
-        let unlisted = holds_within(TOOL_DEADLINE, || match self.is_attached() {
-            Ok(attached) => {
-                unreadable = None;
-                !attached
-            }
-            Err(error) => {
-                unreadable = Some(error);
-                false
-            }
-        });
-        match (unlisted, unreadable) {
-            (true, _) => Ok(()),
-            (false, Some(error)) => Err(error),
-            (false, None) => Err(HarnessError::StillListed {
-                image: self.image_path.clone(),
-            }),
         }
     }
 }

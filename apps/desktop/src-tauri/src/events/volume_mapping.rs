@@ -43,6 +43,9 @@ fn wire_state(connection: VolumeConnection) -> WireConnection {
         VolumeConnection::NeedsCredentials => WireConnection::NeedsCredentials,
         VolumeConnection::NeedsHostKeyApproval => WireConnection::NeedsHostKeyApproval,
         VolumeConnection::GuestSessionRefused => WireConnection::GuestSessionRefused,
+        VolumeConnection::EncryptionRequired => WireConnection::EncryptionRequired,
+        VolumeConnection::NegotiationInvalid => WireConnection::NegotiationInvalid,
+        VolumeConnection::EncryptionUnavailable => WireConnection::EncryptionUnavailable,
     }
 }
 
@@ -66,8 +69,15 @@ impl VolumeEventSink for TauriVolumeEvents {
 /// Where a backend's security refusal goes: the security event log, coalesced per episode.
 fn record_security_refusal(volume_id: &str, refusal: SecurityRefusal) {
     // `SecurityRefusal` is `#[non_exhaustive]`: a refusal this build doesn't know yet records nothing.
-    if refusal == SecurityRefusal::ReplySignatureInvalid {
-        crate::security_log::note_smb_signature_rejection(volume_id);
+    match refusal {
+        SecurityRefusal::ReplySignatureInvalid => crate::security_log::note_smb_signature_rejection(
+            crate::security_log::SmbScope::Volume(volume_id.to_string()),
+            crate::security_log::SmbSignatureSource::Session,
+        ),
+        SecurityRefusal::NegotiationInvalid => crate::security_log::note_smb_negotiation_rejection(
+            crate::security_log::SmbScope::Volume(volume_id.to_string()),
+        ),
+        _ => {}
     }
 }
 
@@ -79,7 +89,7 @@ mod tests {
     /// reach the frontend as the matching wire variant, never a neighboring one.
     #[test]
     fn a_refused_signature_reaches_the_security_log_once_per_episode() {
-        use crate::security_log::{SecurityEvent, testing};
+        use crate::security_log::{SecurityEvent, SmbScope, SmbSignatureSource, testing};
         let capture = testing::capture_events();
         for _ in 0..3 {
             record_security_refusal("smb-nas-share", SecurityRefusal::ReplySignatureInvalid);
@@ -87,7 +97,8 @@ mod tests {
         assert_eq!(
             capture.events(),
             vec![SecurityEvent::SmbSignatureRejectionsStarted {
-                volume_id: "smb-nas-share".into()
+                scope: SmbScope::Volume("smb-nas-share".into()),
+                source: SmbSignatureSource::Session,
             }]
         );
     }
@@ -107,6 +118,35 @@ mod tests {
         assert_eq!(
             wire_state(VolumeConnection::GuestSessionRefused),
             WireConnection::GuestSessionRefused
+        );
+        assert_eq!(
+            wire_state(VolumeConnection::EncryptionRequired),
+            WireConnection::EncryptionRequired
+        );
+        assert_eq!(
+            wire_state(VolumeConnection::NegotiationInvalid),
+            WireConnection::NegotiationInvalid
+        );
+        assert_eq!(
+            wire_state(VolumeConnection::EncryptionUnavailable),
+            WireConnection::EncryptionUnavailable
+        );
+    }
+
+    /// An unconfirmed negotiation is its own episode, apart from refused signatures on the same
+    /// volume, so the record says which signal it was (#931).
+    #[test]
+    fn an_unconfirmed_negotiation_reaches_the_security_log_once_per_episode() {
+        use crate::security_log::{SecurityEvent, SmbScope, testing};
+        let capture = testing::capture_events();
+        for _ in 0..3 {
+            record_security_refusal("smb-nas-share", SecurityRefusal::NegotiationInvalid);
+        }
+        assert_eq!(
+            capture.events(),
+            vec![SecurityEvent::SmbNegotiationRejectionsStarted {
+                scope: SmbScope::Volume("smb-nas-share".into())
+            }]
         );
     }
 }

@@ -1,6 +1,6 @@
 /**
  * The path a person reads: a same-named twin's PICK and an S3 account's access
- * key id taken out.
+ * key id taken out, and on Windows a local path spelled with `\`.
  *
  * A device can hold two items with one name in a folder, so each one's row path
  * carries a pick segment (NUL plus a handle) right before the shared name:
@@ -15,10 +15,17 @@
  * `s3://<host>:<port>/<bucket>/…`. The rule is
  * `cmdr_fs::volume::without_s3_key_ids` in Rust, which keeps it out of the logs.
  *
+ * On Windows a local app path reads as Windows spells it (`C:\Users\test_user_1`,
+ * `\\server\share\x`): `#lib/path/grammar`'s `shownPath` is the one formatter.
+ * It turns text that IS one path, never a path somewhere inside prose, where a `/`
+ * could just as well be "and/or"; a message's path PARAMS get it in `t()`.
+ *
  * Every place that turns a path, or text holding one, into something SHOWN goes
  * through `displayPath`. Something COPIED goes through `withoutPicks` only: a
- * pasted S3 path has to find its account again (Go to path).
+ * pasted S3 path has to find its account again (Go to path). A copied PATH
+ * ("Copy path") goes through `copiedPath`, so Windows pastes `C:\Users\test_user_1`.
  */
+import { shownPath } from '#lib/path/grammar.js'
 
 const PICK = '\u0000'
 
@@ -27,19 +34,52 @@ const PICK = '\u0000'
 const PICK_AT_START = /^\u0000\d+(?=\/|$)/
 
 /**
- * An S3 account: `s3://` at a word start, then the key id up to its `@`. The key-id
- * class is `without_s3_key_ids`'s, so a `/`, a space, a quote, or a log marker ends it.
+ * An S3 account: `s3://`, then the key id up to its `@`. The key-id class is
+ * `without_s3_key_ids`'s, so a `/`, a space, a quote, or a log marker ends it.
+ *
+ * ❌ No lookbehind for the "at a word start" half: Safari 15 (a Catalina Mac's newest)
+ * can't compile one, and this module-level regex then stopped 0.59.0's whole frontend
+ * from mounting there. `CONTINUES_A_WORD` checks the preceding character instead,
+ * and the build's `webkitFloor` plugin fails on any lookbehind that slips back in.
  */
-const S3_ACCOUNT = /(?<![\p{L}\p{N}+.-])s3:\/\/[A-Za-z0-9\-_.~+=]+@/gu
+const S3_ACCOUNT = /s3:\/\/[A-Za-z0-9\-_.~+=]+@/g
 
-/** `text` as a person reads it: every pick segment and every S3 access key id taken out. */
+/** One code point that continues a word, so an `s3://` right after it isn't at a word start. */
+const CONTINUES_A_WORD = /^[\p{L}\p{N}+.-]$/u
+
+/**
+ * `text` as a person reads it: every pick segment and every S3 access key id taken out,
+ * and on Windows text that is one local path spelled with `\`.
+ */
 export function displayPath(text: string): string {
-  return withoutS3KeyIds(withoutPicks(text))
+  return shownPath(withoutS3KeyIds(withoutPicks(text)))
+}
+
+/**
+ * A path as "Copy path" puts it on the clipboard: its picks taken out, and on Windows a
+ * local path spelled with `\`, the form every Windows app pastes. An S3 path keeps its
+ * account, so Go to path can find it again.
+ */
+export function copiedPath(path: string): string {
+  return shownPath(withoutPicks(path))
 }
 
 /** `text` with every S3 app path's access key id taken out. Text without one comes back as is. */
 function withoutS3KeyIds(text: string): string {
-  return text.includes('s3://') ? text.replace(S3_ACCOUNT, 's3://') : text
+  if (!text.includes('s3://')) return text
+  return text.replace(S3_ACCOUNT, (match: string, offset: number) =>
+    CONTINUES_A_WORD.test(codePointBefore(text, offset)) ? match : 's3://',
+  )
+}
+
+/** The code point that ends `text` before `offset` (both halves of a surrogate pair), or `''` at the start. */
+function codePointBefore(text: string, offset: number): string {
+  if (offset === 0) return ''
+  const last = text.charCodeAt(offset - 1)
+  const isLowSurrogate = last >= 0xdc00 && last <= 0xdfff
+  const beforeLast = offset >= 2 ? text.charCodeAt(offset - 2) : 0
+  const isPair = isLowSurrogate && beforeLast >= 0xd800 && beforeLast <= 0xdbff
+  return String.fromCodePoint(text.codePointAt(isPair ? offset - 2 : offset - 1) ?? last)
 }
 
 /**

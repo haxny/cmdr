@@ -5,6 +5,305 @@ This file holds all notable changes to Cmdr over time.
 The format is based on [keep a changelog](https://keepachangelog.com/en/1.1.0/), and we use
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.61.0] - 2026-11-13
+
+More fixes than new things this time. The most interesting new things:
+
+- Copying thousands of small files onto a local disk got many times faster. It's always a compromise between speed and
+  data safety, but the old balance was way too conservative. Transfers are now a lot faster, and Cmdr still makes sure
+  every file is safely on the drive before it reports "done".
+- The Operation log got a lot more useful: if you did something silly, you can now properly review and roll back your
+  copy, move, or trash operation, in whole or in part. Even days later.
+- If a volume suddenly becomes unavailable mid-transfer (typically a NAS reboot or a router restart), the file now
+  carries on from where it was once the share is back: this applies to downloads from SMB, SFTP, NFS, S3, and WebDAV,
+  and to uploads to SMB.
+
+Plus ~50 smaller fixes and improvements.
+
+### Added
+
+- Roll back only the items you check: the Operation log is now a list of operations beside a checkbox tree of each one's
+  items, with "Roll back selected", "Roll back the rest", and a key for every action (8583f7b78, dbfcef1e8, 1f39a2bdb,
+  1a243a0fb, e318e6efa, 329e2a291, 64e2f6a5a, 4a5b1bc36, c0db1021b, 360ba5e27, f02e6efd2, c952d563e)
+- Carry a file on from where it stopped after a long outage instead of starting it over, for downloads from SMB, SFTP,
+  NFS, S3, and WebDAV, and for uploads to SMB (1e7b71244, 91a062216, b354704f0, a901fb20d, 558ee26c4, 09667a936,
+  7a36d86fd, 412d46bcc, 9dd2a7d2b, dc4e59113)
+- Drop an image from Chrome, Safari, or Mail into Cmdr to copy it (83e1a83fc, 3eb8cb5ca)
+- Copy from cameras and other USB devices that can't read a file in parts (a2d474e3c)
+- Load more results as you scroll in Search and Selection lists, up to 10,000 (1459e8bd1)
+- Say how many hidden items an empty-looking folder holds, and how to show them (70ec66b3e, c0aa42b2f, 21ad6c894,
+  00ec5d102, dc74d7f45)
+- Go back and forward with ⌥← and ⌥→ (1df7208a9)
+- Jump to the first and last row with ← and → in a search results pane (3ec3190b9)
+- Give Linux its own keyboard: Total Commander-style default keys, Linux key names everywhere, a real Quit, F11 full
+  screen, working AltGr and text-editing keys, and a warning for keys your desktop takes (1df7208a9, 2988adb5f,
+  0b4f684c9, 3d0df12a4, e4b7a4675, 47351fb70, 3fd18a71f, 4a8cdf391, 4dac271f5, 3e4869f7b, df7327dc9, 325957c3e,
+  130f152a4, e58bbff3e, 60975d7eb, 1a717c31a, feb2c26a5, 6392a4a21, 52b964b3a)
+
+### Changed
+
+- Copy and move thousands of small files onto a local disk many times faster (792e05f9e, 112cdd91d, 83fcab2c8,
+  c2604b4c8)
+- Keep the viewer and running copies going through a dropped SMB connection, and reload a viewed file that changed
+  meanwhile (9dd2a7d2b, 16bce5d05)
+- Let a key you bound yourself win over a default, and show only keys that really run their command (48063e2b4,
+  d07a89b8b)
+- Show every shortcut in a message as a key cap with your own key, or name the command if it has none (92f22a8ad,
+  4873d1659, d2751f93b, ce125e7e9, 2bdcb08a1, 5a6b808da)
+- Show shortcut modifiers in the menu bar's order, like ⇧⌘P (09e2f4fab)
+- Move the search dialog's recent searches from ⌘H to ⌘Y, and list the search and viewer keys in Settings (4a8cdf391)
+- Slide Settings, the viewer, and other secondary windows in and out (bdb7efa7a)
+- Select the cursor row too on the first ⌘-click, like Finder (3a90c8d06)
+- Say each refused folder list in one line under a search, and offer Full Disk Access only where it helps (ff2b5770d,
+  46b725f1e, 01fe8cf17)
+- Say a file is open somewhere else when a share or the viewer can't read it (242167bcd, d01074507, e92e40f17,
+  a4c65bfb6)
+- Explain a refused trash when another account owns the items or the drive's trash won't take them (8c42c2074,
+  38649d6fa)
+- Keep browsing a phone responsive during a copy, on any cable (6d3b1ec96)
+- Mark an operation a crash cut off as "Didn't finish", rollbackable as far as its record proves (d5514dda1, 95a8dfb29,
+  a20e81157)
+- Word everything the Linux way on Linux (file manager, keyring, Unmount, this computer), and hide Mac-only features
+  there (2445e477a, 7d48eec76, e6af3cfb6, 413a622b9, a459057f0, 36bb663b4, 2253c8744, 4b81eb542, 69c255599, 52f120913,
+  3f6390e2a, 0f042d9c5, 838f65a7a, b95f6ae58, 218e8d952, 42c1fbe71)
+- Stop runaway indexing memory on Linux too (94ee5c9f2)
+- Graduate nine features to stable and eight to beta, SMB shares and Android phones among them (16b5f4eda)
+- Include about 20 behavior settings in error reports, with no paths or names (2fbf98c59)
+- Count six more features and the install channel (Homebrew or direct) in the anonymous usage stats (75fe0425a,
+  bac18f749)
+
+### Fixed
+
+- Fix a move between drives deleting the originals after the destination drive was unplugged (796c2ee87)
+- Fix ⌘⌫, F8, ⌥⌘V, and other file-moving keys acting on your files while you type in a text field, like the path bar or
+  a rename (e434a2b98, 40e900023)
+- Fix ⌘↑ in a text field going to the parent folder instead of the start of the text (9a615ebb8)
+- Fix letter shortcuts going dead on Russian, Greek, Hebrew, and other non-Latin keyboard layouts (c40073159, e8e50f802)
+- Fix a second Cmdr icon in the Dock after Restart on an update (37d145940)
+- Fix "Show in Finder" from Firefox, Chrome, and App Store apps only bringing Cmdr forward (5f6e57137)
+- Fix a copy's time left jumping to hours on a run of tiny files or behind a big one (99967db14, fa2a9189f)
+- Fix a failed copy from a Dropbox-style folder blaming a disconnected drive (6e00aed63)
+- Fix deleting something already gone from a share ending in an error (63fd1dabb)
+- Fix the queue showing a finished operation as still running (f721d6c79)
+- Fix a crash mid-rollback making a partly rolled-back operation look untouched (876e196ba, df455f86e)
+- Fix an old rollback reappearing in the Operation log as something to roll back (51a44d924)
+- Fix two rollbacks of one operation running at once (0694533c5)
+- Fix the Search dialog closing when a file showed up twice in the index (2b8aaa683)
+- Fix "Show all in main window" opening only 30 results under a toast that never ended (e683db8f4)
+- Fix heavy download activity stalling listings and SMB transfers (13bb6fddb, 2d1558863)
+- Fix the drive index failing and rebuilding on a nearly full disk (a9074a0b2, e85b92dd1)
+- Fix the downloads hotkey landing on a download you had renamed or moved (8ade04435)
+- Fix a drive holding only hidden items claiming macOS may be hiding its files (893dc78c4)
+- Fix ⇧⌥← right after F2 doing nothing, and the third F2 not letting the extension grow into the name (4ae45b382,
+  367b33e58)
+- Fix Brief view's rename field stopping short of the column's edge (04253c47b, 367b33e58)
+- Fix text selections in fields being nearly invisible with some accent colors (8085c04a2)
+- Fix Copy no longer firing from the menu after rebinding it away from F5 and back (0c1c918f3)
+- Fix the "Reset all keyboard shortcuts" confirmation showing in English with an OK button (52d5f7626)
+- Fix a revoked or broken server certificate being met with "add it in Keychain Access" (a07ee595a)
+- Fix a file name with a comma showing up unredacted in an error report after a failed move (999d82f2d)
+- Fix expected refusals, like a full disk or a file in use, sending automatic error reports (7d9e63b8c, 242167bcd)
+- Fix rare Android errors reading as a dropped connection (4cbe29171)
+- Fix sizes and search drifting on Linux after a burst of file changes (5cc24bbe4)
+- Fix Cmdr on Linux not finding adb in Android Studio's default SDK folder (b8429219c)
+- Fix an empty gap before the viewer's title on Linux (174195fec)
+
+### Security
+
+- Stop AI tools from reading more mail, browser, and password manager data (Thunderbird, Outlook, Vivaldi, Opera,
+  Bitwarden, 1Password, and Linux mail clients): CVSS v4.0 5.9 (medium), Cmdr 0.42.0–0.60.0 (99c77770a)
+
+### Non-app
+
+- Lay the groundwork for the Windows port: every OS difference sits behind a typed seam, copy and default keys vary per
+  OS, and a Windows CI lane reports what still breaks (0076c104d, 757dcbf76, 092ad6a08, 2445e477a, 7d712987f, e9d234cec,
+  0d36249bb, a5916d223)
+- Move the repo, the backlog board, and the reports repo under the `getcmdr` org (2cb16896d, c67c95ca8)
+- Turn the website's features page into a tour led by product clips, and say how to pronounce "Cmdr" on the home page
+  (ee2764307, 352a02a92, 07f4e1155)
+- Run the unattended agents as a restricted user, with David's approval required when they touch deploys, deps, or
+  release code (20b54bd54, 74c65602e, 10a4e9f98, 738ae8aa9)
+- Give translators tools to write, look up, and check a batch, with no hand-edited catalogs (1f1792935, fbc06c45c,
+  a3ebb50ab)
+- Show the acquisition funnel by country and channel in the analytics dashboard (daab3ec49, dab6c43bd, cc90658de)
+
+## [0.60.0] - 2026-11-06
+
+About 40 fixes and improvements, lots of them for search and the file viewer. And a lot of code refactors in the
+background that you shouldn't notice.
+
+Fun: You can now try Cmdr in your browser, nothing to install: [getcmdr.com/demo](https://getcmdr.com/demo/) 😄
+
+### Added
+
+- Encrypt SMB connections (AES-128 and AES-256), with "Always require SMB encryption" in Settings and an MDM key to
+  enforce it (f57c4c0f0, 08098b812, 455a4838b, 94cec13f4, df32ae1df, 7b7188757, 2227718c4, 547e5ec8a, fad5ee110,
+  b8df11532, 101535705)
+- Pause indexing while your disk is nearly full (threshold in Settings > Advanced, default 5%), with a red badge and a
+  warning on folder sizes (d889b3bc1, dc6d87c75, ec6cd0d85, af913d4f6, 3ee98a01b, 7a1bfadf7, 240371f95)
+- Offer Retry when a copy stops for lack of space, in the dialog and the operation queue (8fc51c0e3)
+- Show how many tokens the AI provider's cache served in Ask Cmdr's cost meter (43bcdfc1b, 76442a7ac, ca2a45e23)
+- Choose whether to skip Mac-only hidden files (`.DS_Store`, `._*`) when copying, moving, or compressing, with a default
+  in Settings (20428a942, 36435893b, 0f413346e, 206363b6f)
+
+### Changed
+
+- Refuse to delete, trash, move, or rename your home folder or a folder holding it (f2b2e7bd1, 9113621fc, 6fbcbb403,
+  f44b6ac08, 79975316d)
+- Retry a busy AI provider up to four times, and say it's busy while waiting (0cb3c74bb)
+- Let Ask Cmdr plan renames in any folder on any connected volume, and name every row it can't rename (27047184a,
+  90e7de7cb)
+- Reconnect silently to a NAS that dropped an idle connection, with no reconnect bar (429f80f87)
+- Tell you when an SMB server's sign-in reply fails its signature check on a direct connection (342e1387a, 85630709c,
+  00709307a, e0d69acaf)
+- Delete a file's `._` resource-fork twin along with it on QNAP shares (88ebd7514)
+- Land on `/` instead of your home folder when the top-level folder you're in gets deleted (00f6ead3a)
+- Reword dozens of messages so every language can translate them naturally (e30eaa99c, dcf7f051e, 96a6f48bd, ead283dec)
+
+### Fixed
+
+- Fix a blank window on macOS Catalina, and broken layouts there in the Servers view, Acknowledgements, and conflict
+  dialogs (2854af6c9, 67d0d826c)
+- Fix SMB 3.1.1 servers that sign only with HMAC-SHA256 not connecting (f57c4c0f0)
+- Fix a long change replay filling a nearly full disk, and a quit mid-replay skipping changes (61e39cf34, e81d02881)
+- Fix a running Cmdr refusing other apps' ejects of drives it had no work on (7adefae03)
+- Fix search finding nothing in accented folders on a NAS (9d5333345, ea0029037)
+- Fix search on a Mac missing names written in the other Unicode form, like an NFC `café` (4542247c7, 871ef5c24)
+- Fix AI search dates, date chips, and MCP dates using UTC days instead of yours (2c91be414, 59e416c2a, 1074e62f4,
+  3ffe6ae26)
+- Fix a search exclusion Cmdr couldn't use being silently ignored (4610349ee, e622c6e78)
+- Fix search answering "no matches" or "invalid pattern" when it couldn't read the drive index (4d5256e4f, 42ca0b03d,
+  b85acd055, bdfceb75d)
+- Fix search showing a mangled `~` path for folders whose name starts like your home folder's (1668dd10b)
+- Fix the viewer showing an extra empty line at the end of files ending in a newline (d9f608364)
+- Fix a viewer regex ending in `$` skipping every line of a Windows (CRLF) file (fd1d829d0)
+- Fix ⌘C copying nothing after a drag between wrapped lines in the viewer (5c8f38792)
+- Fix undoing a rename on SMB, SFTP, or a phone skipping it instead of restoring the old name (411619855)
+- Fix a canceled copy's log row claiming it copied everything it planned (ae9350623, 3bf4c6313)
+- Fix a double-click in Brief view opening a folder twice (0fdc4a03a)
+- Fix a drop onto a pane showing your home folder suggesting Copy instead of Move on the same disk (7c87c3251)
+- Fix file names shrinking to nothing in a narrow Full view pane: Date, then Ext, now make room (0721a101b, c06bfa0e4)
+- Fix a nearly empty drive reading "100% free" (b077b3215)
+- Fix About, Settings, and Zoom menu items looking clickable while a dialog blocks them (8fa2e53ba)
+- Fix dialogs scrolling sideways with a mouse connected (2935968f3)
+- Fix a toast covering the progress chip in the title bar (cb4deed0f)
+- Fix new users seeing "We've added new onboarding options" on their second launch (75f7811d7)
+- Fix the first requests on a busy Mac sometimes skipping your proxy (bc7904b2b)
+- Fix expected refusals, like a delete denied in a system folder, sending automatic error reports (72d2a18eb)
+- Fix image indexing on Linux filling search with made-up text, and clean up what it left (8e23f2af3, 4ebd6c17c)
+- Fix Linux license checks not telling your machines apart (dbfd5c8d5)
+- Fix a network folder you can't read jumping to its parent folder instead of saying access is denied (6103957a4,
+  90455b07a)
+- Fix Local Network access stopping after each update until you switched Cmdr off and on in System Settings (e2ddb8cf3,
+  c8d4b0783)
+- Fix opening a file in Cmdr from another app sometimes doing nothing, with no word of why (5c8cfbd9c, a11ecd431)
+
+### Non-app
+
+- Launch a live demo at getcmdr.com/demo that runs Cmdr's real engine in the browser, also in the home page hero
+  (788892b6a, 074cc4ead, fcf097991, 87f132c69, 24df93cf6, 20c1293eb, 43b5e49df, aa33dbc41, e56ac13d9, b4791a74c)
+- Move the viewer, search, menu bar, Multi-Rename, and recents into their own Tauri-free crates (3ad0b1110, 229cb2765,
+  3c0e73cb8, 87b7132eb, 48f936268)
+- Serve downloads and updates from an EU mirror, keep telemetry and error reports in Cloudflare's EU jurisdiction, and
+  send license emails through an EU provider (a4054e461, 843d7cf49, c6ff7b0d9, eb206a923)
+- Run CI per lane, so a push tests only what it touches, with the macOS lane on David's M1 when it's free (f3ed2d06b,
+  b3ebbc06d, 58f8fa6ce, a5dc9cf60, 5eec7de6c)
+- Fail the build on JavaScript, CSS, or regex that Catalina's Safari 15 can't run (fac66a3dd, ad58cbce3, 5a29519e6,
+  ec410f072)
+
+## [0.59.0] - 2026-11-04
+
+My highlights this time:
+
+- A full revamp for the built-in agent's tooling. The agent has a lot better tools now to help you. OMG it's so much
+  nicer, you need to try it! AI chats also got real, usable search! (alpha version)
+- Czech language added (Huge thanks to Jiri Slovacek for the high-quality contribution!)
+- Copies to/from SMB shares keep Finder tags, comments, and custom icons.
+
+And 30+ bug fixes and ~15 improvements for memory use, speed, security, correctness, etc.
+
+### Added
+
+- Add Czech: the whole app and its native menus, reviewed by a native speaker (2988e1006, 1e28b01b1, 172395b37,
+  42c14fb62, 3042ecb13, f62199d97)
+- Add "Open in Cmdr" to the top of Finder's right-click menu, with an opt-in Finder extension (deff440f2, b80c9f680,
+  965701662, 2d1bf8997, 833330693)
+- Keep Finder tags, comments, custom icons, and resource forks on copies to and from SMB shares (0152be2e3, 1bd809ee1)
+- Roll back Finder color-tag changes from the operation log, whoever made them (6b722a28c, 2a71f2526)
+- Browse and copy out of zip files inside restic snapshots (8fcb2d3ab)
+- Let Ask Cmdr read Cmdr's own state, settings, and logs, with secrets masked (de36956cd)
+- Find text in the open Ask Cmdr chat with ⌘F (7282980e8)
+- Search past Ask Cmdr chats by relevance, with what matched, each chat's age, and a real title (0b8989448)
+- Bring back any dismissed hint in Settings > Advanced > Hints and warnings (914c83744)
+
+### Changed
+
+- Make anything sensitive an AI asks for wait for your yes: opening files, changing settings, ejecting, rolling back,
+  and clearing a Locked flag (3a28fc9d3, 5f3f71548, 40e259cef, b98f623e4, 239a7bd23, 4b558717e, 3ea9e7fc0, 9ed06ac2c)
+- Show both the friendly name and the raw value when Ask Cmdr asks to change a setting (004e9c64c, 31c63a84d)
+- Cut Ask Cmdr's prompt nearly in half (15,460 to 8,516 tokens): local models with a 32K window fit again (eeaed0c0f)
+- Make Ask Cmdr more reliable on smaller models, and stop it claiming it checked things it didn't (7ae02f99a, 02b3f7476,
+  689e7ac4f, 3cc31cf1b, 4c276ee0c, c054df57f, 4fa702483)
+- Say plainly when your AI plan doesn't include the model, or Groq's free tier is the limit (a0764f02c, a2cdb936d)
+- Speak MCP through the official SDK, supporting every spec revision through 2026-07-28 (4013e6319)
+- Use about 400 MiB less memory at search and listing peaks (61eaf0d21)
+- Read and change Finder tags on direct SMB shares about 6× faster, even with no mount (62fa8e53f)
+- Name a share by the server name you gave it, like "private on Home NAS" (3bdb18101)
+- Copy small files to Android phones faster (0813c452a)
+- Keep the folder importance weights out of Time Machine, saving about 180 MB per backup (c7657ba99, 3337c3232,
+  97cebb111)
+- Let Space, -, and * run their commands once you pause typing a quick filter (c5113c1a0)
+- Refuse shortcuts that can never fire in the main window, like a lone letter or Shift+letter (0c599b63f, 30c6a2af8)
+- Turn off autocorrect and word prediction in search fields (c7b2e97dc)
+
+### Fixed
+
+- Fix a keystroke typed elsewhere answering a question a running copy popped up, like clearing a Locked flag (c6beb9167,
+  67dbdac78)
+- Fix a force-quit during a copy possibly leaving an overwritten original under a temp name (8ee863bf3)
+- Fix a canceled transfer still walking the whole folder tree (461b74369)
+- Fix undoing a move onto an SMB share leaving the emptied folder behind (9c063e16a, d85b5202c)
+- Fix typed `.local` SMB servers not connecting when discovery hadn't found them (8119cb818)
+- Fix forgetting an SMB server leaving its saved passwords behind (de6bfccf4)
+- Fix a WebDAV folder behind some proxies listing itself as its own child (5c3ad915f)
+- Fix a phone sometimes opening twice when connected from two places at once (25e9c1779)
+- Fix Android files with odd names showing a row that points at another file (c6d1a8d5e)
+- Fix drive sizes and search going stale after a failed journal replay (9fee2716b)
+- Fix a relaunch after a build-heavy gap replaying changes for 15 minutes instead of rescanning in three (c7ec68cd4)
+- Fix a folder created during the first index reading 0 bytes (a8f0b2cfb)
+- Fix the drive badge and MCP state stalling while the index fills gaps or a mount is dead (812ef3815, a65535c54)
+- Fix rare file-watching hangs and missed change batches (c8f83b009, bef50469e, 96e1ae235, b34b58c06)
+- Fix a locked 7z inside a restic snapshot asking for the backup's password (23fe79eb5)
+- Fix a parked restic snapshot pane holding its index in memory (5f5274ef9)
+- Fix ⌘C over a PDF in the viewer copying nothing (e64ef139f, a058ecfc7)
+- Fix the viewer's tail, reload, and encoding changes silently not taking (2c02ca659)
+- Fix a window-sized focus ring when switching the viewer to text, Binary, or Hex (8a39952dc)
+- Fix opening a file Cmdr can't hand to another app giving no reason (208e0c3a2)
+- Fix ⇧Space typing into a quick filter instead of opening Quick Look (61d3ddccb)
+- Fix the mouse wheel doing nothing right on the pane divider (10b6bb4f6)
+- Fix Settings sidebar clicks doing nothing during a search (9313f0943, 66049095d)
+- Fix Ask Cmdr's tag tool clearing a whole selection on a malformed request, or saying OK when it tagged nothing
+  (1a15bdfd7, 7fd4e6b60)
+- Fix Ask Cmdr sometimes running phantom copies of a tool call (c861d25de)
+- Fix the "This chat is getting long" nudge firing at 3% (bd3e9154f)
+- Fix Escape and closing the rail not leaving Ask Cmdr's threads panel (781d444a7, 32225c587)
+- Fix free Mistral keys failing on every call (d8aeb29a2)
+- Fix AI clients failing to switch a pane to Servers in languages other than English (8c86aa7d8)
+
+### Security
+
+- Stop AI tools from reading SSH keys, credentials, browser data, mail, Cmdr's tokens, or any file holding a private
+  key: CVSS v4.0 5.9 (medium), Cmdr 0.42.0–0.58.0 (287388d52, d912e5db7, 093828fad)
+- Stop a malformed reply from a phone or camera from crashing Cmdr: CVSS v4.0 2.4 (low), Cmdr 0.5.0–0.58.0 (ea5fae4f4)
+
+### Non-app
+
+- Lead the landing page with product clips and real users' words (9409722ce, 9b855be89, f96617422, 2df04b16f, e17f80528,
+  a1d25e601)
+- Prove the Zip Slip guard and rollback's safety with Kani, check `unsafe` with Miri, explore races with Shuttle, and
+  require every fuzz property to catch a mutant (95c7c9e23, 941fb80ca, 7f2017926, a605ef5f7, 08e69da23, 4701c6860)
+- Make our FSEvents fork first-party, held to every house check (fbadc22be, 044f42c09)
+
 ## [0.58.0] - 2026-10-31
 
 About 50 bug fixes and small improvements, lots of them for phones, ejecting, and the drive index. Ukrainian lang added.

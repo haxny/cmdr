@@ -54,6 +54,8 @@ Umbrella-level files:
   held while the window is busy, an answer that never landed leaving it up, and the reconcile against live rows.
 - `RollbackConfirmDialog.svelte` + `reversal-wording.ts`: the question every Rollback goes through, the typed variant
   that decides what it says, and the same variant's catalog keys for the running bar (§ below).
+- `ToolRollbackDialog.svelte` + `tool-rollback.svelte.ts`: that question when a tool asks for it, and
+  `rollback-confirmers.ts`: what `dialog_confirm` presses (§ "Rollback asks first").
 - `mutation-error.ts` + `mutation-error-messages.ts`: the rename / New Folder / New File refusal path (§ below).
 - `NewEntryNameField.svelte` + `new-entry-name-check.svelte.ts`: the "Create <kind> in <dir>" subtitle and name field
   the New folder and New file dialogs share, and the rune-backed check behind it (sync validators, then the debounced
@@ -402,9 +404,9 @@ half (what counts, when it asks, what each answer does): `crates/cmdr-operations
 
 - **The question**: `LockedSourcesDialog` (mounted by `LockedSourcesPrompt.svelte` beside the sources-gone prompt) says
   how many items are Locked and that moving them unlocks them only for the move, names up to five plus "and N more", and
-  offers Move anyway (`answerLockedSources(id, 'move_anyway')`, the focused one: each item ends up Locked again where it
-  lands), Skip locked items (`'skip'`), and Cancel (the ordinary `cancelOperation`). Any outcome takes the question
-  down; only a call that never landed leaves it up. No `onclose`: every way out decides something about the files.
+  offers Move anyway (`answerLockedSources(id, 'move_anyway')`: each item ends up Locked again where it lands), Skip
+  locked items (`'skip'`), and Cancel (the ordinary `cancelOperation`). Any outcome takes the question down; only a call
+  that never landed leaves it up. No `onclose`: every way out decides something about the files.
 - **It waits for the window to be free, except for the move's OWN progress dialog.** Like the sources-gone host it
   follows the late-dialog rule (`createWhenDialogsClear`), but a foreground move asks right after its scan with its
   `transfer-progress` dialog up, and waiting behind that dialog would wait forever. So when the asking move is the
@@ -461,6 +463,13 @@ itself for a background clash, and an error dialog opens the moment an operation
 2. **Armed after `DECISION_KEYS_ARM_MS` (400 ms) on screen**, per clash: each new `conflictId` re-arms. No one reads a
    new question and answers it faster, so a deliberate answer never meets the delay, and a letter already on its way (or
    a double-tap of S across two prompts) lands on nothing. The repeat guard covers a held key.
+3. **The keyboard goes quiet first, for a prompt that opens on its own.** The main window's clash prompt, the Locked
+   question, and the error dialog pass `ModalDialog`'s `opensOnItsOwn`, whoever started the operation: someone typing
+   into the rail types straight through a 400 ms delay, and "a" there is Overwrite all. The clash prompt and the error
+   dialog also pass `letterKeysAnswer`, so a letter answers once it's quiet. The Locked question has no letters, and no
+   `autoFocus` either, so Enter can't clear a Locked flag. The progress dialog's embedded clash stays on 1 and 2: it's
+   already up and holding focus. `SourcesGoneDialog` and `StaleDriveDialog` keep their autofocus: Enter there is the
+   safe answer.
 
 Focus alone wasn't enough, and arming alone wasn't either: a dialog takes focus when it opens, which is exactly when the
 stray keystroke arrives.
@@ -514,10 +523,10 @@ the same on every surface.
   running move share the copy's arm: "this deletes every file the operation has written so far" over a red button, for a
   reversal that takes nothing away, pushes people onto Cancel — which is the choice that actually leaves their files
   split across two folders.
-- `undoByDeleting` / `undoByMovingBack` / `undoByRenamingBack`, for undoing a FINISHED operation from the history
-  dialog. Each names the inverse action, then admits the reversal may come out partial. They mirror the backend's
-  `inverse_kind`; the picker is `rollbackConfirmVariant` in `reversal-wording.ts`, and the reasoning behind the wording
-  is `#lib/operation-log/DETAILS.md` § "Decision: the confirmation is worded by the inverse".
+- `undoByDeleting` / `undoByMovingBack` / `undoByRenamingBack` / `undoByRestoringTags`, for undoing a FINISHED operation
+  from the history dialog. Each names the inverse action, then admits the reversal may come out partial. They mirror the
+  backend's `inverse_kind`; the picker is `rollbackConfirmVariant` in `reversal-wording.ts`, and the reasoning behind
+  the wording is `#lib/operation-log/DETAILS.md` § "Decision: the confirmation is worded by the inverse".
 
 **Two pickers, one vocabulary.** `inFlightRollbackVariant(kind)` answers for an operation still running and
 `rollbackConfirmVariant(kind)` for undoing a finished one; both live in `reversal-wording.ts` and the tests pin them to
@@ -526,13 +535,15 @@ different name — the dialog holds a `TransferOperationType`, the queue row and
 snapshot's `WriteOperationType` — so `op-kind.ts` maps both onto `OpKind`, the operation log's vocabulary, with a
 `Record` over each source type so a new operation type is a compile error rather than a silent "worded as a copy".
 
-**A second axis, orthogonal to `variant`: `finishing`.** An operation that's already PARTLY rolled back offers to pick
-its reversal back up rather than to start one, so the dialog swaps its title
-(`fileOperations.rollbackConfirm.titleFinish`, "Finish rolling this back?") and its confirming button
-(`…finishRollBack`, matching the words on the row's own button). The BODY doesn't change: what the reversal does to the
-files is the same either way, and its second sentence already says Cmdr skips what it isn't sure about, which is exactly
-what a second pass does again. So `variant` keeps answering "what does this do to my files" and `finishing` answers "is
-this a fresh reversal or the rest of one", and neither has to know about the other. Which rows offer which:
+**Two more axes, orthogonal to `variant`: `rest` and `subset`.** An operation that's already PARTLY rolled back offers
+to roll back the rest rather than start a fresh reversal, so the dialog swaps its title
+(`fileOperations.rollbackConfirm.titleRest`, "Roll back the rest?") and its confirming button (`…rollBackRest`, matching
+the Operation log's own button). The BODY doesn't change: what the reversal does to the files is the same either way,
+and its second sentence already says Cmdr skips what it isn't sure about, which is exactly what a second pass does
+again. `subset` (the Operation log's tree left some items unchecked) wins over `rest`: the title, the button, and the
+undo variant's body speak of "the selected" items (`…titleSelected`, `…rollBackSelected`, `…bodyUndoBy*Selected`). So
+`variant` keeps answering "what does this do to my files", `rest` "a fresh reversal or the rest of one", and `subset`
+"all of it or some", and none has to know about the others. Which operations offer which:
 `#lib/operation-log/DETAILS.md` § "The rollback flow".
 
 **What it deliberately doesn't say.** ❌ No file count, tempting as one is: the running counter includes files the
@@ -543,14 +554,35 @@ ones anybody rolls back. The undo variants say nothing about a count either, and
 this app spends that colour on operations that take something away. The safe answer holds focus in every variant, so a
 reflex Enter never reverses anything.
 
-**Raised by the surface, not the session.** Four hosts hold the pending question in their own `$state`
-(`TransferProgressDialog`, `OperationConflictDialog`, `QueueRow`, and `#lib/operation-log/OperationLogDialog.svelte`),
-each stacking the dialog over itself; the progress dialog asks it twice, for its in-flight Rollback and for its done
-state's Undo of the finished operation (`transfer/DETAILS.md` § "The done state"); the session stays a command surface
-with no view in it. In the first two the question stacks over a dialog from the same subtree, which is what DOM order
-and the trap stack already handle (`#lib/ui/DETAILS.md` § ModalDialog). The queue window raises its own copy — a soft
-dialog, ❌ never a native `ask`, which would need a capability the queue window deliberately drops and would be
-undriveable from the E2E suite.
+**Raised by the surface, not the session.** Five hosts hold the pending question in their own `$state`
+(`TransferProgressDialog`, `OperationConflictDialog`, `QueueRow`, `#lib/operation-log/OperationLogDialog.svelte`, and
+`ToolRollbackDialog`), the first four stacking the dialog over themselves; the progress dialog asks it twice, for its
+in-flight Rollback and for its done state's Undo of the finished operation (`transfer/DETAILS.md` § "The done state");
+the session stays a command surface with no view in it. In the first two the question stacks over a dialog from the same
+subtree, which is what DOM order and the trap stack already handle (`#lib/ui/DETAILS.md` § ModalDialog). The queue
+window raises its own copy — a soft dialog, ❌ never a native `ask`, which would need a capability the queue window
+deliberately drops and would be undriveable from the E2E suite.
+
+**A question a tool asked for** (`operations_rollback`, `tool-rollback.svelte.ts`) ❌ never stacks. A running operation
+with its progress dialog up asks through that dialog's own `rollback.request`, so a second tool call lands on the one
+question already up, and the dialog's withdrawal rules hold. Otherwise any other modal refuses, typed, and the question
+stands alone in `ToolRollbackDialog`, mounted by the main page. There a running operation's question comes down on
+`liveRollbackBlock` (`reversal-wording.ts`), the verdict `QueueRow`'s button reads too. A finished operation's stays up:
+its yes runs the journal's gate and toasts a refusal, the same words the history dialog gives it.
+
+**Who asked rides through to the log.** The question's `initiator` goes to `rollback_operation`, so what a person
+confirms from a tool's question records that tool on the inverse row. Its `guard` arms the dialog (`#lib/ui/DETAILS.md`
+§ The started-elsewhere guard), and through a progress dialog too (`askRollbackFromTool` hands it `startedBy`). That
+dialog's own Rollback button is a person's press: it clears it.
+
+**A running operation's cancel-with-rollback records nothing new, and has nowhere to.** `cancel_write_operation` flips
+the operation's intent, so the reversal runs inside the operation it stops, on that operation's row, which already names
+who started it. There's no inverse row, unlike `rollback_operation`.
+
+**`dialog_confirm` presses whichever question is up**, through `rollback-confirmers.ts`, where `RollbackConfirmDialog`
+registers itself, so a new host can't be missed. That's why `onConfirm` returns what came of it: a finished operation's
+host answers the dispatch or the refusal, and a host stopping a running operation returns nothing. The queue window's
+copy is another webview, so it isn't reachable from there and a confirm answers "not ready".
 
 **All four variants sit in the dialog gallery** (Debug > Soft dialogs), one state each, because getting one of four
 confirmations wrong is a copy problem you can only catch by reading them side by side.
@@ -595,10 +627,10 @@ word, since it really is deleting the partials.
 - The in-flight cancel-rollback path is untouched on all three.
 
 **A settled operation withdraws the question** rather than leaving one that answers to nothing: the progress dialog
-gates on `operationSettled`, the queue row on `canRollback`, and the history row on the operation still reading
-`rollbackable` (a reversal started in another window, by the agent, or over MCP takes the question down with it). The
-dialog withdraws it on a BLOCKED Rollback too, which is how a move reaching its source-deletion phase with the question
-up stops promising a journey home.
+gates on `operationSettled`, the queue row on `canRollback`, and the Operation log on the operation still offering a
+rollback (`rollbackable` or `partiallyRolledBack`; a reversal started in another window, by the agent, or over MCP takes
+the question down with it). The dialog withdraws it on a BLOCKED Rollback too, which is how a move reaching its
+source-deletion phase with the question up stops promising a journey home.
 
 **The Rollback tooltip is part of this**, and it comes in the same two flavours the question does
 (`inFlightRollbackTooltipKey`): "Stop, and delete every file written so far" for a copy, "Stop, and move back every file
@@ -626,7 +658,7 @@ resets cleanly between scans.
 ## A dialog's async start can outlive it
 
 `DeleteDialog` and `TransferDialog` (through `transfer/transfer-scan-state.svelte.ts`) start a scan preview on mount:
-four listener registrations, then the `startScanPreview` IPC. A quick Escape, an MCP close, or an MCP `dialog confirm`
+four listener registrations, then the `startScanPreview` IPC. A quick Escape, an MCP close, or an MCP `dialog_confirm`
 unmounts the dialog partway through, and the async function keeps running.
 
 - **Why a prop read then throws.** A Svelte 5 prop without a fallback compiles to a direct `$$props.x` read, which calls

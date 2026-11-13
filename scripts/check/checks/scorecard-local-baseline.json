@@ -10,9 +10,15 @@
         }
       ]
     },
-    "Dangerous-Workflow": { "floor": 10 },
-    "Dependency-Update-Tool": { "floor": 10 },
-    "Fuzzing": { "floor": 10 },
+    "Dangerous-Workflow": {
+      "floor": 10
+    },
+    "Dependency-Update-Tool": {
+      "floor": 10
+    },
+    "Fuzzing": {
+      "floor": 10
+    },
     "License": {
       "floor": 9,
       "accepted": [
@@ -28,10 +34,6 @@
         {
           "warning": "Warn: containerImage not pinned by hash: apps/desktop/test/e2e-linux/docker/Dockerfile",
           "reason": "`FROM ${BASE_IMAGE}`: our own locally built E2E base, which has no registry digest. Folding it into Dockerfile.base as a stage would pin it, at the risk of the ~1 s entrypoint rebuild."
-        },
-        {
-          "warning": "Warn: npmCommand not pinned by hash: apps/website/Dockerfile",
-          "reason": "`npm install --global pnpm@<exact>` in the website build. Pinning it alone doesn't move the score while the E2E image above stays, so it waits for that."
         }
       ]
     },
@@ -44,7 +46,9 @@
         }
       ]
     },
-    "Security-Policy": { "floor": 10 },
+    "Security-Policy": {
+      "floor": 10
+    },
     "Token-Permissions": {
       "floor": 10,
       "accepted": [
@@ -57,12 +61,16 @@
           "reason": "The caller of release-pipeline.yml has to grant what the reusable workflow's jobs ask for."
         },
         {
-          "warning": "Warn: jobLevel 'packages' permission set to 'write': .github/workflows/ci.yml",
-          "reason": "`e2e-base-image` pushes the E2E Docker base image to GHCR, only when the registry lacks the current tag. Test infra only (releases never use it), the token stays out of the Docker build, and fork PRs get a read-only token anyway. The jobs that only pull get `packages: read`; the score stays 10."
+          "warning": "Warn: jobLevel 'packages' permission set to 'write': .github/workflows/release.yml",
+          "reason": "The caller of release-pipeline.yml grants what its `demo` job asks for: pushing the release's browser demo image to ghcr.io/getcmdr/cmdr-demo. Scorecard sees release-pipeline.yml's own `docker push` and waives it there, but a caller has no steps to recognize. The score stays 10."
         },
         {
-          "warning": "Warn: jobLevel 'actions' permission set to 'write': .github/workflows/ci.yml",
-          "reason": "`prune-superseded-caches` deletes superseded `main` build caches after a land, so the repo stays under its 10 GB budget. Runs only on `main` pushes, with no checkout and no third-party action, just an inline `gh cache` script; `release.yml` can't be dispatched. The score stays 10."
+          "warning": "Warn: jobLevel 'actions' permission set to 'write': .github/workflows/ci-upkeep.yml",
+          "reason": "`prune-superseded-caches` deletes superseded `main` build caches after a land, so the repo stays under its 10 GB budget. Runs only after CI on a `main` push, with no checkout and no third-party action, just an inline `gh cache` script; `release.yml` can't be dispatched. The score stays 10."
+        },
+        {
+          "warning": "Warn: jobLevel 'actions' permission set to 'write': .github/workflows/sensitive-path-approval.yml",
+          "reason": "Accepted by David on 2026-11-10: `rerun-gate` reruns only the `ci-ok` job (by job id, so every other job keeps its result) where the sensitive-path gate waited for his approval. Runs only on a `vdavid` approval of a same-repo PR, with no checkout and no third-party action, just an inline `gh api` script. The score stays 10."
         }
       ]
     }

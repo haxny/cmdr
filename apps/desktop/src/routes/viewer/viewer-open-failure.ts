@@ -30,6 +30,8 @@ function openFailureCopy(e: unknown): OpenFailure {
     if (ve.kind === 'tooLargeToPreview') return { message: tString('viewer.error.tooLargeToPreview'), canRetry: false }
     if (ve.kind === 'archive') return { message: tString('viewer.error.archiveUnreadable'), canRetry: false }
     if (ve.kind === 'coldStorage') return { message: tString('viewer.error.coldStorage'), canRetry: false }
+    // Open somewhere else: once it's closed there, the same open is the way out (cmdr-reports#110).
+    if (ve.kind === 'fileInUse') return { message: tString('errors.volume.fileInUse'), canRetry: true }
     if (ve.kind === 'linkNeedsConsent') {
       return { message: tString('viewer.error.linkNeedsConsent'), canRetry: false }
     }
@@ -49,10 +51,11 @@ function openFailureCopy(e: unknown): OpenFailure {
  * `cancelled` means the window closed mid-pull or the read was stopped on purpose; `io` is
  * what the OS or the source refused (permission denied, a disk read error, a phone or a
  * repository that dropped mid-read). The error side can't reach an open at all: no live
- * session, a line past the end, a save-only refusal.
+ * session, a line past the end, a save-only refusal. The session ops (reload, tail mode,
+ * encoding) log by the same rule: `viewer-session-op-failure.ts`.
  */
 // eslint-disable-next-line complexity -- one exhaustive switch, a case per variant, which is its point
-function logLevelFor(ve: ViewerError): 'warn' | 'error' {
+export function logLevelFor(ve: ViewerError): 'warn' | 'error' {
   switch (ve.kind) {
     case 'timedOut':
     case 'stoppedResponding':
@@ -61,6 +64,7 @@ function logLevelFor(ve: ViewerError): 'warn' | 'error' {
     case 'tooLargeToPreview':
     case 'archive':
     case 'coldStorage':
+    case 'fileInUse':
     case 'linkTargetUnreachable':
     case 'linkNeedsConsent':
     case 'notEnoughSpace': // only an "Open with" pull checks for room, so a viewer open never meets it

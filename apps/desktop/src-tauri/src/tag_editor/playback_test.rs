@@ -12,7 +12,15 @@ use super::playback::{
 use super::session::{TagEditorError, close, open};
 use super::session_test::{album, path_of};
 use crate::file_viewer::content_kind::{ViewerContentKind, audio_mime};
-use crate::file_viewer::media::{MediaEntry, mint_token, resolve_token};
+use crate::file_viewer::media::MediaEntry;
+
+fn mint_token(entry: MediaEntry) -> String {
+    crate::file_viewer::app_viewer().tokens().mint_token(entry)
+}
+
+fn resolve_token(token: &str) -> Option<crate::file_viewer::media::MediaSource> {
+    crate::file_viewer::app_viewer().tokens().resolve_token(token)
+}
 use crate::multi_rename::session::close as close_rename;
 
 fn token_of(url: &str) -> &str {
@@ -86,7 +94,7 @@ fn release_leaves_tokens_it_did_not_mint() {
         resolve_token(&token).is_some(),
         "a viewer's token is not the tag editor's to drop"
     );
-    crate::file_viewer::media::drop_token(&token);
+    crate::file_viewer::app_viewer().tokens().drop_token(&token);
 }
 
 #[test]

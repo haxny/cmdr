@@ -1,7 +1,7 @@
 {
-  "commands.appQuit.label": "結束 Cmdr",
+  "commands.appQuit.label": "{platform, select, windows {結束 Cmdr} other {結束 Cmdr}}",
   "@commands.appQuit.label": {
-    "sourceHash": "b3455b4"
+    "sourceHash": "af7cf85"
   },
   "commands.appHide.label": "隱藏 Cmdr",
   "@commands.appHide.label": {
@@ -19,17 +19,17 @@
   "@commands.appAbout.label": {
     "sourceHash": "efe010f"
   },
-  "commands.appAcknowledgements.label": "致謝⋯",
+  "commands.appAcknowledgements.label": "致謝",
   "@commands.appAcknowledgements.label": {
-    "sourceHash": "7d0e506"
+    "sourceHash": "c9015d5"
   },
   "commands.appLicenseKey.seeDetails.label": "查看授權詳細資訊",
   "@commands.appLicenseKey.seeDetails.label": {
     "sourceHash": "0e660e8"
   },
-  "commands.appLicenseKey.enterKey.label": "輸入授權碼",
+  "commands.appLicenseKey.enterKey.label": "輸入授權碼⋯",
   "@commands.appLicenseKey.enterKey.label": {
-    "sourceHash": "357d05e"
+    "sourceHash": "24a8d77"
   },
   "commands.appCommandPalette.label": "開啟指令面板",
   "@commands.appCommandPalette.label": {
@@ -45,7 +45,7 @@
   },
   "commands.appCheckForUpdates.description": "檢查有沒有較新版本的 Cmdr，有的話就下載",
   "@commands.appCheckForUpdates.description": {
-    "sourceHash": "c53dab0"
+    "sourceHash": "90523c6"
   },
   "commands.cmdrOpenOnboarding.label": "入門引導⋯",
   "@commands.cmdrOpenOnboarding.label": {
@@ -53,7 +53,7 @@
   },
   "commands.cmdrOpenOnboarding.description": "重新開啟入門引導精靈，回顧或更改首次啟動時的設定選項",
   "@commands.cmdrOpenOnboarding.description": {
-    "sourceHash": "a45c542"
+    "sourceHash": "fc0a198"
   },
   "commands.appToggleCliCommand.install.label": "安裝「cmdr」指令",
   "@commands.appToggleCliCommand.install.label": {
@@ -67,9 +67,9 @@
   "@commands.appToggleCliCommand.homebrew.label": {
     "sourceHash": "cc4c0fd"
   },
-  "commands.appToggleCliCommand.description": "在終端機中輸入 cmdr 加上路徑，就能在 Cmdr 中開啟那個檔案或資料夾",
+  "commands.appToggleCliCommand.description": "讓你在終端機中輸入 cmdr 加上路徑，就能在 Cmdr 中開啟那個檔案或資料夾",
   "@commands.appToggleCliCommand.description": {
-    "sourceHash": "ce7efbd"
+    "sourceHash": "73b4f32"
   },
   "commands.helpOpenShortcuts.label": "鍵盤快速鍵",
   "@commands.helpOpenShortcuts.label": {
@@ -77,7 +77,7 @@
   },
   "commands.helpOpenShortcuts.description": "開啟一個唯讀視窗，列出所有鍵盤快速鍵，並與你的自訂設定即時同步",
   "@commands.helpOpenShortcuts.description": {
-    "sourceHash": "a9a1e0d"
+    "sourceHash": "caa15c9"
   },
   "commands.helpAccessibility.label": "輔助使用指南",
   "@commands.helpAccessibility.label": {
@@ -85,7 +85,7 @@
   },
   "commands.helpAccessibility.description": "在 getcmdr.com 開啟 Cmdr 輔助使用功能的指南",
   "@commands.helpAccessibility.description": {
-    "sourceHash": "2ece797"
+    "sourceHash": "7104ee3"
   },
   "commands.helpSendErrorReport.label": "傳送錯誤報告⋯",
   "@commands.helpSendErrorReport.label": {
@@ -93,7 +93,7 @@
   },
   "commands.helpSendErrorReport.description": "把 Cmdr 的記錄檔傳送給團隊，幫忙解決出狀況的地方",
   "@commands.helpSendErrorReport.description": {
-    "sourceHash": "021d333"
+    "sourceHash": "7615640"
   },
   "commands.queueShow.label": "操作佇列",
   "@commands.queueShow.label": {
@@ -101,32 +101,32 @@
   },
   "commands.queueShow.description": "開啟一個視窗，列出每項進行中和等待中的操作，你可以在裡面暫停、繼續或取消它們",
   "@commands.queueShow.description": {
-    "sourceHash": "37b616a"
+    "sourceHash": "4511b63"
   },
   "commands.helpWhatsNew.label": "新功能",
   "@commands.helpWhatsNew.label": {
     "sourceHash": "37e6112"
   },
-  "commands.helpWhatsNew.description": "看看 Cmdr 最新幾個版本有哪些變化",
+  "commands.helpWhatsNew.description": "顯示 Cmdr 最新幾個版本有哪些變化",
   "@commands.helpWhatsNew.description": {
-    "sourceHash": "f8ad411"
+    "sourceHash": "4e04cc8"
   },
   "commands.logOperationLog.label": "操作記錄",
   "@commands.logOperationLog.label": {
     "sourceHash": "2c97965"
   },
-  "commands.logOperationLog.description": "查看你的檔案操作記錄，並把它們復原",
+  "commands.logOperationLog.description": "顯示你的檔案操作記錄，並讓你把它們復原",
   "@commands.logOperationLog.description": {
-    "sourceHash": "ea2d082"
+    "sourceHash": "70b7bcd"
   },
   "commands.askCmdrToggle.label": "Ask Cmdr",
   "@commands.askCmdrToggle.label": {
     "sourceHash": "aafb1ce",
     "sameAsSourceJustification": "Product name of the built-in AI panel, built on the brand word 「Cmdr」 which is do-not-translate; Chinese doesn't inflect, so the name stays bare. Kept verbatim to match the `zh` catalog and `menu.view.askCmdr`, which carries the same justification."
   },
-  "commands.askCmdrToggle.description": "和 AI 聊聊你的檔案、磁碟機和歷史記錄",
+  "commands.askCmdrToggle.description": "開啟和 AI 的對話，聊聊你的檔案、磁碟機和歷史記錄",
   "@commands.askCmdrToggle.description": {
-    "sourceHash": "c520468"
+    "sourceHash": "a25a7a4"
   },
   "commands.askCmdrNewChat.label": "新的 Ask Cmdr 對話",
   "@commands.askCmdrNewChat.label": {
@@ -134,15 +134,27 @@
   },
   "commands.askCmdrNewChat.description": "在 Ask Cmdr 開始新的對話，如果已關閉就先開啟",
   "@commands.askCmdrNewChat.description": {
-    "sourceHash": "957741b"
+    "sourceHash": "aa3c28c"
+  },
+  "commands.askCmdrFind.label": "在對話中尋找",
+  "@commands.askCmdrFind.label": {
+    "sourceHash": "df9554c"
+  },
+  "commands.askCmdrFindNext.label": "對話中的下一個相符項目",
+  "@commands.askCmdrFindNext.label": {
+    "sourceHash": "1c2da9b"
+  },
+  "commands.askCmdrFindPrevious.label": "對話中的上一個相符項目",
+  "@commands.askCmdrFindPrevious.label": {
+    "sourceHash": "d28d025"
   },
   "commands.feedbackSend.label": "傳送意見反應",
   "@commands.feedbackSend.label": {
     "sourceHash": "8235980"
   },
-  "commands.feedbackSend.description": "告訴 Cmdr 的作者你的想法：點子、願望，什麼都行",
+  "commands.feedbackSend.description": "讓你告訴 Cmdr 的作者你的想法：點子、願望，什麼都行",
   "@commands.feedbackSend.description": {
-    "sourceHash": "89d08a8"
+    "sourceHash": "30c0620"
   },
   "commands.searchOpen.label": "搜尋檔案",
   "@commands.searchOpen.label": {
@@ -154,7 +166,7 @@
   },
   "commands.navGoToPath.description": "讓焦點窗格跳至你輸入、貼上或最近用過的路徑。",
   "@commands.navGoToPath.description": {
-    "sourceHash": "fc6a00c"
+    "sourceHash": "0b91354"
   },
   "commands.favoritesAdd.label": "加入喜好項目",
   "@commands.favoritesAdd.label": {
@@ -162,15 +174,15 @@
   },
   "commands.favoritesAdd.description": "把焦點窗格目前的資料夾加入喜好項目，以後從喜好項目選單就能回到這裡。",
   "@commands.favoritesAdd.description": {
-    "sourceHash": "999aa52"
+    "sourceHash": "43043e8"
   },
   "commands.favoritesOpen.label": "顯示喜好項目",
   "@commands.favoritesOpen.label": {
     "sourceHash": "f4dfe9b"
   },
-  "commands.favoritesOpen.description": "在焦點窗格上開啟喜好項目選單，按數字鍵就能跳至對應的資料夾。",
+  "commands.favoritesOpen.description": "在焦點窗格上開啟喜好項目選單，按數字鍵就能跳至對應的喜好項目。",
   "@commands.favoritesOpen.description": {
-    "sourceHash": "d188872"
+    "sourceHash": "5fcfcee"
   },
   "commands.favoritesOpenByNumber.label": "開啟數字對應的喜好項目",
   "@commands.favoritesOpenByNumber.label": {
@@ -180,9 +192,9 @@
   "@commands.downloadsGoToLatest.label": {
     "sourceHash": "492d0b6"
   },
-  "commands.downloadsGoToLatest.description": "開啟 ~/Downloads 並選取最新的檔案。",
+  "commands.downloadsGoToLatest.description": "{platform, select, windows {開啟你的「下載」資料夾並選取最新的檔案。} other {開啟 ~/Downloads 並選取最新的檔案。}}",
   "@commands.downloadsGoToLatest.description": {
-    "sourceHash": "42a26a2"
+    "sourceHash": "97b6bd4"
   },
   "commands.viewShowHidden.label": "切換隱藏檔案",
   "@commands.viewShowHidden.label": {
@@ -231,6 +243,10 @@
   "commands.viewZoomOut.label": "縮小",
   "@commands.viewZoomOut.label": {
     "sourceHash": "bc7b631"
+  },
+  "commands.viewToggleFullScreen.label": "{platform, select, macos {切換全螢幕} windows {切換全螢幕} other {切換全螢幕模式}}",
+  "@commands.viewToggleFullScreen.label": {
+    "sourceHash": "76055d3"
   },
   "commands.sortByName.label": "依名稱排序",
   "@commands.sortByName.label": {
@@ -286,39 +302,39 @@
   },
   "commands.paneClone.description": "在另一個窗格也開啟這個窗格的資料夾。",
   "@commands.paneClone.description": {
-    "sourceHash": "8a13dc9"
+    "sourceHash": "fcbddd9"
   },
   "commands.paneFocusControls.label": "移動焦點至窗格控制項目",
   "@commands.paneFocusControls.label": {
     "sourceHash": "b71f4ad"
   },
-  "commands.paneFocusControls.description": "用鍵盤前往焦點窗格的分頁、位置列和排序按鈕。用方向鍵在它們之間移動，按 Esc 鍵返回檔案列表。",
+  "commands.paneFocusControls.description": "把鍵盤焦點移到焦點窗格的分頁、位置列和排序按鈕。用方向鍵在它們之間移動，按 Esc 鍵返回檔案列表。",
   "@commands.paneFocusControls.description": {
-    "sourceHash": "e5828ae"
+    "sourceHash": "ffce489"
   },
   "commands.appFocusNotifications.label": "移動焦點至通知",
   "@commands.appFocusNotifications.label": {
     "sourceHash": "628f0e5"
   },
-  "commands.appFocusNotifications.description": "用鍵盤前往通知和通知上的按鈕，例如「還原」。用方向鍵在它們之間移動，按 Esc 鍵返回。",
+  "commands.appFocusNotifications.description": "把鍵盤焦點移到通知和通知上的按鈕，例如「還原」。用方向鍵在它們之間移動，按 Esc 鍵返回。",
   "@commands.appFocusNotifications.description": {
-    "sourceHash": "87886a4"
+    "sourceHash": "8157823"
   },
-  "commands.editUndoTrash.label": "還原移至垃圾桶",
+  "commands.editUndoTrash.label": "{platform, select, windows {還原刪除} other {還原移至垃圾桶}}",
   "@commands.editUndoTrash.label": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "commands.editUndoTrash.one": "還原把「{name}」移至垃圾桶",
+  "commands.editUndoTrash.one": "{platform, select, windows {還原刪除「{name}」} other {還原把「{name}」移至垃圾桶}}",
   "@commands.editUndoTrash.one": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "commands.editUndoTrash.many": "還原把 {countText} 個{count, plural, other {項目}}移至垃圾桶",
+  "commands.editUndoTrash.many": "{platform, select, windows {還原刪除 {countText} 個{count, plural, other {項目}}} other {還原把 {countText} 個{count, plural, other {項目}}移至垃圾桶}}",
   "@commands.editUndoTrash.many": {
-    "sourceHash": "69c4966"
+    "sourceHash": "39a5bbe"
   },
-  "commands.editUndoTrash.description": "把你上次移到垃圾桶的檔案放回原處",
+  "commands.editUndoTrash.description": "{platform, select, windows {把你上次移到資源回收筒的檔案放回原處} other {把你上次移到垃圾桶的檔案放回原處}}",
   "@commands.editUndoTrash.description": {
-    "sourceHash": "3aa756f"
+    "sourceHash": "6082058"
   },
   "commands.paneLeftVolumeChooser.label": "開啟左側卷宗切換器",
   "@commands.paneLeftVolumeChooser.label": {
@@ -334,7 +350,7 @@
   },
   "commands.paneCopyPathLeftToRight.description": "在右側開啟左窗格的位置。左窗格是焦點且游標停在某個資料夾上時，改為在右側開啟那個資料夾。",
   "@commands.paneCopyPathLeftToRight.description": {
-    "sourceHash": "07ac6a1"
+    "sourceHash": "d866ae5"
   },
   "commands.paneCopyPathRightToLeft.label": "把路徑從右窗格複製到左窗格",
   "@commands.paneCopyPathRightToLeft.label": {
@@ -342,7 +358,7 @@
   },
   "commands.paneCopyPathRightToLeft.description": "在左側開啟右窗格的位置。右窗格是焦點且游標停在某個資料夾上時，改為在左側開啟那個資料夾。",
   "@commands.paneCopyPathRightToLeft.description": {
-    "sourceHash": "95c566f"
+    "sourceHash": "052c7cd"
   },
   "commands.paneRefresh.label": "重新整理窗格",
   "@commands.paneRefresh.label": {
@@ -404,13 +420,13 @@
   "@commands.tabMcpAction.label": {
     "sourceHash": "405ed9c"
   },
-  "commands.navUp.label": "選取上一個檔案",
+  "commands.navUp.label": "把游標移到上一個項目",
   "@commands.navUp.label": {
-    "sourceHash": "40dca00"
+    "sourceHash": "6197d1a"
   },
-  "commands.navDown.label": "選取下一個檔案",
+  "commands.navDown.label": "把游標移到下一個項目",
   "@commands.navDown.label": {
-    "sourceHash": "61e81ee"
+    "sourceHash": "8b5b37b"
   },
   "commands.navOpen.label": "開啟檔案或資料夾",
   "@commands.navOpen.label": {
@@ -448,9 +464,9 @@
   "@commands.navGoToRoot.label": {
     "sourceHash": "3822d7b"
   },
-  "commands.navGoHome.label": "前往個人專屬資料夾",
+  "commands.navGoHome.label": "{platform, select, windows {前往使用者資料夾} other {前往個人專屬資料夾}}",
   "@commands.navGoHome.label": {
-    "sourceHash": "74b2a8b"
+    "sourceHash": "0ae4c72"
   },
   "commands.errorPaneToggleTechnicalDetails.label": "顯示技術詳細資訊",
   "@commands.errorPaneToggleTechnicalDetails.label": {
@@ -484,13 +500,21 @@
   "@commands.fileRename.label": {
     "sourceHash": "3064d79"
   },
+  "commands.paneCommandLine.label": "Command line",
+  "@commands.paneCommandLine.label": {
+    "sourceHash": "c925a11"
+  },
+  "commands.paneCommandLine.description": "Opens a line under the panes for cd and Cmdr commands by name. In the Full view, → opens it too",
+  "@commands.paneCommandLine.description": {
+    "sourceHash": "bff9a4b"
+  },
   "commands.paneQuickFilter.label": "快速篩選",
   "@commands.paneQuickFilter.label": {
     "sourceHash": "e731882"
   },
-  "commands.paneQuickFilter.description": "開啟篩選標記，沿用目前的樣式。再按一次可在「篩選」和「跳至」之間切換",
+  "commands.paneQuickFilter.description": "開啟顯示你目前輸入內容的標記。再按一次可在「篩選」和「跳至」之間切換",
   "@commands.paneQuickFilter.description": {
-    "sourceHash": "2778526"
+    "sourceHash": "e531430"
   },
   "commands.fileMultiRename.label": "多檔重新命名",
   "@commands.fileMultiRename.label": {
@@ -708,6 +732,30 @@
   "@commands.viewerGoForward.label": {
     "sourceHash": "a07317a"
   },
+  "commands.viewerSearch.label": "在檔案中搜尋",
+  "@commands.viewerSearch.label": {
+    "sourceHash": "e6e698b"
+  },
+  "commands.viewerToggleSearchRegex.label": "開啟或關閉正規表示式搜尋",
+  "@commands.viewerToggleSearchRegex.label": {
+    "sourceHash": "1a7a8b4"
+  },
+  "commands.viewerToggleSearchCase.label": "開啟或關閉區分大小寫搜尋",
+  "@commands.viewerToggleSearchCase.label": {
+    "sourceHash": "f6481cb"
+  },
+  "commands.searchNewQuery.label": "開始新的搜尋",
+  "@commands.searchNewQuery.label": {
+    "sourceHash": "f43a6aa"
+  },
+  "commands.searchToggleRecent.label": "顯示或隱藏最近的搜尋",
+  "@commands.searchToggleRecent.label": {
+    "sourceHash": "98b87c2"
+  },
+  "commands.searchModeByNumber.label": "切換到對應編號的搜尋模式",
+  "@commands.searchModeByNumber.label": {
+    "sourceHash": "d3d0c9c"
+  },
   "commands.multiRenameOpenPresets.label": "開啟預設組選單",
   "@commands.multiRenameOpenPresets.label": {
     "sourceHash": "ca9ede6"
@@ -780,6 +828,30 @@
   "@commands.multiRenameRename.label": {
     "sourceHash": "da881fb"
   },
+  "commands.operationLogGoToItems.label": "前往這項操作的項目",
+  "@commands.operationLogGoToItems.label": {
+    "sourceHash": "495419e"
+  },
+  "commands.operationLogToggleItem.label": "選取或取消選取這個項目",
+  "@commands.operationLogToggleItem.label": {
+    "sourceHash": "1c42fe5"
+  },
+  "commands.operationLogToggleItemAndDown.label": "選取或取消選取這個項目，然後下移",
+  "@commands.operationLogToggleItemAndDown.label": {
+    "sourceHash": "8017eef"
+  },
+  "commands.operationLogSelectAll.label": "選取所有項目",
+  "@commands.operationLogSelectAll.label": {
+    "sourceHash": "26c94c1"
+  },
+  "commands.operationLogDeselectAll.label": "取消選取所有項目",
+  "@commands.operationLogDeselectAll.label": {
+    "sourceHash": "d1df115"
+  },
+  "commands.operationLogRollBack.label": "復原所選項目",
+  "@commands.operationLogRollBack.label": {
+    "sourceHash": "3f2a947"
+  },
   "commands.fileView.label": "檢視",
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
@@ -802,7 +874,7 @@
   },
   "commands.fileDuplicate.description": "在同一個資料夾裡為選取的檔案做一份副本",
   "@commands.fileDuplicate.description": {
-    "sourceHash": "2c038a2"
+    "sourceHash": "5c02b66"
   },
   "commands.fileCompress.label": "壓縮",
   "@commands.fileCompress.label": {
@@ -814,7 +886,7 @@
   },
   "commands.editCopy.description": "把選取的檔案複製到剪貼板，以便貼上",
   "@commands.editCopy.description": {
-    "sourceHash": "5c769a7"
+    "sourceHash": "3ded30a"
   },
   "commands.editCut.label": "剪下到剪貼板",
   "@commands.editCut.label": {
@@ -822,7 +894,7 @@
   },
   "commands.editCut.description": "剪下選取的檔案（貼上時會移動它們）",
   "@commands.editCut.description": {
-    "sourceHash": "5bc3870"
+    "sourceHash": "1e03b84"
   },
   "commands.editPaste.label": "貼上",
   "@commands.editPaste.label": {
@@ -830,7 +902,7 @@
   },
   "commands.editPaste.description": "把剪貼板裡的檔案貼到目前的資料夾",
   "@commands.editPaste.description": {
-    "sourceHash": "32545d7"
+    "sourceHash": "9eca6d3"
   },
   "commands.editPasteAsMove.label": "移動至此",
   "@commands.editPasteAsMove.label": {
@@ -838,7 +910,7 @@
   },
   "commands.editPasteAsMove.description": "把剪貼板裡的檔案以移動的方式貼上",
   "@commands.editPasteAsMove.description": {
-    "sourceHash": "961316d"
+    "sourceHash": "41e9245"
   },
   "commands.fileNewFolder.label": "新增資料夾",
   "@commands.fileNewFolder.label": {
@@ -856,25 +928,21 @@
   "@commands.fileDeletePermanently.label": {
     "sourceHash": "280b10c"
   },
-  "commands.fileGoToTrash.label": "前往垃圾桶",
+  "commands.fileGoToTrash.label": "{platform, select, windows {前往資源回收筒} other {前往垃圾桶}}",
   "@commands.fileGoToTrash.label": {
-    "sourceHash": "5332858"
+    "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "開啟你正在瀏覽的磁碟機上的垃圾桶",
+  "commands.fileGoToTrash.description": "{platform, select, windows {開啟你正在瀏覽的磁碟機上的資源回收筒} other {開啟你正在瀏覽的磁碟機上的垃圾桶}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "73eae92"
+    "sourceHash": "e4789d0"
   },
   "commands.dialogConfirm.label": "確認畫面上的對話方塊",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFinder.mac.label": "在 Finder 中顯示",
-  "@commands.fileShowInFinder.mac.label": {
-    "sourceHash": "c2a9c77"
-  },
-  "commands.fileShowInFinder.other.label": "在檔案管理程式中顯示",
-  "@commands.fileShowInFinder.other.label": {
-    "sourceHash": "3ca4dad"
+  "commands.fileShowInFileManager.label": "{platform, select, macos {在 Finder 中顯示} windows {在檔案總管中顯示} other {在檔案管理程式中顯示}}",
+  "@commands.fileShowInFileManager.label": {
+    "sourceHash": "21f1ff1"
   },
   "commands.fileOpenTerminalHere.label": "在此開啟終端機",
   "@commands.fileOpenTerminalHere.label": {
@@ -882,7 +950,7 @@
   },
   "commands.fileOpenTerminalHere.description": "在你正在檢視的資料夾裡開啟你的終端機 App",
   "@commands.fileOpenTerminalHere.description": {
-    "sourceHash": "ac0ddb8"
+    "sourceHash": "f03d961"
   },
   "commands.fileCopyPath.label": "將路徑複製到剪貼板",
   "@commands.fileCopyPath.label": {
@@ -896,21 +964,13 @@
   "@commands.fileCopyFilename.label": {
     "sourceHash": "5cdf7f8"
   },
-  "commands.fileGetInfo.mac.label": "取得資訊",
-  "@commands.fileGetInfo.mac.label": {
-    "sourceHash": "91c64ca"
+  "commands.fileGetInfo.label": "{platform, select, macos {取得資訊} windows {內容} other {檔案屬性}}",
+  "@commands.fileGetInfo.label": {
+    "sourceHash": "da65a65"
   },
-  "commands.fileGetInfo.other.label": "檔案屬性",
-  "@commands.fileGetInfo.other.label": {
-    "sourceHash": "5d9ebf2"
-  },
-  "commands.fileQuickLook.mac.label": "快速查看",
-  "@commands.fileQuickLook.mac.label": {
-    "sourceHash": "f5616ce"
-  },
-  "commands.fileQuickLook.other.label": "預覽",
-  "@commands.fileQuickLook.other.label": {
-    "sourceHash": "324b134"
+  "commands.fileQuickLook.label": "{platform, select, macos {快速查看} other {預覽}}",
+  "@commands.fileQuickLook.label": {
+    "sourceHash": "c3f57b4"
   },
   "commands.fileContextMenu.label": "開啟右鍵選單",
   "@commands.fileContextMenu.label": {
@@ -964,9 +1024,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "從鑰匙圈中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份",
+  "commands.resticForgetPassword.description": "{platform, select, macos {從鑰匙圈中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份} windows {從認證管理員中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份} other {從你的鑰匙圈中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "e51ac69"
+    "sourceHash": "0f616ca"
   },
   "commands.fileCopyShareLink.label": "複製分享連結（7 天）",
   "@commands.fileCopyShareLink.label": {
@@ -1356,17 +1416,17 @@
   "@commands.suggestedOpsShow.label": {
     "sourceHash": "1a1f5b9"
   },
-  "commands.suggestedOpsShow.description": "檢視 AI 建議的檔案操作，決定要執行哪些",
+  "commands.suggestedOpsShow.description": "顯示 AI 建議的檔案操作，讓你決定要執行哪些",
   "@commands.suggestedOpsShow.description": {
-    "sourceHash": "7efe8c9"
+    "sourceHash": "5468fcf"
   },
   "commands.helpViewDebugLog.label": "檢視除錯記錄檔",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"
   },
-  "commands.helpViewDebugLog.description": "在檔案檢視器中即時檢視 Cmdr 的除錯記錄檔",
+  "commands.helpViewDebugLog.description": "在檔案檢視器中即時顯示 Cmdr 的除錯記錄檔",
   "@commands.helpViewDebugLog.description": {
-    "sourceHash": "a937e6e"
+    "sourceHash": "06f49ab"
   },
   "commands.handler.viewDebugLog.disabled": "記錄檔儲存已停用。在「設定 > 進階」中把磁碟空間上限設為大於 0，然後重新啟動 Cmdr 來檢視除錯記錄檔。",
   "@commands.handler.viewDebugLog.disabled": {

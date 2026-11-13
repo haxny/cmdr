@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -36,6 +36,8 @@ use super::{
     EngineEvents, InstantMutationFact, OperationErrorReport, OperationVolumes, OwnWrites, Pacing, UnregisteredVolume,
     VolumeAnswer,
 };
+use cmdr_operation_log::rollback::RollbackReport;
+use cmdr_operation_log::types::Initiator;
 
 /// Records every engine-wide fact it hears.
 // DEFAULT-OK: a recorder that has heard nothing yet is exactly empty lists.
@@ -51,6 +53,8 @@ pub struct RecordingEngineEvents {
     pub transfers_finished: Mutex<Vec<Vec<String>>>,
     pub leftovers_kept: Mutex<Vec<LeftoversKeptEvent>>,
     pub instant_mutations: Mutex<Vec<InstantMutationFact>>,
+    /// `(initiator, narrowed, report)` per reversal that ran.
+    pub rollbacks: Mutex<Vec<(Initiator, bool, RollbackReport)>>,
     pub error_reports: Mutex<Vec<OperationErrorReport>>,
     pub scan_wait_progress: Mutex<Vec<WriteProgressEvent>>,
 }
@@ -74,6 +78,11 @@ impl EngineEvents for RecordingEngineEvents {
     fn instant_mutation_settled(&self, fact: InstantMutationFact) {
         self.instant_mutations.lock_ignore_poison().push(fact);
     }
+    fn rollback_settled(&self, initiator: Initiator, narrowed: bool, report: &RollbackReport) {
+        self.rollbacks
+            .lock_ignore_poison()
+            .push((initiator, narrowed, report.clone()));
+    }
     fn error_report(&self, report: OperationErrorReport) {
         self.error_reports.lock_ignore_poison().push(report);
     }
@@ -95,6 +104,9 @@ pub struct FakeVolumes {
     volumes: Mutex<HashMap<String, Arc<dyn Volume>>>,
     arrival_listeners: Mutex<Vec<ArrivalListener>>,
     routes: Mutex<Vec<FakeRoute>>,
+    /// Set by [`Self::without_local_disk`]: the browser demo's shape, where no id
+    /// is the local disk. `false` (the desktop's `"root"`) by default.
+    no_local_disk: AtomicBool,
 }
 
 /// A path prefix [`FakeVolumes`] serves through a route rather than its drive.
@@ -105,6 +117,12 @@ struct FakeRoute {
 }
 
 impl FakeVolumes {
+    /// From now on, no volume id is the local disk (the browser demo's host),
+    /// so `"root"` is a volume like any other.
+    pub fn without_local_disk(&self) {
+        self.no_local_disk.store(true, Ordering::Relaxed);
+    }
+
     /// Serves every path strictly under `under` (on any volume id) through
     /// `volume` as a `kind` route, the way the app routes a `.zip`'s inside or a
     /// repo's `.git/<category>/` trees.
@@ -189,6 +207,10 @@ impl OperationVolumes for FakeVolumes {
     }
     fn unregistered<'a>(&'a self, _volume_id: &'a str) -> VolumeAnswer<'a, UnregisteredVolume> {
         Box::pin(async { UnregisteredVolume::Gone })
+    }
+
+    fn local_disk_id(&self) -> Option<&str> {
+        (!self.no_local_disk.load(Ordering::Relaxed)).then_some(cmdr_fs::volume::DEFAULT_VOLUME_ID)
     }
 }
 

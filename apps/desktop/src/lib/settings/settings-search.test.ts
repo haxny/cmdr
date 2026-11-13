@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { withCapabilities, withEveryCapability } from '#lib/platform/test-platform.js'
 import {
   searchSettings,
   getMatchingSections,
@@ -13,46 +14,70 @@ import {
 import { getSettingDefinition } from './settings-registry'
 
 /**
- * On a Mac by default, so `macOSOnly` settings are in the index under test. The
- * same mock drives the searchable-row filter, so both halves of the index answer
- * to one platform.
+ * Every capability on by default, so `needsCapability` settings are in the index under test. The
+ * same capabilities drive the searchable-row filter, so both halves of the index answer
+ * to one answer.
  */
-const isMacOS = vi.hoisted(() => vi.fn(() => true))
-
-vi.mock('#lib/shortcuts/key-capture.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#lib/shortcuts/key-capture.js')>()),
-  isMacOS: () => isMacOS(),
-}))
+withEveryCapability()
 
 /**
- * Off macOS a `macOSOnly` setting renders nowhere, so a hit would open a page with
+ * Without its capability a `needsCapability` setting renders nowhere, so a hit would open a page with
  * nothing to show for it. The entry stays registered; only the index drops it.
  */
-describe('a macOS-only setting', () => {
-  const MAC_ONLY = ['behavior.openTerminalHereApp', 'behavior.textEditorApp', 'behavior.textEditorHintSeen']
+describe('a capability-gated setting', () => {
+  const GATED = ['behavior.openTerminalHereApp', 'behavior.textEditorApp', 'behavior.textEditorHintSeen']
 
   afterEach(() => {
-    isMacOS.mockReturnValue(true)
+    withEveryCapability()
     clearSearchIndex()
   })
 
-  it('stays out of the search index off macOS', () => {
-    isMacOS.mockReturnValue(false)
+  it('stays out of the search index where the OS does not offer it', () => {
+    withCapabilities()
     clearSearchIndex()
 
     const ids = searchSettings('').map((r) => r.entry.id)
-    for (const id of MAC_ONLY) {
+    for (const id of GATED) {
       expect(ids).not.toContain(id)
     }
     expect(searchSettings('Sublime Text').map((r) => r.entry.id)).not.toContain('behavior.textEditorApp')
   })
 
-  it('is in the search index on macOS', () => {
-    isMacOS.mockReturnValue(true)
+  it('is in the search index where the OS offers it', () => {
+    withEveryCapability()
     clearSearchIndex()
 
-    expect(searchSettings('').map((r) => r.entry.id)).toEqual(expect.arrayContaining(MAC_ONLY))
+    expect(searchSettings('').map((r) => r.entry.id)).toEqual(expect.arrayContaining(GATED))
     expect(searchSettings('Sublime Text').map((r) => r.entry.id)).toContain('behavior.textEditorApp')
+  })
+})
+
+/**
+ * A section's rows and card frames ask `shouldShow`, so a capability-gated setting hides from a
+ * hand-rendered section by declaring `needsCapability` alone, with or without a search query.
+ */
+describe('createShouldShow on a capability-gated setting', () => {
+  afterEach(() => {
+    withEveryCapability()
+    clearSearchIndex()
+  })
+
+  it('hides it where the OS does not offer it, query or not', () => {
+    withCapabilities()
+    clearSearchIndex()
+
+    expect(createShouldShow('')('behavior.textEditorApp')).toBe(false)
+    expect(createShouldShow('Sublime Text')('behavior.textEditorApp')).toBe(false)
+    expect(createShouldShow('')('listing.showHiddenFiles')).toBe(true)
+  })
+
+  it('shows it where the OS offers it', () => {
+    expect(createShouldShow('')('behavior.textEditorApp')).toBe(true)
+  })
+
+  it('leaves ids outside the registry to the query alone', () => {
+    withCapabilities()
+    expect(createShouldShow('')('row:indexing.indexSize')).toBe(true)
   })
 })
 

@@ -54,13 +54,45 @@ describe('validateConcepts', () => {
     )
     const text = validateConcepts(
       {
-        a: { en: 'a', match: ['a'], notMatch: ['Upper'], sense: 's' },
+        a: { en: 'a', match: ['a'], notMatch: ['=Upper', 'Windows'], sense: 's' },
         b: { en: 'b', match: ['b'], notMatch: 'x', sense: 's' },
       },
       'c.json',
     ).join('\n')
-    expect(text).toMatch(/a: notMatch form "Upper" must be lowercase/)
+    // A capitalized form is legal in notMatch (it matches case-sensitively); a whole-value one never compares case.
+    expect(text).toMatch(/a: notMatch form "=Upper" must be lowercase/)
+    expect(text).not.toMatch(/"Windows"/)
     expect(text).toMatch(/b: "notMatch" must be a list of strings/)
+  })
+  it('accepts a key-scoped notMatch entry naming a real English key, with a reason', () => {
+    const scoped = {
+      a: { en: 'a', match: ['a'], notMatch: ['a b', { key: 'q.zipKind', why: 'the zip noun' }], sense: 's' },
+    }
+    expect(validateConcepts(scoped, 'c.json', { enKeys: new Set(['q.zipKind']) })).toEqual([])
+    const text = validateConcepts(
+      {
+        a: {
+          en: 'a',
+          match: ['a'],
+          notMatch: [{ key: 'q.gone', why: 'w' }, { key: 'q.zipKind' }, { form: 'x' }],
+          sense: 's',
+        },
+      },
+      'c.json',
+      { enKeys: new Set(['q.zipKind']) },
+    ).join('\n')
+    expect(text).toMatch(/a: notMatch names "q\.gone", which isn't an English key/)
+    expect(text).toMatch(/a: notMatch key "q\.zipKind" needs a reason/)
+    expect(text).toMatch(/a: "notMatch" entries must be strings or \{ key, why \} objects/)
+  })
+  it('keeps the key a key-scoped notMatch names out of drift, and only that key', () => {
+    const en = { 'q.chat': 'Archive', 'q.zip': 'Archive' }
+    const nl = { 'q.chat': 'Zip', 'q.zip': 'Zip' }
+    const terms = { 'archive-chat': { chosen: 'archiveren', confidence: 'high' as const, sources: 's' } }
+    const scoped: Concepts = {
+      'archive-chat': { en: 'archive', match: ['archive'], notMatch: [{ key: 'q.zip', why: 'zip' }], sense: 's' },
+    }
+    expect(findDrift({ tag: 'nl', terms, concepts: scoped, en, locale: nl }).map((f) => f.key)).toEqual(['q.chat'])
   })
   it('keeps a notMatch key out of drift in every locale', () => {
     const en = { 'q.a': 'Undo the operation', 'q.m': 'A math operation' }
@@ -111,6 +143,32 @@ describe('validateTerms', () => {
       },
     }
     expect(validateTerms({ ...base, terms })).toEqual([])
+  })
+  it('accepts per-OS forms and holds each to the ruling’s own field rules', () => {
+    const ok = {
+      operation: {
+        chosen: 'bewerking',
+        confidence: 'high',
+        sources: 's',
+        windows: { chosen: 'taak', accept: ['taken'], avoid: [{ form: 'klus', why: 'too casual' }] },
+        other: { chosen: 'bewerking', proseAccept: ['klus'], note: 'GNOME says bewerking' },
+      },
+    }
+    expect(validateTerms({ ...base, terms: ok })).toEqual([])
+    const bad = {
+      operation: {
+        chosen: 'bewerking',
+        confidence: 'high',
+        sources: 's',
+        windows: { accept: 'taken', confidence: 'high' },
+        other: 'bewerking',
+      },
+    }
+    const text = validateTerms({ ...base, terms: bad }).join('\n')
+    expect(text).toMatch(/operation: windows: missing "chosen"/)
+    expect(text).toMatch(/operation: windows: "accept" must be a list of strings/)
+    expect(text).toMatch(/operation: windows: unknown field "confidence"/)
+    expect(text).toMatch(/operation: other: must be an object/)
   })
   it('flags an unknown concept, missing required fields, a bad confidence, a dead exception key, and a missing decision', () => {
     const terms = {
@@ -222,6 +280,33 @@ describe('findDrift', () => {
   it('skips a key in exceptions and a key the locale lacks', () => {
     const withException = { operation: { ...terms.operation, exceptions: { 'q.a': 'deliberate' } } }
     expect(findDrift({ tag: 'nl', terms: withException, concepts, en, locale: { 'q.c': 'Hoi' } })).toEqual([])
+  })
+})
+
+describe('findDrift: platform blocks', () => {
+  const blockConcepts: Concepts = { delete: { en: 'delete', match: ['delete', 'trash'], sense: 'remove a file' } }
+  const en = {
+    'q.del': '{platform, select, macos {Move to Trash} windows {Delete the file} other {Delete the file for good}}',
+  }
+  const ruling = { chosen: 'Mover para o Lixo', confidence: 'high' as const, sources: 's' }
+
+  it('judges each translated branch against its own OS’s form, falling back to the base ruling', () => {
+    const terms = { delete: { ...ruling, windows: { chosen: 'Excluir' } } }
+    const pt = {
+      'q.del': '{platform, select, macos {Mover para o Lixo} windows {Excluir o arquivo} other {Apagar de vez}}',
+    }
+    // `windows` passes on its Windows form; `other` has no form of its own, so it meets the base ruling and drifts.
+    expect(findDrift({ tag: 'pt', terms, concepts: blockConcepts, en, locale: pt })).toEqual([
+      { key: 'q.del', concept: 'delete', value: 'Apagar de vez', branch: 'other' },
+    ])
+  })
+
+  it('skips a branch still carrying its English, pending translation', () => {
+    const pt = {
+      'q.del':
+        '{platform, select, macos {Mover para o Lixo} windows {Delete the file} other {Delete the file for good}}',
+    }
+    expect(findDrift({ tag: 'pt', terms: { delete: ruling }, concepts: blockConcepts, en, locale: pt })).toEqual([])
   })
 })
 

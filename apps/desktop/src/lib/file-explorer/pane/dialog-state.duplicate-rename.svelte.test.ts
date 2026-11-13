@@ -64,7 +64,6 @@ function makeState() {
     getLeftPaneRef: () => pane,
     getRightPaneRef: () => pane,
     getFocusedPaneRef: () => pane,
-    getFocusedPaneSide: () => 'left',
     getShowHiddenFiles: () => false,
     // No pane navigation in these suites; the trash toast is the only consumer.
     getExplorer: () => undefined,
@@ -78,6 +77,7 @@ function makeState() {
 /** What ⌘V of one file into the folder it already lives in dispatches. */
 function pasteDuplicateProps(overrides: Partial<TransferProgressPropsData> = {}): TransferProgressPropsData {
   return {
+    initiator: 'user',
     operationType: 'copy',
     sourcePaths: [`${FOLDER}/photo.jpg`],
     sourceFolderPath: FOLDER,

@@ -29,7 +29,7 @@ pub enum WebdavConnectError {
     CertificateNeedsApproval(CertificatePrompt),
     /// The certificate was refused for a reason no pin answers: revoked,
     /// malformed, or badly signed. ❌ Not approvable.
-    CertificateUntrusted,
+    CertificateRejected,
     /// The server refused the stored secret. Retrying with the same one can
     /// only fail again, and on some servers it locks the account.
     AuthenticationRejected,
@@ -65,11 +65,6 @@ pub(crate) enum Attempted {
     /// `Overwrite: F`. Owes `AlreadyExists`.
     TakingAName,
 }
-
-/// `EBUSY`, which is 16 on every platform Cmdr builds for (unlike `ENOTEMPTY`,
-/// which `mutation.rs` has to split). The number is what the app renders
-/// "something else is using this" from.
-pub(crate) const EBUSY: i32 = 16;
 
 /// Turns a non-success status into the `Volume` vocabulary, for an operation on
 /// `path`.
@@ -114,10 +109,16 @@ pub(crate) fn map_status(status: StatusCode, path: &str, attempted: Attempted) -
                 raw_os_error: None,
             },
         },
-        StatusCode::LOCKED => VolumeError::IoError {
-            message: format!("HTTP {status}").into(),
-            raw_os_error: Some(EBUSY),
-        },
+        // Another client holds a WebDAV lock on it (RFC 4918 § 11.3), the way an office
+        // app editing a document over WebDAV does: the fact an SMB sharing violation
+        // states, so the same "close it there and try again".
+        StatusCode::LOCKED => {
+            debug!(
+                "WebDAV path={path:?}: backend=webdav, error_kind=file_in_use, code={status}",
+                path = LogPrivate::path(path)
+            );
+            VolumeError::FileInUse(path.to_string())
+        }
         StatusCode::INSUFFICIENT_STORAGE => VolumeError::StorageFull {
             message: format!("HTTP {status}").into(),
         },
@@ -157,7 +158,7 @@ pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &str, path: &
 ///
 /// A TLS refusal is read off the `rustls::Error` under it (`tls_trust.rs`), by
 /// type: a certificate the OS refused on trust is one a person may pin, one
-/// refused for any other reason is `CertificateUntrusted`, and a handshake that
+/// refused for any other reason is `CertificateRejected`, and a handshake that
 /// broke anywhere else is the server being unreachable over TLS, ❗ so no prompt
 /// ever offers to trust it. ❌ Never by the message.
 pub(crate) fn classify_connect_error(err: &reqwest::Error, host: &str, port: u16) -> WebdavConnectError {
@@ -177,7 +178,7 @@ pub(crate) fn classify_connect_error(err: &reqwest::Error, host: &str, port: u16
                 },
             });
         }
-        TlsRefusal::Certificate => return WebdavConnectError::CertificateUntrusted,
+        TlsRefusal::Certificate => return WebdavConnectError::CertificateRejected,
         TlsRefusal::Handshake => return WebdavConnectError::Unreachable(err.to_string()),
         TlsRefusal::None => {}
     }

@@ -97,7 +97,7 @@ pub(crate) async fn reconcile_volume_via_trait(
     // resolve the freshly-written child by `(parent_id, name)` rather than by absolute
     // path, because the index root is the VOLUME root (mapped to ROOT_ID), not `/`. An
     // absolute-path walk from ROOT_ID would fail for any non-`/` root (e.g.
-    // `/Volumes/naspi`), which is exactly the SMB/MTP case — that bug left a post-Forget
+    // `/Volumes/testshare`), which is exactly the SMB/MTP case — that bug left a post-Forget
     // enable resolving zero new dirs, so the reconcile stopped at the root and falsely
     // completed. See `indexing/DETAILS.md` § "Non-destructive rescan".
     let mut new_dirs: Vec<(PathBuf, i64, String)> = Vec::new();
@@ -128,11 +128,16 @@ pub(crate) async fn reconcile_volume_via_trait(
         // processing (diff, writes) stays serial on this task and the DB read conn.
         while inflight.len() < pacer.listing_budget() {
             let Some((dir, id)) = queue.pop_front() else { break };
+            // The rows BEFORE the listing, ❌ never after: the share's live watch
+            // writes while this waits on the wire, and diffing an older listing
+            // against newer rows reaps a file that's there (`reconcile_subtree`).
+            let db_children =
+                IndexStore::list_children_on(id, &conn).map_err(|e| VolumeScanError::Context(e.to_string()))?;
             let vol = Arc::clone(&volume);
             let cancel = cancel.clone();
             inflight.push(async move {
                 let r = list_one_directory(vol, dir.clone(), cancel).await;
-                ((dir, id), r)
+                ((dir, id, db_children), r)
             });
         }
 
@@ -168,7 +173,7 @@ pub(crate) async fn reconcile_volume_via_trait(
             continue;
         }
 
-        let ((dir_path, dir_id), result) = match inflight.next().await {
+        let ((dir_path, dir_id, db_children), result) = match inflight.next().await {
             Some(v) => v,
             None => break,
         };
@@ -284,9 +289,6 @@ pub(crate) async fn reconcile_volume_via_trait(
                 },
             });
         }
-
-        let db_children =
-            IndexStore::list_children_on(dir_id, &conn).map_err(|e| VolumeScanError::Context(e.to_string()))?;
 
         // A trait-scanned volume keeps today's behavior: SMB and MTP deletes come
         // from their own protocols, and this walk's listing is whole or it errored.

@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "Přidali jsme do úvodního průvodce nové možnosti. Otevři Cmdr > Úvodní průvodce… a projdi si je.",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "Přidali jsme do úvodního průvodce nové možnosti. Otevři paletu příkazů, spusť Úvodní průvodce… a projdi si je.",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {Přidali jsme do úvodního průvodce nové možnosti. Otevřete Cmdr > Úvodní průvodce… a projděte si je.} other {Přidali jsme do úvodního průvodce nové možnosti. Otevřete paletu příkazů, spusťte Úvodní průvodce… a projděte si je.}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "Ponechat Cmdr v Docku?",
   "@main.dockPinNudge.title": {
@@ -82,6 +78,54 @@
   "main.revealNudge.notTurnedOn": "Cmdr tentokrát „Zobrazit ve Finderu“ nepřevzal. Přepínač najdeš v Nastavení, kdykoli to budeš chtít zkusit znovu.",
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
+  },
+  "main.finderExtensionNudge.title": "Přidat „Otevřít v Cmdru“ do místní nabídky Finderu?",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "Cmdr budete mít na jedno kliknutí od každého souboru a složky na startovacím disku. Přidá se malý proces, který běží vedle Finderu.",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "V Nastavení to můžete kdykoli přepnout zpátky.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "Ne, díky",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "Ano, přidat",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "„Otevřít v Cmdru“ je teď v místní nabídce Finderu.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "Cmdru se tentokrát položku nepodařilo přidat. Přepínač najdete v Nastavení, kdykoli to budete chtít zkusit znovu.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "Položku „{name}“ se nepodařilo zobrazit: disk nebo server, na kterém leží, neodpovídá.",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "Nepodařilo se otevřít složku {folder} a zobrazit v ní soubor „{name}“.",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Složku „{name}“ se nepodařilo otevřít.",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "Složka {folder} je otevřená, ale soubor „{name}“ v ní teď není. Možná byl přesunut, nebo je to skrytý soubor.",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "Otevřeno: {opened, plural, one {# složka} few {# složky} many {# složky} other {# složek}}. Nevešlo se: {dropped}, protože jeden panel pojme nejvýš {limit} záložek.",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
   },
   "main.revealActivation.title": "Příkaz „Zobrazit ve Finderu“ se otevřel tady",
   "@main.revealActivation.title": {

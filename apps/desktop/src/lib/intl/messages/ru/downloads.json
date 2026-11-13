@@ -11,21 +11,21 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "В приложении: нажмите <chip>{key}</chip>, чтобы перейти сюда",
+  "downloads.toast.inAppHint": "В приложении: нажмите <chip></chip>, чтобы перейти сюда",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "5b70d9c"
+    "sourceHash": "c579b1f"
   },
   "downloads.toast.globalHint": "В <em>любом</em> приложении (глобальное сочетание клавиш): нажмите <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "Для перехода: <inApp>{inAppKey}</inApp> в приложении, <global>{globalKey}</global> из любого приложения.",
+  "downloads.toast.summaryBoth": "Для перехода: <inApp></inApp> в приложении, <global>{globalKey}</global> из любого приложения.",
   "@downloads.toast.summaryBoth": {
-    "sourceHash": "59c4131"
+    "sourceHash": "a53ec51"
   },
-  "downloads.toast.summaryInApp": "Для перехода в приложении: <inApp>{inAppKey}</inApp>.",
+  "downloads.toast.summaryInApp": "Для перехода в приложении: <inApp></inApp>.",
   "@downloads.toast.summaryInApp": {
-    "sourceHash": "2c0fd22"
+    "sourceHash": "f73c3e3"
   },
   "downloads.toast.summaryGlobal": "Для перехода из любого приложения: <global>{globalKey}</global>.",
   "@downloads.toast.summaryGlobal": {
@@ -71,9 +71,9 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "Чтобы следить за папкой «Загрузки», Cmdr нужен полный доступ к диску.",
+  "downloads.fda.message": "{platform, select, macos {Чтобы следить за папкой «Загрузки», Cmdr нужен полный доступ к диску.} other {Cmdr не может следить за папкой «Загрузки». Проверьте, что папка существует и вы можете ее открыть.}}",
   "@downloads.fda.message": {
-    "sourceHash": "82c82c6"
+    "sourceHash": "dd37803"
   },
   "downloads.fda.dismiss": "Закрыть",
   "@downloads.fda.dismiss": {
@@ -131,9 +131,9 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "Добавьте модификатор (⌘, ⌃, ⌥ или ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Добавьте модификатор (⌘, ⌃, ⌥ или ⇧)} windows {Добавьте модификатор (Ctrl, Alt, Shift или Win)} other {Добавьте модификатор (Ctrl, Alt, Shift или Super)}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "28a5ba2"
+    "sourceHash": "a56bd6c"
   },
   "downloads.toggleDescription.bound": "Нажмите {binding} в любом приложении, чтобы перейти к последней загрузке.",
   "@downloads.toggleDescription.bound": {

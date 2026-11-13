@@ -85,7 +85,7 @@ The shape:
 {
   "transfer.trash": "Moved {countText} {count, plural, one {file} other {files}} to trash",
   "@transfer.trash": {
-    "description": "Toast confirming items were moved to the macOS Trash. Shown briefly after a delete-to-trash (F8).",
+    "description": "Toast confirming items were moved to the trash. Shown briefly after a delete-to-trash (F8).",
     "placeholders": {
       "countText": "how many files, already formatted for display (e.g. 1,234)",
       "count": "the same number of files (drives the singular/plural form of the noun)",
@@ -115,6 +115,14 @@ The shape:
     description MUST say whether to keep it as-is or translate what it means. Translators do what the note says: on
     2026-10-22 all 11 kept the quoted `insecure` the note named, and all 11 translated "as nobody", which no note
     covered, by meaning. Better still, keep jargon out of the English when the meaning reads as well.
+  - **Which OS's words a key wants.** A key shown off macOS never sends the translator to the macOS term alone. A plain
+    value names the concept OS-neutrally ("your language's standard word for a folder, the one the OS's own file
+    managers use"). A per-OS value (`{platform, select, …}`) says what each branch names that differs ("the macOS branch
+    names the Keychain, the Windows branch Credential Manager, the Linux branch the keyring"), and its Windows register
+    where Trash or Quit is in play (`docs/style-guide.md` § "Platform vocabulary"). Which branch each OS reads, and
+    where each OS's words live in the reference pile, is the brief's job (`docs/i18n/translator-instructions.md`, Per-OS
+    values), not each description's. A key only macOS shows (a gated surface) may keep Finder steering. A per-OS key
+    with a `screenshot` ends with "The screenshot shows the macOS wording.", since the capture runs on a Mac.
 - `placeholders`: an ARB-style map giving each placeholder a PLAIN-LANGUAGE meaning plus an example value, in the
   translator's terms ("number of files", "the folder name"), never the ICU mechanics ("raw integer for plural
   selection"). Include it whenever a message has placeholders; omit it for static strings. This is what lets a
@@ -139,14 +147,14 @@ The shape:
   generator and any locale skeleton write it; the `desktop-i18n-stale` check compares the stored hash against the
   current source value's hash and flags a translation whose source has since changed as STALE. Deterministic and
   git-independent (survives rebases/reformats); not present in `en` (the source has no source). **Only a human-judged
-  act refreshes it.** A translator stamps it when they re-translate; `sync-locale-keys.ts` carries a kept key's whole
-  `@key` block across untouched, so routine key propagation can't clear a warning nobody answered. The one exception is
-  explicit: `sync-locale-keys.ts --restamp <key>`, for an `en` edit that left every translation accurate. See
-  `docs/guides/i18n-translation.md` § New feature. **Release-strict gate:** the stale check is warn-only in normal
-  `pnpm check` (a maintenance signal, not a daily-dev build breaker), but at release time it escalates a stale finding
-  to a build-failing ERROR. The release flow (`scripts/release.sh`) sets `CMDR_I18N_STALE_STRICT=1` before its
-  `pnpm check i18n-stale`, so a release can NOT ship a stale translation: the fix lands first. The gate fires locally in
-  `scripts/release.sh`, not a GitHub workflow; see `docs/guides/releasing.md`.
+  act refreshes it.** A translator's `pnpm i18n:apply` stamps it as it writes the re-translation; `sync-locale-keys.ts`
+  carries a kept key's whole `@key` block across untouched, so routine key propagation can't clear a warning nobody
+  answered. The one exception is explicit: `sync-locale-keys.ts --restamp <key>`, for an `en` edit that left every
+  translation accurate. See `docs/guides/i18n-translation.md` § New feature. **Release-strict gate:** the stale check is
+  warn-only in normal `pnpm check` (a maintenance signal, not a daily-dev build breaker), but at release time it
+  escalates a stale finding to a build-failing ERROR. The release flow (`scripts/release.sh`) sets
+  `CMDR_I18N_STALE_STRICT=1` before its `pnpm check i18n-stale`, so a release can NOT ship a stale translation: the fix
+  lands first. The gate fires locally in `scripts/release.sh`, not a GitHub workflow; see `docs/guides/releasing.md`.
 - `reviewed` (non-`en` locales only): an OPTIONAL boolean human sign-off (principle 6: a human reviewed this translated
   copy). Reset to absent/`false` by a human when the stale check reports that `sourceHash` changed, because a
   re-translation needs a fresh review. NOT a gate: no check requires `reviewed: true` to pass. The stale check only

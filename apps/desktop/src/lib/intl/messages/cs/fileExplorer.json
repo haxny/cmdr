@@ -55,6 +55,10 @@
   "@fileExplorer.pane.locationEmpty": {
     "sourceHash": "4c4231e"
   },
+  "fileExplorer.pane.locationHiddenItems": "{location}. {emptyState}",
+  "@fileExplorer.pane.locationHiddenItems": {
+    "sourceHash": "c357dc8"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Nic není vybráno} one {Vybrána {countText} položka} few {Vybrány {countText} položky} many {Vybráno {countText} položky} other {Vybráno {countText} položek}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -144,6 +148,10 @@
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
     "sourceHash": "74f758e"
   },
+  "fileExplorer.pane.directConnectionBlockedAfterUpdateToast": "Cmdr se aktualizoval a macOS mu potom někdy dál blokuje přímé připojení k serveru „{server}“. Opravíte to tak, že Cmdr v části {localNetwork} vypnete a znovu zapnete. Do té doby tato sdílená složka používá pomalejší systémové připojení.",
+  "@fileExplorer.pane.directConnectionBlockedAfterUpdateToast": {
+    "sourceHash": "c0dba06"
+  },
   "fileExplorer.pane.openLocalNetworkSettings": "Otevřít nastavení {localNetwork}",
   "@fileExplorer.pane.openLocalNetworkSettings": {
     "sourceHash": "c3931df"
@@ -212,9 +220,17 @@
   "@fileExplorer.pane.ejectFailedToast": {
     "sourceHash": "f4072a7"
   },
+  "fileExplorer.pane.detachShareFailedToast": "{platform, select, macos {Svazek „{volumeName}“ se nepodařilo vysunout: {message}} windows {Sdílenou složku „{volumeName}“ se nepodařilo odpojit: {message}} other {Sdílenou složku „{volumeName}“ se nepodařilo odpojit: {message}}}",
+  "@fileExplorer.pane.detachShareFailedToast": {
+    "sourceHash": "2e00aff"
+  },
   "fileExplorer.errorPane.tryAgain": "Zkusit znovu",
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
+  },
+  "fileExplorer.errorPane.openSmbEncryptionSetting": "Otevřít nastavení SMB",
+  "@fileExplorer.errorPane.openSmbEncryptionSetting": {
+    "sourceHash": "f428144"
   },
   "fileExplorer.errorPane.openSystemSettings": "Otevřít {systemSettings}",
   "@fileExplorer.errorPane.openSystemSettings": {
@@ -303,6 +319,18 @@
   "fileExplorer.openingToast.withApp": "Soubor {fileName} se otevírá v aplikaci {appName}…",
   "@fileExplorer.openingToast.withApp": {
     "sourceHash": "68aaf91"
+  },
+  "fileExplorer.open.notOnThisMac": "{platform, select, macos {Cmdr zatím nedokáže tento soubor otevřít v jiné aplikaci, protože to není běžný soubor na vašem Macu. Zobrazíte ho klávesou {viewKey}.} windows {Cmdr zatím nedokáže tento soubor otevřít v jiné aplikaci, protože to není běžný soubor na vašem počítači. Zobrazíte ho klávesou {viewKey}.} other {Cmdr zatím nedokáže tento soubor otevřít v jiné aplikaci, protože to není běžný soubor na vašem počítači. Zobrazíte ho klávesou {viewKey}.}}",
+  "@fileExplorer.open.notOnThisMac": {
+    "sourceHash": "f927dac"
+  },
+  "fileExplorer.open.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr zatím nedokáže tento soubor otevřít v jiné aplikaci, protože to není běžný soubor na vašem Macu. Zobrazíte ho příkazem „Zobrazit“.} windows {Cmdr zatím nedokáže tento soubor otevřít v jiné aplikaci, protože to není běžný soubor na vašem počítači. Zobrazíte ho příkazem „Zobrazit“.} other {Cmdr zatím nedokáže tento soubor otevřít v jiné aplikaci, protože to není běžný soubor na vašem počítači. Zobrazíte ho příkazem „Zobrazit“.}}",
+  "@fileExplorer.open.notOnThisMacWithoutKey": {
+    "sourceHash": "b281a7e"
+  },
+  "fileExplorer.open.didNotOpen": "{platform, select, macos {Soubor {fileName} se neotevřel. macOS soubor nenašel nebo ho žádná aplikace neotevře.} windows {Soubor {fileName} se neotevřel. Systém Windows soubor nenašel nebo není nastavená žádná aplikace, která by ho otevřela.} other {Soubor {fileName} se neotevřel. Soubor možná už neexistuje nebo ho žádná aplikace neotevře.}}",
+  "@fileExplorer.open.didNotOpen": {
+    "sourceHash": "5df1868"
   },
   "fileExplorer.openingToast.noApp": "Otevírá se {fileName}…",
   "@fileExplorer.openingToast.noApp": {
@@ -688,29 +716,57 @@
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
   },
+  "fileExplorer.clipboard.copyFromDeviceWithoutKey": "Schránka nedokáže přenést soubory z tohoto zařízení. Zkopírujete je příkazem „Kopírovat“.",
+  "@fileExplorer.clipboard.copyFromDeviceWithoutKey": {
+    "sourceHash": "ec9f6a4"
+  },
   "fileExplorer.clipboard.moveFromDevice": "Schránka nedokáže přenést soubory z tohoto zařízení. Přesuneš je klávesou {moveKey}.",
   "@fileExplorer.clipboard.moveFromDevice": {
     "sourceHash": "e7da049"
+  },
+  "fileExplorer.clipboard.moveFromDeviceWithoutKey": "Schránka nedokáže přenést soubory z tohoto zařízení. Přesunete je příkazem „Přesunout“.",
+  "@fileExplorer.clipboard.moveFromDeviceWithoutKey": {
+    "sourceHash": "3e1a8d6"
   },
   "fileExplorer.clipboard.copyFromServer": "Schránka nedokáže přenést soubory z tohoto serveru. Zkopíruješ je klávesou {copyKey}.",
   "@fileExplorer.clipboard.copyFromServer": {
     "sourceHash": "12cb39f"
   },
+  "fileExplorer.clipboard.copyFromServerWithoutKey": "Schránka nedokáže přenést soubory z tohoto serveru. Zkopírujete je příkazem „Kopírovat“.",
+  "@fileExplorer.clipboard.copyFromServerWithoutKey": {
+    "sourceHash": "a0b8b71"
+  },
   "fileExplorer.clipboard.moveFromServer": "Schránka nedokáže přenést soubory z tohoto serveru. Přesuneš je klávesou {moveKey}.",
   "@fileExplorer.clipboard.moveFromServer": {
     "sourceHash": "4ae83d7"
+  },
+  "fileExplorer.clipboard.moveFromServerWithoutKey": "Schránka nedokáže přenést soubory z tohoto serveru. Přesunete je příkazem „Přesunout“.",
+  "@fileExplorer.clipboard.moveFromServerWithoutKey": {
+    "sourceHash": "958bc4b"
   },
   "fileExplorer.clipboard.copyFromUnknown": "Tyto soubory nejde dát do schránky. Zkopíruješ je klávesou {copyKey}.",
   "@fileExplorer.clipboard.copyFromUnknown": {
     "sourceHash": "7aaabdb"
   },
+  "fileExplorer.clipboard.copyFromUnknownWithoutKey": "Tyto soubory nejde dát do schránky. Zkopírujete je příkazem „Kopírovat“.",
+  "@fileExplorer.clipboard.copyFromUnknownWithoutKey": {
+    "sourceHash": "eef58a6"
+  },
   "fileExplorer.clipboard.moveFromUnknown": "Tyto soubory nejde dát do schránky. Přesuneš je klávesou {moveKey}.",
   "@fileExplorer.clipboard.moveFromUnknown": {
     "sourceHash": "7fed360"
   },
-  "fileExplorer.edit.notOnThisMac": "Cmdr zatím nedokáže tento soubor otevřít v editoru, protože to není běžný soubor na tvém Macu. Zobrazíš ho klávesou F3.",
-  "@fileExplorer.edit.notOnThisMac": {
-    "sourceHash": "710100c"
+  "fileExplorer.clipboard.moveFromUnknownWithoutKey": "Tyto soubory nejde dát do schránky. Přesunete je příkazem „Přesunout“.",
+  "@fileExplorer.clipboard.moveFromUnknownWithoutKey": {
+    "sourceHash": "9148b09"
+  },
+  "fileExplorer.edit.notOnThisMacWithKey": "{platform, select, macos {Cmdr zatím nedokáže tento soubor otevřít v editoru, protože to není běžný soubor na vašem Macu. Zobrazíte ho klávesou {viewKey}.} windows {Cmdr zatím nedokáže tento soubor otevřít v editoru, protože to není běžný soubor na vašem počítači. Zobrazíte ho klávesou {viewKey}.} other {Cmdr zatím nedokáže tento soubor otevřít v editoru, protože to není běžný soubor na vašem počítači. Zobrazíte ho klávesou {viewKey}.}}",
+  "@fileExplorer.edit.notOnThisMacWithKey": {
+    "sourceHash": "6bc5d46"
+  },
+  "fileExplorer.edit.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr zatím nedokáže tento soubor otevřít v editoru, protože to není běžný soubor na vašem Macu. Zobrazíte ho příkazem „Zobrazit“.} windows {Cmdr zatím nedokáže tento soubor otevřít v editoru, protože to není běžný soubor na vašem počítači. Zobrazíte ho příkazem „Zobrazit“.} other {Cmdr zatím nedokáže tento soubor otevřít v editoru, protože to není běžný soubor na vašem počítači. Zobrazíte ho příkazem „Zobrazit“.}}",
+  "@fileExplorer.edit.notOnThisMacWithoutKey": {
+    "sourceHash": "4572115"
   },
   "fileExplorer.edit.hint": "Otevřeno v aplikaci {app}. Chceš příště jiný editor? Vyber ho v Nastavení.",
   "@fileExplorer.edit.hint": {
@@ -748,13 +804,25 @@
   "@fileExplorer.clipboard.copyToDevice": {
     "sourceHash": "f56d0c4"
   },
+  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Soubory na toto zařízení zkopírujete příkazem „Kopírovat“.",
+  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
+    "sourceHash": "06a1d58"
+  },
   "fileExplorer.clipboard.copyToServer": "Soubory na tento server zkopíruješ klávesou {copyKey}.",
   "@fileExplorer.clipboard.copyToServer": {
     "sourceHash": "f6002a0"
   },
-  "fileExplorer.clipboard.empty": "Ve schránce nejsou žádné soubory. Nejdřív soubory zkopíruj pomocí ⌘C.",
-  "@fileExplorer.clipboard.empty": {
-    "sourceHash": "0cbe304"
+  "fileExplorer.clipboard.copyToServerWithoutKey": "Soubory na tento server zkopírujete příkazem „Kopírovat“.",
+  "@fileExplorer.clipboard.copyToServerWithoutKey": {
+    "sourceHash": "1229e3a"
+  },
+  "fileExplorer.clipboard.noFilesWithKey": "Ve schránce nejsou žádné soubory. Nejdřív soubory zkopírujte pomocí {combo}.",
+  "@fileExplorer.clipboard.noFilesWithKey": {
+    "sourceHash": "1eb6ea9"
+  },
+  "fileExplorer.clipboard.noFiles": "Ve schránce nejsou žádné soubory. Nejdřív nějaké zkopírujte.",
+  "@fileExplorer.clipboard.noFiles": {
+    "sourceHash": "295341a"
   },
   "fileExplorer.clipboard.stillPasting": "Vytváření souboru ze schránky pořád probíhá. Svazek odpovídá pomalu.",
   "@fileExplorer.clipboard.stillPasting": {
@@ -856,9 +924,13 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
-  "fileExplorer.restic.useTransferToCopyOut": "Soubory ze zálohy zkopíruješ klávesou F5.",
-  "@fileExplorer.restic.useTransferToCopyOut": {
-    "sourceHash": "b3674bd"
+  "fileExplorer.restic.copyOutWithKey": "Soubory ze zálohy zkopírujete klávesou {copyKey}.",
+  "@fileExplorer.restic.copyOutWithKey": {
+    "sourceHash": "d49d631"
+  },
+  "fileExplorer.restic.copyOutWithoutKey": "Soubory ze zálohy zkopírujete příkazem „Kopírovat“.",
+  "@fileExplorer.restic.copyOutWithoutKey": {
+    "sourceHash": "7cfa21e"
   },
   "fileExplorer.restic.snapshot.host": "Zálohováno z počítače {host}",
   "@fileExplorer.restic.snapshot.host": {
@@ -888,9 +960,17 @@
   "@fileExplorer.restic.forgetPassword.noBackup": {
     "sourceHash": "50d7aff"
   },
-  "fileExplorer.archive.useTransferToCopyOut": "Soubory z archivu zkopíruješ klávesou F5, nebo přesuneš klávesou F6.",
-  "@fileExplorer.archive.useTransferToCopyOut": {
-    "sourceHash": "3edbc36"
+  "fileExplorer.archive.copyOutWithKeys": "Soubory z archivu zkopírujete klávesou {copyKey}, nebo přesunete klávesou {moveKey}.",
+  "@fileExplorer.archive.copyOutWithKeys": {
+    "sourceHash": "f68d0ba"
+  },
+  "fileExplorer.archive.copyOutWithCopyKey": "Soubory z archivu zkopírujete klávesou {copyKey}.",
+  "@fileExplorer.archive.copyOutWithCopyKey": {
+    "sourceHash": "adf47d1"
+  },
+  "fileExplorer.archive.copyOutWithoutKey": "Soubory z archivu zkopírujete příkazem „Kopírovat“, nebo přesunete příkazem „Přesunout“.",
+  "@fileExplorer.archive.copyOutWithoutKey": {
+    "sourceHash": "ea37784"
   },
   "fileExplorer.git.portalIntro.title": "Cmdr pro tebe má pár kouzel s gitem!",
   "@fileExplorer.git.portalIntro.title": {
@@ -952,9 +1032,17 @@
   "@fileExplorer.git.status.conflicted": {
     "sourceHash": "916a464"
   },
-  "fileExplorer.git.useTransferToCopyOut": "Soubory ze snímku gitu zkopíruješ klávesou F5, nebo přesuneš klávesou F6.",
-  "@fileExplorer.git.useTransferToCopyOut": {
-    "sourceHash": "a0d65fe"
+  "fileExplorer.git.copyOutWithKeys": "Soubory ze snímku gitu zkopírujete klávesou {copyKey}, nebo přesunete klávesou {moveKey}.",
+  "@fileExplorer.git.copyOutWithKeys": {
+    "sourceHash": "12e26a2"
+  },
+  "fileExplorer.git.copyOutWithCopyKey": "Soubory ze snímku gitu zkopírujete klávesou {copyKey}.",
+  "@fileExplorer.git.copyOutWithCopyKey": {
+    "sourceHash": "8a75857"
+  },
+  "fileExplorer.git.copyOutWithoutKey": "Soubory ze snímku gitu zkopírujete příkazem „Kopírovat“, nebo přesunete příkazem „Přesunout“.",
+  "@fileExplorer.git.copyOutWithoutKey": {
+    "sourceHash": "a8ebbf0"
   },
   "fileExplorer.openWith.copyRefused.tooLarge": "Soubor {fileName} je větší než {limit}, takže ho Cmdr nemůže otevřít v aplikaci {appName} přímo z archivu.",
   "@fileExplorer.openWith.copyRefused.tooLarge": {
@@ -979,6 +1067,14 @@
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Soubor {fileName} se nepodařilo dostat z archivu a otevřít v aplikaci {appName}. Archiv může být poškozený nebo používat formát, který Cmdr neumí přečíst.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
+  },
+  "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem Macu. Zobrazíte ho v Cmdru klávesou {viewKey}.} windows {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem počítači. Zobrazíte ho v Cmdru klávesou {viewKey}.} other {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem počítači. Zobrazíte ho v Cmdru klávesou {viewKey}.}}",
+  "@fileExplorer.openWith.notOnThisMac": {
+    "sourceHash": "94bd635"
+  },
+  "fileExplorer.openWith.notOnThisMacWithoutKey": "{platform, select, macos {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem Macu. Zobrazíte ho v Cmdru příkazem „Zobrazit“.} windows {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem počítači. Zobrazíte ho v Cmdru příkazem „Zobrazit“.} other {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem počítači. Zobrazíte ho v Cmdru příkazem „Zobrazit“.}}",
+  "@fileExplorer.openWith.notOnThisMacWithoutKey": {
+    "sourceHash": "9d98d51"
   },
   "fileExplorer.openWith.copyRefused.unreadable": "Soubor {fileName} se nepodařilo přečíst a otevřít v aplikaci {appName}. Zkontroluj, že je jeho disk pořád připojený, a zkus to znovu.",
   "@fileExplorer.openWith.copyRefused.unreadable": {
@@ -1073,6 +1169,18 @@
   "fileExplorer.list.empty": "Prázdná složka",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.hiddenItems": "{count, plural, one {V této složce je jedna skrytá položka.} few {V této složce jsou {countText} skryté položky.} many {V této složce je {countText} skryté položky.} other {V této složce je {countText} skrytých položek.}}",
+  "@fileExplorer.list.hiddenItems": {
+    "sourceHash": "78a4459"
+  },
+  "fileExplorer.list.hiddenItemsHowToShortcut": "Chcete-li zobrazit skryté položky, stiskněte <key></key> nebo vyberte „{menu} > {item}“.",
+  "@fileExplorer.list.hiddenItemsHowToShortcut": {
+    "sourceHash": "be0e475"
+  },
+  "fileExplorer.list.hiddenItemsHowToMenu": "Chcete-li zobrazit skryté položky, vyberte „{menu} > {item}“.",
+  "@fileExplorer.list.hiddenItemsHowToMenu": {
+    "sourceHash": "34d817b"
   },
   "fileExplorer.list.fileListAriaLabel": "Seznam souborů",
   "@fileExplorer.list.fileListAriaLabel": {
@@ -1186,6 +1294,14 @@
   "fileExplorer.dirSize.staleLine": "Tyto velikosti pocházejí ze staršího prohledávání a můžou být zastaralé.",
   "@fileExplorer.dirSize.staleLine": {
     "sourceHash": "4d6d21c"
+  },
+  "fileExplorer.dirSize.pausedForSpaceThisDrive": "Tato velikost může být zastaralá: indexování je pozastaveno, protože tento disk je téměř plný.",
+  "@fileExplorer.dirSize.pausedForSpaceThisDrive": {
+    "sourceHash": "c655c6f"
+  },
+  "fileExplorer.dirSize.pausedForSpaceOtherDrive": "{platform, select, macos {Tato velikost může být zastaralá: indexování je pozastaveno, protože startovací disk, na kterém Cmdr uchovává svůj index, je téměř plný.} windows {Tato velikost může být zastaralá: indexování je pozastaveno, protože systémová jednotka, na které Cmdr uchovává svůj index, je téměř plná.} other {Tato velikost může být zastaralá: indexování je pozastaveno, protože systémový disk, na kterém Cmdr uchovává svůj index, je téměř plný.}}",
+  "@fileExplorer.dirSize.pausedForSpaceOtherDrive": {
+    "sourceHash": "0063d50"
   },
   "fileExplorer.git.size.branches": "{count, plural, one {{countText} větev} few {{countText} větve} many {{countText} větve} other {{countText} větví}}",
   "@fileExplorer.git.size.branches": {
@@ -1416,10 +1532,6 @@
   "@fileExplorer.imageIndex.drive.done": {
     "sourceHash": "0f4f795"
   },
-  "fileExplorer.selectionInfo.nothingHere": "Nic tu není.",
-  "@fileExplorer.selectionInfo.nothingHere": {
-    "sourceHash": "140a431"
-  },
   "fileExplorer.selectionInfo.dir": "DIR",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9",
@@ -1600,6 +1712,10 @@
   "fileExplorer.quickLookHint.quickView": "V Cmdru otevřeš Rychlý náhled zkratkou <key></key>. (Mimochodem, <key></key> funguje i ve Finderu!)",
   "@fileExplorer.quickLookHint.quickView": {
     "sourceHash": "5ddbea1"
+  },
+  "fileExplorer.quickLookHint.quickViewRebound": "V Cmdru otevřete Rychlý náhled zkratkou <key></key>.",
+  "@fileExplorer.quickLookHint.quickViewRebound": {
+    "sourceHash": "27e87e5"
   },
   "fileExplorer.quickLookHint.enterOpens": "Klávesou <enter></enter> můžeš soubory také otevřít ve výchozí aplikaci.",
   "@fileExplorer.quickLookHint.enterOpens": {
@@ -1866,6 +1982,10 @@
   "@fileExplorer.navigation.forgetConfirmButton": {
     "sourceHash": "a6bd489"
   },
+  "fileExplorer.navigation.forgetPasswordConfirmButton": "Zapomenout",
+  "@fileExplorer.navigation.forgetPasswordConfirmButton": {
+    "sourceHash": "a6bd489"
+  },
   "fileExplorer.navigation.forgetServerConfirm": "Zapomenout server {name}? Cmdr ukončí připojení a přestane server vypisovat. Tvoje soubory na serveru zůstanou.",
   "@fileExplorer.navigation.forgetServerConfirm": {
     "sourceHash": "6a43f67"
@@ -1913,6 +2033,18 @@
   "fileExplorer.navigation.ejectingVolumeAriaLabel": "Vysouvání svazku {name}…",
   "@fileExplorer.navigation.ejectingVolumeAriaLabel": {
     "sourceHash": "e8bca64"
+  },
+  "fileExplorer.navigation.detachShareAriaLabel": "{platform, select, macos {Vysunout svazek {name}} windows {Odpojit sdílenou složku {name}} other {Odpojit sdílenou složku {name}}}",
+  "@fileExplorer.navigation.detachShareAriaLabel": {
+    "sourceHash": "063ed02"
+  },
+  "fileExplorer.navigation.detachingShareAriaLabel": "{platform, select, macos {Vysouvání svazku {name}…} windows {Odpojování sdílené složky {name}…} other {Odpojování sdílené složky {name}…}}",
+  "@fileExplorer.navigation.detachingShareAriaLabel": {
+    "sourceHash": "d902264"
+  },
+  "fileExplorer.navigation.detachShareBusyTooltip": "{platform, select, macos {Cmdr ještě pracuje se soubory na tomto zařízení. Vysunete ho, až bude hotovo.} windows {Cmdr ještě pracuje se soubory na tomto zařízení. Odpojíte ho, až bude hotovo.} other {Cmdr ještě pracuje se soubory na tomto zařízení. Odpojíte ho, až bude hotovo.}}",
+  "@fileExplorer.navigation.detachShareBusyTooltip": {
+    "sourceHash": "4614293"
   },
   "fileExplorer.navigation.usbSpeed": "{label} (max. {mbps} MB/s)",
   "@fileExplorer.navigation.usbSpeed": {
@@ -1989,6 +2121,14 @@
   "fileExplorer.navigation.driveIndex.tooltipFailed": "Indexování se zastavilo kvůli problému s ukládáním indexu tohoto disku. Prohledej disk znovu a index se sestaví znovu.",
   "@fileExplorer.navigation.driveIndex.tooltipFailed": {
     "sourceHash": "7c7e776"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "Indexování je pozastaveno, protože tento disk je téměř plný. Velikosti složek můžou být zastaralé, než bude indexování pokračovat. Pokračuje samo, jakmile bude víc volného místa.",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
+    "sourceHash": "5714115"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": "{platform, select, macos {Indexování je pozastaveno, protože startovací disk, na kterém Cmdr uchovává svůj index, je téměř plný. Velikosti složek na tomto disku můžou být zastaralé, než bude indexování pokračovat. Pokračuje samo, jakmile bude na startovacím disku víc volného místa.} windows {Indexování je pozastaveno, protože systémová jednotka, na které Cmdr uchovává svůj index, je téměř plná. Velikosti složek na této jednotce můžou být zastaralé, než bude indexování pokračovat. Pokračuje samo, jakmile bude na systémové jednotce víc volného místa.} other {Indexování je pozastaveno, protože systémový disk, na kterém Cmdr uchovává svůj index, je téměř plný. Velikosti složek na tomto disku můžou být zastaralé, než bude indexování pokračovat. Pokračuje samo, jakmile bude na systémovém disku víc volného místa.}}",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": {
+    "sourceHash": "0703785"
   },
   "fileExplorer.navigation.driveIndex.tooltipCoalesced": "macOS {count, plural, one {jednou} few {{countText}krát} many {{countText}krát} other {{countText}krát}} za {hours, plural, one {poslední hodinu} few {poslední {hoursText} hodiny} many {posledních {hoursText} hodiny} other {posledních {hoursText} hodin}} ztratil přehled o změnách v souborovém systému, takže velikosti některých složek můžou být mírně nepřesné. Obvykle jde o mezipaměti plné malých souborů a Cmdr to napraví při příští úplné kontrole {remaining, plural, one {za hodinu} few {za {remainingText} hodiny} many {za {remainingText} hodiny} other {za {remainingText} hodin}}.",
   "@fileExplorer.navigation.driveIndex.tooltipCoalesced": {
@@ -2100,6 +2240,62 @@
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
   },
+  "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} z aplikace {appName} ({host})",
+  "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
+    "sourceHash": "94c2e01"
+  },
+  "fileExplorer.dropIn.sourceNameFromApp": "{name} z aplikace {appName}",
+  "@fileExplorer.dropIn.sourceNameFromApp": {
+    "sourceHash": "c08306c"
+  },
+  "fileExplorer.dropIn.sourceNameFromHost": "{name} z webu {host}",
+  "@fileExplorer.dropIn.sourceNameFromHost": {
+    "sourceHash": "c29d126"
+  },
+  "fileExplorer.dropIn.sourceCountFromAppAndHost": "{count, plural, one {{countText} soubor} few {{countText} soubory} many {{countText} souboru} other {{countText} souborů}} z aplikace {appName} ({host})",
+  "@fileExplorer.dropIn.sourceCountFromAppAndHost": {
+    "sourceHash": "013a1fe"
+  },
+  "fileExplorer.dropIn.sourceCountFromApp": "{count, plural, one {{countText} soubor} few {{countText} soubory} many {{countText} souboru} other {{countText} souborů}} z aplikace {appName}",
+  "@fileExplorer.dropIn.sourceCountFromApp": {
+    "sourceHash": "f1434f5"
+  },
+  "fileExplorer.dropIn.sourceCountFromHost": "{count, plural, one {{countText} soubor} few {{countText} soubory} many {{countText} souboru} other {{countText} souborů}} z webu {host}",
+  "@fileExplorer.dropIn.sourceCountFromHost": {
+    "sourceHash": "8e00637"
+  },
+  "fileExplorer.dropIn.sourceCount": "{count, plural, one {{countText} přetažený soubor} few {{countText} přetažené soubory} many {{countText} přetaženého souboru} other {{countText} přetažených souborů}}",
+  "@fileExplorer.dropIn.sourceCount": {
+    "sourceHash": "ed46fe2"
+  },
+  "fileExplorer.dropIn.receiving": "{count, plural, one {Přebírá se přetažený soubor…} few {Přebírají se {countText} přetažené soubory…} many {Přebírá se {countText} přetaženého souboru…} other {Přebírá se {countText} přetažených souborů…}}",
+  "@fileExplorer.dropIn.receiving": {
+    "sourceHash": "599f539"
+  },
+  "fileExplorer.dropIn.receivingFromApp": "{count, plural, one {Přebírá se přetažený soubor z aplikace {appName}…} few {Přebírají se {countText} přetažené soubory z aplikace {appName}…} many {Přebírá se {countText} přetaženého souboru z aplikace {appName}…} other {Přebírá se {countText} přetažených souborů z aplikace {appName}…}}",
+  "@fileExplorer.dropIn.receivingFromApp": {
+    "sourceHash": "c10dca2"
+  },
+  "fileExplorer.dropIn.nothingReceived": "Aplikace, ze které jste přetahovali, soubor nepředala. Zkuste ho přetáhnout znovu, nebo ho tam nejdřív uložte.",
+  "@fileExplorer.dropIn.nothingReceived": {
+    "sourceHash": "6636842"
+  },
+  "fileExplorer.dropIn.nothingReceivedFromApp": "Aplikace {appName} soubor nepředala. Zkuste ho přetáhnout znovu, nebo ho nejdřív uložte z aplikace {appName}.",
+  "@fileExplorer.dropIn.nothingReceivedFromApp": {
+    "sourceHash": "439543b"
+  },
+  "fileExplorer.dropIn.timedOut": "Přetažený soubor nedorazil včas. Zkuste ho přetáhnout znovu.",
+  "@fileExplorer.dropIn.timedOut": {
+    "sourceHash": "7591ca5"
+  },
+  "fileExplorer.dropIn.noFolder": "{platform, select, windows {Cmdr nemohl pro přetažený soubor připravit místo. Zkontrolujte, že je na počítači volné místo, a zkuste to znovu.} other {Cmdr nemohl pro přetažený soubor připravit místo. Zkontrolujte, že je na disku volné místo, a zkuste to znovu.}}",
+  "@fileExplorer.dropIn.noFolder": {
+    "sourceHash": "19630a6"
+  },
+  "fileExplorer.dropIn.someMissing": "{count, plural, one {Jeden přetažený soubor nedorazil, takže se nezkopíruje.} few {{countText} přetažené soubory nedorazily, takže se nezkopírují.} many {{countText} přetaženého souboru nedorazilo, takže se nezkopírují.} other {{countText} přetažených souborů nedorazilo, takže se nezkopírují.}}",
+  "@fileExplorer.dropIn.someMissing": {
+    "sourceHash": "e3fbd8a"
+  },
   "fileExplorer.folderSizes.unreadable": "{count, plural, one {# složku se nepodařilo úplně přečíst, takže její velikost může být neúplná.} few {# složky se nepodařilo úplně přečíst, takže jejich velikosti můžou být neúplné.} many {# složky se nepodařilo úplně přečíst, takže jejich velikosti můžou být neúplné.} other {# složek se nepodařilo úplně přečíst, takže jejich velikosti můžou být neúplné.}}",
   "@fileExplorer.folderSizes.unreadable": {
     "sourceHash": "ad31a56"
@@ -2119,6 +2315,14 @@
   "fileExplorer.quickFilter.clear": "Vymazat filtr",
   "@fileExplorer.quickFilter.clear": {
     "sourceHash": "ba59e2d"
+  },
+  "fileExplorer.quickFilter.typingHint.title": "Co se právě stalo?",
+  "@fileExplorer.quickFilter.typingHint.title": {
+    "sourceHash": "865b71e"
+  },
+  "fileExplorer.quickFilter.typingHint.body": "Stiskli jste <keyName>{key}</keyName> a klávesa místo psaní do filtru provedla svou obvyklou akci. Pokud ji chcete napsat do filtru, stiskněte ji nejpozději {seconds, plural, one {{secondsText} sekundu} few {{secondsText} sekundy} many {{secondsText} sekundy} other {{secondsText} sekund}} po předchozí klávese.",
+  "@fileExplorer.quickFilter.typingHint.body": {
+    "sourceHash": "b91a5e4"
   },
   "fileExplorer.quickFilter.intro.title": "Psaní vyfiltrovalo tento panel",
   "@fileExplorer.quickFilter.intro.title": {
@@ -2164,6 +2368,30 @@
   "@fileExplorer.network.osMountFallback.otherServerNotAllowed": {
     "sourceHash": "9c9c5a5"
   },
+  "fileExplorer.pane.directConnectionNegotiationInvalidToast": "Server „{server}“ nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl, takže tato sdílená složka dál používá systémové připojení. Může to způsobit server, který nefunguje správně, ale také někdo, kdo zasahuje do připojení.",
+  "@fileExplorer.pane.directConnectionNegotiationInvalidToast": {
+    "sourceHash": "9b3a6ae"
+  },
+  "fileExplorer.pane.directConnectionEncryptionUnavailableToast": "Server „{server}“ přijímá jen šifrovaná připojení a nedohodl se s Cmdrem na způsobu, jak připojení zašifrovat, takže tato sdílená složka dál používá systémové připojení.",
+  "@fileExplorer.pane.directConnectionEncryptionUnavailableToast": {
+    "sourceHash": "4df31b6"
+  },
+  "fileExplorer.pane.directConnectionEncryptionRequiredToast": "Server „{server}“ připojení zašifrovat nedokáže a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“, takže se Cmdr nepřipojil přímo.",
+  "@fileExplorer.pane.directConnectionEncryptionRequiredToast": {
+    "sourceHash": "fe17565"
+  },
+  "fileExplorer.network.osMountFallback.encryptionRequired": "{platform, select, macos {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server připojení zašifrovat nedokáže a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“. Připojení dál běží přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší.} windows {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server připojení zašifrovat nedokáže a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“. Připojení dál běží přes vlastní připojení SMB systému Windows, které je mnohem pomalejší.} other {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server připojení zašifrovat nedokáže a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“. Připojení dál běží přes systémové připojení SMB, které je mnohem pomalejší.}}",
+  "@fileExplorer.network.osMountFallback.encryptionRequired": {
+    "sourceHash": "ce39f58"
+  },
+  "fileExplorer.network.osMountFallback.negotiationInvalid": "{platform, select, macos {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl. Může to způsobit server, který nefunguje správně, ale také někdo, kdo zasahuje do připojení. Připojení dál běží přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší.} windows {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl. Může to způsobit server, který nefunguje správně, ale také někdo, kdo zasahuje do připojení. Připojení dál běží přes vlastní připojení SMB systému Windows, které je mnohem pomalejší.} other {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl. Může to způsobit server, který nefunguje správně, ale také někdo, kdo zasahuje do připojení. Připojení dál běží přes systémové připojení SMB, které je mnohem pomalejší.}}",
+  "@fileExplorer.network.osMountFallback.negotiationInvalid": {
+    "sourceHash": "fb0da3f"
+  },
+  "fileExplorer.network.osMountFallback.encryptionUnavailable": "{platform, select, macos {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože tato sdílená složka přijímá jen šifrovaná připojení a server se s Cmdrem nedohodl na způsobu, jak připojení zašifrovat. Připojení dál běží přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší.} windows {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože tato sdílená složka přijímá jen šifrovaná připojení a server se s Cmdrem nedohodl na způsobu, jak připojení zašifrovat. Připojení dál běží přes vlastní připojení SMB systému Windows, které je mnohem pomalejší.} other {Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo, protože tato sdílená složka přijímá jen šifrovaná připojení a server se s Cmdrem nedohodl na způsobu, jak připojení zašifrovat. Připojení dál běží přes systémové připojení SMB, které je mnohem pomalejší.}}",
+  "@fileExplorer.network.osMountFallback.encryptionUnavailable": {
+    "sourceHash": "cd7c5d3"
+  },
   "fileExplorer.smbLinkConsent.title": "Přihlásit se k jinému serveru?",
   "@fileExplorer.smbLinkConsent.title": {
     "sourceHash": "91458ea"
@@ -2187,5 +2415,53 @@
   "fileExplorer.smbLinkConsent.notNow": "Teď ne",
   "@fileExplorer.smbLinkConsent.notNow": {
     "sourceHash": "a0e63d7"
+  },
+  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
+  "@fileExplorer.openRules.appMissing": {
+    "sourceHash": "9406abd"
+  },
+  "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
+  "@fileExplorer.quickFilter.committedHint": {
+    "sourceHash": "bc0a152"
+  },
+  "fileExplorer.commandLine.ariaLabel": "Command line",
+  "@fileExplorer.commandLine.ariaLabel": {
+    "sourceHash": "c925a11"
+  },
+  "fileExplorer.commandLine.placeholder": "cd to a folder, or a command name",
+  "@fileExplorer.commandLine.placeholder": {
+    "sourceHash": "ab113be"
+  },
+  "fileExplorer.commandLine.hint.runs": "Enter runs: {label}",
+  "@fileExplorer.commandLine.hint.runs": {
+    "sourceHash": "f1280b5"
+  },
+  "fileExplorer.commandLine.hint.suggest": "Did you mean {label}? Press Tab.",
+  "@fileExplorer.commandLine.hint.suggest": {
+    "sourceHash": "30db211"
+  },
+  "fileExplorer.commandLine.hint.shell": "Cmdr doesn’t run shell commands. Open a terminal here with {shortcut}.",
+  "@fileExplorer.commandLine.hint.shell": {
+    "sourceHash": "2b6b479"
+  },
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use “Open terminal here” instead.",
+  "@fileExplorer.commandLine.hint.shellNoShortcut": {
+    "sourceHash": "046a847"
+  },
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches.",
+  "@fileExplorer.commandLine.hint.unknown": {
+    "sourceHash": "8e29b34"
+  },
+  "fileExplorer.commandLine.hint.commandRefused": "That command isn’t available right now.",
+  "@fileExplorer.commandLine.hint.commandRefused": {
+    "sourceHash": "c996d15"
+  },
+  "fileExplorer.commandLine.hint.cdFailed": "Cmdr couldn’t go to that folder.",
+  "@fileExplorer.commandLine.hint.cdFailed": {
+    "sourceHash": "fb8b7d8"
+  },
+  "fileExplorer.commandLine.hint.notLocal": "Tab completion works on local folders.",
+  "@fileExplorer.commandLine.hint.notLocal": {
+    "sourceHash": "dbd9929"
   }
 }

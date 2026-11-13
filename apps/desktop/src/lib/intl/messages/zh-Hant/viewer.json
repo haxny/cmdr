@@ -47,9 +47,9 @@
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
   },
-  "viewer.error.linkTargetUnreachable": "這個檔案要透過連結連到另一個伺服器，而 Cmdr 現在連不上那個伺服器。請確認伺服器正在執行，然後再試一次。",
+  "viewer.error.linkTargetUnreachable": "這個檔案的路徑要透過連結連到另一個伺服器，而 Cmdr 現在連不上那個伺服器。請確認伺服器正在執行，然後再試一次。",
   "@viewer.error.linkTargetUnreachable": {
-    "sourceHash": "8dcb736"
+    "sourceHash": "0540c9a"
   },
   "viewer.error.retry": "再試一次",
   "@viewer.error.retry": {
@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "這是這個檔案的原始內容檢視。你可能會想看實際的<kindName>{category, select, image {影像} document {文件} other { {ext} 檔案}}</kindName>。如果要這樣做，請關閉這個視窗，按 <quickLookKey></quickLookKey> 開啟快速查看，或按 <openKey></openKey>（或按兩下檔案）用對應的 App 開啟。",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "這是這個檔案的原始內容檢視。你可能會想改看{category, select, image {實際的<kindName>影像</kindName>} document {實際的<kindName>文件</kindName>} other {實際的 <kindName>{ext} 檔案</kindName>}}。如果要這樣做，請關閉這個視窗，按 <quickLookKey></quickLookKey> 開啟快速查看，或按 <openKey></openKey>（或按兩下檔案）用對應的 App 開啟。",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "這是這個檔案的原始內容檢視。你可能會想改看{category, select, image {實際的<kindName>影像</kindName>} document {實際的<kindName>文件</kindName>} other {實際的 <kindName>{ext} 檔案</kindName>}}。如果要這樣做，請關閉這個視窗，按 <quickLookKey></quickLookKey> 開啟快速查看，或按兩下檔案用對應的 App 開啟。",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "這是這個檔案的原始內容檢視。你可能會想改看{category, select, image {實際的<kindName>影像</kindName>} document {實際的<kindName>文件</kindName>} other {實際的 <kindName>{ext} 檔案</kindName>}}。如果要這樣做，請關閉這個視窗，按 <openKey></openKey>（或按兩下檔案）用對應的 App 開啟。",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "這是這個檔案的原始內容檢視。你可能會想改看{category, select, image {實際的<kindName>影像</kindName>} document {實際的<kindName>文件</kindName>} other {實際的 <kindName>{ext} 檔案</kindName>}}。如果要這樣做，請關閉這個視窗，按兩下檔案用對應的 App 開啟。",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "關閉",
   "@viewer.binaryWarning.dismiss": {
@@ -326,17 +338,17 @@
   "@viewer.statusBar.hint.image": {
     "sourceHash": "bca0205"
   },
-  "viewer.statusBar.hint.wrap": "{key} 換行",
+  "viewer.statusBar.hint.wrap": "<key></key> 換行",
   "@viewer.statusBar.hint.wrap": {
-    "sourceHash": "b30ce00"
+    "sourceHash": "3460cf6"
   },
-  "viewer.statusBar.hint.tail": "{key} 跟隨",
+  "viewer.statusBar.hint.tail": "<key></key> 跟隨",
   "@viewer.statusBar.hint.tail": {
-    "sourceHash": "63d25d1"
+    "sourceHash": "55206fc"
   },
-  "viewer.statusBar.hint.search": "{key} 搜尋",
+  "viewer.statusBar.hint.search": "<key></key> 搜尋",
   "@viewer.statusBar.hint.search": {
-    "sourceHash": "1cf8c07"
+    "sourceHash": "a638ec6"
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
@@ -363,9 +375,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "一次貼上大量內容可能會拖慢其他 App。試試用搜尋（⌘F）縮小範圍。",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "一次貼上大量內容可能會拖慢其他 App。試試用搜尋（<key></key>）縮小範圍。",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "取消",
   "@viewer.copyDialog.cancel": {
@@ -379,9 +391,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "這超過了剪貼板 100 MB 的上限。試試用搜尋（⌘F）找到你要的部分，或把選取內容儲存成檔案。",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "這超過了剪貼板 100 MB 的上限。試試用搜尋（<key></key>）找到你要的部分，或把選取內容儲存成檔案。",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "檔案在磁碟上有變動。要重新載入嗎？",
   "@viewer.reloadToast.grew": {
@@ -399,9 +411,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "這個檔案已經不在了。如果它又出現了，請再試一次。",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "無法再次讀取這個檔案。請確認你還能開啟它，然後再試一次。",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "再試一次",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "磁碟回應得有點慢。要稍後再試一次嗎？",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "無法開啟跟隨模式。要再試一次嗎？",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "無法關閉跟隨模式。要再試一次嗎？",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "無法切換編碼。要再試一次嗎？",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "{size} 已在你的剪貼板上",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "沒有選取任何內容，所以沒有複製任何東西。請先選取一些文字。",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "無法存取剪貼板。要再試一次嗎？",
   "@viewer.copy.clipboardUnreachable": {
@@ -414,10 +458,6 @@
   "viewer.copy.copyFailed": "無法複製選取內容。要再試一次嗎？",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "無法讀取選取內容。要再試一次嗎？",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "儲存選取內容",
   "@viewer.saveAs.title": {
@@ -479,7 +519,7 @@
   "@viewer.selection.toEndOfFileNoLine": {
     "sourceHash": "e7e0442"
   },
-  "viewer.error.linkNeedsConsent": "這個檔案在指向另一個伺服器的連結後面，Cmdr 還沒獲准登入那個伺服器。請在窗格中開啟它所在的資料夾來決定。",
+  "viewer.error.linkNeedsConsent": "這個檔案在指向另一個伺服器的連結後面，你還沒允許 Cmdr 登入那個伺服器。請在窗格中開啟它所在的資料夾來決定。",
   "@viewer.error.linkNeedsConsent": {
     "sourceHash": "b9b3e1f"
   }

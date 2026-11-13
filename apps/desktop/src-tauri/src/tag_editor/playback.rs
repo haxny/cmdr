@@ -16,11 +16,20 @@ use tauri::{AppHandle, Runtime};
 
 use super::session::{TagEditorError, is_open, loaded_tracks};
 use crate::file_viewer::content_kind::{ViewerContentKind, audio_mime};
-use crate::file_viewer::media::{MediaEntry, drop_token, mint_token};
+use crate::file_viewer::media::MediaEntry;
 use crate::file_viewer::media_protocol::SCHEME;
 use crate::ignore_poison::IgnorePoison;
 
 const LOG_TARGET: &str = "tag_editor::playback";
+
+/// The app's viewer holds the media tokens the `cmdr-media` protocol serves.
+fn mint_token(entry: MediaEntry) -> String {
+    crate::file_viewer::app_viewer().tokens().mint_token(entry)
+}
+
+fn drop_token(token: &str) {
+    crate::file_viewer::app_viewer().tokens().drop_token(token);
+}
 
 /// The audio tokens minted per tag session.
 static TOKENS: LazyLock<Mutex<HashMap<String, Vec<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -272,8 +281,13 @@ pub fn open_in_player<R: Runtime>(
                         .map_err(|_| TagEditorError::PlayerUnavailable)?;
                     }
                     DefaultLaunch::Alone(path) => {
-                        crate::commands::file_actions::open_path(path.to_string_lossy().into_owned())
-                            .map_err(|_| TagEditorError::PlayerUnavailable)?;
+                        // Never waits for the launch, like the app launch above.
+                        let path = path.to_string_lossy().into_owned();
+                        tauri::async_runtime::spawn(async move {
+                            if let Err(e) = crate::commands::file_actions::open_path(path, None).await {
+                                log::warn!(target: LOG_TARGET, "the player didn't start: {e:?}");
+                            }
+                        });
                     }
                 }
             }

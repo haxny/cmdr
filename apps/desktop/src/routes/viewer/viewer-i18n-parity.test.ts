@@ -15,10 +15,15 @@
  * title, and the ICU-formatted leaves.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { beforeEach, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { t, tString, getMessage } from '#lib/intl/messages.svelte.js'
+import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { mediaKindLabel, viewAsMediaLabel, formatMediaDimensions } from './media-view'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// These goldens pin the English a Mac shows, so they read the macOS branch of platform-variant copy.
+beforeEach(() => withPlatform('macos'))
 
 beforeAll(() => {
   _setLocaleForTests('en-US')
@@ -142,10 +147,10 @@ describe('viewer toolbar + status bar (en)', () => {
 
   it('matches the status-bar hints (middle-dot separators)', () => {
     expect(tString('viewer.statusBar.hint.image')).toBe('Click 100% / fit · Scroll zoom · Drag pan')
-    // The text-mode hint is built from its parts around the user's keys: `viewer-key-hints.test.ts`.
-    expect(tString('viewer.statusBar.hint.wrap', { key: 'W' })).toBe('W wrap')
-    expect(tString('viewer.statusBar.hint.tail', { key: 'F' })).toBe('F tail')
-    expect(tString('viewer.statusBar.hint.search', { key: '⌘F' })).toBe('⌘F search')
+    // The text-mode hint's parts, each around its key chip (here a stand-in): `ViewerStatusBar.test.ts`.
+    expect(tString('viewer.statusBar.hint.wrap', { key: () => 'W' })).toBe('W wrap')
+    expect(tString('viewer.statusBar.hint.tail', { key: () => 'F' })).toBe('F tail')
+    expect(tString('viewer.statusBar.hint.search', { key: () => '⌘F' })).toBe('⌘F search')
   })
 })
 
@@ -172,13 +177,13 @@ describe('viewer copy dialogs (en)', () => {
   it('matches the copy-dialog strings', () => {
     expect(tString('viewer.copyDialog.confirmTitleUnknown')).toBe('Copy this selection to the clipboard?')
     expect(tString('viewer.copyDialog.confirmTitleKnown', { size: '24 MB' })).toBe('Copy 24 MB to the clipboard?')
-    expect(tString('viewer.copyDialog.confirmBody')).toBe(
+    expect(tString('viewer.copyDialog.confirmMessage', { key: () => '⌘F' })).toBe(
       'Large pastes can slow down other apps. Try search (⌘F) to narrow it down.',
     )
     expect(tString('viewer.copyDialog.cancel')).toBe('Cancel')
     expect(tString('viewer.copyDialog.saveAsFile')).toBe('Save as file…')
     expect(tString('viewer.copyDialog.copy')).toBe('Copy')
-    expect(tString('viewer.copyDialog.refuseBody')).toBe(
+    expect(tString('viewer.copyDialog.refuseMessage', { key: () => '⌘F' })).toBe(
       'That’s larger than the 100 MB clipboard limit. Try search (⌘F) to find what you need, or save the selection as a file.',
     )
   })
@@ -197,7 +202,6 @@ describe('viewer reload toast + copy/save toasts (en)', () => {
     expect(tString('viewer.copy.clipboardUnreachable')).toBe('Couldn’t reach the clipboard. Try again?')
     expect(tString('viewer.copy.readTooLong')).toBe('The read took too long. Try a smaller selection?')
     expect(tString('viewer.copy.copyFailed')).toBe('Couldn’t copy the selection. Try again?')
-    expect(tString('viewer.copy.readFailed')).toBe('Couldn’t read the selection. Try again?')
   })
 
   it('matches the save-as strings', () => {
@@ -212,9 +216,9 @@ describe('viewer reload toast + copy/save toasts (en)', () => {
 
 describe('viewer binary-warning banner (en)', () => {
   // Renders the body with plain-text tag handlers, so the sentence reads as one string.
-  const body = (category: string, ext = ''): string => {
+  const body = (category: string, ext = '', key: MessageKey = 'viewer.binaryWarning.bodyWithKeys'): string => {
     const wrap = (chunks: unknown[]) => chunks.join('')
-    const parts = t('viewer.binaryWarning.body', {
+    const parts = t(key, {
       category,
       ext,
       kindName: wrap,
@@ -228,6 +232,21 @@ describe('viewer binary-warning banner (en)', () => {
     expect(body('image')).toContain('You might want to view the actual image instead.')
     expect(body('document')).toContain('You might want to view the actual document instead.')
     expect(body('binary', 'ZIP')).toContain('You might want to view the actual ZIP file instead.')
+  })
+
+  it('names each live key, and reads whole without one', () => {
+    expect(body('image')).toContain(
+      'close this window and press ⇧Space to open Quick Look, or press Enter (or double-click the file) to open it in the associated app.',
+    )
+    expect(body('image', '', 'viewer.binaryWarning.bodyWithQuickLookKey')).toContain(
+      'close this window and press ⇧Space to open Quick Look, or double-click the file to open it in the associated app.',
+    )
+    expect(body('image', '', 'viewer.binaryWarning.bodyWithOpenKey')).toContain(
+      'close this window and press Enter (or double-click the file) to open it in the associated app.',
+    )
+    expect(body('image', '', 'viewer.binaryWarning.bodyWithoutKeys')).toContain(
+      'close this window and double-click the file to open it in the associated app.',
+    )
   })
 
   it('matches the button labels', () => {

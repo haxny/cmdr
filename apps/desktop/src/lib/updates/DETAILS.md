@@ -65,8 +65,8 @@ frontend holds picks what gets installed. The non-macOS path uses the plugin's f
 `src-tauri/src/updater/` syncs files into the existing `.app` bundle, preserving the inode and TCC/Full Disk Access
 permissions, and isn't compiled off macOS.
 
-The branch is `isMacOS()` from `#lib/shortcuts/key-capture`, ❌ never `navigator.platform`, which is deprecated and lies
-under WKWebView. Both UIs treat `downloading` and `installing` identically, so the split costs the frontend nothing.
+The branch is `isMacOS()` from `#lib/platform`, ❌ never `navigator.platform`, which is deprecated and lies under
+WKWebView. Both UIs treat `downloading` and `installing` identically, so the split costs the frontend nothing.
 
 ## Re-checking while staged
 
@@ -102,9 +102,9 @@ fixes it, and since the toast is persistent, a user who leaves it on screen is n
 When `status` becomes `'ready'`, the updater funnels through `showUpdateToast()`, which consults the pure, unit-tested
 `shouldShowUpdateToast({ onboarded, onboardingShowing, status })` and only fires
 `addToast(UpdateToastContent, { id: 'update', dismissal: 'persistent' })` when all three hold.
-`UpdateToastContent.svelte` renders the body, calls `relaunch()` from `@tauri-apps/plugin-process` for the restart
-action, and dismisses via `dismissToast('update')` for "Later". There's no local dismissed flag; the toast
-infrastructure manages dismissal.
+`UpdateToastContent.svelte` renders the body, calls `relaunchApp()` (the backend's `relaunch_app`,
+`apps/desktop/src-tauri/src/quit/relaunch.rs`) for the restart action, and dismisses via `dismissToast('update')` for
+"Later". There's no local dismissed flag; the toast infrastructure manages dismissal.
 
 ### Why the toast names the fallback
 
@@ -268,9 +268,9 @@ and only then trash the original, so a helper dying at any point leaves two copi
   flips to `ready` the helper dismisses `'update-check'` so it doesn't overlap the persistent restart toast.
 
 The native menu item sits in the Cmdr submenu (macOS) right after "Enter license key…", wired through
-`menu_id_to_command` / `command_id_to_menu_id` in `src-tauri/src/menu/command_map.rs`, SF Symbol `arrow.down.circle`
-mapped in `menu/macos_appkit.rs`. On Linux the same command appears at the bottom of the Edit submenu after the license
-item. Both placements are rows in `menu/menu_bar.rs`.
+`menu_id_to_command` / `command_id_to_menu_id` in `crates/cmdr-menu/src/ids.rs`, SF Symbol `arrow.down.circle` mapped in
+`menu/macos_appkit.rs`. On Linux the same command appears at the bottom of the Edit submenu after the license item. Both
+placements are rows in `crates/cmdr-menu/src/bar.rs`.
 
 ## Onboarding gating
 
@@ -328,7 +328,7 @@ When a gate opens, the helper re-attempts the toast; if the download finished du
 
 - `@tauri-apps/api/core` `invoke()` (macOS custom commands).
 - `@tauri-apps/plugin-updater` `check()` / `downloadAndInstall()` (non-macOS, dynamically imported).
-- `@tauri-apps/plugin-process` `relaunch()`; `@tauri-apps/api/app` `getVersion()`.
+- `relaunchApp()` from `#lib/tauri-commands` (Restart); `@tauri-apps/api/app` `getVersion()`.
 - `#lib/settings/settings-store` (`getSetting`, `setSetting`, `forceSave`, `onSpecificSettingChange`; `forceSave` is
   what makes the `onboarding.completed` write survive an immediate quit); `#lib/logging/logger` (`getAppLogger`).
 

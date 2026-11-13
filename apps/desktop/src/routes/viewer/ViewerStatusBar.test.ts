@@ -1,5 +1,6 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach, onTestFinished, vi } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
+import { withPlatform } from '#lib/platform/test-platform.js'
 
 import ViewerStatusBar from './ViewerStatusBar.svelte'
 import type { MediaDimensions, ViewerContentKind } from '#lib/ipc/bindings.js'
@@ -9,6 +10,25 @@ import { _setLocaleForTests } from '#lib/intl/locale.js'
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
   getFileSizeFormat: () => 'binary',
 }))
+
+// The viewer's two remappable keys, as the live chips read them; `null` = turned off. Every other
+// command (the fixed `viewer.search`) keeps its real key for the platform under test.
+const viewerKeys = vi.hoisted((): { wrap: string | null; tail: string | null } => ({ wrap: 'W', tail: 'F' }))
+vi.mock('#lib/shortcuts/reactive-shortcuts.svelte.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#lib/shortcuts/reactive-shortcuts.svelte.js')>()
+  type Id = Parameters<typeof actual.getLiveShortcutsReactive>[0]
+  const bindingsOf = (id: Id): string[] => {
+    if (id !== 'viewer.toggleWordWrap' && id !== 'viewer.toggleTail') return actual.getLiveShortcutsReactive(id)
+    const key = id === 'viewer.toggleWordWrap' ? viewerKeys.wrap : viewerKeys.tail
+    return key === null ? [] : [key]
+  }
+  return {
+    ...actual,
+    commandHasShortcut: (id: Id) => bindingsOf(id).length > 0,
+    getLiveShortcutsReactive: bindingsOf,
+    shortcutAsText: (id: Id) => bindingsOf(id)[0],
+  }
+})
 
 beforeEach(() => {
   document.body.innerHTML = ''
@@ -122,6 +142,48 @@ describe('ViewerStatusBar', () => {
     void unmount(instance)
   })
 
+  // The text-mode hint names the keys the user has, not the defaults (#441), each as a key cap.
+  describe('text-mode key hint', () => {
+    afterEach(() => {
+      viewerKeys.wrap = 'W'
+      viewerKeys.tail = 'F'
+    })
+
+    function hintParts(target: HTMLElement): { text: string; keys: string[] }[] {
+      return Array.from(target.querySelectorAll('.hint-part'), (part) => ({
+        text: part.textContent,
+        keys: Array.from(part.querySelectorAll('kbd'), (k) => k.textContent),
+      }))
+    }
+
+    it('lists wrap, tail, and search, each key in a chip', async () => {
+      const { target, instance } = mountStatusBar()
+      await tick()
+      expect(hintParts(target)).toEqual([
+        { text: 'W wrap', keys: ['W'] },
+        { text: 'F tail', keys: ['F'] },
+        { text: 'Ctrl+F search', keys: ['Ctrl+F'] },
+      ])
+      void unmount(instance)
+    })
+
+    it('shows a rebinding', async () => {
+      viewerKeys.wrap = '⌃W'
+      const { target, instance } = mountStatusBar()
+      await tick()
+      expect(hintParts(target)[0]).toEqual({ text: '⌃W wrap', keys: ['⌃W'] })
+      void unmount(instance)
+    })
+
+    it('drops the part of a key turned off', async () => {
+      viewerKeys.wrap = null
+      const { target, instance } = mountStatusBar()
+      await tick()
+      expect(hintParts(target).map((p) => p.text)).toEqual(['F tail', 'Ctrl+F search'])
+      void unmount(instance)
+    })
+  })
+
   it('adds a wrap badge when wordWrap is on', async () => {
     const { target, instance } = mountStatusBar({ wordWrap: true })
     await tick()
@@ -161,5 +223,21 @@ describe('ViewerStatusBar', () => {
 
       void unmount(instance)
     })
+  })
+})
+
+describe('ViewerStatusBar search hint', () => {
+  it.each([
+    ['macos', '⌘F search'],
+    ['windows', 'Ctrl+F search'],
+    ['linux', 'Ctrl+F search'],
+  ] as const)('names %s’s own search key (`viewer.search`)', async (platform, hint) => {
+    onTestFinished(withPlatform(platform))
+    const { target, instance } = mountStatusBar()
+    await tick()
+
+    expect(target.querySelector('.shortcut-hint')?.textContent).toContain(hint)
+
+    void unmount(instance)
   })
 })

@@ -91,6 +91,36 @@ Pinned on a real APFS image mounted inside a test folder (`real_image.rs`, the d
 for the folder and for the mount point, the delete preview (caches nothing), a drive mounted after the preview, and the
 volume walker. Regression anchor: #507.
 
+## The home folder stays
+
+A delete, trash, move, or rename whose sources include the person's own home folder, or a folder holding it (`/Users`,
+`/`), refuses the whole batch with `WriteOperationError::HomeFolder { path, relation, action }` (an instant rename:
+`MutationError::HomeFolder`) before anything is read, moved, or removed. A delete loses the files; a move or a rename
+leaves macOS looking for the account in the wrong place, and a move onto another volume is copy-then-delete besides.
+`action` (`HomeFolderAction`: `delete`, `move`, `rename`) picks the words. Decision/Why: a typed refusal at the engine's
+door, not a frontend check, because every caller (a person, MCP, an AI suggestion) funnels through these starts and a
+frontend-only rule would let MCP through.
+
+- **Where it's asked** (`home_folder.rs`, crate root): `delete_files_start`, `trash_files_start`, and `move_files_start`
+  (`write_start.rs`); `route_volume_move` (every volume move, the retry's too) and `start_rename_by_move`
+  (`routing.rs`); `rename_managed` and its pre-flight `check_rename_permission_for_volume` (`rename.rs`);
+  `start_renames` (`rename/bulk/by_move.rs`); and `start_scan_preview` for a `Delete` purpose
+  (`ScanPreviewRefusal::HomeFolder`, a backstop the delete dialog renders).
+- **The frontend asks first** through `Operations::home_folder_guard` (the `check_home_folder_guard` command, on the
+  desktop and in the demo), before a delete or move dialog or a folder's rename editor renders, so no confirm UI ever
+  shows for a refused one: `apps/desktop/src/lib/file-operations/delete/DETAILS.md` § "The home folder refuses up
+  front". Cheap: the lexical compare plus a few `stat`s.
+
+- **The home comes from the host** (`OperationsBuilder::home_folder`): the app's `dirs::home_dir()`, the demo's
+  `/Users/you` from its tree. No home guards nothing. Only the default volume (`root`) is checked.
+- **Compared lexically, then by file identity on the local disk**: `~` expanded, `.`/`..` folded, trailing slashes
+  dropped; then the source's `lstat` (dev, inode) against `stat` of the home and every folder above it, under both its
+  canonical path and its `/System/Volumes/Data` firmlink twin. That catches a path through a symlinked folder, another
+  letter case, and the firmlink spelling. `lstat`, so a SYMLINK pointing at the home stays deletable: removing it
+  removes only the link. The demo (no local disk) is lexical only; its volume has no links.
+- **Other users' homes stay deletable, movable, and renamable**, and a COPY of the home folder goes ahead: it leaves the
+  original where macOS expects it.
+
 ## Waiting out a dropped share
 
 A volume delete on a server (SMB, SFTP, WebDAV, S3) or a phone over ADB waits for a dropped session the way a copy does
@@ -102,8 +132,8 @@ A volume delete on a server (SMB, SFTP, WebDAV, S3) or a phone over ADB waits fo
   twice blind: the drop may have swallowed the reply of a delete that went through, and during the outage another client
   may have put a different file at that path. So every attempt after a wait first re-checks the entry against what the
   walk listed (`Listed`: its `EntryKind`, and a file's size). Gone means done: the cut-off delete went through, and it
-  counts as deleted. ❗ Only after a wait: a first try's `NotFound` fails the delete as it always did. Another kind,
-  another size, or a size the walk never learned means someone else's file: it stays, and the delete stops on
+  counts as deleted. A first try's `NotFound` is someone else's doing: § "An item that's already gone is done". Another
+  kind, another size, or a size the walk never learned means someone else's file: it stays, and the delete stops on
   `WriteOperationError::ChangedWhileDisconnected` (stopping rather than carrying on, since the evidence says someone is
   changing that tree right now, and a delete has no rollback). The same entry is deleted again with the same
   non-recursive `delete`, ❌ never a recursive one.
@@ -200,9 +230,19 @@ for.
   All gone: a completion with nothing done (`complete_all_gone`). Some gone: `AlreadyGoneSink` wraps the sink and stamps
   the note on the walk's own completion, so the walkers know nothing of it.
 - **Logged at info**: an expected outcome, and warn reaches error-report bundles.
+- **The confirming dialog's preview found it gone**: the scan wait (`../scan_bridge.rs::await_claimed_preview`) steps
+  past a preview that settled with `SourceNotFound` for a delete or trash (`MissingSource::IsTheGoal`), drops the
+  preview, and lets the op's own probe above decide; the walk then re-scans on its cache miss. Any other preview failure
+  still fails the op, and a copy or move still fails on `SourceNotFound`. **Why**: ERR-7YG5T (2026-11-07): a second
+  delete of an SMB file the first had just removed failed on its preview's `NotFound` before `split_on` ran. An in-zip
+  delete (`ArchiveEdit`) still fails there: it has no probe to defer to, and it would rewrite the zip to remove nothing.
 - **The race inside a walk**: the LOCAL walker treats a `NotFound` from `remove_file` (a file the scan listed, gone
-  before its unlink) as done, with no journal row. The volume walker's outage re-check already does the same after a
-  wait (`outage.rs`).
+  before its unlink) as done, with no journal row. The VOLUME walker does the same (`outage::Removed::AlreadyGone`): a
+  first try's `NotFound` counts as done, unjournaled, once the link-aware `entry_kind` agrees nothing is there (a
+  backend whose delete follows a dangling link answers `NotFound` for a link that stays, and that stays a failure). One
+  extra request, only on that failure path. After an outage wait, the re-check's gone still counts as DELETED
+  (journaled): the cut-off delete may have been ours (`outage.rs`). An SMB delete that took a `._` sidecar the walk also
+  listed answers that walk's later delete of it `Ok` itself: `crates/cmdr-smb/DETAILS.md` § "AppleDouble sidecars".
 - Frontend counterpart (the "already gone" toast and its setting):
   `apps/desktop/src/lib/file-operations/delete/DETAILS.md`.
 
@@ -272,13 +312,34 @@ is one, comes from sizes computed before the batch started, never from the trash
 - **Some taken, some refused** → `write-complete` with `refused: Some(TrashRefusedItems { item_count, reason })`, the
   same `strongest_refusal`, so the mixed ending explains itself exactly as the total one does.
 
-**A permission refusal is narrowed by the item, at the refusal** (`trash.rs::refine_permission_refusal`). A Locked item
-and an item in a folder we can't write both come back as the same 513 a TCC-protected spot does (verified on macOS 27.0
-with `trashItemAtURL` on a `chflags uchg` file and on a file in a `0555` folder, 2026-10-14), so the `NSError` can't
-tell them apart, but the item can: a lock flag makes it `Locked`, else a parent failing `access(W_OK)` makes it
-`FolderNotWritable`, else it stays `NotPermitted`. Each gets its own fix-it advice, and none of the three is offered a
-permanent delete, which the same permission refuses. Rank in `strongest_refusal`: `NotPermitted` (may be a grant away),
-`Locked`, `FolderNotWritable`, `NoTrashForVolume`, `Other`. Regression anchor: ERR-JQK62.
+**A permission refusal is narrowed by the item, at the refusal** (`trash.rs::refine_permission_refusal`). Each of these
+comes back as the same 513 a TCC-protected spot does, so the `NSError` can't tell them apart, but the item and where it
+sits can, asked in this order:
+
+- **A lock flag** (`uchg`, `schg`, append-only) → `Locked`.
+- **A parent failing `access(W_OK)`** → `FolderNotWritable`.
+- **A sticky parent (`+t`) where neither the item nor the folder is ours** → `OwnedByAnotherUser`. `access(W_OK)` passes
+  there, so only the ownership rule (`sticky_rule_refuses`) sees it. Finder gets through by asking for an admin password
+  (its usual prompt, not re-tested for this case).
+- **The item's trash folder (`trash_dir_for_path`) failing `access(W_OK)`** → `TrashNotWritable`, as after a migration
+  leaves `~/.Trash` owned by someone else. The only one offered a permanent delete: the source folder is fine.
+- **Else** it stays `NotPermitted`.
+
+(verified on macOS 27.0 with `trashItemAtURL`: a `chflags uchg` file and a file in a `0555` folder, 2026-10-14; a
+root-owned file hard-linked into `/private/tmp`, and a file on a disk image whose `.Trashes/501` is `0500`, both 513
+over `NSOSStatusErrorDomain -5000`, 2026-11-10.) Rank in `strongest_refusal`: `NotPermitted` (may be a grant away),
+`Locked`, `FolderNotWritable`, `OwnedByAnotherUser`, `TrashNotWritable`, `NoTrashForVolume`, `Other`. Regression
+anchors: ERR-JQK62, ERR-KKQHK.
+
+**The refusal's `detail` carries the `NSError` codes**, underlying chain included (`error_codes`:
+`[NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000]`), after the OS's sentence. The sentence is identical across
+every cause above; the codes are what a report can tell apart.
+
+**Decision/Why no `NSWorkspace.recycleURLs` fallback.** It looked like a way through for an unexplained 513 ("it goes
+via Finder"), but on macOS 27.0 it refused both reproducible 513 cases above with the same 513, while plain files with
+`com.apple.macl`, quarantine, and provenance attributes trashed fine through `trashItemAtURL` (2026-11-10, a Swift probe
+calling both APIs). Finder's edge is that it can ask for an admin password, which no in-process API gives us, so the
+copy points there instead (cmdr-reports#104).
 
 **Why `refused` exists as its own field.** The mixed ending used to emit a bare completion with `files_skipped: 0` and
 nothing else: two items in, one trashed, and the terminal event said "1 file, 0 skipped" while the refused one sat
@@ -321,7 +382,8 @@ go" rather than reporting something went wrong.
 ## A trash of online-only cloud content becomes a delete (`cloud_trash.rs`)
 
 A third-party File Provider under `~/Library/CloudStorage/<domain>/` evicts files it has uploaded, leaving a placeholder
-macOS marks `SF_DATALESS` (Finder calls these "online-only").
+macOS marks `SF_DATALESS` (Finder calls these "online-only"). `cloud_trash::is_online_only` is the one `SF_DATALESS`
+read.
 
 **The reason for the whole feature is the DOWNLOAD, ❌ not the refusal.** The Trash is a folder on the boot volume, so
 putting an evicted file there means pulling its bytes back from the provider first, and macOS does exactly that: an

@@ -1,7 +1,8 @@
 <script lang="ts">
     import { onMount, onDestroy, tick } from 'svelte'
     import { SvelteSet } from 'svelte/reactivity'
-    import { getCurrentWindow } from '@tauri-apps/api/window'
+    import { closeSelfWindow } from '#lib/child-window-close.js'
+    import { showSelfWindow } from '#lib/child-window-show.js'
     import type { UnlistenFn } from '@tauri-apps/api/event'
     import { initWindowSettings, initWindowLanguageSync } from '#lib/settings/window-settings.js'
     import { initAccentColor, cleanupAccentColor } from '#lib/accent-color.js'
@@ -27,6 +28,7 @@
     } from '#lib/tauri-commands/index.js'
     import { boundShortcuts } from '#lib/shortcuts/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { hasCapability } from '#lib/platform/index.js'
     import Button from '#lib/ui/Button.svelte'
     import Icon from '#lib/ui/Icon.svelte'
     import QueueRow from '#lib/file-operations/queue/QueueRow.svelte'
@@ -115,8 +117,11 @@
         },
     })
 
-    /** Each row's keyboard half and menu facts (`QueueRow`'s exports), by operation id. */
-    const rowApis: Record<string, (QueueRowApi & QueueRowMenuSource) | undefined> = {}
+    /**
+     * Each row's keyboard half and menu facts (`QueueRow`'s exports), by operation id. Raw state:
+     * read imperatively, never rendered, and a proxy would wrap the component exports.
+     */
+    const rowApis: Record<string, (QueueRowApi & QueueRowMenuSource) | undefined> = $state.raw({})
 
     let gridEl: HTMLDivElement | undefined = $state()
 
@@ -438,13 +443,7 @@
     }
 
     function closeWindow(): void {
-        // Defer the close past the current event-loop tick so any in-flight IPC
-        // ack settles before the webview is destroyed. `setTimeout(0)`, not rAF
-        // (throttled when unfocused on macOS). Mirrors Settings / Shortcuts.
-        const win = getCurrentWindow()
-        setTimeout(() => {
-            void win.close()
-        }, 0)
+        void closeSelfWindow()
     }
 
     function handleKeydown(event: KeyboardEvent): void {
@@ -485,6 +484,11 @@
             await initOperationSessions()
             initialized = true
 
+            // The opener creates this window hidden; it looks right now, so show it
+            // (`#lib/child-window-show`). A no-op on an E2E window, which is created visible.
+            await tick()
+            showSelfWindow()
+
             // Remember position/size within the session so a reopen lands in place.
             unlistenRectTracking = await trackOwnRect('queue')
 
@@ -522,10 +526,13 @@
     <!-- The title sits on the traffic lights' line, centered like a native window
          title (the main window's title bar does the same), and the whole strip
          drags the window. The text carries the attribute too: Tauri reads it off
-         the element under the cursor. -->
-    <div class="title-bar" data-tauri-drag-region>
-        <span class="title" data-tauri-drag-region aria-hidden="true">{tString('queue.heading')}</span>
-    </div>
+         the element under the cursor. Only under an overlay title bar (`overlayTitleBar`), as in the main window: elsewhere
+         the OS draws the title bar, with the window's title in it. -->
+    {#if hasCapability('overlayTitleBar')}
+        <div class="title-bar" data-tauri-drag-region>
+            <span class="title" data-tauri-drag-region aria-hidden="true">{tString('queue.heading')}</span>
+        </div>
+    {/if}
 
     <header class="queue-header">
         <div class="toolbar" role="toolbar" aria-label={tString('queue.heading')}>

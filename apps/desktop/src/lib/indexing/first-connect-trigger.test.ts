@@ -47,8 +47,10 @@ vi.mock('#lib/ipc/bindings.js', () => ({
           coalescedSignalsSinceSweep: 0,
           unreadableLocations: 0,
           unreadableRetried: false,
+          unreadableSettled: true,
           nextSweepDueAt: null,
           liveWatch: true,
+          holdsIndexStorage: false,
         },
       }),
   },
@@ -106,8 +108,10 @@ describe('maybePromptFirstConnect gating', () => {
       coalescedSignalsSinceSweep: 0,
       unreadableLocations: 0,
       unreadableRetried: false,
+      unreadableSettled: true,
       nextSweepDueAt: null,
       liveWatch: true,
+      holdsIndexStorage: false,
     }
     await maybePromptFirstConnect('smb-e', 'Share E', actions)
     expect(addToast).not.toHaveBeenCalled()
@@ -128,8 +132,10 @@ describe('maybePromptFirstConnect gating', () => {
       coalescedSignalsSinceSweep: 0,
       unreadableLocations: 0,
       unreadableRetried: false,
+      unreadableSettled: true,
       nextSweepDueAt: null,
       liveWatch: true,
+      holdsIndexStorage: false,
     }
     await maybePromptFirstConnect('smb-walked', 'Walked share', actions)
     expect(addToast).toHaveBeenCalledTimes(1)

@@ -16,7 +16,13 @@
     import GlobalShortcutRow from '#lib/downloads/GlobalShortcutRow.svelte'
     import SectionCard from '#lib/ui/SectionCard.svelte'
     import ShortcutPill from './ShortcutPill.svelte'
-    import { fixedKeyMessage, reservedByMacOsMessage, systemShortcutMessage } from './keyboard-shortcuts-banner'
+    import {
+        fixedKeyMessage,
+        reservedByMacOsMessage,
+        systemShortcutMessage,
+        menuBarMnemonicMessage,
+        typingConflictMessage,
+    } from './keyboard-shortcuts-banner'
     import { shortcutAnchorId } from '#lib/settings/settings-window.js'
     import {
         getPendingShortcutHighlight,
@@ -25,6 +31,7 @@
         unregisterShortcutFilterReset,
     } from '#lib/settings/pending-shortcut-highlight.svelte.js'
     import { createKeyboardShortcutsController } from './KeyboardShortcutsSection.controller.svelte'
+    import { suspendMenuMnemonicsWhile } from '#lib/shortcuts/menu-mnemonics-capture.svelte.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import Trans from '#lib/intl/Trans.svelte'
 
@@ -43,6 +50,11 @@
 
     // Purely-UI DOM ref for the key-filter input.
     let keyFilterInput: HTMLInputElement | undefined = $state()
+    let keyFilterFocused = $state(false)
+
+    // The recorder and the key filter both read whole combos, `Alt+F` included, which the menu bar
+    // Settings wears on Linux would otherwise take first.
+    suspendMenuMnemonicsWhile(() => controller.editingShortcut !== null || keyFilterFocused)
 
     // Subscribe to shortcut changes; bumping the controller's counter re-runs its
     // derivations and re-keys the rows in the `{#each}` below.
@@ -67,11 +79,11 @@
 
     // Deep-link arrival flash: the settings page sets the target command id in the
     // shared module (`pending-shortcut-highlight`) after scrolling its row into
-    // view; we read it here to apply the `flash` class, then clear it once the
+    // view; we read it here to apply the `settings-flash` class, then clear it once the
     // animation has played out. State-driven (not a direct DOM class) because the
     // rows re-key on `shortcutChangeCounter` — an imperative class would vanish on
-    // the next re-render. ~1.6 s matches the CSS animation duration.
-    const FLASH_DURATION_MS = 1600
+    // the next re-render. Matches the `.settings-flash` animation (1.1 s in `app-utilities.css`).
+    const FLASH_DURATION_MS = 1100
     const highlightedCommandId = $derived(getPendingShortcutHighlight())
     $effect(() => {
         if (highlightedCommandId === null) return
@@ -134,10 +146,12 @@
                     type="search"
                     ariaLabel={tString('shortcuts.section.filterByKeysPlaceholder')}
                     placeholder={tString('shortcuts.section.filterByKeysPlaceholder')}
-                    bind:value={controller.keySearchQuery}
+                    bind:value={controller.keySearchDisplay}
                     bind:inputElement={keyFilterInput}
                     onkeydown={controller.handleKeyFilterKeyDown}
                     onkeyup={controller.handleKeyFilterKeyUp}
+                    onfocus={() => (keyFilterFocused = true)}
+                    onblur={() => (keyFilterFocused = false)}
                     autocomplete="off"
                     autocapitalize="off"
                     spellcheck={false}
@@ -195,15 +209,39 @@
                     >
                 </div>
             {:else if conflict.kind === 'system'}
-                <!-- macOS usually intercepts this combo before Cmdr sees it, but the user
-                     may have disabled the system shortcut — warn and let them decide. -->
+                <!-- The OS (or a Linux desktop) usually intercepts this combo before Cmdr sees it,
+                     but the user may have freed it — warn and let them decide. -->
                 <span class="warning-text">
-                    {systemShortcutMessage(toDisplayShortcut(conflictWarning.shortcut), conflict.label)}
+                    {systemShortcutMessage(toDisplayShortcut(conflictWarning.shortcut), conflict.reservation)}
                 </span>
                 <div class="warning-actions">
                     <Button variant="secondary" size="mini" onclick={controller.handleKeepBoth}
                         >{tString('shortcuts.section.useAnyway')}</Button
                     >
+                    <Button variant="secondary" size="mini" onclick={controller.cancelEdit}
+                        >{tString('shortcuts.section.cancel')}</Button
+                    >
+                </div>
+            {:else if conflict.kind === 'menuBarMnemonic'}
+                <!-- Linux: a bar title's Alt+<letter> opens that menu outside a dialog, but the key
+                     still works inside one, so warn and let them decide. -->
+                <span class="warning-text">
+                    {menuBarMnemonicMessage(toDisplayShortcut(conflictWarning.shortcut), conflict.menu)}
+                </span>
+                <div class="warning-actions">
+                    <Button variant="secondary" size="mini" onclick={controller.handleKeepBoth}
+                        >{tString('shortcuts.section.useAnyway')}</Button
+                    >
+                    <Button variant="secondary" size="mini" onclick={controller.cancelEdit}
+                        >{tString('shortcuts.section.cancel')}</Button
+                    >
+                </div>
+            {:else if conflict.kind === 'shiftLetter' || conflict.kind === 'bareKey'}
+                <!-- Typing takes this key first, so Cancel or another key are the only ways on. -->
+                <span class="warning-text">
+                    {typingConflictMessage(toDisplayShortcut(conflictWarning.shortcut), conflict.kind)}
+                </span>
+                <div class="warning-actions">
                     <Button variant="secondary" size="mini" onclick={controller.cancelEdit}
                         >{tString('shortcuts.section.cancel')}</Button
                     >
@@ -262,7 +300,7 @@
                         id={shortcutAnchorId(command.id)}
                         class="command-row"
                         class:has-conflicts={hasConflicts}
-                        class:flash={command.id === highlightedCommandId}
+                        class:settings-flash={command.id === highlightedCommandId}
                     >
                         <div class="command-info">
                             {#if isModified}
@@ -539,48 +577,11 @@
         background: var(--color-warning-bg);
     }
 
-    /* Deep-link arrival flash: two gentle accent-subtle background pulses so the
-       eye lands on the row the user clicked a shortcut chip to customize. The
-       `border-radius` rounds the highlight so it reads as a deliberate pulse, not
-       a full-bleed row-state change. State-driven via `class:flash` (the row
-       re-keys on `shortcutChangeCounter`, so a direct DOM class wouldn't survive).
-       The settings page clears the state after the animation; the class drops then. */
-    .command-row.flash {
-        border-radius: var(--radius-sm);
-        animation: shortcut-flash 1.5s ease-in-out;
-    }
-
-    @keyframes shortcut-flash {
-        0%,
-        100% {
-            background: transparent;
-        }
-
-        20%,
-        65% {
-            background: var(--color-accent-subtle);
-        }
-
-        42% {
-            background: transparent;
-        }
-    }
-
-    /* Reduced motion: skip the pulses, show a static highlight that fades out once. */
-    @media (prefers-reduced-motion: reduce) {
-        .command-row.flash {
-            animation: shortcut-flash-static 1.5s ease-out;
-        }
-
-        @keyframes shortcut-flash-static {
-            0% {
-                background: var(--color-accent-subtle);
-            }
-
-            100% {
-                background: transparent;
-            }
-        }
+    /* The shared arrival flash (`app-utilities.css`), held inside the row: `.commands-list` is a
+       scroller, so the usual overhang would flick a scrollbar on for the length of the flash, and
+       its edges would clip a ring drawn at the row's own edge. */
+    .command-row:global(.settings-flash)::after {
+        inset: var(--spacing-xxs);
     }
 
     .command-info {

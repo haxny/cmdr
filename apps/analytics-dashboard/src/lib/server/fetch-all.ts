@@ -1,5 +1,6 @@
 import type { DashboardEnv, DashboardSelection, SourceResult } from './types.js'
 import { resolveSelection } from './types.js'
+import { funnelDaysFor, funnelFetchDays, viewWindow, windowDays } from '../time-range.js'
 import type { UmamiData } from './sources/umami.js'
 import type { CloudflareData } from './sources/cloudflare.js'
 import type { PaddleData } from './sources/paddle.js'
@@ -8,7 +9,9 @@ import type { PostHogData } from './sources/posthog.js'
 import type { LicenseData } from './sources/license.js'
 import type { FeedbackAndErrorsData } from './sources/feedback-and-errors.js'
 import type { FunnelData } from './sources/funnel.js'
+import type { FunnelCountriesData } from './sources/funnel-countries.js'
 import type { SettingsAdoption } from './settings-defaults.js'
+import type { FeatureUsageData } from '../feature-usage.js'
 import { fetchUmamiData } from './sources/umami.js'
 import { fetchCloudflareData } from './sources/cloudflare.js'
 import { fetchPaddleData } from './sources/paddle.js'
@@ -17,11 +20,13 @@ import { fetchPostHogData } from './sources/posthog.js'
 import { fetchLicenseData } from './sources/license.js'
 import { fetchFeedbackAndErrorsData } from './sources/feedback-and-errors.js'
 import { fetchFunnelData } from './sources/funnel.js'
+import { fetchFunnelCountriesData } from './sources/funnel-countries.js'
 import { fetchSettingsAdoptionData } from './sources/settings-adoption.js'
+import { fetchFeatureUsageData } from './sources/feature-usage.js'
 
 /** The shared time selection + freshness stamp every page load carries (resolved in `+layout.server.ts`). */
 export interface SelectionEnvelope {
-  /** The resolved selection driving the aggregate sections (range + optional specific day). */
+  /** The resolved selection driving the aggregate sections (the range). */
   selection: DashboardSelection
   updatedAt: string
 }
@@ -42,8 +47,15 @@ export interface UmamiSiteUrls {
 }
 
 export interface AcquisitionData extends SelectionEnvelope {
-  /** Always the last 30 UTC days, independent of `selection` (the funnel section's own window). */
+  /** The `?country=` filter the trend charts are scoped to, or `null` for all countries. */
+  country: string | null
+  /**
+   * The last 181 UTC days (400 when `selection.end` reaches further back), scoped to `country`: the trend
+   * charts and the download breakdown pies, which slice `selection`'s window out of it.
+   */
   funnel: SourceResult<FunnelData>
+  /** The map and table over `selection`'s window. Never scoped to `country`. */
+  funnelCountries: SourceResult<FunnelCountriesData>
   umami: SourceResult<UmamiData>
   umamiSiteUrls: UmamiSiteUrls
   cloudflare: SourceResult<CloudflareData>
@@ -52,18 +64,19 @@ export interface AcquisitionData extends SelectionEnvelope {
   posthog: SourceResult<PostHogData>
 }
 
-/** The Product page's sources: active use, settings adoption, payment, retention, and feedback & errors. */
+/** The Product page's sources: active use, settings adoption, feature usage, payment, retention, and feedback & errors. */
 export interface ProductData extends SelectionEnvelope {
   cloudflare: SourceResult<CloudflareData>
   paddle: SourceResult<PaddleData>
   license: SourceResult<LicenseData>
   feedbackAndErrors: SourceResult<FeedbackAndErrorsData>
   settingsAdoption: SourceResult<SettingsAdoption>
+  featureUsage: SourceResult<FeatureUsageData>
 }
 
 /** Every source, used by the agent-readable report endpoint (which dumps all sections at once). */
 export interface DashboardData extends SelectionEnvelope {
-  /** Always the last 30 UTC days, independent of `selection` (the funnel section's own window). */
+  /** The last 180 UTC days, independent of `selection`, all countries (the report prints the last 30). */
   funnel: SourceResult<FunnelData>
   umami: SourceResult<UmamiData>
   cloudflare: SourceResult<CloudflareData>
@@ -74,6 +87,7 @@ export interface DashboardData extends SelectionEnvelope {
   license: SourceResult<LicenseData>
   feedbackAndErrors: SourceResult<FeedbackAndErrorsData>
   settingsAdoption: SourceResult<SettingsAdoption>
+  featureUsage: SourceResult<FeatureUsageData>
 }
 
 const sourceTimeoutMs = 20_000
@@ -137,18 +151,51 @@ function umamiSiteUrls(env: DashboardEnv): UmamiSiteUrls {
 // lets those degrade to dashes inside. `fetchCloudflareSource` is shared by both pages: it's cached
 // per selection (`cache.ts`), so the Acquisition and Product loads hit one cache entry, not two fetches.
 
-/** The funnel table source: always the last 30 UTC days, independent of the selection. */
-export function fetchFunnelSource(env: DashboardEnv): Promise<SourceResult<FunnelData>> {
+/**
+ * The per-day funnel source: the last `days` UTC days (181 unless a stepped-back window needs more, see
+ * `funnelDaysFor`), optionally per country.
+ */
+export function fetchFunnelSource(
+  env: DashboardEnv,
+  country: string | null = null,
+  days: number = funnelFetchDays,
+): Promise<SourceResult<FunnelData>> {
   return guardedFetch(env.LICENSE_SERVER_ADMIN_TOKEN, 'Funnel', () =>
-    fetchFunnelData({
-      LICENSE_SERVER_ADMIN_TOKEN: env.LICENSE_SERVER_ADMIN_TOKEN,
-      WORKER_BASE_URL: env.WORKER_BASE_URL,
-      UMAMI_API_URL: env.UMAMI_API_URL,
-      UMAMI_USERNAME: env.UMAMI_USERNAME,
-      UMAMI_PASSWORD: env.UMAMI_PASSWORD,
-      UMAMI_WEBSITE_ID: env.UMAMI_WEBSITE_ID,
-      PADDLE_API_KEY_LIVE: env.PADDLE_API_KEY_LIVE,
-    }),
+    fetchFunnelData(
+      {
+        LICENSE_SERVER_ADMIN_TOKEN: env.LICENSE_SERVER_ADMIN_TOKEN,
+        WORKER_BASE_URL: env.WORKER_BASE_URL,
+        UMAMI_API_URL: env.UMAMI_API_URL,
+        UMAMI_USERNAME: env.UMAMI_USERNAME,
+        UMAMI_PASSWORD: env.UMAMI_PASSWORD,
+        UMAMI_WEBSITE_ID: env.UMAMI_WEBSITE_ID,
+        PADDLE_API_KEY_LIVE: env.PADDLE_API_KEY_LIVE,
+      },
+      country,
+      days,
+    ),
+  )
+}
+
+/** The per-country funnel (map + table) over the picker's window. Gated on the worker token like the funnel. */
+export function fetchFunnelCountriesSource(
+  env: DashboardEnv,
+  selection: DashboardSelection,
+): Promise<SourceResult<FunnelCountriesData>> {
+  return guardedFetch(env.LICENSE_SERVER_ADMIN_TOKEN, 'Countries', () =>
+    fetchFunnelCountriesData(
+      {
+        LICENSE_SERVER_ADMIN_TOKEN: env.LICENSE_SERVER_ADMIN_TOKEN,
+        WORKER_BASE_URL: env.WORKER_BASE_URL,
+        UMAMI_API_URL: env.UMAMI_API_URL,
+        UMAMI_USERNAME: env.UMAMI_USERNAME,
+        UMAMI_PASSWORD: env.UMAMI_PASSWORD,
+        UMAMI_WEBSITE_ID: env.UMAMI_WEBSITE_ID,
+      },
+      // The charts' days: for today's window that's the range's complete days plus today.
+      windowDays(viewWindow(selection.range, selection.end, new Date().toISOString().slice(0, 10))),
+      selection.end,
+    ),
   )
 }
 
@@ -228,6 +275,18 @@ export function fetchSettingsAdoptionSource(
   )
 }
 
+export function fetchFeatureUsageSource(
+  env: DashboardEnv,
+  selection: DashboardSelection,
+): Promise<SourceResult<FeatureUsageData>> {
+  return guardedFetch(env.LICENSE_SERVER_ADMIN_TOKEN, 'Feature usage', () =>
+    fetchFeatureUsageData(
+      { LICENSE_SERVER_ADMIN_TOKEN: env.LICENSE_SERVER_ADMIN_TOKEN, WORKER_BASE_URL: env.WORKER_BASE_URL },
+      selection,
+    ),
+  )
+}
+
 export function fetchFeedbackAndErrorsSource(
   env: DashboardEnv,
   selection: DashboardSelection,
@@ -243,9 +302,16 @@ export function fetchFeedbackAndErrorsSource(
 // --- Per-page composers -----------------------------------------------------------------------
 
 /** Fetches only the sources the Acquisition page (`/`) renders, in parallel. */
-export async function fetchAcquisitionData(env: DashboardEnv, selection: DashboardSelection): Promise<AcquisitionData> {
-  const [funnel, umami, cloudflare, github, githubStars, posthog] = await Promise.all([
-    fetchFunnelSource(env),
+export async function fetchAcquisitionData(
+  env: DashboardEnv,
+  selection: DashboardSelection,
+  country: string | null = null,
+): Promise<AcquisitionData> {
+  const today = new Date().toISOString().slice(0, 10)
+  const funnelDays = funnelDaysFor(viewWindow(selection.range, selection.end, today), today)
+  const [funnel, funnelCountries, umami, cloudflare, github, githubStars, posthog] = await Promise.all([
+    fetchFunnelSource(env, country, funnelDays),
+    fetchFunnelCountriesSource(env, selection),
     fetchUmamiSource(env, selection),
     fetchCloudflareSource(env, selection),
     fetchGitHubSource(env),
@@ -255,7 +321,9 @@ export async function fetchAcquisitionData(env: DashboardEnv, selection: Dashboa
   return {
     selection,
     updatedAt: new Date().toISOString(),
+    country,
     funnel,
+    funnelCountries,
     umami,
     umamiSiteUrls: umamiSiteUrls(env),
     cloudflare,
@@ -267,12 +335,13 @@ export async function fetchAcquisitionData(env: DashboardEnv, selection: Dashboa
 
 /** Fetches only the sources the Product page (`/product`) renders, in parallel. */
 export async function fetchProductData(env: DashboardEnv, selection: DashboardSelection): Promise<ProductData> {
-  const [cloudflare, paddle, license, feedbackAndErrors, settingsAdoption] = await Promise.all([
+  const [cloudflare, paddle, license, feedbackAndErrors, settingsAdoption, featureUsage] = await Promise.all([
     fetchCloudflareSource(env, selection),
     fetchPaddleSource(env, selection),
     fetchLicenseSource(env),
     fetchFeedbackAndErrorsSource(env, selection),
     fetchSettingsAdoptionSource(env, selection),
+    fetchFeatureUsageSource(env, selection),
   ])
   return {
     selection,
@@ -282,16 +351,13 @@ export async function fetchProductData(env: DashboardEnv, selection: DashboardSe
     license,
     feedbackAndErrors,
     settingsAdoption,
+    featureUsage,
   }
 }
 
 /** Fetches all dashboard data sources in parallel. Used by the agent-readable report API. */
-export async function fetchDashboardData(
-  env: DashboardEnv,
-  rangeParam: string | null,
-  dayParam: string | null = null,
-): Promise<DashboardData> {
-  const selection = resolveSelection(rangeParam, dayParam)
+export async function fetchDashboardData(env: DashboardEnv, rangeParam: string | null): Promise<DashboardData> {
+  const selection = resolveSelection(rangeParam)
 
   const [
     funnel,
@@ -304,6 +370,7 @@ export async function fetchDashboardData(
     license,
     feedbackAndErrors,
     settingsAdoption,
+    featureUsage,
   ] = await Promise.all([
     fetchFunnelSource(env),
     fetchUmamiSource(env, selection),
@@ -315,6 +382,7 @@ export async function fetchDashboardData(
     fetchLicenseSource(env),
     fetchFeedbackAndErrorsSource(env, selection),
     fetchSettingsAdoptionSource(env, selection),
+    fetchFeatureUsageSource(env, selection),
   ])
 
   return {
@@ -330,5 +398,6 @@ export async function fetchDashboardData(
     license,
     feedbackAndErrors,
     settingsAdoption,
+    featureUsage,
   }
 }

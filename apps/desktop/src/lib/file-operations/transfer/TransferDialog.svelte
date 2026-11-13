@@ -13,6 +13,7 @@
         validateDisallowedChars,
         validateNameLength,
         validateNotEmpty,
+        validateShareNamed,
     } from '#lib/utils/filename-validation.js'
     import { createTransferDestExistsCheck } from './transfer-dest-exists.svelte'
     import { conflictPolicyFromMcpName } from './conflict-policy'
@@ -30,11 +31,22 @@
     import S3CostLine from '../S3CostLine.svelte'
     import { costRequestFor } from '../s3-cost-line'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
+    import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
     import TextInput from '#lib/ui/TextInput.svelte'
     import Button from '#lib/ui/Button.svelte'
     import Select, { type SelectItem } from '#lib/ui/Select.svelte'
     import ToggleGroup, { type ToggleGroupOption } from '#lib/ui/ToggleGroup.svelte'
     import SectionCard from '#lib/ui/SectionCard.svelte'
+    import Checkbox from '#lib/ui/Checkbox.svelte'
+    import LinkButton from '#lib/ui/LinkButton.svelte'
+    import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
+    import {
+        MAC_ONLY_FILES_SETTING,
+        macOnlyFilesFor,
+        macOnlyLinkKey,
+        macOnlyToggleStartsOn,
+        openMacOnlyFilesSetting,
+    } from './mac-only-files'
     import {
         confirmLabelKey,
         generateTitle,
@@ -63,6 +75,7 @@
     import { t, tString } from '#lib/intl/messages.svelte.js'
     import { isRenameInPlace, resolveTransferTarget } from './transfer-target'
     import { dependOn } from '#lib/utils/reactivity.js'
+    import { joinPath } from '#lib/path/grammar.js'
 
     const log = getAppLogger('transferDialog')
 
@@ -74,19 +87,16 @@
         fileCount: number
         folderCount: number
         sourceFolderPath: string
+        /** Shown in place of `sourceFolderPath` when that path means nothing to the user (a drop from another app). */
+        sourceDisplay?: string
         /** Source volume ID (like "root", "mtp-336592896:65537") */
         sourceVolumeId: string
         /** Destination volume ID */
         destVolumeId: string
-        /** When true, dialog auto-confirms without user interaction (MCP). */
-        autoConfirm?: boolean
-        /** Conflict resolution policy for auto-confirm (MCP). */
-        autoConfirmOnConflict?: string
-        /** MCP round-trip id, present only for an auto-confirmed MCP op. Only used
-         *  by the compress auto-confirm abort (target archive exists → dialog stays
-         *  open): the FE then acks the round-trip WITHOUT an operationId, since no
-         *  op spawned. The normal spawn reply happens in the progress state. */
-        mcpRequestId?: string
+        /** An MCP caller's `onConflict`: the policy this dialog opens on, as a preset. */
+        presetOnConflict?: string
+        /** Who to name when this opened by itself under the arming guard (`ModalDialog`). */
+        startedBy?: ToolInitiator
         /**
          * Rename mode: the ONE source moves to this name in place (F2 on a big S3
          * folder, `pane/rename-as-move.ts`). The path box holds folder + name, the
@@ -95,7 +105,7 @@
         newName?: string
         onConfirm: (payload: TransferConfirmPayload) => void
         /** Takes this dialog's own confirm for as long as it's mounted, so an MCP
-         *  `dialog confirm` presses the same button a person does. Returns the
+         *  `dialog_confirm` presses the same button a person does. Returns the
          *  unregister. */
         registerConfirmer?: (confirm: TransferConfirmer) => () => void
         onCancel: () => void
@@ -111,12 +121,12 @@
         fileCount,
         folderCount,
         sourceFolderPath,
+        sourceDisplay,
         sourceVolumeId,
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Part of Props interface, used by parent
         destVolumeId,
-        autoConfirm = false,
-        autoConfirmOnConflict,
-        mcpRequestId,
+        presetOnConflict,
+        startedBy,
         newName,
         onConfirm,
         registerConfirmer,
@@ -191,17 +201,29 @@
     // handler silently awaits is how a click reads as "nothing happened".
     let confirmPending = $state(false)
 
-    // An auto-confirming caller's named policy ("Ask for each" when it named none),
-    // else the person's saved one (`remembered-conflict-policy.ts`). The MCP map is
-    // shared with the `dialog confirm` path (`conflict-policy.ts`); the two used
-    // to keep private copies that had drifted on the conditional names.
-    const savedConflictPolicy = autoConfirm ? null : readRememberedConflictPolicy()
-    let conflictPolicy = $state<ConflictResolution>(
-        savedConflictPolicy ?? conflictPolicyFromMcpName(autoConfirmOnConflict) ?? 'stop',
-    )
-    let conflictPolicySource = $state<ConflictPolicySource>(autoConfirm ? 'explicit' : 'remembered')
+    // An MCP caller's preset takes the place of the person's saved policy for this one
+    // dialog (`remembered-conflict-policy.ts`). The MCP map is shared with the
+    // `dialog_confirm` path (`conflict-policy.ts`); the two used to keep private copies
+    // that had drifted on the conditional names.
+    const presetConflictPolicy = conflictPolicyFromMcpName(presetOnConflict)
+    const savedConflictPolicy = readRememberedConflictPolicy()
+    let conflictPolicy = $state<ConflictResolution>(presetConflictPolicy ?? savedConflictPolicy)
+    let conflictPolicySource = $state<ConflictPolicySource>(presetConflictPolicy ? 'preset' : 'remembered')
     // "Remember this choice": ticked when a choice is saved; a confirm saves by it.
-    let rememberConflictChoice = $state(savedConflictPolicy !== null && rememberStartsTicked(savedConflictPolicy))
+    let rememberConflictChoice = $state(rememberStartsTicked(savedConflictPolicy))
+
+    // "Skip Mac-only hidden files" (#314): starts from the setting, and is always a one-off
+    // override for this operation (flipping it never writes the setting; the link opens it).
+    // Until the person touches it, it follows a default they change through that link.
+    let macOnlyPolicy = $state(getSetting(MAC_ONLY_FILES_SETTING))
+    let skipMacOnlyFiles = $state(macOnlyToggleStartsOn(getSetting(MAC_ONLY_FILES_SETTING)))
+    let macOnlyToggleTouched = false
+    onMount(() =>
+        onSpecificSettingChange(MAC_ONLY_FILES_SETTING, (policy) => {
+            macOnlyPolicy = policy
+            if (!macOnlyToggleTouched) skipMacOnlyFiles = macOnlyToggleStartsOn(policy)
+        }),
+    )
 
     // Filter to only actual volumes (not favorites)
     const actualVolumes = $derived(
@@ -271,6 +293,7 @@
         getConfirmed: () => confirmed,
         getDestroyed: () => destroyed,
         getScanPurpose: () => (activeOperationType === 'compress' ? 'compress' : 'transfer'),
+        getMacOnlyFiles: () => (isRenameMode ? 'include' : macOnlyFilesFor(skipMacOnlyFiles)),
     })
 
     // Cheap top-level conflict check (one dest listing). Runs in parallel with the
@@ -320,7 +343,7 @@
             choiceVisible: conflictChoiceVisible,
         }),
     )
-    /** Set while the radios sit on a remembered policy that overwrites: the note under them says so. */
+    /** Set while the radios sit on a remembered or preset policy that overwrites: the note under them says so. */
     const rememberedOverwriteReach = $derived(
         overwriteNoteReach({ policy: conflictPolicy, source: conflictPolicySource }),
     )
@@ -405,8 +428,9 @@
 
     const pathError = $derived.by(() => {
         if (isRenameMode) return renamePathError()
-        if (singleTransfer && !namedTarget) return validateNotEmpty('').message
-        const structural = validateDirectoryPath(namedTarget ? `${namedTarget.parent}/${namedTarget.name}` : editedPath)
+        // No target: a server with no share (`\\nas` on Windows) says so; anything else lacks a name.
+        if (singleTransfer && !namedTarget) return validateShareNamed(editedPath).message || validateNotEmpty('').message
+        const structural = validateDirectoryPath(namedTarget ? joinPath(namedTarget.parent, namedTarget.name) : editedPath)
         if (structural.severity === 'error') return structural.message
         // `fullPath` is already rooted; `anchorOnVolume` passes a path on the volume through.
         return getPathValidationError(
@@ -452,7 +476,7 @@
     // asks the same question before it writes and refuses anyway, so an enabled button
     // only led to that refusal in an extra dialog. A notice gone stale (the folder
     // became writable while the dialog was open) clears on the next edit of the path.
-    // MCP auto-confirm skips the button and meets the backend's typed refusal instead.
+    // MCP `dialog_confirm` skips the button and meets the backend's typed refusal instead.
     const REFUSAL_KEY = {
         readOnlyFilesystem: 'fileOperations.transferDialog.destinationReadOnly',
         noPermission: 'fileOperations.transferDialog.destinationNoPermission',
@@ -508,14 +532,11 @@
     })
 
     /**
-     * Pending conflict check, captured so `handleConfirm` can await it under the
-     * one policy that needs its result (see `needsConflictNames`).
+     * Pending conflict check, captured so the mount and the path effect share one.
      *
      * The check runs on mount, in parallel with the (potentially slow) scan
      * preview — it's just one cheap dest listing and doesn't need the recursive
-     * byte scan. It's assigned synchronously in `onMount` BEFORE the auto-confirm
-     * branch, so the MCP fast path's `handleConfirm` await sees a real promise
-     * (not `undefined`) and dispatches with `conflictNames` populated.
+     * byte scan. It's assigned synchronously in `onMount`.
      */
     let conflictCheckPromise: Promise<void> | null = $state(null)
 
@@ -555,7 +576,7 @@
 
         // Focus and select the path input
         await tick()
-        // Closed while resolving the home dir (an MCP `dialog confirm`, or a quick
+        // Closed while resolving the home dir (an MCP `dialog_confirm`, or a quick
         // Escape): the props are already gone, so start nothing. The scan start's
         // own reads would throw. `../DETAILS.md` § "A dialog's async start can
         // outlive it".
@@ -574,18 +595,10 @@
         scan.start()
 
         // Run the cheap top-level conflict check in parallel with the scan preview
-        // (one dest listing, not the recursive byte scan). Assigned BEFORE the
-        // auto-confirm branch so the fast path's `handleConfirm` await guard sees a
-        // real promise. Compress makes ONE new file, so multi-file dest conflicts
+        // (one dest listing, not the recursive byte scan). Compress makes ONE new file, so multi-file dest conflicts
         // are meaningless — it skips the check and uses the dest-exists affordance.
         if (activeOperationType !== 'compress' && !isRenameMode && !pathError) {
             conflictCheckPromise ??= conflicts.check()
-        }
-
-        // Auto-confirm if MCP requested it (after a tick so the dialog is fully initialized)
-        if (autoConfirm) {
-            await tick()
-            await handleConfirm(true)
         }
     })
 
@@ -608,26 +621,6 @@
         }
     })
 
-    /**
-     * Whether this confirm needs the upfront conflict NAMES before it dispatches.
-     *
-     * Only `skip` does: `pre_known_conflicts` is a bulk-skip perf optimization the
-     * backend reads under that one resolution and ignores under every other
-     * (`build_pre_skip_set` in `transfer_driver/mod.rs` returns an empty set unless
-     * `config_resolution == Skip`). Under `stop` the backend prompts per clash at
-     * runtime, so dispatching with `conflicts: []` costs information, never safety.
-     *
-     * Only the auto-confirm waits for them: it fires on mount, before the check
-     * can have answered, and nobody is watching the button. A person can't reach
-     * `skip` while the check is running (the policy radios only render once it's
-     * done), and an MCP `dialog confirm` answers within its ack budget, so both
-     * dispatch with whatever names the check has by then. A dest listing can take
-     * minutes on a big remote folder.
-     */
-    function needsConflictNames(isAuto: boolean): boolean {
-        return isAuto && dispatchPolicy === 'skip'
-    }
-
     /** The policy this confirm sends, saving the default "Remember this choice" asks for on the way. */
     function commitConflictPolicy(): ConflictResolution {
         rememberConflictPolicy({
@@ -641,37 +634,23 @@
     }
 
     /** Resolves `true` once the press reached `onConfirm`, `false` when a guard
-     *  stopped it (an MCP `dialog confirm` answers the agent from that). */
-    async function handleConfirm(
-        isAuto = false,
-        { startInBackground = false, mcpRequestId: confirmRequestId }: ConfirmOptions = {},
-    ): Promise<boolean> {
+     *  stopped it (an MCP `dialog_confirm` answers the agent from that). */
+    async function handleConfirm({
+        startInBackground = false,
+        mcpRequestId: confirmRequestId,
+    }: ConfirmOptions = {}): Promise<boolean> {
         // A refused source can't be read, so there's nothing to confirm. A confirm that
-        // beats the refusal (MCP auto-confirm) reaches the backend, which refuses it typed.
+        // beats the refusal (MCP `dialog_confirm`) reaches the backend, which refuses it typed.
         if (pathError || scan.sourceRefusal || confirmed) return false
         confirmed = true
         confirmPending = true
-        // Compress auto-confirm must not silently overwrite an existing archive:
-        // proceed unattended only when the target doesn't exist; else stay open.
-        if (activeOperationType === 'compress' && isAuto && (await destExists.probeExists())) {
-            confirmed = false
-            confirmPending = false
-            // Ack the MCP round-trip WITHOUT an operationId: no op spawned, the
-            // dialog stays open for the user to confirm the overwrite.
-            if (mcpRequestId) {
-                const { emit } = await import('@tauri-apps/api/event')
-                void emit('mcp-response', { requestId: mcpRequestId, ok: true })
-            }
-            return false
-        }
         // Same-volume move: dispatch IMMEDIATELY. No deep scan ever ran (the
         // backend renames server-side, zero bytes), so there's nothing to wait
         // for and no cached preview to consume — pass `previewId = null`, which
-        // the backend reads as "no preview" rather than a miss. The conflict
-        // check only gates `skip`.
+        // the backend reads as "no preview" rather than a miss.
         if (isSameVolumeMove) {
             scan.cancelPreview()
-            await confirmTransfer({ previewId: null, isAuto, startInBackground, confirmRequestId })
+            confirmTransfer({ previewId: null, startInBackground, confirmRequestId })
             return true
         }
         // Wait for `startScanPreview` so `previewId` is non-null on a fast
@@ -684,26 +663,26 @@
         // the `confirmed` guard keeps `handleCancel` away from `freeAndCleanup`,
         // so its result would sit until a TTL sweep. The IPC only mints an id
         // and spawns the walk, so it returns promptly even on a wedged share.
-        // The conflict check does NOT gate this path: it's a dest listing that
-        // can take minutes on a big remote dir, and only `skip` consumes its
-        // names.
+        // The conflict check does NOT gate a confirm: it's a dest listing that can
+        // take minutes on a big remote dir. Nobody reaches `skip` while it's running
+        // (the radios only render once it's done, and a remembered or preset one
+        // waits for them), and `pre_known_conflicts` is only a bulk-skip optimization
+        // the backend reads under that one policy, so an MCP `dialog_confirm` naming
+        // `skip_all` early costs a little time, never safety.
         await scan.scanStarted
-        await confirmTransfer({ previewId: scan.previewId, isAuto, startInBackground, confirmRequestId })
+        confirmTransfer({ previewId: scan.previewId, startInBackground, confirmRequestId })
         return true
     }
 
-    async function confirmTransfer({
+    function confirmTransfer({
         previewId,
-        isAuto,
         startInBackground,
         confirmRequestId,
     }: {
         previewId: string | null
-        isAuto: boolean
         startInBackground: boolean
         confirmRequestId: string | undefined
     }) {
-        if (needsConflictNames(isAuto) && !isRenameMode) await (conflictCheckPromise ??= conflicts.check())
         onConfirm({
             destination: targetPath,
             destinationName: namedTarget?.name,
@@ -712,6 +691,8 @@
             conflictResolution: commitConflictPolicy(),
             operationType: activeOperationType,
             preKnownConflicts: conflicts.conflictNames,
+            // Rename mode shows no toggle: a rename leaves nothing out, whatever the default.
+            macOnlyFiles: isRenameMode ? 'include' : macOnlyFilesFor(skipMacOnlyFiles),
             ...(isRenameMode ? { newName: renameTarget.leaf } : {}),
             ...(activeOperationType === 'move' &&
             isRenameInPlace({ target: namedTarget, sourcePath: sourcePaths[0], sourceVolumeId })
@@ -723,16 +704,18 @@
         })
     }
 
-    // An MCP `dialog confirm` is the Confirm button under a policy the agent named:
-    // same path, same box contents, same preview. Registered during init, so a
+    // An MCP `dialog_confirm` is the Confirm button, under a policy the caller named
+    // or else the one on show: same path, same box contents, same preview. Registered during init, so a
     // confirm that lands while the mount is still resolving the home dir finds it.
     // Asking for the background presses the Background button instead. The
     // agent's round-trip id rides the payload, so the start answers it with the
     // operation's id; a press a guard stopped says so here.
     const unregisterConfirmer = registerConfirmer?.(async (policy, options) => {
-        conflictPolicy = policy
-        conflictPolicySource = 'explicit'
-        return (await handleConfirm(false, options)) ? 'pressed' : 'notStarted'
+        if (policy !== undefined) {
+            conflictPolicy = policy
+            conflictPolicySource = 'explicit'
+        }
+        return (await handleConfirm(options)) ? 'pressed' : 'notStarted'
     })
 
     function handleCancel() {
@@ -755,7 +738,7 @@
      */
     function confirmFromUser(options: ConfirmOptions = {}) {
         if (targetRefusal) return
-        void handleConfirm(false, options)
+        void handleConfirm(options)
     }
 
     function handleKeydown(event: KeyboardEvent) {
@@ -787,6 +770,7 @@
     titleId="dialog-title"
     onkeydown={handleKeydown}
     dialogId="transfer-confirmation"
+    {startedBy}
     onclose={handleCancel}
     containerStyle="width: 500px"
     growDownward
@@ -815,7 +799,10 @@
              it's too long for the row (the tail carries the meaning). -->
         <SectionCard label={tString('fileOperations.transferDialog.sourceGroupTitle')}>
             <!-- The action writes the text and carries the full path as its `title`. -->
-            <div class="source-path" use:useShortenMiddle={{ text: sourceFolderPath, preferBreakAt: '/' }}></div>
+            <div
+                class="source-path"
+                use:useShortenMiddle={{ text: sourceDisplay ?? sourceFolderPath, preferBreakAt: sourceDisplay ? ' ' : '/' }}
+            ></div>
         </SectionCard>
 
         <!-- Where the items go: volume, then the editable path on that volume. -->
@@ -887,6 +874,26 @@
                         <p id="transfer-path-warning" class="path-warning">{targetWarning}</p>
                     {/if}
                 </div>
+
+                <!-- What this one transfer leaves out (#314). The link opens the setting
+                     the toggle started from; flipping the toggle never changes it. A
+                     rename leaves nothing out, so rename mode has no toggle. -->
+                {#if !isRenameMode}
+                    <div class="mac-only-row">
+                        <Checkbox
+                            checked={skipMacOnlyFiles}
+                            onCheckedChange={(checked: boolean) => {
+                                skipMacOnlyFiles = checked
+                                macOnlyToggleTouched = true
+                            }}
+                        >
+                            {tString('fileOperations.transferDialog.macOnlyFiles.toggle')}
+                        </Checkbox>
+                        <LinkButton onclick={() => void openMacOnlyFilesSetting()}>
+                            {tString(macOnlyLinkKey(macOnlyPolicy))}
+                        </LinkButton>
+                    </div>
+                {/if}
             </div>
         </SectionCard>
 
@@ -991,6 +998,7 @@
                 rememberConflictChoice = remember
             }}
             {rememberedOverwriteReach}
+            overwriteNoteIsPreset={conflictPolicySource === 'preset'}
         />
     </div>
 
@@ -1110,6 +1118,16 @@
 
     .root-echo p {
         margin: 0;
+    }
+
+    /* The toggle, then its link on the same line, wrapping under it when the dialog is narrow. */
+    .mac-only-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: var(--spacing-sm);
+        row-gap: var(--spacing-xs);
+        font-size: var(--font-size-sm);
     }
 
     .smb-native-note {

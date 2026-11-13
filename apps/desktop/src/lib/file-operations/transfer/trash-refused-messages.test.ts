@@ -5,28 +5,40 @@
  * failure until people stop reading it; too shy and the one user who needed the hint
  * gets "try again" under a folded disclosure, which is the report that started this.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
+import { withCapabilities } from '#lib/platform/test-platform.js'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import type { TrashRefusalKind } from '#lib/ipc/bindings.js'
 
 // `vi.hoisted`, because the mock factories below are hoisted above this file's imports
 // and run while another module is still loading: a plain `const` is still in its TDZ then.
-const { isMacOS, fdaIsMissing } = vi.hoisted(() => ({
-  isMacOS: vi.fn<() => boolean>(() => true),
+const { fdaIsMissing } = vi.hoisted(() => ({
   fdaIsMissing: vi.fn<() => boolean>(() => false),
 }))
 
-vi.mock('#lib/shortcuts/key-capture.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#lib/shortcuts/key-capture.js')>()),
-  isMacOS: () => isMacOS(),
-}))
+vi.hoisted(() => vi.stubGlobal('__CMDR_CAPABILITIES__', { fullDiskAccess: true }))
 vi.mock('#lib/onboarding/fda-status.svelte.js', () => ({
   fdaIsMissing: () => fdaIsMissing(),
 }))
+// The commands whose every key the user removed; the rest keep their real live keys.
+const unbound = vi.hoisted(() => new Set<string>())
+vi.mock(import('#lib/shortcuts/shortcuts-store.js'), async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual, getLiveShortcuts: (id: string) => (unbound.has(id) ? [] : actual.getLiveShortcuts(id)) }
+})
 
 import { getUserFriendlyMessage, mayBeAPermissionGrantAway } from './transfer-error-messages'
 
-const ALL_REASONS: TrashRefusalKind[] = ['notPermitted', 'locked', 'folderNotWritable', 'noTrashForVolume', 'other']
+const ALL_REASONS: TrashRefusalKind[] = [
+  'notPermitted',
+  'locked',
+  'folderNotWritable',
+  'ownedByAnotherUser',
+  'trashNotWritable',
+  'noTrashForVolume',
+  'other',
+]
 
 function refused(reason: TrashRefusalKind, itemCount = 7, onlineOnly = false) {
   return getUserFriendlyMessage({ type: 'trash_refused', itemCount, reason, message: 'os words', onlineOnly }, 'trash')
@@ -35,7 +47,7 @@ function refused(reason: TrashRefusalKind, itemCount = 7, onlineOnly = false) {
 describe('a refused trash', () => {
   beforeEach(() => {
     _setLocaleForTests('en-US')
-    isMacOS.mockReturnValue(true)
+    withCapabilities('fullDiskAccess')
     fdaIsMissing.mockReturnValue(false)
   })
 
@@ -62,20 +74,65 @@ describe('a refused trash', () => {
     }
   })
 
-  it('offers a permanent delete only where the location, not a permission, is what refused', () => {
+  // A refusing trash folder blocks only the trash: a permanent delete never goes
+  // near it, so it's the one way through Cmdr still has (cmdr-reports#104).
+  it('offers a permanent delete only where the trash, not the item, is what refused', () => {
     expect(refused('noTrashForVolume').suggestion).toContain('Shift+F8')
+    expect(refused('trashNotWritable').suggestion).toContain('Shift+F8')
+  })
+
+  it('names the delete-permanently key in the reader’s own spelling', () => {
+    onTestFinished(withPlatform('macos'))
+    expect(refused('noTrashForVolume').suggestion).toContain('with ⇧F8.')
+    expect(refused('trashNotWritable').suggestion).not.toContain('Shift+F8')
+  })
+
+  it('names the Delete permanently command once no key runs it', () => {
+    unbound.add('file.deletePermanently')
+    onTestFinished(() => {
+      unbound.clear()
+    })
+    expect(refused('noTrashForVolume').suggestion).toBe(
+      'Some places have no trash of their own, including cloud folders and most network drives. You can still delete the items with the Delete permanently command.',
+    )
+    expect(refused('trashNotWritable').suggestion).toContain('with the Delete permanently command.')
   })
 
   // A permanent delete needs the same permission the trash was refused, so offering it
   // there sends the user into a second refusal. Regression anchor: ERR-JQK62.
   it('never offers a permanent delete for a permission refusal', () => {
-    for (const reason of ['notPermitted', 'locked', 'folderNotWritable'] as const) {
+    for (const reason of ['notPermitted', 'locked', 'folderNotWritable', 'ownedByAnotherUser'] as const) {
       expect(refused(reason).suggestion).not.toContain('Shift+F8')
     }
   })
 
   it('tells the user how to unlock a Locked item', () => {
     expect(refused('locked').suggestion).toContain('Get Info')
+  })
+
+  // The reporter of ERR-KKQHK had Full Disk Access and an ordinary file, and Finder
+  // trashed it. With nothing more specific to say, pointing at Finder is the next step.
+  it('points an unexplained permission refusal at Finder', () => {
+    onTestFinished(withPlatform('macos'))
+    expect(refused('notPermitted').suggestion).toContain('Finder')
+    expect(refused('ownedByAnotherUser').suggestion).toContain('Finder')
+  })
+
+  it('points it at File Explorer or an administrator on Windows, and at permissions or sudo on Linux', () => {
+    const restore = withPlatform('windows')
+    try {
+      expect(refused('notPermitted').suggestion).toContain('File Explorer')
+      expect(refused('ownedByAnotherUser').suggestion).toContain('An administrator can still move them')
+    } finally {
+      restore()
+    }
+    onTestFinished(withPlatform('linux'))
+    expect(refused('notPermitted').suggestion).toContain('Check the folder’s permissions')
+    expect(refused('ownedByAnotherUser').suggestion).toContain('sudo in a terminal')
+    // `locked` keeps the macOS text: only macOS reads the lock flag, so Linux never sends it.
+    for (const reason of ALL_REASONS.filter((r) => r !== 'locked')) {
+      expect(refused(reason).suggestion).not.toMatch(/Finder|macOS/)
+    }
   })
 
   describe('the Full Disk Access line', () => {
@@ -99,9 +156,9 @@ describe('a refused trash', () => {
       expect(refused('other').suggestion).not.toContain('full disk access')
     })
 
-    it('stays away off macOS, where the permission does not exist', () => {
+    it('stays away where the OS has no such permission', () => {
       fdaIsMissing.mockReturnValue(true)
-      isMacOS.mockReturnValue(false)
+      withCapabilities()
       expect(refused('notPermitted').suggestion).not.toContain('full disk access')
     })
 

@@ -292,12 +292,15 @@ Copy-paste commands for common debugging scenarios. All include `info` as the ba
   `subprocess` says when `smbutil` / `smbclient` was stopped for not answering. Both are already at Debug in the log
   FILE, so a user's bundle answers this without a re-run.
 - **Directory listing**: `RUST_LOG=cmdr_listing=debug,info pnpm dev`
-- **File viewer**: `RUST_LOG=cmdr_lib::file_viewer=debug,FE:viewer=debug,info pnpm dev`
+- **File viewer**: `RUST_LOG=cmdr_viewer=debug,cmdr_lib::file_viewer=debug,FE:viewer=debug,info pnpm dev` (the core logs
+  as `cmdr_viewer`, the app's host as `cmdr_lib::file_viewer`)
 - **MTP (Android devices)**: `RUST_LOG=cmdr_lib::mtp=debug,FE:mtp=debug,info pnpm dev`
 - **Volume discovery + broadcast**: `RUST_LOG=cmdr_lib::volume_broadcast=debug,cmdr_lib::volumes=debug,info pnpm dev`
 - **AI/LLM**: `RUST_LOG=cmdr_lib::ai=debug,info pnpm dev`
 - **Licensing**: `RUST_LOG=cmdr_lib::licensing=debug,info pnpm dev`
-- **MCP server**: `RUST_LOG=cmdr_lib::mcp=debug,info pnpm dev`
+- **MCP server**: `RUST_LOG=cmdr_lib::mcp=debug,info pnpm dev`. Explicit `target:` strings like `mcp::server` and
+  `agent::tools` keep their names. A log call with no `target:` takes its module path.
+- **AI tools** (handlers and resources, for both callers): `RUST_LOG=cmdr_lib::tools=debug,info pnpm dev`
 - **All frontend logs**: `RUST_LOG=FE:=debug,info pnpm dev`
 - **Specific FE feature**: `RUST_LOG=FE:fileExplorer=debug,info pnpm dev`
 - **Everything (noisy deps suppressed)**: `RUST_LOG=debug,smb=warn,sspi=warn,mdns_sd=warn,hyper=warn pnpm dev`

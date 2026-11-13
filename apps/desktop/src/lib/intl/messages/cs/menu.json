@@ -147,11 +147,7 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFinder": "Zobrazit ve Finderu",
-  "@menu.file.showInFinder": {
-    "sourceHash": "c2a9c77"
-  },
-  "menu.file.showInFileManager": "Zobrazit ve správci souborů",
+  "menu.file.showInFileManager": "{platform, select, macos {Zobrazit ve Finderu} windows {Zobrazit v Průzkumníku souborů} other {Zobrazit ve správci souborů}}",
   "@menu.file.showInFileManager": {
     "sourceHash": "3ca4dad"
   },
@@ -162,6 +158,10 @@
   "menu.file.getInfo": "Informace",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.quit": "{platform, select, windows {Ukončit Cmdr} other {Ukončit Cmdr}}",
+  "@menu.file.quit": {
+    "sourceHash": "af7cf85"
   },
   "menu.file.quickLook": "Rychlý náhled",
   "@menu.file.quickLook": {
@@ -298,6 +298,10 @@
   "menu.view.calculateFolderSizes": "Spočítat velikosti složek",
   "@menu.view.calculateFolderSizes": {
     "sourceHash": "d2a83da"
+  },
+  "menu.view.fullScreen": "Režim celé obrazovky",
+  "@menu.view.fullScreen": {
+    "sourceHash": "674fe2a"
   },
   "menu.view.commandPalette": "Paleta příkazů…",
   "@menu.view.commandPalette": {
@@ -568,6 +572,18 @@
   "@menu.context.openWithDefault": {
     "sourceHash": "32a7cca"
   },
+  "menu.context.openWithPinned": "{app} (always)",
+  "@menu.context.openWithPinned": {
+    "sourceHash": "42f77aa"
+  },
+  "menu.context.openWithAlways": "Always open .{ext} files with",
+  "@menu.context.openWithAlways": {
+    "sourceHash": "a575375"
+  },
+  "menu.context.openWithAlwaysSystem": "Use the macOS default",
+  "@menu.context.openWithAlwaysSystem": {
+    "sourceHash": "6a5833f"
+  },
   "menu.context.openWithOther": "Jiné…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
@@ -647,6 +663,14 @@
   "menu.volume.ejectBusy": "Vysunout ({name}) (probíhá operace)",
   "@menu.volume.ejectBusy": {
     "sourceHash": "e2145a6"
+  },
+  "menu.volume.detachShare": "{platform, select, macos {Vysunout ({name})} windows {Odpojit ({name})} other {Odpojit ({name})}}",
+  "@menu.volume.detachShare": {
+    "sourceHash": "458748f"
+  },
+  "menu.volume.detachShareBusy": "{platform, select, macos {Vysunout ({name}) (probíhá operace)} windows {Odpojit ({name}) (probíhá operace)} other {Odpojit ({name}) (probíhá operace)}}",
+  "@menu.volume.detachShareBusy": {
+    "sourceHash": "d3578bf"
   },
   "menu.volume.ejectAll": "Vysunout vše",
   "@menu.volume.ejectAll": {

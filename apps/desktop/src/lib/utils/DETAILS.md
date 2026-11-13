@@ -221,7 +221,7 @@ re-probing. `logWebkitCompat()` (called from the main layout at boot) emits `err
 `isBelowSupportedMacOs(macosMajor)` is a third, unrelated answer: whether this Mac is older than `SUPPORTED_MACOS_MAJOR`
 (12), the range Cmdr is developed and tested against. The bundle's `minimumSystemVersion` is 10.15, deliberately lower,
 so 10 and 11 are best-effort and this predicate is where "best effort" is defined. It takes the number rather than
-fetching it, which keeps the module free of IPC: callers pass what `commands.getMacosMajorVersion()` returned (Catalina
+fetching it, which keeps the module free of IPC: callers pass what `commands.getOsMajorVersion()` returned (Catalina
 reports `10`, not `10.15`), and a version that didn't parse reads as supported. Floor rationale and the version
 evidence: `docs/notes/system-requirements-and-es2025.md`. The one caller is `maybeShowOldMacosNotice` in
 `routes/(main)/startup-gates.ts`, which turns a `true` into the once-per-machine best-effort dialog.
@@ -261,6 +261,13 @@ splices the answers into a copy of the shell at `.svelte-kit/cmdr-app.html`, whi
 than shipping a stringless guard. Locale matching is precomputed too, because the guard can't run the script-boundary
 rule: the payload carries a flat lowercase alias map so `zh-TW` lands on Traditional and never falls through to
 Simplified. Details: `apps/desktop/scripts/gen-boot-guard-lib.ts`.
+
+**A per-OS value is picked at runtime, by the guard.** A boot-guard key holding a `{platform, select, …}` block
+(`../intl/DETAILS.md` § Platform variants) is split by `platform-select.ts` and baked as its formatted branches; the
+guard's `pickText()` reads `window.__CMDR_PLATFORM__`'s branch, `other` when the global is missing, says `linux`, or
+names no branch. Why not pick by build target (`TAURI_ENV_PLATFORM`): plain `vite build` and the forced screen
+(`VITE_CMDR_FORCE_OLD_WEBKIT`) have no target, and the global is the answer the rest of the app reads. The guard never
+fires on Windows (WebView2 is evergreen), so these blocks fold Windows into `other`.
 
 **Gotcha**: because `appTemplate` is the generated path, `pnpm dev` does NOT hot-reload an edit to `src/app.html`.
 Restart the dev server after touching the shell.

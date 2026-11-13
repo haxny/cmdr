@@ -19,7 +19,7 @@ use tauri::AppHandle;
 use tauri_specta::Event;
 
 use crate::ignore_poison::IgnorePoison;
-use crate::security_log::{self, Heard, McpRejection, SecurityEvent, SignatureCheck};
+use crate::security_log::{self, Heard, McpRejection, SecurityEvent, SignatureCheck, SmbScope, SmbSignatureSource};
 
 const LOG_TARGET: &str = "security_notices";
 
@@ -35,8 +35,13 @@ pub enum AccessNotice {
     /// A web page in a browser tried to reach the MCP server (a non-loopback `Origin`). The
     /// origin itself is in the log, never here: it's a site the person visits.
     McpForeignOrigin,
-    /// A server reply on a signed session carried a bad or missing signature.
+    /// A server reply on a signed session carried a bad or missing signature. The session was
+    /// dropped, so Reconnect builds a fresh one.
     SmbSignatureRefused { volume_id: String },
+    /// Cmdr's direct connection to a share macOS mounted got a sign-in reply with a bad or missing
+    /// signature, so it never connected. The share stays on the kernel mount, so there's no Cmdr
+    /// session to reconnect (#1007).
+    SmbDirectSignatureRefused { volume_id: String },
     /// An offered update didn't carry Cmdr's signature, so nothing was installed.
     UpdateNotGenuine { version: String, check: SignatureCheck },
 }
@@ -62,7 +67,16 @@ fn notice_for(event: &SecurityEvent) -> Option<AccessNotice> {
         SecurityEvent::McpRejectionsStarted {
             reason: McpRejection::ForeignOrigin,
         } => Some(AccessNotice::McpForeignOrigin),
-        SecurityEvent::SmbSignatureRejectionsStarted { volume_id } => Some(AccessNotice::SmbSignatureRefused {
+        SecurityEvent::SmbSignatureRejectionsStarted {
+            scope: SmbScope::Volume(volume_id),
+            source: SmbSignatureSource::Session,
+        } => Some(AccessNotice::SmbSignatureRefused {
+            volume_id: volume_id.clone(),
+        }),
+        SecurityEvent::SmbSignatureRejectionsStarted {
+            scope: SmbScope::Volume(volume_id),
+            source: SmbSignatureSource::DirectConnection,
+        } => Some(AccessNotice::SmbDirectSignatureRefused {
             volume_id: volume_id.clone(),
         }),
         SecurityEvent::UpdateSignatureInvalid { version, check } => Some(AccessNotice::UpdateNotGenuine {
@@ -74,10 +88,26 @@ fn notice_for(event: &SecurityEvent) -> Option<AccessNotice> {
         }
         | SecurityEvent::McpRejectionsEnded { .. }
         | SecurityEvent::SmbSignatureRejectionsEnded { .. }
+        // A share listing's refusal: the listing's own error says it, and there's no share to
+        // reconnect or disconnect yet. Any source on a host scope is a listing's.
+        | SecurityEvent::SmbSignatureRejectionsStarted {
+            scope: SmbScope::Host(_),
+            ..
+        }
+        // A listing's source on a volume scope doesn't happen; no notice for a pairing nobody records.
+        | SecurityEvent::SmbSignatureRejectionsStarted {
+            scope: SmbScope::Volume(_),
+            source: SmbSignatureSource::ShareListing,
+        }
+        // Every place it happens already says so where the person is looking: the share list's
+        // error, the direct-connection notice, and the reconnecting pane (#931).
+        | SecurityEvent::SmbNegotiationRejectionsStarted { .. }
+        | SecurityEvent::SmbNegotiationRejectionsEnded { .. }
         | SecurityEvent::CloudAiConsentGiven
         | SecurityEvent::CloudAiConsentWithdrawn
         | SecurityEvent::McpServerTurnedOn { .. }
         | SecurityEvent::McpServerTurnedOff { .. }
+        | SecurityEvent::McpContentRead { .. }
         | SecurityEvent::ManagedPolicyApplied { .. }
         | SecurityEvent::UpdateInstalled { .. }
         | SecurityEvent::UpdateRefusedByPolicy { .. }
@@ -85,7 +115,10 @@ fn notice_for(event: &SecurityEvent) -> Option<AccessNotice> {
         | SecurityEvent::RecordingTurnedOff { .. }
         // The recovery notice has its own channel, since it names where the copy went:
         // `crate::state_recovery`.
-        | SecurityEvent::StateFileRecovered { .. } => None,
+        | SecurityEvent::StateFileRecovered { .. }
+        // The tool result already tells the person, on the rail; a notice would only repeat it.
+        | SecurityEvent::ContentRefusalsStarted { .. }
+        | SecurityEvent::ContentRefusalsEnded { .. } => None,
     }
 }
 
@@ -114,12 +147,12 @@ fn on_event(event: &SecurityEvent, _heard: Heard) {
 }
 
 fn emit(raise: gate::Raise) {
-    let Some(app) = APP.get() else {
-        return;
-    };
     let event = SecurityNoticeRaised {
         notice: raise.notice,
         count: raise.count,
+    };
+    let Some(app) = APP.get() else {
+        return;
     };
     if let Err(e) = event.emit(app) {
         log::warn!(target: LOG_TARGET, "A security notice didn't reach the windows: {e}");
@@ -173,7 +206,8 @@ mod tests {
         );
         assert_eq!(
             notice_for(&SecurityEvent::SmbSignatureRejectionsStarted {
-                volume_id: "smb-nas".into()
+                scope: SmbScope::Volume("smb-nas".into()),
+                source: SmbSignatureSource::Session,
             }),
             Some(AccessNotice::SmbSignatureRefused {
                 volume_id: "smb-nas".into()
@@ -193,6 +227,21 @@ mod tests {
         }
     }
 
+    /// A direct connection refused for its signature never got a session, so its notice is its own
+    /// kind, one with no Reconnect: the share stays on the kernel mount (#1007).
+    #[test]
+    fn a_direct_connection_refused_for_its_signature_raises_a_notice_without_a_session() {
+        assert_eq!(
+            notice_for(&SecurityEvent::SmbSignatureRejectionsStarted {
+                scope: SmbScope::Volume("smb-nas".into()),
+                source: SmbSignatureSource::DirectConnection,
+            }),
+            Some(AccessNotice::SmbDirectSignatureRefused {
+                volume_id: "smb-nas".into()
+            })
+        );
+    }
+
     /// A missing or wrong MCP token is the record's alone (cases 1 and 2 of #457), and so is
     /// everything that isn't a refusal, or is an episode's end.
     #[test]
@@ -210,8 +259,14 @@ mod tests {
                 count: 3,
             },
             SecurityEvent::SmbSignatureRejectionsEnded {
-                volume_id: "smb-nas".into(),
+                scope: SmbScope::Volume("smb-nas".into()),
+                source: SmbSignatureSource::Session,
                 count: 3,
+            },
+            // A share listing's refusal: the listing's own error says it where the person looks.
+            SecurityEvent::SmbSignatureRejectionsStarted {
+                scope: SmbScope::Host("testnas".into()),
+                source: SmbSignatureSource::ShareListing,
             },
             SecurityEvent::UpdateInstalled {
                 from_version: "0.52.0".into(),

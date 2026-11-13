@@ -7,7 +7,8 @@
  * keys the editor's live validation uses, so the two never drift apart.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
+import { withCapabilities } from '#lib/platform/test-platform.js'
 
 const { checkRenameValiditySpy, renameFileSpy } = vi.hoisted(() => ({
   checkRenameValiditySpy: vi.fn(),
@@ -36,6 +37,7 @@ const FILE: RenameTarget = {
   parentPath: '/dir',
   isDirectory: false,
   nameKind: 'file',
+  initiator: 'user',
 }
 const FOLDER: RenameTarget = {
   ...FILE,
@@ -43,6 +45,7 @@ const FOLDER: RenameTarget = {
   originalName: 'notes',
   isDirectory: true,
   nameKind: 'folder',
+  initiator: 'user',
 }
 
 /** Runs a save the backend refuses with `error`, and hands back what it said. */
@@ -62,7 +65,7 @@ describe('a name the backend turns down', () => {
     const message = await messageFor({ kind: 'nameTooLong', bytes: 300, max: 255 })
 
     expect(message).toBe(
-      tString('fileOperations.validation.nameTooLong', { kind: 'file', byteCount: '300', maxBytes: '255' }),
+      tString('fileOperations.validation.nameTooLong', { kind: 'file', byteCount: '300', maxBytes: '255', max: 255 }),
     )
   })
 
@@ -106,9 +109,9 @@ describe("a validity check that can't run at all", () => {
   }
 
   it("speaks the user's language, from the same typed vocabulary the rename itself uses", async () => {
-    const message = await messageForThrow(new MutationFailure({ type: 'volumeGone', volumeId: 'smb-naspi' }))
+    const message = await messageForThrow(new MutationFailure({ type: 'volumeGone', volumeId: 'smb-testshare' }))
 
-    expect(message).toBe(renderMutationError({ type: 'volumeGone', volumeId: 'smb-naspi' }, 'file'))
+    expect(message).toBe(renderMutationError({ type: 'volumeGone', volumeId: 'smb-testshare' }, 'file'))
   })
 
   it('keeps a deadline distinguishable from a refusal, without reading either sentence', async () => {
@@ -157,7 +160,7 @@ describe('a rename that copies', () => {
       '/dir/renamed',
       false,
       's3-1',
-      undefined,
+      'user',
       expect.objectContaining({ onStillRunning: expect.any(Function) as unknown }),
     )
   })
@@ -198,6 +201,7 @@ describe('the extension question on save', () => {
       path: '/dir/Logo.sketchbundle',
       originalName: 'Logo.sketchbundle',
       nameKind: 'package',
+      initiator: 'user',
     }
 
     const result = await executeRenameSave(sketch, 'Logo', 'ask')
@@ -206,6 +210,7 @@ describe('the extension question on save', () => {
   })
 
   it('asks before a plain folder turns into a listed package', async () => {
+    onTestFinished(withCapabilities('appBundles'))
     const plugins: RenameTarget = { ...FOLDER, path: '/dir/Plugins', originalName: 'Plugins' }
 
     const result = await executeRenameSave(plugins, 'Plugins.bundle', 'ask')
@@ -256,7 +261,7 @@ describe('a rename on a slow volume', () => {
   it('hands back at the deadline as still renaming, never as a failure, and settles as a success', async () => {
     const volume = slowRename()
 
-    const result = await performRename(FILE, 'renamed.txt', false, 'smb-naspi')
+    const result = await performRename(FILE, 'renamed.txt', false, 'smb-testshare')
 
     expect(result.type).toBe('still-renaming')
     volume.land()
@@ -268,7 +273,7 @@ describe('a rename on a slow volume', () => {
   it("settles with the volume's own reason when the slow rename is refused", async () => {
     const volume = slowRename()
 
-    const result = await performRename(FILE, 'renamed.txt', false, 'smb-naspi')
+    const result = await performRename(FILE, 'renamed.txt', false, 'smb-testshare')
     volume.refuse(new MutationFailure({ type: 'parentNotWritable', path: '/dir' }))
 
     expect(result.type).toBe('still-renaming')

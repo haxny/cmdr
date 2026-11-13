@@ -40,6 +40,14 @@
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
   },
+  "askCmdr.providerBusy.named": "Постачальник {provider} зараз зайнятий. Повторна спроба ({attemptText} з {attemptsText})…",
+  "@askCmdr.providerBusy.named": {
+    "sourceHash": "9929ca9"
+  },
+  "askCmdr.providerBusy.unnamed": "Ваш постачальник ШІ зараз зайнятий. Повторна спроба ({attemptText} з {attemptsText})…",
+  "@askCmdr.providerBusy.unnamed": {
+    "sourceHash": "d011865"
+  },
   "askCmdr.softCap.message": "Цей чат стає задовгим. У новому чаті відповіді будуть швидкими й зосередженими.",
   "@askCmdr.softCap.message": {
     "sourceHash": "60d2c54"
@@ -47,6 +55,10 @@
   "askCmdr.softCap.action": "Почати новий чат",
   "@askCmdr.softCap.action": {
     "sourceHash": "677d4c2"
+  },
+  "askCmdr.softCap.dismiss": "Закрити",
+  "@askCmdr.softCap.dismiss": {
+    "sourceHash": "48845bf"
   },
   "askCmdr.tool.appState.doing": "Перевірка того, що у вас відкрито",
   "@askCmdr.tool.appState.doing": {
@@ -409,6 +421,14 @@
   "@askCmdr.tool.outcome.toolUnavailable": {
     "sourceHash": "9d46d4e"
   },
+  "askCmdr.tool.outcome.inBackground": "чекає на ваш запит",
+  "@askCmdr.tool.outcome.inBackground": {
+    "sourceHash": "9fbcafe"
+  },
+  "askCmdr.tool.outcome.outcomeUnknown": "може ще тривати",
+  "@askCmdr.tool.outcome.outcomeUnknown": {
+    "sourceHash": "9cfa28d"
+  },
   "askCmdr.tool.outcome.repeatedCall": "пропущено: така спроба вже була",
   "@askCmdr.tool.outcome.repeatedCall": {
     "sourceHash": "059d9db"
@@ -593,6 +613,10 @@
   "@askCmdr.tool.preview.status.unsupportedVolume": {
     "sourceHash": "945bf7c"
   },
+  "askCmdr.tool.preview.status.protected": "залишається приватним",
+  "@askCmdr.tool.preview.status.protected": {
+    "sourceHash": "6a22c60"
+  },
   "askCmdr.tool.preview.status.noVolumeAtPath": "на диску, який не підʼєднано",
   "@askCmdr.tool.preview.status.noVolumeAtPath": {
     "sourceHash": "3b32abe"
@@ -617,13 +641,13 @@
   "@askCmdr.tool.preview.copyRefused": {
     "sourceHash": "5b856ff"
   },
-  "askCmdr.toolGroup.summary": "Переглянуто: {parts}",
+  "askCmdr.toolGroup.summary": "Опрацьовано: {parts}",
   "@askCmdr.toolGroup.summary": {
-    "sourceHash": "2808d11"
+    "sourceHash": "36aa191"
   },
-  "askCmdr.toolGroup.summaryRunning": "Перегляд: {parts}",
+  "askCmdr.toolGroup.summaryRunning": "Опрацювання: {parts}",
   "@askCmdr.toolGroup.summaryRunning": {
-    "sourceHash": "db287ea"
+    "sourceHash": "07bb931"
   },
   "askCmdr.toolGroup.folders": "{count, plural, one {{countText} папка} few {{countText} папки} many {{countText} папок} other {{countText} папки}}",
   "@askCmdr.toolGroup.folders": {
@@ -705,6 +729,30 @@
   "@askCmdr.error.rateLimited": {
     "sourceHash": "7b441e9"
   },
+  "askCmdr.error.modelNotInPlan.named": "Ваш тариф у постачальника {provider} не включає цю модель. Виберіть іншу модель у Параметрах або перейдіть на вищий тариф.",
+  "@askCmdr.error.modelNotInPlan.named": {
+    "sourceHash": "9f2c237"
+  },
+  "askCmdr.error.modelNotInPlan.unnamed": "Ваш тариф у цього постачальника ШІ не включає цю модель. Виберіть іншу модель у Параметрах або перейдіть на вищий тариф.",
+  "@askCmdr.error.modelNotInPlan.unnamed": {
+    "sourceHash": "b90bf30"
+  },
+  "askCmdr.error.requestTooLarge.named": "Постачальник {provider} відхилив запит: ліміт вашого тарифу менший, ніж один запит від Cmdr, адже кожен запит завжди містить інструкції Cmdr. Коротше повідомлення не допоможе. Перейдіть на більший тариф у постачальника {provider} або виберіть іншого постачальника в Параметрах.",
+  "@askCmdr.error.requestTooLarge.named": {
+    "sourceHash": "f878555"
+  },
+  "askCmdr.error.requestTooLarge.unnamed": "Ваш постачальник ШІ відхилив запит: ліміт вашого тарифу менший, ніж один запит від Cmdr, адже кожен запит завжди містить інструкції Cmdr. Коротше повідомлення не допоможе. Перейдіть на більший тариф або виберіть іншого постачальника в Параметрах.",
+  "@askCmdr.error.requestTooLarge.unnamed": {
+    "sourceHash": "b81536f"
+  },
+  "askCmdr.error.providerBusy.named": "Постачальник {provider} зараз надто зайнятий, щоб відповісти, навіть після кількох спроб. Зачекайте кілька хвилин, а потім надішліть повідомлення ще раз.",
+  "@askCmdr.error.providerBusy.named": {
+    "sourceHash": "9c1fad9"
+  },
+  "askCmdr.error.providerBusy.unnamed": "Ваш постачальник ШІ зараз надто зайнятий, щоб відповісти, навіть після кількох спроб. Зачекайте кілька хвилин, а потім надішліть повідомлення ще раз.",
+  "@askCmdr.error.providerBusy.unnamed": {
+    "sourceHash": "bf08be4"
+  },
   "askCmdr.error.budgetExhausted": "Ця відповідь досягла ліміту, перш ніж встигла завершитися. Спробуйте запитати конкретніше.",
   "@askCmdr.error.budgetExhausted": {
     "sourceHash": "ea2beb2"
@@ -721,17 +769,17 @@
   "@askCmdr.limit.wallTime": {
     "sourceHash": "fc47e07"
   },
-  "askCmdr.limit.repeatedCall.answered": "Ця відповідь раз у раз повторювала той самий пошук, тож Cmdr зупинив пошук, а відповідь складено з того, що вдалося знайти.",
+  "askCmdr.limit.repeatedCall.answered": "Ця відповідь раз у раз повторювала той самий пошук, тож Cmdr зупинив пошук і попросив відповісти на основі знайденого.",
   "@askCmdr.limit.repeatedCall.answered": {
-    "sourceHash": "884a9ae"
+    "sourceHash": "c603b8c"
   },
   "askCmdr.limit.repeatedCall.unfinished": "Ця відповідь раз у раз повторювала той самий пошук, тож Cmdr зупинив її, перш ніж вона встигла завершитися.",
   "@askCmdr.limit.repeatedCall.unfinished": {
     "sourceHash": "c21dbe9"
   },
-  "askCmdr.limit.noProgress.answered": "За останні {maxText} {max, plural, one {раунд} few {раунди} many {раундів} other {раунду}} пошуків ця відповідь не знайшла нічого нового, тож Cmdr зупинив пошук, а відповідь складено з того, що вдалося знайти.",
+  "askCmdr.limit.noProgress.answered": "За останні {maxText} {max, plural, one {раунд} few {раунди} many {раундів} other {раунду}} пошуків ця відповідь не знайшла нічого нового, тож Cmdr зупинив пошук і попросив відповісти на основі знайденого.",
   "@askCmdr.limit.noProgress.answered": {
-    "sourceHash": "6dc1bc0"
+    "sourceHash": "574fe02"
   },
   "askCmdr.limit.noProgress.unfinished": "За останні {maxText} {max, plural, one {раунд} few {раунди} many {раундів} other {раунду}} пошуків ця відповідь не знайшла нічого нового, тож Cmdr зупинив її, перш ніж вона встигла завершитися.",
   "@askCmdr.limit.noProgress.unfinished": {
@@ -745,9 +793,9 @@
   "@askCmdr.spendPause.question": {
     "sourceHash": "a59f9e2"
   },
-  "askCmdr.spendPause.estimateNote": "Це орієнтовна вартість за публічними цінами. Завдяки кешуванню у вашого постачальника реальна вартість зазвичай нижча.",
+  "askCmdr.spendPause.estimateNote": "Це орієнтовна вартість за публічними цінами. Токени з кешу враховано за зниженим тарифом.",
   "@askCmdr.spendPause.estimateNote": {
-    "sourceHash": "0ca2362"
+    "sourceHash": "cc8b4d1"
   },
   "askCmdr.spendPause.keepGoing": "Продовжити",
   "@askCmdr.spendPause.keepGoing": {
@@ -796,6 +844,22 @@
   "askCmdr.loadEarlier": "Завантажити попередні повідомлення",
   "@askCmdr.loadEarlier": {
     "sourceHash": "33fd46b"
+  },
+  "askCmdr.find.region": "Знайти в чаті",
+  "@askCmdr.find.region": {
+    "sourceHash": "df9554c"
+  },
+  "askCmdr.find.ariaLabel": "Знайти в цьому чаті",
+  "@askCmdr.find.ariaLabel": {
+    "sourceHash": "49be9b7"
+  },
+  "askCmdr.find.placeholder": "Знайти в чаті…",
+  "@askCmdr.find.placeholder": {
+    "sourceHash": "b26600e"
+  },
+  "askCmdr.find.loadedOnly": "Пошук серед завантажених повідомлень",
+  "@askCmdr.find.loadedOnly": {
+    "sourceHash": "8b4e09d"
   },
   "askCmdr.threads.open": "Чати",
   "@askCmdr.threads.open": {
@@ -853,9 +917,9 @@
   "@askCmdr.sessions.renameLabel": {
     "sourceHash": "17a3048"
   },
-  "askCmdr.sessions.archive": "Архівувати",
+  "askCmdr.sessions.archive": "Архівувати чат",
   "@askCmdr.sessions.archive": {
-    "sourceHash": "66f4804"
+    "sourceHash": "9bd687c"
   },
   "askCmdr.sessions.unarchive": "Повернути з архіву",
   "@askCmdr.sessions.unarchive": {
@@ -864,6 +928,22 @@
   "askCmdr.sessions.archivedBadge": "Заархівовано",
   "@askCmdr.sessions.archivedBadge": {
     "sourceHash": "bdb8650"
+  },
+  "askCmdr.sessions.clearSearch": "Очистити пошук",
+  "@askCmdr.sessions.clearSearch": {
+    "sourceHash": "3b7ea51"
+  },
+  "askCmdr.sessions.resultsLabel": "Знайдені чати",
+  "@askCmdr.sessions.resultsLabel": {
+    "sourceHash": "420272e"
+  },
+  "askCmdr.sessions.resultCount": "{count, plural, one {{countText} чат} few {{countText} чати} many {{countText} чатів} other {{countText} чату}}",
+  "@askCmdr.sessions.resultCount": {
+    "sourceHash": "e9d3144"
+  },
+  "askCmdr.sessions.wakeTitle": "{otherCount, plural, =0 {Активність: {folder}} one {Активність: {folder} і ще {otherCountText} папка} few {Активність: {folder} і ще {otherCountText} папки} many {Активність: {folder} і ще {otherCountText} папок} other {Активність: {folder} і ще {otherCountText} папки}}",
+  "@askCmdr.sessions.wakeTitle": {
+    "sourceHash": "923c7d2"
   },
   "askCmdr.composer.attach": "Запитати про вибране",
   "@askCmdr.composer.attach": {
@@ -953,6 +1033,10 @@
   "@askCmdr.cost.tokens": {
     "sourceHash": "6718764"
   },
+  "askCmdr.cost.tokensWithCache": "{countText} {count, plural, one {токен} few {токени} many {токенів} other {токена}}, {cached, plural, one {з них {cachedText} з кешу} few {з них {cachedText} з кешу} many {з них {cachedText} з кешу} other {з них {cachedText} з кешу}}",
+  "@askCmdr.cost.tokensWithCache": {
+    "sourceHash": "243a4d9"
+  },
   "askCmdr.cost.free": "безкоштовно, на пристрої",
   "@askCmdr.cost.free": {
     "sourceHash": "f04f869"
@@ -965,9 +1049,9 @@
   "@askCmdr.cost.underAmount": {
     "sourceHash": "4d8de57"
   },
-  "askCmdr.cost.estimateTooltip": "Сума вказана в USD і не враховує кешування на боці вашого постачальника. Ваш реальний рахунок, імовірно, становить лише частку цієї суми, бо спільний для наших викликів контекст кешується.",
+  "askCmdr.cost.estimateTooltip": "Це орієнтовна вартість у USD за публічними цінами вашого постачальника. Токени з кешу враховано за зниженим тарифом.",
   "@askCmdr.cost.estimateTooltip": {
-    "sourceHash": "200cd80"
+    "sourceHash": "d2b6d84"
   },
   "askCmdr.cost.unknown": "вартість невідома",
   "@askCmdr.cost.unknown": {
@@ -1141,17 +1225,17 @@
   "@askCmdr.renameReview.stopChecking": {
     "sourceHash": "4373037"
   },
-  "askCmdr.renameReview.checkUnfinished": "Cmdr ще не перевірив {count, plural, one {# файл} few {# файли} many {# файлів} other {# файлу}}, тож поки що не може перейменовувати.",
+  "askCmdr.renameReview.checkUnfinished": "{count, plural, one {Ще не перевірено # файл} few {Ще не перевірено # файли} many {Ще не перевірено # файлів} other {Ще не перевірено # файлу}}, тож Cmdr поки що не може перейменувати.",
   "@askCmdr.renameReview.checkUnfinished": {
-    "sourceHash": "c3c05ce"
+    "sourceHash": "1160511"
   },
   "askCmdr.renameReview.checkAgain": "Перевірити ще раз",
   "@askCmdr.renameReview.checkAgain": {
     "sourceHash": "fb7099a"
   },
-  "askCmdr.renameReview.needsAnotherLook": "Щось змінилося після того, як Cmdr перевірив ці назви, тож нічого не перейменовано. Перегляньте їх знову й спробуйте ще раз.",
+  "askCmdr.renameReview.needsAnotherLook": "Щось змінилося після того, як Cmdr перевірив ці назви, тож нічого не перейменовано. Перевірте назви й спробуйте ще раз.",
   "@askCmdr.renameReview.needsAnotherLook": {
-    "sourceHash": "36c6050"
+    "sourceHash": "5e7d2da"
   },
   "askCmdr.renameReview.couldntStart": "Cmdr не вдалося запустити це перейменування, і нічого не змінилося. Спробуйте ще раз за мить.",
   "@askCmdr.renameReview.couldntStart": {
@@ -1173,9 +1257,9 @@
   "@askCmdr.renameUndo.applied": {
     "sourceHash": "b06c599"
   },
-  "askCmdr.renameUndo.swapsSkipped": "Пропущено {countText} {count, plural, one {перейменування} few {перейменування} many {перейменувань} other {перейменування}}, у яких файли обмінюються назвами. Перейменуйте ці файли по одному.",
+  "askCmdr.renameUndo.swapsSkipped": "Пропущено {countText} {count, plural, one {перейменування, яке міняє назви місцями} few {перейменування, які міняють назви місцями} many {перейменувань, які міняють назви місцями} other {перейменування, які міняють назви місцями}}. Перейменуйте ці елементи по одному.",
   "@askCmdr.renameUndo.swapsSkipped": {
-    "sourceHash": "90e8dfc"
+    "sourceHash": "bb3ee75"
   },
   "askCmdr.renameUndo.notRecorded": "Журнал операцій вимкнено, тож це не можна відмінити.",
   "@askCmdr.renameUndo.notRecorded": {
@@ -1217,49 +1301,49 @@
   "@askCmdr.renameUndo.skipReason.drift.named": {
     "sourceHash": "70f663f"
   },
-  "askCmdr.renameUndo.skipReason.drift.counted": "Залишено як є {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}: вони змінилися після перейменування.",
+  "askCmdr.renameUndo.skipReason.drift.counted": "{count, plural, one {Залишено як є: {countText} елемент, який змінився після перейменування.} few {Залишено як є: {countText} елементи, які змінилися після перейменування.} many {Залишено як є: {countText} елементів, які змінилися після перейменування.} other {Залишено як є: {countText} елемента, які змінилися після перейменування.}}",
   "@askCmdr.renameUndo.skipReason.drift.counted": {
-    "sourceHash": "217d1e8"
+    "sourceHash": "5c3e633"
   },
   "askCmdr.renameUndo.skipReason.vanished.named": "Не вдалося знайти: {name}. Після перейменування цей елемент перемістили або видалили.",
   "@askCmdr.renameUndo.skipReason.vanished.named": {
     "sourceHash": "4daa75c"
   },
-  "askCmdr.renameUndo.skipReason.vanished.counted": "Не вдалося знайти {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}: після перейменування їх перемістили або видалили.",
+  "askCmdr.renameUndo.skipReason.vanished.counted": "{count, plural, one {Не вдалося знайти {countText} елемент, який після перейменування перемістили або видалили.} few {Не вдалося знайти {countText} елементи, які після перейменування перемістили або видалили.} many {Не вдалося знайти {countText} елементів, які після перейменування перемістили або видалили.} other {Не вдалося знайти {countText} елемента, які після перейменування перемістили або видалили.}}",
   "@askCmdr.renameUndo.skipReason.vanished.counted": {
-    "sourceHash": "c8d1788"
+    "sourceHash": "738f396"
   },
   "askCmdr.renameUndo.skipReason.nameTaken.named": "Залишено як є: {name}. Стару назву цього файлу знову зайнято.",
   "@askCmdr.renameUndo.skipReason.nameTaken.named": {
     "sourceHash": "ed5bd8e"
   },
-  "askCmdr.renameUndo.skipReason.nameTaken.counted": "Залишено як є {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}: їхні старі назви знову зайняті.",
+  "askCmdr.renameUndo.skipReason.nameTaken.counted": "{count, plural, one {Залишено як є: {countText} елемент, стару назву якого знову зайнято.} few {Залишено як є: {countText} елементи, старі назви яких знову зайнято.} many {Залишено як є: {countText} елементів, старі назви яких знову зайнято.} other {Залишено як є: {countText} елемента, старі назви яких знову зайнято.}}",
   "@askCmdr.renameUndo.skipReason.nameTaken.counted": {
-    "sourceHash": "2fd2e7a"
+    "sourceHash": "c5faa4d"
   },
   "askCmdr.renameUndo.skipReason.unverifiable.named": "Залишено як є: {name}. Cmdr не вдалося перевірити, чи цей елемент змінювали.",
   "@askCmdr.renameUndo.skipReason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "askCmdr.renameUndo.skipReason.unverifiable.counted": "Залишено як є {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}: Cmdr не вдалося перевірити, чи їх змінювали.",
+  "askCmdr.renameUndo.skipReason.unverifiable.counted": "{count, plural, one {Залишено як є: {countText} елемент. Cmdr не вдалося перевірити, чи були зміни.} few {Залишено як є: {countText} елементи. Cmdr не вдалося перевірити, чи були зміни.} many {Залишено як є: {countText} елементів. Cmdr не вдалося перевірити, чи були зміни.} other {Залишено як є: {countText} елемента. Cmdr не вдалося перевірити, чи були зміни.}}",
   "@askCmdr.renameUndo.skipReason.unverifiable.counted": {
-    "sourceHash": "5964166"
+    "sourceHash": "f352e13"
   },
   "askCmdr.renameUndo.skipReason.folderNotEmpty.named": "Залишено як є папку {name}: у ній тепер щось є.",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.named": {
     "sourceHash": "b487d24"
   },
-  "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "Залишено як є {countText} {count, plural, one {папку} few {папки} many {папок} other {папки}}: у них тепер щось є.",
+  "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "{count, plural, one {Залишено як є: {countText} папка, у якій тепер щось є.} few {Залишено як є: {countText} папки, у яких тепер щось є.} many {Залишено як є: {countText} папок, у яких тепер щось є.} other {Залишено як є: {countText} папки, у яких тепер щось є.}}",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "askCmdr.renameUndo.skipReason.failed.named": "Залишено як є: {name}. Cmdr не вдалося повернути стару назву цього файлу.",
   "@askCmdr.renameUndo.skipReason.failed.named": {
     "sourceHash": "35bb622"
   },
-  "askCmdr.renameUndo.skipReason.failed.counted": "Залишено як є {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}: Cmdr не вдалося повернути їхні старі назви.",
+  "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {Залишено як є: {countText} елемент, стару назву якого Cmdr не вдалося повернути.} few {Залишено як є: {countText} елементи, старі назви яких Cmdr не вдалося повернути.} many {Залишено як є: {countText} елементів, старі назви яких Cmdr не вдалося повернути.} other {Залишено як є: {countText} елемента, старі назви яких Cmdr не вдалося повернути.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
-    "sourceHash": "f13c021"
+    "sourceHash": "0c68461"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr не вдалося відмінити {countText} {count, plural, one {пакет} few {пакети} many {пакетів} other {пакета}}. Деталі є в журналі операцій.",
   "@askCmdr.renameUndo.refusedBatches": {
@@ -1341,13 +1425,13 @@
   "@askCmdr.wakeToast.openThread": {
     "sourceHash": "0a641f8"
   },
-  "askCmdr.decision.rejected": "Ви відхилили {verbName} {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}",
+  "askCmdr.decision.rejected": "{platform, select, windows {{verb, select, trash {Ви відхилили переміщення {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}} у Кошик} other {Ви відхилили {verbName} {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}}}} other {Ви відхилили {verbName} {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}}}",
   "@askCmdr.decision.rejected": {
-    "sourceHash": "19d12c1"
+    "sourceHash": "da3b52e"
   },
-  "askCmdr.decision.approved": "Ви схвалили {verbName} {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}",
+  "askCmdr.decision.approved": "{platform, select, windows {{verb, select, trash {Ви схвалили переміщення {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}} у Кошик} other {Ви схвалили {verbName} {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}}}} other {Ви схвалили {verbName} {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}}}",
   "@askCmdr.decision.approved": {
-    "sourceHash": "aa911e6"
+    "sourceHash": "3f61860"
   },
   "askCmdr.decision.result": "виконано: {doneText}, пропущено: {skippedText}, не вдалося: {failedText}",
   "@askCmdr.decision.result": {
@@ -1357,9 +1441,9 @@
   "@askCmdr.decision.running": {
     "sourceHash": "46c5413"
   },
-  "askCmdr.decision.interrupted": "Cmdr завершив роботу до того, як операцію було виконано",
+  "askCmdr.decision.interrupted": "{platform, select, windows {Cmdr закрився до того, як операцію було виконано} other {Cmdr завершив роботу до того, як операцію було виконано}}",
   "@askCmdr.decision.interrupted": {
-    "sourceHash": "ece92cc"
+    "sourceHash": "de4a5c0"
   },
   "askCmdr.decision.verbMove": "переміщення",
   "@askCmdr.decision.verbMove": {
@@ -1416,5 +1500,653 @@
   "askCmdr.railBoundary.closedToast": "У чаті Ask Cmdr виникла проблема, і його закрито. Відкрийте його знову, щоб продовжити.",
   "@askCmdr.railBoundary.closedToast": {
     "sourceHash": "18caa70"
+  },
+  "askCmdr.tool.selectVolume.doing": "Зміна диска на панелі",
+  "@askCmdr.tool.selectVolume.doing": {
+    "sourceHash": "b02b8f9"
+  },
+  "askCmdr.tool.selectVolume.done": "Змінено диск на панелі",
+  "@askCmdr.tool.selectVolume.done": {
+    "sourceHash": "d18ed0e"
+  },
+  "askCmdr.tool.selectVolume.tried": "Спроба змінити диск на панелі",
+  "@askCmdr.tool.selectVolume.tried": {
+    "sourceHash": "de9108a"
+  },
+  "askCmdr.tool.navToPath.doing": "Перехід до папки",
+  "@askCmdr.tool.navToPath.doing": {
+    "sourceHash": "dbf8820"
+  },
+  "askCmdr.tool.navToPath.done": "Перейдено до папки",
+  "@askCmdr.tool.navToPath.done": {
+    "sourceHash": "b59db66"
+  },
+  "askCmdr.tool.navToPath.tried": "Спроба перейти до папки",
+  "@askCmdr.tool.navToPath.tried": {
+    "sourceHash": "3ddcff2"
+  },
+  "askCmdr.tool.navToParent.doing": "Перехід у батьківську папку",
+  "@askCmdr.tool.navToParent.doing": {
+    "sourceHash": "3280f0c"
+  },
+  "askCmdr.tool.navToParent.done": "Перейдено в батьківську папку",
+  "@askCmdr.tool.navToParent.done": {
+    "sourceHash": "8779297"
+  },
+  "askCmdr.tool.navToParent.tried": "Спроба перейти в батьківську папку",
+  "@askCmdr.tool.navToParent.tried": {
+    "sourceHash": "8088d5e"
+  },
+  "askCmdr.tool.navBack.doing": "Перехід назад",
+  "@askCmdr.tool.navBack.doing": {
+    "sourceHash": "b8e89aa"
+  },
+  "askCmdr.tool.navBack.done": "Перейдено назад",
+  "@askCmdr.tool.navBack.done": {
+    "sourceHash": "76896a6"
+  },
+  "askCmdr.tool.navBack.tried": "Спроба перейти назад",
+  "@askCmdr.tool.navBack.tried": {
+    "sourceHash": "02594af"
+  },
+  "askCmdr.tool.navForward.doing": "Перехід уперед",
+  "@askCmdr.tool.navForward.doing": {
+    "sourceHash": "0c416a2"
+  },
+  "askCmdr.tool.navForward.done": "Перейдено вперед",
+  "@askCmdr.tool.navForward.done": {
+    "sourceHash": "2b8fbb7"
+  },
+  "askCmdr.tool.navForward.tried": "Спроба перейти вперед",
+  "@askCmdr.tool.navForward.tried": {
+    "sourceHash": "20d2a3c"
+  },
+  "askCmdr.tool.scrollTo.doing": "Прокручування панелі",
+  "@askCmdr.tool.scrollTo.doing": {
+    "sourceHash": "b09900f"
+  },
+  "askCmdr.tool.scrollTo.done": "Прокручено панель",
+  "@askCmdr.tool.scrollTo.done": {
+    "sourceHash": "5067ed3"
+  },
+  "askCmdr.tool.scrollTo.tried": "Спроба прокрутити панель",
+  "@askCmdr.tool.scrollTo.tried": {
+    "sourceHash": "c96b5f8"
+  },
+  "askCmdr.tool.moveCursor.doing": "Переміщення курсора",
+  "@askCmdr.tool.moveCursor.doing": {
+    "sourceHash": "90a9627"
+  },
+  "askCmdr.tool.moveCursor.done": "Переміщено курсор",
+  "@askCmdr.tool.moveCursor.done": {
+    "sourceHash": "f0f8cc9"
+  },
+  "askCmdr.tool.moveCursor.tried": "Спроба перемістити курсор",
+  "@askCmdr.tool.moveCursor.tried": {
+    "sourceHash": "70b7cb0"
+  },
+  "askCmdr.tool.openUnderCursor.doing": "Відкриття елемента під курсором",
+  "@askCmdr.tool.openUnderCursor.doing": {
+    "sourceHash": "cdfffda"
+  },
+  "askCmdr.tool.openUnderCursor.done": "Відкрито елемент під курсором",
+  "@askCmdr.tool.openUnderCursor.done": {
+    "sourceHash": "09c7e77"
+  },
+  "askCmdr.tool.openUnderCursor.tried": "Спроба відкрити елемент під курсором",
+  "@askCmdr.tool.openUnderCursor.tried": {
+    "sourceHash": "3dc0896"
+  },
+  "askCmdr.tool.select.doing": "Вибір файлів",
+  "@askCmdr.tool.select.doing": {
+    "sourceHash": "21aed4d"
+  },
+  "askCmdr.tool.select.done": "Вибрано файли",
+  "@askCmdr.tool.select.done": {
+    "sourceHash": "d9ac098"
+  },
+  "askCmdr.tool.select.tried": "Спроба вибрати файли",
+  "@askCmdr.tool.select.tried": {
+    "sourceHash": "e87c070"
+  },
+  "askCmdr.tool.copy.doing": "Відкриття діалогового вікна копіювання",
+  "@askCmdr.tool.copy.doing": {
+    "sourceHash": "f12697b"
+  },
+  "askCmdr.tool.copy.done": "Відкрито діалогове вікно копіювання",
+  "@askCmdr.tool.copy.done": {
+    "sourceHash": "08643aa"
+  },
+  "askCmdr.tool.copy.tried": "Спроба відкрити діалогове вікно копіювання",
+  "@askCmdr.tool.copy.tried": {
+    "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.move.doing": "Відкриття діалогового вікна переміщення",
+  "@askCmdr.tool.move.doing": {
+    "sourceHash": "4320e9e"
+  },
+  "askCmdr.tool.move.done": "Відкрито діалогове вікно переміщення",
+  "@askCmdr.tool.move.done": {
+    "sourceHash": "dc9afd0"
+  },
+  "askCmdr.tool.move.tried": "Спроба відкрити діалогове вікно переміщення",
+  "@askCmdr.tool.move.tried": {
+    "sourceHash": "6d259bf"
+  },
+  "askCmdr.tool.compress.doing": "Відкриття діалогового вікна архівування",
+  "@askCmdr.tool.compress.doing": {
+    "sourceHash": "3a5f25d"
+  },
+  "askCmdr.tool.compress.done": "Відкрито діалогове вікно архівування",
+  "@askCmdr.tool.compress.done": {
+    "sourceHash": "486c68f"
+  },
+  "askCmdr.tool.compress.tried": "Спроба відкрити діалогове вікно архівування",
+  "@askCmdr.tool.compress.tried": {
+    "sourceHash": "05ee679"
+  },
+  "askCmdr.tool.delete.doing": "Відкриття діалогового вікна видалення",
+  "@askCmdr.tool.delete.doing": {
+    "sourceHash": "d32692c"
+  },
+  "askCmdr.tool.delete.done": "Відкрито діалогове вікно видалення",
+  "@askCmdr.tool.delete.done": {
+    "sourceHash": "bb1551b"
+  },
+  "askCmdr.tool.delete.tried": "Спроба відкрити діалогове вікно видалення",
+  "@askCmdr.tool.delete.tried": {
+    "sourceHash": "f713143"
+  },
+  "askCmdr.tool.rename.doing": "Відкриття редактора перейменування",
+  "@askCmdr.tool.rename.doing": {
+    "sourceHash": "c808a09"
+  },
+  "askCmdr.tool.rename.done": "Відкрито редактор перейменування",
+  "@askCmdr.tool.rename.done": {
+    "sourceHash": "4e17e71"
+  },
+  "askCmdr.tool.rename.tried": "Спроба відкрити редактор перейменування",
+  "@askCmdr.tool.rename.tried": {
+    "sourceHash": "576a72e"
+  },
+  "askCmdr.tool.multiRename.doing": "Добір нових назв",
+  "@askCmdr.tool.multiRename.doing": {
+    "sourceHash": "67ddd5b"
+  },
+  "askCmdr.tool.multiRename.done": "Дібрано нові назви",
+  "@askCmdr.tool.multiRename.done": {
+    "sourceHash": "27945de"
+  },
+  "askCmdr.tool.multiRename.tried": "Спроба дібрати нові назви",
+  "@askCmdr.tool.multiRename.tried": {
+    "sourceHash": "3595757"
+  },
+  "askCmdr.tool.mkdir.doing": "Створення папки",
+  "@askCmdr.tool.mkdir.doing": {
+    "sourceHash": "e1827e9"
+  },
+  "askCmdr.tool.mkdir.done": "Створено папку",
+  "@askCmdr.tool.mkdir.done": {
+    "sourceHash": "af38948"
+  },
+  "askCmdr.tool.mkdir.tried": "Спроба створити папку",
+  "@askCmdr.tool.mkdir.tried": {
+    "sourceHash": "ce4aae3"
+  },
+  "askCmdr.tool.mkfile.doing": "Створення файлу",
+  "@askCmdr.tool.mkfile.doing": {
+    "sourceHash": "689cfca"
+  },
+  "askCmdr.tool.mkfile.done": "Створено файл",
+  "@askCmdr.tool.mkfile.done": {
+    "sourceHash": "ca289f0"
+  },
+  "askCmdr.tool.mkfile.tried": "Спроба створити файл",
+  "@askCmdr.tool.mkfile.tried": {
+    "sourceHash": "7d64656"
+  },
+  "askCmdr.tool.refresh.doing": "Оновлення панелі",
+  "@askCmdr.tool.refresh.doing": {
+    "sourceHash": "1ff91da"
+  },
+  "askCmdr.tool.refresh.done": "Оновлено панель",
+  "@askCmdr.tool.refresh.done": {
+    "sourceHash": "04496fa"
+  },
+  "askCmdr.tool.refresh.tried": "Спроба оновити панель",
+  "@askCmdr.tool.refresh.tried": {
+    "sourceHash": "0485890"
+  },
+  "askCmdr.tool.tag.doing": "Зміна тегів Finder",
+  "@askCmdr.tool.tag.doing": {
+    "sourceHash": "f5d1dc8"
+  },
+  "askCmdr.tool.tag.done": "Змінено теги Finder",
+  "@askCmdr.tool.tag.done": {
+    "sourceHash": "49b80d2"
+  },
+  "askCmdr.tool.tag.tried": "Спроба змінити теги Finder",
+  "@askCmdr.tool.tag.tried": {
+    "sourceHash": "ec93cb8"
+  },
+  "askCmdr.tool.toggleHidden.doing": "Зміна показу прихованих файлів",
+  "@askCmdr.tool.toggleHidden.doing": {
+    "sourceHash": "24cc396"
+  },
+  "askCmdr.tool.toggleHidden.done": "Змінено показ прихованих файлів",
+  "@askCmdr.tool.toggleHidden.done": {
+    "sourceHash": "cbb61cc"
+  },
+  "askCmdr.tool.toggleHidden.tried": "Спроба змінити показ прихованих файлів",
+  "@askCmdr.tool.toggleHidden.tried": {
+    "sourceHash": "e5d138f"
+  },
+  "askCmdr.tool.setViewMode.doing": "Зміна вигляду панелі",
+  "@askCmdr.tool.setViewMode.doing": {
+    "sourceHash": "3453107"
+  },
+  "askCmdr.tool.setViewMode.done": "Змінено вигляд панелі",
+  "@askCmdr.tool.setViewMode.done": {
+    "sourceHash": "bd7a8d6"
+  },
+  "askCmdr.tool.setViewMode.tried": "Спроба змінити вигляд панелі",
+  "@askCmdr.tool.setViewMode.tried": {
+    "sourceHash": "f48bda1"
+  },
+  "askCmdr.tool.sort.doing": "Сортування панелі",
+  "@askCmdr.tool.sort.doing": {
+    "sourceHash": "d5f69d2"
+  },
+  "askCmdr.tool.sort.done": "Відсортовано панель",
+  "@askCmdr.tool.sort.done": {
+    "sourceHash": "0127d82"
+  },
+  "askCmdr.tool.sort.tried": "Спроба відсортувати панель",
+  "@askCmdr.tool.sort.tried": {
+    "sourceHash": "f8465cb"
+  },
+  "askCmdr.tool.tab.doing": "Зміна вкладок панелі",
+  "@askCmdr.tool.tab.doing": {
+    "sourceHash": "60de709"
+  },
+  "askCmdr.tool.tab.done": "Змінено вкладки панелі",
+  "@askCmdr.tool.tab.done": {
+    "sourceHash": "6d0e53d"
+  },
+  "askCmdr.tool.tab.tried": "Спроба змінити вкладки панелі",
+  "@askCmdr.tool.tab.tried": {
+    "sourceHash": "0dc72d7"
+  },
+  "askCmdr.tool.dialog.doing": "Використання діалогового вікна",
+  "@askCmdr.tool.dialog.doing": {
+    "sourceHash": "db95cc2"
+  },
+  "askCmdr.tool.dialog.done": "Використано діалогове вікно",
+  "@askCmdr.tool.dialog.done": {
+    "sourceHash": "ae69f4d"
+  },
+  "askCmdr.tool.dialog.tried": "Спроба використати діалогове вікно",
+  "@askCmdr.tool.dialog.tried": {
+    "sourceHash": "0e8b968"
+  },
+  "askCmdr.tool.openSearchDialog.doing": "Відкриття пошуку",
+  "@askCmdr.tool.openSearchDialog.doing": {
+    "sourceHash": "12dbca8"
+  },
+  "askCmdr.tool.openSearchDialog.done": "Відкрито пошук",
+  "@askCmdr.tool.openSearchDialog.done": {
+    "sourceHash": "408d2d6"
+  },
+  "askCmdr.tool.openSearchDialog.tried": "Спроба відкрити пошук",
+  "@askCmdr.tool.openSearchDialog.tried": {
+    "sourceHash": "729d49f"
+  },
+  "askCmdr.tool.quit.doing": "{platform, select, windows {Закриття Cmdr} other {Завершення роботи Cmdr}}",
+  "@askCmdr.tool.quit.doing": {
+    "sourceHash": "b1e13d3"
+  },
+  "askCmdr.tool.quit.done": "{platform, select, windows {Надіслано Cmdr запит на закриття} other {Надіслано Cmdr запит на завершення роботи}}",
+  "@askCmdr.tool.quit.done": {
+    "sourceHash": "17a08e9"
+  },
+  "askCmdr.tool.quit.tried": "{platform, select, windows {Спроба закрити Cmdr} other {Спроба завершити роботу Cmdr}}",
+  "@askCmdr.tool.quit.tried": {
+    "sourceHash": "c05f3a9"
+  },
+  "askCmdr.tool.switchPane.doing": "Перемикання панелі",
+  "@askCmdr.tool.switchPane.doing": {
+    "sourceHash": "ef8cd35"
+  },
+  "askCmdr.tool.switchPane.done": "Перемкнено панель",
+  "@askCmdr.tool.switchPane.done": {
+    "sourceHash": "c5d4f4e"
+  },
+  "askCmdr.tool.switchPane.tried": "Спроба перемкнути панель",
+  "@askCmdr.tool.switchPane.tried": {
+    "sourceHash": "59e64b4"
+  },
+  "askCmdr.tool.swapPanes.doing": "Обмін панелей місцями",
+  "@askCmdr.tool.swapPanes.doing": {
+    "sourceHash": "dc3eb2d"
+  },
+  "askCmdr.tool.swapPanes.done": "Поміняно панелі місцями",
+  "@askCmdr.tool.swapPanes.done": {
+    "sourceHash": "75e181c"
+  },
+  "askCmdr.tool.swapPanes.tried": "Спроба поміняти панелі місцями",
+  "@askCmdr.tool.swapPanes.tried": {
+    "sourceHash": "acf2e50"
+  },
+  "askCmdr.tool.aiSearch.doing": "Пошук за допомогою ШІ",
+  "@askCmdr.tool.aiSearch.doing": {
+    "sourceHash": "8a62bc1"
+  },
+  "askCmdr.tool.aiSearch.done": "Пошук за допомогою ШІ завершено",
+  "@askCmdr.tool.aiSearch.done": {
+    "sourceHash": "3140020"
+  },
+  "askCmdr.tool.setSetting.doing": "Зміна параметра",
+  "@askCmdr.tool.setSetting.doing": {
+    "sourceHash": "63af0fd"
+  },
+  "askCmdr.tool.setSetting.done": "Змінено параметр",
+  "@askCmdr.tool.setSetting.done": {
+    "sourceHash": "e584650"
+  },
+  "askCmdr.tool.setSetting.tried": "Спроба змінити параметр",
+  "@askCmdr.tool.setSetting.tried": {
+    "sourceHash": "14df8c7"
+  },
+  "askCmdr.tool.toolDetails.doing": "Читання про роботу інструмента",
+  "@askCmdr.tool.toolDetails.doing": {
+    "sourceHash": "2674ec0"
+  },
+  "askCmdr.tool.toolDetails.done": "Прочитано про роботу інструмента",
+  "@askCmdr.tool.toolDetails.done": {
+    "sourceHash": "df55774"
+  },
+  "askCmdr.tool.readResource.doing": "Читання деталей про Cmdr",
+  "@askCmdr.tool.readResource.doing": {
+    "sourceHash": "fc4138a"
+  },
+  "askCmdr.tool.readResource.done": "Прочитано деталі про Cmdr",
+  "@askCmdr.tool.readResource.done": {
+    "sourceHash": "d3fa3e1"
+  },
+  "askCmdr.tool.readResource.state.doing": "Перегляд того, що відкрито в Cmdr",
+  "@askCmdr.tool.readResource.state.doing": {
+    "sourceHash": "2e59e7e"
+  },
+  "askCmdr.tool.readResource.state.done": "Переглянуто те, що відкрито в Cmdr",
+  "@askCmdr.tool.readResource.state.done": {
+    "sourceHash": "df11436"
+  },
+  "askCmdr.tool.readResource.dialogs.doing": "Перевірка, які діалогові вікна є в Cmdr",
+  "@askCmdr.tool.readResource.dialogs.doing": {
+    "sourceHash": "4a2eeb2"
+  },
+  "askCmdr.tool.readResource.dialogs.done": "Перевірено, які діалогові вікна є в Cmdr",
+  "@askCmdr.tool.readResource.dialogs.done": {
+    "sourceHash": "fb0068a"
+  },
+  "askCmdr.tool.readResource.indexing.doing": "Перевірка індексування дисків",
+  "@askCmdr.tool.readResource.indexing.doing": {
+    "sourceHash": "f60df29"
+  },
+  "askCmdr.tool.readResource.indexing.done": "Перевірено індексування дисків",
+  "@askCmdr.tool.readResource.indexing.done": {
+    "sourceHash": "218ab6e"
+  },
+  "askCmdr.tool.readResource.importance.doing": "Перевірка, які папки важливі",
+  "@askCmdr.tool.readResource.importance.doing": {
+    "sourceHash": "f82cdf6"
+  },
+  "askCmdr.tool.readResource.importance.done": "Перевірено, які папки важливі",
+  "@askCmdr.tool.readResource.importance.done": {
+    "sourceHash": "88f26b9"
+  },
+  "askCmdr.tool.readResource.settings.doing": "Читання параметрів Cmdr",
+  "@askCmdr.tool.readResource.settings.doing": {
+    "sourceHash": "612fd8e"
+  },
+  "askCmdr.tool.readResource.settings.done": "Прочитано параметри Cmdr",
+  "@askCmdr.tool.readResource.settings.done": {
+    "sourceHash": "064e6e7"
+  },
+  "askCmdr.tool.readResource.logs.doing": "Читання журналів Cmdr",
+  "@askCmdr.tool.readResource.logs.doing": {
+    "sourceHash": "1ae660b"
+  },
+  "askCmdr.tool.readResource.logs.done": "Прочитано журнали Cmdr",
+  "@askCmdr.tool.readResource.logs.done": {
+    "sourceHash": "feb72f1"
+  },
+  "askCmdr.tool.readResource.tried": "Спроба прочитати деталі про Cmdr",
+  "@askCmdr.tool.readResource.tried": {
+    "sourceHash": "345e6ff"
+  },
+  "askCmdr.tool.indexing.doing": "Зміна індексування диска",
+  "@askCmdr.tool.indexing.doing": {
+    "sourceHash": "0cb6fe3"
+  },
+  "askCmdr.tool.indexing.done": "Змінено індексування диска",
+  "@askCmdr.tool.indexing.done": {
+    "sourceHash": "a7d4c42"
+  },
+  "askCmdr.tool.indexing.tried": "Спроба змінити індексування диска",
+  "@askCmdr.tool.indexing.tried": {
+    "sourceHash": "47c6703"
+  },
+  "askCmdr.tool.queue.doing": "Коригування операцій, що виконуються",
+  "@askCmdr.tool.queue.doing": {
+    "sourceHash": "7f264bc"
+  },
+  "askCmdr.tool.queue.done": "Скориговано операції, що виконуються",
+  "@askCmdr.tool.queue.done": {
+    "sourceHash": "9d514ca"
+  },
+  "askCmdr.tool.queue.tried": "Спроба скоригувати операції, що виконуються",
+  "@askCmdr.tool.queue.tried": {
+    "sourceHash": "a3fd260"
+  },
+  "askCmdr.tool.queueMoveLocked.doing": "Відмикання замкнених елементів для переміщення",
+  "@askCmdr.tool.queueMoveLocked.doing": {
+    "sourceHash": "d21d66f"
+  },
+  "askCmdr.tool.queueMoveLocked.done": "Відімкнено замкнені елементи для переміщення",
+  "@askCmdr.tool.queueMoveLocked.done": {
+    "sourceHash": "c526a08"
+  },
+  "askCmdr.tool.queueMoveLocked.tried": "Спроба відімкнути замкнені елементи для переміщення",
+  "@askCmdr.tool.queueMoveLocked.tried": {
+    "sourceHash": "a4eafda"
+  },
+  "askCmdr.tool.dialogConfirm.doing": "Підтвердження діалогового вікна",
+  "@askCmdr.tool.dialogConfirm.doing": {
+    "sourceHash": "8dd9fec"
+  },
+  "askCmdr.tool.dialogConfirm.done": "Підтверджено діалогове вікно",
+  "@askCmdr.tool.dialogConfirm.done": {
+    "sourceHash": "e8b7aa1"
+  },
+  "askCmdr.tool.dialogConfirm.tried": "Спроба підтвердити діалогове вікно",
+  "@askCmdr.tool.dialogConfirm.tried": {
+    "sourceHash": "04b9203"
+  },
+  "askCmdr.tool.resolveConflict.doing": "Відповідь на конфлікт назв",
+  "@askCmdr.tool.resolveConflict.doing": {
+    "sourceHash": "32d516f"
+  },
+  "askCmdr.tool.resolveConflict.done": "Дано відповідь на конфлікт назв",
+  "@askCmdr.tool.resolveConflict.done": {
+    "sourceHash": "a88de7b"
+  },
+  "askCmdr.tool.resolveConflict.tried": "Спроба відповісти на конфлікт назв",
+  "@askCmdr.tool.resolveConflict.tried": {
+    "sourceHash": "4d098ef"
+  },
+  "askCmdr.tool.unlock.doing": "Надсилання пароля",
+  "@askCmdr.tool.unlock.doing": {
+    "sourceHash": "c7d516f"
+  },
+  "askCmdr.tool.unlock.done": "Надіслано пароль",
+  "@askCmdr.tool.unlock.done": {
+    "sourceHash": "0c13633"
+  },
+  "askCmdr.tool.unlock.tried": "Спроба надіслати пароль",
+  "@askCmdr.tool.unlock.tried": {
+    "sourceHash": "e82e99a"
+  },
+  "askCmdr.tool.favorites.doing": "Зміна ваших улюблених",
+  "@askCmdr.tool.favorites.doing": {
+    "sourceHash": "e7a267b"
+  },
+  "askCmdr.tool.favorites.done": "Змінено ваші улюблені",
+  "@askCmdr.tool.favorites.done": {
+    "sourceHash": "e5b7117"
+  },
+  "askCmdr.tool.favorites.tried": "Спроба змінити ваші улюблені",
+  "@askCmdr.tool.favorites.tried": {
+    "sourceHash": "cd7fc23"
+  },
+  "askCmdr.tool.connectToServer.doing": "Додавання сервера",
+  "@askCmdr.tool.connectToServer.doing": {
+    "sourceHash": "108385d"
+  },
+  "askCmdr.tool.connectToServer.done": "Додано сервер",
+  "@askCmdr.tool.connectToServer.done": {
+    "sourceHash": "9e4c43b"
+  },
+  "askCmdr.tool.connectToServer.tried": "Спроба додати сервер",
+  "@askCmdr.tool.connectToServer.tried": {
+    "sourceHash": "4d270a5"
+  },
+  "askCmdr.tool.removeManualServer.doing": "Вилучення сервера",
+  "@askCmdr.tool.removeManualServer.doing": {
+    "sourceHash": "871c0c3"
+  },
+  "askCmdr.tool.removeManualServer.done": "Вилучено сервер",
+  "@askCmdr.tool.removeManualServer.done": {
+    "sourceHash": "2b85c19"
+  },
+  "askCmdr.tool.removeManualServer.tried": "Спроба вилучити сервер",
+  "@askCmdr.tool.removeManualServer.tried": {
+    "sourceHash": "d7749ce"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.doing": "Запит прямого підʼєднання до спільної папки",
+  "@askCmdr.tool.upgradeSmbToDirect.doing": {
+    "sourceHash": "a927be1"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.done": "Запитано пряме підʼєднання до спільної папки",
+  "@askCmdr.tool.upgradeSmbToDirect.done": {
+    "sourceHash": "0b8f767"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.tried": "Спроба запитати пряме підʼєднання до спільної папки",
+  "@askCmdr.tool.upgradeSmbToDirect.tried": {
+    "sourceHash": "fdaca5e"
+  },
+  "askCmdr.tool.eject.doing": "Відʼєднання диска",
+  "@askCmdr.tool.eject.doing": {
+    "sourceHash": "bb735ba"
+  },
+  "askCmdr.tool.eject.done": "Відʼєднано диск",
+  "@askCmdr.tool.eject.done": {
+    "sourceHash": "44306fb"
+  },
+  "askCmdr.tool.eject.tried": "Спроба відʼєднати диск",
+  "@askCmdr.tool.eject.tried": {
+    "sourceHash": "4cbe93f"
+  },
+  "askCmdr.tool.await.doing": "Очікування Cmdr",
+  "@askCmdr.tool.await.doing": {
+    "sourceHash": "3f28b35"
+  },
+  "askCmdr.tool.await.done": "Очікування Cmdr завершено",
+  "@askCmdr.tool.await.done": {
+    "sourceHash": "049e100"
+  },
+  "askCmdr.tool.goToLatestDownload.doing": "Перехід до останнього викачаного файлу",
+  "@askCmdr.tool.goToLatestDownload.doing": {
+    "sourceHash": "7a88382"
+  },
+  "askCmdr.tool.goToLatestDownload.done": "Перейдено до останнього викачаного файлу",
+  "@askCmdr.tool.goToLatestDownload.done": {
+    "sourceHash": "18c886c"
+  },
+  "askCmdr.tool.goToLatestDownload.tried": "Спроба перейти до останнього викачаного файлу",
+  "@askCmdr.tool.goToLatestDownload.tried": {
+    "sourceHash": "6c30209"
+  },
+  "askCmdr.tool.operationsRollback.doing": "Відкриття діалогового вікна відкату",
+  "@askCmdr.tool.operationsRollback.doing": {
+    "sourceHash": "c974842"
+  },
+  "askCmdr.tool.operationsRollback.done": "Відкрито діалогове вікно відкату",
+  "@askCmdr.tool.operationsRollback.done": {
+    "sourceHash": "d70feb4"
+  },
+  "askCmdr.tool.operationsRollback.tried": "Спроба відкрити діалогове вікно відкату",
+  "@askCmdr.tool.operationsRollback.tried": {
+    "sourceHash": "419c9d2"
+  },
+  "askCmdr.tool.memoryDiagnostics.doing": "Перевірка, скільки памʼяті використовує Cmdr",
+  "@askCmdr.tool.memoryDiagnostics.doing": {
+    "sourceHash": "52f1541"
+  },
+  "askCmdr.tool.memoryDiagnostics.done": "Перевірено, скільки памʼяті використовує Cmdr",
+  "@askCmdr.tool.memoryDiagnostics.done": {
+    "sourceHash": "f0485d9"
+  },
+  "askCmdr.tool.cpuDiagnostics.doing": "Перевірка, скільки CPU використовує Cmdr",
+  "@askCmdr.tool.cpuDiagnostics.doing": {
+    "sourceHash": "d1330e2"
+  },
+  "askCmdr.tool.cpuDiagnostics.done": "Перевірено, скільки CPU використовує Cmdr",
+  "@askCmdr.tool.cpuDiagnostics.done": {
+    "sourceHash": "0393d6f"
+  },
+  "askCmdr.tool.navToPath.place.doing": "Перехід до папки <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.doing": {
+    "sourceHash": "0719a4d"
+  },
+  "askCmdr.tool.navToPath.place.done": "Перейдено до папки <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.done": {
+    "sourceHash": "29b2a5d"
+  },
+  "askCmdr.tool.navToPath.place.tried": "Спроба перейти до папки <place>{name}</place>",
+  "@askCmdr.tool.navToPath.place.tried": {
+    "sourceHash": "9974955"
+  },
+  "askCmdr.tool.unlock.place.doing": "Надсилання пароля: <place>{name}</place>",
+  "@askCmdr.tool.unlock.place.doing": {
+    "sourceHash": "1322d1d"
+  },
+  "askCmdr.tool.unlock.place.done": "Надіслано пароль: <place>{name}</place>",
+  "@askCmdr.tool.unlock.place.done": {
+    "sourceHash": "8e0f9a5"
+  },
+  "askCmdr.tool.unlock.place.tried": "Спроба надіслати пароль: <place>{name}</place>",
+  "@askCmdr.tool.unlock.place.tried": {
+    "sourceHash": "3c519dd"
+  },
+  "askCmdr.tool.mkdir.waiting": "Відкрито діалогове вікно нової папки",
+  "@askCmdr.tool.mkdir.waiting": {
+    "sourceHash": "fa83e05"
+  },
+  "askCmdr.tool.mkfile.waiting": "Відкрито діалогове вікно нового файлу",
+  "@askCmdr.tool.mkfile.waiting": {
+    "sourceHash": "651559c"
+  },
+  "askCmdr.tool.outcome.awaitingPerson": "чекає на вас",
+  "@askCmdr.tool.outcome.awaitingPerson": {
+    "sourceHash": "7d49e28"
+  },
+  "askCmdr.tool.outcome.declined": "ви сказали «ні»",
+  "@askCmdr.tool.outcome.declined": {
+    "sourceHash": "b8fd119"
+  },
+  "askCmdr.tool.outcome.protected": "залишається приватним",
+  "@askCmdr.tool.outcome.protected": {
+    "sourceHash": "6a22c60"
   }
 }

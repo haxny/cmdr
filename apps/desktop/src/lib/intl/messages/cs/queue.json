@@ -31,6 +31,10 @@
   "@queue.row.reversalRenamingBack": {
     "sourceHash": "3e00fd5"
   },
+  "queue.row.reversalRestoringTags": "Vracení původních značek",
+  "@queue.row.reversalRestoringTags": {
+    "sourceHash": "1b063e8"
+  },
   "queue.row.reversalInFolder": "ve složce {folder}",
   "@queue.row.reversalInFolder": {
     "sourceHash": "da9d7fa"

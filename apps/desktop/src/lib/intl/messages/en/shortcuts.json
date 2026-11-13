@@ -60,6 +60,22 @@
     "description": "Group heading in the Keyboard shortcuts list for keys that work inside the Multi-rename tool (Ctrl+M, the sheet that renames many files at once). A short section title; match multiRename.title.",
     "screenshot": "settings-keyboard-shortcuts.png"
   },
+  "shortcuts.scope.operationLog": "Operation log",
+  "@shortcuts.scope.operationLog": {
+    "description": "Group heading in the Keyboard shortcuts list for keys that work inside the Operation log dialog (View > Operation log: recent file operations and the items they touched, which can be rolled back). A short section title; match operationLog.dialog.title.",
+    "screenshot": "settings-keyboard-shortcuts.png"
+  },
+  "shortcuts.scope.askCmdr": "Ask Cmdr",
+  "@shortcuts.scope.askCmdr": {
+    "description": "Group heading in the Keyboard shortcuts list for keys that work while focus is in Ask Cmdr, the chat rail where the user chats with an AI about their files. \"Ask Cmdr\" is the product name; keep it as-is.",
+    "screenshot": "settings-keyboard-shortcuts.png"
+  },
+  "shortcuts.scope.searchDialog": "Search and Select files",
+  "@shortcuts.scope.searchDialog": {
+    "description": "Group heading in the Keyboard shortcuts list for keys that work inside the two query dialogs: Search (finds files on the drive) and Select files (selects files in a pane by a pattern). A short section title, at most about 40 characters. Reuse the words of those dialogs' titles (search.dialog.title, selection.dialog.title.add) where they join naturally. Where they don't (for example one title is a noun and the other a verb phrase), a short noun heading that names both is fine, such as \"Search and file selection\".",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
 
   "shortcuts.scope.favoritesMenu": "Favorites menu",
   "@shortcuts.scope.favoritesMenu": {
@@ -125,7 +141,7 @@
 
   "shortcuts.conflict.reservedByMacOs": "{combo} is reserved by macOS ({command}) and won’t reach Cmdr. Pick a different combo.",
   "@shortcuts.conflict.reservedByMacOs": {
-    "description": "Warning banner when the user tries to assign a shortcut that macOS owns. Explains the shortcut can't reach the app. \"Cmdr\" and \"macOS\" are names; do not translate them. \"combo\" is a key combination like Command-H.",
+    "description": "Warning banner when the user tries to assign a shortcut that macOS owns (Hide, Quit, and the other app-menu keys). Shown on macOS only. Explains the shortcut can't reach the app. \"Cmdr\" and \"macOS\" are names; do not translate them. \"combo\" is a key combination like Command-H. {combo} is a run of key glyphs with no grammatical gender or number, so no word may agree with it: \"is reserved\" and \"won’t reach\" must read right whatever key it holds (name the noun, \"this shortcut\", where your language would otherwise agree a participle or pronoun with it).",
     "placeholders": {
       "combo": "the key combination the user pressed, shown as glyphs (e.g. ⌘H)",
       "command": "the name of the macOS command that already uses this combination (e.g. Hide Cmdr)"
@@ -145,12 +161,65 @@
     "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
   },
 
-  "shortcuts.conflict.systemShortcut": "{combo} is usually taken by macOS ({label}), so it may never reach Cmdr. You can free it up in System Settings > Keyboard.",
+  "shortcuts.conflict.bareKey": "Sorry, typing {combo} in the file list narrows the list or jumps to a file, so it can’t be a shortcut here. Try adding a modifier key.",
+  "@shortcuts.conflict.bareKey": {
+    "description": "Polite banner when the user tries to assign a single letter or digit, with no modifier, as a keyboard shortcut. Cmdr refuses it because typing that key in the file list starts narrowing the list (filter) or moving to a matching file (jump). \"modifier key\" means a key like Command, Control, or Option; reuse the localized OS term.",
+    "placeholders": {
+      "combo": "the key the user pressed (e.g. A or 7)"
+    },
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.conflict.shiftLetter": "Sorry, {combo} is how you type a capital letter, so it can’t be a shortcut. Try adding another modifier key.",
+  "@shortcuts.conflict.shiftLetter": {
+    "description": "Polite banner when the user tries to assign Shift plus a letter as a keyboard shortcut. Cmdr refuses it because that key types a capital letter in the file list. \"another modifier key\" means one more held together with Shift (not one replacing it), like Command, Control, or Option; reuse the localized OS term.",
+    "placeholders": {
+      "combo": "the key combination the user pressed, shown as glyphs (e.g. ⇧A)"
+    },
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.conflict.systemShortcut": "{combo} is usually taken by macOS ({label}), so the shortcut may never reach Cmdr. You can free it up in System Settings > Keyboard.",
   "@shortcuts.conflict.systemShortcut": {
-    "description": "Soft warning when the user assigns a shortcut macOS usually uses for a system feature; they can still keep it. \"Cmdr\" and \"macOS\" are names; do not translate them. \"System Settings > Keyboard\" is a macOS settings path; reuse the localized macOS wording for that screen.",
+    "description": "Soft warning when the user assigns a shortcut macOS usually uses for a system feature; they can still keep it. Shown on macOS only (Windows and Linux have their own sentences). \"Cmdr\" and \"macOS\" are names; do not translate them. \"System Settings > Keyboard\" is a macOS settings path; reuse the localized macOS wording for that screen. \"The shortcut\" refers back to {combo}: name it with a noun in your language (avoid a pronoun pointing at {combo}), so the words around it can agree.",
     "placeholders": {
       "combo": "the key combination the user pressed, shown as glyphs (e.g. ⌘Space)",
       "label": "the macOS feature that usually uses this combination (e.g. Spotlight)"
+    },
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.conflict.takenByWindows": "{combo} is usually taken by Windows ({label}), so the shortcut may never reach Cmdr.",
+  "@shortcuts.conflict.takenByWindows": {
+    "description": "Soft warning on Windows when the user assigns a shortcut Windows itself uses (for example Alt+Tab or Ctrl+Shift+Esc); they can still keep it with a \"Use anyway\" button. Shown on Windows only. \"Cmdr\" and \"Windows\" are names; do not translate them. \"The shortcut\" refers back to {combo}: name it with a noun in your language (avoid a pronoun pointing at {combo}), so the words around it can agree.",
+    "placeholders": {
+      "combo": "the key combination the user pressed, as Windows key names (e.g. Ctrl+Shift+Esc)",
+      "label": "the Windows feature that usually uses this combination, lowercase mid-sentence unless it's a name (e.g. switching apps, Task Manager)"
+    },
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.conflict.takenByLinuxDesktops": "On {desktops}, the desktop usually takes {combo} for itself, so the shortcut may never reach Cmdr. You can free it up in your desktop’s keyboard settings.",
+  "@shortcuts.conflict.takenByLinuxDesktops": {
+    "description": "Soft warning on Linux when the user assigns a shortcut that some common Linux desktops use for themselves; they can still keep it with a \"Use anyway\" button, since they may run a different desktop or have changed the key. Shown on Linux only. Word it so it reads right for one desktop or several. \"Cmdr\" is the product name; do not translate it. \"The shortcut\" refers back to {combo}: name it with a noun in your language (avoid a pronoun pointing at {combo}), so the words around it can agree.",
+    "placeholders": {
+      "desktops": "the names of every Linux desktop that takes this key, already joined as a list in your language (e.g. “KDE Plasma, Xfce, and Cinnamon” or just “Ubuntu”). The names (GNOME, KDE Plasma, Xfce, Cinnamon, Ubuntu) are proper nouns and stay untranslated",
+      "combo": "the key combination the user pressed, as Linux key names (e.g. Alt+F1)"
+    },
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.conflict.opensMenuBarMenu": "{combo} opens the {menu} menu in Cmdr’s menu bar, so the shortcut won’t reach this command unless a dialog is open.",
+  "@shortcuts.conflict.opensMenuBarMenu": {
+    "description": "Soft warning on Linux when the user assigns Alt plus a letter that a menu bar title underlines (pressing it opens that menu) to a command that runs outside dialogs, so the menu takes the key first. They can still keep it with a \"Use anyway\" button, since the key works while a dialog is open. Shown on Linux only. Same register as the other \"usually taken\" warnings. \"Cmdr\" is the product name; do not translate it. \"The shortcut\" refers back to {combo}: name it with a noun in your language (avoid a pronoun pointing at {combo}), so the words around it can agree.",
+    "placeholders": {
+      "combo": "the key combination the user pressed, as Linux key names (e.g. Alt+F)",
+      "menu": "the menu bar title the key opens, already in your language (e.g. File)"
     },
     "screenshot": "settings-keyboard-shortcuts.png",
     "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
@@ -243,6 +312,62 @@
   "shortcuts.system.forceQuit": "Force Quit",
   "@shortcuts.system.forceQuit": {
     "description": "The macOS Force Quit dialog, shown inside a shortcut-conflict warning. Reuse the localized macOS wording for Force Quit.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.system.switchingApps": "switching apps",
+  "@shortcuts.system.switchingApps": {
+    "description": "What Windows uses Alt+Tab and Ctrl+Alt+Tab for (switching between open apps), shown in parentheses inside a Windows shortcut-conflict warning. Windows only. Lowercase because it appears mid-sentence.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.system.cyclingWindows": "cycling through windows",
+  "@shortcuts.system.cyclingWindows": {
+    "description": "What Windows uses Alt+Esc for (moving through open windows in the order they were opened), shown in parentheses inside a Windows shortcut-conflict warning. Windows only. Lowercase because it appears mid-sentence.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.system.windowMenu": "the window menu",
+  "@shortcuts.system.windowMenu": {
+    "description": "What Windows uses Alt+Space for (the active window's shortcut menu with Restore, Move, Minimize, Close), shown in parentheses inside a Windows shortcut-conflict warning. Windows only. Lowercase because it appears mid-sentence. Windows never titles this menu (Microsoft’s keyboard-shortcut help describes it as the shortcut menu for the active window, and \"system menu\" is a developer term), so write a short descriptive phrase a Windows user would recognize, like the English.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.system.closingWindow": "closing the window",
+  "@shortcuts.system.closingWindow": {
+    "description": "What Windows uses Alt+F4 for (closing the active window), shown in parentheses inside a Windows shortcut-conflict warning. Windows only. Lowercase because it appears mid-sentence.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.system.startMenu": "the Start menu",
+  "@shortcuts.system.startMenu": {
+    "description": "What Windows uses Ctrl+Esc for (opening the Start menu), shown in parentheses inside a Windows shortcut-conflict warning. Windows only. \"Start\" is the Windows feature name; reuse Windows' localized name for the Start menu.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.system.taskManager": "Task Manager",
+  "@shortcuts.system.taskManager": {
+    "description": "What Windows uses Ctrl+Shift+Esc for (opening Task Manager), shown in parentheses inside a Windows shortcut-conflict warning. Windows only. Reuse Windows' localized name for Task Manager.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.system.securityScreen": "the security screen",
+  "@shortcuts.system.securityScreen": {
+    "description": "What Windows uses Ctrl+Alt+Delete for (the full-screen menu with Lock, Switch user, Sign out, and Task Manager), shown in parentheses inside a Windows shortcut-conflict warning. Windows only. Lowercase because it appears mid-sentence. Windows never titles this screen, so write a short descriptive phrase a Windows user would recognize, like the English.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+
+  "shortcuts.system.inputMethodToggle": "turning an input method on or off",
+  "@shortcuts.system.inputMethodToggle": {
+    "description": "What Windows uses Ctrl+Space for, shown in parentheses inside a Windows shortcut-conflict warning. Windows only. Lowercase because it appears mid-sentence. \"Input method\" is Windows’ input method editor (IME), the tool for typing Chinese and similar scripts (Microsoft’s keyboard-shortcut help: \"Turn the Chinese input method editor (IME) on or off\"); use the term your language’s Windows uses for it.",
     "screenshot": "settings-keyboard-shortcuts.png",
     "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
   },
@@ -350,7 +475,7 @@
 
   "shortcuts.section.macOsTooltip": "macOS handles this shortcut. Cmdr can’t change it.",
   "@shortcuts.section.macOsTooltip": {
-    "description": "Tooltip on the \"macOS\" badge of a read-only shortcut row, explaining why it can't be changed. \"macOS\" and \"Cmdr\" are names; do not translate them.",
+    "description": "Tooltip on the \"macOS\" badge of a read-only shortcut row, explaining why it can't be changed. Shown on macOS only. \"macOS\" and \"Cmdr\" are names; do not translate them.",
     "screenshot": "settings-keyboard-shortcuts.png"
   },
 
@@ -362,7 +487,7 @@
 
   "shortcuts.section.macOsBadge": "macOS",
   "@shortcuts.section.macOsBadge": {
-    "description": "Badge on a read-only shortcut row meaning macOS owns this shortcut. \"macOS\" is a name; do not translate it. A short tag.",
+    "description": "Badge on a read-only shortcut row meaning macOS owns this shortcut. Shown on macOS only. \"macOS\" is a name; do not translate it. A short tag.",
     "screenshot": "settings-keyboard-shortcuts.png"
   },
 
@@ -402,6 +527,24 @@
   "@shortcuts.section.resetAll": {
     "description": "Button at the bottom of the Keyboard shortcuts section that restores every command's shortcuts to the shipped defaults.",
     "screenshot": "settings-keyboard-shortcuts.png"
+  },
+  "shortcuts.section.resetAllConfirm": "Reset all keyboard shortcuts to their defaults?",
+  "@shortcuts.section.resetAllConfirm": {
+    "description": "Question in the native confirmation dialog shown after the user clicks \"Reset all to defaults\" (shortcuts.section.resetAll) in the Keyboard shortcuts section. Confirming removes every shortcut the user changed. The dialog's other button is Cancel.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+  "shortcuts.section.resetAllConfirmTitle": "Reset keyboard shortcuts",
+  "@shortcuts.section.resetAllConfirmTitle": {
+    "description": "Title of the native confirmation dialog that asks shortcuts.section.resetAllConfirm. A short title in sentence case, naming the act.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
+  },
+  "shortcuts.section.resetAllConfirmButton": "Reset",
+  "@shortcuts.section.resetAllConfirmButton": {
+    "description": "The confirming button of the native dialog that asks shortcuts.section.resetAllConfirm; pressing it resets every keyboard shortcut to its default. One verb naming the act, beside a Cancel button.",
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "screenshotNote": "Keyboard-shortcut UI. This shows the Settings > Keyboard shortcuts list, which uses the same row/scope/conflict layout as the standalone Shortcuts window. macOS modifier glyphs (⌘ ⌥ ⌃ ⇧) and key names are not translated."
   },
 
   "shortcuts.window.title": "Keyboard shortcuts",

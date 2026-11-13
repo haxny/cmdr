@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // The decisions that make `land` idempotent: each run reads where the branch stands locally
@@ -29,6 +30,10 @@ type branchState struct {
 	// tagged: a tag points at one of the branch's commits (a release commit), so a rebase would
 	// leave the tag off `main`'s history. `-merge` lands it as it is.
 	tagged bool
+	// pushedMergeable: `main` moved, but HEAD is already origin's branch and GitHub can merge its
+	// open PR, so a re-run keeps that PR's CI (and lands with a merge commit) rather than
+	// rebasing, which would push a new head and restart CI. Never set under `-squash`.
+	pushedMergeable bool
 }
 
 type startStep int
@@ -59,7 +64,7 @@ func nextStartStep(s branchState, merge bool) startStep {
 		return stepRefuseDirty
 	case s.landed:
 		return stepFinish
-	case merge || s.based:
+	case merge || s.based || s.pushedMergeable:
 		return stepProceed
 	case s.tagged:
 		return stepRefuseTaggedRebase
@@ -184,6 +189,14 @@ func (c commit) message() string {
 	return c.Subject + "\n\n" + c.Body + "\n"
 }
 
+// landedMeanwhile reports whether the branch reached `origin/main` after this run's start check
+// let it through: nothing is left past `origin/main`. Another land of the same branch finished in
+// between (every worktree shares the `origin/main` ref), so this run tidies up like any landed
+// branch. Opening a PR here would ask GitHub for one with a blank title.
+func landedMeanwhile(commits []commit) bool {
+	return len(commits) == 0
+}
+
 // prTitle names the PR after the branch's oldest commit, the one that says what the branch is for.
 func prTitle(commits []commit) string {
 	if len(commits) == 0 {
@@ -192,13 +205,53 @@ func prTitle(commits []commit) string {
 	return commits[0].Subject
 }
 
-// prBody lists every commit message, oldest first, one heading each.
+// prCreateArgs opens the branch's PR with only the `claude-created` label. Never `land` too: two
+// labels on `gh pr create` came back as four `labeled` events, each starting a run (§ Gotcha:
+// labels on `gh pr create` in DETAILS.md); `askToLand` adds `land` in a call of its own.
+func prCreateArgs(repo, branch string, commits []commit) []string {
+	return []string{"pr", "create", "-R", repo, "--base", "main", "--head", branch, "--title", prTitle(commits), "--body", prBody(commits), "--label", agentLabel}
+}
+
+// maxPRBodyBytes is GitHub's PR body limit: 65,536 characters, past which `gh pr create`
+// fails. Measured in bytes, which are never fewer than characters however GitHub counts
+// them, so a body under it is under GitHub's limit too.
+const maxPRBodyBytes = 65_536
+
+// prBodyTooLongNote heads a body that had to drop the commit messages to fit.
+const prBodyTooLongNote = "The commit messages run past GitHub's 65,536-character PR body limit, so this lists their subjects, oldest first. The full messages are in the commits."
+
+// prBody lists every commit message, oldest first, one heading each. A branch whose messages
+// don't fit GitHub's limit gets its subjects under a note instead, cut on a rune boundary if
+// even those don't fit.
 func prBody(commits []commit) string {
 	parts := make([]string, 0, len(commits))
 	for _, c := range commits {
 		parts = append(parts, "### "+c.message())
 	}
-	return strings.Join(parts, "\n")
+	if full := strings.Join(parts, "\n"); len(full) <= maxPRBodyBytes {
+		return full
+	}
+	var subjects strings.Builder
+	for _, c := range commits {
+		subjects.WriteString("- " + c.Subject + "\n")
+	}
+	head := prBodyTooLongNote + "\n\n"
+	if len(head)+subjects.Len() <= maxPRBodyBytes {
+		return head + subjects.String()
+	}
+	const ellipsis = "\n…\n"
+	return head + truncateOnRune(subjects.String(), maxPRBodyBytes-len(head)-len(ellipsis)) + ellipsis
+}
+
+// truncateOnRune cuts s to at most n bytes without splitting a UTF-8 sequence.
+func truncateOnRune(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 // squashMessage keeps every commit message, oldest first, so the oldest subject becomes the title.
@@ -225,8 +278,14 @@ type workflowRun struct {
 	Status     string    `json:"status"`
 	Conclusion string    `json:"conclusion"`
 	CreatedAt  time.Time `json:"created_at"`
-	// RunAttempt goes up with each `gh run rerun`.
-	RunAttempt     int `json:"run_attempt"`
+	// DisplayTitle is the run's name: `ci.yml`'s `run-name` starts a light run's with
+	// `lightRunPrefix`.
+	DisplayTitle string `json:"display_title"`
+	// RunAttempt goes up with each `gh run rerun`, and RunStartedAt moves to that attempt's start.
+	RunAttempt   int       `json:"run_attempt"`
+	RunStartedAt time.Time `json:"run_started_at"`
+	// CheckSuiteID is shared by every attempt of the run, and by every job's check run.
+	CheckSuiteID   int64 `json:"check_suite_id"`
 	HeadRepository struct {
 		FullName string `json:"full_name"`
 	} `json:"head_repository"`
@@ -246,14 +305,22 @@ func leftoverRuns(runs []workflowRun, repo string) []workflowRun {
 	return out
 }
 
+// attemptStart is when the run's current attempt started: a re-run starts the clock over.
+func (r workflowRun) attemptStart() time.Time {
+	if r.RunStartedAt.IsZero() {
+		return r.CreatedAt
+	}
+	return r.RunStartedAt
+}
+
 const (
-	// A run shows up seconds after the push.
-	appearPoll = 20 * time.Second
-	// CI takes 25–35 min (a warm re-run about 18), so a run younger than `earlyFor` is checked
-	// rarely, and an older one every minute, since it may finish any time.
-	earlyPoll = 3 * time.Minute
-	earlyFor  = 15 * time.Minute
-	latePoll  = time.Minute
+	// A run shows up seconds after the push, and a CI that skips every lane is green about a
+	// minute later, so a young run is polled every `fastPoll`.
+	fastPoll = 5 * time.Second
+	// The delay grows with the attempt's age (a tenth of it), up to `slowPoll` from minute five:
+	// a 30-minute CI is found green within half a minute, and costs about 90 polls.
+	pollAgeShare = 10
+	slowPoll     = 30 * time.Second
 )
 
 // missingRunGivesUp says whether a poll that found no CI run on the head ends the wait. Only a
@@ -264,23 +331,66 @@ func missingRunGivesUp(seen bool, waited time.Duration) bool {
 	return !seen && waited > appearWithin
 }
 
-// pollDelay is how long to wait before the next CI poll, before jitter.
-func pollDelay(v verdict, runAge time.Duration) time.Duration {
-	switch {
-	case v == verdictMissing:
-		return appearPoll
-	case runAge < earlyFor:
-		return earlyPoll
-	default:
-		return latePoll
+// cancelledRunGivesUp says whether a newest run that was cancelled ends the wait, given how long
+// polls have seen it cancelled with nothing newer listed. A run a newer one replaced (a push and
+// the `land` label's run start together, and the later cancels the earlier) has a successor that
+// GitHub's list can lag behind, so it waits `successorWithin` first; only a run still alone after
+// that was stopped by a person.
+func cancelledRunGivesUp(cancelledFor time.Duration) bool {
+	return cancelledFor > successorWithin
+}
+
+// cancelWait remembers when polls first saw the newest run cancelled with nothing newer listed.
+type cancelWait struct{ since time.Time }
+
+// verdict turns a red verdict on a cancelled run into pending while its successor may still
+// show up (`cancelledRunGivesUp`), and passes every other verdict through, resetting the clock.
+func (c *cancelWait) verdict(v verdict, run workflowRun, now time.Time) verdict {
+	if v != verdictRed || !run.cancelled() {
+		c.since = time.Time{}
+		return v
 	}
+	if c.since.IsZero() {
+		c.since = now
+	}
+	if cancelledRunGivesUp(now.Sub(c.since)) {
+		return v
+	}
+	return verdictPending
+}
+
+// pollDelay is how long to wait before the next CI poll, before jitter. attemptAge is the age of
+// the run's current attempt. Most polls are free 304s (§ Decision: cheap polling in DETAILS.md),
+// so the fast start costs little budget; the cap keeps the request rate low with many lands.
+func pollDelay(v verdict, attemptAge time.Duration) time.Duration {
+	if v == verdictMissing {
+		return fastPoll
+	}
+	return min(max(attemptAge/pollAgeShare, fastPoll), slowPoll)
 }
 
 // checkRun is one `CI OK` check run on the head SHA; a re-run adds a new one with a higher id.
 type checkRun struct {
-	ID         int64  `json:"id"`
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
+	ID         int64     `json:"id"`
+	Status     string    `json:"status"`
+	Conclusion string    `json:"conclusion"`
+	StartedAt  time.Time `json:"started_at"`
+	CheckSuite struct {
+		ID int64 `json:"id"`
+	} `json:"check_suite"`
+}
+
+// ofAttempt says whether the check belongs to the run's current attempt. Every attempt shares
+// the run's check suite, so an earlier attempt's `CI OK` (it stays in the list) is told apart by
+// starting before this attempt did; one still going can't be an earlier attempt's, since a
+// re-run starts only once the run finished (verified on run 41854674280's three attempts,
+// `gh api .../check-runs`, 2026-11-05). Another run on the same SHA (a release's dispatch run
+// beside its PR run) has a suite of its own.
+func (c checkRun) ofAttempt(run workflowRun) bool {
+	if run.CheckSuiteID != 0 && c.CheckSuite.ID != run.CheckSuiteID {
+		return false
+	}
+	return c.Status != "completed" || !c.StartedAt.Before(run.attemptStart())
 }
 
 type verdict int
@@ -293,39 +403,107 @@ const (
 	verdictRed
 )
 
-// ciVerdict reads the CI runs and `CI OK` check runs on one SHA. The run says whether CI is
-// still going (a re-run reopens it), and the newest `CI OK` says how it ended, because that's
-// the exact check `main`'s ruleset demands. Only `success` is green: GitHub would also accept a
-// skipped check, which is never what a finished CI run should produce.
+// lightRunPrefix starts a light run's title (`ci.yml`'s `run-name`): a PR run nobody asked to land,
+// which skips the heavy lanes and reports `CI light`, never `CI OK`.
+const lightRunPrefix = "Light: "
+
+// isLightRun tells a light run from a land run before either finishes. A title that lies only
+// makes the wait follow the wrong run: a light run never reports `CI OK`, so it reads red, never
+// green.
+func (r workflowRun) isLightRun() bool {
+	return strings.HasPrefix(r.DisplayTitle, lightRunPrefix)
+}
+
+// landRuns drops the light runs: only a land run can report the `CI OK` that lands a head.
+func landRuns(runs []workflowRun) []workflowRun {
+	return slices.DeleteFunc(slices.Clone(runs), workflowRun.isLightRun)
+}
+
+// cancelled: the run ended cancelled (a newer run in its concurrency group, or a person).
+func (r workflowRun) cancelled() bool {
+	return r.Status == "completed" && r.Conclusion == "cancelled"
+}
+
+// byAge orders runs oldest first: `created_at` has one-second precision, so a tie goes to the
+// higher ID, the one GitHub made later.
+func byAge(a, b workflowRun) int {
+	return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID, b.ID))
+}
+
+// newestLandRun picks the land run the wait follows: the newest, except that a cancelled one
+// gives way to a live run created in the same second. One PR event burst can start several land
+// runs in one second, and their concurrency group cancels all but one (PR #982, 2026-11-05: three
+// land runs at 11:39:48Z, the first listed a cancelled one). A cancelled run with nothing as new
+// beside it was cancelled by a person, and stays the verdict's run: not green.
+func newestLandRun(runs []workflowRun) workflowRun {
+	newest := slices.MaxFunc(runs, byAge)
+	if !newest.cancelled() {
+		return newest
+	}
+	live := slices.DeleteFunc(slices.Clone(runs), func(r workflowRun) bool {
+		return r.cancelled() || !r.CreatedAt.Equal(newest.CreatedAt)
+	})
+	if len(live) == 0 {
+		return newest
+	}
+	return slices.MaxFunc(live, byAge)
+}
+
+// ciVerdict reads the CI runs and `CI OK` check runs on one SHA. Light runs don't count: they never
+// report `CI OK`, and `land` asks for a land run before it waits (`nextLandAsk`). The newest land
+// run's (`newestLandRun`) current attempt's `CI OK` decides as soon as it completes, whatever the run's status says:
+// it's the exact check `main`'s ruleset demands, and GitHub can mark the run completed many minutes
+// later (PR #944, 2026-11-04: `CI OK` done at 16:19:55Z, the run at 16:35:58Z). An earlier
+// attempt's or another run's `CI OK` never counts (`ofAttempt`), so an old green can't beat a
+// re-run in flight. With no such check, a finished run is red (`CI OK` never ran) and an unfinished
+// one pending. Only `success` is green: GitHub would also accept a skipped check, which is never
+// what a finished CI run should produce.
 func ciVerdict(runs []workflowRun, checks []checkRun) (verdict, workflowRun) {
+	runs = landRuns(runs)
 	if len(runs) == 0 {
 		return verdictMissing, workflowRun{}
 	}
-	run := slices.MaxFunc(runs, func(a, b workflowRun) int { return a.CreatedAt.Compare(b.CreatedAt) })
-	if run.Status != "completed" {
+	run := newestLandRun(runs)
+	current := slices.DeleteFunc(slices.Clone(checks), func(c checkRun) bool { return !c.ofAttempt(run) })
+	if len(current) == 0 {
+		if run.Status == "completed" {
+			return verdictRed, run
+		}
 		return verdictPending, run
 	}
-	if len(checks) == 0 {
+	check := slices.MaxFunc(current, func(a, b checkRun) int { return cmp.Compare(a.ID, b.ID) })
+	switch {
+	// GitHub can report the run completed a moment before its `CI OK` job runs.
+	case check.Status != "completed":
+		return verdictPending, run
+	case check.Conclusion == "success":
+		return verdictGreen, run
+	default:
 		return verdictRed, run
 	}
-	check := slices.MaxFunc(checks, func(a, b checkRun) int { return cmp.Compare(a.ID, b.ID) })
-	// GitHub can report the run completed a moment before its `CI OK` job runs.
-	if check.Status != "completed" {
-		return verdictPending, run
-	}
-	if check.Conclusion == "success" {
-		return verdictGreen, run
-	}
-	return verdictRed, run
 }
 
 // runJob is one of `repos/{repo}/actions/runs/{id}/jobs`' `jobs`.
 type runJob struct {
+	ID         int64  `json:"id"`
 	Name       string `json:"name"`
 	Status     string `json:"status"`
 	Conclusion string `json:"conclusion"`
 	URL        string `json:"html_url"`
 	RunAttempt int    `json:"run_attempt"`
+	RunID      int64  `json:"run_id"`
+	// The timings and runner labels the ETA reads (`eta.go`). A job not yet finished has no
+	// CompletedAt (zero); a queued one's StartedAt is unreliable, so only a started job's counts.
+	CreatedAt   time.Time `json:"created_at"`
+	StartedAt   time.Time `json:"started_at"`
+	CompletedAt time.Time `json:"completed_at"`
+	Labels      []string  `json:"labels"`
+}
+
+// failed: the job ended red. Cancelled and skipped aren't failures (a lane change detection
+// skipped, a run a newer push replaced); the gate's own rules decide those.
+func (j runJob) failed() bool {
+	return j.Status == "completed" && (j.Conclusion == "failure" || j.Conclusion == "timed_out")
 }
 
 // ciGateJob is the job ID of `CI OK` in `ci.yml`.
@@ -341,6 +519,37 @@ var (
 // job. Line-based, like `scripts/check/checks/ci-ok-gate.go`: ci.yml keeps the standard
 // two-space layout. A name with an expression in it can't be matched, so it's left out.
 func requiredJobNames(ciYml string) []string {
+	jobs := workflowJobBodies(ciYml)
+	gate, ok := jobs[ciGateJob]
+	if !ok {
+		return nil
+	}
+	var names []string
+	for _, id := range gateNeeds(gate) {
+		body, ok := jobs[id]
+		if !ok {
+			continue
+		}
+		if name := jobDisplayName(id, body); !strings.Contains(name, "${{") {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// jobDisplayName is a job's `name:`, else its ID.
+func jobDisplayName(id string, body []string) string {
+	for _, line := range body {
+		if v, ok := strings.CutPrefix(line, "    name:"); ok {
+			return strings.Trim(strings.TrimSpace(v), `'"`)
+		}
+	}
+	return id
+}
+
+// workflowJobBodies maps each top-level job ID in `ci.yml` to its body lines (indented four
+// spaces or more).
+func workflowJobBodies(ciYml string) map[string][]string {
 	jobs := map[string][]string{}
 	inJobs, current := false, ""
 	for line := range strings.SplitSeq(ciYml, "\n") {
@@ -363,28 +572,7 @@ func requiredJobNames(ciYml string) []string {
 			jobs[current] = append(jobs[current], line)
 		}
 	}
-	gate, ok := jobs[ciGateJob]
-	if !ok {
-		return nil
-	}
-	var names []string
-	for _, id := range gateNeeds(gate) {
-		body, ok := jobs[id]
-		if !ok {
-			continue
-		}
-		name := id
-		for _, line := range body {
-			if v, ok := strings.CutPrefix(line, "    name:"); ok {
-				name = strings.Trim(strings.TrimSpace(v), `'"`)
-				break
-			}
-		}
-		if !strings.Contains(name, "${{") {
-			names = append(names, name)
-		}
-	}
-	return names
+	return jobs
 }
 
 // gateNeeds returns the job IDs in a job's `needs`: a scalar, a flow sequence on one or several
@@ -427,7 +615,7 @@ func gateNeeds(body []string) []string {
 func failedRequiredJobs(jobs []runJob, required []string, attempt int) []runJob {
 	var out []runJob
 	for _, job := range jobs {
-		if job.RunAttempt != attempt || job.Status != "completed" || (job.Conclusion != "failure" && job.Conclusion != "timed_out") {
+		if job.RunAttempt != attempt || !job.failed() {
 			continue
 		}
 		if slices.ContainsFunc(required, func(name string) bool {
@@ -439,11 +627,21 @@ func failedRequiredJobs(jobs []runJob, required []string, attempt int) []runJob 
 	return out
 }
 
-// pullRequest is one row of `gh pr list --json number,state,url`.
+// pullRequest is one row of `gh pr list --json number,state,url,labels`.
 type pullRequest struct {
-	Number int    `json:"number"`
-	State  string `json:"state"`
-	URL    string `json:"url"`
+	Number int       `json:"number"`
+	State  string    `json:"state"`
+	URL    string    `json:"url"`
+	Labels []prLabel `json:"labels"`
+}
+
+type prLabel struct {
+	Name string `json:"name"`
+}
+
+// hasLabel says whether the PR carries the label.
+func (p pullRequest) hasLabel(name string) bool {
+	return slices.ContainsFunc(p.Labels, func(l prLabel) bool { return l.Name == name })
 }
 
 // pullDetails is the part of `repos/{repo}/pulls/{n}` a GitHub merge decides on. Mergeable is
@@ -467,6 +665,30 @@ func openPR(prs []pullRequest) (pullRequest, bool) {
 func prNumber(url string) (int, bool) {
 	n, err := strconv.Atoi(url[strings.LastIndex(url, "/")+1:])
 	return n, err == nil && n > 0
+}
+
+// remoteRejection reads `git push --porcelain` for ref: whether origin's side turned it away, and
+// the reason it gave. Each ref's line is `<flag>\t<from>:<to>\t<summary>`, flag `!` for a ref that
+// didn't go through, and the summary opens with one of git-push(1)'s fixed status tokens:
+// `[remote rejected]` and `[remote failure]` come from origin, `[rejected]` (a lease or a
+// non-fast-forward) from this side. A push the pre-push hook stopped prints no ref line at all.
+// The reason in parentheses is origin's own wording, shown and never matched.
+func remoteRejection(porcelain, ref string) (reason string, rejected bool) {
+	for line := range strings.SplitSeq(porcelain, "\n") {
+		fields := strings.SplitN(line, "\t", 3)
+		if len(fields) != 3 || fields[0] != "!" {
+			continue
+		}
+		if _, to, _ := strings.Cut(fields[1], ":"); to != ref {
+			continue
+		}
+		for _, token := range []string{"[remote rejected]", "[remote failure]"} {
+			if rest, ok := strings.CutPrefix(fields[2], token); ok {
+				return strings.Trim(strings.TrimSpace(rest), "()"), true
+			}
+		}
+	}
+	return "", false
 }
 
 // worktree is one entry of `git worktree list --porcelain`.

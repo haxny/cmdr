@@ -2,6 +2,7 @@ import { LogicalPosition } from '@tauri-apps/api/dpi'
 
 import { cascadeFromMain, clampToMonitor, nearestMonitor, readMainRect, readMonitors } from '#lib/window-positioning.js'
 import { getMessage } from '#lib/intl/messages.svelte.js'
+import { lastName } from '#lib/path/grammar.js'
 
 const VIEWER_WIDTH = 800
 const VIEWER_HEIGHT = 600
@@ -28,6 +29,7 @@ export async function openFileViewer(
 ): Promise<void> {
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow')
   const { decorateChildWindowTitle, isE2eRun, orderChildWindowToBackInE2e } = await import('#lib/app-mode.js')
+  const { scheduleShowFallback } = await import('#lib/child-window-show.js')
 
   // Use a unique label per viewer instance (timestamp-based)
   const label = `viewer-${String(Date.now())}`
@@ -51,7 +53,7 @@ export async function openFileViewer(
 
   const win = new WebviewWindow(label, {
     url: `/viewer?path=${encodedPath}&volume=${encodedVolume}${tail ? '&tail=1' : ''}${logView ? '&log=1' : ''}`,
-    title: decorateChildWindowTitle(filePath.split('/').pop() ?? getMessage('viewer.window.fallbackTitle')),
+    title: decorateChildWindowTitle(lastName(filePath) || getMessage('viewer.window.fallbackTitle')),
     width: VIEWER_WIDTH,
     height: VIEWER_HEIGHT,
     minWidth: 400,
@@ -62,14 +64,18 @@ export async function openFileViewer(
     maximizable: true,
     closable: true,
     focus: !isE2e,
-    // Mirror the main window's overlay title bar (see `tauri.conf.json:23-28`):
+    // Created hidden; the viewer page shows it, sliding in, once it's ready
+    // (`#lib/child-window-show`). E2E keeps the immediate show.
+    visible: isE2e,
+    // Mirror the main window's overlay title bar (see `tauri.macos.conf.json`):
     // traffic-light position `{ x: 9, y: 17 }` and a hidden title. The viewer toolbar
     // owns the title-bar row, so the picker rows sit inline with the close/min/max
-    // buttons on macOS. Keep these values in sync with `tauri.conf.json`.
+    // buttons on macOS. Keep these values in sync with `tauri.macos.conf.json`.
     titleBarStyle: 'overlay',
     trafficLightPosition: new LogicalPosition(9, 17),
     hiddenTitle: true,
   })
+  if (!isE2e) scheduleShowFallback(label)
   // E2E: push the window behind everything so a run's viewers don't pop in front
   // of the developer's work. No-op outside E2E. See `orderChildWindowToBackInE2e`.
   void orderChildWindowToBackInE2e(win)

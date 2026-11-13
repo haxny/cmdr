@@ -48,6 +48,11 @@ const escape = () =>
     .querySelector('[role="dialog"]')
     ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
 
+import { beforeEach as beforeEachTest } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+beforeEachTest(() => withPlatform('macos'))
+
 describe('WriteDialog', () => {
   it('opens listing the changes, and writes them on confirm', async () => {
     const { state, onWriting } = await mountDialog(

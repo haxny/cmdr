@@ -76,13 +76,9 @@
     "sourceHash": "11fb682",
     "sameAsSourceJustification": "Simplified Chinese UI writes AI for artificial intelligence, as the catalog does (terms.json ai-feature: AI 功能; search mode label AI; queryUi.empty.tipAi AI 搜索)."
   },
-  "queryUi.empty.tip": "提示：<newKey>⌘N</newKey> 重新开始，<historyKey>⌘H</historyKey> 显示最近的搜索。",
-  "@queryUi.empty.tip": {
-    "sourceHash": "6d00976"
-  },
-  "queryUi.empty.tipAi": "提示：<newKey>⌘N</newKey> 重新开始，<historyKey>⌘H</historyKey> 显示最近的搜索，<aiKey>⌘Enter</aiKey> 运行 AI 搜索。",
-  "@queryUi.empty.tipAi": {
-    "sourceHash": "e83a0d6"
+  "queryUi.empty.keysTip": "提示：<newChip></newChip> 重新开始，<historyChip></historyChip> 显示最近的搜索。",
+  "@queryUi.empty.keysTip": {
+    "sourceHash": "cbc047b"
   },
   "queryUi.ai.cloudOff.body": "云端 AI 已关闭。在“设置 > AI”中允许使用后，即可使用 AI 模式。",
   "@queryUi.ai.cloudOff.body": {
@@ -622,13 +618,14 @@
   "@queryUi.date.preset.lastWeek": {
     "sourceHash": "1e4419c"
   },
-  "queryUi.date.preset.thisMonth": "{month}1 日 {time}",
+  "queryUi.date.preset.thisMonth": "{date} {time}",
   "@queryUi.date.preset.thisMonth": {
-    "sourceHash": "030ee23"
+    "sourceHash": "ed860a4",
+    "sameAsSourceJustification": "Placeholder-only: {date} arrives already worded by Intl for zh (4月1日), and Chinese separates it from the time with a space, as `queryUi.date.preset.today` (今天 {time}) does."
   },
-  "queryUi.date.preset.lastMonth": "{year} 年 {month}1 日 {time}",
+  "queryUi.date.preset.lastMonth": "{date} {time}",
   "@queryUi.date.preset.lastMonth": {
-    "sourceHash": "0838509"
+    "sourceHash": "1a88956"
   },
   "queryUi.date.preset.yearStart": "{year} 年 1 月 1 日 {time}",
   "@queryUi.date.preset.yearStart": {

@@ -47,9 +47,9 @@
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
   },
-  "viewer.error.linkTargetUnreachable": "Ce fichier se trouve derrière un lien vers un autre serveur, et Cmdr ne peut pas joindre ce serveur pour le moment. Vérifiez que le serveur est en marche, puis réessayez.",
+  "viewer.error.linkTargetUnreachable": "Le chemin de ce fichier passe par un lien vers un autre serveur, et Cmdr ne peut pas joindre ce serveur pour le moment. Vérifiez que le serveur est en marche, puis réessayez.",
   "@viewer.error.linkTargetUnreachable": {
-    "sourceHash": "8dcb736"
+    "sourceHash": "0540c9a"
   },
   "viewer.error.retry": "Réessayer",
   "@viewer.error.retry": {
@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "C’est l’affichage brut du fichier. Vous voudrez peut-être plutôt afficher {category, select, image {la véritable} other {le véritable}} <kindName>{category, select, image {image} document {document} other {fichier {ext}}}</kindName>. Pour cela, fermez cette fenêtre et appuyez sur <quickLookKey></quickLookKey> pour ouvrir Coup d’œil, ou appuyez sur <openKey></openKey> (ou double-cliquez sur le fichier) pour l’ouvrir dans l’application associée.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "C’est l’affichage brut du fichier. Vous voudrez peut-être plutôt afficher {category, select, image {la véritable <kindName>image</kindName>} document {le véritable <kindName>document</kindName>} other {le véritable <kindName>fichier {ext}</kindName>}}. Pour cela, fermez cette fenêtre et appuyez sur <quickLookKey></quickLookKey> pour ouvrir Coup d’œil, ou appuyez sur <openKey></openKey> (ou double-cliquez sur le fichier) pour l’ouvrir dans l’application associée.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "C’est l’affichage brut du fichier. Vous voudrez peut-être plutôt afficher {category, select, image {la véritable <kindName>image</kindName>} document {le véritable <kindName>document</kindName>} other {le véritable <kindName>fichier {ext}</kindName>}}. Pour cela, fermez cette fenêtre et appuyez sur <quickLookKey></quickLookKey> pour ouvrir Coup d’œil, ou double-cliquez sur le fichier pour l’ouvrir dans l’application associée.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "C’est l’affichage brut du fichier. Vous voudrez peut-être plutôt afficher {category, select, image {la véritable <kindName>image</kindName>} document {le véritable <kindName>document</kindName>} other {le véritable <kindName>fichier {ext}</kindName>}}. Pour cela, fermez cette fenêtre et appuyez sur <openKey></openKey> (ou double-cliquez sur le fichier) pour l’ouvrir dans l’application associée.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "C’est l’affichage brut du fichier. Vous voudrez peut-être plutôt afficher {category, select, image {la véritable <kindName>image</kindName>} document {le véritable <kindName>document</kindName>} other {le véritable <kindName>fichier {ext}</kindName>}}. Pour cela, fermez cette fenêtre et double-cliquez sur le fichier pour l’ouvrir dans l’application associée.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "Fermer",
   "@viewer.binaryWarning.dismiss": {
@@ -329,17 +341,17 @@
   "@viewer.statusBar.hint.image": {
     "sourceHash": "bca0205"
   },
-  "viewer.statusBar.hint.wrap": "{key} retour ligne",
+  "viewer.statusBar.hint.wrap": "<key></key> retour ligne",
   "@viewer.statusBar.hint.wrap": {
-    "sourceHash": "b30ce00"
+    "sourceHash": "3460cf6"
   },
-  "viewer.statusBar.hint.tail": "{key} suivre",
+  "viewer.statusBar.hint.tail": "<key></key> suivre",
   "@viewer.statusBar.hint.tail": {
-    "sourceHash": "63d25d1"
+    "sourceHash": "55206fc"
   },
-  "viewer.statusBar.hint.search": "{key} rechercher",
+  "viewer.statusBar.hint.search": "<key></key> rechercher",
   "@viewer.statusBar.hint.search": {
-    "sourceHash": "1cf8c07"
+    "sourceHash": "a638ec6"
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
@@ -366,9 +378,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "Les collages volumineux peuvent ralentir les autres applications. Essayez la recherche (⌘F) pour cibler ce dont vous avez besoin.",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "Les collages volumineux peuvent ralentir les autres applications. Essayez la recherche (<key></key>) pour affiner la sélection.",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "Annuler",
   "@viewer.copyDialog.cancel": {
@@ -382,9 +394,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "C’est plus grand que la limite de 100 Mo du presse-papiers. Essayez la recherche (⌘F) pour trouver ce dont vous avez besoin, ou enregistrez la sélection dans un fichier.",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "C’est plus grand que la limite de 100 Mo du presse-papiers. Essayez la recherche (<key></key>) pour trouver ce dont vous avez besoin, ou enregistrez la sélection dans un fichier.",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "Le fichier a changé sur le disque. Recharger ?",
   "@viewer.reloadToast.grew": {
@@ -402,9 +414,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "Ce fichier n’est plus là. S’il réapparaît, réessayez.",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "Impossible de relire le fichier. Vérifiez que vous pouvez toujours l’ouvrir, puis réessayez.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "Réessayer",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "Le disque met du temps à répondre. Réessayer dans un instant ?",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "Activation du mode suivi impossible. Réessayer ?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "Désactivation du mode suivi impossible. Réessayer ?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "Changement d’encodage impossible. Réessayer ?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "{size} dans votre presse-papiers",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "Aucune sélection, donc rien n’a été copié. Sélectionnez d’abord du texte.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "Accès au presse-papiers impossible. Réessayer ?",
   "@viewer.copy.clipboardUnreachable": {
@@ -417,10 +461,6 @@
   "viewer.copy.copyFailed": "Copie de la sélection impossible. Réessayer ?",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "Lecture de la sélection impossible. Réessayer ?",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "Enregistrer la sélection",
   "@viewer.saveAs.title": {
@@ -483,7 +523,7 @@
   "@viewer.selection.toEndOfFileNoLine": {
     "sourceHash": "e7e0442"
   },
-  "viewer.error.linkNeedsConsent": "Ce fichier se trouve derrière un lien vers un autre serveur sur lequel Cmdr n’a pas encore le droit de s’identifier. Ouvrez son dossier dans un panneau pour décider.",
+  "viewer.error.linkNeedsConsent": "Ce fichier se trouve derrière un lien vers un autre serveur sur lequel Cmdr n’est pas encore autorisé à s’identifier. Ouvrez son dossier dans un panneau pour décider.",
   "@viewer.error.linkNeedsConsent": {
     "sourceHash": "b9b3e1f"
   }

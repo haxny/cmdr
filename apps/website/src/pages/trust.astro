@@ -6,6 +6,7 @@
 import LegalLayout from '../layouts/LegalLayout.astro'
 import DevTodo from '../components/DevTodo.astro'
 import Icon from '../components/icons/Icon.astro'
+import NewsletterForm from '../components/NewsletterForm.astro'
 import { codeRequirement, managedPreferenceKeys } from '../lib/trust-mdm'
 import {
     allowlistHosts,
@@ -14,6 +15,7 @@ import {
     networkConnections,
     knownLimitations,
     serverRetention,
+    subprocessorChanges,
     trustDocuments,
     verifiedAgainst,
     vulnerabilityResponse,
@@ -36,6 +38,7 @@ const toc = [
     { id: 'mdm', label: 'Central management (MDM)' },
     { id: 'eu', label: 'Does data leave the EU?' },
     { id: 'subprocessors', label: 'Subprocessors' },
+    { id: 'subprocessor-changes', label: 'When we change who handles your data' },
     { id: 'storage', label: 'What is stored where, and for how long' },
     { id: 'signing', label: 'Signing, notarization, and updates' },
     { id: 'permissions', label: 'Sandbox and permissions' },
@@ -57,7 +60,7 @@ const toc = [
     <p>
         This page is for security and IT teams deciding whether to allow Cmdr, a file manager for macOS. It describes
         Cmdr version {verifiedAgainst.version} as of {verifiedAgainst.date}. The source code is public on
-        <a href="https://github.com/vdavid/cmdr">GitHub</a>, so you can check every statement here. If something is
+        <a href="https://github.com/getcmdr/cmdr">GitHub</a>, so you can check every statement here. If something is
         missing or unclear, write to <a href="mailto:security@getcmdr.com">security@getcmdr.com</a>.
     </p>
 
@@ -111,7 +114,7 @@ const toc = [
         <li>
             <strong>Self-certified to OpenChain</strong> ISO/IEC 5230 (open source license compliance) and ISO/IEC
             18974 (open source security assurance). The program is the
-            <a href="https://github.com/vdavid/cmdr/blob/main/docs/open-source-policy.md">open source policy</a>.
+            <a href="https://github.com/getcmdr/cmdr/blob/main/docs/open-source-policy.md">open source policy</a>.
         </li>
     </ul>
 
@@ -150,6 +153,32 @@ const toc = [
             ))
         }
     </div>
+
+    <h3 id="no-soc2">No SOC 2 yet, and what you get instead</h3>
+    <p>
+        Cmdr has no SOC 2 report or ISO 27001 certificate. For a one-person company, the audit makes sense once a
+        customer's purchase needs it. Until then, these answer most of what an audit would:
+    </p>
+    <ul>
+        <li>
+            <strong>CSA STAR Level 1</strong>: Cmdr's answers to the Cloud Security Alliance's questionnaire (CAIQ v4.1),
+            <a href="https://cloudsecurityalliance.org/star/registry/rymdskottkarra-ab">public in the STAR Registry</a>.
+            A self-assessment, not an audit.
+        </li>
+        <li>
+            <strong>The <a href="https://github.com/getcmdr/cmdr/blob/main/docs/threat-model.md">threat model</a></strong>:
+            what Cmdr protects, from whom, and the risks that remain.
+        </li>
+        <li>
+            <strong>The <a href="/trust/accessibility">accessibility conformance report</a></strong> (VPAT®), for Section
+            508 and EN 301 549.
+        </li>
+        <li><strong>This page</strong>, checked against each release, with the source public to check it against.</li>
+    </ul>
+    <p>
+        Evaluating Cmdr for 50 seats or more? We'll fill in your security questionnaire, whether that's SIG Lite,
+        HECVAT, or your own. Send it to <a href="mailto:sales@getcmdr.com">sales@getcmdr.com</a>.
+    </p>
 
     <h2 id="network">What the app sends over the network</h2>
     <p>
@@ -193,7 +222,9 @@ const toc = [
     <p>
         Cmdr's web connections (everything above except file servers and phones) follow macOS's proxy settings: an
         HTTP, HTTPS, or SOCKS proxy set by hand, the list of hosts that bypass it, and automatic configuration with a
-        PAC file, which macOS itself runs. If the PAC file can't be loaded, Cmdr connects directly, as macOS does. The
+        PAC file, which macOS itself runs. If the PAC file can't be loaded, Cmdr connects directly, as macOS does. With a PAC file set, Cmdr loads it from
+        your organization's server once at launch, even if nothing else connects, so the first real request already
+        goes through the proxy. The
         <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code>, <code>ALL_PROXY</code>, and <code>NO_PROXY</code>
         environment variables work too and take precedence, including a SOCKS address like
         <code>socks5h://proxy.example:1080</code>. Addresses on the Mac itself and link-local addresses
@@ -230,14 +261,18 @@ const toc = [
         getcmdr.com counts visits with Umami, which runs on Cmdr's own server in Finland and uses no cookies. It also
         uses PostHog (EU cloud) for visit recordings and heatmaps, kept in memory only, so it sets no cookie either.
         Download links go through <code>api.getcmdr.com</code>, which counts each download with its country, referring
-        site, and browser, and a daily-salted IP hash it removes after 90 days.
+        site, and browser, and a daily-salted IP hash it removes after 90 days. When the site's security policy blocks a request, the
+        browser tells <code>api.getcmdr.com</code> the page and the address it blocked, without their query strings. The
+        server keeps a one-way hash of the visitor's IP address for up to a day, until a second visitor hits the same
+        block. The browser demo (on the home page
+        and at <a href="/demo/">getcmdr.com/demo</a>) runs Cmdr's interface on sample files inside the page: it loads
+        only its own files and sends nothing about what you do in it.
     </p>
 
     <h2 id="mdm">Central management (MDM)</h2>
     <p>
-        IT can turn off usage stats, reports, updates, and AI, and keep the security event log on, for every user with
-        a configuration profile from any
-        MDM (Jamf, Kandji, Intune, and others). Cmdr reads managed preferences from the
+        IT can turn off usage stats, reports, updates, and AI, keep the security event log on, and require SMB
+        encryption, for every user with a configuration profile from any MDM (Jamf, Kandji, Intune, and others). Cmdr reads managed preferences from the
         <code>com.veszelovszki.cmdr</code> preference domain, the app's bundle id. A user can't change a managed
         setting: Settings shows it locked, with a note that the organization manages it, and the MCP server can't
         change it either. Cmdr picks up a new or changed profile while it runs, and reads the profile again before each
@@ -263,9 +298,10 @@ const toc = [
 
     <h3 id="mdm-keys">Keys</h3>
     <p>
-        Every key only turns something off or narrows it. The one exception keeps something on:
+        Every key only turns something off or narrows it. Two keep something on, and each takes a choice away:
         <code>DisableSecurityLogOptOut</code> stops users from turning off the local security event log, which never
-        leaves the Mac. No key turns on anything that sends data. A key that's missing, or set to false, leaves that
+        leaves the Mac, and <code>RequireSMBEncryption</code> stops them from connecting to an SMB share without
+        encryption. No key turns on anything that sends data. A key that's missing, or set to false, leaves that
         part up to each user.
     </p>
     <ul>
@@ -346,7 +382,7 @@ const toc = [
         <li>
             <strong>Installing</strong>: each release includes a signed, notarized installer package,
             <code>Cmdr_X.Y.Z_universal.pkg</code>, on its
-            <a href="https://github.com/vdavid/cmdr/releases/latest">GitHub release page</a>. It installs Cmdr to
+            <a href="https://github.com/getcmdr/cmdr/releases/latest">GitHub release page</a>. It installs Cmdr to
             <code>/Applications</code>, owned by the system, and runs no scripts. Cmdr also ships as a disk image (DMG)
             and a Homebrew cask.
         </li>
@@ -386,35 +422,56 @@ const toc = [
 
     <h2 id="eu">Does data leave the EU?</h2>
     <p>
-        <strong>Yes.</strong> Rymdskottkärra AB is in Sweden, and much of the data stays in the EU, but not all of it:
+        <strong>Some of it does.</strong> Rymdskottkärra AB is in Sweden, and most of the data stays in the EU, but not
+        all of it:
     </p>
     <ul>
-        <li>Downloads and updates come from GitHub (United States), which sees the IP address.</li>
+        <li>
+            Downloads and updates come from <code>download.getcmdr.com</code>, which Cloudflare stores in its EU
+            jurisdiction. Anything downloaded from GitHub's public mirror of the releases comes from GitHub (United
+            States), which sees the IP address then.
+        </li>
         <li>Optional model downloads come from Hugging Face (United States), which sees the IP address.</li>
         <li>
             Crash reports, error reports, and feedback become issues in a private GitHub repository (United States).
             An email address the user attached, and an error report's note, go in a comment that's deleted on a
-            schedule.
+            schedule. GitHub is certified under the EU-US Data Privacy Framework, which covers the transfer. There's no
+            data processing agreement with GitHub: it offers one only on its paid business plans, and on Cmdr's free
+            account it handles the data as its own controller.
         </li>
         <li>
-            Emails with license keys, and notification emails about reports and feedback, pass through Resend (a United
-            States company).
-        </li>
-        <li>
-            Emails we send from @getcmdr.com addresses leave through SMTP2Go, a New Zealand company. The EU recognizes
-            New Zealand as giving adequate data protection, and SMTP2Go says it stores data of EEA customers only in
+            Every email Cmdr sends (license keys, the newsletter, notifications about reports, feedback, and sales, and replies
+            from @getcmdr.com addresses) leaves through SMTP2Go's EU servers. SMTP2Go is a New Zealand company, which
+            the EU recognizes as giving adequate data protection, and it says it stores data of EEA customers only in
             the EEA.
         </li>
         <li>
-            Cloudflare runs the API server on its global network. Its database and file storage are placed in Eastern
-            Europe, but that placement isn't a contractual EU guarantee.
+            Cloudflare runs the API server and its key-value store (which holds license activation codes) on its global
+            network, so each request is handled at the Cloudflare data center nearest the user, which can be outside the
+            EU. The database, the error-report storage, and the update files are stored in Cloudflare's EU jurisdiction. Keeping request handling inside the EU too would take Cloudflare's Regional Services, which
+            Cmdr doesn't use.
         </li>
-        <li>Paddle, which handles payments, is in the United Kingdom.</li>
-        <li>If a user sets up cloud AI, their data goes to wherever that provider runs.</li>
+        <li>Paddle, which handles payments, is in the United Kingdom, which the EU recognizes as giving adequate data protection.</li>
+        <li>
+            If a user sets up cloud AI, their data goes to wherever that provider runs. Cmdr's on-device AI keeps
+            everything on the Mac.
+        </li>
     </ul>
     <p>
-        Website visit recordings (PostHog EU cloud), the website and the @getcmdr.com inbox (both self-hosted at
-        Hetzner, Finland) stay in the EU.
+        Website visit recordings (PostHog EU cloud), the website, the newsletter list, and the @getcmdr.com inbox (all
+        three self-hosted at Hetzner, Finland) stay in the EU.
+    </p>
+
+    <h3 id="outside-eu">Where is my data? For reviewers outside the EU</h3>
+    <p>
+        Cmdr never receives your files: file contents stay on the Mac (or go to the user's own AI provider, if the user
+        sets one up). What reaches Cmdr's servers is license records, usage stats, and the reports and feedback users
+        choose to send. Cloudflare stores them, and the update files, in its EU jurisdiction, apart from license
+        activation codes, which its key-value store keeps on its global network. Data
+        that reaches US companies (Cloudflare, GitHub, and PostHog, whose EU cloud holds the website's visit
+        recordings) relies on the EU-US Data Privacy Framework, plus the Standard Contractual Clauses in Cloudflare's and
+        PostHog's data processing agreements. Payments go through Paddle in the United Kingdom. Cmdr doesn't offer US
+        data residency.
     </p>
 
     <h2 id="subprocessors">Subprocessors</h2>
@@ -440,6 +497,49 @@ const toc = [
         the Mac's IP address.
     </p>
 
+    <h2 id="subprocessor-changes">When we change who handles your data</h2>
+    <p>
+        Before a new company starts handling personal data for Cmdr, or an existing one starts keeping it in a new
+        country, we tell you at least 30 days ahead. Each notice says who the company is, what it gets, where it keeps
+        it, and what makes the transfer legal if it's outside the EU.
+    </p>
+    <ul>
+        <li>
+            <strong>Subscribe</strong>: join the subprocessor updates list below and get every notice by email. If your
+            organization signed our data processing agreement, the contact you named gets them automatically.
+        </li>
+        <li><strong>Change log</strong>: every change, dated, is listed below.</li>
+        <li>
+            <strong>Object</strong>: if you hold a paid license and a change is a problem for you, write to
+            <a href="mailto:legal@getcmdr.com">legal@getcmdr.com</a> within the 30 days. We'll look for a way around it
+            with you. If there isn't one, you can end the affected service and we'll refund the unused part of what you
+            paid ahead, as long as your update year or subscription period is still running. You keep every version you
+            already have. If your organization signed our data processing agreement, this is also a contractual right.
+        </li>
+    </ul>
+    <p>
+        If a provider fails or is breached and we have to switch faster to keep your data safe, we'll tell you within
+        five business days, and you can still object. Removing a company, or a change to its name or contact details,
+        needs no notice, but it still goes in the log.
+    </p>
+    <NewsletterForm
+        variant="inline"
+        list="subprocessor-updates"
+        heading="Get subprocessor notices by email"
+        buttonLabel="Subscribe"
+        successText="Check your inbox to confirm. Notices come only when we change who handles your data."
+    />
+    <h3 id="subprocessor-change-log">Change log</h3>
+    <ul>
+        {
+            subprocessorChanges.map((entry) => (
+                <li>
+                    <strong>{entry.date}</strong>: <Fragment set:html={entry.change} />
+                </li>
+            ))
+        }
+    </ul>
+
     <h2 id="storage">What is stored where, and for how long</h2>
     <h3>On the user's Mac</h3>
     <p>
@@ -453,8 +553,9 @@ const toc = [
     <ul>
         <li>
             An index of <strong>every file and folder name and path</strong> on each indexed drive, including network
-            shares. It lives in <code>~/Library/Caches/com.veszelovszki.cmdr/drive-index/</code>, so Time Machine
-            doesn't back it up, and Cmdr rebuilds it if it's deleted.
+            shares, and a score per folder for how much it seems to matter. Both live in
+            <code>~/Library/Caches/com.veszelovszki.cmdr/drive-index/</code>, so Time Machine doesn't back them up, and
+            Cmdr rebuilds them if they're deleted.
         </li>
         <li>
             When image search is on (off by default): each image's path, text read from it (OCR), tags, and
@@ -488,8 +589,8 @@ const toc = [
         </li>
     </ul>
     <p>
-        Time Machine backs up everything in <code>Application Support</code> (the index stays out, in
-        <code>Caches</code>). An encrypted backup disk keeps those copies encrypted too.
+        Time Machine backs up everything in <code>Application Support</code> (the index and folder scores stay
+        out, in <code>Caches</code>). An encrypted backup disk keeps those copies encrypted too.
     </p>
     <p>
         <strong>Passwords and API keys</strong> (for SMB, SFTP, WebDAV, S3, and cloud AI) and
@@ -529,7 +630,7 @@ const toc = [
         }
     </ul>
     <p>
-        Nothing in Cmdr's code deletes emails in the @getcmdr.com inbox, or Resend's and SMTP2Go's delivery logs.
+        Nothing in Cmdr's code deletes emails in the @getcmdr.com inbox, or SMTP2Go's delivery logs.
     </p>
     <DevTodo>
         Confirm Cmdr is on PostHog's free plan (events kept one year; a paid plan keeps them seven).
@@ -547,8 +648,10 @@ const toc = [
             <code>source=Notarized Developer ID</code>.
         </li>
         <li>
-            <strong>Hardened runtime</strong> is on, and the released version {verifiedAgainst.version} has no
-            entitlements at all.
+            <strong>Hardened runtime</strong> is on, and the app in the released version {verifiedAgainst.version}
+            has no entitlements at all. The one exception is the optional Finder extension inside it, which carries
+            only the App Sandbox entitlement that macOS requires of an extension. It's signed with the same Developer
+            ID and hardened runtime.
         </li>
         <li>
             <strong>Code requirement</strong> for a PPPC profile (to grant Full Disk Access through MDM):
@@ -557,7 +660,7 @@ const toc = [
         </li>
         <li>
             <strong>Downloads</strong>: a disk image (DMG) or an installer package (<code>.pkg</code>, signed with
-            Apple's Developer ID Installer certificate) from GitHub Releases, or the Homebrew cask. Each release
+            Apple's Developer ID Installer certificate) from <code>download.getcmdr.com</code> or its mirror on GitHub Releases, or the Homebrew cask. Each release
             publishes SHA-256 checksums (<a href="#mdm-deploy">deploying Cmdr</a>).
         </li>
         <li>
@@ -566,8 +669,10 @@ const toc = [
             attestation (<a href="https://slsa.dev/spec/v1.0/levels#build-l3">SLSA Build Level 3</a>) saying which
             commit and which GitHub workflow built it. The update signatures (<code>.sig</code>) are made offline (see
             "Signing keys" below), so they carry none. To check a download, run
-            <code>gh attestation verify &lt;file&gt; --repo vdavid/cmdr</code> with the
-            <a href="https://cli.github.com/">GitHub CLI</a>. The same provenance is attached to each release as a file
+            <code>gh attestation verify &lt;file&gt; --repo getcmdr/cmdr</code> with the
+            <a href="https://cli.github.com/">GitHub CLI</a>. Releases up to and including v0.60.0 were built
+            before the repository moved to the <code>getcmdr</code> organization, and their attestations stayed with the
+            old account, so check those with <code>--owner vdavid</code>. The same provenance is attached to each release as a file
             ending in <code>.intoto.jsonl</code>.
         </li>
         <li>
@@ -576,7 +681,7 @@ const toc = [
             tied to the builds they describe, the same way.
         </li>
         <li>
-            <strong>Updates</strong>: the app downloads the new version from GitHub and checks its Ed25519 (minisign)
+            <strong>Updates</strong>: the app downloads the new version from <code>download.getcmdr.com</code> and checks its Ed25519 (minisign)
             signature against the two public keys built into the app (the main key and an offline backup key for
             rotation), before writing anything to disk. Before installing, it also checks that the new app carries
             Rymdskottkarra AB's Apple Developer ID signature, so a leaked update key alone can't ship an update. It
@@ -589,17 +694,19 @@ const toc = [
             (<a href="#mdm">central management</a>).
         </li>
         <li>
-            <strong>Signing keys</strong>: the Apple signing keys are GitHub secrets in a protected environment that
-            only signed release tags reach. The GitHub account that controls them signs in with two-factor
+            <strong>Signing keys</strong>: the Apple signing keys are GitHub secrets in a protected environment that only signed release tags reach,
+            and each release waits there until the maintainer approves it, before anything is signed. The GitHub account that controls them signs in with two-factor
             authentication, using hardware security keys. The update signing key isn't on GitHub at all: the
             maintainer signs each update on his own Mac, and the release workflow checks those signatures before it
             publishes. Every signing key also has an encrypted backup outside GitHub.
         </li>
     </ul>
     <DevTodo>
-        The entitlements (none), the code requirement, and notarization above were read from the installed 0.57.0 on
-        2026-10-29 with <code>codesign -d --entitlements -</code>, <code>codesign -d -r-</code>,
-        <code>spctl -a -vv</code>, and <code>stapler validate</code>. Both MDM profiles were applied on a Mac enrolled
+        The entitlements (none on the app, App Sandbox only on the Finder extension), the code requirement, and
+        notarization above were read from the shipped 0.60.0 update archive (Apple Silicon) on 2026-11-06 with
+        <code>codesign -d --entitlements -</code> on the app and its <code>.appex</code>, <code>codesign -d -r-</code>,
+        <code>codesign --verify --deep --strict</code>, and <code>spctl -a -vv</code> (<code>stapler validate</code>
+        last checked on the installed 0.57.0, 2026-10-29). Both MDM profiles were applied on a Mac enrolled
         in Fleet on 2026-10-14 (0.52.0 from the <code>.pkg</code>, macOS 27.0.1,
         <code>managed_policy/DETAILS.md</code> § Testing).
     </DevTodo>
@@ -608,7 +715,8 @@ const toc = [
     <p>
         Cmdr is <strong>not App Sandboxed</strong> and isn't on the Mac App Store. The sandbox only lets an app open
         files the user picks one by one, which doesn't work for a file manager. Cmdr runs as the logged-in user and can
-        reach what that user can reach.
+        reach what that user can reach. The one sandboxed piece is the optional Finder extension behind "Open in Cmdr":
+        it's off until you switch it on in Settings, and it can't read your files.
     </p>
     <p>
         <strong>Full Disk Access</strong>: during first-time setup, Cmdr asks the user to grant it in System Settings,
@@ -642,7 +750,8 @@ const toc = [
             signed with Cmdr's certificate) as a separate process, listening on <code>127.0.0.1</code> only.
         </li>
         <li>
-            The optional MCP server, which lets outside AI tools control Cmdr, is off by default. When on, it listens
+            The optional MCP server, which lets outside AI tools control Cmdr, is off by default. Anything sensitive
+            they start waits for the user to confirm in Cmdr, and they can't read inside files. When on, it listens
             on <code>127.0.0.1</code> only, and every request needs an access token. Cmdr creates a new random token
             each time it starts (unless the user sets a fixed one in the <code>CMDR_MCP_TOKEN</code> environment
             variable) and keeps it in a file only the user's account can read.
@@ -650,6 +759,25 @@ const toc = [
         <li>
             For Android phones over ADB, Cmdr can start the ADB server from the user's own Android tools, which
             listens on <code>127.0.0.1</code> port 5037.
+        </li>
+        <li>
+            Cmdr adds "Open in Cmdr" to the macOS Services menu for files and folders, and any app can call it. It only
+            opens the folder in a Cmdr tab with the cursor on the item; it never opens or runs a file.
+        </li>
+        <li>
+            On the first launch after an update, Cmdr registers its app with macOS's Launch Services again and updates
+            the app's modification date, so macOS's Local Network permission follows the new version instead of
+            blocking it.
+        </li>
+        <li>
+            Cmdr's <code>Info.plist</code> says it can show any file or folder, at the lowest rank, so it never appears
+            under "Open With" and never becomes the default app for anything. It's there so "Show in Finder" from a
+            sandboxed app, like a browser download or an App Store app, can reach Cmdr once the user turns on "Let other
+            apps show files in Cmdr".
+        </li>
+        <li>
+            Cmdr's <code>Info.plist</code> sets one environment variable, <code>MallocLargeCache=0</code>, which turns
+            off a macOS memory cache to keep Cmdr's memory use down.
         </li>
         <li>
             Cmdr opens no port that other machines can connect to: everything it listens on is <code>127.0.0.1</code>.
@@ -678,7 +806,7 @@ const toc = [
         </li>
     </ul>
     <p>
-        Nothing reaches a cloud AI service until the user turns on "Allow cloud AI" in Settings, which lists what each feature sends. The app's backend enforces this for every AI feature. Cmdr's own
+        Nothing reaches a cloud AI service until the user turns on "Allow cloud AI" in Settings, which lists what each feature sends. When that list grows, Cmdr turns cloud AI off until the user agrees to the new one. The app's backend enforces this for every AI feature. Cmdr's own
         on-device model needs no switch, because nothing leaves the Mac.
     </p>
     <p>With cloud AI, this is what reaches the provider:</p>
@@ -687,14 +815,22 @@ const toc = [
             <strong>Ask Cmdr</strong> (the assistant, off by default): file and folder names, paths, sizes, and dates,
             the names of drives, network shares, and favorites, and the assistant's own notes. When the user's question
             needs it, also parts of text files, text from PDF pages, archive listings, photo metadata (which can include
-            GPS location), and text read from images. When Ask Cmdr is on, it also looks at folders that changed
-            recently on its own and suggests what to do, sending the same kinds of data; turn that off in Settings ›
-            AI. The assistant can't change or delete files by itself. It can suggest renames, moves, copies, and
-            deletes, and nothing happens until the user reviews and approves each one.
+            GPS location), and text read from images. It can also read Cmdr's own state, its settings with anything
+            that looks like a secret masked, and its recent logs with identifying details replaced. When Ask Cmdr is
+            on, it also looks at folders that changed recently on its own and suggests what to do, sending the same
+            kinds of data; turn that off in Settings › AI. In a chat the user started, the assistant can work the app,
+            connect a place the user saved, and create folders, create files, and tag files right away. Copies, moves,
+            deletes, renames, and anything else sensitive wait for the user to confirm, and plans it prepares wait for
+            approval. A password the user types into the chat to unlock an archive or a backup goes to the provider
+            with the message. Some contents never reach the provider, whatever anyone asks: SSH keys, cloud and tool
+            credentials, keychains, password manager data (Bitwarden and 1Password), browser data, Mail, Thunderbird,
+            Outlook, Messages, Notes, Cmdr's own data, and any file holding a
+            private key. Their names still can.
         </li>
         <li>
-            <strong>Folder name suggestions, select-by-description, and natural-language search</strong>: up to a few
-            hundred file and folder names from the current folder, plus that folder's path, or the search text.
+            <strong>Folder name suggestions, select-by-description, and natural-language search</strong>: up to 240 file
+            and folder names from the current folder (100 for name suggestions), plus that folder's path, or the search
+            text.
         </li>
     </ul>
     <p>
@@ -702,8 +838,10 @@ const toc = [
         framework, and searching images by description uses a model Cmdr downloads once and runs through Apple's Core
         ML. All of it runs on the Mac, and no image or text from it leaves the Mac. IT can turn AI off, allow only
         on-device AI, or limit which hosts cloud AI may reach (<a href="#mdm">central management</a>). The optional MCP
-        server, off by default, lets AI tools the user installs read what Cmdr shows them
-        (<a href="#permissions">details</a>).
+        server, off by default, lets AI tools the user installs work Cmdr much as Ask Cmdr does, with two limits: they
+        can't read inside files, and they can't write the assistant's notes. Copies, moves, deletes, and anything else
+        sensitive that they start wait for the user to confirm in Cmdr, and no setting in a release build turns that
+        off (<a href="#permissions">details</a>).
     </p>
 
     <h2 id="development">How Cmdr is built</h2>
@@ -716,14 +854,17 @@ const toc = [
         <li>
             The code that touches files, the network, and the system is Rust. {codeCounts.checks} automated checks,
             including about {fmt(Math.round(codeCounts.rustTests / 100) * 100)} Rust tests with deliberately hostile
-            cases, run during development and again on GitHub before each change lands.
+            cases, run during development and again on GitHub before each change lands. Before a Rust change lands, CI
+            also runs the file operation engine's thread races under Shuttle, and Kani proves the Zip Slip guard and
+            rollback's safety decisions for every input up to a bound. Every night, CI fuzzes the parsers that read
+            untrusted bytes and checks <code>unsafe</code> Rust with Miri.
         </li>
         <li>
             Development is AI-assisted. One person owns every change; as a one-person company, there's no
             second-person code review.
         </li>
         <li>
-            A whole-app <a href="https://github.com/vdavid/cmdr/blob/main/docs/threat-model.md">threat model</a> on
+            A whole-app <a href="https://github.com/getcmdr/cmdr/blob/main/docs/threat-model.md">threat model</a> on
             GitHub lists what Cmdr protects, from whom, where the trust boundaries run, what stops each threat, and the
             risks that remain.
         </li>
@@ -760,11 +901,16 @@ const toc = [
         </li>
         <li>
             <strong>Team</strong>: one person, David Veszelovszki, designs, builds, and ships Cmdr (over 98%
-            of all commits are under his name). He holds every signing key. There's no written response time for
-            support questions. Security fixes have one (<a href="#report">Report a vulnerability</a>).
+            of all commits are under his name). He holds every signing key.
         </li>
         <li>
-            <strong>License</strong>: <a href="https://github.com/vdavid/cmdr/blob/main/LICENSE">Business Source
+            <strong>Support</strong>: questions to <a href="mailto:hello@getcmdr.com">hello@getcmdr.com</a> get a reply
+            within two business days, Monday to Friday, Stockholm time, and usually sooner. During Swedish
+            holidays and summer breaks, a reply can take up to a week in extreme cases. Security reports have their own
+            response times (<a href="#report">Report a vulnerability</a>).
+        </li>
+        <li>
+            <strong>License</strong>: <a href="https://github.com/getcmdr/cmdr/blob/main/LICENSE">Business Source
             License 1.1</a>. Free for personal use; commercial use needs a paid license. Each version converts to
             AGPL-3.0-or-later three years after its release, on the Change Date in its LICENSE file.
         </li>
@@ -781,15 +927,16 @@ const toc = [
         </li>
         <li>
             <strong>Data processing agreement (DPA)</strong>: ready to sign for business customers. It promises notice
-            of a personal data breach within 48 hours and notice before any change to the subprocessors. Write to
+            of a personal data breach within 48 hours and 30 days' notice before a change to the subprocessors
+            (<a href="#subprocessor-changes">how that works</a>). Write to
             <a href="mailto:sales@getcmdr.com">sales@getcmdr.com</a>.
         </li>
         <li>
             <strong>Open source</strong>: how Cmdr meets the licenses of the open source it ships and keeps those
             components free of known vulnerabilities is the
-            <a href="https://github.com/vdavid/cmdr/blob/main/docs/open-source-policy.md">open source policy</a> on
+            <a href="https://github.com/getcmdr/cmdr/blob/main/docs/open-source-policy.md">open source policy</a> on
             GitHub. Every component and its license is in
-            <a href="https://github.com/vdavid/cmdr/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a>.
+            <a href="https://github.com/getcmdr/cmdr/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a>.
             For license and open-source questions, write to <a href="mailto:legal@getcmdr.com">legal@getcmdr.com</a>.
         </li>
         <li>
@@ -802,17 +949,17 @@ const toc = [
     <h2 id="report">Report a vulnerability</h2>
     <p>
         Email <a href="mailto:security@getcmdr.com">security@getcmdr.com</a>, or use GitHub's private reporting (the
-        <a href="https://github.com/vdavid/cmdr/security/advisories/new">Report a vulnerability</a> button on the
+        <a href="https://github.com/getcmdr/cmdr/security/advisories/new">Report a vulnerability</a> button on the
         repository's Security tab). There's no PGP key, by choice: send details you'd rather not email through GitHub's
         private reporting. Please don't open a public GitHub issue. The full policy, including scope and safe harbor, is
-        <a href="https://github.com/vdavid/cmdr/blob/main/SECURITY.md">SECURITY.md</a> on GitHub, also linked from
+        <a href="https://github.com/getcmdr/cmdr/blob/main/SECURITY.md">SECURITY.md</a> on GitHub, also linked from
         <a href="/.well-known/security.txt">security.txt</a>. Only the latest version gets fixes. Each fixed vulnerability
         gets a public note in the Security section of the <a href="/changelog">changelog</a>, as
-        <a href="https://github.com/vdavid/cmdr/blob/main/SECURITY.md#how-fixed-vulnerabilities-are-published"
+        <a href="https://github.com/getcmdr/cmdr/blob/main/SECURITY.md#how-fixed-vulnerabilities-are-published"
             >SECURITY.md</a
         > describes. No GitHub security advisories have been published so far. An actively exploited vulnerability or a
         severe incident gets reported to CERT-SE and ENISA, as the EU Cyber Resilience Act requires, following the public
-        <a href="https://github.com/vdavid/cmdr/blob/main/docs/security-incident-procedure.md">incident procedure</a>.
+        <a href="https://github.com/getcmdr/cmdr/blob/main/docs/security-incident-procedure.md">incident procedure</a>.
         What to expect:
     </p>
     <ul>
@@ -842,7 +989,7 @@ const toc = [
         <li>
             <strong>Reporting a vulnerability</strong>: <a href="mailto:security@getcmdr.com">security@getcmdr.com</a>
             is the single point of contact. The coordinated disclosure policy is
-            <a href="https://github.com/vdavid/cmdr/blob/main/SECURITY.md">SECURITY.md</a>, summed up under
+            <a href="https://github.com/getcmdr/cmdr/blob/main/SECURITY.md">SECURITY.md</a>, summed up under
             <a href="#report">Report a vulnerability</a>.
         </li>
         <li>
@@ -883,12 +1030,14 @@ const toc = [
                 </li>
                 <li>
                     <strong>Turning on cloud AI</strong>: file names and, when asked, parts of files go to the AI
-                    provider. Text inside a file can try to steer the assistant, which still can't change a file
-                    without the user's approval.
+                    provider. Text inside a file can try to steer the assistant. It still can't copy, move, delete, or
+                    rename anything without the user's confirmation; on its own it can only create an empty folder or
+                    file and change Finder tags, and a tag change can be undone.
                 </li>
                 <li>
                     <strong>Turning on the MCP server</strong>: AI tools on the same Mac that have its access token can
-                    then control Cmdr.
+                    then work Cmdr and see what it shows. They can't confirm a sensitive action; that still waits for
+                    the user.
                 </li>
                 <li>
                     <strong>Turning off updates</strong>, or holding Cmdr at a version: flaws that later releases fix
@@ -901,13 +1050,13 @@ const toc = [
             </ul>
             What Cmdr doesn't do is under <a href="#gaps">Known limitations</a>, and the remaining risks, ranked, are
             in the
-            <a href="https://github.com/vdavid/cmdr/blob/main/docs/threat-model.md#residual-risks-ranked">threat model</a
+            <a href="https://github.com/getcmdr/cmdr/blob/main/docs/threat-model.md#residual-risks-ranked">threat model</a
             >.
         </li>
         <li>
             <strong>Support period</strong>: how long each version gets security fixes is under
             <a href="#report">Report a vulnerability</a> and in
-            <a href="https://github.com/vdavid/cmdr/blob/main/SECURITY.md#supported-versions">SECURITY.md</a>.
+            <a href="https://github.com/getcmdr/cmdr/blob/main/SECURITY.md#supported-versions">SECURITY.md</a>.
         </li>
         <li>
             <strong>EU declaration of conformity</strong>: the Act's main requirements apply from 2027-12-11. Cmdr's
@@ -922,8 +1071,8 @@ const toc = [
             <ul>
                 <li>
                     Download Cmdr only from getcmdr.com, its
-                    <a href="https://github.com/vdavid/cmdr/releases/latest">GitHub releases</a>, or the Homebrew
-                    cask. To check a download, see "Build provenance" under <a href="#signing">signing</a>.
+                    <a href="https://github.com/getcmdr/cmdr/releases/latest">GitHub releases</a>, or the Homebrew
+                    cask. Downloads from getcmdr.com and Homebrew come from <code>download.getcmdr.com</code>. To check a download, see "Build provenance" under <a href="#signing">signing</a>.
                 </li>
                 <li>
                     Keep the defaults unless you need something else: automatic updates on, AI and the MCP server off,
@@ -936,7 +1085,7 @@ const toc = [
                 </li>
                 <li>
                     For remote storage on a network you don't trust, pick SFTP, <code>https://</code>, or SMB with
-                    encryption.
+                    encryption (Settings › File systems › "Always require SMB encryption").
                 </li>
                 <li>Keep FileVault on.</li>
             </ul>

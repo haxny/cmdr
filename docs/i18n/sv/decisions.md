@@ -4,13 +4,13 @@ Distilled rulings too long for a `terms.json` line, under headings citing their 
 Terms: `terms.json`; voice: `style.md`; open questions: `review-queue.md`. Tiers: macOS (read live if the pile lacks a
 bundle), Microsoft, file managers, the catalog.
 
-## Apple translates Quick Look and Keychain (`commands.fileQuickLook.mac.label`, `menu.file.quickLook`, `ai.secretError.keychainTitle`/`.keychainBody`, `servers.sheet.remember`)
+## Apple translates Quick Look and Keychain (`commands.fileQuickLook.label`, `menu.file.quickLook`, `ai.secretError.title`/`.body`, `servers.sheet.remember`)
 
 - Quick Look → `Överblick` (Finder `TL14`), `fileExplorer.quickLookHint.*` too. Store `nyckelring`
   (`Kom ihåg i nyckelringen`), app `Nyckelhanterare` (`CFBundleDisplayName`); `servers.sheet.needsStoredSecret` quotes
   the checkbox verbatim.
 
-## Apple names are looked up live, never paraphrased (`commands.handler.zoomResetHintMenu`, `main.upgradeNudge.mac`, `errors.listing.ioSerious.suggestion`, `onboarding.stepOptional.*`)
+## Apple names are looked up live, never paraphrased (`commands.handler.zoomResetHintMenu`, `main.upgradeNudge`, `errors.listing.ioSerious.suggestion`, `onboarding.stepOptional.*`)
 
 - `Full skivtillgång`, `Innehåll > Zoom > 100 %`, `Cmdr > Introduktion…`, `Skivverktyg > Skivkontroll`, `Lokalt nätverk`
   (❌ `Lokal nätverksåtkomst`), `Startobjekt och tillägg` (❌ `Inloggningsobjekt …`). A paraphrase sends users hunting,
@@ -59,7 +59,7 @@ bundle), Microsoft, file managers, the catalog.
 ## Shortcut conflicts and the macOS features they name (`shortcuts.system.*`, `shortcuts.conflict.*`, `downloads.shortcutRow.*`)
 
 - Spotlight, Mission Control, Spaces stay English; `Teckenvisare`, `Avsluta tvingat`, `byte av inmatningskälla` are
-  unverified (review queue). `modifierare`, since MS's `låstangent` is the lock key.
+  unverified (review queue). `specialtangent` is macOS sv's own word.
 
 ## Ask Cmdr chat (`askCmdr.*`, `settings.askCmdr.*`, `settings.advanced.logLlmCalls.*`, `commands.askCmdrToggle.*`)
 
@@ -165,7 +165,7 @@ bundle), Microsoft, file managers, the catalog.
 ## Rollback family: `ångra`, not `återställ` (`fileOperations.transferProgress.*`, `operationLog.*`, `commands.logOperationLog.*`, `fileOperations.cancelRollback.*`)
 
 - MS's `återställa` for roll back is the database sense; a rollback deletes what it wrote.
-- `Ångra klart` (Finder `kopiera klart`), ❌ stilted `Slutför ångringen`; both `finishRollBack` keys stay identical.
+- `Ångra resten` (like `Kopiera resten`), ❌ `Slutför ångringen`; both `rollBackRest` keys stay identical.
 - `lät resten ligga kvar`, ❌ `som den var`; `smbNativeNote` uses the verb `ångra`. A move's rollback `lägg tillbaka`,
   ❌ `radera` (it deletes nothing).
 
@@ -208,6 +208,13 @@ bundle), Microsoft, file managers, the catalog.
 - native → `inbyggd` (❌ MS's `ursprunglig`); `systemanslutning` names it elsewhere; "network" is dropped from a heavy
   triple compound. Share-not-on-server is permanent: no `just nu` or `försök igen`; `säger sig inte ha` avoids two
   `den`.
+
+## Require SMB encryption (`settings.network.requireSmbEncryption.*`, `*encryptionRequired*`, `*EncryptionRequired*`, `askCmdr.*providerBusy.*`)
+
+- Label `Kräv alltid SMB-kryptering`; messages say `inställningen ”…” är aktiverad`, so `aktiverad` agrees with
+  `inställningen`. Managed value `Krävs alltid` (like `Loggas alltid`).
+- Busy provider: `har fullt upp` / `har för mycket att göra`, invariant, so nothing agrees with a brand of unknown
+  gender.
 
 ## Mutation and volume errors (`errors.mutation.*`, `errors.volume.*`)
 

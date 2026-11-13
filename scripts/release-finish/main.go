@@ -69,7 +69,7 @@ import (
 )
 
 // repo is GitHub's current name for this repo (`resolveRepo`), set once in `main` before anything
-// talks to GitHub. Not a constant, so a move to the `getcmdr` org (#476) needs no change here.
+// talks to GitHub. Not a constant, so the move to the `getcmdr` org (#476) needed no change here.
 var repo string
 
 const (
@@ -336,10 +336,13 @@ func downloadAndVerifyProvenance(cfg config, dir string, names []string, commit 
 	if err != nil {
 		return err
 	}
+	// By owner, not `--repo`: GitHub keeps an attestation with the account that owned the repo
+	// when it was made, so `--repo vdavid/cmdr` 404s after the move. The signer workflow pins the repo.
+	attestedOwner, _, _ := strings.Cut(attestedRepo, "/")
 	step("Verifying build provenance (%s at %.9s)", cfg.signerWorkflow, commit)
 	for _, name := range names {
 		if _, err := output(cfg.root, nil, "gh", "attestation", "verify", filepath.Join(dir, name),
-			"--repo", attestedRepo,
+			"--owner", attestedOwner,
 			"--signer-workflow", cfg.signerWorkflow,
 			"--signer-digest", commit,
 			"--source-ref", "refs/tags/"+cfg.tag,
@@ -527,7 +530,7 @@ func waitForBuildAndCI(cfg config, commit string) error {
 		}
 	}
 	build, _ := newest(runs)
-	step("Waiting for the build run (%s), roughly an hour on hosted macOS runners", runURL(build.ID))
+	step("Waiting for the build run (%s), roughly an hour on hosted macOS runners, plus David's approval of `sign` (the `release` environment) on that page", runURL(build.ID))
 	seen := map[string]string{}
 	buildDone := false
 	for {

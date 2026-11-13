@@ -138,7 +138,7 @@ fn test_move_to_trash_sync_dangling_symlink() {
     let target = tmp.join("target.txt");
     let link = tmp.join("link.txt");
     fs::write(&target, "data").unwrap();
-    std::os::unix::fs::symlink(&target, &link).unwrap();
+    cmdr_fs::testing::symlink(&target, &link).unwrap();
     // Remove the target, leaving a dangling symlink
     fs::remove_file(&target).unwrap();
 
@@ -344,7 +344,7 @@ fn a_batch_the_os_took_in_full_reports_nothing_left_behind() {
 fn test_trash_item_error_captures_path_and_message() {
     let error = TrashItemError {
         path: PathBuf::from("/some/file.txt"),
-        message: "Permission denied".to_string(),
+        message: "Permission denied".into(),
         reason: TrashRefusalKind::NotPermitted,
         online_only: false,
     };
@@ -361,7 +361,7 @@ fn a_refused_batch_summary_marks_each_path() {
 
     let item = |path: &str, message: &str| TrashItemError {
         path: PathBuf::from(path),
-        message: message.to_string(),
+        message: message.into(),
         reason: TrashRefusalKind::NotPermitted,
         online_only: false,
     };
@@ -387,7 +387,7 @@ fn a_refused_batch_summary_marks_each_path() {
 fn a_batch_reports_the_reason_that_offers_the_user_the_most() {
     let item = |reason| TrashItemError {
         path: PathBuf::from("/some/file.txt"),
-        message: String::new(),
+        message: String::new().into(),
         reason,
         online_only: false,
     };
@@ -482,7 +482,7 @@ fn an_item_in_a_folder_that_takes_no_writes_refuses_as_folder_not_writable() {
 fn a_batch_ranks_the_item_level_refusals_between_permission_and_no_trash() {
     let item = |reason| TrashItemError {
         path: PathBuf::from("/some/file.txt"),
-        message: String::new(),
+        message: String::new().into(),
         reason,
         online_only: false,
     };
@@ -504,6 +504,86 @@ fn a_batch_ranks_the_item_level_refusals_between_permission_and_no_trash() {
     assert_eq!(
         strongest_refusal(&[item(TrashRefusalKind::Locked), item(TrashRefusalKind::NotPermitted)]),
         TrashRefusalKind::NotPermitted
+    );
+    assert_eq!(
+        strongest_refusal(&[
+            item(TrashRefusalKind::NoTrashForVolume),
+            item(TrashRefusalKind::TrashNotWritable),
+            item(TrashRefusalKind::OwnedByAnotherUser),
+        ]),
+        TrashRefusalKind::OwnedByAnotherUser
+    );
+    assert_eq!(
+        strongest_refusal(&[
+            item(TrashRefusalKind::TrashNotWritable),
+            item(TrashRefusalKind::FolderNotWritable)
+        ]),
+        TrashRefusalKind::FolderNotWritable
+    );
+    assert_eq!(
+        strongest_refusal(&[
+            item(TrashRefusalKind::NoTrashForVolume),
+            item(TrashRefusalKind::TrashNotWritable)
+        ]),
+        TrashRefusalKind::TrashNotWritable
+    );
+}
+
+/// The refusal's technical detail carries the `NSError` codes beside the OS's words,
+/// so a report can tell refusals with the same sentence apart. Regression anchor:
+/// ERR-KKQHK (cmdr-reports#104), whose bundle held only the sentence.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_refusal_names_its_error_codes() {
+    let tmp = create_test_dir("trash_refusal_codes");
+    let file = tmp.join("locked.txt");
+    fs::write(&file, "content").unwrap();
+    set_locked(&file, true);
+
+    let result = move_to_trash_sync(&file);
+    set_locked(&file, false);
+
+    let Err(MutationError::TrashRefused { detail, .. }) = result else {
+        panic!("expected a refusal, got {result:?}");
+    };
+    assert!(
+        detail.ends_with("]") && detail.contains("[NSCocoaErrorDomain 513"),
+        "the codes ride along: {detail}"
+    );
+}
+
+/// A sticky folder (`/tmp`'s `+t`) refuses a move of an item someone else owns even
+/// though the folder itself is writable (cmdr-reports#104's repro on macOS 27.0: a
+/// root-owned file in `/private/tmp` refuses as 513).
+#[test]
+fn a_sticky_folder_keeps_only_what_someone_else_owns() {
+    const STICKY_WRITABLE: u32 = 0o41777;
+    let facts = |folder_mode, folder_owner, item_owner, us| StickyFacts {
+        folder_mode,
+        folder_owner,
+        item_owner,
+        us,
+    };
+
+    assert!(
+        sticky_rule_refuses(facts(STICKY_WRITABLE, 0, 0, 501)),
+        "root's file in /tmp"
+    );
+    assert!(
+        !sticky_rule_refuses(facts(STICKY_WRITABLE, 0, 501, 501)),
+        "our own file"
+    );
+    assert!(
+        !sticky_rule_refuses(facts(STICKY_WRITABLE, 501, 0, 501)),
+        "our own folder"
+    );
+    assert!(
+        !sticky_rule_refuses(facts(STICKY_WRITABLE, 0, 0, 0)),
+        "root may move anything"
+    );
+    assert!(
+        !sticky_rule_refuses(facts(0o40777, 0, 0, 501)),
+        "a folder that isn't sticky"
     );
 }
 

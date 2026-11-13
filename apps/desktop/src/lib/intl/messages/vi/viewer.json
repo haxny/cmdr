@@ -47,9 +47,9 @@
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
   },
-  "viewer.error.linkTargetUnreachable": "Tệp này nằm sau một liên kết tới máy chủ khác, và hiện Cmdr không kết nối được tới máy chủ đó. Hãy kiểm tra xem máy chủ có đang chạy không, rồi thử lại.",
+  "viewer.error.linkTargetUnreachable": "Đường dẫn của tệp này dẫn qua một liên kết tới máy chủ khác, và hiện Cmdr không kết nối được tới máy chủ đó. Hãy kiểm tra xem máy chủ có đang chạy không, rồi thử lại.",
   "@viewer.error.linkTargetUnreachable": {
-    "sourceHash": "8dcb736"
+    "sourceHash": "0540c9a"
   },
   "viewer.error.retry": "Thử lại",
   "@viewer.error.retry": {
@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "Đây là chế độ xem thô của tệp. Có lẽ bạn muốn xem chính <kindName>{category, select, image {hình ảnh} document {tài liệu} other {tệp {ext}}}</kindName> đó hơn. Để làm vậy, hãy đóng cửa sổ này và nhấn <quickLookKey></quickLookKey> để mở Xem nhanh, hoặc nhấn <openKey></openKey> (hoặc bấm đúp vào tệp) để mở tệp bằng ứng dụng liên kết.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "Đây là dạng xem thô của tệp. Có lẽ bạn muốn xem {category, select, image {<kindName>hình ảnh</kindName> thật sự} document {<kindName>tài liệu</kindName> thật sự} other {<kindName>tệp {ext}</kindName> thật sự}}. Để làm vậy, hãy đóng cửa sổ này rồi nhấn <quickLookKey></quickLookKey> để mở Xem nhanh, hoặc nhấn <openKey></openKey> (hoặc bấm đúp vào tệp) để mở tệp bằng ứng dụng tương ứng.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "Đây là dạng xem thô của tệp. Có lẽ bạn muốn xem {category, select, image {<kindName>hình ảnh</kindName> thật sự} document {<kindName>tài liệu</kindName> thật sự} other {<kindName>tệp {ext}</kindName> thật sự}}. Để làm vậy, hãy đóng cửa sổ này rồi nhấn <quickLookKey></quickLookKey> để mở Xem nhanh, hoặc bấm đúp vào tệp để mở tệp bằng ứng dụng tương ứng.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "Đây là dạng xem thô của tệp. Có lẽ bạn muốn xem {category, select, image {<kindName>hình ảnh</kindName> thật sự} document {<kindName>tài liệu</kindName> thật sự} other {<kindName>tệp {ext}</kindName> thật sự}}. Để làm vậy, hãy đóng cửa sổ này rồi nhấn <openKey></openKey> (hoặc bấm đúp vào tệp) để mở tệp bằng ứng dụng tương ứng.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "Đây là dạng xem thô của tệp. Có lẽ bạn muốn xem {category, select, image {<kindName>hình ảnh</kindName> thật sự} document {<kindName>tài liệu</kindName> thật sự} other {<kindName>tệp {ext}</kindName> thật sự}}. Để làm vậy, hãy đóng cửa sổ này rồi bấm đúp vào tệp để mở tệp bằng ứng dụng tương ứng.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "Đóng",
   "@viewer.binaryWarning.dismiss": {
@@ -327,17 +339,17 @@
   "@viewer.statusBar.hint.image": {
     "sourceHash": "bca0205"
   },
-  "viewer.statusBar.hint.wrap": "{key} ngắt dòng",
+  "viewer.statusBar.hint.wrap": "<key></key> ngắt dòng",
   "@viewer.statusBar.hint.wrap": {
-    "sourceHash": "b30ce00"
+    "sourceHash": "3460cf6"
   },
-  "viewer.statusBar.hint.tail": "{key} theo dõi",
+  "viewer.statusBar.hint.tail": "<key></key> theo dõi",
   "@viewer.statusBar.hint.tail": {
-    "sourceHash": "63d25d1"
+    "sourceHash": "55206fc"
   },
-  "viewer.statusBar.hint.search": "{key} tìm kiếm",
+  "viewer.statusBar.hint.search": "<key></key> tìm kiếm",
   "@viewer.statusBar.hint.search": {
-    "sourceHash": "1cf8c07"
+    "sourceHash": "a638ec6"
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
@@ -364,9 +376,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "Dán lượng lớn có thể làm chậm các ứng dụng khác. Hãy thử tìm kiếm (⌘F) để thu hẹp lại.",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "Dán một lượng lớn có thể làm chậm các ứng dụng khác. Hãy thử tìm kiếm (<key></key>) để thu hẹp vùng chọn.",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "Hủy",
   "@viewer.copyDialog.cancel": {
@@ -380,9 +392,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "Vùng chọn này lớn hơn giới hạn 100 MB của bảng nhớ tạm. Hãy thử tìm kiếm (⌘F) để tìm thứ bạn cần, hoặc lưu vùng chọn thành tệp.",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "Vùng chọn này lớn hơn giới hạn 100 MB của bảng nhớ tạm. Hãy thử tìm kiếm (<key></key>) để tìm thứ bạn cần hoặc lưu vùng chọn thành tệp.",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "Tệp đã thay đổi trên đĩa. Tải lại?",
   "@viewer.reloadToast.grew": {
@@ -400,9 +412,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "Tệp này không còn ở đó nữa. Nếu tệp xuất hiện lại, hãy thử lại.",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "Không thể đọc lại tệp. Hãy kiểm tra xem bạn có còn mở được tệp không, rồi thử lại.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "Thử lại",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "Ổ đĩa đang mất một lúc để phản hồi. Thử lại sau giây lát?",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "Không thể bật chế độ theo dõi. Thử lại?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "Không thể tắt chế độ theo dõi. Thử lại?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "Không thể đổi mã hóa ký tự. Thử lại?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "{size} trên bảng nhớ tạm của bạn",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "Chưa chọn gì nên không có gì được sao chép. Hãy chọn một đoạn văn bản trước.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "Không thể truy cập bảng nhớ tạm. Thử lại?",
   "@viewer.copy.clipboardUnreachable": {
@@ -415,10 +459,6 @@
   "viewer.copy.copyFailed": "Không thể sao chép vùng chọn. Thử lại?",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "Không thể đọc vùng chọn. Thử lại?",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "Lưu vùng chọn",
   "@viewer.saveAs.title": {

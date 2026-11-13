@@ -72,8 +72,10 @@ function status(volumeId: string, freshness: VolumeIndexStatus['freshness']): Vo
     coalescedSignalsSinceSweep: 0,
     unreadableLocations: 0,
     unreadableRetried: false,
+    unreadableSettled: true,
     nextSweepDueAt: null,
     liveWatch: true,
+    holdsIndexStorage: false,
   }
 }
 
@@ -197,8 +199,8 @@ describe('isDriveRow — index-affordance eligibility', () => {
    * where the refusal belongs.
    */
   it('excludes SFTP and WebDAV servers, which no local walker can index', () => {
-    expect(isDriveRow(vol({ id: 'sftp-nas-22-ada', category: 'network', fsType: 'sftp' }))).toBe(false)
-    expect(isDriveRow(vol({ id: 'webdav-nas-443-ada', category: 'network', fsType: 'webdav' }))).toBe(false)
+    expect(isDriveRow(vol({ id: 'sftp-nas-22-test_user_1', category: 'network', fsType: 'sftp' }))).toBe(false)
+    expect(isDriveRow(vol({ id: 'webdav-nas-443-test_user_1', category: 'network', fsType: 'webdav' }))).toBe(false)
   })
 
   it('keeps the badge on a mounted SMB share, which the SMB gate really does index', () => {
@@ -221,6 +223,7 @@ describe('isDriveRow — index-affordance eligibility', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       hasOsMountFallback: false,
+      canStoreXattrs: false,
     }
     expect(isDriveRow(vol({ ...phone, capabilities: dialed }))).toBe(true)
   })
@@ -242,6 +245,7 @@ describe('isDriveRow — index-affordance eligibility', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       hasOsMountFallback: false,
+      canStoreXattrs: false,
     }
     expect(isDriveRow(vol({ category: 'attached_volume', capabilities: declines }))).toBe(false)
   })

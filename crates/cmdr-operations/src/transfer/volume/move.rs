@@ -93,6 +93,7 @@ impl crate::Operations {
         }
 
         // Both local: delegate to the battle-tested move implementation
+        #[cfg(not(target_family = "wasm"))]
         if let Some((src_root, dest_root)) = super::native_roots(source_volume.as_ref(), dest_volume.as_ref()) {
             log::debug!(
                 "move_between_volumes: both volumes are local, delegating to native move (src={}, dest={})",
@@ -118,6 +119,7 @@ impl crate::Operations {
                 // Keyed by the re-rooted paths, in the same step as the sources.
                 leaves: config.leaves.rebased(|p| super::on_local_root(&src_root, p)),
                 source_kinds: config.source_kinds,
+                mac_only_files: config.mac_only_files,
                 ..Default::default()
             };
 
@@ -131,12 +133,12 @@ impl crate::Operations {
             // (`crates/cmdr-operations/src/transfer_sides.rs`).
             use crate::transfer_sides::{TransferSide, TransferSides};
             let sides = TransferSides::new(
-                TransferSide::new(
+                TransferSide::at_start(
                     source_volume_id.clone(),
                     source_volume.name().to_string(),
                     src_root.clone(),
                 ),
-                TransferSide::new(
+                TransferSide::at_start(
                     dest_volume_id.clone(),
                     dest_volume.name().to_string(),
                     dest_root.clone(),
@@ -173,7 +175,8 @@ impl crate::Operations {
         let state = Arc::new(
             self.new_operation_state(Duration::from_millis(config.progress_interval_ms))
                 .with_journal_volumes(source_volume_id.clone(), dest_volume_id.clone())
-                .with_conflict_policy(config.conflict_resolution),
+                .with_conflict_policy(config.conflict_resolution)
+                .leaving_out(config.mac_only_files),
         );
         let journal_source_volume_id = source_volume_id.clone();
         let journal_dest_volume_id = dest_volume_id.clone();
@@ -298,7 +301,7 @@ impl crate::Operations {
                         log::info!("move_between_volumes: operation {} cancelled", op_id);
                     }
                     Err(failure) => {
-                        log::warn!(target: "move", "move operation {} failed: {:?}", op_id, failure.error);
+                        log::warn!(target: "move", "move operation {} failed: detail={:?}", op_id, failure.error.log_detail());
                         events.emit_error(write_error_event_from(
                             &state,
                             op_id.to_string(),

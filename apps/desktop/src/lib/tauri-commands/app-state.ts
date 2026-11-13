@@ -3,6 +3,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import {
   commands,
+  type BarTitleMnemonic,
   type ChildWindowRect,
   type PaneFileEntry,
   type PaneState,
@@ -13,7 +14,7 @@ import {
 import type { SameKindTarget } from '#lib/file-explorer/pane/select-same-kind.js'
 import type { TrashUndoTarget } from '#lib/file-operations/delete/trash-undo.js'
 import type { OperationGate, SoftDialogId } from '#lib/ui/dialog-registry.js'
-import { isMacOS } from '#lib/shortcuts/key-capture.js'
+import { hasCapability } from '#lib/platform/index.js'
 import { throwIpcError } from './ipc-types'
 
 export type { PaneFileEntry, PaneState, RequestedSort, SelectedRows, ServicesSelection }
@@ -97,6 +98,25 @@ export async function setFileOperationsBlocked(blocked: boolean): Promise<void> 
 export async function setCommandsRefusedOverDialog(commandIds: string[]): Promise<void> {
   // eslint-disable-next-line cmdr/no-raw-tauri-invoke -- generic over Runtime; not in typed bindings
   await invoke('set_commands_refused_over_dialog', { commandIds })
+}
+
+/**
+ * Turns the calling window's menu-bar mnemonics off (`true`) or back on (`false`), so a modal surface
+ * gets the `Alt+<letter>` keys GTK would take for a bar title on Linux (`menu/mnemonic_mask/`). A
+ * no-op where the bar has no mnemonics. Writers: the main window's dialog gate
+ * (`routes/(main)/menu-dialog-gate.svelte.ts`) and Settings' shortcut capture.
+ */
+export async function setMenuMnemonicsSuspended(suspended: boolean): Promise<void> {
+  await commands.setMenuMnemonicsSuspended(suspended)
+}
+
+/**
+ * The menu bar titles' mnemonics in the active language (`{ letter: 'f', menu: 'File' }`): on Linux
+ * GTK opens that menu on `Alt+<letter>` before the page sees the key, unless a modal surface holds
+ * the window's mnemonics off. Empty where the bar has none (macOS).
+ */
+export async function getMenuBarTitleMnemonics(): Promise<BarTitleMnemonic[]> {
+  return commands.getMenuBarTitleMnemonics()
 }
 
 /**
@@ -193,14 +213,14 @@ export async function updateMenuContext(path: string, filename: string): Promise
  * Pushes what `Cmdr > Services` acts on: the focused pane's selection, or its
  * cursor row when nothing is selected.
  *
- * macOS only (nothing else has a Services menu), so this is a no-op elsewhere and
+ * Only where the OS has a Services menu (`servicesMenu`, macOS), so this is a no-op elsewhere and
  * the caller doesn't have to know. Selected ROWS travel as listing indices rather
  * than resolved paths, so a select-all over a huge folder stays cheap; the backend
  * reads the paths out of the listing cache only when a service asks. See
  * `apps/desktop/src-tauri/src/services_menu/CLAUDE.md`.
  */
 export async function updateServicesSelection(selection: ServicesSelection): Promise<void> {
-  if (!isMacOS()) return
+  if (!hasCapability('servicesMenu')) return
   await commands.updateServicesSelection(selection)
 }
 
@@ -307,17 +327,26 @@ export function getChildWindowRect(label: string) {
   return commands.getChildWindowRect(label)
 }
 
-/** Saves the rect for a child window label. Called from the move/resize listeners on Settings and Debug. */
+/** Saves the rect for a child window label. Called from the child windows' move/resize listeners. */
 export function setChildWindowRect(label: string, rect: ChildWindowRect): Promise<void> {
   return commands.setChildWindowRect(label, rect)
 }
 
 /**
- * Hides a child window, then destroys it a moment later. Call it through `closeSelfWindow`
- * (`#lib/child-window-close`) rather than directly; that module says why the wait is in Rust.
+ * Slides a child window out, hides it, then destroys it a moment later. Call it through
+ * `closeSelfWindow` (`#lib/child-window-close`) rather than directly; that module says why the
+ * wait is in Rust.
  */
 export function closeChildWindow(label: string): Promise<void> {
   return commands.closeChildWindow(label)
+}
+
+/**
+ * Shows a child window that was created hidden, sliding it in on macOS. Call it through
+ * `#lib/child-window-show`; a no-op on a window that's already up.
+ */
+export function showChildWindow(label: string): Promise<void> {
+  return commands.showChildWindow(label)
 }
 
 /**

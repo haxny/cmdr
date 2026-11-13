@@ -9,6 +9,7 @@ import { flushSync, mount, unmount } from 'svelte'
 import TransferErrorDialog from './TransferErrorDialog.svelte'
 import type { WriteOperationError } from '#lib/file-explorer/types.js'
 import { DECISION_KEYS_ARM_MS, ERROR_KEYS } from '../decision-keys'
+import { ARM_QUIET_MS } from '#lib/ui/started-elsewhere-guard.js'
 import { buttonLabel } from '../test-button-label'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
@@ -50,6 +51,7 @@ function render(error: WriteOperationError, handlers: { retry?: boolean; copyAny
 }
 
 function arm(): void {
+  vi.advanceTimersByTime(ARM_QUIET_MS)
   vi.advanceTimersByTime(DECISION_KEYS_ARM_MS)
   flushSync()
 }
@@ -90,7 +92,7 @@ describe('TransferErrorDialog keys', () => {
 
   it('retries a lost server connection on R, for once the server is back', () => {
     const target = render(
-      { type: 'server_connection_lost', path: '/nas/a.jpg', volumeName: 'Naspolya', gaveUpAfterSecs: 900 },
+      { type: 'server_connection_lost', path: '/nas/a.jpg', volumeName: 'Testnas', gaveUpAfterSecs: 900 },
       { retry: true },
     )
     arm()
@@ -155,6 +157,8 @@ describe('TransferErrorDialog keys', () => {
       // Reporting is a side trip, not an answer to the stop: no letter, so a stray
       // keystroke can never open the report dialog over the decision.
       ['Send error report…', undefined, null],
+      // A shortfall offers both: Retry once space is freed, Copy anyway to skip the check.
+      ['Retry', 'R', 'R'],
       ['Copy anyway', 'A', 'A'],
       ['Close', 'C', 'C Enter'],
     ])

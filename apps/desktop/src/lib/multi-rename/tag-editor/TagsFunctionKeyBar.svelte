@@ -11,7 +11,8 @@
         getFirstShiftShortcutReactive,
         getFirstShortcutReactive,
     } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
-    import { toAriaKeyShortcut, toPlatformShortcut } from '#lib/shortcuts/key-capture.js'
+    import { toAriaKeyShortcut, toDisplayShortcut } from '#lib/shortcuts/key-capture.js'
+    import { isMacOS } from '#lib/platform/index.js'
     import {
         TAGS_PLAIN_ROW,
         TAGS_REVIEW_SLOT,
@@ -96,7 +97,7 @@
 
 <!-- An F-key with no Shift action: presentational, named by its bare key. -->
 {#snippet emptySlot(index: number)}
-    {@const chip = toPlatformShortcut(`⇧F${String(index + FIRST_FN_KEY)}`)}
+    {@const chip = toDisplayShortcut(isMacOS() ? `⇧F${String(index + FIRST_FN_KEY)}` : `Shift+F${String(index + FIRST_FN_KEY)}`)}
     <!-- The name holds the chip it shows (label in name), unlike the main bar's bare-key name. -->
     <button disabled tabindex={-1} aria-label={tString('fileExplorer.functionKeyBar.noShiftAction', { fnKey: chip })}>
         <kbd>{chip}</kbd><span></span>

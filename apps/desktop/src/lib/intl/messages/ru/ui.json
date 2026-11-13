@@ -12,13 +12,25 @@
   "@ui.modalDialog.close": {
     "sourceHash": "7d9eb7a"
   },
+  "ui.menuBar.label": "Строка меню",
+  "@ui.menuBar.label": {
+    "sourceHash": "2d9de7e"
+  },
+  "ui.demoDrop.overBudget": "Демо вмещает до {budgetText} ваших файлов за одно посещение, поэтому {count, plural, one {не поместился {countText} объект} few {не поместилось {countText} объекта} many {не поместилось {countText} объектов} other {не поместилось {countText} объекта}}.",
+  "@ui.demoDrop.overBudget": {
+    "sourceHash": "9a11992"
+  },
+  "ui.demoArchive.notBrowsable": "В этом демо нельзя заходить в архивы. В настоящем приложении архивы можно просматривать, редактировать и распаковывать, а еще сжимать файлы.",
+  "@ui.demoArchive.notBrowsable": {
+    "sourceHash": "760091f"
+  },
   "ui.popover.defaultAriaLabel": "Параметры",
   "@ui.popover.defaultAriaLabel": {
     "sourceHash": "d0db8b5"
   },
   "ui.select.placeholder": "Выберите…",
   "@ui.select.placeholder": {
-    "sourceHash": "731fe04"
+    "sourceHash": "7ca4161"
   },
   "ui.combobox.emptyText": "Совпадений нет. Продолжайте ввод, чтобы использовать свое значение.",
   "@ui.combobox.emptyText": {
@@ -40,9 +52,33 @@
   "@ui.copyBox.copy": {
     "sourceHash": "e21f935"
   },
+  "ui.findBar.previous": "Предыдущее совпадение",
+  "@ui.findBar.previous": {
+    "sourceHash": "daa2f8c"
+  },
+  "ui.findBar.next": "Следующее совпадение",
+  "@ui.findBar.next": {
+    "sourceHash": "825e5ab"
+  },
+  "ui.findBar.close": "Закрыть поиск",
+  "@ui.findBar.close": {
+    "sourceHash": "eb903c9"
+  },
+  "ui.findBar.matchPosition": "{currentText} из {totalText}",
+  "@ui.findBar.matchPosition": {
+    "sourceHash": "1f6ce86"
+  },
+  "ui.findBar.noMatches": "Совпадений нет",
+  "@ui.findBar.noMatches": {
+    "sourceHash": "2df01a0"
+  },
   "ui.copyBox.copied": "Скопировано!",
   "@ui.copyBox.copied": {
     "sourceHash": "ea61bc1"
+  },
+  "ui.copyButton.copied": "Скопировано",
+  "@ui.copyButton.copied": {
+    "sourceHash": "8d525e5"
   },
   "ui.shortcutChip.customizeAria": "Настроить сочетание клавиш для команды «{commandName}»",
   "@ui.shortcutChip.customizeAria": {
@@ -107,6 +143,126 @@
   "ui.confirmDialog.cancel": "Отменить",
   "@ui.confirmDialog.cancel": {
     "sourceHash": "19766ed"
+  },
+  "ui.startedElsewhere.agent": "Это запустил Ask Cmdr.",
+  "@ui.startedElsewhere.agent": {
+    "sourceHash": "ca967be"
+  },
+  "ui.startedElsewhere.aiClient": "Это запустил клиент ИИ.",
+  "@ui.startedElsewhere.aiClient": {
+    "sourceHash": "3c290c7"
+  },
+  "ui.startedElsewhere.keysWait": "Клавиатура ждет, пока вы не перестанете печатать.",
+  "@ui.startedElsewhere.keysWait": {
+    "sourceHash": "ddc13ba"
+  },
+  "ui.toolAsk.allow": "Разрешить",
+  "@ui.toolAsk.allow": {
+    "sourceHash": "e213c16"
+  },
+  "ui.toolAsk.decline": "Запретить",
+  "@ui.toolAsk.decline": {
+    "sourceHash": "aeba8b1"
+  },
+  "ui.toolAsk.openFile.title": "Открыть этот файл?",
+  "@ui.toolAsk.openFile.title": {
+    "sourceHash": "41da881"
+  },
+  "ui.toolAsk.openFile.body": "Файл «{name}» откроется в приложении {app}.",
+  "@ui.toolAsk.openFile.body": {
+    "sourceHash": "b0d7609"
+  },
+  "ui.toolAsk.openFile.bodyUnknownApp": "Файл «{name}» откроется, но Cmdr не может определить, в каком приложении.",
+  "@ui.toolAsk.openFile.bodyUnknownApp": {
+    "sourceHash": "82c1e2e"
+  },
+  "ui.toolAsk.openBundle.title": "Запустить этот пакет?",
+  "@ui.toolAsk.openBundle.title": {
+    "sourceHash": "ad2c442"
+  },
+  "ui.toolAsk.openBundle.body": "«{name}» — это пакет, поэтому при открытии он запустится как программа.",
+  "@ui.toolAsk.openBundle.body": {
+    "sourceHash": "5643ed3"
+  },
+  "ui.toolAsk.setSetting.title": "Изменить эту настройку?",
+  "@ui.toolAsk.setSetting.title": {
+    "sourceHash": "ca3ee82"
+  },
+  "ui.toolAsk.setSetting.oldValue": "Старое значение:",
+  "@ui.toolAsk.setSetting.oldValue": {
+    "sourceHash": "b692194"
+  },
+  "ui.toolAsk.setSetting.newValue": "Новое значение:",
+  "@ui.toolAsk.setSetting.newValue": {
+    "sourceHash": "dca4696"
+  },
+  "ui.toolAsk.setSetting.systemDefault": "Как в системе",
+  "@ui.toolAsk.setSetting.systemDefault": {
+    "sourceHash": "b045921"
+  },
+  "ui.toolAsk.setSetting.emptyValue": "ничего",
+  "@ui.toolAsk.setSetting.emptyValue": {
+    "sourceHash": "1785cfc"
+  },
+  "ui.toolAsk.quit.title": "{platform, select, windows {Выйти из Cmdr?} other {Завершить Cmdr?}}",
+  "@ui.toolAsk.quit.title": {
+    "sourceHash": "38fe7a0"
+  },
+  "ui.toolAsk.quit.body": "Cmdr закроется. Если что-то еще выполняется, сначала вы сможете решить, что с этим делать.",
+  "@ui.toolAsk.quit.body": {
+    "sourceHash": "c1ca732"
+  },
+  "ui.toolAsk.eject.title": "Извлечь этот том?",
+  "@ui.toolAsk.eject.title": {
+    "sourceHash": "d0d7554"
+  },
+  "ui.toolAsk.eject.body": "Том «{name}» будет извлечен.",
+  "@ui.toolAsk.eject.body": {
+    "sourceHash": "56a93f1"
+  },
+  "ui.toolAsk.eject.bodyWholeDisk": "Будет извлечен весь диск, на котором находится том «{name}», со всеми томами на нем.",
+  "@ui.toolAsk.eject.bodyWholeDisk": {
+    "sourceHash": "0948b81"
+  },
+  "ui.toolAsk.removeServer.title": "Удалить этот сервер из списка?",
+  "@ui.toolAsk.removeServer.title": {
+    "sourceHash": "6ec8216"
+  },
+  "ui.toolAsk.removeServer.body": "Сервер «{name}» будет удален из списка сохраненных серверов.",
+  "@ui.toolAsk.removeServer.body": {
+    "sourceHash": "fd047ab"
+  },
+  "ui.toolAsk.indexing.enable.title": "Включить индексацию?",
+  "@ui.toolAsk.indexing.enable.title": {
+    "sourceHash": "ef30ae9"
+  },
+  "ui.toolAsk.indexing.enable.body": "Индексация тома «{name}» включится, и начнется его сканирование.",
+  "@ui.toolAsk.indexing.enable.body": {
+    "sourceHash": "028739c"
+  },
+  "ui.toolAsk.indexing.disable.title": "Выключить индексацию?",
+  "@ui.toolAsk.indexing.disable.title": {
+    "sourceHash": "edfb775"
+  },
+  "ui.toolAsk.indexing.disable.body": "Индексация тома «{name}» выключится, а уже проиндексированное сохранится.",
+  "@ui.toolAsk.indexing.disable.body": {
+    "sourceHash": "d9c8371"
+  },
+  "ui.toolAsk.indexing.rescan.title": "Просканировать этот том еще раз?",
+  "@ui.toolAsk.indexing.rescan.title": {
+    "sourceHash": "f6e08c5"
+  },
+  "ui.toolAsk.indexing.rescan.body": "Том «{name}» будет заново просканирован целиком, это может занять какое-то время.",
+  "@ui.toolAsk.indexing.rescan.body": {
+    "sourceHash": "c3484a9"
+  },
+  "ui.toolAsk.indexing.forget.title": "Забыть этот индекс?",
+  "@ui.toolAsk.indexing.forget.title": {
+    "sourceHash": "2a861bd"
+  },
+  "ui.toolAsk.indexing.forget.body": "Индекс тома «{name}» будет удален. Файлы на томе останутся на месте.",
+  "@ui.toolAsk.indexing.forget.body": {
+    "sourceHash": "f9c5160"
   },
   "ui.dialogBoundary.closedToast": "В диалоговом окне возникла проблема, поэтому мы его закрыли. Попробуйте еще раз.",
   "@ui.dialogBoundary.closedToast": {

@@ -5,18 +5,20 @@
 //! The crash / mid-stream persistence contract it implements is in the module docs
 //! (`runtime/mod.rs`, cases (a)–(d)).
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::analytics;
-use super::consume::{StreamOutcome, consume_stream};
+use super::consume::StreamOutcome;
 use super::cost::meter_cost;
 use super::dispatch::{CallContext, ToolDispatcher, dispatch_ok, dispatch_until_stopped};
 use super::events::{AgentChatEvent, AgentErrorKind, ChatEventSink, ResolvedCall, emit};
 use super::limits::{LoopGuard, RoundJudgement, unanswered_wrap_up, wrap_up_limit};
 use super::repeats::{FailedCalls, Repeat};
+use super::retry::{CallEnd, call_model};
 use super::types::{TurnParams, TurnResult, TurnTally, UserTurn};
 use super::{LOG_TARGET, context};
 use crate::agent::chat::context::{
@@ -25,12 +27,12 @@ use crate::agent::chat::context::{
 use crate::agent::chat::message_view::{MessageView, to_message_view};
 use crate::agent::chat::spend_pause::{PauseOutcome, next_pause_at};
 use crate::agent::chat::system_prompt::system_prompt;
+use crate::agent::line::{LineRef, TurnCall, moves_the_turn_on, outcome_of, repeat_marks, subject_of};
 use crate::agent::llm::AgentLlm;
 use crate::agent::llm::types::{
     AgentMessage, AgentPart, AgentRole, AgentStopReason, AgentToolCall, AgentToolResult, AgentUsage, ToolDeclaration,
 };
 use crate::agent::store::{self, AgentStoreError, TurnLimit, TurnLimitKind, TurnStats};
-use crate::agent::tools::line::{LineRef, outcome_of, repeat_marks, subject_of};
 
 /// Drive one turn to completion, persisting crash-safely and staying within budget.
 /// Pure of Tauri: it needs only the seams (`llm`, `dispatcher`), a write `Connection`,
@@ -174,7 +176,7 @@ async fn drive(
     let mut failed_calls = FailedCalls::default();
     // Every call of this turn so far, with the row that made it, for the repeat marks: the same
     // function the reload projection runs over the stored rows, so the two can't disagree.
-    let mut turn_calls: Vec<(i64, AgentToolCall)> = Vec::new();
+    let mut turn_calls: Vec<(i64, AgentToolCall, bool)> = Vec::new();
     // A background turn has a round cap; one the user started has none (they watch it, Stop
     // ends it, and the loop guard and the spend pause bound it).
     let round_cap = (!params.origin.user_started()).then_some(BACKGROUND_MAX_TOOL_TURNS);
@@ -256,27 +258,16 @@ async fn drive(
             dispatcher.revoke_evidence(&assembled.elision.elided_call_ids);
         }
 
-        // Raced against Stop: a provider slow to answer (a long queue) would otherwise hold the
-        // turn, and its spend, until it did. Dropping the call drops the request. And bounded by
-        // the stall window, so a call that never opens can't hold the turn forever either.
-        let opened = tokio::select! {
-            biased;
-            () = cancel.cancelled() => return TurnEnd::Cancelled,
-            opened = tokio::time::timeout(STREAM_STALL_TIMEOUT, llm.respond(
-                &assembled.system,
-                &assembled.tools,
-                &assembled.messages,
-                params.call,
-                cancel.clone(),
-            )) => opened,
-        };
-        let Ok(opened) = opened else {
-            log::warn!(target: LOG_TARGET, "the model call didn't open within the stall window; ending it as stalled");
-            return stalled(tally);
-        };
-        let stream = match opened {
-            Ok(stream) => stream,
-            Err(error) => {
+        // Opened, read, and retried while the provider is overloaded and nothing has streamed
+        // (`retry.rs`), all raced against Stop and bounded by the stall window.
+        let outcome = match call_model(llm, &assembled, params.call, sink, cancel, &mut tally.busy_retries).await {
+            CallEnd::Streamed(outcome) => outcome,
+            CallEnd::Cancelled => return TurnEnd::Cancelled,
+            CallEnd::NeverOpened => {
+                log::warn!(target: LOG_TARGET, "the model call didn't open within the stall window; ending it as stalled");
+                return stalled(tally);
+            }
+            CallEnd::OpenFailed(error) => {
                 // The call never opened, so it never reached `End`: nothing is
                 // persisted (crash case b). Surface the typed error plus the
                 // provider's own wording for display.
@@ -287,15 +278,14 @@ async fn drive(
                 };
             }
         };
-
-        emit(sink, AgentChatEvent::AssistantStarted);
         let StreamOutcome {
             final_message,
             stop,
             usage,
             stream_error,
             stalled: went_quiet,
-        } = consume_stream(stream, sink, cancel).await;
+            streamed: _,
+        } = outcome;
 
         let mut message = match final_message {
             Some(message) => message,
@@ -385,17 +375,19 @@ async fn drive(
         };
         tally.prompt_tokens = tally.prompt_tokens.saturating_add(usage.prompt_tokens);
         tally.completion_tokens = tally.completion_tokens.saturating_add(usage.completion_tokens);
+        tally.cache_read_tokens = tally.cache_read_tokens.saturating_add(usage.cache_read_tokens);
         transcript.push(message.clone());
         tally.cost_micros = tally.cost_micros.saturating_add(meter_cost(conn, params, usage));
         emit(sink, AgentChatEvent::CostMetered);
         report_context_usage(conn, params.conversation_id, &assembled.elision, sink);
 
-        // Terminal vs. another tool turn.
-        let calls: Vec<&AgentToolCall> = message
+        // Terminal vs. another tool turn. The calls that run, from here on: the row above keeps what
+        // the provider sent, and nothing below knows `use_tool` was involved.
+        let calls: Vec<Cow<'_, AgentToolCall>> = message
             .parts
             .iter()
             .filter_map(|part| match part {
-                AgentPart::ToolCall(call) => Some(call),
+                AgentPart::ToolCall(call) => Some(call.effective()),
                 _ => None,
             })
             .collect();
@@ -416,7 +408,12 @@ async fn drive(
 
         // Dispatch each tool call, persisting its result on its own row, then loop.
         tally.tool_turns += 1;
-        turn_calls.extend(calls.iter().map(|call| (assistant_id, (*call).clone())));
+        let round_start = turn_calls.len();
+        turn_calls.extend(
+            calls
+                .iter()
+                .map(|call| (assistant_id, call.clone().into_owned(), false)),
+        );
         emit(
             sink,
             AgentChatEvent::ToolCallsResolved {
@@ -427,7 +424,8 @@ async fn drive(
         // The loop guard judges the round once all its calls are answered, so no tool call is
         // left without a result row for the next turn to load.
         let mut round = RoundJudgement::default();
-        for call in calls {
+        for (index, call) in calls.iter().enumerate() {
+            let call: &AgentToolCall = call;
             let sent = guard.sent(call);
             let (result, proposal) = match failed_calls.judge(call) {
                 Repeat::Fresh => {
@@ -441,6 +439,11 @@ async fn drive(
                         failed_calls.record_failure(call, &dispatch.result.content);
                     }
                     round.note(sent, ok);
+                    if moves_the_turn_on(&call.tool, &dispatch.result) {
+                        guard.moved_on();
+                        failed_calls.moved_on();
+                        turn_calls[round_start + index].2 = true;
+                    }
                     (dispatch.result, dispatch.proposal)
                 }
                 Repeat::Refuse(content) | Repeat::Stuck(content) => {
@@ -506,11 +509,18 @@ fn stalled(tally: &mut TurnTally) -> TurnEnd {
 /// and the earlier identical call of the turn it repeats. `turn_calls` already holds this round.
 fn resolve_calls(
     message_id: i64,
-    calls: &[&AgentToolCall],
-    turn_calls: &[(i64, AgentToolCall)],
+    calls: &[Cow<'_, AgentToolCall>],
+    turn_calls: &[(i64, AgentToolCall, bool)],
     memory_root: Option<&Path>,
 ) -> Vec<ResolvedCall> {
-    let ordered: Vec<(i64, &AgentToolCall)> = turn_calls.iter().map(|(id, call)| (*id, call)).collect();
+    let ordered: Vec<TurnCall<'_>> = turn_calls
+        .iter()
+        .map(|(message_id, call, moved_on)| TurnCall {
+            message_id: *message_id,
+            call,
+            moved_on: *moved_on,
+        })
+        .collect();
     let marks = repeat_marks(&ordered);
     calls
         .iter()

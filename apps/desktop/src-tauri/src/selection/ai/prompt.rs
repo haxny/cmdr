@@ -4,12 +4,12 @@
 //! and translate a user's natural-language intent into the smallest glob or regex
 //! that selects the matching files, plus optional size and date filters.
 //!
-//! Why key-value output and not JSON: same reason `crate::search::ai::prompt` does
+//! Why key-value output and not JSON: same reason `cmdr_search::translate`'s prompt does
 //! it. Missing lines are individually skippable; malformed JSON would void the whole
 //! call. Key-value is also cheaper to parse and read in logs.
 //!
 //! Why a folder sample at all: the user's intent often references filename
-//! conventions the model can't infer cold ("all rymd files", "everything I named
+//! conventions the model can't infer cold ("all acme files", "everything I named
 //! `Final-*`"). The sample grounds the pattern in what's actually in the folder.
 //!
 //! ## Eval log
@@ -75,7 +75,7 @@ Examples (sample lines elided for brevity):
 \"empty files\" \u{2192} pattern: * / kind: glob / type: file / size_min: 0 / size_max: 0 / label: Empty files
 \"backups from last week\" \u{2192} pattern: *backup* / kind: glob / modified_after: {WEEK_AGO} / label: Recent backups
 \"final drafts I haven't shared\" \u{2192} pattern: *final* / kind: glob / note: can't tell shared status / label: Final drafts
-\"every rymd file\" \u{2192} pattern: *rymd* / kind: glob / label: Rymd files
+\"every acme file\" \u{2192} pattern: *acme* / kind: glob / label: Acme files
 \"files matching IMG_2024\" \u{2192} pattern: IMG_2024* / kind: glob / label: IMG_2024 files
 
 Sample of the folder's filenames:

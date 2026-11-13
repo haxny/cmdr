@@ -9,6 +9,13 @@
 // live in `crate_deps.rs`.
 #![warn(unused_crate_dependencies)]
 
+// An unknown target is one outside macOS, Linux, and Windows (`cmdr_host`, set by `build.rs`
+// through `cmdr-platform-cfg`). Windows is known: it fails, if it fails, at each platform seam
+// still missing its arm, which is the per-seam list the Windows lane exists to show.
+// `docs/guides/platform-seams.md`.
+#[cfg(not(cmdr_host))]
+compile_error!("Cmdr builds for macOS, Linux, and Windows only; see docs/guides/platform-seams.md");
+
 // These host primitives live in `cmdr-fs` so every crate in the workspace shares
 // one copy, and are re-exported here at their original paths: poison-free
 // locking, the count/noun formatter, thread QoS, the process-memory readers, and
@@ -22,11 +29,6 @@ mod ipc;
 
 mod logging;
 
-#[cfg(target_os = "macos")]
-mod accent_color;
-#[cfg(target_os = "linux")]
-mod accent_color_linux;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod adb;
 pub mod agent;
 mod ai;
@@ -40,6 +42,7 @@ mod bundle_identity;
 mod capabilities;
 #[cfg(target_os = "macos")]
 mod cf_plist;
+mod child_window_lifecycle;
 mod child_window_state;
 // The `cmdr` terminal command: the URL its script sends and the app menu's install link.
 // macOS-only, like the `RunEvent::Opened` delivery it feeds (`reveal/`).
@@ -58,8 +61,6 @@ mod data_wipe;
 pub mod dev_fixtures;
 mod device_volumes;
 mod diagnostics_snapshot;
-#[cfg(target_os = "macos")]
-mod display_accessibility;
 // The macOS Dock: reading `persistent-apps` and putting Cmdr in it. No other platform has one.
 #[cfg(target_os = "macos")]
 mod dock;
@@ -68,6 +69,7 @@ mod downloads;
 mod drag_image_detection;
 #[cfg(target_os = "macos")]
 mod drag_image_swap;
+mod drop_in;
 mod error_reporter;
 pub mod events;
 mod favorites;
@@ -80,18 +82,16 @@ mod go_to_path;
 pub mod icons;
 mod index_host;
 mod install_id;
+// Whether this run is the first of a newly installed version (#1019).
+mod after_update;
 // Is this copy of Cmdr in an Applications folder? Shared by the Dock pin and the reveal handler,
 // which must not disagree about it. macOS-only, like both of them and the `running_bundle()` it
 // asks.
-#[cfg(target_os = "macos")]
-mod glass_tint;
 #[cfg(target_os = "macos")]
 mod install_location;
 mod instance_lock;
 mod intl;
 pub mod licensing;
-#[cfg(target_os = "linux")]
-pub(crate) mod linux_distro;
 #[cfg(target_os = "linux")]
 mod linux_icons;
 mod listing_host;
@@ -101,31 +101,24 @@ mod location;
 mod macos_icons;
 mod main_window_show;
 mod main_window_visibility;
-// What an organization's MDM profile restricts (telemetry, updates, AI). Gated like `network`, whose
-// deps (`url`, `semver`) it shares.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+// What an organization's MDM profile restricts (telemetry, updates, AI).
 mod managed_policy;
 mod mcp;
 mod menu;
 #[cfg(target_os = "macos")]
 mod mouse_nav;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod mtp;
 mod multi_rename;
 #[cfg(target_os = "macos")]
 mod native_drag;
 mod net;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network;
 mod notifications;
 #[cfg(feature = "playwright-e2e")]
 mod open_mock;
 mod operation_log_host;
 mod operations_host;
-#[cfg(target_os = "macos")]
 mod permissions;
-#[cfg(target_os = "linux")]
-mod permissions_linux;
 mod platform;
 pub mod priority;
 mod prod_instance;
@@ -151,18 +144,14 @@ mod send_schedule;
 // header and break its intra-doc links (see the `rustdoc` check's hint).
 mod server_request;
 // A saved SFTP, WebDAV, or S3 server moving to a new address, and everything
-// that follows it. Gated with `network`, whose stores it moves.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+// that follows it.
 mod server_move;
-// Saved servers: listed, saved, edited, dialed. Below `commands` and `agent`. Gated with `network`.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+// Saved servers: listed, saved, edited, dialed. Below `commands` and `agent`.
 mod saved_servers;
 #[cfg(target_os = "macos")]
 pub mod services_menu;
 mod settings;
-// The saved-and-live SFTP and WebDAV servers, as volume rows. Gated with
-// `network`, whose stores it reads.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+// The saved-and-live SFTP and WebDAV servers, as volume rows.
 mod server_volumes;
 mod short_id;
 mod space_poller;
@@ -173,16 +162,22 @@ mod state_recovery;
 mod subprocess;
 mod sync;
 mod system_events;
+// What the OS says about how things should look: accent, Display options, Liquid Glass, Text Size.
+mod system_look;
 mod system_memory;
 mod system_strings;
 mod tag_editor;
 mod tauri_builder;
+/// Test-only: invariants over the per-platform Tauri config files, which no other code
+/// references (Tauri reads them at build time).
+#[cfg(test)]
+mod tauri_config;
 pub mod test_mode;
 /// The sanctioned way to wait for background work in a Rust test. See `docs/testing.md`.
 #[cfg(test)]
 pub(crate) mod test_support;
-#[cfg(target_os = "macos")]
-mod text_size;
+pub mod tools;
+mod ui_state;
 /// Why a volume id has no registered volume: not connected yet, or gone.
 mod unregistered_volumes;
 mod update_schedule;
@@ -193,18 +188,10 @@ mod usb_speed;
 mod volume_broadcast;
 mod volume_host;
 mod volume_listing;
-#[cfg(target_os = "macos")]
 mod volumes;
-#[cfg(target_os = "linux")]
-mod volumes_linux;
 mod whats_new;
 mod window_events;
 mod window_state;
-
-// Non-macOS stubs (Linux has real implementations for everything;
-// other platforms use stubs for all platform-specific features)
-#[cfg(not(target_os = "macos"))]
-mod stubs;
 
 use tauri::Manager;
 
@@ -227,6 +214,10 @@ use tauri::Manager;
 // pre-`setup` registrations, where nothing observes app state or cares what ran
 // before it. A new order-free registration belongs there; anything that has to
 // happen after another step belongs in the spine below.
+//
+// The same holds per OS: an order-free installer only one OS has (an observer, a
+// watcher, a native hook) goes in that OS's arm of `platform/startup/`, which runs at
+// one point on the spine; anything else keeps its own line here.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Before anything in this crate can panic. It can't write a crash file until
@@ -255,6 +246,8 @@ pub fn run() {
     // internally), so we grab it here before moving `specta_builder` into the
     // `setup` closure where `mount_events` registers the typed events.
     let invoke_handler = specta_builder.invoke_handler();
+    #[cfg(feature = "playwright-e2e")]
+    let invoke_handler = commands::e2e::answering_stubbed_ipc(invoke_handler);
 
     // The `cmdr-media://` scheme and every plugin. Order-free by construction, so
     // it lives in one place off the spine; see `tauri_builder.rs`.
@@ -308,6 +301,11 @@ pub fn run() {
             logging::startup::init();
             claim.log(); // what the claim found, now that a logger can record it
 
+            // With a PAC file configured, run its slow first evaluation now, in the background,
+            // so the launch's first requests (heartbeat, license, update check) don't miss its
+            // budget and go direct (#810). No request goes to the host; a no-op without a PAC.
+            cmdr_http::warm_up_pac("https://api.getcmdr.com");
+
             // Everything the index needs from this app, in one place. Must run before anything
             // can start background work, and AFTER the instance lock: building the index moves a
             // drive index an older build left in the data dir, which is only safe while no other
@@ -337,7 +335,6 @@ pub fn run() {
             // The organization's managed policy, before anything that might send: the crash
             // reporter's next-launch path below is the first. The read is lazy anyway (no caller
             // can see an unloaded policy); this puts its one main-thread `cfprefsd` trip here.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             managed_policy::init(app.handle());
 
             // Initialize crash reporter early, before anything that might crash
@@ -385,6 +382,9 @@ pub fn run() {
                 file_viewer::init_open_with_extract_dir(data_dir.join("open-with-extract"));
                 // The report dialogs' "see everything" files: per instance too, cleared at startup.
                 error_reporter::preview_file::init_report_preview_dir(data_dir.join("report-preview"));
+                // Promised drops (a browser image) land in a per-drop folder here until the copy
+                // out of it ends; per instance, and swept at startup (`drop_in/folders.rs`).
+                drop_in::init_drop_folder_root(data_dir.join("drops"));
             }
 
             // The write engine claims its leftover ledger: points it at the data dir
@@ -401,23 +401,10 @@ pub fn run() {
             // Initialize the volume manager with the root volume
             file_system::init_volume_manager();
 
-            // Read which File Provider domains exist and what their extensions declare, on
-            // a thread of its own, so the first right-click in Dropbox or Google Drive
-            // already finds its actions.
-            #[cfg(target_os = "macos")]
-            file_system::file_provider_actions::warm();
-
             // Stash the AppHandle so a share that stays on the slow kernel mount
             // can say so. Session-state transitions need no handle here: they go
             // through the volume host's event seam, wired in `volume_host`.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             network::os_mount_notice::set_app_handle(app.handle().clone());
-
-            // Stash the AppHandle so the drag-out file-promise machinery can
-            // dispatch session cleanup (freeing the retained promise delegates)
-            // back to the AppKit main thread once a fulfillment drains.
-            #[cfg(target_os = "macos")]
-            native_drag::set_app_handle(app.handle().clone());
 
             // Network discovery (mDNS) startup is deferred. See the post-`load_settings`
             // block below. Starting mDNS here would trigger macOS's "Cmdr wants to find devices
@@ -436,13 +423,10 @@ pub fn run() {
             // MTP device would connect and show no volumes at all. Must be
             // before the virtual device and the hotplug watcher below, which
             // are the two things that can connect one.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             mtp::install_connection_manager(app.handle());
             // File MTP as a device provider, so the volume list, eject, and path
             // resolution see its storages. `device_volumes` is the seam.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             mtp::volume_wiring::install_device_provider();
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             adb::volume_wiring::install_device_provider();
 
             // `volumes-ejecting-changed`, the twin of the write engine's
@@ -467,15 +451,10 @@ pub fn run() {
             // System Settings. See `crate::restricted_paths`.
             restricted_paths::init(app.handle());
 
-            // Start volume mount/unmount watcher
-            #[cfg(target_os = "macos")]
-            volumes::watcher::start_volume_watcher(app.handle());
-            // Holds every DA-mediated unmount while the drive's index lets go (`volumes/unmount_approver/`).
-            #[cfg(target_os = "macos")]
-            volumes::unmount_approver::install_for_app();
-
-            #[cfg(target_os = "linux")]
-            volumes_linux::watcher::start_volume_watcher(app.handle());
+            // This OS's own installers: the volume watcher, the system-look observers, and the
+            // native hooks (`platform/startup/`). After the volume broadcast above (the watcher
+            // emits), before the MTP watcher, the first volume list, and the menu bar below.
+            platform::startup::install(app.handle());
 
             // Register the virtual MTP device (before the watcher so it's in the initial
             // snapshot) when requested. Two activation paths, unified in
@@ -486,11 +465,6 @@ pub fn run() {
             #[cfg(feature = "virtual-mtp")]
             mtp::virtual_device::activate_from_env_if_requested(test_mode::is_e2e_mode());
 
-            // Ensure ptpcamerad is re-enabled in case a previous session crashed
-            // while it was suppressed. No-op if it was already enabled.
-            #[cfg(target_os = "macos")]
-            mtp::macos_workaround::ensure_ptpcamerad_enabled();
-
             // Load persisted settings early so MTP enabled flag is set before the watcher starts
             let saved_settings = settings::load_settings(app.handle());
 
@@ -500,12 +474,7 @@ pub fn run() {
             // resolution stacks several TCC prompts (MediaLibrary, AppData, Desktop,
             // Documents, Downloads, ...) on top of our in-app onboarding modal.
             // See `crate::fda_gate` and `volumes/CLAUDE.md` § "FDA gate".
-            #[cfg(target_os = "macos")]
             let os_fda_granted_for_gate = permissions::check_full_disk_access();
-            #[cfg(target_os = "linux")]
-            let os_fda_granted_for_gate = permissions_linux::check_full_disk_access();
-            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-            let os_fda_granted_for_gate = stubs::permissions::check_full_disk_access();
             fda_gate::set_fda_pending(fda_gate::is_fda_pending(
                 saved_settings.full_disk_access_choice,
                 os_fda_granted_for_gate,
@@ -530,7 +499,6 @@ pub fn run() {
             error_reporter::auto_dispatcher::set_enabled(saved_settings.error_reports_enabled.unwrap_or(false));
 
             // Apply MTP enabled setting (default: true) before starting the watcher
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             mtp::set_mtp_enabled_flag(saved_settings.mtp_enabled.unwrap_or(true));
 
             // Start MTP device hotplug watcher (Android device support).
@@ -540,7 +508,6 @@ pub fn run() {
             // FDA gate is pending; `start_indexing_after_fda_decision` (deny path)
             // and a fresh launch with the FDA decision already made (allow path)
             // both call `start_mtp_watcher` after the gate has cleared.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             if !fda_gate::is_fda_pending_runtime() {
                 mtp::start_mtp_watcher(app.handle());
             }
@@ -551,7 +518,6 @@ pub fn run() {
             // rather than retrying for the session (`recheck_adb_install` revives it).
             // The configured binary path is seeded FIRST, or the first
             // subscription runs against whatever the environment offered.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             {
                 adb::set_adb_binary_path(saved_settings.adb_binary_path.clone());
                 adb::set_adb_enabled_flag(saved_settings.adb_enabled.unwrap_or(true));
@@ -564,13 +530,15 @@ pub fn run() {
             volume_broadcast::emit_volumes_changed_now();
 
             // Load known network shares from disk
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             network::known_shares::load_known_shares(app.handle());
 
             // And the two SFTP stores: the approved host keys and the saved
             // servers. Before any volume is built, so the first dial of a session
             // recognizes a server the user already trusted instead of asking again.
             network::load_smb_link_consents(app.handle());
+            // "Always require SMB encryption", for the same reason: the first session a
+            // launch builds (a saved share's upgrade) must already honor it.
+            network::smb_encryption::init(saved_settings.require_smb_encryption);
             network::load_sftp_stores(app.handle());
             // And the WebDAV server list, for the same picker.
             network::load_webdav_stores(app.handle());
@@ -583,7 +551,6 @@ pub fn run() {
             location::facts::start_root_history();
             // Saved shares recorded before Cmdr kept server GUIDs get one from a
             // credential-free probe, in the background once startup settles.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             network::smb_server_guid::schedule_startup_probe();
 
             // Load persisted recent search history into the in-memory cache.
@@ -594,51 +561,20 @@ pub fn run() {
             multi_rename::preset_store::PRESETS.load(app.handle());
             sync::profile_store::PROFILES.load(app.handle());
             tag_editor::replace_presets::REPLACE_PRESETS.load(app.handle());
-            multi_rename::presets::LAST_SPEC.load(app.handle());
-            multi_rename::history::FIELD_HISTORY.load_seeded(app.handle(), multi_rename::history::history_seed);
+            multi_rename::app_files::LAST_SPEC.load(app.handle());
+            multi_rename::app_files::FIELD_HISTORY.load_seeded(app.handle(), multi_rename::history::history_seed);
 
             // Same for recent paths (Go to path dialog history).
             go_to_path::history::RECENT_PATHS.load(app.handle());
             go_to_path::command_line_history::COMMAND_LINE_HISTORY.load(app.handle());
 
             // Load manually-added servers and inject into discovery state
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             network::manual_servers::load_manual_servers(app.handle());
 
             // Drag image detection swizzle is installed in RunEvent::Ready (not here)
             // because wry 0.54+ registers the WryWebView ObjC class lazily. It doesn't
             // exist in the runtime until the first webview is created, which happens after
             // setup() returns.
-
-            // Observe system accent color changes and emit events to frontend
-            #[cfg(target_os = "macos")]
-            accent_color::observe_accent_color_changes(app.handle().clone());
-            #[cfg(target_os = "linux")]
-            accent_color_linux::observe_accent_color_changes(app.handle().clone());
-
-            // Observe macOS Accessibility > Display option changes (Reduce transparency,
-            // Increase contrast, Differentiate without color)
-            #[cfg(target_os = "macos")]
-            display_accessibility::observe_display_accessibility_changes(app.handle().clone());
-            #[cfg(not(target_os = "macos"))]
-            stubs::display_accessibility::observe_display_accessibility_changes(app.handle().clone());
-
-            // Follow the macOS 27 Appearance > Liquid Glass slider
-            #[cfg(target_os = "macos")]
-            glass_tint::observe_glass_tint_changes(app.handle().clone());
-            #[cfg(not(target_os = "macos"))]
-            stubs::glass_tint::observe_glass_tint_changes(app.handle().clone());
-
-            // Watch the mouse's back / forward navigation. macOS only: the mouse's own
-            // driver decides what the press becomes, and a Logi Options+ mouse posts a
-            // swipe gesture with no button behind it, so AppKit is the only layer that
-            // sees both shapes. On Linux the frontend reads the buttons off the DOM.
-            #[cfg(target_os = "macos")]
-            mouse_nav::install(app.handle().clone());
-
-            // Observe macOS Accessibility > Display > Text Size changes
-            #[cfg(target_os = "macos")]
-            text_size::observe_system_text_size_changes(app.handle().clone());
 
             // Follow a live macOS language or region change, so `'system'` means the
             // language the user reads NOW and the conventions they format in NOW,
@@ -653,7 +589,6 @@ pub fn run() {
 
             // Sync the runtime `network.enabled` flag from settings so BE-side upgrade paths
             // can gate themselves correctly (default `true`).
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             network::set_network_enabled_flag(saved_settings.network_enabled.unwrap_or(true));
 
             // Discovery browses only while something needs it (`network/discovery_gate.rs`).
@@ -661,14 +596,11 @@ pub fn run() {
             // get a short warm-up browse, so the Servers view opens on known servers. Fresh
             // installs stay quiet: the first network action is what asks. E2E builds always
             // warm up so virtual hosts are populated before tests run.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             network::mdns_discovery::install(app.handle());
 
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             let should_warm_network_at_launch = saved_settings.network_enabled.unwrap_or(true)
                 && (saved_settings.network_first_trigger_done.unwrap_or(false) || cfg!(feature = "smb-e2e"));
 
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             if should_warm_network_at_launch {
                 network::discovery_gate::hold_for(network::discovery_gate::LAUNCH_WARM_UP);
 
@@ -716,11 +648,6 @@ pub fn run() {
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             file_system::upgrade_existing_smb_mounts();
 
-            // Before the menu bar is built: AppKit decides what the Services submenu may
-            // contain from the send types the app has registered.
-            #[cfg(target_os = "macos")]
-            services_menu::install(app.handle());
-
             menu::install::at_startup(app, &saved_settings)?;
 
             // Before the first status check: an older version may have left the license key in
@@ -732,18 +659,16 @@ pub fn run() {
             // from the Dock's window list without a relaunch.
             licensing::refresh_window_title(app.handle());
 
-            // titleBarStyle is "Overlay" in JSON for macOS (needed so trafficLightPosition
-            // is applied at window creation time. Setting it at runtime resets the position.
-            // On Linux/GTK, Overlay hides native window controls, so revert to Visible.
-            #[cfg(target_os = "linux")]
-            if let Some(window) = app.get_webview_window("main") {
-                use tauri::TitleBarStyle;
-                let _ = window.set_title_bar_style(TitleBarStyle::Visible);
-            }
-
-            // Initialize custom updater state (shared between download and install commands)
+            // Is this the first launch after an update? Answered before any share is dialed (the
+            // launch sweep waits on mDNS), since the share notices read it. On macOS that launch
+            // also re-announces the bundle, so Local Network keeps up with the new binary (#1019).
+            let launch = after_update::init(app.handle());
             #[cfg(target_os = "macos")]
-            app.manage(updater::UpdateState::new());
+            if launch == after_update::LaunchKind::FirstAfterUpdate {
+                updater::local_network_refresh::spawn_after_update();
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = launch;
 
             // Native Quick Look controller. Empty on init; populated lazily
             // when the user presses Shift+Space. macOS-only state machine;
@@ -755,15 +680,11 @@ pub fn run() {
             // `child_window_state.rs` for the why.
             app.manage(child_window_state::ChildWindowRectStore::new());
 
-            // Initialize pane state store for MCP context tools
-            app.manage(mcp::PaneStateStore::new());
-
-            // Initialize soft dialog tracker for MCP (overlays like about, license, confirmations)
-            app.manage(mcp::SoftDialogTracker::new());
-
-            // What the encrypted-archive password prompt is asking, so `cmdr://state`
-            // can name the archive and `unlock` can answer it.
-            app.manage(mcp::ArchivePasswordPromptStore::new());
+            // The UI state mirror that tools and `cmdr://` resources read.
+            app.manage(ui_state::PaneStateStore::new());
+            app.manage(ui_state::SoftDialogTracker::new());
+            app.manage(tools::ask::ToolAskRegistry::default());
+            app.manage(ui_state::ArchivePasswordPromptStore::new());
 
             // Start MCP server for AI agent integration
             // Use settings from user preferences, with env vars as override for dev

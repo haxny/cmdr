@@ -21,6 +21,8 @@
  *     messages on that same axis: same words in the same arrangement, whatever
  *     plural/select branch set each one uses, which is how the coverage check sees
  *     an untranslated counter whose branch categories are correctly the locale's own.
+ *     A per-OS `{platform, select, …}` block is read branch by branch
+ *     (`i18n-platform-branches.ts`, re-exported here, over the runtime's splitter).
  *  3. Source hashing: `sourceHash(value)` is a git-style 7-char hex of an English
  *     value, stamped into `@key.sourceHash` by the pseudolocale generator and
  *     compared by the stale check.
@@ -51,6 +53,19 @@ import { createHash } from 'node:crypto'
 import { IntlMessageFormat } from 'intl-messageformat'
 import { isNativeKey } from './gen-native-strings-lib.ts'
 import { inheritableAncestors } from '../src/lib/intl/locale-inheritance.ts'
+import { platformBranches } from './i18n-platform-branches.ts'
+
+// The platform-branch readers live beside this file; the checks import them through here, with the rest of the lib.
+export {
+  RENDERED_PLATFORMS,
+  branchReader,
+  carriesSourceOn,
+  formatPlatformBranches,
+  judgedBranchPairs,
+  pairPlatformBranches,
+  platformBranches,
+} from './i18n-platform-branches.ts'
+export type { PlatformBranch, PlatformBranchPair, RenderedPlatform } from './i18n-platform-branches.ts'
 
 /** AST element `type` constants (the `@formatjs` `TYPE` enum, inlined to avoid a deep import). */
 export const TYPE = Object.freeze({
@@ -648,6 +663,61 @@ export function isRawKey(key: string): boolean {
  */
 export function isSearchKeywordsKey(key: string): boolean {
   return key.startsWith('settings.') && key.endsWith('.keywords')
+}
+
+/**
+ * The text a reader sees across every OS, with every identifier removed: no
+ * placeholder, tag, or plural/select names, and no platform branch names. For a
+ * sweep that matches WORDS (a vocabulary or spelling test) and must never match
+ * an identifier. Each platform branch is read on its own, so a raw block's
+ * bodies aren't stripped away as if they were `{token}`s. Branch texts are joined
+ * with a space, so a word never straddles two branches.
+ * @param key the message key (picks the raw or ICU reading)
+ * @param value the catalog value
+ * @param locale the locale the value is in (ICU parsing)
+ */
+export function visibleText(key: string, value: string, locale = BASE_LOCALE): string {
+  const stripTokens = (text: string): string => text.replaceAll(/\{[^{}]*\}/g, ' ')
+  return platformBranches(value)
+    .map(({ text }) => (isRawKey(key) ? stripTokens(text) : (visibleLiterals(text, locale) ?? stripTokens(text))))
+    .join(' ')
+}
+
+/**
+ * The English a locale's platform branches can be pending translation against,
+ * for the judging checks that compare KEYS or scan a locale on its own (term
+ * consistency, aria, quoted labels, mechanics): `english` for a locale that
+ * translates (a full locale, or a translated overlay like `es-419`, whose
+ * migrated forks carry English branches too), `undefined` for an English overlay
+ * (`en-GB`, `en-AU`), whose every branch is English by design and is judged as
+ * written.
+ * @param locale the locale being checked
+ * @param english the `en` catalog's messages
+ */
+export function pendingTranslationOf(
+  locale: string,
+  english: Record<string, string>,
+): Record<string, string> | undefined {
+  return baseLanguageOf(locale) === BASE_LOCALE ? undefined : english
+}
+
+/**
+ * Characters a reader can't tell apart from a space or from nothing: the no-break and narrow no-break spaces the
+ * typography rules require (French `!`, Czech one-letter prepositions), the other fixed-width spaces, zero-width
+ * marks, the soft hyphen, and the BOM.
+ */
+const INVISIBLE = /[\u00a0\u00ad\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u2064\ufeff]/gu
+
+/**
+ * A value as JSON with every invisible character escaped (a no-break space prints as `\u00a0`), for anywhere a tool prints a value to
+ * compare or to copy: two values that differ only by a no-break space then look different, and pasting the string
+ * into a JSON values file keeps the exact character.
+ */
+export function visibleJson(value: string): string {
+  return JSON.stringify(value).replace(
+    INVISIBLE,
+    (char) => `\\u${char.codePointAt(0)?.toString(16).padStart(4, '0') ?? ''}`,
+  )
 }
 
 /**

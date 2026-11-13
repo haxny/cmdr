@@ -175,6 +175,28 @@ fn map_smb_error_delete_pending() {
 }
 
 #[test]
+fn map_smb_error_file_in_use() {
+    // Another client holds the file open with a deny-share mode, or a byte-range
+    // lock covers it (cmdr-reports#110: a PDF open elsewhere refused the copy's
+    // read-open). smb2 types both as `ErrorKind::SharingViolation`; as a generic
+    // IoError the dialog said "Couldn't copy" with nothing to act on.
+    for status in [
+        smb2::types::status::NtStatus::SHARING_VIOLATION,
+        smb2::types::status::NtStatus::FILE_LOCK_CONFLICT,
+    ] {
+        let err = smb2::Error::Protocol {
+            status,
+            command: smb2::types::Command::Create,
+        };
+        let ve = map_smb_error(err, "/Volumes/share/report.pdf");
+        assert!(
+            matches!(&ve, VolumeError::FileInUse(path) if path == "/Volumes/share/report.pdf"),
+            "{status:?} should map to VolumeError::FileInUse carrying the path, got: {ve:?}",
+        );
+    }
+}
+
+#[test]
 fn map_smb_error_invalid_name() {
     // STATUS_OBJECT_NAME_INVALID means the server can't hold this name at all, so
     // the copy can only succeed under a different one. smb2 ≥ 0.18 maps the
@@ -408,6 +430,30 @@ fn map_smb_error_access_denied_is_not_misclassified() {
     );
 }
 
+#[test]
+fn stat_presence_reads_a_refusal_as_unknown_never_absent() {
+    // #1018: `exists` was `stat(..).is_ok()`, so a folder a QNAP account may not read
+    // (ACCESS_DENIED) answered "doesn't exist" and the pane walked to its parent.
+    use cmdr_fs::volume::Presence;
+    use smb2::types::status::NtStatus;
+    let stat = |status| -> Result<(), smb2::Error> {
+        Err(smb2::Error::Protocol {
+            status,
+            command: smb2::types::Command::Create,
+        })
+    };
+    assert_eq!(stat_presence(Ok::<(), smb2::Error>(()), "/p"), Presence::Present);
+    assert_eq!(
+        stat_presence(stat(NtStatus::OBJECT_NAME_NOT_FOUND), "/p"),
+        Presence::Absent
+    );
+    assert_eq!(
+        stat_presence(stat(NtStatus::OBJECT_PATH_NOT_FOUND), "/p"),
+        Presence::Absent
+    );
+    assert_eq!(stat_presence(stat(NtStatus::ACCESS_DENIED), "/p"), Presence::Unknown);
+}
+
 /// A Read-only item refusing its own removal is a permission refusal, which is
 /// what a reversal clears and retries on.
 #[test]
@@ -466,14 +512,60 @@ fn a_refused_signature_maps_to_its_typed_volume_error() {
     ));
 }
 
+/// Cmdr's own "Always require SMB encryption" refusing a session that can't encrypt is its own
+/// typed answer (#966): a generic `IoError` read as a blip and sent the reconnect backoff round
+/// again, while the server gives the same answer until it or the setting changes.
+#[test]
+fn a_session_that_cant_meet_the_encryption_requirement_maps_to_its_typed_volume_error() {
+    assert!(matches!(
+        map_smb_error(smb2::Error::EncryptionRequired, "/Volumes/testshare"),
+        VolumeError::EncryptionRequired(path) if path == "/Volumes/testshare"
+    ));
+}
+
+/// The two other ways a rebuilt session can't be trusted or used (#931), each typed: an
+/// unconfirmed negotiation (a misbehaving server, or someone tampering with the connection) and a
+/// share that only accepts encryption the connection agreed on no way to do. A generic `IoError`
+/// read as a blip and kept the reconnect backoff dialing an answer that can't change on its own.
+#[test]
+fn an_unconfirmed_negotiation_and_unavailable_encryption_map_to_their_typed_volume_errors() {
+    let unconfirmed = smb2::Error::NegotiateValidationFailed {
+        reason: "the server answered a different dialect".to_string(),
+    };
+    assert!(matches!(
+        map_smb_error(unconfirmed, "/Volumes/testshare"),
+        VolumeError::NegotiationInvalid(_)
+    ));
+    assert!(matches!(
+        map_smb_error(smb2::Error::EncryptionUnavailable { share: None }, "/Volumes/testshare"),
+        VolumeError::EncryptionUnavailable(path) if path == "/Volumes/testshare"
+    ));
+}
+
 #[test]
 fn a_refused_guest_session_maps_like_a_wrong_password() {
     let err = smb2::Error::GuestSessionRefused {
-        username: "david".to_string(),
+        username: "test_user_3".to_string(),
         anonymous: true,
     };
     assert!(matches!(
         map_smb_error(err, "/share"),
         VolumeError::PermissionDenied { raw_os_error: None, .. }
     ));
+}
+
+/// A file that changed while a reader or a download was away (smb2's reopen and resume refuse to
+/// splice two versions, `Error::FileChanged`) is the source changing under its reader: the viewer
+/// reloads on it and a copy stops with the file's name, ❌ never a generic `IoError` a Retry would
+/// read as a blip.
+#[test]
+fn a_file_that_changed_while_its_reader_was_away_maps_to_source_changed() {
+    let err = smb2::Error::FileChanged {
+        path: "docs/a.txt".into(),
+        change: smb2::error::FileChange::Size { was: 10, now: 12 },
+    };
+    match map_smb_error(err, "/Volumes/share/docs/a.txt") {
+        VolumeError::SourceChanged(path) => assert_eq!(path, "/Volumes/share/docs/a.txt"),
+        other => panic!("expected SourceChanged, got {other:?}"),
+    }
 }

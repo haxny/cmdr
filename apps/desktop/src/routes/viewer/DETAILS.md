@@ -4,9 +4,8 @@ Pull-tier docs for the viewer route (`routes/viewer/`): architecture, flows, and
 invariants and gotchas live in `CLAUDE.md`.
 
 The file viewer opens files in a separate Tauri window with virtual scrolling and text search. Backend counterpart:
-`apps/desktop/src-tauri/src/file_viewer/CLAUDE.md` for the three backend strategies (`FullLoad`, `ByteSeek`,
-`LineIndex`), session orchestration, and background search. Reusable FE primitives live at
-`apps/desktop/src/lib/file-viewer/CLAUDE.md`.
+`crates/cmdr-viewer/CLAUDE.md` for the three backend strategies (`FullLoad`, `ByteSeek`, `LineIndex`), session
+orchestration, and background search. Reusable FE primitives live at `apps/desktop/src/lib/file-viewer/CLAUDE.md`.
 
 ## Module map
 
@@ -25,15 +24,21 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
 - **`viewer-indexing-poll.ts`**: `viewer_get_status` poll during line-index build.
 - **`viewer-open-failure.ts`**: `handleOpenFailure`, the copy, Retry flag, and log level for an open that didn't
   succeed, shared by the three open sites. See § "A read that didn't come back".
+- **`viewer-session-op-failure.ts`**: the copy and log level for a reload, tail toggle, or encoding switch that didn't
+  take (§ "Tail mode").
 - **`viewer-keyboard.ts`**: pure key helpers + `createViewerKeyboard`, the keydown router (modifiers, Escape ladder, ⌘A,
   bare-key dispatch, and the twelve selection-extension chords). Word wrap, tail, the 0–3 mode keys
   (`viewer-view-mode.ts`), and the image's zoom keys (`MediaImageView.svelte`) are shortcuts-registry commands (scope
-  `Viewer window`), so the user can rebind or turn them off; `viewer-key-hints.ts` builds the status-bar hint from the
-  live keys. How the window reads rebinds without store access: `lib/shortcuts/DETAILS.md` § "The viewer's keys".
+  `Viewer window`), so the user can rebind or turn them off; the status bar (`ViewerStatusBar.svelte`) shows each bound
+  one as a live `ShortcutChip`, and drops a key turned off. How the window reads rebinds without store access:
+  `lib/shortcuts/DETAILS.md` § "The viewer's keys".
 - **`viewer-menu-actions.ts`**: `runViewerEditAction`, the dispatcher behind the viewer menu bar's Edit > Copy and
   Edit > Select all. Branches on search-input focus through the same `isSearchInputFocused` / `inputHasSelection` the
-  keydown router uses, so the menu path and the ⌘-chord path end in the same two functions. Beside it,
-  `runViewerContextMenuAction` for the native right-click menu, which never branches. See § Gotchas.
+  keydown router uses, so the menu path and the ⌘-chord path end in the same two functions, then on the view's
+  `ViewerEditSurface` (`editSurfaceFor(viewMode, media.kind)`): `text` takes the viewer's own selection, the formatted
+  Markdown document and Binary / Hex take the browser's, and a picture or PDF takes nothing. Beside it,
+  `runViewerContextMenuAction` for the native right-click menu, which never branches. See § Gotchas and § "Copy that
+  finds nothing".
 - Selection: **`selection.svelte.ts`** (model), **`line-segments.ts`** (pure segmenter), **`viewer-caret-geometry.ts`**
   (pure point → offset search, surrogate-safe), **`viewer-pointer.ts`** (its DOM adapter and the ONE place line text is
   measured: row hit-test, character rects, `caretRectFor`, `measureColumnWidth`), **`viewer-pointer-drag.svelte.ts`**
@@ -57,15 +62,17 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
   the Go menu's enabled push) over **`viewer-history.ts`** (pure history with scroll positions). See § "Links and
   history".
 - Presentational: **`ViewerToolbar`** (title-bar overlay, owns `data-tauri-drag-region`, disabled-not-hidden in media),
-  **`ViewerStatusBar`** (keeps `user-select: text`), **`ViewerCopyDialogs`**, **`EncodingPicker`**, **`ViewModePicker`**
-  (text / binary / hex / optional rendered media), **`ViewerReloadToastContent`** (session id and change kind as toast
-  props).
+  **`ViewerStatusBar`** (keeps `user-select: text`), **`ViewerSearchBar`** (the house `FindBar` plus the viewer's
+  toggles, counter, Stop, and progress, bound whole to the `createViewerSearch` composable; `FindBar`'s `.search-bar`
+  class is what the page's copy handler lets through), **`ViewerCopyDialogs`**, **`EncodingPicker`**,
+  **`ViewModePicker`** (text / binary / hex / optional rendered media), **`ViewerReloadToastContent`** (session id and
+  change kind as toast props).
 
 ## Rows, not lines
 
 The viewer renders **rows**. A row ends at a newline or after `SEGMENT_BYTES` (20 000), whichever comes first, so no
 fetch costs more than a bounded read however long a line is. The rule, the wire shape, and the backend side of it:
-`src-tauri/src/file_viewer/DETAILS.md` § "Rows, not lines". What it means on this side:
+`crates/cmdr-viewer/DETAILS.md` § "Rows, not lines". What it means on this side:
 
 **The text coordinate is a row, everywhere.** `rowCache`, `visibleFrom` / `visibleTo`, `estimatedTotalRows()`, the
 selection's `(row, offset)` endpoints, `EOF_ROW`, the caret motions, and the search jump all count rows. A file whose
@@ -95,8 +102,7 @@ the rule in `ViewerRow.svelte`, and `ViewerRow.test.ts` fails if someone swaps i
 character between two rows of the same line. `rowMetrics` is the one place that decides a row's delimiter (0 when the
 row `continues`, 0 on the file's last row, 1 otherwise), and `describeSelectionForAt` sums row lengths with nothing
 between them. Assuming one per row over-counts a minified file by a byte every 20 000 — and those bytes pick the 10 MB
-confirm tier and the 100 MB refusal, which is invariant I3 (`src-tauri/src/file_viewer/DETAILS.md` § "The row
-invariants").
+confirm tier and the 100 MB refusal, which is invariant I3 (`crates/cmdr-viewer/DETAILS.md` § "The row invariants").
 
 Decision/Why: **WebKit's own soft wraps stay unmarked** (David's call). With word wrap on, only the segment break Cmdr
 made carries the marker. Marking soft breaks too would mean Cmdr doing its own wrapping instead of CSS, against the
@@ -119,13 +125,21 @@ works in `.svelte` or `.svelte.ts` files at the top level of a component or `cre
 branches on `viewMode`: text uses the line pipeline; binary and hex use original bytes; `image` / `pdf` render
 `MediaImageView` / `MediaPdfView` from `media.mediaSrc` (`cmdr-media://localhost/<token>`, built ONLY via
 `mediaUrl(token)` in `media-view.ts`, the single source for the origin form). `openViewerSession` hands the result to
-`media.setFromOpenResult(result)`.
+`media.setFromOpenResult(result)`. `mediaUrl` asks Tauri's `convertFileSrc(token, 'cmdr-media')` for the webview's form
+of the scheme, so the browser demo answers with a `blob:` URL over the token's bytes (`lib/demo/webview.ts`), and Vitest
+answers macOS's form (`test-setup.ts`). `no-restricted-syntax` refuses a `cmdr-media://` literal anywhere else.
 
 - **Text-only paths are data-gated, not just hidden.** Every page `$effect` driving the line machinery early-returns
   unless `viewMode === 'text'`, `openViewerSession` skips the line/index/tail/encoding setup for media, and the window
   keydown router only handles Escape in media mode (an image first gets `MediaImageView.handleKey`, which skips keys
   aimed at a focused control; the PDF embed owns its own). A media session has empty text fields, so don't undo these
   guards or the empty line code runs and can throw.
+- **A PDF's Copy and Select all go native.** Its text and selection live inside WebKit's PDF embed, which answers only
+  the `copy:` / `selectAll:` selectors a Predefined menu item sends, and the viewer bar's pair is Custom (§ Gotchas). So
+  while `MediaPdfView` is mounted it hands every `ViewerEditAction` to `viewer_forward_edit_action_to_page`, which sends
+  that selector to the first responder. The page's own dispatch does nothing for a PDF, so the two never both act on the
+  file. Without the hop, ⌘C over a selected PDF passage left the clipboard unchanged (`MediaPdfView.svelte.test.ts`; the
+  native half isn't verified in a running app yet).
 - **Two-way switch between rendered media and raw text.** A viewer window shows exactly one file for its life, so the
   file's natural media kind stays recoverable on the frontend: `media.setFromOpenResult` stamps `lastMediaKind` on any
   media open, and `reset()` PRESERVES it across the switch to text. "View as text" (`media.viewAsText()`) resets the
@@ -140,17 +154,17 @@ branches on `viewMode`: text uses the line pipeline; binary and hex use original
   forced Text reopens the natural media session; Binary and Hex can return to the existing media session.
 
 **A picture or PDF on a volume takes its time after the open returns** (`mediaFromVolume`; backend:
-`src-tauri/src/file_viewer/DETAILS.md` § "Media on a volume"). The backend reads the bytes before the webview sees one,
-so the page follows `viewer-media-load` with a second `createViewerPull` (`mediaLoad`, via `followMediaLoad`): after a
-second `MediaStage.svelte` covers the still-mounted view with a `PullProgressPanel`, with progress and Cancel (closing
-the window stops the read). `arriving` holds `MediaPdfView`'s spinner past its timer, since PDFKit paints nothing until
+`crates/cmdr-viewer/DETAILS.md` § "Media on a volume"). The backend reads the bytes before the webview sees one, so the
+page follows `viewer-media-load` with a second `createViewerPull` (`mediaLoad`, via `followMediaLoad`): after a second
+`MediaStage.svelte` covers the still-mounted view with a `PullProgressPanel`, with progress and Cancel (closing the
+window stops the read). `arriving` holds `MediaPdfView`'s spinner past its timer, since PDFKit paints nothing until
 then. A `failed` report (the volume stopped answering or refused) shows `viewer.error.stoppedResponding` with Retry,
 which reopens through `reopenNatural` so the old session and token go. Why not the `<img>` `error` alone: it reads as a
 damaged file, and an `<embed>` has no error at all.
 
 ### Formatted Markdown
 
-A `markdown` session (backend: `src-tauri/src/file_viewer/DETAILS.md` § "Markdown rendering") is a media kind here:
+A `markdown` session (backend: `crates/cmdr-viewer/DETAILS.md` § "Markdown rendering") is a media kind here:
 `isMediaKind` includes it, so it opens in media mode, `0` returns to it, and "View as text" / "View formatted" reopen
 like an image's. `MediaMarkdownView` asks `viewerRenderMarkdown(sessionId)` for the backend-sanitized HTML, shows it via
 `{@html}`, then `wireImages` turns each `data-md-image` marker into a source or a placeholder:
@@ -166,16 +180,29 @@ like an image's. `MediaMarkdownView` asks `viewerRenderMarkdown(sessionId)` for 
 The placeholder is a `span[data-md-placeholder]` after the hidden `img`, naming it by its `alt`. Styles reach the
 injected HTML through `:global`, and the renderer's own classes (alerts, footnotes) are matched as `[class~='…']`, which
 keeps them out of `css-unused`'s sight (no markup carries them). The document scrolls natively in a focused container
-(arrows, Space, Page keys); the view focuses it itself after each render, quietly (`focusQuietly`: the `quiet-focus`
-class until blur, plus `focusVisible: false`), because WebKit matches `:focus-visible` on a programmatic focus that
-follows a key press and the `0` switch painted a window-sized ring (#761). Tab focus still shows the ring; it's
-`user-select: text`, and Edit > Copy / Select all act on the browser selection (`selectAll()` on the component). A link
-click never navigates the webview: § "Links and history".
+(arrows, Space, Page keys); the view focuses it itself after each render, quietly (§ Gotchas, "Self-focus is quiet").
+It's `user-select: text`, and Edit > Copy / Select all act on the browser selection (`selectAll()` on the component).
+Here the menu IS the ⌘C path: the page's keydown leaves the chord alone in media mode, so the Edit menu's key equivalent
+takes it and emits `ViewerEditAction`. A copy confirms itself with the same "on clipboard" toast a text-view copy shows
+(`copyFlow.copyText`). A link click never navigates the webview: § "Links and history".
+
+### Copy that finds nothing
+
+Every Copy that finds nothing selected says "Nothing's selected, so nothing was copied" (`viewer.copy.nothingSelected`)
+and logs at debug which view and which branch ran (`view=text, branch=viewerSelection`, or
+`view=formattedDocument|bytes, branch=browserSelection`), through `copyFlow.reportNothingToCopy`. ❌ Never let one
+return quietly: a ⌘C over a formatted `.md` flashed the Edit menu, changed nothing, and the person pasted their old
+clipboard (ERR-ZNNZH, macOS 26.6.2, 0.58.0). Its cause stays unproven: the bundle's log held no clipboard warning and no
+viewer line at all, so either the browser selection read empty or `navigator.clipboard.writeText` resolved without
+writing. The two are now told apart: the first toasts "nothing selected", the second toasts "on clipboard". `busy` (a
+second ⌘C while a read runs) only logs, since the first copy reports. A picture or a PDF copies nothing and says
+nothing: a PDF's own selection lives inside its `<embed>`, out of the page's reach, and the viewer bar's Custom Copy
+never reaches the embed as a native `copy:` (unverified whether the embed takes ⌘C itself before the menu does).
 
 ### Links and history
 
 A click on a link hands its `href` to `createViewerNavigation.followLink`, which asks the backend where it goes
-(`viewerFollowMarkdownLink`; resolution rules: `src-tauri/src/file_viewer/DETAILS.md` § "Markdown rendering"):
+(`viewerFollowMarkdownLink`; resolution rules: `crates/cmdr-viewer/DETAILS.md` § "Markdown rendering"):
 
 - `external`: the backend already opened it in the user's browser or mail app. The viewer webview has no opener grant.
 - `anchor` (a `#heading`, a footnote, or a link to the document itself): `MediaMarkdownView.scrollToElement`, matched by
@@ -352,6 +379,10 @@ logical coordinates, independent of which lines happen to be rendered.
   needs no case of its own: all three backends keep the `\r` inside the line text, so the delimiter is the single `\n`.
   With no line count yet (ByteSeek before its index) no line is known to be last, so every line reports a delimiter: one
   byte over on the whole file, against bands measured in megabytes.
+- **⌘A on a counted file ends at the last row's end**, and that reaches the end of the FILE: no backend serves an empty
+  row past a final newline, so the backend's `range_read` pays the last row's newline when the file has one (the row's
+  off-wire `ends_at_newline`, `crates/cmdr-viewer/DETAILS.md` § "Rows, not lines"). The estimate can't see that flag, so
+  on such a file it counts one byte under; harmless against the bands.
 - **What the copy toast says is MEASURED off the text that was written**, not taken from that estimate
   (`handleSilentCopy`). `selectionBytesFromFileSize` subtracts the unselected remainder from the known file size rather
   than rounding a near-whole-file selection up to it, so a selection stopping partway into the last row reports what it
@@ -399,6 +430,17 @@ What falls out of doing it ourselves, and what the tests pin:
 - **Below the last rendered row** → the end of that line. **Above the first** → offset 0.
 - **Word wrap**: character boxes run in reading order, so the search compares row (`y`) first and `x` only within a row.
   A wrapped logical line spans several rows and each resolves independently.
+- **A point in the leading snaps onto the nearest visual row and keeps its `x`.** A text `Range`'s rect is the font's
+  ascent + descent, not the line box, so a band above and below every visual row belongs to no character. Decision/Why:
+  `findOffsetByGeometry` searches once, and when no box covers `y` it re-runs at the middle of the nearer of the two
+  rows around the answer (two extra probes, only in the gap). Before, a point in the band between rows N and N+1
+  resolved to the wrap point whatever its `x`, so a drag with both ends there selected nothing and ⌘C copied an empty
+  string (#962: with wrap on, the old "drag within viewport" spec aimed at the middle of `.line-text`, which on an even
+  number of visual rows is exactly that band). It's our geometry, not a WebKitGTK quirk: WebKitGTK reports correct glyph
+  boxes with 4 px of leading between visual rows, and the same drag aimed at the glyphs copied fine (verified on the
+  Linux Docker lane, `ubuntu:26.04` WebKitGTK, E2E red/green, 2026-11-05; the cell also passes on macOS WKWebView).
+  Pinned by `viewer-caret-geometry.test.ts` ("glyph boxes shorter than the row pitch") and the "drag across a wrapped
+  no-space row" cell in `viewer-wordwrap-scroll.spec.ts`.
 - **Offsets stay on codepoint boundaries.** `measure` snaps onto the start of the codepoint covering the probe and
   reports its two-unit span, so an astral character is one box and the caret can't land between its surrogates.
 - **Drag and autoscroll aim through `caretFromPointClamped`.** Past the top or bottom edge it snaps horizontally to that
@@ -538,10 +580,15 @@ Twelve extend chords, all routed by `extendMotionFor` in `viewer-keyboard.ts`:
 - **⌥⇧Left / Right** and **⌃⇧Left / Right** → `word`. Same motion twice: ⌥ is macOS, ⌃ is Linux and Windows (macOS
   usually eats ⌃⇧Arrow at the system level, which costs nothing to support).
 - **Shift+Home / End** → `lineEdge`.
-- **⌘⇧Up / Down** → `docEdge`; down is the two-press case above.
+- **⌘⇧Up / Down** on macOS, **Ctrl+Shift+Home / End** on Windows and Linux → `docEdge`; down is the two-press case
+  above. Off macOS ⌘ is Super, the desktop's key, so ⌘⇧Up / Down extends nothing there.
 
 Beside them, **unmodified Left / Right scroll horizontally by one column** (`scroll.scrollByColumns`), a natural no-op
-under word wrap where nothing overflows. Unmodified Home / End still scroll to the file edges.
+under word wrap where nothing overflows. Unmodified Home / End still scroll to the file edges, and so do Ctrl+Home / End
+off macOS (not while the search input has focus: there they're its caret keys).
+
+Copy, select all, and search (`handleModifierShortcut`) take the platform's primary modifier only
+(`holdsPrimaryModifier`: ⌘ on macOS, Ctrl elsewhere), so ⌃C doesn't copy on macOS and Super+C doesn't on Linux.
 
 Decision/Why: **Shift+Home means the LINE edge while bare Home means the FILE edge**, and that's deliberate. Unmodified
 Home / End are scroll-view navigation, which is what macOS does in a document view and what the viewer already did; a
@@ -563,7 +610,7 @@ Gotcha/Why: the two entry points sit in different halves of `handleKeyDown`, and
   `if (searchInputFocused) return` guard and before `handleNavigationKey`**. Before that guard it steals the search
   input's own Shift+Arrow; after `handleNavigationKey` Shift+Up keeps scrolling instead of extending.
 - **⌥⇧ / ⌃⇧ / ⌘⇧ chords** arrive in `handleModifiedKey`, which runs **regardless of focus**. The branch sits after the
-  search chords (so ⌘⌥R / ⌘⌥C still win) and before the `if (!e.altKey && !e.shiftKey)` bail, and **gates on
+  search toggles (so ⌘⌥R / ⌘⌥C still win) and before `handleModifierShortcut`'s ⌥ / ⇧ bail, and **gates on
   `!searchInputFocused` itself** — without that gate it steals ⌥⇧← / ⌥⇧→ from a focused search input.
 
 Gotcha/Why: ❌ never write `e.shiftKey && e.key === 'ArrowLeft'`. `cmdr/no-raw-key-match` is an **error** here and fires
@@ -707,6 +754,18 @@ Toast deduplication: ids include the kind (`viewer-file-changed-<sid>-grew`, `�
 coalesce into one toast. A rotated event explicitly dismisses any open grew toast: the older "reload to catch up"
 message is no longer accurate.
 
+**When a reload or toggle doesn't take (#153).** `viewer_reload`, `viewer_set_tail_mode`, and `viewer_set_encoding`
+answer a typed `ViewerError` (the 2 s timeout is `timedOut`); `viewer-session-op-failure.ts` picks the copy by kind (a
+slow disk, a deleted file, anything else) and logs at `logLevelFor`'s level, so a stalled mount files no error report.
+
+- A reload that went through runs `onReloaded`, the same `refetchAfterBackendChange` a tail append runs: without it the
+  page kept its stale rows until a scroll.
+- A reload that didn't re-raises the SAME toast id as a `warn` with `failureKey` (text swapped, button "Try again"). A
+  re-raise, never an in-place text edit: the toast stack speaks only on (re-)raise and allows no live region inside.
+- A tail or encoding toggle that didn't take puts the control back and says so in a `warn` toast (one id per op).
+- Turning tail ON can't strand the switch: the backend stores the flag and returns; its catch-up check for growth while
+  tail was off runs on a thread and arrives as an ordinary `grew` event.
+
 **Follow.** With tail mode on, a viewport parked at the end stays at the end as the file grows, the way `tail -f` reads:
 `viewer-scroll.svelte.ts` keeps a `followsEnd` flag that only the user's own scroll events set (scrolling up releases
 it, scrolling back to the end re-pins it; growth fires no scroll event, so it survives that), and `runTailFollowEffect`
@@ -719,8 +778,8 @@ only: a media open ignores it.
 
 **Opening in the log view.** `{ logView: true }` adds `log=1`, and the page passes `rows: 'logDisplay'` to `viewerOpen`:
 the backend hides the log markers and shows each marked value as itself, so every row, search hit, copy, and save the
-page handles is already the shown text. Help > View debug log opens this way too
-(`apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "The debug log's view").
+page handles is already the shown text. Help > View debug log opens this way too (`crates/cmdr-viewer/DETAILS.md` § "The
+debug log's view").
 
 Tail mode is **not persisted** across sessions: it defaults off on every viewer open (unless the opener passed `tail=1`)
 and the user re-enables it per session. The viewer window has no `store:default` capability by security design (it
@@ -734,8 +793,11 @@ extend that allowlist instead. See `src-tauri/capabilities/CLAUDE.md` § viewer 
 
 `createViewerSearch` owns two mode flags besides the query text: `useRegex` (default off) and `caseSensitive` (default
 on). Both are exposed as toggle buttons in the search bar (`Aa` and `.*`) with `aria-pressed` reflecting the state, plus
-keyboard shortcuts `⌘⌥C` and `⌘⌥R` handled by `viewer-keyboard.ts::handleSearchToggleKey`. The chord is gated on
-meta+alt (or ctrl+alt) so it can't collide with the input's native `⌘A` / `⌘C`.
+keyboard shortcuts: the fixed registry commands `viewer.toggleSearchCase` and `viewer.toggleSearchRegex` (`⌘⌥C` / `⌘⌥R`
+on macOS, `Alt+C` / `Alt+R` on Windows and Linux, where `Ctrl+Alt+<letter>` is AltGr typing), matched with
+`eventMatchesCommand` in `viewer-keyboard.ts::handleSearchToggleKey` while the bar is up, the search input focused or
+not. Both hold a modifier, so they never collide with the input's native `⌘A` / `⌘C` or type into it. The key that opens
+the bar is `viewer.search` (`⌘F` / `Ctrl+F`, fixed too), which the status bar's hint reads.
 
 Toggling either flag while a query is active cancels the in-flight search and re-runs it with the new mode. The
 backend's `SearchStatus::InvalidQuery { message }` is projected to a flat `searchStatus === 'invalidQuery'` plus a
@@ -786,21 +848,22 @@ glyphs (the a11y labels and tooltips carry the real copy). The runtime works in 
 VARIANT (`kind: 'timedOut'`) rather than a flag beside a sentence. Both surfaces read it the same way, through
 `asViewerError(e)?.kind`: `viewer-row-fetch.svelte.ts` routes `timedOut` to `deps.onTimeoutError()` and logs everything
 else by kind, and `viewer-open-failure.ts`'s `handleOpenFailure` (all three open sites) maps `timedOut` /
-`stoppedResponding` / `notFound` / `isDirectory` / `tooLargeToPreview` / `archive` to their own catalog keys and falls
-back to `viewer.error.readFailed` for anything else. `timedOut`, `stoppedResponding`, and that fallback set `canRetry`,
-which puts Retry and Cancel under the message: the fallback covers passing trouble (a busy disk, a flaky mount) as often
-as lasting trouble, so offering Retry is honest. Nothing renders the backend's own words. The wider split:
+`stoppedResponding` / `notFound` / `isDirectory` / `tooLargeToPreview` / `archive` / `coldStorage` / the two link kinds
+to their own catalog keys, `fileInUse` to the shared `errors.volume.fileInUse` (with Retry), and falls back to
+`viewer.error.readFailed` for anything else. `timedOut`, `stoppedResponding`, and that fallback set `canRetry`, which
+puts Retry and Cancel under the message: the fallback covers passing trouble (a busy disk, a flaky mount) as often as
+lasting trouble, so offering Retry is honest. Nothing renders the backend's own words. The wider split:
 `docs/guides/error-handling.md`.
 
 **Log level follows what the window shows.** An error log counts toward an auto-sent error report, so an outcome the
 window already renders with a way forward logs at warn: a line read that timed out, and an open that failed for an
 environmental reason (`timedOut`, `stoppedResponding`, `notFound`, `isDirectory`, `tooLargeToPreview`, `archive`,
-`cancelled`, and `io`, which is what the OS or the source refused). A variant that can't reach an open unless our code
-is wrong (`sessionNotFound`, `outOfRange`, `destinationIsReadOnly`), an open failure that never reached the typed path,
-and a line read that failed for any reason other than `timedOut` (nothing on screen says so) stay at error.
-`logLevelFor` is an exhaustive `switch`, so a new `ViewerError` variant doesn't compile until someone picks its side. At
-error level the handled ones filed reports of their own (ERR-GW3BE, ERR-XV6SN). Pinned by `viewer-open-failure.test.ts`
-and `viewer-scroll.svelte.test.ts` § "a read that didn't come back".
+`fileInUse`, `cancelled`, and `io`, which is what the OS or the source refused). A variant that can't reach an open
+unless our code is wrong (`sessionNotFound`, `outOfRange`, `destinationIsReadOnly`), an open failure that never reached
+the typed path, and a line read that failed for any reason other than `timedOut` (nothing on screen says so) stay at
+error. `logLevelFor` is an exhaustive `switch`, so a new `ViewerError` variant doesn't compile until someone picks its
+side. At error level the handled ones filed reports of their own (ERR-GW3BE, ERR-XV6SN). Pinned by
+`viewer-open-failure.test.ts` and `viewer-scroll.svelte.test.ts` § "a read that didn't come back".
 
 `tooLargeToPreview`'s key is `viewer.error.tooLargeToPreview`, deliberately not named after archives: the preview cap is
 reached by a `.zip` entry, a blob in a repository's virtual `.git` snapshot, and a file on a phone or server, so the
@@ -828,6 +891,12 @@ so the page shows how far it got. Backend half: `apps/desktop/src-tauri/src/file
 
 - `$state(false)` in `.svelte.ts` triggers `@typescript-eslint/no-unnecessary-condition` because the linter doesn't know
   the value is mutated via Svelte reactivity. Use an inline eslint-disable comment with a reason.
+- **Self-focus is quiet.** The text, Binary/Hex, and formatted Markdown views focus their own scroll region so the
+  scroll keys work, through `focusQuietly` (`quiet-focus.ts`). WebKit matches `:focus-visible` on a programmatic focus
+  that follows a key press, so the `0`–`3` mode switch painted a window-sized accent ring (#761). The helper marks the
+  element `data-quiet-focus` until its next blur and passes `focusVisible: false`; each view's ring rule reads
+  `:focus-visible:not([data-quiet-focus])`, so Tab focus still rings. The image stage only takes Tab or click focus. E2E
+  key presses are synthetic and never trip the heuristic, so Vitest pins this, not Playwright.
 - **`user-select: none` on `.file-content` is deliberate.** The viewer owns its own selection model (above); the
   browser's native selection would render a competing-and-broken one on top of ours that loses its anchor as soon as the
   line scrolls out. `.status-bar` opts back in with `user-select: text` so users can still copy the file name or line
@@ -879,11 +948,11 @@ so the page shows how far it got. Backend half: `apps/desktop/src-tauri/src/file
   another call to "wait for read"); the FE just sends the id with the read request, and the backend keys the cancel flag
   off that id. Uniqueness within the session is the only invariant.
 - **The right-click menu over the text is a native OS menu**, same as every other right-click in the app
-  (`build_viewer_context_menu` in `src-tauri/src/menu/menu_structure.rs`). `handleContextMenu` cancels the webview's own
-  menu and calls the `showContextMenu` dep, which the page wires to `showViewerContextMenu(hasSelection)`: the native
-  menu can't see the viewer's selection model, so the frontend reads it at open time and Rust greys Copy from that. The
-  pick comes back as `ViewerContextMenuAction` to this viewer, and `runViewerContextMenuAction` runs the same
-  `handleCopy` / `handleSelectAllShortcut` the ⌘-chords end in.
+  (`viewer_text_menu` in `crates/cmdr-menu/src/context/popups.rs`). `handleContextMenu` cancels the webview's own menu
+  and calls the `showContextMenu` dep, which the page wires to `showViewerContextMenu(hasSelection)`: the native menu
+  can't see the viewer's selection model, so the frontend reads it at open time and Rust greys Copy from that. The pick
+  comes back as `ViewerContextMenuAction` to this viewer, and `runViewerContextMenuAction` runs the same `handleCopy` /
+  `handleSelectAllShortcut` the ⌘-chords end in.
   - ❗ It's its own event, ❌ never a `ViewerEditAction`: the bar's pair hands Copy and Select all to the search box
     while it has focus, and a right-click on the text doesn't move focus (`handlePointerDown` ignores button 2), so the
     bar's dispatcher would copy the query from a menu opened over the file.

@@ -28,6 +28,7 @@ import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { asMutationError } from '../mutation-error'
+import { isVolumeRoot, lastName, parentOrRoot } from '#lib/path/grammar.js'
 
 const log = getAppLogger('fileOperations')
 
@@ -85,18 +86,9 @@ export async function goToTrashedItems(
   const location = await resolveLocationOrToast(landed.dir)
   if (!location) return
 
-  // ⚠️ `moveCursor` THROWS on a name the visible listing doesn't hold, and a
-  // trashed DOTFILE is exactly that when "show hidden files" is off. The
-  // navigation happens first, so by then the user is already looking at the right
-  // trash: the cursor is the bonus, and losing it must not surface as a fault.
-  try {
-    await revealFileInBestPane(explorer, location, landed.name)
-  } catch (error) {
-    log.debug('Landed in the trash but not on {name} (hidden, or gone since): {error}', {
-      name: landed.name,
-      error,
-    })
-  }
+  // Never throws: a trashed DOTFILE with "show hidden files" off isn't in the
+  // listing, and `revealFileInBestPane` leaves the user in the trash without it.
+  await revealFileInBestPane(explorer, location, landed.name)
 }
 
 /**
@@ -158,7 +150,8 @@ async function firstTrashedItemPath(operationId: string): Promise<{ dir: string;
   const landed = detail?.items.find((item) => item.rowRole === 'rollbackUnit' && item.destPath !== null)
   if (!landed?.destPath) return null
 
-  const lastSlash = landed.destPath.lastIndexOf('/')
-  if (lastSlash <= 0) return null
-  return { dir: landed.destPath.slice(0, lastSlash), name: landed.destPath.slice(lastSlash + 1) }
+  // An item right under a volume root (`/x`, `C:/x`) has no folder to reveal it in.
+  const dir = parentOrRoot(landed.destPath)
+  if (isVolumeRoot(dir)) return null
+  return { dir, name: lastName(landed.destPath) }
 }

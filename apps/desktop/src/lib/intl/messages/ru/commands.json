@@ -1,7 +1,7 @@
 {
-  "commands.appQuit.label": "Завершить Cmdr",
+  "commands.appQuit.label": "{platform, select, windows {Выйти из Cmdr} other {Завершить Cmdr}}",
   "@commands.appQuit.label": {
-    "sourceHash": "b3455b4"
+    "sourceHash": "af7cf85"
   },
   "commands.appHide.label": "Скрыть Cmdr",
   "@commands.appHide.label": {
@@ -19,17 +19,17 @@
   "@commands.appAbout.label": {
     "sourceHash": "efe010f"
   },
-  "commands.appAcknowledgements.label": "Благодарности…",
+  "commands.appAcknowledgements.label": "Благодарности",
   "@commands.appAcknowledgements.label": {
-    "sourceHash": "7d0e506"
+    "sourceHash": "c9015d5"
   },
   "commands.appLicenseKey.seeDetails.label": "Сведения о лицензии",
   "@commands.appLicenseKey.seeDetails.label": {
     "sourceHash": "0e660e8"
   },
-  "commands.appLicenseKey.enterKey.label": "Ввести лицензионный ключ",
+  "commands.appLicenseKey.enterKey.label": "Ввести лицензионный ключ…",
   "@commands.appLicenseKey.enterKey.label": {
-    "sourceHash": "357d05e"
+    "sourceHash": "24a8d77"
   },
   "commands.appCommandPalette.label": "Открыть палитру команд",
   "@commands.appCommandPalette.label": {
@@ -45,7 +45,7 @@
   },
   "commands.appCheckForUpdates.description": "Проверить наличие новой версии Cmdr и скачать ее, если она доступна",
   "@commands.appCheckForUpdates.description": {
-    "sourceHash": "c53dab0"
+    "sourceHash": "90523c6"
   },
   "commands.cmdrOpenOnboarding.label": "Знакомство с приложением…",
   "@commands.cmdrOpenOnboarding.label": {
@@ -53,7 +53,7 @@
   },
   "commands.cmdrOpenOnboarding.description": "Повторно открыть мастер знакомства, чтобы проверить или изменить настройки первого запуска",
   "@commands.cmdrOpenOnboarding.description": {
-    "sourceHash": "a45c542"
+    "sourceHash": "fc0a198"
   },
   "commands.appToggleCliCommand.install.label": "Установить команду «cmdr»",
   "@commands.appToggleCliCommand.install.label": {
@@ -67,9 +67,9 @@
   "@commands.appToggleCliCommand.homebrew.label": {
     "sourceHash": "cc4c0fd"
   },
-  "commands.appToggleCliCommand.description": "Введите в терминале cmdr и путь, чтобы открыть этот файл или папку в Cmdr",
+  "commands.appToggleCliCommand.description": "Открывать файл или папку в Cmdr, набрав в терминале cmdr и путь",
   "@commands.appToggleCliCommand.description": {
-    "sourceHash": "ce7efbd"
+    "sourceHash": "73b4f32"
   },
   "commands.helpOpenShortcuts.label": "Сочетания клавиш",
   "@commands.helpOpenShortcuts.label": {
@@ -77,7 +77,7 @@
   },
   "commands.helpOpenShortcuts.description": "Открыть окно только для чтения со всеми сочетаниями клавиш; оно сразу учитывает ваши изменения",
   "@commands.helpOpenShortcuts.description": {
-    "sourceHash": "a9a1e0d"
+    "sourceHash": "caa15c9"
   },
   "commands.helpAccessibility.label": "Руководство по универсальному доступу",
   "@commands.helpAccessibility.label": {
@@ -85,7 +85,7 @@
   },
   "commands.helpAccessibility.description": "Открыть на сайте getcmdr.com руководство по функциям универсального доступа в Cmdr",
   "@commands.helpAccessibility.description": {
-    "sourceHash": "2ece797"
+    "sourceHash": "7104ee3"
   },
   "commands.helpSendErrorReport.label": "Отправить отчет об ошибке…",
   "@commands.helpSendErrorReport.label": {
@@ -93,7 +93,7 @@
   },
   "commands.helpSendErrorReport.description": "Отправить команде журналы Cmdr, чтобы помочь исправить то, что пошло не так",
   "@commands.helpSendErrorReport.description": {
-    "sourceHash": "021d333"
+    "sourceHash": "7615640"
   },
   "commands.queueShow.label": "Очередь операций",
   "@commands.queueShow.label": {
@@ -101,32 +101,32 @@
   },
   "commands.queueShow.description": "Открыть окно выполняемых и ожидающих операций, чтобы приостанавливать, возобновлять или отменять их",
   "@commands.queueShow.description": {
-    "sourceHash": "37b616a"
+    "sourceHash": "4511b63"
   },
   "commands.helpWhatsNew.label": "Что нового",
   "@commands.helpWhatsNew.label": {
     "sourceHash": "37e6112"
   },
-  "commands.helpWhatsNew.description": "Посмотреть изменения в последних версиях Cmdr",
+  "commands.helpWhatsNew.description": "Показать, что изменилось в последних версиях Cmdr",
   "@commands.helpWhatsNew.description": {
-    "sourceHash": "f8ad411"
+    "sourceHash": "4e04cc8"
   },
   "commands.logOperationLog.label": "Журнал операций",
   "@commands.logOperationLog.label": {
     "sourceHash": "2c97965"
   },
-  "commands.logOperationLog.description": "Посмотреть историю файловых операций и откатить их",
+  "commands.logOperationLog.description": "Показать историю файловых операций с возможностью их отменить",
   "@commands.logOperationLog.description": {
-    "sourceHash": "ea2d082"
+    "sourceHash": "70b7bcd"
   },
   "commands.askCmdrToggle.label": "Ask Cmdr",
   "@commands.askCmdrToggle.label": {
     "sourceHash": "aafb1ce",
     "sameAsSourceJustification": "Product name (the built-in AI panel); kept verbatim in every locale, matching menu.view.askCmdr. The ru termbase rules Ask Cmdr verbatim (ask-cmdr)."
   },
-  "commands.askCmdrToggle.description": "Обсудить с ИИ ваши файлы, диски и историю",
+  "commands.askCmdrToggle.description": "Открыть чат с ИИ о ваших файлах, дисках и истории",
   "@commands.askCmdrToggle.description": {
-    "sourceHash": "c520468"
+    "sourceHash": "a25a7a4"
   },
   "commands.askCmdrNewChat.label": "Новый чат Ask Cmdr",
   "@commands.askCmdrNewChat.label": {
@@ -134,15 +134,27 @@
   },
   "commands.askCmdrNewChat.description": "Начать новый чат в панели Ask Cmdr и открыть ее, если она закрыта",
   "@commands.askCmdrNewChat.description": {
-    "sourceHash": "957741b"
+    "sourceHash": "aa3c28c"
+  },
+  "commands.askCmdrFind.label": "Найти в чате",
+  "@commands.askCmdrFind.label": {
+    "sourceHash": "df9554c"
+  },
+  "commands.askCmdrFindNext.label": "Следующее совпадение в чате",
+  "@commands.askCmdrFindNext.label": {
+    "sourceHash": "1c2da9b"
+  },
+  "commands.askCmdrFindPrevious.label": "Предыдущее совпадение в чате",
+  "@commands.askCmdrFindPrevious.label": {
+    "sourceHash": "d28d025"
   },
   "commands.feedbackSend.label": "Отправить отзыв",
   "@commands.feedbackSend.label": {
     "sourceHash": "8235980"
   },
-  "commands.feedbackSend.description": "Рассказать автору Cmdr о своих идеях, пожеланиях и впечатлениях",
+  "commands.feedbackSend.description": "Рассказать автору Cmdr, что вы думаете: идеи, пожелания, что угодно",
   "@commands.feedbackSend.description": {
-    "sourceHash": "89d08a8"
+    "sourceHash": "30c0620"
   },
   "commands.searchOpen.label": "Найти файлы",
   "@commands.searchOpen.label": {
@@ -154,7 +166,7 @@
   },
   "commands.navGoToPath.description": "Открыть в активной панели введенный, вставленный или недавний путь.",
   "@commands.navGoToPath.description": {
-    "sourceHash": "fc6a00c"
+    "sourceHash": "0b91354"
   },
   "commands.favoritesAdd.label": "Добавить в избранное",
   "@commands.favoritesAdd.label": {
@@ -162,15 +174,15 @@
   },
   "commands.favoritesAdd.description": "Добавить текущую папку активной панели в избранное, чтобы возвращаться к ней через меню избранного.",
   "@commands.favoritesAdd.description": {
-    "sourceHash": "999aa52"
+    "sourceHash": "43043e8"
   },
   "commands.favoritesOpen.label": "Показать избранное",
   "@commands.favoritesOpen.label": {
     "sourceHash": "f4dfe9b"
   },
-  "commands.favoritesOpen.description": "Открыть меню избранного в активной панели и нажать цифру для перехода к соответствующему пункту.",
+  "commands.favoritesOpen.description": "Открыть меню избранного в активной панели: клавиша с цифрой сразу открывает соответствующую папку.",
   "@commands.favoritesOpen.description": {
-    "sourceHash": "d188872"
+    "sourceHash": "5fcfcee"
   },
   "commands.favoritesOpenByNumber.label": "Открыть избранное с этим номером",
   "@commands.favoritesOpenByNumber.label": {
@@ -180,9 +192,9 @@
   "@commands.downloadsGoToLatest.label": {
     "sourceHash": "492d0b6"
   },
-  "commands.downloadsGoToLatest.description": "Открыть ~/Downloads и поставить курсор на самый новый файл.",
+  "commands.downloadsGoToLatest.description": "{platform, select, windows {Открыть папку «Загрузки» и поставить курсор на самый новый файл.} other {Открыть ~/Downloads и поставить курсор на самый новый файл.}}",
   "@commands.downloadsGoToLatest.description": {
-    "sourceHash": "42a26a2"
+    "sourceHash": "97b6bd4"
   },
   "commands.viewShowHidden.label": "Переключить показ скрытых файлов",
   "@commands.viewShowHidden.label": {
@@ -231,6 +243,10 @@
   "commands.viewZoomOut.label": "Уменьшить масштаб",
   "@commands.viewZoomOut.label": {
     "sourceHash": "bc7b631"
+  },
+  "commands.viewToggleFullScreen.label": "{platform, select, macos {Переключить полноэкранный режим} windows {Переключить полноэкранный режим} other {Переключить полноэкранный режим}}",
+  "@commands.viewToggleFullScreen.label": {
+    "sourceHash": "76055d3"
   },
   "commands.sortByName.label": "Сортировать по имени",
   "@commands.sortByName.label": {
@@ -286,39 +302,39 @@
   },
   "commands.paneClone.description": "Открыть папку этой панели и в другой панели.",
   "@commands.paneClone.description": {
-    "sourceHash": "8a13dc9"
+    "sourceHash": "fcbddd9"
   },
   "commands.paneFocusControls.label": "Переместить фокус на элементы управления панели",
   "@commands.paneFocusControls.label": {
     "sourceHash": "b71f4ad"
   },
-  "commands.paneFocusControls.description": "Перейти с клавиатуры к вкладкам, строке расположения и кнопкам сортировки активной панели. Клавиши со стрелками перемещают фокус между ними, а клавиша Escape вернет вас к файлам.",
+  "commands.paneFocusControls.description": "Перевести фокус клавиатуры на вкладки, строку расположения и кнопки сортировки активной панели. Клавиши со стрелками перемещают фокус между ними, а Escape вернет вас к файлам.",
   "@commands.paneFocusControls.description": {
-    "sourceHash": "e5828ae"
+    "sourceHash": "ffce489"
   },
   "commands.appFocusNotifications.label": "Переместить фокус на уведомления",
   "@commands.appFocusNotifications.label": {
     "sourceHash": "628f0e5"
   },
-  "commands.appFocusNotifications.description": "Перейти с клавиатуры к уведомлениям и их кнопкам, например «Отменить». Клавиши со стрелками перемещают фокус между ними, а клавиша Escape вернет вас обратно.",
+  "commands.appFocusNotifications.description": "Перевести фокус клавиатуры на уведомления и их кнопки, например «Отменить». Клавиши со стрелками перемещают фокус между ними, а Escape вернет вас обратно.",
   "@commands.appFocusNotifications.description": {
-    "sourceHash": "87886a4"
+    "sourceHash": "8157823"
   },
-  "commands.editUndoTrash.label": "Отменить перемещение в Корзину",
+  "commands.editUndoTrash.label": "{platform, select, windows {Отменить удаление} other {Отменить перемещение в Корзину}}",
   "@commands.editUndoTrash.label": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "commands.editUndoTrash.one": "Отменить перемещение «{name}» в Корзину",
+  "commands.editUndoTrash.one": "{platform, select, windows {Отменить удаление «{name}»} other {Отменить перемещение «{name}» в Корзину}}",
   "@commands.editUndoTrash.one": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "commands.editUndoTrash.many": "Отменить перемещение {countText} {count, plural, one {объекта} few {объектов} many {объектов} other {объекта}} в Корзину",
+  "commands.editUndoTrash.many": "{platform, select, windows {Отменить удаление {countText} {count, plural, one {объекта} few {объектов} many {объектов} other {объекта}}} other {Отменить перемещение {countText} {count, plural, one {объекта} few {объектов} many {объектов} other {объекта}} в Корзину}}",
   "@commands.editUndoTrash.many": {
-    "sourceHash": "69c4966"
+    "sourceHash": "39a5bbe"
   },
-  "commands.editUndoTrash.description": "Восстановить файлы, которые вы в последний раз переместили в Корзину",
+  "commands.editUndoTrash.description": "{platform, select, windows {Восстановить файлы, которые вы в последний раз переместили в Корзину} other {Восстановить файлы, которые вы в последний раз переместили в Корзину}}",
   "@commands.editUndoTrash.description": {
-    "sourceHash": "3aa756f"
+    "sourceHash": "6082058"
   },
   "commands.paneLeftVolumeChooser.label": "Открыть переключатель томов левой панели",
   "@commands.paneLeftVolumeChooser.label": {
@@ -334,7 +350,7 @@
   },
   "commands.paneCopyPathLeftToRight.description": "Открыть расположение левой панели в правой. Если активна левая панель и курсор находится на папке, справа откроется эта папка.",
   "@commands.paneCopyPathLeftToRight.description": {
-    "sourceHash": "07ac6a1"
+    "sourceHash": "d866ae5"
   },
   "commands.paneCopyPathRightToLeft.label": "Скопировать путь из правой панели в левую",
   "@commands.paneCopyPathRightToLeft.label": {
@@ -342,7 +358,7 @@
   },
   "commands.paneCopyPathRightToLeft.description": "Открыть расположение правой панели в левой. Если активна правая панель и курсор находится на папке, слева откроется эта папка.",
   "@commands.paneCopyPathRightToLeft.description": {
-    "sourceHash": "95c566f"
+    "sourceHash": "052c7cd"
   },
   "commands.paneRefresh.label": "Обновить панель",
   "@commands.paneRefresh.label": {
@@ -404,13 +420,13 @@
   "@commands.tabMcpAction.label": {
     "sourceHash": "405ed9c"
   },
-  "commands.navUp.label": "Перейти к предыдущему файлу",
+  "commands.navUp.label": "Переместить курсор на предыдущий объект",
   "@commands.navUp.label": {
-    "sourceHash": "40dca00"
+    "sourceHash": "6197d1a"
   },
-  "commands.navDown.label": "Перейти к следующему файлу",
+  "commands.navDown.label": "Переместить курсор на следующий объект",
   "@commands.navDown.label": {
-    "sourceHash": "61e81ee"
+    "sourceHash": "8b5b37b"
   },
   "commands.navOpen.label": "Открыть файл или папку",
   "@commands.navOpen.label": {
@@ -448,9 +464,9 @@
   "@commands.navGoToRoot.label": {
     "sourceHash": "3822d7b"
   },
-  "commands.navGoHome.label": "Перейти в папку пользователя",
+  "commands.navGoHome.label": "{platform, select, windows {Перейти в папку пользователя} other {Перейти в папку пользователя}}",
   "@commands.navGoHome.label": {
-    "sourceHash": "74b2a8b"
+    "sourceHash": "0ae4c72"
   },
   "commands.errorPaneToggleTechnicalDetails.label": "Показать технические подробности",
   "@commands.errorPaneToggleTechnicalDetails.label": {
@@ -484,13 +500,21 @@
   "@commands.fileRename.label": {
     "sourceHash": "3064d79"
   },
+  "commands.paneCommandLine.label": "Command line",
+  "@commands.paneCommandLine.label": {
+    "sourceHash": "c925a11"
+  },
+  "commands.paneCommandLine.description": "Opens a line under the panes for cd and Cmdr commands by name. In the Full view, → opens it too",
+  "@commands.paneCommandLine.description": {
+    "sourceHash": "bff9a4b"
+  },
   "commands.paneQuickFilter.label": "Быстрый фильтр",
   "@commands.paneQuickFilter.label": {
     "sourceHash": "e731882"
   },
-  "commands.paneQuickFilter.description": "Открыть значок фильтра с текущим шаблоном. Нажмите еще раз, чтобы переключиться между режимами «Фильтр» и «Переход»",
+  "commands.paneQuickFilter.description": "Открыть значок с уже введенным текстом. Нажмите еще раз, чтобы переключиться между режимами «Фильтр» и «Переход»",
   "@commands.paneQuickFilter.description": {
-    "sourceHash": "2778526"
+    "sourceHash": "e531430"
   },
   "commands.fileMultiRename.label": "Групповое переименование",
   "@commands.fileMultiRename.label": {
@@ -708,6 +732,30 @@
   "@commands.viewerGoForward.label": {
     "sourceHash": "a07317a"
   },
+  "commands.viewerSearch.label": "Искать в файле",
+  "@commands.viewerSearch.label": {
+    "sourceHash": "e6e698b"
+  },
+  "commands.viewerToggleSearchRegex.label": "Включить или выключить поиск по регулярному выражению",
+  "@commands.viewerToggleSearchRegex.label": {
+    "sourceHash": "1a7a8b4"
+  },
+  "commands.viewerToggleSearchCase.label": "Включить или выключить поиск с учетом регистра",
+  "@commands.viewerToggleSearchCase.label": {
+    "sourceHash": "f6481cb"
+  },
+  "commands.searchNewQuery.label": "Начать новый поиск",
+  "@commands.searchNewQuery.label": {
+    "sourceHash": "f43a6aa"
+  },
+  "commands.searchToggleRecent.label": "Показать или скрыть недавние запросы",
+  "@commands.searchToggleRecent.label": {
+    "sourceHash": "98b87c2"
+  },
+  "commands.searchModeByNumber.label": "Переключиться на режим поиска с этим номером",
+  "@commands.searchModeByNumber.label": {
+    "sourceHash": "d3d0c9c"
+  },
   "commands.multiRenameOpenPresets.label": "Открыть меню наборов настроек",
   "@commands.multiRenameOpenPresets.label": {
     "sourceHash": "ca9ede6"
@@ -780,6 +828,30 @@
   "@commands.multiRenameRename.label": {
     "sourceHash": "da881fb"
   },
+  "commands.operationLogGoToItems.label": "Перейти к объектам операции",
+  "@commands.operationLogGoToItems.label": {
+    "sourceHash": "495419e"
+  },
+  "commands.operationLogToggleItem.label": "Выбрать объект или снять выбор",
+  "@commands.operationLogToggleItem.label": {
+    "sourceHash": "1c42fe5"
+  },
+  "commands.operationLogToggleItemAndDown.label": "Выбрать объект или снять выбор и перейти вниз",
+  "@commands.operationLogToggleItemAndDown.label": {
+    "sourceHash": "8017eef"
+  },
+  "commands.operationLogSelectAll.label": "Выбрать все объекты",
+  "@commands.operationLogSelectAll.label": {
+    "sourceHash": "26c94c1"
+  },
+  "commands.operationLogDeselectAll.label": "Снять выбор со всех объектов",
+  "@commands.operationLogDeselectAll.label": {
+    "sourceHash": "d1df115"
+  },
+  "commands.operationLogRollBack.label": "Откатить выбранные объекты",
+  "@commands.operationLogRollBack.label": {
+    "sourceHash": "3f2a947"
+  },
   "commands.fileView.label": "Просмотр",
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
@@ -802,7 +874,7 @@
   },
   "commands.fileDuplicate.description": "Создать копию выделенных файлов в той же папке",
   "@commands.fileDuplicate.description": {
-    "sourceHash": "2c038a2"
+    "sourceHash": "5c02b66"
   },
   "commands.fileCompress.label": "Сжать",
   "@commands.fileCompress.label": {
@@ -814,7 +886,7 @@
   },
   "commands.editCopy.description": "Скопировать выделенные файлы в буфер обмена для вставки",
   "@commands.editCopy.description": {
-    "sourceHash": "5c769a7"
+    "sourceHash": "3ded30a"
   },
   "commands.editCut.label": "Вырезать в буфер обмена",
   "@commands.editCut.label": {
@@ -822,7 +894,7 @@
   },
   "commands.editCut.description": "Вырезать выделенные файлы (при вставке они переместятся)",
   "@commands.editCut.description": {
-    "sourceHash": "5bc3870"
+    "sourceHash": "1e03b84"
   },
   "commands.editPaste.label": "Вставить",
   "@commands.editPaste.label": {
@@ -830,7 +902,7 @@
   },
   "commands.editPaste.description": "Вставить файлы из буфера обмена в текущую папку",
   "@commands.editPaste.description": {
-    "sourceHash": "32545d7"
+    "sourceHash": "9eca6d3"
   },
   "commands.editPasteAsMove.label": "Переместить объекты сюда",
   "@commands.editPasteAsMove.label": {
@@ -838,7 +910,7 @@
   },
   "commands.editPasteAsMove.description": "Переместить файлы из буфера обмена",
   "@commands.editPasteAsMove.description": {
-    "sourceHash": "961316d"
+    "sourceHash": "41e9245"
   },
   "commands.fileNewFolder.label": "Новая папка",
   "@commands.fileNewFolder.label": {
@@ -856,25 +928,21 @@
   "@commands.fileDeletePermanently.label": {
     "sourceHash": "280b10c"
   },
-  "commands.fileGoToTrash.label": "Перейти в Корзину",
+  "commands.fileGoToTrash.label": "{platform, select, windows {Перейти в Корзину} other {Перейти в Корзину}}",
   "@commands.fileGoToTrash.label": {
-    "sourceHash": "5332858"
+    "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "Открыть Корзину просматриваемого диска",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Открыть Корзину просматриваемого диска} other {Открыть Корзину просматриваемого диска}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "73eae92"
+    "sourceHash": "e4789d0"
   },
   "commands.dialogConfirm.label": "Подтвердить диалог на экране",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFinder.mac.label": "Показать в Finder",
-  "@commands.fileShowInFinder.mac.label": {
-    "sourceHash": "c2a9c77"
-  },
-  "commands.fileShowInFinder.other.label": "Показать в файловом менеджере",
-  "@commands.fileShowInFinder.other.label": {
-    "sourceHash": "3ca4dad"
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Показать в Finder} windows {Показать в Проводнике} other {Показать в файловом менеджере}}",
+  "@commands.fileShowInFileManager.label": {
+    "sourceHash": "21f1ff1"
   },
   "commands.fileOpenTerminalHere.label": "Открыть терминал здесь",
   "@commands.fileOpenTerminalHere.label": {
@@ -882,7 +950,7 @@
   },
   "commands.fileOpenTerminalHere.description": "Открыть приложение терминала в просматриваемой папке",
   "@commands.fileOpenTerminalHere.description": {
-    "sourceHash": "ac0ddb8"
+    "sourceHash": "f03d961"
   },
   "commands.fileCopyPath.label": "Скопировать путь в буфер обмена",
   "@commands.fileCopyPath.label": {
@@ -896,21 +964,13 @@
   "@commands.fileCopyFilename.label": {
     "sourceHash": "5cdf7f8"
   },
-  "commands.fileGetInfo.mac.label": "Свойства",
-  "@commands.fileGetInfo.mac.label": {
-    "sourceHash": "91c64ca"
+  "commands.fileGetInfo.label": "{platform, select, macos {Свойства} windows {Свойства} other {Свойства файла}}",
+  "@commands.fileGetInfo.label": {
+    "sourceHash": "da65a65"
   },
-  "commands.fileGetInfo.other.label": "Свойства файла",
-  "@commands.fileGetInfo.other.label": {
-    "sourceHash": "5d9ebf2"
-  },
-  "commands.fileQuickLook.mac.label": "Быстрый просмотр",
-  "@commands.fileQuickLook.mac.label": {
-    "sourceHash": "f5616ce"
-  },
-  "commands.fileQuickLook.other.label": "Предпросмотр",
-  "@commands.fileQuickLook.other.label": {
-    "sourceHash": "324b134"
+  "commands.fileQuickLook.label": "{platform, select, macos {Быстрый просмотр} other {Предпросмотр}}",
+  "@commands.fileQuickLook.label": {
+    "sourceHash": "c3f57b4"
   },
   "commands.fileContextMenu.label": "Открыть контекстное меню",
   "@commands.fileContextMenu.label": {
@@ -964,9 +1024,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "Удалить из Связки ключей сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Удалить из Связки ключей сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию} windows {Удалить из Диспетчера учетных данных сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию} other {Удалить из хранилища ключей сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "e51ac69"
+    "sourceHash": "0f616ca"
   },
   "commands.fileCopyShareLink.label": "Скопировать публичную ссылку (семь дней)",
   "@commands.fileCopyShareLink.label": {
@@ -1356,17 +1416,17 @@
   "@commands.suggestedOpsShow.label": {
     "sourceHash": "1a1f5b9"
   },
-  "commands.suggestedOpsShow.description": "Просмотреть предложенные ИИ файловые операции и решить, какие выполнить",
+  "commands.suggestedOpsShow.description": "Показать файловые операции, предложенные ИИ, чтобы решить, какие из них выполнить",
   "@commands.suggestedOpsShow.description": {
-    "sourceHash": "7efe8c9"
+    "sourceHash": "5468fcf"
   },
   "commands.helpViewDebugLog.label": "Просмотреть журнал отладки",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"
   },
-  "commands.helpViewDebugLog.description": "Следить в реальном времени за журналом отладки Cmdr в окне просмотра",
+  "commands.helpViewDebugLog.description": "Показать журнал отладки Cmdr в окне просмотра в реальном времени",
   "@commands.helpViewDebugLog.description": {
-    "sourceHash": "a937e6e"
+    "sourceHash": "06f49ab"
   },
   "commands.handler.viewDebugLog.disabled": "Хранение журналов выключено. Задайте ограничение места для журналов больше 0 в разделе «Настройки > Дополнения» и перезапустите Cmdr, чтобы просмотреть журнал отладки.",
   "@commands.handler.viewDebugLog.disabled": {

@@ -1,7 +1,13 @@
 // Copy/move/delete operations + event handlers
 
 import { type Event, listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { commands, events, type ScanPreviewPurpose } from '#lib/ipc/bindings.js'
+import {
+  commands,
+  events,
+  type HomeFolderAction,
+  type MacOnlyFiles,
+  type ScanPreviewPurpose,
+} from '#lib/ipc/bindings.js'
 import { throwIpcError } from './ipc-types'
 import type {
   ConflictResolution,
@@ -86,14 +92,23 @@ export type {
  * `purpose` names the dialog: a transfer's walk also builds the operation's live tree, and a
  * compress's local walk samples a compressed-size estimate.
  * A non-local id no volume answers for (an unplugged phone) comes back as a typed `refusal`
- * instead: nothing was walked and no preview exists. */
+ * instead: nothing was walked and no preview exists.
+ * `macOnlyFiles` is what the transfer will leave out, so the totals match what it writes; a
+ * delete passes nothing. */
 export async function startScanPreview(
   sources: string[],
   purpose: ScanPreviewPurpose,
   progressIntervalMs?: number,
   sourceVolumeId?: string,
+  macOnlyFiles?: MacOnlyFiles,
 ): Promise<ScanPreviewStart> {
-  const res = await commands.startScanPreview(sources, sourceVolumeId ?? null, progressIntervalMs ?? null, purpose)
+  const res = await commands.startScanPreview(
+    sources,
+    sourceVolumeId ?? null,
+    progressIntervalMs ?? null,
+    purpose,
+    macOnlyFiles ?? null,
+  )
   return res.status === 'ok' ? res.data : { refusal: res.error }
 }
 
@@ -106,7 +121,7 @@ export async function cancelScanPreview(previewId: string): Promise<void> {
 
 /** Returns the cached scan-preview totals if the scan has completed; `null` otherwise.
  * Used to recover FE display state when scan events fire before listeners attach
- * (M2a's watcher-backed oracle can finish in ~5 ms, beating the FE round-trip). */
+ * (the watcher-backed oracle can finish in ~5 ms, beating the FE round-trip). */
 export async function checkScanPreviewStatus(previewId: string): Promise<ScanPreviewTotals | null> {
   return commands.checkScanPreviewStatus(previewId)
 }
@@ -145,10 +160,10 @@ export async function onScanPreviewCancelled(
 export async function moveFiles(
   sources: string[],
   destination: string,
-  config?: WriteOperationConfig,
-  initiator?: Initiator,
+  config: WriteOperationConfig | undefined,
+  initiator: Initiator,
 ): Promise<WriteOperationStartResult> {
-  const res = await commands.moveFiles(sources, destination, config ?? null, initiator ?? null)
+  const res = await commands.moveFiles(sources, destination, config ?? null, initiator)
   if (res.status === 'error') throwIpcError(res.error)
   return res.data
 }
@@ -156,11 +171,11 @@ export async function moveFiles(
 /** Recursively deletes files and directories. Same events as copyBetweenVolumes. */
 export async function deleteFiles(
   sources: string[],
-  config?: WriteOperationConfig,
-  volumeId?: string,
-  initiator?: Initiator,
+  config: WriteOperationConfig | undefined,
+  volumeId: string | undefined,
+  initiator: Initiator,
 ): Promise<WriteOperationStartResult> {
-  const res = await commands.deleteFiles(sources, volumeId ?? null, config ?? null, initiator ?? null)
+  const res = await commands.deleteFiles(sources, volumeId ?? null, config ?? null, initiator)
   if (res.status === 'error') throwIpcError(res.error)
   return res.data
 }
@@ -168,11 +183,11 @@ export async function deleteFiles(
 /** Moves files to macOS Trash. Same events as copyBetweenVolumes but with operationType: trash. */
 export async function trashFiles(
   sources: string[],
-  itemSizes?: number[],
-  config?: WriteOperationConfig,
-  initiator?: Initiator,
+  itemSizes: number[] | undefined,
+  config: WriteOperationConfig | undefined,
+  initiator: Initiator,
 ): Promise<WriteOperationStartResult> {
-  const res = await commands.trashFiles(sources, itemSizes ?? null, config ?? null, initiator ?? null)
+  const res = await commands.trashFiles(sources, itemSizes ?? null, config ?? null, initiator)
   if (res.status === 'error') throwIpcError(res.error)
   return res.data
 }
@@ -183,6 +198,23 @@ export async function trashFiles(
  *  The backend decides; see `crates/cmdr-operations/src/delete/cloud_trash.rs`. */
 export async function trashRoutingForPaths(sources: string[]): Promise<TrashRoutingAnswer> {
   return await commands.trashRoutingForPaths(sources)
+}
+
+/** The typed refusal a delete, move, or rename of `sources` would meet for the
+ *  person's own home folder, or `null` when it may go ahead. Asked BEFORE a
+ *  confirm dialog or the rename editor opens, so no confirm UI ever shows for a
+ *  refused one. A call that throws answers `null`: the start itself refuses
+ *  typed anyway. The rule is Rust's (`crates/cmdr-operations/src/home_folder.rs`). */
+export async function checkHomeFolderGuard(
+  sources: string[],
+  volumeId: string,
+  action: HomeFolderAction,
+): Promise<WriteOperationError | null> {
+  try {
+    return await commands.checkHomeFolderGuard(sources, volumeId, action)
+  } catch {
+    return null
+  }
 }
 
 export async function cancelWriteOperation(operationId: string, rollback: boolean): Promise<void> {

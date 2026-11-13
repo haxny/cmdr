@@ -25,6 +25,7 @@ import { isPathOnVolume } from '#lib/path/canonical.js'
 import { resolveLocation } from './resolve-location'
 import type { ExplorerAPI } from '../../../routes/(main)/explorer-api'
 import type { Location } from '#lib/tauri-commands/index.js'
+import { lastName, parentOrRoot } from '#lib/path/grammar.js'
 
 const log = getAppLogger('navigation')
 
@@ -72,9 +73,8 @@ export async function resolveLocationOrToast(dir: string): Promise<Location | nu
  * shows the shared toast and skips navigation.
  */
 export async function revealSearchResultInPane(explorer: PaneRevealAPI, pane: Pane, filePath: string): Promise<void> {
-  const lastSlash = filePath.lastIndexOf('/')
-  const parentDir = lastSlash > 0 ? filePath.slice(0, lastSlash) : '/'
-  const fileName = filePath.slice(lastSlash + 1)
+  const parentDir = parentOrRoot(filePath)
+  const fileName = lastName(filePath)
   const location = await resolveLocationOrToast(parentDir)
   if (!location) return
   await navigateToFileInPane(explorer, pane, location, fileName)
@@ -143,7 +143,7 @@ export async function navigateToFileInPane(
     return false
   }
   await result.settled
-  await explorer.moveCursor(pane, fileName)
+  await explorer.moveCursor(pane, fileName, 'person')
   return true
 }
 
@@ -177,18 +177,34 @@ function focusPaneShowing(explorer: PaneRevealAPI, dir: string): Pane | null {
  * "Already shows" is volume-safe and the active tab only (see `paneShowsLocalDir`).
  * The shared `navigateToFileInPane` primitive keeps its always-navigate-the-given-
  * pane contract for "Go to path" (⌘G); only the downloads flow reuses panes.
+ *
+ * Never throws; returns whether the cursor landed on `fileName`. `moveCursor` THROWS
+ * on a name the listing doesn't hold (a dotfile with hidden files off, a file renamed
+ * or deleted since its path was read, a listing not caught up yet), but by then the
+ * user is already in the right folder: the cursor is the bonus. Every caller is a
+ * person's reveal fired with `void` (a global hotkey, a toast click, a link), where a
+ * rejection escapes unhandled and auto-sends an error report (ERR-CFHX6).
  */
 export async function revealFileInBestPane(
   explorer: PaneRevealAPI,
   location: Location,
   fileName: string,
-): Promise<void> {
-  const reused = focusPaneShowing(explorer, location.path)
-  if (reused) {
-    await explorer.moveCursor(reused, fileName)
-    return
+): Promise<boolean> {
+  try {
+    const reused = focusPaneShowing(explorer, location.path)
+    if (reused) {
+      await explorer.moveCursor(reused, fileName, 'person')
+      return true
+    }
+    return await navigateToFileInPane(explorer, explorer.getFocusedPane(), location, fileName)
+  } catch (error) {
+    log.debug('Revealed {dir} but not on {name} (hidden, or gone since): {error}', {
+      dir: location.path,
+      name: fileName,
+      error,
+    })
+    return false
   }
-  await navigateToFileInPane(explorer, explorer.getFocusedPane(), location, fileName)
 }
 
 /**
@@ -217,18 +233,9 @@ export async function revealPathInBestPane(
     if (location) await navigateToDirInBestPane(explorer, location)
     return
   }
-  const lastSlash = target.path.lastIndexOf('/')
-  const parentDir = lastSlash > 0 ? target.path.slice(0, lastSlash) : '/'
-  const fileName = target.path.slice(lastSlash + 1)
+  const parentDir = parentOrRoot(target.path)
+  const fileName = lastName(target.path)
   const location = await resolveLocationOrToast(parentDir)
   if (!location) return
-  try {
-    await revealFileInBestPane(explorer, location, fileName)
-  } catch (error) {
-    log.debug('Opened {dir} but not on {name} (hidden, or gone since): {error}', {
-      dir: parentDir,
-      name: fileName,
-      error,
-    })
-  }
+  await revealFileInBestPane(explorer, location, fileName)
 }

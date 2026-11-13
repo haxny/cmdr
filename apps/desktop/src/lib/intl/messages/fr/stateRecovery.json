@@ -27,13 +27,13 @@
   "@stateRecovery.license.openSettings": {
     "sourceHash": "3f94010"
   },
-  "stateRecovery.appStatus.title": "Cmdr n’a pas pu lire quels dossiers étaient ouverts dans vos panneaux, ils s’ouvrent donc sur votre dossier personnel",
+  "stateRecovery.appStatus.title": "{platform, select, windows {Cmdr n’a pas pu lire quels dossiers étaient ouverts dans vos panneaux, ils s’ouvrent donc sur votre dossier utilisateur} other {Cmdr n’a pas pu lire quels dossiers étaient ouverts dans vos panneaux, ils s’ouvrent donc sur votre dossier personnel}}",
   "@stateRecovery.appStatus.title": {
-    "sourceHash": "521f5eb"
+    "sourceHash": "1f92563"
   },
   "stateRecovery.operationLog.title": "Cmdr n’a pas pu lire votre historique des opérations, qui repart donc à zéro",
   "@stateRecovery.operationLog.title": {
-    "sourceHash": "0bfa904"
+    "sourceHash": "e4e9fb0"
   },
   "stateRecovery.chatHistory.title": "Cmdr n’a pas pu lire vos conversations d’Ask Cmdr, la liste des conversations est donc vide",
   "@stateRecovery.chatHistory.title": {
@@ -46,6 +46,10 @@
   "stateRecovery.goToPathHistory.title": "Cmdr n’a pas pu lire vos entrées récentes dans « Aller au dossier », la liste repart donc à zéro",
   "@stateRecovery.goToPathHistory.title": {
     "sourceHash": "c1c95a1"
+  },
+  "stateRecovery.commandLineHistory.title": "Cmdr couldn’t read your command line history, so the list starts fresh",
+  "@stateRecovery.commandLineHistory.title": {
+    "sourceHash": "46eed5a"
   },
   "stateRecovery.searchHistory.title": "Cmdr n’a pas pu lire vos recherches récentes, la liste repart donc à zéro",
   "@stateRecovery.searchHistory.title": {
@@ -115,17 +119,17 @@
   "@stateRecovery.credentials.title": {
     "sourceHash": "e4821b8"
   },
-  "stateRecovery.credentials.body": "Cela arrive après un passage à un nouvel ordinateur. Cmdr vous redemandera chaque mot de passe la prochaine fois qu’il en aura besoin.",
+  "stateRecovery.credentials.body": "{platform, select, windows {Cela arrive après un passage à un nouveau PC. Cmdr vous redemandera chaque mot de passe la prochaine fois qu’il en aura besoin.} other {Cela arrive après un passage à un nouvel ordinateur. Cmdr vous redemandera chaque mot de passe la prochaine fois qu’il en aura besoin.}}",
   "@stateRecovery.credentials.body": {
-    "sourceHash": "afac266"
+    "sourceHash": "c89f267"
   },
   "stateRecovery.keptCopy": "Cmdr a conservé l’ancien fichier sous {path}.",
   "@stateRecovery.keptCopy": {
     "sourceHash": "634e87d"
   },
-  "stateRecovery.showInFinder": "Afficher dans le Finder",
+  "stateRecovery.showInFinder": "{platform, select, macos {Afficher dans le Finder} windows {Afficher dans l’Explorateur de fichiers} other {Afficher dans le gestionnaire de fichiers}}",
   "@stateRecovery.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "stateRecovery.dismiss": "Ignorer",
   "@stateRecovery.dismiss": {

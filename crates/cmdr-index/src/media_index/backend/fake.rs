@@ -1,5 +1,5 @@
-//! A deterministic, zero-FFI [`VisionBackend`] for tests and for the pipeline on
-//! platforms without Vision.
+//! A deterministic, zero-FFI [`VisionBackend`] for tests and the never-shipped Linux
+//! E2E build (`playwright-e2e`).
 //!
 //! It never touches the ANE, the filesystem, or `objc2`: every output (OCR text,
 //! tags, feature-print embedding) is either scripted per path or derived
@@ -48,10 +48,9 @@ impl FakeVisionBackend {
     }
 }
 
-/// The scripting surface: what a test tells the fake to return. `cfg(test)`, not
-/// the module's wider gate, because off macOS this fake is PRODUCTION's backend and
-/// nothing there scripts it — under `#[deny(unused)]` an ungated builder is a hard
-/// error on the Linux build.
+/// The scripting surface: what a test tells the fake to return. `cfg(test)`, not the
+/// module's wider gate: the Linux E2E build runs the fake unscripted, and under
+/// `#[deny(unused)]` an ungated builder is a hard error there.
 #[cfg(test)]
 impl FakeVisionBackend {
     /// Script the exact OCR text for a path.

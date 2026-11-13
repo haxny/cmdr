@@ -120,29 +120,11 @@ fn disk_lock() -> &'static Mutex<()> {
 
 /// The favorites seeded on first launch (file absent). Computed from `dirs::home_dir()`.
 ///
-/// Platform-native (per `design-principles.md`): macOS seeds `/Applications`, `~/Desktop`,
-/// `~/Documents`, `~/Downloads` (the previous hardcoded four); Linux seeds Home, `~/Desktop`,
-/// `~/Documents`, `~/Downloads` (matching the previous `volumes_linux` favorites).
+/// Which folders, and what each is called, is the OS's answer (`platform::default_seed`).
 fn default_favorites() -> Vec<Favorite> {
     let home = dirs::home_dir().unwrap_or_default();
 
-    #[cfg(target_os = "macos")]
-    let entries: Vec<(PathBuf, &str)> = vec![
-        (PathBuf::from("/Applications"), "Applications"),
-        (home.join("Desktop"), "Desktop"),
-        (home.join("Documents"), "Documents"),
-        (home.join("Downloads"), "Downloads"),
-    ];
-
-    #[cfg(not(target_os = "macos"))]
-    let entries: Vec<(PathBuf, &str)> = vec![
-        (home.clone(), "Home"),
-        (home.join("Desktop"), "Desktop"),
-        (home.join("Documents"), "Documents"),
-        (home.join("Downloads"), "Downloads"),
-    ];
-
-    entries
+    super::platform::default_seed(&home)
         .into_iter()
         .map(|(path, name)| Favorite {
             id: new_id(),
@@ -189,7 +171,7 @@ fn normalize_for_dedup(path: &str) -> String {
 /// Whether `favorite` and an add of `path` on `volume` name the same folder.
 ///
 /// By `(volume id, path under its root)` when both know their volume, so one share mounted at
-/// `/Volumes/naspi` and later at `/Volumes/naspi-1` is one favorite. Otherwise by normalized path,
+/// `/Volumes/testshare` and later at `/Volumes/testshare-1` is one favorite. Otherwise by normalized path,
 /// which is how a legacy entry (no volume yet) meets its own re-add.
 fn is_same_folder(favorite: &Favorite, path: &str, volume: Option<&FavoriteVolume>) -> bool {
     if let (Some(known), Some(added)) = (favorite.volume.as_ref(), volume)

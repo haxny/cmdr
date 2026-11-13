@@ -27,12 +27,8 @@ use std::sync::Arc;
 use super::Volume;
 use super::manager::get_volume_manager;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_local::LocalPosixVolume;
 
-#[cfg(target_os = "macos")]
-use crate::volumes as platform;
-#[cfg(target_os = "linux")]
-use crate::volumes_linux as platform;
+use crate::volumes::{get_mount_point, registrable_mount_roots, volume_id_for_mount};
 
 /// A live mount, as the ID funnel sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,7 +66,7 @@ fn name_for_root(root: &Path) -> String {
 ///
 /// [`VolumeManager::register_if_absent`]: super::manager::VolumeManager::register_if_absent
 pub(crate) fn register_mount_root(root: &str) {
-    let volume_id = platform::volume_id_for_mount(root);
+    let volume_id = volume_id_for_mount(root);
     register_mount_root_as(&volume_id, root);
 }
 
@@ -84,12 +80,8 @@ pub(crate) fn register_mount_root(root: &str) {
 /// ❌ Never call this with an ID from anywhere but `volume_id_for_mount(root)`.
 fn register_mount_root_as(volume_id: &str, root: &str) {
     let mount = crate::file_system::index_provider::mount_class_at(Path::new(root));
-    let volume = Arc::new(LocalPosixVolume::on_mount(
-        name_for_root(Path::new(root)),
-        root,
-        mount,
-        crate::volume_host::host(),
-    ));
+    // An SMB share behind the encryption gate while "Always require SMB encryption" is on.
+    let volume = crate::network::smb_mount_gate::mount_volume(&name_for_root(Path::new(root)), Path::new(root), mount);
     if get_volume_manager().register_if_absent(volume_id, volume) {
         log::debug!(
             target: "volume",
@@ -105,7 +97,7 @@ fn register_mount_root_as(volume_id: &str, root: &str) {
 /// Browsable or not, on purpose (see the module header). A table that wouldn't answer
 /// registers nothing and says so: ❌ never treat it as an empty machine.
 pub(crate) fn register_every_mount() {
-    let Some(roots) = platform::registrable_mount_roots() else {
+    let Some(roots) = registrable_mount_roots() else {
         log::warn!(
             target: "volume",
             "The mount table wouldn't answer, so no mounts were registered this pass; \
@@ -147,8 +139,8 @@ pub(crate) fn adopt_mount_serving(volume_id: &str, path: &Path) -> Option<Arc<dy
 
 /// The live mount that owns `path`, named by the ID funnel.
 fn live_mount_under(path: &Path) -> Option<MountIdentity> {
-    let (root, _fs_type, _source) = platform::get_mount_point(&path.to_string_lossy())?;
-    let volume_id = platform::volume_id_for_mount(&root);
+    let (root, _fs_type, _source) = get_mount_point(&path.to_string_lossy())?;
+    let volume_id = volume_id_for_mount(&root);
     Some(MountIdentity {
         root: PathBuf::from(root),
         volume_id,
@@ -250,7 +242,10 @@ mod tests {
 
     #[test]
     fn a_root_with_no_last_component_still_gets_a_name() {
-        assert_eq!(name_for_root(Path::new("/Users/sven/pCloud Drive")), "pCloud Drive");
+        assert_eq!(
+            name_for_root(Path::new("/Users/test_user_6/pCloud Drive")),
+            "pCloud Drive"
+        );
         assert_eq!(name_for_root(Path::new("/")), "Unknown");
     }
 }

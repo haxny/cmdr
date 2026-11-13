@@ -33,6 +33,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+use cmdr_fs::os_error::OsErrorClass;
+
 use crate::media_index::MAX_IMAGE_BYTES;
 
 /// Why a byte fetch didn't yield bytes. Typed (never string-matched — `no-string-
@@ -123,7 +125,7 @@ fn read_bounded(path: &str) -> Result<Vec<u8>, FetchError> {
     }
 }
 
-/// Classify an OS-mount I/O failure by its typed errno (never a message match):
+/// Classify an OS-mount I/O failure by its errno's `OsErrorClass` (never a message match):
 /// `NotFound` for a vanished source, [`FetchError::Disconnected`] ONLY for
 /// transport-loss errnos (the mount is gone), and everything else — permission
 /// denied, `EIO` on a corrupt region, `EISDIR` — as a per-file
@@ -136,17 +138,17 @@ fn classify_io_error(e: &std::io::Error, path: &str, op: &str) -> FetchError {
         return FetchError::NotFound;
     }
     let transport_loss = matches!(
-        e.raw_os_error(),
+        OsErrorClass::of_io(e),
         Some(
-            libc::ETIMEDOUT
-                | libc::ENOTCONN
-                | libc::ENETDOWN
-                | libc::ENETUNREACH
-                | libc::EHOSTDOWN
-                | libc::EHOSTUNREACH
-                | libc::ENODEV
-                | libc::ENXIO
-                | libc::ESTALE
+            OsErrorClass::TimedOut
+                | OsErrorClass::NotConnected
+                | OsErrorClass::NetworkDown
+                | OsErrorClass::NetworkUnreachable
+                | OsErrorClass::HostDown
+                | OsErrorClass::HostUnreachable
+                | OsErrorClass::NoDevice
+                | OsErrorClass::DeviceNotConfigured
+                | OsErrorClass::Stale
         )
     );
     if transport_loss {
@@ -267,7 +269,7 @@ pub fn os_join(mount_root: &str, index_relative: &str) -> String {
 /// The inverse of [`os_join`]: map an OS-mount folder path back into a volume's
 /// index-path space by stripping the mount root, so the privacy retro-delete can match
 /// it against the stored (index-relative) rows. `Some("/Photos")` for
-/// `/Volumes/naspi/Photos` under mount `/Volumes/naspi`; `Some("")` for the mount root
+/// `/Volumes/testshare/Photos` under mount `/Volumes/testshare`; `Some("")` for the mount root
 /// itself (the whole volume); the OS folder passes through unchanged on a `root`/local
 /// volume (mount root `/`). `None` when the folder isn't under this volume's mount at
 /// all (a different volume) — the caller skips it.
@@ -369,8 +371,14 @@ mod tests {
 
     #[test]
     fn os_join_prepends_the_mount_root() {
-        assert_eq!(os_join("/Volumes/naspi", "/DCIM/x.jpg"), "/Volumes/naspi/DCIM/x.jpg");
-        assert_eq!(os_join("/Volumes/naspi/", "/DCIM/x.jpg"), "/Volumes/naspi/DCIM/x.jpg");
+        assert_eq!(
+            os_join("/Volumes/testshare", "/DCIM/x.jpg"),
+            "/Volumes/testshare/DCIM/x.jpg"
+        );
+        assert_eq!(
+            os_join("/Volumes/testshare/", "/DCIM/x.jpg"),
+            "/Volumes/testshare/DCIM/x.jpg"
+        );
         // Root / local volume: index-relative is already absolute.
         assert_eq!(os_join("/", "/a/b.jpg"), "/a/b.jpg");
         assert_eq!(os_join("", "/a/b.jpg"), "/a/b.jpg");
@@ -380,12 +388,12 @@ mod tests {
     fn os_folder_to_index_prefix_is_the_inverse_of_os_join() {
         // Network volume: strip the mount root to reach the stored index-path space.
         assert_eq!(
-            os_folder_to_index_prefix("/Volumes/naspi/Photos", "/Volumes/naspi"),
+            os_folder_to_index_prefix("/Volumes/testshare/Photos", "/Volumes/testshare"),
             Some("/Photos".to_string())
         );
         // The mount root itself ⇒ the whole volume (empty prefix matches every path).
         assert_eq!(
-            os_folder_to_index_prefix("/Volumes/naspi", "/Volumes/naspi"),
+            os_folder_to_index_prefix("/Volumes/testshare", "/Volumes/testshare"),
             Some(String::new())
         );
         // Local / root volume: index path == OS path, so the folder passes through.
@@ -394,9 +402,15 @@ mod tests {
             Some("/Users/me/Documents/IDs".to_string())
         );
         // A folder on a DIFFERENT volume isn't under this mount ⇒ None (skip it).
-        assert_eq!(os_folder_to_index_prefix("/Volumes/other/x", "/Volumes/naspi"), None);
+        assert_eq!(
+            os_folder_to_index_prefix("/Volumes/other/x", "/Volumes/testshare"),
+            None
+        );
         // A name-prefix sibling is NOT within the mount.
-        assert_eq!(os_folder_to_index_prefix("/Volumes/naspi2/x", "/Volumes/naspi"), None);
+        assert_eq!(
+            os_folder_to_index_prefix("/Volumes/testshare2/x", "/Volumes/testshare"),
+            None
+        );
     }
 
     /// The exclusion veto already matches a folder against the mount root with the
@@ -408,7 +422,7 @@ mod tests {
     #[test]
     fn os_folder_to_index_prefix_folds_the_mount_root_like_the_veto() {
         assert_eq!(
-            os_folder_to_index_prefix("/Volumes/NASPI/Photos", "/Volumes/naspi"),
+            os_folder_to_index_prefix("/Volumes/TESTSHARE/Photos", "/Volumes/testshare"),
             Some("/Photos".to_string()),
             "a mount root differing only in case"
         );
@@ -419,11 +433,14 @@ mod tests {
             "a mount root differing only in Unicode form"
         );
         assert_eq!(
-            os_folder_to_index_prefix("/volumes/Naspi", "/Volumes/naspi/"),
+            os_folder_to_index_prefix("/volumes/Testshare", "/Volumes/testshare/"),
             Some(String::new()),
             "the mount root itself, folded"
         );
-        assert_eq!(os_folder_to_index_prefix("/Volumes/NASPI2/x", "/Volumes/naspi"), None);
+        assert_eq!(
+            os_folder_to_index_prefix("/Volumes/TESTSHARE2/x", "/Volumes/testshare"),
+            None
+        );
     }
 
     #[test]
@@ -453,14 +470,9 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn fs_fetch_times_out_on_a_hung_read_and_reports_a_disconnect() {
-        use std::os::unix::ffi::OsStrExt;
         let dir = tempfile::tempdir().expect("temp");
         let fifo = dir.path().join("hung.jpg");
-        let c_path = std::ffi::CString::new(fifo.as_os_str().as_bytes()).expect("path has no interior NUL");
-        // SAFETY: `c_path` is a NUL-terminated C string that outlives the call, and
-        // `mkfifo` only reads it. A non-zero return is a plain errno, checked below.
-        let made = unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) };
-        assert_eq!(made, 0, "mkfifo failed: {}", std::io::Error::last_os_error());
+        cmdr_fs::testing::make_fifo(&fifo).expect("mkfifo");
 
         let budget = Duration::from_millis(50);
         let started = std::time::Instant::now();
@@ -700,8 +712,41 @@ mod tests {
         assert!(matches!(err, FetchError::Disconnected(_)), "got {err:?}");
     }
 
+    /// The characterization table, every errno: the nine that say the mount is gone
+    /// pause, a missing file is its own answer, and every other one skips the file.
+    #[cfg(unix)]
+    #[test]
+    fn every_errno_keeps_its_fetch_answer() {
+        let transport_loss = [
+            libc::ETIMEDOUT,
+            libc::ENOTCONN,
+            libc::ENETDOWN,
+            libc::ENETUNREACH,
+            libc::EHOSTDOWN,
+            libc::EHOSTUNREACH,
+            libc::ENODEV,
+            libc::ENXIO,
+            libc::ESTALE,
+        ];
+        for errno in 0..=4096 {
+            let classified = classify_io_error(&std::io::Error::from_raw_os_error(errno), "/m/x.jpg", "read");
+            match classified {
+                FetchError::NotFound => assert_eq!(errno, libc::ENOENT, "errno {errno}"),
+                FetchError::Disconnected(_) => assert!(transport_loss.contains(&errno), "errno {errno}"),
+                FetchError::Unreadable(_) => {
+                    assert!(
+                        errno != libc::ENOENT && !transport_loss.contains(&errno),
+                        "errno {errno}"
+                    );
+                }
+                other => panic!("errno {errno}: {other:?}"),
+            }
+        }
+    }
+
     /// The errno line between "this FILE is bad" and "the MOUNT is gone": network-
     /// transport errnos pause (disconnect), anything else skips (unreadable).
+    #[cfg(unix)]
     #[test]
     fn io_errors_classify_by_errno_kind() {
         use std::io::{Error, ErrorKind};

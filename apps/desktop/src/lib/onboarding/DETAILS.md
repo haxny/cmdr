@@ -127,11 +127,16 @@ Existing users (anyone with `isOnboarded === true` and `onboarding.upgradeNudgeS
 the first launch after they update past the wizard revamp:
 
 - macOS: "We've added new onboarding options. Open Cmdr > Onboarding… to review them."
-- Linux: "We've added new onboarding options. Open the command palette and run Onboarding… to review them."
+- Windows and Linux (no Onboarding menu entry): "We've added new onboarding options. Open the command palette and run
+  Onboarding… to review them."
+
+One key, `main.upgradeNudge`, whose value carries a branch per OS.
 
 The toast fires from `resolveOnboardingMount()`'s two wizard-skipping branches (so it only runs when the wizard is NOT
 mounting; no need for an extra `onboardingShowing` check). It writes `onboarding.upgradeNudgeShown = true` synchronously
-after firing, so it never appears again on the same machine.
+after firing, so it never appears again on the same machine. Finishing the wizard writes it too
+(`completeOnboardingWizard()`): someone who just walked through it has seen every option, and a fresh install once got
+"We've added new onboarding options" on its second launch.
 
 The toast is suppressed under `isE2eRun()` so it doesn't leak into Playwright's first-spec-of-the-run state (each E2E
 shard gets its own fresh data dir, so the nudge would otherwise fire once per shard launch and trip the fixture safety
@@ -193,8 +198,8 @@ registration storm (`mmap` + `NSData` + `read_dir` of the parent) plus per-call 
 get Cmdr into the FDA list. Polling that twice a second would spam syscalls and the log, so the quiet command is a
 single side-effect-free `read()` per candidate file with no steady-state logging. Both share the same `CMDR_MOCK_FDA`
 override and the same `fda_probe_files()` candidate list (factored into `probe_fda_quiet()` / `mock_fda_override()` in
-`permissions.rs`). Keep `checkFullDiskAccess` for the one-shot registration moments (the re-probe before
-`openPrivacySettings`, the step-2 banner probe).
+`src-tauri/src/permissions/platform/macos.rs`). Keep `checkFullDiskAccess` for the one-shot registration moments (the
+re-probe before `openPrivacySettings`, the step-2 banner probe).
 
 The restart stays required even on live detection: the FDA gate is set once at boot, so the new permission only takes
 effect on relaunch (same reason as the Allow path; see § "Allow path requires a restart"). Detection only swaps the copy
@@ -207,11 +212,11 @@ on), and on Linux the whole component renders `null`, so nothing polls there.
 ### Allow path requires a restart
 
 Per the "FDA gate clear-on-Allow" decision (see also § "Key decisions" below): after the user clicks Allow, the wizard
-does NOT advance to step 2 in-session. The footer's primary button flips to "Restart Cmdr" (calls `relaunch()` from
-`@tauri-apps/plugin-process`). Reason: the FDA gate (`fda_gate::FDA_PENDING`) is set once at boot from
-`(fda_choice, os_fda_granted)`; clearing it at runtime would race the TCC popups the gate was built to suppress (we hit
-5–10 stacked popups once already). The user's choice persists, and the resume rule lands them on step 2 immediately
-after relaunch.
+does NOT advance to step 2 in-session. The footer's primary button flips to "Restart Cmdr" (calls `relaunchApp()`, the
+backend's Dock-safe relaunch in `apps/desktop/src-tauri/src/quit/relaunch.rs`). Reason: the FDA gate
+(`fda_gate::FDA_PENDING`) is set once at boot from `(fda_choice, os_fda_granted)`; clearing it at runtime would race the
+TCC popups the gate was built to suppress (we hit 5–10 stacked popups once already). The user's choice persists, and the
+resume rule lands them on step 2 immediately after relaunch.
 
 The Allow / Deny buttons stay live in restart mode so the user can change their mind to Deny without restarting (Deny
 advances normally).
@@ -558,7 +563,8 @@ is now the literal character, and the folder-size placeholder is passed in as `{
 Because `<SettingSwitch>` writes via `setSetting()` on every flip, the toggles take effect the moment the user clicks
 them; the wizard doesn't need its own persist queue. The footer's single primary button (`Start using Cmdr`, registered
 via `setFooterOverride()`) just bumps `finishRequestTick`; the wizard shell's `onComplete` callback then runs
-`notifyOnboardingComplete()` (which flips `isOnboarded: true`) and closes the sheet.
+`completeOnboardingWizard()` in `startup-gates.ts` (which spends the upgrade nudge and flips `isOnboarded: true` via
+`notifyOnboardingComplete()`) and closes the sheet.
 
 `updates.autoCheck` live-apply runs through `applyAutoCheckEnabled(enabled)` in `updates/updater.svelte.ts`: the
 poll-loop interval handle lives at module scope so the listener can start/stop it in place and fire one immediate
@@ -713,9 +719,10 @@ Two env vars (mirror `CMDR_MOCK_LICENSE`):
 
 - `CMDR_FORCE_ONBOARDING=1` (read by `is_force_onboarding()` Tauri command in the backend): opens the wizard regardless
   of persisted state. Useful for design iteration without touching settings.
-- `CMDR_MOCK_FDA=granted|denied|notgranted` (read in `permissions.rs::check_full_disk_access`): overrides the TCC probe
-  so all banner branches can be tested without ever opening real System Settings. `granted` → `true`; `denied` /
-  `notgranted` → `false`. The wizard distinguishes them via the persisted setting + a fresh probe on step-2 entry.
+- `CMDR_MOCK_FDA=granted|denied|notgranted` (read in `check_full_disk_access`,
+  `src-tauri/src/permissions/platform/macos.rs`): overrides the TCC probe so all banner branches can be tested without
+  ever opening real System Settings. `granted` → `true`; `denied` / `notgranted` → `false`. The wizard distinguishes
+  them via the persisted setting + a fresh probe on step-2 entry.
 
 Run with both: `CMDR_FORCE_ONBOARDING=1 CMDR_MOCK_FDA=notgranted pnpm dev`.
 
@@ -810,15 +817,15 @@ wizard's footer remains consistent for the other steps (Back + Next / Finish / R
 ## Key gotchas
 
 - **Deep-link host changed in Ventura.** macOS 13+ uses `com.apple.settings.PrivacySecurity.extension`; older macOS uses
-  `com.apple.preference.security`. `openPrivacySettings()` picks via `get_macos_major_version`. The same version informs
+  `com.apple.preference.security`. `openPrivacySettings()` picks via `get_os_major_version`. The same version informs
   the modal copy: macOS 12 and older append new FDA entries at the end of the list (instead of alphabetical).
 - **Getting Cmdr into the FDA list is a separate concern from detecting FDA, and it's macOS-version-dependent.** The
   mechanism (detect via a file `read()`; register via a directory `open()` on macOS 13+, file reads on macOS 12) lives
-  in one place: the module doc of `src-tauri/src/permissions.rs`. Don't restate it here. Onboarding-relevant parts only:
-  registration rides the heavy `check_full_disk_access` (fired at boot, on step-1 mount, and right before opening System
-  Settings), and the "+" button fallback (step 1's `step-tip`) stays as the backstop for the edge cases that still
-  wouldn't list Cmdr (a machine where none of the probe dirs exist, or a future OS change). References:
-  [Apple Developer Forums #809549](https://developer.apple.com/forums/thread/809549),
+  in one place: the module doc of `src-tauri/src/permissions/platform/macos.rs`. Don't restate it here.
+  Onboarding-relevant parts only: registration rides the heavy `check_full_disk_access` (fired at boot, on step-1 mount,
+  and right before opening System Settings), and the "+" button fallback (step 1's `step-tip`) stays as the backstop for
+  the edge cases that still wouldn't list Cmdr (a machine where none of the probe dirs exist, or a future OS change).
+  References: [Apple Developer Forums #809549](https://developer.apple.com/forums/thread/809549),
   [Apple Developer Forums #757768](https://developer.apple.com/forums/thread/757768).
 - **The wizard renders the app behind it.** First launch lands on `~`, so what peeks through the backdrop is friendly.
   No "white screen until wizard done" code path.
@@ -833,10 +840,10 @@ wizard's footer remains consistent for the other steps (Back + Next / Finish / R
 - `#lib/settings`: `getSetting`, `setSetting`, `forceSave` (the `onboarding.*` keys: the FDA choice, the completed flag,
   and Step 3's terms acceptance)
 - `#lib/legal/terms`: `TERMS_VERSION`, `TERMS_URL` (Step 3's terms checkbox)
-- `#lib/shortcuts/key-capture`: `isMacOS`
+- `#lib/platform`: `isMacOS`
 - `#lib/system-strings.svelte`: localized system pane names
 - `#lib/ui`: `Button`, `LinkButton`
 - `#lib/beta-links`: `GITHUB_REPO_URL`, `ALTERNATIVE_TO_URL`, `ABOUT_DAVID_URL` (Step 3's two checklist links and
   David's own page). `GITHUB_ISSUES_URL` and `BOOK_A_CALL_URL` live in the same module but belong to
   `FeedbackDialog.svelte` and `AboutWindow.svelte` now, ❌ not here.
-- `@tauri-apps/plugin-process`: `relaunch` (Allow-path footer button)
+- `#lib/tauri-commands`: `relaunchApp` (Allow-path footer button)

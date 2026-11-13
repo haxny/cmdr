@@ -19,7 +19,8 @@ resolves user-facing text from JSON catalogs under `messages/<locale>/`, reading
 - **`getMessage(key)`** returns the RAW catalog string with NO ICU parsing, for callers that do their own composition
   and must not hit ICU's brace/apostrophe grammar, specifically the error pipeline (`#lib/error-messages` `compose.ts` +
   `expandSystemStrings` + snarkdown). Its `{system_settings}` tokens and `esc()` HTML entities would collide with ICU
-  placeholders. Same fallback chain as `t()`, just no `format()`.
+  placeholders. Same fallback chain as `t()`, just no `format()`; a platform block comes back as this OS's branch (§
+  Platform variants).
 - **`tStringIn(locale, key, params?)`** is `tString` in a given locale, down that locale's own chain. A non-reactive
   snapshot for the rare reader that needs text the user isn't reading: Settings search indexes English as a fallback
   (`../settings/DETAILS.md` § Search). Only for a language the window holds (§ Loading catalogs on demand). ❌ Never for
@@ -33,7 +34,9 @@ resolves user-facing text from JSON catalogs under `messages/<locale>/`, reading
 This is the **error-pipeline boundary**: error literals migrate INTO the catalog as `errors.*` keys (plain strings,
 possibly markdown), but they keep rendering through the existing snarkdown + `{@html}` + param-escaper pipeline via
 `getMessage()`, NOT `t()`/`<Trans>`. `<Trans>` is only for the handful of UI sentences with inline INTERACTIVE
-components (a `<LinkButton>` mid-sentence). Don't conflate the two.
+components (a `<LinkButton>` mid-sentence). Don't conflate the two. A caller that has to style the plain text between
+the tags passes a `text` snippet, which renders each run of it (the Ask Cmdr tool line, whose words shorten with an
+ellipsis beside a path); without one, those runs are bare text nodes.
 
 **Why a tag and its snippet must be renamed together.** The renderer is `{#if childSnippet}…{/if}` with no else, so a
 tag the call site doesn't supply a snippet for renders NOTHING: its inner text vanishes from the UI, at runtime, with no
@@ -65,8 +68,8 @@ That's what keeps `screenshots/` (a sibling holding translator tooling; `capture
 was 4.5% of the whole frontend riding in every silent update before it was kept out, verified 2026-09-02) from becoming
 a language or reaching the bundle: a chunk exists only for a tag the manifest names. `vite-locale-catalogs.test.ts` and
 `messages.svelte.test.ts` pin it. The `en-XA/` pseudolocale (gitignored) ships exactly when it's on disk at build time.
-The plugin was chosen over a lazy `import.meta.glob` because a glob makes one chunk per FILE (39 areas × 14 locales), so
-a switch would be dozens of requests and the per-tag merge would move into the runtime.
+The plugin was chosen over a lazy `import.meta.glob` because a glob makes one chunk per FILE (every area × every
+locale), so a switch would be dozens of requests and the per-tag merge would move into the runtime.
 
 `resolveRaw(locale, key)` walks a fallback CHAIN, first hit wins: the locale's own catalog, then each ancestor tag it
 may inherit from, then `en` (the base, always present), then the key string itself, so a missing key renders as its own
@@ -131,6 +134,13 @@ less WebContent footprint once settled, against loading all 15; one more catalog
   runtime loads and before every test, since Vitest keeps localStorage across files. A test using `vi.resetModules()`
   gets a fresh runtime holding only English, like a new window, and must await (or `vi.waitFor`) a switch.
   `lazy-catalogs.svelte.test.ts` covers this section, with `_setCatalogLoaderForTests` to control when a catalog lands.
+- **The logger and the settings writer come in through `installMessageRuntimeHooks`**, called by the root
+  `routes/+layout.ts` (the real ones) and `test-setup.ts` (no-op doubles). Warnings raised before that call wait in a
+  queue. **Why**: `test-setup.ts` loads this runtime, and Vitest's `related` mode runs the WHOLE suite when a changed
+  file is reachable from a setup file. Importing the logger or `#lib/settings` here, even lazily, pulled 173 modules
+  (`ipc/bindings.ts`, all of `tauri-commands/`) into that closure, so three `svelte-tests-related` runs in four were the
+  full suite. `apps/desktop/src/test-setup-closure.test.ts` keeps the closure out of those hubs
+  (`docs/notes/performance/local-check-lanes-2026-11-05.md`).
 
 ### Adding a regional overlay: the plumbing checklist
 
@@ -204,8 +214,144 @@ of a ternary or `||`/`??`, or a `const` (`$derived`, concise `$derived.by`, or p
 a call, a block-bodied `$derived.by`, `let`/`$state`, props, or object args (`use:tooltip={{ text }}`). The rule file's
 header is canonical.
 
-Ask Cmdr tool labels are literal-keyed in `ask-cmdr-labels.ts`, so proposal status remains localized without dynamic
-message-key construction. New English keys require translated catalog entries and a regenerated `keys.gen.ts`.
+Ask Cmdr tool labels are literal-keyed in `ask-cmdr-tool-label-keys.ts`, so proposal status remains localized without
+dynamic message-key construction. A new tool label is a new English key plus a regenerated `keys.gen.ts`; the translator
+agents add its translations.
+
+### Platform variants
+
+A value that reads differently per OS is ONE whole-value block, `{platform, select, macos {…} windows {…} other {…}}`,
+in every family. `other` is Linux and every context without a backend (Vitest, a plain browser); a block carries at
+least two of the three branches, `other` always, in that order and canonical spelling (`{platform, select, ` with one
+space after each comma). Never a block inside a sentence, never `{platform}` interpolated.
+
+- **ICU family**: `t()` and `tStringIn()` share one private `format()` that passes `{ ...params, platform }`
+  (`getPlatform()`, last so no caller overrides it; a frozen `{ platform }` per OS when there are no params). The engine
+  does the select, so plurals nested in a branch work and `Trans.svelte` needs nothing. `platform` is a format ARG, not
+  part of the compiled cache's key, so one compiled message serves a platform flip. `TranslationParams` carries
+  `& { platform?: never }`: passing it is a type error (a plain `Omit` on a `Record<string, …>` would do nothing), and
+  `i18n-tag-param-collision` reserves the name, since a `<platform>` tag would shadow the injected arg.
+- **Raw families**: `platform-select.ts` is the one splitter. `parsePlatformSelect()` brace-matches with ICU's
+  apostrophe quoting (`''` literal; a lone `'` before `{`, `}`, `<`, or `>` opens a run the next lone `'` closes), and
+  answers `null` for anything that isn't a well-formed block. `pickPlatformBranch(value, platform)` maps `linux` and a
+  missing branch to `other` and returns a non-block unchanged. `getMessage()` runs it behind a prefix test, so raw
+  `errors.*` and any ICU key read raw get this OS's branch. A raw body therefore never has a lone `'` before `{`, `}`,
+  `<`, or `>`: ICU would quote there and the raw reader wouldn't, and a native key (`menu.*`) is read both ways
+  (`row-menu.ts` formats `menu.volume.eject` through `t()`).
+- **The old-WebKit boot guard** runs before this runtime exists, so the build bakes each block's branches and the ES5
+  guard picks one from `window.__CMDR_PLATFORM__` (`../utils/DETAILS.md` § Old-WebKit boot guard).
+- **Other readers**: the macOS-copy test reads each value's macOS branch through `pickPlatformBranch`. A script that
+  needs a branch imports the same file by path (it's dependency-free for that); ❌ never a second splitter. The i18n
+  checks read text through `platformBranches()` / `pairPlatformBranches()` in `scripts/i18n-catalog-lib.ts` (parity,
+  plural, and coverage compare each locale branch with the source's same branch; word sweeps such as the overlay tests
+  read `visibleText()`; generators write a block back with `formatPlatformBranches()`). The JUDGING checks
+  (dont-translate, termbase, mechanics, term consistency) skip a translating locale's branch that is still
+  byte-identical to English, since that is pending translation and stale's worklist (`judgedBranchPairs`,
+  `pendingTranslationOf`); the two that pair KEYS (aria containment, quoted labels) compare per rendered OS
+  (`pickPlatformBranch` for each of `RENDERED_PLATFORMS`), since a block key and a plain one share no branch names. The
+  termbase judges each branch against its OS's optional `windows` / `other` forms (`docs/i18n/termbase.md`). And
+  `desktop-i18n-platform-select` enforces every rule above, plus each locale's branch set matching its source's, in
+  every catalog including `en`.
+- **No OS test picks copy**: `cmdr/no-platform-copy-branch` (`apps/desktop/eslint-plugins/`) flags a ternary, `if`,
+  `{#if}`, `&&` / `||`, `switch`, or lookup testing `isMacOS()` / `getPlatform()` (or a name bound to one) whose arms
+  resolve copy (`t`, `tString`, `tStringIn`, `getMessage`, `<Trans>`, or a key-shaped string literal). Whether a surface
+  exists is `hasCapability()`'s, and stays legal. It can't see a helper returning bare key SUFFIXES (a
+  `mac ? 'needsAdminMac' : 'needsAdminOther'` spliced into a key later), so don't write one.
+- **A branch may be empty** where an OS has nothing to say: `mtp.connectedToast.body`'s `windows {}`, since Windows
+  shares an MTP device and the toast has no "other apps" line there. The component renders the line only for a non-empty
+  text and asks no platform question. Only the source decides that: `desktop-i18n-platform-select` fails a locale branch
+  that is empty where its source's has text (a blank label on that OS, which no other check reads), or the reverse.
+- **Tests**: `withPlatform('macos' | 'windows' | 'linux')` from `#lib/platform/test-platform` moves both the select and
+  the split; Vitest's fallback is Linux, so an assertion on macOS text names macOS.
+
+### Path params
+
+`pathParam(path)` (`messages.svelte.ts`) marks a param as an app path, and `format()` spells only those through
+`#lib/path/grammar`'s `shownPath` (`C:\Users\test_user_1`, `\\server\share\x` on Windows; a no-op elsewhere). Every
+other param passes to the engine untouched, on every OS.
+
+- **Decision/Why: the caller marks it, ❌ nothing guesses** (#1118). Running every string param through `shownPath` read
+  a drive's name (`C:`) as the root `C:\`, and any `a//b`-shaped prose as a share. A smarter guess would still be a
+  guess; the caller is the one place that knows the value is a path. The cost is one wrapper per path-carrying call
+  site, and a missed one reads with `/` on Windows, which is the honest wire spelling, never mangled text.
+- **Which call sites mark**: those that pass an app path the person reads (a favorite's path, a scan's current folder,
+  Go to path's nearest ancestor, the operation log's route). A remote server's own path (`smbLinkConsent`'s target, a
+  restic snapshot's paths), a NAME (`{folder}`, `{name}`), and an already-shown string (the breadcrumb's `displayPath`)
+  don't. Raw `errors.*` copy never meets `t()` and interpolates its own `{path}`.
+- `PathParam` is an object with a private symbol key, so `t()` unwraps it before formatting; IntlMessageFormat never
+  sees one.
+
+### Changing a per-OS string
+
+Edit the `en` value's block by hand, in the words `docs/style-guide.md` § "Platform vocabulary" gives each OS, then run
+the normal translation loop (`docs/guides/i18n-translation.md` § New feature): the stale hash is whole-value, so every
+translating locale lists the key, and its translator works it branch by branch. `i18n-platform-vocabulary.test.ts`
+(`apps/desktop/scripts/`) fails a `windows` or `other` branch of an `en` block that names a macOS thing (Finder,
+Keychain, ⌘, a `{system_settings}` token) or the other OS's word (Trash, Quit, or Terminal on Windows; Recycle Bin or
+"disconnect" on Linux); a branch that keeps a macOS word on purpose goes in its `EXCEPTIONS`, with the reason. It also
+fails ANY plain `en` value that types a macOS key glyph (⌘, ⌥, ⌃, ⇧): a key in a sentence is a key cap tag or a
+`{combo}` param (`../shortcuts/DETAILS.md` § Shortcuts as text), and a sentence naming the glyphs themselves keeps them
+in its `macos` branch.
+
+- **Windows reads `other` only by decision.** A block with no `windows` branch says "Windows reads what Linux reads".
+  Where Windows keeps the macOS text while Linux differs, write `macos` and `windows` as two equal branches, so Windows
+  never falls through to Linux words by omission.
+- **Change a branch only for its platform.** A branch differs from the old English only where that OS needs other words:
+  a reworded branch throws away 13 locales' translations of it, so no drive-by polish rides along.
+- **The Linux actor rule is writing, not substitution**: where macOS says "macOS blocked…", Linux names Cmdr or the item
+  as the subject (style guide § "Platform vocabulary").
+- **A text-only edit** (same branch set) touches `en` alone: each locale keeps its old translation in every branch and
+  goes stale. The brief shows the translator a word diff against the English the translation was made from, so the moved
+  branch is plain to see.
+- **A branch-set edit** (a plain value becomes a block, a branch appears or folds) restructures every locale in the same
+  commit, or parity and `desktop-i18n-platform-select` go red. Each full locale and `es-419` gets the source's branch
+  set; the branch macOS reads keeps the locale's own text, any other branch keeps it only where that branch's English is
+  unchanged and the translation was current, and the rest hold the new English, pending translation. Hashes stay as they
+  are, so stale lists the key. `es-419` takes its own fork text or the English, ❌ never `es`'s translation (that puts
+  Spain-only forms back). A locale's branches may repeat a text; the "no branch equal to `other`" rule binds source
+  values only. `en-GB` / `en-AU` are English: spell their new branches by the overlay's glossary and restamp them with
+  `node scripts/sync-locale-keys.ts en-GB en-AU --restamp <key>`, ❌ never a bare `--restamp <key>`, which restamps
+  every full locale too and wipes the translators' worklist. An overlay never adds a branch its source folded away.
+- **A key split** into an OS-specific twin, or two keys merged into one block, keeps the macOS text the old key showed:
+  see `SPLIT_KEYS` and `COLLAPSED_PAIRS` below.
+
+The record of the per-OS copy pass sits in `docs/notes/windows-port/`: `copy-final.json` (the English settled per OS,
+one row per key, as David reviewed it on 2026-11-12; a record, never read by code, and the catalogs win wherever they
+differ), `copy-decisions.md` (David's answers, and § Open rows: what each OS still reads in macOS words and why),
+`copy-glossary-evidence.md` (the words, checked against the reference pile),
+`docs/notes/windows-port/copy-row-verdicts.md` (rows settled by reading the code), and the original `copy-survey.md`
+with its `copy-proposal.json`, which the frozen macOS copy below still reads for its key list.
+
+### The frozen macOS copy
+
+`macos-copy-unchanged.test.ts` holds every locale's macOS text for the platform-copy keys (the rows of
+`docs/notes/windows-port/copy-proposal.json` plus the generator's `KEYS_BEYOND_PROPOSAL`, the keys the copy pass turned
+into blocks beyond the proposal's list, about 8,650 values) to `__fixtures__/macos-copy-baseline.json`: the RESOLVED
+value a Mac reader saw (locale, its inheritable ancestors, then `en`), read from disk for all 17 catalogs. ICU values
+compare ASTs, raw ones text. The comparison is `macosCopyDrift` in `scripts/i18n-macos-copy-baseline-lib.ts`. The only
+allowed moves are `ACCEPTED_ENGLISH_CHANGES` (English only) and `COLLAPSED_PAIRS` there (a survivor's macOS branch must
+equal the old `.mac` value). `SPLIT_KEYS` holds the reverse: a new key split off a frozen one for one case it used to
+word (a mounted share's eject words) must render the old key's frozen macOS text, in every locale, so a split carries
+each locale's translation into the new key's `macos` branch (its other branches start as English, pending translation).
+`RETIRED_KEYS` lists a frozen key deleted on purpose, which must then be gone from every catalog. That's also the route
+for a message whose SHAPE changes (new placeholders or tags, as when a literal key glyph becomes a `{combo}`): ❌ never
+edit the old key's shape under translations written for it (`i18n-parity` and `i18n-platform-select` fail every
+translated locale). Add a NEW key with the new shape and a full `@key` description, delete the old key from every
+catalog, and retire it here; the translator pass picks the new key up (until then it falls back to English). The one
+shape edit made in place: a key placeholder becoming an empty key-cap tag (`{combo}` → `<key></key>`,
+`../shortcuts/DETAILS.md` § Shortcuts as text). Make the same edit in every locale, wording untouched, so parity holds,
+and leave the stale hash for a translator to review and restamp. `ACCEPTED_TRANSLATION_CHANGES` is the one way a
+non-English Mac text moves: a translator's reviewed fix of a wrong frozen translation, one entry per (catalog, key) with
+the new macOS text and a reason, stored one file per catalog in `__fixtures__/macos-copy-accepted/<tag>.json` so
+parallel translators never write one file, and written by `pnpm i18n:apply` from a values file's `macosChangeReason`. It
+covers every locale resolving that key from that catalog (an inheriting overlay too), and it's a requirement, not an
+allowance: the catalog must read the entry's text, so an entry never applied is drift as well. The rule translators
+follow is `docs/i18n/translator-instructions.md` (Per-OS values). `apps/desktop/scripts/i18n-macos-copy-baseline.ts`
+writes it: the first write refuses an existing file, and `--add-missing` freezes a newly named key from today's catalogs
+while leaving every existing entry byte-identical. Add a key that way only BEFORE its catalog values change, or the
+baseline freezes the edit. ❌ Never edit or regenerate the baseline to get green: a red means a catalog edit changed
+what a Mac shows. Per-area English goldens (`*i18n-parity.test.ts`, `*.parity.test.ts`) run under
+`withPlatform('macos')` for the same reason.
 
 ## The locale-aware formatting layer
 

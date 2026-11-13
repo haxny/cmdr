@@ -1,12 +1,13 @@
 <!--
   The Ask Cmdr chat rail: a toggleable right-side panel next to the panes. Header (title +
-  ALPHA badge + new-chat + close), the no-provider notice when one applies, the scrolling
+  BETA badge + new-chat + close), the no-provider notice when one applies, the scrolling
   thread, the getting-long nudge, the composer, and the cost footer. A left-edge drag handle resizes it (persisted). Below ~900px it overlays the
   right pane instead of compressing the panes below their min-width.
 -->
 <script lang="ts">
-    import { tick, untrack } from 'svelte'
+    import { onDestroy, tick, untrack } from 'svelte'
     import Icon from '#lib/ui/Icon.svelte'
+    import CloseButton from '#lib/ui/CloseButton.svelte'
     import StatusBadge from '#lib/ui/StatusBadge.svelte'
     import { getBadgeStatus } from '#lib/feature-status.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -17,13 +18,15 @@
     import AskCmdrSessions from './AskCmdrSessions.svelte'
     import AskCmdrGate from './AskCmdrGate.svelte'
     import AskCmdrCostFooter from './AskCmdrCostFooter.svelte'
+    import AskCmdrFind from './AskCmdrFind.svelte'
     import {
         askCmdrState,
         closeRail,
         ensureThreadLoaded,
         hasOlderMessages,
-        isOverSoftCap,
+        dismissLongChatNudge,
         keepGoingPastSpend,
+        longChatNudge,
         loadOlderMessages,
         markRailFocused,
         newChatShortcutText,
@@ -38,7 +41,7 @@
     import { contentSignature } from './ask-cmdr-rounds'
     import { cloudConsentState } from '#lib/ai/cloud-consent.svelte.js'
     import { getSetting, onSpecificSettingChange, type AiProvider } from '#lib/settings/index.js'
-    import { openSessions, sessionsState } from './ask-cmdr-sessions.svelte'
+    import { dismissSessions, openSessions, sessionsState } from './ask-cmdr-sessions.svelte'
     import type { SelectionAttachmentsRead } from '#lib/file-explorer/pane/selection-attachments-read.js'
     import type { RevealPath } from './ask-cmdr-tool-line'
 
@@ -87,6 +90,11 @@
         })
     })
     const gap = $derived(providerGap(slotStatusState.status))
+
+    // The threads panel lives inside the rail, so it closes with it, search and all, and the rail
+    // reopens on the chat. Every close path (⌘⌥A, the close button, the error boundary) unmounts
+    // the rail, and the sessions slice can't hear `closeRail` (it calls the trigger, never back).
+    onDestroy(dismissSessions)
 
     let listElement = $state<HTMLDivElement | null>(null)
     // Whether the user was near the bottom before the last content change. Streaming
@@ -172,12 +180,13 @@
         {/if}
         <span class="header-actions">
             {#if chatting}
-                <button type="button" class="icon-button" onclick={openSessions} aria-label={tString('askCmdr.threads.open')} use:tooltip={tString('askCmdr.threads.open')}>
+                <button type="button" class="icon-button" data-rail-action="threads" onclick={openSessions} aria-label={tString('askCmdr.threads.open')} use:tooltip={tString('askCmdr.threads.open')}>
                     <Icon name="messages-square" size={16} aria-hidden="true" />
                 </button>
                 <button
                     type="button"
                     class="icon-button"
+                    data-rail-action="new-chat"
                     onclick={openNewChat}
                     aria-label={tString('askCmdr.newChat')}
                     use:tooltip={{ text: tString('askCmdr.newChat'), shortcut: newChatShortcut }}
@@ -199,6 +208,7 @@
     {#if gate === 'off' || gate === 'cloudOff'}
         <AskCmdrGate kind={gate} />
     {:else if chatting}
+        <AskCmdrFind rail={railElement} thread={listElement} partial={hasOlderMessages()} />
         <div class="rail-body" bind:this={listElement} onscroll={onListScroll}>
             {#if hasOlderMessages()}
                 <button type="button" class="load-earlier" disabled={askCmdrState.loadingOlder} onclick={() => void onLoadEarlier()}>
@@ -222,8 +232,13 @@
                         onStop={stopStreaming}
                     />
                 {/if}
-                {#if isOverSoftCap()}
+                {#if longChatNudge() !== null}
                     <div class="soft-cap">
+                        <CloseButton
+                            class="soft-cap-dismiss"
+                            onclick={dismissLongChatNudge}
+                            ariaLabel={tString('askCmdr.softCap.dismiss')}
+                        />
                         <span>{tString('askCmdr.softCap.message')}</span>
                         <button type="button" class="soft-cap-action" onclick={openNewChat}>
                             {tString('askCmdr.softCap.action')}
@@ -375,6 +390,7 @@
     }
 
     .soft-cap {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
@@ -385,6 +401,17 @@
         color: var(--color-text-secondary);
         background: var(--color-bg-tertiary);
         border-radius: var(--radius-md);
+    }
+
+    /* The message keeps clear of the corner ×, which reads first in focus order. */
+    .soft-cap > span {
+        padding-right: var(--spacing-lg);
+    }
+
+    .soft-cap :global(.soft-cap-dismiss) {
+        position: absolute;
+        top: calc(var(--spacing-sm) - 3px);
+        right: calc(var(--spacing-sm) - 3px);
     }
 
     .soft-cap-action {

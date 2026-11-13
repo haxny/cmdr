@@ -12,8 +12,12 @@ Depth and rationale for inline rename. `CLAUDE.md` holds the must-knows.
 - **RenameOverlay.svelte**: where the editor lives. The renamed row renders an empty slot (`.rename-slot` in Brief,
   `.col-rename` in Full, the box the name cells had) and registers it with the view; the view renders the overlay as the
   `.listbox-region`'s sibling inside its scroller (`position: relative`), absolutely placed over the slot in
-  scroll-content coordinates, so scrolling moves it for free. It re-measures on a resize of the slot or scroller, a DOM
-  change in the listbox (a diff shifting rows, the virtual window moving), and frame by frame only while a CSS
+  scroll-content coordinates, so scrolling moves it for free. It reaches `FIELD_BLEED_PX` (3px) past the row above and
+  below: the 2px border otherwise left the text selection a sliver, and growing evenly keeps the text on the row. A
+  resize or DOM change re-places it synchronously, ❌ never via `requestAnimationFrame`. Gotcha/Why: WebKit holds frames
+  back from a window that isn't showing, so a Brief editor opened at the provisional 260 px column stayed that narrow
+  after the measured width landed, short of the name it covered. It re-measures on a resize of the slot or scroller, a
+  DOM change in the listbox (a diff shifting rows, the virtual window moving), and frame by frame only while a CSS
   transition runs (Brief's column width, Full's grid columns, 300 ms). Decision/Why: inside the row the field was an
   interactive child of an `option` (axe `nested-interactive`; VoiceOver may fold it into the option's flat string), and
   between the rows it would be a non-option child of the listbox (`aria-required-children`). `{#key}` on the slot keeps
@@ -52,6 +56,10 @@ fully selected; `Cmdr.app` opens with `Cmdr` selected.
 - **⌥← / ⌥→ (and with ⇧) stop once at the extension's dot**: the extension's start going left, the name's end going
   right, so ⇧⌥← from the end selects exactly the extension and ⇧⌥→ from the start exactly the name. The system's word
   boundaries treat `report.pdf` as one word, which is why the stop is needed.
+- **Every selection the editor sets has a direction** (`stageDirection`): the name and the whole name move at their END
+  (⇧⌥← drops the last word), the extension alone at its START (⇧⌥← grows it into the name). Gotcha/Why: a directionless
+  `setSelectionRange` lets macOS pick the moving end from the first arrow, and ⇧← picks the START, so ⇧⌥← on the
+  pre-selected name grew it left from 0 and seemed to do nothing.
 
 **Decision: answer the word move only where the system's would certainly cross the dot, and leave everything else to the
 system.** `wordStopSelection` answers when the text between the caret and the stop is one hop for the native move: going
@@ -98,16 +106,18 @@ once. A chain opens ONE Move dialog (`claim`): confirming it starts a move that 
 couldn't open anyway. Its other renames that need one keep their names, in the kept-names toast
 (`fileExplorer.rename.needsOwnMoveDialog`).
 
+Both dialogs' state and answers live in `pane/rename-dialog-answers.svelte.ts`; `rename-flow` decides when to ask, and
+an answer that saves lands through the flow's own `handleRenameResult`, so the session guards apply to it unchanged.
 Conflict resolution calls `performRename(target, newName, force: true)` after "Overwrite and trash/delete". The
 `moveToTrash` call in the overwrite-trash path also has timeout detection (persistent toast + refresh).
 
 **The trash option appears only where a trash exists.** `RenameConflictDialog` takes `supportsTrash`, which
-`rename-flow` reads once as the dialog opens (`pane/trash-availability.ts::paneOffersTrash`: the volume's own answer,
-plus the archive boundary), and a `false` drops the button AND moves Enter to the permanent overwrite. ❗ Offering it
-anyway isn't cosmetic: `moveToTrash` is refused on a volume serving its own I/O and inside an archive, the chained
-`performRename` behind it never runs, and the dialog closes having done nothing. Snapshot at open rather than derived,
-so a volume list refreshing mid-dialog can't move the primary button under the user's hand. Enter is destructive by
-design here: overwriting is the answer the dialog exists to take, reversibly where the volume allows it.
+`rename-dialog-answers` reads once as the dialog opens (`pane/trash-availability.ts::paneOffersTrash`: the volume's own
+answer, plus the archive boundary), and a `false` drops the button AND moves Enter to the permanent overwrite. ❗
+Offering it anyway isn't cosmetic: `moveToTrash` is refused on a volume serving its own I/O and inside an archive, the
+chained `performRename` behind it never runs, and the dialog closes having done nothing. Snapshot at open rather than
+derived, so a volume list refreshing mid-dialog can't move the primary button under the user's hand. Enter is
+destructive by design here: overwriting is the answer the dialog exists to take, reversibly where the volume allows it.
 
 **A folder holding the name is never deleted for good from here.** The validity check's `conflict.isDirectory` words the
 dialog for a folder, hides sizes (a folder's listing says 0), drops "Overwrite and delete", and, with no trash, sends
@@ -116,6 +126,11 @@ confirmed replace of a folder that holds something is refused everywhere (`Volum
 `MOVE` deletes the whole tree and ADB's `mv -f` buries the item inside it unless the backend refuses first.
 
 ## Permission check on activation (`checkRenamePermission(path, volumeId)`)
+
+**A folder's editor first waits for the home-folder guard** (`pane/rename-flow.svelte.ts`'s `activateWhenNotHome`, one
+cheap IPC): renaming the person's own home folder, or a folder holding it, never opens the editor at all, and the
+refusal's dialog shows instead (`../../file-operations/delete/DETAILS.md` § "The home folder refuses up front"). A file
+opens at once. The pre-flight below refuses it too (`MutationError::HomeFolder`), the backstop for an agent's rename.
 
 Verifies: parent dir writable (Unix `access(W_OK)`), file not immutable (`UF_IMMUTABLE`), file not SIP-protected
 (`SF_IMMUTABLE`). On failure, auto-cancel and notify. On read-only volumes, show modal alert "This is a read-only
@@ -386,6 +401,23 @@ whole listing (500 rows per IPC round trip), so doing it per activation is what 
   names, because mid-chain the list can call a name taken that is perfectly free. The full argument is in "What becomes
   of the edit being stepped away from" above.
 
+## The editor as a state
+
+An open editor shows up as the soft dialog `rename` (`rename-editor-presence.ts`): in this window's `open-dialogs` set
+and the backend's `SoftDialogTracker`, so `cmdr://state` lists it and the operation-start gate refuses behind it.
+
+**Why it blocks.** A start's dialog takes focus, the blur discards the edit, and an agent that had just opened the
+editor believed it was still waiting. Now the start refuses, typed (`data.blockingDialog`), with the edit intact. A
+second `rename` tool call gets `data.refusal: "alreadyEditing"` on top.
+
+**How it's answered.** `dialog close rename` is Escape, through `registerDialogClose`. `dialog_confirm rename` is Enter
+with nobody there to ask (`../pane/rename-tool-commit.ts`): the extension question is skipped, a taken name refuses
+rather than raising the conflict dialog, and an invalid or refused name leaves the editor open.
+
+**Decision: synchronous in `rename-state`, not an effect on `active`.** `closeEditor` opens a waiting Move dialog in the
+same tick, and that open passes the gate. `FilePane`'s teardown calls `dispose()`, or a pane that goes with its editor
+up would block file operations for the session.
+
 ## Ending a rename session
 
 Four ways in, each with a different meaning:
@@ -396,6 +428,16 @@ Four ways in, each with a different meaning:
 - **A mouse press outside the editor** (`onClickAway` → `handleRenameClickAway`): save, the way Finder does.
 - **Losing focus with no click behind it** (`onblur` → `handleRenameCancel`): discard. This is the structural case: the
   row scrolls out of the virtual window and the input unmounts.
+
+**An editor a tool opened** (`mcp-rename`, `RenameTarget.startedBy`) sits under the arming guard (`#lib/ui/DETAILS.md` §
+The started-elsewhere guard), and three things differ. A press outside it cancels: the name in it is the model's, and
+pressing the rail or Stop is no decision to keep it. A bare arrow doesn't chain, since a step saves the name it leaves
+with no question asked. And it hands focus back where it came from (`toolOpenedFrom`), ❌ never the pane: someone
+mid-sentence in the rail would type into a list, where Enter opens a file and F8 trashes one.
+
+`RenameTarget.initiator` rides every write of the session, the `renameFile` itself, the `moveToTrash` of a conflict
+answer, and the Move dialog a rename too big to start unasked hands over to. A person pressing Enter doesn't change who
+asked.
 
 The click-away path keys off a document-level `mousedown` (capture phase, registered by `InlineRenameEditor` for its own
 lifetime), NOT off blur. Blur can't tell "the user clicked elsewhere" from "the list scrolled", and committing on the
@@ -445,3 +487,9 @@ what Finder does with a modal alert; Cmdr doesn't trap, and says why instead of 
   logic; separate dialogs keep each concern isolated.
 - **Trim silently instead of erroring**: leading/trailing whitespace is almost always unintentional. The input preserves
   what the user typed (transparency) while save logic uses the trimmed value.
+
+## A rename a tool started
+
+The conflict and extension dialogs a guarded editor's commit raises take `startedBy` too, so they arm like the editor
+did. The caller chose the name, and Enter on the conflict dialog overwrites, so the Enter that committed must not answer
+it.

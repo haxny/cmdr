@@ -5,6 +5,10 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
+[package.metadata.cmdr]
+# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
+platforms = ["linux", "macos"]
+
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -78,7 +82,7 @@ log = "0.4"
 # under `testing` the per-process token that keeps two concurrent suites' scratch
 # directories apart on the one machine-wide Nextcloud fixture. Same version
 # `cmdr-fs` already pins, so no second copy enters the graph.
-uuid = { version = "1.29.0", features = ["v4"] }
+uuid = { version = "1.29.1", features = ["v4"] }
 
 [dev-dependencies]
 # Depending on ourselves turns the `testing` feature on for every DEV target and

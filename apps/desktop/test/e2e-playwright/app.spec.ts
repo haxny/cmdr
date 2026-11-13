@@ -15,6 +15,7 @@ import {
   dismissOverlay,
   ensureAppReady,
   ensureExplorerFocused,
+  expectAndDismissQuickLookHint,
   expectAndDismissToast,
   findFileIndex,
   focusPane,
@@ -320,12 +321,13 @@ test.describe('Keyboard navigation', () => {
     expect(cursorClass).not.toContain('is-selected')
     await expect.poll(announced, { timeout: waitBudget(3000) }).toBe('Nothing selected')
 
-    // First Space press fires the persistent Quick Look hint toast explaining
-    // "In Cmdr, Space selects the file under the cursor by default" (vs.
-    // Finder's Quick Look on Space). Asserting on it pins the hint as part
-    // of the contract for this binding — the toast is the documentation for
-    // the keyboard difference. Dismissed afterwards so the safety net is happy.
-    await expectAndDismissToast(tauriPage, 'Space')
+    // Where the OS has Quick Look, the first Space press fires the persistent
+    // Quick Look hint toast explaining "In Cmdr, Space selects the file under
+    // the cursor by default" (vs. Finder's Quick Look on Space). Asserting on
+    // it pins the hint as part of the contract for this binding — the toast is
+    // the documentation for the keyboard difference. Dismissed afterwards so
+    // the safety net is happy. Elsewhere ⇧Space previews nothing, so no hint.
+    await expectAndDismissQuickLookHint(tauriPage)
   })
 })
 

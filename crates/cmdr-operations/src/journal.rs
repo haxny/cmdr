@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, LandedModified, NodeIdentity, Volume};
 use cmdr_operation_log::capture::FinalizeInputs;
@@ -62,6 +62,7 @@ pub(super) fn op_kind_of(t: WriteOperationType) -> OpKind {
         WriteOperationType::CreateFolder => OpKind::CreateFolder,
         WriteOperationType::CreateFile => OpKind::CreateFile,
         WriteOperationType::ArchiveEdit | WriteOperationType::Compress => OpKind::ArchiveEdit,
+        WriteOperationType::Tag => OpKind::Tag,
     }
 }
 
@@ -81,7 +82,7 @@ pub(super) fn execution_status_from_error(err: Option<&WriteOperationError>) -> 
 /// Seconds since the Unix epoch — the journal's opaque clock (the store owns no
 /// clock, so callers supply the time).
 pub(super) fn now_secs() -> i64 {
-    SystemTime::now()
+    crate::rt::wall_now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
@@ -486,6 +487,7 @@ fn record_row(
             outcome,
             overwrote,
             dest_identity,
+            tags: None,
         }],
     );
 }
@@ -744,6 +746,7 @@ pub(super) fn record_compress_archive(
             outcome: ItemOutcome::Done,
             overwrote: !net_new,
             dest_identity: None,
+            tags: None,
         }],
     );
 }

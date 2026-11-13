@@ -19,6 +19,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
+  visibleJson,
   splitCatalogFile,
   mergeCatalogFiles,
   parseMessage,
@@ -33,7 +34,27 @@ import {
   hasBrandPresent,
   resolveLocaleSource,
   layerCatalogs,
+  platformBranches,
+  pairPlatformBranches,
+  judgedBranchPairs,
+  carriesSourceOn,
+  pendingTranslationOf,
+  RENDERED_PLATFORMS,
+  formatPlatformBranches,
+  visibleText,
 } from './i18n-catalog-lib.ts'
+
+describe('visibleJson', () => {
+  it('writes every invisible or space-like character as a JSON escape, so two values that differ by one show it', () => {
+    expect(visibleJson('100\u00a0MB')).toBe('"100\\u00a0MB"')
+    expect(visibleJson('Ja\u202f!')).toBe('"Ja\\u202f!"')
+    expect(visibleJson('a\u200bb\u00adc')).toBe('"a\\u200bb\\u00adc"')
+    expect(JSON.parse(visibleJson('x\u00a0y'))).toBe('x\u00a0y')
+  })
+  it('leaves ordinary text, the ellipsis, and typographic quotes alone', () => {
+    expect(visibleJson('Öffnen… „Datei“')).toBe('"Öffnen… „Datei“"')
+  })
+})
 
 describe('isMetadataKey', () => {
   it('flags @-prefixed keys only', () => {
@@ -305,6 +326,151 @@ describe('rawTokens', () => {
 
   it('returns an empty set when there are no tokens', () => {
     expect([...rawTokens('No tokens here, just `code` and <literal>')]).toEqual([])
+  })
+})
+
+describe('platformBranches', () => {
+  it('reads a plain value as one unnamed branch', () => {
+    expect(platformBranches('Show in Finder')).toEqual([{ name: null, text: 'Show in Finder' }])
+  })
+
+  it('reads a block as its named branches, in canonical order', () => {
+    expect(platformBranches('{platform, select, macos {Finder} windows {File Explorer} other {Files}}')).toEqual([
+      { name: 'macos', text: 'Finder' },
+      { name: 'windows', text: 'File Explorer' },
+      { name: 'other', text: 'Files' },
+    ])
+  })
+
+  it('splits a raw block whose bodies hold literal tokens and <…>', () => {
+    expect(platformBranches('{platform, select, macos {Open {system_settings}} other {Run <cmd>}}')).toEqual([
+      { name: 'macos', text: 'Open {system_settings}' },
+      { name: 'other', text: 'Run <cmd>' },
+    ])
+  })
+})
+
+describe('pairPlatformBranches', () => {
+  it('pairs two plain values once, unnamed', () => {
+    expect(pairPlatformBranches('Hello', 'Hallo')).toEqual([{ name: null, source: 'Hello', locale: 'Hallo' }])
+  })
+
+  it('pairs same-named branches', () => {
+    expect(
+      pairPlatformBranches('{platform, select, macos {A} other {B}}', '{platform, select, macos {a} other {b}}'),
+    ).toEqual([
+      { name: 'macos', source: 'A', locale: 'a' },
+      { name: 'other', source: 'B', locale: 'b' },
+    ])
+  })
+
+  it('pairs by what each OS reads when the branch sets differ', () => {
+    expect(pairPlatformBranches('{platform, select, windows {W} other {O}}', 'plain')).toEqual([
+      { name: 'windows', source: 'W', locale: 'plain' },
+      { name: 'other', source: 'O', locale: 'plain' },
+    ])
+    expect(
+      pairPlatformBranches('{platform, select, macos {M} other {O}}', '{platform, select, windows {w} other {o}}'),
+    ).toEqual([
+      { name: 'macos', source: 'M', locale: 'o' },
+      { name: 'windows', source: 'O', locale: 'w' },
+      { name: 'other', source: 'O', locale: 'o' },
+    ])
+  })
+})
+
+describe('judgedBranchPairs', () => {
+  it('keeps a plain pair, even when the locale equals the source (identity is coverage’s question)', () => {
+    expect(judgedBranchPairs('Finder', 'Finder')).toEqual([{ name: null, source: 'Finder', locale: 'Finder' }])
+  })
+
+  it('drops a branch the locale carries over byte-identical from the source, keeps a translated one', () => {
+    expect(
+      judgedBranchPairs(
+        '{platform, select, macos {Move to Trash} windows {Move to Recycle Bin} other {Move to trash}}',
+        '{platform, select, macos {In den Papierkorb} windows {Move to Recycle Bin} other {Move to trash}}',
+      ),
+    ).toEqual([{ name: 'macos', source: 'Move to Trash', locale: 'In den Papierkorb' }])
+  })
+
+  it('judges what each OS reads when the branch sets differ', () => {
+    expect(judgedBranchPairs('{platform, select, windows {W} other {O}}', 'O')).toEqual([
+      { name: 'windows', source: 'W', locale: 'O' },
+    ])
+  })
+})
+
+describe('pendingTranslationOf', () => {
+  const english = { 'a.b': 'Hello' }
+  it('is the English for a locale that translates, a translated overlay included', () => {
+    expect(pendingTranslationOf('de', english)).toBe(english)
+    expect(pendingTranslationOf('es-419', english)).toBe(english)
+  })
+  it('is nothing for English itself and its overlays, whose branches are English by design', () => {
+    expect(pendingTranslationOf('en', english)).toBeUndefined()
+    expect(pendingTranslationOf('en-GB', english)).toBeUndefined()
+  })
+})
+
+describe('carriesSourceOn', () => {
+  const en = '{platform, select, macos {Finder} other {file manager}}'
+  it('is true where a block key still renders its English on that OS', () => {
+    const de = '{platform, select, macos {Finder} other {file manager}}'
+    expect(carriesSourceOn(en, de, 'linux')).toBe(true)
+    expect(carriesSourceOn(en, '{platform, select, macos {Finder} other {Dateimanager}}', 'linux')).toBe(false)
+    expect(carriesSourceOn(en, '{platform, select, macos {Finder} other {Dateimanager}}', 'macos')).toBe(true)
+  })
+  it('is never true for a plain source: an identical whole value is coverage’s question', () => {
+    expect(carriesSourceOn('Finder', 'Finder', 'macos')).toBe(false)
+  })
+  it('covers every OS a reader runs', () => {
+    expect(RENDERED_PLATFORMS).toEqual(['macos', 'windows', 'linux'])
+  })
+})
+
+describe('formatPlatformBranches', () => {
+  it('writes branches back as one canonical block', () => {
+    expect(
+      formatPlatformBranches([
+        { name: 'macos', text: 'Open {system_settings}' },
+        { name: 'other', text: 'Run <cmd>' },
+      ]),
+    ).toBe('{platform, select, macos {Open {system_settings}} other {Run <cmd>}}')
+  })
+
+  it('round-trips every block platformBranches splits', () => {
+    const block =
+      '{platform, select, macos {Finder} windows {File Explorer} other {{count, plural, one {#} other {#}}}}'
+    expect(formatPlatformBranches(platformBranches(block))).toBe(block)
+  })
+
+  it('writes a lone unnamed branch back as the plain value', () => {
+    expect(formatPlatformBranches([{ name: null, text: 'Show in Finder' }])).toBe('Show in Finder')
+  })
+})
+
+describe('visibleText', () => {
+  it('reads an ICU value as its literals, identifiers gone', () => {
+    expect(visibleText('a.b', 'Pick a {colorName} color').replace(/\s+/g, ' ')).toBe('Pick a color')
+  })
+
+  it('reads a raw value with its {token} spans stripped', () => {
+    expect(visibleText('errors.x', 'Open {system_settings} now').replace(/\s+/g, ' ')).toBe('Open now')
+  })
+
+  it('reads every branch of a raw block, where a whole-value strip would delete them all', () => {
+    const text = visibleText('errors.x', '{platform, select, macos {Move to Trash} other {Empty the {thing} bin}}')
+    expect(text).toMatch(/Move to Trash/)
+    expect(text).toMatch(/Empty the +bin/)
+    expect(text).not.toMatch(/platform|select|macos|thing/)
+  })
+
+  it('reads every branch of an ICU block, without the branch names', () => {
+    const text = visibleText('a.b', '{platform, select, macos {Favorites} windows {Quick access} other {Bookmarks}}')
+    expect(text).toMatch(/Favorites/)
+    expect(text).toMatch(/Quick access/)
+    expect(text).toMatch(/Bookmarks/)
+    expect(text).not.toMatch(/macos|windows/)
   })
 })
 

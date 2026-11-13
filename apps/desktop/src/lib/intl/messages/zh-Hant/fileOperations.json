@@ -15,29 +15,29 @@
   "@fileOperations.delete.fromPath": {
     "sourceHash": "12851d4"
   },
-  "fileOperations.delete.noTrashWarningStrong": "這個卷宗不支援垃圾桶。",
+  "fileOperations.delete.noTrashWarningStrong": "{platform, select, windows {這個卷宗沒有資源回收筒。} other {這個卷宗不支援垃圾桶。}}",
   "@fileOperations.delete.noTrashWarningStrong": {
-    "sourceHash": "911688a"
+    "sourceHash": "63875e3"
   },
   "fileOperations.delete.noTrashWarningRest": "檔案會被永久刪除。",
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
-  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "你選取的內容中有一部分只存在雲端。把它們移至垃圾桶得<strong>先下載回來</strong>。所以 Cmdr 在這裡只提供<strong>刪除</strong>整個選取範圍。垃圾桶裡不會留副本，不過雲端服務通常會在自己的垃圾桶裡保留約 30 天。如果可以刪除，請按一下「刪除」。否則請取消這個對話方塊，先把所有檔案設為離線可用，或是取消選取所有只存在雲端的檔案。",
+  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {你選取的內容中有一部分只存在雲端。把它們移到資源回收筒得<strong>先下載回來</strong>。所以 Cmdr 在這裡只提供<strong>刪除</strong>整個選取範圍。資源回收筒裡不會留副本，不過雲端服務通常會把刪除的檔案保留約 30 天。如果可以刪除，請選取「永久刪除」。否則請取消這個對話方塊，先把所有檔案設為離線可用，或是取消選取所有只存在雲端的檔案。} other {你選取的內容中有一部分只存在雲端。把它們移至垃圾桶得<strong>先下載回來</strong>。所以 Cmdr 在這裡只提供<strong>刪除</strong>整個選取範圍。垃圾桶裡不會留副本，不過雲端服務通常會在自己的垃圾桶裡保留約 30 天。如果可以刪除，請按一下「刪除」。否則請取消這個對話方塊，先把所有檔案設為離線可用，或是取消選取所有只存在雲端的檔案。}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
-    "sourceHash": "2468db5"
+    "sourceHash": "88a6cc7"
   },
-  "fileOperations.delete.cloudOnlineOnlyAllWarning": "你選取的內容全都只存在雲端。把它移至垃圾桶得<strong>先下載回來</strong>。所以 Cmdr 在這裡只提供<strong>刪除</strong>整個選取範圍。垃圾桶裡不會留副本，不過雲端服務通常會在自己的垃圾桶裡保留約 30 天。如果可以刪除，請按一下「刪除」。否則請取消這個對話方塊，先把這些檔案設為離線可用。",
+  "fileOperations.delete.cloudOnlineOnlyAllWarning": "{platform, select, windows {你選取的內容全都只存在雲端。把它移到資源回收筒得<strong>先下載回來</strong>。所以 Cmdr 在這裡只提供<strong>刪除</strong>整個選取範圍。資源回收筒裡不會留副本，不過雲端服務通常會把刪除的檔案保留約 30 天。如果可以刪除，請選取「永久刪除」。否則請取消這個對話方塊，先把這些檔案設為離線可用。} other {你選取的內容全都只存在雲端。把它移至垃圾桶得<strong>先下載回來</strong>。所以 Cmdr 在這裡只提供<strong>刪除</strong>整個選取範圍。垃圾桶裡不會留副本，不過雲端服務通常會在自己的垃圾桶裡保留約 30 天。如果可以刪除，請按一下「刪除」。否則請取消這個對話方塊，先把這些檔案設為離線可用。}}",
   "@fileOperations.delete.cloudOnlineOnlyAllWarning": {
-    "sourceHash": "dd04d39"
+    "sourceHash": "7228d5a"
   },
-  "fileOperations.delete.cloudOnlineOnlyHandedBack": "你選取的內容中含有只存在雲端的檔案，所以下面的按鈕現在提供「刪除」。請看一下上面的說明，沒問題的話再按一次。",
+  "fileOperations.delete.cloudOnlineOnlyHandedBack": "{platform, select, windows {你選取的內容中含有只存在雲端的檔案，所以下面的按鈕現在提供「永久刪除」。請看一下上面的說明，沒問題的話再按一次。} other {你選取的內容中含有只存在雲端的檔案，所以下面的按鈕現在提供「刪除」。請看一下上面的說明，沒問題的話再按一次。}}",
   "@fileOperations.delete.cloudOnlineOnlyHandedBack": {
-    "sourceHash": "d3f4a7a"
+    "sourceHash": "04a6895"
   },
-  "fileOperations.delete.archiveWarningStrong": "壓縮檔裡沒有垃圾桶。",
+  "fileOperations.delete.archiveWarningStrong": "{platform, select, windows {壓縮檔裡沒有資源回收筒。} other {壓縮檔裡沒有垃圾桶。}}",
   "@fileOperations.delete.archiveWarningStrong": {
-    "sourceHash": "d25cd46"
+    "sourceHash": "423ca00"
   },
   "fileOperations.delete.archiveWarningRest": "這些項目會從 zip 裡永久移除。",
   "@fileOperations.delete.archiveWarningRest": {
@@ -47,9 +47,9 @@
   "@fileOperations.trash.undoAction": {
     "sourceHash": "a8283ad"
   },
-  "fileOperations.trash.goToTrashAction": "前往垃圾桶",
+  "fileOperations.trash.goToTrashAction": "{platform, select, windows {前往資源回收筒} other {前往垃圾桶}}",
   "@fileOperations.trash.goToTrashAction": {
-    "sourceHash": "5332858"
+    "sourceHash": "687dada"
   },
   "fileOperations.trash.undoing": "正在放回原處⋯",
   "@fileOperations.trash.undoing": {
@@ -59,29 +59,29 @@
   "@fileOperations.trash.undone": {
     "sourceHash": "a76ffee"
   },
-  "fileOperations.trash.undonePartial": "已把 {restoredText} 個{restored, plural, other {檔案}}放回原處，{skippedText} 個{skipped, plural, other {項目}}留在垃圾桶裡。",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {已把 {restoredText} 個{restored, plural, other {檔案}}放回原處，{skippedText} 個{skipped, plural, other {項目}}留在資源回收筒裡。} other {已把 {restoredText} 個{restored, plural, other {檔案}}放回原處，{skippedText} 個{skipped, plural, other {項目}}留在垃圾桶裡。}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "371413d"
+    "sourceHash": "820579a"
   },
   "fileOperations.trash.undoUnavailable": "沒有可以放回的東西。這些項目可能已經回到原處，或是它們所在的磁碟機沒有連接。",
   "@fileOperations.trash.undoUnavailable": {
     "sourceHash": "ee17b5f"
   },
-  "fileOperations.trash.undoGone": "沒有可以放回的東西：{count, plural, other {項目}}已經不在垃圾桶裡了。",
+  "fileOperations.trash.undoGone": "{platform, select, windows {沒有可以放回的東西：{count, plural, other {項目}}已經不在資源回收筒裡了。} other {沒有可以放回的東西：{count, plural, other {項目}}已經不在垃圾桶裡了。}}",
   "@fileOperations.trash.undoGone": {
-    "sourceHash": "69a90c2"
+    "sourceHash": "7a2975c"
   },
-  "fileOperations.trash.undoPartlyGone": "有 {countText} 個{count, plural, other {項目}}已經不在垃圾桶裡了。",
+  "fileOperations.trash.undoPartlyGone": "{platform, select, windows {有 {countText} 個{count, plural, other {項目}}已經不在資源回收筒裡了。} other {有 {countText} 個{count, plural, other {項目}}已經不在垃圾桶裡了。}}",
   "@fileOperations.trash.undoPartlyGone": {
-    "sourceHash": "2e23577"
+    "sourceHash": "acece5b"
   },
-  "fileOperations.trash.noTrashHere": "這個磁碟機沒有垃圾桶。",
+  "fileOperations.trash.noTrashHere": "{platform, select, windows {這個磁碟機沒有資源回收筒。} other {這個磁碟機沒有垃圾桶。}}",
   "@fileOperations.trash.noTrashHere": {
-    "sourceHash": "f58bdab"
+    "sourceHash": "cff83da"
   },
-  "fileOperations.delete.trashSwitch": "移至垃圾桶",
+  "fileOperations.delete.trashSwitch": "{platform, select, windows {移到資源回收筒} other {移至垃圾桶}}",
   "@fileOperations.delete.trashSwitch": {
-    "sourceHash": "b250a45"
+    "sourceHash": "287751e"
   },
   "fileOperations.delete.overflowMore": "⋯還有 {countText} 個{count, plural, other {項目}}",
   "@fileOperations.delete.overflowMore": {
@@ -95,13 +95,13 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
-  "fileOperations.delete.confirmDelete": "刪除",
+  "fileOperations.delete.confirmDelete": "{platform, select, windows {永久刪除} other {刪除}}",
   "@fileOperations.delete.confirmDelete": {
-    "sourceHash": "e2d0a54"
+    "sourceHash": "45efa80"
   },
-  "fileOperations.delete.confirmMoveToTrash": "移至垃圾桶",
+  "fileOperations.delete.confirmMoveToTrash": "{platform, select, windows {刪除} other {移至垃圾桶}}",
   "@fileOperations.delete.confirmMoveToTrash": {
-    "sourceHash": "b250a45"
+    "sourceHash": "362a813"
   },
   "fileOperations.delete.titleCursorFile": "刪除游標所在的 1 個檔案",
   "@fileOperations.delete.titleCursorFile": {
@@ -251,9 +251,9 @@
   "@fileOperations.transferDialog.spaceInfoUnbounded": {
     "sourceHash": "5d74d4d"
   },
-  "fileOperations.transferDialog.smbNativeNote": "這個共享資料夾用的是系統連線，取消可能會有延遲。在卷宗切換器裡選「直接連線」，傳輸更快，取消也更可靠。",
+  "fileOperations.transferDialog.smbNativeNote": "這個共享資料夾用的是系統連線，取消可能會有延遲。在卷宗切換器裡選「直接連線，存取更快」，可以加快傳輸，取消也更可靠。",
   "@fileOperations.transferDialog.smbNativeNote": {
-    "sourceHash": "60af535"
+    "sourceHash": "95b30c0"
   },
   "fileOperations.transferDialog.targetWillBeCreatedCopy": "這個資料夾還不存在。Cmdr 會在複製時把它建起來。",
   "@fileOperations.transferDialog.targetWillBeCreatedCopy": {
@@ -355,9 +355,9 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
-  "fileOperations.transferDialog.namedFolderHint": "「{target}」是現有的資料夾，所以「{name}」會改用這個資料夾的名稱。若要把「{name}」放進這個資料夾，請在路徑結尾加上「/」。",
+  "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {「{target}」是現有的資料夾，所以「{name}」會改用這個資料夾的名稱。若要把「{name}」放進這個資料夾，請在路徑結尾加上「\\」。} other {「{target}」是現有的資料夾，所以「{name}」會改用這個資料夾的名稱。若要把「{name}」放進這個資料夾，請在路徑結尾加上「/」。}}",
   "@fileOperations.transferDialog.namedFolderHint": {
-    "sourceHash": "41dc88c"
+    "sourceHash": "aaa65e6"
   },
   "fileOperations.transferDialog.mergeInfoMany": "有 {countText} 個{count, plural, other {資料夾}}已經存在，所以裡面的內容會合併。",
   "@fileOperations.transferDialog.mergeInfoMany": {
@@ -395,9 +395,29 @@
   "@fileOperations.transferDialog.policyAskEach": {
     "sourceHash": "4302843"
   },
+  "fileOperations.transferDialog.presetOverwriteNote": "{reach, select, smaller {這個對話方塊開啟時，已設為覆寫目標位置裡比較小的現有檔案。} older {這個對話方塊開啟時，已設為覆寫目標位置裡比較舊的現有檔案。} other {這個對話方塊開啟時，已設為覆寫目標位置裡的現有檔案。}}",
+  "@fileOperations.transferDialog.presetOverwriteNote": {
+    "sourceHash": "241c70e"
+  },
   "fileOperations.transferDialog.rememberedOverwriteNote": "{reach, select, smaller {你儲存的選項會覆寫目標位置原本就有的較小檔案。} older {你儲存的選項會覆寫目標位置原本就有的較舊檔案。} other {你儲存的選項會覆寫目標位置原本就有的檔案。}}",
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.toggle": "略過 Mac 專用的隱藏檔案（.DS_Store、._*）",
+  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
+    "sourceHash": "0f28753"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "別再詢問",
+  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+    "sourceHash": "3f6e4da"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "預設為包含",
+  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+    "sourceHash": "23a2743"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "預設為略過",
+  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+    "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "記住這個選項",
   "@fileOperations.transferDialog.rememberChoice": {
@@ -415,13 +435,13 @@
   "@fileOperations.transferDialog.typeMismatchWarning": {
     "sourceHash": "76f1ab1"
   },
-  "fileOperations.transferDialog.titleVerbOnly": "{verb, select, copy {複製} move {移動} compress {壓縮} delete {刪除} other {移至垃圾桶}}",
+  "fileOperations.transferDialog.titleVerbOnly": "{platform, select, windows {{verb, select, copy {複製} move {移動} compress {壓縮} delete {刪除} other {移到資源回收筒}}} other {{verb, select, copy {複製} move {移動} compress {壓縮} delete {刪除} other {移至垃圾桶}}}}",
   "@fileOperations.transferDialog.titleVerbOnly": {
-    "sourceHash": "b18b6e3"
+    "sourceHash": "61043bf"
   },
-  "fileOperations.transferDialog.titleWithCounts": "{verb, select, copy {複製} move {移動} compress {壓縮} delete {刪除} other {移至垃圾桶}} {phrase}",
+  "fileOperations.transferDialog.titleWithCounts": "{platform, select, windows {{verb, select, copy {複製 {phrase}} move {移動 {phrase}} compress {壓縮 {phrase}} delete {刪除 {phrase}} other {把 {phrase}移到資源回收筒}}} other {{verb, select, copy {複製} move {移動} compress {壓縮} delete {刪除} other {移至垃圾桶}} {phrase}}}",
   "@fileOperations.transferDialog.titleWithCounts": {
-    "sourceHash": "d21c910"
+    "sourceHash": "9892d81"
   },
   "fileOperations.transferDialog.filesPart": "{countText} 個{count, plural, other {檔案}}",
   "@fileOperations.transferDialog.filesPart": {
@@ -483,9 +503,9 @@
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
   },
-  "fileOperations.transferProgress.scanTitleTrash": "正在統計要移至垃圾桶的項目⋯",
+  "fileOperations.transferProgress.scanTitleTrash": "{platform, select, windows {正在統計要移到資源回收筒的項目⋯} other {正在統計要移至垃圾桶的項目⋯}}",
   "@fileOperations.transferProgress.scanTitleTrash": {
-    "sourceHash": "6df6c7f"
+    "sourceHash": "44b29fd"
   },
   "fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": "在不同卷宗之間移動時無法復原。每個檔案的副本一安全到位，Cmdr 就會移除原本的檔案，所以已經沒有原本的檔案可以回復了。「取消」會停止這次移動，每個檔案都會完整地留在原本的位置或新的位置。",
   "@fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": {
@@ -519,6 +539,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {正在把原本的標籤改回去} other {正在把 {countText} 個檔案的標籤改回去}}⋯",
+  "@fileOperations.transferProgress.titleReversalRestoringTags": {
+    "sourceHash": "71e6947"
+  },
   "fileOperations.transferProgress.titleReversalRenamingBack": "{count, plural, =0 {正在把原本的名稱改回去} other {正在把 {countText} 個原本的名稱改回去}}⋯",
   "@fileOperations.transferProgress.titleReversalRenamingBack": {
     "sourceHash": "2ad8510"
@@ -527,13 +551,13 @@
   "@fileOperations.transferProgress.titleCancelling": {
     "sourceHash": "7d0901a"
   },
-  "fileOperations.transferProgress.canceledAlertTitle": "{type, select, copy {已取消複製} move {已取消移動} compress {已取消壓縮} delete {已取消刪除} trash {已取消移至垃圾桶} other {已取消}}",
+  "fileOperations.transferProgress.canceledAlertTitle": "{platform, select, windows {{type, select, copy {已取消複製} move {已取消移動} compress {已取消壓縮} delete {已取消刪除} trash {已取消移到資源回收筒} other {已取消}}} other {{type, select, copy {已取消複製} move {已取消移動} compress {已取消壓縮} delete {已取消刪除} trash {已取消移至垃圾桶} other {已取消}}}}",
   "@fileOperations.transferProgress.canceledAlertTitle": {
-    "sourceHash": "3cba939"
+    "sourceHash": "b041c89"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, copy {你已取消這次複製。目前為止複製好的檔案會留在原處。} move {你已取消這次移動。目前為止移動過的檔案會留在新位置。} compress {你已取消這次壓縮。} delete {你已取消這次刪除。目前為止刪除的檔案已經不在了，其餘檔案仍在原處。} trash {你已取消這次移至垃圾桶的操作。目前為止移過去的檔案會留在垃圾桶中，其餘檔案仍在原處。} other {你已取消這項操作。}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {你已取消這次複製。目前為止複製好的檔案會留在原處。} move {你已取消這次移動。目前為止移動過的檔案會留在新位置。} compress {你已取消這次壓縮。} delete {你已取消這次刪除。目前為止刪除的檔案已經不在了，其餘檔案仍在原處。} trash {你已取消這次移到資源回收筒的操作。目前為止移過去的檔案會留在資源回收筒中，其餘檔案仍在原處。} other {你已取消這項操作。}}} other {{type, select, copy {你已取消這次複製。目前為止複製好的檔案會留在原處。} move {你已取消這次移動。目前為止移動過的檔案會留在新位置。} compress {你已取消這次壓縮。} delete {你已取消這次刪除。目前為止刪除的檔案已經不在了，其餘檔案仍在原處。} trash {你已取消這次移至垃圾桶的操作。目前為止移過去的檔案會留在垃圾桶中，其餘檔案仍在原處。} other {你已取消這項操作。}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "1d1de76"
+    "sourceHash": "c2ed004"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "正在取消⋯（正在清理）",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -603,9 +627,33 @@
   "@fileOperations.transferProgress.conflictPolicyCaption": {
     "sourceHash": "cec5c27"
   },
-  "fileOperations.transferProgress.titleDone": "{type, select, copy {{count, plural, =0 {沒有複製任何檔案} other {已複製 {countText} 個檔案}}} move {{count, plural, =0 {沒有移動任何檔案} other {已移動 {countText} 個檔案}}} delete {{count, plural, =0 {沒有刪除任何檔案} other {已刪除 {countText} 個檔案}}} trash {{count, plural, =0 {沒有檔案移至垃圾桶} other {已將 {countText} 個檔案移至垃圾桶}}} compress {{count, plural, =0 {沒有壓縮任何檔案} other {已壓縮 {countText} 個檔案}}} other {完成}}",
+  "fileOperations.transferProgress.policyName.skip": "略過",
+  "@fileOperations.transferProgress.policyName.skip": {
+    "sourceHash": "28d0359"
+  },
+  "fileOperations.transferProgress.policyName.overwrite": "覆寫",
+  "@fileOperations.transferProgress.policyName.overwrite": {
+    "sourceHash": "b24963e"
+  },
+  "fileOperations.transferProgress.policyName.overwriteSmaller": "覆寫較小的",
+  "@fileOperations.transferProgress.policyName.overwriteSmaller": {
+    "sourceHash": "0473dc5"
+  },
+  "fileOperations.transferProgress.policyName.overwriteOlder": "覆寫較舊的",
+  "@fileOperations.transferProgress.policyName.overwriteOlder": {
+    "sourceHash": "6c111a2"
+  },
+  "fileOperations.transferProgress.policyName.askEach": "逐一詢問",
+  "@fileOperations.transferProgress.policyName.askEach": {
+    "sourceHash": "4302843"
+  },
+  "fileOperations.transferProgress.policyName.rename": "重新命名",
+  "@fileOperations.transferProgress.policyName.rename": {
+    "sourceHash": "3064d79"
+  },
+  "fileOperations.transferProgress.titleDone": "{platform, select, windows {{type, select, copy {{count, plural, =0 {沒有複製任何檔案} other {已複製 {countText} 個檔案}}} move {{count, plural, =0 {沒有移動任何檔案} other {已移動 {countText} 個檔案}}} delete {{count, plural, =0 {沒有刪除任何檔案} other {已刪除 {countText} 個檔案}}} trash {{count, plural, =0 {沒有檔案移到資源回收筒} other {已將 {countText} 個檔案移到資源回收筒}}} compress {{count, plural, =0 {沒有壓縮任何檔案} other {已壓縮 {countText} 個檔案}}} other {完成}}} other {{type, select, copy {{count, plural, =0 {沒有複製任何檔案} other {已複製 {countText} 個檔案}}} move {{count, plural, =0 {沒有移動任何檔案} other {已移動 {countText} 個檔案}}} delete {{count, plural, =0 {沒有刪除任何檔案} other {已刪除 {countText} 個檔案}}} trash {{count, plural, =0 {沒有檔案移至垃圾桶} other {已將 {countText} 個檔案移至垃圾桶}}} compress {{count, plural, =0 {沒有壓縮任何檔案} other {已壓縮 {countText} 個檔案}}} other {完成}}}}",
   "@fileOperations.transferProgress.titleDone": {
-    "sourceHash": "3db0154"
+    "sourceHash": "74225e6"
   },
   "fileOperations.transferProgress.doneSummaryRate": "<size></size>，花了 {duration}，平均 <rate></rate>/秒",
   "@fileOperations.transferProgress.doneSummaryRate": {
@@ -643,9 +691,9 @@
   "@fileOperations.transferProgress.titleRemovingOriginals": {
     "sourceHash": "15a457d"
   },
-  "fileOperations.transferProgress.titleActive": "{gerund, select, copy {正在複製} move {正在移動} compress {正在壓縮} delete {正在刪除} other {正在移至垃圾桶}}⋯",
+  "fileOperations.transferProgress.titleActive": "{platform, select, windows {{gerund, select, copy {正在複製} move {正在移動} compress {正在壓縮} delete {正在刪除} other {正在移到資源回收筒}}⋯} other {{gerund, select, copy {正在複製} move {正在移動} compress {正在壓縮} delete {正在刪除} other {正在移至垃圾桶}}⋯}}",
   "@fileOperations.transferProgress.titleActive": {
-    "sourceHash": "0c636e5"
+    "sourceHash": "f40304c"
   },
   "fileOperations.transferProgress.stageScanning": "掃描",
   "@fileOperations.transferProgress.stageScanning": {
@@ -795,25 +843,25 @@
   "@fileOperations.sourcesGone.title": {
     "sourceHash": "9f8e2cb"
   },
-  "fileOperations.sourcesGone.message": "{type, select, copy {{gone, plural, other {排隊等待期間，要複製的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} move {{gone, plural, other {排隊等待期間，要移動的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} delete {{gone, plural, other {排隊等待期間，要刪除的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} trash {{gone, plural, other {排隊等待期間，要移到垃圾桶的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} other {{gone, plural, other {排隊等待期間，這項操作要處理的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}}}",
+  "fileOperations.sourcesGone.message": "{platform, select, windows {{type, select, copy {{gone, plural, other {排隊等待期間，要複製的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} move {{gone, plural, other {排隊等待期間，要移動的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} delete {{gone, plural, other {排隊等待期間，要刪除的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} trash {{gone, plural, other {排隊等待期間，要移到資源回收筒的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} other {{gone, plural, other {排隊等待期間，這項操作要處理的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}}}} other {{type, select, copy {{gone, plural, other {排隊等待期間，要複製的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} move {{gone, plural, other {排隊等待期間，要移動的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} delete {{gone, plural, other {排隊等待期間，要刪除的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} trash {{gone, plural, other {排隊等待期間，要移到垃圾桶的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}} other {{gone, plural, other {排隊等待期間，這項操作要處理的 {totalText} 個項目中有 {goneText} 個被移到別處或刪除了。}}}}}}",
   "@fileOperations.sourcesGone.message": {
-    "sourceHash": "0512078"
+    "sourceHash": "bb8d9df"
   },
   "fileOperations.sourcesGone.moreItems": "{count, plural, other {另外還有 {countText} 個項目}}",
   "@fileOperations.sourcesGone.moreItems": {
     "sourceHash": "c39507d"
   },
-  "fileOperations.sourcesGone.continue": "{type, select, copy {複製其餘項目} move {移動其餘項目} delete {刪除其餘項目} trash {將其餘項目移到垃圾桶} other {繼續處理其餘項目}}",
+  "fileOperations.sourcesGone.continue": "{platform, select, windows {{type, select, copy {複製其餘項目} move {移動其餘項目} delete {永久刪除其餘項目} trash {刪除其餘項目} other {繼續處理其餘項目}}} other {{type, select, copy {複製其餘項目} move {移動其餘項目} delete {刪除其餘項目} trash {將其餘項目移到垃圾桶} other {繼續處理其餘項目}}}}",
   "@fileOperations.sourcesGone.continue": {
-    "sourceHash": "2790bfb"
+    "sourceHash": "079ea59"
   },
-  "fileOperations.sourcesGone.heldToast": "{type, select, copy {排隊中的一項複製操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} move {排隊中的一項移動操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} delete {排隊中的一項刪除操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} trash {排隊中的一項移到垃圾桶操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} other {排隊中的一項操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。}}",
+  "fileOperations.sourcesGone.heldToast": "{platform, select, windows {{type, select, copy {排隊中的一項複製操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} move {排隊中的一項移動操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} delete {排隊中的一項刪除操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} trash {排隊中的一項移到資源回收筒操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} other {排隊中的一項操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。}}} other {{type, select, copy {排隊中的一項複製操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} move {排隊中的一項移動操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} delete {排隊中的一項刪除操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} trash {排隊中的一項移到垃圾桶操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。} other {排隊中的一項操作有個問題要問你。目前開啟的對話方塊一關閉，你就會看到。}}}}",
   "@fileOperations.sourcesGone.heldToast": {
-    "sourceHash": "75f645d"
+    "sourceHash": "fc21ca7"
   },
-  "fileOperations.sourcesGone.nothingLeftToast": "{type, select, copy {沒有東西可以複製了：要複製的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} move {沒有東西可以移動了：要移動的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} delete {沒有東西可以刪除了：要刪除的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} trash {沒有東西可以移到垃圾桶了：要移到垃圾桶的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} other {沒有剩下要做的了：這項操作要處理的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。}}",
+  "fileOperations.sourcesGone.nothingLeftToast": "{platform, select, windows {{type, select, copy {沒有東西可以複製了：要複製的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} move {沒有東西可以移動了：要移動的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} delete {沒有東西可以刪除了：要刪除的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} trash {沒有東西可以移到資源回收筒了：要移到資源回收筒的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} other {沒有剩下要做的了：這項操作要處理的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。}}} other {{type, select, copy {沒有東西可以複製了：要複製的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} move {沒有東西可以移動了：要移動的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} delete {沒有東西可以刪除了：要刪除的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} trash {沒有東西可以移到垃圾桶了：要移到垃圾桶的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。} other {沒有剩下要做的了：這項操作要處理的 {total, plural, other {{totalText} 個項目}}在排隊等待期間被移到別處或刪除了。}}}}",
   "@fileOperations.sourcesGone.nothingLeftToast": {
-    "sourceHash": "4d62b7d"
+    "sourceHash": "936d7b4"
   },
   "fileOperations.alreadyGone.one": "「{name}」已經不在了。可能是其他 App 先一步移走或刪掉了。",
   "@fileOperations.alreadyGone.one": {
@@ -999,9 +1047,9 @@
   "@fileOperations.rollbackConfirm.bodyStopAndMoveBack": {
     "sourceHash": "a058f98"
   },
-  "fileOperations.rollbackConfirm.titleFinish": "要完成這項操作的復原嗎？",
-  "@fileOperations.rollbackConfirm.titleFinish": {
-    "sourceHash": "cfc998a"
+  "fileOperations.rollbackConfirm.titleRest": "復原其餘項目？",
+  "@fileOperations.rollbackConfirm.titleRest": {
+    "sourceHash": "08a5c9b"
   },
   "fileOperations.rollbackConfirm.bodyUndoByDeleting": "這會刪除這項操作建立的檔案和資料夾。Cmdr 會略過沒有把握的部分，所以可能會留下一些。",
   "@fileOperations.rollbackConfirm.bodyUndoByDeleting": {
@@ -1015,6 +1063,10 @@
   "@fileOperations.rollbackConfirm.bodyUndoByRenamingBack": {
     "sourceHash": "37932e7"
   },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTags": "這會把檔案原本的標籤改回去。Cmdr 會略過之後標籤又被改過的檔案，所以可能有些會保留現在的標籤。",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTags": {
+    "sourceHash": "9dc7b0d"
+  },
   "fileOperations.rollbackConfirm.leaveAsIs": "維持原樣",
   "@fileOperations.rollbackConfirm.leaveAsIs": {
     "sourceHash": "2352119"
@@ -1027,9 +1079,33 @@
   "@fileOperations.rollbackConfirm.rollBack": {
     "sourceHash": "931f703"
   },
-  "fileOperations.rollbackConfirm.finishRollBack": "完成復原",
-  "@fileOperations.rollbackConfirm.finishRollBack": {
-    "sourceHash": "dbe3771"
+  "fileOperations.rollbackConfirm.rollBackRest": "復原其餘項目",
+  "@fileOperations.rollbackConfirm.rollBackRest": {
+    "sourceHash": "f954882"
+  },
+  "fileOperations.rollbackConfirm.titleSelected": "復原所選項目？",
+  "@fileOperations.rollbackConfirm.titleSelected": {
+    "sourceHash": "94d4cad"
+  },
+  "fileOperations.rollbackConfirm.rollBackSelected": "復原所選項目",
+  "@fileOperations.rollbackConfirm.rollBackSelected": {
+    "sourceHash": "32a94c5"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": "這會刪除這項操作建立的所選檔案和資料夾。Cmdr 會略過沒有把握的部分，所以可能會留下一些。",
+  "@fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": {
+    "sourceHash": "a2ed919"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "這會把所選檔案移回它們原本的位置。Cmdr 會略過沒有把握的部分，所以可能有些會留在現在的地方。",
+  "@fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": {
+    "sourceHash": "b90e365"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": "這會把所選檔案原本的名稱改回去。Cmdr 會略過沒有把握的部分，所以可能有些會保留現在的名稱。",
+  "@fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": {
+    "sourceHash": "2d2606f"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": "這會把所選檔案原本的標籤改回去。Cmdr 會略過之後標籤又被改過的檔案，所以可能有些會保留現在的標籤。",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": {
+    "sourceHash": "e388f91"
   },
   "fileOperations.cancelRollback.doneDeleting": "{count, plural, =1 {已刪除 Cmdr 寫入的那個項目。} other {已刪除 Cmdr 寫入的全部 {countText} 個項目。}}",
   "@fileOperations.cancelRollback.doneDeleting": {
@@ -1073,7 +1149,7 @@
   },
   "fileOperations.cancelRollback.reason.drift.counted": "有 {countText} 個{count, plural, other {項目}}維持原樣：它們在 Cmdr 放好之後有過更動。",
   "@fileOperations.cancelRollback.reason.drift.counted": {
-    "sourceHash": "233b2f5"
+    "sourceHash": "b7514e3"
   },
   "fileOperations.cancelRollback.reason.unverifiable.named": "{name} 維持原樣：Cmdr 無法確認它有沒有更動過。",
   "@fileOperations.cancelRollback.reason.unverifiable.named": {
@@ -1081,7 +1157,7 @@
   },
   "fileOperations.cancelRollback.reason.unverifiable.counted": "有 {countText} 個{count, plural, other {項目}}維持原樣：Cmdr 無法確認它們有沒有更動過。",
   "@fileOperations.cancelRollback.reason.unverifiable.counted": {
-    "sourceHash": "25fe620"
+    "sourceHash": "f352e13"
   },
   "fileOperations.cancelRollback.reason.spotTaken.named": "{name} 維持原樣：它原本的位置已經被別的東西佔走了。",
   "@fileOperations.cancelRollback.reason.spotTaken.named": {
@@ -1089,7 +1165,7 @@
   },
   "fileOperations.cancelRollback.reason.spotTaken.counted": "有 {countText} 個{count, plural, other {項目}}維持原樣：它們原本的位置已經被別的東西佔走了。",
   "@fileOperations.cancelRollback.reason.spotTaken.counted": {
-    "sourceHash": "a55ac9a"
+    "sourceHash": "aae0dc9"
   },
   "fileOperations.cancelRollback.reason.folderNotEmpty.named": "資料夾 {name} 維持原樣：它裡面現在有東西了。",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.named": {
@@ -1097,7 +1173,7 @@
   },
   "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "有 {countText} 個{count, plural, other {資料夾}}維持原樣：它們裡面現在有東西了。",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "fileOperations.cancelRollback.reason.failed.named": "無法復原 {name}。它所在的磁碟機可能沒有連接，或是唯讀的。",
   "@fileOperations.cancelRollback.reason.failed.named": {
@@ -1105,7 +1181,7 @@
   },
   "fileOperations.cancelRollback.reason.failed.counted": "無法復原 {countText} 個{count, plural, other {項目}}。它們所在的磁碟機可能沒有連接，或是唯讀的。",
   "@fileOperations.cancelRollback.reason.failed.counted": {
-    "sourceHash": "fa172fb"
+    "sourceHash": "69b4096"
   },
   "fileOperations.cancelRollback.reason.locked.named": "{name} 維持原樣：它被鎖定了，Cmdr 無法解鎖。",
   "@fileOperations.cancelRollback.reason.locked.named": {
@@ -1113,7 +1189,7 @@
   },
   "fileOperations.cancelRollback.reason.locked.counted": "有 {countText} 個{count, plural, other {項目}}維持原樣：它們被鎖定了，Cmdr 無法解鎖。",
   "@fileOperations.cancelRollback.reason.locked.counted": {
-    "sourceHash": "4830a5e"
+    "sourceHash": "17d44dd"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "無法刪除 {name}，這是留在目標位置的一個不完整副本。你可以放心刪掉它，Cmdr 下次連線到那裡時會再試一次。",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1227,9 +1303,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "記住在鑰匙圈中",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {記住在鑰匙圈中} windows {記住密碼} other {記住在鑰匙圈中}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "3fd7384"
+    "sourceHash": "42237e1"
   },
   "fileOperations.resticPassword.checking": "正在檢查密碼⋯",
   "@fileOperations.resticPassword.checking": {
@@ -1247,13 +1323,13 @@
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {資料夾名稱太長了（{byteCount}/{maxBytes} 位元組）} other {檔名太長了（{byteCount}/{maxBytes} 位元組）}}",
+  "fileOperations.validation.nameTooLong": "{kind, select, folder {資料夾名稱太長（{byteCount}/{maxBytes} {max, plural, other {位元組}}）} other {檔名太長（{byteCount}/{maxBytes} {max, plural, other {位元組}}）}}",
   "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "76a85fd"
+    "sourceHash": "4978a6f"
   },
-  "fileOperations.validation.pathTooLong": "完整路徑太長了（{byteCount}/{maxBytes} 位元組）",
+  "fileOperations.validation.pathTooLong": "完整路徑太長（{byteCount}/{maxBytes} {max, plural, other {位元組}}）",
   "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "1658c7a"
+    "sourceHash": "9aa3b43"
   },
   "fileOperations.validation.extensionChangeBlocked": "不允許更改副檔名（原本是「{oldExt}」）",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1271,21 +1347,25 @@
   "@fileOperations.validation.pathEmpty": {
     "sourceHash": "c7afbbc"
   },
-  "fileOperations.validation.pathNotAbsolute": "路徑必須是絕對路徑（以 / 開頭）",
+  "fileOperations.validation.pathNotAbsolute": "{platform, select, windows {路徑必須是絕對路徑（以磁碟機代號開頭，例如 C:\\，或以共享資料夾開頭，例如 \\\\server\\share）} other {路徑必須是絕對路徑（以 / 開頭）}}",
   "@fileOperations.validation.pathNotAbsolute": {
-    "sourceHash": "3c08374"
+    "sourceHash": "f910f77"
+  },
+  "fileOperations.validation.pathShareMissing": "請在伺服器後面加上共享資料夾的名稱，例如 \\\\server\\share",
+  "@fileOperations.validation.pathShareMissing": {
+    "sourceHash": "53f173e"
   },
   "fileOperations.validation.pathNullChar": "路徑裡有 Null 字元",
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "路徑太長了（{byteCount}/{maxBytes} 位元組）",
+  "fileOperations.validation.pathTotalTooLong": "路徑太長（{byteCount}/{maxBytes} {max, plural, other {位元組}}）",
   "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "30aca7d"
+    "sourceHash": "dd75780"
   },
-  "fileOperations.validation.pathSegmentTooLong": "路徑裡有一個資料夾名稱太長了（{byteCount}/{maxBytes} 位元組）",
+  "fileOperations.validation.pathSegmentTooLong": "路徑裡有一個資料夾名稱太長（{byteCount}/{maxBytes} {max, plural, other {位元組}}）",
   "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "75b2602"
+    "sourceHash": "c0773d3"
   },
   "fileOperations.transferTree.treeLabel": "這次傳輸的檔案",
   "@fileOperations.transferTree.treeLabel": {

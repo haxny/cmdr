@@ -27,13 +27,13 @@
   "@stateRecovery.license.openSettings": {
     "sourceHash": "3f94010"
   },
-  "stateRecovery.appStatus.title": "Cmdr kunde inte läsa vilka mappar dina paneler hade öppna, så panelerna börjar i din hemmapp",
+  "stateRecovery.appStatus.title": "{platform, select, windows {Cmdr kunde inte läsa vilka mappar dina paneler hade öppna, så panelerna börjar i din användarmapp} other {Cmdr kunde inte läsa vilka mappar dina paneler hade öppna, så panelerna börjar i din hemmapp}}",
   "@stateRecovery.appStatus.title": {
-    "sourceHash": "521f5eb"
+    "sourceHash": "1f92563"
   },
   "stateRecovery.operationLog.title": "Cmdr kunde inte läsa din åtgärdslogg, så loggen börjar om",
   "@stateRecovery.operationLog.title": {
-    "sourceHash": "0bfa904"
+    "sourceHash": "e4e9fb0"
   },
   "stateRecovery.chatHistory.title": "Cmdr kunde inte läsa dina chattar i Ask Cmdr, så chattlistan är tom",
   "@stateRecovery.chatHistory.title": {
@@ -46,6 +46,10 @@
   "stateRecovery.goToPathHistory.title": "Cmdr kunde inte läsa dina senaste sökvägar i ”Gå till mapp”, så listan börjar om",
   "@stateRecovery.goToPathHistory.title": {
     "sourceHash": "c1c95a1"
+  },
+  "stateRecovery.commandLineHistory.title": "Cmdr couldn’t read your command line history, so the list starts fresh",
+  "@stateRecovery.commandLineHistory.title": {
+    "sourceHash": "46eed5a"
   },
   "stateRecovery.searchHistory.title": "Cmdr kunde inte läsa dina senaste sökningar, så listan börjar om",
   "@stateRecovery.searchHistory.title": {
@@ -115,17 +119,17 @@
   "@stateRecovery.credentials.title": {
     "sourceHash": "e4821b8"
   },
-  "stateRecovery.credentials.body": "Det här händer efter en flytt till en ny dator. Cmdr frågar efter varje lösenord igen nästa gång det behövs.",
+  "stateRecovery.credentials.body": "{platform, select, windows {Det här händer efter en flytt till en ny dator. Cmdr frågar efter varje lösenord igen nästa gång det behövs.} other {Det här händer efter en flytt till en ny dator. Cmdr frågar efter varje lösenord igen nästa gång det behövs.}}",
   "@stateRecovery.credentials.body": {
-    "sourceHash": "afac266"
+    "sourceHash": "c89f267"
   },
   "stateRecovery.keptCopy": "Cmdr behöll den gamla filen på {path}.",
   "@stateRecovery.keptCopy": {
     "sourceHash": "634e87d"
   },
-  "stateRecovery.showInFinder": "Visa i Finder",
+  "stateRecovery.showInFinder": "{platform, select, macos {Visa i Finder} windows {Visa i Utforskaren} other {Visa i filhanteraren}}",
   "@stateRecovery.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "stateRecovery.dismiss": "Avfärda",
   "@stateRecovery.dismiss": {

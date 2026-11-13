@@ -61,7 +61,7 @@ import {
 } from './capture-runtime.ts'
 import { startCaptureStopwatch } from './capture-countdown.ts'
 import type { CaptureKind } from './capture-countdown.ts'
-import { EN_US_LOCALE_ARGS, pinUiLanguage } from '../test/e2e-shared/pin-locale.ts'
+import { EN_US_LOCALE_ARGS, OVERLAY_SCROLLBAR_ARGS, pinUiLanguage } from '../test/e2e-shared/pin-locale.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const desktopDir = join(here, '..')
@@ -138,6 +138,9 @@ let captureDataDir: string | null = null
 function ensureCaptureDataDir() {
   if (captureDataDir == null) {
     captureDataDir = mkdtempSync(join(tmpdir(), 'cmdr-i18n-capture-data-'))
+    // Where a capture writes a managed policy for the surfaces that photograph one. Absent until
+    // then, which reads as no policy. On `process.env` so the app and the spec both inherit it.
+    process.env.CMDR_MANAGED_PREFS_FILE = join(captureDataDir, 'managed-prefs.plist')
     // Default settings except the language, which is pinned: the app resolves it
     // from the machine's preference list, so a capture on a non-English Mac would
     // photograph every coupling screenshot in that language. The overflow pass
@@ -469,7 +472,9 @@ async function launchAndCapture(
   // The locale args make this an en-US machine for this process alone, so the
   // shots carry US dates and number grouping whatever the developer's region is.
   // See `test/e2e-shared/pin-locale.ts`.
-  appProc = spawn(binary, [...EN_US_LOCALE_ARGS], {
+  // Before the spread below: this is also what puts `CMDR_MANAGED_PREFS_FILE` on `process.env`.
+  const dataDir = ensureCaptureDataDir()
+  appProc = spawn(binary, [...EN_US_LOCALE_ARGS, ...OVERLAY_SCROLLBAR_ARGS], {
     cwd: desktopDir,
     stdio: 'inherit',
     env: {
@@ -483,7 +488,7 @@ async function launchAndCapture(
       ...mcpEnv,
       // Isolated, fresh data dir → default settings, reproducible, never the
       // developer's real prod store. See `ensureCaptureDataDir`.
-      CMDR_DATA_DIR: ensureCaptureDataDir(),
+      CMDR_DATA_DIR: dataDir,
       ...extraEnv,
     },
   })

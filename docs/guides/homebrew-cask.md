@@ -20,7 +20,7 @@ tap, trust, install, and a follow-up `brew upgrade` all succeeded, 2026-10-16.)
   that chain dies on its first step, while the single install works there and auto-updates Homebrew first.
 - A bare `brew install --cask cmdr` after `brew tap` doesn't trust anything, so it hits the untrusted-tap refusal.
 - Homebrew 7.0.0 and 7.0.1 loaded every cask while tapping, so auto-tapping an untrusted tap died with
-  `Cannot tap vdavid/tap: invalid syntax in tap!` (vdavid/cmdr#102; fixed in 7.0.2 by Homebrew/brew#23972).
+  `Cannot tap vdavid/tap: invalid syntax in tap!` (getcmdr/cmdr#102; fixed in 7.0.2 by Homebrew/brew#23972).
   `brew install` auto-updates Homebrew before tapping, which moves those users past it.
 
 The cask file in this repo, `apps/desktop/packaging/homebrew/cmdr.rb`, is the source of truth for the cask's **shape**:
@@ -38,15 +38,15 @@ lines, and pushes a `cmdr <version>` commit. Releases need zero extra work for b
 
 ### `HOMEBREW_TAP_DEPLOY_KEY` setup
 
-The bump job pushes to the tap over SSH with the `HOMEBREW_TAP_DEPLOY_KEY` Actions secret (stored in `vdavid/cmdr`): the
-private half of a deploy key that can write to `vdavid/homebrew-tap` and nothing else. `smb2` and `mtp-rs` push their
-formulas with their own keys of the same kind. The job skips cleanly when the secret is absent, so a missing key never
-fails a release. To replace it:
+The bump job pushes to the tap over SSH with the `HOMEBREW_TAP_DEPLOY_KEY` Actions secret (stored in `getcmdr/cmdr`):
+the private half of a deploy key that can write to `vdavid/homebrew-tap` and nothing else. `smb2` and `mtp-rs` push
+their formulas with their own keys of the same kind. The job skips cleanly when the secret is absent, so a missing key
+never fails a release. To replace it:
 
 1. `ssh-keygen -t ed25519 -f key -N "" -C "cmdr release workflow (tap bump)"`
 2. Add `key.pub` at `vdavid/homebrew-tap` > Settings > Deploy keys, with "Allow write access" on, and delete the old
    one.
-3. `gh secret set HOMEBREW_TAP_DEPLOY_KEY -R vdavid/cmdr < key`, then delete both key files.
+3. `gh secret set HOMEBREW_TAP_DEPLOY_KEY -R getcmdr/cmdr < key`, then delete both key files.
 
 ❌ Don't go back to a personal access token: even a fine-grained one is tied to your account, and a deploy key can only
 ever touch the tap.
@@ -55,18 +55,18 @@ ever touch the tap.
 
 This shape also satisfies a future `Homebrew/homebrew-cask` resubmission, so keep it intact.
 
-- **`url` points at `license.getcmdr.com/download/#{version}/universal`, not GitHub.** The 302 to GitHub Releases behind
-  it is fine: `brew audit` regex-matches only the _declared_ `url`/`homepage` strings, and never follows redirects. A
-  `github.com` URL in the cask would auto-fail the notability audit (needs 75+ stars; 225+ for self-submissions). Keep
-  `github.com` out of the cask file. Bonus: the endpoint logs downloads to D1, so brew installs show up in our
-  telemetry.
+- **`url` points at `license.getcmdr.com/download/#{version}/universal`, not GitHub.** The 302 behind it (to the EU
+  mirror, `download.getcmdr.com`, or GitHub for releases before 0.59.0) is fine: `brew audit` regex-matches only the
+  _declared_ `url`/`homepage` strings, and never follows redirects. A `github.com` URL in the cask would auto-fail the
+  notability audit (needs 75+ stars; 225+ for self-submissions). Keep `github.com` out of the cask file. Bonus: the
+  endpoint logs downloads to D1, so brew installs show up in our telemetry.
 - **`livecheck` reads `https://getcmdr.com/latest.json`**, the same Tauri updater manifest the app polls. The release
   flow already publishes it.
 - **`auto_updates true`**: Cmdr ships its own updater, so `brew upgrade` skips it unless `--greedy`.
 - **`depends_on macos: :big_sur`** means "Big Sur or later", and it sits one release ABOVE the app's own floor
-  (`minimumSystemVersion` is `10.15` in `tauri.conf.json`). That gap is Homebrew's, not ours: `:catalina` is a disabled
-  call in current Homebrew and raises `Error: Calling depends_on macos: :catalina is disabled!` when the cask loads, so
-  the whole cask fails to parse and `brew install` dies. Catalina can no longer be expressed at all
+  (`minimumSystemVersion` is `10.15` in `tauri.macos.conf.json`). That gap is Homebrew's, not ours: `:catalina` is a
+  disabled call in current Homebrew and raises `Error: Calling depends_on macos: :catalina is disabled!` when the cask
+  loads, so the whole cask fails to parse and `brew install` dies. Catalina can no longer be expressed at all
   (`MacOSVersion::SYMBOLS` starts at `:big_sur`, verified Homebrew 6.0.22, 2026-09-09), and Homebrew itself no longer
   runs there, so nobody loses a working install path. ❗ Don't "correct" this back down to match `minimumSystemVersion`:
   any symbol below `:big_sur` breaks every `brew install`. A Catalina user installs by downloading from the site, where
@@ -91,7 +91,7 @@ This shape also satisfies a future `Homebrew/homebrew-cask` resubmission, so kee
   `<prefix>/Caskroom/cmdr` dir next to that link, reads it as Homebrew's, and won't install its own or remove this one
   (`apps/desktop/src-tauri/src/cli/DETAILS.md` § "The menu item"). ❗ Copy this stanza into the tap only once a release
   that ships the script is out: against an older bundle, `brew install` fails on the missing link source. The script
-  path is pinned in three places: here, `tauri.conf.json` `bundle.macOS.files`, and `cli::install::BUNDLE_SCRIPT`.
+  path is pinned in three places: here, `tauri.macos.conf.json` `bundle.macOS.files`, and `cli::install::BUNDLE_SCRIPT`.
 - **`zap` paths** were verified on a prod machine. `~/Library/HTTPStorages/` is deliberately absent (Cmdr doesn't create
   it).
 
@@ -125,7 +125,7 @@ install. Full install testing needs a clean machine or a VM.
 
 ## Resubmitting to Homebrew/homebrew-cask
 
-The tap is the live channel until `vdavid/cmdr` clears Homebrew's notability bar. Then the goal is a tap-free
+The tap is the live channel until `getcmdr/cmdr` clears Homebrew's notability bar. Then the goal is a tap-free
 `brew install --cask cmdr` straight from `Homebrew/homebrew-cask`.
 
 The self-submission bar is 90 forks / 90 watchers / 225 stars; for a non-owner submitter it's 30 forks / 30 watchers /

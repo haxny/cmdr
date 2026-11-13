@@ -3,7 +3,7 @@
 The deterministic, cheap folder-importance score that any expensive feature consumes (the in-app agent, the media-ML
 enrichment scheduler, future disk-cleanup / prefetch). This doc covers what's SUBSYSTEM-WIDE plus the top-level files no
 area subdir owns; each area documents itself. What the subsystem still owes: GitHub issues
-[#228](https://github.com/vdavid/cmdr/issues/228) and [#229](https://github.com/vdavid/cmdr/issues/229).
+[#228](https://github.com/getcmdr/cmdr/issues/228) and [#229](https://github.com/getcmdr/cmdr/issues/229).
 
 Read this before any non-trivial work here: editing, planning, reorganizing, or advising.
 
@@ -171,11 +171,12 @@ stand-in for the MDItem query.
 `SAMPLE_CAP` is a guess until measured on a real home; the caller hands the sampler only the paths it can use, not the
 whole volume's, which is worth ~60 MB of transient on a local volume.
 
-## The visit signal (`apps/desktop/src-tauri/src/commands/importance.rs` + the store's `visits` table)
+## The visit signal (`apps/desktop/src-tauri/src/commands/importance.rs` + `visits-{id}.db`)
 
 A typed `record_visit(Location)` IPC command the frontend's navigation-commit point calls fire-and-forget (the
 `persistLastUsedPath` hook in `apps/desktop/src/lib/file-explorer/pane/persistence-subscriber.svelte.ts`, alongside the
-existing last-used-path save). It persists a compact per-volume `visits` row: **counts and timestamps only, no content,
+existing last-used-path save). It persists a compact per-volume `visits` row in the volume's visits file, apart from the
+weights so backups keep it and skip them (`store/DETAILS.md` § Two files): **counts and timestamps only, no content,
 local-only** — the privacy-sane shape, noted in `docs/security.md`. The scorer's visit-activity signal reads it on the
 next recompute.
 
@@ -188,9 +189,9 @@ reads is dead weight), gated on the registered volume's TYPED kind (`indexing::v
 **A visit is stored in the store's path space, not as the app path the pane hands over.** The recompute looks visits up
 by each folder's index-relative path (`scheduler/recompute.rs::load_visits`), which is absolute only on the boot disk,
 so the command strips the registered volume's root first (`apps/desktop/src-tauri/src/location/store_path.rs`, shared
-with the agent's importance tools): `/Volumes/naspi-1/papers` → `/papers`, and a cloud drive's folder relative to the
-DRIVE's root (its store is the drive's own, though `root`'s index walks it). A path off its volume's root, or a volume
-with no live root, records nothing. Rows written before this as app paths (`/Volumes/…`,
+with the agent's importance tools): `/Volumes/testshare-1/documents` → `/documents`, and a cloud drive's folder relative
+to the DRIVE's root (its store is the drive's own, though `root`'s index walks it). A path off its volume's root, or a
+volume with no live root, records nothing. Rows written before this as app paths (`/Volumes/…`,
 `/Users/…/Library/CloudStorage/…` on non-root stores; seen in a prod data dir, 2026-10-26) are inert: they match no
 folder, and rewriting them is ambiguous once the mount moved. Pinned by `commands::importance::tests`.
 
@@ -243,19 +244,20 @@ and moves on; the recompute callers `let _ =` the result, so a checkpoint hiccup
 ## The shared writer registry (`writer_registry.rs`)
 
 The one-writer-per-DB invariant must hold in spirit, not be papered over by WAL busy-timeouts: both `record_visit` and
-every recompute write to a volume's `importance.db`. `WriterRegistry` (owned by the `ImportanceScheduler`, in Tauri
-managed state) hands both a SHARED long-lived `ImportanceWriter` per volume, created lazily on first use and living
-until the volume's importance database is removed. `record_visit` reaches it via
-`app.try_state::<Arc<ImportanceScheduler>>()`; the scheduler's recompute reaches it via `writer_for`. Creation reserves
-the slot then builds outside the map lock, so two concurrent first-uses can't race two threads onto one DB. Keyed by
-volume id and independent of the index registry, so a writer outlives an unmount and a late `record_visit` or queued
-recompute still has one writer to go through.
+every recompute write to a volume's importance stores (one connection: the weights, with the visits file ATTACHed).
+`WriterRegistry` (owned by the `ImportanceScheduler`, in Tauri managed state) hands both a SHARED long-lived
+`ImportanceWriter` per volume, created lazily on first use and living until the volume's importance database is removed.
+`record_visit` reaches it via `app.try_state::<Arc<ImportanceScheduler>>()`; the scheduler's recompute reaches it via
+`writer_for`. Creation reserves the slot then builds outside the map lock, so two concurrent first-uses can't race two
+threads onto one DB. Keyed by volume id and independent of the index registry, so a writer outlives an unmount and a
+late `record_visit` or queued recompute still has one writer to go through.
 
-**The one thing that ends a writer early is its database being deleted.** The scheduler registers as the importance
-store's holder, and a removal (a forgotten or evicted volume) calls `WriterRegistry::retire` first: the thread is shut
-down and joined, and the next `writer_for` builds a fresh one on a fresh database. A pass looks at its stop signal right
-before it asks for a writer, because asking CREATES the database and a forgotten volume has just had its one deleted.
-The whole mechanism: `crates/cmdr-index/DETAILS.md` § "A volume's files, and the one door they leave by".
+**The one thing that ends a writer early is its database being deleted.** The scheduler registers as the holder of both
+importance stores, and a removal (a forgotten or evicted volume, or a rebuild, which takes the weights alone) calls
+`WriterRegistry::retire` first: the thread is shut down and joined, and the next `writer_for` builds a fresh one on a
+fresh database. A pass looks at its stop signal right before it asks for a writer, because asking CREATES the database
+and a forgotten volume has just had its one deleted. The whole mechanism: `crates/cmdr-index/DETAILS.md` § "A volume's
+files, and the one door they leave by".
 
 ## Synthetic-home fixture generator (`fixtures.rs`, `cfg(test)`)
 
@@ -283,4 +285,4 @@ Three `crates/index-query` binaries, each documented next to the code it drives:
 - No IPC surface beyond `record_visit`; no user-facing strings, no i18n (`record_visit` and the dev bins are invisible
   to the app UI).
 - Weight tuning against real trees and the `kMDItemLastUsedDate` sampling cost are both open — GitHub issues
-  [#228](https://github.com/vdavid/cmdr/issues/228) and [#229](https://github.com/vdavid/cmdr/issues/229).
+  [#228](https://github.com/getcmdr/cmdr/issues/228) and [#229](https://github.com/getcmdr/cmdr/issues/229).

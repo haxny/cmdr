@@ -33,7 +33,7 @@ use cmdr_operations::{
 /// Moves a file or directory to the macOS Trash via NSFileManager.
 #[tauri::command]
 #[specta::specta]
-pub async fn move_to_trash(path: String) -> Result<(), MutationError> {
+pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::Initiator) -> Result<(), MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
     let expanded = expand_tilde(&path);
     let path_buf = PathBuf::from(&expanded);
@@ -43,19 +43,16 @@ pub async fn move_to_trash(path: String) -> Result<(), MutationError> {
     crate::downloads::note_pending_write_for_cmdr(&path_buf);
 
     // Journal as a one-item trash op (captures the in-trash location + the
-    // subtree's search leaves), mirroring the batch trash path. Initiator
-    // threading through this command lands with the provenance-completion pass.
+    // subtree's search leaves), mirroring the batch trash path.
     match tokio::time::timeout(
         Duration::from_secs(15),
-        tokio::task::spawn_blocking(move || {
-            engine.trash_single_journaled(&path_buf, cmdr_operation_log::types::Initiator::User)
-        }),
+        tokio::task::spawn_blocking(move || engine.trash_single_journaled(&path_buf, initiator)),
     )
     .await
     {
         Ok(Ok(result)) => result.map(|_in_trash| ()),
         Ok(Err(join_err)) => Err(MutationError::Unexpected {
-            detail: format!("the trash task didn't finish: {join_err}"),
+            detail: format!("the trash task didn't finish: {join_err}").into(),
         }),
         Err(_) => Err(MutationError::TimedOut),
     }
@@ -81,7 +78,7 @@ pub async fn get_trash_dir(path: String) -> Result<Option<String>, MutationError
     {
         Ok(Ok(dir)) => Ok(dir.map(|p| p.to_string_lossy().into_owned())),
         Ok(Err(join_err)) => Err(MutationError::Unexpected {
-            detail: format!("the trash-directory lookup didn't finish: {join_err}"),
+            detail: format!("the trash-directory lookup didn't finish: {join_err}").into(),
         }),
         Err(_) => Err(MutationError::TimedOut),
     }
@@ -97,7 +94,7 @@ pub async fn get_trash_dir(path: String) -> Result<Option<String>, MutationError
 #[specta::specta]
 pub async fn check_rename_permission(path: String, volume_id: Option<String>) -> Result<(), MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
-    let volume_id_str = volume_id.unwrap_or_else(|| "root".to_string());
+    let volume_id_str = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&path));
 
     // Non-local volume paths are volume-relative; never tilde-expand them.
     let path_buf = if volume_id_str == "root" {
@@ -109,7 +106,7 @@ pub async fn check_rename_permission(path: String, volume_id: Option<String>) ->
     timeout_detached_typed(
         Duration::from_secs(2),
         || MutationError::TimedOut,
-        |detail| MutationError::Unexpected { detail },
+        |detail| MutationError::Unexpected { detail: detail.into() },
         engine.check_rename_permission_for_volume(path_buf, volume_id_str),
     )
     .await
@@ -154,7 +151,7 @@ async fn check_rename_validity_with(
         });
     };
     let expanded_dir = expand_tilde(&dir);
-    let volume_id_str = volume_id.unwrap_or_else(|| "root".to_string());
+    let volume_id_str = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&dir));
 
     // Detached: conflict detection on a non-local volume LISTS the directory, so
     // on MTP a bare timeout would drop a listing mid-`GetObjectInfo`. A live
@@ -163,7 +160,7 @@ async fn check_rename_validity_with(
     timeout_detached_typed(
         io_budget_for_volume(&volume_id_str, Duration::from_secs(2)),
         || MutationError::TimedOut,
-        |detail| MutationError::Unexpected { detail },
+        |detail| MutationError::Unexpected { detail: detail.into() },
         async move {
             // Priced inside the budget, as before: the estimate reads the cached price table.
             let check = engine
@@ -193,7 +190,7 @@ pub async fn rename_file(
     to: String,
     force: bool,
     volume_id: Option<String>,
-    initiator: Option<cmdr_operation_log::types::Initiator>,
+    initiator: cmdr_operation_log::types::Initiator,
 ) -> Result<MutationReply, MutationError> {
     rename_file_replying(
         from,
@@ -212,11 +209,11 @@ pub(crate) async fn rename_file_replying(
     to: String,
     force: bool,
     volume_id: Option<String>,
-    initiator: Option<cmdr_operation_log::types::Initiator>,
+    initiator: cmdr_operation_log::types::Initiator,
     on_settled: impl FnOnce(MutationSettled) + Send + 'static,
 ) -> Result<MutationReply, MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
-    let volume_id_str = volume_id.unwrap_or_else(|| "root".to_string());
+    let volume_id_str = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&from));
 
     let (from_path, to_path) = if volume_id_str != "root" {
         // Non-local volume paths are volume-relative; never tilde-expand them.
@@ -230,13 +227,7 @@ pub(crate) async fn rename_file_replying(
     // wedges the phone.
     reply_within(
         MUTATION_REPLY_DEADLINE,
-        engine.rename_managed(
-            from_path,
-            to_path,
-            force,
-            volume_id_str,
-            initiator.unwrap_or(cmdr_operation_log::types::Initiator::User),
-        ),
+        engine.rename_managed(from_path, to_path, force, volume_id_str, initiator),
         on_settled,
     )
     .await
@@ -313,7 +304,7 @@ mod tests {
         );
 
         let result = check_rename_permission(
-            "sftp://ada@nas.local:22/srv/data/nothing-here.xml".to_string(),
+            "sftp://test_user_1@testnas.local:22/srv/data/nothing-here.xml".to_string(),
             Some(volume_id.to_string()),
         )
         .await;
@@ -330,7 +321,7 @@ mod tests {
     #[tokio::test]
     async fn an_unregistered_volume_skips_the_local_rename_preflight() {
         let result = check_rename_permission(
-            "sftp://ada@nas.local:22/srv/data/nothing-here.xml".to_string(),
+            "sftp://test_user_1@testnas.local:22/srv/data/nothing-here.xml".to_string(),
             Some("sftp-never-registered-test".to_string()),
         )
         .await;
@@ -469,7 +460,7 @@ mod tests {
             "/docs/new.txt".to_string(),
             false,
             Some(volume_id.to_string()),
-            None,
+            cmdr_operation_log::types::Initiator::User,
             move |settled| {
                 let _ = tx.send(settled);
             },
@@ -541,7 +532,7 @@ mod tests {
             new.to_string_lossy().to_string(),
             false,
             None,
-            None,
+            cmdr_operation_log::types::Initiator::User,
             |_| {},
         )
         .await;
@@ -564,7 +555,7 @@ mod tests {
             new.to_string_lossy().to_string(),
             false,
             None,
-            None,
+            cmdr_operation_log::types::Initiator::User,
             |_| {},
         )
         .await;
@@ -588,7 +579,7 @@ mod tests {
             new.to_string_lossy().to_string(),
             true,
             None,
-            None,
+            cmdr_operation_log::types::Initiator::User,
             |_| {},
         )
         .await;
@@ -608,7 +599,11 @@ mod tests {
         let file = tmp.join("trash_me.txt");
         fs::write(&file, "goodbye").unwrap();
         let _trash = cmdr_operations::testing::TrashCleanup::of(&[&file]);
-        let result = move_to_trash(file.to_string_lossy().to_string()).await;
+        let result = move_to_trash(
+            file.to_string_lossy().to_string(),
+            cmdr_operation_log::types::Initiator::User,
+        )
+        .await;
         assert!(result.is_ok());
         assert!(!file.exists());
     }
@@ -616,7 +611,11 @@ mod tests {
     #[tokio::test]
     #[cfg(target_os = "macos")]
     async fn test_move_to_trash_nonexistent() {
-        let result = move_to_trash("/nonexistent_12345/trash_me.txt".to_string()).await;
+        let result = move_to_trash(
+            "/nonexistent_12345/trash_me.txt".to_string(),
+            cmdr_operation_log::types::Initiator::User,
+        )
+        .await;
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), MutationError::NotFound { .. }));
     }

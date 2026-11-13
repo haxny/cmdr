@@ -7,7 +7,7 @@
         WriteOperationError,
         ConflictResolution,
     } from '#lib/file-explorer/types.js'
-    import type { OpKind, RollbackSupport, SpaceShortfall } from '#lib/ipc/bindings.js'
+    import type { MacOnlyFiles, OpKind, RollbackSupport, SpaceShortfall } from '#lib/ipc/bindings.js'
     import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialog-props.js'
     import { getSetting } from '#lib/settings/index.js'
     import { isOperationLogRecording } from '#lib/operation-log/recording.js'
@@ -38,7 +38,9 @@
     import { stallNoticeFor, waitLineFor } from './transfer-stall'
     import TransferStallNotice from './TransferStallNotice.svelte'
     import { archivePhaseLabel, isIndeterminateProgressPhase, progressCountKind } from '../progress-readout'
-    import { rollbackConfirmVariant, reversalTitleKey } from '../reversal-wording'
+    import { rollbackConfirmVariant, reversalTitleKey, type LiveRollbackBlock } from '../reversal-wording'
+    import { registerProgressRollbackAsker } from '../tool-rollback.svelte'
+    import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
     import TransferRollbackControls from './TransferRollbackControls.svelte'
     import { createTransferRollback } from './transfer-rollback.svelte'
     import { conflictPolicyCaption } from './conflict-policy-labels'
@@ -65,6 +67,8 @@
         /** Started only. */
         sourcePaths?: string[]
         sourceFolderPath: string
+        /** Shown in place of `sourceFolderPath` when that path means nothing to the user (a drop from another app). */
+        sourceDisplay?: string
         /** Destination path (not applicable for delete/trash) */
         destinationPath?: string
         destinationName?: string
@@ -84,6 +88,8 @@
         /** Source filenames known to conflict at dest (from TransferDialog's pre-flight scan).
          *  Forwarded to the BE so it can bulk-skip them upfront under `Skip all`. */
         preKnownConflicts?: string[]
+        /** Copy, move, compress: the setup dialog's "Skip Mac-only hidden files" answer. */
+        macOnlyFiles?: MacOnlyFiles
         /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
         spaceShortfall?: SpaceShortfall
         /** Per-item sizes for trash progress (from scan or drive index, optional) */
@@ -92,7 +98,9 @@
          *  queue row can say "2 folders and 1 file". */
         fileCount?: number
         folderCount?: number
-        /** Who triggered this operation (`aiClient` for MCP-originated writes). */
+        /** Who started this operation, for the backend's provenance record. Required
+         *  on its birth props (`TransferProgressPropsData`); an adopted view starts
+         *  nothing, so it has none. */
         initiator?: Initiator
         /** Rename mode: the one source moves into `destinationPath` under this name. */
         newName?: string
@@ -109,7 +117,7 @@
          *  dialog-scoped F2, and the auto-queue path (an op admitted as Queued).
          *  Optional so existing callers/tests that don't background stay valid. */
         onQueue?: (operationId: string) => void
-        /** MCP round-trip id, present only for an auto-confirmed MCP op. Passed to
+        /** MCP round-trip id, present only for an op a `dialog_confirm` pressed. Passed to
          *  the state machine so it replies with the spawned operationId. */
         mcpRequestId?: string
     }
@@ -123,6 +131,7 @@
         operationType,
         sourcePaths = [],
         sourceFolderPath,
+        sourceDisplay,
         destinationPath,
         destinationName,
         direction,
@@ -131,6 +140,7 @@
         destVolumeId,
         conflictResolution,
         preKnownConflicts,
+        macOnlyFiles,
         spaceShortfall,
         itemSizes,
         fileCount,
@@ -193,7 +203,7 @@
     const sourceVolume = $derived(volumes.find((v) => v.id === sourceVolumeId))
     const destVolume = $derived(volumes.find((v) => v.id === destVolumeId))
     const sourceLabel = $derived(
-        deriveTransferLabel(sourceFolderPath, sourceVolume?.path ?? '/', sourceVolume?.name ?? ''),
+        sourceDisplay ?? deriveTransferLabel(sourceFolderPath, sourceVolume?.path ?? '/', sourceVolume?.name ?? ''),
     )
     const destinationLabel = $derived(
         deriveTransferLabel(destinationPath ?? '/', destVolume?.path ?? '/', destVolume?.name ?? ''),
@@ -228,11 +238,13 @@
         destVolumeId,
         conflictResolution,
         preKnownConflicts,
+        macOnlyFiles,
         spaceShortfall,
         itemSizes,
         fileCount,
         folderCount,
-        initiator,
+        // An adopted view starts nothing, so this reaches no log. ❌ Never `user`: it isn't one's.
+        initiator: initiator ?? 'aiClient',
         newName,
         // Asked at the moment of completion, so flipping it mid-transfer counts.
         keepOpenWhenDone: () => getSetting('fileOperations.keepProgressOpenWhenDone'),
@@ -276,6 +288,27 @@
         rollbackSupport: () => rollbackSupport,
         operationSettled: () => progress.operationSettled,
         rollBack: () => void progress.handleCancel(true),
+    })
+
+    /** Who asked the question on show, when a tool did. The dialog's own Rollback button clears it:
+     *  that's a person's press, with nothing to guard. */
+    let rollbackAskedBy = $state<ToolInitiator | undefined>(undefined)
+
+    /** A tool's question about the operation on show goes through this dialog's own, so nothing
+     *  stacks a second one over it (`../tool-rollback.svelte.ts`). The verdict is the button's. */
+    function askRollbackFromTool(startedBy: ToolInitiator | undefined): LiveRollbackBlock | null {
+        if (operationSettled) return 'notRunning'
+        if (isRollingBack || isCancelling) return 'alreadyRollingBack'
+        if (isScanning) return 'nothingWrittenYet'
+        rollbackAskedBy = startedBy
+        rollback.request()
+        return rollback.confirming ? null : 'cantReverse'
+    }
+
+    $effect(() => {
+        const operationId = progress.operationId
+        if (operationId === null) return
+        return registerProgressRollbackAsker(operationId, askRollbackFromTool)
     })
     const conflictPolicy = $derived(progress.conflictPolicy)
     /** The finished operation this dialog stays open on, or `null` while it runs
@@ -648,6 +681,7 @@
             }}
             onCancel={(wantsRollback: boolean) => {
                 if (wantsRollback) {
+                    rollbackAskedBy = undefined
                     rollback.request()
                     return
                 }
@@ -665,7 +699,7 @@
         {#if showDirection && destinationPath}
             <DirectionIndicator
                 id={DIRECTION_ID}
-                sourcePath={sourceFolderPath}
+                sourcePath={sourceDisplay ?? sourceFolderPath}
                 {destinationPath}
                 {direction}
                 {sourceLabel}
@@ -713,7 +747,7 @@
 
             <div class="scan-wait-section">
                 <ScanPhaseBody
-                    {sourceFolderPath}
+                    sourceFolderPath={sourceDisplay ?? sourceFolderPath}
                     scanFilesFound={scan.filesFound}
                     scanDirsFound={scan.dirsFound}
                     scanBytesFound={scan.bytesFound}
@@ -798,7 +832,12 @@
      Rollback is blocked, since a move that reaches its source-deletion phase with
      the question up would otherwise still be promising a journey home. -->
 {#if rollback.confirming}
-    <RollbackConfirmDialog variant={rollback.variant} onConfirm={rollback.confirm} onCancel={rollback.dismiss} />
+    <RollbackConfirmDialog
+        variant={rollback.variant}
+        startedBy={rollbackAskedBy}
+        onConfirm={rollback.confirm}
+        onCancel={rollback.dismiss}
+    />
 {/if}
 
 <!-- The done state's Undo asks the history dialog's own question, worded by what
@@ -806,8 +845,8 @@
 {#if doneUndo.confirming && undoState.kind === 'ready'}
     <RollbackConfirmDialog
         variant={rollbackConfirmVariant(undoState.opKind)}
-        finishing={undoState.finishing}
-        onConfirm={() => void doneUndo.confirm()}
+        rest={undoState.rest}
+        onConfirm={() => doneUndo.confirm()}
         onCancel={doneUndo.dismiss}
     />
 {/if}

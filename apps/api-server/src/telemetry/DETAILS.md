@@ -23,7 +23,7 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   `heartbeat-sql.test.ts` (the INSERTs against a real SQLite with the real migrations),
   `download-and-update-check.test.ts`, `error-report.test.ts`, `error-report-intake.test.ts`,
   `error-report-eviction.test.ts`, `error-report-amend.test.ts`, `feedback.test.ts`. The route-level R2/KV/D1 fakes live
-  in `error-report-test-helpers.ts`; the Resend mock can't (`vi.mock` is hoisted per file).
+  in `error-report-test-helpers.ts`; the `sendEmail` mock can't (`vi.mock` is hoisted per file).
 
 ## Request flows
 
@@ -38,7 +38,7 @@ Heartbeat: POST /heartbeat → rate-limit by IP (HEARTBEAT_LIMITER, 429 if over)
 
 Feedback: POST /feedback → rate-limit by IP (FEEDBACK_LIMITER, 429 if over) → validate shape (required feedback text ≤ 100k code points + appVersion/osVersion, optional email/buildMode/errorReportId) → AWAITED D1 write to `feedback` (failure → soft 502 so the app offers a retry) → 204 → the 3-hourly cron files its card and mails it in the report digest (`../../DETAILS.md` § Cron handler)
 
-Download redirect: GET /download/:version/:arch → write to D1 (fire-and-forget) → 302 to GitHub Releases
+Download redirect: GET /download/:version/:arch → write to D1 (fire-and-forget) → 302 to the EU mirror (`download.getcmdr.com`) for 0.59.0 and later, else GitHub Releases
 
 Update check proxy: GET /update-check/:version → hash IP with daily salt → INSERT OR IGNORE into D1 (fire-and-forget) → 302 to latest.json
 ```
@@ -99,16 +99,31 @@ app spooled since its last successful one. Identity is the random `anal_<uuid>` 
 `docs/specs/network-chatter-plan.md` § Wire contract.
 
 **The beat.** Required: `analId`, `appVersion` (semver), `osVersion`, `arch`. Optional: `buildMode`, `config` (an
-arbitrary object stored verbatim as `config_json`), `uptimeSeconds`, and `events`. The config is a single JSON blob, not
-per-field columns, so new settings absorb without a migration: DAU/engagement queries never touch it. Caps: 256 KB whole
-body (read through `readCappedBody`), 16 KB config blob. No UNIQUE/dedup constraint: every beat is kept, and DAU
-(`COUNT(DISTINCT anal_id)`) and app hours are computed at query time by `/admin/heartbeat-dau`.
+arbitrary object stored verbatim as `config_json`), `uptimeSeconds`, `events`, and `installChannel`. The config is a
+single JSON blob, not per-field columns, so new settings absorb without a migration: DAU/engagement queries never touch
+it. Caps: 256 KB whole body (read through `readCappedBody`), 16 KB config blob. No UNIQUE/dedup constraint: every beat
+is kept, and DAU (`COUNT(DISTINCT anal_id)`) and app hours are computed at query time by `/admin/heartbeat-dau`.
 
 **`uptimeSeconds`** is the app runtime this beat accounts for that no earlier successful beat reported, so summing it
 per day gives app hours regardless of how often the app beats. A non-negative integer or 400; clamped to seven days
 (`maxUptimeSeconds`) rather than rejected, since a beat that big is a client bug and the beat is still worth its DAU.
 Old clients send none and the row stores NULL, which the engagement query reads as one hour (they beat hourly):
 `SUM(COALESCE(uptime_seconds, 3600)) / 3600`. See `../admin/DETAILS.md`.
+
+**Where the install came from** (migration `0031`). Two per-beat columns, each NULL when unknown, and neither can fail
+the beat (they're enrichments; a 400 would make the client resend forever):
+
+- `country`: `request.cf.country` when it's an ISO-2 code, NULL when absent, `XX` (Cloudflare has none), or `T1` (Tor).
+  Cloudflare derives it per request; the IP is still never stored.
+- `install_channel`: `installChannel` when it's `"homebrew"` or `"direct"`; anything else, `null`, or absent is NULL.
+
+There's no download date: the macOS quarantine stamp it would come from is zeroed when the app is copied out of the DMG,
+so the client can't know it.
+
+The same batch upserts the install's `install_summary` row (`upsertInstallSummarySql`): first beat, first non-NULL
+country and channel, and the first beat's own country (`first_beat_country`, set on the insert only). The beat binds its
+own `created_at` so the summary's `first_beat_at` matches it exactly. Why the table exists and what else keeps it in
+step: `../admin/DETAILS.md` § Install summary.
 
 **Events** (`analytics_event`): each is `{ event, timestamp, properties }`. The name matches `^[a-z0-9_$]{1,100}$`, the
 timestamp is RFC 3339 with a `Z` or an offset, between 2025-01-01 and a day past our clock, normalized to UTC, and
@@ -122,12 +137,13 @@ and every server-side "when" use `received_at`. `event_id` has a unique index an
 beat retried after its 204 got lost stores each event once; events without an id can't be deduped and are stored each
 time.
 
-**One batch, awaited.** The heartbeat row and the events go in ONE `db.batch` (a transaction), and the route awaits it:
-a 204 tells the app both are stored, which is its signal to truncate the spool; a D1 failure answers a soft 502 so it
-keeps them. The events travel as ONE bound JSON parameter unpacked by `json_each` (`insertEventsSql`), because one
-statement per event puts up to 500 statements in the batch against D1's per-invocation query limit, and a multi-row
-`VALUES` hits D1's 100-bound-parameter cap at 16 events. `json_each` in D1 was verified with a read-only
-`wrangler d1 execute --remote` (2026-09-24); `heartbeat-sql.test.ts` proves the columns land right on real SQLite.
+**One batch, awaited.** The heartbeat row, the install-summary upsert, and the events go in ONE `db.batch` (a
+transaction), and the route awaits it: a 204 tells the app both are stored, which is its signal to truncate the spool; a
+D1 failure answers a soft 502 so it keeps them. The events travel as ONE bound JSON parameter unpacked by `json_each`
+(`insertEventsSql`), because one statement per event puts up to 500 statements in the batch against D1's per-invocation
+query limit, and a multi-row `VALUES` hits D1's 100-bound-parameter cap at 16 events. `json_each` in D1 was verified
+with a read-only `wrangler d1 execute --remote` (2026-09-24); `heartbeat-sql.test.ts` proves the columns land right on
+real SQLite.
 
 **D1 is the only destination.** The relayed events stop at `analytics_event`; the Worker calls no third party for them
 (`heartbeat.test.ts` § "no third party" pins it). PostHog only sees the website's own in-browser events.
@@ -153,6 +169,11 @@ D1 table `downloads`. One row per download event with `app_version`, `arch`, `co
   download burst costs one origin fetch. D1 stores the RESOLVED version, never `latest`. When neither source answers,
   the handler 302s to the GitHub releases page and writes NO row. `getcmdr.com/download/latest/<arch>` is the public
   face of this, an nginx redirect in `apps/website/nginx.conf`.
+- **Where it redirects: the EU mirror from 0.59.0 on, GitHub before.** `releaseFileUrl` sends a version at or past
+  `firstMirroredVersion` (0.59.0, backfilled 2026-11-05) to `download.getcmdr.com/v<version>/<file>`, and anything older
+  to its GitHub release, which keeps every version. No lookup: the release pipeline mirrors every release before it goes
+  Latest, so the boundary is a constant. Lower it only after backfilling the older releases with
+  `scripts/release-mirror.sh`. `docs/guides/releasing.md` § Where downloads are served from.
 - **`/download/:version/checksums` is a sibling redirect, not an architecture.** It resolves `latest` through the same
   `resolveLatestVersion` and 302s to the release's `checksums.txt`, which the website links as `SHA-256 checksums` in
   the download card so a person who took a DMG from the site can verify it (the Homebrew cask and the updater already
@@ -208,6 +229,15 @@ only track visitors, and download tracking only captures installs). Each unique 
 combo gets one row (`INSERT OR IGNORE` with a UNIQUE constraint handles dedup for free). The IP goes through the same
 peppered `hashCallerIp` as `/download`. The cron handler aggregates raw rows into `daily_active_users` daily and prunes
 the raw rows at seven days.
+
+- **A semver pre-release (`0.58.1-pipelinetest.2`) gets the 302 but no row.** Gotcha/Why: the route once took
+  `versionPattern` (release only), so an installed pipeline-test build got a 400 on every check, which the app rightly
+  logs at error (a 4xx means Cmdr and its server disagree) and auto-sent (cmdr-reports#97, #98). The manifest serves it
+  like any build, so it updates to the next release. No row because every pre-release today is David's pipeline test
+  (`docs/guides/releasing.md` § Testing the pipeline), and the dashboard's version comparators split on `.` and assume
+  `MAJOR.MINOR.PATCH`. If Cmdr ever ships public release candidates, count them here and teach the dashboard semver.
+- **`/heartbeat` stays release-only** (`versionPattern`): a pre-release beat is a 400 the app drops without a log line
+  (`BeatOutcome::Refused`), which keeps test builds out of the stats the same way.
 
 ## Error reports
 
@@ -320,8 +350,8 @@ Three layers keep the bucket bounded:
    the LOW watermark, and re-runs `tryEvict`.
 3. **R2 lifecycle rule**: `expire-error-reports-90-days` expires objects under the `error-reports/` prefix after 90
    days, applied by `../../scripts/setup-cf-infra.sh` (live since 2026-10-05; verified with
-   `wrangler r2 bucket lifecycle list cmdr-error-reports`). ❗ It's prefix-scoped on purpose: the same bucket holds the
-   license backups under `backups/licenses/`, which an unscoped rule would delete. The bucket's other rule is
+   `wrangler r2 bucket lifecycle list cmdr-error-reports-eu -J eu`). ❗ It's prefix-scoped on purpose: the same bucket
+   holds the license backups under `backups/licenses/`, which an unscoped rule would delete. The bucket's other rule is
    Cloudflare's default 7-day abort of incomplete multipart uploads.
 
 **Amendment sidecars are never candidates in their own right.** `tryEvict` filters `.amend.json` objects out of the

@@ -24,13 +24,20 @@ import { boundShortcuts } from '#lib/shortcuts/index.js'
 import type { FileEntry, SelectPayload } from '../types'
 import { getSetting, setSetting } from '#lib/settings/index.js'
 import { addToast } from '#lib/ui/toast/index.js'
-import { capabilitiesFor, paneFolderCanBeFavorited, rowCanShareLink, rowIsOsVisible } from './volume-capabilities'
+import {
+  capabilitiesFor,
+  paneFolderCanBeFavorited,
+  rowCanShareLink,
+  rowCanHoldTags,
+  rowIsOsVisible,
+} from './volume-capabilities'
 import { canOpenTerminalIn } from '#lib/open-terminal/terminal-target.js'
 import { isFileListBackgroundClick } from './pane-background-dblclick'
 import { sameKindTargetFor } from './select-same-kind'
 import DoubleClickPaneHintToastContent from './DoubleClickPaneHintToastContent.svelte'
 import { readPressedRows } from './pressed-rows'
 import { contextMenuRuleApp } from './open-rules-setting'
+import { createDoublePress } from '../views/row-activation'
 
 /** Shift+click args: extend the range from the cursor to the clicked row. */
 export interface ExtendSelectionFromMouseArgs {
@@ -62,7 +69,7 @@ export interface PanePointerDeps {
   fetchCursorEntry: () => void
   /** Shift+click: extend the range from the cursor to the clicked row. */
   extendSelectionFromMouse: (args: ExtendSelectionFromMouseArgs) => void
-  /** Cmd+click: toggle the clicked row (a no-op on `..`). */
+  /** Cmd+click: toggle a row (a no-op on `..`): the clicked one, and first the cursor row when nothing is selected. */
   toggleSelectionAt: (index: number, hasParent: boolean) => void
   /** End the Shift+click anchor gesture. */
   clearRangeState: () => void
@@ -84,22 +91,48 @@ export interface PanePointer {
   handleContextMenu: (entry: FileEntry, anchor?: MenuAnchor | null) => Promise<void>
   handleSelect: (args: SelectPayload) => void
   handlePaneClick: (event: MouseEvent) => void
+  handlePanePointerDown: (event: PointerEvent) => void
   handlePaneMouseDown: (event: MouseEvent) => void
   handlePaneBackgroundDblClick: (event: MouseEvent) => void
 }
 
 export function createPanePointer(deps: PanePointerDeps): PanePointer {
-  function handleSelect({ index, shiftKey = false, metaKey = false }: SelectPayload): void {
+  /**
+   * The row the last Cmd+click acted on, while the cursor still sits there. The user
+   * already decided that row's state by hand, so a later Cmd+click never pulls it
+   * back in as the implicit cursor row (Finder: ⌘-click A off, then ⌘-click B, selects
+   * only B). Keyed by listing so an index from another folder never matches.
+   */
+  let cmdClickedRow: { listingId: string; index: number } | null = null
+
+  /**
+   * Finder's rule: with nothing selected, the cursor row counts as selected, so the first
+   * Cmd+click on another row selects BOTH. `..` never joins (it's unselectable), and nor
+   * does the row the user last Cmd+clicked (see `cmdClickedRow`).
+   */
+  function cursorRowJoinsCmdClick(index: number, hasParent: boolean): boolean {
+    const cursor = deps.getCursorIndex()
+    if (cursor === index || (hasParent && cursor === 0)) return false
+    if (deps.getSelectedIndices().length > 0) return false
+    return !(cmdClickedRow?.index === cursor && cmdClickedRow.listingId === deps.getListingId())
+  }
+
+  function handleSelect({ index, shiftKey = false, toggle = false }: SelectPayload): void {
     const hasParent = deps.getHasParent()
     if (shiftKey) {
       // Shift wins over Cmd when both are held (matches Finder).
       deps.extendSelectionFromMouse({ index, cursorIndex: deps.getCursorIndex(), hasParent })
-    } else if (metaKey) {
-      // Cmd+click toggles the clicked item. `..` is a no-op inside toggleAt.
+      cmdClickedRow = null
+    } else if (toggle) {
+      // Cmd+click (Ctrl+click off macOS) toggles the clicked item. `..` is a no-op inside toggleAt. With nothing
+      // selected yet, toggling the cursor row selects it.
+      if (cursorRowJoinsCmdClick(index, hasParent)) deps.toggleSelectionAt(deps.getCursorIndex(), hasParent)
       deps.toggleSelectionAt(index, hasParent)
       deps.clearRangeState()
+      cmdClickedRow = { listingId: deps.getListingId(), index }
     } else {
       deps.clearRangeState()
+      cmdClickedRow = null
     }
     deps.setCursorIndex(index)
     deps.onRequestFocus()
@@ -162,9 +195,9 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
         // folder to `cd` into but lists real files, and an archive's insides are the
         // other way round.
         canShare: rowsAreOsPaths,
-        // The tag colors write an xattr through the row's path, so they ask the same
-        // question: a phone or a protocol-only server would take the click and store nothing.
-        canTag: rowsAreOsPaths,
+        // The tag colors write through the volume, so they ask it: a phone or a
+        // protocol-only server would take the click and store nothing.
+        canTag: rowCanHoldTags(volumeId, entry.path),
         // "Add to favorites" acts on the right-clicked FOLDER, and asks a stricter
         // question than sharing does: not just whether the OS can read it now, but
         // whether it's still there next launch. A snapshot row fails exactly there.
@@ -191,6 +224,9 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
     const target = event.target
     if (target instanceof Element && target.closest('.rename-input')) return
     deps.onRequestFocus()
+    // A touch or pen's double tap on the background, which may bring no `dblclick` (`views/row-activation.ts`).
+    // Keyed by the listing, so the tap pair that went up never pairs with a tap in the parent.
+    if (isFileListBackgroundClick(target) && backgroundPress.isDoubleTap(deps.getListingId())) goUpFromBackground()
   }
 
   /**
@@ -209,15 +245,23 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
     deps.onRequestFocus()
   }
 
+  const backgroundPress = createDoublePress()
+
   /**
-   * Double-clicking the empty file-list background navigates up one folder
-   * (Directory Opus-style), gated by `behavior.doubleClickPaneNavigatesToParent`.
+   * Double-clicking (mouse) or double-tapping (touch, pen) the empty file-list background navigates up
+   * one folder (Directory Opus-style), gated by `behavior.doubleClickPaneNavigatesToParent`. A mouse
+   * goes through `dblclick`, a tap pair through `handlePaneClick` (`views/row-activation.ts`).
    * On the very first trigger we raise a one-time INFO toast explaining it, and
-   * flip the hidden `behavior.doubleClickOnPaneNotificationSeen` so it shows once.
+   * flip `behavior.doubleClickOnPaneNotificationSeen` so it shows once.
    */
   function handlePaneBackgroundDblClick(event: MouseEvent): void {
-    if (!getSetting('behavior.doubleClickPaneNavigatesToParent')) return
     if (!isFileListBackgroundClick(event.target)) return
+    if (!backgroundPress.isMouseDoubleClick()) return
+    goUpFromBackground()
+  }
+
+  function goUpFromBackground(): void {
+    if (!getSetting('behavior.doubleClickPaneNavigatesToParent')) return
     if (!deps.getHasParent()) return // nothing above (volume root / search-results pane)
     deps.navigateToParent()
     if (!getSetting('behavior.doubleClickOnPaneNotificationSeen')) {
@@ -230,5 +274,12 @@ export function createPanePointer(deps: PanePointerDeps): PanePointer {
     }
   }
 
-  return { handleSelect, handleContextMenu, handlePaneClick, handlePaneMouseDown, handlePaneBackgroundDblClick }
+  return {
+    handleSelect,
+    handleContextMenu,
+    handlePaneClick,
+    handlePanePointerDown: backgroundPress.onPointerDown,
+    handlePaneMouseDown,
+    handlePaneBackgroundDblClick,
+  }
 }

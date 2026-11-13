@@ -87,7 +87,7 @@
   },
   "updates.toast.later": "Later",
   "@updates.toast.later": {
-    "description": "Button that dismisses the update-available toast without restarting now. Tight mini button.",
+    "description": "Button that dismisses the update-ready toast (the update is downloaded and waits for a restart) without restarting now. Tight mini button.",
     "screenshot": "settings-updates.png",
     "screenshotNote": "App-update messaging. The status line renders in the Settings > Updates & privacy panel pictured here, and the update toasts appear while that check runs. Version numbers are substituted, not translated."
   },
@@ -99,7 +99,7 @@
   },
   "updates.unwritable.adminHeadline": "Cmdr {version} is out, but Cmdr can’t install it itself",
   "@updates.unwritable.adminHeadline": {
-    "description": "Bold first line of a warning toast that stays until dismissed. A newer Cmdr is out, but this Mac's copy of the app belongs to another account (typically installed by an administrator or a company's IT tools), so Cmdr can't update itself. Shown to people who ARE administrators of this Mac, so they can fix it themselves. Not an error: a calm statement. \"Cmdr\" is the product name, never translated.",
+    "description": "Bold first line of a warning toast that stays until dismissed. A newer Cmdr is out, but this computer's copy of the app belongs to another account (typically installed by an administrator or a company's IT tools), so Cmdr can't update itself. Shown to people who ARE administrators of this computer, so they can fix it themselves. Not an error: a calm statement. \"Cmdr\" is the product name, never translated.",
     "placeholders": {
       "version": "the newer version that is out (for example 0.54.0)"
     },
@@ -117,7 +117,7 @@
   },
   "updates.unwritable.standardHeadline": "Cmdr {version} is out",
   "@updates.unwritable.standardHeadline": {
-    "description": "Bold first line of a warning toast that stays until dismissed. A newer Cmdr is out, but the person's account can't update the app on this Mac (typically a work Mac where the company's IT team installs software, and the person isn't an administrator). \"Cmdr\" is the product name, never translated.",
+    "description": "Bold first line of a warning toast that stays until dismissed. A newer Cmdr is out, but the person's account can't update the app on this computer (typically a work computer where the company's IT team installs software, and the person isn't an administrator). \"Cmdr\" is the product name, never translated.",
     "placeholders": {
       "version": "the newer version that is out (for example 0.54.0)"
     },
@@ -193,12 +193,11 @@
   "updates.status.managedOff": "Your organization manages updates for Cmdr.",
   "@updates.status.managedOff": {
     "description": "Status line after an update check, when the person's organization (their employer's IT team, through a device-management profile) has turned off updates for Cmdr, so no check ran. Shown in Settings and in the toast after the person picks \"Check for updates\" from the menu. Not an error: a calm statement of who decides.",
-    "screenshot": "settings-updates.png",
-    "screenshotNote": "App-update messaging. The status line renders in the Settings > Updates & privacy panel pictured here, and the update toasts appear while that check runs. Version numbers are substituted, not translated."
+    "screenshot": "settings-updates-managed.png"
   },
-  "updates.status.heldByPolicy": "Cmdr {available} is out, but your organization keeps this Mac on {ceiling} or earlier.",
+  "updates.status.heldByPolicy": "{platform, select, macos {Cmdr {available} is out, but your organization keeps this Mac on {ceiling} or earlier.} windows {Cmdr {available} is out, but your organization keeps this PC on {ceiling} or earlier.} other {Cmdr {available} is out, but your organization keeps this computer on {ceiling} or earlier.}}",
   "@updates.status.heldByPolicy": {
-    "description": "Status line after an update check that found a newer release which the person's organization (their employer's IT team, through a device-management profile) doesn't allow yet, because it limits Cmdr to a maximum version. Not an error. Version numbers are substituted, not translated.",
+    "description": "Status line after an update check that found a newer release which the person's organization (their employer's IT team, through a device-management profile) doesn't allow yet, because it limits Cmdr to a maximum version. Not an error. Version numbers are substituted, not translated. The screenshot shows the macOS wording.",
     "placeholders": {
       "available": "the newer version that is out (for example 0.53.0)",
       "ceiling": "the highest version the organization allows, as the IT team wrote it (for example 0.52 or 0.52.3)"

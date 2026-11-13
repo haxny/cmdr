@@ -6,8 +6,8 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import { events, type SecurityNoticeRaised } from '#lib/ipc/bindings.js'
 
 /**
- * Subscribe to `security-notice-raised`. One-shot per raise and NOT seeded: a notice raised
- * before this window existed was for a moment that's gone.
+ * Subscribe to `security-notice-raised`. One-shot per raise and NOT seeded: a refusal raised before
+ * this window existed was for a moment that's gone.
  *
  * ⚠️ It reaches EVERY window. Subscribe from the main window only, or the settings window raises
  * its own copy of the toast.

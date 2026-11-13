@@ -16,7 +16,7 @@
 import { saveAppStatus } from '#lib/app-status-store.js'
 import { explorerState } from '#lib/file-explorer/pane/explorer-state.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
-import { getEffectiveShortcuts, toDisplayShortcut } from '#lib/shortcuts/index.js'
+import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import { focusHome } from '#lib/ui/focus-restore.js'
 import { refreshRailGate } from './ask-cmdr-gate.svelte'
 import { buildRailMessages } from './ask-cmdr-history'
@@ -24,7 +24,14 @@ import { discardRenameReview } from './ask-cmdr-rename-review.svelte'
 import { mergeAtSeam } from './ask-cmdr-rounds'
 import { refreshSlotStatus } from './ask-cmdr-slot-status.svelte'
 import { carryGroupStateAcrossSeam, forgetToolDetails } from './ask-cmdr-tool-groups.svelte'
-import { askCmdrState, hasOlderMessages, MESSAGE_PAGE, RAIL_MAX_WIDTH, RAIL_MIN_WIDTH } from './ask-cmdr-state.svelte'
+import {
+  askCmdrState,
+  hasOlderMessages,
+  MESSAGE_PAGE,
+  RAIL_MAX_WIDTH,
+  RAIL_MIN_WIDTH,
+  restoreLongChatDismissal,
+} from './ask-cmdr-state.svelte'
 import { followJoinedBubble, leaveChat, resumeThread, stopStreaming } from './ask-cmdr-stream.svelte'
 import { settleDecisionsHeardWhileLoading } from './ask-cmdr-decisions'
 import { growMainWindowForRail, shrinkMainWindowForRail } from './rail-window'
@@ -46,12 +53,12 @@ export type {
 } from './ask-cmdr-state.svelte'
 export {
   askCmdrState,
+  dismissLongChatNudge,
   hasOlderMessages,
-  isOverSoftCap,
+  longChatNudge,
   MESSAGE_PAGE,
   RAIL_MAX_WIDTH,
   RAIL_MIN_WIDTH,
-  THREAD_SOFT_CAP_MESSAGES,
 } from './ask-cmdr-state.svelte'
 export { keepGoingPastSpend, sendMessage, stopStreaming } from './ask-cmdr-stream.svelte'
 export {
@@ -114,11 +121,9 @@ export function openNewChat(): void {
 }
 
 /** The New chat shortcut as the tooltip shows it (`⌘N` by default, or the user's rebind), or
- * `undefined` when it's unbound. Read at render, so a rebind shows on the next one. */
+ * `undefined` when it's unbound. Reactive, so a rebind shows live. */
 export function newChatShortcutText(): string | undefined {
-  // `.at(0)`, not `[0]`: an unbound command has no shortcuts, and `[0]` would type that away.
-  const shortcut = getEffectiveShortcuts('askCmdr.newChat').at(0)
-  return shortcut === undefined ? undefined : toDisplayShortcut(shortcut)
+  return shortcutAsText('askCmdr.newChat', 'tooltip')
 }
 
 /** Load the most recent thread into an empty rail. A no-op once a thread (or a fresh chat's
@@ -184,6 +189,7 @@ export function newChat(): void {
   forgetToolDetails()
   // A fresh chat has measured nothing, so the gauge must not carry the previous thread's fill.
   askCmdrState.contextUsage = null
+  restoreLongChatDismissal(null)
   askCmdrState.deniedNames = []
   discardRenameReview()
   abandonThreadLoad()
@@ -266,6 +272,7 @@ async function loadConversation(id: number): Promise<boolean> {
     if (load !== latestThreadLoad) return false
     if (askCmdrState.conversationId !== id) forgetToolDetails()
     askCmdrState.conversationId = id
+    restoreLongChatDismissal(id)
     askCmdrState.freshChat = false
     askCmdrState.messageTotal = detail.totalMessages
     askCmdrState.historyCount = detail.messages.length

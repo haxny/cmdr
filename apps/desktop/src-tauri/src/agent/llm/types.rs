@@ -15,7 +15,9 @@
 //! **backend-only** value: it is persisted and replayed, but never crosses to the
 //! frontend (the wire `MessageView` carries display parts only).
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::borrow::Cow;
+
+use serde::{Deserialize, Serialize};
 
 /// The role of a message in the conversation. DB token form is snake_case (the
 /// `messages.role` column); IPC uses the wire `MessageView`, not this type.
@@ -176,203 +178,9 @@ pub struct ReasoningState {
     pub blob: serde_json::Value,
 }
 
-/// A typed identifier for a read-only agent tool.
-///
-/// The known variants map 1:1 onto the registry's `agent_tool_view()` entries (the
-/// read-only families: live app state, drive-index listing + stats, importance,
-/// operation-log search + detail, and the volume list). A structural test in
-/// `agent/tools` pins that 1:1 mapping so a variant and its registry entry can't
-/// drift.
-///
-/// [`ToolId::Unrecognized`] is the read-only choke point: a provider returns each
-/// tool call's name as a raw string, and any name that is not a known read-only
-/// tool resolves here. `Unrecognized` is never a member of `agent_tool_view()` and
-/// carries no dispatch path, so the runtime refuses it before ever reaching
-/// `execute_tool` — the gate is this typed parse step, never a string match on the
-/// name. It is deliberately excluded from [`ToolId::KNOWN`]
-/// and the 1:1 test.
-///
-/// Serializes transparently as its wire name (a bare string) so the DB token, the
-/// genai `fn_name`, and the IPC form are one identical value.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum ToolId {
-    /// Live app-state snapshot: both panes' path/cursor/selection plus the volumes.
-    AppState,
-    /// One directory's immediate children plus its recursive size stats, from the
-    /// drive index.
-    ListDir,
-    /// Up to 200 entries from the focused pane's current backend listing cache,
-    /// scoped to the selection when present.
-    ListPaneFiles,
-    /// The most important folders across scored volumes (top-N or above a
-    /// threshold), offline-capable.
-    ImportantFolders,
-    /// One folder's importance: scored (with the signal breakdown), floored, or
-    /// unscored.
-    FolderImportance,
-    /// The volume list with per-volume index freshness and SMB connectivity.
-    ListVolumes,
-    InspectFile,
-    /// Search the durable operation log (shared with the ai-client view).
-    OperationsList,
-    /// One logged operation's header plus a page of its item rows (shared).
-    OperationsGet,
-    /// Find files and folders on ONE drive by name pattern, size, date, or type
-    /// (shared with the ai-client view). Reads the index where it covers the scope and
-    /// walks the rest, so the result is a lower bound until its coverage says otherwise.
-    Search,
-    /// Search the user's photos by description, in-image text, or tag (shared with the
-    /// ai-client view). Reads the media index; text-only, no image bytes.
-    SearchPhotos,
-    /// What the media index stored for images the agent already has: the full recognized
-    /// text plus tags, per path (shared with the ai-client view). Text-only, no image bytes.
-    ImageFacts,
-    /// Stages a same-folder rename plan for the user to review. It never applies
-    /// a rename and has no approval path.
-    ProposeRenamePlan,
-    /// The suggested-ops sweeps and groups already waiting on the user, as
-    /// summaries with counts.
-    ListSuggestions,
-    /// One suggestion group's ops, a page at a time.
-    GetSuggestionGroup,
-    /// Stages a sweep of proposed file operations, or amends a pending group of
-    /// one. It changes no file and cannot approve anything.
-    ProposeSuggestions,
-    /// Stages a server to save, or a change to a saved one, for the user to approve. It saves
-    /// nothing, contacts no server, and refuses on a turn the user didn't start.
-    ProposeServer,
-    /// A wake's typed way of saying it looked and found nothing worth raising. A pure
-    /// signal: the handler changes nothing, and only the wake path acts on the call.
-    NothingToSuggest,
-    /// Saves a note about the user in the agent's own memory folder, creating the file or
-    /// replacing it whole. The only write in the view, jailed to `<data-dir>/ai/memory/`.
-    MemoryWrite,
-    /// Changes or drops one exact, unique passage inside one memory file.
-    MemoryEdit,
-    /// Brings a place the user saved to life with stored credentials, on a turn the user
-    /// started. The one `Session` tool: it dials only a saved place and asks for nothing.
-    ConnectVolume,
-    /// A tool name the agent does not recognize (hallucinated, a typo, or a
-    /// write/non-view tool). Carries the raw name for the transparent UI and the
-    /// typed "tool not available" result; always refused by dispatch.
-    Unrecognized(String),
-}
-
-impl ToolId {
-    /// Every known read-only variant, in wire order. Excludes [`ToolId::Unrecognized`]
-    /// by design (it's the refusal case, never a view entry). The 1:1 structural test
-    /// asserts these map exactly onto `agent_tool_view()`.
-    pub const KNOWN: [ToolId; 21] = [
-        ToolId::AppState,
-        ToolId::ListDir,
-        ToolId::ListPaneFiles,
-        ToolId::ImportantFolders,
-        ToolId::FolderImportance,
-        ToolId::ListVolumes,
-        ToolId::InspectFile,
-        ToolId::OperationsList,
-        ToolId::OperationsGet,
-        ToolId::Search,
-        ToolId::SearchPhotos,
-        ToolId::ImageFacts,
-        ToolId::ProposeRenamePlan,
-        ToolId::ListSuggestions,
-        ToolId::GetSuggestionGroup,
-        ToolId::ProposeSuggestions,
-        ToolId::ProposeServer,
-        ToolId::NothingToSuggest,
-        ToolId::MemoryWrite,
-        ToolId::MemoryEdit,
-        ToolId::ConnectVolume,
-    ];
-
-    /// The wire name for this tool: the genai `fn_name`, the DB token, and the IPC
-    /// string, all one value.
-    pub fn as_wire_name(&self) -> &str {
-        match self {
-            ToolId::AppState => "app_state",
-            ToolId::ListDir => "list_dir",
-            ToolId::ListPaneFiles => "list_pane_files",
-            ToolId::ImportantFolders => "important_folders",
-            ToolId::FolderImportance => "folder_importance",
-            ToolId::ListVolumes => "list_volumes",
-            ToolId::InspectFile => "inspect_file",
-            ToolId::OperationsList => "operations_list",
-            ToolId::OperationsGet => "operations_get",
-            ToolId::Search => "search",
-            ToolId::SearchPhotos => "search_photos",
-            ToolId::ImageFacts => "image_facts",
-            ToolId::ProposeRenamePlan => "propose_rename_plan",
-            ToolId::ListSuggestions => "list_suggestions",
-            ToolId::GetSuggestionGroup => "get_suggestion_group",
-            ToolId::ProposeSuggestions => "propose_suggestions",
-            ToolId::ProposeServer => "propose_server",
-            ToolId::NothingToSuggest => "nothing_to_suggest",
-            ToolId::MemoryWrite => "memory_write",
-            ToolId::MemoryEdit => "memory_edit",
-            ToolId::ConnectVolume => "connect_volume",
-            ToolId::Unrecognized(name) => name.as_str(),
-        }
-    }
-
-    /// Resolves a raw provider-supplied tool name to a typed [`ToolId`]. Total: an
-    /// unknown name resolves to [`ToolId::Unrecognized`] rather than failing, so the
-    /// raw name stays representable for the transparent UI and the refusal result.
-    /// The known set is exactly `agent_tool_view()`, pinned by the 1:1 test.
-    pub fn from_wire_name(name: &str) -> Self {
-        match name {
-            "app_state" => ToolId::AppState,
-            "list_dir" => ToolId::ListDir,
-            "list_pane_files" => ToolId::ListPaneFiles,
-            "important_folders" => ToolId::ImportantFolders,
-            "folder_importance" => ToolId::FolderImportance,
-            "list_volumes" => ToolId::ListVolumes,
-            "inspect_file" => ToolId::InspectFile,
-            "operations_list" => ToolId::OperationsList,
-            "operations_get" => ToolId::OperationsGet,
-            "search" => ToolId::Search,
-            "search_photos" => ToolId::SearchPhotos,
-            "image_facts" => ToolId::ImageFacts,
-            "propose_rename_plan" => ToolId::ProposeRenamePlan,
-            "list_suggestions" => ToolId::ListSuggestions,
-            "get_suggestion_group" => ToolId::GetSuggestionGroup,
-            "propose_suggestions" => ToolId::ProposeSuggestions,
-            "propose_server" => ToolId::ProposeServer,
-            "nothing_to_suggest" => ToolId::NothingToSuggest,
-            "memory_write" => ToolId::MemoryWrite,
-            "memory_edit" => ToolId::MemoryEdit,
-            "connect_volume" => ToolId::ConnectVolume,
-            other => ToolId::Unrecognized(other.to_string()),
-        }
-    }
-
-    /// True when this is a recognized read-only tool. `Unrecognized` is the only
-    /// false case. The authoritative gate is `agent_tool_view()` membership, which
-    /// this shape mirrors.
-    pub fn is_known(&self) -> bool {
-        !matches!(self, ToolId::Unrecognized(_))
-    }
-
-    /// True when the provider named no function at all. A nameless call is never a real
-    /// invocation: nothing can dispatch it, and providers that validate the field reject
-    /// it on replay, so both directions of `genai_impl` drop it rather than carry it.
-    pub fn is_nameless(&self) -> bool {
-        self.as_wire_name().trim().is_empty()
-    }
-}
-
-impl Serialize for ToolId {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.as_wire_name())
-    }
-}
-
-impl<'de> Deserialize<'de> for ToolId {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let name = String::deserialize(deserializer)?;
-        Ok(ToolId::from_wire_name(&name))
-    }
-}
+/// The typed name of a tool, generated from the tool table. Re-exported here because a tool call
+/// is part of this message model.
+pub use crate::tools::ToolId;
 
 /// A single tool invocation the model emitted. `reasoning` carries any opaque
 /// state that provider attaches to the call itself (e.g. Gemini's per-`functionCall`
@@ -387,11 +195,36 @@ pub struct AgentToolCall {
 }
 
 impl AgentToolCall {
+    /// The call that actually runs: for a well-formed `use_tool`, the tool it names with that tool's
+    /// arguments; for anything else, this call. Every reader of "what ran" goes through this (the gate,
+    /// the repeat breaker, Stop, the ledgers, the rail), so none of them knows `use_tool` exists. What
+    /// the provider sees is the stored call, which never changes: this is derived, and ❌ never
+    /// persisted.
+    ///
+    /// A malformed `use_tool` stays itself, so it reaches its own handler and hears why
+    /// ([`use_tool_target`](crate::tools::meta::use_tool_target)).
+    pub fn effective(&self) -> Cow<'_, AgentToolCall> {
+        if self.tool != ToolId::UseTool {
+            return Cow::Borrowed(self);
+        }
+        match crate::tools::meta::use_tool_target(&self.arguments) {
+            Ok((tool, arguments)) => Cow::Owned(AgentToolCall {
+                call_id: self.call_id.clone(),
+                tool,
+                arguments,
+                // Reasoning replays with the stored call, and nothing that reads the effective one
+                // ever sends it anywhere.
+                reasoning: None,
+            }),
+            Err(_) => Cow::Borrowed(self),
+        }
+    }
+
     /// What makes two calls "the same call": the tool's wire name plus its whole arguments
     /// object, keys sorted at every depth ([`canonical_json`]), so two calls that mean the same
     /// thing render the same bytes whatever order the provider emitted their keys in. The call id
     /// is NOT part of it (ids collide across rounds). One definition for the repeat breaker
-    /// (`chat/runtime/repeats.rs`) and the rail's repeat mark (`agent/tools/line/`).
+    /// (`chat/runtime/repeats.rs`) and the rail's repeat mark (`agent/line/`).
     pub fn identity_key(&self) -> String {
         // A unit separator, so no tool name plus arguments can collide with another pair.
         format!("{}\u{1f}{}", self.tool.as_wire_name(), canonical_json(&self.arguments))
@@ -480,6 +313,30 @@ pub struct WakeDigestRollup {
 }
 
 impl WakeDigest {
+    /// The path a wake thread is named after: the first folder the digest names, else the first
+    /// rollup's ancestor. `None` for an empty digest.
+    pub fn place(&self) -> Option<&str> {
+        self.folders
+            .first()
+            .map(|folder| folder.folder.as_str())
+            .or_else(|| self.rollups.first().map(|rollup| rollup.ancestor.as_str()))
+    }
+
+    /// The thread title a wake gives the place at `path`: its last component. Data, not voice:
+    /// a backend English sentence would be untranslated copy frozen into `main.db`.
+    pub fn title_for(path: &str) -> &str {
+        let trimmed = path.trim_end_matches('/');
+        match trimmed.rfind('/') {
+            Some(cut) => &trimmed[cut + 1..],
+            None => trimmed,
+        }
+    }
+
+    /// Every folder the digest covers, the rolled-up ones included.
+    pub fn folder_count(&self) -> u64 {
+        self.folders.len() as u64 + self.rollups.iter().map(|rollup| u64::from(rollup.folders)).sum::<u64>()
+    }
+
     /// The digest as the MODEL reads it. An empty digest renders an empty string, never a
     /// header saying there is nothing to report: that would spend budget to say nothing.
     ///
@@ -677,6 +534,21 @@ pub enum AgentLlmError {
     /// The provider is rate-limiting or the account is out of quota (HTTP 429); the
     /// string is for display only.
     RateLimited(String),
+    /// The account's plan doesn't include this model (a 429 with a zero request limit, as a
+    /// free Mistral workspace gets on `mistral-small-latest`). Retrying won't help; another
+    /// model or plan does. The string is for display only.
+    ModelNotInPlan(String),
+    /// The provider won't take a request this big (HTTP 413), typically an account plan
+    /// whose per-minute token cap is below one prompt (Groq's free tier). Retrying won't help.
+    /// The string is for display only.
+    RequestTooLarge(String),
+    /// The provider is overloaded right now (HTTP 503, or Anthropic's 529). Transient: the
+    /// runtime retries it while nothing has streamed (`chat::runtime::retry`). `retry_after` is
+    /// the provider's own `Retry-After`, uncapped; `detail` is for display only.
+    Overloaded {
+        detail: String,
+        retry_after: Option<std::time::Duration>,
+    },
     /// A per-message budget (tool turns / wall time / tokens) was exhausted.
     BudgetExhausted,
     /// Any other provider-side failure; the string is for display only.
@@ -692,7 +564,12 @@ impl AgentLlmError {
     /// quota reset time); it never drives control flow.
     pub fn detail(&self) -> Option<&str> {
         match self {
-            Self::AuthFailed(detail) | Self::RateLimited(detail) | Self::Provider(detail) => Some(detail),
+            Self::AuthFailed(detail)
+            | Self::RateLimited(detail)
+            | Self::ModelNotInPlan(detail)
+            | Self::RequestTooLarge(detail)
+            | Self::Overloaded { detail, .. }
+            | Self::Provider(detail) => Some(detail),
             _ => None,
         }
     }
@@ -707,6 +584,9 @@ impl std::fmt::Display for AgentLlmError {
             Self::Timeout => write!(f, "the AI request timed out"),
             Self::AuthFailed(detail) => write!(f, "the AI provider rejected the API key: {detail}"),
             Self::RateLimited(detail) => write!(f, "the AI provider is rate-limiting or out of quota: {detail}"),
+            Self::ModelNotInPlan(detail) => write!(f, "the AI provider's plan doesn't include this model: {detail}"),
+            Self::RequestTooLarge(detail) => write!(f, "the AI provider won't take a request this big: {detail}"),
+            Self::Overloaded { detail, .. } => write!(f, "the AI provider is overloaded right now: {detail}"),
             Self::BudgetExhausted => write!(f, "the message budget was exhausted"),
             Self::Provider(detail) => write!(f, "the AI provider returned a problem: {detail}"),
             Self::Managed(refusal) => write!(f, "the organization's policy refuses this AI request ({refusal:?})"),
@@ -727,6 +607,7 @@ mod tests {
         use AgentLlmError as E;
         assert_eq!(E::AuthFailed("bad key".into()).detail(), Some("bad key"));
         assert_eq!(E::RateLimited("slow down".into()).detail(), Some("slow down"));
+        assert_eq!(E::ModelNotInPlan("limit 0".into()).detail(), Some("limit 0"));
         assert_eq!(
             E::Provider("HTTP 404: model gone".into()).detail(),
             Some("HTTP 404: model gone")
@@ -738,32 +619,117 @@ mod tests {
         assert_eq!(E::BudgetExhausted.detail(), None);
     }
 
+    fn use_tool(arguments: serde_json::Value) -> AgentToolCall {
+        AgentToolCall {
+            call_id: "call-1".to_string(),
+            tool: ToolId::UseTool,
+            arguments,
+            reasoning: Some(ReasoningState {
+                provider: ProviderTag::Anthropic,
+                blob: json!("opaque"),
+            }),
+        }
+    }
+
+    #[test]
+    fn a_well_formed_use_tool_is_the_tool_it_names_under_the_same_call_id() {
+        let call = use_tool(json!({ "name": "tag", "params": { "pane": "left" } }));
+        let effective = call.effective();
+        assert_eq!(effective.call_id, "call-1");
+        assert_eq!(effective.tool, ToolId::Tag);
+        assert_eq!(effective.arguments, json!({ "pane": "left" }));
+        assert_eq!(effective.identity_key(), {
+            let direct = AgentToolCall {
+                call_id: "other".to_string(),
+                tool: ToolId::Tag,
+                arguments: json!({ "pane": "left" }),
+                reasoning: None,
+            };
+            direct.identity_key()
+        });
+    }
+
+    #[test]
+    fn no_params_or_null_params_mean_no_arguments() {
+        for arguments in [
+            json!({ "name": "nav_back" }),
+            json!({ "name": "nav_back", "params": null }),
+        ] {
+            let call = use_tool(arguments);
+            assert_eq!(call.effective().tool, ToolId::NavBack);
+            assert_eq!(call.effective().arguments, json!({}));
+        }
+    }
+
+    #[test]
+    fn a_name_outside_the_table_is_unrecognized_the_way_any_provider_name_is() {
+        let call = use_tool(json!({ "name": "format_drive" }));
+        assert_eq!(call.effective().tool, ToolId::Unrecognized("format_drive".into()));
+    }
+
+    /// Stays `use_tool`, so its own handler says why: nesting would hide the call from everything
+    /// reading the effective one, and a stray key would be dropped and acted on without.
+    #[test]
+    fn anything_malformed_stays_itself() {
+        for arguments in [
+            json!({}),
+            json!("use_tool"),
+            json!({ "name": "" }),
+            json!({ "name": "   " }),
+            json!({ "name": 3 }),
+            json!({ "name": "use_tool", "params": { "name": "delete" } }),
+            json!({ "name": "tool_details", "params": { "names": ["delete"] } }),
+            json!({ "name": "list_dir", "params": "{\"path\":\"/tmp\"}" }),
+            json!({ "name": "list_dir", "params": ["/tmp"] }),
+            json!({ "name": "tag", "pane": "left" }),
+        ] {
+            let call = use_tool(arguments.clone());
+            let effective = call.effective();
+            assert_eq!(effective.tool, ToolId::UseTool, "{arguments}");
+            assert!(matches!(effective, Cow::Borrowed(_)), "{arguments}");
+        }
+    }
+
+    #[test]
+    fn every_other_call_is_itself() {
+        let call = AgentToolCall {
+            call_id: "c".to_string(),
+            tool: ToolId::ListDir,
+            arguments: json!({ "name": "delete" }),
+            reasoning: None,
+        };
+        assert!(matches!(call.effective(), Cow::Borrowed(_)));
+    }
+
     #[test]
     fn tool_id_serializes_as_bare_wire_name() {
         assert_eq!(serde_json::to_string(&ToolId::AppState).unwrap(), "\"app_state\"");
         assert_eq!(
-            serde_json::to_string(&ToolId::Unrecognized("delete".into())).unwrap(),
-            "\"delete\""
+            serde_json::to_string(&ToolId::Unrecognized("format_drive".into())).unwrap(),
+            "\"format_drive\""
         );
     }
 
     #[test]
     fn tool_id_from_wire_name_gate_shape() {
-        // A known name resolves to its variant; an unknown one is `Unrecognized`,
-        // never a valid view entry — the shape the read-only gate builds on.
+        // A table name resolves to its variant, whoever may run it; any other is `Unrecognized`.
         assert_eq!(ToolId::from_wire_name("app_state"), ToolId::AppState);
         assert!(ToolId::from_wire_name("app_state").is_known());
-        assert_eq!(ToolId::from_wire_name("delete"), ToolId::Unrecognized("delete".into()));
-        assert!(!ToolId::from_wire_name("delete").is_known());
+        assert_eq!(ToolId::from_wire_name("delete"), ToolId::Delete);
+        assert_eq!(
+            ToolId::from_wire_name("format_drive"),
+            ToolId::Unrecognized("format_drive".into())
+        );
+        assert!(!ToolId::from_wire_name("format_drive").is_known());
         // Round-trips through serde as the same bare string.
         let round: ToolId = serde_json::from_str("\"copy\"").unwrap();
-        assert_eq!(round, ToolId::Unrecognized("copy".into()));
+        assert_eq!(round, ToolId::Copy);
     }
 
     #[test]
     fn tool_id_known_wire_names_round_trip() {
         // Every KNOWN variant round-trips through its wire name, and none collapses
-        // to Unrecognized — the invariant the 1:1 registry test relies on.
+        // to Unrecognized.
         for tool in ToolId::KNOWN {
             let name = tool.as_wire_name();
             assert_eq!(ToolId::from_wire_name(name), tool);

@@ -35,8 +35,11 @@ import noRawBindingsImport from './eslint-plugins/no-raw-bindings-import.js'
 import noExplorerStateWrites from './eslint-plugins/no-explorer-state-writes.js'
 import noRawCommandDispatch from './eslint-plugins/no-raw-command-dispatch.js'
 import noRawKeyMatch from './eslint-plugins/no-raw-key-match.js'
+import noRawShortcutText from './eslint-plugins/no-raw-shortcut-text.js'
+import noRawPathArithmetic from './eslint-plugins/no-raw-path-arithmetic.js'
 import noRawLucideImport from './eslint-plugins/no-raw-lucide-import.js'
 import noRawArkImport from './eslint-plugins/no-raw-ark-import.js'
+import demoIsolation from './eslint-plugins/demo-isolation.js'
 import noRawLocaleFormat from './eslint-plugins/no-raw-locale-format.js'
 import noPrivateUnitFormat from './eslint-plugins/no-private-unit-format.js'
 import noRawUserFacingString from './eslint-plugins/no-raw-user-facing-string.js'
@@ -46,10 +49,13 @@ import preferUiPrimitive from './eslint-plugins/prefer-ui-primitive.js'
 import keyHintViaButtonProp from './eslint-plugins/key-hint-via-button-prop.js'
 import dialogButtonsInFooter from './eslint-plugins/dialog-buttons-in-footer.js'
 import noTitleAttribute from './eslint-plugins/no-title-attribute.js'
+import noRootRelativeAsset from './eslint-plugins/no-root-relative-asset.js'
 import noArbitrarySleepInE2E from './eslint-plugins/no-arbitrary-sleep-in-e2e.js'
 import noRawWaitBudget from './eslint-plugins/no-raw-wait-budget.js'
 import noUnrenderedLogFields from './eslint-plugins/no-unrendered-log-fields.js'
 import noStringifiedLogValues from './eslint-plugins/no-stringified-log-values.js'
+import webkitFloorDom from './eslint-plugins/webkit-floor-dom.js'
+import noPlatformCopyBranch from './eslint-plugins/no-platform-copy-branch.js'
 
 /* global process */
 const noTypecheck = process.env.ESLINT_NO_TYPECHECK === '1'
@@ -140,6 +146,16 @@ function buildTsRules() {
 // projectService config: only enabled when type checking is needed.
 const projectServiceConfig = noTypecheck ? {} : { projectService: true, tsconfigRootDir: import.meta.dirname }
 
+// The `.svelte` pass's type-aware program: `tsconfig.lint-svelte.json`, which leaves out the tests
+// and `scripts/`. svelte-eslint-parser hands typescript-eslint a virtual TS file per component,
+// so EVERY component rebuilds a type checker over the whole program, and half of `tsconfig.json`'s
+// program is tests no component imports. Legacy `project` because `projectService` can't take a
+// tsconfig per block. Measured −40% on the pass, same findings:
+// `docs/notes/performance/local-check-lanes-2026-11-05.md`.
+const svelteProgramConfig = noTypecheck
+  ? {}
+  : { project: './tsconfig.lint-svelte.json', tsconfigRootDir: import.meta.dirname }
+
 export default tseslint.config(
   // The fast check skips type-aware rules, so eslint-disable comments targeting
   // those rules look "unused." Suppress that: the full (slow) run catches stale comments.
@@ -148,6 +164,8 @@ export default tseslint.config(
     ignores: [
       'dist',
       'build',
+      // The browser demo's build output (`pnpm build:demo`)
+      'build-demo',
       '.svelte-kit',
       'node_modules',
       'src-tauri/target',
@@ -169,6 +187,13 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx,svelte.ts,svelte}'],
   })),
   ...svelte.configs['flat/recommended'],
+  {
+    // Off: it guards enums, and `tsconfig.json`'s `erasableSyntaxOnly` bans them, so it had
+    // nothing to check yet cost 62% of the Svelte pass's rule time (~19 s, the pass −17%).
+    // `docs/notes/performance/local-check-lanes-2026-11-05.md`.
+    files: ['**/*.{ts,tsx,svelte.ts,svelte}'],
+    rules: { '@typescript-eslint/no-unsafe-enum-assignment': 'off' },
+  },
   {
     files: ['**/*.{ts,tsx,svelte.ts}'],
     plugins: {
@@ -232,7 +257,7 @@ export default tseslint.config(
       parser: svelteParser,
       parserOptions: {
         parser: tseslint.parser,
-        ...projectServiceConfig,
+        ...svelteProgramConfig,
         extraFileExtensions: ['.svelte'],
       },
     },
@@ -312,8 +337,11 @@ export default tseslint.config(
           'no-explorer-state-writes': noExplorerStateWrites,
           'no-raw-command-dispatch': noRawCommandDispatch,
           'no-raw-key-match': noRawKeyMatch,
+          'no-raw-shortcut-text': noRawShortcutText,
+          'no-raw-path-arithmetic': noRawPathArithmetic,
           'no-raw-lucide-import': noRawLucideImport,
           'no-raw-ark-import': noRawArkImport,
+          'demo-isolation': demoIsolation,
           'no-raw-locale-format': noRawLocaleFormat,
           'no-private-unit-format': noPrivateUnitFormat,
           'no-raw-user-facing-string': noRawUserFacingString,
@@ -323,13 +351,19 @@ export default tseslint.config(
           'key-hint-via-button-prop': keyHintViaButtonProp,
           'dialog-buttons-in-footer': dialogButtonsInFooter,
           'no-title-attribute': noTitleAttribute,
+          'no-root-relative-asset': noRootRelativeAsset,
           'no-unrendered-log-fields': noUnrenderedLogFields,
           'no-stringified-log-values': noStringifiedLogValues,
+          'webkit-floor-dom': webkitFloorDom,
+          'no-platform-copy-branch': noPlatformCopyBranch,
         },
       },
     },
     rules: {
       'cmdr/no-error-string-match': 'error',
+      // An OS test (`isMacOS()`, `getPlatform()`) choosing copy is banned: per-OS wording is one
+      // `{platform, select, …}` catalog value.
+      'cmdr/no-platform-copy-branch': 'error',
       // A callback type with two or more confusable positional parameters (same type, or an
       // unresolved generic) is banned: use a single named object payload instead. Both a
       // dropped-parameter mismatch and a swapped-argument mismatch have shipped as real bugs.
@@ -346,12 +380,23 @@ export default tseslint.config(
       // warn — the failure mode is silent (a second command fires) and the fix is
       // mechanical. See `lib/shortcuts/CLAUDE.md`.
       'cmdr/no-raw-key-match': 'error',
+      // On screen a shortcut renders through `ShortcutChip`, placed by a `<Trans>` tag; feature code
+      // reads one as text only via `shortcutAsText(id, sink)`, for a sink that can't hold a chip. A
+      // `{shortcut}` param spliced into prose read as punctuation ("press ⌘⇧. or choose…"). Off for tests.
+      'cmdr/no-raw-shortcut-text': 'error',
+      // Local path arithmetic goes through `#lib/path`, which knows Windows' `C:/` and
+      // `//server/share/` roots: a raw `lastIndexOf('/')` on `C:/Users` cuts the drive off.
+      // Keyed on path-NAMED values; off for tests below. See the rule's header.
+      'cmdr/no-raw-path-arithmetic': 'error',
       'cmdr/no-raw-lucide-import': 'error',
       // Each `@ark-ui/svelte` primitive is wrapped once in a house component
       // under `lib/ui/` (named 1:1 after Ark); feature/section code uses those
       // wrappers, never Ark directly. Allowlisted: everything under `lib/ui/`
       // plus the three sanctioned settings wrappers (see the rule).
       'cmdr/no-raw-ark-import': 'error',
+      // The browser demo stays out of app code: no `__CMDR_DEMO_BUILD__` branch, no `#lib/demo`
+      // import, outside `src/lib/demo/` and the boot import in `hooks.client.ts`.
+      'cmdr/demo-isolation': 'error',
       // One locale source, one formatting layer: feature code routes every
       // user-facing number/size/date through `#lib/intl` and the central format
       // utils, never a raw `.toLocaleString(...)` or a hand-built `Intl.*`
@@ -374,6 +419,12 @@ export default tseslint.config(
           selector: 'ForOfStatement[await=true]:not(:function ForOfStatement)',
           message:
             'No top-level for-await in app code: WebKit can run an importer before this module finishes. Export a promise and await it in a startup gate.',
+        },
+        // A media URL comes only from `mediaUrl(token)` (`routes/viewer/media-view.ts`), which asks
+        // the webview for its form of the scheme: a hand-built one breaks the demo's `blob:` answer.
+        {
+          selector: 'Literal[value=/cmdr-media:\\/\\//], TemplateElement[value.raw=/cmdr-media:\\/\\//]',
+          message: 'Build a media URL with `mediaUrl(token)` from `routes/viewer/media-view.ts`, never by hand.',
         },
       ],
       // Catalina's WebKit has no `Intl.ListFormat` (JavaScriptCore installs it only
@@ -430,6 +481,10 @@ export default tseslint.config(
       // the accessible name (`iframe`/`embed`/`object`) or a term's expansion
       // (`abbr`/`dfn`) are exempt inside the rule.
       'cmdr/no-title-attribute': 'error',
+      // A `static/` asset's URL goes through `asset()` from `$app/paths`, never a root-relative literal:
+      // the browser demo serves under `/demo`, where `/icons/x.svg` 404s (the Servers view's empty
+      // state did). Turned OFF for `*.test.ts` below (they assert the root-base output).
+      'cmdr/no-root-relative-asset': 'error',
       // Every property handed to a logger has to appear in that call's message.
       // The log bridge forwards only the rendered string (`FrontendLogEntry` is
       // level + category + message), so an unrendered field is discarded at the
@@ -441,6 +496,16 @@ export default tseslint.config(
       // chain and a TypedFailure's payload, where `String(x)` gives `[object Object]` for
       // a plain object. ERR-VEZUB's dialog crash reached its report as exactly that.
       'cmdr/no-stringified-log-values': 'error',
+    },
+  },
+  {
+    // A DOM call newer than Safari 15.4 (the WebKit a fully patched Catalina Mac runs Cmdr on)
+    // throws there, so it needs a feature check. Type-aware: a no-op in the fast pass. Tests are
+    // out: they run in Node and jsdom, never in WebKit.
+    files: ['src/**/*.{ts,svelte}'],
+    ignores: ['src/**/*.test.ts', 'src/**/*.test.svelte.ts', 'src/lib/test-*.ts', 'src/test-setup.ts'],
+    rules: {
+      'cmdr/webkit-floor-dom': 'error',
     },
   },
   {
@@ -511,8 +576,14 @@ export default tseslint.config(
       'no-restricted-properties': 'off',
       // Tests use literal copy for fixtures and assertions, on purpose.
       'cmdr/no-raw-user-facing-string': 'off',
+      // Fixtures spell paths by hand, and assertions build expected ones, on purpose.
+      'cmdr/no-raw-path-arithmetic': 'off',
+      // Tests assert the root-base output (`/icons/sync-synced.svg`) and mock icon URLs.
+      'cmdr/no-root-relative-asset': 'off',
       // Fixtures legitimately spell out `1024 * 1024` to build expected values.
       'cmdr/no-private-unit-format': 'off',
+      // Tests compute expected key text with `toDisplayShortcut` and drive the store directly.
+      'cmdr/no-raw-shortcut-text': 'off',
     },
   },
 )

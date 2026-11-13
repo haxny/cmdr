@@ -1,0 +1,830 @@
+{
+  "adb.readiness.noPermissions": {
+    "text": "Tvůj telefon je pro tento Mac přes USB nedostupný. Zkus jiný kabel nebo port.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "ai.cloudConsent.askCmdr.chatsStayLocal": {
+    "text": "Tvoje chaty v panelu Ask Cmdr zůstávají na tvém Macu, v místní databázi, kterou můžeš otevřít a přečíst.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "ai.cloudConsent.logsNote": {
+    "text": "Pokud v nastavení Pokročilé zapneš protokolování volání LLM, Cmdr navíc ukládá každý požadavek a odpověď do složky na tvém Macu. Tyto protokoly taky zůstávají místně a nikdy se nikam neodesílají.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "ai.local.notInstalled": {
+    "text": "Nenainstalováno. Místní model ({modelName}, {modelSize}) běží výhradně na tvém zařízení, takže máš maximální soukromí. Vyžaduje Mac s čipem Apple.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "ai.managed.localOnlyUnsupported": {
+    "text": "Tvoje organizace povoluje jen AI, která běží přímo na Macu, a tento Mac ji spustit nedokáže.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "ai.secretError.genericBody": {
+    "text": "Zkontroluj, že je systémová klíčenka dostupná, a zkus to znovu. Pokud problém přetrvává, restartuj aplikaci.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "askCmdr.wake.needsFullDiskAccess": {
+    "text": "Funkce AI zatím nevidí do tvých složek. Klikni a nastav plný přístup k disku.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "commands.appToggleCliCommand.description": {
+    "text": "Zadej v terminálu cmdr a cestu a soubor nebo složka se otevře v Cmdru",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "commands.editUndoTrash.description": {
+    "text": "Vrátit zpět soubory naposledy přesunuté do koše",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "commands.fileGoToTrash.description": {
+    "text": "Otevře koš na disku, který právě procházíš",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "commands.handler.getInfo.automationOff": {
+    "text": "Informace potřebují, aby Cmdr mohl ovládat Finder, a to je vypnuté. Zapni Finder pod Cmdrem v {systemSettings} > {privacyAndSecurity} > {automation}.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "commands.handler.getInfo.notReached": {
+    "text": "Finder byl pro Cmdr nedostupný, takže se Informace neotevřely. Zkus to ještě jednou.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "commands.handler.openTerminalHere.appMissingUnnamed": {
+    "text": "Tvoje terminálová aplikace už není nainstalovaná, proto se složka otevřela v Terminálu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "commands.resticForgetPassword.description": {
+    "text": "Odstraní uložené heslo zálohy restic, ve které právě jsi, ze svazku klíčů a zálohu znovu zamkne",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "common.downloadsFdaHint": {
+    "text": "Cmdr potřebuje plný přístup k disku, aby mohl sledovat tvou složku Stahování. <settingsLink>Otevřít Nastavení systému</settingsLink>",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "downloads.fda.message": {
+    "text": "Cmdr potřebuje plný přístup k disku, aby mohl sledovat tvou složku Stahování.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "downloads.shortcutRow.addModifier": {
+    "text": "Přidej modifikační klávesu (⌘, ⌃, ⌥ nebo ⇧)",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.eject.unmountRefusedBySystem": {
+    "text": "macOS tam pořád něco používá. Počkej minutku a zkus to znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.git.gitDirPermissionDenied.suggestion": {
+    "text": "Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup. V Terminálu příkaz `ls -la .git` zobrazí aktuálního vlastníka a režim.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.git.permissionDenied.suggestion": {
+    "text": "Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup ke složce.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.attributeNotFound.suggestion": {
+    "text": "Tento souborový systém možná nepodporuje metadata, která Cmdr potřebuje. Zkus operaci provést na jiném svazku, nebo nejdřív zkopíruj soubor na interní disk tvého Macu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.authRequiredEneedauth.suggestion": {
+    "text": "Co můžeš zkusit:\n- Ve Finderu svazek odpoj a znovu připoj\n- Až se zobrazí výzva, zadej uživatelské jméno a heslo\n- Pokud nevíš, jaké přihlašovací údaje použít, obrať se na správce serveru",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.connectionRefused.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že server běží a jeho služba sdílení souborů je aktivní\n- Ověř, že adresa serveru a port jsou správné\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server vůbec dostupný\n- Zkus sem přejít znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.connectionReset.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že server běží\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus sem přejít znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.connectionTimedOut.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Zkus to znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.connectionTimedOutErrno.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že zařízení nebo server je zapnutý a dostupný\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- V Terminálu zkus `ping <hostname>` a otestuj připojení\n- Zkus sem přejít znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.couldntReadUnknown.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád připojené\n- Zkus sem přejít znovu\n- Pokud se to opakuje, otevři aplikaci **Disková utilita** a spusť pro tento svazek nástroj **Záchrana**",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.diskFullErrno.suggestion": {
+    "text": "Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš (klikni pravým tlačítkem na ikonu koše v Docku)\n- V Terminálu spusť `df -h` a uvidíš, kolik místa zbývá na jednotlivých svazcích\n- Zkontroluj **{system_settings} > Obecné > Úložiště**, kde najdeš přehled, co zabírá místo",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.diskReadProblem.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád správně připojené\n- Otevři aplikaci **Disková utilita** (vyhledej ji ve Spotlightu) a spusť pro tento svazek nástroj **Záchrana**\n- Pokud se to opakuje, co nejdřív si zazálohuj data. Na disku se možná objevují vadné sektory, nebo se začíná opotřebovávat.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.emptyRootICloud.explanation": {
+    "text": "Cmdr otevřel iCloud Drive, ale nevrátily se žádné soubory. macOS skrývá obsah iCloud Drivu před aplikacemi, které nemají **{full_disk_access}**, takže nejpravděpodobnějším řešením je udělit Cmdru toto oprávnění.\n\nPokud je tvůj iCloud Drive opravdu prázdný, můžeš toto upozornění ignorovat.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.emptyRootICloud.suggestion": {
+    "text": "Co můžeš zkusit:\n- Otevři [**{system_settings} > {privacy_and_security}**](x-apple.systempreferences:com.apple.preference.security?Privacy) a vyber **{full_disk_access}**\n- Přidej Cmdr (tlačítkem **+**) a zapni ho\n- Ukonči Cmdr a znovu ho otevři\n- Vrať se sem a zkus to znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.hostDown.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a připojený k síti\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je dostupný\n- Pokud jde o NAS nebo server, zkontroluj jeho rozhraní pro správu\n- Až bude hostitel zase dostupný, přejdi sem znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.hostUnreachable.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že je hostitel zapnutý a ve stejné síti\n- Pokud se k němu dostaneš jen přes VPN, ověř, že je VPN připojená\n- V Terminálu zkus `ping <hostname>` a otestuj připojení\n- Až bude hostitel dostupný, přejdi sem znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.ioSerious.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že je disk nebo zařízení pořád připojené\n- Zkus to znovu\n- Pokud se to opakuje, zkus pro tento svazek spustit **Disková utilita > Záchrana**",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.lockUnavailable.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zavři některé aplikace, hlavně ty, které pracují s mnoha soubory (editory, IDE, zálohovací nástroje)\n- V Terminálu spusť `lsof | wc -l` a uvidíš, kolik souborů mají všechny aplikace dohromady otevřeno\n- Pokud se problém opakuje, můžeš limit zvýšit příkazem `ulimit -n 4096` v Terminálu\n- Zkus sem přejít znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.networkDown.explanation": {
+    "text": "Síťové připojení tvého Macu nefunguje, takže je tento svazek pro Cmdr nedostupný. Může to znamenat, že je Wi-Fi odpojená, kabel Ethernet vytažený nebo síťové rozhraní vypnuté.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.networkDown.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj stav Wi-Fi nebo Ethernetu v **{system_settings} > Síť**\n- Pokud jsi na Wi-Fi, zkus ji vypnout a znovu zapnout\n- V Terminálu spusť `ping google.com` a otestuj připojení\n- Až budeš zase online, přejdi sem znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.networkUnreachable.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj připojení Wi-Fi nebo Ethernet\n- Ověř, že jsi ve správné síti (třeba ve firemní Wi-Fi nebo VPN)\n- V Terminálu zkus `ping <hostname>` a ověř, jestli je server dostupný\n- Až se připojíš, přejdi sem znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.noPermissionErrno.suggestion": {
+    "text": "Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Zkontroluj oprávnění složky ve Finderu: klikni na ni pravým tlačítkem, vyber Informace a podívej se do sekce Sdílení a oprávnění\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš aktuální oprávnění",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.notEnoughMemory.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zavři některé aplikace a uvolni paměť, hlavně ty, které spotřebovávají hodně prostředků (prohlížeče s mnoha záložkami, editory, multimediální aplikace)\n- Zkontroluj využití paměti v aplikaci **Monitor aktivity** (vyhledej ji ve Spotlightu)\n- Zkus sem přejít znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.notFound.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V Terminálu spusť `ls -la` v nadřazené složce a uvidíš, co v ní je",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.notPermitted.suggestion": {
+    "text": "Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Pokud jde o složku chráněnou systémem, možná budeš muset Cmdru udělit **{full_disk_access}** v sekci {privacy_and_security}\n- V Terminálu spusť `ls -la` pro tuto cestu a zkontroluj vlastníka a oprávnění",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.notSupported.suggestion": {
+    "text": "Zkus to jinak, nebo pro tuto operaci použij Finder.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.notSupportedErrno.suggestion": {
+    "text": "Zkus to jinak, nebo pro tuto operaci použij Finder. Pokud pracuješ s externím diskem, může být naformátovaný souborovým systémem s omezeními (třeba FAT32 neumí uložit soubory o velikosti 4 GiB a víc).",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.pathNotFoundErrno.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj, že je cesta napsaná správně\n- Pokud je na síťovém disku, ověř, že je disk připojený a sdílená složka dostupná\n- Přejdi do nadřazené složky a podívej se po položce tam\n- V Terminálu spusť `ls -la` v nadřazené složce a uvidíš, co v ní je",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.permissionDenied.suggestion": {
+    "text": "Co můžeš zkusit:\n- Otevři **{system_settings} > {privacy_and_security} > {files_and_folders}** a uděl Cmdru přístup\n- Zkontroluj oprávnění složky ve Finderu: klikni na složku pravým tlačítkem, vyber Informace a podívej se do sekce Sdílení a oprávnění\n- Pokud jde o sdílenou složku, požádej jejího vlastníka o úpravu oprávnění\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš aktuální oprávnění",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.quotaExceeded.suggestion": {
+    "text": "Co můžeš zkusit:\n- Uvolni místo odstraněním souborů, které už na tomto svazku nepotřebuješ\n- Požádej správce systému o navýšení kvóty\n- V Terminálu spusť `quota` a uvidíš své aktuální využití a limit",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.remotePermissionDenied.explanation": {
+    "text": "Složka `{path}` je na síťové sdílené složce a účet použitý k připojení nemá oprávnění ji otevřít. Server požadavek odmítne dřív, než se do toho zapojí macOS, takže nejde o nastavení soukromí na tvém Macu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.remotePermissionDenied.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkontroluj oprávnění složky na serveru a to, jakým účtem je sdílená složka připojená\n- Některé složky patří vlastnímu systémovému účtu serveru (třeba `lost+found` na sdílené složce s Linuxem) a pro všechny ostatní zůstávají zavřené\n- Pokud se chceš přihlásit jako někdo jiný, sdílenou složku vysuň a připoj ji znovu s přihlašovacími údaji toho uživatele",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.resourceBusy.suggestion": {
+    "text": "Chvíli počkej a pak sem přejdi znovu. Pokud se to opakuje, zkontroluj, která aplikace může mít soubor otevřený (v Terminálu spusť `lsof +D <folder-path>` a uvidíš, které procesy tuto složku používají).",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.staleConnection.suggestion": {
+    "text": "Co můžeš zkusit:\n- Přejdi z této složky jinam a pak se do ní vrať\n- Pokud jde o síťový disk, zkus ho ve Finderu odpojit a znovu připojit\n- Zkontroluj, že server, na kterém tato složka je, běží\n- V Terminálu spusť `mount` a uvidíš právě připojené svazky",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.storageFull.suggestion": {
+    "text": "Co můžeš zkusit:\n- Uvolni místo přesunutím nebo smazáním souborů, které už nepotřebuješ\n- Vysypej koš (klikni pravým tlačítkem na ikonu koše v Docku)\n- V Terminálu spusť `df -h` a uvidíš, kolik místa zbývá na jednotlivých svazcích",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.symlinkLoopErrno.suggestion": {
+    "text": "Co můžeš zkusit:\n- V Terminálu spusť `ls -la` pro tuto cestu a uvidíš, kam symbolické odkazy vedou\n- Najdi a oprav odkaz, který smyčku vytváří\n- Pokud nevíš, který odkaz za problémem stojí, projdi je jeden po druhém příkazem `readlink <path>`",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.temporarilyUnavailable.suggestion": {
+    "text": "Zkus sem přejít znovu. Obvykle se to vyřeší samo. Pokud se to opakuje, systém může být silně vytížený. V aplikaci **Monitor aktivity** zkontroluj, které aplikace spotřebovávají hodně prostředků.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.listing.unexpectedSystemResponse.suggestion": {
+    "text": "Co můžeš zkusit:\n- Zkus sem přejít znovu\n- Pokud se to opakuje, otevři aplikaci **Disková utilita** (vyhledej ji ve Spotlightu) a spusť pro tento svazek nástroj **Záchrana**, který zkontroluje problémy souborového systému",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.mount.hostUnreachable": {
+    "text": "Server „{server}“ je pro Cmdr nedostupný. Zkontroluj, že je zapnutý a ve stejné síti jako tento počítač.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.mount.mountMissing": {
+    "text": "Tvůj počítač hlásil, že je sdílená složka „{share}“ na serveru „{server}“ připojená, ale nikdy se neobjevila. Zkus to znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.mount.signInHelperStuck": {
+    "text": "Server „{server}“ odpovídá, ale pomocník macOS pro přihlášení k síti se nejspíš zasekl, takže se teď nepřipojí žádná sdílená složka. Restartuješ ho tak, že otevřeš Terminál, spustíš killall NetAuthSysAgent a zkusíš to znovu. macOS pomocníka spustí znovu sám.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.mount.unsupportedProtocol": {
+    "text": "Tento počítač a server „{server}“ nemají žádnou společnou verzi SMB. Zapni v nastavení serveru SMB 2 nebo novější a zkus to znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.mutation.fileLocked": {
+    "text": "Tato položka je zamčená. Odemkni ji ve Finderu v okně Informace a pak to zkus znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.mutation.parentNotWritable": {
+    "text": "Cmdr nemůže zapisovat do složky „{path}“. Zkontroluj oprávnění složky ve Finderu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.appBased.serious": {
+    "text": "Tuto složku spravuje **{name}**. Co můžeš zkusit:\n- Ukonči aplikaci {app} a znovu ji otevři\n- V aplikaci {app} se odhlas a znovu se přihlas\n- Na stránce se stavem služby {name} zkontroluj, jestli nehlásí výpadek",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.iCloud.needsAction": {
+    "text": "Tuto složku spravuje **{name}**. Co můžeš zkusit:\n- Zkontroluj, že je iCloud Drive zapnutý v **{system_settings} > Účet Apple > iCloud**\n- Ověř, že je přihlášený správný účet Apple\n- Zkontroluj, že tvoje úložiště na iCloudu není plné",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.iCloud.serious": {
+    "text": "Tuto složku spravuje **{name}**. Co můžeš zkusit:\n- V {system_settings} se odhlas z iCloudu a znovu se přihlas\n- Zkontroluj [stránku se stavem systémů Apple](https://www.apple.com/support/systemstatus/)",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.iCloud.transient": {
+    "text": "Tuto složku spravuje **{name}**. Co můžeš zkusit:\n- Zkontroluj připojení k internetu\n- Zkontroluj v {system_settings} přihlášení k iCloudu\n- Zkus sem přejít znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.macDroid.needsAction": {
+    "text": "Tuto složku spravuje **MacDroid**. Co můžeš zkusit:\n- Otevři MacDroid a zkontroluj, že je telefon připojený\n- Ověř, že je telefon odemčený a má zapnutou obrazovku\n- Zkontroluj, že je v telefonu zapnutý režim přenosu souborů přes USB",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.macDroid.serious": {
+    "text": "Tuto složku spravuje **MacDroid**. Co můžeš zkusit:\n- Vytáhni kabel USB a zase ho zapoj\n- Znovu spusť MacDroid\n- Zkus jiný port USB nebo jiný kabel",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.macDroid.transient": {
+    "text": "Tuto složku spravuje **MacDroid**. Co můžeš zkusit:\n- Otevři MacDroid a zkontroluj, že je telefon připojený\n- Ověř, že je telefon odemčený a nastavený na režim přenosu souborů\n- Vytáhni kabel USB, zase ho zapoj a pak sem přejdi znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.macFuse.needsAction": {
+    "text": "Tohle je svazek připojený přes **macFUSE**. Co můžeš zkusit:\n- Zkontroluj, že proces FUSE, na kterém tento svazek závisí, pořád běží\n- Pokud je to potřeba, svazek vynuceně odpoj a znovu připoj\n- Ověř v **{system_settings} > Obecné > Aktivace položek a rozšíření při přihlášení**, že je macFUSE aktuální",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.macFuse.serious": {
+    "text": "Tohle je svazek připojený přes **macFUSE**. Proces FUSE, na kterém závisí, nejspíš spadl nebo se odpojil. Co můžeš zkusit:\n- Vynuceně svazek odpoj: v Terminálu spusť `umount -f /Volumes/<name>`\n- Připoj ho znovu původním příkazem pro připojení\n- Pokud se to opakuje, zkontroluj, že je macFUSE aktuální",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.macFuse.transient": {
+    "text": "Tohle je svazek připojený přes **macFUSE**. Vzdálený server může být pomalý nebo nedostupný. Co můžeš zkusit:\n- Zkontroluj síťové připojení\n- Zkontroluj, že vzdálený server běží\n- Zkus sem přejít znovu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.pCloudFuse.needsAction": {
+    "text": "Tato složka je na virtuálním disku služby **pCloud**. Co můžeš zkusit:\n- Ověř, že aplikace pCloud běží a je v ní přihlášený tvůj účet\n- Zkontroluj připojení k internetu\n- Po aktualizaci macOS znovu povol rozšíření systému aplikace pCloud v **{system_settings} > Obecné > Aktivace položek a rozšíření při přihlášení**",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.provider.pCloudFuse.serious": {
+    "text": "Tato složka je na virtuálním disku služby **pCloud**. Proces FUSE aplikace pCloud mohl spadnout. Co můžeš zkusit:\n- Ukonči aplikaci pCloud a znovu ji otevři\n- Pokud se disk znovu neobjeví, vynuceně ho odpoj: v Terminálu spusť `umount -f /Volumes/pCloudDrive`\n- Po aktualizaci macOS znovu povol rozšíření systému aplikace pCloud v **{system_settings} > Obecné > Aktivace položek a rozšíření při přihlášení**",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.shareList.hostUnreachable": {
+    "text": "Server „{server}“ je pro Cmdr nedostupný. Zkontroluj, že je zapnutý a ve stejné síti jako tento počítač.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.landingNotRecorded.suggestion": {
+    "text": "Zkus to znovu. Pokud se to opakuje, zkontroluj, že je na disku tohoto Macu volné místo, a restartuj Cmdr.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.permissionDenied.message.named": {
+    "text": "Tvůj uživatelský účet v macOS nemůže měnit složku {folder}.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.permissionDenied.message.trash": {
+    "text": "Nemáš oprávnění tady přesouvat soubory do koše.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.sourceNotFound.message.trash": {
+    "text": "Soubor nebo složka, kterou se pokoušíš přesunout do koše, už neexistuje.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.trashRefused.suggestion.folderNotWritable": {
+    "text": "Aby šly přesunout, potřebuješ oprávnění měnit jejich složku. Kdo ho má, ukáže Finder v Informacích o složce v části Sdílení a oprávnění.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.trashRefused.suggestion.locked": {
+    "text": "Pokud je chceš přesunout, nejdřív je ve Finderu odemkni: Informace, pak zruš zaškrtnutí políčka Zamčeno.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.trashRefused.suggestion.noFullDiskAccess": {
+    "text": "Cmdr navíc na tomto Macu nemá plný přístup k disku, což bývá častá příčina. Odznak „Bez plného přístupu k disku“ v záhlaví okna tě k této volbě dovede.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.trashRefused.suggestion.notPermitted": {
+    "text": "Položky můžou být na místě, které si macOS hlídá jen pro sebe.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "errors.write.trashRefused.suggestion.other": {
+    "text": "Zkontroluj níže v technických podrobnostech, co macOS nahlásil.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.extensionChange.descriptionAdd": {
+    "text": "{kind, select, folder {Opravdu chceš přidat příponu „.{newExt}“? macOS pak může tuto složku zobrazovat jako jednu položku.} other {Opravdu chceš přidat příponu „.{newExt}“? Soubor se příště možná otevře v jiné aplikaci.}}",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.extensionChange.descriptionRemove": {
+    "text": "{kind, select, folder {Opravdu chceš odstranit příponu „.{oldExt}“? macOS pak tuto položku bude zobrazovat jako obyčejnou složku, ne jako jednu položku.} other {Opravdu chceš odstranit příponu „.{oldExt}“? Tvůj Mac pak možná nebude vědět, která aplikace má soubor otevřít.}}",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.navigation.favoriteTooltip": {
+    "text": "{path}\nPřetažením změníš pořadí, nebo použij {reorder}. Přejmenovat nebo odstranit položku můžeš v místní nabídce po kliknutí pravým tlačítkem.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.navigation.useSavedPasswordMessage": {
+    "text": "Cmdr může znovu použít heslo, které macOS už uložil pro sdílenou složku „{displayName}“. Zobrazí se systémová výzva k povolení přístupu ke svazku klíčů. To je v pořádku, klikni na Povolit.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.network.osMountFallback.message": {
+    "text": "Ke sdílené složce <shareName>{share}</shareName> se nepodařilo připojit přímo. Připojení funguje, ale jen přes nativní síťové připojení SMB v macOS, které je u většiny připojení 4× pomalejší (někdy i 100×) než přímé připojení Cmdru. Kliknutím na tlačítko níže to zkusíš znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.networkMount.mountingSlow": {
+    "text": "Pořád se čeká, až se macOS připojí. Můžeš to kdykoli zrušit.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.openWith.copyRefused.notEnoughSpace": {
+    "text": "Na disku tohoto Macu není místo pro kopii souboru {fileName} o velikosti {size}, takže ho Cmdr nemůže otevřít v aplikaci {appName}. Uvolni trochu místa a zkus to znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.pane.directConnectionBlockedByThisMacToast": {
+    "text": "Něco na tomto Macu brání Cmdru připojit se k serveru „{server}“ přímo, takže tato sdílená složka dál používá systémové připojení. Zkus Cmdr v části {localNetwork} vypnout a znovu zapnout, nebo zkontroluj svou aplikaci firewallu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.pane.openLocalNetworkSettings": {
+    "text": "Otevřít nastavení {localNetwork}",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.pane.trashUnconfirmedToast": {
+    "text": "Nepodařilo se potvrdit, že se soubor přesunul do koše. Svazek může být pomalý, ale soubor se možná přesto přesunul. Pro jistotu zkontroluj koš.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.quickLookHint.finderComparison": {
+    "text": "Pokud přicházíš z Finderu, může ti to připadat neobvyklé, protože Finder na <space></space> otevírá Rychlý náhled.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.quickLookHint.quickView": {
+    "text": "V Cmdru otevřeš Rychlý náhled zkratkou <key></key>. (Mimochodem, <key></key> funguje i ve Finderu!)",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": {
+    "text": "Cmdr zálohu {name} zatím zamkl, ale svazek klíčů si uložené heslo ponechal. Pokud ho chceš odstranit natrvalo, smaž ho v Klíčence.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.restrictedFolder.tooltip": {
+    "text": "Přístup k této složce je omezený. Všechna taková omezení odstraníš, když Cmdru udělíš {fullDiskAccess} v {systemSettings} → {privacyAndSecurity} → {fullDiskAccess}. Nebo uděl přístup jen ke konkrétní složce v {systemSettings} → {privacyAndSecurity} → {filesAndFolders} → Cmdr.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileExplorer.tags.skipped": {
+    "text": "{count, plural, one {Značky jedné položky zůstaly beze změny, protože Cmdr nemohl přečíst značky, které už má. Zkontroluj, že ji můžeš otevřít, nebo ji označ ve Finderu.} few {Značky {countText} položek zůstaly beze změny, protože Cmdr nemohl přečíst značky, které už mají. Zkontroluj, že je můžeš otevřít, nebo je označ ve Finderu.} many {Značky {countText} položky zůstaly beze změny, protože Cmdr nemohl přečíst značky, které už mají. Zkontroluj, že je můžeš otevřít, nebo je označ ve Finderu.} other {Značky {countText} položek zůstaly beze změny, protože Cmdr nemohl přečíst značky, které už mají. Zkontroluj, že je můžeš otevřít, nebo je označ ve Finderu.}}",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileOperations.delete.cloudOnlineOnlyAllWarning": {
+    "text": "Všechno, co máš vybrané, je dostupné jen online. Přesunutí do koše by to <strong>nejdřív stáhlo</strong>. V takovém případě Cmdr nabízí jen <strong>smazání</strong> celého výběru. V koši nezůstanou žádné kopie, ale cloudové služby obvykle mají vlastní koš, kde smazané soubory drží asi 30 dní. Pokud ti smazání nevadí, klikni na „Smazat“. Jinak toto dialogové okno zruš a tyto soubory nejdřív zpřístupni offline.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileOperations.delete.cloudOnlineOnlyMixedWarning": {
+    "text": "Část výběru je dostupná jen online. Přesunutí těchto položek do koše by je <strong>nejdřív stáhlo</strong>. V takovém případě Cmdr nabízí jen <strong>smazání</strong> celého výběru. V koši nezůstanou žádné kopie, ale cloudové služby obvykle mají vlastní koš, kde smazané soubory drží asi 30 dní. Pokud ti smazání nevadí, klikni na „Smazat“. Jinak toto dialogové okno zruš a buď nejdřív všechny soubory zpřístupni offline, nebo zruš výběr všech souborů dostupných jen online.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileOperations.sourcesGone.heldToast": {
+    "text": "{type, select, copy {Kopírování ve frontě se tě na něco ptá. Dotaz uvidíš, jakmile se zavře otevřené dialogové okno.} move {Přesun ve frontě se tě na něco ptá. Dotaz uvidíš, jakmile se zavře otevřené dialogové okno.} delete {Mazání ve frontě se tě na něco ptá. Dotaz uvidíš, jakmile se zavře otevřené dialogové okno.} trash {Přesun do koše ve frontě se tě na něco ptá. Dotaz uvidíš, jakmile se zavře otevřené dialogové okno.} other {Operace ve frontě se tě na něco ptá. Dotaz uvidíš, jakmile se zavře otevřené dialogové okno.}}",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "fileOperations.transferDialog.namedFolderHint": {
+    "text": "„{target}“ je existující složka, takže by položka „{name}“ dostala její název. Pokud chceš „{name}“ vložit dovnitř, ukonči cestu znakem „/“.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "goToPath.dialog.inputPlaceholder": {
+    "text": "Zadej nebo vlož cestu, např. ~/Documents",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "lowDiskSpace.toast.message": {
+    "text": "Na startovacím disku ti dochází volné místo: zbývá {freeText} ({percentText} %).",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.cliCommand.homebrew": {
+    "text": "Příkaz „cmdr“ nainstaloval Homebrew spolu s Cmdrem, takže už ho v terminálu máš. Zmizí, až Cmdr přes Homebrew odinstaluješ.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.cliCommand.installed": {
+    "text": "Příkaz „cmdr“ je připravený. Napiš v terminálu „cmdr .“ a otevře se složka, ve které jsi.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.cliCommand.notInApplications": {
+    "text": "Nejdřív přesuň Cmdr do složky Aplikace. Pokud příkaz „cmdr“ nainstaluješ odjinud, přestane fungovat, jakmile se Cmdr přesune.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.cliCommand.notProductionBuild": {
+    "text": "Tohle je vývojová verze Cmdru, takže příkaz „cmdr“ nechává být. Použij k tomu Cmdr ve složce Aplikace.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.dockPinNudge.addedButDockDidNotRestart": {
+    "text": "Ikona Cmdru je na místě, ale Dock se nepodařilo znovu načíst. Objeví se, až se příště přihlásíš.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.dockPinNudge.body": {
+    "text": "Cmdr používáš už pár dní, takže ti nejspíš vyhovuje. Chceš ho mít připnutý tam dole vedle Finderu?",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.dockPinNudge.managedDock": {
+    "text": "Tvůj Dock spravuje konfigurační profil, takže se do něj Cmdr nemůže přidat sám. Změnit to může ten, kdo tento Mac spravuje.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.dockPinNudge.notAdded": {
+    "text": "Cmdr se tentokrát do Docku nedostal. Kdykoli ho tam můžeš přetáhnout ze složky Aplikace.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.oldMacos.body": {
+    "text": "Cmdr oficiálně podporuje macOS 12 a novější, takže tady jde o podporu bez záruk. Většina věcí funguje, ale některé barvy a drobné podrobnosti rozložení můžou vypadat divně a opravy pro starší systémy přicházejí na řadu až nakonec. Když narazíš na něco rozbitého, určitě mi o tom dej vědět.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.oldWebkit.body": {
+    "text": "Rozhraní Cmdru vyžaduje Safari 15.4 nebo novější a tento Mac má starší verzi. Otevři nastavení Aktualizace softwaru a nainstaluj všechny čekající aktualizace. To by mělo pomoct.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.revealActivation.title": {
+    "text": "Příkaz „Zobrazit ve Finderu“ se otevřel tady",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.revealNudge.body": {
+    "text": "Cmdr už nějakou dobu používáš. Když jiná aplikace spustí „Zobrazit ve Finderu“, může tu složku místo Finderu otevřít Cmdr, se souborem rovnou pod kurzorem.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.revealNudge.heldByOtherApp": {
+    "text": "Příkaz „Zobrazit ve Finderu“ teď přebírá aplikace {app}. V Nastavení ho můžeš kdykoli předat Cmdru.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "main.revealNudge.notTurnedOn": {
+    "text": "Cmdr tentokrát „Zobrazit ve Finderu“ nepřevzal. Přepínač najdeš v Nastavení, kdykoli to budeš chtít zkusit znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "mtp.permissionDialog.explanation": {
+    "text": "Spusť v terminálu tento příkaz, který pravidla nainstaluje a znovu načte:",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "mtp.ptpcameradDialog.explanation": {
+    "text": "V macOS si zařízení s Androidem automaticky zabírá systémový proces <code>ptpcamerad</code>. Obejdeš to tak, že v Terminálu spustíš následující příkaz (nech ho běžet, dokud používáš Cmdr):",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "mtp.ptpcameradDialog.helpText": {
+    "text": "Tento příkaz po celou dobu běhu průběžně zastavuje ptpcamerad. Až bude hotovo, zastav ho v Terminálu klávesami <key>Ctrl+C</key>.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "multiRename.error.couldntWriteNames": {
+    "text": "Seznam názvů se nepodařilo zapsat. Zkontroluj, že je na startovacím disku volné místo.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "notifications.permissionDenied": {
+    "text": "Oznámení macOS jsou vypnutá. Otevři Nastavení systému a povol je.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.cloudSetup.step.ollamaModel": {
+    "text": "Stáhni si model v terminálu příkazem ollama pull llama3.2, nebo si <libraryLink>prohlédni knihovnu modelů</libraryLink>",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.fdaBadge.tooltip": {
+    "text": "Udělit ho nemusíš, ale Cmdr s ním funguje mnohem líp: hledání na celém disku, čtení cloudových složek i změny souborů, které si macOS nechává pro sebe. Klikni a projdi si tuhle volbu znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepAi.bannerBody.denied": {
+    "text": "Plný přístup k disku tedy zůstane vypnutý. To respektujeme. macOS ti brzy zobrazí několik žádostí o oprávnění, aby měl Cmdr přístup ke složkám Plocha, Stahování a podobným. Povol je, nebo odmítni, jak uznáš za vhodné. Všechno tohle můžeš později změnit v {systemSettings}.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepAi.bannerBody.stuck": {
+    "text": "Zvolená byla možnost zapnout plný přístup k disku, ale zdá se, že ho Cmdr nedostal. Možná je potřeba aplikaci znovu spustit (klidně hned, budeme pokračovat odsud!), nebo otevři <settingsLink>{systemSettings} > Soukromí a zabezpečení > Plný přístup k disku</settingsLink> a najdi Cmdr, případně ho přidej ručně malým tlačítkem „+“ dole.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepBeta.crashReportsNote": {
+    "text": "Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepBeta.crashReportsNoteAlone": {
+    "text": "Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepBeta.emailNote": {
+    "text": "Nech mi tu svůj e‑mail a občas se ti ozvu s otázkou nebo novinkou.\nE‑mailová adresa, kterou sem zadáš, je uložená jen na tvém Macu a nikdy se nespojuje se statistikami využití: jsou to záměrně dva oddělené subsystémy.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepBeta.signup.unreachable": {
+    "text": "Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto Macu: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.alreadyGranted.body": {
+    "text": "Kdykoli ho můžeš odvolat v {systemSettings}.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.con.body": {
+    "text": "Plný přístup k disku je dost silné oprávnění. Aplikace díky němu může číst jakýkoli soubor na tvém Macu. Uděl ho, jen pokud Cmdru důvěřuješ. Cmdr s tímto oprávněním zachází ohleduplně a pokud máš pochybnosti, jeho <sourceLink>zdrojový kód je veřejně dostupný</sourceLink>.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.firstAsk.askPermission": {
+    "text": "Chceš této aplikaci udělit plný přístup k disku? Co to znamená:",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.firstAsk.explain": {
+    "text": "Cmdr je totiž správce souborů a potřebuje přístup k disku, aby viděl všechny tvoje soubory. macOS k tomu oprávnění automaticky neudělí.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.openSettingsFailed": {
+    "text": "Cmdr nedokázal otevřít {systemSettings}. Otevři tuto aplikaci ručně, přejdi do části <strong>{privacyAndSecurity}</strong>, vyber <strong>{fullDiskAccess}</strong> a zapni <strong>Cmdr</strong>.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.revoked.ifNot": {
+    "text": "Pokud to <em>nebyl</em> záměr, zvaž, jestli plný přístup k disku znovu nepovolit. Tady jsou výhody a nevýhody:",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.revoked.intro": {
+    "text": "Vypadá to, že plný přístup k disku byl dřív udělen, ale potom odvolán.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.step1": {
+    "text": "Klikni níže na <strong>Otevřít {systemSettings}</strong>",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepFda.step3": {
+    "text": "Potvrď a klikni na <strong>Ukončit a znovu spustit</strong>",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepOptional.mtp.desc": {
+    "text": "Když tohle zapneš, Cmdr se může <strong>připojit k telefonům s Androidem, čtečkám Kindle a fotoaparátům</strong>, některým hudebním přehrávačům a jakémukoli dalšímu zařízení, které podporuje protokoly MTP nebo PTP.\nStojí to jen tohle: macOS se k nim <em>taky</em> chce připojit (a většinou se mu to nepovede, proto taky nejde fotky z telefonu s Androidem jednoduše zkopírovat ve Finderu), takže Cmdr musí po dobu svého běhu tenhle proces macOS potlačit.\nAž Cmdr ukončíš, proces se zase zdvořile obnoví.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "onboarding.stepOptional.networking.desc": {
+    "text": "Když je tohle <em>zapnuté</em>, můžeš se připojovat k serverům SMB, jako jsou firemní sdílené síťové složky, domácí NAS a podobně.\nStojí to jen dialogové okno macOS s žádostí o oprávnění, které vyskočí a požádá o povolení „Místní síť“, a ještě jedno kvůli „Přijímání příchozích připojení“.\nObě dialogová okna jsou neškodná, ale pokud nevíš, co znamenají, můžou působit děsivě nebo otravně.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "queue.row.label": {
+    "text": "{type, select, copy {Kopírování} move {Přesouvání} delete {Mazání} trash {Přesouvání do koše} rename {Přejmenovávání} create_folder {Vytváření složky} create_file {Vytváření souboru} archive_edit {Úprava archivu} compress {Komprimování} other {Probíhá operace}}",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.hub.emptyMessage": {
+    "text": "Přidej server níže, nebo ve své síti zapni Mac či NAS a Cmdr ho najde.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.certificateUntrusted": {
+    "text": "macOS nedůvěřuje certifikátu tohoto serveru. Přidej ho do Klíčenky a pak to zkus znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.clockSkewed": {
+    "text": "Hodiny tohoto Macu se rozcházejí o víc než 15 minut, takže server nepřijme požadavky aplikace Cmdr. V Nastavení systému nastav datum a čas automaticky a pak to zkus znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.exportRefused": {
+    "text": "Server {host} nedovolí z tohoto Macu otevřít tento export. V nastavení NFS na serveru zkontroluj, kterým počítačům export povoluje přístup.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.localNetworkHint": {
+    "text": "Pokud je server zapnutý, zkontroluj, že má Cmdr povolené oprávnění „{localNetwork}“.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.s3SavedSecretNotUpdated": {
+    "text": "Cmdr změny uložil, ale tajný přístupový klíč ve svazku klíčů nedokázal aktualizovat. Zkus to znovu tlačítkem Uložit.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.s3SecretNotMoved": {
+    "text": "Cmdr nemohl přenést uložený tajný přístupový klíč na nový koncový bod, takže se nic nezměnilo. Zkontroluj, že je svazek klíčů odemčený, a ulož to znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.s3SecretNotStored": {
+    "text": "Cmdr nedokázal uložit tento tajný přístupový klíč do svazku klíčů. Zkus to znovu, nebo vypni „Pamatovat si ve svazku klíčů“ a přihlas se bez uložení klíče.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.savedSecretNotUpdated": {
+    "text": "Cmdr změny uložil, ale heslo ve svazku klíčů nedokázal aktualizovat. Zkus to znovu tlačítkem Uložit.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.secretNotMoved": {
+    "text": "Cmdr nemohl přenést uložené heslo na novou adresu, takže se nic nezměnilo. Zkontroluj, že je svazek klíčů odemčený, a ulož to znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.secretNotStored": {
+    "text": "Cmdr nedokázal uložit toto heslo do svazku klíčů. Zkus to znovu, nebo vypni „Pamatovat si ve svazku klíčů“ a přihlas se bez uložení hesla.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.shareMounted": {
+    "text": "Sdílená složka {name} je pořád připojená ze staré adresy. Vysuň ji a ulož to znovu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.refusal.signInHelperStuck": {
+    "text": "Server {host} odpovídá, ale pomocník macOS pro přihlášení k síti se nejspíš zasekl. Restartuješ ho tak, že otevřeš Terminál, spustíš killall NetAuthSysAgent a zkusíš to znovu. macOS pomocníka spustí znovu sám.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.sheet.needsStoredSecret": {
+    "text": "Automatické opětovné připojení potřebuje zapamatované heslo. Zapni „Pamatovat si ve svazku klíčů“ a jednou se přihlas.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.sheet.nfsExportsNone": {
+    "text": "Server {host} pro tento Mac nevypisuje žádné exporty. Pokud cestu k exportu znáš, zadej ji.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.sheet.nfsIdentityThisMac": {
+    "text": "Tvoje ID na tomto Macu. Pokud soubory na serveru patří někomu jinému, změň je.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "servers.sheet.secretKeptPlaceholder": {
+    "text": "Uloženo ve svazku klíčů. Pro zachování nech prázdné.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.advanced.logLlmCalls.description": {
+    "text": "Uloží každý požadavek na AI a každou odpověď do místní složky (llm-logs) pro účely ladění. Tyto soubory zůstávají na tvém Macu a obsahují názvy souborů a cesty, které Cmdr odesílá tvému poskytovateli.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.advanced.showSafeSaveFiles.description": {
+    "text": "Když aplikace jako TextEdit nebo Náhled ukládají soubor, macOS vedle něj zapíše novou verzi pod dočasným názvem (končícím na „.sb-“) a pak ji zamění za původní. Když tuto volbu vypneš, tyto soubory se v seznamu souborů nezobrazí.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.ai.tooltipLocal": {
+    "text": "Spouští malý jazykový model výhradně na tvém zařízení. Maximální soukromí: nic neopustí tvůj počítač. Funguje offline. Zabere ~2 GB volného místa na disku a ~400 MB paměti (podle velikosti kontextového okna). Vyžaduje Mac s čipem Apple (M1 nebo novější) a macOS 14 nebo novější.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.ai.tooltipLocalDisabled": {
+    "text": "Místní AI vyžaduje Mac s čipem Apple (M1 nebo novější). Použij místo toho možnost „Cloudová AI“.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.appearance.appColor.description": {
+    "text": "Pro změnu barvy zvýraznění systému přejdi do Nastavení systému > Vzhled.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.appearance.language.description": {
+    "text": "Vyber jazyk, který Cmdr používá. „Podle systému“ se řídí jazykem tvého Macu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
+    "text": "Jak tě upozornit, když na startovacím disku dochází volné místo.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.behavior.openTerminalHereApp.description": {
+    "text": "Cmdr v seznamu nabízí terminálové aplikace, které na tomto Macu najde. Pokud chceš použít jinou, kterou nezná, zvol „Vybrat aplikaci…“.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.behavior.revealActivationNoticeSeen.description": {
+    "text": "Jestli se už zobrazilo oznámení o tom, že se první „Zobrazit ve Finderu“ otevřelo v Cmdru.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.behavior.revealActivationNoticeSeen.label": {
+    "text": "Zobrazeno oznámení o prvním „Zobrazit ve Finderu“",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.behavior.textEditorApp.description": {
+    "text": "Cmdr v seznamu nabízí textové editory, o kterých macOS na tomto Macu ví. Pokud chceš použít jinou aplikaci, zvol „Vybrat aplikaci…“.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.dataWipe.card": {
+    "text": "Tvoje data na tomto Macu",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.dataWipe.doneMessage": {
+    "text": "Všechno, co Cmdr na tomto Macu uchovával, je pryč. Pokud chceš odstranit i aplikaci, přesuň ji po ukončení Cmdru do koše.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.dataWipe.goes.license": {
+    "text": "Licence na tomto Macu. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.dataWipe.goes.licenseIfAny": {
+    "text": "Licence na tomto Macu, pokud nějaká byla aktivovaná. Znovu ji aktivuješ licenčním klíčem z e‑mailu o nákupu.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.fileOperations.adbBinaryPath.description": {
+    "text": "Když pole necháš prázdné, Cmdr hledá adb obvyklým způsobem, včetně Android SDK a Homebrew. Pokud máš nástroje platformy na vlastním místě, zadej sem jejich umístění.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.fileOperations.adbEnabled.description": {
+    "text": "Zpřístupní celý souborový systém telefonu s Androidem, který má zapnuté ladění přes USB, což MTP ukázat neumí. Vyžaduje na tomto Macu nástroje platformy Android (příkaz „adb“). Když to necháš zapnuté a nemáš nainstalované žádné nástroje pro Android, nic tě to nestojí.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.fileOperations.mtpEnabled.description": {
+    "text": "Rozpozná zařízení s Androidem a další zařízení připojená kabelem USB, připojí se k nim a umožní procházet a přenášet soubory. Pokud chceš tuto funkci použít s telefonem s Androidem, připoj ho kabelem USB, pak na telefonu otevři něco jako Nastavení > Předvolby USB a nastav připojení na „Přenos souborů“, „Android Auto“ nebo podobně. (Liší se podle zařízení.)",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.mediaIndex.enabled.description": {
+    "text": "Přečte text ve tvých obrázcích, takže v něm půjde hledat. Běží na tvém Macu a nic z něj neodchází. Zatím jen na místních discích.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.mediaIndex.networkVolumes.optInHelp": {
+    "text": "Cmdr čte text v těchto fotkách, takže v něm můžeš hledat. Běží to na tvém Macu a fotky nikdy neopustí tvoji síť.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.mediaIndex.parallelism.description": {
+    "text": "Kolik úloh indexuje obrázky najednou. Víc úloh může být rychlejších, ale s čipem Apple se zrychlení nad dvě úlohy skoro zastaví a vyšší nastavení samo ubere, když se tvůj Mac zahřeje.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.mediaIndex.privacyNote": {
+    "text": "Všechno běží přímo na tvém Macu pomocí vestavěného frameworku Vision od Applu. Tvoje obrázky nikdy neopustí tvůj počítač a není potřeba žádný poskytovatel AI ani klíč API.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.network.enabled.description": {
+    "text": "Vyhledá servery SMB ve tvé místní síti a připojí se k nim. Když je volba vypnutá, Cmdr dál může číst a zapisovat soubory na už připojených sdílených složkách, ale nebude macOS žádat o přístup k místní síti.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.network.localNetworkAccessLabel": {
+    "text": "Přístup: {localNetwork}",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.network.manageAnytimePrefix": {
+    "text": "Kdykoli to můžeš spravovat v",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.network.permissionIntroPrefix": {
+    "text": "Cmdr potřebuje oprávnění „{localNetwork}“, aby mohl najít servery SMB, zobrazit seznam dostupných sdílených složek a připojit se přímo pro rychlejší přenosy souborů. Když poprvé otevřeš Síť nebo použiješ ",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.network.permissionIntroSuffix": {
+    "text": ", macOS se zeptá. Povol to.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.network.permissionWithout": {
+    "text": "Bez něj Cmdr dál může číst a zapisovat soubory na sdílených složkách, které už jsou připojené, ale nemůžeš vyhledávat nové servery ani používat naše rychlejší přímé připojení.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.revealHandler.description": {
+    "text": "Když jiná aplikace spustí „Zobrazit ve Finderu“, Cmdr otevře příslušnou složku se souborem pod kurzorem. Všude jinde zůstává tvým výchozím správcem souborů Finder.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.revealHandler.notInApplications": {
+    "text": "Pokud to chceš zapnout, přesuň Cmdr do složky Aplikace. Cmdr teď běží z jiného místa a jeho přesunutí nebo smazání by nechalo každé kliknutí na „Zobrazit ve Finderu“ mířit do prázdna.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.revealHandler.notProductionBuild": {
+    "text": "Zapnout to může jen vydaná verze Cmdru. Vývojová a testovací sestavení přicházejí a odcházejí a smazání některého z nich by nechalo každé kliknutí na „Zobrazit ve Finderu“ mířit do prázdna.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.revealHandler.uninstallWarning": {
+    "text": "<lead>Než Cmdr odinstaluješ, tohle vypni.</lead> macOS sem bude „Zobrazit ve Finderu“ posílat dál a když tu Cmdr nebude, tato kliknutí potichu nic neudělají.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.securityLog.enabled.description": {
+    "text": "Uchovávat na tomto Macu malý soubor, který zaznamenává změny a odmítnutí důležité pro bezpečnost, třeba souhlas s cloudovou AI, nainstalovanou aktualizaci nebo aplikaci odmítnutou serverem MCP. Neobsahuje žádné názvy souborů, obsah ani hesla a nikdy neopustí tvůj Mac.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.servers.trustedCertificates.description": {
+    "text": "Když macOS certifikátu serveru nedůvěřuje, Cmdr se tě zeptá, než mu začne důvěřovat za tebe, a tvoji odpověď si tady zapamatuje. Domácí servery si často vytvářejí vlastní.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.servers.trustedCertificates.empty": {
+    "text": "Zatím nic důvěryhodného. Když se připojíš k serveru WebDAV, kterému macOS nedůvěřuje, Cmdr ti ukáže otisk jeho certifikátu a zeptá se.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.summary.imageIndexing": {
+    "text": "Hledání textu ve tvých obrázcích. Běží na tvém Macu a nic z něj neodchází.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "settings.updates.emailPrivacyNote": {
+    "text": "Je uložený jen na tvém Macu. Nikdy ho neodesíláme spolu se statistikami využití, takže je k tobě nejde zpětně přiřadit. Slouží jen k tomu, abychom se ti mohli ozvat, a k volitelnému přiložení ke zprávě, kterou odešleš. Pokud už nechceš dostávat e‑maily, použij odkaz pro odhlášení v kterékoli zprávě, kterou ti pošleme.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "shortcuts.conflict.reservedByMacOs": {
+    "text": "Kombinace {combo} je vyhrazená pro macOS ({command}) a do Cmdru se nedostane. Vyber jinou kombinaci.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "shortcuts.conflict.systemShortcut": {
+    "text": "Kombinaci {combo} obvykle používá macOS ({label}), takže se do Cmdru možná vůbec nedostane. Uvolnit ji můžeš v Nastavení systému > Klávesnice.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "suggestedOps.noTrashTooltip": {
+    "text": "Disk, na kterém tyto soubory jsou, nemá koš, takže je schválením trvale smažeš.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "updates.moveToApplicationsDialog.howTo": {
+    "text": "Ukonči Cmdr, přetáhni ho do složky Aplikace a otevři ho odtamtud. Každá další aktualizace pak dorazí sama.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "updates.moveToApplicationsDialog.translocated": {
+    "text": "Nová verze je připravená, ale macOS spouští Cmdr z dočasné kopie jen ke čtení. To se stává, když aplikaci otevřeš přímo z místa, kam se stáhla, a znamená to, že se aktualizace nemají kam nainstalovat.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "updates.status.heldByPolicy": {
+    "text": "Vyšla verze Cmdr {available}, ale tvoje organizace drží tento Mac na verzi {ceiling} nebo starší.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "updates.status.unwritableAdmin": {
+    "text": "Vyšel Cmdr {version}, ale Cmdr ho nedokáže nainstalovat sám. Stáhni ho z getcmdr.com a přetáhni do složky Aplikace.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "updates.status.unwritableStandard": {
+    "text": "Vyšel Cmdr {version}, ale tvůj účet nemůže na tomto Macu Cmdr aktualizovat.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "updates.unwritable.adminDetail": {
+    "text": "{path} patří jinému účtu. Pokud chceš aktualizovat, stáhni Cmdr z <website>getcmdr.com</website> a přetáhni ho do složky Aplikace. macOS se zeptá na tvoje heslo.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  },
+  "updates.unwritable.standardDetail": {
+    "text": "Tvůj účet nemůže na tomto Macu aktualizovat Cmdr. Požádej o aktualizaci IT oddělení nebo toho, kdo tento Mac spravuje.",
+    "reason": "The haxny fork addresses the reader informally (tykání, docs/i18n/cs/style.md of the fork); upstream words the same text formally."
+  }
+}

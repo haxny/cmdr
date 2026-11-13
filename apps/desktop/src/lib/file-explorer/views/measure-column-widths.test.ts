@@ -2,7 +2,8 @@
  * Tests for measure-column-widths.ts. We replace the real pretext-backed measurer
  * with a deterministic `text.length * 7` stand-in so assertions stay readable.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
+import { withCapabilities } from '#lib/platform/test-platform.js'
 
 import type { FileEntry } from '../types'
 
@@ -133,12 +134,14 @@ describe('computeFullListColumnWidths', () => {
     const bare = computeFullListColumnWidths({ ...baseArgs, entries: [entry(folder)] })
     const snapshot = computeFullListColumnWidths({
       ...baseArgs,
-      entries: [entry({ ...folder, resticMeta: { hostname: 'naspolya', tags: [], paths: [] } })],
+      entries: [entry({ ...folder, resticMeta: { hostname: 'testnas', tags: [], paths: [] } })],
     })
     expect(snapshot.ext).toBeGreaterThan(bare.ext)
   })
 
   it('caps the ext column so a pathological extension cannot dominate the row', () => {
+    // A package folder's extension is macOS's (`appBundles`).
+    onTestFinished(withCapabilities('appBundles'))
     _setMeasureForTests(fakeMeasure)
     // A plain extension tops out at ten characters, but a package folder's can be
     // longer (`photoslibrary`, 13). Cap sample is "extensionxx" (11 chars × 7 = 77 px), text only, no chrome.
@@ -289,6 +292,20 @@ describe('computeFullListColumnWidths', () => {
       entries: [entry({ name: 'd', isDirectory: true, recursiveSize: 12345 })],
     })
     expect(busy.size).toBeGreaterThanOrEqual(idle.size)
+  })
+
+  it('reserves the paused-for-space warning on folders that show a size, and only those', () => {
+    _setMeasureForTests(fakeMeasure)
+    const sized = [entry({ name: 'd', isDirectory: true, recursiveSize: 123_456_789_012 })]
+    const idle = computeFullListColumnWidths({ ...baseArgs, entries: sized })
+    const paused = computeFullListColumnWidths({ ...baseArgs, sizesPaused: true, entries: sized })
+    expect(paused.size).toBe(idle.size + 14)
+
+    // `<dir>` claims no size, so it draws no warning and reserves none.
+    const unknown = [entry({ name: 'u', isDirectory: true, recursiveSize: undefined })]
+    expect(computeFullListColumnWidths({ ...baseArgs, sizesPaused: true, entries: unknown }).size).toBe(
+      computeFullListColumnWidths({ ...baseArgs, entries: unknown }).size,
+    )
   })
 
   it('reserves icon width when a directory is per-dir pending with no walk running', () => {

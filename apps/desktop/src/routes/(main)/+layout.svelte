@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { cleanupToolAsk, setupToolAsk } from '#lib/tool-ask/tool-ask.svelte.js'
     /**
      * Main window layout - includes updater, notifications, window state, and settings.
      * Only used for the main file manager window.
@@ -20,7 +21,7 @@
     import { logWebkitCompat } from '#lib/utils/webkit-compat.js'
     import { initFocusWatchdog } from '#lib/focus-watchdog.js'
     import { initTextSize, cleanupTextSize } from '#lib/text-size.svelte.js'
-    import { initializeShortcuts, setupMcpShortcutsListener, cleanupMcpShortcutsListener } from '#lib/shortcuts/index.js'
+    import { initializeShortcuts } from '#lib/shortcuts/index.js'
     import {
         setupMcpMainBridge,
         cleanupMcpMainBridge,
@@ -90,7 +91,7 @@
     let showCrashReportDialog = $state(false)
     let pendingCrashReport = $state<CrashReport | null>(null)
 
-    // State for ptpcamerad dialog (macOS)
+    // State for the device-in-use dialog (ptpcamerad on macOS; each OS reads its own cause)
     let showPtpcameradDialog = $state(false)
     /** The one sign-in sheet's current request, or `null` when nothing is asking. */
     const signInRequest = $derived(currentSignInRequest())
@@ -262,10 +263,10 @@
             },
             // Initialize keyboard shortcuts store (loads custom shortcuts from disk)
             { name: 'shortcuts', run: initializeShortcuts },
-            // Set up MCP shortcuts listener (allows MCP tools to modify shortcuts)
-            { name: 'mcpShortcutsListener', run: setupMcpShortcutsListener },
             // Set up MCP settings bridge (allows MCP tools to query/modify settings)
             { name: 'mcpMainBridge', run: setupMcpMainBridge },
+            // Questions a tool puts to a person (`tools/ask.rs`).
+            { name: 'toolAsk', run: setupToolAsk },
             // Set up the restricted-settings bridge (persists viewer-originated
             // setting changes; the viewer window has no store capability)
             { name: 'restrictedSettingsBridge', run: setupRestrictedSettingsBridge },
@@ -344,8 +345,8 @@
         cleanupReactiveSettings()
         cleanupSettingsApplier()
         cleanupVolumeTints()
-        cleanupMcpShortcutsListener()
         cleanupMcpMainBridge()
+        cleanupToolAsk()
         cleanupRestrictedSettingsBridge()
         cleanupAutoSendToastListener()
         unhostErrorReportDialog?.()

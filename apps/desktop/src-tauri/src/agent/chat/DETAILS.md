@@ -15,8 +15,8 @@ Pull-tier docs for `agent/chat/`. Must-knows live in `CLAUDE.md`.
    **Each rule that forbids something also names the action to take instead** — a prohibition
    alone leaves the next token to chance, which is how a batch of screenshots got 12
    fabricated names.
-2. **Tool declarations** (`tools` arg): `agent::tools::agent_tool_declarations()`. Stable,
-   cached.
+2. **Tool declarations** (`tools` arg): `tools::agent_tool_declarations()`, the core plus the tool-search pair;
+   every other tool is one line of the system prompt (`../../tools/DETAILS.md` § Lazy loading). Stable, cached.
 3. **History**: every persisted turn, each user turn opening with the envelope it was sent with
    (an `AgentPart::Envelope`, replayed verbatim; a row from before envelopes were stored gets a
    local timestamp marker, `[Fri 2026-07-11 09:15]`, instead). Sent exactly as last call while the budget has
@@ -83,6 +83,10 @@ costs nothing and can't hallucinate. The stub above is 71 estimated tokens in pl
 first (marker, tool, size, re-fetch sentence), then splits what's left of `80 *
 CHARS_PER_TOKEN_ESTIMATE` bytes evenly between the two digests, so no tool name or key name can
 push a stub past its budget.
+
+**A stub names the call that ran.** `calls_by_call_id` reads `AgentToolCall::effective`, so a `use_tool` result's stub
+says `image_facts` and its paths, and "call image_facts again" works: a deferred tool called directly runs too. An elided
+`tool_details` says to ask for the same names again.
 
 **Decision: shape-agnostic rules in the core, not a per-tool `digest()` passed in.** Both were
 open (the core must stay pure, invariant 2, so per-tool knowledge may not live here). The
@@ -199,7 +203,7 @@ Summarize-on-overflow is still deferred (spec §3).
 
 `propose_rename_plan` items carry typed evidence, and a content claim (`imageText` /
 `imageTags`) is verified against what `image_facts` actually delivered (the `ImageFactsLedger`
-under `agent/tools/propose/`). Delivery is recorded at DISPATCH, but only assembly knows what
+under `../../tools/propose/`). Delivery is recorded at DISPATCH, but only assembly knows what
 the model ends up reading, so `run_turn` calls
 `ToolDispatcher::revoke_evidence(&elision.elided_call_ids)` right after each assembly, before
 the `respond` goes out.
@@ -231,14 +235,19 @@ turn runs on an approval today; the `Outcomes` follow-up a rejection opens runs 
   `MAX_TOOL_RESULT_TOKENS`), so 25 rounds of a turn like 689's (~11k prompt, ~3k growth per round) re-send roughly
   1.2M prompt tokens, mostly prompt-cache reads. A wake's daily ceiling (`../wake/DETAILS.md`) bounds the rest.
 - `LOOP_GUARD_REPEATS = 3` — a call (`AgentToolCall::identity_key`, the rail's "Same as above" key) sent in a third
-  round of the turn wraps up, success or not. Sendings count per ROUND: the same call twice in one round is one,
+  round since the turn last moved on wraps up, success or not. A successful non-read moves the turn on
+  (`line::moves_the_turn_on`), since `nav_to_parent` never changes identity and "go up three levels" isn't a circle. Sendings count per ROUND: the same call twice in one round is one,
   since a model can't have ignored a result it hasn't seen yet (regression anchor: the E2E fake's `[tools]` script
   sends `list_volumes` once, then twice in its next round, and per-call counting cut it off before its answer). Why
   3: one repeat is normal (a model re-reads after losing track), and the repeat breaker already refuses the second
   sending of a FAILED call, so the third is a model that ignored that. It replaces the breaker's old "end the turn
   failed" step: the user gets an answer from what was found.
+- `LOOP_GUARD_CALL_CAP = 25` — one call sent in this many rounds of a turn wraps up however much it moved on in between.
+  Moving on starts the repeat half over, and a turn the user started has no round cap, so this is what ends a model toggling
+  a view forever. Why 25: the background round cap's figure, high enough for "go back up through these folders, looking in
+  each", which costs a round per step and a `list_pane_files` per folder.
 - `LOOP_GUARD_STALE_ROUNDS = 3` — three rounds in a row that found nothing new wrap up. "New" is structural: some call
-  went out for the first time this turn AND came back without a problem (`dispatch_ok`). Never judged by content: a
+  went out for the first time since the turn moved on AND came back without a problem (`dispatch_ok`). Never judged by content: a
   run of empty folders is a run of different calls, so it is progress (`many_different_successful_calls_never_trip_the_guard`).
   Why 3: one failed round is a model fixing its arguments; three is flailing.
 - `STREAM_STALL_TIMEOUT = 120s` — no stream item at all for this long ends the call as stalled (`TurnLimitKind::Stalled`,
@@ -248,10 +257,13 @@ turn runs on an approval today; the `Outcomes` follow-up a rejection opens runs 
   Claude streams its thinking (`ReasoningTick`) and pings; Gemini streams thought summaries; OpenAI's Responses API
   streams reasoning summaries (genai asks for `summary: detailed` when reasoning is captured), so the longest silence
   is one reasoning step before its summary lands, which a High effort can stretch past a minute (verified by reading
-  genai 0.7.1's adapters, `vendor/genai/src/adapter/adapters/`, 2026-10-28; no live measurement). Two minutes leaves
+  genai 0.7.1's adapters (`src/adapter/adapters/` in the crates.io package), 2026-10-28; no live measurement). Two minutes leaves
   that room; a dead connection still ends well inside the rail's watchdog, which gives up at 150 s
   (`apps/desktop/src/lib/ask-cmdr/DETAILS.md` § The streaming model). Unverified: a chat-completions OpenAI reasoning
   model with no summary may think silently for longer at its highest effort.
+- `OVERLOAD_ATTEMPTS = 4`, backoff 2, 4, 8 s (±25% jitter), `RETRY_AFTER_CAP = 30s` (`runtime/retry.rs`) — how hard
+  one model call tries an overloaded provider before the turn ends as `ProviderBusy`. Decided 2026-11-04 (#921). § A
+  busy provider.
 - The spend pause, default `$2` (`askCmdr.spendPause`, Settings › AI › Ask Cmdr: $0.50, $1, $2, $5, $10, Never;
   `settings::DEFAULT_ASK_CMDR_SPEND_PAUSE_MICROS`) — a user-started turn whose estimated spend (`agent::pricing`, the
   cost footer's estimate) passes the threshold pauses between rounds and asks; past Keep going it asks again at the
@@ -264,7 +276,6 @@ turn runs on an approval today; the `Outcomes` follow-up a rejection opens runs 
   feedback, and names the loop guard and a stall without apology. ❌ No token total gates a turn: the token figures
   are display; only the context window bounds one call (`tokens_summed_across_rounds_never_end_a_turn`).
 - `MIN_ELISION_TURNS_BACK = 1` — the floor above; the current turn's results never elide.
-- `THREAD_SOFT_CAP_MESSAGES = 40` — past this the UI nudges "start a fresh one?".
 
 In `budget.rs` (how many tokens a prompt and a tool result may spend):
 
@@ -278,11 +289,11 @@ In `budget.rs` (how many tokens a prompt and a tool result may spend):
 - `MIN_LOCAL_CONTEXT_TOKENS = 32_768` — the smallest local window one turn can run in, mirrored by
   `ai.localContextSize`'s default and its smallest option. It tracks the prefix, so it moves when the tool view grows.
   See § A local window too small to use.
-- `FIXED_PROMPT_OVERHEAD_TOKENS = 7_107` / `RENAME_TOKENS_PER_FILE = 349` / `BATCH_HINT_HEADROOM_PERCENT = 10` — what
+- `FIXED_PROMPT_OVERHEAD_TOKENS = 8_717` / `RENAME_TOKENS_PER_FILE = 349` / `BATCH_HINT_HEADROOM_PERCENT = 10` — what
   `files_per_batch` divides. See § Sizing a batch from the budget.
 - `MAX_TOOL_RESULT_TOKENS = DEFAULT_PROMPT_TOKEN_BUDGET / 2` — the most ONE tool result may spend. Derived from the
   conservative default, not the resolved budget, because a tool handler doesn't know the model (and may be answering an
-  external MCP client). Enforced via `mcp::executor::fit_to_result_budget`. **The asymmetry is load-bearing**, not an
+  external MCP client). Enforced via `tools::actions::fit_to_result_budget`. **The asymmetry is load-bearing**, not an
   oversight to tidy up: at a user-chosen 200,000 a proportional ceiling would let one result claim 100,000, and the same
   handler would hand that result to an MCP client whose window is a tenth of it. The `budget.rs` header says so too,
   since that's where a reader meets the constant.
@@ -374,14 +385,14 @@ which rides `TurnParams.call` into every `respond` of the turn.
 
 ### A local window too small to use
 
-A window that gives the reply its 12,000 tokens has to hold `FIXED_PROMPT_OVERHEAD_TOKENS` (7,107) plus a paged tool
+A window that gives the reply its 12,000 tokens has to hold `FIXED_PROMPT_OVERHEAD_TOKENS` (8,717) plus a paged tool
 result before it holds a single word of the conversation, so the floor is `MIN_LOCAL_CONTEXT_TOKENS = 32_768`, which
 resolves to 17,652. `ai.localContextSize` offers nothing smaller, and a smaller stored size no longer validates (it
 resolves to the 32,768 default on load, migrating an early tester instead of leaving them broken).
 
 **The floor is derived, not chosen**, and `budget.rs`'s `the_floor_leaves_room_for_a_prefix_and_a_paged_result` is what
-holds it: one window down, 16,384 resolves to 3,726 and cannot even fit the prefix. Every tool that
-joins the agent view grows the prefix, so that assertion is answered by raising the floor or shrinking the prefix, never
+holds it: one window down, 16,384 resolves to 3,726 and cannot even fit the prefix. Every core tool, and every deferred
+tool's line, grows the prefix, so that assertion is answered by raising the floor or shrinking the prefix, never
 by shrinking the reply's room or the estimator's margin.
 
 A window UNDER the floor is still reachable — a local server Cmdr didn't launch at the current setting — and it is
@@ -422,13 +433,13 @@ all. A persist problem is logged and dropped — a gauge is worth no turn.
 `files_per_batch(prompt_tokens)` answers how many files one content-based rename batch fits, as the **smaller of two
 limits**:
 
-- what the PROMPT holds: `(budget − 10% headroom − 7,107 of prefix) / 349 per file`. The headroom exists because the
+- what the PROMPT holds: `(budget − 10% headroom − 8,717 of prefix) / 349 per file`. The headroom exists because the
   measured 100-file turn came in ~4% above what the per-file costs account for (the paths the calls name, the envelope,
   the user's sentence, JSON scaffolding).
 - what one REPLY can emit: `AGENT_MAX_OUTPUT_TOKENS` (12,000), less a half-slot reasoning reserve, divided by the plan
   row's 59 tokens, so **101**.
 
-20 files at 16,000, 62 at 32,000, then **101 from roughly 50,000 upward** — including at 200,000, because past that
+16 files at 16,000, 58 at 32,000, then **101 from roughly 50,000 upward** — including at 200,000, because past that
 crossover the reply's ceiling binds and a bigger window buys no bigger batch.
 
 **Both limits are load-bearing.** The number is advertised to the model as "propose this many files" and the model
@@ -459,11 +470,12 @@ Estimated tokens from the shipped assets and `estimate_prompt_tokens`. Every fig
 `context/cost_tests.rs`, whose constants block is the single copy; a failure there names both numbers and says to update
 the test and this section together.
 
-- **Fixed overhead: 7,107 tokens** on every single call — 2,378 for the system prompt and 4,729 for the 21 tool
-  declarations. The old flat 8k budget, against a prefix half this size, still left only ~4.9k for the actual work, so
-  an 11-file `image_facts` batch fit and a 12-file one did not. **It grows with the tool view**: the four suggested-ops
-  tools are ~1,300 tokens of schema (`propose_suggestions` alone 759, the most expensive declaration), which every call pays whether or not it suggests anything, and which costs a 16k budget
-  about four files of rename batch. Even
+- **Fixed overhead: 8,717 tokens** on every single call — 4,006 for the system prompt, about 950 of which is one line
+  per deferred tool, and 4,711 for the 21 declarations: the core and the tool-search pair. Declaring every tool in full
+  cost 15,463. The old flat 8k budget still left only ~4.9k for the actual work, so
+  an 11-file `image_facts` batch fit and a 12-file one did not. **It grows with the core**: `propose_suggestions` alone is
+  759, the most expensive declaration, which every call pays whether or not it suggests anything, and which costs a 16k
+  budget about two files of rename batch. A deferred tool costs its one line. Even
   `nothing_to_suggest`, one string argument and a two-sentence description, is 97 of them, paid by every rail turn that
   will never call it. `memory_write` + `memory_edit` cost 252 between them, and the prompt's memory section another 265.
   A new tool's schema is prefix, so keep its descriptions terse and say the rest once, in the registry line or the
@@ -472,10 +484,10 @@ the test and this section together.
 - **Per file: 269 for an `image_facts` row** (at 900 chars of OCR, the corpus average, against the 2,000-char cap — a
   text-dense corpus costs up to ~2.2× more), **59 for a plan row**, **21 for a pane-listing entry**. The facts dominate
   by more than 3×, so a window has to be sized for them, not for the plan.
-- **A 100-file content-based rename: 43,689 tokens** for the whole turn. The parts above account for over 90% of it; the
+- **A 100-file content-based rename: 45,299 tokens** for the whole turn. The parts above account for over 90% of it; the
   rest is the paths the calls name, the envelope, the user's sentence, and JSON scaffolding. The facts arrive over
   several `MAX_TOOL_RESULT_TOKENS` pages that all stay in the turn.
-- So **60k does 100 files, 16k does roughly 20** (`files_per_batch` says 101 and 20). A model's window must exceed the
+- So **60k does 100 files, 32k does 58, and 16k does 16** (`files_per_batch` says 101, 58, and 16). A model's window must exceed the
   whole turn, not one page of it: every page of facts is evidence the plan cites, so none of it may elide.
 - **Memory is priced as a SHARE, not a block**: `memory_slice_bytes` takes a tenth of what the budget has left after the
   overhead, so a 16k budget carries ~4 KB of notes and a 60k one ~21 KB. From a budget of about 170,000 up, the share
@@ -489,11 +501,12 @@ the test and this section together.
 
 ## The runtime (`runtime/`)
 
-Ten files plus `ChatRuntime` in `mod.rs`: `types.rs` (what a turn IS as data), `events.rs`
+Eleven files plus `ChatRuntime` in `mod.rs`: `types.rs` (what a turn IS as data), `events.rs`
 (the `AgentChatEvent` seam and the typed `AgentErrorKind`), `dispatch.rs` (the
 `ToolDispatcher` seam and `AppHandleDispatcher`; every call carries a `CallContext`, the turn's origin and its Stop,
 and runs under `dispatch_until_stopped`, § Stop reaches every tool call), `turn.rs` (`run_turn` and everything it
-drives), `consume.rs` (reading one stream, Stop and the stall check included), `limits.rs` (the loop guard and what
+drives), `retry.rs` (one model call: opened, read, and sent again while the provider is overloaded, § A busy
+provider), `consume.rs` (reading one stream, Stop and the stall check included), `limits.rs` (the loop guard and what
 each wrap-up records), `repeats.rs` (the turn's memory of calls that already failed), `cost.rs` (metering one
 completed `respond`), `cmdr_md.rs` (which `CMDR.md`, and how much of it), `analytics.rs` (the
 anonymous `ask_cmdr_turn` event). `mod.rs` re-exports all of it, so callers keep saying
@@ -516,6 +529,30 @@ single-flight guard. ⚠️ **A wake must not bypass this**: a wake thread is a 
 user can reply to, so calling `run_turn` directly would let the reply and the wake's own turn
 run concurrently in one thread. It also means TWO write connections to `main.db` during a wake,
 this one and the wake loop's; WAL makes that fine (`wake/DETAILS.md` says why).
+
+### A busy provider (`retry.rs`)
+
+An overloaded provider answers 503 (Gemini's `UNAVAILABLE`, "high demand"; Anthropic's 529), typed upstream as
+`AiError::Overloaded` → `AgentLlmError::Overloaded`, carrying the response's `Retry-After`. That's transient (the key
+and plan are fine), and the same request a few seconds later usually goes through, so `call_model` tries one model
+call up to four times: waits of about 2, 4, then 8 s with ±25% jitter, or the provider's `Retry-After` capped at 30 s.
+Each wait emits `ProviderBusyRetrying { attempt, attempts }` (the rail says the provider is busy and which try comes
+next) and races Stop, which ends it at once with no further call. A call still overloaded on its fourth try ends the
+turn as `AgentErrorKind::ProviderBusy` (wire `providerBusy`), whose line names the provider; nothing reached `End`,
+so nothing is stored (crash case b) and the user sends again.
+
+- ⚠️ **Only before anything streamed.** genai delivers the 503 as the stream's FIRST error, after the call opened
+  (verified against genai 0.7.2's Gemini adapter, `../llm/genai_impl/tests/overloaded.rs`, 2026-11-05; a `Start` keep-alive
+  comes first), so the check reads the consumed stream (`StreamOutcome::overloaded_before_streaming`) as well as a
+  call that failed to open. "Streamed" means the rail saw something: text, a reasoning tick, a tool line. A keep-alive
+  doesn't count. A reply that already showed something is never sent again: it would repeat on screen, and a tool may
+  be under way.
+- `AssistantStarted` goes out once per call, on its first opening, so a retried reply is still one bubble.
+- `STREAM_STALL_TIMEOUT` bounds each try on its own, and is untouched by this: a slow provider is a stall, not an
+  overload.
+- A wake retries the same way, and one still busy earns the wake loop's busy tier (`../wake/DETAILS.md` § Three).
+- The turn's `busy_retries` and whether it stalled ride `ask_cmdr_turn`, per preset and model (§ The turn event), so
+  the Gemini default can be judged from data (#921).
 
 ### The repeat breaker (`repeats.rs`)
 
@@ -544,13 +581,16 @@ build, so it sorts explicitly and key order can't split one call into two record
 remembered, judged by `dispatch_ok`'s typed result keys and never by wording. A re-fetch of an
 elided result (which the system prompt explicitly asks for, and which every idempotent local
 read supports) repeats a call that SUCCEEDED, so it was never recorded. Paging varies `offset`,
-which is part of the key. **What it does cost**: a call that failed for a passing reason gets no
-second execution inside the same turn. That is the trade, taken deliberately: the model is
-handed the original problem rather than a silence, varying the arguments at all dispatches
-normally, and a turn a user is waiting on stops burning its whole budget on one payload.
+which is part of the key. The retry our own refusals ask for runs too (`copy`, `select`, `copy`):
+a successful non-read moves the turn on (`FailedCalls::moved_on`), and the ledger starts over.
+**What it does cost**: a call that failed for a passing reason gets no second execution until
+something changes. That is the trade, taken deliberately: the model is handed the original problem
+rather than a silence, varying the arguments at all dispatches normally, and a turn a user is
+waiting on stops burning its whole budget on one payload. **A person's "no" sticks for the whole
+turn**: a decline sits in its own ledger, which moving on doesn't touch.
 
 The other half of the same fix is that a refusal has to be worth reading. The rename boundary
-now names WHICH rows and WHICH field (`../tools/propose/rename/plan.rs`, `rows_problem`), so a
+now names WHICH rows and WHICH field (`../../tools/propose/rename/plan.rs`, `rows_problem`), so a
 model that reads it can act on it and never reaches step 2.
 
 ### The turn event (`analytics.rs`), and why it is the funnel's denominator
@@ -563,7 +603,14 @@ meet; scattering a capture across those returns is how one gets missed.
 
 The tally is a `&mut` the loop increments as it goes (`tool_turns`, `tool_calls`, the summed
 `prompt_tokens` / `completion_tokens`, and `proposals` for tool calls that staged something to
-review), so a turn that fails on its fourth tool round still reports four, not zero.
+review, plus `busy_retries`), so a turn that fails on its fourth tool round still reports four, not zero.
+
+The event names the provider twice: `provider` is the coarse `ProviderTag` (every chat-completions host is `openai`),
+and `preset` the cloud preset id (`ai.cloudProvider`, already categorical in the heartbeat's config shape), with `model`
+beside it. ❌ `model` is the id only on a catalog preset (`CATALOG_PRESETS`) and only in a public catalog id's shape
+(lowercase, digits, `.`, `-`); everything else is `other`, because an Azure deployment, a local tag, a custom
+endpoint's model, a fine-tune (`ft:…:org:…`), or a vendor route can name a person or organization. `busy_retries`
+(a bucket) and `stalled` (a bool, from the `Stalled` limit) are the two "high demand" signals.
 
 **Why the event has to exist at all.** The proposal events downstream
 (`../suggested_ops/analytics.rs`) carry the agent's north-star acceptance rate, and a zero on
@@ -594,7 +641,7 @@ follow-up turn a rejection opens), and `resume`, RESERVED: no production caller 
 retry in the rail is a fresh send, so it runs and counts as `text`. It is `TurnParams::origin`
 (`agent::types::TurnOrigin`), stated by each caller rather than read off the opener, because the
 dispatch gate reads the same value per call: `Access::Session` tools run only on a user-started
-origin (`agent/tools/DETAILS.md` § The dispatch gate). `resume` is kept for a replay the USER asks
+origin (`../../tools/DETAILS.md` § The dispatch gate). `resume` is kept for a replay the USER asks
 for from a stored transcript (no opener, so it would otherwise inflate whichever origin it was
 folded into), which is why it counts as user-started. ⚠️ A replay the APP starts on its own (say,
 after a crash, or of a wake thread) is not that, and needs an origin of its own. A refusal is always `text`; a wake never
@@ -826,14 +873,15 @@ every dispatcher, test doubles included. A call that hasn't started when Stop la
 dispatched; one in flight is raced against the token and abandoned (its future dropped), answering
 `{ miss: "cancelled", detail }`. Either way the call keeps its result row, so the next turn loads
 a whole call/result pair (crash case c). The race polls the call FIRST, so a handler holding the
-token (`list_dir`'s live read, `agent/tools/DETAILS.md` § The live source) answers with its own,
+token (`list_dir`'s live read, `../../tools/DETAILS.md` § The live source) answers with its own,
 more specific `cancelled` in the same poll.
 
 ⚠️ **A `Propose` or `Memory` call is never abandoned mid-flight** (`stop_may_abandon`, exhaustive
 over `Access`). Both commit on a blocking thread that dropping the future doesn't stop, so
 abandoning would record `cancelled` beside a proposal the user can see, or a note the agent reads
 next turn. They run to their own bounded end with their real answer; the loop-top check then ends
-the turn.
+the turn. `Sensitive`, `Initiate`, and `LightWrite` do the same: a person may have just said yes, and
+a question comes down on the turn's token by itself (`tools/DETAILS.md` § The human gate).
 
 ## The event seam (`AgentChatEvent`)
 
@@ -854,12 +902,13 @@ is a thin adapter:
 
 ### What the stream says about each tool line
 
-A line's facts are typed (`agent/tools/line/`: `ToolSubject`, `ToolOutcome`, repeat marks) and
+A line's facts are typed (`agent/line/`: `ToolSubject`, `ToolOutcome`, repeat marks) and
 computed by the same pure functions the reload projection runs, so a live line and a reloaded
 one agree. Per round, in order:
 
 1. `ToolCallStarted { call_id, tool }` per call WHILE its arguments stream (so no subject yet).
-   A nameless call gets one and is then dropped from the final message (`llm/DETAILS.md`).
+   A nameless call gets one and is then dropped from the final message (`llm/DETAILS.md`). `use_tool` gets none: its
+   arguments are what say what it runs, so its line arrives with step 2, naming that tool.
 2. The assistant row persists, then ONE `ToolCallsResolved { message_id, calls }`: every call
    of the final message, in order, each with its tool's wire name, its argument-only subject,
    and `repeat_of` (the turn's first identical call, by `AgentToolCall::identity_key`, the
@@ -900,7 +949,7 @@ spawn failures) carries `turn: None`. `Done.usage` stays the LAST call's usage.
 ### What a reloaded page says (`message_view/thread.rs`)
 
 `ask_cmdr_get_conversation` projects a page through `project_page`, so a reloaded tool line says
-what the live one did: the same `tools::line` functions over the stored arguments and results.
+what the live one did: the same `agent::line` functions over the stored arguments and results.
 
 - **Turn-scoped window.** A line's result sits on a later row, a repeat points at an earlier
   round, and a turn's stats ride its last assistant row, while the history pages by rows. So the

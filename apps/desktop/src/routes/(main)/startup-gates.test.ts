@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { withCapabilities, withEveryCapability, withPlatform } from '#lib/platform/test-platform.js'
 import type { FullDiskAccessChoice } from '#lib/settings/index.js'
 
 const mocks = vi.hoisted(() => ({
@@ -23,13 +24,14 @@ const mocks = vi.hoisted(() => ({
   setSetting: vi.fn(),
   getAppMode: vi.fn(),
   notifyOnboardingComplete: vi.fn(),
-  isMacOS: vi.fn(),
   addToast: vi.fn(),
   warn: vi.fn(),
   error: vi.fn(),
   getLaunchDayCount: vi.fn(),
   getDockPinState: vi.fn(),
   getRevealHandlerState: vi.fn(),
+  getFinderExtensionStatus: vi.fn(),
+  offerFinderExtension: vi.fn(),
   offerDockPin: vi.fn(),
   offerRevealHandler: vi.fn(),
   startIndexingAfterFdaDecision: vi.fn(),
@@ -42,10 +44,12 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   getLaunchDayCount: mocks.getLaunchDayCount,
   getDockPinState: mocks.getDockPinState,
   getRevealHandlerState: mocks.getRevealHandlerState,
+  getFinderExtensionStatus: mocks.getFinderExtensionStatus,
   startIndexingAfterFdaDecision: mocks.startIndexingAfterFdaDecision,
 }))
 vi.mock('#lib/dock/dock-nudge.js', () => ({ offerDockPin: mocks.offerDockPin }))
 vi.mock('#lib/reveal/reveal-nudge.js', () => ({ offerRevealHandler: mocks.offerRevealHandler }))
+vi.mock('#lib/reveal/finder-extension-nudge.js', () => ({ offerFinderExtension: mocks.offerFinderExtension }))
 vi.mock('#lib/onboarding/onboarding-state.svelte.js', () => ({ openWizard: mocks.openWizard }))
 vi.mock('#lib/whats-new/whats-new-trigger.svelte.js', () => ({
   runWhatsNewStartupTrigger: mocks.runWhatsNewStartupTrigger,
@@ -61,7 +65,6 @@ vi.mock('#lib/app-mode.js', () => ({
   isE2eRun: () => mocks.getAppMode() === 'e2e' || mocks.getAppMode() === 'capture',
 }))
 vi.mock('#lib/updates/updater.svelte.js', () => ({ notifyOnboardingComplete: mocks.notifyOnboardingComplete }))
-vi.mock('#lib/shortcuts/key-capture.js', () => ({ isMacOS: mocks.isMacOS }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: mocks.addToast }))
 vi.mock('#lib/intl/messages.svelte.js', () => ({ tString: (key: string) => key }))
 vi.mock('#lib/logging/logger.js', () => ({
@@ -69,8 +72,10 @@ vi.mock('#lib/logging/logger.js', () => ({
 }))
 
 import {
+  completeOnboardingWizard,
   maybeFireUpgradeNudge,
   maybeOfferDockPin,
+  maybeOfferFinderExtension,
   maybeOfferNudges,
   maybeOfferRevealHandler,
   maybeRunWhatsNew,
@@ -152,9 +157,11 @@ beforeEach(() => {
     if (id === 'advanced.oldMacosNoticeShown') return stored.oldMacosNoticeShown
     if (id === 'behavior.dockPinNudgeOfferedAt') return stored.dockPinNudgeOfferedAt
     if (id === 'behavior.revealNudgeOfferedAt') return stored.revealNudgeOfferedAt
+    if (id === 'behavior.finderExtensionNudgeOfferedAt') return ''
     throw new Error(`Unexpected getSetting(${id})`)
   })
-  mocks.isMacOS.mockReturnValue(true)
+  withPlatform('macos')
+  withEveryCapability()
 })
 
 // `check_full_disk_access` answers a bare bool on every platform, so its wrapper rejects only when the IPC
@@ -350,19 +357,19 @@ describe('resolveOnboardingMount', () => {
 })
 
 describe('maybeFireUpgradeNudge', () => {
-  it('fires the macOS toast once and records it', () => {
+  it('fires the toast once and records it', () => {
     maybeFireUpgradeNudge()
 
-    expect(mocks.addToast).toHaveBeenCalledWith('main.upgradeNudge.mac', { level: 'info' })
+    expect(mocks.addToast).toHaveBeenCalledWith('main.upgradeNudge', { level: 'info' })
     expect(mocks.setSetting).toHaveBeenCalledWith('onboarding.upgradeNudgeShown', true)
   })
 
-  it('uses the palette wording off macOS', () => {
-    mocks.isMacOS.mockReturnValue(false)
+  it.each(['macos', 'windows', 'linux'] as const)('asks for the same key on %s: the catalog words it per OS', (os) => {
+    withPlatform(os)
 
     maybeFireUpgradeNudge()
 
-    expect(mocks.addToast).toHaveBeenCalledWith('main.upgradeNudge.other', { level: 'info' })
+    expect(mocks.addToast).toHaveBeenCalledWith('main.upgradeNudge', { level: 'info' })
   })
 
   it('stays quiet once it has already fired', () => {
@@ -381,6 +388,27 @@ describe('maybeFireUpgradeNudge', () => {
 
     expect(mocks.addToast).not.toHaveBeenCalled()
     expect(mocks.getSetting).not.toHaveBeenCalled()
+  })
+
+  // Regression: the nudge is for people who onboarded BEFORE the current wizard. A fresh install
+  // that finishes the wizard has seen every option, yet its next launch used to say "We've added
+  // new onboarding options" (the browser demo showed it on first load, seeded as onboarded).
+  it('stays quiet on the launch after someone finishes the wizard', async () => {
+    mocks.setSetting.mockImplementation((id: string, value: unknown) => {
+      if (id === 'onboarding.upgradeNudgeShown') stored.nudgeShown = value as boolean
+    })
+    mocks.notifyOnboardingComplete.mockImplementation(() => {
+      stored.onboarded = true
+      return Promise.resolve()
+    })
+    stored.choice = 'allow'
+
+    await completeOnboardingWizard()
+    mocks.checkFullDiskAccess.mockResolvedValue(true)
+    await resolveOnboardingMount(ctx)
+
+    expect(mocks.notifyOnboardingComplete).toHaveBeenCalledOnce()
+    expect(mocks.addToast).not.toHaveBeenCalled()
   })
 
   it('fires from the FDA-granted mount branch', async () => {
@@ -468,9 +496,9 @@ describe('maybeOfferDockPin', () => {
     expect(mocks.offerDockPin).not.toHaveBeenCalled()
   })
 
-  it('never asks the backend anything off macOS', async () => {
+  it('never asks the backend anything where the OS has nothing to offer', async () => {
     settings('allow', true)
-    mocks.isMacOS.mockReturnValue(false)
+    withCapabilities()
 
     await maybeOfferDockPin(ctx)
 
@@ -547,9 +575,9 @@ describe('maybeOfferRevealHandler', () => {
     expect(mocks.offerRevealHandler).not.toHaveBeenCalled()
   })
 
-  it('never asks the backend anything off macOS', async () => {
+  it('never asks the backend anything where the OS has nothing to offer', async () => {
     settings('allow', true)
-    mocks.isMacOS.mockReturnValue(false)
+    withCapabilities()
 
     await maybeOfferRevealHandler(ctx)
 
@@ -587,6 +615,31 @@ describe('maybeOfferRevealHandler', () => {
     expect(mocks.getLaunchDayCount).not.toHaveBeenCalled()
     expect(mocks.getRevealHandlerState).not.toHaveBeenCalled()
     expect(mocks.offerRevealHandler).not.toHaveBeenCalled()
+  })
+})
+
+describe('the Finder extension offer', () => {
+  it('is reached by `maybeOfferNudges` once the two earlier offers are out of their cooldown', async () => {
+    settings('allow', true)
+    const twentyDaysAgo = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString()
+    stored.revealNudgeOfferedAt = twentyDaysAgo
+    stored.dockPinNudgeOfferedAt = twentyDaysAgo
+    mocks.getLaunchDayCount.mockResolvedValue(7)
+    mocks.getFinderExtensionStatus.mockResolvedValue({ enabled: false, blockedBy: null })
+
+    await maybeOfferNudges(ctx)
+
+    expect(mocks.offerRevealHandler).not.toHaveBeenCalled()
+    expect(mocks.offerDockPin).not.toHaveBeenCalled()
+    expect(mocks.offerFinderExtension).toHaveBeenCalledOnce()
+  })
+
+  it('raises when due, once its gate calls it directly', async () => {
+    settings('allow', true)
+    mocks.getLaunchDayCount.mockResolvedValue(7)
+    mocks.getFinderExtensionStatus.mockResolvedValue({ enabled: false, blockedBy: null })
+    await maybeOfferFinderExtension(ctx)
+    expect(mocks.offerFinderExtension).toHaveBeenCalledOnce()
   })
 })
 
@@ -690,7 +743,7 @@ describe('maybeShowOldMacosNotice', () => {
   })
 
   it('never asks the OS off macOS', async () => {
-    mocks.isMacOS.mockReturnValue(false)
+    withPlatform('linux')
 
     await maybeShowOldMacosNotice(ctx)
 

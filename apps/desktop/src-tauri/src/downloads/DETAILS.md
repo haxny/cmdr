@@ -45,7 +45,10 @@ thread, since managed ops write from the blocking pool.
 
 ## Global go-to-latest hotkey
 
-The default global combo is `⌃⌥⌘J` (settings key `behavior.fileSystemWatching.globalGoToLatestShortcut.binding`).
+The default global combo is `⌃⌥⌘J` on macOS and `Ctrl+Alt+Super+J` on Windows and Linux, the same physical chord in
+each OS's spelling (settings key `behavior.fileSystemWatching.globalGoToLatestShortcut.binding`; Rust's startup
+fallback is `runtime::DEFAULT_BINDINGS`, a `PerPlatform` table that mirrors the setting's `platformDefault`).
+`binding_to_accelerator` reads both spellings.
 `lib.rs` calls `downloads::refresh_global_go_to_latest_shortcut(app)` at startup (after `set_fda_pending`, alongside the
 watcher refresh), every main-window `Focused(true)` event, and on the Settings flip via the
 `set_global_go_to_latest_shortcut(enabled, binding)` IPC.
@@ -65,6 +68,12 @@ user sees no extra prompt.
 developer's own `⌃⌥⌘J` mid-suite, jumped a pane to Downloads, and raised the first-trigger warn toast, which the leak
 guard charged to `mcp-archive-password.spec.ts`. The setting is untouched; only the OS registration is skipped, so the
 row reads "not registered" in a test run.
+
+**Decision: the OS has to offer global shortcuts** (`PlatformCapabilities::global_shortcuts`, the same gate
+`should_register_shortcut` reads). **Why:** `global-hotkey` 0.8.0 registers on macOS, Windows (`RegisterHotKey`), and
+X11 only; on a Wayland session its X11 grab lands on XWayland and fires only while an XWayland window has focus, so the
+feature would look on and be dead. The frontend hides the toggle, the binding row, and the warning flag on the same
+capability.
 
 **Gotcha: ⌘ maps to `Super`, not `Meta`, in the accelerator string.** `binding_to_accelerator` (and its FE mirror
 `global-shortcut-binding.ts`) translate `⌘` to `Super`. The `global-hotkey` crate's parser accepts `COMMAND` / `CMD` /
@@ -116,15 +125,21 @@ add visible toast latency. Revisit if real-world feedback says CLI downloads mat
 `go_to_latest_download` resolves the target in two tiers:
 
 - **Primary — the event-driven `LatestRing`** (`watcher.latest_download()`): the most-recent eligible final-form file the
-  watcher observed this session. The ring is process-lifetime — it survives across hotkey presses and clears only on
-  restart.
+  watcher observed this session that is STILL eligible on disk (`LatestRing::latest_where(is_eligible)`, newest first).
+  The ring is process-lifetime — it survives across hotkey presses and clears only on restart — and nothing evicts a
+  download renamed, moved, or deleted after landing, so the read re-checks each entry. Without that, ⌃⌥⌘J revealed a
+  name the pane listing no longer held (ERR-CFHX6). A skipped entry stays in the ring, so a file that comes back counts
+  again.
 - **Fallback — a bounded recursive scan** (`scan_latest`, capped at `SCAN_MAX_DEPTH`, picking the max-mtime eligible
-  file), used ONLY when the ring is empty: a fresh launch where the hotkey fires before any download arrived this
-  session. Run via `spawn_blocking` so the directory walk never blocks the IPC thread. Both tiers empty → the
-  empty-state error (the FE offers to open Downloads anyway).
+  file), used ONLY when no ring entry survives: a fresh launch where the hotkey fires before any download arrived this
+  session, or every recent download gone since. Both tiers run inside one `spawn_blocking` (the ring check stats up to
+  10 paths, the scan walks the tree), so neither blocks the IPC thread. Both tiers empty → the empty-state error (the FE
+  offers to open Downloads anyway).
 
 Both tiers share the same `is_eligible` filter (hidden and partial-suffix files excluded; a regular file or a symlink to
-one accepted), so an event-detected "latest" and a scanned "latest" can't disagree.
+one accepted), so an event-detected "latest" and a scanned "latest" can't disagree. The file can still vanish between
+this answer and the FE's cursor move; `revealFileInBestPane` absorbs that miss
+(`apps/desktop/src/lib/file-explorer/navigation/DETAILS.md` § `PaneRevealAPI`).
 
 ## Testing
 

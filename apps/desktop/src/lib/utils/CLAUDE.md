@@ -12,8 +12,8 @@ Small stateless helpers. Pure, no Svelte state, safe to import from plain `.ts` 
 unmount mid-startup), `version.ts` (semver `major.minor.patch` ordering), `inline-size-action.ts` (the container-query
 stand-in), `scroll-box-size-action.ts` (a scroller's client box, scrollbars included), `boot-guard-keys.ts` (the three
 catalog keys the `app.html` boot guard shows), `unicode-fuzzy.ts` (the shared fuzzy matcher: any script, accent folding,
-exact CJK), `display-path.ts` (`displayPath`: a twin's pick and an S3 access key id taken out of text a person reads;
-`withoutPicks` for text a person copies). Per-file export catalogs: `DETAILS.md`.
+exact CJK), `display-path.ts` (`displayPath` for text a person reads, `withoutPicks` and `copiedPath` for what they
+copy). Per-file export catalogs: `DETAILS.md`.
 
 ## Must-knows
 
@@ -37,8 +37,8 @@ exact CJK), `display-path.ts` (`displayPath`: a twin's pick and an S3 access key
 - **Two `color-mix()` safety nets must both stay**: the `@supports not` fallbacks in `app.css`, and the runtime JS mixes
   (`mixSrgb` / `withAlpha`) in `accent-color.ts` / `volume-tint.svelte.ts`. Safari < 16.2 (still on macOS 12) can't
   parse `color-mix()`, so ❌ never use it for accent-derived tokens.
-- **`readableFgOn` is mirrored in `scripts/check-a11y-contrast/accent_matrix.go`.** Keep both in sync, or the
-  design-time contrast checker tests a different fg than the app renders.
+- **`readableFgOn` and `textSelectionFill` are mirrored in `scripts/check-a11y-contrast/accent_matrix.go`.** Keep them
+  in sync, or the contrast check tests colors the app doesn't render.
 - **A debounce does NOT bound concurrency: use `createCoalesced`** when a repeated async call can outlast its own delay.
   Stacked calls once took the backend's whole blocking pool (image-index badge fetch) and froze the app. `cancel()` on
   teardown.

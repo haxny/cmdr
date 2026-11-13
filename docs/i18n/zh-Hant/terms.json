@@ -27,7 +27,12 @@
     "confidence": "high",
     "decision": "Look-alike names on a server",
     "forms": "accented letter → 帶重音符號的字母; diacritic → 變音符號",
-    "sources": "MS (accent → 重音符號, diacritic → 變音符號); TC (將帶有重音符號的名稱…)"
+    "sources": "MS (accent → 重音符號, diacritic → 變音符號); TC (將帶有重音符號的名稱…)",
+    "exceptions": {
+      "settings.appearance.appColor.description": "accent color here is Windows' system highlight color (MS terminology accent color → 輔色), not a diacritic",
+      "settings.appearance.themeColorSwatchAria": "accent color here is Windows' system highlight color (MS terminology accent color → 輔色), not a diacritic",
+      "settings.appearance.appColorHintPrefix": "accent color here is Windows' system highlight color (MS terminology accent color → 輔色), not a diacritic"
+    }
   },
   "access": {
     "accept": ["取用", "權限", "寫入權", "可寫入"],
@@ -92,8 +97,7 @@
     "chosen": "加入",
     "confidence": "high",
     "exceptions": {
-      "main.upgradeNudge.mac": "We've added new options means introduced, not put into a list: 我們新增了…選項.",
-      "main.upgradeNudge.other": "Same as main.upgradeNudge.mac: 新增了 = introduced.",
+      "main.upgradeNudge": "We've added new options means introduced, not put into a list: 我們新增了…選項, in every branch (新增了 = introduced).",
       "settings.mediaIndex.importanceThreshold.deltaAdd": "A delta readout paired with deltaRemove's 少了約: 多了約 reads as the count going up."
     },
     "forms": "button 加入伺服器⋯; Add anyway → 仍要加入 (Apple's X anyway shape: 仍要儲存, 仍要共享); tags 加入「{color}」 (label) / 加上或移除 (prose); favorites 加入喜好項目; Dock 加入 Dock; attach onto something (a note, a badge, a tag, a modifier) → 加上; add to a report → 補充 / 加到報告裡",
@@ -104,7 +108,7 @@
     "chosen": "管理者",
     "confidence": "high",
     "forms": "administrator password → 管理者密碼; administrator rights → 管理者權限; a server's or network's admin (the person) → 管理者, or 系統管理員 where it reads as a job title",
-    "sources": "AP zh-TW 管理者 ×24 vs AP zh-HK 管理員 ×24 (a clean TW/HK split: Taiwan wins); catalog 管理者 ×7 (main.cliCommand.canceled, errors.write.permissionDenied.suggestion.needsAdminMac); MS 系統管理員 / 管理員"
+    "sources": "AP zh-TW 管理者 ×24 vs AP zh-HK 管理員 ×24 (a clean TW/HK split: Taiwan wins); catalog 管理者 ×7 (main.cliCommand.canceled, errors.write.permissionDenied.suggestion.needsAdmin); MS 系統管理員 / 管理員"
   },
   "advanced": {
     "chosen": "進階",
@@ -122,6 +126,11 @@
     "confidence": "high",
     "sources": "MS"
   },
+  "ai-client": {
+    "chosen": "AI 用戶端",
+    "confidence": "high",
+    "sources": "MS (client → 用戶端, HKG, TWN); catalog operationLog.initiator.aiClient"
+  },
   "ai-context": {
     "chosen": "上下文",
     "confidence": "tentative",
@@ -133,6 +142,12 @@
     "decision": "AI copy's subject",
     "forms": "AI features → AI 功能 (AI 功能已關閉); the AI as a subject → AI (the suggestedOps.* four, kept apart from Cmdr 知道的事實)",
     "sources": "catalog settings.ai.tooltipOff, suggestedOps.agentReason"
+  },
+  "ai-plan": {
+    "chosen": "方案",
+    "confidence": "high",
+    "forms": "upgrade your plan → 升級你的方案",
+    "sources": "MS service plan → 服務方案, data plan → 行動數據方案; catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*)"
   },
   "ai-provider": {
     "chosen": "提供者",
@@ -182,7 +197,6 @@
     "confidence": "high",
     "decision": "The cloud AI toggle",
     "exceptions": {
-      "search.coverage.denied": "Wasn't allowed to look inside (a macOS permission refusal) → 沒有權限.",
       "errors.write.trashRefused.message.folderNotWritable": "English sense: “isn’t allowed to change” is a file-system permission, not granting consent, so it takes 沒有權限"
     },
     "forms": "toggle 允許使用雲端 AI; Android's own dialog button is quoted 「允許」",
@@ -202,7 +216,8 @@
     "chosen": "總是",
     "confidence": "high",
     "exceptions": {
-      "settings.fileOperations.allowFileExtensionChanges.opt.ask": "The ask-each-time option: 每次詢問 (see ask)."
+      "settings.fileOperations.allowFileExtensionChanges.opt.ask": "The ask-each-time option: 每次詢問 (see ask).",
+      "settings.fileOperations.macOnlyFiles.opt.ask": "The ask-each-time option: 每次詢問 (see ask), byte-identical to allowFileExtensionChanges.opt.ask."
     },
     "sources": "AP live HK 63 總是 / 0 永遠 / 0 一律; AP live TW mixes 38/27/2"
   },
@@ -329,9 +344,6 @@
   "archive-chat": {
     "chosen": "封存",
     "confidence": "high",
-    "exceptions": {
-      "suggestedOps.facts.archive": "English sense: the NOUN label before the zip file a compress suggestion creates (the archive concept, 封存檔), not archiving a chat."
-    },
     "forms": "same word as the archive-file noun, unambiguous in context",
     "sources": "AP-TW = AP-HK (Archive → 封存)"
   },
@@ -340,7 +352,11 @@
     "chosen": "詢問",
     "confidence": "high",
     "forms": "the option label → 詢問; Don’t ask again → 別再詢問",
-    "sources": "AP-TW (詢問, 2) + MS zh-Hant (詢問, 7) + TC; catalog settings.archives.opt.ask, search.coverage.dontAskAgain"
+    "sources": "AP-TW (詢問, 2) + MS zh-Hant (詢問, 7) + TC; catalog settings.archives.opt.ask, search.coverage.dontAskAgain",
+    "exceptions": {
+      "askCmdr.tool.upgradeSmbToDirect.tried": "“Ask for” a connection is a request: 要求, the request ruling’s form.",
+      "errors.write.trashRefused.suggestion.notPermitted": "Finder “can ask for your password” is a request: 要求你輸入密碼, the request ruling’s form."
+    }
   },
   "ask-cmdr": {
     "chosen": "Ask Cmdr",
@@ -851,6 +867,61 @@
     "sources": "MS terminology (對話); shipped settings.askCmdr.chatMemorySize.description",
     "accept": ["聊"]
   },
+  "credentials": {
+    "avoid": [
+      {
+        "form": "憑證",
+        "why": "the catalog and TC spend it on a certificate (servers.certificate.fingerprintLabel, TC 用戶端憑證)"
+      }
+    ],
+    "chosen": "登入資訊",
+    "confidence": "high",
+    "forms": "cloud and tool credentials → 雲端和工具的登入資訊",
+    "sources": "catalog, 11 uses (fileExplorer.network.browser.tooltip.credsStored, errors.listing.authRequiredEneedauth.explanation); MS has no entry for it",
+    "windows": {
+      "chosen": "登入資訊",
+      "accept": ["認證"],
+      "note": "Credential Manager's Windows Credentials section is Windows 認證 (from memory of Windows zh-TW, no pile hit; tentative)"
+    }
+  },
+  "data": {
+    "chosen": "資料",
+    "confidence": "high",
+    "forms": "browser data → 瀏覽器資料; Cmdr's own data → Cmdr 自己的資料",
+    "sources": "style.md (数据 → 資料); catalog ai.cloudConsent.whereItGoes"
+  },
+  "direct-connection": {
+    "accept": ["直接連接"],
+    "chosen": "直接連線",
+    "confidence": "high",
+    "forms": "the setting label says 直接連接 (settings.network.directSmbConnection.label)",
+    "sources": "catalog fileExplorer.navigation.useDirectConnection, fileExplorer.pane.connectedDirectlyToast"
+  },
+  "dropped-file": {
+    "accept": ["拖放的"],
+    "chosen": "拖放的檔案",
+    "confidence": "high",
+    "sources": "GNOME Nautilus zh-TW (Dropped Image → 拖放的影像; the file that you dropped → 拖放的檔案)"
+  },
+  "exit": {
+    "chosen": "結束",
+    "confidence": "high",
+    "forms": "Exit Cmdr (Windows File menu) → 結束 Cmdr, the same words as the Quit branch, since Windows zh-TW File > Exit also reads 結束",
+    "sources": "MS terminology (Exit → 結束, HKG, TWN)"
+  },
+  "finder-extension": {
+    "chosen": "Finder 延伸功能",
+    "accept": ["延伸功能"],
+    "confidence": "high",
+    "sources": "macOS pane 登入項目與延伸功能 (errors.provider.pCloudFuse.needsAction); 系統延伸功能; kept apart from the file name ending 副檔名"
+  },
+  "global": {
+    "chosen": "全域",
+    "accept": ["系統層級"],
+    "confidence": "high",
+    "forms": "a system-wide shortcut → 全域快速鍵; a system-wide key combo in a setting's help → 系統層級組合鍵 (settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.description)",
+    "sources": "MS terminology (global → 全域, HKG, TWN); catalog keywords (settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords 全域)"
+  },
   "link": {
     "chosen": "連結",
     "confidence": "high",
@@ -1279,7 +1350,10 @@
     "chosen": "啟用",
     "confidence": "high",
     "forms": "enable (a setting) → 啟用; turn on (a feature) → 開啟 (在「設定」中開啟)",
-    "sources": "MS, standard; AP live Turn On → 開啟 (TW = HK, 299 of ~314)"
+    "sources": "MS, standard; AP live Turn On → 開啟 (TW = HK, 299 of ~314)",
+    "exceptions": {
+      "servers.hub.emptyMessage": "Turn on a computer or NAS means power it on: 開機, not switching a setting on."
+    }
   },
   "encoding": {
     "chosen": "編碼",
@@ -1565,6 +1639,13 @@
     "forms": "frame rate → 影格率",
     "sources": "AP QuickTime (TW = HK; HK frame rate 格率)"
   },
+  "free-space": {
+    "accept": ["空間", "剩餘"],
+    "chosen": "可用空間",
+    "confidence": "high",
+    "forms": "low disk space → 磁碟空間不足; {size} free → 剩餘 {size}; almost full → 快滿了",
+    "sources": "AP-TW Finder LocalizableMerged.json, MS TBX, Nautilus zh-TW/zh-HK, Thunar, TC, DC (all 可用空間); catalog (lowDiskSpaceThresholdPercent, lowDiskSpace.toast)"
+  },
   "from-to": {
     "accept": ["目標"],
     "chosen": "來源",
@@ -1583,6 +1664,13 @@
     "confidence": "confirmed",
     "forms": "quoted: 「完全取用磁碟」; badge 沒有「完全取用磁碟」權限",
     "sources": "AP SecurityPrivacyExtension ALL_FILES (macOS 26.6.2 and 27.0)"
+  },
+  "full-view": {
+    "accept": ["完整"],
+    "chosen": "完整顯示方式",
+    "confidence": "high",
+    "forms": "quoted in prose: 「完整顯示方式」 (matches menu.view.fullView)",
+    "sources": "shipped menu.view.fullView; view-mode suffix 顯示方式 per AP-TW Finder (列表顯示方式, 直欄顯示方式), pairs with brief-view 簡潔顯示方式"
   },
   "full-screen": {
     "chosen": "全螢幕",
@@ -1611,7 +1699,7 @@
     "chosen": "取得資訊",
     "confidence": "high",
     "forms": "quoted in running text: 「取得資訊」",
-    "sources": "catalog commands.fileGetInfo.mac.label, menu.file.getInfo"
+    "sources": "catalog commands.fileGetInfo.label, menu.file.getInfo"
   },
   "git-ahead-behind": {
     "accept": ["落後"],
@@ -1842,7 +1930,7 @@
   "hint": {
     "chosen": "提示",
     "confidence": "high",
-    "forms": "an internal seen-flag → 已顯示「X」提示 (settings.behavior.*HintSeen.label)",
+    "forms": "a Hints and warnings switch (Suppress the X hint) → 不顯示…提示 (settings.behavior.*HintSeen.label)",
     "sources": "MS (hint → 提示), catalog settings.behavior.*Seen.label"
   },
   "history": {
@@ -1881,7 +1969,10 @@
     "confidence": "tentative",
     "decision": "Server sheet and host key",
     "note": "English often says just key; Chinese adds 主機 so it can't read as an API key. The user's own login key is bare 金鑰, never 主機金鑰.",
-    "sources": "composed: 主機 + the catalog's 金鑰; no Apple host-key string"
+    "sources": "composed: 主機 + the catalog's 金鑰; no Apple host-key string",
+    "exceptions": {
+      "ai.cloudConsent.askCmdr.protectedContents": "“SSH keys” are the user's own login keys, bare 金鑰 per the ruling's note."
+    }
   },
   "hostname": {
     "chosen": "主機名稱",
@@ -1992,6 +2083,17 @@
     "accept": ["建議"],
     "sources": "MS terminology (推薦項目); shipped onboarding.stepAi.cloud.recommended. 建議 also ships (settings.askCmdr.chatMemorySize.opt.auto, onboarding.stepOptional.recommendedOn)"
   },
+  "recycle-bin": {
+    "chosen": "資源回收筒",
+    "confidence": "high",
+    "forms": "in a sentence → 資源回收筒 (沒有自己的資源回收筒, 移到資源回收筒)",
+    "sources": "MS terminology (trash bin / Recycle Bin → 資源回收筒, HKG, TWN); Windows zh-TW keyboard-shortcuts support page (移到資源回收筒, checked 2026-11-12)"
+  },
+  "task-manager": {
+    "chosen": "工作管理員",
+    "confidence": "confirmed",
+    "sources": "MS terminology (Task Manager → 工作管理員, HKG, TWN); Windows zh-TW keyboard-shortcuts support page (Ctrl+Shift+Esc 開啟工作管理員, checked 2026-11-12)"
+  },
   "thinking": {
     "chosen": "思考",
     "confidence": "high",
@@ -2040,8 +2142,7 @@
     "chosen": "項目",
     "confidence": "confirmed",
     "exceptions": {
-      "errors.write.permissionDenied.suggestion.systemProtectedMac": "The item refers back to this one: 它.",
-      "errors.write.permissionDenied.suggestion.systemProtectedOther": "The item refers back to this one: 它."
+      "errors.write.permissionDenied.suggestion.systemProtected": "The item refers back to this one: 它."
     },
     "forms": "an index entry is also 項目",
     "sources": "AP-TW/HK (Items), MS"
@@ -2395,8 +2496,12 @@
     ],
     "chosen": "選單",
     "confidence": "high",
-    "forms": "menu names in prose take corner brackets: 「說明」選單",
-    "sources": "AP-HK, TC, DOL"
+    "forms": "menu names in prose take corner brackets: 「說明」選單; menu bar → 選單列 (macOS 27 System Settings pane, ControlCenterSettings)",
+    "sources": "AP-HK, TC, DOL",
+    "exceptions": {
+      "shortcuts.system.startMenu": "quotes a Windows menu by Windows zh-TW’s own name, which says 功能表 (「開始」功能表, MS keyboard-shortcuts page; TBX system menu → 系統功能表)",
+      "shortcuts.system.windowMenu": "quotes a Windows menu by Windows zh-TW’s own name, which says 功能表 (「開始」功能表, MS keyboard-shortcuts page; TBX system menu → 系統功能表)"
+    }
   },
   "merge": {
     "chosen": "合併",
@@ -2438,6 +2543,25 @@
     "forms": "date modified → 修改日期",
     "sources": "AP-TW = AP-HK = AP-CN"
   },
+  "modifier-key": {
+    "chosen": "變更鍵",
+    "confidence": "high",
+    "sources": "macOS zh_TW 變更鍵 (KeyboardSettings Modifier Keys sheet, macOS 27.0.1 26A434, 2026-11-02); shipped downloads.shortcutRow.addModifier",
+    "avoid": [
+      {
+        "form": "輔助按鍵",
+        "why": "Microsoft's form; macOS's Keyboard settings say 變更鍵"
+      }
+    ],
+    "windows": {
+      "chosen": "輔助按鍵",
+      "note": "MS terminology modifier key → 輔助按鍵 (HKG, TWN)"
+    },
+    "other": {
+      "chosen": "輔助按鍵",
+      "note": "Linux branch: no Nautilus/Dolphin/Thunar hit; 變更鍵 is macOS-only, so take MS's desktop-neutral 輔助按鍵 (tentative)"
+    }
+  },
   "mount": {
     "accept": ["卸除"],
     "avoid": [
@@ -2453,7 +2577,16 @@
     "chosen": "裝載",
     "confidence": "high",
     "forms": "unmount → 卸除; mount point → 裝載點 (coined, tentative)",
-    "sources": "AP-TW = AP-HK (無法裝載卷宗…, 卸除伺服器)"
+    "sources": "AP-TW = AP-HK (無法裝載卷宗…, 卸除伺服器)",
+    "other": {
+      "chosen": "掛載",
+      "accept": ["卸載", "裝載", "卸除"],
+      "note": "Linux branch: Nautilus, Thunar, and Dolphin zh-TW all say 掛載 / 卸載; a plain value shown on every OS keeps the macOS 裝載 / 卸除"
+    },
+    "windows": {
+      "chosen": "掛接",
+      "note": "File Explorer zh-TW's Mount command for a disk image says 掛接 (from memory of the Windows UI, no pile hit; tentative)"
+    }
   },
   "move": {
     "accept": ["移至", "移到", "移出", "移走", "移回", "移過去"],
@@ -2466,7 +2599,10 @@
     "chosen": "移動",
     "confidence": "high",
     "forms": "F6 and prose → 移動; move to X → 移到 X / 移至垃圾桶; move out of a device → 移出; moved away → 移走; move back → 移回原處; move them there → 移過去",
-    "sources": "AP-HK, MS, TC, DC"
+    "sources": "AP-HK, MS, TC, DC",
+    "exceptions": {
+      "stateRecovery.credentials.body": "A move to a new computer is the user relocating, not moving files: 換到新電腦."
+    }
   },
   "move-to-trash": {
     "chosen": "垃圾桶",
@@ -2537,6 +2673,18 @@
     "forms": "network connection → 網路連線; the switcher group → 網路",
     "sources": "AP-TW (33), MS, TC"
   },
+  "network-drive": {
+    "accept": ["網路磁碟"],
+    "avoid": [
+      {
+        "form": "網絡磁碟",
+        "why": "AP-HK's 網絡; Taiwan default per network"
+      }
+    ],
+    "chosen": "網路磁碟機",
+    "confidence": "high",
+    "sources": "MS TBX (84430 network drive → 網路磁碟機), TC (連線網路磁碟機 / 中斷網路磁碟機; 網路磁碟 in a type list); catalog (settings.mediaIndex.networkVolumes.*, search.imageResults.networkOff, errors.listing.*)"
+  },
   "network-share": {
     "accept": ["共享"],
     "chosen": "共享資料夾",
@@ -2558,7 +2706,10 @@
     "accept": ["新資料夾", "新增一個資料夾"],
     "chosen": "新增資料夾",
     "confidence": "high",
-    "sources": "AP-HK, TC"
+    "sources": "AP-HK, TC",
+    "exceptions": {
+      "askCmdr.tool.mkdir.tried": "A tool line keeping 建立 from its doing and done siblings, not the New folder command."
+    }
   },
   "nfs-export": {
     "avoid": [
@@ -2605,7 +2756,7 @@
     "exceptions": {
       "feedback.sentToast": "We read every note → 我們每一則都會讀: the classifier 則 carries the note, and 留言 is named in feedback.dialog.description.",
       "feedback.sentWithoutLogsToast": "Opens with feedback.sentToast verbatim (我們每一則都會讀), as its English does.",
-      "settings.fileOperations.showAlreadyGoneToast.description": "This “note” is the short toast Cmdr shows, not text the user writes: 提示."
+      "ai.cloudConsent.askCmdr.protectedContents": "Notes is the Apple app: its own name 備忘錄 (macOS Notes.app, zh_TW CFBundleName)."
     },
     "forms": "a note on an error report → 備註; Ask Cmdr’s saved notes → 筆記; the feedback message → 留言",
     "sources": "MS (note → 備註, user-entered text); catalog errorReporter.dialog.noteLabel"
@@ -3137,7 +3288,7 @@
     "sources": "AP split (移除 vs 刪除)"
   },
   "rename": {
-    "accept": ["改名", "改成", "改了名", "改回", "命名"],
+    "accept": ["改名", "改成", "改了名", "改回", "命名", "改個名"],
     "chosen": "重新命名",
     "confidence": "confirmed",
     "forms": "the command and a formal line → 重新命名; casual advice → 改名 / 改成短一點的名稱; rename back → 改回來; rename pattern → 命名樣式",
@@ -3148,12 +3299,6 @@
     "confidence": "high",
     "note": "更新 stays the word for a software update.",
     "sources": "AP-TW App Store"
-  },
-  "reply": {
-    "chosen": "回覆",
-    "confidence": "high",
-    "forms": "a server's reply → 伺服器的回覆; a reply from {name} → 來自 {name} 的回覆; the AI's reply → 回覆",
-    "sources": "MS reply → 回覆; catalog errors.volume.signatureInvalid, errors.shareList.signatureInvalid, askCmdr (5 uses, 0 for 回應 in this sense)"
   },
   "replace": {
     "accept": ["換成", "換掉"],
@@ -3447,7 +3592,6 @@
     "confidence": "confirmed",
     "decision": "Selection",
     "exceptions": {
-      "ui.select.placeholder": "A dropdown placeholder is choose-one: Apple's 請選擇⋯.",
       "viewer.copy.readTooLong": "A smaller selection of text: 選少一點.",
       "viewer.saveAs.tooLong": "Same as viewer.copy.readTooLong: 選少一點."
     },
@@ -3465,7 +3609,10 @@
     "chosen": "伺服器",
     "confidence": "confirmed",
     "forms": "classifier 部 in counts ({countText} 部伺服器, tentative); 這個伺服器 in servers.json",
-    "sources": "AP-TW = AP-HK (Connect to Server… → 連接伺服器⋯), MS, TC"
+    "sources": "AP-TW = AP-HK (Connect to Server… → 連接伺服器⋯), MS, TC",
+    "exceptions": {
+      "fileOperations.validation.pathNotAbsolute": "“server” here is the literal sample path \\\\server\\share, kept verbatim like the English."
+    }
   },
   "server-address": {
     "accept": ["網址"],
@@ -3515,7 +3662,7 @@
     "chosen": "共享與權限",
     "forms": "quoted in prose: 在「共享與權限」底下 (zh_TW; zh_HK says 分享與權限, Taiwan wins)",
     "confidence": "high",
-    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdminMac` (panel label 共享與權限：)"
+    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdmin` (panel label 共享與權限：)"
   },
   "shortcut": {
     "avoid": [
@@ -3527,7 +3674,13 @@
     "chosen": "快速鍵",
     "confidence": "high",
     "forms": "keyboard shortcut → 鍵盤快速鍵, short 快速鍵",
-    "sources": "MS"
+    "sources": "MS",
+    "exceptions": {
+      "shortcuts.conflict.systemShortcut": "English's 'the shortcut' only replaces a pronoun for {combo}; Chinese keeps {combo} as the sentence topic and drops the subject (所以可能永遠傳不到 Cmdr), so no noun is needed. Frozen macOS text.",
+      "shortcuts.conflict.takenByWindows": "Same topic-drop as shortcuts.conflict.systemShortcut, kept identical in frame across the conflict family.",
+      "shortcuts.conflict.takenByLinuxDesktops": "Same topic-drop as shortcuts.conflict.systemShortcut, kept identical in frame across the conflict family.",
+      "shortcuts.conflict.opensMenuBarMenu": "Same topic-drop as shortcuts.conflict.systemShortcut, kept identical in frame across the conflict family."
+    }
   },
   "show": {
     "accept": ["跳出", "出現", "看得到", "看過"],
@@ -3665,9 +3818,6 @@
     ],
     "chosen": "略過",
     "confidence": "confirmed",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "“Skip the note” means not seeing a toast, not leaving an item out of an operation: 就不會再看到這則提示."
-    },
     "sources": "AP-TW = AP-HK, NAU, THU, DC"
   },
   "slideshow": {
@@ -3697,7 +3847,7 @@
         "why": "MS's database/report snapshot-set sense, not a single point-in-time copy"
       }
     ],
-    "sources": "AP-HK Finder (DA9 備份快照), MS (2051744 快照); catalog (fileExplorer.readOnly.gitPortalMessage, fileExplorer.git.useTransferToCopyOut, search.coverage.declined)"
+    "sources": "AP-HK Finder (DA9 備份快照), MS (2051744 快照); catalog (fileExplorer.readOnly.gitPortalMessage, fileExplorer.git.useTransferToCopyOut, search.coverage.line.declined)"
   },
   "software": {
     "accept": ["硬體"],
@@ -3751,7 +3901,15 @@
   "startup-disk": {
     "chosen": "啟動磁碟",
     "confidence": "confirmed",
-    "sources": "AP-TW (選擇啟動磁碟)"
+    "sources": "AP-TW (選擇啟動磁碟)",
+    "windows": {
+      "chosen": "系統磁碟機",
+      "note": "MS terminology system drive → 系統磁碟機 (HKG, TWN)"
+    },
+    "other": {
+      "chosen": "系統磁碟",
+      "note": "Linux branch's system disk; Thunar's 系統碟 is a sidebar label, the catalog's disk is 磁碟 (tentative)"
+    }
   },
   "start": {
     "accept": ["啟動"],
@@ -3790,7 +3948,12 @@
     "chosen": "儲存空間",
     "confidence": "confirmed",
     "forms": "Manage Storage… → 管理儲存空間⋯; cloud storage → 雲端儲存空間; storing logs (log storage) → 記錄檔儲存",
-    "sources": "AP-TW = AP-HK, MS"
+    "sources": "AP-TW = AP-HK, MS",
+    "windows": {
+      "chosen": "儲存體",
+      "accept": ["儲存空間", "空間"],
+      "note": "the Windows Settings page 設定 > 系統 > 儲存體 (MS TBX Storage → 儲存體, 儲存空間感知器; tentative)"
+    }
   },
   "store": {
     "accept": ["存", "留"],
@@ -3878,7 +4041,10 @@
     ],
     "chosen": "分頁",
     "confidence": "high",
-    "sources": "AP-HK, MS, NAU, DOL, THU, DC"
+    "sources": "AP-HK, MS, NAU, DOL, THU, DC",
+    "exceptions": {
+      "errors.listing.resourceBusy.suggestion": "The Windows branch names Resource Monitor's own dialog tab, which Windows zh-TW calls 索引標籤 (「CPU」索引標籤), not a Cmdr pane tab."
+    }
   },
   "tail": {
     "chosen": "跟隨",
@@ -4079,6 +4245,8 @@
     "confidence": "high",
     "decision": "The get-it-back words",
     "exceptions": {
+      "operationLog.rollback.refusalIsARollback": "The undo here is an Operation log rollback of another operation, so the act decides: 復原 (decisions.md, The get-it-back words).",
+      "ai.cloudConsent.askCmdr.actions": "English says undo, but both acts here (undoing an operation, undoing a tag change) are operation-log rollbacks, which Chinese names 復原; 還原 is spent on Undo.",
       "askCmdr.renameUndo.notRecorded": "Undoing an Ask Cmdr rename run puts the old names back, which this catalog says as 改回去 (decisions.md, The get-it-back words).",
       "fileOperations.cancelRollback.reason.failed.counted": "English says undo, but the act is a rollback, which Chinese names 復原; 還原 is spent on Undo.",
       "fileOperations.cancelRollback.reason.failed.named": "English says undo, but the act is a rollback, which Chinese names 復原; 還原 is spent on Undo.",
@@ -4098,6 +4266,12 @@
     "confidence": "high",
     "forms": "quit unexpectedly → 意外結束; Something went wrong → 出了點狀況",
     "sources": "AP-HK AppKitErrors (…它於重新開啟視窗時意外結束)"
+  },
+  "unix-group": {
+    "chosen": "群組",
+    "confidence": "high",
+    "forms": "the macOS pane Users & Groups → 「使用者與群組」 (Taiwan; HK shows 用户與群組); group ID → 群組 ID",
+    "sources": "live macOS 27 UsersGroups.appex InfoPlist.loctable (zh_TW 使用者與群組, zh_HK 用户與群組, read 2026-11-12); catalog servers.sheet.nfsGid 群組 ID"
   },
   "unknown": {
     "avoid": [
@@ -4182,7 +4356,10 @@
     "chosen": "使用者",
     "confidence": "high",
     "forms": "prefer 你 when a sentence reads naturally with it",
-    "sources": "AP-TW (36), TC (51)"
+    "sources": "AP-TW (36), TC (51)",
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "“Users” is the literal sample path C:\\Users, kept verbatim like the English."
+    }
   },
   "username": {
     "chosen": "使用者名稱",
@@ -4243,7 +4420,12 @@
     ],
     "chosen": "卷宗",
     "confidence": "high",
-    "sources": "AP-TW (68), AP-HK (69)"
+    "sources": "AP-TW (68), AP-HK (69)",
+    "windows": {
+      "chosen": "磁碟區",
+      "accept": ["卷宗"],
+      "note": "MS terminology volume → 磁碟區; Windows zh-TW Disk Management says 磁碟區 (tentative). Five earlier Windows branches (errors.listing.*, errors.*trashNotSupported*) still say the macOS 卷宗, accepted until a pass realigns them"
+    }
   },
   "volume-switcher": {
     "accept": ["切換器"],
@@ -4569,5 +4751,124 @@
     "forms": "the greyed menu marker: base label + （使用中）",
     "sources": "catalog (menu.volume.ejectBusy, disconnectBusy, forgetServerBusy, forgetSavedPasswordBusy)",
     "accept": ["忙"]
+  },
+  "revoke": {
+    "chosen": "撤銷",
+    "accept": ["收回"],
+    "forms": "a revoked certificate → 憑證已被撤銷; taking back a permission the user granted → 收回 (onboarding.stepFda.alreadyGranted.body)",
+    "confidence": "high",
+    "sources": "MS terminology revoke → 撤銷, revoked certificate → 撤銷憑證, certificate revocation → 憑證撤銷"
+  },
+  "this-pc": {
+    "chosen": "這台電腦",
+    "accept": ["電腦"],
+    "note": "Windows TW names This PC 本機, but 本機 is the ruled form of local, so prose keeps 這台電腦",
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → 個人電腦; prose 這台電腦, same as this-computer"
+  },
+  "file-explorer": {
+    "chosen": "檔案總管",
+    "confidence": "high",
+    "sources": "MS terminology (File Explorer → 檔案總管, HKG, TWN)",
+    "exceptions": {
+      "fileExplorer.pane.fileExplorerAriaLabel": "The English names Cmdr's own pane generically (a file explorer), not Windows' File Explorer app, so it stays 檔案瀏覽器."
+    }
+  },
+  "file-manager": {
+    "chosen": "檔案管理程式",
+    "accept": ["檔案管理員"],
+    "confidence": "high",
+    "sources": "catalog (onboarding.stepFda.firstAsk.explain, commands.fileShowInFileManager.label other); Thunar/Dolphin 檔案管理員"
+  },
+  "properties": {
+    "chosen": "屬性",
+    "confidence": "high",
+    "sources": "Nautilus/Thunar/Dolphin Properties → 屬性; catalog commands.fileGetInfo.label other 檔案屬性",
+    "windows": {
+      "chosen": "內容",
+      "note": "File Explorer's right-click command and window: 選取**內容**; its tabs 「安全性」 and 工具 > 檢查 (MS TBX Properties UI element → 內容, Security → 安全性)"
+    }
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "confidence": "confirmed",
+    "sources": "MS terminology (PowerShell → PowerShell, HKG, TWN)"
+  },
+  "empty-trash": {
+    "chosen": "清空垃圾桶",
+    "confidence": "high",
+    "sources": "macOS Finder zh-TW (Empty Trash → 清空垃圾桶, AL10, N157); Dolphin, Nautilus",
+    "windows": {
+      "chosen": "清理資源回收筒",
+      "note": "the Recycle Bin's context-menu command as Windows zh-TW shows it (no pile hit for the label; built from MS Recycle Bin → 資源回收筒, tentative)"
+    }
+  },
+  "privacy-permission": {
+    "chosen": "取用權",
+    "accept": ["權限", "存取權", "取用"],
+    "confidence": "tentative",
+    "sources": "macOS Privacy & Security 完全取用磁碟 (取用); catalog errors.listing.notPermitted.title 沒有取用權; shipped macOS branches say 權限"
+  },
+  "user-folder": {
+    "chosen": "使用者資料夾",
+    "confidence": "tentative",
+    "sources": "Windows zh-TW shows C:\\Users as 使用者; MS TBX has no user folder entry (its home folder is the admin-assigned sense)"
+  },
+  "credential-manager": {
+    "chosen": "認證管理員",
+    "confidence": "high",
+    "sources": "MS terminology (Credential Manager → 認證管理員, HKG, TWN)",
+    "note": "the app named in running text, like 鑰匙圈; a list naming the app as a place quotes it 「認證管理員」, like 「鑰匙圈存取」"
+  },
+  "app-closes": {
+    "chosen": "關閉",
+    "confidence": "tentative",
+    "sources": "MS terminology close → 關閉; catalog close ruling; no pile entry for an app closing itself",
+    "note": "Windows branch: 然後關閉 / Cmdr 關閉後; the macOS and Linux branches keep quit 結束"
+  },
+  "go-to-trash": {
+    "chosen": "前往垃圾桶",
+    "confidence": "high",
+    "sources": "catalog fileOperations.trash.goToTrashAction and commands.fileGoToTrash.label other 前往垃圾桶",
+    "windows": {
+      "chosen": "前往資源回收筒",
+      "note": "MS terminology Recycle Bin → 資源回收筒 with the catalog's 前往"
+    }
+  },
+  "linux-distribution": {
+    "chosen": "發行版",
+    "confidence": "tentative",
+    "sources": "no pile hit (MS distribution is 發佈, the publishing sense); zh-TW Linux community usage Linux 發行版",
+    "note": "Linux distribution and version → Linux 發行版和版本"
+  },
+  "lock": {
+    "chosen": "鎖定",
+    "confidence": "high",
+    "sources": "catalog commands.resticForgetPassword.description macos 再次鎖定這個備份, fileExplorer.restic.forgetPassword.keychainKeptIt macos 暫時鎖定了"
+  },
+  "open-beta": {
+    "chosen": "公開測試",
+    "confidence": "high",
+    "sources": "catalog settings.analytics.enabled.description and onboarding.stepBeta.analyticsLede 公開測試期間"
+  },
+  "timeout": {
+    "chosen": "逾時",
+    "confidence": "high",
+    "sources": "MS terminology timeout → 逾時 (HKG, TWN); macOS AppKit zh-TW 逾時; catalog settings.advanced.serviceResolveTimeout.label"
+  },
+  "smb-negotiated-security": {
+    "chosen": "協商好的安全性設定",
+    "confidence": "high",
+    "sources": "catalog servers.paneState.negotiationInvalid and fileExplorer.pane.directConnectionNegotiationInvalidToast 和 Cmdr 協商好的安全性設定"
+  },
+  "private-key": {
+    "chosen": "私密金鑰",
+    "confidence": "high",
+    "sources": "MS terminology (private key → 私密金鑰, HKG, TWN); shipped in ai.cloudConsent.askCmdr.protectedContents macos"
+  },
+  "database": {
+    "chosen": "資料庫",
+    "confidence": "high",
+    "sources": "MS terminology (database → 資料庫, HKG, TWN); KDE Dolphin zh-TW 資料庫"
   }
 }

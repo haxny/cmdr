@@ -1,4 +1,4 @@
-import { sendEmailPathProbe } from './email/send'
+import { checkEmailPath } from './email/send'
 import { sendDbSizeAlert } from './email/ops-alerts'
 import type { Bindings } from './types'
 import {
@@ -14,13 +14,6 @@ import { deleteComment, listExpiredPersonalComments, resolveIssueTarget } from '
 
 const MB = 1024 * 1024
 
-/**
- * D1's per-database cap on the plan this account is on: Workers Free, 500 MB (verified on the
- * D1 limits page and the account's $0.00 monthly invoices, 2026-10-23). Workers Paid raises it to
- * 10 GB; switch this when the plan changes, or the alerts land at the wrong sizes.
- */
-const d1MaxDbBytes = 500 * MB
-
 /** Shares of the cap that each alert once, on the day the size first passes them. */
 const dbSizeAlertSteps = [0.4, 0.6, 0.8, 0.9]
 
@@ -30,13 +23,13 @@ const dbSizeSampleRetentionDays = 400
 const dbGrowthWindowDays = 30
 
 /**
- * Send one throwaway email a day so a dead `RESEND_API_KEY` surfaces on its own schedule rather
- * than at the moment something important needs to send. Recipient is Resend's simulator address,
- * so nobody receives it. A rejection throws, and `runCronJob` raises the alarm (healthchecks.io).
+ * Check the SMTP2Go key and quota once a day, so a dead `SMTP2GO_API_KEY` or a spent quota surfaces
+ * on its own schedule rather than at the moment something important needs to send. It sends no
+ * email (`checkEmailPath` says why). A failure throws, and `runCronJob` raises the alarm.
  */
 async function handleEmailPathProbe(env: Bindings): Promise<void> {
-  if (!env.RESEND_API_KEY) return
-  await sendEmailPathProbe({ resendApiKey: env.RESEND_API_KEY })
+  if (!env.SMTP2GO_API_KEY) return
+  await checkEmailPath(env.SMTP2GO_API_KEY)
 }
 
 /**
@@ -153,6 +146,16 @@ const deleteSyntheticHeartbeatsSql = `DELETE FROM heartbeat WHERE anal_id IN (${
  */
 const deleteSyntheticEventsSql = `DELETE FROM analytics_event WHERE anal_id IN (${syntheticInstallIdsSql})`
 
+/** Their `install_summary` rows, for the same reason also BEFORE the beats go. */
+const deleteSyntheticInstallSummariesSql = `DELETE FROM install_summary WHERE anal_id IN (${syntheticInstallIdsSql})`
+
+/**
+ * Summary rows whose install has no beat left, after the retention delete. An install that still
+ * beats keeps its row, `first_beat_at` included, even once its first beat ages out: the summary is
+ * what remembers the real install day.
+ */
+const deleteOrphanInstallSummariesSql = `DELETE FROM install_summary WHERE anal_id NOT IN (SELECT anal_id FROM heartbeat)`
+
 /**
  * The `created_at` cutoff `days` back, snapped to MIDNIGHT UTC so a day is always swept whole.
  * That matters for `downloads`: the rollup captures a day's distinct-downloader count and the clear
@@ -233,6 +236,7 @@ async function handleRetentionSweep(env: Bindings): Promise<void> {
     .run()
 
   await db.prepare(`DELETE FROM heartbeat WHERE created_at < ?1`).bind(cutoff(heartbeatRetentionDays)).run()
+  await db.prepare(deleteOrphanInstallSummariesSql).run()
 
   // Relayed feature events are the same usage stats under the same promise. Aged by `received_at`,
   // OUR clock: `occurred_at` is the client's, and a wrong one could keep a row forever.
@@ -288,6 +292,7 @@ async function handlePersonalCommentSweep(env: Bindings): Promise<void> {
 async function handleSyntheticHeartbeatSweep(env: Bindings): Promise<void> {
   const graceCutoff = cutoff(syntheticHeartbeatGraceDays)
   await env.TELEMETRY_DB.prepare(deleteSyntheticEventsSql).bind(graceCutoff).run()
+  await env.TELEMETRY_DB.prepare(deleteSyntheticInstallSummariesSql).bind(graceCutoff).run()
   const result = await env.TELEMETRY_DB.prepare(deleteSyntheticHeartbeatsSql).bind(graceCutoff).run()
 
   if (result.meta.changes > 0) {
@@ -310,17 +315,15 @@ function daysBetween(fromDay: string, toDay: string): number {
 }
 
 /** The step of the cap that `sizeBytes` passed since `previousBytes`, the highest if several. */
-function crossedStep(previousBytes: number, sizeBytes: number): number | null {
-  const crossed = dbSizeAlertSteps.filter(
-    (step) => previousBytes < step * d1MaxDbBytes && sizeBytes >= step * d1MaxDbBytes,
-  )
+function crossedStep(capBytes: number, previousBytes: number, sizeBytes: number): number | null {
+  const crossed = dbSizeAlertSteps.filter((step) => previousBytes < step * capBytes && sizeBytes >= step * capBytes)
   return crossed.at(-1) ?? null
 }
 
-/** Where the next alert lands after `step`, or null past the last one. */
-function nextStepMb(step: number): number | null {
+/** Where the next alert lands after `step`, in MB of a `capMb` cap, or null past the last one. */
+function nextStepMb(capMb: number, step: number): number | null {
   const next = dbSizeAlertSteps.find((candidate) => candidate > step)
-  return next === undefined ? null : (next * d1MaxDbBytes) / MB
+  return next === undefined ? null : next * capMb
 }
 
 /**
@@ -358,7 +361,7 @@ async function growthRate(db: D1Database, today: string, sizeBytes: number) {
  * to every test here, because a mocked D1 answers whatever it's told to.
  */
 async function handleDbSizeCheck(env: Bindings, now: Date = new Date()): Promise<void> {
-  if (!env.CRASH_NOTIFICATION_EMAIL || !env.RESEND_API_KEY) return
+  if (!env.CRASH_NOTIFICATION_EMAIL || !env.SMTP2GO_API_KEY) return
 
   const db = env.TELEMETRY_DB
   const today = utcDay(now)
@@ -376,7 +379,8 @@ async function handleDbSizeCheck(env: Bindings, now: Date = new Date()): Promise
   const pruneBefore = utcDay(new Date(now.getTime() - dbSizeSampleRetentionDays * 24 * 60 * 60 * 1000))
   await db.prepare(`DELETE FROM db_size_samples WHERE day < ?`).bind(pruneBefore).run()
 
-  const step = crossedStep(previous?.size_bytes ?? 0, sizeBytes)
+  const capMb = env.D1_MAX_DB_MB
+  const step = crossedStep(capMb * MB, previous?.size_bytes ?? 0, sizeBytes)
   if (step === null) return
 
   const growth = await growthRate(db, today, sizeBytes)
@@ -391,12 +395,12 @@ async function handleDbSizeCheck(env: Bindings, now: Date = new Date()): Promise
 
   await sendDbSizeAlert({
     sizeMb: sizeBytes / MB,
-    capMb: d1MaxDbBytes / MB,
-    nextStepMb: nextStepMb(step),
+    capMb,
+    nextStepMb: nextStepMb(capMb, step),
     growth,
     tableCounts,
     to: env.CRASH_NOTIFICATION_EMAIL,
-    resendApiKey: env.RESEND_API_KEY,
+    smtp2goApiKey: env.SMTP2GO_API_KEY,
   })
 }
 
@@ -431,6 +435,8 @@ export {
   handleSyntheticHeartbeatSweep,
   deleteSyntheticHeartbeatsSql,
   deleteSyntheticEventsSql,
+  deleteSyntheticInstallSummariesSql,
+  deleteOrphanInstallSummariesSql,
   syntheticHeartbeatGraceDays,
   downloadIdentifierRetentionDays,
   crashIdentifierRetentionDays,

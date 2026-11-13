@@ -7,27 +7,38 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
 
 ## Files
 
-- **`listmonk-signup.ts`**: `handleListSignup`, the whole signup flow both routes below share.
+- **`listmonk-signup.ts`**: `handleListSignup`, the whole signup flow the three routes below share, plus `siteFormCors`
+  (the getcmdr.com-only CORS grant both site routes use).
 - **`beta-signup.ts`**: `POST /beta-signup` — the app's email-only beta-list subscribe, NO install id.
 - **`newsletter-signup.ts`**: `POST /newsletter-signup` (plus its `OPTIONS` preflight) — getcmdr.com's newsletter form,
   CORS for getcmdr.com origins only.
+- **`subprocessor-updates-signup.ts`**: `POST /subprocessor-updates-signup` (plus its `OPTIONS` preflight) —
+  getcmdr.com/trust's form for "Cmdr subprocessor updates", the list that gets 30 days' notice before a subprocessor
+  change. Same CORS as the newsletter.
 - **`likes.ts`**: `/likes/:slug` (GET, POST, DELETE, OPTIONS) — blog-post hearts keyed by a per-post IP pseudonym.
 - **`link-codes.ts`**: `GET /r-codes.json` (public, edge-cached) plus `/admin/r-codes` CRUD. The pure `sanitizeUtmValue`
   and `isValidCode` are unit-tested.
 - **`csp-report.ts`**: `POST /csp-report` (plus its `OPTIONS` preflight) — getcmdr.com's CSP violation reports, our own
   breakage raised as a `csp-violation` ops alert.
-- Tests: `csp-report.test.ts` (both report formats, the noise filter, the daily dedupe, query stripping, the size cap,
-  the rate limit, CORS), `listmonk-signup.test.ts` (both signup routes: the Listmonk call, the failed-send 502, no
-  enumeration, the no-install-id invariant, rate limit, the signup count, the newsletter CORS), `likes.test.ts` (the
-  slug gate, the rate limit, the salt requirement, and the pseudonym's per-salt/per-slug/per-IP separation),
-  `link-codes.test.ts` (the public map, CORS, cache, admin CRUD auth, and the validators).
+- Tests: `csp-report.test.ts` (both report formats, the noise filter, the two-visitor window and its daily dedupe, query
+  stripping, the size cap, the rate limit, CORS), `listmonk-signup.test.ts` (every signup route: the Listmonk call, the
+  failed-send 502, no enumeration, the no-install-id invariant, rate limit, the signup count, the site routes' CORS),
+  `likes.test.ts` (the slug gate, the rate limit, the salt requirement, and the pseudonym's per-salt/per-slug/per-IP
+  separation), `link-codes.test.ts` (the public map, CORS, cache, admin CRUD auth, and the validators).
 
-## Signups (beta and newsletter)
+## Signups (beta, newsletter, and subprocessor updates)
 
-Two routes, one flow (`listmonk-signup.ts::handleListSignup`): `POST /beta-signup` is the desktop app's contact channel
-for early testers, and `POST /newsletter-signup` is getcmdr.com's newsletter form. Each reads ONLY the `email` from a 1
-KB-capped body and subscribes it to its double-opt-in Listmonk list by UUID (`LISTMONK_BETA_LIST_UUID`,
-`LISTMONK_NEWSLETTER_LIST_UUID`, wrangler `[vars]`), gated by the shared `SIGNUP_LIMITER` (5/min/IP).
+Three routes, one flow (`listmonk-signup.ts::handleListSignup`): `POST /beta-signup` is the desktop app's contact
+channel for early testers, `POST /newsletter-signup` is getcmdr.com's newsletter form, and
+`POST /subprocessor-updates-signup` is getcmdr.com/trust's subprocessor-change notice list. Each reads ONLY the `email`
+from a 1 KB-capped body and subscribes it to its double-opt-in Listmonk list by UUID (`LISTMONK_BETA_LIST_UUID`,
+`LISTMONK_NEWSLETTER_LIST_UUID`, `LISTMONK_SUBPROCESSOR_LIST_UUID`, wrangler `[vars]`), gated by the shared
+`SIGNUP_LIMITER` (5/min/IP). The website side is one component, `apps/website/src/components/NewsletterForm.astro`,
+whose `list` prop picks the route.
+
+**Decision: `/admin/funnel` counts the newsletter and beta lists only.** Its signups column measures interest in Cmdr; a
+subprocessor-updates subscriber is doing due diligence, so counting them would inflate the funnel.
+`LISTMONK_SUBPROCESSOR_LIST_ID` exists for parity and nothing reads it yet.
 
 **Decision: Listmonk's public endpoint, not the admin API.** The call is
 `POST <LISTMONK_API_URL>/api/public/subscription` with `{email, list_uuids: [uuid]}` and no credentials. Why (verified
@@ -52,10 +63,10 @@ identical, so the response never reveals whether an address existed.
 **The beta privacy invariant:** `/beta-signup` carries NO install id of any kind, so the email and the analytics ids
 never co-occur on our servers (guarded by `listmonk-signup.test.ts`, including the signup event it writes).
 
-**The signup count:** only when Listmonk mailed a confirmation, a `beta-signup` or `newsletter-signup` ops event (the
-list and the time, nothing else) goes into D1 in `waitUntil` after the 204 ships; the morning brief counts them. It
-carries no email and no install id, and a failed write costs the count, never the signup (`apps/api-server/DETAILS.md` §
-Ops events).
+**The signup count:** only when Listmonk mailed a confirmation, a `beta-signup`, `newsletter-signup`, or
+`subprocessor-updates-signup` ops event (the list and the time, nothing else) goes into D1 in `waitUntil` after the 204
+ships; the morning brief counts them. It carries no email and no install id, and a failed write costs the count, never
+the signup (`apps/api-server/DETAILS.md` § Ops events).
 
 ## Blog likes
 
@@ -98,9 +109,21 @@ font is self-hosted, so a blocked one is always an extension's or a browser's (P
 some arrive attributed to our own PostHog recorder, which re-applies injected styles. Paddle Retain's `profitwell.js`
 never alerts either (only that script URL, only under `script-src*`): Paddle.js loads it on every live checkout page
 with no setting to stop it, we pass no `pwCustomer` so Retain has no work there, and allowing it would add a tracker the
-privacy policy doesn't cover. The ops alert then fires once per `(directive, blocked origin)` a day, deduped in
-`CSP_ALERTS`. Every actionable report also goes to the Workers log (`console.warn`), so the count is there even when the
-alert stays quiet.
+privacy policy doesn't cover. A same-origin block under a directive where both nginx policies allow `'self'`
+(`selfAllowedDirectives`) never alerts either: the policy can't have raised it, so the page ran with an opaque origin (a
+sandboxed preview, proxy, or translator; regression anchor: `frame-src` "blocking" the home page's own `/demo/` embed on
+2026-11-06). Keep that set in sync with both nginx files.
+
+**Decision: alert only once two different visitors hit the same `(directive, blocked origin)` within a day.** Our own
+breakage hits everyone who loads the page; an extension or browser feature that sends no `source-file` hits one browser
+(regression anchors, 2026-11-08 and 11-09: `frame-src https://div.show/` and Google's dictionary pop-up playing a
+`ssl.gstatic.com` MP3 under `media-src`, each from one visitor). The pair's `CSP_ALERTS` entry
+(`csp:<directive>:<origin>`) holds `firstSeenMs` and one 16-hex pseudonym per visitor (`hashCallerIp`, salted with the
+key, so it can't join telemetry's daily hash). The second distinct visitor fires the ops alert and replaces the list
+with `alerted: true`, which keeps the pair quiet until the window ends; each put asks only for the window's remaining
+TTL, because a KV put resets it. The cost: a real breakage alerts only once a second visitor hits it, so a rarely
+visited page could break unnoticed for a day or more. Every actionable report still goes to the Workers log
+(`console.warn`), so the count is there even when the alert stays quiet.
 
 **Decision: report-only violations are logged, never alerted.** The site also sends a stricter
 `Content-Security-Policy-Report-Only` (inline scripts only by build-time hash, `apps/website/DETAILS.md` § Security
@@ -112,8 +135,10 @@ message `CSP report-only violation on getcmdr.com`. Known noise: Astro's `<Clien
 `data:application/javascript,` script on its first client-side navigation (a timing marker), which both policies block
 harmlessly.
 
-**Privacy:** nothing about the visitor is stored. The KV key holds a directive and an origin, the IP only feeds the rate
-limiter, and page and blocked URLs lose their query strings before they reach the log or the alert.
+**Privacy:** the only thing kept about a visitor is that pair-salted, peppered pseudonym, for at most a day and only
+until the alert fires. The privacy policy states it ("Blocked-request reports"), so changing the window or what the
+entry holds means editing `apps/website/src/pages/privacy-policy.astro` in the same commit. Page and blocked URLs lose
+their query strings before they reach the log or the alert.
 
 The route always answers 204 (a malformed body too: a browser never sends one and there's nothing to tell the sender),
 except 413 over the 32 KB cap and 429 from `CSP_REPORT_LIMITER`. `OPTIONS` answers the Reporting API's CORS preflight

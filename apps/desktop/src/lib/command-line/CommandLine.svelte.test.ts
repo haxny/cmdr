@@ -100,6 +100,18 @@ function press(
 const hint = () => target.querySelector('.hint')?.textContent.trim() ?? ''
 const announced = () => target.querySelector('[data-live-announcer]')?.textContent.trim() ?? ''
 
+import { beforeEach as beforeEachTest } from 'vitest'
+import { withCapabilities, withPlatform } from '#lib/platform/test-platform.js'
+
+beforeEachTest(() => {
+  const restorePlatform = withPlatform('macos')
+  const restoreCapabilities = withCapabilities('openTerminalHere')
+  return () => {
+    restoreCapabilities()
+    restorePlatform()
+  }
+})
+
 describe('CommandLine', () => {
   beforeEach(() => {
     vi.clearAllMocks()

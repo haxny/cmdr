@@ -19,9 +19,9 @@ used, in `../pane/DETAILS.md`. Only the layout facts that none of those carry li
   `navigateToFileInPane` ALWAYS navigate the pane they're given (the Go-to-path contract); `revealFileInBestPane` /
   `navigateToDirInBestPane` instead REUSE a pane already showing the target dir (volume-safe, active tab only) so the
   downloads reveal doesn't duplicate a view. `revealPathInBestPane` is the best-pane family's one door for an absolute
-  path of either kind (the Ask Cmdr tool line's links): it resolves the drive, opens a folder or lands on a file, and
-  swallows the `moveCursor` throw below. Both await `navigate()`'s `NavigateResult`, bailing on `'refused'` and awaiting
-  `settled` otherwise. Don't collapse the two families.
+  path of either kind (the Ask Cmdr tool line's links): it resolves the drive, then opens a folder or lands on a file.
+  `revealFileInBestPane` never throws (the `moveCursor` throw below). Both await `navigate()`'s `NavigateResult`,
+  bailing on `'refused'` and awaiting `settled` otherwise. Don't collapse the two families.
 - **`path-resolution.ts` exists to break an import cycle**, holding only the walk-up `resolveValidPath`:
   `path-navigation.ts` imports `getLastUsedPathForVolume` from `app-status-store.ts`, so `app-status-store.ts` needs a
   cycle-free way to reach the resolver. Folding it back into `path-navigation.ts` reintroduces the cycle.
@@ -178,8 +178,8 @@ Commander One (verified by hand, 2026-10-06). This command is the one-keystroke 
 3. Anywhere else → the new landing, since the new root refuses it.
 
 It's idempotent, and it reads a root with or without a trailing slash as the same folder (Rust mints a `/` root as
-`sftp://ada@nas.local:22/`). Who applies it to panes, tabs, and the remembered path: `../pane/DETAILS.md` § "A place
-whose root moved under the pane".
+`sftp://test_user_1@testnas.local:22/`). Who applies it to panes, tabs, and the remembered path: `../pane/DETAILS.md` §
+"A place whose root moved under the pane".
 
 `withTimeout(promise, ms, fallback)`: imported from `#lib/utils/timing` and re-exported. Races a promise against a
 timeout, returning the fallback on expiry. Used by `determineNavigationPath` and also by `VolumeBreadcrumb.svelte`
@@ -192,7 +192,10 @@ own 2s timeout, no frontend wrapper needed).
 `{ pathExistsFn, timeoutMs, volumeRoot, volumeId, connectionState, keepSilentVolume }`: defaults to Tauri `pathExists`
 with 1s timeout per step, 11 s on the volume's own rungs when `connectionState` is `direct`. Used both at runtime (with
 timeouts) and at startup via `app-status-store.ts`'s `resolvePersistedPath` wrapper (no timeout, injected
-`pathExistsFn`). Fallback chain: parent dirs → `~` → `/` → `null` (volume unmounted).
+`pathExistsFn`). Fallback chain: parent dirs, then on the boot disk (no `volumeRoot`, or `/`) `/` → `~`, and past
+another volume's root `~` → `/`, then `null` (volume unmounted). `/` comes first on the boot disk because it IS the
+nearest surviving parent of a deleted top-level folder (David's call, 2026-11-05: a deleted `/foo` lands on `/`, ❌ not
+`~`); a gone external volume has no parent left on its own drive, so home is the friendlier landing there.
 
 **Which volume the walk asks.** Every parent probe goes to `volumeId`; `~` and `/` always go to the boot disk. Without
 an id the backend asks `root`, which says "gone" for every path on a phone or server, and the walk lands on the server
@@ -228,9 +231,9 @@ imports `getLastUsedPathForVolume` from `app-status-store.ts`.
 ### Restoring a remote path
 
 A `<scheme>://` path names a volume with no local mount, so EVERY `pathExists` probe on it answers false. The plain walk
-then chops the scheme itself (`sftp://ada@nas:22` → `sftp:/` → `sftp:`), runs out, and answers `~` — the boot disk's
-home folder, on the root volume. `null` is the same failure spelled differently: four of this function's six callers
-hand it to `navigateToFallback`, which turns it into `~` on the root volume.
+then chops the scheme itself (`sftp://test_user_1@nas:22` → `sftp:/` → `sftp:`), runs out, and answers `~` — the boot
+disk's home folder, on the root volume. `null` is the same failure spelled differently: four of this function's six
+callers hand it to `navigateToFallback`, which turns it into `~` on the root volume.
 
 So `walkUp` carries a SCHEME FLOOR (`schemeFloorFor`) and returns it rather than falling through. The floor is the
 caller's `volumeRoot` when that is on the same scheme, because a volume can sit BELOW its scheme root: an MTP storage is
@@ -289,16 +292,20 @@ listing-error handler resolves upward if the path is gone.
 - `itemsPerColumn`, `visibleColumns`: Brief mode only; presence enables Brief branch
 - `visibleItems`: Full mode PageUp/PageDown page size
 
-Handled keys:
+Handled commands, matched through the registry (`comboMatchesCommand` with `allowShift`, so Shift extends and any other
+extra modifier is another combo, `⌘Home` included). Default keys in parentheses:
 
-| Key               | Brief mode                                                     | Full mode              |
-| ----------------- | -------------------------------------------------------------- | ---------------------- |
-| Option+Up / Home  | First item                                                     | First item             |
-| Option+Down / End | Last item                                                      | Last item              |
-| PageUp            | Bottom of column (visibleColumns-1) to the left, or first item | Up by visibleItems-1   |
-| PageDown          | Bottom of column (visibleColumns-1) to the right, or last item | Down by visibleItems-1 |
+- `nav.home` (⌥↑ / `Alt+↑`, Home): first item, in both modes.
+- `nav.end` (⌥↓ / `Alt+↓`, End): last item, in both modes.
+- `nav.pageUp` (PageUp): Brief, the bottom of the column `visibleColumns - 1` to the left, or the first item; Full, up
+  by `visibleItems - 1`.
+- `nav.pageDown` (PageDown): Brief, the bottom of the column `visibleColumns - 1` to the right, or the last item; Full,
+  down by `visibleItems - 1`.
 
-Meta+Home/End is intentionally not handled (passes to OS). Returns `null` for unhandled keys.
+Returns `null` for anything else. Decision/Why: **the keys come from the registry, never a key table here**, so one key
+means one thing everywhere: both file views, the places browser, and the servers hub all follow a user's rebind of those
+four commands (on macOS too, on purpose), and a key the registry gives another command (Windows and Linux's `Alt+↑` for
+Go to parent) can't also jump the cursor to the top.
 
 Brief PageUp/PageDown lands on the **bottom row** of the target column (TUI convention).
 
@@ -442,6 +449,14 @@ chip never did, so an open SFTP place offered Disconnect in the list and Eject o
 ever be refused — `decide_eject_action` has no branch for a remote volume, so it answers `NotEjectable` — which is how a
 user came to report that Cmdr wouldn't eject a server it had just told him to eject (`ERR-P7F5Q`).
 
+**A mounted network share has its own words** (#1117): `detachSubjectOf` reads `drive` / `share` / `phone` off the
+volume id's scheme (`smb-…` is a share), and the share keys (`fileExplorer.navigation.detachShareAriaLabel` and
+siblings, `menu.volume.detachShare`, `fileExplorer.pane.detachShareFailedToast`) say macOS "Eject" (Finder's word for a
+server too), Windows "Disconnect", Linux "Unmount". A drive says "Eject" everywhere. ❗ The id, ❌ never
+`connectionState` or `category`: a macOS share is an `attached_volume` on `os_mount` or `direct`, a Linux GVFS share a
+`network` row with no state. The native menus read the same scheme (`DetachWord::Share`). The frozen macOS copy pins
+each share key's macOS branch to its drive key's (`SPLIT_KEYS` in `scripts/i18n-macos-copy-baseline-lib.ts`).
+
 An eject runs `detach-volume.ts`, which calls `ejectVolume(id)`; the backend dispatches: SMB → `diskutil unmount`, MTP →
 connection manager disconnect, physical / DMG → `diskutil eject`. A `'disconnect-place'` goes to `disconnectServerPlace`
 instead, which drops the session and leaves the row `saved`. A click on it does NOT close the menu (it's a control
@@ -452,10 +467,11 @@ server" takes the row out of the store, so a path lookup would find nothing if t
 race. The mount watchers leave it null and the path lookup is their fallback.
 
 Right-clicking the closed header opens the native breadcrumb menu (`show_breadcrumb_context_menu`) that adds the detach
-item alongside "Copy path" when the pane's volume is ejectable (`Eject ({name})` for a disk, `Disconnect` for a phone:
-`DetachWord::for_volume_id` reads the word off the id, while the ITEM stays `EJECT_VOLUME_ID` because for ADB that
-already routes to `DeviceDisconnect`). Its pick comes back over the `volume-context-action` Tauri event as the typed
-`VolumeContextActionKind::Eject`, handled in `DualPaneExplorer.svelte` (`../pane/volume-context-action.ts`).
+item alongside "Copy path" when the pane's volume is ejectable (`Eject ({name})` for a disk, `Disconnect` for a phone,
+the share words for a share: `detach_word_for_volume_id` reads the word off the id, while the ITEM stays
+`EJECT_VOLUME_ID` because for ADB that already routes to `DeviceDisconnect`). Its pick comes back over the
+`volume-context-action` Tauri event as the typed `VolumeContextActionKind::Eject`, handled in `DualPaneExplorer.svelte`
+(`../pane/volume-context-action.ts`).
 
 ### Row actions: the → submenu
 
@@ -594,7 +610,7 @@ runs most-actionable first over `holders.named`:
    the scan found nobody. A `diskimagesiod` is the exception: it's invisible to the walk too, but the backend names its
    image as a `DiskImage` holder, so that refusal reads rule 2. The other ways to land here (a holder that let go before
    the scan ran, a memory-map-only holder) are served by "wait, then try again" too. Naming the daemon itself is the
-   deferred DiskArbitration teardown (GitHub [#249](https://github.com/vdavid/cmdr/issues/249)).
+   deferred DiskArbitration teardown (GitHub [#249](https://github.com/getcmdr/cmdr/issues/249)).
 7. Otherwise (an `incomplete` scan that named nobody) the unnamed `errors.eject.unmountRefused` line.
 
 ❗ **`Unclassified` is worded as a PROCESS, ❌ never an app or a tool.** It means "named, but nothing said what kind"
@@ -881,6 +897,10 @@ yellow tooltip branches on `liveWatch`: a phone over ADB, which nothing watches,
   - **Only for a settled drive** (`fresh` / `stale`). Ground a walker hasn't REACHED yet isn't ground it couldn't read,
     and the checklist is already saying what's happening. The crate enforces the same gate on the way in, where it also
     keeps the query cheap (`read/queries.rs`).
+  - **Mid-walk, the last settled count.** While a walk fills holes in, `VolumeIndexStatus.unreadableSettled` is `false`
+    and the count is the one taken before the walk started. The badge keeps showing it: a search walks often, and a note
+    that blinked out for each walk would read as the problem coming and going. Why the crate skips the count then:
+    `crates/cmdr-index/src/indexing/read/DETAILS.md`.
 - **Coalesced "macOS lost track of changes" signals ride in the TOOLTIP, never in the dot's color**
   (`driveIndexCoalescedNote`, pure + unit-tested). When `VolumeIndexStatus.coalescedSignalsSinceSweep > 0`, a second
   paragraph joins the state line (the tooltip is `white-space: pre-line`, so a `\n` renders) saying how many times macOS
@@ -1002,8 +1022,9 @@ how the two drift.
 Pins are the user's own cap on how long the Network group gets, so the app says once, at five, that the cap is theirs to
 move: a persistent INFO toast (`ServersPinHintToastContent.svelte`) naming the row's Unpin item and the palette's "Pin /
 unpin server", and promising the server stays in the Servers list. "Got it" dismisses it; `behavior.serversPinHintSeen`
-(hidden, FE-owned) is what makes it once-ever. It speaks about SERVERS only: favorites live in their own menu (⌃D) and
-are removed from there, so the switcher's unpin has nothing to say about them.
+(FE-owned; a row in Advanced's "Hints and warnings" card turns it back off) is what makes it once-ever. It speaks about
+SERVERS only: favorites live in their own menu (⌃D) and are removed from there, so the switcher's unpin has nothing to
+say about them.
 
 - **The decision is pure** (`should-show-pin-hint.ts`: at least five pins, and the seen flag). ❗ "At least five", ❌
   not "the fifth just landed": nothing records last launch's count, and a person whose list was already long is exactly
@@ -1063,7 +1084,9 @@ change. The narrowing exists for callers that CAN'T hand over a coordinator: a d
 five methods from `DialogStateDeps.getExplorer()` instead of taking a dependency on tabs, volumes, and the MCP surface
 it has no business reaching. See `../pane/DETAILS.md` § "A dialog outcome that navigates".
 
-⚠️ `navigateToFileInPane` (and therefore `revealFileInBestPane`) can THROW: `moveCursor` rejects on a name the visible
-listing doesn't hold, which is what any dotfile is while "show hidden files" is off. The navigation has already happened
-at that point, so a caller revealing a file it doesn't control the name of should catch and carry on rather than let it
-surface as a fault. First case: `#lib/file-operations/delete/go-to-trash.ts`.
+⚠️ `navigateToFileInPane` can THROW: `moveCursor` rejects on a name the visible listing doesn't hold (any dotfile while
+"show hidden files" is off, a file renamed or deleted since its path was read, a listing that hasn't caught up yet). The
+navigation has already happened at that point, so `revealFileInBestPane` catches it, logs at debug, and returns `false`
+(`true` when the cursor landed): it NEVER throws. Every caller is a person's reveal fired with `void` (the global
+downloads hotkey, a toast click, a tool-line link), where a rejection escapes unhandled and auto-sends an error report;
+ERR-CFHX6 was exactly that, a ⌃⌥⌘J onto a download renamed away. Keep the guard there, not in each caller.

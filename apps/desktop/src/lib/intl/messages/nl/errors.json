@@ -19,9 +19,9 @@
   "@errors.listing.notEnoughMemory.explanation": {
     "sourceHash": "ff103cd"
   },
-  "errors.listing.notEnoughMemory.suggestion": "Dit kun je proberen:\n- Sluit een paar apps om geheugen vrij te maken, vooral apps die veel bronnen gebruiken (browsers met veel tabbladen, editors, media-apps)\n- Bekijk het geheugengebruik in **Activity Monitor** (zoek ernaar in Spotlight)\n- Navigeer hier opnieuw heen om het nog eens te proberen",
+  "errors.listing.notEnoughMemory.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Sluit een paar apps om geheugen vrij te maken, vooral apps die veel bronnen gebruiken (browsers met veel tabbladen, editors, media-apps)\n- Bekijk het geheugengebruik in **Activity Monitor** (zoek ernaar in Spotlight)\n- Navigeer hier opnieuw heen om het nog eens te proberen} windows {Dit kun je proberen:\n- Sluit een paar apps om geheugen vrij te maken, vooral apps die veel bronnen gebruiken (browsers met veel tabbladen, editors, media-apps)\n- Bekijk het geheugengebruik in **Taakbeheer** (druk op Ctrl+Shift+Esc)\n- Navigeer hier opnieuw heen om het nog eens te proberen} other {Dit kun je proberen:\n- Sluit een paar apps om geheugen vrij te maken, vooral apps die veel bronnen gebruiken (browsers met veel tabbladen, editors, media-apps)\n- Bekijk het geheugengebruik in je systeemmonitor\n- Navigeer hier opnieuw heen om het nog eens te proberen}}",
   "@errors.listing.notEnoughMemory.suggestion": {
-    "sourceHash": "d05a4e4"
+    "sourceHash": "5b716f4"
   },
   "errors.listing.resourceBusy.title": "Bron in gebruik",
   "@errors.listing.resourceBusy.title": {
@@ -31,9 +31,9 @@
   "@errors.listing.resourceBusy.explanation": {
     "sourceHash": "18a07d9"
   },
-  "errors.listing.resourceBusy.suggestion": "Wacht even en navigeer hier dan opnieuw heen. Als het blijft gebeuren, kijk dan welke app het bestand mogelijk open houdt (voer in Terminal `lsof +D <folder-path>` uit om te zien welke processen deze map gebruiken).",
+  "errors.listing.resourceBusy.suggestion": "{platform, select, macos {Wacht even en navigeer hier dan opnieuw heen. Als het blijft gebeuren, kijk dan welke app het bestand mogelijk open houdt (voer in Terminal `lsof +D <folder-path>` uit om te zien welke processen deze map gebruiken).} windows {Wacht even en navigeer hier dan opnieuw heen. Als het blijft gebeuren, kijk dan welke app de map mogelijk open houdt: open **Broncontrole** (zoek ernaar in Start), ga naar het tabblad CPU en zoek bij **Gekoppelde ingangen** naar de naam van de map.} other {Wacht even en navigeer hier dan opnieuw heen. Als het blijft gebeuren, kijk dan welke app het bestand mogelijk open houdt (voer in een terminal `lsof +D <folder-path>` uit om te zien welke processen deze map gebruiken).}}",
   "@errors.listing.resourceBusy.suggestion": {
-    "sourceHash": "fa266e6"
+    "sourceHash": "31ef425"
   },
   "errors.listing.temporarilyUnavailable.title": "Tijdelijk niet beschikbaar",
   "@errors.listing.temporarilyUnavailable.title": {
@@ -43,21 +43,21 @@
   "@errors.listing.temporarilyUnavailable.explanation": {
     "sourceHash": "2193876"
   },
-  "errors.listing.temporarilyUnavailable.suggestion": "Navigeer hier opnieuw heen om het nog eens te proberen. Dit lost meestal vanzelf op. Als het blijft gebeuren, staat het systeem misschien onder zware belasting. Kijk in **Activity Monitor** naar apps die veel bronnen verbruiken.",
+  "errors.listing.temporarilyUnavailable.suggestion": "{platform, select, macos {Navigeer hier opnieuw heen om het nog eens te proberen. Dit lost meestal vanzelf op. Als het blijft gebeuren, staat het systeem misschien onder zware belasting. Kijk in **Activity Monitor** naar apps die veel bronnen verbruiken.} windows {Navigeer hier opnieuw heen om het nog eens te proberen. Dit lost meestal vanzelf op. Als het blijft gebeuren, staat het systeem misschien onder zware belasting. Kijk in **Taakbeheer** naar apps die veel bronnen verbruiken.} other {Navigeer hier opnieuw heen om het nog eens te proberen. Dit lost meestal vanzelf op. Als het blijft gebeuren, staat het systeem misschien onder zware belasting. Kijk in je systeemmonitor naar apps die veel bronnen verbruiken.}}",
   "@errors.listing.temporarilyUnavailable.suggestion": {
-    "sourceHash": "1ec4aef"
+    "sourceHash": "a677915"
   },
   "errors.listing.networkDown.title": "Netwerk is uitgevallen",
   "@errors.listing.networkDown.title": {
     "sourceHash": "399ab40"
   },
-  "errors.listing.networkDown.explanation": "De netwerkverbinding van je Mac is uitgevallen, dus Cmdr kan dit volume niet bereiken. Dit kan betekenen dat de wifi is losgekoppeld, een ethernetkabel is losgeraakt, of de netwerkinterface is uitgeschakeld.",
+  "errors.listing.networkDown.explanation": "{platform, select, macos {De netwerkverbinding van je Mac is uitgevallen, dus Cmdr kan dit volume niet bereiken. Dit kan betekenen dat de wifi is losgekoppeld, een ethernetkabel is losgeraakt, of de netwerkinterface is uitgeschakeld.} windows {De netwerkverbinding van je pc is uitgevallen, dus Cmdr kan dit volume niet bereiken. Dit kan betekenen dat de wifi is losgekoppeld, een ethernetkabel is losgeraakt, of de netwerkadapter is uitgeschakeld.} other {De netwerkverbinding van je computer is uitgevallen, dus Cmdr kan dit volume niet bereiken. Dit kan betekenen dat de wifi is losgekoppeld, een ethernetkabel is losgeraakt, of de netwerkinterface is uitgeschakeld.}}",
   "@errors.listing.networkDown.explanation": {
-    "sourceHash": "179f8bb"
+    "sourceHash": "e5fcd3d"
   },
-  "errors.listing.networkDown.suggestion": "Dit kun je proberen:\n- Controleer de wifi- of ethernetstatus in **{system_settings} > Netwerk**\n- Als je wifi gebruikt, zet die dan even uit en weer aan\n- Voer in Terminal `ping google.com` uit om je verbinding te testen\n- Navigeer hier opnieuw heen zodra je weer online bent",
+  "errors.listing.networkDown.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer de wifi- of ethernetstatus in **{system_settings} > Netwerk**\n- Als je wifi gebruikt, zet die dan even uit en weer aan\n- Voer in Terminal `ping google.com` uit om je verbinding te testen\n- Navigeer hier opnieuw heen zodra je weer online bent} windows {Dit kun je proberen:\n- Controleer de wifi- of ethernetstatus in **Instellingen > Netwerk en internet**\n- Als je wifi gebruikt, zet die dan even uit en weer aan\n- Voer in PowerShell `ping google.com` uit om je verbinding te testen\n- Navigeer hier opnieuw heen zodra je weer online bent} other {Dit kun je proberen:\n- Controleer de wifi- of ethernetstatus in de netwerkinstellingen van je systeem\n- Als je wifi gebruikt, zet die dan even uit en weer aan\n- Voer in een terminal `ping google.com` uit om je verbinding te testen\n- Navigeer hier opnieuw heen zodra je weer online bent}}",
   "@errors.listing.networkDown.suggestion": {
-    "sourceHash": "bf4b517"
+    "sourceHash": "1712df1"
   },
   "errors.listing.networkConnectionDropped.title": "Netwerkverbinding verbroken",
   "@errors.listing.networkConnectionDropped.title": {
@@ -91,9 +91,9 @@
   "@errors.listing.connectionReset.explanation": {
     "sourceHash": "3ccfa1c"
   },
-  "errors.listing.connectionReset.suggestion": "Dit kun je proberen:\n- Controleer of de server draait\n- Probeer in Terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Navigeer hier opnieuw heen om het nog eens te proberen",
+  "errors.listing.connectionReset.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of de server draait\n- Probeer in Terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Navigeer hier opnieuw heen om het nog eens te proberen} windows {Dit kun je proberen:\n- Controleer of de server draait\n- Probeer in PowerShell `ping <hostname>` om te testen of de server bereikbaar is\n- Navigeer hier opnieuw heen om het nog eens te proberen} other {Dit kun je proberen:\n- Controleer of de server draait\n- Probeer in een terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Navigeer hier opnieuw heen om het nog eens te proberen}}",
   "@errors.listing.connectionReset.suggestion": {
-    "sourceHash": "d980663"
+    "sourceHash": "85ce28a"
   },
   "errors.listing.connectionTimedOutErrno.title": "Time-out op verbinding",
   "@errors.listing.connectionTimedOutErrno.title": {
@@ -103,9 +103,9 @@
   "@errors.listing.connectionTimedOutErrno.explanation": {
     "sourceHash": "c088c41"
   },
-  "errors.listing.connectionTimedOutErrno.suggestion": "Dit kun je proberen:\n- Controleer of het apparaat of de server aanstaat en bereikbaar is\n- Controleer je wifi- of ethernetverbinding\n- Probeer in Terminal `ping <hostname>` om de verbinding te testen\n- Navigeer hier opnieuw heen om het nog eens te proberen",
+  "errors.listing.connectionTimedOutErrno.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of het apparaat of de server aanstaat en bereikbaar is\n- Controleer je wifi- of ethernetverbinding\n- Probeer in Terminal `ping <hostname>` om de verbinding te testen\n- Navigeer hier opnieuw heen om het nog eens te proberen} windows {Dit kun je proberen:\n- Controleer of het apparaat of de server aanstaat en bereikbaar is\n- Controleer je wifi- of ethernetverbinding\n- Probeer in PowerShell `ping <hostname>` om de verbinding te testen\n- Navigeer hier opnieuw heen om het nog eens te proberen} other {Dit kun je proberen:\n- Controleer of het apparaat of de server aanstaat en bereikbaar is\n- Controleer je wifi- of ethernetverbinding\n- Probeer in een terminal `ping <hostname>` om de verbinding te testen\n- Navigeer hier opnieuw heen om het nog eens te proberen}}",
   "@errors.listing.connectionTimedOutErrno.suggestion": {
-    "sourceHash": "230ef64"
+    "sourceHash": "446063f"
   },
   "errors.listing.hostDown.title": "Host is uitgevallen",
   "@errors.listing.hostDown.title": {
@@ -115,9 +115,9 @@
   "@errors.listing.hostDown.explanation": {
     "sourceHash": "e175712"
   },
-  "errors.listing.hostDown.suggestion": "Dit kun je proberen:\n- Controleer of de host aanstaat en met het netwerk is verbonden\n- Probeer in Terminal `ping <hostname>` om te testen of de host bereikbaar is\n- Als het een NAS of server is, controleer dan de beheerinterface ervan\n- Navigeer hier opnieuw heen zodra de host weer terug is",
+  "errors.listing.hostDown.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of de host aanstaat en met het netwerk is verbonden\n- Probeer in Terminal `ping <hostname>` om te testen of de host bereikbaar is\n- Als het een NAS of server is, controleer dan de beheerinterface ervan\n- Navigeer hier opnieuw heen zodra de host weer terug is} windows {Dit kun je proberen:\n- Controleer of de host aanstaat en met het netwerk is verbonden\n- Probeer in PowerShell `ping <hostname>` om te testen of de host bereikbaar is\n- Als het een NAS of server is, controleer dan de beheerinterface ervan\n- Navigeer hier opnieuw heen zodra de host weer terug is} other {Dit kun je proberen:\n- Controleer of de host aanstaat en met het netwerk is verbonden\n- Probeer in een terminal `ping <hostname>` om te testen of de host bereikbaar is\n- Als het een NAS of server is, controleer dan de beheerinterface ervan\n- Navigeer hier opnieuw heen zodra de host weer terug is}}",
   "@errors.listing.hostDown.suggestion": {
-    "sourceHash": "7a8ecd8"
+    "sourceHash": "238aad1"
   },
   "errors.listing.staleConnection.title": "Verouderde verbinding",
   "@errors.listing.staleConnection.title": {
@@ -127,9 +127,9 @@
   "@errors.listing.staleConnection.explanation": {
     "sourceHash": "3712df2"
   },
-  "errors.listing.staleConnection.suggestion": "Dit kun je proberen:\n- Navigeer weg uit deze map en kom terug\n- Als dit een netwerkschijf is, probeer die dan los te koppelen en opnieuw te koppelen in Finder\n- Controleer of de server die deze map host draait\n- Voer in Terminal `mount` uit om te zien welke volumes nu gekoppeld zijn",
+  "errors.listing.staleConnection.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Navigeer weg uit deze map en kom terug\n- Als dit een netwerkschijf is, probeer die dan los te koppelen en opnieuw te koppelen in Finder\n- Controleer of de server die deze map host draait\n- Voer in Terminal `mount` uit om te zien welke volumes nu gekoppeld zijn} windows {Dit kun je proberen:\n- Navigeer weg uit deze map en kom terug\n- Als dit een netwerkschijf is, probeer dan in Verkenner de verbinding ermee te verbreken en opnieuw te maken\n- Controleer of de server die deze map host draait\n- Voer in PowerShell `net use` uit om je verbonden netwerkschijven te zien} other {Dit kun je proberen:\n- Navigeer weg uit deze map en kom terug\n- Als dit een netwerkschijf is, probeer die dan in je bestandsbeheerder af te koppelen en opnieuw aan te koppelen\n- Controleer of de server die deze map host draait\n- Voer in een terminal `mount` uit om te zien welke volumes nu gekoppeld zijn}}",
   "@errors.listing.staleConnection.suggestion": {
-    "sourceHash": "73de81d"
+    "sourceHash": "0264ba5"
   },
   "errors.listing.lockUnavailable.title": "Vergrendeling niet beschikbaar",
   "@errors.listing.lockUnavailable.title": {
@@ -139,9 +139,9 @@
   "@errors.listing.lockUnavailable.explanation": {
     "sourceHash": "154df3c"
   },
-  "errors.listing.lockUnavailable.suggestion": "Dit kun je proberen:\n- Sluit een paar apps, vooral apps die met veel bestanden werken (editors, IDE's, back-uptools)\n- Voer in Terminal `lsof | wc -l` uit om te zien hoeveel bestanden er over alle apps heen open staan\n- Als het probleem blijft, kun je de limiet verhogen met `ulimit -n 4096` in Terminal\n- Navigeer hier opnieuw heen om het nog eens te proberen",
+  "errors.listing.lockUnavailable.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Sluit een paar apps, vooral apps die met veel bestanden werken (editors, IDE's, back-uptools)\n- Voer in Terminal `lsof | wc -l` uit om te zien hoeveel bestanden er over alle apps heen open staan\n- Als het probleem blijft, kun je de limiet verhogen met `ulimit -n 4096` in Terminal\n- Navigeer hier opnieuw heen om het nog eens te proberen} windows {Dit kun je proberen:\n- Sluit een paar apps, vooral apps die met veel bestanden werken (editors, IDE's, back-uptools)\n- Als het blijft gebeuren, start je pc dan opnieuw op\n- Navigeer hier opnieuw heen om het nog eens te proberen} other {Dit kun je proberen:\n- Sluit een paar apps, vooral apps die met veel bestanden werken (editors, IDE's, back-uptools)\n- Voer in een terminal `lsof | wc -l` uit om te zien hoeveel bestanden er over alle apps heen open staan\n- Als het probleem blijft, kun je de limiet verhogen met `ulimit -n 4096` in een terminal\n- Navigeer hier opnieuw heen om het nog eens te proberen}}",
   "@errors.listing.lockUnavailable.suggestion": {
-    "sourceHash": "a9f23bd"
+    "sourceHash": "1fa1762"
   },
   "errors.listing.cancelledErrno.title": "Geannuleerd",
   "@errors.listing.cancelledErrno.title": {
@@ -159,13 +159,13 @@
   "@errors.listing.notPermitted.title": {
     "sourceHash": "8ec5f4b"
   },
-  "errors.listing.notPermitted.explanation": "macOS blokkeerde de toegang van Cmdr tot `{path}`. Dit betekent meestal dat de map is beschermd door het beveiligingsbeleid van macOS, of dat Cmdr nog niet de juiste bevoegdheden heeft gekregen.",
+  "errors.listing.notPermitted.explanation": "{platform, select, macos {macOS blokkeerde de toegang van Cmdr tot `{path}`. Dit betekent meestal dat de map is beschermd door het beveiligingsbeleid van macOS, of dat Cmdr nog niet de juiste bevoegdheden heeft gekregen.} windows {Windows blokkeerde de toegang van Cmdr tot `{path}`. Dit betekent meestal dat de map door Windows is beschermd, of dat je account geen machtiging heeft om de map te openen.} other {Cmdr kreeg geen toegang tot `{path}`. Dit betekent meestal dat de bevoegdheden van de map dat niet toestaan, of dat een beveiligingsbeleid (zoals SELinux of AppArmor) de map beschermt.}}",
   "@errors.listing.notPermitted.explanation": {
-    "sourceHash": "e28dd0e"
+    "sourceHash": "9f159af"
   },
-  "errors.listing.notPermitted.suggestion": "Dit kun je proberen:\n- Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang\n- Als dit een door het systeem beschermde map is, moet je Cmdr misschien **{full_disk_access}** geven onder {privacy_and_security}\n- Voer in Terminal `ls -la` op dit pad uit om de eigenaar en bevoegdheden te controleren",
+  "errors.listing.notPermitted.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang\n- Als dit een door het systeem beschermde map is, moet je Cmdr misschien **{full_disk_access}** geven onder {privacy_and_security}\n- Voer in Terminal `ls -la` op dit pad uit om de eigenaar en bevoegdheden te controleren} windows {Dit kun je proberen:\n- Controleer de machtigingen van de map in Verkenner: klik er met de rechtermuisknop op, selecteer **Eigenschappen** en kijk onder **Beveiliging**\n- Als het een systeemmap is, houdt Windows die misschien bewust afgeschermd\n- Voer in PowerShell `icacls \"<folder-path>\"` uit om te zien wie toegang heeft} other {Dit kun je proberen:\n- Controleer de bevoegdheden van de map in je bestandsbeheerder: open de eigenschappen ervan en kijk onder **Rechten**\n- Als dit een systeemmap is, zijn er misschien beheerdersrechten voor nodig\n- Voer in een terminal `ls -la` op dit pad uit om de eigenaar en bevoegdheden te controleren}}",
   "@errors.listing.notPermitted.suggestion": {
-    "sourceHash": "2926956"
+    "sourceHash": "367f19a"
   },
   "errors.listing.pathNotFoundErrno.title": "Pad niet gevonden",
   "@errors.listing.pathNotFoundErrno.title": {
@@ -175,21 +175,21 @@
   "@errors.listing.pathNotFoundErrno.explanation": {
     "sourceHash": "bfb9636"
   },
-  "errors.listing.pathNotFoundErrno.suggestion": "Dit kun je proberen:\n- Controleer of het pad correct gespeld is\n- Als dit op een netwerkschijf staat, zorg dan dat die verbonden is en de share toegankelijk is\n- Navigeer naar de bovenliggende map en zoek het onderdeel daar\n- Voer in Terminal `ls -la` op de bovenliggende map uit om te zien wat erin staat",
+  "errors.listing.pathNotFoundErrno.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of het pad correct gespeld is\n- Als dit op een netwerkschijf staat, zorg dan dat die verbonden is en de share toegankelijk is\n- Navigeer naar de bovenliggende map en zoek het onderdeel daar\n- Voer in Terminal `ls -la` op de bovenliggende map uit om te zien wat erin staat} windows {Dit kun je proberen:\n- Controleer of het pad correct gespeld is\n- Als dit op een netwerkschijf staat, zorg dan dat die verbonden is en de share toegankelijk is\n- Navigeer naar de bovenliggende map en zoek het onderdeel daar\n- Voer in PowerShell `dir` in de bovenliggende map uit om te zien wat erin staat} other {Dit kun je proberen:\n- Controleer of het pad correct gespeld is\n- Als dit op een netwerkschijf staat, zorg dan dat die verbonden is en de share toegankelijk is\n- Navigeer naar de bovenliggende map en zoek het onderdeel daar\n- Voer in een terminal `ls -la` op de bovenliggende map uit om te zien wat erin staat}}",
   "@errors.listing.pathNotFoundErrno.suggestion": {
-    "sourceHash": "8a51477"
+    "sourceHash": "eabe5b2"
   },
   "errors.listing.noPermissionErrno.title": "Geen bevoegdheid",
   "@errors.listing.noPermissionErrno.title": {
     "sourceHash": "201c89b"
   },
-  "errors.listing.noPermissionErrno.explanation": "Cmdr heeft geen toegang tot `{path}`. macOS bepaalt welke apps bij welke mappen mogen, en Cmdr heeft voor deze map nog geen toegang gekregen.",
+  "errors.listing.noPermissionErrno.explanation": "{platform, select, macos {Cmdr heeft geen toegang tot `{path}`. macOS bepaalt welke apps bij welke mappen mogen, en Cmdr heeft voor deze map nog geen toegang gekregen.} windows {Cmdr heeft geen toegang tot `{path}`. Windows staat je account niet toe om deze map te openen.} other {Cmdr heeft geen toegang tot `{path}`. Het systeem staat je gebruikersaccount niet toe om deze map te openen.}}",
   "@errors.listing.noPermissionErrno.explanation": {
-    "sourceHash": "3871273"
+    "sourceHash": "08a2f03"
   },
-  "errors.listing.noPermissionErrno.suggestion": "Dit kun je proberen:\n- Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang\n- Controleer de bevoegdheden van de map in Finder: klik er met de rechtermuisknop op, kies Toon info, en kijk onder Delen en bevoegdheden\n- Als dit een gedeelde map is, vraag de eigenaar dan de bevoegdheden bij te werken\n- Voer in Terminal `ls -la` op dit pad uit om de huidige bevoegdheden te zien",
+  "errors.listing.noPermissionErrno.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang\n- Controleer de bevoegdheden van de map in Finder: klik er met de rechtermuisknop op, kies Toon info, en kijk onder Delen en bevoegdheden\n- Als dit een gedeelde map is, vraag de eigenaar dan de bevoegdheden bij te werken\n- Voer in Terminal `ls -la` op dit pad uit om de huidige bevoegdheden te zien} windows {Dit kun je proberen:\n- Controleer de machtigingen van de map in Verkenner: klik er met de rechtermuisknop op, selecteer **Eigenschappen** en kijk onder **Beveiliging**\n- Als dit een gedeelde map is, vraag de eigenaar dan de machtigingen bij te werken\n- Voer in PowerShell `icacls \"<folder-path>\"` uit om de huidige machtigingen te zien} other {Dit kun je proberen:\n- Controleer de bevoegdheden van de map in je bestandsbeheerder: open de eigenschappen ervan en kijk onder **Rechten**\n- Als dit een gedeelde map is, vraag de eigenaar dan de bevoegdheden bij te werken\n- Voer in een terminal `ls -la` op dit pad uit om de huidige bevoegdheden te zien}}",
   "@errors.listing.noPermissionErrno.suggestion": {
-    "sourceHash": "4b513ef"
+    "sourceHash": "d1ce430"
   },
   "errors.listing.alreadyExistsErrno.title": "Bestaat al",
   "@errors.listing.alreadyExistsErrno.title": {
@@ -247,9 +247,9 @@
   "@errors.listing.diskFullErrno.explanation": {
     "sourceHash": "3915993"
   },
-  "errors.listing.diskFullErrno.suggestion": "Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt te verplaatsen of te verwijderen\n- Leeg de Prullenmand (klik met de rechtermuisknop op het Prullenmand-symbool in het Dock)\n- Voer in Terminal `df -h` uit om te zien hoeveel ruimte er nog over is op elk volume\n- Kijk in **{system_settings} > Algemeen > Opslag** voor een overzicht van wat ruimte gebruikt",
+  "errors.listing.diskFullErrno.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt te verplaatsen of te verwijderen\n- Leeg de Prullenmand (klik met de rechtermuisknop op het Prullenmand-symbool in het Dock)\n- Voer in Terminal `df -h` uit om te zien hoeveel ruimte er nog over is op elk volume\n- Kijk in **{system_settings} > Algemeen > Opslag** voor een overzicht van wat ruimte gebruikt} windows {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt te verplaatsen of te verwijderen\n- Leeg de prullenbak (klik er op het bureaublad met de rechtermuisknop op en selecteer **Prullenbak leegmaken**)\n- Kijk in **Instellingen > Systeem > Opslag** voor een overzicht van wat ruimte gebruikt} other {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt te verplaatsen of te verwijderen\n- Leeg de prullenbak in je bestandsbeheerder\n- Voer in een terminal `df -h` uit om te zien hoeveel ruimte er nog over is op elk volume}}",
   "@errors.listing.diskFullErrno.suggestion": {
-    "sourceHash": "f2eb27b"
+    "sourceHash": "bba2927"
   },
   "errors.listing.readOnlyVolumeErrno.title": "Alleen-lezenvolume",
   "@errors.listing.readOnlyVolumeErrno.title": {
@@ -271,9 +271,9 @@
   "@errors.listing.notSupportedErrno.explanation": {
     "sourceHash": "a0ca28f"
   },
-  "errors.listing.notSupportedErrno.suggestion": "Probeer een andere aanpak, of gebruik Finder voor deze bewerking. Als je met een externe schijf werkt, is die misschien geformatteerd met een bestandssysteem met beperkingen (FAT32 kan bijvoorbeeld geen bestanden van 4 GiB of groter opslaan).",
+  "errors.listing.notSupportedErrno.suggestion": "{platform, select, macos {Probeer een andere aanpak, of gebruik Finder voor deze bewerking. Als je met een externe schijf werkt, is die misschien geformatteerd met een bestandssysteem met beperkingen (FAT32 kan bijvoorbeeld geen bestanden van 4 GiB of groter opslaan).} windows {Probeer een andere aanpak, of gebruik Verkenner voor deze bewerking. Als je met een externe schijf werkt, is die misschien geformatteerd met een bestandssysteem met beperkingen (FAT32 kan bijvoorbeeld geen bestanden van 4 GiB of groter opslaan).} other {Probeer een andere aanpak, of gebruik je bestandsbeheerder voor deze bewerking. Als je met een externe schijf werkt, is die misschien geformatteerd met een bestandssysteem met beperkingen (FAT32 kan bijvoorbeeld geen bestanden van 4 GiB of groter opslaan).}}",
   "@errors.listing.notSupportedErrno.suggestion": {
-    "sourceHash": "8fea918"
+    "sourceHash": "c5735be"
   },
   "errors.listing.networkUnreachable.title": "Netwerk onbereikbaar",
   "@errors.listing.networkUnreachable.title": {
@@ -283,21 +283,21 @@
   "@errors.listing.networkUnreachable.explanation": {
     "sourceHash": "d3c1975"
   },
-  "errors.listing.networkUnreachable.suggestion": "Dit kun je proberen:\n- Controleer je wifi- of ethernetverbinding\n- Zorg dat je op het juiste netwerk zit (bijvoorbeeld je kantoorwifi of VPN)\n- Probeer in Terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Navigeer hier opnieuw heen zodra je verbonden bent",
+  "errors.listing.networkUnreachable.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer je wifi- of ethernetverbinding\n- Zorg dat je op het juiste netwerk zit (bijvoorbeeld je kantoorwifi of VPN)\n- Probeer in Terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Navigeer hier opnieuw heen zodra je verbonden bent} windows {Dit kun je proberen:\n- Controleer je wifi- of ethernetverbinding\n- Zorg dat je op het juiste netwerk zit (bijvoorbeeld je kantoorwifi of VPN)\n- Probeer in PowerShell `ping <hostname>` om te testen of de server bereikbaar is\n- Navigeer hier opnieuw heen zodra je verbonden bent} other {Dit kun je proberen:\n- Controleer je wifi- of ethernetverbinding\n- Zorg dat je op het juiste netwerk zit (bijvoorbeeld je kantoorwifi of VPN)\n- Probeer in een terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Navigeer hier opnieuw heen zodra je verbonden bent}}",
   "@errors.listing.networkUnreachable.suggestion": {
-    "sourceHash": "7feb3cb"
+    "sourceHash": "75cc2f7"
   },
   "errors.listing.connectionRefused.title": "Verbinding geweigerd",
   "@errors.listing.connectionRefused.title": {
     "sourceHash": "1a28032"
   },
-  "errors.listing.connectionRefused.explanation": "De server weigerde de verbinding actief. Dit betekent meestal dat de serversoftware (bijvoorbeeld een SMB- of NFS-service) niet draait, of is ingesteld om verbindingen van deze Mac te weigeren.",
+  "errors.listing.connectionRefused.explanation": "{platform, select, macos {De server weigerde de verbinding actief. Dit betekent meestal dat de serversoftware (bijvoorbeeld een SMB- of NFS-service) niet draait, of is ingesteld om verbindingen van deze Mac te weigeren.} windows {De server weigerde de verbinding actief. Dit betekent meestal dat de serversoftware (bijvoorbeeld een SMB- of NFS-service) niet draait, of is ingesteld om verbindingen van deze pc te weigeren.} other {De server weigerde de verbinding actief. Dit betekent meestal dat de serversoftware (bijvoorbeeld een SMB- of NFS-service) niet draait, of is ingesteld om verbindingen van deze computer te weigeren.}}",
   "@errors.listing.connectionRefused.explanation": {
-    "sourceHash": "88e1ac7"
+    "sourceHash": "75e0ad7"
   },
-  "errors.listing.connectionRefused.suggestion": "Dit kun je proberen:\n- Controleer of de server draait en de service voor bestandsdeling actief is\n- Controleer of het serveradres en de poort kloppen\n- Probeer in Terminal `ping <hostname>` om te kijken of de server überhaupt bereikbaar is\n- Navigeer hier opnieuw heen om het nog eens te proberen",
+  "errors.listing.connectionRefused.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of de server draait en de service voor bestandsdeling actief is\n- Controleer of het serveradres en de poort kloppen\n- Probeer in Terminal `ping <hostname>` om te kijken of de server überhaupt bereikbaar is\n- Navigeer hier opnieuw heen om het nog eens te proberen} windows {Dit kun je proberen:\n- Controleer of de server draait en de service voor bestandsdeling actief is\n- Controleer of het serveradres en de poort kloppen\n- Probeer in PowerShell `ping <hostname>` om te kijken of de server überhaupt bereikbaar is\n- Navigeer hier opnieuw heen om het nog eens te proberen} other {Dit kun je proberen:\n- Controleer of de server draait en de service voor bestandsdeling actief is\n- Controleer of het serveradres en de poort kloppen\n- Probeer in een terminal `ping <hostname>` om te kijken of de server überhaupt bereikbaar is\n- Navigeer hier opnieuw heen om het nog eens te proberen}}",
   "@errors.listing.connectionRefused.suggestion": {
-    "sourceHash": "17decc3"
+    "sourceHash": "aebd280"
   },
   "errors.listing.symlinkLoopErrno.title": "Lus van symbolische koppelingen",
   "@errors.listing.symlinkLoopErrno.title": {
@@ -307,17 +307,17 @@
   "@errors.listing.symlinkLoopErrno.explanation": {
     "sourceHash": "4157be6"
   },
-  "errors.listing.symlinkLoopErrno.suggestion": "Dit kun je proberen:\n- Voer in Terminal `ls -la` op dit pad uit om te zien waar de symbolische koppelingen naar wijzen\n- Vind en herstel de koppeling die de lus veroorzaakt\n- Als je niet zeker weet welke koppeling het probleem is, volg ze dan één voor één met `readlink <path>`",
+  "errors.listing.symlinkLoopErrno.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Voer in Terminal `ls -la` op dit pad uit om te zien waar de symbolische koppelingen naar wijzen\n- Vind en herstel de koppeling die de lus veroorzaakt\n- Als je niet zeker weet welke koppeling het probleem is, volg ze dan één voor één met `readlink <path>`} windows {Dit kun je proberen:\n- Voer in PowerShell `Get-ChildItem -Force | Select-Object Name, LinkType, Target` in deze map uit om te zien waar de koppelingen naar wijzen\n- Vind en herstel de koppeling die de lus veroorzaakt\n- Als je niet zeker weet welke koppeling het probleem is, volg ze dan één voor één} other {Dit kun je proberen:\n- Voer in een terminal `ls -la` op dit pad uit om te zien waar de symbolische koppelingen naar wijzen\n- Vind en herstel de koppeling die de lus veroorzaakt\n- Als je niet zeker weet welke koppeling het probleem is, volg ze dan één voor één met `readlink <path>`}}",
   "@errors.listing.symlinkLoopErrno.suggestion": {
-    "sourceHash": "eed9a5a"
+    "sourceHash": "9b5c2d2"
   },
   "errors.listing.nameTooLongErrno.title": "Naam te lang",
   "@errors.listing.nameTooLongErrno.title": {
     "sourceHash": "de4bc1d"
   },
-  "errors.listing.nameTooLongErrno.explanation": "De bestands- of mapnaam overschrijdt de systeemlimiet (255 tekens op de meeste Mac-volumes). Dit kan ook gebeuren wanneer het volledige pad (alle mappen samen) de maximale padlengte van het systeem overschrijdt.",
+  "errors.listing.nameTooLongErrno.explanation": "{platform, select, macos {De bestands- of mapnaam overschrijdt de systeemlimiet (255 tekens op de meeste Mac-volumes). Dit kan ook gebeuren wanneer het volledige pad (alle mappen samen) de maximale padlengte van het systeem overschrijdt.} windows {De bestands- of mapnaam overschrijdt de systeemlimiet (255 tekens voor één naam op NTFS). Dit kan ook gebeuren wanneer het volledige pad (alle mappen samen) de maximale padlengte van het systeem overschrijdt.} other {De bestands- of mapnaam overschrijdt de systeemlimiet (255 bytes op de meeste Linux-bestandssystemen). Dit kan ook gebeuren wanneer het volledige pad (alle mappen samen) de maximale padlengte van het systeem overschrijdt.}}",
   "@errors.listing.nameTooLongErrno.explanation": {
-    "sourceHash": "8b9a6ff"
+    "sourceHash": "c0846c4"
   },
   "errors.listing.nameTooLongErrno.suggestion": "Geef het onderdeel een kortere naam. Als de naam redelijk lijkt, is het volledige pad (inclusief alle bovenliggende mappen) misschien te lang. Probeer het naar een korter pad te verplaatsen.",
   "@errors.listing.nameTooLongErrno.suggestion": {
@@ -331,9 +331,9 @@
   "@errors.listing.hostUnreachable.explanation": {
     "sourceHash": "184b0fc"
   },
-  "errors.listing.hostUnreachable.suggestion": "Dit kun je proberen:\n- Controleer of de host aanstaat en op hetzelfde netwerk zit\n- Als je een VPN nodig hebt om de host te bereiken, zorg dan dat de VPN verbonden is\n- Probeer in Terminal `ping <hostname>` om de verbinding te testen\n- Navigeer hier opnieuw heen zodra de host bereikbaar is",
+  "errors.listing.hostUnreachable.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of de host aanstaat en op hetzelfde netwerk zit\n- Als je een VPN nodig hebt om de host te bereiken, zorg dan dat de VPN verbonden is\n- Probeer in Terminal `ping <hostname>` om de verbinding te testen\n- Navigeer hier opnieuw heen zodra de host bereikbaar is} windows {Dit kun je proberen:\n- Controleer of de host aanstaat en op hetzelfde netwerk zit\n- Als je een VPN nodig hebt om de host te bereiken, zorg dan dat de VPN verbonden is\n- Probeer in PowerShell `ping <hostname>` om de verbinding te testen\n- Navigeer hier opnieuw heen zodra de host bereikbaar is} other {Dit kun je proberen:\n- Controleer of de host aanstaat en op hetzelfde netwerk zit\n- Als je een VPN nodig hebt om de host te bereiken, zorg dan dat de VPN verbonden is\n- Probeer in een terminal `ping <hostname>` om de verbinding te testen\n- Navigeer hier opnieuw heen zodra de host bereikbaar is}}",
   "@errors.listing.hostUnreachable.suggestion": {
-    "sourceHash": "c222f76"
+    "sourceHash": "d595833"
   },
   "errors.listing.folderNotEmpty.title": "Map niet leeg",
   "@errors.listing.folderNotEmpty.title": {
@@ -355,9 +355,9 @@
   "@errors.listing.quotaExceeded.explanation": {
     "sourceHash": "b9b0b0e"
   },
-  "errors.listing.quotaExceeded.suggestion": "Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt op dit volume te verwijderen\n- Vraag je systeembeheerder om je quotum te verhogen\n- Voer in Terminal `quota` uit om je huidige gebruik en limiet te zien",
+  "errors.listing.quotaExceeded.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt op dit volume te verwijderen\n- Vraag je systeembeheerder om je quotum te verhogen\n- Voer in Terminal `quota` uit om je huidige gebruik en limiet te zien} windows {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt op dit volume te verwijderen\n- Vraag je systeembeheerder om je quotum te verhogen} other {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt op dit volume te verwijderen\n- Vraag je systeembeheerder om je quotum te verhogen\n- Voer in een terminal `quota` uit om je huidige gebruik en limiet te zien}}",
   "@errors.listing.quotaExceeded.suggestion": {
-    "sourceHash": "1b5f0df"
+    "sourceHash": "9ad0632"
   },
   "errors.listing.authRequiredEauth.title": "Verificatie vereist",
   "@errors.listing.authRequiredEauth.title": {
@@ -379,9 +379,9 @@
   "@errors.listing.authRequiredEneedauth.explanation": {
     "sourceHash": "b4e86e5"
   },
-  "errors.listing.authRequiredEneedauth.suggestion": "Dit kun je proberen:\n- Verbreek de verbinding met het volume en maak die opnieuw in Finder\n- Voer je gebruikersnaam en wachtwoord in wanneer daarom wordt gevraagd\n- Als je niet zeker bent van de inloggegevens, neem dan contact op met de beheerder van de server",
+  "errors.listing.authRequiredEneedauth.suggestion": "{platform, select, windows {Dit kun je proberen:\n- Verbreek in Verkenner de verbinding met de netwerkschijf en maak die opnieuw\n- Voer je gebruikersnaam en wachtwoord in wanneer daarom wordt gevraagd\n- Als je niet zeker bent van de inloggegevens, neem dan contact op met de beheerder van de server} other {Dit kun je proberen:\n- Verbreek de verbinding met het volume en maak die opnieuw in Finder\n- Voer je gebruikersnaam en wachtwoord in wanneer daarom wordt gevraagd\n- Als je niet zeker bent van de inloggegevens, neem dan contact op met de beheerder van de server}}",
   "@errors.listing.authRequiredEneedauth.suggestion": {
-    "sourceHash": "a90b520"
+    "sourceHash": "64621a8"
   },
   "errors.listing.devicePoweredOff.title": "Apparaat uitgeschakeld",
   "@errors.listing.devicePoweredOff.title": {
@@ -403,9 +403,9 @@
   "@errors.listing.attributeNotFound.explanation": {
     "sourceHash": "ee39dd8"
   },
-  "errors.listing.attributeNotFound.suggestion": "Dit bestandssysteem ondersteunt mogelijk niet de metadata die Cmdr nodig heeft. Probeer de bewerking op een ander volume, of kopieer het bestand eerst naar de interne schijf van je Mac.",
+  "errors.listing.attributeNotFound.suggestion": "{platform, select, macos {Dit bestandssysteem ondersteunt mogelijk niet de metadata die Cmdr nodig heeft. Probeer de bewerking op een ander volume, of kopieer het bestand eerst naar de interne schijf van je Mac.} windows {Dit bestandssysteem ondersteunt mogelijk niet de metadata die Cmdr nodig heeft. Probeer de bewerking op een ander volume, of kopieer het bestand eerst naar de interne schijf van je pc.} other {Dit bestandssysteem ondersteunt mogelijk niet de metadata die Cmdr nodig heeft. Probeer de bewerking op een ander volume, of kopieer het bestand eerst naar de interne schijf van je computer.}}",
   "@errors.listing.attributeNotFound.suggestion": {
-    "sourceHash": "463ee44"
+    "sourceHash": "e8c2492"
   },
   "errors.listing.diskReadProblem.title": "Probleem bij lezen van schijf",
   "@errors.listing.diskReadProblem.title": {
@@ -415,9 +415,9 @@
   "@errors.listing.diskReadProblem.explanation": {
     "sourceHash": "9e9cd43"
   },
-  "errors.listing.diskReadProblem.suggestion": "Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog goed is aangesloten\n- Open **Disk Utility** (zoek ernaar in Spotlight) en voer **First Aid** uit op dit volume\n- Als dit blijft gebeuren, maak dan zo snel mogelijk een back-up van je gegevens. De schijf ontwikkelt misschien slechte sectoren of begint te slijten.",
+  "errors.listing.diskReadProblem.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog goed is aangesloten\n- Open **Disk Utility** (zoek ernaar in Spotlight) en voer **First Aid** uit op dit volume\n- Als dit blijft gebeuren, maak dan zo snel mogelijk een back-up van je gegevens. De schijf ontwikkelt misschien slechte sectoren of begint te slijten.} windows {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog goed is aangesloten\n- Klik in Verkenner met de rechtermuisknop op de schijf, selecteer **Eigenschappen** en daarna **Extra > Controleren** om de schijf op problemen te scannen\n- Als dit blijft gebeuren, maak dan zo snel mogelijk een back-up van je gegevens. De schijf ontwikkelt misschien slechte sectoren of begint te slijten.} other {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog goed is aangesloten\n- Controleer het bestandssysteem met het schijfprogramma van je bureaubladomgeving (bijvoorbeeld GNOME Disks)\n- Als dit blijft gebeuren, maak dan zo snel mogelijk een back-up van je gegevens. De schijf ontwikkelt misschien slechte sectoren of begint te slijten.}}",
   "@errors.listing.diskReadProblem.suggestion": {
-    "sourceHash": "614a5fe"
+    "sourceHash": "11fa23f"
   },
   "errors.listing.unexpectedSystemResponse.title": "Onverwachte systeemreactie",
   "@errors.listing.unexpectedSystemResponse.title": {
@@ -427,9 +427,9 @@
   "@errors.listing.unexpectedSystemResponse.explanation": {
     "sourceHash": "a834896"
   },
-  "errors.listing.unexpectedSystemResponse.suggestion": "Dit kun je proberen:\n- Navigeer hier opnieuw heen om het nog eens te proberen\n- Als dit blijft gebeuren, open dan **Disk Utility** (zoek ernaar in Spotlight) en voer **First Aid** uit op dit volume om te controleren op problemen met het bestandssysteem",
+  "errors.listing.unexpectedSystemResponse.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Navigeer hier opnieuw heen om het nog eens te proberen\n- Als dit blijft gebeuren, open dan **Disk Utility** (zoek ernaar in Spotlight) en voer **First Aid** uit op dit volume om te controleren op problemen met het bestandssysteem} windows {Dit kun je proberen:\n- Navigeer hier opnieuw heen om het nog eens te proberen\n- Als dit blijft gebeuren, klik dan in Verkenner met de rechtermuisknop op de schijf, selecteer **Eigenschappen** en daarna **Extra > Controleren** om te controleren op problemen met het bestandssysteem} other {Dit kun je proberen:\n- Navigeer hier opnieuw heen om het nog eens te proberen\n- Als dit blijft gebeuren, controleer dan het bestandssysteem met het schijfprogramma van je bureaubladomgeving (bijvoorbeeld GNOME Disks)}}",
   "@errors.listing.unexpectedSystemResponse.suggestion": {
-    "sourceHash": "f63d225"
+    "sourceHash": "5a0ffb5"
   },
   "errors.listing.deviceProblem.title": "Apparaatprobleem",
   "@errors.listing.deviceProblem.title": {
@@ -447,13 +447,13 @@
   "@errors.listing.couldntReadUnknown.title": {
     "sourceHash": "af30f30"
   },
-  "errors.listing.couldntReadUnknown.explanation": "Cmdr liep tegen een onverwacht probleem aan bij het lezen van `{path}`. Bekijk de technische details hieronder voor de specifieke systeemcode, die kan helpen bij het oplossen.",
+  "errors.listing.couldntReadUnknown.explanation": "Cmdr liep tegen een onverwacht probleem aan bij het lezen van `{path}`. Bekijk ‘Technische details’ hieronder voor de specifieke systeemcode, die kan helpen bij het oplossen.",
   "@errors.listing.couldntReadUnknown.explanation": {
-    "sourceHash": "80b9ff5"
+    "sourceHash": "bade4a7"
   },
-  "errors.listing.couldntReadUnknown.suggestion": "Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog is aangesloten\n- Navigeer hier opnieuw heen om het nog eens te proberen\n- Als dit blijft gebeuren, open dan **Disk Utility** en voer **First Aid** uit op dit volume",
+  "errors.listing.couldntReadUnknown.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog is aangesloten\n- Navigeer hier opnieuw heen om het nog eens te proberen\n- Als dit blijft gebeuren, open dan **Disk Utility** en voer **First Aid** uit op dit volume} windows {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog is aangesloten\n- Navigeer hier opnieuw heen om het nog eens te proberen\n- Als dit blijft gebeuren, klik dan in Verkenner met de rechtermuisknop op de schijf, selecteer **Eigenschappen** en daarna **Extra > Controleren**} other {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog is aangesloten\n- Navigeer hier opnieuw heen om het nog eens te proberen\n- Als dit blijft gebeuren, controleer dan het bestandssysteem met het schijfprogramma van je bureaubladomgeving}}",
   "@errors.listing.couldntReadUnknown.suggestion": {
-    "sourceHash": "5155626"
+    "sourceHash": "625375f"
   },
   "errors.listing.notFound.title": "Pad niet gevonden",
   "@errors.listing.notFound.title": {
@@ -463,9 +463,9 @@
   "@errors.listing.notFound.explanation": {
     "sourceHash": "bfb9636"
   },
-  "errors.listing.notFound.suggestion": "Dit kun je proberen:\n- Controleer of het pad correct gespeld is\n- Als dit op een netwerkschijf staat, zorg dan dat die verbonden is en de share toegankelijk is\n- Navigeer naar de bovenliggende map en zoek het onderdeel daar\n- Voer in Terminal `ls -la` op de bovenliggende map uit om te zien wat erin staat",
+  "errors.listing.notFound.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of het pad correct gespeld is\n- Als dit op een netwerkschijf staat, zorg dan dat die verbonden is en de share toegankelijk is\n- Navigeer naar de bovenliggende map en zoek het onderdeel daar\n- Voer in Terminal `ls -la` op de bovenliggende map uit om te zien wat erin staat} windows {Dit kun je proberen:\n- Controleer of het pad correct gespeld is\n- Als dit op een netwerkschijf staat, zorg dan dat die verbonden is en de share toegankelijk is\n- Navigeer naar de bovenliggende map en zoek het onderdeel daar\n- Voer in PowerShell `dir` in de bovenliggende map uit om te zien wat erin staat} other {Dit kun je proberen:\n- Controleer of het pad correct gespeld is\n- Als dit op een netwerkschijf staat, zorg dan dat die verbonden is en de share toegankelijk is\n- Navigeer naar de bovenliggende map en zoek het onderdeel daar\n- Voer in een terminal `ls -la` op de bovenliggende map uit om te zien wat erin staat}}",
   "@errors.listing.notFound.suggestion": {
-    "sourceHash": "8a51477"
+    "sourceHash": "eabe5b2"
   },
   "errors.listing.tccRestricted.title": "Deze map is beperkt door macOS",
   "@errors.listing.tccRestricted.title": {
@@ -483,13 +483,13 @@
   "@errors.listing.permissionDenied.title": {
     "sourceHash": "201c89b"
   },
-  "errors.listing.permissionDenied.explanation": "Cmdr heeft geen toegang tot `{path}`. macOS bepaalt welke apps bij welke mappen mogen, en Cmdr heeft voor deze map nog geen toegang gekregen.",
+  "errors.listing.permissionDenied.explanation": "{platform, select, macos {Cmdr heeft geen toegang tot `{path}`. macOS bepaalt welke apps bij welke mappen mogen, en Cmdr heeft voor deze map nog geen toegang gekregen.} windows {Cmdr heeft geen toegang tot `{path}`. Windows staat je account niet toe om deze map te openen.} other {Cmdr heeft geen toegang tot `{path}`. Het systeem staat je gebruikersaccount niet toe om deze map te openen.}}",
   "@errors.listing.permissionDenied.explanation": {
-    "sourceHash": "3871273"
+    "sourceHash": "08a2f03"
   },
-  "errors.listing.permissionDenied.suggestion": "Dit kun je proberen:\n- Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang\n- Controleer de bevoegdheden van de map in Finder: klik er met de rechtermuisknop op, kies Toon info, en kijk onder Delen en bevoegdheden\n- Als dit een gedeelde map is, vraag de eigenaar dan de bevoegdheden bij te werken\n- Voer in Terminal `ls -la` op het pad uit om de huidige bevoegdheden te zien",
+  "errors.listing.permissionDenied.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang\n- Controleer de bevoegdheden van de map in Finder: klik er met de rechtermuisknop op, kies Toon info, en kijk onder Delen en bevoegdheden\n- Als dit een gedeelde map is, vraag de eigenaar dan de bevoegdheden bij te werken\n- Voer in Terminal `ls -la` op het pad uit om de huidige bevoegdheden te zien} windows {Dit kun je proberen:\n- Controleer de machtigingen van de map in Verkenner: klik met de rechtermuisknop op de map, selecteer **Eigenschappen** en kijk onder **Beveiliging**\n- Als dit een gedeelde map is, vraag de eigenaar dan de machtigingen bij te werken\n- Voer in PowerShell `icacls \"<folder-path>\"` uit om de huidige machtigingen te zien} other {Dit kun je proberen:\n- Controleer de bevoegdheden van de map in je bestandsbeheerder: open de eigenschappen ervan en kijk onder **Rechten**\n- Als dit een gedeelde map is, vraag de eigenaar dan de bevoegdheden bij te werken\n- Voer in een terminal `ls -la` op het pad uit om de huidige bevoegdheden te zien}}",
   "@errors.listing.permissionDenied.suggestion": {
-    "sourceHash": "3450aff"
+    "sourceHash": "7015505"
   },
   "errors.listing.objectStoreRefused.title": "Je opslagaanbieder heeft de toegang geweigerd",
   "@errors.listing.objectStoreRefused.title": {
@@ -507,13 +507,13 @@
   "@errors.listing.remotePermissionDenied.title": {
     "sourceHash": "f9cb7bd"
   },
-  "errors.listing.remotePermissionDenied.explanation": "`{path}` staat op een netwerkshare, en het account waarmee je verbinding hebt gemaakt heeft geen bevoegdheid om de map te openen. De server wijst het verzoek af nog voordat macOS eraan te pas komt, dus dit is geen privacyinstelling op je Mac.",
+  "errors.listing.remotePermissionDenied.explanation": "{platform, select, macos {`{path}` staat op een netwerkshare, en het account waarmee je verbinding hebt gemaakt heeft geen bevoegdheid om de map te openen. De server wijst het verzoek af nog voordat macOS eraan te pas komt, dus dit is geen privacyinstelling op je Mac.} windows {`{path}` staat op een netwerkshare, en het account waarmee je verbinding hebt gemaakt heeft geen bevoegdheid om de map te openen. De server wijst het verzoek af, dus niets op je pc kan daar iets aan veranderen.} other {`{path}` staat op een netwerkshare, en het account waarmee je verbinding hebt gemaakt heeft geen bevoegdheid om de map te openen. De server wijst het verzoek af, dus niets op je computer kan daar iets aan veranderen.}}",
   "@errors.listing.remotePermissionDenied.explanation": {
-    "sourceHash": "d8463b0"
+    "sourceHash": "dec659d"
   },
-  "errors.listing.remotePermissionDenied.suggestion": "Dit kun je proberen:\n- Controleer de bevoegdheden van de map op de server, en met welk account je de share hebt aangekoppeld\n- Sommige mappen horen bij het systeemaccount van de server zelf (`lost+found` op een Linux-share bijvoorbeeld) en blijven voor iedereen anders gesloten\n- Wil je als iemand anders verbinden, werp de share dan uit en koppel hem opnieuw aan met die inloggegevens",
+  "errors.listing.remotePermissionDenied.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer de bevoegdheden van de map op de server, en met welk account je de share hebt aangekoppeld\n- Sommige mappen horen bij het systeemaccount van de server zelf (`lost+found` op een Linux-share bijvoorbeeld) en blijven voor iedereen anders gesloten\n- Wil je als iemand anders verbinden, werp de share dan uit en koppel hem opnieuw aan met die inloggegevens} windows {Dit kun je proberen:\n- Controleer de bevoegdheden van de map op de server, en met welk account je verbinding met de share hebt gemaakt\n- Sommige mappen horen bij het systeemaccount van de server zelf (`lost+found` op een Linux-share bijvoorbeeld) en blijven voor iedereen anders gesloten\n- Wil je als iemand anders verbinden, verbreek dan de verbinding met de share en maak die opnieuw met die inloggegevens} other {Dit kun je proberen:\n- Controleer de bevoegdheden van de map op de server, en met welk account je de share hebt aangekoppeld\n- Sommige mappen horen bij het systeemaccount van de server zelf (`lost+found` op een Linux-share bijvoorbeeld) en blijven voor iedereen anders gesloten\n- Wil je als iemand anders verbinden, koppel de share dan af en koppel hem opnieuw aan met die inloggegevens}}",
   "@errors.listing.remotePermissionDenied.suggestion": {
-    "sourceHash": "3e6497d"
+    "sourceHash": "8481dce"
   },
   "errors.listing.phoneRefused.title": "Deze telefoon houdt deze map privé",
   "@errors.listing.phoneRefused.title": {
@@ -531,9 +531,9 @@
   "@errors.listing.serverRefused.title": {
     "sourceHash": "f9cb7bd"
   },
-  "errors.listing.serverRefused.explanation": "Deze map staat op een server, en het account waarmee je verbinding hebt gemaakt heeft geen bevoegdheid om de map te openen. De server beslist daarover, dus geen enkele instelling op deze computer verandert dat.",
+  "errors.listing.serverRefused.explanation": "{platform, select, windows {Deze map staat op een server, en het account waarmee je verbinding hebt gemaakt heeft geen bevoegdheid om de map te openen. De server beslist daarover, dus geen enkele instelling op deze pc verandert dat.} other {Deze map staat op een server, en het account waarmee je verbinding hebt gemaakt heeft geen bevoegdheid om de map te openen. De server beslist daarover, dus geen enkele instelling op deze computer verandert dat.}}",
   "@errors.listing.serverRefused.explanation": {
-    "sourceHash": "bba853c"
+    "sourceHash": "c21c3d5"
   },
   "errors.listing.serverRefused.suggestion": "Dit kun je proberen:\n- Controleer de bevoegdheden van de map op de server\n- Sommige mappen horen bij het systeemaccount van de server zelf en blijven voor iedereen anders gesloten\n- Maak verbinding met een account dat toegang heeft",
   "@errors.listing.serverRefused.suggestion": {
@@ -591,9 +591,9 @@
   "@errors.listing.linkTargetUnreachable.title": {
     "sourceHash": "8aee94c"
   },
-  "errors.listing.linkTargetUnreachable.explanation": "`{path}` ligt achter een link naar een andere server, en Cmdr kan die server nu niet bereiken. De rest van deze netwerkshare is in orde, en er is niets verwijderd.",
+  "errors.listing.linkTargetUnreachable.explanation": "`{path}` leidt via een link naar een andere server, en Cmdr kan die server nu niet bereiken. De rest van deze netwerkshare is in orde, en er is niets verwijderd.",
   "@errors.listing.linkTargetUnreachable.explanation": {
-    "sourceHash": "394e1e8"
+    "sourceHash": "21089df"
   },
   "errors.listing.linkTargetUnreachable.suggestion": "Dit kun je proberen:\n- Controleer of de andere server draait en of je netwerk die kan bereiken\n- Navigeer hier opnieuw heen om het nog eens te proberen",
   "@errors.listing.linkTargetUnreachable.suggestion": {
@@ -631,9 +631,9 @@
   "@errors.listing.storageFull.explanation": {
     "sourceHash": "3915993"
   },
-  "errors.listing.storageFull.suggestion": "Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt te verplaatsen of te verwijderen\n- Leeg de Prullenmand (klik met de rechtermuisknop op het Prullenmand-symbool in het Dock)\n- Voer in Terminal `df -h` uit om te zien hoeveel ruimte er nog over is op elk volume",
+  "errors.listing.storageFull.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt te verplaatsen of te verwijderen\n- Leeg de Prullenmand (klik met de rechtermuisknop op het Prullenmand-symbool in het Dock)\n- Voer in Terminal `df -h` uit om te zien hoeveel ruimte er nog over is op elk volume} windows {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt te verplaatsen of te verwijderen\n- Leeg de prullenbak (klik er op het bureaublad met de rechtermuisknop op en selecteer **Prullenbak leegmaken**)\n- Kijk in **Instellingen > Systeem > Opslag** hoeveel ruimte er nog over is} other {Dit kun je proberen:\n- Maak ruimte vrij door bestanden die je niet meer nodig hebt te verplaatsen of te verwijderen\n- Leeg de prullenbak in je bestandsbeheerder\n- Voer in een terminal `df -h` uit om te zien hoeveel ruimte er nog over is op elk volume}}",
   "@errors.listing.storageFull.suggestion": {
-    "sourceHash": "101099b"
+    "sourceHash": "c04afed"
   },
   "errors.listing.connectionTimedOut.title": "Time-out op verbinding",
   "@errors.listing.connectionTimedOut.title": {
@@ -643,9 +643,9 @@
   "@errors.listing.connectionTimedOut.explanation": {
     "sourceHash": "15d3054"
   },
-  "errors.listing.connectionTimedOut.suggestion": "Dit kun je proberen:\n- Controleer of het apparaat of de server aanstaat en bereikbaar is\n- Controleer je wifi- of ethernetverbinding\n- Probeer in Terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Probeer het opnieuw",
+  "errors.listing.connectionTimedOut.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of het apparaat of de server aanstaat en bereikbaar is\n- Controleer je wifi- of ethernetverbinding\n- Probeer in Terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Probeer het opnieuw} windows {Dit kun je proberen:\n- Controleer of het apparaat of de server aanstaat en bereikbaar is\n- Controleer je wifi- of ethernetverbinding\n- Probeer in PowerShell `ping <hostname>` om te testen of de server bereikbaar is\n- Probeer het opnieuw} other {Dit kun je proberen:\n- Controleer of het apparaat of de server aanstaat en bereikbaar is\n- Controleer je wifi- of ethernetverbinding\n- Probeer in een terminal `ping <hostname>` om te testen of de server bereikbaar is\n- Probeer het opnieuw}}",
   "@errors.listing.connectionTimedOut.suggestion": {
-    "sourceHash": "f474938"
+    "sourceHash": "4e58263"
   },
   "errors.listing.notSupported.title": "Niet ondersteund",
   "@errors.listing.notSupported.title": {
@@ -655,9 +655,9 @@
   "@errors.listing.notSupported.explanation": {
     "sourceHash": "d074574"
   },
-  "errors.listing.notSupported.suggestion": "Probeer een andere aanpak, of gebruik Finder voor deze bewerking.",
+  "errors.listing.notSupported.suggestion": "{platform, select, macos {Probeer een andere aanpak, of gebruik Finder voor deze bewerking.} windows {Probeer een andere aanpak, of gebruik Verkenner voor deze bewerking.} other {Probeer een andere aanpak, of gebruik je bestandsbeheerder voor deze bewerking.}}",
   "@errors.listing.notSupported.suggestion": {
-    "sourceHash": "d4e3965"
+    "sourceHash": "626b662"
   },
   "errors.listing.deletePending.title": "Bestand wordt verwijderd",
   "@errors.listing.deletePending.title": {
@@ -727,9 +727,9 @@
   "@errors.listing.ioSerious.explanation": {
     "sourceHash": "6c3b625"
   },
-  "errors.listing.ioSerious.suggestion": "Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog is aangesloten\n- Probeer het opnieuw\n- Als dit blijft gebeuren, probeer dan **Disk Utility > First Aid** op dit volume",
+  "errors.listing.ioSerious.suggestion": "{platform, select, macos {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog is aangesloten\n- Probeer het opnieuw\n- Als dit blijft gebeuren, probeer dan **Disk Utility > First Aid** op dit volume} windows {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog is aangesloten\n- Probeer het opnieuw\n- Als dit blijft gebeuren, klik dan in Verkenner met de rechtermuisknop op de schijf, selecteer **Eigenschappen** en daarna **Extra > Controleren**} other {Dit kun je proberen:\n- Controleer of de schijf of het apparaat nog is aangesloten\n- Probeer het opnieuw\n- Als dit blijft gebeuren, controleer dan het bestandssysteem met het schijfprogramma van je bureaubladomgeving}}",
   "@errors.listing.ioSerious.suggestion": {
-    "sourceHash": "6e83ebb"
+    "sourceHash": "059416c"
   },
   "errors.listing.isADirectory.title": "Dit is een map, geen bestand",
   "@errors.listing.isADirectory.title": {
@@ -847,9 +847,9 @@
   "@errors.git.permissionDenied.message": {
     "sourceHash": "53012e9"
   },
-  "errors.git.permissionDenied.suggestion": "Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang tot de map.",
+  "errors.git.permissionDenied.suggestion": "{platform, select, macos {Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang tot de map.} windows {Controleer of je account de `.git`-map van deze repo kan lezen: klik er in Verkenner met de rechtermuisknop op, selecteer **Eigenschappen** en kijk onder **Beveiliging**.} other {Controleer of je account de `.git`-map van deze repo kan lezen. In een terminal toont `ls -la .git` de eigenaar en modus ervan.}}",
   "@errors.git.permissionDenied.suggestion": {
-    "sourceHash": "7396b5a"
+    "sourceHash": "aef68dd"
   },
   "errors.git.bareRepo.title": "Bare repo's worden nog niet ondersteund",
   "@errors.git.bareRepo.title": {
@@ -907,9 +907,9 @@
   "@errors.git.gitDirPermissionDenied.message": {
     "sourceHash": "2db5cf0"
   },
-  "errors.git.gitDirPermissionDenied.suggestion": "Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang. In Terminal toont `ls -la .git` de huidige eigenaar en modus.",
+  "errors.git.gitDirPermissionDenied.suggestion": "{platform, select, macos {Open **{system_settings} > {privacy_and_security} > {files_and_folders}** en geef Cmdr toegang. In Terminal toont `ls -la .git` de huidige eigenaar en modus.} windows {Controleer of je account deze map kan lezen: klik in Verkenner met de rechtermuisknop op de `.git`-map, selecteer **Eigenschappen** en kijk onder **Beveiliging**. In PowerShell toont `icacls .git` wie toegang heeft.} other {Controleer of je account de `.git`-map kan lezen. In een terminal toont `ls -la .git` de huidige eigenaar en modus.}}",
   "@errors.git.gitDirPermissionDenied.suggestion": {
-    "sourceHash": "b091738"
+    "sourceHash": "7081e9a"
   },
   "errors.git.volumeGone.title": "De schijf met deze repo is weg",
   "@errors.git.volumeGone.title": {
@@ -1073,14 +1073,6 @@
     "sourceHash": "46eeb7a",
     "sameAsSourceJustification": "Brand name (VeraCrypt); kept verbatim in every locale (do-not-translate list)."
   },
-  "errors.provider.cmVolumes.displayName": "Cloudkoppeling",
-  "@errors.provider.cmVolumes.displayName": {
-    "sourceHash": "8dabeba"
-  },
-  "errors.provider.genericCloudStorage.displayName": "je cloudprovider",
-  "@errors.provider.genericCloudStorage.displayName": {
-    "sourceHash": "1066349"
-  },
   "errors.provider.macDroid.transient": "Deze map wordt beheerd door **MacDroid**. Dit kun je proberen:\n- Open MacDroid en controleer of je telefoon verbonden is\n- Zorg dat je telefoon ontgrendeld is en op de modus voor bestandsoverdracht staat\n- Koppel de USB-kabel los en sluit die opnieuw aan, en navigeer dan hier opnieuw heen",
   "@errors.provider.macDroid.transient": {
     "sourceHash": "5df1c20"
@@ -1165,9 +1157,9 @@
   "@errors.provider.appBased.needsAction": {
     "sourceHash": "f69fe61"
   },
-  "errors.provider.appBased.serious": "Deze map wordt beheerd door **{name}**. Dit kun je proberen:\n- Stop en heropen {app}\n- Log uit en weer in bij {app}\n- Bekijk de statuspagina van {name} voor storingen",
+  "errors.provider.appBased.serious": "{platform, select, windows {Deze map wordt beheerd door **{name}**. Dit kun je proberen:\n- Sluit en heropen {app}\n- Log uit en weer in bij {app}\n- Bekijk de statuspagina van {name} voor storingen} other {Deze map wordt beheerd door **{name}**. Dit kun je proberen:\n- Stop en heropen {app}\n- Log uit en weer in bij {app}\n- Bekijk de statuspagina van {name} voor storingen}}",
   "@errors.provider.appBased.serious": {
-    "sourceHash": "5a4e14e"
+    "sourceHash": "79006a7"
   },
   "errors.write.sourceNotFound.title": "Kon het bestand niet vinden",
   "@errors.write.sourceNotFound.title": {
@@ -1185,9 +1177,9 @@
   "@errors.write.sourceNotFound.message.delete": {
     "sourceHash": "cb0ab8f"
   },
-  "errors.write.sourceNotFound.message.trash": "Het bestand of de map die je naar de prullenmand wilde verplaatsen bestaat niet meer.",
+  "errors.write.sourceNotFound.message.trash": "{platform, select, windows {Het bestand of de map die je naar de prullenbak wilde verplaatsen bestaat niet meer.} other {Het bestand of de map die je naar de prullenmand wilde verplaatsen bestaat niet meer.}}",
   "@errors.write.sourceNotFound.message.trash": {
-    "sourceHash": "dbc0bbe"
+    "sourceHash": "31f9dd7"
   },
   "errors.write.sourceNotFound.suggestion": "Het is misschien verplaatst, van naam veranderd of verwijderd. Probeer de bestandenlijst te verversen.",
   "@errors.write.sourceNotFound.suggestion": {
@@ -1309,9 +1301,9 @@
   "@errors.write.cancelled.title.delete": {
     "sourceHash": "546aac1"
   },
-  "errors.write.cancelled.title.trash": "Verplaatsen naar prullenmand geannuleerd",
+  "errors.write.cancelled.title.trash": "{platform, select, windows {Verplaatsen naar prullenbak geannuleerd} other {Verplaatsen naar prullenmand geannuleerd}}",
   "@errors.write.cancelled.title.trash": {
-    "sourceHash": "52a8954"
+    "sourceHash": "97c84cd"
   },
   "errors.write.cancelled.message.copy": "Het kopiëren is geannuleerd.",
   "@errors.write.cancelled.message.copy": {
@@ -1325,9 +1317,9 @@
   "@errors.write.cancelled.message.delete": {
     "sourceHash": "8e573dc"
   },
-  "errors.write.cancelled.message.trash": "Het verplaatsen naar de prullenmand is geannuleerd.",
+  "errors.write.cancelled.message.trash": "{platform, select, windows {Het verplaatsen naar de prullenbak is geannuleerd.} other {Het verplaatsen naar de prullenmand is geannuleerd.}}",
   "@errors.write.cancelled.message.trash": {
-    "sourceHash": "9585f1b"
+    "sourceHash": "7e76a39"
   },
   "errors.write.cancelled.suggestion": "Je kunt het opnieuw proberen wanneer je klaar bent.",
   "@errors.write.cancelled.suggestion": {
@@ -1349,9 +1341,9 @@
   "@errors.write.deviceDisconnected.message.delete": {
     "sourceHash": "195562e"
   },
-  "errors.write.deviceDisconnected.message.trash": "Het apparaat werd losgekoppeld tijdens het verplaatsen naar de prullenmand.",
+  "errors.write.deviceDisconnected.message.trash": "{platform, select, windows {Het apparaat werd losgekoppeld tijdens het verplaatsen naar de prullenbak.} other {Het apparaat werd losgekoppeld tijdens het verplaatsen naar de prullenmand.}}",
   "@errors.write.deviceDisconnected.message.trash": {
-    "sourceHash": "9d5a47a"
+    "sourceHash": "bdadd25"
   },
   "errors.write.deviceDisconnected.suggestion": "Zorg dat het apparaat goed is aangesloten en probeer het opnieuw.",
   "@errors.write.deviceDisconnected.suggestion": {
@@ -1389,17 +1381,21 @@
   "@errors.write.moveNotConfirmed.suggestion": {
     "sourceHash": "4d7fedc"
   },
-  "errors.write.trashNotSupported.title": "Prullenmand niet ondersteund",
+  "errors.write.trashNotSupported.title": "{platform, select, windows {Prullenbak niet ondersteund} other {Prullenmand niet ondersteund}}",
   "@errors.write.trashNotSupported.title": {
-    "sourceHash": "af90a02"
+    "sourceHash": "fc24baf"
   },
-  "errors.write.trashNotSupported.message": "Dit volume ondersteunt de prullenmand niet.",
+  "errors.write.trashNotSupported.message": "{platform, select, windows {Dit volume heeft geen prullenbak.} other {Dit volume ondersteunt de prullenmand niet.}}",
   "@errors.write.trashNotSupported.message": {
-    "sourceHash": "911688a"
+    "sourceHash": "63875e3"
   },
   "errors.write.trashNotSupported.suggestion": "Gebruik {deletePermanentlyKey} om in plaats daarvan definitief te verwijderen.",
   "@errors.write.trashNotSupported.suggestion": {
     "sourceHash": "450dd8f"
+  },
+  "errors.write.trashNotSupported.suggestionWithoutKey": "Gebruik in plaats daarvan de opdracht ‘Verwijder definitief’.",
+  "@errors.write.trashNotSupported.suggestionWithoutKey": {
+    "sourceHash": "f2f4572"
   },
   "errors.write.connectionInterrupted.title": "Verbinding onderbroken",
   "@errors.write.connectionInterrupted.title": {
@@ -1493,9 +1489,9 @@
   "@errors.write.replySignatureRefused.title": {
     "sourceHash": "829a591"
   },
-  "errors.write.replySignatureRefused.message": "Het antwoord van de server had geen geldige handtekening, dus Cmdr is gestopt.",
+  "errors.write.replySignatureRefused.message": "Het antwoord van de server had geen geldige handtekening, dus Cmdr is daar gestopt.",
   "@errors.write.replySignatureRefused.message": {
-    "sourceHash": "299f4c3"
+    "sourceHash": "1247eaf"
   },
   "errors.write.replySignatureRefused.suggestion": "Een haperend netwerkapparaat kan dit veroorzaken, maar ook iemand die met het verkeer tussen jou en de server knoeit. Maak opnieuw verbinding, en als het weer gebeurt, controleer dan je netwerk.",
   "@errors.write.replySignatureRefused.suggestion": {
@@ -1513,9 +1509,9 @@
   "@errors.write.readError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.readError.title.trash": "Verplaatsen naar prullenmand lukte niet",
+  "errors.write.readError.title.trash": "{platform, select, windows {Verplaatsen naar prullenbak lukte niet} other {Verplaatsen naar prullenmand lukte niet}}",
   "@errors.write.readError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.readError.message": "Kon niet van de bron lezen.",
   "@errors.write.readError.message": {
@@ -1537,9 +1533,9 @@
   "@errors.write.writeError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.writeError.title.trash": "Verplaatsen naar prullenmand lukte niet",
+  "errors.write.writeError.title.trash": "{platform, select, windows {Verplaatsen naar prullenbak lukte niet} other {Verplaatsen naar prullenmand lukte niet}}",
   "@errors.write.writeError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.writeError.message": "Kon niet naar de bestemming schrijven.",
   "@errors.write.writeError.message": {
@@ -1645,13 +1641,13 @@
   "@errors.write.invalidName.suggestion": {
     "sourceHash": "77cff09"
   },
-  "errors.write.trashRefused.title": "Verplaatsen naar prullenmand lukte niet",
+  "errors.write.trashRefused.title": "{platform, select, windows {Verplaatsen naar prullenbak lukte niet} other {Verplaatsen naar prullenmand lukte niet}}",
   "@errors.write.trashRefused.title": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
-  "errors.write.trashRefused.message.notPermitted": "macOS liet Cmdr {count} van de onderdelen die je koos niet aanraken.",
+  "errors.write.trashRefused.message.notPermitted": "{platform, select, macos {macOS liet Cmdr {count} van de onderdelen die je koos niet aanraken.} windows {Windows liet Cmdr {count} van de onderdelen die je koos niet aanraken.} other {Cmdr mocht {count} van de onderdelen die je koos niet aanraken.}}",
   "@errors.write.trashRefused.message.notPermitted": {
-    "sourceHash": "57a38d7"
+    "sourceHash": "6ea1348"
   },
   "errors.write.trashRefused.message.locked": "macOS verplaatst geen beveiligde onderdelen en liet daarom {count} van de onderdelen die je koos gewoon staan.",
   "@errors.write.trashRefused.message.locked": {
@@ -1661,33 +1657,57 @@
   "@errors.write.trashRefused.message.folderNotWritable": {
     "sourceHash": "d2f7954"
   },
-  "errors.write.trashRefused.message.noTrashForVolume": "macOS kon voor {count} van de onderdelen die je koos geen prullenmand vinden.",
+  "errors.write.trashRefused.message.ownedByAnotherUser": "{platform, select, macos {Een ander account op deze Mac is eigenaar van {count} van de onderdelen die je koos, en hun map laat alleen de eigenaar van een onderdeel het verplaatsen.} windows {Een ander account op deze pc is eigenaar van {count} van de onderdelen die je koos, en hun map laat alleen de eigenaar van een onderdeel het verplaatsen.} other {Een ander account op deze computer is eigenaar van {count} van de onderdelen die je koos, en hun map laat alleen de eigenaar van een onderdeel het verplaatsen.}}",
+  "@errors.write.trashRefused.message.ownedByAnotherUser": {
+    "sourceHash": "b65d875"
+  },
+  "errors.write.trashRefused.message.trashNotWritable": "{platform, select, windows {Cmdr mag niets in de prullenbak op deze schijf zetten en liet daarom {count} van de onderdelen die je koos gewoon staan.} other {Cmdr mag niets in de prullenmand op deze schijf zetten en liet daarom {count} van de onderdelen die je koos gewoon staan.}}",
+  "@errors.write.trashRefused.message.trashNotWritable": {
+    "sourceHash": "c3d5e1e"
+  },
+  "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {macOS kon voor {count} van de onderdelen die je koos geen prullenmand vinden.} windows {Windows kon voor {count} van de onderdelen die je koos geen prullenbak vinden.} other {Cmdr kon voor {count} van de onderdelen die je koos geen prullenbak vinden.}}",
   "@errors.write.trashRefused.message.noTrashForVolume": {
-    "sourceHash": "702ae17"
+    "sourceHash": "07e7834"
   },
-  "errors.write.trashRefused.message.other": "macOS verplaatste {count} van de onderdelen die je koos niet naar de prullenmand.",
+  "errors.write.trashRefused.message.other": "{platform, select, macos {macOS verplaatste {count} van de onderdelen die je koos niet naar de prullenmand.} windows {Windows verplaatste {count} van de onderdelen die je koos niet naar de prullenbak.} other {Cmdr kon {count} van de onderdelen die je koos niet naar de prullenbak verplaatsen.}}",
   "@errors.write.trashRefused.message.other": {
-    "sourceHash": "6f71e12"
+    "sourceHash": "cdd735e"
   },
-  "errors.write.trashRefused.suggestion.notPermitted": "De onderdelen staan misschien op een plek die macOS voor zichzelf houdt.",
+  "errors.write.trashRefused.suggestion.notPermitted": "{platform, select, macos {De onderdelen staan misschien op een plek die macOS voor zichzelf houdt. Finder kan ze soms toch verplaatsen, want Finder kan om je wachtwoord vragen.} windows {De onderdelen staan misschien op een plek die Windows voor zichzelf houdt. Verkenner kan ze soms toch verplaatsen, want Verkenner kan om beheerdersrechten vragen.} other {De onderdelen staan misschien op een plek die alleen een beheerder kan wijzigen. Controleer de bevoegdheden van de map, of vraag het aan wie deze computer beheert.}}",
   "@errors.write.trashRefused.suggestion.notPermitted": {
-    "sourceHash": "f544942"
+    "sourceHash": "ad6373b"
   },
   "errors.write.trashRefused.suggestion.locked": "Om ze te verplaatsen, hef je eerst de beveiliging op in Finder: ‘Toon info’, en deselecteer dan ‘Beveiligd’.",
   "@errors.write.trashRefused.suggestion.locked": {
     "sourceHash": "ece70f5"
   },
-  "errors.write.trashRefused.suggestion.folderNotWritable": "Om ze te verplaatsen, heb je de bevoegdheid nodig om hun map te wijzigen. Finder toont wie dat mag in ‘Toon info’ van de map, onder ‘Delen en bevoegdheden’.",
+  "errors.write.trashRefused.suggestion.folderNotWritable": "{platform, select, macos {Om ze te verplaatsen, heb je de bevoegdheid nodig om hun map te wijzigen. Finder toont wie dat mag in ‘Toon info’ van de map, onder ‘Delen en bevoegdheden’.} windows {Om ze te verplaatsen, heb je de machtiging nodig om hun map te wijzigen. Verkenner toont wie dat mag in ‘Eigenschappen’ van de map, onder ‘Beveiliging’.} other {Om ze te verplaatsen, heb je de bevoegdheid nodig om hun map te wijzigen. Je bestandsbeheerder toont wie dat mag in de eigenschappen van de map, onder ‘Rechten’.}}",
   "@errors.write.trashRefused.suggestion.folderNotWritable": {
-    "sourceHash": "8614665"
+    "sourceHash": "1f3b45d"
   },
-  "errors.write.trashRefused.suggestion.noTrashForVolume": "Sommige plekken hebben geen eigen prullenmand, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel definitief verwijderen met Shift+F8.",
-  "@errors.write.trashRefused.suggestion.noTrashForVolume": {
-    "sourceHash": "b6d08fa"
+  "errors.write.trashRefused.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder kan ze toch verplaatsen door eerst om een beheerderswachtwoord te vragen.} windows {Een beheerder kan ze nog wel verplaatsen. Vraag het aan wie deze pc beheert.} other {Een beheerder kan ze nog wel verplaatsen, bijvoorbeeld met sudo in een terminal.}}",
+  "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
+    "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.other": "Bekijk de technische details hieronder voor wat macOS meldde.",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Dit kan gebeuren als de bevoegdheden van de prullenmandmap veranderen, bijvoorbeeld na de overstap naar een nieuwe Mac. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.} windows {Dit kan gebeuren als de bevoegdheden van de prullenbak veranderen, bijvoorbeeld na de overstap naar een nieuwe pc. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.} other {Dit kan gebeuren als de bevoegdheden van de prullenbakmap veranderen, bijvoorbeeld na de overstap naar een nieuwe computer. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.}}",
+  "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
+    "sourceHash": "0025847"
+  },
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Dit kan gebeuren als de bevoegdheden van de prullenmandmap veranderen, bijvoorbeeld na de overstap naar een nieuwe Mac. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} windows {Dit kan gebeuren als de bevoegdheden van de prullenbak veranderen, bijvoorbeeld na de overstap naar een nieuwe pc. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} other {Dit kan gebeuren als de bevoegdheden van de prullenbakmap veranderen, bijvoorbeeld na de overstap naar een nieuwe computer. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.}}",
+  "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
+    "sourceHash": "e92ef8a"
+  },
+  "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Sommige plekken hebben geen eigen prullenbak, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.} other {Sommige plekken hebben geen eigen prullenmand, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.}}",
+  "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
+    "sourceHash": "705fa19"
+  },
+  "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Sommige plekken hebben geen eigen prullenbak, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} other {Sommige plekken hebben geen eigen prullenmand, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.}}",
+  "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
+    "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Bekijk de technische details hieronder voor wat macOS meldde.} windows {Bekijk de technische details hieronder voor wat Windows meldde.} other {Bekijk de technische details hieronder voor de precieze reden.}}",
   "@errors.write.trashRefused.suggestion.other": {
-    "sourceHash": "b61b3c1"
+    "sourceHash": "76a78a7"
   },
   "errors.write.trashRefused.suggestion.noFullDiskAccess": "Cmdr heeft op deze Mac ook geen volledige schijftoegang, en dat is een veelvoorkomende oorzaak. De markering ‘Geen volledige schijftoegang’ in de titelbalk brengt je naar die keuze.",
   "@errors.write.trashRefused.suggestion.noFullDiskAccess": {
@@ -1705,9 +1725,9 @@
   "@errors.write.ioError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.ioError.title.trash": "Verplaatsen naar prullenmand lukte niet",
+  "errors.write.ioError.title.trash": "{platform, select, windows {Verplaatsen naar prullenbak lukte niet} other {Verplaatsen naar prullenmand lukte niet}}",
   "@errors.write.ioError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.ioError.message.copy": "Kon het bestand niet kopiëren.",
   "@errors.write.ioError.message.copy": {
@@ -1721,9 +1741,9 @@
   "@errors.write.ioError.message.delete": {
     "sourceHash": "9e79007"
   },
-  "errors.write.ioError.message.trash": "Kon het bestand niet naar de prullenmand verplaatsen.",
+  "errors.write.ioError.message.trash": "{platform, select, windows {Kon het bestand niet naar de prullenbak verplaatsen.} other {Kon het bestand niet naar de prullenmand verplaatsen.}}",
   "@errors.write.ioError.message.trash": {
-    "sourceHash": "948e289"
+    "sourceHash": "490dd97"
   },
   "errors.write.ioError.suggestion": "Probeer het opnieuw. Als het probleem aanhoudt, bekijk dan de technische details hieronder.",
   "@errors.write.ioError.suggestion": {
@@ -1745,25 +1765,21 @@
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
   },
-  "errors.write.permissionDenied.message.trash": "Je hebt geen bevoegdheid om hier bestanden naar de prullenmand te verplaatsen.",
+  "errors.write.permissionDenied.message.trash": "{platform, select, windows {Je hebt geen bevoegdheid om hier bestanden naar de prullenbak te verplaatsen.} other {Je hebt geen bevoegdheid om hier bestanden naar de prullenmand te verplaatsen.}}",
   "@errors.write.permissionDenied.message.trash": {
-    "sourceHash": "cca028a"
+    "sourceHash": "7d53afa"
   },
-  "errors.write.permissionDenied.suggestion.deleteMac": "Controleer of je schrijftoegang hebt tot de bovenliggende map. Het bestand is misschien beveiligd. Hef de beveiliging op in Finder (‘Toon info’ > deselecteer ‘Beveiligd’) en probeer het opnieuw.",
-  "@errors.write.permissionDenied.suggestion.deleteMac": {
-    "sourceHash": "1e6e123"
-  },
-  "errors.write.permissionDenied.suggestion.deleteOther": "Controleer of je schrijftoegang hebt tot de bovenliggende map. Het bestand is misschien beschermd. Controleer de bevoegdheden ervan (bijvoorbeeld via chmod of je bestandsbeheerder) en probeer het opnieuw.",
-  "@errors.write.permissionDenied.suggestion.deleteOther": {
-    "sourceHash": "650bb53"
+  "errors.write.permissionDenied.suggestion.delete": "{platform, select, macos {Controleer of je schrijftoegang hebt tot de bovenliggende map. Het bestand is misschien beveiligd. Hef de beveiliging op in Finder (‘Toon info’ > deselecteer ‘Beveiligd’) en probeer het opnieuw.} windows {Controleer of je schrijftoegang hebt tot de bovenliggende map. Het bestand is misschien alleen-lezen: open in Verkenner de ‘Eigenschappen’ ervan, vink ‘Alleen-lezen’ uit en probeer het opnieuw.} other {Controleer of je schrijftoegang hebt tot de bovenliggende map. Het bestand is misschien beschermd. Controleer de bevoegdheden ervan (bijvoorbeeld via chmod of je bestandsbeheerder) en probeer het opnieuw.}}",
+  "@errors.write.permissionDenied.suggestion.delete": {
+    "sourceHash": "89a73d1"
   },
   "errors.write.permissionDenied.suggestion.default": "Controleer of je schrijftoegang hebt tot de bestemmingsmap. Je moet misschien het apparaat ontgrendelen of de mapbevoegdheden wijzigen.",
   "@errors.write.permissionDenied.suggestion.default": {
     "sourceHash": "ec02093"
   },
-  "errors.write.permissionDenied.message.named": "Je macOS-gebruiker kan {folder} niet wijzigen.",
+  "errors.write.permissionDenied.message.named": "{platform, select, macos {Je macOS-gebruiker kan {folder} niet wijzigen.} windows {Je Windows-account kan {folder} niet wijzigen.} other {Je gebruikersaccount kan {folder} niet wijzigen.}}",
   "@errors.write.permissionDenied.message.named": {
-    "sourceHash": "0ffd79b"
+    "sourceHash": "7c12395"
   },
   "errors.write.permissionDenied.suggestion.phone": "Android reserveert deze locatie voor het systeem en zijn apps. Je foto's, downloads en andere bestanden staan in de gedeelde opslag van de telefoon, dus probeer daar een map.",
   "@errors.write.permissionDenied.suggestion.phone": {
@@ -1777,21 +1793,13 @@
   "@errors.write.permissionDenied.suggestion.objectStoreAccount": {
     "sourceHash": "31deca5"
   },
-  "errors.write.permissionDenied.suggestion.needsAdminMac": "Daarvoor heb je beheerdersrechten nodig. Om je eigen account toegang te geven, selecteer je de map in Finder, kies je ‘Toon info’ en kijk je bij ‘Delen en bevoegdheden’.",
-  "@errors.write.permissionDenied.suggestion.needsAdminMac": {
-    "sourceHash": "674192a"
+  "errors.write.permissionDenied.suggestion.needsAdmin": "{platform, select, macos {Daarvoor heb je beheerdersrechten nodig. Om je eigen account toegang te geven, selecteer je de map in Finder, kies je ‘Toon info’ en kijk je bij ‘Delen en bevoegdheden’.} windows {Daarvoor heb je beheerdersrechten nodig. Om je eigen account toegang te geven, open je in Verkenner de ‘Eigenschappen’ van de map en kijk je bij ‘Beveiliging’.} other {Daarvoor heb je beheerdersrechten nodig. Om je eigen account toegang te geven, pas je de bevoegdheden van de map aan (bijvoorbeeld via chmod) en probeer je het opnieuw.}}",
+  "@errors.write.permissionDenied.suggestion.needsAdmin": {
+    "sourceHash": "3425cc6"
   },
-  "errors.write.permissionDenied.suggestion.needsAdminOther": "Daarvoor heb je beheerdersrechten nodig. Om je eigen account toegang te geven, pas je de bevoegdheden van de map aan (bijvoorbeeld via chmod) en probeer je het opnieuw.",
-  "@errors.write.permissionDenied.suggestion.needsAdminOther": {
-    "sourceHash": "5ce034b"
-  },
-  "errors.write.permissionDenied.suggestion.systemProtectedMac": "macOS beschermt dit onderdeel zelf, dus beheerdersrechten veranderen daar niets aan. Het is misschien beveiligd: selecteer het in Finder, kies ‘Toon info’ en deselecteer ‘Beveiligd’.",
-  "@errors.write.permissionDenied.suggestion.systemProtectedMac": {
-    "sourceHash": "64a71c8"
-  },
-  "errors.write.permissionDenied.suggestion.systemProtectedOther": "Het systeem beschermt dit onderdeel zelf, dus beheerdersrechten veranderen daar niets aan. Er staat misschien een beschermingsvlag op die er eerst af moet.",
-  "@errors.write.permissionDenied.suggestion.systemProtectedOther": {
-    "sourceHash": "a4856dc"
+  "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS beschermt dit onderdeel zelf, dus beheerdersrechten veranderen daar niets aan. Het is misschien beveiligd: selecteer het in Finder, kies ‘Toon info’ en deselecteer ‘Beveiligd’.} windows {Windows beschermt dit onderdeel zelf, dus beheerdersrechten alleen veranderen daar niets aan. Systeembestanden horen meestal bij Windows en laat je het best met rust.} other {Het systeem beschermt dit onderdeel zelf, dus beheerdersrechten veranderen daar niets aan. Er staat misschien een beschermingsvlag op die er eerst af moet.}}",
+  "@errors.write.permissionDenied.suggestion.systemProtected": {
+    "sourceHash": "b1780bc"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Je hebt geen bevoegdheid om dit onderdeel te lezen, dus het kan niet worden gekopieerd.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -1897,9 +1905,9 @@
   "@errors.write.destinationNotWritable.unexplained.suggestion": {
     "sourceHash": "a41f65a"
   },
-  "errors.write.readOnlyDevice.destination.fallbackName": "Het doelapparaat",
+  "errors.write.readOnlyDevice.destination.fallbackName": "De bestemming",
   "@errors.write.readOnlyDevice.destination.fallbackName": {
-    "sourceHash": "ef2429e"
+    "sourceHash": "0b0f2aa"
   },
   "errors.write.fileLocked.title": "Bestand is beveiligd",
   "@errors.write.fileLocked.title": {
@@ -1909,13 +1917,9 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
-  "errors.write.fileLocked.suggestion.mac": "Ontgrendel het in Finder (‘Toon info’ > deselecteer ‘Beveiligd’) en probeer het opnieuw.",
-  "@errors.write.fileLocked.suggestion.mac": {
-    "sourceHash": "8f84de5"
-  },
-  "errors.write.fileLocked.suggestion.other": "Het bestand is misschien beschermd. Controleer de bevoegdheden ervan (bijvoorbeeld via chmod of je bestandsbeheerder) en probeer het opnieuw.",
-  "@errors.write.fileLocked.suggestion.other": {
-    "sourceHash": "6856879"
+  "errors.write.fileLocked.suggestion": "{platform, select, macos {Ontgrendel het in Finder (‘Toon info’ > deselecteer ‘Beveiligd’) en probeer het opnieuw.} windows {Het bestand is misschien alleen-lezen. Open in Verkenner de ‘Eigenschappen’ ervan, vink ‘Alleen-lezen’ uit en probeer het opnieuw.} other {Het bestand is misschien beschermd. Controleer de bevoegdheden ervan (bijvoorbeeld via chmod of je bestandsbeheerder) en probeer het opnieuw.}}",
+  "@errors.write.fileLocked.suggestion": {
+    "sourceHash": "2e9f5c6"
   },
   "errors.write.deletePending.title": "Bestand wordt verwijderd",
   "@errors.write.deletePending.title": {
@@ -1928,6 +1932,18 @@
   "errors.write.deletePending.suggestion": "Wacht even en probeer het opnieuw. Zodra de laatste verwijzing sluit, verdwijnt het bestand. Als het blijft hangen, sluit dan andere apps die het mogelijk open hebben.",
   "@errors.write.deletePending.suggestion": {
     "sourceHash": "39e64a9"
+  },
+  "errors.write.fileInUse.title": "Bestand is in gebruik",
+  "@errors.write.fileInUse.title": {
+    "sourceHash": "c1679ff"
+  },
+  "errors.write.fileInUse.message": "Het bestand op {path} is ergens anders geopend: in een andere app, op een andere computer of op de server zelf.",
+  "@errors.write.fileInUse.message": {
+    "sourceHash": "81c630d"
+  },
+  "errors.write.fileInUse.suggestion": "Sluit het daar en probeer het opnieuw. Als niets het open lijkt te hebben, wacht dan even: misschien is de server er nog mee bezig.",
+  "@errors.write.fileInUse.suggestion": {
+    "sourceHash": "020fa85"
   },
   "errors.write.sourceInColdStorage.title": "Dit bestand is gearchiveerd",
   "@errors.write.sourceInColdStorage.title": {
@@ -1969,6 +1985,70 @@
   "@errors.write.mountedVolumeInside.suggestion.move": {
     "sourceHash": "a5d37f6"
   },
+  "errors.write.homeFolder.title": "{platform, select, windows {Verwijder je gebruikersmap alsjeblieft niet} other {Verwijder je thuismap alsjeblieft niet}}",
+  "@errors.write.homeFolder.title": {
+    "sourceHash": "d7a7939"
+  },
+  "errors.write.homeFolder.message.isHome": "{platform, select, windows {Hé, je kunt je eigen gebruikersmap niet verwijderen.} other {Hé, je kunt je eigen thuismap niet verwijderen.}}",
+  "@errors.write.homeFolder.message.isHome": {
+    "sourceHash": "a5d7a8a"
+  },
+  "errors.write.homeFolder.message.holdsHome": "{platform, select, windows {Je kunt <code>{path}</code> niet verwijderen, want je gebruikersmap staat erin, en je gebruikersmap kun je niet verwijderen.} other {Je kunt <code>{path}</code> niet verwijderen, want je thuismap staat erin, en je thuismap kun je niet verwijderen.}}",
+  "@errors.write.homeFolder.message.holdsHome": {
+    "sourceHash": "f11f80f"
+  },
+  "errors.write.homeFolder.suggestion.isHome": "Als je al je bestanden kwijt wilt, ga erin, selecteer alles en verwijder het. Al klinkt het eerlijk gezegd nog steeds als een heel slecht idee.",
+  "@errors.write.homeFolder.suggestion.isHome": {
+    "sourceHash": "ddf083f"
+  },
+  "errors.write.homeFolder.suggestion.holdsHome": "Als je ruimte wilt vrijmaken, wees dan wat specifieker. Als je alles op deze computer kwijt wilt, herstel het systeem dan naar de fabrieksinstellingen.",
+  "@errors.write.homeFolder.suggestion.holdsHome": {
+    "sourceHash": "4893921"
+  },
+  "errors.write.homeFolderMove.title": "{platform, select, windows {Verplaats je gebruikersmap alsjeblieft niet} other {Verplaats je thuismap alsjeblieft niet}}",
+  "@errors.write.homeFolderMove.title": {
+    "sourceHash": "df34b54"
+  },
+  "errors.write.homeFolderMove.message.isHome": "{platform, select, macos {Hé, je thuismap staat precies waar hij hoort. Verplaats je hem, dan zoekt je Mac je de volgende keer dat je inlogt op de verkeerde plek.} windows {Hé, je gebruikersmap staat precies waar hij hoort. Verplaats je hem, dan zoekt Windows je de volgende keer dat je je aanmeldt op de verkeerde plek.} other {Hé, je thuismap staat precies waar hij hoort. Verplaats je hem, dan zoekt je computer je de volgende keer dat je inlogt op de verkeerde plek.}}",
+  "@errors.write.homeFolderMove.message.isHome": {
+    "sourceHash": "575bc91"
+  },
+  "errors.write.homeFolderMove.message.holdsHome": "{platform, select, macos {Je kunt <code>{path}</code> niet verplaatsen, want je thuismap staat erin, en je Mac verwacht hem precies daar te vinden.} windows {Je kunt <code>{path}</code> niet verplaatsen, want je gebruikersmap staat erin, en Windows verwacht hem precies daar te vinden.} other {Je kunt <code>{path}</code> niet verplaatsen, want je thuismap staat erin, en je computer verwacht hem precies daar te vinden.}}",
+  "@errors.write.homeFolderMove.message.holdsHome": {
+    "sourceHash": "870f337"
+  },
+  "errors.write.homeFolderMove.suggestion.isHome": "{platform, select, macos {Als je je bestanden ergens anders wilt hebben, ga erin, kies wat je nodig hebt en verplaats dat. Je Mac zal je dankbaar zijn.} windows {Als je je bestanden ergens anders wilt hebben, ga erin, kies wat je nodig hebt en verplaats dat. Je pc zal je dankbaar zijn.} other {Als je je bestanden ergens anders wilt hebben, ga erin, kies wat je nodig hebt en verplaats dat. Je computer zal je dankbaar zijn.}}",
+  "@errors.write.homeFolderMove.suggestion.isHome": {
+    "sourceHash": "01b6088"
+  },
+  "errors.write.homeFolderMove.suggestion.holdsHome": "Als je wat bestanden wilt verplaatsen, wees dan wat specifieker en kies ze van binnenuit.",
+  "@errors.write.homeFolderMove.suggestion.holdsHome": {
+    "sourceHash": "a766ab5"
+  },
+  "errors.write.homeFolderRename.title": "{platform, select, windows {Wijzig de naam van je gebruikersmap alsjeblieft niet} other {Wijzig de naam van je thuismap alsjeblieft niet}}",
+  "@errors.write.homeFolderRename.title": {
+    "sourceHash": "8775009"
+  },
+  "errors.write.homeFolderRename.message.isHome": "{platform, select, macos {Hé, je Mac kent je thuismap onder deze naam. Wijzig je die naam, dan vindt je Mac je de volgende keer dat je inlogt niet meer.} windows {Hé, Windows kent je gebruikersmap onder deze naam. Wijzig je die naam, dan vindt Windows je de volgende keer dat je je aanmeldt niet meer.} other {Hé, je computer kent je thuismap onder deze naam. Wijzig je die naam, dan vindt je computer je de volgende keer dat je inlogt niet meer.}}",
+  "@errors.write.homeFolderRename.message.isHome": {
+    "sourceHash": "7e7be74"
+  },
+  "errors.write.homeFolderRename.message.holdsHome": "{platform, select, macos {Je kunt de naam van <code>{path}</code> niet wijzigen, want je thuismap staat erin, en je Mac verwacht hem op precies dit pad.} windows {Je kunt de naam van <code>{path}</code> niet wijzigen, want je gebruikersmap staat erin, en Windows verwacht hem op precies dit pad.} other {Je kunt de naam van <code>{path}</code> niet wijzigen, want je thuismap staat erin, en je computer verwacht hem op precies dit pad.}}",
+  "@errors.write.homeFolderRename.message.holdsHome": {
+    "sourceHash": "51b7f8f"
+  },
+  "errors.write.homeFolderRename.suggestion.isHomeWithKey": "{platform, select, macos {Als je echt een nieuwe naam nodig hebt, heeft macOS daar een zorgvuldige manier voor in ‘Gebruikers en groepen’. Alleen is het geen snelle {renameKey}.} windows {Windows heeft geen veilige ingebouwde manier om de naam van deze map te wijzigen, dus laat je hem het best zoals hij is.} other {Als je echt een nieuwe naam nodig hebt, kan een beheerder dat zorgvuldig doen met usermod, ingelogd als een andere gebruiker. Alleen is het geen snelle {renameKey}.}}",
+  "@errors.write.homeFolderRename.suggestion.isHomeWithKey": {
+    "sourceHash": "770e18d"
+  },
+  "errors.write.homeFolderRename.suggestion.isHomeWithoutKey": "{platform, select, macos {Als je echt een nieuwe naam nodig hebt, heeft macOS daar een zorgvuldige manier voor in ‘Gebruikers en groepen’. Alleen is het geen snelle naamwijziging.} windows {Windows heeft geen veilige ingebouwde manier om de naam van deze map te wijzigen, dus laat je hem het best zoals hij is.} other {Als je echt een nieuwe naam nodig hebt, kan een beheerder dat zorgvuldig doen met usermod, ingelogd als een andere gebruiker. Alleen is het geen snelle naamwijziging.}}",
+  "@errors.write.homeFolderRename.suggestion.isHomeWithoutKey": {
+    "sourceHash": "f3a1c07"
+  },
+  "errors.write.homeFolderRename.suggestion.holdsHome": "Wijzig liever de naam van iets erin, of laat deze map met rust. Er hangt meer van af dan je denkt.",
+  "@errors.write.homeFolderRename.suggestion.holdsHome": {
+    "sourceHash": "aa28a28"
+  },
   "errors.write.sourceChanged.title": "Dit bestand is tijdens het kopiëren gewijzigd",
   "@errors.write.sourceChanged.title": {
     "sourceHash": "1c63c8b"
@@ -1989,9 +2069,9 @@
   "@errors.write.landingNotRecorded.message": {
     "sourceHash": "6ca4881"
   },
-  "errors.write.landingNotRecorded.suggestion": "Probeer het opnieuw. Als het blijft gebeuren, controleer dan of de schijf van je Mac nog vrije ruimte heeft en herstart Cmdr daarna.",
+  "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Probeer het opnieuw. Als het blijft gebeuren, controleer dan of de schijf van je Mac nog vrije ruimte heeft en herstart Cmdr daarna.} windows {Probeer het opnieuw. Als het blijft gebeuren, controleer dan of je pc nog vrije ruimte heeft en herstart Cmdr daarna.} other {Probeer het opnieuw. Als het blijft gebeuren, controleer dan of de schijf van je computer nog vrije ruimte heeft en herstart Cmdr daarna.}}",
   "@errors.write.landingNotRecorded.suggestion": {
-    "sourceHash": "e99aa6e"
+    "sourceHash": "98864f9"
   },
   "errors.write.newDataKeptAt.title": "Je nieuwe bestand staat onder een andere naam",
   "@errors.write.newDataKeptAt.title": {
@@ -2065,9 +2145,9 @@
   "@errors.write.fallback.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.fallback.title.trash": "Verplaatsen naar prullenmand lukte niet",
+  "errors.write.fallback.title.trash": "{platform, select, windows {Verplaatsen naar prullenbak lukte niet} other {Verplaatsen naar prullenmand lukte niet}}",
   "@errors.write.fallback.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.fallback.message.copy": "Er is een onverwacht probleem opgetreden tijdens het kopiëren.",
   "@errors.write.fallback.message.copy": {
@@ -2081,9 +2161,9 @@
   "@errors.write.fallback.message.delete": {
     "sourceHash": "9a08b89"
   },
-  "errors.write.fallback.message.trash": "Er is een onverwacht probleem opgetreden tijdens het verplaatsen naar de prullenmand.",
+  "errors.write.fallback.message.trash": "{platform, select, windows {Er is een onverwacht probleem opgetreden tijdens het verplaatsen naar de prullenbak.} other {Er is een onverwacht probleem opgetreden tijdens het verplaatsen naar de prullenmand.}}",
   "@errors.write.fallback.message.trash": {
-    "sourceHash": "63f8393"
+    "sourceHash": "ba7128f"
   },
   "errors.write.fallback.suggestion": "Probeer het opnieuw, of bekijk de technische details hieronder voor meer informatie.",
   "@errors.write.fallback.suggestion": {
@@ -2097,9 +2177,9 @@
   "@errors.mutation.cantRenameVolumeRoot": {
     "sourceHash": "0845c57"
   },
-  "errors.mutation.parentNotWritable": "Cmdr kan niet schrijven in ‘{path}’. Controleer de bevoegdheden van de map in Finder.",
+  "errors.mutation.parentNotWritable": "{platform, select, macos {Cmdr kan niet schrijven in ‘{path}’. Controleer de bevoegdheden van de map in Finder.} windows {Cmdr kan niet schrijven in ‘{path}’. Controleer de machtigingen van de map in Verkenner.} other {Cmdr kan niet schrijven in ‘{path}’. Controleer de bevoegdheden van de map in je bestandsbeheerder.}}",
   "@errors.mutation.parentNotWritable": {
-    "sourceHash": "e0a7ad6"
+    "sourceHash": "23a1c44"
   },
   "errors.mutation.fileLocked": "Dit onderdeel is beveiligd. Hef de beveiliging op via ‘Toon info’ in Finder en probeer het opnieuw.",
   "@errors.mutation.fileLocked": {
@@ -2169,9 +2249,9 @@
   "@errors.volume.notConnected": {
     "sourceHash": "e128225"
   },
-  "errors.volume.linkTargetUnreachable": "Dit ligt achter een link naar een andere server, en Cmdr kan die server nu niet bereiken.",
+  "errors.volume.linkTargetUnreachable": "Dit pad leidt via een link naar een andere server, en Cmdr kan die server nu niet bereiken.",
   "@errors.volume.linkTargetUnreachable": {
-    "sourceHash": "5bd2fe8"
+    "sourceHash": "27e854a"
   },
   "errors.volume.deviceSessionReset": "Het apparaat heeft zijn verbinding opnieuw gestart. Geef het een paar seconden en probeer het opnieuw.",
   "@errors.volume.deviceSessionReset": {
@@ -2185,9 +2265,9 @@
   "@errors.volume.storageFull": {
     "sourceHash": "1fcdb67"
   },
-  "errors.volume.connectionTimeout": "De verbinding reageerde niet op tijd.",
+  "errors.volume.connectionTimeout": "De server of het apparaat reageerde niet op tijd.",
   "@errors.volume.connectionTimeout": {
-    "sourceHash": "f21c934"
+    "sourceHash": "82f94eb"
   },
   "errors.volume.cancelled": "Cmdr heeft dit op je verzoek gestopt.",
   "@errors.volume.cancelled": {
@@ -2213,6 +2293,10 @@
   "@errors.volume.deletePending": {
     "sourceHash": "f7d0ab7"
   },
+  "errors.volume.fileInUse": "Dit bestand is ergens anders geopend. Sluit het daar en probeer het opnieuw.",
+  "@errors.volume.fileInUse": {
+    "sourceHash": "0a16cae"
+  },
   "errors.volume.coldStorage": "‘{path}’ is gearchiveerd. Herstel het bestand eerst in de console van je opslagaanbieder.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
@@ -2237,9 +2321,9 @@
   "@errors.volume.staleDestinationHandle": {
     "sourceHash": "b31958a"
   },
-  "errors.volume.signatureInvalid": "Het antwoord van de server had geen geldige handtekening, dus Cmdr is gestopt.",
+  "errors.volume.signatureInvalid": "Het antwoord van de server had geen geldige handtekening, dus Cmdr is daar gestopt.",
   "@errors.volume.signatureInvalid": {
-    "sourceHash": "299f4c3"
+    "sourceHash": "1247eaf"
   },
   "errors.volume.ioError": "Het volume kon dat niet voltooien.",
   "@errors.volume.ioError": {
@@ -2249,17 +2333,21 @@
   "@errors.volume.needsPassword": {
     "sourceHash": "8d9f648"
   },
+  "errors.volume.backupNeedsPassword": "Deze back-up is beveiligd met een wachtwoord.",
+  "@errors.volume.backupNeedsPassword": {
+    "sourceHash": "d29bcbb"
+  },
   "errors.volume.passwordRejected": "Dat wachtwoord werkte niet.",
   "@errors.volume.passwordRejected": {
     "sourceHash": "fe9b44a"
   },
-  "errors.mutation.trashNotSupported": "Dit volume heeft geen prullenmand, dus definitief verwijderen is de enige manier.",
+  "errors.mutation.trashNotSupported": "{platform, select, windows {Dit volume heeft geen prullenbak, dus definitief verwijderen is de enige manier.} other {Dit volume heeft geen prullenmand, dus definitief verwijderen is de enige manier.}}",
   "@errors.mutation.trashNotSupported": {
-    "sourceHash": "525ef25"
+    "sourceHash": "519075e"
   },
-  "errors.mutation.trashRefused": "macOS wilde dit niet naar de prullenmand verplaatsen.",
+  "errors.mutation.trashRefused": "{platform, select, macos {macOS wilde dit niet naar de prullenmand verplaatsen.} windows {Windows wilde dit niet naar de prullenbak verplaatsen.} other {Cmdr kon dit niet naar de prullenbak verplaatsen.}}",
   "@errors.mutation.trashRefused": {
-    "sourceHash": "7a6d1a5"
+    "sourceHash": "7ad59d2"
   },
   "errors.serverRequest.unreachable": "Cmdr kon zijn server niet bereiken. Controleer je internetverbinding en probeer het opnieuw.",
   "@errors.serverRequest.unreachable": {
@@ -2313,13 +2401,13 @@
   "@errors.eject.unmountRefused": {
     "sourceHash": "f855a33"
   },
-  "errors.eject.unmountRefusedByApp": "{app} gebruikt daar nog iets. Sluit de app en probeer het daarna opnieuw.",
+  "errors.eject.unmountRefusedByApp": "{app} gebruikt daar nog iets. Sluit die app en probeer het daarna opnieuw.",
   "@errors.eject.unmountRefusedByApp": {
-    "sourceHash": "6ccda65"
+    "sourceHash": "f44f710"
   },
   "errors.eject.unmountRefusedByApps": "{apps} gebruiken daar nog iets. Sluit die apps en probeer het daarna opnieuw.",
   "@errors.eject.unmountRefusedByApps": {
-    "sourceHash": "f46e410"
+    "sourceHash": "1a3c768"
   },
   "errors.eject.otherApps": "andere apps",
   "@errors.eject.otherApps": {
@@ -2341,9 +2429,9 @@
   "@errors.eject.unmountRefusedByDiskImage": {
     "sourceHash": "1fa3d53"
   },
-  "errors.eject.unmountRefusedBySystem": "macOS gebruikt daar nog iets. Wacht een minuutje en probeer het daarna opnieuw.",
+  "errors.eject.unmountRefusedBySystem": "{platform, select, macos {macOS gebruikt daar nog iets. Wacht een minuutje en probeer het daarna opnieuw.} windows {Windows gebruikt daar nog iets. Wacht een minuutje en probeer het daarna opnieuw.} other {Deze computer gebruikt daar nog iets. Wacht een minuutje en probeer het daarna opnieuw.}}",
   "@errors.eject.unmountRefusedBySystem": {
-    "sourceHash": "9b066c9"
+    "sourceHash": "d9f40b9"
   },
   "errors.eject.unmountRefusedByCmdr": "Cmdr zelf gebruikt daar nog iets. Wacht even en probeer het opnieuw, of verstuur een rapport als het blijft gebeuren.",
   "@errors.eject.unmountRefusedByCmdr": {
@@ -2361,9 +2449,9 @@
   "@errors.eject.unexpected": {
     "sourceHash": "2978e2a"
   },
-  "errors.mount.hostUnreachable": "Cmdr kon ‘{server}’ niet bereiken. Controleer of de server aanstaat en op hetzelfde netwerk zit als deze computer.",
+  "errors.mount.hostUnreachable": "{platform, select, windows {Cmdr kon ‘{server}’ niet bereiken. Controleer of de server aanstaat en op hetzelfde netwerk zit als deze pc.} other {Cmdr kon ‘{server}’ niet bereiken. Controleer of de server aanstaat en op hetzelfde netwerk zit als deze computer.}}",
   "@errors.mount.hostUnreachable": {
-    "sourceHash": "45ac92c"
+    "sourceHash": "5e2f5c7"
   },
   "errors.mount.timeout": "Cmdr heeft gewacht, maar ‘{server}’ reageerde niet op tijd. Controleer of de server aanstaat en bereikbaar is, en probeer het dan opnieuw.",
   "@errors.mount.timeout": {
@@ -2393,17 +2481,17 @@
   "@errors.mount.cancelled": {
     "sourceHash": "bc771b3"
   },
-  "errors.mount.unsupportedProtocol": "Deze computer en ‘{server}’ hebben geen SMB-versie gemeen. Schakel SMB 2 of later in bij de instellingen van de server en probeer het dan opnieuw.",
+  "errors.mount.unsupportedProtocol": "{platform, select, windows {Deze pc en ‘{server}’ hebben geen SMB-versie gemeen. Schakel SMB 2 of later in bij de instellingen van de server en probeer het dan opnieuw.} other {Deze computer en ‘{server}’ hebben geen SMB-versie gemeen. Schakel SMB 2 of later in bij de instellingen van de server en probeer het dan opnieuw.}}",
   "@errors.mount.unsupportedProtocol": {
-    "sourceHash": "8afe4cb"
+    "sourceHash": "b7d61a2"
   },
   "errors.mount.mountRefused": "Je bent ingelogd bij ‘{server}’, maar de server wilde ‘{share}’ niet openen. Controleer de instellingen van de gedeelde map op de server en probeer het dan opnieuw.",
   "@errors.mount.mountRefused": {
     "sourceHash": "6cf694d"
   },
-  "errors.mount.mountMissing": "Je computer meldde dat ‘{share}’ op ‘{server}’ verbonden was, maar de gedeelde map verscheen nooit. Probeer het opnieuw.",
+  "errors.mount.mountMissing": "{platform, select, windows {Je pc meldde dat ‘{share}’ op ‘{server}’ verbonden was, maar de gedeelde map verscheen nooit. Probeer het opnieuw.} other {Je computer meldde dat ‘{share}’ op ‘{server}’ verbonden was, maar de gedeelde map verscheen nooit. Probeer het opnieuw.}}",
   "@errors.mount.mountMissing": {
-    "sourceHash": "72ab946"
+    "sourceHash": "9d2f8d5"
   },
   "errors.mount.gvfsMissing": "Om op Linux verbinding te maken met netwerkshares is GVFS nodig. Installeer het pakket gvfs-smb van je distributie en probeer het dan opnieuw.",
   "@errors.mount.gvfsMissing": {
@@ -2413,9 +2501,9 @@
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"
   },
-  "errors.shareList.hostUnreachable": "Cmdr kon ‘{server}’ niet bereiken. Controleer of de server aanstaat en op hetzelfde netwerk zit als deze computer.",
+  "errors.shareList.hostUnreachable": "{platform, select, windows {Cmdr kon ‘{server}’ niet bereiken. Controleer of de server aanstaat en op hetzelfde netwerk zit als deze pc.} other {Cmdr kon ‘{server}’ niet bereiken. Controleer of de server aanstaat en op hetzelfde netwerk zit als deze computer.}}",
   "@errors.shareList.hostUnreachable": {
-    "sourceHash": "45ac92c"
+    "sourceHash": "5e2f5c7"
   },
   "errors.shareList.timeout": "Cmdr heeft gewacht, maar ‘{server}’ reageerde niet op tijd. Probeer het zo meteen opnieuw.",
   "@errors.shareList.timeout": {
@@ -2436,6 +2524,18 @@
   "errors.shareList.signatureInvalid": "‘{server}’ antwoordde zonder geldige handtekening, dus Cmdr vertrouwde het antwoord niet. Een haperend netwerkapparaat kan dit veroorzaken, maar ook iemand die met de verbinding knoeit. Probeer het opnieuw, en als het blijft gebeuren, controleer dan je netwerk.",
   "@errors.shareList.signatureInvalid": {
     "sourceHash": "6523e32"
+  },
+  "errors.shareList.negotiationInvalid": "‘{server}’ bevestigde de beveiligingsinstellingen die met Cmdr waren afgesproken niet, dus Cmdr verbrak de verbinding. Een server die niet goed werkt kan dit veroorzaken, maar ook iemand die met de verbinding knoeit. Als het blijft gebeuren, controleer dan je netwerk en de instellingen van de server.",
+  "@errors.shareList.negotiationInvalid": {
+    "sourceHash": "80739f5"
+  },
+  "errors.shareList.encryptionUnavailable": "‘{server}’ accepteert alleen versleutelde verbindingen, maar kon met Cmdr geen manier afspreken om de verbinding te versleutelen. Controleer de SMB-versleutelingsinstellingen van de server.",
+  "@errors.shareList.encryptionUnavailable": {
+    "sourceHash": "ea3a52f"
+  },
+  "errors.shareList.encryptionRequired": "‘{server}’ kan deze verbinding niet versleutelen, en in Cmdr staat ‘Altijd SMB-versleuteling vereisen’ aan. Controleer de SMB-versleutelingsinstellingen van de server.",
+  "@errors.shareList.encryptionRequired": {
+    "sourceHash": "4dff9ea"
   },
   "errors.shareList.protocolError": "Er ging iets mis bij het opvragen van de gedeelde mappen van ‘{server}’. Probeer het zo meteen opnieuw.",
   "@errors.shareList.protocolError": {
@@ -2477,17 +2577,17 @@
   "@errors.write.duplicateSourceNames.suggestion.copy": {
     "sourceHash": "8bc2d76"
   },
-  "errors.write.sourcesSpanVolumes.title": "Een deel van je selectie staat in een weergave",
+  "errors.write.sourcesSpanVolumes.title": "Een deel van je selectie staat in een back-up, archief of git-geschiedenis",
   "@errors.write.sourcesSpanVolumes.title": {
-    "sourceHash": "0dad5e0"
+    "sourceHash": "078417c"
   },
   "errors.write.sourcesSpanVolumes.message": "{path} staat in de momentopnames van een back-up, in een archief of in de geschiedenis van een repo, en de rest van je selectie niet, dus Cmdr kan niet alles samen lezen. Er is niets gewijzigd.",
   "@errors.write.sourcesSpanVolumes.message": {
     "sourceHash": "46a2988"
   },
-  "errors.write.sourcesSpanVolumes.suggestion": "Doe het in twee stappen: eerst alleen de onderdelen in de weergave, dan de rest.",
+  "errors.write.sourcesSpanVolumes.suggestion": "Doe het in twee stappen: eerst alleen die onderdelen, dan de rest.",
   "@errors.write.sourcesSpanVolumes.suggestion": {
-    "sourceHash": "c2f9729"
+    "sourceHash": "322f8f7"
   },
   "errors.write.duplicateSourceNames.suggestion.move": "Verplaats ze een voor een, of wijzig eerst de naam van een ervan.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
@@ -2537,6 +2637,90 @@
   "@errors.write.namedLeavesRefused.suggestion.routeCannotName": {
     "sourceHash": "b1e881c"
   },
+  "errors.listing.smbEncryptionRequired.title": "De verbinding met deze gedeelde map is niet versleuteld",
+  "@errors.listing.smbEncryptionRequired.title": {
+    "sourceHash": "c1b612e"
+  },
+  "errors.listing.smbEncryptionRequired.explanation": "In Cmdr staat ‘Altijd SMB-versleuteling vereisen’ aan en de verbinding met `{path}` kan niet worden versleuteld, dus Cmdr heeft deze map niet geopend. Er is niets via die verbinding verstuurd.",
+  "@errors.listing.smbEncryptionRequired.explanation": {
+    "sourceHash": "5eeef51"
+  },
+  "errors.listing.smbEncryptionRequired.suggestion": "Dit kun je proberen:\n- Log in met een account: gastverbindingen kunnen niet worden versleuteld\n- Zet SMB-versleuteling aan op de server\n- Zet ‘Altijd SMB-versleuteling vereisen’ uit in Instellingen, als je het niet nodig hebt",
+  "@errors.listing.smbEncryptionRequired.suggestion": {
+    "sourceHash": "f16274b"
+  },
+  "errors.volume.encryptionRequired": "De verbinding met deze gedeelde map kan niet worden versleuteld en in Cmdr staat ‘Altijd SMB-versleuteling vereisen’ aan.",
+  "@errors.volume.encryptionRequired": {
+    "sourceHash": "9db2055"
+  },
+  "errors.volume.negotiationInvalid": "De server bevestigde de beveiligingsinstellingen die met Cmdr waren afgesproken niet, dus Cmdr verbrak de verbinding.",
+  "@errors.volume.negotiationInvalid": {
+    "sourceHash": "4ac2873"
+  },
+  "errors.volume.encryptionUnavailable": "Deze gedeelde map accepteert alleen versleutelde verbindingen en de server kon met Cmdr geen manier afspreken om de verbinding te versleutelen.",
+  "@errors.volume.encryptionUnavailable": {
+    "sourceHash": "f20d547"
+  },
+  "errors.write.smbEncryptionRequired.title": "Verbinding niet versleuteld",
+  "@errors.write.smbEncryptionRequired.title": {
+    "sourceHash": "2b4d731"
+  },
+  "errors.write.smbEncryptionRequired.message": "De verbinding met de gedeelde map kan niet worden versleuteld en in Cmdr staat ‘Altijd SMB-versleuteling vereisen’ aan, dus Cmdr heeft de bewerking gestopt.",
+  "@errors.write.smbEncryptionRequired.message": {
+    "sourceHash": "ec53744"
+  },
+  "errors.write.smbEncryptionRequired.suggestion": "Log in met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in Instellingen.",
+  "@errors.write.smbEncryptionRequired.suggestion": {
+    "sourceHash": "20a90d4"
+  },
+  "errors.listing.smbNegotiationInvalid.title": "De server bevestigde deze verbinding niet",
+  "@errors.listing.smbNegotiationInvalid.title": {
+    "sourceHash": "ab3a914"
+  },
+  "errors.listing.smbNegotiationInvalid.explanation": "De server bevestigde de beveiligingsinstellingen die met Cmdr waren afgesproken niet, dus Cmdr verbrak de verbinding en opende `{path}` niet. Een server die niet goed werkt kan dit veroorzaken, maar ook iemand die met de verbinding knoeit.",
+  "@errors.listing.smbNegotiationInvalid.explanation": {
+    "sourceHash": "44135d7"
+  },
+  "errors.listing.smbNegotiationInvalid.suggestion": "Controleer je netwerk en de instellingen van de server, en maak dan opnieuw verbinding.",
+  "@errors.listing.smbNegotiationInvalid.suggestion": {
+    "sourceHash": "a84a62d"
+  },
+  "errors.listing.smbEncryptionUnavailable.title": "Deze gedeelde map accepteert alleen versleutelde verbindingen",
+  "@errors.listing.smbEncryptionUnavailable.title": {
+    "sourceHash": "1e50748"
+  },
+  "errors.listing.smbEncryptionUnavailable.explanation": "De gedeelde map accepteert alleen versleutelde verbindingen en de server kon met Cmdr geen manier afspreken om de verbinding te versleutelen, dus Cmdr opende `{path}` niet.",
+  "@errors.listing.smbEncryptionUnavailable.explanation": {
+    "sourceHash": "60d4768"
+  },
+  "errors.listing.smbEncryptionUnavailable.suggestion": "Controleer de SMB-versleutelingsinstellingen van de server.",
+  "@errors.listing.smbEncryptionUnavailable.suggestion": {
+    "sourceHash": "f522ddb"
+  },
+  "errors.write.smbNegotiationInvalid.title": "Verbinding niet bevestigd",
+  "@errors.write.smbNegotiationInvalid.title": {
+    "sourceHash": "a4a73e3"
+  },
+  "errors.write.smbNegotiationInvalid.message": "De server bevestigde de beveiligingsinstellingen die met Cmdr waren afgesproken niet, dus Cmdr verbrak de verbinding en stopte de bewerking. Een server die niet goed werkt kan dit veroorzaken, maar ook iemand die met de verbinding knoeit.",
+  "@errors.write.smbNegotiationInvalid.message": {
+    "sourceHash": "3e9802e"
+  },
+  "errors.write.smbNegotiationInvalid.suggestion": "Controleer je netwerk en de instellingen van de server, en maak dan opnieuw verbinding.",
+  "@errors.write.smbNegotiationInvalid.suggestion": {
+    "sourceHash": "a84a62d"
+  },
+  "errors.write.smbEncryptionUnavailable.title": "Gedeelde map vereist versleuteling",
+  "@errors.write.smbEncryptionUnavailable.title": {
+    "sourceHash": "9986cc3"
+  },
+  "errors.write.smbEncryptionUnavailable.message": "De gedeelde map accepteert alleen versleutelde verbindingen en de server kon met Cmdr geen manier afspreken om de verbinding te versleutelen, dus Cmdr heeft de bewerking gestopt.",
+  "@errors.write.smbEncryptionUnavailable.message": {
+    "sourceHash": "fafa49f"
+  },
+  "errors.write.smbEncryptionUnavailable.suggestion": "Controleer de SMB-versleutelingsinstellingen van de server.",
+  "@errors.write.smbEncryptionUnavailable.suggestion": {
+    "sourceHash": "f522ddb"
+  },
   "errors.listing.linkNeedsConsent.title": "Deze map staat op een andere server",
   "@errors.listing.linkNeedsConsent.title": {
     "sourceHash": "c37d453"
@@ -2549,7 +2733,7 @@
   "@errors.listing.linkNeedsConsent.suggestion": {
     "sourceHash": "991cb6c"
   },
-  "errors.volume.linkNeedsConsent": "Dit ligt achter een link naar een andere server waar Cmdr nog niet mag inloggen. Open de map in een paneel om te beslissen.",
+  "errors.volume.linkNeedsConsent": "Dit ligt achter een link naar een andere server waar inloggen voor Cmdr nog niet is toegestaan. Open de map in een paneel om te beslissen.",
   "@errors.volume.linkNeedsConsent": {
     "sourceHash": "79ff9fe"
   },
@@ -2557,7 +2741,7 @@
   "@errors.write.linkNeedsConsent.title": {
     "sourceHash": "ff31c7f"
   },
-  "errors.write.linkNeedsConsent.message": "Een link op {server} leidt naar {target}, en Cmdr mag daar nog niet inloggen, dus er is niets naar die server gegaan.",
+  "errors.write.linkNeedsConsent.message": "Een link op {server} leidt naar {target}, en inloggen is daar voor Cmdr nog niet toegestaan, dus er is niets naar die server gegaan.",
   "@errors.write.linkNeedsConsent.message": {
     "sourceHash": "7893ce9"
   },

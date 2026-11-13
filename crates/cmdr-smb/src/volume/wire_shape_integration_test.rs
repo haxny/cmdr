@@ -42,7 +42,7 @@ use cmdr_fs::volume::{StreamLength, WriteMode};
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_hinted_read_leaves_as_one_compound_frame() {
-    let vol = make_docker_volume().await;
+    let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     vol.create_directory(Path::new(&dir)).await.unwrap();
@@ -88,13 +88,14 @@ async fn smb_integration_a_hinted_read_leaves_as_one_compound_frame() {
 /// connection until the whole body arrived (cmdr-reports#15: 23 s for 8 MiB on
 /// a 375 KB/s link).
 ///
-/// The streaming side reads `(0, 4)`: CREATE, two READs, CLOSE as loose
-/// requests, and the body reaches the consumer in more than one chunk, which is
+/// The streaming side reads `(1, 8)`: the open as one compound (CREATE plus
+/// the four queries that name the file's version, smb2 0.43, what makes the
+/// download resumable: `resume.rs`), then two READs and a CLOSE, and the body reaches the consumer in more than one chunk, which is
 /// what lets the copy's progress and liveness watchdog see it move.
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_the_compound_read_stops_at_one_download_chunk() {
-    let vol = make_docker_volume().await;
+    let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     vol.create_directory(Path::new(&dir)).await.unwrap();
@@ -108,7 +109,7 @@ async fn smb_integration_the_compound_read_stops_at_one_download_chunk() {
     );
     for (size, expected_frames, expected_chunks, what) in [
         (chunk, (1, 3), 1, "a file of exactly one chunk takes the compound path"),
-        (chunk + 1, (0, 4), 2, "a file one byte over a chunk streams"),
+        (chunk + 1, (1, 8), 2, "a file one byte over a chunk streams"),
     ] {
         let data: Vec<u8> = (0..=255u8).cycle().take(size).collect();
         let path = format!("{}/boundary-{size}.bin", dir);
@@ -151,7 +152,7 @@ async fn smb_integration_the_compound_read_stops_at_one_download_chunk() {
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_measured_fast_link_compounds_a_multi_chunk_file() {
-    let vol = make_docker_volume().await;
+    let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     vol.create_directory(Path::new(&dir)).await.unwrap();
@@ -259,7 +260,7 @@ async fn smb_integration_a_streamed_read_ends_before_the_close_is_answered() {
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_single_shot_write_leaves_as_one_compound_frame() {
-    let vol = make_docker_volume().await;
+    let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     vol.create_directory(Path::new(&dir)).await.unwrap();
@@ -325,7 +326,7 @@ async fn smb_integration_a_single_shot_write_leaves_as_one_compound_frame() {
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_dated_single_shot_write_adds_one_frame_for_its_date() {
-    let vol = make_docker_volume().await;
+    let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     vol.create_directory(Path::new(&dir)).await.unwrap();
@@ -460,7 +461,7 @@ async fn smb_integration_a_staged_write_over_the_quick_write_limit_streams() {
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_warm_uplink_lifts_the_promise_and_the_promised_write_is_one_frame() {
-    let vol = make_docker_volume().await;
+    let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     vol.create_directory(Path::new(&dir)).await.unwrap();
@@ -867,7 +868,7 @@ async fn smb_integration_a_prefetch_the_credit_window_cant_fund_streams_on_the_m
 #[tokio::test]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_delete_is_one_compound_frame_for_a_file_and_a_folder() {
-    let vol = make_docker_volume().await;
+    let vol = make_counting_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     vol.create_directory(Path::new(&dir)).await.unwrap();

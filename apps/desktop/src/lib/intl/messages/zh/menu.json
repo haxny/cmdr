@@ -71,9 +71,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "设置…",
+  "menu.app.settings": "{platform, select, windows {设置} other {设置…}}",
   "@menu.app.settings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "menu.app.services": "服务",
   "@menu.app.services": {
@@ -147,13 +147,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFinder": "在 Finder 中显示",
-  "@menu.file.showInFinder": {
-    "sourceHash": "c2a9c77"
-  },
-  "menu.file.showInFileManager": "在文件管理器中显示",
+  "menu.file.showInFileManager": "{platform, select, macos {在 Finder 中显示} windows {在文件资源管理器中显示} other {在文件管理器中显示}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "3ca4dad"
+    "sourceHash": "21f1ff1"
   },
   "menu.file.openTerminalHere": "在此处打开终端",
   "@menu.file.openTerminalHere": {
@@ -162,6 +158,10 @@
   "menu.file.getInfo": "显示简介",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.quit": "{platform, select, windows {退出 Cmdr} other {退出 Cmdr}}",
+  "@menu.file.quit": {
+    "sourceHash": "af7cf85"
   },
   "menu.file.quickLook": "快速查看",
   "@menu.file.quickLook": {
@@ -175,17 +175,17 @@
   "@menu.edit.redo": {
     "sourceHash": "7427398"
   },
-  "menu.edit.undoTrash": "撤销移到废纸篓",
+  "menu.edit.undoTrash": "{platform, select, windows {撤销删除} other {撤销移到废纸篓}}",
   "@menu.edit.undoTrash": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "menu.edit.undoTrashOne": "撤销将“{name}”移到废纸篓",
+  "menu.edit.undoTrashOne": "{platform, select, windows {撤销删除“{name}”} other {撤销将“{name}”移到废纸篓}}",
   "@menu.edit.undoTrashOne": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "menu.edit.undoTrashMany": "撤销将 {countText} 个项目移到废纸篓",
+  "menu.edit.undoTrashMany": "{platform, select, windows {撤销删除 {countText} 个项目} other {撤销将 {countText} 个项目移到废纸篓}}",
   "@menu.edit.undoTrashMany": {
-    "sourceHash": "bb9192a"
+    "sourceHash": "4ad492a"
   },
   "menu.edit.cut": "剪切",
   "@menu.edit.cut": {
@@ -299,6 +299,10 @@
   "@menu.view.calculateFolderSizes": {
     "sourceHash": "d2a83da"
   },
+  "menu.view.fullScreen": "全屏",
+  "@menu.view.fullScreen": {
+    "sourceHash": "674fe2a"
+  },
   "menu.view.commandPalette": "命令面板…",
   "@menu.view.commandPalette": {
     "sourceHash": "6b1c93d"
@@ -396,9 +400,9 @@
   "@menu.go.rootFolder": {
     "sourceHash": "6d92528"
   },
-  "menu.go.home": "个人",
+  "menu.go.home": "{platform, select, windows {用户文件夹} other {个人}}",
   "@menu.go.home": {
-    "sourceHash": "3a78695"
+    "sourceHash": "4ff1502"
   },
   "menu.go.goToPath": "前往文件夹…",
   "@menu.go.goToPath": {
@@ -572,6 +576,18 @@
   "@menu.context.openWithDefault": {
     "sourceHash": "32a7cca"
   },
+  "menu.context.openWithPinned": "{app} (always)",
+  "@menu.context.openWithPinned": {
+    "sourceHash": "42f77aa"
+  },
+  "menu.context.openWithAlways": "Always open .{ext} files with",
+  "@menu.context.openWithAlways": {
+    "sourceHash": "a575375"
+  },
+  "menu.context.openWithAlwaysSystem": "Use the macOS default",
+  "@menu.context.openWithAlwaysSystem": {
+    "sourceHash": "6a5833f"
+  },
   "menu.context.openWithOther": "其他…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
@@ -651,6 +667,14 @@
   "menu.volume.ejectBusy": "推出（{name}）（占用中）",
   "@menu.volume.ejectBusy": {
     "sourceHash": "e2145a6"
+  },
+  "menu.volume.detachShare": "{platform, select, macos {推出（{name}）} windows {断开连接（{name}）} other {卸载（{name}）}}",
+  "@menu.volume.detachShare": {
+    "sourceHash": "458748f"
+  },
+  "menu.volume.detachShareBusy": "{platform, select, macos {推出（{name}）（占用中）} windows {断开连接（{name}）（占用中）} other {卸载（{name}）（占用中）}}",
+  "@menu.volume.detachShareBusy": {
+    "sourceHash": "d3578bf"
   },
   "menu.volume.ejectAll": "全部推出",
   "@menu.volume.ejectAll": {

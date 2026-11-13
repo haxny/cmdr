@@ -53,7 +53,7 @@ first (`Bezig met {destination} bewerken`); `totdat je antwoordt` (`reageren` is
 `Naam van {countText} onderdeel gewijzigd` (Finder); lifecycle words from `queue.row.status`; You → `Jij`; `vastgelegd`
 (tentative); `Niet terug te draaien`; `Terugdraaibewerking` over `Terugdraaiing`.
 
-## Terugdraaien (`fileOperations.cancelRollback.*`, `fileOperations.rollbackConfirm.*`, `queue.row.statusAwaitingAnswer`/`awaitingAnswerTooltip`, `queue.row.reversalInFolder`, `transferProgress.foregroundBusyToast`, `fileOperations.transferProgress.rollbackTooltip`/`.rollbackTooltipStopAndMoveBack`/`.rollbackAlreadyLandedTooltip`, `operationLog.dialog.finishRollBack`, `operationLog.rollback.partiallyRolledBackNotice`)
+## Terugdraaien (`fileOperations.cancelRollback.*`, `fileOperations.rollbackConfirm.*`, `queue.row.statusAwaitingAnswer`/`awaitingAnswerTooltip`, `queue.row.reversalInFolder`, `transferProgress.foregroundBusyToast`, `fileOperations.transferProgress.rollbackTooltip`/`.rollbackTooltipStopAndMoveBack`/`.rollbackAlreadyLandedTooltip`, `operationLog.dialog.rollBackRest`, `operationLog.rollback.partiallyRolledBackNotice`)
 
 - "Leave alone" → `ongemoeid laten` (as `askCmdr.renameUndo.skipReason.*`), never `overgeslagen`. ⚠️
   `reason.folderNotEmpty.named`/`.counted` stay byte-identical to their `skipReason` twins.
@@ -96,7 +96,7 @@ all four facts (trash downloads, whole-selection delete only, the service keeps 
 - `Deze bestandsnaam kan niet worden gebruikt` (Finder `RN31`), no period: it's inserted before
   `‘{name}’ behoudt zijn naam.` Chain toast: `Eén ander bestand` (Finder `MR101_V2`), `net als ‘{name}’: {reason}`.
 
-## Toon info en Beveiligd (`errors.write.fileLocked.*`, `errors.write.permissionDenied.suggestion.deleteMac`)
+## Toon info en Beveiligd (`errors.write.fileLocked.*`, `errors.write.permissionDenied.suggestion.delete`)
 
 `deselecteer ‘Beveiligd’` is Finder's advice (`NE18`); `Vergrendeld` stays for other locks (the git index lock).
 
@@ -253,7 +253,7 @@ the key. `favoritesCantAddHere`: reason after a colon, `netwerkshares` (`gedeeld
 `Geen volledige schijftoegang` (System Settings `ALL_FILES`), shared by `bannerTitle.denied`;
 `bestanden die macOS voor zichzelf houdt`, ❌ never a feature name.
 
-## Namen die er hetzelfde uitzien (`fileOperations.transferProgress.lookAlikeHint`, `errors.listing.ambiguousName.title`, `errors.volume.ambiguousName`, `ai.secretError.keychainBody`)
+## Namen die er hetzelfde uitzien (`fileOperations.transferProgress.lookAlikeHint`, `errors.listing.ambiguousName.title`, `errors.volume.ambiguousName`, `ai.secretError.body`)
 
 `onderdeel` even in Keychain Access (`Alle onderdelen`); `item` only for non-files. `slaat ze anders op` over `spellen`;
 `Met ‘Overschrijf’ vervang je …`.
@@ -308,6 +308,11 @@ AOSP: `USB-foutopsporing` (`SettingsLib` `enable_adb`), `‘Toestaan’` (System
 
 `systeemeigen` (MS) to introduce, `de systeemverbinding` once SMB is clear; `4x zo langzaam als` (tentative, no pile
 precedent); `Probeer direct te verbinden` echoes `Verbind direct`.
+
+## SMB-versleuteling vereisen (`settings.network.requireSmbEncryption.*`, `*encryptionRequired*`, `*EncryptionRequired*`)
+
+Label `Altijd SMB-versleuteling vereisen` (`vereist` is the catalog's verb, 15+ keys); elsewhere quote it plus
+`staat aan` / `aanstaat` (the `… staat uit` pattern), never paraphrase "is set to". Managed value `Altijd vereist`.
 
 ## S3 (`servers.sheet.s3*`, `servers.refusal.s3*`, `*ShareLink*`, `*.coldStorage*`, `fileOperations.s3Cost.*`)
 

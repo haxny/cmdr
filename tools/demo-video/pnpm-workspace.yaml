@@ -1,0 +1,18 @@
+# A standalone pnpm root, so installs here never touch the monorepo's workspace or lockfile.
+# Same install-side guardrails as the repo root's `pnpm-workspace.yaml`.
+packages: []
+
+minimumReleaseAge: 4320
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+# Vetted in the root `pnpm-workspace.yaml`: an old major that predates npm's provenance rollout.
+trustPolicyExclude:
+  - semver@6.3.1
+
+# esbuild's postinstall only verifies the native binary that its optional platform package already ships.
+allowBuilds:
+  esbuild: false
+
+# Remotion pins zod 4.5.4 exactly, below GHSA-mrhx-c7xc-m3w5's fix (4.6.6). Zod 4.6 is a minor, so Remotion's schemas run unchanged; drop this once Remotion's own pin passes 4.6.6.
+overrides:
+  zod@4: ^4.6.6

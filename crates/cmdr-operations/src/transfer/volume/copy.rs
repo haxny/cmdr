@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
@@ -185,6 +185,7 @@ impl crate::Operations {
 
         // Optimization: If both volumes are local filesystem paths, use the battle-tested
         // copy.rs implementation which has proper cancellation support via macOS copyfile API.
+        #[cfg(not(target_family = "wasm"))]
         if let Some((src_root, dest_root)) = super::native_roots(source_volume.as_ref(), dest_volume.as_ref()) {
             log::debug!(
                 "copy_between_volumes: both volumes are local, delegating to native copy (src={}, dest={})",
@@ -215,6 +216,7 @@ impl crate::Operations {
                 leaves: config.leaves.rebased(|p| super::on_local_root(&src_root, p)),
                 space_shortfall: config.space_shortfall,
                 source_kinds: config.source_kinds,
+                mac_only_files: config.mac_only_files,
                 ..Default::default()
             };
 
@@ -231,12 +233,12 @@ impl crate::Operations {
             // (`crates/cmdr-operations/src/transfer_sides.rs`).
             use crate::transfer_sides::{TransferSide, TransferSides};
             let sides = TransferSides::new(
-                TransferSide::new(
+                TransferSide::at_start(
                     source_volume_id.clone(),
                     source_volume.name().to_string(),
                     src_root.clone(),
                 ),
-                TransferSide::new(
+                TransferSide::at_start(
                     dest_volume_id.clone(),
                     dest_volume.name().to_string(),
                     dest_root.clone(),
@@ -273,7 +275,8 @@ impl crate::Operations {
         let state = Arc::new(
             self.new_operation_state(Duration::from_millis(config.progress_interval_ms))
                 .with_journal_volumes(source_volume_id.clone(), dest_volume_id.clone())
-                .with_conflict_policy(config.conflict_resolution),
+                .with_conflict_policy(config.conflict_resolution)
+                .leaving_out(config.mac_only_files),
         );
         let journal_source_volume_id = source_volume_id.clone();
         let journal_dest_volume_id = dest_volume_id.clone();
@@ -412,6 +415,25 @@ impl crate::Operations {
                         log::warn!(
                             target: "copy",
                             "copy_between_volumes: operation {} needs user input: detail={:?}",
+                            op_id,
+                            failure.error.log_detail()
+                        );
+                        events.emit_error(write_error_event_from(
+                            &state,
+                            op_id.to_string(),
+                            WriteOperationType::Copy,
+                            failure,
+                        ));
+                    }
+                    Err(failure) if failure.error.is_expected_refusal() => {
+                        // The world said no (a permission, a full disk, a file gone
+                        // or open somewhere else) and the dialog says what to do, so no
+                        // error report: `warn` keeps it below the auto-report threshold
+                        // (cmdr-reports#99, #111). The same rule as the frontend's
+                        // `logLevelFor`: `WriteOperationError::is_expected_refusal`.
+                        log::warn!(
+                            target: "copy",
+                            "copy_between_volumes: operation {} refused: detail={:?}",
                             op_id,
                             failure.error.log_detail()
                         );
@@ -797,7 +819,7 @@ pub async fn copy_volumes_with_progress(
     let files_done_atomic = Arc::new(AtomicUsize::new(0));
     let files_skipped_atomic = Arc::new(AtomicUsize::new(0));
     let bytes_skipped_atomic = Arc::new(AtomicU64::new(0));
-    let last_progress_mutex = Arc::new(std::sync::Mutex::new(Instant::now()));
+    let last_progress_mutex = Arc::new(std::sync::Mutex::new(crate::rt::now()));
     let files_done;
     let bytes_done;
     let mut files_skipped;
@@ -1149,6 +1171,25 @@ pub async fn copy_volumes_with_progress(
         // Every replacement is in, so what they replaced goes.
         displaced.discard_all(&dest_volume).await;
 
+        // "Complete" means safe to eject: the destination's closing barrier
+        // (one per device on the local disk, nothing on a remote backend). A
+        // copy deletes nothing, so a refusal completes with the typed warning,
+        // as the local engine's does (`durability::unconfirmed_copy`).
+        let durability_unconfirmed = match dest_volume.flush_writes().await {
+            Ok(()) => None,
+            Err(e) => {
+                log::warn!(
+                    target: "write_durability",
+                    "copy_volumes_with_progress: op={} completes without proof its output is durable ({})",
+                    operation_id,
+                    cmdr_fs::log_error::LogError(&e)
+                );
+                Some(super::super::super::types::DurabilityUnconfirmed {
+                    volume_name: state.sides.as_ref().map(|sides| sides.destination.volume_name.clone()),
+                })
+            }
+        };
+
         events.emit_complete(WriteCompleteEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Copy,
@@ -1159,7 +1200,7 @@ pub async fn copy_volumes_with_progress(
             top_level_skipped: None,
             refused: None,
             metadata_left_behind: state.metadata_losses.left_behind(operation_id),
-            durability_unconfirmed: None,
+            durability_unconfirmed,
             locked_kept: None,
             already_gone: None,
         });
@@ -1328,6 +1369,9 @@ mod precheck_tests;
 #[cfg(test)]
 #[path = "copy_prescan_reuse_tests.rs"]
 mod prescan_reuse_tests;
+#[cfg(test)]
+#[path = "copy_resume_tests.rs"]
+mod resume_tests;
 #[cfg(test)]
 #[path = "copy_retry_tests.rs"]
 mod retry_tests;

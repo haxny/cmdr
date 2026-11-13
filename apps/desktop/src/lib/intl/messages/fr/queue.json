@@ -15,9 +15,9 @@
   "@queue.empty.body": {
     "sourceHash": "89e6045"
   },
-  "queue.row.label": "{type, select, copy {Copie} move {Déplacement} delete {Suppression} trash {Placement dans la corbeille} rename {Renommage} create_folder {Création du dossier} create_file {Création du fichier} archive_edit {Modification de l’archive} compress {Compression} other {En cours}}",
+  "queue.row.label": "{platform, select, windows {{type, select, copy {Copie} move {Déplacement} delete {Suppression} trash {Déplacement vers la Corbeille} rename {Renommage} create_folder {Création du dossier} create_file {Création du fichier} archive_edit {Modification de l’archive} compress {Compression} tag {Modification des tags} other {En cours}}} other {{type, select, copy {Copie} move {Déplacement} delete {Suppression} trash {Placement dans la corbeille} rename {Renommage} create_folder {Création du dossier} create_file {Création du fichier} archive_edit {Modification de l’archive} compress {Compression} tag {Modification des tags} other {En cours}}}}",
   "@queue.row.label": {
-    "sourceHash": "3c8e776"
+    "sourceHash": "6210892"
   },
   "queue.row.reversalMovingBack": "Remise en place des fichiers",
   "@queue.row.reversalMovingBack": {
@@ -30,6 +30,10 @@
   "queue.row.reversalRenamingBack": "Restauration des anciens noms",
   "@queue.row.reversalRenamingBack": {
     "sourceHash": "3e00fd5"
+  },
+  "queue.row.reversalRestoringTags": "Restauration des anciens tags",
+  "@queue.row.reversalRestoringTags": {
+    "sourceHash": "1b063e8"
   },
   "queue.row.reversalInFolder": "dans {folder}",
   "@queue.row.reversalInFolder": {
@@ -156,9 +160,9 @@
   "@queue.toolbar.selectedCount": {
     "sourceHash": "5f13640"
   },
-  "queue.failureToast.title": "{type, select, copy {La copie n’a pas pu se terminer} move {Le déplacement n’a pas pu se terminer} delete {La suppression n’a pas pu se terminer} trash {Le placement dans la corbeille n’a pas pu se terminer} rename {Le renommage n’a pas pu se terminer} create_folder {La création du dossier n’a pas pu se terminer} create_file {La création du fichier n’a pas pu se terminer} archive_edit {La modification de l’archive n’a pas pu se terminer} other {N’a pas pu se terminer}}",
+  "queue.failureToast.title": "{platform, select, windows {{type, select, copy {La copie n’a pas pu se terminer} move {Le déplacement n’a pas pu se terminer} delete {La suppression n’a pas pu se terminer} trash {Le déplacement vers la Corbeille n’a pas pu se terminer} rename {Le renommage n’a pas pu se terminer} create_folder {La création du dossier n’a pas pu se terminer} create_file {La création du fichier n’a pas pu se terminer} archive_edit {La modification de l’archive n’a pas pu se terminer} other {N’a pas pu se terminer}}} other {{type, select, copy {La copie n’a pas pu se terminer} move {Le déplacement n’a pas pu se terminer} delete {La suppression n’a pas pu se terminer} trash {Le placement dans la corbeille n’a pas pu se terminer} rename {Le renommage n’a pas pu se terminer} create_folder {La création du dossier n’a pas pu se terminer} create_file {La création du fichier n’a pas pu se terminer} archive_edit {La modification de l’archive n’a pas pu se terminer} other {N’a pas pu se terminer}}}}",
   "@queue.failureToast.title": {
-    "sourceHash": "b5f2b47"
+    "sourceHash": "6055ffa"
   },
   "queue.failureToast.action": "Afficher dans la file d’attente des opérations",
   "@queue.failureToast.action": {

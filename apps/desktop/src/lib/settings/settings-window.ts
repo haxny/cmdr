@@ -27,6 +27,7 @@ import { getEffectiveScale } from '#lib/text-size.svelte.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { decorateChildWindowTitle, isE2eRun, orderChildWindowToBackInE2e } from '#lib/app-mode.js'
 import { readMainRect, readMonitors, readSavedRect, resolveChildPosition } from '#lib/window-positioning.js'
+import { scheduleShowFallback } from '#lib/child-window-show.js'
 import type { SettingId } from './types'
 
 const log = getAppLogger('settings')
@@ -83,6 +84,8 @@ export type SettingsSurface =
   | 'volume-breadcrumb'
   /** The servers hub's "Turn it on in Settings" link, deep-linking to `network.enabled`. */
   | 'servers-hub'
+  /** A share refused under "Always require SMB encryption" (the pane's error screen or reconnect view), deep-linking to that switch. */
+  | 'smb-encryption-refusal'
   /** A pane's ADB refusal with no platform tools to talk to, deep-linking to the Android section. */
   | 'adb-refusal'
   /** The downloads "Stop showing these" notification toast. */
@@ -99,6 +102,8 @@ export type SettingsSurface =
   | 'quick-look-toast'
   /** The report dialogs' "Attach my email" label, deep-linking to the contact-email row. */
   | 'attach-email'
+  /** The copy, move, and compress dialog's "Skip Mac-only hidden files" link, deep-linking to that row. */
+  | 'transfer-dialog'
   /** The function-key-bar-hidden toast, deep-linking to the "Show function key bar" row. */
   | 'function-key-bar-toast'
   /** The first-reveal notice, deep-linking to the "Show in Finder" card. */
@@ -219,6 +224,10 @@ export async function openSettingsWindow(surface: SettingsSurface, section?: str
     resizable: true,
     decorations: true,
     focus: !isE2e,
+    // Created hidden; the settings page shows it, sliding in, once it's ready
+    // (`#lib/child-window-show`). E2E keeps the immediate show, since
+    // `orderChildWindowToBackInE2e` below owns that window's ordering.
+    visible: isE2e,
     // Translucent glass backdrop via the macOS `NSVisualEffectView` material,
     // UNLESS the user reduces transparency (then open opaque). The settings
     // window is the only one that opts into vibrancy; the main window is plain
@@ -256,6 +265,9 @@ export async function openSettingsWindow(surface: SettingsSurface, section?: str
         })
     })
   }
+
+  // Shows the window anyway if its page never gets to (`#lib/child-window-show`).
+  if (!isE2e) scheduleShowFallback('settings')
 
   // E2E: push the window behind everything so a run's Settings windows don't pop
   // in front of the developer's work. No-op outside E2E. See `orderChildWindowToBackInE2e`.

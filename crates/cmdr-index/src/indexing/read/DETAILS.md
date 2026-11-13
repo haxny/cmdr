@@ -116,7 +116,8 @@ mutate registry state.
   volume from a listing path (the always-visible active-drive badge); the id form is keyed by `volume.id` (the per-drive
   dropdown rows). Both return the same shape. `next_sweep_due_at` is computed here so the sweep-window length stays in
   the policy module (owned by `../reconcile/DETAILS.md`), not duplicated in the frontend. It also carries
-  `unreadable_locations` + `unreadable_retried`, so a finished index can admit it has holes (below).
+  `unreadable_locations` + `unreadable_retried` + `unreadable_settled`, so a finished index can admit it has holes
+  (below).
 
 ### A stopped volume's database answers reads
 
@@ -136,11 +137,11 @@ into its index space against the root its last walk recorded (`volume_path`), th
 - A volume that comes live mid-read is safe: both are read-only WAL readers beside the lifecycle's writer.
 
 **What a COMPLETED index couldn't read** (`unreadable_ground`). A finished walk can hold no rows for directories it was
-refused (`Denied`), ones Cmdr declines to read at all (`Declined`), and ones that stopped answering (`Abandoned`), so
-"done" can mean "done, with holes" and the badge has to be able to say so. The status carries a COUNT of places
-(`cmdr_fs::path_locations::location_count` over all three lists — the same rule search's coverage note uses, so the two
-surfaces can't disagree about one drive) plus whether any of it is the retryable kind, which is the only distinction the
-badge makes: what to DO about a refusal is search's note, not a tooltip's job.
+refused (`Denied`, `OffLimits`), ones Cmdr declines to read at all (`Declined`), and ones that stopped answering
+(`Abandoned`), so "done" can mean "done, with holes" and the badge has to be able to say so. The status carries a COUNT
+of places (`cmdr_fs::path_locations::location_count` over every list — the same rule search's coverage note uses, so the
+two surfaces can't disagree about one drive) plus whether any of it is the retryable kind, which is the only distinction
+the badge makes: what to DO about a refusal is search's note, not a tooltip's job.
 
 ⚠️ **The completion gate is what makes it affordable**, not just meaningful. The coverage descent stops at the first
 fully covered subtree, so on a complete index with no holes it answers at the volume root immediately, and with holes it
@@ -148,6 +149,16 @@ walks only the ancestor chains leading to them (76 cut points on a real machine)
 most of the drive and this would be a full descent — on a call the badge makes on every scan and freshness event. ❌
 Don't lift the gate. A mount-rooted volume with no recorded `volume_path` reports nothing rather than falling back to
 `/`, which would answer for the boot disk instead.
+
+⚠️ **The walk gate is the other half** (`settled_unreadable_ground`). A cover walk on a COMPLETED index leaves every
+directory it has listed so far at `listed_epoch > 0, min_subtree_epoch == 0` until its sizes roll up, so a descent
+mid-walk reads all of that ground in one read transaction, on every status read. That's what blocked `cmdr://state` for
+over 90 s during a walk of a share (#870). So while a walk holds ground on the volume (`cover::ground_being_walked` over
+the volume root), the read answers from the last settled count and sets `unreadable_settled: false`; the snapshot is
+keyed by `scan_completed_at`, so a rebuilt index never inherits it. The badge keeps showing that count meanwhile: a
+search walks often, and a note that blinked out per walk would read as the problem coming and going. ❌ Don't key the
+snapshot by `CoverageToken` instead: it moves on inserts and epoch bumps only, so a walk that re-lists existing rows
+leaves it unchanged while the holes move.
 
 **Every per-path read is keyed by a volume the CALLER names** (`list_dir_children_on_volume`, `get_dir_stats_on_volume`,
 `get_dir_stats_batch_on_volume`, and the `Index::list_children` / `dir_stats` / `dir_stats_batch` methods over them). A
@@ -268,11 +279,12 @@ Both epoch fields plus `entries.unreadable_cause`. Descending from the scope roo
   child directories and classify each.
 - `listed_epoch == 0 && unreadable_cause != 0` ⇒ **unreadable**. Cut; reported rather than dropped, in the list its
   CAUSE names. Nothing is coming for that subtree right now, so offering it as frontier would be a promise no walk
-  keeps. The three answers stay APART all the way to the screen (`CoverageMap::permission_denied` / `::declined` /
-  `::abandoned`), because each is a different sentence: `Denied` is the one a user can act on, `Declined` is a standing
-  policy over a NAS snapshot tree, and `Abandoned` is ground Cmdr gave up on and retries on a backoff. "Grant Full Disk
-  Access" over either of the last two is advice that does nothing. The causes themselves are `../store/DETAILS.md` §
-  "What coverage needs".
+  keeps. The four answers stay APART all the way to the screen (`CoverageMap::permission_denied` / `::off_limits` /
+  `::declined` / `::abandoned`), because each is a different sentence: `Denied` is the one a user can act on (Full Disk
+  Access), `OffLimits` is a refusal nothing opens (POSIX permissions, SIP), `Declined` is a standing policy over a NAS
+  snapshot tree, and `Abandoned` is ground Cmdr gave up on and retries on a backoff. "Grant Full Disk Access" over any
+  of the last three is advice that does nothing. The causes themselves are `../store/DETAILS.md` § "What coverage
+  needs".
 
   ⚠️ **An `abandoned` list is a hole in an otherwise complete answer, and only this list says so.** Those subtrees left
   the frontier, so nothing else in a coverage answer hints that they were skipped; a caller reporting how complete its

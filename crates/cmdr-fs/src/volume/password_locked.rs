@@ -21,7 +21,7 @@ use super::VolumeError;
 #[serde(rename_all = "camelCase")]
 pub enum UnlockOutcome {
     /// Kept without checking it (an archive): the next read decrypts, or fails
-    /// with `VolumeError::NeedsPassword { wrong_attempt: true }`.
+    /// with `VolumeError::NeedsPassword { wrong_attempt: true, .. }`.
     Stored,
     /// Checked and kept: the container opened with it.
     Unlocked,

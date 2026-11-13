@@ -7,13 +7,18 @@
 //! path-based forms resolve the owning volume via `routing::volume_id_for_local_path`
 //! and map the read path into the volume's index space via `routing::index_read_path`.
 
+use std::collections::HashMap;
 use std::sync::atomic::Ordering;
+use std::sync::{LazyLock, Mutex};
+
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::coverage::{self, CoverageDimension};
 use super::enrichment::get_read_pool_for;
 use super::pending_sizes::{PendingView, get_pending_sizes_for};
 use crate::indexing::events::{DEBUG_STATS, IndexDebugStatusResponse, IndexStatusResponse, VolumeIndexStatus};
 use crate::indexing::host;
+use crate::indexing::lifecycle::cover::ground_being_walked;
 use crate::indexing::lifecycle::manager::IndexManager;
 use crate::indexing::lifecycle::state::{
     INDEX_REGISTRY, IndexPhase, get_freshness, index_failure, is_active, volume_kind,
@@ -57,9 +62,10 @@ pub fn get_volume_index_status(volume_id: &str) -> VolumeIndexStatus {
     // with holes". Gated on completion for two reasons that happen to agree: it
     // is the only state where the question means anything, and it is the only
     // state where the answer is cheap (below).
-    let unreadable = scan_completed_at
-        .map(|_| unreadable_ground(volume_id, volume_path.as_deref()))
-        .unwrap_or_default();
+    let (unreadable, unreadable_settled) = match scan_completed_at {
+        Some(completed_at) => settled_unreadable_ground(volume_id, volume_path.as_deref(), completed_at),
+        None => (UnreadableGround::default(), true),
+    };
 
     // The shallow-anchor sweep bookkeeping (how many "macOS lost track of changes"
     // signals we coalesced since the last sweep, and when the next one is due).
@@ -90,12 +96,14 @@ pub fn get_volume_index_status(volume_id: &str) -> VolumeIndexStatus {
         next_sweep_due_at,
         unreadable_locations: unreadable.locations,
         unreadable_retried: unreadable.retried,
+        unreadable_settled,
         live_watch: volume_kind(volume_id).is_none_or(IndexVolumeKind::has_live_watch),
+        holds_index_storage: volume_id == ROOT_VOLUME_ID,
     }
 }
 
 /// Ground a completed index holds no rows for, summarized for a badge.
-#[derive(Default)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct UnreadableGround {
     /// How many PLACES that is, folders grouped by parent.
     locations: u32,
@@ -106,16 +114,26 @@ struct UnreadableGround {
     retried: bool,
 }
 
-/// Ask a COMPLETED volume what it couldn't read.
+/// The last [`unreadable_ground`] answer each completed volume settled on, with
+/// the `scan_completed_at` it was read under, so a new index on the same volume
+/// id never inherits an old one's count. A leaf lock: nothing is called under it.
+static SETTLED_UNREADABLE: LazyLock<Mutex<HashMap<String, (u64, UnreadableGround)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// [`unreadable_ground`] for a completed volume, and whether the answer is
+/// current (`false`: a walk holds ground, so this is the last settled answer).
 ///
-/// ⚠️ **The completion gate is what makes this affordable**, not just meaningful.
-/// The coverage descent stops at the first fully covered subtree, so on a
-/// complete index with no holes it answers at the volume root and returns
-/// immediately; with holes it walks only the ancestor chains leading to them (76
-/// cut points on a real machine). On an INCOMPLETE index the frontier is most of
-/// the drive, and this would be a full descent on a call the badge makes on every
-/// scan and freshness event. ❌ Don't lift the gate.
-fn unreadable_ground(volume_id: &str, volume_path: Option<&str>) -> UnreadableGround {
+/// ⚠️ **The walk gate is the second half of what makes the descent affordable.**
+/// A walk leaves every directory it has listed so far listed but not yet covered
+/// until it rolls its sizes up, so a descent mid-walk reads all of that ground,
+/// in one read transaction, on every status read: `cmdr://state` blocked for
+/// over 90 s on one during a walk of a share (#870). ❌ Don't descend while a walk
+/// holds ground.
+fn settled_unreadable_ground(
+    volume_id: &str,
+    volume_path: Option<&str>,
+    completed_at: u64,
+) -> (UnreadableGround, bool) {
     let root = if volume_id == ROOT_VOLUME_ID {
         "/"
     } else {
@@ -124,19 +142,52 @@ fn unreadable_ground(volume_id: &str, volume_path: Option<&str>) -> UnreadableGr
             // A mount-rooted volume that never recorded where it was mounted has
             // no scope to ask about; saying nothing beats guessing `/`, which
             // would answer for the boot disk instead.
-            None => return UnreadableGround::default(),
+            None => return (UnreadableGround::default(), true),
         }
     };
+    let walked = || !ground_being_walked(volume_id, &[root.to_string()]).is_empty();
+    if walked() {
+        let last = SETTLED_UNREADABLE
+            .lock_ignore_poison()
+            .get(volume_id)
+            .filter(|(read_under, _)| *read_under == completed_at)
+            .map(|(_, ground)| *ground)
+            .unwrap_or_default();
+        return (last, false);
+    }
+    let ground = unreadable_ground(volume_id, root);
+    // A walk that started during the descent may have shown it half-listed
+    // ground, so only an answer nobody walked under becomes the snapshot.
+    if walked() {
+        return (ground, false);
+    }
+    SETTLED_UNREADABLE
+        .lock_ignore_poison()
+        .insert(volume_id.to_string(), (completed_at, ground));
+    (ground, true)
+}
+
+/// Ask a COMPLETED volume what it couldn't read, descending from its `root`.
+///
+/// ⚠️ **The completion gate is what makes this affordable**, not just meaningful.
+/// The coverage descent stops at the first fully covered subtree, so on a
+/// complete index with no holes it answers at the volume root and returns
+/// immediately; with holes it walks only the ancestor chains leading to them (76
+/// cut points on a real machine). On an INCOMPLETE index the frontier is most of
+/// the drive, and this would be a full descent on a call the badge makes on every
+/// scan and freshness event. ❌ Don't lift the gate, and ❌ don't call this while
+/// a walk holds ground ([`settled_unreadable_ground`] says why).
+fn unreadable_ground(volume_id: &str, root: &str) -> UnreadableGround {
     let Ok(map) = coverage::coverage_on_volume(volume_id, root, CoverageDimension::Listing) else {
         return UnreadableGround::default();
     };
     let retried = !map.abandoned.is_empty();
-    // All three causes count toward the same sentence: whatever the reason, those
-    // files aren't in the index and a search here is honestly narrow. Which of the
-    // three it was, and what (if anything) to do about it, is search's coverage
+    // Every cause counts toward the same sentence: whatever the reason, those
+    // files aren't in the index and a search here is honestly narrow. Which of
+    // them it was, and what (if anything) to do about it, is search's coverage
     // note — a badge tooltip is not where somebody grants Full Disk Access.
     let mut unread = map.permission_denied;
-    unread.extend(map.declined);
+    unread.extend(map.off_limits.into_iter().chain(map.declined));
     unread.extend(map.abandoned);
     UnreadableGround {
         locations: cmdr_fs::path_locations::location_count(&unread),
@@ -177,10 +228,18 @@ fn disabled_status_response() -> IndexStatusResponse {
     }
 }
 
-/// Get the current indexing status for a volume.
+/// Get the current indexing status for a volume. A paused one's last-scan facts are read off its file, off the lock.
 pub fn get_status(volume_id: &str) -> Result<IndexStatusResponse, String> {
     let reg = INDEX_REGISTRY.lock().map_err(|e| format!("Lock poisoned: {e}"))?;
     match reg.get(volume_id).map(|i| &i.phase) {
+        Some(IndexPhase::Paused { db_path, .. }) => {
+            let db_path = db_path.clone();
+            drop(reg);
+            Ok(IndexStatusResponse {
+                index_status: StoredIndex::open(&db_path).and_then(|stored| stored.last_scan()).ok(),
+                ..disabled_status_response()
+            })
+        }
         // A `Failed` volume reports the same not-scanning shape as disabled — its
         // distinct state rides `freshness: Failed` + `failure` on
         // `VolumeIndexStatus`, not this scan-progress response.
@@ -227,7 +286,13 @@ pub fn get_status(volume_id: &str) -> Result<IndexStatusResponse, String> {
 pub fn get_debug_status(volume_id: &str) -> Result<IndexDebugStatusResponse, String> {
     let reg = INDEX_REGISTRY.lock().map_err(|e| format!("Lock poisoned: {e}"))?;
     match reg.get(volume_id).map(|i| &i.phase) {
-        None | Some(IndexPhase::ShuttingDown { .. } | IndexPhase::Failed { .. } | IndexPhase::Detached { .. }) => {
+        None
+        | Some(
+            IndexPhase::ShuttingDown { .. }
+            | IndexPhase::Failed { .. }
+            | IndexPhase::Detached { .. }
+            | IndexPhase::Paused { .. },
+        ) => {
             // `Detached` reports the same shape as `get_status` gives it: a scan
             // starting, with none of the manager-held debug counters available.
             let base = if matches!(reg.get(volume_id).map(|i| &i.phase), Some(IndexPhase::Detached { .. })) {
@@ -614,7 +679,7 @@ mod tests {
     fn volume_index_status_for_external_drive_resolves_to_the_drive_not_root() {
         #[cfg(target_os = "macos")]
         let ext_root = "/Volumes/StatusTestExt";
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "linux")]
         let ext_root = "/media/StatusTestExt";
 
         let ext_id = "volumes-status-test-ext";

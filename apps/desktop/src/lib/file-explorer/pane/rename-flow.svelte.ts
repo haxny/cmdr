@@ -1,19 +1,13 @@
-import { refreshListing } from '#lib/tauri-commands/index.js'
-import { moveToTrash, type RenameValidityResult } from '#lib/tauri-commands/index.js'
-import { asMutationError } from '#lib/file-operations/mutation-error.js'
-import { renderMutationError } from '#lib/file-operations/mutation-error-messages.js'
 import { validateFilename } from '#lib/utils/filename-validation.js'
-import { fileExtension, nameKindOf, kindOfRenamedName, withExtension } from '#lib/utils/file-extension.js'
+import { nameKindOf } from '#lib/utils/file-extension.js'
 import { cancelClickToRename } from '../rename/rename-activation'
-import { executeRenameSave, performRename, checkPermission, type RenameResult } from '../rename/rename-operations'
+import { executeRenameSave, checkPermission, type RenameResult } from '../rename/rename-operations'
 import { getSetting } from '#lib/settings/index.js'
-import type { RenameConflictResolution } from '../rename/rename-operations'
 import { addToastForPane, dismissTransientToastsForPane, type ToastOriginPane } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { pathInsideArchive } from './archive-paths'
 import { rowIsServedByGitPortal } from './volume-capabilities'
-import { paneOffersTrash } from './trash-availability'
-import { getVolumes } from '#lib/stores/volume-store.svelte.js'
+import { createRenameDialogAnswers } from './rename-dialog-answers.svelte'
 import type { FileEntry } from '../types'
 import type { StartRenameOptions } from './types'
 import type { createRenameState, RenameSessionId, RenameTarget } from '../rename/rename-state.svelte'
@@ -22,6 +16,11 @@ import { createChainReports } from '../rename/chain-reports'
 import { createSiblingNames, type ListingScope } from '../rename/sibling-names'
 import { createChainMoveDialog } from './rename-move-dialog'
 import { createRenameNeighbour } from './rename-neighbour'
+import { createRenameToolCommit } from './rename-tool-commit'
+import type { Initiator } from '#lib/tauri-commands/index.js'
+import { captureFocusOrigin, restoreFocus as restoreFocusTo, type FocusOrigin } from '#lib/ui/focus-restore.js'
+import { startedByWhenGuarded, type ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
+import { lastName } from '#lib/path/grammar.js'
 
 export interface RenameFlowDeps {
   rename: ReturnType<typeof createRenameState>
@@ -53,6 +52,9 @@ export interface RenameFlowDeps {
    * live editor to close.
    */
   onConfirmRenameAsMove: (request: RenameAsMoveRequest) => void
+  /** Whether a folder's editor may open: refused for the person's own home folder, it says why in the editor's place
+   *  (`home-folder-guard.ts`). Absent, the editor opens at once (the headless tests). */
+  passesHomeFolderGuard?: (path: string) => Promise<boolean>
 }
 
 /** What the Move dialog needs to confirm a rename that copies. */
@@ -61,6 +63,22 @@ export interface RenameAsMoveRequest {
   parentPath: string
   newName: string
   isDirectory: boolean
+  initiator: Initiator
+  /** The editor that handed this over opened by itself, so the Move dialog must arm too. */
+  guard: boolean
+}
+
+/** Who a rename session answers to. Absent from `startRename`, it's a person's F2. */
+interface RenameOrigin {
+  initiator: Initiator
+  startedBy?: ToolInitiator
+}
+
+const PERSON_RENAMING: RenameOrigin = { initiator: 'user' }
+
+function renameOriginOf(options: StartRenameOptions | undefined): RenameOrigin {
+  if (options?.initiator === undefined) return PERSON_RENAMING
+  return { initiator: options.initiator, startedBy: startedByWhenGuarded(options.initiator, options.guard) }
 }
 
 export function createRenameFlow(deps: RenameFlowDeps) {
@@ -69,17 +87,6 @@ export function createRenameFlow(deps: RenameFlowDeps) {
   // Rename feedback is pane-local: tag it so only this pane's navigation clears it.
   const addToast = (content: Parameters<typeof addToastForPane>[1], options?: Parameters<typeof addToastForPane>[2]) =>
     addToastForPane(deps.paneId, content, options)
-
-  // Extension change dialog state
-  let extensionDialogState = $state<{ oldExtension: string; newExtension: string; isDirectory: boolean } | null>(null)
-
-  // Conflict dialog state
-  let conflictDialogState = $state<{
-    validity: RenameValidityResult
-    trimmedName: string
-    /** Whether the file being clobbered has a Trash to go to, read when the dialog opened. */
-    supportsTrash: boolean
-  } | null>(null)
 
   // Post-rename: name to select after file watcher refresh
   let pendingCursorName = $state<string | null>(null)
@@ -143,11 +150,35 @@ export function createRenameFlow(deps: RenameFlowDeps) {
   // the flow must not yank focus back to this pane when it finishes.
   let commitFromClickAway = false
 
-  /** Hands focus back to the pane, unless a click already claimed it. */
+  // Where focus was when a tool opened the editor. Someone mid-sentence in the rail goes back to their
+  // sentence: the pane would take their next keys, where Enter opens a file and F8 trashes one.
+  let toolOpenedFrom: FocusOrigin | null = null
+
+  /** Hands focus back to where it came from, unless a click already claimed it. */
   function restoreFocus() {
     if (commitFromClickAway) return
-    onRequestFocus()
+    const origin = toolOpenedFrom
+    toolOpenedFrom = null
+    if (origin) restoreFocusTo(origin)
+    else onRequestFocus()
   }
+
+  function closeAndRefocus() {
+    closeEditor()
+    restoreFocus()
+  }
+
+  // The extension and conflict questions, and what their answers do (`rename-dialog-answers.svelte.ts`).
+  const dialogs = createRenameDialogAnswers({
+    rename,
+    paneId: deps.paneId,
+    getListingId: deps.getListingId,
+    getCurrentPath: deps.getCurrentPath,
+    getVolumeId: deps.getVolumeId,
+    saveSkippingExtensionCheck: () => void executeFlow(true),
+    land: handleRenameResult,
+    closeAndRefocus,
+  })
 
   // When true, treat the extension-change policy as 'yes' for the current rename
   // session (no warning/dialog). Set by an auto-started rename (paste-clipboard-
@@ -182,7 +213,11 @@ export function createRenameFlow(deps: RenameFlowDeps) {
    * the Move dialog's in-place rename), so this is where a row the `.git` portal
    * serves is refused. Returns whether the editor opened.
    */
-  function activateRename(entry: Pick<FileEntry, 'path' | 'name' | 'isDirectory' | 'isPackage'>, initialName?: string) {
+  function activateRename(
+    entry: Pick<FileEntry, 'path' | 'name' | 'isDirectory' | 'isPackage'>,
+    initialName?: string,
+    origin: RenameOrigin = PERSON_RENAMING,
+  ) {
     if (rowIsServedByGitPortal(entry.path)) {
       if (rename.active) closeEditor()
       addToast(tString('fileExplorer.readOnly.gitPortalMessage'), { level: 'info' })
@@ -195,6 +230,8 @@ export function createRenameFlow(deps: RenameFlowDeps) {
       parentPath: deps.getCurrentPath(),
       isDirectory: entry.isDirectory,
       nameKind: nameKindOf(entry),
+      initiator: origin.initiator,
+      startedBy: origin.startedBy,
     }
 
     rename.activate(target)
@@ -259,7 +296,33 @@ export function createRenameFlow(deps: RenameFlowDeps) {
     // The next session validates its extension under the user's own setting;
     // only an auto-started rename (paste-clipboard-as-file) suppresses that.
     suppressExtensionWarningOnce = false
-    activateRename(entry)
+    activateWhenNotHome(entry)
+  }
+
+  /** Bumped by every activation request, so a guard answer for an older one drops. */
+  let homeGuardRequest = 0
+
+  /**
+   * [`activateRename`] for a person's or an agent's F2, after the home-folder guard.
+   * Only a folder can be (or hold) a home folder, so a file opens at once; a folder's
+   * editor waits for the answer (one cheap IPC), so a refused one never shows.
+   */
+  function activateWhenNotHome(
+    entry: Pick<FileEntry, 'path' | 'name' | 'isDirectory' | 'isPackage'>,
+    initialName?: string,
+    origin: RenameOrigin = PERSON_RENAMING,
+  ): void {
+    const request = ++homeGuardRequest
+    const guard = deps.passesHomeFolderGuard
+    if (!entry.isDirectory || guard === undefined || pathInsideArchive(entry.path)) {
+      activateRename(entry, initialName, origin)
+      return
+    }
+    void guard(entry.path).then((passes) => {
+      if (request !== homeGuardRequest) return
+      // Refused: the refusal's own dialog took over, and no editor ever opened.
+      if (passes) activateRename(entry, initialName, origin)
+    })
   }
 
   // The row beside the editor for a chained step, anchored on the editor's own file (`rename-neighbour.ts`).
@@ -421,22 +484,11 @@ export function createRenameFlow(deps: RenameFlowDeps) {
         // A click-away already spent the blur, so arming it would eat the NEXT
         // cancel (the user's Escape) instead.
         suppressBlurCancel = !commitFromClickAway
-        extensionDialogState = {
-          oldExtension: result.oldExtension,
-          newExtension: result.newExtension,
-          isDirectory: target.isDirectory,
-        }
+        dialogs.askExtension(result, target)
         break
       case 'conflict':
         suppressBlurCancel = !commitFromClickAway
-        // Snapshot at open: the dialog lives for a few seconds, and the answer
-        // decides which buttons it draws, so re-deriving it mid-dialog could move
-        // the primary action under the user's hand.
-        conflictDialogState = {
-          validity: result.validity,
-          trimmedName,
-          supportsTrash: paneOffersTrash(deps.getVolumeId(), deps.getCurrentPath(), getVolumes()),
-        }
+        dialogs.askConflict(result, trimmedName)
         break
       case 'success':
         finalizeRename(result.newName)
@@ -452,7 +504,14 @@ export function createRenameFlow(deps: RenameFlowDeps) {
   }
 
   function renameAsMoveRequest(target: RenameTarget, newName: string): RenameAsMoveRequest {
-    return { sourcePath: target.path, parentPath: target.parentPath, newName, isDirectory: target.isDirectory }
+    return {
+      sourcePath: target.path,
+      parentPath: target.parentPath,
+      newName,
+      isDirectory: target.isDirectory,
+      initiator: target.initiator,
+      guard: target.startedBy !== undefined,
+    }
   }
 
   /** Closes the editor and its dialogs, and hands focus back to the pane. */
@@ -460,8 +519,7 @@ export function createRenameFlow(deps: RenameFlowDeps) {
     clearPendingRenameActivation()
     endChain()
     closeEditor()
-    extensionDialogState = null
-    conflictDialogState = null
+    dialogs.dismiss()
     suppressExtensionWarningOnce = false
     restoreFocus()
   }
@@ -504,12 +562,28 @@ export function createRenameFlow(deps: RenameFlowDeps) {
     handleRenameResult(result, target, trimmedName, sessionId)
   }
 
+  /** What typing into the editor does: the field, and its validation. */
+  function applyName(value: string) {
+    rename.setCurrentName(value)
+    dismissTransientToastsForPane(deps.paneId)
+    const extensionPolicy = effectiveExtensionPolicy()
+    const result = validateFilename(
+      value,
+      rename.target?.originalName ?? '',
+      deps.getCurrentPath(),
+      siblingNames.names,
+      extensionPolicy,
+      rename.target?.nameKind ?? 'file',
+    )
+    rename.setValidation(result)
+  }
+
   return {
     get extensionDialogState() {
-      return extensionDialogState
+      return dialogs.extensionDialogState
     },
     get conflictDialogState() {
-      return conflictDialogState
+      return dialogs.conflictDialogState
     },
     get pendingCursorName() {
       return pendingCursorName
@@ -522,6 +596,8 @@ export function createRenameFlow(deps: RenameFlowDeps) {
       // A fresh startRename supersedes any pending auto-activation poll, and
       // opens a new chain: this is the activation no arrow asked for.
       clearPendingRenameActivation()
+      // A guard answer still on its way belongs to the press this one replaces.
+      homeGuardRequest++
       endChain()
       moveDialog.startChain()
 
@@ -529,10 +605,12 @@ export function createRenameFlow(deps: RenameFlowDeps) {
       suppressExtensionWarningOnce = options?.suppressExtensionWarning ?? false
       const expectedName = options?.expectedName
       const initialName = options?.initialName
+      const origin = renameOriginOf(options)
+      toolOpenedFrom = origin.startedBy ? captureFocusOrigin() : null
 
       const commitTarget = options?.commitTarget
       if (commitTarget && initialName !== undefined) {
-        const name = commitTarget.path.slice(commitTarget.path.lastIndexOf('/') + 1)
+        const name = lastName(commitTarget.path)
         if (!activateRename({ ...commitTarget, name }, initialName)) return
         if (rename.severity === 'error') {
           // Nobody is typing into an editor here, so the reason goes out and the session ends.
@@ -553,7 +631,7 @@ export function createRenameFlow(deps: RenameFlowDeps) {
         const entry = deps.getEntryUnderCursor()
         if (!entry || entry.name === '..') return false
         if (expectedName !== undefined && entry.name !== expectedName) return false
-        activateRename(entry, initialName)
+        activateWhenNotHome(entry, initialName, origin)
         return true
       }
 
@@ -574,6 +652,9 @@ export function createRenameFlow(deps: RenameFlowDeps) {
       }, RENAME_ACTIVATION_POLL_MS)
     },
 
+    /** The editor came down from outside the flow (its file went): focus goes where the flow's would. */
+    restoreFocusAfterEditor: restoreFocus,
+
     /** Drops what a chain reported about the listing the pane is leaving. */
     forgetChainReports(): void {
       chainReports.forget()
@@ -584,30 +665,29 @@ export function createRenameFlow(deps: RenameFlowDeps) {
       cancelClickToRename()
       endChain()
       closeEditor()
-      extensionDialogState = null
-      conflictDialogState = null
+      dialogs.dismiss()
       suppressExtensionWarningOnce = false
       restoreFocus()
     },
 
-    handleRenameInput(value: string) {
-      rename.setCurrentName(value)
-      dismissTransientToastsForPane(deps.paneId)
-      const extensionPolicy = effectiveExtensionPolicy()
-      const result = validateFilename(
-        value,
-        rename.target?.originalName ?? '',
-        deps.getCurrentPath(),
-        siblingNames.names,
-        extensionPolicy,
-        rename.target?.nameKind ?? 'file',
-      )
-      rename.setValidation(result)
-    },
+    handleRenameInput: applyName,
 
     handleRenameSubmit() {
       submitEditor()
     },
+
+    /** The MCP `dialog_confirm`: commits the open editor, under `name` when given. */
+    commitFromTool: createRenameToolCommit({
+      rename,
+      applyName,
+      closeAndRefocus,
+      extensionPolicy: effectiveExtensionPolicy,
+      getVolumeId: deps.getVolumeId,
+      setPendingCommit: (pending) => {
+        pendingCommit = pending
+      },
+      land: handleRenameResult,
+    }),
 
     /**
      * The user clicked somewhere outside the editor: save, the way Finder does.
@@ -620,7 +700,7 @@ export function createRenameFlow(deps: RenameFlowDeps) {
       if (!rename.active || pendingCommit) return
       // The editor stays mounted under the extension/conflict dialogs, so clicking
       // a dialog button reaches here too. The dialog owns the decision.
-      if (extensionDialogState || conflictDialogState) return
+      if (dialogs.isAsking) return
 
       if (rename.severity === 'error') {
         // Don't trap the click and don't swallow the reason: drop the edit and say
@@ -642,87 +722,9 @@ export function createRenameFlow(deps: RenameFlowDeps) {
       })
     },
 
-    handleExtensionKeepOld() {
-      extensionDialogState = null
-      if (rename.target) {
-        // Put the old extension back, also when the edit removed it or added one
-        // where there was none, so "Keep" always means the original extension.
-        const { originalName, nameKind } = rename.target
-        const oldExt = fileExtension(originalName, nameKind)
-        const typed = rename.getTrimmedName()
-        rename.setCurrentName(withExtension(typed, oldExt, kindOfRenamedName(nameKind, typed)))
-      }
-      rename.requestRefocus()
-    },
-
-    handleExtensionUseNew() {
-      extensionDialogState = null
-      void executeFlow(true)
-    },
-
-    handleConflictResolve(resolution: RenameConflictResolution) {
-      const target = rename.target
-      const sessionId = rename.sessionId
-      const trimmedName = conflictDialogState?.trimmedName
-      conflictDialogState = null
-
-      if (!target || !trimmedName) {
-        closeEditor()
-        restoreFocus()
-        return
-      }
-
-      const currentVolumeId = deps.getVolumeId()
-
-      switch (resolution) {
-        case 'overwrite-trash': {
-          const conflictPath = target.parentPath + '/' + trimmedName
-          void moveToTrash(conflictPath)
-            .then(() => performRename(target, trimmedName, true, currentVolumeId))
-            .then((result) => {
-              handleRenameResult(result, target, trimmedName, sessionId)
-            })
-            .catch((e: unknown) => {
-              const failure = asMutationError(e)
-              if (failure?.type === 'timedOut') {
-                addToast(tString('fileExplorer.pane.trashUnconfirmedToast'), {
-                  level: 'warn',
-                  dismissal: 'persistent',
-                })
-                // Unforced: a top-up after an unconfirmed rename.
-                void refreshListing(deps.getListingId(), false)
-              } else {
-                // Worded in the user's language either way: a value that never
-                // reached the typed path reads as the backend's own honest
-                // fallback rather than as raw English.
-                addToast(
-                  renderMutationError(
-                    failure ?? { type: 'unexpected', detail: '' },
-                    target.isDirectory ? 'folder' : 'file',
-                  ),
-                  { level: 'error' },
-                )
-              }
-              if (rename.isSuperseded(sessionId)) return
-              closeEditor()
-              restoreFocus()
-            })
-          break
-        }
-        case 'overwrite-delete':
-          void performRename(target, trimmedName, true, currentVolumeId).then((result) => {
-            handleRenameResult(result, target, trimmedName, sessionId)
-          })
-          break
-        case 'cancel':
-          closeEditor()
-          restoreFocus()
-          break
-        case 'continue':
-          rename.requestRefocus()
-          break
-      }
-    },
+    handleExtensionKeepOld: dialogs.keepOldExtension,
+    handleExtensionUseNew: dialogs.useNewExtension,
+    handleConflictResolve: dialogs.resolveConflict,
 
     /**
      * Escape, Tab, or the editor losing focus: discard.

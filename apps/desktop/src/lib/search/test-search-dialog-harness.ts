@@ -44,6 +44,9 @@ import { vi } from 'vitest'
 import { mount, unmount, tick } from 'svelte'
 import { writable } from 'svelte/store'
 import type { SearchResultEntry, TranslateResult } from '#lib/ipc/bindings.js'
+import { primaryModifierInit } from '#lib/shortcuts/test-key-events.js'
+// The real bucket ladder: a pure function, and the image grid's analytics reads it.
+import { itemCountBucket } from '#lib/tauri-commands/analytics.js'
 
 /** Type-only, so naming the component here still imports nothing at runtime. */
 type SearchDialogComponent = typeof import('./SearchDialog.svelte').default
@@ -184,6 +187,7 @@ export function tauriCommandsMock(): Record<string, unknown> {
     searchFiles: searchFilesMock,
     searchFilesStreaming: searchFilesStreamingMock,
     cancelSearch: vi.fn(() => Promise.resolve(true)),
+    isSearchRunLive: vi.fn(() => Promise.resolve(true)),
     onSearchProgress: vi.fn((handler: (event: unknown) => void) => {
       liveListeners.progress.add(handler)
       return Promise.resolve(() => liveListeners.progress.delete(handler))
@@ -207,6 +211,7 @@ export function tauriCommandsMock(): Record<string, unknown> {
     showFileContextMenu: vi.fn(() => Promise.resolve()),
     showInFinder: vi.fn(() => Promise.resolve()),
     trackEvent: vi.fn(() => Promise.resolve()),
+    itemCountBucket,
     // The image-OCR grid (`ImageSearchResults`, rendered via `resultsExtra`) reaches these.
     mediaIndexSearchOcr: mediaSearchOcrMock,
     mediaIndexSearchSemantic: mediaSearchSemanticMock,
@@ -218,7 +223,7 @@ export function tauriCommandsMock(): Record<string, unknown> {
 
 /** The viewer's `mediaUrl`; a plain string is all the grid needs to render a tile. */
 export function mediaViewMock(): Record<string, unknown> {
-  return { mediaUrl: (token: string) => `cmdr-media://localhost/${token}` }
+  return { mediaUrl: (token: string) => `media://${token}` }
 }
 
 export function settingsMock(): Record<string, unknown> {
@@ -277,10 +282,19 @@ export async function resetSearchDialogTest(
   autoApplyListeners.clear()
 }
 
-export function dispatchKey(target: Element, key: string, meta = false, shift = false): KeyboardEvent {
+/** The dialog's footer button whose visible label is `label` (it carries no `aria-label`), or `null`. */
+export function footerButton(label: string): HTMLButtonElement | null {
+  const buttons = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.query-dialog__actions button'))
+  // A keyed button wraps its label in `.btn-label` beside the hint; an unkeyed one holds the label alone.
+  const labelOf = (button: HTMLButtonElement) => (button.querySelector('.btn-label') ?? button).textContent.trim()
+  return buttons.find((button) => labelOf(button) === label) ?? null
+}
+
+/** Dispatches a keydown; `primary` holds the platform's primary modifier (⌘ on macOS, Ctrl elsewhere). */
+export function dispatchKey(target: Element, key: string, primary = false, shift = false): KeyboardEvent {
   const event = new KeyboardEvent('keydown', {
     key,
-    metaKey: meta,
+    ...(primary ? primaryModifierInit() : {}),
     shiftKey: shift,
     bubbles: true,
     cancelable: true,

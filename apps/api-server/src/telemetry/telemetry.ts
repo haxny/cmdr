@@ -324,14 +324,30 @@ function writeCrashReportToD1(db: D1Database, report: CrashReport, derived: Cras
     .catch(() => {}) // Don't let D1 failure block the response
 }
 
+/** A release version: `MAJOR.MINOR.PATCH`. Everything that names a published build or lands in a stats row uses it. */
 export const versionPattern = /^\d+\.\d+\.\d+$/
+
+/**
+ * Any version a Cmdr build can run as: a release, or a semver pre-release (`0.58.1-pipelinetest.2`, which
+ * `release.sh -test` builds and installs for real). No build metadata (Cargo never sets it for us), and capped
+ * at 64 chars so a hostile client can't bloat a log line.
+ */
+const buildVersionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+const maxBuildVersionLength = 64
 
 // Update check proxy: tracks version and arch for active user counting, then redirects to latest.json
 telemetry.get('/update-check/:version', async (c) => {
   const { version } = c.req.param()
 
-  if (!versionPattern.test(version)) {
+  if (version.length > maxBuildVersionLength || !buildVersionPattern.test(version)) {
     return c.json({ error: 'Invalid version' }, 400)
+  }
+
+  // A pre-release build still gets the manifest (it updates to the next release like anyone), but no row:
+  // today every pre-release is David's pipeline test, not an active install, and the dashboard's version
+  // comparators assume `MAJOR.MINOR.PATCH`.
+  if (!versionPattern.test(version)) {
+    return c.redirect('https://getcmdr.com/latest.json', 302)
   }
 
   const arch = c.req.query('arch') ?? 'unknown'
@@ -439,8 +455,8 @@ function cappedUserAgent(userAgent: string | undefined): string | null {
 }
 
 const latestManifestUrl = 'https://getcmdr.com/latest.json'
-const githubLatestReleaseUrl = 'https://api.github.com/repos/vdavid/cmdr/releases/latest'
-const releasesPageUrl = 'https://github.com/vdavid/cmdr/releases/latest'
+const githubLatestReleaseUrl = 'https://api.github.com/repos/getcmdr/cmdr/releases/latest'
+const releasesPageUrl = 'https://github.com/getcmdr/cmdr/releases/latest'
 
 /** Five minutes of edge caching: a download burst costs one origin fetch, and a release goes live fast. */
 const latestVersionCacheSeconds = 300
@@ -512,8 +528,33 @@ telemetry.get('/download/:version/checksums', async (c) => {
     return c.redirect(releasesPageUrl, 302)
   }
 
-  return c.redirect(`https://github.com/vdavid/cmdr/releases/download/v${version}/checksums.txt`, 302)
+  return c.redirect(releaseFileUrl(version, 'checksums.txt'), 302)
 })
+
+/**
+ * The first release the EU mirror holds (backfilled on 2026-11-05; the release pipeline's `publish`
+ * job mirrors every later one before it goes Latest). GitHub Releases keeps every version.
+ */
+const firstMirroredVersion = [0, 59, 0] as const
+
+/** `version` is a validated `X.Y.Z` (`versionPattern`), so a plain numeric compare is exact. */
+function isMirrored(version: string): boolean {
+  const parts = version.split('.').map(Number)
+  for (let i = 0; i < firstMirroredVersion.length; i++) {
+    if (parts[i] !== firstMirroredVersion[i]) return parts[i] > firstMirroredVersion[i]
+  }
+  return true
+}
+
+/**
+ * Where a release file downloads from: the EU R2 mirror behind `download.getcmdr.com` for every
+ * version it holds, else the GitHub release. `docs/guides/releasing.md` § Where downloads are served from.
+ */
+function releaseFileUrl(version: string, file: string): string {
+  return isMirrored(version)
+    ? `https://download.getcmdr.com/v${version}/${file}`
+    : `https://github.com/getcmdr/cmdr/releases/download/v${version}/${file}`
+}
 
 telemetry.get('/download/:version/:arch', async (c) => {
   const { version: requestedVersion, arch } = c.req.param()
@@ -537,7 +578,7 @@ telemetry.get('/download/:version/:arch', async (c) => {
   // tauri-action names the Intel DMG `_x64.dmg`, not `_x86_64.dmg`. Map at the boundary;
   // we keep `x86_64` everywhere else (uname, Rust target triple, D1, telemetry, website).
   const fileArch = arch === 'x86_64' ? 'x64' : arch
-  const redirectUrl = `https://github.com/vdavid/cmdr/releases/download/v${version}/Cmdr_${version}_${fileArch}.dmg`
+  const redirectUrl = releaseFileUrl(version, `Cmdr_${version}_${fileArch}.dmg`)
 
   // Drop bot/unfurler hits before they reach D1, but still serve the file.
   const userAgent = c.req.header('user-agent')

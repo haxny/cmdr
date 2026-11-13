@@ -271,6 +271,10 @@ bundle unless noted.
 **Write `macOS 通知已關閉`, not `macOS通知已關閉`.** Insert a space on both sides of any Latin word, number, or
 placeholder embedded in Chinese text.
 
+**A runtime list join can still run tight** (`cfprefsd和其他程序` in `errors.eject.unmountRefusedByProcesses`): the
+platform list formatter joins Latin names with `和` and no space, and no catalog string controls that. It's a known
+locale-formatter limit, not an English source issue; don't hand-pad the placeholder around it.
+
 This is a **deliberate departure from Apple**, and the one place we don't follow Tier 1, so it's recorded with its
 evidence rather than left to drift:
 
@@ -468,6 +472,11 @@ CLDR category: **`other` only** (verified with `new Intl.PluralRules('zh-Hant').
   run, so § Spacing applies to it like any other; putting the tag where Chinese wants the object and continuing with
   `，` is what keeps the row reading as one line with a box in the middle. ❗ Don't wrap it in `「」`: it's a widget,
   not a quoted name.
+
+- **Consent wording stays exact.** "Stay home" in `ai.cloudConsent.askCmdr.protectedContents` is `只會留在你的 Mac 上`.
+  In `ai.cloudConsent.askCmdr.actions`, undoing an operation is `復原` (the dialog it opens), and so is undoing a tag
+  change (`標籤的更改可以復原`), since it runs through that same operation-log rollback. "Detach" in
+  `askCmdr.tool.eject.doing` is `卸下`, covering eject, unmount, and disconnect, since `退出` means eject alone.
 
 ### `*Aria` containment pairs that are load-bearing
 

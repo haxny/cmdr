@@ -59,7 +59,7 @@ Ranked by what losing them costs a user.
   prompt injection through file names and contents is in scope.
 - **A compromised update channel or maintainer account**: the GitHub account, the release workflow, the website host
   serving `latest.json`, or a signing key.
-- **The backend and its subprocessors** (Cloudflare, PostHog, GitHub, Resend, Google, Paddle, Hetzner): hold report and
+- **The backend and its subprocessors** (Cloudflare, PostHog, GitHub, SMTP2Go, Google, Paddle, Hetzner): hold report and
   telemetry data, never file contents.
 - **A malicious dependency or contributor.** One maintainer, AI-assisted development, outside PRs accepted
   (`docs/guides/handling-prs.md`).
@@ -109,14 +109,19 @@ risk.
     also shown to the person, and every refusal lands in the security event log. Mechanism:
     `apps/desktop/src-tauri/src/mcp/DETAILS.md` § Authentication, `docs/security.md` § Telling the person about a
     refused access attempt.
-  - **Apple Events** only navigate: an incoming file URL raises the window and moves the cursor, nothing more
-    (`apps/desktop/src-tauri/src/reveal/CLAUDE.md`). Cmdr registers no URL scheme and no Service of its own.
+  - **Apple Events and the "Open in Cmdr" service** only navigate: an incoming path raises the window, opens at most one
+    pane's worth of tabs, and moves the cursor, nothing more (`apps/desktop/src-tauri/src/reveal/CLAUDE.md`). Any app
+    can call the service. Cmdr registers no URL scheme.
+  - **The optional Finder extension** (`apps/desktop/finder-extension/CLAUDE.md`) is sandboxed, with no entitlement
+    beyond that, holds no logic, and is off until the person switches it on. Admins can block it by id or extension
+    point.
   - **Drag and drop in** opens the normal transfer confirmation.
   - **Process launches pass paths as argv**, never through a shell string. AppleScript takes paths through `on run argv`
     or `quoted form of`.
 - **Residual risk**:
-  - With MCP turned on, a holder of the token can run destructive tools without a dialog; that's the feature, for the
-    developer who turned it on.
+  - With MCP turned on, a holder of the token can work the app and read Cmdr's own views and what it shows, and can open
+    dialogs a person confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists
+    only in debug and `playwright-e2e` builds (`docs/security.md` § MCP direct mode).
   - `llama-server` has no API key, so any local process or user can run inference on it. It holds no user data beyond
     the current request. Low.
   - Keychain items use the default access control, so the user's other processes are trusted the way macOS trusts them.
@@ -145,10 +150,10 @@ risk.
     before reading status, so a repo's own commands never run (`crates/cmdr-git/CLAUDE.md`).
   - **Size caps before allocating**: the xz dictionary an archive asks for is capped, and a PDF page whose `Parent`
     chain loops reads as unparseable instead of recursing (`crates/cmdr-archive/src/read/DETAILS.md` § Resource caps,
-    `apps/desktop/src-tauri/src/agent/tools/DETAILS.md`).
+    `apps/desktop/src-tauri/src/tools/DETAILS.md`).
   - **Fuzzing**: fuzz targets cover archive names and indexes, PDF, image headers, and the S3, WebDAV, NFS, and ADB wire
-    parsers, on demand (`pnpm check fuzz`) and in the slow CI lane every six days (`fuzz/DETAILS.md`, which also lists
-    the findings and the one open upstream issue).
+    parsers, on demand (`pnpm check fuzz`) and in the slow CI lane nightly (`fuzz/DETAILS.md`, which also lists the
+    findings and the one open upstream issue).
 - **Residual risk**:
   - **Parsers run in Cmdr's process, unsandboxed, with Full Disk Access.** A memory-safety bug in a native dependency or
     Apple framework (ImageIO is a classic target) reached through a downloaded file would run with the user's full file
@@ -220,8 +225,9 @@ risk.
 ### 6. The update channel and the release pipeline
 
 - **Entry points**: `api.getcmdr.com/update-check` redirecting to `getcmdr.com/latest.json`; the archive download from
-  GitHub Releases; the in-place bundle sync on macOS; the release workflow on GitHub Actions; the maintainer's GitHub
-  account and laptop.
+  `download.getcmdr.com` (an EU R2 bucket on the Cloudflare account, written by the release workflow with the repo's
+  Cloudflare token; GitHub Releases for 0.59.0 and older); the in-place bundle sync on macOS; the release workflow on
+  GitHub Actions; the maintainer's GitHub account and laptop.
 - **Threats**: a forged or replayed update (tampering, elevation to every install); a stolen signing key; a compromised
   CI run or third-party action; a compromised maintainer account.
 - **Mitigations**:
@@ -262,9 +268,10 @@ risk.
     there's no second-person approval. High impact, low likelihood. Already listed on `/trust`.
   - **The tag-signature check catches mistakes, not someone who already holds tag rights.** A tag push runs the workflow
     and reads `.github/release-signers` from the tagged commit itself, so whoever can push a `v*` tag controls both.
-    What stops an attacker is who holds that right (admins only, behind hardware-key 2FA). Stronger options (a required
-    approval on the `release` environment, or a deployment-protection rule that verifies the signature outside the
-    tagged commit) would close this; neither is in place yet.
+    What stops an attacker is who holds that right (admins only, behind hardware-key 2FA). The `release` environment
+    requires David's approval with admin bypass off, so a pushed tag alone can't reach the signing keys: someone also
+    needs David's account to approve `sign` (`docs/guides/releasing.md` § Signing secrets). A deployment-protection rule
+    that verifies the tag signature outside the tagged commit would close the rest; it isn't in place yet.
   - **No reproducible builds**, so a reviewer can't rebuild and compare a release.
   - **A malicious build from inside the release pipeline still gets signed.** Signing locally checks where an archive
     was built, not what went into it, so a compromised third-party action or dependency in the compile job still ships
@@ -308,16 +315,20 @@ risk.
   names, `inspect_file` text, PDF pages, archive entry names, EXIF, OCR text); the model's replies, tool calls, and
   memory writes.
 - **Threats**: data sent to a third party (disclosure); a key harvested by a malicious base URL; injected instructions
-  steering the agent to propose harmful operations, to read and send sensitive content, or to plant persistent
+  steering the agent to start or propose harmful operations, to read and send sensitive content, or to plant persistent
   instructions in its memory.
 - **Mitigations**: one fail-closed, versioned consent gate in the backend before any cloud request; the key never
-  returns to a webview; plaintext `http://` refused for a non-loopback base URL; the agent can read and propose but
-  never write files, and only the user approves a proposal; the memory folder is jailed, capped, and fenced in the
-  prompt; no tool returns raw file bytes (`docs/security.md` § Cloud AI egress, § AI API keys).
+  returns to a webview; plaintext `http://` refused for a non-loopback base URL; the agent can start anything on a turn
+  the user started, but a person finishes anything sensitive through a dialog that arms before a keystroke counts, a
+  typed question, or a proposal, and no tool answers for them; a turn Cmdr started only reads and proposes; one gate
+  refuses sensitive paths and private keys; the memory folder is jailed, capped, and fenced in the prompt; no tool
+  returns raw file bytes (`docs/security.md` § Cloud AI egress, § AI API keys).
 - **Residual risk**:
   - **Prompt injection is mitigated, not solved.** Injected text can make the agent read more than the user meant (and
-    so send it to the provider), propose a harmful operation (which the user still has to approve), or save a note that
-    rides along on every later turn. Medium likelihood, medium impact. The approval step is the hard boundary.
+    so send it to the provider), start or propose a harmful operation (which a person still has to confirm), or save a
+    note that rides along on every later turn. On a turn the user started it can also tag files or create a named folder
+    with no question, the one written exception; a tag write is journaled, so the operation log can roll it back. Medium
+    likelihood, medium impact. A person's confirmation is the hard boundary.
   - **What reaches the provider is governed by the provider's terms**, not Cmdr's. An organization can turn AI off,
     allow only on-device AI, or allow only listed cloud hosts through managed preferences, enforced in the backend at
     every request and redirect hop (`apps/desktop/src-tauri/src/managed_policy/DETAILS.md`).
@@ -405,8 +416,8 @@ Impact × likelihood, highest first. Gaps tracked privately aren't ranked here.
 2. **A parser bug in a dependency or Apple framework, reached by a downloaded file or a hostile server, runs with Full
    Disk Access** (boundaries 3 and 4). Impact: high. Likelihood: low. Cmdr isn't sandboxed and parses in process.
 3. **Prompt injection through file names or contents steers Ask Cmdr** into reading and sending more than intended,
-   proposing a harmful operation, or saving a persistent note (boundary 8). Impact: medium (writes still need approval).
-   Likelihood: medium, and rising as the agent does more.
+   starting or proposing a harmful operation, or saving a persistent note (boundary 8). Impact: medium (writes still
+   need a person, apart from a tag or a named folder). Likelihood: medium, and rising as the agent does more.
 4. **Credentials or traffic exposed on a hostile LAN**: user-chosen plaintext WebDAV or S3, optional SMB encryption,
    NTLMv2 to a spoofed Bonjour name (boundary 4). Impact: medium. Likelihood: medium on untrusted networks.
 5. **Personal data in reports**: free-text file names in error reports, opt-out usage stats, data leaving the EU

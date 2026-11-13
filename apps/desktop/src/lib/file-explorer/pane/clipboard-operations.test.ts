@@ -17,7 +17,7 @@ const {
   getSnapshotSpy,
   getCommonParentPathSpy,
   pasteClipboardContentAsFileSpy,
-  getEffectiveShortcutsSpy,
+  getLiveShortcutsSpy,
   logErrorSpy,
   getSelectionSnapshotSpy,
 } = vi.hoisted(() => ({
@@ -32,7 +32,7 @@ const {
   getSnapshotSpy: vi.fn<(id: string) => { volumeId: string } | undefined>(),
   getCommonParentPathSpy: vi.fn<() => string>(),
   pasteClipboardContentAsFileSpy: vi.fn<(deps: { onNothingCreated: () => void }) => Promise<void>>(),
-  getEffectiveShortcutsSpy: vi.fn<(commandId: string) => string[]>(),
+  getLiveShortcutsSpy: vi.fn<(commandId: string) => string[]>(),
   logErrorSpy: vi.fn(),
   getSelectionSnapshotSpy:
     vi.fn<
@@ -102,11 +102,10 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({ getVolumes: () => volumeS
 
 // The refusal toasts NAME the key bound to `file.copy` / `file.move`, which is
 // why this is a spy rather than the real store: a test can rebind one and watch
-// the sentence follow. `toDisplayShortcut` keeps the canonical spelling here
-// (it only swaps in display glyphs like ⌫, which these combos don't carry).
-vi.mock('#lib/shortcuts/index.js', () => ({
-  getEffectiveShortcuts: getEffectiveShortcutsSpy,
-  toDisplayShortcut: (combo: string) => combo,
+// the sentence follow. The display form equals the canonical one for these combos
+// (no ⌫-style glyphs), so the stub hands the live key back as is.
+vi.mock('#lib/shortcuts/reactive-shortcuts.svelte.js', () => ({
+  shortcutAsText: (commandId: string) => getLiveShortcutsSpy(commandId)[0],
 }))
 
 vi.mock('#lib/logging/logger.js', () => ({
@@ -190,7 +189,7 @@ beforeEach(() => {
   // A snapshot of a boot-disk search unless a test says otherwise.
   getSnapshotSpy.mockReturnValue({ volumeId: 'root' })
   // The shipped defaults, unless a test rebinds one.
-  getEffectiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'file.move' ? ['F6'] : ['F5']))
+  getLiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'file.move' ? ['F6'] : ['F5']))
 })
 
 describe('copyToClipboard', () => {
@@ -320,10 +319,10 @@ describe('copyToClipboard', () => {
     // but a phone-worded refusal on a server is what ERR-HGGU3 reported: the user
     // read "MTP devices" on an SSH server and took it for a bug.
     const access = buildAccess({
-      volumeId: 'sftp-nas-22-ada',
-      volumes: [{ id: 'sftp-nas-22-ada', name: 'photos' }],
+      volumeId: 'sftp-nas-22-test_user_1',
+      volumes: [{ id: 'sftp-nas-22-test_user_1', name: 'photos' }],
     })
-    volumeStore.list = [{ id: 'sftp-nas-22-ada', fsType: 'sftp', category: 'network' } as unknown as VolumeInfo]
+    volumeStore.list = [{ id: 'sftp-nas-22-test_user_1', fsType: 'sftp', category: 'network' } as unknown as VolumeInfo]
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
@@ -337,7 +336,7 @@ describe('copyToClipboard', () => {
   it('names the key the user actually bound, so a rebound copy command is what the toast says', async () => {
     // The whole point of reading the binding live: someone who moved copy off F5
     // must not be told to press F5.
-    getEffectiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'file.copy' ? ['⌘⇧C'] : ['F6']))
+    getLiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'file.copy' ? ['⌘⇧C'] : ['F6']))
     const access = buildAccess({ volumeId: 'mtp-device-1' })
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
@@ -348,15 +347,33 @@ describe('copyToClipboard', () => {
     )
   })
 
-  it('falls back to the default key when the copy command has nothing bound', async () => {
-    getEffectiveShortcutsSpy.mockReturnValue([])
+  it('names the Copy command instead of a key once no key runs it', async () => {
+    // A default the user removed runs nothing, so naming it would send them to a dead key.
+    getLiveShortcutsSpy.mockReturnValue([])
     const access = buildAccess({ volumeId: 'mtp-device-1' })
 
     await createClipboardOperations(access, buildDialogs()).copyToClipboard()
 
-    expect(addToastSpy).toHaveBeenCalledWith('The clipboard can’t carry files from this device. Use F5 to copy them.', {
-      level: 'info',
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this device. Copy them with the Copy command instead.',
+      { level: 'info' },
+    )
+  })
+
+  it('names the Move command instead of a key once no key runs it', async () => {
+    getLiveShortcutsSpy.mockReturnValue([])
+    const access = buildAccess({
+      volumeId: 'webdav-nc-test_user_1',
+      volumes: [{ id: 'webdav-nc-test_user_1', name: 'Nextcloud' }],
     })
+    volumeStore.list = [{ id: 'webdav-nc-test_user_1', fsType: 'webdav', category: 'network' } as unknown as VolumeInfo]
+
+    await createClipboardOperations(access, buildDialogs()).cutToClipboard()
+
+    expect(addToastSpy).toHaveBeenCalledWith(
+      'The clipboard can’t carry files from this server. Move them with the Move command instead.',
+      { level: 'info' },
+    )
   })
 
   it("copies the selection read under the revision guard, in backend rows, with the pane's settings", async () => {
@@ -415,6 +432,26 @@ describe('copyToClipboard', () => {
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
   })
 
+  it('names only the copy key out of an archive once no key moves', async () => {
+    getLiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'file.copy' ? ['F5'] : []))
+    const access = buildAccess({ volumeId: 'root', path: '/x/foo.zip/inner' })
+
+    await createClipboardOperations(access, buildDialogs()).copyToClipboard()
+
+    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of an archive, use F5.', { level: 'info' })
+  })
+
+  it('names the commands out of an archive once no key copies', async () => {
+    getLiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'file.move' ? ['F6'] : []))
+    const access = buildAccess({ volumeId: 'root', path: '/x/foo.zip/inner' })
+
+    await createClipboardOperations(access, buildDialogs()).copyToClipboard()
+
+    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of an archive, use the Copy or Move command.', {
+      level: 'info',
+    })
+  })
+
   it('refuses copy inside the virtual `.git` portal and points at F5/F6', async () => {
     // A snapshot entry is reconstructed from git history, so it has no path the
     // OS clipboard can carry. Same shape as the archive refusal, its own wording.
@@ -437,6 +474,15 @@ describe('copyToClipboard', () => {
 
     expect(addToastSpy).toHaveBeenCalledWith('To copy files out of a backup, use F5.', { level: 'info' })
     expect(getSelectionSnapshotSpy).not.toHaveBeenCalled()
+  })
+
+  it('names the Copy command out of a backup once no key copies', async () => {
+    getLiveShortcutsSpy.mockReturnValue([])
+    const access = buildAccess({ volumeId: 'root', path: '/x/backup/Browse snapshots/latest/Users' })
+
+    await createClipboardOperations(access, buildDialogs()).copyToClipboard()
+
+    expect(addToastSpy).toHaveBeenCalledWith('To copy files out of a backup, use the Copy command.', { level: 'info' })
   })
 
   it('copies normally from a REAL folder under `.git`', async () => {
@@ -498,7 +544,7 @@ describe('cutToClipboard', () => {
   })
 
   it('refuses a snapshot cut with no noun when the snapshot names no refusing volume', async () => {
-    resolveSnapshotPathsSpy.mockReturnValue(['sftp://nas/home/ada/a.txt'])
+    resolveSnapshotPathsSpy.mockReturnValue(['sftp://nas/home/test_user_1/a.txt'])
     const paneRef = buildPaneRef({ currentPath: 'search-results://sr-1' })
     const access = buildAccess({ paneRef, volumeId: 'search-results', volumes: [] })
 
@@ -523,10 +569,10 @@ describe('cutToClipboard', () => {
 
   it('refuses a WebDAV cut as a SERVER, with the move key', async () => {
     const access = buildAccess({
-      volumeId: 'webdav-nc-ada',
-      volumes: [{ id: 'webdav-nc-ada', name: 'Nextcloud' }],
+      volumeId: 'webdav-nc-test_user_1',
+      volumes: [{ id: 'webdav-nc-test_user_1', name: 'Nextcloud' }],
     })
-    volumeStore.list = [{ id: 'webdav-nc-ada', fsType: 'webdav', category: 'network' } as unknown as VolumeInfo]
+    volumeStore.list = [{ id: 'webdav-nc-test_user_1', fsType: 'webdav', category: 'network' } as unknown as VolumeInfo]
 
     await createClipboardOperations(access, buildDialogs()).cutToClipboard()
 
@@ -659,12 +705,21 @@ describe('pasteFromClipboard', () => {
     expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
   })
 
+  it('names the Copy command for a refused paste once no key runs it', async () => {
+    getLiveShortcutsSpy.mockReturnValue([])
+    const access = buildAccess({ volumeId: 'mtp-device-1' })
+
+    await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
+
+    expect(addToastSpy).toHaveBeenCalledWith('Copy files onto this device with the Copy command.', { level: 'info' })
+  })
+
   it('refuses pasting onto an SFTP pane as a SERVER, before reading the clipboard', async () => {
     const access = buildAccess({
-      volumeId: 'sftp-nas-22-ada',
-      volumes: [{ id: 'sftp-nas-22-ada', name: 'photos' }],
+      volumeId: 'sftp-nas-22-test_user_1',
+      volumes: [{ id: 'sftp-nas-22-test_user_1', name: 'photos' }],
     })
-    volumeStore.list = [{ id: 'sftp-nas-22-ada', fsType: 'sftp', category: 'network' } as unknown as VolumeInfo]
+    volumeStore.list = [{ id: 'sftp-nas-22-test_user_1', fsType: 'sftp', category: 'network' } as unknown as VolumeInfo]
 
     await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
 
@@ -688,6 +743,7 @@ describe('pasteFromClipboard', () => {
       operationType: 'copy',
       sourcePaths: ['/x/a.txt'],
       destinationPath: '/x/foo.zip/inner',
+      initiator: 'user',
     })
   })
 
@@ -720,10 +776,26 @@ describe('pasteFromClipboard', () => {
 
     expect(pasteClipboardContentAsFileSpy).toHaveBeenCalledTimes(1)
     expect(pasteClipboardContentAsFileSpy.mock.calls[0][0]).toMatchObject({ volumeId: 'root', directory: '/dest' })
-    // The wired onNothingCreated still shows today's exact warn toast.
+    // The wired onNothingCreated warns, naming the live copy key.
+    getLiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'edit.copy' ? ['Ctrl+C'] : []))
     pasteClipboardContentAsFileSpy.mock.calls[0][0].onNothingCreated()
-    expect(addToastSpy).toHaveBeenCalledWith('No files on the clipboard. Copy files first with ⌘C.', { level: 'warn' })
+    expect(addToastSpy).toHaveBeenCalledWith('No files on the clipboard. Copy files first with Ctrl+C.', {
+      level: 'warn',
+    })
     expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
+  })
+
+  it('says the empty-clipboard warning without a key once no key copies files', async () => {
+    readClipboardFilesSpy.mockResolvedValue({ paths: [], isCut: false })
+    pasteClipboardContentAsFileSpy.mockResolvedValue(undefined)
+    getLiveShortcutsSpy.mockReturnValue([])
+
+    await createClipboardOperations(
+      buildAccess({ volumeId: 'root', path: '/dest' }),
+      buildDialogs(),
+    ).pasteFromClipboard(false)
+    pasteClipboardContentAsFileSpy.mock.calls[0][0].onNothingCreated()
+    expect(addToastSpy).toHaveBeenCalledWith('No files on the clipboard. Copy files first.', { level: 'warn' })
   })
 
   it('does NOT run the content fallback when file URLs are present (transfer path owns it)', async () => {

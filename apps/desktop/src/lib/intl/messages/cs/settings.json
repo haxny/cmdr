@@ -484,9 +484,13 @@
   "@settings.fileOperations.pasteClipboardAsFile.label": {
     "sourceHash": "bf8c48d"
   },
-  "settings.fileOperations.pasteClipboardAsFile.description": "Co udělá ⌘V ve složce, když je ve schránce text, obrázek nebo PDF místo zkopírovaných souborů.",
-  "@settings.fileOperations.pasteClipboardAsFile.description": {
-    "sourceHash": "7513ae5"
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": "Co udělá {combo} ve složce, když je ve schránce text, obrázek nebo PDF místo zkopírovaných souborů.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": {
+    "sourceHash": "446ff1a"
+  },
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": "Co udělá vložení ve složce, když je ve schránce text, obrázek nebo PDF místo zkopírovaných souborů.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": {
+    "sourceHash": "4f57260"
   },
   "settings.fileOperations.pasteClipboardAsFile.opt.doNothing": "Nedělat nic",
   "@settings.fileOperations.pasteClipboardAsFile.opt.doNothing": {
@@ -504,13 +508,37 @@
   "@settings.fileOperations.pasteClipboardAsFile.keywords": {
     "sourceHash": "3e077e3"
   },
+  "settings.fileOperations.macOnlyFiles.label": "Přeskočit skryté soubory jen pro Mac",
+  "@settings.fileOperations.macOnlyFiles.label": {
+    "sourceHash": "be693c6"
+  },
+  "settings.fileOperations.macOnlyFiles.description": "Při kopírování, přesouvání nebo komprimování přeskočí soubory .DS_Store a ._*.",
+  "@settings.fileOperations.macOnlyFiles.description": {
+    "sourceHash": "02578a7"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.include": "Zahrnout",
+  "@settings.fileOperations.macOnlyFiles.opt.include": {
+    "sourceHash": "7285576"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.skip": "Přeskočit",
+  "@settings.fileOperations.macOnlyFiles.opt.skip": {
+    "sourceHash": "28d0359"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.ask": "Vždy se zeptat",
+  "@settings.fileOperations.macOnlyFiles.opt.ask": {
+    "sourceHash": "3c42771"
+  },
+  "settings.fileOperations.macOnlyFiles.keywords": "tečkové soubory, metadata, nepořádek, smetí, nepotřebné soubory, resource fork, archiv, komprese, kopírování, přesun, jiné systémy, sdílení",
+  "@settings.fileOperations.macOnlyFiles.keywords": {
+    "sourceHash": "b668774"
+  },
   "settings.fileOperations.skipConfirmation.label": "Přeskočit potvrzení u kopírování, přesunu a koše",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "6af6546"
   },
-  "settings.fileOperations.skipConfirmation.description": "F5 a F6 kopírují a přesouvají do druhého panelu hned a F8 přesouvá do koše bez ptaní. Trochu riskantní, protože jedno stisknutí klávesy hned něco provede. Trvalé smazání se vždy nejdřív zeptá.",
-  "@settings.fileOperations.skipConfirmation.description": {
-    "sourceHash": "086379d"
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {Příkazy „Kopírovat“ a „Přesunout“ kopírují a přesouvají do druhého panelu hned a „Smazat“ přesouvá do koše bez ptaní. Trochu riskantní, protože jedno stisknutí klávesy hned něco provede. Trvalé smazání se vždy nejdřív zeptá.} other {Příkazy „Kopírovat“ a „Přesunout“ kopírují a přesouvají do druhého panelu hned a „Smazat“ přesouvá do koše bez ptaní. Trochu riskantní, protože jedno stisknutí klávesy hned něco provede. Trvalé smazání se vždy nejdřív zeptá.}}",
+  "@settings.fileOperations.skipConfirmation.explanation": {
+    "sourceHash": "564f000"
   },
   "settings.fileOperations.skipConfirmation.keywords": "potvrdit, potvrzení, dialog, zeptat se, kopírovat, přesunout, koš, smazat, přeskočit, kliknutí",
   "@settings.fileOperations.skipConfirmation.keywords": {
@@ -1032,6 +1060,10 @@
   "@settings.indexing.firstStaleDialogShown.description": {
     "sourceHash": "a879dbb"
   },
+  "settings.indexing.firstStaleDialogShown.keywords": "neaktuální, starý index, externí disk, dialogové okno, vysvětlivka, nápověda, tip",
+  "@settings.indexing.firstStaleDialogShown.keywords": {
+    "sourceHash": "06af8ea"
+  },
   "settings.behavior.fileSystemWatching.downloadsNotifications.label": "Oznámení o stažených souborech",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.label": {
     "sourceHash": "55efff7"
@@ -1065,9 +1097,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label": {
     "sourceHash": "492d0b6"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": "Stiskni ⌃⌥⌘J v jakékoli aplikaci a přejdeš na naposledy stažený soubor. Vyžaduje plný přístup k disku.",
-  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": {
-    "sourceHash": "ed2f65d"
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "Přejděte na naposledy stažený soubor z jakékoli aplikace pomocí globální klávesové zkratky. Vyžaduje plný přístup k disku.",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
+    "sourceHash": "88e2e48"
   },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": "zkratka, klávesová zkratka, globální, stahování, stažené soubory, skok, přejít, otevřít",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": {
@@ -1092,6 +1124,10 @@
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Interní. Potlačí oznámení s varováním při prvním použití zkratky.",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": {
     "sourceHash": "5f4247c"
+  },
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": "stahování, stažené soubory, klávesová zkratka, globální, varování, otázka, ponechat, oznámení",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": {
+    "sourceHash": "e0bc8c5"
   },
   "settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": "Sbalené oznámení o stažených souborech",
   "@settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": {
@@ -1181,6 +1217,10 @@
   "settings.ai.provider.opt.local": "Místní LLM",
   "@settings.ai.provider.opt.local": {
     "sourceHash": "6689271"
+  },
+  "settings.ai.provider.localUnavailable": "{platform, select, windows {Vaše nastavení vyžaduje „Místní LLM“, jenže místní model na tomto počítači spustit nejde, takže je AI vypnutá.} other {Vaše nastavení vyžaduje „Místní LLM“, jenže místní model na tomto počítači spustit nejde, takže je AI vypnutá.}}",
+  "@settings.ai.provider.localUnavailable": {
+    "sourceHash": "5974157"
   },
   "settings.ai.provider.keywords": "AI, umělá inteligence, poskytovatel, cloud, místní, lokální, vypnuto, model",
   "@settings.ai.provider.keywords": {
@@ -1285,6 +1325,18 @@
   "settings.network.directSmbConnection.keywords": "přímé, rychlé, připojení, síť, výkon",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.requireSmbEncryption.label": "Vždy vyžadovat šifrování SMB",
+  "@settings.network.requireSmbEncryption.label": {
+    "sourceHash": "4519b09"
+  },
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr šifruje svá připojení ke sdíleným složkám SMB, i když to server nevyžaduje, a neotevře sdílenou složku, jejíž připojení zašifrovat nejde, a to ani takovou, kterou váš Mac připojil bez šifrování. Připojení jako host zašifrovat nejde, takže se budete muset přihlásit. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.} windows {Cmdr šifruje svá připojení ke sdíleným složkám SMB, i když to server nevyžaduje, a neotevře sdílenou složku, jejíž připojení zašifrovat nejde, a to ani takovou, kterou váš počítač připojil bez šifrování. Připojení jako host zašifrovat nejde, takže se budete muset přihlásit. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.} other {Cmdr šifruje svá připojení ke sdíleným složkám SMB, i když to server nevyžaduje, a neotevře sdílenou složku, jejíž připojení zašifrovat nejde, a to ani takovou, kterou váš počítač připojil bez šifrování. Připojení jako host zašifrovat nejde, takže se budete muset přihlásit. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.}}",
+  "@settings.network.requireSmbEncryption.description": {
+    "sourceHash": "26291fe"
+  },
+  "settings.network.requireSmbEncryption.keywords": "šifrovat, šifrované, zašifrovat, zabezpečení, bezpečnost, soukromí, ochrana, bezpečné připojení",
+  "@settings.network.requireSmbEncryption.keywords": {
+    "sourceHash": "1fc0e27"
   },
   "settings.network.shareCacheDuration.label": "Platnost mezipaměti sdílených složek",
   "@settings.network.shareCacheDuration.label": {
@@ -1679,13 +1731,25 @@
   "@settings.advanced.diskSpaceChangeThreshold.keywords": {
     "sourceHash": "74628c1"
   },
+  "settings.advanced.indexPauseFreeSpacePercent.label": "Pozastavit indexování při volném místě pod (%)",
+  "@settings.advanced.indexPauseFreeSpacePercent.label": {
+    "sourceHash": "c6fe418"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.description": "{platform, select, macos {Cmdr pozastaví indexování disků, když volné místo na startovacím disku klesne pod toto procento, aby index nezabíral místo, které potřebují vaše vlastní soubory. Indexování pokračuje tam, kde skončilo, jakmile volné místo stoupne o jeden procentní bod nad tuto hranici. Funguje to bez ohledu na to, jestli je „Varování při nedostatku volného místa na disku“ zapnuté, nebo vypnuté.} windows {Cmdr pozastaví indexování disků, když volné místo na systémové jednotce klesne pod toto procento, aby index nezabíral místo, které potřebují vaše vlastní soubory. Indexování pokračuje tam, kde skončilo, jakmile volné místo stoupne o jeden procentní bod nad tuto hranici. Funguje to bez ohledu na to, jestli je „Varování při nedostatku volného místa na disku“ zapnuté, nebo vypnuté.} other {Cmdr pozastaví indexování disků, když volné místo na systémovém disku klesne pod toto procento, aby index nezabíral místo, které potřebují vaše vlastní soubory. Indexování pokračuje tam, kde skončilo, jakmile volné místo stoupne o jeden procentní bod nad tuto hranici. Funguje to bez ohledu na to, jestli je „Varování při nedostatku volného místa na disku“ zapnuté, nebo vypnuté.}}",
+  "@settings.advanced.indexPauseFreeSpacePercent.description": {
+    "sourceHash": "bb41d41"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.keywords": "disk, místo, plný, zaplněný, volné, úložiště, práh, hranice, procenta, málo, zastavit, pauza",
+  "@settings.advanced.indexPauseFreeSpacePercent.keywords": {
+    "sourceHash": "1af2a91"
+  },
   "settings.fileViewer.suppressBinaryWarning.label": "Potlačit varování o surovém zobrazení u binárních souborů",
   "@settings.fileViewer.suppressBinaryWarning.label": {
     "sourceHash": "8cdaada"
   },
-  "settings.fileViewer.suppressBinaryWarning.description": "F3 otevře prohlížeč souborů v Cmdru, který zobrazuje surové bajty (obsah, který není text, ztrátově jako UTF-8). Když otevřeš obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí ⇧mezerník (Rychlý náhled) nebo Enter (otevření v přiřazené aplikaci). Zapni tuto volbu (nebo v pruhu klikni na „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.",
-  "@settings.fileViewer.suppressBinaryWarning.description": {
-    "sourceHash": "a93b4cb"
+  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {Prohlížeč souborů v Cmdru zobrazuje surové bajty (obsah, který není text, ztrátově jako UTF-8). Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí Rychlý náhled nebo otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu klikněte na „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.} windows {Prohlížeč souborů v Cmdru zobrazuje surové bajty (obsah, který není text, ztrátově jako UTF-8). Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu vyberte „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.} other {Prohlížeč souborů v Cmdru zobrazuje surové bajty (obsah, který není text, ztrátově jako UTF-8). Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu klikněte na „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.}}",
+  "@settings.fileViewer.suppressBinaryWarning.explanation": {
+    "sourceHash": "9f90a50"
   },
   "settings.fileViewer.suppressBinaryWarning.keywords": "prohlížeč, binární, obrázek, surový, upozornění, varování, pruh, rychlý náhled",
   "@settings.fileViewer.suppressBinaryWarning.keywords": {
@@ -1695,13 +1759,29 @@
   "@settings.fileExplorer.suppressQuickLookHint.label": {
     "sourceHash": "bd9da35"
   },
-  "settings.fileExplorer.suppressQuickLookHint.description": "Cmdr používá mezerník k přepnutí výběru souboru a ⇧mezerník pro Rychlý náhled (Finder pro Rychlý náhled používá samotný mezerník). Pokaždé, když v seznamu souborů stiskneš mezerník, Cmdr zobrazí krátké připomenutí tohoto rozdílu. Zapni tuto volbu (nebo v oznámení klikni na „Už nezobrazovat“) a připomenutí se už nikdy nezobrazí.",
-  "@settings.fileExplorer.suppressQuickLookHint.description": {
-    "sourceHash": "10357b4"
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": "Cmdr používá mezerník k přepnutí výběru souboru a {combo} pro Rychlý náhled (Finder pro Rychlý náhled používá samotný mezerník). Pokaždé, když v seznamu souborů stisknete mezerník, Cmdr zobrazí krátké připomenutí tohoto rozdílu. Zapněte tuto volbu (nebo v oznámení klikněte na „Už nezobrazovat“) a připomenutí se už nikdy nezobrazí.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": {
+    "sourceHash": "f78b805"
+  },
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": "Cmdr používá mezerník k přepnutí výběru souboru, zatímco Finder ho používá pro Rychlý náhled. Pokaždé, když v seznamu souborů stisknete mezerník, Cmdr zobrazí krátké připomenutí tohoto rozdílu. Zapněte tuto volbu (nebo v oznámení klikněte na „Už nezobrazovat“) a připomenutí se už nikdy nezobrazí.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": {
+    "sourceHash": "42f8704"
   },
   "settings.fileExplorer.suppressQuickLookHint.keywords": "rychlý náhled, náhled, mezerník, nápověda, tip, oznámení, připomínka",
   "@settings.fileExplorer.suppressQuickLookHint.keywords": {
     "sourceHash": "8f4a843"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.label": "Potlačit tip k psaní do rychlého filtru",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.label": {
+    "sourceHash": "874f4ac"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.description": "Když je zapnutý rychlý filtr, klávesy jako mezerník, - a * do něj píšou, jen dokud píšete dál. Po pauze zase dělají svou obvyklou práci, třeba mezerník vybere soubor. Když se to stane poprvé, Cmdr to jednou vysvětlí. Vypněte tuto volbu a vysvětlení se zobrazí znovu.",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.description": {
+    "sourceHash": "497ddd9"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.keywords": "nápověda, oznámení, filtrování, mezerník, psaní, hvězdička, zástupný znak",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.keywords": {
+    "sourceHash": "65ea83e"
   },
   "settings.suggestedOps.suppressApprovalNotice.label": "Skrýt poznámku o schvalování v okně Návrhy AI",
   "@settings.suggestedOps.suppressApprovalNotice.label": {
@@ -1731,9 +1811,13 @@
   "@settings.fileExplorer.tabs.closedTabHistorySize.label": {
     "sourceHash": "726894f"
   },
-  "settings.fileExplorer.tabs.closedTabHistorySize.description": "Kolik naposledy zavřených záložek si každý panel uchová pro příkaz „Znovu otevřít zavřenou záložku“ (⌘⇧T). Vyšší hodnoty ti dovolí vrátit se dál do historie, nižší hodnoty dřív uvolní paměť. Platí jen pro záložky zavřené v aktuální relaci.",
-  "@settings.fileExplorer.tabs.closedTabHistorySize.description": {
-    "sourceHash": "e53df3a"
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": "Kolik naposledy zavřených záložek si každý panel uchová pro příkaz „Znovu otevřít zavřenou záložku“ ({combo}). Vyšší hodnoty vám dovolí vrátit se dál do historie, nižší hodnoty dřív uvolní paměť. Platí jen pro záložky zavřené v aktuální relaci.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": {
+    "sourceHash": "0b55c5e"
+  },
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": "Kolik naposledy zavřených záložek si každý panel uchová pro příkaz „Znovu otevřít zavřenou záložku“. Vyšší hodnoty vám dovolí vrátit se dál do historie, nižší hodnoty dřív uvolní paměť. Platí jen pro záložky zavřené v aktuální relaci.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": {
+    "sourceHash": "9caded4"
   },
   "settings.fileExplorer.tabs.closedTabHistorySize.keywords": "záložka, záložky, zavřené, znovu otevřít, historie, obnovit, panel",
   "@settings.fileExplorer.tabs.closedTabHistorySize.keywords": {
@@ -1771,6 +1855,10 @@
   "@settings.advanced.exitFullScreenOnEscapeHintShown.description": {
     "sourceHash": "76ba76c"
   },
+  "settings.advanced.exitFullScreenOnEscapeHintShown.keywords": "escape, celá obrazovka, celoobrazovkový režim, ukončit, opustit, oznámení, nápověda",
+  "@settings.advanced.exitFullScreenOnEscapeHintShown.keywords": {
+    "sourceHash": "b1c163a"
+  },
   "settings.fileExplorer.typeToJump.resetDelay.label": "Prodleva vynulování skoku při psaní",
   "@settings.fileExplorer.typeToJump.resetDelay.label": {
     "sourceHash": "16ac047"
@@ -1778,6 +1866,18 @@
   "settings.fileExplorer.typeToJump.resetDelay.description": "Jak dlouho si skok při psaní pamatuje napsané znaky od posledního stisku klávesy. Nižší hodnoty se mezi hledáními vynulují rychleji, vyšší jsou shovívavější k pomalému psaní.",
   "@settings.fileExplorer.typeToJump.resetDelay.description": {
     "sourceHash": "ff59a6a"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.label": "Časové okno pro psaní do rychlého filtru",
+  "@settings.fileExplorer.quickFilter.typingWindow.label": {
+    "sourceHash": "b370484"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.description": "Jak dlouho po předchozí klávese ještě mezerník, -, * a další klávesy s nějakou akcí píšou do rychlého filtru, v milisekundách. Po delší pauze zase dělají svou obvyklou práci, třeba mezerník vybere soubor. Přesunutí kurzoru psaní hned ukončí.",
+  "@settings.fileExplorer.quickFilter.typingWindow.description": {
+    "sourceHash": "60af485"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.keywords": "prodleva, zpoždění, pauza, časový limit, mezerník, hvězdička, zástupný znak, rychlost psaní",
+  "@settings.fileExplorer.quickFilter.typingWindow.keywords": {
+    "sourceHash": "b02c87b"
   },
   "settings.fileExplorer.typeToJump.resetDelay.keywords": "psaní, skok, reset, prodleva, zpoždění, hledání, navigace, klávesy",
   "@settings.fileExplorer.typeToJump.resetDelay.keywords": {
@@ -2075,9 +2175,33 @@
   "@settings.navigationAndFileOps.card.showInFinder": {
     "sourceHash": "c2a9c77"
   },
+  "settings.finderExtension.card": "Otevřít v Cmdru",
+  "@settings.finderExtension.card": {
+    "sourceHash": "49b51d0"
+  },
+  "settings.finderExtension.label": "Zobrazit nahoře v místní nabídce Finderu",
+  "@settings.finderExtension.label": {
+    "sourceHash": "02e8895"
+  },
+  "settings.finderExtension.description": "Položka „Otevřít v Cmdru“ je vždy v části Služby této nabídky. Zapnutím ji přesunete na nejvyšší úroveň, a to na startovacím disku. Přidá se malý proces, který běží vedle Finderu.",
+  "@settings.finderExtension.description": {
+    "sourceHash": "66672fe"
+  },
+  "settings.finderExtension.notInApplications": "Pokud to chcete zapnout, přesuňte Cmdr do složky Aplikace.",
+  "@settings.finderExtension.notInApplications": {
+    "sourceHash": "de8d7fd"
+  },
+  "settings.finderExtension.notProductionBuild": "Zapnout to může jen vydaná verze Cmdru. Vývojová a testovací sestavení rozšíření pro Finder neobsahují.",
+  "@settings.finderExtension.notProductionBuild": {
+    "sourceHash": "d991773"
+  },
   "settings.revealHandler.label": "Povolit jiným aplikacím zobrazovat soubory v Cmdru",
   "@settings.revealHandler.label": {
     "sourceHash": "8c39a2f"
+  },
+  "settings.behavior.finderExtension.keywords": "pravé tlačítko, pravý klik, kliknutí pravým tlačítkem, kontextová nabídka, kontextové menu, rozšíření Finderu",
+  "@settings.behavior.finderExtension.keywords": {
+    "sourceHash": "29d5b1a"
   },
   "settings.behavior.revealHandler.keywords": "zobrazit ve Finderu, najít ve Finderu, odhalit, výchozí správce souborů, prohlížeč, stahování, stažené soubory",
   "@settings.behavior.revealHandler.keywords": {
@@ -2139,9 +2263,17 @@
   "@settings.behavior.textEditorHintSeen.label": {
     "sourceHash": "4d2a7fc"
   },
-  "settings.behavior.textEditorHintSeen.description": "Jestli se už zobrazil jednorázový tip k výběru textového editoru.",
-  "@settings.behavior.textEditorHintSeen.description": {
-    "sourceHash": "65440fb"
+  "settings.behavior.textEditorHintSeen.descriptionWithKey": "Když {combo} poprvé otevře soubor ve výchozím editoru a přitom je nainstalovaný i jiný editor, Cmdr zmíní, že si můžete vybrat jiný. Vypněte tuto volbu a tip se zobrazí ještě jednou.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithKey": {
+    "sourceHash": "2edc690"
+  },
+  "settings.behavior.textEditorHintSeen.descriptionWithoutKey": "Když Cmdr poprvé otevře soubor ve výchozím editoru a přitom je nainstalovaný i jiný editor, zmíní, že si můžete vybrat jiný. Vypněte tuto volbu a tip se zobrazí ještě jednou.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
+    "sourceHash": "4aceea3"
+  },
+  "settings.behavior.textEditorHintSeen.keywords": "upravit, úpravy, editor, F4, aplikace, oznámení, nápověda",
+  "@settings.behavior.textEditorHintSeen.keywords": {
+    "sourceHash": "4b1acc2"
   },
   "settings.behavior.openTerminalHereApp.label": "Příkaz „Otevřít terminál zde“ používá",
   "@settings.behavior.openTerminalHereApp.label": {
@@ -2175,6 +2307,10 @@
   "@settings.fileExplorer.git.portalIntroSeen.description": {
     "sourceHash": "623d981"
   },
+  "settings.fileExplorer.git.portalIntroSeen.keywords": "repozitář, repo, větev, commit, značka, představení, oznámení",
+  "@settings.fileExplorer.git.portalIntroSeen.keywords": {
+    "sourceHash": "e50231b"
+  },
   "settings.behavior.openTerminalHereToastSeen.label": "Zobrazen tip k příkazu Otevřít terminál zde",
   "@settings.behavior.openTerminalHereToastSeen.label": {
     "sourceHash": "22f31aa"
@@ -2182,6 +2318,10 @@
   "settings.behavior.openTerminalHereToastSeen.description": "Jestli se už zobrazil jednorázový tip k výběru terminálové aplikace.",
   "@settings.behavior.openTerminalHereToastSeen.description": {
     "sourceHash": "f976886"
+  },
+  "settings.behavior.openTerminalHereToastSeen.keywords": "terminál, shell, konzole, příkazový řádek, aplikace, oznámení, nápověda",
+  "@settings.behavior.openTerminalHereToastSeen.keywords": {
+    "sourceHash": "a7e75dc"
   },
   "settings.section.archives": "Archivy",
   "@settings.section.archives": {
@@ -2207,6 +2347,10 @@
   "@settings.behavior.doubleClickOnPaneNotificationSeen.description": {
     "sourceHash": "56238d4"
   },
+  "settings.behavior.doubleClickOnPaneNotificationSeen.keywords": "dvojklik, dvojité kliknutí, nadřazená složka, nahoru, pozadí, oznámení, nápověda",
+  "@settings.behavior.doubleClickOnPaneNotificationSeen.keywords": {
+    "sourceHash": "98e1c97"
+  },
   "settings.behavior.serversPinHintSeen.label": "Zobrazen tip k odepnutí z přepínače svazků",
   "@settings.behavior.serversPinHintSeen.label": {
     "sourceHash": "8513a3c"
@@ -2214,6 +2358,10 @@
   "settings.behavior.serversPinHintSeen.description": "Jestli se už zobrazil jednorázový tip k odepínání serverů.",
   "@settings.behavior.serversPinHintSeen.description": {
     "sourceHash": "fc0722f"
+  },
+  "settings.behavior.serversPinHintSeen.keywords": "servery, připnout, odepnout, síť, seznam disků, oznámení, nápověda",
+  "@settings.behavior.serversPinHintSeen.keywords": {
+    "sourceHash": "64da081"
   },
   "settings.behavior.switcherFavoritesExpanded.label": "Oblíbené otevřené v přepínači svazků",
   "@settings.behavior.switcherFavoritesExpanded.label": {
@@ -2231,6 +2379,14 @@
   "@settings.behavior.dockPinNudgeOfferedAt.description": {
     "sourceHash": "fa3d324"
   },
+  "settings.behavior.finderExtensionNudgeOfferedAt.label": "Čas nabídky přidání do místní nabídky Finderu",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.label": {
+    "sourceHash": "204988e"
+  },
+  "settings.behavior.finderExtensionNudgeOfferedAt.description": "Kdy se zobrazila jednorázová nabídka přidat „Otevřít v Cmdru“ do místní nabídky Finderu.",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
+    "sourceHash": "18bb28e"
+  },
   "settings.behavior.revealNudgeOfferedAt.label": "Čas nabídky pro „Zobrazit ve Finderu“",
   "@settings.behavior.revealNudgeOfferedAt.label": {
     "sourceHash": "aaae0a8"
@@ -2247,6 +2403,10 @@
   "@settings.behavior.revealActivationNoticeSeen.description": {
     "sourceHash": "009056a"
   },
+  "settings.behavior.revealActivationNoticeSeen.keywords": "zobrazit ve složce, odhalit, najít soubor, otevřít, umístění, upozornění",
+  "@settings.behavior.revealActivationNoticeSeen.keywords": {
+    "sourceHash": "1e3e612"
+  },
   "settings.behavior.adbHintDismissed.label": "Zavřen tip k ladění přes USB",
   "@settings.behavior.adbHintDismissed.label": {
     "sourceHash": "ba3d7fc"
@@ -2254,6 +2414,10 @@
   "settings.behavior.adbHintDismissed.description": "Jestli byl zavřen jednorázový řádek s nabídkou ladění přes USB.",
   "@settings.behavior.adbHintDismissed.description": {
     "sourceHash": "37afcbc"
+  },
+  "settings.behavior.adbHintDismissed.keywords": "telefon, mobil, ladění, vývojář, možnosti pro vývojáře, nápověda, tip",
+  "@settings.behavior.adbHintDismissed.keywords": {
+    "sourceHash": "c520d8c"
   },
   "settings.section.notifications": "Oznámení",
   "@settings.section.notifications": {
@@ -2716,6 +2880,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.smbEncryption": "Šifrování SMB",
+  "@settings.managed.summary.smbEncryption": {
+    "sourceHash": "059bf46"
+  },
+  "settings.managed.summary.smbEncryptionRequired": "Vždy vyžadováno",
+  "@settings.managed.summary.smbEncryptionRequired": {
+    "sourceHash": "8bac3f7"
+  },
   "settings.managed.summary.updates": "Aktualizace",
   "@settings.managed.summary.updates": {
     "sourceHash": "22e2bad"
@@ -2777,14 +2949,9 @@
   "@settings.appearance.appColorHintPrefix": {
     "sourceHash": "748470a"
   },
-  "settings.appearance.appColorHintLinkMac": "{systemSettings} > {appearance}",
-  "@settings.appearance.appColorHintLinkMac": {
-    "sourceHash": "5c94206",
-    "sameAsSourceJustification": "Placeholder-only path; both parts are OS-localized at runtime and the > separator is what macOS cs uses in paths (Nastavení systému > Vzhled)."
-  },
-  "settings.appearance.appColorHintLinkOther": "nastavení vzhledu systému",
-  "@settings.appearance.appColorHintLinkOther": {
-    "sourceHash": "0aad057"
+  "settings.appearance.appColorHintLink": "{platform, select, macos {{systemSettings} > {appearance}} windows {Nastavení > Přizpůsobení > Barvy} other {nastavení vzhledu systému}}",
+  "@settings.appearance.appColorHintLink": {
+    "sourceHash": "551a3a4"
   },
   "settings.appearance.datePreviewLabel": "Náhled:",
   "@settings.appearance.datePreviewLabel": {
@@ -3352,6 +3519,10 @@
   "@settings.fileExplorer.quickFilterIntroSeen.description": {
     "sourceHash": "855c661"
   },
+  "settings.fileExplorer.quickFilterIntroSeen.keywords": "filtrování, psaní, písmena, zúžit, vysvětlivka, úvod, oznámení, tip",
+  "@settings.fileExplorer.quickFilterIntroSeen.keywords": {
+    "sourceHash": "c02e93d"
+  },
   "settings.dataWipe.card": "Tvoje data na tomto Macu",
   "@settings.dataWipe.card": {
     "sourceHash": "e4b3cee"
@@ -3512,6 +3683,106 @@
   "@settings.license.getLicense.keywords": {
     "sourceHash": "5454f6d"
   },
+  "settings.servers.card.smbLinkConsents": "Přihlášení přes odkazy SMB",
+  "@settings.servers.card.smbLinkConsents": {
+    "sourceHash": "831477d"
+  },
+  "settings.network.smbLinkConsents.keywords": "SMB, DFS, odkaz, přihlášení, jiný server, povolit, důvěra, zapomenout",
+  "@settings.network.smbLinkConsents.keywords": {
+    "sourceHash": "d88f7c7"
+  },
+  "settings.servers.smbLinkConsents.description": "Odkaz ve sdílené složce SMB může vést do složky na jiném serveru. Cmdr se zeptá, než se tam přihlásí, a tvoji odpověď si zapamatuje tady.",
+  "@settings.servers.smbLinkConsents.description": {
+    "sourceHash": "03ed8ee"
+  },
+  "settings.servers.smbLinkConsents.empty": "Zatím nic povoleného. Když odkaz ve sdílené složce vede na jiný server, Cmdr se nejdřív zeptá.",
+  "@settings.servers.smbLinkConsents.empty": {
+    "sourceHash": "16326ce"
+  },
+  "settings.servers.smbLinkConsents.pair": "Odkazy na serveru {server} se smí přihlásit k serveru {target}",
+  "@settings.servers.smbLinkConsents.pair": {
+    "sourceHash": "093a03d"
+  },
+  "settings.servers.smbLinkConsents.confirmTitle": "Zapomenout toto přihlášení?",
+  "@settings.servers.smbLinkConsents.confirmTitle": {
+    "sourceHash": "edc2567"
+  },
+  "settings.servers.smbLinkConsents.confirm": "Až příště odkaz na serveru {server} povede na server {target}, Cmdr se zeptá znovu.",
+  "@settings.servers.smbLinkConsents.confirm": {
+    "sourceHash": "0218465"
+  },
+  "settings.navigationAndFileOps.card.openRules": "Open rules",
+  "@settings.navigationAndFileOps.card.openRules": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.label": "Open rules",
+  "@settings.openRules.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.keywords": "default app, file association, open with, always open in, file type, extension, pdf, preview",
+  "@settings.openRules.keywords": {
+    "sourceHash": "fd1f1af"
+  },
+  "settings.openRules.help": "Cmdr opens these file types in the app you pick here, whatever macOS has as the default.",
+  "@settings.openRules.help": {
+    "sourceHash": "163831b"
+  },
+  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "@settings.openRules.empty": {
+    "sourceHash": "69b99a3"
+  },
+  "settings.openRules.appFor": "App for .{extension} files",
+  "@settings.openRules.appFor": {
+    "sourceHash": "3c21858"
+  },
+  "settings.openRules.remove": "Remove",
+  "@settings.openRules.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.openRules.removeFor": "Remove the rule for .{extension}",
+  "@settings.openRules.removeFor": {
+    "sourceHash": "5949807"
+  },
+  "settings.openRules.extensionLabel": "File type",
+  "@settings.openRules.extensionLabel": {
+    "sourceHash": "ea1df05"
+  },
+  "settings.openRules.extensionPlaceholder": "pdf",
+  "@settings.openRules.extensionPlaceholder": {
+    "sourceHash": "c35b21d"
+  },
+  "settings.openRules.newAppLabel": "App for the new rule",
+  "@settings.openRules.newAppLabel": {
+    "sourceHash": "d5b3571"
+  },
+  "settings.openRules.chooseApp": "Choose an app…",
+  "@settings.openRules.chooseApp": {
+    "sourceHash": "26c3b61"
+  },
+  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
+  "@settings.openRules.chooseAppTitle": {
+    "sourceHash": "e824ae8"
+  },
+  "settings.openRules.add": "Add",
+  "@settings.openRules.add": {
+    "sourceHash": "9fd728c"
+  },
+  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
+  "@settings.openRules.hintExtension": {
+    "sourceHash": "6c86b6d"
+  },
+  "settings.openRules.hintApp": "Choose an app for this file type first.",
+  "@settings.openRules.hintApp": {
+    "sourceHash": "94a5787"
+  },
+  "settings.behavior.fileAssociations.label": "Open rules",
+  "@settings.behavior.fileAssociations.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
+  "@settings.behavior.fileAssociations.description": {
+    "sourceHash": "9a82bee"
+  },
   "settings.multiRename.tagEditor.player.label": "Přehrávač pro Otevřít v přehrávači",
   "@settings.multiRename.tagEditor.player.label": {
     "sourceHash": "9b1caf9"
@@ -3547,34 +3818,6 @@
   "settings.multiRename.tagEditor.absSideFiles.keywords": "vypravěč, předčítající, čtenář, popis, doprovodný soubor, audiokniha, knihovna, server",
   "@settings.multiRename.tagEditor.absSideFiles.keywords": {
     "sourceHash": "806b0cd"
-  },
-  "settings.servers.card.smbLinkConsents": "Přihlášení přes odkazy SMB",
-  "@settings.servers.card.smbLinkConsents": {
-    "sourceHash": "831477d"
-  },
-  "settings.network.smbLinkConsents.keywords": "SMB, DFS, odkaz, přihlášení, jiný server, povolit, důvěra, zapomenout",
-  "@settings.network.smbLinkConsents.keywords": {
-    "sourceHash": "d88f7c7"
-  },
-  "settings.servers.smbLinkConsents.description": "Odkaz ve sdílené složce SMB může vést do složky na jiném serveru. Cmdr se zeptá, než se tam přihlásí, a tvoji odpověď si zapamatuje tady.",
-  "@settings.servers.smbLinkConsents.description": {
-    "sourceHash": "03ed8ee"
-  },
-  "settings.servers.smbLinkConsents.empty": "Zatím nic povoleného. Když odkaz ve sdílené složce vede na jiný server, Cmdr se nejdřív zeptá.",
-  "@settings.servers.smbLinkConsents.empty": {
-    "sourceHash": "16326ce"
-  },
-  "settings.servers.smbLinkConsents.pair": "Odkazy na serveru {server} se smí přihlásit k serveru {target}",
-  "@settings.servers.smbLinkConsents.pair": {
-    "sourceHash": "093a03d"
-  },
-  "settings.servers.smbLinkConsents.confirmTitle": "Zapomenout toto přihlášení?",
-  "@settings.servers.smbLinkConsents.confirmTitle": {
-    "sourceHash": "edc2567"
-  },
-  "settings.servers.smbLinkConsents.confirm": "Až příště odkaz na serveru {server} povede na server {target}, Cmdr se zeptá znovu.",
-  "@settings.servers.smbLinkConsents.confirm": {
-    "sourceHash": "0218465"
   },
   "settings.section.synchronizeFolders": "Synchronizovat složky",
   "@settings.section.synchronizeFolders": {

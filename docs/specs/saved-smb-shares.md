@@ -1,6 +1,6 @@
 # Saved SMB shares: a share and its account, as a row under its server
 
-Tracks vdavid/cmdr-reports#7. Why: an SMB server in the Servers list is a bare host, so "user + server + share", which
+Tracks getcmdr/cmdr-reports#7. Why: an SMB server in the Servers list is a bare host, so "user + server + share", which
 is what a person means to save, has nowhere to live. `saved_servers/wire.rs` `SavedServer` names the missing piece: a
 share-level writer at mount time. This builds it.
 
@@ -45,7 +45,7 @@ Writers, all upserts on the share's key:
 
 1. **`mount_network_share`** (Cmdr's own mount, which is user intent) records the share after a mount that went through,
    guest included. It takes the host's name beside the dial address for that.
-2. **Add with a share path** (`smb://sven@host/Container`) records the share with no volume id yet.
+2. **Add with a share path** (`smb://test_user_6@host/Container`) records the share with no volume id yet.
 3. **Opening a saved share place** (below) mounts through the same writer.
 4. **Favoriting a folder on a share nothing has saved** (a Finder or login mount) records the share from the live
    mount's source, with the mount's volume id, under the server name a Cmdr mount of it would use
@@ -66,9 +66,9 @@ its name and account fields in the two steps before this one.
 
 ## The hub
 
-- A share row sits right under its server, indented: its name, "as sven" when it has an account, status Connected while
-  it's mounted (off the volume list by id), else Saved. While it's connected, "as …" names the account the live mount
-  signed in as (the mount table's user, `LocationInfo::mount_account`); the saved account is for the next connect.
+- A share row sits right under its server, indented: its name, "as test_user_6" when it has an account, status Connected
+  while it's mounted (off the volume list by id), else Saved. While it's connected, "as …" names the account the live
+  mount signed in as (the mount table's user, `LocationInfo::mount_account`); the saved account is for the next connect.
 - A server row names the SERVER-level account ("My NAS as testuser", "as guest"), the same one its share list's header
   names: the account its listing signed in as (`network-store.svelte.ts`'s `getListedAccount`), else the one it's set to
   be used with, else nothing. ❌ Never a share's mount (each share row says its own), and ❌ never a Keychain read. "My
@@ -111,7 +111,8 @@ mount already under way may still finish, and then the share simply shows up mou
   and share-level entries under each name it goes by on ITS port (`SmbHostGroup::credential_names`), plus a port-less
   entry a lookup found its password under this session, and the in-memory cache. A port-less entry nobody found for it
   stays: it is also the key of the server on 445 of the same machine. SFTP and WebDAV servers get the same box
-  (`forget_server_secret`).
+  (`forget_server_secret`), which for SMB takes the same names (`smb_hosts::smb_secret_scope`) by a host's listing id or
+  a share's place id.
 - ❗ Both act on the row they were raised on, by its id alone, and take exactly the store rows that row showed. A host's
   identity is its address AND port, so a Forget never reaches another server on the same machine.
 

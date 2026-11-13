@@ -4,6 +4,7 @@
  */
 
 import type { EnumOption, SettingDefinitionSource } from '../types'
+import { platformDefault } from '../platform-default'
 import { formatRoundSize } from '#lib/units/byte-size.js'
 
 /**
@@ -35,33 +36,6 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     component: 'switch',
   },
   {
-    // Internal (FE-owned): whether the one-time "what just happened?" toast has
-    // fired. Set to true the first time a background double-click navigates up.
-    // No UI row; hidden from search and the section tree.
-    id: 'behavior.doubleClickOnPaneNotificationSeen',
-    section: ['Behavior', 'Navigation & file ops'],
-    labelKey: 'settings.behavior.doubleClickOnPaneNotificationSeen.label',
-    descriptionKey: 'settings.behavior.doubleClickOnPaneNotificationSeen.description',
-    type: 'boolean',
-    default: false,
-    component: 'switch',
-    hidden: true,
-  },
-  {
-    // Internal (FE-owned): whether the one-time "your Network group is getting
-    // long" toast has fired. Set the first time five server places are pinned.
-    // No UI row; hidden from search and the section tree, the way
-    // `behavior.doubleClickOnPaneNotificationSeen` is.
-    id: 'behavior.serversPinHintSeen',
-    section: ['Behavior', 'Navigation & file ops'],
-    labelKey: 'settings.behavior.serversPinHintSeen.label',
-    descriptionKey: 'settings.behavior.serversPinHintSeen.description',
-    type: 'boolean',
-    default: false,
-    component: 'switch',
-    hidden: true,
-  },
-  {
     // Internal (FE-owned): whether the volume switcher's favorites section was
     // last left open. Driven entirely by the section's own row; ONE value for
     // both panes, so the two switchers never disagree about it.
@@ -79,7 +53,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // made, as an ISO 8601 instant. Stamped when the toast is RAISED, so a crash
     // mid-toast can't make it reappear forever. A date rather than a flag because
     // it also feeds the shared nudge cooldown (`#lib/nudges/CLAUDE.md`). No UI
-    // row; hidden the way the seen-flags above it are.
+    // row: a cooldown stamp, unlike the once-ever hint flags in Advanced.
     id: 'behavior.dockPinNudgeOfferedAt',
     section: ['Behavior', 'Navigation & file ops'],
     labelKey: 'settings.behavior.dockPinNudgeOfferedAt.label',
@@ -88,6 +62,9 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     default: '',
     component: 'text-input',
     hidden: true,
+    // Hidden, so nothing renders it, but `cmdr://settings` lists hidden settings too: without
+    // the capability, an OS with no Dock would still read this label there.
+    needsCapability: 'dockPin',
   },
   {
     // Internal (FE-owned): when the one-time "open Show in Finder in Cmdr?" offer
@@ -101,32 +78,20 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     default: '',
     component: 'text-input',
     hidden: true,
+    needsCapability: 'revealHandler',
   },
   {
-    // Internal (FE-owned): whether the once-ever notice that fires the FIRST time
-    // a reveal actually lands in Cmdr has been shown. ❌ Not a nudge: it answers
-    // something the user set up themselves, so it takes no part in the cooldown.
-    id: 'behavior.revealActivationNoticeSeen',
+    // Internal (FE-owned): when the once-ever offer of the Finder extension was made.
+    // Same shape and the same cooldown as the two stamps above.
+    id: 'behavior.finderExtensionNudgeOfferedAt',
     section: ['Behavior', 'Navigation & file ops'],
-    labelKey: 'settings.behavior.revealActivationNoticeSeen.label',
-    descriptionKey: 'settings.behavior.revealActivationNoticeSeen.description',
-    type: 'boolean',
-    default: false,
-    component: 'switch',
+    labelKey: 'settings.behavior.finderExtensionNudgeOfferedAt.label',
+    descriptionKey: 'settings.behavior.finderExtensionNudgeOfferedAt.description',
+    type: 'string',
+    default: '',
+    component: 'text-input',
     hidden: true,
-  },
-  {
-    // Internal (FE-owned): whether the "turn on USB debugging" line in an MTP
-    // pane's header has been dismissed. Set once, by the line's own × button.
-    // No UI row; hidden the way the two seen-flags above it are.
-    id: 'behavior.adbHintDismissed',
-    section: ['Behavior', 'Navigation & file ops'],
-    labelKey: 'settings.behavior.adbHintDismissed.label',
-    descriptionKey: 'settings.behavior.adbHintDismissed.description',
-    type: 'boolean',
-    default: false,
-    component: 'switch',
-    hidden: true,
+    needsCapability: 'finderExtension',
   },
   {
     id: 'fileOperations.allowFileExtensionChanges',
@@ -151,7 +116,11 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     section: ['Behavior', 'Navigation & file ops'],
     cardKey: 'settings.navigationAndFileOps.card.fileOperations',
     labelKey: 'settings.fileOperations.pasteClipboardAsFile.label',
-    descriptionKey: 'settings.fileOperations.pasteClipboardAsFile.description',
+    descriptionKey: 'settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey',
+    descriptionWithKey: {
+      key: 'settings.fileOperations.pasteClipboardAsFile.descriptionWithKey',
+      commandId: 'edit.paste',
+    },
     keywordsKey: 'settings.fileOperations.pasteClipboardAsFile.keywords',
     terms: ['pdf'],
     type: 'enum',
@@ -169,6 +138,28 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     },
   },
   {
+    // FE-owned: the copy, move, and compress dialog's "Skip Mac-only hidden files"
+    // toggle starts from it, and a confirm the dialog never showed dispatches it
+    // (`file-operations/transfer/mac-only-files.ts`). The backend matches the names.
+    id: 'fileOperations.macOnlyFiles',
+    section: ['Behavior', 'Navigation & file ops'],
+    cardKey: 'settings.navigationAndFileOps.card.fileOperations',
+    labelKey: 'settings.fileOperations.macOnlyFiles.label',
+    descriptionKey: 'settings.fileOperations.macOnlyFiles.description',
+    keywordsKey: 'settings.fileOperations.macOnlyFiles.keywords',
+    terms: ['DS_Store', 'AppleDouble', 'Finder', 'macOS', 'NAS', 'zip'],
+    type: 'enum',
+    default: 'ask',
+    component: 'toggle-group',
+    constraints: {
+      options: [
+        { value: 'include', labelKey: 'settings.fileOperations.macOnlyFiles.opt.include' },
+        { value: 'skip', labelKey: 'settings.fileOperations.macOnlyFiles.opt.skip' },
+        { value: 'ask', labelKey: 'settings.fileOperations.macOnlyFiles.opt.ask' },
+      ],
+    },
+  },
+  {
     // FE-owned: read by `DualPaneExplorer` into the dialog state, where
     // `pane/confirmation-skip.ts` decides which confirmations it may leave out.
     // A permanent delete always asks, whatever this says.
@@ -176,7 +167,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     section: ['Behavior', 'Navigation & file ops'],
     cardKey: 'settings.navigationAndFileOps.card.fileOperations',
     labelKey: 'settings.fileOperations.skipConfirmation.label',
-    descriptionKey: 'settings.fileOperations.skipConfirmation.description',
+    descriptionKey: 'settings.fileOperations.skipConfirmation.explanation',
     keywordsKey: 'settings.fileOperations.skipConfirmation.keywords',
     terms: ['F5', 'F6', 'F8'],
     type: 'boolean',
@@ -252,23 +243,9 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // The options are whatever macOS lists right now, so they can't be registry
     // constants.
     component: 'select',
-    // Linux keeps `xdg-open` and renders no Text editor card.
-    macOSOnly: true,
-  },
-  {
-    // Internal (FE-owned): whether the one-time "want a different editor next
-    // time?" toast has fired after F4. No UI row; hidden from the section tree,
-    // the way `behavior.openTerminalHereToastSeen` is. Hidden settings still
-    // enter search, hence `macOSOnly` too.
-    id: 'behavior.textEditorHintSeen',
-    section: ['Behavior', 'Navigation & file ops'],
-    labelKey: 'settings.behavior.textEditorHintSeen.label',
-    descriptionKey: 'settings.behavior.textEditorHintSeen.description',
-    type: 'boolean',
-    default: false,
-    component: 'switch',
-    hidden: true,
-    macOSOnly: true,
+    valueNamesApp: true,
+    // Elsewhere F4 keeps the OS default (`xdg-open` on Linux) and there's no Text editor card.
+    needsCapability: 'textEditorChoice',
   },
   {
     // Open rules: file type to pinned app. Edited by the Open rules card (a later
@@ -281,7 +258,8 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     type: 'string-map',
     default: {},
     hidden: true,
-    macOSOnly: true,
+    // Open rules go through macOS's launcher, so they ride the same fact as Get Info: macOS only.
+    needsCapability: 'getInfo',
   },
 
   // ------------------------------------------------------------------------
@@ -310,21 +288,9 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // Rendered by `TerminalAppSelect.svelte`, not `SettingSelect`: the options
     // are whatever is installed right now, so they can't be registry constants.
     component: 'select',
-    // The whole feature is macOS-only, and so is the Terminal card.
-    macOSOnly: true,
-  },
-  {
-    // Internal (FE-owned): whether the one-time "which app opened, and how to
-    // change it" toast has fired. No UI row; hidden from search and the section
-    // tree, the way `behavior.doubleClickOnPaneNotificationSeen` is.
-    id: 'behavior.openTerminalHereToastSeen',
-    section: ['Behavior', 'Navigation & file ops'],
-    labelKey: 'settings.behavior.openTerminalHereToastSeen.label',
-    descriptionKey: 'settings.behavior.openTerminalHereToastSeen.description',
-    type: 'boolean',
-    default: false,
-    component: 'switch',
-    hidden: true,
+    valueNamesApp: true,
+    // The whole feature needs the capability, and so does the Terminal card.
+    needsCapability: 'openTerminalHere',
   },
 
   // ------------------------------------------------------------------------
@@ -459,6 +425,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     labelKey: 'settings.archives.bundle.label',
     descriptionKey: 'settings.archives.bundle.description',
     keywordsKey: 'settings.behavior.archiveEnter.bundle.keywords',
+    needsCapability: 'appBundles',
     type: 'enum',
     default: 'ask',
     component: 'toggle-group',
@@ -528,9 +495,12 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     id: 'behavior.fileSystemWatching.globalGoToLatestShortcut.enabled',
     section: ['Behavior', 'Notifications'],
     labelKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label',
-    descriptionKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description',
+    // The row shows the live global binding (`downloads/global-shortcut-description.ts`); this text,
+    // naming no key, is what search and agents read.
+    descriptionKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary',
     cardKey: 'settings.fileSystemWatching.cardDownloads',
     keywordsKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords',
+    needsCapability: 'globalShortcuts',
     type: 'boolean',
     default: true,
     component: 'switch',
@@ -546,21 +516,13 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     labelKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.label',
     descriptionKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.description',
     keywordsKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.keywords',
+    needsCapability: 'globalShortcuts',
     type: 'string',
-    default: '\u{2303}\u{2325}\u{2318}J', // ⌃⌥⌘J
+    // Each OS's own spelling of the same physical chord (Control, Option or Alt, Command or the
+    // Windows / Super key, J). Windows and Linux keep the macOS chord until they get their own
+    // key; the Rust startup read mirrors these (`downloads::runtime::DEFAULT_BINDINGS`).
+    default: platformDefault({ macos: '⌃⌥⌘J', windows: 'Ctrl+Alt+Super+J', linux: 'Ctrl+Alt+Super+J' }),
     component: 'text-input',
-    hidden: true,
-  },
-  {
-    // Internal: hidden from the Settings UI. Drives the first-trigger warn-toast
-    // suppression. Reset on `binding` change via `setGlobalGoToLatestBinding`.
-    id: 'behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged',
-    section: ['Behavior', 'Notifications'],
-    labelKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label',
-    descriptionKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description',
-    type: 'boolean',
-    default: false,
-    component: 'switch',
     hidden: true,
   },
   {

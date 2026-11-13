@@ -3,32 +3,33 @@
 //! ## File layout
 //!
 //! - `mod.rs` (this file): shared types (`MenuState`, `MenuItems`, `MenuItemEntry`, `MenuContext`,
-//!   `NetworkHostMenuContext`, `CommandScope`, `ViewMode`).
-//! - `command_map.rs`: all menu item ID constants plus the ID ↔ command-registry mapping
-//!   (`menu_id_to_command` and `command_id_to_menu_id`), glob-re-exported from `mod.rs`.
-//! - `menu_bar.rs`: the menu bar for both platforms, one row per item (`MENU_BAR`), written in the
-//!   words `menu_spec.rs` defines. `menu_bar_builder.rs` builds it for the running platform
-//!   (`build_menu`), and `mnemonics.rs` allocates the Linux underline letters.
-//! - `menu_items.rs`: small shared pieces: `APP_MENU_TITLE`, the live labels (`pin_tab_label`,
-//!   `same_kind_menu_label`, `undo_trash_menu_label`, `detach_label`), and `truncate_for_menu_label`.
-//! - `file_context_menu.rs`: the file context menu (the one a right-click on a row opens), plus
-//!   `ContextMenuPaneFacts` / `ContextMenuResult`. Its macOS `FileContextInfo` is `context_menu_facts.rs`'s.
-//! - `menu_structure.rs`: the smaller context menus (breadcrumb, parent row, function key bar, tab,
-//!   network host, server row, volume row, favorite), the viewer menu, and the
-//!   `ContextMenuShortcuts` / `context_item` vocabulary they all share with the file one.
-//! - `queue_row_menu.rs`: a queue row's right-click menu in the operation queue window, built from
-//!   the entries the window lists (`QueueRowMenuEntry`); a pick goes back as `QueueRowContextAction`.
+//!   `NetworkHostMenuContext`).
+//! - The bar as data lives in `cmdr-menu` (`crates/cmdr-menu/CLAUDE.md`): the item ids and the
+//!   command map (glob-re-exported here), `MENU_BAR` and its vocabulary (reachable here as
+//!   `menu_bar` / `menu_spec`), the enabled-state fold, and what a click asks for.
+//!   `menu_bar_builder.rs` builds it for the running platform (`build_menu`), `mnemonics.rs`
+//!   allocates the Linux underline letters, and `mnemonic_mask/` turns them off while a modal
+//!   surface owns a window's keyboard.
+//! - Every context menu is data too, in `cmdr_menu::context` (rows, ids, labels, enabled state,
+//!   accelerator sources, and what a pick asks for). `context_rows.rs` builds any of them
+//!   (`build_popup`); `file_context_menu.rs` builds the file one, filling its macOS slots. Its
+//!   macOS `FileContextInfo` is `context_menu_facts.rs`'s.
+//! - `menu_items.rs`: the crate's labels resolved in the native language (`pin_tab_label`,
+//!   `same_kind_menu_label`, `undo_trash_menu_label`), and `detach_word_for_volume_id`.
+//! - `menu_structure.rs`: the viewer window's menu bar.
+//! - `date_sort_menu.rs`: the header Sort by popup's pick event (`DateSortMenuPick`).
 //! - `item_states.rs`: `apply_menu_item_states` (the single writer of every main-menu item's
-//!   enabled state), `set_menu_context`, and the macOS app-menu-bar swap between main and viewer.
+//!   enabled state, over `cmdr_menu::enabled`), `set_menu_context`, and the macOS app-menu-bar swap
+//!   between main and viewer.
 //! - `menu_handlers.rs`: `handle_menu_event`, the `.on_menu_event` dispatcher wired into the Tauri
 //!   builder, plus the macOS post-construction helpers it shares a platform with
 //!   (`cleanup_macos_menus`, `set_macos_menu_icons`, and the responder-chain edit actions).
-//! - `accelerators.rs`: `frontend_shortcut_to_menu_text` (frontend glyphs → Tauri accelerator
-//!   strings), `frontend_shortcut_to_accelerator` (the same, floored to combos the menu bar may
-//!   register), and `update_menu_item_accelerator` (swapping one on a live item).
+//! - `accelerators.rs`: `frontend_shortcut_to_accelerator` (the
+//!   crate's conversions for this platform), and `update_menu_item_accelerator` (swapping one on a
+//!   live item).
 //! - `view_mode_items.rs`: keeping the per-pane view-mode items in step, via a full
 //!   `rebuild_view_mode_items` or a cheap `sync_view_mode_check_states`.
-//! - `sort_checks.rs`: View > Sort by's checkmarks, following the focused pane's requested sort.
+//! - `sort_checks.rs`: writes View > Sort by's checkmarks from the crate's `sort_check_states`.
 //! - `macos_appkit.rs`: the objc2 passes that fix the built menu bar up (`cleanup_macos_menus`,
 //!   `set_macos_menu_icons`), plus the `MENU_BAR_ICONS` table.
 //! - `display_accelerators.rs` (macOS): the third such pass, drawing the shortcuts a menu item can
@@ -50,7 +51,6 @@
 //!   items' fallback bitmaps.
 
 mod accelerators;
-mod command_map;
 #[cfg(target_os = "macos")]
 pub mod context_menu_facts;
 mod context_menu_header;
@@ -60,34 +60,32 @@ mod context_menu_icons;
 mod context_menu_live;
 #[cfg(target_os = "macos")]
 mod context_menu_slots;
+mod context_rows;
 mod date_sort_menu;
 #[cfg(target_os = "macos")]
 mod display_accelerators;
 mod file_context_menu;
 #[cfg(target_os = "macos")]
 mod file_provider_items;
+mod focused_field_edit;
 pub mod install;
 mod item_states;
-mod queue_row_menu;
 // `pub(crate)` for one helper: `dock::menu` builds its own `NSMenu` by hand (Tauri
 // exposes none) and puts SF Symbols on it with `set_sf_symbol`, so the same glyph
 // rules cover the menu bar and the Dock tile menu. Everything else here stays internal.
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_appkit;
-mod media_index_items;
-mod menu_bar;
 mod menu_bar_builder;
 mod menu_handlers;
 mod menu_items;
-mod menu_spec;
 mod menu_structure;
+mod mnemonic_mask;
 mod mnemonics;
 #[cfg(target_os = "macos")]
 pub mod open_with;
 #[cfg(target_os = "macos")]
 mod provider_logos;
 mod rebuild;
-mod selection_submenu;
 #[cfg(target_os = "macos")]
 mod services_context;
 #[cfg(target_os = "macos")]
@@ -98,7 +96,14 @@ mod tag_icons;
 mod tag_row;
 mod view_mode_items;
 
+#[cfg(test)]
+mod capability_rows_test;
+
 use std::collections::{HashMap, HashSet};
+
+// The bar as data, under the names the rest of this module has always used for it.
+use cmdr_menu::bar as menu_bar;
+use cmdr_menu::spec as menu_spec;
 
 use self::menu_spec::{Platform, display_accelerator_label};
 use crate::ignore_poison::IgnorePoison as _;
@@ -113,48 +118,48 @@ use tauri::{
 
 // Re-export the public API consumed from outside the menu module.
 // All menu item ID constants and the ID ↔ command-registry mapping functions live in
-// `command_map`; the glob keeps every existing `crate::menu::…` / `super::…` import path valid.
-pub use accelerators::{
-    frontend_shortcut_to_accelerator, frontend_shortcut_to_menu_text, update_menu_item_accelerator,
-};
-pub use command_map::*;
+// `cmdr_menu::ids`; the glob keeps every existing `crate::menu::…` / `super::…` import path valid.
+pub use accelerators::{frontend_shortcut_to_accelerator, rebound_bar_key, update_menu_item_accelerator};
+pub use cmdr_menu::context::ContextMenuShortcuts;
+pub use cmdr_menu::context::image_index::ImageIndexMenuState;
+pub use cmdr_menu::context::popups::QueueRowMenuEntry;
+pub use cmdr_menu::ids::*;
+pub use cmdr_menu::sort::RequestedSort;
+pub use cmdr_menu::spec::ViewMode;
+pub use context_menu_header::ContextMenuTarget;
 #[cfg(target_os = "macos")]
 pub use context_menu_header::lend_context_menu_header;
-pub use context_menu_header::{ContextMenuTarget, ContextMenuTargetFacts};
 #[cfg(target_os = "macos")]
 pub use context_menu_icons::lend_context_menu_icons;
 #[cfg(target_os = "macos")]
 pub use context_menu_live::{late_sink, lend_live_menu, next_generation};
-pub use date_sort_menu::{DateSortMenuPick, PaneSide, build_date_sort_menu};
+pub use context_rows::build_popup;
+pub use date_sort_menu::{DateSortMenuPick, PaneSide};
 // On macOS the command builds its `FileContextInfo` through `context_menu_facts`, never by name.
 #[cfg(not(target_os = "macos"))]
 pub use file_context_menu::FileContextInfo;
-pub use file_context_menu::{ContextMenuPaneFacts, build_context_menu};
+pub use file_context_menu::build_context_menu;
 pub(crate) use item_states::{apply_menu_item_states, set_menu_context};
 #[cfg(target_os = "macos")]
 pub(crate) use item_states::{note_viewer_search_focus, swap_to_main_menu, swap_to_viewer_menu};
-pub use media_index_items::{ImageIndexMenuState, image_index_menu_items};
-pub use menu_bar_builder::build_menu;
+pub use menu_bar_builder::{BarTitleMnemonic, bar_title_mnemonics, build_menu};
 pub use menu_handlers::handle_menu_event;
-#[cfg(target_os = "macos")]
+pub(crate) use menu_handlers::native_edit_selector_for_viewer_page;
 pub(crate) use menu_handlers::send_native_edit_action;
+#[cfg(target_os = "macos")]
+pub(crate) use menu_handlers::send_native_edit_selector;
 #[cfg(target_os = "macos")]
 pub use menu_handlers::{
     cleanup_macos_menus, cleanup_macos_menus_from_command, set_display_accelerators,
     set_display_accelerators_from_command, set_macos_menu_icons, set_macos_menu_icons_from_command,
 };
-pub(crate) use menu_items::DetachWord;
+pub(crate) use menu_items::{DetachWord, detach_word_for_volume_id};
 pub use menu_items::{SameKindTarget, TrashUndoTarget, pin_tab_label, same_kind_menu_label, undo_trash_menu_label};
-pub use menu_structure::{
-    ContextMenuShortcuts, build_breadcrumb_context_menu, build_function_key_bar_context_menu,
-    build_network_host_context_menu, build_parent_row_context_menu, build_tab_context_menu, build_viewer_context_menu,
-    build_viewer_menu,
-};
-pub use queue_row_menu::{QueueRowMenuEntry, build_queue_row_context_menu};
+pub use menu_structure::build_viewer_menu;
+pub(crate) use mnemonic_mask::set_window_mnemonics_suspended;
 pub use rebuild::rebuild_menu_bar;
 #[cfg(target_os = "macos")]
 pub use services_context::lend_services_menu;
-pub use sort_checks::RequestedSort;
 pub(crate) use sort_checks::sync_sort_check_states;
 #[cfg(target_os = "macos")]
 pub use tag_row::lend_tag_row;
@@ -218,23 +223,6 @@ pub struct MediaIndexFolderExclusion {
 pub struct MediaIndexFolderChoice {
     pub folder: String,
     pub chosen: bool,
-}
-
-/// Whether a command requires the main window to be focused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CommandScope {
-    /// Always emit regardless of window focus (Settings, About, Command palette, etc.)
-    App,
-    /// Only emit when the main window is focused (file operations, navigation, etc.)
-    FileScoped,
-}
-
-/// View mode type that matches the frontend type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ViewMode {
-    Full,
-    #[default]
-    Brief,
 }
 
 /// Which app-level menu is currently installed on macOS.
@@ -323,9 +311,11 @@ pub struct MenuContext {
     #[cfg(target_os = "macos")]
     pub file_provider_offer: Option<crate::file_system::file_provider_actions::ProviderOffer>,
     /// The focused pane's `listing_id` at the time the menu was shown, so a
-    /// `tag-color:N` click can refresh that listing's cache after writing tags.
-    /// Empty when the caller has no listing to refresh (the tag still writes to disk).
-    pub tags_listing_id: String,
+    /// `tag-color:N` click can refresh that listing's cache after writing tags, and
+    /// an "Open with" click can ask the listing's volume whether other apps can open
+    /// its paths. Empty when the caller has no listing (the tag still writes to disk,
+    /// and the launch goes ahead).
+    pub listing_id: String,
 }
 
 /// Context for the network host context menu (stored so on_menu_event can emit it).
@@ -433,7 +423,7 @@ pub struct MenuState<R: Runtime> {
     /// (`routes/(main)/menu-operation-gate.svelte.ts`), which is the only writer.
     ///
     /// ⚠️ Greying items is CHROME. A disabled item's accelerator still fires, so this
-    /// is never the guard: the refusals in `mcp/executor`, `pane/operation-start-gate.ts`,
+    /// is never the guard: the refusals in `tools/actions`, `pane/operation-start-gate.ts`,
     /// and `pane/dialog-state.svelte.ts` are.
     pub file_operations_blocked: AtomicBool,
     /// Whether the FOCUSED PANE sits somewhere a shell can `cd` into, deciding
@@ -455,7 +445,7 @@ pub struct MenuState<R: Runtime> {
     pub view_mode_left: Mutex<ViewMode>,
     pub view_mode_right: Mutex<ViewMode>,
     /// Cached view-mode shortcuts. Frontend pushes updates via `update_menu_accelerator`.
-    /// Defaults are the left pane's accelerators in `menu_bar.rs` on this platform
+    /// Defaults are the left pane's accelerators in `cmdr_menu::bar` on this platform
     /// (`menu_bar::spec_accelerator`): Cmd+1 / Cmd+2 on macOS, Ctrl+1 / Ctrl+2 on Linux.
     pub view_mode_full_accel: Mutex<Option<String>>,
     pub view_mode_brief_accel: Mutex<Option<String>>,
@@ -482,6 +472,10 @@ pub struct MenuState<R: Runtime> {
     pub commands_refused_over_dialog: Mutex<HashSet<String>>,
     /// Generic menu items keyed by menu item ID, for accelerator and enable/disable updates.
     pub items: Mutex<HashMap<String, MenuItemEntry<R>>>,
+    /// The `Tracking::Untracked` command items (macOS's app-menu rows, the Zoom presets), kept for
+    /// `apply_menu_item_states` alone: tracking decides whether a rebind reaches a row, never
+    /// whether it greys.
+    pub untracked_items: Mutex<Vec<(&'static str, MenuItem<R>)>>,
     /// What each rebound item's DISPLAY-only accelerator should say now, overriding the one
     /// `MENU_BAR` was built with. `Some` draws that combo, `None` draws nothing at all.
     ///
@@ -579,14 +573,19 @@ impl<R: Runtime> Default for MenuState<R> {
             view_mode_active_pane: Mutex::new("left".to_string()),
             view_mode_left: Mutex::new(ViewMode::Brief),
             view_mode_right: Mutex::new(ViewMode::Brief),
-            view_mode_full_accel: Mutex::new(menu_bar::spec_accelerator(VIEW_MODE_FULL_LEFT_ID).map(String::from)),
-            view_mode_brief_accel: Mutex::new(menu_bar::spec_accelerator(VIEW_MODE_BRIEF_LEFT_ID).map(String::from)),
+            view_mode_full_accel: Mutex::new(
+                menu_bar::spec_accelerator(VIEW_MODE_FULL_LEFT_ID, Platform::current()).map(String::from),
+            ),
+            view_mode_brief_accel: Mutex::new(
+                menu_bar::spec_accelerator(VIEW_MODE_BRIEF_LEFT_ID, Platform::current()).map(String::from),
+            ),
             pin_tab: Mutex::new(None),
             reopen_closed_tab_enabled: AtomicBool::new(false),
             edit_tags_enabled: AtomicBool::new(false),
             undo_trash_available: AtomicBool::new(false),
             commands_refused_over_dialog: Mutex::new(HashSet::new()),
             items: Mutex::new(HashMap::new()),
+            untracked_items: Mutex::new(Vec::new()),
             display_accelerators: Mutex::new(HashMap::new()),
             sort_submenu: Mutex::new(None),
             requested_sort: Mutex::new(None),
@@ -640,7 +639,7 @@ impl<R: Runtime> MenuState<R> {
     pub fn set_item_label(&self, menu_id: &str, label: String) -> Result<(), String> {
         let shortcut = match self.display_accelerators.lock_ignore_poison().get(menu_id) {
             Some(rebound) => rebound.clone(),
-            None => menu_bar::spec_display_accelerator(menu_id).map(str::to_string),
+            None => menu_bar::spec_display_accelerator(menu_id, Platform::current()).map(str::to_string),
         };
         let built = match shortcut {
             Some(shortcut) => display_accelerator_label(&label, &shortcut, Platform::current()),
@@ -677,6 +676,7 @@ impl<R: Runtime> MenuState<R> {
         *self.view_right_pane_submenu.lock_ignore_poison() = Some(items.view_right_pane_submenu);
         *self.pin_tab.lock_ignore_poison() = Some(items.pin_tab);
         *self.items.lock_ignore_poison() = items.items;
+        *self.untracked_items.lock_ignore_poison() = items.untracked_items;
         // The overrides described the bar being replaced, so they go with it. The frontend
         // re-pushes every custom shortcut after a rebuild (`MenuBarRebuilt`), which is what
         // puts back the real accelerators too.
@@ -716,6 +716,9 @@ pub struct MenuItems<R: Runtime> {
     pub pin_tab: MenuItem<R>,
     /// Generic menu items for accelerator updates, keyed by menu item ID.
     pub items: HashMap<String, MenuItemEntry<R>>,
+    /// The `Tracking::Untracked` command items, by menu id: no rebind reaches them, but their
+    /// enabled state follows the same fold as everyone's.
+    pub untracked_items: Vec<(&'static str, MenuItem<R>)>,
     /// Sort by submenu (disabled when not in explorer context)
     pub sort_submenu: Submenu<R>,
 }

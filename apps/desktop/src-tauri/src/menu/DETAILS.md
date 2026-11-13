@@ -10,60 +10,56 @@ window focus context.
 ## File layout
 
 - `mod.rs`: shared types (`MenuState`, `MenuItems`, `MenuItemEntry`, `MenuContext`,
-  `NetworkHostMenuContext`, `CommandScope`, `ViewMode`), re-exports of the public API exposed by the
-  submodules below, plus a glob re-export of `command_map` so the menu IDs and mapping functions
-  stay reachable at `crate::menu::…`.
-- `command_map.rs`: the menu item ID constants (all `*_ID`) and the ID mapping functions
-  (`menu_id_to_command`, `command_id_to_menu_id`).
-- `menu_bar.rs`: `MENU_BAR`, the menu bar for both platforms as data, one row per item with every platform difference
-  marked on its row, plus `SHOW_IN_FILE_MANAGER_KEY`, the per-platform LABEL key the file context menu shares
-  ("Show in Finder" / "Show in file manager"). `menu_bar_test.rs` pins both bars as text. Why it's data: the menu-bar
-  Decision under "Key decisions".
-- `menu_spec.rs`: the words `MENU_BAR` is written in (`item`, `check`, `submenu`, `macos_only`, `both`, `macos`,
-  `split`, …) and `Platform` / `PerPlatform`, where a platform difference resolves. No `cfg`, so both bars exist on
-  every host.
+  `NetworkHostMenuContext`), re-exports of the public API exposed by the submodules below, plus a glob re-export of
+  `cmdr_menu::ids` so the menu IDs and mapping functions stay reachable at `crate::menu::…`, and `cmdr_menu::bar` /
+  `cmdr_menu::spec` under their old names `menu_bar` / `menu_spec`.
+- **The bar as data is `cmdr-menu`** (`crates/cmdr-menu/CLAUDE.md`): the item ids and command map (`ids.rs`),
+  `MENU_BAR` with every platform difference marked on its row (`bar.rs`, pinned as text by `bar_test.rs`), the words it's
+  written in (`spec.rs`, no `cfg`, so both bars exist on every host), the enabled-state fold (`enabled.rs`, every row
+  pinned by `bar_states_test.rs`), what a click asks for (`click.rs`), the Sort by checks (`sort.rs`), the live label
+  keys (`labels.rs`), and the accelerator conversion (`accelerators.rs`). Why a crate: the browser demo draws the same
+  bar (`apps/desktop/src/lib/demo/DETAILS.md`). Why it's data: the menu-bar Decision under "Key
+  decisions".
 - `menu_bar_builder.rs`: `build_menu`, which builds `MENU_BAR` for `Platform::current()`, allocates the mnemonics,
   registers the tracked items, and hands back `MenuItems`.
 - `display_accelerators.rs` (macOS): `set_display_accelerators`, the pass that draws a shortcut the bar can't register
   as a right-aligned, dimmed run on an item's attributed title. See "Display-only accelerators" below.
-- `menu_items.rs`: small shared pieces: `APP_MENU_TITLE`, `pin_tab_label`, `truncate_for_menu_label`, the
-  `SameKindTarget` payload and `same_kind_menu_label` behind "Select all of the same kind"'s live wording, plus
-  `DetachWord` / `detach_label`, which decide whether a row's leave-this-volume item reads `Eject ({name})` or
-  `Disconnect` (a phone gets the second: `adb` has no per-client detach, so nothing is made safe to unplug).
-- `file_context_menu.rs`: the file context menu (`build_context_menu`), its pane facts and result
-  (`ContextMenuPaneFacts`, `ContextMenuResult`, and the empty non-macOS `FileContextInfo`), plus `append_tag_color_group`. Its own file because
-  it is by far the biggest menu here, and the only one whose shape depends on the row, the pane, the cloud provider,
-  and the OS at once. ❗ `context_menu_icons_test.rs`'s guard test `include_str!`s THIS file to check every icon names an
-  item the menu actually builds; a builder moving out of it has to take that `include_str!` along.
-- `menu_structure.rs`: the smaller context menus — breadcrumb (with the `detach_label` item) / parent-row / tab /
-  network-host / function-key-bar / the viewer's text (`build_viewer_context_menu`) — the viewer-window menu (`build_viewer_menu`), and the `ContextMenuShortcuts` /
-  `context_item` vocabulary every popup here shares. A volume switcher row's, a favorite's, and a servers-hub place's
-  actions are NOT here: they're the in-app `Menu`'s, one list in
-  `apps/desktop/src/lib/file-explorer/navigation/row-menu.ts`.
-- `date_sort_menu.rs`: a file list header's Sort by popup (`build_date_sort_menu`): Date modified, Date created, and
-  Date added as check items, the pane's requested one checked, with its own pane-carrying ids and `DateSortMenuPick`.
-- `queue_row_menu.rs`: a queue row's right-click menu (`build_queue_row_context_menu`), built from the entries the
-  queue window lists (`QueueRowMenuEntry`), each item's accelerator looked up by its own COMMAND id
-  (`ContextMenuShortcuts::for_command`), since these items have no menu-bar twin in `menu_id_to_command`.
-- `selection_submenu.rs`: the file context menu's `Selection >` submenu, its rows held as data (`SELECTION_ROWS`) so a
-  unit test can pin their order without building a `muda::Menu`.
+- `menu_items.rs`: small shared pieces: `APP_MENU_TITLE`, `resolve` (a crate `LabelText` through `menu_t`),
+  `pin_tab_label`, `same_kind_menu_label` and `undo_trash_menu_label` (the bar's live wordings), plus
+  `detach_word_for_volume_id`, which decides whether a row's leave-this-volume item reads `Eject ({name})`,
+  `Disconnect` (a phone: `adb` has no per-client detach, so nothing is made safe to unplug), or the share words (an
+  `smb-` id: `menu.volume.detachShare`, macOS "Eject", Windows "Disconnect", Linux "Unmount").
+- **Every context menu is data in `cmdr-menu`** (`crates/cmdr-menu/DETAILS.md` § Context menus): its rows for a set of
+  facts, their labels, accelerator sources, and enabled state, and what a pick asks for (`context_click`). The demo
+  draws the same rows. A volume switcher row's, a favorite's, and a servers-hub place's actions are NOT among them:
+  they're the in-app `Menu`'s, one list in `apps/desktop/src/lib/file-explorer/navigation/row-menu.ts`.
+- `context_rows.rs`: rows into muda: `build_popup` for every popup with no OS-filled group, and `append_rows` with a
+  slot filler for the file menu. The header row becomes the disabled `CONTEXT_MENU_TARGET_ID` item.
+- `file_context_menu.rs`: the file context menu (`build_context_menu`): the crate's `file_menu` rows with each macOS
+  `Slot` filled from `FileContextInfo` (`fill_slot`), plus `ContextMenuResult`, the empty non-macOS `FileContextInfo`,
+  and `append_tag_color_group`.
+- `menu_structure.rs`: the viewer-window menu bar (`build_viewer_menu`).
+- `date_sort_menu.rs`: the header Sort by popup's pick event, `DateSortMenuPick` (the popup's rows are the crate's
+  `date_sort_menu`, with pane-carrying ids).
 - `install.rs`: `at_startup`, the single call `lib.rs` makes in `setup`: pin the UI language, build the bar,
   run the macOS AppKit passes, and place the `MenuState` everything else mutates. Order inside is load-bearing.
 - `item_states.rs`: `apply_menu_item_states` (the one writer of every menu item's enabled state, derived from stored
-  inputs through the pure `menu_item_enabled` plus `viewer_text_edit_enabled` for the viewer bar's Cut / Paste),
+  inputs through the crate's pure `menu_item_enabled` / `field_item_enabled` / `submenu_enabled`, plus
+  `viewer_text_edit_enabled` for the viewer bar's Cut / Paste),
   `note_viewer_search_focus` (which viewer's search box holds focus), `set_menu_context` (records which window's menu
   the explorer items answer to), and the macOS-only `swap_to_main_menu` / `swap_to_viewer_menu` (the app-level menu-bar
   swap). They're called from `commands::menu_state::activate_window_menu` and the other menu-state IPC commands.
-- `menu_handlers.rs`: `handle_menu_event`, the `.on_menu_event` dispatcher, plus the macOS
+- `menu_handlers.rs`: `handle_menu_event`, the `.on_menu_event` dispatcher (a bar row's view-mode and sort lanes come
+  from `cmdr_menu::click::bar_click`), plus the macOS
   post-construction wrappers `cleanup_macos_menus` / `set_macos_menu_icons` and
-  `send_native_edit_action` over the pure `native_edit_selector_for` (the actual objc2 FFI lives in `macos_appkit.rs`)
+  `send_native_edit_action` over the pure `native_edit_selector_for` (the per-OS edit lives in `focused_field_edit/`)
   and `focused_viewer_label` / `viewer_edit_action_for`, which route the viewer bar's own items to the viewer in front.
-- `accelerators.rs`: `frontend_shortcut_to_accelerator` (frontend glyphs to Tauri accelerator
-  strings) and `update_menu_item_accelerator` (swapping one on a live item).
+- `accelerators.rs`: `frontend_shortcut_to_accelerator` (the crate's bar conversion for
+  this platform), `update_menu_item_accelerator` (swapping one on a live item), and the muda-parsing tests.
 - `view_mode_items.rs`: `rebuild_view_mode_items` (full remove/recreate/reinsert when the active pane
   or a shortcut moved) and `sync_view_mode_check_states` (the cheap check-state-only path).
-- `sort_checks.rs`: View > Sort by's checkmarks: `RequestedSort`, `SortCheck::is_on`, and `sync_sort_check_states` (the `SortCheck` enum itself is spec vocabulary, in `menu_spec.rs`). See "View
-  > Sort by checkmarks".
+- `sort_checks.rs`: `sync_sort_check_states`, writing View > Sort by's checkmarks from `cmdr_menu::sort`
+  (`RequestedSort`, `SortCheck::is_on`, `sort_check_states`). See "View > Sort by checkmarks".
 - `macos_appkit.rs`: the two passes that reach past Tauri into AppKit once the bar is built:
   `cleanup_macos_menus` (removes system-injected Edit items, registers the Help menu) and
   `set_macos_menu_icons` (SF Symbol icons via objc2 FFI) with its `MENU_BAR_ICONS` table.
@@ -83,8 +79,7 @@ window focus context.
   submenu (`OPEN_WITH_SUBMENU_ID`). Returns the submenu plus a `bundle_id → app_path` map that callers stash in
   `MenuState.context.open_with_apps` so `on_menu_event` can resolve dynamic `open-with:<bundle-id>`
   click targets. `build_pending_open_with_submenu` / `fill_open_with_submenu` are the late pair, and `launch_with` runs
-  a click. Also the "Always open .{ext} files with" submenu and its click (`handle_always_click`); see § "Open rules
-  in Open with".
+  a click.
 - `share_submenu.rs` (macOS): `build_share_submenu` for the file context menu's `Share` (`SHARE_SUBMENU_ID`), one
   plain item per service in `FileContextInfo::share_services`, plus the `share-service:<index>` id
   pair (`share_service_id` / `share_service_index`). `build_pending_share_submenu` / `fill_share_submenu` are the late
@@ -99,20 +94,20 @@ window focus context.
   "Images on a CONTEXT menu".
 - `provider_logos.rs` (macOS): `PROVIDER_LOGOS`, which provider's logo is which, matched by app bundle ID, embedding the
   SVGs in `provider_logos/`. See "Provider logos on a CONTEXT menu".
-- `context_menu_header.rs`: the file context menu's first line, naming what the menu will act on.
-  `append_context_menu_header` (the disabled item plus its separator, both platforms), the `ContextMenuTargetFacts` the
-  builder takes, the `ContextMenuTarget` the IPC command deserializes (the field's rationale is this feature's, so it
-  lives with the feature rather than beside `PaneContextMenuFacts`), and — macOS only, in a nested `macos` module —
-  `lend_context_menu_header`, which restyles it as a header on the tracking notification. See "The context menu's header
-  line".
+- `context_menu_header.rs`: the file context menu's first line, naming what the menu will act on (its words are the
+  crate's `header_label`): the `ContextMenuTarget` the IPC command deserializes (the field's rationale is this
+  feature's, so it lives with the feature rather than beside `PaneContextMenuFacts`), and, macOS only, in a nested
+  `macos` module, `lend_context_menu_header`, which restyles it as a header on the tracking notification. See "The
+  context menu's header line".
 - `tag_row/` (macOS): the file context menu's Finder tag colors as one row of circles. `model.rs` holds the portable
   rules (the `SWATCHES` color table, layout, hit-testing, glyphs, captions, `find_tag_run`), `view.rs` the `NSView` that
   draws them, and `loan.rs` `lend_tag_row`, which installs the row on the tracking notification. See "The tag row".
 - `tag_icons.rs` (macOS): the circle PNGs for the seven plain tag items, the look the row falls back to.
-- `media_index_items.rs`: `image_index_menu_items`, which decides the image-search group's labels and which of them are
-  clickable.
 - `rebuild.rs`: `rebuild_menu_bar`, which throws the bar away and builds a new one in the current UI language.
 - `mnemonics.rs`: `Mnemonics`, the per-submenu allocator for the Linux underline letter.
+- `mnemonic_mask/`: `set_window_mnemonics_suspended` (the IPC command `set_menu_mnemonics_suspended` calls it), which
+  turns a window's mnemonics off while a modal surface owns its keyboard; `mnemonic_modifier` is the pure decision and
+  `platform/` the GTK call (Linux) or a no-op. See "A modal surface takes the mnemonics away".
 
 ## Labels come from the message catalog
 
@@ -123,8 +118,8 @@ active UI locale. Why the lookup lives in Rust rather than being handed over IPC
 Three shapes are worth knowing here:
 
 - **`menu_t_with` for the three labels that name what they act on** (`Copy "photo.jpg"`, `Eject (Backup)`, and the
-  `(busy)` variant, plus `Open with`'s `{app} (default)` and `{app} (always)`, which `open_with::candidate_label`
-  splits the same way so it can dim the words, and its `Always open .{ext} files with`). It's a literal `{token}` replacement, the same raw pipeline
+  `(busy)` variant, plus `Open with`'s `{app} (default)`, which `open_with::default_label` splits the same way so it
+  can dim the words). It's a literal `{token}` replacement, the same raw pipeline
   the `errors.*` family uses on the frontend, NOT ICU: there is no ICU engine in the app process and importing one for
   four labels would be a bad trade. ❌ Don't add a fifth without asking whether the label can be reshaped instead.
 - **`APP_MENU_TITLE` stays the literal `cmdr`.** macOS names the app menu after the application, so translating it would
@@ -172,8 +167,34 @@ depends on the LANGUAGE. A hand-picked English set couldn't survive nine transla
 a per-submenu uniqueness puzzle on top of translating. So `mnemonics::Mnemonics` allocates them at build time from the
 translated labels, in menu order: word-initial letters first (what people scan for), then any other letter or digit,
 then no marker at all if everything is taken (which costs one keystroke and nothing else). The menu bar's own titles get
-one allocator; each submenu gets its own. The builder runs every label through it on both platforms (a no-op on macOS),
-so no row in `menu_bar.rs` names a mnemonic, and a new item can't get one on one platform and not the other.
+one allocator; each submenu gets its own. The builder runs every label through it on every platform (a no-op on macOS),
+so no row in `cmdr_menu::bar` names a mnemonic, and a new item can't get one on one platform and not the other.
+
+### A modal surface takes the mnemonics away (`mnemonic_mask/`)
+
+GTK takes a bar TITLE's `Alt+<letter>` (English: F, E, S, V, G, T, H; other languages differ) before WebKit sees the
+keydown, so `preventDefault` can't help: the search dialog's `Alt+F`, `Alt+S`, and `Alt+V` would open menus. Item
+mnemonics are inert while their menu is closed. A native modal blocks its parent's bar; Cmdr's dialogs are web content,
+so the window does it by hand: `set_menu_mnemonics_suspended` sets the CALLING window's `GtkWindow` mnemonic modifier to
+every GDK modifier at once (nobody presses that), and back to Alt. The modifier is a property of the window, so a bar
+rebuild keeps it. A click on the bar still opens a menu. Verified with real X key events in the Linux E2E lane
+(`apps/desktop/test/e2e-playwright/menu-mnemonic-mask.spec.ts`, through `xdotool`). macOS has no mnemonics and Windows has none yet,
+so both answer without touching anything.
+
+- **Main window**: `routes/(main)/menu-dialog-gate.svelte.ts` sends the gate's own "something is open" bit (a dialog, an
+  explorer overlay, or the palette), as its own call beside the refused list: the list only mirrors the bit while
+  `REFUSED_OVER_DIALOGS` is non-empty. Stacked surfaces hold the mask until the last one closes, and a reload or HMR
+  pushes the real state first. Inline rename and the palette count as modal input here, so `Alt+F` can't open the File
+  menu mid-rename; intended.
+- **Every other window without a menu of its own wears the main bar on Linux** (Tauri hands the app-wide menu to every
+  window built without one, `AppHandle::set_menu`): Settings, the operation queue, the Keyboard shortcuts window, and
+  Debug. The viewer sets its own bar, which has no mnemonics. Settings is the one that captures combos, so its shortcut
+  recorder, its key filter, and the global go-to-latest recorder hold the mask while they listen
+  (`apps/desktop/src/lib/shortcuts/menu-mnemonics-capture.svelte.ts`, claims counted per window; a fresh load there pushes
+  the mnemonics back on once, since a reload mid-capture resets the count but not the window's mask).
+- **A key the user records outside a modal surface stays the bar's**: Settings warns when a recorded `Alt+<letter>` is a
+  title mnemonic in the UI language (`get_menu_bar_title_mnemonics`, from the same `bar_titles` the builder labels the
+  titles with, so the two can't disagree) and the command's scope wears a live bar.
 
 ## Key concepts
 
@@ -185,7 +206,10 @@ looks up the clicked menu item ID via `menu_id_to_command()`, which returns the 
 and a `CommandScope` (App or FileScoped). File-scoped commands check `main_window.is_focused()`
 before emitting. The frontend has one listener that calls `handleCommandExecute(commandId)`.
 
-Exceptions that do NOT use `"execute-command"`:
+Exceptions that do NOT use `"execute-command"`. Every context-menu lane among them is read off the id by
+`cmdr_menu::context::click::context_click` (the answer the browser demo's context menu gets too) and run by
+`dispatch_context_click`; a slot's rows (Open with, Share, tags, the provider) keep their prefix lanes here.
+
 - **CheckMenuItems** (show hidden files, view modes): toggling checked state + emitting would
   double-toggle, so these emit `"settings-changed"` / `"view-mode-changed"` directly
 - **Close tab** (⌘W): checks if a non-main window has focus and closes it instead of emitting
@@ -207,13 +231,13 @@ Exceptions that do NOT use `"execute-command"`:
   bar's `VIEWER_EDIT_COPY_ID` / `VIEWER_SELECT_ALL_ID`: those defer to the search box, this pair always acts on the file
   (`src/routes/viewer/DETAILS.md` § Gotchas)
 - **File list header's Sort by popup**: `date_sort_menu_{left|right}_{modified|created|added}` ids
-  (`DateSortMenuPick::from_menu_id`), emitting `DateSortMenuPick { pane, column }` to the main window. ❗ Never the
+  (`context_click`'s `DateSort`), emitting `DateSortMenuPick { pane, column }` to the main window. ❗ Never the
   bar's `SORT_BY_*_ID`: those reach `menu-sort`, which sorts the FOCUSED pane, and a right-click on the other pane's
   header must sort that one. The frontend ignores a pick of the requested (checked) column
   (`src/lib/file-explorer/views/DETAILS.md`, the date header's Sort by chevron)
-- **Queue row right-click menu**: `queue_row_*` ids (`QueueRowMenuAction::from_menu_id`), emitting
-  `QueueRowContextAction` to the `queue` window (both payload types live in `window_events.rs`, the enum's inherent impl
-  in `queue_row_menu.rs`, so `window_events` never names `menu`), which runs the pick on the row it opened the menu over
+- **Queue row right-click menu**: `queue_row_*` ids (`context_click`'s `QueueRow`), emitting
+  `QueueRowContextAction` to the `queue` window (the action enum, its ids, labels, and commands are the crate's
+  `context::popups::QueueRowMenuAction`, re-exported by `window_events.rs`), which runs the pick on the row it opened the menu over
   (`apps/desktop/src/lib/file-operations/queue/DETAILS.md` § "The row's right-click menu")
 - **Open with** (macOS): items have dynamic IDs like `open-with:com.apple.Xcode` that can't be
   enumerated in `menu_id_to_command`. `on_menu_event` prefix-matches `open-with:` and calls
@@ -222,32 +246,18 @@ Exceptions that do NOT use `"execute-command"`:
   `MenuState.context.paths`. The "Other…" entry shows an `NSOpenPanel` filtered to `.app`
   bundles and launches the chosen app the same way. `launch_with` swaps a file inside an archive for a fresh read-only
   copy first, off the main thread (`../file_viewer/DETAILS.md` § "Open with on a routed file").
-- **Open rules in Open with** (macOS): when every row the menu acts on shares one extension (the LAST one, as
-  `extension_cache_key` reads it; a `tar.gz` rule stays Settings-only), "Open with" ends its candidates with a separator
-  and an "Always open .{ext} files with" submenu: the same candidates as `CheckMenuItem`s
-  (`open-with-always:<bundle-id>`, resolved through the same `open_with_apps` map, so no second LaunchServices call),
-  the pinned one checked, then "Use the macOS default" (`open-with-always-system`) when a rule exists. It is built
-  wherever the candidates are, so the late `fill_open_with_submenu` inserts it too. The frontend owns
-  `behavior.fileAssociations`, so `show_file_context_menu` takes `open_rule_app` (the stored choice for the
-  right-clicked file's last extension) and folds it into `FileContextInfo::open_rule` (`OpenRulePin`); a mixed selection
-  drops it. The pinned candidate (matched by `.app` path OR bundle id, since a rule may hold either) moves to the top
-  and reads "{app} (always)"; the OS default keeps "(default)" below it (`open_with::candidate_rows`). A pick emits
-  `FileAssociationPicked { extension, app_choice }` to `main` (the `.app` path, so the Settings card can name it;
-  `None` drops the rule) and launches the rows in that app now; `file-association-bridge.ts` writes the setting.
-  Decision/Why the path and not the bundle id: the Settings "Open rules" card names a path rule by its `.app` folder but
-  shows a bundle-id rule raw.
 - **Finder tag colors** (macOS): the file context menu carries seven circle items
-  (`file_context_menu.rs::append_tag_color_group`, shown for files AND folders wherever `can_tag` says the rows are
-  real OS paths: hidden on a phone, ADB, SFTP, WebDAV, an archive's insides, and a `.git`-portal row, where the write
-  would store nothing and say nothing), IDs `tag-color:<1..=7>`,
+  (`file_context_menu.rs::append_tag_color_group`, shown for files AND folders wherever `can_tag` says the row can hold one:
+  hidden on a phone, ADB, SFTP, WebDAV, an archive's insides, and a `.git`-portal row, and on a share with no named
+  streams, where the write would store nothing), IDs `tag-color:<1..=7>`,
   which `tag_row/` draws as Finder's one row of circles once the menu tracks ("The tag row"). Like "Open with", they're
   prefix-routed
   (`on_menu_event` matches `tag-color:`) — NOT in `menu_id_to_command` — and call
-  `file_system::tags::toggle_color` on the RIGHT-CLICKED selection (`MenuState.context.paths`),
-  then `Listings::apply_row_facts(MenuState.context.tags_listing_id, …)`. Acting on the right-clicked set
+  `file_system::tags_io::toggle_from_menu` on the RIGHT-CLICKED selection (`MenuState.context.paths`), which then calls
+  `Listings::apply_row_facts(MenuState.context.listing_id, …)`. Acting on the right-clicked set
   is why they can't route through `execute-command`: a frontend command reads the *focused-pane*
-  selection, which differs when the right-click lands on an unselected row. The xattr write runs on
-  `spawn_blocking` (off the main/menu thread). The keyboard-assignable `tags.toggle*` commands cover
+  selection, which differs when the right-click lands on an unselected row. The write runs on
+  its own task (off the main/menu thread). The keyboard-assignable `tags.toggle*` commands cover
   the focused-selection case via the frontend (`pane-commands.ts::toggleTagOnFocusedSelection` →
   `toggle_tags` IPC); no default shortcut.
   - **Applied = every selected path carries the color** (`FileContextInfo.applied_tag_colors`, computed from
@@ -280,7 +290,7 @@ Exceptions that do NOT use `"execute-command"`:
   folder" / "Index images here again", `media_index_{exclude,include}_folder`). `show_file_context_menu`
   reads the four live facts into an `ImageIndexMenuState` (`gate::is_enabled` plus
   `network::config::{is_excluded, is_chosen_folder, is_covered_by_parent_folder}`) and the pure
-  `media_index_items::image_index_menu_items` turns them into labels + enabled flags.
+  `cmdr_menu::context::image_index::image_index_menu_items` turns them into labels + enabled flags.
 
   **Decision: an add that would do nothing is DISABLED, never silently accepted.** The veto beats
   membership backend-side, and an ancestor entry already covers a child, so in both cases the add item
@@ -309,7 +319,7 @@ Shared state managed via `tauri::State<MenuState<Wry>>`. Holds:
   `view_mode_full_accel`, `view_mode_brief_accel`) used by `rebuild_view_mode_items` to
   attach the keyboard accelerator only to the currently-active pane's pair. The two accels start as the left pane's
   spec accelerators on this platform (`menu_bar::spec_accelerator`), so a rebuild can't put a macOS chord on Linux.
-- `items: HashMap<String, MenuItemEntry>` for every `Tracking::Tracked` row in `menu_bar.rs` (plus the tracked check
+- `items: HashMap<String, MenuItemEntry>` for every `Tracking::Tracked` row in `cmdr_menu::bar` (plus the tracked check
   rows, Sort by's four bound columns), the items that need accelerator updates and enable/disable. `MenuItemEntry.item`
   is a `TrackedItem`, plain or check, so a rebind recreates the same kind.
 - `requested_sort`: the focused pane's requested sort, which View > Sort by checks ("View > Sort by checkmarks").
@@ -336,7 +346,7 @@ one on all three item kinds (`tauri-2.12.2/src/menu/normal.rs:110`, `check.rs:11
 own (`muda-0.20.0/src/items/normal.rs:165`) — read from the vendored sources, 2026-10-13. So the machinery this section
 describes is probably reducible to one call per item, and an in-place set would ALSO keep the item's SF Symbol and its
 attributed title instead of destroying and restoring them (see "Display-only accelerators"). Nobody has tried it; it's
-its own change, gated on the `menu_bar_test.rs` snapshot plus a live rebind on both platforms. ❗ Whatever replaces
+its own change, gated on the `cmdr-menu`'s `bar_test.rs` snapshot plus a live rebind on macOS and Linux. ❗ Whatever replaces
 this must keep parsing what it emits: `set_accelerator` swallows a string muda can't parse exactly the way
 `MenuItem::new` does (`accelerator.and_then(|s| s.as_ref().parse().ok())`).
 
@@ -357,10 +367,11 @@ field in the app. So the file pane's keydown handler owns the keys and the menu 
 
 "Select all of the same kind" is a fourth row on the same path for a different reason. `⌥⇧=` WOULD clear the floor, and
 `frontend_shortcut_to_accelerator` really does answer `Some("Alt+Shift+Equal")` for it — but David wants `⌥+` free for
-typing, so the row is built with `displayed_item`, which pairs the glyph with `NONE` by construction. Nothing pushes a
-default binding through `update_menu_accelerator` (only CUSTOM shortcuts are re-pushed, `shortcuts-store.ts`), so the
-default stays display-only; a user who deliberately rebinds the command to a ⌥ combo gets a real accelerator, which is
-what "a rebind stays honest" means below.
+typing, so the row is built with `displayed_item`, which pairs the glyph (`⌥⇧=` on macOS, `Alt+Shift+=` on Windows and
+Linux) with `NONE` by construction. A push of the
+row's own key (a reset, a rebind back, or the key coming free from a user binding's shadow) keeps it display-only,
+because `update_menu_accelerator` hands every push to `cmdr_menu::bar::rebound_row_key` (the next paragraphs); a user who deliberately rebinds the command to another ⌥ combo gets a real accelerator, which is what "a rebind
+stays honest" means below.
 
 ❌ **No display rule prettifies the glyph** (`⌥⇧=` → `⌥+`). An ⌥ combo is a key position, so the menu shows the physical
 combo: that is true on every layout, and David types on a custom mixed English/Hungarian one where the "friendly"
@@ -371,7 +382,18 @@ The numpad spelling is the command's SECOND default (`['⌥⇧=', '⌥+']`), not
 **The modifier floor** is where that rule lives. `frontend_shortcut_to_accelerator` answers `None` for any combo
 without one of the three (Shift alone doesn't clear it, since `⇧8` IS `*`), so a bare key can't reach a menu item by
 accident — including through a rebind in Settings > Keyboard shortcuts, which is how one used to. The unfloored
-conversion is `frontend_shortcut_to_menu_text`, and it belongs to popups alone (above).
+conversion is `cmdr_menu::accelerators::to_menu_text`, and it belongs to popups alone (above), with one exception below.
+
+**A push of a row's own key comes back as the bar built it.** macOS's bar registers its F-keys, `Tab`, and
+`Shift+Space` bare by design (they type no character, and GTK isn't in the way there), so the floor alone made a rebind
+of Copy away from `F5` and back, or a reset to it, a display-only item where the default had a real one.
+`cmdr_menu::bar::rebound_row_key` (the generic `update_menu_accelerator` path, via `rebound_bar_key`) first compares the
+pushed combo, as a chord through `to_menu_text`, with the row's own `MENU_BAR` key: equal to its registered accelerator
+→ that accelerator; equal to its display-only glyph → that glyph, display-only. Anything else takes the floored
+`to_accelerator`, unless the page owns the key (`cmdr_menu::bar::page_owns`: a native text key, or a key of a window
+that wears the bar), which only shows. So the floor still guards every key the row wasn't built with (`F5` pushed onto Move only shows), and
+`bar_parity_test.rs` checks the bar through this same door, which is why macOS's bare-key rows need no exception there.
+The view-mode pair keeps its own path (`rebuild_view_mode_items`).
 
 **The second refusal is a key muda can't name** (`is_codeable_key`). muda parses an accelerator into a `Code`, a
 PHYSICAL key, so every shifted character falls in a hole: `+`, `*`, `(`, `_` have no `Code` of their own, only the
@@ -389,9 +411,11 @@ while green unit tests compared the output to strings we had made up. So `accele
 a second test parses every accelerator `MENU_BAR` hardcodes. ❗ Keep both: a string comparison cannot see this class of
 bug.
 
-**Two ways the glyph reaches the user.** `ItemSpec::display_accelerator` carries ONE string for both platforms, set by
-`menu_spec::displayed_item`, which pairs it with `NONE` so a row can't register and display a shortcut at once
-(`menu_bar_test.rs` pins that too). `display_accelerator_label` is where they part:
+**Two ways the glyph reaches the user.** `ItemSpec::display_accelerator` carries one string per platform, in that
+platform's spelling, set by `menu_spec::displayed_item` (paired with `NONE`) or `Entry::shown` (where the row registers
+nothing on that platform: the F-key rows, `Tab`, the zoom pair, Go to parent's `⌘↑` / `Alt+↑`, and Move here's
+`Ctrl+Shift+V` off macOS), so a row can't register and display a shortcut at once (`cmdr-menu`'s `bar_test.rs` pins
+that too). `display_accelerator_label` is where they part:
 
 - **Linux** spells it into the label (`Invert selection (⇧8)`). GTK offers no other hook. The mnemonic is allocated on
   the bare label first, so no underline lands inside the parens.
@@ -400,7 +424,7 @@ bug.
   while the label keeps its own color. The font attribute is load-bearing — an attributed title with no
   `NSFontAttributeName` falls back to the system face, not the menu font.
 
-The two blocks in the `menu_bar_test.rs` snapshot diverge for this submenu because of this, and that's correct.
+The two blocks in the `cmdr-menu`'s `bar_test.rs` snapshot diverge for this submenu because of this, and that's correct.
 
 **Placing the tab stop.** AppKit lays a menu out as `widest label + gap + widest key equivalent` and right-aligns the
 key equivalents against the content's right edge. `tab_stop_for` reproduces that, measuring the labels (from muda's own
@@ -477,12 +501,12 @@ tracking, no remove/reinsert, and no sync: it just reads the registry as it stan
 The frontend sends it. `showFileContextMenu` / `showBreadcrumbContextMenu` (`lib/tauri-commands/file-actions.ts`) put a
 `shortcuts` map in the payload — every command that has a binding right now, as `commandId → combo`, in the frontend's
 canonical spelling. It arrives as `ContextMenuShortcuts`, and each item asks it by MENU id
-(`ContextMenuShortcuts::for_menu_item`), which resolves through `menu_id_to_command`, so an item's label can't come to
-describe a different command than the item runs. `context_item()` takes that id once and uses it for both.
+(`ContextMenuShortcuts::for_menu_item`, through a row's `Shortcut`), which resolves through `menu_id_to_command`, so an item's label can't come to
+describe a different command than the item runs. A row's `Shortcut::OfMenuId` is its own id, so one id builds the item and labels it.
 
 Two things to keep straight:
 
-- ❌ **Never `frontend_shortcut_to_accelerator` here — `frontend_shortcut_to_menu_text` is the popup's door.** A popup's
+- ❌ **Never `frontend_shortcut_to_accelerator` here — `cmdr_menu::accelerators::to_menu_text` is the popup's door.** A popup's
   key equivalents are never registered with the app, so its accelerators are pure display text and a bare `Space` (the
   only place the toggle-selection key is discoverable) or `F5` is fine. The bar's modifier floor would silently drop
   nine of the file menu's fifteen labels.
@@ -501,7 +525,7 @@ drawing a wrong one.
 
 ### The `Selection >` submenu
 
-The file context menu's selection group is a submenu (`selection_submenu.rs`), keyed `menu.context.selection`, holding
+The file context menu's selection group is a submenu (the crate's `SELECTION_ROWS`), keyed `menu.context.selection`, holding
 everything the Select menu bar has plus Toggle selection at the head. Order: Toggle selection, Select all, Deselect all,
 Select all of the same kind, Invert selection, separator, Select files…, Deselect files….
 
@@ -592,6 +616,9 @@ menu is swapped wholesale via `app.set_menu()`:
       it copies the footer. The frontend runs the same two functions ⌘A / ⌘C already run
       (`apps/desktop/src/routes/viewer/viewer-menu-actions.ts`), so it doesn't matter whether a ⌘-chord reaches the webview before the
       menu's key equivalent.
+    - ❗ The one view that needs the native selectors back is the PDF: its selection lives in WebKit's embed, so the
+      viewer page hands the action back through `viewer_forward_edit_action_to_page`, which sends `copy:` /
+      `selectAll:` itself (`native_edit_selector_for_viewer_page`).
     - ❗ All four ids are viewer-specific, NOT the main bar's `EDIT_CUT_ID` / `EDIT_COPY_ID` / `EDIT_PASTE_ID` /
       `SELECT_ALL_ID`. Both bars share `EDIT_MENU_ID`, and `handle_menu_event` tells the two lanes apart by item id
       alone; reusing them would make one click mean two things. The viewer's items had no ids at all while they were
@@ -620,6 +647,10 @@ and calls the recompute. **Decision/Why:** when each input wrote its items direc
 round-trip through Settings once re-offered Copy with a dialog still up, and every later input had to be "re-applied
 LAST". One derivation makes the order irrelevant.
 
+The untracked command items (macOS's app-menu rows, the Zoom presets) are written too, from `MenuState.untracked_items`:
+tracking decides whether a rebind reaches a row, never whether it greys (`crates/cmdr-menu/DETAILS.md` § The enabled
+fold).
+
 `commands_refused_over_dialog` is the frontend dialog gate's answer (`routes/(main)/DETAILS.md` § The dialog gate): every
 `BLOCKED_BY_DIALOGS` command while a dialog, an explorer overlay, or the command palette is up in the main window, pushed
 by `menu-dialog-gate.svelte.ts` through `set_commands_refused_over_dialog`. It greys an item out whichever window is in
@@ -631,7 +662,7 @@ exception: it greys out only while the main window is in front, because anywhere
   `handle_menu_event` runs, and they emit their own events (`settings-changed`, `view-mode-changed`), so the frontend
   can't untoggle them and show hidden never passes the dispatch core. `handle_menu_event` checks
   `MenuState::refuses_over_dialog` and puts the check back. Their commands are named by the `*_COMMAND_ID` consts in
-  `command_map.rs`, pinned by `rust-command-id-drift.test.ts`.
+  `cmdr_menu::ids`, pinned by `rust-command-id-drift.test.ts`.
 - **Lock order:** the recompute copies the refused set before taking any item lock, because `handle_menu_event` holds a
   check item's lock while it reads the set. The viewer block reads `viewer_search_focus` and drops that lock before
   taking the two item locks, for the same reason.
@@ -689,11 +720,11 @@ matches the whole group as one contiguous run rather than each title on its own:
 the seven color titles in order or nothing, because the header line carries the bare filename and a folder named `Red`
 puts a `Red` item above the real one.
 
-This is why every top-level menu in `menu_bar.rs` carries an ID from `command_map.rs`, which the macOS
-bar builds it with (Linux looks nothing up, so it builds its menus without one). Three IDs are shared
-with the viewer menu bar (`menu_structure.rs`): `EDIT_MENU_ID`, `WINDOW_MENU_ID`, and `HELP_MENU_ID`, because
+This is why every top-level menu in `cmdr_menu::bar` carries an ID from `cmdr_menu::ids`, which the macOS
+bar builds it with (Linux looks nothing up, so it builds its menus without one). Two IDs are shared
+with the viewer menu bar (`menu_structure.rs`): `EDIT_MENU_ID` and `HELP_MENU_ID`, because
 `cleanup_macos_menus` runs against whichever bar is installed. Only one bar is ever installed at a time,
-so the shared IDs never collide. Sort by carries `SORT_BY_MENU_ID` on both platforms.
+so the shared IDs never collide. Sort by carries `SORT_BY_MENU_ID` on every platform.
 
 ### macOS cleanup (objc2)
 
@@ -701,13 +732,6 @@ so the shared IDs never collide. Sort by carries `SORT_BY_MENU_ID` on both platf
 1. Hands the Help menu (found by `HELP_MENU_ID`) to `NSApplication.setHelpMenu:` so macOS adds the
    search field. Tauri's `Submenu::set_as_help_menu_for_nsapp` resolves the live `NSMenu` itself, so
    this half needs no title at all.
-   It then hands the Window menu (`WINDOW_MENU_ID`, on both bars) to `NSApplication.setWindowsMenu:` through
-   `Submenu::set_as_windows_menu_for_nsapp`, so macOS lists every open window there (Tags, viewer, Settings).
-   Tauri registers only a menu whose id is its own `__tauri_window_menu__`, so without this the menu lists none
-   (verified on tauri 2.12.4 and muda 0.20.0, reading `app.rs` (`WINDOW_SUBMENU_ID`) and muda's `setWindowsMenu:` call,
-   2026-10-29). The window list is AppKit's documented `NSApplication.windowsMenu` behaviour; AppKit also adds its own
-   items there (Bring All to Front, and on macOS 15 and later Fill, Center, and Move & Resize), on both bars. Those
-   stay, as in any Mac app with a Window menu; neither the list nor those items is checked in the built app yet.
 2. Hangs AppKit's own services menu off the Services item in the installed app menu
    (`adopt_installed_services_menu`), which is what makes `Cmdr > Services` list the file services
    Finder lists. muda registers one `NSMenu` at build time and the installed bar carries a different,
@@ -780,7 +804,7 @@ same fact `Share` rides on: both hand file URLs to something outside Cmdr).
 ### Slow facts and the live menu
 
 The file context menu opens within the grace period, whatever the disk does. Six things it shows depend on asking the
-rows' storage: the tag checks (`getxattr` per row), the Google Drive items (a Drive xattr and two `stat`s), the File
+rows' storage: the tag checks (a read per row, through the volume, under `tags_io::MENU_READ_TIMEOUT`), the Google Drive items (a Drive xattr and two `stat`s), the File
 Provider actions, "Open with" (LaunchServices), `Share` (ShareKit reads each file's attributes), and the iCloud eviction
 pair (sync status). On a network share each is a round trip. A sample of the running app on an SMB share over Tailscale
 (2026-09-23, five right-clicks, 1 ms interval) spent 3.4 s of main-thread time in the Drive read, 2.1 s in `Share`,
@@ -943,9 +967,8 @@ highlighted row.
 - **Sizes**: 16 × 16 pt for logos, app icons (32 px, so 2× on Retina), and share icons, the box the
   neighbouring symbols take; 18 pt for the tag circles (36 px). A share icon is macOS's own `NSImage`,
   copied before sizing because the system shares it.
-- **The OS default's " (default)" draws dimmed**, like Finder's, and so does a pinned app's " (always)". The "Open
-  with" run carries each marked item's label as `LabelPart`s by its index in the run (`ImageRun::labels`;
-  `open_with::candidate_label` splits the translated `{app} (default)` or `{app} (always)` at
+- **The OS default's " (default)" draws dimmed**, like Finder's. The "Open with" run carries the first
+  item's label as `LabelPart`s (`open_with::default_label` splits the translated `{app} (default)` at
   `{app}`: the name plain, the words around it dim), and `apply` sets it as an attributed title in the
   menu font with `secondaryLabelColor` on the dim parts. It rides this pass because it needs the same
   live `NSMenuItem`; neither muda nor Tauri can style a title (muda 0.21 swapped its `set_styled_text`
@@ -1105,18 +1128,27 @@ freed when `show_file_context_menu` returned (0.20 holds an `Rc` to it).
 
 ## Platform differences
 
-Every difference is marked on its row in `menu_bar.rs`, and `menu_bar_test.rs` spells out each bar in full.
+Every difference is marked on its row in `cmdr_menu::bar`, and `cmdr-menu`'s `bar_test.rs` spells out each bar in full.
+The Windows bar has the Linux bar's rows and keys until the Windows menu model is decided (`crates/cmdr-menu/DETAILS.md`
+§ "Three platforms"), so "Linux" below reads "Windows and Linux" for the bar's data; the GTK specifics are Linux's.
 
 - **App menu**: macOS has a dedicated "cmdr" menu with About, License, and Settings. Linux has none: About sits under
   Help, Settings and License under Edit.
 - **Predefined items**: macOS has Hide, Hide Others, Show All, Quit, the Window items, and Undo/Redo. Linux has none (GTK
-  has no equivalent).
+  has no equivalent). Quit is a Cmdr row at the end of File there ("Quit Cmdr", "Exit Cmdr" on Windows, `QUIT_ID`), with
+  no key shown or registered; a click emits `app.quit` to the main window, whose handler asks the backend's `quit_app`,
+  so a Settings or queue window wearing the bar quits the whole app through the gate, never only itself.
+- **Full screen**: AppKit adds its own View menu item on macOS, so Cmdr has no row there. Windows and Linux get View >
+  Full screen (`VIEW_FULL_SCREEN_ID`), with `F11` shown, not registered: GTK takes a bare F-key before the webview, so
+  keydown dispatch runs it, as for the other F-keys.
 - **Accelerators**: macOS has the full set. Linux omits F2 (Rename) and the others GTK intercepts. Every ⌘ chord is
-  the same chord on Ctrl there (`cmd_or_ctrl!`), because muda reads `Cmd` as META, the Super key on GTK (#284). `both`
-  and `split` refuse a Linux `Cmd` / `Super` at compile time, and `frontend_shortcut_to_accelerator` maps a rebind's ⌘
-  to Ctrl (and ⌃ to Shift when both are held, as `toPlatformShortcut` does). It also reads the `+`-joined words a Linux
-  capture stores (`Ctrl+Shift+P`).
-- **Mnemonics**: macOS doesn't use them. Linux gives `&` prefixes for GTK keyboard navigation, unique per submenu.
+  the same chord on Ctrl there (`cmd_or_ctrl!`), because muda reads `Cmd` as META, the Super key on GTK (#284).
+  `same_on_all` and `split` refuse a Windows or Linux `Cmd` / `Super` at compile time. A rebind arrives in the
+  platform's own spelling (`Ctrl+Shift+P`), which `frontend_shortcut_to_accelerator` registers as typed; it converts
+  nothing between platforms (`crates/cmdr-menu/DETAILS.md` § "Accelerators"). `bar_parity_test.rs` keeps every row's
+  default equal to the registry's first key, or excused with its reason.
+- **Mnemonics**: macOS doesn't use them. Linux gives `&` prefixes for GTK keyboard navigation, unique per submenu, and
+  turns them off while a dialog or a shortcut recorder owns the keyboard.
 - **Help search**: macOS has the native NSMenu search field via `setHelpMenu:`. Linux has none.
 - **System cleanup**: on macOS, objc2 strips the injected Edit items. Linux needs none.
 - **Menu icons**: macOS sets every image via objc2 through `set_menu_item_image` (SF Symbols on the bar and context
@@ -1125,7 +1157,7 @@ Every difference is marked on its row in `menu_bar.rs`, and `menu_bar_test.rs` s
 
 ## Menu structure
 
-Both platforms share: File, Edit, Select, View (with Sort by and Zoom submenus), Go, Tab, Help.
+All three platforms share: File, Edit, Select, View (with Sort by and Zoom submenus), Go, Tab, Help.
 
 The **file context menu opens with the target header** (`append_context_menu_header`, above everything else), then a
 separator, then the Open / View / Edit group. See "The context menu's header line".
@@ -1138,7 +1170,7 @@ selected item would have to land in its own real folder, which one transfer can'
 `plus.square.on.square`, the Linux mnemonic is `D&uplicate`. What the command does once dispatched:
 `apps/desktop/src/lib/file-explorer/pane/DETAILS.md`. The file context menu runs the same group in the same order, with
 `Rename` after `Compress…`; `Compress…` stays on the search-results pane because, like Copy and Move, it writes into
-the other pane. Its ⌥F5 label comes from the registry through `context_item`, like every other row.
+the other pane. Its ⌥F5 label comes from the registry through its row's `Shortcut`, like every other row.
 
 The **creation** group is `New folder…` (F7) then `New file…` (⇧F4), in the File menu and the file context menu alike:
 both create into the active pane's folder, so they read as a pair and stay adjacent. Like `Duplicate` and `Rename`, both
@@ -1234,7 +1266,7 @@ The **Zoom** submenu holds the text-size presets (75/100/125/150 %) plus Zoom in
 Zoom out (`Cmd+Minus`) / 100 % (`Cmd+0`). Items are `App`-scoped so the keyboard accelerators fire in any focused window.
 Linux skips the in/out accelerators because GTK intercepts `Cmd+Plus` / `Cmd+Minus` at the toolkit level; the JS
 shortcut dispatch path covers Linux.
-macOS adds: cmdr (app menu), Window. `menu_bar.rs` has the full item list.
+macOS adds: cmdr (app menu), Window. `cmdr_menu::bar` has the full item list.
 
 Viewer windows get a minimal menu: File (Close), Edit (clipboard), View (Word wrap), Go (Back, Forward), and on
 macOS also Window and Help. On Linux it's a per-window menu; on macOS it's installed app-level on viewer
@@ -1257,10 +1289,10 @@ focus-gain (see "Per-window menu activation" above).
 **Decision**: Accelerator updates via remove/recreate/reinsert instead of in-place mutation.
 **Why**: it is what the code does, and `MenuState` tracks both the `Submenu` reference and the positional index for every updatable item to make it possible. ⚠️ The reason recorded for it — that Tauri's menu API has no `set_accelerator()` — is false, and the simplification it blocks is described under "Accelerator sync". Read that before extending this machinery.
 
-**Decision**: one menu bar for both platforms, written as data (`menu_bar.rs`) and built by one generic builder (`menu_bar_builder.rs`), with every platform difference marked on the row it changes: `macos_only` / `linux_only` rows and menus, `macos(…)` / `split(…)` / `cmd_or_ctrl!(…)` accelerators, per-platform label keys, and top-level IDs that reach macOS alone.
-**Why**: per-platform builders write each item's ID, label, and accelerator twice, so a new item is two edits in lockstep and a drift between them goes unnoticed. As data, a new item is one row, its registration position is its index among the rows its submenu shows, and the table carries no `cfg`, so `menu_bar_test.rs` pins BOTH bars as text on any host. That's the only way to check the Linux bar on a Mac (a real `muda::Menu` panics off the main thread), and the snapshot doubles as the review surface: a menu change reads as a diff of the bar. Sort by, Zoom, and the pane view-mode submenus are rows too, so nothing about the bar lives in a helper.
+**Decision**: one menu bar for all three platforms, written as data (`cmdr_menu::bar`) and built by one generic builder (`menu_bar_builder.rs`), with every platform difference marked on the row it changes: `macos_only` / `windows_and_linux` rows and menus, `same_on_all(…)` / `macos(…)` / `split(macos, windows, linux)` / `cmd_or_ctrl!(…)` accelerators, per-platform label keys, and top-level IDs that reach macOS alone.
+**Why**: per-platform builders write each item's ID, label, and accelerator once per OS, so a new item is several edits in lockstep and a drift between them goes unnoticed. As data, a new item is one row, its registration position is its index among the rows its submenu shows, and the table carries no `cfg`, so `cmdr-menu`'s `bar_test.rs` pins EVERY bar as text on any host. That's the only way to check the Windows and Linux bars on a Mac (a real `muda::Menu` panics off the main thread), and the snapshot doubles as the review surface: a menu change reads as a diff of the bar. Sort by, Zoom, and the pane view-mode submenus are rows too, so nothing about the bar lives in a helper.
 
-A few asymmetries look accidental, and each is one row edit away: macOS keeps About and Settings out of `MenuState.items` while Linux tracks them, the Help menu's separator sits after `Keyboard shortcuts` and `Accessibility guide` on macOS but after the About group on Linux, and Duplicate's `Cmd+D` is macOS-only.
+A few asymmetries look accidental, and each is one row edit away: macOS keeps About and Settings out of `MenuState.items` while Linux tracks them, the Help menu's separator sits after `Keyboard shortcuts` and `Accessibility guide` on macOS but after the About group on Linux. (Duplicate's `Cmd+D` being macOS-only is deliberate: its Windows and Linux key is `Shift+F5`, an F-key chord the bar leaves to keydown dispatch.)
 
 **Decision**: Omit F-key and Tab/Space accelerators on Linux.
 **Why**: GTK intercepts F2-F8, Tab, and Space at the toolkit level before events reach the webview. Registering them as menu accelerators causes double-handling or silent swallowing. On Linux these keys are dispatched purely through JS keydown handlers, bypassing the native menu system entirely.
@@ -1319,7 +1351,7 @@ class of bug.
   be atomic; that's safe only because they run on the main thread alone (sync commands and `rebuild_menu_bar`), ❌ so
   never call them from a task. No test pins this: the mock runtime runs a main-thread task inline on the caller unless
   its event loop is running, so it can't stage the wait.
-- **No `Menu::default()`**: Both platforms build from scratch. The old approach inherited system
+- **No `Menu::default()`**: Every platform builds from scratch. The old approach inherited system
   defaults that added unwanted items.
 - **Tab as accelerator**: Switch pane uses Tab, which could conflict with menu bar accessibility
   navigation. If issues arise, omit the accelerator and rely on JS dispatch.
@@ -1328,10 +1360,13 @@ class of bug.
   Select all. In `handle_menu_event`, these are handled specially: if the main window is focused,
   they route through `execute-command` so the frontend can decide between file and text semantics
   (via `document.activeElement` check). If a non-main window is focused,
-  `send_native_edit_action()` in `menu_handlers.rs` sends the native
-  `copy:`/`cut:`/`paste:`/`selectAll:` selector through the responder chain via
-  `NSApplication.sendAction:to:from:`, replicating what PredefinedMenuItems do internally. This
-  ensures text clipboard and text select-all work natively in all windows. Undo and Redo remain
+  `send_native_edit_action()` in `menu_handlers.rs` runs the text edit in that window's focused field
+  (`focused_field_edit/`): on macOS the native `copy:`/`cut:`/`paste:`/`selectAll:` selector through the
+  responder chain via `NSApplication.sendAction:to:from:`, replicating what PredefinedMenuItems do
+  internally; on Linux WebKitGTK's `execute_editing_command` on the focused window's view, since GTK
+  takes the bar's `Ctrl+X` / `Ctrl+C` / `Ctrl+V` before the page sees them (real X keys in a Settings field
+  reached no keydown and cut nothing without it: `menu-mnemonic-mask.spec.ts`, 2026-11-12). This ensures text
+  clipboard and text select-all work natively in all windows. Undo and Redo remain
   PredefinedMenuItems since they only apply to text fields. ❗ In practice the native branch serves Settings and the
   other main-bar windows: a focused VIEWER has swapped the viewer bar in, and all four of its items carry their own ids
   and their own lanes (§ "Per-window menu activation"). The viewer's Cut / Paste land in the same
@@ -1349,11 +1384,7 @@ class of bug.
   `selectAll:` would only highlight its text (`apps/desktop/src/lib/file-operations/queue/DETAILS.md` § Keyboard). This avoids
   PredefinedMenuItem::select_all which would conflict with the custom MenuItem. Deselect all (⌘⇧A)
   stays on the plain `FileScoped` path: AppKit has no standard "deselect all" responder action for
-  text fields, so there's nothing native to forward to. A focused Tags window (`tags-*`) is the exception for both,
-  for Cut / Copy / Paste (it hands them back to `send_native_edit_action` through `tags_native_edit` for a text box),
-  and for the File / Select items holding F2–F8, ⇧F2, ⇧F4 and ⇧F8 (not Switch pane's Tab): they go to that window as its own
-  events (`tag_editor::window`; why and how: `apps/desktop/src/lib/multi-rename/tag-editor/DETAILS.md` § Keys the native
-  menu takes first).
+  text fields, so there's nothing native to forward to.
 - **An item carrying a view still claims the image column.** AppKit reserves image space for a view item's `image`, so
   `tag_row/loan.rs` clears the first tag item's bitmap before `setView:`, or every title in the menu moves 24 pt right,
   and `context_menu_icons.rs` never puts one on an item that carries a view, whichever observer runs first. Hidden items

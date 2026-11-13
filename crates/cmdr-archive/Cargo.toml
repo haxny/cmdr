@@ -5,6 +5,10 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
+[package.metadata.cmdr]
+# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
+platforms = ["linux", "macos"]
+
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -34,22 +38,20 @@ tokio = { version = "1", features = ["rt"] }
 # silence it.
 notify-debouncer-full = "0.7.0"
 # The unique suffix a mutation's same-directory temp ends in.
-uuid = { version = "1.29.0", features = ["v4"] }
+uuid = { version = "1.29.1", features = ["v4"] }
 # The zip WRITE side (temp+rename mutation), plus the read side's decrypt path:
 # rc-zip parses the central directory but does NOT decrypt, so an encrypted entry's
 # bytes go through this crate's `by_index_decrypt`. `aes-crypto` adds WinZip AES
 # (AE-1/AE-2) on top of the built-in legacy PKWARE ZipCrypto. `unreserved` lets a
 # rewrite carry a retained entry's extra fields verbatim, `ditto`'s `0x5855` included
 # (`src/mutation/DETAILS.md`).
-zip = { version = "9.0.5", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
+zip = { version = "9.4.1", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
 # The zip READ side: a sans-IO reader whose state machines (`ArchiveFsm` for the
 # central directory, `EntryFsm` per entry) request byte ranges and let the caller
 # supply them under any I/O model. We drive those fsms over our own
 # `ArchiveByteSource` rather than the `rc-zip-tokio` wrapper, whose only public
 # entry reader borrows its handle and decompresses on the async executor.
 rc-zip = { version = "5.4.1", features = ["deflate", "bzip2", "lzma", "zstd"] }
-# A `ReadAt` cursor over a local `File`, for the local byte source.
-positioned-io = "0.3.5"
 # The tar family and 7z, all pure-Rust and decode-only, driven as pull-model `Read`
 # decoders so a whole-file decompress streams in bounded chunks. `bzip2` defaults to
 # the pure-Rust `libbz2-rs-sys` backend; `ruzstd` is a pure-Rust zstd DECODER;
@@ -58,12 +60,12 @@ tar = "0.4"
 flate2 = "1"
 bzip2 = "0.6.1"
 ruzstd = "0.9.0"
-lzma-rust2 = "0.23.0"
+lzma-rust2 = "0.25.0"
 # 7z: metadata-only index, then per-block streaming. LZMA/LZMA2 decode is built in
 # (via `lzma-rust2`); `bzip2`/`deflate`/`ppmd` add the other common 7z codecs.
 # `aes256` decrypts a password-protected 7z. `compress` (the encoders) stays off
 # except under the `testing` feature, which fixtures need.
-sevenz-rust2 = { version = "0.24.1", default-features = false, features = [
+sevenz-rust2 = { version = "0.25.0", default-features = false, features = [
   "aes256",
   "bzip2",
   "deflate",
@@ -76,11 +78,22 @@ zeroize = "1.9.0"
 # broken-down local-free UTC fields before `zip::DateTime` can take them.
 chrono = "0.4"
 
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# A `ReadAt` cursor over a local `File`, for the local byte source. The browser
+# build has no local files.
+positioned-io = "0.3.5"
+
 # A compress source's xattrs, read for the AppleDouble sidecar a zip carries
 # them in (`mutator::local_file_sidecar`), which is macOS-only: `__MACOSX` is a
 # Mac convention. Already in the graph through `cmdr-fs`.
 [target.'cfg(target_os = "macos")'.dependencies]
 xattr = "1"
+
+# The browser build (`crates/cmdr-listing-wasm`): `sevenz-rust2` compiles its
+# wasm helper module only with `compress`, and its AES needs the browser's
+# randomness (`aes256_wasm`). `crates/cmdr-fs/DETAILS.md` § "The browser build".
+[target.'cfg(target_family = "wasm")'.dependencies]
+sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["compress", "aes256_wasm"] }
 
 [dev-dependencies]
 # Depending on ourselves turns the `testing` feature on for every DEV target and
@@ -94,18 +107,22 @@ tempfile = "3"
 # `#[tokio::test]` needs `macros`; the watch tests need a multi-threaded runtime.
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 # Unique fixture paths under the system temp dir.
-uuid = { version = "1.29.0", features = ["v4"] }
+uuid = { version = "1.29.1", features = ["v4"] }
 # The zstd ENCODER for `.tar.zst` fixtures (the shipped path decodes with the
 # pure-Rust `ruzstd`). Dev-only, so no C dependency reaches a shipped build.
 zstd = "0.14"
 # The zip writer's `zstd` feature, so a fixture can carry a method-93 (zstd) entry
 # for rc-zip's zstd decoder. Test builds only; shipped builds keep the line above.
-zip = { version = "9.0.5", default-features = false, features = ["zstd"] }
+zip = { version = "9.4.1", default-features = false, features = ["zstd"] }
 # `CancellationToken`, for the cancelable-listing test. Same version and feature
 # shape as `cmdr-fs`'s, so no second copy enters the graph.
 tokio-util = { version = "0.7.18", default-features = false }
 # The mutator's metadata-preservation tests read back what it wrote: mtime through
-# `filetime`, Finder tags through `xattr`. Both are already in the workspace graph
-# at these versions.
+# `filetime`, Finder tags through `xattr` (below). Both are already in the
+# workspace graph at these versions.
 filetime = "0.2"
+
+[target.'cfg(unix)'.dev-dependencies]
+# The Finder-tag half of the metadata-preservation tests. Unix-only: `xattr`
+# doesn't build for Windows.
 xattr = "1"

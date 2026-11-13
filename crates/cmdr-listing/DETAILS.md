@@ -348,7 +348,8 @@ holds its own listing, so two panes on one folder each get their own rows.
 side of a change (a dotfile, `~/Library`'s `UF_HIDDEN` flag, in-flight scratch) updates the cache and emits nothing, so
 turning hidden files on later shows fresh data at once. One it shows on one side only arrives as a remove (it turned
 hidden, or went) or an add (it turned visible, or came). One it shows on both is a modify or a move. A change with no
-visible part queues nothing, so no event and no sequence bump.
+visible part queues nothing, so no event and no sequence bump, unless it moved an empty pane's hidden count (§ "The
+hidden count").
 
 **Why.** Two costs of reporting entry indices. The idle one: on a pane on `~`, dotfile writes produce a diff about every
 10 s, in bursts, and each one cost the webview a count, range, stats, and column-width refetch with nothing visible to
@@ -381,6 +382,29 @@ pane's rows; the cursor and selection sit on shown rows, and an entry that turns
 **Known gap**: the Ask Cmdr bulk-rename review listens to every `directory-diff` by filename to recheck clashes. A
 hidden destination name (a rename to a dotfile) appearing or vanishing externally, in a folder whose pane hides hidden
 files, no longer triggers that recheck; the write engine's exclusive final rename still refuses the clash.
+
+## The hidden count (an empty pane's hint)
+
+A pane that shows no rows because hidden files are off says so: "There are 3 hidden items in this folder." Every answer
+that carries a `totalCount` carries `hiddenCount` beside it (`listing-complete`, each `directory-diff` batch, and the
+`ResortResult` of a resort or a hidden-files toggle, and `NameFilterResult`), from `CachedListing::hidden_count`.
+
+- **Decision: counted only while the pane shows no rows; zero otherwise and with hidden files on.** Why: it's the only
+  time anything draws it, and counting it always would rebuild the `include_hidden = true` row map after every mutation
+  of a 100k-entry folder. So read zero as "nothing to say", never as "no hidden entries".
+- **What it counts**: the rows turning hidden files on would add, read off `rows(true)`, so the quick filter and scratch
+  rules still apply. A filter that empties the pane counts only the hidden items it matches, so the hint names exactly
+  what revealing them brings into view; a filter matching nothing hidden counts zero and the pane says "Empty folder".
+  In-flight scratch never counts: it stays out of view with hidden files on too.
+- **A hidden-only change still reaches an empty-looking pane.** § "Diffs speak the pane's rows" says a change the pane
+  shows on neither side publishes nothing, which would leave the hint stale when a dotfile comes or goes. So
+  `publish_changes_and_sort` asks `hidden_count_moved` before dropping a rowless change: when the count moved off the
+  one the pane last heard (`reported_hidden_count`, written by every answer through `report_hidden_count`), it publishes
+  an empty batch carrying the new count and a new revision. A pane with rows always counts zero, so `~`'s dotfile churn
+  stays silent; a rewritten dotfile in an empty-looking folder moves no count and stays silent too.
+- **The check walks entries with `shows`, not the row map**: the patch just dropped the map, and a rebuild per rowless
+  patch is the cost § "Row numbers" avoids. The walk stops at the first shown entry.
+- Tests: `hidden_count_test.rs`.
 
 ## Entries by path (path_index.rs)
 
@@ -564,7 +588,7 @@ at `i` GOES. Applying the un-inverted permutation scrambles the whole listing wi
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 38 root promises, 47 `Listings` methods, one public module (`host`), and 20
+`index-crate-isolation` holds this crate to 41 root promises, 47 `Listings` methods, one public module (`host`), and 20
 public items inside it. The numbers are exactly what the crate exposes, with no headroom, so an addition has to be
 argued for. Everything counted exists for a named caller:
 
@@ -591,10 +615,13 @@ argued for. Everything counted exists for a named caller:
   poller): the ten oracle methods (`authoritative_listing` through `summaries`) and `ListingSummary`.
   `open_listing_paths` is the NFS poller's: the directories one volume's panes show, a typed question rather than a read
   of the `summaries` triage snapshot.
-- **Sorting outside a listing** (search results, the local reader): `SortColumn`, `SortOrder`, `DirectorySortMode`,
+- **Sorting outside a listing** (search results, the local reader): `SortColumn`, `SortOrder`, `DirectorySortMode`
+  (re-exported from `cmdr-sort`, so a crate that only names a sort skips this engine: `crates/cmdr-sort/DETAILS.md`),
   `EffectiveSort`, `SortableEntry`, `entry_comparator`, `sort_entries`, `NameCollator`, and `Listings::collator`.
   `EffectiveSort` is the one input both sort functions take, and `resolve` its only constructor, so a caller outside a
-  listing can't sort by a date without stating which dates its rows carry.
+  listing can't sort by a date without stating which dates its rows carry. `SearchSortRow`, `SearchSortAnswer`, and
+  `sort_search_rows` (`search_rows.rs`) are a search-results pane's order, answered the same by the desktop and the
+  browser demo.
 - **Housekeeping**: `start_orphan_reaper`, `flush_pending_diffs` (the `playwright-e2e` feature only), and
   `stored_spellings` (a Finder drop's foreign spelling, resolved once), and `entries_as_stored` (a typed folder path
   opened the way a pane opens it, for Ask Cmdr's live `list_dir`, which keeps no listing).
@@ -605,8 +632,26 @@ argued for. Everything counted exists for a named caller:
 `testing` is gated behind the `testing` feature and counts apart: it's the host's test surface, never a promise to a
 shipped build.
 
+## The browser build
+
+The engine also builds for `wasm32-unknown-unknown`, hosted by `crates/cmdr-listing-wasm` for the website's demo. The
+whole difference is `cmdr-fs`'s executor-and-clock seam, `cmdr_fs::rt`, which the engine names as `crate::rt`
+(`src/rt.rs`): every spawn, sleep, timeout, and `Instant` goes through it. What it is on each target, why it's a seam,
+and how clippy enforces it: `crates/cmdr-fs/DETAILS.md` § "The browser build". Here, it covers the 50 ms diff flush, the
+stall clock, and the reaper tick.
+
+- **What the gates cost here**: `ListingsBuilder::runtime` exists natively only, and the default runtime is
+  `VolumeHost::detached().runtime()` on both targets (`rt::default_runtime`). Nothing else in the engine knows which
+  target it's on.
+- **Enforced**: `clippy.toml` carries the clock and timer bans.
+
 ## Decisions
 
+- **The executor and clock are a platform module (`cmdr_fs::rt`), not a host-injected seam.** A clock-and-executor trait
+  would box every spawn, lose tokio's `JoinHandle`, and move the desktop's tests off `start_paused` time, all to serve a
+  demo. The module keeps desktop on the exact tokio and `std` calls and confines the browser to one file. It lives in
+  `cmdr-fs` because the write engine and the backends need the same one. Why: § "The browser build"; agreed with the
+  coordinator for #302 (2026-11-04).
 - **Streaming with a background task, not chunked IPC**: chunked needs multiple IPC calls and complex state tracking.
   Streaming spawns a task on the host runtime and reports through `ListingEvents`; the frontend stays responsive (Tab
   works, ESC cancels).
@@ -910,22 +955,25 @@ What the local reader fetches eagerly and what it defers: `crates/cmdr-local/DET
 ## Finder tags
 
 `FileEntry.tags` holds macOS Finder tags (`com.apple.metadata:_kMDItemUserTags`), which the app reads and writes in
-`apps/desktop/src-tauri/src/file_system/tags.rs`. Each tag is `(name, color)` where color `0` = none (a colorless named
-tag), `1` grey, `2` green, `3` purple, `4` blue, `5` yellow, `6` red, `7` orange. The per-file xattr is the display
-source of truth — Finder rewrites every file's xattr on a recolor, so we never read the system tag registry.
+`apps/desktop/src-tauri/src/file_system/tags_io.rs`, through the volume. Each tag is `(name, color)` where color `0` =
+none (a colorless named tag), `1` grey, `2` green, `3` purple, `4` blue, `5` yellow, `6` red, `7` orange. The per-file
+xattr is the display source of truth — Finder rewrites every file's xattr on a recolor, so we never read the system tag
+registry.
 
 **Why deferred, visible-range-first.** A `getxattr` for tags costs **~15 µs/file** (benchmarked 2026-06-28, synthetic
 200k-file dir, warm), ≈6× the per-entry `lstat` the core listing already pays (the `_kMDItemUserTags` namespace isn't
 free). So `list_directory_core` never touches tags; the frontend calls `enrich_tags(listing_id, paths)` for the visible
 range (mirroring the custom-folder-icon prefetch), and a background sweep backfills the rest. Visible range (~100 rows)
-≈ 1.5 ms; a full 200k sweep ≈ 3 s, off the render path.
+≈ 1.5 ms; a full 200k sweep ≈ 3 s, off the render path. On a direct SMB share the same read is a network round trip,
+pipelined over smb2: about 1,100 files a second (`docs/notes/smb-finder-tags-2026-10-31.md`).
 
 **Flow.** The app's `enrich_tags` command reads tags for the batch and calls `Listings::apply_row_facts` with
 `RowFacts::Tags` (`mutate.rs`'s `apply_tags_to_listing`), which mutates entries in place (tags are sort-irrelevant — no
 reorder), replaces **unconditionally** (clearing to empty so an external removal propagates), and emits one coalesced
 `modify` diff for the rows that actually changed (so re-enriching an unchanged visible range is silent). It's
-timeout-guarded and degrades to empty on non-local/hung paths. The whole batch resolves against the listing's path map
-in one pass, and the write it does leaves both maps standing: § "Entries by path".
+timeout-guarded, and a path whose read failed stays out of the update, so its dots stay until a read answers. The whole
+batch resolves against the listing's path map in one pass, and the write it does leaves both maps standing: § "Entries
+by path".
 
 **Packages macOS reports** ride the same deferred shape: the app asks macOS about the visible dotted folders the package
 list doesn't know (`enrich_packages`) and hands the answers over as `RowFacts::Packages` (`apply_packages_to_listing`).

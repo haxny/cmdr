@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "Toto je surové zobrazení souboru. Možná bude lepší zobrazit skutečný <kindName>{category, select, image {obrázek} document {dokument} other {soubor {ext}}}</kindName>. Zavři toto okno a stiskni <quickLookKey></quickLookKey>, čímž otevřeš Rychlý náhled, nebo stiskni <openKey></openKey> (případně na soubor dvakrát klikni) a otevřeš ho v přiřazené aplikaci.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "Toto je surové zobrazení souboru. Možná bude lepší zobrazit {category, select, image {skutečný <kindName>obrázek</kindName>} document {skutečný <kindName>dokument</kindName>} other {skutečný <kindName>soubor {ext}</kindName>}}. Zavřete toto okno a stiskněte <quickLookKey></quickLookKey>, čímž otevřete Rychlý náhled, nebo stiskněte <openKey></openKey> (případně na soubor dvakrát klikněte) a otevřete ho v přiřazené aplikaci.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "Toto je surové zobrazení souboru. Možná bude lepší zobrazit {category, select, image {skutečný <kindName>obrázek</kindName>} document {skutečný <kindName>dokument</kindName>} other {skutečný <kindName>soubor {ext}</kindName>}}. Zavřete toto okno a stiskněte <quickLookKey></quickLookKey>, čímž otevřete Rychlý náhled, nebo na soubor dvakrát klikněte a otevřete ho v přiřazené aplikaci.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "Toto je surové zobrazení souboru. Možná bude lepší zobrazit {category, select, image {skutečný <kindName>obrázek</kindName>} document {skutečný <kindName>dokument</kindName>} other {skutečný <kindName>soubor {ext}</kindName>}}. Zavřete toto okno a stiskněte <openKey></openKey> (případně na soubor dvakrát klikněte) a otevřete ho v přiřazené aplikaci.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "Toto je surové zobrazení souboru. Možná bude lepší zobrazit {category, select, image {skutečný <kindName>obrázek</kindName>} document {skutečný <kindName>dokument</kindName>} other {skutečný <kindName>soubor {ext}</kindName>}}. Zavřete toto okno a dvojitým kliknutím na soubor ho otevřete v přiřazené aplikaci.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "Zavřít",
   "@viewer.binaryWarning.dismiss": {
@@ -366,9 +378,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "Vložení velkého množství dat může zpomalit ostatní aplikace. Zkus výběr zúžit hledáním (⌘F).",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "Vložení velkého množství dat může zpomalit ostatní aplikace. Zkuste výběr zúžit hledáním (<key></key>).",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "Zrušit",
   "@viewer.copyDialog.cancel": {
@@ -382,9 +394,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "Výběr je příliš velký, limit schránky je 100 MB. Zkus hledáním (⌘F) najít, co potřebuješ, nebo ulož výběr jako soubor.",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "Výběr je příliš velký, limit schránky je 100 MB. Zkuste hledáním (<key></key>) najít, co potřebujete, nebo uložte výběr jako soubor.",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "Soubor se na disku změnil. Znovu načíst?",
   "@viewer.reloadToast.grew": {
@@ -402,9 +414,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "Tento soubor už tu není. Jestli se vrátí, zkuste to znovu.",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "Soubor se nepodařilo opět přečíst. Zkontrolujte, že ho pořád můžete otevřít, a zkuste to znovu.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "Zkusit znovu",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "Disk odpovídá pomalu. Zkusíte to za chvíli znovu?",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "Režim sledování se nepodařilo zapnout. Zkusíte to znovu?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "Režim sledování se nepodařilo vypnout. Zkusíte to znovu?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "Kódování se nepodařilo přepnout. Zkusíte to znovu?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "{size} ve schránce",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "Nic není vybráno, takže se nic nezkopírovalo. Nejdřív vyberte nějaký text.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "Schránka je nedostupná. Zkusíš to znovu?",
   "@viewer.copy.clipboardUnreachable": {
@@ -417,10 +461,6 @@
   "viewer.copy.copyFailed": "Výběr se nepodařilo zkopírovat. Zkusíš to znovu?",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "Výběr se nepodařilo přečíst. Zkusíš to znovu?",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "Uložit výběr",
   "@viewer.saveAs.title": {

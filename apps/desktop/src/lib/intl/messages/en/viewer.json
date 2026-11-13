@@ -56,7 +56,7 @@
   },
   "viewer.error.tooLargeToPreview": "This file is too big to preview from here. Copy it out first, then open it.",
   "@viewer.error.tooLargeToPreview": {
-    "description": "Shown in the viewer window when a file is too big to preview where it is. Cmdr can only preview some files by first copying them into a temporary file on this Mac, and that copy has a size cap. It happens for a file inside an archive (a zip Cmdr browses like a folder), for a file in a repository's virtual `.git` snapshot, and for a file on a phone connected over USB or on a server Cmdr connects to itself (SFTP, WebDAV). The wording deliberately names none of these: \"from here\" means the place the user is currently browsing, whichever it is. Suggests copying the file to a normal folder on this Mac and opening it from there.",
+    "description": "Shown in the viewer window when a file is too big to preview where it is. Cmdr can only preview some files by first copying them into a temporary file on this computer, and that copy has a size cap. It happens for a file inside an archive (a zip Cmdr browses like a folder), for a file in a repository's virtual `.git` snapshot, and for a file on a phone connected over USB or on a server Cmdr connects to itself (SFTP, WebDAV). The wording deliberately names none of these: \"from here\" means the place the user is currently browsing, whichever it is. Suggests copying the file to a normal folder on this computer and opening it from there.",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
@@ -72,7 +72,7 @@
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
-  "viewer.error.linkTargetUnreachable": "This file sits behind a link to another server, and Cmdr can’t reach that server right now. Check that the server is running, then try again.",
+  "viewer.error.linkTargetUnreachable": "This file’s path leads through a link to another server, and Cmdr can’t reach that server right now. Check that the server is running, then try again.",
   "@viewer.error.linkTargetUnreachable": {
     "description": "Shown in place of the file's content when the file is behind a DFS link: a folder in a Windows-style network share that really lives on a different server, and that server is out of reach. The share itself is fine, and nothing was deleted. A Retry button sits below this message. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "viewer-search.png",
@@ -132,9 +132,39 @@
     },
     "screenshot": "viewer-search.png"
   },
-  "viewer.binaryWarning.body": "This is the raw view of the file. You might want to view the actual <kindName>{category, select, image {image} document {document} other {{ext} file}}</kindName> instead. To do that, close this window and press <quickLookKey></quickLookKey> to open Quick Look, or press <openKey></openKey> (or double-click the file) to open it in the associated app.",
-  "@viewer.binaryWarning.body": {
-    "description": "Warning banner shown when the viewer is displaying the raw bytes of a non-text file (an image, PDF, archive, etc.), nudging the user to open it properly instead. <kindName> wraps the file-type phrase (rendered bold), chosen by {category}: an image, a document (PDF, Office file, ebook), or any other binary file named by its uppercased extension ({ext}, for example \"ZIP\" in \"the actual ZIP file\"). Each branch is a whole phrase, so make the words around it agree with it (gender, case, article) as your language needs. <quickLookKey> and <openKey> wrap keyboard-shortcut chips and have NO inner text: leave them empty, keeping both tags and their positions. \"Quick Look\" is the macOS preview feature (use the name your language’s macOS shows); \"the associated app\" is the default app for that file type.",
+  "viewer.binaryWarning.bodyWithKeys": "This is the raw view of the file. You might want to view {category, select, image {the actual <kindName>image</kindName>} document {the actual <kindName>document</kindName>} other {the actual <kindName>{ext} file</kindName>}} instead. To do that, close this window and press <quickLookKey></quickLookKey> to open Quick Look, or press <openKey></openKey> (or double-click the file) to open it in the associated app.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "description": "Warning banner shown when the viewer is displaying the raw bytes of a non-text file (an image, PDF, archive, etc.), nudging the user to open it properly instead. {category} picks a whole phrase for the kind of file: an image, a document (PDF, Office file, ebook), or any other binary file named by its uppercased extension ({ext}, for example \"the actual ZIP file\"). Each branch holds its own article and adjective, so agree them with the noun inside that branch (gender, case) as your language needs. <kindName> wraps the noun (rendered bold); keep the tag in every branch, around the words that name the file kind. \"The associated app\" is the default app for that file type. <quickLookKey> wraps the user’s Quick Look key chip and has NO inner text: leave it empty, keeping the tag. <openKey> wraps the chip of the user’s key for opening a file (Enter by default) and has NO inner text: leave it empty, keeping the tag. \"Quick Look\" is the macOS preview feature (use the name your language’s macOS shows); this variant shows on macOS only, the one OS with Quick Look. The four siblings (viewer.binaryWarning.bodyWithKeys, bodyWithQuickLookKey, bodyWithOpenKey, bodyWithoutKeys) are one sentence with or without each key; keep them worded alike.",
+    "placeholders": {
+      "category": "which kind of file it is: image, document, or other (any other binary file)",
+      "ext": "the file’s extension, uppercased, for example \"ZIP\"; used only in the other branch"
+    },
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "This is the raw view of the file. You might want to view {category, select, image {the actual <kindName>image</kindName>} document {the actual <kindName>document</kindName>} other {the actual <kindName>{ext} file</kindName>}} instead. To do that, close this window and press <quickLookKey></quickLookKey> to open Quick Look, or double-click the file to open it in the associated app.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "description": "Warning banner shown when the viewer is displaying the raw bytes of a non-text file (an image, PDF, archive, etc.), nudging the user to open it properly instead. {category} picks a whole phrase for the kind of file: an image, a document (PDF, Office file, ebook), or any other binary file named by its uppercased extension ({ext}, for example \"the actual ZIP file\"). Each branch holds its own article and adjective, so agree them with the noun inside that branch (gender, case) as your language needs. <kindName> wraps the noun (rendered bold); keep the tag in every branch, around the words that name the file kind. \"The associated app\" is the default app for that file type. Shown when no key opens files (the user removed it), so only double-clicking is named for that. <quickLookKey> wraps the user’s Quick Look key chip and has NO inner text: leave it empty, keeping the tag. \"Quick Look\" is the macOS preview feature (use the name your language’s macOS shows); this variant shows on macOS only, the one OS with Quick Look. The four siblings (viewer.binaryWarning.bodyWithKeys, bodyWithQuickLookKey, bodyWithOpenKey, bodyWithoutKeys) are one sentence with or without each key; keep them worded alike.",
+    "placeholders": {
+      "category": "which kind of file it is: image, document, or other (any other binary file)",
+      "ext": "the file’s extension, uppercased, for example \"ZIP\"; used only in the other branch"
+    },
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "This is the raw view of the file. You might want to view {category, select, image {the actual <kindName>image</kindName>} document {the actual <kindName>document</kindName>} other {the actual <kindName>{ext} file</kindName>}} instead. To do that, close this window and press <openKey></openKey> (or double-click the file) to open it in the associated app.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "description": "Warning banner shown when the viewer is displaying the raw bytes of a non-text file (an image, PDF, archive, etc.), nudging the user to open it properly instead. {category} picks a whole phrase for the kind of file: an image, a document (PDF, Office file, ebook), or any other binary file named by its uppercased extension ({ext}, for example \"the actual ZIP file\"). Each branch holds its own article and adjective, so agree them with the noun inside that branch (gender, case) as your language needs. <kindName> wraps the noun (rendered bold); keep the tag in every branch, around the words that name the file kind. \"The associated app\" is the default app for that file type. Shown where no key runs Quick Look: always on Windows and Linux, which have no Quick Look, and on a Mac whose user removed its key. <openKey> wraps the chip of the user’s key for opening a file (Enter by default) and has NO inner text: leave it empty, keeping the tag. The four siblings (viewer.binaryWarning.bodyWithKeys, bodyWithQuickLookKey, bodyWithOpenKey, bodyWithoutKeys) are one sentence with or without each key; keep them worded alike.",
+    "placeholders": {
+      "category": "which kind of file it is: image, document, or other (any other binary file)",
+      "ext": "the file’s extension, uppercased, for example \"ZIP\"; used only in the other branch"
+    },
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "This is the raw view of the file. You might want to view {category, select, image {the actual <kindName>image</kindName>} document {the actual <kindName>document</kindName>} other {the actual <kindName>{ext} file</kindName>}} instead. To do that, close this window and double-click the file to open it in the associated app.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "description": "Warning banner shown when the viewer is displaying the raw bytes of a non-text file (an image, PDF, archive, etc.), nudging the user to open it properly instead. {category} picks a whole phrase for the kind of file: an image, a document (PDF, Office file, ebook), or any other binary file named by its uppercased extension ({ext}, for example \"the actual ZIP file\"). Each branch holds its own article and adjective, so agree them with the noun inside that branch (gender, case) as your language needs. <kindName> wraps the noun (rendered bold); keep the tag in every branch, around the words that name the file kind. \"The associated app\" is the default app for that file type. Shown when no key runs Quick Look or opens files (the user removed them), so only double-clicking is named. The four siblings (viewer.binaryWarning.bodyWithKeys, bodyWithQuickLookKey, bodyWithOpenKey, bodyWithoutKeys) are one sentence with or without each key; keep them worded alike.",
     "placeholders": {
       "category": "which kind of file it is: image, document, or other (any other binary file)",
       "ext": "the file’s extension, uppercased, for example \"ZIP\"; used only in the other branch"
@@ -187,7 +217,7 @@
   },
   "viewer.search.searching": "Searching…",
   "@viewer.search.searching": {
-    "description": "Search status while a search runs and no matches have been found yet. A percent-scanned figure is shown right after it (separate, not part of this string). Ends with three dots.",
+    "description": "Search status while a search runs and no matches have been found yet. A percent-scanned figure is shown right after it (separate, not part of this string). Ends with an ellipsis character (…).",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
@@ -316,7 +346,7 @@
   },
   "viewer.markdown.remoteImages.notice": "Images from the web are hidden. Loading them lets those sites see your IP address.",
   "@viewer.markdown.remoteImages.notice": {
-    "description": "Bar above a formatted Markdown document that contains pictures hosted on websites. The viewer doesn't load them by default, for privacy, like an email app holds back remote images. Sits next to the \"Load remote images\" button.",
+    "description": "Bar above a formatted Markdown document that contains pictures hosted on websites. The viewer doesn't load them by default, for privacy, like an email app holds back remote images. Sits next to the “Load images from the web” button (viewer.markdown.remoteImages.load).",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
@@ -493,31 +523,25 @@
   },
   "viewer.statusBar.hint.image": "Click 100% / fit · Scroll zoom · Drag pan",
   "@viewer.statusBar.hint.image": {
-    "description": "Status-bar hint listing the image interactions: clicking toggles between 100% and fit-to-window, scrolling zooms, dragging pans. Middle-dot separators between the three; keep \"100%\". \"fit\" = fit to window, \"pan\" = move the view around.",
+    "description": "Status-bar hint listing the image interactions: clicking toggles between 100% and fit-to-window, scrolling zooms, dragging pans. Middle-dot separators between the three; keep the number 100, written with your language's percent typography (“100 %”). \"fit\" = fit to window, \"pan\" = move the view around.",
     "screenshot": "viewer-view-mode.png"
   },
-  "viewer.statusBar.hint.wrap": "{key} wrap",
+  "viewer.statusBar.hint.wrap": "<key></key> wrap",
   "@viewer.statusBar.hint.wrap": {
-    "description": "One part of the status-bar hint listing text-mode keys, shown as \"W wrap · F tail · ⌘F search\" (the app joins the parts with middle dots). This part says which key turns word wrap on or off. Translate only the action word; keep it as short as \"wrap\".",
-    "placeholders": {
-      "key": "the key that toggles word wrap, as a key glyph like W (the user can change it)"
-    },
+    "description": "One part of the status-bar hint listing text-mode keys, shown as \"W wrap · F tail · ⌘F search\" (the app joins the parts with middle dots). This part says which key turns word wrap on or off. Translate only the action word; keep it as short as \"wrap\". The empty <key></key> tag is where that key shows, as a small key cap (the user can change the key); keep the empty tag.",
+    "placeholders": {},
     "screenshot": "viewer-search.png"
   },
-  "viewer.statusBar.hint.tail": "{key} tail",
+  "viewer.statusBar.hint.tail": "<key></key> tail",
   "@viewer.statusBar.hint.tail": {
-    "description": "One part of the status-bar hint listing text-mode keys, shown as \"W wrap · F tail · ⌘F search\". This part says which key turns tail mode (following new lines as the file grows) on or off. Use the same word as the toolbar's Tail button (viewer.toolbar.tail.label), as short as possible.",
-    "placeholders": {
-      "key": "the key that toggles tail mode, as a key glyph like F (the user can change it)"
-    },
+    "description": "One part of the status-bar hint listing text-mode keys, shown as \"W wrap · F tail · ⌘F search\". This part says which key turns tail mode (following new lines as the file grows) on or off. Use the same word as the toolbar's Tail button (viewer.toolbar.tail.label), as short as possible. The empty <key></key> tag is where that key shows, as a small key cap (the user can change the key); keep the empty tag.",
+    "placeholders": {},
     "screenshot": "viewer-search.png"
   },
-  "viewer.statusBar.hint.search": "{key} search",
+  "viewer.statusBar.hint.search": "<key></key> search",
   "@viewer.statusBar.hint.search": {
-    "description": "One part of the status-bar hint listing text-mode keys, shown as \"W wrap · F tail · ⌘F search\". This part says which key opens the find bar. Translate only the action word; keep it as short as \"search\".",
-    "placeholders": {
-      "key": "the key that opens search, as a key glyph like ⌘F"
-    },
+    "description": "One part of the status-bar hint listing text-mode keys, shown as \"W wrap · F tail · ⌘F search\". This part says which key opens the find bar. Translate only the action word; keep it as short as \"search\". The empty <key></key> tag is where that key (⌘F) shows, as a small key cap; keep the empty tag.",
+    "placeholders": {},
     "screenshot": "viewer-search.png"
   },
   "viewer.media.dimensions": "{width} × {height}",
@@ -562,9 +586,9 @@
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
-  "viewer.copyDialog.confirmBody": "Large pastes can slow down other apps. Try search (⌘F) to narrow it down.",
-  "@viewer.copyDialog.confirmBody": {
-    "description": "Body of the copy-confirm dialog, warning that pasting a large amount can slow other apps and suggesting search to narrow the selection. Keep the \"⌘F\" shortcut glyph literal.",
+  "viewer.copyDialog.confirmMessage": "Large pastes can slow down other apps. Try search (<key></key>) to narrow it down.",
+  "@viewer.copyDialog.confirmMessage": {
+    "description": "Body of the file viewer's copy-confirm dialog, warning that pasting a large amount can slow other apps and suggesting the viewer's search to narrow the selection. The empty <key></key> tag is where the viewer's search key shows, as a key cap (⌘F on a Mac, Ctrl+F on Windows and Linux); keep the empty tag where the key belongs in your sentence.",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
@@ -586,9 +610,9 @@
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
-  "viewer.copyDialog.refuseBody": "That’s larger than the 100 MB clipboard limit. Try search (⌘F) to find what you need, or save the selection as a file.",
-  "@viewer.copyDialog.refuseBody": {
-    "description": "Body of the dialog shown when a selection is too big to copy (over the 100 MB clipboard limit), offering search or save-to-file instead. Keep \"100 MB\" and the \"⌘F\" glyph literal.",
+  "viewer.copyDialog.refuseMessage": "That’s larger than the 100 MB clipboard limit. Try search (<key></key>) to find what you need, or save the selection as a file.",
+  "@viewer.copyDialog.refuseMessage": {
+    "description": "Body of the file viewer's dialog shown when a selection is too big to copy (over the 100 MB clipboard limit), offering search or save-to-file instead. Keep the number 100; write the unit and its spacing your language's way (“100 МБ”). The empty <key></key> tag is where the viewer's search key shows, as a key cap (⌘F on a Mac, Ctrl+F on Windows and Linux); keep the empty tag where the key belongs in your sentence.",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
@@ -616,12 +640,60 @@
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
+  "viewer.reloadToast.gone": "This file isn’t there anymore. If it comes back, try again.",
+  "@viewer.reloadToast.gone": {
+    "description": "Replaces the text of the file-changed toast after the person pressed Reload and the file turned out to be deleted or moved away. A \"Try again\" button sits beside it, for when the file reappears (for example, a log that gets recreated).",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.reloadToast.couldNotReload": "Couldn’t read the file again. Check that you can still open it, then try again.",
+  "@viewer.reloadToast.couldNotReload": {
+    "description": "Replaces the text of the file-changed toast after the person pressed Reload and the system refused to read the file (for example, its read permission was taken away). A \"Try again\" button sits beside it.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.reloadToast.retry": "Try again",
+  "@viewer.reloadToast.retry": {
+    "description": "Button on the file-changed toast after a reload didn’t go through; pressing it reloads the file once more. Keep it short.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.sessionOp.slow": "The disk is taking a while to answer. Try again in a moment?",
+  "@viewer.sessionOp.slow": {
+    "description": "Shown in the file viewer when reloading the file, turning tail mode on or off, or switching the text encoding took too long, usually because the file is on a slow or stalled network drive. Nothing changed; the person can retry.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.tail.couldNotTurnOn": "Couldn’t turn on tail mode. Try again?",
+  "@viewer.tail.couldNotTurnOn": {
+    "description": "Warning toast in the file viewer when turning on tail mode (keep showing new lines as the file grows, like the Unix `tail -f` command) didn’t take, so the Tail toggle went back off. Use the same word for \"tail mode\" as the Tail toggle.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.tail.couldNotTurnOff": "Couldn’t turn off tail mode. Try again?",
+  "@viewer.tail.couldNotTurnOff": {
+    "description": "Warning toast in the file viewer when turning off tail mode (keep showing new lines as the file grows, like the Unix `tail -f` command) didn’t take, so the Tail toggle went back on. Use the same word for \"tail mode\" as the Tail toggle.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.encoding.couldNotSwitch": "Couldn’t switch the encoding. Try again?",
+  "@viewer.encoding.couldNotSwitch": {
+    "description": "Warning toast in the file viewer when switching the text encoding (how the file’s bytes turn into characters, picked from the toolbar’s encoding menu) didn’t take, so the menu went back to the previous encoding.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
   "viewer.copy.onClipboard": "{size} on your clipboard",
   "@viewer.copy.onClipboard": {
     "description": "Toast confirming a selection was copied, naming the size, e.g. \"24 MB on your clipboard\".",
     "placeholders": {
       "size": "the copied size, already formatted (e.g. \"24 MB\")"
     },
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.copy.nothingSelected": "Nothing’s selected, so nothing was copied. Select some text first.",
+  "@viewer.copy.nothingSelected": {
+    "description": "Short info toast in the file viewer window when the user pressed Cmd+C or picked Edit > Copy with no text selected, in the plain text view, the formatted Markdown view, or the Binary and Hex views. Says the clipboard didn't change, so they don't paste their old clipboard by mistake, and what to do instead. Never use the words 'error' or 'failed'.",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
@@ -640,12 +712,6 @@
   "viewer.copy.copyFailed": "Couldn’t copy the selection. Try again?",
   "@viewer.copy.copyFailed": {
     "description": "Warning toast when copying the selection failed for a non-timeout reason. Conversational, suggests retrying.",
-    "screenshot": "viewer-search.png",
-    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
-  },
-  "viewer.copy.readFailed": "Couldn’t read the selection. Try again?",
-  "@viewer.copy.readFailed": {
-    "description": "Warning toast when reading the selection (after the user confirmed a large copy) failed. Conversational, suggests retrying.",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },

@@ -40,6 +40,14 @@
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
   },
+  "askCmdr.providerBusy.named": "{provider} ist gerade ausgelastet. Wird erneut versucht ({attemptText} von {attemptsText}) …",
+  "@askCmdr.providerBusy.named": {
+    "sourceHash": "9929ca9"
+  },
+  "askCmdr.providerBusy.unnamed": "Dein KI-Anbieter ist gerade ausgelastet. Wird erneut versucht ({attemptText} von {attemptsText}) …",
+  "@askCmdr.providerBusy.unnamed": {
+    "sourceHash": "d011865"
+  },
   "askCmdr.softCap.message": "Dieser Chat wird lang. Ein neuer hält die Antworten schnell und fokussiert.",
   "@askCmdr.softCap.message": {
     "sourceHash": "60d2c54"
@@ -47,6 +55,10 @@
   "askCmdr.softCap.action": "Neuen Chat starten",
   "@askCmdr.softCap.action": {
     "sourceHash": "677d4c2"
+  },
+  "askCmdr.softCap.dismiss": "Ausblenden",
+  "@askCmdr.softCap.dismiss": {
+    "sourceHash": "48845bf"
   },
   "askCmdr.tool.appState.doing": "Deine aktuelle Ansicht wird geprüft",
   "@askCmdr.tool.appState.doing": {
@@ -409,6 +421,14 @@
   "@askCmdr.tool.outcome.toolUnavailable": {
     "sourceHash": "9d46d4e"
   },
+  "askCmdr.tool.outcome.inBackground": "wartet, bis du danach fragst",
+  "@askCmdr.tool.outcome.inBackground": {
+    "sourceHash": "9fbcafe"
+  },
+  "askCmdr.tool.outcome.outcomeUnknown": "läuft vielleicht noch",
+  "@askCmdr.tool.outcome.outcomeUnknown": {
+    "sourceHash": "9cfa28d"
+  },
   "askCmdr.tool.outcome.repeatedCall": "übersprungen: schon einmal versucht",
   "@askCmdr.tool.outcome.repeatedCall": {
     "sourceHash": "059d9db"
@@ -593,6 +613,10 @@
   "@askCmdr.tool.preview.status.unsupportedVolume": {
     "sourceHash": "945bf7c"
   },
+  "askCmdr.tool.preview.status.protected": "bleibt privat",
+  "@askCmdr.tool.preview.status.protected": {
+    "sourceHash": "6a22c60"
+  },
   "askCmdr.tool.preview.status.noVolumeAtPath": "auf einem Laufwerk, das nicht verbunden ist",
   "@askCmdr.tool.preview.status.noVolumeAtPath": {
     "sourceHash": "3b32abe"
@@ -617,13 +641,13 @@
   "@askCmdr.tool.preview.copyRefused": {
     "sourceHash": "5b856ff"
   },
-  "askCmdr.toolGroup.summary": "Nachgesehen: {parts}",
+  "askCmdr.toolGroup.summary": "Durchgegangen: {parts}",
   "@askCmdr.toolGroup.summary": {
-    "sourceHash": "2808d11"
+    "sourceHash": "36aa191"
   },
-  "askCmdr.toolGroup.summaryRunning": "Wird nachgesehen: {parts}",
+  "askCmdr.toolGroup.summaryRunning": "Wird durchgegangen: {parts}",
   "@askCmdr.toolGroup.summaryRunning": {
-    "sourceHash": "db287ea"
+    "sourceHash": "07bb931"
   },
   "askCmdr.toolGroup.folders": "{count, plural, one {{countText} Ordner} other {{countText} Ordner}}",
   "@askCmdr.toolGroup.folders": {
@@ -705,6 +729,30 @@
   "@askCmdr.error.rateLimited": {
     "sourceHash": "7b441e9"
   },
+  "askCmdr.error.modelNotInPlan.named": "Dein Tarif bei {provider} enthält dieses Modell nicht. Wähle in den Einstellungen ein anderes Modell oder wechsle zu einem höheren Tarif.",
+  "@askCmdr.error.modelNotInPlan.named": {
+    "sourceHash": "9f2c237"
+  },
+  "askCmdr.error.modelNotInPlan.unnamed": "Dein Tarif bei diesem KI-Anbieter enthält dieses Modell nicht. Wähle in den Einstellungen ein anderes Modell oder wechsle zu einem höheren Tarif.",
+  "@askCmdr.error.modelNotInPlan.unnamed": {
+    "sourceHash": "b90bf30"
+  },
+  "askCmdr.error.requestTooLarge.named": "{provider} hat das abgelehnt: Das Limit deines Tarifs ist kleiner als eine einzige Anfrage von Cmdr, denn jede Anfrage enthält immer die Anweisungen von Cmdr. Eine kürzere Nachricht hilft nicht. Wechsle bei {provider} zu einem größeren Tarif oder wähle in den Einstellungen einen anderen Anbieter.",
+  "@askCmdr.error.requestTooLarge.named": {
+    "sourceHash": "f878555"
+  },
+  "askCmdr.error.requestTooLarge.unnamed": "Dein KI-Anbieter hat das abgelehnt: Das Limit deines Tarifs ist kleiner als eine einzige Anfrage von Cmdr, denn jede Anfrage enthält immer die Anweisungen von Cmdr. Eine kürzere Nachricht hilft nicht. Wechsle zu einem größeren Tarif oder wähle in den Einstellungen einen anderen Anbieter.",
+  "@askCmdr.error.requestTooLarge.unnamed": {
+    "sourceHash": "b81536f"
+  },
+  "askCmdr.error.providerBusy.named": "{provider} ist gerade zu ausgelastet und antwortet auch nach ein paar Versuchen nicht. Warte ein paar Minuten und sende deine Nachricht dann noch einmal.",
+  "@askCmdr.error.providerBusy.named": {
+    "sourceHash": "9c1fad9"
+  },
+  "askCmdr.error.providerBusy.unnamed": "Dein KI-Anbieter ist gerade zu ausgelastet und antwortet auch nach ein paar Versuchen nicht. Warte ein paar Minuten und sende deine Nachricht dann noch einmal.",
+  "@askCmdr.error.providerBusy.unnamed": {
+    "sourceHash": "bf08be4"
+  },
   "askCmdr.error.budgetExhausted": "Diese Antwort hat ihr Limit erreicht, bevor sie fertig war. Frag etwas Genaueres.",
   "@askCmdr.error.budgetExhausted": {
     "sourceHash": "ea2beb2"
@@ -721,17 +769,17 @@
   "@askCmdr.limit.wallTime": {
     "sourceHash": "fc47e07"
   },
-  "askCmdr.limit.repeatedCall.answered": "Diese Antwort hat immer wieder dieselbe Abfrage gesendet, deshalb hat Cmdr die Suche gestoppt, und sie hat mit dem geantwortet, was sie gefunden hat.",
+  "askCmdr.limit.repeatedCall.answered": "Diese Antwort hat immer wieder dieselbe Abfrage gesendet, deshalb hat Cmdr sie aufgefordert, aufzuhören zu suchen und mit dem zu antworten, was sie gefunden hat.",
   "@askCmdr.limit.repeatedCall.answered": {
-    "sourceHash": "884a9ae"
+    "sourceHash": "c603b8c"
   },
   "askCmdr.limit.repeatedCall.unfinished": "Diese Antwort hat immer wieder dieselbe Abfrage gesendet, deshalb hat Cmdr sie gestoppt, bevor sie fertig war.",
   "@askCmdr.limit.repeatedCall.unfinished": {
     "sourceHash": "c21dbe9"
   },
-  "askCmdr.limit.noProgress.answered": "{max, plural, one {In der letzten {maxText} Abfragerunde} other {In den letzten {maxText} Abfragerunden}} hat diese Antwort nichts Neues gefunden, deshalb hat Cmdr die Suche gestoppt, und sie hat mit dem geantwortet, was sie gefunden hat.",
+  "askCmdr.limit.noProgress.answered": "{max, plural, one {In der letzten {maxText} Abfragerunde} other {In den letzten {maxText} Abfragerunden}} hat diese Antwort nichts Neues gefunden, deshalb hat Cmdr sie aufgefordert, aufzuhören zu suchen und mit dem zu antworten, was sie gefunden hat.",
   "@askCmdr.limit.noProgress.answered": {
-    "sourceHash": "6dc1bc0"
+    "sourceHash": "574fe02"
   },
   "askCmdr.limit.noProgress.unfinished": "{max, plural, one {In der letzten {maxText} Abfragerunde} other {In den letzten {maxText} Abfragerunden}} hat diese Antwort nichts Neues gefunden, deshalb hat Cmdr sie gestoppt, bevor sie fertig war.",
   "@askCmdr.limit.noProgress.unfinished": {
@@ -745,9 +793,9 @@
   "@askCmdr.spendPause.question": {
     "sourceHash": "a59f9e2"
   },
-  "askCmdr.spendPause.estimateNote": "Eine Schätzung nach Listenpreisen. Durch das Zwischenspeichern bei deinem Anbieter sind die echten Kosten meist niedriger.",
+  "askCmdr.spendPause.estimateNote": "Eine Schätzung nach Listenpreisen. Zwischengespeicherte Tokens sind zu ihrem niedrigeren Preis eingerechnet.",
   "@askCmdr.spendPause.estimateNote": {
-    "sourceHash": "0ca2362"
+    "sourceHash": "cc8b4d1"
   },
   "askCmdr.spendPause.keepGoing": "Weitermachen",
   "@askCmdr.spendPause.keepGoing": {
@@ -796,6 +844,22 @@
   "askCmdr.loadEarlier": "Frühere Nachrichten laden",
   "@askCmdr.loadEarlier": {
     "sourceHash": "33fd46b"
+  },
+  "askCmdr.find.region": "Im Chat suchen",
+  "@askCmdr.find.region": {
+    "sourceHash": "df9554c"
+  },
+  "askCmdr.find.ariaLabel": "In diesem Chat suchen",
+  "@askCmdr.find.ariaLabel": {
+    "sourceHash": "49be9b7"
+  },
+  "askCmdr.find.placeholder": "Im Chat suchen …",
+  "@askCmdr.find.placeholder": {
+    "sourceHash": "b26600e"
+  },
+  "askCmdr.find.loadedOnly": "Geladene Nachrichten werden durchsucht",
+  "@askCmdr.find.loadedOnly": {
+    "sourceHash": "8b4e09d"
   },
   "askCmdr.threads.open": "Chats",
   "@askCmdr.threads.open": {
@@ -855,9 +919,9 @@
   "@askCmdr.sessions.renameLabel": {
     "sourceHash": "17a3048"
   },
-  "askCmdr.sessions.archive": "Archivieren",
+  "askCmdr.sessions.archive": "Chat archivieren",
   "@askCmdr.sessions.archive": {
-    "sourceHash": "66f4804"
+    "sourceHash": "9bd687c"
   },
   "askCmdr.sessions.unarchive": "Archivierung aufheben",
   "@askCmdr.sessions.unarchive": {
@@ -866,6 +930,22 @@
   "askCmdr.sessions.archivedBadge": "Archiviert",
   "@askCmdr.sessions.archivedBadge": {
     "sourceHash": "bdb8650"
+  },
+  "askCmdr.sessions.clearSearch": "Suche löschen",
+  "@askCmdr.sessions.clearSearch": {
+    "sourceHash": "3b7ea51"
+  },
+  "askCmdr.sessions.resultsLabel": "Passende Chats",
+  "@askCmdr.sessions.resultsLabel": {
+    "sourceHash": "420272e"
+  },
+  "askCmdr.sessions.resultCount": "{count, plural, one {{countText} Chat} other {{countText} Chats}}",
+  "@askCmdr.sessions.resultCount": {
+    "sourceHash": "e9d3144"
+  },
+  "askCmdr.sessions.wakeTitle": "{otherCount, plural, =0 {Aktivität in {folder}} one {Aktivität in {folder} und {otherCountText} weiteren Ordner} other {Aktivität in {folder} und {otherCountText} weiteren Ordnern}}",
+  "@askCmdr.sessions.wakeTitle": {
+    "sourceHash": "923c7d2"
   },
   "askCmdr.composer.attach": "Nach Auswahl fragen",
   "@askCmdr.composer.attach": {
@@ -955,6 +1035,10 @@
   "@askCmdr.cost.tokens": {
     "sourceHash": "6718764"
   },
+  "askCmdr.cost.tokensWithCache": "{countText} {count, plural, one {Token} other {Tokens}}, {cached, plural, one {davon {cachedText} zwischengespeichert} other {davon {cachedText} zwischengespeichert}}",
+  "@askCmdr.cost.tokensWithCache": {
+    "sourceHash": "243a4d9"
+  },
   "askCmdr.cost.free": "kostenlos, lokal",
   "@askCmdr.cost.free": {
     "sourceHash": "f04f869"
@@ -967,9 +1051,9 @@
   "@askCmdr.cost.underAmount": {
     "sourceHash": "4d8de57"
   },
-  "askCmdr.cost.estimateTooltip": "Der Betrag ist in USD und lässt das Zwischenspeichern bei deinem Anbieter außer Acht. Deine echte Rechnung ist wahrscheinlich nur ein Bruchteil davon, weil der Kontext, den unsere Aufrufe gemeinsam nutzen, zwischengespeichert wird.",
+  "askCmdr.cost.estimateTooltip": "Eine Schätzung in USD nach den Listenpreisen deines Anbieters. Zwischengespeicherte Tokens sind zu ihrem niedrigeren Preis eingerechnet.",
   "@askCmdr.cost.estimateTooltip": {
-    "sourceHash": "200cd80"
+    "sourceHash": "d2b6d84"
   },
   "askCmdr.cost.unknown": "Kosten unbekannt",
   "@askCmdr.cost.unknown": {
@@ -1143,17 +1227,17 @@
   "@askCmdr.renameReview.stopChecking": {
     "sourceHash": "4373037"
   },
-  "askCmdr.renameReview.checkUnfinished": "Cmdr hat {count, plural, one {# Datei} other {# Dateien}} nicht fertig geprüft und kann deshalb noch nicht umbenennen.",
+  "askCmdr.renameReview.checkUnfinished": "{count, plural, one {# Datei ist} other {# Dateien sind}} noch ungeprüft, deshalb kann Cmdr noch nicht umbenennen.",
   "@askCmdr.renameReview.checkUnfinished": {
-    "sourceHash": "c3c05ce"
+    "sourceHash": "1160511"
   },
   "askCmdr.renameReview.checkAgain": "Erneut prüfen",
   "@askCmdr.renameReview.checkAgain": {
     "sourceHash": "fb7099a"
   },
-  "askCmdr.renameReview.needsAnotherLook": "Seit Cmdr diese Namen geprüft hat, hat sich etwas geändert, deshalb hat Cmdr nichts umbenannt. Sieh sie dir noch einmal an und versuche es erneut.",
+  "askCmdr.renameReview.needsAnotherLook": "Seit Cmdr diese Namen geprüft hat, hat sich etwas geändert, deshalb hat Cmdr nichts umbenannt. Prüfe die Namen und versuche es erneut.",
   "@askCmdr.renameReview.needsAnotherLook": {
-    "sourceHash": "36c6050"
+    "sourceHash": "5e7d2da"
   },
   "askCmdr.renameReview.couldntStart": "Cmdr konnte diese Umbenennung nicht starten, und es hat sich nichts geändert. Versuche es gleich noch einmal.",
   "@askCmdr.renameReview.couldntStart": {
@@ -1175,9 +1259,9 @@
   "@askCmdr.renameUndo.applied": {
     "sourceHash": "b06c599"
   },
-  "askCmdr.renameUndo.swapsSkipped": "{count, plural, one {{countText} Umbenennung übersprungen, die Namen vertauscht} other {{countText} Umbenennungen übersprungen, die Namen vertauschen}}. Benenne diese Dateien einzeln um.",
+  "askCmdr.renameUndo.swapsSkipped": "{count, plural, one {{countText} Umbenennung übersprungen, die Namen vertauscht} other {{countText} Umbenennungen übersprungen, die Namen vertauschen}}. Benenne diese Objekte einzeln um.",
   "@askCmdr.renameUndo.swapsSkipped": {
-    "sourceHash": "90e8dfc"
+    "sourceHash": "bb3ee75"
   },
   "askCmdr.renameUndo.notRecorded": "Das Vorgangsprotokoll ist aus, daher lässt sich das nicht zurücksetzen.",
   "@askCmdr.renameUndo.notRecorded": {
@@ -1219,49 +1303,49 @@
   "@askCmdr.renameUndo.skipReason.drift.named": {
     "sourceHash": "70f663f"
   },
-  "askCmdr.renameUndo.skipReason.drift.counted": "Habe {countText} {count, plural, one {Datei} other {Dateien}} unverändert gelassen: sie haben sich seit dem Umbenennen geändert.",
+  "askCmdr.renameUndo.skipReason.drift.counted": "{count, plural, one {Habe {countText} Objekt unverändert gelassen: es hat sich seit dem Umbenennen geändert.} other {Habe {countText} Objekte unverändert gelassen: sie haben sich seit dem Umbenennen geändert.}}",
   "@askCmdr.renameUndo.skipReason.drift.counted": {
-    "sourceHash": "217d1e8"
+    "sourceHash": "5c3e633"
   },
   "askCmdr.renameUndo.skipReason.vanished.named": "Cmdr konnte {name} nicht finden: das Objekt wurde seit dem Umbenennen bewegt oder gelöscht.",
   "@askCmdr.renameUndo.skipReason.vanished.named": {
     "sourceHash": "4daa75c"
   },
-  "askCmdr.renameUndo.skipReason.vanished.counted": "Cmdr konnte {countText} {count, plural, one {Objekt nicht finden: es wurde} other {Objekte nicht finden: sie wurden}} seit dem Umbenennen bewegt oder gelöscht.",
+  "askCmdr.renameUndo.skipReason.vanished.counted": "{count, plural, one {Cmdr konnte {countText} Objekt nicht finden: es wurde seit dem Umbenennen bewegt oder gelöscht.} other {Cmdr konnte {countText} Objekte nicht finden: sie wurden seit dem Umbenennen bewegt oder gelöscht.}}",
   "@askCmdr.renameUndo.skipReason.vanished.counted": {
-    "sourceHash": "c8d1788"
+    "sourceHash": "738f396"
   },
   "askCmdr.renameUndo.skipReason.nameTaken.named": "Habe {name} unverändert gelassen: der alte Name ist wieder belegt.",
   "@askCmdr.renameUndo.skipReason.nameTaken.named": {
     "sourceHash": "ed5bd8e"
   },
-  "askCmdr.renameUndo.skipReason.nameTaken.counted": "Habe {countText} {count, plural, one {Datei} other {Dateien}} unverändert gelassen: ihre alten Namen sind wieder belegt.",
+  "askCmdr.renameUndo.skipReason.nameTaken.counted": "{count, plural, one {Habe {countText} Objekt unverändert gelassen: sein alter Name ist wieder belegt.} other {Habe {countText} Objekte unverändert gelassen: ihre alten Namen sind wieder belegt.}}",
   "@askCmdr.renameUndo.skipReason.nameTaken.counted": {
-    "sourceHash": "2fd2e7a"
+    "sourceHash": "c5faa4d"
   },
   "askCmdr.renameUndo.skipReason.unverifiable.named": "Habe {name} unverändert gelassen: Cmdr konnte nicht prüfen, ob sich das Objekt geändert hat.",
   "@askCmdr.renameUndo.skipReason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "askCmdr.renameUndo.skipReason.unverifiable.counted": "Habe {countText} {count, plural, one {Datei} other {Dateien}} unverändert gelassen: Cmdr konnte nicht prüfen, ob sie sich geändert haben.",
+  "askCmdr.renameUndo.skipReason.unverifiable.counted": "{count, plural, one {Habe {countText} Objekt unverändert gelassen: Cmdr konnte nicht prüfen, ob es sich geändert hat.} other {Habe {countText} Objekte unverändert gelassen: Cmdr konnte nicht prüfen, ob sie sich geändert haben.}}",
   "@askCmdr.renameUndo.skipReason.unverifiable.counted": {
-    "sourceHash": "5964166"
+    "sourceHash": "f352e13"
   },
   "askCmdr.renameUndo.skipReason.folderNotEmpty.named": "Habe den Ordner {name} unverändert gelassen: es liegt jetzt etwas darin.",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.named": {
     "sourceHash": "b487d24"
   },
-  "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "Habe {countText} {count, plural, one {Ordner} other {Ordner}} unverändert gelassen: es liegt jetzt etwas darin.",
+  "askCmdr.renameUndo.skipReason.folderNotEmpty.counted": "{count, plural, one {Habe {countText} Ordner unverändert gelassen: es liegt jetzt etwas darin.} other {Habe {countText} Ordner unverändert gelassen: es liegt jetzt etwas darin.}}",
   "@askCmdr.renameUndo.skipReason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "askCmdr.renameUndo.skipReason.failed.named": "Habe {name} unverändert gelassen: Cmdr konnte den alten Namen nicht zurücksetzen.",
   "@askCmdr.renameUndo.skipReason.failed.named": {
     "sourceHash": "35bb622"
   },
-  "askCmdr.renameUndo.skipReason.failed.counted": "Habe {countText} {count, plural, one {Datei} other {Dateien}} unverändert gelassen: Cmdr konnte ihre alten Namen nicht zurücksetzen.",
+  "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {Habe {countText} Objekt unverändert gelassen: Cmdr konnte seinen alten Namen nicht zurücksetzen.} other {Habe {countText} Objekte unverändert gelassen: Cmdr konnte ihre alten Namen nicht zurücksetzen.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
-    "sourceHash": "f13c021"
+    "sourceHash": "0c68461"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr konnte {countText} {count, plural, one {Gruppe} other {Gruppen}} nicht widerrufen. Details stehen im Vorgangsprotokoll.",
   "@askCmdr.renameUndo.refusedBatches": {
@@ -1343,13 +1427,13 @@
   "@askCmdr.wakeToast.openThread": {
     "sourceHash": "0a641f8"
   },
-  "askCmdr.decision.rejected": "Du hast abgelehnt: {verbName} {countText} {count, plural, one {Objekt} other {Objekten}}",
+  "askCmdr.decision.rejected": "{platform, select, windows {{verb, select, trash {Du hast abgelehnt: {countText} {count, plural, one {Objekt} other {Objekte}} in den Papierkorb bewegen} other {Du hast abgelehnt: {verbName} {countText} {count, plural, one {Objekt} other {Objekten}}}}} other {Du hast abgelehnt: {verbName} {countText} {count, plural, one {Objekt} other {Objekten}}}}",
   "@askCmdr.decision.rejected": {
-    "sourceHash": "19d12c1"
+    "sourceHash": "da3b52e"
   },
-  "askCmdr.decision.approved": "Du hast zugestimmt: {verbName} {countText} {count, plural, one {Objekt} other {Objekten}}",
+  "askCmdr.decision.approved": "{platform, select, windows {{verb, select, trash {Du hast zugestimmt: {countText} {count, plural, one {Objekt} other {Objekte}} in den Papierkorb bewegen} other {Du hast zugestimmt: {verbName} {countText} {count, plural, one {Objekt} other {Objekten}}}}} other {Du hast zugestimmt: {verbName} {countText} {count, plural, one {Objekt} other {Objekten}}}}",
   "@askCmdr.decision.approved": {
-    "sourceHash": "aa911e6"
+    "sourceHash": "3f61860"
   },
   "askCmdr.decision.result": "{doneText} erledigt, {skippedText} übersprungen, {failedText} nicht abgeschlossen",
   "@askCmdr.decision.result": {
@@ -1359,9 +1443,9 @@
   "@askCmdr.decision.running": {
     "sourceHash": "46c5413"
   },
-  "askCmdr.decision.interrupted": "Cmdr wurde beendet, bevor der Vorgang fertig war",
+  "askCmdr.decision.interrupted": "{platform, select, windows {Cmdr wurde geschlossen, bevor der Vorgang fertig war} other {Cmdr wurde beendet, bevor der Vorgang fertig war}}",
   "@askCmdr.decision.interrupted": {
-    "sourceHash": "ece92cc"
+    "sourceHash": "de4a5c0"
   },
   "askCmdr.decision.verbMove": "das Bewegen von",
   "@askCmdr.decision.verbMove": {
@@ -1418,5 +1502,653 @@
   "askCmdr.railBoundary.closedToast": "Ask Cmdr ist auf ein Problem gestoßen und wurde geschlossen. Öffne es erneut, um weiterzumachen.",
   "@askCmdr.railBoundary.closedToast": {
     "sourceHash": "18caa70"
+  },
+  "askCmdr.tool.selectVolume.doing": "Das Laufwerk eines Bereichs wird gewechselt",
+  "@askCmdr.tool.selectVolume.doing": {
+    "sourceHash": "b02b8f9"
+  },
+  "askCmdr.tool.selectVolume.done": "Das Laufwerk eines Bereichs gewechselt",
+  "@askCmdr.tool.selectVolume.done": {
+    "sourceHash": "d18ed0e"
+  },
+  "askCmdr.tool.selectVolume.tried": "Laufwerk eines Bereichs nicht gewechselt",
+  "@askCmdr.tool.selectVolume.tried": {
+    "sourceHash": "de9108a"
+  },
+  "askCmdr.tool.navToPath.doing": "Wird zu einem Ordner gewechselt",
+  "@askCmdr.tool.navToPath.doing": {
+    "sourceHash": "dbf8820"
+  },
+  "askCmdr.tool.navToPath.done": "Zu einem Ordner gewechselt",
+  "@askCmdr.tool.navToPath.done": {
+    "sourceHash": "b59db66"
+  },
+  "askCmdr.tool.navToPath.tried": "Nicht zu einem Ordner gewechselt",
+  "@askCmdr.tool.navToPath.tried": {
+    "sourceHash": "3ddcff2"
+  },
+  "askCmdr.tool.navToParent.doing": "Wird in den übergeordneten Ordner gewechselt",
+  "@askCmdr.tool.navToParent.doing": {
+    "sourceHash": "3280f0c"
+  },
+  "askCmdr.tool.navToParent.done": "In den übergeordneten Ordner gewechselt",
+  "@askCmdr.tool.navToParent.done": {
+    "sourceHash": "8779297"
+  },
+  "askCmdr.tool.navToParent.tried": "Nicht in den übergeordneten Ordner gewechselt",
+  "@askCmdr.tool.navToParent.tried": {
+    "sourceHash": "8088d5e"
+  },
+  "askCmdr.tool.navBack.doing": "Schritt zurück wird ausgeführt",
+  "@askCmdr.tool.navBack.doing": {
+    "sourceHash": "b8e89aa"
+  },
+  "askCmdr.tool.navBack.done": "Schritt zurück ausgeführt",
+  "@askCmdr.tool.navBack.done": {
+    "sourceHash": "76896a6"
+  },
+  "askCmdr.tool.navBack.tried": "Schritt zurück nicht ausgeführt",
+  "@askCmdr.tool.navBack.tried": {
+    "sourceHash": "02594af"
+  },
+  "askCmdr.tool.navForward.doing": "Schritt vorwärts wird ausgeführt",
+  "@askCmdr.tool.navForward.doing": {
+    "sourceHash": "0c416a2"
+  },
+  "askCmdr.tool.navForward.done": "Schritt vorwärts ausgeführt",
+  "@askCmdr.tool.navForward.done": {
+    "sourceHash": "2b8fbb7"
+  },
+  "askCmdr.tool.navForward.tried": "Schritt vorwärts nicht ausgeführt",
+  "@askCmdr.tool.navForward.tried": {
+    "sourceHash": "20d2a3c"
+  },
+  "askCmdr.tool.scrollTo.doing": "Ein Bereich wird gescrollt",
+  "@askCmdr.tool.scrollTo.doing": {
+    "sourceHash": "b09900f"
+  },
+  "askCmdr.tool.scrollTo.done": "Ein Bereich gescrollt",
+  "@askCmdr.tool.scrollTo.done": {
+    "sourceHash": "5067ed3"
+  },
+  "askCmdr.tool.scrollTo.tried": "Bereich nicht gescrollt",
+  "@askCmdr.tool.scrollTo.tried": {
+    "sourceHash": "c96b5f8"
+  },
+  "askCmdr.tool.moveCursor.doing": "Cursor wird bewegt",
+  "@askCmdr.tool.moveCursor.doing": {
+    "sourceHash": "90a9627"
+  },
+  "askCmdr.tool.moveCursor.done": "Cursor bewegt",
+  "@askCmdr.tool.moveCursor.done": {
+    "sourceHash": "f0f8cc9"
+  },
+  "askCmdr.tool.moveCursor.tried": "Cursor nicht bewegt",
+  "@askCmdr.tool.moveCursor.tried": {
+    "sourceHash": "70b7cb0"
+  },
+  "askCmdr.tool.openUnderCursor.doing": "Objekt unter dem Cursor wird geöffnet",
+  "@askCmdr.tool.openUnderCursor.doing": {
+    "sourceHash": "cdfffda"
+  },
+  "askCmdr.tool.openUnderCursor.done": "Objekt unter dem Cursor geöffnet",
+  "@askCmdr.tool.openUnderCursor.done": {
+    "sourceHash": "09c7e77"
+  },
+  "askCmdr.tool.openUnderCursor.tried": "Objekt unter dem Cursor nicht geöffnet",
+  "@askCmdr.tool.openUnderCursor.tried": {
+    "sourceHash": "3dc0896"
+  },
+  "askCmdr.tool.select.doing": "Dateien werden ausgewählt",
+  "@askCmdr.tool.select.doing": {
+    "sourceHash": "21aed4d"
+  },
+  "askCmdr.tool.select.done": "Dateien ausgewählt",
+  "@askCmdr.tool.select.done": {
+    "sourceHash": "d9ac098"
+  },
+  "askCmdr.tool.select.tried": "Dateien nicht ausgewählt",
+  "@askCmdr.tool.select.tried": {
+    "sourceHash": "e87c070"
+  },
+  "askCmdr.tool.copy.doing": "Dialog zum Kopieren wird geöffnet",
+  "@askCmdr.tool.copy.doing": {
+    "sourceHash": "f12697b"
+  },
+  "askCmdr.tool.copy.done": "Dialog zum Kopieren geöffnet",
+  "@askCmdr.tool.copy.done": {
+    "sourceHash": "08643aa"
+  },
+  "askCmdr.tool.copy.tried": "Dialog zum Kopieren nicht geöffnet",
+  "@askCmdr.tool.copy.tried": {
+    "sourceHash": "ca20124"
+  },
+  "askCmdr.tool.move.doing": "Dialog zum Bewegen wird geöffnet",
+  "@askCmdr.tool.move.doing": {
+    "sourceHash": "4320e9e"
+  },
+  "askCmdr.tool.move.done": "Dialog zum Bewegen geöffnet",
+  "@askCmdr.tool.move.done": {
+    "sourceHash": "dc9afd0"
+  },
+  "askCmdr.tool.move.tried": "Dialog zum Bewegen nicht geöffnet",
+  "@askCmdr.tool.move.tried": {
+    "sourceHash": "6d259bf"
+  },
+  "askCmdr.tool.compress.doing": "Dialog zum Komprimieren wird geöffnet",
+  "@askCmdr.tool.compress.doing": {
+    "sourceHash": "3a5f25d"
+  },
+  "askCmdr.tool.compress.done": "Dialog zum Komprimieren geöffnet",
+  "@askCmdr.tool.compress.done": {
+    "sourceHash": "486c68f"
+  },
+  "askCmdr.tool.compress.tried": "Dialog zum Komprimieren nicht geöffnet",
+  "@askCmdr.tool.compress.tried": {
+    "sourceHash": "05ee679"
+  },
+  "askCmdr.tool.delete.doing": "Dialog zum Löschen wird geöffnet",
+  "@askCmdr.tool.delete.doing": {
+    "sourceHash": "d32692c"
+  },
+  "askCmdr.tool.delete.done": "Dialog zum Löschen geöffnet",
+  "@askCmdr.tool.delete.done": {
+    "sourceHash": "bb1551b"
+  },
+  "askCmdr.tool.delete.tried": "Dialog zum Löschen nicht geöffnet",
+  "@askCmdr.tool.delete.tried": {
+    "sourceHash": "f713143"
+  },
+  "askCmdr.tool.rename.doing": "Editor zum Umbenennen wird geöffnet",
+  "@askCmdr.tool.rename.doing": {
+    "sourceHash": "c808a09"
+  },
+  "askCmdr.tool.rename.done": "Editor zum Umbenennen geöffnet",
+  "@askCmdr.tool.rename.done": {
+    "sourceHash": "4e17e71"
+  },
+  "askCmdr.tool.rename.tried": "Editor zum Umbenennen nicht geöffnet",
+  "@askCmdr.tool.rename.tried": {
+    "sourceHash": "576a72e"
+  },
+  "askCmdr.tool.multiRename.doing": "Neue Namen werden ermittelt",
+  "@askCmdr.tool.multiRename.doing": {
+    "sourceHash": "67ddd5b"
+  },
+  "askCmdr.tool.multiRename.done": "Neue Namen ermittelt",
+  "@askCmdr.tool.multiRename.done": {
+    "sourceHash": "27945de"
+  },
+  "askCmdr.tool.multiRename.tried": "Neue Namen nicht ermittelt",
+  "@askCmdr.tool.multiRename.tried": {
+    "sourceHash": "3595757"
+  },
+  "askCmdr.tool.mkdir.doing": "Ein Ordner wird erstellt",
+  "@askCmdr.tool.mkdir.doing": {
+    "sourceHash": "e1827e9"
+  },
+  "askCmdr.tool.mkdir.done": "Ein Ordner erstellt",
+  "@askCmdr.tool.mkdir.done": {
+    "sourceHash": "af38948"
+  },
+  "askCmdr.tool.mkdir.tried": "Ordner nicht erstellt",
+  "@askCmdr.tool.mkdir.tried": {
+    "sourceHash": "ce4aae3"
+  },
+  "askCmdr.tool.mkfile.doing": "Eine Datei wird erstellt",
+  "@askCmdr.tool.mkfile.doing": {
+    "sourceHash": "689cfca"
+  },
+  "askCmdr.tool.mkfile.done": "Eine Datei erstellt",
+  "@askCmdr.tool.mkfile.done": {
+    "sourceHash": "ca289f0"
+  },
+  "askCmdr.tool.mkfile.tried": "Datei nicht erstellt",
+  "@askCmdr.tool.mkfile.tried": {
+    "sourceHash": "7d64656"
+  },
+  "askCmdr.tool.refresh.doing": "Ein Bereich wird aktualisiert",
+  "@askCmdr.tool.refresh.doing": {
+    "sourceHash": "1ff91da"
+  },
+  "askCmdr.tool.refresh.done": "Ein Bereich aktualisiert",
+  "@askCmdr.tool.refresh.done": {
+    "sourceHash": "04496fa"
+  },
+  "askCmdr.tool.refresh.tried": "Bereich nicht aktualisiert",
+  "@askCmdr.tool.refresh.tried": {
+    "sourceHash": "0485890"
+  },
+  "askCmdr.tool.tag.doing": "Finder-Tags werden geändert",
+  "@askCmdr.tool.tag.doing": {
+    "sourceHash": "f5d1dc8"
+  },
+  "askCmdr.tool.tag.done": "Finder-Tags geändert",
+  "@askCmdr.tool.tag.done": {
+    "sourceHash": "49b80d2"
+  },
+  "askCmdr.tool.tag.tried": "Finder-Tags nicht geändert",
+  "@askCmdr.tool.tag.tried": {
+    "sourceHash": "ec93cb8"
+  },
+  "askCmdr.tool.toggleHidden.doing": "Anzeige verborgener Dateien wird geändert",
+  "@askCmdr.tool.toggleHidden.doing": {
+    "sourceHash": "24cc396"
+  },
+  "askCmdr.tool.toggleHidden.done": "Anzeige verborgener Dateien geändert",
+  "@askCmdr.tool.toggleHidden.done": {
+    "sourceHash": "cbb61cc"
+  },
+  "askCmdr.tool.toggleHidden.tried": "Anzeige verborgener Dateien nicht geändert",
+  "@askCmdr.tool.toggleHidden.tried": {
+    "sourceHash": "e5d138f"
+  },
+  "askCmdr.tool.setViewMode.doing": "Die Ansicht eines Bereichs wird geändert",
+  "@askCmdr.tool.setViewMode.doing": {
+    "sourceHash": "3453107"
+  },
+  "askCmdr.tool.setViewMode.done": "Die Ansicht eines Bereichs geändert",
+  "@askCmdr.tool.setViewMode.done": {
+    "sourceHash": "bd7a8d6"
+  },
+  "askCmdr.tool.setViewMode.tried": "Ansicht eines Bereichs nicht geändert",
+  "@askCmdr.tool.setViewMode.tried": {
+    "sourceHash": "f48bda1"
+  },
+  "askCmdr.tool.sort.doing": "Ein Bereich wird sortiert",
+  "@askCmdr.tool.sort.doing": {
+    "sourceHash": "d5f69d2"
+  },
+  "askCmdr.tool.sort.done": "Ein Bereich sortiert",
+  "@askCmdr.tool.sort.done": {
+    "sourceHash": "0127d82"
+  },
+  "askCmdr.tool.sort.tried": "Bereich nicht sortiert",
+  "@askCmdr.tool.sort.tried": {
+    "sourceHash": "f8465cb"
+  },
+  "askCmdr.tool.tab.doing": "Die Tabs eines Bereichs werden geändert",
+  "@askCmdr.tool.tab.doing": {
+    "sourceHash": "60de709"
+  },
+  "askCmdr.tool.tab.done": "Die Tabs eines Bereichs geändert",
+  "@askCmdr.tool.tab.done": {
+    "sourceHash": "6d0e53d"
+  },
+  "askCmdr.tool.tab.tried": "Tabs eines Bereichs nicht geändert",
+  "@askCmdr.tool.tab.tried": {
+    "sourceHash": "0dc72d7"
+  },
+  "askCmdr.tool.dialog.doing": "Ein Dialog wird verwendet",
+  "@askCmdr.tool.dialog.doing": {
+    "sourceHash": "db95cc2"
+  },
+  "askCmdr.tool.dialog.done": "Ein Dialog verwendet",
+  "@askCmdr.tool.dialog.done": {
+    "sourceHash": "ae69f4d"
+  },
+  "askCmdr.tool.dialog.tried": "Dialog nicht verwendet",
+  "@askCmdr.tool.dialog.tried": {
+    "sourceHash": "0e8b968"
+  },
+  "askCmdr.tool.openSearchDialog.doing": "Suche wird geöffnet",
+  "@askCmdr.tool.openSearchDialog.doing": {
+    "sourceHash": "12dbca8"
+  },
+  "askCmdr.tool.openSearchDialog.done": "Suche geöffnet",
+  "@askCmdr.tool.openSearchDialog.done": {
+    "sourceHash": "408d2d6"
+  },
+  "askCmdr.tool.openSearchDialog.tried": "Suche nicht geöffnet",
+  "@askCmdr.tool.openSearchDialog.tried": {
+    "sourceHash": "729d49f"
+  },
+  "askCmdr.tool.quit.doing": "{platform, select, windows {Cmdr wird geschlossen} other {Cmdr wird beendet}}",
+  "@askCmdr.tool.quit.doing": {
+    "sourceHash": "b1e13d3"
+  },
+  "askCmdr.tool.quit.done": "{platform, select, windows {Cmdr zum Schließen aufgefordert} other {Cmdr zum Beenden aufgefordert}}",
+  "@askCmdr.tool.quit.done": {
+    "sourceHash": "17a08e9"
+  },
+  "askCmdr.tool.quit.tried": "{platform, select, windows {Cmdr nicht geschlossen} other {Cmdr nicht beendet}}",
+  "@askCmdr.tool.quit.tried": {
+    "sourceHash": "c05f3a9"
+  },
+  "askCmdr.tool.switchPane.doing": "Bereich wird gewechselt",
+  "@askCmdr.tool.switchPane.doing": {
+    "sourceHash": "ef8cd35"
+  },
+  "askCmdr.tool.switchPane.done": "Bereich gewechselt",
+  "@askCmdr.tool.switchPane.done": {
+    "sourceHash": "c5d4f4e"
+  },
+  "askCmdr.tool.switchPane.tried": "Bereich nicht gewechselt",
+  "@askCmdr.tool.switchPane.tried": {
+    "sourceHash": "59e64b4"
+  },
+  "askCmdr.tool.swapPanes.doing": "Bereiche werden getauscht",
+  "@askCmdr.tool.swapPanes.doing": {
+    "sourceHash": "dc3eb2d"
+  },
+  "askCmdr.tool.swapPanes.done": "Bereiche getauscht",
+  "@askCmdr.tool.swapPanes.done": {
+    "sourceHash": "75e181c"
+  },
+  "askCmdr.tool.swapPanes.tried": "Bereiche nicht getauscht",
+  "@askCmdr.tool.swapPanes.tried": {
+    "sourceHash": "acf2e50"
+  },
+  "askCmdr.tool.aiSearch.doing": "Wird mit KI gesucht",
+  "@askCmdr.tool.aiSearch.doing": {
+    "sourceHash": "8a62bc1"
+  },
+  "askCmdr.tool.aiSearch.done": "Mit KI gesucht",
+  "@askCmdr.tool.aiSearch.done": {
+    "sourceHash": "3140020"
+  },
+  "askCmdr.tool.setSetting.doing": "Eine Einstellung wird geändert",
+  "@askCmdr.tool.setSetting.doing": {
+    "sourceHash": "63af0fd"
+  },
+  "askCmdr.tool.setSetting.done": "Eine Einstellung geändert",
+  "@askCmdr.tool.setSetting.done": {
+    "sourceHash": "e584650"
+  },
+  "askCmdr.tool.setSetting.tried": "Einstellung nicht geändert",
+  "@askCmdr.tool.setSetting.tried": {
+    "sourceHash": "14df8c7"
+  },
+  "askCmdr.tool.toolDetails.doing": "Anleitung für ein Werkzeug wird gelesen",
+  "@askCmdr.tool.toolDetails.doing": {
+    "sourceHash": "2674ec0"
+  },
+  "askCmdr.tool.toolDetails.done": "Anleitung für ein Werkzeug gelesen",
+  "@askCmdr.tool.toolDetails.done": {
+    "sourceHash": "df55774"
+  },
+  "askCmdr.tool.readResource.doing": "Angaben von Cmdr werden gelesen",
+  "@askCmdr.tool.readResource.doing": {
+    "sourceHash": "fc4138a"
+  },
+  "askCmdr.tool.readResource.done": "Angaben von Cmdr gelesen",
+  "@askCmdr.tool.readResource.done": {
+    "sourceHash": "d3fa3e1"
+  },
+  "askCmdr.tool.readResource.state.doing": "Wird angesehen, was in Cmdr geöffnet ist",
+  "@askCmdr.tool.readResource.state.doing": {
+    "sourceHash": "2e59e7e"
+  },
+  "askCmdr.tool.readResource.state.done": "Angesehen, was in Cmdr geöffnet ist",
+  "@askCmdr.tool.readResource.state.done": {
+    "sourceHash": "df11436"
+  },
+  "askCmdr.tool.readResource.dialogs.doing": "Wird geprüft, welche Dialoge Cmdr hat",
+  "@askCmdr.tool.readResource.dialogs.doing": {
+    "sourceHash": "4a2eeb2"
+  },
+  "askCmdr.tool.readResource.dialogs.done": "Geprüft, welche Dialoge Cmdr hat",
+  "@askCmdr.tool.readResource.dialogs.done": {
+    "sourceHash": "fb0068a"
+  },
+  "askCmdr.tool.readResource.indexing.doing": "Laufwerksindizierung wird geprüft",
+  "@askCmdr.tool.readResource.indexing.doing": {
+    "sourceHash": "f60df29"
+  },
+  "askCmdr.tool.readResource.indexing.done": "Laufwerksindizierung geprüft",
+  "@askCmdr.tool.readResource.indexing.done": {
+    "sourceHash": "218ab6e"
+  },
+  "askCmdr.tool.readResource.importance.doing": "Wird geprüft, welche Ordner wichtig sind",
+  "@askCmdr.tool.readResource.importance.doing": {
+    "sourceHash": "f82cdf6"
+  },
+  "askCmdr.tool.readResource.importance.done": "Geprüft, welche Ordner wichtig sind",
+  "@askCmdr.tool.readResource.importance.done": {
+    "sourceHash": "88f26b9"
+  },
+  "askCmdr.tool.readResource.settings.doing": "Einstellungen von Cmdr werden gelesen",
+  "@askCmdr.tool.readResource.settings.doing": {
+    "sourceHash": "612fd8e"
+  },
+  "askCmdr.tool.readResource.settings.done": "Einstellungen von Cmdr gelesen",
+  "@askCmdr.tool.readResource.settings.done": {
+    "sourceHash": "064e6e7"
+  },
+  "askCmdr.tool.readResource.logs.doing": "Protokolle von Cmdr werden gelesen",
+  "@askCmdr.tool.readResource.logs.doing": {
+    "sourceHash": "1ae660b"
+  },
+  "askCmdr.tool.readResource.logs.done": "Protokolle von Cmdr gelesen",
+  "@askCmdr.tool.readResource.logs.done": {
+    "sourceHash": "feb72f1"
+  },
+  "askCmdr.tool.readResource.tried": "Angaben von Cmdr nicht gelesen",
+  "@askCmdr.tool.readResource.tried": {
+    "sourceHash": "345e6ff"
+  },
+  "askCmdr.tool.indexing.doing": "Die Indizierung eines Laufwerks wird geändert",
+  "@askCmdr.tool.indexing.doing": {
+    "sourceHash": "0cb6fe3"
+  },
+  "askCmdr.tool.indexing.done": "Die Indizierung eines Laufwerks geändert",
+  "@askCmdr.tool.indexing.done": {
+    "sourceHash": "a7d4c42"
+  },
+  "askCmdr.tool.indexing.tried": "Indizierung eines Laufwerks nicht geändert",
+  "@askCmdr.tool.indexing.tried": {
+    "sourceHash": "47c6703"
+  },
+  "askCmdr.tool.queue.doing": "Laufende Vorgänge werden angepasst",
+  "@askCmdr.tool.queue.doing": {
+    "sourceHash": "7f264bc"
+  },
+  "askCmdr.tool.queue.done": "Laufende Vorgänge angepasst",
+  "@askCmdr.tool.queue.done": {
+    "sourceHash": "9d514ca"
+  },
+  "askCmdr.tool.queue.tried": "Laufende Vorgänge nicht angepasst",
+  "@askCmdr.tool.queue.tried": {
+    "sourceHash": "a3fd260"
+  },
+  "askCmdr.tool.queueMoveLocked.doing": "Schutz geschützter Objekte wird für eine Bewegung aufgehoben",
+  "@askCmdr.tool.queueMoveLocked.doing": {
+    "sourceHash": "d21d66f"
+  },
+  "askCmdr.tool.queueMoveLocked.done": "Schutz geschützter Objekte für eine Bewegung aufgehoben",
+  "@askCmdr.tool.queueMoveLocked.done": {
+    "sourceHash": "c526a08"
+  },
+  "askCmdr.tool.queueMoveLocked.tried": "Schutz geschützter Objekte für eine Bewegung nicht aufgehoben",
+  "@askCmdr.tool.queueMoveLocked.tried": {
+    "sourceHash": "a4eafda"
+  },
+  "askCmdr.tool.dialogConfirm.doing": "Ein Dialog wird bestätigt",
+  "@askCmdr.tool.dialogConfirm.doing": {
+    "sourceHash": "8dd9fec"
+  },
+  "askCmdr.tool.dialogConfirm.done": "Ein Dialog bestätigt",
+  "@askCmdr.tool.dialogConfirm.done": {
+    "sourceHash": "e8b7aa1"
+  },
+  "askCmdr.tool.dialogConfirm.tried": "Dialog nicht bestätigt",
+  "@askCmdr.tool.dialogConfirm.tried": {
+    "sourceHash": "04b9203"
+  },
+  "askCmdr.tool.resolveConflict.doing": "Namenskonflikt wird beantwortet",
+  "@askCmdr.tool.resolveConflict.doing": {
+    "sourceHash": "32d516f"
+  },
+  "askCmdr.tool.resolveConflict.done": "Namenskonflikt beantwortet",
+  "@askCmdr.tool.resolveConflict.done": {
+    "sourceHash": "a88de7b"
+  },
+  "askCmdr.tool.resolveConflict.tried": "Namenskonflikt nicht beantwortet",
+  "@askCmdr.tool.resolveConflict.tried": {
+    "sourceHash": "4d098ef"
+  },
+  "askCmdr.tool.unlock.doing": "Ein Passwort wird gesendet",
+  "@askCmdr.tool.unlock.doing": {
+    "sourceHash": "c7d516f"
+  },
+  "askCmdr.tool.unlock.done": "Ein Passwort gesendet",
+  "@askCmdr.tool.unlock.done": {
+    "sourceHash": "0c13633"
+  },
+  "askCmdr.tool.unlock.tried": "Passwort nicht gesendet",
+  "@askCmdr.tool.unlock.tried": {
+    "sourceHash": "e82e99a"
+  },
+  "askCmdr.tool.favorites.doing": "Deine Favoriten werden geändert",
+  "@askCmdr.tool.favorites.doing": {
+    "sourceHash": "e7a267b"
+  },
+  "askCmdr.tool.favorites.done": "Deine Favoriten geändert",
+  "@askCmdr.tool.favorites.done": {
+    "sourceHash": "e5b7117"
+  },
+  "askCmdr.tool.favorites.tried": "Deine Favoriten nicht geändert",
+  "@askCmdr.tool.favorites.tried": {
+    "sourceHash": "cd7fc23"
+  },
+  "askCmdr.tool.connectToServer.doing": "Ein Server wird hinzugefügt",
+  "@askCmdr.tool.connectToServer.doing": {
+    "sourceHash": "108385d"
+  },
+  "askCmdr.tool.connectToServer.done": "Ein Server hinzugefügt",
+  "@askCmdr.tool.connectToServer.done": {
+    "sourceHash": "9e4c43b"
+  },
+  "askCmdr.tool.connectToServer.tried": "Server nicht hinzugefügt",
+  "@askCmdr.tool.connectToServer.tried": {
+    "sourceHash": "4d270a5"
+  },
+  "askCmdr.tool.removeManualServer.doing": "Ein Server wird entfernt",
+  "@askCmdr.tool.removeManualServer.doing": {
+    "sourceHash": "871c0c3"
+  },
+  "askCmdr.tool.removeManualServer.done": "Ein Server entfernt",
+  "@askCmdr.tool.removeManualServer.done": {
+    "sourceHash": "2b85c19"
+  },
+  "askCmdr.tool.removeManualServer.tried": "Server nicht entfernt",
+  "@askCmdr.tool.removeManualServer.tried": {
+    "sourceHash": "d7749ce"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.doing": "Direkte Verbindung zu einer Freigabe wird angefragt",
+  "@askCmdr.tool.upgradeSmbToDirect.doing": {
+    "sourceHash": "a927be1"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.done": "Direkte Verbindung zu einer Freigabe angefragt",
+  "@askCmdr.tool.upgradeSmbToDirect.done": {
+    "sourceHash": "0b8f767"
+  },
+  "askCmdr.tool.upgradeSmbToDirect.tried": "Direkte Verbindung zu einer Freigabe nicht angefragt",
+  "@askCmdr.tool.upgradeSmbToDirect.tried": {
+    "sourceHash": "fdaca5e"
+  },
+  "askCmdr.tool.eject.doing": "Ein Laufwerk wird getrennt",
+  "@askCmdr.tool.eject.doing": {
+    "sourceHash": "bb735ba"
+  },
+  "askCmdr.tool.eject.done": "Ein Laufwerk getrennt",
+  "@askCmdr.tool.eject.done": {
+    "sourceHash": "44306fb"
+  },
+  "askCmdr.tool.eject.tried": "Laufwerk nicht getrennt",
+  "@askCmdr.tool.eject.tried": {
+    "sourceHash": "4cbe93f"
+  },
+  "askCmdr.tool.await.doing": "Wird auf Cmdr gewartet",
+  "@askCmdr.tool.await.doing": {
+    "sourceHash": "3f28b35"
+  },
+  "askCmdr.tool.await.done": "Auf Cmdr gewartet",
+  "@askCmdr.tool.await.done": {
+    "sourceHash": "049e100"
+  },
+  "askCmdr.tool.goToLatestDownload.doing": "Wird zum neuesten Download gewechselt",
+  "@askCmdr.tool.goToLatestDownload.doing": {
+    "sourceHash": "7a88382"
+  },
+  "askCmdr.tool.goToLatestDownload.done": "Zum neuesten Download gewechselt",
+  "@askCmdr.tool.goToLatestDownload.done": {
+    "sourceHash": "18c886c"
+  },
+  "askCmdr.tool.goToLatestDownload.tried": "Nicht zum neuesten Download gewechselt",
+  "@askCmdr.tool.goToLatestDownload.tried": {
+    "sourceHash": "6c30209"
+  },
+  "askCmdr.tool.operationsRollback.doing": "Rollback-Dialog wird geöffnet",
+  "@askCmdr.tool.operationsRollback.doing": {
+    "sourceHash": "c974842"
+  },
+  "askCmdr.tool.operationsRollback.done": "Rollback-Dialog geöffnet",
+  "@askCmdr.tool.operationsRollback.done": {
+    "sourceHash": "d70feb4"
+  },
+  "askCmdr.tool.operationsRollback.tried": "Rollback-Dialog nicht geöffnet",
+  "@askCmdr.tool.operationsRollback.tried": {
+    "sourceHash": "419c9d2"
+  },
+  "askCmdr.tool.memoryDiagnostics.doing": "Speichernutzung von Cmdr wird geprüft",
+  "@askCmdr.tool.memoryDiagnostics.doing": {
+    "sourceHash": "52f1541"
+  },
+  "askCmdr.tool.memoryDiagnostics.done": "Speichernutzung von Cmdr geprüft",
+  "@askCmdr.tool.memoryDiagnostics.done": {
+    "sourceHash": "f0485d9"
+  },
+  "askCmdr.tool.cpuDiagnostics.doing": "CPU-Nutzung von Cmdr wird geprüft",
+  "@askCmdr.tool.cpuDiagnostics.doing": {
+    "sourceHash": "d1330e2"
+  },
+  "askCmdr.tool.cpuDiagnostics.done": "CPU-Nutzung von Cmdr geprüft",
+  "@askCmdr.tool.cpuDiagnostics.done": {
+    "sourceHash": "0393d6f"
+  },
+  "askCmdr.tool.navToPath.place.doing": "Wird zu <place>{name}</place> gewechselt",
+  "@askCmdr.tool.navToPath.place.doing": {
+    "sourceHash": "0719a4d"
+  },
+  "askCmdr.tool.navToPath.place.done": "Zu <place>{name}</place> gewechselt",
+  "@askCmdr.tool.navToPath.place.done": {
+    "sourceHash": "29b2a5d"
+  },
+  "askCmdr.tool.navToPath.place.tried": "Nicht zu <place>{name}</place> gewechselt",
+  "@askCmdr.tool.navToPath.place.tried": {
+    "sourceHash": "9974955"
+  },
+  "askCmdr.tool.unlock.place.doing": "Passwort für <place>{name}</place> wird gesendet",
+  "@askCmdr.tool.unlock.place.doing": {
+    "sourceHash": "1322d1d"
+  },
+  "askCmdr.tool.unlock.place.done": "Passwort für <place>{name}</place> gesendet",
+  "@askCmdr.tool.unlock.place.done": {
+    "sourceHash": "8e0f9a5"
+  },
+  "askCmdr.tool.unlock.place.tried": "Passwort für <place>{name}</place> nicht gesendet",
+  "@askCmdr.tool.unlock.place.tried": {
+    "sourceHash": "3c519dd"
+  },
+  "askCmdr.tool.mkdir.waiting": "Dialog „Neuer Ordner“ geöffnet",
+  "@askCmdr.tool.mkdir.waiting": {
+    "sourceHash": "fa83e05"
+  },
+  "askCmdr.tool.mkfile.waiting": "Dialog „Neue Datei“ geöffnet",
+  "@askCmdr.tool.mkfile.waiting": {
+    "sourceHash": "651559c"
+  },
+  "askCmdr.tool.outcome.awaitingPerson": "wartet auf dich",
+  "@askCmdr.tool.outcome.awaitingPerson": {
+    "sourceHash": "7d49e28"
+  },
+  "askCmdr.tool.outcome.declined": "du hast Nein gesagt",
+  "@askCmdr.tool.outcome.declined": {
+    "sourceHash": "b8fd119"
+  },
+  "askCmdr.tool.outcome.protected": "bleibt privat",
+  "@askCmdr.tool.outcome.protected": {
+    "sourceHash": "6a22c60"
   }
 }

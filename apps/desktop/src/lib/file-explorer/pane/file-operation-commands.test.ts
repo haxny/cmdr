@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { emit } from '@tauri-apps/api/event'
 import type { TransferOperationType } from '../types'
 import type { FilePaneAPI } from './types'
 
@@ -17,6 +18,7 @@ vi.mock('#lib/tauri-commands/index.js', async () => {
     getFileAt: spies.getFileAt,
     getSelectionEntries: spies.getSelectionEntries,
     trashRoutingForPaths: spies.trashRoutingForPaths,
+    checkHomeFolderGuard: spies.checkHomeFolderGuard,
   }
 })
 
@@ -99,6 +101,7 @@ const {
   buildTransferPropsFromSelection: buildFromSelectionSpy,
   buildTransferPropsFromCursor: buildFromCursorSpy,
   trashRoutingForPaths: trashRoutingSpy,
+  checkHomeFolderGuard: homeGuardSpy,
 } = spies
 
 function create(access: ReturnType<typeof buildAccess>, dialogs: DialogsStub) {
@@ -110,6 +113,7 @@ beforeEach(() => {
   // `clearAllMocks` leaves implementations in place, so the routing answer is
   // re-stated here: an unset one would leak across tests in file order.
   trashRoutingSpy.mockResolvedValue({ routing: 'trash', folderMayHoldOnlineOnly: false })
+  homeGuardSpy.mockResolvedValue(null)
 })
 
 describe('startRename', () => {
@@ -294,7 +298,7 @@ describe('openNewFolderDialog', () => {
     const access = buildAccess({ volumes: [volume({ mountIsReadOnly: true })] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openNewFolderDialog()
+    await create(access, dialogs).openNewFolderDialog({ initiator: 'user' })
 
     expect(dialogs.showAlert).toHaveBeenCalledWith(
       'Read-only volume',
@@ -312,17 +316,19 @@ describe('openNewFolderDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openNewFolderDialog()
+    await create(access, dialogs).openNewFolderDialog({ initiator: 'user' })
 
     // No refusal: creating a folder inside a zip runs the real managed
     // archive-edit flow, so the dialog opens like any writable destination.
     expect(dialogs.showAlert).not.toHaveBeenCalled()
     expect(dialogs.showNewFolder).toHaveBeenCalledWith({
+      pane: 'left',
       currentPath: '/left/foo.zip',
       listingId: 'lst-1',
       showHiddenFiles: true,
       initialName: 'seed',
       volumeId: 'root',
+      initiator: 'user',
     })
   })
 
@@ -330,7 +336,7 @@ describe('openNewFolderDialog', () => {
     const access = buildAccess({ paneRefs: { left: buildPaneRef({ listingId: null }) }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openNewFolderDialog()
+    await create(access, dialogs).openNewFolderDialog({ initiator: 'user' })
 
     expect(dialogs.showNewFolder).not.toHaveBeenCalled()
   })
@@ -345,14 +351,16 @@ describe('openNewFolderDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openNewFolderDialog()
+    await create(access, dialogs).openNewFolderDialog({ initiator: 'user' })
 
     expect(dialogs.showNewFolder).toHaveBeenCalledWith({
+      pane: 'left',
       currentPath: '/left/dir',
       listingId: 'lst-1',
       showHiddenFiles: false,
       initialName: 'seed',
       volumeId: 'root',
+      initiator: 'user',
     })
   })
 })
@@ -362,7 +370,7 @@ describe('openNewFileDialog', () => {
     const access = buildAccess({ volumes: [volume({ mountIsReadOnly: true })] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openNewFileDialog()
+    await create(access, dialogs).openNewFileDialog({ initiator: 'user' })
 
     expect(dialogs.showAlert).toHaveBeenCalledWith(
       'Read-only volume',
@@ -380,16 +388,18 @@ describe('openNewFileDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openNewFileDialog()
+    await create(access, dialogs).openNewFileDialog({ initiator: 'user' })
 
     // No refusal: creating a file inside a zip runs the managed archive-edit flow.
     expect(dialogs.showAlert).not.toHaveBeenCalled()
     expect(dialogs.showNewFile).toHaveBeenCalledWith({
+      pane: 'left',
       currentPath: '/left/foo.zip',
       listingId: 'lst-1',
       showHiddenFiles: true,
       initialName: 'seed',
       volumeId: 'root',
+      initiator: 'user',
     })
   })
 
@@ -397,7 +407,7 @@ describe('openNewFileDialog', () => {
     const access = buildAccess({ paneRefs: { left: buildPaneRef({ listingId: null }) }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openNewFileDialog()
+    await create(access, dialogs).openNewFileDialog({ initiator: 'user' })
 
     expect(dialogs.showNewFile).not.toHaveBeenCalled()
   })
@@ -411,14 +421,16 @@ describe('openNewFileDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openNewFileDialog()
+    await create(access, dialogs).openNewFileDialog({ initiator: 'user' })
 
     expect(dialogs.showNewFile).toHaveBeenCalledWith({
+      pane: 'left',
       currentPath: '/left/dir',
       listingId: 'lst-1',
       showHiddenFiles: true,
       initialName: 'seed.txt',
       volumeId: 'root',
+      initiator: 'user',
     })
   })
 })
@@ -497,7 +509,7 @@ describe('openTransferDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openTransferDialog('copy')
+    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
 
     expect(dialogs.showAlert).toHaveBeenCalledWith(
       'Read-only device',
@@ -519,7 +531,7 @@ describe('openTransferDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openTransferDialog('copy')
+    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
 
     expect(dialogs.showAlert).not.toHaveBeenCalled()
     expect(dialogs.showTransfer).toHaveBeenCalledWith(expect.objectContaining({ operationType: 'copy' }))
@@ -531,7 +543,7 @@ describe('openTransferDialog', () => {
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openTransferDialog('copy')
+    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
 
     // Selection branch builds from the selected indices; the cursor branch is untouched.
     expect(buildFromSelectionSpy).toHaveBeenCalled()
@@ -545,7 +557,7 @@ describe('openTransferDialog', () => {
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openTransferDialog('copy')
+    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
 
     expect(buildFromSelectionSpy).not.toHaveBeenCalled()
     expect(buildFromCursorSpy).toHaveBeenCalled()
@@ -554,8 +566,8 @@ describe('openTransferDialog', () => {
 
   it('F5 asks for the rename editor on a single-item duplicate; an MCP copy does not', async () => {
     // The whole trigger split rests on this field. F5 is a person at the keyboard
-    // who may want to name the copy; an auto-confirmed copy is an agent's, and an
-    // agent must not pull focus into a text field in front of whoever is watching.
+    // who may want to name the copy; anyone else's must not pull focus into a text
+    // field in front of whoever is watching, where the next keystroke edits a name.
     // The Duplicate command and drag answer for themselves at their own call sites.
     buildFromCursorSpy.mockResolvedValue({ operationType: 'copy' })
     const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [], cursorIndex: 1 })
@@ -563,14 +575,125 @@ describe('openTransferDialog', () => {
     const dialogs = buildDialogs()
     const commands = create(access, dialogs)
 
-    await commands.openTransferDialog('copy')
+    await commands.openTransferDialog('copy', { initiator: 'user' })
     expect(dialogs.showTransfer).toHaveBeenLastCalledWith(
       expect.objectContaining({ duplicateFollowUp: 'openRenameEditor' }),
     )
 
-    await commands.openTransferDialog('copy', true, 'overwrite_all', 'mcp-1', 'aiClient')
-    expect(dialogs.showTransfer).toHaveBeenLastCalledWith(expect.objectContaining({ duplicateFollowUp: 'nothing' }))
+    for (const initiator of ['agent', 'agentEdited', 'aiClient'] as const) {
+      await commands.openTransferDialog('copy', { onConflict: 'overwrite_all', initiator })
+      expect(dialogs.showTransfer).toHaveBeenLastCalledWith(
+        expect.objectContaining({ duplicateFollowUp: 'nothing', presetOnConflict: 'overwrite_all' }),
+      )
+    }
   })
+
+  it('takes its source from the pane an MCP caller named, whichever one has focus', async () => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'copy' })
+    const left = buildPaneRef({ listingId: 'lst-left', selectedIndices: [], cursorIndex: 1 })
+    const right = buildPaneRef({ listingId: 'lst-right', selectedIndices: [], cursorIndex: 1 })
+    const access = buildAccess({ focusedPane: 'left', paneRefs: { left, right }, volumes: [volume()] })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openTransferDialog('copy', { pane: 'right', initiator: 'aiClient' })
+
+    expect(buildFromCursorSpy.mock.calls[0]?.[1]).toBe(right)
+    expect(dialogs.showTransfer).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells an MCP caller the dialog opened, and why when it did not', async () => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'copy' })
+    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [], cursorIndex: 1 })
+    const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
+    const commands = create(access, buildDialogs())
+
+    await commands.openTransferDialog('copy', { mcpRequestId: 'opened', initiator: 'aiClient' })
+    expect(emit).toHaveBeenLastCalledWith('mcp-response', { requestId: 'opened', ok: true })
+
+    buildFromCursorSpy.mockResolvedValue(null)
+    await commands.openTransferDialog('copy', { mcpRequestId: 'nothing', initiator: 'aiClient' })
+    expect(emit).toHaveBeenLastCalledWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'nothing', ok: false, refusal: 'nothingOpened' }),
+    )
+  })
+
+  it('answers no round trip for a person, and asks them nothing new', async () => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'copy' })
+    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [], cursorIndex: 1 })
+    const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
+
+    await create(access, buildDialogs()).openTransferDialog('copy', { initiator: 'user' })
+
+    expect(emit).not.toHaveBeenCalledWith('mcp-response', expect.anything())
+  })
+
+  it('an MCP delete acts on the pane it named, and remembers it past the dialog', async () => {
+    const left = buildPaneRef({ listingId: 'lst-left', selectedIndices: [], cursorIndex: 1 })
+    const right = buildPaneRef({ listingId: 'lst-right', selectedIndices: [], cursorIndex: 1 })
+    spies.getSelectionEntries.mockResolvedValue([
+      {
+        name: 'a.txt',
+        path: '/right/a.txt',
+        isDirectory: false,
+        isSymlink: false,
+        permissions: 0o644,
+        owner: 'me',
+        group: 'staff',
+        iconId: 'file',
+      },
+    ])
+    const access = buildAccess({ focusedPane: 'left', paneRefs: { left, right }, volumes: [volume()] })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openDeleteDialog({
+      pane: 'right',
+      permanent: false,
+      mcpRequestId: 'req-delete',
+      initiator: 'aiClient',
+    })
+
+    expect(dialogs.showDeleteConfirmation).toHaveBeenCalledWith(expect.objectContaining({ sourcePaneSide: 'right' }))
+    expect(emit).toHaveBeenLastCalledWith('mcp-response', { requestId: 'req-delete', ok: true })
+  })
+
+  it('refuses an MCP caller typed on a read-only pane, with no alert over what the person is doing', async () => {
+    const paneRef = buildPaneRef({
+      listingId: 'lst-1',
+      selectedIndices: [],
+      cursorIndex: 1,
+      currentPath: '/r/.git/worktrees',
+    })
+    const access = buildAccess({
+      focusedPane: 'left',
+      paneRefs: { left: paneRef },
+      paths: { left: '/r/.git/worktrees' },
+      volumes: [volume()],
+    })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openDeleteDialog({ permanent: false, mcpRequestId: 'req-ro', initiator: 'aiClient' })
+
+    expect(dialogs.showAlert).not.toHaveBeenCalled()
+    expect(emit).toHaveBeenCalledWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'req-ro', ok: false, refusal: 'readOnly' }),
+    )
+  })
+
+  it.each(['user', 'agent', 'agentEdited', 'aiClient'] as const)(
+    'stamps %s onto the dialog props',
+    async (initiator) => {
+      buildFromCursorSpy.mockResolvedValue({ operationType: 'copy' })
+      const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [], cursorIndex: 1 })
+      const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
+      const dialogs = buildDialogs()
+
+      await create(access, dialogs).openTransferDialog('copy', { initiator })
+
+      expect(dialogs.showTransfer).toHaveBeenCalledWith(expect.objectContaining({ initiator }))
+    },
+  )
 
   it('bails on a non-snapshot pane without a listing id', async () => {
     const access = buildAccess({
@@ -580,7 +703,7 @@ describe('openTransferDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openTransferDialog('move')
+    await create(access, dialogs).openTransferDialog('move', { initiator: 'user' })
 
     expect(dialogs.showTransfer).not.toHaveBeenCalled()
   })
@@ -609,7 +732,7 @@ describe('openTransferDialog while the source rows settle', () => {
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    const opening = create(access, dialogs).openTransferDialog('copy')
+    const opening = create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
     await Promise.resolve()
     expect(dialogs.showTransfer).not.toHaveBeenCalled()
 
@@ -630,7 +753,7 @@ describe('openTransferDialog while the source rows settle', () => {
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openTransferDialog('copy')
+    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
 
     expect(dialogs.showTransfer).not.toHaveBeenCalled()
     expect(buildFromSelectionSpy).not.toHaveBeenCalled()
@@ -652,7 +775,7 @@ describe('openTransferDialog while the source rows settle', () => {
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openTransferDialog('copy')
+    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
 
     expect(buildFromSelectionSpy).toHaveBeenCalledTimes(2)
     expect(dialogs.showTransfer).toHaveBeenCalledTimes(1)
@@ -667,7 +790,7 @@ describe('openCopyDialog / openMoveDialog', () => {
     const access = buildAccess({ focusedPane: 'left', volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openCopyDialog()
+    await create(access, dialogs).openCopyDialog({ initiator: 'user' })
 
     expect(buildFromCursorSpy.mock.calls[0]?.[0]).toBe('copy')
     expect(dialogs.showTransfer.mock.calls[0]?.[0]).toMatchObject({ operationType: 'copy' })
@@ -680,7 +803,7 @@ describe('openCopyDialog / openMoveDialog', () => {
     const access = buildAccess({ focusedPane: 'left', volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openMoveDialog()
+    await create(access, dialogs).openMoveDialog({ initiator: 'user' })
 
     expect(buildFromCursorSpy.mock.calls[0]?.[0]).toBe('move')
     expect(dialogs.showTransfer.mock.calls[0]?.[0]).toMatchObject({ operationType: 'move' })
@@ -692,7 +815,7 @@ describe('openDeleteDialog', () => {
     const access = buildAccess({ paneRefs: { left: buildPaneRef({ listingId: null }) }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openDeleteDialog({ permanent: false })
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
   })
@@ -704,7 +827,7 @@ describe('openDeleteDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openDeleteDialog({ permanent: false })
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showAlert).toHaveBeenCalledWith(
       'Read-only volume',
@@ -726,7 +849,7 @@ describe('openDeleteDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openDeleteDialog({ permanent: false })
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showAlert).not.toHaveBeenCalled()
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
@@ -747,7 +870,7 @@ describe('openDeleteDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openDeleteDialog({ permanent: true })
+    await create(access, dialogs).openDeleteDialog({ permanent: true, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation).toHaveBeenCalledTimes(1)
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
@@ -764,7 +887,7 @@ describe('openDeleteDialog', () => {
     const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openDeleteDialog({ permanent: false })
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({ isFromCursor: true })
   })
@@ -778,7 +901,7 @@ describe('openDeleteDialog', () => {
     })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openDeleteDialog({ permanent: false })
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({ supportsTrash: false })
   })
@@ -789,7 +912,7 @@ describe('openDeleteDialog', () => {
     const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openDeleteDialog({ permanent: false })
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
   })
@@ -800,7 +923,7 @@ describe('openDeleteDialog', () => {
     const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
-    await create(access, dialogs).openDeleteDialog({ permanent: false })
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
   })
@@ -822,7 +945,7 @@ describe('openDeleteDialog when the rows moved under the press', () => {
     const paneRef = { ...buildPaneRef({ listingId: moved.MOVED_LISTING_ID }), ...pane } as unknown as FilePaneAPI
     const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
     const dialogs = buildDialogs()
-    await create(access, dialogs).openDeleteDialog({ permanent: true })
+    await create(access, dialogs).openDeleteDialog({ permanent: true, initiator: 'user' })
     return { dialogs, moved }
   }
 
@@ -873,7 +996,7 @@ describe('openDeleteDialog in a cloud-storage folder', () => {
     trashRoutingSpy.mockResolvedValue({ routing: 'permanentDeleteAllOnlineOnly', folderMayHoldOnlineOnly: false })
     const dialogs = buildDialogs()
 
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false })
+    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(trashRoutingSpy).toHaveBeenCalledWith([
       '/Users/x/Library/CloudStorage/Dropbox/Work/a.pkg',
@@ -892,7 +1015,7 @@ describe('openDeleteDialog in a cloud-storage folder', () => {
     trashRoutingSpy.mockResolvedValue({ routing: 'permanentDeleteAllOnlineOnly', folderMayHoldOnlineOnly: false })
     const dialogs = buildDialogs()
 
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: true })
+    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: true, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
       isPermanent: true,
@@ -907,7 +1030,7 @@ describe('openDeleteDialog in a cloud-storage folder', () => {
     trashRoutingSpy.mockResolvedValue({ routing: 'permanentDeleteMixedOnlineOnly', folderMayHoldOnlineOnly: false })
     const dialogs = buildDialogs()
 
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false })
+    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
       isPermanent: true,
@@ -922,7 +1045,7 @@ describe('openDeleteDialog in a cloud-storage folder', () => {
     trashRoutingSpy.mockResolvedValue({ routing: 'trash', folderMayHoldOnlineOnly: false })
     const dialogs = buildDialogs()
 
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false })
+    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
       isPermanent: false,
@@ -938,7 +1061,7 @@ describe('openDeleteDialog in a cloud-storage folder', () => {
     trashRoutingSpy.mockResolvedValue({ routing: 'trash', folderMayHoldOnlineOnly: true })
     const dialogs = buildDialogs()
 
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false })
+    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
       isPermanent: false,
@@ -952,12 +1075,89 @@ describe('openDeleteDialog in a cloud-storage folder', () => {
     trashRoutingSpy.mockRejectedValue(new Error('IPC gone'))
     const dialogs = buildDialogs()
 
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false })
+    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
 
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
       isPermanent: false,
       supportsTrash: true,
       cloudOnlineOnly: null,
     })
+  })
+})
+
+describe('the home-folder guard, asked before any confirm UI', () => {
+  const homeRefusal = (action: string) => ({ type: 'home_folder', path: '/Users/me', relation: 'isHome', action })
+
+  it('refuses a delete of the home folder in place of its dialog', async () => {
+    homeGuardSpy.mockResolvedValue(homeRefusal('delete'))
+    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'me', path: '/Users/me', isDirectory: true })])
+    const access = buildAccess({
+      paneRefs: { left: buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] }) },
+      volumes: [volume()],
+    })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
+
+    expect(homeGuardSpy).toHaveBeenCalledWith(['/Users/me'], 'root', 'delete')
+    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
+    expect(dialogs.showHomeFolderRefusal).toHaveBeenCalledWith('delete', homeRefusal('delete'))
+  })
+
+  it('answers an MCP delete with a typed refusal and opens nothing', async () => {
+    homeGuardSpy.mockResolvedValue(homeRefusal('delete'))
+    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'me', path: '/Users/me', isDirectory: true })])
+    const access = buildAccess({
+      paneRefs: { left: buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] }) },
+      volumes: [volume()],
+    })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user', mcpRequestId: 'r-1' })
+
+    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
+    expect(dialogs.showHomeFolderRefusal).not.toHaveBeenCalled()
+    expect(emit).toHaveBeenCalledWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'r-1', refusal: 'homeFolder' }),
+    )
+  })
+
+  it('refuses a move of the home folder in place of its dialog', async () => {
+    homeGuardSpy.mockResolvedValue(homeRefusal('move'))
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'move', sourcePaths: ['/Users/me'], sourceVolumeId: 'root' })
+    const access = buildAccess({ focusedPane: 'left', volumes: [volume()] })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openMoveDialog({ initiator: 'user' })
+
+    expect(homeGuardSpy).toHaveBeenCalledWith(['/Users/me'], 'root', 'move')
+    expect(dialogs.showTransfer).not.toHaveBeenCalled()
+    expect(dialogs.showHomeFolderRefusal).toHaveBeenCalledWith('move', homeRefusal('move'))
+  })
+
+  it('never asks about a copy, which leaves the home folder where it is', async () => {
+    buildFromCursorSpy.mockResolvedValue({ operationType: 'copy', sourcePaths: ['/Users/me'], sourceVolumeId: 'root' })
+    const access = buildAccess({ focusedPane: 'left', volumes: [volume()] })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openCopyDialog({ initiator: 'user' })
+
+    expect(homeGuardSpy).not.toHaveBeenCalled()
+    expect(dialogs.showTransfer).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a rename editor through the rename action', async () => {
+    homeGuardSpy.mockResolvedValue(homeRefusal('rename'))
+    const dialogs = buildDialogs()
+
+    const passes = await create(buildAccess(), dialogs).passesRenameHomeFolderGuard({
+      path: '/Users/me',
+      volumeId: 'root',
+    })
+
+    expect(passes).toBe(false)
+    expect(homeGuardSpy).toHaveBeenCalledWith(['/Users/me'], 'root', 'rename')
+    expect(dialogs.showHomeFolderRefusal).toHaveBeenCalledWith('move', homeRefusal('rename'))
   })
 })

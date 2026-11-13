@@ -12,17 +12,20 @@
  * Runs against the REAL registry and shortcut store (no mocks), so a rebound
  * default would surface here rather than silently passing.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi, onTestFinished } from 'vitest'
+import { resetShortcut, setShortcut } from '#lib/shortcuts/shortcuts-store.js'
+import { keydownWithAltGraph } from '#lib/shortcuts/test-key-events.js'
 import { resolveGlobalKeyAction, unclaimedDispatchWarning } from './global-keydown'
 import { claimKey } from '#lib/shortcuts/claim-key.js'
 import { commands } from '#lib/commands/command-registry.js'
 import type { DialogsOnScreen } from './command-dispatch-context'
 import { initShortcutDispatch, destroyShortcutDispatch } from '#lib/shortcuts/shortcut-dispatch.js'
 import { registerToastStack } from '#lib/ui/toast/toast-focus.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
 
 // The resolver speaks the macOS combo vocabulary (⌘V, not Ctrl+V), and this is a
-// macOS-only bug; `isMacOS()` reads the user agent.
-vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' })
+// macOS-only bug.
+withPlatform('macos')
 
 const NOTHING_OPEN: DialogsOnScreen = { dialogOpen: false, paletteOpen: false }
 const DIALOG_OPEN: DialogsOnScreen = { dialogOpen: true, paletteOpen: false }
@@ -76,10 +79,9 @@ describe('resolveGlobalKeyAction', () => {
       expect(resolveGlobalKeyAction(cmd('Backspace'), DIALOG_OPEN)).toEqual({ kind: 'ignore' })
       const optCmd = new KeyboardEvent('keydown', { key: 'Backspace', metaKey: true, altKey: true })
       expect(resolveGlobalKeyAction(optCmd, DIALOG_OPEN)).toEqual({ kind: 'ignore' })
-      expect(resolveGlobalKeyAction(cmd('Backspace'), NOTHING_OPEN)).toEqual({
-        kind: 'dispatch',
-        commandId: 'file.delete',
-      })
+      // The text-field gate also refuses it with nothing open: a file-removing command never runs from a key
+      // while a text field has focus (`text-field-gate.ts`).
+      expect(resolveGlobalKeyAction(cmd('Backspace'), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
     })
 
     // An inline rename counts as a dialog (`+page.svelte` § `isExplorerOverlayOpen`), so the rename keeps ⌘L,
@@ -330,6 +332,9 @@ describe('resolveGlobalKeyAction', () => {
       ['numpad ⌥+', { key: '+', code: 'NumpadAdd', altKey: true }, 'selection.selectSameKind'],
       ['forward delete ⌦', { key: 'Delete', code: 'Delete' }, 'file.delete'],
       ['PC Insert (macOS says Help)', { key: 'Help', code: 'Help' }, 'selection.toggleAndDown'],
+      // GitHub #1044: a Russian layout reports the Cyrillic letter, so these were dead.
+      ['Russian ⌘T (types е)', { key: 'е', code: 'KeyT', metaKey: true }, 'tab.new'],
+      ['Russian ⌃D (types в)', { key: 'в', code: 'KeyD', ctrlKey: true }, 'favorites.open'],
     ])('%s dispatches %s', (_name, init, commandId) => {
       expect(resolveGlobalKeyAction(key(init), NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId })
     })
@@ -341,9 +346,177 @@ describe('resolveGlobalKeyAction', () => {
         { key: '*', code: 'Slash', altKey: true },
         { key: '±', code: 'Equal', altKey: true, shiftKey: true },
         { key: 'Delete', code: 'Delete' },
+        { key: 'В', code: 'KeyD', shiftKey: true },
+        { key: 'в', code: 'KeyD' },
       ]) {
         expect(resolveGlobalKeyAction(key(init), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
       }
+    })
+
+    // Windows reports AltGr as Ctrl+Alt, so by key position German AltGr+Q (`@`) also meant
+    // `Ctrl+Alt+Q` and opened the queue. AltGr types; only what it typed may reach a binding.
+    describe('AltGr on Windows', () => {
+      const windowsAltGr = (init: KeyboardEventInit) => keydownWithAltGraph({ ctrlKey: true, altKey: true, ...init })
+
+      let undoPlatform: () => void
+      beforeEach(() => {
+        undoPlatform = withPlatform('windows')
+        // Rebuild the dispatch map on the Windows keymap.
+        destroyShortcutDispatch()
+        initShortcutDispatch()
+      })
+      afterEach(() => {
+        undoPlatform()
+      })
+
+      it.each([
+        ['German AltGr+Q (types @)', { key: '@', code: 'KeyQ' }],
+        ['Hungarian AltGr+V (types @)', { key: '@', code: 'KeyV' }],
+        ['Hungarian AltGr+C (types &)', { key: '&', code: 'KeyC' }],
+        ['Polish AltGr+A (types ą)', { key: 'ą', code: 'KeyA' }],
+      ])('%s runs no Ctrl+Alt command', (_name, init) => {
+        expect(resolveGlobalKeyAction(windowsAltGr(init), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+      })
+
+      it('lets an AltGr-typed * reach its binding, and leaves it to a focused text input', () => {
+        const hungarianStar = { key: '*', code: 'Slash' }
+        expect(resolveGlobalKeyAction(windowsAltGr(hungarianStar), NOTHING_OPEN)).toEqual({
+          kind: 'dispatch',
+          commandId: 'selection.invert',
+        })
+        cleanupFocus = focus('input')
+        expect(resolveGlobalKeyAction(windowsAltGr(hungarianStar), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+      })
+
+      it("still runs a user's Ctrl+Alt+Q pressed on a US layout, which has no AltGr", () => {
+        // No Windows default is Ctrl+Alt+<letter>, but a user may bind one.
+        setShortcut('queue.show', 0, 'Ctrl+Alt+Q')
+        onTestFinished(() => {
+          resetShortcut('queue.show')
+        })
+        const usCtrlAltQ = key({ key: 'q', code: 'KeyQ', ctrlKey: true, altKey: true })
+        expect(resolveGlobalKeyAction(usCtrlAltQ, NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId: 'queue.show' })
+      })
+    })
+  })
+
+  /**
+   * The native text keys (`native-text-keys.ts`) on each OS: in a focused text field the field
+   * owns them, whatever they're bound to; outside one the commands still run.
+   */
+  describe.each(['windows', 'linux'] as const)('the native text keys on %s', (platform) => {
+    const ctrl = (key: string, init: KeyboardEventInit = {}) =>
+      new KeyboardEvent('keydown', { key, ctrlKey: true, ...init })
+
+    let undoPlatform: () => void
+    beforeEach(() => {
+      undoPlatform = withPlatform(platform)
+      destroyShortcutDispatch()
+      initShortcutDispatch()
+    })
+    afterEach(() => {
+      undoPlatform()
+      window.getSelection()?.removeAllRanges()
+    })
+
+    it.each(['input', 'textarea'] as const)('leaves Ctrl+← / Ctrl+→ to word motion in a focused %s', (tag) => {
+      cleanupFocus = focus(tag)
+      expect(resolveGlobalKeyAction(ctrl('ArrowLeft'), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+      expect(resolveGlobalKeyAction(ctrl('ArrowRight'), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+      expect(resolveGlobalKeyAction(ctrl('ArrowLeft'), DIALOG_OPEN)).toEqual({ kind: 'ignore' })
+    })
+
+    it('still copies the path between panes with Ctrl+← / Ctrl+→ outside a text field', () => {
+      expect(resolveGlobalKeyAction(ctrl('ArrowLeft'), NOTHING_OPEN)).toEqual({
+        kind: 'dispatch',
+        commandId: 'pane.copyPathRightToLeft',
+      })
+      expect(resolveGlobalKeyAction(ctrl('ArrowRight'), NOTHING_OPEN)).toEqual({
+        kind: 'dispatch',
+        commandId: 'pane.copyPathLeftToRight',
+      })
+    })
+
+    it('lets the browser copy selected text with Ctrl+C, and copies files without a selection', () => {
+      expect(resolveGlobalKeyAction(ctrl('c'), NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId: 'edit.copy' })
+
+      const text = document.createElement('p')
+      text.textContent = 'some error details'
+      document.body.appendChild(text)
+      window.getSelection()?.selectAllChildren(text)
+      expect(resolveGlobalKeyAction(ctrl('c'), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+      text.remove()
+    })
+
+    it.each([
+      ['Ctrl+Insert', { key: 'Insert', ctrlKey: true }],
+      ['Ctrl+Shift+V', { key: 'V', ctrlKey: true, shiftKey: true }],
+      ['Shift+F10', { key: 'F10', shiftKey: true }],
+      ['Ctrl+Backspace', { key: 'Backspace', ctrlKey: true }],
+      ['Ctrl+Home', { key: 'Home', ctrlKey: true }],
+      ['Ctrl+I (not native, but it would blur a rename editor)', { key: 'i', ctrlKey: true }],
+    ])('leaves %s to a focused text field', (_name, init) => {
+      cleanupFocus = focus('input')
+      expect(resolveGlobalKeyAction(new KeyboardEvent('keydown', init), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+    })
+  })
+
+  /** The browser defaults the resolver suppresses, and the dev-only debug window, in each OS's own chord. */
+  describe.each([
+    ['macos', { metaKey: true }, { ctrlKey: true }, { key: 'i', metaKey: true, altKey: true }],
+    ['windows', { ctrlKey: true }, { metaKey: true }, { key: 'I', ctrlKey: true, shiftKey: true }],
+    ['linux', { ctrlKey: true }, { metaKey: true }, { key: 'I', ctrlKey: true, shiftKey: true }],
+  ] as const)('browser defaults on %s', (platform, primary, other, devTools) => {
+    let undoPlatform: () => void
+    beforeEach(() => {
+      undoPlatform = withPlatform(platform)
+      destroyShortcutDispatch()
+      initShortcutDispatch()
+    })
+    afterEach(() => {
+      undoPlatform()
+      vi.unstubAllEnvs()
+    })
+
+    it('suppresses an unclaimed select all with the primary modifier only', () => {
+      cleanupFocus = focus('button')
+      const selectAll = (mods: KeyboardEventInit) => new KeyboardEvent('keydown', { key: 'a', ...mods })
+      expect(resolveGlobalKeyAction(selectAll(primary), DIALOG_OPEN)).toEqual({ kind: 'suppress' })
+      expect(resolveGlobalKeyAction(selectAll(other), DIALOG_OPEN)).toEqual({ kind: 'ignore' })
+    })
+
+    it('suppresses the dev tools chord in production only', () => {
+      const chord = new KeyboardEvent('keydown', devTools)
+      expect(resolveGlobalKeyAction(chord, NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+      vi.stubEnv('DEV', false)
+      expect(resolveGlobalKeyAction(chord, NOTHING_OPEN)).toEqual({ kind: 'suppress' })
+    })
+
+    it('opens the debug window on the primary modifier plus Shift+D, in dev', () => {
+      const debug = new KeyboardEvent('keydown', { key: 'D', shiftKey: true, ...primary })
+      expect(resolveGlobalKeyAction(debug, NOTHING_OPEN)).toEqual({ kind: 'openDebugWindow' })
+      const twin = new KeyboardEvent('keydown', { key: 'D', shiftKey: true, ...other })
+      expect(resolveGlobalKeyAction(twin, NOTHING_OPEN)).not.toEqual({ kind: 'openDebugWindow' })
+    })
+  })
+
+  describe('the native text keys on macos', () => {
+    it.each([
+      ['⌘⇧←', { key: 'ArrowLeft', metaKey: true, shiftKey: true }],
+      ['⌥←', { key: 'ArrowLeft', altKey: true }],
+      ['⌥⇧→', { key: 'ArrowRight', altKey: true, shiftKey: true }],
+      // Caret to the field's start and end, and their select forms: `⌘↑` is also Go to parent.
+      ['⌘↑', { key: 'ArrowUp', metaKey: true }],
+      ['⌘↓', { key: 'ArrowDown', metaKey: true }],
+      ['⌘⇧↑', { key: 'ArrowUp', metaKey: true, shiftKey: true }],
+      ['⌘⇧↓', { key: 'ArrowDown', metaKey: true, shiftKey: true }],
+    ])('leaves %s to a focused text field', (_name, init) => {
+      cleanupFocus = focus('input')
+      expect(resolveGlobalKeyAction(new KeyboardEvent('keydown', init), NOTHING_OPEN)).toEqual({ kind: 'ignore' })
+    })
+
+    it('still copies files with ⌘C and no text selected', () => {
+      expect(resolveGlobalKeyAction(cmd('c'), NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId: 'edit.copy' })
     })
   })
 
@@ -366,6 +539,15 @@ describe('resolveGlobalKeyAction', () => {
     it('dispatches edit.paste when focus is in a text input, so WebKit does not ALSO paste', () => {
       cleanupFocus = focus('input')
       expect(resolveGlobalKeyAction(cmd('v'), DIALOG_OPEN)).toEqual({ kind: 'dispatch', commandId: 'edit.paste' })
+    })
+
+    it('claims a Russian-layout ⌘V in a text input too, so the clipboard text lands once', () => {
+      // The menu's Paste fires by key position on any layout; left unclaimed, the `⌘М`
+      // keydown would let WebKit paste a second time.
+      cleanupFocus = focus('input')
+      const russianCmdV = new KeyboardEvent('keydown', { key: 'м', code: 'KeyV', metaKey: true })
+      expect(resolveGlobalKeyAction(russianCmdV, DIALOG_OPEN)).toEqual({ kind: 'dispatch', commandId: 'edit.paste' })
+      expect(resolveGlobalKeyAction(russianCmdV, NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId: 'edit.paste' })
     })
 
     it('dispatches the rest of the text-editing family from a focused text input', () => {
@@ -479,7 +661,7 @@ describe('resolveGlobalKeyAction', () => {
       // If this fails, a command started relying on the central dispatch for Escape,
       // which `resolveEscape` never does. Wire it there, or handle it in its component.
       const escapeBound = commands
-        .filter((command) => command.shortcuts.includes('Escape'))
+        .filter((command) => Object.values(command.shortcuts).some((keys) => keys.includes('Escape')))
         .map((command) => command.id)
         .sort()
       expect(escapeBound).toEqual([

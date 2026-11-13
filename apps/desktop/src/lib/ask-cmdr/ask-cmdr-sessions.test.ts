@@ -15,6 +15,7 @@ const renameMock = vi.fn<(id: number, title: string) => Promise<void>>()
 const archiveMock = vi.fn<(id: number, archived: boolean) => Promise<void>>()
 const switchMock = vi.fn<(id: number) => Promise<void>>()
 const newChatMock = vi.fn()
+const composerFocusMock = vi.fn()
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   listAskCmdrConversations: (l: number, o: number, a: boolean) => listMock({ limit: l, offset: o, includeArchived: a }),
@@ -28,8 +29,11 @@ vi.mock('#lib/logging/logger.js', () => ({
 }))
 vi.mock('./ask-cmdr-trigger.svelte', () => ({
   switchToThread: (id: number) => switchMock(id),
-  newChat: () => {
+  openNewChat: () => {
     newChatMock()
+  },
+  requestComposerFocus: () => {
+    composerFocusMock()
   },
 }))
 
@@ -37,8 +41,12 @@ import {
   SESSIONS_PAGE,
   chooseThread,
   clearSearch,
+  closeSessions,
+  dismissSessions,
+  escapeSessions,
   loadMoreSessions,
   loadSessions,
+  openSessions,
   renameConversation,
   sessionsState,
   setArchived,
@@ -47,11 +55,19 @@ import {
 } from './ask-cmdr-sessions.svelte'
 
 function row(id: number, archived = false): ConversationRow {
-  return { id, title: `Chat ${String(id)}`, createdAt: 0, updatedAt: id, archived, origin: null }
+  return { id, title: `Chat ${String(id)}`, createdAt: 0, updatedAt: id, archived, origin: null, wakePlace: null }
 }
 
 function hit(id: number): ConversationSearchHit {
-  return { conversationId: id, title: `Chat ${String(id)}`, updatedAt: id, snippet: 's', origin: null }
+  return {
+    conversationId: id,
+    title: `Chat ${String(id)}`,
+    updatedAt: id,
+    archived: false,
+    snippet: [{ text: 's', matched: false }],
+    origin: null,
+    wakePlace: null,
+  }
 }
 
 function fullPage(): ConversationRow[] {
@@ -64,6 +80,7 @@ beforeEach(() => {
   renameMock.mockReset()
   archiveMock.mockReset()
   switchMock.mockReset()
+  composerFocusMock.mockReset()
   renameMock.mockResolvedValue()
   archiveMock.mockResolvedValue()
   Object.assign(sessionsState, {
@@ -188,6 +205,87 @@ describe('sessions search', () => {
     await vi.runAllTimersAsync()
     expect(sessionsState.query).toBe('')
     expect(sessionsState.hits).toEqual([])
+  })
+
+  it('reopening the panel after a search shows the recent threads with an empty box', async () => {
+    searchMock.mockResolvedValueOnce([hit(1)])
+    listMock.mockResolvedValue([row(1), row(2)])
+    openSessions()
+    setSearchQuery('budget')
+    await vi.runAllTimersAsync()
+    expect(sessionsState.hits).toEqual([hit(1)])
+
+    closeSessions()
+    openSessions()
+    await vi.runAllTimersAsync()
+
+    expect(sessionsState.query).toBe('')
+    expect(sessionsState.hits).toEqual([])
+    expect(sessionsState.conversations.map((c) => c.id)).toEqual([1, 2])
+  })
+
+  it('closing the panel drops a search that was still waiting out its debounce', async () => {
+    setSearchQuery('budget')
+    closeSessions()
+    await vi.runAllTimersAsync()
+    expect(searchMock).not.toHaveBeenCalled()
+  })
+
+  it('a search still in flight when the panel closes lands nowhere', async () => {
+    let resolveSearch: (v: ConversationSearchHit[]) => void = () => {}
+    searchMock.mockReturnValueOnce(new Promise((r) => (resolveSearch = r)))
+    setSearchQuery('budget')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(sessionsState.searching).toBe(true)
+
+    closeSessions()
+    resolveSearch([hit(1)])
+    await vi.runAllTimersAsync()
+
+    expect(sessionsState.hits).toEqual([])
+    expect(sessionsState.searching).toBe(false)
+  })
+})
+
+describe('leaving the panel', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('Escape with a search clears it and keeps the panel open on the list', async () => {
+    searchMock.mockResolvedValueOnce([hit(1)])
+    sessionsState.open = true
+    setSearchQuery('budget')
+    await vi.runAllTimersAsync()
+
+    escapeSessions()
+
+    expect(sessionsState.open).toBe(true)
+    expect(sessionsState.query).toBe('')
+    expect(sessionsState.hits).toEqual([])
+  })
+
+  it('Escape in an empty box closes the panel and hands focus to the prompt box', () => {
+    sessionsState.open = true
+    escapeSessions()
+    expect(sessionsState.open).toBe(false)
+    expect(composerFocusMock).toHaveBeenCalledOnce()
+  })
+
+  it('the rail closing leaves the panel closed with no search, and moves no focus', async () => {
+    sessionsState.open = true
+    setSearchQuery('budget')
+
+    dismissSessions()
+    await vi.runAllTimersAsync()
+
+    expect(sessionsState.open).toBe(false)
+    expect(sessionsState.query).toBe('')
+    expect(searchMock).not.toHaveBeenCalled()
+    expect(composerFocusMock).not.toHaveBeenCalled()
   })
 })
 

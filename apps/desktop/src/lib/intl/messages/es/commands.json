@@ -1,7 +1,7 @@
 {
-  "commands.appQuit.label": "Salir de Cmdr",
+  "commands.appQuit.label": "{platform, select, windows {Salir de Cmdr} other {Salir de Cmdr}}",
   "@commands.appQuit.label": {
-    "sourceHash": "b3455b4"
+    "sourceHash": "af7cf85"
   },
   "commands.appHide.label": "Ocultar Cmdr",
   "@commands.appHide.label": {
@@ -19,17 +19,17 @@
   "@commands.appAbout.label": {
     "sourceHash": "efe010f"
   },
-  "commands.appAcknowledgements.label": "Agradecimientos…",
+  "commands.appAcknowledgements.label": "Agradecimientos",
   "@commands.appAcknowledgements.label": {
-    "sourceHash": "7d0e506"
+    "sourceHash": "c9015d5"
   },
   "commands.appLicenseKey.seeDetails.label": "Ver detalles de la licencia",
   "@commands.appLicenseKey.seeDetails.label": {
     "sourceHash": "0e660e8"
   },
-  "commands.appLicenseKey.enterKey.label": "Introducir clave de licencia",
+  "commands.appLicenseKey.enterKey.label": "Introducir clave de licencia…",
   "@commands.appLicenseKey.enterKey.label": {
-    "sourceHash": "357d05e"
+    "sourceHash": "24a8d77"
   },
   "commands.appCommandPalette.label": "Abrir la paleta de comandos",
   "@commands.appCommandPalette.label": {
@@ -45,7 +45,7 @@
   },
   "commands.appCheckForUpdates.description": "Comprueba si hay una versión más reciente de Cmdr y la descarga si la hay",
   "@commands.appCheckForUpdates.description": {
-    "sourceHash": "c53dab0"
+    "sourceHash": "90523c6"
   },
   "commands.cmdrOpenOnboarding.label": "Introducción…",
   "@commands.cmdrOpenOnboarding.label": {
@@ -53,7 +53,7 @@
   },
   "commands.cmdrOpenOnboarding.description": "Vuelve a abrir el asistente de introducción para revisar o cambiar las opciones del primer arranque",
   "@commands.cmdrOpenOnboarding.description": {
-    "sourceHash": "a45c542"
+    "sourceHash": "fc0a198"
   },
   "commands.appToggleCliCommand.install.label": "Instalar el comando “cmdr”",
   "@commands.appToggleCliCommand.install.label": {
@@ -67,9 +67,9 @@
   "@commands.appToggleCliCommand.homebrew.label": {
     "sourceHash": "cc4c0fd"
   },
-  "commands.appToggleCliCommand.description": "Escribe cmdr y una ruta en un terminal para abrir ese archivo o esa carpeta en Cmdr",
+  "commands.appToggleCliCommand.description": "Te permite escribir cmdr y una ruta en un terminal para abrir ese archivo o esa carpeta en Cmdr",
   "@commands.appToggleCliCommand.description": {
-    "sourceHash": "ce7efbd"
+    "sourceHash": "73b4f32"
   },
   "commands.helpOpenShortcuts.label": "Atajos de teclado",
   "@commands.helpOpenShortcuts.label": {
@@ -77,7 +77,7 @@
   },
   "commands.helpOpenShortcuts.description": "Abre una ventana de solo lectura con todos los atajos de teclado, sincronizada en vivo con tus personalizaciones",
   "@commands.helpOpenShortcuts.description": {
-    "sourceHash": "a9a1e0d"
+    "sourceHash": "caa15c9"
   },
   "commands.helpAccessibility.label": "Guía de accesibilidad",
   "@commands.helpAccessibility.label": {
@@ -85,7 +85,7 @@
   },
   "commands.helpAccessibility.description": "Abre la guía de las funciones de accesibilidad de Cmdr en getcmdr.com",
   "@commands.helpAccessibility.description": {
-    "sourceHash": "2ece797"
+    "sourceHash": "7104ee3"
   },
   "commands.helpSendErrorReport.label": "Enviar informe de error…",
   "@commands.helpSendErrorReport.label": {
@@ -93,7 +93,7 @@
   },
   "commands.helpSendErrorReport.description": "Envía los registros de Cmdr al equipo para ayudar a resolver algo que ha ido mal",
   "@commands.helpSendErrorReport.description": {
-    "sourceHash": "021d333"
+    "sourceHash": "7615640"
   },
   "commands.queueShow.label": "Cola de operaciones",
   "@commands.queueShow.label": {
@@ -101,48 +101,60 @@
   },
   "commands.queueShow.description": "Abre una ventana con todas las operaciones en ejecución y en espera, donde puedes pausarlas, reanudarlas o cancelarlas",
   "@commands.queueShow.description": {
-    "sourceHash": "37b616a"
+    "sourceHash": "4511b63"
   },
   "commands.helpWhatsNew.label": "Novedades",
   "@commands.helpWhatsNew.label": {
     "sourceHash": "37e6112"
   },
-  "commands.helpWhatsNew.description": "Mira qué ha cambiado en las últimas versiones de Cmdr",
+  "commands.helpWhatsNew.description": "Muestra qué ha cambiado en las últimas versiones de Cmdr",
   "@commands.helpWhatsNew.description": {
-    "sourceHash": "f8ad411"
+    "sourceHash": "4e04cc8"
   },
   "commands.logOperationLog.label": "Registro de operaciones",
   "@commands.logOperationLog.label": {
     "sourceHash": "2c97965"
   },
-  "commands.logOperationLog.description": "Consulta el historial de tus operaciones de archivos y reviértelas",
+  "commands.logOperationLog.description": "Muestra el historial de tus operaciones de archivos y te permite revertirlas",
   "@commands.logOperationLog.description": {
-    "sourceHash": "ea2d082"
+    "sourceHash": "70b7bcd"
   },
   "commands.askCmdrToggle.label": "Ask Cmdr",
   "@commands.askCmdrToggle.label": {
     "sourceHash": "aafb1ce",
     "sameAsSourceJustification": "Nombre del producto; se mantiene igual en todos los idiomas, tal y como indica su descripción en el catálogo en inglés."
   },
-  "commands.askCmdrToggle.description": "Chatea con una IA sobre tus archivos, unidades e historial",
+  "commands.askCmdrToggle.description": "Abre un chat con una IA sobre tus archivos, unidades e historial",
   "@commands.askCmdrToggle.description": {
-    "sourceHash": "c520468"
+    "sourceHash": "a25a7a4"
   },
   "commands.askCmdrNewChat.label": "Nuevo chat de Ask Cmdr",
   "@commands.askCmdrNewChat.label": {
     "sourceHash": "54ebf70"
   },
-  "commands.askCmdrNewChat.description": "Inicia un chat nuevo en Ask Cmdr y ábrelo si está cerrado",
+  "commands.askCmdrNewChat.description": "Inicia un chat nuevo en Ask Cmdr y lo abre si está cerrado",
   "@commands.askCmdrNewChat.description": {
-    "sourceHash": "957741b"
+    "sourceHash": "aa3c28c"
+  },
+  "commands.askCmdrFind.label": "Buscar en el chat",
+  "@commands.askCmdrFind.label": {
+    "sourceHash": "df9554c"
+  },
+  "commands.askCmdrFindNext.label": "Coincidencia siguiente en el chat",
+  "@commands.askCmdrFindNext.label": {
+    "sourceHash": "1c2da9b"
+  },
+  "commands.askCmdrFindPrevious.label": "Coincidencia anterior en el chat",
+  "@commands.askCmdrFindPrevious.label": {
+    "sourceHash": "d28d025"
   },
   "commands.feedbackSend.label": "Enviar comentarios",
   "@commands.feedbackSend.label": {
     "sourceHash": "8235980"
   },
-  "commands.feedbackSend.description": "Cuéntale a quien hace Cmdr lo que piensas: ideas, deseos, lo que sea",
+  "commands.feedbackSend.description": "Te permite contarle a quien hace Cmdr lo que piensas: ideas, deseos, lo que sea",
   "@commands.feedbackSend.description": {
-    "sourceHash": "89d08a8"
+    "sourceHash": "30c0620"
   },
   "commands.searchOpen.label": "Buscar archivos",
   "@commands.searchOpen.label": {
@@ -154,7 +166,7 @@
   },
   "commands.navGoToPath.description": "Lleva el panel activo a una ruta escrita, pegada o reciente.",
   "@commands.navGoToPath.description": {
-    "sourceHash": "fc6a00c"
+    "sourceHash": "0b91354"
   },
   "commands.favoritesAdd.label": "Añadir a favoritos",
   "@commands.favoritesAdd.label": {
@@ -162,15 +174,15 @@
   },
   "commands.favoritesAdd.description": "Añade la carpeta actual del panel activo a favoritos, para volver ahí después desde el menú de favoritos.",
   "@commands.favoritesAdd.description": {
-    "sourceHash": "999aa52"
+    "sourceHash": "43043e8"
   },
   "commands.favoritesOpen.label": "Mostrar favoritos",
   "@commands.favoritesOpen.label": {
     "sourceHash": "f4dfe9b"
   },
-  "commands.favoritesOpen.description": "Abre el menú de favoritos en el panel activo y pulsa un número para ir a ese favorito.",
+  "commands.favoritesOpen.description": "Abre el menú de favoritos en el panel activo, donde cada tecla numérica lleva a su favorito.",
   "@commands.favoritesOpen.description": {
-    "sourceHash": "d188872"
+    "sourceHash": "5fcfcee"
   },
   "commands.favoritesOpenByNumber.label": "Abrir el favorito de ese número",
   "@commands.favoritesOpenByNumber.label": {
@@ -180,9 +192,9 @@
   "@commands.downloadsGoToLatest.label": {
     "sourceHash": "492d0b6"
   },
-  "commands.downloadsGoToLatest.description": "Abre ~/Downloads y selecciona el archivo más reciente.",
+  "commands.downloadsGoToLatest.description": "{platform, select, windows {Abre tu carpeta Descargas y selecciona el archivo más reciente.} other {Abre ~/Downloads y selecciona el archivo más reciente.}}",
   "@commands.downloadsGoToLatest.description": {
-    "sourceHash": "42a26a2"
+    "sourceHash": "97b6bd4"
   },
   "commands.viewShowHidden.label": "Mostrar u ocultar archivos ocultos",
   "@commands.viewShowHidden.label": {
@@ -231,6 +243,10 @@
   "commands.viewZoomOut.label": "Reducir el zoom",
   "@commands.viewZoomOut.label": {
     "sourceHash": "bc7b631"
+  },
+  "commands.viewToggleFullScreen.label": "{platform, select, macos {Entrar o salir de pantalla completa} windows {Entrar o salir de pantalla completa} other {Entrar o salir del modo de pantalla completa}}",
+  "@commands.viewToggleFullScreen.label": {
+    "sourceHash": "76055d3"
   },
   "commands.sortByName.label": "Ordenar por nombre",
   "@commands.sortByName.label": {
@@ -286,39 +302,39 @@
   },
   "commands.paneClone.description": "Abre la carpeta de este panel también en el otro panel.",
   "@commands.paneClone.description": {
-    "sourceHash": "8a13dc9"
+    "sourceHash": "fcbddd9"
   },
   "commands.paneFocusControls.label": "Mover el foco a los controles del panel",
   "@commands.paneFocusControls.label": {
     "sourceHash": "b71f4ad"
   },
-  "commands.paneFocusControls.description": "Accede con el teclado a las pestañas, la barra de ubicación y los botones de ordenación del panel activo. Las teclas de flecha mueven el foco entre ellos y Esc te devuelve a los archivos.",
+  "commands.paneFocusControls.description": "Mueve el foco del teclado a las pestañas, la barra de ubicación y los botones de ordenación del panel activo. Las teclas de flecha mueven el foco entre ellos y Esc te devuelve a los archivos.",
   "@commands.paneFocusControls.description": {
-    "sourceHash": "e5828ae"
+    "sourceHash": "ffce489"
   },
   "commands.appFocusNotifications.label": "Mover el foco a las notificaciones",
   "@commands.appFocusNotifications.label": {
     "sourceHash": "628f0e5"
   },
-  "commands.appFocusNotifications.description": "Accede con el teclado a las notificaciones y a sus botones, como Deshacer. Las teclas de flecha mueven el foco entre ellos y Esc te devuelve adonde estabas.",
+  "commands.appFocusNotifications.description": "Mueve el foco del teclado a las notificaciones y a sus botones, como Deshacer. Las teclas de flecha mueven el foco entre ellos y Esc te devuelve adonde estabas.",
   "@commands.appFocusNotifications.description": {
-    "sourceHash": "87886a4"
+    "sourceHash": "8157823"
   },
-  "commands.editUndoTrash.label": "Deshacer movimiento a la papelera",
+  "commands.editUndoTrash.label": "{platform, select, windows {Deshacer eliminación} other {Deshacer movimiento a la papelera}}",
   "@commands.editUndoTrash.label": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "commands.editUndoTrash.one": "Deshacer movimiento de “{name}” a la papelera",
+  "commands.editUndoTrash.one": "{platform, select, windows {Deshacer eliminación de “{name}”} other {Deshacer movimiento de “{name}” a la papelera}}",
   "@commands.editUndoTrash.one": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "commands.editUndoTrash.many": "Deshacer movimiento de {countText} {count, plural, one {elemento} many {elementos} other {elementos}} a la papelera",
+  "commands.editUndoTrash.many": "{platform, select, windows {Deshacer eliminación de {countText} {count, plural, one {elemento} many {elementos} other {elementos}}} other {Deshacer movimiento de {countText} {count, plural, one {elemento} many {elementos} other {elementos}} a la papelera}}",
   "@commands.editUndoTrash.many": {
-    "sourceHash": "69c4966"
+    "sourceHash": "39a5bbe"
   },
-  "commands.editUndoTrash.description": "Devuelve a su sitio los archivos que moviste a la papelera la última vez",
+  "commands.editUndoTrash.description": "{platform, select, windows {Devuelve a su sitio los archivos que moviste a la Papelera de reciclaje la última vez} other {Devuelve a su sitio los archivos que moviste a la papelera la última vez}}",
   "@commands.editUndoTrash.description": {
-    "sourceHash": "3aa756f"
+    "sourceHash": "6082058"
   },
   "commands.paneLeftVolumeChooser.label": "Abrir el selector de volúmenes izquierdo",
   "@commands.paneLeftVolumeChooser.label": {
@@ -334,7 +350,7 @@
   },
   "commands.paneCopyPathLeftToRight.description": "Abre la ubicación del panel izquierdo a la derecha. Si el panel izquierdo está activo y el cursor está sobre una carpeta, esa carpeta se abre a la derecha en su lugar.",
   "@commands.paneCopyPathLeftToRight.description": {
-    "sourceHash": "07ac6a1"
+    "sourceHash": "d866ae5"
   },
   "commands.paneCopyPathRightToLeft.label": "Copiar la ruta del panel derecho al izquierdo",
   "@commands.paneCopyPathRightToLeft.label": {
@@ -342,7 +358,7 @@
   },
   "commands.paneCopyPathRightToLeft.description": "Abre la ubicación del panel derecho a la izquierda. Si el panel derecho está activo y el cursor está sobre una carpeta, esa carpeta se abre a la izquierda en su lugar.",
   "@commands.paneCopyPathRightToLeft.description": {
-    "sourceHash": "95c566f"
+    "sourceHash": "052c7cd"
   },
   "commands.paneRefresh.label": "Actualizar el panel",
   "@commands.paneRefresh.label": {
@@ -404,13 +420,13 @@
   "@commands.tabMcpAction.label": {
     "sourceHash": "405ed9c"
   },
-  "commands.navUp.label": "Seleccionar el archivo anterior",
+  "commands.navUp.label": "Mover el cursor al elemento anterior",
   "@commands.navUp.label": {
-    "sourceHash": "40dca00"
+    "sourceHash": "6197d1a"
   },
-  "commands.navDown.label": "Seleccionar el archivo siguiente",
+  "commands.navDown.label": "Mover el cursor al elemento siguiente",
   "@commands.navDown.label": {
-    "sourceHash": "61e81ee"
+    "sourceHash": "8b5b37b"
   },
   "commands.navOpen.label": "Abrir archivo o carpeta",
   "@commands.navOpen.label": {
@@ -448,9 +464,9 @@
   "@commands.navGoToRoot.label": {
     "sourceHash": "3822d7b"
   },
-  "commands.navGoHome.label": "Ir a la carpeta de inicio",
+  "commands.navGoHome.label": "{platform, select, windows {Ir a la carpeta de usuario} other {Ir a la carpeta de inicio}}",
   "@commands.navGoHome.label": {
-    "sourceHash": "74b2a8b"
+    "sourceHash": "0ae4c72"
   },
   "commands.errorPaneToggleTechnicalDetails.label": "Mostrar detalles técnicos",
   "@commands.errorPaneToggleTechnicalDetails.label": {
@@ -484,13 +500,21 @@
   "@commands.fileRename.label": {
     "sourceHash": "3064d79"
   },
+  "commands.paneCommandLine.label": "Command line",
+  "@commands.paneCommandLine.label": {
+    "sourceHash": "c925a11"
+  },
+  "commands.paneCommandLine.description": "Opens a line under the panes for cd and Cmdr commands by name. In the Full view, → opens it too",
+  "@commands.paneCommandLine.description": {
+    "sourceHash": "bff9a4b"
+  },
   "commands.paneQuickFilter.label": "Filtro rápido",
   "@commands.paneQuickFilter.label": {
     "sourceHash": "e731882"
   },
-  "commands.paneQuickFilter.description": "Abre la insignia de filtro con el patrón actual. Pulsa de nuevo para cambiar entre “Filtrar” y “Saltar”",
+  "commands.paneQuickFilter.description": "Abre la insignia con lo que has escrito hasta ahora. Pulsa de nuevo para cambiar entre “Filtrar” y “Saltar”",
   "@commands.paneQuickFilter.description": {
-    "sourceHash": "2778526"
+    "sourceHash": "e531430"
   },
   "commands.fileMultiRename.label": "Renombrado múltiple",
   "@commands.fileMultiRename.label": {
@@ -708,6 +732,30 @@
   "@commands.viewerGoForward.label": {
     "sourceHash": "a07317a"
   },
+  "commands.viewerSearch.label": "Buscar en el archivo",
+  "@commands.viewerSearch.label": {
+    "sourceHash": "e6e698b"
+  },
+  "commands.viewerToggleSearchRegex.label": "Activar o desactivar la búsqueda con expresiones regulares",
+  "@commands.viewerToggleSearchRegex.label": {
+    "sourceHash": "1a7a8b4"
+  },
+  "commands.viewerToggleSearchCase.label": "Activar o desactivar la búsqueda con distinción de mayúsculas y minúsculas",
+  "@commands.viewerToggleSearchCase.label": {
+    "sourceHash": "f6481cb"
+  },
+  "commands.searchNewQuery.label": "Empezar una búsqueda nueva",
+  "@commands.searchNewQuery.label": {
+    "sourceHash": "f43a6aa"
+  },
+  "commands.searchToggleRecent.label": "Mostrar u ocultar las búsquedas recientes",
+  "@commands.searchToggleRecent.label": {
+    "sourceHash": "98b87c2"
+  },
+  "commands.searchModeByNumber.label": "Cambiar al modo de búsqueda con ese número",
+  "@commands.searchModeByNumber.label": {
+    "sourceHash": "d3d0c9c"
+  },
   "commands.multiRenameOpenPresets.label": "Abrir el menú de preajustes",
   "@commands.multiRenameOpenPresets.label": {
     "sourceHash": "ca9ede6"
@@ -780,6 +828,30 @@
   "@commands.multiRenameRename.label": {
     "sourceHash": "da881fb"
   },
+  "commands.operationLogGoToItems.label": "Ir a los elementos de la operación",
+  "@commands.operationLogGoToItems.label": {
+    "sourceHash": "495419e"
+  },
+  "commands.operationLogToggleItem.label": "Seleccionar o deseleccionar el elemento",
+  "@commands.operationLogToggleItem.label": {
+    "sourceHash": "1c42fe5"
+  },
+  "commands.operationLogToggleItemAndDown.label": "Seleccionar o deseleccionar el elemento y bajar",
+  "@commands.operationLogToggleItemAndDown.label": {
+    "sourceHash": "8017eef"
+  },
+  "commands.operationLogSelectAll.label": "Seleccionar todos los elementos",
+  "@commands.operationLogSelectAll.label": {
+    "sourceHash": "26c94c1"
+  },
+  "commands.operationLogDeselectAll.label": "Deseleccionar todos los elementos",
+  "@commands.operationLogDeselectAll.label": {
+    "sourceHash": "d1df115"
+  },
+  "commands.operationLogRollBack.label": "Revertir los elementos seleccionados",
+  "@commands.operationLogRollBack.label": {
+    "sourceHash": "3f2a947"
+  },
   "commands.fileView.label": "Ver",
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
@@ -802,7 +874,7 @@
   },
   "commands.fileDuplicate.description": "Crea una copia de los archivos seleccionados en la misma carpeta",
   "@commands.fileDuplicate.description": {
-    "sourceHash": "2c038a2"
+    "sourceHash": "5c02b66"
   },
   "commands.fileCompress.label": "Comprimir",
   "@commands.fileCompress.label": {
@@ -814,15 +886,15 @@
   },
   "commands.editCopy.description": "Copia los archivos seleccionados al portapapeles para pegarlos",
   "@commands.editCopy.description": {
-    "sourceHash": "5c769a7"
+    "sourceHash": "3ded30a"
   },
   "commands.editCut.label": "Cortar al portapapeles",
   "@commands.editCut.label": {
     "sourceHash": "a954b4a"
   },
-  "commands.editCut.description": "Corta los archivos seleccionados (al pegar se moverán)",
+  "commands.editCut.description": "Corta los archivos seleccionados (al pegarlos, se mueven)",
   "@commands.editCut.description": {
-    "sourceHash": "5bc3870"
+    "sourceHash": "1e03b84"
   },
   "commands.editPaste.label": "Pegar",
   "@commands.editPaste.label": {
@@ -830,7 +902,7 @@
   },
   "commands.editPaste.description": "Pega los archivos del portapapeles en la carpeta actual",
   "@commands.editPaste.description": {
-    "sourceHash": "32545d7"
+    "sourceHash": "9eca6d3"
   },
   "commands.editPasteAsMove.label": "Mover aquí",
   "@commands.editPasteAsMove.label": {
@@ -838,7 +910,7 @@
   },
   "commands.editPasteAsMove.description": "Pega los archivos del portapapeles como un movimiento",
   "@commands.editPasteAsMove.description": {
-    "sourceHash": "961316d"
+    "sourceHash": "41e9245"
   },
   "commands.fileNewFolder.label": "Nueva carpeta",
   "@commands.fileNewFolder.label": {
@@ -856,25 +928,21 @@
   "@commands.fileDeletePermanently.label": {
     "sourceHash": "280b10c"
   },
-  "commands.fileGoToTrash.label": "Ir a la papelera",
+  "commands.fileGoToTrash.label": "{platform, select, windows {Ir a la Papelera de reciclaje} other {Ir a la papelera}}",
   "@commands.fileGoToTrash.label": {
-    "sourceHash": "5332858"
+    "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "Abre la papelera de la unidad que estás explorando",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Abre la Papelera de reciclaje de la unidad que estás explorando} other {Abre la papelera de la unidad que estás explorando}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "73eae92"
+    "sourceHash": "e4789d0"
   },
   "commands.dialogConfirm.label": "Confirmar el diálogo en pantalla",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFinder.mac.label": "Mostrar en el Finder",
-  "@commands.fileShowInFinder.mac.label": {
-    "sourceHash": "c2a9c77"
-  },
-  "commands.fileShowInFinder.other.label": "Mostrar en el gestor de archivos",
-  "@commands.fileShowInFinder.other.label": {
-    "sourceHash": "3ca4dad"
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Mostrar en el Finder} windows {Mostrar en el Explorador de archivos} other {Mostrar en el gestor de archivos}}",
+  "@commands.fileShowInFileManager.label": {
+    "sourceHash": "21f1ff1"
   },
   "commands.fileOpenTerminalHere.label": "Abrir terminal aquí",
   "@commands.fileOpenTerminalHere.label": {
@@ -882,7 +950,7 @@
   },
   "commands.fileOpenTerminalHere.description": "Abre tu app de terminal en la carpeta que estás viendo",
   "@commands.fileOpenTerminalHere.description": {
-    "sourceHash": "ac0ddb8"
+    "sourceHash": "f03d961"
   },
   "commands.fileCopyPath.label": "Copiar la ruta al portapapeles",
   "@commands.fileCopyPath.label": {
@@ -896,21 +964,13 @@
   "@commands.fileCopyFilename.label": {
     "sourceHash": "5cdf7f8"
   },
-  "commands.fileGetInfo.mac.label": "Obtener información",
-  "@commands.fileGetInfo.mac.label": {
-    "sourceHash": "91c64ca"
+  "commands.fileGetInfo.label": "{platform, select, macos {Obtener información} windows {Propiedades} other {Propiedades del archivo}}",
+  "@commands.fileGetInfo.label": {
+    "sourceHash": "da65a65"
   },
-  "commands.fileGetInfo.other.label": "Propiedades del archivo",
-  "@commands.fileGetInfo.other.label": {
-    "sourceHash": "5d9ebf2"
-  },
-  "commands.fileQuickLook.mac.label": "Vista rápida",
-  "@commands.fileQuickLook.mac.label": {
-    "sourceHash": "f5616ce"
-  },
-  "commands.fileQuickLook.other.label": "Vista previa",
-  "@commands.fileQuickLook.other.label": {
-    "sourceHash": "324b134"
+  "commands.fileQuickLook.label": "{platform, select, macos {Vista rápida} other {Vista previa}}",
+  "@commands.fileQuickLook.label": {
+    "sourceHash": "c3f57b4"
   },
   "commands.fileContextMenu.label": "Abrir el menú contextual",
   "@commands.fileContextMenu.label": {
@@ -964,9 +1024,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "Quita del Llavero la contraseña guardada de la copia de seguridad de restic en la que estás y vuelve a bloquearla",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Quita del Llavero la contraseña guardada de la copia de seguridad de restic en la que estás y vuelve a bloquearla} windows {Quita del Administrador de credenciales la contraseña guardada de la copia de seguridad de restic en la que estás y vuelve a bloquearla} other {Quita de tu llavero la contraseña guardada de la copia de seguridad de restic en la que estás y vuelve a bloquearla}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "e51ac69"
+    "sourceHash": "0f616ca"
   },
   "commands.fileCopyShareLink.label": "Copiar enlace para compartir (siete días)",
   "@commands.fileCopyShareLink.label": {
@@ -1356,17 +1416,17 @@
   "@commands.suggestedOpsShow.label": {
     "sourceHash": "1a1f5b9"
   },
-  "commands.suggestedOpsShow.description": "Revisa las operaciones de archivos que ha sugerido la IA y decide qué se ejecuta",
+  "commands.suggestedOpsShow.description": "Muestra las operaciones de archivos que ha sugerido la IA, para que decidas qué se ejecuta",
   "@commands.suggestedOpsShow.description": {
-    "sourceHash": "7efe8c9"
+    "sourceHash": "5468fcf"
   },
   "commands.helpViewDebugLog.label": "Ver registro de depuración",
   "@commands.helpViewDebugLog.label": {
     "sourceHash": "007c98d"
   },
-  "commands.helpViewDebugLog.description": "Sigue en vivo el registro de depuración de Cmdr en el visor de archivos",
+  "commands.helpViewDebugLog.description": "Muestra en vivo el registro de depuración de Cmdr en el visor de archivos",
   "@commands.helpViewDebugLog.description": {
-    "sourceHash": "a937e6e"
+    "sourceHash": "06f49ab"
   },
   "commands.handler.viewDebugLog.disabled": "El almacenamiento de registros está desactivado. Pon un límite de espacio en disco mayor que 0 en Ajustes > Avanzado y reinicia Cmdr para ver el registro de depuración.",
   "@commands.handler.viewDebugLog.disabled": {

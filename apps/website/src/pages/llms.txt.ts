@@ -1,6 +1,7 @@
 import type { APIContext } from 'astro'
 import { getCollection } from 'astro:content'
 import { version, dmgUrls } from '../lib/release'
+import { shippedLanguageCount } from '../lib/shipped-languages'
 
 export async function GET(context: APIContext) {
   const site = context.site!.origin
@@ -23,6 +24,7 @@ Current version: ${version}
 
 - [Download (Apple Silicon)](${dmgUrls.aarch64}): DMG installer for Apple Silicon Macs
 - [Download (Intel)](${dmgUrls.x86_64}): DMG installer for Intel Macs
+- [Live demo](${site}/demo/): The real app running in the browser on a sample drive, nothing to install
 - [Pricing](${site}/pricing/): Free for personal use, $59 once for commercial use
 - [Trust and security](${site}/trust/): What the app sends over the network, where data is stored, signing and updates, and known gaps, for security and IT reviewers
 - [How Cmdr is built and kept up to date](${site}/trust/development/): The development process by stage (design, code, review, test, dependencies, release, updates) with measured numbers, for security questionnaires
@@ -31,21 +33,25 @@ Current version: ${version}
 - [Blog](${site}/blog/): Updates and news
 - [Changelog](${site}/changelog/): Release notes
 - [Roadmap](${site}/roadmap/): What's coming next
-- [GitHub](https://github.com/vdavid/cmdr): Source code and issues
+- [GitHub](https://github.com/getcmdr/cmdr): Source code and issues
 - [RSS feed](${site}/rss.xml): Subscribe to blog updates
 
 ## Features
 
-- **Live full-disk index**: Indexes your entire drive once in about 4 minutes. Then stays current forever, even across restarts.
-- **Blazing fast**: Built in Rust. Opens a 100k-file folder in 4 seconds with icons, sizes, and dates.
-- **Keyboard-first**: Navigate, select, copy, move without touching your mouse. Two panes, tabs, command palette.
-- **Smart search** (rough around the edges): Find files by describing them: "that PDF contract from last month" or "screenshots with error messages."
-- **Natural language rename** (coming soon): Type "make these lowercase and add date prefix" and watch it happen. No regex, no scripts.
-- **AI batch operations** (coming soon): Organize hundreds of files with a single command. "Sort these into folders by project name."
+The full tour, with clips and an honest status (stable, beta, alpha, planned) per feature: ${site}/features/
+
+- **File operations**: Copy, move, delete, and rename with accurate progress and ETAs, pause, resume, cancel, and a background queue. An operation log records every operation, and any of them can be rolled back, even days later.
+- **Keyboard-first two panes**: Tabs, a command palette, Total Commander keys (F5 copy, F6 move, F8 delete), every shortcut remappable, full mouse support too.
+- **Connections**: SMB network drives over Cmdr's own client, NFS without a system mount, SFTP, WebDAV, S3-compatible buckets with cost estimates, Android phones over MTP and ADB, Git history as folders, restic backups, and zip, tar, and 7z archives, all browsable like local folders.
+- **Multi-rename**: Patterns, counters, search and replace, case changes, and photo and music details, with a live preview and one-step Undo.
+- **File viewer**: Text, Markdown, images, PDFs, binary, and hex views, with search; opens 10+ GB files instantly.
+- **Full-disk index and search**: A live local index powers folder sizes in the listing and search that answers in well under a second, plus on-device image search.
+- **Optional AI** (off by default): A free on-device model or your own provider key. Natural-language search, Ask Cmdr chat about your files, AI rename, and AI file organization; anything that changes files waits for approval.
+- **Polish**: Follows macOS theme and accessibility settings, works with VoiceOver, translated into ${shippedLanguageCount} languages.
 
 ## Pricing
 
-- **Personal**: Free. The whole file manager, your own devices, automatic updates. Cmdr AI is free during the beta and later moves to a Pro plan with hosted models included. No commercial use.
+- **Personal**: Free. The whole file manager, your own devices, automatic updates. Cmdr AI is free during the beta and runs on your own provider key or fully on-device; a Pro plan with hosted models may come later. No commercial use.
 - **Commercial**: $59, paid once. All features including Cmdr AI, commercial use, per user, your own devices. One year of updates included, then $39/year to keep receiving them. The last version you were entitled to stays yours forever.
 - **Enterprise**: for larger teams and organizations, where IT deploys Cmdr, security reviews it, and finance wants one invoice against a PO. Quoted by hand, no published price. Email sales@getcmdr.com.
 

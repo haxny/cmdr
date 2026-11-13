@@ -29,9 +29,9 @@
   "@indexing.phase.priorityFolders": {
     "sourceHash": "09dd19d"
   },
-  "indexing.phase.home": "Индексация остального содержимого папки пользователя",
+  "indexing.phase.home": "{platform, select, windows {Индексация остального содержимого папки пользователя} other {Индексация остального содержимого папки пользователя}}",
   "@indexing.phase.home": {
-    "sourceHash": "8c31671"
+    "sourceHash": "4da71e9"
   },
   "indexing.phase.wholeDrive": "Индексация остальной части диска",
   "@indexing.phase.wholeDrive": {
@@ -210,9 +210,9 @@
   "@indexing.firstConnect.body": {
     "sourceHash": "56ec1e5"
   },
-  "indexing.firstConnect.enable": "Включить индексацию",
+  "indexing.firstConnect.enable": "{platform, select, windows {Включить индексацию} other {Включить индексацию}}",
   "@indexing.firstConnect.enable": {
-    "sourceHash": "3dc7ddf"
+    "sourceHash": "060aa19"
   },
   "indexing.firstConnect.silenceDrive": "Больше не спрашивать для этого диска",
   "@indexing.firstConnect.silenceDrive": {
@@ -250,9 +250,9 @@
   "@indexing.enrich.label": {
     "sourceHash": "442068b"
   },
-  "indexing.enrich.progress": "{done, plural, one {Изображений обработано: {doneText} из {totalText}} few {Изображений обработано: {doneText} из {totalText}} many {Изображений обработано: {doneText} из {totalText}} other {Изображений обработано: {doneText} из {totalText}}}",
+  "indexing.enrich.progress": "{total, plural, one {{doneText} из {totalText} изображения} few {{doneText} из {totalText} изображений} many {{doneText} из {totalText} изображений} other {{doneText} из {totalText} изображения}}",
   "@indexing.enrich.progress": {
-    "sourceHash": "b307416"
+    "sourceHash": "7cf480d"
   },
   "indexing.enrich.rate": "{rateText}/мин",
   "@indexing.enrich.rate": {

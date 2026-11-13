@@ -12,13 +12,25 @@
   "@ui.modalDialog.close": {
     "sourceHash": "7d9eb7a"
   },
+  "ui.menuBar.label": "Menüleiste",
+  "@ui.menuBar.label": {
+    "sourceHash": "2d9de7e"
+  },
+  "ui.demoDrop.overBudget": "Die Demo nimmt pro Besuch bis zu {budgetText} deiner Dateien auf, daher hat sie {countText} {count, plural, one {Objekt} other {Objekte}} ausgelassen.",
+  "@ui.demoDrop.overBudget": {
+    "sourceHash": "9a11992"
+  },
+  "ui.demoArchive.notBrowsable": "In dieser Demo kannst du nicht in Archive hineinschauen. In der richtigen App kannst du Archive durchsehen, bearbeiten und entpacken sowie Dateien komprimieren.",
+  "@ui.demoArchive.notBrowsable": {
+    "sourceHash": "760091f"
+  },
   "ui.popover.defaultAriaLabel": "Optionen",
   "@ui.popover.defaultAriaLabel": {
     "sourceHash": "d0db8b5"
   },
   "ui.select.placeholder": "Auswählen …",
   "@ui.select.placeholder": {
-    "sourceHash": "731fe04"
+    "sourceHash": "7ca4161"
   },
   "ui.combobox.emptyText": "Keine Treffer. Tippe weiter, um deinen eigenen Wert zu verwenden.",
   "@ui.combobox.emptyText": {
@@ -40,9 +52,33 @@
   "@ui.copyBox.copy": {
     "sourceHash": "e21f935"
   },
+  "ui.findBar.previous": "Vorheriger Treffer",
+  "@ui.findBar.previous": {
+    "sourceHash": "daa2f8c"
+  },
+  "ui.findBar.next": "Nächster Treffer",
+  "@ui.findBar.next": {
+    "sourceHash": "825e5ab"
+  },
+  "ui.findBar.close": "Suche schließen",
+  "@ui.findBar.close": {
+    "sourceHash": "eb903c9"
+  },
+  "ui.findBar.matchPosition": "{currentText} von {totalText}",
+  "@ui.findBar.matchPosition": {
+    "sourceHash": "1f6ce86"
+  },
+  "ui.findBar.noMatches": "Keine Treffer",
+  "@ui.findBar.noMatches": {
+    "sourceHash": "2df01a0"
+  },
   "ui.copyBox.copied": "Kopiert!",
   "@ui.copyBox.copied": {
     "sourceHash": "ea61bc1"
+  },
+  "ui.copyButton.copied": "Kopiert",
+  "@ui.copyButton.copied": {
+    "sourceHash": "8d525e5"
   },
   "ui.shortcutChip.customizeAria": "Kurzbefehl für {commandName} anpassen",
   "@ui.shortcutChip.customizeAria": {
@@ -107,6 +143,126 @@
   "ui.confirmDialog.cancel": "Abbrechen",
   "@ui.confirmDialog.cancel": {
     "sourceHash": "19766ed"
+  },
+  "ui.startedElsewhere.agent": "Ask Cmdr hat das gestartet.",
+  "@ui.startedElsewhere.agent": {
+    "sourceHash": "ca967be"
+  },
+  "ui.startedElsewhere.aiClient": "Ein KI-Client hat das gestartet.",
+  "@ui.startedElsewhere.aiClient": {
+    "sourceHash": "3c290c7"
+  },
+  "ui.startedElsewhere.keysWait": "Die Tastatur wartet, bis du aufhörst zu tippen.",
+  "@ui.startedElsewhere.keysWait": {
+    "sourceHash": "ddc13ba"
+  },
+  "ui.toolAsk.allow": "Erlauben",
+  "@ui.toolAsk.allow": {
+    "sourceHash": "e213c16"
+  },
+  "ui.toolAsk.decline": "Nicht erlauben",
+  "@ui.toolAsk.decline": {
+    "sourceHash": "aeba8b1"
+  },
+  "ui.toolAsk.openFile.title": "Diese Datei öffnen?",
+  "@ui.toolAsk.openFile.title": {
+    "sourceHash": "41da881"
+  },
+  "ui.toolAsk.openFile.body": "Damit wird {name} mit {app} geöffnet.",
+  "@ui.toolAsk.openFile.body": {
+    "sourceHash": "b0d7609"
+  },
+  "ui.toolAsk.openFile.bodyUnknownApp": "Damit wird {name} geöffnet, und Cmdr kann nicht erkennen, welche App dafür verwendet wird.",
+  "@ui.toolAsk.openFile.bodyUnknownApp": {
+    "sourceHash": "82c1e2e"
+  },
+  "ui.toolAsk.openBundle.title": "Dieses App-Paket ausführen?",
+  "@ui.toolAsk.openBundle.title": {
+    "sourceHash": "ad2c442"
+  },
+  "ui.toolAsk.openBundle.body": "{name} ist ein App-Paket, daher wird es beim Öffnen als Programm ausgeführt.",
+  "@ui.toolAsk.openBundle.body": {
+    "sourceHash": "5643ed3"
+  },
+  "ui.toolAsk.setSetting.title": "Diese Einstellung ändern?",
+  "@ui.toolAsk.setSetting.title": {
+    "sourceHash": "ca3ee82"
+  },
+  "ui.toolAsk.setSetting.oldValue": "Alter Wert:",
+  "@ui.toolAsk.setSetting.oldValue": {
+    "sourceHash": "b692194"
+  },
+  "ui.toolAsk.setSetting.newValue": "Neuer Wert:",
+  "@ui.toolAsk.setSetting.newValue": {
+    "sourceHash": "dca4696"
+  },
+  "ui.toolAsk.setSetting.systemDefault": "Systemstandard",
+  "@ui.toolAsk.setSetting.systemDefault": {
+    "sourceHash": "b045921"
+  },
+  "ui.toolAsk.setSetting.emptyValue": "nichts",
+  "@ui.toolAsk.setSetting.emptyValue": {
+    "sourceHash": "1785cfc"
+  },
+  "ui.toolAsk.quit.title": "{platform, select, windows {Cmdr beenden?} other {Cmdr beenden?}}",
+  "@ui.toolAsk.quit.title": {
+    "sourceHash": "38fe7a0"
+  },
+  "ui.toolAsk.quit.body": "Damit wird Cmdr geschlossen. Wenn noch etwas läuft, kannst du vorher darüber entscheiden.",
+  "@ui.toolAsk.quit.body": {
+    "sourceHash": "c1ca732"
+  },
+  "ui.toolAsk.eject.title": "Dieses Volume auswerfen?",
+  "@ui.toolAsk.eject.title": {
+    "sourceHash": "d0d7554"
+  },
+  "ui.toolAsk.eject.body": "Damit wird {name} ausgeworfen.",
+  "@ui.toolAsk.eject.body": {
+    "sourceHash": "56a93f1"
+  },
+  "ui.toolAsk.eject.bodyWholeDisk": "Damit wird das ganze Laufwerk ausgeworfen, auf dem {name} liegt, mit allen Volumes darauf.",
+  "@ui.toolAsk.eject.bodyWholeDisk": {
+    "sourceHash": "0948b81"
+  },
+  "ui.toolAsk.removeServer.title": "Diesen Server entfernen?",
+  "@ui.toolAsk.removeServer.title": {
+    "sourceHash": "6ec8216"
+  },
+  "ui.toolAsk.removeServer.body": "Damit wird {name} aus deinen gespeicherten Servern entfernt.",
+  "@ui.toolAsk.removeServer.body": {
+    "sourceHash": "fd047ab"
+  },
+  "ui.toolAsk.indexing.enable.title": "Indizierung einschalten?",
+  "@ui.toolAsk.indexing.enable.title": {
+    "sourceHash": "ef30ae9"
+  },
+  "ui.toolAsk.indexing.enable.body": "Damit wird die Indizierung für {name} eingeschaltet, und Cmdr beginnt, das Volume zu durchsuchen.",
+  "@ui.toolAsk.indexing.enable.body": {
+    "sourceHash": "028739c"
+  },
+  "ui.toolAsk.indexing.disable.title": "Indizierung ausschalten?",
+  "@ui.toolAsk.indexing.disable.title": {
+    "sourceHash": "edfb775"
+  },
+  "ui.toolAsk.indexing.disable.body": "Damit wird die Indizierung für {name} ausgeschaltet, und was bisher indiziert wurde, bleibt erhalten.",
+  "@ui.toolAsk.indexing.disable.body": {
+    "sourceHash": "d9c8371"
+  },
+  "ui.toolAsk.indexing.rescan.title": "Dieses Volume erneut durchsuchen?",
+  "@ui.toolAsk.indexing.rescan.title": {
+    "sourceHash": "f6e08c5"
+  },
+  "ui.toolAsk.indexing.rescan.body": "Damit wird {name} komplett neu durchsucht, was eine Weile dauern kann.",
+  "@ui.toolAsk.indexing.rescan.body": {
+    "sourceHash": "c3484a9"
+  },
+  "ui.toolAsk.indexing.forget.title": "Diesen Index vergessen?",
+  "@ui.toolAsk.indexing.forget.title": {
+    "sourceHash": "2a861bd"
+  },
+  "ui.toolAsk.indexing.forget.body": "Damit wird der Index von {name} gelöscht. Die Dateien darauf bleiben, wo sie sind.",
+  "@ui.toolAsk.indexing.forget.body": {
+    "sourceHash": "f9c5160"
   },
   "ui.dialogBoundary.closedToast": "Der Dialog ist auf ein Problem gestoßen, deshalb haben wir ihn geschlossen. Versuche es bitte erneut.",
   "@ui.dialogBoundary.closedToast": {

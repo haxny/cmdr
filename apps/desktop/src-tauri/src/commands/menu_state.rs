@@ -308,7 +308,7 @@ pub fn set_open_terminal_here_enabled<R: Runtime>(app: AppHandle<R>, enabled: bo
 /// Called by the main window whenever a dialog opens or closes, or the Ask Cmdr
 /// composer takes or gives up focus. ⚠️ CHROME only: a disabled item's accelerator
 /// still fires, so this stops the app OFFERING what it would refuse; the refusals
-/// themselves live in `mcp/executor/mod.rs` and the two frontend gates.
+/// themselves live in `tools/actions/mod.rs` and the two frontend gates.
 #[tauri::command]
 #[specta::specta]
 pub fn set_file_operations_blocked<R: Runtime>(app: AppHandle<R>, blocked: bool) -> Result<(), String> {
@@ -333,4 +333,24 @@ pub fn set_commands_refused_over_dialog<R: Runtime>(app: AppHandle<R>, command_i
     *menu_state.commands_refused_over_dialog.lock_ignore_poison() = command_ids.into_iter().collect();
     apply_menu_item_states(&menu_state);
     Ok(())
+}
+
+/// Turns the CALLING window's menu-bar mnemonics off (`true`) or back to `Alt+<letter>` (`false`),
+/// so a modal surface gets every `Alt+<letter>` keydown that GTK would otherwise take for a bar
+/// title (`menu/mnemonic_mask/`). The main window's writer is `routes/(main)/menu-dialog-gate.svelte.ts`
+/// (dialogs, overlays, the palette); Settings' is its shortcut recorder and key filter. A no-op
+/// where the bar has no mnemonics (macOS, Windows).
+#[tauri::command]
+#[specta::specta]
+pub fn set_menu_mnemonics_suspended(window: tauri::Window, suspended: bool) {
+    crate::menu::set_window_mnemonics_suspended(&window, suspended);
+}
+
+/// The menu bar titles' mnemonics in the active language (`Alt+F` opens File in English), for
+/// Settings' warning when a user records one for a command outside a modal surface: there GTK
+/// takes the key before the page. Empty where the bar has none (macOS).
+#[tauri::command]
+#[specta::specta]
+pub fn get_menu_bar_title_mnemonics() -> Vec<crate::menu::BarTitleMnemonic> {
+    crate::menu::bar_title_mnemonics(cmdr_menu::spec::Platform::current())
 }

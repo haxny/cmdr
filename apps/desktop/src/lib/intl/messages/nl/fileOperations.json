@@ -16,29 +16,29 @@
   "@fileOperations.delete.fromPath": {
     "sourceHash": "12851d4"
   },
-  "fileOperations.delete.noTrashWarningStrong": "Dit volume ondersteunt de prullenmand niet.",
+  "fileOperations.delete.noTrashWarningStrong": "{platform, select, windows {Dit volume heeft geen prullenbak.} other {Dit volume ondersteunt de prullenmand niet.}}",
   "@fileOperations.delete.noTrashWarningStrong": {
-    "sourceHash": "911688a"
+    "sourceHash": "63875e3"
   },
   "fileOperations.delete.noTrashWarningRest": "Bestanden worden definitief verwijderd.",
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
-  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "Een deel van je selectie is alleen online beschikbaar. Als je die onderdelen naar de prullenmand verplaatst, worden ze <strong>eerst gedownload</strong>. In dit geval biedt Cmdr alleen aan om de hele selectie te <strong>verwijderen</strong>. Er komen geen kopieën in de prullenmand, maar cloudservices bewaren verwijderde bestanden meestal zelf nog ongeveer 30 dagen. Klik op ‘Verwijder’ als verwijderen goed is. Zo niet, annuleer dan en maak eerst alle bestanden offline beschikbaar, of deselecteer alle bestanden die alleen online beschikbaar zijn.",
+  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {Een deel van je selectie is alleen online beschikbaar. Als je die onderdelen naar de prullenbak verplaatst, worden ze <strong>eerst gedownload</strong>. In dit geval biedt Cmdr alleen aan om de hele selectie te <strong>verwijderen</strong>. Er komen geen kopieën in de prullenbak, maar cloudservices bewaren verwijderde bestanden meestal nog ongeveer 30 dagen. Selecteer ‘Verwijder definitief’ als verwijderen goed is. Zo niet, annuleer dan en maak eerst alle bestanden offline beschikbaar, of deselecteer alle bestanden die alleen online beschikbaar zijn.} other {Een deel van je selectie is alleen online beschikbaar. Als je die onderdelen naar de prullenmand verplaatst, worden ze <strong>eerst gedownload</strong>. In dit geval biedt Cmdr alleen aan om de hele selectie te <strong>verwijderen</strong>. Er komen geen kopieën in de prullenmand, maar cloudservices bewaren verwijderde bestanden meestal zelf nog ongeveer 30 dagen. Klik op ‘Verwijder’ als verwijderen goed is. Zo niet, annuleer dan en maak eerst alle bestanden offline beschikbaar, of deselecteer alle bestanden die alleen online beschikbaar zijn.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
-    "sourceHash": "2468db5"
+    "sourceHash": "88a6cc7"
   },
-  "fileOperations.delete.cloudOnlineOnlyAllWarning": "Alles wat je hebt geselecteerd, is alleen online beschikbaar. Als je het naar de prullenmand verplaatst, wordt het <strong>eerst gedownload</strong>. In dit geval biedt Cmdr alleen aan om de hele selectie te <strong>verwijderen</strong>. Er komen geen kopieën in de prullenmand, maar cloudservices bewaren verwijderde bestanden meestal zelf nog ongeveer 30 dagen. Klik op ‘Verwijder’ als verwijderen goed is. Zo niet, annuleer dan en maak deze bestanden eerst offline beschikbaar.",
+  "fileOperations.delete.cloudOnlineOnlyAllWarning": "{platform, select, windows {Alles wat je hebt geselecteerd, is alleen online beschikbaar. Als je het naar de prullenbak verplaatst, wordt het <strong>eerst gedownload</strong>. In dit geval biedt Cmdr alleen aan om de hele selectie te <strong>verwijderen</strong>. Er komen geen kopieën in de prullenbak, maar cloudservices bewaren verwijderde bestanden meestal nog ongeveer 30 dagen. Selecteer ‘Verwijder definitief’ als verwijderen goed is. Zo niet, annuleer dan en maak deze bestanden eerst offline beschikbaar.} other {Alles wat je hebt geselecteerd, is alleen online beschikbaar. Als je het naar de prullenmand verplaatst, wordt het <strong>eerst gedownload</strong>. In dit geval biedt Cmdr alleen aan om de hele selectie te <strong>verwijderen</strong>. Er komen geen kopieën in de prullenmand, maar cloudservices bewaren verwijderde bestanden meestal zelf nog ongeveer 30 dagen. Klik op ‘Verwijder’ als verwijderen goed is. Zo niet, annuleer dan en maak deze bestanden eerst offline beschikbaar.}}",
   "@fileOperations.delete.cloudOnlineOnlyAllWarning": {
-    "sourceHash": "dd04d39"
+    "sourceHash": "7228d5a"
   },
-  "fileOperations.delete.cloudOnlineOnlyHandedBack": "Je selectie bleek inhoud te bevatten die alleen online beschikbaar is, dus de knop hieronder biedt nu ‘Verwijder’ aan. Lees de opmerking hierboven en druk er daarna nog een keer op als dat goed is.",
+  "fileOperations.delete.cloudOnlineOnlyHandedBack": "{platform, select, windows {Je selectie bleek inhoud te bevatten die alleen online beschikbaar is, dus de knop hieronder biedt nu ‘Verwijder definitief’ aan. Lees de opmerking hierboven en druk er daarna nog een keer op als dat goed is.} other {Je selectie bleek inhoud te bevatten die alleen online beschikbaar is, dus de knop hieronder biedt nu ‘Verwijder’ aan. Lees de opmerking hierboven en druk er daarna nog een keer op als dat goed is.}}",
   "@fileOperations.delete.cloudOnlineOnlyHandedBack": {
-    "sourceHash": "d3f4a7a"
+    "sourceHash": "04a6895"
   },
-  "fileOperations.delete.archiveWarningStrong": "Er is geen prullenmand in een archief.",
+  "fileOperations.delete.archiveWarningStrong": "{platform, select, windows {Er is geen prullenbak in een archief.} other {Er is geen prullenmand in een archief.}}",
   "@fileOperations.delete.archiveWarningStrong": {
-    "sourceHash": "d25cd46"
+    "sourceHash": "423ca00"
   },
   "fileOperations.delete.archiveWarningRest": "Deze onderdelen worden definitief uit de zip verwijderd.",
   "@fileOperations.delete.archiveWarningRest": {
@@ -48,9 +48,9 @@
   "@fileOperations.trash.undoAction": {
     "sourceHash": "a8283ad"
   },
-  "fileOperations.trash.goToTrashAction": "Ga naar prullenmand",
+  "fileOperations.trash.goToTrashAction": "{platform, select, windows {Ga naar prullenbak} other {Ga naar prullenmand}}",
   "@fileOperations.trash.goToTrashAction": {
-    "sourceHash": "5332858"
+    "sourceHash": "687dada"
   },
   "fileOperations.trash.undoing": "Bezig met terugzetten…",
   "@fileOperations.trash.undoing": {
@@ -60,29 +60,29 @@
   "@fileOperations.trash.undone": {
     "sourceHash": "a76ffee"
   },
-  "fileOperations.trash.undonePartial": "{restoredText} {restored, plural, one {bestand} other {bestanden}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenmand.",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {bestand} other {bestanden}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenbak.} other {{restoredText} {restored, plural, one {bestand} other {bestanden}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenmand.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "371413d"
+    "sourceHash": "820579a"
   },
   "fileOperations.trash.undoUnavailable": "Er is niets terug te zetten. Deze onderdelen staan misschien al terug, of hun schijf is niet verbonden.",
   "@fileOperations.trash.undoUnavailable": {
     "sourceHash": "ee17b5f"
   },
-  "fileOperations.trash.undoGone": "Er is niets terug te zetten: {count, plural, one {het onderdeel stond} other {de onderdelen stonden}} niet meer in de prullenmand.",
+  "fileOperations.trash.undoGone": "{platform, select, windows {Er is niets terug te zetten: {count, plural, one {het onderdeel stond} other {de onderdelen stonden}} niet meer in de prullenbak.} other {Er is niets terug te zetten: {count, plural, one {het onderdeel stond} other {de onderdelen stonden}} niet meer in de prullenmand.}}",
   "@fileOperations.trash.undoGone": {
-    "sourceHash": "69a90c2"
+    "sourceHash": "7a2975c"
   },
-  "fileOperations.trash.undoPartlyGone": "{countText} {count, plural, one {onderdeel stond} other {onderdelen stonden}} niet meer in de prullenmand.",
+  "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, one {onderdeel stond} other {onderdelen stonden}} niet meer in de prullenbak.} other {{countText} {count, plural, one {onderdeel stond} other {onderdelen stonden}} niet meer in de prullenmand.}}",
   "@fileOperations.trash.undoPartlyGone": {
-    "sourceHash": "2e23577"
+    "sourceHash": "acece5b"
   },
-  "fileOperations.trash.noTrashHere": "Deze schijf heeft geen prullenmand.",
+  "fileOperations.trash.noTrashHere": "{platform, select, windows {Deze schijf heeft geen prullenbak.} other {Deze schijf heeft geen prullenmand.}}",
   "@fileOperations.trash.noTrashHere": {
-    "sourceHash": "f58bdab"
+    "sourceHash": "cff83da"
   },
-  "fileOperations.delete.trashSwitch": "Naar prullenmand",
+  "fileOperations.delete.trashSwitch": "{platform, select, windows {Naar prullenbak} other {Naar prullenmand}}",
   "@fileOperations.delete.trashSwitch": {
-    "sourceHash": "b250a45"
+    "sourceHash": "287751e"
   },
   "fileOperations.delete.overflowMore": "… en nog {countText} {count, plural, one {onderdeel} other {onderdelen}}",
   "@fileOperations.delete.overflowMore": {
@@ -96,13 +96,13 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
-  "fileOperations.delete.confirmDelete": "Verwijder",
+  "fileOperations.delete.confirmDelete": "{platform, select, windows {Verwijder definitief} other {Verwijder}}",
   "@fileOperations.delete.confirmDelete": {
-    "sourceHash": "e2d0a54"
+    "sourceHash": "45efa80"
   },
-  "fileOperations.delete.confirmMoveToTrash": "Naar prullenmand",
+  "fileOperations.delete.confirmMoveToTrash": "{platform, select, windows {Verwijder} other {Naar prullenmand}}",
   "@fileOperations.delete.confirmMoveToTrash": {
-    "sourceHash": "b250a45"
+    "sourceHash": "362a813"
   },
   "fileOperations.delete.titleCursorFile": "Verwijder 1 bestand onder cursor",
   "@fileOperations.delete.titleCursorFile": {
@@ -253,9 +253,9 @@
   "@fileOperations.transferDialog.spaceInfoUnbounded": {
     "sourceHash": "5d74d4d"
   },
-  "fileOperations.transferDialog.smbNativeNote": "Deze share gebruikt de systeemverbinding. Annuleren kan vertraagd zijn. Gebruik ‘Verbind direct’ in de volumekiezer voor snellere overdrachten en betrouwbaar annuleren.",
+  "fileOperations.transferDialog.smbNativeNote": "Deze share gebruikt de systeemverbinding. Annuleren kan vertraagd zijn. Gebruik ‘Verbind direct voor snellere toegang’ in de volumekiezer voor snellere overdrachten en betrouwbaar annuleren.",
   "@fileOperations.transferDialog.smbNativeNote": {
-    "sourceHash": "60af535"
+    "sourceHash": "95b30c0"
   },
   "fileOperations.transferDialog.targetWillBeCreatedCopy": "Deze map bestaat nog niet. Cmdr maakt hem aan tijdens het kopiëren.",
   "@fileOperations.transferDialog.targetWillBeCreatedCopy": {
@@ -357,9 +357,9 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
-  "fileOperations.transferDialog.namedFolderHint": "‘{target}’ is een bestaande map, dus ‘{name}’ zou de naam van die map krijgen. Om ‘{name}’ in de map te zetten, laat je het pad eindigen op ‘/’.",
+  "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {‘{target}’ is een bestaande map, dus ‘{name}’ zou de naam van die map krijgen. Om ‘{name}’ in de map te zetten, laat je het pad eindigen op ‘\\’.} other {‘{target}’ is een bestaande map, dus ‘{name}’ zou de naam van die map krijgen. Om ‘{name}’ in de map te zetten, laat je het pad eindigen op ‘/’.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
-    "sourceHash": "41dc88c"
+    "sourceHash": "aaa65e6"
   },
   "fileOperations.transferDialog.mergeInfoMany": "{countText} {count, plural, one {map bestaat al} other {mappen bestaan al}} op die locatie, dus de inhoud wordt samengevoegd.",
   "@fileOperations.transferDialog.mergeInfoMany": {
@@ -397,9 +397,29 @@
   "@fileOperations.transferDialog.policyAskEach": {
     "sourceHash": "4302843"
   },
+  "fileOperations.transferDialog.presetOverwriteNote": "{reach, select, smaller {Dit venster ging open met de instelling om bestanden die er al staan te overschrijven als ze kleiner zijn.} older {Dit venster ging open met de instelling om bestanden die er al staan te overschrijven als ze ouder zijn.} other {Dit venster ging open met de instelling om de bestanden die er al staan te overschrijven.}}",
+  "@fileOperations.transferDialog.presetOverwriteNote": {
+    "sourceHash": "241c70e"
+  },
   "fileOperations.transferDialog.rememberedOverwriteNote": "{reach, select, smaller {Je opgeslagen keuze overschrijft bestanden die er al staan en kleiner zijn.} older {Je opgeslagen keuze overschrijft bestanden die er al staan en ouder zijn.} other {Je opgeslagen keuze overschrijft de bestanden die er al staan.}}",
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.toggle": "Mac-specifieke verborgen bestanden overslaan (.DS_Store, ._*)",
+  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
+    "sourceHash": "0f28753"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Niet meer vragen",
+  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+    "sourceHash": "3f6e4da"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Standaard meegenomen",
+  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+    "sourceHash": "23a2743"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Standaard overgeslagen",
+  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+    "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Deze keuze onthouden",
   "@fileOperations.transferDialog.rememberChoice": {
@@ -417,13 +437,13 @@
   "@fileOperations.transferDialog.typeMismatchWarning": {
     "sourceHash": "76f1ab1"
   },
-  "fileOperations.transferDialog.titleVerbOnly": "{verb, select, copy {Kopieer} move {Verplaats} compress {Comprimeer} delete {Verwijder} other {Naar prullenmand}}",
+  "fileOperations.transferDialog.titleVerbOnly": "{platform, select, windows {{verb, select, copy {Kopieer} move {Verplaats} compress {Comprimeer} delete {Verwijder} other {Naar prullenbak}}} other {{verb, select, copy {Kopieer} move {Verplaats} compress {Comprimeer} delete {Verwijder} other {Naar prullenmand}}}}",
   "@fileOperations.transferDialog.titleVerbOnly": {
-    "sourceHash": "b18b6e3"
+    "sourceHash": "61043bf"
   },
-  "fileOperations.transferDialog.titleWithCounts": "{verb, select, copy {Kopieer} move {Verplaats} compress {Comprimeer} delete {Verwijder} other {Naar prullenmand}} {phrase}",
+  "fileOperations.transferDialog.titleWithCounts": "{platform, select, windows {{verb, select, copy {Kopieer {phrase}} move {Verplaats {phrase}} compress {Comprimeer {phrase}} delete {Verwijder {phrase}} other {Verplaats {phrase} naar de prullenbak}}} other {{verb, select, copy {Kopieer} move {Verplaats} compress {Comprimeer} delete {Verwijder} other {Naar prullenmand}} {phrase}}}",
   "@fileOperations.transferDialog.titleWithCounts": {
-    "sourceHash": "d21c910"
+    "sourceHash": "9892d81"
   },
   "fileOperations.transferDialog.filesPart": "{countText} {count, plural, one {bestand} other {bestanden}}",
   "@fileOperations.transferDialog.filesPart": {
@@ -485,9 +505,9 @@
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
   },
-  "fileOperations.transferProgress.scanTitleTrash": "Onderdelen tellen voor de prullenmand…",
+  "fileOperations.transferProgress.scanTitleTrash": "{platform, select, windows {Onderdelen tellen voor de prullenbak…} other {Onderdelen tellen voor de prullenmand…}}",
   "@fileOperations.transferProgress.scanTitleTrash": {
-    "sourceHash": "6df6c7f"
+    "sourceHash": "44b29fd"
   },
   "fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": "Terugdraaien kan niet bij het verplaatsen tussen volumes. Cmdr verwijdert elk origineel zodra de kopie veilig op zijn plek staat, dus er is geen origineel meer over om naar terug te gaan. Met Annuleer stopt Cmdr het verplaatsen, en elk bestand blijft heel aan de ene of de andere kant.",
   "@fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": {
@@ -521,6 +541,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Bezig met oude tags terugzetten} one {Bezig met oude tags terugzetten op {countText} bestand} other {Bezig met oude tags terugzetten op {countText} bestanden}}…",
+  "@fileOperations.transferProgress.titleReversalRestoringTags": {
+    "sourceHash": "71e6947"
+  },
   "fileOperations.transferProgress.titleReversalRenamingBack": "{count, plural, =0 {Bezig met oude namen terugzetten} one {Bezig met de oude naam terugzetten} other {Bezig met {countText} oude namen terugzetten}}…",
   "@fileOperations.transferProgress.titleReversalRenamingBack": {
     "sourceHash": "2ad8510"
@@ -529,13 +553,13 @@
   "@fileOperations.transferProgress.titleCancelling": {
     "sourceHash": "7d0901a"
   },
-  "fileOperations.transferProgress.canceledAlertTitle": "{type, select, copy {Kopiëren geannuleerd} move {Verplaatsen geannuleerd} compress {Comprimeren geannuleerd} delete {Verwijderen geannuleerd} trash {Verplaatsen naar prullenmand geannuleerd} other {Geannuleerd}}",
+  "fileOperations.transferProgress.canceledAlertTitle": "{platform, select, windows {{type, select, copy {Kopiëren geannuleerd} move {Verplaatsen geannuleerd} compress {Comprimeren geannuleerd} delete {Verwijderen geannuleerd} trash {Verplaatsen naar prullenbak geannuleerd} other {Geannuleerd}}} other {{type, select, copy {Kopiëren geannuleerd} move {Verplaatsen geannuleerd} compress {Comprimeren geannuleerd} delete {Verwijderen geannuleerd} trash {Verplaatsen naar prullenmand geannuleerd} other {Geannuleerd}}}}",
   "@fileOperations.transferProgress.canceledAlertTitle": {
-    "sourceHash": "3cba939"
+    "sourceHash": "b041c89"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} move {Je hebt het verplaatsen geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven waar ze terechtgekomen zijn.} compress {Je hebt het comprimeren geannuleerd.} delete {Je hebt het verwijderen geannuleerd. De bestanden die tot nu toe zijn verwijderd, zijn weg en de rest staat er nog.} trash {Je hebt het verplaatsen naar de prullenmand geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenmand en de rest staat er nog.} other {Je hebt deze bewerking geannuleerd.}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} move {Je hebt het verplaatsen geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven waar ze terechtgekomen zijn.} compress {Je hebt het comprimeren geannuleerd.} delete {Je hebt het verwijderen geannuleerd. De bestanden die tot nu toe zijn verwijderd, zijn weg en de rest staat er nog.} trash {Je hebt het verplaatsen naar de prullenbak geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenbak en de rest staat er nog.} other {Je hebt deze bewerking geannuleerd.}}} other {{type, select, copy {Je hebt het kopiëren geannuleerd. De bestanden die tot nu toe zijn gekopieerd, blijven waar ze zijn.} move {Je hebt het verplaatsen geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven waar ze terechtgekomen zijn.} compress {Je hebt het comprimeren geannuleerd.} delete {Je hebt het verwijderen geannuleerd. De bestanden die tot nu toe zijn verwijderd, zijn weg en de rest staat er nog.} trash {Je hebt het verplaatsen naar de prullenmand geannuleerd. De bestanden die tot nu toe zijn verplaatst, blijven in de prullenmand en de rest staat er nog.} other {Je hebt deze bewerking geannuleerd.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "1d1de76"
+    "sourceHash": "c2ed004"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Bezig met annuleren… (opschonen)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -605,9 +629,33 @@
   "@fileOperations.transferProgress.conflictPolicyCaption": {
     "sourceHash": "cec5c27"
   },
-  "fileOperations.transferProgress.titleDone": "{type, select, copy {{count, plural, =0 {Niets gekopieerd} one {{countText} bestand gekopieerd} other {{countText} bestanden gekopieerd}}} move {{count, plural, =0 {Niets verplaatst} one {{countText} bestand verplaatst} other {{countText} bestanden verplaatst}}} delete {{count, plural, =0 {Niets verwijderd} one {{countText} bestand verwijderd} other {{countText} bestanden verwijderd}}} trash {{count, plural, =0 {Niets naar de prullenmand verplaatst} one {{countText} bestand naar de prullenmand verplaatst} other {{countText} bestanden naar de prullenmand verplaatst}}} compress {{count, plural, =0 {Niets gecomprimeerd} one {{countText} bestand gecomprimeerd} other {{countText} bestanden gecomprimeerd}}} other {Gereed}}",
+  "fileOperations.transferProgress.policyName.skip": "Overslaan",
+  "@fileOperations.transferProgress.policyName.skip": {
+    "sourceHash": "28d0359"
+  },
+  "fileOperations.transferProgress.policyName.overwrite": "Overschrijven",
+  "@fileOperations.transferProgress.policyName.overwrite": {
+    "sourceHash": "b24963e"
+  },
+  "fileOperations.transferProgress.policyName.overwriteSmaller": "Overschrijven indien kleiner",
+  "@fileOperations.transferProgress.policyName.overwriteSmaller": {
+    "sourceHash": "0473dc5"
+  },
+  "fileOperations.transferProgress.policyName.overwriteOlder": "Overschrijven indien ouder",
+  "@fileOperations.transferProgress.policyName.overwriteOlder": {
+    "sourceHash": "6c111a2"
+  },
+  "fileOperations.transferProgress.policyName.askEach": "Per bestand vragen",
+  "@fileOperations.transferProgress.policyName.askEach": {
+    "sourceHash": "4302843"
+  },
+  "fileOperations.transferProgress.policyName.rename": "Naam wijzigen",
+  "@fileOperations.transferProgress.policyName.rename": {
+    "sourceHash": "3064d79"
+  },
+  "fileOperations.transferProgress.titleDone": "{platform, select, windows {{type, select, copy {{count, plural, =0 {Niets gekopieerd} one {{countText} bestand gekopieerd} other {{countText} bestanden gekopieerd}}} move {{count, plural, =0 {Niets verplaatst} one {{countText} bestand verplaatst} other {{countText} bestanden verplaatst}}} delete {{count, plural, =0 {Niets verwijderd} one {{countText} bestand verwijderd} other {{countText} bestanden verwijderd}}} trash {{count, plural, =0 {Niets naar de prullenbak verplaatst} one {{countText} bestand naar de prullenbak verplaatst} other {{countText} bestanden naar de prullenbak verplaatst}}} compress {{count, plural, =0 {Niets gecomprimeerd} one {{countText} bestand gecomprimeerd} other {{countText} bestanden gecomprimeerd}}} other {Gereed}}} other {{type, select, copy {{count, plural, =0 {Niets gekopieerd} one {{countText} bestand gekopieerd} other {{countText} bestanden gekopieerd}}} move {{count, plural, =0 {Niets verplaatst} one {{countText} bestand verplaatst} other {{countText} bestanden verplaatst}}} delete {{count, plural, =0 {Niets verwijderd} one {{countText} bestand verwijderd} other {{countText} bestanden verwijderd}}} trash {{count, plural, =0 {Niets naar de prullenmand verplaatst} one {{countText} bestand naar de prullenmand verplaatst} other {{countText} bestanden naar de prullenmand verplaatst}}} compress {{count, plural, =0 {Niets gecomprimeerd} one {{countText} bestand gecomprimeerd} other {{countText} bestanden gecomprimeerd}}} other {Gereed}}}}",
   "@fileOperations.transferProgress.titleDone": {
-    "sourceHash": "3db0154"
+    "sourceHash": "74225e6"
   },
   "fileOperations.transferProgress.doneSummaryRate": "<size></size> in {duration}, gemiddeld <rate></rate>/s",
   "@fileOperations.transferProgress.doneSummaryRate": {
@@ -645,9 +693,9 @@
   "@fileOperations.transferProgress.titleRemovingOriginals": {
     "sourceHash": "15a457d"
   },
-  "fileOperations.transferProgress.titleActive": "{gerund, select, copy {Bezig met kopiëren} move {Bezig met verplaatsen} compress {Bezig met comprimeren} delete {Bezig met verwijderen} other {Naar prullenmand verplaatsen}}…",
+  "fileOperations.transferProgress.titleActive": "{platform, select, windows {{gerund, select, copy {Bezig met kopiëren} move {Bezig met verplaatsen} compress {Bezig met comprimeren} delete {Bezig met verwijderen} other {Naar prullenbak verplaatsen}}…} other {{gerund, select, copy {Bezig met kopiëren} move {Bezig met verplaatsen} compress {Bezig met comprimeren} delete {Bezig met verwijderen} other {Naar prullenmand verplaatsen}}…}}",
   "@fileOperations.transferProgress.titleActive": {
-    "sourceHash": "0c636e5"
+    "sourceHash": "f40304c"
   },
   "fileOperations.transferProgress.stageScanning": "Doorzoeken",
   "@fileOperations.transferProgress.stageScanning": {
@@ -797,25 +845,25 @@
   "@fileOperations.sourcesGone.title": {
     "sourceHash": "9f8e2cb"
   },
-  "fileOperations.sourcesGone.message": "{type, select, copy {{goneText} van de {totalText} onderdelen die gekopieerd zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} move {{goneText} van de {totalText} onderdelen die verplaatst zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} delete {{goneText} van de {totalText} onderdelen die verwijderd zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} trash {{goneText} van de {totalText} onderdelen die naar de prullenmand verplaatst zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} other {{goneText} van de {totalText} onderdelen van deze bewerking {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.}}",
+  "fileOperations.sourcesGone.message": "{platform, select, windows {{type, select, copy {{goneText} van de {totalText} onderdelen die gekopieerd zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} move {{goneText} van de {totalText} onderdelen die verplaatst zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} delete {{goneText} van de {totalText} onderdelen die verwijderd zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} trash {{goneText} van de {totalText} onderdelen die naar de prullenbak verplaatst zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} other {{goneText} van de {totalText} onderdelen van deze bewerking {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.}}} other {{type, select, copy {{goneText} van de {totalText} onderdelen die gekopieerd zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} move {{goneText} van de {totalText} onderdelen die verplaatst zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} delete {{goneText} van de {totalText} onderdelen die verwijderd zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} trash {{goneText} van de {totalText} onderdelen die naar de prullenmand verplaatst zouden worden, {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} other {{goneText} van de {totalText} onderdelen van deze bewerking {gone, plural, one {is} other {zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.}}}}",
   "@fileOperations.sourcesGone.message": {
-    "sourceHash": "0512078"
+    "sourceHash": "bb8d9df"
   },
   "fileOperations.sourcesGone.moreItems": "{count, plural, one {en nog {countText} onderdeel} other {en nog {countText} onderdelen}}",
   "@fileOperations.sourcesGone.moreItems": {
     "sourceHash": "c39507d"
   },
-  "fileOperations.sourcesGone.continue": "{type, select, copy {Kopieer de rest} move {Verplaats de rest} delete {Verwijder de rest} trash {Verplaats de rest naar de prullenmand} other {Ga door met de rest}}",
+  "fileOperations.sourcesGone.continue": "{platform, select, windows {{type, select, copy {Kopieer de rest} move {Verplaats de rest} delete {Verwijder de rest definitief} trash {Verwijder de rest} other {Ga door met de rest}}} other {{type, select, copy {Kopieer de rest} move {Verplaats de rest} delete {Verwijder de rest} trash {Verplaats de rest naar de prullenmand} other {Ga door met de rest}}}}",
   "@fileOperations.sourcesGone.continue": {
-    "sourceHash": "2790bfb"
+    "sourceHash": "079ea59"
   },
-  "fileOperations.sourcesGone.heldToast": "{type, select, copy {Een bewerking die wacht om te kopiëren, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} move {Een bewerking die wacht om te verplaatsen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} delete {Een bewerking die wacht om te verwijderen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} trash {Een bewerking die wacht om naar de prullenmand te verplaatsen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} other {Een wachtende bewerking heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.}}",
+  "fileOperations.sourcesGone.heldToast": "{platform, select, windows {{type, select, copy {Een bewerking die wacht om te kopiëren, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} move {Een bewerking die wacht om te verplaatsen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} delete {Een bewerking die wacht om te verwijderen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} trash {Een bewerking die wacht om naar de prullenbak te verplaatsen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} other {Een wachtende bewerking heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.}}} other {{type, select, copy {Een bewerking die wacht om te kopiëren, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} move {Een bewerking die wacht om te verplaatsen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} delete {Een bewerking die wacht om te verwijderen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} trash {Een bewerking die wacht om naar de prullenmand te verplaatsen, heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.} other {Een wachtende bewerking heeft een vraag voor je. Je ziet de vraag zodra het geopende venster sluit.}}}}",
   "@fileOperations.sourcesGone.heldToast": {
-    "sourceHash": "75f645d"
+    "sourceHash": "fc21ca7"
   },
-  "fileOperations.sourcesGone.nothingLeftToast": "{type, select, copy {Niets meer te kopiëren: {total, plural, one {het onderdeel dat gekopieerd zou worden, is} other {alle {totalText} onderdelen die gekopieerd zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} move {Niets meer te verplaatsen: {total, plural, one {het onderdeel dat verplaatst zou worden, is} other {alle {totalText} onderdelen die verplaatst zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} delete {Niets meer te verwijderen: {total, plural, one {het onderdeel dat verwijderd zou worden, is} other {alle {totalText} onderdelen die verwijderd zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} trash {Niets meer naar de prullenmand te verplaatsen: {total, plural, one {het onderdeel dat naar de prullenmand verplaatst zou worden, is} other {alle {totalText} onderdelen die naar de prullenmand verplaatst zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} other {Niets meer te doen: {total, plural, one {het onderdeel van deze bewerking is} other {alle {totalText} onderdelen van deze bewerking zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.}}",
+  "fileOperations.sourcesGone.nothingLeftToast": "{platform, select, windows {{type, select, copy {Niets meer te kopiëren: {total, plural, one {het onderdeel dat gekopieerd zou worden, is} other {alle {totalText} onderdelen die gekopieerd zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} move {Niets meer te verplaatsen: {total, plural, one {het onderdeel dat verplaatst zou worden, is} other {alle {totalText} onderdelen die verplaatst zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} delete {Niets meer te verwijderen: {total, plural, one {het onderdeel dat verwijderd zou worden, is} other {alle {totalText} onderdelen die verwijderd zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} trash {Niets meer naar de prullenbak te verplaatsen: {total, plural, one {het onderdeel dat naar de prullenbak verplaatst zou worden, is} other {alle {totalText} onderdelen die naar de prullenbak verplaatst zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} other {Niets meer te doen: {total, plural, one {het onderdeel van deze bewerking is} other {alle {totalText} onderdelen van deze bewerking zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.}}} other {{type, select, copy {Niets meer te kopiëren: {total, plural, one {het onderdeel dat gekopieerd zou worden, is} other {alle {totalText} onderdelen die gekopieerd zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} move {Niets meer te verplaatsen: {total, plural, one {het onderdeel dat verplaatst zou worden, is} other {alle {totalText} onderdelen die verplaatst zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} delete {Niets meer te verwijderen: {total, plural, one {het onderdeel dat verwijderd zou worden, is} other {alle {totalText} onderdelen die verwijderd zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} trash {Niets meer naar de prullenmand te verplaatsen: {total, plural, one {het onderdeel dat naar de prullenmand verplaatst zou worden, is} other {alle {totalText} onderdelen die naar de prullenmand verplaatst zouden worden, zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.} other {Niets meer te doen: {total, plural, one {het onderdeel van deze bewerking is} other {alle {totalText} onderdelen van deze bewerking zijn}} verplaatst of verwijderd terwijl de bewerking wachtte.}}}}",
   "@fileOperations.sourcesGone.nothingLeftToast": {
-    "sourceHash": "4d62b7d"
+    "sourceHash": "936d7b4"
   },
   "fileOperations.alreadyGone.one": "‘{name}’ was al weg. Waarschijnlijk heeft een andere app het onderdeel verplaatst of verwijderd.",
   "@fileOperations.alreadyGone.one": {
@@ -1002,9 +1050,9 @@
   "@fileOperations.rollbackConfirm.bodyStopAndMoveBack": {
     "sourceHash": "a058f98"
   },
-  "fileOperations.rollbackConfirm.titleFinish": "Het terugdraaien van deze bewerking voltooien?",
-  "@fileOperations.rollbackConfirm.titleFinish": {
-    "sourceHash": "cfc998a"
+  "fileOperations.rollbackConfirm.titleRest": "De rest terugdraaien?",
+  "@fileOperations.rollbackConfirm.titleRest": {
+    "sourceHash": "08a5c9b"
   },
   "fileOperations.rollbackConfirm.bodyUndoByDeleting": "Dit verwijdert de bestanden en mappen die de bewerking heeft aangemaakt. Cmdr slaat alles over waar het niet zeker van is, dus er kan wat achterblijven.",
   "@fileOperations.rollbackConfirm.bodyUndoByDeleting": {
@@ -1018,6 +1066,10 @@
   "@fileOperations.rollbackConfirm.bodyUndoByRenamingBack": {
     "sourceHash": "37932e7"
   },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTags": "Dit geeft de bestanden de tags terug die ze eerder hadden. Cmdr slaat elk bestand over waarvan de tags sindsdien zijn gewijzigd, dus sommige houden misschien hun huidige tags.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTags": {
+    "sourceHash": "9dc7b0d"
+  },
   "fileOperations.rollbackConfirm.leaveAsIs": "Laat het zo",
   "@fileOperations.rollbackConfirm.leaveAsIs": {
     "sourceHash": "2352119"
@@ -1030,9 +1082,33 @@
   "@fileOperations.rollbackConfirm.rollBack": {
     "sourceHash": "931f703"
   },
-  "fileOperations.rollbackConfirm.finishRollBack": "Voltooi terugdraaien",
-  "@fileOperations.rollbackConfirm.finishRollBack": {
-    "sourceHash": "dbe3771"
+  "fileOperations.rollbackConfirm.rollBackRest": "De rest terugdraaien",
+  "@fileOperations.rollbackConfirm.rollBackRest": {
+    "sourceHash": "f954882"
+  },
+  "fileOperations.rollbackConfirm.titleSelected": "De geselecteerde onderdelen terugdraaien?",
+  "@fileOperations.rollbackConfirm.titleSelected": {
+    "sourceHash": "94d4cad"
+  },
+  "fileOperations.rollbackConfirm.rollBackSelected": "Selectie terugdraaien",
+  "@fileOperations.rollbackConfirm.rollBackSelected": {
+    "sourceHash": "32a94c5"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": "Dit verwijdert de geselecteerde bestanden en mappen die de bewerking heeft aangemaakt. Cmdr slaat alles over waar het niet zeker van is, dus er kan wat achterblijven.",
+  "@fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": {
+    "sourceHash": "a2ed919"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "Dit zet de geselecteerde bestanden terug waar ze vandaan kwamen. Cmdr slaat alles over waar het niet zeker van is, dus er kan wat blijven staan.",
+  "@fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": {
+    "sourceHash": "b90e365"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": "Dit geeft de geselecteerde bestanden hun oude namen terug. Cmdr slaat alles over waar het niet zeker van is, dus sommige houden misschien hun huidige naam.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": {
+    "sourceHash": "2d2606f"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": "Dit geeft de geselecteerde bestanden de tags terug die ze eerder hadden. Cmdr slaat elk bestand over waarvan de tags sindsdien zijn gewijzigd, dus sommige houden misschien hun huidige tags.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": {
+    "sourceHash": "e388f91"
   },
   "fileOperations.cancelRollback.doneDeleting": "{count, plural, one {Het onderdeel dat Cmdr had geschreven, is verwijderd.} other {Alles wat Cmdr had geschreven, is verwijderd: {countText} onderdelen.}}",
   "@fileOperations.cancelRollback.doneDeleting": {
@@ -1074,49 +1150,49 @@
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
   },
-  "fileOperations.cancelRollback.reason.drift.counted": "{countText} {count, plural, one {onderdeel} other {onderdelen}} ongemoeid gelaten: daar is iets aan gewijzigd nadat Cmdr er klaar mee was.",
+  "fileOperations.cancelRollback.reason.drift.counted": "{count, plural, one {{countText} onderdeel ongemoeid gelaten: daar is iets aan gewijzigd nadat Cmdr er klaar mee was.} other {{countText} onderdelen ongemoeid gelaten: daar is iets aan gewijzigd nadat Cmdr er klaar mee was.}}",
   "@fileOperations.cancelRollback.reason.drift.counted": {
-    "sourceHash": "233b2f5"
+    "sourceHash": "b7514e3"
   },
   "fileOperations.cancelRollback.reason.unverifiable.named": "{name} ongemoeid gelaten: Cmdr kon niet controleren of daar iets aan gewijzigd is.",
   "@fileOperations.cancelRollback.reason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "fileOperations.cancelRollback.reason.unverifiable.counted": "{countText} {count, plural, one {onderdeel} other {onderdelen}} ongemoeid gelaten: Cmdr kon niet controleren of daar iets aan gewijzigd is.",
+  "fileOperations.cancelRollback.reason.unverifiable.counted": "{count, plural, one {{countText} onderdeel ongemoeid gelaten: Cmdr kon niet controleren of daar iets aan gewijzigd is.} other {{countText} onderdelen ongemoeid gelaten: Cmdr kon niet controleren of daar iets aan gewijzigd is.}}",
   "@fileOperations.cancelRollback.reason.unverifiable.counted": {
-    "sourceHash": "25fe620"
+    "sourceHash": "f352e13"
   },
   "fileOperations.cancelRollback.reason.spotTaken.named": "{name} laten staan: op de oude plek staat nu iets anders.",
   "@fileOperations.cancelRollback.reason.spotTaken.named": {
     "sourceHash": "5e38d8d"
   },
-  "fileOperations.cancelRollback.reason.spotTaken.counted": "{countText} {count, plural, one {onderdeel} other {onderdelen}} laten staan: op de oude plek staat nu iets anders.",
+  "fileOperations.cancelRollback.reason.spotTaken.counted": "{count, plural, one {{countText} onderdeel laten staan: op de oude plek staat nu iets anders.} other {{countText} onderdelen laten staan: op de oude plekken staat nu iets anders.}}",
   "@fileOperations.cancelRollback.reason.spotTaken.counted": {
-    "sourceHash": "a55ac9a"
+    "sourceHash": "aae0dc9"
   },
   "fileOperations.cancelRollback.reason.folderNotEmpty.named": "Map {name} ongemoeid gelaten: er staat nu iets in.",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.named": {
     "sourceHash": "b487d24"
   },
-  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "{countText} {count, plural, one {map} other {mappen}} ongemoeid gelaten: er staat nu iets in.",
+  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "{count, plural, one {{countText} map ongemoeid gelaten: er staat nu iets in.} other {{countText} mappen ongemoeid gelaten: er staat nu iets in.}}",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "fileOperations.cancelRollback.reason.failed.named": "{name} terugdraaien lukte niet. De schijf is misschien niet verbonden of alleen-lezen.",
   "@fileOperations.cancelRollback.reason.failed.named": {
     "sourceHash": "d22eda5"
   },
-  "fileOperations.cancelRollback.reason.failed.counted": "{countText} {count, plural, one {onderdeel} other {onderdelen}} terugdraaien lukte niet. De schijf is misschien niet verbonden of alleen-lezen.",
+  "fileOperations.cancelRollback.reason.failed.counted": "{count, plural, one {{countText} onderdeel terugdraaien lukte niet. De schijf is misschien niet verbonden of alleen-lezen.} other {{countText} onderdelen terugdraaien lukte niet. De schijf is misschien niet verbonden of alleen-lezen.}}",
   "@fileOperations.cancelRollback.reason.failed.counted": {
-    "sourceHash": "fa172fb"
+    "sourceHash": "69b4096"
   },
   "fileOperations.cancelRollback.reason.locked.named": "{name} laten staan: daar zit een beveiliging op die Cmdr niet kan opheffen.",
   "@fileOperations.cancelRollback.reason.locked.named": {
     "sourceHash": "5d36672"
   },
-  "fileOperations.cancelRollback.reason.locked.counted": "{countText} {count, plural, one {onderdeel} other {onderdelen}} laten staan: daar zit een beveiliging op die Cmdr niet kan opheffen.",
+  "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {{countText} onderdeel laten staan: daar zit een beveiliging op die Cmdr niet kan opheffen.} other {{countText} onderdelen laten staan: daar zit een beveiliging op die Cmdr niet kan opheffen.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
-    "sourceHash": "4830a5e"
+    "sourceHash": "17d44dd"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "{name} verwijderen lukte niet: een onvolledig exemplaar dat op de bestemming is blijven staan. Je kunt het gerust verwijderen, en Cmdr probeert het opnieuw de volgende keer dat het verbinding maakt met de bestemming.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1230,9 +1306,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "Onthoud in Sleutelhanger",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Onthoud in Sleutelhanger} windows {Onthoud wachtwoord} other {Onthoud in sleutelhanger}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "3fd7384"
+    "sourceHash": "42237e1"
   },
   "fileOperations.resticPassword.checking": "Wachtwoord controleren…",
   "@fileOperations.resticPassword.checking": {
@@ -1250,13 +1326,13 @@
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Deze mapnaam is te lang ({byteCount}/{maxBytes} bytes)} other {Deze bestandsnaam is te lang ({byteCount}/{maxBytes} bytes)}}",
+  "fileOperations.validation.nameTooLong": "{kind, select, folder {Mapnaam is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})} other {Bestandsnaam is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})}}",
   "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "76a85fd"
+    "sourceHash": "4978a6f"
   },
-  "fileOperations.validation.pathTooLong": "Het volledige pad is te lang ({byteCount}/{maxBytes} bytes)",
+  "fileOperations.validation.pathTooLong": "Volledig pad is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})",
   "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "1658c7a"
+    "sourceHash": "9aa3b43"
   },
   "fileOperations.validation.extensionChangeBlocked": "De bestandsextensie wijzigen is niet toegestaan (was ‘{oldExt}’)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1274,21 +1350,25 @@
   "@fileOperations.validation.pathEmpty": {
     "sourceHash": "c7afbbc"
   },
-  "fileOperations.validation.pathNotAbsolute": "Het pad moet absoluut zijn (begint met /)",
+  "fileOperations.validation.pathNotAbsolute": "{platform, select, windows {Het pad moet absoluut zijn (begint met een stationsletter, zoals C:\\, of een gedeelde map, zoals \\\\server\\share)} other {Het pad moet absoluut zijn (begint met /)}}",
   "@fileOperations.validation.pathNotAbsolute": {
-    "sourceHash": "3c08374"
+    "sourceHash": "f910f77"
+  },
+  "fileOperations.validation.pathShareMissing": "Voeg na de server de naam van de gedeelde map toe, zoals \\\\server\\share",
+  "@fileOperations.validation.pathShareMissing": {
+    "sourceHash": "53f173e"
   },
   "fileOperations.validation.pathNullChar": "Het pad bevat een null-teken",
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Het pad is te lang ({byteCount}/{maxBytes} bytes)",
+  "fileOperations.validation.pathTotalTooLong": "Pad is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})",
   "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "30aca7d"
+    "sourceHash": "dd75780"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Een mapnaam in het pad is te lang ({byteCount}/{maxBytes} bytes)",
+  "fileOperations.validation.pathSegmentTooLong": "Een mapnaam in het pad is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})",
   "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "75b2602"
+    "sourceHash": "c0773d3"
   },
   "fileOperations.transferTree.treeLabel": "Bestanden in deze bewerking",
   "@fileOperations.transferTree.treeLabel": {

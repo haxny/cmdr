@@ -13,7 +13,9 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use crate::rt::Instant;
 
 use crate::ignore_poison::IgnorePoison;
 
@@ -68,7 +70,7 @@ impl LogRollup {
     /// lost) and once per interval after that; `None` in between, where the
     /// occurrence is counted into the next batch.
     pub fn record(&self, key: &str) -> Option<RollupBatch> {
-        self.record_at(key, Instant::now())
+        self.record_at(key, crate::rt::now())
     }
 
     /// [`record`](Self::record) with the clock injected, so the rules are
@@ -157,7 +159,7 @@ mod tests {
         rollup.record_at("root", t0).expect("root's first line");
         assert!(rollup.record_at("root", t0).is_none(), "root is now inside its window");
         let batch = rollup
-            .record_at("naspi", t0)
+            .record_at("testshare", t0)
             .expect("a different share is on its own clock");
         assert_eq!(batch.count, 1);
     }
@@ -190,10 +192,10 @@ mod tests {
     fn forgetting_a_key_restores_its_immediate_first_line() {
         let t0 = Instant::now();
         let rollup = LogRollup::new(WINDOW);
-        rollup.record_at("naspi", t0).expect("the first line");
-        assert!(rollup.record_at("naspi", t0).is_none());
-        rollup.forget("naspi");
-        let batch = rollup.record_at("naspi", t0).expect("a forgotten key logs again");
+        rollup.record_at("testshare", t0).expect("the first line");
+        assert!(rollup.record_at("testshare", t0).is_none());
+        rollup.forget("testshare");
+        let batch = rollup.record_at("testshare", t0).expect("a forgotten key logs again");
         assert_eq!(batch.count, 1);
     }
 }

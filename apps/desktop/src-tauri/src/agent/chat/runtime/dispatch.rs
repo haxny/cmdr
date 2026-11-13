@@ -1,7 +1,7 @@
 //! The tool-dispatch seam: how a turn executes one tool call, and how it withdraws
 //! evidence for results the prompt dropped.
 //!
-//! The real impl routes through the agent's read-only dispatch view; tests inject a
+//! The real impl routes through `agent::tool_gate`; tests inject a
 //! scripted double, so [`run_turn`](super::run_turn) needs no Tauri app.
 
 use std::path::PathBuf;
@@ -12,13 +12,13 @@ use tauri::{AppHandle, Runtime};
 
 use super::LOG_TARGET;
 use crate::agent::llm::types::{AgentToolCall, AgentToolResult};
-use crate::agent::tools::propose::evidence::EvidenceScope;
-use crate::agent::tools::propose::rename::RenameProposalSnapshot;
-pub use crate::agent::tools::view::CallContext;
-use crate::mcp::{Access, tool_access};
+pub use crate::agent::tool_gate::CallContext;
+use crate::tools::propose::evidence::EvidenceScope;
+use crate::tools::propose::rename::RenameProposalSnapshot;
+use crate::tools::{Access, tool_access};
 
-/// How the runtime executes one tool call. The real impl routes through the agent's
-/// read-only dispatch view ([`AppHandleDispatcher`]); tests inject a scripted double,
+/// How the runtime executes one tool call. The real impl routes through `agent::tool_gate`
+/// ([`AppHandleDispatcher`]); tests inject a scripted double,
 /// so [`run_turn`](super::run_turn) needs no Tauri app.
 pub trait ToolDispatcher: Send + Sync {
     /// Run `call` in `turn`: the turn's origin (the gate reads it) and its Stop. The turn
@@ -39,7 +39,7 @@ pub trait ToolDispatcher: Send + Sync {
     }
 
     /// The memory folder, so a tool line can name a `memory_write` path as a place to go
-    /// (`tools::line::subject_of`). App state, so it rides this seam beside the evidence. Default
+    /// (`agent::line::subject_of`). App state, so it rides this seam beside the evidence. Default
     /// `None`: the path then shows as plain text, which costs a test double nothing. ⚠️ A
     /// wrapping dispatcher must forward it.
     fn memory_root(&self) -> Option<PathBuf> {
@@ -86,10 +86,14 @@ pub(super) async fn dispatch_until_stopped(
 
 /// Whether Stop may drop a call of this access class mid-flight. Exhaustive, so a new class
 /// is a decision here.
+/// A call that opens something a person answers, or changes something, runs to its own bounded end: a
+/// question comes down on the turn's token (`tools/ask.rs`), and a yes lets the handler finish.
 fn stop_may_abandon(access: Option<Access>) -> bool {
     match access {
-        Some(Access::Read | Access::Session | Access::Write) | None => true,
-        Some(Access::Propose | Access::Memory) => false,
+        Some(Access::Read | Access::ReadContents | Access::Session | Access::AppState | Access::DevOnly(_)) | None => {
+            true
+        }
+        Some(Access::Propose | Access::Memory | Access::Initiate | Access::LightWrite | Access::Sensitive) => false,
     }
 }
 
@@ -109,8 +113,8 @@ fn cancelled(call: &AgentToolCall) -> ToolDispatchOutcome {
     }
 }
 
-/// The production dispatcher: every call goes through `agent::tools::view::dispatch`,
-/// the read-only choke point (an unknown or write name is refused before `execute_tool`).
+/// The production dispatcher: every call goes through `agent::tool_gate::dispatch`, where `admit`
+/// decides before `execute_tool`.
 pub struct AppHandleDispatcher<R: Runtime> {
     app: AppHandle<R>,
     /// The chat thread this dispatcher serves. Evidence is scoped to it, so facts delivered
@@ -130,7 +134,7 @@ impl<R: Runtime> AppHandleDispatcher<R> {
 impl<R: Runtime> ToolDispatcher for AppHandleDispatcher<R> {
     fn dispatch<'a>(&'a self, call: &'a AgentToolCall, turn: CallContext<'a>) -> BoxFuture<'a, ToolDispatchOutcome> {
         async move {
-            let outcome = crate::agent::tools::view::dispatch(&self.app, self.scope, call, turn).await;
+            let outcome = crate::agent::tool_gate::dispatch(&self.app, self.scope, call, turn).await;
             ToolDispatchOutcome {
                 result: outcome.result,
                 proposal: outcome.proposal,
@@ -148,7 +152,7 @@ impl<R: Runtime> ToolDispatcher for AppHandleDispatcher<R> {
             "revoking evidence for {} dropped tool result(s): {call_ids:?}",
             call_ids.len()
         );
-        crate::agent::tools::propose::rename::revoke_image_facts_evidence(&self.app, call_ids);
+        crate::tools::propose::rename::revoke_image_facts_evidence(&self.app, call_ids);
     }
 
     fn memory_root(&self) -> Option<PathBuf> {
@@ -158,9 +162,35 @@ impl<R: Runtime> ToolDispatcher for AppHandleDispatcher<R> {
 
 /// True when a dispatch result is a real answer rather than a refusal or a handler problem.
 ///
-/// The judgement itself is [`AgentToolResult::reports_a_problem`], on the type, since the tools
-/// view asks the same question and importing this module from there would point `agent::tools`
+/// The judgement itself is [`AgentToolResult::reports_a_problem`], on the type, since the tool
+/// gate asks the same question and importing this module from there would point `agent::tool_gate`
 /// back at `agent::chat`.
 pub fn dispatch_ok(result: &AgentToolResult) -> bool {
     !result.reports_a_problem()
+}
+
+#[cfg(test)]
+mod stop_tests {
+    use super::*;
+
+    #[test]
+    fn stop_never_drops_a_call_that_a_person_may_have_said_yes_to() {
+        for access in [
+            Access::Sensitive,
+            Access::Initiate,
+            Access::LightWrite,
+            Access::Propose,
+            Access::Memory,
+        ] {
+            assert!(!stop_may_abandon(Some(access)), "{access:?}");
+        }
+    }
+
+    #[test]
+    fn stop_drops_a_call_that_only_reads_or_moves_the_view() {
+        for access in [Access::Read, Access::ReadContents, Access::Session, Access::AppState] {
+            assert!(stop_may_abandon(Some(access)), "{access:?}");
+        }
+        assert!(stop_may_abandon(None));
+    }
 }

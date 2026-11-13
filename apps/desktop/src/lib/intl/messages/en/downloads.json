@@ -24,41 +24,36 @@
     "screenshot": "toast-download.png"
   },
 
-  "downloads.toast.inAppHint": "In-app: Press <chip>{key}</chip> to jump here",
+  "downloads.toast.inAppHint": "In-app: Press <chip></chip> to jump here",
   "@downloads.toast.inAppHint": {
-    "description": "Tip in the download toast teaching the in-app shortcut to jump to the latest download. <chip> wraps the shortcut key, shown as a styled key cap; do not translate the key glyphs themselves. 'In-app' means while Cmdr is the active app.",
-    "placeholders": {
-      "key": "the shortcut keys to show in the chip (e.g. ⌘J) (always key glyphs, never a word, so it reads as a key name in the sentence)"
-    },
+    "description": "Tip in the download toast teaching the in-app shortcut to jump to the latest download. The empty <chip></chip> tag is where the shortcut shows, as a styled key cap (for example ⌘J, or the person's own binding); keep the empty tag where the key belongs in your sentence. 'In-app' means while Cmdr is the active app.",
+    "placeholders": {},
     "screenshot": "toast-download.png"
   },
 
   "downloads.toast.globalHint": "In <em>any</em> app (global shortcut), press <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
-    "description": "Tip in the download toast teaching the system-wide (global) shortcut that jumps to the latest download from any app. <em> emphasizes 'any'; <chip> wraps the shortcut key as a styled key cap (don't translate the key glyphs). 'global shortcut' is the macOS term for a system-wide hotkey.",
+    "description": "Tip in the download toast teaching the system-wide (global) shortcut that jumps to the latest download from any app. <em> emphasizes 'any'; <chip> wraps the shortcut key as a styled key cap (don't translate the key glyphs). 'global shortcut' is the usual term for a system-wide hotkey.",
     "placeholders": {
       "key": "the shortcut keys to show in the chip (e.g. ⌃⌥⌘J) (always key glyphs, never a word, so it reads as a key name in the sentence)"
     },
     "screenshot": "toast-download.png"
   },
 
-  "downloads.toast.summaryBoth": "Jump with <inApp>{inAppKey}</inApp> in-app, <global>{globalKey}</global> globally.",
+  "downloads.toast.summaryBoth": "Jump with <inApp></inApp> in-app, <global>{globalKey}</global> globally.",
   "@downloads.toast.summaryBoth": {
-    "description": "One-line summary in the collapsed download toast when both shortcuts are set: 'Jump with X in-app, Y globally.' <inApp> and <global> wrap the two shortcut key caps (don't translate the key glyphs). 'in-app' = while Cmdr is active; 'globally' = from any app.",
+    "description": "One-line summary in the collapsed download toast when both shortcuts are set: 'Jump with X in-app, Y globally.' The empty <inApp></inApp> tag is where the in-app shortcut's key cap shows (for example ⌘J); keep it empty. <global> wraps the system-wide shortcut's key cap (don't translate the key glyphs). 'in-app' = while Cmdr is active; 'globally' = from any app.",
     "placeholders": {
-      "inAppKey": "the in-app shortcut keys (e.g. ⌘J)",
       "globalKey": "the system-wide shortcut keys (e.g. ⌃⌥⌘J)"
     },
     "screenshot": "toast-download.png",
     "screenshotNote": "The toast Cmdr shows when a download lands, pictured here. Your string is another form of it: the summary when several downloads land at once, the note that one landed in a subfolder, or the tooltip on its expand button."
   },
 
-  "downloads.toast.summaryInApp": "Jump with <inApp>{inAppKey}</inApp> in-app.",
+  "downloads.toast.summaryInApp": "Jump with <inApp></inApp> in-app.",
   "@downloads.toast.summaryInApp": {
-    "description": "One-line summary in the collapsed download toast when only the in-app shortcut is set. <inApp> wraps the shortcut key cap (don't translate the key glyphs). 'in-app' means while Cmdr is the active app.",
-    "placeholders": {
-      "inAppKey": "the in-app shortcut keys (e.g. ⌘J)"
-    },
+    "description": "One-line summary in the collapsed download toast when only the in-app shortcut is set. The empty <inApp></inApp> tag is where the shortcut's key cap shows (for example ⌘J); keep it empty. 'in-app' means while Cmdr is the active app.",
+    "placeholders": {},
     "screenshot": "toast-download.png",
     "screenshotNote": "The toast Cmdr shows when a download lands, pictured here. Your string is another form of it: the summary when several downloads land at once, the note that one landed in a subfolder, or the tooltip on its expand button."
   },
@@ -100,7 +95,7 @@
 
   "downloads.notification.title": "Downloaded {fileName}",
   "@downloads.notification.title": {
-    "description": "Title of the macOS system notification when Cmdr detects a new download, e.g. 'Downloaded report.pdf'.",
+    "description": "Title of the system notification when Cmdr detects a new download, e.g. 'Downloaded report.pdf'.",
     "placeholders": {
       "fileName": "the downloaded file's name (e.g. report.pdf)"
     }
@@ -108,7 +103,7 @@
 
   "downloads.notification.titleMultiple": "Downloaded {count, plural, one {{countText} file} other {{countText} files}}",
   "@downloads.notification.titleMultiple": {
-    "description": "Title of the macOS system notification when several downloads land at once and Cmdr sends one notification for the batch, e.g. 'Downloaded 3 files'. Only used for two or more; a single download uses downloads.notification.title with the file's name.",
+    "description": "Title of the system notification when several downloads land at once and Cmdr sends one notification for the batch, e.g. 'Downloaded 3 files'. Only used for two or more; a single download uses downloads.notification.title with the file's name.",
     "placeholders": {
       "count": "how many downloads landed together (drives the singular/plural form)",
       "countText": "the same number, already formatted for the locale (e.g. 3)"
@@ -117,7 +112,7 @@
 
   "downloads.notification.mostRecent": "Most recent: {fileName}",
   "@downloads.notification.mostRecent": {
-    "description": "Body of the macOS system notification when several downloads land at once, naming the newest of them under the 'Downloaded 3 files' title.",
+    "description": "Body of the system notification when several downloads land at once, naming the newest of them under the 'Downloaded 3 files' title.",
     "placeholders": {
       "fileName": "the newest downloaded file's name (e.g. report.pdf)"
     }
@@ -138,19 +133,19 @@
     "description": "Primary button on the empty-downloads toast that opens the Downloads folder. 'Downloads' is the folder name; keep it capitalized."
   },
 
-  "downloads.fda.message": "Cmdr needs Full Disk Access to watch your Downloads folder.",
+  "downloads.fda.message": "{platform, select, macos {Cmdr needs Full Disk Access to watch your Downloads folder.} other {Cmdr can’t watch your Downloads folder. Check that the folder exists and that you can open it.}}",
   "@downloads.fda.message": {
-    "description": "Info toast shown when jumping to the latest download fails because Cmdr lacks Full Disk Access. \"Full Disk Access\" is Apple's own macOS permission name: use the wording Apple ships in System Settings for this locale."
+    "description": "Info toast shown when jumping to the latest download can't work because Cmdr isn't watching the Downloads folder. The macos branch gives the cause there, a missing Full Disk Access permission (\"Full Disk Access\" is Apple's own macOS permission name: use the wording Apple ships in System Settings for this locale). The other branch (Windows and Linux, which have no such permission) says what to check instead: that the folder exists and can be opened. \"Downloads\" is the folder's name."
   },
 
   "downloads.fda.dismiss": "Dismiss",
   "@downloads.fda.dismiss": {
-    "description": "Button on the Full-Disk-Access download toast that closes it without doing anything. A short verb."
+    "description": "Button on the toast saying Cmdr can't watch the Downloads folder, shown on every OS. Closes it without doing anything. A short verb."
   },
 
   "downloads.fda.openSystemSettings": "Open System Settings",
   "@downloads.fda.openSystemSettings": {
-    "description": "Primary button on the Full-Disk-Access download toast that opens macOS System Settings to the Full Disk Access pane. \"System Settings\" is Apple's app, and macOS localizes its name: use the one your language's macOS shows (check the reference pile or the app bundle)."
+    "description": "macOS only. Primary button on the Full-Disk-Access download toast that opens macOS System Settings to the Full Disk Access pane. \"System Settings\" is Apple's app, and macOS localizes its name: use the one your language's macOS shows (check the reference pile or the app bundle)."
   },
 
   "downloads.warnToast.message": "The {binding} shortcut jumps to your latest download from anywhere. Keep it on?",
@@ -200,12 +195,12 @@
 
   "downloads.shortcutRow.registered": "Registered",
   "@downloads.shortcutRow.registered": {
-    "description": "Status shown briefly after the system-wide shortcut was successfully claimed from macOS. A short confirmation."
+    "description": "Status shown briefly after the system-wide shortcut was successfully claimed from the system. A short confirmation."
   },
 
   "downloads.shortcutRow.notRegistered": "Not registered",
   "@downloads.shortcutRow.notRegistered": {
-    "description": "Status shown when the system-wide shortcut was saved but macOS did not actually claim the hotkey, or when registering it went wrong inside Cmdr. A short status phrase."
+    "description": "Status shown when the system-wide shortcut was saved but the system did not actually claim the hotkey, or when registering it went wrong inside Cmdr. A short status phrase."
   },
 
   "downloads.shortcutRow.invalidCombo": "Couldn’t register: invalid combo",
@@ -215,10 +210,10 @@
 
   "downloads.shortcutRow.unavailable": "Another app may be using that combo",
   "@downloads.shortcutRow.unavailable": {
-    "description": "Warning status shown when macOS refuses the system-wide shortcut the user just recorded, most likely because another app already holds that key combination. The previous shortcut stays active and still shows on the row. 'combo' = key combination. Hedged ('may') on purpose: macOS doesn't say which app, or whether that's the reason. Avoid the words 'error' and 'failed'."
+    "description": "Warning status shown when the system refuses the system-wide shortcut the user just recorded, most likely because another app already holds that key combination. The previous shortcut stays active and still shows on the row. 'combo' = key combination. Hedged ('may') on purpose: the system doesn't say which app, or whether that's the reason. Avoid the words 'error' and 'failed'."
   },
 
-  "downloads.shortcutRow.addModifier": "Add a modifier (⌘, ⌃, ⌥, or ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Add a modifier (⌘, ⌃, ⌥, or ⇧)} windows {Add a modifier (Ctrl, Alt, Shift, or Win)} other {Add a modifier (Ctrl, Alt, Shift, or Super)}}",
   "@downloads.shortcutRow.addModifier": {
     "description": "Warning status prompting the user to include a modifier key, because a system-wide shortcut needs at least one. The glyphs in parentheses are the Command, Control, Option, and Shift keys; keep them as-is, don't translate them."
   },

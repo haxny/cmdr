@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "Chúng tôi đã thêm các tùy chọn thiết lập ban đầu mới. Mở Cmdr > Thiết lập ban đầu… để xem qua.",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "Chúng tôi đã thêm các tùy chọn thiết lập ban đầu mới. Mở bảng lệnh và chạy Thiết lập ban đầu… để xem qua.",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {Chúng tôi đã thêm các tùy chọn thiết lập ban đầu mới. Mở Cmdr > Thiết lập ban đầu… để xem qua.} other {Chúng tôi đã thêm các tùy chọn thiết lập ban đầu mới. Mở bảng lệnh và chạy Thiết lập ban đầu… để xem qua.}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "Giữ lại Cmdr trong Dock?",
   "@main.dockPinNudge.title": {
@@ -83,6 +79,54 @@
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
   },
+  "main.finderExtensionNudge.title": "Thêm “Mở trong Cmdr” vào menu chuột phải của Finder?",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "Cmdr sẽ chỉ cách mọi tệp hoặc thư mục trên đĩa khởi động của bạn một cú bấm. Việc này sẽ thêm một tiến trình nhỏ chạy song song với Finder.",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "Bạn có thể đổi lại bất cứ lúc nào trong Cài đặt.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "Không, cảm ơn",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "Có, thêm vào",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "“Mở trong Cmdr” giờ đã có trong menu chuột phải của Finder.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "Lần này Cmdr chưa thêm được mục menu đó. Công tắc nằm trong Cài đặt nếu bạn muốn thử lại.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "Không thể hiển thị “{name}”: ổ đĩa hoặc máy chủ chứa mục này không phản hồi.",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "Không thể mở {folder} để hiển thị “{name}”.",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Không thể mở thư mục “{name}”.",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "Đã mở {folder}, nhưng lúc này “{name}” không có trong đó. Có thể tệp đã được chuyển đi nơi khác, hoặc đó là một tệp ẩn.",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "Đã mở {opened, plural, other {# thư mục}}. Còn {dropped} thư mục nữa không vừa, vì mỗi khung chỉ chứa được tối đa {limit} tab.",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
+  },
   "main.revealActivation.title": "“Hiển thị trong Finder” vừa mở ở đây",
   "@main.revealActivation.title": {
     "sourceHash": "6bb18bb"
@@ -95,41 +139,41 @@
   "@main.revealActivation.openSettings": {
     "sourceHash": "673f711"
   },
-  "main.quit.title": "{count, plural, other {Thoát trong khi {countText} thao tác đang chạy?}}",
+  "main.quit.title": "{platform, select, windows {{count, plural, other {Thoát trong khi {countText} thao tác đang chạy?}}} other {{count, plural, other {Thoát trong khi {countText} thao tác đang chạy?}}}}",
   "@main.quit.title": {
-    "sourceHash": "2671a89"
+    "sourceHash": "a3f024b"
   },
   "main.quit.body": "Những gì đã xong vẫn được giữ nguyên. Những gì đang được ghi sẽ dừng lại ngay tại chỗ, và Cmdr dọn dẹp tệp ghi dở còn sót lại.",
   "@main.quit.body": {
     "sourceHash": "79a69f9"
   },
-  "main.quit.countdown": "{seconds, plural, other {Sẽ thoát sau {secondsText} giây, để việc khởi động lại máy hoặc đăng xuất không bao giờ phải chờ Cmdr.}}",
+  "main.quit.countdown": "{platform, select, windows {{seconds, plural, other {Sẽ đóng sau {secondsText} giây, để việc khởi động lại máy hoặc đăng xuất không bao giờ phải chờ Cmdr.}}} other {{seconds, plural, other {Sẽ thoát sau {secondsText} giây, để việc khởi động lại máy hoặc đăng xuất không bao giờ phải chờ Cmdr.}}}}",
   "@main.quit.countdown": {
-    "sourceHash": "a389e0c"
+    "sourceHash": "e220441"
   },
-  "main.quit.countdownAria": "Thời gian còn lại trước khi Cmdr tự thoát",
+  "main.quit.countdownAria": "{platform, select, windows {Thời gian còn lại trước khi Cmdr tự đóng} other {Thời gian còn lại trước khi Cmdr tự thoát}}",
   "@main.quit.countdownAria": {
-    "sourceHash": "6b0b5c2"
+    "sourceHash": "c9dd122"
   },
   "main.quit.keepWorking": "Tiếp tục làm việc",
   "@main.quit.keepWorking": {
     "sourceHash": "5ed03f2"
   },
-  "main.quit.quitNow": "Thoát ngay",
+  "main.quit.quitNow": "{platform, select, windows {Thoát ngay} other {Thoát ngay}}",
   "@main.quit.quitNow": {
-    "sourceHash": "c96bcc8"
+    "sourceHash": "2895d9d"
   },
   "main.quit.operationsHeading": "Vẫn đang chạy",
   "@main.quit.operationsHeading": {
     "sourceHash": "89acce5"
   },
-  "main.oldWebkit.title": "Cmdr cần phiên bản Safari mới hơn",
+  "main.oldWebkit.title": "{platform, select, macos {Cmdr cần phiên bản Safari mới hơn} other {Cmdr cần phiên bản WebKitGTK mới hơn}}",
   "@main.oldWebkit.title": {
-    "sourceHash": "03e502b"
+    "sourceHash": "760c868"
   },
-  "main.oldWebkit.body": "Giao diện của Cmdr cần Safari 15.4 trở lên, còn máy Mac này đang dùng phiên bản cũ hơn. Hãy mở Cập nhật phần mềm và cài mọi bản cập nhật đang chờ. Như vậy thường là xong.",
+  "main.oldWebkit.body": "{platform, select, macos {Giao diện của Cmdr cần Safari 15.4 trở lên, còn máy Mac này đang dùng phiên bản cũ hơn. Hãy mở Cập nhật phần mềm và cài mọi bản cập nhật đang chờ. Như vậy thường là xong.} other {Giao diện của Cmdr cần phiên bản WebKitGTK mới hơn bản đang có trên máy tính này. Hãy cài mọi bản cập nhật hệ thống đang chờ. Như vậy thường là xong.}}",
   "@main.oldWebkit.body": {
-    "sourceHash": "a7112ec"
+    "sourceHash": "200e524"
   },
   "main.oldMacos.title": "Cmdr trên macOS {version}",
   "@main.oldMacos.title": {

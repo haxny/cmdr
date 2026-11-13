@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "Добавлены новые варианты начальной настройки. Откройте «Cmdr > Знакомство с приложением…», чтобы посмотреть их.",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "Добавлены новые варианты начальной настройки. Откройте палитру команд и выполните «Знакомство с приложением…», чтобы посмотреть их.",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {Добавлены новые варианты начальной настройки. Откройте «Cmdr > Знакомство с приложением…», чтобы посмотреть их.} other {Добавлены новые варианты начальной настройки. Откройте палитру команд и выполните «Знакомство с приложением…», чтобы посмотреть их.}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "Оставить Cmdr в Dock?",
   "@main.dockPinNudge.title": {
@@ -83,6 +79,54 @@
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
   },
+  "main.finderExtensionNudge.title": "Добавить «Открыть в Cmdr» в контекстное меню Finder?",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "Так Cmdr будет в одном щелчке от любого файла или папки на загрузочном диске. Добавляется небольшой процесс, который работает рядом с Finder.",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "Это можно изменить в настройках в любое время.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "Нет, спасибо",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "Да, добавить",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "«Открыть в Cmdr» теперь есть в контекстном меню Finder.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "На этот раз Cmdr не удалось добавить пункт меню. Если захотите попробовать еще раз, переключатель есть в настройках.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "Не удалось показать «{name}»: диск или сервер, на котором находится этот объект, не отвечает.",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "Не удалось открыть папку {folder}, чтобы показать «{name}».",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Не удалось открыть папку «{name}».",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "Папка {folder} открыта, но «{name}» сейчас в ней нет. Возможно, объект перемещен или это скрытый файл.",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "Открыто: {opened, plural, one {# папка} few {# папки} many {# папок} other {# папки}}. Не поместилось: {dropped}, потому что вкладок на одной панели может быть не больше {limit}.",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
+  },
   "main.revealActivation.title": "Команда «Показать в Finder» открыла папку здесь",
   "@main.revealActivation.title": {
     "sourceHash": "6bb18bb"
@@ -95,41 +139,41 @@
   "@main.revealActivation.openSettings": {
     "sourceHash": "673f711"
   },
-  "main.quit.title": "{count, plural, =1 {Завершить работу, пока выполняется операция?} one {Завершить работу, пока выполняется {countText} операция?} few {Завершить работу, пока выполняются {countText} операции?} many {Завершить работу, пока выполняется {countText} операций?} other {Завершить работу, пока выполняется {countText} операции?}}",
+  "main.quit.title": "{platform, select, windows {{count, plural, =1 {Выйти, пока выполняется операция?} one {Выйти, пока выполняется {countText} операция?} few {Выйти, пока выполняются {countText} операции?} many {Выйти, пока выполняется {countText} операций?} other {Выйти, пока выполняется {countText} операции?}}} other {{count, plural, =1 {Завершить работу, пока выполняется операция?} one {Завершить работу, пока выполняется {countText} операция?} few {Завершить работу, пока выполняются {countText} операции?} many {Завершить работу, пока выполняется {countText} операций?} other {Завершить работу, пока выполняется {countText} операции?}}}}",
   "@main.quit.title": {
-    "sourceHash": "2671a89"
+    "sourceHash": "a3f024b"
   },
   "main.quit.body": "Все, что уже готово, сохранится. Незавершенная запись остановится, а Cmdr уберет недописанные файлы.",
   "@main.quit.body": {
     "sourceHash": "79a69f9"
   },
-  "main.quit.countdown": "{seconds, plural, one {Cmdr завершит работу через {secondsText} секунду, чтобы не задерживать перезагрузку или выход из системы.} few {Cmdr завершит работу через {secondsText} секунды, чтобы не задерживать перезагрузку или выход из системы.} many {Cmdr завершит работу через {secondsText} секунд, чтобы не задерживать перезагрузку или выход из системы.} other {Cmdr завершит работу через {secondsText} секунды, чтобы не задерживать перезагрузку или выход из системы.}}",
+  "main.quit.countdown": "{platform, select, windows {{seconds, plural, one {Cmdr закроется через {secondsText} секунду, чтобы не задерживать перезагрузку или выход из системы.} few {Cmdr закроется через {secondsText} секунды, чтобы не задерживать перезагрузку или выход из системы.} many {Cmdr закроется через {secondsText} секунд, чтобы не задерживать перезагрузку или выход из системы.} other {Cmdr закроется через {secondsText} секунды, чтобы не задерживать перезагрузку или выход из системы.}}} other {{seconds, plural, one {Cmdr завершит работу через {secondsText} секунду, чтобы не задерживать перезагрузку или выход из системы.} few {Cmdr завершит работу через {secondsText} секунды, чтобы не задерживать перезагрузку или выход из системы.} many {Cmdr завершит работу через {secondsText} секунд, чтобы не задерживать перезагрузку или выход из системы.} other {Cmdr завершит работу через {secondsText} секунды, чтобы не задерживать перезагрузку или выход из системы.}}}}",
   "@main.quit.countdown": {
-    "sourceHash": "a389e0c"
+    "sourceHash": "e220441"
   },
-  "main.quit.countdownAria": "Время до автоматического завершения работы Cmdr",
+  "main.quit.countdownAria": "{platform, select, windows {Время до автоматического закрытия Cmdr} other {Время до автоматического завершения работы Cmdr}}",
   "@main.quit.countdownAria": {
-    "sourceHash": "6b0b5c2"
+    "sourceHash": "c9dd122"
   },
   "main.quit.keepWorking": "Продолжить работу",
   "@main.quit.keepWorking": {
     "sourceHash": "5ed03f2"
   },
-  "main.quit.quitNow": "Завершить сейчас",
+  "main.quit.quitNow": "{platform, select, windows {Выйти сейчас} other {Завершить сейчас}}",
   "@main.quit.quitNow": {
-    "sourceHash": "c96bcc8"
+    "sourceHash": "2895d9d"
   },
   "main.quit.operationsHeading": "Еще выполняется",
   "@main.quit.operationsHeading": {
     "sourceHash": "89acce5"
   },
-  "main.oldWebkit.title": "Cmdr нужна более новая версия Safari",
+  "main.oldWebkit.title": "{platform, select, macos {Cmdr нужна более новая версия Safari} other {Cmdr нужна более новая версия WebKitGTK}}",
   "@main.oldWebkit.title": {
-    "sourceHash": "03e502b"
+    "sourceHash": "760c868"
   },
-  "main.oldWebkit.body": "Для интерфейса Cmdr требуется Safari 15.4 или новее, а на этом Mac установлена более старая версия. Откройте «Обновление ПО» и установите все доступные обновления. Это должно решить проблему.",
+  "main.oldWebkit.body": "{platform, select, macos {Для интерфейса Cmdr требуется Safari 15.4 или новее, а на этом Mac установлена более старая версия. Откройте «Обновление ПО» и установите все доступные обновления. Это должно решить проблему.} other {Для интерфейса Cmdr нужна более новая версия WebKitGTK, чем установлена на этом компьютере. Установите все доступные обновления системы. Это должно решить проблему.}}",
   "@main.oldWebkit.body": {
-    "sourceHash": "a7112ec"
+    "sourceHash": "200e524"
   },
   "main.oldMacos.title": "Cmdr в macOS {version}",
   "@main.oldMacos.title": {

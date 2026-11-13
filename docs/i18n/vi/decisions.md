@@ -17,7 +17,7 @@ GNOME / Thunar / Dolphin / Total Commander; catalog consistency over a pile-idea
   `Đã xảy ra sự cố không mong muốn`, and the bureaucratic `Vui lòng`. "Try again?" stays a bare `Thử lại?`. "fixes" →
   `việc khắc phục`, except David's `sửa lỗi` (`onboarding.stepBeta.openBeta`).
 
-## Trạng thái hàng đợi (`queue.row.status`, `operationLog.status.*`, `operationLog.outcome.*`, `operationLog.initiator.*`, `indexing.eta.*`)
+## Trạng thái hàng đợi (`queue.row.status`, `operationLog.status.*`, `operationLog.tree.status*`, `operationLog.initiator.*`, `indexing.eta.*`)
 
 - Queue and log share the queue's status set; "Couldn't finish" → `Chưa hoàn tất được` (macOS `thao tác chưa hoàn tất`).
   AI client → `Máy khách AI` (pairs with `máy chủ`); "Ns left" → `còn Ns`.
@@ -58,8 +58,8 @@ GNOME / Thunar / Dolphin / Total Commander; catalog consistency over a pile-idea
 
 ## Nhật ký thao tác (`operationLog.*`, `commands.logOperationLog.*`)
 
-- Every rollback state uses `hoàn tác` (`Không thể` / `Có thể` / `Đang` / `Đã` / `Đã … một phần`), so the column reads
-  as one scale.
+- Every rollback state uses `hoàn tác` (`Không thể` / `Có thể` / `Đang` / `Đã` / `Đã … một phần`), so the column is one
+  scale.
 
 ## Ask Cmdr (`askCmdr.*`, `settings.askCmdr.*`, `settings.advanced.logLlmCalls.*`, `commands.askCmdrToggle.*`)
 
@@ -220,7 +220,7 @@ GNOME / Thunar / Dolphin / Total Commander; catalog consistency over a pile-idea
 - once it's idle → `khi không còn bận` (`rảnh` is for the user). `eject.timedOut` isn't a failure (like
   `mutation.timedOut`); `eject.unexpected` shares `mutation.unexpected`'s value.
 
-## Apple CÓ dịch "Get Info" và "Locked" sang tiếng Việt (`errors.write.fileLocked.suggestion.mac`, `errors.write.permissionDenied.suggestion.deleteMac`, `errors.listing.noPermissionErrno.suggestion`, `errors.listing.permissionDenied.suggestion`)
+## Apple CÓ dịch "Get Info" và "Locked" sang tiếng Việt (`errors.write.fileLocked.suggestion`, `errors.write.permissionDenied.suggestion.delete`, `errors.listing.noPermissionErrno.suggestion`, `errors.listing.permissionDenied.suggestion`)
 
 - Locked → `“Đã khóa”` (Finder `AXNODE1`, `NE18`); Sharing & Permissions → `phần Chia sẻ & quyền`, `phần` as Apple
   writes it (macOS 26.5.2, `InfoWindowPermissionsView.strings`, 2026-08-24).
@@ -234,7 +234,7 @@ GNOME / Thunar / Dolphin / Total Commander; catalog consistency over a pile-idea
 ## Thêm ghi chú vào báo cáo đã gửi (`errorReporter.amend.*`, `errorReporter.amendedToast.message`, `errorReporter.autoSentToast.viewOrAddNotes`)
 
 - get your notes to the team → `Để nhóm nhận được …` over `chuyển` (Move) and a doubled `gửi … gửi`. "What was sent"
-  twins `errorReporter.dialog.detailsToggle` (`sắp` → `đã`). `ID tham chiếu của bạn là` matches
+  twins `errorReporter.dialog.detailsToggle` (`sắp` → `đã`). `ID tham chiếu của bạn:` matches
   `errorReporter.sentToast.message`.
 
 ## Chọn và bỏ chọn: hộp thoại Select / Deselect (`selection.*`)
@@ -266,10 +266,10 @@ the catalog's drift:
   prefer a token where one exists.
 - Sample email → `ban@` (like MS `ai_do@`). Old names back → `Đã đặt lại tên cũ cho …`: only the name changes.
 
-## Thao tác mới hoàn tác được một nửa: làm tiếp cho hết (`operationLog.dialog.finishRollBack`, `operationLog.rollback.partiallyRolledBackNotice`, `fileOperations.rollbackConfirm.titleFinish`/`.finishRollBack`, `queue.row.reversalInFolder`)
+## Thao tác mới hoàn tác được một nửa: làm tiếp cho hết (`operationLog.dialog.rollBackRest`, `operationLog.rollback.partiallyRolledBackNotice`, `fileOperations.rollbackConfirm.titleRest`/`.rollBackRest`, `queue.row.reversalInFolder`)
 
-- `Tiếp tục hoàn tác` (Finder `Tiếp tục sao chép`) over `Hoàn tất việc hoàn tác` (one mark apart, beside
-  `Chưa hoàn tất được`). `vẫn` binds to `không chắc chắn`, not `bỏ qua`.
+- `Hoàn tác phần còn lại` over `Tiếp tục hoàn tác`: EN says "the rest" (`phần còn lại`). `vẫn` binds to
+  `không chắc chắn`. Checked items → `mục đã chọn`, never `kiểm tra`.
 
 ## Toast sau khi hoàn tác thao tác đang chạy (`fileOperations.cancelRollback.*`, `rollbackConfirm.body`)
 

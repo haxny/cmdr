@@ -186,6 +186,11 @@ function clickPlay(root: HTMLElement, path: string): void {
     ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
 }
 
+import { beforeEach as beforeEachTest } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+beforeEachTest(() => withPlatform('macos'))
+
 describe('Tags window player', () => {
   it('⌥Space in the Tracks pane plays the cursor row and claims the key, so no non-breaking space is typed', async () => {
     const { root } = await mountTab()

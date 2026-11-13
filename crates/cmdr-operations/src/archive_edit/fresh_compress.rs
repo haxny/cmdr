@@ -31,7 +31,6 @@ use cmdr_fs::volume::{
     BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeReadStream,
     WriteMode,
 };
-use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator, OperationId};
 
 struct PausableSpoolStream {
@@ -90,6 +89,7 @@ pub(super) async fn start(
     preview_id: Option<String>,
     net_new: bool,
     initiator: Initiator,
+    mac_only: cmdr_fs::mac_only_files::MacOnlyFiles,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Plain `get`: a new `.zip` lands as a plain file on its parent drive.
     let (dest_volume, dest_lane) = match engine.host().volumes().get(&parent_volume_id) {
@@ -98,11 +98,8 @@ pub(super) async fn start(
             (volume, lane)
         }
         None => (
-            Arc::new(LocalPosixVolume::local_folder(
-                "local",
-                PathBuf::from("/"),
-                engine.host().volume_host().clone(),
-            )) as Arc<dyn Volume>,
+            crate::local_disk::folder_volume("local", PathBuf::from("/"), engine.host().volume_host().clone())
+                as Arc<dyn Volume>,
             LaneKey::new(parent_volume_id.clone()),
         ),
     };
@@ -136,7 +133,8 @@ pub(super) async fn start(
     let state = Arc::new(
         engine
             .new_operation_state(Duration::from_millis(progress_interval_ms))
-            .with_journal_volumes(source_volume_id.clone(), parent_volume_id.clone()),
+            .with_journal_volumes(source_volume_id.clone(), parent_volume_id.clone())
+            .leaving_out(mac_only),
     );
     let mut lanes = vec![source_volume.lane_key(), dest_lane];
     lanes.dedup();
@@ -489,11 +487,11 @@ async fn produce_via_spool(
     let scratch = ScratchDir::new("cmdr-fresh-zip").map_err(|error| io_write_error(archive_path, error))?;
     let spool_path = PathBuf::from("archive.zip");
     let spool_full = scratch.path().join(&spool_path);
-    let spool_volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let spool_volume: Arc<dyn Volume> = crate::local_disk::folder_volume(
         "fresh-zip-spool",
         scratch.path().to_path_buf(),
         state.scope().host().volume_host().clone(),
-    ));
+    );
     let source_volumes = [&plan.source_volume];
     let mut outages = 0;
     let produced = loop {
@@ -612,7 +610,7 @@ async fn upload_spool(
         continue_unless(&cancellation)
     };
     let stage_path = stage.target();
-    match dest_volume
+    let written = match dest_volume
         .write_from_stream(
             stage_path,
             WriteMode::CreateNew,
@@ -622,6 +620,12 @@ async fn upload_spool(
         )
         .await
     {
+        // The stage's device barrier before it's reported whole
+        // (`Volume::flush_writes`; nothing on a remote backend).
+        Ok(written) => dest_volume.flush_writes().await.map(|()| written),
+        Err(error) => Err(error),
+    };
+    match written {
         Ok(written) => {
             transfer_observer(super::remote::RemoteCommitProgress::Finishing);
             Ok(written.bytes)

@@ -16,8 +16,8 @@ use std::time::Duration;
 
 use crate::network::connect_wiring::{AttemptTable, DialTicket};
 use crate::network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetworkShare};
-use crate::network::mount::MountError;
 use crate::network::one_shot_credentials::SecretOffer;
+use crate::network::os_mount::MountError;
 use crate::network::os_mount_notice::FallbackNotice;
 use crate::network::{keychain, smb_upgrade};
 use crate::saved_servers::ServerConnectOutcome;
@@ -105,7 +105,7 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<String> {
 
 /// The landing key a moved SMB SERVER leaves behind (`server_move::smb`), for a mount that
 /// names no saved place until it's up: the share-list mount. Keyed by the server's
-/// `credential_key`, so the spellings a password already pairs (`nas.local`, `nas`) pair here too.
+/// `credential_key`, so the spellings a password already pairs (`testnas.local`, `nas`) pair here too.
 pub fn server_place(host: &str, port: u16) -> String {
     use crate::network::server_identity::{credential_key, smb_server};
     format!("smb-server:{}", credential_key(&smb_server(host, port)))
@@ -123,7 +123,7 @@ pub async fn remember_mount_since(mounted: MountedShare<'_>, set_out: DialTicket
     remember_mount(mounted).await
 }
 
-/// Records a share an ADD named (`smb://sven@host/Container`), before anything
+/// Records a share an ADD named (`smb://test_user_6@host/Container`), before anything
 /// mounted it: a row in the hub with no place yet.
 ///
 /// ❗ Republishes the lists: the hub re-reads the saved stores on `volumes-changed`,
@@ -169,10 +169,7 @@ pub fn remember_named_share(host_name: &str, share: &str, username: Option<&str>
 /// `statfs` on the share: that waits on the server, and a slow one ran the add out of time
 /// (cmdr-reports#40).
 pub fn remember_favorited_share(mount_path: &str, volume_id: &str) {
-    #[cfg(target_os = "macos")]
     let info = crate::volumes::smb_mount_info_at(mount_path);
-    #[cfg(target_os = "linux")]
-    let info = crate::volumes_linux::get_smb_mount_info(mount_path);
     let Some(info) = info else {
         // A non-SMB mount has no source to read.
         log::debug!(
@@ -234,7 +231,7 @@ fn favorited_share_row(
 /// direct session the usual way, and records the mount. The SMB arm of
 /// `commands::servers::connect_saved_place`.
 ///
-/// ❗ A share saved "as sven" mounts as sven, with the password the sheet just
+/// ❗ A share saved "as test_user_6" mounts as test_user_6, with the password the sheet just
 /// offered or the one the Keychain holds for the host. No password for it answers
 /// `NeedsCredentials`, ❌ never a guest attempt, which on a `map to guest` Samba
 /// would "work" and show the wrong files. A share saved without an account mounts
@@ -278,7 +275,7 @@ pub async fn connect_saved_share(
         },
     };
 
-    let mount = crate::network::mount_share(
+    let mount = crate::network::os_mount::mount_share(
         address.clone(),
         row.share_name.clone(),
         row.username.clone(),

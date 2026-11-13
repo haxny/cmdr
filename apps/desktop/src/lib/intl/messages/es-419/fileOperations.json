@@ -3,29 +3,29 @@
   "@fileOperations.button.ok": {
     "sourceHash": "640d676"
   },
-  "fileOperations.delete.noTrashWarningStrong": "Este volumen no admite el basurero.",
+  "fileOperations.delete.noTrashWarningStrong": "{platform, select, windows {Este volumen no tiene Papelera de reciclaje.} other {Este volumen no admite el basurero.}}",
   "@fileOperations.delete.noTrashWarningStrong": {
-    "sourceHash": "227ac08"
+    "sourceHash": "f583675"
   },
-  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "Parte de tu selección está solo en línea. Moverlos al basurero los <strong>descargaría primero</strong>. Por eso aquí Cmdr solo ofrece <strong>eliminar</strong> la selección entera. No quedará ninguna copia en el basurero, pero los servicios en la nube suelen conservar los archivos eliminados durante unos 30 días. Haz clic en “Eliminar” si te parece bien eliminarlos; si no, cancela este diálogo y haz que todos los archivos estén disponibles sin conexión, o deselecciona todos los archivos que están solo en línea.",
+  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {Parte de tu selección está solo en línea. Moverlos a la Papelera de reciclaje los <strong>descargaría primero</strong>. Por eso aquí Cmdr solo ofrece <strong>eliminar</strong> la selección entera. No quedará ninguna copia en la Papelera de reciclaje, pero los servicios en la nube suelen conservar los archivos eliminados durante unos 30 días. Selecciona “Eliminar permanentemente” si te parece bien eliminarlos; si no, cancela este diálogo y haz que todos los archivos estén disponibles sin conexión, o deselecciona todos los archivos que están solo en línea.} other {Parte de tu selección está solo en línea. Moverlos al basurero los <strong>descargaría primero</strong>. Por eso aquí Cmdr solo ofrece <strong>eliminar</strong> la selección entera. No quedará ninguna copia en el basurero, pero los servicios en la nube suelen conservar los archivos eliminados durante unos 30 días. Haz clic en “Eliminar” si te parece bien eliminarlos; si no, cancela este diálogo y haz que todos los archivos estén disponibles sin conexión, o deselecciona todos los archivos que están solo en línea.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
-    "sourceHash": "410ca99"
+    "sourceHash": "c04e50c"
   },
-  "fileOperations.delete.cloudOnlineOnlyAllWarning": "Todo lo que seleccionaste está solo en línea. Moverlo al basurero lo <strong>descargaría primero</strong>. Por eso aquí Cmdr solo ofrece <strong>eliminar</strong> la selección entera. No quedará ninguna copia en el basurero, pero los servicios en la nube suelen conservar los archivos eliminados durante unos 30 días. Haz clic en “Eliminar” si te parece bien eliminarlos; si no, cancela este diálogo y haz que estos archivos estén disponibles sin conexión.",
+  "fileOperations.delete.cloudOnlineOnlyAllWarning": "{platform, select, windows {Todo lo que seleccionaste está solo en línea. Moverlo a la Papelera de reciclaje lo <strong>descargaría primero</strong>. Por eso aquí Cmdr solo ofrece <strong>eliminar</strong> la selección entera. No quedará ninguna copia en la Papelera de reciclaje, pero los servicios en la nube suelen conservar los archivos eliminados durante unos 30 días. Selecciona “Eliminar permanentemente” si te parece bien eliminarlos; si no, cancela este diálogo y haz que estos archivos estén disponibles sin conexión.} other {Todo lo que seleccionaste está solo en línea. Moverlo al basurero lo <strong>descargaría primero</strong>. Por eso aquí Cmdr solo ofrece <strong>eliminar</strong> la selección entera. No quedará ninguna copia en el basurero, pero los servicios en la nube suelen conservar los archivos eliminados durante unos 30 días. Haz clic en “Eliminar” si te parece bien eliminarlos; si no, cancela este diálogo y haz que estos archivos estén disponibles sin conexión.}}",
   "@fileOperations.delete.cloudOnlineOnlyAllWarning": {
-    "sourceHash": "937e2a3"
+    "sourceHash": "eb41f5d"
   },
-  "fileOperations.delete.cloudOnlineOnlyHandedBack": "Tu selección resultó tener contenido solo en línea, así que el botón de abajo ahora ofrece “Eliminar”. Lee la nota de arriba y vuelve a hacer clic en él si te parece bien.",
+  "fileOperations.delete.cloudOnlineOnlyHandedBack": "{platform, select, windows {Tu selección resultó tener contenido solo en línea, así que el botón de abajo ahora ofrece “Eliminar permanentemente”. Lee la nota de arriba y vuelve a seleccionarlo si te parece bien.} other {Tu selección resultó tener contenido solo en línea, así que el botón de abajo ahora ofrece “Eliminar”. Lee la nota de arriba y vuelve a hacer clic en él si te parece bien.}}",
   "@fileOperations.delete.cloudOnlineOnlyHandedBack": {
-    "sourceHash": "0584f3e"
+    "sourceHash": "7a569d3"
   },
-  "fileOperations.delete.archiveWarningStrong": "Dentro de un archivo comprimido no hay basurero.",
+  "fileOperations.delete.archiveWarningStrong": "{platform, select, windows {Dentro de un archivo comprimido no hay Papelera de reciclaje.} other {Dentro de un archivo comprimido no hay basurero.}}",
   "@fileOperations.delete.archiveWarningStrong": {
-    "sourceHash": "05dafcb"
+    "sourceHash": "cfb131f"
   },
-  "fileOperations.trash.goToTrashAction": "Ir al basurero",
+  "fileOperations.trash.goToTrashAction": "{platform, select, windows {Ir a la Papelera de reciclaje} other {Ir al basurero}}",
   "@fileOperations.trash.goToTrashAction": {
-    "sourceHash": "9c15ead"
+    "sourceHash": "a4bd867"
   },
   "fileOperations.trash.undoing": "Devolviéndolos a su lugar…",
   "@fileOperations.trash.undoing": {
@@ -35,29 +35,29 @@
   "@fileOperations.trash.undone": {
     "sourceHash": "3edec7c"
   },
-  "fileOperations.trash.undonePartial": "Se {restored, plural, one {devolvió} many {devolvieron} other {devolvieron}} {restoredText} {restored, plural, one {archivo} many {archivos} other {archivos}} a su lugar; {skippedText} {skipped, plural, one {elemento se quedó} many {elementos se quedaron} other {elementos se quedaron}} en el basurero.",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Se {restored, plural, one {devolvió} many {devolvieron} other {devolvieron}} {restoredText} {restored, plural, one {archivo} many {archivos} other {archivos}} a su lugar; {skippedText} {skipped, plural, one {elemento se quedó} many {elementos se quedaron} other {elementos se quedaron}} en la Papelera de reciclaje.} other {Se {restored, plural, one {devolvió} many {devolvieron} other {devolvieron}} {restoredText} {restored, plural, one {archivo} many {archivos} other {archivos}} a su lugar; {skippedText} {skipped, plural, one {elemento se quedó} many {elementos se quedaron} other {elementos se quedaron}} en el basurero.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "aad792e"
+    "sourceHash": "b0c523a"
   },
-  "fileOperations.trash.undoGone": "No hay nada que devolver: {count, plural, one {el elemento ya no estaba} many {los elementos ya no estaban} other {los elementos ya no estaban}} en el basurero.",
+  "fileOperations.trash.undoGone": "{platform, select, windows {No hay nada que devolver: {count, plural, one {el elemento ya no estaba} many {los elementos ya no estaban} other {los elementos ya no estaban}} en la Papelera de reciclaje.} other {No hay nada que devolver: {count, plural, one {el elemento ya no estaba} many {los elementos ya no estaban} other {los elementos ya no estaban}} en el basurero.}}",
   "@fileOperations.trash.undoGone": {
-    "sourceHash": "90485cd"
+    "sourceHash": "4732ff2"
   },
-  "fileOperations.trash.undoPartlyGone": "{countText} {count, plural, one {elemento ya no estaba} many {elementos ya no estaban} other {elementos ya no estaban}} en el basurero.",
+  "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, one {elemento ya no estaba} many {elementos ya no estaban} other {elementos ya no estaban}} en la Papelera de reciclaje.} other {{countText} {count, plural, one {elemento ya no estaba} many {elementos ya no estaban} other {elementos ya no estaban}} en el basurero.}}",
   "@fileOperations.trash.undoPartlyGone": {
-    "sourceHash": "59e86e6"
+    "sourceHash": "404517d"
   },
-  "fileOperations.trash.noTrashHere": "Esta unidad no tiene basurero.",
+  "fileOperations.trash.noTrashHere": "{platform, select, windows {Esta unidad no tiene Papelera de reciclaje.} other {Esta unidad no tiene basurero.}}",
   "@fileOperations.trash.noTrashHere": {
-    "sourceHash": "837c16a"
+    "sourceHash": "68cecde"
   },
-  "fileOperations.delete.trashSwitch": "Mover al basurero",
+  "fileOperations.delete.trashSwitch": "{platform, select, windows {Mover a la Papelera de reciclaje} other {Mover al basurero}}",
   "@fileOperations.delete.trashSwitch": {
-    "sourceHash": "b9a042e"
+    "sourceHash": "96e9c58"
   },
-  "fileOperations.delete.confirmMoveToTrash": "Mover al basurero",
+  "fileOperations.delete.confirmMoveToTrash": "{platform, select, windows {Eliminar} other {Mover al basurero}}",
   "@fileOperations.delete.confirmMoveToTrash": {
-    "sourceHash": "b9a042e"
+    "sourceHash": "b26bc7f"
   },
   "fileOperations.mkfile.notCreatedToast": "Cmdr no pudo crear el archivo “{name}”. {reason}",
   "@fileOperations.mkfile.notCreatedToast": {
@@ -83,33 +83,33 @@
   "@fileOperations.transferDialog.conflictsUnknown": {
     "sourceHash": "5be2792"
   },
-  "fileOperations.transferDialog.titleVerbOnly": "{verb, select, copy {Copiar} move {Mover} compress {Comprimir} delete {Eliminar} other {Mover al basurero}}",
+  "fileOperations.transferDialog.titleVerbOnly": "{platform, select, windows {{verb, select, copy {Copiar} move {Mover} compress {Comprimir} delete {Eliminar} other {Mover a la Papelera de reciclaje}}} other {{verb, select, copy {Copiar} move {Mover} compress {Comprimir} delete {Eliminar} other {Mover al basurero}}}}",
   "@fileOperations.transferDialog.titleVerbOnly": {
-    "sourceHash": "7f7d7b0"
+    "sourceHash": "9850144"
   },
-  "fileOperations.transferDialog.titleWithCounts": "{verb, select, copy {Copiar} move {Mover} compress {Comprimir} delete {Eliminar} other {Mover al basurero}} {phrase}",
+  "fileOperations.transferDialog.titleWithCounts": "{platform, select, windows {{verb, select, copy {Copiar {phrase}} move {Mover {phrase}} compress {Comprimir {phrase}} delete {Eliminar {phrase}} other {Mover {phrase} a la Papelera de reciclaje}}} other {{verb, select, copy {Copiar} move {Mover} compress {Comprimir} delete {Eliminar} other {Mover al basurero}} {phrase}}}",
   "@fileOperations.transferDialog.titleWithCounts": {
-    "sourceHash": "76d5539"
+    "sourceHash": "928155e"
   },
-  "fileOperations.transferProgress.scanTitleTrash": "Contando elementos para el basurero…",
+  "fileOperations.transferProgress.scanTitleTrash": "{platform, select, windows {Contando elementos para mover a la Papelera de reciclaje…} other {Contando elementos para el basurero…}}",
   "@fileOperations.transferProgress.scanTitleTrash": {
-    "sourceHash": "1b83d46"
+    "sourceHash": "00b29c1"
   },
-  "fileOperations.transferProgress.canceledAlertTitle": "{type, select, copy {Copia cancelada} move {Movimiento cancelado} compress {Compresión cancelada} delete {Eliminación cancelada} trash {Movimiento al basurero cancelado} other {Operación cancelada}}",
+  "fileOperations.transferProgress.canceledAlertTitle": "{platform, select, windows {{type, select, copy {Copia cancelada} move {Movimiento cancelado} compress {Compresión cancelada} delete {Eliminación cancelada} trash {Movimiento a la Papelera de reciclaje cancelado} other {Operación cancelada}}} other {{type, select, copy {Copia cancelada} move {Movimiento cancelado} compress {Compresión cancelada} delete {Eliminación cancelada} trash {Movimiento al basurero cancelado} other {Operación cancelada}}}}",
   "@fileOperations.transferProgress.canceledAlertTitle": {
-    "sourceHash": "e5b1b7c"
+    "sourceHash": "3f94b6c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, copy {Cancelaste esta copia. Los archivos copiados hasta ahora se quedan donde están.} move {Cancelaste este movimiento. Los archivos movidos hasta ahora se quedan donde llegaron.} compress {Cancelaste esta compresión.} delete {Cancelaste esta eliminación. Los archivos eliminados hasta ahora ya no están y el resto sigue ahí.} trash {Cancelaste este movimiento al basurero. Los archivos movidos hasta ahora se quedan en el basurero y el resto sigue donde estaba.} other {Cancelaste esta operación.}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Cancelaste esta copia. Los archivos copiados hasta ahora se quedan donde están.} move {Cancelaste este movimiento. Los archivos movidos hasta ahora se quedan donde llegaron.} compress {Cancelaste esta compresión.} delete {Cancelaste esta eliminación. Los archivos eliminados hasta ahora ya no están y el resto sigue ahí.} trash {Cancelaste este movimiento a la Papelera de reciclaje. Los archivos movidos hasta ahora se quedan en la Papelera de reciclaje y el resto sigue donde estaba.} other {Cancelaste esta operación.}}} other {{type, select, copy {Cancelaste esta copia. Los archivos copiados hasta ahora se quedan donde están.} move {Cancelaste este movimiento. Los archivos movidos hasta ahora se quedan donde llegaron.} compress {Cancelaste esta compresión.} delete {Cancelaste esta eliminación. Los archivos eliminados hasta ahora ya no están y el resto sigue ahí.} trash {Cancelaste este movimiento al basurero. Los archivos movidos hasta ahora se quedan en el basurero y el resto sigue donde estaba.} other {Cancelaste esta operación.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "e0fae05"
+    "sourceHash": "3dcd838"
   },
   "fileOperations.transferProgress.stallUnknown": "La transferencia dejó de avanzar. Cancélala o déjala en ejecución en segundo plano.",
   "@fileOperations.transferProgress.stallUnknown": {
     "sourceHash": "af54155"
   },
-  "fileOperations.transferProgress.titleDone": "{type, select, copy {{count, plural, =0 {No se copió nada} one {Se copió {countText} archivo} many {Se copiaron {countText} archivos} other {Se copiaron {countText} archivos}}} move {{count, plural, =0 {No se movió nada} one {Se movió {countText} archivo} many {Se movieron {countText} archivos} other {Se movieron {countText} archivos}}} delete {{count, plural, =0 {No se eliminó nada} one {Se eliminó {countText} archivo} many {Se eliminaron {countText} archivos} other {Se eliminaron {countText} archivos}}} trash {{count, plural, =0 {No se movió nada al basurero} one {Se movió {countText} archivo al basurero} many {Se movieron {countText} archivos al basurero} other {Se movieron {countText} archivos al basurero}}} compress {{count, plural, =0 {No se comprimió nada} one {Se comprimió {countText} archivo} many {Se comprimieron {countText} archivos} other {Se comprimieron {countText} archivos}}} other {Hecho}}",
+  "fileOperations.transferProgress.titleDone": "{platform, select, windows {{type, select, copy {{count, plural, =0 {No se copió nada} one {Se copió {countText} archivo} many {Se copiaron {countText} archivos} other {Se copiaron {countText} archivos}}} move {{count, plural, =0 {No se movió nada} one {Se movió {countText} archivo} many {Se movieron {countText} archivos} other {Se movieron {countText} archivos}}} delete {{count, plural, =0 {No se eliminó nada} one {Se eliminó {countText} archivo} many {Se eliminaron {countText} archivos} other {Se eliminaron {countText} archivos}}} trash {{count, plural, =0 {No se movió nada a la Papelera de reciclaje} one {Se movió {countText} archivo a la Papelera de reciclaje} many {Se movieron {countText} archivos a la Papelera de reciclaje} other {Se movieron {countText} archivos a la Papelera de reciclaje}}} compress {{count, plural, =0 {No se comprimió nada} one {Se comprimió {countText} archivo} many {Se comprimieron {countText} archivos} other {Se comprimieron {countText} archivos}}} other {Hecho}}} other {{type, select, copy {{count, plural, =0 {No se copió nada} one {Se copió {countText} archivo} many {Se copiaron {countText} archivos} other {Se copiaron {countText} archivos}}} move {{count, plural, =0 {No se movió nada} one {Se movió {countText} archivo} many {Se movieron {countText} archivos} other {Se movieron {countText} archivos}}} delete {{count, plural, =0 {No se eliminó nada} one {Se eliminó {countText} archivo} many {Se eliminaron {countText} archivos} other {Se eliminaron {countText} archivos}}} trash {{count, plural, =0 {No se movió nada al basurero} one {Se movió {countText} archivo al basurero} many {Se movieron {countText} archivos al basurero} other {Se movieron {countText} archivos al basurero}}} compress {{count, plural, =0 {No se comprimió nada} one {Se comprimió {countText} archivo} many {Se comprimieron {countText} archivos} other {Se comprimieron {countText} archivos}}} other {Hecho}}}}",
   "@fileOperations.transferProgress.titleDone": {
-    "sourceHash": "a790b3e"
+    "sourceHash": "98f64db"
   },
   "fileOperations.transferProgress.doneSummaryRate": "<size></size> en {duration}, <rate></rate>/s en promedio",
   "@fileOperations.transferProgress.doneSummaryRate": {
@@ -127,9 +127,9 @@
   "@fileOperations.transferProgress.undoWaitingTooltip": {
     "sourceHash": "f706531"
   },
-  "fileOperations.transferProgress.titleActive": "{gerund, select, copy {Copiando} move {Moviendo} compress {Comprimiendo} delete {Eliminando} other {Moviendo al basurero}}…",
+  "fileOperations.transferProgress.titleActive": "{platform, select, windows {{gerund, select, copy {Copiando} move {Moviendo} compress {Comprimiendo} delete {Eliminando} other {Moviendo a la Papelera de reciclaje}}…} other {{gerund, select, copy {Copiando} move {Moviendo} compress {Comprimiendo} delete {Eliminando} other {Moviendo al basurero}}…}}",
   "@fileOperations.transferProgress.titleActive": {
-    "sourceHash": "1346def"
+    "sourceHash": "d8d6eab"
   },
   "fileOperations.transferProgress.rollbackTooltipStopAndMoveBack": "Detener y devolver a su lugar todos los archivos movidos hasta ahora",
   "@fileOperations.transferProgress.rollbackTooltipStopAndMoveBack": {
@@ -183,41 +183,41 @@
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "62ce66c"
   },
-  "fileOperations.cancelRollback.reason.drift.counted": "{countText} {count, plural, one {elemento} many {elementos} other {elementos}} se quedaron como están: cambiaron después de que Cmdr terminara de escribir ahí.",
+  "fileOperations.cancelRollback.reason.drift.counted": "{count, plural, one {{countText} elemento se quedó como está: cambió después de que Cmdr terminara de escribir ahí.} many {{countText} elementos se quedaron como están: cambiaron después de que Cmdr terminara de escribir ahí.} other {{countText} elementos se quedaron como están: cambiaron después de que Cmdr terminara de escribir ahí.}}",
   "@fileOperations.cancelRollback.reason.drift.counted": {
-    "sourceHash": "01d2093"
+    "sourceHash": "48ec54c"
   },
   "fileOperations.cancelRollback.reason.unverifiable.named": "{name} se quedó como está: Cmdr no pudo comprobar si cambió.",
   "@fileOperations.cancelRollback.reason.unverifiable.named": {
     "sourceHash": "afec204"
   },
-  "fileOperations.cancelRollback.reason.unverifiable.counted": "{countText} {count, plural, one {elemento} many {elementos} other {elementos}} se quedaron como están: Cmdr no pudo comprobar si cambiaron.",
+  "fileOperations.cancelRollback.reason.unverifiable.counted": "{count, plural, one {{countText} elemento se quedó como está: Cmdr no pudo comprobar si cambió.} many {{countText} elementos se quedaron como están: Cmdr no pudo comprobar si cambiaron.} other {{countText} elementos se quedaron como están: Cmdr no pudo comprobar si cambiaron.}}",
   "@fileOperations.cancelRollback.reason.unverifiable.counted": {
-    "sourceHash": "95ca7ec"
+    "sourceHash": "957e730"
   },
   "fileOperations.cancelRollback.reason.spotTaken.named": "{name} se quedó donde está: ahora hay otra cosa en su lugar.",
   "@fileOperations.cancelRollback.reason.spotTaken.named": {
     "sourceHash": "845b2fb"
   },
-  "fileOperations.cancelRollback.reason.spotTaken.counted": "{countText} {count, plural, one {elemento} many {elementos} other {elementos}} se quedaron donde están: ahora hay otra cosa en su lugar.",
+  "fileOperations.cancelRollback.reason.spotTaken.counted": "{count, plural, one {{countText} elemento se quedó donde está: ahora hay otra cosa en su lugar.} many {{countText} elementos se quedaron donde están: ahora hay otra cosa en su lugar.} other {{countText} elementos se quedaron donde están: ahora hay otra cosa en su lugar.}}",
   "@fileOperations.cancelRollback.reason.spotTaken.counted": {
-    "sourceHash": "12c39a3"
+    "sourceHash": "c2040d0"
   },
   "fileOperations.cancelRollback.reason.folderNotEmpty.named": "La carpeta {name} se quedó como está: ahora tiene algo dentro.",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.named": {
     "sourceHash": "5c24a41"
   },
-  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "{countText} {count, plural, one {carpeta} many {carpetas} other {carpetas}} se quedaron como están: ahora tienen algo dentro.",
+  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "{count, plural, one {{countText} carpeta se quedó como está: ahora tiene algo dentro.} many {{countText} carpetas se quedaron como están: ahora tienen algo dentro.} other {{countText} carpetas se quedaron como están: ahora tienen algo dentro.}}",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.counted": {
-    "sourceHash": "e59c18e"
+    "sourceHash": "3b460b3"
   },
   "fileOperations.cancelRollback.reason.failed.named": "Cmdr no pudo revertir {name}. Puede que su unidad no esté conectada o sea de solo lectura.",
   "@fileOperations.cancelRollback.reason.failed.named": {
     "sourceHash": "63c0ec9"
   },
-  "fileOperations.cancelRollback.reason.failed.counted": "Cmdr no pudo revertir {countText} {count, plural, one {elemento} many {elementos} other {elementos}}. Puede que su unidad no esté conectada o sea de solo lectura.",
+  "fileOperations.cancelRollback.reason.failed.counted": "{count, plural, one {Cmdr no pudo revertir {countText} elemento. Puede que su unidad no esté conectada o sea de solo lectura.} many {Cmdr no pudo revertir {countText} elementos. Puede que su unidad no esté conectada o sea de solo lectura.} other {Cmdr no pudo revertir {countText} elementos. Puede que su unidad no esté conectada o sea de solo lectura.}}",
   "@fileOperations.cancelRollback.reason.failed.counted": {
-    "sourceHash": "96484fb"
+    "sourceHash": "1b072fe"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Cmdr no pudo eliminar {name}, una copia parcial que se quedó en el destino. Puedes borrarla sin problema, y Cmdr lo volverá a intentar la próxima vez que se conecte a ese lugar.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -279,21 +279,21 @@
   "@fileOperations.resticPassword.unreachable": {
     "sourceHash": "0803374"
   },
-  "fileOperations.sourcesGone.message": "{type, select, copy {{goneText} de los {totalText} elementos que esta copia tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} move {{goneText} de los {totalText} elementos que este movimiento tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} delete {{goneText} de los {totalText} elementos que esta eliminación tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} trash {{goneText} de los {totalText} elementos que este movimiento al basurero tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} other {{goneText} de los {totalText} elementos que esta operación tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.}}",
+  "fileOperations.sourcesGone.message": "{platform, select, windows {{type, select, copy {{goneText} de los {totalText} elementos que esta copia tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} move {{goneText} de los {totalText} elementos que este movimiento tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} delete {{goneText} de los {totalText} elementos que esta eliminación tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} trash {{goneText} de los {totalText} elementos que este movimiento a la Papelera de reciclaje tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} other {{goneText} de los {totalText} elementos que esta operación tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.}}} other {{type, select, copy {{goneText} de los {totalText} elementos que esta copia tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} move {{goneText} de los {totalText} elementos que este movimiento tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} delete {{goneText} de los {totalText} elementos que esta eliminación tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} trash {{goneText} de los {totalText} elementos que este movimiento al basurero tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.} other {{goneText} de los {totalText} elementos que esta operación tenía pendientes {gone, plural, one {se movió o se eliminó} many {se movieron o se eliminaron} other {se movieron o se eliminaron}} mientras esperaba su turno.}}}}",
   "@fileOperations.sourcesGone.message": {
-    "sourceHash": "7d5b149"
+    "sourceHash": "8899029"
   },
-  "fileOperations.sourcesGone.continue": "{type, select, copy {Copiar el resto} move {Mover el resto} delete {Eliminar el resto} trash {Mover el resto al basurero} other {Continuar con el resto}}",
+  "fileOperations.sourcesGone.continue": "{platform, select, windows {{type, select, copy {Copiar el resto} move {Mover el resto} delete {Eliminar el resto permanentemente} trash {Eliminar el resto} other {Continuar con el resto}}} other {{type, select, copy {Copiar el resto} move {Mover el resto} delete {Eliminar el resto} trash {Mover el resto al basurero} other {Continuar con el resto}}}}",
   "@fileOperations.sourcesGone.continue": {
-    "sourceHash": "58129b3"
+    "sourceHash": "fd285d0"
   },
-  "fileOperations.sourcesGone.heldToast": "{type, select, copy {Una copia en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} move {Un movimiento en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} delete {Una eliminación en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} trash {Un movimiento al basurero en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} other {Una operación en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.}}",
+  "fileOperations.sourcesGone.heldToast": "{platform, select, windows {{type, select, copy {Una copia en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} move {Un movimiento en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} delete {Una eliminación en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} trash {Un movimiento a la Papelera de reciclaje en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} other {Una operación en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.}}} other {{type, select, copy {Una copia en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} move {Un movimiento en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} delete {Una eliminación en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} trash {Un movimiento al basurero en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.} other {Una operación en espera tiene una pregunta para ti. La verás en cuanto se cierre el diálogo que está abierto.}}}}",
   "@fileOperations.sourcesGone.heldToast": {
-    "sourceHash": "50ef4ec"
+    "sourceHash": "cb42fd0"
   },
-  "fileOperations.sourcesGone.nothingLeftToast": "{type, select, copy {No queda nada que copiar: {total, plural, one {el elemento que esta copia tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta copia tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta copia tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} move {No queda nada que mover: {total, plural, one {el elemento que este movimiento tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que este movimiento tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que este movimiento tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} delete {No queda nada que eliminar: {total, plural, one {el elemento que esta eliminación tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta eliminación tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta eliminación tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} trash {No queda nada que mover al basurero: {total, plural, one {el elemento que este movimiento al basurero tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que este movimiento al basurero tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que este movimiento al basurero tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} other {No queda nada que hacer: {total, plural, one {el elemento que esta operación tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta operación tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta operación tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.}}",
+  "fileOperations.sourcesGone.nothingLeftToast": "{platform, select, windows {{type, select, copy {No queda nada que copiar: {total, plural, one {el elemento que esta copia tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta copia tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta copia tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} move {No queda nada que mover: {total, plural, one {el elemento que este movimiento tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que este movimiento tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que este movimiento tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} delete {No queda nada que eliminar: {total, plural, one {el elemento que esta eliminación tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta eliminación tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta eliminación tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} trash {No queda nada que mover a la Papelera de reciclaje: {total, plural, one {el elemento que este movimiento a la Papelera de reciclaje tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que este movimiento a la Papelera de reciclaje tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que este movimiento a la Papelera de reciclaje tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} other {No queda nada que hacer: {total, plural, one {el elemento que esta operación tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta operación tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta operación tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.}}} other {{type, select, copy {No queda nada que copiar: {total, plural, one {el elemento que esta copia tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta copia tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta copia tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} move {No queda nada que mover: {total, plural, one {el elemento que este movimiento tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que este movimiento tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que este movimiento tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} delete {No queda nada que eliminar: {total, plural, one {el elemento que esta eliminación tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta eliminación tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta eliminación tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} trash {No queda nada que mover al basurero: {total, plural, one {el elemento que este movimiento al basurero tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que este movimiento al basurero tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que este movimiento al basurero tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.} other {No queda nada que hacer: {total, plural, one {el elemento que esta operación tenía pendiente se movió o se eliminó} many {todos los {totalText} elementos que esta operación tenía pendientes se movieron o se eliminaron} other {todos los {totalText} elementos que esta operación tenía pendientes se movieron o se eliminaron}} mientras esperaba su turno.}}}}",
   "@fileOperations.sourcesGone.nothingLeftToast": {
-    "sourceHash": "1453146"
+    "sourceHash": "41f4518"
   },
   "fileOperations.transferTree.state.failed": "No se pudo completar",
   "@fileOperations.transferTree.state.failed": {
@@ -310,5 +310,25 @@
   "fileOperations.alreadyGone.many": "{count, plural, one {{countText} elemento ya no estaba. Seguramente se movió o se eliminó desde otra app.} many {{countText} elementos ya no estaban. Seguramente se movieron o se eliminaron desde otra app.} other {{countText} elementos ya no estaban. Seguramente se movieron o se eliminaron desde otra app.}}",
   "@fileOperations.alreadyGone.many": {
     "sourceHash": "e3c9537"
+  },
+  "fileOperations.transferDialog.presetOverwriteNote": "{reach, select, smaller {Este diálogo se abrió configurado para sobrescribir los archivos que ya hay ahí y son más pequeños.} older {Este diálogo se abrió configurado para sobrescribir los archivos que ya hay ahí y son más antiguos.} other {Este diálogo se abrió configurado para sobrescribir los archivos que ya hay ahí.}}",
+  "@fileOperations.transferDialog.presetOverwriteNote": {
+    "sourceHash": "6d30a11"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Se incluyen de forma predeterminada",
+  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+    "sourceHash": "254bcf2"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Se omiten de forma predeterminada",
+  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+    "sourceHash": "501cb9f"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": "Esto elimina los archivos y carpetas seleccionados que creó la operación. Cmdr omite todo aquello de lo que no está seguro, así que puede que quede alguno.",
+  "@fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": {
+    "sourceHash": "11ebc66"
+  },
+  "fileOperations.validation.pathShareMissing": "Agrega el nombre del recurso compartido después del servidor, como \\\\servidor\\recurso",
+  "@fileOperations.validation.pathShareMissing": {
+    "sourceHash": "8a4290e"
   }
 }

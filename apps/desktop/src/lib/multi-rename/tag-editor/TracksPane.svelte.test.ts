@@ -81,6 +81,11 @@ async function mountPane(
 const rowsOf = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[role="option"]')]
 const editorOf = (root: HTMLElement) => root.querySelector<HTMLInputElement>('.tag-value-editor')
 
+import { beforeEach as beforeEachTest } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+beforeEachTest(() => withPlatform('macos'))
+
 describe('TracksPane look', () => {
   it('rows carry the file-list classes, the setting’s row height, and the selection', async () => {
     const { root, list, selection } = await mountPane({ cursor: 2 })

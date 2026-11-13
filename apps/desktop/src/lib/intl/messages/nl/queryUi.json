@@ -77,13 +77,9 @@
     "sourceHash": "11fb682",
     "sameAsSourceJustification": "Dutch writes the acronym AI for artificial intelligence, as the catalog does (terms.json ai-feature: AI-functies; queryUi.empty.tipAi AI-zoekopdracht)."
   },
-  "queryUi.empty.tip": "Tip: <newKey>⌘N</newKey> begint opnieuw, <historyKey>⌘H</historyKey> toont recente zoekopdrachten.",
-  "@queryUi.empty.tip": {
-    "sourceHash": "6d00976"
-  },
-  "queryUi.empty.tipAi": "Tip: <newKey>⌘N</newKey> begint opnieuw, <historyKey>⌘H</historyKey> toont recente zoekopdrachten, <aiKey>⌘Enter</aiKey> voert een AI-zoekopdracht uit.",
-  "@queryUi.empty.tipAi": {
-    "sourceHash": "e83a0d6"
+  "queryUi.empty.keysTip": "Tip: <newChip></newChip> begint opnieuw, <historyChip></historyChip> toont recente zoekopdrachten.",
+  "@queryUi.empty.keysTip": {
+    "sourceHash": "cbc047b"
   },
   "queryUi.ai.cloudOff.body": "Cloud-AI staat uit. Sta cloud-AI toe bij Instellingen > AI om dit te gebruiken.",
   "@queryUi.ai.cloudOff.body": {
@@ -627,13 +623,15 @@
   "@queryUi.date.preset.lastWeek": {
     "sourceHash": "1e4419c"
   },
-  "queryUi.date.preset.thisMonth": "1 {month} {time}",
+  "queryUi.date.preset.thisMonth": "{date} {time}",
   "@queryUi.date.preset.thisMonth": {
-    "sourceHash": "030ee23"
+    "sourceHash": "ed860a4",
+    "sameAsSourceJustification": "Placeholder-only: {date} arrives already worded in Dutch (1 mei), and Dutch puts the time after the date with a plain space, as English does."
   },
-  "queryUi.date.preset.lastMonth": "1 {month} {year}, {time}",
+  "queryUi.date.preset.lastMonth": "{date}, {time}",
   "@queryUi.date.preset.lastMonth": {
-    "sourceHash": "0838509"
+    "sourceHash": "1a88956",
+    "sameAsSourceJustification": "Placeholder-only: {date} arrives already worded in Dutch with its year (1 april 2026), and Dutch separates the time with a comma, as English does."
   },
   "queryUi.date.preset.yearStart": "1 januari {year}, {time}",
   "@queryUi.date.preset.yearStart": {

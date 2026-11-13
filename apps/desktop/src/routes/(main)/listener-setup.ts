@@ -55,6 +55,7 @@ import { isCommandId, type CommandId } from '#lib/commands/index.js'
 import type { ViewMode } from '#lib/app-status-store.js'
 import { adoptedOperationFor } from '#lib/file-operations/foreground-request.js'
 import { getMainWindowOperationRows } from '#lib/file-operations/queue/main-window-operations.svelte.js'
+import { resolveSettingsSection } from '#lib/settings/settings-section-lookup.js'
 import { openSettingsWindow } from '#lib/settings/settings-window.js'
 import { refreshCliCommandName } from '#lib/cli-command/toggle-cli-command.js'
 import { seedSettingForE2E, setSetting } from '#lib/settings/index.js'
@@ -373,14 +374,16 @@ export async function setupDialogListeners(ctx: ListenerSetupContext): Promise<v
   const listenTauri = makeListenTauri(scope)
 
   // Settings with section (MCP-specific: "dialog open settings --section shortcuts").
-  // The Rust MCP executor (`mcp/executor/dialogs.rs`) emits `{ section: <string> }`
+  // The Rust MCP executor (`tools/actions/dialogs.rs`) emits `{ section: <string> }`
   // — a BARE string, no anchor (the `dialog` tool has no anchor param, so MCP can't
   // deep-link to a row today; that's future work). Parse defensively (no `as` cast,
   // same discipline as `mcp-listeners.ts`) and wrap the bare string in an array.
   await pushTauri(scope, () =>
     onOpenSettings((payload) => {
-      const section = payload.section || undefined
-      void openSettingsWindow('ipc', section ? [section] : undefined)
+      // An AI tool's `section` lands here as the model chose it, and a path that isn't a section
+      // opens a blank page. Unknown, the window opens where it was last.
+      const section = payload.section ? resolveSettingsSection(payload.section) : undefined
+      void openSettingsWindow('ipc', section)
     }),
   )
 

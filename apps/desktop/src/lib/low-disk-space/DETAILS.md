@@ -39,7 +39,14 @@ Both live under **Behavior > Notifications > Low disk space** (`NotificationsSec
   greyed out while the mode is `'off'`.
 
 `pushLowDiskSpaceConfigToBackend()` calls `setLowDiskSpaceConfig(mode !== 'off', threshold)`. On the Rust side the
-command updates the poller's atomics, re-arms the hysteresis, and registers or removes the boot-volume watcher.
+command updates the poller's atomics, re-arms the hysteresis, and registers the boot-volume watcher (`low-space:boot`)
+while the warning is on, unwatching it when it's off, so an off warning with a hidden window polls nothing.
+
+The drive index's pause is a separate setting, `advanced.indexPauseFreeSpacePercent` (default 5, range 1–20,
+auto-rendered in Advanced > File watching, live-applied through `setIndexPauseFreeSpacePercent`). It holds whether the
+warning is on or off, and the index takes its own boot-volume readings on demand (`space_poller/low_space.rs`,
+`index_storage_low`), so it needs no watcher (`crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § "Pausing for disk
+space").
 
 ## Toast shape and live-follow
 
@@ -50,7 +57,8 @@ drains. That stream already flows for the boot volume: the poller's permanent `l
 computed on the frontend from `available / total` (mirroring the backend's `free_percent`, including the
 `total == 0 → 100` guard), so no pre-baked percent crosses the IPC boundary. `figures.ts` (`lowSpaceFigures`) writes
 both figures for the toast and the macOS notification: the free space scaled to the drive exactly as the status bar
-writes it, and the percent to a tenth in the active locale. While the toast is up, the poller also emits on that tenth
+writes it, and the percent to at least a tenth in the active locale (`formatFreePercent(percent, 1)`, so below 1% free
+it reads hundredths and a sliver never reads "0.0"). While the toast is up, the poller also emits on that figure
 (`toast_up` in `space_poller/mod.rs`). The listener is unsubscribed on destroy, with a `disposed` guard for the case
 where the toast is dismissed before the async `listen` resolves.
 

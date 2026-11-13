@@ -1,13 +1,13 @@
 # Delete and trash (frontend)
 
-Permanent delete or macOS Trash, with a confirmation dialog, scan preview, and progress (`TransferProgressDialog`).
-Backend counterpart: `crates/cmdr-operations/src/delete/CLAUDE.md`.
+Permanent delete or trash: a confirmation dialog, scan preview, and progress (`TransferProgressDialog`). Backend
+counterpart: `crates/cmdr-operations/src/delete/CLAUDE.md`.
 
 ## Files
 
 - **DeleteDialog.svelte**: the confirmation (file list, scan stats, banners, a `footerLeading` trash switch hidden
   wherever permanent is forced), confirm, and Shift-hold. Role: `dialog` (trash) or `alertdialog` (permanent).
-- **delete-scan-state.svelte.ts** (+ test): scan preview and online-only answer.
+- **delete-scan-state.svelte.ts** (+ test): scan preview, online-only answer, home-folder refusal.
 - **delete-dialog-utils.ts** (+ test): pure title, path-abbreviation, and symlink-notice helpers.
 - **TrashCompleteToastContent.svelte** + **trash-undo.ts** (journal rollback, worded; `edit.undoTrash`) +
   **go-to-trash.ts** (toast button + `file.goToTrash`).
@@ -45,8 +45,8 @@ Backend counterpart: `crates/cmdr-operations/src/delete/CLAUDE.md`.
 - **A partly refused trash must never read as a clean success**: `refused` on the completion drops the toast to `warn`
   and raises a second naming what stayed (`composeTrashRefusedToast`). ❌ Nor a failure: what went IS trashed, and Undo
   must stay reachable.
-- **The trash is PER VOLUME** (`get_trash_dir`), and revealing a trashed dotfile with hidden files off THROWS in
-  `moveCursor`; keep that guarded. DETAILS § Undo and go-to-trash.
+- **The trash is PER VOLUME** (`get_trash_dir`). Reveal through `revealFileInBestPane`: a trashed dotfile with hidden
+  files off makes `moveCursor` throw. DETAILS § Undo and go-to-trash.
 - **`TransferProgressDialog` is shared** (`operationType: 'delete' | 'trash'`), and stays visible ≥400 ms.
 - **After delete, the cursor keeps its row**, or its index (clamped) once the row is gone
   (`pane/listing-diff-sync.svelte.ts`). Selection clears; both panes refresh.

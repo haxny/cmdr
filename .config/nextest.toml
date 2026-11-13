@@ -146,6 +146,15 @@ test-group = 'disk-image'
 slow-timeout = { period = "90s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# The replay-budget measurement harness (`watch/event_loop/replay_cost_bench.rs`,
+# macOS-only, `#[ignore]`d and env-gated: without `CMDR_REPLAY_BENCH_DB` it returns at
+# once). With it set, one arm replays the whole FSEvents journal or walks all of `/`
+# against an 8 M-entry index copy: minutes by design (the walk took 191–499 s in the app).
+# allowed-unmatched-nextest-filter: macos-only, FSEvents journal replay has no Linux counterpart
+filter = 'test(replay_cost_bench::)'
+slow-timeout = { period = "1200s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # The index's vanish pin on a real HFS+ image (`indexing::tests::vanish_tests`,
 # macOS-only, `#[ignore]`d): a real `IndexManager` walks a tree on the image, the
 # walker's test-only park point holds it between directories, and the test
@@ -187,7 +196,7 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
-# The unmount approver's pins on real APFS/HFS+ images (`volumes::unmount_approver::real_image`,
+# The unmount approver's pins on real APFS/HFS+ images (`volumes::platform::imp::unmount_approver::real_image`,
 # macOS-only, `#[ignore]`d): a real DiskArbitration approval session answers real `diskutil`
 # unmounts of the test's own image.
 #
@@ -198,16 +207,16 @@ slow-timeout = { period = "30s", terminate-after = 1 }
 # so a wedged tool is caught there and this cap stays the backstop for the test as a whole.
 # (Measured 2026-09-16 on macOS 27.0: 2.5-27.3 s per test, the two-partition ones slowest.)
 # allowed-unmatched-nextest-filter: macos-only, DiskArbitration and diskutil have no Linux counterpart
-filter = 'test(volumes::unmount_approver::real_image::)'
+filter = 'test(volumes::platform::imp::unmount_approver::real_image::)'
 test-group = 'disk-image'
 slow-timeout = { period = "90s", terminate-after = 1 }
 
 [[profile.default.overrides]]
-# The rename handler's pins on real APFS/HFS+ images (`volumes::rename_real_image`, macOS-only,
-# `#[ignore]`d): a real `diskutil rename` moves the mount point, and the handler keeps the volume's
+# The rename handler's pins on real APFS/HFS+ images (`volumes::platform::imp::rename_real_image`,
+# macOS-only, `#[ignore]`d): a real `diskutil rename` moves the mount point, and the handler keeps the volume's
 # id at the new root. Same group and 30 s cap as the harness tests above.
 # allowed-unmatched-nextest-filter: macos-only, hdiutil and diskutil have no Linux counterpart
-filter = 'test(volumes::rename_real_image::)'
+filter = 'test(volumes::platform::imp::rename_real_image::)'
 test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
@@ -335,6 +344,10 @@ slow-timeout = { period = "30s", terminate-after = 1 }
 # second until one is heard, inside a 20 s budget; 30 s keeps that budget the
 # authority and the cap a hang-catcher.
 #
+# ❗ It runs on the `both` container's `public` share, which no suite writes to, because
+# of what follows. On `guest` it still failed its 20 s budget with several lanes on one
+# stack. Everything below measures `guest`, and is why this cell must stay off it.
+#
 # Delivery is ~0.3 s on a quiet stack, but it rides Samba's `notifyd`, one process in
 # the `guest` container (`cpus: 1.0`) that fans every write on `public` out to every
 # recursive watch on it (one per connected test volume), logging each failed send to
@@ -358,6 +371,14 @@ slow-timeout = { period = "30s", terminate-after = 1 }
 # `cpus: 0.5` with ~110 leaked watches; 3.5–5.3 s at 1.0, then 11–13.7 s on the next
 # round once that round's timeouts had leaked theirs. So 20 s stays.
 filter = 'test(an_outside_change_in_an_accented_directory_names_the_path_the_pane_opened)'
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
+# SFTP cells against the Docker fixture (`#[ignore]`d, integration lane only). Each pays
+# real SSH handshakes in a CPU-capped container, and the reconnect cells also wait out
+# real backoff steps (2 s, then 5 s), so the 8 s default leaves a loaded lane no room. A
+# hang-catcher, as for `smb_integration_`.
+filter = 'test(sftp_integration_)'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
@@ -499,23 +520,16 @@ test-group = 'real-notify'
 slow-timeout = { period = "20s", terminate-after = 1 }
 
 [[profile.default.overrides]]
-# The vendored `cmdr-fsevent-stream` fork's own delivery test — SELF-HEALING, no retries.
+# `cmdr-fsevent-stream`'s own delivery test — SELF-HEALING, no retries.
 # One `#[test]` runs FIVE real-FSEvents scenarios back to back (one per create-flag
-# combination), and each pays a hard 200 ms create/delete separation (macOS Sequoia
-# coalesces a faster pair into one event). A producer thread keeps redoing that pair on a
-# fresh name until the watch delivers a matching file-level create AND removal, inside a
-# per-scenario 8 s budget, so neither the just-armed-watch drop nor a coalesced lone pair
-# can starve it. So the floor is structural, not slowness: 4.6–14.8 s over 8 runs on an
-# M3 Max under concurrent load, 2026-08-08. The test's own shared budget is 25 s, so its
-# assertion (which names the flags and dumps the events) fires before this cap does;
-# 30 s covers the saturated case while keeping the hang backstop;
-# `real-notify` stops its five live streams from multiplying the other watcher tests'
-# starvation.
-#
-# Splitting it into five `#[test]`s would fit the global cap and is the cleaner test, but
-# `crates/fsevent-stream/` is a vendored fork of a third-party crate where diff-vs-upstream
-# is load-bearing (it's how a rebase onto upstream stays reviewable), so the structural
-# divergence costs more than the override does.
+# combination). A producer thread keeps making create/delete pairs on fresh names, each
+# step paced on the watch delivering the previous one (bounded at 2 s per step), until a
+# matching file-level create AND removal arrive, so neither the just-armed-watch drop nor
+# a coalesced pair can starve it. Idle it takes 0.6–0.7 s (macOS 27.0.1, 2026-11-03), but
+# every step is an `fseventsd` round trip that a loaded host stretches. The test's own
+# shared budget is 25 s, so its assertion (which names the flags and dumps the events)
+# fires before this cap does; 30 s keeps the hang backstop; `real-notify` stops its five
+# live streams from multiplying the other watcher tests' starvation.
 # allowed-unmatched-nextest-filter: macos-only, `cmdr-fsevent-stream` builds on macOS alone
 filter = 'package(cmdr-fsevent-stream) & test(tests::must_receive_fs_events)'
 test-group = 'real-notify'
@@ -540,10 +554,10 @@ slow-timeout = { period = "30s", terminate-after = 1 }
 # place, and a rising rate here is visible without anyone re-measuring. Don't add
 # retries anywhere without that reporting in place (see `docs/testing.md`).
 filter = '''
-    test(file_viewer::watcher_test::watcher_observes_append_within_debounce)
-  + test(file_viewer::watcher_test::watcher_observes_truncation_as_shrunk)
-  + test(file_viewer::watcher_test::watcher_observes_inode_replace)
-  + test(file_viewer::watcher_test::watcher_debounces_rapid_writes)
+    test(watcher_test::watcher_observes_append_within_debounce)
+  + test(watcher_test::watcher_observes_truncation_as_shrunk)
+  + test(watcher_test::watcher_observes_inode_replace)
+  + test(watcher_test::watcher_debounces_rapid_writes)
 '''
 test-group = 'real-notify'
 slow-timeout = { period = "20s", terminate-after = 1 }

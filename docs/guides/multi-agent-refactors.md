@@ -32,19 +32,32 @@ Lead's guardrails, learned the hard way:
   them, and each becomes a descriptive name ("the watcher", "the hook contract"). The plan file keeps its own.
 - **Only the lead lands** (`scripts/land/CLAUDE.md`): a subagent can't wait out CI.
 - **Land ready branches as one batch, not one by one.** Cherry-pick every branch that's ready onto one fresh worktree
-  from `origin/main`, resolve conflicts once, run `pnpm check`, and `pnpm land` that. Why: each CI run holds macOS
-  runners (at most five at once) for 25–35 minutes, and each separate land moves `main` under the others, so they rebase
+  from `origin/main`, resolve conflicts once, run the checks the merge touched, and `pnpm land` that. Why: each land run
+  holds the macOS runner (mostly the M1's four slots, `docs/tooling/ci.md`) and many Linux ones for its whole run
+  (`pnpm land eta` prints how long that is now), and each separate land moves `main` under the others, so they rebase
   and rerun CI (one branch ran CI three times on 2026-10-28). Close the batched PRs, and remove their worktrees with
   `remove-worktree.sh --force` once the batch is on `main`.
 - **Parallel agents that edit code each get their own worktree** with `isolation: "worktree"`: the harness's
   `WorktreeCreate` hook makes it warm through `new-worktree.sh`, and the agent is pinned there. It can't join an
   existing worktree, and nothing removes it for you: the lead does, once its branch has landed.
+- **A worktree-isolated agent runs `git` as plain, separate commands from its own worktree.** Claude Code itself (not a
+  hook of ours) refuses a `git` it can't prove stays inside the worktree: one inside `<(...)`, a loop, or after a `cd`
+  to a path computed at runtime ("names git in a form too complex to verify", seen 2026-11-12). Nothing here can relax
+  it, so split the command up; to read another branch, name it (`git show <branch>:<path>`) from the agent's own
+  worktree.
 
 ## Fan-out sweeps (parallel research or generation over a list)
 
 A different shape from the refactor loop above: many independent agents each handle a slice of a long list (e.g. one doc
 per language). Hard-won rules:
 
+- **Pilot ONE agent before fanning out.** Run it alone, then read what it built and what it worked around (its report's
+  Process feedback, and the scripts it left in the scratchpad), fix the tooling or the brief, and only then start the
+  rest. **Why:** 13 translators each rebuilt a catalog write-back script on 2026-11-12 (about 850 lines in all) and none
+  reported it, because to an agent a script is ordinary work and no single agent can see the pattern.
+- **After the first wave, look for homemade tooling.** List the scratchpad (and each agent's Process feedback, which
+  translators log in `docs/i18n/source-queue.md`): two agents writing the same kind of script is a missing tool. Build
+  it before the next wave, rather than letting every agent pay for it again.
 - **Cap concurrency at ~3 subagents.** The Anthropic API rate-limits aggressively; a 14-agent burst gets throttled and
   agents silently finish partial. Keep ~3 in flight; queue the rest. Batch size per agent (3 vs 10 items) is separate
   and can stay large once concurrency is capped.

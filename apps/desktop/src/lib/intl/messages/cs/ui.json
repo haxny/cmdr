@@ -12,6 +12,18 @@
   "@ui.modalDialog.close": {
     "sourceHash": "7d9eb7a"
   },
+  "ui.menuBar.label": "Řádek nabídek",
+  "@ui.menuBar.label": {
+    "sourceHash": "2d9de7e"
+  },
+  "ui.demoDrop.overBudget": "Demo pojme z vašich souborů nejvýš {budgetText} na jednu návštěvu, takže vynechalo {countText} {count, plural, one {položku} few {položky} many {položky} other {položek}}.",
+  "@ui.demoDrop.overBudget": {
+    "sourceHash": "9a11992"
+  },
+  "ui.demoArchive.notBrowsable": "V tomto demu nelze do archivů vstupovat. Ve skutečné aplikaci můžete archivy procházet, upravovat a rozbalovat a také komprimovat soubory.",
+  "@ui.demoArchive.notBrowsable": {
+    "sourceHash": "760091f"
+  },
   "ui.popover.defaultAriaLabel": "Možnosti",
   "@ui.popover.defaultAriaLabel": {
     "sourceHash": "d0db8b5"
@@ -40,9 +52,33 @@
   "@ui.copyBox.copy": {
     "sourceHash": "e21f935"
   },
+  "ui.findBar.previous": "Předchozí shoda",
+  "@ui.findBar.previous": {
+    "sourceHash": "daa2f8c"
+  },
+  "ui.findBar.next": "Další shoda",
+  "@ui.findBar.next": {
+    "sourceHash": "825e5ab"
+  },
+  "ui.findBar.close": "Zavřít hledání",
+  "@ui.findBar.close": {
+    "sourceHash": "eb903c9"
+  },
+  "ui.findBar.matchPosition": "{currentText} z {totalText}",
+  "@ui.findBar.matchPosition": {
+    "sourceHash": "1f6ce86"
+  },
+  "ui.findBar.noMatches": "Žádné shody",
+  "@ui.findBar.noMatches": {
+    "sourceHash": "2df01a0"
+  },
   "ui.copyBox.copied": "Zkopírováno!",
   "@ui.copyBox.copied": {
     "sourceHash": "ea61bc1"
+  },
+  "ui.copyButton.copied": "Zkopírováno",
+  "@ui.copyButton.copied": {
+    "sourceHash": "8d525e5"
   },
   "ui.shortcutChip.customizeAria": "Upravit zkratku pro příkaz {commandName}",
   "@ui.shortcutChip.customizeAria": {
@@ -107,6 +143,126 @@
   "ui.confirmDialog.cancel": "Zrušit",
   "@ui.confirmDialog.cancel": {
     "sourceHash": "19766ed"
+  },
+  "ui.startedElsewhere.agent": "Tohle spustil Ask Cmdr.",
+  "@ui.startedElsewhere.agent": {
+    "sourceHash": "ca967be"
+  },
+  "ui.startedElsewhere.aiClient": "Tohle spustil klient AI.",
+  "@ui.startedElsewhere.aiClient": {
+    "sourceHash": "3c290c7"
+  },
+  "ui.startedElsewhere.keysWait": "Klávesnice čeká, až přestanete psát.",
+  "@ui.startedElsewhere.keysWait": {
+    "sourceHash": "ddc13ba"
+  },
+  "ui.toolAsk.allow": "Povolit",
+  "@ui.toolAsk.allow": {
+    "sourceHash": "e213c16"
+  },
+  "ui.toolAsk.decline": "Nepovolit",
+  "@ui.toolAsk.decline": {
+    "sourceHash": "aeba8b1"
+  },
+  "ui.toolAsk.openFile.title": "Otevřít tento soubor?",
+  "@ui.toolAsk.openFile.title": {
+    "sourceHash": "41da881"
+  },
+  "ui.toolAsk.openFile.body": "Tím se soubor {name} otevře v aplikaci {app}.",
+  "@ui.toolAsk.openFile.body": {
+    "sourceHash": "b0d7609"
+  },
+  "ui.toolAsk.openFile.bodyUnknownApp": "Tím se otevře soubor {name} a Cmdr nedokáže zjistit, která aplikace se k tomu použije.",
+  "@ui.toolAsk.openFile.bodyUnknownApp": {
+    "sourceHash": "82c1e2e"
+  },
+  "ui.toolAsk.openBundle.title": "Spustit tento balík?",
+  "@ui.toolAsk.openBundle.title": {
+    "sourceHash": "ad2c442"
+  },
+  "ui.toolAsk.openBundle.body": "{name} je balík, takže se otevřením spustí jako program.",
+  "@ui.toolAsk.openBundle.body": {
+    "sourceHash": "5643ed3"
+  },
+  "ui.toolAsk.setSetting.title": "Změnit toto nastavení?",
+  "@ui.toolAsk.setSetting.title": {
+    "sourceHash": "ca3ee82"
+  },
+  "ui.toolAsk.setSetting.oldValue": "Původní hodnota:",
+  "@ui.toolAsk.setSetting.oldValue": {
+    "sourceHash": "b692194"
+  },
+  "ui.toolAsk.setSetting.newValue": "Nová hodnota:",
+  "@ui.toolAsk.setSetting.newValue": {
+    "sourceHash": "dca4696"
+  },
+  "ui.toolAsk.setSetting.systemDefault": "Podle systému",
+  "@ui.toolAsk.setSetting.systemDefault": {
+    "sourceHash": "b045921"
+  },
+  "ui.toolAsk.setSetting.emptyValue": "nic",
+  "@ui.toolAsk.setSetting.emptyValue": {
+    "sourceHash": "1785cfc"
+  },
+  "ui.toolAsk.quit.title": "{platform, select, windows {Ukončit Cmdr?} other {Ukončit Cmdr?}}",
+  "@ui.toolAsk.quit.title": {
+    "sourceHash": "38fe7a0"
+  },
+  "ui.toolAsk.quit.body": "Tím se Cmdr zavře. Pokud ještě něco běží, nejdřív se rozhodnete, co s tím.",
+  "@ui.toolAsk.quit.body": {
+    "sourceHash": "c1ca732"
+  },
+  "ui.toolAsk.eject.title": "Vysunout tento svazek?",
+  "@ui.toolAsk.eject.title": {
+    "sourceHash": "d0d7554"
+  },
+  "ui.toolAsk.eject.body": "Tím se vysune svazek {name}.",
+  "@ui.toolAsk.eject.body": {
+    "sourceHash": "56a93f1"
+  },
+  "ui.toolAsk.eject.bodyWholeDisk": "Tím se vysune celý disk, na kterém je svazek {name}, včetně všech svazků na něm.",
+  "@ui.toolAsk.eject.bodyWholeDisk": {
+    "sourceHash": "0948b81"
+  },
+  "ui.toolAsk.removeServer.title": "Odstranit tento server?",
+  "@ui.toolAsk.removeServer.title": {
+    "sourceHash": "6ec8216"
+  },
+  "ui.toolAsk.removeServer.body": "Tím se server {name} odstraní z vašich uložených serverů.",
+  "@ui.toolAsk.removeServer.body": {
+    "sourceHash": "fd047ab"
+  },
+  "ui.toolAsk.indexing.enable.title": "Zapnout indexování?",
+  "@ui.toolAsk.indexing.enable.title": {
+    "sourceHash": "ef30ae9"
+  },
+  "ui.toolAsk.indexing.enable.body": "Tím se zapne indexování svazku {name} a začne jeho prohledávání.",
+  "@ui.toolAsk.indexing.enable.body": {
+    "sourceHash": "028739c"
+  },
+  "ui.toolAsk.indexing.disable.title": "Vypnout indexování?",
+  "@ui.toolAsk.indexing.disable.title": {
+    "sourceHash": "edfb775"
+  },
+  "ui.toolAsk.indexing.disable.body": "Tím se vypne indexování svazku {name}. To, co se už zaindexovalo, zůstane zachované.",
+  "@ui.toolAsk.indexing.disable.body": {
+    "sourceHash": "d9c8371"
+  },
+  "ui.toolAsk.indexing.rescan.title": "Znovu prohledat tento svazek?",
+  "@ui.toolAsk.indexing.rescan.title": {
+    "sourceHash": "f6e08c5"
+  },
+  "ui.toolAsk.indexing.rescan.body": "Tím se znovu prohledá celý svazek {name}, což může chvíli trvat.",
+  "@ui.toolAsk.indexing.rescan.body": {
+    "sourceHash": "c3484a9"
+  },
+  "ui.toolAsk.indexing.forget.title": "Zapomenout tento index?",
+  "@ui.toolAsk.indexing.forget.title": {
+    "sourceHash": "2a861bd"
+  },
+  "ui.toolAsk.indexing.forget.body": "Tím se smaže index svazku {name}. Soubory na něm zůstanou, kde jsou.",
+  "@ui.toolAsk.indexing.forget.body": {
+    "sourceHash": "f9c5160"
   },
   "ui.dialogBoundary.closedToast": "Dialogové okno narazilo na problém, a tak jsme ho zavřeli. Zkus to prosím znovu.",
   "@ui.dialogBoundary.closedToast": {

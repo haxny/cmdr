@@ -23,24 +23,27 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
   the replaced instance (both act on the SHARED session).
 - **`paths_are_os_visible()` tracks the MOUNT**. ❌ Never hardcode `true`: smb2 browses on past a dead mount, so a drag
   fails silently.
-- **`write_from_stream` drives an OWNED `FileWriter` on a cloned `Connection`** (❌ never borrowed under the session
-  mutex: the QNAP deadlock); on error, `abort()` then delete the partial.
-- **A copy stamps dates on the writer's OWN handle before `finish()`**; ❌ never by path (its close re-stamps).
-- **Unknown-length writes stream**, succeeding on `finish`'s count.
-- **A forced file rename is one atomic `ReplaceIfExists` swap**; ❌ never clear a destination that's the source
-  re-cased.
-- **One-frame fast paths stop at `quick_read_limit()` / `quick_write_limit()`**. ❌ A refused one-frame write to a
-  non-scratch name never streams (`one_frame_write_limit`).
+- **The write path** (DETAILS § Decisions, § "Dates on copies", § "Carrying an upload on"): an OWNED `FileWriter` on a
+  cloned `Connection` (❌ never under the session mutex: the QNAP deadlock); dates on the writer's own handle before
+  `finish()`, ❌ never by path; a carry-on point is a FLUSH checkpoint, ❌ never `bytes_written`; a refused one-frame
+  write to a non-scratch name ❌ never streams; a forced rename is one `ReplaceIfExists` swap.
 - **A streamed read ends at its last byte**: ❌ don't wait for `None` to drop `chunk_tx`.
 - **`scan_recursive` asks its `ScanBoundary` per entry, `dir()` BEFORE the listing** (`DETAILS.md` § "Scanning").
 - **Bulk work rides EXTRA sessions** (scans: `scan_pool.rs`; bytes: `transfer_session.rs`; a shown DFS link's watch:
   `link_watch.rs`); a loss there ❌ never moves the MAIN state.
 - **An error funnels with its lease's generation**, ❌ never a fresh read (DETAILS § "Which session a loss is about").
 - **A rebuilt session names only its OWN dead predecessor** (`retired_session_id`), ❌ never a live one.
+- **A held reader or download outlives its session** (`resume.rs`): smb2 proves the file unchanged. ❌ Never reopen
+  unchecked.
 - **smb2 bounds every wait itself**: ❌ no timeout layer of ours.
 - **A path call follows a DFS link only via `or_through_link`**; ❌ a bare `Tree` call fails there.
+- **Every `ClientConfig` ends `..encryption::session_config()`** (encryption, link consent), ❌ never
+  `..Default::default()`.
 - ❗ **A link to another host sends nothing until a person allows the pair** (`link_consent.rs`, DETAILS § "Signing in
   through a link"): ❌ never `FollowAll`.
+- **An xattr is a named stream** (`xattrs.rs`): ❌ never `remove_xattr` to clear a Finder tag (a QNAP keeps it). A copy
+  writes them BEFORE its dates.
+- **A delete takes its AppleDouble `._` sidecar** (`apple_double.rs`); ❌ never on a share without streams.
 - **A link is `is_link()`, ❌ never the `REPARSE_POINT` bit** (dedup and cloud files carry it; DETAILS § "Junctions and
   symlinks").
 - **Path conversion matches whole COMPONENTS both ways** (`to_smb_path` / `to_display_path` join and strip

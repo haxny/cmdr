@@ -547,7 +547,7 @@
       "name": "cmdr-fsevent-stream",
       "version": "0.3.0",
       "license": "MIT",
-      "url": "https://github.com/vdavid/cmdr-fsevent-stream"
+      "url": "https://github.com/getcmdr/cmdr"
     },
     {
       "name": "cmov",
@@ -1079,7 +1079,7 @@
     },
     {
       "name": "encoding_rs",
-      "version": "0.8.42",
+      "version": "0.8.44",
       "license": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
       "url": "https://github.com/hsivonen/encoding_rs"
     },
@@ -1223,7 +1223,7 @@
     },
     {
       "name": "flate2",
-      "version": "1.1.10",
+      "version": "1.1.11",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/flate2-rs"
     },
@@ -1274,12 +1274,6 @@
       "version": "1.3.0",
       "license": "MIT",
       "url": "https://github.com/webdesus/fs_extra"
-    },
-    {
-      "name": "fsevent-sys",
-      "version": "4.1.0",
-      "license": "MIT",
-      "url": "https://github.com/octplane/fsevent-rust/tree/master/fsevent-sys"
     },
     {
       "name": "futures",
@@ -1343,7 +1337,7 @@
     },
     {
       "name": "genai",
-      "version": "0.7.1",
+      "version": "0.7.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jeremychone/rust-genai"
     },
@@ -2075,13 +2069,13 @@
     },
     {
       "name": "jiff",
-      "version": "0.2.38",
+      "version": "0.2.39",
       "license": "Unlicense OR MIT",
       "url": "https://github.com/BurntSushi/jiff"
     },
     {
       "name": "jiff-core",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "license": "Unlicense OR MIT",
       "url": "https://github.com/BurntSushi/jiff"
     },
@@ -2183,7 +2177,7 @@
     },
     {
       "name": "lofty",
-      "version": "0.25.4",
+      "version": "0.25.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Serial-ATA/lofty-rs"
     },
@@ -2195,7 +2189,7 @@
     },
     {
       "name": "log",
-      "version": "0.4.34",
+      "version": "0.4.35",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/log"
     },
@@ -2219,7 +2213,7 @@
     },
     {
       "name": "lzma-rust2",
-      "version": "0.23.0",
+      "version": "0.25.0",
       "license": "Apache-2.0",
       "url": "https://github.com/hasenbanck/lzma-rust2/"
     },
@@ -2297,7 +2291,7 @@
     },
     {
       "name": "mdns-sd",
-      "version": "0.21.6",
+      "version": "0.21.7",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/keepsimple1/mdns-sd"
     },
@@ -2369,7 +2363,7 @@
     },
     {
       "name": "mtp-rs",
-      "version": "0.37.0",
+      "version": "0.38.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/vdavid/mtp-rs"
     },
@@ -2417,7 +2411,7 @@
     },
     {
       "name": "notify",
-      "version": "8.2.0",
+      "version": "8.2.1",
       "license": "CC0-1.0",
       "url": "https://github.com/notify-rs/notify.git"
     },
@@ -2489,7 +2483,7 @@
     },
     {
       "name": "numkong",
-      "version": "7.7.1",
+      "version": "7.8.6",
       "license": "Apache-2.0",
       "url": "https://github.com/ashvardanian/NumKong"
     },
@@ -2579,6 +2573,12 @@
     },
     {
       "name": "objc2-core-ml",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "objc2-core-services",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2"
@@ -2693,7 +2693,7 @@
     },
     {
       "name": "ogg_pager",
-      "version": "0.7.2",
+      "version": "0.8.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Serial-ATA/lofty-rs"
     },
@@ -2717,13 +2717,13 @@
     },
     {
       "name": "openssh-sftp-client",
-      "version": "0.15.10",
+      "version": "0.15.12",
       "license": "MIT",
       "url": "https://github.com/openssh-rust/openssh-sftp-client"
     },
     {
       "name": "openssh-sftp-client-lowlevel",
-      "version": "0.7.3",
+      "version": "0.7.4",
       "license": "MIT",
       "url": "https://github.com/openssh-rust/openssh-sftp-client"
     },
@@ -2735,7 +2735,7 @@
     },
     {
       "name": "openssh-sftp-protocol",
-      "version": "0.25.0",
+      "version": "0.26.0",
       "license": "MIT",
       "url": "https://github.com/openssh-rust/openssh-sftp-client"
     },
@@ -3095,7 +3095,7 @@
     },
     {
       "name": "pulldown-cmark",
-      "version": "0.13.5",
+      "version": "0.13.6",
       "license": "MIT",
       "url": "https://github.com/raphlinus/pulldown-cmark"
     },
@@ -3202,6 +3202,18 @@
       "url": "https://github.com/bearcove/rc-zip"
     },
     {
+      "name": "ref-cast",
+      "version": "1.0.25",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/dtolnay/ref-cast"
+    },
+    {
+      "name": "ref-cast-impl",
+      "version": "1.0.25",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/dtolnay/ref-cast"
+    },
+    {
       "name": "regex",
       "version": "1.13.1",
       "license": "MIT OR Apache-2.0",
@@ -3233,7 +3245,7 @@
     },
     {
       "name": "rfd",
-      "version": "0.16.0",
+      "version": "0.17.2",
       "license": "MIT",
       "url": "https://github.com/PolyMeilex/rfd"
     },
@@ -3242,6 +3254,12 @@
       "version": "0.17.14",
       "license": "Apache-2.0 AND ISC",
       "url": "https://github.com/briansmith/ring"
+    },
+    {
+      "name": "rmcp",
+      "version": "3.9.0",
+      "license": "Apache-2.0",
+      "url": "https://github.com/modelcontextprotocol/rust-sdk/"
     },
     {
       "name": "rsa",
@@ -3257,13 +3275,13 @@
     },
     {
       "name": "rusqlite",
-      "version": "0.41.0",
+      "version": "0.41.1",
       "license": "MIT",
       "url": "https://github.com/rusqlite/rusqlite"
     },
     {
       "name": "russh",
-      "version": "0.65.0",
+      "version": "0.65.1",
       "license": "Apache-2.0",
       "url": "https://github.com/warp-tech/russh"
     },
@@ -3305,7 +3323,7 @@
     },
     {
       "name": "rustix",
-      "version": "1.1.4",
+      "version": "1.1.6",
       "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
       "url": "https://github.com/bytecodealliance/rustix"
     },
@@ -3370,8 +3388,20 @@
       "url": "https://github.com/GREsau/schemars"
     },
     {
+      "name": "schemars",
+      "version": "1.2.1",
+      "license": "MIT",
+      "url": "https://github.com/GREsau/schemars"
+    },
+    {
       "name": "schemars_derive",
       "version": "0.8.22",
+      "license": "MIT",
+      "url": "https://github.com/GREsau/schemars"
+    },
+    {
+      "name": "schemars_derive",
+      "version": "1.2.1",
       "license": "MIT",
       "url": "https://github.com/GREsau/schemars"
     },
@@ -3527,7 +3557,7 @@
     },
     {
       "name": "sevenz-rust2",
-      "version": "0.24.1",
+      "version": "0.25.0",
       "license": "Apache-2.0",
       "url": "https://github.com/hasenbanck/sevenz-rust"
     },
@@ -3629,7 +3659,7 @@
     },
     {
       "name": "smb2",
-      "version": "0.38.0",
+      "version": "0.43.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/vdavid/smb2"
     },
@@ -3692,6 +3722,12 @@
       "version": "0.1.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/utils"
+    },
+    {
+      "name": "sse-stream",
+      "version": "0.2.6",
+      "license": "MIT OR Apache-2.0",
+      "url": "https://github.com/4t145/sse-stream/"
     },
     {
       "name": "ssh-cipher",
@@ -3827,7 +3863,7 @@
     },
     {
       "name": "sysinfo",
-      "version": "0.39.6",
+      "version": "0.40.1",
       "license": "MIT",
       "url": "https://github.com/GuillaumeGomez/sysinfo"
     },
@@ -3893,7 +3929,7 @@
     },
     {
       "name": "tauri-plugin-dialog",
-      "version": "2.8.3",
+      "version": "2.8.4",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/plugins-workspace"
     },
@@ -3917,7 +3953,7 @@
     },
     {
       "name": "tauri-plugin-notification",
-      "version": "2.7.0",
+      "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/plugins-workspace"
     },
@@ -4217,7 +4253,7 @@
     },
     {
       "name": "twox-hash",
-      "version": "2.1.2",
+      "version": "2.1.5",
       "license": "MIT",
       "url": "https://github.com/shepmaster/twox-hash"
     },
@@ -4229,7 +4265,7 @@
     },
     {
       "name": "typed-path",
-      "version": "0.12.3",
+      "version": "0.13.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/chipsenkbeil/typed-path"
     },
@@ -4319,12 +4355,6 @@
     },
     {
       "name": "untrusted",
-      "version": "0.7.1",
-      "license": "ISC",
-      "url": "https://github.com/briansmith/untrusted"
-    },
-    {
-      "name": "untrusted",
       "version": "0.9.0",
       "license": "ISC",
       "url": "https://github.com/briansmith/untrusted"
@@ -4349,7 +4379,7 @@
     },
     {
       "name": "usearch",
-      "version": "2.26.5",
+      "version": "2.26.6",
       "license": "Apache-2.0",
       "url": "https://github.com/unum-cloud/USearch"
     },
@@ -4373,7 +4403,7 @@
     },
     {
       "name": "uuid",
-      "version": "1.29.0",
+      "version": "1.29.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/uuid-rs/uuid"
     },
@@ -4487,7 +4517,7 @@
     },
     {
       "name": "xattr",
-      "version": "1.6.1",
+      "version": "1.7.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Stebalien/xattr"
     },
@@ -4553,13 +4583,13 @@
     },
     {
       "name": "zip",
-      "version": "9.0.5",
+      "version": "9.4.1",
       "license": "MIT",
       "url": "https://github.com/zip-rs/zip2"
     },
     {
       "name": "zlib-rs",
-      "version": "0.6.5",
+      "version": "0.6.8",
       "license": "Zlib",
       "url": "https://github.com/trifectatechfoundation/zlib-rs"
     },
@@ -4615,7 +4645,7 @@
   "npm": [
     {
       "name": "@ark-ui/svelte",
-      "version": "5.24.3",
+      "version": "5.25.1",
       "license": "MIT",
       "url": "https://ark-ui.com"
     },
@@ -4669,7 +4699,7 @@
     },
     {
       "name": "@internationalized/number",
-      "version": "3.6.7",
+      "version": "3.6.9",
       "license": "Apache-2.0",
       "url": "https://github.com/adobe/react-spectrum#readme"
     },
@@ -4735,7 +4765,7 @@
     },
     {
       "name": "@tauri-apps/plugin-dialog",
-      "version": "2.8.3",
+      "version": "2.8.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/tauri-apps/plugins-workspace#readme"
     },
@@ -4752,12 +4782,6 @@
       "url": "https://github.com/tauri-apps/plugins-workspace#readme"
     },
     {
-      "name": "@tauri-apps/plugin-process",
-      "version": "2.4.0",
-      "license": "MIT OR Apache-2.0",
-      "url": "https://github.com/tauri-apps/plugins-workspace#readme"
-    },
-    {
       "name": "@tauri-apps/plugin-store",
       "version": "2.5.0",
       "license": "MIT OR Apache-2.0",
@@ -4765,469 +4789,469 @@
     },
     {
       "name": "@tauri-apps/plugin-updater",
-      "version": "2.14.0",
+      "version": "2.14.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/tauri-apps/plugins-workspace#readme"
     },
     {
       "name": "@types/estree",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "license": "MIT",
       "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree"
     },
     {
       "name": "@zag-js/accordion",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/anatomy",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/angle-slider",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/aria-hidden",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/async-list",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/auto-resize",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/avatar",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/carousel",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/cascade-select",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/checkbox",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/clipboard",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/collapsible",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/collection",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/color-picker",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/color-utils",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/combobox",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/core",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/date-input",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/date-picker",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/date-utils",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/dialog",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/dismissable",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/dom-query",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/drawer",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/editable",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/file-upload",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/file-utils",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/floating-panel",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/focus-trap",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/focus-visible",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/highlight-word",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/hotkeys",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/hover-card",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/i18n-utils",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/image-cropper",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/interact-outside",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/json-tree-utils",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/listbox",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/live-region",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/marquee",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/menu",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/navigation-menu",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/number-input",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/pagination",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/password-input",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/pin-input",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/popover",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/popper",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/presence",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/progress",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/qr-code",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/radio-group",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/rating-group",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/rect-utils",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/remove-scroll",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/scroll-area",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/scroll-snap",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/select",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/signature-pad",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/slider",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/splitter",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/steps",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/svelte",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/switch",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/tabs",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/tags-input",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/timer",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/toast",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/toc",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/toggle",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/toggle-group",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/tooltip",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/tour",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://zagjs.com/components/tour"
     },
     {
       "name": "@zag-js/tree-view",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/types",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
     {
       "name": "@zag-js/utils",
-      "version": "1.45.0",
+      "version": "1.47.0",
       "license": "MIT",
       "url": "https://github.com/chakra-ui/zag#readme"
     },
@@ -5329,7 +5353,7 @@
     },
     {
       "name": "svelte",
-      "version": "5.57.2",
+      "version": "5.57.3",
       "license": "MIT",
       "url": "https://svelte.dev"
     },

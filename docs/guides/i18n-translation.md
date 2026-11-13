@@ -65,24 +65,43 @@ Set a translator (human or agent) up for excellence with three inputs, never mix
 ## Term-choice principles
 
 Three settled decisions about WHICH term to pick. They apply to every language; the don't-translate check enforces what
-it can, but the judgment is yours.
+it can, but the judgment is yours. A per-OS value (`{platform, select, …}`) applies 1 and 2 BRANCH BY BRANCH: each
+branch takes its own OS's term. The rule and the branch-to-OS map are canonical in
+`docs/i18n/translator-instructions.md` (Per-OS values), which every brief embeds.
 
-1. **Apple feature names — localize what Apple localizes.** Some Apple feature names are translated per-OS (Quick Look →
-   fr "Coup d’œil", de "Übersicht", es "Vista rápida"); others Apple keeps English in every locale (Spotlight, Mission
-   Control, AirDrop, Siri, Time Machine, Finder). To decide, check `<tag>/macOS/` in the reference pile: if Apple's
-   localized macOS uses a translated term, use it; if it keeps the English name, keep it. Match what the user actually
-   sees in their Finder. (This is why `BRAND_WORDS` in `apps/desktop/scripts/i18n-catalog-lib.ts` lists the kept-English
-   names but NOT Quick Look — a translated Quick Look must not read as a dropped brand.) It's decided per LABEL, not per
-   app: Apple keeps `Finder` and `Terminal` English almost everywhere yet localizes `Get Info`, `Locked`, and
-   `Sharing & Permissions` in every locale. A `@key.description` telling you to keep such a label English is not
-   authority; verify it against the OS, and fix the `en` description when it's wrong. The direct key-match recipe
-   against the shipped Finder bundle, plus the caveat that these labels follow the SYSTEM language while our catalog
-   follows the APP language, are in `../i18n/translation-learnings.md` § "Quoting a macOS UI label".
-2. **Prefer the macOS Finder term when macOS and Windows/Microsoft differ.** Cmdr is a macOS app, so the native-OS term
-   wins over the Windows convention. For example, pt-BR delete = "Apagar" (Finder), not "Excluir" (Windows); German
-   move = "Bewegen" (Finder), not "Verschieben" (Microsoft). The Microsoft terminology entry is the Windows wording, not
-   ours — use it only as a tiebreak below macOS. (Same shape as the formality trap in
-   `../i18n/reference-pile/how-to-mine.md` § "Source-quality traps", trap 5.)
+1. **Apple feature names — localize what Apple localizes.** This is the `macos` branch's rule, and a plain value's. Some
+   Apple feature names are translated per-OS (Quick Look → fr "Coup d’œil", de "Übersicht", es "Vista rápida"); others
+   Apple keeps English in every locale (Spotlight, Mission Control, AirDrop, Siri, Time Machine, Finder). To decide,
+   check `<tag>/macOS/` in the reference pile: if Apple's localized macOS uses a translated term, use it; if it keeps
+   the English name, keep it. Match what the user actually sees in their Finder. (This is why `BRAND_WORDS` in
+   `apps/desktop/scripts/i18n-catalog-lib.ts` lists the kept-English names but NOT Quick Look — a translated Quick Look
+   must not read as a dropped brand.) It's decided per LABEL, not per app: Apple keeps `Finder` and `Terminal` English
+   almost everywhere yet localizes `Get Info`, `Locked`, and `Sharing & Permissions` in every locale. A
+   `@key.description` telling you to keep such a label English is not authority; verify it against the OS, and fix the
+   `en` description when it's wrong. The direct key-match recipe against the shipped Finder bundle, plus the caveat that
+   these labels follow the SYSTEM language while our catalog follows the APP language, are in
+   `../i18n/translation-learnings.md` § "Quoting a macOS UI label".
+2. **Each branch takes its own OS's term; a plain value takes the macOS one where the OSes split.** Per branch:
+   - `macos` mines `<tag>/macOS/`, and the Finder term wins: pt-BR delete = "Apagar" (Finder), German move = "Bewegen"
+     (Finder). This branch is already translated almost everywhere: leave it as it is.
+   - `windows` mines `<tag>/microsoft-terminology/` and `<tag>/microsoft-style-guides/`, and the Microsoft term wins:
+     pt-BR "Excluir" is right THERE. Mirror the English branch's register (Trash: "Delete" as a label, "the Recycle Bin"
+     in a sentence; Quit: "Exit" as an action, "close" in narration; `docs/style-guide.md` § "Platform vocabulary").
+   - `other` (Linux) mines `<tag>/gnome-nautilus/`, `<tag>/kde-dolphin/`, and `<tag>/xfce-thunar/` and picks the word
+     they share, or the desktop-neutral one where they split. Desktop-specific words (GNOME's, KDE's) wait for the
+     per-desktop value (Windows port plan task 59).
+   - A plain value shows on every OS: the word the OSes share, else the macOS Finder term, with the key logged in
+     `docs/i18n/source-queue.md` as needing a per-OS value. The Microsoft entry is then a tiebreak below macOS. (Same
+     shape as the formality trap in `../i18n/reference-pile/how-to-mine.md` § "Source-quality traps", trap 5.)
+
+   What the pile lacks for the `windows` branch: the TBX has no Windows shell labels such as "This PC" or "user folder",
+   and its "home folder" is an admin-assigned server folder, a different sense from Cmdr's Windows "user folder".
+   `Eject` is in some TBX files and not others. `zh-Hant/` carries only the Microsoft sources; its macOS and Linux
+   file-manager sources are under `zh-TW/` (trap 1). Where the pile is silent, choose on the evidence you have and
+   record the term `tentative`. A ruling's per-OS forms (`windows`, `other` in `terms.json`; schema in
+   `docs/i18n/termbase.md`) record what each branch settles, so the next translator and the drift check judge that
+   branch against its own OS.
+
 3. **Brand/product names may inflect.** In agglutinative/inflecting languages, let the brand take its natural
    inflectional suffix rather than forcing an unnatural bare form: Hungarian "Cmdrben" (in Cmdr), Swedish genitive
    "Cmdrs". Keep the brand recognizable but grammatical. Pick the suffix by how the name is PRONOUNCED, not spelled:
@@ -110,11 +129,15 @@ jq, `msggrep`, `pdftotext`, `.lng`).
 > you can't assume the path, resolve the main clone with `git worktree list | head -1` (its first column is the main
 > checkout) and mine `<that path>/_ignored/i18n/<tag>/`. A "no reference pile present" conclusion is almost always this
 > worktree trap, not a genuinely missing pile — re-check the main-clone absolute path before deciding it's gone.
+> `pnpm i18n:pile --lang <tag> --term "<English>"` (in `apps/desktop`) resolves the main clone by itself and runs the
+> per-source recipes in one call, so a translator never names that path in a shell loop (a worktree harness guard
+> rejects those).
 
 For each term or convention: triangulate across every source the language has, pick the most native-sounding fit for
 Cmdr's voice, then record it as a `terms.json` entry (`chosen`, `sources`, `confidence`, plus `accept` / `forms` /
 `avoid` as needed; a concept with no `concepts.json` entry gets one first). Weight by authority: macOS first, then
-Microsoft, then the file-manager corpora (community-translated, so below the first-party vendors for general terms).
+Microsoft, then the file-manager corpora (community-translated, so below the first-party vendors for general terms); in
+a per-OS value's `windows` or `other` branch, that OS's own sources come first instead (§ Term-choice principles).
 Confidence is `confirmed` (a human signed off), `high` (authoritative sources agree), or `tentative` (sources conflict
 or none had it). A choice only David can make goes in the style guide's decisions-to-confirm section, and a doubt only a
 native reviewer can settle goes in `review-queue.md`, rather than burying either — but for Hungarian, resolve by
@@ -253,8 +276,9 @@ Mechanism + schema: `apps/desktop/src/lib/intl/messages/DETAILS.md` § `@key` me
    `terms.json` entry the next batch inherits.
 5. **Run the checks**: `pnpm i18n:check-locale <tag> [<tag>…]` in `apps/desktop` runs every locale-scoped check for
    those locales (plus the doc citations and the overlay test guarding es / es-419 or en-GB / en-AU): one line per clean
-   check, the full report only for a failing one, exit 1 until all are clean. It never ratchets a baseline; the
-   repo-wide set is
+   check, the full report only for a failing one, exit 1 until all are clean. A batch scope (`--keys-file`, `--keys`,
+   `--changed-since`, the brief's own selectors) narrows `stale` to the batch, and the brief's header prints that scoped
+   command with the run's `keys.txt`. It never ratchets a baseline; the repo-wide set is
    `pnpm check i18n-parity i18n-icu i18n-plural i18n-stale i18n-coverage i18n-dont-translate i18n-quoted-labels i18n-aria i18n-terms i18n-termbase i18n-mechanics i18n-citations`.
    Parity (placeholder/tag/token sets), ICU validity, plural coverage, translation coverage, aria containment,
    citations, and the termbase and mechanics schemas are ERROR class, so a locale can't ship half-translated; stale,
@@ -270,6 +294,11 @@ Mechanism + schema: `apps/desktop/src/lib/intl/messages/DETAILS.md` § `@key` me
    appear in the picker, with the documented `<tag>` → base → `en` fallback per key. A locale ships once it's
    translated, passes the checks, and is overflow-checked — human review is opportunistic, not a gate (see the override
    above). The runtime mechanism is in `i18n.md` § "Add a new locale".
+9. **Bump the public language count.** The website, `llms.txt`, and `llms-full.txt` count the shipped catalogs at build
+   time, so they follow on their own. The static copy (the brand listings, the blog's Total Commander table, the demo
+   video script) doesn't, and `copy-language-count` fails until it says the new number. An overlay counts too: the
+   number is every entry in the Settings language list. Mechanics: `scripts/check/checks/DETAILS.md` § Language count in
+   public copy.
 
 ## Add a regional variant (an overlay)
 
@@ -302,9 +331,10 @@ or the next contributor re-litigates them. `docs/i18n/en-GB/style.md` is the wor
 
 Don't record a `sameAsSourceJustification` on an overlay key. `gen-locale-skeleton.ts` refuses an overlay tag outright,
 since it mirrors the entire `en` catalog, and `sync-locale-keys.ts` adds no keys to an overlay for the same reason: a
-new English key needs no work here, the variant inherits the base language's translation. Its `--restamp <key>` does
-reach an overlay's forks, stamping the hash of the value each one overrides. Full rules, and what each check does:
-`i18n.md` § Overlay catalogs.
+new English key needs no work here, the variant inherits the base language's translation. Write a fork with
+`pnpm i18n:apply --lang <overlay> --values <file>`: it stamps the hash of the value the fork overrides, refuses one
+identical to it, and drops one given `null`. `--restamp <key>` reaches an overlay's forks the same way. Full rules, and
+what each check does: `i18n.md` § Overlay catalogs.
 
 ## New feature → add strings and translate to ALL languages
 
@@ -312,26 +342,41 @@ The routine maintenance loop, run for every change that adds or edits user-facin
 
 1. **Add or edit the `en` key** with a `@key.description` that meets the bar (`messages/DETAILS.md` § `@key` metadata
    schema, noting the fragment-key and pass-through-placeholder requirements). Run `pnpm intl:keys` to regenerate the
-   key union.
+   key union. An English edit also updates that key's description and every other description or string that quotes it,
+   in the same change: a stale quote sends translators after wording that no longer exists.
 2. **Propagate the keys to every locale**: run `node apps/desktop/scripts/sync-locale-keys.ts` (all locales) — it adds
-   each new `en` key as an English skeleton with the correct `@key.sourceHash`, drops keys you removed, and preserves
-   existing translations. It moves KEYS only: a kept key's `@key` block, `sourceHash` included, is never rewritten, so
-   syncing can't clear a staleness warning that nobody has answered. Then hand each locale's new/changed keys to a
-   translator agent with a brief: `pnpm i18n:brief --lang <tag> --changed-since <ref>` (or `--keys` for the feature's
-   namespace). The coverage check lists exactly what's still English. A string that quotes a button or other label goes
-   in the same batch as that label's own key, so the translator quotes a label that exists instead of inventing one.
+   each new `en` key as an English skeleton with the correct `@key.sourceHash`, drops keys you removed (and every
+   termbase `exceptions` entry naming one, in `docs/i18n/<tag>/terms.json`), and preserves existing translations. It
+   moves KEYS only: a kept key's `@key` block, `sourceHash` included, is never rewritten, so syncing can't clear a
+   staleness warning that nobody has answered. Then hand each locale's new/changed keys to a translator agent with a
+   brief: `pnpm i18n:brief --lang <tag> --changed-since <ref>` (or `--keys` for the feature's namespace). The coverage
+   check lists exactly what's still English. A string that quotes a button or other label goes in the same batch as that
+   label's own key, so the translator quotes a label that exists instead of inventing one.
 3. **Run the checks** (same set as step 5 above). `desktop-i18n-stale` is the safety net here: editing an `en` value
    changes its hash, so EVERY locale's translation of that key reads as stale until re-translated and re-hashed. You
    can't silently leave a locale behind on a copy edit: the stale warning lists exactly which keys each locale owes.
    When you re-translate a key, update its `@key.sourceHash` in the same edit. **When an `en` edit doesn't change the
    meaning** ("is larger" → "may be larger", where every locale already used a modal form), the translations are still
    accurate and only the stored hash needs to catch up. Refresh it with
-   `node apps/desktop/scripts/sync-locale-keys.ts --restamp <key>` (repeatable, applies across every locale). Check each
-   locale's value first: this is the one command that clears a warning without a translation changing, so it belongs in
-   its own commit with the per-locale reasoning in the message. It drops `reviewed` and `sameAsSourceJustification` on
-   the keys it touches: both vouched for the old English and have to be re-earned.
+   `node apps/desktop/scripts/sync-locale-keys.ts --restamp <key>` (repeatable, applies across every locale;
+   `--restamp-file <file>` takes one key per line). Check each locale's value first: this is the one command that clears
+   a warning without a translation changing, so it belongs in its own commit with the per-locale reasoning in the
+   message. It drops `reviewed` and `sameAsSourceJustification` on the keys it touches: both vouched for the old English
+   and have to be re-earned.
 4. **Human-review (optional)** the changed strings and set `@key.reviewed: true` again if a reviewer is available (the
    stale check reset it when the source changed). Not a gate — the re-translated strings ship without it.
+
+**A key whose English became a per-OS value** (`{platform, select, …}`) arrives stale with a half-done value: its
+`macos` branch holds the existing translation, and each branch whose English changed holds that English. A later edit of
+one branch's English leaves every branch translated but the key stale; the brief's word diff against the previous
+English shows which branch moved, and only that one is redone. Work it branch by branch under
+`docs/i18n/translator-instructions.md` (Per-OS values): translate only the English branches, each in its own OS's words,
+and leave the `macos` branch alone (`macos-copy-unchanged.test.ts` holds it; a WRONG macOS text has one reviewed way
+out, an accepted change `pnpm i18n:apply` records from a `macosChangeReason`, under that same Per-OS values rule). The
+stale hash is whole-value, so a key is stamped only once EVERY branch is in the language; a half-translated key stays on
+the worklist (`pnpm i18n:apply` writes it and leaves the stamp, naming the branches still English). A collapsed
+`.mac`/`.other` pair is the same: its survivor key's `macos` branch is the old `.mac` translation. The brief's per-key
+"Per-OS value" note names each branch's OS and pile folders.
 
 ### Write placeholder strings to be restructurable
 
@@ -403,7 +448,19 @@ grammar, native typography, escalating source problems). Those live in `docs/i18
 **Closing the loop.** Every translator report ends with a Source feedback section (weak descriptions, missing
 screenshots, ambiguous English, proposed cross-language rules), and each item also lands in `docs/i18n/source-queue.md`.
 The lead resolves the queue with David (fixing the English, the description, or the shared docs) and deletes each entry
-once it's resolved. A locale's own files never carry a workaround for an English problem.
+once it's resolved. A locale's own files never carry a workaround for an English problem. The report's second section,
+Process feedback, lists every script the translator wrote and every workaround it needed, and lands under that heading
+in the same queue: the lead reads it after each wave, since two translators writing the same script is a missing tool
+(`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
+
+**The tools a translator runs** (in `apps/desktop`; flags in `docs/i18n/termbase.md` § Tooling): `pnpm i18n:brief`
+(read), `pnpm i18n:apply` (write values, stamped and validated), `pnpm i18n:apply-terms` (write the termbase),
+`pnpm i18n:term` (a word's senses and rulings), `pnpm i18n:pile` (the reference pile), and `pnpm i18n:check-locale`
+(check). The instructions forbid homemade catalog- or termbase-writing scripts.
+
+**Translators run on Opus** (`model: 'opus'` on each translator agent), whatever model the lead runs on: a fan-out is
+dozens of runs reading 100k-token briefs, and the top-tier model costs far more there for no better translation (David,
+2026-11-13).
 
 Pick the shape by batch size. Sizes are `--stats` on the migrated `nl` termbase, 2026-09-24.
 
@@ -419,8 +476,10 @@ Pick the shape by batch size. Sizes are `--stats` on the migrated `nl` termbase,
   doesn't settle a question.
 
 The translator's loop, per batch: read the brief, then the full `docs/i18n/<tag>/style.md`, and follow the brief's
-Instructions section (mine the pile for "no ruling" and "No concept yet" terms, translate, write back, run the checks).
-Nothing else is required reading.
+Instructions section (mine the pile for "no ruling" and "No concept yet" terms with `pnpm i18n:pile`, translate into a
+values file, write it with `pnpm i18n:apply`, record what it settled with `pnpm i18n:apply-terms`, run the checks).
+Nothing else is required reading. Pilot one translator before fanning out (`docs/guides/multi-agent-refactors.md` §
+Fan-out sweeps).
 
 (Measured 2026-09-23: a coding agent translated four keys into ten languages inline, opened no style guide or termbase,
 and passed every check anyway. The checks catch mechanics, not voice.)
@@ -431,9 +490,9 @@ teammates". Only the lead session can name them. Write each language's brief to 
 the path, rather than inlining ten briefs into prompts. The whole handoff prompt is then:
 
 ```
-You are translating UI strings for Cmdr, a macOS file manager, into [LANGUAGE]. Your brief is at [BRIEF PATH]: read it,
+You are translating UI strings for Cmdr, a file manager for macOS, Windows, and Linux, into [LANGUAGE]. Your brief is at [BRIEF PATH]: read it,
 then docs/i18n/[TAG]/style.md, and follow the brief's Instructions and Principles sections. Report every string you
-flagged, and end with the Source feedback section the instructions describe.
+flagged, and end with the Source feedback and Process feedback sections the instructions describe.
 ```
 
 The instructions' "uncontrolled inserts" and "fragment keys" items come from the catalog audit: they're the two highest

@@ -4,14 +4,24 @@ The website (getcmdr.com) is automatically deployed when changes are pushed to t
 
 ## How it works
 
-1. Push to `main` (or merge a PR)
-2. GitHub Actions runs the `website` job (oxfmt, ESLint, typecheck, build, Playwright, Lighthouse)
-3. If all checks pass, the `deploy-website` job sends a webhook to the server
+1. Push to `main` (or merge a PR) with a change to `apps/website/**` (the full list is `ci.yml`'s `website` filter), or
+   publish a release. The browser demo at `/demo/` is the last release's (`apps/website/DETAILS.md` § Browser demo), so
+   a change to the desktop frontend or the listing engine reaches it with the next release.
+2. On a push, GitHub Actions runs the `website` lane (`.github/workflows/website-lane.yml`): its `demo` job unpacks the
+   released demo image, then its `site` job runs ESLint, typecheck, the build with the demo, Playwright, and Lighthouse
+3. If all checks pass, the `deploy-website` job resolves the released demo image (`scripts/released-demo.sh`, which
+   checks the release pipeline attested it) and sends a webhook to the server, its signed payload carrying the image's
+   digest and release tag. A release's `publish` job sends the same webhook with the demo it just built.
 4. The server verifies the signature and runs the deploy script:
    - Pulls the latest code
-   - Rebuilds the Docker image, which fetches the live update manifest (`latest.json` of the GitHub release marked
-     "Latest") into the site; a failed fetch fails the build and the old site stays up
+   - Rebuilds the Docker image with the demo pinned by digest (`DEMO_IMAGE_DIGEST`), so it only copies the demo and
+     never compiles Rust. The site stage also fetches the live update manifest (`latest.json` of the GitHub release
+     marked "Latest") into the site. A failed fetch or a missing image fails the deploy, and the old site stays up
    - Restarts the container
+
+The `cmdr-demo` package must be public, since the server pulls anonymously. If GHCR creates it private on the first
+push, the release's `demo` job fails with a pointer to its settings page, and David sets its visibility to public once
+(`apps/website/DETAILS.md` § Browser demo).
 
 ## Server setup (one-time)
 
@@ -32,7 +42,7 @@ sudo chown deploy-cmdr:deploy-cmdr /opt/cmdr
 ### 2. Clone the repository
 
 ```bash
-sudo -u deploy-cmdr git clone https://github.com/vdavid/cmdr.git /opt/cmdr
+sudo -u deploy-cmdr git clone https://github.com/getcmdr/cmdr.git /opt/cmdr
 ```
 
 ### 3. Install the webhook listener
@@ -131,7 +141,7 @@ docker compose restart caddy
 
 ### 7. Add secrets to GitHub
 
-Go to https://github.com/vdavid/cmdr/settings/secrets/actions → **New repository secret**
+Go to https://github.com/getcmdr/cmdr/settings/secrets/actions → **New repository secret**
 
 Add this secret:
 
@@ -229,8 +239,12 @@ sudo -u deploy-cmdr -i
 cd /opt/cmdr
 git fetch origin main && git reset --hard origin/main
 cd apps/website
-# Build first so the old container keeps serving during the build (avoids ~15s downtime)
-docker compose build --no-cache
+# Build first so the old container keeps serving during the build (avoids ~15s downtime).
+# The latest release's demo image, pinned by its digest. Off the box, `scripts/released-demo.sh` does this
+# and also checks the image's provenance (it needs `gh`); its header names the demo of releases up to 0.59.0.
+TAG=$(curl -fsSL https://api.github.com/repos/getcmdr/cmdr/releases/latest | jq -r .tag_name)
+DIGEST=$(docker buildx imagetools inspect "ghcr.io/getcmdr/cmdr-demo:$TAG" --format '{{.Manifest.Digest}}')
+docker compose build --no-cache --build-arg DEMO_IMAGE_DIGEST="${DIGEST#sha256:}"
 docker compose down
 docker compose up -d
 ```

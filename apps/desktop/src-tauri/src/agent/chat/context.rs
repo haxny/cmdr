@@ -29,11 +29,14 @@
 
 use chrono::{DateTime, FixedOffset, Utc};
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::time::Duration;
 
 use super::budget::{CHARS_PER_TOKEN_ESTIMATE, estimate_tokens_of_value, estimate_tokens_str};
-use crate::agent::llm::types::{AgentMessage, AgentPart, AgentRole, AgentToolResult, MemoryNote, ToolDeclaration};
+use crate::agent::llm::types::{
+    AgentMessage, AgentPart, AgentRole, AgentToolCall, AgentToolResult, MemoryNote, ToolDeclaration,
+};
 
 /// How an elided result describes itself. Structural and shape-agnostic, so this core keeps
 /// no per-tool knowledge.
@@ -57,6 +60,12 @@ pub const BACKGROUND_MAX_TOOL_TURNS: usize = 25;
 /// up (copies within one round count once). Why 3: `DETAILS.md` § Constants table.
 pub const LOOP_GUARD_REPEATS: usize = 3;
 
+/// The loop guard's ceiling: one call sent in this many rounds of a turn wraps it up however much the
+/// turn moved on in between. Moving on starts [`LOOP_GUARD_REPEATS`] over, so it can't stop a model
+/// toggling a view forever, and a turn the user started has no round cap. High enough for "go back up
+/// through these folders, looking in each". Why 25: `DETAILS.md` § Constants table.
+pub const LOOP_GUARD_CALL_CAP: usize = 25;
+
 /// The loop guard's progress half: this many rounds in a row that found nothing new (every
 /// call a repeat of one the turn already made, or one that came back with a problem) wrap the
 /// turn up. Why 3: `DETAILS.md` § Constants table.
@@ -76,6 +85,9 @@ pub enum WrapUp {
     RoundCap,
     /// The loop guard: the model sent one call [`LOOP_GUARD_REPEATS`] times.
     RepeatedCall,
+    /// The loop guard: the model sent one call [`LOOP_GUARD_CALL_CAP`] times, however much the turn
+    /// moved on in between.
+    CallCap,
     /// The loop guard: [`LOOP_GUARD_STALE_ROUNDS`] rounds in a row found nothing new.
     NoProgress,
 }
@@ -93,6 +105,11 @@ pub fn wrap_up_note(reason: WrapUp) -> String {
             let times = LOOP_GUARD_REPEATS;
             // allowed-pluralize-noun: the guard is a constant far above one
             format!("you've now sent the same tool call {times} times, and it can't tell you anything new")
+        }
+        WrapUp::CallCap => {
+            let times = LOOP_GUARD_CALL_CAP;
+            // allowed-pluralize-noun: the guard is a constant far above one
+            format!("you've now sent the same tool call {times} times in this answer")
         }
         WrapUp::NoProgress => {
             let rounds = LOOP_GUARD_STALE_ROUNDS;
@@ -112,10 +129,6 @@ pub fn wrap_up_note(reason: WrapUp) -> String {
 /// by their content") leaves invention as the only way to answer. Budget pressure elides
 /// history; it must never reach the turn in flight.
 pub const MIN_ELISION_TURNS_BACK: usize = 1;
-
-/// Past this many messages a thread shows the honest "this chat is getting long -
-/// start a fresh one?" nudge, no hard cut. Initial value; tune with use.
-pub const THREAD_SOFT_CAP_MESSAGES: usize = 40;
 
 /// The most denied names one envelope spells out. A few examples show the user the pattern
 /// they rejected; fifty rows would spend their window on our bookkeeping (intention 8). Past
@@ -188,7 +201,7 @@ pub struct EnvelopeVolume {
 
 /// Whether an attached reference points at a file or a folder. The only "metadata"
 /// an attachment carries into the envelope beyond its path — never file contents
-/// (the read-only privacy line, spec §2.1).
+/// (the privacy line, spec §2.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttachmentKind {
     File,
@@ -562,7 +575,7 @@ fn prepend_text(message: &AgentMessage, text: String) -> AgentMessage {
 
 /// Collapse every tool-result part in `message` to a typed stub describing the call it came
 /// from (from `calls`) and the result it stands in for.
-fn elide_tool_results(message: &AgentMessage, calls: &HashMap<&str, ElidedCall<'_>>) -> AgentMessage {
+fn elide_tool_results(message: &AgentMessage, calls: &HashMap<&str, Cow<'_, AgentToolCall>>) -> AgentMessage {
     let parts = message
         .parts
         .iter()
@@ -600,9 +613,9 @@ const STUB_TOKEN_BUDGET: usize = 80;
 /// which call to repeat. Everything here is derived structurally from the call and the result
 /// (see [`digest`]) — no string the result carried ever survives into it, so a stub can't be
 /// mistaken for the delivery it replaced (invariant 6).
-fn stub_for(result: &AgentToolResult, call: Option<&ElidedCall<'_>>) -> AgentToolResult {
-    let tool = call.map(|call| call.tool);
-    let arguments = call.map(|call| call.arguments);
+fn stub_for(result: &AgentToolResult, call: Option<&Cow<'_, AgentToolCall>>) -> AgentToolResult {
+    let tool = call.map(|call| call.tool.as_wire_name());
+    let arguments = call.map(|call| &call.arguments);
     let mut content = json!({
         ELIDED_MARKER_KEY: true,
         "tool": tool,
@@ -624,27 +637,14 @@ fn stub_for(result: &AgentToolResult, call: Option<&ElidedCall<'_>>) -> AgentToo
     }
 }
 
-/// The call an elided result came from: its wire tool name and the arguments the model wrote.
-/// Borrowed from the transcript, so describing a dropped result copies nothing.
-struct ElidedCall<'a> {
-    tool: &'a str,
-    arguments: &'a Value,
-}
-
-/// Map each tool call's `call_id` to the call itself, so an elided result can say which tool
-/// ran and how it was called.
-fn calls_by_call_id(transcript: &[AgentMessage]) -> HashMap<&str, ElidedCall<'_>> {
+/// Map each tool call's `call_id` to the call that ran, so an elided result can say which tool ran and
+/// how it was called, and a `use_tool` result's stub names the tool it reached.
+fn calls_by_call_id(transcript: &[AgentMessage]) -> HashMap<&str, Cow<'_, AgentToolCall>> {
     let mut map = HashMap::new();
     for message in transcript {
         for part in &message.parts {
             if let AgentPart::ToolCall(call) = part {
-                map.insert(
-                    call.call_id.as_str(),
-                    ElidedCall {
-                        tool: call.tool.as_wire_name(),
-                        arguments: &call.arguments,
-                    },
-                );
+                map.insert(call.call_id.as_str(), call.effective());
             }
         }
     }

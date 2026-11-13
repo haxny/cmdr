@@ -210,10 +210,13 @@ pub struct VolumeIndexStatus {
     /// consult BOTH — the first-connect prompt does.
     pub enabled: bool,
     /// The volume's freshness (gray = `None`/disabled; blue = `scanning`; green
-    /// = `fresh`; yellow = `stale`; red = `failed`). `Some(Failed)` for a dead
-    /// index even though `enabled` is `false` (the instance stays registered in
-    /// the `Failed` phase so the badge is honest), and `None` on a registered
-    /// volume nothing has scanned, which is what a walk-built index looks like.
+    /// = `fresh`; yellow = `stale`; red = `failed` or `paused`). `Some(Failed)`
+    /// for a dead index even though `enabled` is `false` (the instance stays
+    /// registered in the `Failed` phase so the badge is honest), likewise
+    /// `Some(Paused)` for one paused for disk space (its last-scan facts below stay
+    /// filled in, and its sizes keep serving, as stale), and `None` on a
+    /// registered volume nothing has scanned, which is what a walk-built index
+    /// looks like.
     pub freshness: Option<super::lifecycle::freshness::Freshness>,
     /// The typed fatal-storage reason, present ONLY when `freshness == Failed`.
     /// Carries the SQLite result codes so logs and any future detailed tooltip can
@@ -226,7 +229,7 @@ pub struct VolumeIndexStatus {
     /// From `meta.scan_duration_ms`; `None` if no scan has completed.
     pub scan_duration_ms: Option<u64>,
     /// How many shallow `MustScanSubDirs` anchors were coalesced SINCE THE LAST
-    /// COMPLETED SWEEP — the times macOS told us it lost track of changes and we
+    /// COMPLETED SWEEP — the times the OS told us it lost track of changes and we
     /// deliberately didn't rescan (see `reconcile/reconciler/rescan/route.rs`). `0` means
     /// nothing was skipped. Feeds the tooltip's "macOS lost track of file system
     /// changes N times" line; the badge itself does NOT branch on this, because
@@ -251,6 +254,12 @@ pub struct VolumeIndexStatus {
     /// declines to read. The badge says so, which is what keeps the line a
     /// footnote instead of a fault the reader has to act on.
     pub unreadable_retried: bool,
+    /// Whether the two fields above describe the ground as it is now. `false`
+    /// while a walk holds ground on this volume: the count is then the last one
+    /// taken while nothing was walking (or `0` before the first), because the walk
+    /// is filling holes in as it goes and counting them mid-walk means descending
+    /// everything it has listed so far, on every status read.
+    pub unreadable_settled: bool,
     /// Unix seconds when the next full sweep becomes due for this volume (the last
     /// sweep plus the volume's window). Lets the tooltip say "next full check in N
     /// hours" without duplicating the policy constant in the frontend. `None` until
@@ -262,6 +271,14 @@ pub struct VolumeIndexStatus {
     /// plugged in, so the stale copy there can't blame a disconnect. `true` for a
     /// volume with no registered index, where "stale" means what it always has.
     pub live_watch: bool,
+    /// Whether this volume is the drive the index databases live on: the boot
+    /// volume (`ROOT_VOLUME_ID`), whose cache dir holds every volume's index. A
+    /// pause for disk space reads the BOOT volume's free space whichever volume it
+    /// pauses (`lifecycle/state/space_pause.rs`), so a paused external drive or
+    /// share is paused because a different disk is full. The badge picks between
+    /// "this disk is nearly full" and "the disk Cmdr keeps its index on is nearly
+    /// full" on this.
+    pub holds_index_storage: bool,
 }
 
 /// Extended debug status for the debug window. Includes live DB counts

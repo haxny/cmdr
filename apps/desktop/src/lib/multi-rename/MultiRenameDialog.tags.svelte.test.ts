@@ -54,7 +54,7 @@ async function mountSheet(): Promise<ReturnType<typeof mount>> {
   const dialog = mount(MultiRenameDialog, {
     target,
     props: {
-      session: { sessionId: 'S', count: 2 },
+      session: { sessionId: 'S', count: 2, resultsAvailable: false },
       nothingSelected: false,
       onApplied: () => {},
       onUndoStarted: () => {},

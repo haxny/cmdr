@@ -1,7 +1,7 @@
 /**
- * Client-safe pure helpers for the "Daily funnel" section. Lives outside `#lib/server` so both the
- * page (client bundle) and the server source/report code can import them; the server-only fetching
- * lives in `#lib/server/sources/funnel.ts`, which re-exports these.
+ * Client-safe pure helpers for the funnel (the trend charts, the download breakdown pies, and the report).
+ * Lives outside `#lib/server` so both the page (client bundle) and the server source/report code can
+ * import them; the server-only fetching lives in `#lib/server/sources/funnel.ts`, which re-exports these.
  */
 
 /** One entry in a ranked breakdown: a key (ref or referer host) and its total download count. */
@@ -80,4 +80,69 @@ export function aggregateUaFamilies(rows: { downloadsByUaFamily: UaFamilyCounts 
     unknown += f.unknown
   }
   return { human, bot, unknown, total: human + bot + unknown, humanInstalls: human + unknown }
+}
+
+/** That day's server downloads by where they came from (the worker's `downloads.source`). */
+export interface DownloadsBySource {
+  website: number
+  homebrew: number
+  other: number
+}
+
+/** That day's new installs by the channel the app reported on its first beat. */
+export interface InstallsByChannel {
+  homebrew: number
+  direct: number
+  unknown: number
+}
+
+/** A cohort too young for D7 (or D28): how many of it came back so far, as of which day after install. */
+export interface RetentionSoFar {
+  day: number
+  retained: number
+}
+
+/**
+ * One country's worker facts for one day (the api-server's per-day `byCountry` entry). Install facts count
+ * only installs whose first-ever beat carried a country, so they undercount next to the day's totals.
+ */
+export interface WorkerCountryDay {
+  serverDownloads: number
+  humanInstalls: number
+  downloadsBySource?: DownloadsBySource
+  /**
+   * The three download breakdowns, sparse: only non-zero entries, and absent on a day with no downloads (or
+   * on a worker from before they were split by country, which `FunnelCountries.breakdowns` tells apart).
+   */
+  downloadsByRef?: Record<string, number>
+  downloadsByReferer?: Record<string, number>
+  downloadsByUaFamily?: Partial<UaFamilyCounts>
+  newInstalls: number
+  newInstallsByChannel?: InstallsByChannel
+  d7Retained: number | null
+  d28Retained?: number | null
+  retentionSoFar?: RetentionSoFar | null
+  d28SoFar?: RetentionSoFar | null
+}
+
+/**
+ * One country's slice of one funnel day, kept sparse: a field is absent when that side had nothing for
+ * the country that day. Whether "absent" means 0 or unknown depends on `FunnelData.countries` (did that
+ * side answer per country at all), which `rowsForCountry` in `#lib/acquisition-by-country.ts` decides.
+ */
+export interface CountrySlice {
+  visitors?: number
+  pageviews?: number
+  downloadClicks?: number
+  worker?: WorkerCountryDay
+}
+
+/**
+ * The `?country=` filter as an uppercase ISO-3166 alpha-2 code, or `null` for "all countries". Anything
+ * else is dropped rather than passed on: the worker answers a non-ISO code with a 400.
+ */
+export function normalizeCountry(param: string | null | undefined): string | null {
+  if (!param) return null
+  const upper = param.trim().toUpperCase()
+  return /^[A-Z]{2}$/.test(upper) ? upper : null
 }

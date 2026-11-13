@@ -86,7 +86,7 @@ pub fn leaf_name(path: &str) -> String {
 /// Whether a folder name is on the known-unimportant denylist: a set-membership
 /// check on the folded name against the project-wide system-dir exclude list
 /// (`node_modules`, `.git`, caches, build output), never a substring match.
-/// Reusing the indexer's `SYSTEM_DIR_EXCLUDES` keeps
+/// Reusing `cmdr_fs::system_dirs::SYSTEM_DIR_EXCLUDES` keeps
 /// importance and search agreeing on what counts as machine output.
 pub fn is_denylisted(name: &str) -> bool {
     // Every entry is ASCII, so for an ASCII name the ASCII fold IS the Unicode fold and
@@ -106,8 +106,12 @@ pub fn is_denylisted(name: &str) -> bool {
 /// classifies every folder on a volume, so folding the whole list per folder cost the
 /// walk one allocation per entry per folder — tens of millions on a NAS-sized volume,
 /// for a list that never changes.
-static DENYLIST_FOLDED: std::sync::LazyLock<Vec<String>> =
-    std::sync::LazyLock::new(|| crate::SYSTEM_DIR_EXCLUDES.iter().map(|d| d.to_lowercase()).collect());
+static DENYLIST_FOLDED: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+    cmdr_fs::system_dirs::SYSTEM_DIR_EXCLUDES
+        .iter()
+        .map(|d| d.to_lowercase())
+        .collect()
+});
 
 /// Whether a folder is hidden or system-owned: a dotfile name, or a path that
 /// classifies as [`PathClass::SystemOrCache`]. A FLOOR override in the scorer.
@@ -372,26 +376,16 @@ const TEMP_ROOTS: &[&str] = &[
     "/private/var/folders",
 ];
 
-/// The path prefixes under which one more component names a mounted volume, so
-/// `/Volumes/backup` is a volume root while `/Volumes/backup/photos` is an ordinary
-/// folder inside it. Per-platform, since the mount layout is.
-#[cfg(target_os = "macos")]
-const MOUNT_PREFIXES: &[&str] = &["/Volumes/"];
-/// See the macOS arm.
-#[cfg(target_os = "linux")]
-const MOUNT_PREFIXES: &[&str] = &["/mnt/", "/media/"];
-/// See the macOS arm. No mount convention we recognize, so only `/` is a root.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-const MOUNT_PREFIXES: &[&str] = &[];
-
 /// Whether `path` is the root of a volume: the disk root `/`, or exactly one
-/// component under a [`MOUNT_PREFIXES`] entry.
+/// component under one of the OS's user-mount prefixes
+/// (`cmdr_fs::mount_layout::user_mount_prefixes`: `/Volumes/backup` is a root,
+/// `/Volumes/backup/photos` a folder inside it).
 pub fn is_volume_root(path: &str) -> bool {
     let trimmed = path.trim_end_matches('/');
     if trimmed.is_empty() {
         return true; // the disk root `/`.
     }
-    MOUNT_PREFIXES.iter().any(|prefix| {
+    cmdr_fs::mount_layout::user_mount_prefixes().iter().any(|prefix| {
         trimmed
             .strip_prefix(prefix)
             .is_some_and(|rest| !rest.is_empty() && !rest.contains('/'))
@@ -527,7 +521,7 @@ fn scoring_policy_parts() -> Vec<&'static str> {
     let mut parts: Vec<&str> = vec!["rules", SCORING_RULES_VERSION, "temp_roots"];
     parts.extend_from_slice(TEMP_ROOTS);
     parts.push("mount_prefixes");
-    parts.extend_from_slice(MOUNT_PREFIXES);
+    parts.extend_from_slice(cmdr_fs::mount_layout::user_mount_prefixes());
     parts.push("system_roots");
     parts.extend_from_slice(SYSTEM_ROOTS);
     parts.push("bundle_suffixes");
@@ -541,7 +535,7 @@ fn scoring_policy_parts() -> Vec<&'static str> {
     parts.push("project_markers");
     parts.extend_from_slice(PROJECT_MARKERS);
     parts.push("denylist");
-    parts.extend_from_slice(crate::SYSTEM_DIR_EXCLUDES);
+    parts.extend_from_slice(cmdr_fs::system_dirs::SYSTEM_DIR_EXCLUDES);
     parts
 }
 

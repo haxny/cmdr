@@ -6,7 +6,9 @@
      *   1. **Navigation** — the `behavior.doubleClickPaneNavigatesToParent` switch
      *      (double-click the empty pane background to go up one folder).
      *   2. **File operations** — the file-extension-change confirmation radio, what
-     *      ⌘V does with non-file clipboard content, the switch that skips the
+     *      ⌘V does with non-file clipboard content, whether to skip Mac-only hidden
+     *      files (`fileOperations.macOnlyFiles`, what the copy, move, and compress
+     *      dialog's toggle starts from), the switch that skips the
      *      copy/move/trash confirmations, and the copy/move dialog's starting "files
      *      already exist" choice (`fileOperations.defaultConflictPolicy`, which the
      *      dialog's "Remember this choice" box also sets). The conflict-preview and progress tuning settings live in
@@ -18,9 +20,9 @@
      *      its card frame and gates itself on search, like `RevealHandlerCard`.
      *   5. **Terminal** — which app "Open terminal here" launches
      *      (`TerminalAppSelect`). Both rows read their options off this Mac, so
-     *      neither is `SettingSelect`, and both cards render on macOS only: their
-     *      settings carry `macOSOnly`, so search agrees.
-     *   6. **Show in Finder** — `RevealHandlerCard`, whose switch is backed by a
+     *      neither is `SettingSelect`, and each card renders only where its capability holds
+     *      (`textEditorChoice`, `openTerminalHere`): their settings carry it as `needsCapability`, so search agrees.
+     *   5. **Show in Finder** — `RevealHandlerCard`, whose switch is backed by a
      *      macOS preference rather than the registry, so it owns its own card
      *      and gates it on search itself (`RevealHandlerCard.rows.ts`). Its own
      *      doc comment says why.
@@ -42,11 +44,12 @@
     import TextEditorSelect from './TextEditorSelect.svelte'
     import TerminalAppSelect from './TerminalAppSelect.svelte'
     import OpenRulesCard from './OpenRulesCard.svelte'
+    import FinderExtensionCard from './FinderExtensionCard.svelte'
     import RevealHandlerCard from './RevealHandlerCard.svelte'
     import SectionCard from '#lib/ui/SectionCard.svelte'
     import { getSettingDefinition } from '#lib/settings/index.js'
     import { createShouldShow, anyVisible } from '#lib/settings/settings-search.js'
-    import { isMacOS } from '#lib/shortcuts/key-capture.js'
+    import { hasCapability } from '#lib/platform/index.js'
 
     interface Props {
         searchQuery: string
@@ -57,13 +60,15 @@
     const shouldShow = $derived(createShouldShow(searchQuery))
 
     // The text editor and terminal rows speak macOS's vocabulary (LaunchServices
-    // bundle ids); Linux keeps `xdg-open` for F4 and has no terminal table.
-    const onMacOS = isMacOS()
+    // bundle ids); elsewhere F4 keeps the OS default and there's no terminal table.
+    const offersTextEditorChoice = hasCapability('textEditorChoice')
+    const offersOpenTerminalHere = hasCapability('openTerminalHere')
 
     const defaultDef = { label: '', description: '', disabled: false, disabledReason: '' }
     const doubleClickDef = getSettingDefinition('behavior.doubleClickPaneNavigatesToParent') ?? defaultDef
     const extensionChangesDef = getSettingDefinition('fileOperations.allowFileExtensionChanges') ?? defaultDef
     const pasteAsFileDef = getSettingDefinition('fileOperations.pasteClipboardAsFile') ?? defaultDef
+    const macOnlyFilesDef = getSettingDefinition('fileOperations.macOnlyFiles') ?? defaultDef
     const skipConfirmationDef = getSettingDefinition('fileOperations.skipConfirmation') ?? defaultDef
     const conflictPolicyDef = getSettingDefinition('fileOperations.defaultConflictPolicy') ?? defaultDef
     const keepProgressOpenDef = getSettingDefinition('fileOperations.keepProgressOpenWhenDone') ?? defaultDef
@@ -94,6 +99,7 @@
         shouldShow,
         'fileOperations.allowFileExtensionChanges',
         'fileOperations.pasteClipboardAsFile',
+        'fileOperations.macOnlyFiles',
         'fileOperations.skipConfirmation',
         'fileOperations.defaultConflictPolicy',
         'fileOperations.keepProgressOpenWhenDone',
@@ -117,6 +123,16 @@
                     {searchQuery}
                 >
                     <SettingToggleGroup id="fileOperations.pasteClipboardAsFile" />
+                </SettingRow>
+            {/if}
+            {#if shouldShow('fileOperations.macOnlyFiles')}
+                <SettingRow
+                    id="fileOperations.macOnlyFiles"
+                    label={macOnlyFilesDef.label}
+                    description={macOnlyFilesDef.description}
+                    {searchQuery}
+                >
+                    <SettingToggleGroup id="fileOperations.macOnlyFiles" />
                 </SettingRow>
             {/if}
             {#if shouldShow('fileOperations.skipConfirmation')}
@@ -153,7 +169,7 @@
         </SectionCard>
     {/if}
 
-    {#if onMacOS && anyVisible(shouldShow, 'behavior.textEditorApp')}
+    {#if offersTextEditorChoice && anyVisible(shouldShow, 'behavior.textEditorApp')}
         <SectionCard label={tString('settings.navigationAndFileOps.card.textEditor')}>
             {#if shouldShow('behavior.textEditorApp')}
                 <SettingRow
@@ -169,11 +185,11 @@
         </SectionCard>
     {/if}
 
-    <!-- Owns its card frame: its rows are the entries of one map setting, and it's
-         findable through a searchable row rather than a registry row. -->
+    <!-- Fork: owns its card frame; its rows are the entries of one map setting, findable through a
+         searchable row rather than a registry row. -->
     <OpenRulesCard {searchQuery} />
 
-    {#if onMacOS && anyVisible(shouldShow, 'behavior.openTerminalHereApp')}
+    {#if offersOpenTerminalHere && anyVisible(shouldShow, 'behavior.openTerminalHereApp')}
         <SectionCard label={tString('settings.navigationAndFileOps.card.terminal')}>
             {#if shouldShow('behavior.openTerminalHereApp')}
                 <SettingRow
@@ -192,6 +208,7 @@
     <!-- Owns its own card frame: its state comes from macOS, not the registry, so
          only it can tell whether there's anything to render. -->
     <RevealHandlerCard {searchQuery} />
+    <FinderExtensionCard {searchQuery} />
 
     {#if anyVisible(shouldShow, 'operationLog.enabled', 'operationLog.maxAge', 'operationLog.maxSize')}
         <SectionCard label={tString('settings.navigationAndFileOps.card.operationLog')}>

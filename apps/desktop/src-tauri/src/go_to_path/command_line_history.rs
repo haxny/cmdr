@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::recents::{RecentEntry, RecentsFile};
+use cmdr_recents::RecentItem;
 
 /// Fixed cap on remembered lines.
 pub const MAX_COMMAND_LINE_HISTORY: usize = 50;
@@ -31,7 +32,9 @@ impl RecentEntry for CommandLineHistoryEntry {
     const LOG_TARGET: &'static str = "go_to_path::command_line_history";
     const LOG_NAME: &'static str = "command line history";
     const STATE_FILE: crate::state_recovery::StateFile = crate::state_recovery::StateFile::CommandLineHistory;
+}
 
+impl RecentItem for CommandLineHistoryEntry {
     fn id(&self) -> &str {
         &self.id
     }

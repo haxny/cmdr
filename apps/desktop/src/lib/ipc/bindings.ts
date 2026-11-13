@@ -509,7 +509,7 @@ export const commands = {
    *  Returns the widest filename's text-only width (in px) per Brief-mode column.
    *
    *  Pure read path: takes a snapshot of the listing cache for `listing_id` and
-   *  measures each column's widest filename with `font_metrics::calculate_max_width_with_suffixes`.
+   *  measures each column's widest filename from the font store (`cmdr-brief-columns`).
    *  The FE applies chrome + clamp on top.
    *
    *  Answers without waiting on measurement. A filename containing a code point
@@ -705,22 +705,12 @@ export const commands = {
    *  `StillRunning` and reports its end on `mutation-settled`
    *  (`crates/cmdr-operations/src/mutation_reply.rs`).
    */
-  createDirectory: (
-    volumeId: string | null,
-    parentPath: string,
-    name: string,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
-  ) =>
+  createDirectory: (volumeId: string | null, parentPath: string, name: string, initiator: Initiator) =>
     typedError<MutationReply, MutationError>(
       __TAURI_INVOKE('create_directory', { volumeId, parentPath, name, initiator }),
     ),
   // Creates an empty file. Same shape as [`create_directory`].
-  createFile: (
-    volumeId: string | null,
-    parentPath: string,
-    name: string,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
-  ) =>
+  createFile: (volumeId: string | null, parentPath: string, name: string, initiator: Initiator) =>
     typedError<MutationReply, MutationError>(__TAURI_INVOKE('create_file', { volumeId, parentPath, name, initiator })),
   /**
    *  Tries `password` on the container at `path` on `parent_volume_id`, keeping
@@ -801,8 +791,13 @@ export const commands = {
        *  See [`ItemKinds`].
        */
       sourceKinds?: ItemKinds | null
+      /**
+       *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+       *  out of its destination. See `cmdr_fs::mac_only_files`.
+       */
+      macOnlyFiles?: MacOnlyFiles
     } | null,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
+    initiator: Initiator,
   ) =>
     typedError<WriteOperationStartResult, WriteOperationError>(
       __TAURI_INVOKE('move_files', { sources, destination, config, initiator }),
@@ -841,8 +836,13 @@ export const commands = {
        *  See [`ItemKinds`].
        */
       sourceKinds?: ItemKinds | null
+      /**
+       *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+       *  out of its destination. See `cmdr_fs::mac_only_files`.
+       */
+      macOnlyFiles?: MacOnlyFiles
     } | null,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
+    initiator: Initiator,
   ) =>
     typedError<WriteOperationStartResult, WriteOperationError>(
       __TAURI_INVOKE('delete_files', { sources, volumeId, config, initiator }),
@@ -878,8 +878,13 @@ export const commands = {
        *  See [`ItemKinds`].
        */
       sourceKinds?: ItemKinds | null
+      /**
+       *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+       *  out of its destination. See `cmdr_fs::mac_only_files`.
+       */
+      macOnlyFiles?: MacOnlyFiles
     } | null,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
+    initiator: Initiator,
   ) =>
     typedError<WriteOperationStartResult, WriteOperationError>(
       __TAURI_INVOKE('trash_files', { sources, itemSizes, config, initiator }),
@@ -897,6 +902,532 @@ export const commands = {
    */
   trashRoutingForPaths: (sources: string[]) =>
     __TAURI_INVOKE<TrashRoutingAnswer>('trash_routing_for_paths', { sources }),
+  /**
+   *  The refusal a delete, move, or rename of `sources` would meet for the person's
+   *  own home folder's sake, or `None` when it may go ahead (`cmdr-operations`'
+   *  `home_folder.rs`). Asked before a confirm dialog or the rename editor opens,
+   *  so no confirm UI ever shows for one the engine would refuse. Cheap: a path
+   *  compare plus a few `stat`s. Before `install` there's no engine, so nothing
+   *  to refuse with yet; the start itself refuses then.
+   */
+  checkHomeFolderGuard: (sources: string[], volumeId: string | null, action: HomeFolderAction) =>
+    __TAURI_INVOKE<
+      | { type: 'source_not_found'; path: string }
+      /**
+       *  The destination folder isn't there (or the volume can't address it), so
+       *  there was nowhere to put anything. Kept SEPARATE from `SourceNotFound`
+       *  because the two send the user to opposite places: a missing source reads
+       *  as "your file is gone" and starts a hunt for data loss, when the file is
+       *  sitting untouched and it's the target folder that's missing. Which one a
+       *  `VolumeError::NotFound` becomes is decided by the `PathRole` the caller
+       *  passes to `map_volume_error`, never guessed from the path.
+       */
+      | { type: 'destination_not_found'; path: string }
+      /**
+       *  The destination folder couldn't be created because something that isn't
+       *  a folder sits where it, or one of the folders above it, has to be.
+       *  Refused before anything is written, by the volume engines
+       *  (`VolumeError::NotADirectory` out of `create_directory_all`) and the
+       *  local one (`ensure_destination_dir`) alike.
+       *
+       *  ❗ `path` is the thing IN THE WAY, which is often an ancestor of the
+       *  folder the user typed. It is the whole point of the variant: as a
+       *  `DestinationNotFound` or a generic `IoError` the dialog named the folder
+       *  Cmdr was asked to create, or nothing, and the file to move aside was
+       *  never mentioned.
+       */
+      | { type: 'destination_not_a_folder'; path: string }
+      /**
+       *  The volume holding the sources is a phone its provider lists, or a saved
+       *  server, that nothing has connected yet, so no volume answers for it.
+       *  Refused before anything is read. `path` is the first source as the
+       *  caller sent it.
+       *
+       *  ❌ Never `DeviceDisconnected`, which tells the user a session dropped
+       *  mid-operation, and ❌ never a "volume not found", which reads as a place
+       *  that's gone. Opening it in a pane is what connects it.
+       */
+      | { type: 'source_not_connected'; path: string }
+      /**
+       *  The destination is a phone its provider lists, or a saved server, that
+       *  nothing has connected yet. Refused before anything is written. Same
+       *  wording rules as `SourceNotConnected`; the two stay separate for the same
+       *  reason `SourceNotFound` and `DestinationNotFound` do.
+       */
+      | { type: 'destination_not_connected'; path: string }
+      /**
+       *  The volume holding the sources left the registry, and nothing lists or
+       *  saves it any more: a phone that was unplugged, or a server that went
+       *  away, typically under a search-results pane still showing its files.
+       *  Refused before anything is read. `path` is the first source as the
+       *  caller sent it.
+       *
+       *  ❌ Never `SourceNotConnected`: there's no row to open, so "open it from
+       *  the volume switcher" would send the user looking for one. ❌ Never a bare
+       *  "volume not found" either, which names an internal id.
+       */
+      | { type: 'source_no_longer_connected'; path: string }
+      // Overwrite not enabled.
+      | { type: 'destination_exists'; path: string }
+      /**
+       *  A write the OS refused on permission grounds.
+       *
+       *  ❗ Build it with [`WriteOperationError::permission_denied`], ❌ never as a
+       *  literal. `refusal` is `errno` read as advice and the two must agree; a
+       *  hand-written pair ships a sentence that contradicts the number under it,
+       *  and later stops the elevated-operations engine from recognizing a refusal
+       *  root could fix. All four construction sites go through the constructor.
+       *  Full rationale: `crates/cmdr-operations/DETAILS.md` § "Naming the folder that
+       *  refused a write".
+       */
+      | {
+          type: 'permission_denied'
+          // What was being written when the refusal came back.
+          path: string
+          // The OS's own sentence, for the technical-details block ONLY.
+          message: string
+          /**
+           *  The OS's number for the refusal, so a bug report keeps it. `None` for a
+           *  backend that raises its own refusal with no errno behind it.
+           */
+          errno: number | null
+          // What that errno says about administrator rights, derived from it.
+          refusal: PermissionRefusal
+          /**
+           *  The folder that refuses writes, PROVED with `access(W_OK)` at the
+           *  refusal (`error_classification::refusing_folder`).
+           *
+           *  ❗ `None` when nothing could be proved, and the message then stays the
+           *  generic one. ❌ Never fill it in from the operation's shape: a
+           *  `rename(2)` needs both parents and its errno says nothing about which
+           *  one refused, which is how a refused move came to tell a user to check
+           *  the destination when it was the source folder that said no.
+           */
+          refusedFolder: string | null
+          // Which half of the transfer refused, when the refusing site knows.
+          side: PermissionSide | null
+        }
+      /**
+       *  The destination has no room for the transfer, MEASURED before anything was
+       *  written, so both numbers are real.
+       *
+       *  ❌ Never build one without measuring: a write the destination refused for
+       *  lack of room is [`DestinationFull`](Self::DestinationFull), which carries no
+       *  sizes, so the dialog can't say "needs 0 bytes but only has 0 bytes".
+       */
+      | { type: 'insufficient_space'; required: number; available: number; volumeName: string | null }
+      /**
+       *  The destination ran out of room (or of quota) partway through, found out
+       *  from the write it refused (`ENOSPC`, `EDQUOT`, a backend's `StorageFull`).
+       *  Nothing was measured, so there are no sizes to show. `path` is the item
+       *  being written when it happened, for the technical details.
+       */
+      | { type: 'destination_full'; path: string }
+      // Would cause infinite recursion.
+      | { type: 'destination_inside_source'; source: string; destination: string }
+      /**
+       *  Two of the selected items carry the same name, so they would land on one
+       *  destination path and fight over it. Refused before anything is written:
+       *  a cross-filesystem move stages both under that one name, and whichever
+       *  arrives second meets the first one's files instead of an empty slot.
+       *  Carries both paths, so the message can show which two clashed.
+       */
+      | { type: 'duplicate_source_names'; name: string; first: string; second: string }
+      /**
+       *  The names a transfer gave its items one by one can't all be honoured,
+       *  so it refused before anything was admitted or written. `reason` says
+       *  which rule, and `path` is the item, landing path, or destination that
+       *  rule is about.
+       */
+      | { type: 'named_leaves_refused'; path: string; reason: NamedLeavesRefusal }
+      /**
+       *  The selected items aren't all served by one volume: some sit on the drive
+       *  and some inside a read-only view of it (a backup repo's `Browse snapshots`,
+       *  a repository's virtual `.git` folders, the inside of an archive), and one
+       *  transfer reads through one volume. Refused before anything is read or
+       *  written. `path` is the first item served by a different volume than the
+       *  first one, so the message can name what to leave out.
+       */
+      | { type: 'sources_span_volumes'; path: string }
+      /**
+       *  A delete, an Overwrite, or a move onto another volume reached a folder
+       *  another drive, disk image, or server is mounted on, inside the selection
+       *  or as the selection itself. Refused before anything is removed or
+       *  copied, as Finder does: going on would empty that volume, often a NAS
+       *  other people use. `mount_point` is where it's mounted, so the message
+       *  can say which one to eject; `action` is what the operation would have
+       *  done to it.
+       */
+      | { type: 'mounted_volume_inside'; mountPoint: string; action: MountedVolumeAction }
+      /**
+       *  A delete, trash, move, or rename named the person's own home folder, or a
+       *  folder that holds it. Refused before anything is read, moved, or removed,
+       *  whoever asked (a person, MCP, or an AI suggestion): `home_folder.rs`.
+       *  `path` is the source as the caller sent it, tilde expanded; `action` is
+       *  what was stopped. Other people's home folders stay untouched by this.
+       */
+      | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
+      /**
+       *  A fresh ZIP would hold an entry the archive reader quarantines: a name
+       *  that climbs out of the archive (a macOS `..\notes.txt` reads as
+       *  `../notes.txt`), nests too deep, or turns into nothing. Refused from the
+       *  plan, before a byte is compressed. `entry` is the name as it would be
+       *  written, so the message can say which file.
+       */
+      | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
+      /**
+       *  Two planned fresh-ZIP entries read back as one archive path, so one
+       *  would shadow the other (`a\b.txt` next to a real `a/b.txt`: the reader
+       *  treats `\` as a separator). Refused from the plan, before a byte is
+       *  compressed.
+       */
+      | {
+          type: 'archive_entry_names_collide'
+          entry: string
+          other: string
+          // Where both would land inside the archive.
+          archivePath: string
+        }
+      /**
+       *  The zip being edited holds two entries under one name. The rewrite
+       *  copies through a library that keeps only the later one, so the earlier
+       *  copy would silently go (Cmdr's reader shows only the later one too, but
+       *  other tools show both). Refused before anything is written. `path` is
+       *  the zip, `name` the shared entry name, `None` when the reader couldn't
+       *  parse the zip to say which.
+       */
+      | { type: 'archive_duplicate_entry_name'; path: string; name: string | null }
+      /**
+       *  The edit would have to keep a password-protected entry of the zip in a
+       *  scheme the rewrite can't copy intact (ZipCrypto and WinZip AES copy fine;
+       *  see `cmdr_archive`'s `MutationError::EncryptedEntryRetained`). Refused
+       *  before anything is written; deleting the entry is fine. `path` is the
+       *  zip, `name` the entry.
+       */
+      | { type: 'archive_encrypted_entry'; path: string; name: string }
+      /**
+       *  The edit would leave an entry of the zip under a FILE entry (`notes/a.txt`
+       *  beside a file `notes`), which every reader drops, so it would sit in the
+       *  zip unseen. Refused before anything is written. The copy-into planner
+       *  asks about that clash first, so this is the backstop. `path` is the zip,
+       *  `entry` the entry that would sit under `file`, both inner paths.
+       */
+      | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+      | { type: 'symlink_loop'; path: string }
+      | { type: 'cancelled'; message: string }
+      /**
+       *  Device was disconnected during the operation (USB, MTP, etc.).
+       *
+       *  `side` says WHICH of the transfer's two volumes left, named as it was
+       *  when the operation started: the frontend's volume list drops an unmounted
+       *  volume, so by the time this is worded nothing can look the name up any
+       *  more. `None` for a backend disconnect with no typed sides behind it (MTP,
+       *  SMB), where the copy stays the volume-agnostic one.
+       */
+      | { type: 'device_disconnected'; path: string; side: DisconnectedSide | null }
+      /**
+       *  A move's closing flush couldn't prove the copied files were on disk, so
+       *  the move kept every source where it was.
+       *
+       *  `path` is what the flush was syncing and `errno` the OS's number for why
+       *  it wouldn't; both come from `durability::FlushFailure`. `volume_name` is
+       *  the destination volume as the transfer captured it at start.
+       */
+      | { type: 'move_not_confirmed'; path: string; errno: number | null; volumeName: string | null }
+      /**
+       *  A device or volume refused a write, and [`ReadOnlySide`] says WHICH half
+       *  of the transfer it was.
+       *
+       *  ❗ The side is load-bearing for the sentence the user reads: a move OFF a
+       *  read-only source is refused because the source has no delete to pair with
+       *  the copy, and telling that user to "choose a different destination" sends
+       *  them to fix the half that was fine.
+       */
+      | { type: 'read_only_device'; path: string; deviceName: string | null; side: ReadOnlySide }
+      /**
+       *  The destination folder takes no writes, found out BEFORE anything was
+       *  created or measured (`Volume::write_access_at`).
+       *
+       *  ❗ About the FOLDER, never the device: a phone's `/` refuses writes while
+       *  its shared storage takes them, so "the phone is read-only" would be a lie.
+       *  `reason` carries only what the backend can tell apart; a backend that
+       *  can't tell read-only from no permission says `Unexplained`.
+       */
+      | { type: 'destination_not_writable'; path: string; reason: UnwritableReason }
+      // File is locked (macOS immutable flag, "Operation not permitted" on delete).
+      | { type: 'file_locked'; path: string }
+      // Volume doesn't support trash (network mounts, FAT, etc.).
+      | { type: 'trash_not_supported'; path: string }
+      // Network connection was interrupted or timed out.
+      | { type: 'connection_interrupted'; path: string }
+      /**
+       *  The file sits behind a link to another server (a DFS link in an SMB share),
+       *  and nobody has allowed signing in there, so nothing went to it. Opening the
+       *  folder in a pane is where a person can.
+       */
+      | {
+          type: 'link_needs_consent'
+          path: string
+          // The server the share is on.
+          server: string
+          // The other server the link leads to.
+          target: string
+        }
+      /**
+       *  The connection to a SERVER (SMB, SFTP, WebDAV, S3) ended the operation:
+       *  Cmdr waited for it to come back and gave up, or couldn't wait at all.
+       *  The connection is the cause; `path` (the file it was on) is context only.
+       *
+       *  ❗ Only the outage wait's verdict builds it (`volume_outage::lost_connection`,
+       *  from typed facts: a transport fault, a session that reads not live, a
+       *  backend that's a server), ❌ never a path or a message. A phone (MTP, ADB)
+       *  or a local drive keeps `DeviceDisconnected`: unplugged is a device, not a
+       *  server.
+       */
+      | {
+          type: 'server_connection_lost'
+          path: string
+          // The server's volume, named as it was when the operation stopped.
+          volumeName: string
+          /**
+           *  How long Cmdr waited for it before stopping, in whole seconds. `None`
+           *  when it didn't wait this time (a sign-in only a person can give, or
+           *  a file that had already ridden out its share of outages).
+           */
+          gaveUpAfterSecs: number | null
+        }
+      /**
+       *  A delete waited out a dropped connection, and the item it was about to
+       *  delete again no longer matches what its walk listed (another kind, or
+       *  another size): someone put a different file there meanwhile. The delete
+       *  left it and stopped; everything it deleted before stays deleted.
+       *
+       *  ❗ Only `delete/outage.rs`'s re-check builds it, from the listed kind and
+       *  size against a fresh stat, ❌ never a guess: a delete has no rollback.
+       */
+      | {
+          type: 'changed_while_disconnected'
+          path: string
+          /**
+           *  The volume whose connection dropped, named as it was when the
+           *  delete stopped.
+           */
+          volumeName: string
+        }
+      /**
+       *  A server's reply on a signed session carried a bad or missing signature, so Cmdr refused
+       *  it and stopped (`VolumeError::SignatureInvalid`, SMB-only today). Its own variant so the
+       *  stopped state can say so: it's a possible sign of tampering between the Mac and the
+       *  server (or a broken network device), ❌ never a blip to retry. `message` is the backend's
+       *  diagnostic, for the technical details only.
+       */
+      | { type: 'reply_signature_refused'; path: string; message: string }
+      /**
+       *  "Always require SMB encryption" is on, and a share this transfer reads or writes can't
+       *  encrypt its connection, so Cmdr sent nothing over it (`VolumeError::EncryptionRequired`,
+       *  SMB-only). Its own variant so the stopped state names the setting: the same server gives
+       *  the same answer until it or the setting changes, so it's ❌ never a blip to retry.
+       */
+      | { type: 'smb_encryption_required'; path: string }
+      /**
+       *  A share this transfer touches: its server didn't confirm the security settings it agreed
+       *  on, so the backend closed the connection (`VolumeError::NegotiationInvalid`, SMB-only). A
+       *  misbehaving server or tampering; its own variant so the stopped state says so and offers
+       *  ❌ no Retry. `message` is the backend's diagnostic, for the technical details only.
+       */
+      | { type: 'smb_negotiation_invalid'; path: string; message: string }
+      /**
+       *  A share this transfer touches only accepts encrypted connections, and the connection agreed
+       *  on no way to encrypt (`VolumeError::EncryptionUnavailable`, SMB-only). The server's own
+       *  setting, so ❌ no Retry.
+       */
+      | { type: 'smb_encryption_unavailable'; path: string }
+      // Couldn't read from the source.
+      | { type: 'read_error'; path: string; message: string }
+      // Couldn't write to the destination.
+      | { type: 'write_error'; path: string; message: string }
+      // File name exceeds the destination filesystem's length limit.
+      | { type: 'name_too_long'; path: string }
+      // File name contains characters not allowed at the destination.
+      | { type: 'invalid_name'; path: string; message: string }
+      /**
+       *  The file is in `STATUS_DELETE_PENDING` on the server: a delete was requested
+       *  but at least one open handle is keeping it alive. Transient — clears when the
+       *  last handle closes. SMB-only today.
+       */
+      | { type: 'delete_pending'; path: string }
+      /**
+       *  Something else has the file open in a way that keeps this operation out
+       *  (`VolumeError::FileInUse`: an SMB sharing violation, a WebDAV lock). The
+       *  person closes it where it's open, then retries. An expected refusal, so it
+       *  logs at warn (`is_expected_refusal`). From SMB, WebDAV's `423 Locked`, and a
+       *  local Windows sharing violation (`file_system/volume/DETAILS.md` § "File in use").
+       */
+      | { type: 'file_in_use'; path: string }
+      /**
+       *  The source file is archived in cold storage (S3 Glacier Flexible
+       *  Retrieval or Deep Archive) and can't be read until someone restores it.
+       *  Not transient: a retry meets the same archived object.
+       */
+      | { type: 'source_in_cold_storage'; path: string }
+      /**
+       *  The source changed while the copy read it (an S3 server-side copy saw
+       *  it replaced, or its stream delivered more or fewer bytes than its
+       *  declared length), so the copy landed nothing that could mix two
+       *  versions or miss a part. A move left the source in place. A retry
+       *  copies the version that's there now.
+       */
+      | { type: 'source_changed'; path: string }
+      /**
+       *  One or more files exceed the destination filesystem's per-file size
+       *  limit (FAT32's 4 GiB cap). Detected during the pre-copy scan, before any
+       *  bytes are written, so the whole operation is blocked all-or-nothing
+       *  rather than failing partway through.
+       */
+      | {
+          type: 'files_too_large_for_filesystem'
+          // The destination filesystem, so the message can name it ("FAT32").
+          filesystem: FilesystemKind
+          // The per-file ceiling in bytes (FAT32: 4 GiB − 1).
+          maxSize: number
+          // Up to 10 offending files (name + size), largest first.
+          files: OversizedFile[]
+          // Total number of offending files (may exceed `files.len()`).
+          totalCount: number
+        }
+      /**
+       *  Reading a copy/move source needs a password: the source is inside an
+       *  encrypted archive or a locked restic repo. `container` says which one
+       *  asked, so the FE words the prompt and picks its unlock flow from it (a 7z
+       *  inside a restic snapshot is an archive, though its path runs through the
+       *  repo). `wrong_attempt` is `true` when the stored password was rejected (so
+       *  the FE re-prompts rather than prompting fresh). The FE supplies the
+       *  password via `unlock_container` and retries the operation.
+       */
+      | { type: 'archive_needs_password'; path: string; container: LockedContainer; wrongAttempt: boolean }
+      /**
+       *  A cross-volume Overwrite wrote the new file completely, then couldn't give
+       *  it the destination's name, and the destination it was replacing is
+       *  already gone (the safe-replace deletes it between the last byte and the
+       *  rename). The new data is intact at `kept_at`, under a ` (recovered)` name.
+       *
+       *  ❗ `kept_at` is the whole point of the variant: it is the only place the
+       *  user's new file exists, and a message that doesn't name it leaves them
+       *  hunting. Typed so nothing has to parse it back out of prose.
+       */
+      | {
+          type: 'new_data_kept_at'
+          // The name the file was meant to take.
+          path: string
+          // Where the complete new data is right now.
+          keptAt: string
+          // What the destination said when the rename was refused.
+          message: string
+        }
+      /**
+       *  A replace refused before it cleared anything: Cmdr couldn't confirm its
+       *  note of the landing on disk (the in-flight ledger's writer is gone, or
+       *  the log refused the line), and without it a crash after the clearing
+       *  delete would leave the only copy of the new bytes on a temp nothing
+       *  protects. Whatever held `path` is still there, and the temp is gone.
+       *
+       *  ❗ Its own variant, ❌ never an `IoError` with prose: the dialog tells the
+       *  user the file was left alone, and the backend carries no sentence.
+       */
+      | {
+          type: 'landing_not_recorded'
+          // The name the new file was meant to take, still holding what was there.
+          path: string
+        }
+      /**
+       *  The operation failed, and a folder that was replacing one of the user's
+       *  files had already taken its name. Everything that landed is kept, so the
+       *  folder stays; the file it displaced is beside it under a ` (recovered)`
+       *  name rather than being thrown away with the aside.
+       *
+       *  ❗ `recovered` is the whole point of the variant, and it is never empty:
+       *  nothing else in the app tells the user their file changed names. `cause`
+       *  carries what actually failed, so the dialog keeps that error's own advice
+       *  (a full disk still says "free up space") instead of flattening every
+       *  failure into one sentence.
+       */
+      | { type: 'originals_kept_aside'; cause: WriteOperationError; recovered: RecoveredOriginal[] }
+      /**
+       *  A cross-volume move whose copy landed COMPLETELY and whose original could
+       *  not be removed. Nothing is lost and nothing is broken: the item now exists
+       *  at both ends.
+       *
+       *  ❗ Its own variant, never a flag on the refusal, because the fact the user
+       *  needs is different in kind: "the move failed" makes them conclude nothing
+       *  happened, and the next attempt then walks into a conflict with the copy
+       *  that did land (cmdr-reports#17). The way out is theirs: remove the
+       *  original, or fix what refused and remove it. `cause` is what refused the
+       *  delete (a locked file, a busy one, a read-only source, an SMB
+       *  `DeletePending`), so its own advice survives, the same shape as
+       *  [`OriginalsKeptAside`](Self::OriginalsKeptAside).
+       */
+      | {
+          type: 'source_not_removed'
+          /**
+           *  The original that stayed. For a folder, the item inside it that
+           *  refused to go.
+           */
+          path: string
+          // Where the complete copy is.
+          landedAt: string
+          cause: WriteOperationError
+        }
+      /**
+       *  The operation failed, and on its way to stopping it kept new files the
+       *  person has to know about: complete files waiting for their names until
+       *  the destination is back, or ones saved under a ` (recovered)` name
+       *  because they couldn't take their own. Without it, someone finds their
+       *  original gone and a scratch or ` (recovered)` file beside it with no word
+       *  about it.
+       *
+       *  ❗ `kept` is never empty and holds only the fates with new data in them
+       *  (`StagedLeftoverFate::holds_new_data`). `cause` is what actually failed,
+       *  so its own advice survives, the same shape as
+       *  [`OriginalsKeptAside`](Self::OriginalsKeptAside).
+       */
+      | { type: 'new_files_kept'; cause: WriteOperationError; kept: StagedLeftovers[] }
+      /**
+       *  The OS refused to move items to the Trash.
+       *
+       *  Separate from [`IoError`](Self::IoError) because the REASON decides what the
+       *  dialog can offer, and a reason has to survive the trip as a value. As an
+       *  `IoError` it arrived as one sentence macOS had written, which left the dialog
+       *  with nothing to say beyond "try again" — useless advice for a refusal that
+       *  retrying cannot change.
+       */
+      | {
+          type: 'trash_refused'
+          /**
+           *  How many top-level items it refused, so the message can be plural-correct
+           *  without counting the sentences in `message`.
+           */
+          itemCount: number
+          // Why, classified at the OS boundary.
+          reason: TrashRefusalKind
+          // The OS's own words, for the technical-details disclosure ONLY.
+          message: string
+          /**
+           *  At least one refused item is online-only (`SF_DATALESS`): its contents
+           *  live on the provider's servers, which is the actual reason the trash
+           *  wouldn't take it.
+           *
+           *  ❗ It suppresses the "grant Full Disk Access" paragraph. An evicted
+           *  file refuses as `NSError` 513 as readily as 3328 (`delete/cloud_trash.rs`),
+           *  so the reason alone can't tell the two apart, and sending someone to
+           *  System Settings for a permission that would change nothing is a wrong
+           *  answer. Read at refusal time, when the item is still there to stat.
+           */
+          onlineOnly?: boolean
+        }
+      // Catch-all for genuinely unexpected IO errors.
+      | { type: 'io_error'; path: string; message: string }
+      | null
+    >('check_home_folder_guard', { sources, volumeId, action }),
   cancelWriteOperation: (operationId: string, rollback: boolean) =>
     __TAURI_INVOKE<void>('cancel_write_operation', { operationId, rollback }),
   /**
@@ -911,9 +1442,18 @@ export const commands = {
     sourceVolumeId: string | null,
     progressIntervalMs: number | null,
     purpose: ScanPreviewPurpose,
+    macOnlyFiles:
+      /**
+       *  Copy them like any other file. The default: leaving a file out is
+       *  something a person asks for.
+       */
+      | 'include'
+      // Leave every listed `.DS_Store` and `._*` file out of the destination.
+      | 'skip'
+      | null,
   ) =>
     typedError<ScanPreviewStartResult, ScanPreviewRefusal>(
-      __TAURI_INVOKE('start_scan_preview', { sources, sourceVolumeId, progressIntervalMs, purpose }),
+      __TAURI_INVOKE('start_scan_preview', { sources, sourceVolumeId, progressIntervalMs, purpose, macOnlyFiles }),
     ),
   cancelScanPreview: (previewId: string) => __TAURI_INVOKE<void>('cancel_scan_preview', { previewId }),
   /**
@@ -1137,8 +1677,13 @@ export const commands = {
        *  See [`ItemKinds`].
        */
       sourceKinds?: ItemKinds | null
+      /**
+       *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+       *  out of its destination. See `cmdr_fs::mac_only_files`.
+       */
+      macOnlyFiles?: MacOnlyFiles
     } | null,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
+    initiator: Initiator,
   ) =>
     typedError<WriteOperationStartResult, WriteOperationError>(
       __TAURI_INVOKE('copy_between_volumes', {
@@ -1196,8 +1741,13 @@ export const commands = {
        *  See [`ItemKinds`].
        */
       sourceKinds?: ItemKinds | null
+      /**
+       *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+       *  out of its destination. See `cmdr_fs::mac_only_files`.
+       */
+      macOnlyFiles?: MacOnlyFiles
     } | null,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
+    initiator: Initiator,
   ) =>
     typedError<WriteOperationStartResult, WriteOperationError>(
       __TAURI_INVOKE('move_between_volumes', {
@@ -1256,8 +1806,13 @@ export const commands = {
        *  See [`ItemKinds`].
        */
       sourceKinds?: ItemKinds | null
+      /**
+       *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+       *  out of its destination. See `cmdr_fs::mac_only_files`.
+       */
+      macOnlyFiles?: MacOnlyFiles
     } | null,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
+    initiator: Initiator,
   ) =>
     typedError<WriteOperationStartResult, WriteOperationError>(
       __TAURI_INVOKE('rename_by_move', { volumeId, sourcePath, destPath, newName, config, initiator }),
@@ -1308,8 +1863,13 @@ export const commands = {
        *  See [`ItemKinds`].
        */
       sourceKinds?: ItemKinds | null
+      /**
+       *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+       *  out of its destination. See `cmdr_fs::mac_only_files`.
+       */
+      macOnlyFiles?: MacOnlyFiles
     } | null,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
+    initiator: Initiator,
   ) =>
     typedError<WriteOperationStartResult, WriteOperationError>(
       __TAURI_INVOKE('compress_files', { sourceVolumeId, sourcePaths, destVolumeId, destZipPath, config, initiator }),
@@ -1409,6 +1969,12 @@ export const commands = {
    */
   setSelfDragResolvedOp: (operation: string) => __TAURI_INVOKE<void>('set_self_drag_resolved_op', { operation }),
   /**
+   *  Lets a promised drop's folder go (`drop_in/folders.rs`): its transfer dialog was
+   *  cancelled, or the drop hit no target. A folder a started copy reads from stays
+   *  until that copy ends. A few local removals, so the write tier's 5 s.
+   */
+  releasePromiseDrop: (dropId: string) => __TAURI_INVOKE<void>('release_promise_drop', { dropId }),
+  /**
    *  Returns the repo info for any path inside a worktree, or `None` if there's
    *  no repo above it.
    *
@@ -1485,13 +2051,7 @@ export const commands = {
    *  answers `StillRunning` and reports its end on `mutation-settled`
    *  (`crates/cmdr-operations/src/mutation_reply.rs`).
    */
-  renameFile: (
-    from: string,
-    to: string,
-    force: boolean,
-    volumeId: string | null,
-    initiator: 'user' | 'aiClient' | 'agent' | 'agentEdited' | null,
-  ) =>
+  renameFile: (from: string, to: string, force: boolean, volumeId: string | null, initiator: Initiator) =>
     typedError<MutationReply, MutationError>(__TAURI_INVOKE('rename_file', { from, to, force, volumeId, initiator })),
   /**
    *  Opens a session over the pane's selection: `selected_indices` are backend row
@@ -1984,7 +2544,8 @@ export const commands = {
       __TAURI_INVOKE('open_tags_session', { listingId, includeHidden, selectedIndices, expectedSequence }),
     ),
   // Moves a file or directory to the macOS Trash via NSFileManager.
-  moveToTrash: (path: string) => typedError<null, MutationError>(__TAURI_INVOKE('move_to_trash', { path })),
+  moveToTrash: (path: string, initiator: Initiator) =>
+    typedError<null, MutationError>(__TAURI_INVOKE('move_to_trash', { path, initiator })),
   /**
    *  Where items trashed from `path`'s volume end up, for the "Go to trash" navigation.
    *
@@ -2009,28 +2570,27 @@ export const commands = {
     } | null>('get_child_window_rect', { label }),
   /**
    *  Saves the rect for a child window label. Called from the frontend's
-   *  move/resize listeners on Settings and Debug.
+   *  move/resize listeners on the child windows (`trackOwnRect`).
    */
   setChildWindowRect: (label: string, rect: ChildWindowRect) =>
     __TAURI_INVOKE<void>('set_child_window_rect', { label, rect }),
   /**
-   *  Hide a child window, then destroy it a moment later.
-   *
-   *  ❗ This runs in RUST rather than in the window's own webview on purpose. WebKit throttles timers
-   *  in a hidden page to roughly 1 Hz, so a `setTimeout` inside a webview that just hid itself can
-   *  slip by a second or more, leaving an invisible window alive and still holding a web content
-   *  process. A Rust timer can't be throttled by the page it's about to close. It also means the
-   *  windows need no `core:window:allow-hide` in their capabilities, since nothing calls `hide` from
-   *  JavaScript.
-   *
-   *  The destroy is unconditional once scheduled: an early return between the hide and the destroy
-   *  (or a close the page could veto) would leak exactly the invisible-but-alive window this is
-   *  meant to prevent.
+   *  Close a child window: slide out, hide, then destroy it a moment later. Escape and the in-page
+   *  close buttons reach it through `closeSelfWindow`; every other close (the red button, ⌘W, a
+   *  `close()` call) arrives through `CloseRequested` instead. Both land in
+   *  `crate::child_window_lifecycle::close`, which owns the WebKit-safe teardown.
    */
   closeChildWindow: (label: string) => __TAURI_INVOKE<void>('close_child_window', { label }),
   /**
+   *  Show a child window that was created hidden, sliding it in on macOS (unless Reduce motion is
+   *  on). Its page calls this once rendered; the opener calls it again after a delay as a fallback,
+   *  a no-op on a window that's already up. See `crate::child_window_lifecycle::show`.
+   */
+  showChildWindow: (label: string) => __TAURI_INVOKE<void>('show_child_window', { label }),
+  /**
    *  Bring an already-open child window (Settings, Keyboard shortcuts, the operation queue) to the
-   *  front, restoring it first if it's minimized or hidden. The openers call this when the window
+   *  front, restoring it first if it's minimized or hidden, and cancelling its close if it's mid-close
+   *  (`crate::child_window_lifecycle::cancel_close`). The openers call this when the window
    *  already exists; E2E runs skip it there, so a test run never steals focus.
    *
    *  Best-effort: a failure leaves a log line, since the opener has nothing better to show.
@@ -2181,6 +2741,16 @@ export const commands = {
   viewerSetWordWrap: (label: string, checked: boolean) =>
     typedError<null, string>(__TAURI_INVOKE('viewer_set_word_wrap', { label, checked })),
   /**
+   *  Hands the viewer bar's Edit > Copy or Select all to the native responder chain, for a view
+   *  whose selection only that chain reaches: the PDF embed. WebKit's PDF view keeps its text and
+   *  selection inside the embed, out of the page's DOM, and answers only the `copy:` /
+   *  `selectAll:` selectors a Predefined menu item would send. The viewer bar's pair is Custom
+   *  (`window_events::ViewerEditAction` says why), so without this hop ⌘C over a PDF copied
+   *  nothing. Off macOS there's no responder chain, and it does nothing.
+   */
+  viewerForwardEditActionToPage: (action: ViewerEditActionKind) =>
+    __TAURI_INVOKE<void>('viewer_forward_edit_action_to_page', { action }),
+  /**
    *  Tells the viewer menu bar whether this viewer's search box holds keyboard focus, which is what
    *  decides whether its Edit > Cut and Edit > Paste look live.
    *
@@ -2219,20 +2789,21 @@ export const commands = {
    *  the FE polls `viewer_get_status` for `is_indexing` to track completion.
    */
   viewerSetEncoding: (sessionId: string, encoding: FileEncoding) =>
-    typedError<null, string>(__TAURI_INVOKE('viewer_set_encoding', { sessionId, encoding })),
+    typedError<null, ViewerError>(__TAURI_INVOKE('viewer_set_encoding', { sessionId, encoding })),
   /**
    *  Toggles tail mode for a viewer session. When enabled, the backend extends its line index
    *  in response to filesystem `Grew` events so the viewport can auto-follow new bytes.
    *  When disabled, the FE still receives `viewer:file-changed:<sid>` events and renders a
-   *  persistent reload toast.
+   *  persistent reload toast. Stores the flag and returns; the catch-up check for growth
+   *  while tail was off runs in the background (`file_viewer::set_tail_mode`).
    */
   viewerSetTailMode: (sessionId: string, enabled: boolean) =>
-    typedError<null, string>(__TAURI_INVOKE('viewer_set_tail_mode', { sessionId, enabled })),
+    typedError<null, ViewerError>(__TAURI_INVOKE('viewer_set_tail_mode', { sessionId, enabled })),
   /**
    *  Reopens the viewer's backend against the file on disk under the session's current
    *  encoding. Called by the FE reload toast and on file rotation.
    */
-  viewerReload: (sessionId: string) => typedError<null, string>(__TAURI_INVOKE('viewer_reload', { sessionId })),
+  viewerReload: (sessionId: string) => typedError<null, ViewerError>(__TAURI_INVOKE('viewer_reload', { sessionId })),
   /**
    *  Checks if font metrics are available for a font ID.
    *
@@ -2381,8 +2952,11 @@ export const commands = {
    */
   showQueueRowContextMenu: (entries: QueueRowMenuEntry[], shortcuts: ContextMenuShortcuts) =>
     typedError<null, string>(__TAURI_INVOKE('show_queue_row_context_menu', { entries, shortcuts })),
-  // Show a file in Finder (reveal in parent folder)
-  showInFinder: (path: string) => typedError<null, string>(__TAURI_INVOKE('show_in_finder', { path })),
+  /**
+   *  Reveals a file in the OS's file manager: Finder on macOS, the default file manager (its parent
+   *  folder) on Linux.
+   */
+  revealInFileManager: (path: string) => typedError<null, string>(__TAURI_INVOKE('reveal_in_file_manager', { path })),
   /**
    *  Open (or re-open) Quick Look on the given path. Answers whether the panel opened: `false`
    *  for a volume whose paths macOS can't preview, so the frontend drops its optimistic
@@ -2394,8 +2968,8 @@ export const commands = {
     typedError<null, string>(__TAURI_INVOKE('quick_look_set_path', { path, volumeId })),
   quickLookClose: () => typedError<null, string>(__TAURI_INVOKE('quick_look_close')),
   /**
-   *  Opens Finder's Get Info window for a file, or says why macOS won't let it
-   *  (`file_system::get_info`).
+   *  Opens the OS's Get Info window for a file, or says why it won't (`file_system::get_info`).
+   *  A no-op where the OS has no such window.
    */
   getInfo: (path: string) => typedError<null, GetInfoError>(__TAURI_INVOKE('get_info', { path })),
   /**
@@ -2419,13 +2993,16 @@ export const commands = {
   /**
    *  Open a file (or folder) with the system's default application.
    *
-   *  Backs the frontend "open" action (Enter / double-click / MCP `open_under_cursor`
-   *  on a file entry). Kept in Rust rather than the frontend opener plugin so the
-   *  `playwright-e2e` build can swap in a launch-free variant: the real one spawns
-   *  TextEdit/Preview/etc. per open, and the E2E suite (which creates and opens
-   *  files) has no way to close them, so they pile up unbounded across runs.
+   *  Backs the frontend "open" action (Enter / double-click / the context menu's Open /
+   *  MCP `open_under_cursor` on a file entry). `volume_id` is the volume the row lives
+   *  on, so a volume whose paths other apps can't open right now refuses before
+   *  anything launches. Waits for the opener's answer, so a refusal comes back typed
+   *  rather than vanishing (`file_system::default_app`). Kept in Rust rather than the
+   *  frontend opener plugin so the `playwright-e2e` build can record the open instead
+   *  of spawning TextEdit/Preview/etc. per open, which the E2E suite has no way to close.
    */
-  openPath: (path: string) => typedError<null, string>(__TAURI_INVOKE('open_path', { path })),
+  openPath: (path: string, volumeId: string | null) =>
+    typedError<null, OpenPathError>(__TAURI_INVOKE('open_path', { path, volumeId })),
   /**
    *  Opens a file in the app a person pinned to its file type.
    *
@@ -2512,6 +3089,9 @@ export const commands = {
   notifyDialogClosed: (dialogType: string) => __TAURI_INVOKE<void>('notify_dialog_closed', { dialogType }),
   // Tauri command: frontend registers all known soft dialog types at startup.
   registerKnownDialogs: (dialogs: KnownDialog[]) => __TAURI_INVOKE<void>('register_known_dialogs', { dialogs }),
+  // The dialog's answer.
+  answerToolAsk: (requestId: string, response: ToolAskResponse) =>
+    __TAURI_INVOKE<void>('answer_tool_ask', { requestId, response }),
   // Tauri command: the frontend raised (or re-raised) the prompt.
   notifyArchivePasswordPrompt: (prompt: ArchivePasswordPrompt) =>
     __TAURI_INVOKE<void>('notify_archive_password_prompt', { prompt }),
@@ -2565,6 +3145,9 @@ export const commands = {
   // Updates the low-disk-space warning config at runtime (from settings).
   setLowDiskSpaceConfig: (enabled: boolean, thresholdPercent: number) =>
     __TAURI_INVOKE<void>('set_low_disk_space_config', { enabled, thresholdPercent }),
+  // Updates the free-space percent below which the drive index pauses (from settings).
+  setIndexPauseFreeSpacePercent: (percent: number) =>
+    __TAURI_INVOKE<void>('set_index_pause_free_space_percent', { percent }),
   /**
    *  Records a frontend-originated feature event. Returns immediately, and the underlying
    *  [`capture`](crate::analytics::events::capture) is gated (consent + dev/CI suppression), so this
@@ -2934,8 +3517,8 @@ export const commands = {
    */
   cloudAiConsentRevokePendingChanged: () => __TAURI_INVOKE<void>('cloud_ai_consent_revoke_pending_changed'),
   /**
-   *  Returns system memory breakdown using macOS `host_statistics64` for accurate,
-   *  non-overlapping categories (unlike `sysinfo` where used + available > total).
+   *  Returns the system memory breakdown, in non-overlapping categories (unlike `sysinfo`'s, where
+   *  used + available > total).
    */
   getSystemMemoryInfo: () => __TAURI_INVOKE<SystemMemoryInfo>('get_system_memory_info'),
   /**
@@ -3058,6 +3641,12 @@ export const commands = {
    *  whenever `network.smbConcurrency` changes.
    */
   setSmbConcurrencyCmd: (value: number) => __TAURI_INVOKE<void>('set_smb_concurrency_cmd', { value }),
+  /**
+   *  The person's "Always require SMB encryption" switch, pushed live from the frontend
+   *  whenever `network.requireSmbEncryption` changes. ORed with the managed policy, it reaches
+   *  every SMB session built from then on (`network::smb_encryption`).
+   */
+  setRequireSmbEncryption: (value: boolean) => __TAURI_INVOKE<void>('set_require_smb_encryption', { value }),
   /**
    *  Turn LLM call logging on or off. When on, every AI model request and response is written
    *  to `{app data dir}/llm-logs/` for debugging (local only, never transmitted). Pushed live
@@ -3622,7 +4211,7 @@ export const commands = {
   mediaIndexSearchTag: (volumeId: string, label: string, minScore: number | null) =>
     typedError<TagHit[], string>(__TAURI_INVOKE('media_index_search_tag', { volumeId, label, minScore })),
   /**
-   *  Natural-language semantic image search (plan M3): encode `query` with the CLIP text
+   *  Natural-language semantic image search: encode `query` with the CLIP text
    *  tower and return the up-to-`limit` images whose CLIP embeddings are closest by cosine —
    *  the headline "search photos by description". Each hit is a snippet-less tile with a
    *  "matched description" reason (the match is on the whole-image embedding, not text).
@@ -3756,6 +4345,11 @@ export const commands = {
     typedError<LiveSearchStart, string>(__TAURI_INVOKE('search_files_streaming', { query, runId, order })),
   // Stop a live search and the walk behind it. Returns whether there was one.
   cancelSearch: (runId: string) => typedError<boolean, string>(__TAURI_INVOKE('cancel_search', { runId })),
+  /**
+   *  Whether a live search will still report its ending: registered, not superseded,
+   *  and its terminal event not yet sent. "Open in pane" asks before it waits on one.
+   */
+  isSearchRunLive: (runId: string) => __TAURI_INVOKE<boolean>('is_search_run_live', { runId }),
   /**
    *  Called when the search dialog closes. Starts the idle timer, cancels any
    *  in-progress index load, and stops every live search of the DIALOG's but the
@@ -3910,6 +4504,19 @@ export const commands = {
    */
   quitCancel: () => __TAURI_INVOKE<QuitAnswer>('quit_cancel'),
   /**
+   *  Cmdr's own Quit command (the palette, the File menu, a key the user bound), where no app menu
+   *  owns Quit (Windows and Linux). The same path closing the main window takes
+   *  (`app_lifecycle::quit_through_gate`): with work in flight the gate asks, else the app exits.
+   *  macOS never calls it: AppKit's Quit item reaches the gate through `ExitRequested`.
+   */
+  quitApp: () => __TAURI_INVOKE<void>('quit_app'),
+  /**
+   *  Quits Cmdr and opens it again: the update toast's Restart and onboarding's "Restart Cmdr".
+   *  The quit goes through the gate like ⌘Q. ❌ Never Tauri's `relaunch()` on macOS: its `open -n`
+   *  doubles the Dock icon. See [`super::relaunch`].
+   */
+  relaunchApp: () => __TAURI_INVOKE<void>('relaunch_app'),
+  /**
    *  The recent-operations feed (newest first), paged — the alpha UI's "last 50 +
    *  load 50 more" and the Debug panel's list.
    */
@@ -3933,6 +4540,60 @@ export const commands = {
       string
     >(__TAURI_INVOKE('get_operation_log_detail', { operationId, itemLimit, itemOffset })),
   /**
+   *  Ask for an operation's tree summary, so its item tree can open: start the backfill
+   *  of an op journaled before the summary existed, join the one running, or say why
+   *  none is needed or possible (typed). Returns at once; a started or joined backfill
+   *  reports each step as an `operation-log-tree-backfill` event, ending with its
+   *  `finished` step. The job runs on the blocking pool, one chunk per step, and stops at
+   *  the next chunk after `cancel_operation_log_tree_backfill`.
+   */
+  startOperationLogTreeBackfill: (operationId: string) =>
+    typedError<TreeBackfillStart, string>(__TAURI_INVOKE('start_operation_log_tree_backfill', { operationId })),
+  /**
+   *  Ask an operation's running tree backfill to stop (the dialog closed or moved to
+   *  another operation). A later start takes the cancel back if it comes first.
+   */
+  cancelOperationLogTreeBackfill: (operationId: string) =>
+    __TAURI_INVOKE<void>('cancel_operation_log_tree_backfill', { operationId }),
+  /**
+   *  One window of an operation's item tree: the rows under the request's expanded
+   *  folders from its offset, with its selection normalized and counted
+   *  (`cmdr_operation_log::query::operation_tree`). `None` when the operation is absent.
+   */
+  getOperationLogTree: (operationId: string, request: OperationTreeRequest) =>
+    typedError<
+      {
+        // Anything but `built` comes with no rows.
+        summary: TreeSummaryView
+        // A not-rollbackable op, or one rolling back: no checkboxes.
+        readOnly: boolean
+        /**
+         *  The folder every top row sits in; `null` for a forest (rows under several
+         *  volume roots), whose top rows carry full paths.
+         */
+        rootPath: string | null
+        // Where the other side's rows sit, when one root holds them.
+        otherRoot: string | null
+        totalRows: number
+        // Where `rows` starts.
+        offset: number
+        rows: OperationTreeRow[]
+        // The open folder rows above the window's first row, outermost first.
+        ancestors: OperationTreeRow[]
+        /**
+         *  The request's cursor row's flat index, or its nearest visible ancestor's
+         *  when it collapsed away; `null` when it's gone.
+         */
+        cursorIndex: number | null
+        tally: TreeTally
+        // The selection after normalizing: send this back with the next toggle.
+        selection: RollbackSelection
+        // Normalizing refused toggles past the cap (2,000): pick a folder instead.
+        togglesCapped: boolean
+      } | null,
+      string
+    >(__TAURI_INVOKE('get_operation_log_tree', { operationId, request })),
+  /**
    *  Roll one logged operation back, and hand the reversal to the operation queue.
    *
    *  Returns after DISPATCH, not after the reversal finishes: the inverse is a normal
@@ -3945,11 +4606,28 @@ export const commands = {
    *  rollbackable / a volume disconnected) crosses TYPED, so the dialog words it
    *  itself instead of parsing a sentence.
    *
-   *  `Initiator::User`: whoever ran the original operation, pressing Roll back is the
-   *  user's own action.
+   *  `initiator` is who started the question a person answered: `user` for their own Roll back
+   *  button, or the agent whose dialog they confirmed. Required, so provenance can't fail open.
+   *
+   *  `selection` is the item tree's normalized selection, sent back as the tree answered it;
+   *  `null` reverses every row (the default, "Roll back the rest", and every agent's call).
+   *  The engine normalizes it again and refuses one it can't run, typed (`selection`).
    */
-  rollbackOperation: (operationId: string) =>
-    typedError<RollbackDispatch, RollbackRefusal>(__TAURI_INVOKE('rollback_operation', { operationId })),
+  rollbackOperation: (
+    operationId: string,
+    initiator: Initiator,
+    selection: {
+      base: SelectionBase
+      /**
+       *  In the order they were made: a later folder toggle overrides every earlier
+       *  toggle inside it.
+       */
+      toggles: SelectionToggle[]
+    } | null,
+  ) =>
+    typedError<RollbackDispatch, RollbackRefusal>(
+      __TAURI_INVOKE('rollback_operation', { operationId, initiator, selection }),
+    ),
   /**
    *  Undo the given operations as one action, **newest first** (a multi-batch rename
    *  run is the case this exists for; the order is data-safety-critical, see
@@ -4192,8 +4870,8 @@ export const commands = {
       __TAURI_INVOKE('ask_cmdr_list_conversations', { limit, offset, includeArchived }),
     ),
   /**
-   *  Conversations whose messages match `query` (FTS5, sanitized), newest-match first,
-   *  paged. Each hit carries a plain-text snippet around the match. Empty when the store
+   *  Conversations matching `query` (title or FTS5 message text, sanitized), best first, paged
+   *  (`agent/store/search.rs`). Each hit carries its excerpt as plain-text runs, matches flagged. Empty when the store
    *  never opened or the query has no searchable term.
    */
   askCmdrSearchConversations: (query: string, limit: number, offset: number) =>
@@ -4386,7 +5064,7 @@ export const commands = {
    *
    *  The frontend uses this to bypass the `isOnboarded` gate and force the
    *  onboarding wizard open on every launch (mirrors `CMDR_MOCK_LICENSE` /
-   *  `CMDR_E2E_MODE`). Pair with `CMDR_MOCK_FDA` (in `permissions.rs`) to
+   *  `CMDR_E2E_MODE`). Pair with `CMDR_MOCK_FDA` (in `permissions/platform/macos.rs`) to
    *  drive each step's variants without ever touching real System Settings.
    *
    *  Synchronous + no filesystem access, so no `blocking_with_timeout` needed.
@@ -4466,6 +5144,21 @@ export const commands = {
       order: SortOrder
     } | null,
   ) => __TAURI_INVOKE<void>('update_sort_menu', { sort }),
+  /**
+   *  Turns the CALLING window's menu-bar mnemonics off (`true`) or back to `Alt+<letter>` (`false`),
+   *  so a modal surface gets every `Alt+<letter>` keydown that GTK would otherwise take for a bar
+   *  title (`menu/mnemonic_mask/`). The main window's writer is `routes/(main)/menu-dialog-gate.svelte.ts`
+   *  (dialogs, overlays, the palette); Settings' is its shortcut recorder and key filter. A no-op
+   *  where the bar has no mnemonics (macOS, Windows).
+   */
+  setMenuMnemonicsSuspended: (suspended: boolean) =>
+    __TAURI_INVOKE<void>('set_menu_mnemonics_suspended', { suspended }),
+  /**
+   *  The menu bar titles' mnemonics in the active language (`Alt+F` opens File in English), for
+   *  Settings' warning when a user records one for a command outside a modal surface: there GTK
+   *  takes the key before the page. Empty where the bar has none (macOS).
+   */
+  getMenuBarTitleMnemonics: () => __TAURI_INVOKE<BarTitleMnemonic[]>('get_menu_bar_title_mnemonics'),
   /**
    *  Enables or disables MTP support at runtime.
    *
@@ -5645,11 +6338,8 @@ export const commands = {
   confirmWithCheckbox: (request: CheckboxConfirmRequest) =>
     __TAURI_INVOKE<CheckboxConfirm>('confirm_with_checkbox', { request }),
   /**
-   *  Tauri command: returns the current macOS accent color as a hex string.
-   *
-   *  `NSColor` is main-thread-only, so we hop to the AppKit main thread via
-   *  `run_on_main_thread` and read there, mirroring the clipboard commands.
-   *  Returns the brand fallback if the main-thread hop or channel fails.
+   *  Tauri command: returns the system accent color as a hex string (for example, `#007aff`), or the
+   *  brand gold when the OS doesn't say.
    */
   getAccentColor: () => __TAURI_INVOKE<string>('get_accent_color'),
   /**
@@ -5738,16 +6428,12 @@ export const commands = {
    */
   addCmdrToDock: () => typedError<null, DockPinFailure>(__TAURI_INVOKE('add_cmdr_to_dock')),
   /**
-   *  Tauri command: returns the macOS Accessibility > Display options the UI mirrors.
-   *
-   *  `NSWorkspace` accessibility queries are main-thread-only, so we hop to the
-   *  AppKit main thread via `run_on_main_thread` and read there, mirroring
-   *  `get_accent_color`. Returns all-off (the safe default) if the main-thread hop
-   *  or channel fails.
+   *  Tauri command: returns the Accessibility > Display options the UI mirrors, all off where the
+   *  OS has none.
    */
   getDisplayAccessibility: () => __TAURI_INVOKE<DisplayAccessibility>('get_display_accessibility'),
   /**
-   *  Tauri command: the Liquid Glass slider value in `0.0..=1.0`, or `None` when macOS doesn't
+   *  Tauri command: the Liquid Glass slider value in `0.0..=1.0`, or `None` when the OS doesn't
    *  report one.
    */
   getGlassTintAmount: () => __TAURI_INVOKE<number | null>('get_glass_tint_amount'),
@@ -5775,7 +6461,8 @@ export const commands = {
    */
   checkFullDiskAccessQuiet: () => __TAURI_INVOKE<boolean>('check_full_disk_access_quiet'),
   /**
-   *  Returns the macOS major version (e.g. `13` for Ventura, `14` for Sonoma).
+   *  The OS's major version: on macOS, `13` for Ventura and `14` for Sonoma; `0` off macOS, where
+   *  nothing asks.
    *
    *  Used by the onboarding modal to tailor copy + the deep-link host:
    *  Ventura+ has the new System Settings app with the
@@ -5783,7 +6470,7 @@ export const commands = {
    *  macOS uses the legacy System Preferences `preference.security` host with
    *  new entries appended at the end.
    */
-  getMacosMajorVersion: () => __TAURI_INVOKE<number>('get_macos_major_version'),
+  getOsMajorVersion: () => __TAURI_INVOKE<number>('get_os_major_version'),
   /**
    *  Opens System Settings directly on the Full Disk Access pane.
    *
@@ -5840,6 +6527,26 @@ export const commands = {
    *  that has to answer it is the same frontend that would be waiting on this call.
    */
   drainPendingReveals: () => __TAURI_INVOKE<void>('drain_pending_reveals'),
+  // Whether the Finder extension is on, read through to macOS, and whether this copy may switch it.
+  getFinderExtensionStatus: () =>
+    __TAURI_INVOKE<{
+      enabled: boolean
+      /**
+       *  Why the switch won't take a yes, or `None` when the user may operate it. Same reasons
+       *  as the reveal handler, and the same rule: it never blocks switching OFF.
+       */
+      blockedBy: RevealHandlerBlocker | null
+    } | null>('get_finder_extension_status'),
+  // Switch the Finder extension. Returns the state macOS is left in, so the row renders the truth.
+  setFinderExtensionEnabled: (enabled: boolean) =>
+    __TAURI_INVOKE<{
+      enabled: boolean
+      /**
+       *  Why the switch won't take a yes, or `None` when the user may operate it. Same reasons
+       *  as the reveal handler, and the same rule: it never blocks switching OFF.
+       */
+      blockedBy: RevealHandlerBlocker | null
+    } | null>('set_finder_extension_enabled', { enabled }),
   // Where the `cmdr` command stands. `None` only if the filesystem didn't answer in time.
   getCliCommandStatus: () =>
     __TAURI_INVOKE<{
@@ -5983,6 +6690,7 @@ export const events = {
   dragModifiers: makeEvent<DragModifiers>('drag-modifiers'),
   dragOutSessionComplete: makeEvent<SessionCompleteEvent>('drag-out-session-complete'),
   dragOutSessionStarted: makeEvent<SessionStartedEvent>('drag-out-session-started'),
+  dragPayloadKind: makeEvent<DragPayloadKindEvent>('drag-payload-kind'),
   dryRunComplete: makeEvent<DryRunResult>('dry-run-complete'),
   errorReportAutoSent: makeEvent<ErrorReportAutoSent>('error-report-auto-sent'),
   executeCommand: makeEvent<ExecuteCommand>('execute-command'),
@@ -6051,9 +6759,15 @@ export const events = {
   openSettings: makeEvent<OpenSettings>('open-settings'),
   openWithCopyLaunched: makeEvent<OpenWithCopyLaunched>('open-with-copy-launched'),
   openWithCopyRefused: makeEvent<OpenWithCopyRefused>('open-with-copy-refused'),
+  openWithNotOnThisMac: makeEvent<OpenWithNotOnThisMac>('open-with-not-on-this-mac'),
+  operationLogTreeBackfill: makeEvent<TreeBackfillEvent>('operation-log-tree-backfill'),
+  operationLogTreeIndexesSettled: makeEvent<OperationLogTreeIndexesSettled>('operation-log-tree-indexes-settled'),
   operationsChanged: makeEvent<OperationsChanged>('operations-changed'),
   osLocalesChanged: makeEvent<OsLocalesChanged>('os-locales-changed'),
   persistRestrictedSetting: makeEvent<PersistRestrictedSetting>('persist-restricted-setting'),
+  promiseDropFailed: makeEvent<PromiseDropFailed>('promise-drop-failed'),
+  promiseDropReady: makeEvent<PromiseDropReady>('promise-drop-ready'),
+  promiseDropStarted: makeEvent<PromiseDropStarted>('promise-drop-started'),
   queueRowContextAction: makeEvent<QueueRowContextAction>('queue-row-context-action'),
   queueSelectAll: makeEvent<QueueSelectAll>('queue-select-all'),
   quickLookClosed: makeEvent<QuickLookClosed>('quick-look-closed'),
@@ -6062,7 +6776,9 @@ export const events = {
   quitRequested: makeEvent<QuitRequested>('quit-requested'),
   restrictedPathsChanged: makeEvent<RestrictedPathsChangedPayload>('restricted-paths-changed'),
   revealDelivered: makeEvent<RevealDelivered>('reveal-delivered'),
+  revealNotShown: makeEvent<RevealNotShown>('reveal-not-shown'),
   revealPath: makeEvent<RevealPath>('reveal-path'),
+  revealTabsDropped: makeEvent<RevealTabsDropped>('reveal-tabs-dropped'),
   scanConflict: makeEvent<ConflictInfo>('scan-conflict'),
   scanPreviewCancelled: makeEvent<ScanPreviewCancelledEvent>('scan-preview-cancelled'),
   scanPreviewComplete: makeEvent<ScanPreviewCompleteEvent>('scan-preview-complete'),
@@ -6094,6 +6810,8 @@ export const events = {
   tagsMenuKey: makeEvent<TagsMenuKey>('tags-menu-key'),
   tagsSelectAll: makeEvent<TagsSelectAll>('tags-select-all'),
   tagsSkipped: makeEvent<TagsSkipped>('tags-skipped'),
+  toolAskDismissed: makeEvent<ToolAskDismissed>('tool-ask-dismissed'),
+  toolAskRequested: makeEvent<ToolAskRequested>('tool-ask-requested'),
   viewModeChanged: makeEvent<ViewModeChanged>('view-mode-changed'),
   viewerContextMenuAction: makeEvent<ViewerContextMenuAction>('viewer-context-menu-action'),
   viewerEditAction: makeEvent<ViewerEditAction>('viewer-edit-action'),
@@ -6142,8 +6860,17 @@ export type AccessNotice =
    *  origin itself is in the log, never here: it's a site the person visits.
    */
   | { kind: 'mcpForeignOrigin' }
-  // A server reply on a signed session carried a bad or missing signature.
+  /**
+   *  A server reply on a signed session carried a bad or missing signature. The session was
+   *  dropped, so Reconnect builds a fresh one.
+   */
   | { kind: 'smbSignatureRefused'; volumeId: string }
+  /**
+   *  Cmdr's direct connection to a share macOS mounted got a sign-in reply with a bad or missing
+   *  signature, so it never connected. The share stays on the kernel mount, so there's no Cmdr
+   *  session to reconnect (#1007).
+   */
+  | { kind: 'smbDirectSignatureRefused'; volumeId: string }
   // An offered update didn't carry Cmdr's signature, so nothing was installed.
   | { kind: 'updateNotGenuine'; version: string; check: SignatureCheck }
 
@@ -6333,6 +7060,21 @@ export type AgentErrorKindView =
   | 'timeout'
   | 'authFailed'
   | 'rateLimited'
+  /**
+   *  The account's plan doesn't include the chosen model. The rail names the provider and
+   *  points at Settings, so it doesn't read as the provider being busy.
+   */
+  | 'modelNotInPlan'
+  /**
+   *  The provider's plan won't take a request as big as one Ask Cmdr prompt. The rail names
+   *  the provider, so this doesn't read as Cmdr's own problem.
+   */
+  | 'requestTooLarge'
+  /**
+   *  The provider stayed overloaded through every retry. The rail names the provider and says
+   *  it's busy, so it doesn't read as a problem with the key or with Cmdr.
+   */
+  | 'providerBusy'
   | 'budgetExhausted'
   /**
    *  The turn went in a circle: the model kept re-sending a tool call that had already come
@@ -6812,7 +7554,7 @@ export type ArchiveFailureKind =
 
 /**
  *  Why a name can't be a fresh-ZIP entry, for
- *  [`WriteOperationError::ArchiveEntryNameRefused`]. Mirrors the archive
+ *  [`super::WriteOperationError::ArchiveEntryNameRefused`]. Mirrors the archive
  *  reader's own quarantine reasons (`cmdr_archive::read::QuarantineReason`), which
  *  decide it.
  */
@@ -7024,6 +7766,12 @@ export type AskCmdrStreamEvent =
   // Keep going was pressed: the turn runs on, and the question leaves the screen.
   | { type: 'spendResumed' }
   /**
+   *  The provider is overloaded and the turn waits to try the same model call again, before
+   *  anything of it streamed. `attempt` is the try about to start (2 for the first retry), of
+   *  `attempts` in all. The rail says the provider is busy until the next chunk or the end.
+   */
+  | { type: 'providerBusyRetrying'; attempt: number; attempts: number }
+  /**
    *  The user answered a suggestion this thread made, and the line saying so just landed in
    *  its timeline. The persisted event row's identity rides along, so a subscriber that also
    *  loaded the row shows it once.
@@ -7077,6 +7825,36 @@ export type AskCmdrTurn = {
   event: AskCmdrStreamEvent
 }
 
+/**
+ *  What a question is about. Each arm is one sentence in `tool-ask-sentence.ts`, and every string in
+ *  here passes through [`fact_text`], since a file name or a setting value can be anything.
+ */
+export type AskFacts =
+  // Open what's under the cursor in another app, or launch it.
+  | {
+      kind: 'openFile'
+      // The exact path, so a handler can tell whether it's still what's under the cursor.
+      path: string
+      // The path as a person reads it.
+      shownPath: string
+      name: string
+      // A bundle is a directory that launches, so no app opens it: it runs.
+      isBundle: boolean
+      // The app that opens it, or `None` when nothing can tell.
+      opener: string | null
+    }
+  | { kind: 'setSetting'; id: string; label: string; oldValue: SettingValueFact; newValue: SettingValueFact }
+  | { kind: 'quit' }
+  | {
+      kind: 'eject'
+      volumeId: string
+      name: string
+      // The whole disk, with every volume on it, over the one volume.
+      wholeDisk: boolean
+    }
+  | { kind: 'removeServer'; hostId: string; name: string }
+  | { kind: 'indexing'; action: IndexingAction; volumeId: string; name: string }
+
 // Whether an attachment references a file or a folder, on the wire.
 export type AttachmentKindView = 'file' | 'folder'
 
@@ -7128,6 +7906,22 @@ export type BackendCapabilities = {
 
 // Which backend strategy is active for a session.
 export type BackendType = 'fullLoad' | 'byteSeek' | 'lineIndex'
+
+// How far a running backfill got.
+export type BackfillProgress = {
+  // Rows read so far.
+  done: number
+  // Rows the op holds.
+  total: number
+}
+
+// A bar title's mnemonic: GTK opens the `menu` menu on `Alt+<letter>`.
+export type BarTitleMnemonic = {
+  // Lowercased, as GTK matches it.
+  letter: string
+  // The menu's title in the active language, without its marker.
+  menu: string
+}
 
 /**
  *  The prefix's estimated size against the budget the next send resolves. Both are `chars/4`
@@ -7206,8 +8000,11 @@ export type BreadcrumbEvent =
  *  only extend a size that's stored.
  */
 export type BriefColumnWidths = {
+  // One text-only width per column, finite and non-negative.
   widths: number[]
+  // Code points costed at the average width, for the frontend to measure.
   missingCodePoints: number[]
+  // Whether the widths were borrowed from another size of the font, scaled.
   approximate: boolean
 }
 
@@ -7244,7 +8041,9 @@ export type BriefColumnsErrorKind =
  *  it carries listing IDs and OS text that change without notice.
  */
 export type BriefColumnsIpcError = {
+  // The classifier the frontend branches on.
   kind: BriefColumnsErrorKind
+  // Diagnostic text, for logs only.
   message: string
 }
 
@@ -8278,20 +9077,9 @@ export type ContentState =
   | 'unreadable'
 
 /**
- *  The user's keyboard shortcuts as they stand right now: command-registry id → the
- *  combo in the frontend's canonical spelling (`⌘⇧C`, `F5`, `Space`). The frontend
- *  pushes it with every popup, straight out of the shortcut registry, so a command
- *  nobody has bound is simply absent.
- *
- *  This is how a popup menu's accelerator labels stay true after a rebind. They were
- *  literals once, and a literal starts lying the moment the user changes a key in
- *  Settings > Shortcuts.
- *
- *  ❗ These accelerators never FIRE. A popup's key equivalents are never registered
- *  with the app (only the menu bar's are), so every one of them is display text. That
- *  is why the lookup goes through `frontend_shortcut_to_menu_text` and ❌ never
- *  `frontend_shortcut_to_accelerator`: the menu bar's modifier floor would drop a bare
- *  `Space` or `F5`, which is right there and wrong here.
+ *  The user's keyboard shortcuts as they stand right now: command-registry id → the combo in the
+ *  frontend's canonical spelling (`⌘⇧C`, `F5`, `Space`). The frontend pushes it with every popup,
+ *  straight out of the shortcut registry, so a command nobody has bound is simply absent.
  */
 export type ContextMenuShortcuts = { [key in string]: string }
 
@@ -8308,6 +9096,8 @@ export type ContextUsageView = {
 export type ConversationCost = {
   promptTokens: number
   completionTokens: number
+  // Of `prompt_tokens`, what the provider's prompt cache served.
+  cacheReadTokens: number
   costMicros: number
   /**
    *  True only when every contributing row was priced. False ⇒ the cost is a lower
@@ -8382,27 +9172,35 @@ export type ConversationRow = {
   archived: boolean
   // `None` = user-started (the v1 case). A non-null token is a programmatic origin.
   origin: ConversationOrigin | null
+  /**
+   *  Where a wake thread's activity happened, while its title is still the wake's own; the
+   *  list builds the row's display title from it (`wake_place.rs`). `None` for every other row.
+   */
+  wakePlace: WakePlace | null
 }
 
-/**
- *  A conversation whose messages matched a cross-thread search, newest-activity first.
- *  Wire type (the search results list): the `snippet` is a plain-text excerpt from
- *  the newest matching message, rendered ESCAPED on the frontend (never `{@html}`).
- */
+// A conversation that matched a cross-thread search. Wire type (the threads panel's results).
 export type ConversationSearchHit = {
   conversationId: number
   title: string
+  // The thread's last activity (unix secs), which the row shows as its age.
   updatedAt: number
+  archived: boolean
   /**
-   *  An FTS5 excerpt around the match, or the message start if the term is early.
-   *  Plain text with `…` ellipses; no markup (rendered as escaped text).
+   *  An excerpt of the best-matching message, matched terms flagged. Empty when only the
+   *  title matched.
    */
-  snippet: string
+  snippet: SnippetPart[]
   /**
    *  `None` = user-started; a token says the agent opened it. Carried so a hit wears the same
    *  glyph the thread list gives it, rather than reading as a thread the user began and forgot.
    */
   origin: ConversationOrigin | null
+  /**
+   *  Where a wake thread's activity happened, while its title is still the folder name the
+   *  wake gave it. The frontend builds the display title from this.
+   */
+  wakePlace: WakePlace | null
 }
 
 /**
@@ -8413,6 +9211,8 @@ export type CostDay = {
   day: string
   promptTokens: number
   completionTokens: number
+  // Of `prompt_tokens`, what the provider's prompt cache served.
+  cacheReadTokens: number
   costMicros: number
   /**
    *  True only when every contributing row was priced. False ⇒ the day's cost is a
@@ -8613,7 +9413,7 @@ export type CoveragePhase =
  *  `volume_ids`, how many folders score at or above `threshold` and how many images
  *  they hold ((importance ≥ `threshold`) AND volume opted-in — never a non-opted-in
  *  SMB/MTP volume). `pending` is `true` when any requested enabled volume isn't ready
- *  (still scanning, or importance hasn't scored it), so the UI voices "naspi still
+ *  (still scanning, or importance hasn't scored it), so the UI voices "testshare still
  *  scanning" instead of a confident wrong number. Debounce-friendly: the per-folder
  *  image counts are cached, so a drag only re-runs the cheap importance filter.
  */
@@ -9103,6 +9903,13 @@ export type DirectoryDiffBatch = {
   sequence: number
   // How many rows the pane shows after this batch.
   totalCount: number
+  /**
+   *  How many hidden items revealing hidden files would add, counted only when
+   *  `total_count` is zero (`CachedListing::hidden_count`). A batch with no
+   *  changes may exist for this alone: a dotfile came or went in a folder that
+   *  looks empty.
+   */
+  hiddenCount: number
   // The row changes, in the order they apply.
   changes: DiffChange[]
   /**
@@ -9326,6 +10133,34 @@ export type DragModifiers = {
   shiftHeld: boolean
 }
 
+// What an incoming drag carries, as far as a drop into Cmdr goes.
+export type DragPayloadKind =
+  // Real files (`public.file-url`): Finder, most apps. The drop carries their paths.
+  | 'fileUrls'
+  /**
+   *  File promises and no file URLs: a browser image, a Mail attachment, a Photos item.
+   *  The files exist only once Cmdr asks for them on drop.
+   */
+  | 'promises'
+  // Raw image bytes and nothing else Cmdr can turn into a file.
+  | 'imageData'
+  /**
+   *  A drag Cmdr itself started. Its identity is recorded at drag start, so the
+   *  pasteboard is never read for it.
+   */
+  | 'inApp'
+  // Nothing Cmdr can make a file from (plain text, a bare link).
+  | 'nothing'
+
+/**
+ *  `drag-payload-kind`: emitted on drag enter, before wry's own enter event, so the
+ *  frontend knows whether to light drop targets up at all.
+ */
+export type DragPayloadKindEvent = {
+  // What the drag carries.
+  kind: DragPayloadKind
+}
+
 /**
  *  Why a drive couldn't be indexed, whatever its transport. Typed (and
  *  serialized as a snake_case tag) so callers and the per-drive UX classify by
@@ -9377,6 +10212,23 @@ export type DriveItemLinks = {
    *  folders, which Gemini's `?di=` parameter can't name.
    */
   geminiUrl: string | null
+}
+
+/**
+ *  Where a promised drop came from, as far as the pasteboard and the OS say. The
+ *  frontend turns it into the transfer dialog's source line; ❌ never a path.
+ */
+export type DropSource = {
+  /**
+   *  The app the drag came from (the frontmost app while the drag entered), when it
+   *  isn't Cmdr itself.
+   */
+  appName: string | null
+  /**
+   *  The `public.url` on the pasteboard: for a browser image, the image's or the
+   *  link's address.
+   */
+  pageUrl: string | null
 }
 
 // Result of a dry-run operation.
@@ -9584,7 +10436,7 @@ export type EjectError =
  *
  *  ❗ The answer an automated caller reads: the MCP `eject` tool returns this as
  *  a typed tag rather than a sentence, so an agent learns which teardown ran
- *  (`mcp/executor/eject.rs`). The frontend ignores it; its feedback is the
+ *  (`tools/actions/eject.rs`). The frontend ignores it; its feedback is the
  *  volume leaving the switcher.
  */
 export type EjectOutcome =
@@ -9751,7 +10603,12 @@ export type EntryType = 'file' | 'dir'
  */
 export type ErrorActionKind =
   // User should grant Full Disk Access in macOS System Settings → Privacy & Security.
-  'open_privacy_settings'
+  | 'open_privacy_settings'
+  /**
+   *  User can turn "Always require SMB encryption" off in Cmdr's own Settings > File systems >
+   *  SMB/Network shares, or fix the server's encryption.
+   */
+  | 'open_smb_encryption_setting'
 
 // How serious a failure is, and therefore how the frontend styles it.
 export type ErrorCategory =
@@ -9889,7 +10746,7 @@ export type EvidenceSource =
 /**
  *  `execute-command`: the single unified menu/cross-window command relay. The
  *  native menu (`menu/menu_handlers.rs`), the MCP dialog/app tools
- *  (`mcp/executor/`), and the settings window's License section all emit this to
+ *  (`tools/actions/`), and the settings window's License section all emit this to
  *  the main window, which narrows `command_id` to a registry `CommandId` and
  *  dispatches it. Wire key stays `commandId` via `rename_all`.
  */
@@ -10317,6 +11174,16 @@ export type FilesystemKind =
    */
   | 'other'
 
+// What the row shows, and whether this copy may switch it on.
+export type FinderExtensionStatus = {
+  enabled: boolean
+  /**
+   *  Why the switch won't take a yes, or `None` when the user may operate it. Same reasons
+   *  as the reveal handler, and the same rule: it never blocks switching OFF.
+   */
+  blockedBy: RevealHandlerBlocker | null
+}
+
 // `focus-about`: ensure the (soft, main-window-overlay) about dialog is visible.
 export type FocusAbout = null
 
@@ -10428,6 +11295,17 @@ export type Freshness =
    *  for the typed reason carried alongside on the `Failed` phase.
    */
   | 'failed'
+  /**
+   *  Indexing is PAUSED because the disk the index databases live on is full or
+   *  below the low-disk-space threshold (`state/space_pause.rs`). The database is
+   *  intact and its last-known sizes keep serving, as stale; nothing writes, and
+   *  nothing watches. The volume restarts by itself once there's room, into a
+   *  fresh freshness value (journaled: a replay to `Fresh`; anything else:
+   *  `Stale`, rescan from the badge). Red, like `Failed`, and sticky the same way:
+   *  only `ScanStarted` leaves it, so a scan-completion handler or a watcher
+   *  event unwinding as the writer stops can't move it.
+   */
+  | 'paused'
 
 /**
  *  A classified git failure: the [`FriendlyGitErrorKind`], the path it was
@@ -10939,6 +11817,34 @@ export type HolderScan =
     }
 
 /**
+ *  What a home-folder refusal stopped, for [`super::WriteOperationError::HomeFolder`].
+ *  Each reads differently: a delete loses the files, a move or a rename leaves
+ *  macOS looking for the account in the wrong place. A trash is a `Delete`, and
+ *  a move onto another volume (copy, then delete) is a `Move`.
+ */
+export type HomeFolderAction =
+  // A permanent delete or a move to the Trash.
+  | 'delete'
+  // A move, on the same disk or onto another volume.
+  | 'move'
+  // A rename in place, F2's or a batch's.
+  | 'rename'
+
+/**
+ *  How a refused delete's source relates to the person's own home folder, for
+ *  [`super::WriteOperationError::HomeFolder`] and the delete dialog's matching
+ *  `ScanPreviewRefusal::HomeFolder`. Each gets its own sentence.
+ */
+export type HomeFolderRelation =
+  /**
+   *  The source IS the home folder (`~`, `/Users/me/`, a path through a
+   *  symlinked folder that lands there).
+   */
+  | 'isHome'
+  // The source is a folder that holds the home folder: `/Users`, `/`.
+  | 'holdsHome'
+
+/**
  *  A server whose key nobody has approved yet, and what to say about it.
  *
  *  Carries serde and `specta::Type` because this is the value the approval flow
@@ -11089,8 +11995,8 @@ export type IndexDebugStatusResponse = {
 
 /**
  *  A fatal storage failure that stopped a volume's index: the SQLite result codes
- *  that classified the DB as unusable (a dead disk, a corrupt file, a full or
- *  read-only volume). Carried on the `IndexPhase::Failed` phase (see `lifecycle/state.rs`)
+ *  that classified the DB as unusable (a dead disk, a corrupt file, a read-only
+ *  volume; a full one pauses instead). Carried on the `IndexPhase::Failed` phase (see `lifecycle/state.rs`)
  *  and surfaced to the UI and logs so the failure is specific.
  *
  *  `code` is the primary SQLite result code (for example `SQLITE_IOERR` = 10);
@@ -11468,6 +12374,9 @@ export type IndexStatusResponse = {
 
 // Why a photo tool's index couldn't answer.
 export type IndexUnavailableReason = 'imageIndexingOff' | 'semanticModelNotInstalled'
+
+// What the `indexing` tool can do to a volume's index, as a question names it.
+export type IndexingAction = 'enable' | 'disable' | 'rescan' | 'forget'
 
 /**
  *  Who initiated the operation. `AgentEdited` is mixed provenance: the
@@ -12030,6 +12939,9 @@ export type LineChunk = {
   totalBytes: number
 }
 
+// A pane a call names.
+export type LinePane = 'left' | 'right'
+
 // A path a line names: its text, and whether it's a place the panes can go.
 export type LinePath = {
   // `~` expanded, bounded.
@@ -12051,6 +12963,9 @@ export type LineRef = {
   callId: string
 }
 
+// One of the `cmdr://` views, as a tool line names it.
+export type LineResource = 'state' | 'dialogs' | 'indexing' | 'importance' | 'settings' | 'logs'
+
 // A sign-in on another server, through a link, that nobody has allowed.
 export type LinkSignIn = {
   // The path that was refused.
@@ -12070,6 +12985,11 @@ export type ListingCancelledEvent = {
 export type ListingCompleteEvent = {
   listingId: string
   totalCount: number
+  /**
+   *  How many hidden items revealing hidden files would add, counted only when
+   *  `total_count` is zero: what the pane's empty state says. Zero otherwise.
+   */
+  hiddenCount: number
   // Root path of the volume this listing belongs to
   volumeRoot: string
   /**
@@ -12373,6 +13293,34 @@ export type ListingErrorReason =
       // The other server the link leads to.
       target: string
     }
+  /**
+   *  `VolumeError::EncryptionRequired`: "Always require SMB encryption" is on, and the share's
+   *  connection can't encrypt (an unencrypted macOS mount, or a server that can't), so Cmdr
+   *  didn't open it.
+   */
+  | {
+      reason: 'smbEncryptionRequired'
+      // The path the failure was about.
+      path: string
+    }
+  /**
+   *  `VolumeError::NegotiationInvalid`: the share's server didn't confirm the security settings
+   *  it agreed on, so Cmdr closed the connection (a misbehaving server, or tampering).
+   */
+  | {
+      reason: 'smbNegotiationInvalid'
+      // The path the failure was about.
+      path: string
+    }
+  /**
+   *  `VolumeError::EncryptionUnavailable`: the share only accepts encrypted connections, and the
+   *  connection agreed on no way to encrypt, so Cmdr didn't open it.
+   */
+  | {
+      reason: 'smbEncryptionUnavailable'
+      // The path the failure was about.
+      path: string
+    }
   // The volume or device is read-only.
   | { reason: 'readOnly' }
   // The device is out of storage.
@@ -12451,16 +13399,19 @@ export type ListingErrorReason =
    */
   | { reason: 'archiveUnreadable' }
   /**
-   *  Browsing a HEADER-encrypted archive (a `-mhe=on` 7z) failed because its
-   *  metadata is itself encrypted, so even listing needs the password. The FE
-   *  renders the password prompt (not an error pane); `wrong_attempt` swaps the
-   *  copy to "that password didn't work" after a rejected try. Distinct from
-   *  `ArchiveUnreadable` (which is unrecoverable) — this one is retried by
-   *  supplying the password and re-navigating. (Content-encrypted archives list
-   *  fine and prompt only on extract, via the transfer path.)
+   *  Listing needs a password: a HEADER-encrypted archive (a `-mhe=on` 7z)
+   *  whose metadata is itself encrypted, or a locked restic repo. The FE
+   *  renders the password prompt over a fallback pane worded by `container`;
+   *  `wrong_attempt` swaps the copy to "that password didn't work" after a
+   *  rejected try. Distinct from `ArchiveUnreadable` (which is unrecoverable):
+   *  this one is retried by supplying the password and re-navigating.
+   *  (Content-encrypted archives list fine and prompt only on extract, via the
+   *  transfer path.)
    */
   | {
       reason: 'archiveNeedsPassword'
+      // Which kind of container is locked, which picks the prompt's words.
+      container: LockedContainer
       // `true` once a supplied password has been rejected.
       wrongAttempt: boolean
     }
@@ -12779,6 +13730,15 @@ export type LocationInfo = {
    */
   isCloudMount: boolean
   /**
+   *  Whether names here tell `Test_user_1` from `test_user_1`: what the frontend's path and name
+   *  comparisons follow wherever typed text meets this volume's listing
+   *  (`apps/desktop/src/lib/path/grammar.ts`). ❗ The VOLUME's property, ❌ never
+   *  inferred from the OS: a local disk answers its OS arm's
+   *  `LOCAL_DISK_CASE_SENSITIVE`, and a share, a phone, and a server place each
+   *  answer their own const beside `DEFAULT_VOLUME_ID`.
+   */
+  caseSensitive: boolean
+  /**
    *  How live this volume's SESSION is: the switcher dot, the pane's connect
    *  views, and the reconnect subscription all read it. Set for every volume a
    *  connecting backend serves (SMB, SFTP, WebDAV, ADB) plus a saved-but-not-
@@ -12859,9 +13819,10 @@ export type LocationInfo = {
 }
 
 /**
- *  What kind of container the prompt is for. Supplied by the frontend, which
- *  classifies a pane's kind from its path, and rendered in `cmdr://state` so an
- *  agent knows what it is answering.
+ *  Which kind of container is locked. Rides on `VolumeError::NeedsPassword` so
+ *  the frontend words the prompt and picks its unlock flow from what actually
+ *  asked, ❌ never from the path: a header-encrypted 7z backed up in a restic
+ *  snapshot sits under `Browse snapshots`, yet the archive is what's locked.
  */
 export type LockedContainer =
   // An encrypted archive: the password is stored and checked on the next read.
@@ -12968,6 +13929,16 @@ export type LowDiskSpacePayload = {
   isLow: boolean
 }
 
+// Whether a transfer writes Mac-only hidden files to its destination.
+export type MacOnlyFiles =
+  /**
+   *  Copy them like any other file. The default: leaving a file out is
+   *  something a person asks for.
+   */
+  | 'include'
+  // Leave every listed `.DS_Store` and `._*` file out of the destination.
+  | 'skip'
+
 // Why the policy refused an AI request. Produced only by [`super::ManagedPolicy::ai_destination`].
 export type ManagedAiRefusal =
   // `DisableAI`: no AI at all, local included.
@@ -12993,6 +13964,8 @@ export type ManagedPolicyView = {
   reportsDisabled: boolean
   // The organization requires the security event log, so its switch is pinned on.
   securityLogRequired: boolean
+  // The organization requires every SMB session to be encrypted, so that switch is pinned on.
+  smbEncryptionRequired: boolean
   updates: UpdatePolicyView
   ai: AiPolicyView
   lockedSettings: LockedSetting[]
@@ -13493,9 +14466,9 @@ export type MessageBlock =
   // Assistant or user prose (rendered markdown-lite, entity-escaped first).
   | { type: 'text'; text: string }
   /**
-   *  A tool the model invoked, as its line says it: what it looked at, what came back (`None`
+   *  A tool the model invoked (the one that ran, through `use_tool` or not), as its line says it: what it looked at, what came back (`None`
    *  while no result row exists: still running, or a turn that never finished), and the
-   *  turn's earlier identical call it repeats. Typed facts from `tools::line`, never the raw
+   *  turn's earlier identical call it repeats. Typed facts from `agent::line`, never the raw
    *  arguments or result; the line is `(this row's id, call_id)`. Its result rides this block,
    *  so a tool-role row projects to no blocks.
    */
@@ -13754,8 +14727,7 @@ export type ModelWindowView = {
  *  ❌ No sentences: the frontend words every variant from the catalog
  *  (`file-explorer/network/mount-error-messages.ts`), so a translated UI never shows
  *  an English one (ERR-SHUSC). `server` is the address the mount used; the pane
- *  names the host by its own name where it has one. `mount_linux.rs` and
- *  `stubs/network.rs` carry the same JSON shape.
+ *  names the host by its own name where it has one. Every OS's arm answers this one type.
  */
 export type MountError =
   // Nothing answered at the server's address: the connection was refused or had no route.
@@ -13766,7 +14738,7 @@ export type MountError =
    *  macOS's network sign-in helper (`NetAuthSysAgent`) looks wedged: a mount
    *  waited it out while the server answered on its SMB port, or an earlier one
    *  is still stuck in it. Only restarting the helper clears it
-   *  (`network/netfs_wedge.rs`). macOS only.
+   *  (`network/os_mount/netfs_wedge.rs`). macOS only.
    */
   | { type: 'sign_in_helper_stuck'; server: string }
   // The server has no share by that name, or offers none to this identity.
@@ -13819,7 +14791,7 @@ export type MountResult = {
 
 /**
  *  What a refused operation would have done to a mounted drive, for
- *  [`WriteOperationError::MountedVolumeInside`]. Each is its own sentence: a
+ *  [`super::WriteOperationError::MountedVolumeInside`]. Each is its own sentence: a
  *  MOVE of the folder holding the drive and an Overwrite REPLACING a folder
  *  both run under a move, so the operation type can't tell them apart.
  */
@@ -14160,8 +15132,9 @@ export type MtpDisconnectReason =
 
 /**
  *  Emitted when opening a device fails because another process holds exclusive
- *  access (typically `ptpcamerad` on macOS). The frontend shows the workaround
- *  dialog with `blocking_process` (the claiming process name, from `ioreg`).
+ *  access: `ptpcamerad` on macOS, the desktop's own MTP mount on Linux. The
+ *  frontend's device-in-use dialog says what frees it on this OS, with
+ *  `blocking_process` (the claiming process name, from `ioreg`; macOS only).
  */
 export type MtpExclusiveAccessError = {
   deviceId: string
@@ -14295,6 +15268,11 @@ export type MultiRenameOpened = {
   sessionId: string
   // How many files the session renames.
   count: number
+  /**
+   *  Whether this app can open Results (⌥⏎): `false` in the browser demo, which has
+   *  no text editor to hand the names list to, so the sheet disables it.
+   */
+  resultsAvailable: boolean
 }
 
 // One saved preset.
@@ -14374,6 +15352,18 @@ export type MutationError =
     }
   // A volume's root has no parent to be renamed within.
   | { type: 'cantRenameVolumeRoot' }
+  /**
+   *  The rename named the person's own home folder, or a folder that holds
+   *  it, which would leave macOS looking for the account in the wrong place
+   *  (`home_folder.rs`). Refused before anything changes.
+   */
+  | {
+      type: 'homeFolder'
+      // The source as sent, tilde expanded.
+      path: string
+      // Whether it IS the home folder or holds it.
+      relation: HomeFolderRelation
+    }
   // The containing folder refuses writes, so the rename can't land.
   | {
       type: 'parentNotWritable'
@@ -14418,7 +15408,10 @@ export type MutationError =
   // The archive edit refused to start.
   | {
       type: 'archiveEditCouldntStart'
-      // The driver's own words, for the technical-details disclosure.
+      /**
+       *  Why the driver refused (its `WriteOperationError`, kept typed so a log line marks
+       *  its paths), for the technical-details disclosure.
+       */
       detail: string
     }
   // Something already holds that name.
@@ -14468,7 +15461,10 @@ export type MutationError =
    */
   | {
       type: 'unexpected'
-      // What the layer below reported, for the log and the details disclosure.
+      /**
+       *  What the layer below reported, for the log and the details disclosure. Typed when
+       *  it wraps an error of ours, so a log line marks that error's paths.
+       */
       detail: string
     }
 
@@ -14525,6 +15521,11 @@ export type NameFilterResult = {
   // How many rows the pane shows under the new filter.
   totalCount: number
   /**
+   *  How many hidden items matching the filter revealing hidden files would
+   *  add, counted only when `total_count` is zero (`CachedListing::hidden_count`).
+   */
+  hiddenCount: number
+  /**
    *  The row of the file that was under the cursor, or `None` when the new
    *  filter leaves it out (or no file was given).
    */
@@ -14574,7 +15575,7 @@ export type NameValue = {
 
 /**
  *  Why a transfer that names its items one by one refused to start, for
- *  [`WriteOperationError::NamedLeavesRefused`]. Every one is checked before the
+ *  [`super::WriteOperationError::NamedLeavesRefused`]. Every one is checked before the
  *  operation is admitted, so nothing was written (`transfer/DETAILS.md` §
  *  "Named destinations").
  */
@@ -14610,7 +15611,9 @@ export type NegotiatedSummaryDto = {
   server_guid_hex: string
   signing_required: boolean
   capabilities_bits: number
-  gmac_negotiated: boolean
+  // The algorithm the connection's sessions sign with (on SMB 3.1.1, the server's pick).
+  signing_algorithm: string
+  // The negotiated cipher, `Aes128Ccm` on SMB 3.0 and 3.0.2 when the server can encrypt.
   cipher: string | null
   compression_supported: boolean
 }
@@ -14832,7 +15835,20 @@ export type OcrHit = {
  *  identities but share `ArchiveEdit` here and are distinguished by
  *  [`ArchiveSubkind`].
  */
-export type OpKind = 'copy' | 'move' | 'delete' | 'trash' | 'rename' | 'createFolder' | 'createFile' | 'archiveEdit'
+export type OpKind =
+  | 'copy'
+  | 'move'
+  | 'delete'
+  | 'trash'
+  | 'rename'
+  | 'createFolder'
+  | 'createFile'
+  | 'archiveEdit'
+  /**
+   *  Finder color tags changed on a set of files. Each row carries the file's
+   *  tag value before and after, so the undo writes the prior one back.
+   */
+  | 'tag'
 
 /**
  *  Which of a group's ops the user kept, in whichever form is SMALL: a review that turned a few
@@ -14916,6 +15932,28 @@ export type OpenInEditorError =
   | { type: 'launchRefused'; errno: number | null }
   // The launch didn't finish inside the command's deadline.
   | { type: 'timedOut' }
+
+// Why a file didn't go to its default app. The frontend words every variant.
+export type OpenPathError =
+  /**
+   *  The file's volume hands out paths no other app can open right now (a direct
+   *  SMB share whose macOS mount is gone). Nothing was launched.
+   */
+  | { type: 'notOnThisMac' }
+  /**
+   *  The opener ran and refused: the file isn't there, or no app takes it.
+   *  `exit_code` is `None` when a signal ended it.
+   */
+  | { type: 'notOpened'; exitCode: number | null }
+  // The opener couldn't be started. Carries the OS errno where there is one.
+  | { type: 'launchRefused'; errno: number | null }
+  /**
+   *  The opener didn't answer inside the deadline and was stopped. The app may
+   *  still open the file.
+   */
+  | { type: 'timedOut' }
+  // There's no opener on this platform.
+  | { type: 'unsupported' }
 
 /**
  *  `open-settings`: open the settings window deep-linked to `section` (MCP
@@ -15040,6 +16078,17 @@ export type OpenWithCopySource =
   | 'backup'
 
 /**
+ *  `open-with-not-on-this-mac`: an "Open with" click on a file whose volume hands
+ *  out paths no other app can open right now, so no app was launched. The main
+ *  window says so in a toast; without it, the app would open on a file that isn't
+ *  there, or the click would do nothing.
+ */
+export type OpenWithNotOnThisMac = {
+  // The chosen app's display name (its bundle name without `.app`).
+  appName: string
+}
+
+/**
  *  An operation's header plus a page of its items, with dir prefixes resolved to
  *  full paths. Returned by [`get_operation`].
  */
@@ -15106,6 +16155,13 @@ export type OperationItems = {
   // The folder they go to, in the same form. `None` for a delete or trash.
   to: string | null
 }
+
+/**
+ *  `operation-log-tree-indexes-settled`: the writer's build of the journal's folder
+ *  indexes settled (built, or couldn't be), so an item tree that answered
+ *  `indexesBuilding` reads again and finds out which. Once per launch.
+ */
+export type OperationLogTreeIndexesSettled = Record<string, never>
 
 /**
  *  A read of one `operations` row, tokens decoded to typed enums. Doubles as the
@@ -15197,6 +16253,89 @@ export type OperationSnapshot = {
   startedAt: number | null
 }
 
+// What the dialog asks for.
+export type OperationTreeRequest = {
+  // Folder rows the person expanded.
+  expanded: TreeRowKey[]
+  // The selection, as the last answer normalized it; `null` means everything.
+  selection: RollbackSelection | null
+  // The cursor row, so the answer can say where it is now.
+  cursor: TreeRowKey | null
+  // The flat row index the window starts at.
+  offset: number
+  // How many rows, at most 200.
+  limit: number
+}
+
+// One row.
+export type OperationTreeRow = {
+  // Its flat row index.
+  index: number
+  key: TreeRowKey
+  /**
+   *  The name, or a compacted chain's names joined with `/`, or (a forest's top
+   *  row) the folder's full path.
+   */
+  label: string
+  // 1-based, for `aria-level`.
+  level: number
+  entryType: EntryType
+  expandable: boolean
+  expanded: boolean
+  // 1-based, for `aria-posinset`.
+  posInSet: number
+  // For `aria-setsize`.
+  setSize: number
+  // `null` for a folder no item row names.
+  role: TreeRowRole | null
+  // The row's outcome; a `contents` row shows its folder unit's.
+  outcome: ItemOutcome | null
+  skipReason: SkipReason | null
+  checkbox: TreeCheckbox
+  // A file's size as recorded.
+  size: number | null
+  // A folder's counts.
+  tally: TreeTally | null
+  fullPath: string
+  /**
+   *  The row's other end, only when it isn't where the other side's root plus this
+   *  row's relative path would put it (a conflict rename). Never for a trash.
+   */
+  otherEnd: string | null
+  unexpandable: UnexpandableReason | null
+}
+
+// One window of the tree.
+export type OperationTreeView = {
+  // Anything but `built` comes with no rows.
+  summary: TreeSummaryView
+  // A not-rollbackable op, or one rolling back: no checkboxes.
+  readOnly: boolean
+  /**
+   *  The folder every top row sits in; `null` for a forest (rows under several
+   *  volume roots), whose top rows carry full paths.
+   */
+  rootPath: string | null
+  // Where the other side's rows sit, when one root holds them.
+  otherRoot: string | null
+  totalRows: number
+  // Where `rows` starts.
+  offset: number
+  rows: OperationTreeRow[]
+  // The open folder rows above the window's first row, outermost first.
+  ancestors: OperationTreeRow[]
+  /**
+   *  The request's cursor row's flat index, or its nearest visible ancestor's
+   *  when it collapsed away; `null` when it's gone.
+   */
+  cursorIndex: number | null
+  tally: TreeTally
+  // The selection after normalizing: send this back with the next toggle.
+  selection: RollbackSelection
+  // Normalizing refused toggles past the cap (2,000): pick a folder instead.
+  togglesCapped: boolean
+}
+
 /**
  *  What one operation contributed to a multi-operation undo. `refusal` is set when
  *  the operation never ran its inverse at all (already undone, a volume gone), in
@@ -15234,8 +16373,8 @@ export type OperationsChanged = {
 }
 
 /**
- *  The originals a cross-filesystem move still had in their old place when it
- *  was stopped, once the whole copy was already at the destination.
+ *  The originals a move still had in their old place when it was stopped,
+ *  though their copies were already at the destination.
  *
  *  **Independent of `outcome`, the same way `staged_leftovers` is.** No
  *  reversal ran here and none can: the bytes are across a filesystem boundary,
@@ -15247,8 +16386,11 @@ export type OperationsChanged = {
  *  this the readout stays silent on all of it, which is the one reading a user
  *  who pressed Rollback must not be left with.
  *
- *  Set only by `transfer/move_op/cross_fs.rs`'s phase-4 source sweep, which is
- *  the only place that state exists.
+ *  Set by the two moves that copy before they delete: the local cross-FS
+ *  move's phase-4 source sweep (`transfer/move_op/cross_fs.rs`), once the whole
+ *  copy is at the destination and durable, and the cross-volume move
+ *  (`transfer/volume/held_sweeps.rs`), for the landed sources whose originals
+ *  were still waiting for the destination's barrier.
  */
 export type OriginalsStillInPlace = {
   /**
@@ -15344,7 +16486,7 @@ export type OverrideRefusal =
 
 /**
  *  A file that exceeds the destination filesystem's per-file size limit.
- *  Carried by [`WriteOperationError::FilesTooLargeForFilesystem`] so the dialog
+ *  Carried by [`super::WriteOperationError::FilesTooLargeForFilesystem`] so the dialog
  *  can list the offenders.
  */
 export type OversizedFile = {
@@ -15364,14 +16506,19 @@ export type PaneFileEntry = {
   isDirectory: boolean
   size: number | null
   recursiveSize: number | null
-  modified: string | null
-  // When the item was made, ISO 8601, if its volume records it.
-  created?: string | null
   /**
-   *  When the item landed in its folder (Finder's "Date Added"), ISO 8601, if its
-   *  volume records it.
+   *  Last modified, seconds since the Unix epoch. Raw seconds rather than a string
+   *  so `cmdr://state` renders every date through the one formatter, in the user's
+   *  zone (`search::format_local_datetime`).
    */
-  added?: string | null
+  modified: number | null
+  // When the item was made, seconds since the Unix epoch, if its volume records it.
+  created?: number | null
+  /**
+   *  When the item landed in its folder (Finder's "Date Added"), seconds since the
+   *  Unix epoch, if its volume records it.
+   */
+  added?: number | null
   /**
    *  `Some(true)` while this directory's recursive size can still move: a walk
    *  is on it, above it, or below it (the roll-up repairs ancestors), the
@@ -15646,12 +16793,12 @@ export type PauseOutcome =
 
 /**
  *  What a permission refusal's errno says about whether administrator rights
- *  could change the answer, for [`WriteOperationError::PermissionDenied`].
+ *  could change the answer, for [`super::WriteOperationError::PermissionDenied`].
  *
  *  Rust folds `EACCES` and `EPERM` into one `ErrorKind::PermissionDenied`, and the
  *  two are opposite advice: one is a folder an administrator could write to, the
  *  other is macOS itself refusing, where administrator rights change nothing.
- *  Derived from the errno by [`WriteOperationError::permission_denied`], the only
+ *  Derived from the errno by [`super::WriteOperationError::permission_denied`], the only
  *  thing that builds the variant, so the two can't disagree.
  */
 export type PermissionRefusal =
@@ -15687,7 +16834,7 @@ export type PermissionRefusal =
 
 /**
  *  Which half of a transfer refused on permission grounds, for
- *  [`WriteOperationError::PermissionDenied`].
+ *  [`super::WriteOperationError::PermissionDenied`].
  *
  *  Copying OUT of a folder that refuses reads and copying INTO one that refuses
  *  writes are different fixes, and without this they read identically. Filled
@@ -15762,6 +16909,89 @@ export type PlanSummary = {
   hiddenActions: number
   // Rows whose action you changed.
   changedByYou: number
+}
+
+/**
+ *  One flag per OS-provided feature the UI shows or hides. `true` means the backend can do it on
+ *  this OS, so the surface for it exists; `false` means it hides on purpose, never by accident.
+ *
+ *  Named after the UI that asks. A new field is a compile error in every arm until each OS
+ *  answers it, and in the browser demo's table (`lib/demo/platform.ts`) through the generated
+ *  TS type.
+ */
+export type PlatformCapabilities = {
+  // Quick Look previews of the cursor file (`file.quickLook`).
+  quickLook: boolean
+  // The OS's own Get Info panel for a file (`file.getInfo`).
+  getInfo: boolean
+  // "Open terminal here": the known-terminals table, the F9 slot, and the Terminal settings card.
+  openTerminalHere: boolean
+  // Picking the app F4 opens files in (the Text editor settings card and its first-use hint).
+  textEditorChoice: boolean
+  /**
+   *  Cloud-file actions on synced folders: keep offline, remove download, and the Google Drive
+   *  items.
+   */
+  cloudFileActions: boolean
+  // The system's color tags on files (`tags.toggle*`).
+  colorTags: boolean
+  /**
+   *  The OS gives the app an app menu that owns Quit, Hide, Hide others, and Show all, keys
+   *  included (`app.hide`, `app.hideOthers`, `app.showAll` exist only here; `app.quit` is the
+   *  OS's item here and Cmdr's own command elsewhere).
+   */
+  appMenu: boolean
+  // The app menu's Services submenu, fed with the focused pane's selection.
+  servicesMenu: boolean
+  /**
+   *  A Full Disk Access permission the user can grant: the onboarding step, the status badge,
+   *  and every "open System Settings" offer.
+   */
+  fullDiskAccess: boolean
+  // Cmdr's Finder extension (the settings card and its nudge).
+  finderExtension: boolean
+  // Cmdr can answer other apps' "Show in Finder" (the settings card, its nudge and notice).
+  revealHandler: boolean
+  // The offer to keep Cmdr in the Dock.
+  dockPin: boolean
+  // Installing the `cmdr` terminal command (`app.toggleCliCommand`).
+  cliCommand: boolean
+  /**
+   *  The window's title bar is drawn by the page, under the OS's window buttons, so the page
+   *  leaves room for them (`--titlebar-height`). Where `false`, the OS draws the title bar
+   *  outside the webview.
+   */
+  overlayTitleBar: boolean
+  // An image engine for OCR and tags, so the Image indexing settings exist.
+  imageIndexing: boolean
+  // A Local Network permission the OS asks the user for (the explainer in Network settings).
+  localNetworkPermission: boolean
+  /**
+   *  This build ships a local model runtime, so the Local AI option and its settings card exist.
+   *  The backend's `is_local_ai_supported` narrows it further on the running machine.
+   */
+  localAi: boolean
+  /**
+   *  The OS's document framework writes the `.sb-` safe-save files the listing filter knows (the
+   *  "Show safe-save files" setting).
+   */
+  safeSaveFiles: boolean
+  // A folder named `X.app` is an app the OS opens (the archives settings' bundle row).
+  appBundles: boolean
+  /**
+   *  Cmdr offers a way into full screen, so the "Esc exits full screen" setting and its hint
+   *  exist.
+   */
+  fullScreen: boolean
+  // Cmdr ships as a Homebrew cask (the onboarding note asking for a star on the cask).
+  homebrewCask: boolean
+  // A system-wide shortcut works from any app (the global "go to latest download" shortcut).
+  globalShortcuts: boolean
+  /**
+   *  Cmdr can read its own process's memory map and per-thread CPU (the `memory_diagnostics` and
+   *  `cpu_diagnostics` tools). No UI asks: it decides whether those tools exist on this OS.
+   */
+  processDiagnostics: boolean
 }
 
 // What `open_tags_in_player` answers: the launch was asked for, and whether the chosen app was missing.
@@ -16005,6 +17235,46 @@ export type ProgressStep = {
   total: number
 }
 
+// `promise-drop-failed`: the drop produced no file.
+export type PromiseDropFailed = {
+  // The drop's id from [`PromiseDropStarted`].
+  dropId: string
+  // Why.
+  reason: PromiseDropFailure
+}
+
+// Why a promised drop produced no file.
+export type PromiseDropFailure =
+  // The source app answered every promise with an error, or with nothing.
+  | 'nothingReceived'
+  // The drop folder couldn't be made.
+  | 'noDropFolder'
+  // The source app didn't deliver within the receive window.
+  | 'timedOut'
+
+// `promise-drop-ready`: the drop's files are on disk, at `paths`.
+export type PromiseDropReady = {
+  // The drop's id from [`PromiseDropStarted`].
+  dropId: string
+  // The received files, inside the drop folder.
+  paths: string[]
+  // Promised files that didn't arrive (the source app refused or failed them).
+  failedCount: number
+}
+
+/**
+ *  `promise-drop-started`: a promise or image drop landed and Cmdr started receiving
+ *  it into a fresh drop folder. Emitted before wry's own drop event.
+ */
+export type PromiseDropStarted = {
+  // Names this drop on the ready/failed event and on `release_promise_drop`.
+  dropId: string
+  // How many files the drop promised.
+  itemCount: number
+  // Where it came from, for the dialog's source line.
+  source: DropSource
+}
+
 /**
  *  One answered proposal group: what was asked, over how much, and what the user did.
  *
@@ -16238,10 +17508,9 @@ export type QueueRowContextAction = {
 }
 
 /**
- *  One thing a queue row's menu can do. Pause and Resume share a key but are separate
- *  actions, so the label can say which one this click is, and so a pick that went stale
- *  while the menu was up can be told apart. Its menu ids, labels, and commands live with the
- *  menu builder (`menu/queue_row_menu.rs`).
+ *  One thing a queue row's menu can do. Pause and Resume share a key but are separate actions, so
+ *  the label can say which one this click is, and so a pick that went stale while the menu was up
+ *  can be told apart. Its menu ids, labels, and commands are this enum's methods in `cmdr-menu`.
  */
 export type QueueRowMenuAction =
   | 'moveEarlier'
@@ -16254,7 +17523,10 @@ export type QueueRowMenuAction =
   | 'resume'
   | 'rollback'
 
-// One line of a queue row's menu, as the window lists it.
+/**
+ *  One entry of a queue row's menu, as the queue window lists it
+ *  (`lib/file-operations/queue/queue-row-menu.ts`): every fact behind it lives there.
+ */
 export type QueueRowMenuEntry =
   | { kind: 'item'; action: QueueRowMenuAction; enabled: boolean }
   /**
@@ -16404,7 +17676,7 @@ export type ReadOnlyReason =
   'remoteVolume'
 
 /**
- *  Which half of a transfer refused the write, for [`WriteOperationError::ReadOnlyDevice`].
+ *  Which half of a transfer refused the write, for [`super::WriteOperationError::ReadOnlyDevice`].
  *
  *  The two are different sentences, not different wordings of one: a read-only
  *  DESTINATION means "put it somewhere else", a read-only SOURCE means "you can
@@ -16527,12 +17799,18 @@ export type RecoveredOriginal = {
 
 // Why the call was turned down.
 export type RefusalReason =
-  // `available: false`: not a tool the agent has.
+  // `available: false`: a name outside the table, or a tool that's never the agent's.
   | { kind: 'toolUnavailable' }
+  // A tool that waits for a turn the user started, on a turn Cmdr started.
+  | { kind: 'inBackground' }
   // The repeat breaker: an identical call already failed this turn.
   | { kind: 'repeatedCall' }
   // The schema gate or the handler said no (the JSON can't tell those two apart).
   | { kind: 'problem' }
+  // A person answered "no" to what the call asked them.
+  | { kind: 'declined' }
+  // The sensitive-content gate kept what the call asked for from the assistant.
+  | { kind: 'protected' }
   | { kind: 'memory'; refusal: MemoryRefusalKind }
 
 /**
@@ -16812,7 +18090,7 @@ export type RescanReason =
    *  purged, or it runs behind the stored event id.
    */
   | 'journal_gap'
-  // Replaying would process more paths than a full reconcile walks.
+  // Replaying would cost more than the full reconcile that replaces it.
   | 'replay_overflow'
   // DriveWatcher failed to start for replay.
   | 'watcher_start_failed'
@@ -16860,6 +18138,11 @@ export type ResortResult = {
   sequence: number
   // How many rows the pane shows.
   totalCount: number
+  /**
+   *  How many hidden items revealing hidden files would add, counted only when
+   *  `total_count` is zero (`CachedListing::hidden_count`).
+   */
+  hiddenCount: number
   /**
    *  New index of the file that was at the cursor position before re-sorting.
    *  None if the filename wasn't provided or wasn't found.
@@ -17049,6 +18332,34 @@ export type RevealHandlerStatus = {
 }
 
 /**
+ *  Typed `reveal-not-shown` Tauri event: a reveal raised the window but couldn't show what
+ *  it was asked for, so the frontend says what and why. Without it, Cmdr jumps to the
+ *  front on the wrong folder with nothing to explain it (#1020).
+ *
+ *  Carries display names, not paths: the toast names the item and its folder, and the
+ *  frontend has no business re-deriving them.
+ */
+export type RevealNotShown = {
+  // The revealed item's own name (a file, or the folder asked for).
+  name: string
+  // The name of the folder the pane was to show (the item itself, for a folder).
+  folder: string
+  reason: RevealNotShownReason
+}
+
+// Why a reveal didn't show what it was asked for. The frontend words each one.
+export type RevealNotShownReason =
+  // The drive or server the item sits on didn't answer in time.
+  | 'notAnswering'
+  // The pane never came to rest on the folder.
+  | 'folderNotOpened'
+  /**
+   *  The pane opened the folder, but the item isn't in it (gone, renamed, or hidden
+   *  while hidden files are off).
+   */
+  | 'notInFolder'
+
+/**
  *  `reveal-path`: show a folder in the main window's focused pane. Two emitters:
  *  the settings window's "Open memory folder" button, which knows only that it
  *  wants the folder shown (the path comes from Rust's `ask_cmdr_memory_folder`,
@@ -17068,6 +18379,18 @@ export type RevealSecurityLogError =
   | { kind: 'noDataDir' }
   // The file manager didn't open, or the check didn't finish in time.
   | { kind: 'unavailable' }
+
+/**
+ *  Typed `reveal-tabs-dropped` Tauri event: a pane's tab limit turned away some of what the
+ *  person asked to open, so the frontend says so. Without it, nine folders opening out of a
+ *  selection of 12 looks complete.
+ */
+export type RevealTabsDropped = {
+  // How many landed.
+  opened: number
+  // How many the limit turned away.
+  dropped: number
+}
 
 /**
  *  How far an approved group can be taken back, stored in `proposals.reversible`. A FACT
@@ -17112,6 +18435,11 @@ export type RollbackRefusal =
   // The op was already fully reversed; there's nothing to undo.
   | { kind: 'alreadyRolledBack' }
   /**
+   *  The op is itself a rollback of another operation, and a rollback is never
+   *  rolled back.
+   */
+  | { kind: 'isARollback' }
+  /**
    *  The op is not rollbackable; carries the stored reason (delete, overwrote,
    *  archive-overwrite, zip-edit-unsupported, journal-incomplete).
    */
@@ -17127,6 +18455,22 @@ export type RollbackRefusal =
         volumeId: string
       }
     }
+  // The selection sent with the request can't run; carries why.
+  | { kind: 'selection'; detail: SelectionRefusal }
+
+/**
+ *  Which rows a rollback takes. A row's decision is its own `Item` toggle, else the
+ *  nearest `Folder` toggle up its folder chain, else `base`. Send back the normalized
+ *  one the tree answered with; `null` where a selection is optional means everything.
+ */
+export type RollbackSelection = {
+  base: SelectionBase
+  /**
+   *  In the order they were made: a later folder toggle overrides every earlier
+   *  toggle inside it.
+   */
+  toggles: SelectionToggle[]
+}
 
 /**
  *  Whether and how the operation can be / has been reversed. Independent
@@ -17709,7 +19053,7 @@ export type SavedPlace = {
   connected: boolean
   /**
    *  The app-facing root this place addresses its files by
-   *  (`sftp://ada@nas.local:22/srv`), which is what a tab, a favorite, and an
+   *  (`sftp://test_user_1@testnas.local:22/srv`), which is what a tab, a favorite, and an
    *  MCP row point at.
    *
    *  ❗ Read from `server_volumes::server_places()`, the one place that mints
@@ -18072,7 +19416,14 @@ export type ScanPreviewRefusal =
    *  instead is what this exists to stop: it can only fail, and the dialog
    *  would then offer a Retry that never works.
    */
-  { type: 'source_not_connected'; volumeId: string }
+  | { type: 'source_not_connected'; volumeId: string }
+  /**
+   *  A delete or trash preview over the person's own home folder, or a folder
+   *  holding it. The delete itself would refuse the same way
+   *  (`WriteOperationError::HomeFolder`), so the dialog shows why and offers no
+   *  Delete button, and nothing sizes up the whole disk first.
+   */
+  | { type: 'home_folder'; path: string; relation: HomeFolderRelation }
 
 // Result of starting a scan preview.
 export type ScanPreviewStartResult = {
@@ -18082,7 +19433,7 @@ export type ScanPreviewStartResult = {
 /**
  *  Cached scan-preview totals, returned by `check_scan_preview_status` when the
  *  scan has already completed. Lets the FE recover from a race where events
- *  fired between IPC dispatch and listener registration (M2a's watcher-backed
+ *  fired between IPC dispatch and listener registration (the watcher-backed
  *  oracle can finish a scan in ~5 ms, so the FE sometimes registers its
  *  listeners too late and never sees the progress/complete events).
  */
@@ -18200,6 +19551,11 @@ export type SearchCoverageReason =
   | 'volumeNotLive'
   // A `search_only` leaf row was dropped/errored (the completeness downgrade).
   | 'searchRowIncomplete'
+  /**
+   *  A crash interrupted the operation, so rows it never got to write are
+   *  missing (the next launch ended it).
+   */
+  | 'interrupted'
 
 // The run couldn't run.
 export type SearchErrorEvent = {
@@ -18458,14 +19814,24 @@ export type SearchRunCoverage = {
    */
   kind: CoverageKind
   /**
-   *  Directories a walk tried to read and was REFUSED, as absolute paths.
+   *  Directories a walk tried to read and macOS's privacy protection (TCC)
+   *  REFUSED, as absolute paths.
    *
-   *  The half a user can act on: on macOS this is usually Full Disk Access, and
-   *  granting it heals the mark on the next search (the successful listing
-   *  clears it). ❌ Keep it apart from [`declined`](Self::declined) — offering
-   *  Full Disk Access over a snapshot folder is advice that does nothing.
+   *  The half a user can act on: granting Full Disk Access heals the mark on the
+   *  next search (the successful listing clears it). ❌ Keep it apart from
+   *  [`off_limits`](Self::off_limits) and [`declined`](Self::declined) —
+   *  offering Full Disk Access over either is advice that does nothing.
    */
   permissionDenied: string[]
+  /**
+   *  Directories a walk tried to read and the OS refused in a way no permission
+   *  the user can grant Cmdr changes: plain POSIX permissions (a root-only
+   *  folder), SIP-protected system folders, and every refusal off macOS.
+   *
+   *  Still shown, since a search over them is honestly narrow, but the copy
+   *  explains rather than offers.
+   */
+  offLimits?: string[]
   /**
    *  Directories no walk will read at all, by Cmdr's own choice: a NAS snapshot
    *  tree, whose per-snapshot hardlinked copies the scanner refuses on purpose
@@ -18524,6 +19890,19 @@ export type SearchRunCoverage = {
    *  recorded a path for, so something was missed and nothing can say where.
    */
   abandonedLocations?: number
+  /**
+   *  Folders this run's walk set out to read and couldn't open at all, as
+   *  absolute paths, while the drive itself stayed there: the server didn't
+   *  have that name, the folder went away since the index was asked, or the
+   *  listing failed outright. Nothing inside them was read, so for these the
+   *  list says nothing, ❌ never "no matches".
+   *
+   *  A scope listed here is NOT also in
+   *  [`unresolved_scopes`](Self::unresolved_scopes): that one says "press
+   *  Enter and Cmdr will look", and Cmdr just did. ❌ Not a disconnect either,
+   *  which is [`WalkEnding::Interrupted`]. The next search tries them again.
+   */
+  failedRoots?: string[]
   /**
    *  Whether the result cap was reached. The walk carries on past it (the count
    *  keeps rising), only the rows stop.
@@ -18720,6 +20099,13 @@ export type SelectedRows =
    */
   | { kind: 'paths'; paths: string[] }
 
+// What a selection starts from, before its toggles.
+export type SelectionBase =
+  // Every reversible row (⌘A, and the default).
+  | 'everything'
+  // No row (⌘⇧A).
+  | 'nothing'
+
 // A single recent-selection entry, persisted verbatim.
 export type SelectionHistoryEntry = {
   id: string
@@ -18747,6 +20133,18 @@ export type SelectionRef = {
   expectedSequence: number
 }
 
+/**
+ *  Why a rollback refuses the selection it was sent. The dialog keeps its button off
+ *  at "0 of M" and refuses toggles past the cap itself, so each of these is a backstop.
+ */
+export type SelectionRefusal =
+  // It takes no unit that still awaits reversal ("0 of M").
+  | 'nothingSelected'
+  // The op's tree summary isn't built yet, and a selection is decided off it.
+  | 'summaryNotBuilt'
+  // It holds more hand toggles than a selection may.
+  | 'tooManyToggles'
+
 // Exact paths and kinds consumed from one guarded backend row space.
 export type SelectionSnapshot = {
   // Every selected row's full path, in row order.
@@ -18756,6 +20154,16 @@ export type SelectionSnapshot = {
   // How many of them are folders.
   folderCount: number
 }
+
+// One hand toggle: a folder (and everything under it) or one item, on or off.
+export type SelectionToggle =
+  /**
+   *  A folder row's key. A folder unit (a trashed folder) is decided by its own
+   *  folder's toggle.
+   */
+  | { kind: 'folder'; dirId: number; on: boolean }
+  // A file row's key.
+  | { kind: 'item'; seq: number; on: boolean }
 
 /**
  *  The structured selection translation handed to the frontend. Mirrors Search's
@@ -18919,10 +20327,17 @@ export type ServerConnectOutcome =
    */
   | ({ outcome: 'needs_certificate_approval' } & CertificatePrompt)
   /**
-   *  WebDAV only: the certificate was refused for a reason no pin answers
-   *  (revoked, malformed, badly signed). ❌ Not approvable.
+   *  S3 only: the OS didn't trust the endpoint's certificate (a self-signed
+   *  one), so adding it to the trust store is the fix. WebDAV asks instead
+   *  (`NeedsCertificateApproval`).
    */
   | { outcome: 'certificate_untrusted' }
+  /**
+   *  WebDAV and S3: the certificate is revoked, malformed, or badly signed, so
+   *  no trust store or pin answers it. ❌ Not approvable, and the copy never
+   *  says to trust it (#1111).
+   */
+  | { outcome: 'certificate_rejected' }
   // WebDAV only: the URL answers HTTP but not WebDAV.
   | { outcome: 'not_a_webdav_server' }
   /**
@@ -18984,7 +20399,7 @@ export type ServerConnectOutcome =
   /**
    *  SMB on macOS only: the server answers, and macOS's network sign-in helper
    *  (`NetAuthSysAgent`) looks wedged, so no mount can go through until it's
-   *  restarted (`network/netfs_wedge.rs`).
+   *  restarted (`network/os_mount/netfs_wedge.rs`).
    */
   | { outcome: 'sign_in_helper_stuck' }
   // No route, refused, DNS, or a transport-level breakdown.
@@ -19064,7 +20479,7 @@ export type ServerNameSource =
 export type ServerPlaceMoved = {
   /**
    *  The prefix every app path on these places carried until the move
-   *  (`sftp://ada@nas.local:22`).
+   *  (`sftp://test_user_1@testnas.local:22`).
    */
   oldPrefix: string
   // The prefix they carry now.
@@ -19340,6 +20755,24 @@ export type SettingLock =
 export type SettingValue = boolean | number | string
 
 /**
+ *  One side of a setting change, as the question shows it: the stored value, and what a person calls
+ *  it when Cmdr knows a different name.
+ */
+export type SettingValueFact = {
+  // The value as stored, through [`fact_text`]: `""` when empty, the mask for a secret.
+  raw: string
+  // The friendly name, or `None` when the raw value is all Cmdr has (or is already the name).
+  name: SettingValueName | null
+}
+
+// What a person calls a setting's value.
+export type SettingValueName =
+  // Ready to show: the registry's option label, or an app's name the way Finder shows it.
+  | { kind: 'named'; text: string }
+  // The text editor's `system` choice, which the frontend words in the person's language.
+  | { kind: 'systemDefault' }
+
+/**
  *  `settings-changed`: a CheckMenuItem toggle (currently only "Show hidden
  *  files") flipped a setting from the native menu. The menu click is the
  *  authoritative state change (see `menu/CLAUDE.md`), so the FE writes the new
@@ -19479,6 +20912,35 @@ export type ShareListError =
    */
   | {
       type: 'signature_invalid'
+      // Diagnostic detail, for logs.
+      message: string
+    }
+  /**
+   *  The server didn't confirm the negotiation the connection ran on (SMB 3.0 and 3.0.2 check it
+   *  after sign-in), so smb2 closed the connection. A possible sign of tampering, like
+   *  [`Self::SignatureInvalid`], so ❌ never a fallback to another client.
+   */
+  | {
+      type: 'negotiation_invalid'
+      // Diagnostic detail, for logs.
+      message: string
+    }
+  /**
+   *  The server only accepts encrypted connections, and this one agreed on no way to encrypt.
+   *  ❌ Never a fallback to another client: the CLI fallback lists as a guest, unencrypted.
+   */
+  | {
+      type: 'encryption_unavailable'
+      // Diagnostic detail, for logs.
+      message: string
+    }
+  /**
+   *  Cmdr requires encryption ([`crate::SmbEncryption`]) and this connection can't have it:
+   *  the server agreed on no cipher, or it answered with a guest session, which has no keys.
+   *  ❌ Never a fallback to another client: the CLI fallback ignores the requirement.
+   */
+  | {
+      type: 'encryption_required'
       // Diagnostic detail, for logs.
       message: string
     }
@@ -19780,7 +21242,7 @@ export type SkipBreakdown = {
  *
  *  WHICH variant is stored is reporting fidelity only: no variant may change
  *  whether an item is skipped, retried, or forced. That a reason is stored at all
- *  is load-bearing: it tells a row a rollback held back (which "Finish" retries)
+ *  is load-bearing: it tells a row a rollback held back (which "Roll back the rest" retries)
  *  from the operation's own skip (`RollbackUnit::awaits_reversal`).
  */
 export type SkipReason =
@@ -19869,6 +21331,7 @@ export type SlowOperation =
   | 'create_file'
   | 'archive_edit'
   | 'compress'
+  | 'tag'
 
 // Which side a stalled transfer is waiting on, from the backend's own classification.
 export type SlowWaitingOn = 'destination' | 'source' | 'unknown'
@@ -19923,6 +21386,13 @@ export type SmbFellBackToOsMount = {
    *  connect to.
    */
   displayName: string
+  /**
+   *  `BlockedByThisMac` on the first launch after an update, when the cause is
+   *  almost always macOS's Local Network permission still pinned to the old
+   *  binary (#1019), so the notice names the update and the switch. `false`
+   *  for every other reason, and always on an OS without that permission.
+   */
+  afterUpdate: boolean
 }
 
 /**
@@ -19958,6 +21428,12 @@ export type SmbVolumeRef = {
   name: string
   server: string
   disconnected: boolean
+}
+
+// One run of a search excerpt. Plain text; `matched` runs are what the query hit.
+export type SnippetPart = {
+  text: string
+  matched: boolean
 }
 
 // Column to sort files by.
@@ -20361,7 +21837,7 @@ export type SuggestedGroupView = {
    */
   destination: string | null
   /**
-   *  What the destination's volume is called ("naspi on 192.168.1.5", "Macintosh HD"): the
+   *  What the destination's volume is called ("testshare on 192.168.1.5", "Macintosh HD"): the
    *  registered volume's own name, or a saved place's while nobody has connected it. `None`
    *  when there's no destination, or nothing knows that id.
    */
@@ -21329,7 +22805,7 @@ export type TagsSessionInfo = {
 /**
  *  `tags-skipped`: a color-tag toggle (keyboard command or context-menu circle) left
  *  `count` files alone because their existing tags couldn't be read or fully decoded
- *  (`file_system::tags::toggle_color`). Emitted to the main window, which raises a
+ *  (`file_system::tags_io::toggle_color`). Emitted to the main window, which raises a
  *  warning toast, so the person learns why those files didn't change color.
  */
 export type TagsSkipped = {
@@ -21418,6 +22894,27 @@ export type TimedOut<T> = {
   timedOut: boolean
 }
 
+// `tool-ask-dismissed`: nobody's waiting on this question any more, so it comes down.
+export type ToolAskDismissed = {
+  requestId: string
+}
+
+// `tool-ask-requested`: a question for the main window to show.
+export type ToolAskRequested = {
+  requestId: string
+  facts: AskFacts
+  startedBy: Initiator
+}
+
+// What the dialog answers through `answer_tool_ask`.
+export type ToolAskResponse =
+  | { kind: 'allowed' }
+  | { kind: 'declined' }
+  // Another modal got there first, so the question never went up.
+  | { kind: 'blocked'; dialog: string }
+  // The dialog went away without an answer: a reload, an error boundary, a hot swap.
+  | { kind: 'gone' }
+
 // What came back. Read off OUR OWN result keys, never wording.
 export type ToolOutcome =
   // A paged list: `returned` rows of `total` (absent when the tool doesn't know it).
@@ -21440,6 +22937,13 @@ export type ToolOutcome =
   | { kind: 'staged'; count: number }
   // A propose tool staged nothing (`readyForReview: false`).
   | { kind: 'notStaged' }
+  /**
+   *  Nothing has happened yet: a dialog or editor is open, waiting for a person. `dialog` is its
+   *  id, a token of ours.
+   */
+  | { kind: 'awaitingPerson'; dialog: string | null }
+  // The action went out and nothing said what became of it, so it may still go ahead.
+  | { kind: 'outcomeUnknown' }
   // A memory note landed.
   | { kind: 'saved' }
   | { kind: 'refused'; reason: RefusalReason }
@@ -21501,6 +23005,8 @@ export type ToolPreviewRowStatus =
   // Under a mount point with nothing mounted there: the volume isn't connected.
   | 'noVolumeAtPath'
   | 'notIndexed'
+  // The sensitive-content gate kept the file's contents from the assistant.
+  | 'protected'
 
 /**
  *  What an expanded tool line shows: the curated preview, plus the raw result pretty-printed for
@@ -21532,11 +23038,24 @@ export type ToolSubject =
   | { kind: 'importantFolders' }
   // `list_volumes`.
   | { kind: 'drives' }
-  // `connect_volume`: the volume id the model asked to connect.
+  // A tool whose words already say it all.
+  | { kind: 'nothing' }
+  // A place a tool aims at (`SubjectSpec::Path`): `nav_to_path`, `unlock`.
+  | { kind: 'place'; path: LinePath }
+  // A pane a tool acts in; `None` is the focused one, or a name that isn't a pane.
+  | { kind: 'pane'; pane: LinePane | null }
+  // `set_setting`: the setting's id.
+  | { kind: 'setting'; id: string }
+  /**
+   *  `read_resource`: which of Cmdr's own views. The line names it, since a person should see
+   *  their logs or settings being read. A URI outside the six has no subject.
+   */
+  | { kind: 'resource'; view: LineResource }
+  // The volume id a tool names: `connect_volume`, or `SubjectSpec::Volume`.
   | { kind: 'volume'; id: string }
   // `operations_list`.
   | { kind: 'operationLog' }
-  // `operations_get`.
+  // The operation a tool names: `operations_get`, or `SubjectSpec::Operation`.
   | { kind: 'operation'; id: string }
   // `propose_rename_plan`: how many renames the plan carries.
   | { kind: 'renamePlan'; count: number }
@@ -21556,8 +23075,8 @@ export type ToolSubject =
    */
   | { kind: 'memoryFile'; path: string; absolute: string | null }
   /**
-   *  A name outside the agent's view (hallucinated, a typo). An empty `name` is a legacy
-   *  nameless call.
+   *  A name outside the tool table (hallucinated, a typo). An empty `name` is a legacy nameless
+   *  call.
    */
   | { kind: 'unknownTool'; name: string }
   // A known tool whose arguments don't carry what it needs.
@@ -21915,6 +23434,20 @@ export type TrashRefusalKind =
    */
   | 'folderNotWritable'
   /**
+   *  A permission refusal where another account owns the item and its folder is
+   *  sticky (`chmod +t`, like `/tmp`): such a folder lets only each item's owner
+   *  (or the folder's) move it, which `access(W_OK)` on the folder can't see.
+   *  Finder gets past it with an administrator's password; we can't.
+   */
+  | 'ownedByAnotherUser'
+  /**
+   *  A permission refusal where the item and its folder are fine but the Trash
+   *  the item would land in takes no writes from us (`access(W_OK)` on
+   *  `trash_dir_for_path`), as after a migration leaves `~/.Trash` owned by
+   *  someone else. A permanent delete still works, since it never touches the Trash.
+   */
+  | 'trashNotWritable'
+  /**
    *  macOS couldn't find a Trash for the item's volume
    *  (`NSFeatureUnsupportedError`). It reads as "this volume doesn't have one",
    *  and that is what it says for a File Provider folder the app can't reach,
@@ -21998,10 +23531,126 @@ export type TrashRoutingAnswer = {
   folderMayHoldOnlineOnly: boolean
 }
 
+// How a backfill ended.
+export type TreeBackfillEnd =
+  // The summary is built: read the tree.
+  | { kind: 'built' }
+  /**
+   *  Cancelled before it finished; nothing was stamped, and the next start begins
+   *  afresh.
+   */
+  | { kind: 'cancelled' }
+  // The operation is gone (retention pruned it meanwhile).
+  | { kind: 'gone' }
+  // It can't be built now, for this reason (a rollback started meanwhile).
+  | { kind: 'unbuilt'; detail: UnbuiltReason }
+  /**
+   *  The journal couldn't be read or written; the details are in the log. The op
+   *  stays unbuilt, so opening its tree again retries.
+   */
+  | { kind: 'unreadable' }
+
+// The event payload a host emits for every step: which op, and the step.
+export type TreeBackfillEvent = {
+  opId: string
+  step: TreeBackfillStep
+}
+
+// What asking for an op's backfill answered.
+export type TreeBackfillStart =
+  // A backfill started; its progress and end arrive as events.
+  | { kind: 'started' }
+  // One was already running; its events keep coming.
+  | { kind: 'joined' }
+  // The summary is already built: read the tree.
+  | { kind: 'built' }
+  // It can't be built yet, for this reason (a running operation or rollback).
+  | { kind: 'unbuilt'; detail: UnbuiltReason }
+  // No operation with this id in the journal (or no journal).
+  | { kind: 'unknownOperation' }
+
+// One step of a backfill, as the host hears it and passes it on.
+export type TreeBackfillStep =
+  /**
+   *  Still reading: `done` of `total` rows so far. A restart after a rollback landed
+   *  starts `done` from zero again.
+   */
+  | { kind: 'progress'; detail: BackfillProgress }
+  // Over; further steps answer the same.
+  | { kind: 'finished'; detail: TreeBackfillEnd }
+
+// A row's checkbox.
+export type TreeCheckbox =
+  | 'on'
+  | 'off'
+  // Some of what's under this folder is selected.
+  | 'mixed'
+  // No checkbox: nothing selectable here, or the op is read-only.
+  | 'none'
+
+// A row's stable key: the same row answers to it across requests.
+export type TreeRowKey =
+  // A folder row; for a compacted chain (`a/b/c`), the deepest folder.
+  | { kind: 'folder'; dirId: number }
+  // A file row.
+  | { kind: 'item'; seq: number }
+
 export type TreeRowKind = 'file' | 'folder'
+
+// What a row is to a rollback.
+export type TreeRowRole =
+  // Awaits reversal and has a checkbox.
+  | 'selectable'
+  /**
+   *  A folder a copy or move made: no checkbox of its own; it goes when everything
+   *  under it does.
+   */
+  | 'housekeeping'
+  /**
+   *  Recorded inside a folder unit: it comes back with its folder, and shows the
+   *  folder's state.
+   */
+  | 'contents'
+  // Rolled back, or the operation's own skip or failure.
+  | 'settled'
+  // Nothing can reverse it (a permanent delete).
+  | 'notReversible'
 
 // A row's state as the view shows it, for files and folders alike.
 export type TreeRowState = 'waiting' | 'active' | 'done' | 'skipped' | 'failed'
+
+// Whether the tree can be read, and if not, why.
+export type TreeSummaryView =
+  // The rows are here.
+  | { kind: 'built' }
+  // The journal is still building its folder indexes (once, after an upgrade).
+  | { kind: 'indexesBuilding' }
+  // The journal couldn't build its folder indexes this launch; the next launch tries again.
+  | { kind: 'indexesUnavailable' }
+  // A backfill is building this op's summary.
+  | { kind: 'building'; progress: BackfillProgress }
+  // Not built and not building, for this reason.
+  | { kind: 'unbuilt'; reason: UnbuiltReason }
+
+// Counts for a folder, or for the whole op.
+export type TreeTally = {
+  files: number
+  bytes: number
+  // The "N" of "N of M".
+  selected: number
+  // The "M".
+  selectable: number
+  rolledBack: number
+  // Units a rollback held back (they still await reversal).
+  heldBack: number
+  // Units the operation itself never finished.
+  unfinished: number
+  /**
+   *  Folders a copy or move made that still await removal: why "Roll back the
+   *  rest" has work at 0 of 0.
+   */
+  housekeepingWaiting: number
+}
 
 // Where the window sits.
 export type TreeWindow =
@@ -22111,6 +23760,11 @@ export type TurnStats = {
   promptTokens: number
   completionTokens: number
   /**
+   *  Of `prompt_tokens`, what the provider's prompt cache served. 0 for a turn recorded before
+   *  this was stored, and for one rebuilt from its rows (message rows don't carry it).
+   */
+  cacheReadTokens?: number
+  /**
    *  The user (or the progress watchdog) stopped the turn, so the footer says so after a reload
    *  too. `false` for a turn recorded before this was stored: its rows can't tell a stop apart.
    */
@@ -22151,6 +23805,21 @@ export type TypeToJumpInfo = {
   lastMatchedName?: string | null
 }
 
+// Why an op's summary isn't built and isn't building.
+export type UnbuiltReason =
+  /**
+   *  Nothing has built it yet (an op journaled before the summary existed, or one
+   *  whose summary write failed). Opening its tree starts a backfill.
+   */
+  | 'notBuilt'
+  /**
+   *  The operation is still running. A backfill can't start: inserts don't bump
+   *  `outcome_generation`, so it couldn't tell rows that landed while it read.
+   */
+  | 'operationRunning'
+  // A rollback of it is running. A backfill would restart on every outcome batch.
+  | 'rollingBack'
+
 // What a [`FoobarError::Unclosed`] left open.
 export type Unclosed =
   | 'field'
@@ -22179,6 +23848,18 @@ export type UndoableApply = {
   applyId: string
   written: number
 }
+
+// Why a folder row can't unfold.
+export type UnexpandableReason =
+  // The folder was empty.
+  | 'empty'
+  // Cmdr didn't record what's inside this folder.
+  | 'notRecorded'
+  /**
+   *  Cmdr didn't record what's inside, because the operation held a folder of over
+   *  50,000 files. Op-level: the journal can't say WHICH folder it was.
+   */
+  | 'capped'
 
 /**
  *  Why an unlock or a forget didn't reach a container. A wrong password is
@@ -22217,7 +23898,7 @@ export type UnlockError =
 export type UnlockOutcome =
   /**
    *  Kept without checking it (an archive): the next read decrypts, or fails
-   *  with `VolumeError::NeedsPassword { wrong_attempt: true }`.
+   *  with `VolumeError::NeedsPassword { wrong_attempt: true, .. }`.
    */
   | 'stored'
   // Checked and kept: the container opened with it.
@@ -22407,10 +24088,12 @@ export type UpgradeFailure =
   // It answered and then something we can't act on went wrong.
   | 'unexpected'
   /**
-   *  Something on this Mac refused Cmdr's own route to a server the Mac itself
-   *  can reach: the macOS Local Network permission (stuck on in ERR-XGS9X, fixed
-   *  by switching it off and on), or a firewall app. Read by [`Self::of_dial`],
-   *  ❌ never from the errno alone.
+   *  Something on this machine refused Cmdr's own route to a server the machine
+   *  itself can reach. On macOS: the Local Network permission (stuck on in
+   *  ERR-XGS9X, fixed by switching it off and on), or a firewall app. On Linux
+   *  and Windows, which have no such permission: a firewall rule. The evidence
+   *  is the same on every OS, so the variant is too, and the frontend words the
+   *  cause per OS. Read by [`Self::of_dial`], ❌ never from the errno alone.
    */
   | 'blockedByThisMac'
   /**
@@ -22419,6 +24102,24 @@ export type UpgradeFailure =
    *  system connection.
    */
   | 'otherServerNotAllowed'
+  /**
+   *  The server didn't confirm the negotiation the connection ran on (SMB 3.0 and 3.0.2
+   *  check it after sign-in), so smb2 closed it. A misbehaving server or someone tampering
+   *  with the connection; repeating isn't offered, and the share stays on the system
+   *  connection, which checks the negotiation on its own.
+   */
+  | 'negotiationInvalid'
+  /**
+   *  The share or server only accepts encrypted connections, and this one agreed on no way
+   *  to encrypt. Repeating gets the same negotiation, so it isn't offered.
+   */
+  | 'encryptionUnavailable'
+  /**
+   *  "Always require SMB encryption" is on, and this connection can't encrypt (the server
+   *  agreed on no cipher, or answered with a guest session). Repeating gets the same answer
+   *  until the server or the setting changes, so it isn't offered.
+   */
+  | 'encryptionRequired'
 
 /**
  *  Where a "Connect directly" left the volume.
@@ -22651,9 +24352,9 @@ export type ViewerEditAction = {
 }
 
 /**
- *  Which item of the viewer menu bar's Edit submenu was picked. A typed variant rather
- *  than the menu id as a string: the viewer frontend dispatches on it, and an id is a
- *  backend detail nothing across IPC should be matching on.
+ *  Which item of the viewer menu bar's Edit submenu (or the viewer's text menu) was picked. A
+ *  typed variant rather than the menu id as a string: the viewer frontend dispatches on it, and an
+ *  id is a backend detail nothing across IPC should be matching on.
  */
 export type ViewerEditActionKind =
   // Edit > Copy (⌘C).
@@ -22715,6 +24416,13 @@ export type ViewerError =
    *  nothing to preview yet and a Retry can't help.
    */
   | { kind: 'coldStorage' }
+  /**
+   *  Something else has the file open in a way that keeps this read out: another app,
+   *  another computer, or the server itself (`VolumeError::FileInUse`, an SMB sharing
+   *  violation, a WebDAV lock, a Windows sharing violation). The person closes it there,
+   *  then retries, so the FE offers Retry.
+   */
+  | { kind: 'fileInUse' }
   /**
    *  The file sits behind a link to another server (a DFS link in an SMB share), and that
    *  server is out of reach. Retry can help; nothing was deleted, so ❌ never `NotFound`.
@@ -22911,6 +24619,12 @@ export type VolumeCapabilities = {
    *  one decider.
    */
   hasOsMountFallback: boolean
+  /**
+   *  Finder tags can be stored here, because the backend stores extended
+   *  attributes (`Volume::supports_xattrs`). What the context menu's tag colors
+   *  ask.
+   */
+  canStoreXattrs: boolean
 }
 
 /**
@@ -22957,6 +24671,23 @@ export type VolumeConnection =
    *  happened: usually a wrong password, rarely something tampering with the connection.
    */
   | 'guest_session_refused'
+  /**
+   *  SMB: "Always require SMB encryption" is on and a reconnect's session can't encrypt, so
+   *  the backend refused it. The reconnect manager stops its backoff (the server answers the
+   *  same until it or the setting changes), and the pane says why and offers the setting.
+   */
+  | 'encryption_required'
+  /**
+   *  SMB: a reconnect's server didn't confirm the security settings it agreed on, so the
+   *  backend closed the session (a misbehaving server, or someone tampering with the
+   *  connection). The reconnect manager stops its backoff and the pane says why.
+   */
+  | 'negotiation_invalid'
+  /**
+   *  SMB: the share only accepts encrypted connections, and a reconnect's session agreed on no
+   *  way to encrypt. The reconnect manager stops its backoff and the pane says why.
+   */
+  | 'encryption_unavailable'
 
 /**
  *  Typed `volume-connection-changed` Tauri event. The frontend reconnect manager
@@ -23064,6 +24795,11 @@ export type VolumeCopyConfig = {
    *  See [`ItemKinds`].
    */
   sourceKinds?: ItemKinds | null
+  /**
+   *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+   *  out of its destination. See `cmdr_fs::mac_only_files`.
+   */
+  macOnlyFiles?: MacOnlyFiles
 }
 
 /**
@@ -23223,6 +24959,25 @@ export type VolumeError =
    */
   | { type: 'deletePending'; data: string }
   /**
+   *  Something else has the file open in a way that keeps this request out: another
+   *  app, another machine, or the server itself holds a handle that denies sharing,
+   *  or a byte-range lock covers it. Carries the path.
+   *
+   *  SMB raises it from `STATUS_SHARING_VIOLATION` and `STATUS_FILE_LOCK_CONFLICT`
+   *  (smb2's `ErrorKind::SharingViolation`, cmdr-reports#110). Typed rather than an
+   *  [`IoError`](Self::IoError): the fix is closing the file where it's open, which
+   *  the person can do and Cmdr can't, and the expected refusal must log at warn
+   *  so it never files an error report. ❌ Never a transport fault: asking again
+   *  meets the same handle until it closes.
+   *
+   *  Also WebDAV's `423 Locked` (another client's lock) and a local file's Windows
+   *  sharing or lock violation (`OsErrorClass::InUseByAnotherApp`, via
+   *  [`from_io_at`](Self::from_io_at)). ❌ Never `EBUSY`: a busy mount or device is
+   *  `OsErrorClass::Busy`, which no closing of an app fixes. Which backends map it and
+   *  which deliberately don't: `file_system/volume/DETAILS.md` § "File in use".
+   */
+  | { type: 'fileInUse'; data: string }
+  /**
    *  A path names more than one stored entry, so the backend refused to pick
    *  one. Carries the path as it was given.
    *
@@ -23276,7 +25031,10 @@ export type VolumeError =
    *  what happened; a retry copies the new version. Raised by an S3
    *  server-side copy in parts (`cmdr-s3` `server_copy.rs`), and by the copy
    *  engine for a source stream that delivered more or fewer bytes than its
-   *  `StreamLength::Known` (`cmdr-operations` `transfer/volume/source_reads.rs`).
+   *  `StreamLength::Known` (`cmdr-operations` `transfer/volume/source_reads.rs`),
+   *  and by SMB when a held reader or a download comes back after a reconnect
+   *  to a file that isn't the version it was reading (`cmdr-smb` `resume.rs`),
+   *  which the viewer reloads on.
    */
   | { type: 'sourceChanged'; data: string }
   /**
@@ -23299,8 +25057,36 @@ export type VolumeError =
    */
   | { type: 'signatureInvalid'; data: string }
   /**
-   *  Anything the backend couldn't classify further. The classifier
-   *  re-dispatches on `raw_os_error` when one is present.
+   *  "Always require SMB encryption" is on, and the connection this path would ride can't
+   *  encrypt, so nothing went over it. Carries the path.
+   *
+   *  Two sources: a rebuilt smb2 session the server can't encrypt (`smb2::Error::EncryptionRequired`),
+   *  and a macOS or GVFS kernel mount that isn't encrypted, which the app refuses to browse while
+   *  the requirement is on. Typed rather than an [`IoError`](Self::IoError): the same server
+   *  gives the same answer until it or the setting changes, so it's ❌ never retried, and the
+   *  person is pointed at the setting. SMB-only.
+   */
+  | { type: 'encryptionRequired'; data: string }
+  /**
+   *  The server didn't confirm the security settings the connection agreed on (SMB 3.0 and 3.0.2
+   *  check them after sign-in), so the backend closed it. Carries what the backend reported, for
+   *  the technical-details panel.
+   *
+   *  Like [`SignatureInvalid`](Self::SignatureInvalid), a possible sign of tampering (or a
+   *  misbehaving server), so it's ❌ never retried and the host records it (`SecurityRefusal`).
+   *  SMB-only.
+   */
+  | { type: 'negotiationInvalid'; data: string }
+  /**
+   *  The share or server only accepts encrypted connections, and the connection agreed on no
+   *  way to encrypt. Carries the path. The server's own requirement, where
+   *  [`EncryptionRequired`](Self::EncryptionRequired) is Cmdr's: the same server answers the
+   *  same until its settings change, so it's ❌ never retried. SMB-only.
+   */
+  | { type: 'encryptionUnavailable'; data: string }
+  /**
+   *  Anything the backend couldn't classify further. The classifiers
+   *  re-dispatch on its [`os_class`](Self::os_class) when it carries a code.
    */
   | {
       type: 'ioError'
@@ -23312,17 +25098,22 @@ export type VolumeError =
       }
     }
   /**
-   *  A password-protected archive needs a password to browse (header-encrypted
-   *  7z) or extract (any encrypted entry). `wrong_attempt` is `false` when no
-   *  password has been tried and `true` when the supplied one was rejected, so
-   *  the frontend can prompt afresh vs. say "that password didn't work". The
-   *  archive backend raises this; the frontend supplies a per-archive password
-   *  via `unlock_container` and retries. Carries no path — the failing path
-   *  is the one the caller was reading.
+   *  A password-locked container needs its password: an archive to browse
+   *  (header-encrypted 7z) or extract (any encrypted entry), a restic repo to
+   *  open. `container` says which one asked, so the frontend words the prompt
+   *  and picks its unlock flow from it (a 7z inside a restic snapshot is an
+   *  archive, though its path runs through the repo). `wrong_attempt` is
+   *  `false` when no password has been tried and `true` when the supplied one
+   *  was rejected, so the frontend can prompt afresh vs. say "that password
+   *  didn't work". The frontend supplies the password via `unlock_container`
+   *  and retries. Carries no path: the failing path is the one the caller was
+   *  reading.
    */
   | {
       type: 'needsPassword'
       data: {
+        // Which kind of container is locked.
+        container: LockedContainer
         /**
          *  `false` when no password has been tried yet, `true` when the supplied
          *  one was rejected.
@@ -23383,10 +25174,13 @@ export type VolumeIndexStatus = {
   enabled: boolean
   /**
    *  The volume's freshness (gray = `None`/disabled; blue = `scanning`; green
-   *  = `fresh`; yellow = `stale`; red = `failed`). `Some(Failed)` for a dead
-   *  index even though `enabled` is `false` (the instance stays registered in
-   *  the `Failed` phase so the badge is honest), and `None` on a registered
-   *  volume nothing has scanned, which is what a walk-built index looks like.
+   *  = `fresh`; yellow = `stale`; red = `failed` or `paused`). `Some(Failed)`
+   *  for a dead index even though `enabled` is `false` (the instance stays
+   *  registered in the `Failed` phase so the badge is honest), likewise
+   *  `Some(Paused)` for one paused for disk space (its last-scan facts below stay
+   *  filled in, and its sizes keep serving, as stale), and `None` on a
+   *  registered volume nothing has scanned, which is what a walk-built index
+   *  looks like.
    */
   freshness: Freshness | null
   /**
@@ -23407,7 +25201,7 @@ export type VolumeIndexStatus = {
   scanDurationMs: number | null
   /**
    *  How many shallow `MustScanSubDirs` anchors were coalesced SINCE THE LAST
-   *  COMPLETED SWEEP — the times macOS told us it lost track of changes and we
+   *  COMPLETED SWEEP — the times the OS told us it lost track of changes and we
    *  deliberately didn't rescan (see `reconcile/reconciler/rescan/route.rs`). `0` means
    *  nothing was skipped. Feeds the tooltip's "macOS lost track of file system
    *  changes N times" line; the badge itself does NOT branch on this, because
@@ -23438,6 +25232,14 @@ export type VolumeIndexStatus = {
    */
   unreadableRetried: boolean
   /**
+   *  Whether the two fields above describe the ground as it is now. `false`
+   *  while a walk holds ground on this volume: the count is then the last one
+   *  taken while nothing was walking (or `0` before the first), because the walk
+   *  is filling holes in as it goes and counting them mid-walk means descending
+   *  everything it has listed so far, on every status read.
+   */
+  unreadableSettled: boolean
+  /**
    *  Unix seconds when the next full sweep becomes due for this volume (the last
    *  sweep plus the volume's window). Lets the tooltip say "next full check in N
    *  hours" without duplicating the policy constant in the frontend. `None` until
@@ -23452,6 +25254,16 @@ export type VolumeIndexStatus = {
    *  volume with no registered index, where "stale" means what it always has.
    */
   liveWatch: boolean
+  /**
+   *  Whether this volume is the drive the index databases live on: the boot
+   *  volume (`ROOT_VOLUME_ID`), whose cache dir holds every volume's index. A
+   *  pause for disk space reads the BOOT volume's free space whichever volume it
+   *  pauses (`lifecycle/state/space_pause.rs`), so a paused external drive or
+   *  share is paused because a different disk is full. The badge picks between
+   *  "this disk is nearly full" and "the disk Cmdr keeps its index on is nearly
+   *  full" on this.
+   */
+  holdsIndexStorage: boolean
 }
 
 /**
@@ -23481,7 +25293,7 @@ export type VolumeReconnectRequested = {
  *  [`RootChangeKind`]: saving an edit to a CONNECTED place, or a mounted drive
  *  being renamed.
  *
- *  Every path is an APP path (`sftp://ada@nas.local:22/srv/data`, `/Volumes/New`),
+ *  Every path is an APP path (`sftp://test_user_1@testnas.local:22/srv/data`, `/Volumes/New`),
  *  and a landing is where opening the place lands: its start folder, else its root.
  *  Emitted only when the root or the landing actually moved. What a pane does with
  *  it: `network/DETAILS.md` § "Editing a connected place".
@@ -23661,6 +25473,14 @@ export type WakePhase =
    *  to stop it.
    */
   | { phase: 'thinking'; conversationId: number }
+
+// The place a wake thread's digest opens with. Wire type.
+export type WakePlace = {
+  // The first folder the digest names, `~`-relative when under the home folder.
+  folder: string
+  // How many more folders the digest covers, rolled-up ones included.
+  otherFolders: number
+}
 
 /**
  *  The wire form of [`WakeReadiness`]. A separate type because the pure core's enum carries no
@@ -24071,6 +25891,11 @@ export type WriteOperationConfig = {
    *  See [`ItemKinds`].
    */
   sourceKinds?: ItemKinds | null
+  /**
+   *  Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+   *  out of its destination. See `cmdr_fs::mac_only_files`.
+   */
+  macOnlyFiles?: MacOnlyFiles
 }
 
 // Errors that can occur during write operations.
@@ -24222,6 +26047,14 @@ export type WriteOperationError =
    *  done to it.
    */
   | { type: 'mounted_volume_inside'; mountPoint: string; action: MountedVolumeAction }
+  /**
+   *  A delete, trash, move, or rename named the person's own home folder, or a
+   *  folder that holds it. Refused before anything is read, moved, or removed,
+   *  whoever asked (a person, MCP, or an AI suggestion): `home_folder.rs`.
+   *  `path` is the source as the caller sent it, tilde expanded; `action` is
+   *  what was stopped. Other people's home folders stay untouched by this.
+   */
+  | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
   /**
    *  A fresh ZIP would hold an entry the archive reader quarantines: a name
    *  that climbs out of the archive (a macOS `..\notes.txt` reads as
@@ -24377,6 +26210,26 @@ export type WriteOperationError =
    *  diagnostic, for the technical details only.
    */
   | { type: 'reply_signature_refused'; path: string; message: string }
+  /**
+   *  "Always require SMB encryption" is on, and a share this transfer reads or writes can't
+   *  encrypt its connection, so Cmdr sent nothing over it (`VolumeError::EncryptionRequired`,
+   *  SMB-only). Its own variant so the stopped state names the setting: the same server gives
+   *  the same answer until it or the setting changes, so it's ❌ never a blip to retry.
+   */
+  | { type: 'smb_encryption_required'; path: string }
+  /**
+   *  A share this transfer touches: its server didn't confirm the security settings it agreed
+   *  on, so the backend closed the connection (`VolumeError::NegotiationInvalid`, SMB-only). A
+   *  misbehaving server or tampering; its own variant so the stopped state says so and offers
+   *  ❌ no Retry. `message` is the backend's diagnostic, for the technical details only.
+   */
+  | { type: 'smb_negotiation_invalid'; path: string; message: string }
+  /**
+   *  A share this transfer touches only accepts encrypted connections, and the connection agreed
+   *  on no way to encrypt (`VolumeError::EncryptionUnavailable`, SMB-only). The server's own
+   *  setting, so ❌ no Retry.
+   */
+  | { type: 'smb_encryption_unavailable'; path: string }
   // Couldn't read from the source.
   | { type: 'read_error'; path: string; message: string }
   // Couldn't write to the destination.
@@ -24391,6 +26244,14 @@ export type WriteOperationError =
    *  last handle closes. SMB-only today.
    */
   | { type: 'delete_pending'; path: string }
+  /**
+   *  Something else has the file open in a way that keeps this operation out
+   *  (`VolumeError::FileInUse`: an SMB sharing violation, a WebDAV lock). The
+   *  person closes it where it's open, then retries. An expected refusal, so it
+   *  logs at warn (`is_expected_refusal`). From SMB, WebDAV's `423 Locked`, and a
+   *  local Windows sharing violation (`file_system/volume/DETAILS.md` § "File in use").
+   */
+  | { type: 'file_in_use'; path: string }
   /**
    *  The source file is archived in cold storage (S3 Glacier Flexible
    *  Retrieval or Deep Archive) and can't be read until someone restores it.
@@ -24423,13 +26284,15 @@ export type WriteOperationError =
       totalCount: number
     }
   /**
-   *  Extracting from a password-protected archive needs a password. Raised when
-   *  a copy/move source is inside an encrypted archive: `wrong_attempt` is
-   *  `true` when the stored password was rejected (so the FE re-prompts rather
-   *  than prompting fresh). The FE sets a per-archive password via
-   *  `unlock_container` and retries the operation.
+   *  Reading a copy/move source needs a password: the source is inside an
+   *  encrypted archive or a locked restic repo. `container` says which one
+   *  asked, so the FE words the prompt and picks its unlock flow from it (a 7z
+   *  inside a restic snapshot is an archive, though its path runs through the
+   *  repo). `wrong_attempt` is `true` when the stored password was rejected (so
+   *  the FE re-prompts rather than prompting fresh). The FE supplies the
+   *  password via `unlock_container` and retries the operation.
    */
-  | { type: 'archive_needs_password'; path: string; wrongAttempt: boolean }
+  | { type: 'archive_needs_password'; path: string; container: LockedContainer; wrongAttempt: boolean }
   /**
    *  A cross-volume Overwrite wrote the new file completely, then couldn't give
    *  it the destination's name, and the destination it was replacing is
@@ -24603,7 +26466,7 @@ export type WriteOperationStartResult = {
  *  result-returning metadata ops that flow through `manager::run_instant`
  *  (registered + busy-marked, but NOT lane-queued), not the streaming
  *  `spawn_managed` path the transfers/deletes use. They cross the wire as
- *  `rename` / `create_folder` / `create_file` (snake_case).
+ *  `rename` / `create_folder` / `create_file` (snake_case). `Tag` queues only as an undo.
  *
  *  `ArchiveEdit` is the zip-mutation op (add / delete / rename / mkdir / mkfile
  *  inside a `.zip`, and copy/move INTO one), while `Compress` identifies a fresh
@@ -24621,6 +26484,7 @@ export type WriteOperationType =
   | 'create_file'
   | 'archive_edit'
   | 'compress'
+  | 'tag'
 
 /**
  *  Progress event payload for write operations.

@@ -16,98 +16,109 @@ Per catalog area, each renderable key is one of three:
 
 Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 
-**Total: 3163 / 5672 keys have a screenshot (56%):** 1804 direct (32%) and 1359 representative (24%). 2316 remain
-uncoupled, and 193 are native surfaces a webview capture cannot reach.
+**Total: 4042 / 5785 keys have a screenshot (70%):** 2188 direct (38%) and 1854 representative (32%). 1549 remain
+uncoupled, and 194 are native surfaces a webview capture cannot reach.
 
 | Area            | Direct | Representative | Uncoupled | Native | Total | Any % |
 | --------------- | -----: | -------------: | --------: | -----: | ----: | ----: |
 | adb             |      3 |              0 |        19 |      0 |    22 |   14% |
-| ai              |      0 |            138 |         0 |      0 |   138 |  100% |
-| askCmdr         |     86 |              0 |       268 |      0 |   354 |   24% |
+| ai              |      1 |            142 |         0 |      0 |   143 |  100% |
+| askCmdr         |    192 |            298 |        47 |      0 |   537 |   91% |
 | commandPalette  |      3 |              2 |         2 |      0 |     7 |   71% |
-| commands        |    225 |              1 |       117 |      0 |   343 |   66% |
-| common          |      8 |              1 |        10 |      0 |    19 |   47% |
+| commands        |    239 |              5 |        91 |      0 |   335 |   73% |
+| common          |      9 |              1 |         9 |      0 |    19 |   53% |
 | crashReporter   |     12 |             11 |         0 |      0 |    23 |  100% |
 | downloads       |     10 |              5 |        21 |      0 |    36 |   42% |
 | errorReporter   |     16 |              0 |        43 |      0 |    59 |   27% |
-| errors          |    154 |            480 |         0 |      0 |   634 |  100% |
+| errors          |    180 |            500 |         0 |      0 |   680 |  100% |
 | feedback        |      8 |              6 |         2 |      0 |    16 |   88% |
-| fileExplorer    |    125 |             66 |       354 |      0 |   545 |   35% |
-| fileOperations  |    137 |             87 |       114 |      0 |   338 |   66% |
+| fileExplorer    |    163 |             82 |       357 |      0 |   602 |   41% |
+| fileOperations  |    145 |             93 |       120 |      0 |   358 |   66% |
 | goToPath        |      5 |              6 |         2 |      0 |    13 |   85% |
-| indexing        |     34 |             17 |        19 |      0 |    70 |   73% |
+| indexing        |     34 |             18 |        18 |      0 |    70 |   74% |
 | licensing       |     49 |             35 |        25 |      0 |   109 |   77% |
 | lowDiskSpace    |      0 |              0 |         5 |      0 |     5 |    0% |
-| main            |      7 |              0 |        46 |      2 |    55 |   13% |
-| menu            |      4 |              0 |         0 |    191 |   195 |    2% |
-| mtp             |     18 |              4 |         0 |      0 |    22 |  100% |
-| multiRename     |      0 |              0 |       603 |      0 |   603 |    0% |
+| main            |      7 |              0 |        57 |      2 |    66 |   11% |
+| menu            |      5 |              0 |         0 |    192 |   197 |    3% |
+| mtp             |     18 |              3 |         0 |      0 |    21 |  100% |
+| multiRename     |     90 |              0 |       141 |      0 |   231 |   39% |
 | notifications   |      0 |              0 |         1 |      0 |     1 |    0% |
 | onboarding      |     96 |             43 |        25 |      0 |   164 |   85% |
-| operationLog    |     26 |             30 |         0 |      0 |    56 |  100% |
-| queryUi         |     41 |            126 |         0 |      0 |   167 |  100% |
-| queue           |     24 |             19 |         5 |      0 |    48 |   90% |
-| search          |      9 |             48 |         0 |      0 |    57 |  100% |
-| securityNotices |      0 |              0 |        13 |      0 |    13 |    0% |
+| operationLog    |     31 |             81 |         0 |      0 |   112 |  100% |
+| queryUi         |     40 |            126 |         0 |      0 |   166 |  100% |
+| queue           |     24 |             20 |         5 |      0 |    49 |   90% |
+| search          |      9 |             53 |         0 |      0 |    62 |  100% |
+| securityNotices |      0 |              0 |        16 |      0 |    16 |    0% |
 | selection       |     14 |              0 |         1 |      0 |    15 |   93% |
-| servers         |     84 |             27 |       120 |      0 |   231 |   48% |
-| settings        |    433 |             38 |       420 |      0 |   891 |   53% |
-| shortcuts       |     35 |             29 |         0 |      0 |    64 |  100% |
-| stateRecovery   |      0 |              0 |        34 |      0 |    34 |    0% |
-| suggestedOps    |     84 |              0 |        26 |      0 |   110 |   76% |
+| servers         |     95 |             83 |        57 |      0 |   235 |   76% |
+| settings        |    481 |             47 |       397 |      0 |   925 |   57% |
+| shortcuts       |     37 |             45 |         0 |      0 |    82 |  100% |
+| stateRecovery   |      0 |              0 |        33 |      0 |    33 |    0% |
+| suggestedOps    |     86 |              0 |        26 |      0 |   112 |   77% |
 | transfer        |      2 |             22 |         0 |      0 |    24 |  100% |
-| ui              |      8 |              0 |        20 |      0 |    28 |   29% |
-| updates         |      5 |             27 |         0 |      0 |    32 |  100% |
-| viewer          |     30 |             90 |         0 |      0 |   120 |  100% |
-| whatsNew        |      9 |              1 |         1 |      0 |    11 |   91% |
+| ui              |     40 |              0 |        27 |      0 |    67 |   60% |
+| updates         |      6 |             26 |         0 |      0 |    32 |  100% |
+| viewer          |     30 |            100 |         0 |      0 |   130 |  100% |
+| whatsNew        |      8 |              1 |         2 |      0 |    11 |   82% |
 
 ## Surfaces to review
 
-The run captured 216 surfaces. This section is regenerated every run, so it stays true as the UI changes.
+The run captured 276 surfaces. This section is regenerated every run, so it stays true as the UI changes.
 
-### No unique keys (34)
+### No unique keys (45)
 
 Every key on these surfaces also renders on another captured surface, so dropping one costs no coverage: its keys would
 simply couple to whichever surface keeps them. Worth considering, NOT an automatic delete. A surface can be the clearest
 picture of a key several surfaces share, and being the clearest is reason enough to keep it. To drop one, remove its
 staging (or add it to `DROPPED_GALLERY_STATES` for a gallery state) in `test/e2e-playwright/`.
 
-- `search-dialog` (122 keys, none unique)
-- `select-dialog` (115 keys, none unique)
-- `onboarding-optional` (109 keys, none unique)
-- `transfer-confirmation-copy` (105 keys, none unique)
-- `suggested-ops-servers` (102 keys, none unique)
-- `transfer-dialog` (100 keys, none unique)
-- `ask-cmdr-empty` (96 keys, none unique)
-- `ask-cmdr-chat` (96 keys, none unique)
-- `bulk-rename-review-all-allowed` (96 keys, none unique)
-- `server-sign-in-add` (94 keys, none unique)
-- `delete-confirm` (93 keys, none unique)
-- `onboarding-fda-notgranted` (93 keys, none unique)
-- `onboarding-fda-denied` (93 keys, none unique)
-- `trash-confirm` (91 keys, none unique)
-- `new-file-dialog` (89 keys, none unique)
-- `onboarding-fda` (89 keys, none unique)
-- `whats-new` (87 keys, none unique)
-- `new-folder-dialog` (86 keys, none unique)
-- `expiration` (86 keys, none unique)
-- `mkdir-confirmation-empty` (85 keys, none unique)
-- `transfer-error-server_connection_lost` (84 keys, none unique)
-- `archive-password-repo-first-attempt` (84 keys, none unique)
-- `favorites-menu` (83 keys, none unique)
-- `transfer-error-source_not_found` (83 keys, none unique)
-- `server-sign-in-sign-in` (83 keys, none unique)
-- `expiration-organization` (83 keys, none unique)
-- `locked-sources-one` (82 keys, none unique)
-- `alert-long` (81 keys, none unique)
-- `sources-gone-move-some` (81 keys, none unique)
-- `main-window` (79 keys, none unique)
-- `favorites-menu-empty` (79 keys, none unique)
+- `multi-rename-presets` (171 keys, none unique)
+- `multi-rename-preset-submenu` (171 keys, none unique)
+- `search-dialog` (126 keys, none unique)
+- `ask-cmdr-sessions` (121 keys, none unique)
+- `select-dialog` (119 keys, none unique)
+- `onboarding-optional` (113 keys, none unique)
+- `transfer-confirmation-copy` (110 keys, none unique)
+- `suggested-ops-servers` (106 keys, none unique)
+- `transfer-dialog` (105 keys, none unique)
+- `ask-cmdr-empty` (99 keys, none unique)
+- `ask-cmdr-chat` (99 keys, none unique)
+- `bulk-rename-review-all-allowed` (99 keys, none unique)
+- `delete-confirm` (96 keys, none unique)
+- `trash-confirm` (94 keys, none unique)
+- `onboarding-fda-notgranted` (94 keys, none unique)
+- `onboarding-fda-denied` (94 keys, none unique)
+- `onboarding-fda` (93 keys, none unique)
+- `new-file-dialog` (92 keys, none unique)
+- `delete-confirmation-started-by-agent` (91 keys, none unique)
+- `new-folder-dialog` (89 keys, none unique)
+- `expiration` (89 keys, none unique)
+- `transfer-error-server_connection_lost` (88 keys, none unique)
+- `mkdir-confirmation-empty` (88 keys, none unique)
+- `selection-summary` (87 keys, none unique)
+- `servers-hub-nearby` (87 keys, none unique)
+- `tool-ask-setSetting` (87 keys, none unique)
+- `transfer-error-source_not_found` (87 keys, none unique)
+- `transfer-error-source_not_connected` (87 keys, none unique)
+- `archive-password-repo-first-attempt` (87 keys, none unique)
+- `favorites-menu` (86 keys, none unique)
+- `locked-sources-one` (86 keys, none unique)
+- `expiration-organization` (86 keys, none unique)
+- `favorites-menu-unreachable` (85 keys, none unique)
+- `alert-long` (84 keys, none unique)
+- `sources-gone-move-some` (84 keys, none unique)
+- `main-window` (82 keys, none unique)
+- `favorites-menu-empty` (82 keys, none unique)
+- `quick-filter-badge` (81 keys, none unique)
+- `empty-pane` (77 keys, none unique)
 - `settings-appearance` (74 keys, none unique)
-- `empty-pane` (74 keys, none unique)
+- `settings-updates` (55 keys, none unique)
+- `settings-ai-provider` (37 keys, none unique)
+- `toast-compare-marked` (30 keys, none unique)
 - `viewer-encoding` (20 keys, none unique)
+- `toast-compare-needs-two-folders` (2 keys, none unique)
 
-### Captured at a reduced UI zoom (5)
+### Captured at a reduced UI zoom (7)
 
 ❗ These surfaces are taller than the display allows even with the window grown to full height, so the driver reduced
 the UI zoom to fit the whole surface in frame. **The text in these images is smaller than what a user sees.** Judge
@@ -116,5 +127,7 @@ length against the other screenshots, not these.
 - `bulk-rename-review-some-blocked`: captured at 80% zoom
 - `bulk-rename-review-why-this-name`: captured at 75% zoom
 - `selection-add-snapshot-pane`: captured at 90% zoom
-- `server-sign-in-add-s3`: captured at 90% zoom
-- `suggested-ops-servers`: captured at 80% zoom
+- `suggested-ops-servers`: captured at 90% zoom
+- `transfer-confirmation-copy`: captured at 90% zoom
+- `transfer-confirmation-copy-single`: captured at 90% zoom
+- `transfer-confirmation-move`: captured at 90% zoom

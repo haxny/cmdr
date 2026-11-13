@@ -11,7 +11,9 @@
     import { NewEntryNameCheck } from '#lib/file-operations/new-entry-name-check.svelte.js'
     import NewEntryNameField from '#lib/file-operations/NewEntryNameField.svelte'
     import StillCreatingNotice from '#lib/file-operations/StillCreatingNotice.svelte'
+    import type { CreateConfirmer } from '#lib/file-explorer/pane/dialog-props.js'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
+    import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
     import Button from '#lib/ui/Button.svelte'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -30,13 +32,27 @@
         /** Volume ID for the filesystem (like "root" for local, "mtp-336592896:65537" for MTP) */
         volumeId?: string
         /** Who triggered this create (`aiClient` for the MCP `mkdir` tool). */
-        initiator?: Initiator
+        initiator: Initiator
+        /** Who to name when this opened by itself under the arming guard (`ModalDialog`). */
+        startedBy?: ToolInitiator
+        /** Hands this dialog's OK to the dialog state, for the MCP `dialog_confirm`. */
+        registerConfirmer?: (confirm: CreateConfirmer) => () => void
         onCreated: (folderName: string) => void
         onCancel: () => void
     }
 
-    const { currentPath, listingId, showHiddenFiles, initialName, volumeId, initiator, onCreated, onCancel }: Props =
-        $props()
+    const {
+        currentPath,
+        listingId,
+        showHiddenFiles,
+        initialName,
+        volumeId,
+        initiator,
+        startedBy,
+        registerConfirmer,
+        onCreated,
+        onCancel,
+    }: Props = $props()
 
     let folderName = $state(initialName)
     let nameInputRef: HTMLInputElement | undefined = $state()
@@ -67,7 +83,14 @@
         void fetchAiSuggestions()
     })
 
+    // An MCP `dialog_confirm` is the OK button, under the name it brings.
+    const unregisterConfirmer = registerConfirmer?.((name) => {
+        if (name !== undefined) folderName = name
+        return submission.pressFromTool(folderName.trim(), check)
+    })
+
     onDestroy(() => {
+        unregisterConfirmer?.()
         // A create still running carries on; its end no longer steers this dialog.
         submission.close()
         // Cancel the in-flight stream. Tauri 2's `Channel::send` is fire-and-forget;
@@ -146,6 +169,7 @@
     titleId="new-folder-title"
     onkeydown={handleKeydown}
     dialogId="mkdir-confirmation"
+    {startedBy}
     onclose={onCancel}
     containerStyle="width: 400px"
     resizable="horizontal"

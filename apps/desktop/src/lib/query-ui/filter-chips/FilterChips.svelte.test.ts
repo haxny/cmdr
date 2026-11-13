@@ -14,6 +14,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick, unmount, type ComponentProps } from 'svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import SearchFilterChips from './FilterChips.svelte'
@@ -116,6 +117,9 @@ beforeEach(() => {
 // The count-only switch used to live at the trailing end of this strip. It moved up into
 // QueryDialog's zone 1, beside the mode chips: it changes what the search RETURNS, it isn't
 // one more way to narrow the matches. Its tests moved with it to `QueryDialog.svelte.test.ts`.
+// The chips are spoken in macOS's glyphs here (⌥F, ⌘Y, ⏎); the off-macOS spelling has its own cases.
+beforeEach(() => withPlatform('macos'))
+
 describe('SearchFilterChips: strip contents', () => {
   it('renders no switch of any kind (the count-only toggle lives in the dialog now)', async () => {
     const { target, cleanup } = mountChips(baseProps())
@@ -581,7 +585,7 @@ describe('SearchFilterChips: scope popover behavior', () => {
     })
   })
 
-  it('R3 U4: Modified popover preset labels include the "0:00" suffix and a "1st of" month label', async () => {
+  it('R3 U4: Modified popover preset labels include the "0:00" suffix and day-and-month labels', async () => {
     clearSearchState()
     setDateFilter('after')
     const { target, cleanup } = mountChips(baseProps({ dateFilter: 'after' }))
@@ -599,10 +603,10 @@ describe('SearchFilterChips: scope popover behavior', () => {
     // the shape.
     expect(labels[2]).toMatch(/^this \w+ 0:00$/)
     expect(labels[3]).toMatch(/^last \w+ 0:00$/)
-    // Next: "1st of <Month> 0:00" (current month, no year) and
-    // "1st of <Month>, <Year>, 0:00" (last month, with year).
-    expect(labels[4]).toMatch(/^1st of \w+ 0:00$/)
-    expect(labels[5]).toMatch(/^1st of \w+, \d{4}, 0:00$/)
+    // Next: "<Month> 1 0:00" (current month, no year) and
+    // "<Month> 1, <Year>, 0:00" (last month, with year), worded by the date formatter.
+    expect(labels[4]).toMatch(/^\w+ 1 0:00$/)
+    expect(labels[5]).toMatch(/^\w+ 1, \d{4}, 0:00$/)
     // The custom cell label (in lowercase, last in the column).
     expect(labels.some((l) => /^custom…$/.test(l))).toBe(true)
     cleanup()
@@ -720,11 +724,11 @@ describe('SearchFilterChips: scope popover behavior', () => {
       baseProps({
         scope: '~/Documents',
         scopePresets: {
-          currentFolder: '/Volumes/naspi/photos',
+          currentFolder: '/Volumes/testshare/photos',
           currentFolderUnavailableReason: '',
-          volumeRoot: '/Volumes/naspi',
+          volumeRoot: '/Volumes/testshare',
         },
-        defaultScope: { path: '/Volumes/naspi/photos', label: 'Current folder' },
+        defaultScope: { path: '/Volumes/testshare/photos', label: 'Current folder' },
         onSetScope,
       }),
     )
@@ -735,7 +739,7 @@ describe('SearchFilterChips: scope popover behavior', () => {
     const buttons = document.querySelectorAll<HTMLButtonElement>('.popover-footer button')
     buttons[1].click()
     // NOT '' (which used to mean "all folders"): the widest rung is one volume.
-    expect(onSetScope).toHaveBeenCalledWith('/Volumes/naspi')
+    expect(onSetScope).toHaveBeenCalledWith('/Volumes/testshare')
     cleanup()
     document.querySelectorAll('.ui-popover').forEach((el) => {
       el.remove()
@@ -747,11 +751,11 @@ describe('SearchFilterChips: scope popover behavior', () => {
     const { target, cleanup } = mountChips(
       baseProps({
         scopePresets: {
-          currentFolder: '/Volumes/naspi/photos',
+          currentFolder: '/Volumes/testshare/photos',
           currentFolderUnavailableReason: '',
-          volumeRoot: '/Volumes/naspi',
+          volumeRoot: '/Volumes/testshare',
         },
-        defaultScope: { path: '/Volumes/naspi/photos', label: 'Current folder' },
+        defaultScope: { path: '/Volumes/testshare/photos', label: 'Current folder' },
         onSetScope,
       }),
     )
@@ -763,7 +767,7 @@ describe('SearchFilterChips: scope popover behavior', () => {
     findChip(target, 'Search in')?.click()
     await tick()
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', altKey: true }))
-    expect(onSetScope).toHaveBeenCalledWith('/Volumes/naspi')
+    expect(onSetScope).toHaveBeenCalledWith('/Volumes/testshare')
     cleanup()
     document.querySelectorAll('.ui-popover').forEach((el) => {
       el.remove()

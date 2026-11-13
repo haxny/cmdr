@@ -9,7 +9,7 @@
   },
   "suggestedOps.approvalNoticeDismiss": "Більше не показувати",
   "@suggestedOps.approvalNoticeDismiss": {
-    "sourceHash": "2c23c21"
+    "sourceHash": "f6f62e0"
   },
   "suggestedOps.sweepWhen.justNow": "Запропоновано щойно",
   "@suggestedOps.sweepWhen.justNow": {
@@ -63,13 +63,13 @@
   "@suggestedOps.action.copy": {
     "sourceHash": "e21f935"
   },
-  "suggestedOps.action.trash": "Перемістити в Смітник",
+  "suggestedOps.action.trash": "{platform, select, windows {Видалити} other {Перемістити в Смітник}}",
   "@suggestedOps.action.trash": {
-    "sourceHash": "9adcdf3"
+    "sourceHash": "d4f0678"
   },
-  "suggestedOps.action.delete": "Видалити",
+  "suggestedOps.action.delete": "{platform, select, windows {Видалити остаточно} other {Видалити}}",
   "@suggestedOps.action.delete": {
-    "sourceHash": "e2d0a54"
+    "sourceHash": "45efa80"
   },
   "suggestedOps.action.rename": "Перейменувати",
   "@suggestedOps.action.rename": {
@@ -83,6 +83,11 @@
   "@suggestedOps.action.extract": {
     "sourceHash": "c15301c"
   },
+  "suggestedOps.groupTitle": "<actionPart>{action}</actionPart> <titlePart>{title}</titlePart>",
+  "@suggestedOps.groupTitle": {
+    "sourceHash": "201c1fc",
+    "sameAsSourceJustification": "Tags and placeholders only: Ukrainian puts the action verb first, like English («Перемістити Old installers»), with a plain space between."
+  },
   "suggestedOps.approve.move": "Перемістити {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}",
   "@suggestedOps.approve.move": {
     "sourceHash": "4c89041"
@@ -91,13 +96,13 @@
   "@suggestedOps.approve.copy": {
     "sourceHash": "e10c490"
   },
-  "suggestedOps.approve.trash": "Перемістити {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}} у Смітник",
+  "suggestedOps.approve.trash": "{platform, select, windows {Видалити {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}} other {Перемістити {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}} у Смітник}}",
   "@suggestedOps.approve.trash": {
-    "sourceHash": "3c82946"
+    "sourceHash": "fa0db8d"
   },
-  "suggestedOps.approve.delete": "Видалити {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}",
+  "suggestedOps.approve.delete": "{platform, select, windows {Видалити остаточно {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}} other {Видалити {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}}}",
   "@suggestedOps.approve.delete": {
-    "sourceHash": "218cf04"
+    "sourceHash": "cfb3b70"
   },
   "suggestedOps.approve.rename": "Перейменувати {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}",
   "@suggestedOps.approve.rename": {
@@ -139,17 +144,17 @@
   "@suggestedOps.facts.archive": {
     "sourceHash": "66f4804"
   },
-  "suggestedOps.facts.trash": "Смітник",
+  "suggestedOps.facts.trash": "{platform, select, windows {Кошик} other {Смітник}}",
   "@suggestedOps.facts.trash": {
-    "sourceHash": "4e42c6e"
+    "sourceHash": "7b1fc0a"
   },
   "suggestedOps.facts.severalFolders": "Кілька папок",
   "@suggestedOps.facts.severalFolders": {
     "sourceHash": "7c32950"
   },
-  "suggestedOps.reversible.trash": "Це можна відмінити: {count, plural, =1 {елемент потрапить} one {елементи потраплять} few {елементи потраплять} many {елементи потраплять} other {елементи потраплять}} у Смітник",
+  "suggestedOps.reversible.trash": "{platform, select, windows {Це можна відмінити: {count, plural, =1 {елемент потрапить} one {елементи потраплять} few {елементи потраплять} many {елементи потраплять} other {елементи потраплять}} у Кошик} other {Це можна відмінити: {count, plural, =1 {елемент потрапить} one {елементи потраплять} few {елементи потраплять} many {елементи потраплять} other {елементи потраплять}} у Смітник}}",
   "@suggestedOps.reversible.trash": {
-    "sourceHash": "55bf957"
+    "sourceHash": "e42e327"
   },
   "suggestedOps.reversible.moveBack": "Це можна відмінити: Cmdr може перемістити {count, plural, =1 {елемент} one {елементи} few {елементи} many {елементи} other {елементи}} назад",
   "@suggestedOps.reversible.moveBack": {
@@ -175,13 +180,13 @@
   "@suggestedOps.irreversible.delete": {
     "sourceHash": "e32da9a"
   },
-  "suggestedOps.noTrash": "На цьому диску немає Смітника",
+  "suggestedOps.noTrash": "{platform, select, windows {На цьому диску немає Кошика} other {На цьому диску немає Смітника}}",
   "@suggestedOps.noTrash": {
-    "sourceHash": "38a6adc"
+    "sourceHash": "31f0f36"
   },
-  "suggestedOps.noTrashTooltip": "На диску з цими файлами немає Смітника, тож схвалення видалить їх назавжди.",
+  "suggestedOps.noTrashTooltip": "{platform, select, windows {На диску з цими файлами немає Кошика, тож схвалення видалить їх назавжди.} other {На диску з цими файлами немає Смітника, тож схвалення видалить їх назавжди.}}",
   "@suggestedOps.noTrashTooltip": {
-    "sourceHash": "4327cb2"
+    "sourceHash": "e13c954"
   },
   "suggestedOps.irreversible.overwrite": "Це не можна відмінити: наявний архів буде замінено",
   "@suggestedOps.irreversible.overwrite": {
@@ -263,6 +268,14 @@
   "@suggestedOps.columnModified": {
     "sourceHash": "0fe1058"
   },
+  "suggestedOps.factUnknownSize": "Невідомий",
+  "@suggestedOps.factUnknownSize": {
+    "sourceHash": "b764cdc"
+  },
+  "suggestedOps.factUnknownDate": "Невідома",
+  "@suggestedOps.factUnknownDate": {
+    "sourceHash": "b764cdc"
+  },
   "suggestedOps.factChanged": "Змінено після пропозиції",
   "@suggestedOps.factChanged": {
     "sourceHash": "958780a"
@@ -290,10 +303,6 @@
   "suggestedOps.sourceGone": "Диска, на якому були ці файли, більше немає, тож їхні розміри й дати показано на момент, коли ШІ це запропонував.",
   "@suggestedOps.sourceGone": {
     "sourceHash": "1b30de5"
-  },
-  "suggestedOps.factUnknown": "Невідомо",
-  "@suggestedOps.factUnknown": {
-    "sourceHash": "b764cdc"
   },
   "suggestedOps.includeFile": "Включити «{name}»",
   "@suggestedOps.includeFile": {
@@ -427,9 +436,9 @@
   "@suggestedOps.server.sharesAffected": {
     "sourceHash": "390f931"
   },
-  "suggestedOps.indicatorTooltip": "На вас чекають пропозиції ШІ. Клацніть, щоб перевірити їх.",
+  "suggestedOps.indicatorTooltip": "{platform, select, windows {На вас чекають пропозиції ШІ. Виберіть, щоб перевірити їх.} other {На вас чекають пропозиції ШІ. Клацніть, щоб перевірити їх.}}",
   "@suggestedOps.indicatorTooltip": {
-    "sourceHash": "4508b0b"
+    "sourceHash": "3c813c4"
   },
   "suggestedOps.newNameTaken": "Назву вже зайнято",
   "@suggestedOps.newNameTaken": {

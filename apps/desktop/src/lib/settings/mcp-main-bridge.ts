@@ -10,11 +10,18 @@
  */
 
 import { emit, listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { getSettingDefinition, settingsRegistry } from './settings-registry'
+import {
+  getDefaultValue,
+  getSettingDefinition,
+  settingRendersHere,
+  settingsRegistry,
+  validateSettingWrite,
+} from './settings-registry'
 import { getSetting, setSetting, isModified } from './settings-store'
+import { MASKED, holdsMaskedPlaceholder, maskSecrets } from './setting-secret-mask'
 import type { SettingDefinition, SettingId, SettingsValues } from './types'
 import { getEffectiveShortcuts, getDefaultShortcuts, isShortcutModified } from '#lib/shortcuts/index.js'
-import { commands } from '#lib/commands/command-registry.js'
+import { listedCommands } from '#lib/commands/command-registry.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getSettingLock, isSettingManaged } from '#lib/managed-policy/managed-policy.svelte.js'
 import { lockAllowsWrite } from '#lib/managed-policy/overlay.js'
@@ -31,18 +38,15 @@ interface GetAllSettingsPayload {
   requestId: string
 }
 
-const maskedPlaceholder = '********'
-
-/** Returns true for settings that contain secrets (API keys, tokens, etc.). AI provider API keys
- *  live in the OS secret store now, so `ai.cloudProviderConfigs` no longer needs special-case
- *  redaction: it only holds model and base URL. */
+/** A setting whose whole value stays home, whatever it looks like. Every other value still passes
+ *  `maskSecrets`: AI provider keys live in the OS secret store, but a base URL can carry a credential. */
 function isSensitive(def: SettingDefinition): boolean {
-  return def.component === 'password-input'
+  return def.component === 'password-input' || def.mcpMasked === true
 }
 
 /** Mask a sensitive value for safe display. */
 function maskValue(_def: SettingDefinition, value: unknown): unknown {
-  return typeof value === 'string' && value.length > 0 ? maskedPlaceholder : ''
+  return typeof value === 'string' && value.length > 0 ? MASKED : ''
 }
 
 /** Build a YAML representation of all settings grouped by section. */
@@ -51,7 +55,8 @@ function buildAllSettingsYaml(): string {
 
   // Group settings by top-level section
   const sectionMap = new Map<string, typeof settingsRegistry>()
-  for (const def of settingsRegistry) {
+  // A setting for a feature this OS lacks (`needsCapability`) renders nowhere, so it isn't offered.
+  for (const def of settingsRegistry.filter(settingRendersHere)) {
     const sectionKey = def.section.join(' > ')
     const existing = sectionMap.get(sectionKey) ?? []
     existing.push(def)
@@ -68,10 +73,11 @@ function buildAllSettingsYaml(): string {
       const sensitive = isSensitive(def)
 
       const displayValue = sensitive ? maskValue(def, value) : value
-      const displayDefault = sensitive ? maskValue(def, def.default) : def.default
+      const defaultValue = getDefaultValue(id)
+      const displayDefault = sensitive ? maskValue(def, defaultValue) : defaultValue
 
       lines.push(`  - id: ${def.id}`)
-      lines.push(`    label: "${def.label}"`)
+      lines.push(`    label: ${JSON.stringify(def.label)}`)
       lines.push(`    type: ${def.type}`)
       lines.push(`    value: ${formatYamlValue(displayValue)}`)
       lines.push(`    default: ${formatYamlValue(displayDefault)}`)
@@ -81,6 +87,9 @@ function buildAllSettingsYaml(): string {
       }
       if (def.mcpSettable !== undefined) {
         lines.push(`    mcpSettable: ${String(def.mcpSettable)}`)
+      }
+      if (def.mcpAskFree) {
+        lines.push('    mcpAskFree: true')
       }
       // `value` above is already what the setting READS as under the policy; this says why.
       if (isSettingManaged(id)) {
@@ -92,26 +101,26 @@ function buildAllSettingsYaml(): string {
   // Include shortcuts
   lines.push('')
   lines.push('shortcuts:')
-  for (const cmd of commands) {
+  for (const cmd of listedCommands()) {
     const shortcuts = getEffectiveShortcuts(cmd.id)
     const defaults = getDefaultShortcuts(cmd.id)
     const modified = isShortcutModified(cmd.id)
 
     lines.push(`  - id: ${cmd.id}`)
-    lines.push(`    name: "${cmd.name}"`)
+    lines.push(`    name: ${JSON.stringify(cmd.name)}`)
     lines.push(`    scope: ${cmd.scope}`)
-    lines.push(`    shortcuts: [${shortcuts.map((s) => `"${s}"`).join(', ')}]`)
-    lines.push(`    defaults: [${defaults.map((s) => `"${s}"`).join(', ')}]`)
+    lines.push(`    shortcuts: ${formatYamlValue(shortcuts)}`)
+    lines.push(`    defaults: ${formatYamlValue(defaults)}`)
     lines.push(`    modified: ${String(modified)}`)
   }
 
   return lines.join('\n')
 }
 
+/** The one way a value gets into the YAML: masked, then JSON, which YAML reads as a flow scalar, so
+ *  a quote or a newline in a value can't end its row and forge another one. */
 function formatYamlValue(value: unknown): string {
-  if (typeof value === 'string') return `"${value}"`
-  if (typeof value === 'boolean' || typeof value === 'number') return String(value)
-  return JSON.stringify(value)
+  return JSON.stringify(maskSecrets(value))
 }
 
 async function handleGetAllSettings(event: { payload: GetAllSettingsPayload }): Promise<void> {
@@ -139,11 +148,15 @@ interface SetSettingPayload {
 }
 
 /** Why `set_setting` refused a write, carried in the response beside the sentence. */
-type SetSettingRefusal = 'notSettableOverMcp' | 'onlyOffOverMcp' | 'managedByOrganization'
+type SetSettingRefusal = 'notSettableOverMcp' | 'onlyOffOverMcp' | 'managedByOrganization' | 'invalidValue'
+
+/** What a client hears when the value it sent holds `cmdr://settings`'s mask. */
+const HOLDS_THE_MASK = `it holds the placeholder ${MASKED}, which stands for a part of the value only the person can see. Ask them to change it in Cmdr itself.`
 
 async function handleSetSetting(event: { payload: SetSettingPayload }): Promise<void> {
   const { requestId, settingId, value } = event.payload
-  log.debug('Handling mcp-set-setting: {settingId} = {value}', { settingId, value })
+  // ❌ Never the value: a tool's argument stays out of the logs.
+  log.debug('Handling mcp-set-setting: {settingId}', { settingId })
 
   // A setting that records a person's consent answer is theirs alone to change: an AI client
   // must never undo it. Decided by the registry's typed `mcpSettable`, ❌ never an id match.
@@ -173,6 +186,15 @@ async function handleSetSetting(event: { payload: SetSettingPayload }): Promise<
     return
   }
 
+  // `cmdr://settings` shows a masked form, so a client copying a value it read would write the mask.
+  // Here as well as in the question, since direct mode skips the question.
+  if (holdsMaskedPlaceholder(value)) {
+    const refusal: SetSettingRefusal = 'invalidValue'
+    log.warn('Refused an MCP write to {settingId}: it holds the mask', { settingId })
+    await emit('mcp-response', { requestId, ok: false, refusal, error: `'${settingId}': ${HOLDS_THE_MASK}` })
+    return
+  }
+
   // The organization's policy. The backend refuses first (`managed_policy::refuses_write`), so
   // this only catches a policy change racing the round trip; `setSetting` would refuse silently.
   if (!lockAllowsWrite(getSettingLock(settingId), value)) {
@@ -198,6 +220,58 @@ async function handleSetSetting(event: { payload: SetSettingPayload }): Promise<
 }
 
 // ============================================================================
+// mcp-describe-setting handler (what set_setting's question reads)
+// ============================================================================
+
+interface DescribeSettingPayload {
+  requestId: string
+  settingId: string
+  value: unknown
+}
+
+/** An enum option's label for `value`, so the question can name it (`null` when the setting has no
+ * options, or this value isn't one of them). */
+function optionLabel(def: SettingDefinition, value: unknown): string | null {
+  return def.constraints?.options?.find((option) => option.value === value)?.label ?? null
+}
+
+/** What the registry says about a setting and this value, for `tools/ask_plans.rs` to decide on. */
+function describeSetting(settingId: string, value: unknown): Record<string, unknown> | null {
+  const def = getSettingDefinition(settingId)
+  if (!def) return null
+  const sensitive = isSensitive(def)
+  const current: unknown = getSetting(settingId as SettingId)
+  let invalid: string | null = null
+  try {
+    validateSettingWrite(settingId, value)
+  } catch (error) {
+    invalid = error instanceof Error ? error.message : String(error)
+  }
+  // `cmdr://settings` shows a masked form, so a client copying a value it read would write the mask.
+  if (invalid === null && holdsMaskedPlaceholder(value)) invalid = HOLDS_THE_MASK
+
+  return {
+    label: def.label,
+    // ❌ Never a secret's real form: this crosses to the backend and goes up in a dialog.
+    oldValue: sensitive ? maskValue(def, current) : (current ?? null),
+    askFree: def.mcpAskFree === true,
+    mcpSettable: def.mcpSettable ?? true,
+    sensitive,
+    locked: !lockAllowsWrite(getSettingLock(settingId), value),
+    invalid,
+    // Labels are display only, and a secret's never leave: the question shows its mask alone.
+    oldValueLabel: sensitive ? null : optionLabel(def, current),
+    newValueLabel: sensitive ? null : optionLabel(def, value),
+    valueNamesApp: def.valueNamesApp === true,
+  }
+}
+
+async function handleDescribeSetting(event: { payload: DescribeSettingPayload }): Promise<void> {
+  const { requestId, settingId, value } = event.payload
+  await emit('mcp-response', { requestId, ok: true, setting: describeSetting(settingId, value) })
+}
+
+// ============================================================================
 // Setup / Cleanup
 // ============================================================================
 
@@ -205,6 +279,7 @@ async function handleSetSetting(event: { payload: SetSettingPayload }): Promise<
 export async function setupMcpMainBridge(): Promise<void> {
   unlistenFns.push(await listen<GetAllSettingsPayload>('mcp-get-all-settings', (e) => void handleGetAllSettings(e)))
   unlistenFns.push(await listen<SetSettingPayload>('mcp-set-setting', (e) => void handleSetSetting(e)))
+  unlistenFns.push(await listen<DescribeSettingPayload>('mcp-describe-setting', (e) => void handleDescribeSetting(e)))
 
   log.debug('MCP main bridge listeners set up')
 }

@@ -23,7 +23,7 @@ function createBindings(overrides: Record<string, unknown> = {}) {
     DEVICE_COUNTS: createMockAnalyticsEngine(),
     TELEMETRY_DB: createMockD1().db,
     ED25519_PRIVATE_KEY: 'deadbeef'.repeat(8),
-    RESEND_API_KEY: 'test-resend-key',
+    SMTP2GO_API_KEY: 'test-smtp2go-key',
     PRODUCT_NAME: 'Cmdr',
     SUPPORT_EMAIL: 'test@example.com',
     ADMIN_API_TOKEN: 'test-admin-token-secret',
@@ -44,7 +44,7 @@ describe('GET /download/:version/checksums', () => {
     const res = await app.request('/download/1.2.3/checksums', { headers: browserUa }, bindings)
 
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe('https://github.com/vdavid/cmdr/releases/download/v1.2.3/checksums.txt')
+    expect(res.headers.get('location')).toBe('https://download.getcmdr.com/v1.2.3/checksums.txt')
   })
 
   it('wins over the :arch route rather than being read as an architecture', async () => {
@@ -72,15 +72,39 @@ describe('GET /download/:version/checksums', () => {
   })
 })
 
+// The EU mirror (`download.getcmdr.com`) holds 0.59.0 (backfilled) and every release after it;
+// GitHub Releases keeps every version, so anything older still goes there.
+describe('GET /download: EU mirror or GitHub', () => {
+  it.each([
+    ['0.59.0', 'universal', 'https://download.getcmdr.com/v0.59.0/Cmdr_0.59.0_universal.dmg'],
+    ['0.60.0', 'x86_64', 'https://download.getcmdr.com/v0.60.0/Cmdr_0.60.0_x64.dmg'],
+    ['0.100.0', 'aarch64', 'https://download.getcmdr.com/v0.100.0/Cmdr_0.100.0_aarch64.dmg'],
+    ['0.58.0', 'universal', 'https://github.com/getcmdr/cmdr/releases/download/v0.58.0/Cmdr_0.58.0_universal.dmg'],
+    ['0.9.0', 'aarch64', 'https://github.com/getcmdr/cmdr/releases/download/v0.9.0/Cmdr_0.9.0_aarch64.dmg'],
+  ])('sends %s %s to %s', async (version, arch, location) => {
+    const res = await app.request(`/download/${version}/${arch}`, { headers: browserUa }, createBindings())
+
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe(location)
+  })
+
+  it.each([
+    ['0.59.0', 'https://download.getcmdr.com/v0.59.0/checksums.txt'],
+    ['0.58.0', 'https://github.com/getcmdr/cmdr/releases/download/v0.58.0/checksums.txt'],
+  ])('sends the checksums of %s to %s', async (version, location) => {
+    const res = await app.request(`/download/${version}/checksums`, { headers: browserUa }, createBindings())
+
+    expect(res.headers.get('location')).toBe(location)
+  })
+})
+
 describe('GET /download/:version/:arch', () => {
   it('redirects aarch64 to the matching DMG', async () => {
     const bindings = createBindings()
     const res = await app.request('/download/1.2.3/aarch64', { headers: browserUa }, bindings)
 
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe(
-      'https://github.com/vdavid/cmdr/releases/download/v1.2.3/Cmdr_1.2.3_aarch64.dmg',
-    )
+    expect(res.headers.get('location')).toBe('https://download.getcmdr.com/v1.2.3/Cmdr_1.2.3_aarch64.dmg')
   })
 
   it('redirects x86_64 to the x64-named DMG (tauri-action filename quirk)', async () => {
@@ -88,9 +112,7 @@ describe('GET /download/:version/:arch', () => {
     const res = await app.request('/download/1.2.3/x86_64', { headers: browserUa }, bindings)
 
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe(
-      'https://github.com/vdavid/cmdr/releases/download/v1.2.3/Cmdr_1.2.3_x64.dmg',
-    )
+    expect(res.headers.get('location')).toBe('https://download.getcmdr.com/v1.2.3/Cmdr_1.2.3_x64.dmg')
   })
 
   it('redirects universal to the matching DMG', async () => {
@@ -98,9 +120,7 @@ describe('GET /download/:version/:arch', () => {
     const res = await app.request('/download/1.2.3/universal', { headers: browserUa }, bindings)
 
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe(
-      'https://github.com/vdavid/cmdr/releases/download/v1.2.3/Cmdr_1.2.3_universal.dmg',
-    )
+    expect(res.headers.get('location')).toBe('https://download.getcmdr.com/v1.2.3/Cmdr_1.2.3_universal.dmg')
   })
 
   it('still records x86_64 (not x64) in D1 (filename mapping is purely cosmetic)', async () => {
@@ -359,7 +379,7 @@ describe('GET /download/latest/:arch', () => {
 
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toBe(
-      'https://github.com/vdavid/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_universal.dmg',
+      'https://github.com/getcmdr/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_universal.dmg',
     )
   })
 
@@ -370,7 +390,7 @@ describe('GET /download/latest/:arch', () => {
     const res = await app.request('/download/latest/x86_64', { headers: browserUa }, bindings)
 
     expect(res.headers.get('location')).toBe(
-      'https://github.com/vdavid/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_x64.dmg',
+      'https://github.com/getcmdr/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_x64.dmg',
     )
   })
 
@@ -393,7 +413,7 @@ describe('GET /download/latest/:arch', () => {
     const res = await app.request('/download/latest/universal', { headers: browserUa }, bindings)
 
     expect(res.headers.get('location')).toBe(
-      'https://github.com/vdavid/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_universal.dmg',
+      'https://github.com/getcmdr/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_universal.dmg',
     )
   })
 
@@ -404,7 +424,7 @@ describe('GET /download/latest/:arch', () => {
     const res = await app.request('/download/latest/universal', { headers: browserUa }, bindings)
 
     expect(res.headers.get('location')).toBe(
-      'https://github.com/vdavid/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_universal.dmg',
+      'https://github.com/getcmdr/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_universal.dmg',
     )
   })
 
@@ -416,7 +436,7 @@ describe('GET /download/latest/:arch', () => {
     const res = await app.request('/download/latest/universal', { headers: browserUa }, bindings)
 
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe('https://github.com/vdavid/cmdr/releases/latest')
+    expect(res.headers.get('location')).toBe('https://github.com/getcmdr/cmdr/releases/latest')
     expect(prepareMock).not.toHaveBeenCalled()
   })
 
@@ -428,7 +448,7 @@ describe('GET /download/latest/:arch', () => {
     const res = await app.request('/download/latest/universal', { headers: { 'user-agent': 'Slackbot 1.0' } }, bindings)
 
     expect(res.headers.get('location')).toBe(
-      'https://github.com/vdavid/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_universal.dmg',
+      'https://github.com/getcmdr/cmdr/releases/download/v0.36.2/Cmdr_0.36.2_universal.dmg',
     )
     expect(prepareMock).not.toHaveBeenCalled()
   })
@@ -501,6 +521,34 @@ describe('GET /update-check/:version', () => {
     const res = await app.request('/update-check/abc', {}, bindings)
     expect(res.status).toBe(400)
   })
+
+  // Regression: `0.58.1-pipelinetest.2` and `.3` builds got a 400 on every check, which the app
+  // logged at error and auto-sent as an error report (cmdr-reports#97, #98).
+  it('redirects a pre-release build to latest.json, so it can update to the next release', async () => {
+    const bindings = createBindings()
+    const res = await app.request('/update-check/0.58.1-pipelinetest.2?arch=aarch64', {}, bindings)
+
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe('https://getcmdr.com/latest.json')
+  })
+
+  it("doesn't count a pre-release build as an active install", async () => {
+    const { db, prepareMock } = createMockD1()
+    const bindings = createBindings({ TELEMETRY_DB: db })
+
+    await app.request('/update-check/0.58.1-rc.1?arch=aarch64', {}, bindings)
+
+    expect(prepareMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['1.2.3-', '1.2.3-a..b', '1.2.3+build.1', `1.2.3-${'a'.repeat(64)}`, '1.2.3-a/b'])(
+    'returns 400 for the malformed or oversized version %s',
+    async (version) => {
+      const bindings = createBindings()
+      const res = await app.request(`/update-check/${encodeURIComponent(version)}`, {}, bindings)
+      expect(res.status).toBe(400)
+    },
+  )
 })
 
 // The date-only salt these hashes used to carry is public and predictable, so the whole IPv4 space

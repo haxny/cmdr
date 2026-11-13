@@ -1,7 +1,21 @@
 import { Hono } from 'hono'
 import { verifyAdminAuth } from '../admin-auth'
 import type { Bindings } from '../types'
-import { resolveUaFamily } from '../user-agent'
+import {
+  assembleFunnel,
+  countryPattern,
+  type DauRow,
+  type DownloadByRefererRow,
+  type DownloadByRefRow,
+  type DownloadBySourceRow,
+  type DownloadByUaRow,
+  type FunnelRows,
+  type InstallsByChannelRow,
+  type RetentionRow,
+} from './funnel-assemble'
+
+export { assembleFunnel, normalizeCountry, unknownCountry } from './funnel-assemble'
+export type { CountryDay, FunnelDay, FunnelRows, RetentionSoFar, SparseUaFamilyCounts } from './funnel-assemble'
 
 /**
  * Per-day acquisition funnel for the analytics dashboard. One admin endpoint returns a per-UTC-day
@@ -11,106 +25,21 @@ import { resolveUaFamily } from '../user-agent'
  * Everything is bucketed by UTC day (D1 `date()` is UTC, and the Listmonk dates are normalized to UTC
  * here), so a "day" means the same window across every column.
  *
+ * Per-install facts (first beat, country, channel) come from `install_summary`, one row
+ * per install, rather than from grouping every heartbeat: `DETAILS.md` § Install summary.
+ *
+ * This file holds the queries and the route; the response shape and its assembly are in
+ * `funnel-assemble.ts`.
+ *
  * Auth: the shared ADMIN_API_TOKEN, same pattern as the other admin endpoints.
  */
 
 const funnel = new Hono<{ Bindings: Bindings }>()
 
-/** Bounds on `?days=`: at least 1, at most 90 (keeps the Listmonk page count and SQL scans small). */
+/** Bounds on `?days=`: at least 1, at most 400 (a bit over a year, for year-over-year views). */
 const minDays = 1
-const maxDays = 90
+const maxDays = 400
 const defaultDays = 30
-
-/** One UTC day of funnel data. `null` (not 0) means "we can't know this yet", e.g. retention too young. */
-export interface FunnelDay {
-  /** UTC day, `YYYY-MM-DD`. */
-  date: string
-  /** Server-side DMG downloads logged that day (raw request count, bots already filtered at write time). */
-  downloads: number
-  /** Server downloads split by attribution source. Rows before 2026-06-11 land in `other` (NULL source). */
-  downloadsBySource: { website: number; homebrew: number; other: number }
-  /**
-   * Server downloads split by first-touch channel (`ref`): a map of ref value -> count for that day.
-   * Downloads with no ref (Homebrew, direct links, return visits in a later session, and rows before
-   * migration 0009 which predate the column) are keyed under `"(none)"`. An empty object means the day
-   * had no downloads at all.
-   */
-  downloadsByRef: Record<string, number>
-  /**
-   * Server downloads split by the `Referer` host of the `/download` hit: a map of host -> count for that
-   * day. This illuminates the `(none)` first-touch bucket: a direct link to `/download` (shared on
-   * AlternativeTo, a directory, GitHub, Reddit, a forum) carries no `ref` but does arrive with a `Referer`,
-   * so its host names the page that drove it. Downloads with no referer (typed URL, privacy browser,
-   * referrer-policy strip, Homebrew/curl, and rows before migration 0010) are keyed under `"(none)"`.
-   */
-  downloadsByReferer: Record<string, number>
-  /**
-   * Server downloads split by User-Agent family for that day. Cmdr is macOS-only, so a non-macOS client
-   * fetching the `.dmg` cannot be a real install. `human` = a Mac browser, Homebrew, or curl/wget (a
-   * possible install); `bot` = a Windows/Android/Linux/X11 UA (provably impossible, excluded from
-   * `humanInstalls`); `unknown` = anything else, including a NULL UA on pre-capture rows (we can't tell,
-   * so it stays counted). See `classifyUaFamily`. Note: the scraper spoofs Mac browser UAs too, so
-   * `human` is "could be a real install", not "is one"; only `bot` is the high-confidence exclusion.
-   */
-  downloadsByUaFamily: { human: number; bot: number; unknown: number }
-  /**
-   * Downloads minus the provably-impossible `bot` (non-macOS UA) hits, i.e. `human + unknown`. A
-   * conservative install signal that drops only the clearly-fake downloads and keeps every ambiguous one.
-   */
-  humanInstalls: number
-  /** Installs whose very first heartbeat ever landed that day (a true new-install count). */
-  newInstalls: number
-  /** Distinct install ids that beat at all that day (true DAU from the heartbeat). */
-  dau: number
-  /** D7 retention for this cohort: `null` until the cohort is >= 8 days old, else a 0..1 fraction. */
-  d7Retention: number | null
-  /** Raw count behind `d7Retention` (cohort installs that beat again in [day+7, day+8)). `null` if too young. */
-  d7Retained: number | null
-  /** Newsletter + beta-list subscribers created that day (Listmonk). `null` when Listmonk is unconfigured. */
-  newsletterSignups: number | null
-}
-
-interface DownloadBySourceRow {
-  date: string
-  source: string
-  count: number
-}
-
-interface DownloadByRefRow {
-  date: string
-  ref: string
-  count: number
-}
-
-interface DownloadByRefererRow {
-  date: string
-  referer: string
-  count: number
-}
-
-interface DownloadByUaRow {
-  date: string
-  /** The family stored at write time. NULL on rows written before migration 0013. */
-  uaFamily: string | null
-  /** The raw UA. NULL once the retention sweep has cleared it, and on pre-0010 rows. */
-  userAgent: string | null
-  count: number
-}
-
-interface InstallDayRow {
-  date: string
-  newInstalls: number
-}
-
-interface DauRow {
-  date: string
-  dau: number
-}
-
-interface D7Row {
-  cohortDate: string
-  retained: number
-}
 
 /**
  * UTC `YYYY-MM-DD` strings for the last `days` days, oldest first, ending today (UTC).
@@ -126,20 +55,58 @@ export function buildDateList(days: number, now: Date): string[] {
   return dates
 }
 
+/** The UTC day `days` days after (negative: before) a `YYYY-MM-DD` day. */
+export function shiftDate(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+}
+
+/** The window every funnel query reads: from `sinceDate` through `today` (UTC days), optionally one country. */
+export interface FunnelWindow {
+  sinceDate: string
+  today: string
+  /** ISO-2, or `null` for every country. */
+  country: string | null
+}
+
+/**
+ * `?days=` as an integer in range, or null when malformed. Shared with `/admin/funnel/countries`.
+ * `parseInt` alone would read `7abc` as 7, hence the digits-only check.
+ */
+export function parseDays(raw: string | undefined): number | null {
+  if (raw === undefined) return defaultDays
+  if (!/^\d+$/.test(raw)) return null
+  const days = parseInt(raw, 10)
+  return days >= minDays && days <= maxDays ? days : null
+}
+
+export const invalidDaysMessage = `Invalid days. Use an integer ${String(minDays)}..${String(maxDays)}`
+
+/** `?country=` as an uppercase ISO-2 code, `null` when absent, or `undefined` when malformed. */
+function parseCountryFilter(raw: string | undefined): string | null | undefined {
+  if (raw === undefined || raw === '') return null
+  const country = raw.toUpperCase()
+  return countryPattern.test(country) ? country : undefined
+}
+
 /**
  * Per-day server downloads, split by source. Bots are filtered at write time, so this is the raw
  * request count of real DMG fetches. The `source` column is NULL for rows written before migration
- * 0008; those COALESCE to `other`.
+ * 0008; those COALESCE to `other`. `?2` is the country filter, NULL for every country (the same in
+ * every query below). Grouped by country too, for `FunnelDay.byCountry`.
  */
-async function queryDownloadsBySource(db: D1Database, sinceDate: string): Promise<DownloadBySourceRow[]> {
+async function queryDownloadsBySource(
+  db: D1Database,
+  sinceDate: string,
+  country: string | null,
+): Promise<DownloadBySourceRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT date(created_at) AS date, COALESCE(source, 'other') AS source, COUNT(*) AS count
+      `SELECT date(created_at) AS date, COALESCE(source, 'other') AS source, country, COUNT(*) AS count
          FROM downloads
-         WHERE date(created_at) >= ?1
-         GROUP BY date, source`,
+         WHERE date(created_at) >= ?1 AND (?2 IS NULL OR country = ?2)
+         GROUP BY date, source, country`,
     )
-    .bind(sinceDate)
+    .bind(sinceDate, country)
     .all<DownloadBySourceRow>()
   return results
 }
@@ -149,17 +116,21 @@ async function queryDownloadsBySource(db: D1Database, sinceDate: string): Promis
  * Homebrew, direct links, return visits in a later session, and rows written before migration 0009;
  * those COALESCE to the `"(none)"` bucket so the dashboard renders them as a single "no ref" channel
  * (consistent with how it shows other unknowns). The value was already sanitized at write time, so
- * grouping is on the stored value as-is.
+ * grouping is on the stored value as-is. Grouped by country too, for `CountryDay.downloadsByRef`.
  */
-async function queryDownloadsByRef(db: D1Database, sinceDate: string): Promise<DownloadByRefRow[]> {
+async function queryDownloadsByRef(
+  db: D1Database,
+  sinceDate: string,
+  country: string | null,
+): Promise<DownloadByRefRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT date(created_at) AS date, COALESCE(ref, '(none)') AS ref, COUNT(*) AS count
+      `SELECT date(created_at) AS date, COALESCE(ref, '(none)') AS ref, country, COUNT(*) AS count
          FROM downloads
-         WHERE date(created_at) >= ?1
-         GROUP BY date, ref`,
+         WHERE date(created_at) >= ?1 AND (?2 IS NULL OR country = ?2)
+         GROUP BY date, ref, country`,
     )
-    .bind(sinceDate)
+    .bind(sinceDate, country)
     .all<DownloadByRefRow>()
   return results
 }
@@ -170,17 +141,21 @@ async function queryDownloadsByRef(db: D1Database, sinceDate: string): Promise<D
  * Homebrew/curl) and for rows before migration 0010; those COALESCE to the `"(none)"` bucket. The host
  * was already sanitized at write time, so grouping is on the stored value as-is. This is a separate
  * signal from `ref`: `ref` is the website's first-touch attribution; `referer` is the raw request host,
- * which is what reveals where the direct (no-`ref`) downloads came from.
+ * which is what reveals where the direct (no-`ref`) downloads came from. Grouped by country too.
  */
-async function queryDownloadsByReferer(db: D1Database, sinceDate: string): Promise<DownloadByRefererRow[]> {
+async function queryDownloadsByReferer(
+  db: D1Database,
+  sinceDate: string,
+  country: string | null,
+): Promise<DownloadByRefererRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT date(created_at) AS date, COALESCE(referer, '(none)') AS referer, COUNT(*) AS count
+      `SELECT date(created_at) AS date, COALESCE(referer, '(none)') AS referer, country, COUNT(*) AS count
          FROM downloads
-         WHERE date(created_at) >= ?1
-         GROUP BY date, referer`,
+         WHERE date(created_at) >= ?1 AND (?2 IS NULL OR country = ?2)
+         GROUP BY date, referer, country`,
     )
-    .bind(sinceDate)
+    .bind(sinceDate, country)
     .all<DownloadByRefererRow>()
   return results
 }
@@ -192,77 +167,132 @@ async function queryDownloadsByReferer(db: D1Database, sinceDate: string): Promi
  * classifier a single pure, unit-tested function and the only place the macOS-only logic lives.
  *
  * Grouping on both columns keeps cardinality low (one row per distinct UA per day over a few hundred
- * downloads) and collapses to one row per family per day once the sweep has cleared the raw UAs.
+ * downloads) and collapses to one row per family per day and country once the sweep has cleared the
+ * raw UAs.
  */
-async function queryDownloadsByUa(db: D1Database, sinceDate: string): Promise<DownloadByUaRow[]> {
+async function queryDownloadsByUa(
+  db: D1Database,
+  sinceDate: string,
+  country: string | null,
+): Promise<DownloadByUaRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT date(created_at) AS date, ua_family AS uaFamily, user_agent AS userAgent, COUNT(*) AS count
+      `SELECT date(created_at) AS date, ua_family AS uaFamily, user_agent AS userAgent, country, COUNT(*) AS count
          FROM downloads
-         WHERE date(created_at) >= ?1
-         GROUP BY date, ua_family, user_agent`,
+         WHERE date(created_at) >= ?1 AND (?2 IS NULL OR country = ?2)
+         GROUP BY date, ua_family, user_agent, country`,
     )
-    .bind(sinceDate)
+    .bind(sinceDate, country)
     .all<DownloadByUaRow>()
   return results
 }
 
 /**
- * New installs per day: the count of install ids whose FIRST-EVER heartbeat fell on that day. We take
- * `MIN(created_at)` per `anal_id` across the WHOLE table (no date filter on the inner query, so an
- * install that first beat months ago never counts as "new" inside the window), then bucket those first
- * beats by UTC day and keep the ones inside the window.
+ * New installs per day and channel: installs whose FIRST-EVER beat (`install_summary.first_beat_at`)
+ * fell inside the window. The summary holds one row per install, so this reads installs, not beats,
+ * and an install that first beat months ago never counts as "new" here. `first_beat_at >= 'YYYY-MM-DD'`
+ * compares as text against `YYYY-MM-DD HH:MM:SS`, which keeps the index usable. The country is the
+ * first beat's (`first_beat_country`), never one gained later: `DETAILS.md` § Install summary.
  */
-async function queryNewInstalls(db: D1Database, sinceDate: string): Promise<InstallDayRow[]> {
+async function queryInstallsByChannel(
+  db: D1Database,
+  sinceDate: string,
+  country: string | null,
+): Promise<InstallsByChannelRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT date(firstBeat) AS date, COUNT(*) AS newInstalls
-         FROM (SELECT anal_id, MIN(created_at) AS firstBeat FROM heartbeat GROUP BY anal_id)
-         WHERE date(firstBeat) >= ?1
-         GROUP BY date`,
+      `SELECT date(first_beat_at) AS date, install_channel AS channel, first_beat_country AS country, COUNT(*) AS count
+         FROM install_summary
+         WHERE first_beat_at >= ?1 AND (?2 IS NULL OR first_beat_country = ?2)
+         GROUP BY date, install_channel, first_beat_country`,
     )
-    .bind(sinceDate)
-    .all<InstallDayRow>()
+    .bind(sinceDate, country)
+    .all<InstallsByChannelRow>()
   return results
 }
 
-/** Distinct install ids that beat per day (true DAU). */
-async function queryDau(db: D1Database, sinceDate: string): Promise<DauRow[]> {
+/** Distinct install ids that beat per day (true DAU); under a country filter, installs whose first beat came from it. */
+async function queryDau(db: D1Database, sinceDate: string, country: string | null): Promise<DauRow[]> {
   const { results } = await db
     .prepare(
       `SELECT date(created_at) AS date, COUNT(DISTINCT anal_id) AS dau
          FROM heartbeat
-         WHERE date(created_at) >= ?1
+         WHERE created_at >= ?1
+           AND (?2 IS NULL OR anal_id IN (SELECT anal_id FROM install_summary WHERE first_beat_country = ?2))
          GROUP BY date`,
     )
-    .bind(sinceDate)
+    .bind(sinceDate, country)
     .all<DauRow>()
   return results
 }
 
 /**
- * D7 retained count per cohort day. For each install whose first heartbeat was on cohort day X, count
- * it as retained if it has ANY heartbeat in the window [X+7d, X+8d) (i.e. exactly the 7th day after
- * install). The join pairs each install's first-beat day against its later beats; we bucket by the
- * cohort (first-beat) day. Cohorts younger than 8 days are filled with `null` later, not here.
+ * Retained installs per cohort day, day offset, and first-beat country. An install whose first beat was
+ * on day X is retained at offset n if it has ANY beat in [X+n, X+n+1). Only three windows are read, so
+ * each install's lookup (`idx_heartbeat_anal_created`) touches about three days of beats:
+ *
+ * - [X+7, X+8): D7.
+ * - [X+28, X+29): D28.
+ * - Yesterday, for cohorts 2–28 days old: a cohort n+1 days old has fully passed day n exactly at
+ *   yesterday, so this one window answers `retentionSoFar` and `d28SoFar` for every young cohort.
+ *
+ * Windows can overlap (yesterday is day seven for an eight-day-old cohort), hence `COUNT(DISTINCT)`.
+ * `?3` is yesterday, `?4` today, `?5` the oldest cohort day still short of D28 (or `?1` if later).
  */
-async function queryD7Retained(db: D1Database, sinceDate: string): Promise<D7Row[]> {
+async function queryRetention(db: D1Database, window: FunnelWindow): Promise<RetentionRow[]> {
+  const { sinceDate, today, country } = window
+  const yesterday = shiftDate(today, -1)
+  const youngSince = [sinceDate, shiftDate(today, -28)].sort()[1]
+  const horizon = (offset: number) =>
+    `SELECT s.anal_id, s.first_beat_country AS country, date(s.first_beat_at) AS cohortDate, ${String(offset)} AS dayOffset
+       FROM install_summary s
+       JOIN heartbeat h ON h.anal_id = s.anal_id
+        AND h.created_at >= date(s.first_beat_at, '+${String(offset)} days')
+        AND h.created_at <  date(s.first_beat_at, '+${String(offset + 1)} days')
+      WHERE s.first_beat_at >= ?1 AND (?2 IS NULL OR s.first_beat_country = ?2)`
   const { results } = await db
     .prepare(
-      `WITH firsts AS (
-           SELECT anal_id, date(MIN(created_at)) AS cohortDate FROM heartbeat GROUP BY anal_id
+      `SELECT cohortDate, dayOffset, country, COUNT(DISTINCT anal_id) AS retained
+         FROM (
+           ${horizon(7)}
+           UNION ALL
+           ${horizon(28)}
+           UNION ALL
+           SELECT s.anal_id, s.first_beat_country AS country, date(s.first_beat_at) AS cohortDate,
+                  CAST(julianday(?3) - julianday(date(s.first_beat_at)) AS INTEGER) AS dayOffset
+             FROM install_summary s
+             JOIN heartbeat h ON h.anal_id = s.anal_id AND h.created_at >= ?3 AND h.created_at < ?4
+            WHERE s.first_beat_at >= ?5 AND s.first_beat_at < ?3 AND (?2 IS NULL OR s.first_beat_country = ?2)
          )
-         SELECT f.cohortDate AS cohortDate, COUNT(DISTINCT f.anal_id) AS retained
-           FROM firsts f
-           JOIN heartbeat h ON h.anal_id = f.anal_id
-            AND date(h.created_at) >= date(f.cohortDate, '+7 days')
-            AND date(h.created_at) <  date(f.cohortDate, '+8 days')
-          WHERE f.cohortDate >= ?1
-          GROUP BY f.cohortDate`,
+        GROUP BY cohortDate, dayOffset, country`,
     )
-    .bind(sinceDate)
-    .all<D7Row>()
+    .bind(sinceDate, country, yesterday, today, youngSince)
+    .all<RetentionRow>()
   return results
+}
+
+/** Every D1 query the per-day funnel needs, run in parallel. */
+export async function queryFunnelRows(db: D1Database, window: FunnelWindow): Promise<FunnelRows> {
+  const { sinceDate, country } = window
+  const [downloadsBySource, downloadsByRef, downloadsByReferer, downloadsByUa, installsByChannel, dau, retention] =
+    await Promise.all([
+      queryDownloadsBySource(db, sinceDate, country),
+      queryDownloadsByRef(db, sinceDate, country),
+      queryDownloadsByReferer(db, sinceDate, country),
+      queryDownloadsByUa(db, sinceDate, country),
+      queryInstallsByChannel(db, sinceDate, country),
+      queryDau(db, sinceDate, country),
+      queryRetention(db, window),
+    ])
+  return {
+    downloadsBySource,
+    downloadsByRef,
+    downloadsByReferer,
+    downloadsByUa,
+    installsByChannel,
+    dau,
+    retention,
+  }
 }
 
 /** Resolved Listmonk config for the read-only subscriber query; `null` when any piece is missing. */
@@ -331,123 +361,34 @@ async function fetchListmonkSignupsByDay(config: ListmonkReadConfig, sinceDate: 
 }
 
 /**
- * Assemble the per-day funnel array from the raw query rows. Pure so it's unit-testable: pass the date
- * list, the D1 rows, the Listmonk per-day map (or `null` when unconfigured), and `now`. Days with no
- * rows get zeros (not `null`) for the count metrics, because a real query covering the day returned no
- * matches. D7 is `null` for cohorts younger than 8 days (we can't know yet), else the fraction.
- */
-export function assembleFunnel(
-  dates: string[],
-  downloadsBySource: DownloadBySourceRow[],
-  downloadsByRef: DownloadByRefRow[],
-  downloadsByReferer: DownloadByRefererRow[],
-  downloadsByUa: DownloadByUaRow[],
-  newInstalls: InstallDayRow[],
-  dau: DauRow[],
-  d7Retained: D7Row[],
-  signupsByDay: Map<string, number> | null,
-  now: Date,
-): FunnelDay[] {
-  const downloadsMap = new Map<string, { website: number; homebrew: number; other: number }>()
-  for (const row of downloadsBySource) {
-    const entry = downloadsMap.get(row.date) ?? { website: 0, homebrew: 0, other: 0 }
-    if (row.source === 'website') entry.website += row.count
-    else if (row.source === 'homebrew') entry.homebrew += row.count
-    else entry.other += row.count
-    downloadsMap.set(row.date, entry)
-  }
-  const refMap = new Map<string, Record<string, number>>()
-  for (const row of downloadsByRef) {
-    const entry = refMap.get(row.date) ?? {}
-    entry[row.ref] = (entry[row.ref] ?? 0) + row.count
-    refMap.set(row.date, entry)
-  }
-  const refererMap = new Map<string, Record<string, number>>()
-  for (const row of downloadsByReferer) {
-    const entry = refererMap.get(row.date) ?? {}
-    entry[row.referer] = (entry[row.referer] ?? 0) + row.count
-    refererMap.set(row.date, entry)
-  }
-  const uaFamilyMap = new Map<string, { human: number; bot: number; unknown: number }>()
-  for (const row of downloadsByUa) {
-    const entry = uaFamilyMap.get(row.date) ?? { human: 0, bot: 0, unknown: 0 }
-    entry[resolveUaFamily(row)] += row.count
-    uaFamilyMap.set(row.date, entry)
-  }
-  const newInstallsMap = new Map(newInstalls.map((r) => [r.date, r.newInstalls]))
-  const dauMap = new Map(dau.map((r) => [r.date, r.dau]))
-  const d7Map = new Map(d7Retained.map((r) => [r.cohortDate, r.retained]))
-
-  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-
-  return dates.map((date) => {
-    const bySource = downloadsMap.get(date) ?? { website: 0, homebrew: 0, other: 0 }
-    const downloads = bySource.website + bySource.homebrew + bySource.other
-    const uaFamily = uaFamilyMap.get(date) ?? { human: 0, bot: 0, unknown: 0 }
-    const installs = newInstallsMap.get(date) ?? 0
-
-    // D7 retention is knowable only when BOTH (a) the [day+7, day+8) window has fully passed (cohort day
-    // is at least 8 days before today) AND (b) the day actually had a cohort (installs > 0). A day with no
-    // new installs has no cohort to retain, so its retention is genuinely undefined (null -> dash), not 0%.
-    const cohortMs = Date.parse(`${date}T00:00:00Z`)
-    const cohortAgeDays = Math.round((todayUtcMs - cohortMs) / 86_400_000)
-    const d7Knowable = cohortAgeDays >= 8 && installs > 0
-    const retained = d7Knowable ? (d7Map.get(date) ?? 0) : null
-    const d7Retention = d7Knowable ? (retained as number) / installs : null
-
-    return {
-      date,
-      downloads,
-      downloadsBySource: bySource,
-      downloadsByRef: refMap.get(date) ?? {},
-      downloadsByReferer: refererMap.get(date) ?? {},
-      downloadsByUaFamily: uaFamily,
-      humanInstalls: uaFamily.human + uaFamily.unknown,
-      newInstalls: installs,
-      dau: dauMap.get(date) ?? 0,
-      d7Retention,
-      d7Retained: retained,
-      newsletterSignups: signupsByDay ? (signupsByDay.get(date) ?? 0) : null,
-    }
-  })
-}
-
-/**
- * GET /admin/funnel?days=N
+ * GET /admin/funnel?days=N&country=CC
  *
- * Returns `FunnelDay[]`, oldest day first, for the last N UTC days (default 30, clamped to 1..90),
- * including today (a partial day). See `FunnelDay` for the per-column meaning and reliability notes.
- * Listmonk signups degrade to `null` (not 0) when Listmonk is unconfigured or its query fails, so the
- * dashboard can tell "no signups" from "couldn't ask".
+ * Returns `FunnelDay[]`, oldest day first, for the last N UTC days (default 30, 1..400), including today
+ * (a partial day). See `FunnelDay` for the per-column meaning and reliability notes. With `country`
+ * (ISO-2), downloads filter on the download's country and installs, DAU, and retention on the install's;
+ * signups are then `null`. Listmonk signups also degrade to `null` (not 0) when Listmonk is unconfigured
+ * or its query fails, so the dashboard can tell "no signups" from "couldn't ask".
  */
 funnel.get('/admin/funnel', async (c) => {
   const authError = await verifyAdminAuth(c)
   if (authError) return authError
 
-  const rawDays = parseInt(c.req.query('days') ?? String(defaultDays), 10)
-  if (!Number.isFinite(rawDays) || rawDays < minDays || rawDays > maxDays) {
-    return c.json({ error: `Invalid days. Use an integer ${String(minDays)}..${String(maxDays)}` }, 400)
-  }
+  const days = parseDays(c.req.query('days'))
+  if (days === null) return c.json({ error: invalidDaysMessage }, 400)
+  const country = parseCountryFilter(c.req.query('country'))
+  if (country === undefined) return c.json({ error: 'Invalid country. Use an ISO 3166-1 alpha-2 code' }, 400)
 
   const now = new Date()
-  const dates = buildDateList(rawDays, now)
+  const dates = buildDateList(days, now)
   const sinceDate = dates[0]
+  const today = dates[dates.length - 1]
 
-  const db = c.env.TELEMETRY_DB
-  const [downloadsBySource, downloadsByRef, downloadsByReferer, downloadsByUa, newInstalls, dau, d7Retained] =
-    await Promise.all([
-      queryDownloadsBySource(db, sinceDate),
-      queryDownloadsByRef(db, sinceDate),
-      queryDownloadsByReferer(db, sinceDate),
-      queryDownloadsByUa(db, sinceDate),
-      queryNewInstalls(db, sinceDate),
-      queryDau(db, sinceDate),
-      queryD7Retained(db, sinceDate),
-    ])
+  const rows = await queryFunnelRows(c.env.TELEMETRY_DB, { sinceDate, today, country })
 
   // Listmonk is best-effort: a failure or missing config makes signups `null`, never breaks the funnel.
+  // It has no country, so a country view has no signups to show.
   let signupsByDay: Map<string, number> | null = null
-  const listmonk = resolveListmonkRead(c.env)
+  const listmonk = country === null ? resolveListmonkRead(c.env) : null
   if (listmonk) {
     try {
       signupsByDay = await fetchListmonkSignupsByDay(listmonk, sinceDate)
@@ -457,19 +398,7 @@ funnel.get('/admin/funnel', async (c) => {
     }
   }
 
-  const funnelDays = assembleFunnel(
-    dates,
-    downloadsBySource,
-    downloadsByRef,
-    downloadsByReferer,
-    downloadsByUa,
-    newInstalls,
-    dau,
-    d7Retained,
-    signupsByDay,
-    now,
-  )
-  return c.json(funnelDays)
+  return c.json(assembleFunnel(dates, rows, signupsByDay, now))
 })
 
 export { funnel }

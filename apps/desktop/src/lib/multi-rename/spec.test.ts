@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import presetVectors from '../../../src-tauri/src/multi_rename/foobar_preset_vectors.json'
+import presetVectors from '../../../../../crates/cmdr-multi-rename/src/foobar_preset_vectors.json'
 import { DEFAULT_SPEC, PRESET_SEEDS, insertAtCaret, specsEqual } from './spec'
 
 describe('multi-rename spec helpers', () => {

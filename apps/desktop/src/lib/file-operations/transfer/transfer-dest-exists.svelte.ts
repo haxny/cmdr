@@ -37,6 +37,9 @@ import { validateDirectoryPath } from '#lib/utils/filename-validation.js'
 import { createDebounce } from '#lib/utils/timing.js'
 import type { Logger } from '#lib/logging/logger.js'
 
+/** How long the user has to pause typing before the destination gets probed. */
+export const DEST_CHECK_DEBOUNCE_MS = 300
+
 export interface TransferDestExistsCheckDeps {
   /** Current destination path (volume-relative, or `~`-rooted for the home volume). */
   getEditedPath: () => string
@@ -114,7 +117,7 @@ export function createTransferDestExistsCheck(deps: TransferDestExistsCheckDeps)
     }
   }
 
-  const debounced = createDebounce(() => void run(), 300)
+  const debounced = createDebounce(() => void run(), DEST_CHECK_DEBOUNCE_MS)
 
   // Re-run the check whenever the destination path or volume changes.
   $effect(() => {
@@ -137,25 +140,6 @@ export function createTransferDestExistsCheck(deps: TransferDestExistsCheckDeps)
     /** Both readings of a path that repeats the place's own root folder, or `null`. */
     get rootEcho() {
       return rootEcho
-    },
-    /**
-     * One-shot, non-debounced existence probe for the compress auto-confirm gate:
-     * MCP auto-confirm must not silently overwrite an existing archive, so it needs
-     * a deterministic answer at confirm time rather than the debounced reactive
-     * state. Returns `true` when the target exists OR the answer is indeterminate
-     * (timeout / error) — the conservative choice, since "proceed only when it
-     * definitely doesn't exist" must NOT proceed on uncertainty.
-     */
-    async probeExists(): Promise<boolean> {
-      const path = deps.getEditedPath()
-      if (validateDirectoryPath(path).severity === 'error') return false
-      try {
-        const result = await destinationExists(path, deps.getSelectedVolumeId())
-        return result.timedOut || result.data
-      } catch (err) {
-        deps.log.debug('Destination existence probe failed: {error}', { error: err })
-        return true
-      }
     },
     /** Cancels a pending debounced probe (call on dialog destroy). */
     cancel() {

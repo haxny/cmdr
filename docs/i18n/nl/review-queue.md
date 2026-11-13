@@ -162,8 +162,8 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - `main.quit.title` (55 vs 45; fallback `Stoppen terwijl er nog 3 bewerkingen lopen?`) and `main.quit.body`.
 - `servers.hub.status.foundNearby` `Gevonden in de buurt` (20 vs 12), `commands.serversTogglePin.label` (30 vs 18),
   `settings.appearance.tintSmb.label`, `adb.readiness.offline`, `adb.hint.text`.
-- `fileOperations.cancelRollback.reason.*` (75–90 chars vs 50–60), `operationLog.dialog.finishRollBack` and
-  `fileOperations.rollbackConfirm.titleFinish`, `ai.cloudConsent.askCmdr.contentsRule`,
+- `fileOperations.cancelRollback.reason.*` (75–90 chars vs 50–60), `operationLog.dialog.rollBackRest` and
+  `fileOperations.rollbackConfirm.titleRest`, `ai.cloudConsent.askCmdr.contentsRule`,
   `fileOperations.delete.cloudOnlineOnlyMixedWarning`, `fileExplorer.navigation.favoritesCantAddHere`,
   `fileOperations.leftovers.stagingFolderKept`.
 - `settings.section.navigationAndFileOps` `Navigatie en bewerkingen`: fallback `Navigatie en bestandsbewerkingen` if the
@@ -229,5 +229,38 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   `hulpmiddelaanroep` felt heavier. Confirm.
 - `zoekopdracht(en)` counts searches the AI ran (the `query` term's word); `Hulpmiddelgroepen` as the Settings label;
   `geen van zijn hulpmiddelen` for "not a tool it has". Confirm they read naturally.
-- `ligt achter een link` for a DFS link (`*.linkTargetUnreachable*`), and `filtermarkering` for the typing badge
-  (`commands.paneQuickFilter.description`) have no pile precedent. Confirm they read naturally.
+- `leidt via een link` for a DFS link (`*.linkTargetUnreachable*`), and `het vakje` for the typing badge
+  (`commands.paneQuickFilter.description`, the `typing-badge` ruling) have no pile precedent. Confirm they read
+  naturally.
+
+## Cloud-AI-toestemming en AI-hulpmiddelen (`ai.cloudConsent.askCmdr.*`, `askCmdr.toolGroup.*`, `ui.toolAsk.*`)
+
+- `persoonlijke sleutel` for "private key" in `ai.cloudConsent.askCmdr.protectedContents` is Microsoft's word; macOS in
+  the pile has neither it nor `privésleutel`. Confirm.
+- `Notities` for Apple's Notes in the same key isn't in the pile's macOS bundles (`Berichten` is). Confirm it matches
+  the Dutch app name.
+- `Van sommige bestanden blijft de inhoud thuis` keeps the English image "stay home". Confirm it reads as a firm promise
+  and not as a joke.
+- `Afgehandeld: {parts}` / `Handelt af: {parts}` for "Worked through" / "Working through" (`askCmdr.toolGroup.summary`,
+  `askCmdr.toolGroup.summaryRunning`) have no pile precedent. Confirm.
+- `Stop Cmdr?` (`ui.toolAsk.quit.title`) keeps the term-consistency frame with `menu.app.quit`, where the question
+  register would otherwise say `Cmdr stoppen?`. Confirm.
+
+## Bewerkingenlogboek-boom (`operationLog.tree.*`, `commands.operationLog*`, `operationLog.rollback.refusal*`)
+
+- The checkbox verb follows English's `select` → `Selecteer` / `Deselecteer` (`Selecteer alle onderdelen`,
+  `3 van 12 geselecteerd`). `commands.operationLogRollBack.label` is the infinitive
+  `De geselecteerde onderdelen terugdraaien`, byte-identical to `fileOperations.rollbackConfirm.titleSelected` minus its
+  `?` (`i18n-terms`), against the palette's imperative. Confirm.
+- `Komt terug samen met de bovenliggende map.` for "Comes back with its folder." avoids a pronoun for an item of unknown
+  gender. Confirm.
+
+## Windows- en Linux-takken van de keymap-batch (`shortcuts.system.*`, `menu.file.quit`, `menu.view.fullScreen`, `*.trashRefused.*`)
+
+- Windows: `Sluit Cmdr af` (MS `Afsluiten` in the catalog's imperative), `prullenbak` (MS TBX), `Taakbeheer`,
+  `het Startmenu`, `het systeemmenu` (MS `system menu`; Windows never names the Alt+Space menu in its UI). Linux trash
+  is `prullenbak` too (Nautilus, Dolphin, Thunar). Confirm.
+- Coined, no source: `het beveiligingsscherm` (Ctrl+Alt+Delete), `door vensters bladeren` (Alt+Esc),
+  `een invoermethode aan- of uitzetten`. Confirm.
+- `shortcuts.scope.searchDialog` → `Zoeken en Selecteer bestanden` quotes both dialog titles verbatim, which mixes a
+  noun and an imperative. Confirm or pick a natural heading.

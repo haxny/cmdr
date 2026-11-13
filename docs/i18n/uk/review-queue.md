@@ -41,8 +41,7 @@ record the outcome in `terms.json` or `decisions.md`).
 - **Software Update** (`main.oldWebkit.body`): is «Оновлення ПЗ» the current System Settings pane name?
 - **Apple status page** (`errors.provider.iCloud.serious`): «сторінку стану систем Apple» vs Apple's own «Стан системи».
 - **VeraCrypt repair** (`errors.provider.veraCrypt.serious`): VeraCrypt's uk UI wasn't available to quote.
-- **Cloud mount** (`errors.provider.cmVolumes.*`, `errors.provider.genericCloudStorage.displayName`): «змонтоване хмарне
-  сховище», «ваш хмарний сервіс»; no template inserts them yet.
+- **Cloud mount** (`errors.provider.cmVolumes.*`): «змонтоване хмарне сховище».
 - **Tag names** (`commands.tagsToggle*.label`): confirm Finder's sidebar says Бузковий and Оранжевий (not Фіолетовий /
   Помаранчевий).
 - **Teal vs cyan** (`settings.tint.teal`, `settings.tint.cyan`): «Бірюзовий» vs «Блакитний»; distinct enough?
@@ -136,13 +135,13 @@ record the outcome in `terms.json` or `decisions.md`).
 - **Untranslated NAS/cloud labels** (`servers.refusal.reservedPortRequired`, `servers.sheet.s3GcsKeyHelp`,
   `servers.sheet.s3PathStyle`): English «Allow connections from non-privileged ports», «Interoperability», and
   «(path-style)» kept; no uk UI found to quote.
-- **Search names** (`search.walkHandoff.*`, `search.coverage.uncovered.unavailable`, `search.coverage.pressEnter`,
+- **Search names** (`search.walkHandoff.*`, `search.coverage.line.uncovered.unavailable`, `search.coverage.pressEnter`,
   `selection.action.*.tooltip`): «Пошук «*.pdf»», «охопити пошуком {drive}», «перегляне пропущене», «на панелі у фокусі»
   vs «на активній панелі».
 - **Queue rows** (`queue.row.label`, `queue.row.itemsInFolder`, `queryUi.mode.ai.label`, `queryUi.filters.type.both`,
   `queryUi.date.preset.thisMonth`/`lastMonth`): «Переміщення в Смітник 3 елементів у папці «Downloads»», «у папці
   «Macintosh HD»», «Запитайте будь-що», «Усе», «{month}, 1-ше число».
-- **Other quoted names** (`ai.secretError.keyringBody`, `menu.context.openWithOther`,
+- **Other quoted names** (`ai.secretError.body`, `menu.context.openWithOther`,
   `menu.context.shareLinkSevenDays`/`OneDay`/`OneHour`, `menu.volume.editFavoriteShortcut`,
   `transfer.metadataClass.lockedAndHidden`, `fileExplorer.navigation.groupMobile`,
   `fileExplorer.pane.fileExplorerAriaLabel`, `ui.loadingIcon.finalizing`): nested «» in «Паролі та ключі», «Іншою…» vs
@@ -195,3 +194,18 @@ record the outcome in `terms.json` or `decisions.md`).
   natural it reads.
 - **Jump badge clear** (`fileExplorer.typeToJump.clear`): «Очистити «Перехід»» needs a native check, since a screen
   reader drops the quotes.
+- **Stays home** (`ai.cloudConsent.askCmdr.protectedContents`): «Деякий вміст залишається вдома» keeps the English image
+  in a consent text; confirm it reads as "never leaves your Mac" to a native reader.
+- **Tool group header** (`askCmdr.toolGroup.summary`, `askCmdr.toolGroup.summaryRunning`): «Опрацьовано: 6 папок, 2
+  пошуки» and «Опрацювання: …» need a native check for how natural they read with counts.
+- **Operation log status words** (`operationLog.tree.statusMovedBack`, `operationLog.tree.statusRenamedBack`,
+  `operationLog.tree.rollupRolledBack`): «Переміщено назад», «Перейменовано назад», and the lowercase rollup «відкочено
+  3, пропущено 2» (lowercase to match the shipped `fileOperations.transferTree.skippedCount`, even when it stands alone
+  in the cell) need a native check.
+- **Checkbox verbs** (`commands.operationLogToggleItem.label` and siblings): «Вибрати елемент або скасувати вибір»
+  follows the select and deselect rulings; confirm it reads naturally for a checkbox.
+- **Windows feature names** (`shortcuts.system.*`, `menu.file.quit`): «Диспетчер завдань», «меню «Пуск»», «меню вікна»,
+  «екран безпеки», «увімкнення або вимкнення методу введення», and «Вийти з Cmdr» (Windows File > Exit) come from the MS
+  TBX or general Windows usage, not a live Ukrainian Windows; confirm against Ukrainian Windows 11.
+- **Binary-file banner** (`viewer.binaryWarning.body*`): «Це сирий вигляд файлу … переглянути <b>зображення</b> у
+  звичайному вигляді» repeats «вигляд»; confirm it reads naturally, or suggest a better word for "the actual".

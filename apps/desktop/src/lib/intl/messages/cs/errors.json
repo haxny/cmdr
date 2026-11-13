@@ -1073,14 +1073,6 @@
     "sourceHash": "46eeb7a",
     "sameAsSourceJustification": "Brand/product name, kept verbatim per the @key description (\"A brand name; do NOT translate\"); the cloud client's own Czech UI keeps the same name."
   },
-  "errors.provider.cmVolumes.displayName": "Připojený cloudový svazek",
-  "@errors.provider.cmVolumes.displayName": {
-    "sourceHash": "8dabeba"
-  },
-  "errors.provider.genericCloudStorage.displayName": "tvoje cloudová služba",
-  "@errors.provider.genericCloudStorage.displayName": {
-    "sourceHash": "1066349"
-  },
   "errors.provider.macDroid.transient": "Tuto složku spravuje **MacDroid**. Co můžeš zkusit:\n- Otevři MacDroid a zkontroluj, že je telefon připojený\n- Ověř, že je telefon odemčený a nastavený na režim přenosu souborů\n- Vytáhni kabel USB, zase ho zapoj a pak sem přejdi znovu",
   "@errors.provider.macDroid.transient": {
     "sourceHash": "5df1c20"
@@ -1401,6 +1393,10 @@
   "@errors.write.trashNotSupported.suggestion": {
     "sourceHash": "450dd8f"
   },
+  "errors.write.trashNotSupported.suggestionWithoutKey": "Místo toho můžete položky smazat příkazem „Smazat trvale“.",
+  "@errors.write.trashNotSupported.suggestionWithoutKey": {
+    "sourceHash": "f2f4572"
+  },
   "errors.write.connectionInterrupted.title": "Připojení přerušeno",
   "@errors.write.connectionInterrupted.title": {
     "sourceHash": "183383d"
@@ -1661,6 +1657,14 @@
   "@errors.write.trashRefused.message.folderNotWritable": {
     "sourceHash": "d2f7954"
   },
+  "errors.write.trashRefused.message.ownedByAnotherUser": "{platform, select, macos {Jiný účet na tomto Macu vlastní {count} z vybraných položek a jejich složka dovoluje přesunout položku jen jejímu vlastníkovi.} windows {Jiný účet na tomto počítači vlastní {count} z vybraných položek a jejich složka dovoluje přesunout položku jen jejímu vlastníkovi.} other {Jiný účet na tomto počítači vlastní {count} z vybraných položek a jejich složka dovoluje přesunout položku jen jejímu vlastníkovi.}}",
+  "@errors.write.trashRefused.message.ownedByAnotherUser": {
+    "sourceHash": "b65d875"
+  },
+  "errors.write.trashRefused.message.trashNotWritable": "{platform, select, windows {Do koše na této jednotce nemůže Cmdr nic vložit, a proto zůstalo na místě {count} z vybraných položek.} other {Do koše na tomto disku nemůže Cmdr nic vložit, a proto zůstalo na místě {count} z vybraných položek.}}",
+  "@errors.write.trashRefused.message.trashNotWritable": {
+    "sourceHash": "c3d5e1e"
+  },
   "errors.write.trashRefused.message.noTrashForVolume": "Vybrané položky, pro které macOS nenašel koš: {count}.",
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "702ae17"
@@ -1681,9 +1685,25 @@
   "@errors.write.trashRefused.suggestion.folderNotWritable": {
     "sourceHash": "8614665"
   },
-  "errors.write.trashRefused.suggestion.noTrashForVolume": "Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžeš položky trvale smazat zkratkou Shift+F8.",
-  "@errors.write.trashRefused.suggestion.noTrashForVolume": {
-    "sourceHash": "b6d08fa"
+  "errors.write.trashRefused.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder je přesto dokáže přesunout, když si nejdřív vyžádá heslo správce.} windows {Správce je přesto dokáže přesunout. Obraťte se na toho, kdo tento počítač spravuje.} other {Správce je přesto dokáže přesunout, třeba příkazem sudo v terminálu.}}",
+  "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
+    "sourceHash": "b2708c6"
+  },
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový Mac. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.} windows {To se může stát, když se změní oprávnění koše, třeba po přechodu na nový počítač. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.} other {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový počítač. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.}}",
+  "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
+    "sourceHash": "0025847"
+  },
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový Mac. Pořád můžete položky smazat příkazem „Smazat trvale“.} windows {To se může stát, když se změní oprávnění koše, třeba po přechodu na nový počítač. Pořád můžete položky smazat příkazem „Smazat trvale“.} other {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový počítač. Pořád můžete položky smazat příkazem „Smazat trvale“.}}",
+  "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
+    "sourceHash": "e92ef8a"
+  },
+  "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.} other {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.}}",
+  "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
+    "sourceHash": "705fa19"
+  },
+  "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky smazat příkazem „Smazat trvale“.} other {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky smazat příkazem „Smazat trvale“.}}",
+  "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
+    "sourceHash": "d582f73"
   },
   "errors.write.trashRefused.suggestion.other": "Zkontroluj níže v technických podrobnostech, co macOS nahlásil.",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1749,13 +1769,9 @@
   "@errors.write.permissionDenied.message.trash": {
     "sourceHash": "cca028a"
   },
-  "errors.write.permissionDenied.suggestion.deleteMac": "Zkontroluj, že máš do nadřazené složky přístup pro zápis. Soubor může být zamčený. Odemkni ho ve Finderu (Informace > zruš zaškrtnutí políčka Zamčeno) a zkus to znovu.",
-  "@errors.write.permissionDenied.suggestion.deleteMac": {
-    "sourceHash": "1e6e123"
-  },
-  "errors.write.permissionDenied.suggestion.deleteOther": "Zkontroluj, že máš do nadřazené složky přístup pro zápis. Soubor může být chráněný. Zkontroluj jeho oprávnění (např. příkazem chmod nebo ve správci souborů) a zkus to znovu.",
-  "@errors.write.permissionDenied.suggestion.deleteOther": {
-    "sourceHash": "650bb53"
+  "errors.write.permissionDenied.suggestion.delete": "{platform, select, macos {Zkontrolujte, že máte do nadřazené složky přístup pro zápis. Soubor může být zamčený. Odemkněte ho ve Finderu (Informace > zrušte zaškrtnutí políčka Zamčeno) a zkuste to znovu.} windows {Zkontrolujte, že máte do nadřazené složky přístup pro zápis. Soubor může být jen pro čtení: v Průzkumníku souborů otevřete jeho Vlastnosti, zrušte zaškrtnutí políčka „Jen pro čtení“ a zkuste to znovu.} other {Zkontrolujte, že máte do nadřazené složky přístup pro zápis. Soubor může být chráněný. Zkontrolujte jeho oprávnění (např. příkazem chmod nebo ve správci souborů) a zkuste to znovu.}}",
+  "@errors.write.permissionDenied.suggestion.delete": {
+    "sourceHash": "89a73d1"
   },
   "errors.write.permissionDenied.suggestion.default": "Zkontroluj, že máš do cílové složky přístup pro zápis. Možná bude potřeba odemknout zařízení nebo změnit oprávnění složky.",
   "@errors.write.permissionDenied.suggestion.default": {
@@ -1777,21 +1793,13 @@
   "@errors.write.permissionDenied.suggestion.objectStoreAccount": {
     "sourceHash": "31deca5"
   },
-  "errors.write.permissionDenied.suggestion.needsAdminMac": "K této změně jsou potřeba oprávnění správce. Pokud chceš svému účtu udělit přístup, vyber složku ve Finderu, zvol Informace a podívej se do sekce Sdílení a oprávnění.",
-  "@errors.write.permissionDenied.suggestion.needsAdminMac": {
-    "sourceHash": "674192a"
+  "errors.write.permissionDenied.suggestion.needsAdmin": "{platform, select, macos {K této změně jsou potřeba oprávnění správce. Pokud chcete svému účtu udělit přístup, vyberte složku ve Finderu, zvolte Informace a podívejte se do sekce Sdílení a oprávnění.} windows {K této změně jsou potřeba oprávnění správce. Pokud chcete svému účtu udělit přístup, otevřete v Průzkumníku souborů Vlastnosti složky a podívejte se na kartu „Zabezpečení“.} other {K této změně jsou potřeba oprávnění správce. Pokud chcete svému účtu udělit přístup, upravte oprávnění složky (například příkazem chmod) a zkuste to znovu.}}",
+  "@errors.write.permissionDenied.suggestion.needsAdmin": {
+    "sourceHash": "3425cc6"
   },
-  "errors.write.permissionDenied.suggestion.needsAdminOther": "K této změně jsou potřeba oprávnění správce. Pokud chceš svému účtu udělit přístup, uprav oprávnění složky (například příkazem chmod) a zkus to znovu.",
-  "@errors.write.permissionDenied.suggestion.needsAdminOther": {
-    "sourceHash": "5ce034b"
-  },
-  "errors.write.permissionDenied.suggestion.systemProtectedMac": "Tuto položku chrání sám macOS, takže na ní nic nezmění ani oprávnění správce. Položka může být zamčená: vyber ji ve Finderu, zvol Informace a zruš zaškrtnutí políčka Zamčeno.",
-  "@errors.write.permissionDenied.suggestion.systemProtectedMac": {
-    "sourceHash": "64a71c8"
-  },
-  "errors.write.permissionDenied.suggestion.systemProtectedOther": "Tuto položku chrání sám systém, takže na ní nic nezmění ani oprávnění správce. Položka může mít příznak ochrany, který je potřeba nejdřív zrušit.",
-  "@errors.write.permissionDenied.suggestion.systemProtectedOther": {
-    "sourceHash": "a4856dc"
+  "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {Tuto položku chrání sám macOS, takže na ní nic nezmění ani oprávnění správce. Položka může být zamčená: vyberte ji ve Finderu, zvolte Informace a zrušte zaškrtnutí políčka Zamčeno.} windows {Tuto položku chrání sám systém Windows, takže na ní samotná oprávnění správce nic nezmění. Systémové soubory obvykle patří systému Windows a je nejlepší je nechat být.} other {Tuto položku chrání sám systém, takže na ní nic nezmění ani oprávnění správce. Položka může mít příznak ochrany, který je potřeba nejdřív zrušit.}}",
+  "@errors.write.permissionDenied.suggestion.systemProtected": {
+    "sourceHash": "b1780bc"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Nemáš oprávnění číst tuto položku, takže ji nelze zkopírovat.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -1909,13 +1917,9 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
-  "errors.write.fileLocked.suggestion.mac": "Odemkni ho ve Finderu (Informace > zruš zaškrtnutí políčka Zamčeno) a zkus to znovu.",
-  "@errors.write.fileLocked.suggestion.mac": {
-    "sourceHash": "8f84de5"
-  },
-  "errors.write.fileLocked.suggestion.other": "Soubor může být chráněný. Zkontroluj jeho oprávnění (např. příkazem chmod nebo ve správci souborů) a zkus to znovu.",
-  "@errors.write.fileLocked.suggestion.other": {
-    "sourceHash": "6856879"
+  "errors.write.fileLocked.suggestion": "{platform, select, macos {Odemkněte ho ve Finderu (Informace > zrušte zaškrtnutí políčka Zamčeno) a zkuste to znovu.} windows {Soubor může být jen pro čtení. V Průzkumníku souborů otevřete jeho Vlastnosti, zrušte zaškrtnutí políčka „Jen pro čtení“ a zkuste to znovu.} other {Soubor může být chráněný. Zkontrolujte jeho oprávnění (např. příkazem chmod nebo ve správci souborů) a zkuste to znovu.}}",
+  "@errors.write.fileLocked.suggestion": {
+    "sourceHash": "2e9f5c6"
   },
   "errors.write.deletePending.title": "Soubor se právě odstraňuje",
   "@errors.write.deletePending.title": {
@@ -1928,6 +1932,18 @@
   "errors.write.deletePending.suggestion": "Chvíli počkej a zkus to znovu. Jakmile se zavře poslední popisovač, soubor zmizí. Pokud nezmizí, zavři ostatní aplikace, které můžou mít tento soubor otevřený.",
   "@errors.write.deletePending.suggestion": {
     "sourceHash": "39e64a9"
+  },
+  "errors.write.fileInUse.title": "Soubor se používá",
+  "@errors.write.fileInUse.title": {
+    "sourceHash": "c1679ff"
+  },
+  "errors.write.fileInUse.message": "Soubor na cestě {path} je otevřený jinde: v jiné aplikaci, na jiném počítači nebo přímo na serveru.",
+  "@errors.write.fileInUse.message": {
+    "sourceHash": "81c630d"
+  },
+  "errors.write.fileInUse.suggestion": "Zavřete ho tam a zkuste to znovu. Pokud to vypadá, že ho nic otevřený nemá, chvíli počkejte: server s ním možná ještě pracuje.",
+  "@errors.write.fileInUse.suggestion": {
+    "sourceHash": "020fa85"
   },
   "errors.write.sourceInColdStorage.title": "Tento soubor je archivovaný",
   "@errors.write.sourceInColdStorage.title": {
@@ -1968,6 +1984,70 @@
   "errors.write.mountedVolumeInside.suggestion.move": "Vysuň ten disk a přesuň to znovu. Pokud chceš přesunout obsah disku, otevři ho a přesuň soubory odtamtud.",
   "@errors.write.mountedVolumeInside.suggestion.move": {
     "sourceHash": "a5d37f6"
+  },
+  "errors.write.homeFolder.title": "{platform, select, windows {Uživatelskou složku prosím nemažte} other {Domovskou složku prosím nemažte}}",
+  "@errors.write.homeFolder.title": {
+    "sourceHash": "d7a7939"
+  },
+  "errors.write.homeFolder.message.isHome": "{platform, select, windows {Hej, vlastní uživatelskou složku přece smazat nemůžete.} other {Hej, vlastní domovskou složku přece smazat nemůžete.}}",
+  "@errors.write.homeFolder.message.isHome": {
+    "sourceHash": "a5d7a8a"
+  },
+  "errors.write.homeFolder.message.holdsHome": "{platform, select, windows {Složku <code>{path}</code> smazat nemůžete, protože obsahuje vaši uživatelskou složku, a tu smazat nejde.} other {Složku <code>{path}</code> smazat nemůžete, protože obsahuje vaši domovskou složku, a tu smazat nejde.}}",
+  "@errors.write.homeFolder.message.holdsHome": {
+    "sourceHash": "f11f80f"
+  },
+  "errors.write.homeFolder.suggestion.isHome": "Pokud se chcete zbavit všech svých souborů, jděte dovnitř, vyberte vše a smažte to. Pořád to ale zní jako fakt špatný nápad.",
+  "@errors.write.homeFolder.suggestion.isHome": {
+    "sourceHash": "ddf083f"
+  },
+  "errors.write.homeFolder.suggestion.holdsHome": "Pokud chcete uvolnit místo, buďte trochu konkrétnější. Pokud se chcete zbavit všeho na tomto počítači, resetujte systém do továrního nastavení.",
+  "@errors.write.homeFolder.suggestion.holdsHome": {
+    "sourceHash": "4893921"
+  },
+  "errors.write.homeFolderMove.title": "{platform, select, windows {Uživatelskou složku prosím nepřesouvejte} other {Domovskou složku prosím nepřesouvejte}}",
+  "@errors.write.homeFolderMove.title": {
+    "sourceHash": "df34b54"
+  },
+  "errors.write.homeFolderMove.message.isHome": "{platform, select, macos {Hej, vaše domovská složka má své místo přesně tam, kde je. Když ji přesunete, váš Mac vás při příštím přihlášení bude hledat na špatném místě.} windows {Hej, vaše uživatelská složka má své místo přesně tam, kde je. Když ji přesunete, systém Windows vás při příštím přihlášení bude hledat na špatném místě.} other {Hej, vaše domovská složka má své místo přesně tam, kde je. Když ji přesunete, váš počítač vás při příštím přihlášení bude hledat na špatném místě.}}",
+  "@errors.write.homeFolderMove.message.isHome": {
+    "sourceHash": "575bc91"
+  },
+  "errors.write.homeFolderMove.message.holdsHome": "{platform, select, macos {Složku <code>{path}</code> přesunout nemůžete, protože je v ní vaše domovská složka a váš Mac počítá s tím, že ji najde přesně tam, kde je.} windows {Složku <code>{path}</code> přesunout nemůžete, protože je v ní vaše uživatelská složka a systém Windows počítá s tím, že ji najde přesně tam, kde je.} other {Složku <code>{path}</code> přesunout nemůžete, protože je v ní vaše domovská složka a váš počítač ji očekává přesně tam, kde je.}}",
+  "@errors.write.homeFolderMove.message.holdsHome": {
+    "sourceHash": "870f337"
+  },
+  "errors.write.homeFolderMove.suggestion.isHome": "{platform, select, macos {Pokud chcete mít soubory jinde, jděte dovnitř, vyberte, co potřebujete, a přesuňte to. Váš Mac vám poděkuje.} windows {Pokud chcete mít soubory jinde, jděte dovnitř, vyberte, co potřebujete, a přesuňte to. Váš počítač vám poděkuje.} other {Pokud chcete mít soubory jinde, jděte dovnitř, vyberte, co potřebujete, a přesuňte to. Váš počítač vám poděkuje.}}",
+  "@errors.write.homeFolderMove.suggestion.isHome": {
+    "sourceHash": "01b6088"
+  },
+  "errors.write.homeFolderMove.suggestion.holdsHome": "Pokud chcete přesunout pár souborů, buďte trochu konkrétnější a vyberte je zevnitř.",
+  "@errors.write.homeFolderMove.suggestion.holdsHome": {
+    "sourceHash": "a766ab5"
+  },
+  "errors.write.homeFolderRename.title": "{platform, select, windows {Uživatelskou složku prosím nepřejmenovávejte} other {Domovskou složku prosím nepřejmenovávejte}}",
+  "@errors.write.homeFolderRename.title": {
+    "sourceHash": "8775009"
+  },
+  "errors.write.homeFolderRename.message.isHome": "{platform, select, macos {Hej, váš Mac zná vaši domovskou složku pod tímhle názvem. Když ji přejmenujete, při příštím přihlášení vás nenajde.} windows {Hej, systém Windows zná vaši uživatelskou složku pod tímhle názvem. Když ji přejmenujete, při příštím přihlášení vás nenajde.} other {Hej, váš počítač zná vaši domovskou složku pod tímhle názvem. Když ji přejmenujete, při příštím přihlášení vás nenajde.}}",
+  "@errors.write.homeFolderRename.message.isHome": {
+    "sourceHash": "7e7be74"
+  },
+  "errors.write.homeFolderRename.message.holdsHome": "{platform, select, macos {Složku <code>{path}</code> přejmenovat nemůžete, protože je v ní vaše domovská složka a váš Mac počítá s tím, že ji najde přesně na této cestě.} windows {Složku <code>{path}</code> přejmenovat nemůžete, protože je v ní vaše uživatelská složka a systém Windows počítá s tím, že ji najde přesně na této cestě.} other {Složku <code>{path}</code> přejmenovat nemůžete, protože je v ní vaše domovská složka a váš počítač ji očekává přesně na této cestě.}}",
+  "@errors.write.homeFolderRename.message.holdsHome": {
+    "sourceHash": "51b7f8f"
+  },
+  "errors.write.homeFolderRename.suggestion.isHomeWithKey": "{platform, select, macos {Pokud nový název opravdu potřebujete, macOS na to má opatrný postup v nastavení „Uživatelé a skupiny“. Jen to není rychlé {renameKey}.} windows {Windows nemá žádný bezpečný vestavěný způsob, jak ji přejmenovat, takže je nejlepší nechat ji, jak je.} other {Pokud nový název opravdu potřebujete, správce ho může opatrně změnit příkazem usermod po přihlášení jako jiný uživatel. Jen to není rychlé {renameKey}.}}",
+  "@errors.write.homeFolderRename.suggestion.isHomeWithKey": {
+    "sourceHash": "770e18d"
+  },
+  "errors.write.homeFolderRename.suggestion.isHomeWithoutKey": "{platform, select, macos {Pokud nový název opravdu potřebujete, macOS na to má opatrný postup v nastavení „Uživatelé a skupiny“. Jen to není rychlé přejmenování.} windows {Windows nemá žádný bezpečný vestavěný způsob, jak ji přejmenovat, takže je nejlepší nechat ji, jak je.} other {Pokud nový název opravdu potřebujete, správce ho může opatrně změnit příkazem usermod po přihlášení jako jiný uživatel. Jen to není rychlé přejmenování.}}",
+  "@errors.write.homeFolderRename.suggestion.isHomeWithoutKey": {
+    "sourceHash": "f3a1c07"
+  },
+  "errors.write.homeFolderRename.suggestion.holdsHome": "Přejmenujte raději něco uvnitř, nebo tuhle složku nechte být. Drží toho víc, než se zdá.",
+  "@errors.write.homeFolderRename.suggestion.holdsHome": {
+    "sourceHash": "aa28a28"
   },
   "errors.write.sourceChanged.title": "Tento soubor se během kopírování změnil",
   "@errors.write.sourceChanged.title": {
@@ -2213,6 +2293,10 @@
   "@errors.volume.deletePending": {
     "sourceHash": "f7d0ab7"
   },
+  "errors.volume.fileInUse": "Tento soubor je otevřený jinde. Zavřete ho tam a zkuste to znovu.",
+  "@errors.volume.fileInUse": {
+    "sourceHash": "0a16cae"
+  },
   "errors.volume.coldStorage": "Soubor „{path}“ je archivovaný. Nejdřív ho obnov v konzoli poskytovatele úložiště.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
@@ -2248,6 +2332,10 @@
   "errors.volume.needsPassword": "Tento archiv je chráněný heslem.",
   "@errors.volume.needsPassword": {
     "sourceHash": "8d9f648"
+  },
+  "errors.volume.backupNeedsPassword": "Tato záloha je chráněná heslem.",
+  "@errors.volume.backupNeedsPassword": {
+    "sourceHash": "d29bcbb"
   },
   "errors.volume.passwordRejected": "Toto heslo nefungovalo.",
   "@errors.volume.passwordRejected": {
@@ -2437,6 +2525,18 @@
   "@errors.shareList.signatureInvalid": {
     "sourceHash": "6523e32"
   },
+  "errors.shareList.negotiationInvalid": "Server „{server}“ nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl, takže Cmdr připojení ukončil. Může to způsobit server, který nefunguje správně, ale také někdo, kdo zasahuje do připojení. Pokud se to opakuje, zkontrolujte svou síť a nastavení serveru.",
+  "@errors.shareList.negotiationInvalid": {
+    "sourceHash": "80739f5"
+  },
+  "errors.shareList.encryptionUnavailable": "Server „{server}“ přijímá jen šifrovaná připojení, ale nedohodl se s Cmdrem na způsobu, jak připojení zašifrovat. Zkontrolujte nastavení šifrování SMB na serveru.",
+  "@errors.shareList.encryptionUnavailable": {
+    "sourceHash": "ea3a52f"
+  },
+  "errors.shareList.encryptionRequired": "Server „{server}“ toto připojení zašifrovat nedokáže a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“. Zkontrolujte nastavení šifrování SMB na serveru.",
+  "@errors.shareList.encryptionRequired": {
+    "sourceHash": "4dff9ea"
+  },
   "errors.shareList.protocolError": "Při zjišťování sdílených složek na serveru „{server}“ se něco pokazilo. Zkus to za chvíli znovu.",
   "@errors.shareList.protocolError": {
     "sourceHash": "da302ca"
@@ -2536,6 +2636,90 @@
   "errors.write.namedLeavesRefused.suggestion.routeCannotName": "Přesuň nebo zkopíruj je pod jejich vlastními názvy a pak je tam přejmenuj.",
   "@errors.write.namedLeavesRefused.suggestion.routeCannotName": {
     "sourceHash": "b1e881c"
+  },
+  "errors.listing.smbEncryptionRequired.title": "Připojení k této sdílené složce není šifrované",
+  "@errors.listing.smbEncryptionRequired.title": {
+    "sourceHash": "c1b612e"
+  },
+  "errors.listing.smbEncryptionRequired.explanation": "V Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“ a připojení ke složce `{path}` zašifrovat nejde, takže Cmdr složku neotevřel. Přes toto připojení se nic neposlalo.",
+  "@errors.listing.smbEncryptionRequired.explanation": {
+    "sourceHash": "5eeef51"
+  },
+  "errors.listing.smbEncryptionRequired.suggestion": "Co můžete zkusit:\n- Přihlaste se pomocí účtu: připojení jako host zašifrovat nejde\n- Zapněte šifrování SMB na serveru\n- Pokud volbu „Vždy vyžadovat šifrování SMB“ nepotřebujete, vypněte ji v Nastavení",
+  "@errors.listing.smbEncryptionRequired.suggestion": {
+    "sourceHash": "f16274b"
+  },
+  "errors.volume.encryptionRequired": "Připojení k této sdílené složce zašifrovat nejde a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“.",
+  "@errors.volume.encryptionRequired": {
+    "sourceHash": "9db2055"
+  },
+  "errors.volume.negotiationInvalid": "Server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl, takže Cmdr připojení ukončil.",
+  "@errors.volume.negotiationInvalid": {
+    "sourceHash": "4ac2873"
+  },
+  "errors.volume.encryptionUnavailable": "Tato sdílená složka přijímá jen šifrovaná připojení a server se s Cmdrem nedohodl na způsobu, jak připojení zašifrovat.",
+  "@errors.volume.encryptionUnavailable": {
+    "sourceHash": "f20d547"
+  },
+  "errors.write.smbEncryptionRequired.title": "Připojení není šifrované",
+  "@errors.write.smbEncryptionRequired.title": {
+    "sourceHash": "2b4d731"
+  },
+  "errors.write.smbEncryptionRequired.message": "Připojení ke sdílené složce zašifrovat nejde a v Cmdru je zapnutá volba „Vždy vyžadovat šifrování SMB“, takže Cmdr přenos zastavil.",
+  "@errors.write.smbEncryptionRequired.message": {
+    "sourceHash": "ec53744"
+  },
+  "errors.write.smbEncryptionRequired.suggestion": "Přihlaste se pomocí účtu místo připojení jako host, nebo zapněte šifrování SMB na serveru. Volbu „Vždy vyžadovat šifrování SMB“ můžete také vypnout v Nastavení.",
+  "@errors.write.smbEncryptionRequired.suggestion": {
+    "sourceHash": "20a90d4"
+  },
+  "errors.listing.smbNegotiationInvalid.title": "Server toto připojení nepotvrdil",
+  "@errors.listing.smbNegotiationInvalid.title": {
+    "sourceHash": "ab3a914"
+  },
+  "errors.listing.smbNegotiationInvalid.explanation": "Server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl, takže Cmdr připojení ukončil a složku `{path}` neotevřel. Může to způsobit server, který nefunguje správně, ale také někdo, kdo zasahuje do připojení.",
+  "@errors.listing.smbNegotiationInvalid.explanation": {
+    "sourceHash": "44135d7"
+  },
+  "errors.listing.smbNegotiationInvalid.suggestion": "Zkontrolujte svou síť a nastavení serveru a pak se znovu připojte.",
+  "@errors.listing.smbNegotiationInvalid.suggestion": {
+    "sourceHash": "a84a62d"
+  },
+  "errors.listing.smbEncryptionUnavailable.title": "Tato sdílená složka přijímá jen šifrovaná připojení",
+  "@errors.listing.smbEncryptionUnavailable.title": {
+    "sourceHash": "1e50748"
+  },
+  "errors.listing.smbEncryptionUnavailable.explanation": "Sdílená složka přijímá jen šifrovaná připojení a server se s Cmdrem nedohodl na způsobu, jak připojení zašifrovat, takže Cmdr složku `{path}` neotevřel.",
+  "@errors.listing.smbEncryptionUnavailable.explanation": {
+    "sourceHash": "60d4768"
+  },
+  "errors.listing.smbEncryptionUnavailable.suggestion": "Zkontrolujte nastavení šifrování SMB na serveru.",
+  "@errors.listing.smbEncryptionUnavailable.suggestion": {
+    "sourceHash": "f522ddb"
+  },
+  "errors.write.smbNegotiationInvalid.title": "Připojení není potvrzené",
+  "@errors.write.smbNegotiationInvalid.title": {
+    "sourceHash": "a4a73e3"
+  },
+  "errors.write.smbNegotiationInvalid.message": "Server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl, takže Cmdr připojení ukončil a přenos zastavil. Může to způsobit server, který nefunguje správně, ale také někdo, kdo zasahuje do připojení.",
+  "@errors.write.smbNegotiationInvalid.message": {
+    "sourceHash": "3e9802e"
+  },
+  "errors.write.smbNegotiationInvalid.suggestion": "Zkontrolujte svou síť a nastavení serveru a pak se znovu připojte.",
+  "@errors.write.smbNegotiationInvalid.suggestion": {
+    "sourceHash": "a84a62d"
+  },
+  "errors.write.smbEncryptionUnavailable.title": "Sdílená složka vyžaduje šifrování",
+  "@errors.write.smbEncryptionUnavailable.title": {
+    "sourceHash": "9986cc3"
+  },
+  "errors.write.smbEncryptionUnavailable.message": "Sdílená složka přijímá jen šifrovaná připojení a server se s Cmdrem nedohodl na způsobu, jak připojení zašifrovat, takže Cmdr přenos zastavil.",
+  "@errors.write.smbEncryptionUnavailable.message": {
+    "sourceHash": "fafa49f"
+  },
+  "errors.write.smbEncryptionUnavailable.suggestion": "Zkontrolujte nastavení šifrování SMB na serveru.",
+  "@errors.write.smbEncryptionUnavailable.suggestion": {
+    "sourceHash": "f522ddb"
   },
   "errors.listing.linkNeedsConsent.title": "Tato složka je na jiném serveru",
   "@errors.listing.linkNeedsConsent.title": {

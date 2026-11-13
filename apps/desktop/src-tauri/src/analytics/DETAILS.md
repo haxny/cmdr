@@ -35,8 +35,8 @@ A production launch (Finder, Dock, Spotlight, the updater's relaunch) sets none 
 `docs/tooling/instance-isolation.md` sets at least one. `CMDR_INSTANCE_ID` and `CMDR_DATA_DIR` carry the weight, since
 they're precisely the vars that redirect the data dir that mints the id.
 
-`every_tooling_launcher_is_recognized` pins the exact env each launcher stamps (E2E checker, i18n capture, marketing
-shots, dev wrapper). A launcher that stops tripping the gate fails that test rather than quietly minting installs
+`every_tooling_launcher_is_recognized` pins the exact env each launcher stamps (E2E checker, i18n capture, the marketing
+shots and clips launch layer, dev wrapper). A launcher that stops tripping the gate fails that test rather than quietly minting installs
 again.
 
 The five live in `apps/desktop/src-tauri/src/prod_instance.rs` rather than here, because the macOS updater's
@@ -111,9 +111,26 @@ the app being open, never the person at the keyboard (same caveat as the session
 - `uptimeSeconds`: runtime no earlier acknowledged beat reported. Always sent.
 - `events`: up to 500 spooled events, oldest first, and at most 192 KB of them (the server caps the body at 256 KB).
   Always sent, possibly empty. Each is `{ event, timestamp, id, appVersion, properties }`.
+- `installChannel`: `"homebrew"` / `"direct"` / `null`. Always sent, `null` when we can't tell. See § Install channel.
 
 20 s timeout (a beat can carry a couple of hundred KB). Endpoint: `http://localhost:8787/heartbeat` (debug) /
 `https://api.getcmdr.com/heartbeat` (release).
+
+## Install channel
+
+`install_channel.rs` probes once per process, on the first beat, in `spawn_blocking` under a 2 s timeout (the app may
+run from a hung network mount), and caches the answer, timeout included. Dev builds and non-macOS report `null` without
+probing. No `.app` bundle around `current_exe()` (`updater::installer::running_bundle`) → `null`. Otherwise
+`"homebrew"` when `/opt/homebrew/Caskroom/cmdr` or `/usr/local/Caskroom/cmdr` is a dir, else `"direct"`. `cmdr` is the
+token in `vdavid/tap` (`apps/desktop/packaging/homebrew/cmdr.rb`); a tap cask's Caskroom dir carries no tap prefix. The
+dir stays while the cask is installed, self-updates included (the cask has `auto_updates true`), and `brew uninstall`
+removes it. A custom `HOMEBREW_PREFIX` reads as `"direct"`.
+
+- **Decision: no download date.** ❌ Don't re-try the bundle's `com.apple.quarantine` timestamp: a DMG → `/Applications`
+  copy keeps only the flags and event UUID and zeroes the timestamp (`0083;00000000;;<uuid>`), Homebrew's stamp is the
+  install moment (no download-to-install lag to measure), and the only source of the real DMG date, LaunchServices'
+  `QuarantineEventsV2` database, is the user's whole download history (verified on macOS 27.0.1, a quarantined DMG
+  copied out with `cp -R`, `ditto`, and Finder, 2026-11-10).
 
 ## The event spool
 
@@ -162,6 +179,8 @@ Open set, no enum, no schema:
   `crate::analytics::events::capture("my_event", serde_json::json!({ "kind": some_enum }))`.
 - **Frontend event**: `import { trackEvent } from '#lib/tauri-commands'`, then `void trackEvent('my_event', { kind: someEnum })`.
 - Name internals after the UI; keep props categorical.
+- If it measures a `feature-status.json` feature, add it to `featureUsageDefinitions`
+  (`apps/api-server/src/admin/DETAILS.md` § Feature usage), so the dashboard's Feature usage section counts it.
 
 ## Reading a zero (before calling it a bug)
 
@@ -232,7 +251,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `mtp_connected` (backend, `crates/cmdr-mtp/src/connection/mod.rs` `connect`): no device/product props.
 - `adb_connected` (backend, `crates/cmdr-adb/src/volume/mod.rs`): no serial/model/Android-version props. Rides the
   same `AnalyticsSink` seam as the other two crate-side connection events.
-- `tag_toggled` (backend, `file_system/tags.rs` `toggle_color`, at its single exit): `action` (`applied` / `removed`),
+- `tag_toggled` (backend, `apps/desktop/src-tauri/src/file_system/tags_io.rs` `toggle_color`, at its single exit): `action` (`applied` / `removed`),
   `color` (the Finder palette's canonical name, lowercased: a closed set of seven), `item_count` bucket, `succeeded`
   bool; NEVER a tag's own text, which is user-authored content. `toggle_color` is the one op behind all three triggers
   (the seven keyboard commands, the context-menu circles, and the MCP `tag` tool), so instrumenting it covers them
@@ -271,8 +290,10 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `ask_cmdr_turn` (backend, `agent/chat/runtime/analytics.rs`, at `run_turn`'s single exit AND on the pre-turn
   refusal path): `origin` (`text` / `wake` / `outcomes` / `resume`), `outcome` (`answered` / `cancelled` / `failed` /
   `refused`), `failure` (the `AgentErrorKind` / `AgentErrorKindView` token, or `none`), `provider` (the `ProviderTag`
-  token, or `unresolved` on a refusal), `tool_turns` + `proposals` buckets; never a prompt, a reply, or anything a tool
-  read. `refused` covers the five gates that answer before a turn exists (no store, Ask Cmdr off (`ask_cmdr_off`), no cloud consent
+  token, or `unresolved` on a refusal), `preset` (the `ai.cloudProvider` preset id, `local`, or `unresolved`), `model`
+  (a public catalog model id on a catalog preset, else `other` / `local` / `unresolved`), `tool_turns` + `proposals` +
+  `busy_retries` buckets, and `stalled` (bool); never a prompt, a reply, or anything a tool read. Why `model` is
+  allowlisted by preset and shape: `agent/chat/DETAILS.md` § The turn event. `refused` covers the five gates that answer before a turn exists (no store, Ask Cmdr off (`ask_cmdr_off`), no cloud consent
   (`no_cloud_consent`), no resolvable provider,
   a local window under the floor), so the funnel has a top as well as a middle. This is the agent funnel's DENOMINATOR: the three `suggestion_group_*`
   events below only become readable against it, because a zero on them otherwise can't be told apart from a feature
@@ -286,7 +307,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   agent's north-star metric, which is why the proposal and both outcomes are all counted; `approved` counts a group
   whose operation STARTED, not a claim (`agent/suggested_ops/DETAILS.md` § The metric). Never a path, file name,
   rationale, or selector pattern.
-- `rename_plan_from_cut_listing` (backend, `../agent/tools/propose/rename/cut_listing.rs`, when a rename plan stages):
+- `rename_plan_from_cut_listing` (backend, `../tools/propose/rename/cut_listing.rs`, when a rename plan stages):
   fires only when the thread's latest `list_pane_files` result was cut (`returned < total`) and the plan renames files
   in that folder. `rows` (the plan's rows in that folder), `listing_returned`, and `listing_total` buckets, plus
   `coverage` (`within_returned` / `beyond_returned` / `matches_total` / `beyond_total`). It exists to decide #214's
@@ -314,7 +335,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `editor_opened` (frontend, same file, `file.edit`): no props. F4 hands the file to the OS's text editor (`open -t`),
   so nothing downstream can count it, and the file's name and extension are exactly what must never cross.
 - `drop_received` (frontend, `file-explorer/drag/drag-analytics.ts`, from `pane/drag-drop-controller.svelte.ts`
-  `handleDrop`): `origin` (`self` / `external`), `outcome` (`transfer` / `noTarget` / `samePane` / `selfDescendant`),
+  `handleDrop`): `origin` (`self` / `external`), `outcome` (`transfer` / `noTarget` / `samePane` / `selfDescendant` / `promise`, another app's file promises whose Copy dialog opens once they land / `nothingUsable`, an external drop with nothing to make a file from),
   `op` (`move` / `copy`), `item_count` bucket. **This is what makes drag readable as an INPUT PATH**:
   `file_transfer_completed` can't say how an operation was started, because by the time it settles nothing remembers,
   so `drop_received{outcome: transfer}` against the transfer total is the split between dragging and the keyboard.
@@ -367,6 +388,12 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `preferencesUnreadable` / `writeRejected` / `dockNotRestarted` / `timedOut`). ❌ Never a message string
   (`error-string-match`). `dockNotRestarted` counts here even though the tile IS stored: the person didn't get what
   they asked for on the spot.
+- `finder_extension_offered` (frontend, `#lib/reveal/finder-extension-nudge.ts`): no props, once per install at most, as
+  the toast goes up. macOS-only.
+- `finder_extension_answered` (frontend, `#lib/reveal/finder-extension-nudge-answer.ts`): `answer` (`yes` / `no` /
+  `dismissed`), and `yes` records the press, ❌ never the outcome.
+- `finder_extension_not_enabled` (frontend, same file): `reason` after an accepted offer: the `RevealHandlerBlocker`
+  variant, `stayedOff`, or `unavailable`.
 - `reveal_handler_offered` (frontend, `#lib/reveal/reveal-nudge.ts` `offerRevealHandler`): no props. Fires once per
   install at most, as the "open Show in Finder in Cmdr?" toast goes up, so it's the denominator of the reveal funnel.
   macOS-only.
@@ -377,6 +404,45 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   against `reveal_handler_answered{answer: yes}`: `heldByOtherApp` here is another file manager winning the race
   between the toast being drawn and the button being pressed, which is the one number that would justify re-reading the
   state at click time.
+- `operation_log_opened` (frontend, `#lib/operation-log/operation-log-trigger.svelte.ts` `openOperationLog`): no props.
+  The menu item, ⌥⌘L, and the palette all arrive as the one `log.operationLog` command, so a `trigger` couldn't split
+  them. Past the already-open guard, so a menu-plus-accelerator double fire counts once. The denominator
+  `operation_rollback_run` reads against.
+- `operation_rollback_run` (backend, `crates/cmdr-operations/src/rollback.rs` `spawn_managed_inverse` hands
+  `EngineEvents::rollback_settled` the initiator, whether the gate narrowed it, and the `RollbackReport`;
+  `operations_host/events.rs` `rollback_props` captures it, reading only counts and states): `initiator`
+  (the `Initiator` token), `scope` (`all` / `partial`: whether the gate handed the run a narrowed selection),
+  `item_count` bucket (items the run EXAMINED, reversed plus skipped; rows a selection left out aren't counted),
+  `outcome` (`done` / `partial` / `cancelled` / `failed`, read off the `RollbackReport`: a cancel wins, then
+  `final_state`, and a run that ended untouched without a cancel is `failed`). One per reversal that RAN, from either
+  entry point (the dialog's dispatch, a multi-operation Undo, the MCP rollback); a refusal at the gate ran nothing and
+  reports nothing. Never a path, a name, or a skip's example file.
+- `multi_rename_applied` (backend, `apps/desktop/src-tauri/src/multi_rename/analytics.rs`, from
+  `AppHost::rename_applied`, which `MultiRename::apply` in `crates/cmdr-multi-rename/src/run.rs` calls at its single
+  exit, so the sheet and the MCP tool both count): `item_count` bucket (rows the rename took, `0` on a refusal),
+  `rules` (the crate-private `rule_kinds.rs` tokens the spec used, comma-joined in a fixed order, or `none`:
+  `name_mask` / `ext_mask` / `counter` / `date` / `media_meta` / `search_replace` / `case` / `greek_to_latin` /
+  `remove_diacritics` / `normalize_unicode`), `outcome` (`started`, or the `MultiRenameError` variant's token:
+  `preview_out_of_date`, `still_reading`, `nothing_to_rename`, `read_only`, `not_connected`, `couldnt_start`,
+  `timed_out`, `session_closed`, `spec_invalid`, `selection_gone`, `failed`). Every press of Start reports, refusals
+  too. `started` means the bulk rename began; how it ended is the operation's. ❌ Never a mask, search, replacement, or
+  name. The browser demo's apply doesn't report (no analytics there).
+- `go_to_folder_used` (frontend, `#lib/go-to-path/go-to-path.ts` `goToPath`, once per jump from the ⌘G dialog):
+  `outcome` (`navigated` / `selected_file` / `nearest_ancestor`, the pane accepting it; `not_found`, the resolver's
+  `invalid`; `refused`, no volume for the target or a pane that declined; `unresolved`, the resolver's typed refusal;
+  `handed_off`, a server address the sign-in sheet took). Never the typed input or a path.
+- `image_search_used` (frontend, `#lib/search/image-search-analytics.ts`, from `ImageSearchResults.svelte`): `mode`
+  (`text`, the dialog's query over CLIP descriptions plus OCR; `similar`, a tile's look-alikes), `outcome` (`results` /
+  `no_results` / `failed`), `result_bucket` (`itemCountBucket` of every hit before the tile cap), `semantic` (any hit
+  came from the CLIP pass, so `false` everywhere reads as OCR-only installs). Its own event, not a prop on `search_used`:
+  the grid runs its own debounced query on its own clock. It fires per SETTLED query (each typing pause, like
+  `search_used{trigger: autoApply}`), only when both `mediaIndex.enabled` and `mediaIndex.showInSearch` are on; "Back to
+  search" restores without reporting again. Never the query, a path, or a snippet.
+- `download_jump_used` (frontend, `#lib/downloads/go-to-latest.ts`): `trigger` (`command`: ⌘J, the Go menu, and the
+  palette, one `downloads.goToLatest` command; `global_shortcut`: the system-wide hotkey; `toast`: the download toast's
+  own jump, to the file it advertised rather than the latest), `outcome` (`revealed` / `unreachable`, a file no pane
+  could show / `empty`, no download found / `no_access`, Downloads can't be watched). `trigger` is
+  `goToLatestDownload`'s required parameter, so a new entry point decides what it reports. Never a file name or path.
 
 ## Session length, in detail
 

@@ -12,8 +12,8 @@ use std::path::Path;
 
 use super::volume_error::git_category;
 use super::*;
-use crate::volume::VolumeError;
 use crate::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
+use crate::volume::{LockedContainer, VolumeError};
 
 // ── Errno category + reason tests ───────────────────────────────────
 //
@@ -21,7 +21,7 @@ use crate::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
 // get exercised end-to-end via `listing_error_from_volume_error`.
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn make_io_error(errno: i32) -> VolumeError {
+pub(super) fn make_io_error(errno: i32) -> VolumeError {
     VolumeError::IoError {
         message: format!("test error {}", errno).into(),
         raw_os_error: Some(errno),
@@ -298,6 +298,14 @@ fn volume_error_variants_map_correctly() {
             |r| matches!(r, ListingErrorReason::DeletePending { .. }),
         ),
         (
+            // An SMB sharing violation: another handle holds it exclusively, the
+            // same fact `EBUSY` states, and it clears once that handle closes.
+            VolumeError::FileInUse("x".into()),
+            ErrorCategory::Transient,
+            true,
+            |r| matches!(r, ListingErrorReason::ResourceBusy { .. }),
+        ),
+        (
             VolumeError::IsADirectory("x".into()),
             ErrorCategory::NeedsAction,
             false,
@@ -355,17 +363,58 @@ fn volume_error_variants_map_correctly() {
             // (its metadata is encrypted); the listing arm surfaces the dedicated
             // needs-password reason the FE renders as a prompt, NeedsAction so
             // it's recoverable by supplying the password.
-            VolumeError::NeedsPassword { wrong_attempt: false },
+            VolumeError::NeedsPassword {
+                container: LockedContainer::Archive,
+                wrong_attempt: false,
+            },
             ErrorCategory::NeedsAction,
             false,
-            |r| matches!(r, ListingErrorReason::ArchiveNeedsPassword { wrong_attempt: false }),
+            |r| {
+                matches!(
+                    r,
+                    ListingErrorReason::ArchiveNeedsPassword {
+                        container: LockedContainer::Archive,
+                        wrong_attempt: false
+                    }
+                )
+            },
         ),
         (
             // The retry case carries `wrong_attempt: true` through to the FE copy.
-            VolumeError::NeedsPassword { wrong_attempt: true },
+            VolumeError::NeedsPassword {
+                container: LockedContainer::Archive,
+                wrong_attempt: true,
+            },
             ErrorCategory::NeedsAction,
             false,
-            |r| matches!(r, ListingErrorReason::ArchiveNeedsPassword { wrong_attempt: true }),
+            |r| {
+                matches!(
+                    r,
+                    ListingErrorReason::ArchiveNeedsPassword {
+                        container: LockedContainer::Archive,
+                        wrong_attempt: true
+                    }
+                )
+            },
+        ),
+        (
+            // A locked restic repo carries its kind through, so the FE words a
+            // backup, wherever the path runs.
+            VolumeError::NeedsPassword {
+                container: LockedContainer::ResticRepo,
+                wrong_attempt: false,
+            },
+            ErrorCategory::NeedsAction,
+            false,
+            |r| {
+                matches!(
+                    r,
+                    ListingErrorReason::ArchiveNeedsPassword {
+                        container: LockedContainer::ResticRepo,
+                        wrong_attempt: false
+                    }
+                )
+            },
         ),
     ];
 
@@ -428,7 +477,7 @@ fn typed_variants_populate_path_param() {
 /// FE can interpolate (and escape) them.
 #[test]
 fn io_serious_carries_path_and_os_message() {
-    let path = Path::new("/Volumes/share/_todo_pics/photo.jpg");
+    let path = Path::new("/Volumes/share/test_photos/photo.jpg");
     let os_msg = "Protocol error: STATUS_DELETE_PENDING during Create";
     let err = VolumeError::IoError {
         message: os_msg.into(),
@@ -436,7 +485,7 @@ fn io_serious_carries_path_and_os_message() {
     };
     match listing_error_from_volume_error(&err, path).reason {
         ListingErrorReason::IoSerious { path: p, os_message } => {
-            assert_eq!(p, "/Volumes/share/_todo_pics/photo.jpg");
+            assert_eq!(p, "/Volumes/share/test_photos/photo.jpg");
             assert_eq!(os_message, os_msg);
         }
         other => panic!("IoError without errno should be IoSerious, got {other:?}"),
@@ -581,9 +630,9 @@ fn a_phone_refusal_is_the_phones() {
 #[test]
 fn a_connected_servers_refusal_is_the_servers() {
     for (path, raw_os_error) in [
-        ("sftp://ada@nas.local:22/etc/ssl", None),
-        ("webdav://ada@nas.local:443/private", None),
-        ("nfs://nas.local:2049/%2Fexport/private", Some(libc::EACCES)),
+        ("sftp://test_user_1@testnas.local:22/etc/ssl", None),
+        ("webdav://test_user_1@testnas.local:443/private", None),
+        ("nfs://testnas.local:2049/%2Fexport/private", Some(libc::EACCES)),
     ] {
         let err = VolumeError::PermissionDenied {
             path: path.to_string(),
@@ -626,6 +675,48 @@ fn remote_permission_denied_offers_no_privacy_settings_action() {
 }
 
 // ── action_kind tests ────────────────────────────────────────────────
+
+/// A share Cmdr won't open because its connection can't encrypt points at Cmdr's own setting,
+/// ❌ never System Settings, and keeps its path for the pane (#966).
+#[test]
+fn encryption_required_points_at_the_smb_encryption_setting() {
+    let path = Path::new("/Volumes/testshare/photos");
+    let listing = listing_error_from_volume_error(&VolumeError::EncryptionRequired("/Volumes/testshare".into()), path);
+    assert_eq!(listing.category, ErrorCategory::NeedsAction);
+    assert_eq!(listing.action_kind, Some(ErrorActionKind::OpenSmbEncryptionSetting));
+    assert!(
+        listing.retry_hint,
+        "a retry works once the encrypted direct connection is up or the setting is off"
+    );
+    assert!(matches!(
+        listing.reason,
+        ListingErrorReason::SmbEncryptionRequired { path } if path == "/Volumes/testshare/photos"
+    ));
+}
+
+/// A share whose server didn't confirm the negotiation, or whose encryption the session couldn't
+/// agree on, gets its own reason with its path (#1000): no retry hint (the same server answers
+/// the same) and no action (no Cmdr setting changes it).
+#[test]
+fn an_unconfirmed_negotiation_and_unavailable_encryption_have_their_own_reasons() {
+    let path = Path::new("/Volumes/testshare/photos");
+    let unconfirmed = listing_error_from_volume_error(&VolumeError::NegotiationInvalid("dialect".into()), path);
+    assert!(matches!(
+        &unconfirmed.reason,
+        ListingErrorReason::SmbNegotiationInvalid { path } if path == "/Volumes/testshare/photos"
+    ));
+    let unencrypted =
+        listing_error_from_volume_error(&VolumeError::EncryptionUnavailable("/Volumes/testshare".into()), path);
+    assert!(matches!(
+        &unencrypted.reason,
+        ListingErrorReason::SmbEncryptionUnavailable { path } if path == "/Volumes/testshare/photos"
+    ));
+    for listing in [unconfirmed, unencrypted] {
+        assert_eq!(listing.category, ErrorCategory::NeedsAction);
+        assert!(!listing.retry_hint);
+        assert_eq!(listing.action_kind, None);
+    }
+}
 
 #[test]
 fn permission_denied_volume_error_has_open_privacy_settings() {

@@ -10,14 +10,17 @@
  * The license command (`app.licenseKey`) has two states, reached through the
  * generic `nameKey` thunk; both are pinned via `updateLicenseCommandName`. The
  * carve-out below stays because the label is state-dependent, not because the
- * registry treats that command specially. The three platform-conditional commands
- * (`file.showInFinder` / `file.getInfo` / `file.quickLook`) resolve their name
- * by `isMacOS()`; the test runs under jsdom (non-macOS), so it pins the
- * non-macOS labels and asserts the macOS catalog keys exist separately.
+ * registry treats that command specially. These goldens pin the English a Mac
+ * shows, so the platform is switched to macOS before the registry is imported.
+ * The three commands named after another OS feature (`file.showInFinder` /
+ * `file.getInfo` / `file.quickLook`) each read one key whose value carries a
+ * branch per OS; their Windows and Linux names are pinned below.
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, onTestFinished, vi } from 'vitest'
 import { commands, updateCliCommandName, updateLicenseCommandName } from './command-registry'
-import { tString } from '#lib/intl/messages.svelte.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+vi.hoisted(() => vi.stubGlobal('__CMDR_PLATFORM__', 'macos'))
 
 /** id → exact pre-migration English `name`. */
 const EXPECTED_NAMES: Record<string, string> = {
@@ -26,7 +29,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'app.hideOthers': 'Hide others',
   'app.showAll': 'Show all',
   'app.about': 'About Cmdr',
-  'app.acknowledgements': 'Acknowledgements\u2026',
+  'app.acknowledgements': 'Acknowledgements',
   // 'app.licenseKey' is state-dependent; pinned separately below.
   'app.commandPalette': 'Open command palette',
   'app.settings': 'Open settings',
@@ -84,6 +87,9 @@ const EXPECTED_NAMES: Record<string, string> = {
   'viewer.toggleImageZoom': 'Switch the image between fit and actual size',
   'viewer.goBack': 'Go back to the previous document',
   'viewer.goForward': 'Go forward to the next document',
+  'viewer.search': 'Search in the file',
+  'viewer.toggleSearchRegex': 'Turn regex search on or off',
+  'viewer.toggleSearchCase': 'Turn case-sensitive search on or off',
   'help.sendErrorReport': 'Send error report…',
   'help.whatsNew': 'What’s new',
   'feedback.send': 'Send feedback',
@@ -91,7 +97,13 @@ const EXPECTED_NAMES: Record<string, string> = {
   'suggestedOps.show': 'AI suggestions',
   'askCmdr.toggle': 'Ask Cmdr',
   'askCmdr.newChat': 'New Ask Cmdr chat',
+  'askCmdr.find': 'Find in chat',
+  'askCmdr.findNext': 'Next match in chat',
+  'askCmdr.findPrevious': 'Previous match in chat',
   'search.open': 'Search files',
+  'search.newQuery': 'Start a new search',
+  'search.toggleRecent': 'Show or hide recent searches',
+  'search.modeByNumber': 'Switch to the search mode with that number',
   'nav.goToPath': 'Go to folder…',
   'favorites.add': 'Add to favorites',
   'favorites.open': 'Show favorites',
@@ -110,6 +122,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'view.zoom.set150': 'Zoom to 150%',
   'view.zoom.in': 'Zoom in',
   'view.zoom.out': 'Zoom out',
+  'view.toggleFullScreen': 'Toggle full screen',
   'sort.byName': 'Sort by name',
   'sort.byExtension': 'Sort by extension',
   'sort.byModified': 'Sort by date modified',
@@ -146,8 +159,8 @@ const EXPECTED_NAMES: Record<string, string> = {
   'tab.moveRight': 'Move tab right',
   'tab.moveToOtherPane': 'Move tab to other pane',
   'tab.mcpAction': 'Pane tab action',
-  'nav.up': 'Select previous file',
-  'nav.down': 'Select next file',
+  'nav.up': 'Move cursor to previous item',
+  'nav.down': 'Move cursor to next item',
   'nav.open': 'Open file or folder',
   'nav.parent': 'Go to parent folder',
   'nav.home': 'Go to first file',
@@ -186,6 +199,12 @@ const EXPECTED_NAMES: Record<string, string> = {
   'multiRename.moveRowUp': 'Move the file up in the rename order',
   'multiRename.moveRowDown': 'Move the file down in the rename order',
   'multiRename.rename': 'Rename the files',
+  'operationLog.goToItems': 'Go to the operation’s items',
+  'operationLog.toggleItem': 'Select or deselect the item',
+  'operationLog.toggleItemAndDown': 'Select or deselect the item, then move down',
+  'operationLog.selectAll': 'Select every item',
+  'operationLog.deselectAll': 'Deselect every item',
+  'operationLog.rollBack': 'Roll back the selected items',
   'file.view': 'View',
   'file.edit': 'Edit in default editor',
   'file.copy': 'Copy',
@@ -203,8 +222,8 @@ const EXPECTED_NAMES: Record<string, string> = {
   'file.deletePermanently': 'Delete permanently',
   'file.goToTrash': 'Go to trash',
   'dialog.confirm': 'Confirm the dialog on screen',
-  // Platform-conditional names resolve to the non-macOS label under jsdom.
-  'file.showInFinder': 'Show in file manager',
+  // Platform-conditional names resolve to the macOS label here.
+  'file.showInFinder': 'Show in Finder',
   'file.openTerminalHere': 'Open terminal here',
   'file.copyPath': 'Copy path to clipboard',
   'file.copyCurrentDirectoryPath': 'Copy current folder path',
@@ -212,8 +231,8 @@ const EXPECTED_NAMES: Record<string, string> = {
   'file.copyShareLink': 'Copy share link (seven days)',
   'file.copyShareLinkOneDay': 'Copy share link (one day)',
   'file.copyShareLinkOneHour': 'Copy share link (one hour)',
-  'file.getInfo': 'File properties',
-  'file.quickLook': 'Preview',
+  'file.getInfo': 'Get info',
+  'file.quickLook': 'Quick look',
   'file.contextMenu': 'Open context menu',
   'cloud.makeOffline': 'Make available offline',
   'cloud.removeDownload': 'Remove download',
@@ -272,45 +291,46 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'file.multiRename':
     'Renames the selected files (or the file under the cursor) with a name mask, counter, and search & replace',
   'file.editTags': 'Opens the selected audio files’ tags in their own window',
-  'app.checkForUpdates': 'Check whether a newer version of Cmdr is available, and download it if so',
-  'app.toggleCliCommand': 'Type cmdr and a path in a terminal to open that file or folder in Cmdr',
-  'cmdr.openOnboarding': 'Reopen the onboarding wizard to review or change first-launch setup options',
-  'help.openShortcuts': 'Open a read-only window listing every keyboard shortcut, live-synced with your customizations',
-  'help.accessibility': 'Open the guide to Cmdr’s accessibility features on getcmdr.com',
+  'app.checkForUpdates': 'Checks whether a newer version of Cmdr is available, and downloads it if so',
+  'app.toggleCliCommand': 'Lets you type cmdr and a path in a terminal to open that file or folder in Cmdr',
+  'cmdr.openOnboarding': 'Reopens the onboarding wizard to review or change first-launch setup options',
+  'help.openShortcuts':
+    'Opens a read-only window listing every keyboard shortcut, live-synced with your customizations',
+  'help.accessibility': 'Opens the guide to Cmdr’s accessibility features on getcmdr.com',
   'queue.show':
-    'Open a window listing every running and waiting operation, where you can pause, resume, or cancel them',
-  'help.viewDebugLog': 'Watch Cmdr’s debug log live in the file viewer',
-  'help.sendErrorReport': 'Send Cmdr logs to the team to help fix something that went wrong',
-  'help.whatsNew': 'See what changed in the latest releases of Cmdr',
-  'feedback.send': 'Tell the maker of Cmdr what you think: ideas, wishes, anything',
-  'log.operationLog': 'See a history of your file operations, and roll them back',
-  'suggestedOps.show': 'Review the file operations the AI suggested, and decide what runs',
-  'askCmdr.toggle': 'Chat with an AI about your files, drives, and history',
-  'askCmdr.newChat': 'Start a fresh chat with Ask Cmdr, opening it if it’s closed',
-  'file.openTerminalHere': 'Open your terminal app in the folder you’re looking at',
-  'nav.goToPath': 'Jump the focused pane to a typed, pasted, or recent path.',
-  'file.goToTrash': 'Open the trash of the drive you’re browsing',
+    'Opens a window listing every running and waiting operation, where you can pause, resume, or cancel them',
+  'help.viewDebugLog': 'Shows Cmdr’s debug log live in the file viewer',
+  'help.sendErrorReport': 'Sends Cmdr logs to the team to help fix something that went wrong',
+  'help.whatsNew': 'Shows what changed in the latest releases of Cmdr',
+  'feedback.send': 'Lets you tell the maker of Cmdr what you think: ideas, wishes, anything',
+  'log.operationLog': 'Shows a history of your file operations, and lets you roll them back',
+  'suggestedOps.show': 'Shows the file operations the AI suggested, so you can decide what runs',
+  'askCmdr.toggle': 'Opens a chat with an AI about your files, drives, and history',
+  'askCmdr.newChat': 'Starts a fresh chat with Ask Cmdr, opening it if it’s closed',
+  'file.openTerminalHere': 'Opens your terminal app in the folder you’re looking at',
+  'nav.goToPath': 'Jumps the focused pane to a typed, pasted, or recent path.',
+  'file.goToTrash': 'Opens the trash of the drive you’re browsing',
   'favorites.add':
-    'Add the focused pane’s current folder to your favorites, so the favorites menu can take you back to it.',
-  'favorites.open': 'Open the favorites menu on the focused pane, and press a number to jump to that favorite.',
-  'downloads.goToLatest': 'Open ~/Downloads and select the most recent file.',
-  'pane.clone': 'Open this pane’s folder in the other pane too.',
+    'Adds the focused pane’s current folder to your favorites, so the favorites menu can take you back to it.',
+  'favorites.open': 'Opens the favorites menu on the focused pane, where a number key jumps to that favorite.',
+  'downloads.goToLatest': 'Opens ~/Downloads and selects the most recent file.',
+  'pane.clone': 'Opens this pane’s folder in the other pane too.',
   'pane.commandLine': 'Opens a line under the panes for cd and Cmdr commands by name. In the Full view, → opens it too',
-  'pane.quickFilter': 'Opens the filter badge on the current pattern. Press again to switch between Filter and Jump',
+  'pane.quickFilter': 'Opens the badge with what you’ve typed so far. Press again to switch between Filter and Jump',
   'pane.focusControls':
-    'Reach the focused pane’s tabs, location bar, and sort buttons from the keyboard. Arrow keys move between them, and Escape takes you back to the files.',
+    'Moves keyboard focus to the focused pane’s tabs, location bar, and sort buttons. Arrow keys move between them, and Escape takes you back to the files.',
   'app.focusNotifications':
-    'Reach the notifications and their buttons, like Undo, from the keyboard. Arrow keys move between them, and Escape takes you back.',
+    'Moves keyboard focus to the notifications and their buttons, like Undo. Arrow keys move between them, and Escape takes you back.',
   'pane.copyPathLeftToRight':
-    'Open the left pane’s location on the right. When the left pane is focused and the cursor is on a folder, that folder opens on the right instead.',
+    'Opens the left pane’s location on the right. When the left pane is focused and the cursor is on a folder, that folder opens on the right instead.',
   'pane.copyPathRightToLeft':
-    'Open the right pane’s location on the left. When the right pane is focused and the cursor is on a folder, that folder opens on the left instead.',
-  'file.duplicate': 'Make a copy of the selected files in the same folder',
-  'edit.copy': 'Copy selected files to clipboard for pasting',
-  'edit.cut': 'Cut selected files (paste will move them)',
-  'edit.paste': 'Paste files from clipboard into current folder',
-  'edit.pasteAsMove': 'Paste files from clipboard as a move',
-  'edit.undoTrash': 'Put back the files you last moved to the trash',
+    'Opens the right pane’s location on the left. When the right pane is focused and the cursor is on a folder, that folder opens on the left instead.',
+  'file.duplicate': 'Makes a copy of the selected files in the same folder',
+  'edit.copy': 'Copies selected files to the clipboard for pasting',
+  'edit.cut': 'Cuts selected files (pasting moves them)',
+  'edit.paste': 'Pastes files from the clipboard into the current folder',
+  'edit.pasteAsMove': 'Pastes files from the clipboard as a move',
+  'edit.undoTrash': 'Puts back the files you last moved to the trash',
   'file.contextMenu': 'Opens the context menu for the file under the cursor',
   'cloud.makeOffline': 'Downloads a cloud-stored file so it stays available without an internet connection',
   'cloud.removeDownload': 'Removes the local copy of a cloud file, leaving it available online only',
@@ -368,7 +388,7 @@ describe('command registry en parity', () => {
     updateLicenseCommandName(true)
     expect(commands.find((c) => c.id === 'app.licenseKey')?.name).toBe('See license details')
     updateLicenseCommandName(false)
-    expect(commands.find((c) => c.id === 'app.licenseKey')?.name).toBe('Enter license key')
+    expect(commands.find((c) => c.id === 'app.licenseKey')?.name).toBe('Enter license key…')
     updateLicenseCommandName(true) // restore default
   })
 
@@ -385,11 +405,16 @@ describe('command registry en parity', () => {
     expect(name()).toBe('Install “cmdr” command')
   })
 
-  it('the macOS platform-conditional labels exist in the catalog with the right English', () => {
-    // jsdom is non-macOS, so the registry resolves the `.other` labels above.
-    // Pin the macOS variants directly so a catalog edit can't drift them.
-    expect(tString('commands.fileShowInFinder.mac.label')).toBe('Show in Finder')
-    expect(tString('commands.fileGetInfo.mac.label')).toBe('Get info')
-    expect(tString('commands.fileQuickLook.mac.label')).toBe('Quick look')
+  it.each([
+    ['macos', 'Show in Finder', 'Get info', 'Quick look'],
+    ['windows', 'Show in File Explorer', 'Properties', 'Preview'],
+    ['linux', 'Show in file manager', 'File properties', 'Preview'],
+  ] as const)('on %s the commands named after an OS feature read that OS’s words', (platform, show, info, look) => {
+    // Resolved on every read, so the registry built above follows the platform.
+    onTestFinished(withPlatform(platform))
+    const name = (id: string): string | undefined => commands.find((c) => c.id === id)?.name
+    expect(name('file.showInFinder')).toBe(show)
+    expect(name('file.getInfo')).toBe(info)
+    expect(name('file.quickLook')).toBe(look)
   })
 })

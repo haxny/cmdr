@@ -62,10 +62,12 @@ var agentDocExclusions = []string{
 //     blocks, `fingerprint.go` + `cache.go` + `runner-sources.go` the cache
 //     itself, `common.go` the context and process handling every check runs
 //     through, and `test-log.go` the per-test record every lane records into.
+//     `procgroup_*.go` are common.go's per-OS process-group arms.
 //     `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, `webdav_ports.go`,
 //     `s3_ports.go`, and `nfs_ports.go` are the fixture vocabulary and the port
 //     env the orchestrator applies before any lane runs.
-//   - `go.mod` / `go.sum` and `check.sh` build and start the runner itself.
+//   - `go.mod` / `go.sum` and `check.sh` build and start the runner itself, and
+//     `filelock/` is the lock the stats logs and the stack leases hold.
 //
 // `TestGlobalInputsCoverWhatNoCheckCanReach` and
 // `TestRunnerCoreCoversWhatTheExecutorReaches` prove nothing else in the runner
@@ -78,8 +80,10 @@ var GlobalInputs = []string{
 	"scripts/check/go.sum",
 	"scripts/check/stack-lease/**",
 	"scripts/check/stacklease/**",
+	"scripts/check/filelock/**",
 	"scripts/check/checks/cache.go",
 	"scripts/check/checks/common.go",
+	"scripts/check/checks/procgroup_*.go",
 	"scripts/check/checks/fingerprint.go",
 	"scripts/check/checks/fixture-stacks.go",
 	"scripts/check/checks/inputs.go",
@@ -110,26 +114,35 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr", Kind: KindApp, Glob: "apps/desktop/src-tauri/**"},
 	{Pkg: "cmdr-adb", Kind: KindApp, Glob: "crates/cmdr-adb/**"},
 	{Pkg: "cmdr-archive", Kind: KindApp, Glob: "crates/cmdr-archive/**"},
+	{Pkg: "cmdr-brief-columns", Kind: KindApp, Glob: "crates/cmdr-brief-columns/**"},
 	{Pkg: "cmdr-collation", Kind: KindApp, Glob: "crates/cmdr-collation/**"},
 	{Pkg: "cmdr-sync", Kind: KindApp, Glob: "crates/cmdr-sync/**"},
 	{Pkg: "cmdr-fs", Kind: KindApp, Glob: "crates/cmdr-fs/**"},
-	{Pkg: "cmdr-fsevent-stream", Kind: KindVendored, Glob: "crates/fsevent-stream/**"},
+	{Pkg: "cmdr-fsevent-stream", Kind: KindApp, Glob: "crates/fsevent-stream/**"},
 	{Pkg: "cmdr-git", Kind: KindApp, Glob: "crates/cmdr-git/**"},
 	{Pkg: "cmdr-http", Kind: KindApp, Glob: "crates/cmdr-http/**"},
 	{Pkg: "cmdr-index", Kind: KindApp, Glob: "crates/cmdr-index/**"},
 	{Pkg: "cmdr-listing", Kind: KindApp, Glob: "crates/cmdr-listing/**"},
+	{Pkg: "cmdr-listing-wasm", Kind: KindApp, Glob: "crates/cmdr-listing-wasm/**"},
 	{Pkg: "cmdr-local", Kind: KindApp, Glob: "crates/cmdr-local/**"},
 	{Pkg: "cmdr-media-meta", Kind: KindApp, Glob: "crates/cmdr-media-meta/**"},
+	{Pkg: "cmdr-menu", Kind: KindApp, Glob: "crates/cmdr-menu/**"},
 	{Pkg: "cmdr-mtp", Kind: KindApp, Glob: "crates/cmdr-mtp/**"},
+	{Pkg: "cmdr-multi-rename", Kind: KindApp, Glob: "crates/cmdr-multi-rename/**"},
 	{Pkg: "cmdr-nfs", Kind: KindApp, Glob: "crates/cmdr-nfs/**"},
 	{Pkg: "cmdr-operation-log", Kind: KindApp, Glob: "crates/cmdr-operation-log/**"},
 	{Pkg: "cmdr-operations", Kind: KindApp, Glob: "crates/cmdr-operations/**"},
+	{Pkg: "cmdr-platform-cfg", Kind: KindApp, Glob: "crates/cmdr-platform-cfg/**"},
+	{Pkg: "cmdr-recents", Kind: KindApp, Glob: "crates/cmdr-recents/**"},
 	{Pkg: "cmdr-restic", Kind: KindApp, Glob: "crates/cmdr-restic/**"},
 	{Pkg: "cmdr-s3", Kind: KindApp, Glob: "crates/cmdr-s3/**"},
+	{Pkg: "cmdr-search", Kind: KindApp, Glob: "crates/cmdr-search/**"},
 	{Pkg: "cmdr-sftp", Kind: KindApp, Glob: "crates/cmdr-sftp/**"},
 	{Pkg: "cmdr-smb", Kind: KindApp, Glob: "crates/cmdr-smb/**"},
 	{Pkg: "cmdr-tags", Kind: KindApp, Glob: "crates/cmdr-tags/**"},
+	{Pkg: "cmdr-sort", Kind: KindApp, Glob: "crates/cmdr-sort/**"},
 	{Pkg: "cmdr-update-trust", Kind: KindApp, Glob: "crates/cmdr-update-trust/**"},
+	{Pkg: "cmdr-viewer", Kind: KindApp, Glob: "crates/cmdr-viewer/**"},
 	{Pkg: "cmdr-webdav", Kind: KindApp, Glob: "crates/cmdr-webdav/**"},
 	{Pkg: "index-query", Kind: KindTool, Glob: "crates/index-query/**"},
 	{Pkg: "operation-log-dump", Kind: KindTool, Glob: "crates/operation-log-dump/**"},
@@ -177,7 +190,17 @@ var rustWorkspaceConfigInputs = []string{
 // updater key (`updater/signature.rs` reads `updater-backup.pub`). The security
 // advisory module embeds the committed advisory list (`security_advisories/mod.rs`).
 // The frontend-bridge redaction test reads the marker vocabulary and the shared
-// case table the TS logger is tested against (`redact/fe_bridge_tests.rs`).
+// case table the TS logger is tested against (`redact/fe_bridge_tests.rs`). The browser
+// demo's event drift guard reads the generated bindings (`cmdr-listing-wasm/src/events_test.rs`).
+// The app's menu tests read the menu bar's definition and ids from `cmdr-menu`
+// (`menu/menu_items_test.rs`, `menu/context_menu_icons_test.rs`, `menu/macos_appkit.rs`).
+// The space poller's band tests read the free-percent case list the TS formatter shares
+// (`space_poller/readout.rs`). The error report's triage-settings test reads the settings'
+// typed index (`error_reporter/triage_settings.rs`). Three are read at test time rather than embedded, which makes
+// them inputs all the same: the native-string resolver's tests read the message catalogs
+// (`intl/resolve.rs`), the agent view tests the tool-label key list
+// (`tools/tests/agent_view_tests.rs`), and the encoding-inspect tests their fixtures
+// (`tools/read/inspect/tests.rs`).
 //
 // A lane carries this whenever its own set covers the tree that does the
 // embedding, which is what `TestRustInputsCoverEveryEmbeddedFile` walks the whole
@@ -187,15 +210,28 @@ var rustWorkspaceConfigInputs = []string{
 // edits and reported a green describing the previous content.
 var rustEmbeddedInputs = []string{
 	"CHANGELOG.md",
+	"apps/desktop/src/lib/ask-cmdr/ask-cmdr-tool-label-keys.ts",
 	"apps/desktop/src/lib/commands/command-ids.ts",
+	"apps/desktop/src/lib/intl/messages/**",
+	"apps/desktop/src/lib/ipc/bindings.ts",
 	"apps/desktop/src/lib/logging/bridge-redaction-cases.json",
 	"apps/desktop/src/lib/logging/log-markers.json",
+	"apps/desktop/src/lib/settings/types.ts",
 	"apps/desktop/src/lib/units/drive-figure-cases.json",
+	"apps/desktop/src/lib/units/free-percent-cases.json",
+	"apps/desktop/test/fixtures/encodings/**",
 	"apps/desktop/src-tauri/resources/security-advisories.json",
-	"apps/desktop/src-tauri/tauri.conf.json",
+	// `generate_context!` embeds the config merged with the target's `tauri.<os>.conf.json`.
+	"apps/desktop/src-tauri/tauri*.conf.json",
 	"apps/desktop/src-tauri/updater-backup.pub",
+	// `reveal/delivery_test.rs` embeds it to pin the `CFBundleDocumentTypes` claim sandboxed reveals need.
+	"apps/desktop/src-tauri/Info.plist",
 	"apps/website/public/mdm/**",
 	"apps/website/src/lib/trust-mdm.ts",
+	"crates/cmdr-menu/src/bar.rs",
+	"crates/cmdr-menu/src/ids.rs",
+	// `cmdr-menu`'s `bar.rs` embeds the keys the bar leaves to the page, which the frontend writes.
+	"crates/cmdr-menu/src/page_owned_keys.tsv",
 }
 
 // rustScanInputs is what a Rust source scanner of the given jurisdiction reads:
@@ -219,7 +255,7 @@ var rustAppTreeInputs = inputs(
 // verdict, so a cached pass from before that edit isn't one.
 var macOSAvailabilityInputs = inputs(
 	rustScanInputs(KindApp, KindTool, KindVendored),
-	[]string{"apps/desktop/src-tauri/tauri.conf.json"},
+	[]string{"apps/desktop/src-tauri/tauri.macos.conf.json"},
 	runnerDataInputs("macos-availability-selectors.json"),
 )
 
@@ -232,7 +268,7 @@ var macOSAvailabilityInputs = inputs(
 var macOSFrameworkFloorInputs = inputs(
 	rustWorkspaceConfigInputs,
 	[]string{"apps/desktop/src-tauri/Cargo.toml", "crates/*/Cargo.toml", "apps/desktop/src-tauri/build.rs"},
-	[]string{"apps/desktop/src-tauri/tauri.conf.json"},
+	[]string{"apps/desktop/src-tauri/tauri.macos.conf.json"},
 	runnerDataInputs("macos-framework-versions.json"),
 )
 
@@ -248,7 +284,7 @@ var macOSFrameworkFloorInputs = inputs(
 var macOSSymbolFloorInputs = inputs(
 	rustWorkspaceConfigInputs,
 	[]string{"apps/desktop/src-tauri/Cargo.toml", "crates/*/Cargo.toml"},
-	[]string{"apps/desktop/src-tauri/tauri.conf.json"},
+	[]string{"apps/desktop/src-tauri/tauri.macos.conf.json"},
 	runnerDataInputs(macOSSymbolAllowlistFile),
 )
 
@@ -303,9 +339,22 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	"apps/desktop/vitest.config.ts",
 	"apps/desktop/eslint.config.js",
 	"apps/desktop/tsconfig.json",
+	"apps/desktop/tsconfig.lint-svelte.json",
 	"apps/desktop/knip.json",
 	"apps/desktop/.stylelintrc.mjs",
 	"pnpm-lock.yaml",
+	// The mask grammars' shared vectors, which the `*-token.test.ts` files import.
+	"crates/cmdr-multi-rename/src/**/*_token_vectors.json",
+	// The backend's per-OS capability arms, which `capabilities-possible-on.test.ts` reads.
+	"apps/desktop/src-tauri/src/platform/macos.rs",
+	"apps/desktop/src-tauri/src/platform/windows.rs",
+	"apps/desktop/src-tauri/src/platform/linux/mod.rs",
+	// The menu bar's parity file and its page-owned keys, which `default-keymap.test.ts` writes and checks for staleness.
+	"crates/cmdr-menu/src/registry_default_keys.tsv",
+	"crates/cmdr-menu/src/page_owned_keys.tsv",
+	// The two Rust emit sites `rust-command-id-drift.test.ts` parses.
+	"crates/cmdr-menu/src/ids.rs",
+	"apps/desktop/src-tauri/src/dock/menu/rows.rs",
 }, agentDocExclusions)
 
 // desktopAppInputs covers the whole desktop app (frontend + Rust workspace),
@@ -325,12 +374,57 @@ func desktopAppInputs() []string {
 	)
 }
 
-// websiteInputs mirrors ci.yml's `website` filter.
+// websiteInputs mirror ci.yml's `website` filter, which leaves the demo's sources out: CI builds
+// and tests /demo/ from the last release's demo image (`scripts/released-demo.sh`).
 var websiteInputs = []string{
 	"apps/website/**",
 	".dockerignore",
 	"CHANGELOG.md",
+	"feature-status.json",
+	"apps/desktop/src-tauri/src/intl/shipped_locales.gen.rs", // the language count (`src/lib/shipped-languages.ts`)
 	"pnpm-lock.yaml",
+}
+
+// websiteDemoInputs are what the browser demo at /demo/ builds from (`pnpm build:demo`: the
+// listing engine for wasm32, then the desktop frontend's demo build), for the local Docker build,
+// which copies a locally built demo when there is one. CI's website lane reads the released demo
+// image instead, so no lane check carries these.
+var websiteDemoInputs = []string{
+	"package.json",
+	"pnpm-lock.yaml",
+	"feature-status.json",
+	"apps/desktop/src/**",
+	"apps/desktop/static/**",
+	"apps/desktop/package.json",
+	"apps/desktop/vite.config.js",
+	"apps/desktop/tsconfig.json",
+	"apps/desktop/scripts/precompress-demo.ts",
+	"apps/website/demo-image.Dockerfile",
+	"crates/cmdr-listing-wasm/**",
+	"crates/cmdr-listing/**",
+	"crates/cmdr-fs/**",
+	"crates/cmdr-platform-cfg/**",
+	"crates/cmdr-collation/**",
+	"crates/cmdr-brief-columns/**",
+	"crates/cmdr-menu/**",
+	"crates/cmdr-operations/**",
+	"crates/cmdr-operation-log/**",
+	"crates/cmdr-archive/**",
+	"crates/cmdr-viewer/**",
+	"brand/screenshots/**",
+	"apps/desktop/test/e2e-shared/media-fixtures/**",
+	"crates/cmdr-sort/**",
+	"crates/cmdr-search/**",
+	"crates/cmdr-recents/**",
+	"crates/cmdr-multi-rename/**",
+	"crates/cmdr-media-meta/**",
+	"vendor/**",
+	"scripts/build-listing-wasm.sh",
+	"scripts/build-listing-wasm/**",
+	"Cargo.toml",
+	"Cargo.lock",
+	"rust-toolchain.toml",
+	".mise.toml",
 }
 
 // apiServerInputs mirrors ci.yml's `api-server` filter.
@@ -454,7 +548,9 @@ var goTestsInputs = inputs(
 	rustWorkspaceConfigInputs,
 	rustEmbeddedInputs,
 	treeGlobs(frontendSourceRoots...),
-	[]string{"apps/desktop/package.json", sftpComposeRel, sftpStartRel, sftpTestingRel, sftpEntrypointRel, webdavComposeRel, webdavStartRel, s3ComposeRel, s3StartRel, nfsComposeRel, nfsStartRel, smbComposeRel},
+	// The workflows: `TestWebsiteDemoInputsMatchTheImageKey` reads ci.yml's `website` filter, and the
+	// `ci-coverage` rule tests read the lane files and the local actions they use.
+	[]string{"apps/desktop/package.json", ".github/workflows/**", ".github/actions/**", sftpComposeRel, sftpStartRel, sftpTestingRel, sftpEntrypointRel, webdavComposeRel, webdavStartRel, s3ComposeRel, s3StartRel, nfsComposeRel, nfsStartRel, smbComposeRel},
 )
 
 // workflowsInputs covers the GitHub workflow files the workflow-scanning checks

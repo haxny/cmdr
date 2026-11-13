@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "Vi har lagt till nya alternativ för att komma igång. Öppna Cmdr > Introduktion… för att gå igenom dem.",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "Vi har lagt till nya alternativ för att komma igång. Öppna kommandopaletten och kör Introduktion… för att gå igenom dem.",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {Vi har lagt till nya alternativ för att komma igång. Öppna Cmdr > Introduktion… för att gå igenom dem.} other {Vi har lagt till nya alternativ för att komma igång. Öppna kommandopaletten och kör Introduktion… för att gå igenom dem.}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "Behåll Cmdr i Dock?",
   "@main.dockPinNudge.title": {
@@ -83,6 +79,54 @@
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
   },
+  "main.finderExtensionNudge.title": "Lägg till ”Öppna i Cmdr” i Finders snabbmeny?",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "Då har du Cmdr ett klick bort från alla filer och mappar på din startskiva. Det lägger till en liten process som körs bredvid Finder.",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "Du kan ändra tillbaka det när som helst i Inställningar.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "Nej tack",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "Ja, lägg till",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "”Öppna i Cmdr” finns nu i Finders snabbmeny.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "Cmdr kunde inte lägga till menyalternativet den här gången. Reglaget finns i Inställningar när du vill försöka igen.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "Det gick inte att visa ”{name}”: enheten eller servern där objektet ligger svarar inte.",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "Det gick inte att öppna mappen {folder} för att visa ”{name}”.",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Det gick inte att öppna mappen ”{name}”.",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "Öppnade mappen {folder}, men ”{name}” finns inte där just nu. Objektet kan ha flyttats, eller så är det en dold fil.",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "{opened, plural, one {Öppnade # mapp} other {Öppnade # mappar}}. {dropped} till fick inte plats, eftersom en panel rymmer högst {limit} flikar.",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
+  },
   "main.revealActivation.title": "”Visa i Finder” öppnades här",
   "@main.revealActivation.title": {
     "sourceHash": "6bb18bb"
@@ -95,41 +139,41 @@
   "@main.revealActivation.openSettings": {
     "sourceHash": "673f711"
   },
-  "main.quit.title": "{count, plural, one {Avsluta medan en åtgärd pågår?} other {Avsluta medan {countText} åtgärder pågår?}}",
+  "main.quit.title": "{platform, select, windows {{count, plural, one {Avsluta medan en åtgärd pågår?} other {Avsluta medan {countText} åtgärder pågår?}}} other {{count, plural, one {Avsluta medan en åtgärd pågår?} other {Avsluta medan {countText} åtgärder pågår?}}}}",
   "@main.quit.title": {
-    "sourceHash": "2671a89"
+    "sourceHash": "a3f024b"
   },
   "main.quit.body": "Allt som redan är klart förblir klart. Allt som fortfarande skrivs stannar där det är, och Cmdr rensar bort det som blivit delvis skrivet.",
   "@main.quit.body": {
     "sourceHash": "79a69f9"
   },
-  "main.quit.countdown": "{seconds, plural, one {Cmdr avslutas om {secondsText} sekund, så att en omstart eller utloggning aldrig behöver vänta.} other {Cmdr avslutas om {secondsText} sekunder, så att en omstart eller utloggning aldrig behöver vänta.}}",
+  "main.quit.countdown": "{platform, select, windows {{seconds, plural, one {Cmdr stängs om {secondsText} sekund, så att en omstart eller utloggning aldrig behöver vänta.} other {Cmdr stängs om {secondsText} sekunder, så att en omstart eller utloggning aldrig behöver vänta.}}} other {{seconds, plural, one {Cmdr avslutas om {secondsText} sekund, så att en omstart eller utloggning aldrig behöver vänta.} other {Cmdr avslutas om {secondsText} sekunder, så att en omstart eller utloggning aldrig behöver vänta.}}}}",
   "@main.quit.countdown": {
-    "sourceHash": "a389e0c"
+    "sourceHash": "e220441"
   },
-  "main.quit.countdownAria": "Tid kvar tills Cmdr avslutas av sig själv",
+  "main.quit.countdownAria": "{platform, select, windows {Tid kvar tills Cmdr stängs av sig själv} other {Tid kvar tills Cmdr avslutas av sig själv}}",
   "@main.quit.countdownAria": {
-    "sourceHash": "6b0b5c2"
+    "sourceHash": "c9dd122"
   },
   "main.quit.keepWorking": "Fortsätt arbeta",
   "@main.quit.keepWorking": {
     "sourceHash": "5ed03f2"
   },
-  "main.quit.quitNow": "Avsluta nu",
+  "main.quit.quitNow": "{platform, select, windows {Avsluta nu} other {Avsluta nu}}",
   "@main.quit.quitNow": {
-    "sourceHash": "c96bcc8"
+    "sourceHash": "2895d9d"
   },
   "main.quit.operationsHeading": "Pågår fortfarande",
   "@main.quit.operationsHeading": {
     "sourceHash": "89acce5"
   },
-  "main.oldWebkit.title": "Cmdr behöver en nyare Safari",
+  "main.oldWebkit.title": "{platform, select, macos {Cmdr behöver en nyare Safari} other {Cmdr behöver en nyare WebKitGTK}}",
   "@main.oldWebkit.title": {
-    "sourceHash": "03e502b"
+    "sourceHash": "760c868"
   },
-  "main.oldWebkit.body": "Cmdrs gränssnitt behöver Safari 15.4 eller nyare, och den här Macen har en äldre version. Öppna Programuppdatering och installera allt som väntar. Det brukar lösa det.",
+  "main.oldWebkit.body": "{platform, select, macos {Cmdrs gränssnitt behöver Safari 15.4 eller nyare, och den här Macen har en äldre version. Öppna Programuppdatering och installera allt som väntar. Det brukar lösa det.} other {Cmdrs gränssnitt behöver en nyare WebKitGTK än den här datorn har. Installera systemets väntande uppdateringar. Det brukar lösa det.}}",
   "@main.oldWebkit.body": {
-    "sourceHash": "a7112ec"
+    "sourceHash": "200e524"
   },
   "main.oldMacos.title": "Cmdr på macOS {version}",
   "@main.oldMacos.title": {

@@ -7,8 +7,7 @@
  * a missing brief is itself the signal that something broke.
  */
 
-import { Resend } from 'resend'
-import { sendViaResend } from './send'
+import { sendEmail } from './send'
 import { CARD_BODY_STYLE, documentShell, escapeHtml, signoffParagraph } from './layout'
 
 /** One card in a brief list. */
@@ -29,6 +28,7 @@ export interface BriefArrivals {
   feedback: number
   betaSignups: number
   newsletterSignups: number
+  subprocessorUpdatesSignups: number
   opsAlerts: number
 }
 
@@ -39,6 +39,8 @@ export interface BriefContent {
   arrivals: BriefArrivals
   /** Plain sentences, each one a reason to look closer. Empty on a healthy morning. */
   tripwires: string[]
+  /** The one CI line (`ci-brief.ts`), or null when CI health is off. */
+  ci: string | null
 }
 
 function counted(count: number, singular: string, plural: string): string {
@@ -49,12 +51,25 @@ function errorCount(arrivals: BriefArrivals): number {
   return arrivals.handWrittenErrors + arrivals.autoSentErrors
 }
 
+/** `YYYY-MM-DD` in Stockholm, where the brief's morning is. `en-CA` is the locale that formats ISO. */
+const stockholmDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Stockholm',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
 /**
- * `Cmdr morning: 2 waiting on a reply, 1 unprocessed; in the last day 1 crash, 2 errors`. The subject
- * is all a phone notification shows, so it carries the two numbers that need a person, then the
- * day's arrivals when there were any.
+ * `Cmdr morning: 2 waiting on a reply, 1 unprocessed; in the last day 1 crash, 2 errors (2026-11-10)`.
+ * The subject is all a phone notification shows, so it carries the two numbers that need a person,
+ * then the day's arrivals when there were any. The date closes it because Gmail threads mails that
+ * share a subject, and every quiet morning would otherwise join one thread.
  */
-export function briefSubject(content: BriefContent): string {
+export function briefSubject(content: BriefContent, tick: Date): string {
+  return `${briefHeadline(content)} (${stockholmDate.format(tick)})`
+}
+
+function briefHeadline(content: BriefContent): string {
   let waiting: string
   if (content.needsReply === null || content.unprocessed === null) {
     waiting = "couldn't read the board"
@@ -99,6 +114,7 @@ function arrivalsList(arrivals: BriefArrivals): string {
     counted(arrivals.feedback, 'feedback message', 'feedback messages'),
     counted(arrivals.betaSignups, 'beta signup', 'beta signups'),
     counted(arrivals.newsletterSignups, 'newsletter signup', 'newsletter signups'),
+    counted(arrivals.subprocessorUpdatesSignups, 'subprocessor updates signup', 'subprocessor updates signups'),
     counted(arrivals.opsAlerts, 'ops alert', 'ops alerts'),
   ]
   return `<h3 style="color: #111827; margin: 24px 0 8px;">In the last day</h3><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`
@@ -113,6 +129,7 @@ function renderBody(subject: string, content: BriefContent): string {
     ${cardList('Waiting on a reply', content.needsReply, 'Nobody is waiting on an answer.')}
     ${cardList('Not looked at yet', content.unprocessed, 'The triage agent got to every card.')}
     ${arrivalsList(content.arrivals)}
+    ${content.ci ? `<p>${escapeHtml(content.ci)}</p>` : ''}
     ${tripwires}
 
     ${signoffParagraph('The Cmdr API server sends this every morning at 06:30 Stockholm time, after the triage agent has gone through the board.')}`,
@@ -122,12 +139,14 @@ function renderBody(subject: string, content: BriefContent): string {
 
 export async function sendMorningBriefEmail(params: {
   content: BriefContent
+  /** The cron tick the brief runs on, which dates the subject. */
+  tick: Date
   to: string
-  resendApiKey: string
+  smtp2goApiKey: string
 }): Promise<void> {
-  const subject = briefSubject(params.content)
-  await sendViaResend(
-    new Resend(params.resendApiKey),
+  const subject = briefSubject(params.content, params.tick)
+  await sendEmail(
+    params.smtp2goApiKey,
     {
       from: 'Cmdr Morning Brief <noreply@getcmdr.com>',
       to: params.to,

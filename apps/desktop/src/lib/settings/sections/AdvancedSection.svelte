@@ -1,6 +1,8 @@
 <script lang="ts">
     import {
         getAdvancedSettings,
+        getDefaultValue,
+        settingRendersHere,
         getSetting,
         setSetting,
         resetSetting,
@@ -37,7 +39,9 @@
 
     const { searchQuery }: Props = $props()
 
-    const allAdvancedSettings = getAdvancedSettings()
+    // A `needsCapability` row (a hint only that feature ever raises) renders nowhere without it,
+    // the same rule the search index applies (`settings-search.ts`).
+    const allAdvancedSettings = getAdvancedSettings().filter(settingRendersHere)
 
     // The card grouping is computed once (registry-order, stable). Row
     // visibility under search is driven per-row by `shouldShow`, NOT by swapping
@@ -88,12 +92,13 @@
     /** A setting's default as the row shows it: a duration in words, a choice by its option's
      * label (never the stored token), anything else as it is. */
     function defaultText(setting: (typeof allAdvancedSettings)[number]): string {
-        if (setting.type === 'duration') return formatDurationSetting(Number(setting.default))
+        const value = getDefaultValue(setting.id)
+        if (setting.type === 'duration') return formatDurationSetting(Number(value))
         if (setting.type === 'enum') {
-            const option = setting.constraints?.options?.find((candidate) => candidate.value === setting.default)
+            const option = setting.constraints?.options?.find((candidate) => candidate.value === value)
             if (option) return option.label
         }
-        return String(setting.default)
+        return String(value)
     }
 
     function handleReset(id: SettingId) {

@@ -20,7 +20,8 @@
  * simulates a webview reload re-reading the file. The store's module-scoped
  * cache/explicit-set start empty on each import.
  */
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from 'vitest'
+import { withCapabilities } from '#lib/platform/test-platform.js'
 import { getDefaultValue } from './settings-registry'
 import { SCHEMA_VERSION } from './settings-migrations'
 
@@ -82,6 +83,7 @@ vi.mock('#lib/tauri-commands/settings.js', () => ({
 vi.mock('./settings-registry', async (importOriginal) => await importOriginal())
 vi.mock('./settings-migrations', async (importOriginal) => await importOriginal())
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => await importOriginal())
+
 // Warm Vite's transform cache: `settings-store` transitively pulls the whole
 // intl catalog, a cold transform runs several seconds and would race the
 // per-test timeout. A `beforeAll` gets the longer hook budget.
@@ -552,6 +554,37 @@ describe('migration 8: a leftover plaintext OpenAI key is deleted', () => {
 
     expect(disk.has('ai.openaiApiKey')).toBe(false)
     expect(disk.get('_schemaVersion')).toBe(SCHEMA_VERSION)
+  })
+})
+
+/**
+ * Migration 9 (#1001): before #943, a Linux install could turn image indexing on and the
+ * test fake filled its `media.db`. Without an image engine the backend now purges those
+ * stores, and the switch that would bring the page's badges and grid back goes too.
+ * These run without the `imageIndexing` capability unless a test says otherwise.
+ */
+describe('migration 9: image indexing turns off where there is no image engine', () => {
+  it('drops a stored "on" where there is no engine, so the switch reads off', async () => {
+    disk.set('mediaIndex.enabled', true)
+    disk.set('_schemaVersion', 8)
+
+    const store = await loadStore()
+    await store.initializeSettings()
+
+    expect(disk.has('mediaIndex.enabled')).toBe(false)
+    expect(store.getSetting('mediaIndex.enabled')).toBe(false)
+    expect(disk.get('_schemaVersion')).toBe(SCHEMA_VERSION)
+  })
+
+  it('keeps it where the backend has an engine', async () => {
+    onTestFinished(withCapabilities('imageIndexing'))
+    disk.set('mediaIndex.enabled', true)
+    disk.set('_schemaVersion', 8)
+
+    const store = await loadStore()
+    await store.initializeSettings()
+
+    expect(disk.get('mediaIndex.enabled')).toBe(true)
   })
 })
 

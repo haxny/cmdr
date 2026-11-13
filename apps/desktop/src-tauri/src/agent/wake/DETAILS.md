@@ -60,7 +60,7 @@ one pathological folder cannot out-shout every other bundle in the inbox.
 which reports `Floored` and `Unscored` as the same `0.0`. `UNKNOWN_IMPORTANCE_WEIGHT` is 0.35: above zero so a folder
 the scorer has not reached stays visible, below any folder actually scored as mattering.
 
-**Both numbers are tuning knobs, not settled design** (GitHub [#215](https://github.com/vdavid/cmdr/issues/215)). The importance weight and the hot/warm
+**Both numbers are tuning knobs, not settled design** (GitHub [#215](https://github.com/getcmdr/cmdr/issues/215)). The importance weight and the hot/warm
 thresholds stay guesses; what the user gets to move is the CADENCE.
 
 ## The three tiers, and the one number the user moves
@@ -163,7 +163,7 @@ So `ForcedWake::only_folder` carries the staged folder, and `WakeLoop::isolate_i
 `BackendResolution::Off` and report `WakeReadiness::Off` for a slot that resolves fine, and no wake could run under the
 harness at all.
 
-⚠️ **A wake's scripted fake says something different from the rail's** (`chat/session.rs`, selected by `AgentSlot`).
+⚠️ **A wake's scripted fake says something different from the rail's** (`../chat/e2e_fake.rs`, selected by `AgentSlot`).
 The rail's E2E specs count replies by matching their exact sentence, so one shared script would both break them on any
 change here and make a wake's thread indistinguishable from a chat the user started.
 
@@ -213,7 +213,7 @@ prompt paid for the folder nine times and read nine folders' worth of breadth wh
 line counted folder-minutes while calling them folders; and the rail's digest block, keyed by path, threw
 `each_key_duplicate`, which escapes the Svelte flush and rolls back the whole batch, taking the panel's rendering down
 for as long as the block stayed expanded. Measured 2026-09-06 on a dev `main.db`: 58 lines for 38 folders in one wake,
-`/Users/veszelovszki` nine times. `a_folder_busy_across_windows_gets_one_line` pins it.
+`/Users/test_user_3` nine times. `a_folder_busy_across_windows_gets_one_line` pins it.
 
 ### The rendered digest is prompt-only
 
@@ -522,7 +522,8 @@ with, so the two cannot disagree across a midnight or a timezone move.
 
 `runner::completion_for_failure` classifies a failed turn by TYPED variant (❌ never by the
 provider's wording; `error-string-match` forbids it and wording drifts). `AgentErrorKind::NoKey`,
-`AuthFailed`, and `RateLimited` become `WakeCompletion::ProviderRefused`: all three are settled
+`AuthFailed`, `RateLimited`, `ModelNotInPlan` (a plan without the model), and `RequestTooLarge` (a plan too small
+for one prompt) become `WakeCompletion::ProviderRefused`: all five are settled
 facts about the rest of the day rather than something worth retrying at the ordinary pace. The
 verdict rides home on the `WakeFinished` message the turn thread already sends, which is the only
 path by which a provider's answer reaches the scheduler.
@@ -536,6 +537,15 @@ keeps the loop quiet on its own.
 
 `SettingsChanged` and `ReadinessChanged` clear the stamp outright, and `refresh_readiness` is what
 a key change already sends, so fixing the key is felt at once rather than six hours later.
+
+**The busy tier sits between the ordinary pace and the refusal.** A turn the provider kept turning away as
+overloaded, through its own retries (`../chat/DETAILS.md` § A busy provider), ends `AgentErrorKind::ProviderBusy`,
+which `completion_for_failure` makes `WakeCompletion::ProviderBusy`. `PROVIDER_BUSY_BACKOFF` holds the loop 30 minutes,
+doubling with each busy wake in a row to `PROVIDER_BUSY_BACKOFF_MAX` (two hours). Not the six-hour refusal (the key is
+fine, and overload passes) and not the ordinary spacing (it would walk straight back into the overload); decided
+2026-11-04 (#921). The streak lives in `schedule::Pacing` beside `not_before`, and only `pacing_after` moves either: a
+wake that got through (`Wake`, `ProviderRefused`) or a settings or readiness change (another provider, maybe) resets
+it, and the latter two lift the wait at once.
 
 ## The channel, and why it is a process-global
 
@@ -571,7 +581,7 @@ batch's own instant, ❌ never a window start**.
 Access decision, and on `configure_ai`. ⚠️ Reading `WakeReadiness` per batch would mean a
 `settings.json` read and a SQLite round trip on the live loop's path, since cloud consent lives in
 `main.db`. It fails CLOSED: before anything is read the answer is `AskCmdrOff`, so nothing is
-stored for a feature nobody switched on. M2 item 5's IPC reads the same snapshot.
+stored for a feature nobody switched on. The IPC reads the same snapshot.
 
 `refresh_readiness` returns nothing on purpose: `readiness_snapshot()` is the one way to read the
 value, so no caller can act on a copy a later refresh has already moved past. On a real move it
@@ -686,7 +696,7 @@ there to be looked at again.
 
 The agent is allowed to look and decide none of it is worth a person's attention, and when it does
 the user's session list must look exactly as it did. It says so by calling `nothing_to_suggest`
-(`agent/tools/quiet.rs`), and this module acts on the call.
+(`tools/quiet.rs`), and this module acts on the call.
 
 **Typed, never phrased.** Reading "nothing to report" out of the model's prose would classify
 control flow by text, which `error-string-match` forbids and which breaks on the first copy edit
@@ -694,7 +704,7 @@ or non-English reply. `WakeToolWatch` (`watch.rs`) matches `ToolId::NothingToSug
 
 **The watch is a dispatcher decorator, and only a wake builds one.** It forwards every call
 unchanged and records that this one happened. That placement is the whole design: the tool itself
-is `Access::Read` with an inert handler, because there is ONE `agent_tool_view()` and a tool that
+is `Access::Read` with an inert handler, because a wake and the rail declare the same tools, and a tool that
 deleted its own conversation would delete a USER's thread the moment a confused model reached for
 it in the rail. `wake/tests/job.rs` pins both halves — a noop wake leaves no thread, and a rail
 turn calling the same tool deletes nothing.
@@ -713,7 +723,7 @@ reserved quiet-wakes thread first, in one transaction with the delete (`agent/st
 **The `reason` is memory, not a log line.** ⚠️ Never log it verbatim: `cmdr.log` ships inside error
 reports, including the auto-dispatched ones the user never previews, and the report-context redaction
 pass is path-shaped, so a sentence naming which of the user's folders were boring travels intact. The
-outcome line says THAT a wake was quiet; `WakeOutcome::Quiet` carries the reason for M3's memory.
+outcome line says THAT a wake was quiet; `WakeOutcome::Quiet` carries the reason for later memory.
 
 ## The turn a rejection earns
 

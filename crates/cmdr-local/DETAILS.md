@@ -11,6 +11,10 @@ on a crate for every local primitive (the backend, the reader, the no-replace re
 depending on the app. Folding it into `cmdr-fs` was rejected: that crate is shared vocabulary every backend builds on,
 and the local backend brings objc2/NSURL and the live-space memo with it.
 
+**Decision**: `xattr` and `libc` are `cfg(unix)` dependencies **Why**: the backend is a POSIX one, and neither builds
+for Windows the way it's used here. A Windows local disk is a sibling backend behind the same `Volume` trait, not `cfg`
+arms through this one (`docs/notes/windows-port/crates-audit.md` § cmdr-local).
+
 **Decision**: `LocalPosixVolume` takes a `VolumeHost` at construction, like every backend crate **Why**: its couplings
 were the app's LOCAL machinery rather than a protocol: the pane patch after a mutation, the watch-coverage oracle, and
 the panes' name order, plus space, macOS metadata, and the mount probes. The first three are `ListingHost` calls
@@ -36,21 +40,33 @@ they're the same OS-probe code the backend's own answers need (the `getfsstat` s
 `filesystem_kind.rs`), and none of them knows the app. The platform-free classification they feed (`FilesystemKind`,
 `MaxFileSize`, `mount_is_local_disk`) is `cmdr_fs::filesystem_kind`. What stays app-side is policy over the snapshot:
 which rows the switcher shows, and whose mount is another account's own
-(`apps/desktop/src-tauri/src/volumes/mounts.rs::mount_is_private_to_another_user`).
+(`apps/desktop/src-tauri/src/volumes/platform/macos/mounts.rs::mount_is_private_to_another_user`).
 
-**Decision**: `write_from_stream` `sync_data`s each file (+ best-effort parent-dir fsync) before it returns **Why**:
-Every cross-volume copy/move that lands on a local disk (MTP → Local, SMB → Local, USB import) flows through this one
-method. A bare `file.flush()` finish is a userspace no-op on a raw `std::fs::File`, so the bytes would sit only in the
-OS page cache when the op reports "complete", letting the user eject or sleep and lose data (on a move, from both sides,
-since the source delete runs after the copy reports Ok). The `sync_data` (fdatasync) gives the "durable as each file
-completes" property the local-FS chunked copy already has (`transfer/chunked_copy.rs`), so a crash mid-batch leaves
-earlier files safe. The parent-dir fsync makes the file's directory entry durable too. Both are best-effort on error: a
-failure logs under `target: "write_durability"` and continues rather than failing a completed multi-GB transfer at the
-final fsync (matching `durability::flush_created_destinations`). Non-local backends (MTP/SMB/InMemory) need no
-equivalent: durability there is the device's or server's concern. Pinned by
-`local_posix_test::test_write_from_stream_multichunk_is_durable_and_correct` (content-correctness regression guard; the
-fdatasync itself isn't observable from a unit test). Unknown-length writes take the same chunked durable path: progress
-keeps `StreamLength::Unknown`, and success includes `sync_data` plus the parent-dir fsync.
+**Decision**: `write_from_stream` hands each file to its drive (`cmdr_fs::durable::sync_to_drive`, a plain `fsync` on
+macOS) and notes it and its parent directory in the volume's `DeviceBarriers`; `Volume::flush_writes` runs the closing
+pass (each noted directory's `fsync`, then one `F_FULLFSYNC` per device written). **Why**: Every cross-volume copy/move
+that lands on a local disk (MTP → Local, SMB → Local, USB import) flows through this one method. A bare `file.flush()`
+is a userspace no-op on a raw `std::fs::File`, so without a sync the bytes would sit only in the OS page cache when the
+op reports "complete", letting the user eject or sleep and lose data (on a move, from both sides). A plain `fsync` stops
+at the drive's cache on macOS, though, and the barrier past it costs ~4 ms a file on an internal SSD and far more on a
+spinning disk, which made a many-small-file import ~30x slower than Finder (#1145). One barrier covers every file handed
+over before it, so the volume barriers on an interval (2 s) and in `flush_writes`, and each directory gets one `fsync`
+per pass however many files it gained (it used to be one per file). The caller owes `flush_writes` before it reports a
+write done or deletes a source: the volume copy, the cross-volume move (before each sweep), archive move-out, fresh
+compress, the remote archive upload, and the drag-out fulfillment all run it. The tracker lives on the volume, so two
+operations writing through one volume share it, which only adds coverage: a barrier for one op covers the other's
+earlier files, and each still runs its own close. A per-file sync that refuses doesn't fail its write (the bytes are
+written); it waits in the tracker (`DeviceBarriers::note_unconfirmed`), and the next `flush_writes` answers it, so a
+move keeps its source. It used to be logged and nothing else, which on Linux or a network mount, where no barrier
+follows, let a move delete sources over it. The directory syncs stay best-effort (logged under
+`target: "write_durability"`), and a refused barrier is an `IoError` naming the item it went through. Shared tracker,
+shared answers: a refused sync answers whichever operation flushes next (`streams.rs::flush_writes_impl`). The sync
+stays per file here, unlike the local engine's, which waits for the pass: this engine's copies run concurrently and
+overlap their syncs, and a pass that took them over measured slower. Non-local backends keep the default `Ok`:
+durability there is the device's or server's concern once it answered. The rule and its measurements:
+`crates/cmdr-operations/src/transfer/DETAILS.md` § Durability. Pinned by `local_posix_durability_test.rs` (content
+through the finish path, no barrier until `flush_writes` and then one, and a refused sync failing the flush).
+Unknown-length writes take the same path.
 
 **Decision**: `LocalPosixVolume` overrides `is_directory` and `entry_kind` with a bare `lstat` **Why**: `get_metadata`
 also stats a link's target and looks up owner names, none of which answers "what is at this path". Both answers see a
@@ -240,11 +256,11 @@ paths.
 `space.rs` holds it, beside `get_space_info_for_path` (what `Volume::get_space_info` returns) and the `statvfs` reading
 Linux uses and macOS falls back to.
 
-**Decision**: on Linux, `get_volume_space` is THE `statvfs` call: the app's `volumes_linux` re-exports it for the IPC
+**Decision**: on Linux, `get_volume_space` is THE `statvfs` call: the app's `volumes` seam re-exports it for the IPC
 command, and the space poller's unregistered-path fallback calls it, so ❌ never write a second `statvfs` in the app.
 **Why**: the app once kept its own copy, which derived `used` as `total - available` (counting root-reserved blocks as
 used) while a `Volume`'s answer read `f_bfree`, so the switcher and a transfer's pre-flight could disagree on one disk
-(#465). The non-macOS, non-Linux `stubs/volumes.rs` keeps its own copy on purpose: stubs import nothing.
+(#465).
 
 **Decision**: a test build answers from `statvfs` (`space::get_space_info_statvfs`), and only the NSURL tests in
 `space.rs` call the real `nsurl_volume_space`. **Why**: the first NSURL call in a process runs `CFBundleGetMainBundle`,
@@ -358,7 +374,7 @@ with the preview and `scan_walk`.
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to its measured surface (12 root promises, nine public modules, 39 items, no
+`index-crate-isolation` holds this crate to its measured surface (13 root promises, ten public modules, 41 items, no
 handle), with no headroom. A backend's API is the `Volume` trait, `cmdr-fs`'s promise, so everything counted serves an
 app read of a local disk that doesn't go through a volume:
 
@@ -369,8 +385,12 @@ app read of a local disk that doesn't go through a volume:
   (`patch_listing_after_local_mutation`): the watcher, `tags.rs`, and `create.rs`'s instant row.
 - **`space`** (`get_space_info_for_path`, `get_volume_space`) and **`live_space`** (`live_volume_space`,
   `expect_space_change`): the index's tier-2 progress, the copy pre-flight, the IPC command, and the space poller.
+- **`mounts`** (`list`, `is_mount_point`): the one door to the mount table, per OS behind `mounts/platform/`, so the
+  write engine's mount guards never name the OS. Raised the ceiling by one module and two items (2026-11-11): the wider
+  surface is the better design, because every caller that moves onto it is a two-arm OS dispatch gone, and once the
+  app's volume code reads its records through it too, `mount_table` and `linux_mounts` can go private.
 - **The mount probes**: `filesystem_kind` (seven, counting `probe_mount_for_path`'s three platform arms), `mount_table`
-  (four), `statfs` (three), `nsurl` (two), and `linux_mounts` (16, the `/proc/mounts` and `mountinfo` readers
-  `volumes_linux/` builds on). The counter reads source, so each platform's module counts whatever the build target.
+  (four), `statfs` (three), `nsurl` (two), and `linux_mounts` (16, the `/proc/mounts` and `mountinfo` readers the app's
+  Linux volumes arm builds on). The counter reads source, so each platform's module counts whatever the build target.
 
 A new item names which of these callers it serves, or goes behind `testing`.

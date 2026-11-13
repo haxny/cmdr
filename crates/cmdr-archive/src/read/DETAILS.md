@@ -162,14 +162,25 @@ Entry names are attacker-controlled. `sanitize_entry_name` is the **single choke
 enters the tree; its guarantee: _no `Accepted` path, joined under any root, escapes that root._ Enforced at the index
 layer (not only at extraction) so an escaping path never even becomes a browsable node — defense in depth.
 
-Rules: normalize `\`→`/`; drop empty and `.` components (collapses leading/trailing/doubled slashes); **clamp** absolute
-paths to the root (strip leading slashes — the entry stays visible, can't escape, matches `unzip`); **quarantine**
-(reject) any entry with a `..` component (it can't be safely clamped to one in-root location), that normalizes to
-nothing, or that nests past the depth cap (see Resource caps above). Quarantined raw names are recorded on the index
-(`quarantined()`) with their reason for diagnostics; they're absent from the tree.
+Rules: split on both `/` and `\`; drop empty and `.` components (collapses leading/trailing/doubled slashes); **clamp**
+absolute paths to the root (strip leading slashes — the entry stays visible, can't escape, matches `unzip`);
+**quarantine** (reject) any entry with a `..` component (it can't be safely clamped to one in-root location), that
+normalizes to nothing, or that nests past the depth cap (see Resource caps above). Quarantined raw names are recorded on
+the index (`quarantined()`) with their reason for diagnostics; they're absent from the tree.
 
 Note `..` matches only a whole component — `..foo` and `foo..bar` are legitimate filenames. (rc-zip's own
 `Entry::sanitized_name` uses a coarser `contains("..")` substring test and doesn't normalize `\`; we don't use it.)
+
+**The decision is proven, not only tested.** `walk_components` is the sanitizer's whole decision, allocation-free: it
+scans bytes for `/` and `\` (ASCII, so every cut is a char boundary), hands each kept component to a closure, and
+returns the verdict; `sanitize_entry_name` only joins the kept components. Two Kani proofs (`name/proofs.rs`,
+`pnpm check kani`) cover every name up to 12 bytes over `{a, ., /, \}`, which is every name as far as the walk can tell:
+each kept component is a plain name (never empty, `.`, `..`, or holding a separator), and the verdict is traversal
+exactly when a `..` component is there, empty exactly when nothing is kept, and too deep exactly past the cap (a cap of
+3 standing in for `MAX_COMPONENT_DEPTH`). The `archive_entry_name` fuzz target checks the joined `String` on top. Why
+the hand-rolled scan: with `str::split`, `Vec`, or `String` inside the decision, Kani timed out at four bytes (4M SAT
+variables at three; Kani 0.68.0, M1 Max, 2026-11-03), and the walk proves 12 bytes in about 95 s. A `..` quarantines on
+sight, so it wins over a depth bomb it follows.
 
 ## Zip cloaking: one name per entry, the central directory's
 
@@ -179,13 +190,14 @@ to agree. "Zip cloaking" (GHSA-m665-v7pm-7grj) exploits a reader pair that disag
 extractor see different files. Cmdr has no such pair: rc-zip's `ArchiveFsm` lists from the central directory, and both
 entry readers (rc-zip's `EntryFsm` and the `zip` crate's `by_index_decrypt`) start from that central record. The local
 header supplies where the data begins (and, for rc-zip, the compression method), never the name (verified by reading
-`vendor/rc-zip/src/fsm/entry/mod.rs` and `vendor/zip/src/read/zip_archive.rs`, rc-zip 5.4.1 and zip 9.0.5, 2026-10-29).
-The sanitizer and every extract destination see the central name, so a cloaked zip extracts exactly what it lists. ❌
-Never read entries through `ZipStreamReader` or rc-zip's streaming reader (`ReadZipStreaming`): they trust local
-headers. A mutation rewrites each kept entry's local header from the central name, so an edit also removes the cloak
-(`mutator_archive_shape_test.rs`). We don't opt into the `zip` crate's strict `enforce_header_consistency`: it would
-refuse real zips over harmless drift (timestamps, zip64 sizes) to defend a differential we don't have. Tests: the
-`cloaked_*` cases in `archive_test.rs`, built with `test_fixtures::cloak_first_central_name`.
+`vendor/rc-zip/src/fsm/entry/mod.rs` and `vendor/zip/src/read/zip_archive.rs`, rc-zip 5.4.1 and zip 9.0.5, 2026-10-29;
+zip 9.2.0, 2026-11-03). The sanitizer and every extract destination see the central name, so a cloaked zip extracts
+exactly what it lists. ❌ Never read entries through `ZipStreamReader` or rc-zip's streaming reader
+(`ReadZipStreaming`): they trust local headers. A mutation rewrites each kept entry's local header from the central
+name, so an edit also removes the cloak (`mutator_archive_shape_test.rs`). We don't opt into the `zip` crate's strict
+`enforce_header_consistency`: it would refuse real zips over harmless drift (timestamps, zip64 sizes) to defend a
+differential we don't have. Tests: the `cloaked_*` cases in `archive_test.rs`, built with
+`test_fixtures::cloak_first_central_name`.
 
 ## Streaming reads, off the executor (`ArchiveEntryReader`)
 
@@ -247,8 +259,8 @@ see below.)
   checks a single byte at open, so ~1/256 of wrong passwords slip through and surface LATE as an end-of-stream CRC
   mismatch: `io::ErrorKind::InvalidData`, which `pump_decrypt` maps to `WrongPassword` by the io KIND (not the message);
   the same late path also catches an AES HMAC failure. No password on an encrypted entry ⇒ `Encrypted` (the
-  needs-password signal). The `ArchiveError → VolumeError` mapping (both to typed `NeedsPassword { wrong_attempt }`)
-  lives in `../../DETAILS.md`.
+  needs-password signal). The `ArchiveError → VolumeError` mapping (both to typed
+  `NeedsPassword { container: Archive, wrong_attempt }`) lives in `../../DETAILS.md`.
 
 ## Filename encoding
 

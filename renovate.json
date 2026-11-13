@@ -30,9 +30,28 @@
       "autoReplaceStringTemplate": "{{{depName}}}@{{{newValue}}}",
       "datasourceTemplate": "go",
       "depTypeTemplate": "go-check-tool"
+    },
+    {
+      "description": "The browser build's LLVM clang (compiles SQLite for wasm32) is pinned as `conda:<tool>@<version>` constants in the wasm build script, each under a `// renovate: datasource=conda depName=conda-forge/<tool>` comment, and installed into a private mise home, never `.mise.toml` (the conda env ships its own `cc`/`ar`/`ld`; `scripts/build-listing-wasm/toolchain.go` says why). No manager reads Go constants, so this one does.",
+      "customType": "regex",
+      "managerFilePatterns": ["scripts/build-listing-wasm/toolchain.go"],
+      "matchStrings": [
+        "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+\\s*=\\s*\"conda:[^@\"]+@(?<currentValue>[^\"]+)\""
+      ],
+      "depTypeTemplate": "wasm-toolchain"
     }
   ],
   "packageRules": [
+    {
+      "description": "The wasm toolchain's clang and llvm-tools move together: `TestBothToolsArePinnedToOneLLVMRelease` fails a PR that bumps only one.",
+      "matchDepTypes": ["wasm-toolchain"],
+      "groupName": "wasm toolchain"
+    },
+    {
+      "description": "binaryen (the demo build's `wasm-opt`, pinned in `.mise.toml` as `aqua:WebAssembly/binaryen`) tags its releases `version_133`, while the pin is the bare `133`. Without this, the tag never parses as a version and the pin silently goes stale.",
+      "matchPackageNames": ["/binaryen/"],
+      "extractVersion": "^version_(?<version>\\d+)$"
+    },
     {
       "description": "The check runner's Go analyzers land on their own, for the same reason the linters below do: an analyzer bump re-flags tracked source across every Go module, which is noise to review mixed in with dependency changes. `go.uber.org/nilaway` publishes no tags, so its pseudo-version pin gets no PRs; move it by hand when it matters.",
       "matchDepTypes": ["go-check-tool"],
@@ -65,7 +84,7 @@
       "groupName": "cloudflare apps non-major updates"
     },
     {
-      "description": "Linters and formatters land on their own: a version bump here rewrites or re-flags tracked files across every app, which is noise to review mixed in with real dependency changes.",
+      "description": "Linters and formatters land on their own: a version bump here rewrites or re-flags tracked files across every app, which is noise to review mixed in with real dependency changes. The group touches `apps/desktop/package.json`, so the desktop rule above would make it dashboard-only (a later rule overrides only the fields it sets), and it sat in Pending Approval from 2026-09-14 on. Linters never reach the third-party notices, so their PR can go green: approval off, automerge back on.",
       "matchPackageNames": [
         "oxfmt",
         "oxlint",
@@ -75,7 +94,9 @@
         "/^eslint-/",
         "/^@typescript-eslint//"
       ],
-      "groupName": "linters and formatters"
+      "groupName": "linters and formatters",
+      "dependencyDashboardApproval": false,
+      "automerge": true
     },
     {
       "description": "Docker images, pinned by digest for Scorecard's Pinned-Dependencies (`FROM image:tag@sha256:...`), so a tag that upstream re-points can't change what we build. Every digest refresh and non-major tag bump across all Dockerfiles and compose files lands as one weekly PR that automerges on green CI, overriding the per-app groups above (the desktop one would otherwise hold the test-fixture images for dashboard approval). Majors still go through the dashboard rule below. The top-level `dockerfile` / `docker-compose` blocks give these two managers their own `ignorePaths`, without `**/test/**`, since most images are test fixtures. The listmonk image's tag is an ARG, which Renovate can't read: `infra/listmonk/README.md` § Updates.",
@@ -119,7 +140,12 @@
       "groupName": null
     },
     {
-      "description": "First-party crates (David's own). Stricter pre-release gate than the 3-day window protects against; bypass so cmdr pulls fixes immediately.",
+      "description": "pnpm moves as one PR wherever it's pinned: the root `packageManager`, `.mise.toml`, and `apps/website/scripts/pnpm-bootstrap/` (the hash-locked manifest that the baseline refresh script and `apps/website/Dockerfile` `npm ci` from, since Node 26 has no corepack). The `website-pnpm-bootstrap-in-step` check fails a PR that moves the bootstrap manifest apart from `packageManager`. Placed after the per-app, major, and security rules so its `groupName` wins over theirs; it sets nothing else, so a major still waits for dashboard approval.",
+      "matchPackageNames": ["pnpm"],
+      "groupName": "pnpm"
+    },
+    {
+      "description": "First-party crates (David's own). Stricter pre-release gate than the 3-day window protects against, so no age gate. In Cmdr they still wait for dashboard approval (the desktop rule's, since this rule doesn't override it): a bump renames the version in the committed third-party notices, which a bot PR can't regenerate. The weekly pass takes them.",
       "matchPackageNames": ["smb2", "mtp-rs"],
       "minimumReleaseAge": "0 days",
       "schedule": ["at any time"],
@@ -127,8 +153,32 @@
       "groupName": null
     },
     {
+      "description": "`zbus` stays on 5 while the Linux keyring does: `zbus-secret-service-keyring-store` 1.0.1 and its `secret-service` 5.1 both depend on zbus 5 (checked 2026-11-10), so a zbus 6 here ships a second D-Bus stack in the Linux build. Lift this when `cargo tree -i zbus` shows the keyring store on 6.",
+      "matchPackageNames": ["zbus"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "The `typescript` package stays on 6, because the toolchain that loads it in-process can't take 7: 7.0 ships a `tsc` binary with no JS compiler API, and `typescript-eslint` (`<6.1.0`), `svelte-check` and `svelte2tsx` (`^5 || ^6`), and `@sveltejs/kit` (`^6`) all cap below it (checked 2026-11-10). TS 7 runs beside it through Microsoft's side-by-side setup: desktop and the dashboard carry `@typescript/native` (`npm:typescript@~7.0.2`), which `svelte-check --tsgo` reads in their svelte-check lanes, with TS 6 backstop lanes in CI (`scripts/check/checks/DETAILS.md` § svelte-check runs on TS 7 with a TS 6 backstop; adopted 2026-11-10). Lift this once those peer ranges cover 7.",
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "The desktop's direct `@cyclonedx/cyclonedx-library` must equal the exact version `rollup-plugin-sbom` pins (10.3.0 as of rollup-plugin-sbom 5.0.1): `Component` has private fields, so a second copy makes `vite-frontend-sbom.ts` a type error. Move it by hand when rollup-plugin-sbom bumps its pin (`npm view rollup-plugin-sbom dependencies`).",
+      "matchFileNames": ["apps/desktop/package.json"],
+      "matchPackageNames": ["@cyclonedx/cyclonedx-library"],
+      "enabled": false
+    },
+    {
       "description": "The specta trio stays on rc.24 / 0.0.11. rc.25 types every plain `f32`/`f64` as `number | null`. On return values that's defensible (serde_json renders NaN/Infinity as null), but it does the same to PARAMETERS, where it's wrong: `viewer_get_lines(target_value: f64)` and the four `media_index_*_threshold` commands take non-Option floats and serde rejects a JSON null for them. Adopting it trades a latent, never-observed hazard for a live one, plus ~25 sites of null-handling. Rationale: `apps/desktop/src-tauri/DETAILS.md` § Number types over IPC. Re-evaluate on the next rc; bump all three together or not at all.",
       "matchPackageNames": ["specta", "tauri-specta", "specta-typescript"],
+      "enabled": false
+    },
+    {
+      "description": "The CVE overrides in `pnpm-workspace.yaml` are each scoped to one major (`js-yaml@3: ^3.15.2`) so every parent keeps its own line; a major bump of a value (`^4`) would drag the old-major parents onto an API they don't speak, which is what the scoping exists to prevent. Patches and minors to them still flow. Drop an override by hand once `pnpm why` shows its parents past the fix (the file's own comment).",
+      "matchFileNames": ["pnpm-workspace.yaml"],
+      "matchUpdateTypes": ["major"],
       "enabled": false
     },
     {

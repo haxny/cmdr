@@ -19,9 +19,9 @@
   "@errors.listing.notEnoughMemory.explanation": {
     "sourceHash": "ff103cd"
   },
-  "errors.listing.notEnoughMemory.suggestion": "Så här kan du prova:\n- Stäng några appar för att frigöra minne, särskilt sådana som drar mycket resurser (webbläsare med många flikar, redigerare, mediaappar)\n- Kontrollera minnesanvändningen i **Aktivitetskontroll** (sök efter den i Spotlight)\n- Gå hit igen för att försöka på nytt",
+  "errors.listing.notEnoughMemory.suggestion": "{platform, select, macos {Så här kan du prova:\n- Stäng några appar för att frigöra minne, särskilt sådana som drar mycket resurser (webbläsare med många flikar, redigerare, mediaappar)\n- Kontrollera minnesanvändningen i **Aktivitetskontroll** (sök efter den i Spotlight)\n- Gå hit igen för att försöka på nytt} windows {Så här kan du prova:\n- Stäng några appar för att frigöra minne, särskilt sådana som drar mycket resurser (webbläsare med många flikar, redigerare, mediaappar)\n- Kontrollera minnesanvändningen i **Aktivitetshanteraren** (tryck på Ctrl+Shift+Esc)\n- Gå hit igen för att försöka på nytt} other {Så här kan du prova:\n- Stäng några appar för att frigöra minne, särskilt sådana som drar mycket resurser (webbläsare med många flikar, redigerare, mediaappar)\n- Kontrollera minnesanvändningen i din systemövervakare\n- Gå hit igen för att försöka på nytt}}",
   "@errors.listing.notEnoughMemory.suggestion": {
-    "sourceHash": "d05a4e4"
+    "sourceHash": "5b716f4"
   },
   "errors.listing.resourceBusy.title": "Resursen är upptagen",
   "@errors.listing.resourceBusy.title": {
@@ -31,9 +31,9 @@
   "@errors.listing.resourceBusy.explanation": {
     "sourceHash": "18a07d9"
   },
-  "errors.listing.resourceBusy.suggestion": "Vänta en stund och gå sedan hit igen. Om det fortsätter, kontrollera vilken app som kan hålla filen öppen (kör `lsof +D <folder-path>` i Terminal för att se vilka processer som använder den här mappen).",
+  "errors.listing.resourceBusy.suggestion": "{platform, select, macos {Vänta en stund och gå sedan hit igen. Om det fortsätter, kontrollera vilken app som kan hålla filen öppen (kör `lsof +D <folder-path>` i Terminal för att se vilka processer som använder den här mappen).} windows {Vänta en stund och gå sedan hit igen. Om det fortsätter, kontrollera vilken app som kan hålla mappen öppen: öppna **Resursövervakaren** (sök efter den på Start), gå till fliken CPU och sök efter mappens namn under **Associerade referenser**.} other {Vänta en stund och gå sedan hit igen. Om det fortsätter, kontrollera vilken app som kan hålla filen öppen (kör `lsof +D <folder-path>` i en terminal för att se vilka processer som använder den här mappen).}}",
   "@errors.listing.resourceBusy.suggestion": {
-    "sourceHash": "fa266e6"
+    "sourceHash": "31ef425"
   },
   "errors.listing.temporarilyUnavailable.title": "Tillfälligt otillgänglig",
   "@errors.listing.temporarilyUnavailable.title": {
@@ -43,21 +43,21 @@
   "@errors.listing.temporarilyUnavailable.explanation": {
     "sourceHash": "2193876"
   },
-  "errors.listing.temporarilyUnavailable.suggestion": "Gå hit igen för att försöka på nytt. Det här brukar lösa sig av sig självt. Om det fortsätter kan systemet vara hårt belastat. Kontrollera **Aktivitetskontroll** efter appar som drar mycket resurser.",
+  "errors.listing.temporarilyUnavailable.suggestion": "{platform, select, macos {Gå hit igen för att försöka på nytt. Det här brukar lösa sig av sig självt. Om det fortsätter kan systemet vara hårt belastat. Kontrollera **Aktivitetskontroll** efter appar som drar mycket resurser.} windows {Gå hit igen för att försöka på nytt. Det här brukar lösa sig av sig självt. Om det fortsätter kan systemet vara hårt belastat. Kontrollera **Aktivitetshanteraren** efter appar som drar mycket resurser.} other {Gå hit igen för att försöka på nytt. Det här brukar lösa sig av sig självt. Om det fortsätter kan systemet vara hårt belastat. Kontrollera din systemövervakare efter appar som drar mycket resurser.}}",
   "@errors.listing.temporarilyUnavailable.suggestion": {
-    "sourceHash": "1ec4aef"
+    "sourceHash": "a677915"
   },
   "errors.listing.networkDown.title": "Nätverket är nere",
   "@errors.listing.networkDown.title": {
     "sourceHash": "399ab40"
   },
-  "errors.listing.networkDown.explanation": "Din Macs nätverksanslutning är nere, så Cmdr kan inte nå den här volymen. Det kan betyda att Wi-Fi är frånkopplat, att en Ethernet-kabel är urdragen, eller att nätverksgränssnittet är inaktiverat.",
+  "errors.listing.networkDown.explanation": "{platform, select, macos {Din Macs nätverksanslutning är nere, så Cmdr kan inte nå den här volymen. Det kan betyda att Wi-Fi är frånkopplat, att en Ethernet-kabel är urdragen, eller att nätverksgränssnittet är inaktiverat.} windows {Din dators nätverksanslutning är nere, så Cmdr kan inte nå den här volymen. Det kan betyda att Wi-Fi är frånkopplat, att en Ethernet-kabel är urdragen, eller att nätverkskortet är inaktiverat.} other {Din dators nätverksanslutning är nere, så Cmdr kan inte nå den här volymen. Det kan betyda att Wi-Fi är frånkopplat, att en Ethernet-kabel är urdragen, eller att nätverksgränssnittet är inaktiverat.}}",
   "@errors.listing.networkDown.explanation": {
-    "sourceHash": "179f8bb"
+    "sourceHash": "e5fcd3d"
   },
-  "errors.listing.networkDown.suggestion": "Så här kan du prova:\n- Kontrollera status för Wi-Fi eller Ethernet i **{system_settings} > Nätverk**\n- Om du är på Wi-Fi, prova att stänga av det och slå på det igen\n- Kör `ping google.com` i Terminal för att testa anslutningen\n- Gå hit igen när du är online igen",
+  "errors.listing.networkDown.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera status för Wi-Fi eller Ethernet i **{system_settings} > Nätverk**\n- Om du är på Wi-Fi, prova att stänga av det och slå på det igen\n- Kör `ping google.com` i Terminal för att testa anslutningen\n- Gå hit igen när du är online igen} windows {Så här kan du prova:\n- Kontrollera status för Wi-Fi eller Ethernet i **Inställningar > Nätverk och Internet**\n- Om du är på Wi-Fi, prova att stänga av det och slå på det igen\n- Kör `ping google.com` i PowerShell för att testa anslutningen\n- Gå hit igen när du är online igen} other {Så här kan du prova:\n- Kontrollera status för Wi-Fi eller Ethernet i systemets nätverksinställningar\n- Om du är på Wi-Fi, prova att stänga av det och slå på det igen\n- Kör `ping google.com` i en terminal för att testa anslutningen\n- Gå hit igen när du är online igen}}",
   "@errors.listing.networkDown.suggestion": {
-    "sourceHash": "bf4b517"
+    "sourceHash": "1712df1"
   },
   "errors.listing.networkConnectionDropped.title": "Nätverksanslutningen bröts",
   "@errors.listing.networkConnectionDropped.title": {
@@ -91,9 +91,9 @@
   "@errors.listing.connectionReset.explanation": {
     "sourceHash": "3ccfa1c"
   },
-  "errors.listing.connectionReset.suggestion": "Så här kan du prova:\n- Kontrollera att servern är igång\n- Prova `ping <hostname>` i Terminal för att testa om servern går att nå\n- Gå hit igen för att försöka på nytt",
+  "errors.listing.connectionReset.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att servern är igång\n- Prova `ping <hostname>` i Terminal för att testa om servern går att nå\n- Gå hit igen för att försöka på nytt} windows {Så här kan du prova:\n- Kontrollera att servern är igång\n- Prova `ping <hostname>` i PowerShell för att testa om servern går att nå\n- Gå hit igen för att försöka på nytt} other {Så här kan du prova:\n- Kontrollera att servern är igång\n- Prova `ping <hostname>` i en terminal för att testa om servern går att nå\n- Gå hit igen för att försöka på nytt}}",
   "@errors.listing.connectionReset.suggestion": {
-    "sourceHash": "d980663"
+    "sourceHash": "85ce28a"
   },
   "errors.listing.connectionTimedOutErrno.title": "Anslutningen nådde tidsgränsen",
   "@errors.listing.connectionTimedOutErrno.title": {
@@ -103,9 +103,9 @@
   "@errors.listing.connectionTimedOutErrno.explanation": {
     "sourceHash": "c088c41"
   },
-  "errors.listing.connectionTimedOutErrno.suggestion": "Så här kan du prova:\n- Kontrollera att enheten eller servern är påslagen och går att nå\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Prova `ping <hostname>` i Terminal för att testa anslutningen\n- Gå hit igen för att försöka på nytt",
+  "errors.listing.connectionTimedOutErrno.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att enheten eller servern är påslagen och går att nå\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Prova `ping <hostname>` i Terminal för att testa anslutningen\n- Gå hit igen för att försöka på nytt} windows {Så här kan du prova:\n- Kontrollera att enheten eller servern är påslagen och går att nå\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Prova `ping <hostname>` i PowerShell för att testa anslutningen\n- Gå hit igen för att försöka på nytt} other {Så här kan du prova:\n- Kontrollera att enheten eller servern är påslagen och går att nå\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Prova `ping <hostname>` i en terminal för att testa anslutningen\n- Gå hit igen för att försöka på nytt}}",
   "@errors.listing.connectionTimedOutErrno.suggestion": {
-    "sourceHash": "230ef64"
+    "sourceHash": "446063f"
   },
   "errors.listing.hostDown.title": "Värden är nere",
   "@errors.listing.hostDown.title": {
@@ -115,9 +115,9 @@
   "@errors.listing.hostDown.explanation": {
     "sourceHash": "e175712"
   },
-  "errors.listing.hostDown.suggestion": "Så här kan du prova:\n- Kontrollera att värden är påslagen och ansluten till nätverket\n- Prova `ping <hostname>` i Terminal för att testa om den går att nå\n- Om det är en NAS eller server, kontrollera dess hanteringsgränssnitt\n- Gå hit igen när värden är tillbaka",
+  "errors.listing.hostDown.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att värden är påslagen och ansluten till nätverket\n- Prova `ping <hostname>` i Terminal för att testa om den går att nå\n- Om det är en NAS eller server, kontrollera dess hanteringsgränssnitt\n- Gå hit igen när värden är tillbaka} windows {Så här kan du prova:\n- Kontrollera att värden är påslagen och ansluten till nätverket\n- Prova `ping <hostname>` i PowerShell för att testa om den går att nå\n- Om det är en NAS eller server, kontrollera dess hanteringsgränssnitt\n- Gå hit igen när värden är tillbaka} other {Så här kan du prova:\n- Kontrollera att värden är påslagen och ansluten till nätverket\n- Prova `ping <hostname>` i en terminal för att testa om den går att nå\n- Om det är en NAS eller server, kontrollera dess hanteringsgränssnitt\n- Gå hit igen när värden är tillbaka}}",
   "@errors.listing.hostDown.suggestion": {
-    "sourceHash": "7a8ecd8"
+    "sourceHash": "238aad1"
   },
   "errors.listing.staleConnection.title": "Inaktuell anslutning",
   "@errors.listing.staleConnection.title": {
@@ -127,9 +127,9 @@
   "@errors.listing.staleConnection.explanation": {
     "sourceHash": "3712df2"
   },
-  "errors.listing.staleConnection.suggestion": "Så här kan du prova:\n- Navigera bort från den här mappen och kom tillbaka\n- Om det här är en nätverksenhet, prova att avmontera och montera om den i Finder\n- Kontrollera att servern som är värd för den här mappen är igång\n- Kör `mount` i Terminal för att se vilka volymer som är monterade just nu",
+  "errors.listing.staleConnection.suggestion": "{platform, select, macos {Så här kan du prova:\n- Navigera bort från den här mappen och kom tillbaka\n- Om det här är en nätverksenhet, prova att avmontera och montera om den i Finder\n- Kontrollera att servern som är värd för den här mappen är igång\n- Kör `mount` i Terminal för att se vilka volymer som är monterade just nu} windows {Så här kan du prova:\n- Navigera bort från den här mappen och kom tillbaka\n- Om det här är en nätverksenhet, prova att koppla från den och ansluta den igen i Utforskaren\n- Kontrollera att servern som är värd för den här mappen är igång\n- Kör `net use` i PowerShell för att se dina anslutna nätverksenheter} other {Så här kan du prova:\n- Navigera bort från den här mappen och kom tillbaka\n- Om det här är en nätverksenhet, prova att avmontera och montera om den i din filhanterare\n- Kontrollera att servern som är värd för den här mappen är igång\n- Kör `mount` i en terminal för att se vilka volymer som är monterade just nu}}",
   "@errors.listing.staleConnection.suggestion": {
-    "sourceHash": "73de81d"
+    "sourceHash": "0264ba5"
   },
   "errors.listing.lockUnavailable.title": "Inget fillås tillgängligt",
   "@errors.listing.lockUnavailable.title": {
@@ -139,9 +139,9 @@
   "@errors.listing.lockUnavailable.explanation": {
     "sourceHash": "154df3c"
   },
-  "errors.listing.lockUnavailable.suggestion": "Så här kan du prova:\n- Stäng några appar, särskilt sådana som arbetar med många filer (redigerare, IDE:er, säkerhetskopieringsverktyg)\n- Kör `lsof | wc -l` i Terminal för att se hur många filer som är öppna i alla appar tillsammans\n- Om problemet fortsätter kan du höja gränsen med `ulimit -n 4096` i Terminal\n- Gå hit igen för att försöka på nytt",
+  "errors.listing.lockUnavailable.suggestion": "{platform, select, macos {Så här kan du prova:\n- Stäng några appar, särskilt sådana som arbetar med många filer (redigerare, IDE:er, säkerhetskopieringsverktyg)\n- Kör `lsof | wc -l` i Terminal för att se hur många filer som är öppna i alla appar tillsammans\n- Om problemet fortsätter kan du höja gränsen med `ulimit -n 4096` i Terminal\n- Gå hit igen för att försöka på nytt} windows {Så här kan du prova:\n- Stäng några appar, särskilt sådana som arbetar med många filer (redigerare, IDE:er, säkerhetskopieringsverktyg)\n- Om det fortsätter, starta om datorn\n- Gå hit igen för att försöka på nytt} other {Så här kan du prova:\n- Stäng några appar, särskilt sådana som arbetar med många filer (redigerare, IDE:er, säkerhetskopieringsverktyg)\n- Kör `lsof | wc -l` i en terminal för att se hur många filer som är öppna i alla appar tillsammans\n- Om problemet fortsätter kan du höja gränsen med `ulimit -n 4096` i en terminal\n- Gå hit igen för att försöka på nytt}}",
   "@errors.listing.lockUnavailable.suggestion": {
-    "sourceHash": "a9f23bd"
+    "sourceHash": "1fa1762"
   },
   "errors.listing.cancelledErrno.title": "Avbruten",
   "@errors.listing.cancelledErrno.title": {
@@ -159,13 +159,13 @@
   "@errors.listing.notPermitted.title": {
     "sourceHash": "8ec5f4b"
   },
-  "errors.listing.notPermitted.explanation": "macOS blockerade Cmdr från att komma åt `{path}`. Det betyder oftast att mappen skyddas av macOS säkerhetspolicyer, eller att Cmdr inte fått rätt behörigheter än.",
+  "errors.listing.notPermitted.explanation": "{platform, select, macos {macOS blockerade Cmdr från att komma åt `{path}`. Det betyder oftast att mappen skyddas av macOS säkerhetspolicyer, eller att Cmdr inte fått rätt behörigheter än.} windows {Windows blockerade Cmdr från att komma åt `{path}`. Det betyder oftast att mappen skyddas av Windows, eller att ditt konto inte har behörighet att öppna den.} other {Cmdr fick inte komma åt `{path}`. Det betyder oftast att mappens behörigheter inte tillåter det, eller att en säkerhetspolicy (som SELinux eller AppArmor) skyddar mappen.}}",
   "@errors.listing.notPermitted.explanation": {
-    "sourceHash": "e28dd0e"
+    "sourceHash": "9f159af"
   },
-  "errors.listing.notPermitted.suggestion": "Så här kan du prova:\n- Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst\n- Om det här är en systemskyddad mapp kan du behöva ge Cmdr **{full_disk_access}** under {privacy_and_security}\n- Kör `ls -la` på den här sökvägen i Terminal för att kontrollera ägare och behörigheter",
+  "errors.listing.notPermitted.suggestion": "{platform, select, macos {Så här kan du prova:\n- Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst\n- Om det här är en systemskyddad mapp kan du behöva ge Cmdr **{full_disk_access}** under {privacy_and_security}\n- Kör `ls -la` på den här sökvägen i Terminal för att kontrollera ägare och behörigheter} windows {Så här kan du prova:\n- Kontrollera mappens behörigheter i Utforskaren: högerklicka på den, välj **Egenskaper**, och titta under **Säkerhet**\n- Om det här är en systemmapp kan Windows ha spärrat den med flit\n- Kör `icacls \"<folder-path>\"` i PowerShell för att se vem som har åtkomst} other {Så här kan du prova:\n- Kontrollera mappens behörigheter i din filhanterare: öppna mappens egenskaper och titta under **Rättigheter**\n- Om det här är en systemmapp kan den kräva administratörsbehörighet\n- Kör `ls -la` på den här sökvägen i en terminal för att kontrollera ägare och behörigheter}}",
   "@errors.listing.notPermitted.suggestion": {
-    "sourceHash": "2926956"
+    "sourceHash": "367f19a"
   },
   "errors.listing.pathNotFoundErrno.title": "Sökvägen hittades inte",
   "@errors.listing.pathNotFoundErrno.title": {
@@ -175,21 +175,21 @@
   "@errors.listing.pathNotFoundErrno.explanation": {
     "sourceHash": "bfb9636"
   },
-  "errors.listing.pathNotFoundErrno.suggestion": "Så här kan du prova:\n- Kontrollera att sökvägen är rättstavad\n- Om det här ligger på en nätverksenhet, se till att den är ansluten och att den delade mappen går att komma åt\n- Gå till den överordnade mappen och leta efter objektet där\n- Kör `ls -la` på den överordnade mappen i Terminal för att se vad som finns där",
+  "errors.listing.pathNotFoundErrno.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att sökvägen är rättstavad\n- Om det här ligger på en nätverksenhet, se till att den är ansluten och att den delade mappen går att komma åt\n- Gå till den överordnade mappen och leta efter objektet där\n- Kör `ls -la` på den överordnade mappen i Terminal för att se vad som finns där} windows {Så här kan du prova:\n- Kontrollera att sökvägen är rättstavad\n- Om det här ligger på en nätverksenhet, se till att den är ansluten och att den delade mappen går att komma åt\n- Gå till den överordnade mappen och leta efter objektet där\n- Kör `dir` i den överordnade mappen i PowerShell för att se vad som finns där} other {Så här kan du prova:\n- Kontrollera att sökvägen är rättstavad\n- Om det här ligger på en nätverksenhet, se till att den är ansluten och att den delade mappen går att komma åt\n- Gå till den överordnade mappen och leta efter objektet där\n- Kör `ls -la` på den överordnade mappen i en terminal för att se vad som finns där}}",
   "@errors.listing.pathNotFoundErrno.suggestion": {
-    "sourceHash": "8a51477"
+    "sourceHash": "eabe5b2"
   },
   "errors.listing.noPermissionErrno.title": "Ingen behörighet",
   "@errors.listing.noPermissionErrno.title": {
     "sourceHash": "201c89b"
   },
-  "errors.listing.noPermissionErrno.explanation": "Cmdr har inte behörighet att komma åt `{path}`. macOS styr vilka appar som får komma åt vilka mappar, och Cmdr har inte fått åtkomst till den här än.",
+  "errors.listing.noPermissionErrno.explanation": "{platform, select, macos {Cmdr har inte behörighet att komma åt `{path}`. macOS styr vilka appar som får komma åt vilka mappar, och Cmdr har inte fått åtkomst till den här än.} windows {Cmdr har inte behörighet att komma åt `{path}`. Ditt Windows-konto får inte öppna den här mappen.} other {Cmdr har inte behörighet att komma åt `{path}`. Ditt användarkonto får inte öppna den här mappen.}}",
   "@errors.listing.noPermissionErrno.explanation": {
-    "sourceHash": "3871273"
+    "sourceHash": "08a2f03"
   },
-  "errors.listing.noPermissionErrno.suggestion": "Så här kan du prova:\n- Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst\n- Kontrollera mappens behörigheter i Finder: högerklicka på den, välj Visa info, och titta under Delning och behörigheter\n- Om det här är en delad mapp, be ägaren uppdatera behörigheterna\n- Kör `ls -la` på den här sökvägen i Terminal för att se de aktuella behörigheterna",
+  "errors.listing.noPermissionErrno.suggestion": "{platform, select, macos {Så här kan du prova:\n- Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst\n- Kontrollera mappens behörigheter i Finder: högerklicka på den, välj Visa info, och titta under Delning och behörigheter\n- Om det här är en delad mapp, be ägaren uppdatera behörigheterna\n- Kör `ls -la` på den här sökvägen i Terminal för att se de aktuella behörigheterna} windows {Så här kan du prova:\n- Kontrollera mappens behörigheter i Utforskaren: högerklicka på den, välj **Egenskaper**, och titta under **Säkerhet**\n- Om det här är en delad mapp, be ägaren uppdatera behörigheterna\n- Kör `icacls \"<folder-path>\"` i PowerShell för att se de aktuella behörigheterna} other {Så här kan du prova:\n- Kontrollera mappens behörigheter i din filhanterare: öppna mappens egenskaper och titta under **Rättigheter**\n- Om det här är en delad mapp, be ägaren uppdatera behörigheterna\n- Kör `ls -la` på den här sökvägen i en terminal för att se de aktuella behörigheterna}}",
   "@errors.listing.noPermissionErrno.suggestion": {
-    "sourceHash": "4b513ef"
+    "sourceHash": "d1ce430"
   },
   "errors.listing.alreadyExistsErrno.title": "Finns redan",
   "@errors.listing.alreadyExistsErrno.title": {
@@ -247,9 +247,9 @@
   "@errors.listing.diskFullErrno.explanation": {
     "sourceHash": "3915993"
   },
-  "errors.listing.diskFullErrno.suggestion": "Så här kan du prova:\n- Frigör utrymme genom att flytta eller radera filer du inte längre behöver\n- Töm papperskorgen (högerklicka på papperskorgssymbolen i Dock)\n- Kör `df -h` i Terminal för att se hur mycket utrymme som är kvar på varje volym\n- Kontrollera **{system_settings} > Allmänt > Lagring** för en översikt över vad som använder utrymme",
+  "errors.listing.diskFullErrno.suggestion": "{platform, select, macos {Så här kan du prova:\n- Frigör utrymme genom att flytta eller radera filer du inte längre behöver\n- Töm papperskorgen (högerklicka på papperskorgssymbolen i Dock)\n- Kör `df -h` i Terminal för att se hur mycket utrymme som är kvar på varje volym\n- Kontrollera **{system_settings} > Allmänt > Lagring** för en översikt över vad som använder utrymme} windows {Så här kan du prova:\n- Frigör utrymme genom att flytta eller radera filer du inte längre behöver\n- Töm Papperskorgen (högerklicka på den på skrivbordet och välj **Töm Papperskorgen**)\n- Kontrollera **Inställningar > System > Lagring** för en översikt över vad som använder utrymme} other {Så här kan du prova:\n- Frigör utrymme genom att flytta eller radera filer du inte längre behöver\n- Töm papperskorgen i din filhanterare\n- Kör `df -h` i en terminal för att se hur mycket utrymme som är kvar på varje volym}}",
   "@errors.listing.diskFullErrno.suggestion": {
-    "sourceHash": "f2eb27b"
+    "sourceHash": "bba2927"
   },
   "errors.listing.readOnlyVolumeErrno.title": "Skrivskyddad volym",
   "@errors.listing.readOnlyVolumeErrno.title": {
@@ -271,9 +271,9 @@
   "@errors.listing.notSupportedErrno.explanation": {
     "sourceHash": "a0ca28f"
   },
-  "errors.listing.notSupportedErrno.suggestion": "Prova ett annat sätt, eller använd Finder för den här åtgärden. Om du arbetar med en extern enhet kan den vara formaterad med ett filsystem som har begränsningar (till exempel kan FAT32 inte lagra filer på 4 GiB eller större).",
+  "errors.listing.notSupportedErrno.suggestion": "{platform, select, macos {Prova ett annat sätt, eller använd Finder för den här åtgärden. Om du arbetar med en extern enhet kan den vara formaterad med ett filsystem som har begränsningar (till exempel kan FAT32 inte lagra filer på 4 GiB eller större).} windows {Prova ett annat sätt, eller använd Utforskaren för den här åtgärden. Om du arbetar med en extern enhet kan den vara formaterad med ett filsystem som har begränsningar (till exempel kan FAT32 inte lagra filer på 4 GiB eller större).} other {Prova ett annat sätt, eller använd din filhanterare för den här åtgärden. Om du arbetar med en extern enhet kan den vara formaterad med ett filsystem som har begränsningar (till exempel kan FAT32 inte lagra filer på 4 GiB eller större).}}",
   "@errors.listing.notSupportedErrno.suggestion": {
-    "sourceHash": "8fea918"
+    "sourceHash": "c5735be"
   },
   "errors.listing.networkUnreachable.title": "Nätverket går inte att nå",
   "@errors.listing.networkUnreachable.title": {
@@ -283,21 +283,21 @@
   "@errors.listing.networkUnreachable.explanation": {
     "sourceHash": "d3c1975"
   },
-  "errors.listing.networkUnreachable.suggestion": "Så här kan du prova:\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Se till att du är på rätt nätverk (till exempel kontorets Wi-Fi eller VPN)\n- Prova `ping <hostname>` i Terminal för att testa om servern går att nå\n- Gå hit igen när du är ansluten",
+  "errors.listing.networkUnreachable.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Se till att du är på rätt nätverk (till exempel kontorets Wi-Fi eller VPN)\n- Prova `ping <hostname>` i Terminal för att testa om servern går att nå\n- Gå hit igen när du är ansluten} windows {Så här kan du prova:\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Se till att du är på rätt nätverk (till exempel kontorets Wi-Fi eller VPN)\n- Prova `ping <hostname>` i PowerShell för att testa om servern går att nå\n- Gå hit igen när du är ansluten} other {Så här kan du prova:\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Se till att du är på rätt nätverk (till exempel kontorets Wi-Fi eller VPN)\n- Prova `ping <hostname>` i en terminal för att testa om servern går att nå\n- Gå hit igen när du är ansluten}}",
   "@errors.listing.networkUnreachable.suggestion": {
-    "sourceHash": "7feb3cb"
+    "sourceHash": "75cc2f7"
   },
   "errors.listing.connectionRefused.title": "Anslutningen nekades",
   "@errors.listing.connectionRefused.title": {
     "sourceHash": "1a28032"
   },
-  "errors.listing.connectionRefused.explanation": "Servern nekade aktivt anslutningen. Det betyder oftast att serverprogramvaran (till exempel en SMB- eller NFS-tjänst) inte är igång, eller att den är konfigurerad att avvisa anslutningar från den här datorn.",
+  "errors.listing.connectionRefused.explanation": "{platform, select, macos {Servern nekade aktivt anslutningen. Det betyder oftast att serverprogramvaran (till exempel en SMB- eller NFS-tjänst) inte är igång, eller att den är konfigurerad att avvisa anslutningar från den här datorn.} windows {Servern nekade aktivt anslutningen. Det betyder oftast att serverprogramvaran (till exempel en SMB- eller NFS-tjänst) inte är igång, eller att den är konfigurerad att avvisa anslutningar från den här datorn.} other {Servern nekade aktivt anslutningen. Det betyder oftast att serverprogramvaran (till exempel en SMB- eller NFS-tjänst) inte är igång, eller att den är konfigurerad att avvisa anslutningar från den här datorn.}}",
   "@errors.listing.connectionRefused.explanation": {
-    "sourceHash": "88e1ac7"
+    "sourceHash": "75e0ad7"
   },
-  "errors.listing.connectionRefused.suggestion": "Så här kan du prova:\n- Kontrollera att servern är igång och att dess fildelningstjänst är aktiv\n- Kontrollera att serveradressen och porten stämmer\n- Prova `ping <hostname>` i Terminal för att se om servern går att nå över huvud taget\n- Gå hit igen för att försöka på nytt",
+  "errors.listing.connectionRefused.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att servern är igång och att dess fildelningstjänst är aktiv\n- Kontrollera att serveradressen och porten stämmer\n- Prova `ping <hostname>` i Terminal för att se om servern går att nå över huvud taget\n- Gå hit igen för att försöka på nytt} windows {Så här kan du prova:\n- Kontrollera att servern är igång och att dess fildelningstjänst är aktiv\n- Kontrollera att serveradressen och porten stämmer\n- Prova `ping <hostname>` i PowerShell för att se om servern går att nå över huvud taget\n- Gå hit igen för att försöka på nytt} other {Så här kan du prova:\n- Kontrollera att servern är igång och att dess fildelningstjänst är aktiv\n- Kontrollera att serveradressen och porten stämmer\n- Prova `ping <hostname>` i en terminal för att se om servern går att nå över huvud taget\n- Gå hit igen för att försöka på nytt}}",
   "@errors.listing.connectionRefused.suggestion": {
-    "sourceHash": "17decc3"
+    "sourceHash": "aebd280"
   },
   "errors.listing.symlinkLoopErrno.title": "Symlänksloop",
   "@errors.listing.symlinkLoopErrno.title": {
@@ -307,17 +307,17 @@
   "@errors.listing.symlinkLoopErrno.explanation": {
     "sourceHash": "4157be6"
   },
-  "errors.listing.symlinkLoopErrno.suggestion": "Så här kan du prova:\n- Kör `ls -la` på den här sökvägen i Terminal för att se vart de symboliska länkarna pekar\n- Hitta och åtgärda länken som skapar loopen\n- Om du är osäker på vilken länk som är problemet, följ dem en i taget med `readlink <path>`",
+  "errors.listing.symlinkLoopErrno.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kör `ls -la` på den här sökvägen i Terminal för att se vart de symboliska länkarna pekar\n- Hitta och åtgärda länken som skapar loopen\n- Om du är osäker på vilken länk som är problemet, följ dem en i taget med `readlink <path>`} windows {Så här kan du prova:\n- Kör `Get-ChildItem -Force | Select-Object Name, LinkType, Target` i den här mappen i PowerShell för att se vart länkarna pekar\n- Hitta och åtgärda länken som skapar loopen\n- Om du är osäker på vilken länk som är problemet, följ dem en i taget} other {Så här kan du prova:\n- Kör `ls -la` på den här sökvägen i en terminal för att se vart de symboliska länkarna pekar\n- Hitta och åtgärda länken som skapar loopen\n- Om du är osäker på vilken länk som är problemet, följ dem en i taget med `readlink <path>`}}",
   "@errors.listing.symlinkLoopErrno.suggestion": {
-    "sourceHash": "eed9a5a"
+    "sourceHash": "9b5c2d2"
   },
   "errors.listing.nameTooLongErrno.title": "Namnet är för långt",
   "@errors.listing.nameTooLongErrno.title": {
     "sourceHash": "de4bc1d"
   },
-  "errors.listing.nameTooLongErrno.explanation": "Fil- eller mappnamnet överskrider systemets gräns (255 tecken på de flesta Mac-volymer). Det kan också hända när hela sökvägen (alla mappar tillsammans) överskrider systemets maximala sökvägslängd.",
+  "errors.listing.nameTooLongErrno.explanation": "{platform, select, macos {Fil- eller mappnamnet överskrider systemets gräns (255 tecken på de flesta Mac-volymer). Det kan också hända när hela sökvägen (alla mappar tillsammans) överskrider systemets maximala sökvägslängd.} windows {Fil- eller mappnamnet överskrider systemets gräns (255 tecken för ett namn på NTFS). Det kan också hända när hela sökvägen (alla mappar tillsammans) överskrider systemets maximala sökvägslängd.} other {Fil- eller mappnamnet överskrider systemets gräns (255 byte på de flesta Linux-filsystem). Det kan också hända när hela sökvägen (alla mappar tillsammans) överskrider systemets maximala sökvägslängd.}}",
   "@errors.listing.nameTooLongErrno.explanation": {
-    "sourceHash": "8b9a6ff"
+    "sourceHash": "c0846c4"
   },
   "errors.listing.nameTooLongErrno.suggestion": "Byt namn på objektet till ett kortare namn. Om namnet ser rimligt ut kan hela sökvägen (inklusive alla överordnade mappar) vara för lång. Prova att flytta objektet till en kortare sökväg.",
   "@errors.listing.nameTooLongErrno.suggestion": {
@@ -331,9 +331,9 @@
   "@errors.listing.hostUnreachable.explanation": {
     "sourceHash": "184b0fc"
   },
-  "errors.listing.hostUnreachable.suggestion": "Så här kan du prova:\n- Kontrollera att värden är påslagen och på samma nätverk\n- Om du behöver en VPN för att nå den, se till att VPN:en är ansluten\n- Prova `ping <hostname>` i Terminal för att testa anslutningen\n- Gå hit igen när värden går att nå",
+  "errors.listing.hostUnreachable.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att värden är påslagen och på samma nätverk\n- Om du behöver en VPN för att nå den, se till att VPN:en är ansluten\n- Prova `ping <hostname>` i Terminal för att testa anslutningen\n- Gå hit igen när värden går att nå} windows {Så här kan du prova:\n- Kontrollera att värden är påslagen och på samma nätverk\n- Om du behöver en VPN för att nå den, se till att VPN:en är ansluten\n- Prova `ping <hostname>` i PowerShell för att testa anslutningen\n- Gå hit igen när värden går att nå} other {Så här kan du prova:\n- Kontrollera att värden är påslagen och på samma nätverk\n- Om du behöver en VPN för att nå den, se till att VPN:en är ansluten\n- Prova `ping <hostname>` i en terminal för att testa anslutningen\n- Gå hit igen när värden går att nå}}",
   "@errors.listing.hostUnreachable.suggestion": {
-    "sourceHash": "c222f76"
+    "sourceHash": "d595833"
   },
   "errors.listing.folderNotEmpty.title": "Mappen är inte tom",
   "@errors.listing.folderNotEmpty.title": {
@@ -355,9 +355,9 @@
   "@errors.listing.quotaExceeded.explanation": {
     "sourceHash": "b9b0b0e"
   },
-  "errors.listing.quotaExceeded.suggestion": "Så här kan du prova:\n- Frigör utrymme genom att ta bort filer du inte längre behöver på den här volymen\n- Be din systemadministratör att höja din kvot\n- Kör `quota` i Terminal för att se din nuvarande användning och gräns",
+  "errors.listing.quotaExceeded.suggestion": "{platform, select, macos {Så här kan du prova:\n- Frigör utrymme genom att ta bort filer du inte längre behöver på den här volymen\n- Be din systemadministratör att höja din kvot\n- Kör `quota` i Terminal för att se din nuvarande användning och gräns} windows {Så här kan du prova:\n- Frigör utrymme genom att ta bort filer du inte längre behöver på den här volymen\n- Be din systemadministratör att höja din kvot} other {Så här kan du prova:\n- Frigör utrymme genom att ta bort filer du inte längre behöver på den här volymen\n- Be din systemadministratör att höja din kvot\n- Kör `quota` i en terminal för att se din nuvarande användning och gräns}}",
   "@errors.listing.quotaExceeded.suggestion": {
-    "sourceHash": "1b5f0df"
+    "sourceHash": "9ad0632"
   },
   "errors.listing.authRequiredEauth.title": "Autentisering krävs",
   "@errors.listing.authRequiredEauth.title": {
@@ -379,9 +379,9 @@
   "@errors.listing.authRequiredEneedauth.explanation": {
     "sourceHash": "b4e86e5"
   },
-  "errors.listing.authRequiredEneedauth.suggestion": "Så här kan du prova:\n- Koppla från och anslut volymen igen i Finder\n- Ange ditt användarnamn och lösenord när du blir tillfrågad\n- Om du är osäker på inloggningsuppgifterna, hör med serverns administratör",
+  "errors.listing.authRequiredEneedauth.suggestion": "{platform, select, windows {Så här kan du prova:\n- Koppla från nätverksenheten i Utforskaren och anslut den igen\n- Ange ditt användarnamn och lösenord när du blir tillfrågad\n- Om du är osäker på inloggningsuppgifterna, hör med serverns administratör} other {Så här kan du prova:\n- Koppla från och anslut volymen igen i Finder\n- Ange ditt användarnamn och lösenord när du blir tillfrågad\n- Om du är osäker på inloggningsuppgifterna, hör med serverns administratör}}",
   "@errors.listing.authRequiredEneedauth.suggestion": {
-    "sourceHash": "a90b520"
+    "sourceHash": "64621a8"
   },
   "errors.listing.devicePoweredOff.title": "Enheten är avstängd",
   "@errors.listing.devicePoweredOff.title": {
@@ -403,9 +403,9 @@
   "@errors.listing.attributeNotFound.explanation": {
     "sourceHash": "ee39dd8"
   },
-  "errors.listing.attributeNotFound.suggestion": "Det här filsystemet kanske inte stöder de metadata Cmdr behöver. Prova åtgärden på en annan volym, eller kopiera filen till din Macs interna disk först.",
+  "errors.listing.attributeNotFound.suggestion": "{platform, select, macos {Det här filsystemet kanske inte stöder de metadata Cmdr behöver. Prova åtgärden på en annan volym, eller kopiera filen till din Macs interna disk först.} windows {Det här filsystemet kanske inte stöder de metadata Cmdr behöver. Prova åtgärden på en annan volym, eller kopiera filen till din dators interna disk först.} other {Det här filsystemet kanske inte stöder de metadata Cmdr behöver. Prova åtgärden på en annan volym, eller kopiera filen till din dators interna disk först.}}",
   "@errors.listing.attributeNotFound.suggestion": {
-    "sourceHash": "463ee44"
+    "sourceHash": "e8c2492"
   },
   "errors.listing.diskReadProblem.title": "Problem att läsa från disken",
   "@errors.listing.diskReadProblem.title": {
@@ -415,9 +415,9 @@
   "@errors.listing.diskReadProblem.explanation": {
     "sourceHash": "9e9cd43"
   },
-  "errors.listing.diskReadProblem.suggestion": "Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ordentligt ansluten\n- Öppna **Skivverktyg** (sök efter det i Spotlight) och kör **Skivkontroll** på den här volymen\n- Om det här fortsätter, säkerhetskopiera dina data så snart som möjligt. Disken kan vara på väg att utveckla skadade sektorer eller börja slitas ut.",
+  "errors.listing.diskReadProblem.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ordentligt ansluten\n- Öppna **Skivverktyg** (sök efter det i Spotlight) och kör **Skivkontroll** på den här volymen\n- Om det här fortsätter, säkerhetskopiera dina data så snart som möjligt. Disken kan vara på väg att utveckla skadade sektorer eller börja slitas ut.} windows {Så här kan du prova:\n- Kontrollera att enheten fortfarande är ordentligt ansluten\n- Högerklicka på enheten i Utforskaren, välj **Egenskaper** och sedan **Verktyg > Kontrollera** för att söka igenom den efter problem\n- Om det här fortsätter, säkerhetskopiera dina data så snart som möjligt. Enheten kan vara på väg att utveckla skadade sektorer eller börja slitas ut.} other {Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ordentligt ansluten\n- Kontrollera filsystemet med skrivbordsmiljöns diskverktyg (till exempel GNOME Disks)\n- Om det här fortsätter, säkerhetskopiera dina data så snart som möjligt. Disken kan vara på väg att utveckla skadade sektorer eller börja slitas ut.}}",
   "@errors.listing.diskReadProblem.suggestion": {
-    "sourceHash": "614a5fe"
+    "sourceHash": "11fa23f"
   },
   "errors.listing.unexpectedSystemResponse.title": "Oväntat systemsvar",
   "@errors.listing.unexpectedSystemResponse.title": {
@@ -427,9 +427,9 @@
   "@errors.listing.unexpectedSystemResponse.explanation": {
     "sourceHash": "a834896"
   },
-  "errors.listing.unexpectedSystemResponse.suggestion": "Så här kan du prova:\n- Gå hit igen för att försöka på nytt\n- Om det här fortsätter, öppna **Skivverktyg** (sök efter det i Spotlight) och kör **Skivkontroll** på den här volymen för att kontrollera filsystemet",
+  "errors.listing.unexpectedSystemResponse.suggestion": "{platform, select, macos {Så här kan du prova:\n- Gå hit igen för att försöka på nytt\n- Om det här fortsätter, öppna **Skivverktyg** (sök efter det i Spotlight) och kör **Skivkontroll** på den här volymen för att kontrollera filsystemet} windows {Så här kan du prova:\n- Gå hit igen för att försöka på nytt\n- Om det här fortsätter, högerklicka på enheten i Utforskaren, välj **Egenskaper** och sedan **Verktyg > Kontrollera** för att kontrollera filsystemet} other {Så här kan du prova:\n- Gå hit igen för att försöka på nytt\n- Om det här fortsätter, kontrollera filsystemet med skrivbordsmiljöns diskverktyg (till exempel GNOME Disks)}}",
   "@errors.listing.unexpectedSystemResponse.suggestion": {
-    "sourceHash": "f63d225"
+    "sourceHash": "5a0ffb5"
   },
   "errors.listing.deviceProblem.title": "Problem med enheten",
   "@errors.listing.deviceProblem.title": {
@@ -447,13 +447,13 @@
   "@errors.listing.couldntReadUnknown.title": {
     "sourceHash": "af30f30"
   },
-  "errors.listing.couldntReadUnknown.explanation": "Cmdr stötte på ett oväntat problem när `{path}` lästes. Kolla de tekniska detaljerna nedan för den specifika systemkoden, som kan hjälpa vid felsökning.",
+  "errors.listing.couldntReadUnknown.explanation": "Cmdr stötte på ett oväntat problem när `{path}` lästes. Kolla ”Tekniska detaljer” nedan för den specifika systemkoden, som kan hjälpa vid felsökning.",
   "@errors.listing.couldntReadUnknown.explanation": {
-    "sourceHash": "80b9ff5"
+    "sourceHash": "bade4a7"
   },
-  "errors.listing.couldntReadUnknown.suggestion": "Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ansluten\n- Gå hit igen för att försöka på nytt\n- Om det här fortsätter, öppna **Skivverktyg** och kör **Skivkontroll** på den här volymen",
+  "errors.listing.couldntReadUnknown.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ansluten\n- Gå hit igen för att försöka på nytt\n- Om det här fortsätter, öppna **Skivverktyg** och kör **Skivkontroll** på den här volymen} windows {Så här kan du prova:\n- Kontrollera att enheten fortfarande är ansluten\n- Gå hit igen för att försöka på nytt\n- Om det här fortsätter, högerklicka på enheten i Utforskaren, välj **Egenskaper** och sedan **Verktyg > Kontrollera**} other {Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ansluten\n- Gå hit igen för att försöka på nytt\n- Om det här fortsätter, kontrollera filsystemet med skrivbordsmiljöns diskverktyg}}",
   "@errors.listing.couldntReadUnknown.suggestion": {
-    "sourceHash": "5155626"
+    "sourceHash": "625375f"
   },
   "errors.listing.notFound.title": "Sökvägen hittades inte",
   "@errors.listing.notFound.title": {
@@ -463,9 +463,9 @@
   "@errors.listing.notFound.explanation": {
     "sourceHash": "bfb9636"
   },
-  "errors.listing.notFound.suggestion": "Så här kan du prova:\n- Kontrollera att sökvägen är rättstavad\n- Om det här ligger på en nätverksenhet, se till att den är ansluten och att den delade mappen går att komma åt\n- Gå till den överordnade mappen och leta efter objektet där\n- Kör `ls -la` på den överordnade mappen i Terminal för att se vad som finns där",
+  "errors.listing.notFound.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att sökvägen är rättstavad\n- Om det här ligger på en nätverksenhet, se till att den är ansluten och att den delade mappen går att komma åt\n- Gå till den överordnade mappen och leta efter objektet där\n- Kör `ls -la` på den överordnade mappen i Terminal för att se vad som finns där} windows {Så här kan du prova:\n- Kontrollera att sökvägen är rättstavad\n- Om det här ligger på en nätverksenhet, se till att den är ansluten och att den delade mappen går att komma åt\n- Gå till den överordnade mappen och leta efter objektet där\n- Kör `dir` i den överordnade mappen i PowerShell för att se vad som finns där} other {Så här kan du prova:\n- Kontrollera att sökvägen är rättstavad\n- Om det här ligger på en nätverksenhet, se till att den är ansluten och att den delade mappen går att komma åt\n- Gå till den överordnade mappen och leta efter objektet där\n- Kör `ls -la` på den överordnade mappen i en terminal för att se vad som finns där}}",
   "@errors.listing.notFound.suggestion": {
-    "sourceHash": "8a51477"
+    "sourceHash": "eabe5b2"
   },
   "errors.listing.tccRestricted.title": "Den här mappen är begränsad av macOS",
   "@errors.listing.tccRestricted.title": {
@@ -483,13 +483,13 @@
   "@errors.listing.permissionDenied.title": {
     "sourceHash": "201c89b"
   },
-  "errors.listing.permissionDenied.explanation": "Cmdr har inte behörighet att komma åt `{path}`. macOS styr vilka appar som får komma åt vilka mappar, och Cmdr har inte fått åtkomst till den här än.",
+  "errors.listing.permissionDenied.explanation": "{platform, select, macos {Cmdr har inte behörighet att komma åt `{path}`. macOS styr vilka appar som får komma åt vilka mappar, och Cmdr har inte fått åtkomst till den här än.} windows {Cmdr har inte behörighet att komma åt `{path}`. Ditt Windows-konto får inte öppna den här mappen.} other {Cmdr har inte behörighet att komma åt `{path}`. Ditt användarkonto får inte öppna den här mappen.}}",
   "@errors.listing.permissionDenied.explanation": {
-    "sourceHash": "3871273"
+    "sourceHash": "08a2f03"
   },
-  "errors.listing.permissionDenied.suggestion": "Så här kan du prova:\n- Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst\n- Kontrollera mappens behörigheter i Finder: högerklicka på mappen, välj Visa info, och titta under Delning och behörigheter\n- Om det här är en delad mapp, be ägaren uppdatera behörigheterna\n- Kör `ls -la` på sökvägen i Terminal för att se de aktuella behörigheterna",
+  "errors.listing.permissionDenied.suggestion": "{platform, select, macos {Så här kan du prova:\n- Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst\n- Kontrollera mappens behörigheter i Finder: högerklicka på mappen, välj Visa info, och titta under Delning och behörigheter\n- Om det här är en delad mapp, be ägaren uppdatera behörigheterna\n- Kör `ls -la` på sökvägen i Terminal för att se de aktuella behörigheterna} windows {Så här kan du prova:\n- Kontrollera mappens behörigheter i Utforskaren: högerklicka på mappen, välj **Egenskaper**, och titta under **Säkerhet**\n- Om det här är en delad mapp, be ägaren uppdatera behörigheterna\n- Kör `icacls \"<folder-path>\"` i PowerShell för att se de aktuella behörigheterna} other {Så här kan du prova:\n- Kontrollera mappens behörigheter i din filhanterare: öppna mappens egenskaper och titta under **Rättigheter**\n- Om det här är en delad mapp, be ägaren uppdatera behörigheterna\n- Kör `ls -la` på sökvägen i en terminal för att se de aktuella behörigheterna}}",
   "@errors.listing.permissionDenied.suggestion": {
-    "sourceHash": "3450aff"
+    "sourceHash": "7015505"
   },
   "errors.listing.objectStoreRefused.title": "Din lagringsleverantör nekade åtkomst",
   "@errors.listing.objectStoreRefused.title": {
@@ -507,13 +507,13 @@
   "@errors.listing.remotePermissionDenied.title": {
     "sourceHash": "f9cb7bd"
   },
-  "errors.listing.remotePermissionDenied.explanation": "`{path}` ligger i en delad mapp på nätverket, och kontot du anslöt med har inte behörighet att öppna den. Servern avvisar förfrågan innan macOS ens är inblandat, så det här är ingen integritetsinställning på din Mac.",
+  "errors.listing.remotePermissionDenied.explanation": "{platform, select, macos {`{path}` ligger i en delad mapp på nätverket, och kontot du anslöt med har inte behörighet att öppna den. Servern avvisar förfrågan innan macOS ens är inblandat, så det här är ingen integritetsinställning på din Mac.} windows {`{path}` ligger i en delad mapp på nätverket, och kontot du anslöt med har inte behörighet att öppna den. Servern avvisar förfrågan, så inget på din dator kan ändra på det.} other {`{path}` ligger i en delad mapp på nätverket, och kontot du anslöt med har inte behörighet att öppna den. Servern avvisar förfrågan, så inget på din dator kan ändra på det.}}",
   "@errors.listing.remotePermissionDenied.explanation": {
-    "sourceHash": "d8463b0"
+    "sourceHash": "dec659d"
   },
-  "errors.listing.remotePermissionDenied.suggestion": "Så här kan du prova:\n- Kontrollera mappens behörigheter på servern, och vilket konto du monterade den delade mappen med\n- Vissa mappar tillhör serverns eget systemkonto (`lost+found` på en Linux-server, till exempel) och förblir stängda för alla andra\n- Vill du ansluta som någon annan, mata ut den delade mappen och montera den igen med de uppgifterna",
+  "errors.listing.remotePermissionDenied.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera mappens behörigheter på servern, och vilket konto du monterade den delade mappen med\n- Vissa mappar tillhör serverns eget systemkonto (`lost+found` på en Linux-server, till exempel) och förblir stängda för alla andra\n- Vill du ansluta som någon annan, mata ut den delade mappen och montera den igen med de uppgifterna} windows {Så här kan du prova:\n- Kontrollera mappens behörigheter på servern, och vilket konto du anslöt den delade mappen med\n- Vissa mappar tillhör serverns eget systemkonto (`lost+found` på en Linux-server, till exempel) och förblir stängda för alla andra\n- Vill du ansluta som någon annan, koppla från den delade mappen och anslut den igen med de uppgifterna} other {Så här kan du prova:\n- Kontrollera mappens behörigheter på servern, och vilket konto du monterade den delade mappen med\n- Vissa mappar tillhör serverns eget systemkonto (`lost+found` på en Linux-server, till exempel) och förblir stängda för alla andra\n- Vill du ansluta som någon annan, avmontera den delade mappen och montera den igen med de uppgifterna}}",
   "@errors.listing.remotePermissionDenied.suggestion": {
-    "sourceHash": "3e6497d"
+    "sourceHash": "8481dce"
   },
   "errors.listing.phoneRefused.title": "Den här telefonen håller den här mappen privat",
   "@errors.listing.phoneRefused.title": {
@@ -531,9 +531,9 @@
   "@errors.listing.serverRefused.title": {
     "sourceHash": "f9cb7bd"
   },
-  "errors.listing.serverRefused.explanation": "Mappen finns på en server, och kontot du anslöt med har inte behörighet att öppna den. Det är servern som bestämmer, så ingen inställning på den här datorn ändrar det.",
+  "errors.listing.serverRefused.explanation": "{platform, select, windows {Mappen finns på en server, och kontot du anslöt med har inte behörighet att öppna den. Det är servern som bestämmer, så ingen inställning på den här datorn ändrar det.} other {Mappen finns på en server, och kontot du anslöt med har inte behörighet att öppna den. Det är servern som bestämmer, så ingen inställning på den här datorn ändrar det.}}",
   "@errors.listing.serverRefused.explanation": {
-    "sourceHash": "bba853c"
+    "sourceHash": "c21c3d5"
   },
   "errors.listing.serverRefused.suggestion": "Så här kan du prova:\n- Kontrollera mappens behörigheter på servern\n- Vissa mappar tillhör serverns eget systemkonto och förblir stängda för alla andra\n- Anslut med ett konto som har åtkomst",
   "@errors.listing.serverRefused.suggestion": {
@@ -591,9 +591,9 @@
   "@errors.listing.linkTargetUnreachable.title": {
     "sourceHash": "8aee94c"
   },
-  "errors.listing.linkTargetUnreachable.explanation": "`{path}` ligger bakom en länk till en annan server, och Cmdr kan inte nå den servern just nu. Resten av den här delade mappen fungerar, och inget har raderats.",
+  "errors.listing.linkTargetUnreachable.explanation": "`{path}` leder via en länk till en annan server, och Cmdr kan inte nå den servern just nu. Resten av den här delade mappen fungerar, och inget har raderats.",
   "@errors.listing.linkTargetUnreachable.explanation": {
-    "sourceHash": "394e1e8"
+    "sourceHash": "21089df"
   },
   "errors.listing.linkTargetUnreachable.suggestion": "Så här kan du prova:\n- Kontrollera att den andra servern är igång och att ditt nätverk kan nå den\n- Gå hit igen för att försöka på nytt",
   "@errors.listing.linkTargetUnreachable.suggestion": {
@@ -631,9 +631,9 @@
   "@errors.listing.storageFull.explanation": {
     "sourceHash": "3915993"
   },
-  "errors.listing.storageFull.suggestion": "Så här kan du prova:\n- Frigör utrymme genom att flytta eller radera filer du inte längre behöver\n- Töm papperskorgen (högerklicka på papperskorgssymbolen i Dock)\n- Kör `df -h` i Terminal för att se hur mycket utrymme som är kvar på varje volym",
+  "errors.listing.storageFull.suggestion": "{platform, select, macos {Så här kan du prova:\n- Frigör utrymme genom att flytta eller radera filer du inte längre behöver\n- Töm papperskorgen (högerklicka på papperskorgssymbolen i Dock)\n- Kör `df -h` i Terminal för att se hur mycket utrymme som är kvar på varje volym} windows {Så här kan du prova:\n- Frigör utrymme genom att flytta eller radera filer du inte längre behöver\n- Töm Papperskorgen (högerklicka på den på skrivbordet och välj **Töm Papperskorgen**)\n- Kontrollera **Inställningar > System > Lagring** för att se hur mycket utrymme som är kvar} other {Så här kan du prova:\n- Frigör utrymme genom att flytta eller radera filer du inte längre behöver\n- Töm papperskorgen i din filhanterare\n- Kör `df -h` i en terminal för att se hur mycket utrymme som är kvar på varje volym}}",
   "@errors.listing.storageFull.suggestion": {
-    "sourceHash": "101099b"
+    "sourceHash": "c04afed"
   },
   "errors.listing.connectionTimedOut.title": "Anslutningen nådde tidsgränsen",
   "@errors.listing.connectionTimedOut.title": {
@@ -643,9 +643,9 @@
   "@errors.listing.connectionTimedOut.explanation": {
     "sourceHash": "15d3054"
   },
-  "errors.listing.connectionTimedOut.suggestion": "Så här kan du prova:\n- Kontrollera att enheten eller servern är påslagen och går att nå\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Prova `ping <hostname>` i Terminal för att testa om servern går att nå\n- Försök igen",
+  "errors.listing.connectionTimedOut.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att enheten eller servern är påslagen och går att nå\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Prova `ping <hostname>` i Terminal för att testa om servern går att nå\n- Försök igen} windows {Så här kan du prova:\n- Kontrollera att enheten eller servern är påslagen och går att nå\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Prova `ping <hostname>` i PowerShell för att testa om servern går att nå\n- Försök igen} other {Så här kan du prova:\n- Kontrollera att enheten eller servern är påslagen och går att nå\n- Kontrollera din Wi-Fi- eller Ethernet-anslutning\n- Prova `ping <hostname>` i en terminal för att testa om servern går att nå\n- Försök igen}}",
   "@errors.listing.connectionTimedOut.suggestion": {
-    "sourceHash": "f474938"
+    "sourceHash": "4e58263"
   },
   "errors.listing.notSupported.title": "Stöds inte",
   "@errors.listing.notSupported.title": {
@@ -655,9 +655,9 @@
   "@errors.listing.notSupported.explanation": {
     "sourceHash": "d074574"
   },
-  "errors.listing.notSupported.suggestion": "Prova ett annat sätt, eller använd Finder för den här åtgärden.",
+  "errors.listing.notSupported.suggestion": "{platform, select, macos {Prova ett annat sätt, eller använd Finder för den här åtgärden.} windows {Prova ett annat sätt, eller använd Utforskaren för den här åtgärden.} other {Prova ett annat sätt, eller använd din filhanterare för den här åtgärden.}}",
   "@errors.listing.notSupported.suggestion": {
-    "sourceHash": "d4e3965"
+    "sourceHash": "626b662"
   },
   "errors.listing.deletePending.title": "Filen håller på att tas bort",
   "@errors.listing.deletePending.title": {
@@ -727,9 +727,9 @@
   "@errors.listing.ioSerious.explanation": {
     "sourceHash": "6c3b625"
   },
-  "errors.listing.ioSerious.suggestion": "Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ansluten\n- Försök igen\n- Om det här fortsätter, prova att köra **Skivverktyg > Skivkontroll** på den här volymen",
+  "errors.listing.ioSerious.suggestion": "{platform, select, macos {Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ansluten\n- Försök igen\n- Om det här fortsätter, prova att köra **Skivverktyg > Skivkontroll** på den här volymen} windows {Så här kan du prova:\n- Kontrollera att enheten fortfarande är ansluten\n- Försök igen\n- Om det här fortsätter, högerklicka på enheten i Utforskaren, välj **Egenskaper** och sedan **Verktyg > Kontrollera**} other {Så här kan du prova:\n- Kontrollera att disken eller enheten fortfarande är ansluten\n- Försök igen\n- Om det här fortsätter, kontrollera filsystemet med skrivbordsmiljöns diskverktyg}}",
   "@errors.listing.ioSerious.suggestion": {
-    "sourceHash": "6e83ebb"
+    "sourceHash": "059416c"
   },
   "errors.listing.isADirectory.title": "Det här är en mapp, inte en fil",
   "@errors.listing.isADirectory.title": {
@@ -847,9 +847,9 @@
   "@errors.git.permissionDenied.message": {
     "sourceHash": "53012e9"
   },
-  "errors.git.permissionDenied.suggestion": "Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst till mappen.",
+  "errors.git.permissionDenied.suggestion": "{platform, select, macos {Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst till mappen.} windows {Kontrollera att ditt konto kan läsa repots `.git`-mapp: högerklicka på mappen i Utforskaren, välj **Egenskaper** och titta under **Säkerhet**.} other {Kontrollera att ditt konto kan läsa repots `.git`-mapp. I en terminal visar `ls -la .git` mappens ägare och rättigheter.}}",
   "@errors.git.permissionDenied.suggestion": {
-    "sourceHash": "7396b5a"
+    "sourceHash": "aef68dd"
   },
   "errors.git.bareRepo.title": "Bare-repon stöds inte än",
   "@errors.git.bareRepo.title": {
@@ -907,9 +907,9 @@
   "@errors.git.gitDirPermissionDenied.message": {
     "sourceHash": "2db5cf0"
   },
-  "errors.git.gitDirPermissionDenied.suggestion": "Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst. I Terminal visar `ls -la .git` aktuell ägare och rättigheter.",
+  "errors.git.gitDirPermissionDenied.suggestion": "{platform, select, macos {Öppna **{system_settings} > {privacy_and_security} > {files_and_folders}** och ge Cmdr åtkomst. I Terminal visar `ls -la .git` aktuell ägare och rättigheter.} windows {Kontrollera att ditt konto kan läsa mappen: högerklicka på `.git`-mappen i Utforskaren, välj **Egenskaper** och titta under **Säkerhet**. I PowerShell visar `icacls .git` vem som har åtkomst.} other {Kontrollera att ditt konto kan läsa `.git`-mappen. I en terminal visar `ls -la .git` aktuell ägare och rättigheter.}}",
   "@errors.git.gitDirPermissionDenied.suggestion": {
-    "sourceHash": "b091738"
+    "sourceHash": "7081e9a"
   },
   "errors.git.volumeGone.title": "Enheten med det här repot försvann",
   "@errors.git.volumeGone.title": {
@@ -1073,14 +1073,6 @@
     "sourceHash": "46eeb7a",
     "sameAsSourceJustification": "Brand name (VeraCrypt); kept verbatim in every locale (do-not-translate list)."
   },
-  "errors.provider.cmVolumes.displayName": "Molnmontering",
-  "@errors.provider.cmVolumes.displayName": {
-    "sourceHash": "8dabeba"
-  },
-  "errors.provider.genericCloudStorage.displayName": "din molnleverantör",
-  "@errors.provider.genericCloudStorage.displayName": {
-    "sourceHash": "1066349"
-  },
   "errors.provider.macDroid.transient": "Den här mappen hanteras av **MacDroid**. Så här kan du prova:\n- Öppna MacDroid och kontrollera att din telefon är ansluten\n- Se till att telefonen är upplåst och inställd på filöverföringsläge\n- Dra ur och anslut USB-kabeln igen, och gå sedan hit igen",
   "@errors.provider.macDroid.transient": {
     "sourceHash": "5df1c20"
@@ -1165,9 +1157,9 @@
   "@errors.provider.appBased.needsAction": {
     "sourceHash": "f69fe61"
   },
-  "errors.provider.appBased.serious": "Den här mappen hanteras av **{name}**. Så här kan du prova:\n- Avsluta och öppna {app} igen\n- Logga ut och in igen på {app}\n- Kolla statussidan för {name} efter avbrott",
+  "errors.provider.appBased.serious": "{platform, select, windows {Den här mappen hanteras av **{name}**. Så här kan du prova:\n- Stäng och öppna {app} igen\n- Logga ut och in igen på {app}\n- Kolla statussidan för {name} efter avbrott} other {Den här mappen hanteras av **{name}**. Så här kan du prova:\n- Avsluta och öppna {app} igen\n- Logga ut och in igen på {app}\n- Kolla statussidan för {name} efter avbrott}}",
   "@errors.provider.appBased.serious": {
-    "sourceHash": "5a4e14e"
+    "sourceHash": "79006a7"
   },
   "errors.write.sourceNotFound.title": "Det gick inte att hitta filen",
   "@errors.write.sourceNotFound.title": {
@@ -1185,9 +1177,9 @@
   "@errors.write.sourceNotFound.message.delete": {
     "sourceHash": "cb0ab8f"
   },
-  "errors.write.sourceNotFound.message.trash": "Filen eller mappen du försökte flytta till papperskorgen finns inte längre.",
+  "errors.write.sourceNotFound.message.trash": "{platform, select, windows {Filen eller mappen du försökte flytta till Papperskorgen finns inte längre.} other {Filen eller mappen du försökte flytta till papperskorgen finns inte längre.}}",
   "@errors.write.sourceNotFound.message.trash": {
-    "sourceHash": "dbc0bbe"
+    "sourceHash": "31f9dd7"
   },
   "errors.write.sourceNotFound.suggestion": "Den kan ha flyttats, döpts om eller raderats. Prova att uppdatera fillistan.",
   "@errors.write.sourceNotFound.suggestion": {
@@ -1309,9 +1301,9 @@
   "@errors.write.cancelled.title.delete": {
     "sourceHash": "546aac1"
   },
-  "errors.write.cancelled.title.trash": "Flytt till papperskorgen avbruten",
+  "errors.write.cancelled.title.trash": "{platform, select, windows {Flytt till Papperskorgen avbruten} other {Flytt till papperskorgen avbruten}}",
   "@errors.write.cancelled.title.trash": {
-    "sourceHash": "52a8954"
+    "sourceHash": "97c84cd"
   },
   "errors.write.cancelled.message.copy": "Kopieringen avbröts.",
   "@errors.write.cancelled.message.copy": {
@@ -1325,9 +1317,9 @@
   "@errors.write.cancelled.message.delete": {
     "sourceHash": "8e573dc"
   },
-  "errors.write.cancelled.message.trash": "Flytten till papperskorgen avbröts.",
+  "errors.write.cancelled.message.trash": "{platform, select, windows {Flytten till Papperskorgen avbröts.} other {Flytten till papperskorgen avbröts.}}",
   "@errors.write.cancelled.message.trash": {
-    "sourceHash": "9585f1b"
+    "sourceHash": "7e76a39"
   },
   "errors.write.cancelled.suggestion": "Du kan försöka igen när du är redo.",
   "@errors.write.cancelled.suggestion": {
@@ -1349,9 +1341,9 @@
   "@errors.write.deviceDisconnected.message.delete": {
     "sourceHash": "195562e"
   },
-  "errors.write.deviceDisconnected.message.trash": "Enheten kopplades från under flytten till papperskorgen.",
+  "errors.write.deviceDisconnected.message.trash": "{platform, select, windows {Enheten kopplades från under flytten till Papperskorgen.} other {Enheten kopplades från under flytten till papperskorgen.}}",
   "@errors.write.deviceDisconnected.message.trash": {
-    "sourceHash": "9d5a47a"
+    "sourceHash": "bdadd25"
   },
   "errors.write.deviceDisconnected.suggestion": "Se till att enheten är ordentligt ansluten och försök igen.",
   "@errors.write.deviceDisconnected.suggestion": {
@@ -1389,17 +1381,21 @@
   "@errors.write.moveNotConfirmed.suggestion": {
     "sourceHash": "4d7fedc"
   },
-  "errors.write.trashNotSupported.title": "Papperskorgen stöds inte",
+  "errors.write.trashNotSupported.title": "{platform, select, windows {Papperskorgen stöds inte} other {Papperskorgen stöds inte}}",
   "@errors.write.trashNotSupported.title": {
-    "sourceHash": "af90a02"
+    "sourceHash": "fc24baf"
   },
-  "errors.write.trashNotSupported.message": "Den här volymen saknar papperskorg.",
+  "errors.write.trashNotSupported.message": "{platform, select, windows {Den här volymen kan inte använda Papperskorgen.} other {Den här volymen saknar papperskorg.}}",
   "@errors.write.trashNotSupported.message": {
-    "sourceHash": "911688a"
+    "sourceHash": "63875e3"
   },
   "errors.write.trashNotSupported.suggestion": "Använd {deletePermanentlyKey} för att radera permanent i stället.",
   "@errors.write.trashNotSupported.suggestion": {
     "sourceHash": "450dd8f"
+  },
+  "errors.write.trashNotSupported.suggestionWithoutKey": "Använd kommandot Radera permanent i stället.",
+  "@errors.write.trashNotSupported.suggestionWithoutKey": {
+    "sourceHash": "f2f4572"
   },
   "errors.write.connectionInterrupted.title": "Anslutningen avbröts",
   "@errors.write.connectionInterrupted.title": {
@@ -1493,9 +1489,9 @@
   "@errors.write.replySignatureRefused.title": {
     "sourceHash": "829a591"
   },
-  "errors.write.replySignatureRefused.message": "Serverns svar hade ingen giltig signatur, så Cmdr stoppade åtgärden.",
+  "errors.write.replySignatureRefused.message": "Serverns svar hade ingen giltig signatur, så Cmdr stoppade åtgärden där.",
   "@errors.write.replySignatureRefused.message": {
-    "sourceHash": "299f4c3"
+    "sourceHash": "1247eaf"
   },
   "errors.write.replySignatureRefused.suggestion": "Det kan bero på en nätverksenhet som krånglar, men också på att någon manipulerar trafiken mellan dig och servern. Återanslut, och om det händer igen, kontrollera ditt nätverk.",
   "@errors.write.replySignatureRefused.suggestion": {
@@ -1513,9 +1509,9 @@
   "@errors.write.readError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.readError.title.trash": "Det gick inte att flytta till papperskorgen",
+  "errors.write.readError.title.trash": "{platform, select, windows {Det gick inte att flytta till Papperskorgen} other {Det gick inte att flytta till papperskorgen}}",
   "@errors.write.readError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.readError.message": "Det gick inte att läsa från källan.",
   "@errors.write.readError.message": {
@@ -1537,9 +1533,9 @@
   "@errors.write.writeError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.writeError.title.trash": "Det gick inte att flytta till papperskorgen",
+  "errors.write.writeError.title.trash": "{platform, select, windows {Det gick inte att flytta till Papperskorgen} other {Det gick inte att flytta till papperskorgen}}",
   "@errors.write.writeError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.writeError.message": "Det gick inte att skriva till målet.",
   "@errors.write.writeError.message": {
@@ -1645,13 +1641,13 @@
   "@errors.write.invalidName.suggestion": {
     "sourceHash": "77cff09"
   },
-  "errors.write.trashRefused.title": "Det gick inte att flytta till papperskorgen",
+  "errors.write.trashRefused.title": "{platform, select, windows {Det gick inte att flytta till Papperskorgen} other {Det gick inte att flytta till papperskorgen}}",
   "@errors.write.trashRefused.title": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
-  "errors.write.trashRefused.message.notPermitted": "macOS lät inte Cmdr röra {count} av objekten du valde.",
+  "errors.write.trashRefused.message.notPermitted": "{platform, select, macos {macOS lät inte Cmdr röra {count} av objekten du valde.} windows {Windows lät inte Cmdr röra {count} av objekten du valde.} other {Cmdr fick inte röra {count} av objekten du valde.}}",
   "@errors.write.trashRefused.message.notPermitted": {
-    "sourceHash": "57a38d7"
+    "sourceHash": "6ea1348"
   },
   "errors.write.trashRefused.message.locked": "macOS flyttar inte låsta objekt, så {count} av objekten du valde stannade där de var.",
   "@errors.write.trashRefused.message.locked": {
@@ -1661,33 +1657,57 @@
   "@errors.write.trashRefused.message.folderNotWritable": {
     "sourceHash": "d2f7954"
   },
-  "errors.write.trashRefused.message.noTrashForVolume": "macOS hittade ingen papperskorg för {count} av objekten du valde.",
+  "errors.write.trashRefused.message.ownedByAnotherUser": "{platform, select, macos {Ett annat konto på den här Macen äger {count} av objekten du valde, och deras mapp låter bara ett objekts ägare flytta det.} windows {Ett annat konto på den här datorn äger {count} av objekten du valde, och deras mapp låter bara ett objekts ägare flytta det.} other {Ett annat konto på den här datorn äger {count} av objekten du valde, och deras mapp låter bara ett objekts ägare flytta det.}}",
+  "@errors.write.trashRefused.message.ownedByAnotherUser": {
+    "sourceHash": "b65d875"
+  },
+  "errors.write.trashRefused.message.trashNotWritable": "{platform, select, windows {Papperskorgen på den här enheten låter inte Cmdr lägga något i den, så {count} av objekten du valde stannade där de var.} other {Papperskorgen på den här enheten låter inte Cmdr lägga något i den, så {count} av objekten du valde stannade där de var.}}",
+  "@errors.write.trashRefused.message.trashNotWritable": {
+    "sourceHash": "c3d5e1e"
+  },
+  "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {macOS hittade ingen papperskorg för {count} av objekten du valde.} windows {Windows kunde inte använda Papperskorgen för {count} av objekten du valde.} other {Cmdr hittade ingen papperskorg för {count} av objekten du valde.}}",
   "@errors.write.trashRefused.message.noTrashForVolume": {
-    "sourceHash": "702ae17"
+    "sourceHash": "07e7834"
   },
-  "errors.write.trashRefused.message.other": "macOS flyttade inte {count} av objekten du valde till papperskorgen.",
+  "errors.write.trashRefused.message.other": "{platform, select, macos {macOS flyttade inte {count} av objekten du valde till papperskorgen.} windows {Windows flyttade inte {count} av objekten du valde till Papperskorgen.} other {Cmdr kunde inte flytta {count} av objekten du valde till papperskorgen.}}",
   "@errors.write.trashRefused.message.other": {
-    "sourceHash": "6f71e12"
+    "sourceHash": "cdd735e"
   },
-  "errors.write.trashRefused.suggestion.notPermitted": "Objekten kan ligga på ett ställe som macOS håller för sig själv.",
+  "errors.write.trashRefused.suggestion.notPermitted": "{platform, select, macos {Objekten kan ligga på ett ställe som macOS håller för sig själv. Finder kan ibland ändå flytta dem, eftersom Finder kan be om ditt lösenord.} windows {Objekten kan ligga på ett ställe som Windows håller för sig själv. Utforskaren kan ibland ändå flytta dem, eftersom Utforskaren kan be om administratörsbehörighet.} other {Objekten kan ligga på ett ställe som bara en administratör kan ändra. Kontrollera mappens behörigheter, eller fråga den som hanterar den här datorn.}}",
   "@errors.write.trashRefused.suggestion.notPermitted": {
-    "sourceHash": "f544942"
+    "sourceHash": "ad6373b"
   },
   "errors.write.trashRefused.suggestion.locked": "För att flytta dem låser du först upp dem i Finder: välj Visa info och avmarkera Låst.",
   "@errors.write.trashRefused.suggestion.locked": {
     "sourceHash": "ece70f5"
   },
-  "errors.write.trashRefused.suggestion.folderNotWritable": "För att flytta dem behöver du behörighet att ändra deras mapp. Finder visar vem som får det i mappens Visa info, under Delning och behörigheter.",
+  "errors.write.trashRefused.suggestion.folderNotWritable": "{platform, select, macos {För att flytta dem behöver du behörighet att ändra deras mapp. Finder visar vem som får det i mappens Visa info, under Delning och behörigheter.} windows {För att flytta dem behöver du behörighet att ändra deras mapp. Utforskaren visar vem som får det i mappens Egenskaper, under Säkerhet.} other {För att flytta dem behöver du behörighet att ändra deras mapp. Din filhanterare visar vem som får det i mappens egenskaper, under Rättigheter.}}",
   "@errors.write.trashRefused.suggestion.folderNotWritable": {
-    "sourceHash": "8614665"
+    "sourceHash": "1f3b45d"
   },
-  "errors.write.trashRefused.suggestion.noTrashForVolume": "Vissa ställen har ingen egen papperskorg, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten permanent med Shift+F8.",
-  "@errors.write.trashRefused.suggestion.noTrashForVolume": {
-    "sourceHash": "b6d08fa"
+  "errors.write.trashRefused.suggestion.ownedByAnotherUser": "{platform, select, macos {Finder kan ändå flytta dem efter att ha bett om ett administratörslösenord.} windows {En administratör kan ändå flytta dem. Fråga den som hanterar den här datorn.} other {En administratör kan ändå flytta dem, till exempel med sudo i en terminal.}}",
+  "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
+    "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.other": "Kolla de tekniska detaljerna nedan för vad macOS rapporterade.",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Det här kan hända när behörigheterna för papperskorgsmappen ändras, till exempel efter ett byte till en ny Mac. Du kan ändå radera objekten permanent med {deletePermanentlyKey}.} windows {Det här kan hända när behörigheterna för Papperskorgen ändras, till exempel efter ett byte till en ny dator. Du kan ändå radera objekten permanent med {deletePermanentlyKey}.} other {Det här kan hända när behörigheterna för papperskorgsmappen ändras, till exempel efter ett byte till en ny dator. Du kan ändå radera objekten permanent med {deletePermanentlyKey}.}}",
+  "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
+    "sourceHash": "0025847"
+  },
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Det här kan hända när behörigheterna för papperskorgsmappen ändras, till exempel efter ett byte till en ny Mac. Du kan ändå radera objekten med kommandot Radera permanent.} windows {Det här kan hända när behörigheterna för Papperskorgen ändras, till exempel efter ett byte till en ny dator. Du kan ändå radera objekten med kommandot Radera permanent.} other {Det här kan hända när behörigheterna för papperskorgsmappen ändras, till exempel efter ett byte till en ny dator. Du kan ändå radera objekten med kommandot Radera permanent.}}",
+  "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
+    "sourceHash": "e92ef8a"
+  },
+  "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Vissa ställen kan inte använda Papperskorgen, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten permanent med {deletePermanentlyKey}.} other {Vissa ställen har ingen egen papperskorg, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten permanent med {deletePermanentlyKey}.}}",
+  "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
+    "sourceHash": "705fa19"
+  },
+  "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Vissa ställen kan inte använda Papperskorgen, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten med kommandot Radera permanent.} other {Vissa ställen har ingen egen papperskorg, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten med kommandot Radera permanent.}}",
+  "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
+    "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Kolla de tekniska detaljerna nedan för vad macOS rapporterade.} windows {Kolla de tekniska detaljerna nedan för vad Windows rapporterade.} other {Kolla de tekniska detaljerna nedan för den exakta orsaken.}}",
   "@errors.write.trashRefused.suggestion.other": {
-    "sourceHash": "b61b3c1"
+    "sourceHash": "76a78a7"
   },
   "errors.write.trashRefused.suggestion.noFullDiskAccess": "Cmdr har dessutom ingen full skivtillgång på den här Macen, vilket är en vanlig orsak. Märket ”Ingen full skivtillgång” i namnlisten tar dig till det valet.",
   "@errors.write.trashRefused.suggestion.noFullDiskAccess": {
@@ -1705,9 +1725,9 @@
   "@errors.write.ioError.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.ioError.title.trash": "Det gick inte att flytta till papperskorgen",
+  "errors.write.ioError.title.trash": "{platform, select, windows {Det gick inte att flytta till Papperskorgen} other {Det gick inte att flytta till papperskorgen}}",
   "@errors.write.ioError.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.ioError.message.copy": "Det gick inte att kopiera filen.",
   "@errors.write.ioError.message.copy": {
@@ -1721,9 +1741,9 @@
   "@errors.write.ioError.message.delete": {
     "sourceHash": "9e79007"
   },
-  "errors.write.ioError.message.trash": "Det gick inte att flytta filen till papperskorgen.",
+  "errors.write.ioError.message.trash": "{platform, select, windows {Det gick inte att flytta filen till Papperskorgen.} other {Det gick inte att flytta filen till papperskorgen.}}",
   "@errors.write.ioError.message.trash": {
-    "sourceHash": "948e289"
+    "sourceHash": "490dd97"
   },
   "errors.write.ioError.suggestion": "Försök igen. Om problemet kvarstår, kolla de tekniska detaljerna nedan.",
   "@errors.write.ioError.suggestion": {
@@ -1745,25 +1765,21 @@
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
   },
-  "errors.write.permissionDenied.message.trash": "Du har inte behörighet att flytta filer till papperskorgen här.",
+  "errors.write.permissionDenied.message.trash": "{platform, select, windows {Du har inte behörighet att flytta filer till Papperskorgen här.} other {Du har inte behörighet att flytta filer till papperskorgen här.}}",
   "@errors.write.permissionDenied.message.trash": {
-    "sourceHash": "cca028a"
+    "sourceHash": "7d53afa"
   },
-  "errors.write.permissionDenied.suggestion.deleteMac": "Kontrollera att du har skrivåtkomst till den överordnade mappen. Filen kan vara låst. Lås upp den i Finder (Visa info > avmarkera Låst) och försök igen.",
-  "@errors.write.permissionDenied.suggestion.deleteMac": {
-    "sourceHash": "1e6e123"
-  },
-  "errors.write.permissionDenied.suggestion.deleteOther": "Kontrollera att du har skrivåtkomst till den överordnade mappen. Filen kan vara skyddad. Kontrollera dess behörigheter (t.ex. via chmod eller din filhanterare) och försök igen.",
-  "@errors.write.permissionDenied.suggestion.deleteOther": {
-    "sourceHash": "650bb53"
+  "errors.write.permissionDenied.suggestion.delete": "{platform, select, macos {Kontrollera att du har skrivåtkomst till den överordnade mappen. Filen kan vara låst. Lås upp den i Finder (Visa info > avmarkera Låst) och försök igen.} windows {Kontrollera att du har skrivåtkomst till den överordnade mappen. Filen kan vara skrivskyddad: öppna filens Egenskaper i Utforskaren, avmarkera ”Skrivskyddad” och försök igen.} other {Kontrollera att du har skrivåtkomst till den överordnade mappen. Filen kan vara skyddad. Kontrollera dess behörigheter (t.ex. via chmod eller din filhanterare) och försök igen.}}",
+  "@errors.write.permissionDenied.suggestion.delete": {
+    "sourceHash": "89a73d1"
   },
   "errors.write.permissionDenied.suggestion.default": "Kontrollera att du har skrivåtkomst till målmappen. Du kan behöva låsa upp enheten eller ändra mappens behörigheter.",
   "@errors.write.permissionDenied.suggestion.default": {
     "sourceHash": "ec02093"
   },
-  "errors.write.permissionDenied.message.named": "Din macOS-användare kan inte ändra {folder}.",
+  "errors.write.permissionDenied.message.named": "{platform, select, macos {Din macOS-användare kan inte ändra {folder}.} windows {Ditt Windows-konto kan inte ändra {folder}.} other {Ditt användarkonto kan inte ändra {folder}.}}",
   "@errors.write.permissionDenied.message.named": {
-    "sourceHash": "0ffd79b"
+    "sourceHash": "7c12395"
   },
   "errors.write.permissionDenied.suggestion.phone": "Android reserverar den här platsen för systemet och dess appar. Dina bilder, hämtningar och andra filer finns i telefonens delade lagringsutrymme, så prova en mapp där.",
   "@errors.write.permissionDenied.suggestion.phone": {
@@ -1777,21 +1793,13 @@
   "@errors.write.permissionDenied.suggestion.objectStoreAccount": {
     "sourceHash": "31deca5"
   },
-  "errors.write.permissionDenied.suggestion.needsAdminMac": "Det kräver administratörsbehörighet. Om du vill ge ditt eget konto åtkomst markerar du mappen i Finder, går till Visa info och tittar under Delning och behörigheter.",
-  "@errors.write.permissionDenied.suggestion.needsAdminMac": {
-    "sourceHash": "674192a"
+  "errors.write.permissionDenied.suggestion.needsAdmin": "{platform, select, macos {Det kräver administratörsbehörighet. Om du vill ge ditt eget konto åtkomst markerar du mappen i Finder, går till Visa info och tittar under Delning och behörigheter.} windows {Det kräver administratörsbehörighet. Om du vill ge ditt eget konto åtkomst öppnar du mappens Egenskaper i Utforskaren och tittar under ”Säkerhet”.} other {Det kräver administratörsbehörighet. Om du vill ge ditt eget konto åtkomst ändrar du mappens behörigheter (t.ex. via chmod) och försöker igen.}}",
+  "@errors.write.permissionDenied.suggestion.needsAdmin": {
+    "sourceHash": "3425cc6"
   },
-  "errors.write.permissionDenied.suggestion.needsAdminOther": "Det kräver administratörsbehörighet. Om du vill ge ditt eget konto åtkomst ändrar du mappens behörigheter (t.ex. via chmod) och försöker igen.",
-  "@errors.write.permissionDenied.suggestion.needsAdminOther": {
-    "sourceHash": "5ce034b"
-  },
-  "errors.write.permissionDenied.suggestion.systemProtectedMac": "macOS skyddar det här objektet självt, så administratörsbehörighet ändrar ingenting. Det kan vara låst: markera det i Finder, gå till Visa info och avmarkera Låst.",
-  "@errors.write.permissionDenied.suggestion.systemProtectedMac": {
-    "sourceHash": "64a71c8"
-  },
-  "errors.write.permissionDenied.suggestion.systemProtectedOther": "Systemet skyddar det här objektet självt, så administratörsbehörighet ändrar ingenting. Det kan ha en skyddsflagga som måste tas bort först.",
-  "@errors.write.permissionDenied.suggestion.systemProtectedOther": {
-    "sourceHash": "a4856dc"
+  "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS skyddar det här objektet självt, så administratörsbehörighet ändrar ingenting. Det kan vara låst: markera det i Finder, gå till Visa info och avmarkera Låst.} windows {Windows skyddar det här objektet självt, så administratörsbehörighet räcker inte för att ändra det. Systemfiler tillhör oftast Windows och får helst vara i fred.} other {Systemet skyddar det här objektet självt, så administratörsbehörighet ändrar ingenting. Det kan ha en skyddsflagga som måste tas bort först.}}",
+  "@errors.write.permissionDenied.suggestion.systemProtected": {
+    "sourceHash": "b1780bc"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Du har inte behörighet att läsa det här objektet, så det går inte att kopiera.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -1897,9 +1905,9 @@
   "@errors.write.destinationNotWritable.unexplained.suggestion": {
     "sourceHash": "a41f65a"
   },
-  "errors.write.readOnlyDevice.destination.fallbackName": "Målenheten",
+  "errors.write.readOnlyDevice.destination.fallbackName": "Målplatsen",
   "@errors.write.readOnlyDevice.destination.fallbackName": {
-    "sourceHash": "ef2429e"
+    "sourceHash": "0b0f2aa"
   },
   "errors.write.fileLocked.title": "Filen är låst",
   "@errors.write.fileLocked.title": {
@@ -1909,13 +1917,9 @@
   "@errors.write.fileLocked.message": {
     "sourceHash": "84925b0"
   },
-  "errors.write.fileLocked.suggestion.mac": "Lås upp den i Finder (Visa info > avmarkera Låst) och försök igen.",
-  "@errors.write.fileLocked.suggestion.mac": {
-    "sourceHash": "8f84de5"
-  },
-  "errors.write.fileLocked.suggestion.other": "Filen kan vara skyddad. Kontrollera dess behörigheter (t.ex. via chmod eller din filhanterare) och försök igen.",
-  "@errors.write.fileLocked.suggestion.other": {
-    "sourceHash": "6856879"
+  "errors.write.fileLocked.suggestion": "{platform, select, macos {Lås upp den i Finder (Visa info > avmarkera Låst) och försök igen.} windows {Filen kan vara skrivskyddad. Öppna filens Egenskaper i Utforskaren, avmarkera ”Skrivskyddad” och försök igen.} other {Filen kan vara skyddad. Kontrollera dess behörigheter (t.ex. via chmod eller din filhanterare) och försök igen.}}",
+  "@errors.write.fileLocked.suggestion": {
+    "sourceHash": "2e9f5c6"
   },
   "errors.write.deletePending.title": "Filen håller på att tas bort",
   "@errors.write.deletePending.title": {
@@ -1928,6 +1932,18 @@
   "errors.write.deletePending.suggestion": "Vänta en stund och försök igen. När det sista handtaget stängs försvinner filen. Om den blir kvar, stäng eventuella andra appar som kan ha den öppen.",
   "@errors.write.deletePending.suggestion": {
     "sourceHash": "39e64a9"
+  },
+  "errors.write.fileInUse.title": "Filen används",
+  "@errors.write.fileInUse.title": {
+    "sourceHash": "c1679ff"
+  },
+  "errors.write.fileInUse.message": "Filen {path} är öppen någon annanstans: i en annan app, på en annan dator eller på själva servern.",
+  "@errors.write.fileInUse.message": {
+    "sourceHash": "81c630d"
+  },
+  "errors.write.fileInUse.suggestion": "Stäng den där och försök igen. Om ingenting verkar ha den öppen, vänta en stund: servern kan vara upptagen med den.",
+  "@errors.write.fileInUse.suggestion": {
+    "sourceHash": "020fa85"
   },
   "errors.write.sourceInColdStorage.title": "Den här filen är arkiverad",
   "@errors.write.sourceInColdStorage.title": {
@@ -1969,6 +1985,70 @@
   "@errors.write.mountedVolumeInside.suggestion.move": {
     "sourceHash": "a5d37f6"
   },
+  "errors.write.homeFolder.title": "{platform, select, windows {Snälla, radera inte din användarmapp} other {Snälla, radera inte din hemmapp}}",
+  "@errors.write.homeFolder.title": {
+    "sourceHash": "d7a7939"
+  },
+  "errors.write.homeFolder.message.isHome": "{platform, select, windows {Hallå, du kan inte radera din egen användarmapp.} other {Hallå, du kan inte radera din egen hemmapp.}}",
+  "@errors.write.homeFolder.message.isHome": {
+    "sourceHash": "a5d7a8a"
+  },
+  "errors.write.homeFolder.message.holdsHome": "{platform, select, windows {Du kan inte radera <code>{path}</code> eftersom din användarmapp ligger där, och din användarmapp kan du inte radera.} other {Du kan inte radera <code>{path}</code> eftersom din hemmapp ligger där, och din hemmapp kan du inte radera.}}",
+  "@errors.write.homeFolder.message.holdsHome": {
+    "sourceHash": "f11f80f"
+  },
+  "errors.write.homeFolder.suggestion.isHome": "Om du vill bli av med alla dina filer, gå in där, markera allt och radera. Fast ärligt talat låter det fortfarande som en väldigt dålig idé.",
+  "@errors.write.homeFolder.suggestion.isHome": {
+    "sourceHash": "ddf083f"
+  },
+  "errors.write.homeFolder.suggestion.holdsHome": "Om du vill frigöra utrymme, var lite mer specifik. Om du vill bli av med allt på den här datorn, återställ systemet till fabriksinställningarna.",
+  "@errors.write.homeFolder.suggestion.holdsHome": {
+    "sourceHash": "4893921"
+  },
+  "errors.write.homeFolderMove.title": "{platform, select, windows {Snälla, flytta inte din användarmapp} other {Snälla, flytta inte din hemmapp}}",
+  "@errors.write.homeFolderMove.title": {
+    "sourceHash": "df34b54"
+  },
+  "errors.write.homeFolderMove.message.isHome": "{platform, select, macos {Hallå, din hemmapp bor precis där den är. Flyttar du den letar din Mac efter dig på fel ställe nästa gång du loggar in.} windows {Hallå, din användarmapp bor precis där den är. Flyttar du den letar Windows efter dig på fel ställe nästa gång du loggar in.} other {Hallå, din hemmapp bor precis där den är. Flyttar du den letar din dator efter dig på fel ställe nästa gång du loggar in.}}",
+  "@errors.write.homeFolderMove.message.isHome": {
+    "sourceHash": "575bc91"
+  },
+  "errors.write.homeFolderMove.message.holdsHome": "{platform, select, macos {Du kan inte flytta <code>{path}</code> eftersom din hemmapp ligger där, och din Mac räknar med att hitta den precis där den är.} windows {Du kan inte flytta <code>{path}</code> eftersom din användarmapp ligger där, och Windows räknar med att hitta den precis där den är.} other {Du kan inte flytta <code>{path}</code> eftersom din hemmapp ligger där, och din dator räknar med att hitta den precis där den är.}}",
+  "@errors.write.homeFolderMove.message.holdsHome": {
+    "sourceHash": "870f337"
+  },
+  "errors.write.homeFolderMove.suggestion.isHome": "{platform, select, macos {Om du vill ha dina filer någon annanstans, gå in där, välj det du behöver och flytta det. Din Mac kommer att tacka dig.} windows {Om du vill ha dina filer någon annanstans, gå in där, välj det du behöver och flytta det. Din dator kommer att tacka dig.} other {Om du vill ha dina filer någon annanstans, gå in där, välj det du behöver och flytta det. Din dator kommer att tacka dig.}}",
+  "@errors.write.homeFolderMove.suggestion.isHome": {
+    "sourceHash": "01b6088"
+  },
+  "errors.write.homeFolderMove.suggestion.holdsHome": "Om du vill flytta några filer, var lite mer specifik och välj dem inifrån.",
+  "@errors.write.homeFolderMove.suggestion.holdsHome": {
+    "sourceHash": "a766ab5"
+  },
+  "errors.write.homeFolderRename.title": "{platform, select, windows {Snälla, byt inte namn på din användarmapp} other {Snälla, byt inte namn på din hemmapp}}",
+  "@errors.write.homeFolderRename.title": {
+    "sourceHash": "8775009"
+  },
+  "errors.write.homeFolderRename.message.isHome": "{platform, select, macos {Hallå, din Mac känner igen din hemmapp på det här namnet. Byter du namn på den hittar din Mac dig inte nästa gång du loggar in.} windows {Hallå, Windows känner igen din användarmapp på det här namnet. Byter du namn på den hittar Windows dig inte nästa gång du loggar in.} other {Hallå, din dator känner igen din hemmapp på det här namnet. Byter du namn på den hittar din dator dig inte nästa gång du loggar in.}}",
+  "@errors.write.homeFolderRename.message.isHome": {
+    "sourceHash": "7e7be74"
+  },
+  "errors.write.homeFolderRename.message.holdsHome": "{platform, select, macos {Du kan inte byta namn på <code>{path}</code> eftersom din hemmapp ligger där, och din Mac räknar med att hitta den på exakt den här sökvägen.} windows {Du kan inte byta namn på <code>{path}</code> eftersom din användarmapp ligger där, och Windows räknar med att hitta den på exakt den här sökvägen.} other {Du kan inte byta namn på <code>{path}</code> eftersom din hemmapp ligger där, och din dator räknar med att hitta den på exakt den här sökvägen.}}",
+  "@errors.write.homeFolderRename.message.holdsHome": {
+    "sourceHash": "51b7f8f"
+  },
+  "errors.write.homeFolderRename.suggestion.isHomeWithKey": "{platform, select, macos {Om du verkligen behöver ett nytt namn har macOS ett försiktigt sätt att göra det i ”Användare och grupper”. Det är dock ingen snabb {renameKey}.} windows {Windows har inget säkert inbyggt sätt att byta namn på mappen, så det är bäst att låta den vara som den är.} other {Om du verkligen behöver ett nytt namn kan en administratör göra det försiktigt med usermod, inloggad som en annan användare. Det är dock ingen snabb {renameKey}.}}",
+  "@errors.write.homeFolderRename.suggestion.isHomeWithKey": {
+    "sourceHash": "770e18d"
+  },
+  "errors.write.homeFolderRename.suggestion.isHomeWithoutKey": "{platform, select, macos {Om du verkligen behöver ett nytt namn har macOS ett försiktigt sätt att göra det i ”Användare och grupper”. Det är dock inget snabbt namnbyte.} windows {Windows har inget säkert inbyggt sätt att byta namn på mappen, så det är bäst att låta den vara som den är.} other {Om du verkligen behöver ett nytt namn kan en administratör göra det försiktigt med usermod, inloggad som en annan användare. Det är dock inget snabbt namnbyte.}}",
+  "@errors.write.homeFolderRename.suggestion.isHomeWithoutKey": {
+    "sourceHash": "f3a1c07"
+  },
+  "errors.write.homeFolderRename.suggestion.holdsHome": "Byt hellre namn på något där inne, eller låt den här mappen vara. Den håller uppe mer än man tror.",
+  "@errors.write.homeFolderRename.suggestion.holdsHome": {
+    "sourceHash": "aa28a28"
+  },
   "errors.write.sourceChanged.title": "Den här filen ändrades under kopieringen",
   "@errors.write.sourceChanged.title": {
     "sourceHash": "1c63c8b"
@@ -1989,9 +2069,9 @@
   "@errors.write.landingNotRecorded.message": {
     "sourceHash": "6ca4881"
   },
-  "errors.write.landingNotRecorded.suggestion": "Försök igen. Om det fortsätter, kontrollera att det finns ledigt utrymme på din Macs disk och starta sedan om Cmdr.",
+  "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Försök igen. Om det fortsätter, kontrollera att det finns ledigt utrymme på din Macs disk och starta sedan om Cmdr.} windows {Försök igen. Om det fortsätter, kontrollera att det finns ledigt utrymme på din dator och starta sedan om Cmdr.} other {Försök igen. Om det fortsätter, kontrollera att det finns ledigt utrymme på datorns disk och starta sedan om Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
-    "sourceHash": "e99aa6e"
+    "sourceHash": "98864f9"
   },
   "errors.write.newDataKeptAt.title": "Din nya fil ligger under ett annat namn",
   "@errors.write.newDataKeptAt.title": {
@@ -2065,9 +2145,9 @@
   "@errors.write.fallback.title.delete": {
     "sourceHash": "b1165b2"
   },
-  "errors.write.fallback.title.trash": "Det gick inte att flytta till papperskorgen",
+  "errors.write.fallback.title.trash": "{platform, select, windows {Det gick inte att flytta till Papperskorgen} other {Det gick inte att flytta till papperskorgen}}",
   "@errors.write.fallback.title.trash": {
-    "sourceHash": "44e3a2e"
+    "sourceHash": "f9058f1"
   },
   "errors.write.fallback.message.copy": "Något oväntat gick fel under kopieringen.",
   "@errors.write.fallback.message.copy": {
@@ -2081,9 +2161,9 @@
   "@errors.write.fallback.message.delete": {
     "sourceHash": "9a08b89"
   },
-  "errors.write.fallback.message.trash": "Något oväntat gick fel under flytten till papperskorgen.",
+  "errors.write.fallback.message.trash": "{platform, select, windows {Något oväntat gick fel under flytten till Papperskorgen.} other {Något oväntat gick fel under flytten till papperskorgen.}}",
   "@errors.write.fallback.message.trash": {
-    "sourceHash": "63f8393"
+    "sourceHash": "ba7128f"
   },
   "errors.write.fallback.suggestion": "Försök igen, eller kolla de tekniska detaljerna nedan för mer information.",
   "@errors.write.fallback.suggestion": {
@@ -2097,9 +2177,9 @@
   "@errors.mutation.cantRenameVolumeRoot": {
     "sourceHash": "0845c57"
   },
-  "errors.mutation.parentNotWritable": "Cmdr kan inte skriva till ”{path}”. Kontrollera mappens behörigheter i Finder.",
+  "errors.mutation.parentNotWritable": "{platform, select, macos {Cmdr kan inte skriva till ”{path}”. Kontrollera mappens behörigheter i Finder.} windows {Cmdr kan inte skriva till ”{path}”. Kontrollera mappens behörigheter i Utforskaren.} other {Cmdr kan inte skriva till ”{path}”. Kontrollera mappens behörigheter i din filhanterare.}}",
   "@errors.mutation.parentNotWritable": {
-    "sourceHash": "e0a7ad6"
+    "sourceHash": "23a1c44"
   },
   "errors.mutation.fileLocked": "Det här objektet är låst. Lås upp det i Finders fönster Visa info och försök sedan igen.",
   "@errors.mutation.fileLocked": {
@@ -2169,9 +2249,9 @@
   "@errors.volume.notConnected": {
     "sourceHash": "e128225"
   },
-  "errors.volume.linkTargetUnreachable": "Den här platsen ligger bakom en länk till en annan server, och Cmdr kan inte nå den servern just nu.",
+  "errors.volume.linkTargetUnreachable": "Den här sökvägen leder via en länk till en annan server, och Cmdr kan inte nå den servern just nu.",
   "@errors.volume.linkTargetUnreachable": {
-    "sourceHash": "5bd2fe8"
+    "sourceHash": "27e854a"
   },
   "errors.volume.deviceSessionReset": "Enheten startade om sin anslutning. Vänta några sekunder och försök igen.",
   "@errors.volume.deviceSessionReset": {
@@ -2185,9 +2265,9 @@
   "@errors.volume.storageFull": {
     "sourceHash": "1fcdb67"
   },
-  "errors.volume.connectionTimeout": "Anslutningen svarade inte i tid.",
+  "errors.volume.connectionTimeout": "Servern eller enheten svarade inte i tid.",
   "@errors.volume.connectionTimeout": {
-    "sourceHash": "f21c934"
+    "sourceHash": "82f94eb"
   },
   "errors.volume.cancelled": "Cmdr stoppade det här på din begäran.",
   "@errors.volume.cancelled": {
@@ -2213,6 +2293,10 @@
   "@errors.volume.deletePending": {
     "sourceHash": "f7d0ab7"
   },
+  "errors.volume.fileInUse": "Den här filen är öppen någon annanstans. Stäng den där och försök igen.",
+  "@errors.volume.fileInUse": {
+    "sourceHash": "0a16cae"
+  },
   "errors.volume.coldStorage": "Filen ”{path}” är arkiverad. Återställ filen i din lagringsleverantörs konsol först.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
@@ -2237,9 +2321,9 @@
   "@errors.volume.staleDestinationHandle": {
     "sourceHash": "b31958a"
   },
-  "errors.volume.signatureInvalid": "Serverns svar hade ingen giltig signatur, så Cmdr stoppade åtgärden.",
+  "errors.volume.signatureInvalid": "Serverns svar hade ingen giltig signatur, så Cmdr stoppade åtgärden där.",
   "@errors.volume.signatureInvalid": {
-    "sourceHash": "299f4c3"
+    "sourceHash": "1247eaf"
   },
   "errors.volume.ioError": "Volymen kunde inte slutföra åtgärden.",
   "@errors.volume.ioError": {
@@ -2249,17 +2333,21 @@
   "@errors.volume.needsPassword": {
     "sourceHash": "8d9f648"
   },
+  "errors.volume.backupNeedsPassword": "Den här säkerhetskopian är lösenordsskyddad.",
+  "@errors.volume.backupNeedsPassword": {
+    "sourceHash": "d29bcbb"
+  },
   "errors.volume.passwordRejected": "Det lösenordet fungerade inte.",
   "@errors.volume.passwordRejected": {
     "sourceHash": "fe9b44a"
   },
-  "errors.mutation.trashNotSupported": "Den här volymen har ingen papperskorg, så det går bara att radera permanent.",
+  "errors.mutation.trashNotSupported": "{platform, select, windows {Den här volymen kan inte använda Papperskorgen, så det går bara att radera permanent.} other {Den här volymen har ingen papperskorg, så det går bara att radera permanent.}}",
   "@errors.mutation.trashNotSupported": {
-    "sourceHash": "525ef25"
+    "sourceHash": "519075e"
   },
-  "errors.mutation.trashRefused": "macOS nekade flytten till papperskorgen.",
+  "errors.mutation.trashRefused": "{platform, select, macos {macOS nekade flytten till papperskorgen.} windows {Windows nekade flytten till Papperskorgen.} other {Cmdr kunde inte flytta det här till papperskorgen.}}",
   "@errors.mutation.trashRefused": {
-    "sourceHash": "7a6d1a5"
+    "sourceHash": "7ad59d2"
   },
   "errors.serverRequest.unreachable": "Cmdr nådde inte sin server. Kontrollera din internetanslutning och försök igen.",
   "@errors.serverRequest.unreachable": {
@@ -2315,11 +2403,11 @@
   },
   "errors.eject.unmountRefusedByApp": "{app} använder fortfarande något där. Stäng appen och försök sedan igen.",
   "@errors.eject.unmountRefusedByApp": {
-    "sourceHash": "6ccda65"
+    "sourceHash": "f44f710"
   },
   "errors.eject.unmountRefusedByApps": "{apps} använder fortfarande något där. Stäng apparna och försök sedan igen.",
   "@errors.eject.unmountRefusedByApps": {
-    "sourceHash": "f46e410"
+    "sourceHash": "1a3c768"
   },
   "errors.eject.otherApps": "andra appar",
   "@errors.eject.otherApps": {
@@ -2341,9 +2429,9 @@
   "@errors.eject.unmountRefusedByDiskImage": {
     "sourceHash": "1fa3d53"
   },
-  "errors.eject.unmountRefusedBySystem": "macOS använder fortfarande något där. Vänta en minut och försök sedan igen.",
+  "errors.eject.unmountRefusedBySystem": "{platform, select, macos {macOS använder fortfarande något där. Vänta en minut och försök sedan igen.} windows {Windows använder fortfarande något där. Vänta en minut och försök sedan igen.} other {Den här datorn använder fortfarande något där. Vänta en minut och försök sedan igen.}}",
   "@errors.eject.unmountRefusedBySystem": {
-    "sourceHash": "9b066c9"
+    "sourceHash": "d9f40b9"
   },
   "errors.eject.unmountRefusedByCmdr": "Cmdr själv använder fortfarande något där. Vänta en stund och försök igen, eller skicka en rapport om det fortsätter.",
   "@errors.eject.unmountRefusedByCmdr": {
@@ -2361,9 +2449,9 @@
   "@errors.eject.unexpected": {
     "sourceHash": "2978e2a"
   },
-  "errors.mount.hostUnreachable": "Cmdr kunde inte nå ”{server}”. Kontrollera att servern är påslagen och på samma nätverk som den här datorn.",
+  "errors.mount.hostUnreachable": "{platform, select, windows {Cmdr kunde inte nå ”{server}”. Kontrollera att servern är påslagen och på samma nätverk som den här datorn.} other {Cmdr kunde inte nå ”{server}”. Kontrollera att servern är påslagen och på samma nätverk som den här datorn.}}",
   "@errors.mount.hostUnreachable": {
-    "sourceHash": "45ac92c"
+    "sourceHash": "5e2f5c7"
   },
   "errors.mount.timeout": "Cmdr väntade, men ”{server}” svarade inte i tid. Kontrollera att servern är påslagen och går att nå, och försök sedan igen.",
   "@errors.mount.timeout": {
@@ -2393,17 +2481,17 @@
   "@errors.mount.cancelled": {
     "sourceHash": "bc771b3"
   },
-  "errors.mount.unsupportedProtocol": "Den här datorn och ”{server}” har ingen gemensam SMB-version. Slå på SMB 2 eller senare i serverns inställningar och försök sedan igen.",
+  "errors.mount.unsupportedProtocol": "{platform, select, windows {Den här datorn och ”{server}” har ingen gemensam SMB-version. Slå på SMB 2 eller senare i serverns inställningar och försök sedan igen.} other {Den här datorn och ”{server}” har ingen gemensam SMB-version. Slå på SMB 2 eller senare i serverns inställningar och försök sedan igen.}}",
   "@errors.mount.unsupportedProtocol": {
-    "sourceHash": "8afe4cb"
+    "sourceHash": "b7d61a2"
   },
   "errors.mount.mountRefused": "Du är inloggad på ”{server}”, men servern ville inte öppna ”{share}”. Kontrollera den delade mappens inställningar på servern och försök sedan igen.",
   "@errors.mount.mountRefused": {
     "sourceHash": "6cf694d"
   },
-  "errors.mount.mountMissing": "Din dator rapporterade att ”{share}” på ”{server}” var ansluten, men den delade mappen dök aldrig upp. Försök igen.",
+  "errors.mount.mountMissing": "{platform, select, windows {Din dator rapporterade att ”{share}” på ”{server}” var ansluten, men den delade mappen dök aldrig upp. Försök igen.} other {Din dator rapporterade att ”{share}” på ”{server}” var ansluten, men den delade mappen dök aldrig upp. Försök igen.}}",
   "@errors.mount.mountMissing": {
-    "sourceHash": "72ab946"
+    "sourceHash": "9d2f8d5"
   },
   "errors.mount.gvfsMissing": "För att ansluta till delade mappar på nätverket i Linux krävs GVFS. Installera paketet gvfs-smb från din distribution och försök sedan igen.",
   "@errors.mount.gvfsMissing": {
@@ -2413,9 +2501,9 @@
   "@errors.mount.unexpected": {
     "sourceHash": "1ab5cca"
   },
-  "errors.shareList.hostUnreachable": "Cmdr kunde inte nå ”{server}”. Kontrollera att servern är påslagen och på samma nätverk som den här datorn.",
+  "errors.shareList.hostUnreachable": "{platform, select, windows {Cmdr kunde inte nå ”{server}”. Kontrollera att servern är påslagen och på samma nätverk som den här datorn.} other {Cmdr kunde inte nå ”{server}”. Kontrollera att servern är påslagen och på samma nätverk som den här datorn.}}",
   "@errors.shareList.hostUnreachable": {
-    "sourceHash": "45ac92c"
+    "sourceHash": "5e2f5c7"
   },
   "errors.shareList.timeout": "Cmdr väntade, men ”{server}” svarade inte i tid. Försök igen om en stund.",
   "@errors.shareList.timeout": {
@@ -2436,6 +2524,18 @@
   "errors.shareList.signatureInvalid": "”{server}” svarade utan giltig signatur, så Cmdr litar inte på svaret. Det kan bero på en nätverksenhet som krånglar, men också på att någon manipulerar anslutningen. Försök igen, och om det fortsätter, kontrollera ditt nätverk.",
   "@errors.shareList.signatureInvalid": {
     "sourceHash": "6523e32"
+  },
+  "errors.shareList.negotiationInvalid": "”{server}” bekräftade inte de säkerhetsinställningar som hade avtalats med Cmdr, så Cmdr stängde anslutningen. Det kan bero på en server som krånglar, men också på att någon manipulerar anslutningen. Om det fortsätter, kontrollera ditt nätverk och serverns inställningar.",
+  "@errors.shareList.negotiationInvalid": {
+    "sourceHash": "80739f5"
+  },
+  "errors.shareList.encryptionUnavailable": "”{server}” tar bara emot krypterade anslutningar, men kom inte överens med Cmdr om något sätt att kryptera dem. Kontrollera serverns inställningar för SMB-kryptering.",
+  "@errors.shareList.encryptionUnavailable": {
+    "sourceHash": "ea3a52f"
+  },
+  "errors.shareList.encryptionRequired": "”{server}” kan inte kryptera den här anslutningen och inställningen ”Kräv alltid SMB-kryptering” är aktiverad i Cmdr. Kontrollera serverns inställningar för SMB-kryptering.",
+  "@errors.shareList.encryptionRequired": {
+    "sourceHash": "4dff9ea"
   },
   "errors.shareList.protocolError": "Något gick fel när listan över delade mappar hämtades från ”{server}”. Försök igen om en stund.",
   "@errors.shareList.protocolError": {
@@ -2477,17 +2577,17 @@
   "@errors.write.duplicateSourceNames.suggestion.copy": {
     "sourceHash": "8bc2d76"
   },
-  "errors.write.sourcesSpanVolumes.title": "En del av markeringen ligger i en vy",
+  "errors.write.sourcesSpanVolumes.title": "En del av markeringen ligger i en säkerhetskopia, ett arkiv eller en git-historik",
   "@errors.write.sourcesSpanVolumes.title": {
-    "sourceHash": "0dad5e0"
+    "sourceHash": "078417c"
   },
   "errors.write.sourcesSpanVolumes.message": "{path} ligger i en säkerhetskopias ögonblicksbilder, ett arkiv eller ett repos historik, men resten av markeringen gör det inte, så Cmdr kan inte läsa dem tillsammans. Inget har ändrats.",
   "@errors.write.sourcesSpanVolumes.message": {
     "sourceHash": "46a2988"
   },
-  "errors.write.sourcesSpanVolumes.suggestion": "Gör det i två steg: först objekten i vyn för sig, sedan resten.",
+  "errors.write.sourcesSpanVolumes.suggestion": "Gör det i två steg: först de objekten för sig, sedan resten.",
   "@errors.write.sourcesSpanVolumes.suggestion": {
-    "sourceHash": "c2f9729"
+    "sourceHash": "322f8f7"
   },
   "errors.write.duplicateSourceNames.suggestion.move": "Flytta dem ett i taget, eller byt namn på ett först.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
@@ -2537,6 +2637,90 @@
   "@errors.write.namedLeavesRefused.suggestion.routeCannotName": {
     "sourceHash": "b1e881c"
   },
+  "errors.listing.smbEncryptionRequired.title": "Anslutningen till den här delade mappen är inte krypterad",
+  "@errors.listing.smbEncryptionRequired.title": {
+    "sourceHash": "c1b612e"
+  },
+  "errors.listing.smbEncryptionRequired.explanation": "Inställningen ”Kräv alltid SMB-kryptering” är aktiverad i Cmdr och anslutningen till `{path}` kan inte krypteras, så Cmdr öppnade inte mappen. Inget skickades över den anslutningen.",
+  "@errors.listing.smbEncryptionRequired.explanation": {
+    "sourceHash": "5eeef51"
+  },
+  "errors.listing.smbEncryptionRequired.suggestion": "Så här kan du prova:\n- Logga in med ett konto: gästanslutningar kan inte krypteras\n- Slå på SMB-kryptering på servern\n- Stäng av ”Kräv alltid SMB-kryptering” i Inställningar, om du inte behöver inställningen",
+  "@errors.listing.smbEncryptionRequired.suggestion": {
+    "sourceHash": "f16274b"
+  },
+  "errors.volume.encryptionRequired": "Anslutningen till den här delade mappen kan inte krypteras och inställningen ”Kräv alltid SMB-kryptering” är aktiverad i Cmdr.",
+  "@errors.volume.encryptionRequired": {
+    "sourceHash": "9db2055"
+  },
+  "errors.volume.negotiationInvalid": "Servern bekräftade inte de säkerhetsinställningar som hade avtalats med Cmdr, så Cmdr stängde anslutningen.",
+  "@errors.volume.negotiationInvalid": {
+    "sourceHash": "4ac2873"
+  },
+  "errors.volume.encryptionUnavailable": "Den här delade mappen tar bara emot krypterade anslutningar och servern kom inte överens med Cmdr om något sätt att kryptera dem.",
+  "@errors.volume.encryptionUnavailable": {
+    "sourceHash": "f20d547"
+  },
+  "errors.write.smbEncryptionRequired.title": "Okrypterad anslutning",
+  "@errors.write.smbEncryptionRequired.title": {
+    "sourceHash": "2b4d731"
+  },
+  "errors.write.smbEncryptionRequired.message": "Anslutningen till den delade mappen kan inte krypteras och inställningen ”Kräv alltid SMB-kryptering” är aktiverad i Cmdr, så Cmdr stoppade åtgärden.",
+  "@errors.write.smbEncryptionRequired.message": {
+    "sourceHash": "ec53744"
+  },
+  "errors.write.smbEncryptionRequired.suggestion": "Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i Inställningar.",
+  "@errors.write.smbEncryptionRequired.suggestion": {
+    "sourceHash": "20a90d4"
+  },
+  "errors.listing.smbNegotiationInvalid.title": "Servern bekräftade inte den här anslutningen",
+  "@errors.listing.smbNegotiationInvalid.title": {
+    "sourceHash": "ab3a914"
+  },
+  "errors.listing.smbNegotiationInvalid.explanation": "Servern bekräftade inte de säkerhetsinställningar som hade avtalats med Cmdr, så Cmdr stängde anslutningen och öppnade inte `{path}`. Det kan bero på en server som krånglar, men också på att någon manipulerar anslutningen.",
+  "@errors.listing.smbNegotiationInvalid.explanation": {
+    "sourceHash": "44135d7"
+  },
+  "errors.listing.smbNegotiationInvalid.suggestion": "Kontrollera ditt nätverk och serverns inställningar och anslut sedan igen.",
+  "@errors.listing.smbNegotiationInvalid.suggestion": {
+    "sourceHash": "a84a62d"
+  },
+  "errors.listing.smbEncryptionUnavailable.title": "Den här delade mappen tar bara emot krypterade anslutningar",
+  "@errors.listing.smbEncryptionUnavailable.title": {
+    "sourceHash": "1e50748"
+  },
+  "errors.listing.smbEncryptionUnavailable.explanation": "Den delade mappen tar bara emot krypterade anslutningar och servern kom inte överens med Cmdr om något sätt att kryptera dem, så Cmdr öppnade inte `{path}`.",
+  "@errors.listing.smbEncryptionUnavailable.explanation": {
+    "sourceHash": "60d4768"
+  },
+  "errors.listing.smbEncryptionUnavailable.suggestion": "Kontrollera serverns inställningar för SMB-kryptering.",
+  "@errors.listing.smbEncryptionUnavailable.suggestion": {
+    "sourceHash": "f522ddb"
+  },
+  "errors.write.smbNegotiationInvalid.title": "Obekräftad anslutning",
+  "@errors.write.smbNegotiationInvalid.title": {
+    "sourceHash": "a4a73e3"
+  },
+  "errors.write.smbNegotiationInvalid.message": "Servern bekräftade inte de säkerhetsinställningar som hade avtalats med Cmdr, så Cmdr stängde anslutningen och stoppade åtgärden. Det kan bero på en server som krånglar, men också på att någon manipulerar anslutningen.",
+  "@errors.write.smbNegotiationInvalid.message": {
+    "sourceHash": "3e9802e"
+  },
+  "errors.write.smbNegotiationInvalid.suggestion": "Kontrollera ditt nätverk och serverns inställningar och anslut sedan igen.",
+  "@errors.write.smbNegotiationInvalid.suggestion": {
+    "sourceHash": "a84a62d"
+  },
+  "errors.write.smbEncryptionUnavailable.title": "Den delade mappen kräver kryptering",
+  "@errors.write.smbEncryptionUnavailable.title": {
+    "sourceHash": "9986cc3"
+  },
+  "errors.write.smbEncryptionUnavailable.message": "Den delade mappen tar bara emot krypterade anslutningar och servern kom inte överens med Cmdr om något sätt att kryptera dem, så Cmdr stoppade åtgärden.",
+  "@errors.write.smbEncryptionUnavailable.message": {
+    "sourceHash": "fafa49f"
+  },
+  "errors.write.smbEncryptionUnavailable.suggestion": "Kontrollera serverns inställningar för SMB-kryptering.",
+  "@errors.write.smbEncryptionUnavailable.suggestion": {
+    "sourceHash": "f522ddb"
+  },
   "errors.listing.linkNeedsConsent.title": "Den här mappen finns på en annan server",
   "@errors.listing.linkNeedsConsent.title": {
     "sourceHash": "c37d453"
@@ -2549,7 +2733,7 @@
   "@errors.listing.linkNeedsConsent.suggestion": {
     "sourceHash": "991cb6c"
   },
-  "errors.volume.linkNeedsConsent": "Det här ligger bakom en länk till en annan server som Cmdr inte får logga in på ännu. Öppna mappen i en panel för att bestämma.",
+  "errors.volume.linkNeedsConsent": "Det här ligger bakom en länk till en annan server, och Cmdr har inte tillåtelse att logga in där ännu. Öppna mappen i en panel för att bestämma.",
   "@errors.volume.linkNeedsConsent": {
     "sourceHash": "79ff9fe"
   },
@@ -2557,7 +2741,7 @@
   "@errors.write.linkNeedsConsent.title": {
     "sourceHash": "ff31c7f"
   },
-  "errors.write.linkNeedsConsent.message": "En länk på {server} leder till {target}, och Cmdr får inte logga in där ännu, så inget gick till den servern.",
+  "errors.write.linkNeedsConsent.message": "En länk på {server} leder till {target}, och Cmdr har inte tillåtelse att logga in där ännu, så inget gick till den servern.",
   "@errors.write.linkNeedsConsent.message": {
     "sourceHash": "7893ce9"
   },

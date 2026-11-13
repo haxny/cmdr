@@ -30,6 +30,20 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 
 // ── IndexManager ─────────────────────────────────────────────────────
 
+/// Why a start runs, for the two places that answer a pause's restart differently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StartCause {
+    /// Every start but one: a launch, a user's enable, a reconnect, a recorded
+    /// start, a relocation.
+    Ordinary,
+    /// The space pause's own restart once there's room (`state/space_pause.rs`). The
+    /// pause is nobody's request, so the reservation refuses it when the paused key
+    /// is gone (a stop landed after the waiter's last look). Past that it's an
+    /// ordinary launch: a journaled volume replays, a local one with no replay (an
+    /// external drive) walks itself whole, and a share or phone comes back Stale.
+    SpacePauseEnded,
+}
+
 /// Central coordinator for the drive indexing system.
 ///
 /// Owns the SQLite store (reads), the writer thread (writes), and the scanner handle.
@@ -426,7 +440,7 @@ impl IndexManager {
         let journal_runs_behind = journal_replayable && launch_route::journal_runs_behind(last_event_id, current_id);
 
         // One `COUNT(*)` for both questions: whether there are rows, and the
-        // replay's path budget.
+        // replay's cost budget.
         let entry_count = IndexStore::get_entry_count(read_conn).ok();
         let has_rows = entry_count.is_some_and(|count| count > 1);
         let route = launch_route::launch_route(&launch_route::IndexOnDisk {

@@ -5,8 +5,11 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
 ## The file
 
 - `security-events.jsonl` in `config::resolved_app_data_dir`, one JSON object per line:
-  `{"v":1,"at":"<UTC ISO 8601, ms>","event":{"kind":"<token>", …typed fields}}`. The stamp is taken at `record` time,
+  `{"v":3,"at":"<UTC ISO 8601, ms>","event":{"kind":"<token>", …typed fields}}`. The stamp is taken at `record` time,
   so lines stay in order however late the writer gets to them.
+- `v` (`types::FORMAT_VERSION`) goes up on any change to an existing token or field. 2 (#1000): the SMB signature
+  events carry `scope` where 1 carried `volume_id`. 3 (#1007): they also carry `source`. A file can hold every shape,
+  told apart by each line's `v`. Nothing in Cmdr reads the file back, so there's no migration.
 - Rotates past 1 MiB into `security-events.jsonl.1`, keeping one rotated file: at most about 2 MiB, which at a handful
   of events a day is years. No age limit (decided 2026-10-16): the size cap and the opt-out cover it.
 - Plain text on purpose: "Show in Finder" (`reveal_target`: the file, or the data dir while there's no file yet) hands
@@ -22,6 +25,9 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
 - `mcp_server_turned_on` / `mcp_server_turned_off` (`by`: `user` | `launch`): `commands/mcp.rs` `toggle_event` (only a
   real start or stop) and `mcp/server.rs` `start_mcp_server_background`, so a log that starts mid-session still says
   the server runs.
+- `mcp_content_read` (`tool`: `inspect_file` | `image_facts` | `search_photos` | `multi_rename`): `../tools/policy.rs`
+  `note_content_read`, an outside client's successful read of file contents under direct mode, so a dev or test build only. Never the
+  path.
 - `mcp_rejections_started` / `mcp_rejections_ended` (`reason`: `missing_token` | `wrong_token` |
   `no_token_configured` | `foreign_origin`): `mcp/auth.rs` `validate_token` and `validate_origin`. Never the token,
   the origin, or the request.
@@ -32,11 +38,29 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
   `update_signature_invalid` (`check`: `minisign` | `code_signature`): `../updater/security_events.rs`, one-line hooks in
   `updater/mod.rs`. The installed version is the one the bundle's own `Info.plist` names (`installer::install` answers
   it), not the one the unsigned manifest offered.
-- `smb_signature_rejections_started` / `_ended` (`volume_id`): `cmdr-smb` reports each refused reply
-  (`smb2::ErrorKind::SignatureInvalid`) through the volume host's `security_refusal` seam;
-  `events/volume_mapping.rs` hands it to `note_smb_signature_rejection`, one episode per volume. A guest session offered
+- `smb_signature_rejections_started` / `_ended` (`scope`: `{"volume": <volume id>}` | `{"host": <host id>}`,
+  `source`: `session` | `direct_connection` | `share_listing`): an SMB reply refused for a bad or missing signature
+  (`smb2::ErrorKind::SignatureInvalid`), one episode per scope and source. Three sources: a share's session
+  (`session`: `cmdr-smb` reports each refused reply through the volume host's `security_refusal` seam, and
+  `events/volume_mapping.rs` hands it on, volume-scoped), a direct connection's sign-in (`direct_connection`:
+  `network/smb_connect_failure.rs` `record_security_refusal`, both upgrade paths, volume-scoped, #1007), and a share
+  listing (`share_listing`: `ShareListError::SignatureInvalid`, `network/smb_client.rs` `record_security_refusal`,
+  host-scoped, #1000). `source` exists because each leaves the person a different move: a session reconnects, a direct
+  connection that never got in leaves the share on the kernel mount. Session and direct connection each raise their
+  own notice (`../security_notices/DETAILS.md`); a listing's error already says it. A guest session offered
   for a named login (`GuestSessionRefused`) isn't recorded: it reads as a wrong password, and the pane names it
   (`VolumeConnection::GuestSessionRefused`).
+- `smb_negotiation_rejections_started` / `_ended` (`scope`: `{"volume": <volume id>}` | `{"host": <host id>}`): an SMB
+  connection closed because the server didn't confirm the security settings it agreed on
+  (`smb2::ErrorKind::NegotiateValidationFailed`), the same kind of tampering signal as a refused signature (#931).
+  Three sources, all into `note_smb_negotiation_rejection`, one episode per scope: a reconnect (`cmdr-smb` through the
+  `security_refusal` seam, `SecurityRefusal::NegotiationInvalid`), a direct connection
+  (`network/smb_connect_failure.rs` `record_security_refusal`, both upgrade paths), and a share listing
+  (`network/smb_client.rs` `record_security_refusal`, keyed by host since no share is open yet). Its own episode apart
+  from signatures, so the record names the signal. Record-only, no notice: the listing's error, the fallback notice,
+  and the reconnecting pane each say it where the person is looking. A share that only accepts encryption the
+  connection couldn't agree on, and "Always require SMB encryption" refusing one, aren't recorded: those are settings,
+  not tampering.
 - `recording_turned_on` / `recording_turned_off` (`by`: `user` | `organization`): the opt-out itself.
 - `state_file_recovered` (`file`: `settings` | `shortcuts` | `license` | `app_status` | `operation_log` |
   `chat_history` | `favorites` | `go_to_path_history` | `search_history` | `selection_history` |
@@ -45,7 +69,12 @@ Issue #456. Must-knows in `CLAUDE.md`; this is the why and the catalog.
   `../state_recovery/mod.rs` `report`, once per file Cmdr couldn't read and started fresh. Never the path. Its notice
   rides `state_recovery`'s own queue, since it names where the copy went.
 
-Not recorded: reads of file data. The operation log covers modifications; journaling every read would cost privacy and
+- `content_refusals_started` / `content_refusals_ended` (`tool`: `inspect_file` | `image_facts` | `search_photos` |
+  `multi_rename` | `cmdr_logs`, `reason`: `credentials` | `browser_data` | `message_store` | `cmdr_data` | `private_key`):
+  `../tools/sensitive.rs` `note_refusal`, one episode per tool and reason. Never the path, or the log would list
+  what an injected prompt went looking for.
+
+Not recorded: reads of file data that went ahead. The operation log covers modifications; journaling every read would cost privacy and
 performance for little security value. Also not yet: `installer::refuse_unless_newer` (an older signed release offered,
 which a rollback attempt looks like), because its refusal is still a `String` inside `UpdateInstallError::Failed`.
 
@@ -72,7 +101,8 @@ closer hasn't swept yet ends the old episode before starting the new one, so two
   side would open and close an episode on every alternation, which is the flood this exists to stop.
 - The closer is a thread that starts with the first open episode, ticks every minute, and exits once nothing is open,
   so an idle app runs no thread for it. `on_exit` ends every open episode so its count lands.
-- MCP keys by reason (a local process can't be told apart reliably), SMB by volume id.
+- MCP keys by reason (a local process can't be told apart reliably), SMB signatures by scope and source, SMB
+  negotiations by scope (volume or host), content refusals by tool and reason.
 
 ## Consumers
 

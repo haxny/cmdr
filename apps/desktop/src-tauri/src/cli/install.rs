@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) const COMMAND_NAME: &str = "cmdr";
 
 /// Where the script sits inside a Cmdr bundle, relative to the `.app`. ❗ Must match the
-/// `bundle.macOS.files` entry in `tauri.conf.json` and the cask's `binary` stanza.
+/// `bundle.macOS.files` entry in `tauri.macos.conf.json` and the cask's `binary` stanza.
 pub(crate) const BUNDLE_SCRIPT: &str = "Contents/Resources/bin/cmdr";
 
 /// Every Cmdr's bundle id starts with this: the production one is exactly it, and dev, worktree,
@@ -474,7 +474,7 @@ mod tests {
         // A link made from a copy that has since moved or been deleted is still ours to remove.
         let host = FakeHost::new().with_link(
             "/usr/local/bin/cmdr",
-            "/Users/jane/Downloads/Cmdr.app/Contents/Resources/bin/cmdr",
+            "/Users/test_user_12/Downloads/Cmdr.app/Contents/Resources/bin/cmdr",
         );
         assert_eq!(installer(host).status().state, CliCommandState::Installed);
     }

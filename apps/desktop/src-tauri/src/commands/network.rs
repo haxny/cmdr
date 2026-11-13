@@ -377,7 +377,7 @@ pub async fn list_shares_with_credentials(
 
 // --- Mount Commands ---
 
-use crate::network::mount::{self, MountError, MountResult};
+use crate::network::os_mount::{self, MountError, MountResult};
 
 /// Mounts an SMB share to the local filesystem.
 ///
@@ -433,7 +433,7 @@ pub async fn mount_network_share(
     // keep it from saving the old address again (`remember_mount_since`).
     let set_out = crate::network::connect_wiring::DialTicket::now();
     let (cancel, _filed) = crate::network::file_mount_attempt(attempt_id.as_deref());
-    let result = crate::network::mount_share(
+    let result = os_mount::mount_share(
         server.clone(),
         share.clone(),
         username.clone(),
@@ -530,18 +530,10 @@ pub async fn upgrade_to_smb_volume_with_credentials(
 /// this volume's server? Attributes-only probe — **never triggers the consent dialog** —
 /// so the frontend can decide whether to offer the "Use the password macOS saved"
 /// affordance. macOS-only; returns `false` everywhere else.
-#[cfg(target_os = "macos")]
 #[tauri::command]
 #[specta::specta]
 pub async fn system_has_saved_smb_password(volume_id: String) -> Result<bool, String> {
     Ok(smb_connect_directly::system_has_saved_password(&volume_id).await)
-}
-
-#[cfg(not(target_os = "macos"))]
-#[tauri::command]
-#[specta::specta]
-pub async fn system_has_saved_smb_password(_volume_id: String) -> Result<bool, String> {
-    Ok(false)
 }
 
 /// Upgrades an OS-mounted SMB volume to a direct smb2 connection using the password
@@ -577,7 +569,7 @@ pub async fn disconnect_network_host(host: NetworkHost) -> Result<Vec<String>, S
 
     let targets = crate::network::server_identity::smb_servers_of(&host);
     let result = blocking_with_timeout(Duration::from_secs(15), vec![], move || {
-        mount::unmount_smb_shares_from_host(&targets)
+        os_mount::unmount_smb_shares_from_host(&targets)
     })
     .await;
 

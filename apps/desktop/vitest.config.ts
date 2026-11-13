@@ -4,16 +4,20 @@ import Icons from 'unplugin-icons/vite'
 import path from 'path'
 import { svelteOptions } from './vite.config.js'
 import { localeCatalogs } from './scripts/vite-locale-catalogs.ts'
+import { demoVoidCommands } from './scripts/vite-demo-void-commands.ts'
 
 export default defineConfig({
   // `localeCatalogs`: the app's message catalogs (`virtual:cmdr-catalog/*`, the manifest).
-  plugins: [localeCatalogs(), Icons({ compiler: 'svelte' }), svelte(svelteOptions)],
+  // `demoVoidCommands`: the browser demo's void commands, for its unanswered-command tests.
+  plugins: [localeCatalogs(), demoVoidCommands(), Icons({ compiler: 'svelte' }), svelte(svelteOptions)],
   // Bake the E2E build's instruments in (TRUE) so the capture-mode unit tests in
   // `messages.svelte.test.ts` can exercise `window.__cmdrI18nCapture`. In a real
   // build this constant comes from `vite.config.js`'s `define` (TRUE only in E2E
   // builds); here it's always on so the tests run.
   define: {
     __CMDR_E2E_BUILD__: 'true',
+    // Off, as in the app build (the boot module is aliased away below anyway).
+    __CMDR_DEMO_BUILD__: 'false',
     // Empty in unit tests; the worktree-label decoration is exercised in `app-mode.test.ts`
     // by passing the label explicitly rather than relying on this baked-in constant.
     __CMDR_WORKTREE_LABEL__: '""',
@@ -54,9 +58,17 @@ export default defineConfig({
     // scripts/check/DETAILS.md § "The per-test log"). The default reporter stays
     // first either way: the check parses its `Tests N passed` tally and its
     // worker-death lines, so replacing it would blind the coverage failure path.
-    reporters: process.env.VITEST_JSON_REPORT
-      ? ['default', ['json', { outputFile: process.env.VITEST_JSON_REPORT }]]
-      : ['default'],
+    // VITEST_BLOB_REPORT is set by a CI shard (`CMDR_VITEST_SHARD`): the blob carries its results
+    // and coverage to the job that merges every shard (`--merge-reports`) and judges coverage.
+    reporters: [
+      'default',
+      ...(process.env.VITEST_JSON_REPORT
+        ? [['json', { outputFile: process.env.VITEST_JSON_REPORT }] satisfies [string, object]]
+        : []),
+      ...(process.env.VITEST_BLOB_REPORT
+        ? [['blob', { outputFile: process.env.VITEST_BLOB_REPORT }] satisfies [string, object]]
+        : []),
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
@@ -77,6 +89,14 @@ export default defineConfig({
       // never sees these aliases. Why, and what the shim may export:
       // `test/e2e-playwright/vitest-playwright-shim.ts`.
       '@playwright/test': path.resolve('./test/e2e-playwright/vitest-playwright-shim.ts'),
+      // As in every non-demo build (`vite.config.js`): a test importing `hooks.client.ts` gets the
+      // empty stand-in, so no demo module (and its `$app/*` imports) loads under vitest.
+      '#lib/demo/boot.js': path.resolve('./src/lib/demo/boot-absent.ts'),
+      // SvelteKit's `$app/paths` is a virtual module the bare Svelte plugin doesn't provide;
+      // the shim mirrors it for the root base the desktop app runs at.
+      '$app/paths': path.resolve('./src/test-app-paths-shim.ts'),
+      // The demo's WASM engine glue, aliased in demo builds only; its tests mock this stand-in.
+      'virtual:cmdr-listing-wasm': path.resolve('./src/test-listing-wasm-shim.ts'),
       '@srsholmes/tauri-playwright': path.resolve('./test/e2e-playwright/vitest-playwright-shim.ts'),
     },
   },

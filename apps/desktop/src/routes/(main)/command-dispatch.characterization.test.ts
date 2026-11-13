@@ -35,7 +35,7 @@ const m = vi.hoisted(() => ({
   // Zoom arms read a number (`appearance.textSize`), `view.showHidden` a boolean.
   getSetting: vi.fn<(key: string) => number | boolean>(() => 100),
   setSetting: vi.fn<(...a: unknown[]) => void>(),
-  getEffectiveShortcuts: vi.fn<(id: string) => string[]>(() => []),
+  getLiveShortcuts: vi.fn<(id: string) => string[]>(() => []),
   openSettingsWindow: vi.fn(() => Promise.resolve()),
   openShortcutsWindow: vi.fn(() => Promise.resolve()),
   openDebugLog: vi.fn(() => Promise.resolve()),
@@ -60,6 +60,8 @@ const m = vi.hoisted(() => ({
   readClipboardText: vi.fn<() => Promise<string>>(() => Promise.resolve('')),
   cloudMakeAvailableOffline: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
   cloudRemoveDownload: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
+  quitApp: vi.fn(() => Promise.resolve()),
+  toggleFullScreen: vi.fn(() => Promise.resolve()),
   quickLookState: { isOpen: false },
 }))
 
@@ -71,7 +73,7 @@ const {
   addToast,
   getSetting,
   setSetting,
-  getEffectiveShortcuts,
+  getLiveShortcuts,
   openSettingsWindow,
   openShortcutsWindow,
   openDebugLog,
@@ -92,8 +94,12 @@ const {
   readClipboardText,
   cloudMakeAvailableOffline,
   cloudRemoveDownload,
+  quitApp,
+  toggleFullScreen,
   quickLookState,
 } = m
+
+vi.mock('./full-screen', () => ({ toggleFullScreen: () => m.toggleFullScreen() }))
 
 // `getAppLogger('user-action')` runs at module top-level; `m.logInfo` captures
 // the logged `id` so the preamble-order + exempt tests can assert on it.
@@ -128,9 +134,9 @@ vi.mock('#lib/settings/index.js', () => ({
 }))
 
 // `showZoomToast` reads the reset shortcut. Default: no shortcut bound (menu hint).
-vi.mock('#lib/shortcuts/index.js', async () => ({
-  getEffectiveShortcuts: (id: string) => m.getEffectiveShortcuts(id),
-  toDisplayShortcut: (await import('#lib/shortcuts/key-capture.js')).toDisplayShortcut,
+vi.mock('#lib/shortcuts/reactive-shortcuts.svelte.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/shortcuts/reactive-shortcuts.svelte.js')>()),
+  shortcutAsText: (id: string) => m.getLiveShortcuts(id)[0],
 }))
 
 vi.mock('#lib/settings/settings-window.js', () => ({
@@ -186,6 +192,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   readClipboardText: () => m.readClipboardText(),
   cloudMakeAvailableOffline: (...a: unknown[]) => m.cloudMakeAvailableOffline(...a),
   cloudRemoveDownload: (...a: unknown[]) => m.cloudRemoveDownload(...a),
+  quitApp: () => m.quitApp(),
   trackEvent: () => Promise.resolve(),
   // `file.openTerminalHere`'s chain. Its own behavior is pinned in
   // `#lib/open-terminal/open-terminal-here.test.ts`; here it only has to exist, so
@@ -209,13 +216,14 @@ import CopiedPathToastContent from '#lib/file-explorer/CopiedPathToastContent.sv
 // above stays LOCAL to each test file — vitest hoists mocks per file, so they
 // can't move into the imported harness (see the harness header).
 import { DISPATCHABLE_IDS, EXEMPT_IDS, makeCtx, makeExplorerSpy } from './command-dispatch.test-harness'
+import { withPlatform } from '#lib/platform/test-platform.js'
 
 beforeEach(() => {
   vi.clearAllMocks()
   getVolumeId.mockReturnValue('local')
   getPanePath.mockReturnValue('/Users/test')
   getSetting.mockReturnValue(100)
-  getEffectiveShortcuts.mockReturnValue([])
+  getLiveShortcuts.mockReturnValue([])
   readClipboardText.mockResolvedValue('')
   quickLookState.isOpen = false
 })
@@ -224,15 +232,13 @@ beforeEach(() => {
 // Self-checks: the dispatchable / exempt sets partition COMMAND_IDS.
 // ===========================================================================
 describe('characterization — id partition self-check', () => {
-  it('exempt set is exactly 87 ids, all real CommandIds', () => {
-    expect(EXEMPT_IDS).toHaveLength(87)
+  it('exempt set is exactly 101 ids, all real CommandIds', () => {
+    expect(EXEMPT_IDS).toHaveLength(101)
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 
-  // haxny fork: upstream's 150 (v0.58.0, with `pane.quickFilter`) plus the fork's `file.editTags`, plus
-  // `sync.openDialog` (Synchronize folders, ⇧F12) and `sync.openProfiles` (its profiles, from the palette).
-  it('dispatchable set is exactly 154 ids', () => {
-    expect(DISPATCHABLE_IDS).toHaveLength(154)
+  it('dispatchable set is exactly 156 ids', () => {
+    expect(DISPATCHABLE_IDS).toHaveLength(156)
   })
 
   it('dispatchable ∪ exempt = COMMAND_IDS, disjoint', () => {
@@ -276,16 +282,27 @@ describe('characterization — module-delegate arms', () => {
     expect(runMenuTriggeredCheck).toHaveBeenCalledOnce()
   })
 
+  // Off macOS, Cmdr's own Quit: one backend command, the same path closing the main window takes.
+  it('app.quit → quitApp()', async () => {
+    await handleCommandExecute('app.quit', makeCtx({}))
+    expect(quitApp).toHaveBeenCalledOnce()
+  })
+
+  it('view.toggleFullScreen → toggleFullScreen()', async () => {
+    await handleCommandExecute('view.toggleFullScreen', makeCtx({}))
+    expect(toggleFullScreen).toHaveBeenCalledOnce()
+  })
+
   it('app.toggleCliCommand → toggleCliCommand()', async () => {
     await handleCommandExecute('app.toggleCliCommand', makeCtx({}))
     expect(toggleCliCommand).toHaveBeenCalledOnce()
   })
 
-  it('downloads.goToLatest → goToLatestDownload(explorerRef)', async () => {
+  it("downloads.goToLatest → goToLatestDownload(explorerRef, 'command')", async () => {
     const explorer = makeExplorerSpy()
     const ctx = makeCtx(explorer)
     await handleCommandExecute('downloads.goToLatest', ctx)
-    expect(goToLatestDownload).toHaveBeenCalledExactlyOnceWith(ctx.getExplorer())
+    expect(goToLatestDownload).toHaveBeenCalledExactlyOnceWith(ctx.getExplorer(), 'command')
   })
 
   it('file.goToTrash → goToTrash(explorerRef)', async () => {
@@ -524,7 +541,7 @@ describe('characterization — zoom arms (toast copy verbatim)', () => {
 
   it('view.zoom.in clamps to 150 and toasts the increase message (menu hint, no shortcut)', async () => {
     getSetting.mockReturnValue(100)
-    getEffectiveShortcuts.mockReturnValue([])
+    getLiveShortcuts.mockReturnValue([])
     await handleCommandExecute('view.zoom.in', makeCtx({}))
     expect(setSetting).toHaveBeenCalledExactlyOnceWith('appearance.textSize', 110)
     expect(addToast).toHaveBeenCalledExactlyOnceWith(
@@ -535,7 +552,7 @@ describe('characterization — zoom arms (toast copy verbatim)', () => {
 
   it('view.zoom.in uses the bound shortcut hint when one exists', async () => {
     getSetting.mockReturnValue(100)
-    getEffectiveShortcuts.mockReturnValue(['⌘+'])
+    getLiveShortcuts.mockReturnValue(['⌘+'])
     await handleCommandExecute('view.zoom.in', makeCtx({}))
     expect(addToast).toHaveBeenCalledExactlyOnceWith(
       'Zoom increased to 110%. You can reset the zoom level to 100% by ⌘+.',
@@ -559,7 +576,7 @@ describe('characterization — zoom arms (toast copy verbatim)', () => {
 
   it('view.zoom.out clamps to 75 and toasts the decrease message', async () => {
     getSetting.mockReturnValue(100)
-    getEffectiveShortcuts.mockReturnValue([])
+    getLiveShortcuts.mockReturnValue([])
     await handleCommandExecute('view.zoom.out', makeCtx({}))
     expect(setSetting).toHaveBeenCalledExactlyOnceWith('appearance.textSize', 90)
     expect(addToast).toHaveBeenCalledExactlyOnceWith(
@@ -730,6 +747,43 @@ describe('characterization — activeElement input branches', () => {
     await handleCommandExecute('edit.paste', makeCtx(explorer))
     expect(explorer.pasteFromClipboard).toHaveBeenCalledExactlyOnceWith(false)
   })
+
+  // Move here moves FILES, so it never runs from a key or the menu bar while a text field has focus
+  // (`text-field-gate.ts`): on macOS the menu's ⌥⌘V accelerator fires before the field sees the
+  // key, and off macOS its `Ctrl+Shift+V` is the field's own paste as plain text. A palette pick is
+  // the command itself, so it runs.
+  describe.each(['macos', 'windows', 'linux'] as const)('edit.pasteAsMove on %s', (platform) => {
+    it.each(['menu', 'keyboard'] as const)(
+      'moves nothing from the %s road while a text field has focus',
+      async (source) => {
+        const undoPlatform = withPlatform(platform)
+        const { cleanup } = focusInput('input')
+        const explorer = makeExplorerSpy()
+        await handleCommandExecute('edit.pasteAsMove', { ...makeCtx(explorer), source })
+        expect(explorer.pasteFromClipboard).not.toHaveBeenCalled()
+        cleanup()
+        undoPlatform()
+      },
+    )
+
+    it('moves the clipboard files here from the palette, even with its search field focused', async () => {
+      const undoPlatform = withPlatform(platform)
+      const { cleanup } = focusInput('input')
+      const explorer = makeExplorerSpy()
+      await handleCommandExecute('edit.pasteAsMove', { ...makeCtx(explorer), source: 'palette' })
+      expect(explorer.pasteFromClipboard).toHaveBeenCalledExactlyOnceWith(true)
+      cleanup()
+      undoPlatform()
+    })
+
+    it('moves the clipboard files here with nothing focused', async () => {
+      const undoPlatform = withPlatform(platform)
+      const explorer = makeExplorerSpy()
+      await handleCommandExecute('edit.pasteAsMove', makeCtx(explorer))
+      expect(explorer.pasteFromClipboard).toHaveBeenCalledExactlyOnceWith(true)
+      undoPlatform()
+    })
+  })
 })
 
 // ===========================================================================
@@ -870,7 +924,7 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
     d.resolve(undefined)
     await dispatchDone
     expect(order).toEqual(['dispatch'])
-    expect(explorer.moveCursor).toHaveBeenCalledExactlyOnceWith('left', 3)
+    expect(explorer.moveCursor).toHaveBeenCalledExactlyOnceWith('left', 3, 'tool')
   })
 
   // Weaker "resolves" pins for the OTHER await arms: they don't gate an MCP ack,

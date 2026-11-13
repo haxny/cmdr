@@ -1,9 +1,12 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import {
   formatKeyCombo,
   physicalKeyCombo,
-  toPlatformShortcut,
+  latinKeyCombo,
+  formatChord,
   isTypingKeyCombo,
+  typingRefusal,
   toDisplayShortcut,
   toCanonicalShortcut,
   comboHasShift,
@@ -13,19 +16,12 @@ import {
   normalizeKeyName,
   toAriaKeyShortcut,
 } from './key-capture'
+import { keydownWithAltGraph } from './test-key-events'
 
-// Mock navigator to control isMacOS() behavior
-const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
-
+/** Runs the rest of the current test on macOS or, with `false`, off it. */
 function setMacOS(isMac: boolean) {
-  navigatorSpy.mockReturnValue({
-    userAgent: isMac ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' : 'Mozilla/5.0 (X11; Linux x86_64)',
-  } as Navigator)
+  onTestFinished(withPlatform(isMac ? 'macos' : 'linux'))
 }
-
-afterEach(() => {
-  navigatorSpy.mockReset()
-})
 
 function makeKeyEvent(overrides: Partial<KeyboardEvent>): KeyboardEvent {
   return {
@@ -38,72 +34,26 @@ function makeKeyEvent(overrides: Partial<KeyboardEvent>): KeyboardEvent {
   } as KeyboardEvent
 }
 
-describe('toPlatformShortcut', () => {
-  it('returns shortcut as-is on macOS', () => {
+describe('formatChord', () => {
+  it('writes macOS glyphs in ⌘⌃⌥⇧ order on macOS', () => {
     setMacOS(true)
-    expect(toPlatformShortcut('⌘Q')).toBe('⌘Q')
-    expect(toPlatformShortcut('⌘⇧P')).toBe('⌘⇧P')
+    expect(formatChord({ shiftKey: true }, 'F9')).toBe('⇧F9')
+    expect(formatChord({ shiftKey: true, metaKey: true, altKey: true }, 'F')).toBe('⌘⌥⇧F')
   })
 
-  it('converts basic modifiers on Linux', () => {
+  it('writes Ctrl+Alt+Shift+Super words off macOS', () => {
     setMacOS(false)
-    expect(toPlatformShortcut('⌘Q')).toBe('Ctrl+Q')
-    expect(toPlatformShortcut('⌘⇧P')).toBe('Ctrl+Shift+P')
-    expect(toPlatformShortcut('⌥⌘O')).toBe('Alt+Ctrl+O')
+    expect(formatChord({ shiftKey: true }, 'F9')).toBe('Shift+F9')
+    expect(formatChord({ metaKey: true, shiftKey: true, ctrlKey: true }, 'F')).toBe('Ctrl+Shift+Super+F')
   })
 
-  it('handles ⌃⌘ collision by mapping ⌃ to Shift on Linux', () => {
-    setMacOS(false)
-    expect(toPlatformShortcut('⌃⌘C')).toBe('Shift+Ctrl+C')
-  })
-
-  it('passes through platform-neutral shortcuts unchanged', () => {
-    setMacOS(false)
-    expect(toPlatformShortcut('Tab')).toBe('Tab')
-    expect(toPlatformShortcut('Enter')).toBe('Enter')
-    expect(toPlatformShortcut('F4')).toBe('F4')
-    expect(toPlatformShortcut('Space')).toBe('Space')
-    expect(toPlatformShortcut('Backspace')).toBe('Backspace')
-    expect(toPlatformShortcut('↑')).toBe('↑')
-    expect(toPlatformShortcut('PageUp')).toBe('PageUp')
-  })
-
-  it('converts Cmd+arrow shortcuts on Linux', () => {
-    setMacOS(false)
-    expect(toPlatformShortcut('⌘↑')).toBe('Ctrl+↑')
-    expect(toPlatformShortcut('⌘[')).toBe('Ctrl+[')
-    expect(toPlatformShortcut('⌘]')).toBe('Ctrl+]')
-  })
-
-  it('converts view mode shortcuts on Linux', () => {
-    setMacOS(false)
-    expect(toPlatformShortcut('⌘1')).toBe('Ctrl+1')
-    expect(toPlatformShortcut('⌘2')).toBe('Ctrl+2')
-    expect(toPlatformShortcut('⌘,')).toBe('Ctrl+,')
-  })
-
-  it('converts Ctrl-only shortcut on Linux', () => {
-    setMacOS(false)
-    expect(toPlatformShortcut('⌃Tab')).toBe('Ctrl+Tab')
-  })
-
-  it('converts Shift+F-key shortcuts on Linux', () => {
-    setMacOS(false)
-    expect(toPlatformShortcut('⇧F6')).toBe('Shift+F6')
-    expect(toPlatformShortcut('⇧F8')).toBe('Shift+F8')
-  })
-
-  it('converts complex modifier combos on Linux', () => {
-    setMacOS(false)
-    expect(toPlatformShortcut('⌘⇧.')).toBe('Ctrl+Shift+.')
-    expect(toPlatformShortcut('⌘⇧A')).toBe('Ctrl+Shift+A')
-    expect(toPlatformShortcut('⌃⇧Tab')).toBe('Ctrl+Shift+Tab')
-  })
-
-  it('converts Alt+F-key shortcuts for volume choosers', () => {
-    setMacOS(false)
-    expect(toPlatformShortcut('⌥F1')).toBe('Alt+F1')
-    expect(toPlatformShortcut('⌥F2')).toBe('Alt+F2')
+  it('agrees with formatKeyCombo for the same keypress', () => {
+    for (const platform of ['macos', 'linux'] as const) {
+      const undo = withPlatform(platform)
+      const event = makeKeyEvent({ ctrlKey: true, altKey: true, key: 'r' })
+      expect(formatChord({ ctrlKey: true, altKey: true }, 'R')).toBe(formatKeyCombo(event))
+      undo()
+    }
   })
 })
 
@@ -288,7 +238,44 @@ describe('typedCharacterCombo', () => {
   })
 })
 
+// Regression: on a Russian layout, File List bindings (dispatched from JS) were dead,
+// while Main Window ones (native menu accelerators) worked (GitHub #1044).
+describe('latinKeyCombo', () => {
+  it('names a non-Latin letter by its key position, with any modifiers', () => {
+    setMacOS(true)
+    expect(latinKeyCombo(makeKeyEvent({ key: 'в', code: 'KeyD' }))).toBe('D')
+    expect(latinKeyCombo(makeKeyEvent({ key: 'В', code: 'KeyD', shiftKey: true }))).toBe('⇧D')
+    expect(latinKeyCombo(makeKeyEvent({ key: 'с', code: 'KeyC', ctrlKey: true }))).toBe('⌃C')
+    expect(latinKeyCombo(makeKeyEvent({ key: 'с', code: 'KeyC', metaKey: true }))).toBe('⌘C')
+    expect(latinKeyCombo(makeKeyEvent({ key: 'ψ', code: 'KeyC', metaKey: true, shiftKey: true }))).toBe('⌘⇧C')
+    expect(latinKeyCombo(makeKeyEvent({ key: 'ש', code: 'KeyA', ctrlKey: true }))).toBe('⌃A')
+  })
+
+  it('leaves Latin layouts alone, Dvorak and ⌥-typed letters included', () => {
+    setMacOS(true)
+    // Dvorak's J sits on KeyC: the user reads J, so J it stays.
+    expect(latinKeyCombo(makeKeyEvent({ key: 'j', code: 'KeyC', metaKey: true }))).toBeNull()
+    expect(latinKeyCombo(makeKeyEvent({ key: 'å', code: 'KeyA', altKey: true, metaKey: true }))).toBeNull()
+    expect(latinKeyCombo(makeKeyEvent({ key: 'a', code: 'KeyA' }))).toBeNull()
+  })
+
+  it('stays out of bare ⌥ (typing), non-letter keys, and non-letter characters', () => {
+    setMacOS(true)
+    // US ⌥P types π: that's typing, like ⌥A → å.
+    expect(latinKeyCombo(makeKeyEvent({ key: 'π', code: 'KeyP', altKey: true }))).toBeNull()
+    expect(latinKeyCombo(makeKeyEvent({ key: 'х', code: 'BracketLeft' }))).toBeNull()
+    expect(latinKeyCombo(makeKeyEvent({ key: '.', code: 'KeyU' }))).toBeNull()
+    expect(latinKeyCombo(makeKeyEvent({ key: 'Enter', code: 'Enter' }))).toBeNull()
+  })
+})
+
 describe('keyComboCandidates', () => {
+  it('falls back to the Latin key position for a non-Latin letter', () => {
+    setMacOS(true)
+    expect(keyComboCandidates(makeKeyEvent({ key: 'В', code: 'KeyD', shiftKey: true }))).toEqual(['⇧В', '⇧D'])
+    expect(keyComboCandidates(makeKeyEvent({ key: 'с', code: 'KeyC', metaKey: true }))).toEqual(['⌘С', '⌘C'])
+  })
+
   it('lists the exact combo, then the physical key, then the typed character, without repeats', () => {
     setMacOS(true)
     expect(keyComboCandidates(makeKeyEvent({ key: '±', code: 'Equal', altKey: true, shiftKey: true }))).toEqual([
@@ -310,6 +297,134 @@ describe('capturedKeyCombo', () => {
     expect(capturedKeyCombo(makeKeyEvent({ key: 'Help', code: 'Help' }))).toBe('Insert')
     expect(capturedKeyCombo(makeKeyEvent({ key: 'Delete', code: 'Delete' }))).toBe('Delete')
   })
+
+  it('records a non-Latin letter by its Latin key position, so the binding works on every layout', () => {
+    setMacOS(true)
+    expect(capturedKeyCombo(makeKeyEvent({ key: 'В', code: 'KeyD', shiftKey: true }))).toBe('⇧D')
+    expect(capturedKeyCombo(makeKeyEvent({ key: 'с', code: 'KeyC', ctrlKey: true }))).toBe('⌃C')
+  })
+})
+
+/**
+ * AltGr types characters. Windows reports it as Ctrl+Alt (plus `AltGraph`), so without
+ * the guard German AltGr+Q (`@`) also meant `Ctrl+Alt+Q` by key position, and ran
+ * whatever holds it. Layouts per Microsoft's KLC tables (kbdlayout.info).
+ */
+describe('AltGr is typing off macOS', () => {
+  const windowsAltGr = (key: string, code: string, extra: KeyboardEventInit = {}) =>
+    keydownWithAltGraph({ key, code, ctrlKey: true, altKey: true, ...extra })
+
+  it.each([
+    ['German AltGr+Q', windowsAltGr('@', 'KeyQ'), ['Ctrl+Alt+@', '@']],
+    ['Hungarian AltGr+F', windowsAltGr('[', 'KeyF'), ['Ctrl+Alt+[', '[']],
+    ['Hungarian AltGr+V', windowsAltGr('@', 'KeyV'), ['Ctrl+Alt+@', '@']],
+    ['Hungarian AltGr+- (types *)', windowsAltGr('*', 'Slash'), ['Ctrl+Alt+*', '*']],
+    ['Polish AltGr+A', windowsAltGr('ą', 'KeyA'), ['Ctrl+Alt+Ą']],
+  ])('Windows %s: the exact combo, then the typed character, never the key position', (_name, event, expected) => {
+    onTestFinished(withPlatform('windows'))
+    expect(physicalKeyCombo(event)).toBeNull()
+    expect(latinKeyCombo(event)).toBeNull()
+    expect(keyComboCandidates(event)).toEqual(expected)
+  })
+
+  it('leaves a US layout, which has no AltGr, as it was', () => {
+    onTestFinished(withPlatform('windows'))
+    const ctrlAltQ = new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ', ctrlKey: true, altKey: true })
+    expect(keyComboCandidates(ctrlAltQ)).toEqual(['Ctrl+Alt+Q'])
+    const ctrlShiftPeriod = new KeyboardEvent('keydown', { key: '>', code: 'Period', ctrlKey: true, shiftKey: true })
+    expect(keyComboCandidates(ctrlShiftPeriod)).toEqual(['Ctrl+Shift+>', 'Ctrl+Shift+.'])
+  })
+
+  it('treats a Linux AltGr, which sets no Ctrl or Alt, as the character it typed', () => {
+    onTestFinished(withPlatform('linux'))
+    expect(keyComboCandidates(keydownWithAltGraph({ key: '@', code: 'KeyQ' }))).toEqual(['@'])
+    expect(keyComboCandidates(keydownWithAltGraph({ key: 'ą', code: 'KeyA' }))).toEqual(['Ą'])
+  })
+
+  it('still lets Super make a command: AltGr only owns Ctrl and Alt', () => {
+    onTestFinished(withPlatform('windows'))
+    expect(typedCharacterCombo(windowsAltGr('*', 'Slash', { metaKey: true }))).toBeNull()
+  })
+
+  it('names an AltGr dead key Dead, so the first half of a character resolves to no binding', () => {
+    // Hungarian AltGr+1 starts `~`. The key-position stand-in macOS needs (`⌘⌥E`) would make
+    // it `Ctrl+Alt+1` on Windows and a bare `1` on Linux, both bindable.
+    for (const [platform, event, expected] of [
+      ['windows', windowsAltGr('Dead', 'Digit1'), ['Ctrl+Alt+Dead']],
+      ['linux', keydownWithAltGraph({ key: 'Dead', code: 'Digit1' }), ['Dead']],
+    ] as const) {
+      const undo = withPlatform(platform)
+      expect(keyComboCandidates(event)).toEqual(expected)
+      undo()
+    }
+  })
+
+  it('records an AltGr keypress by what it typed', () => {
+    onTestFinished(withPlatform('windows'))
+    expect(capturedKeyCombo(windowsAltGr('@', 'KeyQ'))).toBe('Ctrl+Alt+@')
+  })
+
+  // The guard is off on macOS by construction: whether WebKit reports `AltGraph` for ⌥ is
+  // unverified, and if it did, a platform-blind guard would kill ⌘⌥R, ⌥⇧=, and every ⌥ match.
+  it.each([
+    ['⌥⇧= (types ±)', { key: '±', code: 'Equal', altKey: true, shiftKey: true }],
+    ['⌘⌥R (types ®)', { key: '®', code: 'KeyR', metaKey: true, altKey: true }],
+    ['⌃⌥F (types ƒ)', { key: 'ƒ', code: 'KeyF', ctrlKey: true, altKey: true }],
+    ['⌘⌥E (dead)', { key: 'Dead', code: 'KeyE', metaKey: true, altKey: true }],
+    ['⌥ *', { key: '*', code: 'Slash', altKey: true }],
+    ['numpad ⌥+', { key: '+', code: 'NumpadAdd', altKey: true }],
+    ['Russian ⌘C', { key: 'с', code: 'KeyC', metaKey: true }],
+    ['⌘ IntlBackslash (Hungarian í)', { key: 'í', code: 'IntlBackslash', metaKey: true }],
+  ])('macOS %s resolves the same with AltGraph reported', (_name, init) => {
+    onTestFinished(withPlatform('macos'))
+    const plain = new KeyboardEvent('keydown', init)
+    const withAltGraph = keydownWithAltGraph(init)
+    expect(keyComboCandidates(withAltGraph)).toEqual(keyComboCandidates(plain))
+    expect(capturedKeyCombo(withAltGraph)).toBe(capturedKeyCombo(plain))
+  })
+})
+
+/**
+ * Go to root's `Ctrl+<` is the ISO key left of Z (`IntlBackslash`) by position: it types `<`
+ * on German and Nordic layouts, `í` on Hungarian, and `\` on UK. A US ANSI keyboard has no
+ * such key.
+ */
+describe.each(['windows', 'linux'] as const)('the IntlBackslash key on %s', (platform) => {
+  const ctrl = (key: string, extra: KeyboardEventInit = {}) =>
+    new KeyboardEvent('keydown', { key, code: 'IntlBackslash', ctrlKey: true, ...extra })
+
+  it.each([
+    ['German', '<', ['Ctrl+<']],
+    ['Swedish', '<', ['Ctrl+<']],
+    ['Hungarian', 'í', ['Ctrl+Í', 'Ctrl+<']],
+    ['UK', '\\', ['Ctrl+\\', 'Ctrl+<']],
+  ])('%s Ctrl+IntlBackslash also means Ctrl+<', (_layout, key, expected) => {
+    onTestFinished(withPlatform(platform))
+    expect(keyComboCandidates(ctrl(key))).toEqual(expected)
+  })
+
+  it('names it with Super alone too, and not with Shift or Alt added', () => {
+    onTestFinished(withPlatform(platform))
+    const superKey = new KeyboardEvent('keydown', { key: 'í', code: 'IntlBackslash', metaKey: true })
+    expect(keyComboCandidates(superKey)).toEqual(['Super+Í', 'Super+<'])
+    expect(keyComboCandidates(ctrl('>', { shiftKey: true }))).toEqual(['Ctrl+Shift+>'])
+    expect(physicalKeyCombo(ctrl('í', { altKey: true }))).toBeNull()
+  })
+
+  it("leaves a US keyboard's Ctrl+Shift+, its own combo", () => {
+    onTestFinished(withPlatform(platform))
+    const usCtrlShiftComma = new KeyboardEvent('keydown', { key: '<', code: 'Comma', ctrlKey: true, shiftKey: true })
+    expect(keyComboCandidates(usCtrlShiftComma)).toEqual(['Ctrl+Shift+<', 'Ctrl+Shift+,'])
+  })
+})
+
+describe('the IntlBackslash key on macOS', () => {
+  it('keeps the rule off: no macOS default needs it, and Mac ISO keyboards may swap its code', () => {
+    onTestFinished(withPlatform('macos'))
+    expect(
+      keyComboCandidates(new KeyboardEvent('keydown', { key: 'í', code: 'IntlBackslash', metaKey: true })),
+    ).toEqual(['⌘Í'])
+  })
 })
 
 describe('canonical vs display forms', () => {
@@ -321,20 +436,53 @@ describe('canonical vs display forms', () => {
     expect(formatKeyCombo(makeKeyEvent({ key: 'PageUp' }))).toBe('PageUp')
   })
 
-  it('renders macOS glyphs for display, keeping the modifier prefix', () => {
+  it('renders macOS glyphs for display', () => {
     setMacOS(true)
     expect(toDisplayShortcut('Enter')).toBe('↩')
     expect(toDisplayShortcut('⌘Backspace')).toBe('⌘⌫')
-    expect(toDisplayShortcut('⌘⌥Escape')).toBe('⌘⌥⎋')
     expect(toDisplayShortcut('PageDown')).toBe('PgDn')
-    expect(toDisplayShortcut('⌘⇧P')).toBe('⌘⇧P')
     expect(toDisplayShortcut('')).toBe('')
+  })
+
+  it('shows macOS modifiers in the menu bar order (⌃⌥⇧⌘), whatever order they are stored in', () => {
+    setMacOS(true)
+    expect(toDisplayShortcut('⌘⇧P')).toBe('⇧⌘P')
+    expect(toDisplayShortcut('⌘⇧.')).toBe('⇧⌘.')
+    expect(toDisplayShortcut('⌘⌥Escape')).toBe('⌥⌘⎋')
+    expect(toDisplayShortcut('⌘⌃⌥J')).toBe('⌃⌥⌘J')
+    expect(toDisplayShortcut('⌘⌃⌥⇧K')).toBe('⌃⌥⇧⌘K')
+    expect(toDisplayShortcut('⌥⇧=')).toBe('⌥⇧=')
+    expect(toDisplayShortcut('⇧F8')).toBe('⇧F8')
+    // Only modifiers held so far, as the capture field shows mid-press.
+    expect(toDisplayShortcut('⌘⇧')).toBe('⇧⌘')
+    expect(toDisplayShortcut(toDisplayShortcut('⌘⇧P'))).toBe('⇧⌘P')
+  })
+
+  it('restores the stored modifier order from a displayed or Apple-ordered combo', () => {
+    setMacOS(true)
+    expect(toCanonicalShortcut('⇧⌘P')).toBe('⌘⇧P')
+    expect(toCanonicalShortcut('⌃⌥⇧⌘K')).toBe('⌘⌃⌥⇧K')
+    expect(toCanonicalShortcut(toDisplayShortcut('⌘⌥Backspace'))).toBe('⌘⌥Backspace')
   })
 
   it('uses the familiar abbreviations off macOS', () => {
     setMacOS(false)
     expect(toDisplayShortcut('Escape')).toBe('Esc')
     expect(toDisplayShortcut('Ctrl+Backspace')).toBe('Ctrl+Backspace')
+  })
+
+  it('names the Windows key "Win" on Windows and "Super" on Linux, while the stored token stays Super', () => {
+    onTestFinished(withPlatform('windows'))
+    expect(toDisplayShortcut('Super+E')).toBe('Win+E')
+    expect(toDisplayShortcut('Ctrl+Alt+Super+J')).toBe('Ctrl+Alt+Win+J')
+    expect(toDisplayShortcut('Super+')).toBe('Win+')
+    expect(toDisplayShortcut(toDisplayShortcut('Super+Escape'))).toBe('Win+Esc')
+    expect(toCanonicalShortcut('Win+E')).toBe('Super+E')
+    expect(toCanonicalShortcut('Ctrl+Win+')).toBe('Ctrl+Super+')
+    withPlatform('linux')
+    expect(toDisplayShortcut('Super+E')).toBe('Super+E')
+    withPlatform('macos')
+    expect(toDisplayShortcut('⌘E')).toBe('⌘E')
   })
 
   it('is idempotent, so wrapping an already-displayed value is safe', () => {
@@ -347,7 +495,7 @@ describe('canonical vs display forms', () => {
     setMacOS(true)
     expect(toCanonicalShortcut('↩')).toBe('Enter')
     expect(toCanonicalShortcut('⌘⌫')).toBe('⌘Backspace')
-    expect(toCanonicalShortcut('⌥⌘⎋')).toBe('⌥⌘Escape')
+    expect(toCanonicalShortcut('⌥⌘⎋')).toBe('⌘⌥Escape')
     expect(toCanonicalShortcut('PgUp')).toBe('PageUp')
     expect(toCanonicalShortcut('Ctrl+Esc')).toBe('Ctrl+Escape')
     expect(toCanonicalShortcut('⌘A')).toBe('⌘A')
@@ -375,6 +523,33 @@ describe('isTypingKeyCombo', () => {
     expect(isTypingKeyCombo('A')).toBe(true)
     expect(isTypingKeyCombo('Space')).toBe(true)
     expect(isTypingKeyCombo('Enter')).toBe(true)
+  })
+
+  it('refuses Shift plus a letter in every scope', () => {
+    for (const combo of ['⇧A', '⇧Ő', '⇧Д', 'Shift+A']) {
+      expect(typingRefusal(combo, 'Main window/File list')).toBe('shiftLetter')
+      expect(typingRefusal(combo, 'Viewer window')).toBe('shiftLetter')
+    }
+  })
+
+  it('refuses a bare letter or digit in the main window, where typing takes it first', () => {
+    for (const combo of ['A', 'Ő', 'Д', '7']) {
+      for (const scope of ['App', 'Main window', 'Main window/File list', 'Main window/Servers'] as const) {
+        expect(typingRefusal(combo, scope)).toBe('bareKey')
+      }
+    }
+  })
+
+  it('allows a bare letter or digit in a window with no typing intercept', () => {
+    for (const scope of ['Viewer window', 'Operation queue window', 'About window'] as const) {
+      expect(typingRefusal('W', scope)).toBe(null)
+      expect(typingRefusal('1', scope)).toBe(null)
+    }
+  })
+
+  it('allows everything that reaches a command', () => {
+    const combos = ['⇧Space', '⇧Tab', '⇧F5', '⇧↓', '*', '-', 'Space', 'F5', 'Enter', '⌘⇧A', '⌥⇧A', '⌘A', 'Ctrl+Shift+A']
+    for (const combo of [...combos, 'Shift+F5', '']) expect(typingRefusal(combo, 'Main window/File list')).toBe(null)
   })
 
   it('treats shift-only combos as typing (⇧Tab reverse-tab, ⇧A capital letter)', () => {

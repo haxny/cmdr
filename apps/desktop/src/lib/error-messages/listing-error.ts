@@ -15,7 +15,7 @@
 
 import type { ListingError, ListingErrorReason, ErrorCategory } from '#lib/ipc/bindings.js'
 import type { FriendlyError } from '#lib/file-explorer/types.js'
-import { getListingErrorMessage, type ListingErrorPlace } from './listing-error-messages'
+import { getListingErrorMessage } from './listing-error-messages'
 import { getGitErrorMessage } from './git-error-messages'
 import { getProviderSuggestion, type ProviderCategory } from './provider-error-messages'
 
@@ -28,11 +28,10 @@ function providerCategory(category: ErrorCategory): ProviderCategory {
 /**
  * Turns a typed `ListingError` into the rendered `FriendlyError` shape
  * `ErrorPane` consumes (title + trusted-markdown explanation/suggestion +
- * category + raw detail + retry/action affordances). `where` is the path that
- * failed to list, which picks the words for a locked container.
+ * category + raw detail + retry/action affordances).
  */
-export function renderListingError(error: ListingError, where?: ListingErrorPlace): FriendlyError {
-  const base = baseMessage(error.reason, where)
+export function renderListingError(error: ListingError): FriendlyError {
+  const base = baseMessage(error.reason)
 
   // Provider overlay: when the backend detected a provider, the provider-
   // specific suggestion replaces the base reason's suggestion (mirrors the old
@@ -67,6 +66,12 @@ const REFUSALS: ReadonlySet<ListingErrorReason['reason']> = new Set([
   'remotePermissionDenied',
   'objectStoreRefused',
   'linkNeedsConsent',
+  // Cmdr's own "Always require SMB encryption" turned the share away, as asked.
+  'smbEncryptionRequired',
+  // The server didn't confirm the negotiation, or its share wants encryption the connection
+  // couldn't agree on: the server's answer, not a bug in Cmdr (#1000).
+  'smbNegotiationInvalid',
+  'smbEncryptionUnavailable',
 ])
 
 /** Whether the error screen offers "Send error report…". An untyped failure does: it may be a bug. */
@@ -75,10 +80,10 @@ export function offersErrorReport(reason: ListingErrorReason['reason'] | null | 
 }
 
 /** Picks the base message: the git factory for `git`, else the listing factory. */
-function baseMessage(reason: ListingErrorReason, where: ListingErrorPlace | undefined) {
+function baseMessage(reason: ListingErrorReason) {
   if (reason.reason === 'git') {
     return getGitErrorMessage(reason.kind)
   }
   // Every non-git wire reason is a member of the listing factory's union.
-  return getListingErrorMessage(reason, where)
+  return getListingErrorMessage(reason)
 }

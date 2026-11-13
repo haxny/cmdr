@@ -27,9 +27,13 @@
   "@ai.toast.readyTitle": {
     "sourceHash": "276c384"
   },
-  "ai.toast.readyDescription": "Hozz létre egy új mappát (F7), és nézd meg az AI-alapú névjavaslatokat.",
-  "@ai.toast.readyDescription": {
-    "sourceHash": "b3ae1b2"
+  "ai.toast.readyDescriptionWithKey": "Hozz létre egy új mappát (<key></key>), és nézd meg az AI-alapú névjavaslatokat.",
+  "@ai.toast.readyDescriptionWithKey": {
+    "sourceHash": "5285d4f"
+  },
+  "ai.toast.readyDescriptionWithoutKey": "Hozz létre egy új mappát, és nézd meg az AI-alapú névjavaslatokat.",
+  "@ai.toast.readyDescriptionWithoutKey": {
+    "sourceHash": "2ec8316"
   },
   "ai.toast.gotIt": "Értem",
   "@ai.toast.gotIt": {
@@ -87,25 +91,25 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
-  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, amikor csevegsz vele, vagy amikor magától kezd beszélgetést:",
+  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, amikor csevegsz vele, vagy amikor a Cmdr magától kezd beszélgetést:",
   "@ai.cloudConsent.askCmdr.title": {
-    "sourceHash": "26e139c"
+    "sourceHash": "bd006c2"
   },
-  "ai.cloudConsent.askCmdr.item.messages": "Az üzeneteid",
+  "ai.cloudConsent.askCmdr.item.messages": "Az üzeneteid, köztük bármilyen jelszó, amit ott beírsz egy archívum vagy biztonsági mentés feloldásához",
   "@ai.cloudConsent.askCmdr.item.messages": {
-    "sourceHash": "befc6e9"
+    "sourceHash": "66e656b"
   },
-  "ai.cloudConsent.askCmdr.item.names": "Azoknak a fájloknak és mappáknak a nevei és útvonalai, amelyeket a Cmdr megnéz, hogy válaszolhasson neked",
+  "ai.cloudConsent.askCmdr.item.names": "Azoknak a fájloknak és mappáknak a nevei és útvonalai, amelyeket a Cmdr megnéz",
   "@ai.cloudConsent.askCmdr.item.names": {
-    "sourceHash": "ce3259d"
+    "sourceHash": "4d5ea2c"
   },
   "ai.cloudConsent.askCmdr.item.sizes": "A méretük és a dátumuk",
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Részletek azokból a fájlokból, amelyeket a Cmdr megnyit, hogy válaszolhasson neked: némi szöveg, PDF-oldalak, egy archívumban lévő fájlok listája, valamint egy fotó kameraadatai és készítési helye",
+  "ai.cloudConsent.askCmdr.item.contents": "Részletek azokból a fájlokból, amelyeket a Cmdr megnyit: némi szöveg, PDF-oldalak, egy archívumban lévő fájlok listája, egy fotó kameraadatai és készítési helye, valamint a Cmdr által a fotókban felismert szöveg",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "fcd0b73"
+    "sourceHash": "5e8355f"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "Amit épp most nézel: a jelenlegi mappád, a kurzorod, a kijelölésed és a csatlakoztatott meghajtóid",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -115,29 +119,53 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
+  "ai.cloudConsent.askCmdr.item.mediaFields": "Fotók és zeneszámok adatai, ha egy átnevezés használja őket: felvétel dátuma, kamera, cím, előadó, album és hasonlók",
+  "@ai.cloudConsent.askCmdr.item.mediaFields": {
+    "sourceHash": "e96157a"
+  },
+  "ai.cloudConsent.askCmdr.item.appState": "Amivel a Cmdr épp foglalkozik: futó és korábbi műveletek, nyitott párbeszédablakok, kedvencek, mentett helyek, a meghajtó indexelése, és az, hogy mely mappák a legfontosabbak",
+  "@ai.cloudConsent.askCmdr.item.appState": {
+    "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.settings": "A Cmdr-beállításaid és a billentyűparancsaid, köztük a képek indexeléséhez kiválasztott mappák és az AI-szolgáltatásod címe. Minden, ami jelszónak, kulcsnak vagy tokennek tűnik, ki van takarva, és ugyanígy az e-mail-címed is",
+  "@ai.cloudConsent.askCmdr.item.settings": {
+    "sourceHash": "c7c0657"
+  },
+  "ai.cloudConsent.askCmdr.item.logs": "A Cmdr legutóbbi naplósorai: a neveket, útvonalakat, címeket és mindent, ami kulcsnak tűnik, előbb helyőrzők váltják fel. Néhány egyszerű adat megmarad, például a fájlkiterjesztések és a gyakori mappanevek, mint a Dokumentumok",
+  "@ai.cloudConsent.askCmdr.item.logs": {
+    "sourceHash": "7aabf35"
+  },
   "ai.cloudConsent.askCmdr.item.memory": "A Cmdr rólad készített jegyzetei, minden üzenettel újra elküldve",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "A Cmdr soha nem küld el egész fájlokat, fotókat vagy bélyegképeket. Ha egy fájlról kérdezel, annak egy korlátozott részét olvashatja el: néhány sor szöveget, egy PDF néhány oldalát a címével és a szerzőjével együtt, egy archívumban lévő fájlok listáját, vagy egy fotó kameraadatait, beleértve azt, hogy hol készült. A fotókeresés ugyanígy működik: a Cmdr által a találati fotókban felismert szöveg és azok címkéi a szolgáltatódhoz kerülnek, hogy meg tudja találni őket. A Cmdr javasolhat átnevezést, áthelyezést és rendrakást, de egyetlen fájllal sem történik semmi, amíg jóvá nem hagyod.",
+  "ai.cloudConsent.askCmdr.contentsRule": "A Cmdr soha nem küld el egész fájlokat, fotókat vagy bélyegképeket. Ha többet kell tudnia egy fájlról, annak egy korlátozott részét olvashatja el: néhány sor szöveget, egy PDF néhány oldalát a címével és a szerzőjével együtt, egy archívumban lévő fájlok listáját, vagy egy fotó kameraadatait, beleértve azt, hogy hol készült. A fotókeresés ugyanígy működik: a Cmdr által a találati fotókban felismert szöveg és azok címkéi a szolgáltatódhoz kerülnek, hogy meg tudja találni őket.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "5a378c1"
+    "sourceHash": "38dedbb"
+  },
+  "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Bizonyos tartalmak otthon maradnak, bárki bármit is kér: SSH-kulcsok, felhőszolgáltatások és eszközök hitelesítő adatai, a kulcskarikáid, böngészőadatok, a Mail, az Üzenetek, a Jegyzetek, a Cmdr saját adatai és minden fájl, amelyben titkos kulcs van. A nevük viszont így is eljuthat a szolgáltatódhoz.} windows {Bizonyos tartalmak otthon maradnak, bárki bármit is kér: SSH-kulcsok, felhőszolgáltatások és eszközök hitelesítő adatai, a Windows hitelesítő adatai, böngészőadatok, e-mail-adatok, a Cmdr saját adatai és minden fájl, amelyben titkos kulcs van. A nevük viszont így is eljuthat a szolgáltatódhoz.} other {Bizonyos tartalmak otthon maradnak, bárki bármit is kér: SSH-kulcsok, felhőszolgáltatások és eszközök hitelesítő adatai, a kulcstartóid, böngészőadatok, e-mail-adatok, a Cmdr saját adatai és minden fájl, amelyben titkos kulcs van. A nevük viszont így is eljuthat a szolgáltatódhoz.}}",
+  "@ai.cloudConsent.askCmdr.protectedContents": {
+    "sourceHash": "a533066"
+  },
+  "ai.cloudConsent.askCmdr.actions": "Egy általad indított csevegésben az Ask Cmdr az appot is kezelheti helyetted: navigálhat, kijelölhet, rendezhet, lapokat és párbeszédablakokat nyithat, és csatlakoztathat egy általad mentett helyet. A másolás, az áthelyezés, a tömörítés, a törlés, az átnevezés és egy művelet visszavonása mindig megnyit egy párbeszédablakot vagy szerkesztőt, ahol te erősíted meg, és addig semmi sem történik, amíg meg nem teszed. Egy fájl megnyitása, egy beállítás módosítása (kivéve a Cmdr megjelenését), a kilépés, egy meghajtó kiadása, egy szerver eltávolítása és az indexelés módosítása előtt először megkérdez. Egy megnevezett mappa vagy fájl létrehozása és a fájlok címkézése azonnal, kérdés nélkül megtörténik; a címkék módosítását vissza tudod vonni. A tervként előkészített átnevezések és rendrakások a jóváhagyásodra várnak.",
+  "@ai.cloudConsent.askCmdr.actions": {
+    "sourceHash": "3a26068"
   },
   "ai.cloudConsent.askCmdr.memory": "A Cmdr jegyzeteket ír magának rólad: hogyan szereted rendezni a dolgokat, mit utasítottál el korábban, és mindent, amit megkérsz, hogy jegyezzen meg. Ezek a jegyzetek minden elküldött üzenettel együtt mennek, amíg csak léteznek, és tartalmazhatnak olyan szöveget is, amelyet a Cmdr a fotóidban ismert fel. Bármikor elolvashatod vagy törölheted őket az Ask Cmdr beállításaiban.",
   "@ai.cloudConsent.askCmdr.memory": {
     "sourceHash": "496c78d"
   },
-  "ai.cloudConsent.askCmdr.proactive": "A Cmdr figyeli azokat a mappákat is, amiket használsz, és beszélgetést kezd, ha van mit javasolnia, így úgy is mehetnek üzenetek a szolgáltatódhoz, hogy te nem kérdeztél semmit. Ezt az Ask Cmdr beállításaiban, a „Magától” résznél kapcsolhatod ki.",
+  "ai.cloudConsent.askCmdr.proactive": "A Cmdr figyeli azokat a mappákat is, amiket használsz, és beszélgetést kezd, ha van mit javasolnia, így úgy is mehetnek üzenetek a szolgáltatódhoz, hogy te nem kérdeztél semmit. Ezekben a beszélgetésekben el tudja olvasni a fent felsoroltakat, terveket készíthet elő, és megírhatja a jegyzeteit, de semmi mást nem tehet. Ezt az Ask Cmdr beállításaiban, a „Magától” résznél kapcsolhatod ki.",
   "@ai.cloudConsent.askCmdr.proactive": {
-    "sourceHash": "abfa80b"
+    "sourceHash": "95b18ac"
   },
-  "ai.cloudConsent.askCmdr.chatsStayLocal": "Az Ask Cmdr-csevegéseid a Mac-eden maradnak, egy helyi adatbázisban, amelyet megnyithatsz és elolvashatsz.",
+  "ai.cloudConsent.askCmdr.chatsStayLocal": "{platform, select, macos {Az Ask Cmdr-csevegéseid a Mac-eden maradnak, egy helyi adatbázisban, amelyet megnyithatsz és elolvashatsz.} windows {Az Ask Cmdr-csevegéseid a gépeden maradnak, egy helyi adatbázisban, amelyet megnyithatsz és elolvashatsz.} other {Az Ask Cmdr-csevegéseid a számítógépeden maradnak, egy helyi adatbázisban, amelyet megnyithatsz és elolvashatsz.}}",
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
-    "sourceHash": "283cdd7"
+    "sourceHash": "9557acc"
   },
-  "ai.cloudConsent.logsNote": "Ha bekapcsolod az LLM-hívások naplózását a Speciális beállításokban, a Cmdr minden kérést és választ elment egy mappába a Mac-eden. Ezek a naplók is helyben maradnak, és sosem kerülnek elküldésre sehova.",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {Ha bekapcsolod az „AI-modellhívások naplózása” beállítást a Speciális beállításokban, a Cmdr minden kérést és választ elment egy mappába a Mac-eden. Ezek a hívásnaplók helyben maradnak, a Cmdr sehova nem küldi el őket.} windows {Ha bekapcsolod az „AI-modellhívások naplózása” beállítást a Speciális beállításokban, a Cmdr minden kérést és választ elment egy mappába a gépeden. Ezek a hívásnaplók helyben maradnak, a Cmdr sehova nem küldi el őket.} other {Ha bekapcsolod az „AI-modellhívások naplózása” beállítást a Speciális beállításokban, a Cmdr minden kérést és választ elment egy mappába a számítógépeden. Ezek a hívásnaplók helyben maradnak, a Cmdr sehova nem küldi el őket.}}",
   "@ai.cloudConsent.logsNote": {
-    "sourceHash": "7e211fc"
+    "sourceHash": "e34c082"
   },
   "ai.cloudConsent.turnOffAnyTime": "Bármikor kikapcsolhatod, és a Cmdr azonnal abbahagyja a küldést. A szolgáltatásod, a kulcsod és a csevegéseid maradnak, ahogy vannak.",
   "@ai.cloudConsent.turnOffAnyTime": {
@@ -199,9 +227,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Lehet, hogy a modellednek nagyobb keret kell ehhez. Próbálj egy gyorsabb modellt, például a gpt-4.1-mini-t itt: Beállítások > AI.",
+  "ai.translateError.emptyResponse.body": "Lehet, hogy a modelled elhasználta a tokenkeretét, mielőtt válaszolt volna. Próbálj egy gyorsabb modellt, például a gpt-4.1-mini-t itt: Beállítások > AI.",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "f1704cc"
+    "sourceHash": "d74db0d"
   },
   "ai.translateError.serverError.title": "Az AI-szolgáltatód problémába ütközött",
   "@ai.translateError.serverError.title": {
@@ -323,9 +351,9 @@
   "@ai.cloud.genericError": {
     "sourceHash": "ab827e3"
   },
-  "ai.cloud.timedOut": "A szerver nem válaszolt időben. Próbáld újra egy pillanat múlva.",
+  "ai.cloud.timedOut": "A szolgáltatás nem válaszolt időben. Próbáld újra egy pillanat múlva.",
   "@ai.cloud.timedOut": {
-    "sourceHash": "d6888fb"
+    "sourceHash": "fd562b8"
   },
   "ai.cloud.invalidEndpoint": "Ez a cím nem tűnik jónak. Használj teljes webcímet, https:// előtaggal.",
   "@ai.cloud.invalidEndpoint": {
@@ -501,37 +529,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.keychainTitle": "{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a macOS kulcskarika megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a macOS kulcskarika megtagadta a hozzáférést}}",
-  "@ai.secretError.keychainTitle": {
-    "sourceHash": "2b2ef89"
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a macOS kulcskarika megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a macOS kulcskarika megtagadta a hozzáférést}}} windows {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a Hitelesítőadat-kezelő megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a Hitelesítőadat-kezelő megtagadta a hozzáférést}}} other {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a rendszer kulcstartója megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a rendszer kulcstartója megtagadta a hozzáférést}}}}",
+  "@ai.secretError.title": {
+    "sourceHash": "25b34c4"
   },
-  "ai.secretError.keychainBody": "{op, select, save {Nyisd meg a Kulcskarika-elérés appot, és nézd meg a „Cmdr” bejegyzést, vagy töröld, majd próbáld újra a mentést.} other {Nyisd meg a Kulcskarika-elérés appot, keresd meg a „Cmdr” bejegyzést, és adj hozzáférést, vagy töröld, majd add meg újra a kulcsodat.}}",
-  "@ai.secretError.keychainBody": {
-    "sourceHash": "8f1380e"
-  },
-  "ai.secretError.keyringTitle": "{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a rendszer kulcstartója megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a rendszer kulcstartója megtagadta a hozzáférést}}",
-  "@ai.secretError.keyringTitle": {
-    "sourceHash": "60f5401"
-  },
-  "ai.secretError.keyringBody": "Oldd fel a kulcstartódat (Jelszavak / Kulcstartók alkalmazás), majd próbáld újra.",
-  "@ai.secretError.keyringBody": {
-    "sourceHash": "023bde3"
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Nyisd meg a Kulcskarika-elérés appot, és nézd meg a „Cmdr” bejegyzést, vagy töröld, majd próbáld újra a mentést.} other {Nyisd meg a Kulcskarika-elérés appot, keresd meg a „Cmdr” bejegyzést, és adj hozzáférést, vagy töröld, majd add meg újra a kulcsodat.}}} windows {{op, select, save {Nyisd meg a Hitelesítőadat-kezelőt, és nézd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, vagy távolítsd el, majd próbáld újra a mentést.} other {Nyisd meg a Hitelesítőadat-kezelőt, keresd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, vagy távolítsd el, majd add meg újra a kulcsodat.}}} other {Oldd fel a kulcstartódat (Jelszavak / Kulcstartók alkalmazás), majd próbáld újra.}}",
+  "@ai.secretError.body": {
+    "sourceHash": "d65c5e3"
   },
   "ai.secretError.genericTitle": "{op, select, save {Nem sikerült elmenteni az API-kulcsodat.} other {Nem sikerült beolvasni a mentett API-kulcsodat.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "Ellenőrizd, hogy a rendszer kulcstartója elérhető-e, majd próbáld újra. Ha továbbra is fennáll, indítsd újra az appot.",
+  "ai.secretError.genericBody": "{platform, select, macos {Ellenőrizd, hogy a rendszer kulcstartója elérhető-e, majd próbáld újra. Ha továbbra is fennáll, indítsd újra az appot.} windows {Ellenőrizd, hogy a Hitelesítőadat-kezelő elérhető-e, majd próbáld újra. Ha továbbra is előfordul, indítsd újra a Cmdrt.} other {Ellenőrizd, hogy a rendszer kulcstartója elérhető-e, majd próbáld újra. Ha továbbra is fennáll, indítsd újra az appot.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "2ee417d"
+    "sourceHash": "9fc0702"
   },
   "ai.secretError.removeTitle": "Nem sikerült eltávolítani a mentett API-kulcsodat.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeKeychainBody": "Nyisd meg a Kulcskarika-elérés appot, keresd meg a „Cmdr” bejegyzést, és ott töröld.",
-  "@ai.secretError.removeKeychainBody": {
-    "sourceHash": "4e3abe7"
+  "ai.secretError.removeBody": "{platform, select, macos {Nyisd meg a Kulcskarika-elérés appot, keresd meg a „Cmdr” bejegyzést, és ott töröld.} windows {Nyisd meg a Hitelesítőadat-kezelőt, keresd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, és ott távolítsd el.} other {Oldd fel a kulcstartódat (Jelszavak / Kulcstartók alkalmazás), majd próbáld újra.}}",
+  "@ai.secretError.removeBody": {
+    "sourceHash": "3a85511"
   },
   "ai.managed.aiOff": "A szervezeted kikapcsolta az AI-t a Cmdrben.",
   "@ai.managed.aiOff": {
@@ -545,9 +565,9 @@
   "@ai.managed.hostNotAllowed": {
     "sourceHash": "845a19f"
   },
-  "ai.managed.localOnlyUnsupported": "A szervezeted csak a helyi AI-t engedélyezi, ez a Mac viszont nem tudja futtatni.",
+  "ai.managed.localOnlyUnsupported": "{platform, select, macos {A szervezeted csak a helyi AI-t engedélyezi, ez a Mac viszont nem tudja futtatni.} windows {A szervezeted csak a helyi AI-t engedélyezi, ez a gép viszont nem tudja futtatni.} other {A szervezeted csak a helyi AI-t engedélyezi, ez a számítógép viszont nem tudja futtatni.}}",
   "@ai.managed.localOnlyUnsupported": {
-    "sourceHash": "b760ca4"
+    "sourceHash": "b468f8f"
   },
   "ai.managed.serviceNotAllowed": "a szervezeted nem engedélyezi",
   "@ai.managed.serviceNotAllowed": {

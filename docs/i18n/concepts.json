@@ -53,6 +53,7 @@
     "sense": "Entering a license key to turn on a paid license."
   },
   "activity-monitor": {
+    "distinct": ["task-manager"],
     "en": "Activity Monitor",
     "match": ["activity monitor"],
     "note": "Apple localizes some of these names per language; quote the name the user's Mac shows.",
@@ -106,6 +107,13 @@
     "notMatch": ["the ai search"],
     "sense": "The app's AI-powered functions in general, or the outside model acting as the subject of a sentence."
   },
+  "ai-plan": {
+    "distinct": ["upgrade"],
+    "en": "plan",
+    "match": ["your plan", "bigger plan", "upgrade your plan"],
+    "note": "Upgrading a provider plan (\"upgrade your plan\") belongs here, never to the `upgrade` concept, which is a Cmdr license; a future provider-plan phrasing gets a `match` form here and a `notMatch` there.",
+    "sense": "The paid or free tier a person has with an AI provider (Mistral's free plan), which sets its quota and which models it serves, including upgrading it. Never a rename plan Ask Cmdr prepares."
+  },
   "ai-provider": {
     "distinct": ["cloud-provider", "service"],
     "en": "provider",
@@ -117,13 +125,23 @@
     "distinct": ["answer", "respond"],
     "en": "reply",
     "match": ["reply", "replies"],
-    "notMatch": ["so we can reply", "a reply from", "server reply", "server's reply", "trust the reply"],
-    "sense": "An Ask Cmdr assistant answer, or an AI provider response."
+    "note": "A server's reply (an SMB server's signed response) is not this concept.",
+    "notMatch": [
+      "so we can reply",
+      "a reply from",
+      "server reply",
+      "server's reply",
+      "trust the reply",
+      "the reply didn't carry",
+      "sign-in reply"
+    ],
+    "sense": "The AI's answer in an Ask Cmdr chat, an AI provider response, or a logged model response."
   },
   "ai-lookup": {
-    "distinct": ["ai-tool"],
+    "distinct": ["ai-tool", "search"],
     "en": "lookup (AI)",
     "match": ["lookup", "lookups"],
+    "note": "Keep it distinct from the search concept (⌘F, the search a lookup may run): the `askCmdr.limit.*` copy counts lookups, and a locale that renders both with one word blurs what the limit counts.",
     "notMatch": ["network discovery, lookup"],
     "sense": "One call the Ask Cmdr assistant makes to look something up (list a folder, search), as the chat rail names it; a round runs one or more of them."
   },
@@ -205,7 +223,7 @@
     "distinct": ["applications-folder", "app-bundle"],
     "en": "app",
     "match": ["app", "apps"],
-    "notMatch": ["app bundle", "app bundles", "app switcher", "app store"],
+    "notMatch": ["app bundle", "app bundles", "app switcher", "app store", ".app"],
     "sense": "An application in general: Cmdr itself as \"the app\", another app on the Mac, the app that opens a file, a cloud provider's sync app."
   },
   "app-bundle": {
@@ -213,6 +231,14 @@
     "en": "app bundle",
     "match": ["app bundle", "app bundles"],
     "sense": "A folder macOS shows as one item (.app, .bundle, .framework)."
+  },
+  "app-closes": {
+    "distinct": ["quit", "exit", "close"],
+    "en": "Cmdr closes",
+    "match": ["cmdr closes", "cmdr closed", "closing cmdr", "then closes", "closes afterwards", "closing in"],
+    "note": "Not a window or dialog closing: use the verb Windows uses when an app closes.",
+    "sense": "Cmdr itself shutting down, narrated with Cmdr as the subject in the Windows branch (\"then closes\", \"Cmdr closed unexpectedly\").",
+    "notMatch": ["closed the connection"]
   },
   "app-switcher": {
     "distinct": ["volume-switcher"],
@@ -259,7 +285,7 @@
     "distinct": ["archive-chat", "app-bundle"],
     "en": "archive",
     "match": ["archive", "archives", "zip archive", "zip archives"],
-    "notMatch": ["=archive", "photo archive"],
+    "notMatch": ["=archive", "photo archive", "archive chat"],
     "sense": "A zip, tar, or 7z file that Cmdr can browse like a folder, create, or edit."
   },
   "archive-chat": {
@@ -267,7 +293,18 @@
     "en": "archive (a chat)",
     "match": ["=archive", "archive chat", "archived", "unarchive"],
     "sense": "Hiding an Ask Cmdr chat from the active list, or restoring it (Gmail-style), with no compression involved.",
-    "notMatch": ["is archived", "archived in cold storage"]
+    "notMatch": [
+      "is archived",
+      "archived in cold storage",
+      {
+        "key": "fileExplorer.list.rowKind.archive",
+        "why": "the zip file's spoken row kind, the archive noun"
+      },
+      {
+        "key": "suggestedOps.facts.archive",
+        "why": "labels the zip a compress suggestion creates, the archive noun"
+      }
+    ]
   },
   "ask": {
     "en": "Ask",
@@ -286,7 +323,9 @@
       "ask the ai to",
       "ask it to",
       "ask you to",
-      "asks you to"
+      "asks you to",
+      "ask for it",
+      "settings ask for"
     ],
     "sense": "A setting option meaning \"ask me every time\"."
   },
@@ -313,6 +352,8 @@
   "attachment": {
     "en": "attachment",
     "match": ["attachment", "attachments", "attach", "attached"],
+    "note": "Adding the user's email or a log snippet to a crash or error report is a different act; a locale may use its plain \"add\" or \"include\" verb there.",
+    "notMatch": ["attach my email", "attach your email", "attach to a report", "attach logs", "attaching a snippet"],
     "sense": "A file or folder the user attaches to an Ask Cmdr question."
   },
   "attribute": {
@@ -376,9 +417,74 @@
   "badge": {
     "en": "badge",
     "match": ["badge", "badges", "status badge", "status badges"],
-    "notMatch": ["badges mark"],
-    "note": "Not the gamification sense some term bases give for badge.",
-    "sense": "A small overlay marker on a file icon or in the title bar showing a state."
+    "notMatch": [
+      "badges mark",
+      {
+        "key": "commands.paneQuickFilter.description",
+        "why": "the pane box holding typed text, the typing-badge sense"
+      }
+    ],
+    "note": "Not the gamification sense some term bases give for badge. The pane box that holds typed text is `typing-badge`.",
+    "sense": "A small marker showing a state: an overlay on a file icon, or a label in the title bar."
+  },
+  "credential-manager": {
+    "distinct": ["keychain"],
+    "en": "Credential Manager",
+    "match": ["credential manager"],
+    "sense": "The Windows password store, and the Control Panel app of that name: the Windows branch’s counterpart to the Keychain."
+  },
+  "exit": {
+    "distinct": ["quit", "app-closes", "close"],
+    "en": "Exit",
+    "match": ["exit"],
+    "notMatch": ["exit full screen"],
+    "sense": "Stopping Cmdr, as the Windows branch names the action the user picks (\"Exit Cmdr\", \"Exit now\"): the Windows counterpart to Quit."
+  },
+  "file-explorer": {
+    "distinct": ["finder"],
+    "en": "File Explorer",
+    "match": ["file explorer"],
+    "note": "Microsoft localizes the name in many languages (de \"Datei-Explorer\"): take it from the Microsoft TBX, never from an older \"Windows Explorer\" entry.",
+    "sense": "Windows’ file manager, the Windows branch’s counterpart to Finder."
+  },
+  "maker": {
+    "en": "maker",
+    "sense": "The person who makes Cmdr, as in “the maker of Cmdr” (commands.feedbackSend.description): whoever reads the feedback.",
+    "match": ["maker of cmdr", "the maker"],
+    "note": "Gender-neutral: never a masculine or feminine agent noun (German “Macher”, French “créateur”). Restructure around the act (“the people behind Cmdr”, “whoever makes Cmdr”, German “wer Cmdr macht”, French “l’équipe de Cmdr” or “la personne qui fait Cmdr”), as the principles ask for gender."
+  },
+  "powershell": {
+    "distinct": ["terminal"],
+    "en": "PowerShell",
+    "match": ["powershell"],
+    "note": "A product name Microsoft keeps in English.",
+    "sense": "The Windows command shell, where the Windows branch sends people to run a command."
+  },
+  "recycle-bin": {
+    "distinct": ["trash", "move-to-trash", "go-to-trash", "delete"],
+    "en": "Recycle Bin",
+    "match": ["recycle bin"],
+    "note": "Windows labels the action itself \"Delete\" and names the Recycle Bin only in sentences: mine the Windows word from the Microsoft TBX.",
+    "sense": "Windows’ Recycle Bin, where Windows sends deleted files: the Windows branch’s word for the Trash, in sentences."
+  },
+  "task-manager": {
+    "distinct": ["activity-monitor"],
+    "en": "Task Manager",
+    "match": ["task manager"],
+    "sense": "The Windows app that shows running apps and their memory use: the Windows branch’s counterpart to Activity Monitor."
+  },
+  "this-pc": {
+    "distinct": ["this-mac", "this-computer"],
+    "en": "this PC",
+    "match": ["this pc", "your pc"],
+    "note": "The Microsoft TBX has no entry for it; take the noun Windows uses for a PC in your language.",
+    "sense": "The user’s own computer as Windows prose names it (\"on this PC\", \"your PC’s network connection\")."
+  },
+  "typing-badge": {
+    "en": "badge (typing)",
+    "sense": "The small box in a pane corner that holds the text typed in the quick filter or Jump mode; it shows in both modes, so never name it after the filter alone.",
+    "match": ["the badge with what you"],
+    "distinct": ["badge"]
   },
   "batch": {
     "distinct": ["run"],
@@ -429,7 +535,7 @@
     "en": "browse",
     "match": ["browse", "browsing", "browses"],
     "note": "\"What you're browsing\" (whatever the pane shows) is the plain looking-at sense and may take a view verb.",
-    "notMatch": ["browse and vote", "browse the library", "browse snapshots"],
+    "notMatch": ["browse and vote", "browse the library", "browse snapshots", "browse…", "browse..."],
     "sense": "Moving through folders to look at what is there, including stepping into an archive, bundle, phone, or git ref and listing it like a folder."
   },
   "browse-file-picker": {
@@ -572,7 +678,8 @@
       "check the details",
       "worth checking",
       "check your provider",
-      "check in when",
+      "check in",
+      "checks in",
       "check your inbox",
       "check “remember this choice"
     ],
@@ -617,7 +724,15 @@
       "isn't clear",
       "or not cleared",
       "to be cleared",
-      "usually clears it"
+      "usually clears it",
+      {
+        "key": "errors.write.fileLocked.suggestion",
+        "why": "the Windows branch clears a checkbox (the Read-only attribute), it doesn't empty a field or list"
+      },
+      {
+        "key": "errors.write.permissionDenied.suggestion.delete",
+        "why": "the Windows branch clears a checkbox (the Read-only attribute), it doesn't empty a field or list"
+      }
     ],
     "sense": "Emptying a field, a search, an index, or a list of recent items without deleting files."
   },
@@ -651,7 +766,7 @@
     "distinct": ["dismiss", "cancel", "quit"],
     "en": "Close",
     "match": ["close", "closes", "closed", "closing"],
-    "notMatch": ["close its connection", "closed the connection", "stay closed", "its closing"],
+    "notMatch": ["close its connection", "closed the connection", "stay closed", "its closing", "closed to cmdr"],
     "sense": "Closing a window, dialog, tab, or file."
   },
   "cloud-ai": {
@@ -727,16 +842,16 @@
   "complete": {
     "distinct": ["done", "not-finished"],
     "en": "complete",
-    "match": [
-      "complete",
-      "completed",
-      "incomplete",
-      "unfinished",
-      "finish rolling back",
-      "finishing compression",
-      "finishing transfer"
+    "match": ["complete", "completed", "incomplete", "unfinished", "finishing compression", "finishing transfer"],
+    "notMatch": [
+      "and complete",
+      "is complete",
+      "isn't complete",
+      "complete new",
+      "complete file",
+      "complete files",
+      "may be incomplete"
     ],
-    "notMatch": ["and complete", "is complete", "isn't complete", "complete new", "complete file", "complete files"],
     "note": "A scan or an AI answer being finished may take a different word than a file operation; see the locale's note.",
     "sense": "An operation or a wizard reaching its end, or a rollback being finished."
   },
@@ -779,7 +894,8 @@
   },
   "context-menu": {
     "en": "context menu",
-    "match": ["context menu", "context menus", "right-click", "right click"],
+    "match": ["context menu", "context menus", "right-click menu", "right click menu"],
+    "note": "The bare gesture (\"Right-click a server and choose…\", \"right-click to remove\") is not this concept: render it the way the locale's macOS help names the click.",
     "sense": "The menu a right-click opens."
   },
   "context-window": {
@@ -845,7 +961,7 @@
     "distinct": ["password", "username"],
     "en": "credentials",
     "match": ["credentials"],
-    "sense": "A username and password pair used to sign in."
+    "sense": "Whatever proves who someone is to a server or service: a username and password pair, an access token, or a key file."
   },
   "current-folder": {
     "distinct": ["parent-folder"],
@@ -963,6 +1079,7 @@
     "distinct": ["documents", "download"],
     "en": "Desktop",
     "match": ["desktop"],
+    "notMatch": ["desktop app", "the desktop usually takes", "desktop’s keyboard settings"],
     "sense": "The macOS Desktop folder (named in lists of protected folders), and the Desktop & Dock settings pane."
   },
   "destination": {
@@ -970,6 +1087,7 @@
     "en": "destination",
     "match": ["destination", "destinations", "destination folder", "target"],
     "note": "A symlink's target is a different sense (what the link points at).",
+    "notMatch": ["not its target", "not their target"],
     "sense": "Where a copy, move, or compress writes to."
   },
   "details": {
@@ -1122,6 +1240,12 @@
     ],
     "sense": "A storage device or its volume (internal disk, USB drive, SD card)."
   },
+  "dropped-file": {
+    "distinct": ["drag"],
+    "en": "dropped file",
+    "match": ["dropped file", "dropped files"],
+    "sense": "A file the user dragged into Cmdr from another app and let go of, while or after Cmdr receives it (a browser image, a Mail attachment)."
+  },
   "duplicate": {
     "distinct": ["copy"],
     "en": "Duplicate",
@@ -1132,7 +1256,7 @@
     "distinct": ["rename", "text-editor"],
     "en": "edit",
     "match": ["edit", "edits", "editing", "edited"],
-    "notMatch": ["(⌫) edits it"],
+    "notMatch": ["(⌫) edits it", "backspace edits it"],
     "note": "Three senses share this English word: edit a file in an editor, edit an archive, and edit a saved server's settings (a form). Many locales split them, and the menu bar's Edit menu is Apple's own word.",
     "sense": "Opening a file in a text editor (F4), changing a zip's entries, or opening a form to change a saved item."
   },
@@ -1171,8 +1295,9 @@
   "encrypted": {
     "distinct": ["password-protected"],
     "en": "encrypted",
-    "match": ["encrypted", "encryption"],
-    "sense": "An archive or entry protected with encryption."
+    "match": ["encrypted", "encryption", "encrypt", "encrypts"],
+    "note": "The verb (\"Cmdr encrypts its connections\", \"can't encrypt\") is this concept too: the locale's ruling should accept its verb stem.",
+    "sense": "Protecting data with encryption: an encrypted archive, entry, backup, or volume, and the encryption of an SMB connection, verb included."
   },
   "endpoint": {
     "en": "endpoint",
@@ -1235,7 +1360,7 @@
     "en": "extension",
     "match": ["extension", "extensions", "file extension", "file extensions"],
     "note": "Not a browser or system extension (\"Login Items & Extensions\" is a pane name).",
-    "notMatch": ["login items & extensions", "system extension", "edit extensions"],
+    "notMatch": ["login items & extensions", "system extension", "edit extensions", "finder extension"],
     "sense": "The part of a filename after the last dot."
   },
   "extract": {
@@ -1248,7 +1373,7 @@
     "distinct": ["not-finished"],
     "en": "failed",
     "match": ["failed", "failure", "fails"],
-    "notMatch": ["failed our signature", "usually fails"],
+    "notMatch": ["failed our signature", "usually fails", "if it fails"],
     "sense": "Something didn't work. Cmdr's voice never labels it with a bare failure or error word."
   },
   "favorites": {
@@ -1326,9 +1451,16 @@
     "sense": "The find half of Multi-Rename’s find and replace: the text to look for inside names, never finding files."
   },
   "finder": {
+    "distinct": ["file-explorer"],
     "en": "Finder",
     "match": ["finder"],
     "sense": "Apple's Finder, kept as a proper name."
+  },
+  "finder-extension": {
+    "distinct": ["extension"],
+    "en": "Finder extension",
+    "match": ["finder extension", "finder extensions"],
+    "sense": "Cmdr's opt-in add-on that puts its item at the top level of Finder's right-click menu: a macOS app extension, not a file name's ending."
   },
   "fingerprint": {
     "distinct": ["host-key"],
@@ -1405,6 +1537,20 @@
     "distinct": ["source", "destination"],
     "en": "From / To",
     "match": ["=from", "=to", "=from:"],
+    "notMatch": [
+      {
+        "key": "fileExplorer.dropIn.sourceNameFromAppAndHost",
+        "why": "Prose “{name} from {appName} ({host})” (where a dropped file came from), not the From heading; only its placeholders strip down to a bare from."
+      },
+      {
+        "key": "fileExplorer.dropIn.sourceNameFromApp",
+        "why": "Prose “{name} from {appName}”, not the From heading."
+      },
+      {
+        "key": "fileExplorer.dropIn.sourceNameFromHost",
+        "why": "Prose “{name} from {host}”, not the From heading."
+      }
+    ],
     "sense": "The paired source and destination headings of the copy/move dialog, and the scan phase's source label."
   },
   "full-disk-access": {
@@ -1482,6 +1628,7 @@
     "distinct": ["git-branch", "git-commit"],
     "en": "detached",
     "match": ["detached"],
+    "notMatch": ["detached a drive"],
     "sense": "A git checkout sitting on one exact commit with no branch open (git's \"detached HEAD\")."
   },
   "git-dirty": {
@@ -1537,7 +1684,8 @@
   },
   "global": {
     "en": "global",
-    "match": ["global", "system-wide", "in-app"],
+    "match": ["global", "system-wide"],
+    "note": "Its opposite, \"in-app\", is not this concept: render it as \"inside Cmdr\" or the locale's usual phrase.",
     "sense": "A keyboard shortcut scope that works everywhere on the Mac, as opposed to inside the app."
   },
   "go-back": {
@@ -1554,7 +1702,7 @@
     "sense": "The dialog and command for typing a path to navigate to. Named after Finder's Go to Folder, so a locale uses Finder's wording."
   },
   "go-to-trash": {
-    "distinct": ["move-to-trash"],
+    "distinct": ["move-to-trash", "recycle-bin"],
     "en": "Go to trash",
     "match": ["go to trash", "go to the trash"],
     "notMatch": ["you can undo this"],
@@ -1573,9 +1721,11 @@
     "sense": "Giving an app a permission (grant full disk access, grant Cmdr access)."
   },
   "group": {
+    "distinct": ["unix-group"],
     "en": "group",
     "match": ["group", "groups"],
-    "sense": "A labelled group of rows (the volume switcher's Network group), or a Unix file group."
+    "notMatch": ["group id", "group ids", "other groups", "users & groups"],
+    "sense": "A labelled group of rows or items (the volume switcher's Network group, a tool group in an Ask Cmdr answer)."
   },
   "guest": {
     "en": "guest",
@@ -1650,7 +1800,7 @@
     "sense": "A record of past things: file operations Cmdr ran, a chat's earlier messages, recent searches, closed tabs, git history."
   },
   "home-folder": {
-    "distinct": ["root-folder", "folder"],
+    "distinct": ["root-folder", "folder", "user-folder"],
     "en": "home folder",
     "match": ["home folder", "home directory", "=home"],
     "sense": "The user's home folder (~), and the Go menu's Home item."
@@ -1731,6 +1881,19 @@
     "notMatch": ["using it for work"],
     "note": "A full sentence and a grayed-out menu item's short state marker may differ.",
     "sense": "A volume, device, or file that something still has open."
+  },
+  "include-in-approval": {
+    "distinct": ["select", "approve", "skip"],
+    "en": "Include",
+    "match": ["=include", "include all files"],
+    "notMatch": [
+      {
+        "key": "settings.fileOperations.macOnlyFiles.opt.include",
+        "why": "The Mac-only hidden files setting's option to copy those files along, not an AI suggestion's tick box."
+      }
+    ],
+    "note": "Never reuse the file-selection verb (the `select` concept): these boxes decide what an approval acts on, and the pane's selection is a different thing.",
+    "sense": "The tick boxes in an AI suggestion's file list that keep a file in, or leave it out of, the operation the user approves (the Include column, Include all files, Include a named file)."
   },
   "incoming-connections": {
     "distinct": ["local-network"],
@@ -1824,9 +1987,9 @@
   },
   "just-now": {
     "en": "just now",
-    "match": ["just now"],
-    "sense": "The newest step of a relative-time label (just now, 5m ago).",
-    "notMatch": ["just now. try", "just now. make"]
+    "match": ["=just now", "suggested just now"],
+    "note": "\"Couldn't reach it just now\" (at the moment, a moment ago) is plain prose, not this label.",
+    "sense": "The newest step of a relative-time label (just now, 5m ago)."
   },
   "keep": {
     "distinct": ["leave-alone"],
@@ -1847,6 +2010,7 @@
     "sense": "The private-key file (and its passphrase) the user signs in to an SFTP server with."
   },
   "keychain": {
+    "distinct": ["credential-manager"],
     "en": "Keychain",
     "match": ["keychain", "keychain access", "keyring", "keyrings"],
     "note": "Apple localizes Keychain and Keychain Access in many languages; it is not a do-not-translate brand.",
@@ -1896,7 +2060,8 @@
     "distinct": ["skip", "keep"],
     "en": "leave alone",
     "match": ["left alone", "leave alone", "leaves alone", "left where", "left in place", "left them"],
-    "sense": "Cmdr deliberately not touching files it can't be sure about during a rollback or undo."
+    "sense": "Cmdr deliberately not touching files it can't be sure about during a rollback or undo.",
+    "notMatch": ["best left alone"]
   },
   "level": {
     "distinct": ["threshold"],
@@ -1934,7 +2099,8 @@
     "distinct": ["quota", "threshold"],
     "en": "limit",
     "match": ["limit", "limits", "budget", "cap"],
-    "sense": "A cap: a file-system size limit, an AI step or time budget, a list length."
+    "sense": "A cap: a file-system size limit, an AI step or time budget, a list length.",
+    "notMatch": ["off-limits"]
   },
   "line": {
     "distinct": ["character", "row"],
@@ -1948,7 +2114,8 @@
     "en": "link",
     "match": ["link", "links"],
     "notMatch": ["symbolic link", "symbolic links", "symlink", "symlinks", "linked worktree", "link loop"],
-    "sense": "A hyperlink: a clickable reference in a document, or a shareable web address (a share link, a Google Drive link)."
+    "note": "The DFS sense (a folder in an SMB share that points to another server: `*.linkTargetUnreachable`, `*.linkNeedsConsent`, the SMB link sign-ins) shares the word: Windows and Samba call it a DFS link. A filesystem symlink is the `symlink` concept.",
+    "sense": "A reference that leads somewhere else: a hyperlink in a document, a shareable web address (a share link, a Google Drive link), or a DFS link in an SMB share that leads to a folder on another server."
   },
   "linux-distribution": {
     "en": "distribution",
@@ -2171,6 +2338,7 @@
     "notMatch": [
       "move down",
       "move to a new computer",
+      "moving to a new mac",
       "move to left column",
       "move to right column",
       "move to trash",
@@ -2195,12 +2363,16 @@
       "move the file down",
       "=moved to of",
       "move focus",
-      "keys move between"
+      "keys move between",
+      "moves it up",
+      "↑↓ to move",
+      "moving to a new pc",
+      "moving to a new computer"
     ],
     "sense": "Relocating files to another folder (F6)."
   },
   "move-to-trash": {
-    "distinct": ["delete", "go-to-trash", "trash"],
+    "distinct": ["delete", "go-to-trash", "trash", "recycle-bin"],
     "en": "Move to trash",
     "match": [
       "move to trash",
@@ -2314,7 +2486,9 @@
       "update notes",
       "=note",
       "that notes",
-      "note about replacing"
+      "note about replacing",
+      "a note saying",
+      "see the note"
     ],
     "sense": "Free text the user writes (a note on an error report, the feedback message), or Ask Cmdr's saved notes."
   },
@@ -2512,7 +2686,7 @@
     "distinct": ["resume", "stop"],
     "en": "pause",
     "match": ["pause", "pauses", "paused", "pausing"],
-    "notMatch": ["paused access"],
+    "notMatch": ["paused access", "after a pause", "after a longer pause"],
     "sense": "Temporarily halting a running operation or indexing pass."
   },
   "percent": {
@@ -2521,10 +2695,20 @@
     "sense": "A percentage, spelled out for screen readers."
   },
   "permission": {
-    "distinct": ["access", "allow"],
+    "distinct": ["access", "allow", "privacy-permission"],
     "en": "permission",
     "match": ["permission", "permissions", "permission denied"],
     "note": "Consent to share data is a different sense in some locales.",
+    "notMatch": [
+      "granted the right permissions",
+      "macos controls which apps",
+      "granting cmdr that permission",
+      "new permission",
+      "grant permission to this",
+      "for permissions to each folder",
+      "permission requests",
+      "macos permission dialog"
+    ],
     "sense": "File-system rights to read or change a file."
   },
   "personal-data": {
@@ -2610,6 +2794,22 @@
     "match": ["privacy & security", "privacy and security"],
     "sense": "The macOS System Settings pane."
   },
+  "privacy-permission": {
+    "distinct": ["permission", "full-disk-access", "grant", "privacy-and-security"],
+    "en": "permission (macOS consent)",
+    "match": [
+      "granted the right permissions",
+      "macos controls which apps",
+      "granting cmdr that permission",
+      "new permission",
+      "grant permission to this",
+      "for permissions to each folder",
+      "permission requests",
+      "macos permission dialog"
+    ],
+    "note": "Use the word the locale's macOS uses in Privacy & Security and its consent alerts, never the file-system rights word of the `permission` concept (Finder's Sharing & Permissions).",
+    "sense": "A consent macOS asks for and an app holds (Full Disk Access, access to the Desktop or Downloads folder, Local Network), as opposed to a file's read and write rights."
+  },
   "privacy-policy": {
     "en": "privacy policy",
     "match": ["privacy policy"],
@@ -2685,7 +2885,7 @@
     "sense": "Apple's Quick Look feature and its menu action."
   },
   "quit": {
-    "distinct": ["close", "stop", "force-quit"],
+    "distinct": ["close", "stop", "force-quit", "exit", "app-closes"],
     "en": "Quit",
     "match": ["quit", "quits", "quitting"],
     "sense": "The app stopping (Quit Cmdr, the quit gate, quit unexpectedly)."
@@ -2892,13 +3092,6 @@
     "match": ["replace", "replaces", "replaced", "replacing"],
     "sense": "Putting one thing in place of another (an existing file, an archive)."
   },
-  "reply": {
-    "distinct": ["answer"],
-    "en": "reply",
-    "match": ["reply", "replies"],
-    "notMatch": ["a reply from", "server reply", "server's reply", "so we can reply", "trust the reply"],
-    "sense": "The AI's answer in an Ask Cmdr chat, or a logged model response."
-  },
   "report": {
     "distinct": ["crash-report", "error-report"],
     "en": "report",
@@ -3100,7 +3293,7 @@
     "sense": "Moving a list's viewport."
   },
   "search": {
-    "distinct": ["query", "scan", "image-search", "search-match"],
+    "distinct": ["query", "scan", "image-search", "search-match", "ai-lookup"],
     "en": "search",
     "match": ["search", "searches", "searching", "searched"],
     "note": "The button that starts a search and the feature's name can take different forms.",
@@ -3155,7 +3348,7 @@
     "distinct": ["deselect", "choose"],
     "en": "select",
     "match": ["select", "selects", "selected", "selecting", "selection", "selections", "select all"],
-    "notMatch": ["and select the", "select a provider"],
+    "notMatch": ["and select the", "select a provider", "select “never show this warning again”"],
     "sense": "Marking files in a pane for an operation, and the resulting set."
   },
   "send": {
@@ -3188,7 +3381,7 @@
     "distinct": ["system-settings"],
     "en": "Settings",
     "match": ["settings", "setting"],
-    "notMatch": ["higher settings", "setting up", "setting it up"],
+    "notMatch": ["higher settings", "setting up", "setting it up", "desktop’s keyboard settings"],
     "sense": "Cmdr's Settings window and its sections."
   },
   "share-link": {
@@ -3227,7 +3420,7 @@
     "distinct": ["see", "open", "hide"],
     "en": "Show",
     "match": ["show", "shows", "showing", "shown", "show all", "show details"],
-    "notMatch": ["is shown in the list", "it shows what", "showing whether", "show up", "shows as"],
+    "notMatch": ["is shown in the list", "it shows what", "showing whether", "show up", "shows as", "shows how"],
     "sense": "Making something visible (Show hidden files, Show favorites, Show all)."
   },
   "show-in-finder": {
@@ -3345,6 +3538,13 @@
     "en": "slow",
     "match": ["slow", "slower", "slowly"],
     "sense": "A volume or connection that answers slowly."
+  },
+  "smb-negotiated-security": {
+    "distinct": ["signature", "encrypted", "settings"],
+    "en": "the security settings both sides agreed on",
+    "match": ["security settings it agreed on"],
+    "note": "Not the app's Settings and not the server's configuration: it's what the two ends settled on for this one connection. Render it as one fixed phrase across the family.",
+    "sense": "The security parameters a server and Cmdr settle on when an SMB connection opens (protocol version, signing, encryption), which the server must confirm afterwards; a server that doesn't makes Cmdr close the connection."
   },
   "snapshot": {
     "distinct": ["git-commit"],
@@ -3475,7 +3675,7 @@
     "en": "step",
     "match": ["step", "steps"],
     "note": "A bare Step label is the Multi-Rename counter's increment, not a stage.",
-    "notMatch": ["=step", "step per file", "minus step"],
+    "notMatch": ["=step", "step per file", "minus step", "step back", "step forward"],
     "sense": "One numbered stage of a multi-step flow: the onboarding wizard, a setup guide, an install, or an operation that runs in stages (Step 1 of 2: Compressing)."
   },
   "stop": {
@@ -3502,12 +3702,13 @@
     "en": "storage",
     "match": ["storage"],
     "sense": "Space to store data (a phone's storage, cloud storage, the Storage pane).",
-    "notMatch": ["google cloud storage", "cloud storage settings", "hetzner object storage"]
+    "notMatch": ["google cloud storage", "cloud storage settings", "hetzner object storage", "log storage"]
   },
   "store": {
     "distinct": ["save", "write"],
     "en": "store",
     "match": ["store", "stores", "stored", "storing"],
+    "notMatch": ["ds_store"],
     "sense": "Where data or a name physically lives (a destination that can't store a name, a file stored on a drive, a password stored in the keychain)."
   },
   "streaming": {
@@ -3634,6 +3835,7 @@
     "sense": "Short-lived files or states."
   },
   "terminal": {
+    "distinct": ["powershell"],
     "en": "terminal",
     "match": ["terminal", "open terminal here"],
     "sense": "A terminal app in general, and Apple's Terminal app by name."
@@ -3658,13 +3860,14 @@
     "sense": "The AI's reasoning status line."
   },
   "this-computer": {
+    "distinct": ["this-pc"],
     "en": "this computer",
     "match": ["this computer", "your computer", "your machine", "this machine"],
     "note": "Regional vocabulary splits here (es ordenador / computadora / equipo); a locale records its pan-regional choice.",
     "sense": "The user's own computer, named generically (not Mac) because the sentence also runs on Linux or means any machine."
   },
   "this-mac": {
-    "distinct": ["this-computer", "local"],
+    "distinct": ["this-computer", "local", "this-pc"],
     "en": "this Mac",
     "match": ["this mac", "your mac"],
     "note": "Apple's prose names the machine with a classifier in several languages; keep \"Mac\" itself verbatim.",
@@ -3735,7 +3938,7 @@
     "distinct": ["enable", "disable"],
     "en": "toggle",
     "match": ["toggle", "toggles", "toggling"],
-    "notMatch": ["toggle it on", "toggle it off"],
+    "notMatch": ["toggle it on", "toggle it off", "this toggle"],
     "sense": "Switching something between two states (a command label, a settings switch)."
   },
   "token": {
@@ -3763,10 +3966,10 @@
     "sense": "A copy or move of data in flight (the transfer progress dialog), narrower than operation."
   },
   "trash": {
-    "distinct": ["move-to-trash", "go-to-trash", "delete"],
+    "distinct": ["move-to-trash", "go-to-trash", "delete", "recycle-bin"],
     "en": "trash",
     "match": ["trash"],
-    "sense": "The macOS Trash, per drive."
+    "sense": "The trash, per drive: macOS's Trash, and the Linux desktops' trash in a per-OS value's `other` branch (Windows names the Recycle Bin)."
   },
   "trust": {
     "distinct": ["allow"],
@@ -3805,10 +4008,18 @@
     "sense": "Something happened that Cmdr didn't anticipate."
   },
   "uninstall": {
-    "distinct": ["remove", "install"],
+    "distinct": ["remove", "install", "eject", "mount"],
     "en": "uninstall",
     "match": ["uninstall", "uninstalls", "uninstalled", "uninstalling"],
-    "sense": "Taking installed software off the Mac: Cmdr itself, or its “cmdr” terminal command. Distinct from removing an item from a list."
+    "note": "Some macOS locales use one word for uninstalling and unmounting (zh-CN 卸载); pick a form that can't read as unmounting a drive.",
+    "sense": "Removing installed software from the Mac: Cmdr itself, or its “cmdr” terminal command. Never unmounting or ejecting a drive, and distinct from removing an item from a list."
+  },
+  "unix-group": {
+    "distinct": ["group", "username"],
+    "en": "group (Unix)",
+    "match": ["group id", "group ids", "other groups", "users & groups"],
+    "note": "Users & Groups is the macOS System Settings pane: use its localized name.",
+    "sense": "A Unix user group, as file ownership and NFS identify a user by (a group ID, other group IDs), and the macOS Users & Groups pane that manages them."
   },
   "unknown": {
     "en": "unknown",
@@ -3829,14 +4040,15 @@
       "phone, unlock it",
       "unlock the device",
       "phone is unlocked",
-      "cable and unlock it"
+      "cable and unlock it",
+      "unlock your phone"
     ],
     "sense": "Opening something password-protected with its password: an archive, a restic backup, or the Keychain or a keyring."
   },
   "unlock-device": {
     "distinct": ["unlock"],
     "en": "unlock (a device)",
-    "match": ["phone, unlock it", "unlock the device", "phone is unlocked", "cable and unlock it"],
+    "match": ["phone, unlock it", "unlock the device", "phone is unlocked", "cable and unlock it", "unlock your phone"],
     "sense": "Unlocking a phone’s or other device’s screen so the Mac can reach its files."
   },
   "unplug": {
@@ -3873,7 +4085,7 @@
     "en": "upgrade",
     "match": ["upgrade", "upgrades", "upgrade page"],
     "note": "An app upgrade (the onboarding upgrade nudge) is an update, not this.",
-    "notMatch": ["upgrade nudge"],
+    "notMatch": ["upgrade nudge", "upgrade your plan"],
     "sense": "Moving to a paid license (the upgrade page)."
   },
   "upload": {
@@ -3901,6 +4113,13 @@
     "match": ["user", "users"],
     "notMatch": ["user name", "username"],
     "sense": "A person using Cmdr, or a macOS or server user account."
+  },
+  "user-folder": {
+    "distinct": ["home-folder"],
+    "en": "user folder",
+    "match": ["user folder"],
+    "note": "The Microsoft TBX’s \"home folder\" is a different sense (a folder an admin assigns on a file server); don’t take it here.",
+    "sense": "The user’s own folder under C:\\Users on Windows: the Windows branch’s word for the home folder."
   },
   "username": {
     "distinct": ["credentials", "account"],
@@ -4003,7 +4222,7 @@
     "distinct": ["main-window", "pane", "dialog", "context-window"],
     "en": "window",
     "match": ["window", "windows"],
-    "notMatch": ["context window", "main window"],
+    "notMatch": ["context window", "main window", "typing window", "Windows"],
     "sense": "An app window (a dialog window, the About window, the queue window, the window edge) and the Window menu."
   },
   "wizard": {
@@ -4095,8 +4314,14 @@
   },
   "type-to-jump": {
     "en": "Jump (typing mode)",
-    "match": ["type-to-jump", "switch to jump", "=jump"],
+    "match": ["type-to-jump", "switch to jump", "=jump", "jump:", "between filter and jump"],
     "sense": "Cmdr’s Jump typing mode: typing in a pane moves the cursor to the best-matching name without hiding anything. The other mode is the quick filter. Not navigating to a typed path, and not the plain verb “jump to”.",
     "distinct": ["quick-filter", "go-to-path"]
+  },
+  "private-key": {
+    "distinct": ["host-key", "password"],
+    "en": "private key",
+    "match": ["private key", "private keys"],
+    "sense": "The secret half of an SSH or other key pair, which Cmdr keeps away from the AI."
   }
 }

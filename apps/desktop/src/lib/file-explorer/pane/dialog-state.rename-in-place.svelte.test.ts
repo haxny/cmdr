@@ -45,7 +45,6 @@ function setup(sourcePanePath = FOLDER) {
     getLeftPaneRef: () => left as unknown as FilePaneAPI,
     getRightPaneRef: () => right as unknown as FilePaneAPI,
     getFocusedPaneRef: () => left as unknown as FilePaneAPI,
-    getFocusedPaneSide: () => 'left',
     getShowHiddenFiles: () => false,
     getExplorer: () => undefined,
     onRefocus: vi.fn(),
@@ -57,6 +56,7 @@ function setup(sourcePanePath = FOLDER) {
 
 function moveProps(overrides: Partial<TransferDialogPropsData> = {}): TransferDialogPropsData {
   return {
+    initiator: 'user',
     operationType: 'move',
     sourcePaths: [`${FOLDER}/notes.txt`],
     destinationPath: '/Users/me/elsewhere',
@@ -121,17 +121,7 @@ describe('a Move inside its own folder', () => {
     expect(dialogs.showTransferProgressDialog).toBe(true)
   })
 
-  it('keeps the transfer for an agent, whose MCP call waits for an operation id', () => {
-    const { dialogs, left } = setup()
-    dialogs.showTransfer(moveProps({ mcpRequestId: 'req-1', initiator: 'aiClient' }))
-
-    dialogs.handleTransferConfirm(CONFIRM)
-
-    expect(left.startRename).not.toHaveBeenCalled()
-    expect(dialogs.showTransferProgressDialog).toBe(true)
-  })
-
-  it('keeps the transfer for an agent’s `dialog confirm` on a person’s dialog, which waits the same way', () => {
+  it('keeps the transfer for an agent’s `dialog_confirm` on a person’s dialog, which waits the same way', () => {
     const { dialogs, left } = setup()
     dialogs.showTransfer(moveProps())
 

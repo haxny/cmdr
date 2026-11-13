@@ -6,9 +6,13 @@
  * the catalog AND here together, never silently.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { beforeEach, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { getMessage, t, tString } from '#lib/intl/messages.svelte.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// These goldens pin the English a Mac shows, so they read the macOS branch of platform-variant copy.
+beforeEach(() => withPlatform('macos'))
 
 /** Render a rich-text message the way `<Trans>` would, flattened back to plain text. */
 function renderFlat(key: 'common.attachEmail', params: Record<string, unknown>): string {
@@ -33,8 +37,8 @@ describe('attach-email copy parity (en)', () => {
   })
 
   it('renders the label around the address and the link text', () => {
-    expect(renderFlat('common.attachEmail', { emailAddress: 'alex@example.com' })).toBe(
-      'Attach my email address (alex@example.com – change) so you can follow up',
+    expect(renderFlat('common.attachEmail', { emailAddress: 'test_user_11@example.com' })).toBe(
+      'Attach my email address (test_user_11@example.com – change) so you can follow up',
     )
   })
 

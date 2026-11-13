@@ -145,6 +145,11 @@ async function fromMenu(action: TagsClipboardAction): Promise<void> {
   await settle()
 }
 
+import { beforeEach as beforeEachTest } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+beforeEachTest(() => withPlatform('macos'))
+
 describe('⌘C on a field', () => {
   it('copies the Album pane’s cursor row; «multiple values» copies the values without the marker; empty copies ""', async () => {
     await mountWindow()

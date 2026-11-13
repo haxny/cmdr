@@ -1,6 +1,6 @@
 # Log redaction markers plan
 
-Issue: [#491](https://github.com/vdavid/cmdr/issues/491) (error-report bundles keep leaking file and folder names).
+Issue: [#491](https://github.com/getcmdr/cmdr/issues/491) (error-report bundles keep leaking file and folder names).
 Evidence: `ERR-VEZUB` and `ERR-VUFQZ` (0.54.0), both already redacted; the leaks are what survived. Plan written
 2026-10-19 against `ac4f12335` (#487 landed: every FE value renders through `describeForLog`). "Leak N" below means item
 N of the issue's "What's wrong" list (1 paren in a segment, 2 FE-flattened typed error, 3 smb2 positional path, 4
@@ -42,8 +42,8 @@ macro sees it stays on the regex fallback). The lead made these calls; they're y
 - ❗ **A marked string is log text, never data.** It must never become a filesystem path, a persisted value, or UI copy.
   Wrappers are for log formatting only.
 - ❌ **One policy.** The span pass runs inside the shared dispatch, so unsalted `redact_line` (MCP `cmdr://logs`, the
-  crash hook, `agent/tools/quiet.rs`) and `RedactionContext::redact_line` behave the same, modulo token salt. ❌ Never
-  branch on `context.is_none()`.
+  crash hook, `tools/quiet.rs`) and `RedactionContext::redact_line` behave the same, modulo token salt. ❌ Never branch
+  on `context.is_none()`.
 - ❌ **No string matching** to classify errors or state (`error-string-match`, `cmdr/no-error-string-match`). The span
   parser matches marker CHARACTERS, which is a lexical grammar, not error classification.
 - ❌ **Don't edit `crates/cmdr-operations/src/transfer/`, `crates/cmdr-smb/`, `crates/cmdr-sftp/`, `cmdr-webdav/`,
@@ -56,7 +56,7 @@ macro sees it stays on the regex fallback). The lead made these calls; they're y
 - ❌ **Don't edit the smb2 or mtp-rs repos from here.** A separate agent acting for the crate's interests owns each
   (milestone 2).
 - ❌ **No real user data in this public repo.** Test cells use synthetic names that reproduce the SHAPE of each leak
-  (`Summer (Lake House) 2026`, `Alex's MacBook Pro (2)`, a share called `Family Photos`), never names from a bundle.
+  (`Summer (Lake House) 2026`, `Tester's MacBook Pro (2)`, a share called `Family Photos`), never names from a bundle.
 - **TDD**: every leak shape and hostile-name case gets a red cell first, seen failing for the right reason.
   Characterization pins reality.
 - ❌ No milestone tags in code, comments, test names, `reason` strings, or docs
@@ -189,9 +189,9 @@ scan:
    anchor). The same holds for a half-migrated site that glues a wrapped dir to an unwrapped name, and for every other
    fallback claim milestone 1 adds (the quoted Bonjour instance, bare `share=` / `*_volume=` labels, the greedy prose
    boundary): a span token is never a boundary, so a hostile balanced pair inside an `mdns_sd` WARN instance name
-   (`"Alex\u{FDD5}s Mac\u{FDD1}Book Pro._companion-link._tcp.local."`) still goes whole. Tokens the span pass wrote stay
-   verbatim (idempotent: bundles get re-redacted between preview and send); a segment that only LOOKS like a token plus
-   extra text (`<file:abc>rest`) is a name and gets tokenized whole.
+   (`"Tester\u{FDD5}s Mac\u{FDD1}Book Pro._companion-link._tcp.local."`) still goes whole. Tokens the span pass wrote
+   stay verbatim (idempotent: bundles get re-redacted between preview and send); a segment that only LOOKS like a token
+   plus extra text (`<file:abc>rest`) is a name and gets tokenized whole.
 7. **The span pass and the regex run on the raw line AFTER the bundle's line filters** (time window, third-party level
    filter), which read the header from the raw line. Rule 3 may erase the message but never the header.
 
@@ -277,7 +277,7 @@ stays forever as the safety net for unmarked text.
 - `Copy error: detail="Path: /Volumes/Backup/A/B/Summer (Lake House) Trip/2026-08-24/Sub/.DS_Store; Error type: …"`:
   every segment tokenized, `.DS_Store` verbatim.
 - An `mdns_sd` DEBUG line is absent from the bundle; an `mdns_sd` WARN line with
-  `name: "Alex's MacBook Pro (2)._companion-link._tcp.local."` ships `name: "<host:T>._companion-link._tcp.local."`.
+  `name: "Tester's MacBook Pro (2)._companion-link._tcp.local."` ships `name: "<host:T>._companion-link._tcp.local."`.
 - Provenance: a record with a custom short target from a `cmdr_*` module keeps DEBUG; a third-party DEBUG record whose
   target equals one of our short targets drops; a third-party DEBUG record with a multi-line message drops every line;
   an `smb2` DEBUG `tree: exclusive delete of Photos/2026/Summer (Lake House)/x.jpg refused` line drops; an `FE:*` debug
@@ -340,7 +340,7 @@ exactly. Inert until milestone 4.
 
 **Landmines**:
 
-- Every `redact_line` caller gets the pass (MCP, crash hook, `os_crash_report.rs`, `agent/tools/quiet.rs`,
+- Every `redact_line` caller gets the pass (MCP, crash hook, `os_crash_report.rs`, `tools/quiet.rs`,
   `redact_panic_message`). Check each still passes its own tests.
 - `detail="…"` fields are unescaped and re-escaped by `detail.rs`; a span inside one arrives in escaped form, and its
   token must leave the quoting valid. The 200-char detail cap runs AFTER span hashing, never before.
@@ -351,7 +351,7 @@ exactly. Inert until milestone 4.
   computed on text the user doesn't see. Byte offsets (`ChunkEnd`, `end_byte_offset`) stay raw-file offsets. Say what
   copy and "save range" do (raw or stripped) and test it.
 - The `CoalescingWriter` dedup key and the RAM gauge are unaffected (markers are in the message); verify.
-- **`cmdr://logs` filters BEFORE it redacts** (`mcp/resources/logs.rs` `select_log_lines`: `line.contains(filter)` on
+- **`cmdr://logs` filters BEFORE it redacts** (`tools/resources/logs.rs` `select_log_lines`: `line.contains(filter)` on
   the raw line), so a loopback caller can probe whether a path appears by watching the line count, which defeats the
   "redaction is mandatory" comment there. Pre-existing; fix it here (filter the redacted lines) since this milestone
   touches every `redact_line` caller anyway, with a red cell first. Two costs to handle: (1) the window is 5 MiB
@@ -649,7 +649,7 @@ WebDAV's root URL, an S3 destination key, archive sidecar names, adb stderr, a N
 can't depend on `cmdr-fs`, so its PAC line logs a keyed `host={:?}` and opts out. `redact/CLAUDE.md` leads with marking;
 the regex reads as the fallback. Conformance: every invariant below has cells (`redact/markers_tests.rs`,
 `bundle_leak_tests.rs`, `fe_bridge_tests.rs`, `error_producer_tests.rs`, `logging/dispatch_tests.rs`,
-`mcp/tests/resource_log_tests.rs`, `logging/provenance.rs`); "the ratchet only shrinks" became "the check is strict".
+`tools/tests/resource_log_tests.rs`, `logging/provenance.rs`); "the ratchet only shrinks" became "the check is strict".
 
 ## Invariants (the conformance review checks these)
 

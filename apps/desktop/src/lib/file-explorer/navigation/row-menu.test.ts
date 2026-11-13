@@ -45,6 +45,8 @@ import {
   type RowMenuEntry,
 } from './row-menu'
 import type { VolumeInfo } from '../types'
+import { addToast } from '#lib/ui/toast/index.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
 
 const idle = { busy: false, ejecting: false, isSaved: false, directConnection: undefined, autoReconnect: undefined }
 
@@ -65,7 +67,7 @@ const phone: VolumeInfo = {
 }
 
 const share: VolumeInfo = {
-  id: 'smb-naspi-media',
+  id: 'smb-testshare-media',
   name: 'media',
   path: '/Volumes/media',
   category: 'network',
@@ -75,9 +77,9 @@ const share: VolumeInfo = {
 }
 
 const place: VolumeInfo = {
-  id: 'sftp-nas-local-22-ada',
-  name: 'Naspolya',
-  path: 'sftp://ada@nas.local:22/srv/data',
+  id: 'sftp-nas-local-22-test_user_1',
+  name: 'Testnas',
+  path: 'sftp://test_user_1@testnas.local:22/srv/data',
   category: 'network',
   fsType: 'sftp',
   isEjectable: false,
@@ -258,6 +260,35 @@ describe('volumeRowMenu: an SMB share’s direct connection', () => {
   })
 })
 
+/** A mounted share's detach item and refusal toast say its OS's verb; a drive's say Eject everywhere (#1117). */
+describe.each([
+  ['macos', 'Eject (media)', 'Eject (media) (busy)', 'Couldn’t eject media: '],
+  ['windows', 'Disconnect (media)', 'Disconnect (media) (busy)', 'Couldn’t disconnect media: '],
+  ['linux', 'Unmount (media)', 'Unmount (media) (busy)', 'Couldn’t unmount media: '],
+] as const)('volumeRowMenu: a mounted share on %s', (platform, label, busyLabel, toastStart) => {
+  beforeEach(() => withPlatform(platform))
+
+  it('words the detach item with this OS’s verb, idle and busy', () => {
+    expect(entry(volumeRowMenu(share, idle), 'eject')).toMatchObject({ label, icon: 'eject' })
+    busy.add(share.id)
+    expect(entry(volumeRowMenu(share, { ...idle, busy: true }), 'eject')).toMatchObject({
+      label: busyLabel,
+      disabled: true,
+    })
+  })
+
+  it('keeps Eject for a drive', () => {
+    expect(entry(volumeRowMenu(usbDrive, idle), 'eject')).toMatchObject({ label: 'Eject (Stick)' })
+  })
+
+  it('says the same verb when the OS turns the unmount down', async () => {
+    ejectVolume.mockRejectedValueOnce({ type: 'unknown' })
+    await runVolumeRowAction({ volume: share, action: 'eject' })
+    const [text] = vi.mocked(addToast).mock.calls[0] as [string]
+    expect(text.startsWith(toastStart)).toBe(true)
+  })
+})
+
 /**
  * A SAVED share (`docs/specs/saved-smb-shares.md`) is pinnable like an SFTP
  * place: Unpin sits in its switcher row's menu, and a share nobody saved (a
@@ -293,8 +324,8 @@ describe('rowMenuItems', () => {
     const menu = volumeRowMenu(share, { ...idle, directConnection: false })
     const items = rowMenuItems(share.id, menu, (e) => e)
     expect(items?.map((item) => item.value)).toEqual([
-      'row:smb-naspi-media:eject',
-      'row:smb-naspi-media:toggle:direct-connection',
+      'row:smb-testshare-media:eject',
+      'row:smb-testshare-media:toggle:direct-connection',
     ])
     expect(items?.[0]).toMatchObject({ icon: { lucide: 'eject' }, keepsMenuOpen: true, separatorBefore: false })
     expect(items?.[1]).toMatchObject({ check: { kind: 'toggle', checked: false }, separatorBefore: true })
@@ -305,9 +336,9 @@ describe('rowMenuItems', () => {
     const menu = volumeRowMenu(share, { ...idle, directConnection: true })
     const items = rowMenuItems(share.id, menu, (e) => e)
     expect(items?.map((item) => [item.value, item.separatorBefore])).toEqual([
-      ['row:smb-naspi-media:eject', false],
-      ['row:smb-naspi-media:fix:connect-directly', false],
-      ['row:smb-naspi-media:toggle:direct-connection', true],
+      ['row:smb-testshare-media:eject', false],
+      ['row:smb-testshare-media:fix:connect-directly', false],
+      ['row:smb-testshare-media:toggle:direct-connection', true],
     ])
     expect(items?.[1].tooltip).toContain('faster access')
     expect(items?.[1].check).toBeUndefined()
@@ -337,8 +368,8 @@ describe('rowMenuSections', () => {
     const menu = volumeRowMenu(share, { ...idle, directConnection: true })
     const sections = rowMenuSections(share.id, menu, (e) => e)
     expect(sections.map((section) => section.items.map((item) => item.value))).toEqual([
-      ['row:smb-naspi-media:eject', 'row:smb-naspi-media:fix:connect-directly'],
-      ['row:smb-naspi-media:toggle:direct-connection'],
+      ['row:smb-testshare-media:eject', 'row:smb-testshare-media:fix:connect-directly'],
+      ['row:smb-testshare-media:toggle:direct-connection'],
     ])
     // A top-level list splits into sections, never rules inside one.
     expect(sections.flatMap((section) => section.items).some((item) => item.separatorBefore)).toBe(false)
@@ -348,7 +379,7 @@ describe('rowMenuSections', () => {
 describe('runRowFix', () => {
   it('“Connect directly now” runs the one Connect directly flow, named for the share', async () => {
     await runRowFix({ volume: share, fix: 'connect-directly' })
-    expect(connectDirectly).toHaveBeenCalledWith({ volumeId: 'smb-naspi-media', shareName: 'media' })
+    expect(connectDirectly).toHaveBeenCalledWith({ volumeId: 'smb-testshare-media', shareName: 'media' })
   })
 })
 
@@ -376,12 +407,12 @@ describe('runVolumeRowAction', () => {
 
   it('hands every other server action to the servers family', async () => {
     await runVolumeRowAction({ volume: place, action: 'pin' })
-    expect(setPlacePinned).toHaveBeenCalledWith('sftp-nas-local-22-ada', true)
+    expect(setPlacePinned).toHaveBeenCalledWith('sftp-nas-local-22-test_user_1', true)
   })
 
   it('opens through the surface’s own navigation', async () => {
     const onOpen = vi.fn()
     await runVolumeRowAction({ volume: place, action: 'open', onOpen })
-    expect(onOpen).toHaveBeenCalledWith('sftp-nas-local-22-ada')
+    expect(onOpen).toHaveBeenCalledWith('sftp-nas-local-22-test_user_1')
   })
 })

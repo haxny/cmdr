@@ -63,7 +63,7 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   (`multiRename.fieldHistory` answers only in a text field).
 - **Rename order** (⇧↑ / ⇧↓ and ⌥↑ / ⌥↓, `multiRename.moveRowUp` / `.moveRowDown`, fixed keys, two per command): in the
   list, the cursor row moves one place in the session's order (what `[C]` counts) and the cursor goes with it
-  (`moveCursorRow`; the backend's `move_row`, `src-tauri/src/multi_rename/DETAILS.md` § Session, preview, and apply).
+  (`moveCursorRow`; the backend's `move_row`, `crates/cmdr-multi-rename/DETAILS.md` § Session, preview, and apply).
   `PreviewList` answers them through `ColumnList`'s `onKeydown` (the grid's keys that aren't cursor keys), so in a text
   field ⇧↑ / ⇧↓ stay the selection keys and ⌥↑ / ⌥↓ the caret's. The move retires the preview on screen, and the state
   previews again at once; it's `pending` from the key on, so a Start right after waits for the new order's preview.
@@ -105,18 +105,21 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   again" (`clearNames`) or a read that fails (`namesFileGone`, worded in the error line). The line under the fields says
   quietly what's going on (`results.editing`, then `results.edited` with the count) with "Read names now" and "Use the
   settings again" links; an error wins the line. A row with a typed name shows an accent pencil where its arrow is
-  (`PreviewList.svelte`). The footer offers it as a house `Button`, "Results…", its key chip on it. The ellipsis follows
+  (`PreviewList.svelte`). A host without Results (the browser demo) opens the session with `resultsAvailable: false`:
+  the button stays focusable but `ariaDisabled`, its tooltip says Results needs the desktop app
+  (`multiRename.resultsUnavailable`), and ⌥⏎ does nothing. That's a permanent block, kept apart from `canResults`'
+  transient ones. The footer offers it as a house `Button`, "Results…", its key chip on it. The ellipsis follows
   `docs/style-guide.md` § Writing: the editor is where the user changes what the rename will do, so the next step steers
   the command. **Decision/Why:** ⌥⏎, the PR's key: Enter stays Rename, and Enter's handler skips any modifier, so the
-  two never meet. The matching is the backend's (`multi_rename/DETAILS.md` § Session); the sheet holds no names. Ported
-  from PR #386.
+  two never meet. The matching is the backend's (`crates/cmdr-multi-rename/DETAILS.md` § Session); the sheet holds no
+  names. Ported from PR #386.
 - **Field history** (↓, `multiRename.fieldHistory`, TC's): in the name mask, extension mask, search, or replace field, ↓
   or the chevron at the field's end opens one house `Menu` (`field-history-menu.svelte.ts`, rendered inside the dialog
   so it portals into the modal's layer) under that field, listing what it held in earlier renames, newest first (at most
   `HISTORY_SHOWN`); a pick fills the field and the menu hands focus back. The backend records it
-  (`multi_rename/DETAILS.md` § Field history); the sheet reads it once on mount. **↓ routing:** with the caret inside a
-  mask's token (never on its outer edges), MaskInput claims ↓ first (into its editor), so the sheet never sees it;
-  anywhere else the sheet's keydown opens the history, unless the field has none, when ↓ is left to the field.
+  (`crates/cmdr-multi-rename/DETAILS.md` § Field history); the sheet reads it once on mount. **↓ routing:** with the
+  caret inside a mask's token (never on its outer edges), MaskInput claims ↓ first (into its editor), so the sheet never
+  sees it; anywhere else the sheet's keydown opens the history, unless the field has none, when ↓ is left to the field.
   **Decision/Why:** the chevron (`FieldHistoryChevron.svelte`) is `Combobox`'s 16 px tertiary glyph in `TextInput`'s
   trailing slot, so it reads as the field's own list, apart from the small ▾ markers under tokens. It's disabled while
   the field has no history (the affordance stays put, and an empty list would only explain itself), out of the Tab order
@@ -144,7 +147,7 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   bottom; the numbers follow the places), Delete. Picking a preset loads it; nothing runs. Every preset command answers
   the backend's list after the change, so the sheet takes it from there.
   - **Seeds**: `loadPresets` hands the backend `PRESET_SEEDS` (`spec.ts`) named in the UI language; a list that never
-    took them gets them once, after its own presets (`src-tauri/src/multi_rename/DETAILS.md` § Presets). From then on
+    took them gets them once, after its own presets (`crates/cmdr-multi-rename/DETAILS.md` § Presets). From then on
     they're ordinary presets: there's no built-in kind.
   - **Last settings** (TC keeps them too): closing the sheet, any way, saves the fields and the loaded preset (`persist`
     in `onDestroy` → `save_multi_rename_last_settings`, one entry in `multi-rename-last.json`), and the next sheet's
@@ -204,15 +207,20 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   Unicode (P for precomposed, the form it renames to), Match case, First match only, Include extension, Regular
   expression, and Replace whole name; ⌘⌥X (`multiRename.insertField`, X as in EXIF) opens or closes the field picker.
   Fixed-key registry commands in `Main window/Multi-rename` (`sources/multi-rename.ts`), so Settings and the Help window
-  list them and `registry-conflicts.test.ts` guards the defaults. The sheet's keydown asks `optionKeyOf` →
-  `eventMatchesCommand` (⌘⌥X through `SHEET_COMMANDS`) and claims the key.
+  list them and `registry-conflicts.test.ts` guards the defaults. On Windows and Linux the same letters take `Alt` alone
+  (`Alt+U`, `Alt+G`, …, `Alt+Z`): `Ctrl+Alt+<letter>` is AltGr there, which types `@`, `&`, or `[` on Hungarian, German,
+  Czech, and Polish layouts (`docs/notes/windows-port/keymap-decisions.md`). On Linux the GTK bar's title mnemonics
+  would take `Alt+F`, `Alt+E`, and `Alt+G` first; the sheet registers with the dialog gate, which masks them while it's
+  up (`src-tauri/src/menu/DETAILS.md` § "A modal surface"), and `menu-mnemonic-mask.spec.ts` presses all 11 with real X
+  key events. The sheet's keydown asks `optionKeyOf` → `eventMatchesCommand` (⌘⌥X through `SHEET_COMMANDS`) and claims
+  the key.
   - ⌥ composes a character in `key` (`®`, `ƒ`, `∑`, or `Dead`), so the match runs on the key position:
     `physicalKeyCombo` names a letter by `code` while ⌘ / ⌃ is held (`lib/shortcuts/DETAILS.md` § Key capture). Verified
     in unit and component tests with US-layout events; a real keypress in the running app isn't verified (the MCP driver
     sends synthetic events).
-  - None of U/G/N/P/I/F/E/R/W/X with ⌘⌥ is a Cmdr command or a native menu accelerator (`menu_bar.rs` holds ⌘⌥
-    C/O/T/V/Q/L/A, the registry adds H, macOS takes ⌘⌥D for the Dock and ⌘⌥M for minimize-all; checked 2026-10-22), so
-    no menu command needs claiming. B, J, K, S, and Y are still free.
+  - None of U/G/N/P/I/F/E/R/W/X with ⌘⌥ is a Cmdr command or a native menu accelerator (`crates/cmdr-menu/src/bar.rs`
+    holds ⌘⌥ C/O/T/V/Q/L/A, the registry adds H, macOS takes ⌘⌥D for the Dock and ⌘⌥M for minimize-all; checked
+    2026-10-22), so no menu command needs claiming. B, J, K, S, and Y are still free.
   - Letter case's and the whole-name toggles' keys show as a dim `ShortcutChip` (`commandId`, not clickable: the keys
     can't be rebound) beside the option, `aria-hidden`: decoration for sighted users, the same keys listed in the Help
     window. A search chip shows its key in its tooltip.
@@ -220,7 +228,7 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
 ## Media fields
 
 The session reads its files' EXIF and tags in the background from the moment it opens (the backend's side:
-`src-tauri/src/multi_rename/DETAILS.md` § Media fields). The sheet's side, all in `multi-rename-state.svelte.ts`:
+`crates/cmdr-multi-rename/DETAILS.md` § Media fields). The sheet's side, all in `multi-rename-state.svelte.ts`:
 
 - **Progress**: the state subscribes to `multi-rename-media-progress` (filtered by session id) and asks
   `get_multi_rename_media_progress` once, for a read that began before the subscription (an event that came meanwhile
@@ -325,7 +333,8 @@ The session reads its files' EXIF and tags in the background from the moment it 
   `tool.update({ nameMask })`), `ariaLabel`, `invalid`, and bindable `inputElement` (the `<input>`, for focus and
   `insertPlaceholder`'s caret). It renders `TextInput mono` itself.
 - **Opening on its own** (`token-editor-rules.ts`, a pure reducer over caret, hover, request, engage, tokens, and
-  dismiss events; the delays are the component's):
+  dismiss events, plus the delays' lengths; their timers are the component's, and tests run them on a fake clock,
+  `mask-input-test-clock.ts`, so "stays shut" means the delay really passed):
   - The caret resting strictly inside a token (`tokenInside`: `from < caret < to`) for 250 ms opens it, `passive`: focus
     stays in the field and typing goes on. The caret leaving, Tab or a click away, or the token stopping being one
     (`[C1x]`) closes it. Right after `]` doesn't count, so typing a token through never pops its editor.
@@ -369,13 +378,13 @@ The session reads its files' EXIF and tags in the background from the moment it 
   is a step of -5) and clamps at `MIN_COUNTER_START`; digits clamp to 1–`MAX_COUNTER_DIGITS`. An emptied editor field
   means that part's default; a half-typed `-` waits.
 - **Media field** (`media-token.ts`, `mediaKind`): `[=source.field|modified:format]`, parsed like `media()` in
-  `apps/desktop/src-tauri/src/multi_rename/mask/media_token.rs`; both sides test against `media_token_vectors.json`.
-  `MEDIA_FIELDS` maps each IPC `MediaField` (`exifTaken`) to its mask name (`exif.taken`) and kind, and
-  `mediaFieldOfName` goes back. A token is `{ field, fallback, format }`, `format` being `null`,
-  `{ kind: 'date', text }` (the date letters as typed), `{ kind: 'digits', digits }`, or `{ kind: 'range', range }`
-  (`range-token.ts`'s `Range`, through its `parseRange`). Writes back in minimal form: a format or `|modified` the
-  field's kind can't take is dropped, digits clamp to 1–`MAX_COUNTER_DIGITS`, and a whole-text range (`all`, `1-`) is no
-  format. `usesMediaFields(mask)` tells whether a mask must wait for the files' tags.
+  `crates/cmdr-multi-rename/src/mask/media_token.rs`; both sides test against `media_token_vectors.json`. `MEDIA_FIELDS`
+  maps each IPC `MediaField` (`exifTaken`) to its mask name (`exif.taken`) and kind, and `mediaFieldOfName` goes back. A
+  token is `{ field, fallback, format }`, `format` being `null`, `{ kind: 'date', text }` (the date letters as typed),
+  `{ kind: 'digits', digits }`, or `{ kind: 'range', range }` (`range-token.ts`'s `Range`, through its `parseRange`).
+  Writes back in minimal form: a format or `|modified` the field's kind can't take is dropped, digits clamp to
+  1–`MAX_COUNTER_DIGITS`, and a whole-text range (`all`, `1-`) is no format. `usesMediaFields(mask)` tells whether a
+  mask must wait for the files' tags.
 
 ## Range editor
 
@@ -427,7 +436,7 @@ The session reads its files' EXIF and tags in the background from the moment it 
   the selection through the field's `select` and the document's `selectionchange`.
 - **The engine decides what a range takes.** The editor asks `rangeSamples(token, rows)` (the state's, through Svelte
   context, `range-sample-source.ts`, so `MaskInput` stays free of the session), answered by
-  `get_multi_rename_range_samples` from `mask.rs`'s own `bounds` (`src-tauri/src/multi_rename/DETAILS.md` § Session). It
+  `get_multi_rename_range_samples` from `mask.rs`'s own `bounds` (`crates/cmdr-multi-rename/DETAILS.md` § Session). It
   asks on every token change and every new preview, a generation counter dropping overtaken answers; a refusal (a moved
   row's preview still on its way) keeps what's shown. The pick the last edit wrote stands in until the answer for its
   token lands (`picked`), so the box keeps the user's selection meanwhile. TS only splits the answer's text at the

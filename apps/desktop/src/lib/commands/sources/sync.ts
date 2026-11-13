@@ -5,6 +5,7 @@
  */
 import { getBadgeStatus } from '#lib/feature-status.js'
 import type { CommandSource } from '../types'
+import { macOnly, sameOnAll } from '../platform-shortcuts'
 import { BLOCKED_BY_DIALOGS } from '../while-dialog-open'
 
 export const syncCommands: CommandSource[] = [
@@ -13,7 +14,7 @@ export const syncCommands: CommandSource[] = [
     nameKey: 'commands.syncOpenDialog.label',
     scope: 'Main window',
     showInPalette: true,
-    shortcuts: ['⇧F12'],
+    shortcuts: macOnly('⇧F12'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.syncOpenDialog.description',
     status: getBadgeStatus('synchronize-folders'),
@@ -25,7 +26,7 @@ export const syncCommands: CommandSource[] = [
     nameKey: 'commands.syncOpenProfiles.label',
     scope: 'Main window',
     showInPalette: true,
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     keywords: ['sync profile', 'synclet', 'saved folder pair'],
   },

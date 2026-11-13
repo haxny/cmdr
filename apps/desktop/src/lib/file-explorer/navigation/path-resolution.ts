@@ -11,6 +11,7 @@ import { pathExists, pathExistsChecked } from '#lib/tauri-commands/index.js'
 import { withTimeout } from '#lib/utils/timing.js'
 import type { ConnectionState } from '../types'
 import { probeTimeoutMs } from './connection-state'
+import { parentOrRoot } from '#lib/path/grammar.js'
 
 export interface ResolveValidPathOptions {
   /**
@@ -29,7 +30,7 @@ export interface ResolveValidPathOptions {
    */
   connectionState?: ConnectionState | null
   /**
-   * Volume root path (like "/Volumes/naspi"). When set, the walk-up stops at this
+   * Volume root path (like "/Volumes/testshare"). When set, the walk-up stops at this
    * boundary instead of continuing to "/" (prevents crossing into a different volume,
    * which would fail for non-local volumes like SmbVolume).
    */
@@ -57,7 +58,7 @@ type ProbeAnswer = 'yes' | 'no' | 'unknown'
 
 /**
  * The scheme root of a path on a volume with no local mount
- * (`sftp://ada@nas:22/srv` → `sftp://ada@nas:22`), or `null` for a plain path.
+ * (`sftp://test_user_1@nas:22/srv` → `sftp://test_user_1@nas:22`), or `null` for a plain path.
  *
  * ❗ This is where the walk-up STOPS on such a path, and what it answers there.
  * A remote path's probes can all say no (asked of the boot disk, or of a server
@@ -104,7 +105,8 @@ function schemeFloorFor(targetPath: string, volumeRoot: string | undefined): str
  * Resolves a path to a valid existing path by walking up the parent tree, asking
  * `volumeId` about each parent. Each step has a timeout to prevent hanging on dead
  * mounts (default 1s, longer on a live session: `probeTimeoutMs`).
- * Fallback chain: parent tree (up to volumeRoot) → user home (~) → filesystem root (/).
+ * Fallback chain: parent tree (up to volumeRoot), then on the boot disk `/` → `~`, and past another
+ * volume's root `~` → `/`.
  * Returns null if even the root doesn't exist (volume unmounted).
  *
  * ❗ On a `<scheme>://` path the walk stops at the scheme root and RETURNS IT,
@@ -135,13 +137,12 @@ export async function resolveValidPath(
   if (walked !== null) return walked
   // A scheme path stops here: `~` is on another volume entirely.
   if (schemeFloor) return schemeFloor
-  // Try user home before falling back to root (~ is expanded by the backend)
-  if (await bounded(onBootDisk('~'), false)) {
-    return '~'
-  }
-  // Check root
-  if (await bounded(onBootDisk('/'), false)) {
-    return '/'
+  // On the boot disk, `/` is the nearest surviving parent of a deleted top-level folder, so it comes
+  // before `~`. A walk that stopped at another volume's root (an ejected drive) has no parent on
+  // that volume left, so home is the friendlier landing there (`~` is expanded by the backend).
+  const fallbacks = !volumeRoot || volumeRoot === '/' ? ['/', '~'] : ['~', '/']
+  for (const fallback of fallbacks) {
+    if (await bounded(onBootDisk(fallback), false)) return fallback
   }
   return null
 }
@@ -200,9 +201,10 @@ async function walkUp(
     if (bounds.volumeRoot && path === bounds.volumeRoot) {
       return bounds.keepSilentRoot && answer === 'unknown' ? path : null
     }
-    // Go to parent
-    const lastSlash = path.lastIndexOf('/')
-    path = lastSlash > 0 ? path.substring(0, lastSlash) : '/'
+    // Go to parent. A drive or share root (`C:/`) is its own parent: the walk ends there.
+    const parent = parentOrRoot(path)
+    if (parent === path) break
+    path = parent
   }
   return null
 }

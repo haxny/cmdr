@@ -9,8 +9,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-const REPO: &str = "/Volumes/naspi/backups/m3-restic";
-const VIEW: &str = "/Volumes/naspi/backups/m3-restic/Browse snapshots";
+const REPO: &str = "/Volumes/testshare/backups/test-restic";
+const VIEW: &str = "/Volumes/testshare/backups/test-restic/Browse snapshots";
 
 /// A parent that counts its listings, over an in-memory volume.
 struct CountingParent {
@@ -78,7 +78,7 @@ async fn repo_shaped(volume: &InMemoryVolume, root: &Path) {
 /// [`REPO`]. Each cell picks its own id: the hub's memo is the app's one hub,
 /// shared by every cell in the binary.
 async fn manager_over_a_repo(volume_id: &str) -> (VolumeManager, Arc<CountingParent>) {
-    let inner = InMemoryVolume::new("naspi");
+    let inner = InMemoryVolume::new("testshare");
     repo_shaped(&inner, Path::new(REPO)).await;
     let parent = Arc::new(CountingParent::new(inner));
     let manager = VolumeManager::new();
@@ -117,7 +117,7 @@ async fn the_repo_folder_and_its_real_files_stay_on_the_parent() {
     ] {
         let resolved = manager.resolve("restic-real-files", &path).await;
         assert_eq!(resolved.routed, None, "{} stays on the parent", path.display());
-        assert_eq!(resolved.volume.expect("parent").name(), "naspi");
+        assert_eq!(resolved.volume.expect("parent").name(), "testshare");
     }
 }
 
@@ -125,8 +125,8 @@ async fn the_repo_folder_and_its_real_files_stay_on_the_parent() {
 /// folder, and it pays ONE confirmation listing however often it's resolved.
 #[tokio::test]
 async fn a_non_repo_browse_snapshots_folder_passes_through_for_one_listing() {
-    let inner = InMemoryVolume::new("naspi");
-    let real = Path::new("/Volumes/naspi/photos/Browse snapshots");
+    let inner = InMemoryVolume::new("testshare");
+    let real = Path::new("/Volumes/testshare/photos/Browse snapshots");
     inner.create_directory(real).await.expect("a real folder of that name");
     let parent = Arc::new(CountingParent::new(inner));
     let manager = VolumeManager::new();
@@ -135,7 +135,7 @@ async fn a_non_repo_browse_snapshots_folder_passes_through_for_one_listing() {
     for _ in 0..5 {
         let resolved = manager.resolve("restic-non-repo", &real.join("x.jpg")).await;
         assert_eq!(resolved.routed, None);
-        assert_eq!(resolved.volume.expect("parent").name(), "naspi");
+        assert_eq!(resolved.volume.expect("parent").name(), "testshare");
     }
     assert_eq!(parent.listings(), 1, "the no is remembered");
 }
@@ -187,10 +187,11 @@ async fn resolve_local_only_routes_on_the_memo_and_never_lists() {
     );
 }
 
-/// A `.zip` inside a snapshot is backed-up bytes, not a file on the parent:
-/// the restic boundary sits further left, so it wins.
+/// A `.zip` inside a snapshot the view can't vouch for (here: a repo-shaped
+/// folder nobody unlocked, so the view can't read the file) stays with the view,
+/// which answers for the path as it would for any other.
 #[tokio::test]
-async fn a_zip_inside_a_snapshot_belongs_to_the_view() {
+async fn an_unconfirmed_zip_inside_a_snapshot_stays_with_the_view() {
     let (manager, _parent) = manager_over_a_repo("restic-zip-inside").await;
     let path = Path::new(VIEW).join("latest/Users/me/bundle.zip/readme.txt");
 
@@ -204,8 +205,8 @@ async fn a_zip_inside_a_snapshot_belongs_to_the_view() {
 /// unconfirmed archive candidate hands over instead of ending routing.
 #[tokio::test]
 async fn a_repo_inside_a_real_folder_named_like_an_archive_still_routes() {
-    let inner = InMemoryVolume::new("naspi");
-    let repo = Path::new("/Volumes/naspi/backups.zip/m3-restic");
+    let inner = InMemoryVolume::new("testshare");
+    let repo = Path::new("/Volumes/testshare/backups.zip/test-restic");
     repo_shaped(&inner, repo).await;
     let manager = VolumeManager::new();
     manager.register("restic-zip-folder", Arc::new(inner));
@@ -220,8 +221,8 @@ async fn a_repo_inside_a_real_folder_named_like_an_archive_still_routes() {
 /// deeper in the path still routes.
 #[tokio::test]
 async fn a_repo_below_a_non_repo_browse_snapshots_folder_still_routes() {
-    let inner = InMemoryVolume::new("naspi");
-    let repo = Path::new("/Volumes/naspi/Browse snapshots/m3-restic");
+    let inner = InMemoryVolume::new("testshare");
+    let repo = Path::new("/Volumes/testshare/Browse snapshots/test-restic");
     repo_shaped(&inner, repo).await;
     let manager = VolumeManager::new();
     manager.register("restic-nested-name", Arc::new(inner));
@@ -335,7 +336,7 @@ async fn a_replaced_parent_gets_a_new_view() {
         .volume
         .expect("before");
 
-    let reconnected = InMemoryVolume::new("naspi");
+    let reconnected = InMemoryVolume::new("testshare");
     repo_shaped(&reconnected, Path::new(REPO)).await;
     manager.force_register("restic-replaced", Arc::new(reconnected));
 
@@ -361,9 +362,9 @@ async fn a_replaced_parent_gets_a_new_view() {
 /// re-visiting an evicted one re-registers it.
 #[tokio::test]
 async fn the_lru_caps_how_many_views_stay_registered() {
-    let inner = InMemoryVolume::new("naspi");
+    let inner = InMemoryVolume::new("testshare");
     let repos: Vec<PathBuf> = (0..=RESTIC_LRU_CAP)
-        .map(|index| PathBuf::from(format!("/Volumes/naspi/repo{index}")))
+        .map(|index| PathBuf::from(format!("/Volumes/testshare/repo{index}")))
         .collect();
     for repo in &repos {
         repo_shaped(&inner, repo).await;
@@ -387,16 +388,19 @@ async fn the_lru_caps_how_many_views_stay_registered() {
 /// repo, which is what `inspect_file` and the index router route by.
 #[tokio::test]
 async fn mount_id_for_path_names_the_parent_not_the_view() {
-    let inner = InMemoryVolume::new("naspi").with_root("/Volumes/naspi");
+    let inner = InMemoryVolume::new("testshare").with_root("/Volumes/testshare");
     repo_shaped(&inner, Path::new(REPO)).await;
     let manager = VolumeManager::new();
-    manager.register("naspi", Arc::new(inner));
+    manager.register("testshare", Arc::new(inner));
 
     let inside = Path::new(VIEW).join("latest/Users/me");
-    assert_eq!(manager.resolve("naspi", &inside).await.routed, Some(RoutedKind::Restic));
+    assert_eq!(
+        manager.resolve("testshare", &inside).await.routed,
+        Some(RoutedKind::Restic)
+    );
     assert_eq!(
         manager.mount_id_for_path(&inside.to_string_lossy()).as_deref(),
-        Some("naspi")
+        Some("testshare")
     );
 }
 
@@ -418,9 +422,9 @@ async fn entering_the_row_lists_the_snapshots() {
     use cmdr_restic::test_fixtures::{FixtureRepo, unlock};
     use std::time::{Duration, SystemTime};
 
-    let inner = InMemoryVolume::new("naspi");
+    let inner = InMemoryVolume::new("testshare");
     let fixture = FixtureRepo::init("pw");
-    fixture.add_snapshot(SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_000_000), "m3");
+    fixture.add_snapshot(SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_000_000), "test-host");
     fixture.write_into(&inner, Path::new(REPO)).await;
     let manager = VolumeManager::new();
     manager.register("restic-end-to-end", Arc::new(inner));
@@ -443,4 +447,102 @@ async fn entering_the_row_lists_the_snapshots() {
         .collect();
     assert_eq!(names.len(), 2, "one snapshot plus latest: {names:?}");
     assert!(names.iter().any(|name| name == "latest"), "{names:?}");
+}
+
+/// End to end (#631): a real repo whose snapshot holds a real zip. The zip FILE
+/// is the view's (a file in the backup, copyable as bytes), and everything inside
+/// it is an archive read THROUGH the view: listed, read, and refused every write,
+/// since a snapshot can't be rewritten.
+#[tokio::test]
+async fn a_zip_inside_a_snapshot_browses_as_an_archive_over_the_view() {
+    use cmdr_archive::test_fixtures::{build_zip, dir, stored};
+    use cmdr_restic::test_fixtures::{FixtureRepo, unlock};
+    use std::time::{Duration, SystemTime};
+
+    let source = crate::test_support::TestDir::new("restic-zip-in-snapshot");
+    let zip_bytes = build_zip(&[
+        stored("readme.txt", b"hello from the backup".to_vec()),
+        dir("docs/"),
+        stored("docs/notes.txt", b"inner notes".to_vec()),
+    ]);
+    std::fs::write(source.join("bundle.zip"), &zip_bytes).expect("source zip");
+    let fixture = FixtureRepo::init("pw");
+    fixture.backup(&source, SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_000_000));
+    let inner = InMemoryVolume::new("testshare");
+    fixture.write_into(&inner, Path::new(REPO)).await;
+    let manager = VolumeManager::new();
+    manager.register("restic-zip-browse", Arc::new(inner));
+    let view = manager
+        .resolve("restic-zip-browse", Path::new(VIEW))
+        .await
+        .volume
+        .expect("the view");
+    let restic = view
+        .as_any()
+        .downcast_ref::<cmdr_restic::ResticVolume>()
+        .expect("a restic view");
+    assert!(unlock(restic, "pw").await);
+    let canonical = std::fs::canonicalize(&*source).expect("canonical source");
+    let zip = Path::new(VIEW)
+        .join("latest")
+        .join(canonical.strip_prefix("/").expect("absolute"));
+    let zip = zip.join("bundle.zip");
+
+    // Acting ON the zip (copy it out, view it, drag it) gets the backup's file;
+    // only a listing enters it.
+    let file = manager.resolve("restic-zip-browse", &zip).await;
+    assert_eq!(
+        file.routed,
+        Some(RoutedKind::Restic),
+        "the zip itself is a file in the backup"
+    );
+    let file = file.volume.expect("the view");
+    let meta = file.get_metadata(&zip).await.expect("the backed-up zip");
+    assert!(!meta.is_directory);
+    assert_eq!(meta.size, Some(zip_bytes.len() as u64));
+    let entered = manager.resolve_to_list("restic-zip-browse", &zip).await;
+    assert_eq!(
+        entered.routed,
+        Some(RoutedKind::ArchiveInSnapshot),
+        "a listing enters it"
+    );
+
+    let inside = manager.resolve("restic-zip-browse", &zip.join("docs")).await;
+    assert_eq!(inside.routed, Some(RoutedKind::ArchiveInSnapshot));
+    assert_eq!(inside.path, zip.join("docs"), "the path travels through untouched");
+    let archive = inside.volume.expect("the archive");
+    assert!(
+        archive.as_any().downcast_ref::<cmdr_archive::ArchiveVolume>().is_some(),
+        "an archive volume serves the inside"
+    );
+    let mut names: Vec<String> = archive
+        .list_directory(&zip, None)
+        .await
+        .expect("lists the archive's root")
+        .into_iter()
+        .map(|entry| entry.name)
+        .collect();
+    names.sort();
+    assert_eq!(names, ["docs", "readme.txt"]);
+    let notes = archive
+        .list_directory(&zip.join("docs"), None)
+        .await
+        .expect("lists a folder inside");
+    assert_eq!(notes.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["notes.txt"]);
+    let mut stream = archive
+        .open_read_stream(&zip.join("readme.txt"))
+        .await
+        .expect("opens an entry");
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next_chunk().await {
+        bytes.extend_from_slice(&chunk.expect("a chunk"));
+    }
+    assert_eq!(bytes, b"hello from the backup");
+
+    let kind = RoutedKind::ArchiveInSnapshot;
+    assert!(
+        !kind.takes_writes() && !kind.can_give_up_files(),
+        "a snapshot is never rewritten"
+    );
+    assert!(kind.is_archive(), "every archive reader treats it as one");
 }

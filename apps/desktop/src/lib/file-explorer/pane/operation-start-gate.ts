@@ -91,7 +91,7 @@ export function announceRowsStillSettling(mcpRequestId: string | undefined): voi
  * returns whether the caller should stop.
  *
  * The MCP tools are refused in Rust before they ever reach the frontend
- * (`mcp/executor/mod.rs::refuse_while_dialog_blocks`), so in practice this catches
+ * (`tools/actions/mod.rs::refuse_while_dialog_blocks`), so in practice this catches
  * the native menu, whose items stay clickable whatever is on screen.
  */
 export function operationStartIsBlocked(mcpRequestId?: string): boolean {
@@ -99,4 +99,55 @@ export function operationStartIsBlocked(mcpRequestId?: string): boolean {
   if (!blockedBy) return false
   announceOperationBlocked(blockedBy, mcpRequestId)
   return true
+}
+
+/**
+ * Runs what opens a dialog for an MCP tool and answers its round trip: `ok` once
+ * the dialog is showing, else a failure, so a press that went nowhere never leaves
+ * the tool waiting out its budget. Whoever refused first (the start gate, the row
+ * wait, `refuseOpening`) has already answered, and the tool takes the first answer
+ * for a request. With no round trip, it only runs `open`.
+ */
+export async function answeringDialogOpen(
+  mcpRequestId: string | undefined,
+  open: () => Promise<boolean> | boolean,
+): Promise<void> {
+  if (mcpRequestId === undefined) {
+    await open()
+    return
+  }
+  try {
+    const opened = await open()
+    await emit(
+      'mcp-response',
+      opened
+        ? { requestId: mcpRequestId, ok: true }
+        : {
+            requestId: mcpRequestId,
+            ok: false,
+            refusal: 'nothingOpened',
+            error: 'Nothing opened: the pane has nothing to act on right now.',
+          },
+    )
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e)
+    await emit('mcp-response', { requestId: mcpRequestId, ok: false, error })
+  }
+}
+
+/**
+ * Says why a dialog won't open: an MCP caller hears it typed on its round trip, and
+ * no alert goes up over what the person is doing; a person gets `tellPerson`.
+ */
+export function refuseOpening(
+  mcpRequestId: string | undefined,
+  refusal: { kind: 'readOnly' | 'destination' | 'homeFolder'; message: string },
+  tellPerson: () => void,
+): void {
+  if (mcpRequestId === undefined) {
+    tellPerson()
+    return
+  }
+  log.info('Not opening a dialog for an MCP tool: {kind}', { kind: refusal.kind })
+  void emit('mcp-response', { requestId: mcpRequestId, ok: false, refusal: refusal.kind, error: refusal.message })
 }

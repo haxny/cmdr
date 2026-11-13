@@ -150,8 +150,11 @@ export async function runTagTextTool(
 
 /** A save the lists refused: `refusal` says why (`listFull`, or `empty` for no name or no step). */
 export class ReplacePresetRefused extends Error {
-  constructor(readonly refusal: ReplacePresetRefusal) {
+  readonly refusal: ReplacePresetRefusal
+
+  constructor(refusal: ReplacePresetRefusal) {
     super(`The Replace list wasn't saved: ${refusal.type}`)
+    this.refusal = refusal
     this.name = 'ReplacePresetRefused'
   }
 }

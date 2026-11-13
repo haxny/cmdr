@@ -19,12 +19,16 @@ consequences the code is shaped around:
 
 - **Starting the server is a one-shot.** `server::AdbEndpoint::connect` answers a refused loopback connect with one
   `adb -P <port> start-server` per process, through the binary `server::locate_adb_binary` finds: the path the app
-  configured (`set_adb_binary_override`, from `fileOperations.adbBinaryPath`) first, then `$ADB`, `$PATH`,
-  `$ANDROID_HOME/platform-tools`, `$ANDROID_SDK_ROOT/platform-tools`, `~/Library/Android/sdk/platform-tools`, then the
-  Homebrew and `/usr/local` bins. ❗ The override wins only while it is RUNNABLE: a path that went stale (an SDK moved,
-  a typo saved in Settings) falls through to the search rather than making every device vanish. No binary is
-  `AdbConnectError::AdbNotInstalled`; a second refusal after a start is `ServerUnreachable`, and both are the user's to
-  look at. `AdbEndpoint::at(addr)` (fixtures, a forwarded port) never starts anything.
+  configured (`set_adb_binary_override`, from `fileOperations.adbBinaryPath`) first, then `$ADB`, then this OS's search:
+  `$PATH`, `$ANDROID_HOME/platform-tools`, `$ANDROID_SDK_ROOT/platform-tools`, Android Studio's default SDK
+  (`~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux, `%LOCALAPPDATA%\Android\Sdk` on Windows), then the
+  package-manager bins (Homebrew's two on macOS, `/usr/local/bin` on Linux), all as `adb.exe` on Windows. Each OS's list
+  is data in `src/server/binary_search.rs` (tested for all three on every OS), and `src/server/platform/` picks this
+  OS's and says what's runnable. ❗ The settings description (`settings.fileOperations.adbBinaryPath.description`) names
+  only what this search covers: change both together. ❗ The override wins only while it is RUNNABLE: a path that went
+  stale (an SDK moved, a typo saved in Settings) falls through to the search rather than making every device vanish. No
+  binary is `AdbConnectError::AdbNotInstalled`; a second refusal after a start is `ServerUnreachable`, and both are the
+  user's to look at. `AdbEndpoint::at(addr)` (fixtures, a forwarded port) never starts anything.
 - **One socket per operation, no shared session.** Every sync operation opens its own `sync:` socket and closes it with
   the operation. A shared session behind a mutex deadlocks a same-volume copy (the source stream holds it while the
   destination write waits) and parks every listing while a transfer is paused mid-file. The server multiplexes sockets
@@ -88,7 +92,8 @@ only the low nine bits anyway.
   read on the wire: `open_read_stream_at_offset` reads and discards up to the offset (§ "Known gaps").
 - `SEND` + len + `path,mode` → then repeated `DATA` + len + bytes, then `DONE` + mtime(u32) → `OKAY` + 0 or `FAIL` +
   len + message. `SND2` (feature `sendrecv_v2`) sends `SND2` + len + path then `SND2` + mode(u32) + flags(u32), then the
-  same data stream. `SEND` truncates on open, which is why every write here stages (§ "The `Volume` answers").
+  same data stream. `SEND` truncates on open, which is why only a name the caller owns is written in place (§ "The
+  `Volume` answers").
 
 **Compression** (`lz4.rs`, on when the device advertises `sendrecv_v2_lz4`). `sendrecv_v2` alone doesn't promise it:
 each algorithm is its own feature, and a device that doesn't know a flag answers `FAIL` + `unknown flags`, so the flag
@@ -119,6 +124,10 @@ other two: `docs/notes/adb-sendrecv-compression-2026-10-30.md`.
 own buffer) are `AdbError::Protocol`, and so is an LZ4 block past its frame's maximum. Before the caps, one hostile
 `DNT2` or stderr frame allocated 4 GiB; the `adb_sync` and `adb_shell` fuzz targets (`fuzz/DETAILS.md`) found both
 within a few hundred runs, and `sync_test.rs` / `shell_test.rs` pin them. `adb_lz4` holds the frame reader to the same.
+
+**A listed name is one path segment or it's dropped.** The device names each `DENT`/`DNT2` entry, and the volume joins
+the name onto the listed folder, so an empty name, `.`, `..`, or one holding a `/` would list a path naming some other
+file. `push_entry` drops them, as `cmdr-nfs` does; `adb_sync` asserts it.
 
 **Shell** (`shell.rs`): `shell,v2,raw:<cmd>` (feature `shell_v2`) frames stdout, stderr, and the exit code as packets
 `[id: u8][len: u32 LE][payload]` with ids `0` stdin, `1` stdout, `2` stderr, `3` exit (payload one byte). A device
@@ -209,12 +218,14 @@ The volume is device-anchored, the same shape MTP has, and every answer below fo
   on the host can open a device path.
 - **`create_directory_errors_on_existing_dir` → false.** `mkdir -p` is the verb, and it is idempotent by design.
 - **Streams**: `open_read_stream` is one `RECV` socket per file, chunk by chunk; `read_range` is one bounded device-side
-  `dd` window rather than an archive-sized prefix transfer; `write_from_stream` is one `SEND` socket per file into a
-  staging sibling (`<dir>/<name>.cmdr-tmp-<uuid>` from `cmdr_fs::staging::temp_sibling_name`: the house marker, so a
-  leftover is filtered from every pane, with the name shortened when the whole wouldn't fit the house 143-byte cap),
-  then `mv -f` via the shell. Both `Known` and `Unknown` lengths stream through the same path and report bytes actually
-  sent with the caller's explicit expected length. Any failure removes the staging name. ❌ Never collect a whole file
-  into a `Vec<u8>`.
+  `dd` window rather than an archive-sized prefix transfer; `write_from_stream` is one `SEND` socket per file. Under
+  `CreateOrReplace` it goes straight to `dest`, a name the caller owns (the transfer engine's own `.cmdr-tmp-*`, which
+  it lands itself), and any failure removes what's there. Under `CreateNew` it goes into a staging sibling
+  (`<dir>/<name>.cmdr-tmp-<uuid>` from `cmdr_fs::staging::temp_sibling_name`: the house marker, so a leftover is
+  filtered from every pane, with the name shortened when the whole wouldn't fit the house 143-byte cap), then `mv -f`
+  via the shell, and any failure removes the staging name. Both `Known` and `Unknown` lengths stream through the same
+  path and report bytes actually sent with the caller's explicit expected length. ❌ Never collect a whole file into a
+  `Vec<u8>`.
 - **Two accepted TOCTOU windows**: `create_file` and a `force = false` rename each `stat` the destination first and
   refuse on a hit. Neither can be atomic on this protocol: `SEND` truncates unconditionally and `mv -n` exits 0 whether
   it moved or not (verified on Android 14 `toybox 0.8.9`, 2026-09-01). The window is one round trip on a device only
@@ -277,12 +288,17 @@ server's text (`Refused`) is a log diagnostic; ❌ branching on it is what `erro
 maps it to the `Volume` vocabulary for an operation on `path` in one place: `ENOENT` → `NotFound(path)`,
 `EACCES`/`EPERM` → `PermissionDenied { path, raw_os_error: None }` (❗ `None`: the errno is the device's, and carrying
 it would earn macOS-only "unlock it in Finder" advice), `EEXIST` → `AlreadyExists(path)`, `EISDIR` →
-`IsADirectory(path)`, `ENAMETOOLONG` → `InvalidName(path)`, `ENOTEMPTY` → an `IoError` carrying the HOST's `ENOTEMPTY`
-number (the device numbers it 39, macOS 66; the app's classifier re-dispatches on `raw_os_error`, so the translation
-happens here, as `cmdr-sftp` does it), `EROFS` → `ReadOnly(path)`, `ENOSPC` → `StorageFull`. Anything else is an
-`IoError` with the raw number. `volume_error_from_adb` maps the transport's shapes (`DeviceGone` → `DeviceDisconnected`,
-`Timeout` → `ConnectionTimeout`, `Cancelled` → `Cancelled`); a `FAIL` text from the sync service lands as an
-unclassified `IoError` with the text in `message` for the log.
+`IsADirectory(path)`, `ENAMETOOLONG` → `InvalidName(path)`, `EROFS` → `ReadOnly(path)`, `ENOSPC` → `StorageFull`.
+Anything else goes through `DEVICE_ERRNO_CLASSES`, the Linux-numbered errno → `OsErrorClass` table, and lands as
+`VolumeError::io_of_class`: an `IoError` carrying the HOST's code for that class (the device numbers `ENOTEMPTY` 39,
+macOS 66; the app's classifiers read the class off `raw_os_error`, so the translation happens here, as `cmdr-sftp` does
+it). ❗ An errno the table doesn't name carries `raw_os_error: None`, ❌ never the device's number: Linux 70 (`ECOMM`)
+is macOS's `ESTALE`, 57 (`EBADSLT`) its `ENOTCONN`, 60 (`ENOSTR`) its `ETIMEDOUT`, and 35 (`EDEADLK`) its `EAGAIN`, so a
+raw pass-through got a rare device error retried as a dropped link or flagged as a stale mount. The number stays in
+`message` for the log. ❗ The table is literal numbers, ❌ never `libc::` constants (those are the host's); a Linux-only
+test checks every row against the OS's own table. `volume_error_from_adb` maps the transport's shapes (`DeviceGone` →
+`DeviceDisconnected`, `Timeout` → `ConnectionTimeout`, `Cancelled` → `Cancelled`); a `FAIL` text from the sync service
+lands as an unclassified `IoError` with the text in `message` for the log.
 
 **A shell failure is classified by a follow-up probe, never by stderr.** `shell,v2` gives an exit code, which says "no"
 and nothing else; `mkdir`, `rm`, and `mv` print their reason to stderr in `toybox`'s wording, which is for people and
@@ -349,9 +365,10 @@ A cell lives with whatever it **asserts**, never with whatever it connects to.
   `/storage/self/primary` → `/storage/emulated/0` chain the index cells walk (a phone's own, verified on Pixel 9 Pro XL,
   Android 17, `adb shell readlink /sdcard /storage/self/primary`, 2026-09-11), plus `host:track-devices` with
   `push_devices` for scripted hotplug, `drop_connections` / `stop` for faults, `hold_answers` / `release_answers` to
-  hold a dial provably in flight, and `requests` (every service request, in order) for counting dials or proving none
-  happened. `volume/testing.rs` holds the volume-level fixtures on top of it. No `adb` binary, no device, no Docker:
-  every cell runs in the unit lane.
+  hold a dial provably in flight, `set_device_round_trip` to model the USB hop before every device service, and
+  `requests` (every service request, in order) for counting dials or round trips, or proving none happened.
+  `volume/testing.rs` holds the volume-level fixtures on top of it. No `adb` binary, no device, no Docker: every cell
+  runs in the unit lane.
 - **App-side** (`apps/desktop/src-tauri/src/adb/`): anything driving `cmdr-operations`, the volume registry,
   `volume_listing::complete`, or the listing cache. The transfer engine's cells sit beside the SFTP suite, in
   `apps/desktop/src-tauri/src/operations_host/backend_suites/adb_transfer_test.rs`; the list of what exists is
@@ -376,18 +393,29 @@ A cell lives with whatever it **asserts**, never with whatever it connects to.
   no gain elsewhere (`docs/notes/adb-sendrecv-compression-2026-10-30.md`). LZ4 has no opt-out and no per-file choice;
   the numbers show it neutral on already-compressed data, from one idle phone on AC power, so a phone on battery is the
   open question.
-- **Bulk writes run at `adb push` speed; small files pay about 260 ms EACH.** `SEND` frames at the protocol's 64 KiB
+- **Bulk writes run at `adb push` speed; small files pay in round trips.** `SEND` frames at the protocol's 64 KiB
   maximum with no per-chunk round trip, so one large file lands as fast as the CLI does (about 28 MB/s through Cmdr
   against 31 to 35 MB/s for `adb push`, same cable, same minute). A copy of many small files is another story: 200 files
-  of 20 KB took 52 s where `adb push` of the folder took under 10 s for those plus 300 MB. The cost is round trips, not
-  bytes: each file is staged TWICE and moved twice. The transfer engine streams into its own `<name>.cmdr-tmp-<uuid>`;
-  `write_from_stream` stages that AGAIN as `<name>.cmdr-tmp-<uuid>.cmdr-tmp-<uuid>` (shortened to fit), stats the
-  target, and `mv -f`s it onto the engine's temp (about 135 ms); then the engine's landing rename stats and `mv`s once
-  more (about 125 ms). A device shell round trip is about 60 ms, and every stat opens its own sync socket. (Measured on
-  a Pixel 9 Pro XL over USB, dev build, 2026-09-30.) The inner stage is redundant when the caller is already writing to
-  a staging name, which would save one `mv` and one stat per file. It stays for now because telling "the caller staged
-  this" from the NAME is the inference `cmdr_fs::staging` warns against; the clean fix is for the caller to say so (a
-  write mode, or a capability the engine reads), which touches the `Volume` trait.
+  of 20 KB took 52 s (about 260 ms each) where `adb push` of the folder took under 10 s for those plus 300 MB. A device
+  shell round trip is about 60 ms, and every stat opens its own sync socket. (Measured on a Pixel 9 Pro XL over USB, dev
+  build, 2026-09-30, BEFORE the fix below.)
+  - **What a file costs now: seven device round trips**, down from nine. The engine's probe of the name, the `SEND` onto
+    its temp, the patch's stat of that temp, the landing rename's stat of the free name, its `mv`, the rename patch's
+    stat, and the engine's read-back. The two gone (#339): `write_from_stream` used to stage the engine's temp AGAIN (a
+    `<name>.cmdr-tmp-<uuid>.cmdr-tmp-<uuid>` `mv -f`ed onto it), and `rename` stat'ed its source before every `mv`. The
+    caller says the name is its own with `WriteMode::CreateOrReplace` (the house meaning: SFTP, SMB, WebDAV, and local
+    disk all write that mode in place), so nothing is inferred from the name; a missing source is asked about only once
+    `mv` fails, or before an empty folder gives way to it. Pinned by
+    `apps/desktop/src-tauri/src/operations_host/backend_suites/adb_small_files_test.rs` (one `mv` per file, a round-trip
+    budget).
+  - **Measured on the fake, not a phone**: 20 files of 20 KB, the fake waiting 30 ms before every device service
+    (`FakeAdbServer::set_device_round_trip`, a model of the USB hop), three runs each: 304, 311, and 364 ms per file
+    (9.30 round trips) before, 240, 256, and 260 ms (7.30) after. With no modeled wait both are a few ms per file.
+    (`CMDR_ADB_BENCH=1 cargo nextest run -p cmdr --no-capture adb_small_files_test::bench`, M-series Mac, 2026-11-03.)
+    On the Pixel, one shell `mv` (about 60 ms) and one sync stat less per file; the inner stage alone measured about 135
+    ms there, so expect a saving of that order. ❗ Unverified on a device.
+  - **What's left**: the two patch stats (a phone has no watcher, so the patch is what keeps a pane honest, and the
+    index reads it too) and the engine's own probe and read-back. Batching them is engine-side work.
 - **Wireless debugging** (`adb pair`) is out of scope: the server owns pairing, and a paired device appears in
   `track-devices` like any other.
 

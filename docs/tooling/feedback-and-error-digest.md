@@ -7,12 +7,12 @@ bundle links the digest carries expire after 24 hours, while the bundles themsel
 ## The triage board comes first
 
 Every crash, error report (hand-written or auto-sent), and feedback message from a release build is filed as an issue in
-the **private** `vdavid/cmdr-reports` repo, which is the board David prioritizes on. Reach for it before the stores
+the **private** `getcmdr/cmdr-reports` repo, which is the board David prioritizes on. Reach for it before the stores
 below when the question is "what's waiting on me" rather than "what exactly happened in this bundle":
 
 ```bash
-gh issue list --repo vdavid/cmdr-reports --label needs-reply
-gh issue view <n> --repo vdavid/cmdr-reports --comments
+gh issue list --repo getcmdr/cmdr-reports --label needs-reply
+gh issue view <n> --repo getcmdr/cmdr-reports --comments
 ```
 
 Each issue's BODY is technical only (report id, versions, R2 key). The note, the reply-to address, and the bundle link
@@ -23,6 +23,19 @@ predates 2026-10-14 may have no card at all (back then only hand-written reports
 
 How the filing works, and the invariants that keep private data off the public repo: `apps/api-server/DETAILS.md` § The
 reports repo.
+
+### Replying to a reporter, and closing their card
+
+Two rules, because a report's side questions are what get lost: on 2026-10-20 a reply covered a reporter's big fixes,
+then four cards closed in one command with no note, and three questions plus a fixed bug went unanswered for weeks.
+
+- **Map every ask before drafting.** List each question and bug the person raised, from the card notes AND the whole
+  email thread (follow-ups and later emails included), and show David which line of the draft answers each one. An ask
+  with no line gets one anyway: "tracked in getcmdr/cmdr#N" or "not yet, here's why".
+- **Close a card only with a closing note.** A card with a reply-to closes with a comment like
+  `Replied 2026-10-20: answered A, B; still open: C → getcmdr/cmdr#N`. Take `needs-reply` off only once every ask in the
+  note has an answer the person actually received; an open ask keeps the card open or moves to a linked issue named in
+  the note.
 
 The `/feedback-and-error-digest-from-app` command (`.claude/commands/`) drives the whole flow; this doc is the access
 recipe it points to. Read-only: never write or delete here without explicit approval (`no-external-actions`).
@@ -36,7 +49,7 @@ Both stores are reached with the Cloudflare API token already on this machine:
 
 Cloudflare account id: `6a4433bf11c3cf86feda057f76f47991` (also printed by `wrangler whoami`; not a secret).
 
-## Feedback (D1 table `feedback` in `cmdr-telemetry`)
+## Feedback (D1 table `feedback` in `cmdr-telemetry-eu`)
 
 One row per submission, written by `POST /feedback`. Columns (see `apps/api-server/migrations/0007_feedback.sql`):
 `id, created_at, feedback, email, app_version, os_version, build_mode, error_report_id`. `email` is the optional
@@ -49,7 +62,7 @@ space, no `T`, no offset) so a plain `YYYY-MM-DD` bound compares lexicographical
 
 ```bash
 cd apps/api-server
-npx wrangler d1 execute cmdr-telemetry --remote --json \
+npx wrangler d1 execute TELEMETRY_DB --remote --json \
   --command "SELECT id, created_at, feedback, email, app_version, os_version, build_mode, error_report_id \
              FROM feedback WHERE created_at >= '2026-05-30' ORDER BY created_at DESC"
 ```
@@ -68,7 +81,7 @@ message that arrived since the last one (none arrived, no email), each entry lin
 `FEEDBACK_NOTIFICATION_EMAIL`, falling back to `CRASH_NOTIFICATION_EMAIL`. Rendering, the reply-to rule, and why the job
 stamps `notified_at` after the send rather than before: `apps/api-server/DETAILS.md` § Cron handler.
 
-## Error reports (R2 bucket `cmdr-error-reports`)
+## Error reports (R2 bucket `cmdr-error-reports-eu`)
 
 Bundles are keyed `error-reports/{prod|dev}/YYYY-MM-DD/{ERR-XXXXX}-{uuid}.zip`. Default to the `prod` prefix only; `dev`
 is mostly E2E/test noise. 90-day lifecycle TTL on the bucket.
@@ -99,7 +112,7 @@ TOKEN=$(secret CLOUDFLARE_API_TOKEN)
 for i in $(seq 0 90); do
   d=$(date -v-${i}d +%Y-%m-%d)   # GNU date: date -d "-$i day" +%Y-%m-%d
   hit=$(timeout 15 curl -s --max-time 12 </dev/null \
-    "https://api.cloudflare.com/client/v4/accounts/$ACC/r2/buckets/cmdr-error-reports/objects?prefix=error-reports/prod/$d&per_page=100" \
+    "https://api.cloudflare.com/client/v4/accounts/$ACC/r2/buckets/cmdr-error-reports-eu/objects?prefix=error-reports/prod/$d&per_page=100" -H "cf-r2-jurisdiction: eu" \
     -H "Authorization: Bearer $TOKEN" | jq -r '.result[]?.key' | grep ERR-ABXW4)
   [ -n "$hit" ] && { echo "$hit"; break; }
 done
@@ -120,7 +133,7 @@ the window without downloading anything:
 
 ```bash
 ACC=6a4433bf11c3cf86feda057f76f47991
-curl -s --max-time 25 "https://api.cloudflare.com/client/v4/accounts/$ACC/r2/buckets/cmdr-error-reports/objects?prefix=error-reports/prod/2026-05-30&per_page=100" \
+curl -s --max-time 25 "https://api.cloudflare.com/client/v4/accounts/$ACC/r2/buckets/cmdr-error-reports-eu/objects?prefix=error-reports/prod/2026-05-30&per_page=100" -H "cf-r2-jurisdiction: eu" \
   -H "Authorization: Bearer $TOKEN" \
   | jq -r '.result[]? | [.custom_metadata.id, .custom_metadata.kind, .custom_metadata.appVersion, .custom_metadata.osVersion, .last_modified] | @tsv'
 ```
@@ -137,7 +150,7 @@ Download a bundle by URL-encoding the slashes in its key:
 
 ```bash
 enc=$(printf '%s' "$key" | sed 's|/|%2F|g')
-curl -s --max-time 60 -o "$id.zip" "https://api.cloudflare.com/client/v4/accounts/$ACC/r2/buckets/cmdr-error-reports/objects/$enc" \
+curl -s --max-time 60 -o "$id.zip" "https://api.cloudflare.com/client/v4/accounts/$ACC/r2/buckets/cmdr-error-reports-eu/objects/$enc" -H "cf-r2-jurisdiction: eu" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -156,7 +169,7 @@ key, the note and reply-to, `issue_number`, `notified_at`), deleted with the bun
 the quickest way to its note and card:
 
 ```bash
-npx wrangler d1 execute cmdr-telemetry --remote --json \
+npx wrangler d1 execute TELEMETRY_DB --remote --json \
   --command "SELECT short_id, created_at, kind, user_note, email, issue_number FROM error_reports WHERE short_id = 'ERR-ABXW4'"
 ```
 

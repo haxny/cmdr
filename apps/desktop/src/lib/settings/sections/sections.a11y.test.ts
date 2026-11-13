@@ -15,6 +15,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { withCapabilities } from '#lib/platform/test-platform.js'
 import { createRawSnippet, mount, tick, type ComponentProps } from 'svelte'
 import { computeAccessibleDescription } from 'dom-accessibility-api'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
@@ -43,7 +44,7 @@ const bindingCommands = vi.hoisted(() => ({
   listTrustedWebdavCertificates: vi.fn(() =>
     Promise.resolve([
       {
-        host: 'nas.local',
+        host: 'testnas.local',
         port: 5006,
         fingerprint: 'CD:6F:DC:7C:4B:21:C9:B5:28:58:69:B3:4E:5C:68:B8:55:26:2C:0A:5C:06:7A:8A:2D:BF:BD:FA:AE:C2:9B:E7',
         approvedAt: '2026-10-20T10:00:00Z',
@@ -51,12 +52,12 @@ const bindingCommands = vi.hoisted(() => ({
     ]),
   ),
   listSmbLinkConsents: vi.fn(() =>
-    Promise.resolve([{ server: 'nas.local', target: 'fs01.example.com', approvedAt: '2026-10-31T10:00:00Z' }]),
+    Promise.resolve([{ server: 'testnas.local', target: 'fs01.example.com', approvedAt: '2026-10-31T10:00:00Z' }]),
   ),
   listTrustedSftpHostKeys: vi.fn(() =>
     Promise.resolve([
       {
-        host: 'nas.local',
+        host: 'testnas.local',
         port: 22,
         algorithm: 'ssh-ed25519',
         fingerprint: 'SHA256:9GbJ2r0Ck9tqZ6y5rQ0m8kFq1sWl4pS2vNbXcYdEfGh',
@@ -94,14 +95,6 @@ const bindingCommands = vi.hoisted(() => ({
       timedOut: false,
     }),
   ),
-}))
-
-// `isMacOS()` reads false under jsdom on every host. Off by default, as the real
-// check answers here; the blocks whose rows render on macOS only switch it on.
-const isMacOS = vi.hoisted(() => vi.fn(() => false))
-vi.mock('#lib/shortcuts/key-capture.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#lib/shortcuts/key-capture.js')>()),
-  isMacOS: () => isMacOS(),
 }))
 
 vi.mock('#lib/ipc/bindings.js', async (importOriginal) => ({
@@ -547,7 +540,7 @@ describe('McpServerSection a11y', () => {
 })
 
 /**
- * Tier 3 a11y tests for `NavigationAndFileOpsSection.svelte`, on macOS so the Text
+ * Tier 3 a11y tests for `NavigationAndFileOpsSection.svelte`, with both capabilities so the Text
  * editor and Terminal cards render too.
  */
 describe('NavigationAndFileOpsSection a11y', () => {
@@ -560,13 +553,7 @@ describe('NavigationAndFileOpsSection a11y', () => {
     return undefined
   })
 
-  beforeEach(() => {
-    isMacOS.mockReturnValue(true)
-  })
-
-  afterEach(() => {
-    isMacOS.mockReturnValue(false)
-  })
+  beforeEach(() => withCapabilities('textEditorChoice', 'openTerminalHere'))
 
   it('default has no a11y violations', async () => {
     const target = container()

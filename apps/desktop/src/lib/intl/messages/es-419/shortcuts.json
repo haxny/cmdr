@@ -3,9 +3,17 @@
   "@shortcuts.list.addedTooltip": {
     "sourceHash": "f52c88f"
   },
-  "shortcuts.conflict.systemShortcut": "macOS suele usar {combo} ({label}), así que puede que nunca llegue a Cmdr. Puedes liberarla en Configuración del Sistema > Teclado.",
+  "shortcuts.conflict.bareKey": "Lo sentimos, al escribir {combo} en la lista de archivos se filtra o se salta a un archivo, así que aquí no puede ser un atajo. Intenta agregar un modificador.",
+  "@shortcuts.conflict.bareKey": {
+    "sourceHash": "9b04204"
+  },
+  "shortcuts.conflict.shiftLetter": "Lo sentimos, {combo} es la forma de escribir una mayúscula, así que no puede ser un atajo. Intenta agregar otro modificador.",
+  "@shortcuts.conflict.shiftLetter": {
+    "sourceHash": "332a220"
+  },
+  "shortcuts.conflict.systemShortcut": "macOS suele usar {combo} ({label}), así que puede que el atajo nunca llegue a Cmdr. Puedes liberarlo en Configuración del Sistema > Teclado.",
   "@shortcuts.conflict.systemShortcut": {
-    "sourceHash": "3c00012"
+    "sourceHash": "fe16dbe"
   },
   "shortcuts.section.pressEscToClear": "Presiona ESC para borrar",
   "@shortcuts.section.pressEscToClear": {
@@ -38,5 +46,13 @@
   "shortcuts.window.editInSettings": "Editar atajos en Configuración",
   "@shortcuts.window.editInSettings": {
     "sourceHash": "faa5b37"
+  },
+  "shortcuts.section.resetAllConfirm": "¿Restablecer todos los atajos de teclado a sus valores predeterminados?",
+  "@shortcuts.section.resetAllConfirm": {
+    "sourceHash": "3267d39"
+  },
+  "shortcuts.conflict.takenByLinuxDesktops": "En {desktops}, el escritorio suele reservarse {combo}, así que puede que el atajo nunca llegue a Cmdr. Puedes liberarlo en la configuración de teclado de tu escritorio.",
+  "@shortcuts.conflict.takenByLinuxDesktops": {
+    "sourceHash": "458f0fd"
   }
 }

@@ -328,6 +328,9 @@ pub enum FaultyOp {
     ReadStream,
     /// `write_from_stream`.
     WriteFromStream,
+    /// `flush_writes`, the closing device barrier: a drive that took every
+    /// write and then wouldn't confirm them. Never matched by path.
+    FlushWrites,
 }
 
 /// One armed fault: the Nth call to `op` fails with `error`, every other call
@@ -446,6 +449,14 @@ impl<V: Volume + 'static> FaultyVolume<V> {
         self.calls.lock_ignore_poison().get(&op).copied().unwrap_or(0) >= armed.nth
     }
 
+    /// How many calls to `op` this wrapper saw: every call when nothing is
+    /// armed on `op`, only the ones at its path when a fault is armed
+    /// [`at`](Self::failing_call_at) one. For a cell that pins a call COUNT,
+    /// like "N loose files cost far fewer than N barriers" (#1148).
+    pub fn calls_to(&self, op: FaultyOp) -> usize {
+        self.calls.lock_ignore_poison().get(&op).copied().unwrap_or(0)
+    }
+
     /// Hands back the inner volume's opened stream, broken on its first read
     /// when this open is the one [`FaultyOp::ReadStream`] is armed on.
     fn breaking_its_first_read<'a>(&'a self, path: &Path, opened: OpeningStream<'a>) -> OpeningStream<'a> {
@@ -465,7 +476,10 @@ impl<V: Volume + 'static> FaultyVolume<V> {
     /// Counts this call to `op` at `path` and returns the error if it's the
     /// armed one. A fault armed at another path neither counts nor fires here.
     fn fault_for(&self, op: FaultyOp, path: &Path) -> Option<VolumeError> {
-        let armed = self.faults.get(&op)?;
+        let Some(armed) = self.faults.get(&op) else {
+            *self.calls.lock_ignore_poison().entry(op).or_insert(0) += 1;
+            return None;
+        };
         if armed.at.as_deref().is_some_and(|at| at != path) {
             return None;
         }
@@ -683,6 +697,13 @@ impl<V: Volume + 'static> Volume for FaultyVolume<V> {
         match self.fault_for(FaultyOp::WriteFromStream, dest) {
             Some(e) => Box::pin(async move { Err(e) }),
             None => self.inner.write_from_stream(dest, mode, length, stream, on_progress),
+        }
+    }
+
+    fn flush_writes(&self) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + '_>> {
+        match self.fault_for(FaultyOp::FlushWrites, Path::new("")) {
+            Some(e) => Box::pin(async move { Err(e) }),
+            None => self.inner.flush_writes(),
         }
     }
 }

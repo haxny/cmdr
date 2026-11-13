@@ -213,6 +213,45 @@ fn a_settled_operation_never_holds_the_quit() {
     }
 }
 
+/// Closing the main window and Cmdr's own Quit command share one path
+/// (`app_lifecycle::quit_through_gate`). While the gate holds, nothing is torn
+/// down and nothing exits: the window must stay open for the prompt, and a
+/// "Keep working" has to find AI, MCP, and mDNS still running.
+#[test]
+fn quitting_unless_held_does_nothing_more_while_the_gate_holds() {
+    let host = RecordingHost::with(vec![operation(WriteOperationType::Copy, LifecycleStatus::Running)]);
+    let gate = gate(Duration::from_secs(600), Duration::from_millis(50));
+    let stopped = AtomicUsize::new(0);
+
+    let outcome = gate.quit_unless_held(Arc::clone(&host), || {
+        stopped.fetch_add(1, Ordering::SeqCst);
+    });
+
+    assert!(outcome.is_held());
+    assert_eq!(host.announcements().len(), 1, "the gate asks the user");
+    assert_eq!(stopped.load(Ordering::SeqCst), 0, "nothing stops before the answer");
+    assert!(host.calls().is_empty(), "the app stays while the gate asks");
+}
+
+#[test]
+fn quitting_unless_held_stops_the_services_then_exits_when_nothing_holds_it() {
+    let host = RecordingHost::with(vec![]);
+    let gate = gate(Duration::from_secs(600), Duration::from_millis(50));
+    let exited_when_stopping = Mutex::new(None);
+
+    let outcome = gate.quit_unless_held(Arc::clone(&host), || {
+        *exited_when_stopping.lock_ignore_poison() = Some(host.has_exited());
+    });
+
+    assert!(!outcome.is_held());
+    assert_eq!(
+        *exited_when_stopping.lock_ignore_poison(),
+        Some(false),
+        "the services stop, once, before the exit"
+    );
+    assert_eq!(host.calls(), vec![Call::Exit]);
+}
+
 #[test]
 fn the_deadline_fires_when_the_frontend_never_answers() {
     // The wedged-webview case: nobody calls `quit_confirm` or `quit_cancel`, and
@@ -273,6 +312,28 @@ fn cancelling_releases_the_gate_and_the_timer_is_gone() {
     // And the gate is armed again: the next ⌘Q asks afresh.
     assert!(gate.request_quit(Arc::clone(&host)).is_held());
     assert_eq!(host.announcements().len(), 2);
+}
+
+/// A Restart that hit the prompt goes with it: "Keep working" and a later plain ⌘Q must not
+/// reopen the app (#1037).
+#[cfg(target_os = "macos")]
+#[test]
+fn keep_working_calls_a_pending_relaunch_off() {
+    let host = RecordingHost::with(vec![operation(WriteOperationType::Copy, LifecycleStatus::Running)]);
+    let gate = gate(Duration::from_secs(600), Duration::from_millis(50));
+    relaunch::arm_for_test(relaunch::WaiterPlan {
+        pid: 1,
+        ticks: 1,
+        interval: "0.1".to_string(),
+        opener: "/usr/bin/open".into(),
+        bundle: "/Applications/Cmdr.app".into(),
+        args: Vec::new(),
+    });
+
+    assert!(gate.request_quit(Arc::clone(&host)).is_held());
+    assert!(relaunch::is_armed(), "holding the quit must not drop the relaunch");
+    gate.cancel();
+    assert!(!relaunch::is_armed());
 }
 
 #[test]

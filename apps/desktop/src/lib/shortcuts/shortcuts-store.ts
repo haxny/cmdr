@@ -8,11 +8,12 @@ import {
   getRestrictedWindowShortcuts,
   updateMenuAccelerator as updateMenuAcceleratorCommand,
 } from '#lib/tauri-commands/index.js'
-import { commands, FIXED_KEY_COMMAND_IDS, NATIVE_SHORTCUT_COMMAND_IDS } from '#lib/commands/command-registry.js'
+import { commands, defaultShortcuts, FIXED_KEY_COMMAND_IDS, ownedByAppMenu } from '#lib/commands/command-registry.js'
 import { resolveStorePath } from '#lib/settings/store-path.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { pluralize } from '#lib/utils/pluralize.js'
-import { toCanonicalShortcut, toPlatformShortcut } from './key-capture'
+import { toCanonicalShortcut, typingRefusal } from './key-capture'
+import { firstLiveShortcut, isShadowedDefault, liveShortcuts, type BindingReader } from './binding-priority'
 
 const log = getAppLogger('shortcuts')
 
@@ -240,8 +241,8 @@ async function readRestrictedSnapshot(): Promise<[string, unknown][]> {
 
 /** Loads one persisted customization into the map, healed. Both init paths come through here. */
 function seedCustomShortcut(commandId: string, shortcuts: unknown): void {
-  // Drop any persisted customization for a macOS-native command. AppKit owns
-  // these accelerators, so the entry is a no-op illusion (David's dev
+  // Drop any persisted customization for a command the app menu owns on this OS
+  // (macOS). AppKit owns these accelerators, so the entry is a no-op illusion (David's dev
   // shortcuts.json carries `app.hide: []` from testing). Not loading it leaves
   // the map without an entry, so the registry default applies, and
   // `writeBackHealedEntries` deletes the stale disk key.
@@ -274,10 +275,11 @@ function seedCustomShortcut(commandId: string, shortcuts: unknown): void {
 /**
  * Commands that have corresponding native menu items with accelerators.
  *
- * Exported so tests can verify the list matches the items the platform menu builders register
- * in `src-tauri/src/menu/{macos,linux}.rs`. Any command listed here without a matching menu
- * item silently drops the `updateMenuAccelerator` call on the Rust side (no-op lookup), and
- * any menu item not listed here misses out on accelerator sync from custom shortcuts.
+ * Exported so tests can verify the list matches the menu bar's command rows
+ * (`crates/cmdr-menu/src/ids.rs`, checked by `rust-command-id-drift.test.ts`). Any command
+ * listed here without a matching menu item silently drops the `updateMenuAccelerator` call on
+ * the Rust side (no-op lookup), and any menu item not listed here misses out on accelerator
+ * sync from custom shortcuts.
  */
 export const menuCommands = [
   // View modes (CheckMenuItems, special handling in Rust)
@@ -290,6 +292,10 @@ export const menuCommands = [
   'view.zoom.set150',
   'view.zoom.in',
   'view.zoom.out',
+  // View > Full screen (Windows and Linux; macOS's is AppKit's own item, so nothing syncs there)
+  'view.toggleFullScreen',
+  // File > Quit / Exit Cmdr (Windows and Linux; macOS quits from AppKit's app menu)
+  'app.quit',
   // App-level
   'app.commandPalette',
   'app.settings',
@@ -418,11 +424,6 @@ async function migrateShortcuts(store: Store, fromVersion: number): Promise<void
 // Core API
 // ============================================================================
 
-// Fast-lookup set for the macOS-native commands. AppKit owns both their behavior
-// and accelerator (PredefinedMenuItems), so a persisted customization is a pure
-// illusion: it can't disable the OS accelerator and can't dispatch anything.
-const nativeShortcutIds = new Set<string>(NATIVE_SHORTCUT_COMMAND_IDS)
-
 // Fast-lookup set for the fixed-key commands. Their keys are hardcoded in the
 // owning component's keydown handler and never consult this store, so a
 // customization would be a no-op illusion (new key dead, built-in key still live).
@@ -438,11 +439,18 @@ export function isFixedKeyCommand(commandId: string): boolean {
 }
 
 /**
- * Whether macOS owns this command's shortcut outright (Family-1 native command).
- * The editor renders these read-only; the mutators below refuse to write them.
+ * Whether the OS's app menu owns this command's shortcut outright on this OS
+ * (`ownedByAppMenu`: one of the four native commands, on macOS). AppKit owns both
+ * the behavior and the accelerator there (PredefinedMenuItems), so a customization
+ * would be a pure illusion: the editor renders these read-only, the mutators below
+ * refuse to write them, and a saved one is dropped at load. Off macOS Quit is an
+ * ordinary, rebindable command.
  */
+const commandById = new Map<string, (typeof commands)[number]>(commands.map((command) => [command.id, command]))
+
 export function isNativeShortcutCommand(commandId: string): boolean {
-  return nativeShortcutIds.has(commandId)
+  const command = commandById.get(commandId)
+  return command !== undefined && ownedByAppMenu(command)
 }
 
 /**
@@ -455,9 +463,7 @@ export function getEffectiveShortcuts(commandId: string): string[] {
     return [...custom]
   }
 
-  // Defaults are stored in macOS format; convert to current platform
-  const command = commands.find((c) => c.id === commandId)
-  return (command?.shortcuts ?? []).map(toPlatformShortcut)
+  return [...defaultShortcuts(commandId)]
 }
 
 /**
@@ -465,9 +471,7 @@ export function getEffectiveShortcuts(commandId: string): string[] {
  * Always returns a copy to prevent mutation of the original arrays.
  */
 export function getDefaultShortcuts(commandId: string): string[] {
-  const command = commands.find((c) => c.id === commandId)
-  // Defaults are stored in macOS format; convert to current platform
-  return (command?.shortcuts ?? []).map(toPlatformShortcut)
+  return [...defaultShortcuts(commandId)]
 }
 
 /**
@@ -494,6 +498,14 @@ function cleanupIfMatchesDefaults(commandId: string): void {
   }
 }
 
+/** A combo typing takes first never reaches its command, so no writer may bind one. */
+function refusesTypedCombo(commandId: string, shortcut: string): boolean {
+  const scope = commands.find((c) => c.id === commandId)?.scope
+  if (!scope || !typingRefusal(shortcut, scope)) return false
+  log.warn('Refusing to bind {shortcut} to {commandId}: typing takes that key first', { shortcut, commandId })
+  return true
+}
+
 /**
  * Set a specific shortcut for a command at an index.
  */
@@ -505,6 +517,7 @@ export function setShortcut(commandId: string, index: number, shortcut: string):
     )
     return
   }
+  if (refusesTypedCombo(commandId, shortcut)) return
   log.debug('setShortcut({commandId}, {index}, {shortcut})', { commandId, index, shortcut })
   // Canonicalize at the store boundary so every writer (the Settings capture, MCP
   // events, any future caller) lands one vocabulary in `shortcuts.json`.
@@ -539,6 +552,7 @@ export function addShortcut(commandId: string, shortcut: string): void {
     )
     return
   }
+  if (refusesTypedCombo(commandId, shortcut)) return
   const current = getEffectiveShortcuts(commandId)
   current.push(toCanonicalShortcut(shortcut)) // canonical at the boundary, see `setShortcut`
   customShortcuts.set(commandId, current)
@@ -678,17 +692,67 @@ export function onShortcutChange(listener: ShortcutChangeListener): () => void {
   return () => listeners.delete(listener)
 }
 
+/** Every command with a custom entry, for the user-binding rule (`binding-priority.ts`). */
+export function getCustomizedCommandIds(): string[] {
+  return [...customShortcuts.keys()]
+}
+
+const bindingReader: BindingReader = {
+  effective: getEffectiveShortcuts,
+  defaults: getDefaultShortcuts,
+  customizedIds: () => customShortcuts.keys(),
+  isRebindable: (commandId) => !isNativeShortcutCommand(commandId) && !isFixedKeyCommand(commandId),
+}
+
 /**
- * Pushes every customized shortcut back onto the native menu, for after the menu
- * bar has been rebuilt in a new language.
+ * The one key a menu shows for a command: its first effective shortcut that no user
+ * binding of another command shadows (`binding-priority.ts`), or `''`. A shadowed
+ * default runs the other command, so a menu registering or showing it would lie (and on
+ * macOS a registered one would fire this command first).
+ */
+export function getMenuShortcut(commandId: string): string {
+  return firstLiveShortcut(bindingReader, commandId) ?? ''
+}
+
+/**
+ * The keys that run a command: its effective shortcuts minus any default another command's user
+ * binding shadows (`binding-priority.ts`). What every hint shows (chips, tooltips, the palette,
+ * the `{combo}` in a message), so none names a key that runs something else. A fresh array.
+ */
+export function getLiveShortcuts(commandId: string): string[] {
+  return liveShortcuts(bindingReader, commandId)
+}
+
+/**
+ * True when `combo` is one of `commandId`'s defaults that another command's user binding shadows
+ * (`binding-priority.ts`), so the keypress means that other command. The dispatcher's reader.
+ */
+export function isShadowed(commandId: string, combo: string): boolean {
+  return isShadowedDefault(bindingReader, commandId, combo)
+}
+
+// What each menu item was last told. A never-told item still carries the key the bar
+// was built with, which is its command's first default.
+const pushedMenuShortcut = new Map<string, string>()
+
+function menuShortcutNow(commandId: string): string {
+  return pushedMenuShortcut.get(commandId) ?? getDefaultShortcuts(commandId).at(0) ?? ''
+}
+
+/**
+ * Pushes the menu items that differ from what the bar was built with back onto the
+ * native menu, for after the menu bar has been rebuilt in a new language.
  *
- * A rebuild replaces every menu item, so the accelerators the user customized
- * are back at their registry defaults on brand-new objects. Only the customized
- * ones need re-pushing: the fresh items already carry the defaults.
+ * A rebuild replaces every menu item, so every item is back at its registry default on
+ * a brand-new object. The customized ones need re-pushing, and so does any item whose
+ * default another command's user binding shadows.
  */
 export function resyncMenuAccelerators(): void {
-  for (const commandId of customShortcuts.keys()) {
-    void updateMenuAccelerator(commandId)
+  pushedMenuShortcut.clear()
+  for (const commandId of menuCommands) {
+    if (customShortcuts.has(commandId) || getMenuShortcut(commandId) !== menuShortcutNow(commandId)) {
+      void updateMenuAccelerator(commandId)
+    }
   }
 }
 
@@ -701,8 +765,12 @@ function notifyListeners(commandId: string): void {
     }
   }
 
-  // Update menu accelerator for commands that have menu items
+  // The changed command's own menu item, plus any other item whose key this change
+  // shadowed or freed (a user binding on one command moves another's menu key).
   void updateMenuAccelerator(commandId)
+  for (const other of menuCommands) {
+    if (other !== commandId && getMenuShortcut(other) !== menuShortcutNow(other)) void updateMenuAccelerator(other)
+  }
 }
 
 /**
@@ -714,9 +782,9 @@ async function updateMenuAccelerator(commandId: string): Promise<void> {
   if (!menuCommands.includes(commandId)) return
 
   try {
-    const shortcuts = getEffectiveShortcuts(commandId)
-    // Use the first shortcut for the menu accelerator (menus only show one)
-    const shortcut = shortcuts[0] ?? ''
+    // Menus show one key: the first one that really runs this command.
+    const shortcut = getMenuShortcut(commandId)
+    pushedMenuShortcut.set(commandId, shortcut)
     await updateMenuAcceleratorCommand(commandId, shortcut)
   } catch (error) {
     log.error('Failed to update menu accelerator: {error}', { error })

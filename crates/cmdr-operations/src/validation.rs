@@ -4,6 +4,7 @@
 //! guard, writability and disk-space checks, same-file / same-filesystem inode
 //! comparisons, path/name length limits, and symlink-loop detection.
 
+use cmdr_fs::file_identity::{Sameness, same_device, same_node};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -226,13 +227,10 @@ fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
 /// interior NUL, which no path the OS produced has); the write itself then refuses it.
 #[cfg(unix)]
 pub(crate) fn folder_write_refusal(folder: &Path) -> Option<i32> {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-
-    let c_path = CString::new(folder.as_os_str().as_bytes()).ok()?;
-    // SAFETY: `c_path` is a valid NUL-terminated C string that outlives the call.
-    let refused = unsafe { libc::access(c_path.as_ptr(), libc::W_OK) } != 0;
-    refused.then(|| std::io::Error::last_os_error().raw_os_error().unwrap_or(libc::EACCES))
+    match crate::local_disk::write_probe(folder) {
+        crate::local_disk::WriteProbe::Refused(errno) => Some(errno),
+        crate::local_disk::WriteProbe::Allowed | crate::local_disk::WriteProbe::Unrepresentable => None,
+    }
 }
 
 /// The folder whose permissions refuse a write, for a refusal that happened at `path`.
@@ -274,7 +272,7 @@ pub(crate) fn refusing_folder(path: &Path) -> Option<String> {
     None
 }
 
-#[cfg(not(unix))]
+#[cfg(target_family = "wasm")]
 pub(crate) fn refusing_folder(_path: &Path) -> Option<String> {
     None
 }
@@ -295,7 +293,7 @@ pub(crate) fn validate_destination_writable(destination: &Path) -> Result<(), Wr
     ))
 }
 
-#[cfg(not(unix))]
+#[cfg(target_family = "wasm")]
 pub(crate) fn validate_destination_writable(_destination: &Path) -> Result<(), WriteOperationError> {
     Ok(())
 }
@@ -319,9 +317,10 @@ pub(crate) fn validate_file_sizes_for_filesystem(
     files: &[super::state::FileInfo],
 ) -> Result<(), WriteOperationError> {
     use cmdr_fs::filesystem_kind::MaxFileSize;
-    use cmdr_local::filesystem_kind::detect_filesystem_for_path;
 
-    let filesystem = detect_filesystem_for_path(destination);
+    let Some(filesystem) = crate::local_disk::filesystem_at(destination) else {
+        return Ok(());
+    };
     let MaxFileSize::Limited { bytes: max_size } = filesystem.kind.max_file_size() else {
         return Ok(());
     };
@@ -355,27 +354,17 @@ pub(crate) fn validate_file_sizes_for_filesystem(
     })
 }
 
-/// Checks if source and destination resolve to the same file (same inode + device).
-/// This prevents data loss when copying a file over itself via a symlink.
-#[cfg(unix)]
-pub(crate) fn is_same_file(source: &Path, destination: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
-
-    let src_meta = match fs::metadata(source) {
-        Ok(m) => m,
-        Err(_) => return false,
+/// Whether `source` and `destination` may resolve to the same file (one node, with
+/// links followed), so a copy or move must not write one over the other.
+///
+/// A path that doesn't exist (or can't be stat'd) is no file at all, so it can't be
+/// the same one. Two existing paths the OS can't tell apart answer `true`: ❗ "can't
+/// tell" must never read as "different" here, or a copy truncates its own source.
+pub(crate) fn may_be_same_file(source: &Path, destination: &Path) -> bool {
+    let (Ok(src_meta), Ok(dst_meta)) = (fs::metadata(source), fs::metadata(destination)) else {
+        return false;
     };
-    let dst_meta = match fs::metadata(destination) {
-        Ok(m) => m,
-        Err(_) => return false,
-    };
-
-    src_meta.dev() == dst_meta.dev() && src_meta.ino() == dst_meta.ino()
-}
-
-#[cfg(not(unix))]
-pub(crate) fn is_same_file(_source: &Path, _destination: &Path) -> bool {
-    false
+    same_node(&src_meta, &dst_meta).may_be_same()
 }
 
 /// Returns `true` when `path` already names something we should treat as a
@@ -454,21 +443,13 @@ pub(super) fn is_symlink_loop(path: &Path, visited: &HashSet<PathBuf>) -> bool {
 // Filesystem detection
 // ============================================================================
 
-/// Checks if two paths are on the same filesystem using device IDs.
-#[cfg(unix)]
+/// Whether two paths are known to be on the same filesystem (one device id). A device
+/// the OS can't name answers `false`, so a move takes copy-then-delete rather than a
+/// rename that might cross volumes.
 pub(crate) fn is_same_filesystem(source: &Path, destination: &Path) -> std::io::Result<bool> {
-    use std::os::unix::fs::MetadataExt;
-
     let source_meta = fs::metadata(source)?;
     let dest_meta = fs::metadata(destination)?;
-
-    Ok(source_meta.dev() == dest_meta.dev())
-}
-
-#[cfg(not(unix))]
-pub(crate) fn is_same_filesystem(_source: &Path, _destination: &Path) -> std::io::Result<bool> {
-    // On non-Unix, assume different filesystem to be safe (will use copy+delete)
-    Ok(false)
+    Ok(same_device(&source_meta, &dest_meta) == Sameness::Same)
 }
 
 #[cfg(all(test, unix))]
@@ -499,9 +480,7 @@ mod refusing_folder_tests {
     /// mean macOS is where this behavior is actually covered. Don't "simplify"
     /// the guard away to make the tests look universal.
     fn a_folder_can_refuse_us() -> bool {
-        // SAFETY: (test) `geteuid` takes no arguments, shares no memory, and can't fail — it
-        // just returns the caller's effective uid. We compare the returned integer to 0.
-        unsafe { libc::geteuid() != 0 }
+        !cmdr_fs::testing::is_root()
     }
 
     /// A folder nobody can write into, and the file sitting in it.
@@ -630,7 +609,7 @@ mod path_exists_or_is_symlink_tests {
     //! symlink and silently clobbered (or failed mid-batch with a confusing
     //! ENOENT against the target's parent).
     use super::*;
-    use std::os::unix::fs::symlink;
+    use cmdr_fs::testing::symlink;
     use tempfile::TempDir;
 
     #[test]

@@ -9,7 +9,7 @@
   },
   "servers.pinHint.body": "Kattints jobb gombbal egy szerverre, és válaszd a „Rögzítés feloldása a kötetválasztóban” lehetőséget, vagy futtasd a parancspalettából ezt a parancsot: „{command}”. Továbbra is ott marad a Szerverek listában.",
   "@servers.pinHint.body": {
-    "sourceHash": "c2545d0"
+    "sourceHash": "d46e40b"
   },
   "servers.pinHint.gotIt": "Értem",
   "@servers.pinHint.gotIt": {
@@ -63,9 +63,9 @@
   "@servers.hub.status.waitingForKey": {
     "sourceHash": "f0a43e8"
   },
-  "servers.hub.neverUsed": "Soha",
+  "servers.hub.neverUsed": "Soha nem használt",
   "@servers.hub.neverUsed": {
-    "sourceHash": "6300ef8"
+    "sourceHash": "24d3236"
   },
   "servers.hub.shareAccount": "{username} felhasználóként",
   "@servers.hub.shareAccount": {
@@ -139,9 +139,9 @@
   "@servers.hub.emptyTitle": {
     "sourceHash": "7846930"
   },
-  "servers.hub.emptyMessage": "Adj hozzá egyet lent, vagy kapcsolj be egy Macet vagy NAS-t a hálózatodon, és a Cmdr megtalálja.",
+  "servers.hub.emptyMessage": "{platform, select, macos {Adj hozzá egyet lent, vagy kapcsolj be egy Macet vagy NAS-t a hálózatodon, és a Cmdr megtalálja.} windows {Adj hozzá egyet lent, vagy kapcsolj be egy gépet vagy NAS-t a hálózatodon, és a Cmdr megtalálja.} other {Adj hozzá egyet lent, vagy kapcsolj be egy számítógépet vagy NAS-t a hálózatodon, és a Cmdr megtalálja.}}",
   "@servers.hub.emptyMessage": {
-    "sourceHash": "04bdc26"
+    "sourceHash": "7ca97ce"
   },
   "servers.hub.rowCount": "{count, plural, one {{countText} szerver} other {{countText} szerver}}",
   "@servers.hub.rowCount": {
@@ -187,9 +187,13 @@
   "@servers.refusal.authMethodUnsupported": {
     "sourceHash": "48b9b15"
   },
-  "servers.refusal.certificateUntrusted": "A macOS nem bízik meg ennek a szervernek a tanúsítványában. Add hozzá a Kulcskarika-elérés appban, majd próbáld újra.",
+  "servers.refusal.certificateUntrusted": "{platform, select, macos {A macOS nem bízik meg ennek a szervernek a tanúsítványában. Add hozzá a Kulcskarika-elérés appban, majd próbáld újra.} windows {A Windows nem bízik meg ennek a szervernek a tanúsítványában. Add hozzá a megbízható tanúsítványaidhoz a „Felhasználói tanúsítványok kezelése” eszközben, majd próbáld újra.} other {Ennek a szervernek a tanúsítványa nem megbízható ezen a számítógépen. Add hozzá a rendszered megbízható tanúsítványaihoz, majd próbáld újra.}}",
   "@servers.refusal.certificateUntrusted": {
-    "sourceHash": "b8f3b4a"
+    "sourceHash": "aba3260"
+  },
+  "servers.refusal.certificateRejected": "Ennek a szervernek a tanúsítványa visszavont vagy sérült, ezért a Cmdr nem csatlakozik hozzá. Kérd meg azt, aki a szervert üzemelteti, hogy cserélje le a tanúsítványt.",
+  "@servers.refusal.certificateRejected": {
+    "sourceHash": "95c3159"
   },
   "servers.refusal.notAWebdavServer": "Ezen a címen semmi nem válaszol WebDAV-on.",
   "@servers.refusal.notAWebdavServer": {
@@ -223,9 +227,9 @@
   "@servers.refusal.hostKeyUntrusted": {
     "sourceHash": "83dc719"
   },
-  "servers.refusal.hostKeyRevoked": "{host} kulcsa kompromittáltként van megjelölve az SSH-beállításaidban ezen a Macen. A Cmdr nem kapcsolódik ehhez a szerverhez.",
+  "servers.refusal.hostKeyRevoked": "{platform, select, macos {{host} kulcsa kompromittáltként van megjelölve az SSH-beállításaidban ezen a Macen. A Cmdr nem kapcsolódik ehhez a szerverhez.} windows {{host} kulcsa kompromittáltként van megjelölve az SSH-beállításaidban ezen a gépen. A Cmdr nem kapcsolódik ehhez a szerverhez.} other {{host} kulcsa kompromittáltként van megjelölve az SSH-beállításaidban ezen a számítógépen. A Cmdr nem kapcsolódik ehhez a szerverhez.}}",
   "@servers.refusal.hostKeyRevoked": {
-    "sourceHash": "7a25d93"
+    "sourceHash": "fd34afd"
   },
   "servers.refusal.startFolderOutsideRoot": "A kezdőmappa csak a gyökérmappa vagy egy benne lévő mappa lehet.",
   "@servers.refusal.startFolderOutsideRoot": {
@@ -247,13 +251,13 @@
   "@servers.refusal.saveUnconfirmed": {
     "sourceHash": "3fb55a6"
   },
-  "servers.refusal.secretNotStored": "A Cmdr nem tudta menteni ezt a jelszót a kulcskarikába. Próbáld újra, vagy kapcsold ki a „Megjegyzés a kulcskarikában” beállítást, hogy mentés nélkül jelentkezz be.",
+  "servers.refusal.secretNotStored": "{platform, select, macos {A Cmdr nem tudta menteni ezt a jelszót a kulcskarikába. Próbáld újra, vagy kapcsold ki a „Megjegyzés a kulcskarikában” beállítást, hogy mentés nélkül jelentkezz be.} windows {A Cmdr nem tudta menteni ezt a jelszót. Próbáld újra, vagy kapcsold ki a „Jelszó megjegyzése” beállítást, hogy mentés nélkül jelentkezz be.} other {A Cmdr nem tudta menteni ezt a jelszót a kulcstartódba. Próbáld újra, vagy kapcsold ki a „Megjegyzés a kulcstartóban” beállítást, hogy mentés nélkül jelentkezz be.}}",
   "@servers.refusal.secretNotStored": {
-    "sourceHash": "20957fe"
+    "sourceHash": "8b29064"
   },
-  "servers.refusal.savedSecretNotUpdated": "A Cmdr mentette a módosításaidat, de a jelszót nem tudta frissíteni a kulcskarikában. Ments újra, és a Cmdr újra megpróbálja.",
+  "servers.refusal.savedSecretNotUpdated": "{platform, select, macos {A Cmdr mentette a módosításaidat, de a jelszót nem tudta frissíteni a kulcskarikában. Ments újra, és a Cmdr újra megpróbálja.} windows {A Cmdr mentette a módosításaidat, de a mentett jelszót nem tudta frissíteni. Ments újra, és a Cmdr újra megpróbálja.} other {A Cmdr mentette a módosításaidat, de a jelszót nem tudta frissíteni a kulcstartódban. Ments újra, és a Cmdr újra megpróbálja.}}",
   "@servers.refusal.savedSecretNotUpdated": {
-    "sourceHash": "2ae1e2b"
+    "sourceHash": "03fbb15"
   },
   "servers.refusal.s3AuthenticationRejected": "Ez a titkos hozzáférési kulcs nem jó.",
   "@servers.refusal.s3AuthenticationRejected": {
@@ -267,13 +271,13 @@
   "@servers.refusal.s3SecretMissing": {
     "sourceHash": "f1f32f2"
   },
-  "servers.refusal.s3SecretNotStored": "A Cmdr nem tudta menteni ezt a titkos hozzáférési kulcsot a kulcskarikába. Próbáld újra, vagy kapcsold ki a „Megjegyzés a kulcskarikában” beállítást, hogy mentés nélkül jelentkezz be.",
+  "servers.refusal.s3SecretNotStored": "{platform, select, macos {A Cmdr nem tudta menteni ezt a titkos hozzáférési kulcsot a kulcskarikába. Próbáld újra, vagy kapcsold ki a „Megjegyzés a kulcskarikában” beállítást, hogy mentés nélkül jelentkezz be.} windows {A Cmdr nem tudta menteni ezt a titkos hozzáférési kulcsot. Próbáld újra, vagy kapcsold ki a „Jelszó megjegyzése” beállítást, hogy mentés nélkül jelentkezz be.} other {A Cmdr nem tudta menteni ezt a titkos hozzáférési kulcsot a kulcstartódba. Próbáld újra, vagy kapcsold ki a „Megjegyzés a kulcstartóban” beállítást, hogy mentés nélkül jelentkezz be.}}",
   "@servers.refusal.s3SecretNotStored": {
-    "sourceHash": "f7a9fb0"
+    "sourceHash": "6b787ad"
   },
-  "servers.refusal.s3SavedSecretNotUpdated": "A Cmdr mentette a módosításaidat, de a titkos hozzáférési kulcsot nem tudta frissíteni a kulcskarikában. Ments újra, és a Cmdr újra megpróbálja.",
+  "servers.refusal.s3SavedSecretNotUpdated": "{platform, select, macos {A Cmdr mentette a módosításaidat, de a titkos hozzáférési kulcsot nem tudta frissíteni a kulcskarikában. Ments újra, és a Cmdr újra megpróbálja.} windows {A Cmdr mentette a módosításaidat, de a mentett titkos hozzáférési kulcsot nem tudta frissíteni. Ments újra, és a Cmdr újra megpróbálja.} other {A Cmdr mentette a módosításaidat, de a titkos hozzáférési kulcsot nem tudta frissíteni a kulcstartódban. Ments újra, és a Cmdr újra megpróbálja.}}",
   "@servers.refusal.s3SavedSecretNotUpdated": {
-    "sourceHash": "1d2889d"
+    "sourceHash": "5697774"
   },
   "servers.refusal.accessDenied": "Ez a kulcs nem éri el ezt a bucketet. Ellenőrizd a bucket nevét és a titkos hozzáférési kulcsot, és azt, hogy a kulcs olvashatja-e a bucketet.",
   "@servers.refusal.accessDenied": {
@@ -295,9 +299,9 @@
   "@servers.refusal.regionMismatchNamed": {
     "sourceHash": "30abb0d"
   },
-  "servers.refusal.clockSkewed": "Ezen a Macen több mint 15 percet téved az óra, ezért a szerver nem fogadja el a Cmdr kéréseit. Kapcsold be az „Idő és dátum automatikus beállítása” lehetőséget a Rendszerbeállításokban, majd próbáld újra.",
+  "servers.refusal.clockSkewed": "{platform, select, macos {Ezen a Macen több mint 15 percet téved az óra, ezért a szerver nem fogadja el a Cmdr kéréseit. Kapcsold be az „Idő és dátum automatikus beállítása” lehetőséget a Rendszerbeállításokban, majd próbáld újra.} windows {Ezen a gépen több mint 15 percet téved az óra, ezért a szerver nem fogadja el a Cmdr kéréseit. Kapcsold be az „Idő automatikus beállítása” lehetőséget itt: Gépház > Idő és nyelv > Dátum és idő, majd próbáld újra.} other {Ezen a számítógépen több mint 15 percet téved az óra, ezért a szerver nem fogadja el a Cmdr kéréseit. Állítsd automatikusra a dátumot és az időt a rendszered beállításaiban, majd próbáld újra.}}",
   "@servers.refusal.clockSkewed": {
-    "sourceHash": "cdee0ef"
+    "sourceHash": "2fd26d3"
   },
   "servers.refusal.notAnS3Endpoint": "Ezen a címen semmi nem válaszol S3-tárhelyként.",
   "@servers.refusal.notAnS3Endpoint": {
@@ -307,9 +311,9 @@
   "@servers.refusal.exportNotFound": {
     "sourceHash": "2ef1ce8"
   },
-  "servers.refusal.exportRefused": "{host} nem engedi, hogy ez a Mac megnyissa ezt a megosztást. A szerver NFS-beállításaiban ellenőrizd, mely számítógépeknek engedélyezi a hozzáférést a megosztás.",
+  "servers.refusal.exportRefused": "{platform, select, macos {{host} nem engedi, hogy ez a Mac megnyissa ezt a megosztást. A szerver NFS-beállításaiban ellenőrizd, mely számítógépeknek engedélyezi a hozzáférést a megosztás.} windows {{host} nem engedi, hogy ez a gép megnyissa ezt a megosztást. A szerver NFS-beállításaiban ellenőrizd, mely eszközöknek engedélyezi a hozzáférést a megosztás.} other {{host} nem engedi, hogy ez a számítógép megnyissa ezt a megosztást. A szerver NFS-beállításaiban ellenőrizd, mely számítógépeknek engedélyezi a hozzáférést a megosztás.}}",
   "@servers.refusal.exportRefused": {
-    "sourceHash": "0cebd7d"
+    "sourceHash": "4a8157e"
   },
   "servers.refusal.reservedPortRequired": "{host} csak privilegizált portról fogad kapcsolatot, ilyet viszont a Cmdr itt nem tud nyitni. Kapcsold be a szerveren a megosztás „insecure” beállítását (egyes NAS-appokban „Kapcsolatok engedélyezése nem privilegizált portokról” a neve), majd próbáld újra.",
   "@servers.refusal.reservedPortRequired": {
@@ -331,13 +335,13 @@
   "@servers.refusal.addressTaken": {
     "sourceHash": "5a14a92"
   },
-  "servers.refusal.secretNotMoved": "A Cmdr nem tudta átvinni a mentett jelszót az új címre, ezért semmi sem változott. Ellenőrizd, hogy a kulcskarika fel van oldva, aztán ments újra.",
+  "servers.refusal.secretNotMoved": "{platform, select, macos {A Cmdr nem tudta átvinni a mentett jelszót az új címre, ezért semmi sem változott. Ellenőrizd, hogy a kulcskarika fel van oldva, aztán ments újra.} windows {A Cmdr nem tudta átvinni a mentett jelszót az új címre, ezért semmi sem változott. Ments újra, és a Cmdr újra megpróbálja.} other {A Cmdr nem tudta átvinni a mentett jelszót az új címre, ezért semmi sem változott. Ellenőrizd, hogy a kulcstartód fel van oldva, aztán ments újra.}}",
   "@servers.refusal.secretNotMoved": {
-    "sourceHash": "7f3c328"
+    "sourceHash": "3a8f01c"
   },
-  "servers.refusal.s3SecretNotMoved": "A Cmdr nem tudta átvinni a mentett titkos hozzáférési kulcsot az új végpontra, ezért semmi sem változott. Ellenőrizd, hogy a kulcskarika fel van oldva, aztán ments újra.",
+  "servers.refusal.s3SecretNotMoved": "{platform, select, macos {A Cmdr nem tudta átvinni a mentett titkos hozzáférési kulcsot az új végpontra, ezért semmi sem változott. Ellenőrizd, hogy a kulcskarika fel van oldva, aztán ments újra.} windows {A Cmdr nem tudta átvinni a mentett titkos hozzáférési kulcsot az új végpontra, ezért semmi sem változott. Ments újra, és a Cmdr újra megpróbálja.} other {A Cmdr nem tudta átvinni a mentett titkos hozzáférési kulcsot az új végpontra, ezért semmi sem változott. Ellenőrizd, hogy a kulcstartód fel van oldva, aztán ments újra.}}",
   "@servers.refusal.s3SecretNotMoved": {
-    "sourceHash": "69901e7"
+    "sourceHash": "d08a1d2"
   },
   "servers.refusal.accountChanged": "Egy másik fiók egy másik szervert jelent, ezért a Cmdr nem mentett semmit. Add hozzá inkább új szerverként.",
   "@servers.refusal.accountChanged": {
@@ -347,13 +351,13 @@
   "@servers.refusal.operationRunning": {
     "sourceHash": "86e3a4d"
   },
-  "servers.refusal.shareMounted": "Ez a megosztás még a régi címről van csatolva: „{name}”. Add ki, aztán ments újra.",
+  "servers.refusal.shareMounted": "{platform, select, macos {Ez a megosztás még a régi címről van csatolva: „{name}”. Add ki, aztán ments újra.} windows {Ez a megosztás még a régi címről van csatlakoztatva: „{name}”. Válaszd le, aztán ments újra.} other {Ez a megosztás még a régi címről van csatolva: „{name}”. Válaszd le, aztán ments újra.}}",
   "@servers.refusal.shareMounted": {
-    "sourceHash": "156a61b"
+    "sourceHash": "7b731b1"
   },
-  "servers.refusal.shareEjectRefused": "A Cmdr nem tudta kiadni ezt a megosztást: „{name}”, ezért nem mentett semmit. {reason}",
+  "servers.refusal.shareEjectRefused": "{platform, select, macos {A Cmdr nem tudta kiadni ezt a megosztást: „{name}”, ezért nem mentett semmit. {reason}} windows {A Cmdr nem tudta leválasztani ezt a megosztást: „{name}”, ezért nem mentett semmit. {reason}} other {A Cmdr nem tudta leválasztani ezt a megosztást: „{name}”, ezért nem mentett semmit. {reason}}}",
   "@servers.refusal.shareEjectRefused": {
-    "sourceHash": "1c73fa7"
+    "sourceHash": "7b5c704"
   },
   "servers.sheet.addTitle": "Szerver hozzáadása",
   "@servers.sheet.addTitle": {
@@ -379,21 +383,21 @@
   "@servers.sheet.addAnyway": {
     "sourceHash": "d0652ad"
   },
-  "servers.sheet.addAnywayHelp": "A Cmdr nem tudta ellenőrizni ezt a szervert, ezért a Hozzáadás mindenképp gomb úgy menti el, ahogy beírtad.",
+  "servers.sheet.addAnywayHelp": "A Cmdr nem tudta ellenőrizni ezt a szervert, ezért a „Hozzáadás mindenképp” úgy menti el, ahogy beírtad.",
   "@servers.sheet.addAnywayHelp": {
-    "sourceHash": "3704aa5"
+    "sourceHash": "68e90b2"
   },
-  "servers.sheet.ejectAndSave": "Kiadás és mentés",
+  "servers.sheet.ejectAndSave": "{platform, select, macos {Kiadás és mentés} windows {Leválasztás és mentés} other {Leválasztás és mentés}}",
   "@servers.sheet.ejectAndSave": {
-    "sourceHash": "357f2dd"
+    "sourceHash": "ec03e90"
   },
-  "servers.sheet.ejectAndSaveHelp": "A Cmdr kiad minden megosztást, amely még a régi címről van csatolva, aztán elmenti az új címet.",
+  "servers.sheet.ejectAndSaveHelp": "{platform, select, macos {A Cmdr kiad minden megosztást, amely még a régi címről van csatolva, aztán elmenti az új címet.} windows {A Cmdr leválaszt minden megosztást, amely még a régi címről van csatlakoztatva, aztán elmenti az új címet.} other {A Cmdr leválaszt minden megosztást, amely még a régi címről van csatolva, aztán elmenti az új címet.}}",
   "@servers.sheet.ejectAndSaveHelp": {
-    "sourceHash": "a1d1206"
+    "sourceHash": "fe6687b"
   },
-  "servers.sheet.ejecting": "Kiadás…",
+  "servers.sheet.ejecting": "{platform, select, macos {Kiadás…} windows {Leválasztás…} other {Leválasztás…}}",
   "@servers.sheet.ejecting": {
-    "sourceHash": "4c37167"
+    "sourceHash": "67155a9"
   },
   "servers.sheet.addedToast": "{name} el van mentve a Szerverek listádban.",
   "@servers.sheet.addedToast": {
@@ -499,9 +503,9 @@
   "@servers.sheet.nfsExportsEmptyList": {
     "sourceHash": "7558a7b"
   },
-  "servers.sheet.nfsExportsNone": "{host} egyetlen megosztást sem sorol fel ennek a Macnek. Ha tudod a megosztás útvonalát, írd be.",
+  "servers.sheet.nfsExportsNone": "{platform, select, macos {{host} egyetlen megosztást sem sorol fel ennek a Macnek. Ha tudod a megosztás útvonalát, írd be.} windows {{host} egyetlen megosztást sem sorol fel ennek a gépnek. Ha tudod a megosztás útvonalát, írd be.} other {{host} egyetlen megosztást sem sorol fel ennek a számítógépnek. Ha tudod a megosztás útvonalát, írd be.}}",
   "@servers.sheet.nfsExportsNone": {
-    "sourceHash": "a88c0bf"
+    "sourceHash": "049e790"
   },
   "servers.sheet.nfsExportsRefused": "{host} nem sorolja fel, milyen megosztásokat kínál. Írd be a megosztás útvonalát.",
   "@servers.sheet.nfsExportsRefused": {
@@ -527,9 +531,9 @@
   "@servers.sheet.nfsOtherGidsNotIds": {
     "sourceHash": "a67ce61"
   },
-  "servers.sheet.nfsOtherGidsTooMany": "Az NFS legfeljebb 16 további csoportot kezel, itt pedig {count} van felsorolva.",
+  "servers.sheet.nfsOtherGidsTooMany": "Az NFS legfeljebb 16 további csoportot küld, ez a lista viszont {count, plural, one {# csoportot} other {# csoportot}} tartalmaz.",
   "@servers.sheet.nfsOtherGidsTooMany": {
-    "sourceHash": "dc277f3"
+    "sourceHash": "01ae8c8"
   },
   "servers.sheet.nfsIdentityHelp": "A szerver e számok alapján dönti el, mit nyithatsz meg. Az NFS nem kér jelszót.",
   "@servers.sheet.nfsIdentityHelp": {
@@ -543,9 +547,9 @@
   "@servers.sheet.nfsIdentityRootOwner": {
     "sourceHash": "c464fa8"
   },
-  "servers.sheet.nfsIdentityThisMac": "Az azonosítóid ezen a Macen. Módosítsd őket, ha a szerveren lévő fájlok valaki máshoz tartoznak.",
+  "servers.sheet.nfsIdentityThisMac": "{platform, select, macos {Az azonosítóid ezen a Macen. Módosítsd őket, ha a szerveren lévő fájlok valaki máshoz tartoznak.} windows {A felhasználói és csoportazonosítók, amelyeket a Cmdr elküld a szervernek. Módosítsd őket, ha a szerveren lévő fájlok valaki máshoz tartoznak.} other {Az azonosítóid ezen a számítógépen. Módosítsd őket, ha a szerveren lévő fájlok valaki máshoz tartoznak.}}",
   "@servers.sheet.nfsIdentityThisMac": {
-    "sourceHash": "8bfbb0d"
+    "sourceHash": "5d61505"
   },
   "servers.sheet.nfsUidZeroWarning": "A legtöbb szerver semmilyen jogot nem ad a 0-s felhasználóazonosítónak.",
   "@servers.sheet.nfsUidZeroWarning": {
@@ -575,9 +579,9 @@
   "@servers.sheet.password": {
     "sourceHash": "e7cf3ef"
   },
-  "servers.sheet.secretKeptPlaceholder": "Mentve a kulcskarikában. Ha üresen hagyod, megmarad.",
+  "servers.sheet.secretKeptPlaceholder": "{platform, select, macos {Mentve a kulcskarikában. Ha üresen hagyod, megmarad.} windows {Mentve. Ha üresen hagyod, megmarad.} other {Mentve a kulcstartódban. Ha üresen hagyod, megmarad.}}",
   "@servers.sheet.secretKeptPlaceholder": {
-    "sourceHash": "8711f6c"
+    "sourceHash": "9297a2d"
   },
   "servers.sheet.smbUsernamePlaceholder": "Nem kötelező",
   "@servers.sheet.smbUsernamePlaceholder": {
@@ -591,9 +595,9 @@
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
   },
-  "servers.sheet.remember": "Megjegyzés a kulcskarikában",
+  "servers.sheet.remember": "{platform, select, macos {Megjegyzés a kulcskarikában} windows {Jelszó megjegyzése} other {Megjegyzés a kulcstartóban}}",
   "@servers.sheet.remember": {
-    "sourceHash": "3fd7384"
+    "sourceHash": "42237e1"
   },
   "servers.sheet.connectionModeLegend": "Kapcsolódás módja",
   "@servers.sheet.connectionModeLegend": {
@@ -781,9 +785,9 @@
   "@servers.sheet.autoReconnectInfoLabel": {
     "sourceHash": "edb9b82"
   },
-  "servers.sheet.needsStoredSecret": "Az automatikus újracsatlakozáshoz megjegyzett jelszó kell. Kapcsold be a „Megjegyzés a kulcskarikában” beállítást, és jelentkezz be egyszer.",
+  "servers.sheet.needsStoredSecret": "{platform, select, macos {Az automatikus újracsatlakozáshoz megjegyzett jelszó kell. Kapcsold be a „Megjegyzés a kulcskarikában” beállítást, és jelentkezz be egyszer.} windows {Az automatikus újracsatlakozáshoz mentett jelszó kell. Kapcsold be a „Jelszó megjegyzése” beállítást, és jelentkezz be egyszer.} other {Az automatikus újracsatlakozáshoz megjegyzett jelszó kell. Kapcsold be a „Megjegyzés a kulcstartóban” beállítást, és jelentkezz be egyszer.}}",
   "@servers.sheet.needsStoredSecret": {
-    "sourceHash": "32336f3"
+    "sourceHash": "ad8e162"
   },
   "servers.sheet.tryNextcloudAddress": "A Nextcloud-cím kipróbálása",
   "@servers.sheet.tryNextcloudAddress": {
@@ -821,9 +825,9 @@
   "@servers.hostKey.trustNewKey": {
     "sourceHash": "772baac"
   },
-  "servers.certificate.firstContactTitle": "A macOS nem ismeri {host} tanúsítványát",
+  "servers.certificate.firstContactTitle": "{platform, select, macos {A macOS nem ismeri {host} tanúsítványát} windows {A Windows nem ismeri {host} tanúsítványát} other {Ez a számítógép még nem ismeri {host} tanúsítványát}}",
   "@servers.certificate.firstContactTitle": {
-    "sourceHash": "ca0b44a"
+    "sourceHash": "0ce5353"
   },
   "servers.certificate.firstContactBody": "Az otthoni szerverek gyakran maguk készítik a tanúsítványukat. Vesd össze az alábbi ujjlenyomatot azzal, amit a szervered mutat, majd állítsd be megbízhatóként.",
   "@servers.certificate.firstContactBody": {
@@ -889,6 +893,18 @@
   "@servers.paneState.guestSessionRefused": {
     "sourceHash": "36ad371"
   },
+  "servers.paneState.encryptionRequired": "A Cmdr nem csatlakozott újra: a szerver nem tudja titkosítani a kapcsolatot, a Cmdrben pedig be van kapcsolva a „Mindig kötelező SMB-titkosítás” beállítás.",
+  "@servers.paneState.encryptionRequired": {
+    "sourceHash": "f04a96a"
+  },
+  "servers.paneState.negotiationInvalid": "A Cmdr nem csatlakozott újra: a szerver nem erősítette meg a Cmdrrel egyeztetett biztonsági beállításokat. Ezt okozhatja egy rosszul működő szerver, de az is, ha valaki beavatkozik a kapcsolatba. Ellenőrizd a hálózatodat és a szerver beállításait.",
+  "@servers.paneState.negotiationInvalid": {
+    "sourceHash": "8a4a845"
+  },
+  "servers.paneState.encryptionUnavailable": "A Cmdr nem csatlakozott újra: a megosztás csak titkosított kapcsolatot fogad el, és a szerver nem egyezett meg a Cmdrrel a titkosítás módjáról. Ellenőrizd a szerver SMB-titkosítási beállításait.",
+  "@servers.paneState.encryptionUnavailable": {
+    "sourceHash": "d64e081"
+  },
   "servers.paneState.guestSessionRefusedHint": "A fiókoddal kérted a bejelentkezést, de a szerver helyette vendégmunkamenetet ajánlott fel. Ez általában azt jelenti, hogy a jelszó nem volt jó. Ritkán pedig azt, hogy valaki beavatkozik a kapcsolatba.",
   "@servers.paneState.guestSessionRefusedHint": {
     "sourceHash": "172375c"
@@ -917,9 +933,9 @@
   "@servers.paneState.retryNowTooltip": {
     "sourceHash": "11525f0"
   },
-  "servers.paneState.cancelCycleTooltip": "Állítsd le egyelőre a próbálkozást. A kapcsolat elérhető marad. Válts vissza az újrapróbáláshoz.",
+  "servers.paneState.cancelCycleTooltip": "Állítsd le egyelőre a próbálkozást. A kapcsolat elérhető marad; az újrapróbáláshoz nyisd meg újra a szervert.",
   "@servers.paneState.cancelCycleTooltip": {
-    "sourceHash": "377638b"
+    "sourceHash": "a55d414"
   },
   "servers.paneState.disconnectCycleTooltip": "Állítsd le a próbálkozást, és válj le a szerverről.",
   "@servers.paneState.disconnectCycleTooltip": {

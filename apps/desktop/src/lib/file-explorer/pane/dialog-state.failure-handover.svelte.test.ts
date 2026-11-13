@@ -67,7 +67,6 @@ function makeState() {
     getLeftPaneRef: () => pane,
     getRightPaneRef: () => pane,
     getFocusedPaneRef: () => pane,
-    getFocusedPaneSide: () => 'right',
     getShowHiddenFiles: () => false,
     // No pane navigation in these suites; the trash toast is the only consumer.
     getExplorer: () => undefined,
@@ -79,15 +78,16 @@ function makeState() {
 
 function copyProps(): TransferProgressPropsData {
   return {
+    initiator: 'user',
     operationType: 'copy',
     sourcePaths: ['/Users/me/photos/a.raw'],
     sourceFolderPath: '/Users/me/photos',
     sourcePaneSide: 'right',
-    destinationPath: '/Volumes/Naspolya/Backup',
+    destinationPath: '/Volumes/Testnas/Backup',
     direction: 'left',
     previewId: 'preview-1',
     sourceVolumeId: 'root',
-    destVolumeId: 'naspolya',
+    destVolumeId: 'testnas',
     conflictResolution: 'stop',
     duplicateFollowUp: 'nothing',
   }
@@ -97,6 +97,7 @@ const ioError: WriteOperationError = { type: 'io_error', path: '/Users/me/photos
 const needsPassword: WriteOperationError = {
   type: 'archive_needs_password',
   path: '/Users/me/secret.zip/a.raw',
+  container: 'archive',
   wrongAttempt: false,
 }
 
@@ -247,7 +248,7 @@ describe('copy anyway from the error dialog', () => {
     type: 'insufficient_space',
     required: 2_000_000_000,
     available: 500_000_000,
-    volumeName: 'Naspolya',
+    volumeName: 'Testnas',
   }
 
   it('starts the same copy again with the free-space check skipped', () => {

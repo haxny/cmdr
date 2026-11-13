@@ -26,16 +26,14 @@ export interface TransferDialogPropsData {
   sourceFolderPath: string
   sourceVolumeId: string
   destVolumeId: string
-  /** When true, dialog auto-confirms without user interaction (MCP auto-confirm). */
-  autoConfirm?: boolean
-  /** Conflict resolution policy for auto-confirm (MCP). Maps to ConflictResolution. */
-  autoConfirmOnConflict?: string
-  /** MCP round-trip id, present only for an auto-confirmed MCP op. Threaded to the
-   *  progress state, which replies `mcp-response` with the spawned operationId. */
-  mcpRequestId?: string
-  /** Who triggered this operation (`aiClient` for MCP-originated writes). Carried
-   *  into the progress dialog's write config so the backend records provenance. */
-  initiator?: Initiator
+  /** An MCP caller's `onConflict`: the policy the dialog opens on, as a preset. */
+  presetOnConflict?: string
+  /** Who started this operation. Carried into the progress dialog's write config so
+   *  the backend records provenance, and only `user` may skip the confirmation.
+   *  Required, like `duplicateFollowUp`: each trigger states it. */
+  initiator: Initiator
+  /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
+  guard?: boolean
   /**
    * What happens when this transfer duplicates ONE item in the folder it already
    * lived in. Forwarded to the progress dialog's config on confirm; see
@@ -48,17 +46,26 @@ export interface TransferDialogPropsData {
    * folder) to the Move dialog (`rename-as-move.ts`).
    */
   newName?: string
+  /**
+   * What the dialog's source line says in place of `sourceFolderPath`: a drop from
+   * another app (a browser image) arrives in a drop folder whose path means
+   * nothing to anyone, so it reads "cat.jpg from Google Chrome" instead
+   * (`promise-drop.ts::dropSourceLabel`). Carried on to the progress dialog.
+   */
+  sourceDisplay?: string
+  /** The drop folder a promised drop's files sit in, released if this dialog is cancelled. */
+  promiseDropId?: string
 }
 
 /**
  * Dialog props before the TRIGGER has had its say.
  *
  * The builders below describe the transfer (what, from where, to where); only
- * the gesture that asked for it knows whether a single-item duplicate should end
- * in the rename editor. Leaving that field out here is what makes each call site
- * state it, rather than inheriting a default nobody chose.
+ * the gesture that asked for it knows who started it and whether a single-item
+ * duplicate should end in the rename editor. Leaving those fields out here is what
+ * makes each call site state them, rather than inheriting a default nobody chose.
  */
-export type TransferDialogPropsDraft = Omit<TransferDialogPropsData, 'duplicateFollowUp'>
+export type TransferDialogPropsDraft = Omit<TransferDialogPropsData, 'duplicateFollowUp' | 'initiator' | 'guard'>
 
 /**
  * The transfer of what the press names: the pane's selection, or with

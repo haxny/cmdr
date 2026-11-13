@@ -5,6 +5,10 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
+[package.metadata.cmdr]
+# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
+platforms = ["linux", "macos"]
+
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -28,6 +32,12 @@ testing = ["dep:tempfile", "cmdr-fs/testing"]
 # corpus — and because those are BINARIES in another crate, which `cfg(test)` can
 # never reach. Never enable in a production build.
 tooling = []
+# The Playwright E2E build. Off macOS it runs the media index on `FakeVisionBackend`,
+# so the image-indexing specs keep running on Linux against a throwaway data dir
+# (`media_index/scheduler/lifecycle.rs::platform_backends`). Never enable in a
+# production build: as a shipped backend the fake wrote invented OCR text into the
+# real `media.db` (#943).
+playwright-e2e = []
 
 [dependencies]
 # The filesystem vocabulary this crate indexes: the `Volume` trait it walks,
@@ -71,13 +81,13 @@ half = "2"
 # ANN vector search for CLIP text→image at scale: HNSW with f16 storage + cosine
 # metric, mmap `view` reads (at-rest RSS stays small, pages evictable). Chosen by
 # the measured spike (`docs/notes/ann-vector-search-spike-2026-07-24.md`). Pinned
-# `=2.26.0`: it vendors SimSIMD, so a surprise bump is a surprise binary size.
-usearch = "=2.26.5"
+# exact: it vendors SimSIMD, so a surprise bump is a surprise binary size.
+usearch = "=2.26.6"
 # CLIP byte-pair text tokenizer (ctx 77) for the semantic-search query path. Not
 # macOS-gated: the query path tokenizes everywhere, only inference is Core ML.
 instant-clip-tokenizer = "0.1.0"
 # The CLIP model package ships as a zip; `install.rs` unpacks it. Decode only.
-zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+zip = { version = "9.4.1", default-features = false, features = ["deflate"] }
 # Checksum for the downloaded CLIP model package.
 sha2 = "0.11"
 # Optional, and switched on ONLY by the `testing` feature: the index's
@@ -85,15 +95,17 @@ sha2 = "0.11"
 # the type is part of that gated surface and can't live in dev-dependencies.
 tempfile = { version = "3", optional = true }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-# inotify-backed directory watching. macOS uses `cmdr-fsevent-stream` instead:
-# only FSEvents carries the event IDs that make watch-gap detection possible.
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+# Directory watching where the OS keeps no event journal: inotify on Linux,
+# `ReadDirectoryChangesW` on Windows (`watch/watcher/platform/notify_backend.rs`).
+# macOS uses `cmdr-fsevent-stream` instead: only FSEvents carries the event IDs
+# that make watch-gap detection possible.
 notify = "8"
 
 [target.'cfg(unix)'.dependencies]
-# `getattrlistbulk` in the bulk directory reader (macOS), and raw errno matching
-# in the network fetch path (both). Every call site is behind a `cfg`, so this
-# stays at `unix` rather than being declared for all targets.
+# `getattrlistbulk` in the bulk directory reader (macOS), the scanner's `EPERM`
+# seal probe, and the `cfg(unix)` tests that name errnos. Every call site is behind
+# a `cfg`, so this stays at `unix` rather than being declared for all targets.
 libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]

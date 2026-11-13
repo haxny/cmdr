@@ -25,8 +25,17 @@ git fetch origin main
 git reset --hard origin/main
 
 echo "Building new image (old site stays up during build)..."
+# The browser demo bundle: the latest release's demo image, which CI resolved, checked for the
+# release pipeline's provenance, and signed into the webhook payload by digest, with the release it
+# came from. hooks.json hands them over as DEMO_IMAGE_DIGEST and DEMO_VERSION
+# (apps/website/DETAILS.md § Browser demo).
+if [[ ! "${DEMO_IMAGE_DIGEST:-}" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "=== ERROR: the webhook payload carries no browser demo digest ==="
+    exit 1
+fi
+echo "Browser demo: ghcr.io/getcmdr/cmdr-demo@sha256:$DEMO_IMAGE_DIGEST (release ${DEMO_VERSION:-unknown})"
 cd apps/website
-docker compose build --no-cache
+docker compose build --no-cache --build-arg DEMO_IMAGE_DIGEST="$DEMO_IMAGE_DIGEST"
 
 echo "Swapping containers..."
 docker compose down

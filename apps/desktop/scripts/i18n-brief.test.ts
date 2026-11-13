@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildBrief, renderBrief } from './i18n-brief-lib.ts'
 import { changedKeys, selectKeys, staleKeys } from './i18n-brief-select.ts'
-import { changeBase, parseBriefArgs } from './i18n-brief.ts'
+import { parseBriefArgs } from './i18n-brief.ts'
+import { changeBase } from './i18n-repo-lib.ts'
 import { sourceHash } from './i18n-catalog-lib.ts'
 import { contentWords, isGenericWord, nearestKeys } from './i18n-brief-memory.ts'
 import type { BriefOptions } from './i18n-brief-lib.ts'
@@ -89,7 +90,10 @@ describe('contentWords', () => {
     expect(words).toEqual(['worked', 'move', 'see'])
   })
   it('counts everyday English as generic, never as a missing concept', () => {
-    for (const word of ['got', 'sitting', 'longer', 'called', 'others', 'reach', 'usual', 'leaving']) {
+    const everyday = ['got', 'sitting', 'longer', 'called', 'others', 'reach', 'usual', 'leaving']
+    // Words the SMB negotiation toasts listed as missing concepts, with nothing to mine.
+    const smbToasts = ['security', 'agreed', 'misbehaving', 'cause', 'someone', 'stays', 'directly']
+    for (const word of [...everyday, ...smbToasts]) {
       expect(isGenericWord(word), word).toBe(true)
     }
   })
@@ -168,6 +172,11 @@ describe('buildBrief (fixture tree)', () => {
       'queue.hint': 'Nothing sparkly: Cmdr still keeps it offline',
       'queue.offlineA': 'Make available offline',
       'queue.offlineB': 'Offline copy',
+      'queue.reveal': '{platform, select, macos {Show {name} in Finder} other {Show {name} in the file manager}}',
+      'errors.queue.revealHint':
+        '{platform, select, macos {Open {system_settings} and allow it.} other {Check the folder permissions.}}',
+      'errors.queue.undoHint': '{platform, select, macos {Undo the operation from the Edit menu.} other {Try again.}}',
+      'queue.trash': '{platform, select, windows {Delete} other {Move to trash}}',
     })
     write(join(messagesRoot, 'en', 'settings.json'), {
       'settings.queue.keywords': 'operation, offline, jobs',
@@ -178,8 +187,11 @@ describe('buildBrief (fixture tree)', () => {
       'queue.row.label': '{count, plural, one {# overdracht} other {# overdrachten}} naar {folder}',
       'queue.empty': 'Niets in de wachtrij',
       'queue.undo': 'Maak de bewerking ongedaan',
+      'queue.trash': '{platform, select, windows {Delete} other {Verplaats naar prullenmand}}',
     })
     write(join(messagesRoot, 'nl-BE', 'queue.json'), { 'queue.title': 'Wachtrij van bewerkingen' })
+    write(join(messagesRoot, 'es', 'queue.json'), { 'queue.empty': 'Nada en la cola' })
+    write(join(messagesRoot, 'es-419', 'queue.json'), {})
     write(join(messagesRoot, 'de', 'queue.json'), {
       'queue.empty': 'Nichts in der Warteschlange',
       'queue.undo': 'Vorgang rückgängig machen',
@@ -220,6 +232,7 @@ describe('buildBrief (fixture tree)', () => {
         sources: 'macOS',
         exceptions: { 'queue.row.label': 'names transfers, not operations' },
         decision: 'Operation queue (`queue.title`)',
+        windows: { chosen: 'taak', accept: ['taken'] },
       },
     })
     write(
@@ -254,6 +267,89 @@ describe('buildBrief (fixture tree)', () => {
     expect(text).toContain('{folder}: String, e.g. "Backup"')
     expect(text).toContain('{count}: how many')
     expect(text).toContain('Bewerkingenwachtrij')
+  })
+
+  it('names each language’s run directory, its values file, and the batch-scoped check command', () => {
+    const header = buildBrief({ ...opts, workDirs: { nl: '/work/nl/20261113-020000' } }).sections[0].text
+    expect(header).toContain('`/work/nl/20261113-020000/values.json`')
+    expect(header).toContain('`pnpm i18n:check-locale nl --keys-file /work/nl/20261113-020000/keys.txt`')
+  })
+
+  it('notes every key whose macOS text is frozen, plain values included, with the way to fix a wrong one', () => {
+    const keys = buildBrief({ ...opts, frozenMacos: { nl: new Set(['queue.title']) } }).sections.find(
+      (section) => section.name === 'keys',
+    )?.text
+    const titleBlock = keys?.split('\n- `queue.row.label`')[0] ?? ''
+    expect(titleBlock).toContain('Frozen macOS text (nl)')
+    expect(titleBlock).toContain('macosChangeReason')
+    expect(keys?.match(/Frozen macOS text/g)?.length).toBe(1)
+  })
+
+  it('lists a per-OS block’s placeholders and tokens branch by branch, never the injected platform or a branch body', () => {
+    const text = renderBrief(buildBrief({ ...opts, keys: ['queue.reveal', 'errors.queue.revealHint'] }))
+    const notes = text.split('\n').filter((line) => line.startsWith('  - {'))
+    expect(notes).toEqual(['  - {name}', '  - {system_settings}'])
+    expect(text).not.toContain('{platform}')
+  })
+
+  it('explains per-OS values and frozen macOS text in full on the first key, and in one line on every later one', () => {
+    const keys =
+      buildBrief({
+        ...opts,
+        keys: ['queue.reveal', 'errors.queue.revealHint'],
+        frozenMacos: { nl: new Set(['queue.reveal', 'errors.queue.revealHint']) },
+      }).sections.find((section) => section.name === 'keys')?.text ?? ''
+    const [first, second] = keys.split('\n- `errors.queue.revealHint`')
+    expect(first).toContain(
+      '`macos` is macOS (pile: `macOS/`), and macOS reads it, so a translation already there stays',
+    )
+    expect(first).toContain(
+      '`other` is Windows and Linux (pile: `microsoft-terminology/`, `microsoft-style-guides/`; `gnome-nautilus/`',
+    )
+    expect(first).toContain('macosChangeReason')
+    expect(second).toContain('  - Per-OS value: `macos` is macOS (macOS reads it: keep); `other` is Windows and Linux.')
+    expect(second).toContain(
+      "  - Frozen macOS text (nl): keep the branch macOS reads byte for byte, or change it the way the first frozen key's note says.",
+    )
+    expect(second).not.toContain('pile:')
+    expect(second).not.toContain('macosChangeReason')
+  })
+
+  it('shows only the translated branches of a half-done per-OS value, and names the ones still in English', () => {
+    const keys =
+      buildBrief({ ...opts, keys: ['queue.trash'] }).sections.find((section) => section.name === 'keys')?.text ?? ''
+    expect(keys).toContain('  - nl now: `other` "Verplaats naar prullenmand"; `windows` still in English (as above)')
+  })
+
+  it('says an English that only became a per-OS block kept its old text as a branch, where a diff would repeat it all', () => {
+    const keys =
+      buildBrief({
+        ...opts,
+        keys: ['queue.trash'],
+        previousEnglish: { 'queue.trash': { nl: 'Move to trash' } },
+      }).sections.find((section) => section.name === 'keys')?.text ?? ''
+    expect(keys).toContain(
+      '  - English changed since nl translated it: it became a per-OS block, and `other` is the old text, word for word',
+    )
+    expect(keys).not.toContain('{+')
+  })
+
+  it('names which OS reads each branch a block has, so a Mac reading `other` keeps its translation there', () => {
+    const text = renderBrief(buildBrief({ ...opts, keys: ['queue.trash'] }))
+    expect(text).toContain('`windows` is Windows (pile: `microsoft-terminology/`, `microsoft-style-guides/`);')
+    expect(text).toContain(
+      '`other` is macOS and Linux (pile: `macOS/`; `gnome-nautilus/`, `kde-dolphin/`, `xfce-thunar/`), and macOS reads it, so a translation already there stays.',
+    )
+  })
+
+  it('finds a concept in a raw block’s branch, where a whole-value strip would delete every body', () => {
+    const text = renderBrief(buildBrief({ ...opts, keys: ['errors.queue.undoHint'] }))
+    expect(text).toContain('The file work Cmdr performs.')
+  })
+
+  it('prints a ruling’s per-OS forms beside its base form', () => {
+    const text = renderBrief(buildBrief(opts))
+    expect(text).toMatch(/nl: \*\*bewerking\*\*.* · Windows: \*\*taak\*\* \(accept: taken\)/)
   })
 
   it('lists the terms in play with their distinct neighbors, and none that are not', () => {
@@ -371,14 +467,27 @@ describe('buildBrief (fixture tree)', () => {
     expect(terms).not.toContain('The file work Cmdr performs.')
   })
 
-  it('names the overlay forks a batch touches, and how to restamp them against the parent', () => {
+  it('names the overlay forks a batch touches, and how to write and stamp them against the parent', () => {
     const overlays = buildBrief(opts).sections.find((section) => section.name === 'overlays')?.text ?? ''
     expect(overlays).toContain('nl-BE')
     expect(overlays).toContain('`queue.title`')
     expect(overlays).not.toContain('`queue.row.label`')
-    expect(overlays).toContain('sync-locale-keys.ts nl-BE --restamp')
+    expect(overlays).toContain('pnpm i18n:apply --lang nl-BE')
     const de = buildBrief({ ...opts, langs: ['de'] }).sections.map((section) => section.name)
     expect(de).not.toContain('overlays')
+  })
+
+  it('warns that an `es` value with a Spain-only form needs an `es-419` fork, even when the batch forks none', () => {
+    const overlays = buildBrief({ ...opts, langs: ['es'] }).sections.find((section) => section.name === 'overlays')
+    expect(overlays?.text).toContain('It forks none of this batch yet.')
+    expect(overlays?.text).toMatch(/Spain-only form.*`Ajustes`.*`es-419` fork.*i18n-es-overlay\.test\.ts.*fails/s)
+  })
+
+  it('points Portuguese at the Brazilian pile, which its style guide requires', () => {
+    const single = buildBrief({ ...opts, langs: ['pt'] }).sections.find((section) => section.name === 'header')
+    expect(single?.text).toContain('/pile/pt-BR/')
+    const multi = buildBrief({ ...opts, langs: ['nl', 'pt'] }).sections.find((section) => section.name === 'header')
+    expect(multi?.text).toMatch(/pt: `\/pile\/pt-BR\/`/)
   })
 
   it('names the other keys stale in the target locales, so an English edit outside the batch is not missed', () => {

@@ -6,6 +6,7 @@
     import type { FileIndexState, FolderCoverage, MenuAnchor } from '#lib/tauri-commands/index.js'
     import { calculateVirtualWindowVariable, getScrollToPositionVariable } from './virtual-scroll'
     import { handleNavigationShortcut } from '../navigation/keyboard-shortcuts'
+    import { blocksClickToRename, rowSelectPayload } from './row-click'
     import { startSelectionDragTracking, type DragFileInfo } from '../drag/drag-drop'
     import type { PressedPane } from '../pane/pressed-rows'
     import {
@@ -15,6 +16,7 @@
     } from '../drag/drag-auto-scroll'
     import { startClickToRename, cancelClickToRename } from '../rename/rename-activation'
     import SortableHeader from '../selection/SortableHeader.svelte'
+    import EmptyFolderState from './EmptyFolderState.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import FileIcon from '../selection/FileIcon.svelte'
     import TagDots from '../selection/TagDots.svelte'
@@ -84,7 +86,7 @@
     import type { RenameState, RenameSessionId } from '../rename/rename-state.svelte'
     import type { RenameStepDirection } from '../rename/rename-step'
     import { formatByteSizeTiered } from '#lib/units/index.js'
-    import { isDoubleClick, type BriefListClick } from './brief-list-utils'
+    import { createRowActivation } from './row-activation'
     import { sortFallbackNote } from '../pane/sort-fallback'
 
     interface Props {
@@ -100,6 +102,8 @@
          *  round-trip. `'root'` for a local pane. */
         volumeId: string
         totalCount: number
+        /** Hidden items the pane hides while it shows no rows: the empty state's hint (`EmptyFolderState`). */
+        hiddenCount?: number
         includeHidden: boolean
         cacheGeneration?: number
         /**
@@ -173,6 +177,7 @@
         getRowSequence,
         volumeId,
         totalCount,
+        hiddenCount = 0,
         includeHidden,
         cacheGeneration = 0,
         softRefreshTick = 0,
@@ -599,7 +604,7 @@
     // `handleMouseDown` so the cursor item remains draggable; crossing the drag
     // threshold cancels the rename timer.
     function maybeStartClickToRename(event: MouseEvent, index: number) {
-        if (index === cursorIndex && !event.shiftKey && !event.metaKey && !renameState?.active && onStartRename) {
+        if (index === cursorIndex && !blocksClickToRename(event) && !renameState?.active && onStartRename) {
             startClickToRename(event, onStartRename)
         } else {
             // Clicking a different entry cancels any pending click-to-rename timer
@@ -626,7 +631,7 @@
 
         // ".." entry: just move cursor, no drag tracking
         if (entry.name === '..') {
-            onSelect({ index, shiftKey: event.shiftKey, metaKey: event.metaKey })
+            onSelect(rowSelectPayload(event, index))
             return
         }
 
@@ -642,18 +647,18 @@
                 { type: 'single', path: entry.path, iconId: entry.iconId, index, sourceVolumeId: volumeId, fileInfo },
                 {
                     onDragStart: () => {
-                        onSelect({ index, shiftKey: event.shiftKey, metaKey: event.metaKey })
+                        onSelect(rowSelectPayload(event, index))
                     },
                     onDragCancel: () => {
                         // Just do a normal select on cancel (mouseup without drag)
-                        onSelect({ index, shiftKey: event.shiftKey, metaKey: event.metaKey })
+                        onSelect(rowSelectPayload(event, index))
                     },
                     onDragInitiate,
                 },
             )
         } else {
             // Has selection: move cursor immediately (Shift+click ranges, Cmd+click toggles)
-            onSelect({ index, shiftKey: event.shiftKey, metaKey: event.metaKey })
+            onSelect(rowSelectPayload(event, index))
 
             // Always drag the selection (regardless of which file clicked)
             // Find the first selected file's icon for the drag preview
@@ -683,26 +688,16 @@
         }
     }
 
-    // Handle file click - for double-click detection
-    let lastClick: BriefListClick | undefined
-    const DOUBLE_CLICK_MS = 300
-
-    function handleClick(index: number) {
-        const current = { listingId, index, time: Date.now() }
-        if (isDoubleClick({ previous: lastClick, current, doubleClickMs: DOUBLE_CLICK_MS })) {
-            // Double click: cancel any pending click-to-rename
+    // A double-click (mouse) or double tap (touch, pen) opens the row (`row-activation.ts`).
+    const rowActivation = createRowActivation({
+        getListingId: () => listingId,
+        hold: handleMouseDown,
+        activate: (index) => {
             cancelClickToRename()
             const entry = getEntryAt(index)
             if (entry) onNavigate(entry)
-        }
-        lastClick = current
-    }
-
-    function handleDoubleClick(index: number) {
-        cancelClickToRename()
-        const entry = getEntryAt(index)
-        if (entry) onNavigate(entry)
-    }
+        },
+    })
 
     // Scroll to a specific index
     export function scrollToIndex(index: number) {
@@ -1112,14 +1107,17 @@
                                 data-drop-target-path={file.isDirectory ? file.path : undefined}
                                 use:tooltip={buildDirTooltip(file)}
                                 style="height: {rowHeight}px;"
+                                onpointerdown={(e: PointerEvent) => {
+                                    rowActivation.onPointerDown(e, globalIndex)
+                                }}
                                 onmousedown={(e: MouseEvent) => {
                                     handleMouseDown(e, globalIndex)
                                 }}
                                 onclick={() => {
-                                    handleClick(globalIndex)
+                                    rowActivation.onClick(globalIndex)
                                 }}
                                 ondblclick={() => {
-                                    handleDoubleClick(globalIndex)
+                                    rowActivation.onDoubleClick(globalIndex)
                                 }}
                                 oncontextmenu={(e: MouseEvent) => {
                                     e.preventDefault()
@@ -1175,6 +1173,7 @@
                         validationMessage={renameState.validation.message}
                         focusTrigger={renameState.focusTrigger}
                         sessionId={renameState.sessionId}
+                        startedBy={renameState.target?.startedBy}
                         onInput={(v: string) => onRenameInput?.(v)}
                         onSubmit={() => onRenameSubmit?.()}
                         onCancel={(sessionId: RenameSessionId) => onRenameCancel?.(sessionId)}
@@ -1189,11 +1188,11 @@
     </div>
     {#if loadingOverlay}
         <div class="loading-overlay">{@render loadingOverlay()}</div>
+    {:else if (hasParent ? totalCount - 1 : totalCount) === 0}
+        <!-- Beside the listbox, never in it: see `EmptyFolderState`. -->
+        <EmptyFolderState {hiddenCount} />
     {/if}
     </div>
-    {#if !loadingOverlay && (hasParent ? totalCount - 1 : totalCount) === 0}
-        <div class="empty-folder-overlay">{tString('fileExplorer.list.empty')}</div>
-    {/if}
 </div>
 
 <style>
@@ -1287,11 +1286,13 @@
         display: flex;
     }
 
-    /* Takes the box the name and tags had, so the rename field laid over it gets the same. */
+    /* Takes the box the name and tags had, plus the row's right padding, so the rename field laid
+       over it reaches the cursor row's edge instead of stopping 8px short. */
     .rename-slot {
         flex: 1;
         align-self: stretch;
         min-width: 0;
+        margin-right: calc(-1 * var(--spacing-sm));
     }
 
     .virtual-window {
@@ -1394,17 +1395,4 @@
         color: var(--color-selection-fg);
     }
 
-    .empty-folder-overlay {
-        position: absolute;
-        top: calc(22px * var(--font-scale)); /* Below the header row */
-        left: 0;
-        right: 0;
-        bottom: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--color-text-tertiary);
-        font-size: var(--font-size-sm);
-        pointer-events: none;
-    }
 </style>

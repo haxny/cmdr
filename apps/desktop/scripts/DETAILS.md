@@ -57,7 +57,7 @@ an APFS clonefile (`cp -c`), falling back to a plain copy, and downloading only 
 
 ## The capture binary
 
-Neither capture orchestrator (`i18n-capture.ts`, `marketing-shots.ts`) builds or picks a binary itself.
+No capture orchestrator (`i18n-capture.ts`, `marketing-shots.ts`, `marketing-clips.ts`) builds or picks a binary itself.
 `capture-runtime.ts`'s `ensureE2eBinary` asks the check runner (`scripts/check.sh --ensure-e2e-binary`), which reuses
 the Playwright lane's stamped binary when it matches the tree, builds it otherwise, and prints its path. The build
 command and the fingerprint inputs stay in Go (`scripts/check/checks/e2e-build.go`), so the capture and the lane can't
@@ -155,6 +155,42 @@ only. It writes `build/sbom/frontend.cdx.json`: the npm packages whose code the 
 inlines without a traceable import (today `@iconify-json/lucide`). The release workflow's `sbom` job sets the flag;
 every other build leaves it unset, so the shipped app carries no SBOM. `docs/guides/releasing.md` § Provenance and SBOM
 attestations.
+
+## Translator tools
+
+What a translator agent runs, beside the brief (`pnpm i18n:brief`) and the check (`pnpm i18n:check-locale`). Flags and
+output: `docs/i18n/termbase.md` § Tooling; the translator-facing rules: `docs/i18n/translator-instructions.md`.
+
+- **`i18n-apply.ts`** (+ `-lib.ts`, `pnpm i18n:apply`): writes a values file into one locale's catalogs and stamps each
+  key from its source's current English. It plans the whole batch first and writes nothing when one value fails, judging
+  each with the ERROR-class checks' own pure functions (`parityDetail`, `icuError`, `platformSelectIssues`,
+  `platformPluralDetail`) plus `frozenMacosIssue` from the macOS baseline lib, so it can't disagree with
+  `i18n:check-locale`. Files are written in the shape `sync-locale-keys.ts` writes (`JSON.stringify`, two spaces),
+  through a temp file and a rename. A changed frozen macOS text lands only with a `macosChangeReason`, which it writes
+  into that catalog's own accepted-changes file (`src/lib/intl/__fixtures__/macos-copy-accepted/<tag>.json`), so
+  parallel translators never share one; `{ "keep": true }` restamps an unchanged translation without a retype.
+- **`i18n-apply-terms.ts`** (+ `-lib.ts`, `pnpm i18n:apply-terms`): patches `terms.json`, `concepts.json`, or a
+  `concepts-proposed.json` and validates the result with `i18n-check-termbase.ts`'s own validators, refusing only the
+  problems the patch adds. Writes through `JSON.stringify` then oxfmt, which reproduces an oxfmt-formatted termbase byte
+  for byte (verified on every `terms.json` and `concepts.json`, 2026-11-13), so only the patched lines move. New IDs go
+  last: the files aren't sorted, and the homemade scripts that re-sorted them churned hundreds of lines.
+- **`i18n-term.ts`** (`pnpm i18n:term`): every concept a word names, with its sense, boundaries, `distinct` neighbors'
+  senses, and each language's ruling (`rulingParts` in `i18n-termbase-lib.ts`, the brief's own renderer). `--key` shows
+  which concepts a key's English hits and which a `notMatch` keeps out.
+- **`i18n-pile.ts`** (+ `i18n-pile-lib.ts`, `pnpm i18n:pile`): the reference-pile recipes of
+  `docs/i18n/reference-pile/how-to-mine.md` as one lookup: macOS joined by key, every TBX sense with its definition, the
+  gettext catalogs by `msgid` with mnemonics ignored, Total Commander in reverse only (it has no English side). Reads
+  whole files (the 63 MB German TBX parses in about half a second), no index.
+- **`i18n-repo-lib.ts`**: git, the main clone (from `--git-common-dir`, so a worktree finds the pile without anyone
+  naming the main clone's path), the per-language, per-run working directories under `_ignored/i18n-work/`
+  (`newWorkDir`, `latestWorkDir`: the brief writes `keys.txt` there and `i18n:apply` reads `values.json` from the
+  newest), each tag's pile folders (`pt` → `pt-BR`), `--changed-since`'s merge-base English, and one-key-per-line list
+  files. Every i18n CLI goes through it.
+
+Decision: one locale per `i18n:apply` call. **Why:** a fan-out runs one translator per language at once, and a call that
+can only touch its own `messages/<tag>/` can't race another. Decision: a per-OS entry may omit branches, which keep what
+that OS reads now. **Why:** the `macos` branch must stay byte for byte (`macos-copy-unchanged.test.ts`), and the
+homemade scripts each retyped it, or rebuilt it from helpers, to change the other two.
 
 ## Key decisions
 

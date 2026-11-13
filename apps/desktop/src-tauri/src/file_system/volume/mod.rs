@@ -37,12 +37,12 @@ pub mod reconnect_error;
 /// The lazy half of "liveness outranks path shape". A volume ID can be reached
 /// through several mount points and the registry keeps the canonical-looking one
 /// active, which is right until that mount wedges: macOS leaves a dead
-/// `/Volumes/naspi` in place and lands the reconnect at `/Volumes/naspi-1`, and
+/// `/Volumes/testshare` in place and lands the reconnect at `/Volumes/testshare-1`, and
 /// the shortest-path rule then picks the corpse on every launch. Nothing may
 /// PROBE a mount to find out (a `statfs` on a wedged one blocks 30–120 s, see
 /// `volumes/DETAILS.md` § "Hung mounts"), so the evidence has to arrive as a
 /// failed operation. Call this wherever one is observed with its volume ID in
-/// hand; it does no I/O, and an errno that says something about the FILE rather
+/// hand; it does no I/O, and an OS error that says something about the FILE rather
 /// than the mount changes nothing.
 pub fn note_root_failure(volume_id: &str, error: &VolumeError) {
     let VolumeError::IoError {
@@ -52,7 +52,7 @@ pub fn note_root_failure(volume_id: &str, error: &VolumeError) {
     else {
         return;
     };
-    if !manager::is_stale_mount_errno(*errno) {
+    if !error.os_class().is_some_and(manager::is_stale_mount) {
         return;
     }
 

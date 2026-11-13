@@ -5,14 +5,13 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::super::Operations;
 use super::super::event_sinks::ScanPreviewEventSink;
-use super::super::scan::{SubtreeTotals, scan_subtree_with_oracle};
 use super::super::scan_bridge::{ScanCounts, ScanPause, forward_scan_progress};
 use super::super::scan_cache::ScanOutcome;
+use super::super::scan_oracle::{SubtreeTotals, scan_subtree_with_oracle};
 use super::super::scan_watchdog::{ScanTally, ScanWatchdog};
 use super::super::state::{CachedScanResult, ScanPreviewState};
 use super::super::transfer::volume::{PathRole, map_volume_error};
@@ -71,7 +70,7 @@ pub(crate) async fn run_volume_scan_preview(
     let host = engine.host();
     // E2E only; see the local walk's matching delay.
     if let Some(delay) = host.pacing().scan_preview_delay() {
-        tokio::time::sleep(delay).await;
+        crate::rt::time::sleep(delay).await;
     }
 
     // Throttled progress emitter: the underlying MTP listing fires the callback
@@ -87,15 +86,14 @@ pub(crate) async fn run_volume_scan_preview(
         Arc::clone(&watchdog),
     ));
 
-    let progress_state = Arc::new(std::sync::Mutex::new(Instant::now()));
+    let progress_state = Arc::new(std::sync::Mutex::new(crate::rt::now()));
     let pause_for_cb = Arc::clone(&pause);
-    let state_for_cb = Arc::clone(&state);
     let events_for_cb = Arc::clone(&events);
     let watchdog_for_cb = Arc::clone(&watchdog);
     let preview_id_for_cb = preview_id.clone();
     let engine_for_cb = engine.clone();
     let on_progress = move |p: cmdr_fs::volume::ListingProgress| {
-        if state_for_cb.cancelled.load(Ordering::Relaxed) {
+        if pause_for_cb.told_to_stop() {
             return;
         }
         // Fed BEFORE the 200 ms emit throttle: the watchdog asks whether the
@@ -104,10 +102,10 @@ pub(crate) async fn run_volume_scan_preview(
         watchdog_for_cb.note_progress(p.files, p.dirs, p.bytes);
         // A throttle timestamp: a poisoned one is still a timestamp.
         let mut last = progress_state.lock_ignore_poison();
-        if last.elapsed() < Duration::from_millis(200) {
+        if crate::rt::since(*last) < Duration::from_millis(200) {
             return;
         }
-        *last = Instant::now();
+        *last = crate::rt::now();
         drop(last);
         // Off the per-entry path (the throttle above owns that), which is where
         // the claim that names this walk's owner gets looked up.
@@ -138,16 +136,17 @@ pub(crate) async fn run_volume_scan_preview(
         );
     };
 
-    // Cancellation predicate, captured by reference inside the async helpers.
-    let state_for_cancel = Arc::clone(&state);
-    let is_cancelled = move || state_for_cancel.cancelled.load(Ordering::Relaxed);
+    // Cancellation predicate, captured by reference inside the async helpers:
+    // the owner's cancel as well as the preview's own flag (see `told_to_stop`).
+    let pause_for_cancel = Arc::clone(&pause);
+    let is_cancelled = move || pause_for_cancel.told_to_stop();
 
     // A transfer's walk also records every entry for the operation's live tree.
     let recorder = (purpose == ScanPreviewPurpose::Transfer)
         .then(|| Arc::new(TreeRecorder::new(&sources, TreeOrder::active(host))));
 
     let result: Result<BatchScanResult, WriteOperationError> = async {
-        if state.cancelled.load(Ordering::Relaxed) {
+        if pause.told_to_stop() {
             return Err(WriteOperationError::Cancelled {
                 message: "Operation cancelled by user".into(),
             });
@@ -164,6 +163,7 @@ pub(crate) async fn run_volume_scan_preview(
             recorder
                 .as_ref()
                 .map(|recorder| Arc::clone(recorder) as Arc<dyn ScanRecorder>),
+            state.mac_only,
         )
         .await
         // The backend's typed error, kept typed: a `NotFound` names its own
@@ -190,11 +190,11 @@ pub(crate) async fn run_volume_scan_preview(
         Err(_) => (0, 0, 0, 0),
     };
 
-    // The cancel flag decides, not the result: a cancelled batch scan comes back
-    // as `VolumeError::Cancelled` stringified into "Scan failed: …", so reading
-    // the error would reach a waiting operation as a failure. Mirrors the local
-    // walk's arms exactly.
-    let cancelled = state.cancelled.load(Ordering::Relaxed);
+    // The cancel signal decides, not the result: a cancelled batch scan comes
+    // back as `VolumeError::Cancelled` stringified into "Scan failed: …", so
+    // reading the error would reach a waiting operation as a failure. Mirrors
+    // the local walk's arms exactly, including asking the owner too.
+    let cancelled = pause.told_to_stop();
     // See the local walk's matching guard: whoever claims the outcome first owns
     // publishing it, so a walk that comes back after the watchdog gave up stays
     // quiet instead of contradicting it.
@@ -235,7 +235,8 @@ pub(crate) async fn run_volume_scan_preview(
                         batch.per_path,
                     )
                     .keeping_files(batch.files)
-                    .with_tree(tree),
+                    .with_tree(tree)
+                    .leaving_out(state.mac_only),
                 ),
             );
 
@@ -277,6 +278,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
     pause: Option<&Arc<ScanPause>>,
     on_progress: &(dyn Fn(cmdr_fs::volume::ListingProgress) + Sync),
     recorder: Option<Arc<dyn ScanRecorder>>,
+    mac_only: cmdr_fs::mac_only_files::MacOnlyFiles,
 ) -> Result<BatchScanResult, cmdr_fs::volume::VolumeError> {
     use cmdr_fs::entry::FileEntry;
     use cmdr_fs::volume::ListingProgress;
@@ -417,6 +419,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                         Some(&shifted),
                         recorder.as_deref(),
                         &mut seen_inodes,
+                        mac_only,
                     )
                     .await?;
                     aggregate.file_count += subtree.file_count;
@@ -515,6 +518,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             if let Some(recorder) = &recorder {
                 group_boundary = group_boundary.recording_to(Arc::clone(recorder));
             }
+            group_boundary = group_boundary.leaving_out(mac_only);
             let group_result = volume
                 .scan_for_copy_batch_with_boundary(paths_in_group, &group_boundary)
                 .await?;

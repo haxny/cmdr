@@ -51,6 +51,26 @@ turns the suite into a false-positive net; one test asserts the overlay really d
 Each volume exposes `supportsTrash` from its `fsType` (statfs): APFS and HFS+ yes; FAT32, exFAT, smbfs, nfs, afpfs, and
 webdav no.
 
+## The home folder refuses up front
+
+Deleting, trashing, moving, or renaming the person's own home folder, or a folder holding it, is refused by the engine
+(`crates/cmdr-operations/src/delete/DETAILS.md` § "The home folder stays"). The frontend asks BEFORE any confirm UI:
+
+- **The openers ask** `checkHomeFolderGuard` through `file-explorer/pane/home-folder-guard.ts`
+  (`passesHomeFolderGuard`): the delete opener (`file-operation-commands.ts`, the search-results one too), the move
+  opener (`transfer-dialog-opener.ts`), a drag-and-drop move (`drag-drop-controller.svelte.ts`), and a FOLDER's rename
+  editor (`rename-flow.svelte.ts`'s `activateWhenNotHome`, which waits for the answer; a file opens at once). Refused,
+  the error dialog opens in the confirm dialog's place (`DialogState.showHomeFolderRefusal`), or an MCP request gets a
+  typed `homeFolder` refusal. So the confirm view never renders, and no Enter can act before the answer.
+- **The words** are `errors.write.homeFolder*` (one family per action: `homeFolder` for delete, `homeFolderMove`,
+  `homeFolderRename`), built by `homeFolderMessage` (`../transfer/transfer-error-messages.ts`), the same the error
+  dialog shows when a start skipped every dialog (MCP, an AI suggestion). The path renders in `<code>`, escaped. An
+  instant rename refused in a toast says the rename title alone (`mutation-error-messages.ts`).
+- **The delete dialog's own refusal mode is a backstop** for an answer that never came: its scan preview refuses too
+  (`startScanPreview` answers `{ refusal: { type: 'home_folder', … } }`), `delete-scan-state` keeps it as
+  `homeFolderRefusal`, and `DeleteDialog` swaps its body for the words and its footer for Close (Enter and an MCP
+  `dialog_confirm` press nothing).
+
 ## Scan-preview detail
 
 `data-scan-state` on `.scan-stats` (`counting` | `done`) is the only "counting done" signal; tests and MCP wait on it.
@@ -109,6 +129,20 @@ read as "already deleting" while the scan was still counting.
   trash Undo is remembered, so the note speaks alone. Both panes refresh on the completion as after any delete, which is
   what takes the stale row away. ❌ Never an error tone, and ❌ never a log above info: warn reaches error-report
   bundles, and an ERROR auto-sends one.
+
+## The two actions' words per OS
+
+Each OS reads its own words for the trash (vocabulary: `docs/style-guide.md` § "Platform vocabulary"). On Windows the F8
+action's LABEL is "Delete" (File Explorer's word) while every sentence names "the Recycle Bin"; so wherever a surface
+offers both actions, side by side or in turn, the permanent one says "permanently" ("Delete permanently", "Delete the
+rest permanently", "Delete 3 files permanently"), or the two read the same. The dialog's switch names the place ("Move
+to the Recycle Bin"): "Delete" on an on/off switch would read as deleting on or off.
+
+- Gotcha: a sentence that names a button names its WINDOWS label on Windows. The online-only notes say “Delete
+  permanently” there, because the dialog offers only the permanent delete and the trash button already reads "Delete".
+- `trash-labels-per-platform.test.ts` holds every surface pair (dialog button, function-key bar, palette, File menu,
+  sources-gone button, suggested-ops chip and button, rename-conflict buttons, progress title) to two distinct labels on
+  each OS. A new surface offering both actions joins its `PAIRS`.
 
 ## Undo and go-to-trash (the trash completion toast)
 
@@ -185,8 +219,9 @@ that doesn't exist — and the paths asked about are routinely gone (the item wa
 up to the nearest live ancestor for exactly that reason; see `crates/cmdr-operations/src/delete/trash.rs`.
 
 **Gotcha: revealing a trashed dotfile throws.** `explorer.moveCursor(pane, name)` throws when the name isn't in the
-visible listing, and a dotfile isn't with "show hidden files" off. The navigation has already happened by then, so the
-throw is caught and logged: the user is in the right trash, only the cursor didn't land.
+visible listing, and a dotfile isn't with "show hidden files" off. The navigation has already happened by then, so
+`revealFileInBestPane` catches and logs it (`../../file-explorer/navigation/DETAILS.md` § `PaneRevealAPI`): the user is
+in the right trash, only the cursor didn't land.
 
 **The adopted path keeps the plain toast.** A window that ADOPTED an operation it never started
 (`../../file-explorer/pane/adopted-operation.svelte.ts`) has no birth context, so it has no source folder to fall back
@@ -227,15 +262,13 @@ The answer has two fields:
 spinner rides inside the confirm button meanwhile) so a press landing mid-walk can't settle the question by luck. One
 hit is the whole answer, so a progress tick releases it and a 50 GB folder needn't finish counting. If the answer says
 online-only, the confirm is HANDED BACK rather than run: the button said "Move to trash" and now means a permanent
-delete, and nothing undoes that one. An MCP `autoConfirm` goes through, having asked for the delete outright. Everywhere
-else confirm stays exactly as instant as before.
+delete, and nothing undoes that one. Everywhere else confirm stays exactly as instant as before.
 
-**An agent waiting on that press is told to hold.** Before the wait, a press an agent made (a `dialog confirm`'s
-`mcpRequestId`, or the auto-confirm's own) sends `holdOperationStartReply(id, ONLINE_ONLY_ANSWER_TIMEOUT_MS)`, which
-moves the MCP round-trip's deadline out by that much (the Holds bullet in `src-tauri/src/mcp/executor/DETAILS.md`).
-Without it the agent's 10 s start budget ran out mid-walk while the trash still went ahead, so it got a timeout and no
-`operationId`. The id can't be minted earlier: until the walk answers, the press may yet start a trash, a delete, or
-nothing at all.
+**An agent waiting on that press is told to hold.** Before the wait, a press an agent made (a `dialog_confirm`'s
+`mcpRequestId`) sends `holdOperationStartReply(id, ONLINE_ONLY_ANSWER_TIMEOUT_MS)`, which moves the MCP round-trip's
+deadline out by that much (the Holds bullet in `src-tauri/src/tools/actions/DETAILS.md`). Without it the agent's 10 s
+start budget ran out mid-walk while the trash still went ahead, so it got a timeout and no `operationId`. The id can't
+be minted earlier: until the walk answers, the press may yet start a trash, a delete, or nothing at all.
 
 **A handed-back press says so** (`handedBackForOnlineOnly` → `fileOperations.delete.cloudOnlineOnlyHandedBack`). The
 dialog stays open and changes shape under the person's finger, so without a line saying what happened the press reads as

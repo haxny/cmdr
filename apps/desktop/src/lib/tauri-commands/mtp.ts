@@ -7,6 +7,7 @@ import {
   type DestinationRootEcho,
   type Initiator,
   type ItemKinds,
+  type MacOnlyFiles,
   type MtpDeviceConnected,
   type MtpDeviceDisconnected,
   type MtpExclusiveAccessError,
@@ -198,6 +199,8 @@ export interface VolumeCopyConfig {
   spaceShortfall?: SpaceShortfall
   /** The top-level sources split into files and folders, for the queue row's "2 folders and 1 file". */
   sourceKinds?: ItemKinds
+  /** Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`) out of its destination. */
+  macOnlyFiles?: MacOnlyFiles
 }
 
 /** Input for source item in conflict scanning. */
@@ -227,8 +230,8 @@ export async function copyBetweenVolumes(
   sourcePaths: string[],
   destVolumeId: string,
   destPath: string,
-  config?: VolumeCopyConfig,
-  initiator?: Initiator,
+  config: VolumeCopyConfig | undefined,
+  initiator: Initiator,
 ): Promise<WriteOperationStartResult> {
   const res = await commands.copyBetweenVolumes(
     sourceVolumeId,
@@ -236,7 +239,7 @@ export async function copyBetweenVolumes(
     destVolumeId,
     destPath,
     config ?? null,
-    initiator ?? null,
+    initiator,
   )
   if (res.status === 'error') throwIpcError(res.error)
   return res.data
@@ -254,8 +257,8 @@ export async function moveBetweenVolumes(
   sourcePaths: string[],
   destVolumeId: string,
   destPath: string,
-  config?: VolumeCopyConfig,
-  initiator?: Initiator,
+  config: VolumeCopyConfig | undefined,
+  initiator: Initiator,
 ): Promise<WriteOperationStartResult> {
   const res = await commands.moveBetweenVolumes(
     sourceVolumeId,
@@ -263,7 +266,7 @@ export async function moveBetweenVolumes(
     destVolumeId,
     destPath,
     config ?? null,
-    initiator ?? null,
+    initiator,
   )
   if (res.status === 'error') throwIpcError(res.error)
   return res.data
@@ -280,10 +283,10 @@ export async function renameByMove(
   sourcePath: string,
   destPath: string,
   newName: string,
-  config?: VolumeCopyConfig,
-  initiator?: Initiator,
+  config: VolumeCopyConfig | undefined,
+  initiator: Initiator,
 ): Promise<WriteOperationStartResult> {
-  const res = await commands.renameByMove(volumeId, sourcePath, destPath, newName, config ?? null, initiator ?? null)
+  const res = await commands.renameByMove(volumeId, sourcePath, destPath, newName, config ?? null, initiator)
   if (res.status === 'error') throwIpcError(res.error)
   return res.data
 }
@@ -306,8 +309,8 @@ export async function compressFiles(
   sourcePaths: string[],
   destVolumeId: string,
   destZipPath: string,
-  config?: VolumeCopyConfig,
-  initiator?: Initiator,
+  config: VolumeCopyConfig | undefined,
+  initiator: Initiator,
 ): Promise<WriteOperationStartResult> {
   const res = await commands.compressFiles(
     sourceVolumeId,
@@ -315,7 +318,7 @@ export async function compressFiles(
     destVolumeId,
     destZipPath,
     config ?? null,
-    initiator ?? null,
+    initiator,
   )
   if (res.status === 'error') throwIpcError(res.error)
   return res.data

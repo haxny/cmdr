@@ -1,19 +1,15 @@
 {
   "main.instanceLock.alertTitle": "Cmdr is already running",
   "@main.instanceLock.alertTitle": {
-    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single here and any {token} is replaced literally. Title of the native macOS alert shown when someone opens a second Cmdr while one is already running, which the app refuses because two copies writing the same settings, logs, and indexes would damage them. It is drawn by the operating system BEFORE any Cmdr window exists, so it is the very first thing that user sees. \"Cmdr\" is the product name and must stay verbatim. It states a fact rather than blaming anyone; the reason and the way out are in main.instanceLock.alertBody."
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single here and any {token} is replaced literally. Title of the native system alert shown when someone opens a second Cmdr while one is already running, which the app refuses because two copies writing the same settings, logs, and indexes would damage them. It is drawn by the operating system BEFORE any Cmdr window exists, so it is the very first thing that user sees. \"Cmdr\" is the product name and must stay verbatim. It states a fact rather than blaming anyone; the reason and the way out are in main.instanceLock.alertBody."
   },
   "main.instanceLock.alertBody": "Only one Cmdr can run at a time, so your settings, logs, and indexes stay intact. This copy will close now. Switch to the Cmdr that’s already open.",
   "@main.instanceLock.alertBody": {
-    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single here and any {token} is replaced literally. Body of the native macOS alert under main.instanceLock.alertTitle, drawn before any Cmdr window exists. Three short sentences: why only one Cmdr may run (so the user's settings, logs, and indexes stay intact; \"indexes\" are Cmdr's search and folder-size databases), that this second copy closes itself now, and the way out: switch to the Cmdr window that is already open. Reassuring, not alarming: nothing is wrong and no data was lost. \"Cmdr\" is the product name and must stay verbatim. The alert has a single OK button, so this text is the whole explanation."
+    "description": "⚠️ RAW string, NOT ICU: apostrophes stay single here and any {token} is replaced literally. Body of the native system alert under main.instanceLock.alertTitle, drawn before any Cmdr window exists. Three short sentences: why only one Cmdr may run (so the user's settings, logs, and indexes stay intact; \"indexes\" are Cmdr's search and folder-size databases), that this second copy closes itself now, and the way out: switch to the Cmdr window that is already open. Reassuring, not alarming: nothing is wrong and no data was lost. \"Cmdr\" is the product name and must stay verbatim. The alert has a single OK button, so this text is the whole explanation."
   },
-  "main.upgradeNudge.mac": "We’ve added new onboarding options. Open Cmdr > Onboarding… to review them.",
-  "@main.upgradeNudge.mac": {
-    "description": "Info toast (macOS) shown once to existing users after an update, pointing them at the new onboarding options. \"Cmdr > Onboarding…\" is a menu path the user follows; \"Cmdr\" is the brand name and \"Onboarding…\" is the menu item label (keep its trailing ellipsis). Paired with main.upgradeNudge.other for non-macOS."
-  },
-  "main.upgradeNudge.other": "We’ve added new onboarding options. Open the command palette and run Onboarding… to review them.",
-  "@main.upgradeNudge.other": {
-    "description": "Info toast (non-macOS) shown once to existing users after an update, pointing them at the new onboarding options. \"Command palette\" and \"Onboarding…\" match the names used elsewhere in the app (keep the trailing ellipsis on \"Onboarding…\"). Paired with main.upgradeNudge.mac for macOS."
+  "main.upgradeNudge": "{platform, select, macos {We’ve added new onboarding options. Open Cmdr > Onboarding… to review them.} other {We’ve added new onboarding options. Open the command palette and run Onboarding… to review them.}}",
+  "@main.upgradeNudge": {
+    "description": "Info toast shown once to existing users after an update, pointing them at the new onboarding options. The macOS branch names a menu path, \"Cmdr > Onboarding…\": \"Cmdr\" is the brand name and \"Onboarding…\" is the menu item label (keep its trailing ellipsis). The other branch (Windows and Linux, which have no app menu) sends them to the command palette, where the same command is called \"Onboarding…\"."
   },
   "main.dockPinNudge.title": "Keep Cmdr in your Dock?",
   "@main.dockPinNudge.title": {
@@ -86,6 +82,73 @@
   "@main.revealNudge.notTurnedOn": {
     "description": "Notification shown when the user accepted the offer but the macOS setting did not change, for a reason the user can do nothing about here. It points at the switch in Cmdr's Settings as the way to try again. Must not use the words \"error\" or \"failed\". “Show in Finder” is the macOS command name; use your locale's macOS wording."
   },
+  "main.finderExtensionNudge.title": "Add “Open in Cmdr” to Finder’s right-click menu?",
+  "@main.finderExtensionNudge.title": {
+    "description": "Title of a one-time notification, shown after about a week of using Cmdr on macOS, asking whether to put the “Open in Cmdr” item directly in Finder's right-click menu. “Open in Cmdr” is that menu item's name. \"Finder\" is Apple's file manager; use Apple's name for it in your language. A genuine question, warm and low-pressure."
+  },
+  "main.finderExtensionNudge.body": "It puts Cmdr one click away from any file or folder on your startup disk. It adds a small process that runs alongside Finder.",
+  "@main.finderExtensionNudge.body": {
+    "description": "Body of that notification: what the person gets, then its one cost. \"startup disk\" is Apple's term for the Mac's main drive. \"a small process\" is a little program that keeps running in the background."
+  },
+  "main.finderExtensionNudge.switchBackNote": "You can switch this back any time in Settings.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "description": "Third line of that notification, reassuring the person the choice isn't permanent. \"Settings\" is Cmdr's own settings window; use the word your locale's macOS apps use for an app's preferences."
+  },
+  "main.finderExtensionNudge.decline": "No, thanks",
+  "@main.finderExtensionNudge.decline": {
+    "description": "Secondary button on that notification, declining the offer. Cmdr never asks again after this. An everyday polite refusal; keep it short."
+  },
+  "main.finderExtensionNudge.accept": "Yes, add it",
+  "@main.finderExtensionNudge.accept": {
+    "description": "Primary button on that notification, accepting the offer. \"it\" is the menu item. Keep it under about five words so it fits."
+  },
+  "main.finderExtensionNudge.turnedOn": "“Open in Cmdr” is now in Finder’s right-click menu.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "description": "Brief success notification after the person accepts the offer and macOS switches it on. It disappears on its own. States the finished fact. “Open in Cmdr” is the menu item's name."
+  },
+  "main.finderExtensionNudge.notTurnedOn": "Cmdr couldn’t add it this time. The switch is in Settings whenever you want to try again.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "description": "Notification shown when the person accepted the offer but macOS didn't switch the menu item on. \"it\" is the menu item. It points at the switch in Cmdr's Settings. Must not use the words \"error\" or \"failed\"."
+  },
+  "main.revealNotShown.notAnswering": "Couldn’t show “{name}”: the drive or server it’s on isn’t answering.",
+  "@main.revealNotShown.notAnswering": {
+    "description": "Brief notification after another app asked Cmdr to show a file (that app's “Show in Finder”, which Cmdr receives), Cmdr came to the front, but the disk or network server holding the file didn't respond in time, so its folder couldn't open. It names the item so the person knows which request this is about. It disappears on its own. Must not use the words \"error\" or \"failed\".",
+    "placeholders": {
+      "name": "The name of the file or folder that was to be shown, for example report.pdf."
+    }
+  },
+  "main.revealNotShown.folderNotOpened": "Couldn’t open {folder} to show “{name}”.",
+  "@main.revealNotShown.folderNotOpened": {
+    "description": "Brief notification after another app asked Cmdr to show a file (that app's “Show in Finder”, which Cmdr receives), Cmdr came to the front, but its file list couldn't open the folder holding the file, so it still shows the folder it was on before. It disappears on its own. Must not use the words \"error\" or \"failed\".",
+    "placeholders": {
+      "folder": "The name of the folder Cmdr tried to open, for example Downloads.",
+      "name": "The name of the file that was to be shown, for example report.pdf."
+    }
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Couldn’t open the folder “{name}”.",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "description": "Same situation as main.revealNotShown.folderNotOpened, except that what the other app asked Cmdr to show was a folder, and Cmdr couldn't open that folder. It disappears on its own. Must not use the words \"error\" or \"failed\".",
+    "placeholders": {
+      "name": "The name of the folder, for example Photos."
+    }
+  },
+  "main.revealNotShown.notInFolder": "Opened {folder}, but “{name}” isn’t in it right now. It may have moved, or it may be a hidden file.",
+  "@main.revealNotShown.notInFolder": {
+    "description": "Brief notification after another app asked Cmdr to show a file (that app's “Show in Finder”, which Cmdr receives). Cmdr opened the folder the file should be in, but the file wasn't listed there: it was deleted, moved, or renamed, or it's a hidden file and Cmdr is set to not show hidden files. It disappears on its own. Must not use the words \"error\" or \"failed\".",
+    "placeholders": {
+      "folder": "The name of the folder Cmdr opened, for example Downloads.",
+      "name": "The name of the file that wasn't there, for example report.pdf."
+    }
+  },
+  "main.revealTabsDropped": "Opened {opened, plural, one {# folder} other {# folders}}. {dropped} more didn’t fit, since a pane holds up to {limit} tabs.",
+  "@main.revealTabsDropped": {
+    "description": "Brief notification after the user chose “Open in Cmdr” on more folders than the pane has room for, so Cmdr opened some of them and left out the rest. A \"pane\" is one of Cmdr's two side-by-side file lists; use the word the rest of this locale's Cmdr uses for it. It disappears on its own. Must not use the words \"error\" or \"failed\".",
+    "placeholders": {
+      "opened": "How many folders opened.",
+      "dropped": "How many folders were left out.",
+      "limit": "The most tabs one pane can hold, for example 10."
+    }
+  },
   "main.revealActivation.title": "“Show in Finder” opened here",
   "@main.revealActivation.title": {
     "description": "Title of a one-time notification that appears the first time another app's “Show in Finder” actually opens a folder in Cmdr, which can be days or weeks after the user turned the option on. It disappears on its own after ten seconds. States what just happened, calmly; it is not an apology and not a warning. “Show in Finder” is the macOS command name; use your locale's macOS wording."
@@ -98,9 +161,9 @@
   "@main.revealActivation.openSettings": {
     "description": "The only button on that notification. It opens Cmdr's Settings at the switch that controls this; it does NOT turn the option off on its own, which is deliberate. \"Settings\" is Cmdr's own settings window; use the word your locale's macOS apps use for an app's preferences. Keep it under about five words so the button fits."
   },
-  "main.quit.title": "{count, plural, one {Quit while an operation is running?} other {Quit while {countText} operations are running?}}",
+  "main.quit.title": "{platform, select, windows {{count, plural, one {Exit while an operation is running?} other {Exit while {countText} operations are running?}}} other {{count, plural, one {Quit while an operation is running?} other {Quit while {countText} operations are running?}}}}",
   "@main.quit.title": {
-    "description": "Title of the dialog that appears when the user quits Cmdr (⌘Q, the menu, or closing the main window) while copies, moves, deletes, or trash operations are still going. It asks whether to go ahead. \"Operation\" is the category word covering all of them, the same one the operation queue window uses; keep the two consistent in your language. Near-instant things like renaming never reach this dialog.",
+    "description": "Title of the dialog that appears when the user quits Cmdr (⌘Q, the menu, or closing the main window) while copies, moves, deletes, or trash operations are still going. It asks whether to go ahead. The Windows branch says “Exit”, the name of the action; macOS and Linux say “Quit”. \"Operation\" is the category word covering all of them, the same one the operation queue window uses; keep the two consistent in your language. Near-instant things like renaming never reach this dialog. The screenshot shows the macOS wording.",
     "placeholders": {
       "count": "how many operations are still running (drives the singular/plural form)",
       "countText": "the same count, already formatted with the locale’s digit grouping (for example 1,024)"
@@ -112,18 +175,18 @@
     "description": "Body text of the quit-while-running dialog, directly under the title. It reassures the user that quitting is safe: completed files are kept, nothing is undone, and anything caught mid-write is cleaned up rather than left looking complete. IMPORTANT: keep this number-neutral. One operation can be writing several files at once, and several operations can run at once, so the sentence must read correctly whether one file or many are interrupted — do NOT introduce a singular that commits to exactly one. Keep the reassuring, matter-of-fact tone; this is not a warning.",
     "screenshot": "quit-confirmation-one-copy.png"
   },
-  "main.quit.countdown": "{seconds, plural, one {Quitting in {secondsText} second, so a restart or logout never waits on Cmdr.} other {Quitting in {secondsText} seconds, so a restart or logout never waits on Cmdr.}}",
+  "main.quit.countdown": "{platform, select, windows {{seconds, plural, one {Closing in {secondsText} second, so a restart or sign-out never waits on Cmdr.} other {Closing in {secondsText} seconds, so a restart or sign-out never waits on Cmdr.}}} other {{seconds, plural, one {Quitting in {secondsText} second, so a restart or logout never waits on Cmdr.} other {Quitting in {secondsText} seconds, so a restart or logout never waits on Cmdr.}}}}",
   "@main.quit.countdown": {
-    "description": "Live line under the body of the quit-while-running dialog, counting down out loud. It explains WHY Cmdr quits on its own instead of waiting forever: an app that holds up a system restart or logout is worse than one that stops. The number ticks down once a second and reaches zero, at which point Cmdr quits. \"Restart\" and \"logout\" are the operating system’s, not Cmdr’s.",
+    "description": "Live line under the body of the quit-while-running dialog, counting down out loud. It explains WHY Cmdr quits on its own instead of waiting forever: an app that holds up a system restart or logout is worse than one that stops. The number ticks down once a second and reaches zero, at which point Cmdr quits. The Windows branch says Cmdr “closes”, the word Windows uses when an app is the subject; macOS and Linux say “quits”. \"Restart\" and \"logout\" (Windows: \"sign-out\") are the operating system’s, not Cmdr’s. The screenshot shows the macOS wording.",
     "placeholders": {
       "seconds": "how many seconds are left (drives the singular/plural form)",
       "secondsText": "the same number of seconds, already formatted for display"
     },
     "screenshot": "quit-confirmation-one-copy.png"
   },
-  "main.quit.countdownAria": "Time until Cmdr quits on its own",
+  "main.quit.countdownAria": "{platform, select, windows {Time until Cmdr closes on its own} other {Time until Cmdr quits on its own}}",
   "@main.quit.countdownAria": {
-    "description": "Screen-reader label for the countdown region of the quit-while-running dialog. The visible text spells out the seconds; this names what the number measures. Keep it short.",
+    "description": "Screen-reader label for the countdown region of the quit-while-running dialog. The visible text spells out the seconds; this names what the number measures. The Windows branch says “closes”, macOS and Linux “quits”, as in main.quit.countdown. Keep it short. The screenshot shows the macOS wording.",
     "screenshot": "quit-confirmation-one-copy.png"
   },
   "main.quit.keepWorking": "Keep working",
@@ -131,9 +194,9 @@
     "description": "Button on the quit-while-running dialog that calls the quit off. It is NOT a \"remind me later\": the countdown is removed entirely and the operations carry on as if nothing happened. Avoid a word that suggests postponing. It sits left of the Quit button, which is the primary action.",
     "screenshot": "quit-confirmation-one-copy.png"
   },
-  "main.quit.quitNow": "Quit now",
+  "main.quit.quitNow": "{platform, select, windows {Exit now} other {Quit now}}",
   "@main.quit.quitNow": {
-    "description": "Primary button on the quit-while-running dialog, confirming the quit. \"Now\" is doing real work here: the app quits either way when the countdown ends, and this button skips the wait. It is styled as the destructive choice.",
+    "description": "Primary button on the quit-while-running dialog, confirming the quit. \"Now\" is doing real work here: the app quits either way when the countdown ends, and this button skips the wait. It is styled as the destructive choice. The Windows branch says “Exit”, the name of the action; macOS and Linux say “Quit”. The screenshot shows the macOS wording.",
     "screenshot": "quit-confirmation-one-copy.png"
   },
   "main.quit.operationsHeading": "Still running",
@@ -141,13 +204,13 @@
     "description": "Small heading above the list of operations in the quit-while-running dialog, naming what the rows below are. Each row shows what the operation is doing and the names it is working on, for example \"Copying · Holiday.mov → Backup\". Keep it to a couple of words.",
     "screenshot": "quit-confirmation-one-copy.png"
   },
-  "main.oldWebkit.title": "Cmdr needs a newer Safari",
+  "main.oldWebkit.title": "{platform, select, macos {Cmdr needs a newer Safari} other {Cmdr needs a newer WebKitGTK}}",
   "@main.oldWebkit.title": {
-    "description": "Heading of the full-screen notice Cmdr shows instead of its interface when the Mac's WebKit is too old to run the app at all. It replaces the whole window, so this is the first and only thing the person sees. \"Cmdr\" is the product name and stays untranslated; \"Safari\" is Apple's browser and keeps whatever name Apple uses in the target language. Cmdr's interface is drawn by the system WebKit, which tracks the Safari version, so \"a newer Safari\" is literally what is needed. Keep it short: it is a heading."
+    "description": "Heading of the full-screen notice Cmdr shows instead of its interface when the system's WebKit is too old to run the app at all. It replaces the whole window, so this is the first and only thing the person sees. \"Cmdr\" is the product name and stays untranslated. In the macOS branch, \"Safari\" is Apple's browser and keeps whatever name Apple uses in the target language: Cmdr's interface is drawn by the system WebKit, which tracks the Safari version, so \"a newer Safari\" is literally what is needed. The other branch (Linux, the only other OS this screen can appear on) names WebKitGTK, a project name kept in English. Keep it short: it is a heading."
   },
-  "main.oldWebkit.body": "Cmdr’s interface needs Safari 15.4 or newer, and this Mac has an older one. Open Software Update and install everything pending. That should sort it out.",
+  "main.oldWebkit.body": "{platform, select, macos {Cmdr’s interface needs Safari 15.4 or newer, and this Mac has an older one. Open Software Update and install everything pending. That should sort it out.} other {Cmdr’s interface needs a newer WebKitGTK than this computer has. Install your system’s pending updates. That should sort it out.}}",
   "@main.oldWebkit.body": {
-    "description": "Body of the notice under main.oldWebkit.title. It says what is missing and what to do about it. \"Software Update\" is the macOS system settings pane: use the name Apple uses for it in the target language, since the person has to find it. \"15.4\" is a Safari version number and stays as digits. \"Cmdr\" is the product name and stays untranslated. Tone is calm and practical, not an apology: this is fixable by installing pending macOS updates, and on most old Macs it is."
+    "description": "Body of the notice under main.oldWebkit.title. It says what is missing and what to do about it. In the macOS branch, \"Software Update\" is the macOS system settings pane: use the name Apple uses for it in the target language, since the person has to find it, and \"15.4\" is a Safari version number that stays as digits. The other branch (Linux) names WebKitGTK, a project name kept in English, and sends the person to their system's own updates. \"Cmdr\" is the product name and stays untranslated. Tone is calm and practical, not an apology: this is fixable by installing pending system updates, and on most old systems it is."
   },
   "main.oldMacos.title": "Cmdr on macOS {version}",
   "@main.oldMacos.title": {

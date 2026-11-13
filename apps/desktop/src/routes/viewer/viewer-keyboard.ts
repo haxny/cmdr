@@ -1,4 +1,6 @@
 import { eventMatchesCommand } from '#lib/shortcuts/index.js'
+import { holdsPrimaryModifier } from '#lib/shortcuts/primary-modifier.js'
+import { isMacOS } from '#lib/platform/index.js'
 import { EOF_ROW, type RowOffset, type SelectAllArgs, type Selection } from './selection.svelte'
 import { moveFocus, type CaretMotion, type MotionDirection } from './viewer-caret-motion'
 
@@ -83,20 +85,23 @@ function extendMotionFor(e: KeyboardEvent): CaretMotion | null {
 }
 
 /**
- * Shift+Arrow steps a character; ⌥ (macOS) or ⌃ (Linux, Windows) promotes it to a word.
- * macOS usually eats ⌃⇧Arrow at the system level, which costs nothing to support.
+ * Shift+Arrow steps a character; ⌥ (macOS) or Ctrl (Windows, Linux) promotes it to a word.
+ * macOS also takes ⌃⇧Arrow as a word, though the system usually eats it first, which costs
+ * nothing to support. Off macOS Alt+Shift+Arrow is no motion: Alt+← / → is Back / Forward there.
  */
 function horizontalMotion(e: KeyboardEvent, direction: MotionDirection): CaretMotion | null {
   if (!e.shiftKey) return null
   if (e.metaKey) return null
+  if (!isMacOS() && e.altKey) return null
   const byWord = e.altKey || e.ctrlKey
   return { kind: byWord ? 'word' : 'char', direction }
 }
 
-/** Shift+Up/Down steps a logical line; ⌘ promotes it to the file edge. */
+/** Shift+Up/Down steps a logical line; on macOS ⌘ promotes it to the file edge. */
 function verticalMotion(e: KeyboardEvent, direction: MotionDirection): CaretMotion | null {
   if (!e.shiftKey) return null
-  if (e.metaKey) return { kind: 'docEdge', direction }
+  // Off macOS ⌘ is Super, the desktop's key; the file edge is Ctrl+Shift+Home / End there.
+  if (e.metaKey) return isMacOS() ? { kind: 'docEdge', direction } : null
   if (e.altKey || e.ctrlKey) return null
   return { kind: 'row', direction }
 }
@@ -105,12 +110,34 @@ function verticalMotion(e: KeyboardEvent, direction: MotionDirection): CaretMoti
  * Shift+Home/End extends to the LINE edge, while bare Home/End scroll to the file edge.
  * That difference is on purpose: unmodified Home/End are scroll-view navigation (what
  * macOS does in a document view), and a selection gesture works on the line in every
- * editor; ⌘ then promotes it back to the whole file. Don't harmonize them.
+ * editor; ⌘+Shift+Up/Down (macOS) or Ctrl+Shift+Home/End (Windows, Linux) then promotes it
+ * to the whole file. Don't harmonize them.
  */
 function rowEdgeMotion(e: KeyboardEvent, direction: MotionDirection): CaretMotion | null {
   if (!e.shiftKey) return null
+  if (isDocEdgeChord(e)) return { kind: 'docEdge', direction }
   if (e.metaKey || e.altKey || e.ctrlKey) return null
   return { kind: 'rowEdge', direction }
+}
+
+/** Ctrl (and only Ctrl, Shift aside) on Home / End off macOS: the document's edge, as in every editor there. */
+function isDocEdgeChord(e: KeyboardEvent): boolean {
+  return !isMacOS() && e.ctrlKey && !e.metaKey && !e.altKey
+}
+
+/** Ctrl+Home / Ctrl+End off macOS scroll to the file's edge, as bare Home / End do. Returns true if handled. */
+function handleDocEdgeScroll(e: KeyboardEvent, actions: ScrollActions): boolean {
+  if (e.shiftKey || !isDocEdgeChord(e)) return false
+  switch (e.key) {
+    case 'Home':
+      actions.scrollToStart()
+      return true
+    case 'End':
+      actions.scrollToEnd()
+      return true
+    default:
+      return false
+  }
 }
 
 /**
@@ -139,23 +166,18 @@ interface SearchToggleActions {
   toggleCaseSensitive: () => void
 }
 
-/** Handles the search-mode chords:
- *  - Cmd+Alt+R (or Ctrl+Alt+R on non-mac): toggle regex
- *  - Cmd+Alt+C (or Ctrl+Alt+C on non-mac): toggle case-sensitivity
- *
- *  Returns true if handled. Caller is responsible for `preventDefault`.
- *
- *  The chord is gated on both meta/ctrl AND alt so it can't collide with the
- *  in-input shortcuts (Cmd+A = select all, Cmd+C = copy). */
+/**
+ * The search bar's regex and case toggles (`viewer.toggleSearchRegex`, `viewer.toggleSearchCase`:
+ * ⌘⌥R / ⌘⌥C on macOS, Alt+R / Alt+C on Windows and Linux). Returns true if handled; the caller
+ * is responsible for `preventDefault`. Both keys hold a modifier, so they work while the search
+ * input has focus without typing into it.
+ */
 export function handleSearchToggleKey(e: KeyboardEvent, actions: SearchToggleActions): boolean {
-  const modKey = e.metaKey || e.ctrlKey
-  if (!modKey || !e.altKey) return false
-  const key = e.key.toLowerCase()
-  if (key === 'r') {
+  if (eventMatchesCommand(e, 'viewer.toggleSearchRegex')) {
     actions.toggleUseRegex()
     return true
   }
-  if (key === 'c') {
+  if (eventMatchesCommand(e, 'viewer.toggleSearchCase')) {
     actions.toggleCaseSensitive()
     return true
   }
@@ -391,19 +413,23 @@ export function createViewerKeyboard(deps: KeyboardDeps) {
   }
 
   /**
-   * Handles ⌘/Ctrl-prefixed shortcuts inside the viewer. Returns `true` if the key
-   * was consumed; the caller falls through to other handlers when it returns `false`.
-   * Defers to the browser's native ⌘A / ⌘C when the search input is focused.
+   * Handles the primary-modifier shortcuts inside the viewer: search (`viewer.search`, from the
+   * registry), then copy and select all (⌘ on macOS, Ctrl elsewhere; never the other one, so ⌃C
+   * doesn't copy on macOS nor Super+C on Linux). Returns `true` if the key was consumed; the
+   * caller falls through to other handlers when it returns `false`. Defers to the browser's
+   * native ⌘A / ⌘C when the search input is focused.
    */
   function handleModifierShortcut(e: KeyboardEvent, searchInputFocused: boolean): boolean {
+    if (eventMatchesCommand(e, 'viewer.search')) {
+      e.preventDefault()
+      deps.search.openSearch()
+      return true
+    }
+    // Exactly ⌘/⌃ + letter: ⌘⌥C is the search toggle and ⌘⇧A means nothing here.
+    if (e.altKey || e.shiftKey || !holdsPrimaryModifier(e)) return false
     if (searchInputFocused) {
-      // ⌘F, plus ⌘C when the input holds a bare caret; ⌘A and a ⌘C over selected query
-      // text go to the input's native handler.
-      if (e.key === 'f') {
-        e.preventDefault()
-        deps.search.openSearch()
-        return true
-      }
+      // ⌘C when the input holds a bare caret; ⌘A and a ⌘C over selected query text go to the
+      // input's native handler.
       if (e.key === 'c' && !inputHasSelection(deps.search.searchInputRef)) {
         e.preventDefault()
         deps.runCopy()
@@ -419,11 +445,6 @@ export function createViewerKeyboard(deps: KeyboardDeps) {
     if (e.key === 'c') {
       e.preventDefault()
       deps.runCopy()
-      return true
-    }
-    if (e.key === 'f') {
-      e.preventDefault()
-      deps.search.openSearch()
       return true
     }
     return false
@@ -444,9 +465,9 @@ export function createViewerKeyboard(deps: KeyboardDeps) {
    * "copy" instead of the search chord it actually is.
    */
   function handleModifiedKey(e: KeyboardEvent, searchInputFocused: boolean): void {
-    // Search-mode chords (⌘⌥R for regex, ⌘⌥C for case) work whenever the search
-    // bar is visible, even if the input has focus. Checked before the generic
-    // modifier-shortcut handler so the alt-bearing chord wins.
+    // The search toggles (regex, case) work whenever the search bar is visible, even if the
+    // input has focus. Checked before the generic modifier-shortcut handler so the
+    // alt-bearing chord wins.
     if (
       deps.search.searchVisible &&
       handleSearchToggleKey(e, {
@@ -466,8 +487,14 @@ export function createViewerKeyboard(deps: KeyboardDeps) {
       return
     }
 
-    // Exactly ⌘/⌃ + letter: ⌘⌥C is the chord above and ⌘⇧A means nothing here.
-    if (!e.altKey && !e.shiftKey) handleModifierShortcut(e, searchInputFocused)
+    // Ctrl+Home / Ctrl+End off macOS: the file's edge. Not in the search input, whose own
+    // caret keys they are.
+    if (!searchInputFocused && handleDocEdgeScroll(e, deps.scroll)) {
+      e.preventDefault()
+      return
+    }
+
+    handleModifierShortcut(e, searchInputFocused)
   }
 
   function handleKeyDown(e: KeyboardEvent): void {

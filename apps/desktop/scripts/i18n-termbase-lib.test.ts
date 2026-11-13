@@ -9,6 +9,7 @@ import {
   compileMatch,
   conceptsInText,
   englishMatchText,
+  englishMatchTexts,
   extractDigest,
   isNameKey,
   parseDecisions,
@@ -78,10 +79,26 @@ describe('englishMatchText', () => {
   it('unescapes the doubled ICU apostrophe', () => {
     expect(englishMatchText('a.b', "Couldn''t copy")).toBe("Couldn't copy")
   })
+  it('reads every branch of a raw platform block, where a whole-value strip would delete them all', () => {
+    const text = englishMatchText('errors.x', '{platform, select, macos {Move it to the Trash} other {Delete it}}')
+    expect(text).toContain('Trash')
+    expect(text).toContain('Delete')
+  })
+})
+
+describe('englishMatchTexts', () => {
+  it('is one text per platform branch, each read as a plain value', () => {
+    expect(
+      englishMatchTexts('errors.x', '{platform, select, macos {Open {system_settings}} other {Open Settings}}'),
+    ).toEqual(['Open ', 'Open Settings'])
+  })
+  it('is the value’s one text when it isn’t a block', () => {
+    expect(englishMatchTexts('a.b', "Couldn''t copy")).toEqual(["Couldn't copy"])
+  })
   it('drops file-system paths and domains, whose words are names rather than copy', () => {
     const text = englishMatchText(
       'a.b',
-      'Install adb in /usr/local/bin or ~/Documents, then see getcmdr.com or nas.local.',
+      'Install adb in /usr/local/bin or ~/Documents, then see getcmdr.com or testnas.local.',
     )
     expect(text).not.toMatch(/local|usr|bin|Documents|getcmdr|com/)
     expect(text).toMatch(/Install adb in .*or .*, then see .*or .*\./)
@@ -106,6 +123,28 @@ describe('conceptsInText', () => {
     expect(conceptsInText(withNot, 'Undo the operation')).toEqual(['operation'])
     expect(conceptsInText(withNot, 'A math operation failed')).toEqual([])
     expect(conceptsInText(withNot, 'Operation')).toEqual([])
+  })
+  it('reads a capitalized notMatch form case-sensitively: the OS "Windows" is out, app "windows" stays in', () => {
+    const window: Concepts = {
+      window: { en: 'window', match: ['window', 'windows'], notMatch: ['Windows'], sense: 's' },
+    }
+    expect(conceptsInText(window, 'Windows blocked Cmdr from this folder.')).toEqual([])
+    expect(conceptsInText(window, '{combo} is usually taken by Windows.')).toEqual([])
+    expect(conceptsInText(window, 'Close all windows')).toEqual(['window'])
+    expect(conceptsInText(window, 'Close the window')).toEqual(['window'])
+  })
+  it('drops a concept for the one key a key-scoped notMatch names, and nowhere else', () => {
+    const scoped: Concepts = {
+      'archive-chat': {
+        en: 'archive',
+        match: ['archive'],
+        notMatch: [{ key: 'list.rowKind.archive', why: 'the zip noun' }],
+        sense: 's',
+      },
+    }
+    expect(conceptsInText(scoped, 'Archive', 'list.rowKind.archive')).toEqual([])
+    expect(conceptsInText(scoped, 'Archive', 'chat.archive')).toEqual(['archive-chat'])
+    expect(conceptsInText(scoped, 'Archive')).toEqual(['archive-chat'])
   })
   it('returns nothing on a miss', () => {
     expect(conceptsInText(concepts, 'Nothing here')).toEqual([])

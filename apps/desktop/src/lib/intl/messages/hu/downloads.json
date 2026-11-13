@@ -11,21 +11,21 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "Az appban ide ugrasz ezzel: <chip>{key}</chip>",
+  "downloads.toast.inAppHint": "Az appban ide ugrasz ezzel: <chip></chip>",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "5b70d9c"
+    "sourceHash": "c579b1f"
   },
   "downloads.toast.globalHint": "<em>Bármelyik</em> appban (globális parancs) nyomd meg: <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "Ugrás: <inApp>{inAppKey}</inApp> az appban, <global>{globalKey}</global> globálisan.",
+  "downloads.toast.summaryBoth": "Ugrás: <inApp></inApp> az appban, <global>{globalKey}</global> globálisan.",
   "@downloads.toast.summaryBoth": {
-    "sourceHash": "59c4131"
+    "sourceHash": "a53ec51"
   },
-  "downloads.toast.summaryInApp": "Ugrás: <inApp>{inAppKey}</inApp> az appban.",
+  "downloads.toast.summaryInApp": "Ugrás: <inApp></inApp> az appban.",
   "@downloads.toast.summaryInApp": {
-    "sourceHash": "2c0fd22"
+    "sourceHash": "f73c3e3"
   },
   "downloads.toast.summaryGlobal": "Ugrás: <global>{globalKey}</global> globálisan.",
   "@downloads.toast.summaryGlobal": {
@@ -71,9 +71,9 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "A Cmdrnek Teljes lemezhozzáférésre van szüksége a Letöltések mappa figyeléséhez.",
+  "downloads.fda.message": "{platform, select, macos {A Cmdrnek Teljes lemezhozzáférésre van szüksége a Letöltések mappa figyeléséhez.} other {A Cmdr nem tudja figyelni a Letöltések mappádat. Ellenőrizd, hogy a mappa létezik-e, és hogy meg tudod-e nyitni.}}",
   "@downloads.fda.message": {
-    "sourceHash": "82c82c6"
+    "sourceHash": "dd37803"
   },
   "downloads.fda.dismiss": "Elvetés",
   "@downloads.fda.dismiss": {
@@ -131,9 +131,9 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "Adj hozzá egy módosítóbillentyűt (⌘, ⌃, ⌥ vagy ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Adj hozzá egy módosítóbillentyűt (⌘, ⌃, ⌥ vagy ⇧)} windows {Adj hozzá egy módosítóbillentyűt (Ctrl, Alt, Shift vagy Win)} other {Adj hozzá egy módosítóbillentyűt (Ctrl, Alt, Shift vagy Super)}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "28a5ba2"
+    "sourceHash": "a56bd6c"
   },
   "downloads.toggleDescription.bound": "Bármelyik appból a legutóbbi letöltésedhez ugrasz ezzel: {binding}.",
   "@downloads.toggleDescription.bound": {

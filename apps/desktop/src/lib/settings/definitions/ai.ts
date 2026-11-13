@@ -52,7 +52,8 @@ export const aiSettings: SettingDefinitionSource[] = [
       options: [
         { value: 'off', labelKey: 'settings.ai.provider.opt.off' },
         { value: 'cloud', labelKey: 'settings.ai.provider.opt.cloud' },
-        { value: 'local', labelKey: 'settings.ai.provider.opt.local' },
+        // The bundled model runtime ships on macOS only; elsewhere a stored `local` reads as `off`.
+        { value: 'local', labelKey: 'settings.ai.provider.opt.local', needsCapability: 'localAi' },
       ],
     },
   },
@@ -119,6 +120,7 @@ export const aiSettings: SettingDefinitionSource[] = [
     labelKey: 'settings.ai.localContextSize.label',
     descriptionKey: 'settings.ai.localContextSize.description',
     keywordsKey: 'settings.ai.localContextSize.keywords',
+    needsCapability: 'localAi',
     type: 'enum',
     // 32,768 is the floor Ask Cmdr needs for one working turn
     // (`agent::chat::budget::MIN_LOCAL_CONTEXT_TOKENS`, which this default mirrors): the

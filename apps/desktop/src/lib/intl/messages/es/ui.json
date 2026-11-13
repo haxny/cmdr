@@ -11,13 +11,25 @@
   "@ui.modalDialog.close": {
     "sourceHash": "7d9eb7a"
   },
+  "ui.menuBar.label": "Barra de menús",
+  "@ui.menuBar.label": {
+    "sourceHash": "2d9de7e"
+  },
+  "ui.demoDrop.overBudget": "La demo admite hasta {budgetText} de tus archivos por visita, así que ha dejado fuera {countText} {count, plural, one {elemento} many {elementos} other {elementos}}.",
+  "@ui.demoDrop.overBudget": {
+    "sourceHash": "9a11992"
+  },
+  "ui.demoArchive.notBrowsable": "En esta demo no puedes entrar en los archivos comprimidos. En la app real puedes explorarlos, editarlos y extraerlos, y también comprimir archivos.",
+  "@ui.demoArchive.notBrowsable": {
+    "sourceHash": "760091f"
+  },
   "ui.popover.defaultAriaLabel": "Opciones",
   "@ui.popover.defaultAriaLabel": {
     "sourceHash": "d0db8b5"
   },
-  "ui.select.placeholder": "Seleccionar…",
+  "ui.select.placeholder": "Elegir…",
   "@ui.select.placeholder": {
-    "sourceHash": "731fe04"
+    "sourceHash": "7ca4161"
   },
   "ui.combobox.emptyText": "No hay coincidencias. Sigue escribiendo para usar tu propio valor.",
   "@ui.combobox.emptyText": {
@@ -39,9 +51,33 @@
   "@ui.copyBox.copy": {
     "sourceHash": "e21f935"
   },
+  "ui.findBar.previous": "Coincidencia anterior",
+  "@ui.findBar.previous": {
+    "sourceHash": "daa2f8c"
+  },
+  "ui.findBar.next": "Coincidencia siguiente",
+  "@ui.findBar.next": {
+    "sourceHash": "825e5ab"
+  },
+  "ui.findBar.close": "Cerrar la búsqueda",
+  "@ui.findBar.close": {
+    "sourceHash": "eb903c9"
+  },
+  "ui.findBar.matchPosition": "{currentText} de {totalText}",
+  "@ui.findBar.matchPosition": {
+    "sourceHash": "1f6ce86"
+  },
+  "ui.findBar.noMatches": "Sin coincidencias",
+  "@ui.findBar.noMatches": {
+    "sourceHash": "2df01a0"
+  },
   "ui.copyBox.copied": "¡Copiado!",
   "@ui.copyBox.copied": {
     "sourceHash": "ea61bc1"
+  },
+  "ui.copyButton.copied": "Copiado",
+  "@ui.copyButton.copied": {
+    "sourceHash": "8d525e5"
   },
   "ui.shortcutChip.customizeAria": "Personalizar el atajo de {commandName}",
   "@ui.shortcutChip.customizeAria": {
@@ -106,6 +142,126 @@
   "ui.confirmDialog.cancel": "Cancelar",
   "@ui.confirmDialog.cancel": {
     "sourceHash": "19766ed"
+  },
+  "ui.startedElsewhere.agent": "Ask Cmdr ha iniciado esto.",
+  "@ui.startedElsewhere.agent": {
+    "sourceHash": "ca967be"
+  },
+  "ui.startedElsewhere.aiClient": "Un cliente de IA ha iniciado esto.",
+  "@ui.startedElsewhere.aiClient": {
+    "sourceHash": "3c290c7"
+  },
+  "ui.startedElsewhere.keysWait": "El teclado espera hasta que dejes de escribir.",
+  "@ui.startedElsewhere.keysWait": {
+    "sourceHash": "ddc13ba"
+  },
+  "ui.toolAsk.allow": "Permitir",
+  "@ui.toolAsk.allow": {
+    "sourceHash": "e213c16"
+  },
+  "ui.toolAsk.decline": "No permitir",
+  "@ui.toolAsk.decline": {
+    "sourceHash": "aeba8b1"
+  },
+  "ui.toolAsk.openFile.title": "¿Abrir este archivo?",
+  "@ui.toolAsk.openFile.title": {
+    "sourceHash": "41da881"
+  },
+  "ui.toolAsk.openFile.body": "Esto abre {name} en {app}.",
+  "@ui.toolAsk.openFile.body": {
+    "sourceHash": "b0d7609"
+  },
+  "ui.toolAsk.openFile.bodyUnknownApp": "Esto abre {name}, y Cmdr no sabe con qué app.",
+  "@ui.toolAsk.openFile.bodyUnknownApp": {
+    "sourceHash": "82c1e2e"
+  },
+  "ui.toolAsk.openBundle.title": "¿Ejecutar este paquete?",
+  "@ui.toolAsk.openBundle.title": {
+    "sourceHash": "ad2c442"
+  },
+  "ui.toolAsk.openBundle.body": "{name} es un paquete, así que al abrirlo se ejecuta como un programa.",
+  "@ui.toolAsk.openBundle.body": {
+    "sourceHash": "5643ed3"
+  },
+  "ui.toolAsk.setSetting.title": "¿Cambiar este ajuste?",
+  "@ui.toolAsk.setSetting.title": {
+    "sourceHash": "ca3ee82"
+  },
+  "ui.toolAsk.setSetting.oldValue": "Valor anterior:",
+  "@ui.toolAsk.setSetting.oldValue": {
+    "sourceHash": "b692194"
+  },
+  "ui.toolAsk.setSetting.newValue": "Valor nuevo:",
+  "@ui.toolAsk.setSetting.newValue": {
+    "sourceHash": "dca4696"
+  },
+  "ui.toolAsk.setSetting.systemDefault": "Por omisión del sistema",
+  "@ui.toolAsk.setSetting.systemDefault": {
+    "sourceHash": "b045921"
+  },
+  "ui.toolAsk.setSetting.emptyValue": "nada",
+  "@ui.toolAsk.setSetting.emptyValue": {
+    "sourceHash": "1785cfc"
+  },
+  "ui.toolAsk.quit.title": "{platform, select, windows {¿Salir de Cmdr?} other {¿Salir de Cmdr?}}",
+  "@ui.toolAsk.quit.title": {
+    "sourceHash": "38fe7a0"
+  },
+  "ui.toolAsk.quit.body": "Esto cierra Cmdr. Si hay algo todavía en curso, antes podrás decidir qué hacer.",
+  "@ui.toolAsk.quit.body": {
+    "sourceHash": "c1ca732"
+  },
+  "ui.toolAsk.eject.title": "¿Expulsar este volumen?",
+  "@ui.toolAsk.eject.title": {
+    "sourceHash": "d0d7554"
+  },
+  "ui.toolAsk.eject.body": "Esto expulsa {name}.",
+  "@ui.toolAsk.eject.body": {
+    "sourceHash": "56a93f1"
+  },
+  "ui.toolAsk.eject.bodyWholeDisk": "Esto expulsa todo el disco en el que está {name}, con todos sus volúmenes.",
+  "@ui.toolAsk.eject.bodyWholeDisk": {
+    "sourceHash": "0948b81"
+  },
+  "ui.toolAsk.removeServer.title": "¿Quitar este servidor?",
+  "@ui.toolAsk.removeServer.title": {
+    "sourceHash": "6ec8216"
+  },
+  "ui.toolAsk.removeServer.body": "Esto quita {name} de tus servidores guardados.",
+  "@ui.toolAsk.removeServer.body": {
+    "sourceHash": "fd047ab"
+  },
+  "ui.toolAsk.indexing.enable.title": "¿Activar la indexación?",
+  "@ui.toolAsk.indexing.enable.title": {
+    "sourceHash": "ef30ae9"
+  },
+  "ui.toolAsk.indexing.enable.body": "Esto activa la indexación de {name} y empieza a analizar su contenido.",
+  "@ui.toolAsk.indexing.enable.body": {
+    "sourceHash": "028739c"
+  },
+  "ui.toolAsk.indexing.disable.title": "¿Desactivar la indexación?",
+  "@ui.toolAsk.indexing.disable.title": {
+    "sourceHash": "edfb775"
+  },
+  "ui.toolAsk.indexing.disable.body": "Esto desactiva la indexación de {name} y conserva lo indexado hasta ahora.",
+  "@ui.toolAsk.indexing.disable.body": {
+    "sourceHash": "d9c8371"
+  },
+  "ui.toolAsk.indexing.rescan.title": "¿Volver a analizar este volumen?",
+  "@ui.toolAsk.indexing.rescan.title": {
+    "sourceHash": "f6e08c5"
+  },
+  "ui.toolAsk.indexing.rescan.body": "Esto vuelve a analizar todo el volumen {name}, y puede tardar un rato.",
+  "@ui.toolAsk.indexing.rescan.body": {
+    "sourceHash": "c3484a9"
+  },
+  "ui.toolAsk.indexing.forget.title": "¿Olvidar este índice?",
+  "@ui.toolAsk.indexing.forget.title": {
+    "sourceHash": "2a861bd"
+  },
+  "ui.toolAsk.indexing.forget.body": "Esto elimina el índice de {name}. Los archivos que contiene se quedan donde están.",
+  "@ui.toolAsk.indexing.forget.body": {
+    "sourceHash": "f9c5160"
   },
   "ui.dialogBoundary.closedToast": "Ese diálogo ha tenido un problema, así que lo hemos cerrado. Inténtalo de nuevo.",
   "@ui.dialogBoundary.closedToast": {

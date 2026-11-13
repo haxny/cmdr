@@ -1,6 +1,6 @@
 # Multi-Rename sheet
 
-The ⌃M sheet over `src-tauri/src/multi_rename/` (the engine and its rules: that module's `CLAUDE.md` / `DETAILS.md`).
+The ⌃M sheet over `crates/cmdr-multi-rename` (the engine and its rules), hosted by `src-tauri/src/multi_rename/`.
 
 - `MultiRenameDialog.svelte` the sheet; `routes/(main)/+page.svelte` opens the backend session first (selection, else
   cursor file) and closes it with the sheet. `PreviewList.svelte` its preview (a `grid` `ColumnList` over the windowed
@@ -14,15 +14,14 @@ The ⌃M sheet over `src-tauri/src/multi_rename/` (the engine and its rules: tha
   clash) and `preset-keys.ts` (F2 / ⌘S) are pure.
 - `spec.ts` the default spec, the preset seeds, `specsEqual`, placeholder insertion; `row-status.ts` a row status →
   glyph, label, reason; `error-text.ts` the error line's words. Pure.
-- `MaskFields.svelte` masks + syntax switch. `MaskInput.svelte` one field; `[C…]`, range, and `[=…]` tokens get a ▾
-  marker and an inline editor (`mask-token-kinds.ts`), over pure `mask-tokens.ts`, the `*-token.ts` grammars, and
-  `token-editor-rules.ts`.
+- `MaskInput.svelte` both mask fields; `[C…]`, range, and `[=…]` tokens get a ▾ marker and an inline editor
+  (`mask-token-kinds.ts`), over pure `mask-tokens.ts`, the `*-token.ts` grammars, and `token-editor-rules.ts`.
 - `PlaceholderChips.svelte` the placeholder buttons and `media ▾`, whose `MediaFieldPicker.svelte` inserts fields
-  (`media-fields.ts`: their words, the picker's groups, spaced inserts). `PlaceholderTip.svelte`/`placeholder-help.ts`,
-  `SearchOptionChips.svelte`/`search-option-help.ts`: tooltips and chips; `rename-examples.ts` renders the examples.
+  (`media-fields.ts`: their words, the picker's groups, spaced inserts). `PlaceholderTip.svelte` /
+  `placeholder-help.ts`, `SearchOptionChips.svelte` / `search-option-help.ts`: tooltips and chips; `rename-examples.ts`
+  renders the examples.
 - `last-run.svelte.ts` the last run, which Undo rename (⌘⌥Z) rolls back. Outlives the sheet.
-- `tag-editor/`: Tags window.
-- `option-keys.ts` the ⌘⌥ option keys (`TOGGLE_COMMANDS`) and the whole-name toggles in pipeline order. Pure.
+- `option-keys.ts` the option keys (`TOGGLE_COMMANDS`) and the whole-name toggles in pipeline order. Pure.
 
 ## Must-knows
 
@@ -40,13 +39,14 @@ The ⌃M sheet over `src-tauri/src/multi_rename/` (the engine and its rules: tha
   ⌘S). ↓ strictly inside a mask token is its editor's, elsewhere the field's history.
 - **F2 is also File > Rename's accelerator**: both roads end in `PresetsControl.pressOpenKey`, one toggle per press
   (`createKeyRoadEcho`). ❌ Don't call `openMenu` from a key path: the echo would close the menu it opened.
-- ⌘⌥ C/A/H/L/O/Q/T/V belong to app commands, D to the Dock, M to macOS. DETAILS § Layout and option keys.
-- **The `*-token.ts` grammars read tokens as `mask.rs` does** (`src-tauri/src/multi_rename/*_token_vectors.json`);
+- macOS: ⌘⌥ C/A/H/L/O/Q/T/V are app commands', D the Dock's, M macOS's. Elsewhere: `Alt+<letter>`. DETAILS § Layout and
+  option keys.
+- **The `*-token.ts` grammars read tokens as `mask.rs` does** (`crates/cmdr-multi-rename/src/*_token_vectors.json`);
   change one there first.
 - **Tooltip and editor examples are the engine's render.** ❌ No slicing or replacing in TS. DETAILS § Tooltip examples.
-- **A spec error shows old names, never new ones** (`shownRow`); Rename and Results refuse.
+- **A spec error keeps the last good preview** under the message; any other error clears it.
 - **A caret-opened editor is `passive`** (no focus, no trap). A token editor reads `shown`, ❌ never `editing`: a gone
   token blanked the window. DETAILS § Mask input.
-- **The sheet opens on what the last one closed with**: fields AND loaded preset; an earlier edit wins.
+- **The sheet opens on what the last one closed with**: fields AND loaded preset. An edit made before they arrive wins.
 
 More: `DETAILS.md`.

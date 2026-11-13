@@ -10,6 +10,7 @@
         CopyPathBetweenPanesArgs,
         FilePaneAPI,
         OpenDeleteDialogArgs,
+        OpenNamingDialogArgs,
         OpenTransferDialogArgs,
         StartRenameOptions,
         VolumeChangePayload,
@@ -87,9 +88,11 @@
         TransferConfirmPayload,
         TransferConfirmer,
         DeleteConfirmer,
+        CreateConfirmer,
         ConfirmOrigin,
         TransferCompletePayload,
         CompletionView,
+        BrowseUnlockRequest,
     } from './dialog-props'
     import { explorerState } from './explorer-state.svelte'
     import type { PaneAccess } from './pane-access'
@@ -109,7 +112,13 @@
     import { createPaneMirror } from './pane-mirror'
     import type { SmbHandOff } from '#lib/servers/open-sign-in.js'
     import { createKeyDispatch } from './key-dispatch'
-    import { focusActivePane as focusActivePaneOf } from './active-pane-focus'
+    import {
+        focusActivePane as focusActivePaneOf,
+        followFocusedPane as followFocusedPaneOf,
+        settleFocusAfterPaneMove,
+        type PaneMoveBy,
+    } from './active-pane-focus'
+    import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './entry-activation'
     import { registerFocusHome } from '#lib/ui/focus-restore.js'
     import { isPaneChromeTarget } from './pane-chrome'
     import { createMcpTabAction } from './mcp-tab-action'
@@ -179,11 +188,20 @@
 
     /** DOM focus goes home: the focused pane's list, else this container (`active-pane-focus.ts`). */
     function focusActivePane(): void {
-        focusActivePaneOf({
-            getPaneRef: (pane) => paneRefs[pane],
-            getFocusedPane: () => focusedPane,
-            getContainerElement: () => containerElement,
-        })
+        focusActivePaneOf(activePaneFocusDeps)
+    }
+    /** The panes moved, and nobody at the keyboard said to take focus there. */
+    function followFocusedPane(): void {
+        followFocusedPaneOf(activePaneFocusDeps)
+    }
+    /** The panes moved: a person's command takes focus there, a tool's leaves it be. */
+    function settleFocus(by: PaneMoveBy): void {
+        settleFocusAfterPaneMove(by, activePaneFocusDeps)
+    }
+    const activePaneFocusDeps = {
+        getPaneRef: (pane: 'left' | 'right') => paneRefs[pane],
+        getFocusedPane: () => focusedPane,
+        getContainerElement: () => containerElement,
     }
     // The window's focus home: overlays closing, and lists remounting, put focus back through it.
     $effect(() =>
@@ -213,7 +231,6 @@
         getLeftPaneRef: () => paneRefs.left,
         getRightPaneRef: () => paneRefs.right,
         getFocusedPaneRef: () => getPaneRef(focusedPane),
-        getFocusedPaneSide: () => focusedPane,
         getShowHiddenFiles: () => showHiddenFiles,
         // The five pane-picking methods `PaneRevealAPI` asks for, handed over
         // directly rather than routed back in as a prop: they're this component's
@@ -289,7 +306,7 @@
         getLeftTabMgr: () => leftTabMgr,
         getRightTabMgr: () => rightTabMgr,
         isAnyTransferDialogOpen: () => dialogs.isAnyTransferDialogOpen(),
-        focusActivePane,
+        settleFocus,
     })
     const volumeSelection = createVolumeSelection({
         getVolumes: () => volumes,
@@ -303,7 +320,7 @@
         getPaneVolumeId,
         getTabMgr,
         getVolumes: () => volumes,
-        focusActivePane,
+        followFocusedPane,
     })
     // MCP `tab` tool per-pane action dispatch (new/close/close_others/reopen/
     // activate/set_pinned). Menu-sync + persistence driven the same way as before.
@@ -748,23 +765,23 @@
         return fileOps.isRenaming()
     }
 
-    /** Opens the new folder dialog, prefilled with `name` or the cursor entry. `pane` defaults to focused. */
-    export async function openNewFolderDialog(name?: string, pane?: 'left' | 'right', initiator?: Initiator) {
-        await fileOps.openNewFolderDialog(name, pane, initiator)
+    /** Opens the new folder dialog, prefilled with the cursor entry. `pane` defaults to focused. */
+    export async function openNewFolderDialog(args: OpenNamingDialogArgs) {
+        await fileOps.openNewFolderDialog(args)
     }
 
-    /** Opens the new file dialog, prefilled with `name` or the cursor entry. `pane` defaults to focused. */
-    export async function openNewFileDialog(name?: string, pane?: 'left' | 'right', initiator?: Initiator) {
-        await fileOps.openNewFileDialog(name, pane, initiator)
+    /** Opens the new file dialog, prefilled with the cursor entry. `pane` defaults to focused. */
+    export async function openNewFileDialog(args: OpenNamingDialogArgs) {
+        await fileOps.openNewFileDialog(args)
     }
 
-    /** Creates a folder directly on the target pane's live path (MCP autoConfirm). `pane` defaults to focused. */
-    export async function createFolderDirect(name: string, pane?: 'left' | 'right', initiator?: Initiator) {
+    /** Creates a folder directly on the target pane's live path (the MCP `mkdir` tool). `pane` defaults to focused. */
+    export async function createFolderDirect(name: string, pane: 'left' | 'right' | undefined, initiator: Initiator) {
         await fileOps.createFolderDirect(name, pane, initiator)
     }
 
-    /** Creates an empty file directly on the target pane's live path (MCP autoConfirm). `pane` defaults to focused. */
-    export async function createFileDirect(name: string, pane?: 'left' | 'right', initiator?: Initiator) {
+    /** Creates an empty file directly on the target pane's live path (the MCP `mkfile` tool). `pane` defaults to focused. */
+    export async function createFileDirect(name: string, pane: 'left' | 'right' | undefined, initiator: Initiator) {
         await fileOps.createFileDirect(name, pane, initiator)
     }
 
@@ -804,18 +821,12 @@
     }
 
     /** Opens the transfer dialog with the current selection info. */
-    export async function openTransferDialog(
-        operationType: TransferOperationType,
-        autoConfirm?: boolean,
-        onConflict?: string,
-        mcpRequestId?: string,
-        initiator?: Initiator,
-    ) {
-        await fileOps.openTransferDialog(operationType, autoConfirm, onConflict, mcpRequestId, initiator)
+    export async function openTransferDialog(operationType: TransferOperationType, args: OpenTransferDialogArgs) {
+        await fileOps.openTransferDialog(operationType, args)
     }
 
     /** Opens the copy dialog (convenience wrapper for MCP/key binding). */
-    export async function openCopyDialog(args?: OpenTransferDialogArgs) {
+    export async function openCopyDialog(args: OpenTransferDialogArgs) {
         await fileOps.openCopyDialog(args)
     }
 
@@ -825,12 +836,12 @@
     }
 
     /** Opens the move dialog (convenience wrapper for MCP/key binding). */
-    export async function openMoveDialog(args?: OpenTransferDialogArgs) {
+    export async function openMoveDialog(args: OpenTransferDialogArgs) {
         await fileOps.openMoveDialog(args)
     }
 
     /** Opens the compress dialog (convenience wrapper for the ⌥F5 command/MCP). */
-    export async function openCompressDialog(args?: OpenTransferDialogArgs) {
+    export async function openCompressDialog(args: OpenTransferDialogArgs) {
         await fileOps.openCompressDialog(args)
     }
 
@@ -877,14 +888,14 @@
     /**
      * Switch focus to the other pane.
      */
-    export function switchPane() {
+    export function switchPane(by: PaneMoveBy) {
         getPaneRef('left')?.closeHeaderMenu()
         getPaneRef('right')?.closeHeaderMenu()
         const newFocus = otherPane(focusedPane)
         explorerState.setFocusedPane(newFocus)
         void updateFocusedPane(newFocus)
         pushViewMenuState()
-        focusActivePane()
+        settleFocus(by)
     }
 
     /** Focus the focused pane's location bar, the keyboard way into its chrome (`pane.focusControls`). */
@@ -907,8 +918,8 @@
      * Swap left and right panes entirely (paths, volumes, history, sort, view mode, listing state).
      * Zero backend calls: we just swap listing ownership on the frontend.
      */
-    export function swapPanes(): void {
-        swapper.swapPanes()
+    export function swapPanes(by: PaneMoveBy): void {
+        swapper.swapPanes(by)
     }
 
     /** Compare directories (⇧F2), `compare-directories.ts`. */
@@ -1025,6 +1036,14 @@
     // noinspection JSUnusedGlobalSymbols -- Used dynamically by MCP listeners
     export async function openItemUnderCursor(): Promise<void> {
         await paneCommands.openItemUnderCursor()
+    }
+
+    export function describeItemUnderCursor(): CursorItemDescription | null {
+        return paneCommands.describeItemUnderCursor()
+    }
+
+    export function openItemUnderCursorForTool(gate: ToolOpenGate): Promise<ToolOpenAnswer> {
+        return paneCommands.openItemUnderCursorForTool(gate)
     }
 
     // noinspection JSUnusedGlobalSymbols -- Used dynamically by the `file.contextMenu` handler
@@ -1149,14 +1168,14 @@
      *  `cursor.moveTo` dispatch awaits this, so the exception reaches the MCP
      *  adapter's try/catch and the tool reports the real failure instead of a
      *  false-positive "OK: Moved cursor". */
-    export async function moveCursor(pane: 'left' | 'right', to: number | string) {
-        await moveCursorToTarget(pane, to, {
+    export async function moveCursor(pane: 'left' | 'right', to: number | string, by: PaneMoveBy) {
+        await moveCursorToTarget(pane, to, by, {
             getPaneRef,
             setFocusedPane: (p) => {
                 explorerState.setFocusedPane(p)
             },
             moveCursorByName: (paneRef, name) => paneCommands.moveCursorByName(paneRef, name),
-            focusActivePane,
+            settleFocus,
         })
     }
 
@@ -1388,6 +1407,11 @@
         mcpTab.handleMcpTabAction(pane, action, tabId, pinned)
     }
 
+    /** A new tab in a specific pane, for a caller that needs to know whether it took. */
+    export function openTabInPane(pane: 'left' | 'right'): boolean {
+        return tabOpsNewTab(pane, getTabMgr, (h) => $state.snapshot(h))
+    }
+
     /** The keyboard's tab move (`tab.moveLeft` / `tab.moveRight` / `tab.moveToOtherPane`). */
     export function moveActiveTab(move: ActiveTabMove): void {
         tabOpsMoveActiveTab(move, tabMoveDeps)
@@ -1514,13 +1538,9 @@
                         edgeFlow.handleCancelLoading(paneId, cancelled)
                     }}
                     onMtpFatalError={(msg: string) => edgeFlow.handleMtpFatalError(paneId, msg)}
-                    onNeedsPassword={(info: {
-                        volumeId: string
-                        path: string
-                        wrongAttempt: boolean
-                        retry: () => void
-                    }) => { dialogs.showUnlockForBrowse(info); }}
+                    onNeedsPassword={(info: BrowseUnlockRequest) => { dialogs.showUnlockForBrowse(info); }}
                     onConfirmRenameAsMove={(request: RenameAsMoveRequest) => { fileOps.confirmRenameAsMove(paneId, request); }}
+                    passesHomeFolderGuard={fileOps.passesRenameHomeFolderGuard}
                     unreachable={getActiveTab(tabMgr).unreachable}
                     onRetryUnreachable={() => edgeFlow.handleRetryUnreachable(paneId)}
                     onOpenHome={() => edgeFlow.handleOpenHome(paneId)}
@@ -1588,6 +1608,8 @@
     }}
     registerTransferConfirmer={(confirm: TransferConfirmer) => dialogs.registerTransferConfirmer(confirm)}
     registerDeleteConfirmer={(confirm: DeleteConfirmer) => dialogs.registerDeleteConfirmer(confirm)}
+    registerNewFolderConfirmer={(confirm: CreateConfirmer) => dialogs.registerNewFolderConfirmer(confirm)}
+    registerNewFileConfirmer={(confirm: CreateConfirmer) => dialogs.registerNewFileConfirmer(confirm)}
     onTransferCancel={() => {
         dialogs.handleTransferCancel()
     }}

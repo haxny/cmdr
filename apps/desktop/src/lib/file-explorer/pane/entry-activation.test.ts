@@ -7,7 +7,8 @@
  *   `ask` raises the popup, and the whole policy is skipped once the PANE is
  *   already inside an archive,
  * - an archive file browses in place like a folder,
- * - a file inside an archive routes to the viewer, not the OS default app,
+ * - a file inside an archive routes to the viewer, not the OS default app (what
+ *   the default-app open says and refuses is `default-app-open.test.ts`'s),
  * - every search-results row leaves the snapshot volume first, and an
  *   unresolvable path navigates nowhere,
  * - going up remembers the folder we came from so it lands selected.
@@ -16,8 +17,9 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { toCanonical, type CanonicalPath } from '#lib/path/canonical.js'
 import type { FileEntry } from '../types'
 
-const { ipc, settings, policy, viewer, navigate, opening, toast } = vi.hoisted<{
-  ipc: { openFile: Mock; openFileWithApp: Mock }
+const { launcher, settings, policy, viewer, navigate, ipc, toast, opening } = vi.hoisted<{
+  launcher: { open: Mock<(path: string) => Promise<void>>; openOnVolume: Mock }
+  ipc: { openFileWithApp: Mock }
   toast: { addToast: Mock }
   opening: { announceOpening: Mock }
   settings: { getSetting: Mock }
@@ -30,7 +32,10 @@ const { ipc, settings, policy, viewer, navigate, opening, toast } = vi.hoisted<{
   viewer: { openFileViewer: Mock }
   navigate: { resolveLocationOrToast: Mock }
 }>(() => ({
-  ipc: { openFile: vi.fn(), openFileWithApp: vi.fn() },
+  // `open` sees the path alone, so most assertions stay one-argument; `openOnVolume`
+  // is the module's real two-argument seam, for the test that pins the volume.
+  launcher: { open: vi.fn(), openOnVolume: vi.fn() },
+  ipc: { openFileWithApp: vi.fn() },
   toast: { addToast: vi.fn() },
   opening: { announceOpening: vi.fn() },
   settings: { getSetting: vi.fn() },
@@ -48,12 +53,18 @@ const { ipc, settings, policy, viewer, navigate, opening, toast } = vi.hoisted<{
   navigate: { resolveLocationOrToast: vi.fn() },
 }))
 
-vi.mock('#lib/tauri-commands/index.js', () => ({ openFile: ipc.openFile, openFileWithApp: ipc.openFileWithApp }))
+vi.mock('#lib/settings/index.js', () => ({ getSetting: settings.getSetting }))
+vi.mock('./default-app-open', () => ({
+  openWithDefaultAppOrExplain: (volumeId: string, entry: FileEntry) => {
+    launcher.openOnVolume(volumeId, entry)
+    return launcher.open(entry.path)
+  },
+}))
+vi.mock('#lib/tauri-commands/index.js', () => ({ openFileWithApp: ipc.openFileWithApp }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: toast.addToast }))
 vi.mock('#lib/intl/messages.svelte.js', () => ({
   tString: (key: string, params: Record<string, string>) => `${key} ${JSON.stringify(params)}`,
 }))
-vi.mock('#lib/settings/index.js', () => ({ getSetting: settings.getSetting }))
 vi.mock('./opening-toast', () => ({ announceOpening: opening.announceOpening }))
 vi.mock('./archive-enter-policy', () => ({
   resolveEnterPolicy: policy.resolveEnterPolicy,
@@ -66,7 +77,7 @@ vi.mock('./archive-paths', () => ({
 vi.mock('#lib/file-viewer/open-viewer.js', () => ({ openFileViewer: viewer.openFileViewer }))
 vi.mock('../navigation/navigate-and-select', () => ({ resolveLocationOrToast: navigate.resolveLocationOrToast }))
 
-import { createEntryActivation, type EntryActivationDeps } from './entry-activation'
+import { createEntryActivation, resolveActivation, type EntryActivationDeps } from './entry-activation'
 
 function entryOf(over: Partial<FileEntry> = {}): FileEntry {
   return {
@@ -96,7 +107,7 @@ describe('createEntryActivation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    ipc.openFile.mockResolvedValue(undefined)
+    launcher.open.mockResolvedValue(undefined)
     policy.pathInsideArchive.mockReturnValue(false)
     policy.pathCrossesArchiveBoundary.mockReturnValue(false)
     policy.resolveEnterPolicy.mockReturnValue(null)
@@ -146,7 +157,7 @@ describe('createEntryActivation', () => {
       await createEntryActivation(deps).handleNavigate(entry)
       expect(calls.openEnterMenu).toHaveBeenCalledWith(entry)
       expect(calls.loadDirectory).not.toHaveBeenCalled()
-      expect(ipc.openFile).not.toHaveBeenCalled()
+      expect(launcher.open).not.toHaveBeenCalled()
     })
 
     it('launches the OS default app for `open`', async () => {
@@ -154,7 +165,7 @@ describe('createEntryActivation', () => {
       await createEntryActivation(deps).handleNavigate(
         entryOf({ name: 'a.app', path: '/dir/a.app', isDirectory: true }),
       )
-      expect(ipc.openFile).toHaveBeenCalledWith('/dir/a.app')
+      expect(launcher.open).toHaveBeenCalledWith('/dir/a.app')
       expect(calls.loadDirectory).not.toHaveBeenCalled()
     })
 
@@ -221,28 +232,23 @@ describe('createEntryActivation', () => {
       policy.pathInsideArchive.mockImplementation((p: string) => p.startsWith('/dir/a.zip/'))
       await createEntryActivation(deps).handleNavigate(entryOf({ name: 'inner.txt', path: '/dir/a.zip/inner.txt' }))
       expect(viewer.openFileViewer).toHaveBeenCalledWith('/dir/a.zip/inner.txt', 'root')
-      expect(ipc.openFile).not.toHaveBeenCalled()
+      expect(launcher.open).not.toHaveBeenCalled()
     })
 
     it('hands a plain file to the OS default app', async () => {
       await createEntryActivation(deps).handleNavigate(entryOf())
-      expect(ipc.openFile).toHaveBeenCalledWith('/dir/a.txt')
+      expect(launcher.open).toHaveBeenCalledWith('/dir/a.txt')
     })
 
-    it('says which file is opening, so a slow share doesn’t look like a dead keypress', async () => {
+    it('asks about the file on the pane’s own drive, which decides whether another app can open it', async () => {
       const entry = entryOf()
       await createEntryActivation(deps).handleNavigate(entry)
-      expect(opening.announceOpening).toHaveBeenCalledWith(entry)
+      expect(launcher.openOnVolume).toHaveBeenCalledExactlyOnceWith('root', entry)
     })
 
-    it('says nothing when the entry browses instead of launching', async () => {
+    it('launches nothing when the entry browses instead', async () => {
       await createEntryActivation(deps).handleNavigate(entryOf({ name: 'sub', path: '/dir/sub', isDirectory: true }))
-      expect(opening.announceOpening).not.toHaveBeenCalled()
-    })
-
-    it('stays silent when the OS refuses to open a file', async () => {
-      ipc.openFile.mockRejectedValue(new Error('no handler'))
-      await expect(createEntryActivation(deps).handleNavigate(entryOf())).resolves.toBeUndefined()
+      expect(launcher.openOnVolume).not.toHaveBeenCalled()
     })
 
     it('navigates nowhere when a search-results row cannot be resolved', async () => {
@@ -262,7 +268,120 @@ describe('createEntryActivation', () => {
 
     it('open hands the entry to LaunchServices', async () => {
       await createEntryActivation(deps).openEntryExternally(entryOf({ name: 'a.zip', path: '/dir/a.zip' }))
-      expect(ipc.openFile).toHaveBeenCalledWith('/dir/a.zip')
+      expect(launcher.open).toHaveBeenCalledWith('/dir/a.zip')
+    })
+  })
+})
+
+describe('what a tool has to ask about', () => {
+  const file = entryOf({ name: 'run.command', path: '/dir/run.command' })
+  const folder = entryOf({ name: 'Photos', path: '/dir/Photos', isDirectory: true })
+  const bundle = entryOf({ name: 'Thing.app', path: '/dir/Thing.app', isDirectory: true })
+
+  function context(isSearchResultsView = false) {
+    return { panePath: '/dir', isSearchResultsView, behavior: {} }
+  }
+
+  function activate() {
+    const deps = {
+      getCurrentPath: () => '/dir',
+      setCurrentPath: vi.fn(),
+      getCanonicalPath: () => null,
+      getVolumeId: () => 'root',
+      getIsSearchResultsView: () => false,
+      loadDirectory: vi.fn().mockResolvedValue(undefined),
+      openEnterMenu: vi.fn(),
+      onGoToLocation: vi.fn(),
+    }
+    return { deps, activation: createEntryActivation(deps) }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    launcher.open.mockResolvedValue(undefined)
+    policy.pathInsideArchive.mockReturnValue(false)
+    policy.pathCrossesArchiveBoundary.mockReturnValue(false)
+    policy.resolveEnterPolicy.mockReturnValue(null)
+    policy.enterBehaviorFromSettings.mockReturnValue({})
+  })
+
+  describe('resolveActivation', () => {
+    it('a plain file launches, and a folder browses', () => {
+      expect(resolveActivation(file, context())).toBe('launch')
+      expect(resolveActivation(folder, context())).toBe('browse')
+    })
+
+    it.each([
+      ['browse', 'browse'],
+      ['open', 'launch'],
+      ['ask', 'choose'],
+    ])('a bundle under the `%s` policy resolves to `%s`', (action, expected) => {
+      policy.resolveEnterPolicy.mockReturnValue(action)
+      expect(resolveActivation(bundle, context())).toBe(expected)
+    })
+
+    it('a document package set to Browse is still a file, so it launches: the policy alone never means safe', () => {
+      policy.resolveEnterPolicy.mockReturnValue('browse')
+      expect(resolveActivation(entryOf({ name: 'a.docx' }), context())).toBe('launch')
+    })
+
+    it('a file inside an archive goes to the viewer', () => {
+      policy.pathInsideArchive.mockReturnValue(true)
+      expect(resolveActivation(file, context())).toBe('viewer')
+    })
+
+    it('a redirect browses', () => {
+      expect(resolveActivation(entryOf({ redirectToPath: '/elsewhere' }), context())).toBe('browse')
+    })
+
+    it('a search result under a policy leaves for its real volume, with no popup', () => {
+      policy.resolveEnterPolicy.mockReturnValue('ask')
+      expect(resolveActivation(bundle, context(true))).toBe('browse')
+    })
+
+    it('a plain file in search results still launches', () => {
+      expect(resolveActivation(file, context(true))).toBe('launch')
+    })
+  })
+
+  describe('openForTool', () => {
+    it('a yes on what is still there opens it', async () => {
+      const { activation } = activate()
+      expect(await activation.openForTool(file, { expectedPath: file.path })).toBe('opened')
+      expect(launcher.open).toHaveBeenCalledExactlyOnceWith(file.path)
+    })
+
+    it('a yes on something else opens nothing', async () => {
+      const { activation } = activate()
+      expect(await activation.openForTool(file, { expectedPath: '/dir/other' })).toBe('changedWhileAsking')
+      expect(launcher.open).not.toHaveBeenCalled()
+    })
+
+    it('a yes on an entry set to Ask opens it, with no popup a stray Enter could answer', async () => {
+      policy.resolveEnterPolicy.mockReturnValue('ask')
+      const { deps, activation } = activate()
+      expect(await activation.openForTool(bundle, { expectedPath: bundle.path })).toBe('opened')
+      expect(deps.openEnterMenu).not.toHaveBeenCalled()
+      expect(launcher.open).toHaveBeenCalledExactlyOnceWith(bundle.path)
+    })
+
+    it('with nobody asked, a folder browses', async () => {
+      const { deps, activation } = activate()
+      expect(await activation.openForTool(folder, { mayLaunch: false })).toBe('opened')
+      expect(deps.loadDirectory).toHaveBeenCalled()
+    })
+
+    it('with nobody asked, a cursor that moved onto a file launches nothing', async () => {
+      const { activation } = activate()
+      expect(await activation.openForTool(file, { mayLaunch: false })).toBe('changedWhileAsking')
+      expect(launcher.open).not.toHaveBeenCalled()
+    })
+
+    it('with nobody asked, an entry set to Ask raises no popup', async () => {
+      policy.resolveEnterPolicy.mockReturnValue('ask')
+      const { deps, activation } = activate()
+      expect(await activation.openForTool(bundle, { mayLaunch: false })).toBe('changedWhileAsking')
+      expect(deps.openEnterMenu).not.toHaveBeenCalled()
     })
   })
   describe('open rules', () => {
@@ -273,50 +392,50 @@ describe('createEntryActivation', () => {
     it('opens a file with the app pinned for its extension, not LaunchServices', async () => {
       withRules({ pdf: 'com.pdfcraft' })
       ipc.openFileWithApp.mockResolvedValue('opened')
-      await createEntryActivation(deps).handleNavigate(entryOf({ name: 'Doc.PDF', path: '/dir/Doc.PDF' }))
+      await activate().activation.handleNavigate(entryOf({ name: 'Doc.PDF', path: '/dir/Doc.PDF' }))
       expect(ipc.openFileWithApp).toHaveBeenCalledWith('/dir/Doc.PDF', 'com.pdfcraft')
-      expect(ipc.openFile).not.toHaveBeenCalled()
+      expect(launcher.open).not.toHaveBeenCalled()
     })
 
     it('uses the plain open when no rule matches', async () => {
       withRules({ pdf: 'com.pdfcraft' })
-      await createEntryActivation(deps).handleNavigate(entryOf({ name: 'a.txt', path: '/dir/a.txt' }))
+      await activate().activation.handleNavigate(entryOf({ name: 'a.txt', path: '/dir/a.txt' }))
       expect(ipc.openFileWithApp).not.toHaveBeenCalled()
-      expect(ipc.openFile).toHaveBeenCalledWith('/dir/a.txt')
+      expect(launcher.open).toHaveBeenCalledWith('/dir/a.txt')
     })
 
     it('falls back to the plain open when nothing launched', async () => {
       withRules({ epub: 'com.reader' })
       ipc.openFileWithApp.mockResolvedValue('notOpened')
-      await createEntryActivation(deps).openEntryExternally(entryOf({ name: 'b.epub', path: '/dir/b.epub' }))
-      expect(ipc.openFile).toHaveBeenCalledWith('/dir/b.epub')
+      await activate().activation.openEntryExternally(entryOf({ name: 'b.epub', path: '/dir/b.epub' }))
+      expect(launcher.open).toHaveBeenCalledWith('/dir/b.epub')
     })
 
     it('does not open a second time when the pinned launch timed out (it may still land)', async () => {
       withRules({ epub: 'com.reader' })
       ipc.openFileWithApp.mockResolvedValue('timedOut')
-      await createEntryActivation(deps).openEntryExternally(entryOf({ name: 'c.epub', path: '/dir/c.epub' }))
-      expect(ipc.openFile).not.toHaveBeenCalled()
+      await activate().activation.openEntryExternally(entryOf({ name: 'c.epub', path: '/dir/c.epub' }))
+      expect(launcher.open).not.toHaveBeenCalled()
       expect(toast.addToast).not.toHaveBeenCalled()
     })
 
     it('falls back to the plain open when the pinned-app IPC throws', async () => {
       withRules({ epub: 'com.reader' })
       ipc.openFileWithApp.mockRejectedValue(new Error('ipc down'))
-      await createEntryActivation(deps).openEntryExternally(entryOf({ name: 'd.epub', path: '/dir/d.epub' }))
-      expect(ipc.openFile).toHaveBeenCalledWith('/dir/d.epub')
+      await activate().activation.openEntryExternally(entryOf({ name: 'd.epub', path: '/dir/d.epub' }))
+      expect(launcher.open).toHaveBeenCalledWith('/dir/d.epub')
     })
 
     it('tells the user once per extension when the pinned app is gone', async () => {
       withRules({ djvu: 'com.gone' })
       ipc.openFileWithApp.mockResolvedValue({ appMissingOpenedDefault: { appLabel: 'com.gone' } })
-      const activation = createEntryActivation(deps)
+      const { activation } = activate()
       await activation.openEntryExternally(entryOf({ name: 'x.djvu', path: '/dir/x.djvu' }))
       await activation.openEntryExternally(entryOf({ name: 'y.djvu', path: '/dir/y.djvu' }))
       expect(toast.addToast).toHaveBeenCalledTimes(1)
       expect(toast.addToast.mock.calls[0][0]).toContain('"appName":"com.gone"')
       expect(toast.addToast.mock.calls[0][0]).toContain('"fileName":"x.djvu"')
-      expect(ipc.openFile).not.toHaveBeenCalled()
+      expect(launcher.open).not.toHaveBeenCalled()
     })
   })
 })

@@ -11,7 +11,7 @@
         "apps/desktop/src/lib/settings/definitions/ai.ts",
         "apps/desktop/src-tauri/Entitlements.plist",
         "apps/desktop/src-tauri/Info.plist",
-        "apps/desktop/src-tauri/tauri.conf.json",
+        "apps/desktop/src-tauri/tauri*.conf.json",
         "docs/open-source-policy.md",
         ".github/workflows/release*.yml"
       ]
@@ -33,9 +33,10 @@
       "page": "/trust",
       "anchor": "network",
       "paths": [
+        "apps/api-server/src/website/**",
         "apps/desktop/src-tauri/src/managed_policy/egress.rs",
         "apps/desktop/src-tauri/src/server_request.rs",
-        "apps/desktop/src-tauri/tauri.conf.json",
+        "apps/desktop/src-tauri/tauri*.conf.json",
         "apps/desktop/src-tauri/src/updater/**",
         "apps/desktop/src-tauri/src/update_schedule.rs",
         "apps/desktop/src/lib/updates/**",
@@ -46,7 +47,7 @@
         "apps/desktop/src-tauri/src/crash_reporter/**",
         "apps/desktop/src-tauri/src/error_reporter/**",
         "apps/desktop/src-tauri/src/redact/**",
-        "apps/desktop/src-tauri/src/diagnostics_snapshot.rs",
+        "apps/desktop/src-tauri/src/diagnostics_snapshot/**",
         "apps/desktop/src-tauri/src/licensing/**",
         "apps/desktop/src-tauri/src/feedback.rs",
         "apps/desktop/src-tauri/src/commands/feedback.rs",
@@ -57,9 +58,12 @@
         "apps/desktop/src-tauri/src/ai/cloud_consent.rs",
         "apps/desktop/src-tauri/src/ai/install.rs",
         "apps/desktop/src-tauri/src/ai/download.rs",
-        "apps/desktop/src-tauri/src/agent/tools/**",
+        "apps/desktop/src-tauri/src/tools/**",
+        "apps/desktop/src-tauri/src/agent/tool_gate.rs",
+        "apps/desktop/src-tauri/src/agent/line/**",
         "crates/cmdr-index/src/media_index/clip/**",
-        "apps/desktop/src-tauri/src/file_viewer/markdown_images.rs",
+        "apps/desktop/src-tauri/src/file_viewer/markdown_image_fetch.rs",
+        "crates/cmdr-viewer/src/markdown_images.rs",
         "crates/cmdr-smb/**",
         "crates/cmdr-nfs/**",
         "crates/cmdr-webdav/**",
@@ -81,7 +85,8 @@
         "clippy.toml",
         "apps/website/src/layouts/Layout.astro",
         "apps/website/public/scripts/posthog-init.js",
-        "apps/website/nginx-security-headers.conf"
+        "apps/website/nginx-*security-headers*.conf",
+        "apps/desktop/src/lib/demo/**"
       ]
     },
     {
@@ -94,7 +99,7 @@
         "apps/desktop/src/lib/settings/components/**",
         "apps/desktop/src/lib/intl/messages/en/settings.json",
         "apps/desktop/src/lib/intl/messages/en/updates.json",
-        "apps/desktop/src-tauri/src/mcp/executor/async_tools.rs",
+        "apps/desktop/src-tauri/src/tools/actions/async_tools.rs",
         "apps/desktop/src-tauri/src/server_request.rs",
         "apps/desktop/src-tauri/src/analytics/**",
         "apps/desktop/src-tauri/src/crash_reporter/**",
@@ -110,9 +115,10 @@
         "apps/desktop/src-tauri/src/licensing/**",
         "apps/desktop/src-tauri/src/s3_costs/**",
         "crates/cmdr-index/src/media_index/clip/**",
-        "apps/desktop/src-tauri/src/file_viewer/markdown_images.rs",
+        "apps/desktop/src-tauri/src/file_viewer/markdown_image_fetch.rs",
+        "crates/cmdr-viewer/src/markdown_images.rs",
         "apps/desktop/src-tauri/src/config.rs",
-        "apps/desktop/src-tauri/tauri.conf.json",
+        "apps/desktop/src-tauri/tauri*.conf.json",
         "apps/desktop/src-tauri/Info.plist",
         ".github/workflows/release-pipeline.yml",
         "scripts/build-pkg.sh",
@@ -150,7 +156,18 @@
         "infra/listmonk/**",
         "docs/threat-model.md",
         "apps/website/src/layouts/**",
-        "apps/website/nginx-security-headers.conf"
+        "apps/website/nginx-*security-headers*.conf"
+      ]
+    },
+    {
+      "page": "/trust",
+      "anchor": "subprocessor-changes",
+      "paths": [
+        "apps/website/src/lib/trust.ts",
+        "apps/website/src/components/NewsletterForm.astro",
+        "apps/api-server/src/website/**",
+        "apps/api-server/wrangler.toml",
+        "infra/listmonk/**"
       ]
     },
     {
@@ -196,7 +213,7 @@
       "page": "/trust",
       "anchor": "signing",
       "paths": [
-        "apps/desktop/src-tauri/tauri.conf.json",
+        "apps/desktop/src-tauri/tauri*.conf.json",
         "apps/desktop/src-tauri/Entitlements.plist",
         "apps/desktop/src-tauri/updater-backup.pub",
         "apps/website/src/lib/trust-mdm.ts",
@@ -218,6 +235,7 @@
       "page": "/trust",
       "anchor": "permissions",
       "paths": [
+        "apps/desktop/src-tauri/src/reveal/**",
         "apps/desktop/src-tauri/Entitlements.plist",
         "apps/desktop/src-tauri/Info.plist",
         "apps/desktop/src/lib/onboarding/**",
@@ -232,6 +250,8 @@
         "apps/desktop/src/lib/settings/definitions/ai.ts",
         "apps/desktop/src-tauri/src/tauri_builder.rs",
         "apps/desktop/src-tauri/src/network/mdns_discovery.rs",
+        "apps/desktop/src-tauri/src/updater/local_network_refresh.rs",
+        "apps/desktop/src-tauri/src/after_update.rs",
         "crates/cmdr-adb/src/server.rs"
       ]
     },
@@ -239,12 +259,17 @@
       "page": "/trust",
       "anchor": "ai",
       "paths": [
+        "apps/desktop/src/lib/intl/messages/en/ai.json",
         "apps/desktop/src/lib/settings/definitions/ai.ts",
         "apps/desktop/src/lib/settings/cloud-providers.ts",
         "apps/desktop/src-tauri/src/ai/**",
         "apps/desktop/src-tauri/src/selection/ai/**",
-        "apps/desktop/src-tauri/src/search/ai/**",
-        "apps/desktop/src-tauri/src/agent/tools/**",
+        "apps/desktop/src-tauri/src/search/ai.rs",
+        "crates/cmdr-search/src/translate.rs",
+        "crates/cmdr-search/src/translate/**",
+        "apps/desktop/src-tauri/src/tools/**",
+        "apps/desktop/src-tauri/src/agent/tool_gate.rs",
+        "apps/desktop/src-tauri/src/agent/line/**",
         "apps/desktop/src-tauri/src/agent/wake/**",
         "apps/desktop/src-tauri/src/agent/chat/context.rs",
         "apps/desktop/src-tauri/src/agent/chat/context/**",
@@ -313,7 +338,7 @@
       "page": "/trust",
       "anchor": "product-information",
       "paths": [
-        "apps/desktop/src-tauri/tauri.conf.json",
+        "apps/desktop/src-tauri/tauri*.conf.json",
         ".github/workflows/release-pipeline.yml",
         "apps/desktop/src-tauri/src/mcp/server.rs",
         "apps/desktop/src-tauri/src/mcp/auth.rs",
@@ -347,7 +372,7 @@
         "Cargo.toml",
         "clippy.toml",
         "crates/*/Cargo.toml",
-        "apps/desktop/src-tauri/tauri.conf.json",
+        "apps/desktop/src-tauri/tauri*.conf.json",
         "scripts/check/checks/desktop-rust-error-string-match.go",
         "scripts/check/checks/index-crate-isolation.go",
         "scripts/check/checks/desktop-workflows-hardening.go",
@@ -362,7 +387,16 @@
     {
       "page": "/trust/development",
       "anchor": "review",
-      "paths": [".github/rulesets/**", "scripts/land/**", ".github/workflows/ci.yml", "AGENTS.md"]
+      "paths": [
+        ".github/workflows/sensitive-path-approval.yml",
+        ".github/workflows/sensitive-paths.txt",
+        "scripts/slow-checks-fixer/**",
+        "scripts/report-triage/**",
+        ".github/rulesets/**",
+        "scripts/land/**",
+        ".github/workflows/ci.yml",
+        "AGENTS.md"
+      ]
     },
     {
       "page": "/trust/development",
@@ -370,6 +404,7 @@
       "paths": [
         ".github/workflows/ci.yml",
         ".github/workflows/macos-lane.yml",
+        ".github/workflows/rust-lane.yml",
         ".github/workflows/slow-checks.yml",
         ".github/workflows/advisories.yml",
         ".github/workflows/release-pipeline.yml",
@@ -402,6 +437,8 @@
       "page": "/trust/development",
       "anchor": "release",
       "paths": [
+        ".github/rulesets/**",
+        "docs/threat-model.md",
         ".github/workflows/release.yml",
         ".github/workflows/release-pipeline.yml",
         ".github/release-signers",
@@ -410,6 +447,7 @@
         "scripts/release-finish/**",
         "scripts/release-ci-gate.sh",
         "scripts/release-codeql-gate.sh",
+        "scripts/release-mirror/**",
         "docs/guides/releasing.md"
       ]
     },
@@ -418,7 +456,8 @@
       "anchor": "updates",
       "paths": [
         "apps/desktop/src-tauri/src/updater/**",
-        "apps/desktop/src-tauri/tauri.conf.json",
+        "apps/desktop/src-tauri/src/after_update.rs",
+        "apps/desktop/src-tauri/tauri*.conf.json",
         "crates/cmdr-update-trust/**",
         "apps/desktop/src-tauri/src/managed_policy/**"
       ]
@@ -432,10 +471,12 @@
       "page": "/trust/development",
       "anchor": "platforms",
       "paths": [
-        "apps/desktop/src-tauri/tauri.conf.json",
+        "apps/desktop/src-tauri/tauri*.conf.json",
         "apps/desktop/src/lib/utils/webkit-compat.ts",
         "apps/desktop/src/app.html",
         "apps/desktop/vite.config.js",
+        "apps/desktop/scripts/vite-webkit-*.ts",
+        "docs/guides/releasing.md",
         "docs/notes/system-requirements-and-es2025.md",
         "scripts/check/checks/desktop-rust-macos-availability.go",
         "SECURITY.md"
@@ -449,17 +490,19 @@
     {
       "page": "/trust/accessibility",
       "anchor": "details",
-      "paths": ["apps/desktop/src-tauri/tauri.conf.json", "apps/desktop/src/lib/intl/messages/*/settings.json"]
+      "paths": ["apps/desktop/src-tauri/tauri*.conf.json", "apps/desktop/src/lib/intl/messages/*/settings.json"]
     },
     {
       "page": "/trust/accessibility",
       "anchor": "notes",
       "paths": [
+        "apps/desktop/src-tauri/src/child_window_lifecycle/**",
+        "apps/desktop/src/lib/commands/command-registry.ts",
         "apps/desktop/src/lib/commands/sources/**",
         "apps/desktop/src/lib/file-explorer/**",
         "apps/desktop/src/lib/ui/**",
         "apps/desktop/src/lib/display-accessibility.ts",
-        "apps/desktop/src-tauri/src/display_accessibility.rs",
+        "apps/desktop/src-tauri/src/system_look/platform/macos/display_accessibility.rs",
         "apps/desktop/src/app.css"
       ]
     },
@@ -491,9 +534,14 @@
       "page": "/trust/accessibility-guide",
       "anchor": "keyboard",
       "paths": [
+        "apps/desktop/src/lib/commands/command-registry.ts",
+        "apps/desktop/src/lib/commands/__snapshots__/default-keymap.macos.txt",
+        "apps/desktop/src/routes/(main)/text-field-gate.ts",
+        "apps/desktop/src/routes/(main)/native-text-keys.ts",
         "apps/desktop/src/lib/commands/sources/**",
         "apps/desktop/src/lib/settings/sections/KeyboardShortcutsSection.svelte",
-        "apps/desktop/src/lib/file-operations/**"
+        "apps/desktop/src/lib/file-operations/**",
+        "crates/cmdr-menu/**"
       ]
     },
     {
@@ -507,14 +555,18 @@
       "paths": [
         "apps/desktop/src/lib/settings/definitions/appearance.ts",
         "apps/desktop/src/lib/display-accessibility.ts",
-        "apps/desktop/src-tauri/src/display_accessibility.rs",
+        "apps/desktop/src-tauri/src/system_look/platform/macos/display_accessibility.rs",
         "apps/desktop/src/app.css"
       ]
     },
     {
       "page": "/trust/accessibility-guide",
       "anchor": "motion",
-      "paths": ["apps/desktop/src/app.css", "apps/desktop/src/lib/display-accessibility.ts"]
+      "paths": [
+        "apps/desktop/src-tauri/src/child_window_lifecycle/**",
+        "apps/desktop/src/app.css",
+        "apps/desktop/src/lib/display-accessibility.ts"
+      ]
     },
     {
       "page": "/trust/accessibility-guide",
@@ -529,7 +581,7 @@
     {
       "page": "/trust/accessibility-guide",
       "anchor": "help",
-      "paths": ["apps/desktop/src-tauri/src/menu/**"]
+      "paths": ["apps/desktop/src-tauri/src/menu/**", "crates/cmdr-menu/**"]
     }
   ]
 }

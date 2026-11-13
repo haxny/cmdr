@@ -27,9 +27,13 @@
   "@ai.toast.readyTitle": {
     "sourceHash": "276c384"
   },
-  "ai.toast.readyDescription": "Experimente criar uma nova pasta (F7) para ver sugestões de nomes geradas por IA.",
-  "@ai.toast.readyDescription": {
-    "sourceHash": "b3ae1b2"
+  "ai.toast.readyDescriptionWithKey": "Experimente criar uma nova pasta (<key></key>) para ver sugestões de nomes geradas por IA.",
+  "@ai.toast.readyDescriptionWithKey": {
+    "sourceHash": "5285d4f"
+  },
+  "ai.toast.readyDescriptionWithoutKey": "Experimente criar uma nova pasta para ver sugestões de nomes geradas por IA.",
+  "@ai.toast.readyDescriptionWithoutKey": {
+    "sourceHash": "2ec8316"
   },
   "ai.toast.gotIt": "Entendi",
   "@ai.toast.gotIt": {
@@ -87,25 +91,25 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
-  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, quando você conversa ou quando ele abre uma conversa por conta própria:",
+  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, quando você conversa ou quando o Cmdr abre uma conversa por conta própria:",
   "@ai.cloudConsent.askCmdr.title": {
-    "sourceHash": "26e139c"
+    "sourceHash": "bd006c2"
   },
-  "ai.cloudConsent.askCmdr.item.messages": "Suas mensagens",
+  "ai.cloudConsent.askCmdr.item.messages": "Suas mensagens, incluindo qualquer senha que você digitar ali para desbloquear um arquivo compactado ou um backup",
   "@ai.cloudConsent.askCmdr.item.messages": {
-    "sourceHash": "befc6e9"
+    "sourceHash": "66e656b"
   },
-  "ai.cloudConsent.askCmdr.item.names": "Os nomes e caminhos dos arquivos e pastas que o Cmdr vê para responder a você",
+  "ai.cloudConsent.askCmdr.item.names": "Os nomes e caminhos dos arquivos e pastas que o Cmdr vê",
   "@ai.cloudConsent.askCmdr.item.names": {
-    "sourceHash": "ce3259d"
+    "sourceHash": "4d5ea2c"
   },
   "ai.cloudConsent.askCmdr.item.sizes": "Os tamanhos e datas deles",
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Partes dos arquivos que o Cmdr abre para responder a você: um trecho de texto, páginas de um PDF, o que há dentro de um arquivo compactado, além dos detalhes da câmera e da localização de uma foto",
+  "ai.cloudConsent.askCmdr.item.contents": "Partes dos arquivos que o Cmdr abre: um trecho de texto, páginas de um PDF, o que há dentro de um arquivo compactado, os detalhes da câmera e a localização de uma foto, e o texto que o Cmdr reconheceu dentro das fotos",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "fcd0b73"
+    "sourceHash": "5e8355f"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "O que você está vendo agora: sua pasta atual, cursor, seleção e discos conectados",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -115,29 +119,53 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
+  "ai.cloudConsent.askCmdr.item.mediaFields": "Detalhes de fotos e músicas quando uma renomeação usa esses dados: data de captura, câmera, título, artista, álbum e afins",
+  "@ai.cloudConsent.askCmdr.item.mediaFields": {
+    "sourceHash": "e96157a"
+  },
+  "ai.cloudConsent.askCmdr.item.appState": "O que o Cmdr está fazendo: operações em andamento e passadas, caixas de diálogo abertas, favoritos, locais salvos, indexação de discos e quais pastas importam mais",
+  "@ai.cloudConsent.askCmdr.item.appState": {
+    "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.settings": "Seus ajustes e atalhos de teclado do Cmdr, incluindo as pastas que você escolheu para a indexação de imagens e o endereço do seu serviço de IA. O Cmdr mascara tudo o que parece uma senha, chave ou token, e também o seu endereço de e-mail",
+  "@ai.cloudConsent.askCmdr.item.settings": {
+    "sourceHash": "c7c0657"
+  },
+  "ai.cloudConsent.askCmdr.item.logs": "As linhas recentes do registro do Cmdr, com nomes, caminhos, endereços e tudo o que parece uma chave trocados antes por marcadores. Alguns detalhes simples ficam, como extensões de arquivo e nomes comuns de pastas, por exemplo Documentos",
+  "@ai.cloudConsent.askCmdr.item.logs": {
+    "sourceHash": "7aabf35"
+  },
   "ai.cloudConsent.askCmdr.item.memory": "As anotações que o Cmdr mantém sobre você, enviadas de novo a cada mensagem",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "O Cmdr nunca envia arquivos inteiros, fotos ou miniaturas. Quando você pergunta sobre um arquivo, ele pode ler uma parte limitada dele: algumas linhas de texto, algumas páginas de um PDF junto com o título e o autor, a lista dos arquivos dentro de um arquivo compactado ou os detalhes da câmera de uma foto, incluindo onde ela foi tirada. A busca de fotos funciona do mesmo jeito: o texto que o Cmdr reconheceu dentro das fotos correspondentes e as etiquetas delas vão para o seu provedor para que ele possa encontrá-las. O Cmdr pode sugerir renomeações, movimentações e faxinas, e nada acontece com nenhum arquivo até você aprovar.",
+  "ai.cloudConsent.askCmdr.contentsRule": "O Cmdr nunca envia arquivos inteiros, fotos ou miniaturas. Quando precisa saber mais sobre um arquivo, ele pode ler uma parte limitada dele: algumas linhas de texto, algumas páginas de um PDF junto com o título e o autor, a lista dos arquivos dentro de um arquivo compactado ou os detalhes da câmera de uma foto, incluindo onde ela foi tirada. A busca de fotos funciona do mesmo jeito: o texto que o Cmdr reconheceu dentro das fotos correspondentes e as etiquetas delas vão para o seu provedor para que ele possa encontrá-las.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "5a378c1"
+    "sourceHash": "38dedbb"
+  },
+  "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Alguns conteúdos ficam em casa, não importa o que peçam: chaves SSH, credenciais de nuvem e de ferramentas, seus chaveiros, dados do navegador, Mail, Mensagens, Notas, os dados do próprio Cmdr e qualquer arquivo que contenha uma chave privada. Os nomes desses itens ainda podem chegar ao seu provedor.} windows {Alguns conteúdos ficam em casa, não importa o que peçam: chaves SSH, credenciais de nuvem e de ferramentas, as Credenciais do Windows, dados do navegador, dados de e-mail, os dados do próprio Cmdr e qualquer arquivo que contenha uma chave privada. Os nomes desses itens ainda podem chegar ao seu provedor.} other {Alguns conteúdos ficam em casa, não importa o que peçam: chaves SSH, credenciais de nuvem e de ferramentas, seus chaveiros, dados do navegador, dados de e-mail, os dados do próprio Cmdr e qualquer arquivo que contenha uma chave privada. Os nomes desses itens ainda podem chegar ao seu provedor.}}",
+  "@ai.cloudConsent.askCmdr.protectedContents": {
+    "sourceHash": "a533066"
+  },
+  "ai.cloudConsent.askCmdr.actions": "Em um chat que você iniciou, o Ask Cmdr também pode operar o app por você: navegar, selecionar, ordenar, abrir abas e caixas de diálogo e conectar um local que você salvou. Copiar, mover, comprimir, apagar, renomear e desfazer uma operação abrem, cada um, uma caixa de diálogo ou um editor para você confirmar, e nada acontece até você confirmar. Abrir um arquivo, mudar um ajuste (exceto a aparência do Cmdr), encerrar, ejetar um disco, remover um servidor e mudar a indexação perguntam a você antes. Criar uma pasta ou um arquivo já com nome e colocar etiquetas em arquivos acontecem na hora, sem nenhuma pergunta, e você pode desfazer uma mudança de etiquetas. Renomeações e faxinas que ele prepara como plano esperam a sua aprovação.",
+  "@ai.cloudConsent.askCmdr.actions": {
+    "sourceHash": "3a26068"
   },
   "ai.cloudConsent.askCmdr.memory": "O Cmdr escreve anotações sobre você: como você gosta de organizar as coisas, o que você recusou antes, tudo o que você pedir para ele lembrar. Essas anotações vão junto com cada mensagem que você envia, enquanto existirem, e podem incluir texto que o Cmdr reconheceu dentro das suas fotos. Você pode lê-las, ou apagá-las, quando quiser nos ajustes do Ask Cmdr.",
   "@ai.cloudConsent.askCmdr.memory": {
     "sourceHash": "496c78d"
   },
-  "ai.cloudConsent.askCmdr.proactive": "O Cmdr também acompanha as pastas que você usa e abre uma conversa quando tem algo a sugerir, então mensagens podem ir para o seu provedor sem você pedir. Dá para desativar isso nos ajustes do Ask Cmdr, em “Por conta própria”.",
+  "ai.cloudConsent.askCmdr.proactive": "O Cmdr também acompanha as pastas que você usa e abre uma conversa quando tem algo a sugerir, então mensagens podem ir para o seu provedor sem você pedir. Nessas conversas, ele pode ler o que está listado acima, preparar planos e escrever as próprias notas, e só. Dá para desativar isso nos ajustes do Ask Cmdr, em “Por conta própria”.",
   "@ai.cloudConsent.askCmdr.proactive": {
-    "sourceHash": "abfa80b"
+    "sourceHash": "95b18ac"
   },
-  "ai.cloudConsent.askCmdr.chatsStayLocal": "Seus chats do Ask Cmdr ficam no seu Mac, em um banco de dados local que você pode abrir e ler.",
+  "ai.cloudConsent.askCmdr.chatsStayLocal": "{platform, select, macos {Seus chats do Ask Cmdr ficam no seu Mac, em um banco de dados local que você pode abrir e ler.} windows {Seus chats do Ask Cmdr ficam no seu PC, em um banco de dados local que você pode abrir e ler.} other {Seus chats do Ask Cmdr ficam no seu computador, em um banco de dados local que você pode abrir e ler.}}",
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
-    "sourceHash": "283cdd7"
+    "sourceHash": "9557acc"
   },
-  "ai.cloudConsent.logsNote": "Se você ativar o registro de chamadas de IA nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu Mac. Esses registros também ficam locais e nunca são enviados a lugar nenhum.",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {Se você ativar “Registrar chamadas do modelo de IA” nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu Mac. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.} windows {Se você ativar “Registrar chamadas do modelo de IA” nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu PC. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.} other {Se você ativar “Registrar chamadas do modelo de IA” nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu computador. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.}}",
   "@ai.cloudConsent.logsNote": {
-    "sourceHash": "7e211fc"
+    "sourceHash": "e34c082"
   },
   "ai.cloudConsent.turnOffAnyTime": "Desative isto quando quiser e o Cmdr para de enviar na hora. Seu serviço, sua chave e seus chats continuam como estão.",
   "@ai.cloudConsent.turnOffAnyTime": {
@@ -199,9 +227,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Seu modelo pode precisar de um orçamento maior para isso. Experimente um modelo mais rápido como gpt-4.1-mini em Ajustes > IA.",
+  "ai.translateError.emptyResponse.body": "Seu modelo pode ter gastado todo o orçamento de tokens antes de responder. Experimente um modelo mais rápido como gpt-4.1-mini em Ajustes > IA.",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "f1704cc"
+    "sourceHash": "d74db0d"
   },
   "ai.translateError.serverError.title": "Seu provedor de IA encontrou um problema",
   "@ai.translateError.serverError.title": {
@@ -323,9 +351,9 @@
   "@ai.cloud.genericError": {
     "sourceHash": "ab827e3"
   },
-  "ai.cloud.timedOut": "O servidor não respondeu a tempo. Tente novamente em instantes.",
+  "ai.cloud.timedOut": "O serviço não respondeu a tempo. Tente novamente em instantes.",
   "@ai.cloud.timedOut": {
-    "sourceHash": "d6888fb"
+    "sourceHash": "fd562b8"
   },
   "ai.cloud.invalidEndpoint": "Esse endereço não parece certo. Use um endereço da web completo que comece com https://.",
   "@ai.cloud.invalidEndpoint": {
@@ -500,37 +528,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.keychainTitle": "{op, select, save {Não foi possível salvar sua chave de API: o Acesso às Chaves do macOS negou o acesso} other {Não foi possível ler sua chave de API salva: o Acesso às Chaves do macOS negou o acesso}}",
-  "@ai.secretError.keychainTitle": {
-    "sourceHash": "2b2ef89"
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Não foi possível salvar sua chave de API: o Acesso às Chaves do macOS negou o acesso} other {Não foi possível ler sua chave de API salva: o Acesso às Chaves do macOS negou o acesso}}} windows {{op, select, save {Não foi possível salvar sua chave de API: o Gerenciador de Credenciais negou o acesso} other {Não foi possível ler sua chave de API salva: o Gerenciador de Credenciais negou o acesso}}} other {{op, select, save {Não foi possível salvar sua chave de API: o chaveiro do sistema negou o acesso} other {Não foi possível ler sua chave de API salva: o chaveiro do sistema negou o acesso}}}}",
+  "@ai.secretError.title": {
+    "sourceHash": "25b34c4"
   },
-  "ai.secretError.keychainBody": "{op, select, save {Abra o Acesso às Chaves e verifique o item “Cmdr”, ou apague-o e tente salvar de novo.} other {Abra o Acesso às Chaves, encontre o item “Cmdr”, conceda acesso, ou apague-o e digite sua chave outra vez.}}",
-  "@ai.secretError.keychainBody": {
-    "sourceHash": "8f1380e"
-  },
-  "ai.secretError.keyringTitle": "{op, select, save {Não foi possível salvar sua chave de API: o chaveiro do sistema negou o acesso} other {Não foi possível ler sua chave de API salva: o chaveiro do sistema negou o acesso}}",
-  "@ai.secretError.keyringTitle": {
-    "sourceHash": "60f5401"
-  },
-  "ai.secretError.keyringBody": "Desbloqueie seu chaveiro (app Senhas / Chaveiros) e tente novamente.",
-  "@ai.secretError.keyringBody": {
-    "sourceHash": "023bde3"
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Abra o Acesso às Chaves e verifique o item “Cmdr”, ou apague-o e tente salvar de novo.} other {Abra o Acesso às Chaves, encontre o item “Cmdr”, conceda acesso, ou apague-o e digite sua chave outra vez.}}} windows {{op, select, save {Abra o Gerenciador de Credenciais, verifique o item “Cmdr” em Credenciais do Windows, ou remova-o e tente salvar de novo.} other {Abra o Gerenciador de Credenciais, encontre o item “Cmdr” em Credenciais do Windows, ou remova-o e digite sua chave outra vez.}}} other {Desbloqueie seu chaveiro (app Senhas / Chaveiros) e tente novamente.}}",
+  "@ai.secretError.body": {
+    "sourceHash": "d65c5e3"
   },
   "ai.secretError.genericTitle": "{op, select, save {Não foi possível salvar sua chave de API.} other {Não foi possível ler sua chave de API salva.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "Verifique se o chaveiro do sistema está disponível e tente novamente. Se continuar, reinicie o app.",
+  "ai.secretError.genericBody": "{platform, select, macos {Verifique se o chaveiro do sistema está disponível e tente novamente. Se continuar, reinicie o app.} windows {Verifique se o Gerenciador de Credenciais está disponível e tente novamente. Se continuar acontecendo, reinicie o Cmdr.} other {Verifique se o chaveiro do sistema está disponível e tente novamente. Se continuar, reinicie o app.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "2ee417d"
+    "sourceHash": "9fc0702"
   },
   "ai.secretError.removeTitle": "Não foi possível remover sua chave de API salva.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeKeychainBody": "Abra o Acesso às Chaves, encontre o item “Cmdr” e apague-o lá.",
-  "@ai.secretError.removeKeychainBody": {
-    "sourceHash": "4e3abe7"
+  "ai.secretError.removeBody": "{platform, select, macos {Abra o Acesso às Chaves, encontre o item “Cmdr” e apague-o lá.} windows {Abra o Gerenciador de Credenciais, encontre o item “Cmdr” em Credenciais do Windows e remova-o lá.} other {Desbloqueie seu chaveiro (app Senhas / Chaveiros) e tente novamente.}}",
+  "@ai.secretError.removeBody": {
+    "sourceHash": "3a85511"
   },
   "ai.managed.aiOff": "Sua organização desativou a IA no Cmdr.",
   "@ai.managed.aiOff": {
@@ -544,9 +564,9 @@
   "@ai.managed.hostNotAllowed": {
     "sourceHash": "845a19f"
   },
-  "ai.managed.localOnlyUnsupported": "Sua organização só permite a IA no dispositivo, e este Mac não consegue rodá-la.",
+  "ai.managed.localOnlyUnsupported": "{platform, select, macos {Sua organização só permite a IA no dispositivo, e este Mac não consegue rodá-la.} windows {Sua organização só permite a IA no dispositivo, e este PC não consegue rodá-la.} other {Sua organização só permite a IA no dispositivo, e este computador não consegue rodá-la.}}",
   "@ai.managed.localOnlyUnsupported": {
-    "sourceHash": "b760ca4"
+    "sourceHash": "b468f8f"
   },
   "ai.managed.serviceNotAllowed": "não permitido pela sua organização",
   "@ai.managed.serviceNotAllowed": {

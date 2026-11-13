@@ -45,6 +45,12 @@ carry live here:
   creates both, hands each `TabBar` its `forPane()` face, and mounts `TabDragOverlay`; a tab drop lands in
   `tab-operations.ts::handleTabDrop`. ❌ Don't grow tab logic into the file controller. Detail: `../tabs/DETAILS.md` §
   Moving a tab.
+- **A drop from another app that hands over promises, not files (a browser image), is its own small controller**:
+  `promise-drop-controller.ts` (listeners, toasts, actions) over the pure `promise-drop.ts` (accept verdict, drop/event
+  pairing, the dialog's source line), created by `drag-drop-controller.svelte.ts`, which hands it empty-paths drops and
+  gets the received files back through `handleFileDrop`'s `promised` arm. The dialog shows `sourceDisplay` instead of
+  the drop folder, and a cancel releases the folder (`dialog-state.svelte.ts::handleTransferCancel`). Detail:
+  `../drag/DETAILS.md` § "Drops from other apps".
 - **The pane mirror fetches its visible range in ONE `getFileRange`**, capped at `MAX_MIRRORED_ROWS`. A row at a time
   was ~100 IPC round trips per sync, and the app stopped answering IPC on a big directory
   (`docs/notes/listing-row-fetch-quadratic-2026-08-22.md`). ⚠️ The gate is `syncsToMcp`, a pane-KIND capability, so this
@@ -89,7 +95,8 @@ suite:
 - `entry-activation.ts`: what opening an entry does (redirect, archive Enter policy, browse, viewer, OS default app).
   `opening-toast.ts`: the two-second "{file} is opening in {app}…" toast beside every OS-default-app launch. The app
   name is a LaunchServices lookup by EXTENSION (`default_app_name`), never by the file's URL, so a slow share can't
-  delay it; the price is that a per-file Get Info "Open with" override isn't seen.
+  delay it; the price is that a per-file Get Info "Open with" override isn't seen. `default-app-open.ts`: the
+  default-app open itself (§ "Opening a file in its default app").
 - `breadcrumb-bar.ts`: the displayed path plus the segment-click, context-menu, and volume-switch handlers.
 - `deleted-dir-poll.ts` / `mtp-disconnect-watch.svelte.ts`: the two "what I'm showing is gone" recoveries.
 - `snapshot-selection-sync.svelte.ts`: a search-results pane's cursor and selection remapped by PATH whenever its
@@ -139,9 +146,11 @@ suite:
   (`../rename/DETAILS.md`, "In a chain, the Move dialog waits").
 - `rename-neighbour.ts`: the row beside the rename editor for a chained arrow step, anchored on the editor's own file
   (`../rename/DETAILS.md` § Chaining).
-- `rename-flow.svelte.ts`: the whole inline-rename flow (activation, save, the dialogs, the arrow-key chain). It lives
-  here because it hangs off the pane, but everything it does is documented next to the rest of rename in
-  `../rename/DETAILS.md`, whose `CLAUDE.md` you won't get autoloaded while editing this directory.
+- `rename-flow.svelte.ts`: the whole inline-rename flow (activation, save, the arrow-key chain). Its two siblings take
+  what came out whole: `rename-dialog-answers.svelte.ts` (the extension and conflict dialogs' state and answers) and
+  `rename-tool-commit.ts` (the MCP `dialog_confirm`). They live here because they hang off the pane, but everything they
+  do is documented next to the rest of rename in `../rename/DETAILS.md`, whose `CLAUDE.md` you won't get autoloaded
+  while editing this directory.
 - `rename-in-place.ts`: a single-item Move confirmed inside its own folder goes to the SOURCE pane's
   `startRename({ commitTarget })` instead of a transfer. Why: `../../file-operations/transfer/DETAILS.md` § "Single-item
   destinations".
@@ -170,9 +179,11 @@ come for free):
 - **Double-click the empty pane background → parent folder** (Directory Opus-style), gated by
   `behavior.doubleClickPaneNavigatesToParent` (default on). The `ondblclick` lives on the `.file-pane` root (which
   already carries `role="region"`, so no new a11y exposure); `isFileListBackgroundClick` filters to genuine list
-  background. The first time it fires it raises a one-time INFO toast (`DoubleClickPaneHintToastContent`) and flips the
-  hidden `behavior.doubleClickOnPaneNotificationSeen` so the hint shows once. "Never do this again" turns the gesture
-  off from the toast.
+  background. A touch or pen goes up on a double tap instead, counted from the root's `onclick` by the shared
+  `createDoublePress` core (`views/DETAILS.md` § opening a row), keyed by `listingId`. The first time it fires it raises
+  a one-time INFO toast (`DoubleClickPaneHintToastContent`) and flips `behavior.doubleClickOnPaneNotificationSeen` (a
+  row in Advanced's "Hints and warnings" card) so the hint shows once. "Never do this again" turns the gesture off from
+  the toast.
 - **Right-click the function key bar → "Hide function key bar".** The bar builds its own one-item native menu
   (`show_function_key_bar_context_menu`), and the click comes back as the payload-less `FunctionKeyBarHideRequested`
   event, wired in `routes/(main)/listener-setup.ts` to `function-key-bar-hide.ts`: it turns off
@@ -279,6 +290,16 @@ switched (VoiceOver run, 2026-10-15). The id lands a frame after focus and again
 pane's list mounts, unmounts, or lands a new folder's cursor row (same file; a Brief/Full toggle, a tab close, Backspace
 on a focused path segment). ❌ Never focus a row: rows unmount under virtualization and focus drops to `<body>`.
 
+**Focus nobody at the keyboard asked for** goes through `followFocusedPane` (`active-pane-focus.ts`): a tool's
+`switchPane`, `swapPanes`, and `moveCursor`, and the cancel flow's landing. It moves focus only while it's the
+explorer's to move, on its lists or adrift (`focus-restore.ts::focusMayFollowThePanes`), and leaves the rail, a dialog,
+or a text field alone. The store's focused pane still moves. Why: `switch_pane` used to call `focusActivePane`, so
+someone mid-sentence in the rail typed into a pane, where Enter opens a file with no Ask and F8 trashes one, both as
+`user`. The other App state tools never touch DOM focus (`setFocusedPane` is store-only), and a list's remount only
+comes home from adrift. A person's own command runs the same handler and takes focus through `focusActivePane`:
+`PaneMoveBy` says which, and the tool's road names itself (`mcp-switch-pane`, `mcp-swap-panes`, `cursor.moveTo`), so an
+absent payload is a person. A click, or `returnFocusToPane`, moves focus the same way.
+
 Decision/Why, the focus model: the active descendant sits on the element that really has focus, and that element is the
 composite itself, the same shape as the house menu, the command palette, and the onboarding pickers, which VoiceOver
 already read in this WKWebView. Rejected: `aria-activedescendant` on the container (whether WebKit honors it on a
@@ -315,20 +336,25 @@ focused pane settles on another folder (the volume's name at its root, "Search r
 listing batch in the same folder, never for the unfocused pane. The same string is the lists' `aria-label`, for
 VO-cursor browsing. Row first: the message waits for the list's `onCursorRowLanded` (the deferred active descendant
 landing), with a 400 ms fallback when no row lands. An arrival in an empty folder says "Left pane, Downloads, empty
-folder" (the announcer's `message`, read when it goes out). Every other pane message goes through the same region, ❌
-never a second one: a region inserted together with its message announces nothing. In the AX trace the row posts 5–15 ms
-before the announcer every time (VoiceOver 10, macOS 27.0, 2026-10-15); whether VoiceOver cuts the row off is a question
-for the ear (`docs/notes/accessibility-audit-2026-10.md` § VoiceOver checks, V2), not a timing knob.
+folder", and one that only looks empty says the hidden-items text the screen shows ("Left pane, Downloads. There are 3
+hidden items…"): `paneArrivalMessage`, the announcer's `message`, read when it goes out. The status announcer, which
+speaks when an empty pane's hidden count changes, re-baselines on the arrival, so it's heard once
+(`pane-arrival.svelte.test.ts`). Every other pane message goes through the same region, ❌ never a second one: a region
+inserted together with its message announces nothing. In the AX trace the row posts 5–15 ms before the announcer every
+time (VoiceOver 10, macOS 27.0, 2026-10-15); whether VoiceOver cuts the row off is a question for the ear
+(`docs/notes/accessibility-audit-2026-10.md` § VoiceOver checks, V2), not a timing knob.
 
 **Pane status announcer.** `pane-status-announcer.svelte.ts` speaks about changes IN PLACE, for the focused pane only:
 "3 selected" / "Nothing selected", the quick filter's "3 names contain “re”" / "No names contain “zz”" and, when it
 clears, "Filter cleared, 8 names" (the cursor row alone can't say it: it often keeps its name and only its position
-moves, and VoiceOver drops the repeat), "Empty folder" when the last entry goes, and "Loading…" when a load outlasts 1
-s. It re-baselines silently on focus, folder change, and load end, so arriving never repeats what the location message
-said. Chatty-safe: one message, 750 ms after the changes pause, so a held ↓ while marking or a filter typed letter by
-letter says only its end state; when several things moved at once the cause wins (the filter's count or clearing over
-the selection it dropped or brought back). `TypeToJumpIndicator` is visual only: it mounts with its text, so as a live
-region its first message would drop. A jump speaks through the cursor row it lands on.
+moves, and VoiceOver drops the repeat), the empty state's words when the last entry goes or an empty pane's hidden count
+moves ("Empty folder", or "There are 2 hidden items in this folder." plus how to see them, from
+`../views/empty-folder-text.ts`), and "Loading…" when a load outlasts 1 s. It re-baselines silently on focus, folder
+change, and load end, so arriving never repeats what the location message said. Chatty-safe: one message, 750 ms after
+the changes pause, so a held ↓ while marking or a filter typed letter by letter says only its end state; when several
+things moved at once the cause wins (the filter's count or clearing over the selection it dropped or brought back).
+`TypeToJumpIndicator` is visual only: it mounts with its text, so as a live region its first message would drop. A jump
+speaks through the cursor row it lands on.
 
 **Type-to-jump factory.** One `createTypeToJumpState` instance per pane, inside `FilePane`. Reset triggers (ESC, arrows,
 Page/Home/End, Enter, Tab, Backspace, rename entry, context menu, drag start, pane switch, tab switch, dir change,
@@ -338,11 +364,21 @@ responses. Backend match runs in `crates/cmdr-listing/src/fuzzy_jump.rs`; the ne
 
 **Quick filter (Filter typing mode, the default).** `fileExplorer.typeToJump.mode` picks what typing does: `filter`
 (Total Commander's quick filter) or `jump`, and the network views always jump (`typingFilters`). `routeTypingKey`
-(`type-to-jump-keys.ts`) is the one intercept for both, and in Filter mode `routeFilterKey` sends letters and digits
-(any printable once a pattern is on) to `quick-filter-controller.svelte.ts`; Backspace edits and the first Esc COMMITS
-while a pattern is on (see the next list); arrows and Enter fall through, so you navigate the filtered list. The
-filtering is the backend's (`crates/cmdr-listing/ DETAILS.md` § Quick filter), and everything the pane reads (count,
-rows, selection, diffs) is the filtered row space.
+(`type-to-jump-keys.ts`) is the one intercept for both, and in Filter mode `routeFilterKey` sends letters and digits to
+`quick-filter-controller.svelte.ts`; Backspace edits and Esc clears while a pattern is on; arrows and Enter fall
+through, so you navigate the filtered list. The filtering is the backend's (`crates/cmdr-listing/ DETAILS.md` § Quick
+filter), and everything the pane reads (count, rows, selection, diffs) is the filtered row space.
+
+- **Other printable keys follow the typing burst** (`quick-filter-typing.ts`). While a pattern is on, Space, `-`, `*`,
+  and the rest type into it during the burst (each pattern edit renews it, up to
+  `fileExplorer.quickFilter.typingWindow`, 1500 ms) or when no command is bound to them, read live so a rebind counts.
+  After a pause a bound one runs its command, so Space selects what the filter left. A cursor move ends the burst at
+  once: a navigation key with any modifiers, or a row click (`pane-pointer.ts`'s `setCursorIndex`). **Why**: Space has
+  to select once the person is done typing, and a wildcard typed after a short pause should still reach the pattern,
+  hence a window longer than the jump delay. Mirrors Jump mode's reset timeout, so one rule covers both.
+- **The first key that runs its command instead raises a once-ever toast** (`quick-filter-typing-hint.ts`): what
+  happened and how to type it. It hides after 10 seconds, and `fileExplorer.quickFilterTypingHintSeen` in Settings >
+  Advanced > Hints and warnings brings it back.
 
 - **One call in flight, latest pattern wins**: keystrokes that land mid-call only move `pattern`, and the loop sends
   whatever stands when the call returns. Successful bursts stay batched; refused growth is replayed one character at a
@@ -356,19 +392,6 @@ rows, selection, diffs) is the filtered row space.
   batches, and installs the response before new-space batches drain. Generation changes invalidate async selection
   reads; compare and operation snapshots require settled rows. Counts come from committed batches, so a trailing UI
   refresh never restores an old count. `listing-filter-sync.svelte.test.ts` pins both delivery orders.
-- **Two-step Esc (committed state, like Total Commander).** The first Esc keeps the filtered list but stops the badge
-  taking input (`controller.committed`, always false on an empty pattern): so Space (and Insert, Shift+arrows) select in
-  the filtered rows, and `+`/`-` keep their normal meaning, because `routeFilterKey` returns false for them. In that
-  state Esc clears, a letter/digit or Backspace uncommits and then edits as before, and the badge goes muted with no
-  caret and the tooltip "Filter kept. Esc clears it.", which `pane-status-announcer` also says through the live region
-  (the badge itself isn't one). In a ⌃S Filter session a committed pattern behaves the same: Space and every other
-  non-letter printable fall through to their commands instead of appending (intended, Decision 1: Space must select);
-  letters and Backspace re-open editing. The session's `commit` degrades to a plain clear on a Jump pattern or an empty
-  ⌃S badge, so those Esc presses behave as they always did. The committed flag lives with the pattern: `reset()` (new
-  listing) and `clear()` drop it, a refresh of the same listing keeps both: a refresh re-reads the same listing id, and
-  `quick-filter-listing.svelte.ts` resets only on a new id or network host. The selection summary needs nothing special:
-  `get_listing_stats` counts the filtered rows only (pinned by `stats_with_name_filter_counts_only_visible_rows` in
-  `crates/cmdr-listing`).
 - **The pattern belongs to its listing and its mode**: a new listing starts unfiltered (`reset()`, no IPC), and leaving
   Filter mode clears it, since in Jump mode nothing could.
 - **⌃S (`pane.quickFilter`) opens a session** (`quick-filter-session.svelte.ts`, the rules are in its header): the badge
@@ -389,10 +412,11 @@ rows, selection, diffs) is the filtered row space.
 active (`isJumpActive()` — buffer non-empty, before the reset-timeout empties it), the intercept widens to
 `isPrintableJumpContinuation` (any single printable key, Shift allowed), so `-`, Space, etc. extend the buffer instead
 of firing their own single-char command (deselect, toggle-selection). After the reset timeout the buffer empties and a
-lone `-` is a command again. Both the DOM intercept (`DualPaneExplorer.handleKeyDown`) and the Quick Look panel mirror
-(`pane-commands.ts` `routePanelKey`) apply the same widening — landmine L9, keep them identical. These two class-of-key
-matchers are the one exception to the whole-combo rule (`cmdr/no-raw-key-match`, parent `src/CLAUDE.md`): they classify
-a key, they don't test a combo.
+lone `-` is a command again. A bound ⇧Space (Quick Look by default) is the exception and goes to its command, since it
+types the same space plain Space does; an unbound one stays a space. Both the DOM intercept
+(`DualPaneExplorer.handleKeyDown`) and the Quick Look panel mirror (`pane-commands.ts` `routePanelKey`) apply the same
+widening — landmine L9, keep them identical. These two class-of-key matchers are the one exception to the whole-combo
+rule (`cmdr/no-raw-key-match`, parent `src/CLAUDE.md`): they classify a key, they don't test a combo.
 
 **Open / parent keys are FilePane-local, not registry-dispatched.** `handleOpenOrParentKey` (in `FilePane`, above the
 view-mode split so every view inherits it) handles Enter/`⌘↓` → open and Backspace/`⌘↑` → parent. The `⌘`-variants are
@@ -459,13 +483,13 @@ folder” footer hint, so a shortcut rebind updates the clue without remounting 
 volume-id string. The record has two halves, and which half answers is the whole design:
 
 - **Rust answers "what can it do."** `Volume::capabilities()` publishes `backendCanWrite`, `canExport`, `canShareLinks`,
-  `canBeIndexed`, and `renamesCanCopy` per volume; they ride on `VolumeInfo.capabilities` and land on the record as
-  `canWrite` / `canBeSource` / `canShareLinks` / `canBeIndexed` / `renamesCanCopy` via `withBackendCapabilities`.
-  `renamesCanCopy` (S3) makes the Move dialog scan a same-volume move (`file-operations/transfer/DETAILS.md`).
-  `canShareLinks` gates "Copy share link" (S3): the context menu asks `rowCanShareLink` (a file, not inside an archive),
-  the palette asks it through `capabilitiesForPane` for the focused pane. `canBeIndexed` gates the switcher's index
-  affordances (`navigation/drive-index-manager.svelte.ts::isDriveRow`), and its per-kind default carries real weight for
-  a phone, whose row is clicked before it's dialed and so before any backend has published. Canonical:
+  `canBeIndexed`, `renamesCanCopy`, and `canStoreXattrs` per volume; they ride on `VolumeInfo.capabilities` and land on
+  the record under `canWrite` / `canBeSource` and their own names via `withBackendCapabilities`. `renamesCanCopy` (S3)
+  makes the Move dialog scan a same-volume move (`file-operations/transfer/DETAILS.md`). `canShareLinks` gates "Copy
+  share link" (S3): the context menu asks `rowCanShareLink` (a file, not inside an archive), the palette asks it through
+  `capabilitiesForPane` for the focused pane. `canBeIndexed` gates the switcher's index affordances
+  (`navigation/drive-index-manager.svelte.ts::isDriveRow`), and its per-kind default carries real weight for a phone,
+  whose row is clicked before it's dialed and so before any backend has published. Canonical:
   `apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Trait capability model".
 - **This module classifies "what is it."** `volumeKindOf` picks a closed `VolumeKind` (`local` / `smb` / `sftp` /
   `webdav` / `mtp` / `adb` / `network` / `search-results`), which keys a frozen, by-reference table of per-kind defaults
@@ -503,6 +527,10 @@ volume-id string. The record has two halves, and which half answers is the whole
   capabilities: those answer for the drive, and the pane is inside something ON it.
 - **`deleted-dir-poll.ts` drops an answer about a folder the pane has since left**: a share that mounted back elsewhere
   moved the pane mid-poll, and the old path's "missing" walked it off the share.
+- **`deleted-dir-poll.ts` trusts the backend's "missing" for `/` too**: a pane on `/` that hears it twice walks up (the
+  walk never probes `/` itself, and the fallback asks the same disk about `/` before `~`) and lands on `~`. So every
+  host must answer its root "there"; the browser demo's `InMemoryVolume` once didn't (`crates/cmdr-fs/DETAILS.md` §
+  "`InMemoryVolume` honors the contracts data safety leans on").
 - **`paneFolderIsPolledForDeletion(volumeId, path)`** gates `deleted-dir-poll.ts`, which exists only for FSEvents' blind
   spot (macOS doesn't report a watched folder's own deletion). Two halves: the kind's `pollsForDeletedFolder` (true for
   `local`, `smb`, and `archive`; false for the `.git` portal, whose snapshot folders never exist on disk, and for every
@@ -517,13 +545,25 @@ volume-id string. The record has two halves, and which half answers is the whole
   archive check, so it would call a `.zip` FILE unshareable, and sharing a freshly-made archive is the point.
 - **F4 (edit) goes through `editor-open.ts`**: `openInEditorOrExplain(volumeId, rowPath)` hands a file to
   `#lib/text-editor`'s `openFileInEditor` only when its path is a plain filesystem path AND `rowIsOsVisible` holds, and
-  otherwise shows `fileExplorer.edit.notOnThisMac` (a phone, a server, an archive's insides, the `.git` portal),
-  pointing at F3. The guard lives here because it's a pane question; WHICH app opens the file, the missing-app fallback,
-  and every toast around the launch belong to `apps/desktop/src/lib/text-editor/DETAILS.md`, and the setting never
-  widens what the guard accepts. The pane's `file.edit`, the search-results F4 (against the snapshot's `volumeId`), and
-  the new-file auto-open all call it; its `EditorPressOutcome` is `opened` (an app was asked, a fallback included),
-  `refusedNotOnThisMac`, or `launchFailed`, and `file.edit` counts `editor_opened` only on `opened`. ❌ Never call
-  `openInEditor` on a row directly: an editor launch on a scheme path does nothing and says nothing.
+  otherwise shows `fileExplorer.edit.notOnThisMacWithKey` (a phone, a server, an archive’s insides, the `.git` portal),
+  pointing at View’s live key (`viewShortcut`), or `notOnThisMacWithoutKey` naming the View command once none runs it.
+  The guard lives here because it's a pane question; WHICH app opens the file, the missing-app fallback, and every toast
+  around the launch belong to `apps/desktop/src/lib/text-editor/DETAILS.md`, and the setting never widens what the guard
+  accepts. The pane's `file.edit`, the search-results F4 (against the snapshot's `volumeId`), and the new-file auto-open
+  all call it; its `EditorPressOutcome` is `opened` (an app was asked, a fallback included), `refusedNotOnThisMac`, or
+  `launchFailed`, and `file.edit` counts `editor_opened` only on `opened`. ❌ Never call `openInEditor` on a row
+  directly: an editor launch on a scheme path does nothing and says nothing. Its gate is `rowHasFileOnThisMac` (scheme
+  plus `rowIsOsVisible`), shared with the default-app open below.
+- **Opening a file in its default app goes through `default-app-open.ts`** (Enter, double-click, the Enter popup's Open,
+  the context menu's Open, `open_under_cursor`). `openWithDefaultAppOrExplain(volumeId, entry)` refuses a row
+  `rowHasFileOnThisMac` rejects with `fileExplorer.open.notOnThisMac` (pointing at the live View key), then calls
+  `openFile(path, volumeId)`, which now waits for macOS's answer and throws a typed `OpenPathError`. The backend asks
+  the ROW's volume too, because a direct SMB share whose macOS mount went away keeps `/Volumes/…` rows, has no switcher
+  row, and so classifies as `local` here (`apps/desktop/src-tauri/src/file_system/default_app.rs`). Its `notOnThisMac`
+  gets the same toast, `notOpened` / `launchRefused` get `fileExplorer.open.didNotOpen`, and `timedOut` only logs (the
+  app may still open). Every refusal toast reuses the "Opening…" toast's id and waits for it to land, so the reason
+  replaces it rather than the other way round. "Open with" is decided in Rust (`menu/open_with.rs::launch_with` asks the
+  listing's volume) and announced through `open-with-copy-bridge.ts`.
 - **❗ Nothing switches exhaustively over `VolumeKind`.** Every consumer is a positive-list comparison, so a new member
   compiles clean everywhere and silently falls out of each list. The five to walk when you add one:
   `pane/clipboard-operations.ts` (the system-clipboard refusal — a missed kind puts an unusable scheme path on the OS
@@ -565,8 +605,9 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
 
   **The key each toast names is read LIVE off `file.copy` / `file.move`** (`transferShortcut`), ❌ never spelled `F5` in
   the catalog: both are rebindable in Settings > Shortcuts, and a hardcoded name starts lying the moment someone moves
-  one. It's a snapshot at toast-build time (a toast isn't a live-updating surface), and an unbound command falls back to
-  its default, the same contract `transfer-error-messages.ts` uses for `file.deletePermanently`.
+  one. It’s a snapshot at toast-build time (a toast isn’t a live-updating surface). ❌ Never a fall back to the default:
+  a default the user removed runs nothing, so each toast has a `…WithoutKey` sibling that names the command instead, the
+  same contract `transfer-error-messages.ts` uses for `file.deletePermanently` and `file.rename`.
 
   **The snapshot-clip branch gates TWICE, in this order** (`snapshotClipboardIsRefused`). First the PATH SCHEME:
   `#lib/path/canonical.ts::isPlainFilesystemPath` refuses any row that isn't a plain absolute filesystem path, from the
@@ -583,7 +624,7 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
 
 - **Transfer / delete** (`file-operation-commands.ts`): source routing (snapshot builder) off `!hasBackendListing`.
   `readOnlyRefusal` turns rename / mkdir / mkfile / delete away up front on a read-only routed pane, worded per kind
-  (`fileExplorer.readOnly.archive*` for tar/7z/rar, `fileExplorer.readOnly.gitPortal*` for a snapshot). The destination
+  (`fileExplorer.readOnly.archive*` for tar/7z, `fileExplorer.readOnly.gitPortal*` for a snapshot). The destination
   guards (search-results dest-paste block off `!canWrite` scoped to the `search-results` kind so the toast wording stays
   correct; the same two routed alerts; the `mountIsReadOnly` alert per-`VolumeInfo`) live in `transfer-entry.ts`'s
   `checkTransferDestinationGuard` so F5/F6, drag-and-drop, AND paste run the identical chain — see
@@ -603,7 +644,7 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   `totalFiles` is the snapshot's own count, and `hasParentRow: false` tells the backend gate that one counted row is one
   real file. ❌ Don't turn that push back off: MCP's copy/move/delete pre-check reasons on this store, so a pane that
   pushes nothing leaves it describing whatever directory the pane came FROM, and an old cursor parked on that
-  directory's `..` refused a delete over rows the user could see. Gate: `src-tauri/src/mcp/executor/DETAILS.md` §
+  directory's `..` refused a delete over rows the user could see. Gate: `src-tauri/src/tools/actions/DETAILS.md` §
   "Empty-operation fast-fail".
 - **The mirrored rows carry the pane's OWN "is this size still moving" answer**, as `recursiveSizeUpdating`.
   `inFluxAnswerFor(volumeId)` composes it exactly as `FullList` composes its hourglass
@@ -614,7 +655,7 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   to 56 KB). Read outside a reactive context on purpose — a push is triggered, not subscribed, and the index storm that
   moves these numbers fires the `listing-index-sizes-changed` ticks that re-push (throttled to one push per 5 s in
   `FilePane.applyIndexSizes`, since each push re-reads and ships the visible range). The rendering side:
-  `src-tauri/src/mcp/resources/DETAILS.md` § "Directory sizes say how much they're worth".
+  `src-tauri/src/tools/resources/DETAILS.md` § "Directory sizes say how much they're worth".
 - **`has-parent.ts`**: `computeHasParent` folds ONLY the snapshot rule via `hasParentRow`; the two PATH comparisons
   (`=== '/'`, `=== root`) stay.
 - **FilePane alt-view chain** (`FilePane.svelte`): the kind-structural view selection resolves through a `paneViewKind`
@@ -910,16 +951,16 @@ or doubles a real shortcut. Every handler here therefore resolves through `event
   AND the rows a listing overlay adds beside real files (a repo's `Browse snapshots`, `.git`'s category rows):
   `overlay-rows.ts` finds them by name, then confirms each by its reserved view icon id, one IPC lookup per press.
 - `selection-dialog-keys.ts` — `+` / `-` → `selection.selectFiles` / `deselectFiles`, the same registry match.
-- `handleOpenOrParentKey` — `nav.open` (`Enter` / `⌘↓`) and `nav.parent` (`Backspace` / `⌘↑`). The `⌘Backspace`
-  carve-out is now structural rather than a hand-written `!e.metaKey`: it's `file.delete`'s combo, not `nav.parent`'s,
-  so it falls through to the dispatcher and deletes.
+- `handleOpenOrParentKey` — `nav.open` (`Enter` / `⌘↓`) and `nav.parent` (`Backspace` / `⌘↑`). `⌘Backspace` needs no
+  hand-written guard: it's `file.delete`'s combo, not `nav.parent`'s, so it falls through to the dispatcher and deletes.
 - `cursor-nav-keys.ts` — one `isCursorKey` gate in front of the per-view math, covering all ten cursor commands (the
-  fixed six plus Home/End/PageUp/PageDown), with `allowShift` for the extend-selection gesture. It replaced a partial
-  `⌘←`/`⌘→` bail, so no modifier superset moves the cursor any more.
+  fixed six plus Home/End/PageUp/PageDown), with `allowShift` for the extend-selection gesture, so no modifier superset
+  moves the cursor.
 
 `type-to-jump-keys.ts` deliberately stays hand-rolled: it matches a key CLASS (any printable character) rather than a
-combo, and rejects ⌘/⌃/⌥, which is the property that matters. Full contract and the why: `#lib/shortcuts/DETAILS.md` §
-"Local handlers resolve through the registry too".
+combo, and rejects ⌘/⌃/⌥, which is the property that matters. One exception: off macOS, AltGr (`isAltGraphHeld`) is
+typing although Windows reports it as Ctrl+Alt, so Polish AltGr+A (`ą`) jumps and filters; only Super still bails. Full
+contract and the why: `#lib/shortcuts/DETAILS.md` § "Local handlers resolve through the registry too".
 
 **Selection-dialog keys dispatch onto the bus.** The `+` / `-` keypresses are classified by `selection-dialog-keys.ts`
 and reach the bus through a typed `onCommand?: (commandId: CommandId) => void` prop chain: `FilePane` (the classifier at
@@ -1022,14 +1063,15 @@ below rather than merely spreading lines:
 - `background-operations.svelte.ts`: operations with NO progress dialog, started there (F2 in a setup dialog) or sent
   there (Queue). Holds their birth context privately and watches each for the one stop nobody else asks about.
 - `transfer-op-label.ts`: the log-line label for an operation type, shared by the two families.
-- `programmatic-confirm.ts`: the MCP `dialog confirm`, owning the transfer and delete dialogs' registered confirms.
+- `programmatic-confirm.ts`: the MCP `dialog_confirm`, owning the transfer, delete, and naming dialogs' registered
+  confirms. `rename-tool-commit.ts` is its rename half, through `pane-commands.ts`, since the editor belongs to a pane.
 - `confirmation-skip.ts`: which copy, move, and trash confirmations the "Skip confirmation" setting leaves out, and the
   answer a skipped one gives.
 
 `dialog-state.svelte.ts` keeps birth context, the confirmation / alert / error dialogs, and the cross-cutting queries
 (`anyDialogOpen`, `isConfirmationDialogOpen`, `dismissAllAfterDialogFailure`).
 
-**An MCP `dialog confirm` on the transfer or delete dialog presses the dialog's own confirm**, ❌ never a payload built
+**An MCP `dialog_confirm` on the transfer or delete dialog presses the dialog's own confirm**, ❌ never a payload built
 from `transferDialogProps` / `deleteDialogProps`. The mounted `TransferDialog` registers its `handleConfirm` through
 `registerTransferConfirmer`, and `confirmOpenDialog` calls it with the mapped conflict policy; `DeleteDialog` does the
 same through `registerDeleteConfirmer`, so the press carries the scan preview and the mode the trash switch shows now,
@@ -1039,11 +1081,11 @@ pinned by `programmatic-confirm.test.ts` and
 with; the dialog holds what it will actually send (the edited path, the picked volume, the scan preview). For a compress
 the two differ from the first frame: the box names `<folder>/<name>.zip` and the props only the folder, which the
 backend's `ensure_zip_writable` refuses as a read-only destination. A confirm that lands mid-startup waits for the scan
-start like a person's fast Enter does; it does not wait for the conflict-name listing (only the auto-confirm does), so
-it stays inside the MCP ack budget. Pinned by `dialog-state.transfer-confirm.svelte.test.ts`. The press carries the MCP
-round-trip id (`ConfirmOptions.mcpRequestId`) into `onConfirm` / `onConfirmInBackground`, and `dialog-state` puts it on
-the birth props ahead of the dialog's own, so the START answers the agent with the operation's id; the press itself
-resolves `pressed` / `notStarted` (`ConfirmPress`), and only a press that started nothing answers from here.
+start like a person's fast Enter does; it does not wait for the conflict-name listing, so it stays inside the MCP ack
+budget. Pinned by `dialog-state.transfer-confirm.svelte.test.ts`. The press carries the MCP round-trip id
+(`ConfirmOptions.mcpRequestId`) into `onConfirm` / `onConfirmInBackground`, and `dialog-state` puts it on the birth
+props, so the START answers the agent with the operation's id; the press itself resolves `pressed` / `notStarted`
+(`ConfirmPress`), and only a press that started nothing answers from here.
 
 `handleTransferConfirm` takes no scan flag: the progress dialog doesn't wait for a `TransferDialog` preview, because the
 backend registers the operation at confirm and its own task waits for the preview it claimed
@@ -1063,8 +1105,15 @@ funnels through (F5/F6/F8, the F-key bar, the palette, the menus, drag and drop)
   snapshot, and the operation gate behave exactly as after a click.
 - **The dialog still shows whenever it's the only place something gets seen or decided**: any permanent delete, a cloud
   folder that may turn a trash into a delete mid-scan, compress, rename mode, a destination its path check refuses, S3
-  on either side (the cost line), and anything from MCP. The list and the why live in `confirmation-skip.ts`'s module
-  doc; pinned by `confirmation-skip.test.ts` and `dialog-state.confirmation-skip.svelte.test.ts`.
+  on either side (the cost line), and anything a person didn't start. The list and the why live in
+  `confirmation-skip.ts`'s module doc; pinned by `confirmation-skip.test.ts` and
+  `dialog-state.confirmation-skip.svelte.test.ts`.
+- **Only `initiator: 'user'` skips, and it fails closed.** `initiator` is required from the `file.*` command payloads
+  down to the dialog props. Only the command handlers read an absent payload as a person (`PRESSED_BY_A_PERSON` in
+  `file-handlers.ts`), so a new entry point that names nobody is a compile error, and an untyped payload still gets the
+  dialog. Why no `?? 'user'` lower down: it would make any untagged dispatch a person. Paste, Duplicate, and drag state
+  `user` at their own call sites, and the rename-as-move handoff carries the editor's. An approved proposal never comes
+  through here: it runs in Rust (`agent/suggested_ops/bridge`), recording its own `Initiator::Agent`.
 - **Accepted gap**: a destination that refuses writes (read-only folder, no permission) is a red notice in the dialog,
   found by an async probe. A skipped transfer meets the backend's typed refusal in the error dialog instead, which says
   the same thing one step later. Read-only VOLUMES are refused before any of this by the entry guard.
@@ -1087,8 +1136,8 @@ the folder that pane is already showing, and the backend gives each copy a free 
   end a duplicate in the rename editor".
 - **The shared destination guard runs against the pane's own folder**, so a read-only volume gets the same alert F5
   gives it. A search-results pane gets the same "not a folder" refusal, and the native context menu omits Duplicate
-  there outright (`menu/menu_structure.rs`, `restrict_destination_actions`): a duplicate of snapshot rows would have to
-  land in each row's own real folder, which one transfer can't express.
+  there outright (`crates/cmdr-menu/src/context/file.rs`, `restrict_destination_actions`): a duplicate of snapshot rows
+  would have to land in each row's own real folder, which one transfer can't express.
 
 **Decision: no F-key bar button.** The bar's ten slots are full, and Duplicate is an F-key idiom in neither Finder nor
 Total Commander. It's reachable by ⌘D, the palette, the right-click menu, and the File menu.
@@ -1159,9 +1208,9 @@ here. `handleSubmit` (someone typing into the dialog) re-dispatches the parked c
 through the same confirmation and token gate as every other write instead of falling out of an unlock. It also dodges
 the stale-context hazard below, since a fresh `copy` reads current pane state rather than context captured before the
 prompt. Browse mode has no such split: re-listing is a read, so both answers retry. Whole contract, including why the
-parked operation is already settled: `src-tauri/src/mcp/DETAILS.md` § "Answering the password prompt". Raising or
-clearing the prompt also mirrors it to the backend (`notifyArchivePasswordPrompt` / `-Dismissed`), which is what lets
-`cmdr://state` name the archive at all; ❌ the password is never part of that mirror.
+parked operation is already settled: `apps/desktop/src-tauri/src/tools/actions/DETAILS.md` § "Answering the password
+prompt". Raising or clearing the prompt also mirrors it to the backend (`notifyArchivePasswordPrompt` / `-Dismissed`),
+which is what lets `cmdr://state` name the archive at all; ❌ the password is never part of that mirror.
 
 **The unlock flow can't aim the re-dispatch either.** `unlock-flow.svelte.ts` owns the prompt and both its modes but
 holds no reference to birth context: it asks `hasBirthContext()` and then calls `redispatchBirthOperation()` or
@@ -1248,7 +1297,7 @@ registration.
 
 **MCP surface.** `FilePane` mirrors `{ buffer, indicatorVisible, indicatorStale, lastMatchedName }` into the synced
 `PaneState.typeToJump` whenever the buffer or indicator is live, so MCP-driven E2E can assert without DOM poking. See
-`src-tauri/src/mcp/DETAILS.md` § State stores.
+`apps/desktop/src-tauri/src/ui_state/DETAILS.md` § State stores.
 
 `NetworkMountView` mirrors a mount that didn't go through the same way, as `PaneState.mountError`
 (`{ share, reason, message }`: the typed `MountError` tag beside the sentence the pane shows, which is in the UI's
@@ -1408,6 +1457,14 @@ the picked drive, ❌ never `~` on the boot disk (`../navigation/DETAILS.md` § 
 guard: a phone's pane once re-listed `adb://<serial>` about 15 times a second through exactly that loop. A saved server
 nobody connected, or a phone nobody dialed, answers "couldn't tell", so the branch shows the error without walking at
 all.
+
+**Three typed reasons are final and skip the existence probe** (`onListingError`, in this order): an access refusal
+(`#lib/error-messages/access-refusal.ts::isAccessRefusal`: the OS, TCC, a share, a server, an object store, or a phone
+said no), `archiveNeedsPassword`, and `notConnected`. Each shows the error in place. Gotcha/Why (#1018): a direct SMB
+share's `exists` once read `ACCESS_DENIED` as "not there", so a NAS folder the account may not read walked the pane to
+its parent with no word about permissions. The backend now answers "couldn't tell" there too (`Volume::presence`), but a
+refusal is definitive on its own, so ❌ don't make it wait on a probe. The refusal check runs BEFORE the MTP arm: a
+phone refusing `Android/data` is still attached, ❌ never `onMtpFatalError`'s lost-device fallback.
 
 _Decision / why:_ assuming the pane's volume still owns the fallback target strands the pane. An SMB share unmounts, its
 volume id is unregistered, the walk-up climbs from `/Volumes/<share>/sub` out to `/Volumes` (owned by the ROOT volume),
@@ -1649,6 +1706,13 @@ because that is exactly when a user needs them. Search's own "Show all in main w
 working too. Getting this boundary wrong would disable the queue controls, which is worse than the defect the gate
 closes; don't let a later tidy-up widen it.
 
+**A tool that opens a dialog hears what came of it.** `answeringDialogOpen` wraps the opener and answers the MCP round
+trip: `ok` once the dialog is showing, else a typed failure, so a press that went nowhere doesn't sit out the tool's
+budget. Whoever refused first has already answered, and the tool takes the first answer for a request. `refuseOpening`
+sends a read-only or destination refusal to an MCP caller typed, with no alert over what the person is doing; a person
+still gets the alert or toast. The opener's own wait for the rows (`ROW_SETTLE_BUDGET_MS`) is why the tool's budget sits
+above it (`tools/actions/file_ops.rs`).
+
 **Four layers, because four different actors can ask.** They are not redundant: three of them are reachable without
 passing through any of the others.
 
@@ -1666,8 +1730,13 @@ passing through any of the others.
   does, and nothing about the mouse earns it an exemption. The drop's gate sits in `handleFileDrop`, after the drag
   lifecycle has been torn down and before any stat or volume-resolution work, so the refusal costs one toast and no
   syscalls. `triggerFileDrop` (the E2E entry) goes through the same function, so the gate is on that path too.
-- **MCP** is refused in Rust before dispatching (`mcp/executor/mod.rs::refuse_while_dialog_blocks`), which is what turns
-  a ten-second round-trip timeout into an immediate answer. The blocking dialog's id rides in the JSON-RPC error's
+- **The home-folder guard** (`home-folder-guard.ts`) runs after those gates and before any confirm UI: the delete and
+  move openers, a drag-and-drop move, and a folder's rename editor (`rename-flow.svelte.ts`, through FilePane's
+  `passesHomeFolderGuard` prop) ask the engine, and a refusal opens the error dialog in the confirm dialog's place
+  (`DialogState.showHomeFolderRefusal`) or answers MCP with a typed `homeFolder`. A clipboard paste has no confirm UI;
+  its start refuses typed. `../../file-operations/delete/DETAILS.md` § "The home folder refuses up front".
+- **MCP** is refused in Rust before dispatching (`tools/actions/mod.rs::refuse_while_dialog_blocks`), which is what
+  turns a ten-second round-trip timeout into an immediate answer. The blocking dialog's id rides in the JSON-RPC error's
   `data.blockingDialog`, a TYPED field: an agent acts on it to decide what to close, so it's a contract, and the
   `no-error-string-match` rule applies to a sentence an agent parses just as it does to one our own code would. The
   conversational sentence stays alongside it for the human reading the transcript, and stops at "close it first": ❌
@@ -1691,9 +1760,10 @@ menu operations, which is a deliberate product call rather than a side effect.
 pair that already tells the Rust `SoftDialogTracker`. Exhaustive by construction: rendering a soft dialog means
 rendering a `ModalDialog` with a `SoftDialogId`. ❌ Don't replace it with a hand-written open/close pair — one missed
 close would block every file operation for the rest of the session, which is why the pairing is left to Svelte.
-`OnboardingWizard` is the one exception (bespoke chrome, no `ModalDialog`), and it makes the same announcement by hand
-from its own `onMount` / `onDestroy` pair. `anyDialogOpen()` reads that set first; the local `show*` flags beside it are
-the same-tick guard between `show* = true` and the mount that registers it, ❌ not a second inventory.
+`OnboardingWizard` is one exception (bespoke chrome, no `ModalDialog`), and it makes the same announcement by hand from
+its own `onMount` / `onDestroy` pair. The inline rename editor is the other (`../rename/DETAILS.md` § The editor as a
+state). `anyDialogOpen()` reads that set first; the local `show*` flags beside it are the same-tick guard between
+`show* = true` and the mount that registers it, ❌ not a second inventory.
 
 **Ask Cmdr is not a dialog**, so it never reaches the set. It blocks the menu items only while the composer has FOCUS
 (`explorerState.getRailFocused()`), ❌ never while it's merely visible: the rail is docked next to the panes most of the
@@ -1800,11 +1870,10 @@ routing happens backend-side in `VolumeManager::resolve(volume_id, path)`.
 
 - **`capabilitiesForPane(volumeId, path)`** returns the `archive` capability row when the path crosses an archive, else
   defers to `capabilitiesFor(volumeId)`. The pane's `caps` uses it (`capabilitiesForPane(volumeId, currentPath)`), so
-  `hasBackendListing` / `hasParentRow` / `syncsToMcp` / `canWrite` are all true for a zip; a tar, 7z, rar, or OOXML
-  boundary gets the read-only variant (`canWrite: false`, `canBeSource: true` so extract-out still works). ⌘C/⌘X are
-  refused separately and route to F5/F6, since archive-inner paths aren't OS-resolvable URLs. ❌ The archive branch
-  never folds in the PARENT drive's published capabilities: they answer for the drive, and the pane is inside a file on
-  it.
+  `hasBackendListing` / `hasParentRow` / `syncsToMcp` / `canWrite` are all true for a zip; a tar, 7z, or OOXML boundary
+  gets the read-only variant (`canWrite: false`, `canBeSource: true` so extract-out still works). ⌘C/⌘X are refused
+  separately and route to F5/F6, since archive-inner paths aren't OS-resolvable URLs. ❌ The archive branch never folds
+  in the PARENT drive's published capabilities: they answer for the drive, and the pane is inside a file on it.
 - **A DOCUMENT container (`.docx` / `.xlsx` / `.pptx` / `.jar` / `.apk`) browses but is never writable**, and two suffix
   tables express that here: `SUPPORTED_ARCHIVE_SUFFIXES` (browsable, mirrors the backend's `format_for_name` — a test
   parses the Rust table and asserts set equality) and `WRITABLE_ARCHIVE_SUFFIXES`, which is `['.zip']` and ❌ must stay
@@ -1875,7 +1944,7 @@ is derived from the PATH while all I/O routing happens in `VolumeManager::resolv
   (`file-operation-commands.ts::startRename`), and `rename-flow.svelte.ts::activateRename`, which every activation
   passes (click-to-rename, a chained step, the Move dialog's in-place rename), refuses it again with the portal message
   as a toast. Multi-rename can't see its rows synchronously, so its Start refuses in the backend
-  (`multi_rename/run.rs::apply`, `ReadOnly`).
+  (`apps/desktop/src-tauri/src/multi_rename/app_host.rs`'s `rename_place`, `ReadOnly`).
 - **No own tint, no breadcrumb special case.** A portal pane lives on the parent drive and shows that drive's tint, the
   same way an archive pane does, so `git-portal` is a capability kind only. The path bar renders
   `…/repo/.git/branches/main/src` for free (`breadcrumbDisplayPath` strips the parent `volumePath` prefix), and
@@ -1906,7 +1975,7 @@ open in the default app, or ask. The decision is a pure function; the UI is a sm
 - **`archive-enter-policy.ts` is the pure resolver**:
   `resolveEnterPolicy(entry, behavior) -> 'browse' | 'open' | 'ask' | null`. `null` means the entry is an ordinary
   file/folder (the caller does its normal open/browse). Zip archives default Ask (matched off `entry.isArchive`, so
-  tar/7z/rar join automatically when the backend flags them); bundles default Ask (matched by directory extension);
+  tar/7z join automatically when the backend flags them); bundles default Ask (matched by directory extension);
   Office/app packages (`.docx`/`.xlsx`/`.pptx`/`.jar`/`.apk`) default Open. The actions come in as a per-format map;
   `enterBehaviorFromSettings(getSetting)` builds it by walking the format list, so the resolver stays a pure leaf and a
   new format is read for free.
@@ -1920,11 +1989,13 @@ open in the default app, or ask. The decision is a pure function; the UI is a sm
   Office file is a zip — must precede it. Once the backend flags `.docx` as an archive, a zip-first order would swallow
   every Office document into the zip row and the Office documents setting would silently stop working. A test pins the
   order with a `.docx` carrying `isArchive: true`.
+- **`resolveActivation` (`entry-activation.ts`) is the decision chain, with no side effects**: `handleNavigate` acts on
+  it, and `open_under_cursor`'s question reads it, so what a tool asks about can't drift from what Enter does.
 - **`handleNavigate` consults it before the browse arm**, but only when NOT `pathInsideArchive(entry.path)` (a file
-  inside an archive keeps the viewer interim). `ask` → `enterMenu.openFor`; `open` → `openEntryExternally` (`openFile`,
-  i.e. LaunchServices — a `.zip` opens in the OS archive tool, a `.app` launches); `browse` → falls through to
-  `browseIntoEntry`. On the search-results snapshot pane the popup is skipped (opening any real entry switches volume
-  first via `goToRealEntry`).
+  inside an archive keeps the viewer interim). `ask` → `enterMenu.openFor`; `open` → `openEntryExternally`
+  (`default-app-open.ts`, i.e. LaunchServices — a `.zip` opens in the OS archive tool, a `.app` launches); `browse` →
+  falls through to `browseIntoEntry`. On the search-results snapshot pane the popup is skipped (opening any real entry
+  switches volume first via `goToRealEntry`).
 - **`enter-menu.svelte.ts` (`createEnterMenu`) holds the popup state**; `enter-menu.ts` builds the items and computes
   the cursor-row anchor. The menu (`lib/ui/Menu`) is **portaled to `document.body`** so the explorer's `onfocusin` focus
   guard (`key-dispatch.ts`, which only exempts `[role="dialog"]`) doesn't yank focus off the `role="menu"`; on close the
@@ -2042,11 +2113,11 @@ and `sameKindIndices(target, entries)` asks a listing snapshot which rows match.
 
 ## Pane divider from the keyboard
 
-`pane.moveDividerLeft` / `pane.moveDividerRight` (`⌃⌥←` / `⌃⌥→` on macOS; Ctrl+Alt+Shift+←/→ elsewhere, since `⌃` and
-`⌘` both map to Ctrl there and Ctrl+Alt+←/→ are the tab keys) and `pane.resetDivider` (no default key; the divider's
-double-click) move the split from the keyboard and the palette. The divider isn't a Tab stop: `Tab` switches panes.
-`pane-split.ts` holds the rules (`stepSplit`, pure, time injected) and the drag's 25–75% clamp, so `PaneResizer.svelte`
-and the keys can't disagree.
+`pane.moveDividerLeft` / `pane.moveDividerRight` (`⌃⌥←` / `⌃⌥→` on macOS; `Alt+Shift+←/→` on Windows and Linux, Midnight
+Commander's split keys, since `Ctrl+Alt+←/→` are Windows's tab keys and a workspace switch on GNOME, Xfce, and Cinnamon)
+and `pane.resetDivider` (no default key; the divider's double-click) move the split from the keyboard and the palette.
+The divider isn't a Tab stop: `Tab` switches panes. `pane-split.ts` holds the rules (`stepSplit`, pure, time injected)
+and the drag's 25–75% clamp, so `PaneResizer.svelte` and the keys can't disagree.
 
 **Decision**: the divider's pointer target (`PaneResizer.svelte`) has two shapes: an 8px strip along its whole height,
 reaching right, and a 24-by-24 pad at its foot, centered on the line. **Why**: WCAG 2.5.8 counts a target that holds a
@@ -2058,7 +2129,10 @@ than its own 12px gutter.
 
 What else looks at those areas: `drag/drop-target-hit-testing.ts` hit-tests past them, or a drop on the right pane's
 gutter would land on the resizer and do nothing; the drag keeps its grab offset, so a press on the pad doesn't jump the
-line; a wheel over the strip scrolls whatever's under it (`handleWheel`).
+line; a wheel over the strip scrolls whatever's under it (`handleWheel`). The line itself has its own 1px layout column,
+so when the split lands on a whole pixel (any odd window width at 50%) no pane lies under it, and `handleWheel` reads
+the point just past it: the right pane, as for the strip. Only real layout shows this, so `pane-divider-wheel.spec.ts`
+pins it in the running app (real wheels through this path verified on macOS 27 with CGEvent line ticks, 2026-10-31).
 
 - **Acceleration**: the first step is 1%, then ×1.5 per press up to 8%, while the key is held (auto-repeat) or tapped
   within 150 ms of the previous press. A slower re-press, or the other direction, starts at 1% again.
@@ -2093,7 +2167,7 @@ travels to Rust unchanged. Two things make that correct, both measured in the ru
 display, geometry logged from `NSView`/`NSWindow` inside the popup call):
 
 - **No decoration offset.** `popup_at` positions inside the NSView Tauri hands muda, which is the window's CONTENT view;
-  `titleBarStyle: "Overlay"` + `hiddenTitle` (`tauri.conf.json`) makes that view full-size, so its frame is
+  `titleBarStyle: "Overlay"` + `hiddenTitle` (`tauri.macos.conf.json`) makes that view full-size, so its frame is
   `(0, 0, 1080 × 720)` — origin at the window's top-left, title bar included, and its size is exactly
   `window.innerWidth × window.innerHeight`. The webview fills it. ⚠️ A window with an ordinary title bar would NOT have
   this property; if `titleBarStyle` ever changes, this is the thing that breaks, and it breaks by a constant y offset.
@@ -2149,8 +2223,9 @@ directory owns is whether the item MAY appear, pushed as `PaneContextMenuFacts.c
 `pane-pointer.ts::handleContextMenu`. Rust adds one more condition of its own: macOS has to actually offer a service.
 The same flag gates the context menu's `Services` submenu, which asks the same question for the same reason (a macOS
 service takes file URLs too): `src-tauri/src/menu/DETAILS.md` § "Services in the right-click menu".
-`PaneContextMenuFacts.canTag`, the Finder tag colors, carries the same `rowIsOsVisible` answer as its own flag (a tag is
-an xattr written through the row's path). Why: `src-tauri/src/file_system/DETAILS.md` § "Finder tags".
+`PaneContextMenuFacts.canTag`, the Finder tag colors, is `rowCanHoldTags`: the volume's `canStoreXattrs` plus the same
+row checks, ❌ not `rowIsOsVisible` (a tag goes through the volume, so a share whose mount is gone still takes one).
+Why: `src-tauri/src/file_system/DETAILS.md` § "Finder tags".
 
 A share service takes file URLs, so the question is whether the right-clicked ROW has a real file behind it, and it
 needs three inputs rather than one kind lookup (`rowIsOsVisible` in `volume-capabilities.ts`):
@@ -2257,9 +2332,9 @@ The producers:
 - `device-connect.svelte.ts` owns `waiting_for_device` and a phone's `connecting` / `refused`. Its sentences come from
   `#lib/adb/adb-connect-errors.ts`, so the view stays generic and the words stay Android's.
 - `NetworkMountView.svelte` renders a share mount's wait as `connecting`, passing the view's optional `server` (the
-  share's server by its friendly name, so the identity line reads "naspi on Naspolya"), with a `hint` once it runs past
-  10 s (`../network/DETAILS.md` § "A mount that waits"). Its failures stay its own error pane: they're `MountError`s
-  with their own words and retry, ❌ not a `refused` state.
+  share's server by its friendly name, so the identity line reads "testshare on Testnas"), with a `hint` once it runs
+  past 10 s (`../network/DETAILS.md` § "A mount that waits"). Its failures stay its own error pane: they're
+  `MountError`s with their own words and retry, ❌ not a `refused` state.
 
 **A backoff loop wears the `connecting` state, with a `cycle` payload.** It says how long the loop keeps going and which
 attempt it is on, drains a bar toward the next attempt, and offers Try now beside Cancel and Disconnect. ❗ The

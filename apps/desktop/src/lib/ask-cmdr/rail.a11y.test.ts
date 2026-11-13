@@ -17,7 +17,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { flushSync, mount, tick } from 'svelte'
+import { flushSync, mount, tick, unmount } from 'svelte'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import type { AttachmentRef, ConversationCost } from '#lib/tauri-commands/index.js'
@@ -26,7 +26,7 @@ import type { ContextUsage } from './ask-cmdr-context-usage'
 
 // `vi.hoisted` so the shared mutable state exists before the hoisted `vi.mock`
 // factories run.
-const { triggerState, flags, costMock, consentState, railSettings } = vi.hoisted(() => {
+const { triggerState, flags, costMock, consentState, railSettings, dismissSessions } = vi.hoisted(() => {
   // Plain mutable objects, so the gate blocks can move them before mounting. Annotations, not
   // `as`: the lint auto-fix strips an assertion it thinks is unnecessary.
   const consentState: { accepted: boolean | null; acceptedAt: number | null } = { accepted: true, acceptedAt: null }
@@ -41,8 +41,9 @@ const { triggerState, flags, costMock, consentState, railSettings } = vi.hoisted
       messages: [] as unknown[],
       attachments: [] as unknown[],
     },
-    flags: { overSoftCap: false },
+    flags: { longChat: false },
     costMock: vi.fn<(id: number) => Promise<unknown>>(),
+    dismissSessions: vi.fn(),
   }
 })
 
@@ -51,7 +52,8 @@ const { triggerState, flags, costMock, consentState, railSettings } = vi.hoisted
 // changes nothing for the others.
 vi.mock('./ask-cmdr-trigger.svelte', () => ({
   askCmdrState: triggerState,
-  isOverSoftCap: () => flags.overSoftCap,
+  longChatNudge: () => (flags.longChat ? 'soft' : null),
+  dismissLongChatNudge: vi.fn(),
   hasOlderMessages: () => false,
   loadOlderMessages: vi.fn(),
   closeRail: vi.fn(),
@@ -87,6 +89,7 @@ vi.mock('#lib/settings/index.js', async (importOriginal) => ({
 vi.mock('./ask-cmdr-sessions.svelte', () => ({
   sessionsState: { open: false },
   openSessions: vi.fn(),
+  dismissSessions,
 }))
 
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
@@ -141,7 +144,7 @@ beforeEach(() => {
   triggerState.conversationId = null
   triggerState.messages = []
   triggerState.attachments = []
-  flags.overSoftCap = false
+  flags.longChat = false
 })
 
 // Only the two blocks that format numbers pinned a locale; the rest ran on the
@@ -296,6 +299,7 @@ describe('AskCmdrCostFooter a11y', () => {
     costMock.mockResolvedValue({
       promptTokens: 300,
       completionTokens: 70,
+      cacheReadTokens: 0,
       costMicros: 1_230_000,
       fullyPriced: true,
       providers: ['openAi'],
@@ -403,7 +407,7 @@ describe('AskCmdrMessage a11y', () => {
 /**
  * Tier 3 a11y tests for `AskCmdrRail.svelte`.
  *
- * The whole rail: header (title + ALPHA badge + new-chat + close), the thread, the
+ * The whole rail: header (title + BETA badge + new-chat + close), the thread, the
  * soft-cap nudge, and the composer. Covers the empty state, a populated thread, and the
  * over-soft-cap nudge. The trigger store is mocked to a plain object so the rail + its
  * child composer mount without the full explorer-state chain.
@@ -467,6 +471,22 @@ describe('AskCmdrRail a11y', () => {
     target.remove()
   })
 
+  // Every way the rail closes (⌘⌥A, its close button, its error boundary) unmounts it, so the
+  // threads panel and its search go with it and the next open starts on the chat.
+  it('closing the rail closes the threads panel and drops its search', async () => {
+    dismissSessions.mockClear()
+    const target = container()
+    const rail = mount(AskCmdrRail, {
+      target,
+      props: { readSelection: noSelection, revealPath: () => Promise.resolve() },
+    })
+    await tick()
+    expect(dismissSessions).not.toHaveBeenCalled()
+    await unmount(rail)
+    expect(dismissSessions).toHaveBeenCalledOnce()
+    target.remove()
+  })
+
   it('the empty rail has no a11y violations', async () => {
     const target = mountRail()
     await tick()
@@ -492,9 +512,9 @@ describe('AskCmdrRail a11y', () => {
     await expectNoA11yViolations(target)
   })
 
-  it('the over-soft-cap nudge has no a11y violations', async () => {
+  it('the getting-long nudge and its dismiss button have no a11y violations', async () => {
     triggerState.messages = [{ kind: 'user', id: 1, text: 'hi', attachments: [] }] satisfies RailMessage[]
-    flags.overSoftCap = true
+    flags.longChat = true
     const target = mountRail()
     await tick()
     await expectNoA11yViolations(target)

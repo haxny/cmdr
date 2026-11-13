@@ -9,6 +9,86 @@
     <key>CFBundleIconName</key>
     <string>Sequoia</string>
 
+    <!-- Turns off libmalloc's cache of freed large blocks, which otherwise parks hundreds of MB
+         after a search or a restic open with no way to ask for it back. Undocumented, so it has
+         a per-macOS-release re-check: `docs/notes/performance/malloc-large-cache-2026-11-03.md`. -->
+    <key>LSEnvironment</key>
+    <dict>
+        <key>MallocLargeCache</key>
+        <string>0</string>
+    </dict>
+
+    <!-- Lets a SANDBOXED app's "Show in Finder" reach Cmdr (Archive Utility after a browser
+         download, any Mac App Store app). Without a claim on the revealed item's type,
+         LaunchServices refuses the request and the sender only brings Cmdr to the front.
+         Rank `None` keeps Cmdr out of every "Open With" menu and away from being a default
+         opener. `src/reveal/DETAILS.md` § "Sandboxed senders". -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>File or folder</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>None</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.item</string>
+            </array>
+        </dict>
+    </array>
+
+    <!-- "Open in Cmdr" in Finder's right-click menu, for files and folders. `NSMessage` plus
+         `:userData:error:` is the method on `reveal/service.rs`'s provider. The empty
+         `NSRequiredContext` is what lets macOS show it without the person enabling it first. -->
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key>
+            <dict>
+                <!-- generated: pnpm intl:native-strings -->
+                <key>default</key>
+                <string>Open in Cmdr</string>
+                <key>cs</key>
+                <string>Otevřít v Cmdru</string>
+                <key>de</key>
+                <string>In Cmdr öffnen</string>
+                <key>es</key>
+                <string>Abrir en Cmdr</string>
+                <key>fr</key>
+                <string>Ouvrir dans Cmdr</string>
+                <key>hu</key>
+                <string>Megnyitás a Cmdrben</string>
+                <key>pt</key>
+                <string>Abrir no Cmdr</string>
+                <key>ru</key>
+                <string>Открыть в Cmdr</string>
+                <key>sv</key>
+                <string>Öppna i Cmdr</string>
+                <key>uk</key>
+                <string>Відкрити у Cmdr</string>
+                <key>vi</key>
+                <string>Mở trong Cmdr</string>
+                <key>zh-Hans</key>
+                <string>在 Cmdr 中打开</string>
+                <key>zh-Hant</key>
+                <string>在 Cmdr 中開啟</string>
+                <!-- end generated -->
+            </dict>
+            <key>NSMessage</key>
+            <string>openInCmdr</string>
+            <key>NSPortName</key>
+            <string>Cmdr</string>
+            <key>NSRequiredContext</key>
+            <dict/>
+            <key>NSSendFileTypes</key>
+            <array>
+                <string>public.item</string>
+            </array>
+        </dict>
+    </array>
+
     <!-- Privacy usage descriptions shown in macOS TCC prompts. Value-first copy with the
          "grant FDA for fewer popups" hint where it applies. Keep each string ≤200 chars. -->
     <key>NSDownloadsFolderUsageDescription</key>

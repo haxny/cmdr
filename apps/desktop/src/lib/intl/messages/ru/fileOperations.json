@@ -16,29 +16,29 @@
   "@fileOperations.delete.fromPath": {
     "sourceHash": "12851d4"
   },
-  "fileOperations.delete.noTrashWarningStrong": "Этот том не поддерживает Корзину.",
+  "fileOperations.delete.noTrashWarningStrong": "{platform, select, windows {На этом томе нет Корзины.} other {Этот том не поддерживает Корзину.}}",
   "@fileOperations.delete.noTrashWarningStrong": {
-    "sourceHash": "911688a"
+    "sourceHash": "63875e3"
   },
   "fileOperations.delete.noTrashWarningRest": "Файлы будут удалены безвозвратно.",
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
-  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "Некоторые выделенные файлы доступны только онлайн. Для перемещения в Корзину их пришлось бы <strong>сначала скачать</strong>. Поэтому Cmdr предлагает только <strong>удалить</strong> все выделенное. Копий в Корзине не останется, но облачные сервисы обычно хранят удаленные файлы в своей корзине около 30 дней. Нажмите «Удалить», если согласны. Иначе отмените этот диалог и сначала сделайте все файлы доступными офлайн или снимите выделение с файлов, доступных только онлайн.",
+  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {Некоторые выделенные файлы доступны только онлайн. Для перемещения в Корзину их пришлось бы <strong>сначала скачать</strong>. Поэтому Cmdr предлагает только <strong>удалить</strong> все выделенное. Копий в Корзине не останется, но облачные сервисы обычно хранят удаленные файлы около 30 дней. Выберите «Удалить безвозвратно», если согласны. Иначе отмените этот диалог и сначала сделайте все файлы доступными офлайн или снимите выделение с файлов, доступных только онлайн.} other {Некоторые выделенные файлы доступны только онлайн. Для перемещения в Корзину их пришлось бы <strong>сначала скачать</strong>. Поэтому Cmdr предлагает только <strong>удалить</strong> все выделенное. Копий в Корзине не останется, но облачные сервисы обычно хранят удаленные файлы в своей корзине около 30 дней. Нажмите «Удалить», если согласны. Иначе отмените этот диалог и сначала сделайте все файлы доступными офлайн или снимите выделение с файлов, доступных только онлайн.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
-    "sourceHash": "2468db5"
+    "sourceHash": "88a6cc7"
   },
-  "fileOperations.delete.cloudOnlineOnlyAllWarning": "Все выделенные файлы доступны только онлайн. Для перемещения в Корзину их пришлось бы <strong>сначала скачать</strong>. Поэтому Cmdr предлагает только <strong>удалить</strong> все выделенное. Копий в Корзине не останется, но облачные сервисы обычно хранят удаленные файлы в своей корзине около 30 дней. Нажмите «Удалить», если согласны. Иначе отмените этот диалог и сначала сделайте эти файлы доступными офлайн.",
+  "fileOperations.delete.cloudOnlineOnlyAllWarning": "{platform, select, windows {Все выделенные файлы доступны только онлайн. Для перемещения в Корзину их пришлось бы <strong>сначала скачать</strong>. Поэтому Cmdr предлагает только <strong>удалить</strong> все выделенное. Копий в Корзине не останется, но облачные сервисы обычно хранят удаленные файлы около 30 дней. Выберите «Удалить безвозвратно», если согласны. Иначе отмените этот диалог и сначала сделайте эти файлы доступными офлайн.} other {Все выделенные файлы доступны только онлайн. Для перемещения в Корзину их пришлось бы <strong>сначала скачать</strong>. Поэтому Cmdr предлагает только <strong>удалить</strong> все выделенное. Копий в Корзине не останется, но облачные сервисы обычно хранят удаленные файлы в своей корзине около 30 дней. Нажмите «Удалить», если согласны. Иначе отмените этот диалог и сначала сделайте эти файлы доступными офлайн.}}",
   "@fileOperations.delete.cloudOnlineOnlyAllWarning": {
-    "sourceHash": "dd04d39"
+    "sourceHash": "7228d5a"
   },
-  "fileOperations.delete.cloudOnlineOnlyHandedBack": "Среди выделенных файлов оказалось содержимое, доступное только онлайн, поэтому кнопка ниже теперь предлагает «Удалить». Прочитайте пояснение выше и нажмите ее еще раз, если согласны.",
+  "fileOperations.delete.cloudOnlineOnlyHandedBack": "{platform, select, windows {Среди выделенных файлов оказалось содержимое, доступное только онлайн, поэтому кнопка ниже теперь предлагает «Удалить безвозвратно». Прочитайте пояснение выше и нажмите ее еще раз, если согласны.} other {Среди выделенных файлов оказалось содержимое, доступное только онлайн, поэтому кнопка ниже теперь предлагает «Удалить». Прочитайте пояснение выше и нажмите ее еще раз, если согласны.}}",
   "@fileOperations.delete.cloudOnlineOnlyHandedBack": {
-    "sourceHash": "d3f4a7a"
+    "sourceHash": "04a6895"
   },
-  "fileOperations.delete.archiveWarningStrong": "Внутри архива нет Корзины.",
+  "fileOperations.delete.archiveWarningStrong": "{platform, select, windows {Внутри архива нет Корзины.} other {Внутри архива нет Корзины.}}",
   "@fileOperations.delete.archiveWarningStrong": {
-    "sourceHash": "d25cd46"
+    "sourceHash": "423ca00"
   },
   "fileOperations.delete.archiveWarningRest": "Эти объекты будут безвозвратно удалены из zip.",
   "@fileOperations.delete.archiveWarningRest": {
@@ -48,9 +48,9 @@
   "@fileOperations.trash.undoAction": {
     "sourceHash": "a8283ad"
   },
-  "fileOperations.trash.goToTrashAction": "Перейти в Корзину",
+  "fileOperations.trash.goToTrashAction": "{platform, select, windows {Перейти в Корзину} other {Перейти в Корзину}}",
   "@fileOperations.trash.goToTrashAction": {
-    "sourceHash": "5332858"
+    "sourceHash": "687dada"
   },
   "fileOperations.trash.undoing": "Восстановление…",
   "@fileOperations.trash.undoing": {
@@ -60,29 +60,29 @@
   "@fileOperations.trash.undone": {
     "sourceHash": "a76ffee"
   },
-  "fileOperations.trash.undonePartial": "Восстановлено: {restoredText} {restored, plural, one {файл} few {файла} many {файлов} other {файла}}; в Корзине осталось: {skippedText} {skipped, plural, one {объект} few {объекта} many {объектов} other {объекта}}.",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Восстановлено: {restoredText} {restored, plural, one {файл} few {файла} many {файлов} other {файла}}; в Корзине осталось: {skippedText} {skipped, plural, one {объект} few {объекта} many {объектов} other {объекта}}.} other {Восстановлено: {restoredText} {restored, plural, one {файл} few {файла} many {файлов} other {файла}}; в Корзине осталось: {skippedText} {skipped, plural, one {объект} few {объекта} many {объектов} other {объекта}}.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "371413d"
+    "sourceHash": "820579a"
   },
   "fileOperations.trash.undoUnavailable": "Нечего восстанавливать. Возможно, эти объекты уже восстановлены или их диск не подключен.",
   "@fileOperations.trash.undoUnavailable": {
     "sourceHash": "ee17b5f"
   },
-  "fileOperations.trash.undoGone": "Нечего восстанавливать: в Корзине уже не было {count, plural, =1 {этого объекта} one {этих объектов} few {этих объектов} many {этих объектов} other {этих объектов}}.",
+  "fileOperations.trash.undoGone": "{platform, select, windows {Нечего восстанавливать: в Корзине уже не было {count, plural, =1 {этого объекта} one {этих объектов} few {этих объектов} many {этих объектов} other {этих объектов}}.} other {Нечего восстанавливать: в Корзине уже не было {count, plural, =1 {этого объекта} one {этих объектов} few {этих объектов} many {этих объектов} other {этих объектов}}.}}",
   "@fileOperations.trash.undoGone": {
-    "sourceHash": "69a90c2"
+    "sourceHash": "7a2975c"
   },
-  "fileOperations.trash.undoPartlyGone": "В Корзине уже не было {countText} {count, plural, one {объекта} few {объектов} many {объектов} other {объекта}}.",
+  "fileOperations.trash.undoPartlyGone": "{platform, select, windows {В Корзине уже не было {countText} {count, plural, one {объекта} few {объектов} many {объектов} other {объекта}}.} other {В Корзине уже не было {countText} {count, plural, one {объекта} few {объектов} many {объектов} other {объекта}}.}}",
   "@fileOperations.trash.undoPartlyGone": {
-    "sourceHash": "2e23577"
+    "sourceHash": "acece5b"
   },
-  "fileOperations.trash.noTrashHere": "На этом диске нет Корзины.",
+  "fileOperations.trash.noTrashHere": "{platform, select, windows {На этом диске нет Корзины.} other {На этом диске нет Корзины.}}",
   "@fileOperations.trash.noTrashHere": {
-    "sourceHash": "f58bdab"
+    "sourceHash": "cff83da"
   },
-  "fileOperations.delete.trashSwitch": "Переместить в Корзину",
+  "fileOperations.delete.trashSwitch": "{platform, select, windows {Переместить в Корзину} other {Переместить в Корзину}}",
   "@fileOperations.delete.trashSwitch": {
-    "sourceHash": "b250a45"
+    "sourceHash": "287751e"
   },
   "fileOperations.delete.overflowMore": "… и еще {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}",
   "@fileOperations.delete.overflowMore": {
@@ -96,13 +96,13 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
-  "fileOperations.delete.confirmDelete": "Удалить",
+  "fileOperations.delete.confirmDelete": "{platform, select, windows {Удалить безвозвратно} other {Удалить}}",
   "@fileOperations.delete.confirmDelete": {
-    "sourceHash": "e2d0a54"
+    "sourceHash": "45efa80"
   },
-  "fileOperations.delete.confirmMoveToTrash": "Переместить в Корзину",
+  "fileOperations.delete.confirmMoveToTrash": "{platform, select, windows {Удалить} other {Переместить в Корзину}}",
   "@fileOperations.delete.confirmMoveToTrash": {
-    "sourceHash": "b250a45"
+    "sourceHash": "362a813"
   },
   "fileOperations.delete.titleCursorFile": "Удалить 1 файл под курсором",
   "@fileOperations.delete.titleCursorFile": {
@@ -252,9 +252,9 @@
   "@fileOperations.transferDialog.spaceInfoUnbounded": {
     "sourceHash": "5d74d4d"
   },
-  "fileOperations.transferDialog.smbNativeNote": "Эта общая папка использует системное подключение, поэтому отмена может запаздывать. Для быстрой передачи и надежной отмены выберите «Подключиться напрямую для быстрого доступа» в списке томов.",
+  "fileOperations.transferDialog.smbNativeNote": "Эта общая папка использует системное подключение, поэтому отмена может запаздывать. Для быстрой передачи и надежной отмены выберите «Подключиться напрямую для быстрого доступа» в переключателе томов.",
   "@fileOperations.transferDialog.smbNativeNote": {
-    "sourceHash": "60af535"
+    "sourceHash": "95b30c0"
   },
   "fileOperations.transferDialog.targetWillBeCreatedCopy": "Этой папки еще нет. Cmdr создаст ее при копировании.",
   "@fileOperations.transferDialog.targetWillBeCreatedCopy": {
@@ -356,9 +356,9 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
-  "fileOperations.transferDialog.namedFolderHint": "«{target}» — существующая папка, поэтому «{name}» получит имя этой папки. Чтобы поместить «{name}» внутрь папки, добавьте «/» в конец пути.",
+  "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {«{target}» — существующая папка, поэтому «{name}» получит имя этой папки. Чтобы поместить «{name}» внутрь папки, добавьте «\\» в конец пути.} other {«{target}» — существующая папка, поэтому «{name}» получит имя этой папки. Чтобы поместить «{name}» внутрь папки, добавьте «/» в конец пути.}}",
   "@fileOperations.transferDialog.namedFolderHint": {
-    "sourceHash": "41dc88c"
+    "sourceHash": "aaa65e6"
   },
   "fileOperations.transferDialog.mergeInfoMany": "{countText} {count, plural, one {папка там уже существует, поэтому их содержимое} few {папки там уже существуют, поэтому их содержимое} many {папок там уже существуют, поэтому их содержимое} other {папки там уже существуют, поэтому их содержимое}} будет объединено.",
   "@fileOperations.transferDialog.mergeInfoMany": {
@@ -396,9 +396,29 @@
   "@fileOperations.transferDialog.policyAskEach": {
     "sourceHash": "4302843"
   },
+  "fileOperations.transferDialog.presetOverwriteNote": "{reach, select, smaller {Это окно открылось с настройкой: заменять уже существующие файлы, если они меньше.} older {Это окно открылось с настройкой: заменять уже существующие файлы, если они старше.} other {Это окно открылось с настройкой: заменять уже существующие файлы.}}",
+  "@fileOperations.transferDialog.presetOverwriteNote": {
+    "sourceHash": "241c70e"
+  },
   "fileOperations.transferDialog.rememberedOverwriteNote": "{reach, select, smaller {Сохраненный вариант перезаписывает уже существующие файлы меньшего размера.} older {Сохраненный вариант перезаписывает уже существующие более старые файлы.} other {Сохраненный вариант перезаписывает уже существующие файлы.}}",
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.toggle": "Пропускать скрытые файлы только для Mac (.DS_Store, ._*)",
+  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
+    "sourceHash": "0f28753"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Больше не спрашивать",
+  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+    "sourceHash": "3f6e4da"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "По умолчанию не пропускаются",
+  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+    "sourceHash": "23a2743"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "По умолчанию пропускаются",
+  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+    "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Запомнить этот выбор",
   "@fileOperations.transferDialog.rememberChoice": {
@@ -416,13 +436,13 @@
   "@fileOperations.transferDialog.typeMismatchWarning": {
     "sourceHash": "76f1ab1"
   },
-  "fileOperations.transferDialog.titleVerbOnly": "{verb, select, copy {Скопировать} move {Переместить} compress {Сжать} delete {Удалить} other {Переместить в Корзину}}",
+  "fileOperations.transferDialog.titleVerbOnly": "{platform, select, windows {{verb, select, copy {Скопировать} move {Переместить} compress {Сжать} delete {Удалить} other {Переместить в Корзину}}} other {{verb, select, copy {Скопировать} move {Переместить} compress {Сжать} delete {Удалить} other {Переместить в Корзину}}}}",
   "@fileOperations.transferDialog.titleVerbOnly": {
-    "sourceHash": "b18b6e3"
+    "sourceHash": "61043bf"
   },
-  "fileOperations.transferDialog.titleWithCounts": "{verb, select, copy {Скопировать} move {Переместить} compress {Сжать} delete {Удалить} other {Переместить в Корзину}} {phrase}",
+  "fileOperations.transferDialog.titleWithCounts": "{platform, select, windows {{verb, select, copy {Скопировать {phrase}} move {Переместить {phrase}} compress {Сжать {phrase}} delete {Удалить {phrase}} other {Переместить {phrase} в Корзину}}} other {{verb, select, copy {Скопировать} move {Переместить} compress {Сжать} delete {Удалить} other {Переместить в Корзину}} {phrase}}}",
   "@fileOperations.transferDialog.titleWithCounts": {
-    "sourceHash": "d21c910"
+    "sourceHash": "9892d81"
   },
   "fileOperations.transferDialog.filesPart": "{countText} {count, plural, one {файл} few {файла} many {файлов} other {файла}}",
   "@fileOperations.transferDialog.filesPart": {
@@ -484,9 +504,9 @@
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
   },
-  "fileOperations.transferProgress.scanTitleTrash": "Подсчет объектов для перемещения в Корзину…",
+  "fileOperations.transferProgress.scanTitleTrash": "{platform, select, windows {Подсчет объектов для перемещения в Корзину…} other {Подсчет объектов для перемещения в Корзину…}}",
   "@fileOperations.transferProgress.scanTitleTrash": {
-    "sourceHash": "6df6c7f"
+    "sourceHash": "44b29fd"
   },
   "fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": "Откат недоступен при перемещении между томами. Cmdr удаляет каждый оригинал, как только его копия надежно окажется на месте, поэтому вернуться к оригиналу уже не получится. Кнопка «Отменить» остановит перемещение, и каждый файл останется целым: либо на старом месте, либо на новом.",
   "@fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": {
@@ -520,6 +540,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Возврат прежних тегов} one {Возврат прежних тегов для {countText} файла} few {Возврат прежних тегов для {countText} файлов} many {Возврат прежних тегов для {countText} файлов} other {Возврат прежних тегов для {countText} файла}}…",
+  "@fileOperations.transferProgress.titleReversalRestoringTags": {
+    "sourceHash": "71e6947"
+  },
   "fileOperations.transferProgress.titleReversalRenamingBack": "{count, plural, =0 {Возврат прежних имен} =1 {Возврат прежнего имени} one {Возврат {countText} прежнего имени} few {Возврат {countText} прежних имен} many {Возврат {countText} прежних имен} other {Возврат {countText} прежнего имени}}…",
   "@fileOperations.transferProgress.titleReversalRenamingBack": {
     "sourceHash": "2ad8510"
@@ -528,13 +552,13 @@
   "@fileOperations.transferProgress.titleCancelling": {
     "sourceHash": "7d0901a"
   },
-  "fileOperations.transferProgress.canceledAlertTitle": "{type, select, copy {Копирование отменено} move {Перемещение отменено} compress {Сжатие отменено} delete {Удаление отменено} trash {Перемещение в Корзину отменено} other {Отменено}}",
+  "fileOperations.transferProgress.canceledAlertTitle": "{platform, select, windows {{type, select, copy {Копирование отменено} move {Перемещение отменено} compress {Сжатие отменено} delete {Удаление отменено} trash {Перемещение в Корзину отменено} other {Отменено}}} other {{type, select, copy {Копирование отменено} move {Перемещение отменено} compress {Сжатие отменено} delete {Удаление отменено} trash {Перемещение в Корзину отменено} other {Отменено}}}}",
   "@fileOperations.transferProgress.canceledAlertTitle": {
-    "sourceHash": "3cba939"
+    "sourceHash": "b041c89"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, copy {Вы отменили это копирование. Уже скопированные файлы остаются на своих местах.} move {Вы отменили это перемещение. Уже перемещенные файлы остаются там, куда попали.} compress {Вы отменили это сжатие.} delete {Вы отменили это удаление. Уже удаленные файлы исчезли, а остальные на месте.} trash {Вы отменили это перемещение в Корзину. Уже перемещенные файлы остаются в Корзине, а остальные лежат там же, где были.} other {Вы отменили эту операцию.}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Вы отменили это копирование. Уже скопированные файлы остаются на своих местах.} move {Вы отменили это перемещение. Уже перемещенные файлы остаются там, куда попали.} compress {Вы отменили это сжатие.} delete {Вы отменили это удаление. Уже удаленные файлы исчезли, а остальные на месте.} trash {Вы отменили это перемещение в Корзину. Уже перемещенные файлы остаются в Корзине, а остальные лежат там же, где были.} other {Вы отменили эту операцию.}}} other {{type, select, copy {Вы отменили это копирование. Уже скопированные файлы остаются на своих местах.} move {Вы отменили это перемещение. Уже перемещенные файлы остаются там, куда попали.} compress {Вы отменили это сжатие.} delete {Вы отменили это удаление. Уже удаленные файлы исчезли, а остальные на месте.} trash {Вы отменили это перемещение в Корзину. Уже перемещенные файлы остаются в Корзине, а остальные лежат там же, где были.} other {Вы отменили эту операцию.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "1d1de76"
+    "sourceHash": "c2ed004"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Отмена… (очистка)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -604,9 +628,33 @@
   "@fileOperations.transferProgress.conflictPolicyCaption": {
     "sourceHash": "cec5c27"
   },
-  "fileOperations.transferProgress.titleDone": "{type, select, copy {{count, plural, =0 {Ничего не скопировано} one {Скопирован {countText} файл} few {Скопированы {countText} файла} many {Скопировано {countText} файлов} other {Скопировано {countText} файла}}} move {{count, plural, =0 {Ничего не перемещено} one {Перемещен {countText} файл} few {Перемещены {countText} файла} many {Перемещено {countText} файлов} other {Перемещено {countText} файла}}} delete {{count, plural, =0 {Ничего не удалено} one {Удален {countText} файл} few {Удалены {countText} файла} many {Удалено {countText} файлов} other {Удалено {countText} файла}}} trash {{count, plural, =0 {Ничего не перемещено в Корзину} one {Перемещен в Корзину {countText} файл} few {Перемещены в Корзину {countText} файла} many {Перемещено в Корзину {countText} файлов} other {Перемещено в Корзину {countText} файла}}} compress {{count, plural, =0 {Ничего не сжато} one {Сжат {countText} файл} few {Сжаты {countText} файла} many {Сжато {countText} файлов} other {Сжато {countText} файла}}} other {Готово}}",
+  "fileOperations.transferProgress.policyName.skip": "Пропустить",
+  "@fileOperations.transferProgress.policyName.skip": {
+    "sourceHash": "28d0359"
+  },
+  "fileOperations.transferProgress.policyName.overwrite": "Заменить",
+  "@fileOperations.transferProgress.policyName.overwrite": {
+    "sourceHash": "b24963e"
+  },
+  "fileOperations.transferProgress.policyName.overwriteSmaller": "Заменить, если меньше",
+  "@fileOperations.transferProgress.policyName.overwriteSmaller": {
+    "sourceHash": "0473dc5"
+  },
+  "fileOperations.transferProgress.policyName.overwriteOlder": "Заменить, если более старый",
+  "@fileOperations.transferProgress.policyName.overwriteOlder": {
+    "sourceHash": "6c111a2"
+  },
+  "fileOperations.transferProgress.policyName.askEach": "Спрашивать каждый раз",
+  "@fileOperations.transferProgress.policyName.askEach": {
+    "sourceHash": "4302843"
+  },
+  "fileOperations.transferProgress.policyName.rename": "Переименовать",
+  "@fileOperations.transferProgress.policyName.rename": {
+    "sourceHash": "3064d79"
+  },
+  "fileOperations.transferProgress.titleDone": "{platform, select, windows {{type, select, copy {{count, plural, =0 {Ничего не скопировано} one {Скопирован {countText} файл} few {Скопированы {countText} файла} many {Скопировано {countText} файлов} other {Скопировано {countText} файла}}} move {{count, plural, =0 {Ничего не перемещено} one {Перемещен {countText} файл} few {Перемещены {countText} файла} many {Перемещено {countText} файлов} other {Перемещено {countText} файла}}} delete {{count, plural, =0 {Ничего не удалено} one {Удален {countText} файл} few {Удалены {countText} файла} many {Удалено {countText} файлов} other {Удалено {countText} файла}}} trash {{count, plural, =0 {Ничего не перемещено в Корзину} one {Перемещен в Корзину {countText} файл} few {Перемещены в Корзину {countText} файла} many {Перемещено в Корзину {countText} файлов} other {Перемещено в Корзину {countText} файла}}} compress {{count, plural, =0 {Ничего не сжато} one {Сжат {countText} файл} few {Сжаты {countText} файла} many {Сжато {countText} файлов} other {Сжато {countText} файла}}} other {Готово}}} other {{type, select, copy {{count, plural, =0 {Ничего не скопировано} one {Скопирован {countText} файл} few {Скопированы {countText} файла} many {Скопировано {countText} файлов} other {Скопировано {countText} файла}}} move {{count, plural, =0 {Ничего не перемещено} one {Перемещен {countText} файл} few {Перемещены {countText} файла} many {Перемещено {countText} файлов} other {Перемещено {countText} файла}}} delete {{count, plural, =0 {Ничего не удалено} one {Удален {countText} файл} few {Удалены {countText} файла} many {Удалено {countText} файлов} other {Удалено {countText} файла}}} trash {{count, plural, =0 {Ничего не перемещено в Корзину} one {Перемещен в Корзину {countText} файл} few {Перемещены в Корзину {countText} файла} many {Перемещено в Корзину {countText} файлов} other {Перемещено в Корзину {countText} файла}}} compress {{count, plural, =0 {Ничего не сжато} one {Сжат {countText} файл} few {Сжаты {countText} файла} many {Сжато {countText} файлов} other {Сжато {countText} файла}}} other {Готово}}}}",
   "@fileOperations.transferProgress.titleDone": {
-    "sourceHash": "3db0154"
+    "sourceHash": "74225e6"
   },
   "fileOperations.transferProgress.doneSummaryRate": "<size></size> за {duration}, в среднем <rate></rate>/с",
   "@fileOperations.transferProgress.doneSummaryRate": {
@@ -644,9 +692,9 @@
   "@fileOperations.transferProgress.titleRemovingOriginals": {
     "sourceHash": "15a457d"
   },
-  "fileOperations.transferProgress.titleActive": "{gerund, select, copy {Копирование} move {Перемещение} compress {Сжатие} delete {Удаление} other {Перемещение в Корзину}}…",
+  "fileOperations.transferProgress.titleActive": "{platform, select, windows {{gerund, select, copy {Копирование} move {Перемещение} compress {Сжатие} delete {Удаление} other {Перемещение в Корзину}}…} other {{gerund, select, copy {Копирование} move {Перемещение} compress {Сжатие} delete {Удаление} other {Перемещение в Корзину}}…}}",
   "@fileOperations.transferProgress.titleActive": {
-    "sourceHash": "0c636e5"
+    "sourceHash": "f40304c"
   },
   "fileOperations.transferProgress.stageScanning": "Сканирование",
   "@fileOperations.transferProgress.stageScanning": {
@@ -796,25 +844,25 @@
   "@fileOperations.sourcesGone.title": {
     "sourceHash": "9f8e2cb"
   },
-  "fileOperations.sourcesGone.message": "{type, select, copy {Пока копирование ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} move {Пока перемещение ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} delete {Пока удаление ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} trash {Пока перемещение в Корзину ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} other {Пока операция ожидала своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.}}",
+  "fileOperations.sourcesGone.message": "{platform, select, windows {{type, select, copy {Пока копирование ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} move {Пока перемещение ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} delete {Пока удаление ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} trash {Пока перемещение в Корзину ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} other {Пока операция ожидала своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.}}} other {{type, select, copy {Пока копирование ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} move {Пока перемещение ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} delete {Пока удаление ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} trash {Пока перемещение в Корзину ожидало своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.} other {Пока операция ожидала своей очереди, {goneText} из {totalText} объектов {gone, plural, one {был перемещен или удален} few {были перемещены или удалены} many {были перемещены или удалены} other {были перемещены или удалены}}.}}}}",
   "@fileOperations.sourcesGone.message": {
-    "sourceHash": "0512078"
+    "sourceHash": "bb8d9df"
   },
   "fileOperations.sourcesGone.moreItems": "{count, plural, one {и еще {countText} объект} few {и еще {countText} объекта} many {и еще {countText} объектов} other {и еще {countText} объекта}}",
   "@fileOperations.sourcesGone.moreItems": {
     "sourceHash": "c39507d"
   },
-  "fileOperations.sourcesGone.continue": "{type, select, copy {Скопировать остальные} move {Переместить остальные} delete {Удалить остальные} trash {Переместить остальные в Корзину} other {Продолжить с остальными}}",
+  "fileOperations.sourcesGone.continue": "{platform, select, windows {{type, select, copy {Скопировать остальные} move {Переместить остальные} delete {Удалить остальные безвозвратно} trash {Удалить остальные} other {Продолжить с остальными}}} other {{type, select, copy {Скопировать остальные} move {Переместить остальные} delete {Удалить остальные} trash {Переместить остальные в Корзину} other {Продолжить с остальными}}}}",
   "@fileOperations.sourcesGone.continue": {
-    "sourceHash": "2790bfb"
+    "sourceHash": "079ea59"
   },
-  "fileOperations.sourcesGone.heldToast": "{type, select, copy {У ожидающего копирования есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} move {У ожидающего перемещения есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} delete {У ожидающего удаления есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} trash {У ожидающего перемещения в Корзину есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} other {У ожидающей операции есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.}}",
+  "fileOperations.sourcesGone.heldToast": "{platform, select, windows {{type, select, copy {У ожидающего копирования есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} move {У ожидающего перемещения есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} delete {У ожидающего удаления есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} trash {У ожидающего перемещения в Корзину есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} other {У ожидающей операции есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.}}} other {{type, select, copy {У ожидающего копирования есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} move {У ожидающего перемещения есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} delete {У ожидающего удаления есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} trash {У ожидающего перемещения в Корзину есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.} other {У ожидающей операции есть вопрос к вам. Вы увидите его, как только закроется открытое диалоговое окно.}}}}",
   "@fileOperations.sourcesGone.heldToast": {
-    "sourceHash": "75f645d"
+    "sourceHash": "fc21ca7"
   },
-  "fileOperations.sourcesGone.nothingLeftToast": "{type, select, copy {Копировать больше нечего: пока копирование ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} move {Перемещать больше нечего: пока перемещение ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} delete {Удалять больше нечего: пока удаление ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} trash {Перемещать в Корзину больше нечего: пока перемещение в Корзину ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} other {Выполнять больше нечего: пока операция ожидала своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.}}",
+  "fileOperations.sourcesGone.nothingLeftToast": "{platform, select, windows {{type, select, copy {Копировать больше нечего: пока копирование ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} move {Перемещать больше нечего: пока перемещение ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} delete {Удалять больше нечего: пока удаление ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} trash {Перемещать в Корзину больше нечего: пока перемещение в Корзину ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} other {Выполнять больше нечего: пока операция ожидала своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.}}} other {{type, select, copy {Копировать больше нечего: пока копирование ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} move {Перемещать больше нечего: пока перемещение ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} delete {Удалять больше нечего: пока удаление ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} trash {Перемещать в Корзину больше нечего: пока перемещение в Корзину ожидало своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.} other {Выполнять больше нечего: пока операция ожидала своей очереди, {total, plural, =1 {единственный объект был перемещен или удален} one {все {totalText} объект были перемещены или удалены} few {все {totalText} объекта были перемещены или удалены} many {все {totalText} объектов были перемещены или удалены} other {все {totalText} объекта были перемещены или удалены}}.}}}}",
   "@fileOperations.sourcesGone.nothingLeftToast": {
-    "sourceHash": "4d62b7d"
+    "sourceHash": "936d7b4"
   },
   "fileOperations.alreadyGone.one": "Объекта «{name}» уже не было. Скорее всего, его переместило или удалило другое приложение.",
   "@fileOperations.alreadyGone.one": {
@@ -1000,9 +1048,9 @@
   "@fileOperations.rollbackConfirm.bodyStopAndMoveBack": {
     "sourceHash": "a058f98"
   },
-  "fileOperations.rollbackConfirm.titleFinish": "Завершить откат?",
-  "@fileOperations.rollbackConfirm.titleFinish": {
-    "sourceHash": "cfc998a"
+  "fileOperations.rollbackConfirm.titleRest": "Откатить остальное?",
+  "@fileOperations.rollbackConfirm.titleRest": {
+    "sourceHash": "08a5c9b"
   },
   "fileOperations.rollbackConfirm.bodyUndoByDeleting": "Будут удалены файлы и папки, созданные операцией. Cmdr пропускает объекты, в которых не уверен, поэтому некоторые могут остаться.",
   "@fileOperations.rollbackConfirm.bodyUndoByDeleting": {
@@ -1016,6 +1064,10 @@
   "@fileOperations.rollbackConfirm.bodyUndoByRenamingBack": {
     "sourceHash": "37932e7"
   },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTags": "Файлы получат прежние теги. Cmdr пропускает файлы, теги которых с тех пор изменились, поэтому у некоторых могут остаться текущие теги.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTags": {
+    "sourceHash": "9dc7b0d"
+  },
   "fileOperations.rollbackConfirm.leaveAsIs": "Оставить как есть",
   "@fileOperations.rollbackConfirm.leaveAsIs": {
     "sourceHash": "2352119"
@@ -1028,9 +1080,33 @@
   "@fileOperations.rollbackConfirm.rollBack": {
     "sourceHash": "931f703"
   },
-  "fileOperations.rollbackConfirm.finishRollBack": "Завершить откат",
-  "@fileOperations.rollbackConfirm.finishRollBack": {
-    "sourceHash": "dbe3771"
+  "fileOperations.rollbackConfirm.rollBackRest": "Откатить остальное",
+  "@fileOperations.rollbackConfirm.rollBackRest": {
+    "sourceHash": "f954882"
+  },
+  "fileOperations.rollbackConfirm.titleSelected": "Откатить выбранные объекты?",
+  "@fileOperations.rollbackConfirm.titleSelected": {
+    "sourceHash": "94d4cad"
+  },
+  "fileOperations.rollbackConfirm.rollBackSelected": "Откатить выбранные",
+  "@fileOperations.rollbackConfirm.rollBackSelected": {
+    "sourceHash": "32a94c5"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": "Будут удалены выбранные файлы и папки, созданные операцией. Cmdr пропускает объекты, в которых не уверен, поэтому некоторые могут остаться.",
+  "@fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": {
+    "sourceHash": "a2ed919"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "Выбранные файлы будут возвращены на прежние места. Cmdr пропускает объекты, в которых не уверен, поэтому некоторые могут остаться на месте.",
+  "@fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": {
+    "sourceHash": "b90e365"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": "Выбранные файлы получат прежние имена. Cmdr пропускает объекты, в которых не уверен, поэтому некоторые могут сохранить текущие имена.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": {
+    "sourceHash": "2d2606f"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": "Выбранные файлы получат прежние теги. Cmdr пропускает файлы, теги которых с тех пор изменились, поэтому у некоторых могут остаться текущие теги.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": {
+    "sourceHash": "e388f91"
   },
   "fileOperations.cancelRollback.doneDeleting": "{count, plural, =1 {Удален объект, записанный Cmdr.} one {Удалены все записанные Cmdr объекты: {countText}.} few {Удалены все записанные Cmdr объекты: {countText}.} many {Удалены все записанные Cmdr объекты: {countText}.} other {Удалены все записанные Cmdr объекты: {countText}.}}",
   "@fileOperations.cancelRollback.doneDeleting": {
@@ -1072,49 +1148,49 @@
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
   },
-  "fileOperations.cancelRollback.reason.drift.counted": "Оставлено как есть: {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}. Они изменились после того, как Cmdr их записал.",
+  "fileOperations.cancelRollback.reason.drift.counted": "{count, plural, one {Оставлено как есть: {countText} объект, который изменился после того, как Cmdr его записал.} few {Оставлено как есть: {countText} объекта, которые изменились после того, как Cmdr их записал.} many {Оставлено как есть: {countText} объектов, которые изменились после того, как Cmdr их записал.} other {Оставлено как есть: {countText} объекта, которые изменились после того, как Cmdr их записал.}}",
   "@fileOperations.cancelRollback.reason.drift.counted": {
-    "sourceHash": "233b2f5"
+    "sourceHash": "b7514e3"
   },
   "fileOperations.cancelRollback.reason.unverifiable.named": "Оставлено как есть: {name}. Cmdr не удалось проверить, были ли изменения.",
   "@fileOperations.cancelRollback.reason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "fileOperations.cancelRollback.reason.unverifiable.counted": "Оставлено как есть: {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}. Cmdr не удалось проверить, были ли изменения.",
+  "fileOperations.cancelRollback.reason.unverifiable.counted": "{count, plural, one {Оставлено как есть: {countText} объект. Cmdr не удалось проверить, были ли изменения.} few {Оставлено как есть: {countText} объекта. Cmdr не удалось проверить, были ли изменения.} many {Оставлено как есть: {countText} объектов. Cmdr не удалось проверить, были ли изменения.} other {Оставлено как есть: {countText} объекта. Cmdr не удалось проверить, были ли изменения.}}",
   "@fileOperations.cancelRollback.reason.unverifiable.counted": {
-    "sourceHash": "25fe620"
+    "sourceHash": "f352e13"
   },
   "fileOperations.cancelRollback.reason.spotTaken.named": "Оставлено на месте: {name}. На прежнем месте теперь другой объект.",
   "@fileOperations.cancelRollback.reason.spotTaken.named": {
     "sourceHash": "5e38d8d"
   },
-  "fileOperations.cancelRollback.reason.spotTaken.counted": "Оставлено на месте: {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}. На прежних местах теперь другие объекты.",
+  "fileOperations.cancelRollback.reason.spotTaken.counted": "{count, plural, one {Оставлено на месте: {countText} объект, прежнее место которого теперь занято.} few {Оставлено на месте: {countText} объекта, прежние места которых теперь заняты.} many {Оставлено на месте: {countText} объектов, прежние места которых теперь заняты.} other {Оставлено на месте: {countText} объекта, прежние места которых теперь заняты.}}",
   "@fileOperations.cancelRollback.reason.spotTaken.counted": {
-    "sourceHash": "a55ac9a"
+    "sourceHash": "aae0dc9"
   },
   "fileOperations.cancelRollback.reason.folderNotEmpty.named": "Папка {name} оставлена как есть. В ней теперь что-то есть.",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.named": {
     "sourceHash": "b487d24"
   },
-  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "Оставлено как есть: {countText} {count, plural, one {папка} few {папки} many {папок} other {папки}}. В них теперь что-то есть.",
+  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "{count, plural, one {Оставлено как есть: {countText} папка, в которой теперь что-то есть.} few {Оставлено как есть: {countText} папки, в которых теперь что-то есть.} many {Оставлено как есть: {countText} папок, в которых теперь что-то есть.} other {Оставлено как есть: {countText} папки, в которых теперь что-то есть.}}",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "fileOperations.cancelRollback.reason.failed.named": "Не удалось отменить: {name}. Возможно, диск отключен или доступен только для чтения.",
   "@fileOperations.cancelRollback.reason.failed.named": {
     "sourceHash": "d22eda5"
   },
-  "fileOperations.cancelRollback.reason.failed.counted": "Не удалось отменить: {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}. Возможно, их диск отключен или доступен только для чтения.",
+  "fileOperations.cancelRollback.reason.failed.counted": "{count, plural, one {Не удалось отменить: {countText} объект. Возможно, диск отключен или доступен только для чтения.} few {Не удалось отменить: {countText} объекта. Возможно, диск отключен или доступен только для чтения.} many {Не удалось отменить: {countText} объектов. Возможно, диск отключен или доступен только для чтения.} other {Не удалось отменить: {countText} объекта. Возможно, диск отключен или доступен только для чтения.}}",
   "@fileOperations.cancelRollback.reason.failed.counted": {
-    "sourceHash": "fa172fb"
+    "sourceHash": "69b4096"
   },
   "fileOperations.cancelRollback.reason.locked.named": "Оставлено на месте: {name}. Объект защищен, и Cmdr не может снять защиту.",
   "@fileOperations.cancelRollback.reason.locked.named": {
     "sourceHash": "5d36672"
   },
-  "fileOperations.cancelRollback.reason.locked.counted": "Оставлено на месте: {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}. Они защищены, и Cmdr не может снять защиту.",
+  "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {Оставлено на месте: {countText} защищенный объект, с которого Cmdr не может снять защиту.} few {Оставлено на месте: {countText} защищенных объекта, с которых Cmdr не может снять защиту.} many {Оставлено на месте: {countText} защищенных объектов, с которых Cmdr не может снять защиту.} other {Оставлено на месте: {countText} защищенного объекта, с которых Cmdr не может снять защиту.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
-    "sourceHash": "4830a5e"
+    "sourceHash": "17d44dd"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Не удалось убрать незавершенную копию в месте назначения: {name}. Ее можно спокойно удалить, а Cmdr попробует еще раз, когда в следующий раз подключится туда.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1228,9 +1304,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "Запомнить в Связке ключей",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Запомнить в Связке ключей} windows {Запомнить пароль} other {Запомнить в хранилище ключей}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "3fd7384"
+    "sourceHash": "42237e1"
   },
   "fileOperations.resticPassword.checking": "Проверка пароля…",
   "@fileOperations.resticPassword.checking": {
@@ -1248,13 +1324,13 @@
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Имя папки слишком длинное ({byteCount}/{maxBytes} байт)} other {Имя файла слишком длинное ({byteCount}/{maxBytes} байт)}}",
+  "fileOperations.validation.nameTooLong": "{kind, select, folder {Слишком длинное имя папки ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})} other {Слишком длинное имя файла ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})}}",
   "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "76a85fd"
+    "sourceHash": "4978a6f"
   },
-  "fileOperations.validation.pathTooLong": "Полный путь слишком длинный ({byteCount}/{maxBytes} байт)",
+  "fileOperations.validation.pathTooLong": "Слишком длинный полный путь ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})",
   "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "1658c7a"
+    "sourceHash": "9aa3b43"
   },
   "fileOperations.validation.extensionChangeBlocked": "Менять расширение файла не разрешено (было «{oldExt}»)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1272,21 +1348,25 @@
   "@fileOperations.validation.pathEmpty": {
     "sourceHash": "c7afbbc"
   },
-  "fileOperations.validation.pathNotAbsolute": "Путь должен быть абсолютным (начинаться с /)",
+  "fileOperations.validation.pathNotAbsolute": "{platform, select, windows {Путь должен быть абсолютным (начинаться с буквы диска, например C:\\, или с общей папки, например \\\\server\\share)} other {Путь должен быть абсолютным (начинаться с /)}}",
   "@fileOperations.validation.pathNotAbsolute": {
-    "sourceHash": "3c08374"
+    "sourceHash": "f910f77"
+  },
+  "fileOperations.validation.pathShareMissing": "Добавьте после имени сервера имя общей папки, например \\\\сервер\\папка",
+  "@fileOperations.validation.pathShareMissing": {
+    "sourceHash": "53f173e"
   },
   "fileOperations.validation.pathNullChar": "Путь содержит нулевой символ",
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Путь слишком длинный ({byteCount}/{maxBytes} байт)",
+  "fileOperations.validation.pathTotalTooLong": "Слишком длинный путь ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})",
   "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "30aca7d"
+    "sourceHash": "dd75780"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Имя папки в пути слишком длинное ({byteCount}/{maxBytes} байт)",
+  "fileOperations.validation.pathSegmentTooLong": "Слишком длинное имя папки в пути ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})",
   "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "75b2602"
+    "sourceHash": "c0773d3"
   },
   "fileOperations.transferTree.treeLabel": "Файлы этой передачи",
   "@fileOperations.transferTree.treeLabel": {

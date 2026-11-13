@@ -56,6 +56,19 @@ describe('AskCmdrToolLine', () => {
     expect(target.querySelector('.outcome')?.textContent).toBe('3 items')
   })
 
+  // Bare text beside a flex item can't draw an ellipsis, so a tight row cut "Tried to save a note
+  // to ../outside.md" to "Tried to s" with the path gone (#897). Each run of words is its own
+  // element, so it shortens with an ellipsis like a plain label while the path keeps its room.
+  it('puts the words around a path in elements of their own, so a tight row can cut them with an ellipsis', () => {
+    const { target } = render(call({ kind: 'folder', path: { text: '/Users/me/Downloads', linkable: true } }))
+    const label = target.querySelector('.label')
+    const bareText = [...(label?.childNodes ?? [])].filter(
+      (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '',
+    )
+    expect(bareText).toEqual([])
+    expect([...(label?.querySelectorAll('.words') ?? [])].map((el) => el.textContent)).toEqual(['Listed '])
+  })
+
   it('sets what came back apart: a dot on screen, a comma for a screen reader', () => {
     const { target } = render(call({ kind: 'folder', path: { text: '/Users/me/Desktop', linkable: true } }))
     const dot = target.querySelector('.dot')
@@ -197,6 +210,11 @@ describe('AskCmdrTurnStats', () => {
     expect(turnStatsTokensTooltip(stats)).toBe('194,776 tokens')
     // Below 2,000 the line is already exact, so there's nothing to add.
     expect(turnStatsTokensTooltip({ toolCalls: 1, wallMs: 1, promptTokens: 9, completionTokens: 1 })).toBeUndefined()
+  })
+
+  it('names how much of the turn the provider’s cache served', () => {
+    const stats = { toolCalls: 2, wallMs: 1, promptTokens: 1_500, completionTokens: 40, cacheReadTokens: 1_200 }
+    expect(turnStatsTokensTooltip(stats)).toBe('1,540 tokens, 1,200 of them cached')
   })
 
   it('marks a stopped turn', () => {

@@ -38,6 +38,8 @@ All under `apps/desktop/src/lib/`.
 - `file-explorer/tabs/`: Tab bar and per-pane tab state
 - `file-explorer/operations/`: Pane-scoped operation hooks (delete, refresh, swap) wired into the command registry
 - `file-explorer/quick-look/`: Frontend Quick Look (Shift+Space) trigger and keyboard plumbing
+- `tool-ask/`: The question a `Sensitive` AI tool puts to a person before its handler runs. See
+  `apps/desktop/src/lib/tool-ask/CLAUDE.md`
 - `file-operations/`: Umbrella over `transfer/`, `delete/`, `mkdir/`, `mkfile/` dialogs (shared progress dialog) plus
   `scan-throughput.ts`, the foreground-ownership slots, and the main window's conflict prompt for an operation no
   progress dialog is showing
@@ -66,15 +68,20 @@ All under `apps/desktop/src/lib/`.
 - `intl/`: The two locale sources (`getUiLocale` for catalog text and, via `getCatalogLocale`, every number;
   `getFormatLocale` for the OS's date conventions) + memoized locale-aware number/size formatters; the `'system'` date
   reads the formatting one (dates formatted in `settings/format-utils.ts`). `os-locales.ts` fetches both from the
-  backend: the `'system'` UI language and the composed formatting tag
+  backend: the `'system'` UI language and the composed formatting tag. Per-OS copy is one `{platform, select, …}`
+  catalog value: `apps/desktop/src/lib/intl/DETAILS.md` § "Platform variants"
 - `shortcuts/`: Keyboard shortcut customization, scope hierarchy, conflict detection, plus the read-only Help > Keyboard
   shortcuts window (`shortcuts-window.ts` + `ShortcutsList.svelte` + pure `shortcut-diff.ts`, route at
   `routes/shortcuts/`)
+- `platform/`: Which OS the window runs on (`macos` / `linux` / `windows`) and what it offers (`hasCapability`, typed
+  from Rust's `PlatformCapabilities`), injected by the backend before any script runs; `data-platform` and
+  `data-overlay-title-bar` on `<html>`, and `withPlatform()` / `withCapabilities()` for tests. See
+  `apps/desktop/src/lib/platform/CLAUDE.md`
 - `ipc/`: Auto-generated `tauri-specta` bindings (`bindings.ts`). Don't edit by hand; call through `tauri-commands/`
 - `tauri-commands/`: Typed TypeScript wrappers around `ipc/bindings.ts`. Canonical import path for backend IPC
 - `command-palette/`: Fuzzy command search (~77 palette-visible commands)
-- `commands/`: Typed command registry (`CommandId` union + `CommandArgs`), fuzzy search engine. Every entry path
-  dispatches through `handleCommandExecute`
+- `commands/`: Typed command registry (`CommandId` union + `CommandArgs`, default keys per OS), fuzzy search engine.
+  Every entry path dispatches through `handleCommandExecute`
 - `licensing/`: License validation, commercial reminders, expiration modals
 - `logging/`: Unified logging: LogTape config, batching bridge to Rust, verbose toggle
 - `error-reporter/`: Error report dialog (Flow A), auto-send toast (Flow B), shared `error-report-flow`
@@ -102,8 +109,6 @@ All under `apps/desktop/src/lib/`.
   the system default with a toast when that app is gone, and points at the setting once with a hint. The Settings row is
   `apps/desktop/src/lib/settings/sections/TextEditorSelect.svelte`. See `apps/desktop/src/lib/text-editor/CLAUDE.md`
 - `go-to-path/`: "Go to folder" (⌘G) dialog + handler: thin presenter over backend `resolve_go_to_path`, recents mirror
-- `command-line/`: the command line under the panes (⌘L, → in the Full view): `CommandLine.svelte` over the logic (parse
-  `cd` and Cmdr commands, run, Tab-complete, history); no shell
 - `query-ui/`: Shared filter-and-act-on primitives for Search and Selection: `QueryBar`, `ModeChips`, `QueryResults`,
   recent-items, `createQueryFilterState()`
 - `query-ui/filter-chips/`: Filter chip popover subsystem (size/modified/scope/pattern)
@@ -113,8 +118,6 @@ All under `apps/desktop/src/lib/`.
   size/date matcher, cloud AI translation
 - `multi-rename/`: the Multi-Rename sheet (⌃M): spec, debounced live preview, presets, Start.
   `apps/desktop/src/lib/multi-rename/CLAUDE.md`
-- `sync/`: the Synchronize folders dialog (⇧F12): options, arrow grid, confirm, run, result, and profiles.
-  `apps/desktop/src/lib/sync/CLAUDE.md`
 - `mtp/`: MTP (Android device) file browsing UI
 - `adb/`: Everything the app SHOWS about a phone reached over ADB (`crates/cmdr-adb/` is the wire): the
   `adb://<serial>/path` spelling, a row's device readiness, the words for a dial that stopped, the two settings, and the
@@ -143,14 +146,19 @@ All under `apps/desktop/src/lib/`.
 - `updates/`: Auto-updater UI
 - `whats-new/`: Post-update "What's new" changelog popup: the pure show/stamp decision, the startup trigger, the soft
   dialog, and the manual Help reopen. See `whats-new/CLAUDE.md`
-- `operation-log/`: The alpha "Operation log" dialog (View menu / ⌘⌥L) over the read API — trigger + paging state, the
-  soft dialog, the pure typed-enum→i18n label mapping, and the per-row Roll back button that hands a reversal to the
+- `operation-log/`: The alpha "Operation log" dialog (View menu / ⌘⌥L), master–detail over the read API: the paged
+  operation list, the picked operation's detail and item tree (a `ColumnList` treegrid over `get_operation_log_tree`,
+  with checkboxes), the typed-enum→i18n label mapping, and the action bar that hands a whole or partial reversal to the
   operation queue. See `apps/desktop/src/lib/operation-log/CLAUDE.md`
 - `suggested-ops/`: The "Suggested ops" dialog (View menu) where the user reviews what Ask Cmdr proposed and decides
   what runs, over the proposal spine. Windowed op paging and the disclosure rules: its `CLAUDE.md`
 - `utils/`: Filename validation, confirm dialog utilities
-- `path/`: Path manipulation helpers (normalize, segment, join/split, platform-aware comparators)
+- `path/`: The app-path grammar (`/`, and on Windows `C:/` and `//server/share/` roots), shared with Rust's
+  `cmdr_fs::volume::path_grammar` through one case table, plus `shownPath` (the one display formatter) and the
+  `CanonicalPath` brand. See `apps/desktop/src/lib/path/CLAUDE.md`
 - `font-metrics/`: Character width measurement for accurate Brief mode column sizing
+- `demo/`: the browser demo's fake backend (`pnpm build:demo`, served at getcmdr.com/demo): typed answers behind
+  `mockIPC`, with the listing commands routed to the WASM listing engine. See `apps/desktop/src/lib/demo/CLAUDE.md`
 
 **Adding a new top-level window** (route + opener + capability file, plus the perms gotcha that window-creation is
 checked against the calling window): see `guides/adding-a-window.md`. Existing windows are Settings, the File viewer,
@@ -189,13 +197,17 @@ All under `apps/desktop/src-tauri/src/`.
 - `file_system/text_editor.rs`: which app F4 opens a file in: the text editors LaunchServices lists, the stored choice
   (the system default, a bundle id, or a picked `.app`), and the fallback when that app is gone. Rationale: the module's
   own docs
-- `file_viewer/`: Three-backend file viewer (FullLoad, ByteSeek, LineIndex)
+- `file_viewer/`: the app's host for the file viewer (its seams, `cmdr-media://`, "Open with", the pull-to-temp); the
+  core (three backends, search, Markdown, media tokens) is `crates/cmdr-viewer`
 - `network/`: SMB's app-side half: mDNS discovery, share listing (smb2 + smbutil/smbclient fallback), mounting,
   Keychain, the auto-upgrade passes, and the frontend's connection events. The backend under it is `crates/cmdr-smb/`
 - `saved_servers/`: the servers and shares the user saved: the hub's listing, an add without a dial, an edit (in place
   or a move, `server_move.rs`), and dialing one (one flight per place), plus the wire vocabulary. Below
   `commands/servers.rs` and Ask Cmdr, which both go through it. See `apps/desktop/src-tauri/src/saved_servers/CLAUDE.md`
 - `clipboard/`: File clipboard (Cmd+C/X/V) with NSPasteboard interop; tracks cut state and validates at paste
+- `drop_in/`: drops from other apps with no file URLs (a browser image, a Mail attachment): what a drag carries, file
+  promises received into a per-drop folder, and that folder's lifetime. See
+  `apps/desktop/src-tauri/src/drop_in/CLAUDE.md`
 - `secrets/`: Pluggable secret storage: Keychain (macOS), Secret Service (Linux), encrypted-file fallback. Server
   passwords, AI keys, and the license key
 - `data_wipe/`: "Delete all Cmdr data" (Settings › Updates & privacy): every folder, file, and secret-store item this
@@ -220,7 +232,11 @@ All under `apps/desktop/src-tauri/src/`.
 - `listing_index_sizes/`: delivers the drive index's folder-size updates only to the open listings they touch
   (`listing-index-sizes-changed`), through a `ListingObserver` of its own. See
   `apps/desktop/src-tauri/src/listing_index_sizes/CLAUDE.md`
-- `mcp/`: MCP server (tools, YAML resources, agent-centric API)
+- `mcp/`: MCP transport: bind, auth, and the wire protocol. See `apps/desktop/src-tauri/src/mcp/CLAUDE.md`
+- `tools/`: every AI-callable tool, for both callers: the one table, the handlers, the sensitive-content gate, and the
+  `cmdr://` resources. See `apps/desktop/src-tauri/src/tools/CLAUDE.md`
+- `ui_state/`: a mirror of what the UI knows (panes, soft dialogs, the archive password prompt, recent listing and write
+  outcomes). See `apps/desktop/src-tauri/src/ui_state/CLAUDE.md`
 - `ai/`: llama-server lifecycle, model download, inference client
 - `analytics/`: Anonymous beta usage analytics: a `/heartbeat` at most every 3 h (true DAU, uptime, a PII-free
   config-shape snapshot built by allowlist, and the spooled feature events), tri-state consent gate, dev/CI suppression.
@@ -232,6 +248,9 @@ All under `apps/desktop/src-tauri/src/`.
   and gets a typed `ServerRequestError` back. Contract in the module doc
 - `update_schedule.rs`: when the frontend's background update check is due, persisted across relaunches. See
   `apps/desktop/src/lib/updates/DETAILS.md` § The schedule
+- `after_update.rs`: whether this run is the first of a newly installed version (a version stamp in the data dir), for
+  the Local Network re-announce and the share notice. See `apps/desktop/src-tauri/src/updater/DETAILS.md` § Local
+  Network after an update
 - `install_id.rs`: Two Rust-owned per-install random ids (`anal_` for analytics, `diag_` for diagnostics) that never
   meet by construction. AppHandle-free accessors, one `install-ids.json`
 - `usage/`: The launch-day ledger: which local calendar days the app was opened on, appended once per launch to
@@ -239,7 +258,10 @@ All under `apps/desktop/src-tauri/src/`.
   `apps/desktop/src-tauri/src/usage/CLAUDE.md`
 - `prod_instance.rs`: The one definition of "this process is not a real user's production install" (the env vars every
   dev, E2E, and capture launcher sets). Read by the analytics gate and the updater's update-check gate
-- `platform.rs`: Shared platform-identity helpers (`os_version()`), used by crash + error reports and the heartbeat
+- `platform/`: Which OS and version this is (`os_version()`, `macos_at_least()`, Linux's `LinuxDistro`), used by crash +
+  error reports and the heartbeat. The first platform seam: every OS split takes the shape in
+  `docs/guides/platform-seams.md`. `platform/startup/` holds each OS's order-free setup-hook installers (observers, the
+  volume watcher, native hooks), one `install(app)` per OS
 - `licensing/`: Ed25519 license verification, server validation
 - `settings/`: Settings persistence (tauri-plugin-store)
 - `priority/`: Who gets the volume, and which of its folders come first. The per-volume signals background work yields
@@ -271,64 +293,61 @@ All under `apps/desktop/src-tauri/src/`.
   model that keeps opaque provider reasoning state lossless. Its `agent/store/proposals/` holds the durable proposal
   spine (sweeps, reviewable groups, ops, and the claim transaction that binds an approval to what the user saw), with
   `agent/suggested_ops/` as the service over it. Its `agent/wake/` is the proactive half: the pure noticing pipeline
-  plus the thread that owns the inbox, the timer, and the wakes it hands off. Its `agent/memory/` is the one place the
-  agent writes: a jailed, capped Markdown folder under the app data dir, fed back into every turn's prefix. Its
+  plus the thread that owns the inbox, the timer, and the wakes it hands off. Its `agent/memory/` is the agent's own
+  notes: a jailed, capped Markdown folder under the app data dir, fed back into every turn's prefix. Its
   `agent/outcomes.rs` closes the loop, recording what the user did with each proposal on the two channels that reach
-  them and the agent. Its `agent/tools/` is the in-process toolset the chat dispatches, gated by access tier (`Read`,
-  `Propose`, `Memory`, and `Session`, whose one tool, `connect_volume`, connects a saved place only on a turn the user
-  started, in one flight with the pane's own dial (`saved_servers/`), and `propose_server` stages a server for the user
-  to save, contacting nothing, which the user's click saves through the hub's own cores (`agent/suggested_ops/server/`);
-  invariant 7 in `apps/desktop/src-tauri/src/agent/DETAILS.md`); `agent/tools/read/inspect/` is the one tool that reads
-  file contents, through `file_viewer`'s headless seam. See its `apps/desktop/src-tauri/src/agent/CLAUDE.md`
+  them and the agent. Its `agent/tool_gate.rs` dispatches the top-level `tools/` toolset, where `tools::policy::admit`
+  alone decides (`apps/desktop/src-tauri/src/tools/DETAILS.md` § The rule), and `agent/line/` says what the rail shows
+  of each call. The promise is in `apps/desktop/src-tauri/src/agent/DETAILS.md` § The promise. See its
+  `apps/desktop/src-tauri/src/agent/CLAUDE.md`
 - `downloads/`: `notify`-based `~/Downloads` watcher, FDA-gated, browser-rename-aware filter, Cmdr-own-write ignore set
-- `search/`: In-memory search index (lazy load, rayon parallel scan, glob/regex) + AI query translation (`search/ai/`)
+- `search/`: In-memory search index (lazy load, rayon parallel scan, glob/regex) + the host of AI query translation
+  (`apps/desktop/src-tauri/src/search/ai.rs`; the pipeline is `cmdr_search::translate`)
 - `selection/`: Selection dialog backend: recent-selections store + cloud AI translation (`selection/ai/`); the matcher
   itself runs in JS
-- `multi_rename/`: Multi-Rename Tool engine (Total Commander's masks, search & replace, diacritics), preview, apply
-  through the bulk-rename executor, presets. `apps/desktop/src-tauri/src/multi_rename/CLAUDE.md`
-- `sync/`: Synchronize folders, the app's half: the saved profiles file, the compare and run sessions, and the
-  `SyncEngine` adapter over `cmdr-operations`. IPC in `commands/sync.rs`. `apps/desktop/src-tauri/src/sync/CLAUDE.md`
-- `tag_editor/`: the opt-in Tags tab of Multi-Rename, an in-memory tag session per rename session over the `cmdr-tags`
-  engine. `apps/desktop/src-tauri/src/tag_editor/CLAUDE.md`
+- `multi_rename/`: the Multi-Rename Tool's desktop host (the app's engine, volume media reads, the presets, last
+  settings, history, and Results files) over `crates/cmdr-multi-rename`.
+  `apps/desktop/src-tauri/src/multi_rename/CLAUDE.md`
 - `go_to_path/`: "Go to folder" backend: pure path resolution + fixed-cap recent-paths store. IPC in
   `commands/go_to_path.rs`
 - `recents/`: The persisted recents list all three of those keep (dedupe, cap, durable JSON file, quarantine). A
   consumer supplies the entry type and its dedupe key. See `apps/desktop/src-tauri/src/recents/CLAUDE.md`
-- `font_metrics/`: Binary font metrics cache, per-directory width calculation
+- `font_metrics/`: the font metrics store's on-disk cache, hosting `cmdr-brief-columns` (Brief column widths)
 - `window_state/`: Main-window size/position persistence across launches (`.window-state.json`). Replaces
   `tauri-plugin-window-state`. Placement only; the frontend shows the window
 - `main_window_show.rs`: The backend's fallback that shows the main window when the frontend hasn't within 10 s (a
   WebKit that can't run the bundle, a startup that never finishes). Off in E2E
-- `text_size.rs`: macOS Accessibility text-size watcher (undocumented Apple APIs, risk notes in source). Emits
-  `system-text-size-changed`
-- `glass_tint.rs`: macOS 27 Liquid Glass slider reader (undocumented `NSGlassTintAmount`, re-read on app activation;
-  risk notes in source). Emits `glass-tint-changed`; the frontend side is `#lib/glass-material`
-- `display_accessibility.rs`: macOS Accessibility > Display options (Reduce transparency, Increase contrast,
-  Differentiate without color, Invert colors, Show borders) as one typed value, live. Emits
-  `display-accessibility-changed`; the frontend side is `#lib/display-accessibility`, which turns them into classes on
-  `<html>`. Also re-keys the icon caches (`icons::apply_display_accessibility`)
+- `child_window_lifecycle/`: How every child window appears and goes away: the slide in and out (honoring Reduce
+  motion), and the one WebKit-safe close every close path lands in. Frontend halves: `#lib/child-window-show`,
+  `#lib/child-window-close`. See `apps/desktop/src-tauri/src/child_window_lifecycle/CLAUDE.md`
+- `system_look/`: what the OS says about how things should look, one command each, per OS behind `platform/`: the accent
+  color (macOS `NSColor`, Linux XDG portal), Accessibility > Display options (Reduce transparency, Increase contrast,
+  Differentiate without color, Invert colors, Show borders; also re-keys the icon caches via
+  `icons::apply_display_accessibility`), the macOS 27 Liquid Glass slider (undocumented `NSGlassTintAmount`), and Text
+  Size (undocumented Apple APIs; risk notes in each macOS source). Emits `accent-color-changed`,
+  `display-accessibility-changed`, `glass-tint-changed`, and `system-text-size-changed`; the frontend sides are
+  `#lib/display-accessibility` and `#lib/glass-material`
 - `system_strings.rs`: Localized macOS pane labels from `.loctable` system bundles (loctable catalog + risks in source).
   Also the ordered `AppleLanguages` read that `intl/` walks
 - `intl/`: What the OS says about language and region. Walks the user's ordered macOS language preferences against the
   catalogs we ship (refusing to cross a script boundary), composes the formatting tag WebKit can't see (the `-u-rg-`
   region override), and answers the frontend over `get_os_locales`. See its `CLAUDE.md`
 - `favorites/`: User-editable favorites. Ordered `favorites.json` store (`{ id, path, name }`) backing the favorites
-  menu. Seed-once-on-absence, dedup-by-path, pure testable core. Read by `get_favorites()` in both `volumes/` twins;
+  menu. Seed-once-on-absence, dedup-by-path, pure testable core. Read by `get_favorites()` in each `volumes/` arm;
   mutated via `commands/favorites.rs`, which re-emits `volumes-changed` and owns the add gate (`favorites/DETAILS.md` §
   The add gate)
-- `volumes/`: macOS location/volume discovery, the `NSWorkspace` mount/unmount watcher, and `unmount_approver/`, the
-  DiskArbitration approval session that holds every DA-mediated unmount while the drive's index lets go. Distinct from
-  `file_system/volume/`. `get_favorites()` reads the `favorites/` store
-- `volumes_linux/`: Linux equivalent: location discovery + mount/unmount via `/proc/mounts` and GVFS
-- `volume_listing.rs`: the one volume-list pipeline. Aliases whichever discovery module the platform has, bounds it with
-  a timeout, appends every device provider's storages (`device_volumes.rs`), and enriches from the registry;
-  `commands/volumes.rs` and `volume_broadcast.rs` both publish what it returns. See
-  `apps/desktop/src-tauri/src/volumes/CLAUDE.md`
+- `volumes/`: location/volume discovery and the mount/unmount watcher, one model behind a platform seam. The macOS arm
+  adds `unmount_approver/`, the DiskArbitration approval session that holds every DA-mediated unmount while the drive's
+  index lets go; the Linux arm reads `/proc/mounts` and GVFS. Distinct from `file_system/volume/`. `get_favorites()`
+  reads the `favorites/` store
+- `volume_listing.rs`: the one volume-list pipeline. Runs the platform's discovery, bounds it with a timeout, appends
+  every device provider's storages (`device_volumes.rs`), and enriches from the registry; `commands/volumes.rs` and
+  `volume_broadcast.rs` both publish what it returns. See `apps/desktop/src-tauri/src/volumes/CLAUDE.md`
 - `location/`: the `Location` pair, plus the tools' location resolver: a pure core that places a `path` + optional
   `volumeId` on one volume or answers a typed miss with `nearby` candidates, the one volume-root function, and the
   in-memory volume facts and earlier-roots record it reads, plus the same-share proof (server GUID + share name) that
   lets one NAS's two ids answer for each other, and the app-path ↔ importance-store-path seam (`store_path.rs`).
-  Contract: `agent/tools/DETAILS.md` § The location contract
+  Contract: `tools/DETAILS.md` § The location contract
 - `space_poller/`: Live disk-space polling (per-volume-type intervals, emitting only what the readout would draw
   differently, paused while the main window is hidden) plus the low-disk-space hysteresis warning
 - `main_window_visibility.rs`: whether the main window can be seen, as its webview reports it; the idle redraw work
@@ -340,18 +359,19 @@ All under `apps/desktop/src-tauri/src/`.
 - `quit/`: The quit gate. Every exit path asks it first (the two Tauri handlers and the MCP `quit` tool); with
   non-instant operations in flight it holds the exit, raises the countdown dialog, and runs the teardown on its own
   deadline. See `apps/desktop/src-tauri/src/quit/CLAUDE.md`, the frontend `apps/desktop/src/lib/quit/CLAUDE.md`, and the
-  agent-facing surface in `apps/desktop/src-tauri/src/mcp/executor/quit.rs`
+  agent-facing surface in `apps/desktop/src-tauri/src/tools/actions/quit.rs`
 - `app_lifecycle.rs`: The two Tauri builder handlers `lib.rs` names: `on_window_event` (main-window focus, close, and
-  destroy; viewer-window teardown) and `on_run_event` (ready, an OS reveal arriving, exit requested, exit), plus the
-  shared stop-background-services path all three shutdown routes take
+  destroy; every child window's close routed to `child_window_lifecycle/`; viewer-window teardown) and `on_run_event`
+  (ready, an OS reveal arriving, exit requested, exit), plus the shared stop-background-services path all three shutdown
+  routes take
 - `reveal/`: "Reveal in Cmdr": another app's "Show in Finder" lands in a pane instead, via the undocumented
   `NSFileViewer` global default. Owns the registration state machine (macOS-only), the arriving-reveal dispatch, the
-  cold-start buffer, and the `RevealDelivered` announcement. The `cmdr` terminal command arrives through the same door.
+  cold-start buffer, and the `RevealDelivered` announcement. The `cmdr` terminal command and "Open in Cmdr" (a macOS
+  service, plus an optional Finder extension in `apps/desktop/finder-extension/CLAUDE.md`) arrive through the same door.
   See `apps/desktop/src-tauri/src/reveal/CLAUDE.md`
 - `cli/`: macOS-only. The `cmdr <path>` terminal command: the bundled script's `cmdr-cli://open` URL (parsed here,
   delivered by `reveal/`), and the app menu's install link at `/usr/local/bin/cmdr`. The script is
   `apps/desktop/src-tauri/resources/bin/cmdr`. See `apps/desktop/src-tauri/src/cli/CLAUDE.md`
-- `stubs/`: Linux compilation stubs for macOS-only modules (Docker E2E pipeline)
 - `menu/`: Native menu bar: construction, dispatch mapping, accelerator sync, context-aware enable/disable. The Help
   menu carries the "What's new" item (above "Send feedback…")
 - `whats_new/`: Parses the embedded `CHANGELOG.md` into the typed model behind the `get_whats_new` IPC that the frontend
@@ -379,8 +399,8 @@ All under `apps/desktop/src-tauri/src/`.
   auto-dispatcher, and the amend path that adds a note to a report that already went out
 - `events/`: App-side Tauri payloads for subsystems that emit typed values instead of wire formats (the drive index,
   media index, importance). See `events/CLAUDE.md`
-- `updater/`: macOS custom updater: syncs files into the running `.app` in place so FDA survives updates. Other
-  platforms use stock Tauri
+- `updater/`: macOS custom updater: syncs files into the running `.app` in place (per-file atomic renames, the bundle's
+  `com.apple.macl` kept). Other platforms use stock Tauri
 - `security_advisories/`: The committed list of fixed vulnerabilities (`resources/security-advisories.json`), read from
   a vetted staged bundle by `updater/` for the restart toast's security variant and from this build's embedded copy by
   the What's new popup. See `apps/desktop/src-tauri/src/security_advisories/CLAUDE.md`
@@ -400,12 +420,14 @@ All under `apps/desktop/src-tauri/src/`.
 
 All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
 `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-adb`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-http`, `cmdr-listing`,
-`cmdr-collation`, `cmdr-sync`, `cmdr-local`, `cmdr-media-meta`, `cmdr-operation-log`, `cmdr-operations`, `cmdr-tags`,
-and `cmdr-update-trust` carry no `tauri` dependency and no reach into the app; `index-crate-isolation` enforces that
-against the `cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`,
-`cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`,
-`cmdr-collation`, `cmdr-local`, `cmdr-operation-log`, and `cmdr-operations` at the numbers their audits landed on. The
-two dev CLIs and the vendored fork are ordinary members.
+`cmdr-collation`, `cmdr-sort`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`, `cmdr-operation-log`,
+`cmdr-operations`, `cmdr-recents`, `cmdr-search`, `cmdr-viewer`, `cmdr-multi-rename`, `cmdr-platform-cfg`, and
+`cmdr-update-trust` carry no `tauri` dependency and no reach into the app, and neither do `cmdr-listing-wasm` and the
+two dev CLIs; `index-crate-isolation` enforces that against the `cargo metadata` graph, and caps the public surface of
+`cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`,
+`cmdr-restic`, `cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`,
+`cmdr-operations`, `cmdr-recents`, `cmdr-search`, `cmdr-multi-rename`, and `cmdr-platform-cfg` at the numbers their
+audits landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-fs/`: the filesystem vocabulary and host primitives every layer speaks in — the `Volume` trait and its
   data types, `FileEntry`, typed error classification (`ListingError` / `ListingErrorReason` / `ErrorCategory`, errno →
@@ -434,12 +456,34 @@ two dev CLIs and the vendored fork are ordinary members.
   reporting, the listing cache, sorting, pane row numbers, the quick filter, and the diffs that keep a pane current. One
   handle (`Listings`) that a host builds with explicit seams; Cmdr's host is `listing_host/`. See
   `crates/cmdr-listing/CLAUDE.md`
+- `crates/cmdr-listing-wasm/`: the listing engine's second host, built for the browser (`wasm32-unknown-unknown`,
+  `wasm-bindgen`) over an `InMemoryVolume`, answering the listing commands for the website's `/demo`. No app crate
+  depends on it; `pnpm build:listing-wasm` builds it and `desktop-rust-listing-wasm` keeps it building. See
+  `crates/cmdr-listing-wasm/CLAUDE.md`
 - `crates/cmdr-collation/`: how two file names rank (`NameCollator`, ICU4X Unicode collation with numeric ordering, and
   the prebuilt `NameKey` a bulk sort compares). Below the listing engine, which re-exports it, so anything that orders
   names sorts the way a pane does without depending on the listing. See `crates/cmdr-collation/CLAUDE.md`
-- `crates/cmdr-sync/`: Synchronize folders, the pure part: volume capabilities, name keys that pair names across
-  volumes, `classify` (the one "is this copy newer?" answer Compare folders, ⇧F2, shares), the scanner, planner, guards,
-  and the executor behind the `SyncEngine` trait. See `crates/cmdr-sync/CLAUDE.md`
+- `crates/cmdr-sort/`: what a pane asks to sort by (`SortColumn`, `SortOrder`, `DirectorySortMode`), vocabulary only.
+  Below the listing engine, which re-exports it beside the comparator, so the menu names a sort without linking the
+  engine. See `crates/cmdr-sort/CLAUDE.md`
+- `crates/cmdr-brief-columns/`: Brief mode's column widths: the font metrics store (per-code-point widths the frontend
+  measured) and each column's widest name over a pane's rows. Hosted by the app (`font_metrics/`, which persists the
+  store) and the browser demo. See `crates/cmdr-brief-columns/CLAUDE.md`
+- `crates/cmdr-search/`: the drive search's core (⌘F): the query model, the one matcher and exclusion set, ranking, and
+  the in-memory arena it scans, a live run's reporting (registry, result stream, terminal report), fed through a narrow
+  seam (`SearchRows`, `DirSizeSource`) asked per query, never per row. Hosted by the app (`src-tauri/src/search/`,
+  answering from the drive index) and the browser demo (`cmdr-listing-wasm`'s `search.rs`, through `MemorySource`, which
+  answers from rows in memory, proven identical). See `crates/cmdr-search/CLAUDE.md`
+- `crates/cmdr-multi-rename/`: the Multi-Rename Tool's engine (⌃M): Total Commander's masks, search & replace, the case
+  and character steps, presets and history as pure list ops, sessions with their media cache, and apply through the
+  write engine, behind one `MultiRenameHost` seam. Hosted by the app (`src-tauri/src/multi_rename/`) and the browser
+  demo (`cmdr-listing-wasm`'s `multi_rename.rs`: no media reads, no Results). See `crates/cmdr-multi-rename/CLAUDE.md`
+- `crates/cmdr-recents/`: the rules of a most-recently-used list (newest first, dedupe, cap, unique ids), pure `Vec`
+  work every recents list keeps; the app's `src-tauri/src/recents/` persists each one. See
+  `crates/cmdr-recents/CLAUDE.md`
+- `crates/cmdr-menu/`: the menu bar as data: both platforms' rows, the item ids and their commands, the enabled-state
+  fold, and what a click asks for. The desktop's `menu/` builds native menus from it; the browser demo draws the macOS
+  bar from it through `cmdr-listing-wasm`. See `crates/cmdr-menu/CLAUDE.md`
 - `crates/cmdr-local/`: the local disk: `LocalPosixVolume` (the `Volume` over a `std::fs` root), the `std::fs` reader
   the watcher reads through too, `rename_local_exclusive` (the one no-replace rename), local volume space with the
   live-space memo, and the mount probes (`filesystem_kind`, the macOS mount table and `statfs`, Linux's `/proc/mounts`).
@@ -476,14 +520,15 @@ two dev CLIs and the vendored fork are ordinary members.
   behind it: loopback and link-local always direct, then the `*_PROXY` variables, then macOS's own verdict per URL
   (manual proxy, bypass list, PAC, WPAD). The app, `cmdr-webdav`, and `cmdr-s3` all build on it, and `clippy.toml`
   refuses a bare reqwest client. See `crates/cmdr-http/CLAUDE.md`
-- `crates/cmdr-tags/`: the tag editor's engine: read and write the text tags and front cover of MP3, M4A/M4B, FLAC, Ogg
-  Vorbis, and Opus files (field map, clean-up tools, undo store, safe overwrite). See `crates/cmdr-tags/CLAUDE.md`
+- `crates/cmdr-platform-cfg/`: the named platform cfgs (`cmdr_host`), a build dependency each member's `build.rs` calls
+  so the whole workspace asks the platform question in the same words. See `crates/cmdr-platform-cfg/CLAUDE.md`, and
+  `docs/guides/platform-seams.md` for the seam shape they serve
 - `crates/cmdr-update-trust/`: what makes a macOS update archive a Cmdr release (the installer's extraction plus Cmdr's
   Developer ID code signature), shared by the updater and the release gate binary `cmdr-vet-update`. See
   `crates/cmdr-update-trust/CLAUDE.md`
-- `crates/cmdr-archive/`: the archive backend — a `Volume` over a zip / tar / 7z / rar file that physically lives on
-  another volume. Browse + extract for every format, plus temp+rename WRITES for zip, over a decoupled `Volume`-free
-  reading core (central-directory parse, synthetic tree, streaming decompress, Zip Slip defense) and the shared boundary
+- `crates/cmdr-archive/`: the archive backend — a `Volume` over a zip / tar / 7z file that physically lives on another
+  volume. Browse + extract for every format, plus temp+rename WRITES for zip, over a decoupled `Volume`-free reading
+  core (central-directory parse, synthetic tree, streaming decompress, Zip Slip defense) and the shared boundary
   detector its host routes with. The first backend in its own crate, so it's the worked example for the next one. See
   `crates/cmdr-archive/CLAUDE.md`
 - `crates/cmdr-sftp/`: everything Cmdr says to an SFTP server. `SftpVolume` over one SSH connection with one SFTP
@@ -505,7 +550,7 @@ two dev CLIs and the vendored fork are ordinary members.
   frontend calls and what each answer means: `crates/cmdr-webdav/DETAILS.md` § "Connecting from the frontend". Its
   guardrails and which side a test lives on: `crates/cmdr-webdav/CLAUDE.md`. Its Docker servers:
   `apps/desktop/test/webdav-servers/README.md`. What it still owes: GitHub issues
-  [#173](https://github.com/vdavid/cmdr/issues/173)–[#178](https://github.com/vdavid/cmdr/issues/178).
+  [#173](https://github.com/getcmdr/cmdr/issues/173)–[#178](https://github.com/getcmdr/cmdr/issues/178).
 - `crates/cmdr-s3/`: everything Cmdr says to an S3-compatible object store (AWS, Cloudflare R2, Backblaze B2, Wasabi,
   Hetzner, Google Cloud Storage, DigitalOcean Spaces, any other). Our own SigV4 signer, one request builder per S3 call,
   `quick-xml` parsers and typed `S3Error`s, the provider profiles, a `reqwest` transport, and an `S3Volume` per place (a
@@ -573,10 +618,11 @@ two dev CLIs and the vendored fork are ordinary members.
     `crates/cmdr-index/src/indexing/CLAUDE.md`
   - `importance/`: Deterministic folder-importance scoring (pure `scorer/`: values-in/score-out `Weights` + explain
     breakdown) that expensive features (agent, media-ML enrichment) consume. A read-consumer of `indexing/`, sibling to
-    `search/`, with its own per-volume `importance.db` store, a multi-volume kind-aware scheduler (Local + SMB scored,
-    MTP excluded) that recomputes on scan completion (full) and on live listing changes (incremental) — both driven by a
-    neutral lifecycle bus in `indexing/` — and the consumable `ImportanceIndex` read API consumers reach it through
-    (queryable even for an unmounted volume). See its `crates/cmdr-index/src/importance/CLAUDE.md`
+    `search/`, with its own per-volume stores (weights in the cache dir, visits in the data dir), a multi-volume
+    kind-aware scheduler (Local + SMB scored, MTP excluded) that recomputes on scan completion (full) and on live
+    listing changes (incremental) — both driven by a neutral lifecycle bus in `indexing/` — and the consumable
+    `ImportanceIndex` read API consumers reach it through (queryable even for an unmounted volume). See its
+    `crates/cmdr-index/src/importance/CLAUDE.md`
   - `media_index/`: Image-ML enrichment — makes a volume's images searchable by their content (OCR text, Vision scene/
     object tags, image-similarity "find similar" via feature-print embeddings, and natural-language semantic search via
     an on-demand on-device CLIP model — `clip/`, macOS Core ML, a SEPARATE vector space with independent two-part
@@ -590,16 +636,16 @@ two dev CLIs and the vendored fork are ordinary members.
     (priority-gated via `priority/`, bandwidth-bounded byte-fetch through the app's own smb2 session for Direct volumes
     with an OS-mount fallback; disconnect pauses without losing coverage; MTP never background-sweeps). Off by default.
     See its `crates/cmdr-index/src/media_index/CLAUDE.md`; faces are GitHub
-    [#223](https://github.com/vdavid/cmdr/issues/223) and [#224](https://github.com/vdavid/cmdr/issues/224), captions
-    [#225](https://github.com/vdavid/cmdr/issues/225)
+    [#223](https://github.com/getcmdr/cmdr/issues/223) and [#224](https://github.com/getcmdr/cmdr/issues/224), captions
+    [#225](https://github.com/getcmdr/cmdr/issues/225)
 - `crates/index-query/`: developer CLI that queries the index DB with the `platform_case` collation `sqlite3` can't
   supply, plus the three importance measurement binaries. Depends on `cmdr-index` alone. See
   `docs/tooling/index-query.md`
 - `crates/operation-log-dump/`: developer CLI that renders `operation-log.db` through the log's own read functions.
   Depends on `cmdr-operation-log` alone
-- `crates/fsevent-stream/`: vendored fork of the FSEvents stream crate (published as `cmdr-fsevent-stream`), giving the
-  drive watcher event IDs and `sinceWhen` replay, and the panes' per-listing watch every event (lost-history flags
-  anchored above the folder included). macOS-only
+- `crates/fsevent-stream/`: `cmdr-fsevent-stream`, our fork of the dead upstream FSEvents stream crate, giving the drive
+  watcher event IDs and `sinceWhen` replay, and the panes' per-listing watch every event (lost-history flags anchored
+  above the folder included). macOS-only. See `crates/fsevent-stream/CLAUDE.md`
 - `fuzz/` (repo root, outside the workspace): libFuzzer targets for the parsers that read bytes someone else chose (ADB,
   WebDAV, S3, archives, PDF, image headers), reached through each crate's `fuzzing` feature. Run by `pnpm check fuzz`
   and the slow CI lane. See `fuzz/CLAUDE.md`
@@ -622,11 +668,13 @@ two dev CLIs and the vendored fork are ordinary members.
 ## Search
 
 Whole-drive file search powered by the index DB. The search index lazy-loads all entries into memory (~600 MB for 5M
-files), scans them with rayon in parallel, returns results by recency, and drops after an idle timeout. Backend: a pure
-`search()` function (no I/O) in `search/engine.rs`, the compiled query it matches with in `search/matcher.rs`,
-DB-touching ops in `query.rs`, global index lifecycle in `index.rs`, AI query translation in `search/ai/`. The dialog is
-the first `query-ui` consumer; "Open in pane" hands off to a frontend-only virtual `search-results` volume (snapshot
-store, refcounted). Full detail: `src-tauri/src/search/CLAUDE.md` and `apps/desktop/src/lib/search/CLAUDE.md`.
+files), scans them with rayon in parallel, returns results by recency, and drops after an idle timeout. Backend: the
+Tauri-free core in `crates/cmdr-search/` (engine, matcher, ranking, arena, the seam, and a live run's reporting), hosted
+by `src-tauri/src/search/` (routing, the SQL-backed `IndexSource`, arena loading and lifecycle, the live walk, history),
+with AI query translation in `cmdr_search::translate` (hosted by `apps/desktop/src-tauri/src/search/ai.rs`). The browser
+demo runs the same core over its in-memory tree (`crates/cmdr-listing-wasm/DETAILS.md` § Search). The dialog is the
+first `query-ui` consumer; "Open in pane" hands off to a frontend-only virtual `search-results` volume (snapshot store,
+refcounted). Full detail: `src-tauri/src/search/CLAUDE.md` and `apps/desktop/src/lib/search/CLAUDE.md`.
 
 ## Cross-cutting patterns
 
@@ -644,7 +692,7 @@ for backend work and live in `apps/desktop/src-tauri/CLAUDE.md` § Platform cons
 
 - **Full Disk Access**: probed to detect grant state and to register Cmdr in the System Settings list (the two are
   separate jobs, and registration is macOS-version-dependent). The full mechanism lives in one place: the module doc of
-  `src-tauri/src/permissions.rs`. Prompt on first launch. See `permissions.rs` and
+  `src-tauri/src/permissions/platform/macos.rs`. Prompt on first launch. See `permissions/` and
   `apps/desktop/src/lib/onboarding/CLAUDE.md`.
 - **Keychain**: stores network credentials and trial state. Uses `security-framework` crate.
 - **copyfile(3)**: preserves xattrs, ACLs, resource forks. `COPYFILE_CLONE` for instant APFS clones.

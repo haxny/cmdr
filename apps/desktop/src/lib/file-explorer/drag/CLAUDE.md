@@ -5,20 +5,23 @@ drags. macOS only (backend commands + swizzle gated `#[cfg(target_os = "macos")]
 
 ## Module map
 
-- `drag-drop.ts`: mouse tracking, threshold detection, drag initiation; records self-drag identity at drag start.
+- `drag-drop.ts`: press tracking, threshold, drag start; records self-drag identity. `touch-hold.ts`: a held touch arms
+  it (DETAILS § Touch drags).
 - `drop-target-hit-testing.ts` / `drop-target-validation.ts` / `drop-operation.ts`: pure drop-target resolution,
   source/descendant blocking, and move-vs-copy resolution.
 - `drag-auto-scroll.ts`, `DragOverlay.svelte` + `drag-overlay.svelte.ts`, `drag-image-renderer.ts`: scroll bands, cursor
   label, canvas drag preview.
 - `drag-analytics.ts`: `drop_received` (every `handleDrop` arm, refusals too), `drag_out_completed`.
-- Backend: `native_drag.rs` (+ `native_drag/type_plan.rs`), `commands/file_system/drag.rs`, `drag_image_detection.rs`,
-  `drag_image_swap.rs`. Self-drag consumption lives in `pane/drag-drop-controller.svelte.ts`.
+- Browser-image (file-promise) drops: `../pane/promise-drop*.ts`, backend `src-tauri/src/drop_in/`.
+- Backend: `native_drag.rs` (+ `native_drag/type_plan.rs`), `commands/file_system/drag/` (its macOS arm in
+  `platform/macos.rs`), `drag_image_detection.rs`, `drag_image_swap.rs`. Self-drag consumption lives in
+  `pane/drag-drop-controller.svelte.ts`.
 
 ## Must-knows
 
 - **Pasteboard layout is decided ONCE per drag session by the source volume's locality, never per item.** Local sessions
   match Finder: file-url + `NSFilenamesPboardType`, NO `public.utf8-plain-text` (the path-text item made browser upload
-  widgets read the drop as text: [issue #28](https://github.com/vdavid/cmdr/issues/28); don't re-add it). Virtual
+  widgets read the drop as text: [issue #28](https://github.com/getcmdr/cmdr/issues/28); don't re-add it). Virtual
   sessions (MTP, search-results, archive-inner — ❌ NOT direct SMB, whose share stays OS-mounted) offer only an
   `NSFilePromiseProvider`, which nothing but Finder reads. The policy is pure in
   `native_drag/type_plan.rs::plan_pasteboard_items`.
@@ -50,6 +53,8 @@ drags. macOS only (backend commands + swizzle gated `#[cfg(target_os = "macos")]
   and reported 0 bytes / 0 files.
 - **Self-drag op override**: the swizzle returns our resolved `NSDragOperation` only while `SELF_DRAG_ACTIVE`; without
   it macOS always draws the green "+" copy badge inside our window even on a Move.
+- **An empty-paths external drop is never a `transfer`**: a promise drop (Copy dialog once the files land) or
+  `nothingUsable`. DETAILS § "Drops from other apps".
 - **Swizzle calls are wrapped in `catch_unwind` + `warn_once`**: a panic across the FFI boundary mid-drag would crash
   the app. Keep the guards if you touch `drag_image_detection.rs`.
 - **`startDrag()` resolves before macOS delivers drag events.** Don't clear self-drag state (rich image path, active

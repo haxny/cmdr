@@ -29,7 +29,7 @@ use super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::source_binding::ExpectedSources;
 use super::target_names::{NotAName, TargetNames};
 use super::transfer::volume::{PathRole, native_roots, on_local_root, unregistered_volume_error};
-use super::types::{ReadOnlySide, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult};
+use super::types::{HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult};
 use cmdr_fs::volume::RoutedKind;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::Initiator;
@@ -104,7 +104,7 @@ fn validate_leaves_for_route(
 /// give the answer the engine that will actually run gives, and the two engines
 /// answer identity differently. Same fork as `copy_between_volumes` makes: a
 /// both-local transfer is handed to the local engine, whose rule is `dev+ino`
-/// (`validation::is_same_file`, which settles a symlinked parent and a
+/// (`validation::may_be_same_file`, which settles a symlinked parent and a
 /// case- or NFC/NFD-differing route); everything else stays on the cross-volume
 /// engine, whose rule is one volume, the same parent, and a folded leaf
 /// (`is_the_same_item`).
@@ -122,7 +122,7 @@ pub(crate) fn transfer_would_land_on_its_source(
     dest_path: &Path,
 ) -> bool {
     match (source_volume.local_path(), dest_volume.local_path()) {
-        (Some(source_root), Some(dest_root)) => super::validation::is_same_file(
+        (Some(source_root), Some(dest_root)) => super::validation::may_be_same_file(
             &source_root.join(source_path),
             &cmdr_fs::volume::root_anchored(&dest_root, dest_path),
         ),
@@ -411,6 +411,11 @@ impl crate::Operations {
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // Never the person's own home folder, nor a folder holding it: a move onto
+        // another volume is copy-then-delete (`home_folder.rs`).
+        if let Some(refusal) = self.home_folder_guard(&source_volume_id, &source_paths, HomeFolderAction::Move) {
+            return Err(refusal);
+        }
         // An archive SOURCE routes to the compound move-out op (extract via the copy
         // engine, then a batch `{ delete }` archive rewrite once the extract lands).
         // A snapshot source (git or restic) has no delete to pair with the copy,
@@ -636,6 +641,10 @@ impl crate::Operations {
                 message: "a new name is one name, not a path".into(),
             })?;
         let (sources, names): (Vec<PathBuf>, Vec<String>) = renames.into_iter().unzip();
+        // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
+        if let Some(refusal) = self.home_folder_guard(&volume_id, &sources, HomeFolderAction::Rename) {
+            return Err(refusal);
+        }
         // Plain `get`: the route gates below refuse an in-zip or `.git` source or target.
         let Some(volume) = self.host().volumes().get(&volume_id) else {
             return Err(source_volume_missing(self.host(), &volume_id, &sources).await);
@@ -717,7 +726,7 @@ impl crate::Operations {
 
         let dest_zip_path = resolve_dest_path(&dest_volume, dest_zip_path);
 
-        self.compress_start(
+        self.compress_start_leaving_out(
             events,
             source_volume,
             source_paths,
@@ -728,6 +737,7 @@ impl crate::Operations {
             config.compression_level,
             config.preview_id.clone(),
             initiator,
+            config.mac_only_files,
         )
         .await
     }

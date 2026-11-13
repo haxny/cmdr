@@ -18,12 +18,16 @@
  * by mutating `Intl` globals. Mirrors the transfer pilot's
  * `file-operations/transfer/transfer-complete-toast.test.ts`.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeEach, afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import fileExplorerCatalog from '#lib/intl/messages/en/fileExplorer.json'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// These goldens pin the English a Mac shows, so they read the macOS branch of platform-variant copy.
+beforeEach(() => withPlatform('macos'))
 
 beforeAll(() => {
   _setLocaleForTests('en-US')
@@ -86,9 +90,8 @@ describe('en-US parity: interpolating / plural / select fileExplorer keys (golde
   })
 
   it('the hub row is named exactly what the Rust `SERVERS_VOLUME_NAME` const spells', () => {
-    // `mcp/executor/nav.rs` waits for the frontend-pushed pane name to equal that
-    // const before it reports a `select_volume` done, so a drift here is a 30 s
-    // MCP timeout rather than a wrong word.
+    // `cmdr://volumes` lists the hub under that const, whatever the UI language, so an
+    // English UI must call it the same thing an agent reads there.
     expect(tString('fileExplorer.navigation.networkVolume')).toBe('Servers')
   })
 

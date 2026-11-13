@@ -27,7 +27,7 @@ minutes, not an hour.
    it in UTC (`date -u +%Y-%m-%dT%H:%MZ`). Stockholm is UTC+2 in summer time and UTC+1 in winter.
 2. **Deadlines.** Compute them from the aware time per § Deadlines (severe incident or exploited vulnerability; unsure
    means severe incident) and post them to David as a short list with weekday, UTC, and Stockholm time.
-3. **Open the issue** (pre-approved): `gh issue create -R vdavid/cmdr-reports --label claude-created` (add
+3. **Open the issue** (pre-approved): `gh issue create -R getcmdr/cmdr-reports --label claude-created` (add
    `--label security-gap` when it's a flaw in Cmdr or its servers) titled `INCIDENT: <short name>`, with the aware time,
    the deadlines, the source, what's known, and an empty UTC timeline. Log every later action there as a comment with
    its UTC time.
@@ -35,10 +35,10 @@ minutes, not an hour.
 5. **Day-1 audit-log checks**, read-only, per § Day 1. Run what the CLI and APIs reach, with the access recipes in the
    vault's `agents/tooling/` notes (`cloudflare.md`, `paddle.md`, `posthog.md`), and since the earliest plausible leak:
    - GitHub: recent Actions runs, tags, releases, deploy keys, webhooks, repo variables, and the `release` environment's
-     secrets on `vdavid/cmdr` (`gh run list`, `gh release list`, `gh api repos/vdavid/cmdr/keys`,
-     `gh api repos/vdavid/cmdr/hooks`, `gh variable list`, `gh secret list --env release`).
+     secrets on `getcmdr/cmdr` (`gh run list`, `gh release list`, `gh api repos/getcmdr/cmdr/keys`,
+     `gh api repos/getcmdr/cmdr/hooks`, `gh variable list`, `gh secret list --env release`).
    - Cloudflare: the account audit log through the API (D1, R2, Workers, Pages, and token changes).
-   - Paddle, PostHog, and Resend: whatever their APIs expose about key use and account activity.
+   - Paddle, PostHog, and SMTP2Go: whatever their APIs expose about key use and account activity.
    - For what no API reaches (the GitHub account security log, dashboard-only logs), give David the exact pages to open.
    - Personal data accessed? Say so at once and add the IMY deadline (72 hours from that discovery) to the issue, plus a
      48-hour deadline per affected customer with a signed DPA (§ Deadlines). Their notice is a draft for David, like

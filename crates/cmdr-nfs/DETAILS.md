@@ -2,7 +2,7 @@
 
 Read this before any non-trivial work here: editing, planning, reorganizing, or advising. Must-knows and the module map:
 `CLAUDE.md`. Where the design came from: `docs/specs/nfs-support-plan.md` (issue
-[#304](https://github.com/vdavid/cmdr/issues/304)).
+[#304](https://github.com/getcmdr/cmdr/issues/304)).
 
 ## The model
 
@@ -120,11 +120,15 @@ Our own ONC RPC client, no dependency (§ "The dependency decision").
 
 ## The dial
 
-`dial.rs`: resolve (IPv4 and IPv6, each address in order) → portmap `GETPORT` for MOUNT v3 and NFS v3 over TCP (an
+`dial/`: resolve (IPv4 and IPv6, each address in order) → portmap `GETPORT` for MOUNT v3 and NFS v3 over TCP (an
 explicit port skips the NFS lookup; MOUNT always comes from portmap) → `EXPORT` and `MNT` → `FSINFO` and `GETATTR` on
 the root, under a 15 s budget with 5 s per connect. It answers `MountedExport` (the client, the addresses and credential
 a redial needs, the resolved split, the root, `FsInfo`); `connect_nfs` dials NFS alone, `unmount` is best-effort `UMNT`.
 The volume redials through the whole `mount` (§ "The volume").
+
+- **Who asks**: `dial/platform/` answers the machine name and the uid and gid `AUTH_SYS` carries for `EXPORT`
+  (`gethostname`, `getuid`, `getgid` on both Unixes). Windows has no uid, so it asks as `nobody` (65534), what a server
+  maps an unknown caller to anyway, with `COMPUTERNAME` as the machine name.
 
 - **The split**: the longest listed export the typed path is at or under; a listing with none that fits is
   `ExportNotFound`. Only when `EXPORT` is refused does `MNT` walk ever-shorter prefixes, and a refusal on the walk moves
@@ -138,6 +142,17 @@ The volume redials through the whole `mount` (§ "The volume").
 - **Decoding fixtures**: `src/proto/testdata/knfsd/` holds real knfsd replies, captured by
   `dial_fixture_test::capture_knfsd_replies_as_decoding_fixtures` with `NFS_CAPTURE_DIR` set, and decoded to the last
   byte in `src/proto/knfsd_replies_test.rs`.
+
+### The E2E portmapper override
+
+With the crate's `playwright-e2e` feature (turned on only by the app's E2E build), `NfsServer::new` reads
+`CMDR_NFS_PORTMAP_PORT` into `portmap_port`, so every place the app builds (the add sheet's export list, the identity
+guess, the connect, a saved place) asks the portmapper there instead of on 111. Why: the Docker fixture publishes its
+`rpcbind` on 15480, binding 111 on a Mac takes root, and nothing a person types names a portmapper port, so without it
+no app-driven run (`pnpm marketing:clips`' `reach-network`) reaches NFS. Decision: a compile-time feature, ❌ not a soft
+`CMDR_E2E_MODE` hook, because it REPLACES where production dials, and with the feature off the read isn't compiled in at
+all (`a_build_without_the_e2e_feature_always_asks_portmap_on_111`). Unset, empty, zero, or not a port keeps 111. The
+port isn't identity (§ "The model"), so ids and app paths don't change with it.
 
 ## The volume
 
@@ -283,6 +298,10 @@ folder edited on a connected place moves the live params (`NfsVolume::set_start_
 - `volume::testing` (`testing` feature, also re-exported at the root): the fixture's server, params, `connect_insecure`,
   `scratch_dir`, and `clean_deep`, for the app's suites (`nfs_transfer_*` in
   `apps/desktop/src-tauri/src/operations_host/backend_suites/`).
+- **Scratch folders share the export root with the seeded tree**, and every worktree on the machine shares the stack, so
+  a cell that lists the root skips `SCRATCH_PREFIX` names: another run's cell can be mid-flight there, and a cell that
+  fails or hits the nextest cap never reaches its `clean_deep`. `scratch_dir` sweeps scratch folders older than an hour
+  (read off the name's own timestamp), so those leftovers don't pile up.
 
 ## Not built
 

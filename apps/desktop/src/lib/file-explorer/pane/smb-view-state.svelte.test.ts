@@ -47,6 +47,7 @@ vi.mock('../navigation/path-resolution', () => ({ resolveValidPath: resolveValid
 vi.mock('#lib/servers/open-sign-in.js', () => ({ openSignInForPlace: vi.fn().mockResolvedValue({ signedIn: false }) }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: addToastSpy }))
 vi.mock('#lib/intl/messages.svelte.js', () => ({ tString: (key: string) => key }))
+vi.mock('../network/smb-encryption-setting', () => ({ openSettingsToSmbEncryption: vi.fn() }))
 vi.mock('../network/smb-reconnect-manager.svelte', () => ({
   smbReconnectManager: manager,
   reconnectCycleLines: () => ['keeps trying'],
@@ -181,6 +182,38 @@ describe('createSmbViewState', () => {
     expect(state).toEqual({ kind: 'signed_out', signIn: null })
   })
 
+  it('names an encryption refusal and offers the setting or Disconnect, never a retry (#966)', () => {
+    manager.getState.mockReturnValue({
+      status: 'encryption-required',
+      attemptIndex: 0,
+      currentDelayMs: 0,
+      waitStartedAt: 0,
+    })
+    const state = create().sub.remoteConnectState
+    expect(state?.kind).toBe('refused')
+    if (state?.kind !== 'refused') throw new Error('unreachable')
+    expect(state.refusal).toBe('servers.paneState.encryptionRequired')
+    expect(state.retry).toBeUndefined()
+    expect(state.openSettings).toBeTypeOf('function')
+    state.disconnect?.()
+    expect(manager.cancel).toHaveBeenCalledWith('smb-vol')
+  })
+
+  it.each([
+    ['negotiation-invalid', 'servers.paneState.negotiationInvalid'],
+    ['encryption-unavailable', 'servers.paneState.encryptionUnavailable'],
+  ] as const)('names a %s refusal and offers only Disconnect (#931)', (status, refusal) => {
+    manager.getState.mockReturnValue({ status, attemptIndex: 0, currentDelayMs: 0, waitStartedAt: 0 })
+    const state = create().sub.remoteConnectState
+    expect(state?.kind).toBe('refused')
+    if (state?.kind !== 'refused') throw new Error('unreachable')
+    expect(state.refusal).toBe(refusal)
+    expect(state.retry).toBeUndefined()
+    expect(state.openSettings).toBeUndefined()
+    state.disconnect?.()
+    expect(manager.cancel).toHaveBeenCalledWith('smb-vol')
+  })
+
   it('names a refused guest session and offers another password or Disconnect (#457)', async () => {
     manager.getState.mockReturnValue({ status: 'guest-refused', attemptIndex: 0, currentDelayMs: 0, waitStartedAt: 0 })
     const { openSignInForPlace } = await import('#lib/servers/open-sign-in.js')
@@ -222,7 +255,7 @@ describe('createSmbViewState', () => {
     manager.getState.mockReturnValue({ status: 'needs-host-key', attemptIndex: 0, currentDelayMs: 0, waitStartedAt: 0 })
     const presented = {
       outcome: 'needs_host_key_approval' as const,
-      host: 'nas.local',
+      host: 'testnas.local',
       port: 22,
       algorithm: 'ssh-ed25519',
       fingerprint: 'SHA256:changedkey',
@@ -254,7 +287,7 @@ describe('createSmbViewState', () => {
     manager.getState.mockReturnValue({ status: 'needs-host-key', attemptIndex: 0, currentDelayMs: 0, waitStartedAt: 0 })
     ipc.connectSavedPlace.mockResolvedValue({
       outcome: 'needs_host_key_approval',
-      host: 'nas.local',
+      host: 'testnas.local',
       port: 22,
       algorithm: 'ssh-ed25519',
       fingerprint: 'SHA256:changedkey',

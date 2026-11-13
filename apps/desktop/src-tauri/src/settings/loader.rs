@@ -82,6 +82,9 @@ pub struct Settings {
     pub verbose_logging: Option<bool>,
     #[serde(alias = "network.directSmbConnection", default)]
     pub direct_smb_connection: Option<bool>,
+    /// "Always require SMB encryption", read at launch before any SMB session is built.
+    #[serde(alias = "network.requireSmbEncryption", default)]
+    pub require_smb_encryption: Option<bool>,
     #[serde(alias = "advanced.showSafeSaveFiles", default)]
     pub show_safe_save_files: Option<bool>,
     #[serde(alias = "advanced.showStagingTempFiles", default)]
@@ -107,6 +110,10 @@ pub struct Settings {
     pub low_disk_space_notifications: Option<String>,
     #[serde(alias = "behavior.fileSystemWatching.lowDiskSpaceThresholdPercent", default)]
     pub low_disk_space_threshold_percent: Option<u64>,
+    /// Free-space percent of the boot volume below which the drive index pauses,
+    /// separate from the warning's threshold above (`space_poller/low_space.rs`).
+    #[serde(alias = "advanced.indexPauseFreeSpacePercent", default)]
+    pub index_pause_free_space_percent: Option<u64>,
     #[serde(alias = "network.smbConcurrency", default)]
     pub smb_concurrency: Option<u16>,
     #[serde(alias = "advanced.maxLogStorageMb", default)]
@@ -211,6 +218,7 @@ impl Default for Settings {
             ai_provider: None,
             verbose_logging: None,
             direct_smb_connection: None,
+            require_smb_encryption: None,
             show_safe_save_files: None,
             show_staging_temp_files: None,
             mtp_enabled: None,
@@ -220,6 +228,7 @@ impl Default for Settings {
             appearance_file_size_format: None,
             low_disk_space_notifications: None,
             low_disk_space_threshold_percent: None,
+            index_pause_free_space_percent: None,
             smb_concurrency: None,
             max_log_storage_mb: None,
             error_reports_enabled: None,
@@ -328,6 +337,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
     let ai_provider = json.get("ai.provider").and_then(|v| v.as_str()).map(String::from);
     let verbose_logging = json.get("developer.verboseLogging").and_then(|v| v.as_bool());
     let direct_smb_connection = json.get("network.directSmbConnection").and_then(|v| v.as_bool());
+    let require_smb_encryption = json.get("network.requireSmbEncryption").and_then(|v| v.as_bool());
     let show_safe_save_files = json.get("advanced.showSafeSaveFiles").and_then(|v| v.as_bool());
     let show_staging_temp_files = json.get("advanced.showStagingTempFiles").and_then(|v| v.as_bool());
     let mtp_enabled = json.get("fileOperations.mtpEnabled").and_then(|v| v.as_bool());
@@ -348,6 +358,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
     let low_disk_space_threshold_percent = json
         .get("behavior.fileSystemWatching.lowDiskSpaceThresholdPercent")
         .and_then(|v| v.as_u64());
+    let index_pause_free_space_percent = json.get("advanced.indexPauseFreeSpacePercent").and_then(|v| v.as_u64());
     let smb_concurrency = json
         .get("network.smbConcurrency")
         .and_then(|v| v.as_u64())
@@ -388,6 +399,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         ai_provider,
         verbose_logging,
         direct_smb_connection,
+        require_smb_encryption,
         show_safe_save_files,
         show_staging_temp_files,
         mtp_enabled,
@@ -397,6 +409,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
         appearance_file_size_format,
         low_disk_space_notifications,
         low_disk_space_threshold_percent,
+        index_pause_free_space_percent,
         smb_concurrency,
         max_log_storage_mb,
         error_reports_enabled,
@@ -552,8 +565,8 @@ pub fn early_load_verbose_logging() -> Option<bool> {
 /// pair from disk before the AppHandle is wired up. Used by the focus-event
 /// global-shortcut refresh hook in `downloads::runtime`. Returns `None` when
 /// the settings file is missing OR the user hasn't customized either key (in
-/// which case the registry defaults apply — `enabled = true`,
-/// `binding = "⌃⌥⌘J"`).
+/// which case the registry defaults apply — `enabled = true`, and this OS's
+/// `downloads::runtime::DEFAULT_BINDINGS`).
 pub fn early_load_global_go_to_latest_shortcut() -> Option<(bool, String)> {
     let data_dir = crate::config::standalone_app_data_dir()?;
     let settings_path = data_dir.join("settings.json");
@@ -572,7 +585,7 @@ pub fn early_load_global_go_to_latest_shortcut() -> Option<(bool, String)> {
         .get("behavior.fileSystemWatching.globalGoToLatestShortcut.binding")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string())
-        .unwrap_or_else(|| String::from("\u{2303}\u{2325}\u{2318}J"));
+        .unwrap_or_else(|| String::from(crate::downloads::runtime::default_binding()));
     Some((enabled, binding))
 }
 

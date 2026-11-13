@@ -8,6 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::super::host::{EngineHost, OperationErrorReport};
+use super::super::sync_primitives::thread;
 use super::log_writer::LogWriter;
 use super::{Ledger, Record, RecordedTemp, STORE_FILENAME, SweepHandle, TrackedItem, append, sweep};
 use cmdr_fs::log_private::LogPrivate;
@@ -86,7 +87,7 @@ impl Ledger {
                 // `truncate` isn't legal alongside `append`; retire the replayed
                 // records with an explicit `ftruncate` instead.
                 let _ = log.set_len(0);
-                match LogWriter::spawn(log) {
+                match LogWriter::spawn(log, path.clone()) {
                     Ok(writer) => {
                         let mut store = self.store();
                         store.log = Some(writer);
@@ -123,7 +124,7 @@ impl Ledger {
 
         let ledger = self.clone();
         let host = Arc::clone(host);
-        match std::thread::Builder::new()
+        match thread::Builder::new()
             .name("cmdr-temp-sweep".to_string())
             .spawn(move || sweep::persisted_orphans(&ledger, &host, &locals))
         {

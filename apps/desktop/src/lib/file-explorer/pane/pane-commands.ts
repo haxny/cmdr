@@ -8,6 +8,7 @@ import {
 import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import type { McpSelectMode, ConfirmDialogType } from '#lib/commands/index.js'
+import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './entry-activation'
 import { routeTypingKey } from './type-to-jump-keys'
 import { readPressedRows } from './pressed-rows'
 import { capabilitiesFor } from './volume-capabilities'
@@ -21,7 +22,7 @@ import type { FilePaneAPI } from './types'
 import type { FileEntry, FriendlyError } from '../types'
 import type { createDialogState } from './dialog-state.svelte'
 import type { ConfirmOptions } from './dialog-props'
-import type { ProgrammaticConfirmVerdict } from './programmatic-confirm'
+import { verdictForNamePress, type ProgrammaticConfirmVerdict } from './programmatic-confirm'
 import type { PaneAccess } from './pane-access'
 import { announceRowsStillSettling } from './operation-start-gate'
 import { toBackendSelectionOrCursor } from '#lib/file-operations/transfer/transfer-dialog-utils.js'
@@ -58,7 +59,15 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     onConflict?: string,
     options?: ConfirmOptions,
   ): Promise<ProgrammaticConfirmVerdict> {
+    if (dialogType === 'rename') return commitOpenRename(options?.name)
     return dialogs.confirmOpenDialog(dialogType, onConflict, options)
+  }
+
+  /** The rename editor belongs to a pane, so it's looked for on both. */
+  async function commitOpenRename(name: string | undefined): Promise<ProgrammaticConfirmVerdict> {
+    const pane = (['left', 'right'] as const).map((side) => access.getPaneRef(side)).find((ref) => ref?.isRenaming())
+    if (!pane) return { pressed: false, refusal: 'notReady' }
+    return verdictForNamePress(await pane.commitRenameFromTool(name))
   }
 
   /**
@@ -225,6 +234,18 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     const paneRef = access.getPaneRef(access.getFocusedPane())
     if (!paneRef) throw new Error('Focused pane is not available')
     await paneRef.openCursorItem()
+  }
+
+  /** What opening the focused pane's cursor entry would do, for `open_under_cursor`'s question. */
+  function describeItemUnderCursor(): CursorItemDescription | null {
+    return access.getPaneRef(access.getFocusedPane())?.describeCursorItem() ?? null
+  }
+
+  /** `openItemUnderCursor` for a tool, checked against what a person agreed to. */
+  async function openItemUnderCursorForTool(gate: ToolOpenGate): Promise<ToolOpenAnswer> {
+    const paneRef = access.getPaneRef(access.getFocusedPane())
+    if (!paneRef) throw new Error('Focused pane is not available')
+    return paneRef.openCursorItemForTool(gate)
   }
 
   /**
@@ -660,6 +681,8 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     toggleTagOnFocusedSelection,
     sendKeyToFocusedPane,
     openItemUnderCursor,
+    describeItemUnderCursor,
+    openItemUnderCursorForTool,
     openContextMenuAtCursor,
     getFocusedPane,
     routePanelKey,

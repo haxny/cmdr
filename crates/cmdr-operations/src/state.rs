@@ -2,11 +2,12 @@
 //!
 //! Contains state tracking for in-progress operations and status caches for query APIs.
 
+use crate::rt::Instant;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use super::eta::{EtaEstimator, EtaSample, ReversalBar};
@@ -240,6 +241,12 @@ pub struct WriteOperationState {
     /// reports it: the confirmed one, until a "… all" answer latches another.
     /// Empty for an operation with no policy. [`super::conflict_policy_cell`].
     pub(crate) conflict_policy: super::conflict_policy_cell::ConflictPolicyCell,
+    /// Whether this transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+    /// out of its destination (#314). Every walk the operation makes asks it of
+    /// each LISTED child, and a move's sweep removes the ones a folder that
+    /// moved still holds. `Include` for everything but a copy, move, or
+    /// compress the person asked to skip them.
+    pub(crate) mac_only: cmdr_fs::mac_only_files::MacOnlyFiles,
     /// Destination `.cmdr-tmp-*` paths this operation is CURRENTLY streaming
     /// bytes into, so an abandoned transfer's litter can be found and removed.
     ///
@@ -287,6 +294,10 @@ pub struct WriteOperationState {
     /// What this operation couldn't carry of its sources' metadata, per class,
     /// for the note on its completion: [`super::metadata_losses`].
     pub(crate) metadata_losses: super::metadata_losses::MetadataLosses,
+    /// The device barriers the files this operation's local engine handed to
+    /// their drive still owe: run on an interval while it copies and by the
+    /// closing flush (`durability.rs`), never one per file.
+    pub(crate) barriers: cmdr_fs::durable::DeviceBarriers,
     /// The `com.apple.quarantine` of the local archive this operation extracts
     /// from, keyed by that archive's path and read once per operation. Every file
     /// and folder the extract creates carries it:
@@ -343,12 +354,13 @@ impl WriteOperationState {
             outage: Arc::new(OutageSlot::new(Arc::clone(&human_wait))),
             outage_policy: OutagePolicy::default(),
             cleanup_policy: CleanupPolicy::default(),
-            born: Instant::now(),
+            born: crate::rt::now(),
             human_wait,
             journal_volumes: None,
             sides: None,
             target_names: super::target_names::TargetNames::default(),
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
+            mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
             kept_landings: std::sync::Mutex::new(Vec::new()),
             rescued_landings: std::sync::Mutex::new(Vec::new()),
@@ -357,6 +369,7 @@ impl WriteOperationState {
             liveness: std::sync::Mutex::new(Some(Arc::new(()))),
             claimed_names: super::unique_name::ClaimedNames::default(),
             metadata_losses: super::metadata_losses::MetadataLosses::default(),
+            barriers: cmdr_fs::durable::DeviceBarriers::new(),
             #[cfg(target_os = "macos")]
             extract_quarantine: std::sync::OnceLock::new(),
             transfer_tree: super::transfer_tree::TransferTreeSlot::new(tree_events),
@@ -518,6 +531,13 @@ impl WriteOperationState {
         self
     }
 
+    /// Set what this transfer does with Mac-only files (see
+    /// [`mac_only`](Self::mac_only)). Chained before wrapping the state in an `Arc`.
+    pub(crate) fn leaving_out(mut self, mac_only: cmdr_fs::mac_only_files::MacOnlyFiles) -> Self {
+        self.mac_only = mac_only;
+        self
+    }
+
     /// Set the transfer's two volumes (see [`sides`](Self::sides)). Chained
     /// before wrapping the state in an `Arc`, from the one place that resolves
     /// both of them.
@@ -642,7 +662,7 @@ impl WriteOperationState {
             event.activity = self.activity(&event.operation_id, Some(event));
         }
 
-        let now = Instant::now();
+        let now = crate::rt::now();
         // Net of everything skipped: the event keeps the gross counters the two
         // bars render, the estimator only ever sees work that moved bytes. The
         // remaining work is identical either way (both sides lose the same
@@ -656,6 +676,9 @@ impl WriteOperationState {
             // The seconds a person spent deciding are not the transfer's,
             // so the rate window doesn't get to count them.
             human_wait_total: self.human_wait.total_at(now),
+            // The local engine's barriers. A volume write's run inside its
+            // destination volume and don't show here (`eta.rs` module doc).
+            barrier_total: self.barriers.time_spent(),
             phase: event.phase,
             reversal_bar: self.reversal_bar(),
             bytes_done: event.bytes_done.saturating_sub(skipped_bytes),
@@ -690,7 +713,7 @@ impl WriteOperationState {
     /// published, without cloning the event: the number on the user's screen.
     ///
     /// `None` before the first emit. This is what the stall watchdog judges
-    /// movement by (`transfer/transfer_probe.rs`), so the log, the dialog's
+    /// movement by (`transfer/transfer_probe_watchdog.rs`), so the log, the dialog's
     /// stall notice, and the progress bar can't disagree about whether a
     /// transfer is moving. Every emit site funnels through
     /// [`enrich_progress`](Self::enrich_progress), so no driver has to remember

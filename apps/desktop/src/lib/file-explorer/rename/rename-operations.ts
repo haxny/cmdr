@@ -29,6 +29,7 @@ import { renderMutationError } from '#lib/file-operations/mutation-error-message
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { RenameTarget } from './rename-state.svelte'
 import type { ExtensionChangePolicy } from '#lib/settings/index.js'
+import { joinPath } from '#lib/path/grammar.js'
 
 const log = getAppLogger('rename')
 
@@ -67,11 +68,13 @@ function validityMessage(error: RenameValidityResult['error'], isDirectory: bool
         kind,
         byteCount: String(error.bytes),
         maxBytes: String(error.max),
+        max: error.max,
       })
     case 'pathTooLong':
       return tString('fileOperations.validation.pathTooLong', {
         byteCount: String(error.bytes),
         maxBytes: String(error.max),
+        max: error.max,
       })
     default:
       return tString('fileOperations.validation.nameNotUsable', { kind })
@@ -149,7 +152,7 @@ export async function performRename(
   volumeId?: string,
 ): Promise<RenameResult> {
   const fromPath = target.path
-  const toPath = target.parentPath + '/' + newName
+  const toPath = joinPath(target.parentPath, newName)
 
   // Whichever comes first: the rename's end, or the backend saying it's still
   // running. The second hands the caller `settled` so the editor needn't wait.
@@ -159,7 +162,9 @@ export async function performRename(
       resolve('still-running')
     }
   })
-  const settled = renameFile(fromPath, toPath, force, volumeId, undefined, { onStillRunning: reportStillRunning }).then(
+  const settled = renameFile(fromPath, toPath, force, volumeId, target.initiator, {
+    onStillRunning: reportStillRunning,
+  }).then(
     (): RenameSettled => ({ type: 'success', newName }),
     (e: unknown): RenameSettled => ({ type: 'error', message: renameFailureMessage(e, target.isDirectory, newName) }),
   )

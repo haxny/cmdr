@@ -19,10 +19,6 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "7898c9e"
   },
-  "viewer.binaryWarning.body": "Esta es la vista en bruto del archivo. Quizá prefieras verlo como <kindName>{category, select, image {imagen} document {documento} other {archivo {ext}}}</kindName>. Para hacerlo, cierra esta ventana y presiona <quickLookKey></quickLookKey> para abrir la Vista rápida, o presiona <openKey></openKey> (o haz doble clic en el archivo) para abrirlo en la app asociada.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "0053059"
-  },
   "viewer.statusBar.badge.streamingTooltip": "Este es un archivo grande en modo de transmisión. Indexarlo habría tardado más de {seconds} s, así que no lo hicimos. Los números de línea son estimaciones.",
   "@viewer.statusBar.badge.streamingTooltip": {
     "sourceHash": "ec642c5"
@@ -39,6 +35,26 @@
   "@viewer.reloadToast.rotated": {
     "sourceHash": "97ad053"
   },
+  "viewer.reloadToast.couldNotReload": "No se pudo volver a leer el archivo. Comprueba que todavía puedes abrirlo y vuelve a intentarlo.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "27f3bc4"
+  },
+  "viewer.tail.couldNotTurnOn": "No se pudo activar el modo seguimiento. ¿Reintentar?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "76b9509"
+  },
+  "viewer.tail.couldNotTurnOff": "No se pudo desactivar el modo seguimiento. ¿Reintentar?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "22c0ac0"
+  },
+  "viewer.encoding.couldNotSwitch": "No se pudo cambiar la codificación. ¿Reintentar?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "da9ae6a"
+  },
+  "viewer.copy.nothingSelected": "No hay nada seleccionado, así que no se copió nada. Selecciona algo de texto primero.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "6a8bd07"
+  },
   "viewer.copy.clipboardUnreachable": "No se pudo acceder al portapapeles. ¿Reintentar?",
   "@viewer.copy.clipboardUnreachable": {
     "sourceHash": "d7e6f82"
@@ -50,10 +66,6 @@
   "viewer.copy.copyFailed": "No se pudo copiar la selección. ¿Reintentar?",
   "@viewer.copy.copyFailed": {
     "sourceHash": "343c970"
-  },
-  "viewer.copy.readFailed": "No se pudo leer la selección. ¿Reintentar?",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "94c6ce5"
   },
   "viewer.saveAs.panelFailed": "No se pudo abrir el panel de guardado. ¿Reintentar?",
   "@viewer.saveAs.panelFailed": {
@@ -78,5 +90,17 @@
   "viewer.row.continuesLabel": "Cmdr dividió esta línea porque era muy larga. Aquí no hay un salto de línea real en el archivo.",
   "@viewer.row.continuesLabel": {
     "sourceHash": "5d15326"
+  },
+  "viewer.binaryWarning.bodyWithKeys": "Esta es la vista en bruto del archivo. Quizá prefieras verlo como {category, select, image {<kindName>imagen</kindName>} document {<kindName>documento</kindName>} other {<kindName>archivo {ext}</kindName>}}. Para hacerlo, cierra esta ventana y presiona <quickLookKey></quickLookKey> para abrir la Vista rápida, o presiona <openKey></openKey> (o haz doble clic en el archivo) para abrirlo en la app asociada.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "fed2837"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "Esta es la vista en bruto del archivo. Quizá prefieras verlo como {category, select, image {<kindName>imagen</kindName>} document {<kindName>documento</kindName>} other {<kindName>archivo {ext}</kindName>}}. Para hacerlo, cierra esta ventana y presiona <quickLookKey></quickLookKey> para abrir la Vista rápida, o haz doble clic en el archivo para abrirlo en la app asociada.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "dc8224c"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "Esta es la vista en bruto del archivo. Quizá prefieras verlo como {category, select, image {<kindName>imagen</kindName>} document {<kindName>documento</kindName>} other {<kindName>archivo {ext}</kindName>}}. Para hacerlo, cierra esta ventana y presiona <openKey></openKey> (o haz doble clic en el archivo) para abrirlo en la app asociada.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "d292785"
   }
 }

@@ -328,7 +328,7 @@ impl RollbackRunner for StopAfterOneDir {
                     Ok(volume.delete(path).await?)
                 }
                 InverseAct::RemoveFile { volume, path } => Ok(volume.delete(path).await?),
-                InverseAct::Restore { .. } => Err(VolumeError::NotSupported.into()),
+                InverseAct::Restore { .. } | InverseAct::WriteXattr { .. } => Err(VolumeError::NotSupported.into()),
             }
         })
     }
@@ -379,6 +379,21 @@ async fn a_stop_during_the_directory_sweep_ends_the_run() {
     assert!(!exists(&dst, "/outer/inner").await, "deepest-first: that one went");
 }
 
+/// A person pressed Roll back, but the record says who started the question: what a tool's reversal
+/// did stays findable as that tool's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_inverse_row_records_the_initiator_it_was_given() {
+    for initiator in [Initiator::User, Initiator::AiClient, Initiator::Agent] {
+        let (rig, _dst) = copied_onto(1).await;
+        let reversal = rig.reversal("rollback");
+        let original = rig.read_op("op");
+
+        execute_rollback(&rig.vm, &rig.writer, &original, "inv-1", initiator, reversal.runner()).await;
+
+        assert_eq!(rig.read_op("inv-1").initiator, initiator);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_dispatch_names_where_the_reversal_will_act() {
     // The queue row would otherwise be nameless while it works. The name is read
@@ -405,6 +420,23 @@ async fn the_dispatch_names_where_the_reversal_will_act() {
     let plan = rollback_operation(&rig.vm, &rig.writer, "copy-op", |_plan| Ok(())).expect("dispatch");
     assert_eq!(plan.summary.from.as_deref(), Some("/landed"));
     assert_eq!(plan.summary.to, None, "a removal has nowhere to put anything");
+
+    // A cross-volume move creates its destination folders the way a copy does, and
+    // its undo takes them away again: the newest row is one, so nothing goes back.
+    rig.seed(
+        "move-op",
+        OpKind::Move,
+        "src",
+        Some("dst"),
+        RollbackState::Rollbackable,
+        vec![
+            file_unit(0, "src", "/f.txt", "dst", "/landed/f.txt", FILE_BYTES as i64),
+            dir_unit(1, "dst", "/landed"),
+        ],
+    );
+    let plan = rollback_operation(&rig.vm, &rig.writer, "move-op", |_plan| Ok(())).expect("dispatch");
+    assert_eq!(plan.summary.from.as_deref(), Some("/landed"));
+    assert_eq!(plan.summary.to, None, "a created folder is removed, never moved back");
 
     // A move undo takes items FROM where they landed and puts them back.
     let (rig, _src, _dst) = moved_across(1, Duration::ZERO).await;

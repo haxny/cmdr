@@ -7,9 +7,9 @@
   "@suggestedOps.description": {
     "sourceHash": "4d98280"
   },
-  "suggestedOps.approvalNoticeDismiss": "不要再顯示這則提醒",
+  "suggestedOps.approvalNoticeDismiss": "不要再顯示",
   "@suggestedOps.approvalNoticeDismiss": {
-    "sourceHash": "2c23c21"
+    "sourceHash": "f6f62e0"
   },
   "suggestedOps.sweepWhen.justNow": "剛剛建議的",
   "@suggestedOps.sweepWhen.justNow": {
@@ -63,13 +63,13 @@
   "@suggestedOps.action.copy": {
     "sourceHash": "e21f935"
   },
-  "suggestedOps.action.trash": "移至垃圾桶",
+  "suggestedOps.action.trash": "{platform, select, windows {刪除} other {移至垃圾桶}}",
   "@suggestedOps.action.trash": {
-    "sourceHash": "9adcdf3"
+    "sourceHash": "d4f0678"
   },
-  "suggestedOps.action.delete": "刪除",
+  "suggestedOps.action.delete": "{platform, select, windows {永久刪除} other {刪除}}",
   "@suggestedOps.action.delete": {
-    "sourceHash": "e2d0a54"
+    "sourceHash": "45efa80"
   },
   "suggestedOps.action.rename": "重新命名",
   "@suggestedOps.action.rename": {
@@ -83,6 +83,11 @@
   "@suggestedOps.action.extract": {
     "sourceHash": "c15301c"
   },
+  "suggestedOps.groupTitle": "<actionPart>{action}</actionPart> <titlePart>{title}</titlePart>",
+  "@suggestedOps.groupTitle": {
+    "sourceHash": "201c1fc",
+    "sameAsSourceJustification": "Tags and placeholders only. Chinese reads verb-first like English (移動 Old installers), and the single space separates the Han action label from a title that is often Latin, per the catalog's Han–Latin spacing rule; the zh catalog ships the same value."
+  },
   "suggestedOps.approve.move": "移動 {countText} 個{count, plural, other {檔案}}",
   "@suggestedOps.approve.move": {
     "sourceHash": "4c89041"
@@ -91,13 +96,13 @@
   "@suggestedOps.approve.copy": {
     "sourceHash": "e10c490"
   },
-  "suggestedOps.approve.trash": "把 {countText} 個{count, plural, other {檔案}}移至垃圾桶",
+  "suggestedOps.approve.trash": "{platform, select, windows {刪除 {countText} 個{count, plural, other {檔案}}} other {把 {countText} 個{count, plural, other {檔案}}移至垃圾桶}}",
   "@suggestedOps.approve.trash": {
-    "sourceHash": "3c82946"
+    "sourceHash": "fa0db8d"
   },
-  "suggestedOps.approve.delete": "刪除 {countText} 個{count, plural, other {檔案}}",
+  "suggestedOps.approve.delete": "{platform, select, windows {永久刪除 {countText} 個{count, plural, other {檔案}}} other {刪除 {countText} 個{count, plural, other {檔案}}}}",
   "@suggestedOps.approve.delete": {
-    "sourceHash": "218cf04"
+    "sourceHash": "cfb3b70"
   },
   "suggestedOps.approve.rename": "重新命名 {countText} 個{count, plural, other {檔案}}",
   "@suggestedOps.approve.rename": {
@@ -139,17 +144,17 @@
   "@suggestedOps.facts.archive": {
     "sourceHash": "66f4804"
   },
-  "suggestedOps.facts.trash": "垃圾桶",
+  "suggestedOps.facts.trash": "{platform, select, windows {資源回收筒} other {垃圾桶}}",
   "@suggestedOps.facts.trash": {
-    "sourceHash": "4e42c6e"
+    "sourceHash": "7b1fc0a"
   },
   "suggestedOps.facts.severalFolders": "多個資料夾",
   "@suggestedOps.facts.severalFolders": {
     "sourceHash": "7c32950"
   },
-  "suggestedOps.reversible.trash": "可以還原：{count, plural, other {檔案會移到垃圾桶}}",
+  "suggestedOps.reversible.trash": "{platform, select, windows {可以還原：{count, plural, other {檔案會移到資源回收筒}}} other {可以還原：{count, plural, other {檔案會移到垃圾桶}}}}",
   "@suggestedOps.reversible.trash": {
-    "sourceHash": "55bf957"
+    "sourceHash": "e42e327"
   },
   "suggestedOps.reversible.moveBack": "可以還原：Cmdr 可以{count, plural, other {移回原處}}",
   "@suggestedOps.reversible.moveBack": {
@@ -175,13 +180,13 @@
   "@suggestedOps.irreversible.delete": {
     "sourceHash": "e32da9a"
   },
-  "suggestedOps.noTrash": "這個磁碟機沒有垃圾桶",
+  "suggestedOps.noTrash": "{platform, select, windows {這個磁碟機沒有資源回收筒} other {這個磁碟機沒有垃圾桶}}",
   "@suggestedOps.noTrash": {
-    "sourceHash": "38a6adc"
+    "sourceHash": "31f0f36"
   },
-  "suggestedOps.noTrashTooltip": "這些檔案所在的磁碟機沒有垃圾桶，所以你同意之後，它們會被永久刪除。",
+  "suggestedOps.noTrashTooltip": "{platform, select, windows {這些檔案所在的磁碟機沒有資源回收筒，所以你同意之後，它們會被永久刪除。} other {這些檔案所在的磁碟機沒有垃圾桶，所以你同意之後，它們會被永久刪除。}}",
   "@suggestedOps.noTrashTooltip": {
-    "sourceHash": "4327cb2"
+    "sourceHash": "e13c954"
   },
   "suggestedOps.irreversible.overwrite": "無法還原：會取代現有的封存檔",
   "@suggestedOps.irreversible.overwrite": {
@@ -263,6 +268,14 @@
   "@suggestedOps.columnModified": {
     "sourceHash": "0fe1058"
   },
+  "suggestedOps.factUnknownSize": "未知",
+  "@suggestedOps.factUnknownSize": {
+    "sourceHash": "b764cdc"
+  },
+  "suggestedOps.factUnknownDate": "未知",
+  "@suggestedOps.factUnknownDate": {
+    "sourceHash": "b764cdc"
+  },
   "suggestedOps.factChanged": "建議提出後有改動",
   "@suggestedOps.factChanged": {
     "sourceHash": "958780a"
@@ -290,10 +303,6 @@
   "suggestedOps.sourceGone": "這些檔案原本所在的磁碟機已經不在了，所以它們的大小和修改日期是 AI 建議當時的記錄。",
   "@suggestedOps.sourceGone": {
     "sourceHash": "1b30de5"
-  },
-  "suggestedOps.factUnknown": "未知",
-  "@suggestedOps.factUnknown": {
-    "sourceHash": "b764cdc"
   },
   "suggestedOps.includeFile": "包含「{name}」",
   "@suggestedOps.includeFile": {
@@ -427,9 +436,9 @@
   "@suggestedOps.server.sharesAffected": {
     "sourceHash": "390f931"
   },
-  "suggestedOps.indicatorTooltip": "有 AI 建議在等你。按一下就能檢視。",
+  "suggestedOps.indicatorTooltip": "{platform, select, windows {有 AI 建議在等你。選取這裡就能檢視。} other {有 AI 建議在等你。按一下就能檢視。}}",
   "@suggestedOps.indicatorTooltip": {
-    "sourceHash": "4508b0b"
+    "sourceHash": "3c813c4"
   },
   "suggestedOps.newNameTaken": "名稱已被佔用",
   "@suggestedOps.newNameTaken": {

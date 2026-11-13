@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, onTestFinished } from 'vitest'
+import { withCapabilities, withPlatform } from '#lib/platform/test-platform.js'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import {
   validateDisallowedChars,
@@ -125,6 +126,71 @@ describe('validateDirectoryPath', () => {
     const result = validateDirectoryPath('Documents/folder')
     expect(result.severity).toBe('error')
     expect(result.message).toBe('Path must be absolute (start with /)')
+  })
+
+  // The message names the forms the validator accepts on that OS: a drive letter or a share on
+  // Windows, a leading slash elsewhere.
+  it.each([
+    ['macos', 'Path must be absolute (start with /)'],
+    ['windows', 'Path must be absolute (start with a drive letter, like C:\\, or a share, like \\\\server\\share)'],
+    ['linux', 'Path must be absolute (start with /)'],
+  ] as const)('rejects a relative path on %s with that OS’s absolute forms', (platform, message) => {
+    onTestFinished(withPlatform(platform))
+    expect(validateDirectoryPath('Documents/folder')).toEqual({ severity: 'error', message })
+    if (platform === 'windows') {
+      expect(validateDirectoryPath('C:\\Users\\test_user_1').severity).toBe('ok')
+      expect(validateDirectoryPath('\\\\server\\share').severity).toBe('ok')
+    } else {
+      expect(validateDirectoryPath('/home/test_user_1').severity).toBe('ok')
+      expect(validateDirectoryPath('C:\\Users\\test_user_1')).toEqual({ severity: 'error', message })
+    }
+  })
+
+  it('accepts a drive or UNC path, either slash, on Windows', () => {
+    onTestFinished(withPlatform('windows'))
+    expect(validateDirectoryPath('C:/Users/test_user_1').severity).toBe('ok')
+    expect(validateDirectoryPath('C:\\Users\\test_user_1').severity).toBe('ok')
+    expect(validateDirectoryPath('\\\\server\\share\\x').severity).toBe('ok')
+    expect(validateDirectoryPath('/Users/test_user_1').severity).toBe('ok')
+    expect(validateDirectoryPath('Documents\\folder').severity).toBe('error')
+  })
+
+  it('reads `\\` as a separator everywhere in the path on Windows', () => {
+    onTestFinished(withPlatform('windows'))
+    // The home shortcut and a drive-relative path, spelled the way Windows shows them.
+    expect(validateDirectoryPath('~\\Documents').severity).toBe('ok')
+    expect(validateDirectoryPath('\\Users\\test_user_1').severity).toBe('ok')
+    // Names are measured one by one: a deep path of short names is fine, one long name isn't.
+    const deep = 'C:\\' + Array.from({ length: 30 }, () => 'folder-name').join('\\')
+    expect(validateDirectoryPath(deep).severity).toBe('ok')
+    const longName = validateDirectoryPath(`C:\\Users\\${'a'.repeat(255)}\\x`)
+    expect(longName.message).toMatch(/A folder name in the path is too long/)
+  })
+
+  /** #1118: `//server` names no share, so the grammar reads no folder there; say so before the backend does. */
+  it.each(['\\\\server', '//server', '\\\\server\\', '//server/'])('asks for the share in %s on Windows', (path) => {
+    onTestFinished(withPlatform('windows'))
+    expect(validateDirectoryPath(path)).toEqual({
+      severity: 'error',
+      message: 'Add the share’s name after the server, like \\\\server\\share',
+    })
+  })
+
+  it.each(['macos', 'linux'] as const)('keeps `//server` an ordinary absolute path on %s', (platform) => {
+    onTestFinished(withPlatform(platform))
+    expect(validateDirectoryPath('//server').severity).toBe('ok')
+  })
+
+  it.each(['macos', 'linux'] as const)('keeps `\\` a name character on %s', (platform) => {
+    onTestFinished(withPlatform(platform))
+    const oneName = validateDirectoryPath(`/x/${'a'.repeat(200)}\\${'a'.repeat(100)}`)
+    expect(oneName.message).toMatch(/A folder name in the path is too long/)
+    expect(validateDirectoryPath('~\\Documents').severity).toBe('error')
+  })
+
+  it.each(['macos', 'linux'] as const)('rejects a drive-shaped path as relative on %s', (platform) => {
+    onTestFinished(withPlatform(platform))
+    expect(validateDirectoryPath('C:/Users/test_user_1').severity).toBe('error')
   })
 
   it('rejects path with null byte', () => {
@@ -334,6 +400,7 @@ describe('validateExtensionChange', () => {
   })
 
   it('still guards a folder whose extension makes it a macOS package', () => {
+    onTestFinished(withCapabilities('appBundles'))
     expect(validateExtensionChange('Cmdr.app', 'Cmdr.bak', 'no', 'package').severity).toBe('error')
     expect(validateExtensionChange('Plugins', 'Plugins.bundle', 'no', 'folder').severity).toBe('error')
   })
@@ -356,6 +423,7 @@ describe('extensionChangeNeedsConfirmation', () => {
   })
 
   it('asks for a folder that stops or starts being a macOS package', () => {
+    onTestFinished(withCapabilities('appBundles'))
     expect(extensionChangeNeedsConfirmation('Cmdr.app', 'Cmdr.old', 'package')).toBe(true)
     expect(extensionChangeNeedsConfirmation('Library', 'Library.photoslibrary', 'folder')).toBe(true)
     expect(extensionChangeNeedsConfirmation('Cmdr.APP', 'Cmdr', 'package')).toBe(true)

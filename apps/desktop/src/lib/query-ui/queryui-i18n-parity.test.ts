@@ -10,7 +10,7 @@
  * catalog AND here together, never silently.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { beforeEach, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { deriveSizeChip, deriveDateChip, deriveScopeChip } from './filter-chips/filter-chip-state'
@@ -18,6 +18,10 @@ import { byteUnitLabel, buildDatePresets } from './filter-chips/filter-popover-h
 import { patternRowLabel } from './ai-summary'
 import { chipTooltip, modeName, formatAge } from './recent-items/recent-items-utils'
 import type { HistoryEntry } from '#lib/tauri-commands/index.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+// These goldens pin the English a Mac shows, so they read the macOS branch of platform-variant copy.
+beforeEach(() => withPlatform('macos'))
 
 beforeAll(() => {
   _setLocaleForTests('en-US')
@@ -109,8 +113,8 @@ describe('query-ui filter-chip summary parity (en)', () => {
     expect(byKey('today')).toBe('today 0:00')
     expect(byKey('yesterday')).toBe('yesterday 0:00')
     expect(byKey('thisWeek')).toBe('this Sunday 0:00')
-    expect(byKey('thisMonth')).toBe('1st of May 0:00')
-    expect(byKey('lastMonth')).toBe('1st of April, 2026, 0:00')
+    expect(byKey('thisMonth')).toBe('May 1 0:00')
+    expect(byKey('lastMonth')).toBe('April 1, 2026, 0:00')
     expect(byKey('yearStart')).toBe('1st of January, 2026, 0:00')
   })
 })

@@ -31,10 +31,11 @@ const FILES: usize = 100;
 // them, and divides the reply's own ceiling by the plan row), so they're imported rather than
 // restated: this file is what keeps them honest against the real shapes.
 
-/// Every call: the system prompt plus the 21 tool declarations, before the user has said a word.
+/// Every call: the system prompt with its one line per deferred tool, plus the 21 declarations (the core
+/// and the tool-search pair), before the user has said a word.
 const FIXED_OVERHEAD: usize = FIXED_PROMPT_OVERHEAD_TOKENS;
-const SYSTEM_PROMPT_TOKENS: usize = 2_378;
-const TOOL_DECLARATION_TOKENS: usize = 4_729;
+const SYSTEM_PROMPT_TOKENS: usize = 4_006;
+const TOOL_DECLARATION_TOKENS: usize = 4_711;
 
 /// One `image_facts` row at [`OCR_CHARS`] of recognized text: the dominant per-file cost, and
 /// the reason a window has to be sized for the facts rather than for the plan.
@@ -51,7 +52,7 @@ const LISTING_PER_FILE: usize = LISTING_TOKENS_PER_FILE;
 const MEMORY_BLOCK_WRAPPER: usize = 187;
 
 /// The whole 100-file rename turn, prefix included.
-const HUNDRED_FILE_TURN: usize = 43_689;
+const HUNDRED_FILE_TURN: usize = 45_299;
 
 /// A mid-sized budget, what a 128K window resolved to before Automatic spent the whole window.
 /// Not a production number any more; it pins that a 100-file turn fits a modest window, so a
@@ -106,7 +107,7 @@ fn assert_near(measured: usize, documented: usize, what: &str) {
 /// an 11-file `image_facts` batch fit and a 12-file one did not.
 #[test]
 fn every_call_pays_the_pinned_fixed_overhead() {
-    let tools = crate::agent::tools::agent_tool_declarations();
+    let tools = crate::tools::agent_tool_declarations();
     assert_eq!(tools.len(), 21, "the overhead below is the cost of THESE declarations");
 
     let system = estimate_prompt_tokens(&crate::agent::chat::system_prompt::system_prompt(), &[], &[]);
@@ -268,7 +269,7 @@ fn assemble_rename_turn(files: usize, budget: usize) -> (usize, usize, usize) {
         1_100,
     ));
 
-    let tools = crate::agent::tools::agent_tool_declarations();
+    let tools = crate::tools::agent_tool_declarations();
     let system_prompt = crate::agent::chat::system_prompt::system_prompt();
     let real_prefix = PrefixInputs {
         system_prompt: &system_prompt,

@@ -122,6 +122,25 @@ pub trait HostPolicy: Send + Sync {
     /// contended path and no blocking lock. A host that needs to stat things caches
     /// its answer behind a short TTL.
     fn priority_roots(&self, volume_id: &str) -> Vec<PathBuf>;
+
+    /// Whether the disk the index databases live on is below the index's
+    /// free-space threshold right now.
+    ///
+    /// While it is, every volume's writer stops and its index PAUSES, then restarts
+    /// by itself once this answers `false` again (`lifecycle/state/space_pause.rs`).
+    /// The index is a cache; the user's own files need that room more. The host
+    /// owns the reading, the threshold, and the hysteresis around it (so a disk
+    /// hovering at the line can't flap a volume on and off), which is why this is a
+    /// decision rather than a byte count.
+    ///
+    /// Asked by every writer about once a second while it's writing, and by a
+    /// paused volume's waiter every 30 s or more. Nobody asks while nothing writes,
+    /// so the host answers ON DEMAND rather than polling for it: from a reading a
+    /// couple of seconds old at most, and when it has none that fresh, by taking
+    /// one (a cheap local `statfs`-class call on the index's own disk), shared by
+    /// concurrent askers. So unlike [`clearance`](Self::clearance), a call may
+    /// block for that one local reading; ❌ never a network call or a long lock.
+    fn index_storage_low(&self) -> bool;
 }
 
 /// The host that never asks for anything: used until one is installed, and by every
@@ -140,6 +159,10 @@ impl HostPolicy for AlwaysClear {
 
     fn priority_roots(&self, _volume_id: &str) -> Vec<PathBuf> {
         Vec::new()
+    }
+
+    fn index_storage_low(&self) -> bool {
+        false
     }
 }
 
@@ -217,6 +240,8 @@ pub struct FakeHostPolicy {
     app_busy: std::sync::atomic::AtomicBool,
     volume_busy: std::sync::atomic::AtomicBool,
     transfer_running: std::sync::atomic::AtomicBool,
+    /// What [`HostPolicy::index_storage_low`] reports.
+    storage_low: std::sync::atomic::AtomicBool,
     /// How many times [`HostPolicy::clearance`] has been asked. The evidence for the
     /// per-batch-not-per-entry rule.
     calls: std::sync::atomic::AtomicUsize,
@@ -253,6 +278,12 @@ impl FakeHostPolicy {
     /// The transfer finished (any exit path).
     pub fn note_transfer_finished(&self) {
         self.transfer_running.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// The disk the index lives on dropped below (`true`) or climbed back above
+    /// (`false`) the low-disk-space threshold.
+    pub fn note_index_storage_low(&self, low: bool) {
+        self.storage_low.store(low, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// The user has a pane open on `path` on `volume_id`.
@@ -295,6 +326,10 @@ impl HostPolicy for FakeHostPolicy {
             .filter(|(id, _)| id == volume_id)
             .map(|(_, path)| path.clone())
             .collect()
+    }
+
+    fn index_storage_low(&self) -> bool {
+        self.storage_low.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn clearance(&self, _volume_id: &str, _idle_threshold: Duration) -> WorkClearance {
@@ -366,19 +401,19 @@ mod tests {
         let fake = FakeHostPolicy::shared();
         assert!(fake.open_listings().is_empty(), "no panes open yet");
 
-        fake.note_open_listing("root", "/Users/david")
-            .note_open_listing("smb-naspi", "/Volumes/naspi/media");
+        fake.note_open_listing("root", "/Users/test_user_3")
+            .note_open_listing("smb-testshare", "/Volumes/testshare/media");
 
         assert_eq!(
             fake.open_listings(),
             vec![
                 OpenListing {
                     volume_id: "root".into(),
-                    path: PathBuf::from("/Users/david")
+                    path: PathBuf::from("/Users/test_user_3")
                 },
                 OpenListing {
-                    volume_id: "smb-naspi".into(),
-                    path: PathBuf::from("/Volumes/naspi/media")
+                    volume_id: "smb-testshare".into(),
+                    path: PathBuf::from("/Volumes/testshare/media")
                 },
             ]
         );
@@ -407,17 +442,20 @@ mod tests {
         let fake = FakeHostPolicy::shared();
         assert!(fake.priority_roots("root").is_empty(), "nothing noted yet");
 
-        fake.note_priority_root("root", "/Users/david/Downloads")
-            .note_priority_root("smb-naspi", "/Volumes/naspi/media")
-            .note_priority_root("root", "/Users/david");
+        fake.note_priority_root("root", "/Users/test_user_3/Downloads")
+            .note_priority_root("smb-testshare", "/Volumes/testshare/media")
+            .note_priority_root("root", "/Users/test_user_3");
 
         assert_eq!(
             fake.priority_roots("root"),
-            vec![PathBuf::from("/Users/david/Downloads"), PathBuf::from("/Users/david"),]
+            vec![
+                PathBuf::from("/Users/test_user_3/Downloads"),
+                PathBuf::from("/Users/test_user_3"),
+            ]
         );
         assert_eq!(
-            fake.priority_roots("smb-naspi"),
-            vec![PathBuf::from("/Volumes/naspi/media")]
+            fake.priority_roots("smb-testshare"),
+            vec![PathBuf::from("/Volumes/testshare/media")]
         );
     }
 }

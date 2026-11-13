@@ -438,6 +438,76 @@ fn compaction_shrinks_the_log_without_forgetting_what_is_still_in_flight() {
     );
 }
 
+/// Compaction swaps a whole new log in through a rename, ❌ never a truncate and
+/// a rewrite of the same file: a process killed between those two calls leaves
+/// an empty log, and the next launch forgets every record, an aside holding the
+/// user's original included. With the rename, a kill at any point leaves either
+/// the whole old log or the whole new one, and appends after it reach the new.
+///
+/// The test holds the original log open rather than comparing inode numbers:
+/// the churn compacts several times, and a later compaction's scratch file can
+/// reuse the freed original inode (seen on Linux CI), so equal numbers proved
+/// nothing. A held file's inode can't be reused, so its link count says whether
+/// the path still names it.
+#[cfg(unix)]
+#[test]
+fn compaction_swaps_in_a_whole_new_log_rather_than_emptying_the_old_one() {
+    use std::os::unix::fs::MetadataExt;
+
+    let dir = TestDir::new("in_flight_temps_compaction_swap");
+    let data_dir = dir.join("data");
+    std::fs::create_dir_all(&data_dir).unwrap();
+    let log_path = data_dir.join(STORE_FILENAME);
+    let ledger = Ledger::recording_in(&data_dir);
+    let original_log = std::fs::File::open(&log_path).unwrap();
+
+    let state = state(&ledger);
+    let home = || Some(RecordHome::volume_space("in-flight-temps-test-nas-swap"));
+    let long_lived = PathBuf::from("/a-big-download.iso.cmdr-tmp-0000");
+    track_temp(&state, home(), &long_lived);
+    for i in 0..400 {
+        let churn = PathBuf::from(format!("/small-file-{i:04}.txt.cmdr-tmp-{i:04}"));
+        track_temp(&state, home(), &churn);
+        retire_temp(&state, home(), &churn);
+    }
+    let after_compaction = PathBuf::from("/after.bin.cmdr-tmp-9999");
+    track_temp(&state, home(), &after_compaction);
+    ledger.flush_log();
+
+    assert_eq!(
+        original_log.metadata().unwrap().nlink(),
+        0,
+        "compaction must rename a new log into place, not empty and refill the old one"
+    );
+    let first_churned = "/small-file-0000.txt";
+    assert!(
+        std::io::read_to_string(&original_log).unwrap().contains(first_churned),
+        "the replaced log stays whole: it still holds the records written before the swap"
+    );
+    assert!(
+        !std::fs::read_to_string(&log_path).unwrap().contains(first_churned),
+        "the path now reads the compacted log, without the churn that already landed"
+    );
+    let replayed: Vec<PathBuf> = read_recorded(&log_path)
+        .iter()
+        .map(|record| record.path().to_path_buf())
+        .collect();
+    assert_eq!(
+        replayed,
+        vec![long_lived, after_compaction],
+        "the swapped-in log holds what's in flight, and appends after the swap reach it"
+    );
+    let names: Vec<String> = std::fs::read_dir(&data_dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        names,
+        vec![STORE_FILENAME.to_string()],
+        "no compaction scratch file stays behind"
+    );
+}
+
 /// Compaction rewrites the log from what the ledger believes exists, and a
 /// deferred orphan is part of that. If it dropped out here, a busy session
 /// would quietly forget the NAS partial it was holding for the next launch.
@@ -638,7 +708,7 @@ async fn the_sweep_refuses_a_volume_path_that_isnt_one_of_our_scratch_files() {
 
     let volume_id = "in-flight-temps-test-nas-tampered";
     let volume = Arc::new(InMemoryVolume::new("nas"));
-    let precious = PathBuf::from("/papers/taxes.pdf");
+    let precious = PathBuf::from("/documents/taxes.pdf");
     volume.create_file(&precious, b"the user's own file").await.unwrap();
     let next_app = TestOperations::new();
     next_app
@@ -717,7 +787,7 @@ fn state_writing_to_drive(ledger: &Ledger, volume_id: &str, root: &Path) -> Arc<
             .new_operation_state(Duration::from_millis(50))
             .with_sides(Some(TransferSides::new(
                 TransferSide::new("root".to_string(), "Macintosh HD".to_string(), PathBuf::from("/")),
-                TransferSide::new(volume_id.to_string(), "Fältkamera".to_string(), root.to_path_buf()),
+                TransferSide::new(volume_id.to_string(), "Tëstkamera".to_string(), root.to_path_buf()),
             )))
             .with_in_flight_ledger(ledger.clone()),
     )
@@ -785,7 +855,7 @@ fn a_leftover_on_a_removable_drive_waits_for_that_drive_rather_than_being_forgot
     let previous_run = Ledger::recording_in(&data_dir);
 
     let volume_id = "in-flight-temps-test-stick-away";
-    let drive_root = dir.join("Volumes").join("Faltkamera");
+    let drive_root = dir.join("Volumes").join("Testkamera");
     let state = state_writing_to_drive(&previous_run, volume_id, &drive_root);
     let temp = drive_root.join("footage.mov.cmdr-tmp-2468");
     track(&state, ItemKind::Temp, &temp);
@@ -872,12 +942,12 @@ fn an_aside_is_on_disk_before_track_returns_while_a_temp_only_queues() {
     );
 
     let aside = dir.join("holiday.raw.cmdr-temp-6161");
-    let (tracked, returned) = std::sync::mpsc::channel();
+    let (tracked, returned) = mpsc::channel();
     let tracker = {
         let state = Arc::clone(&state);
         let aside = aside.clone();
         let destination = dir.join("holiday.raw");
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             let record = track(
                 &state,
                 ItemKind::FileAside {

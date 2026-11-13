@@ -22,7 +22,7 @@ use tauri_specta::Event;
 
 /// `execute-command`: the single unified menu/cross-window command relay. The
 /// native menu (`menu/menu_handlers.rs`), the MCP dialog/app tools
-/// (`mcp/executor/`), and the settings window's License section all emit this to
+/// (`tools/actions/`), and the settings window's License section all emit this to
 /// the main window, which narrows `command_id` to a registry `CommandId` and
 /// dispatches it. Wire key stays `commandId` via `rename_all`.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
@@ -171,17 +171,8 @@ pub struct McpSettingsClose;
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 pub struct ViewerWordWrapToggled;
 
-/// Which item of the viewer menu bar's Edit submenu was picked. A typed variant rather
-/// than the menu id as a string: the viewer frontend dispatches on it, and an id is a
-/// backend detail nothing across IPC should be matching on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum ViewerEditActionKind {
-    /// Edit > Copy (⌘C).
-    Copy,
-    /// Edit > Select all (⌘A).
-    SelectAll,
-}
+// Which viewer Edit action was picked; the context menus' vocabulary (`cmdr_menu::context`).
+pub use cmdr_menu::context::click::ViewerEditActionKind;
 
 /// `viewer-edit-action`: Edit > Copy or Edit > Select all was picked while a viewer window
 /// had focus. Emitted to that viewer's label.
@@ -229,23 +220,8 @@ pub struct ViewerHistoryAction {
     pub direction: ViewerHistoryDirection,
 }
 
-/// One thing a queue row's menu can do. Pause and Resume share a key but are separate
-/// actions, so the label can say which one this click is, and so a pick that went stale
-/// while the menu was up can be told apart. Its menu ids, labels, and commands live with the
-/// menu builder (`menu/queue_row_menu.rs`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum QueueRowMenuAction {
-    MoveEarlier,
-    MoveLater,
-    Select,
-    Cancel,
-    Dismiss,
-    Show,
-    Pause,
-    Resume,
-    Rollback,
-}
+// One thing a queue row's menu can do: `cmdr_menu::context::popups`, beside the menu it labels.
+pub use cmdr_menu::context::popups::QueueRowMenuAction;
 
 /// `queue-row-context-action`: an item was picked from a queue row's right-click menu. Emitted
 /// to the `queue` window, which runs it on the row it opened the menu over, through the same
@@ -265,7 +241,7 @@ pub struct FunctionKeyBarHideRequested;
 
 /// `tags-skipped`: a color-tag toggle (keyboard command or context-menu circle) left
 /// `count` files alone because their existing tags couldn't be read or fully decoded
-/// (`file_system::tags::toggle_color`). Emitted to the main window, which raises a
+/// (`file_system::tags_io::toggle_color`). Emitted to the main window, which raises a
 /// warning toast, so the person learns why those files didn't change color.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]

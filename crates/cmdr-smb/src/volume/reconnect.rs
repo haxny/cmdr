@@ -23,13 +23,33 @@ use std::time::Duration;
 /// offered for a named login is its own state (the pane names the refusal), anything else asks
 /// for a sign-in. Read by kind, ❌ never the message.
 fn credentials_refusal_state(err: &smb2::Error) -> VolumeConnection {
-    match err.kind() {
+    session_refusal_state(err).unwrap_or(match err.kind() {
         smb2::ErrorKind::GuestSessionRefused => VolumeConnection::GuestSessionRefused,
         _ => VolumeConnection::NeedsCredentials,
+    })
+}
+
+/// A rebuilt session the backend couldn't use, whatever the credentials: its own state, so the
+/// frontend stops a backoff that would only get the same answer. "Always require SMB encryption"
+/// refused it (#966), the server didn't confirm the negotiation, or its share only accepts
+/// encryption the session agreed on no way to do (#931). The two encryption ones by variant,
+/// since smb2 files both under `ErrorKind::Unsupported`.
+fn session_refusal_state(err: &smb2::Error) -> Option<VolumeConnection> {
+    match err {
+        smb2::Error::EncryptionRequired => Some(VolumeConnection::EncryptionRequired),
+        smb2::Error::EncryptionUnavailable { .. } => Some(VolumeConnection::EncryptionUnavailable),
+        _ if err.kind() == smb2::ErrorKind::NegotiateValidationFailed => Some(VolumeConnection::NegotiationInvalid),
+        _ => None,
     }
 }
 
 impl SmbVolumeInner {
+    /// A rebuilt session refused for a tampering signal (an unconfirmed negotiation) reaches the
+    /// security record like a refused reply does: a session build never passes the error funnel.
+    fn report_reconnect_refusal(&self, err: &smb2::Error) {
+        super::session::report_security_refusal(&self.host, &self.volume_id, err);
+    }
+
     /// Cancels the existing watcher task (if any). The watcher exits on its
     /// next `select!` iteration. Best-effort: if the watcher already exited on
     /// a connection error, the send is a no-op.
@@ -59,7 +79,7 @@ impl SmbVolumeInner {
     /// `SmbVolumeInner::do_attempt_reconnect`; the watcher bails on errors and we
     /// respawn here on the next successful reconnect).
     pub(super) fn spawn_watcher(&self, params: &SmbConnectionParams, generation: SessionGeneration) {
-        use crate::build_smb_addr;
+        use crate::smb_addr;
 
         // A retired share no longer owns its volume id, and the watcher is
         // id-scoped: it feeds the listing cache and the index for that id, and
@@ -70,7 +90,7 @@ impl SmbVolumeInner {
         }
 
         let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
-        let addr = build_smb_addr(&params.server, params.port);
+        let (server, port) = (params.server.clone(), params.port);
         let share = params.share_name.clone();
         let username = params.username.clone();
         let password = params.password.clone();
@@ -99,9 +119,12 @@ impl SmbVolumeInner {
         // where `tokio::spawn` panics.
         // The previous watcher's session, if it died on a torn-down connection.
         let replaces = self.retired_watcher_session.lock_ignore_poison().take();
-        self.host.runtime().spawn(super::watcher::run_smb_watcher(
-            addr, share, username, password, volume, replaces, cancel_rx,
-        ));
+        // The address resolves inside the task (`smb_addr` may ask the resolver for a
+        // `.local` name), so spawning stays synchronous.
+        self.host.runtime().spawn(async move {
+            let addr = smb_addr(&server, port).await;
+            super::watcher::run_smb_watcher(addr, share, username, password, volume, replaces, cancel_rx).await;
+        });
 
         if let Ok(mut guard) = self.watcher_cancel.lock() {
             *guard = Some(cancel_tx);
@@ -121,13 +144,56 @@ impl SmbVolumeInner {
     ///   backoff cycle, the watcher-death loop below, or a transfer waiting for this share to come
     ///   back, `crates/cmdr-operations/src/transfer/volume_outage.rs` in the app).
     pub(super) async fn do_attempt_reconnect(&self) -> Result<(), VolumeError> {
-        self.reconnect_once().await.map(|_| ())
+        self.reconnect_once(None).await.map(|_| ())
+    }
+
+    /// Rebuilds the main session `closed`, which the server hung up on while it
+    /// sat idle, with the share still reading `Direct` (`SmbVolume::clone_session`
+    /// found it). The same rebuild as [`Self::do_attempt_reconnect`], announcing
+    /// nothing: the state never left `Direct`, so `transition_to_direct` has no
+    /// flip to report and the pane shows no reconnect. A no-op when a concurrent
+    /// caller already revived it.
+    pub(super) async fn revive_idle_closed(&self, closed: SessionGeneration) -> Result<(), VolumeError> {
+        info!(
+            "SmbVolumeInner::revive_idle_closed(share={:?}): the server closed the idle connection; reconnecting in place",
+            LogPrivate::volume(&self.share_name)
+        );
+        self.reconnect_once(Some(closed)).await.map(|_| ())
+    }
+
+    /// Whether the installed main session is `closed` and its connection is torn
+    /// down: the one case a `Direct` share still needs a rebuild.
+    async fn installed_session_is_closed(&self, closed: Option<SessionGeneration>) -> bool {
+        let Some(closed) = closed else {
+            return false;
+        };
+        self.session
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|s| s.generation == closed && s.client.connection().is_disconnected())
+    }
+
+    /// Whether session `generation` is still installed with its connection up.
+    /// A handle opened on it that lost ITS connection anyway lost a DFS link
+    /// target's (`random_reader.rs`), which leaves the session alone.
+    pub(super) async fn installed_session_is_up(&self, generation: SessionGeneration) -> bool {
+        self.session
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|s| s.generation == generation && !s.client.connection().is_disconnected())
     }
 
     /// [`Self::do_attempt_reconnect`]'s body, answering which credentials a fresh
     /// session came up on, or `None` when one was already live and nothing was
     /// dialed. A sign-in needs the difference before it writes anything down.
-    async fn reconnect_once(&self) -> Result<Option<SmbConnectionParams>, VolumeError> {
+    /// `revive` names a `Direct` share's idle-closed session to rebuild anyway
+    /// ([`Self::revive_idle_closed`]).
+    async fn reconnect_once(
+        &self,
+        revive: Option<SessionGeneration>,
+    ) -> Result<Option<SmbConnectionParams>, VolumeError> {
         // Bail early if `on_unmount` already ran. Doing this before taking the
         // lock means a queued caller doesn't pay the lock-acquisition cost for
         // a volume that's about to be (or already is) gone.
@@ -145,7 +211,7 @@ impl SmbVolumeInner {
             return Err(VolumeError::DeviceDisconnected("SMB volume has been unmounted".into()));
         }
 
-        if self.connection_state() == ConnectionState::Direct {
+        if self.connection_state() == ConnectionState::Direct && !self.installed_session_is_closed(revive).await {
             debug!(
                 "SmbVolumeInner::attempt_reconnect(share={:?}): already Direct, skipping",
                 LogPrivate::volume(&self.share_name)
@@ -211,6 +277,7 @@ impl SmbVolumeInner {
                                 // saved no longer works. Tell the FE so it shows a
                                 // "Sign in" prompt instead of the generic "unreachable".
                                 self.emit_state_change_for_id(credentials_refusal_state(&e2));
+                                self.report_reconnect_refusal(&e2);
                                 return Err(map_smb_error(e2, &share_root));
                             }
                         }
@@ -222,6 +289,7 @@ impl SmbVolumeInner {
                             LogPrivate::volume(&self.share_name)
                         );
                         self.emit_state_change_for_id(credentials_refusal_state(&err));
+                        self.report_reconnect_refusal(&err);
                         return Err(map_smb_error(err, &share_root));
                     }
                 }
@@ -232,6 +300,10 @@ impl SmbVolumeInner {
                     LogPrivate::volume(&self.share_name),
                     e
                 );
+                if let Some(state) = session_refusal_state(&e) {
+                    self.emit_state_change_for_id(state);
+                }
+                self.report_reconnect_refusal(&e);
                 return Err(map_smb_error(e, &share_root));
             }
         };
@@ -310,7 +382,7 @@ impl SmbVolumeInner {
             params_w.password = sign_in.secret.clone();
         }
         // `None`: a session was already live, so nothing proved these credentials.
-        let Some(connected_with) = self.reconnect_once().await? else {
+        let Some(connected_with) = self.reconnect_once(None).await? else {
             return Ok(SignedIn::NOTHING_FILED);
         };
         Ok(self.file_sign_in(&connected_with, &sign_in).await)
@@ -363,10 +435,20 @@ pub(super) const WATCHER_DEATH_RECONNECT_BACKOFF: [Duration; 6] = [
 /// transient (keep backing off). An auth failure (`PermissionDenied`) is terminal:
 /// `do_attempt_reconnect` already re-pulled credentials and emitted `needs_credentials`,
 /// so only the user's "Sign in" (the FE flow) can fix it, and retrying risks
-/// locking the account. Everything else (network down, timeout, server rebooting)
-/// is transient.
-fn reconnect_backoff_should_give_up(err: &VolumeError) -> bool {
-    matches!(err, VolumeError::PermissionDenied { .. })
+/// locking the account. So is a session "Always require SMB encryption" refused
+/// (`EncryptionRequired`): the server answers the same until it or the setting
+/// changes, and the pane already says why. So are a negotiation the server didn't
+/// confirm (`NegotiationInvalid`) and a share whose encryption the session couldn't
+/// agree on (`EncryptionUnavailable`), for the same reason (#931). Everything else
+/// (network down, timeout, server rebooting) is transient.
+pub(super) fn reconnect_backoff_should_give_up(err: &VolumeError) -> bool {
+    matches!(
+        err,
+        VolumeError::PermissionDenied { .. }
+            | VolumeError::EncryptionRequired(_)
+            | VolumeError::NegotiationInvalid(_)
+            | VolumeError::EncryptionUnavailable(_)
+    )
 }
 
 /// Drive backend-autonomous reconnection after the live SMB watcher's session
@@ -445,7 +527,7 @@ pub(super) fn spawn_watcher_death_reconnect(share: SelfHandle<SmbVolumeInner>, g
                 }
                 Err(e) if reconnect_backoff_should_give_up(&e) => {
                     info!(
-                        "smb backend reconnect: '{}' needs credentials ({}); stopping — the Sign-in flow owns recovery",
+                        "smb backend reconnect: '{}' can't come back on its own ({}); stopping: the pane owns recovery",
                         volume_id,
                         LogError(&e)
                     );

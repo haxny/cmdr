@@ -18,19 +18,35 @@ use crate::entry::FileEntry;
 use crate::ignore_poison::IgnorePoison;
 use crate::ignore_poison::RwLockIgnorePoison;
 use crate::metadata::{CarriedMetadata, ClassOutcome, MetadataCaps, MetadataClasses, MetadataReport};
+use crate::os_error::OsErrorClass;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::RwLock;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, RwLock};
 
+pub use device::InMemoryContent;
+use device::{Bandwidth, Yielder};
+use std::sync::atomic::{AtomicU64, Ordering};
+pub use subtree_totals::{HeldAt, SubtreeTotals};
+
+mod carry_on;
+mod device;
+mod imports;
 mod links;
+mod panes;
+mod subtree_totals;
+#[cfg(test)]
+#[path = "in_memory/subtree_totals_test.rs"]
+mod subtree_totals_test;
 mod transfer_holds;
 mod volume_impl;
+mod xattrs;
 
 /// Entry in the in-memory file system.
 struct InMemoryEntry {
     metadata: FileEntry,
-    content: Option<Vec<u8>>,
+    /// `None` for a folder, and for a file built from a listing alone (it reads
+    /// as empty).
+    content: Option<InMemoryContent>,
     /// The classes `FileEntry` has no field for (the user flags and the
     /// xattrs), so the double stores and reports every class a copy carries.
     /// `created_at` and `permissions` stay on `metadata`, where a listing
@@ -45,7 +61,7 @@ struct InMemoryEntry {
 }
 
 impl InMemoryEntry {
-    fn new(metadata: FileEntry, content: Option<Vec<u8>>) -> Self {
+    fn new(metadata: FileEntry, content: Option<InMemoryContent>) -> Self {
         /// Unique across every in-memory volume in the process, so two entries
         /// never share an identity by accident.
         static NEXT_NODE: AtomicU64 = AtomicU64::new(1);
@@ -123,6 +139,10 @@ pub struct InMemoryVolume {
     /// an atomic rename-overwrite. Default `false` (rejects collisions, like SMB /
     /// local / a plain in-memory store).
     sibling_duplicates_allowed: bool,
+    /// `true` once [`Self::with_held_folders_only`] asked for it: a listing of a
+    /// folder this store doesn't hold answers `NotFound`, as a disk does. Default
+    /// `false`, because most tests build files without their parent folders.
+    held_folders_only: bool,
     /// When `true`, [`Volume::delete`] returns an `IoError` instead of removing the
     /// entry. Lets the remote-temp-reaper test prove a best-effort reap DELETE
     /// failure never fails the surrounding edit (the edit commits via a
@@ -135,6 +155,20 @@ pub struct InMemoryVolume {
     /// one poll. Set via [`Self::with_read_chunk_delay`] to model a stream that
     /// arrives over time, so a cancel or a pause has somewhere to land.
     read_chunk_delay: Option<std::time::Duration>,
+    /// One device's throughput, shared by every read stream. `None` (the default)
+    /// streams at memory speed. Set via [`Self::with_bandwidth`].
+    bandwidth: Option<Arc<Bandwidth>>,
+    /// The home folder when this volume stands in for the computer's own disk
+    /// (`Volume::stands_in_for_own_disk`). Set via [`Self::standing_in_for_own_disk`].
+    own_disk_home: Option<PathBuf>,
+    /// Hands the caller's thread back every slice, like a device waiting on I/O.
+    /// `None` (the default) never yields. Set via [`Self::with_yielding`].
+    yielder: Option<Arc<Yielder>>,
+    /// A total size the stored files count against, live. `None` (the default)
+    /// keeps `space_info`'s fixed answer. Set via [`Self::with_capacity`].
+    capacity: Option<u64>,
+    /// The panes a write patches (`with_pane_patches`); `None` patches nothing.
+    pane_patches: Option<panes::PanePatches>,
     /// When set, [`Volume::rename`] returns this error instead of moving the entry,
     /// and the store is left exactly as it was. The variant matters: a caller that
     /// clears the destination on ANY rename failure deletes the user's file over a
@@ -159,6 +193,11 @@ pub struct InMemoryVolume {
     /// readable until then). Default `false`, where a write onto an existing
     /// name refuses whatever the mode. Set via [`Self::with_whole_publish`].
     publishes_writes_whole: bool,
+    /// What [`Volume::continues_writes`] reports, and whether a write that fails
+    /// mid-stream leaves its partial at the name the way a disk does. Default
+    /// `false`, where a failed write leaves nothing. Set via
+    /// [`Self::with_continuable_writes`].
+    continues_writes: bool,
     /// What [`Volume::cut_off_write_may_land_late`] reports. Default `false`;
     /// set via [`Self::with_cut_off_writes_landing_late`].
     cut_off_writes_land_late: bool,
@@ -209,7 +248,7 @@ pub struct InMemoryVolume {
     /// directory keeps the trait's default.
     index_walk_overrides: Vec<(PathBuf, IndexWalk)>,
     /// Live [`Volume::hold_for_transfer`] holds, when counting (`transfer_holds.rs`).
-    transfer_holds: Option<std::sync::Arc<std::sync::atomic::AtomicUsize>>,
+    transfer_holds: Option<Arc<std::sync::atomic::AtomicUsize>>,
     /// What [`Volume::list_directory`] reports as every FILE's modified time,
     /// whatever [`Volume::get_metadata`] answers: an object store's upload
     /// time. `None` (the default) lists the stored time. Set via
@@ -248,13 +287,20 @@ impl InMemoryVolume {
             read_range_log: std::sync::Mutex::new(Vec::new()),
             read_range_unsupported: false,
             sibling_duplicates_allowed: false,
+            held_folders_only: false,
             delete_fails: false,
             read_chunk_delay: None,
+            bandwidth: None,
+            own_disk_home: None,
+            yielder: None,
+            capacity: None,
+            pane_patches: None,
             rename_failure: None,
             rename_to_failing: RwLock::new(HashSet::new()),
             create_directory_not_found: false,
             composes_new_names: false,
             publishes_writes_whole: false,
+            continues_writes: false,
             cut_off_writes_land_late: false,
             renames_by_copy: false,
             holds_links: false,
@@ -406,6 +452,15 @@ impl InMemoryVolume {
     /// exercises mount-root resolution.
     pub fn with_root(mut self, root: impl Into<PathBuf>) -> Self {
         self.root = root.into();
+        self
+    }
+
+    /// Makes [`Volume::list_directory`] answer the way a disk does for a folder
+    /// this store doesn't hold: `NotFound` for a path it has no entry for, and
+    /// `NotADirectory` for a file. The volume root always lists. Off by default:
+    /// most tests list the parent of files they never gave a folder entry.
+    pub fn with_held_folders_only(mut self) -> Self {
+        self.held_folders_only = true;
         self
     }
 
@@ -801,7 +856,86 @@ impl InMemoryVolume {
     /// Hands `recorder` the entry at `path` and every one below it, each named
     /// under `path` as the caller spelled it. Counted the way `scan_for_copy`
     /// counts: a directory flag makes a folder, anything else a file.
-    fn record_subtree(&self, path: &Path, recorder: &dyn super::ScanRecorder) {
+    /// `scan_for_copy`'s count of `path`, leaving out what `mac_only` says to
+    /// below it (never `path` itself: a selected file goes).
+    fn scan_subtree(
+        &self,
+        path: &Path,
+        mac_only: crate::mac_only_files::MacOnlyFiles,
+    ) -> Result<super::CopyScanResult, VolumeError> {
+        let normalized = self.normalize(path);
+        let entries = self.entries.read().map_err(|_| VolumeError::IoError {
+            message: "Lock poisoned".into(),
+            raw_os_error: None,
+        })?;
+
+        // Check if the path is a file
+        if let Some(entry) = entries.get(&normalized)
+            && !entry.metadata.is_directory
+        {
+            return Ok(super::CopyScanResult {
+                file_count: 1,
+                dir_count: 0,
+                total_bytes: entry.metadata.size.unwrap_or(0),
+                // In-memory volume has no hardlinks: footprints are equal.
+                dedup_bytes: entry.metadata.size.unwrap_or(0),
+                top_level_is_directory: false,
+                top_level_modified_at: entry.metadata.modified_at,
+                top_level_created_at: entry.metadata.created_at,
+            });
+        }
+
+        // Recursively scan all descendants
+        let mut file_count = 0;
+        let mut dir_count = 0;
+        let mut total_bytes = 0u64;
+
+        for (entry_path, entry) in entries.iter() {
+            // Skip the root path itself, only count descendants
+            if entry_path == &normalized || !entry_path.starts_with(&normalized) {
+                continue;
+            }
+            if Self::left_out(entry_path, entry, mac_only) {
+                continue;
+            }
+            if entry.metadata.is_directory {
+                dir_count += 1;
+            } else {
+                file_count += 1;
+                total_bytes += entry.metadata.size.unwrap_or(0);
+            }
+        }
+
+        Ok(super::CopyScanResult {
+            file_count,
+            dir_count,
+            total_bytes,
+            // In-memory volume has no hardlinks: footprints are equal.
+            dedup_bytes: total_bytes,
+            // We only reach this branch if the path isn't a known file
+            // entry. In-memory roots and unknown paths both report `true`
+            // to match how callers use the flag (fall through to the
+            // directory-recursion path). Empty roots or unknown paths
+            // behave like empty directories, which is the existing
+            // contract on this backend.
+            top_level_is_directory: true,
+            top_level_modified_at: entries.get(&normalized).and_then(|entry| entry.metadata.modified_at),
+            top_level_created_at: entries.get(&normalized).and_then(|entry| entry.metadata.created_at),
+        })
+    }
+
+    /// Whether a scan under `mac_only` leaves out the descendant at `path`.
+    fn left_out(path: &Path, entry: &InMemoryEntry, mac_only: crate::mac_only_files::MacOnlyFiles) -> bool {
+        path.file_name()
+            .is_some_and(|name| mac_only.leaves_out(name, entry.metadata.is_directory))
+    }
+
+    fn record_subtree(
+        &self,
+        path: &Path,
+        recorder: &dyn super::ScanRecorder,
+        mac_only: crate::mac_only_files::MacOnlyFiles,
+    ) {
         let normalized = self.normalize(path);
         let entries = self.entries.read_ignore_poison();
         match entries.get(&normalized) {
@@ -815,7 +949,7 @@ impl InMemoryVolume {
             let Ok(relative) = entry_path.strip_prefix(&normalized) else {
                 continue;
             };
-            if relative.as_os_str().is_empty() {
+            if relative.as_os_str().is_empty() || Self::left_out(entry_path, entry, mac_only) {
                 continue;
             }
             let as_called = path.join(relative);
@@ -837,7 +971,7 @@ impl InMemoryVolume {
     /// Puts `data` at `path` in one step, replacing a FILE that's there: the
     /// landing of a [`with_whole_publish`](Self::with_whole_publish) write.
     /// A folder at the name is refused, as an object store's would be.
-    fn replace_whole(&self, path: &Path, data: Vec<u8>) -> Result<(), VolumeError> {
+    fn replace_whole(&self, path: &Path, data: InMemoryContent) -> Result<(), VolumeError> {
         let normalized = self.normalize(path);
         let mut entries = self.entries.write_ignore_poison();
         if entries
@@ -852,13 +986,13 @@ impl InMemoryVolume {
 
     /// Puts a fresh file holding `data` at `normalized`, dated now, replacing
     /// whatever entry is there. The caller has already decided it may.
-    fn insert_file(entries: &mut HashMap<PathBuf, InMemoryEntry>, normalized: PathBuf, data: Vec<u8>) {
+    fn insert_file(entries: &mut HashMap<PathBuf, InMemoryEntry>, normalized: PathBuf, data: InMemoryContent) {
         let name = normalized
             .file_name()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_default();
         let metadata = FileEntry {
-            size: Some(data.len() as u64),
+            size: Some(data.len()),
             modified_at: Some(Self::now_secs()),
             created_at: Some(Self::now_secs()),
             permissions: 0o644,
@@ -881,23 +1015,23 @@ impl InMemoryVolume {
         }
     }
 
-    /// `ENOTEMPTY` (macOS's 66) when `path` is a folder that holds something:
+    /// [`OsErrorClass::NotEmpty`] when `path` is a folder that holds something:
     /// the refusal `Volume::delete` and a forced `Volume::rename` both owe, and
-    /// real data-safety logic leans on.
+    /// real data-safety logic leans on. It carries the host's `ENOTEMPTY`, as a
+    /// real disk's refusal would.
     fn refuse_if_held(entries: &HashMap<PathBuf, InMemoryEntry>, path: &Path) -> Result<(), VolumeError> {
         let is_dir = entries.get(path).is_some_and(|e| e.metadata.is_directory);
         if is_dir && entries.keys().any(|k| k.parent() == Some(path)) {
-            return Err(VolumeError::IoError {
-                message: "Directory not empty".into(),
-                raw_os_error: Some(66),
-            });
+            return Err(VolumeError::io_of_class("Directory not empty", OsErrorClass::NotEmpty));
         }
         Ok(())
     }
 
     /// Gets current timestamp as seconds since Unix epoch.
     fn now_secs() -> u64 {
-        std::time::SystemTime::now()
+        // `std`'s clock panics on `wasm32-unknown-unknown`; `rt` reads the page's
+        // there (`DETAILS.md` § "The browser build").
+        crate::rt::wall_now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0)

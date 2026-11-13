@@ -3,6 +3,7 @@
     import ToastContainer from '#lib/ui/toast/ToastContainer.svelte'
     import { trackOwnRect } from '#lib/window-positioning.js'
     import { closeSelfWindow } from '#lib/child-window-close.js'
+    import { showSelfWindow } from '#lib/child-window-show.js'
     import { initWindowSettings, initWindowLanguageSync } from '#lib/settings/window-settings.js'
     import { initAccentColor, cleanupAccentColor } from '#lib/accent-color.js'
     import { initGlassMaterial, cleanupGlassMaterial } from '#lib/glass-material.js'
@@ -198,6 +199,11 @@
             log.error('Failed to initialize debug window appearance: {error}', { error })
         }
 
+        // The opener creates this window hidden; it looks right now, so show it
+        // (`#lib/child-window-show`).
+        await tick()
+        showSelfWindow()
+
         // Save position/size while open so reopening lands in the same spot
         // (in-memory cache, reset on app start).
         unlistenRectTracking = await trackOwnRect('debug')
@@ -311,7 +317,8 @@
         font-size: var(--font-size-sm);
         /* `clip`, not `hidden`: keeps the shell from being a scroll container, so
            no stray absolutely-positioned descendant can scroll the window under
-           the traffic lights. See the matching note in `routes/settings/+page.svelte`. */
+           the traffic lights. See the matching note in `routes/settings/+page.svelte`, and
+           its `@supports not` block for old WebKit, mirrored below. */
         overflow: clip;
         display: flex;
         flex-direction: column;
@@ -320,6 +327,12 @@
            lines up with the NSWindow's rounded corners. */
         border-radius: var(--radius-window);
         outline: none;
+    }
+
+    @supports not (overflow: clip) {
+        .debug-window {
+            overflow: hidden;
+        }
     }
 
     /* `--z-sticky`, not `--z-dropdown`, for the reason spelled out in

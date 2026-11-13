@@ -114,7 +114,8 @@ the enrich/sweep wiring live in `../views/DETAILS.md` (the Finder-tags decision)
 
 Four `$derived displayMode` values, each with its condition:
 
-- `empty`: `stats.totalFiles === 0 && stats.totalDirs === 0`.
+- `empty`: `stats.totalFiles === 0 && stats.totalDirs === 0`. Only the free-space readout shows; the left side stays
+  blank, since the list's own empty state (`../views/EmptyFolderState.svelte`) already says why the pane is empty.
 - `selection-summary`: `selectedCount > 0` (any view mode). Directory recursive sizes are included when available (from
   the drive index). The `hasOnlyDirs` branch shows size triads when `totalSize > 0`; when sizes are unavailable
   (indexing off), it falls back to dir count and percentage.
@@ -157,8 +158,8 @@ Three props exist for the search-results pane, which shows the same footer over 
   more than the pane holds (the row cap, or a walk still filling it). Equal or absent, the line counts files and dirs as
   usual. The numbers themselves come from `../pane/snapshot-stats.ts`, a fold over the snapshot's rows that stands in
   for the stats IPC.
-- `showInFolderShortcut` adds the compact localized “Show in folder” clue with the live display binding for
-  `nav.parent`. `FilePane` reads it through `getFirstShortcutReactive`, so Settings rebinding updates the chip in place.
+- `showInFolderHint` adds the compact localized “Show in folder” clue with a live `nav.parent` `ShortcutChip`, so a
+  Settings rebind updates it in place; with `nav.parent` unbound the clue goes away (`commandHasShortcut`).
 
 ## Phone-storage hint (MTP)
 
@@ -182,6 +183,8 @@ Props: `file: FileEntry`, `syncStatus?: SyncStatus` (picks the sync badge's imag
 - Primary: `<img>` from `getCachedIcon(file.iconId)`.
 - Fallback (cache miss only): bundled macOS default folder/file icon (`static/icons/default-folder.png` /
   `default-file.png`, extracted from the system `GenericFolderIcon`/`GenericDocumentIcon`), chosen by `isFolderIcon`.
+  The URL goes through `$app/paths`' `asset()`, so it holds under any SvelteKit base (the browser demo serves at
+  `/demo`); vitest aliases `$app/paths` to `apps/desktop/src/test-app-paths-shim.ts`.
 - Symlink badge: the `link` glyph via `<Icon>` (size 10, `--color-accent-pop`, a mode-aware higher-contrast accent),
   bottom-right by default, moving to top-left when a sync badge is present.
 - Sync badge: 10×10px `<img>` at bottom-right; image and name come from `getSyncIconPath` / `getSyncStatusLabelKey`

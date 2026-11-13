@@ -38,6 +38,7 @@ vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
 import OperationConflictDialog from './OperationConflictDialog.svelte'
 import { buttonLabel } from './test-button-label'
 import { DECISION_KEYS_ARM_MS } from './decision-keys'
+import { ARM_QUIET_MS } from '#lib/ui/started-elsewhere-guard.js'
 
 function snapshot(over: Partial<OperationSnapshot> = {}): OperationSnapshot {
   return {
@@ -45,7 +46,7 @@ function snapshot(over: Partial<OperationSnapshot> = {}): OperationSnapshot {
     operationType: 'copy',
     status: 'paused',
     source: '/Users/me/Pictures/2026',
-    destination: '/Volumes/Naspolya/Backup',
+    destination: '/Volumes/Testnas/Backup',
     rollbackSupport: 'supported',
     reverses: null,
     error: null,
@@ -62,7 +63,7 @@ function conflictEvent(over: Partial<WriteConflictEvent> = {}): WriteConflictEve
     operationId: 'op-1',
     conflictId: 1,
     sourcePath: '/Users/me/Pictures/2026/sunset.jpg',
-    destinationPath: '/Volumes/Naspolya/Backup/2026/sunset.jpg',
+    destinationPath: '/Volumes/Testnas/Backup/2026/sunset.jpg',
     sourceSize: { kind: 'exact', bytes: 2048 },
     destinationSize: { kind: 'exact', bytes: 1024 },
     sourceModified: 1_700_000_000,
@@ -242,10 +243,24 @@ describe('OperationConflictDialog answered from the keyboard', () => {
 
   function renderArmed(): HTMLElement {
     const host = render()
-    vi.advanceTimersByTime(DECISION_KEYS_ARM_MS)
+    vi.advanceTimersByTime(Math.max(DECISION_KEYS_ARM_MS, ARM_QUIET_MS))
     flushSync()
     return host
   }
+
+  it('keeps a letter out while someone is still typing, past the arming delay', () => {
+    prompt = makePrompt()
+    const host = render()
+    // Typing at a steady pace, as into the rail when a background clash pops up: "a" is Overwrite all.
+    for (let at = 0; at < 3 * DECISION_KEYS_ARM_MS; at += 150) {
+      press(host, { key: 'a', code: 'KeyA' })
+      host.ownerDocument.activeElement?.dispatchEvent(
+        new KeyboardEvent('keyup', { bubbles: true, key: 'a', code: 'KeyA' }),
+      )
+      vi.advanceTimersByTime(150)
+    }
+    expect(resolveConflictPrompt).not.toHaveBeenCalled()
+  })
 
   it('answers with a letter pressed inside the dialog', () => {
     prompt = makePrompt()

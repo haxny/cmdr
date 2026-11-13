@@ -33,7 +33,6 @@ pub(in crate::indexing) mod boot_tree_mounts;
 mod error;
 pub use error::ScanError;
 mod exclusions;
-pub use exclusions::SYSTEM_DIR_EXCLUDES;
 pub(in crate::indexing) use exclusions::*;
 
 mod heartbeat;
@@ -44,6 +43,8 @@ pub(in crate::indexing) use live_emit::{EMIT_INTERVAL, EmitPacer};
 
 mod insert_visitor;
 use insert_visitor::{InsertVisitor, UnreadableIds};
+
+mod refusal;
 
 mod walker;
 // The walker's test-only park point: the real-image vanish pin in `indexing/tests/`,
@@ -110,6 +111,7 @@ const MARK_CHUNK: usize = 10_000;
 fn send_unreadable_marks(ids: &UnreadableIds, writer: &IndexWriter) {
     let batches = [
         (&ids.denied, UnreadableCause::Denied),
+        (&ids.off_limits, UnreadableCause::OffLimits),
         (&ids.abandoned, UnreadableCause::Abandoned),
     ];
     for (ids, cause) in batches {
@@ -254,18 +256,13 @@ impl WalkPolicy {
 
 /// The device a path sits on. On a mount point this is the MOUNTED filesystem's,
 /// which is what makes the difference from its parent's the boundary signal.
-#[cfg(unix)]
+/// `None` where the OS can't name a device, so no walk ever cuts at a boundary there.
 fn device_of(path: &Path) -> Option<u64> {
-    use std::os::unix::fs::MetadataExt;
-    std::fs::symlink_metadata(path).ok().map(|meta| meta.dev())
-}
-
-/// No device identity to compare, so no walk ever cuts at a boundary here. The
-/// LOCAL guarded walker is macOS / Linux only, so nothing reaches this in
-/// practice.
-#[cfg(not(unix))]
-fn device_of(_path: &Path) -> Option<u64> {
-    None
+    std::fs::symlink_metadata(path)
+        .ok()
+        .as_ref()
+        .and_then(cmdr_fs::file_identity::device_of)
+        .map(cmdr_fs::file_identity::DeviceId::raw)
 }
 
 /// One entry a walk discovered, in the shape a live consumer needs it.
@@ -894,7 +891,10 @@ fn run_scan(
         log::info!(
             "Scanner: '{}' stopped being listed, so {} went uncondemned rather than being marked on the word of reads that failed with the drive",
             work.volume_id(),
-            pluralize((condemned.denied.len() + condemned.abandoned.len()) as u64, "dir"),
+            pluralize(
+                (condemned.denied.len() + condemned.off_limits.len() + condemned.abandoned.len()) as u64,
+                "dir"
+            ),
         );
     } else {
         send_unreadable_marks(&condemned, writer);

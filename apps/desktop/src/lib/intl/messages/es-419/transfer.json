@@ -1,7 +1,7 @@
 {
-  "transfer.trash": "{count, plural, one {Se movió {countText} archivo al basurero} many {Se movieron {countText} archivos al basurero} other {Se movieron {countText} archivos al basurero}}",
+  "transfer.trash": "{platform, select, windows {{count, plural, one {Se movió {countText} archivo a la Papelera de reciclaje} many {Se movieron {countText} archivos a la Papelera de reciclaje} other {Se movieron {countText} archivos a la Papelera de reciclaje}}} other {{count, plural, one {Se movió {countText} archivo al basurero} many {Se movieron {countText} archivos al basurero} other {Se movieron {countText} archivos al basurero}}}}",
   "@transfer.trash": {
-    "sourceHash": "feda264"
+    "sourceHash": "fda5c91"
   },
   "transfer.compress.split": "Se comprimió: {phrase}.",
   "@transfer.compress.split": {
@@ -51,8 +51,8 @@
   "@transfer.durabilityUnconfirmedUnnamed": {
     "sourceHash": "b23c4fc"
   },
-  "transfer.metadataLeftBehind": "Este servidor no puede almacenar {classes}, así que esa información se quedó atrás.",
+  "transfer.metadataLeftBehind": "Este destino no puede guardar algunos datos, así que se quedaron atrás: {classes}.",
   "@transfer.metadataLeftBehind": {
-    "sourceHash": "9313d78"
+    "sourceHash": "e1f40c0"
   }
 }

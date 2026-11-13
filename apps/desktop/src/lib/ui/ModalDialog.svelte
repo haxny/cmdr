@@ -22,6 +22,12 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { dependOn } from '#lib/utils/reactivity.js'
     import { providePortalTarget } from './portal-target'
+    import {
+        attachStartedElsewhereGuard,
+        startedElsewhereLine,
+        type StartedElsewhereGuard,
+        type ToolInitiator,
+    } from './started-elsewhere-guard'
 
     interface Props {
         titleId: string
@@ -124,6 +130,21 @@
          * against each other by DOM position. DETAILS § ModalDialog.
          */
         topmost?: boolean
+        /**
+         * Who started this, when a stray keystroke mustn't be able to touch it: it opened by itself,
+         * maybe under someone's typing. It waits for the keyboard to go quiet, keeps focus on the
+         * overlay until a click or Tab, and says who started it (`started-elsewhere-guard.ts`). Read
+         * once, as the dialog opens.
+         */
+        startedBy?: ToolInitiator
+        /**
+         * The same guard for a dialog that opens by itself whoever started the work behind it, as a
+         * running operation's question does: it can land under someone typing anywhere. It names
+         * nobody, and only says the keyboard waits. Read once, as the dialog opens.
+         */
+        opensOnItsOwn?: boolean
+        /** A guarded dialog with no field whose bare letters answer it: they need no click or Tab first. */
+        letterKeysAnswer?: boolean
         /** Renders × button and handles Escape key */
         onclose?: () => void
         /**
@@ -158,9 +179,17 @@
         overlayClass = '',
         closeOnOverlayClick = false,
         topmost = false,
+        startedBy,
+        opensOnItsOwn = false,
+        letterKeysAnswer = false,
         onclose,
         onescape,
     }: Props = $props()
+
+    /** Read once: a host's prop getter may read state that's already gone as the dialog comes down. */
+    const guardedFor = untrack(() => startedBy)
+    const guarded = untrack(() => startedBy !== undefined || opensOnItsOwn)
+    const lettersAnswer = untrack(() => letterKeysAnswer)
 
     /** What Escape does: `onescape` where the dialog gives one, else closing. */
     const escapeAction = $derived(onclose ? (onescape ?? onclose) : undefined)
@@ -193,6 +222,12 @@
     let stopActiveDrag: (() => void) | null = null
 
     const resizeDirections = $derived(resizeDirectionsFor(resizable))
+    /**
+     * Whether `.modal-body` itself is the scroller: a `growDownward` or `resizable` panel
+     * caps its height, so the body takes the overflow, except under `resizable` +
+     * `fillBody`, where the body's own child region scrolls instead.
+     */
+    const bodyScrolls = $derived((growDownward || resizable !== false) && !(resizable !== false && fillBody))
 
     let footerActionsElement: HTMLDivElement | undefined = $state()
     /** How wide the panel must be to hold the footer's buttons on one row; `0` with no footer. */
@@ -476,8 +511,11 @@
         // When a button is focused (user Tab'd to it), let the browser activate
         // that button on Enter instead of firing the dialog's default action.
         // Without this, Tab'ing to Cancel and pressing Enter would still trigger
-        // Copy/Move/etc., which surprises users coming from Windows or the web.
-        if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) {
+        // Copy/Move/etc., which surprises users coming from Windows or the web. Plain Enter
+        // only: ⌘↩ is a dialog's own key from anywhere in it (Multi-rename's Rename, the
+        // Operation log's Roll back), a focused button included.
+        const plainEnter = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+        if (event.key === 'Enter' && plainEnter && event.target instanceof HTMLButtonElement) {
             return
         }
         onkeydown?.(event)
@@ -521,6 +559,23 @@
         return () => { unregisterDialogClose(dialogId, close) }
     })
 
+    let guard: StartedElsewhereGuard | null = null
+    let armed = $state(false)
+
+    // Its own hook, ahead of the one below, so no key slips in ahead of it.
+    onMount(() => {
+        if (!guarded) return
+        guard = attachStartedElsewhereGuard({
+            scope: () => overlayElement,
+            parkFocus: () => overlayElement,
+            tabMovesFocus: true,
+            letterKeysAnswer: lettersAnswer,
+            onArmedChange: (next) => {
+                armed = next
+            },
+        })
+    })
+
     onMount(async () => {
         focusOrigin = captureFocusOrigin()
         if (dialogId) {
@@ -535,7 +590,12 @@
         // field before typing (#84). Otherwise the first field a person can type in,
         // so a dialog opened from a context menu or a shortcut takes keys at once, and
         // the scrim only when there is no such field (Escape and Enter still land).
-        if (overlayElement && !overlayElement.contains(document.activeElement)) {
+        //
+        // A guarded dialog parks on the scrim whatever a child claimed: text that lands in a field
+        // has to follow a click or Tab.
+        if (guarded) {
+            overlayElement?.focus()
+        } else if (overlayElement && !overlayElement.contains(document.activeElement)) {
             if (!dialogElement || !focusFirstField(dialogElement)) overlayElement.focus()
         }
 
@@ -558,6 +618,7 @@
     })
 
     onDestroy(() => {
+        guard?.detach()
         // A dialog can close mid-drag (Escape, or an operation finishing under it);
         // without this its pointer listeners would outlive it on `document`.
         stopActiveDrag?.()
@@ -587,6 +648,7 @@
     aria-labelledby={titleId}
     aria-describedby={ariaDescribedby}
     data-dialog-id={dialogId}
+    data-armed={guarded ? armed : undefined}
     tabindex="-1"
     onkeydown={handleOverlayKeydown}
     onclick={handleOverlayClick}
@@ -623,9 +685,14 @@
                     {@render title()}
                 </h2>
             </div>
-            <div class="modal-body" class:no-footer={!footer}>
+            <div class="modal-body" class:no-footer={!footer} class:scrolls={bodyScrolls}>
                 {@render children()}
             </div>
+            {#if guardedFor}
+                <p class="started-elsewhere" role="status">{startedElsewhereLine(guardedFor, armed)}</p>
+            {:else if guarded && !armed}
+                <p class="started-elsewhere" role="status">{tString('ui.startedElsewhere.keysWait')}</p>
+            {/if}
             {#if footer}
                 <div class="modal-footer">
                     {#if footerLeading}<div class="modal-footer-leading">{@render footerLeading()}</div>{/if}
@@ -749,7 +816,6 @@
     .modal-dialog.grow-downward .modal-body {
         flex: 1 1 auto;
         min-height: 0;
-        overflow: auto;
     }
 
     /* The clipping layer, one level below the panel so the bands can hang over the
@@ -769,7 +835,6 @@
     .modal-dialog.resizable .modal-body {
         flex: 1 1 auto;
         min-height: 0;
-        overflow: auto;
     }
 
     /* `fillBody`: a fixed-height frame (the caller caps it via `containerStyle`).
@@ -952,9 +1017,38 @@
         overflow-wrap: break-word;
     }
 
+    /* The body as the scroller (`bodyScrolls`). The gutter is reserved up front because
+       WebKit lays a scroller's content out as if a classic scrollbar weren't there when
+       it appears inside this flex overlay, so the content ran 17px wider than its box
+       and panned sideways (#889). The right padding gives the gutter back, keeping the
+       content's right edge on the title's inset with or without a visible bar.
+       `DETAILS.md` § "Scrollbar gutters". */
+    .modal-body.scrolls {
+        overflow: auto;
+        scrollbar-gutter: stable;
+        padding-right: calc(var(--spacing-dialog) - var(--spacing-scrollbar-width));
+    }
+
     /* Footerless dialogs: the body owns the bottom padding the footer would give. */
     .modal-body.no-footer {
         padding-bottom: var(--spacing-dialog);
+    }
+
+    .started-elsewhere {
+        margin: var(--spacing-md) var(--spacing-dialog) 0;
+        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary);
+    }
+
+    /* The action a person is about to take reads as not ready yet while the keyboard can't reach it.
+       Opacity would drop the label below AA, so it trades the fill for tokens that hold it. A click
+       still works: only `dialog_confirm` and the mouse get here, and neither is a stray key. */
+    /* allowed-btn-restyle: the one unarmed look, for every dialog this primitive hosts */
+    .modal-overlay[data-armed='false'] .modal-footer-actions :global(.btn-primary),
+    .modal-overlay[data-armed='false'] .modal-footer-actions :global(.btn-danger) {
+        background: var(--color-bg-tertiary);
+        color: var(--color-text-primary);
+        border-color: var(--color-border-strong);
     }
 
     /* Right-aligned action footer (macOS convention: primary action rightmost).

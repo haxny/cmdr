@@ -28,7 +28,9 @@
     const log = getAppLogger('mcp-settings')
 
     const shouldShow = $derived(createShouldShow(searchQuery))
-    const cardVisible = $derived(anyVisible(shouldShow, 'developer.mcpEnabled', 'developer.mcpPort'))
+    const cardVisible = $derived(
+        anyVisible(shouldShow, 'developer.mcpEnabled', 'developer.mcpPort'),
+    )
 
     const defaultDef = { label: '', description: '' }
     const mcpEnabledDef = getSettingDefinition('developer.mcpEnabled') ?? defaultDef

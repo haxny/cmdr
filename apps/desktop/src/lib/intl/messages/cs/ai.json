@@ -27,9 +27,13 @@
   "@ai.toast.readyTitle": {
     "sourceHash": "276c384"
   },
-  "ai.toast.readyDescription": "Zkus vytvořit novou složku (F7) a uvidíš návrhy názvů od AI.",
-  "@ai.toast.readyDescription": {
-    "sourceHash": "b3ae1b2"
+  "ai.toast.readyDescriptionWithKey": "Zkuste vytvořit novou složku (<key></key>) a uvidíte návrhy názvů od AI.",
+  "@ai.toast.readyDescriptionWithKey": {
+    "sourceHash": "5285d4f"
+  },
+  "ai.toast.readyDescriptionWithoutKey": "Zkuste vytvořit novou složku a uvidíte návrhy názvů od AI.",
+  "@ai.toast.readyDescriptionWithoutKey": {
+    "sourceHash": "2ec8316"
   },
   "ai.toast.gotIt": "Rozumím",
   "@ai.toast.gotIt": {
@@ -115,6 +119,22 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
+  "ai.cloudConsent.askCmdr.item.mediaFields": "Podrobnosti o fotkách a skladbách, když je přejmenování použije: datum pořízení, fotoaparát, název, interpret, album a podobně",
+  "@ai.cloudConsent.askCmdr.item.mediaFields": {
+    "sourceHash": "e96157a"
+  },
+  "ai.cloudConsent.askCmdr.item.appState": "Co Cmdr právě dělá: probíhající a minulé operace, otevřená dialogová okna, oblíbené, uložená místa, indexování disků a na kterých složkách nejvíc záleží",
+  "@ai.cloudConsent.askCmdr.item.appState": {
+    "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.settings": "Vaše nastavení Cmdru a klávesové zkratky, včetně složek, které jste vybrali pro indexování obrázků, a adresy vaší služby AI. Všechno, co vypadá jako heslo, klíč nebo token, je zamaskované, stejně jako vaše e‑mailová adresa",
+  "@ai.cloudConsent.askCmdr.item.settings": {
+    "sourceHash": "c7c0657"
+  },
+  "ai.cloudConsent.askCmdr.item.logs": "Nedávné řádky protokolu Cmdru, ve kterých se názvy, cesty, adresy a všechno, co vypadá jako klíč, nejdřív nahradí zástupnými symboly. Pár běžných podrobností zůstane, třeba přípony souborů a obvyklé názvy složek jako Dokumenty",
+  "@ai.cloudConsent.askCmdr.item.logs": {
+    "sourceHash": "7aabf35"
+  },
   "ai.cloudConsent.askCmdr.item.memory": "Poznámky, které si o tobě Cmdr vede, odesílané znovu s každou zprávou",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
@@ -122,6 +142,14 @@
   "ai.cloudConsent.askCmdr.contentsRule": "Cmdr nikdy neodesílá celé soubory, fotky ani miniatury. Když se zeptáš na nějaký soubor, může z něj přečíst omezenou část: několik řádků textu, jen některé stránky PDF spolu s jeho názvem a autorem, seznam souborů v archivu nebo u fotky údaje z fotoaparátu včetně místa, kde byla pořízena. Hledání ve fotkách funguje stejně: text, který Cmdr rozpoznal v odpovídajících fotkách, a jejich značky putují k tvému poskytovateli, aby je mohl najít. Cmdr může navrhovat přejmenování, přesunutí a úklid, ale se souborem se nic nestane, dokud to neschválíš.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
     "sourceHash": "5a378c1"
+  },
+  "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Některý obsah zůstává doma, ať si o něj říká kdokoli: klíče SSH, přihlašovací údaje ke cloudu a k nástrojům, vaše svazky klíčů, data prohlížečů, Mail, Zprávy, Poznámky, vlastní data Cmdru a každý soubor s privátním klíčem. Jejich názvy se ale k vašemu poskytovateli dostat můžou.} windows {Některý obsah zůstává doma, ať si o něj říká kdokoli: klíče SSH, přihlašovací údaje ke cloudu a k nástrojům, přihlašovací údaje systému Windows, data prohlížečů, e‑mailová data, vlastní data Cmdru a každý soubor s privátním klíčem. Jejich názvy se ale k vašemu poskytovateli dostat můžou.} other {Některý obsah zůstává doma, ať si o něj říká kdokoli: klíče SSH, přihlašovací údaje ke cloudu a k nástrojům, vaše klíčenky, data prohlížečů, e‑mailová data, vlastní data Cmdru a každý soubor s privátním klíčem. Jejich názvy se ale k vašemu poskytovateli dostat můžou.}}",
+  "@ai.cloudConsent.askCmdr.protectedContents": {
+    "sourceHash": "a533066"
+  },
+  "ai.cloudConsent.askCmdr.actions": "V chatu, který jste zahájili, může Ask Cmdr aplikaci také ovládat za vás: přejít do složky, vybírat, řadit, otevírat záložky a dialogová okna a připojit místo, které jste si uložili. Při kopírování, přesunu, komprimování, mazání, přejmenování a odvolání operace se pokaždé otevře dialogové okno nebo editor, kde to potvrdíte, a dokud to neuděláte, nic se nestane. Před otevřením souboru, změnou nastavení (kromě vzhledu Cmdru), ukončením, vysunutím disku, odstraněním serveru a změnou indexování se vás nejdřív zeptá. Vytvoření pojmenované složky nebo souboru a označení souborů značkami proběhnou hned a bez ptaní; změnu značek můžete odvolat. Přejmenování a úklid, které připraví jako plán, čekají na vaše schválení.",
+  "@ai.cloudConsent.askCmdr.actions": {
+    "sourceHash": "3a26068"
   },
   "ai.cloudConsent.askCmdr.memory": "Cmdr si o tobě zapisuje poznámky: jak chceš mít věci uspořádané, co už bylo dřív odmítnuto, a cokoli, co si má na tvou žádost zapamatovat. Tyto poznámky se odesílají s každou zprávou, kterou pošleš, dokud existují, a můžou obsahovat text, který Cmdr rozpoznal ve tvých fotkách. Kdykoli si je můžeš přečíst nebo vymazat v nastavení Ask Cmdr.",
   "@ai.cloudConsent.askCmdr.memory": {
@@ -503,21 +531,13 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.keychainTitle": "{op, select, save {Klíč API se nepodařilo uložit: svazek klíčů v macOS odepřel přístup} other {Uložený klíč API se nepodařilo přečíst: svazek klíčů v macOS odepřel přístup}}",
-  "@ai.secretError.keychainTitle": {
-    "sourceHash": "2b2ef89"
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Klíč API se nepodařilo uložit: svazek klíčů v macOS odepřel přístup} other {Uložený klíč API se nepodařilo přečíst: svazek klíčů v macOS odepřel přístup}}} windows {{op, select, save {Klíč API se nepodařilo uložit: Správce přihlašovacích údajů odepřel přístup} other {Uložený klíč API se nepodařilo přečíst: Správce přihlašovacích údajů odepřel přístup}}} other {{op, select, save {Klíč API se nepodařilo uložit: systémová klíčenka odepřela přístup} other {Uložený klíč API se nepodařilo přečíst: systémová klíčenka odepřela přístup}}}}",
+  "@ai.secretError.title": {
+    "sourceHash": "25b34c4"
   },
-  "ai.secretError.keychainBody": "{op, select, save {Otevři Klíčenku a zkontroluj záznam „Cmdr“, nebo ho smaž a zkus klíč uložit znovu.} other {Otevři Klíčenku, najdi záznam „Cmdr“ a uděl přístup, nebo záznam smaž a zadej klíč znovu.}}",
-  "@ai.secretError.keychainBody": {
-    "sourceHash": "8f1380e"
-  },
-  "ai.secretError.keyringTitle": "{op, select, save {Klíč API se nepodařilo uložit: systémová klíčenka odepřela přístup} other {Uložený klíč API se nepodařilo přečíst: systémová klíčenka odepřela přístup}}",
-  "@ai.secretError.keyringTitle": {
-    "sourceHash": "60f5401"
-  },
-  "ai.secretError.keyringBody": "Odemkni klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkus to znovu.",
-  "@ai.secretError.keyringBody": {
-    "sourceHash": "023bde3"
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Otevřete Klíčenku a zkontrolujte záznam „Cmdr“, nebo ho smažte a zkuste klíč uložit znovu.} other {Otevřete Klíčenku, najděte záznam „Cmdr“ a udělte přístup, nebo záznam smažte a zadejte klíč znovu.}}} windows {{op, select, save {Otevřete Správce přihlašovacích údajů a zkontrolujte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zkuste klíč uložit znovu.} other {Otevřete Správce přihlašovacích údajů a najděte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zadejte klíč znovu.}}} other {Odemkněte klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkuste to znovu.}}",
+  "@ai.secretError.body": {
+    "sourceHash": "d65c5e3"
   },
   "ai.secretError.genericTitle": "{op, select, save {Klíč API se nepodařilo uložit.} other {Uložený klíč API se nepodařilo přečíst.}}",
   "@ai.secretError.genericTitle": {
@@ -531,9 +551,9 @@
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeKeychainBody": "Otevři Klíčenku, najdi záznam „Cmdr“ a smaž ho tam.",
-  "@ai.secretError.removeKeychainBody": {
-    "sourceHash": "4e3abe7"
+  "ai.secretError.removeBody": "{platform, select, macos {Otevřete Klíčenku, najděte záznam „Cmdr“ a smažte ho tam.} windows {Otevřete Správce přihlašovacích údajů, v části Přihlašovací údaje systému Windows najděte záznam „Cmdr“ a odstraňte ho tam.} other {Odemkněte klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkuste to znovu.}}",
+  "@ai.secretError.removeBody": {
+    "sourceHash": "3a85511"
   },
   "ai.managed.aiOff": "Tvoje organizace vypnula AI v Cmdru.",
   "@ai.managed.aiOff": {

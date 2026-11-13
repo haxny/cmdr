@@ -27,7 +27,7 @@ use crate::index_host::index;
 use cmdr_index::store::IndexStore;
 use cmdr_index::{CoverageToken, ROOT_VOLUME_ID, ReadPool};
 
-use super::index::{SearchIndex, catch_up_search_index, load_search_index, now_secs};
+use super::index::{SearchIndex, catch_up_search_index, load_search_index};
 
 mod weights;
 use weights::{load_weights, store_weights};
@@ -35,7 +35,8 @@ pub(crate) use weights::{start_importance_weight_subscriber, weights_for};
 
 // ── App data dir (set once at startup) ───────────────────────────────
 
-/// The resolved app data dir, where every `importance-{volume_id}.db` lives. Set
+/// The resolved app data dir, which the importance read API takes to find each
+/// volume's weights (`cmdr_index::importance::read::ImportanceIndex::open`). Set
 /// from app setup (search commands and MCP have no `AppHandle`, so they read it
 /// from here instead of re-resolving), and swapped under a guard by a test that
 /// needs its own — a live search builds a real index DB in there, so a shared path
@@ -55,7 +56,8 @@ pub(crate) fn set_drive_index_dir(dir: PathBuf) {
     *DRIVE_INDEX_DIR.lock_ignore_poison() = Some(dir);
 }
 
-/// The two folders a load reads: the drive index's and the importance store's.
+/// The two folders a load reads from: the drive index's, and the data dir the
+/// importance read API resolves the weights from.
 struct SearchDirs {
     data: PathBuf,
     drive_index: PathBuf,
@@ -159,7 +161,7 @@ pub(crate) fn arenas_built_for_test() -> u64 {
 pub(crate) struct LoadedVolume {
     pub(crate) index: Arc<SearchIndex>,
     pub(crate) pool: Arc<ReadPool>,
-    /// The volume's mount root (`/Volumes/naspi`), or `None` for `root` (whose index
+    /// The volume's mount root (`/Volumes/testshare`), or `None` for `root` (whose index
     /// is `/`-rooted, so paths are already absolute). Read from the index DB's
     /// `volume_path` meta, so it's known even when the volume isn't currently
     /// mounted (an unscoped all-volumes search over an offline drive still reports
@@ -187,6 +189,20 @@ pub(crate) struct LoadedVolume {
 }
 
 impl LoadedVolume {
+    /// A volume built from an arena and a pool a test holds, outside the cache and
+    /// its load gates: the search goldens run over one of these.
+    #[cfg(test)]
+    pub(crate) fn for_test(index: SearchIndex, pool: ReadPool, mount_root: Option<String>) -> Self {
+        Self {
+            index: Arc::new(index),
+            pool: Arc::new(pool),
+            mount_root,
+            generation: 0,
+            coverage_token: CoverageToken::UNINDEXED,
+            read_started_at: std::time::Instant::now(),
+        }
+    }
+
     /// Whether this arena may serve a coverage answer taken at `answered_at` and
     /// carrying `tokens` (Decision 12).
     ///
@@ -364,8 +380,8 @@ pub(crate) fn has_searchable_index(volume_id: &str) -> bool {
 /// The one root function's answer (`location::resolve::volume_root`), so search
 /// strips and prefixes the same root every agent tool checks a location against:
 /// the LIVE registry's root while the volume is mounted, else the persisted
-/// `volume_path` meta. Live first, because a remounted share (`/Volumes/naspi-1`)
-/// still carries its last scan's `/Volumes/naspi` in the meta, and stripping that
+/// `volume_path` meta. Live first, because a remounted share (`/Volumes/testshare-1`)
+/// still carries its last scan's `/Volumes/testshare` in the meta, and stripping that
 /// off a live scope matches nothing. The meta is what an offline volume answers
 /// with; SMB index DBs written before it existed have none, which the next SMB
 /// registration heals. `None` only when neither source has it (an offline volume
@@ -759,6 +775,14 @@ pub(crate) fn start_idle_timer() {
             break;
         }
     }));
+}
+
+/// Seconds since the Unix epoch, for the idle timer's activity stamps.
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
 }
 
 #[cfg(test)]

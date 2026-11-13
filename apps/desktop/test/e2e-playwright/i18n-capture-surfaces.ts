@@ -26,13 +26,15 @@ import {
   openSettingsWindowViaProd,
   closeScopedWindow,
   dispatchMenuCommand,
+  dismissAllToasts,
   getFixtureRoot,
   navigateToRoute,
   TRANSFER_DIALOG,
   pointerClick,
 } from './helpers.js'
 import { recreateFixtures } from '../e2e-shared/fixtures.js'
-import { initMcpClient, mcpNavToPath, mcpAwaitPath } from '../e2e-shared/mcp-client.js'
+import { initMcpClient, mcpCall, mcpNavToPath, mcpAwaitPath } from '../e2e-shared/mcp-client.js'
+import { CLOSED_TAB_HISTORY_DEFAULT, CLOSED_TAB_HISTORY_SIZE } from './closed-tab-history.js'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
 import {
   type SurfaceEntry,
@@ -40,6 +42,7 @@ import {
   captureSurface,
   captureToastSurface,
   focusWindow,
+  hideSettingsFlash,
   keysFor,
   recordStagedSurface,
   settlePaint,
@@ -212,7 +215,7 @@ const SETTINGS_SECTIONS: { path: string[]; readySelector: string; label: string;
     readySelector: '[data-section-id="keyboard-shortcuts"]',
     label: 'settings-keyboard-shortcuts',
   },
-  { path: ['Updates & privacy'], readySelector: '[data-section-id="updates"]', label: 'settings-updates' },
+  { path: ['Updates & privacy'], readySelector: '[data-section-id="updates-and-privacy"]', label: 'settings-updates' },
   { path: ['License'], readySelector: '[data-section-id="license"]', label: 'settings-license' },
   { path: ['Advanced'], readySelector: '[data-section-id="advanced"]', label: 'settings-advanced' },
   ...['Appearance', 'Behavior', 'Indexing', 'AI', 'File systems'].map((parent) => ({
@@ -256,6 +259,7 @@ export async function captureSettingsWindow(
     // non-deterministic, so the loop below deep-links to each section explicitly.
     await focusWindow(settingsPage, 'settings')
     await settingsPage.waitForSelector('.settings-window .section-item', 10000)
+    await hideSettingsFlash(settingsPage)
     await captureCall(settingsPage, 'reset')
     await captureCall<boolean>(settingsPage, 'enable')
 
@@ -332,6 +336,35 @@ async function removeFavoritesAddedSince(main: TauriPage, before: string[]): Pro
   }
 }
 
+const PANES = ['left', 'right'] as const
+
+/** Leaves each pane with its active tab and its pinned ones. A single-tab pane says so, harmlessly. */
+async function closeOtherTabs(): Promise<void> {
+  for (const pane of PANES) {
+    await mcpCall('tab', { pane, action: 'close_others' }).catch(() => {})
+  }
+}
+
+/**
+ * Empties both panes' closed-tab history, so `tab.reopen` takes its "nothing to reopen" branch.
+ * Regression: earlier specs on the shard close tabs, and with any left the command quietly
+ * reopened one, no toast came, and the surface failed now and then.
+ *
+ * The history keeps at least one entry (the cap's minimum is 1), so: trim it to one by
+ * lowering the cap, reopen that one, then put the cap back. Closing the other tabs first
+ * keeps the reopen clear of the per-pane tab limit, whose refusal is a different toast.
+ */
+async function emptyClosedTabHistory(main: TauriPage): Promise<void> {
+  await closeOtherTabs()
+  await mcpCall('set_setting', { id: CLOSED_TAB_HISTORY_SIZE, value: 1 })
+  for (const pane of PANES) {
+    await mcpCall('tab', { pane, action: 'reopen' })
+  }
+  await mcpCall('set_setting', { id: CLOSED_TAB_HISTORY_SIZE, value: CLOSED_TAB_HISTORY_DEFAULT })
+  // A pane whose history was already empty answered its reopen with this very toast.
+  await dismissAllToasts(main)
+}
+
 /**
  * Captures the SNAPSHOT-RESOLVED toast surfaces (command-handler confirmations
  * and the transfer-completion toast). Each follows the `captureToastSurface`
@@ -360,11 +393,16 @@ export async function captureFrontendToasts(
   await removeFavoritesAddedSince(main, favoritesBefore)
 
   // Reopen-closed-tab with empty history (`tab.reopen` → "no recently closed
-  // tabs" warning). At app start nothing has been closed, so the empty branch
-  // fires. The success path emits no toast, so this is the reachable tab toast.
-  await captureToastSurface('toast-tab', report, failed, main, async () => {
-    await dispatchMenuCommand(main, 'tab.reopen')
-  })
+  // tabs" warning). The success path emits no toast, so this is the reachable tab
+  // toast, and it needs the history emptied first.
+  await emptyClosedTabHistory(main)
+  try {
+    await captureToastSurface('toast-tab', report, failed, main, async () => {
+      await dispatchMenuCommand(main, 'tab.reopen')
+    })
+  } finally {
+    await closeOtherTabs()
+  }
 
   // Zoom in (`view.zoom.in` → "Zoom increased to N%" + reset-hint). Resolves
   // `commands.handler.zoomIncreased` plus a `zoomResetHint*` key. Reset the text
@@ -412,7 +450,7 @@ export async function captureFrontendToasts(
  *
  * The fixture `right/` starts empty. Focus the right pane and navigate it there
  * via the production `mcp-nav-to-path` event (the same path the MCP nav tool
- * uses); the list view renders `.empty-folder-message` when the directory has no
+ * uses); the list view renders `.empty-folder-state` when the directory has no
  * entries. Mounted markup, so the normal `captureSurface` rerender path records
  * its keys, no snapshot-before-trigger needed.
  */
@@ -429,7 +467,7 @@ export async function captureEmptyPane(
     // (not the start-path `right/`, which a prior copy or cached listing can leave
     // non-empty) reliably forces a re-listing of an empty directory. Navigate the
     // LEFT (focused) pane so the empty state sits in the visible, focused pane.
-    // The list view renders `.empty-folder-message` when the directory is empty.
+    // The list view renders `.empty-folder-state` when the directory is empty.
     recreateFixtures(getFixtureRoot())
     await ensureAppReady(main)
     await initMcpClient(main)
@@ -437,7 +475,7 @@ export async function captureEmptyPane(
     mkdirSync(emptyDir, { recursive: true })
     await mcpNavToPath('left', emptyDir)
     await mcpAwaitPath('left', 'empty-for-capture')
-    await main.waitForSelector('.empty-folder-message', 5000)
+    await main.waitForSelector('.empty-folder-state', 5000)
     await captureCall(main, 'reset')
     await captureCall<boolean>(main, 'enable')
     return { page: main }

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -9,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -69,6 +69,20 @@ type CheckResult struct {
 	Total       int  // items checked (-1 = N/A)
 	Issues      int  // items needing attention (-1 = N/A)
 	Changes     int  // files modified (-1 = N/A)
+	// MissingEnvironment marks a skip whose cause is this machine, not the tree: Docker down,
+	// a build output that isn't there. Under `--ci` the runner fails it, because a skipped
+	// check leaves its lane green and the lane then saves a marker vouching for checks that
+	// never ran (the CI gate review of 2026-11-05, F5). Locally it stays a skip.
+	MissingEnvironment bool
+}
+
+// SkippedNoEnvironment is a skip because this machine can't run the check (see
+// `CheckResult.MissingEnvironment`). Deterministic skips (macOS only, nothing in the tree to
+// check, the Rust test scope's `none`) stay `Skipped`.
+func SkippedNoEnvironment(reason string) CheckResult {
+	r := Skipped(reason)
+	r.MissingEnvironment = true
+	return r
 }
 
 // Success creates a success result with the given message (no changes made).
@@ -131,10 +145,15 @@ type CheckDefinition struct {
 	CIOnly          bool // true = run only when --ci is set (or when explicitly named via --check)
 	JoinsScopedRuns bool // true = added to every scoped local run (app/tech selector, named checks); cheap doc/size scanners only
 	// IsPreRelease puts the check in the pre-release lane and nowhere else: `pnpm check
-	// --pre-release` runs exactly these (before every release tag, and every six days in
+	// --pre-release` runs exactly these (before every release tag, and nightly in
 	// `slow-checks.yml`), every other run leaves them out, and naming one still runs it. For
 	// gates that guard what a release ships but move too slowly to earn a seat on every run.
 	IsPreRelease bool
+	// NoNodeModules says the check reads nothing a `pnpm install` provides, so
+	// selecting it doesn't install the JS workspace although its App would (every
+	// desktop check does by default). For the Rust lanes the Windows lane runs on a
+	// runner with no Node.
+	NoNodeModules bool
 	// NeedsContainers declares the Docker fixture stacks this check needs
 	// running, and the service set it needs from each. The check runner manages
 	// every named stack's lifecycle for the union of selected checks (see
@@ -192,6 +211,18 @@ type CheckDefinition struct {
 	// suite would only repeat work. Like Disabled, it clears every lane flag and
 	// carries a NotInCI reason (`TestNamedOnlyChecksClaimNoLane`).
 	NamedOnly string
+	// CachedWhenNamed lets a NAMED run of this check reuse a cached pass on
+	// identical inputs, where naming a check otherwise forces it to run. It's
+	// for lanes agents name as a ritual (before every commit, after a CI
+	// failure), where most named runs repeat a pass on unchanged inputs.
+	// `--fresh` still forces a run. Only for checks whose fingerprint covers
+	// everything the verdict depends on.
+	CachedWhenNamed bool
+	// KeyedOnBranchBase adds the branch base (`BranchBase`) to this check's
+	// fingerprint, for a check that chooses its work by diffing against it
+	// (`svelte-tests-related`): the same files under a different base select
+	// different tests, so they're different inputs.
+	KeyedOnBranchBase bool
 	// Inputs lists path globs (relative to repo root) describing what this check
 	// reads. The input-fingerprint cache (see scripts/check/checks/fingerprint.go)
 	// hashes the union of these plus the global inputs (GlobalInputs) and skips
@@ -233,6 +264,20 @@ const ResourceCargoBuildDir = "cargo-build-dir"
 // any lane that runs one of those commands.
 const ResourceAstroGeneratedDir = "astro-generated-dir"
 
+// RustTestScopeEnv narrows the host Rust test lanes to the workspace members a
+// change can affect: "all" (or unset/empty, the default), "none", or a list of
+// package names, as `--print-rust-test-scope` prints it (`rust-test-scope.go`).
+// It lives in this core file because the executor reads it too: a scoped pass
+// covers less than the cache key says, so a run with it set records nothing.
+const RustTestScopeEnv = "CMDR_RUST_TEST_SCOPE"
+
+// RustTestScopeNarrowed reports whether this process runs under a narrowed Rust
+// test scope, which is anything but unset, empty, or "all".
+func RustTestScopeNarrowed() bool {
+	raw := strings.TrimSpace(os.Getenv(RustTestScopeEnv))
+	return raw != "" && raw != "all"
+}
+
 // EffectiveCpuWeight returns the scheduling weight clamped to [1, capacity], so
 // an unset weight counts as light (1) and an over-budget weight can still run
 // once nothing else holds the budget (it never deadlocks the admission gate).
@@ -249,13 +294,13 @@ func (c *CheckDefinition) EffectiveCpuWeight(capacity int) int {
 
 // processTracker keeps track of all running child processes so they can be
 // killed as a group on Ctrl+C. Each command is started with its own process
-// group (Setpgid), so killing -pgid cleans up all its descendants too.
+// group (`ownProcessGroup`), so stopping the group cleans up its descendants too.
 var processTracker = struct {
 	mu    sync.Mutex
 	procs map[*exec.Cmd]struct{}
 }{procs: make(map[*exec.Cmd]struct{})}
 
-// KillAllProcesses sends SIGTERM to the process group of every tracked child, then
+// KillAllProcesses stops the process group of every tracked child, then
 // force-removes any container a check left running.
 //
 // The container part matters because the runner `os.Exit`s straight after this on
@@ -266,8 +311,7 @@ func KillAllProcesses() {
 	processTracker.mu.Lock()
 	for cmd := range processTracker.procs {
 		if cmd.Process != nil {
-			// Kill the entire process group (negative PID).
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+			stopProcessGroup(cmd.Process.Pid)
 		}
 	}
 	processTracker.mu.Unlock()
@@ -302,7 +346,7 @@ func RunCommandTo(cmd *exec.Cmd, stdout, stderr io.Writer) error {
 	cmd.Stderr = stderr
 
 	// Give the child its own process group so we can kill the whole tree.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = ownProcessGroup()
 
 	if err := cmd.Start(); err != nil {
 		return err
@@ -514,6 +558,10 @@ func runESLintCheck(ctx *CheckContext, dir string, extensions []string, requireC
 // runStylelintCheck lints (and locally fixes) CSS and Svelte `<style>` blocks in a given app dir.
 // The app supplies the globs via its own `stylelint` / `stylelint:fix` package scripts.
 func runStylelintCheck(ctx *CheckContext, dir string) (CheckResult, error) {
+	if err := probeStylelintCSSCoverage(dir); err != nil {
+		return CheckResult{}, err
+	}
+
 	findCmd := exec.Command("find", "src", "-type", "f", "-name", "*.css")
 	findCmd.Dir = dir
 	findOutput, _ := RunCommand(findCmd, true)
@@ -543,6 +591,63 @@ func runStylelintCheck(ctx *CheckContext, dir string) (CheckResult, error) {
 		return result, nil
 	}
 	return Success("All CSS valid"), nil
+}
+
+// stylelintProbeCSS breaks `declaration-no-important`, a rule both apps' configs enable.
+const stylelintProbeCSS = "a { color: red !important; }\n"
+
+// probeStylelintCSSCoverage proves the app's stylelint config really lints a plain `.css` file:
+// it lints a known-bad snippet as `src/stylelint-coverage-probe.css` (stdin, nothing written)
+// and requires the finding. A config-wide `customSyntax: 'postcss-html'` once parsed every
+// `.css` as HTML, found no `<style>`, and passed all of them silently (#1056).
+func probeStylelintCSSCoverage(dir string) error {
+	// Stylelint prints its report to stderr when it finds problems and to stdout when not, so
+	// the report goes to a file of its own.
+	reportDir, err := os.MkdirTemp("", "stylelint-probe-")
+	if err != nil {
+		return fmt.Errorf("stylelint coverage probe: %w", err)
+	}
+	defer os.RemoveAll(reportDir)
+	reportPath := filepath.Join(reportDir, "report.json")
+
+	cmd := exec.Command("pnpm", "exec", "stylelint",
+		"--stdin-filename", filepath.Join("src", "stylelint-coverage-probe.css"),
+		"--formatter", "json", "--output-file", reportPath)
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(stylelintProbeCSS)
+	// Stylelint exits 2 on the (wanted) finding, so the verdict comes from the report alone.
+	output, _ := RunCommand(cmd, true)
+	report, _ := os.ReadFile(reportPath)
+	found, err := stylelintReportHasRule(report, "declaration-no-important")
+	if err != nil {
+		return fmt.Errorf("stylelint coverage probe: couldn't read stylelint's JSON report: %w\n%s", err, indentOutput(output))
+	}
+	if !found {
+		return fmt.Errorf("stylelint doesn't lint plain .css files: a probe .css with `!important` passed. " +
+			"Is `customSyntax: 'postcss-html'` set for every file instead of scoped to `**/*.svelte` in `.stylelintrc.mjs`?")
+	}
+	return nil
+}
+
+// stylelintReportHasRule reports whether stylelint's `--formatter json` output carries a warning
+// from the given rule.
+func stylelintReportHasRule(report []byte, rule string) (bool, error) {
+	var results []struct {
+		Warnings []struct {
+			Rule string `json:"rule"`
+		} `json:"warnings"`
+	}
+	if err := json.Unmarshal(report, &results); err != nil {
+		return false, err
+	}
+	for _, r := range results {
+		for _, w := range r.Warnings {
+			if w.Rule == rule {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // runKnipCheck finds unused files, exports, and dependencies in a given app dir.

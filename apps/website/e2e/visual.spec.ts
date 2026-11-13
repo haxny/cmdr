@@ -146,11 +146,13 @@ test.describe('committed baselines', () => {
   })
 
   // The home fold: nav, hero, download split button, theme toggle. Everything below it is copy.
+  // The hero's window holds the live browser demo, which loads after idle and runs real app state,
+  // so its iframe is masked: the shot covers our window, copy, and note, never the app's pixels.
   test('home fold', async ({ page }) => {
     await preparePage(page, 'light')
     await settle(page, '/')
     await expect(page).toHaveScreenshot('home-fold.png', {
-      mask: volatileMasks(page),
+      mask: [...volatileMasks(page), page.locator('[data-live-demo-frame]')],
       maxDiffPixelRatio: 0.01,
     })
   })
@@ -164,10 +166,13 @@ test.describe('committed baselines', () => {
     })
   })
 
-  // The footer is shared by every page, so one shot covers all of them.
+  // The footer is shared by every page, so one shot covers all of them. Shot on the frozen fixture
+  // page, ❌ not `/`: below the landing's copy its top lands on a fractional pixel that moves with
+  // every landing edit, and the shot flipped between 532 and 533 px tall with the footer unchanged
+  // (2026-11-03).
   test('footer', async ({ page }) => {
     await preparePage(page, 'light')
-    await settle(page, '/')
+    await settle(page, '/visual-fixture')
     await expect(page.locator('footer').first()).toHaveScreenshot('footer.png', {
       maxDiffPixelRatio: 0.01,
     })

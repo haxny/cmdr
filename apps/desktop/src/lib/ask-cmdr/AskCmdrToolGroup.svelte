@@ -1,6 +1,6 @@
 <!--
   A run of tool lines with no narration between them, under one quiet header that says what they
-  looked at ("Looked around: 6 folders, 2 searches"). Collapsed, the group is that one line.
+  looked at ("Worked through: 6 folders, 2 searches"). Collapsed, the group is that one line.
 
   Open state lives in `ask-cmdr-tool-groups.svelte.ts`, keyed by the group's first line, never
   here: the rail keys messages by index, so local state would jump on a prepend. The header is NOT
@@ -57,7 +57,7 @@
         <span class="chevron">
             <Icon name={open ? 'chevron-down' : 'chevron-right'} size={13} aria-hidden="true" />
         </span>
-        <span class="summary">{summary}</span>
+        <span class="summary" data-find-region>{summary}</span>
     </button>
     {#if open}
         <div class="group-body" id={bodyId} bind:this={bodyEl}>

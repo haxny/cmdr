@@ -7,6 +7,7 @@
  * comes from "Choose an app…" with the picker mocked.
  */
 
+import { withCapabilities } from '#lib/platform/test-platform.js'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
 import OpenRulesCard from './OpenRulesCard.svelte'
@@ -27,12 +28,6 @@ vi.mock('#lib/settings/index.js', async (importOriginal) => ({
   getSetting: (id: string) => settingsMap[id],
   setSetting: (id: string, value: unknown) => setSetting(id, value),
   onSpecificSettingChange: () => () => {},
-}))
-
-const isMacOS = vi.hoisted(() => vi.fn(() => true))
-vi.mock('#lib/shortcuts/key-capture.js', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  isMacOS: () => isMacOS(),
 }))
 
 const openAppPicker = vi.hoisted(() => vi.fn())
@@ -92,7 +87,7 @@ beforeEach(() => {
   settingsMap[RULES_ID] = { pdf: PREVIEW, epub: PDFCRAFT, 'tar.gz': PREVIEW }
   setSetting.mockClear()
   openAppPicker.mockReset()
-  isMacOS.mockReturnValue(true)
+  withCapabilities('getInfo')
 })
 
 afterEach(() => {
@@ -173,7 +168,7 @@ describe('OpenRulesCard', () => {
   })
 
   it('renders nothing off macOS', async () => {
-    isMacOS.mockReturnValue(false)
+    withCapabilities()
     const target = await mountCard()
     expect(target.querySelector('[data-test="open-rules-card"]')).toBeNull()
   })

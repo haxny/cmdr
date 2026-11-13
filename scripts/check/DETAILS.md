@@ -35,10 +35,11 @@ pnpm check --ci --fail-fast
 Positional args select what to run: check IDs/nicknames, app names (`desktop`, `website`, `api-server`, `scripts`), and
 tech groups (`rust`, `svelte`, `go`), in any mix, space- or comma-separated, with flags anywhere in between
 (`parseInterspersed` re-parses around positionals since Go's stdlib `flag` stops at the first one). Named checks run
-even if slow or CI-only; app/group selectors keep the default lanes. `ValidateCheckNames` rejects any check ID or
-nickname that would shadow a group/app keyword (`reservedSelectorNames` in `main.go`). A selector that matches nothing
-prints `unknown check or group`, names the accepted spellings closest to it, and exits 1, leaving a row behind for the
-naming review (§ "The unrecognized-name log").
+even if slow or CI-only, and skip the cache unless they're `CachedWhenNamed` (§ "Input fingerprint cache"); app/group
+selectors keep the default lanes. `ValidateCheckNames` rejects any check ID or nickname that would shadow a group/app
+keyword (`reservedSelectorNames` in `main.go`). A selector that matches nothing prints `unknown check or group`, names
+the accepted spellings closest to it, and exits 1, leaving a row behind for the naming review (§ "The unrecognized-name
+log").
 
 - **`--app NAME`**: Run checks for specific apps (repeatable or comma-separated)
 - **`--rust`, `--rust-only`**: Run only Rust checks (desktop)
@@ -51,7 +52,8 @@ naming review (§ "The unrecognized-name log").
 - **`--only-slow`**: Run only slow checks
 - **`--fast`**: Run only the curated fast pre-commit check set. Errors out with `--include-slow` / `--only-slow`; named
   checks bypass both
-- **`--fresh`**: Bypass the input-fingerprint cache: run everything selected, then refresh it
+- **`--fresh`**: Bypass the input-fingerprint cache: run everything selected, then refresh it. The way to re-run a named
+  `CachedWhenNamed` lane on unchanged inputs
 - **`--exact`**: Run only the selected checks, without the whole-repo doc lanes a scoped run adds (§ "Scoped runs")
 - **`--fail-fast`**: Stop on first failure
 - **`--no-log`**: Disable the CSV logs (all four of them) and the saved outputs
@@ -64,6 +66,9 @@ naming review (§ "The unrecognized-name log").
   stale binary. Waits out a warming worktree, skips the main-clone guard (a build writes nothing tracked), and `--fresh`
   forces the compile. It shares `EnsureE2EBinary` with the Playwright lane: `checks/DETAILS.md` § "The Playwright lane's
   binary is fingerprinted"
+- **`--print-rust-test-scope REF`**: Print the `CMDR_RUST_TEST_SCOPE` value for the change since git ref `REF` (`-`
+  reads the changed paths from stdin) as the only stdout line, the reasons on stderr, and exit. Never fails: any error
+  prints `all`. What it computes and how the Rust test lanes take it: `checks/DETAILS.md` § "The Rust test scope"
 - **`-h`, `--help`**: Show help message
 
 `--graph` honors the same selectors (positional or flag form), so `pnpm check rust --graph` graphs only the Rust checks.
@@ -236,13 +241,22 @@ pnpm check [flags]
   value itself. `stacklease.go` keeps the core (`Acquire`, `decideAction`, `Reconcile`, `Release`, `PrintStatus`,
   service resolution); `log.go` the two log sinks and the `OnReconcileStart`/`OnTeardown` hooks; `confighash.go` the
   config-hash stamp and compare; `leases.go` the per-holder lease files and the dead-PID sweep; `keymaterial.go` the
-  host-key-material heal/wait pair; `soloreset.go` the resets a lease runs when it starts alone; `lock.go` the flock,
-  `compose.go` the real `Composer`
+  host-key-material heal/wait pair; `soloreset.go` the resets a lease runs when it starts alone; `lock.go` the stack
+  lock (on `filelock`), `compose.go` the real `Composer`
+- **`filelock/`**: The one exclusive file lock, an arm per OS (`flock` on Unix, `LockFileEx` on Windows), held by
+  `stacklease` and the CSV logs. With it and `checks/procgroup_*.go` (a child's own process group, and stopping it), the
+  runner builds for Windows, which `scripts-go-vet` holds it to (a `GOOS=windows` pass over this module)
 - **`stack-lease/`**: Thin `package main` CLI onto `stacklease` (`acquire`/`release`/`reconcile`/`status`, each taking
   the stack name first) that the bash scripts shell out to
 - **`linux-cache/`**: `package main` CLI (`seed` / `promote`) that `scripts/worktree-hooks/` shells out to, handing the
   Linux lanes' target volume between the main clone and a worktree with the lanes' own names and labels from `checks`.
-  Outside `checks/` because no check reaches it, so the cache has nothing to fingerprint it for
+  Outside `checks/` because no check reaches it, so the cache has nothing to fingerprint it for. Each handoff
+  cross-builds `target-sweep/` and runs it in the copy container
+- **`targetsweep/`**: Library: the Linux target volume's mark-and-sweep (stream parsing, the pure `plan`, the filesystem
+  around it), plus the names the Linux lanes record under. Mechanism: `checks/DETAILS.md` § "The target volume sweeps
+  itself"
+- **`target-sweep/`**: Thin `package main` CLI onto `targetsweep`, built for Linux and run only inside the handoff
+  container
 - **`checks/`**: One file per check, plus `common.go` (shared utils) and `registry.go` (the `AllChecks` ordered list)
 
 ## Runner-level patterns
@@ -343,27 +357,29 @@ lock".
 check (positionally or via `--check`) implicitly includes slow checks (`includeSlow = len(checkNames) > 0`); group/app
 selectors don't.
 
-**Fast lane (`--fast`):** `IsFast: true` marks the curated pre-commit check set: 72 checks, about 6 s wall even with
-`--fresh` (verified on the M1 Max agent box, `pnpm check --fast --ci --fresh`, 2026-10-13), intended to run before every
-commit. Its budget is 5–10 s, so formatters, test suites, typecheckers, `knip`, and the i18n generator-freshness lanes
-stay in the default lane. It's an editorial pick, not a timing-derived list (see Key decisions below). Named check
-invocations bypass the filter so `pnpm check --fast svelte-check` still runs svelte-check. Mutually exclusive with
-`--include-slow` / `--only-slow` — combining them errors out, since the lanes are intentionally separate.
+**Fast lane (`--fast`):** `IsFast: true` marks the curated pre-commit check set: 79 checks (2026-11-05), about 9 s wall
+even with `--fresh` (verified on David's laptop, `pnpm check --fast --fresh`, 2026-11-04), intended to run before every
+commit. Its budget is 5–10 s, so formatters, test suites, typecheckers, and the i18n generator-freshness lanes stay in
+the default lane. The desktop `knip` is the one Node-booting exception: 3.4 s alone, +1.2 s on the whole lane, and its
+config hints otherwise only ever showed up as a red CI run (2026-11-03). It's an editorial pick, not a timing-derived
+list (see Key decisions below). Named check invocations bypass the filter so `pnpm check --fast svelte-check` still runs
+svelte-check. Mutually exclusive with `--include-slow` / `--only-slow` — combining them errors out, since the lanes are
+intentionally separate.
 
 **Pre-release lane:** `IsPreRelease: true` marks the gates that guard what a release ships but move too slowly to earn a
 seat on every run: today `clippy-mimalloc` and `desktop-bundle-size`. `pnpm check --pre-release` runs exactly these;
 every other run (default, `--fast`, `--include-slow`, `--only-slow`, `--ci`) leaves them out (`FilterPreReleaseChecks`,
 second in `applyLaneFilters`). Naming one still runs it. `--pre-release` doesn't combine with `--fast` /
 `--include-slow` / `--only-slow`. Two places run it: `scripts/release.sh` (`--pre-release --ci`, before any version
-bump, so a red gate stops the release untagged) and `slow-checks.yml`'s macOS `pre-release` job every six days (macOS
-because `clippy-mimalloc` lints macOS-only code and skips elsewhere). `ci-coverage` counts a workflow line running
+bump, so a red gate stops the release untagged) and `slow-checks.yml`'s macOS `pre-release` job nightly (macOS because
+`clippy-mimalloc` lints macOS-only code and skips elsewhere). `ci-coverage` counts a workflow line running
 `scripts/check ... --pre-release` as a reference to every pre-release check, so they carry no `NotInCI` reason.
 
 **Decision**: a pre-release lane that FAILS. **Why**: `clippy-mimalloc` (~120 s, weight 8) never failed in the check log
 from 2026-07-19 to 2026-10-29, and `desktop-bundle-size` did a full frontend build to print a warning nobody read,
-because a warning logs as a pass. Gating the release (plus a six-day CI run, so a break surfaces before release morning)
+because a warning logs as a pass. Gating the release (plus a nightly CI run, so a break surfaces before release morning)
 keeps both meaningful at a fraction of the cost. `module-cycles` stays where it is: it already fails, and `ci.yml`'s
-macOS lane (`macos-lane.yml`) runs it on every push, which a six-day cadence would weaken.
+macOS lane (`macos-lane.yml`) runs it on every push, which a nightly cadence would weaken.
 
 **CI-only checks:** `CIOnly: true` marks checks that run only in `--ci` mode (currently `cargo-udeps`, `jscpd-rust`, and
 the four real-API `<provider>-smoke` lanes). They're silently dropped from local runs (no SKIPPED line) and are not
@@ -615,8 +631,18 @@ entry. Warns aren't cached because warn-only checks are cheap and their messages
 - `--fresh` (or `CMDR_CHECK_NO_CACHE=1`) bypasses the cache: runs everything selected, then refreshes the entries.
 - `--ci` always runs fresh and never writes the cache. **CI is the authoritative backstop against a wrong `Inputs`
   list** — a too-narrow `Inputs` can only mask a regression locally until the next CI run, never ship one.
-- Explicitly NAMED checks (positional or `--check`) always run fresh, matching the existing "named ⇒ actually run"
-  escape hatch. Group/app selectors stay cache-aware.
+- A run that NAMES checks (positional or `--check`) runs fresh, matching the "named ⇒ actually run" escape hatch, with
+  one exception: a named check carrying `CachedWhenNamed` reads the cache like an unnamed one, and prints `OK (cached)`
+  on identical inputs. Everything else in that run (other named checks, the scoped doc lanes) still runs fresh.
+  Group/app selectors stay cache-aware.
+- **`CachedWhenNamed`** is for lanes agents name as a ritual: `svelte-tests-related` (named before every commit) and
+  both `eslint-typecheck-*` lanes (named after a CI failure). Before it, 94 of 403 `svelte-tests-related` passes in two
+  weeks (2.6 h) repeated the previous run's result within the hour
+  (`docs/notes/performance/local-check-lanes-2026-11-05.md`). Opt a lane in only when its fingerprint covers everything
+  its verdict depends on: `svelte-tests-related` picks its tests by diffing against the branch base, so it also carries
+  `KeyedOnBranchBase`, which adds `BranchBase` (the merge base with `origin/main`, else HEAD) to its fingerprint; a
+  rebase or a fetch that moves the base is a miss. An unresolvable base keys the fingerprint uniquely, so nothing hits
+  or records. `TestPlanNamedCheckCachedWhenNamedHitsCache` pins the behavior.
 
 **Ordering (load-bearing):** planning happens BEFORE pnpm install and SMB/Docker bring-up, so a run whose node/SMB
 checks are all cache hits never installs deps or starts a container. A cached dependency is absent from the run set, so
@@ -639,9 +665,10 @@ orchestrator), `registry.go`, `inputs.go`, `fingerprint.go`, `cache.go`, `runner
 `test-log.go`, `fixture-stacks.go`, `smb_ports.go`, `sftp_ports.go`, plus `go.mod`, `go.sum`, `scripts/check.sh`, and
 `.mise.toml`. Package `main` imports `checks` and never the reverse, so nothing a check reaches can reveal that the
 EXECUTOR uses a symbol; `TestRunnerCoreCoversWhatTheExecutorReaches` walks package `main`'s `checks.X` references and
-fails when one resolves to a non-core file. Three names are exempt with a reason at the declaration site:
-`NightlyToolchain` (`--print-nightly`), `CargoModulesVersion` (`--print-cargo-modules-version`), and `BuildDocGraph` /
-`DocGraph` (the `--docs-graph` renderer), none of which runs during a check.
+fails when one resolves to a non-core file. A few names are exempt with a reason at the declaration site:
+`NightlyToolchain` (`--print-nightly`), `CargoModulesVersion` (`--print-cargo-modules-version`), `NextestVersion`
+(`--print-nextest-version`), `ComputeRustTestScope` (`--print-rust-test-scope`), and `BuildDocGraph` / `DocGraph` (the
+`--docs-graph` renderer), none of which runs during a check.
 
 **The per-check half (`runner-sources.go`)** is derived from the AST at plan time, because the whole runner is ONE Go
 package and package-level analysis buys nothing. Two rules, no type information:
@@ -825,7 +852,7 @@ On macOS the dev profile keeps debuginfo unpacked: a test binary carries only a 
 files beside it in `target/debug/deps`. Every recompile of a unit writes a full new generation of them under a new
 session suffix, and nothing ever deletes the old one. A worktree reached 457k entries there, and the Rust lanes stalled
 on it: the first NSURL call in each test process (`CFBundleGetMainBundle`) `readdir`s the binary's own directory, and
-~16 processes doing that at once blew 5 s test waits (vdavid/cmdr#357).
+~16 processes doing that at once blew 5 s test waits (getcmdr/cmdr#357).
 
 `pruneStaleRcguIfNeeded` (`rcgu_prune.go`) runs after the cache plan, before any lane starts, and only when a cache-miss
 lane holds `ResourceCargoBuildDir`. It groups the objects by unit (`<crate>-<hash>`) and generation (the session suffix,
@@ -1069,17 +1096,17 @@ filter (same escape hatch as `IsSlow` and `CIOnly`).
 **Decision**: the fast lane holds scanners, not tools that boot a toolchain, and it judges a check by its `--fresh`
 cost. **Why**: with `--fresh` the lane took 54 s, almost all of it a long tail of lanes that start a compiler, a test
 runner, or a whole-tree generator: `message-keys-fresh` (33 s), `message-keys-unused` (24 s), `go-tests`,
-`i18n-termbase`, `staticcheck`, `api-server-tests`, `knip`, `go-vet`, `macos-symbol-floor`, the dashboard's
-svelte-check, tests, and knip, `e2e-linux-typecheck`, `api-server-typecheck`, and `go-version-single-source`. Moving
-them to the default lane cut it to ~6 s (2026-10-13). The two message-key lanes came back once they stopped scanning per
-key: the codegen dropped its dead-key scan (`message-keys-unused` owns that question) and the Go check matches every key
-in one Aho-Corasick pass per file, taking them from 27–35 s and 22–27 s to ~0.5 s and ~0.7 s wall (5,189 keys, 3,967
-files, load ~90, `pnpm check <id> --fresh`, 2026-10-29). The formatters (`oxfmt`, `rustfmt`) left too: the git hooks
-format staged files at commit and the whole repo at push (`docs/tooling/git-hooks.md`), so a formatter in `--fast`
-caught nothing the next commit wouldn't. `FilterFastChecks` keeps only `IsFast` entries and a `DependsOn` edge to a
-check outside the run counts as satisfied, so a setup step (`api-server-worker-types`, `dashboard-svelte-kit-sync`) is
-fast exactly when one of its dependents is; both left with theirs. The scanners that catch real failures stay
-(`macos-availability`, `discarded-outcome`).
+`i18n-termbase`, `staticcheck`, `api-server-tests`, `knip` (the desktop one is back, see "Fast lane" above), `go-vet`,
+`macos-symbol-floor`, the dashboard's svelte-check, tests, and knip, `e2e-linux-typecheck`, `api-server-typecheck`, and
+`go-version-single-source`. Moving them to the default lane cut it to ~6 s (2026-10-13). The two message-key lanes came
+back once they stopped scanning per key: the codegen dropped its dead-key scan (`message-keys-unused` owns that
+question) and the Go check matches every key in one Aho-Corasick pass per file, taking them from 27–35 s and 22–27 s to
+~0.5 s and ~0.7 s wall (5,189 keys, 3,967 files, load ~90, `pnpm check <id> --fresh`, 2026-10-29). The formatters
+(`oxfmt`, `rustfmt`) left too: the git hooks format staged files at commit and the whole repo at push
+(`docs/tooling/git-hooks.md`), so a formatter in `--fast` caught nothing the next commit wouldn't. `FilterFastChecks`
+keeps only `IsFast` entries and a `DependsOn` edge to a check outside the run counts as satisfied, so a setup step
+(`api-server-worker-types`, `dashboard-svelte-kit-sync`) is fast exactly when one of its dependents is; both left with
+theirs. The scanners that catch real failures stay (`macos-availability`, `discarded-outcome`).
 
 **Decision**: cheap checks that never fail go to the default lane too. **Why**: a fast-lane slot is a promise of
 pre-commit signal, and these gave none: `dashboard-stylelint`, `dashboard-import-cycles`, `btn-restyle`,

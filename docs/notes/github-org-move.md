@@ -19,8 +19,6 @@ what's identity-bound) is in the issue. Delete this note once the move is done a
   is `scripts/org-move/rules.go`: the file types it rewrites, the paths it leaves alone (each with a reason), the
   mentions it keeps wherever they appear, and hand-written edits a rename can't express. It's idempotent, prints every
   change and every kept mention by reason, and exits 1 on a mention no rule covers or an edit whose anchor is gone.
-- **The `worktree-org-move-swap-v2` branch is a preview** of the script's output (2026-10-22, `-cutoff v0.55.0`, 116
-  files) for review. ❌ Don't rebase or land it: `main` moves too fast. Regenerate on the day.
 - **What the swap rewrites**: `github.com/vdavid/cmdr`, `git@github.com:vdavid/cmdr`, `repos/vdavid/cmdr`,
   `-R`/`--repo vdavid/cmdr`, bare `vdavid/cmdr` and `vdavid/cmdr#N`, and the runner service name
   `actions.runner.vdavid-cmdr.*`.
@@ -80,7 +78,14 @@ what's identity-bound) is in the issue. Delete this note once the move is done a
    one owner, so the `vdavid` one sees nothing in the org, and failures look like plain 404s); an agent stores it as
    `GH_TOKEN` in the M1's sops store. David regenerates `LHCI_GITHUB_APP_TOKEN` for the org install of Lighthouse CI; an
    agent sets it with `gh secret set LHCI_GITHUB_APP_TOKEN -R getcmdr/cmdr`.
-8. **Agent: run the swap on fresh `main` and land it.**
+8. **Agent: copy the browser demo images to the org.** `ghcr.io/vdavid/cmdr-demo` is a package of David's account, and
+   packages don't move with the repo. Copy every tag (at least the latest release's and the pre-cutover content-keyed
+   one in `scripts/released-demo.sh`) with
+   `docker buildx imagetools create -t ghcr.io/getcmdr/cmdr-demo:<tag> ghcr.io/vdavid/cmdr-demo:<tag>`, which keeps the
+   digests, so the attestations still match. Needs `gh auth refresh -s write:packages` and `docker login ghcr.io`. Then
+   David sets github.com/orgs/getcmdr/packages/container/cmdr-demo/settings to public and gives the `cmdr` repo Actions
+   write access there. `released-demo.sh` then resolves the image under the org and accepts the pre-move signer.
+9. **Agent: run the swap on fresh `main` and land it.**
    - `WT=$(~/.claude/scripts/new-worktree.sh org-move-swap)`, then in it `./scripts/org-move.sh -cutoff "$CUTOFF"`. It
      must exit 0. Read its "Kept on the old name" section, and fix `rules.go` for anything new that's misfiled.
    - Commit the output, run `pnpm check oxfmt` (rewraps lines that grew) and commit that too, then run the lanes the
@@ -91,7 +96,7 @@ what's identity-bound) is in the issue. Delete this note once the move is done a
    - `git grep vdavid/cmdr -- ':!docs/notes/' ':!CHANGELOG.md'` lists only what the "Kept" section explains.
    - `pnpm land`. It's the first push under the org: watch CI, both `main` rulesets, Renovate, GitGuardian, and the
      website deploy webhook fire.
-9. **Resume the agents.** A session that cached the old name in a running `pnpm land` restarts it.
+10. **Resume the agents.** A session that cached the old name in a running `pnpm land` restarts it.
 
 ## Verification checklist
 
@@ -117,8 +122,11 @@ what's identity-bound) is in the issue. Delete this note once the move is done a
 - **The next release, with David**: `release-finish` resolves `getcmdr/cmdr`, attests, and verifies under it; check the
   tap bump and `release-evidence.sh verify`.
 - **Later, if wanted**: a merge queue for landing (needs a `merge_group:` trigger in `ci.yml` first, or required checks
-  never report on queue entries). `cmdr-reports`, the backlog board, and the Homebrew tap stay under `vdavid` (the
-  audit's recommendation).
+  never report on queue entries). The Homebrew tap stays under `vdavid` for now.
+- **Moved later (2026-11-10)**: `cmdr-reports` (now `getcmdr/cmdr-reports`), the archived `cmdr-fsevent-stream`, and the
+  backlog board (copied to `https://github.com/orgs/getcmdr/projects/1`, every card's fields and order carried over; the
+  user-owned board is closed). GitHub can't transfer a project board between owners, so it was a `gh project copy` plus
+  a script re-adding each item; `apps/api-server/DETAILS.md` § The backlog board has the current setup.
 
 ## If it's ever reversed
 

@@ -635,6 +635,31 @@ impl Drop for FlakyShare {
     }
 }
 
+/// How many up halves one setup step may need before the share's cycle, not
+/// load, reads as the cause.
+const SETUP_TRIES: usize = 4;
+
+/// Runs one setup step on the flaky share, again in the next up half each time
+/// it fails. ❌ Not "the whole setup fits in one up half": 24 creates on a
+/// loaded stack outlast its 5 s, and the cell failed seeding before the copy it
+/// tests had started (2026-11-03). So every step is safe to run twice.
+async fn in_an_up_half<T, E: std::fmt::Debug, Fut: Future<Output = Result<T, E>>>(
+    share: &FlakyShare,
+    what: &str,
+    mut step: impl FnMut() -> Fut,
+) -> T {
+    let mut last = None;
+    for _ in 0..SETUP_TRIES {
+        let downs = share.downs();
+        match step().await {
+            Ok(done) => return done,
+            Err(e) => last = Some(e),
+        }
+        share.fresh_window_after(downs, what).await;
+    }
+    panic!("{what}: failed in {SETUP_TRIES} up halves of the flaky share, last with {last:?}");
+}
+
 /// Files in the soak's folder: enough that the copy is still going after
 /// every one of [`SOAK_PAUSES`].
 const SOAK_FILES: usize = 48;
@@ -695,30 +720,48 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
     let base = test_dir_name();
     let batch = PathBuf::from(&base).join("batch");
 
-    // Seed, connect the copy's volume, and start, all at the top of an up
-    // half: the pre-flight scan doesn't wait out a drop.
+    // Seed, connect the copy's volume, and start in an up half, each step again
+    // in the next one if the share goes away under it: the pre-flight scan
+    // doesn't wait out a drop.
     share
         .fresh_window_after(share.downs(), "an up half of the flaky share to seed in")
         .await;
     let direct = share.volume();
     ensure_clean(direct, &base).await;
-    direct
-        .create_directory(Path::new(&base))
-        .await
-        .expect("the scratch dir");
-    direct.create_directory(&batch).await.expect("the seeded folder");
+    for (dir, what) in [
+        (Path::new(&base), "the scratch dir"),
+        (batch.as_path(), "the seeded folder"),
+    ] {
+        in_an_up_half(&share, what, move || async move {
+            match direct.create_directory(dir).await {
+                // A create whose answer the drop cut can have landed.
+                Err(VolumeError::AlreadyExists(_)) => Ok(()),
+                other => other,
+            }
+        })
+        .await;
+    }
     for index in (0..SOAK_FILES).filter(|index| seeded(*index)) {
-        direct
-            .create_file(&batch.join(format!("f-{index:02}.bin")), &original(index))
-            .await
-            .expect("an original on the share, inside an up half");
+        let (path, bytes) = (&batch.join(format!("f-{index:02}.bin")), &original(index));
+        in_an_up_half(&share, "an original on the share", move || async move {
+            match direct.create_file(path, bytes).await {
+                // A create the drop cut can have landed, or landed short.
+                Err(VolumeError::AlreadyExists(_)) => {
+                    direct.delete(path).await?;
+                    direct.create_file(path, bytes).await
+                }
+                other => other,
+            }
+        })
+        .await;
     }
     // The app's own wiring, so the copy runs at the app's SMB concurrency (a
     // window of ten): the deadlock this cell found needed a wide window.
     let through: Arc<dyn Volume> = Arc::new(
-        connect_flaky(crate::volume_host::host())
-            .await
-            .expect("the copy's own connection, inside an up half"),
+        in_an_up_half(&share, "the copy's own connection", || async {
+            connect_flaky(crate::volume_host::host()).await.ok_or("no connection")
+        })
+        .await,
     );
     let generation_at_start = through.connection_generation().expect("SMB answers a generation");
 
@@ -883,4 +926,228 @@ async fn temps_in(volume: &SmbVolume, dir: &str) -> Vec<String> {
         .map(|entry| entry.name)
         .filter(|name| name.contains(".cmdr-tmp-"))
         .collect()
+}
+
+/// The download in [`smb_integration_a_download_carries_on_after_a_long_outage_instead_of_starting_over`].
+const DOWNLOAD_BYTES: usize = 32 * 1024 * 1024;
+
+/// A download from the share loses the network half-way and stays out past
+/// what the SMB backend bridges by itself, so the operation's own outage wait
+/// carries it. Once the network is back the file carries on from the byte the
+/// local disk already had (`transfer/DETAILS.md` § "Carrying a file on after a
+/// long outage"): it lands byte for byte, and the share sends it about once
+/// rather than half of it twice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_a_download_carries_on_after_a_long_outage_instead_of_starting_over() {
+    let direct = Arc::new(make_docker_volume().await);
+    let base = test_dir_name();
+    ensure_clean(&direct, &base).await;
+    direct
+        .create_directory(Path::new(&base))
+        .await
+        .expect("the scratch dir");
+    let data = content(1).into_iter().cycle().take(DOWNLOAD_BYTES).collect::<Vec<u8>>();
+    let remote = PathBuf::from(&base).join("big.bin");
+    direct.create_file(&remote, &data).await.expect("the file on the share");
+
+    let proxy = Arc::new(OutageProxy::start(guest_port()).await);
+    let share: Arc<dyn Volume> = Arc::new(make_docker_volume_through(proxy.port(), crate::volume_host::host()).await);
+    let local = tempfile::TempDir::new().expect("a local destination dir");
+    let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        "dest",
+        local.path().to_path_buf(),
+        crate::volume_host::host(),
+    ));
+
+    let engine = TestOperations::new();
+    let state = Arc::new(
+        new_operation_state(&engine, Duration::from_millis(50)).with_outage_policy(OutagePolicy {
+            budget: Duration::from_secs(60),
+            cadence: CADENCE,
+            poll_every: Duration::from_millis(20),
+            attempt_timeout: Duration::from_secs(5),
+        }),
+    );
+    let op = engine.register_state("smb-outage-resume", Arc::clone(&state));
+    let events = Arc::new(CollectorEventSink::new());
+    // Cuts the network half-way through the file, from the copy's own emit.
+    let cutting = Arc::clone(&proxy);
+    let cut = std::sync::atomic::AtomicBool::new(false);
+    let sink: Arc<dyn OperationEventSink> = Arc::new(ProgressTap {
+        inner: Arc::clone(&events),
+        tap: Box::new(move |event| {
+            let due =
+                matches!(event.phase, WriteOperationPhase::Copying) && event.bytes_done >= DOWNLOAD_BYTES as u64 / 2;
+            if due && !cut.swap(true, Ordering::SeqCst) {
+                cutting.cut();
+            }
+        }),
+    });
+
+    let copy_state = Arc::clone(&state);
+    let op_id = op.id().to_owned();
+    let source = PathBuf::from(&base).join("big.bin");
+    let copy = tokio::spawn(async move {
+        copy_volumes_with_progress(
+            sink,
+            op_id.as_str(),
+            &copy_state,
+            share,
+            &[source],
+            disk,
+            Path::new(""),
+            &VolumeCopyConfig {
+                progress_interval_ms: 0,
+                ..VolumeCopyConfig::default()
+            },
+        )
+        .await
+        .map_err(|failure| format!("{:?}", failure.error))
+    });
+
+    // Past the backend's own reconnect tries (about 15 s), the operation waits.
+    wait_until_async(Duration::from_secs(45), "the copy to wait for the share", || {
+        state.outage.waiting_for().is_some()
+    })
+    .await;
+    proxy.restore();
+    let clock = CellClock::start();
+    while_copying(&clock, &events, "the copy to finish once the network is back", || {
+        copy.is_finished()
+    })
+    .await;
+    copy.await
+        .expect("the copy task itself must not panic")
+        .expect("a share that comes back within the budget must not fail the copy");
+
+    assert!(
+        std::fs::read(local.path().join("big.bin")).expect("the landed file") == data,
+        "the download lands byte for byte"
+    );
+    // A restart would send the first half twice: at least 1.5 times the file.
+    // Carried on, only what the read-ahead had in flight at the cut is sent again.
+    let sent = proxy.bytes_to_client();
+    assert!(
+        sent < DOWNLOAD_BYTES as u64 * 13 / 10,
+        "the share sent {sent} bytes for a {DOWNLOAD_BYTES}-byte file: the download started over" // allowed-pluralize-noun: a test failure message, never a count shown to a person
+    );
+    ensure_clean(&direct, &base).await;
+}
+
+/// The upload in [`smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_starting_over`]:
+/// well past Samba's 8 MiB `max_write`, so it streams rather than going as one
+/// compound frame.
+const UPLOAD_BYTES: usize = 32 * 1024 * 1024;
+
+/// An upload to the share loses the network half-way and stays out past what
+/// the SMB backend bridges by itself, so the operation's own outage wait
+/// carries it. Once the network is back the temp carries on from its last
+/// FLUSH checkpoint (`crates/cmdr-smb/DETAILS.md` § "Carrying an upload on"):
+/// it lands byte for byte, and the file goes up about once rather than half of
+/// it twice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_starting_over() {
+    let direct = Arc::new(make_docker_volume().await);
+    let base = test_dir_name();
+    ensure_clean(&direct, &base).await;
+    direct
+        .create_directory(Path::new(&base))
+        .await
+        .expect("the scratch dir");
+    let data = content(2).into_iter().cycle().take(UPLOAD_BYTES).collect::<Vec<u8>>();
+    let local = tempfile::TempDir::new().expect("a local source dir");
+    std::fs::write(local.path().join("big.bin"), &data).expect("the file on the local disk");
+    let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        "source",
+        local.path().to_path_buf(),
+        crate::volume_host::host(),
+    ));
+
+    let proxy = Arc::new(OutageProxy::start(guest_port()).await);
+    let through = make_docker_volume_through(proxy.port(), crate::volume_host::host()).await;
+    // Small enough that half the file holds several checkpoints.
+    set_checkpoint_every(&through, 2 * 1024 * 1024);
+    let share: Arc<dyn Volume> = Arc::new(through);
+
+    let engine = TestOperations::new();
+    let state = Arc::new(
+        new_operation_state(&engine, Duration::from_millis(50)).with_outage_policy(OutagePolicy {
+            budget: Duration::from_secs(60),
+            cadence: CADENCE,
+            poll_every: Duration::from_millis(20),
+            attempt_timeout: Duration::from_secs(5),
+        }),
+    );
+    let op = engine.register_state("smb-outage-upload-resume", Arc::clone(&state));
+    let events = Arc::new(CollectorEventSink::new());
+    // Cuts the network half-way through the file, from the copy's own emit.
+    let cutting = Arc::clone(&proxy);
+    let cut = std::sync::atomic::AtomicBool::new(false);
+    let sink: Arc<dyn OperationEventSink> = Arc::new(ProgressTap {
+        inner: Arc::clone(&events),
+        tap: Box::new(move |event| {
+            let due =
+                matches!(event.phase, WriteOperationPhase::Copying) && event.bytes_done >= UPLOAD_BYTES as u64 / 2;
+            if due && !cut.swap(true, Ordering::SeqCst) {
+                cutting.cut();
+            }
+        }),
+    });
+
+    let copy_state = Arc::clone(&state);
+    let op_id = op.id().to_owned();
+    let dest = PathBuf::from(&base);
+    let copy = tokio::spawn(async move {
+        copy_volumes_with_progress(
+            sink,
+            op_id.as_str(),
+            &copy_state,
+            disk,
+            &[PathBuf::from("big.bin")],
+            share,
+            &dest,
+            &VolumeCopyConfig {
+                progress_interval_ms: 0,
+                ..VolumeCopyConfig::default()
+            },
+        )
+        .await
+        .map_err(|failure| format!("{:?}", failure.error))
+    });
+
+    // Past the backend's own reconnect tries (about 15 s), the operation waits.
+    wait_until_async(Duration::from_secs(45), "the copy to wait for the share", || {
+        state.outage.waiting_for().is_some()
+    })
+    .await;
+    proxy.restore();
+    let clock = CellClock::start();
+    while_copying(&clock, &events, "the copy to finish once the network is back", || {
+        copy.is_finished()
+    })
+    .await;
+    copy.await
+        .expect("the copy task itself must not panic")
+        .expect("a share that comes back within the budget must not fail the copy");
+
+    let landed = PathBuf::from(&base).join("big.bin");
+    assert_eq!(
+        hash_volume_file(&*direct, &landed).await,
+        hash_bytes(&data),
+        "the upload lands byte for byte"
+    );
+    assert!(
+        temps_in(&direct, &base).await.is_empty(),
+        "the carried-on temp is the one that landed"
+    );
+    // A restart would send the first half twice: at least 1.5 times the file.
+    // Carried on, only what was past the last checkpoint at the cut goes again.
+    let sent = proxy.bytes_to_server();
+    assert!(
+        sent < UPLOAD_BYTES as u64 * 13 / 10,
+        "the copy sent {sent} bytes for a {UPLOAD_BYTES}-byte file: the upload started over" // allowed-pluralize-noun: a test failure message, never a count shown to a person
+    );
+    ensure_clean(&direct, &base).await;
 }

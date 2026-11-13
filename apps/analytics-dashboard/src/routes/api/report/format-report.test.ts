@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import type { DashboardData } from '../../../lib/server/fetch-all.js'
 import { formatReport } from './format-report.js'
+import type { FeatureUsageData } from '../../../lib/feature-usage.js'
 
 // A characterization test: the report is consumed by agents and by David, so the exact text is the
 // contract. Each case pins the whole output string, not a sample of it, and the fixtures are built to
@@ -18,8 +19,64 @@ const site = (pv: number, prevPv: number, visitors: number, prevVisitors: number
 })
 
 /** Every source loaded, with enough shape to reach each breakdown. */
+const richFeatureUsage: FeatureUsageData = {
+  range: '90d',
+  since: '2026-05-04T03:04:05.000Z',
+  activeInstalls: 40,
+  features: [
+    {
+      id: 'tabs',
+      name: 'Tabs',
+      sources: ['tab_opened'],
+      installs: 0,
+      events: 0,
+      everSeen: true,
+      parts: [],
+    },
+    {
+      id: 'ask-cmdr',
+      name: 'Ask Cmdr',
+      sources: ['ask_cmdr_turn'],
+      installs: 3,
+      events: 12,
+      everSeen: true,
+      parts: [
+        { key: 'answered', installs: 3, events: 10 },
+        { key: 'failed', installs: 1, events: 2 },
+      ],
+    },
+    {
+      id: 'multi-rename',
+      name: 'Multi-rename tool',
+      sources: ['multi_rename_applied'],
+      installs: 0,
+      events: 0,
+      everSeen: false,
+      parts: [],
+    },
+    {
+      id: 'archives',
+      name: 'Archives',
+      sources: ['pane_navigated[volume_kind=archive]', 'archive_edit_completed'],
+      installs: 30,
+      events: 4_321,
+      everSeen: true,
+      parts: [{ key: 'pane_navigated', installs: 30, events: 4_321 }],
+    },
+    {
+      id: 'git-browser',
+      name: 'Git browser',
+      sources: ['pane_navigated[volume_kind=git-portal]'],
+      installs: 1,
+      events: 1,
+      everSeen: true,
+      parts: [],
+    },
+  ],
+}
+
 const richData: DashboardData = {
-  selection: { range: 'day', day: '2026-08-01' },
+  selection: { range: '90d', end: null },
   updatedAt: '2026-08-02T03:04:05.000Z',
   funnel: {
     ok: true,
@@ -39,6 +96,14 @@ const richData: DashboardData = {
           d7Retained: 2,
           newsletterSignups: 3,
           purchases: 1,
+          pageviews: null,
+          downloadsBySource: null,
+          newInstallsByChannel: null,
+          retentionSoFar: null,
+          d28Retention: null,
+          d28Retained: null,
+          d28SoFar: null,
+          byCountry: {},
         },
         {
           // A day where the web side is unknown (null) but the server side is a real zero.
@@ -55,6 +120,14 @@ const richData: DashboardData = {
           d7Retained: null,
           newsletterSignups: null,
           purchases: 0,
+          pageviews: null,
+          downloadsBySource: null,
+          newInstallsByChannel: null,
+          retentionSoFar: null,
+          d28Retention: null,
+          d28Retained: null,
+          d28SoFar: null,
+          byCountry: {},
         },
         {
           date: '2026-08-01',
@@ -70,8 +143,18 @@ const richData: DashboardData = {
           d7Retained: 3,
           newsletterSignups: 2,
           purchases: 2,
+          pageviews: null,
+          downloadsBySource: null,
+          newInstallsByChannel: null,
+          retentionSoFar: null,
+          d28Retention: null,
+          d28Retained: null,
+          d28SoFar: null,
+          byCountry: {},
         },
       ],
+      countries: { top: [], extra: null, umami: false, worker: false, breakdowns: false },
+      workerStatus: 'ok',
     },
   },
   umami: {
@@ -98,6 +181,7 @@ const richData: DashboardData = {
       downloadEvents: [{ x: 'download-mac', y: 240 }],
       prvwReferrers: [{ x: 'google.com', y: 60 }],
       prvwPages: [{ x: '/', y: 120 }],
+      personalSiteReferrers: [{ x: 'linkedin.com', y: 30 }],
     },
   },
   cloudflare: {
@@ -182,7 +266,7 @@ const richData: DashboardData = {
       totalStars: 310,
       repos: [
         {
-          repo: 'vdavid/cmdr',
+          repo: 'getcmdr/cmdr',
           // One star day inside 7d, one inside 30d only, one outside both.
           totalStars: 300,
           daily: [
@@ -324,11 +408,12 @@ const richData: DashboardData = {
       ],
     },
   },
+  featureUsage: { ok: true, data: richFeatureUsage },
 }
 
 /** Every source down. */
 const allFailedData: DashboardData = {
-  selection: { range: '7d', day: null },
+  selection: { range: '7d', end: null },
   updatedAt: '2026-08-02T03:04:05.000Z',
   funnel: { ok: false, error: 'Funnel: timed out after 20s' },
   umami: { ok: false, error: 'Umami: not configured (missing env vars)' },
@@ -340,13 +425,21 @@ const allFailedData: DashboardData = {
   license: { ok: false, error: 'License server: not configured (missing env vars)' },
   feedbackAndErrors: { ok: false, error: 'Feedback & errors: timed out after 20s' },
   settingsAdoption: { ok: false, error: 'Settings adoption: timed out after 20s' },
+  featureUsage: { ok: false, error: 'Feature usage: timed out after 20s' },
 }
 
 /** Every source loaded, every collection empty: the "present but nothing in it" shape. */
 const emptyData: DashboardData = {
-  selection: { range: '30d', day: null },
+  selection: { range: '30d', end: null },
   updatedAt: '2026-08-02T03:04:05.000Z',
-  funnel: { ok: true, data: { rows: [] } },
+  funnel: {
+    ok: true,
+    data: {
+      rows: [],
+      countries: { top: [], extra: null, umami: false, worker: false, breakdowns: false },
+      workerStatus: 'ok',
+    },
+  },
   umami: {
     ok: true,
     data: {
@@ -359,6 +452,7 @@ const emptyData: DashboardData = {
       downloadEvents: [],
       prvwReferrers: [],
       prvwPages: [],
+      personalSiteReferrers: [],
     },
   },
   cloudflare: { ok: true, data: { downloads: [], heartbeatDau: [], updateActivity: [] } },
@@ -369,11 +463,22 @@ const emptyData: DashboardData = {
   license: { ok: true, data: { totalActivations: 0, activeDevices: null } },
   feedbackAndErrors: { ok: true, data: { feedback: [], errorReports: [] } },
   settingsAdoption: { ok: true, data: { settings: [], totalInstalls: 0, unresolvedInstalls: 0 } },
+  featureUsage: {
+    ok: true,
+    data: {
+      range: '30d',
+      since: '2026-07-03T03:04:05.000Z',
+      activeInstalls: 0,
+      features: [
+        { id: 'search', name: 'Search', sources: ['search_used'], installs: 0, events: 0, everSeen: true, parts: [] },
+      ],
+    },
+  },
 }
 
 /** Half the sources down: the sections that read two sources have to degrade one at a time. */
 const mixedData: DashboardData = {
-  selection: { range: '24h', day: null },
+  selection: { range: '7d', end: null },
   updatedAt: '2026-08-02T03:04:05.000Z',
   funnel: { ok: false, error: 'Funnel: offline' },
   umami: { ok: false, error: 'Umami: offline' },
@@ -391,9 +496,10 @@ const mixedData: DashboardData = {
     },
   },
   settingsAdoption: { ok: false, error: 'Settings adoption: offline' },
+  featureUsage: { ok: false, error: 'Feature usage: offline' },
 }
 
-const richReport = `# Cmdr analytics report (2026-08-01)
+const richReport = `# Cmdr analytics report (90d)
 
 Generated: 2026-08-02T03:04:05.000Z
 
@@ -430,7 +536,7 @@ Downloads by client (last 30 days), by User-Agent family:
 - getprvw.com visitors: 90 (+100.0% vs prior period)
 
 GitHub stars: 310 total
-  vdavid/cmdr: 300 (last 7d: +10, last 30d: +50)
+  getcmdr/cmdr: 300 (last 7d: +10, last 30d: +50)
   vdavid/mtp-rs: 10 (last 7d: +0, last 30d: +0)
 
 Top referrers (getcmdr.com):
@@ -439,6 +545,9 @@ Top referrers (getcmdr.com):
 
 Top referrers (getprvw.com):
   google.com: 60 (100.0%)
+
+Top referrers (veszelovszki.com):
+  linkedin.com: 30 (100.0%)
 
 ## Interest: how many engage with the product page?
 
@@ -553,6 +662,26 @@ Settings people change (most-moved first; the other 1 setting sits at its defaul
   mediaIndex.enabled: default off, 10 installs, 80% on default, most common change: on (2)
   indexing.enabled: default on, 26 installs, 92% on default, most common change: off (2)
 
+## Feature usage: which features do people use?
+
+- Active installs (beat at least once since 2026-05-04): 40
+
+An install counts toward a feature once it fired any of that feature's events in the window; the share is of active installs. "No data yet" means no release has sent the event yet, so it isn't a zero.
+
+Per feature (id from feature-status.json, most-used first):
+  archives (Archives): 30 installs (75%), 4,321 events; pane_navigated 4,321 (30 installs)
+  ask-cmdr (Ask Cmdr): 3 installs (7.5%), 12 events; answered 10 (3 installs), failed 2 (1 install)
+  git-browser (Git browser): 1 install (2.5%), 1 event
+  tabs (Tabs): 0 installs (0%), 0 events
+  multi-rename (Multi-rename tool): no data yet
+
+Counted from:
+  tabs: tab_opened
+  ask-cmdr: ask_cmdr_turn
+  multi-rename: multi_rename_applied
+  archives: pane_navigated[volume_kind=archive], archive_edit_completed
+  git-browser: pane_navigated[volume_kind=git-portal]
+
 ## Payment: how many pay?
 
 - Revenue: $128.00
@@ -624,6 +753,10 @@ Couldn't load: Cloudflare: timed out after 20s
 
 Couldn't load: Settings adoption: timed out after 20s
 
+## Feature usage: which features do people use?
+
+Couldn't load: Feature usage: timed out after 20s
+
 ## Payment: how many pay?
 
 Couldn't load: Paddle: not configured (missing env vars)
@@ -679,6 +812,18 @@ GitHub stars: 0 total
 
 - No installs to read yet (settings adoption fills as beta testers run a build that reports a config).
 
+## Feature usage: which features do people use?
+
+- Active installs (beat at least once since 2026-07-03): 0
+
+An install counts toward a feature once it fired any of that feature's events in the window; the share is of active installs. "No data yet" means no release has sent the event yet, so it isn't a zero.
+
+Per feature (id from feature-status.json, most-used first):
+  search (Search): 0 installs (–), 0 events
+
+Counted from:
+  search: search_used
+
 ## Payment: how many pay?
 
 - Revenue: $0.00
@@ -698,7 +843,7 @@ GitHub stars: 0 total
 
 // The doubled blank line under Interest and Download is the current shape: the section heading already
 // emits one, and the first sub-block that survives adds its own separator.
-const mixedReport = `# Cmdr analytics report (24h)
+const mixedReport = `# Cmdr analytics report (7d)
 
 Generated: 2026-08-02T03:04:05.000Z
 
@@ -731,6 +876,10 @@ Couldn't load: Cloudflare: offline
 ## Settings adoption: what do people actually turn on?
 
 Couldn't load: Settings adoption: offline
+
+## Feature usage: which features do people use?
+
+Couldn't load: Feature usage: offline
 
 ## Payment: how many pay?
 

@@ -3,7 +3,9 @@
 //! Incremental vacuum reclaims free pages from deletes/rescans, and the WAL
 //! checkpoint truncates the WAL file once readers permit. Both are fired by a
 //! background timer (and the WAL checkpoint also right after a full scan); they
-//! mutate no `entries` rows, so they don't bump the writer generation.
+//! mutate no `entries` rows, so they don't bump the writer generation. Their
+//! errors go through `IndexFailureSignal::note_maintenance`, never `note`: a
+//! failed housekeeping pass is retried next tick, not a reason to stop the index.
 
 use std::cell::Cell;
 use std::time::{Duration, Instant};
@@ -168,7 +170,7 @@ pub(super) fn handle_incremental_vacuum(conn: &rusqlite::Connection, signal: &In
     let free = match conn.pragma_query_value(None, "freelist_count", |row| row.get::<_, i64>(0)) {
         Ok(n) => n,
         Err(e) => {
-            signal.note(&IndexStoreError::from(e), "freelist_count query");
+            signal.note_maintenance(&IndexStoreError::from(e), "freelist_count query");
             return;
         }
     };
@@ -178,7 +180,7 @@ pub(super) fn handle_incremental_vacuum(conn: &rusqlite::Connection, signal: &In
     };
 
     if let Err(e) = cmdr_fs::sqlite_util::run_incremental_vacuum(conn, Some(cap)) {
-        signal.note(&IndexStoreError::from(e), "incremental_vacuum");
+        signal.note_maintenance(&IndexStoreError::from(e), "incremental_vacuum");
     } else {
         log::debug!(
             "Writer: incremental_vacuum reclaimed up to {cap} of {}",
@@ -211,11 +213,13 @@ pub(super) fn handle_incremental_vacuum(conn: &rusqlite::Connection, signal: &In
 /// commits. Returns whether the checkpoint was parked.
 ///
 /// `PRAGMA wal_checkpoint(TRUNCATE)` cannot run inside a transaction: SQLite
-/// refuses it with `SQLITE_LOCKED` ("database table is locked"). A journal replay
-/// wraps its entire run in one `BeginTransaction`, so an undeferred maintenance
-/// tick fails on every tick for the whole replay — and the WAL grows unchecked
-/// exactly when write volume is highest. Parking it means the truncate happens
-/// once, right after the commit, which is when it can actually reclaim the space.
+/// refuses it with `SQLITE_LOCKED` ("database table is locked"). A bulk run (a
+/// journal replay, a network walk) holds an explicit transaction most of the time,
+/// so an undeferred maintenance tick would fail on nearly every tick, exactly when
+/// write volume is highest. Parking it means the truncate happens right after the
+/// next commit, which is when it can actually reclaim the space. That only bounds
+/// the WAL because those runs commit in chunks (`watch/DETAILS.md` § "A replay
+/// commits in chunks").
 pub(super) fn request_wal_checkpoint(conn: &rusqlite::Connection, signal: &IndexFailureSignal, deferred: &mut bool) {
     if conn.is_autocommit() {
         handle_wal_checkpoint(conn, signal);
@@ -271,8 +275,10 @@ fn handle_wal_checkpoint(conn: &rusqlite::Connection, signal: &IndexFailureSigna
                 pluralize(log_size as u64, "page")
             );
         }
+        // Maintenance: an error here logs and the next tick retries; only proven
+        // corruption stops the index (cmdr-reports#105).
         Err(e) => {
-            signal.note(&IndexStoreError::from(e), "wal_checkpoint");
+            signal.note_maintenance(&IndexStoreError::from(e), "wal_checkpoint");
         }
     }
 }
@@ -483,7 +489,7 @@ mod tests {
         let (db_path, _dir) = setup_db();
         let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).unwrap();
 
-        writer.send(WriteMessage::BeginTransaction).unwrap();
+        let transaction = writer.begin_transaction().expect("begin");
         let entries: Vec<EntryRow> = (0..2000)
             .map(|i| EntryRow {
                 id: 300 + i,
@@ -516,7 +522,7 @@ mod tests {
             "test setup: expected a grown WAL, got {wal_size_before}"
         ); // allowed-pluralize-noun: assertion-failure-only message guarded by `> 0`
 
-        writer.send(WriteMessage::CommitTransaction).unwrap();
+        transaction.commit().expect("commit");
         writer.flush_blocking().unwrap();
 
         let wal_size_after = std::fs::metadata(&wal_path).map(|m| m.len()).unwrap_or(0);

@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{LazyLock, RwLock};
-use uzers::{get_group_by_gid, get_user_by_uid};
 
 /// Cache for uid→username resolution.
 static OWNER_CACHE: LazyLock<RwLock<HashMap<u32, String>>> = LazyLock::new(|| RwLock::new(HashMap::new()));
@@ -24,9 +23,7 @@ pub fn get_owner_name(uid: u32) -> String {
         return name.clone();
     }
     // Cache miss, resolve and store
-    let name = get_user_by_uid(uid)
-        .map(|u| u.name().to_string_lossy().into_owned())
-        .unwrap_or_else(|| uid.to_string());
+    let name = user_name_of(uid).unwrap_or_else(|| uid.to_string());
     if let Ok(mut cache) = OWNER_CACHE.write() {
         cache.insert(uid, name.clone());
     }
@@ -40,13 +37,32 @@ pub fn get_group_name(gid: u32) -> String {
     {
         return name.clone();
     }
-    let name = get_group_by_gid(gid)
-        .map(|g| g.name().to_string_lossy().into_owned())
-        .unwrap_or_else(|| gid.to_string());
+    let name = group_name_of(gid).unwrap_or_else(|| gid.to_string());
     if let Ok(mut cache) = GROUP_CACHE.write() {
         cache.insert(gid, name.clone());
     }
     name
+}
+
+#[cfg(unix)]
+fn user_name_of(uid: u32) -> Option<String> {
+    uzers::get_user_by_uid(uid).map(|u| u.name().to_string_lossy().into_owned())
+}
+
+#[cfg(unix)]
+fn group_name_of(gid: u32) -> Option<String> {
+    uzers::get_group_by_gid(gid).map(|g| g.name().to_string_lossy().into_owned())
+}
+
+// The browser build has no user database, so owners show as their numeric id.
+#[cfg(target_family = "wasm")]
+fn user_name_of(_uid: u32) -> Option<String> {
+    None
+}
+
+#[cfg(target_family = "wasm")]
+fn group_name_of(_gid: u32) -> Option<String> {
+    None
 }
 
 /// Whether a name alone marks an entry hidden: a leading dot, the universal
@@ -356,6 +372,7 @@ mod icon_id_tests {
         );
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn an_app_bundle_gets_a_pkg_key() {
         assert_eq!(
@@ -403,6 +420,8 @@ mod is_package_tests {
         FileEntry::new(name.to_string(), format!("/Applications/{name}"), is_dir, is_symlink)
     }
 
+    // Packages are macOS-only (`file_extension::folder_names_make_packages`).
+    #[cfg(target_os = "macos")]
     #[test]
     fn an_app_bundle_directory_is_a_package() {
         assert!(entry("Safari.app", true, false).is_package);
@@ -418,6 +437,7 @@ mod is_package_tests {
         assert!(!entry("Safari.app", true, true).is_package);
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn every_listed_suffix_makes_a_package_with_a_pkg_icon() {
         // The listing, the icon, and the extension rule read ONE list.
@@ -426,6 +446,14 @@ mod is_package_tests {
             assert!(bundle.is_package, "{ext}");
             assert_eq!(bundle.icon_id, format!("pkg:/Applications/Thing.{ext}"));
         }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn off_macos_a_bundle_named_folder_is_a_plain_folder() {
+        let folder = entry("Safari.app", true, false);
+        assert!(!folder.is_package);
+        assert_eq!(folder.icon_id, "dir");
     }
 
     #[test]
@@ -454,6 +482,27 @@ mod is_package_tests {
         assert!(!link.set_package(true));
         assert_eq!(link.icon_id, "symlink-dir");
     }
+}
+
+/// The extended attribute Finder keeps a file's tags in, a binary plist of
+/// `"Name\nN"` strings. The app's codec reads and writes it; the rollback of a tag
+/// write treats it as opaque bytes.
+pub const FINDER_TAGS_XATTR: &str = "com.apple.metadata:_kMDItemUserTags";
+
+/// One file's [`FINDER_TAGS_XATTR`] value around a tag write, as raw bytes: what
+/// the operation log journals so the write can be undone exactly.
+///
+/// `before` is the value the file carried (every tag, colorless ones too), or the
+/// empty-array plist when it carried none: a restore writes it back rather than
+/// removing the attribute, since a QNAP keeps an attribute it's told to delete.
+/// `after` is what the write left, so the undo can tell a file someone retagged
+/// since (it no longer reads `after`) and leave it alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TagsChange {
+    /// The value before the write.
+    pub before: Vec<u8>,
+    /// The value the write left.
+    pub after: Vec<u8>,
 }
 
 /// A Finder tag: a name plus a color index. Parsed from the per-file

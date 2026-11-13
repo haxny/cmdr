@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-
-	"github.com/BurntSushi/toml"
 )
 
 // RunCfgGate verifies that Rust code properly gates macOS-only imports with
@@ -147,249 +145,6 @@ type violation struct {
 	// kind is "crate" or "module", so the message says which name set was hit.
 	kind string
 	name string
-}
-
-// extractMacOSCrateModules parses Cargo.toml and returns the set of Rust module names
-// (hyphens converted to underscores) for crates declared under [target.'cfg(target_os = "macos")'.dependencies].
-//
-// A crate ALSO declared unconditionally (in `[dependencies]` or `[dev-dependencies]`) is
-// left out: it links on every target through that second declaration, so naming it
-// outside a gate breaks nothing. `tar` is the live example, macOS-only for production
-// extraction and an all-target dev-dependency so the tarball-building test compiles in
-// the Linux lane.
-func extractMacOSCrateModules(cargoPath string) (map[string]bool, error) {
-	var cargo map[string]any
-	if _, err := toml.DecodeFile(cargoPath, &cargo); err != nil {
-		return nil, err
-	}
-
-	allTargets := allTargetDepNames(cargo)
-
-	// Navigate: target -> cfg(target_os = "macos") -> dependencies
-	targetSection, ok := cargo["target"]
-	if !ok {
-		return nil, nil
-	}
-	targetMap, ok := targetSection.(map[string]any)
-	if !ok {
-		return nil, nil
-	}
-
-	cfgSection, ok := targetMap[`cfg(target_os = "macos")`]
-	if !ok {
-		return nil, nil
-	}
-	cfgMap, ok := cfgSection.(map[string]any)
-	if !ok {
-		return nil, nil
-	}
-
-	depsSection, ok := cfgMap["dependencies"]
-	if !ok {
-		return nil, nil
-	}
-	depsMap, ok := depsSection.(map[string]any)
-	if !ok {
-		return nil, nil
-	}
-
-	modules := make(map[string]bool, len(depsMap))
-	for crateName := range depsMap {
-		if allTargets[crateName] {
-			continue
-		}
-		moduleName := strings.ReplaceAll(crateName, "-", "_")
-		modules[moduleName] = true
-	}
-	return modules, nil
-}
-
-// allTargetDepNames collects the crate names a manifest declares for every target, from
-// the unconditional `[dependencies]` and `[dev-dependencies]` tables.
-func allTargetDepNames(cargo map[string]any) map[string]bool {
-	names := map[string]bool{}
-	for _, table := range []string{"dependencies", "dev-dependencies"} {
-		deps, ok := cargo[table].(map[string]any)
-		if !ok {
-			continue
-		}
-		for crateName := range deps {
-			names[crateName] = true
-		}
-	}
-	return names
-}
-
-// modDeclPattern matches cfg-gated module declarations: optional visibility, then mod <name>;
-var modDeclPattern = regexp.MustCompile(`^(?:pub(?:\s*\((?:crate|super)\))?\s+)?mod\s+(\w+)\s*;`)
-
-// buildModuleGatedFileSet scans every Rust file for modules gated behind
-// #[cfg(target_os = "macos")], then resolves them to actual file paths. Every file, not only
-// lib.rs and mod.rs: a leaf `text_editor.rs` keeps its macOS half in a sibling through
-// `#[cfg(target_os = "macos")] #[path = "text_editor_macos.rs"] mod imp;`.
-// Returns a set of absolute file paths that are inherently gated.
-func buildModuleGatedFileSet(srcDir string) (map[string]bool, error) {
-	gatedFiles := make(map[string]bool)
-
-	err := corpus.WalkDir(srcDir, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() || !strings.HasSuffix(d.Name(), ".rs") {
-			return nil
-		}
-		data, err := corpus.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		for _, f := range declaredModuleFiles(path, strings.Split(data, "\n"), findCfgGatedModules) {
-			gatedFiles[f] = true
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	closeOverModuleChildren(gatedFiles)
-	return gatedFiles, nil
-}
-
-// isModuleRootFile reports whether a file name is one whose `mod x;` declarations resolve
-// against its own directory.
-func isModuleRootFile(name string) bool {
-	return name == "lib.rs" || name == "main.rs" || name == "mod.rs"
-}
-
-// closeOverModuleChildren grows a gated file set to every file those files pull in. A gated
-// `payload.rs` may bring in a sibling through `#[path = "payload_tests.rs"] mod payload_tests;`,
-// and that sibling is as absent from the Linux build as `payload.rs` is; scanning it for gates
-// would report every import in it.
-func closeOverModuleChildren(gatedFiles map[string]bool) {
-	queue := make([]string, 0, len(gatedFiles))
-	for f := range gatedFiles {
-		queue = append(queue, f)
-	}
-	for len(queue) > 0 {
-		f := queue[len(queue)-1]
-		queue = queue[:len(queue)-1]
-		for _, child := range childModuleFiles(f) {
-			if !gatedFiles[child] {
-				gatedFiles[child] = true
-				queue = append(queue, child)
-			}
-		}
-	}
-}
-
-// moduleFiles resolves a `mod <name>;` declared against moduleDir to the files it brings in:
-// `<moduleDir>/<name>.rs` and every .rs under `<moduleDir>/<name>/` (Rust 2018 keeps both),
-// or `mod.rs` plus that tree.
-func moduleFiles(moduleDir, modName string) []string {
-	var files []string
-	single := filepath.Join(moduleDir, modName+".rs")
-	if _, err := os.Stat(single); err == nil {
-		files = append(files, single)
-	}
-	sub := filepath.Join(moduleDir, modName)
-	if info, err := os.Stat(sub); err == nil && info.IsDir() {
-		if len(files) == 0 {
-			files = append(files, filepath.Join(sub, "mod.rs"))
-		}
-		files = append(files, rustFilesUnder(sub)...)
-	}
-	return files
-}
-
-// rustFilesUnder lists every .rs file in a directory tree.
-func rustFilesUnder(dir string) []string {
-	var found []string
-	_ = corpus.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && strings.HasSuffix(d.Name(), ".rs") {
-			found = append(found, path)
-		}
-		return nil
-	})
-	return found
-}
-
-// pathAttrPattern captures the file named by a `#[path = "..."]` attribute.
-var pathAttrPattern = regexp.MustCompile(`#\[path\s*=\s*"([^"]+)"\]`)
-
-// childModuleFiles returns the files of every child module a Rust source file declares.
-func childModuleFiles(path string) []string {
-	data, err := corpus.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	return declaredModuleFiles(path, strings.Split(data, "\n"), findModuleDecls)
-}
-
-// declaredModuleFiles resolves the module declarations `find` picks out of a source file's
-// lines to the files they bring in. A `#[path = "..."]` attribute resolves against the
-// directory holding the declaring file; a plain `mod x;` resolves against that file's own
-// module directory, which for `lib.rs`, `main.rs`, and `mod.rs` is the same directory and for
-// `foo.rs` is `foo/`.
-func declaredModuleFiles(path string, lines []string, find func([]string) []moduleDecl) []string {
-	dir := filepath.Dir(path)
-	modDir := dir
-	if !isModuleRootFile(filepath.Base(path)) {
-		modDir = filepath.Join(dir, strings.TrimSuffix(filepath.Base(path), ".rs"))
-	}
-
-	var files []string
-	for _, decl := range find(lines) {
-		if explicit := explicitModulePath(lines, decl.line); explicit != "" {
-			files = append(files, filepath.Join(dir, explicit))
-			continue
-		}
-		files = append(files, moduleFiles(modDir, decl.name)...)
-	}
-	return files
-}
-
-// explicitModulePath returns the file named by a `#[path = "..."]` attribute directly above
-// a module declaration, or "" when there is none.
-func explicitModulePath(lines []string, modLineIdx int) string {
-	for _, attrText := range directAttributesAbove(lines, modLineIdx) {
-		if m := pathAttrPattern.FindStringSubmatch(attrText); m != nil {
-			return m[1]
-		}
-	}
-	return ""
-}
-
-// moduleDecl is one `mod <name>;` declaration: the module's name, and the line it sits on,
-// which is where its attributes (a `#[cfg]`, a `#[path]`) are read from.
-type moduleDecl struct {
-	name string
-	line int
-}
-
-// findModuleDecls finds every `mod <name>;` declaration in the given lines.
-func findModuleDecls(lines []string) []moduleDecl {
-	var result []moduleDecl
-	for i, line := range lines {
-		if matches := modDeclPattern.FindStringSubmatch(strings.TrimSpace(line)); matches != nil {
-			result = append(result, moduleDecl{name: matches[1], line: i})
-		}
-	}
-	return result
-}
-
-// findCfgGatedModules finds the module declarations preceded by #[cfg(target_os = "macos")]
-// in the given lines. Handles blank lines and other attributes between the cfg and the mod.
-func findCfgGatedModules(lines []string) []moduleDecl {
-	var result []moduleDecl
-	for _, decl := range findModuleDecls(lines) {
-		if hasMacOSCfgAttribute(lines, decl.line) {
-			result = append(result, decl)
-		}
-	}
-	return result
 }
 
 // crateRefPattern matches every path-qualified reference to a crate root on a line:
@@ -538,22 +293,115 @@ func modulePathPrefix(srcDir, path string) (string, bool) {
 }
 
 // findMacOSOnlyModules returns the names of `mod x;` declarations gated on macOS and
-// nothing else.
+// nothing else, leaving out one that a second declaration of the same name stands in for
+// on Linux: a `#[cfg(not(target_os = "macos"))] #[path = "…"] mod x;`, or one arm per OS
+// (`#[cfg(target_os = "linux")] #[path = "mount_linux.rs"] mod mount;`). Either way the name
+// exists in the Linux lane too.
+//
+// The twin has to REACH Linux. A `#[cfg(target_os = "windows")] mod x;` beside the macOS one
+// leaves the Linux lane without the name, and reading it as a stand-in would hide exactly the
+// ungated `use crate::x` this check exists to catch.
 func findMacOSOnlyModules(lines []string) []string {
-	var result []string
+	var gated []string
+	standIns := map[string]bool{}
 	for i, line := range lines {
 		matches := modDeclPattern.FindStringSubmatch(strings.TrimSpace(line))
 		if matches == nil {
 			continue
 		}
+		macOSOnly, reachesLinux := false, true
 		for _, attrText := range directAttributesAbove(lines, i) {
 			if isExclusivelyMacOSGateAttribute(attrText) {
-				result = append(result, matches[1])
-				break
+				macOSOnly = true
 			}
+			if !gateReachesLinux(attrText) {
+				reachesLinux = false
+			}
+		}
+		if macOSOnly {
+			gated = append(gated, matches[1])
+		} else if reachesLinux {
+			standIns[matches[1]] = true
+		}
+	}
+	var result []string
+	for _, name := range gated {
+		if !standIns[name] {
+			result = append(result, name)
 		}
 	}
 	return result
+}
+
+// cfgAttrBodyPattern captures the predicate of a `#[cfg(...)]` attribute. A `cfg_attr` or a
+// `#[path]` gates nothing, so neither matches.
+var cfgAttrBodyPattern = regexp.MustCompile(`(?s)^\s*#\[\s*cfg\s*\((.*)\)\s*\]\s*$`)
+
+// gateReachesLinux reports whether an attribute lets the item under it into a Linux build.
+// Anything that isn't a `cfg`, and any predicate the parser can't read whole, counts as
+// reaching: only a predicate that is provably false on Linux rules a twin out.
+func gateReachesLinux(attrText string) bool {
+	m := cfgAttrBodyPattern.FindStringSubmatch(attrText)
+	if m == nil {
+		return true
+	}
+	node := parseCfgPredicate(m[1])
+	return node == nil || node.onLinux() != cfgFalse
+}
+
+// cfgTruth is what a cfg predicate comes to on one target: decided either way, or left open
+// by a leaf the target doesn't settle (`test`, `feature = "x"`, `debug_assertions`).
+type cfgTruth int
+
+const (
+	cfgFalse cfgTruth = iota
+	cfgOpen
+	cfgTrue
+)
+
+// onLinux evaluates a predicate for the Linux lane, the same target `cfg(unix)` reaches in
+// the manifest half of this check (`extractMacOSCrateModules`).
+func (n *cfgNode) onLinux() cfgTruth {
+	if n.isCombinator() {
+		return n.combineOnLinux()
+	}
+	value := strings.Trim(n.value, `"`)
+	decided := func(holds bool) cfgTruth {
+		if holds {
+			return cfgTrue
+		}
+		return cfgFalse
+	}
+	switch {
+	case !n.hasValue && n.name == "unix":
+		return cfgTrue
+	case !n.hasValue && n.name == "windows":
+		return cfgFalse
+	case n.hasValue && n.name == "target_os":
+		return decided(value == "linux")
+	case n.hasValue && n.name == "target_family":
+		return decided(value == "unix")
+	case n.hasValue && n.name == "target_vendor" && value == "apple":
+		return cfgFalse
+	}
+	return cfgOpen
+}
+
+// combineOnLinux folds an `all` / `any` / `not` over its children's verdicts.
+func (n *cfgNode) combineOnLinux() cfgTruth {
+	lowest, highest := cfgTrue, cfgFalse
+	for _, c := range n.children {
+		t := c.onLinux()
+		lowest, highest = min(lowest, t), max(highest, t)
+	}
+	switch n.name {
+	case "all":
+		return lowest
+	case "any":
+		return highest
+	}
+	// `not` takes one child, so lowest == highest; an open leaf stays open.
+	return cfgTrue - lowest
 }
 
 // isExclusivelyMacOSGateAttribute reports whether an attribute gates on macOS and on no

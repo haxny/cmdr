@@ -88,6 +88,7 @@ export const SEARCH_AUTO_APPLY_DEBOUNCE_MS = 1000
  * stays the one-stop import for the dialog's state surface.
  */
 import { deriveEnterAction, type LastDialogEvent } from './enter-action'
+import { RESULTS_PAGE_SIZE } from './result-paging'
 export { deriveEnterAction, type LastDialogEvent }
 
 /**
@@ -106,12 +107,19 @@ export function parseSizeToBytes(value: string, unit: SizeUnit): number | undefi
   return Math.round(num * base ** power[unit])
 }
 
-/** Converts ISO date string to unix timestamp (seconds). Returns undefined if empty/invalid. */
+/**
+ * Converts an ISO date (YYYY-MM-DD) to the unix timestamp (seconds) of its LOCAL midnight: the
+ * user's day, the same day the AI's date chips and the MCP dates mean. `new Date('YYYY-MM-DD')`
+ * would read it as UTC midnight, hours off the user's day. Returns undefined if empty/invalid.
+ */
 export function parseDateToTimestamp(value: string): number | undefined {
-  if (!value) return undefined
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return undefined
+  const [year, month, day] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])]
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- not reactive state, just parsing a timestamp
-  const date = new Date(value)
-  if (isNaN(date.getTime())) return undefined
+  const date = new Date(year, month, day)
+  // `Date` rolls an impossible date over (2025-02-30 → March 2); refuse it instead.
+  if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) return undefined
   return Math.floor(date.getTime() / 1000)
 }
 
@@ -358,7 +366,9 @@ export function createQueryFilterState(options: CreateQueryFilterStateOptions = 
       modifiedAfter: null,
       modifiedBefore: null,
       isDirectory: typeFilterToIsDirectory(typeFilter),
-      limit: 30,
+      // The first page. A one-shot run and a page set their own (`QueryPage`); a live walk
+      // streams at this one for its whole life, since it can't be widened mid-flight.
+      limit: RESULTS_PAGE_SIZE,
     }
 
     if (caseSensitive) {

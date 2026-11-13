@@ -3,9 +3,9 @@
   "@downloads.toast.downloaded": {
     "sourceHash": "0c2a678"
   },
-  "downloads.toast.inAppHint": "En la app: presiona <chip>{key}</chip> para saltar aquí",
+  "downloads.toast.inAppHint": "En la app: presiona <chip></chip> para saltar aquí",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "2cebdb7"
+    "sourceHash": "da0682a"
   },
   "downloads.toast.globalHint": "En <em>cualquier</em> app (atajo global), presiona <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
@@ -43,9 +43,9 @@
   "@downloads.shortcutRow.invalidCombo": {
     "sourceHash": "0f41b13"
   },
-  "downloads.shortcutRow.addModifier": "Agrega un modificador (⌘, ⌃, ⌥ o ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Agrega un modificador (⌘, ⌃, ⌥ o ⇧)} windows {Agrega un modificador (Ctrl, Alt, Mayús o Win)} other {Agrega un modificador (Ctrl, Alt, Mayús o Super)}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "1336fa6"
+    "sourceHash": "2e75ce3"
   },
   "downloads.toggleDescription.bound": "Presiona {binding} desde cualquier app para saltar a tu descarga más reciente.",
   "@downloads.toggleDescription.bound": {

@@ -83,6 +83,15 @@ async fn test_exists_returns_true_for_existing() {
     assert!(volume.exists(Path::new("test.txt")).await); // Relative path
 }
 
+/// Regression anchor: the root has no stored entry, and `exists` once answered
+/// "gone" for it, so the deleted-folder poll walked a demo pane on `/` home.
+#[tokio::test]
+async fn test_exists_answers_the_root_with_no_entries() {
+    assert!(InMemoryVolume::new("Test").exists(Path::new("/")).await);
+    let rooted = InMemoryVolume::new("Phone").with_root(PathBuf::from("mtp://phone/1"));
+    assert!(rooted.exists(Path::new("mtp://phone/1")).await);
+}
+
 #[tokio::test]
 async fn test_exists_returns_false_for_nonexistent() {
     let volume = InMemoryVolume::new("Test");
@@ -890,4 +899,85 @@ async fn a_store_with_no_links_refuses_to_make_one() {
         volume.create_symlink(Path::new("/link"), Path::new("t")).await,
         Err(VolumeError::NotSupported)
     ));
+}
+
+#[tokio::test]
+async fn xattrs_keep_the_shared_contract() {
+    let volume = InMemoryVolume::new("Test");
+    volume.create_file(Path::new("/plain.txt"), b"x").await.unwrap();
+    conformance::assert_xattrs_keep_their_promises(&volume, Path::new("/plain.txt"), Path::new("/gone.txt")).await;
+}
+
+#[tokio::test]
+async fn held_folders_only_lists_a_missing_folder_or_a_file_the_way_a_disk_does() {
+    let entries = vec![
+        FileEntry::new("docs".to_string(), "/docs".to_string(), true, false),
+        FileEntry::new("a.txt".to_string(), "/docs/a.txt".to_string(), false, false),
+    ];
+    let volume = InMemoryVolume::with_entries("Test", entries).with_held_folders_only();
+
+    assert_eq!(
+        volume.list_directory(Path::new("/"), None).await.expect("root").len(),
+        1
+    );
+    assert_eq!(
+        volume
+            .list_directory(Path::new("/docs"), None)
+            .await
+            .expect("docs")
+            .len(),
+        1
+    );
+    assert!(matches!(
+        volume.list_directory(Path::new("/nope"), None).await,
+        Err(VolumeError::NotFound(_))
+    ));
+    assert!(matches!(
+        volume.list_directory(Path::new("/docs/a.txt"), None).await,
+        Err(VolumeError::NotADirectory(_))
+    ));
+}
+
+#[tokio::test]
+async fn by_default_a_missing_folder_lists_empty() {
+    let volume = InMemoryVolume::new("Test");
+    let listed = volume.list_directory(Path::new("/nope"), None).await.expect("lists");
+    assert!(listed.is_empty());
+}
+
+/// `canonicalize` resolves the volume's own symlinks the way `realpath` does: a link
+/// anywhere along the path, a relative target, a link to a link, `..` after a link,
+/// and `None` for a missing path or a loop (the caller keeps the literal then).
+#[test]
+fn canonicalize_resolves_links_like_realpath() {
+    let dir = |path: &str| FileEntry::new(String::new(), path.to_string(), true, false);
+    let link = |path: &str| FileEntry::new(String::new(), path.to_string(), true, true);
+    let volume = InMemoryVolume::with_entries(
+        "Mem",
+        vec![
+            dir("/real"),
+            dir("/real/inner"),
+            dir("/other"),
+            link("/abs"),
+            link("/real/rel"),
+            link("/hop"),
+            link("/loop-a"),
+            link("/loop-b"),
+        ],
+    )
+    .with_link_target(Path::new("/abs"), Path::new("/real"))
+    .with_link_target(Path::new("/real/rel"), Path::new("../other"))
+    .with_link_target(Path::new("/hop"), Path::new("/abs"))
+    .with_link_target(Path::new("/loop-a"), Path::new("/loop-b"))
+    .with_link_target(Path::new("/loop-b"), Path::new("/loop-a"));
+
+    let resolved = |path: &str| volume.canonicalize(Path::new(path));
+    assert_eq!(resolved("/real/inner"), Some(PathBuf::from("/real/inner")));
+    assert_eq!(resolved("/abs/inner"), Some(PathBuf::from("/real/inner")));
+    assert_eq!(resolved("/real/rel"), Some(PathBuf::from("/other")));
+    assert_eq!(resolved("/hop/inner/"), Some(PathBuf::from("/real/inner")));
+    assert_eq!(resolved("/abs/inner/.."), Some(PathBuf::from("/real")));
+    assert_eq!(resolved("/"), Some(PathBuf::from("/")));
+    assert_eq!(resolved("/abs/missing"), None);
+    assert_eq!(resolved("/loop-a"), None);
 }

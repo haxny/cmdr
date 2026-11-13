@@ -14,12 +14,14 @@ mod bulk;
 
 use std::collections::HashSet;
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use cmdr_fs::benchmark;
 use cmdr_fs::entry::{FileEntry, get_group_name, get_owner_name, is_hidden_by_name};
+use cmdr_fs::file_identity::{FileId, link_count};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::{ListingProgress, SupportedDates};
@@ -34,7 +36,7 @@ fn has_uf_hidden(metadata: &fs::Metadata) -> bool {
     metadata.st_flags() & libc::UF_HIDDEN != 0
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn has_uf_hidden(_metadata: &fs::Metadata) -> bool {
     false
 }
@@ -129,7 +131,7 @@ pub fn list_directory_with(
 pub fn added_at_by_path(path: &Path) -> Option<u64> {
     #[cfg(target_os = "macos")]
     return bulk::added_at_by_path(path);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
     {
         let _ = path;
         None
@@ -309,7 +311,7 @@ fn read_entries(
 /// Every entry of `path`, unsorted. Linux has no `getattrlistbulk`, so always
 /// `read_dir`, and no added date. Each entry keeps only the dates `path`'s
 /// listing claims (`withhold_unclaimed_dates`): one more `stat`, of `path`.
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn read_entries(
     path: &Path,
     dot_hidden: &HashSet<String>,
@@ -414,7 +416,7 @@ pub fn get_single_entry(path: &Path) -> Result<FileEntry, std::io::Error> {
     // Linux: keep the birth time only where the parent's listing claims one, as
     // `read_entries` does, so a re-stat equals its listing entry. The parent's
     // `stat` runs only for an entry that has a birth time to lose.
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
     let entry = if entry.created_at.is_some() {
         let parent = parent_dir(path);
         withhold_unclaimed_dates(entry, supported_dates_of(parent))
@@ -425,7 +427,7 @@ pub fn get_single_entry(path: &Path) -> Result<FileEntry, std::io::Error> {
 }
 
 /// The folder whose listing holds `path` (`path` itself at `/`).
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn parent_dir(path: &Path) -> &Path {
     match path.parent() {
         Some(parent) if parent.as_os_str().is_empty() => Path::new("."),
@@ -449,7 +451,7 @@ pub(crate) fn supported_dates_of(dir: &Path) -> SupportedDates {
         created: fs::metadata(dir).and_then(|metadata| metadata.created()).is_ok(),
         #[cfg(target_os = "macos")]
         added: bulk::dir_is_bulk_eligible(dir),
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "linux")]
         added: false,
     }
 }
@@ -510,8 +512,8 @@ pub(crate) fn entry_from_metadata(
     // same inode. Directories don't share inodes the way files do, and a
     // single-link file has nothing to dedupe, so leaving them `None` keeps the
     // dedup decision file-shaped.
-    let inode = if metadata.is_file() && metadata.nlink() > 1 {
-        Some(metadata.ino())
+    let inode = if metadata.is_file() && link_count(metadata).is_some_and(|links| links > 1) {
+        FileId::of(metadata).and_then(FileId::node_u64)
     } else {
         None
     };

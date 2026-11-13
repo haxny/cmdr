@@ -81,6 +81,8 @@
         ariaDescribedby={context === null ? undefined : 'operation-conflict-context'}
         dialogId="operation-conflict"
         containerStyle={DIALOG_WIDTH_STYLE}
+        opensOnItsOwn
+        letterKeysAnswer
         onkeydown={(event: KeyboardEvent) => {
             conflictBody?.handleKeydown(event)
         }}
@@ -145,6 +147,16 @@
         text-align: center;
         font-size: var(--font-size-sm);
         color: var(--color-text-secondary);
+    }
+
+    /* Before Safari 16 (Catalina), no `contain: inline-size`: zero width adds nothing to the
+       dialog's `max-content`, and a percentage min-width only resolves once that width is
+       known, so the text still fills it. */
+    @supports not (contain: inline-size) {
+        .context {
+            width: 0;
+            min-width: 100%;
+        }
     }
 
     .paused-note {

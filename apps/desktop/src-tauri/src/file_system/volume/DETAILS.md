@@ -20,7 +20,7 @@ in-memory test fixture. Callers never touch the filesystem directly; they call `
 - **`error.rs`**: `VolumeError`, the IPC-facing error union, with its `Display`/`Error` impls and its `from_io_at` / `from_io_without_path` constructors
 - **`ids.rs`** (in `cmdr-fs`): the funnel every volume ID is built through (`local_volume_id`, `path_volume_id`,
   `smb_volume_id`, `mtp_device_id`, `is_legacy_volume_id`). Which constructor a macOS mount goes through is
-  `crate::volumes::ids`; the Linux twin is `volumes_linux::volume_id_for_mount`
+  `crate::volumes::ids`; the Linux twin is the Linux arm's `volume_id_for_mount`
 - **`manager.rs`** (+ `manager/roots.rs`): `VolumeManager`: thread-safe `RwLock<HashMap>` registry; supports a default
   volume. Also holds the process-wide instance and its `get_volume_manager()` accessor. `roots.rs` holds the mount-root
   set each entry owns and the promotion rules over it
@@ -127,6 +127,20 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
   right, and takes the first that confirms. An unconfirmed one (a real folder named `photos.zip`, a non-repo
   `Browse snapshots`, the portal switched off) hands over to the next, ❌ never ends routing: a repo inside a real
   folder named `backups.zip/` still browses. The restic and archive confirms are why `resolve` is `async`.
+- **One route nests: an archive inside a restic snapshot** (#631, `RoutedKind::ArchiveInSnapshot`). Once the restic
+  boundary confirms, the first archive-named component below the view's root is confirmed THROUGH the view (the remote
+  confirm: `get_metadata` plus a magic `read_range`) and served by an `ArchiveVolume` whose parent is the view, so its
+  bytes come out of the snapshot's packs. A locked repo or a non-archive leaves the path with the view. It's browsable
+  and copyable, and ❌ never written: the kind takes no write and gives up no file, so every write gate refuses it
+  typed before an archive edit could start. Its registry id hashes the zip path with the view's identity, so a view
+  re-minted over a replaced parent never leaves an archive reading through the retired one.
+- **`resolve` keeps a snapshot zip's ROOT on the view; `resolve_to_list` enters it.** Everyone acting ON a path asks
+  the lexical gate first, which keeps a plain `.zip` FILE a file, but under `Browse snapshots` the gate answers yes for
+  everything. So `resolve` nests only paths strictly inside the zip (copy, F3, drag, and Open with get the backed-up
+  file), and the listing seam (`listing_host/volumes.rs`, every resolve the listing engine makes) calls
+  `resolve_to_list`, which also enters the root. `resolve_local_only` never nests (the confirm needs I/O); the
+  fresh-listing oracle declines such a path on its own. Pinned by `restic_routing_tests.rs` and
+  `apps/desktop/src-tauri/src/operations_host/restic_archive_tests.rs`.
 
 - **`ResolvedVolume.path` is the caller's input path, verbatim.** A routed resolve only swaps the volume; the
   `ArchiveVolume` maps the whole `/…/foo.zip/inner` path into its own namespace via `inner_path()`, and the
@@ -193,12 +207,12 @@ Optional methods default to `Err(VolumeError::NotSupported)` or `false`, so new 
 - `max_concurrent_ops()`: how many streaming copies the copy engine can drive in parallel against this volume. The batch copy path resolves a pair through `transfer_concurrency` (`crates/cmdr-operations/src/transfer/volume/copy.rs`), clamped to 32, and keeps that many copy tasks in flight. It is NOT a plain `min()`: a volume answering `operations_are_local() == true` reports a CPU guard-rail rather than a transport limit, so its cap doesn't bound a remote peer. Defaults to `1` (safe for any new backend). Current values: `LocalPosixVolume` returns `available_parallelism()/2` clamped to 4..=16 (local); `SmbVolume` returns the `network.smbConcurrency` setting, default 10, range 1..=32; `MtpVolume` returns 1 (USB bulk transport is serial, and that 1 is what routes a phone to the serial driver); `InMemoryVolume` returns 32 (local).
 - `operations_are_local()`: whether one operation here is a local syscall rather than a transport round trip. A claim about COST, so it is a different question from `supports_local_fs_access` (an OS-mounted SMB share is `true` there, `false` here). Default `false`, the conservative answer in both directions. `true` for `LocalPosixVolume` and `InMemoryVolume` only.
 - `create_directory_all()`: reports `DirectoryCreation::{Created, AlreadyExisted}` for the LEAF. The copy driver skips its destination conflict pre-check entirely on `Created` (`transfer/DETAILS.md` § "Answering the pre-check from one listing"), so an overriding backend must answer honestly and answer `AlreadyExisted` when unsure — including when it lost a create race. A FILE at the path or at an ancestor is refused with `VolumeError::NotADirectory` carrying the file's path, ❌ never `AlreadyExisted` and never the `NotFound` of the level below; a link that leads to a folder is a folder here, and the walk creates through it (`crates/cmdr-fs/src/volume/mkdir_all.rs`).
-- `exists()` / `is_directory()`: both default to deriving themselves from `get_metadata` (`is_ok()`, and the directory bit). `MtpVolume` and `GitPortalVolume` take both defaults, and `AdbVolume`, `SftpVolume`, and `WebDavVolume` take the `is_directory` one. Override only for a cheaper primitive or a different truth: `SmbVolume` answers `exists` with a bare protocol `stat` (and the share root without a round trip at all), `ArchiveVolume` reads its parsed central directory, `InMemoryVolume` its map, and `LocalPosixVolume` uses `symlink_metadata`, because a BROKEN symlink is still something on disk the user can see and delete while `get_metadata` would say it isn't there. `AdbVolume`, `SftpVolume`, and `WebDavVolume` keep an `exists` override for a lifecycle reason rather than a cost one: the default routes through their `noting`-wrapped `get_metadata`, so a bare existence probe on a dropped link would report a connection transition and drive a reconnect.
+- `presence()` / `exists()` / `is_directory()`: `presence` is the three-way answer (`Presence::{Present, Absent, Unknown}`), and `exists` is it folded to a yes/no (`Unknown` reads as no), so a backend overrides `presence`, ❌ never `exists`. `presence` defaults to `Presence::of(get_metadata)`: only `NotFound` is `Absent`, and a refusal is `Unknown` (#1018: SMB's `stat(..).is_ok()` read a QNAP folder the account may not read as deleted, and the pane walked to its parent). `is_directory` defaults to the directory bit. `GitPortalVolume` takes both defaults, and `AdbVolume`, `SftpVolume`, and `WebDavVolume` take the `is_directory` one. Override only for a cheaper primitive or a different truth: `SmbVolume` answers with a bare protocol `stat` (and the share root without a round trip at all), `ArchiveVolume` reads its parsed central directory (a locked or unreadable archive is `Unknown`), `InMemoryVolume` its map, `MtpVolume` counts a `DuplicateName` as `Present`, and `LocalPosixVolume` uses `symlink_metadata`, because a BROKEN symlink is still something on disk the user can see and delete while `get_metadata` would say it isn't there. `AdbVolume`, `SftpVolume`, `WebDavVolume`, `NfsVolume`, and `S3Volume` keep a `presence` override for a lifecycle reason rather than a cost one: the default routes through their `noting`-wrapped `get_metadata`, so a bare existence probe on a dropped link would report a connection transition and drive a reconnect.
 - `local_path()`: returns `Some` only for local volumes; allows `copyfile(2)` fast-path in copy operations. `SmbVolume` returns `None` so copies go through smb2 instead of the slow OS mount. ❗ Also THE predicate for "this volume's paths are ones a local library can open", which is what the git portal's route and listing overlay both key on (`file_system/git/DETAILS.md` § "Two seams, no hooks").
 - `routes_over_a_parent()`: whether a ROUTE minted this volume rather than a mount, so its root is a path inside another volume's storage. Default `false`; `true` on `ArchiveVolume` (root = the `.zip` file) and `GitPortalVolume` (root = `<worktree>/.git`). Read by `mount_id_for_path`, which must not hand a routed volume a path that belongs to the disk under it. ❗ A new routed backend has to declare it: nothing else can tell, and the symptom is silent (index reads land on a mount with no index). `InMemoryVolume::routing_over_a_parent()` is the stub for pinning a host's rule without naming a concrete backend.
 - `local_backing_file()`: the one local FILE a volume presents as a folder. Default `None`; `ArchiveVolume` answers its `.zip` (or tar, 7z, rar) when the parent is local, `None` on a remote parent or inside another archive. Read by the copy engine to hand an archive's `com.apple.quarantine` to everything an extract creates (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An extract carries the archive's quarantine"). A trait question so the engine stays backend-blind and the backend never reads its parent's metadata.
 - `supports_local_fs_access()`: whether `std::fs` operations (stat, read_dir) work on this volume's paths. Default `true`. `MtpVolume` and `SmbVolume` return `false`. Used to skip the legacy synthetic entry diff path (now superseded by `notify_mutation`).
-- `paths_are_os_visible()`: whether ANOTHER app can open a `file://` URL built from a path this volume hands out. Defaults to whatever `supports_local_fs_access()` says, which is right wherever the two coincide. `SmbVolume` is the one backend that splits them: it answers `false` above (its own I/O rides smb2, never `std::fs`) and `true` here, because the sneaky mount keeps the share OS-mounted and every path it yields is an ordinary `/Volumes/…` path. Consumed by the macOS drag-out path (`commands/file_system/drag.rs::locality_for_volume`) to pick the pasteboard layout: `false` means promise-only items, which only Finder accepts, so a backend that answers it wrong makes drags into browsers and mail clients silently do nothing while Finder keeps working. It is a claim about the MOUNT, not the backend kind, so it has to track the mount going away — see `note_root_mount_gone` below.
+- `paths_are_os_visible()`: whether ANOTHER app can open a `file://` URL built from a path this volume hands out. Defaults to whatever `supports_local_fs_access()` says, which is right wherever the two coincide. `SmbVolume` is the one backend that splits them: it answers `false` above (its own I/O rides smb2, never `std::fs`) and `true` here, because the sneaky mount keeps the share OS-mounted and every path it yields is an ordinary `/Volumes/…` path. Consumed by the macOS drag-out path (`commands/file_system/drag/platform/macos.rs::locality_for_volume`) to pick the pasteboard layout: `false` means promise-only items, which only Finder accepts, so a backend that answers it wrong makes drags into browsers and mail clients silently do nothing while Finder keeps working. It is a claim about the MOUNT, not the backend kind, so it has to track the mount going away — see `note_root_mount_gone` below.
 - `note_root_mount_gone()`: the registry telling a volume that its active mount root is gone and there was no live sibling to promote it to (§ "A volume ID owns a set of mount roots"). Default no-op; only `SmbVolume` overrides, latching `paths_are_os_visible()` to `false` while its smb2 session keeps browsing. A volume can't work this out for itself — nothing may probe a mount — and the failure it prevents is silent: paths that still list fine in Cmdr, and a drag out of them that does nothing.
 - `notify_mutation(volume_id, parent_path, mutation)`: called after a successful mutation (create, delete, rename, and `write_from_stream`) to update the listing cache immediately. Fire-and-forget, no error propagation. See "Mutation notification" below.
 - `connection_state()`: how live this volume's session is, for the switcher dot and the reconnect manager. Default `None`. Every connecting backend implements it: `SmbVolume` (`Direct` / `Disconnected`; the `OsMount` variant is attached by `enrich_from_volume_registry`, never by a volume), `SftpVolume` (all four, including `NeedsHostKeyApproval`), `WebdavVolume`, `S3Volume`, and `AdbVolume`. ❗ `is_some()` is NOT an "is this SMB" test — that's `backend_kind()`.
@@ -306,7 +320,7 @@ Everything below is optional per the trait (methods default to `Err(NotSupported
 - [ ] Return `supports_streaming() = true` and implement `open_read_stream` + `write_from_stream`. These are the byte path for every cross-volume copy. The Copy dialog uses them for "this volume ↔ anywhere" transfers.
 - [ ] Return `supports_export() = true` if the volume should appear as a copy source in the UI.
 - [ ] Implement `scan_for_copy` (count + bytes) and `scan_for_conflicts` (destination collision detection). These feed the Copy dialog's pre-flight. `scan_for_conflicts` takes a `SourceItemInfo` per source and emits a `ScanConflict` per collision; see "Conflict classification fields" above for the `is_directory` flags it must populate. ❗ A destination that isn't there yet holds nothing, so it answers an empty list rather than the `NotFound` its listing hit: pasting into a folder the transfer is about to create is ordinary, and the caller propagates what you return.
-- [ ] Map your backend's errors through a `map_*_error` function that takes the PATH the failure was about and returns `VolumeError`. The path-carrying variants (`NotFound`, `PermissionDenied`, `AlreadyExists`, `IsADirectory`, `DeletePending`) must get the path, never your layer's wording; `assert_not_found_carries_the_path` holds you to it. Connection-loss errors should trigger a state transition (see `SmbVolume::handle_smb_result` as a reference) so subsequent calls fail fast.
+- [ ] Map your backend's errors through a `map_*_error` function that takes the PATH the failure was about and returns `VolumeError`. The path-carrying variants (`NotFound`, `PermissionDenied`, `AlreadyExists`, `IsADirectory`, `DeletePending`, `FileInUse`) must get the path, never your layer's wording; `assert_not_found_carries_the_path` holds you to it. Connection-loss errors should trigger a state transition (see `SmbVolume::handle_smb_result` as a reference) so subsequent calls fail fast.
 - [ ] **No full-file buffering in per-file transfer paths.** Don't drain the incoming `VolumeReadStream` into a `Vec<u8>` before writing, and don't collect the remote file into a `Vec<u8>` before yielding. An 8 GB copy would allocate 8 GB of RAM. See the "Streaming requirement" section on each trait method's doc comment: `open_read_stream`, `write_from_stream`.
 
 ### Tier 3: integrate with the wider app (optional, but mostly expected)
@@ -404,16 +418,16 @@ The rest of this section is about **read-side** lifetime handling. Which pattern
 
 ### Pattern A: cached session + bounded windows (use when the SDK exposes a stateless partial-read primitive)
 
-If the SDK can read an arbitrary byte range on demand (no held streaming handle), cache the resolved session in your stream struct and issue one bounded read per `next_chunk`. Nothing is held between reads, so there's no lifetime gymnastics, no task, no channel, and no `Drop` to write. **Example: `MtpReadStream`** (`crates/cmdr-mtp/src/volume/mod.rs`), which loops mtp-rs's `WindowedDownload::next_window` (one `GetPartialObject64` each).
+If the SDK can read an arbitrary byte range on demand (no held streaming handle), cache the resolved session in your stream struct and issue one bounded read per `next_chunk`. Nothing is held between reads, so there's no lifetime gymnastics, no task, and no channel. **Example: `MtpReadStream`** (`crates/cmdr-mtp/src/volume/streams.rs`), which pulls mtp-rs's `FileDownload` one window per call (one `GetPartialObject64` each).
 
 ```rust
 struct MtpReadStream {
-    session: MtpReadSession,  // caches the mtp-rs WindowedDownload (owns size/offset/EOF)
+    session: MtpReadSession,  // caches the mtp-rs FileDownload (owns size/offset/EOF)
     device_id: String,
 }
 ```
 
-`next_chunk()` delegates to the connection layer's `read_next_window`, which takes the per-device lock for one window. The window bookkeeping (size, offset, clamp-to-remaining, EOF, advance-by-returned-length, the 0-byte-before-EOF stall guard) lives in mtp-rs's `WindowedDownload`, not here. `cancel_and_release` is the trait default no-op (nothing held); a mid-window drop self-heals via mtp-rs's `TransactionScope`. The lock invariant (every `next_window` runs under Cmdr's device lock) lives in `mtp/connection` (DETAILS § "Bounded-window reads").
+`next_chunk()` delegates to the connection layer's `read_next_window`, which takes the per-device lock for one window. The window bookkeeping (size, offset, clamp-to-remaining, EOF, short reads, the 0-byte-before-EOF stall guard) lives in mtp-rs's `FileDownload`, not here. MTP also shows the edge of this pattern: a device without partial reads gets one held-open transfer, so the session keeps the device lock between calls and its cancel and drop stop that transfer. Both paths and the lock invariant live in `crates/cmdr-mtp/src/connection/DETAILS.md` § "Bounded-window reads".
 
 ### Pattern B: channel-backed stream (use when the SDK's download type borrows `&mut Connection`)
 
@@ -438,13 +452,13 @@ The same rule applies to write paths: `write_from_stream` must drive the backend
 
 The UI speaks two path dialects, and a leading `/` doesn't tell them apart:
 
-- A **pane** sends the absolute path it displays (`/Volumes/naspi/photos`).
+- A **pane** sends the absolute path it displays (`/Volumes/testshare/photos`).
 - The **transfer dialog's destination box** is VOLUME-RELATIVE (`/photos`), because the volume is a separate dropdown
   beside it. Same for the conflict scan and the exists-probe that feed that box.
 
 `cmdr_fs::volume::root_anchored(root, path)` folds both into the absolute, root-anchored form: every spelling of the
 root (empty, `.`, `/`) is the root itself; a path already under the root (matched by whole COMPONENTS, so
-`/Volumes/naspi-1` is not under `/Volumes/naspi`) passes through; anything else is volume-relative and hangs off the
+`/Volumes/testshare-1` is not under `/Volumes/testshare`) passes through; anything else is volume-relative and hangs off the
 root. It's idempotent, so a call site anchors without knowing which dialect it holds, and a scheme-shaped root
 (`mtp://device/storage`) works the same.
 
@@ -501,7 +515,7 @@ that imports a symbol newer than the floor now.
 
 **Both answers are typed, because an agent reads them.** The MCP `eject` tool reaches this same pipeline, and
 `no-error-string-match` applies to an agent parsing us too, so success answers `EjectOutcome` (which teardown ran) and
-every refusal carries its variant's tag in the tool's `data.outcome` (`mcp/executor/eject.rs`). The two vocabularies are
+every refusal carries its variant's tag in the tool's `data.outcome` (`tools/actions/eject.rs`). The two vocabularies are
 pinned to each other by a test rather than by discipline: the tool's tag for a variant must equal that variant's own
 serde name.
 
@@ -524,8 +538,8 @@ onto the wire type: only a tool that EXITED with a code is `UnmountRefused`. One
 signal is `Unexpected`, since "something is still in use there" would be a lie there.
 
 **A failure for a volume that's no longer mounted counts as done.** When the tool doesn't succeed, `settle` asks
-whether the mount root is still in the OS mount table (`volumes::is_mount_point`, the non-blocking
-`getfsstat(MNT_NOWAIT)` snapshot discovery reads; `file_system::linux_mounts::is_mount_point` on Linux), and if it
+whether the mount root is still in the OS mount table (`cmdr_local::mounts::is_mount_point`: the non-blocking
+`getfsstat(MNT_NOWAIT)` snapshot discovery reads on macOS, `/proc/mounts` on Linux), and if it
 isn't, the eject answers `Ok`: the person's goal is met. That covers an eject of a path something already unmounted
 (`diskutil` exits 1, "Failed to find disk"), and a timed-out unmount that landed anyway. The `info` line still records
 what the tool said. The evidence is typed and can't block: ❌ not the tool's stderr (`error-string-match`), ❌ not a
@@ -808,7 +822,7 @@ stayed attached (API-driven ejects of APFS media can do that: `NSWorkspace` ejec
 the image attached, `docs/notes/diskarbitration-unmount-evidence-2026-09.md`), the eject answers `Ok` with an `info`
 line: the person's files are safe to unplug, and `diskutil` gives no typed signal to tell the case apart. Revisit when
 someone reports a drive still powered after Cmdr's eject, or when the DA teardown lands, whose `DADiskEject` status
-would make it a typed outcome (GitHub [#249](https://github.com/vdavid/cmdr/issues/249)).
+would make it a typed outcome (GitHub [#249](https://github.com/getcmdr/cmdr/issues/249)).
 
 **One eject at a time per volume.** `eject` hands the pipeline to `in_flight::join_or_start`: a request for a volume
 whose eject is still running JOINS that flight and gets its answer, with no second teardown. A slow `diskutil` (10.5 s
@@ -837,7 +851,7 @@ ago, or an ID that never existed (an MCP caller's typo), and with no mount root 
 answering `Ok` would hand automation a false success. The UI's own controls reach it only in a narrow race, and its copy
 ("That drive isn't connected any more, so there's nothing to eject") already reads right there.
 
-The MCP `eject` tool wraps `eject::eject` directly (not the command), surfacing `Busy` / non-ejectable as honest tool errors; see `mcp/DETAILS.md`.
+The MCP `eject` tool wraps `eject::eject` directly (not the command), surfacing `Busy` / non-ejectable as honest tool errors; see `tools/actions/DETAILS.md`.
 
 Errors are the typed `EjectError` (`Busy`, `VolumeNotFound`, `NotEjectable`,
 `NotAnSmbVolume`, `DeviceDisconnectRefused`, `UnmountRefused`, `HeldBeforeEject`, `TimedOut`, `NotResponding`, `Unexpected`), and it IS the wire type:
@@ -862,11 +876,11 @@ hook is only cleanup (the volume's already gone), not wedge-prevention. See `cra
 
 `drive_release/` is the one door for every app-side index stop of a removable drive Cmdr decides on, and every app-side
 start of a non-root index. Stops: the eject's pre-stop (`stop_index_blocking`), the DiskArbitration unmount approver's
-ask (`volumes/unmount_approver/`, which also sets the unmount-pending flag and resumes what it stopped), and the
-`WillUnmount` / `DidUnmount` hooks (`volumes/lifecycle.rs`; BOTH stand down while the approver is installed, and stand in
+ask (`volumes/platform/macos/unmount_approver/`, which also sets the unmount-pending flag and resumes what it stopped), and the
+`WillUnmount` / `DidUnmount` hooks (`volumes/platform/macos/lifecycle.rs`; BOTH stand down while the approver is installed, and stand in
 only for one that couldn't). Starts: `enable_drive_index` and `rescan_drive_index` (IPC and MCP), the master switch's
 resume loop in `set_indexing_enabled`, a search's `Index::cover` (`search/execute/live_run.rs`), and a renamed drive's restart
-(`Index::follow_volume_move`, `volumes/lifecycle.rs`). The user's
+(`Index::follow_volume_move`, `volumes/platform/macos/lifecycle.rs`). The user's
 `disable_drive_index` goes through it too. The boot disk's launch and FDA starts stay outside, and the gate passes `root`
 straight through: it never unmounts.
 
@@ -905,7 +919,7 @@ release's `LateStop`), a pending-resume flag, and an unmount-pending flag.
   owns the record, the volume is listed, no other owner is ejecting it), and intent. The record is consumed either way, so
   a later idle never re-runs a start (a stopped first scan would get `force_scan`). The start runs on the Tauri runtime
   holding the ticket. The macOS unmount approver is the one owner that resumes through the gate and the one caller of
-  `set_unmount_pending` / `clear_unmount_pending` (`volumes/unmount_approver/callbacks.rs`), which is why `resume.rs`
+  `set_unmount_pending` / `clear_unmount_pending` (`volumes/platform/macos/unmount_approver/callbacks.rs`), which is why `resume.rs`
   carries a `dead_code` expectation naming that platform. The eject's own flight resumes through `FlightResume`
   (`eject/disk_flight.rs`).
 
@@ -1006,8 +1020,8 @@ type rather than by LRU membership, because an archive is registered a moment be
 
 **Why**: one filesystem can be reached through several mount points and they all derive one volume ID (an SMB share keys
 on `(server, port, share)`, a local disk on its filesystem UUID). Binding the ID to one root chosen purely by path shape
-meant nothing re-resolved when that root went away: ejecting `/Volumes/naspi` while the same share was still mounted at
-`/Volumes/naspi-1` unregistered the volume outright (the unmount path looks a gone mount up by root), so the share was
+meant nothing re-resolved when that root went away: ejecting `/Volumes/testshare` while the same share was still mounted at
+`/Volumes/testshare-1` unregistered the volume outright (the unmount path looks a gone mount up by root), so the share was
 gone from Cmdr until a restart — discovery only runs at launch. The nastier shape is a NAS dropping off the network:
 macOS leaves the original mount wedged and lands the reconnect at the suffixed path, both enumerate, and the
 shortest-path rule picks the corpse on every launch while Finder works fine.
@@ -1015,7 +1029,7 @@ shortest-path rule picks the corpse on every launch while Finder works fine.
 The rules over the set:
 
 - **Ranking** (`MountRoot::rank`): liveness first, then shortest path, then lexicographic. The path half is the original
-  dedupe rule and still decides between equally-live roots, which is what keeps a saved `/Volumes/naspi/…` path
+  dedupe rule and still decides between equally-live roots, which is what keeps a saved `/Volumes/testshare/…` path
   restoring correctly. What changed is its RANK: path shape is a guess about identity, an errno is evidence about
   health, so a proven-stale short root loses to a live long one.
 - **Recording**: a mount event for an already-registered ID at a new root keeps the incumbent ACTIVE (see the next
@@ -1042,14 +1056,14 @@ arm hands it to `Index::follow_volume_move` through the drive-release gate, the 
 renamed drive"). A share's index reads through its `Volume` and needs nothing.
 
 **Decision**: `register` replaces only at the SAME root; an identity conflict keeps the incumbent
-**Why**: replacing the volume at one root is routine (that's the SMB upgrade: an OS-mounted `LocalPosixVolume` becomes a direct `SmbVolume` at `/Volumes/naspi`, and a live transfer holding an `Arc` keeps working through it). Two DIFFERENT roots claiming one ID is not routine, and letting the last writer win made registration ORDER decide where the volume was rooted. A share mounted at both `/Volumes/naspi` and `/Volumes/naspi-1` derives one ID from both mounts, so the registry ended up rooted at `/Volumes/naspi-1` and a pane restoring a saved `/Volumes/naspi/…` path failed its listing. Keeping the incumbent makes the outcome deterministic without pretending the ambiguity is resolved: `report_identity_conflict` still logs it, because the honest answers (a cloned volume, a double mount) both deserve a human's attention. Discovery collapses double mounts before they reach here (`volumes/DETAILS.md` § "One volume ID publishes one mount root"); this is defense in depth, not the only guard. `is_identity_conflict` (root inequality) is what tells the two cases apart. Restoring a remembered registration in a test goes through `force_register`, which skips the guard, since putting back the previous value has to be unconditional.
+**Why**: replacing the volume at one root is routine (that's the SMB upgrade: an OS-mounted `LocalPosixVolume` becomes a direct `SmbVolume` at `/Volumes/testshare`, and a live transfer holding an `Arc` keeps working through it). Two DIFFERENT roots claiming one ID is not routine, and letting the last writer win made registration ORDER decide where the volume was rooted. A share mounted at both `/Volumes/testshare` and `/Volumes/testshare-1` derives one ID from both mounts, so the registry ended up rooted at `/Volumes/testshare-1` and a pane restoring a saved `/Volumes/testshare/…` path failed its listing. Keeping the incumbent makes the outcome deterministic without pretending the ambiguity is resolved: `report_identity_conflict` still logs it, because the honest answers (a cloned volume, a double mount) both deserve a human's attention. Discovery collapses double mounts before they reach here (`volumes/DETAILS.md` § "One volume ID publishes one mount root"); this is defense in depth, not the only guard. `is_identity_conflict` (root inequality) is what tells the two cases apart. Restoring a remembered registration in a test goes through `force_register`, which skips the guard, since putting back the previous value has to be unconditional.
 
 ### Registration covers the whole mount table
 
 **Decision**: `mount_registration::register_every_mount` registers every row of the kernel's mount table this account
 can reach at startup, browsable or not, and it is the only way a mount becomes a registered volume (the mount watcher and the listing's adoption
 path go through the same module). What the volume SWITCHER publishes stays a separate, stricter question that
-`volumes/mounts.rs` answers.
+`volumes/platform/macos/mounts.rs` answers.
 
 **Why**: path resolution and volume registration were two different answers to "which volumes exist", and resolution's
 was bigger. `resolve_path_volume_fast` reads `statfs`, so it mints an ID for any mount; registration took
@@ -1068,7 +1082,7 @@ right after).
 account can't open, so resolution has no business naming it either. The platform's `registrable_mount_roots` draws that
 line, and the mount watcher asks the same question; adoption below still covers the case where `statfs` does answer for
 a path inside one. The rule and its evidence: `volumes/DETAILS.md` § "Another account's mounts" (Linux:
-`volumes_linux/DETAILS.md` § "Another account's FUSE mounts").
+`volumes/platform/linux/DETAILS.md` § "Another account's FUSE mounts").
 
 **Adoption**, the net under the sweep: a listing whose ID nothing serves asks whether the mount under its path derives
 exactly that ID, and registers it if so (`adopt_mount_serving`). It covers the two gaps a startup sweep can't: a
@@ -1122,7 +1136,7 @@ FAT32 disk images under a Swift `NSWorkspace` observer while `diskutil rename` r
 registry stayed rooted at a path that no longer existed, so listings, the index, and the panes all failed until a
 restart. Unmount plus mount would stop the drive's index and send every pane on it home, for a drive that never left.
 
-What `volumes/lifecycle.rs::handle_volume_renamed` does with it:
+What `volumes/platform/macos/lifecycle.rs::handle_volume_renamed` does with it:
 
 - **Only when the id survives.** The new root has to derive the same id the old one is registered under (a UUID-keyed
   local volume does). A volume with no UUID keys on its path, so its rename IS a new id, and unmount plus mount is the
@@ -1136,13 +1150,13 @@ What `volumes/lifecycle.rs::handle_volume_renamed` does with it:
   `crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § "A drive whose mount point moved".
 
 Pinned by `manager/root_move_tests.rs` and, on real APFS and HFS+ images,
-`apps/desktop/src-tauri/src/volumes/rename_real_image.rs`.
+`apps/desktop/src-tauri/src/volumes/platform/macos/rename_real_image.rs`.
 
 **Decision**: a caller that retires the incumbent asks `would_keep_incumbent` first
 **Why**: `register_replacing_predecessor` (the SMB upgrade's entry point) calls `on_superseded` on the volume it is displacing, which stops that volume's watcher. On a refused registration the registry keeps that same volume active, so retiring first left the ID pointing at a live share with no watcher: it stayed listed, and silently stopped seeing its own changes. `would_keep_incumbent(id, root)` answers the guard's question under the read lock so the caller can skip the retirement, and the ordering (retire, then register) is unchanged for the routine same-root swap, where two live watchers on one ID would double-feed the index. Covered by `a_registration_the_registry_refuses_leaves_the_incumbent_untouched`.
 
 **Decision**: `report_identity_conflict` logs at WARN, not error
-**Why**: error level is the auto-report threshold (`error_reporter/CLAUDE.md`: a recoverable, expected, non-user-impacting failure belongs at warn). The common case here is a share macOS mounted twice, which is all three, and the message itself calls it expected. At error level one machine's remount loop uploaded 98 bundles in a week, which drowned the channel the alert exists to reach. A genuine clone would deserve louder, but nothing at this layer can tell a clone from a double mount, so the line stays loud in the log and names both.
+**Why**: error level is the auto-report threshold (`error_reporter/CLAUDE.md`: a recoverable, expected, non-user-impacting failure belongs at warn). The common case here is a share macOS mounted twice, which is all three, and the message itself calls it expected. At error level one machine's remount loop uploaded 98 bundles in a week, which drowned the channel the alert exists to reach. A genuine clone would deserve louder, but nothing at this layer can tell a clone from a double mount, so the line stays loud in the log and names both. The one case it CAN tell is a root nested inside the other's tree, which can only be the same filesystem mounted twice (macOS's `/System/Volumes/Update` and its `mnt1` snapshot mount during an OS update, 10 times in a week of dev logs, 2026-11-03): `identity_conflict_level` logs that one at info.
 
 **Decision**: `Volume` trait is async (methods return `Pin<Box<dyn Future>>`)
 **Why**: MTP and SMB operations are inherently async (USB bulk transfers, network I/O). The previous sync trait required `block_on` bridges that risked nested-runtime panics in cross-volume streaming. The async trait lets MTP and SMB call their async backends directly. `LocalPosixVolume` wraps its blocking I/O in `spawn_blocking`. Sync-only methods (`name()`, `root()`, `supports_*()`, capability flags) remain non-async.
@@ -1180,10 +1194,30 @@ Pinned by `manager/root_move_tests.rs` and, on real APFS and HFS+ images,
 **Decision**: `on_unmount()` trait method instead of `Any` downcasting
 **Why**: Avoids runtime type checking, extensible for future volume types (S3, FTP might also need cleanup), consistent with the trait's design of optional methods with default no-ops.
 
+### File in use
+
+`VolumeError::FileInUse(path)` means one thing: someone else has this file open (another app, another computer, the server itself), and closing it there, then retrying, is the way out. The transfer dialog, the rename line, and the viewer all word it that way (cmdr-reports#110). A backend maps its own spelling of that fact to it, carrying the path, and ❌ nothing else: a busy mount or device is `OsErrorClass::Busy` (`EBUSY`), read as `ResourceBusy`, which no app closing fixes.
+
+Mapped (verified by reading each mapper and its protocol's status set, 2026-11-12):
+
+- **SMB**: smb2's `ErrorKind::SharingViolation` (`STATUS_SHARING_VIOLATION`, `STATUS_FILE_LOCK_CONFLICT`), `crates/cmdr-smb/src/volume/mapping.rs`.
+- **WebDAV**: `423 Locked` (RFC 4918 § 11.3: another client holds a WebDAV lock, the way an office app editing over WebDAV does), `crates/cmdr-webdav/src/errors.rs::map_status`. It used to be an `IoError` of class `Busy`; the listing reads both as `ResourceBusy`, so only the transfer dialog and the rename line changed.
+- **Local, Windows**: `ERROR_SHARING_VIOLATION` (32) and `ERROR_LOCK_VIOLATION` (33), class `OsErrorClass::InUseByAnotherApp`, in `VolumeError::from_io_at` and, for the local copy engine, `cmdr-operations`' `classify_io_error` (`WriteOperationError::FileInUse`). The viewer's `From<io::Error>` maps it too.
+
+Deliberately left alone:
+
+- **Local macOS and Linux `EBUSY`**: a mount point or device in use, not a file someone has open. Stays `Busy`.
+- **Local `ETXTBSY`** (writing an executable that's running): close in meaning, but rare in a file manager (overwriting a program while it runs, mostly on Linux; not characterized on macOS), and `InUseByAnotherApp` has no Unix code by design (`os_error/mod.rs`), which `io_of_class` relies on. Stays `Other`.
+- **SFTP**: the v3 protocol every server speaks has no lock status (`SSH_FX_LOCK_CONFLICT` is v6), and OpenSSH's `sftp-server` folds `EBUSY` and friends into `SSH_FX_FAILURE`, which is also every other failure. Nothing to tell apart.
+- **NFS**: v3's status set has no lock or share-deny status (locks live in the separate NLM protocol; `NFS4ERR_LOCKED` / `NFS4ERR_SHARE_DENIED` are v4, which Cmdr doesn't speak). `JUKEBOX` is "try later", not "someone has it open", and stays `WouldBlock`.
+- **S3**: objects have no open handles; Object Lock is retention, which a close can't fix.
+- **MTP**: `DeviceBusy` is the whole PHONE refusing a transaction, not one file, and stays its own variant.
+- **ADB**: the device's `EBUSY` stays `Busy` (same reason as local). Its `ETXTBSY` (26) isn't in the device table, so it stays `Other`, for the same reason as local.
+
 ## Gotchas
 
 **Gotcha**: `LocalPosixVolume::resolve` has a three-way branch for absolute paths
-**Why**: The frontend sometimes sends full absolute paths (like `/Users/alice/Documents`), not paths relative to the volume root. If the volume root is `/Users/alice/Dropbox`, the resolve logic must detect whether the absolute path is already inside the root (pass through), whether the root is `/` (pass through), or neither (strip leading `/` and join). Getting this wrong silently serves the wrong directory.
+**Why**: The frontend sometimes sends full absolute paths (like `/Users/test_user_4/Documents`), not paths relative to the volume root. If the volume root is `/Users/test_user_4/Dropbox`, the resolve logic must detect whether the absolute path is already inside the root (pass through), whether the root is `/` (pass through), or neither (strip leading `/` and join). Getting this wrong silently serves the wrong directory.
 
 **Gotcha**: `write_from_stream` is a mutation; call `notify_mutation` on success on backends with unreliable out-of-band notifications
 **Why**: `write_from_stream` originally relied on the SMB CHANGE_NOTIFY watcher / MTP USB event loop to patch the listing cache after a cross-volume copy. Both are lossy under load: the smb2 watcher keeps one outstanding `CHANGE_NOTIFY` request at a time, and Samba drops events that arrive between consecutive responses (real reproduction: 9 files copied, 4 events delivered, destination pane showed 4 files until the user navigated away and back — files written fine, only the cache was stale). Many MTP devices emit no self-mutation events at all. The other mutation methods (`create_file`, `create_directory`, `delete`, `rename`) already call `self.notify_mutation(...)` after success; `write_from_stream` must too. `LocalPosixVolume` is the exception: FSEvents is reliable, so local mutations don't need the extra patch. The "After each successful mutation, call `self.notify_mutation(...)`" rule in the Tier 2 checklist includes `write_from_stream`.

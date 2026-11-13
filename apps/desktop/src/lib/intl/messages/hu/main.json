@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "Új bevezető beállításokat adtunk hozzá. Az átnézésükhöz nyisd meg a Cmdr > Bevezető… menüpontot.",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "Új bevezető beállításokat adtunk hozzá. Az átnézésükhöz nyisd meg a parancspalettát, és futtasd a Bevezető… parancsot.",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {Új bevezető beállításokat adtunk hozzá. Az átnézésükhöz nyisd meg a Cmdr > Bevezető… menüpontot.} other {Új bevezető beállításokat adtunk hozzá. Az átnézésükhöz nyisd meg a parancspalettát, és futtasd a Bevezető… parancsot.}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "Maradjon a Cmdr a Dockodban?",
   "@main.dockPinNudge.title": {
@@ -83,6 +79,54 @@
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
   },
+  "main.finderExtensionNudge.title": "Bekerüljön a „Megnyitás a Cmdrben” a Finder helyi menüjébe?",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "Így a Cmdr egy kattintásnyira lesz az indítólemezeden lévő bármelyik fájltól vagy mappától. Emellett hozzáad egy kis folyamatot, ami a Finder mellett fut.",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "Bármikor visszaállíthatod a Beállításokban.",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "Nem, köszönöm",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "Igen, kerüljön be",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "A „Megnyitás a Cmdrben” mostantól ott van a Finder helyi menüjében.",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "A Cmdr most nem tudta hozzáadni a menüpontot. A kapcsoló a Beállításokban van, ha újra megpróbálnád.",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "Nem sikerült megjeleníteni ezt: „{name}”, mert nem válaszol a meghajtó vagy a szerver, amelyen van.",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "„{name}” megjelenítéséhez nem sikerült megnyitni ezt a mappát: {folder}.",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "Nem sikerült megnyitni ezt a mappát: „{name}”.",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "A Cmdr megnyitotta ezt a mappát: {folder}, de „{name}” most nincs benne. Lehet, hogy áthelyezték, vagy rejtett fájl.",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "{opened, plural, one {# mappa megnyitva} other {# mappa megnyitva}}. Még {dropped} nem fért el, mert egy panelen legfeljebb {limit} lap lehet.",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
+  },
   "main.revealActivation.title": "Itt nyílt meg a „Megjelenítés a Finderben”",
   "@main.revealActivation.title": {
     "sourceHash": "6bb18bb"
@@ -95,41 +139,41 @@
   "@main.revealActivation.openSettings": {
     "sourceHash": "673f711"
   },
-  "main.quit.title": "{count, plural, one {Kilépsz, amíg egy művelet folyamatban van?} other {Kilépsz, amíg {countText} művelet folyamatban van?}}",
+  "main.quit.title": "{platform, select, windows {{count, plural, one {Kilépsz, amíg egy művelet folyamatban van?} other {Kilépsz, amíg {countText} művelet folyamatban van?}}} other {{count, plural, one {Kilépsz, amíg egy művelet folyamatban van?} other {Kilépsz, amíg {countText} művelet folyamatban van?}}}}",
   "@main.quit.title": {
-    "sourceHash": "2671a89"
+    "sourceHash": "a3f024b"
   },
   "main.quit.body": "Ami elkészült, az kész marad. Ami éppen íródik, ott áll meg, ahol tart, a Cmdr pedig eltávolít minden félig megírt fájlt.",
   "@main.quit.body": {
     "sourceHash": "79a69f9"
   },
-  "main.quit.countdown": "{seconds, plural, one {Kilépés {secondsText} másodperc múlva, így egy újraindítás vagy kijelentkezés soha nem vár a Cmdrre.} other {Kilépés {secondsText} másodperc múlva, így egy újraindítás vagy kijelentkezés soha nem vár a Cmdrre.}}",
+  "main.quit.countdown": "{platform, select, windows {{seconds, plural, one {A Cmdr {secondsText} másodperc múlva bezárul, így egy újraindítás vagy kijelentkezés soha nem vár rá.} other {A Cmdr {secondsText} másodperc múlva bezárul, így egy újraindítás vagy kijelentkezés soha nem vár rá.}}} other {{seconds, plural, one {Kilépés {secondsText} másodperc múlva, így egy újraindítás vagy kijelentkezés soha nem vár a Cmdrre.} other {Kilépés {secondsText} másodperc múlva, így egy újraindítás vagy kijelentkezés soha nem vár a Cmdrre.}}}}",
   "@main.quit.countdown": {
-    "sourceHash": "a389e0c"
+    "sourceHash": "e220441"
   },
-  "main.quit.countdownAria": "Hátralévő idő a Cmdr automatikus kilépéséig",
+  "main.quit.countdownAria": "{platform, select, windows {Hátralévő idő, amíg a Cmdr magától bezárul} other {Hátralévő idő a Cmdr automatikus kilépéséig}}",
   "@main.quit.countdownAria": {
-    "sourceHash": "6b0b5c2"
+    "sourceHash": "c9dd122"
   },
   "main.quit.keepWorking": "Munka folytatása",
   "@main.quit.keepWorking": {
     "sourceHash": "5ed03f2"
   },
-  "main.quit.quitNow": "Kilépés most",
+  "main.quit.quitNow": "{platform, select, windows {Kilépés most} other {Kilépés most}}",
   "@main.quit.quitNow": {
-    "sourceHash": "c96bcc8"
+    "sourceHash": "2895d9d"
   },
   "main.quit.operationsHeading": "Még folyamatban",
   "@main.quit.operationsHeading": {
     "sourceHash": "89acce5"
   },
-  "main.oldWebkit.title": "A Cmdrnek újabb Safari kell",
+  "main.oldWebkit.title": "{platform, select, macos {A Cmdrnek újabb Safari kell} other {A Cmdrnek újabb WebKitGTK kell}}",
   "@main.oldWebkit.title": {
-    "sourceHash": "03e502b"
+    "sourceHash": "760c868"
   },
-  "main.oldWebkit.body": "A Cmdr felületéhez Safari 15.4-es vagy újabb verzió kell, ezen a Macen viszont régebbi van. Nyisd meg a Szoftverfrissítést, és telepíts mindent, ami függőben van. Ez általában megoldja.",
+  "main.oldWebkit.body": "{platform, select, macos {A Cmdr felületéhez Safari 15.4-es vagy újabb verzió kell, ezen a Macen viszont régebbi van. Nyisd meg a Szoftverfrissítést, és telepíts mindent, ami függőben van. Ez általában megoldja.} other {A Cmdr felületéhez újabb WebKitGTK kell, mint ami ezen a számítógépen van. Telepítsd a rendszered függőben lévő frissítéseit. Ez általában megoldja.}}",
   "@main.oldWebkit.body": {
-    "sourceHash": "a7112ec"
+    "sourceHash": "200e524"
   },
   "main.oldMacos.title": "A Cmdr macOS {version} rendszeren",
   "@main.oldMacos.title": {

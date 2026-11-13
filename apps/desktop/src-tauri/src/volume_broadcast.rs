@@ -113,7 +113,7 @@ pub(crate) fn last_volume_gone() -> Option<(String, u64)> {
 /// anything asked for a republish") or on "nothing was announced". A sibling cell
 /// forgetting or pinning in parallel bumps one and appends to the other, so under
 /// a thread-per-test runner those assertions read a neighbour's work. Same shape
-/// as `mcp/terminal_ops.rs`'s ring lock.
+/// as `ui_state/terminal_ops.rs`'s ring lock.
 ///
 /// ❗ `pnpm check` will never catch a miss here: nextest is process-per-test, so
 /// each cell gets its own recorders. A bare `cargo test --lib commands::servers`
@@ -194,7 +194,7 @@ pub struct VolumeUnmounted {
 /// [`RootChangeKind`]: saving an edit to a CONNECTED place, or a mounted drive
 /// being renamed.
 ///
-/// Every path is an APP path (`sftp://ada@nas.local:22/srv/data`, `/Volumes/New`),
+/// Every path is an APP path (`sftp://test_user_1@testnas.local:22/srv/data`, `/Volumes/New`),
 /// and a landing is where opening the place lands: its start folder, else its root.
 /// Emitted only when the root or the landing actually moved. What a pane does with
 /// it: `network/DETAILS.md` § "Editing a connected place".
@@ -240,7 +240,7 @@ pub enum RootChangeKind {
 #[serde(rename_all = "camelCase")]
 pub struct ServerPlaceMoved {
     /// The prefix every app path on these places carried until the move
-    /// (`sftp://ada@nas.local:22`).
+    /// (`sftp://test_user_1@testnas.local:22`).
     pub old_prefix: String,
     /// The prefix they carry now.
     pub new_prefix: String,

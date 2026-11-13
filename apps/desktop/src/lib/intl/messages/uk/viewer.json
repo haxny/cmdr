@@ -49,7 +49,7 @@
   },
   "viewer.error.linkTargetUnreachable": "Шлях до цього файлу веде через посилання на інший сервер, і Cmdr зараз не вдається звʼязатися з цим сервером. Перевірте, чи сервер працює, а тоді спробуйте ще раз.",
   "@viewer.error.linkTargetUnreachable": {
-    "sourceHash": "8dcb736"
+    "sourceHash": "0540c9a"
   },
   "viewer.error.retry": "Спробувати ще раз",
   "@viewer.error.retry": {
@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "Тут показано сирі байти файлу. Можливо, ви хотіли переглянути <kindName>{category, select, image {зображення} document {документ} other {файл {ext}}}</kindName> у звичайному вигляді. Для цього закрийте це вікно й натисніть <quickLookKey></quickLookKey>, щоб відкрити Швидкий перегляд, або натисніть <openKey></openKey> (чи двічі клацніть файл), щоб відкрити його в повʼязаній програмі.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "Це сирий вигляд файлу. Можливо, ви хотіли переглянути {category, select, image {<kindName>зображення</kindName>} document {<kindName>документ</kindName>} other {<kindName>файл {ext}</kindName>}} у звичайному вигляді. Для цього закрийте це вікно й натисніть <quickLookKey></quickLookKey>, щоб відкрити Швидкий перегляд, або натисніть <openKey></openKey> (чи двічі клацніть файл), щоб відкрити його у повʼязаній програмі.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "Це сирий вигляд файлу. Можливо, ви хотіли переглянути {category, select, image {<kindName>зображення</kindName>} document {<kindName>документ</kindName>} other {<kindName>файл {ext}</kindName>}} у звичайному вигляді. Для цього закрийте це вікно й натисніть <quickLookKey></quickLookKey>, щоб відкрити Швидкий перегляд, або двічі клацніть файл, щоб відкрити його у повʼязаній програмі.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "Це сирий вигляд файлу. Можливо, ви хотіли переглянути {category, select, image {<kindName>зображення</kindName>} document {<kindName>документ</kindName>} other {<kindName>файл {ext}</kindName>}} у звичайному вигляді. Для цього закрийте це вікно й натисніть <openKey></openKey> (або двічі клацніть файл), щоб відкрити його у повʼязаній програмі.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "Це сирий вигляд файлу. Можливо, ви хотіли переглянути {category, select, image {<kindName>зображення</kindName>} document {<kindName>документ</kindName>} other {<kindName>файл {ext}</kindName>}} у звичайному вигляді. Для цього закрийте це вікно й двічі клацніть файл, щоб відкрити його у повʼязаній програмі.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "Закрити",
   "@viewer.binaryWarning.dismiss": {
@@ -326,17 +338,17 @@
   "@viewer.statusBar.hint.image": {
     "sourceHash": "bca0205"
   },
-  "viewer.statusBar.hint.wrap": "{key} перенесення",
+  "viewer.statusBar.hint.wrap": "<key></key> перенесення",
   "@viewer.statusBar.hint.wrap": {
-    "sourceHash": "b30ce00"
+    "sourceHash": "3460cf6"
   },
-  "viewer.statusBar.hint.tail": "{key} стеження",
+  "viewer.statusBar.hint.tail": "<key></key> стеження",
   "@viewer.statusBar.hint.tail": {
-    "sourceHash": "63d25d1"
+    "sourceHash": "55206fc"
   },
-  "viewer.statusBar.hint.search": "{key} пошук",
+  "viewer.statusBar.hint.search": "<key></key> пошук",
   "@viewer.statusBar.hint.search": {
-    "sourceHash": "1cf8c07"
+    "sourceHash": "a638ec6"
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
@@ -363,9 +375,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "Вставлення великого обсягу тексту може сповільнити інші програми. Спробуйте пошук (⌘F), щоб звузити вибір.",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "Вставлення великого обсягу тексту може сповільнити інші програми. Спробуйте пошук (<key></key>), щоб звузити вибране.",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "Скасувати",
   "@viewer.copyDialog.cancel": {
@@ -379,9 +391,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "Це більше за ліміт буфера обміну (100 МБ). Спробуйте пошук (⌘F), щоб знайти потрібне, або збережіть вибране як файл.",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "Це більше за ліміт буфера обміну в 100 МБ. Спробуйте пошук (<key></key>), щоб знайти потрібне, або збережіть вибране як файл.",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "Файл змінився на диску. Перезавантажити?",
   "@viewer.reloadToast.grew": {
@@ -399,9 +411,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "Цього файлу більше немає. Якщо він зʼявиться знову, спробуйте ще раз.",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "Не вдалося знову прочитати файл. Перевірте, чи ви досі можете його відкрити, а тоді спробуйте ще раз.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "Спробувати ще раз",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "Диск довго не відповідає. Спробувати ще раз за мить?",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "Не вдалося увімкнути режим стеження. Спробувати ще раз?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "Не вдалося вимкнути режим стеження. Спробувати ще раз?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "Не вдалося перемкнути кодування. Спробувати ще раз?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "У буфері обміну: {size}",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "Нічого не вибрано, тож нічого не скопійовано. Спершу виберіть текст.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "Буфер обміну недоступний. Спробувати ще раз?",
   "@viewer.copy.clipboardUnreachable": {
@@ -414,10 +458,6 @@
   "viewer.copy.copyFailed": "Не вдалося скопіювати вибране. Спробувати ще раз?",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "Не вдалося прочитати вибране. Спробувати ще раз?",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "Зберегти вибране",
   "@viewer.saveAs.title": {
@@ -479,7 +519,7 @@
   "@viewer.selection.toEndOfFileNoLine": {
     "sourceHash": "e7e0442"
   },
-  "viewer.error.linkNeedsConsent": "Цей файл розташовано за посиланням на інший сервер, куди Cmdr поки що не можна входити. Щоб вирішити, відкрийте його папку на панелі.",
+  "viewer.error.linkNeedsConsent": "Цей файл розташовано за посиланням на інший сервер, куди Cmdr поки що не дозволено входити. Щоб вирішити, відкрийте його папку на панелі.",
   "@viewer.error.linkNeedsConsent": {
     "sourceHash": "b9b3e1f"
   }

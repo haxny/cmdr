@@ -1,7 +1,7 @@
 {
-  "transfer.trash": "{countText} {count, plural, one {fájl} other {fájl}} áthelyezve a Kukába",
+  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {fájl} other {fájl}} áthelyezve a Lomtárba} other {{countText} {count, plural, one {fájl} other {fájl}} áthelyezve a Kukába}}",
   "@transfer.trash": {
-    "sourceHash": "0be2310"
+    "sourceHash": "a8e88f3"
   },
   "transfer.delete": "Törlés kész: {countText} {count, plural, one {fájl} other {fájl}}",
   "@transfer.delete": {
@@ -63,9 +63,9 @@
   "@transfer.durabilityUnconfirmedUnnamed": {
     "sourceHash": "20e5d33"
   },
-  "transfer.metadataLeftBehind": "Ez a szerver nem tud tárolni ilyen adatokat: {classes}. Ezért ezek nem kerültek át.",
+  "transfer.metadataLeftBehind": "Ez a célhely néhány adatot nem tud tárolni, ezért ezek nem kerültek át: {classes}.",
   "@transfer.metadataLeftBehind": {
-    "sourceHash": "e8c3789"
+    "sourceHash": "765024b"
   },
   "transfer.lockedSkipped": "{count, plural, one {{countText} zárolt elem a helyén maradt.} other {{countText} zárolt elem a helyén maradt.}}",
   "@transfer.lockedSkipped": {
@@ -87,9 +87,9 @@
   "@transfer.metadataClass.lockedAndHidden": {
     "sourceHash": "18174cd"
   },
-  "transfer.metadataClass.extendedAttributes": "Finder-címkék",
+  "transfer.metadataClass.extendedAttributes": "{platform, select, macos {Finder-címkék} windows {Finder-címkék} other {kiterjesztett attribútumok}}",
   "@transfer.metadataClass.extendedAttributes": {
-    "sourceHash": "fd34d8e"
+    "sourceHash": "78c4aac"
   },
   "transfer.metadataClass.folderDates": "mappák dátumai",
   "@transfer.metadataClass.folderDates": {

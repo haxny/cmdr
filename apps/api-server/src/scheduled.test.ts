@@ -12,23 +12,24 @@ import { ERROR_REPORT_PREFIX, EVICTION_MIN_AGE_DAYS, TOTAL_BYTES_KEY } from './t
 import { INTAKE_PAUSED_KEY } from './telemetry/error-report-intake'
 import { createBaseEnv, createMockD1 } from './cron-test-helpers'
 import { createSqliteD1 } from './sqlite-d1-test-helper'
+import type { EmailMessage } from './email/send'
 
 /** Fixtures age relative to now, so eviction eligibility never depends on the calendar. */
 function daysAgo(days: number): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000)
 }
 
-// Mock Resend: intercept email sends
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- mock stands in for Resend's send; a precise signature adds no test value
-const mockSend = vi.fn<any>(() => Promise.resolve({ id: 'test-email-id' }))
-vi.mock('resend', () => ({
-  Resend: class {
-    emails = { send: mockSend }
-  },
+// Intercept email sends at our one door, so no email leaves the test.
+const mockSend = vi.hoisted(() => vi.fn<typeof import('./email/send').sendEmail>(() => Promise.resolve()))
+vi.mock('./email/send', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./email/send')>()),
+  sendEmail: mockSend,
 }))
 
-function lastEmailCall(): { subject: string; to: string; from: string; html: string } {
-  return mockSend.mock.lastCall?.[0] as { subject: string; to: string; from: string; html: string }
+function lastEmailCall(): EmailMessage {
+  const message = mockSend.mock.lastCall?.[1]
+  if (!message) throw new Error('No email was sent')
+  return message
 }
 
 beforeEach(() => {
@@ -73,11 +74,12 @@ describe('handleSyntheticHeartbeatSweep', () => {
 
     await handleSyntheticHeartbeatSweep(env as never)
 
-    expect(calls).toHaveLength(2)
-    // Events first: the classifier reads `heartbeat`, so deleting the beats first would leave the
-    // events with nothing to identify them by, for good.
+    expect(calls).toHaveLength(3)
+    // Events and install summaries first: the classifier reads `heartbeat`, so deleting the beats
+    // first would leave them with nothing to identify them by, for good.
     expect(calls[0].sql).toContain('DELETE FROM analytics_event')
-    expect(calls[1].sql).toContain('DELETE FROM heartbeat')
+    expect(calls[1].sql).toContain('DELETE FROM install_summary')
+    expect(calls[2].sql).toContain('DELETE FROM heartbeat')
     // The cutoff has to be BOUND, never inlined: an unbounded delete would take the brand-new
     // installs that have not saved a setting yet. What the predicate does with it is proved
     // against a real SQLite in `synthetic-heartbeats.test.ts`.
@@ -138,6 +140,15 @@ describe('handleRetentionSweep', () => {
     expect(sql.some((s) => s.includes('DELETE FROM heartbeat'))).toBe(true)
   })
 
+  it("drops an install's summary once its last beat is gone, after the heartbeat delete", async () => {
+    const { sql } = await runSweep()
+
+    const heartbeatIndex = sql.findIndex((s) => s.includes('DELETE FROM heartbeat'))
+    const summaryIndex = sql.findIndex((s) => s.includes('DELETE FROM install_summary'))
+    expect(summaryIndex).toBeGreaterThan(heartbeatIndex)
+    // What the predicate keeps and drops is proved against a real SQLite in `synthetic-heartbeats.test.ts`.
+  })
+
   it('deletes relayed feature events on the same two-year window, by OUR receive time', async () => {
     const { sql, bindings } = await runSweep()
 
@@ -191,7 +202,7 @@ describe('handlePersonalCommentSweep', () => {
     vi.unstubAllGlobals()
   })
 
-  const configured = { GITHUB_ISSUES_TOKEN: 'ghp_x', GITHUB_ISSUES_REPO: 'vdavid/cmdr-reports' }
+  const configured = { GITHUB_ISSUES_TOKEN: 'ghp_x', GITHUB_ISSUES_REPO: 'getcmdr/cmdr-reports' }
 
   it('does nothing when the reports repo is not configured', async () => {
     const fetchMock = vi.fn()
@@ -247,19 +258,19 @@ describe('handleDbSizeCheck', () => {
   }
 
   it('alerts on the day the size crosses a step of the cap, with the row counts', async () => {
-    const { d1 } = sizedDb(210, [['2026-10-22', 195]])
+    const { d1 } = sizedDb(4300, [['2026-10-22', 4000]])
 
     await handleDbSizeCheck(createBaseEnv({ TELEMETRY_DB: d1 }) as never, today)
 
     expect(mockSend).toHaveBeenCalledOnce()
     const emailCall = lastEmailCall()
-    expect(emailCall.subject).toBe("Cmdr: telemetry DB is 210 MB, 42% of D1's 500 MB cap")
+    expect(emailCall.subject).toBe("Cmdr: telemetry DB is 4300 MB, 42% of D1's 10240 MB cap")
     expect(emailCall.html).toContain('crash_reports')
   })
 
   // The regression: past the line, the old check mailed the same warning every single day.
   it('stays quiet the day after, while the size sits between steps', async () => {
-    const { d1 } = sizedDb(215, [['2026-10-22', 210]])
+    const { d1 } = sizedDb(4400, [['2026-10-22', 4300]])
 
     await handleDbSizeCheck(createBaseEnv({ TELEMETRY_DB: d1 }) as never, today)
 
@@ -278,7 +289,7 @@ describe('handleDbSizeCheck', () => {
   })
 
   it('alerts once with no earlier sample when the size is already past a step', async () => {
-    const { d1 } = sizedDb(310)
+    const { d1 } = sizedDb(6200)
 
     await handleDbSizeCheck(createBaseEnv({ TELEMETRY_DB: d1 }) as never, today)
 
@@ -286,15 +297,15 @@ describe('handleDbSizeCheck', () => {
   })
 
   it('says how fast it grows and when the cap arrives at that pace', async () => {
-    const { d1 } = sizedDb(210, [
-      ['2026-09-23', 150],
-      ['2026-10-22', 198],
+    const { d1 } = sizedDb(4300, [
+      ['2026-09-23', 3100],
+      ['2026-10-22', 4000],
     ])
 
     await handleDbSizeCheck(createBaseEnv({ TELEMETRY_DB: d1 }) as never, today)
 
     const { html } = lastEmailCall()
-    expect(html).toContain('about 60 MB a month')
+    expect(html).toContain('about 1200 MB a month')
     expect(html).toContain('about five months')
   })
 

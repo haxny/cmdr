@@ -7,11 +7,10 @@ import { foldForSearch, fuzzySearch, type FoldedText } from '#lib/utils/unicode-
 import { availableLocales, manifestMessage, tStringIn, uiCatalogLocale } from '#lib/intl/messages.svelte.js'
 import { localeDisplayName, localeEnglishName } from '#lib/intl/locale-display-names.js'
 import type { SearchableEntry, SettingSearchResult } from './types'
-import { settingsRegistry } from './settings-registry'
+import { getSettingDefinition, settingRendersHere, settingsRegistry } from './settings-registry'
 import { searchableRowEntries } from './sections/searchable-rows'
 import { sectionTitle } from './section-i18n'
 import { searchAllCommands } from '#lib/commands/fuzzy-search.js'
-import { isMacOS } from '#lib/shortcuts/key-capture.js'
 
 // ============================================================================
 // Search Index
@@ -86,11 +85,11 @@ function buildSearchIndex(): SearchIndex {
   // license") join here as equal entries. They carry no `SettingsValues` key and
   // add no nav entry — `buildSectionTree` reads the registry alone.
   //
-  // A `macOSOnly` setting renders nowhere else, so off macOS it stays out, the
-  // same rule `searchableRowEntries` applies to rows. Read when the index builds
-  // rather than at import, so a test can flip the platform.
-  const onMacOS = isMacOS()
-  const settings = settingsRegistry.filter((setting) => onMacOS || setting.macOSOnly !== true)
+  // A setting that can't render on this run (`settingRendersHere`: one whose
+  // `needsCapability` this OS doesn't offer) stays out, the same
+  // rule the nav tree applies and `searchableRowEntries` applies to rows. Read when
+  // the index builds rather than at import, so a test can flip the capability.
+  const settings = settingsRegistry.filter(settingRendersHere)
   const entries = [...settings, ...searchableRowEntries()].map((entry) => indexEntry(entry, locale))
   searchIndex = { locale, entries, haystack: entries.map((e) => e.searchableText) }
 
@@ -292,12 +291,18 @@ export function highlightMatches(text: string, matchedIndices: number[]): Array<
 
 /**
  * Create a `shouldShow` filter for a given search query.
- * Returns a function that checks whether a setting ID matches the query.
- * When the query is empty, all settings are shown.
+ * Returns a function that checks whether a setting ID renders here and matches the query.
+ * A registry setting whose `needsCapability` this OS doesn't offer never shows
+ * (`settingRendersHere`), so a section hides a gated row and its card frame by the
+ * definition alone. When the query is empty, every other id shows.
  */
 export function createShouldShow(searchQuery: string): (id: string) => boolean {
   const matchingIds = searchQuery.trim() ? getMatchingSettingIds(searchQuery) : null
-  return (id: string) => !matchingIds || matchingIds.has(id)
+  return (id: string) => {
+    const setting = getSettingDefinition(id)
+    if (setting !== undefined && !settingRendersHere(setting)) return false
+    return !matchingIds || matchingIds.has(id)
+  }
 }
 
 /**

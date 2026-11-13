@@ -6,8 +6,8 @@
  * without any of the product voice the license mail carries.
  */
 
-import { Resend } from 'resend'
-import { sendViaResend } from './send'
+import { sendEmail } from './send'
+import { paddleTransactionUrl } from './sale'
 import {
   CELL_STYLE,
   TABLE_STYLE,
@@ -28,7 +28,7 @@ interface DbSizeAlertParams {
   growth: { mbPerMonth: number; overDays: number } | null
   tableCounts: Record<string, number>
   to: string
-  resendApiKey: string
+  smtp2goApiKey: string
 }
 
 const SPELLED = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
@@ -52,7 +52,6 @@ function growthParagraph(params: DbSizeAlertParams): string {
  * fast it grows, and the per-table row counts that say where the size went.
  */
 export async function sendDbSizeAlert(params: DbSizeAlertParams): Promise<void> {
-  const resend = new Resend(params.resendApiKey)
   const sizeMb = String(Math.round(params.sizeMb))
   const capMb = String(Math.round(params.capMb))
   const percent = String(Math.round((params.sizeMb / params.capMb) * 100))
@@ -72,8 +71,8 @@ export async function sendDbSizeAlert(params: DbSizeAlertParams): Promise<void> 
     )
     .join('\n')
 
-  await sendViaResend(
-    resend,
+  await sendEmail(
+    params.smtp2goApiKey,
     {
       from: 'Cmdr Crash Alerts <noreply@getcmdr.com>',
       to: params.to,
@@ -81,11 +80,11 @@ export async function sendDbSizeAlert(params: DbSizeAlertParams): Promise<void> 
       html: documentShell(
         `    <h2 style="color: #d97706;">${escapeHtml(subject)}</h2>
 
-    <p>The telemetry D1 database has reached <strong>${sizeMb} MB</strong>, ${percent}% of the ${capMb} MB cap on the Workers Free plan. Past the cap, D1 refuses writes, so new telemetry stops landing.</p>
+    <p>The telemetry D1 database has reached <strong>${sizeMb} MB</strong>, ${percent}% of the ${capMb} MB cap on the Workers Paid plan. Past the cap, D1 refuses writes, so new telemetry stops landing.</p>
 
     ${growthParagraph(params)}
 
-    <p>Most of it is <code>heartbeat</code> and <code>analytics_event</code>, kept 730 days for the dashboard's windows. Before the cap, either shorten that retention (and the privacy policy with it) or move to Workers Paid, which raises the cap to 10 GB.</p>
+    <p>Most of it is <code>heartbeat</code> and <code>analytics_event</code>, kept 730 days for the dashboard's windows. Before the cap, shorten that retention (and the privacy policy with it), or split the telemetry across a second database, since 10 GB is D1's largest size on any plan.</p>
 
     <table style="${TABLE_STYLE}">
         <thead>
@@ -112,7 +111,7 @@ interface DeviceCountAlertParams {
   baseTransactionId: string
   deviceCount: number
   customerEmail: string
-  resendApiKey: string
+  smtp2goApiKey: string
   paddleEnvironment: 'sandbox' | 'live'
 }
 
@@ -121,13 +120,11 @@ interface DeviceCountAlertParams {
  * are in the email because the answer is a conversation with the customer, not a lockout.
  */
 export async function sendDeviceCountAlert(params: DeviceCountAlertParams): Promise<void> {
-  const resend = new Resend(params.resendApiKey)
-  const paddleDomain = params.paddleEnvironment === 'sandbox' ? 'sandbox-vendors.paddle.com' : 'vendors.paddle.com'
-  const paddleUrl = `https://${paddleDomain}/transactions-v2/${params.baseTransactionId}`
+  const paddleUrl = paddleTransactionUrl(params.baseTransactionId, params.paddleEnvironment)
   const labelCell = `${CELL_STYLE} font-weight: bold;`
 
-  await sendViaResend(
-    resend,
+  await sendEmail(
+    params.smtp2goApiKey,
     {
       from: 'Cmdr License Alerts <noreply@getcmdr.com>',
       to: 'legal@getcmdr.com',

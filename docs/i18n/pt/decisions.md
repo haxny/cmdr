@@ -69,7 +69,7 @@ The non-obvious why behind `terms.json` rulings. Forms: `terms.json`; voice: `st
 - log → `registro` everywhere (changelog, log files). `Revertida` (the operation) vs `Revertido` (an item) agree with
   different subjects; never unify. Status words copy `queue.row.status`.
 
-## Rollback confirm and finish (`fileOperations.rollbackConfirm.*`, `operationLog.dialog.finishRollBack`, `queue.row.statusAwaitingAnswer`)
+## Rollback confirm and finish (`fileOperations.rollbackConfirm.*`, `operationLog.dialog.rollBackRest`, `queue.row.statusAwaitingAnswer`)
 
 - `Precisa de resposta` over `Aguardando resposta`, which echoes the `queued` arm.
 - `Manter os arquivos` over `Mantê-los`: the prior sentence names REPLACED files. `Concluir a reversão` pairs with
@@ -296,6 +296,13 @@ The non-obvious why behind `terms.json` rulings. Forms: `terms.json`; voice: `st
 ## What your organization manages (MDM) (`*.managed.*`, `updates.status.*`)
 
 - `O que sua organização gerencia`, `Só verificação manual`: no agreeing participle. `*Off` agrees with its row.
+
+## Require SMB encryption (`settings.network.requireSmbEncryption.*`, `*encryptionRequired*`, `*EncryptionRequired*`)
+
+- Label `Sempre exigir criptografia SMB` (`exige` is the catalog's verb); messages quote it as
+  `o ajuste “…” está ativado`, so the participle agrees with `ajuste`. Managed value `Sempre exigida` (agrees with
+  `Criptografia SMB`).
+- `{provider}` busy lines name the type first (`O provedor {provider} está ocupado`): a brand's gender is unknown.
 
 ## AI suggestions (`suggestedOps.*`)
 

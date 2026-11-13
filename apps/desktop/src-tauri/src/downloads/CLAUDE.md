@@ -9,7 +9,7 @@ file). FDA-gated.
 - **`filter.rs`**: `is_eligible(path)`: not hidden, not a partial-download suffix, regular file or symlink-to-file
 - **`ignore_set.rs`**: `IgnoreSet`, a `HashMap<PathBuf, Instant>` + FIFO `VecDeque`, 5 s TTL, 1000-entry cap; suppresses
   events for paths Cmdr just wrote
-- **`latest_ring.rs`**: `LatestRing`, a capacity-10 ring of `(PathBuf, Instant)`; re-pushing moves to the back
+- **`latest_ring.rs`**: `LatestRing`, a capacity-10 ring; re-pushing moves to the back; reads skip gone files
 - **`watcher.rs`**: `DownloadsWatcher`, the debouncer handle + ignore set + ring; pure `classify_event()` /
   `translate_debounced()`; `AppHandleSink` (prod) vs `ChannelSink` (tests). Its tests live in the sibling
   `watcher_test.rs`, wired as `#[cfg(test)] mod watcher_test;` from `mod.rs`
@@ -40,8 +40,8 @@ Full lifecycle, scope rationale, and v1 limits: `DETAILS.md`.
 - **Don't `tokio::spawn` from the notify callback.** The `notify-debouncer-full` callback runs on notify-rs's internal
   thread with no Tokio runtime; `tokio::spawn` panics ("no reactor running"). All the work is synchronous and cheap, so
   it stays inline. If async is ever needed, use `tauri::async_runtime::spawn`.
-- **Global go-to-latest hotkey default is `⌃⌥⌘J`.** `⌘` maps to `Super`, NOT `Meta`, in the accelerator string
-  (`binding_to_accelerator` and the FE mirror `global-shortcut-binding.ts`). The `global-hotkey` crate accepts
+- **The hotkey's default is one chord, spelled per OS** (`DEFAULT_BINDINGS`). `⌘` / `Super` map to `Super`, NOT
+  `Meta` (`binding_to_accelerator`, FE mirror `global-shortcut-binding.ts`). The `global-hotkey` crate accepts
   `COMMAND`/`CMD`/`SUPER` but rejects `META` (errors `UnsupportedKey`). Keep both adapters on `Super`. The plugin uses
   Carbon's `RegisterEventHotKey`, so no Accessibility / Input Monitoring TCC grant is needed.
 - **The hotkey handler raises the main window** (`unminimize` + `show` + `set_focus`) before emitting

@@ -27,13 +27,13 @@
   "@stateRecovery.license.openSettings": {
     "sourceHash": "3f94010"
   },
-  "stateRecovery.appStatus.title": "A Cmdr nem tudta beolvasni, mely mappák voltak megnyitva a paneleidben, ezért a panelek a saját mappádban nyílnak meg",
+  "stateRecovery.appStatus.title": "{platform, select, windows {A Cmdr nem tudta beolvasni, mely mappák voltak megnyitva a paneleidben, ezért a panelek a felhasználói mappádban nyílnak meg} other {A Cmdr nem tudta beolvasni, mely mappák voltak megnyitva a paneleidben, ezért a panelek a saját mappádban nyílnak meg}}",
   "@stateRecovery.appStatus.title": {
-    "sourceHash": "521f5eb"
+    "sourceHash": "1f92563"
   },
   "stateRecovery.operationLog.title": "A Cmdr nem tudta beolvasni a műveletnaplódat, ezért a napló tiszta lappal indul",
   "@stateRecovery.operationLog.title": {
-    "sourceHash": "0bfa904"
+    "sourceHash": "e4e9fb0"
   },
   "stateRecovery.chatHistory.title": "A Cmdr nem tudta beolvasni az Ask Cmdr-csevegéseidet, ezért a csevegések listája üresen indul",
   "@stateRecovery.chatHistory.title": {
@@ -46,6 +46,10 @@
   "stateRecovery.goToPathHistory.title": "A Cmdr nem tudta beolvasni az „Ugrás mappához” ablak legutóbbi bejegyzéseit, ezért a lista tiszta lappal indul",
   "@stateRecovery.goToPathHistory.title": {
     "sourceHash": "c1c95a1"
+  },
+  "stateRecovery.commandLineHistory.title": "Cmdr couldn’t read your command line history, so the list starts fresh",
+  "@stateRecovery.commandLineHistory.title": {
+    "sourceHash": "46eed5a"
   },
   "stateRecovery.searchHistory.title": "A Cmdr nem tudta beolvasni a legutóbbi kereséseidet, ezért a lista tiszta lappal indul",
   "@stateRecovery.searchHistory.title": {
@@ -115,17 +119,17 @@
   "@stateRecovery.credentials.title": {
     "sourceHash": "e4821b8"
   },
-  "stateRecovery.credentials.body": "Ez akkor fordul elő, ha új számítógépre költözöl. A Cmdr minden jelszót újra elkér, amikor legközelebb szüksége lesz rá.",
+  "stateRecovery.credentials.body": "{platform, select, windows {Ez akkor fordul elő, ha új gépre költözöl. A Cmdr minden jelszót újra elkér, amikor legközelebb szüksége lesz rá.} other {Ez akkor fordul elő, ha új számítógépre költözöl. A Cmdr minden jelszót újra elkér, amikor legközelebb szüksége lesz rá.}}",
   "@stateRecovery.credentials.body": {
-    "sourceHash": "afac266"
+    "sourceHash": "c89f267"
   },
   "stateRecovery.keptCopy": "A Cmdr megtartotta a régi fájlt itt: {path}.",
   "@stateRecovery.keptCopy": {
     "sourceHash": "634e87d"
   },
-  "stateRecovery.showInFinder": "Megjelenítés a Finderben",
+  "stateRecovery.showInFinder": "{platform, select, macos {Megjelenítés a Finderben} windows {Megjelenítés a Fájlkezelőben} other {Megjelenítés a fájlkezelőben}}",
   "@stateRecovery.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "stateRecovery.dismiss": "Elvetés",
   "@stateRecovery.dismiss": {

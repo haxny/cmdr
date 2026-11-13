@@ -61,7 +61,6 @@ function makeState(sourcePaneAt = SOURCE_FOLDER) {
     getLeftPaneRef: () => leftPane.ref,
     getRightPaneRef: () => rightPane.ref,
     getFocusedPaneRef: () => rightPane.ref,
-    getFocusedPaneSide: () => 'right',
     getShowHiddenFiles: () => false,
     // No pane navigation in these suites; the trash toast is the only consumer.
     getExplorer: () => undefined,
@@ -75,6 +74,7 @@ function makeState(sourcePaneAt = SOURCE_FOLDER) {
 /** A move the RIGHT pane started, from the folder it is showing. */
 function moveProps(): TransferProgressPropsData {
   return {
+    initiator: 'user',
     operationType: 'move',
     sourcePaths: [`${SOURCE_FOLDER}/a.jpg`, `${SOURCE_FOLDER}/b.jpg`],
     sourceFolderPath: SOURCE_FOLDER,
@@ -94,6 +94,7 @@ function moveProps(): TransferProgressPropsData {
  *  dialog on screen. */
 function archiveCopyProps(): TransferProgressPropsData {
   return {
+    initiator: 'user',
     operationType: 'copy',
     sourcePaths: ['/Users/me/secret.zip/inner/report.pdf'],
     sourceFolderPath: '/Users/me/secret.zip/inner',
@@ -167,6 +168,7 @@ describe('adopting an operation into the progress dialog', () => {
       {
         type: 'archive_needs_password',
         path: '/Users/me/secret.zip/inner/report.pdf',
+        container: 'archive',
         wrongAttempt: false,
       },
       null,
@@ -189,6 +191,7 @@ describe('adopting an operation into the progress dialog', () => {
       {
         type: 'archive_needs_password',
         path: '/Users/me/secret.zip/inner/report.pdf',
+        container: 'archive',
         wrongAttempt: false,
       },
       null,
@@ -208,6 +211,8 @@ describe('adopting an operation into the progress dialog', () => {
   it('refuses while a confirmation dialog is up', () => {
     const { dialogs } = makeState()
     dialogs.showDeleteConfirmation({
+      sourcePaneSide: 'left',
+      initiator: 'user',
       sourceItems: [],
       sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
       sourceFolderPath: SOURCE_FOLDER,
@@ -242,6 +247,8 @@ describe('an operation born while an adopted one is showing', () => {
     const { dialogs } = makeState()
     dialogs.foregroundOperation(adopted())
     dialogs.showDeleteConfirmation({
+      sourcePaneSide: 'left',
+      initiator: 'user',
       sourceItems: [],
       sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
       sourceFolderPath: SOURCE_FOLDER,
@@ -261,6 +268,8 @@ describe('an operation born while an adopted one is showing', () => {
   it('hands an MCP confirm’s round-trip id to the delete it starts', () => {
     const { dialogs } = makeState()
     dialogs.showDeleteConfirmation({
+      sourcePaneSide: 'left',
+      initiator: 'user',
       sourceItems: [],
       sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
       sourceFolderPath: SOURCE_FOLDER,

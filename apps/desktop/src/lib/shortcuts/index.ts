@@ -4,12 +4,23 @@
  */
 
 // Key capture
-export { formatKeyCombo, capturedKeyCombo, isModifierKey, isMacOS, toDisplayShortcut } from './key-capture'
+export {
+  formatKeyCombo,
+  capturedKeyCombo,
+  formatChord,
+  isAltGraphHeld,
+  isModifierKey,
+  toCanonicalShortcut,
+  toDisplayModifiers,
+  toDisplayShortcut,
+  typingRefusal,
+} from './key-capture'
 
 // Shortcuts store
 export {
   initializeShortcuts,
   getEffectiveShortcuts,
+  getLiveShortcuts,
   getDefaultShortcuts,
   isShortcutModified,
   setShortcut,
@@ -32,11 +43,14 @@ export { findConflictsForShortcut, getConflictCount, getConflictingCommandIds } 
 
 // Event → command matching for local handlers (the document dispatcher imports
 // `lookupCommand` / `init` / `destroy` from `shortcut-dispatch` directly).
-export { eventMatchesCommand, comboMatchesCommand, resolveKeyCombo } from './shortcut-dispatch'
+export {
+  eventMatchesCommand,
+  comboMatchesCommand,
+  resolveKeyCombo,
+  isBoundByAnyCommand,
+  shortcutIndexOfEvent,
+} from './shortcut-dispatch'
 
 // ❌ `claimKey` is deliberately NOT re-exported here. A local handler imports it from
 // the leaf `#lib/shortcuts/claim-key`, so a test that mocks this barrel can't replace
 // the claim with a no-op and hide a double-dispatch. See `claim-key.ts`.
-
-// MCP shortcuts listener
-export { setupMcpShortcutsListener, cleanupMcpShortcutsListener } from './mcp-shortcuts-listener'

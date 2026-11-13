@@ -21,9 +21,9 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{
     BatchScanResult, ConnectionLiveness, CopyScanResult, EntryKind, LaneKey, MutationEvent, ScanBoundary, ScanConflict,
     ServerCopyProgress, SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, Volume,
-    VolumeError, VolumeRandomReader, VolumeReadStream, WatchCoverage, WriteMode,
+    VolumeError, VolumeRandomReader, VolumeReadStream, WatchCoverage, WriteMode, XattrAnswer, XattrReadMode,
 };
-use cmdr_fs::volume::{ListingProgress, ListingWatch, Retirement};
+use cmdr_fs::volume::{ListingProgress, ListingWatch, Presence, Retirement};
 use log::debug;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -35,8 +35,8 @@ impl SmbVolume {
     /// folders, riding the frames a date already costs: Hidden goes on the
     /// staged temp with its dates, and Read-only (Locked) only after the
     /// landing, one frame for a Locked file alone (`DETAILS.md` § "Dates on
-    /// copies" and § "Hidden and Locked on copies"). The xattrs wait for named
-    /// streams (vdavid/smb2#9), and a share has no POSIX mode.
+    /// copies" and § "Hidden and Locked on copies"). A share has no POSIX
+    /// mode, and without named streams no xattrs either.
     pub const METADATA_CAPS: MetadataCaps = MetadataCaps {
         stores: MetadataClasses::CREATED.union(MetadataClasses::FLAGS),
         reports: MetadataClasses::CREATED.union(MetadataClasses::FLAGS),
@@ -44,6 +44,23 @@ impl SmbVolume {
         folder_dates: true,
         staged_flags: UserFlags::HIDDEN,
     };
+
+    /// [`Self::METADATA_CAPS`] plus the xattrs, on a share with named streams:
+    /// what macOS's own client stores them in, so Finder sees them through a
+    /// mount (`DETAILS.md` § "Xattrs on copies"). Per share, from the connect
+    /// probe (`xattrs.rs::learn_xattr_support`), since a server without
+    /// `vfs_fruit` or streams refuses them.
+    pub const NAMED_STREAM_CAPS: MetadataCaps = MetadataCaps {
+        stores: Self::METADATA_CAPS.stores.union(MetadataClasses::XATTRS),
+        reports: Self::METADATA_CAPS.reports.union(MetadataClasses::XATTRS),
+        folder_stores: Self::METADATA_CAPS.folder_stores.union(MetadataClasses::XATTRS),
+        ..Self::METADATA_CAPS
+    };
+
+    /// Whether this share has named streams, as its connect probe said.
+    pub(super) fn stores_xattrs(&self) -> bool {
+        self.inner.stores_xattrs.load(Ordering::Relaxed)
+    }
 }
 
 impl Volume for SmbVolume {
@@ -159,14 +176,14 @@ impl Volume for SmbVolume {
         Box::pin(self.get_metadata_impl(path))
     }
 
-    /// Kept rather than taken from the trait default: `exists_impl` is a raw
+    /// Kept rather than taken from the trait default: `presence_impl` is a raw
     /// `stat` rather than the full `FileEntry` build `get_metadata` does, and
     /// the share root answers with no round trip at all.
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-        Box::pin(self.exists_impl(path))
+    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
+        Box::pin(self.presence_impl(path))
     }
 
-    /// Kept for the same reason as [`exists`](Self::exists): a raw `stat`, and a
+    /// Kept for the same reason as [`presence`](Self::presence): a raw `stat`, and a
     /// share root that needs no round trip.
     fn is_directory<'a>(
         &'a self,
@@ -184,6 +201,39 @@ impl Volume for SmbVolume {
         path: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<EntryKind, VolumeError>> + Send + 'a>> {
         Box::pin(self.entry_kind_impl(path))
+    }
+
+    /// Whether the share has named streams, which is what an xattr is here. A plain
+    /// Samba has none, and this hides the tag colors there rather than offering a
+    /// click that can only fail.
+    fn supports_xattrs(&self) -> bool {
+        self.stores_xattrs()
+    }
+
+    fn read_xattr_many<'a>(
+        &'a self,
+        paths: &'a [PathBuf],
+        name: &'a str,
+        mode: XattrReadMode,
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
+        Box::pin(self.read_xattr_many_impl(paths, name, mode))
+    }
+
+    fn write_xattr<'a>(
+        &'a self,
+        path: &'a Path,
+        name: &'a str,
+        value: &'a [u8],
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(self.write_xattr_impl(path, name, value))
+    }
+
+    fn remove_xattr<'a>(
+        &'a self,
+        path: &'a Path,
+        name: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(self.remove_xattr_impl(path, name))
     }
 
     fn can_watch_listings(&self) -> bool {
@@ -393,7 +443,10 @@ impl Volume for SmbVolume {
     /// Bytes stream out over smb2 (`open_read_stream`), so a share can be the
     /// source of a cross-volume copy.
     fn metadata_caps(&self) -> MetadataCaps {
-        Self::METADATA_CAPS
+        match self.stores_xattrs() {
+            true => Self::NAMED_STREAM_CAPS,
+            false => Self::METADATA_CAPS,
+        }
     }
 
     /// Every listing row and `stat` carries the server's creation time
@@ -457,7 +510,11 @@ impl Volume for SmbVolume {
         to: &'a Path,
         on_progress: &'a (dyn Fn(u64, u64) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { self.copy_on_server_impl(from, to, &ProgressOnly(on_progress)).await })
+        Box::pin(async move {
+            self.copy_on_server_impl(from, to, &ProgressOnly(on_progress))
+                .await
+                .map(|written| written.bytes)
+        })
     }
 
     /// The trait default's gate, but handing the engine's own progress to the
@@ -474,9 +531,7 @@ impl Volume for SmbVolume {
             if mode.refuses_occupied() || !self.may_copy_on_server_from(source) {
                 return Err(VolumeError::NotSupported);
             }
-            self.copy_on_server_impl(from, to, progress)
-                .await
-                .map(StreamWritten::nothing_refused)
+            self.copy_on_server_impl(from, to, progress).await
         })
     }
 
@@ -532,7 +587,9 @@ impl Volume for SmbVolume {
                 LogPrivate::file_path(&smb_path)
             );
 
-            let stream = self.open_smb_download_stream(&smb_path).await?;
+            let stream = self
+                .open_smb_download_stream(&smb_path, super::copy_xattrs::XattrAsk::Nothing, None)
+                .await?;
             Ok(Box::new(stream) as Box<dyn VolumeReadStream>)
         })
     }
@@ -544,7 +601,29 @@ impl Volume for SmbVolume {
         path: &'a Path,
         size_hint: Option<u64>,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.open_read_stream_with_hint_impl(path, size_hint))
+        Box::pin(self.open_read_stream_with_hint_impl(path, size_hint, super::copy_xattrs::XattrAsk::Nothing))
+    }
+
+    /// The hinted read, listing the file's named streams in its own frame for a
+    /// copy that asks about xattrs (`copy_xattrs.rs`).
+    fn open_read_stream_for_copy<'a>(
+        &'a self,
+        path: &'a Path,
+        size_hint: Option<u64>,
+        ask: cmdr_fs::metadata::MetadataAsk,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        Box::pin(self.open_read_stream_for_copy_impl(path, size_hint, ask))
+    }
+
+    /// The streaming download again from `offset`, once smb2 proves the file
+    /// is the version the first one read (`read_stream.rs`).
+    fn resume_read_stream<'a>(
+        &'a self,
+        path: &'a Path,
+        version: &'a cmdr_fs::volume::SourceVersion,
+        offset: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        Box::pin(self.resume_read_stream_impl(path, version, offset))
     }
 
     fn open_read_stream_for_scan<'a>(
@@ -630,6 +709,24 @@ impl Volume for SmbVolume {
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
         self.write_from_stream_impl(dest, mode, length, stream, on_progress)
+    }
+
+    /// Yes: a streamed write into a staging temp takes a FLUSH checkpoint every
+    /// `CHECKPOINT_EVERY` bytes and reports it as `continues_from`, and a
+    /// transport fault keeps the temp at it (`checkpointed_write.rs`).
+    fn continues_writes(&self) -> bool {
+        true
+    }
+
+    fn continue_write_from_stream<'a>(
+        &'a self,
+        target: &'a Path,
+        at: u64,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
+        self.continue_write_from_stream_impl(target, at, length, stream, on_progress)
     }
 
     fn connection_state(&self) -> Option<cmdr_fs::volume::ConnectionState> {

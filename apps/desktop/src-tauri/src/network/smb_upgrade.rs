@@ -16,16 +16,13 @@
 use crate::ignore_poison::IgnorePoison;
 use crate::network::os_mount_notice::FallbackNotice;
 use crate::network::smb_connect_failure::{
-    DirectConnectOutcome, FailedDial, MountEvidence, UpgradeError, UpgradeFailure, dial_detail,
-    log_direct_connect_failure,
+    DirectConnectOutcome, FailedDial, MountEvidence, SecurityRecord, UpgradeError, UpgradeFailure, dial_detail,
+    log_direct_connect_failure, record_security_refusal,
 };
 use crate::network::smb_server_address::{
     ServerAddress, discover_server, friendly_server_name, get_keychain_password, resolve_server_address,
 };
-#[cfg(target_os = "macos")]
 use crate::volumes::SmbMountInfo;
-#[cfg(target_os = "linux")]
-use crate::volumes_linux::SmbMountInfo;
 use cmdr_fs::log_private::LogPrivate;
 
 /// What a mount is, as the OS records it: which volume it belongs to, and where
@@ -56,10 +53,7 @@ struct MountIdentity {
 /// referral lands a second mount a directory inside the namespace root).
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn identity_from_statfs(mount_path: &str) -> Option<MountIdentity> {
-    #[cfg(target_os = "macos")]
     let info = crate::volumes::get_smb_mount_info(mount_path)?;
-    #[cfg(target_os = "linux")]
-    let info = crate::volumes_linux::get_smb_mount_info(mount_path)?;
     Some(MountIdentity {
         volume_id: crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share),
         share_root: info.subpath.unwrap_or_default(),
@@ -401,7 +395,7 @@ pub(crate) async fn register_smb_volume(
     use cmdr_smb::volume::connect_smb_volume;
     use std::sync::Arc;
 
-    // Resolve mDNS service names (like "Naspolya._smb._tcp.local") to an IP.
+    // Resolve mDNS service names (like "Testnas._smb._tcp.local") to an IP.
     // Nothing to dial means nothing to do THIS pass: dialing the service name
     // anyway can only burn the resolver timeout and report a failure that isn't
     // one. The pass that runs once discovery goes active resolves it and connects.
@@ -512,6 +506,7 @@ pub(crate) async fn register_smb_volume(
             crate::index_host::index().resume_after_reconnect(volume_id.clone());
         }
         Err(dial) => {
+            let security = record_security_refusal(&volume_id, &dial);
             let reason = UpgradeFailure::of_dial(&dial, mount);
             // The raw error belongs in the log, where it's the diagnostic. The volume
             // stays on the OS mount, which still works, at a fraction of the speed.
@@ -528,7 +523,30 @@ pub(crate) async fn register_smb_volume(
             // connection with nothing but a small yellow dot to notice it by. The
             // reason rides along so the notice can drop its retry button for the one
             // failure repeating it cannot fix.
-            crate::network::os_mount_notice::announce_os_mount_fallback(server, &volume_id, share, reason, notice);
+            //
+            // Except when the share isn't on the kernel mount either: under "Always require
+            // SMB encryption" an unencrypted mount is refused too, so "you're still connected
+            // through macOS" would be untrue. The pane's own refusal says why and offers the
+            // setting (`smb_mount_gate`, #966).
+            //
+            // Or when the security notice already speaks for it: a sign-in reply refused for its
+            // signature raises `SmbDirectSignatureRefused`, and this one's "Try connecting
+            // directly" would only be refused again (#1013).
+            if security == SecurityRecord::RaisesNotice {
+                log::debug!(
+                    "Not announcing the kernel-mount fallback for share={:?}: the security notice speaks for it",
+                    LogPrivate::volume(share)
+                );
+            } else if reason == UpgradeFailure::EncryptionRequired
+                && crate::network::smb_mount_gate::refuses(&volume_id).await
+            {
+                log::debug!(
+                    "Not announcing the kernel-mount fallback for share={:?}: the mount is refused for encryption too",
+                    LogPrivate::volume(share)
+                );
+            } else {
+                crate::network::os_mount_notice::announce_os_mount_fallback(server, &volume_id, share, reason, notice);
+            }
         }
     }
 }
@@ -548,7 +566,7 @@ pub(crate) async fn register_smb_volume(
 /// Uses `discover_server` (holds the mDNS browse and polls the host cache up to
 /// 1500 ms), not the one-shot resolver: macOS auto-remounts give us the LAN IP
 /// via statfs, but stored creds are keyed by the mDNS hostname (e.g.
-/// `smb://naspolya/share`), and a service-name mount needs an address. A no-wait
+/// `smb://testnas/share`), and a service-name mount needs an address. A no-wait
 /// lookup races mDNS and misses. Fails open: if mDNS never warms, the IP-keyed
 /// lookup still runs, then guest. The browse stays held until the dial is done, so
 /// every identity answer on the way reads fresh evidence.
@@ -583,7 +601,6 @@ pub(crate) async fn resolve_and_register_smb_volume(
 /// so a `LocalPosixVolume` at the same root serves the share from here on.
 pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
     use crate::file_system::volume::BackendKind;
-    use cmdr_local::LocalPosixVolume;
 
     let _upgrade_guard = lock_volume_upgrade(volume_id).await;
     let manager = crate::file_system::volume::manager::get_volume_manager();
@@ -593,12 +610,8 @@ pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
     if current.backend_kind() != BackendKind::Smb {
         return false;
     }
-    let os_mount = std::sync::Arc::new(LocalPosixVolume::on_mount(
-        current.name(),
-        current.root(),
-        cmdr_fs::volume::MountClass::SmbShare,
-        crate::volume_host::host(),
-    ));
+    // Behind the encryption gate while "Always require SMB encryption" is on.
+    let os_mount = crate::network::smb_mount_gate::os_mount_volume(current.name(), current.root());
     register_replacing_predecessor(volume_id, os_mount).await;
     log::info!(
         "Handed {volume_id} back to the macOS mount at {}",
@@ -684,6 +697,9 @@ pub(crate) async fn try_smb_upgrade(
             Ok(())
         }
         Err(dial) => {
+            // Its `SecurityRecord` goes unread: the manual path has no fallback notice to quiet,
+            // and the caller surfaces the typed `UpgradeError` itself.
+            record_security_refusal(volume_id, &dial);
             // `info` IS the caller's answered read of the mount, under
             // `MOUNT_READ_LIMIT`: there's no `SmbMountInfo` without one.
             let mount = MountEvidence::Answered;

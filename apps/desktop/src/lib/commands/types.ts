@@ -5,8 +5,10 @@
 import type { ViewMode } from '#lib/app-status-store.js'
 import type { BadgeStatus } from '#lib/feature-status.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import type { Capability } from '#lib/platform/index.js'
 import type { Initiator } from '#lib/tauri-commands/index.js'
 import type { CommandId } from './command-ids'
+import type { PlatformShortcuts } from './platform-shortcuts'
 import type { WhileDialogOpen } from './while-dialog-open'
 
 export type { CommandId } from './command-ids'
@@ -24,6 +26,9 @@ export type CommandScope =
   | 'Main window/Favorites menu' // The ⌃D favorites menu, the volume dropdown's sibling
   | 'Main window/Error screen' // The full-pane error screen (ErrorPane)
   | 'Main window/Multi-rename' // The ⌃M Multi-rename sheet
+  | 'Main window/Operation log' // The ⌥⌘L Operation log dialog
+  | 'Main window/Ask Cmdr' // The Ask Cmdr rail, while it has focus
+  | 'Main window/Search dialog' // The Search and Select files dialogs (one shared QueryDialog)
   | 'About window' // About window commands
   | 'Operation queue window' // The operation queue window's own keys
   | 'Viewer window' // The file viewer window's single keys
@@ -67,11 +72,28 @@ export interface McpTabMoveArgs {
 }
 
 /**
- * Dialog kind an MCP tool can confirm. The first two come from `dialog confirm`;
+ * A new tab that says whether the pane took it, for a backend caller that does something
+ * different at the tab limit. The reply is `routes/(main)/mcp-tab-open.ts`'s.
+ */
+export interface McpTabOpenArgs {
+  pane: PaneId
+  action: 'new'
+  mcpRequestId: string
+}
+
+/**
+ * Dialog kind an MCP tool can confirm. All but one come from `dialog_confirm`;
  * `archive-password` comes from `unlock`, which stores the password on
  * the backend first and then confirms the prompt to trigger the follow-up.
  */
-export type ConfirmDialogType = 'transfer-confirmation' | 'delete-confirmation' | 'archive-password'
+export type ConfirmDialogType =
+  | 'transfer-confirmation'
+  | 'delete-confirmation'
+  | 'archive-password'
+  | 'rename'
+  | 'mkdir-confirmation'
+  | 'new-file-confirmation'
+  | 'rollback-confirmation'
 
 /**
  * Override slot for commands whose dispatch payload is REQUIRED. Each key is the
@@ -96,27 +118,48 @@ export interface CommandArgsOverrides {
   'cursor.moveTo': { pane: PaneId; to: number | string }
   'cursor.scrollTo': { pane: PaneId; index: number }
   'volume.selectByName': { pane: PaneId; name?: string; volumeId?: string; mcpRequestId?: string }
-  'tab.mcpAction': { pane: PaneId; action: McpTabAction; tabId?: string; pinned?: boolean } | McpTabMoveArgs
+  'tab.mcpAction':
+    | { pane: PaneId; action: McpTabAction; tabId?: string; pinned?: boolean; mcpRequestId?: undefined }
+    | McpTabMoveArgs
+    | McpTabOpenArgs
   /** `startInBackground` presses the dialog's Background button (F2); `mcpRequestId`
    *  rides along so the handler can answer what the press did. */
-  'dialog.confirm': { type: ConfirmDialogType; onConflict?: string; startInBackground?: boolean; mcpRequestId?: string }
+  'dialog.confirm': {
+    type: ConfirmDialogType
+    onConflict?: string
+    startInBackground?: boolean
+    name?: string
+    mcpRequestId?: string
+  }
 }
 
 /**
  * Override slot for commands whose dispatch payload is OPTIONAL. These are
  * dispatched arg-less from the F-key bar / palette / keyboard (open the dialog
  * with no preset) AND with a payload from the MCP `copy`/`move`/`delete` tools
- * (the AI can pre-answer the conflict policy / auto-confirm). `CommandDispatchArgs`
- * resolves these to a `[args?]` tuple so both call shapes type-check.
+ * (which pane, and a conflict policy to preset). `CommandDispatchArgs`
+ * resolves these to a `[args?]` tuple so both call shapes type-check. A payload
+ * must name its `initiator`: the handlers read only an ABSENT payload as a person
+ * (`file-handlers.ts`), and "Skip confirmation" trusts nobody else.
  */
 export interface CommandArgsOptionalOverrides {
-  'file.copy': { autoConfirm?: boolean; onConflict?: string; mcpRequestId?: string; initiator?: Initiator }
-  'file.move': { autoConfirm?: boolean; onConflict?: string; mcpRequestId?: string; initiator?: Initiator }
-  'file.compress': { autoConfirm?: boolean; onConflict?: string; mcpRequestId?: string; initiator?: Initiator }
-  'file.delete': { autoConfirm?: boolean; permanent?: boolean; mcpRequestId?: string; initiator?: Initiator }
-  'file.rename': { initialName?: string; expectedName?: string }
-  'file.newFolder': { name?: string; pane?: 'left' | 'right'; initiator?: Initiator }
-  'file.newFile': { name?: string; pane?: 'left' | 'right'; initiator?: Initiator }
+  /** A tool's move leaves DOM focus where the person has it; a person's own command takes it. */
+  'pane.switch': { by: 'tool' }
+  'pane.swap': { by: 'tool' }
+  'file.copy': { pane?: PaneId; onConflict?: string; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
+  'file.move': { pane?: PaneId; onConflict?: string; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
+  'file.compress': { pane?: PaneId; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
+  'file.delete': { pane?: PaneId; permanent?: boolean; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
+  'file.rename': {
+    pane?: PaneId
+    initialName?: string
+    expectedName?: string
+    mcpRequestId?: string
+    initiator: Initiator
+    guard?: boolean
+  }
+  'file.newFolder': { pane?: PaneId; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
+  'file.newFile': { pane?: PaneId; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
 }
 
 /**
@@ -177,8 +220,13 @@ export interface Command {
   scope: CommandScope
   /** Show in command palette? (false for low-level nav like ↑/↓) */
   showInPalette: boolean
-  /** Keyboard shortcuts (like ['⌘⇧P', 'F1']) */
-  shortcuts: string[]
+  /**
+   * Default keys, one list per platform, each in that platform's canonical spelling
+   * (`./platform-shortcuts.ts`). Raw data: read a user's defaults through
+   * `defaultShortcuts` (`./command-registry.ts`), which also drops them where the OS lacks
+   * `needsCapability`.
+   */
+  shortcuts: PlatformShortcuts
   /**
    * What the command does while a dialog or overlay is up in the main window. REQUIRED, so a
    * new command doesn't compile until someone has decided: `BLOCKED_BY_DIALOGS` for anything
@@ -194,11 +242,13 @@ export interface Command {
    */
   status?: BadgeStatus
   /**
-   * macOS owns this command's behavior AND its accelerator via a
-   * `PredefinedMenuItem` (`terminate:`, `hide:`, `hideOtherApplications:`,
-   * `unhideAllApplications:`). Cmdr can neither rebind nor intercept it, so the
-   * shortcuts editor renders it read-only and the store refuses to customize it.
-   * Set only on the four `NATIVE_SHORTCUT_COMMAND_IDS` (Family 1 dispatch-exempt).
+   * Where the OS has an app menu (macOS), it owns this command's behavior AND its accelerator
+   * via a `PredefinedMenuItem` (`terminate:`, `hide:`, `hideOtherApplications:`,
+   * `unhideAllApplications:`), so Cmdr can neither rebind nor intercept it there: the
+   * shortcuts editor renders it read-only and the store refuses to customize it
+   * (`ownedByAppMenu` in `./command-registry.ts`). Set only on the four
+   * `NATIVE_SHORTCUT_COMMAND_IDS`. Off macOS `app.quit` is Cmdr's own command, and the other
+   * three don't exist; only those three are Family 1 dispatch-exempt (`APP_MENU_ONLY_COMMAND_IDS`).
    */
   nativeShortcut?: true
   /**
@@ -227,6 +277,14 @@ export interface Command {
    * regardless. Omitted: always shown.
    */
   paletteCondition?: PaletteCondition
+  /**
+   * The OS feature this command drives (`hasCapability`, `#lib/platform`), for a command
+   * that does nothing where the OS lacks it (Get info, Quick Look, color tags). Where the
+   * capability is off, no surface lists the command (`listedCommands()`, the palette, the
+   * Keyboard shortcuts section, the help window, the MCP listing), and it gets no default
+   * key, so its combo stays free. Omitted: every OS has it.
+   */
+  needsCapability?: Capability
 }
 
 /** What a palette row's `paletteCondition` can ask. One member per question. */

@@ -15,15 +15,15 @@ automate it, and survives `oxfmt` (which collapses whitespace in regular markdow
 ### Dependency upgrades
 
 - **Bump npm packages**: Bump everything in `pnpm-lock.yaml` across all apps (desktop, api-server, website,
-  analytics-dashboard) to latest minus ~3-4 weeks to dodge zero-day vulns. Run `pnpm dedupe` after, then the full check
-  suite. Frequency: monthly, on the 10th.
+  analytics-dashboard) to latest minus ~3-4 weeks to dodge zero-day vulns. Run `pnpm dedupe` after; `pnpm land`'s CI
+  runs the full suite. Frequency: monthly, on the 10th.
 - **Bump Rust crates**: Bump `Cargo.toml` and `Cargo.lock` across the workspace. Patch + minor first; majors in a
   separate commit so each migration is reviewable. Frequency: monthly, batched with the npm sweep.
 - **Bump Go modules**: Run `go get -u ./... && go mod tidy` in `scripts/check/`. Tiny but worth tracking. Frequency:
   monthly, batched with the npm/Rust sweep.
 - **Bump pinned tool versions in `.mise.toml`**: Node, Go, Rust toolchain, pnpm itself. These are pinned in `.mise.toml`
   and need explicit bumps. Frequency: quarterly, or when a security CVE on a toolchain forces it.
-- **Bump the pinned nightly for `cargo-udeps`**: the udeps check runs on a dated nightly pinned in
+- **Bump the pinned nightly for `cargo-udeps`, fuzz, and Miri**: the three run on a dated nightly pinned in
   `scripts/check/checks/desktop-rust-cargo-udeps.go`, so a nightly lint tightening can't break the scheduled "Slow
   checks" job out of the blue. Procedure: `scripts/check/checks/DETAILS.md` § "Bumping the pinned nightly". Frequency:
   quarterly, batched with the `.mise.toml` toolchain bumps.
@@ -88,6 +88,17 @@ automate it, and survives `oxfmt` (which collapses whitespace in regular markdow
   pattern worth ruling on.
 - **Pin GitHub Actions to commit SHAs**: Re-pin Actions to fresh commit SHAs when their tagged versions move.
   Supply-chain safety. Frequency: every 6 months alongside the Actions version bump.
+
+### Per macOS release
+
+- **`MallocLargeCache=0` still works**: The app ships with this undocumented libmalloc knob
+  (`docs/notes/performance/malloc-large-cache-2026-11-03.md`). On the new macOS, in the installed app, run a search for
+  `*.pdf` and open a 100,000-entry folder, then
+  `vmmap -summary "$(pgrep -f '^/Applications/Cmdr.app/Contents/MacOS/Cmdr$')" | grep '^Malloc Large'`. One row is
+  right; a `Malloc Large (empty)` row with hundreds of MB means libmalloc stopped honoring it. Confirm with
+  `open_cost mount lifecycle <repo>` run with and without the variable (`crates/cmdr-restic/examples/open_cost.rs`), and
+  note the macOS version in the note's anchor. Frequency: every macOS major release, and any minor that touches
+  libmalloc.
 
 ### Test-suite health
 

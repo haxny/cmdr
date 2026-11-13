@@ -17,11 +17,11 @@ because this list wasn't in front of anyone.
 1. **Write down the aware time, in UTC.** "Aware" is the moment there's reasonable certainty, not the first rumor.
    Unsure whether it counts? Treat it as aware: an unnecessary early warning costs nothing, and a missed one can.
 2. **Compute the deadlines and post them** (next section) where everyone working on it sees them.
-3. **Open the incident issue**: a private issue in `vdavid/cmdr-reports` titled `INCIDENT: <short name>`, with the aware
-   time, the deadlines, the source, and what's known. Everything after this gets logged there with UTC times.
+3. **Open the incident issue**: a private issue in `getcmdr/cmdr-reports` titled `INCIDENT: <short name>`, with the
+   aware time, the deadlines, the source, and what's known. Everything after this gets logged there with UTC times.
 4. **Contain.**
    - Update channel or release pipeline affected: disable the release workflow
-     (`gh workflow disable release.yml -R vdavid/cmdr`), set any affected GitHub release back to draft, and point
+     (`gh workflow disable release.yml -R getcmdr/cmdr`), set any affected GitHub release back to draft, and point
      `latest.json` back at the last good release (`docs/guides/releasing.md` § The tag guard, and rolling back).
    - Credentials exposed: rotate at the provider first, then in the repo and sops, and revoke sessions. Delete secrets
      from GitHub rather than waiting to learn how they leaked.
@@ -60,7 +60,7 @@ Count from the aware time. One SRP submission reaches CERT-SE and ENISA together
   - GitHub: the account security log, recent Actions runs, tags, releases, deploy keys, webhooks, and the `release`
     environment's secrets.
   - Cloudflare: the account audit log, API tokens, and Workers, Pages, D1, and R2 changes.
-  - Paddle, PostHog, and Resend: each dashboard's API-key and activity logs.
+  - Paddle, PostHog, and SMTP2Go: each dashboard's API-key and activity logs.
   - The api-server's D1 database: unexpected queries or exports, through the Cloudflare audit log.
 - **Ship a fix release** if users need one: `docs/guides/releasing.md` § Emergency release during an incident.
 - Personal data touched? Start the IMY clock now, and the 48-hour clock for every affected customer with a signed DPA (§
@@ -117,8 +117,8 @@ How the backup gets alerted:
 
 ## Where reports come in
 
-`security@getcmdr.com`, GitHub private vulnerability reporting on `vdavid/cmdr`, `vdavid/smb2`, and `vdavid/mtp-rs`, and
-public signals: an advisory naming a dependency, a news report, a user's error report or feedback, GitGuardian,
+`security@getcmdr.com`, GitHub private vulnerability reporting on `getcmdr/cmdr`, `vdavid/smb2`, and `vdavid/mtp-rs`,
+and public signals: an advisory naming a dependency, a news report, a user's error report or feedback, GitGuardian,
 Dependabot, or a Cloudflare or GitHub security notice. David checks `security@` and GitHub notifications at least once a
 day, holidays included.
 

@@ -10,10 +10,6 @@
 use std::time::Duration;
 
 use crate::IndexVolumeKind;
-// The fake backend is production's fallback only off-macOS (macOS uses real Vision);
-// tests import it themselves.
-#[cfg(not(target_os = "macos"))]
-use crate::media_index::backend::fake::FakeVisionBackend;
 
 use super::{
     BackendFactory, BeginOutcome, ConservativeFetchPolicy, FinishOutcome, MediaScheduler, PauseReason, VisionBackend,
@@ -189,8 +185,71 @@ pub(super) fn kick_ready_passes_from(scheduler: &Arc<MediaScheduler>, ready: Vec
 }
 
 /// Build and wire the scheduler, behind [`MediaScheduler::start`], which carries the
-/// contract this fulfils.
+/// contract this fulfils. Availability is decided FIRST: a platform without an image
+/// engine registers no watchdog hook, subscribes to nothing, and holds no scheduler; it
+/// only settles what an older build left behind ([`retire_media_without_an_engine`]).
 pub(super) fn start() -> Option<Arc<MediaScheduler>> {
+    let Some((backend, factory)) = platform_backends() else {
+        log::info!(target: "media_index", "media scheduler not started: no on-device image engine on this platform");
+        match crate::volume_files::StoreDirs::configured() {
+            Ok(dirs) => retire_media_without_an_engine(&dirs),
+            Err(e) => log::warn!(target: "media_index", "media stores not checked: {e}"),
+        }
+        return None;
+    };
+    start_with_backends(backend, factory)
+}
+
+/// The production inference backends on this platform: the representative backend
+/// (worker 0) and a factory that builds INDEPENDENT extra backends for parallel workers
+/// 1..N (plan M2). Each real `VisionOcrBackend` owns its own 8 MB-stack Vision thread, so
+/// N workers run N concurrent inference streams.
+///
+/// `None` where no on-device engine exists (Linux, Windows): Vision and CLIP's Core ML
+/// towers are macOS frameworks, so image enrichment is unavailable there and the
+/// scheduler doesn't start. ❌ Never fall back to `FakeVisionBackend` in a shipped
+/// build: it derives OCR text and tags from file names, and as production's backend it
+/// filled the real `media.db` with invented data (#943). The ONE exception is the Linux
+/// E2E build (`playwright-e2e`, never shipped), so the image-indexing specs keep running
+/// there against a throwaway data dir. Unit tests inject their own fake via
+/// `MediaScheduler::new`, never through `start`.
+fn platform_backends() -> Option<(Arc<dyn VisionBackend>, BackendFactory)> {
+    #[cfg(target_os = "macos")]
+    {
+        use crate::media_index::backend::vision::VisionOcrBackend;
+        Some((
+            Arc::new(VisionOcrBackend::new()),
+            Arc::new(|| Arc::new(VisionOcrBackend::new()) as Arc<dyn VisionBackend>),
+        ))
+    }
+    #[cfg(all(target_os = "linux", feature = "playwright-e2e"))]
+    {
+        use crate::media_index::backend::fake::FakeVisionBackend;
+        Some((
+            Arc::new(FakeVisionBackend::new()),
+            Arc::new(|| Arc::new(FakeVisionBackend::new()) as Arc<dyn VisionBackend>),
+        ))
+    }
+    #[cfg(all(any(target_os = "linux", target_os = "windows"), not(feature = "playwright-e2e")))]
+    {
+        None
+    }
+}
+
+/// Settle a platform with no image engine: the master toggle goes off and every
+/// volume's media store goes. Before #943 the test fake ran as this platform's backend,
+/// so any `media.db` here holds OCR text and tags invented from file names (#1001), and
+/// nothing can ever enrich it honestly. Runs every launch; with nothing on disk it reads
+/// one folder. The frontend turns the persisted setting off (`settings-migrations.ts`).
+fn retire_media_without_an_engine(dirs: &crate::volume_files::StoreDirs) {
+    gate::set_enabled(false);
+    if let Err(e) = crate::volume_files::remove_every_media_store(dirs) {
+        log::warn!(target: "media_index", "couldn't remove a media store on a platform without an image engine: {e}");
+    }
+}
+
+/// The rest of [`start`], once there are backends to run on.
+fn start_with_backends(backend: Arc<dyn VisionBackend>, factory: BackendFactory) -> Option<Arc<MediaScheduler>> {
     // Every policy value the scheduler runs on was applied when the app called
     // `host::config::set_config`; nothing here reads a settings file.
     let data_dir = match crate::indexing::host::config::data_dir() {
@@ -215,24 +274,6 @@ pub(super) fn start() -> Option<Arc<MediaScheduler>> {
         crate::media_index::vector::cache::clear_all();
     }));
 
-    // Production selects the REAL Vision OCR backend on macOS; other platforms (where
-    // Vision doesn't exist) fall back to the deterministic fake so the crate still
-    // builds and the scheduler still runs. Tests inject their own fake directly via
-    // `MediaScheduler::new`, never through `start`.
-    // The representative backend (worker 0) AND a factory that builds INDEPENDENT extra
-    // backends for parallel workers 1..N (plan M2): each real `VisionOcrBackend` owns its
-    // own 8 MB-stack Vision thread, so N workers actually run N concurrent inference
-    // streams. Off macOS both are the fake.
-    #[cfg(target_os = "macos")]
-    let (backend, factory): (Arc<dyn VisionBackend>, BackendFactory) = (
-        Arc::new(crate::media_index::backend::vision::VisionOcrBackend::new()),
-        Arc::new(|| Arc::new(crate::media_index::backend::vision::VisionOcrBackend::new()) as Arc<dyn VisionBackend>),
-    );
-    #[cfg(not(target_os = "macos"))]
-    let (backend, factory): (Arc<dyn VisionBackend>, BackendFactory) = (
-        Arc::new(FakeVisionBackend::new()),
-        Arc::new(|| Arc::new(FakeVisionBackend::new()) as Arc<dyn VisionBackend>),
-    );
     log::info!(target: "media_index", "media enrichment scheduler starting");
     let events = crate::indexing::host::events::current();
     let scheduler = Arc::new(MediaScheduler::new_with_events(data_dir, backend, factory, events));
@@ -546,6 +587,34 @@ mod tests {
     use super::*;
     use crate::media_index::network::enrich::PauseReason;
 
+    /// #1001: an install that turned image indexing on before #943 had the fake fill
+    /// its `media.db`. With no engine, the toggle goes off and those stores go.
+    #[test]
+    fn without_an_engine_the_toggle_goes_off_and_the_media_stores_go() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let dirs = crate::volume_files::StoreDirs::single(dir.path());
+        let media_db = dirs.db_path(crate::volume_files::VolumeStore::Media, "root");
+        let index_db = dirs.db_path(crate::volume_files::VolumeStore::Index, "root");
+        std::fs::write(&media_db, b"invented rows").expect("media db");
+        std::fs::write(&index_db, b"drive index").expect("index db");
+        gate::set_enabled(true);
+
+        retire_media_without_an_engine(&dirs);
+
+        assert!(!gate::is_enabled(), "the master toggle is off");
+        assert!(!media_db.exists(), "the invented media rows are gone");
+        assert!(index_db.exists(), "the drive index stays");
+    }
+
+    /// Regression anchor for #943, run in the Linux lane against the real selector: the
+    /// test fake used to be Linux's production backend, writing OCR text and tags derived
+    /// from file names into the real `media.db`. A shipped build has no engine there.
+    #[cfg(all(target_os = "linux", not(feature = "playwright-e2e")))]
+    #[test]
+    fn off_macos_the_platform_has_no_inference_engine() {
+        assert!(platform_backends().is_none());
+    }
+
     /// A config with one always-index folder, for the coverage-gate tests.
     fn config_with_folder(folder: &str) -> network::config::NetworkEnrichConfig {
         network::config::NetworkEnrichConfig {
@@ -589,40 +658,43 @@ mod tests {
     fn the_chosen_folders_scope_enriches_a_chosen_folder_and_nothing_else() {
         // The whole point: a folder the user named enriches even though importance
         // would rank it nowhere, and a high-importance folder they didn't name doesn't.
-        let config = config_with_folder("/Users/dave/Photos");
+        let config = config_with_folder("/Users/test_user_10/Photos");
         let coverage = pass_coverage(gate::IndexScope::ChosenFolders, || {
-            Some([("/Users/dave/Work", 1.0)].into_iter().collect())
+            Some([("/Users/test_user_10/Work", 1.0)].into_iter().collect())
         });
         let covered = |path: &str| local_should_enrich(path, coverage.scores.as_ref(), &config, "vol");
 
-        assert!(covered("/Users/dave/Photos/2026/a.jpg"), "a chosen folder enriches");
-        assert!(covered("/Users/dave/Photos/a.jpg"));
         assert!(
-            !covered("/Users/dave/Work/screenshot.png"),
+            covered("/Users/test_user_10/Photos/2026/a.jpg"),
+            "a chosen folder enriches"
+        );
+        assert!(covered("/Users/test_user_10/Photos/a.jpg"));
+        assert!(
+            !covered("/Users/test_user_10/Work/screenshot.png"),
             "a folder nobody chose never enriches, however important it scores"
         );
-        assert!(!covered("/Users/dave/Downloads/a.jpg"));
+        assert!(!covered("/Users/test_user_10/Downloads/a.jpg"));
     }
 
     #[test]
     fn the_automatic_scope_adds_the_above_threshold_folders_to_the_chosen_ones() {
         // Same chosen folder, same scores, the other scope: now importance broadens it.
-        let config = config_with_folder("/Users/dave/Photos");
+        let config = config_with_folder("/Users/test_user_10/Photos");
         let coverage = pass_coverage(gate::IndexScope::ByImportance, || {
-            Some([("/Users/dave/Work", 1.0)].into_iter().collect())
+            Some([("/Users/test_user_10/Work", 1.0)].into_iter().collect())
         });
         let covered = |path: &str| local_should_enrich(path, coverage.scores.as_ref(), &config, "vol");
 
         assert!(
-            covered("/Users/dave/Photos/2026/a.jpg"),
+            covered("/Users/test_user_10/Photos/2026/a.jpg"),
             "the chosen folder still enriches"
         );
         assert!(
-            covered("/Users/dave/Work/screenshot.png"),
+            covered("/Users/test_user_10/Work/screenshot.png"),
             "and so does an important one"
         );
         assert!(
-            !covered("/Users/dave/Downloads/a.jpg"),
+            !covered("/Users/test_user_10/Downloads/a.jpg"),
             "an unscored folder still doesn't"
         );
     }

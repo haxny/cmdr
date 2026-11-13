@@ -57,7 +57,7 @@ vi.mock('./listing-liveness', () => ({
 vi.mock('./tag-sweep', () => ({ sweepListingTags: vi.fn() }))
 vi.mock('../navigation/path-resolution', () => ({ resolveValidPath: h.resolveValidPath }))
 vi.mock('#lib/error-messages/listing-error.js', () => ({
-  renderListingError: (e: unknown, where: unknown) => ({ rendered: e, where }),
+  renderListingError: (e: unknown) => ({ rendered: e }),
 }))
 vi.mock('#lib/icon-cache.js', () => ({ evictPerPathIconsForDir: vi.fn() }))
 vi.mock('../rename/rename-activation', () => ({ cancelClickToRename: vi.fn() }))
@@ -116,13 +116,14 @@ describe('createListingLoader — error / MTP / cancel handling', () => {
     h.listeners.error[0]({
       listingId: state.listingId,
       message: 'needs a password',
-      error: { reason: { reason: 'archiveNeedsPassword', wrongAttempt: false } },
+      error: { reason: { reason: 'archiveNeedsPassword', container: 'archive', wrongAttempt: false } },
     })
     await vi.waitFor(() => {
       expect(spies.onNeedsPassword).toHaveBeenCalled()
     })
 
-    expect(spies.onNeedsPassword.mock.calls[0][0]).toMatchObject({ path: '/a/locked.7z' })
+    // The typed container rides along to the prompt, which words itself from it.
+    expect(spies.onNeedsPassword.mock.calls[0][0]).toMatchObject({ path: '/a/locked.7z', container: 'archive' })
     // No probe, so no walk-up: the pane stays put, showing the fallback the
     // prompt sits on top of, with the failed path in history so Back goes one
     // step rather than two.
@@ -153,19 +154,64 @@ describe('createListingLoader — error / MTP / cancel handling', () => {
     expect(spies.onPathChange).toHaveBeenCalledWith('adb://R58M/sdcard')
   })
 
+  it.each([
+    { reason: 'permissionDenied', path: '/Volumes/testshare/private' },
+    { reason: 'remotePermissionDenied', path: '/Volumes/testshare/private' },
+    { reason: 'noPermissionErrno', path: '/Volumes/testshare/private' },
+    { reason: 'notPermitted', path: '/Volumes/testshare/private' },
+    { reason: 'tccRestricted', path: '/Volumes/testshare/private' },
+    { reason: 'objectStoreRefused', path: '/Volumes/testshare/private' },
+    { reason: 'serverRefused' },
+    { reason: 'phoneRefused' },
+  ])('shows a $reason refusal in place, never walking up as if the folder were deleted (#1018)', async (reason) => {
+    // Pre-fix a direct SMB share answered the existence probe "no" for a folder the
+    // account can't read (ACCESS_DENIED read as missing), so the pane jumped to the
+    // parent with no word about permissions. A refusal says the folder is THERE.
+    const { loader, state, spies } = makeHarness({ volumeId: 'smb-testshare', volumePath: '/Volumes/testshare' })
+    h.pathExistsChecked.mockResolvedValue({ data: false, timedOut: false })
+    h.resolveValidPath.mockResolvedValue('/Volumes/testshare')
+    await loader.loadDirectory({ path: '/Volumes/testshare/private' })
+    h.listeners.error[0]({ listingId: state.listingId, message: 'refused', error: { reason } })
+    await vi.waitFor(() => {
+      expect(state.error).toBe('refused')
+    })
+
+    expect(h.pathExistsChecked).not.toHaveBeenCalled()
+    expect(h.resolveValidPath).not.toHaveBeenCalled()
+    expect(state.currentPath).not.toBe('/Volumes/testshare')
+    expect(spies.onPathChange).toHaveBeenCalledWith('/Volumes/testshare/private')
+  })
+
+  it('shows a phone refusal on an MTP pane in place, never as a lost device', async () => {
+    // Android refuses some folders (`Android/data`) on purpose; the phone is still there.
+    const { loader, state, spies } = makeHarness({ isMtpView: true, volumeId: 'mtp-1:2' })
+    await loader.loadDirectory({ path: '/Android/data' })
+    h.listeners.error[0]({
+      listingId: state.listingId,
+      message: 'refused',
+      error: { reason: { reason: 'phoneRefused' } },
+    })
+    await vi.waitFor(() => {
+      expect(state.error).toBe('refused')
+    })
+
+    expect(spies.onMtpFatalError).not.toHaveBeenCalled()
+    expect(h.pathExistsChecked).not.toHaveBeenCalled()
+  })
+
   it("tells the walk-up the volume's session state, so a busy server's slow stat of a live parent isn't skipped", async () => {
     const { loader, state } = makeHarness({
-      volumeId: 'smb-naspi',
-      volumePath: '/Volumes/naspi',
+      volumeId: 'smb-testshare',
+      volumePath: '/Volumes/testshare',
       connectionState: 'direct',
     })
     h.pathExistsChecked.mockResolvedValueOnce({ data: false, timedOut: false })
-    await loader.loadDirectory({ path: '/Volumes/naspi/photos/gone' })
+    await loader.loadDirectory({ path: '/Volumes/testshare/photos/gone' })
     h.listeners.error[0]({ listingId: state.listingId, message: 'no such dir' })
     await vi.waitFor(() => {
       expect(h.resolveValidPath).toHaveBeenCalledWith(
-        '/Volumes/naspi/photos/gone',
-        expect.objectContaining({ volumeId: 'smb-naspi', connectionState: 'direct' }),
+        '/Volumes/testshare/photos/gone',
+        expect.objectContaining({ volumeId: 'smb-testshare', connectionState: 'direct' }),
       )
     })
   })
@@ -246,8 +292,7 @@ describe('createListingLoader — error / MTP / cancel handling', () => {
     await vi.waitFor(() => {
       expect(state.error).toBe('permission denied')
     })
-    // The path rides along: the words for a locked container depend on what it is.
-    expect(state.friendlyError).toEqual({ rendered: { code: 'EACCES' }, where: { path: '/a' } })
+    expect(state.friendlyError).toEqual({ rendered: { code: 'EACCES' } })
     expect(spies.onPathChange).toHaveBeenCalledWith('/a')
   })
 
@@ -291,6 +336,7 @@ describe('createListingLoader — the effective sort column travels with the row
       currentPath: '/Volumes/USB',
       listingId: 'partner',
       totalCount: 2,
+      hiddenCount: 0,
       effectiveSortBy: 'modified',
       cursorIndex: 0,
       selectedIndices: [],

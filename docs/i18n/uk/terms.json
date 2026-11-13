@@ -22,7 +22,12 @@
         "form": "акцент",
         "why": "macOS AppKit MenuCommands Accent → Акцент is the color sense; Siri's Акцент is a speech accent"
       }
-    ]
+    ],
+    "exceptions": {
+      "settings.appearance.appColor.description": "«accent color» is the system highlight color (Windows «колір елементів»), not a diacritic.",
+      "settings.appearance.appColorHintPrefix": "«accent color» is the system highlight color (Windows «колір елементів»), not a diacritic.",
+      "settings.appearance.themeColorSwatchAria": "«accent color» is the system highlight color (Windows «колір елементів»), not a diacritic."
+    }
   },
   "access": {
     "chosen": "доступ",
@@ -160,6 +165,12 @@
     ],
     "note": "One round runs one or more of them: раунд пошуків."
   },
+  "ai-plan": {
+    "chosen": "тариф",
+    "confidence": "high",
+    "forms": "upgrade your plan → перейти на вищий тариф; your {provider} plan → ваш тариф у постачальника {provider}",
+    "sources": "MS data plan → тарифний план, service plan → план послуг; catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*)"
+  },
   "ai-provider": {
     "chosen": "постачальник",
     "accept": ["постачальник"],
@@ -177,7 +188,13 @@
     "chosen": "інструмент",
     "accept": ["інструмент"],
     "confidence": "high",
-    "sources": "macOS live BlissReader (Tools → Інструменти); MS (Tools → Інструменти); DC (Tools → Інструменти)"
+    "sources": "macOS live BlissReader (Tools → Інструменти); MS (Tools → Інструменти); DC (Tools → Інструменти)",
+    "exceptions": {
+      "errors.listing.diskReadProblem.suggestion": "Windows Properties > Tools tab (Знаряддя) and a Linux disk tool (дискова утиліта), not an AI tool.",
+      "errors.listing.unexpectedSystemResponse.suggestion": "Windows Properties > Tools tab (Знаряддя) and a Linux disk tool (дискова утиліта), not an AI tool.",
+      "errors.listing.couldntReadUnknown.suggestion": "Windows Properties > Tools tab (Знаряддя) and a Linux disk tool (дискова утиліта), not an AI tool.",
+      "errors.listing.ioSerious.suggestion": "Windows Properties > Tools tab (Знаряддя) and a Linux disk tool (дискова утиліта), not an AI tool."
+    }
   },
   "alias": {
     "chosen": "псевдонім",
@@ -264,10 +281,7 @@
         "form": "додаток",
         "why": "Russian-influenced (приложение); means an add-on in Ukrainian"
       }
-    ],
-    "exceptions": {
-      "settings.archives.bundle.description": "Matches the .app extension, not an app."
-    }
+    ]
   },
   "app-bundle": {
     "chosen": "пакет",
@@ -344,11 +358,7 @@
     "accept": ["архівува", "заархів", "з архіву", "в архів", "архівован"],
     "confidence": "high",
     "sources": "macOS live Mail MainMenu (Archive → Заархівувати), FinanceKitUI (Archive → В архів, Unarchive → З архіву); MS (archive → архівувати)",
-    "note": "Unarchive → Повернути з архіву.",
-    "exceptions": {
-      "suggestedOps.facts.archive": "the noun «Архів» labels an archive FILE (a .zip a compress suggestion creates), the archive concept, not the chat-archiving verb; matches fileExplorer.list.rowKind.archive «архів»",
-      "fileExplorer.list.rowKind.archive": "A zip-style archive file, not an archived chat."
-    }
+    "note": "Unarchive → Повернути з архіву."
   },
   "ask": {
     "chosen": "Питати",
@@ -379,10 +389,6 @@
     "accept": ["вкладен", "вклас", "вкладі", "вкладе", "дода"],
     "confidence": "high",
     "sources": "macOS live Notes (Attachment → Вкладення, Attach → Вкласти), Feedback Assistant (Attachments → Вкладення); MS (attachment → вкладення)",
-    "exceptions": {
-      "settings.updates.attachEmailToReports.label": "adds the user's email to a diagnostic report, not an Ask Cmdr attachment; follows common.attachEmailPrompt (додати)",
-      "settings.updates.emailPrivacyNote": "adds the user's email to a diagnostic report, not an Ask Cmdr attachment; follows common.attachEmailPrompt (додати)"
-    },
     "note": "Added «дода» (b05): attaching an email address reads «додати е‑адресу» (common.attachEmailPrompt, errorReporter.amend.description); «вкласти» stays for attaching files and logs (crashReporter.sentToast.sendLog «Вкласти журнали»)."
   },
   "attribute": {
@@ -531,11 +537,7 @@
     "accept": ["перегляд", "переглян"],
     "confidence": "high",
     "sources": "MS (browse → переглядати); macOS live Bluetooth File Exchange (Browse → Перегляд)",
-    "note": "Stepping into an archive or a phone to list it is also переглядати (переглядати архів як папку).",
-    "exceptions": {
-      "settings.adb.browse": "the file-picker button «Browse…» follows the browse-file-picker ruling «Огляд…» (macOS)",
-      "servers.sheet.browse": "The file-picker button, which is the browse-file-picker concept («Огляд…», as settings.adb.browse); the browse concept co-matches the English word."
-    }
+    "note": "Stepping into an archive or a phone to list it is also переглядати (переглядати архів як папку)."
   },
   "browse-file-picker": {
     "chosen": "Огляд…",
@@ -771,7 +773,12 @@
     "accept": ["клацн", "клаца", "натисн"],
     "confidence": "high",
     "sources": "macOS AppKit FontManager (Click to choose… → Клацніть, щоб вибрати…), Finder NE99 (click Enable → клацніть «Увімкнути»); live OBEXAgent (click OK → натисніть кнопку «OK»); MS (click → клацнути); Nautilus",
-    "note": "macOS writes клацнути for a mouse click on a row or a spot and натиснути for a button or a key; both pass."
+    "note": "macOS writes клацнути for a mouse click on a row or a spot and натиснути for a button or a key; both pass.",
+    "windows": {
+      "chosen": "вибрати",
+      "accept": ["вибер", "вибра", "клацн", "натисн"],
+      "note": "Windows' style says «select» for activating a control; the shipped Windows branches write «виберіть» (settings.search.autoRun…, «виберіть кнопку запуску»)."
+    }
   },
   "client": {
     "chosen": "клієнт",
@@ -914,19 +921,13 @@
         "why": "MS/Windows wording; macOS says підʼєднатися"
       }
     ],
-    "note": "«підʼєдну» covers the present tense «підʼєднується» / «підʼєднуйте», which the old stems missed.",
-    "exceptions": {
-      "errors.volume.connectionTimeout": "English «The connection didn’t answer in time» names the connection only as what stayed silent; Ukrainian says «Відповідь не надійшла вчасно» (no reply arrived in time), since «підʼєднання не відповіло» reads as a calque."
-    }
+    "note": "«підʼєдну» covers the present tense «підʼєднується» / «підʼєднуйте», which the old stems missed."
   },
   "context-menu": {
     "chosen": "контекстне меню",
     "accept": ["контекстн", "правою кнопкою"],
     "confidence": "high",
     "sources": "macOS Finder AX13.1 (Show Contextual Menu → Показати контекстне меню), live ExtensionKitSettings (context menus in Finder → контекстних меню в Finder); MS (context menu → контекстне меню); DC",
-    "exceptions": {
-      "queryUi.recent.popoverHint": "«right-click to remove» names the mouse gesture, not a menu: «клацніть правою кнопкою»"
-    },
     "note": "Added «правою кнопкою» (b25): a right-click instruction («Клацніть сервер правою кнопкою й виберіть…», servers.pinHint.body) names the gesture, not the menu, and adding «у контекстному меню» there would only pad the sentence."
   },
   "context-window": {
@@ -1162,7 +1163,15 @@
         "form": "Стільниця",
         "why": "GNOME's word; macOS says Робочий стіл"
       }
-    ]
+    ],
+    "exceptions": {
+      "errors.listing.diskReadProblem.suggestion": "The Linux desktop environment (робоче середовище), not the Desktop folder; the Windows branch's «на робочому столі» is unaffected.",
+      "errors.listing.unexpectedSystemResponse.suggestion": "The Linux desktop environment (робоче середовище), not the Desktop folder.",
+      "errors.listing.couldntReadUnknown.suggestion": "The Linux desktop environment (робоче середовище), not the Desktop folder.",
+      "errors.listing.ioSerious.suggestion": "The Linux desktop environment (робоче середовище), not the Desktop folder.",
+      "mtp.ptpcameradDialog.explanation": "«your desktop» is the Linux desktop environment («робоче середовище»), not the Desktop folder.",
+      "onboarding.stepOptional.mtp.desc": "«your desktop» is the Linux desktop environment («робоче середовище»), not the Desktop folder."
+    }
   },
   "destination": {
     "chosen": "призначення",
@@ -1188,10 +1197,7 @@
     "chosen": "пристрій",
     "accept": ["пристро", "пристрій"],
     "confidence": "high",
-    "sources": "macOS live CoreTypes (Device → Пристрій), SafetyMonitorMessages (Devices → Пристрої); Finder PreferencesWindow AWm (iOS Device → Пристрій iOS); MS; Nautilus, Thunar",
-    "exceptions": {
-      "errors.write.readOnlyDevice.destination.fallbackName": "The @key description asks for a neutral word, since the real destination can be a drive, a phone, an archive, or a repo's `.git` history: «Місце призначення» (the destination ruling), mirroring the source twin «Джерело». «пристрій» would be wrong for an archive or `.git`."
-    }
+    "sources": "macOS live CoreTypes (Device → Пристрій), SafetyMonitorMessages (Devices → Пристрої); Finder PreferencesWindow AWm (iOS Device → Пристрій iOS); MS; Nautilus, Thunar"
   },
   "diacritics": {
     "chosen": "діакритичні знаки",
@@ -1320,7 +1326,16 @@
         "form": "завантажити",
         "why": "MS/Windows wording, and it also means load; macOS writes викачати"
       }
-    ]
+    ],
+    "windows": {
+      "chosen": "завантажити",
+      "accept": ["завантаж"],
+      "note": "Windows' own verb and its Downloads folder name «Завантаження» (MS TBX download → завантажити)."
+    },
+    "exceptions": {
+      "common.downloadsFdaHint": "The `other` branch serves Windows and Linux, which both name the folder «Завантаження» (Windows' own name; GNOME's XDG folder).",
+      "downloads.fda.message": "The `other` branch serves Windows and Linux, which both name the folder «Завантаження» (Windows' own name; GNOME's XDG folder)."
+    }
   },
   "drag": {
     "chosen": "перетягнути",
@@ -1334,6 +1349,12 @@
     "accept": ["диск"],
     "confidence": "high",
     "sources": "macOS Finder Localizable (Hard disks → Жорсткі диски), PreferencesWindow 418 (External disks → Зовнішні диски), live SystemUIServer (Disk → Диск); MS (disk → диск); TC 121 (на цільовому диску)"
+  },
+  "dropped-file": {
+    "accept": ["перетягнут"],
+    "chosen": "перетягнутий файл",
+    "confidence": "tentative",
+    "sources": "GNOME Nautilus (Dropped Image → Скинуте зображення); перетягнутий follows the catalog's drag ruling (перетягнути)"
   },
   "duplicate": {
     "chosen": "Дублювати",
@@ -1383,7 +1404,12 @@
         "why": "GNOME wording, lowercase; macOS writes Очистити Смітник"
       }
     ],
-    "note": "Added «Очистіть Смітник» (b08): the polite imperative in recovery bullets (errors.listing.diskFullErrno.suggestion, errors.listing.storageFull.suggestion). Drop it if another batch already added it."
+    "note": "Added «Очистіть Смітник» (b08): the polite imperative in recovery bullets (errors.listing.diskFullErrno.suggestion, errors.listing.storageFull.suggestion). Drop it if another batch already added it.",
+    "windows": {
+      "chosen": "Очистити кошик",
+      "accept": ["Очистити кошик", "Очистіть Кошик"],
+      "note": "Windows' Recycle Bin context-menu command; tentative label (no pile hit)."
+    }
   },
   "enable": {
     "chosen": "увімкнути",
@@ -1416,9 +1442,10 @@
   },
   "encrypted": {
     "chosen": "зашифрований",
-    "accept": ["зашифров", "шифруван"],
+    "accept": ["зашифров", "шифруван", "шифру"],
     "confidence": "high",
-    "sources": "macOS Finder Localizable (Encrypted → Зашифрований), live Mail (Encrypted → Зашифровано), Keychain Access (Encryption → Шифрування); MS (encryption → шифрування); Nautilus"
+    "sources": "macOS Finder Localizable (Encrypted → Зашифрований), live Mail (Encrypted → Зашифровано), Keychain Access (Encryption → Шифрування); MS (encryption → шифрування); Nautilus",
+    "note": "«шифру» covers the present-tense verb («Cmdr шифрує») and the infinitive «шифрувати» for SMB connection encryption (settings.network.requireSmbEncryption.*); the setting label reads «Завжди вимагати шифрування SMB» (require → вимагати, macOS-pile «Вимагати підтвердження»)."
   },
   "endpoint": {
     "chosen": "кінцева точка",
@@ -1488,6 +1515,13 @@
       }
     ],
     "note": "Виключити means exclude in standard Ukrainian (not switch off, which is вимкнути); macOS's Не долучати is a fine prose alternative."
+  },
+  "exit": {
+    "chosen": "Вийти",
+    "accept": ["вийти", "вихід"],
+    "forms": "Exit Cmdr → Вийти з Cmdr",
+    "confidence": "tentative",
+    "sources": "MS terminology Exit → «Вийти» (a menu action; the TBX also lists «Закрити» and the noun «вихід»)"
   },
   "expired": {
     "chosen": "термін дії сплив",
@@ -1583,12 +1617,13 @@
     "sources": "macOS AppKit MenuCommands (File → Файл), Finder MenuBar 300764 (Файл); MS (file → файл); every file manager",
     "forms": "Plural: 1 файл, 2 файли, 5 файлів, 1,5 файлу.",
     "exceptions": {
-      "multiRename.reason.duplicate": "the preview row can be a file or a folder (the @key asks for a neutral word), so it says елемент",
-      "multiRename.reason.missing": "the preview row can be a file or a folder (the @key asks for a neutral word), so it says елемент",
-      "multiRename.reason.noValue": "the preview row can be a file or a folder (the @key asks for a neutral word), so it says елемент",
-      "multiRename.reason.targetExists": "the preview row can be a file or a folder (the @key asks for a neutral word), so it says елемент",
       "multiRename.reason.unreadable": "the preview row can be a file or a folder (the @key asks for a neutral word), so it says елемент",
       "onboarding.stepAi.table.selectWith": "The quoted example request names images, not files, which is how a person would phrase it."
+    },
+    "windows": {
+      "chosen": "файл",
+      "accept": ["файл", "Провідник"],
+      "note": "«Провідник» is Windows' name for File Explorer, which the file concept also matches."
     }
   },
   "file-handle": {
@@ -1640,6 +1675,12 @@
     "confidence": "high",
     "sources": "macOS Finder InfoPlist (Finder → Finder), MenuBar 300680 (Про Finder)",
     "note": "Takes no case ending: у Finder, Показати у Finder."
+  },
+  "finder-extension": {
+    "chosen": "розширення для Finder",
+    "accept": ["розширен"],
+    "confidence": "high",
+    "sources": "macOS pane Автозапуск і розширення (errors.provider.pCloudFuse.needsAction); системне розширення"
   },
   "fingerprint": {
     "chosen": "відбиток ключа",
@@ -1949,13 +1990,7 @@
     "chosen": "глобальний",
     "accept": ["глобальн"],
     "confidence": "high",
-    "sources": "macOS live CoreUSDEdit (Global → Глобальний), CoreAudioKit (Global → Глобальні); MS (global → глобальний)",
-    "exceptions": {
-      "downloads.toast.inAppHint": "English «In-app» means inside Cmdr, the opposite of global; the concept matched the word «app», not «global».",
-      "downloads.toast.summaryInApp": "English «in-app» means inside Cmdr, the opposite of global; the concept matched the word «app», not «global».",
-      "settings.behavior.fileSystemWatching.downloadsNotifications.opt.inApp": "\"In-app\" matched via \"app\"; it means inside Cmdr, not global.",
-      "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": "\"In-app\" matched via \"app\"; it means inside Cmdr, not global."
-    }
+    "sources": "macOS live CoreUSDEdit (Global → Глобальний), CoreAudioKit (Global → Глобальні); MS (global → глобальний)"
   },
   "go-back": {
     "chosen": "Назад",
@@ -2275,10 +2310,7 @@
     "chosen": "щойно",
     "accept": ["щойно"],
     "confidence": "high",
-    "sources": "macOS live Freeform TSUtility (Just now → Щойно), Maps (Just Now → Щойно)",
-    "exceptions": {
-      "onboarding.stepBeta.signup.unreachable": "English «just now» there means «at the moment» («Зараз»), not the relative-time label"
-    }
+    "sources": "macOS live Freeform TSUtility (Just now → Щойно), Maps (Just Now → Щойно)"
   },
   "keep": {
     "chosen": "залишити",
@@ -2312,7 +2344,12 @@
     "forms": "the store: Вʼязка ключів (short: вʼязка; locative у Вʼязці ключів); the Keychain Access app: «Ключар»; the remember checkbox: «Зберегти пароль у Вʼязці ключів» (macOS: «Зберегти пароль у вʼязці»)",
     "note": "The apostrophe is U+02BC. Apple names the app «Ключар», not a literal of Keychain Access. «вʼязц» covers the locative «у Вʼязці» (к→ц alternation), which «вʼязк» misses.",
     "confidence": "high",
-    "sources": "macOS live Keychain Access.app Localizable (Keychain Access → Ключар; Keychain: %@ → Вʼязка: %@); Resources (KeyChain → Вʼязка ключів); iCloudSettings (Keychain → Вʼязка); AMPDevices + DiskImages2 (Remember password in my keychain → Зберегти пароль у вʼязці)"
+    "sources": "macOS live Keychain Access.app Localizable (Keychain Access → Ключар; Keychain: %@ → Вʼязка: %@); Resources (KeyChain → Вʼязка ключів); iCloudSettings (Keychain → Вʼязка); AMPDevices + DiskImages2 (Remember password in my keychain → Зберегти пароль у вʼязці)",
+    "windows": {
+      "chosen": "Диспетчер облікових даних",
+      "accept": ["Диспетчер облікових даних", "Диспетчера облікових даних", "Диспетчері облікових даних"],
+      "note": "Windows' credential store (MS TBX Credential Manager → диспетчер облікових даних)."
+    }
   },
   "keyword": {
     "chosen": "ключове слово",
@@ -2354,7 +2391,10 @@
     "chosen": "Докладніше",
     "accept": ["докладн"],
     "confidence": "high",
-    "sources": "macOS Finder LocalizableMerged (Learn More → Докладніше); live Home (Learn more → Докладніше)"
+    "sources": "macOS Finder LocalizableMerged (Learn More → Докладніше); live Home (Learn more → Докладніше)",
+    "exceptions": {
+      "ai.cloudConsent.askCmdr.contentsRule": "\"needs to know more about a file\" is plain prose («знати про файл більше»), not the Learn more link."
+    }
   },
   "leave-alone": {
     "chosen": "залишити як є",
@@ -2684,7 +2724,7 @@
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged MV12 and AppKit SavePanel (Move → Перемістити); MS; Double Commander (Move → Перемістити)",
     "exceptions": {
-      "queryUi.recent.popoverHint": "«↑↓ to move» is cursor movement in a list (the concept excludes it): «переходити»"
+      "stateRecovery.credentials.body": "The user moving to a new PC («перенесення на новий ПК»), not moving files."
     }
   },
   "move-to-trash": {
@@ -2802,9 +2842,6 @@
     "chosen": "нотатка",
     "accept": ["нотат", "примітк"],
     "confidence": "high",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "This “note” is the short toast Cmdr shows, not text the user writes: «сповіщення»."
-    },
     "sources": "macOS live Preview (Note → Нотатка), Resources Schema (note → нотатка); MS (note → нотатка)"
   },
   "notification": {
@@ -2926,7 +2963,10 @@
     "chosen": "оригінал",
     "accept": ["оригінал"],
     "confidence": "high",
-    "sources": "macOS live Books (Original → Оригінал), PhotosUI (ORIGINAL → ОРИГІНАЛ)"
+    "sources": "macOS live Books (Original → Оригінал), PhotosUI (ORIGINAL → ОРИГІНАЛ)",
+    "exceptions": {
+      "operationLog.skipReason.restoreTargetOccupied": "«the original spot» is the item's former location, not the source file of a copy: «початкове місце»."
+    }
   },
   "outdated": {
     "chosen": "застарілий",
@@ -3008,7 +3048,10 @@
     "accept": ["шлях"],
     "forms": "Copy path → Скопіювати шлях (Finder: Скопіювати як шлях)",
     "confidence": "high",
-    "sources": "macOS AppKit Accessibility (path → шлях); Finder MenuBar TCC-xb-ldB (Copy as Pathname → Скопіювати як шлях); MS; Double Commander"
+    "sources": "macOS AppKit Accessibility (path → шлях); Finder MenuBar TCC-xb-ldB (Copy as Pathname → Скопіювати як шлях); MS; Double Commander",
+    "exceptions": {
+      "settings.fileOperations.adbBinaryPath.description": "«PATH» is the environment variable, kept verbatim, not a file-system path string."
+    }
   },
   "pattern": {
     "chosen": "шаблон",
@@ -3048,17 +3091,15 @@
     ],
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged N30 (permission settings → привілеї; Sharing & Permissions → «Спільний доступ і привілеї»), InfoWindowPermissionsView 142 (Немає інформації про привілеї); live ErrnoErrors (Permission denied → Доступ заборонено); Dolphin (Permissions → Права доступу)",
+    "windows": {
+      "chosen": "дозволи",
+      "accept": ["дозвол", "дозвіл"],
+      "note": "Windows' own word for file-system permissions (MS TBX permissions → дозволи; the Security tab lists Дозволи); only the windows branch takes it. «дозвіл» covers the singular (дозвіл адміністратора)."
+    },
     "exceptions": {
-      "onboarding.stepFda.firstAsk.explain": "macOS privacy consent (TCC), not file-system rights: the avoid note itself routes this sense to дозвіл",
-      "onboarding.stepFda.granted.hint": "macOS privacy consent (TCC), not file-system rights: the avoid note itself routes this sense to дозвіл",
-      "onboarding.stepFda.postAction.intro": "macOS privacy consent (TCC), not file-system rights: the avoid note itself routes this sense to дозвіл",
-      "onboarding.stepFda.pro.body": "macOS privacy consent (TCC), not file-system rights: the avoid note itself routes this sense to дозвіл",
-      "onboarding.stepAi.bannerBody.denied": "macOS privacy consent (TCC), not file-system rights: the avoid note itself routes this sense to дозвіл",
-      "onboarding.stepOptional.networking.desc": "macOS privacy consent (TCC), not file-system rights: the avoid note itself routes this sense to дозвіл",
-      "errors.listing.notPermitted.explanation": "The English «permissions» here is macOS privacy access (TCC: Files and Folders, Full Disk Access), the access concept, so «потрібного доступу»; «привілеї» would read as Finder's file-system rights.",
-      "errors.listing.noPermissionErrno.explanation": "Same: macOS deciding which apps may open which folders is privacy access, so «Cmdr не має доступу до папки…»; the suggestion beside it keeps «привілеї» for the Finder rights.",
-      "errors.listing.permissionDenied.explanation": "macOS privacy access (TCC), not file-system rights: «не має доступу», byte-identical with the shipped errors.listing.noPermissionErrno.explanation.",
-      "errors.listing.emptyRootICloud.explanation": "«granting Cmdr that permission» is Full Disk Access, macOS privacy access (TCC), so «надати Cmdr цей доступ», as in errors.listing.notPermitted.explanation; «привілеї» would read as Finder's file-system rights."
+      "errors.listing.noPermissionErrno.explanation": "«doesn't have permission to access» reads «не має доступу», byte-identical with the macOS branch's frame; the Linux branch's second sentence says «не дозволено».",
+      "errors.listing.permissionDenied.explanation": "«doesn't have permission to access» reads «не має доступу», byte-identical with the macOS branch's frame; the Linux branch's second sentence says «не дозволено».",
+      "onboarding.stepOptional.networking.summary": "The Linux branch says no OS consent is needed («Дозвіл не потрібен»): the privacy-permission sense, not file-system rights."
     }
   },
   "personal-data": {
@@ -3319,7 +3360,9 @@
       "підʼєднайтеся ще раз",
       "повторне підʼєднання",
       "повторного підʼєднання",
-      "знову підʼєдн"
+      "знову підʼєдн",
+      "підʼєднався знову",
+      "підʼєднаються знову"
     ],
     "forms": "button «Підʼєднатися ще раз»; progress «Повторне підʼєднання…»; checkbox «Знову підʼєднуватися автоматично» (servers.sheet.autoReconnect)",
     "confidence": "high",
@@ -3332,6 +3375,13 @@
     "confidence": "tentative",
     "sources": "No macOS data-recording sense; macOS live Resources Verbose Logging → «Вести детальний протокол» / «Детальний журнал» (the logging root); DC Write → «Запис»",
     "note": "b31: the switch now uses the file-operations ruling «операції з файлами» (catalog 7:0 over «файлові операції»)."
+  },
+  "recycle-bin": {
+    "chosen": "Кошик",
+    "accept": ["Кошик"],
+    "forms": "«у Кошик», «у Кошику», «власного Кошика»",
+    "confidence": "high",
+    "sources": "MS terminology Recycle Bin → «кошик»; Windows names it Кошик (capitalized as a name, like macOS Смітник)"
   },
   "redact": {
     "chosen": "приховати особисті дані",
@@ -3462,7 +3512,9 @@
     ],
     "exceptions": {
       "main.cliCommand.adminPromptUninstall": "removing the installed command is uninstalling; the uninstall ruling says видалити and avoids Вилучити",
-      "main.cliCommand.takenByOther": "tells the user to delete a file in /usr/local/bin (Видаліть), not to take an entry off a list"
+      "main.cliCommand.takenByOther": "tells the user to delete a file in /usr/local/bin (Видаліть), not to take an entry off a list",
+      "operationLog.tree.statusRemoved": "the rollback deleted the copy from disk, which the concept itself excludes; deleted files take «Видалено»",
+      "operationLog.skipReason.locked": "removing a copy from disk is deleting files, so «видалити», as the concept's own exclusion allows"
     }
   },
   "rename": {
@@ -3499,12 +3551,6 @@
     "accept": ["замін"],
     "confidence": "high",
     "sources": "macOS AppKit Replace → «Замінити», Replace All → «Замінити всі»; Finder BulkRename «Замінити на:»"
-  },
-  "reply": {
-    "chosen": "відповідь",
-    "accept": ["відповід"],
-    "confidence": "high",
-    "sources": "macOS AppKit reply → «відповісти»; live NotificationCenter Reply → «Відповісти»; MS reply → «відповідь»"
   },
   "report": {
     "chosen": "звіт",
@@ -3847,11 +3893,7 @@
         "why": "Nautilus's word"
       }
     ],
-    "note": "macOS also uses «вибрати» for choose; where a sentence needs both, phrase choose with «обрати» or a noun. Added «вибир» (b15): the imperfective present «вибирає» (a key that selects) is the natural form and the old accept list rejected it.",
-    "exceptions": {
-      "commands.navDown.label": "Only moves the cursor; \"select\" here never marks a file, so «Перейти до наступного файлу».",
-      "commands.navUp.label": "Only moves the cursor; \"select\" here never marks a file, so «Перейти до попереднього файлу»."
-    }
+    "note": "macOS also uses «вибрати» for choose; where a sentence needs both, phrase choose with «обрати» or a noun. Added «вибир» (b15): the imperfective present «вибирає» (a key that selects) is the natural form and the old accept list rejected it."
   },
   "send": {
     "chosen": "Надіслати",
@@ -3871,7 +3913,10 @@
     "chosen": "сервер",
     "accept": ["сервер"],
     "confidence": "high",
-    "sources": "macOS AppKit Servers → «Сервери»; Finder Connect to Server… → «Підʼєднатися до сервера…»; MS server → «сервер»"
+    "sources": "macOS AppKit Servers → «Сервери»; Finder Connect to Server… → «Підʼєднатися до сервера…»; MS server → «сервер»",
+    "exceptions": {
+      "fileOperations.validation.pathNotAbsolute": "«\\\\server\\share» is a literal UNC path example, kept verbatim."
+    }
   },
   "server-address": {
     "chosen": "адреса сервера",
@@ -3889,7 +3934,11 @@
         "form": "служба",
         "why": "a system background service, not an online one"
       }
-    ]
+    ],
+    "exceptions": {
+      "menu.app.services": "Names macOS's Services submenu, «Служби» on macOS (live AppKit Services.loctable, macOS 27.0, 2026-11-02).",
+      "settings.finderExtension.description": "Quotes macOS's Services submenu, which is «Служби» on macOS (live AppKit Services.loctable, macOS 27.0, 2026-11-02), and the sense this ruling keeps out."
+    }
   },
   "settings": {
     "chosen": "Параметри",
@@ -3954,8 +4003,11 @@
       }
     ],
     "exceptions": {
-      "menu.volume.editFavoriteShortcut": "captures a single A–Z key for a favorite, not a key combination; «Призначити клавішу…» names exactly that"
-    }
+      "menu.volume.editFavoriteShortcut": "captures a single A–Z key for a favorite, not a key combination; «Призначити клавішу…» names exactly that",
+      "fileExplorer.navigation.favoriteShortcutAriaLabel": "The @key asks for the same words as menu.volume.editFavoriteShortcut («Призначити клавішу…»): one A–Z key, not a combination, so «Клавіша для «{name}»».",
+      "fileExplorer.navigation.favoriteShortcutSaveFailed": "Same single-key sense as menu.volume.editFavoriteShortcut, per the @key: «Не вдалося зберегти цю клавішу»."
+    },
+    "proseAccept": ["комбінац"]
   },
   "show": {
     "chosen": "Показати",
@@ -4074,9 +4126,6 @@
     "accept": ["пропус", "пропущ"],
     "forms": "result «Пропущено»; «Пропустити всі»",
     "confidence": "high",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "“Skip the note” means not seeing a toast, not leaving an item out of an operation: «щоб не бачити цього сповіщення»."
-    },
     "sources": "macOS Finder Skip → «Пропустити»; Finder some items had to be skipped → «довелося пропустити деякі елементи»"
   },
   "slideshow": {
@@ -4121,7 +4170,7 @@
   },
   "sort": {
     "chosen": "Сортувати",
-    "accept": ["сорту", "зростан", "спадан"],
+    "accept": ["сорту", "сортов", "зростан", "спадан"],
     "forms": "«Сортувати за:»; ascending «За зростанням», descending «За спаданням»",
     "confidence": "high",
     "sources": "macOS Finder Sort By: → «Сортувати за:», Sort by Name → «Сортувати за назвою»; live AMPDesktopUI Ascending → «За зростанням»; Dolphin Descending → «За спаданням»"
@@ -4239,7 +4288,9 @@
     "confidence": "high",
     "sources": "macOS Finder Stop → «Зупинити»; AppKit stop → «зупинити»; live PrintKit Stopped → «Зупинено»",
     "exceptions": {
-      "multiRename.error.timedOut": "\"stopped waiting\" is giving up a wait («перестав чекати»), not the Stop command"
+      "multiRename.error.timedOut": "\"stopped waiting\" is giving up a wait («перестав чекати»), not the Stop command",
+      "ui.startedElsewhere.keysWait": "\"stop typing\" is the person pausing («припините вводити»), not the Stop command",
+      "settings.fileOperations.showAlreadyGoneToast.description": "“Stop these notices” means not seeing them any more, not halting an operation: «щоб більше не бачити таких сповіщень»."
     }
   },
   "storage": {
@@ -4247,12 +4298,7 @@
     "accept": ["сховищ"],
     "forms": "«хмарне сховище», «сховище телефону»",
     "confidence": "high",
-    "sources": "macOS live CoreTypes Storage → «Сховище», FinderKit Cloud Storage → «Хмарне сховище», System Settings Storage → «Сховище»",
-    "exceptions": {
-      "settings.advanced.maxLogStorageMb.description": "«log storage» here is the act of keeping logs on disk (зберігання журналу), not a storage space (сховище); matches commands.handler.viewDebugLog.disabled «Зберігання журналу вимкнено»",
-      "settings.applier.logStorageRestart": "«log storage» is keeping logs on disk (зберігання журналу), not a storage space; same as b30 exception for settings.advanced.maxLogStorageMb.description",
-      "commands.handler.viewDebugLog.disabled": "\"Log storage\" is the act of keeping logs (зберігання), not a storage place."
-    }
+    "sources": "macOS live CoreTypes Storage → «Сховище», FinderKit Cloud Storage → «Хмарне сховище», System Settings Storage → «Сховище»"
   },
   "store": {
     "chosen": "зберігати",
@@ -4401,6 +4447,12 @@
     "forms": "«торкніться «Дозволити» на телефоні»",
     "confidence": "high",
     "sources": "macOS live ScreenReader Tap → «Торкнутися»; MS tap → «торкатися»"
+  },
+  "task-manager": {
+    "chosen": "Диспетчер завдань",
+    "accept": ["Диспетчер завдань", "Диспетчера завдань", "Диспетчері завдань"],
+    "confidence": "tentative",
+    "sources": "Ukrainian Windows names Task Manager «Диспетчер завдань»; the MS TBX has no entry for it, so a native reviewer confirms"
   },
   "technical-details": {
     "chosen": "Технічні деталі",
@@ -4659,6 +4711,13 @@
       }
     ]
   },
+  "unix-group": {
+    "chosen": "група",
+    "accept": ["груп"],
+    "forms": "the macOS pane Users & Groups → «Користувачі та групи»",
+    "confidence": "high",
+    "sources": "live UsersGroups.appex InfoPlist.loctable (Users & Groups → «Користувачі та групи», macOS 27.0.1, 2026-11-12); macOS AppKit «Назва групи», «Введіть імʼя користувача чи групи»"
+  },
   "unknown": {
     "chosen": "невідомо",
     "accept": ["невідом"],
@@ -4766,7 +4825,10 @@
     "chosen": "користувач",
     "accept": ["користувач"],
     "confidence": "high",
-    "sources": "macOS live Resources Schema User → «Користувач», AccountsUISettings users → «користувачі»"
+    "sources": "macOS live Resources Schema User → «Користувач», AccountsUISettings users → «користувачі»",
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "«C:\\Users» is a literal sample path, kept verbatim."
+    }
   },
   "username": {
     "chosen": "імʼя користувача",
@@ -4951,5 +5013,74 @@
     "chosen": "спільне сховище",
     "confidence": "high",
     "sources": "AOSP frameworks/base core/res values-uk storage_internal (read 2026-10-30): Внутрішнє спільне сховище"
+  },
+  "this-pc": {
+    "chosen": "цей ПК",
+    "accept": ["ПК", "компʼютер"],
+    "forms": "цей ПК не може",
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → ПК; Windows names This PC Цей ПК"
+  },
+  "file-explorer": {
+    "chosen": "Провідник",
+    "accept": ["Провідник"],
+    "confidence": "high",
+    "sources": "MS TBX (File Explorer → Провідник Windows / Файловий провідник); Ukrainian Windows names the app Провідник",
+    "note": "Locative «у Провіднику». Windows-only name; the macOS branches say Finder.",
+    "exceptions": {
+      "fileExplorer.pane.fileExplorerAriaLabel": "Cmdr's own file panes (Файлові панелі), not Windows File Explorer."
+    }
+  },
+  "user-folder": {
+    "chosen": "папка користувача",
+    "accept": ["папк", "користувач"],
+    "confidence": "tentative",
+    "sources": "No TBX entry; Ukrainian Windows calls C:\\Users\\<name> the user's folder (папка користувача), matching MS's папка for folder",
+    "note": "Windows branch of the home-folder keys (errors.write.homeFolder*)."
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "accept": ["PowerShell"],
+    "confidence": "high",
+    "sources": "Microsoft keeps the product name PowerShell untranslated; takes no case ending (у PowerShell)"
+  },
+  "credential-manager": {
+    "chosen": "Диспетчер облікових даних",
+    "accept": ["Диспетчер облікових даних", "Диспетчера облікових даних", "Диспетчері облікових даних"],
+    "confidence": "high",
+    "sources": "MS TBX (Credential Manager → диспетчер облікових даних)",
+    "note": "Capitalized as the app name; locative «у Диспетчері облікових даних»."
+  },
+  "app-closes": {
+    "chosen": "закритися",
+    "accept": ["закри"],
+    "confidence": "tentative",
+    "sources": "MS TBX (Exit/close → «Закрити»); no pile entry for an app closing as the subject",
+    "forms": "then closes → «а потім закриється»; Cmdr closes afterwards → «Після цього Cmdr закриється»"
+  },
+  "smb-negotiated-security": {
+    "chosen": "параметри безпеки, узгоджені з Cmdr",
+    "accept": ["параметри безпеки", "параметрів безпеки"],
+    "confidence": "tentative",
+    "sources": "the shipped macOS branch of fileExplorer.network.osMountFallback.negotiationInvalid; no pile entry"
+  },
+  "private-key": {
+    "chosen": "приватний ключ",
+    "accept": ["приватн"],
+    "confidence": "high",
+    "sources": "live Keychain Access (uk.lproj) «приватний ключ»; the shipped macOS branch of ai.cloudConsent.askCmdr.protectedContents",
+    "avoid": [
+      {
+        "form": "закритий ключ",
+        "why": "Microsoft's wording; Ukrainian macOS (Keychain Access) says приватний ключ"
+      }
+    ]
+  },
+  "privacy-permission": {
+    "chosen": "дозвіл",
+    "accept": ["дозвіл", "дозвол", "доступ"],
+    "confidence": "tentative",
+    "sources": "shipped macOS branches of onboarding.stepOptional.networking.summary/.desc («дозвіл «Локальна мережа»»); macOS consent alerts ask to «дозволити»",
+    "note": "An app's consent from the OS: Ukrainian macOS phrases it as access granted («надати доступ», «Повний доступ до диска») or a named «дозвіл». File-system rights stay привілеї (the permission concept)."
   }
 }

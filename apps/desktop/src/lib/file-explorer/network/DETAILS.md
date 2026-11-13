@@ -201,9 +201,9 @@ unit-tested:
   publishes, ❌ never a guess at the string's shape. Without it a person's NAS renames itself the moment they use it: an
   unnamed SMB label is a stand-in, either the way `statfs` spells the server (written to `known_shares` on the first
   share listing, `smb-consumer-guest`) or the address typed into "Add server" with the Name field left empty
-  (`manual_servers` derives `host` or `host:port`), and the friendly name they recognize (`SMB Test (Guest)`,
-  `Naspolya`) would drop out of the column. A name typed into the add or edit sheet is `user` and wins. Four
-  `smb.spec.ts` specs poll on the Bonjour name and are the regression guard.
+  (`manual_servers` derives `host` or `host:port`), and the friendly name they recognize (`SMB Test (Guest)`, `Testnas`)
+  would drop out of the column. A name typed into the add or edit sheet is `user` and wins. Four `smb.spec.ts` specs
+  poll on the Bonjour name and are the regression guard.
 
   ❗ **A saved SMB server claims EVERY host that matches it, not the first.** One machine sits in the discovery list
   twice once a person types a host mDNS already found: the manual entry injects a `manual` host beside the `discovered`
@@ -346,7 +346,7 @@ so a separate flag could only disagree with it.
 - **The username** is resolved in one order everywhere: what an earlier attempt tried, then `getKnownShareByName()`'s
   last username for this share, then `getUsernameHint()` (the account typed in the add or edit sheet, else the host's
   share history). ❗ Both lookups take the server BY NAME and match on its stable identity in Rust, so a hint saved
-  under one spelling (`Naspolya`) is found when the sheet opens under another (`Naspolya._smb._tcp.local`). ❌ Don't
+  under one spelling (`Testnas`) is found when the sheet opens under another (`Testnas._smb._tcp.local`). ❌ Don't
   rebuild the key in TypeScript: that is what made the two sides disagree once.
 - **Remember starts ON, and is ❌ never probed**, because `has_smb_credentials` is `get_credentials(…).is_ok()` and
   asking costs the same Keychain prompt as reading. Why the other protocols seed the box differently:
@@ -453,22 +453,34 @@ SERVER per app run, and only for a caller that says someone is watching (who spe
 mounted from `routes/(main)/+page.svelte` beside the other event bridges, turns it into a persistent INFO toast
 rendering `SmbOsMountFallbackToastContent.svelte`, dedup id `smb-os-mount:<volumeId>`.
 
-**A notice that can't offer a retry doesn't.** The bridge turns `reason` into one `retryable` prop, false only for
-`shareNotOnServer`, and the toast then renders `osMountFallback.shareNotOnServer` with no button instead of
-`osMountFallback.message` with one. The server has said it has no share by that name, so the same ask gets the same
-answer and a button could only fail; the copy sends the reader to the server instead. ❌ Don't pass the raw `reason` to
-the toast: the component's question is "is there anything to offer", and every other variant answers it the same way.
-Which reasons are which, and the two look-alikes that never arrive as this one: `src-tauri/src/network/DETAILS.md` §
-"Telling the user about a kernel-mount fallback".
+**A notice that can't offer a retry doesn't.** The bridge turns `reason` into a `retryable` prop, false for
+`shareNotOnServer` and the `STUCK_REASONS` (`upgrade-messages.ts`: `otherServerNotAllowed`, `negotiationInvalid`,
+`encryptionUnavailable`, `encryptionRequired`), and the toast then renders a sentence with no button instead of
+`osMountFallback.message` with one: `osMountFallback.shareNotOnServer` by default, or the stuck reason's own
+(`stuckReason` prop). The same ask gets the same answer, so a button could only fail; the copy says why instead. ❌
+Don't pass the raw `reason` to the toast: the component's questions are "is there anything to offer" and, when not,
+"which sentence", and every retryable variant answers them the same way. Which reasons are which, and the two
+look-alikes that never arrive as this one: `src-tauri/src/network/DETAILS.md` § "Telling the user about a kernel-mount
+fallback".
 
 **This Mac blocked the connection.** For `blockedByThisMac` (the backend's evidence rule and the ERR-XGS9X incident:
 `src-tauri/src/network/DETAILS.md` § "This Mac refusing the route") the bridge also passes `blockedServer` (the event's
 `displayName`), and the notice swaps its sentence for `directConnectionBlockedByThisMacToast` (names the server and the
 OS-localized `systemStrings.localNetwork`), leads with an "Open {localNetwork} settings" button
 (`openLocalNetworkSettings` in `#lib/tauri-commands`, the same opener Settings > Network uses), and keeps the retry
-beside it as the secondary button: the switch works at once, so pressing the retry right after is the whole fix.
-"Connect directly" words the same answer through `LocalNetworkBlockedToastContent.svelte` (sentence plus the settings
-button), raised by `announceNoUpgrade` instead of a plain string toast, so the sign-in sheet's rounds get it too.
+beside it as the secondary button: the switch works at once, so pressing the retry right after is the whole fix. On the
+first launch after an update the event carries `afterUpdate`, and the bridge passes `blockedAfterUpdate`: the sentence
+becomes `directConnectionBlockedAfterUpdateToast`, which names the update as the cause and drops the firewall aside
+(#1019, backend side in `src-tauri/src/network/DETAILS.md` § "This Mac refusing the route"). "Connect directly" words
+the same answer through `LocalNetworkBlockedToastContent.svelte` (sentence plus the settings button), raised by
+`announceNoUpgrade` instead of a plain string toast, so the sign-in sheet's rounds get it too.
+
+That is the macOS shape. The backend reads the same evidence on Linux and Windows, where no Local Network permission
+exists and the cause left is a firewall, so `directConnectionBlockedByThisMacToast` is a platform block ("this PC" /
+"this computer", "Check your firewall settings."), and both components render the settings button only under
+`hasCapability('localNetworkPermission')`. Without it the notice's retry is the primary button and the "Connect
+directly" toast carries only the report offer. `afterUpdate` never arrives there (the backend sets it only where the
+permission exists), so `directConnectionBlockedAfterUpdateToast` and `openLocalNetworkSettings` stay macOS text.
 
 **Dismissal watches the volume list, not the button.** A share can reach a direct session five ways: this notice's
 button, the chip's yellow dot, the switcher's direct-connection switch or its "Connect directly now" fix, and the pane's
@@ -540,7 +552,7 @@ same sentence plus the typed `reason`. Why the variants are cut the way they are
 
 A NetFS mount can hang behind a stuck macOS sign-in helper for the whole mount timeout (#604), so `NetworkMountView`
 renders the wait through `../pane/RemoteConnectView.svelte`, the ONE remote-wait view: a `connecting` state named after
-the share, with the server's friendly name beside it ("naspi on Naspolya": the hub's label, else the host's name) and
+the share, with the server's friendly name beside it ("testshare on Testnas": the hub's label, else the host's name) and
 the `host:port` it dials under that, and that view's Cancel (`share.back` cancels too, since no browser is mounted to
 take the key). Each mount mints an attempt id (`newServerAttemptId`) and passes it to `mountNetworkShare`; Cancel hands
 it to `cancelServerConnect`. After 10 s (`MOUNT_SLOW_AFTER_MS`, the backend's `SUSPECT_AFTER`) the state's `hint` swaps
@@ -572,20 +584,24 @@ When a direct-SMB session drops mid-use, four pieces coordinate to recover:
 2. **`stores/volume-store.svelte.ts`** patches the matching volume's `connectionState`, keeping the picker dot, the
    breadcrumb, and `currentVolumeInfo` reactive without waiting for the next `volumes-changed`.
 3. **`smb-reconnect-manager.svelte.ts`** (if any subscribers are present) starts a per-volume backoff cycle calling
-   `reconnectVolume(volumeId)` per tick. Resolves when the BE emits a follow-up `state: "connected"` event. Only its
-   per-tick command is SMB-specific; the cycle itself is backend-agnostic, so it keeps the SMB name until a second
-   backend needs it and the command generalizes. A tick that doesn't take arrives as a typed `ReconnectError`
-   (`volumeNotFound`, or `volume` wrapping the whole `VolumeError`), thrown as a `ReconnectFailure` by
-   `reconnect-error.ts` and read back with `asReconnectError`. The manager LOGS it through `describeReconnectRefusal`,
-   which names the reason (`volume/needsPassword`) rather than a sentence a copy edit could change under it. None of
-   this is user-facing: the reconnecting view, the gave-up banner, and the sign-in form each carry their own translated
-   copy. The error-path map is `docs/guides/error-handling.md`. ❗ A pane hears a transition because the entry's `state`
-   and `signIn` are `$state.raw` fields that each transition REASSIGNS, ❌ never through `map.set` of the same entry:
-   `SvelteMap.set` stays silent on an identical value, and that froze the view on its first read (`ERR-VZ4CV`: Retry now
-   disabled over a cycle that had long given up, Cancel and Disconnect leaving the view up). A Cancel bumps the entry's
-   `cycle`, so an attempt in flight when it lands drops its answer rather than scheduling the next tick. Besides a pane,
-   the backend can start a cycle: `volume-reconnect-requested` (Ask Cmdr's `connect_volume` on a dropped volume) calls
-   the same `startCycle` a pane landing on it does, so recovery keeps this one owner.
+   `reconnectVolume(volumeId)` per tick. Resolves when the BE emits a follow-up `state: "connected"` event. ❗ The first
+   attempt waits for nothing and runs QUIET: `getState` answers `null` for it until `QUIET_ATTEMPT_GRACE_MS` (1 s)
+   passes, so a drop the first dial fixes (most are; it takes about 0.2 s) shows no view at all, and the pane just
+   reloads. One that fails moves to the next attempt, which shows at once; "Retry now" always shows. Why: a countdown
+   bar before the first dial made a healthy NAS look broken on every return to the app. Only its per-tick command is
+   SMB-specific; the cycle itself is backend-agnostic, so it keeps the SMB name until a second backend needs it and the
+   command generalizes. A tick that doesn't take arrives as a typed `ReconnectError` (`volumeNotFound`, or `volume`
+   wrapping the whole `VolumeError`), thrown as a `ReconnectFailure` by `reconnect-error.ts` and read back with
+   `asReconnectError`. The manager LOGS it through `describeReconnectRefusal`, which names the reason
+   (`volume/needsPassword`) rather than a sentence a copy edit could change under it. None of this is user-facing: the
+   reconnecting view, the gave-up banner, and the sign-in form each carry their own translated copy. The error-path map
+   is `docs/guides/error-handling.md`. ❗ A pane hears a transition because the entry's `state` and `signIn` are
+   `$state.raw` fields that each transition REASSIGNS, ❌ never through `map.set` of the same entry: `SvelteMap.set`
+   stays silent on an identical value, and that froze the view on its first read (`ERR-VZ4CV`: Retry now disabled over a
+   cycle that had long given up, Cancel and Disconnect leaving the view up). A Cancel bumps the entry's `cycle`, so an
+   attempt in flight when it lands drops its answer rather than scheduling the next tick. Besides a pane, the backend
+   can start a cycle: `volume-reconnect-requested` (Ask Cmdr's `connect_volume` on a dropped volume) calls the same
+   `startCycle` a pane landing on it does, so recovery keeps this one owner.
 4. **`FilePane.svelte`** subscribes via `$effect` whenever the pane is on an SMB volume. Subscription is refcounted
    (both panes on one share share a cycle), and on success the `onSuccess` callback re-runs `loadDirectory`.
    `../pane/smb-view-state.svelte.ts` turns the manager's status into the ONE `RemoteConnectState` the pane renders, in
@@ -629,6 +645,20 @@ status (`guest-refused`) rather than `needs-auth`, because the pane names what C
 the backoff like `handleNeedsHostKey` (the same login gets the same guest offer), and the pane renders
 `RemoteConnectView`'s `guest_session_refused`: "Try another password…" is the signed-out banner's own Sign in (arm 2),
 and Disconnect the cycle's. The volume store shows it as `needs_sign_in`.
+
+❗ `encryption_required` is the sixth state, SMB only: "Always require SMB encryption" is on and the rebuilt session
+can't encrypt (a guest session, or a server with no cipher), so the backend refused it (#966). Its own status
+(`encryption-required`), set by the event OR by the command's typed refusal (`volume` / `encryptionRequired`), so the
+cycle stops even if the event lands after the failed attempt returns. `STOPPED_STATUSES` is the one list of statuses the
+backoff stops at. The pane renders `RemoteConnectView`'s `refused` with the sentence, "Open Settings" (deep-linked to
+the switch through `smb-encryption-setting.ts`), and Disconnect, ❌ no retry: the server answers the same until it or
+the setting changes. The volume store shows it as `disconnected`.
+
+`negotiation_invalid` and `encryption_unavailable` (#931) stop the cycle the same way, each with its own status
+(`negotiation-invalid`, `encryption-unavailable`) set by the event or the typed refusal
+(`SESSION_REFUSAL_FOR_VOLUME_ERROR`): the server didn't confirm the negotiation, or the share only accepts encryption
+the session couldn't agree on. The pane renders `refused` with a sentence worded like the share list's, and Disconnect
+only: no retry, and no Cmdr setting to point at.
 
 Lazy-nav path: opening a share that's already `Disconnected` (no fresh event in flight), the `smb-view-state.svelte.ts`
 subscription `$effect` notices `currentVolumeInfo?.connectionState === 'disconnected'` and calls
@@ -703,12 +733,12 @@ the hosts it found, so a view opens on them at once and the fresh browse adds an
 - **The hub's MCP sync encodes metadata into the `name` field** as a flat string because MCP `PaneFileEntry` has only
   `name` / `path` / `isDirectory`; the encoding lets agents read what the UI shows without a schema change.
   `servers-hub-mcp.ts` owns it, and its status token stays untranslated on purpose.
-- **The hub row's NAME has four spellings to keep in step**, and three of them are not in this directory: the catalog
-  key `fileExplorer.navigation.networkVolume`, Rust's `volume_listing::SERVERS_VOLUME_NAME`,
-  `../pane/volume-selection.ts::selectVolumeByName` (which special-cases the hub because it is synthetic and no
-  `findIndex` over the volume list reaches it), and `DualPaneExplorer`'s `leftVolumeName` / `rightVolumeName`. ❗ A
-  fifth spelling is not a wrong word on screen, it is a 30 s MCP timeout: `mcp/executor/nav.rs` waits for the
-  frontend-pushed pane name to equal the const before it calls a `select_volume` done.
+- **The hub row's identity is the id `network`; its name is display.** The pane pushes the catalog word
+  (`fileExplorer.navigation.networkVolume`, `Servery` in Czech), while agents read Rust's
+  `volume_listing::SERVERS_VOLUME_NAME` (`Servers`) in `cmdr://volumes` in every language.
+  `../pane/volume-selection.ts::selectVolumeByName` takes both, because the row is synthetic and no `findIndex` over the
+  volume list reaches it. ❌ Never tell where a pane is by this name: `tools/actions/nav.rs` did, and every
+  `select_volume` on the hub failed outside English.
 
 ## Dependencies
 

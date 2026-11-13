@@ -131,8 +131,8 @@ func rustdocArgs(members []WorkspaceMember, targetOS string) ([]string, int) {
 	documented := 0
 	for _, m := range members {
 		// A vendored fork's docs aren't ours to hold to this, and `--all-features`
-		// doesn't even build one: `cmdr-fsevent-stream` carries mutually exclusive
-		// `tokio` / `async-std` feature arms, so turning both on fails to compile.
+		// may not even build one (upstream crates often carry mutually exclusive
+		// feature arms).
 		if m.Kind == KindVendored || !m.BuildsOn(targetOS) {
 			continue
 		}
@@ -171,9 +171,8 @@ type cargoJSONMessage struct {
 //
 // Cargo caps a registry crate's lints, so its warnings never print. A vendored
 // copy is a PATH dependency, which cargo treats as local: its own `[lints]` table
-// applies uncapped, and `rustic_core`'s names a lint our toolchain has removed.
-// That's third-party code we don't edit to please a lint, so it's dropped here,
-// by the package each diagnostic names. Cargo's own lines (stderr text, not JSON)
+// applies uncapped. That's third-party code we don't rewrite to please a lint, so
+// it's dropped here, by the package each diagnostic names. Cargo's own lines (stderr text, not JSON)
 // pass through; non-diagnostic JSON (artifacts, the build summary) is dropped.
 func rustdocOwnOutput(output string, vendored []string) string {
 	var out strings.Builder

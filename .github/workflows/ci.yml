@@ -1,5 +1,15 @@
 name: CI
 
+# A light run (a PR push nobody asked to land yet) is titled `Light: <PR title>`, so `pnpm land`
+# can tell it from a land run on the same head before either finishes; every other run keeps
+# GitHub's default title (an empty `run-name` falls back to it). The condition mirrors `changes`'
+# `mode` step; drift only makes `land` wait on the wrong run, never land one: the gate's name
+# comes from `mode` alone (`docs/tooling/ci.md` § Light runs and land runs).
+run-name: >-
+  ${{ github.event_name == 'pull_request' && ((github.event.action == 'labeled' && github.event.label.name != 'land') ||
+  (!contains(github.event.pull_request.labels.*.name, 'land') && github.event.pull_request.user.type != 'Bot')) &&
+  format('Light: {0}', github.event.pull_request.title) || '' }}
+
 on:
   workflow_dispatch:
     inputs:
@@ -7,10 +17,24 @@ on:
         description: 'Run all checks (bypass change detection)'
         type: boolean
         default: true
+  # `labeled` is how `pnpm land` asks to land the head: it adds the `land` label, and that run
+  # (and every later one while the label stays) runs every lane the change needs. Any other label
+  # starts a run that checks nothing (the `verified` step) in a concurrency group of its own.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches:
       - main
+  # The nightly full run on `main`: every lane, no lane markers, no Rust test scope, as a
+  # `run_all` dispatch runs (`changes`' `full` output). A `main` push that merged a green PR is
+  # `verified` and skips its lanes, so a tree made of two PRs that each passed alone is never
+  # tested on `main`, and later PR runs may skip or scope away the lane that would fail on it;
+  # this catches that within a day. A red scheduled run (or a red `main` push, or a nightly that
+  # stops running) reaches David as a line in the API server's three-hour digest
+  # (`apps/api-server/src/ci-health.ts`); GitHub's own failure emails are off. It doesn't deploy
+  # (the deploy jobs run on pushes and dispatches only). `docs/tooling/ci.md` § Nightly full run.
+  schedule:
+    - cron: '17 2 * * *' # 02:17 UTC daily, off-peak and off the hour
 
 permissions:
   contents: read
@@ -20,19 +44,22 @@ permissions:
 # and the release gates. A new push to a PR cancels that PR's older run. `main` pushes and dispatches
 # each get a group of their own (the run ID): a shared group would queue them, and GitHub cancels a QUEUED run
 # when a newer one joins even without `cancel-in-progress`, which would drop a deploy or leave a
-# release commit without its run.
+# release commit without its run. An unrelated label's run (it checks nothing) gets its own group
+# too, so it can't cancel the PR's real run.
 concurrency:
   group:
-    ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+    ci-${{ github.event_name == 'pull_request' && !(github.event.action == 'labeled' && github.event.label.name !=
+    'land') && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The Rust caches (`rust-cache` in the Rust jobs) save only from `main`; a PR run restores
 # `main`'s entry and saves nothing. Each entry is ~1–2 GB against the repo's 10 GB ceiling, and
 # per-PR saves kept it over the line, so LRU evicted entries within minutes and nearly every PR
-# run built cold (2026-10-20, PR #593). The `warm-rust-*` jobs keep `main`'s entries current.
-# The E2E lane's Cargo + target cache follows the same switch (`warm-e2e-linux-cache`).
+# run built cold (2026-10-20, PR #593). `ci-upkeep.yml`'s `warm-rust-*` jobs keep `main`'s
+# entries current, after this workflow finishes, so upkeep can't turn a `main` run red.
+# The E2E lane's Cargo + target cache follows the same switch (`warm-e2e-linux-cache` there).
 # Named so it doesn't start with `RUST` or `CARGO`: rust-cache hashes env vars with those
-# prefixes into its key.
+# prefixes into its key. The lane files restate it (a called workflow doesn't inherit `env`).
 env:
   SAVE_RUST_CACHE: ${{ github.ref == 'refs/heads/main' }}
 
@@ -43,7 +70,8 @@ jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
-    # Every job here carries a `timeout-minutes` at roughly 2x its healthy run, because the
+    # Every job here and in the lane files carries a `timeout-minutes` (a job that calls a lane
+    # file can't; the lane's own jobs do) at roughly 2x its healthy run, because the
     # GitHub default is SIX HOURS and a job that stops making progress will happily spend
     # them. A single wedged E2E app once burned 136 minutes of runner on 223 tests that each
     # sat out their own timeout. These caps are the backstop, never the mechanism: a check
@@ -54,7 +82,8 @@ jobs:
     permissions:
       contents: read # check out the code
       checks: read # look up this commit's `CI OK` from its PR run
-      pull-requests: read # find the PR a GitHub merge commit came from
+      pull-requests: read # find the PR a GitHub merge commit came from, list a PR's files (Scorecard)
+      actions: read # list the lane markers (`lane-markers plan`)
     # A landed commit already passed every lane on its PR. `pnpm land` either fast-forwards (same
     # SHA, so its PR run's green `CI OK` is on it) or has GitHub merge a green PR into a moved
     # `main` (a new merge commit; the PR's head carries the green `CI OK`). Either way the push sets
@@ -66,18 +95,91 @@ jobs:
     outputs:
       verified: ${{ steps.verified.outputs.verified }}
       same-tree: ${{ steps.same-tree.outputs.same-tree }}
-      rust: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.rust || 'false' }}
+      # A land run: every event but a pull request, and a pull request that `pnpm land` asked to
+      # land (the `land` label) or a bot opened (Renovate automerges on green `CI OK`). Only a land
+      # run runs the heavy lanes and names its gate `CI OK`; a light run's gate is `CI light`,
+      # which `main`'s ruleset doesn't accept (`mode` step).
+      land: ${{ steps.mode.outputs.land }}
+      # The heavy lanes (the three Rust lanes and Linux E2E) run on a land run only.
+      rust:
+        ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' && steps.filter.outputs.rust
+        || 'false' }}
+      rust-fixtures:
+        ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' &&
+        steps.filter.outputs.rust-fixtures || 'false' }}
+      rust-macos:
+        ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' &&
+        steps.filter.outputs.rust-macos || 'false' }}
       svelte: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.svelte || 'false' }}
-      desktop: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.desktop || 'false' }}
+      desktop:
+        ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' &&
+        steps.filter.outputs.desktop || 'false' }}
       website: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.website || 'false' }}
       api-server: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.api-server || 'false' }}
       dashboard: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.dashboard || 'false' }}
       scripts: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.scripts || 'false' }}
+      finder-extension:
+        ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.finder-extension || 'false' }}
+      termbase: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.termbase || 'false' }}
+      changelog: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.changelog || 'false' }}
+      # A pull request runs Scorecard on the path filter or the content scan (`scorecard-scan`);
+      # a push or dispatch that runs the light lane always runs it.
+      scorecard:
+        ${{ steps.verified.outputs.verified != 'true' && (steps.filter.outputs.scorecard == 'true' ||
+        steps.scorecard-scan.outputs.hit == 'true' || github.event_name != 'pull_request') && 'true' || 'false' }}
       website-changed: ${{ steps.filter.outputs.website }}
       playwright-image: ${{ steps.playwright-image.outputs.image }}
+      # A full run: a `run_all` dispatch (the release gate) or the nightly schedule. Every lane
+      # runs, markers and the Rust test scope are ignored, and `CI OK` reds any skipped lane.
+      full: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
+      # Per lane `{hash, key, verified, ref}`: a lane whose exact inputs already passed in a trusted
+      # run skips on `verified`, and saves its marker under `key` when it passes
+      # (`scripts/lane-markers/DETAILS.md`). Not gated on `steps.verified`: a verified run's lane
+      # outputs already read `false`, and the lanes' `if:` reads both.
+      lanes: ${{ steps.lanes.outputs.lanes }}
+      # The macOS lane's runner, as JSON for `runs-on`: an idle slot of David's M1 for a trusted
+      # run while one is free, else GitHub's hosted `macos-26` (`macos-runner` step).
+      macos-runs-on: ${{ steps.macos-runner.outputs.runs-on }}
+      macos-self-hosted: ${{ steps.macos-runner.outputs.self-hosted }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Light run or land run. A pull request runs light (the cheap lanes, gate `CI light`) until
+      # `pnpm land` asks to land it by adding the `land` label; then that run, any re-run of it, and
+      # every later push while the label stays run as a land run (every lane the change needs, gate
+      # `CI OK`). Everything here is the event payload GitHub writes: only someone with triage
+      # access can label a PR, so a fork PR can't ask, and a bot's PR (Renovate, which automerges
+      # on green) always lands. Pushes, dispatches (`run_all`), and the schedule always land.
+      # `ignored` is a run started by some other label: it checks nothing (the `verified` step).
+      # `run-name` at the top mirrors this. `docs/tooling/ci.md` § Light runs and land runs.
+      - name: Decide between a light run and a land run
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          HAS_LAND_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'land') }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+        run: |
+          land=false ignored=false
+          if [[ "$EVENT" != "pull_request" ]]; then
+            land=true
+            echo "A $EVENT run: a land run."
+          elif [[ "$ACTION" == "labeled" && "$LABEL" != "land" ]]; then
+            ignored=true
+            echo "Started by the '$LABEL' label, which asks for nothing: this run checks nothing."
+          elif [[ "$HAS_LAND_LABEL" == "true" ]]; then
+            land=true
+            echo "The PR carries the 'land' label (pnpm land asked to land it): a land run, every lane the change needs."
+          elif [[ "$AUTHOR_TYPE" == "Bot" ]]; then
+            land=true
+            echo "A bot's PR, which lands on green CI by itself: a land run."
+          else
+            echo "Nobody asked to land this PR yet: a light run. The Rust lanes and Linux E2E wait for 'pnpm land', and the gate reports 'CI light', which main doesn't accept."
+          fi
+          echo "land=$land" >>"$GITHUB_OUTPUT"
+          echo "ignored=$ignored" >>"$GITHUB_OUTPUT"
 
       # Pushes and pull requests: a dispatch (the release gate's `run_all`) always runs in full.
       # Only a completed, successful `CI OK` from GitHub Actions counts; this run's own is still
@@ -104,7 +206,13 @@ jobs:
           SHA: ${{ github.sha }}
           EVENT: ${{ github.event_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          IGNORED: ${{ steps.mode.outputs.ignored }}
         run: |
+          if [[ "$IGNORED" == "true" ]]; then
+            echo "verified=true" >>"$GITHUB_OUTPUT"
+            echo "An unrelated label started this run, so every lane skips; its gate reports 'CI light'."
+            exit 0
+          fi
           green_ci_ok() {
             gh api "repos/$REPO/commits/$1/check-runs?check_name=CI%20OK&filter=all" \
               --jq '[.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success")] | length'
@@ -190,7 +298,8 @@ jobs:
             echo "The PR changes the tree ($base_tree to $head_tree), so hygiene runs."
           fi
 
-      # Filter design rules (the `ci-coverage` check validates the non-glob paths exist):
+      # Filter design rules (`ci-coverage` validates the non-glob paths exist and enforces the
+      # lane-file and gated-check rules below; `docs/tooling/ci.md` § Change detection):
       # - A filter must cover every path its job's checks read, not just the obvious app dir.
       #   Example: `rust` includes both fixture-server dirs because the integration lane runs
       #   against those container configs; `svelte` includes `eslint-plugins/` and BOTH
@@ -199,22 +308,39 @@ jobs:
       #   ESLint covers them. Leaving `test/e2e-playwright/` out meant a change to those tests
       #   never ran the lane that runs them, so a red `svelte-tests` could only be caught by a
       #   push that happened to touch `src/` too.
+      # - Each lane's steps live in its own `<lane>-lane.yml`, and only that lane's filter lists
+      #   it, plus every composite action it uses, so a lane-file edit reruns that lane alone.
+      #   The three Rust lanes share their inputs through the `rust-inputs` anchor and add their
+      #   own lane file each.
       # - `.mise.toml` (toolchain versions) and this workflow file are in every filter:
-      #   changing either can change any job's behavior, so everything reruns.
+      #   changing either can change any job's behavior, so everything reruns. Every lane that
+      #   installs mise also lists `.github/actions/install-mise/**` beside `.mise.toml`.
       # - `pnpm-lock.yaml` is in every Node-based filter so lockfile-only bumps
       #   (pnpm dedupe, transitive updates) still run the affected apps' checks.
+      # - The light lane's gated hygiene checks (`termbase`, `changelog`, `scorecard`) carry
+      #   their check's full input set as the check runner fingerprints it (`Inputs`,
+      #   `GlobalInputs`, and the runner files its `Run` reaches); `ci-coverage` fails when one
+      #   drifts. `scorecard` is the one deliberate narrowing: the check fingerprints the whole
+      #   repo, but Scorecard's file checks read only the paths below plus every file's content
+      #   for binaries and shell scripts, which the light lane checks on the PR's own files.
       # - `rust`, `svelte`, `desktop`, and `scripts` skip agent docs (`CLAUDE.md`, `DETAILS.md`): their
       #   jobs never read them, while every docs check and `analytics-event-catalog` (which reads one)
-      #   run in `hygiene` on every change. Other `.md` files stay in: the agent prompts
+      #   run in the light lane on every change. Other `.md` files stay in: the agent prompts
       #   (`src-tauri/src/agent/prompts/*.md`) and `CHANGELOG.md` compile into the app.
+      # Not on the nightly schedule: a full run reads no filter, and a schedule has no change to
+      # compare against.
       - name: Detect file changes
+        if: github.event_name != 'schedule'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           predicate-quantifier: some-with-excludes
           filters: |
-            rust:
+            # What the three Rust lanes share; no job reads this output.
+            rust-inputs: &rust-inputs
               - 'apps/desktop/src-tauri/**'
+              # Compiled in the macOS lane (`finder-extension-compile`).
+              - 'apps/desktop/finder-extension/**'
               - 'apps/desktop/test/nfs-servers/**'
               - 'apps/desktop/test/s3-servers/**'
               - 'apps/desktop/test/sftp-servers/**'
@@ -223,20 +349,117 @@ jobs:
               # The managed-policy drift guard embeds these (`managed_policy/public_docs_test.rs`).
               - 'apps/website/public/mdm/**'
               - 'apps/website/src/lib/trust-mdm.ts'
+              # The browser listing engine's event drift guard embeds this (`cmdr-listing-wasm`).
+              - 'apps/desktop/src/lib/ipc/bindings.ts'
+              # Built and smoke-run by `desktop-rust-listing-wasm`.
+              - 'scripts/build-listing-wasm.sh'
+              - 'scripts/build-listing-wasm/**'
+              # Files outside every crate that the app's build or tests read
+              # (`rustTestScopeRules` names each reader; `rust-test-scope_test.go` keeps
+              # this list and those rules in step).
+              - 'CHANGELOG.md'
+              - 'apps/desktop/src/lib/commands/command-ids.ts'
+              - 'apps/desktop/src/lib/logging/bridge-redaction-cases.json'
+              - 'apps/desktop/src/lib/logging/log-markers.json'
+              - 'apps/desktop/src/lib/settings/types.ts'
+              - 'apps/desktop/src/lib/units/drive-figure-cases.json'
+              - 'apps/desktop/src/lib/units/free-percent-cases.json'
+              - 'apps/desktop/src/lib/intl/messages/**'
+              - 'apps/desktop/src/lib/ask-cmdr/ask-cmdr-tool-label-keys.ts'
+              - 'apps/desktop/test/fixtures/encodings/**'
+              - 'apps/desktop/scripts/download-llama-server.go'
               - 'crates/**'
+              - 'vendor/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '.config/nextest.toml'
               - 'rust-toolchain.toml'
+              # clippy and rustfmt read these (`ci-coverage` rule 8 names every check input
+              # a lane's filter misses).
+              - 'clippy.toml'
+              - 'rustfmt.toml'
+              # The check runner builds and runs every Rust check; its tests run in the light
+              # lane's Go section.
+              - 'scripts/check.sh'
+              - 'scripts/check/**'
+              - '!scripts/check/**/*_test.go'
               - '.mise.toml'
+              - '.github/actions/install-mise/**'
+              - '.github/workflows/ci.yml'
+              # The composite actions all three Rust lane files use.
+              - '.github/actions/lane-marker/**'
+              - '.github/actions/rust-test-scope/**'
+              - '!**/CLAUDE.md'
+              - '!**/DETAILS.md'
+            rust:
+              - *rust-inputs
+              # `desktop-third-party-notices` and `desktop-rust-fuzz-lock-in-step`, which only
+              # this lane runs.
+              - 'deny.toml'
+              - 'pnpm-lock.yaml'
+              - 'THIRD-PARTY-NOTICES.md'
+              - 'apps/desktop/src/lib/licensing/third-party-packages.gen.json'
+              - 'fuzz/Cargo.lock'
+              - '.github/workflows/rust-lane.yml'
+              - '.github/actions/free-disk-if-small/**'
+              - '.github/actions/pinned-rust-toolchain/**'
+              - '.github/actions/tauri-linux-deps/**'
+              - '.github/actions/wasm-toolchain/**'
+            rust-fixtures:
+              - *rust-inputs
+              - '.github/workflows/rust-fixtures-lane.yml'
+              - '.github/actions/free-disk-if-small/**'
+              - '.github/actions/pinned-rust-toolchain/**'
+              - '.github/actions/tauri-linux-deps/**'
+            rust-macos:
+              - *rust-inputs
+              - '.github/workflows/macos-lane.yml'
+              - '.github/actions/pinned-rust-toolchain/**'
+            # Gates the macOS lane's Finder extension compile, about a minute on a cold runner,
+            # so it runs only when something it builds or runs changed (and on `run_all`).
+            finder-extension:
+              - 'apps/desktop/finder-extension/**'
+              - 'scripts/check/checks/desktop-finder-extension-compile.go'
+              - '.github/workflows/macos-lane.yml'
+              - '.github/actions/lane-marker/**'
+              - '.github/actions/pinned-rust-toolchain/**'
+              - '.github/actions/rust-test-scope/**'
+              - '.mise.toml'
+              - '.github/actions/install-mise/**'
               - '.github/workflows/ci.yml'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
             svelte:
               - 'apps/desktop/src/**'
               - 'apps/desktop/static/**'
-              - 'apps/desktop/test/e2e-shared/**'
-              - 'apps/desktop/test/e2e-playwright/**'
+              # The whole test tree: Vitest, ESLint, and the scans read `e2e-shared/` and
+              # `e2e-playwright/`, and `desktop-svelte-e2e-linux-typecheck` reads `e2e-linux/`.
+              - 'apps/desktop/test/**'
+              - 'apps/desktop/knip.json'
+              - 'apps/desktop/.stylelintrc.mjs'
+              # The mask grammars' shared vectors, which the `*-token.test.ts` files import.
+              - 'crates/cmdr-multi-rename/src/**/*_token_vectors.json'
+              # The backend's per-OS capability arms, which `capabilities-possible-on.test.ts` reads.
+              - 'apps/desktop/src-tauri/src/platform/macos.rs'
+              - 'apps/desktop/src-tauri/src/platform/windows.rs'
+              - 'apps/desktop/src-tauri/src/platform/linux/mod.rs'
+              # The menu bar's parity file and its page-owned keys, which `default-keymap.test.ts` writes and checks for staleness.
+              - 'crates/cmdr-menu/src/registry_default_keys.tsv'
+              - 'crates/cmdr-menu/src/page_owned_keys.tsv'
+              # The two Rust emit sites `rust-command-id-drift.test.ts` parses.
+              - 'crates/cmdr-menu/src/ids.rs'
+              - 'apps/desktop/src-tauri/src/dock/menu/rows.rs'
+              # `desktop-native-strings-fresh` and `desktop-shipped-locales-fresh` compare the
+              # catalogs with these generated Rust, plist, and Finder extension files.
+              - 'apps/desktop/src-tauri/src/intl/**'
+              - 'apps/desktop/src-tauri/Info.plist'
+              - 'apps/desktop/finder-extension/lproj/**'
+              # The Go tools behind the a11y-contrast, btn-restyle, and css-unused checks.
+              - 'scripts/check-a11y-contrast/**'
+              - 'scripts/check-btn-restyle/**'
+              - 'scripts/check-css-unused/**'
+              - 'package.json'
+              - 'pnpm-workspace.yaml'
               - 'apps/desktop/eslint-plugins/**'
               - 'eslint-plugins/**'
               - 'apps/desktop/scripts/**'
@@ -245,50 +468,315 @@ jobs:
               - 'apps/desktop/vitest.config.ts'
               - 'apps/desktop/eslint.config.js'
               - 'apps/desktop/tsconfig.json'
+              - 'apps/desktop/tsconfig.lint-svelte.json'
               - 'pnpm-lock.yaml'
+              - 'scripts/check.sh'
+              - 'scripts/check/**'
+              - '!scripts/check/**/*_test.go'
               - '.mise.toml'
+              - '.github/actions/install-mise/**'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/svelte-lane.yml'
+              - '.github/actions/lane-marker/**'
+              - '.github/actions/pnpm-store/**'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
             desktop:
-              # Gates the Linux E2E job, which builds the full app: frontend + the whole
+              # Gates the Linux E2E lane, which builds the full app: frontend + the whole
               # Rust workspace, so the Rust workspace inputs belong here too.
               - 'apps/desktop/**'
               - 'crates/**'
+              # `e2e-linux.sh` installs the frontend from these.
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              # Compiled into the app it builds: the patched crates and the embedded changelog.
+              - 'vendor/**'
+              - 'CHANGELOG.md'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
               - '.mise.toml'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/e2e-linux-lane.yml'
+              - '.github/actions/lane-marker/**'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
             website:
               - 'apps/website/**'
+              # The site's ESLint config imports the shared rules.
+              - 'eslint-plugins/**'
+              - 'pnpm-workspace.yaml'
               - '.dockerignore'
               - 'CHANGELOG.md'
               - 'pnpm-lock.yaml'
               - '.mise.toml'
+              - '.github/actions/install-mise/**'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/website-lane.yml'
+              - '.github/actions/lane-marker/**'
+              - '.github/actions/pnpm-store/**'
+              # The nightly `demo-suite` job's, followed into the actions it nests.
+              - '.github/actions/website-demo-suite/**'
+              - '.github/actions/build-website-demo/**'
+              - '.github/actions/pinned-rust-toolchain/**'
+              - '.github/actions/wasm-toolchain/**'
+              # The site builds and tests /demo/ from the LAST RELEASE's demo image, which this
+              # script finds, so a change to the desktop frontend or the listing engine waits for
+              # the next release (`apps/website/DETAILS.md` § Browser demo).
+              - 'scripts/released-demo.sh'
+              # `pnpm install` reads the root manifest's overrides.
+              - 'package.json'
+              - 'feature-status.json'
+              # Counted for the "translated into N languages" copy (`src/lib/shipped-languages.ts`).
+              - 'apps/desktop/src-tauri/src/intl/shipped_locales.gen.rs'
+              - 'scripts/check.sh'
+              - 'scripts/check/**'
+              - '!scripts/check/**/*_test.go'
+              - '!**/CLAUDE.md'
+              - '!**/DETAILS.md'
             api-server:
               - 'apps/api-server/**'
+              # Its ESLint config imports the shared rules.
+              - 'eslint-plugins/**'
               - 'pnpm-lock.yaml'
+              - 'scripts/check.sh'
+              - 'scripts/check/**'
+              - '!scripts/check/**/*_test.go'
               - '.mise.toml'
+              - '.github/actions/install-mise/**'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/light-lane.yml'
+              - '.github/actions/light-cache/**'
             dashboard:
               - 'apps/analytics-dashboard/**'
               - 'eslint-plugins/**'
               - 'pnpm-lock.yaml'
+              - 'scripts/check.sh'
+              - 'scripts/check/**'
+              - '!scripts/check/**/*_test.go'
               - '.mise.toml'
+              - '.github/actions/install-mise/**'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/light-lane.yml'
+              - '.github/actions/light-cache/**'
             scripts:
               # `apps/desktop/scripts/` holds Go files the scripts-go-* checks scan
               # (see GetGoDirectories in scripts/check/checks/common.go).
               - 'scripts/**'
               - 'apps/desktop/scripts/**'
               - '.mise.toml'
+              - '.github/actions/install-mise/**'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/light-lane.yml'
+              - '.github/actions/light-cache/**'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
+            # The light lane's gated hygiene checks. Each lists its check's fingerprint inputs
+            # (`ci-coverage` names any that's missing), plus the lane's own files.
+            termbase:
+              - 'docs/i18n/**'
+              - 'apps/desktop/src/lib/intl/messages/**'
+              - 'apps/desktop/scripts/i18n-*.ts'
+              - 'apps/desktop/scripts/i18n-termbase-baseline.json'
+              - 'scripts/check/checks/desktop-i18n-termbase.go'
+              - 'scripts/check/checks/desktop-i18n-term-consistency.go'
+              - 'scripts/check/checks/desktop-message-screenshots-fresh.go'
+              - 'scripts/check.sh'
+              - 'scripts/check/*.go'
+              - 'scripts/check/go.mod'
+              - 'scripts/check/go.sum'
+              - 'scripts/check/stack-lease/**'
+              - 'scripts/check/stacklease/**'
+              - 'scripts/check/filelock/**'
+              - 'scripts/check/checks/cache.go'
+              - 'scripts/check/checks/common.go'
+              - 'scripts/check/checks/procgroup_*.go'
+              - 'scripts/check/checks/fingerprint.go'
+              - 'scripts/check/checks/fixture-stacks.go'
+              - 'scripts/check/checks/inputs.go'
+              - 'scripts/check/checks/nfs_ports.go'
+              - 'scripts/check/checks/registry.go'
+              - 'scripts/check/checks/runner-sources.go'
+              - 'scripts/check/checks/s3_ports.go'
+              - 'scripts/check/checks/sftp_ports.go'
+              - 'scripts/check/checks/smb_ports.go'
+              - 'scripts/check/checks/test-log.go'
+              - 'scripts/check/checks/webdav_ports.go'
+              - '.mise.toml'
+              - '.github/actions/install-mise/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/light-lane.yml'
+              - '.github/actions/light-cache/**'
+            changelog:
+              - 'CHANGELOG.md'
+              - 'scripts/check/checks/changelog-commit-links.go'
+              - 'scripts/check.sh'
+              - 'scripts/check/*.go'
+              - 'scripts/check/go.mod'
+              - 'scripts/check/go.sum'
+              - 'scripts/check/stack-lease/**'
+              - 'scripts/check/stacklease/**'
+              - 'scripts/check/filelock/**'
+              - 'scripts/check/checks/cache.go'
+              - 'scripts/check/checks/common.go'
+              - 'scripts/check/checks/procgroup_*.go'
+              - 'scripts/check/checks/fingerprint.go'
+              - 'scripts/check/checks/fixture-stacks.go'
+              - 'scripts/check/checks/inputs.go'
+              - 'scripts/check/checks/nfs_ports.go'
+              - 'scripts/check/checks/registry.go'
+              - 'scripts/check/checks/runner-sources.go'
+              - 'scripts/check/checks/s3_ports.go'
+              - 'scripts/check/checks/sftp_ports.go'
+              - 'scripts/check/checks/smb_ports.go'
+              - 'scripts/check/checks/test-log.go'
+              - 'scripts/check/checks/webdav_ports.go'
+              - '.mise.toml'
+              - '.github/actions/install-mise/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/light-lane.yml'
+              - '.github/actions/light-cache/**'
+            # The paths OpenSSF Scorecard's file-based checks read (scorecard v5.5.0, `checks/raw/`),
+            # minus the content-based half the light lane looks for itself:
+            # - `.github/**`: Dangerous-Workflow, SAST, and Token-Permissions read
+            #   `.github/workflows/*`; Pinned-Dependencies reads their `uses:` and `run:` blocks;
+            #   Dependency-Update-Tool reads `.github/dependabot.yml` and `.github/renovate.json*`;
+            #   Security-Policy reads `.github/security.*`. It also covers this file, the lane
+            #   files, and the composite actions.
+            # - Pinned-Dependencies' container half reads `*Dockerfile*`, case-insensitively.
+            # - Dependency-Update-Tool: `renovate.json*` and `.renovaterc*` at the root.
+            # - License: a top-level `LICENSE`/`COPYING`/`COPYRIGHT`/`PATENT` file or folder, in any case.
+            # - Security-Policy: `security.*` at the root or in `docs/`, in any case (it also reads
+            #   `doc/`, which doesn't exist; a new policy there can't move a score that's at 10).
+            # - Fuzzing: the cargo-fuzz harness under `fuzz/`, what scores it 10. (ClusterFuzzLite's
+            #   `.clusterfuzzlite/Dockerfile` already matches the Dockerfile pattern.)
+            # - The check itself: its baseline, its runner files, and `GlobalInputs`.
+            scorecard:
+              - '.github/**'
+              - '**/*[Dd][Oo][Cc][Kk][Ee][Rr][Ff][Ii][Ll][Ee]*'
+              - 'renovate.json*'
+              - '.renovaterc*'
+              - '*[Ll][Ii][Cc][Ee][Nn][CcSs][Ee]*'
+              - '*[Ll][Ii][Cc][Ee][Nn][CcSs][Ee]*/**'
+              - '*[Cc][Oo][Pp][Yy][Ii][Nn][Gg]*'
+              - '*[Cc][Oo][Pp][Yy][Ii][Nn][Gg]*/**'
+              - '*[Cc][Oo][Pp][Yy][Rr][Ii][Gg][Hh][Tt]*'
+              - '*[Cc][Oo][Pp][Yy][Rr][Ii][Gg][Hh][Tt]*/**'
+              - '*[Pp][Aa][Tt][Ee][Nn][Tt]*'
+              - '*[Pp][Aa][Tt][Ee][Nn][Tt]*/**'
+              - '[Ss][Ee][Cc][Uu][Rr][Ii][Tt][Yy].*'
+              - 'docs/[Ss][Ee][Cc][Uu][Rr][Ii][Tt][Yy].*'
+              - 'fuzz/**'
+              - 'scripts/check/checks/scorecard-local-baseline.json'
+              - 'scripts/check/checks/scorecard-local.go'
+              - 'scripts/check/checks/tracked-tree.go'
+              - 'scripts/check/checks/tool-install.go'
+              - 'scripts/check/checks/allowlist.go'
+              - 'scripts/check/checks/go-version-single-source.go'
+              - 'scripts/check/checks/osv-scanner.go'
+              - 'scripts/check.sh'
+              - 'scripts/check/*.go'
+              - 'scripts/check/go.mod'
+              - 'scripts/check/go.sum'
+              - 'scripts/check/stack-lease/**'
+              - 'scripts/check/stacklease/**'
+              - 'scripts/check/filelock/**'
+              - 'scripts/check/checks/cache.go'
+              - 'scripts/check/checks/common.go'
+              - 'scripts/check/checks/procgroup_*.go'
+              - 'scripts/check/checks/fingerprint.go'
+              - 'scripts/check/checks/fixture-stacks.go'
+              - 'scripts/check/checks/inputs.go'
+              - 'scripts/check/checks/nfs_ports.go'
+              - 'scripts/check/checks/registry.go'
+              - 'scripts/check/checks/runner-sources.go'
+              - 'scripts/check/checks/s3_ports.go'
+              - 'scripts/check/checks/sftp_ports.go'
+              - 'scripts/check/checks/smb_ports.go'
+              - 'scripts/check/checks/test-log.go'
+              - 'scripts/check/checks/webdav_ports.go'
+              - '.mise.toml'
+
+      # Scorecard's Binary-Artifacts and Pinned-Dependencies (shell half) read EVERY file, by
+      # content: a binary by magic bytes or extension, a shell script by extension or shebang
+      # (scorecard v5.5.0, `checks/raw/binary_artifact.go` and `shell_download_validate.go`).
+      # No path filter can see that, so this looks at the PR's files themselves (this checkout is
+      # the tree the PR runs). The path-based half is the `scorecard` filter above. Here, not in
+      # the light lane, so the hosted job that runs Scorecard gets one final answer as its gate.
+      # A failed lookup runs Scorecard, never skips it.
+      - name: Look for changed binaries and shell scripts
+        id: scorecard-scan
+        if: github.event_name == 'pull_request' && steps.filter.outputs.scorecard != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files="$RUNNER_TEMP/pr-files.tsv"
+          if ! gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+            --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv' >"$files"; then
+            echo "::warning::Couldn't list PR #$PR's files; running Scorecard."
+            echo "hit=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The API lists at most 3,000 files, so a list that long may be missing the one that matters.
+          if [[ "$(wc -l <"$files")" -ge 3000 ]]; then
+            echo "PR #$PR changes 3,000+ files; running Scorecard."
+            echo "hit=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Scorecard's binary extensions and the shells it parses, so a deleted or renamed-away
+          # one counts too (it can make an accepted finding stale, which fails in CI).
+          binary_ext='crx|deb|dex|dey|elf|o|a|so|macho|iso|class|jar|bundle|dylib|lib|msi|dll|drv|efi|exe|ocx|pyc|pyo|par|rpm|wasm|whl'
+          shell_ext='sh|bash|mksh|ksh|zsh|ash|dash'
+          reason() {
+            local path="$1" exists="$2" lower="${1,,}"
+            if [[ "$lower" =~ \.($binary_ext)$ ]]; then echo "a binary extension"; return; fi
+            if [[ "$lower" =~ \.($shell_ext)$ ]]; then echo "a shell extension"; return; fi
+            if [[ "$lower" == *dockerfile* || "$lower" == .github/* ]]; then echo "a Dockerfile or workflow path"; return; fi
+            [[ "$exists" == yes && -f "$path" && ! -L "$path" ]] || return 0
+            if [[ "$(head -c 2 "$path")" == '#!' ]]; then echo "a shebang"; return; fi
+            # A NUL in the first 1,024 bytes, the window Scorecard reads: every magic-byte type it flags has one.
+            local head_bytes; head_bytes=$(head -c 1024 "$path" | wc -c)
+            if [[ "$(head -c 1024 "$path" | tr -d '\000' | wc -c)" -lt "$head_bytes" ]]; then echo "binary content"; fi
+          }
+          while IFS=$'\t' read -r status path previous; do
+            exists=yes
+            [[ "$status" == removed ]] && exists=no
+            why=$(reason "$path" "$exists")
+            if [[ -z "$why" && -n "$previous" ]]; then why=$(reason "$previous" no); path="$previous"; fi
+            if [[ -n "$why" ]]; then
+              echo "$path has $why, which Scorecard's file checks read; running Scorecard."
+              echo "hit=true" >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done <"$files"
+          echo "No changed file is a binary, a shell script, a Dockerfile, or a workflow; Scorecard skips."
+
+      # The one tool this job runs, from the cache when its sources are unchanged.
+      - name: Get the lane-markers tool
+        uses: ./.github/actions/lane-markers-tool
+
+      # Every lane's input hash, and whether a trusted run already passed exactly those inputs
+      # (`scripts/lane-markers/DETAILS.md`). Every event, since the lanes' `if:` reads this output;
+      # only a pull request trusts markers, so a push, a dispatch, and `run_all` plan "run" for
+      # every lane and still hand each its key to save. A failed marker lookup warns and verifies
+      # nothing.
+      - name: Plan the lanes from their markers
+        id: lanes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          RUN_ALL: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
+        run: >-
+          ./scripts/lane-markers/lane-markers plan -event "$EVENT" -ref "$REF" -repo "$REPO" -head-repo "$HEAD_REPO"
+          -run-all="$RUN_ALL" -author-type "$AUTHOR_TYPE" -author "$AUTHOR"
 
       # The Website job runs inside this image. Its visual baselines
       # (`apps/website/e2e/visual.spec.ts`) are pixel comparisons, so the renderer that verifies
@@ -320,279 +808,99 @@ jobs:
           echo "image=mcr.microsoft.com/playwright:v$version-noble" >>"$GITHUB_OUTPUT"
           echo "Website renderer: mcr.microsoft.com/playwright:v$version-noble"
 
+      # The macOS lane runs on one of the four `cmdr-m1` slots on David's M1 when this is a trusted
+      # run and a slot is online and idle right now; otherwise on GitHub's hosted `macos-26`. The
+      # slots keep their `target/` between jobs (that's the speedup), so code from outside the repo
+      # must never reach them. Trusted is an allowlist, like the light lane's: a push (only `main`),
+      # a dispatch, or a pull request whose head is in this repo and whose author isn't a bot.
+      # Hosted too, on purpose: a full run (the release gate's `run_all` and the nightly). The M1
+      # runs macOS 27, so these runs are our only macOS 26 coverage, and a release is tested on the
+      # release builder's own image and SDK. A missing token (a fork's run gets no secrets, and the secret
+      # may not exist yet) and any failed lookup go hosted, so the worst case is the old behavior.
+      # Listing a repo's runners needs
+      # Administration: read, which `GITHUB_TOKEN` can't have, hence the fine-grained
+      # `RUNNER_STATUS_TOKEN`. Two runs can see the same idle slot; the loser queues for the next
+      # free slot. `docs/tooling/ci.md` § The M1 runner.
+      - name: Pick the macOS lane's runner
+        id: macos-runner
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          REPO: ${{ github.repository }}
+          TRUSTED:
+            ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name ==
+            'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+            github.event.pull_request.user.type != 'Bot') }}
+          FULL: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
+        run: |
+          pick() {
+            echo "runs-on=$1" >>"$GITHUB_OUTPUT"
+            echo "self-hosted=$2" >>"$GITHUB_OUTPUT"
+            echo "macOS lane runner: $1. $3"
+          }
+          hosted='"macos-26"'
+          if [[ "$TRUSTED" != "true" ]]; then
+            pick "$hosted" false "Not a trusted run (a fork or bot PR, or another trigger)."
+            exit 0
+          fi
+          if [[ "$FULL" == "true" ]]; then
+            pick "$hosted" false "A full run: our macOS 26 coverage, on the release builder's image."
+            exit 0
+          fi
+          if [[ -z "$GH_TOKEN" ]]; then
+            pick "$hosted" false "No RUNNER_STATUS_TOKEN secret here, so the M1's slots can't be seen."
+            exit 0
+          fi
+          if ! idle=$(gh api "repos/$REPO/actions/runners?per_page=100" --jq \
+            '[.runners[] | select(.status == "online" and (.busy | not) and any(.labels[]; .name == "cmdr-m1"))] | length'); then
+            echo "::warning::Couldn't list the self-hosted runners; the macOS lane goes hosted."
+            pick "$hosted" false "The runner lookup failed."
+            exit 0
+          fi
+          if [[ "$idle" -gt 0 ]]; then
+            pick '["self-hosted","cmdr-m1"]' true "$idle of the M1's slots are online and idle."
+          else
+            pick "$hosted" false "No M1 slot is online and idle."
+          fi
+
   # ===========================================
-  # Desktop app - Rust backend
+  # The lanes
   # ===========================================
-  # No "Free disk space" step, here or in `desktop-rust-fixtures`: the runner's root disk is
-  # 145 GB with 86 GB free at the start, and a cold run of each job peaked at ~80 GB used,
-  # leaving 68 GB free (sampled every 5 s, PR #593, 2026-10-20). The reclaim cost ~1.5 min a
-  # run. Each job ends by printing `df -h /`, so a future squeeze shows in the log.
+  # Each lane's steps live in its own reusable `<lane>-lane.yml`, and only that lane's filter
+  # lists its file, so an edit to one lane's definition reruns that lane alone. These jobs keep
+  # the gate (`if:` on `changes`), the names `CI OK` and branch history know them by, and the
+  # permissions each lane may use (a called workflow can only narrow them).
+  # `docs/tooling/ci.md` § Lane files.
+
+  # Linux: the platform-blind scanners, clippy, rustdoc, and the suite, plus the browser engines
+  # for wasm on the nightly run only (the release pipeline builds them for every release).
   desktop-rust:
     name: Desktop (Rust)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
     needs: changes
-    if: inputs.run_all || needs.changes.outputs.rust == 'true'
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.rust == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-rust'].verified)
+    uses: ./.github/workflows/rust-lane.yml
+    with:
+      build-wasm: ${{ github.event_name == 'schedule' }}
+      marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-rust'].key }}
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      # Caches the compiled `target/` dir plus the cargo registry/index/git deps,
-      # keyed on Cargo.lock + rustc. The old registry-only cache left the full
-      # ~1000-crate Tauri tree to recompile cold every run (~16 min); with target/
-      # cached, an unchanged-deps push recompiles only the `cmdr` crate. rust-cache
-      # prunes intelligently to stay under GitHub's 10 GB per-repo cache ceiling.
-      #
-      # `cache-on-failure` is load-bearing, not a nicety: the action's save step
-      # is `post-if: success() || CACHE_ON_FAILURE`, so by default one failing
-      # check means the whole job saves nothing, and every later run recompiles
-      # the Tauri tree from cold while still failing. A red job is exactly when
-      # the cache matters most, because that's the state you push fixes into.
-      #
-      # `shared-key` names the entry explicitly (it equals the job-ID key rust-cache would
-      # derive anyway), so `desktop-rust-fixtures` and `warm-rust-cache` use this same entry.
-      # Saved from `main` only (`SAVE_RUST_CACHE`, top of file). The toolchain step before it
-      # keeps the key stable across runner images (see the action).
-      - name: Keep only the pinned Rust toolchain
-        uses: ./.github/actions/pinned-rust-toolchain
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          shared-key: desktop-rust
-          cache-on-failure: true
-          save-if: ${{ env.SAVE_RUST_CACHE }}
-
-      - name: Install Tauri dependencies (Linux)
-        uses: ./.github/actions/tauri-linux-deps
-        timeout-minutes: 20
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      - name: Check rustfmt
-        run: ./scripts/check/check --check desktop-rust-rustfmt --ci
-
-      # Cheap static lints first, so a violation fails before the long compiles below.
-      # Member coverage leads: if a crate has fallen outside the lanes, every check
-      # after it is green over a smaller tree than anyone thinks.
-      - name: Check workspace member coverage
-        run: ./scripts/check/check --check workspace-member-coverage --ci
-
-      # The index crates' boundary: no tauri in their trees, and the public surface
-      # stays where the audit put it. Cheap (cargo metadata + a source walk), and a
-      # breach here makes every later green misleading about what's encapsulated.
-      - name: Check index-crate isolation
-        run: ./scripts/check/check --check index-crate-isolation --ci
-
-      # A dependency bump past a vendored fork's version makes cargo quietly resolve
-      # crates.io again, so the fix stops shipping with nothing but a build warning.
-      - name: Check vendored patches still apply
-        run: ./scripts/check/check --check desktop-rust-vendor-patch-applied --ci
-
-      # The app reads the advisory list leniently (a broken one is "no advisory"), so a
-      # typo would silently drop a notice users should act on. Validate it before it ships.
-      - name: Check the security advisory list
-        run: ./scripts/check/check --check desktop-security-advisories --ci
-
-      - name: Check cfg-gate
-        run: ./scripts/check/check --check desktop-rust-cfg-gate --ci
-
-      - name: Check log-error-macro
-        run: ./scripts/check/check --check desktop-rust-log-error-macro --ci
-
-      # The macOS deployment floor. Linux has no SDK, so this scans against the
-      # committed selector list a macOS run refreshes; it's the only gate between a
-      # too-new selector and an app that aborts on launch for everyone on an older Mac.
-      - name: Check macos-availability
-        run: ./scripts/check/check --check desktop-rust-macos-availability --ci
-
-      - name: Check sqlite-open-direct
-        run: ./scripts/check/check --check desktop-rust-sqlite-open-direct --ci
-
-      - name: Check prompt-lint
-        run: ./scripts/check/check --check desktop-prompt-lint --ci
-
-      - name: Check discarded-outcome
-        run: ./scripts/check/check --check desktop-rust-discarded-outcome --ci
-
-      - name: Check error-string-match
-        run: ./scripts/check/check --check desktop-rust-error-string-match --ci
-
-      - name: Check fixture-lane-coverage
-        run: ./scripts/check/check --check desktop-fixture-lane-coverage --ci
-
-      - name: Check lock-poison
-        run: ./scripts/check/check --check desktop-rust-lock-poison --ci
-
-      - name: Check log-private-values
-        run: ./scripts/check/check --check desktop-rust-log-private-values --ci
-
-      - name: Check test-sleep
-        run: ./scripts/check/check --check desktop-rust-test-sleep --ci
-
-      - name: Check fixed-temp-dir
-        run: ./scripts/check/check --check desktop-rust-fixed-temp-dir --ci
-
-      - name: Check no-hand-rolled-fixture
-        run: ./scripts/check/check --check desktop-rust-no-hand-rolled-fixture --ci
-
-      - name: Check derive-default-justified
-        run: ./scripts/check/check --check desktop-rust-derive-default-justified --ci
-
-      - name: Check probe-unwrap-justified
-        run: ./scripts/check/check --check desktop-rust-probe-unwrap-justified --ci
-
-      - name: Check mtp-dropping-timeout
-        run: ./scripts/check/check --check desktop-rust-mtp-dropping-timeout --ci
-
-      - name: Check mtp-no-transport-reset
-        run: ./scripts/check/check --check desktop-rust-mtp-no-transport-reset --ci
-
-      - name: Check ipc-enum-camelcase
-        run: ./scripts/check/check --check desktop-rust-ipc-enum-camelcase --ci
-
-      - name: Check pluralize-noun
-        run: ./scripts/check/check --check desktop-pluralize-noun --ci
-
-      - name: Run jscpd
-        run: ./scripts/check/check --check desktop-rust-jscpd --ci
-
-      - name: Run cargo-machete
-        run: ./scripts/check/check --check desktop-rust-cargo-machete --ci
-
-      # Fails if THIRD-PARTY-NOTICES.md doesn't match the current lockfiles.
-      # Lives in this job for the cargo toolchain plus rust-cache, which keeps
-      # the `cargo install cargo-about` build out of every subsequent run.
-      - name: Check third-party notices
-        run: ./scripts/check/check --check desktop-third-party-notices --ci
-
-      - name: Run clippy
-        run: ./scripts/check/check --check desktop-rust-clippy --ci
-
-      # A broken intra-doc link is invisible to every other lane, because only
-      # `cargo doc` resolves one. These steps are sequential, so this lane keeps
-      # the shared, cached `target/` here; locally it gets a private one to stay
-      # off cargo's build-directory lock (see `desktop-rust-rustdoc.go`).
-      - name: Check rustdoc links
-        run: ./scripts/check/check --check desktop-rust-rustdoc --ci
-
-      # Rendered HTML nothing downstream reads, and caching it costs twice: ~200 MB of
-      # rust-cache payload, and eight `##[error]` annotations on every cold-cache run, in a
-      # log where each red line reads as a cause. `Swatinem/rust-cache` treats any dir under
-      # `target/` named `tests` as a cargo test profile, then walks its `target`/`trybuild`
-      # children without awaiting (`src/cleanup.ts`), so the rejection escapes its `try` and
-      # Node prints `ENOENT ... opendir '.../doc/cmdr_index/indexing/tests/target'`. This
-      # lane documents `cmdr_index::indexing::tests` because it runs `--all-features` and the
-      # module is `cfg(any(test, feature = "testing"))`. `always()`, so a failing step above
-      # still leaves a doc-free cache.
-      - name: Drop rustdoc HTML before it reaches the cache
-        if: always()
-        run: rm -rf target/doc
-
-      # Before the suite, because it says whether the suite is running under the
-      # caps and groups its config claims. A filter that selects nothing drops
-      # its tests back to the global cap and full parallelism, silently.
-      - name: Check nextest filter coverage
-        run: ./scripts/check/check --check nextest-filter-coverage --ci
-
-      - name: Run Rust tests
-        run: ./scripts/check/check --check desktop-rust-tests --ci
-
-      - name: Report disk usage
-        if: always()
-        run: df -h /
-
-  # ===========================================
-  # Desktop app - Rust against the Docker fixtures
-  # ===========================================
   # The fixture lanes (SMB, SFTP, WebDAV, S3, and NFS containers, plus a real Nextcloud) in their
-  # own job, so their ~10 min of container bring-up runs alongside `desktop-rust` instead of
-  # after it. Same filter and gate as `desktop-rust`; it restores that job's rust-cache entry
-  # by name and never saves, so the repo keeps one Linux Rust entry. Dependency-only, like
-  # every rust-cache entry: the workspace crates compile here once, with the same cargo flags
-  # as `desktop-rust-tests` (`HostCargoLaneArgs`).
+  # own lane, so their ~10 min of container bring-up runs alongside `desktop-rust` instead of
+  # after it.
   desktop-rust-fixtures:
     name: Desktop (Rust, fixtures)
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
     needs: changes
-    if: inputs.run_all || needs.changes.outputs.rust == 'true'
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.rust-fixtures == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-rust-fixtures'].verified)
+    uses: ./.github/workflows/rust-fixtures-lane.yml
+    with:
+      marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-rust-fixtures'].key }}
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Keep only the pinned Rust toolchain
-        uses: ./.github/actions/pinned-rust-toolchain
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          shared-key: desktop-rust
-          save-if: false
-
-      - name: Install Tauri dependencies (Linux)
-        uses: ./.github/actions/tauri-linux-deps
-        timeout-minutes: 20
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      # Two host settings the NFS fixture needs, before its stack comes up:
-      # - `modprobe nfsd`: the fixture is the host kernel's own NFS server, and
-      #   Ubuntu builds `nfsd` as a module a container can't load.
-      # - `ip_unprivileged_port_start=600`: the client binds a source port in
-      #   600–1023 for the `/secure` export, which a non-root process on Linux
-      #   may only do below this sysctl. The cells reach `/secure` at the
-      #   container's own IP, where the bridge keeps the source port intact
-      #   (a published port rewrites it). `apps/desktop/test/nfs-servers/README.md`.
-      - name: Prepare the host for the NFS fixture
-        run: |
-          sudo modprobe nfsd
-          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=600
-
-      - name: Run the Docker fixture integration tests (SMB, SFTP, WebDAV, S3, and NFS)
-        run: ./scripts/check/check --check desktop-rust-integration-tests --ci
-
-      # The sabre/dav cells, against a real Nextcloud. Slow-lane locally (a ~1 GB
-      # pull plus a self-install before the container listens, so a default
-      # `pnpm check` never pays for it), but CI is where "does a real server
-      # still answer this way" has to be asked: the three claims these cells pin
-      # are the only ones in `crates/cmdr-webdav` that no Apache fixture can
-      # reach. Measured 2026-09-02: ~1 min of container, seconds of tests, on a
-      # build the step above already warmed.
-      - name: Run the WebDAV cells against a real Nextcloud (sabre/dav)
-        run: ./scripts/check/check --check desktop-rust-webdav-nextcloud --ci
-
-      - name: Report disk usage
-        if: always()
-        run: |
-          df -h /
-          docker system df
-
-  # ===========================================
-  # Desktop app - Rust on macOS
-  # ===========================================
-  # Cmdr ships on macOS, but every other job here runs on ubuntu, so the code under
+  # Cmdr ships on macOS, but every other lane runs on ubuntu, so the code under
   # `cfg(target_os = "macos")` (FSEvents, AppKit, DiskArbitration, File Provider, TCC, the
   # `cmdr-fsevent-stream` member) was compiled, linted, and tested only on whichever Mac last ran
-  # `pnpm check`. This job asks the three questions Linux can't answer for that code: does it
+  # `pnpm check`. This lane asks the three questions Linux can't answer for that code: does it
   # lint clean, do its intra-doc links resolve, and do its tests pass. Everything platform-blind
   # (the static scanners, rustfmt, notices, jscpd) stays in `desktop-rust` alone. Last, it runs
   # module cycles, whose baseline is a macOS module graph (an ubuntu analysis drops the
@@ -610,215 +918,45 @@ jobs:
   # - The Docker fixture lanes: GitHub's macOS runners have no Docker.
   #
   # Required: in `ci-ok`'s `needs`, so a red macOS job fails the run and both release gates.
-  # `docs/tooling/ci.md` § macOS lane. The lane's steps live in `macos-lane.yml`.
+  # `docs/tooling/ci.md` § macOS lane.
   #
   # On `main` pushes the lane shares one job-level group across runs: one runs, the newest
   # waits, and a newer push replaces the waiting one, because each `main` commit checks a
   # superset of the one before it and a burst of lands used to queue a ~40 min macOS run each.
   # `ci-ok` counts that replaced (cancelled) job as covered. PRs and dispatches (the release
   # gate's `run_all`) keep a group of their own (the run ID), so this never cancels them.
+  #
+  # The runner comes from `changes` (`macos-runner` step): an idle slot on David's M1 for a
+  # trusted run, else hosted `macos-26`.
   desktop-rust-macos:
     name: Desktop (Rust, macOS)
     needs: changes
-    if: inputs.run_all || needs.changes.outputs.rust == 'true'
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.rust-macos == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-rust-macos'].verified)
     concurrency:
       group: macos-lane-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
       cancel-in-progress: false
     uses: ./.github/workflows/macos-lane.yml
+    with:
+      compile-finder-extension:
+        ${{ needs.changes.outputs.full == 'true' || needs.changes.outputs.finder-extension == 'true' }}
+      marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-rust-macos'].key }}
+      runs-on: ${{ needs.changes.outputs.macos-runs-on }}
+      self-hosted: ${{ needs.changes.outputs.macos-self-hosted == 'true' }}
 
-  # ===========================================
-  # Desktop app - Svelte frontend
-  # ===========================================
+  # The desktop frontend: the Svelte checks, i18n, and Vitest, plus the type-aware ESLint passes
+  # in a parallel job.
   desktop-svelte:
     name: Desktop (Svelte)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
     needs: changes
-    if: inputs.run_all || needs.changes.outputs.svelte == 'true'
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.svelte == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-svelte'].verified)
+    uses: ./.github/workflows/svelte-lane.yml
+    with:
+      marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-svelte'].key }}
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Cache pnpm
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.pnpm-store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate SvelteKit types
-        run: pnpm exec svelte-kit sync
-        working-directory: ./apps/desktop
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      # ESLint runs in `desktop-svelte-eslint-typecheck`: its two type-aware passes run the full
-      # config over all of `eslint .`, a superset of the no-type-info rules.
-      - name: Run Stylelint
-        run: ./scripts/check/check --check desktop-svelte-stylelint --ci
-
-      - name: Check unused CSS
-        run: ./scripts/check/check --check desktop-svelte-css-unused --ci
-
-      - name: Check a11y contrast
-        run: ./scripts/check/check --check desktop-svelte-a11y-contrast --ci
-
-      - name: Check a11y coverage
-        run: ./scripts/check/check --check desktop-svelte-a11y-coverage --ci
-
-      - name: Check UI primitive coverage
-        run: ./scripts/check/check --check desktop-svelte-ui-primitive-coverage --ci
-
-      - name: Check dialog gallery coverage
-        run: ./scripts/check/check --check desktop-svelte-dialog-gallery-coverage --ci
-
-      - name: Check btn-restyle
-        run: ./scripts/check/check --check desktop-svelte-btn-restyle --ci
-
-      - name: Check bare polls
-        run: ./scripts/check/check --check desktop-svelte-bare-poll --ci
-
-      - name: Check IPC wrappers and commands have callers
-        run: ./scripts/check/check --check desktop-ipc-unused --ci
-
-      - name: Check E2E stale selectors
-        run: ./scripts/check/check --check desktop-svelte-e2e-stale-selector --ci
-
-      - name: Check Vite build target
-        run: ./scripts/check/check --check desktop-vite-build-target --ci
-
-      - name: Run svelte-check
-        run: ./scripts/check/check --check desktop-svelte-check --ci
-
-      - name: Check import cycles
-        run: ./scripts/check/check --check desktop-svelte-import-cycles --ci
-
-      - name: Run jscpd
-        run: ./scripts/check/check --check desktop-svelte-jscpd --ci
-
-      - name: Check message-keys freshness
-        run: ./scripts/check/check --check desktop-message-keys-fresh --ci
-
-      # These two live in the Svelte job, not the Rust one, even though both
-      # artifacts are Rust: what goes stale is a change under
-      # `apps/desktop/src/lib/intl/messages/` (a catalog directory added, or a
-      # `menu.*` label edited), which only the `svelte` filter sees. Both
-      # generators are dependency-light Node, so they run fine here.
-      - name: Check shipped-locales freshness
-        run: ./scripts/check/check --check desktop-shipped-locales-fresh --ci
-
-      - name: Check native-strings freshness
-        run: ./scripts/check/check --check desktop-native-strings-fresh --ci
-
-      - name: Check message-key naming
-        run: ./scripts/check/check --check desktop-message-key-naming --ci
-
-      # `desktop-message-keys-unused` runs in `hygiene`: it reads Rust too, which this job's
-      # filter doesn't watch.
-      - name: Check message screenshot couplings
-        run: ./scripts/check/check --check desktop-message-screenshots-fresh --ci
-
-      - name: Check i18n placeholder/tag parity
-        run: ./scripts/check/check --check desktop-i18n-parity --ci
-
-      - name: Check i18n ICU validity
-        run: ./scripts/check/check --check desktop-i18n-icu --ci
-
-      - name: Check i18n tag/param name collisions
-        run: ./scripts/check/check --check desktop-i18n-tag-param-collision --ci
-
-      - name: Check <Trans> snippet parity
-        run: ./scripts/check/check --check desktop-i18n-trans-snippet-parity --ci
-
-      - name: Check i18n plural-category coverage
-        run: ./scripts/check/check --check desktop-i18n-plural --ci
-
-      - name: Check i18n translation coverage
-        run: ./scripts/check/check --check desktop-i18n-coverage --ci
-
-      - name: Check accessible names still contain their visible label
-        run: ./scripts/check/check --check desktop-i18n-aria-label --ci
-
-      - name: Run Knip
-        run: ./scripts/check/check --check desktop-svelte-knip --ci
-
-      - name: Check type drift
-        run: ./scripts/check/check --check desktop-svelte-type-drift --ci
-
-      - name: Typecheck Linux E2E suite
-        run: ./scripts/check/check --check desktop-svelte-e2e-linux-typecheck --ci
-
-      - name: Run Svelte tests
-        run: ./scripts/check/check --check desktop-svelte-tests --ci
-
-  # ===========================================
-  # Desktop app - type-aware ESLint
-  # ===========================================
-  # The rules that need TypeScript's types (`no-unnecessary-condition`, `no-floating-promises`,
-  # `no-deprecated`, ...), plus every other rule: these two passes are the desktop's only ESLint
-  # job. They used to live only in the every-six-days slow workflow, where 25 errors sat on a
-  # green `main` (2026-10-21), one of them a real toast bug. Their own job, so the 2-4 min they
-  # take run beside `desktop-svelte` instead of lengthening it.
-  desktop-svelte-eslint-typecheck:
-    name: Desktop (Svelte, type-aware ESLint)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: changes
-    if: inputs.run_all || needs.changes.outputs.svelte == 'true'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Cache pnpm
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.pnpm-store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # The type-aware config extends `$app/tsconfig`, which only `svelte-kit sync` generates.
-      - name: Generate SvelteKit types
-        run: pnpm exec svelte-kit sync
-        working-directory: ./apps/desktop
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      # Two passes, one projectService batch per file type, each far faster than one combined.
-      - name: Run type-aware ESLint (Svelte files)
-        run: ./scripts/check/check --check desktop-svelte-eslint-typecheck-svelte --ci
-
-      - name: Run type-aware ESLint (TypeScript files)
-        run: ./scripts/check/check --check desktop-svelte-eslint-typecheck-typescript --ci
-
-  # ===========================================
-  # Desktop app - the E2E base image
-  # ===========================================
   # The E2E lane's Docker base image (apt packages, Node, Rust: `Dockerfile.base`) lives in
   # GitHub's container registry, tagged by the hash of `Dockerfile.base`. This job builds and
   # pushes it only when the registry lacks the current tag (a `Dockerfile.base` edit, or a new
@@ -826,13 +964,20 @@ jobs:
   # which evicts under size pressure; the E2E job then rebuilt it inside its own 40-min cap,
   # and a slow apt mirror ran it out (2026-10-22). Here a build has its own long cap, and the
   # registry never evicts. `apps/desktop/test/e2e-linux/DETAILS.md` § CI base image.
+  # It stays here, not in `e2e-linux-lane.yml`: OpenSSF Scorecard waives a job's
+  # `packages: write` only in a workflow it recognizes as packaging, which this one is (the
+  # `docker push` below), and the lane file would add a Token-Permissions finding.
   e2e-base-image:
     name: E2E base image
     runs-on: ubuntu-latest
     # ~5 min to build on healthy apt mirrors; slow ones have stretched it past 30.
     timeout-minutes: 60
     needs: changes
-    if: inputs.run_all || needs.changes.outputs.desktop == 'true'
+    # Follows its lane's marker verdict (and saves none): it builds only for the lane it feeds,
+    # and the lane's hash already covers it (`scripts/lane-markers/DETAILS.md` § Wiring).
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.desktop == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-linux'].verified)
     permissions:
       contents: read # check out the code
       packages: write # push the image when the registry lacks it
@@ -847,876 +992,96 @@ jobs:
           TOKEN: ${{ github.token }}
         run: docker login ghcr.io --username "$ACTOR" --password-stdin <<<"$TOKEN"
 
-      - name: Build and push the base image if the registry lacks it
+      - name: Build the base image if the registry lacks it
         run: ./scripts/e2e-linux.sh --base-only
         working-directory: ./apps/desktop
         env:
           E2E_BASE_REGISTRY: ghcr.io/${{ github.repository_owner }}
-          E2E_BASE_PUSH: 'true'
+          E2E_BASE_PUSH_REF_FILE: ${{ runner.temp }}/e2e-base-push-ref
 
-  # ===========================================
-  # Desktop app - Playwright E2E on Linux
-  # ===========================================
+      # The push lives here, not in the script, so Scorecard sees this workflow publish and
+      # waives the job's `packages: write` (see the comment above the job).
+      - name: Push the base image it built
+        env:
+          REF_FILE: ${{ runner.temp }}/e2e-base-push-ref
+        run: |
+          if [[ -s "$REF_FILE" ]]; then
+            docker push "$(cat "$REF_FILE")"
+          else
+            echo "Nothing to push: the registry already had the base image."
+          fi
+
+  # The Playwright suite on Linux, in Docker, once the registry holds the base image. Gated only
+  # on change detection, never on the Rust or Svelte lanes (the lane file says why), so it
+  # starts at t=0: it's usually the critical path.
   desktop-e2e-linux:
     name: E2E tests (Playwright, Linux)
-    runs-on: ubuntu-latest
-    # ~12 min warm build + ~8.5 min for 455 tests on a green run (a cold build is ~21
-    # min), so 40 leaves room for a slow runner while still cutting a runaway short.
-    timeout-minutes: 40
-    # Gated ONLY on change detection — not on desktop-rust OR desktop-svelte:
-    # - desktop-rust: independent. A Rust unit-test failure shouldn't skip e2e
-    #   (and vice versa). Gating them together hid a 4-day red-main streak in
-    #   May 2026 where a flaky accent-color unit test blocked e2e on PRs that
-    #   touched neither path.
-    # - desktop-svelte: dropped (June 2026) to cut the critical path. e2e's
-    #   Docker build runs its OWN frontend build (beforeBuildCommand), so it
-    #   never consumed desktop-svelte's artifacts — the gate was only a "don't
-    #   spend e2e compute if svelte's quality checks are red" optimization, and
-    #   it forced e2e to wait ~4 min for desktop-svelte before starting. Now e2e
-    #   starts at t=0, the single biggest wall-clock win on the per-push path.
-    #   Trade: e2e runs even when svelte-check / eslint / svelte tests fail
-    #   (rare); a genuine frontend BUILD error still fails e2e's own build.
-    # `changes` always runs, so no always()/skip handling is needed here. `e2e-base-image` is
-    # ~20 s when the registry has the image, so it barely moves the start.
     needs: [changes, e2e-base-image]
-    if: inputs.run_all || needs.changes.outputs.desktop == 'true'
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.desktop == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-linux'].verified)
     permissions:
       contents: read # check out the code
       packages: read # pull the E2E base image
+    uses: ./.github/workflows/e2e-linux-lane.yml
+    with:
+      marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-e2e-linux'].key }}
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # No "Free disk space" step: it cost ~1.6 min a run for room this job doesn't
-      # need. The runner's root disk is 145 GB, and every one of 109 runs
-      # (2026-10-12 to 2026-10-19, #557) showed 107–108 GB free AFTER the reclaim,
-      # which only ever removed preinstalled SDKs (tens of GB at most). This job
-      # peaks at roughly 15 GB: the base image, the cargo/target caches, and the
-      # fixture images. The `df` keeps the headroom visible in the log; if it
-      # ever runs tight, bring the reclaim back.
-      - name: Prepare Docker cache dirs
-        run: |
-          mkdir -p /tmp/cmdr-docker-cache/cargo /tmp/cmdr-docker-cache/target
-          df -h /
-
-      # Restores main's entry on a PR (a PR can read its base branch's caches, never
-      # another PR's); `warm-e2e-linux-cache` below keeps that entry alive. Restore and
-      # save are split so only `main` saves (the save step after the ownership reclaim):
-      # a ~1.2 GB entry per PR kept the repo over its 10 GB ceiling and evicted
-      # everything into cold builds (2026-10-20, PR #593). Same switch as the Rust caches.
-      - name: Restore Cargo + target (via host bind mounts into Docker)
-        id: e2e-target-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            /tmp/cmdr-docker-cache/cargo
-            /tmp/cmdr-docker-cache/target
-          key: ${{ runner.os }}-docker-e2e-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-docker-e2e-
-
-      # `e2e-base-image` made sure the registry holds the base image (apt packages, Node,
-      # Rust; see Dockerfile.base), so the script below pulls it instead of building it.
-      - name: Log in to the container registry
-        env:
-          ACTOR: ${{ github.actor }}
-          TOKEN: ${{ github.token }}
-        run: docker login ghcr.io --username "$ACTOR" --password-stdin <<<"$TOKEN"
-
-      - name: Run E2E tests in Docker
-        run: ./scripts/e2e-linux.sh
-        working-directory: ./apps/desktop
-        env:
-          # Point Docker volumes at host paths so actions/cache can persist them
-          CARGO_VOLUME: /tmp/cmdr-docker-cache/cargo
-          TARGET_VOLUME: /tmp/cmdr-docker-cache/target
-          E2E_BASE_REGISTRY: ghcr.io/${{ github.repository_owner }}
-
-      # The Docker build runs as root, so it writes the bind-mounted cache dirs
-      # as root. The actions/cache post-step then runs as the runner user and
-      # `tar` can't read root-owned files — so the save failed (warning only,
-      # never fatal) on EVERY run since this cache was added, and the next run
-      # always restored nothing → a fully cold ~10-min Tauri build every time.
-      # Hand ownership back so the post-step can pack the cache. `always()` so
-      # the build cache still saves when a test fails (the build succeeded).
-      - name: Reclaim cache dir ownership for the save step
-        if: always()
-        run: sudo chown -R "$(id -u):$(id -g)" /tmp/cmdr-docker-cache
-
-      # `main` only (`SAVE_RUST_CACHE`), and not on an exact hit, which has nothing new.
-      # The paths and key must match the restore step above and `warm-e2e-linux-cache`.
-      - name: Save Cargo + target
-        if: >-
-          !cancelled() && env.SAVE_RUST_CACHE == 'true' && steps.e2e-target-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            /tmp/cmdr-docker-cache/cargo
-            /tmp/cmdr-docker-cache/target
-          key: ${{ steps.e2e-target-cache.outputs.cache-primary-key }}
-
-      # ❗ The path is the Playwright `outputDir`, which for THIS lane is
-      # `./test-results` resolved against the config's own directory
-      # (`playwright.config.ts`), NOT the app root. Only the macOS lane overrides
-      # `CMDR_E2E_OUTPUT_DIR` (see `desktop-svelte-e2e-playwright.go`). Pointed at
-      # `apps/desktop/test-results/` this step matched nothing, so every failing run
-      # uploaded an empty artifact and the `error-context.md` page snapshots (the
-      # only evidence of what the UI actually looked like) were discarded. That's
-      # why the search-open-in-pane flake outlived two fix attempts.
-      # `if-no-files-found: error` keeps a future path drift loud instead of silent.
-      - name: Upload E2E screenshots on failure
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: failure()
-        with:
-          name: e2e-screenshots
-          path: apps/desktop/test/e2e-playwright/test-results/
-          if-no-files-found: error
-          retention-days: 7
-
-      # Every app thread's stack, taken inside the container while the app is still
-      # alive: after a failed run, or once the run has gone on long enough to be a
-      # runaway (`dump_app_stacks` in `e2e-linux.sh`). Permanent on purpose: the drive
-      # index hang in GitHub issue #564 struck one run in two to seven and logged
-      # nothing at INFO, so a one-off diagnostic push can't be timed to catch the next
-      # hang of any kind; this way the run that hits it names the blocked call. It
-      # costs nothing on a green run. `warn`, since a failure before the app started
-      # leaves nothing to dump.
-      - name: Upload app thread stacks on failure
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: failure()
-        with:
-          name: e2e-app-stacks
-          path: /tmp/cmdr-e2e-stacks/
-          if-no-files-found: warn
-          retention-days: 7
-
-  # ===========================================
-  # Keep the E2E build cache warm on main
-  # ===========================================
-  # A PR can restore its base branch's caches but never another PR's. Since a verified
-  # `main` push skips every lane, `desktop-e2e-linux` stopped running on `main`, so no
-  # main-scoped `Linux-docker-e2e-*` entry existed and each new PR's first E2E run
-  # built cold: ~21 min instead of ~11, 4 of 9 PR runs on 2026-10-19 (#557). This job
-  # rebuilds the E2E Cargo + target cache on `main` whenever the current key has no
-  # entry, and costs ~20 s when it's there. It pulls the base image like the lane does.
-  # - Post-land, so `ci-ok` doesn't wait for it (exempt in `ciOKGateExempt`); a
-  #   failure here costs the next PR a cold build, nothing more.
-  # - Skips when the E2E lane itself runs on this push: that job saves the same keys.
-  # - The cache `path`s and keys MUST match `desktop-e2e-linux` byte for byte, or the
-  #   entries it saves are invisible to the lane (a cache's version hashes its paths).
-  warm-e2e-linux-cache:
-    name: Warm E2E build cache
-    runs-on: ubuntu-latest
-    # A cold build is ~22 min; 45 leaves room for a slow runner.
-    timeout-minutes: 45
-    needs: changes
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.result == 'success' &&
-      needs.changes.outputs.desktop != 'true'
-    permissions:
-      contents: read # check out the code
-      packages: read # pull the E2E base image
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Look up the E2E Cargo + target cache
-        id: target-lookup
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            /tmp/cmdr-docker-cache/cargo
-            /tmp/cmdr-docker-cache/target
-          key: ${{ runner.os }}-docker-e2e-${{ hashFiles('Cargo.lock') }}
-          lookup-only: true
-
-      - name: Decide whether to warm
-        id: decide
-        env:
-          TARGET_HIT: ${{ steps.target-lookup.outputs.cache-hit }}
-        run: |
-          if [[ "$TARGET_HIT" == "true" ]]; then
-            echo "The E2E cache exists on main for the current key; nothing to warm."
-            echo "warm=false" >>"$GITHUB_OUTPUT"
-          else
-            echo "warm=true" >>"$GITHUB_OUTPUT"
-          fi
-
-      # From here on, the same cache steps as `desktop-e2e-linux` (see its comments).
-      - name: Prepare Docker cache dirs
-        if: steps.decide.outputs.warm == 'true'
-        run: |
-          mkdir -p /tmp/cmdr-docker-cache/cargo /tmp/cmdr-docker-cache/target
-          df -h /
-
-      - name: Cache Cargo + target (via host bind mounts into Docker)
-        if: steps.decide.outputs.warm == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            /tmp/cmdr-docker-cache/cargo
-            /tmp/cmdr-docker-cache/target
-          key: ${{ runner.os }}-docker-e2e-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-docker-e2e-
-
-      - name: Log in to the container registry
-        if: steps.decide.outputs.warm == 'true'
-        env:
-          ACTOR: ${{ github.actor }}
-          TOKEN: ${{ github.token }}
-        run: docker login ghcr.io --username "$ACTOR" --password-stdin <<<"$TOKEN"
-
-      - name: Build the E2E app in Docker
-        if: steps.decide.outputs.warm == 'true'
-        run: ./scripts/e2e-linux.sh --build-app-only
-        working-directory: ./apps/desktop
-        env:
-          CARGO_VOLUME: /tmp/cmdr-docker-cache/cargo
-          TARGET_VOLUME: /tmp/cmdr-docker-cache/target
-          E2E_BASE_REGISTRY: ghcr.io/${{ github.repository_owner }}
-
-      - name: Reclaim cache dir ownership for the save step
-        if: always() && steps.decide.outputs.warm == 'true'
-        run: sudo chown -R "$(id -u):$(id -g)" /tmp/cmdr-docker-cache
-
-  # ===========================================
-  # Keep the Rust build caches warm on main
-  # ===========================================
-  # The Rust lanes save their caches from `main` only (`SAVE_RUST_CACHE`), and a verified `main`
-  # push skips them, so without these jobs `main` would never hold an entry and every PR would
-  # build cold. Same shape as `warm-e2e-linux-cache`: post-land, exempt from `ci-ok`
-  # (`ciOKGateExempt`), skipped when the Rust lanes run on this push (they save the same keys).
-  # One job per entry, since a job can only drive one rust-cache step cleanly.
-  # - Each restores its entry with the lane's exact `rust-cache` inputs and the same steps
-  #   before it (rust-cache hashes the rustc version and `CARGO*`/`RUST*` env into the key). On
-  #   an exact hit (`cache-hit`) every build step skips and the post-step saves nothing, ~1 min.
-  # - On a miss it runs the lane's compiling checks, so the save holds what the lane needs,
-  #   including the tools they install into `~/.cargo/bin`.
-  warm-rust-cache:
-    name: Warm Rust build cache (Linux)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    needs: changes
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.result == 'success' &&
-      needs.changes.outputs.rust != 'true'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      # Must match `desktop-rust`'s steps.
-      - name: Keep only the pinned Rust toolchain
-        uses: ./.github/actions/pinned-rust-toolchain
-
-      - name: Cache Rust build
-        id: cache
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          shared-key: desktop-rust
-          cache-on-failure: true
-          save-if: ${{ env.SAVE_RUST_CACHE }}
-
-      # Even on a Rust cache hit: a PR reads only its own and `main`'s caches, so this is what
-      # keeps a `main` entry of the action's `.deb` cache current for every PR's first run.
-      - name: Install Tauri dependencies (Linux)
-        uses: ./.github/actions/tauri-linux-deps
-        timeout-minutes: 20
-
-      - name: Build check tool
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      - name: Install cargo-about (third-party notices)
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: ./scripts/check/check --check desktop-third-party-notices --ci
-
-      - name: Install cargo-machete
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: ./scripts/check/check --check desktop-rust-cargo-machete --ci
-
-      - name: Build for clippy
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: ./scripts/check/check --check desktop-rust-clippy --ci
-
-      - name: Build for rustdoc
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: ./scripts/check/check --check desktop-rust-rustdoc --ci
-
-      - name: Drop rustdoc HTML before it reaches the cache
-        if: always() && steps.cache.outputs.cache-hit != 'true'
-        run: rm -rf target/doc
-
-      # Compiles the test binaries (and installs cargo-nextest) without running the suite.
-      - name: Build the test binaries
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: ./scripts/check/check --check nextest-filter-coverage --ci
-
-  # The `desktop-rust-macos` entry; see `warm-rust-cache`.
-  warm-rust-macos-cache:
-    name: Warm Rust build cache (macOS)
-    runs-on: macos-26
-    timeout-minutes: 90
-    needs: changes
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.result == 'success' &&
-      needs.changes.outputs.rust != 'true'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      # Must match the lane's steps in `macos-lane.yml`.
-      - name: Keep only the pinned Rust toolchain
-        uses: ./.github/actions/pinned-rust-toolchain
-
-      - name: Cache Rust build
-        id: cache
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          shared-key: desktop-rust-macos
-          cache-on-failure: true
-          save-if: ${{ env.SAVE_RUST_CACHE }}
-
-      - name: Build check tool
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      - name: Build for clippy
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: ./scripts/check/check --check desktop-rust-clippy --ci
-
-      - name: Build for rustdoc
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: ./scripts/check/check --check desktop-rust-rustdoc --ci
-
-      - name: Drop rustdoc HTML before it reaches the cache
-        if: always() && steps.cache.outputs.cache-hit != 'true'
-        run: rm -rf target/doc
-
-      # Compiles the test binaries (and installs cargo-nextest) without running the suite.
-      - name: Build the test binaries
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: ./scripts/check/check --check nextest-filter-coverage --ci
-
-      - name: Install cargo-modules (pinned)
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          version="$(./scripts/check/check --print-cargo-modules-version)"
-          if [ "$(cargo-modules --version 2>/dev/null)" != "cargo-modules $version" ]; then
-            cargo install cargo-modules --version "$version" --locked
-          fi
-
-  # ===========================================
-  # Drop superseded build caches on main
-  # ===========================================
-  # A new `Cargo.lock` gives every big cache a new key, and the old entry (~1.3–1.9 GB) stays
-  # until it ages out after 7 unused days. Two generations of the Rust and E2E caches put the
-  # repo at ~11.5 GB against its 10 GB budget, so GitHub's LRU eviction started dropping
-  # entries the lanes still used (2026-10-22). After every job that reads or saves one has
-  # finished, this keeps the most recently USED `main` entry of each family and deletes the
-  # rest. Used, not created: the jobs just before it touched the entry this commit's key names,
-  # while a stale key can be the newer one (on 2026-10-22 a flipping toolchain hash saved one
-  # after the live entry). A family is the key minus its trailing hash parts, for example
-  # `v0-rust-desktop-rust-Linux-x64`. A PR whose lockfile is older still restores the kept
-  # entry through its restore-keys prefix.
-  # Post-land, so exempt from `ci-ok` (`ciOKGateExempt`): a failure only leaves the old
-  # entries to age out.
-  prune-superseded-caches:
-    name: Drop superseded build caches
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs:
-      [
-        desktop-rust,
-        desktop-rust-macos,
-        desktop-e2e-linux,
-        warm-e2e-linux-cache,
-        warm-rust-cache,
-        warm-rust-macos-cache,
-      ]
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      actions: write # delete caches
-
-    steps:
-      - name: Keep the most recently used main entry of each Rust and E2E cache family
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          declare -A kept
-          gh cache list --repo "$REPO" --ref refs/heads/main --sort last_accessed_at --order desc --limit 100 \
-            --json id,key --jq '.[] | "\(.id) \(.key)"' >caches.txt
-          while read -r id key; do
-            case "$key" in
-              v0-rust-* | *-docker-e2e-*) ;;
-              *) continue ;;
-            esac
-            family=$(sed -E 's/(-[0-9a-f]{8,})+$//' <<<"$key")
-            if [[ -n "${kept[$family]:-}" ]]; then
-              echo "Deleting $key (superseded by ${kept[$family]})"
-              gh cache delete "$id" --repo "$REPO"
-            else
-              kept[$family]=$key
-              echo "Keeping $key"
-            fi
-          done <caches.txt
-
-  # ===========================================
-  # Website
-  # ===========================================
+  # The released browser demo, then the site's checks, E2E, and Lighthouse inside the pinned
+  # Playwright image (`changes` resolves it, since `container:` can't read a step output).
   website:
     name: Website
-    runs-on: ubuntu-latest
-    # Everything in this job runs inside the pinned Playwright image, so the E2E lane renders the
-    # visual baselines in the same environment that shot them (see the `Resolve the Playwright
-    # container image` step in `changes` for why, and `apps/website/DETAILS.md` § Visual baselines).
-    # The build steps ride along rather than running on the host: one toolchain per job is simpler
-    # than two, and the site the baselines are shot against is then built by the same Node.
-    container:
-      image: ${{ needs.changes.outputs.playwright-image }}
-    timeout-minutes: 20
     needs: changes
-    if: inputs.run_all || needs.changes.outputs.website == 'true'
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.website == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['website'].verified)
+    uses: ./.github/workflows/website-lane.yml
+    with:
+      # The nightly builds the demo from `main` and runs its full suite; land runs smoke-test the
+      # released demo only.
+      demo-suite: ${{ github.event_name == 'schedule' }}
+      playwright-image: ${{ needs.changes.outputs.playwright-image }}
+      marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['website'].key }}
+    secrets:
+      LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # The checkout is owned by the host runner's UID, but this job (alone among ci.yml's jobs)
-      # runs inside the pinned Playwright `container:`, whose process UID doesn't match. Git's
-      # dubious-ownership guard then refuses to read repo state, and `go build`'s VCS stamping
-      # fails with "error obtaining VCS status: exit status 128" before it ever reaches our code.
-      - name: Trust the checkout inside the container
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Cache pnpm
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.pnpm-store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      - name: Sync Astro types
-        run: pnpm exec astro sync
-        working-directory: ./apps/website
-
-      - name: Run ESLint
-        run: ./scripts/check/check --check website-eslint --ci
-
-      - name: Check CSP connect-src covers every fetch
-        run: ./scripts/check/check --check website-csp-connect-src --ci
-
-      - name: Run typecheck
-        run: ./scripts/check/check --check website-typecheck --ci
-
-      - name: Build website
-        run: ./scripts/check/check --check website-build --ci
-
-      - name: Run html-validate
-        run: ./scripts/check/check --check website-html-validate --ci
-
-      - name: Check for dead links
-        run: ./scripts/check/check --check website-dead-links --ci
-
-      - name: Check analytics injection
-        run: ./scripts/check/check --check website-analytics-injection --ci
-
-      # No browser install step: the container image ships the browsers this Playwright version
-      # pins, at `PLAYWRIGHT_BROWSERS_PATH`. Installing them again would download a build for
-      # whatever version npm resolved, which is how a render could quietly stop matching the image
-      # the baselines were shot in. If the two ever disagree, Playwright says so ("Executable
-      # doesn't exist at /ms-playwright/chromium-…") instead of rendering on the wrong Chromium.
-      - name: Run E2E tests
-        run: ./scripts/check/check --check website-e2e --ci
-
-      # A visual failure is unreadable without the images: `test-results/` carries the `-actual`,
-      # `-expected`, and `-diff` PNGs plus the retry traces.
-      - name: Upload Playwright results
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: failure()
-        with:
-          name: website-playwright-results
-          path: apps/website/test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      # Lighthouse hunts for a system Chrome, which this image doesn't carry: it ships the
-      # browsers Playwright pins, under `PLAYWRIGHT_BROWSERS_PATH`. Point it at that one rather
-      # than installing a second Chrome. (`chromium_headless_shell-*` deliberately doesn't match
-      # the glob; Lighthouse wants the full browser.)
-      #
-      # The build dir is `chrome-linux64` on amd64 (the runner) and `chrome-linux` on arm64
-      # (a local `docker run` on an Apple Silicon laptop), so the glob has to cover both
-      # (verified against `mcr.microsoft.com/playwright:v1.62.1-noble` on both arches,
-      # `docker run ... ls /ms-playwright/chromium-*/`, 2026-09-08).
-      - name: Point Lighthouse at the container's Chromium
-        # Bash arrays and `[[`: this container's default `run:` shell is `sh` (dash), which has
-        # neither, and silently ran this as a syntax error once the job got far enough to reach it.
-        shell: bash
-        run: |
-          shopt -s nullglob
-          chromes=("$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux*/chrome)
-          if [[ ${#chromes[@]} -eq 0 || ! -x "${chromes[0]}" ]]; then
-            echo "No Chromium under $PLAYWRIGHT_BROWSERS_PATH; the image layout changed." >&2
-            ls -la "$PLAYWRIGHT_BROWSERS_PATH" >&2 || true
-            exit 1
-          fi
-          echo "CHROME_PATH=${chromes[0]}" >>"$GITHUB_ENV"
-
-      - name: Run Lighthouse CI
-        run: pnpm test:lighthouse
-        working-directory: ./apps/website
-        env:
-          LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
-
-      - name: Upload Lighthouse report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        with:
-          name: lighthouse-report
-          path: apps/website/.lighthouseci/
-          retention-days: 7
-
-  # ===========================================
-  # API server
-  # ===========================================
-  api-server:
-    name: API server
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: changes
-    if: inputs.run_all || needs.changes.outputs.api-server == 'true'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Cache pnpm
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.pnpm-store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      - name: Generate Worker types
-        run: ./scripts/check/check --check api-server-worker-types --ci
-
-      - name: Run ESLint
-        run: ./scripts/check/check --check api-server-eslint --ci
-
-      - name: Run typecheck
-        run: ./scripts/check/check --check api-server-typecheck --ci
-
-      - name: Run tests
-        run: ./scripts/check/check --check api-server-tests --ci
-
-  # ===========================================
-  # Analytics dashboard
-  # ===========================================
-  dashboard:
-    name: Analytics dashboard
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: changes
-    if: inputs.run_all || needs.changes.outputs.dashboard == 'true'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Cache pnpm
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.pnpm-store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      # The type-aware checks need `$app/tsconfig` (`node_modules/$app/tsconfig.json`), which the app's tsconfig extends.
-      # The `dashboard-svelte-kit-sync` check generates it locally; CI does it as a setup step so
-      # the checks below can run in any order.
-      - name: Generate SvelteKit types
-        run: pnpm exec svelte-kit sync
-        working-directory: ./apps/analytics-dashboard
-
-      - name: Run ESLint
-        run: ./scripts/check/check --check dashboard-eslint --ci
-
-      - name: Run Stylelint
-        run: ./scripts/check/check --check dashboard-stylelint --ci
-
-      - name: Run svelte-check
-        run: ./scripts/check/check --check dashboard-svelte-check --ci
-
-      - name: Check for import cycles
-        run: ./scripts/check/check --check dashboard-import-cycles --ci
-
-      - name: Run knip
-        run: ./scripts/check/check --check dashboard-knip --ci
-
-      - name: Run tests
-        run: ./scripts/check/check --check dashboard-tests --ci
-
-      - name: Build
-        run: ./scripts/check/check --check dashboard-build --ci
-
-  # ===========================================
-  # Repo hygiene (no path gate; skips only on an already-verified push or PR, or a PR that
-  # changes no file)
-  # ===========================================
-  # Catches what per-app filters can't: oxfmt formats the whole monorepo (docs,
-  # configs, workflows), so a docs-only commit must still run it — otherwise
-  # unformatted markdown lands on main and fails the next unrelated PR. Also the
-  # single home of changelog-commit-links (it was duplicated across three jobs)
-  # and the workflows/registry guards, which watch files no app filter covers.
-  hygiene:
-    name: Repo hygiene
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # Every run but an already-verified push or PR and a PR whose tree equals its base's (a
-    # record-only commit changes no file, so there's nothing to check; see `changes`).
+  # Everything without Rust or a browser, on one runner: repo hygiene on every change (no path
+  # gate), and the Go checks, the API server, the dashboard, and the three slow hygiene checks per
+  # filter. It skips only on an already-verified push or PR and on a PR that changes no file (a
+  # record-only commit; see `changes`). `docs/tooling/ci.md` § The light lane.
+  light:
+    name: Light lane (hygiene, Go, API server, dashboard)
     needs: changes
     if: needs.changes.outputs.verified != 'true' && needs.changes.outputs.same-tree != 'true'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0 # full history so changelog-commit-links can resolve historical SHAs
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Cache pnpm
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.pnpm-store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      - name: Check oxfmt
-        run: ./scripts/check/check --check oxfmt --ci
-
-      - name: Check CHANGELOG commit links
-        run: ./scripts/check/check --check changelog-commit-links --ci
-
-      - name: Check CHANGELOG Security lines
-        run: ./scripts/check/check --check changelog-security --ci
-
-      - name: Check docs reachable from AGENTS.md
-        run: ./scripts/check/check --check docs-reachable --ci
-
-      - name: Check no dead links in docs
-        run: ./scripts/check/check --check docs-dead-links --ci
-
-      # Here, not in the website job: the map's patterns name files anywhere in the repo, so a rename
-      # outside `apps/website/` can break it.
-      - name: Check the trust page source map
-        run: ./scripts/check/check --check website-trust-sources --ci
-
-      - name: Check § pointers name real headings
-        run: ./scripts/check/check --check docs-section-refs --ci
-
-      - name: Check agent-doc table hygiene
-        run: ./scripts/check/check --check docs-table-hygiene --ci
-
-      - name: Check no path-shaped link text in docs
-        run: ./scripts/check/check --check docs-link-text --ci
-
-      - name: Check every CLAUDE.md has a sibling DETAILS.md
-        run: ./scripts/check/check --check claude-md-details-sibling --ci
-
-      - name: Check no source file is over the length limit
-        run: ./scripts/check/check --check file-length --ci
-
-      - name: Check no CLAUDE.md is over its word budget
-        run: ./scripts/check/check --check claude-md-length --ci
-
-      # Lives here rather than in the Svelte job: the guides it reads sit under
-      # `docs/i18n/`, which no app filter watches, so an app-gated job would skip it
-      # exactly when a guide edit is what broke a citation.
-      - name: Check translator guides cite real message keys
-        run: ./scripts/check/check --check desktop-i18n-doc-citations --ci
-
-      # Same reason: the termbase (`concepts.json`, `<tag>/terms.json`) lives under `docs/i18n/`.
-      - name: Check the translation termbase schema and coverage drift
-        run: ./scripts/check/check --check desktop-i18n-termbase --ci
-
-      # Same reason: each locale's `mechanics.json` lives under `docs/i18n/`.
-      - name: Check catalog values follow each locale's declared typography
-        run: ./scripts/check/check --check desktop-i18n-mechanics --ci
-
-      # Same reason: it reads the frontend AND the Rust app (`menu_t` is the only reference the
-      # native menu keys have), so the `svelte`-gated job would skip it on the Rust-only change
-      # that orphans a key. A sub-second Go scan, so every run can afford it.
-      - name: Check for unused message keys
-        run: ./scripts/check/check --check desktop-message-keys-unused --ci
-
-      - name: Check PostHog events match their catalog
-        run: ./scripts/check/check --check analytics-event-catalog --ci
-
-      # Lives here rather than in the dashboard job: its inputs span the desktop settings
-      # registry AND the dashboard manifest, so an app-gated job would skip it exactly when a
-      # desktop-only change is what made the manifest stale.
-      - name: Check the settings-defaults manifest matches the registry
-        run: ./scripts/check/check --check analytics-settings-defaults --ci
-
-      - name: Check .mise.toml is the only Go version
-        run: ./scripts/check/check --check go-version-single-source --ci
-
-      - name: Check the E2E image copies the pinned Rust
-        run: ./scripts/check/check --check e2e-rust-image-pin --ci
-
-      - name: Check workflow hardening
-        run: ./scripts/check/check --check workflows-hardening --ci
-
-      - name: Check workflow rustup pins
-        run: ./scripts/check/check --check workflows-rustup --ci
-
-      # `go install` of the pinned scorecard takes a minute or two; its version lives in the
-      # check file and the Go toolchain in `.mise.toml`, so either bump changes the key.
-      - name: Cache scorecard
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules/.cache/cmdr-go-tools/scorecard
-          key: ${{ runner.os }}-scorecard-${{ hashFiles('scripts/check/checks/scorecard-local.go', '.mise.toml') }}
-
-      - name: Check OpenSSF Scorecard's file-based checks
-        run: ./scripts/check/check --check scorecard-local --ci
-
-      - name: Check CI coverage of registry checks
-        run: ./scripts/check/check --check ci-coverage --ci
-
-  # ===========================================
-  # Scripts (Go checks)
-  # ===========================================
-  scripts:
-    name: Scripts (Go)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: changes
-    if: inputs.run_all || needs.changes.outputs.scripts == 'true'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-
-      - name: Install tools with mise
-        run: mise install
-
-      - name: Build check tool
-        run: go build -o check .
-        working-directory: ./scripts/check
-
-      - name: Check gofmt
-        run: ./scripts/check/check --check scripts-go-gofmt --ci
-
-      - name: Run go vet
-        run: ./scripts/check/check --check scripts-go-vet --ci
-
-      - name: Run staticcheck
-        run: ./scripts/check/check --check scripts-go-staticcheck --ci
-
-      - name: Run ineffassign
-        run: ./scripts/check/check --check scripts-go-ineffassign --ci
-
-      - name: Run misspell
-        run: ./scripts/check/check --check scripts-go-misspell --ci
-
-      - name: Run gocyclo
-        run: ./scripts/check/check --check scripts-go-gocyclo --ci
-
-      - name: Run nilaway
-        run: ./scripts/check/check --check scripts-go-nilaway --ci
-
-      - name: Run deadcode
-        run: ./scripts/check/check --check scripts-go-deadcode --ci
-
-      - name: Run Go tests
-        run: ./scripts/check/check --check scripts-go-tests --ci
+    permissions:
+      contents: read # check out the code
+    uses: ./.github/workflows/light-lane.yml
+    with:
+      full: ${{ needs.changes.outputs.full == 'true' }}
+      scripts: ${{ needs.changes.outputs.scripts == 'true' }}
+      api-server: ${{ needs.changes.outputs.api-server == 'true' }}
+      dashboard: ${{ needs.changes.outputs.dashboard == 'true' }}
+      scorecard: ${{ needs.changes.outputs.scorecard == 'true' }}
+      termbase: ${{ needs.changes.outputs.termbase == 'true' }}
+      changelog: ${{ needs.changes.outputs.changelog == 'true' }}
 
   # ===========================================
   # Website deployment
   # ===========================================
-  # This is the ONLY website deploy path. There used to be a standalone
+  # This is the ONLY deploy path for `main`'s changes. There used to be a standalone
   # deploy-website.yml that fired on the same paths — that deployed twice per
   # push and, worse, deployed even when checks failed (it didn't wait for the
   # website job). Keep deployment here, gated on the website checks passing.
   # `workflow_dispatch` on main (with run_all) doubles as the manual deploy lever.
+  #
+  # The release pipeline's `publish` job fires the same webhook once a release goes Latest.
+  #
+  # The browser demo reaches the server as a prebuilt image, so the shared box never compiles
+  # Rust: the site serves the LAST RELEASE's demo, which the release pipeline built from the tagged
+  # sources, pushed as `ghcr.io/getcmdr/cmdr-demo:<tag>`, and attested. `scripts/released-demo.sh`
+  # resolves the release GitHub marks "Latest" to that image's digest and checks its provenance
+  # (the same lookup the website lane tested /demo/ with), and the signed webhook payload carries
+  # the digest the Dockerfile pins. `apps/website/DETAILS.md` § Browser demo.
   deploy-website:
     name: Deploy website
     runs-on: ubuntu-latest
@@ -1731,10 +1096,24 @@ jobs:
       needs.changes.outputs.website-changed == 'true'))
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Find the released demo image
+        id: demo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/released-demo.sh >>"$GITHUB_OUTPUT"
+
+      # The payload names the browser demo image by digest, plus the release it came from for the
+      # server's log; the signature covers the whole body, so the server trusts both.
       - name: Trigger deploy webhook
+        env:
+          DEMO_VERSION: ${{ steps.demo.outputs.version }}
+          DEMO_DIGEST: ${{ steps.demo.outputs.digest }}
         run: |
           # Compute HMAC-SHA256 signature
-          PAYLOAD='{}'
+          PAYLOAD=$(jq -cn --arg version "$DEMO_VERSION" --arg digest "$DEMO_DIGEST" '{demo_version: $version, demo_image_digest: $digest}')
           SIGNATURE=$(echo -n "$PAYLOAD" | openssl dgst -sha256 -hmac "${{ secrets.DEPLOY_WEBHOOK_SECRET }}" | cut -d' ' -f2)
 
           # Send signed request to webhook
@@ -1766,18 +1145,24 @@ jobs:
   # ===========================================
   # `main`'s ruleset requires this job's check by its NAME, `CI OK`, so ❌ don't rename it. It must
   # report on every run, never be skipped: GitHub counts a skipped required check as passing.
-  # - `needs` lists every job but the post-land ones (`deploy-website`, the `warm-*` cache jobs,
-  #   and `prune-superseded-caches`; `ci-coverage` enforces it). `changes` belongs
+  # - `needs` lists every job but the post-land deploy (`deploy-website`; `ci-coverage` enforces
+  #   it). The cache upkeep lives in `ci-upkeep.yml`. `changes` belongs
   #   here too: when it fails, every lane is skipped, and the gate used to read that as green.
+  #   A lane's result is its whole lane file's: one red job inside makes the lane `failure`.
   # - `always()`, not `!cancelled()`, so a cancelled run reports red instead of skipped.
   # - Only `success` and `skipped` pass. A lane skipped by change detection is fine; `changes`
   #   itself never legitimately skips, so it must be `success`.
   # - One exception: on a `main` push, a `cancelled` `desktop-rust-macos` passes when `main`
   #   has moved past this commit, because a newer push replaced it in the lane's shared group
   #   and that run checks this code too. Any failed lookup keeps it red.
+  # - Its name is `CI OK` only on a land run (`changes`' `mode`; every non-PR event is one). A
+  #   light run skipped the heavy lanes because nobody asked to land, so its gate is `CI light`:
+  #   green when the lanes that ran passed, and never the check `main` requires. A failed
+  #   `changes` on a pull request names it `CI light` too, red either way. The name is never
+  #   `CI OK` on a skipped job, since this job never skips (`always()`).
   # `docs/tooling/ci.md` § Branch protection.
   ci-ok:
-    name: CI OK
+    name: ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' || 'CI light' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
@@ -1788,16 +1173,16 @@ jobs:
         desktop-rust-fixtures,
         desktop-rust-macos,
         desktop-svelte,
-        desktop-svelte-eslint-typecheck,
         e2e-base-image,
         desktop-e2e-linux,
         website,
-        api-server,
-        dashboard,
-        scripts,
-        hygiene,
+        light,
       ]
     if: always()
+    permissions:
+      contents: read # check out the code, compare commits
+      actions: read # list the lane markers (`lane-markers verify`)
+      pull-requests: read # the sensitive-path gate: list the PR's files and reviews
     steps:
       - name: Check all jobs passed
         env:
@@ -1833,3 +1218,138 @@ jobs:
             exit 1
           fi
           echo "All jobs passed or were skipped by change detection"
+          if [[ "$EVENT" == "pull_request" && "$(jq -r '.changes.outputs.land' <<<"$NEEDS")" != "true" ]]; then
+            echo "A light run: the Rust lanes and Linux E2E wait for 'pnpm land', so this gate is 'CI light', never the 'CI OK' main requires."
+          fi
+
+      # A change by the Cmdr M1 agents GitHub App (the headless slow-checks fixer) that touches a
+      # path in `sensitive-paths.txt` (beside this file) stays red until `vdavid` approves the
+      # PR's head; everyone else's runs pass straight through. It runs before the checkout, so no
+      # PR code runs ahead of it, and it reads the list from the BASE commit, so a PR can't loosen
+      # it for itself. The App can't push `.github/workflows/**` (no Workflows permission), so it
+      # can change neither this step nor the list. An App-dispatched run on a branch is gated too
+      # (with no approval path), since its green `CI OK` would otherwise let the App push that SHA
+      # to `main`. David's approval reruns this job by itself (`sensitive-path-approval.yml`).
+      # `scripts/slow-checks-fixer/DETAILS.md` § The sensitive-path gate.
+      - name: Sensitive paths need David's approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          ACTOR_ID: ${{ github.actor_id }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          APP_BOT_ID: '354849018' # cmdr-m1-agents[bot], the user of App 5695385
+          DAVID_ID: '2552265' # vdavid
+          LIST: .github/workflows/sensitive-paths.txt
+        run: |
+          gated=false
+          case "$EVENT" in
+            pull_request) [[ "$AUTHOR_ID" == "$APP_BOT_ID" || "$ACTOR_ID" == "$APP_BOT_ID" ]] && gated=true ;;
+            workflow_dispatch) [[ "$ACTOR_ID" == "$APP_BOT_ID" && "$REF" != refs/heads/main ]] && gated=true ;;
+          esac
+          if [[ "$gated" != true ]]; then
+            echo "Not a change by the Cmdr M1 agents App, so nothing to gate."
+            exit 0
+          fi
+
+          # Every lookup fails closed: `set -e` stops the step on any API error.
+          if [[ "$EVENT" == pull_request ]]; then
+            base="$BASE_SHA"
+            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            listed=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | .filename' | wc -l)
+            expected=$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)
+            if ((listed < expected)); then
+              echo "GitHub listed $listed of the PR's $expected files, so the gate can't see them all."
+              exit 1
+            fi
+          else
+            base=$(gh api "repos/$REPO/commits/main" --jq .sha)
+            compare=$(gh api "repos/$REPO/compare/$base...$SHA")
+            files=$(jq -r '.files[] | .filename, (.previous_filename // empty)' <<<"$compare")
+            if (($(jq '.files | length' <<<"$compare") >= 300)); then
+              echo "The compare API caps its file list at 300, so the gate can't see them all."
+              exit 1
+            fi
+          fi
+
+          patterns=$(gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/$LIST?ref=$base" |
+            sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d')
+          if [[ -z "$patterns" ]]; then
+            echo "$LIST at $base is empty, so the gate fails closed."
+            exit 1
+          fi
+
+          # `dir/**`: under dir. `**/name`: name at any depth. Else a glob whose `*` crosses `/`.
+          # shellcheck disable=SC2053 # the unquoted right-hand sides are the patterns, matched as globs on purpose
+          matches() {
+            local path="$1" pattern="$2" rest dir
+            case "$pattern" in
+              '**/'*) rest="${pattern#\*\*/}" && [[ "$path" == $rest || "$path" == */$rest ]] ;;
+              *'/**') dir="${pattern%/\*\*}" && [[ "$path" == "$dir"/* ]] ;;
+              *) [[ "$path" == $pattern ]] ;;
+            esac
+          }
+          hits=()
+          while IFS= read -r path; do
+            [[ -n "$path" ]] || continue
+            while IFS= read -r pattern; do
+              if matches "$path" "$pattern"; then
+                hits+=("$path (matches $pattern)")
+                break
+              fi
+            done <<<"$patterns"
+          done <<<"$files"
+          if ((${#hits[@]} == 0)); then
+            echo "A change by the Cmdr M1 agents App, touching no sensitive path."
+            exit 0
+          fi
+          echo "A change by the Cmdr M1 agents App touches sensitive paths:"
+          printf '  %s\n' "${hits[@]}"
+
+          if [[ "$EVENT" != pull_request ]]; then
+            echo "Only a pull request David approves can carry these, so this run stays red."
+            exit 1
+          fi
+          # David's newest review that decides anything; a comment-only review doesn't.
+          verdict=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq ".[]
+            | select(.user.id == $DAVID_ID and (.state == \"APPROVED\" or .state == \"CHANGES_REQUESTED\" or .state == \"DISMISSED\"))
+            | \"\(.state) \(.commit_id)\"" | tail -n 1)
+          if [[ "$verdict" == "APPROVED $HEAD_SHA" ]]; then
+            echo "vdavid approved head $HEAD_SHA, so it may land."
+            exit 0
+          fi
+          echo "Waiting for David's approval of head $HEAD_SHA (his newest verdict: ${verdict:-none})."
+          echo "An approval reruns this job by itself (sensitive-path-approval.yml)."
+          exit 1
+
+      # The check above passes any skipped lane. This one re-proves every skip of a lane whose
+      # filter was on: it must be a marker skip the plan made, with the key this job recomputes
+      # from its own checkout, and that marker must still sit in a trusted scope, listed again
+      # here. Anything else (a wiring slip, a skipped prerequisite, a plan that lied) is red.
+      # `scripts/lane-markers/DETAILS.md` § Trust argument.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Get the lane-markers tool
+        uses: ./.github/actions/lane-markers-tool
+
+      - name: Prove every lane skip
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          RUN_ALL: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
+        run: >-
+          ./scripts/lane-markers/lane-markers verify -needs "$NEEDS" -event "$EVENT" -ref "$REF" -repo "$REPO"
+          -head-repo "$HEAD_REPO" -run-all="$RUN_ALL" -author-type "$AUTHOR_TYPE" -author "$AUTHOR"

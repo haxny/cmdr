@@ -206,6 +206,8 @@ or `terms.json` aren't repeated here.
 - `Die direkte Verbindung zu X kam nicht zustande.` fills the missing subject without blaming Cmdr.
   `Direkte Verbindung versuchen`, never stacked infinitives.
 - The X is `Schließen` (shares a `sourceHash` with `lowDiskSpace.toast.closeTooltip`).
+- require → `verlangen` (`SMB-Verschlüsselung immer verlangen`, managed value `Immer verlangt`); prose quotes that
+  label + `eingeschaltet`.
 
 ## Umbenennen und Anlegen: die abgewiesenen Mutationen (`errors.mutation.*`, `errors.volume.*`)
 
@@ -307,10 +309,10 @@ Deliberate splits (don't unify):
 
 - `Die alten Namen von N Dateien zurückgesetzt.`; `Alle einblenden` / `Andere ausblenden` are macOS' app-menu words.
 
-## Ein halb zurückgenommener Vorgang: das Rollback zu Ende bringen (`operationLog.dialog.finishRollBack`, `operationLog.rollback.partiallyRolledBackNotice`, `fileOperations.rollbackConfirm.titleFinish`/`.finishRollBack`, `queue.row.reversalInFolder`)
+## Den Rest rückgängig machen (`operationLog.dialog.rollBack*`, `operationLog.rollback.partiallyRolledBackNotice`, `fileOperations.rollbackConfirm.*Rest`/`.rollBackSelected`, `queue.row.reversalInFolder`)
 
-- `Rollback abschließen` (never restart; `fortsetzen` is `queue.row.resume`), identical in both keys sharing the
-  English.
+- `Rest rückgängig machen` (title adds `?`), not `Rollback abschließen` (promised a finish). `Ausgewähltes …`, never
+  `Auswahl …` (reads as deselecting).
 - The notice echoes `rollbackConfirm.bodyUndoByDeleting` and promises no complete undo. `in „{folder}“` needs quotes, or
   the folder itself reads as deleted.
 
@@ -348,8 +350,7 @@ Deliberate splits (don't unify):
   read (`askCmdr.empty.hint`). Prose says `hineinschauen`.
 - `Miniatur` (Preview, Photos), never `Vorschaubild`. `Kameraangaben` (no `EXIF`, like the English). `Aufnahmeort`: bare
   `Ort` reads as storage. `Autor`, not Apple's `Autor:in` (open in `review-queue.md`).
-- `contentsRule` says `nie ganze Dateien, Fotos oder Miniaturen` and `einen begrenzten Teil davon`; its last two
-  sentences keep the retired `askCmdr.consent.noContents` wording.
+- `contentsRule` says `nie ganze Dateien, Fotos oder Miniaturen` and `einen begrenzten Teil davon`.
 - „looks inside a file only when you ask“ → `schaut nur dann in eine Datei hinein, wenn du nach ihr fragst`.
 
 ## Die zwei Tooltips der Rollback-Taste (`fileOperations.transferProgress.rollbackTooltipStopAndMoveBack`, `.rollbackAlreadyLandedTooltip`)

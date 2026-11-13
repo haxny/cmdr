@@ -20,6 +20,7 @@
     } from '../drag/drag-auto-scroll'
     import { startClickToRename, cancelClickToRename } from '../rename/rename-activation'
     import FullListHeader from './FullListHeader.svelte'
+    import EmptyFolderState from './EmptyFolderState.svelte'
     import FileIcon from '../selection/FileIcon.svelte'
     import TagDots from '../selection/TagDots.svelte'
     import InlineRenameEditor from '../rename/InlineRenameEditor.svelte'
@@ -33,9 +34,12 @@
     import { markRunEdges } from './mark-run'
     import { createGitStatusColumn } from './full-list-git-column.svelte'
     import { planRowMouseDown } from './full-list-mouse'
+    import { rowSelectPayload } from './row-click'
+    import { createRowActivation } from './row-activation'
     import type { PressedPane } from '../pane/pressed-rows'
     import { formatSizeForDisplay, formatNumber } from '../selection/selection-info-utils'
     import { isVolumeAggregating, getWalkedGround } from '#lib/indexing/index-state.svelte.js'
+    import { getSpacePause, pausedSizeTooltipKey } from '#lib/indexing/space-pause.svelte.js'
     import { isPathAffectedByWalk } from '#lib/indexing/walked-ground.js'
     import { isRestricted } from '#lib/stores/restricted-paths-store.svelte.js'
     import { restrictedFolderTooltip } from '#lib/system-strings.svelte.js'
@@ -56,6 +60,7 @@
         getDirSizeDisplayState,
         isDirSizeUpdating,
         LOWER_BOUND_GLYPH,
+        showsPausedSizeWarning,
         hasSizeMismatch,
         extCellText,
         wordResticSnapshot,
@@ -64,6 +69,7 @@
         isHiddenRowDimmed,
     } from './full-list-utils'
     import { computeFullListColumnWidths, holdSizeColumnWidth } from './measure-column-widths'
+    import { fitFullListColumns } from './full-list-column-fit'
     import { nameKindOf } from '#lib/utils/file-extension.js'
     import { dateOf, displayedDateColumn } from '../displayed-date'
     import { buildDateTooltip } from '../selection/selection-info-utils'
@@ -104,6 +110,8 @@
          *  round-trip. `'root'` for a local pane. */
         volumeId: string
         totalCount: number
+        /** Hidden items the pane hides while it shows no rows: the empty state's hint (`EmptyFolderState`). */
+        hiddenCount?: number
         includeHidden: boolean
         cacheGeneration?: number
         /**
@@ -207,6 +215,7 @@
         getRowSequence,
         volumeId,
         totalCount,
+        hiddenCount = 0,
         includeHidden,
         cacheGeneration = 0,
         softRefreshTick = 0,
@@ -326,6 +335,10 @@
     // Both are per-volume, so another drive's work never lights up these rows.
     const walkedGround = $derived(getWalkedGround(volumeId))
     const aggregating = $derived(isVolumeAggregating(volumeId))
+    // This drive's index is paused for disk space: its folder sizes are the last-known
+    // ones, so each carries a warning (`showsPausedSizeWarning`).
+    const spacePause = $derived(getSpacePause(volumeId))
+    const pausedSizeText = $derived(spacePause ? tString(pausedSizeTooltipKey(spacePause)) : '')
 
     /**
      * Whether THIS row's folder size is in flux. The one answer the size cell and
@@ -393,17 +406,6 @@
      */
     const GIT_COLUMN_WIDTH = 28
 
-    const gridTemplate = $derived.by(() => {
-        const icon = `${String(iconColWidth)}px`
-        // The Ext column is dropped entirely when its content rides in the Name
-        // column (`showExtensionInName`); the measurer returns `ext: 0` to match.
-        const ext = showExtensionInName ? '' : `${String(columnWidths.ext)}px `
-        const size = `${String(columnWidths.size)}px`
-        const date = `${String(columnWidths.date)}px`
-        const git = gitColumnVisible ? `${String(GIT_COLUMN_WIDTH)}px ` : ''
-        return `${icon} 1fr ${git}${ext}${size} ${date}`
-    })
-
     // ==== Virtual scrolling state ====
     let scrollContainer: HTMLDivElement | undefined = $state()
     // The header is a sibling ABOVE the scroll container, so the scroller's own
@@ -426,6 +428,58 @@
     let listClientWidth = $state(0)
     let listOffsetWidth = $state(0)
     const scrollbarWidth = $derived(Math.max(0, listOffsetWidth - listClientWidth))
+
+    /**
+     * The widths the narrow-pane fit reads: `columnWidths` LATCHED so a scroll never
+     * pops a column. The width effect below copies `columnWidths` in until the visible
+     * range first moves under a measuring key, then freezes it; a new key (navigation,
+     * a setting, a refresh) or a pane resize re-latches. So a scroll from short
+     * extensions to long ones widens the Ext track but can't drop the date mid-scroll.
+     */
+    let fitWidths = $state({ ext: 60, size: 115, date: 80 })
+    /** The measuring key and visible range `fitWidths` was latched under, and whether it froze. */
+    let fitLatch = { key: '', first: -1, last: -1, frozen: false }
+
+    // A pane resize is the user asking for a re-fit: re-latch from what's on screen now.
+    $effect(() => {
+        dependOn(listClientWidth)
+        untrack(() => {
+            fitWidths = columnWidths
+            fitLatch = { ...fitLatch, first: firstVisibleGlobalIndex, last: lastVisibleGlobalIndex, frozen: false }
+        })
+    })
+
+    /**
+     * Which optional columns fit THIS pane (`full-list-column-fit.ts`): a narrow
+     * pane drops the date, then Ext, so Name never collapses to 0 px. Fed the
+     * widths measured with the `showExtensionInName` SETTING, never the fitted
+     * layout, or a dropped Ext would measure 0 and fit again.
+     */
+    const columnFit = $derived(
+        fitFullListColumns({
+            rowAreaWidth: listClientWidth,
+            iconWidth: iconColWidth,
+            gitWidth: gitColumnVisible ? GIT_COLUMN_WIDTH : 0,
+            widths: fitWidths,
+            scale: getEffectiveScale(),
+        }),
+    )
+    const showDateColumn = $derived(columnFit.showDate)
+    /**
+     * Whether the extension rides in the Name column, so there's no Ext track: the
+     * `showExtensionInName` setting, or a pane too narrow for Ext. Everything the
+     * Ext track touches (cells, header, rename span, row name) reads this.
+     */
+    const extInName = $derived(showExtensionInName || !columnFit.showExt)
+
+    const gridTemplate = $derived.by(() => {
+        const icon = `${String(iconColWidth)}px`
+        const ext = extInName ? '' : `${String(columnWidths.ext)}px `
+        const size = `${String(columnWidths.size)}px`
+        const date = showDateColumn ? ` ${String(columnWidths.date)}px` : ''
+        const git = gitColumnVisible ? `${String(GIT_COLUMN_WIDTH)}px ` : ''
+        return `${icon} 1fr ${git}${ext}${size}${date}`
+    })
     /**
      * `.listbox-region`'s gutter sits ABOVE the spacer in the scroll content, so the
      * container's `scrollTop` runs `GUTTER_PX` ahead of the spacer's own offset. Every
@@ -501,6 +555,7 @@
             formattedDate,
             sizeDisplayMode,
             isSizeUpdating,
+            sizesPaused: spacePause !== undefined,
             showSizeMismatchWarning,
             sortBy,
             dateColumn,
@@ -514,12 +569,10 @@
         // flapping and re-running the 300 ms grid transition over every row. ❌ Don't key it on
         // `softRefreshTick`: a home folder takes a directory diff every few seconds, and each one
         // let the column shrink only for the next index update to grow it back.
-        const rowsKey = [
+        const measureKey = [
             listingId,
             includeHidden,
             cacheGeneration,
-            first,
-            last,
             sizeDisplayMode,
             sizeFormatOpts.unit,
             sizeFormatOpts.format,
@@ -528,12 +581,23 @@
             dateFallbackNote,
             showSizeMismatchWarning,
             showExtensionInName,
+            spacePause !== undefined,
             scale,
         ].join('|')
+        const rowsKey = `${measureKey}|${String(first)}|${String(last)}`
         const previous = untrack(() => columnWidths)
         const next = holdSizeColumnWidth({ previous, next: measured, sameRows: rowsKey === widthsRowsKey })
         widthsRowsKey = rowsKey
         if (next !== previous) columnWidths = next
+
+        // Latch the fit's widths (see `fitWidths`): follow along until the visible range
+        // first moves under this key, then hold still until the key changes or the pane resizes.
+        if (measureKey !== fitLatch.key) {
+            fitLatch = { key: measureKey, first, last, frozen: false }
+        } else if (first !== fitLatch.first || last !== fitLatch.last) {
+            fitLatch.frozen = true
+        }
+        if (!fitLatch.frozen) fitWidths = next
     })
 
     /** The entry at a UI index (`..` included). Called by the host pane. */
@@ -628,7 +692,7 @@
 
         if (plan.kind === 'ignore') return
         if (plan.kind === 'select') {
-            onSelect({ index, shiftKey: event.shiftKey, metaKey: event.metaKey })
+            onSelect(rowSelectPayload(event, index))
             return
         }
 
@@ -638,7 +702,7 @@
         if (plan.selectNow) {
             // Shift+click ranges, Cmd+click toggles; the drag then carries the
             // whole selection regardless of which row was pressed.
-            onSelect({ index, shiftKey: event.shiftKey, metaKey: event.metaKey })
+            onSelect(rowSelectPayload(event, index))
             startSelectionDragTracking(event, plan.context, { onDragInitiate })
             return
         }
@@ -647,20 +711,25 @@
         // decides whether this was a drag or a plain click.
         startSelectionDragTracking(event, plan.context, {
             onDragStart: () => {
-                onSelect({ index, shiftKey: event.shiftKey, metaKey: event.metaKey })
+                onSelect(rowSelectPayload(event, index))
             },
             onDragCancel: () => {
-                onSelect({ index, shiftKey: event.shiftKey, metaKey: event.metaKey })
+                onSelect(rowSelectPayload(event, index))
             },
             onDragInitiate,
         })
     }
 
-    function handleDoubleClick(actualIndex: number) {
-        cancelClickToRename()
-        const entry = cache.getEntryAt(actualIndex)
-        if (entry) onNavigate(entry)
-    }
+    // A double-click (mouse) or double tap (touch, pen) opens the row (`row-activation.ts`).
+    const rowActivation = createRowActivation({
+        getListingId: () => listingId,
+        hold: handleMouseDown,
+        activate: (actualIndex) => {
+            cancelClickToRename()
+            const entry = cache.getEntryAt(actualIndex)
+            if (entry) onNavigate(entry)
+        },
+    })
 
     // Exported for parent to call when arrow keys change cursor position
     export function scrollToIndex(index: number) {
@@ -785,7 +854,8 @@
         {sortOrder}
         {dateColumn}
         {dateFallbackNote}
-        {showExtensionInName}
+        showExtensionInName={extInName}
+        {showDateColumn}
         {gitColumnVisible}
         {skipTransition}
         {scrollbarWidth}
@@ -798,7 +868,7 @@
     <div class="row-area">
     <!-- Scrollable file list. `role="listbox"` lives on the inner rows wrapper
          because a listbox's children must be options/groups, and the scroller also
-         holds the "empty folder" message. -->
+         holds the rename field. -->
     <div
         class="full-list"
         class:is-covered={loadingOverlay !== undefined}
@@ -872,12 +942,14 @@
                                 syncStatus: syncStatusMap[file.path],
                                 isRestricted: fileIsRestricted,
                                 details: {
-                                    host: showExtensionInName ? undefined : file.resticMeta?.hostname,
+                                    host: extInName ? undefined : file.resticMeta?.hostname,
                                     size: rowSizeText({
                                         override: sizeOverride.override,
                                         triads: sizeTriads,
                                         dirState: dirSizeState,
                                     }),
+                                    // Named even when a narrow pane hides the date column: a screen
+                                    // reader hears the same row at any width.
                                     date: { column: dateColumn, text: date.text },
                                     gitStatus: gitStatus ? labelFor(gitStatus) : undefined,
                                 },
@@ -894,11 +966,17 @@
                         data-filename={file.name}
                         data-drop-target-path={file.isDirectory ? file.path : undefined}
                         style="height: {rowHeight}px; grid-template-columns: {gridTemplate};"
+                        onpointerdown={(e: PointerEvent) => {
+                            rowActivation.onPointerDown(e, globalIndex)
+                        }}
                         onmousedown={(e: MouseEvent) => {
                             handleMouseDown(e, globalIndex)
                         }}
+                        onclick={() => {
+                            rowActivation.onClick(globalIndex)
+                        }}
                         ondblclick={() => {
-                            handleDoubleClick(globalIndex)
+                            rowActivation.onDoubleClick(globalIndex)
                         }}
                         oncontextmenu={(e: MouseEvent) => {
                             e.preventDefault()
@@ -918,7 +996,7 @@
                             <div
                                 class="col-rename"
                                 class:has-git={gitColumnVisible}
-                                class:no-ext-col={showExtensionInName}
+                                class:no-ext-col={extInName}
                                 use:holdRenameSlot
                             ></div>
                         {:else}
@@ -927,7 +1005,7 @@
                                     class="col-name-text"
                                     class:is-hidden={rowIsHiddenDimmed}
                                     use:useShortenMiddle={{
-                                        text: getNameColumnText(file.name, nameKindOf(file), showExtensionInName),
+                                        text: getNameColumnText(file.name, nameKindOf(file), extInName),
                                         preferBreakAt: file.name.includes('/') ? '/' : '.',
                                         startRatio: 0.7,
                                         tooltipWhenTruncated: true,
@@ -954,7 +1032,7 @@
                                     use:tooltip={gitStatus ? labelFor(gitStatus) : ''}
                                 ></span>
                             {/if}
-                            {#if !showExtensionInName}
+                            {#if !extInName}
                                 <span
                                     class="col-ext"
                                     class:is-hidden={rowIsHiddenDimmed}
@@ -1015,6 +1093,15 @@
                                             ><Icon name="hourglass" size={12} /></span
                                         >
                                     {/if}
+                                    {#if showsPausedSizeWarning(dirSizeState, spacePause !== undefined)}
+                                        <span
+                                            class="size-paused icon-indicator"
+                                            role="img"
+                                            aria-label={pausedSizeText}
+                                            use:tooltip={pausedSizeText}
+                                            ><Icon name="triangle-alert" size={12} /></span
+                                        >
+                                    {/if}
                                     {#if showSizeMismatchWarning && hasSizeMismatch(file.recursiveSize, file.recursivePhysicalSize)}
                                         {@const dirTooltip = buildDirSizeTooltip(
                                             file.recursiveSize,
@@ -1048,23 +1135,19 @@
                                 >
                             {/if}
                         </span>
-                        <!-- Every date the entry carries, built on hover only: a row renders far more often than anyone hovers it. -->
-                        <span class="col-date" use:tooltip={{ html: () => buildDateTooltip(file, formattedDate, dateColumn).html }}>
-                            {#each date.segments as seg, i (i)}{#if seg.ageClass}<span class={seg.ageClass}
-                                        >{seg.text}</span
-                                    >{:else}{seg.text}{/if}{/each}
-                        </span>
+                        {#if showDateColumn}
+                            <!-- Every date the entry carries, built on hover only: a row renders far more often than anyone hovers it. -->
+                            <span class="col-date" use:tooltip={{ html: () => buildDateTooltip(file, formattedDate, dateColumn).html }}>
+                                {#each date.segments as seg, i (i)}{#if seg.ageClass}<span class={seg.ageClass}
+                                            >{seg.text}</span
+                                        >{:else}{seg.text}{/if}{/each}
+                            </span>
+                        {/if}
                     </div>
                 {/each}
             </div>
         </div>
         </div>
-        <!-- Sibling of the listbox, not a child: the empty-state text is not an
-             option, and a listbox holding a non-option child is an
-             aria-required-children violation. An EMPTY listbox is fine. -->
-        {#if !loadingOverlay && (hasParent ? totalCount - 1 : totalCount) === 0}
-            <div class="empty-folder-message">{tString('fileExplorer.list.empty')}</div>
-        {/if}
         <!-- Beside the listbox too: an option can't hold a text field (`RenameOverlay`). -->
         {#if renameState?.active && renameSlot && scrollContainer}
             {#key renameSlot}
@@ -1081,6 +1164,7 @@
                         validationMessage={renameState.validation.message}
                         focusTrigger={renameState.focusTrigger}
                         sessionId={renameState.sessionId}
+                        startedBy={renameState.target?.startedBy}
                         onInput={(v: string) => onRenameInput?.(v)}
                         onSubmit={() => onRenameSubmit?.()}
                         onCancel={(sessionId: RenameSessionId) => onRenameCancel?.(sessionId)}
@@ -1095,6 +1179,10 @@
     </div>
     {#if loadingOverlay}
         <div class="loading-overlay">{@render loadingOverlay()}</div>
+    {:else if (hasParent ? totalCount - 1 : totalCount) === 0}
+        <!-- Laid over the row area, beside the listbox, never in it (an EMPTY listbox is
+             fine): see `EmptyFolderState`. Inside the block scroller it sat right under `..`. -->
+        <EmptyFolderState {hiddenCount} />
     {/if}
     </div>
 </div>
@@ -1159,15 +1247,6 @@
     .listbox-region {
         outline: none;
         padding: var(--spacing-xs);
-    }
-
-    .empty-folder-message {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex: 1;
-        color: var(--color-text-tertiary);
-        font-size: var(--font-size-sm);
     }
 
     /* No `will-change: transform` on `.virtual-window`: it force-promoted a
@@ -1423,6 +1502,14 @@
     .size-lower-bound-prefix {
         color: var(--color-text-secondary);
         margin-right: 1px;
+    }
+
+    /* The drive's index is paused for disk space, so this size is the last-known one. */
+    .size-paused {
+        display: inline-flex;
+        align-items: center;
+        cursor: help;
+        color: var(--color-warning);
     }
 
     .size-mismatch {

@@ -74,13 +74,13 @@ Before merging more, know the two traps:
   split it rather than forcing one file, and say so in the file's doc comment.
 - **Union mocks must spread the real module.** A bare union of two files' stubs hands a third component a missing export
   it never had, which fails loudly; spreading `importOriginal()` first keeps every un-stubbed member as it was.
-- **A stub the OTHER blocks never had is the quiet one.** A file-wide `isMacOS: () => true` decides what every other
-  block renders on a Linux runner, and a `getSetting` that answers one key and returns a flag for everything else
-  answers for its neighbours too. Give such a stub a mutable that means "use the real export" when a block hasn't set
-  it, and hold it in a `vi.hoisted` object rather than a module-level `let`: spreading a real module can pull in the
-  command registry, which calls `isMacOS()` while the mocks are still being wired, and a plain `let` is still in its
-  temporal dead zone then (`ReferenceError: Cannot access '...' before initialization`, reported as "There was an error
-  when mocking a module").
+- **A stub the OTHER blocks never had is the quiet one.** A file-wide `withPlatform('macos')` decides what every other
+  block renders, and a `getSetting` that answers one key and returns a flag for everything else answers for its
+  neighbours too. Give such a stub a mutable that means "use the real export" when a block hasn't set it, and hold it in
+  a `vi.hoisted` object rather than a module-level `let`: spreading a real module can pull in the command registry,
+  which calls `isMacOS()` while the mocks are still being wired, and a plain `let` is still in its temporal dead zone
+  then (`ReferenceError: Cannot access '...' before initialization`, reported as "There was an error when mocking a
+  module").
 - **Fake timers belong INSIDE the block that needs them.** `vi.useFakeTimers()` in a file-level `beforeEach` stalls
   every other block's `await`ed render, and axe drives its own timers.
 - **Merged files audit a shared jsdom document.** axe resolves ARIA id references document-wide, and components that
@@ -119,9 +119,21 @@ vitest's 5 s timeout under load (`shortcuts-store.test.ts`).
 - **Pure function with a few specific inputs**: Plain example tests in `mod tests`
 - **Behavior coverage of an existing tested function**: `cargo mutants` survivor triage: every survived mutant is a
   behavior-level gap
+- **A small decision that guards user data or blocks a path escape** (a sanitizer, a snapshot comparison, a state
+  resolution): a Kani proof over every input up to a bound, when the decision is allocation-free over enums, integers,
+  or short byte strings. See `tooling/testing.md` § "Kani proofs". Unicode, I/O, and big parsers stay with proptest and
+  fuzzing
+- **A property that must be able to fail** (a fuzz target's assertion, a Kani proof, a Shuttle interleaving test): a
+  failing mutant on record beside it (`*.mutants.json`), enforced by `mutant-records` and `property-mutants`. See
+  `scripts/check/checks/DETAILS.md` § "Property mutants". Example tests stay with `cargo mutants` triage
+- **A race between threads** (cancel versus finish, a flush versus its writer): a Shuttle test (`shuttle_*`), see
+  `docs/tooling/testing.md` § "Shuttle". Ordinary tests only see the interleavings the machine happens to produce
 - **State machine transition**: Rust unit test, **drive via the public interface**, not by setting the atomic directly
 - **A scratch directory in a Rust test**: `crate::test_support::TestDir` (`cmdr_fs::testing::TestDir` from another
   crate), see § "Scratch directories (Rust)". **Never** `std::env::temp_dir().join("cmdr_something")`
+- **A symlink, a root check, or a FIFO in a Rust test**: `cmdr_fs::testing::{symlink, is_root, make_fifo}`, and
+  `can_create_symlinks()` to skip where links need a privilege (Windows). **Never** `std::os::unix::fs::symlink` or
+  `libc::geteuid` in a test
 - **Wait for background work in a Rust test**: `crate::test_support::wait_until` (sync) / `wait_until_async`
   (`#[tokio::test]`), see § "Waiting for background work (Rust)". **Never** a hand-rolled poll loop or a fixed sleep
 - **A Rust test that stores a credential or an API key**: open it with `crate::test_support::isolate_secrets()`, see §
@@ -132,6 +144,8 @@ vitest's 5 s timeout under load (`shortcuts-store.test.ts`).
 - **A component that sizes itself from its container** (either file-list view, `PlacesBrowser`, `ServersHub`):
   `installLayoutMock()` from `#lib/test-layout`, and for `FullList` the ready-made `mountFullList()`. **Never** assert
   on rows without one — see § "A component that measures itself, rendering nothing"
+- **Wait for what lands a frame late in a frontend test** (active descendant, live announcer): `eventually()` or
+  `pastPendingFrames()` from `#lib/test-frames`, see `tooling/testing.md`. **Never** a sleep past the 100 ms fallback
 - **Component-level a11y (ARIA, labels, focus order)**: tier-3 a11y test in `*.a11y.test.ts`
 - **Keyboard shortcut opens a dialog**: E2E spec, use `dispatchMenuCommand(tauriPage, 'file.copy')`. **Never** synthetic
   F-key press unless the test exists to verify the keyboard pathway
@@ -177,7 +191,7 @@ returned `TestDir` bound for the whole test:
 use crate::test_support::isolate_secrets;
 
 let _secrets = isolate_secrets();
-save_sftp_credentials(host, 22, "ada".into(), "pa55".into()).await.unwrap();
+save_sftp_credentials(host, 22, "test_user_1".into(), "pa55".into()).await.unwrap();
 ```
 
 The reach is wider than it looks: `network::keychain`, `network::credential_store`, `ai::api_keys`, the
@@ -240,8 +254,8 @@ Two exceptions stay on a raw OS-temp path deliberately, and both name their reas
 `updater/installer.rs`'s `staging_dir_sits_under_temp_dir` asserts on the path itself, and `cmdr-git`'s
 `test_fixtures::temp_dir` is already process-and-run unique (PID plus a nanosecond stamp) and keeps its directory on
 panic on purpose, for post-mortem inspection. Production code that stages into the OS temp dir (the updater, the icon
-sample files, `smb_smbclient`'s auth file, `crates/cmdr-operations/src/scratch_dir.rs`) is correct as-is and is not test
-scaffolding.
+sample files, the Linux `smbclient` share-list's auth file, `crates/cmdr-operations/src/scratch_dir.rs`) is correct
+as-is and is not test scaffolding.
 
 ## Waiting for background work (Rust)
 
@@ -673,7 +687,8 @@ passed it cleanly. The fix was a fixture with a real multi-level tree asserting 
 not just that the row count held.
 
 **How to spot the next one:** if flipping the production logic to a `return;`/no-op would still pass the test, the test
-proves nothing. Pair every "writes nothing" assertion with a "visited everything" one.
+proves nothing. Pair every "writes nothing" assertion with a "visited everything" one. For properties (fuzz targets and
+the like) this is enforced: each carries a recorded mutant that must turn it red (§ "Decision table").
 
 ### ❌ A component that measures itself, rendering nothing
 
@@ -698,11 +713,11 @@ subsystem's startup path DISCOVERS things rather than being handed them, gate th
 the run only ever sees what it created itself.
 
 **Why:** whatever the machine happens to have becomes a hidden input, and the failure lands on a random innocent spec.
-The startup SMB adopter (`file_system::upgrade_existing_smb_mounts`) found David's real NAS at `/Volumes/naspi` in every
-shard, tried a direct connection over the real LAN, and raised a genuine "this share is on the slow path" toast — which
-the global `afterEach` UI-artifact guard then charged to whichever spec was running. Five runs, five different red
-specs, none of them related. It also means a test run was reaching for a Keychain entry and opening a session to a
-machine on someone's home network. The gate now lives in `test_mode::may_adopt_preexisting_network_mounts`.
+The startup SMB adopter (`file_system::upgrade_existing_smb_mounts`) found David's real NAS share mounted under
+`/Volumes` in every shard, tried a direct connection over the real LAN, and raised a genuine "this share is on the slow
+path" toast — which the global `afterEach` UI-artifact guard then charged to whichever spec was running. Five runs, five
+different red specs, none of them related. It also means a test run was reaching for a Keychain entry and opening a
+session to a machine on someone's home network. The gate now lives in `test_mode::may_adopt_preexisting_network_mounts`.
 
 **How to spot the next one:** grep a startup path for enumeration of the world — `/Volumes`, USB, mDNS, Bluetooth,
 Keychain — and ask what it finds on a developer's laptop.
@@ -736,7 +751,8 @@ decides"), and a test whose subject isn't the Trash trashes a path that doesn't 
 **The Trash variant: a real trash lands in the developer's own `~/.Trash`.** `trashItemAtURL` can't be pointed
 elsewhere, so every test that needs a real success held its fixtures there for good: 393 of them in three days of runs
 (2026-10-23). A Rust test that really trashes holds `cmdr_operations::testing::TrashCleanup::of(&sources)`, taken before
-the trash; on drop, a panic included, it removes each item by the node it was. The one E2E spec that trashes
+the trash; on drop, a panic included, it removes each item by the node it was, at the path the trash reported (TCC
+refuses a listing of `~/.Trash` to a run without Full Disk Access, an agent's included). The one E2E spec that trashes
 (`mcp-agent-tools.spec.ts`) does the same by inode in a `finally`.
 
 ### ❌ Remove-then-recreate to get "a different file"
@@ -762,27 +778,27 @@ usually means a real race to fix, not a budget to enlarge. The rare exception is
 and genuinely not optimizable** — then a generous, loudly-commented timeout is correct. Keep this list short; a new
 entry needs a real "we can't make this faster" justification, not convenience.
 
-- **`smb_integration_mount_non_ascii_share`** (`src-tauri/src/network/mount_test.rs`): uses a **16s** NetFS connect
-  timeout (double the usual 8s). It's one of only three SMB tests that do a real macOS NetFS _kernel_ mount
-  (`NetFSMountURLSync`); the other ~36 use the userspace `smb2` lib with no OS mount. The kernel mount RTT depends on
-  factors we don't control (the OS mount queue, host CPU/lease contention when the full slow suite + both e2e lanes run
-  at once), so the default 8s spuriously timed out under load. The mount is pure setup there, so the larger budget only
-  delays how long a genuinely-hung mount waits before nextest's 30s slow-timeout cap fires. Only NetFS can answer
-  whether it accepts the escaped URL `build_smb_mount_url` produces, which is why a unit test can't replace it. It
-  mounts exactly ONE share (`café`) even though the `unicode` fixture serves four: the others assert the same mechanism,
-  their URLs are already pinned byte for byte by unit tests, and each extra kernel mount is another one of these budgets
-  in the lane. It also carries the volume-ID assertion, which rides that same mount rather than making a second one.
-  Don't copy the 16s to other tests, and don't apply it to `smb_integration_mount_guest_no_dialog`, whose 8s budget IS
-  its assertion.
+- **`smb_integration_mount_non_ascii_share`** (`src-tauri/src/network/os_mount/platform/macos/mount_test.rs`): uses a
+  **16s** NetFS connect timeout (double the usual 8s). It's one of only three SMB tests that do a real macOS NetFS
+  _kernel_ mount (`NetFSMountURLSync`); the other ~36 use the userspace `smb2` lib with no OS mount. The kernel mount
+  RTT depends on factors we don't control (the OS mount queue, host CPU/lease contention when the full slow suite + both
+  e2e lanes run at once), so the default 8s spuriously timed out under load. The mount is pure setup there, so the
+  larger budget only delays how long a genuinely-hung mount waits before nextest's 30s slow-timeout cap fires. Only
+  NetFS can answer whether it accepts the escaped URL `build_smb_mount_url` produces, which is why a unit test can't
+  replace it. It mounts exactly ONE share (`café`) even though the `unicode` fixture serves four: the others assert the
+  same mechanism, their URLs are already pinned byte for byte by unit tests, and each extra kernel mount is another one
+  of these budgets in the lane. It also carries the volume-ID assertion, which rides that same mount rather than making
+  a second one. Don't copy the 16s to other tests, and don't apply it to `smb_integration_mount_guest_no_dialog`, whose
+  8s budget IS its assertion.
 - ❌ **Two real-mount tests must never share a share.** Each pre-cleans with `diskutil unmount force` and unmounts on
   drop, so two of them on one share tear down each other's mount, and the symptom lands somewhere else entirely: a wait
   expiring against a path that has stopped being a mount. The three kernel-mount tests hold `public` on the guest
   fixture, `café` on the `unicode` one, and `private` on the `auth` one, dialed as `127.0.0.1` so the `testuser` session
   it signs in never meets the guest tests on `localhost`.
-- ❌ **A test that calls NetFS takes `NetfsFixtureLock` first** (`network/mount_test.rs`), even one that only expects a
-  refusal. macOS hands a mount any live session to the same hostname whatever the port, and every fixture is
-  `localhost`, so two NetFS calls at once land on each other's servers: `café` came back `ShareNotFound` from the guest
-  server on most lane runs while passing alone.
+- ❌ **A test that calls NetFS takes `NetfsFixtureLock` first** (`network/os_mount/platform/macos/mount_test.rs`), even
+  one that only expects a refusal. macOS hands a mount any live session to the same hostname whatever the port, and
+  every fixture is `localhost`, so two NetFS calls at once land on each other's servers: `café` came back
+  `ShareNotFound` from the guest server on most lane runs while passing alone.
 - **`an_outside_change_in_an_accented_directory_names_the_path_the_pane_opened`**
   (`crates/cmdr-smb/src/volume/unicode_names_integration_test.rs`): a **20 s** delivery budget under a 30 s cap, for
   ~0.3 s of real work. It waits on the fixture Samba's `notifyd`, which lags by seconds when several lanes share the
@@ -830,7 +846,7 @@ These modules have invested test infrastructure. New code here must keep that ba
   (use `tempdir`-backed) and a dedicated test mutex (INDEXING is global).
 - **`apps/desktop/src-tauri/src/file_viewer/`**: `SearchStatus` transitions through `search_cancel` are subtle (the
   thread writes `Cancelled`, the caller must not null `session.search` first). See `session.rs::tests`.
-- **`crates/cmdr-index/src/indexing/store/`**: `platform_case_compare` (in `store/mod.rs`) has proptests in
+- **`crates/cmdr-index/src/indexing/store/`**: `platform_case_compare` (in `store/collation.rs`) has proptests in
   `store/tests/path_resolution.rs` for comparator algebra and NFC≡NFD equivalence. Don't regress these.
 
 ## E2E env-var hooks
@@ -845,7 +861,12 @@ E2E test hooks split along two axes:
     to the folder it staged, so the indexer's own rollups can't join the digest; `stage_agent_rollup` stages one without
     waking, which is how a spec proves that. Its `quiet` argument picks which script the wake's fake assistant plays
     (the ordinary reply, or the `nothing_to_suggest` call that makes a wake delete its own thread); the flag is sticky,
-    so a spec wanting an ordinary wake afterwards passes it explicitly.
+    so a spec wanting an ordinary wake afterwards passes it explicitly. It also forwards `cmdr-nfs/playwright-e2e`,
+    under which `CMDR_NFS_PORTMAP_PORT` moves where every `NfsServer::new` asks the portmapper (the NFS Docker fixture's
+    `rpcbind` is on 15480, and 111 on a Mac takes root); `crates/cmdr-nfs/DETAILS.md` § "The E2E portmapper override".
+    And `cmdr-index/playwright-e2e`, under which the media index runs on `FakeVisionBackend` off macOS, so the
+    image-indexing specs keep running on Linux, where a shipped build has no image engine
+    (`media_index/scheduler/lifecycle.rs::platform_backends`).
   - `virtual-mtp`: virtual MTP device with deterministic fixtures.
   - `smb-e2e`: virtual SMB hosts injected into mDNS discovery.
 
@@ -889,14 +910,16 @@ E2E test hooks split along two axes:
   dev-and-E2E fixture command); this variable and `set_test_throttle` win over it.
 - **`CMDR_E2E_ROLLBACK_THROTTLE_MS`** (**needs `CMDR_E2E_MODE=1` too**, else it does nothing at all): Per-item sleep
   inside the operation-log ROLLBACK engine's file loop (`crates/cmdr-operation-log/src/rollback.rs`), so a spec can
-  watch a reversal run and press Cancel inside it. Its own knob rather than a reuse of the copy throttle: pacing the
-  reversal must not also pace the copy that staged it. Parsed once into a `LazyLock` (a rollback item can be one
-  `unlink`, and the engine streams up to a million of them), which also means the value is read ONCE per process:
-  changing it needs a relaunch, not just a new export. The `set_test_rollback_throttle` IPC override below carries no
-  E2E-mode gate and no caching, so it's the one to reach for when driving a running app by hand. It sits ABOVE the
-  loop's stop and pause gates, so a click landing inside the window is honored for THAT item. The deferred-directory
-  phase is deliberately NOT paced: it removes empty leftovers, so slowing it buys dead time rather than a window. How a
-  RUST test paces a reversal: `crates/cmdr-operation-log/DETAILS.md` § "The E2E pacing hook in the item loop".
+  watch a reversal run and press Cancel inside it. The same pace also holds each item of a Rollback-cancelled transfer's
+  own reversal (`WindDown::pace`, local and cross-volume), which is what lets the progress bar visibly drain (the
+  `copy-rollback` marketing clip). Its own knob rather than a reuse of the copy throttle: pacing the reversal must not
+  also pace the copy that staged it. Parsed once into a `LazyLock` (a rollback item can be one `unlink`, and the engine
+  streams up to a million of them), which also means the value is read ONCE per process: changing it needs a relaunch,
+  not just a new export. The `set_test_rollback_throttle` IPC override below carries no E2E-mode gate and no caching, so
+  it's the one to reach for when driving a running app by hand. It sits ABOVE the loop's stop and pause gates, so a
+  click landing inside the window is honored for THAT item. The deferred-directory phase is deliberately NOT paced: it
+  removes empty leftovers, so slowing it buys dead time rather than a window. How a RUST test paces a reversal:
+  `crates/cmdr-operation-log/DETAILS.md` § "The E2E pacing hook in the item loop".
 - **`CMDR_E2E_SCAN_PREVIEW_DELAY_MS`** (**needs `CMDR_E2E_MODE=1` too**, and so does its IPC override, unlike the
   rollback throttle's): Holds every scan-preview worker at its starting line before it walks, so a spec can act while a
   transfer is still counting (`background-while-scanning.spec.ts`). Fixture trees are tiny and `data-scan-state` signals

@@ -77,13 +77,9 @@
     "sourceHash": "11fb682",
     "sameAsSourceJustification": "Czech writes the English abbreviation AI for artificial intelligence (cs ai ruling; the app already says Návrhy AI and Služba cloudové AI)."
   },
-  "queryUi.empty.tip": "Tip: <newKey>⌘N</newKey> začne nové hledání, <historyKey>⌘H</historyKey> zobrazí poslední hledání.",
-  "@queryUi.empty.tip": {
-    "sourceHash": "6d00976"
-  },
-  "queryUi.empty.tipAi": "Tip: <newKey>⌘N</newKey> začne nové hledání, <historyKey>⌘H</historyKey> zobrazí poslední hledání, <aiKey>⌘Enter</aiKey> spustí hledání pomocí AI.",
-  "@queryUi.empty.tipAi": {
-    "sourceHash": "e83a0d6"
+  "queryUi.empty.keysTip": "Tip: <newChip></newChip> začne nové hledání, <historyChip></historyChip> zobrazí poslední hledání.",
+  "@queryUi.empty.keysTip": {
+    "sourceHash": "cbc047b"
   },
   "queryUi.ai.cloudOff.body": "Cloudová AI je vypnutá. Pro tento režim ji povol v Nastavení > AI.",
   "@queryUi.ai.cloudOff.body": {

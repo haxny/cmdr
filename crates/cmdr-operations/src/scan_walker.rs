@@ -8,19 +8,22 @@
 //! `scan.rs` is what turns a walk into a `ScanResult`; `scan_dry_run.rs` turns
 //! one into a conflict preview.
 
+use crate::rt::Instant;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::mac_only_files::MacOnlyFiles;
 
 use super::state::FileInfo;
 use super::validation::is_symlink_loop;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::file_identity::{DeviceId, device_of, first_sighting};
 use cmdr_fs::volume::CopyScanResult;
 use cmdr_fs::volume::host::listings::ListingHost;
 /// Per-regular-file hook fired by the walk, receiving the file path and size (the `WalkContext::on_file` field).
@@ -100,6 +103,10 @@ pub(super) struct WalkContext<'a, E> {
     /// a selected source, so a `._` file the person picked still goes. Tests
     /// inject the volume probe to play a FAT volume on APFS.
     pub(super) sidecars: &'a SidecarRule,
+    /// Leaves out the Mac-only files (`.DS_Store`, `._*`) a transfer that
+    /// skips them won't write (#314). Like `sidecars`, asked of every LISTED
+    /// entry and never of a selected source.
+    pub(super) mac_only: MacOnlyFiles,
     /// The fresh-listing oracle: a directory an open pane keeps watcher-fresh
     /// is walked from its listing instead of the disk. Asked only for a walk
     /// that names its volume.
@@ -239,10 +246,7 @@ pub(super) fn walk_dir_recursive<E>(
     (ctx.park_while_paused)();
 
     let metadata = fs::symlink_metadata(path).map_err(|e| (ctx.on_io_error)(path, e))?;
-    let device = {
-        use std::os::unix::fs::MetadataExt;
-        metadata.dev()
-    };
+    let device = device_of(&metadata);
 
     if metadata.is_symlink() {
         // Symlinks contribute their own (tiny) target-string length, never
@@ -258,7 +262,7 @@ pub(super) fn walk_dir_recursive<E>(
         // compares against the inode-dedup'd index estimate. `progress_bytes`
         // mirrors `dedup_bytes` per file so the delete active phase can sum a
         // running dedup'd total. See `CopyScanResult` for the consumer split.
-        let counts = file_bytes_count_toward_total(&metadata, seen_inodes);
+        let counts = first_sighting(&metadata, seen_inodes);
         let size = metadata.len();
         *total_bytes += size;
         if counts {
@@ -317,7 +321,8 @@ pub(super) fn walk_dir_recursive<E>(
         } else {
             let entries = fs::read_dir(path).map_err(|e| (ctx.on_io_error)(path, e))?;
             for entry in entries.flatten() {
-                if is_left_out(ctx, path, device, &entry.file_name()) {
+                let is_directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                if is_left_out(ctx, path, device, &entry.file_name(), is_directory) {
                     continue;
                 }
                 walk_dir_recursive(
@@ -339,14 +344,14 @@ pub(super) fn walk_dir_recursive<E>(
         log::debug!("scan: skipping special file: {}", LogPrivate::path(path));
     }
 
-    if last_progress_time.elapsed() >= ctx.progress_interval {
+    if crate::rt::since(*last_progress_time) >= ctx.progress_interval {
         let current_file = path.file_name().map(|n| n.to_string_lossy().to_string());
         let current_dir = path.parent().map(|p| p.display().to_string());
         // Report the dedup'd running total: the scan-phase bar compares this
         // against the index's inode-dedup'd estimate, so reporting the raw
         // write footprint would overshoot 100% on hardlink-heavy trees.
         (ctx.on_progress)(files.len(), dirs.len(), *dedup_bytes, current_file, current_dir);
-        *last_progress_time = Instant::now();
+        *last_progress_time = crate::rt::now();
     }
 
     Ok(())
@@ -366,7 +371,7 @@ pub(super) fn walk_dir_recursive<E>(
 )]
 fn walk_cached_entries<E>(
     parent_path: &Path,
-    parent_device: u64,
+    parent_device: Option<DeviceId>,
     source_root: &Path,
     cached: Vec<FileEntry>,
     files: &mut Vec<FileInfo>,
@@ -384,7 +389,13 @@ fn walk_cached_entries<E>(
             return Err((ctx.on_cancelled)());
         }
         (ctx.park_while_paused)();
-        if is_left_out(ctx, parent_path, parent_device, OsStr::new(&entry.name)) {
+        if is_left_out(
+            ctx,
+            parent_path,
+            parent_device,
+            OsStr::new(&entry.name),
+            entry.is_directory && !entry.is_symlink,
+        ) {
             continue;
         }
         let child_path = PathBuf::from(&entry.path);
@@ -450,19 +461,29 @@ fn walk_cached_entries<E>(
         }
     }
 
-    if last_progress_time.elapsed() >= ctx.progress_interval {
+    if crate::rt::since(*last_progress_time) >= ctx.progress_interval {
         let current_dir = Some(parent_path.display().to_string());
         // Dedup'd running total — see the matching note in `walk_dir_recursive`.
         (ctx.on_progress)(files.len(), dirs.len(), *dedup_bytes, None, current_dir);
-        *last_progress_time = Instant::now();
+        *last_progress_time = crate::rt::now();
     }
 
     Ok(())
 }
 
-/// Whether the walk leaves out `name`, listed in `dir`: an AppleDouble sidecar
-/// the kernel already serves as its sibling's xattrs. See [`WalkContext::sidecars`].
-fn is_left_out<E>(ctx: &WalkContext<'_, E>, dir: &Path, dir_device: u64, name: &OsStr) -> bool {
+/// Whether the walk leaves out `name`, listed in `dir`: a Mac-only file the
+/// transfer skips ([`WalkContext::mac_only`]), or an AppleDouble sidecar the
+/// kernel already serves as its sibling's xattrs ([`WalkContext::sidecars`]).
+fn is_left_out<E>(
+    ctx: &WalkContext<'_, E>,
+    dir: &Path,
+    dir_device: Option<DeviceId>,
+    name: &OsStr,
+    is_directory: bool,
+) -> bool {
+    if ctx.mac_only.leaves_out(name, is_directory) {
+        return true;
+    }
     let sidecar = ctx.sidecars.is_sidecar(dir, dir_device, name);
     if sidecar {
         log::trace!(
@@ -471,26 +492,4 @@ fn is_left_out<E>(ctx: &WalkContext<'_, E>, dir: &Path, dir_device: u64, name: &
         );
     }
     sidecar
-}
-
-/// Returns `true` if this file's bytes should count toward the running scan
-/// total. On Unix, dedupes hardlinks via inode: a file with `nlink > 1` only
-/// contributes bytes the first time its inode is seen; subsequent occurrences
-/// of the same inode skip the addition. Files with `nlink == 1` (the vast
-/// majority) skip the `HashSet` check entirely. On non-Unix, always returns
-/// `true` (`std::fs::Metadata` has no `nlink` accessor there).
-fn file_bytes_count_toward_total(metadata: &fs::Metadata, seen_inodes: &mut HashSet<u64>) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if metadata.nlink() <= 1 {
-            return true;
-        }
-        seen_inodes.insert(metadata.ino())
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = (metadata, seen_inodes);
-        true
-    }
 }

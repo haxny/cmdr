@@ -5,7 +5,8 @@
  * shows a ✓ and is announced; Enter inserts and closes, Esc closes back to the mask, Tab moves on.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick, unmount } from 'svelte'
 import MultiRenameDialog from './MultiRenameDialog.svelte'
 import { setLastMultiRenameRun } from './last-run.svelte'
@@ -69,7 +70,7 @@ async function mountSheet(): Promise<HTMLElement> {
     mount(MultiRenameDialog, {
       target,
       props: {
-        session: { sessionId: 'S', count: 2 },
+        session: { sessionId: 'S', count: 2, resultsAvailable: true },
         onApplied: vi.fn(),
         onUndoStarted: vi.fn(),
         onClose: vi.fn(),
@@ -115,10 +116,9 @@ async function openPicker(root: HTMLElement): Promise<void> {
 }
 
 describe('the media field picker', () => {
-  // The registry reads ⌘ as ⌘ only on a Mac, and happy-dom reports a Linux UA.
-  const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
+  // The registry reads ⌘ as ⌘ only on a Mac, and Vitest runs off macOS.
   beforeEach(() => {
-    navigatorSpy.mockReturnValue({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' } as Navigator)
+    onTestFinished(withPlatform('macos'))
     vi.clearAllMocks()
     ipc.previewMultiRename.mockResolvedValue({ ok: true, value: PREVIEW })
     ipc.getMultiRenameMediaOverview.mockResolvedValue(overview())
@@ -126,7 +126,6 @@ describe('the media field picker', () => {
   })
 
   afterEach(() => {
-    navigatorSpy.mockReset()
     for (const app of mounted) void unmount(app)
     mounted = []
     document.body.innerHTML = ''
@@ -166,9 +165,13 @@ describe('the media field picker', () => {
     expect(document.querySelector('.ui-popover')).not.toBeNull()
     expect(document.getElementById('media-field-tagArtist')?.textContent).toContain('inserted')
     expect(document.getElementById('media-field-tagTitle')?.textContent).toContain('inserted')
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    const spoken = [...root.querySelectorAll('[data-live-announcer]')].map((region) => region.textContent)
-    expect(spoken).toContain('Inserted Title')
+    await vi.waitFor(
+      () => {
+        const spoken = [...root.querySelectorAll('[data-live-announcer]')].map((region) => region.textContent)
+        expect(spoken).toContain('Inserted Title')
+      },
+      { timeout: 4000 },
+    )
   })
 
   it('a click inserts and keeps it open; Enter inserts and closes back to the mask', async () => {

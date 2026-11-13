@@ -1,5 +1,5 @@
 /**
- * Clipboard handlers: copy / cut / paste / paste-as-move. Each branches on
+ * Clipboard handlers: copy / cut / paste / paste-as-move. Copy, cut, and paste branch on
  * input-vs-file focus (`isTextInputFocused`: a focused `<input>` / `<textarea>` /
  * contenteditable routes to the native text op; otherwise the file-scope
  * clipboard runs). This is a SEPARATE focus layer from the pre-dispatch
@@ -53,8 +53,9 @@ export const clipboardHandlers = {
     detached(explorerRef?.pasteFromClipboard(false))
   },
 
+  // It moves FILES, so the dispatch core refuses it from a key or the menu bar while a text field
+  // has focus (`text-field-gate.ts`): the macOS menu's ⌥⌘V fires before the field sees the key.
   'edit.pasteAsMove': ({ explorerRef }) => {
-    // Option+Cmd+V is not a text shortcut, so no activeElement check needed
     detached(explorerRef?.pasteFromClipboard(true))
   },
 } satisfies Partial<CommandHandlerRecord>

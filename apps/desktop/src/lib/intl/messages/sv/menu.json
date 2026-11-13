@@ -71,9 +71,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "Inställningar…",
+  "menu.app.settings": "{platform, select, windows {Inställningar} other {Inställningar…}}",
   "@menu.app.settings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "menu.app.services": "Tjänster",
   "@menu.app.services": {
@@ -147,13 +147,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFinder": "Visa i Finder",
-  "@menu.file.showInFinder": {
-    "sourceHash": "c2a9c77"
-  },
-  "menu.file.showInFileManager": "Visa i filhanteraren",
+  "menu.file.showInFileManager": "{platform, select, macos {Visa i Finder} windows {Visa i Utforskaren} other {Visa i filhanteraren}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "3ca4dad"
+    "sourceHash": "21f1ff1"
   },
   "menu.file.openTerminalHere": "Öppna terminal här",
   "@menu.file.openTerminalHere": {
@@ -162,6 +158,10 @@
   "menu.file.getInfo": "Visa info",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.quit": "{platform, select, windows {Avsluta Cmdr} other {Avsluta Cmdr}}",
+  "@menu.file.quit": {
+    "sourceHash": "af7cf85"
   },
   "menu.file.quickLook": "Överblick",
   "@menu.file.quickLook": {
@@ -175,17 +175,17 @@
   "@menu.edit.redo": {
     "sourceHash": "7427398"
   },
-  "menu.edit.undoTrash": "Ångra flytt till papperskorgen",
+  "menu.edit.undoTrash": "{platform, select, windows {Ångra radering} other {Ångra flytt till papperskorgen}}",
   "@menu.edit.undoTrash": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "menu.edit.undoTrashOne": "Ångra flytt av ”{name}” till papperskorgen",
+  "menu.edit.undoTrashOne": "{platform, select, windows {Ångra radering av ”{name}”} other {Ångra flytt av ”{name}” till papperskorgen}}",
   "@menu.edit.undoTrashOne": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "menu.edit.undoTrashMany": "Ångra flytt av {countText} objekt till papperskorgen",
+  "menu.edit.undoTrashMany": "{platform, select, windows {Ångra radering av {countText} objekt} other {Ångra flytt av {countText} objekt till papperskorgen}}",
   "@menu.edit.undoTrashMany": {
-    "sourceHash": "bb9192a"
+    "sourceHash": "4ad492a"
   },
   "menu.edit.cut": "Klipp ut",
   "@menu.edit.cut": {
@@ -300,6 +300,10 @@
   "@menu.view.calculateFolderSizes": {
     "sourceHash": "d2a83da"
   },
+  "menu.view.fullScreen": "Helskärm",
+  "@menu.view.fullScreen": {
+    "sourceHash": "674fe2a"
+  },
   "menu.view.commandPalette": "Kommandopalett…",
   "@menu.view.commandPalette": {
     "sourceHash": "6b1c93d"
@@ -393,9 +397,9 @@
   "@menu.go.rootFolder": {
     "sourceHash": "6d92528"
   },
-  "menu.go.home": "Hem",
+  "menu.go.home": "{platform, select, windows {Användarmapp} other {Hem}}",
   "@menu.go.home": {
-    "sourceHash": "3a78695"
+    "sourceHash": "4ff1502"
   },
   "menu.go.goToPath": "Gå till mapp…",
   "@menu.go.goToPath": {
@@ -569,6 +573,18 @@
   "@menu.context.openWithDefault": {
     "sourceHash": "32a7cca"
   },
+  "menu.context.openWithPinned": "{app} (always)",
+  "@menu.context.openWithPinned": {
+    "sourceHash": "42f77aa"
+  },
+  "menu.context.openWithAlways": "Always open .{ext} files with",
+  "@menu.context.openWithAlways": {
+    "sourceHash": "a575375"
+  },
+  "menu.context.openWithAlwaysSystem": "Use the macOS default",
+  "@menu.context.openWithAlwaysSystem": {
+    "sourceHash": "6a5833f"
+  },
   "menu.context.openWithOther": "Annan…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
@@ -649,6 +665,14 @@
   "menu.volume.ejectBusy": "Mata ut ({name}) (upptagen)",
   "@menu.volume.ejectBusy": {
     "sourceHash": "e2145a6"
+  },
+  "menu.volume.detachShare": "{platform, select, macos {Mata ut ({name})} windows {Koppla från ({name})} other {Avmontera ({name})}}",
+  "@menu.volume.detachShare": {
+    "sourceHash": "458748f"
+  },
+  "menu.volume.detachShareBusy": "{platform, select, macos {Mata ut ({name}) (upptagen)} windows {Koppla från ({name}) (upptagen)} other {Avmontera ({name}) (upptagen)}}",
+  "@menu.volume.detachShareBusy": {
+    "sourceHash": "d3578bf"
   },
   "menu.volume.ejectAll": "Mata ut alla",
   "@menu.volume.ejectAll": {

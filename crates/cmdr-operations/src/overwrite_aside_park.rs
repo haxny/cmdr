@@ -16,12 +16,13 @@
 // Only the macOS real-detach lane arms the park; elsewhere the engine's own hook is
 // all that's read, and `-D unused` is fatal on the Linux build.
 #![cfg_attr(
-    not(target_os = "macos"),
+    any(target_os = "linux", target_os = "windows", target_family = "wasm"),
     expect(dead_code, reason = "only the macOS real-detach lane arms the park")
 )]
 
+use crate::rt::Instant;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// How long a parked overwrite waits for its release before carrying on.
 pub(crate) const PARK_CAP: Duration = Duration::from_secs(30);

@@ -171,9 +171,9 @@
   "@multiRename.presets.clash": {
     "sourceHash": "7b084a2"
   },
-  "multiRename.presets.listFull": "Você tem {max, number} pré-ajustes, o máximo que o Cmdr mantém. Apague um para salvar este.",
+  "multiRename.presets.listFull": "Você tem {max, plural, one {# pré-ajuste} many {# pré-ajustes} other {# pré-ajustes}}, o máximo que o Cmdr mantém. Apague um para salvar este.",
   "@multiRename.presets.listFull": {
-    "sourceHash": "36531ed"
+    "sourceHash": "83e7c8c"
   },
   "multiRename.presets.replace": "Substituir",
   "@multiRename.presets.replace": {
@@ -194,34 +194,6 @@
   "multiRename.preset.normalizeUnicode": "Normalizar Unicode",
   "@multiRename.preset.normalizeUnicode": {
     "sourceHash": "6e1c97e"
-  },
-  "multiRename.preset.foobarAuthorYearAlbumTrack": "Author - (year) Album - track",
-  "@multiRename.preset.foobarAuthorYearAlbumTrack": {
-    "sourceHash": "fe31675"
-  },
-  "multiRename.preset.foobarArtistAlbum": "Artist - Album",
-  "@multiRename.preset.foobarArtistAlbum": {
-    "sourceHash": "144aa90"
-  },
-  "multiRename.preset.foobarAuthorYearAlbumTrackTitle": "Author - (year) Album - track title",
-  "@multiRename.preset.foobarAuthorYearAlbumTrackTitle": {
-    "sourceHash": "6234a2e"
-  },
-  "multiRename.preset.foobarReadByDiscTrackTitle": "… (read by) - disc track title",
-  "@multiRename.preset.foobarReadByDiscTrackTitle": {
-    "sourceHash": "82d5356"
-  },
-  "multiRename.preset.foobarReadByDiscTrack": "… (read by) - disc track",
-  "@multiRename.preset.foobarReadByDiscTrack": {
-    "sourceHash": "8678abb"
-  },
-  "multiRename.preset.foobarReadByPublisherDiscTrack": "… (read by, publisher) - disc track",
-  "@multiRename.preset.foobarReadByPublisherDiscTrack": {
-    "sourceHash": "3fab262"
-  },
-  "multiRename.preset.foobarSftRadioShow": "SFT radio show",
-  "@multiRename.preset.foobarSftRadioShow": {
-    "sourceHash": "5015599"
   },
   "multiRename.presetName": "Nome do pré-ajuste",
   "@multiRename.presetName": {
@@ -252,13 +224,13 @@
   "@multiRename.status.unchanged": {
     "sourceHash": "41f9d57"
   },
-  "multiRename.status.duplicate": "Mesmo nome de outro arquivo",
+  "multiRename.status.duplicate": "Mesmo nome de outro item",
   "@multiRename.status.duplicate": {
-    "sourceHash": "ff0347b"
+    "sourceHash": "1066d4b"
   },
   "multiRename.status.targetExists": "Nome já em uso",
   "@multiRename.status.targetExists": {
-    "sourceHash": "629f53b"
+    "sourceHash": "58e9841"
   },
   "multiRename.status.invalidName": "Nome inválido",
   "@multiRename.status.invalidName": {
@@ -279,66 +251,6 @@
   "multiRename.error.badRegex": "A expressão regular não é válida",
   "@multiRename.error.badRegex": {
     "sourceHash": "176cb2f"
-  },
-  "multiRename.error.foobar.unknownField": "Cmdr doesn’t know the field %{name}% (character {position})",
-  "@multiRename.error.foobar.unknownField": {
-    "sourceHash": "52fecf4"
-  },
-  "multiRename.error.foobar.unknownFunction": "Cmdr doesn’t know the function ${name} (character {position})",
-  "@multiRename.error.foobar.unknownFunction": {
-    "sourceHash": "4228e88"
-  },
-  "multiRename.error.foobar.badArguments": "${function} got the wrong number of values (character {position})",
-  "@multiRename.error.foobar.badArguments": {
-    "sourceHash": "82bbce1"
-  },
-  "multiRename.error.foobar.unclosed": "{what, select, field {A field is missing its closing “%”} bracket {A “[” is missing its closing “]”} quote {A quote is missing its closing apostrophe} function {A function is missing its closing “)”} other {A “(” is missing its closing “)”}} (character {position})",
-  "@multiRename.error.foobar.unclosed": {
-    "sourceHash": "ab1bd9b"
-  },
-  "multiRename.error.foobar.tooDeep": "The pattern nests too many sections and functions inside each other (character {position})",
-  "@multiRename.error.foobar.tooDeep": {
-    "sourceHash": "98ae052"
-  },
-  "multiRename.syntax.label": "Name mask syntax",
-  "@multiRename.syntax.label": {
-    "sourceHash": "34e242b"
-  },
-  "multiRename.syntax.cmdr": "Cmdr",
-  "@multiRename.syntax.cmdr": {
-    "sourceHash": "40c6a1b"
-  },
-  "multiRename.syntax.foobar": "foobar2000",
-  "@multiRename.syntax.foobar": {
-    "sourceHash": "6cc8688"
-  },
-  "multiRename.syntax.cmdrTooltip": "Placeholders like [N], [C], and [=tag.title]",
-  "@multiRename.syntax.cmdrTooltip": {
-    "sourceHash": "fa7ac86"
-  },
-  "multiRename.syntax.foobarTooltip": "A foobar2000 pattern as written in foobar: %artist%, [ … ], $num(…)",
-  "@multiRename.syntax.foobarTooltip": {
-    "sourceHash": "a129ed4"
-  },
-  "multiRename.syntax.switched": "The name mask looks like a foobar2000 pattern, so Cmdr reads it as one.",
-  "@multiRename.syntax.switched": {
-    "sourceHash": "5da6429"
-  },
-  "multiRename.syntax.useCmdr": "Use Cmdr syntax",
-  "@multiRename.syntax.useCmdr": {
-    "sourceHash": "7d15664"
-  },
-  "multiRename.waitingForMask": "Fix the mask to see the new names",
-  "@multiRename.waitingForMask": {
-    "sourceHash": "d07061c"
-  },
-  "multiRename.status.waitingForMask": "Waiting for a valid mask",
-  "@multiRename.status.waitingForMask": {
-    "sourceHash": "ef7072b"
-  },
-  "multiRename.foobarFields": "Insert foobar2000 field",
-  "@multiRename.foobarFields": {
-    "sourceHash": "a105d6b"
   },
   "multiRename.error.gone": "Esta pasta não está mais aberta. Feche “Renomear em lote” e abra-o de novo.",
   "@multiRename.error.gone": {
@@ -412,13 +324,17 @@
   "@multiRename.results.gone": {
     "sourceHash": "8aa255a"
   },
-  "multiRename.error.couldntWriteNames": "O Cmdr não conseguiu gravar a lista de nomes. Confira se o seu disco de inicialização tem espaço livre.",
+  "multiRename.error.couldntWriteNames": "{platform, select, macos {O Cmdr não conseguiu gravar a lista de nomes. Confira se o seu disco de inicialização tem espaço livre.} windows {O Cmdr não conseguiu gravar a lista de nomes. Confira se a sua unidade do sistema tem espaço livre.} other {O Cmdr não conseguiu gravar a lista de nomes. Confira se o seu disco do sistema tem espaço livre.}}",
   "@multiRename.error.couldntWriteNames": {
-    "sourceHash": "bb5e415"
+    "sourceHash": "aee4df7"
   },
   "multiRename.resultsTooltip": "Edite os novos nomes no seu editor de texto e depois volte aqui para usá-los.",
   "@multiRename.resultsTooltip": {
     "sourceHash": "cc9b9ff"
+  },
+  "multiRename.resultsUnavailable": "“Resultados” precisa do app Cmdr para computador: ele abre os nomes no seu editor de texto.",
+  "@multiRename.resultsUnavailable": {
+    "sourceHash": "333c543"
   },
   "multiRename.editedName": "Você digitou este nome em “Resultados”",
   "@multiRename.editedName": {
@@ -472,17 +388,17 @@
   "@multiRename.status.ready": {
     "sourceHash": "f032574"
   },
-  "multiRename.reason.duplicate": "Outro arquivo deste lote recebe o mesmo nome novo, então nenhum dos dois é renomeado.",
+  "multiRename.reason.duplicate": "Outro item deste lote recebe o mesmo nome novo, então nenhum dos dois é renomeado.",
   "@multiRename.reason.duplicate": {
-    "sourceHash": "de3e331"
+    "sourceHash": "044d085"
   },
-  "multiRename.reason.targetExists": "Um arquivo que continua nesta pasta já tem este nome, então este mantém o nome.",
+  "multiRename.reason.targetExists": "Um item que continua nesta pasta já tem este nome, então este mantém o nome.",
   "@multiRename.reason.targetExists": {
-    "sourceHash": "2356c66"
+    "sourceHash": "20972b2"
   },
-  "multiRename.reason.missing": "Este arquivo foi movido ou apagado depois que “Renomear em lote” abriu, então ficou de fora.",
+  "multiRename.reason.missing": "Este item foi movido ou apagado depois que “Renomear em lote” abriu, então ficou de fora.",
   "@multiRename.reason.missing": {
-    "sourceHash": "8697aa3"
+    "sourceHash": "3fc93af"
   },
   "multiRename.status.reading": "Lendo…",
   "@multiRename.status.reading": {
@@ -492,13 +408,13 @@
   "@multiRename.status.noValue": {
     "sourceHash": "619464f"
   },
-  "multiRename.reason.noValue": "Este arquivo não tem valor para “{field}”, então mantém o nome.",
+  "multiRename.reason.noValue": "Este item não tem valor para “{field}”, então mantém o nome.",
   "@multiRename.reason.noValue": {
-    "sourceHash": "25d9a0f"
+    "sourceHash": "42ad290"
   },
-  "multiRename.reason.noDate": "Este arquivo não tem valor para “{field}”, então mantém o nome. O editor do marcador pode usar a data da última alteração do arquivo em vez disso.",
+  "multiRename.reason.noDate": "Este item não tem valor para “{field}”, então mantém o nome. O editor do marcador pode usar a data da última alteração do item em vez disso.",
   "@multiRename.reason.noDate": {
-    "sourceHash": "239bc84"
+    "sourceHash": "c097c5e"
   },
   "multiRename.status.unreadable": "Não foi possível ler as tags",
   "@multiRename.status.unreadable": {
@@ -585,42 +501,6 @@
   "@multiRename.mediaField.tagComment": {
     "sourceHash": "44f5e3f"
   },
-  "multiRename.mediaField.tagPerformer": "Performer",
-  "@multiRename.mediaField.tagPerformer": {
-    "sourceHash": "f4b163a"
-  },
-  "multiRename.mediaField.tagComposer": "Composer",
-  "@multiRename.mediaField.tagComposer": {
-    "sourceHash": "9cb2832"
-  },
-  "multiRename.mediaField.tagPublisher": "Publisher",
-  "@multiRename.mediaField.tagPublisher": {
-    "sourceHash": "2137854"
-  },
-  "multiRename.mediaField.tagDate": "Date",
-  "@multiRename.mediaField.tagDate": {
-    "sourceHash": "99c40ab"
-  },
-  "multiRename.mediaField.tagTotalTracks": "Total tracks",
-  "@multiRename.mediaField.tagTotalTracks": {
-    "sourceHash": "5677198"
-  },
-  "multiRename.mediaField.tagTotalDiscs": "Total discs",
-  "@multiRename.mediaField.tagTotalDiscs": {
-    "sourceHash": "2f1663d"
-  },
-  "multiRename.mediaField.tagDescription": "Description",
-  "@multiRename.mediaField.tagDescription": {
-    "sourceHash": "526e008"
-  },
-  "multiRename.mediaField.tagTranslator": "Translator",
-  "@multiRename.mediaField.tagTranslator": {
-    "sourceHash": "e6fe8ee"
-  },
-  "multiRename.mediaField.tagWww": "Web address",
-  "@multiRename.mediaField.tagWww": {
-    "sourceHash": "45099c5"
-  },
   "multiRename.mediaPicker.title": "Inserir um campo",
   "@multiRename.mediaPicker.title": {
     "sourceHash": "b722b94"
@@ -701,14 +581,6 @@
   "@multiRename.mediaEditor.digitsHint": {
     "sourceHash": "d71b7d7"
   },
-  "multiRename.mediaEditor.digitsHintTrack": "Pads with leading zeros, so 2 turns 3 into 03. Leave empty to pad to the longest number in these files, like 07 for 42 tracks.",
-  "@multiRename.mediaEditor.digitsHintTrack": {
-    "sourceHash": "9931936"
-  },
-  "multiRename.mediaEditor.digitsInvalid": "Type how many digits, like 2, or zeros, like 00.",
-  "@multiRename.mediaEditor.digitsInvalid": {
-    "sourceHash": "6f1da7c"
-  },
   "multiRename.mediaEditor.characters": "Caracteres",
   "@multiRename.mediaEditor.characters": {
     "sourceHash": "6fac39e"
@@ -765,9 +637,9 @@
   "@multiRename.selectionChanged": {
     "sourceHash": "357470f"
   },
-  "multiRename.swapsSkipped": "O Cmdr ignorou {count, plural, one {# renomeação que troca} many {# renomeações que trocam} other {# renomeações que trocam}} nomes. Faça essas renomeações uma de cada vez.",
+  "multiRename.swapsSkipped": "O Cmdr ignorou {count, plural, one {# renomeação que troca} many {# renomeações que trocam} other {# renomeações que trocam}} nomes. Renomeie esses itens um de cada vez.",
   "@multiRename.swapsSkipped": {
-    "sourceHash": "49fb1cc"
+    "sourceHash": "abcdcce"
   },
   "multiRename.archiveTitle": "“Renomear em lote” não funciona dentro de arquivos compactados",
   "@multiRename.archiveTitle": {
@@ -1052,6 +924,138 @@
   "multiRename.placeholderHelp.rangeEditHint": "Coloque o cursor de texto em um marcador como [N] e pressione ↓ para escolher os caracteres dele.",
   "@multiRename.placeholderHelp.rangeEditHint": {
     "sourceHash": "f1ef6fc"
+  },
+  "multiRename.preset.foobarAuthorYearAlbumTrack": "Author - (year) Album - track",
+  "@multiRename.preset.foobarAuthorYearAlbumTrack": {
+    "sourceHash": "fe31675"
+  },
+  "multiRename.preset.foobarArtistAlbum": "Artist - Album",
+  "@multiRename.preset.foobarArtistAlbum": {
+    "sourceHash": "144aa90"
+  },
+  "multiRename.preset.foobarAuthorYearAlbumTrackTitle": "Author - (year) Album - track title",
+  "@multiRename.preset.foobarAuthorYearAlbumTrackTitle": {
+    "sourceHash": "6234a2e"
+  },
+  "multiRename.preset.foobarReadByDiscTrackTitle": "… (read by) - disc track title",
+  "@multiRename.preset.foobarReadByDiscTrackTitle": {
+    "sourceHash": "82d5356"
+  },
+  "multiRename.preset.foobarReadByDiscTrack": "… (read by) - disc track",
+  "@multiRename.preset.foobarReadByDiscTrack": {
+    "sourceHash": "8678abb"
+  },
+  "multiRename.preset.foobarReadByPublisherDiscTrack": "… (read by, publisher) - disc track",
+  "@multiRename.preset.foobarReadByPublisherDiscTrack": {
+    "sourceHash": "3fab262"
+  },
+  "multiRename.preset.foobarSftRadioShow": "SFT radio show",
+  "@multiRename.preset.foobarSftRadioShow": {
+    "sourceHash": "5015599"
+  },
+  "multiRename.error.foobar.unknownField": "Cmdr doesn’t know the field %{name}% (character {position})",
+  "@multiRename.error.foobar.unknownField": {
+    "sourceHash": "52fecf4"
+  },
+  "multiRename.error.foobar.unknownFunction": "Cmdr doesn’t know the function ${name} (character {position})",
+  "@multiRename.error.foobar.unknownFunction": {
+    "sourceHash": "4228e88"
+  },
+  "multiRename.error.foobar.badArguments": "${function} got the wrong number of values (character {position})",
+  "@multiRename.error.foobar.badArguments": {
+    "sourceHash": "82bbce1"
+  },
+  "multiRename.error.foobar.unclosed": "{what, select, field {A field is missing its closing “%”} bracket {A “[” is missing its closing “]”} quote {A quote is missing its closing apostrophe} function {A function is missing its closing “)”} other {A “(” is missing its closing “)”}} (character {position})",
+  "@multiRename.error.foobar.unclosed": {
+    "sourceHash": "ab1bd9b"
+  },
+  "multiRename.error.foobar.tooDeep": "The pattern nests too many sections and functions inside each other (character {position})",
+  "@multiRename.error.foobar.tooDeep": {
+    "sourceHash": "98ae052"
+  },
+  "multiRename.syntax.label": "Name mask syntax",
+  "@multiRename.syntax.label": {
+    "sourceHash": "34e242b"
+  },
+  "multiRename.syntax.cmdr": "Cmdr",
+  "@multiRename.syntax.cmdr": {
+    "sourceHash": "40c6a1b"
+  },
+  "multiRename.syntax.foobar": "foobar2000",
+  "@multiRename.syntax.foobar": {
+    "sourceHash": "6cc8688"
+  },
+  "multiRename.syntax.cmdrTooltip": "Placeholders like [N], [C], and [=tag.title]",
+  "@multiRename.syntax.cmdrTooltip": {
+    "sourceHash": "fa7ac86"
+  },
+  "multiRename.syntax.foobarTooltip": "A foobar2000 pattern as written in foobar: %artist%, [ … ], $num(…)",
+  "@multiRename.syntax.foobarTooltip": {
+    "sourceHash": "a129ed4"
+  },
+  "multiRename.syntax.switched": "The name mask looks like a foobar2000 pattern, so Cmdr reads it as one.",
+  "@multiRename.syntax.switched": {
+    "sourceHash": "5da6429"
+  },
+  "multiRename.syntax.useCmdr": "Use Cmdr syntax",
+  "@multiRename.syntax.useCmdr": {
+    "sourceHash": "7d15664"
+  },
+  "multiRename.waitingForMask": "Fix the mask to see the new names",
+  "@multiRename.waitingForMask": {
+    "sourceHash": "d07061c"
+  },
+  "multiRename.status.waitingForMask": "Waiting for a valid mask",
+  "@multiRename.status.waitingForMask": {
+    "sourceHash": "ef7072b"
+  },
+  "multiRename.foobarFields": "Insert foobar2000 field",
+  "@multiRename.foobarFields": {
+    "sourceHash": "a105d6b"
+  },
+  "multiRename.mediaField.tagPerformer": "Performer",
+  "@multiRename.mediaField.tagPerformer": {
+    "sourceHash": "f4b163a"
+  },
+  "multiRename.mediaField.tagComposer": "Composer",
+  "@multiRename.mediaField.tagComposer": {
+    "sourceHash": "9cb2832"
+  },
+  "multiRename.mediaField.tagPublisher": "Publisher",
+  "@multiRename.mediaField.tagPublisher": {
+    "sourceHash": "2137854"
+  },
+  "multiRename.mediaField.tagDate": "Date",
+  "@multiRename.mediaField.tagDate": {
+    "sourceHash": "99c40ab"
+  },
+  "multiRename.mediaField.tagTotalTracks": "Total tracks",
+  "@multiRename.mediaField.tagTotalTracks": {
+    "sourceHash": "5677198"
+  },
+  "multiRename.mediaField.tagTotalDiscs": "Total discs",
+  "@multiRename.mediaField.tagTotalDiscs": {
+    "sourceHash": "2f1663d"
+  },
+  "multiRename.mediaField.tagDescription": "Description",
+  "@multiRename.mediaField.tagDescription": {
+    "sourceHash": "526e008"
+  },
+  "multiRename.mediaField.tagTranslator": "Translator",
+  "@multiRename.mediaField.tagTranslator": {
+    "sourceHash": "e6fe8ee"
+  },
+  "multiRename.mediaField.tagWww": "Web address",
+  "@multiRename.mediaField.tagWww": {
+    "sourceHash": "45099c5"
+  },
+  "multiRename.mediaEditor.digitsHintTrack": "Pads with leading zeros, so 2 turns 3 into 03. Leave empty to pad to the longest number in these files, like 07 for 42 tracks.",
+  "@multiRename.mediaEditor.digitsHintTrack": {
+    "sourceHash": "9931936"
+  },
+  "multiRename.mediaEditor.digitsInvalid": "Type how many digits, like 2, or zeros, like 00.",
+  "@multiRename.mediaEditor.digitsInvalid": {
+    "sourceHash": "6f1da7c"
   },
   "multiRename.tags.reading": "Reading tags…",
   "@multiRename.tags.reading": {

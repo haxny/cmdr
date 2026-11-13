@@ -3,7 +3,7 @@
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::metadata::UserFlags;
-use cmdr_fs::volume::{SpaceInfo, VolumeError};
+use cmdr_fs::volume::{Presence, SpaceInfo, VolumeError};
 use smb2::FileAttributes;
 
 /// Converts an `smb2::FileTime` to seconds since the Unix epoch, matching
@@ -86,11 +86,19 @@ pub(super) fn fs_info_to_space_info(info: &smb2::client::tree::FsInfo) -> SpaceI
     SpaceInfo::bounded(info.total_bytes, info.free_bytes)
 }
 
+/// What a `stat` said about presence, classified by [`map_smb_error`] so "not
+/// there" means exactly what a `NotFound` means everywhere else. ❗ A refusal
+/// (`ACCESS_DENIED`, a QNAP folder this account may not read) is `Unknown`, ❌
+/// never `Absent`: the pane read that as "deleted" and walked to the parent (#1018).
+pub(super) fn stat_presence<T>(stat: Result<T, smb2::Error>, path: &str) -> Presence {
+    Presence::of(&stat.map_err(|e| map_smb_error(e, path)))
+}
+
 /// Converts an `smb2::Error` to `VolumeError`, for an operation on `path`.
 ///
 /// ❗ **`path` is the payload, not context.** [`VolumeError::NotFound`],
 /// [`VolumeError::PermissionDenied`], [`VolumeError::AlreadyExists`],
-/// [`VolumeError::IsADirectory`], and [`VolumeError::DeletePending`] are defined
+/// [`VolumeError::IsADirectory`], [`VolumeError::DeletePending`], and [`VolumeError::FileInUse`] are defined
 /// to carry the path (`cmdr-fs/src/volume/types.rs`), and the transfer layer takes
 /// that literally: `map_volume_error` forwards the string straight into
 /// `SourceNotFound { path }`, which the frontend renders as the name of the file
@@ -139,10 +147,25 @@ pub(super) fn map_smb_error(err: smb2::Error, path: &str) -> VolumeError {
         };
     }
 
+    // Cmdr's own requirement the session can't meet. Read by variant: smb2 files it under
+    // `ErrorKind::Unsupported` beside `EncryptionUnavailable`. Typed, never an `IoError`: the
+    // reconnect backoff would retry an answer that can't change on its own (#966).
+    if matches!(err, smb2::Error::EncryptionRequired) {
+        return VolumeError::EncryptionRequired(path.to_string());
+    }
+    // The share's own requirement, under the same `Unsupported` kind, so by variant too (#931).
+    if matches!(err, smb2::Error::EncryptionUnavailable { .. }) {
+        return VolumeError::EncryptionUnavailable(path.to_string());
+    }
+
     match err.kind() {
         ErrorKind::NotFound => VolumeError::NotFound(path.to_string()),
         ErrorKind::AlreadyExists => VolumeError::AlreadyExists(path.to_string()),
         ErrorKind::IsADirectory => VolumeError::IsADirectory(path.to_string()),
+        // `STATUS_SHARING_VIOLATION` or `STATUS_FILE_LOCK_CONFLICT`: someone else has
+        // the file open (another app, another machine, the NAS itself), so asking
+        // again meets the same handle until it closes (cmdr-reports#110).
+        ErrorKind::SharingViolation => VolumeError::FileInUse(path.to_string()),
         ErrorKind::AccessDenied
         | ErrorKind::AuthRequired
         | ErrorKind::SigningRequired
@@ -169,6 +192,13 @@ pub(super) fn map_smb_error(err: smb2::Error, path: &str) -> VolumeError {
         ErrorKind::InvalidName => VolumeError::InvalidName(err.to_string().into()),
         // Typed, never an `IoError`: a refused reply isn't a transport blip to retry.
         ErrorKind::SignatureInvalid => VolumeError::SignatureInvalid(err.to_string().into()),
+        // The same: a negotiation the server didn't confirm isn't a blip, and asking again asks the
+        // same server (#931).
+        ErrorKind::NegotiateValidationFailed => VolumeError::NegotiationInvalid(err.to_string().into()),
+        // A held reader or a download came back after a reconnect to a file that's no longer the
+        // version it was reading, so smb2 refused to splice the two (`resume.rs`). The viewer
+        // reloads on it; a copy stops rather than publish a mix.
+        ErrorKind::FileChanged => VolumeError::SourceChanged(path.to_string()),
         _ => VolumeError::IoError {
             raw_os_error: local_errno(&err),
             message: err.to_string().into(),

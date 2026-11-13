@@ -12,21 +12,21 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "In der App: Drücke <chip>{key}</chip>, um hierher zu springen",
+  "downloads.toast.inAppHint": "In der App: Drücke <chip></chip>, um hierher zu springen",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "5b70d9c"
+    "sourceHash": "c579b1f"
   },
   "downloads.toast.globalHint": "In <em>jeder</em> App (globaler Kurzbefehl): drücke <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "Spring mit <inApp>{inAppKey}</inApp> in der App, <global>{globalKey}</global> global.",
+  "downloads.toast.summaryBoth": "Spring mit <inApp></inApp> in der App, <global>{globalKey}</global> global.",
   "@downloads.toast.summaryBoth": {
-    "sourceHash": "59c4131"
+    "sourceHash": "a53ec51"
   },
-  "downloads.toast.summaryInApp": "Spring mit <inApp>{inAppKey}</inApp> in der App.",
+  "downloads.toast.summaryInApp": "Spring mit <inApp></inApp> in der App.",
   "@downloads.toast.summaryInApp": {
-    "sourceHash": "2c0fd22"
+    "sourceHash": "f73c3e3"
   },
   "downloads.toast.summaryGlobal": "Spring mit <global>{globalKey}</global> global.",
   "@downloads.toast.summaryGlobal": {
@@ -72,9 +72,9 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "Cmdr benötigt vollständigen Festplattenzugriff, um deinen Downloads-Ordner zu überwachen.",
+  "downloads.fda.message": "{platform, select, macos {Cmdr benötigt vollständigen Festplattenzugriff, um deinen Downloads-Ordner zu überwachen.} other {Cmdr kann deinen Downloads-Ordner nicht überwachen. Prüfe, ob der Ordner existiert und ob du ihn öffnen kannst.}}",
   "@downloads.fda.message": {
-    "sourceHash": "82c82c6"
+    "sourceHash": "dd37803"
   },
   "downloads.fda.dismiss": "Schließen",
   "@downloads.fda.dismiss": {
@@ -133,9 +133,9 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "Füge eine Sondertaste hinzu (⌘, ⌃, ⌥ oder ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Füge eine Sondertaste hinzu (⌘, ⌃, ⌥ oder ⇧)} windows {Füge eine Sondertaste hinzu (Strg, Alt, Umschalt oder Win)} other {Füge eine Sondertaste hinzu (Strg, Alt, Umschalt oder Super)}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "28a5ba2"
+    "sourceHash": "a56bd6c"
   },
   "downloads.toggleDescription.bound": "Drücke {binding} aus jeder App, um zu deinem neuesten Download zu springen.",
   "@downloads.toggleDescription.bound": {

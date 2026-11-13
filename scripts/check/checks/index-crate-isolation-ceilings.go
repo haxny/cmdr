@@ -154,9 +154,11 @@ var surfaceGuardedCrates = []struct {
 		// addresses proven one share): why, in that same DETAILS section.
 		// Root 16 -> 17 for `LinkConsents` (a DFS link's sign-in on another host needs a
 		// person's yes, and the app holds the record): why, in that same DETAILS section.
+		// Root 17 -> 18 for `SmbEncryption` (#932: "Always require SMB encryption", the
+		// app's setting OR the managed policy): why, in that same DETAILS section.
 		Name: "cmdr-smb",
 		Ceilings: surfaceCeilings{
-			RootPromises:   17,
+			RootPromises:   18,
 			PublicModules:  4,
 			SubsystemItems: 23,
 		},
@@ -374,10 +376,15 @@ var surfaceGuardedCrates = []struct {
 		// pass brings (Finder tags, packages macOS reports, #385). It folded
 		// `apply_tags` into `apply_row_facts`, so the packages pass cost a type
 		// rather than a 48th method, and the next such pass is one more variant.
+		//
+		// 39th-41st root promises, 2026-11-04: `SearchSortRow`, `SearchSortAnswer`,
+		// and `sort_search_rows`, a search-results pane's order. Both hosts answer
+		// `sort_search_results` (the desktop and the browser demo), and the order is
+		// this crate's comparator, so the rows and the one sort live beside it.
 		Name:       "cmdr-listing",
 		HandleType: "Listings",
 		Ceilings: surfaceCeilings{
-			RootPromises:   38,
+			RootPromises:   41,
 			HandleMethods:  47,
 			PublicModules:  1,
 			SubsystemItems: 20,
@@ -400,6 +407,53 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-11-04, at the extraction (#302), and set to exactly what the
+		// crate exposes, with no headroom.
+		//
+		// Ten root promises: the store (`FontMetricsStore`, `FontMetrics`), the wire
+		// zip and its error (`widths_from_parallel`, `FontMetricsError`), and the Brief
+		// query (`BriefColumnsQuery`, `compute_brief_column_text_widths`) with its
+		// answer and three error types. The handle is `FontMetricsStore`: `new`,
+		// `insert`, `extend_with`, `contains`. No public module. Item-by-item:
+		// `crates/cmdr-brief-columns/DETAILS.md` § "The public surface is capped".
+		Name:       "cmdr-brief-columns",
+		HandleType: "FontMetricsStore",
+		Ceilings: surfaceCeilings{
+			RootPromises:   10,
+			HandleMethods:  4,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-11-04, once the browser demo hosts the crate (#302), and set to
+		// exactly what it exposes, with no headroom. The surface is the app's
+		// `file_viewer/` before the move, kept so every `crate::file_viewer::…` path in
+		// the app stands (`file_viewer/mod.rs` re-exports the core):
+		//
+		// - 55 root promises: the IPC wire types `bindings.ts` exports (open, rows,
+		//   status, search, encodings, Markdown, media facts, `ViewerError`), the
+		//   backend trait and seek types `tools/read/inspect` drives headless, and
+		//   `Viewer` itself.
+		// - 28 `Viewer` methods: one per viewer command in `commands/file_viewer.rs`
+		//   (the demo's `viewer.rs` answers the same names), plus the window
+		//   registry, the pending opens, and `tokens` for the thumbnails.
+		// - 21 public modules and their 135 items: the host seams (`host/`, six
+		//   traits), the media and Markdown modules the app's scheme handler,
+		//   thumbnails, and Markdown image fetches reach, `headless` for inspect,
+		//   and the native-only `watcher`.
+		//
+		// Trimming the modules to facades is open work, ❌ not a reason to raise these.
+		Name:       "cmdr-viewer",
+		HandleType: "Viewer",
+		Ceilings: surfaceCeilings{
+			RootPromises:   55,
+			HandleMethods:  28,
+			PublicModules:  21,
+			SubsystemItems: 135,
+		},
+	},
+	{
 		// Measured 2026-10-16, at the extraction, and set to exactly what the crate
 		// exposes, with no headroom (David approved the rule in the #415 plan).
 		//
@@ -411,13 +465,16 @@ var surfaceGuardedCrates = []struct {
 		// the pre-flight, the IPC command), and the mount probes (`filesystem_kind`,
 		// `mount_table`, `statfs`, `nsurl` on macOS, `linux_mounts` on Linux, all
 		// counted whatever the platform). Most of the 39 items are `linux_mounts`'
-		// `/proc/mounts` readers and the mount-table records. Item-by-item:
-		// `crates/cmdr-local/DETAILS.md` § "The public surface is capped".
+		// `/proc/mounts` readers and the mount-table records. Raised to 13 / 10 / 41
+		// on 2026-11-11 for `mounts` (`list`, `is_mount_point`), the one door to the
+		// mount table, so the write engine stops naming the OS; the per-OS modules
+		// stay public while the app's volume code still reads their records.
+		// Item-by-item: `crates/cmdr-local/DETAILS.md` § "The public surface is capped".
 		Name: "cmdr-local",
 		Ceilings: surfaceCeilings{
-			RootPromises:   12,
-			PublicModules:  9,
-			SubsystemItems: 39,
+			RootPromises:   13,
+			PublicModules:  10,
+			SubsystemItems: 41,
 		},
 	},
 	{
@@ -426,7 +483,12 @@ var surfaceGuardedCrates = []struct {
 		// crate exposes, with no headroom (David approved the rule, and that one
 		// re-measure, in the #415 plan). Tightened to 71 items on 2026-10-20, when
 		// four accessors only the crate's own tests call went behind `cfg(test)`
-		// (#467).
+		// (#467). Raised to 7 handle methods and 79 items on 2026-11-07 for the
+		// item tree's backfill (#1033): `tree_backfills` (the per-log registry the
+		// tree view and both hosts share), and in `query` the backfill job and its
+		// four wire types plus `BackfillRegistry`, `BackfillProgress`, and
+		// `UnbuiltReason`. Start and cancel folded onto `TreeBackfill::start` and the
+		// registry instead of two more handle methods.
 		//
 		// The 11 root promises are `OperationLog`, `OpJournal`, `OpenError`,
 		// `new_operation_id`, and the seven public modules: `store` and `query` (the
@@ -436,16 +498,35 @@ var surfaceGuardedCrates = []struct {
 		// planner, its `RollbackRunner` / `VolumeLookup` traits, and the fail-safe
 		// verdicts the engine's in-flight reversals share), and `retention`.
 		// `HandleMethods` counts `detached`, `open`, `set_recording`, `writer`,
-		// `spawn_retention`, and `journal_open`; the `testing`-gated `set_journal`
+		// `spawn_retention`, `journal_open`, and `tree_backfills`; the `testing`-gated `set_journal`
 		// counts apart. Item-by-item:
 		// `crates/cmdr-operation-log/DETAILS.md` § "The public surface is capped".
+		//
+		// Raised 79 -> 92 on 2026-11-07 for ONE concept, the Operation log's item
+		// tree (#1033), whose window both hosts answer from the crate (16 items, three
+		// of them the backfill's, counted once): `query`'s
+		// `operation_tree` and the wire vocabulary its request and answer are made
+		// of (the request, the view, a row, its key, role, checkbox, tally, and
+		// unexpandable reason, the summary state with the backfill's progress and
+		// unbuilt reason, the registry the host keeps, and the selection: base,
+		// toggle, selection). Every one crosses into `bindings.ts`; a host-side copy
+		// of any would let the desktop and the demo drift.
+		//
+		// Raised 92 -> 95 on 2026-11-08 for partial rollback (#1033), the engine half
+		// of that same tree: in `rollback`, `rollback_operation_with_selection` (the
+		// gate, which normalizes and refuses a selection), `execute_rollback_with_selection`
+		// (the run, which `cmdr-operations`' managed dispatch calls), and
+		// `SelectionRefusal` (the typed reason inside `RollbackRefusal::Selection`,
+		// which crosses into `bindings.ts`). `rollback_operation` and `execute_rollback`
+		// stay as their `None` wrappers on purpose: about 20 callers across both crates
+		// and the app's backend suites reverse a whole op and stay byte-identical.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
-			HandleMethods:  6,
+			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 71,
+			SubsystemItems: 95,
 		},
 	},
 	{
@@ -453,6 +534,15 @@ var surfaceGuardedCrates = []struct {
 		// the bench moved in and the test-only verbs left the handle; each time set
 		// to exactly what the crate exposes, with no headroom (David approved the
 		// rule in the #415 plan).
+		//
+		// Raised to 90 root promises and 59 handle methods on 2026-11-05 for the
+		// home-folder guard: `home_folder_guard` and its `HomeFolderAction` let
+		// the frontend ask BEFORE a delete or move dialog or a folder's rename
+		// editor renders, so no confirm UI ever shows for a refusal the starts
+		// would make anyway. No existing verb answers "would this refuse?"
+		// without starting something, and a frontend copy of the rule would let
+		// MCP drift from it. `crates/cmdr-operations/DETAILS.md` § "The public
+		// surface is capped".
 		//
 		// Raised to 89 on 2026-10-27 for `LandingClash`, the typed answer of
 		// `TransferLeaves::check_landings`: the agent's proposal asks the start's
@@ -479,8 +569,8 @@ var surfaceGuardedCrates = []struct {
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   89,
-			HandleMethods:  58,
+			RootPromises:   90,
+			HandleMethods:  59,
 			PublicModules:  1,
 			SubsystemItems: 25,
 		},
@@ -501,6 +591,127 @@ var surfaceGuardedCrates = []struct {
 			RootPromises:   5,
 			PublicModules:  0,
 			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-11-04, at the extraction, and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// The 32 root promises are the nine public modules plus the flat re-exports
+		// the host names: the arena and its builder, the name rules and the search
+		// context, the seam (its two traits, typed errors, `ResolvedScope`, and
+		// `search_covered`), and the wire types. The modules keep their app-side
+		// paths (`crate::search::matcher`, ...) through the host's re-export, and each
+		// item in them is `pub` only because the host's routing, live run, MCP
+		// tools, or tests reach it; the rest stays `pub(crate)`. The `testing`-gated
+		// fixtures count apart. Item-by-item: `crates/cmdr-search/DETAILS.md` §
+		// "The public surface is capped".
+		//
+		// Raised 2026-11-04 by one module (`run`) and its 18 items, when a live
+		// run's reporting joined the crate: the registry as a value (`SearchRuns`,
+		// `LiveRun`, `RunOrigin`), `ResultStream` and its sink (`RunSink` plus the
+		// three facts it hears), the five run-state DTOs, the terminal report's
+		// inputs (`CoverageFacts`, `UnreadableGround`, `UnresolvedScope`), and the
+		// two batch constants the host's pump and tests read. Each is a seam a second
+		// host (the browser demo) needs to say what a desktop run says without
+		// re-implementing it, so the wider surface is the better design.
+		//
+		// Raised 2026-11-04, `RootPromises` 33 -> 36, for ONE concept the search-crate
+		// plan names public: a source over rows held in memory (`MemorySource`, the
+		// `MemoryRow` it's built from, and `MemorySourceError`, why rows can't form a
+		// tree). The browser demo's host builds one from its in-memory volume; its
+		// module stays private, so the three are the whole promise.
+		//
+		// Raised 2026-11-04 by one module (`history`) and its eight items: a recent
+		// search (`HistoryEntry`, `HistoryMode`, `HistoryFilters`), the default cap,
+		// and the three canonical-key helpers the desktop's Selection history shares
+		// (`normalize_query`, `filters_fingerprint`, `flag`, plus `HistoryMode::as_str`).
+		// Both hosts keep a recents list with one dedupe key, so the key is the crate's.
+		//
+		// Raised 2026-11-04 by one module (`translate`) and its 13 flat re-exports,
+		// when the natural-language pipeline left the app: the prompt, the reply's
+		// parser and fallback, the assembler's five builders, the ISO date reader the
+		// MCP tool uses, the two DTOs, and `LocalDays` (the host's calendar). Its
+		// submodules stay private, so these are the whole promise; the host supplies
+		// the clock and zone, which is why the pipeline could leave the app at all.
+		Name: "cmdr-search",
+		Ceilings: surfaceCeilings{
+			RootPromises:   38,
+			PublicModules:  12,
+			SubsystemItems: 125,
+		},
+	},
+	{
+		// Measured 2026-11-11, at creation, and set to exactly what the crate exposes,
+		// with no headroom.
+		//
+		// One root promise, `emit`, the call every member's build script makes. The
+		// cfg names and the host-OS list stay private: a member asks the cfg, never
+		// the list, so the list can't be copied out and drift. A second item is a
+		// second way to decide the platform, argued in
+		// `crates/cmdr-platform-cfg/DETAILS.md` first.
+		Name: "cmdr-platform-cfg",
+		Ceilings: surfaceCeilings{
+			RootPromises:   1,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-11-04, at the extraction, and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// Three root promises, the sort vocabulary a pane asks with: `SortColumn`,
+		// `SortOrder`, and `DirectorySortMode`. No methods, no public module. A new
+		// item here is vocabulary every sort site sees, so it's argued in
+		// `crates/cmdr-sort/DETAILS.md` first.
+		Name: "cmdr-sort",
+		Ceilings: surfaceCeilings{
+			RootPromises:   3,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-11-04, at the extraction (#302), and set to exactly what the
+		// crate exposes, with no headroom.
+		//
+		// Five root promises, the rules of a most-recently-used list: the
+		// `RecentItem` trait an entry implements, and the four list verbs (`add_to`,
+		// `trim_to`, `remove_from`, `dedupe_keeping_newest`). No public module. A
+		// list's file and locks are the host's, so a persistence item here is a design
+		// change, argued in `crates/cmdr-recents/DETAILS.md` first.
+		Name: "cmdr-recents",
+		Ceilings: surfaceCeilings{
+			RootPromises:   5,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-11-05, when the sessions, media reads, and apply joined the
+		// pure engine, and set to exactly what the crate exposes, with no headroom.
+		// Argued in `crates/cmdr-multi-rename/DETAILS.md` § "The public surface".
+		//
+		// 13 root promises: ten modules (`error`, `history`, `mask`, `media`,
+		// `names_file`, `plan`, `presets`, `run`, `session`, `transform`), whose
+		// paths the wire types keep for the app's `bindings.ts`, plus the engine
+		// (`MultiRename`) and the host seam (`MultiRenameHost`, `RenamePlace`). The
+		// handle's 18 methods are one per thing the sheet asks a session (open, the
+		// media read's start, progress, overview, samples, and priority, preview,
+		// page, row move, range samples, Results' write, read, and clear, the spec
+		// for the history, apply, close), plus `builder` and `media_over` for the
+		// MCP tool. The 110 module items are the wire types, the loader seam a host
+		// fills (`Loader`, `FileJob`, `FileReader`, `ProgressEmit`), the
+		// `SessionMedia` calls the MCP tool shares, and the pure engine's tokens,
+		// list ops, and Results file. A wider surface is argued in that DETAILS first.
+		Name:       "cmdr-multi-rename",
+		HandleType: "MultiRename",
+		Ceilings: surfaceCeilings{
+			RootPromises:   13,
+			HandleMethods:  18,
+			PublicModules:  10,
+			SubsystemItems: 110,
 		},
 	},
 }

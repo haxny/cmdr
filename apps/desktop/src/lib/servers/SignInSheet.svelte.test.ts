@@ -9,10 +9,10 @@
  */
 
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { mount, tick } from 'svelte'
-import SignInSheet from './SignInSheet.svelte'
-import type { SignInAttemptOutcome, SignInSheetRequest, SignInSubmission } from './sign-in-contract'
+import { tick } from 'svelte'
+import type { SignInAttemptOutcome, SignInSubmission } from './sign-in-contract'
 import { systemStrings } from '#lib/system-strings.svelte.js'
+import { buttonSaying, exactButton, flush, protocolTab, renderSheet, typeInto } from './test-helpers'
 
 vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -25,7 +25,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   getWebdavUnattendedReconnect: vi.fn(() => Promise.resolve('possible')),
   forgetServerSecret: vi.fn(() => Promise.resolve(true)),
   updateSavedServer: vi.fn(() => Promise.resolve({ outcome: 'saved' })),
-  savedServerId: vi.fn(() => Promise.resolve('sftp-nas-local-22-ada')),
+  savedServerId: vi.fn(() => Promise.resolve('sftp-nas-local-22-test_user_1')),
   updateSavedSmbHost: vi.fn(() => Promise.resolve({ outcome: 'saved' })),
   saveSftpCredentials: vi.fn(() => Promise.resolve()),
   saveWebdavCredentials: vi.fn(() => Promise.resolve()),
@@ -40,10 +40,10 @@ afterEach(() => {
 
 const endpoint = {
   protocol: 'sftp' as const,
-  displayName: 'Naspolya',
-  address: 'ada@nas.local:22',
-  host: 'nas.local',
-  username: 'ada',
+  displayName: 'Testnas',
+  address: 'test_user_1@testnas.local:22',
+  host: 'testnas.local',
+  username: 'test_user_1',
 }
 
 let submissions: SignInSubmission[] = []
@@ -51,59 +51,6 @@ let submissions: SignInSubmission[] = []
 beforeEach(() => {
   submissions = []
 })
-
-/** Drains the sheet's `onMount` seeding and any attempt in flight. */
-async function flush(times = 8) {
-  for (let i = 0; i < times; i++) {
-    await Promise.resolve()
-    await tick()
-  }
-}
-
-async function renderSheet(request: SignInSheetRequest) {
-  const target = document.createElement('div')
-  document.body.appendChild(target)
-  const done: unknown[] = []
-  mount(SignInSheet, {
-    target,
-    props: {
-      request,
-      onDone: (result) => {
-        done.push(result)
-      },
-    },
-  })
-  await flush()
-  return { target, done }
-}
-
-function typeInto(input: HTMLInputElement, value: string) {
-  input.value = value
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-}
-
-/** The sheet's own buttons live in the portalled dialog, not under `target`. */
-function buttonSaying(text: string): HTMLButtonElement {
-  const match = [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes(text))
-  if (!match) throw new Error(`no button saying ${text}`)
-  return match
-}
-
-/** The button whose whole label is `text`, for a label another button's contains. */
-function exactButton(text: string): HTMLButtonElement {
-  const match = [...document.body.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
-  if (!match) throw new Error(`no button saying exactly ${text}`)
-  return match
-}
-
-/** The protocol tab labelled `label`, which only the person ever moves. */
-function protocolTab(label: string): HTMLButtonElement {
-  const match = [...document.body.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
-    (b) => b.textContent.trim() === label,
-  )
-  if (!match) throw new Error(`no protocol tab saying ${label}`)
-  return match
-}
 
 async function pickProtocol(label: string) {
   protocolTab(label).click()
@@ -129,7 +76,7 @@ describe('SignInSheet: where the caret starts', () => {
     await renderSheet({
       mode: 'sign-in',
       remembered: true,
-      endpoint: { ...endpoint, username: 'ada' },
+      endpoint: { ...endpoint, username: 'test_user_1' },
       shape: { kind: 'username_password', guestAllowed: false },
       attempt,
     })
@@ -170,7 +117,7 @@ describe('SignInSheet: the refusal it opens with', () => {
       attempt,
     })
     expect(document.body.querySelector('#sign-in-secret-refusal')?.textContent).toContain(
-      'That password didn’t work for ada',
+      'That password didn’t work for test_user_1',
     )
   })
 })
@@ -195,7 +142,7 @@ describe('SignInSheet: a refusal', () => {
     // read as being about the whole form, which is a puzzle rather than an
     // instruction.
     const inline = document.body.querySelector('#sign-in-secret-refusal')
-    expect(inline?.textContent).toContain('That password didn’t work for ada')
+    expect(inline?.textContent).toContain('That password didn’t work for test_user_1')
     expect(secret?.getAttribute('aria-invalid')).toBe('true')
     expect(secret?.getAttribute('aria-describedby')).toBe('sign-in-secret-refusal')
 
@@ -218,7 +165,7 @@ describe('SignInSheet: a refusal', () => {
 
     const alert = document.body.querySelector('.form-refusal')
     expect(alert?.getAttribute('role')).toBe('alert')
-    expect(alert?.textContent).toContain('Cmdr couldn’t reach nas.local.')
+    expect(alert?.textContent).toContain('Cmdr couldn’t reach testnas.local.')
   })
 
   it('lets the person try again when an attempt breaks down instead of answering', async () => {
@@ -233,7 +180,7 @@ describe('SignInSheet: a refusal', () => {
     await flush()
 
     expect(buttonSaying('Sign in').disabled).toBe(false)
-    expect(document.body.querySelector('.form-refusal')?.textContent).toContain('Cmdr couldn’t reach nas.local.')
+    expect(document.body.querySelector('.form-refusal')?.textContent).toContain('Cmdr couldn’t reach testnas.local.')
   })
 
   it('offers the secret exactly once per press, and never a username the shape calls read-only', async () => {
@@ -289,11 +236,11 @@ describe('SignInSheet: connected, but the password was not kept', () => {
   })
 })
 
-/** A first-contact SSH host key for `nas.local`, as the sheet's trust step takes it. */
+/** A first-contact SSH host key for `testnas.local`, as the sheet's trust step takes it. */
 const hostKey = (fingerprint: string) =>
   ({
     subject: 'host_key',
-    prompt: { host: 'nas.local', port: 22, algorithm: 'ssh-ed25519', fingerprint, kind: 'unknown' },
+    prompt: { host: 'testnas.local', port: 22, algorithm: 'ssh-ed25519', fingerprint, kind: 'unknown' },
   }) as const
 
 describe('SignInSheet: the host-key step', () => {
@@ -302,7 +249,7 @@ describe('SignInSheet: the host-key step', () => {
     const approve = vi.mocked(approveSftpHostKey)
     approve.mockResolvedValueOnce({
       outcome: 'superseded',
-      host: 'nas.local',
+      host: 'testnas.local',
       port: 22,
       algorithm: 'ssh-ed25519',
       fingerprint: 'SHA256:THE-REAL-ONE',
@@ -328,7 +275,7 @@ describe('SignInSheet: the host-key step', () => {
     // that CHANGED never wears first contact's plain primary button.
     expect(document.body.textContent).toContain('SHA256:THE-REAL-ONE')
     expect(document.body.textContent).not.toContain('SHA256:THE-ONE-ON-SCREEN')
-    expect(document.body.textContent).toContain('The key for nas.local changed')
+    expect(document.body.textContent).toContain('The key for testnas.local changed')
   })
 
   /**
@@ -409,7 +356,7 @@ describe('SignInSheet: Add and Add and open', () => {
   it('offers Add beside the primary Add and open, and Enter means Add and open', async () => {
     await renderSheet({ mode: 'add', attempt: recording({ kind: 'handed_off' }) })
     const address = document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement
-    typeInto(address, 'naspolya')
+    typeInto(address, 'testnas')
     await tick()
 
     expect(buttonSaying('Add and open').className).toContain('primary')
@@ -418,30 +365,30 @@ describe('SignInSheet: Add and Add and open', () => {
     address.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flush()
     expect(submissions).toEqual([
-      { mode: 'add_smb', address: 'smb://naspolya', name: '', username: null, intent: 'open' },
+      { mode: 'add_smb', address: 'smb://testnas', name: '', username: null, intent: 'open' },
     ])
   })
 
   it('saves without opening on Add, and closes as added', async () => {
     const { done } = await renderSheet({
       mode: 'add',
-      attempt: recording({ kind: 'added', serverId: 'manual-naspolya-445' }),
+      attempt: recording({ kind: 'added', serverId: 'manual-testnas-445' }),
     })
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'naspolya')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas')
     await tick()
 
     exactButton('Add').click()
     await flush()
 
     expect(submissions).toEqual([
-      { mode: 'add_smb', address: 'smb://naspolya', name: '', username: null, intent: 'save' },
+      { mode: 'add_smb', address: 'smb://testnas', name: '', username: null, intent: 'save' },
     ])
-    expect(done).toEqual([{ kind: 'added', serverId: 'manual-naspolya-445' }])
+    expect(done).toEqual([{ kind: 'added', serverId: 'manual-testnas-445' }])
   })
 
   it('offers Add anyway once the server could not be reached, saying nothing was checked', async () => {
     await renderSheet({ mode: 'add', attempt: recording({ kind: 'refused', refusal: 'unreachable' }) })
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'naspolya')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas')
     await tick()
     expect(document.body.querySelector('#server-add-anyway-help')).toBeNull()
 
@@ -463,13 +410,13 @@ describe('SignInSheet: Add and Add and open', () => {
       mode: 'add',
       attempt: recording({ kind: 'refused', refusal: 'unreachable', hint: 'local_network_permission' }),
     })
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, '192.168.0.153')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, '192.168.50.20')
     await tick()
     buttonSaying('Add and open').click()
     await flush()
 
     const refusal = document.body.querySelector('#server-address-refusal')?.textContent ?? ''
-    expect(refusal).toContain('reach 192.168.0.153.')
+    expect(refusal).toContain('reach 192.168.50.20.')
     expect(document.body.querySelector('#server-address-hint')?.textContent).toContain(systemStrings.localNetwork)
     expect(buttonSaying('Add anyway')).toBeTruthy()
 
@@ -481,7 +428,7 @@ describe('SignInSheet: Add and Add and open', () => {
 
   it('shows no Local Network hint for a server that just did not answer', async () => {
     await renderSheet({ mode: 'add', attempt: recording({ kind: 'refused', refusal: 'unreachable' }) })
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'naspolya')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas')
     await tick()
     buttonSaying('Add and open').click()
     await flush()
@@ -502,16 +449,16 @@ describe('SignInSheet: Add and Add and open', () => {
 
   it('leaves the default port unsaid', async () => {
     await renderSheet({ mode: 'add', attempt: recording({ kind: 'refused', refusal: 'unreachable' }) })
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'naspolya:445')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas:445')
     await tick()
     buttonSaying('Add and open').click()
     await flush()
-    expect(document.body.textContent).toContain('reach naspolya.')
+    expect(document.body.textContent).toContain('reach testnas.')
   })
 
   it('offers no Add anyway for an address that does not parse: that is a typo, not a sleeping server', async () => {
     await renderSheet({ mode: 'add', attempt: recording({ kind: 'refused', refusal: 'invalid_url' }) })
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'naspolya')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas')
     await tick()
     buttonSaying('Add and open').click()
     await flush()
@@ -542,10 +489,10 @@ describe('SignInSheet: add mode', () => {
     // SMB keeps nothing Advanced would hold, so there's still no disclosure.
     expect(document.body.querySelector('details')).toBeNull()
 
-    typeInto(address, 'sven@192.168.0.153')
+    typeInto(address, 'test_user_6@192.168.50.20')
     await tick()
     // ❗ The stand-in the hub would show, which for SMB is the host alone.
-    expect(name.placeholder).toBe('Leave empty to use 192.168.0.153')
+    expect(name.placeholder).toBe('Leave empty to use 192.168.50.20')
   })
 
   /**
@@ -576,10 +523,13 @@ describe('SignInSheet: add mode', () => {
   it('says an SFTP add falls back to the account and host', async () => {
     await renderSheet({ mode: 'add', attempt: () => Promise.resolve({ kind: 'cancelled' }) })
     await pickProtocol('SFTP')
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'ada@nas.local:2222')
+    typeInto(
+      document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement,
+      'test_user_1@testnas.local:2222',
+    )
     await tick()
     expect(document.body.querySelector<HTMLInputElement>('#server-name')?.placeholder).toBe(
-      'Leave empty to use ada@nas.local',
+      'Leave empty to use test_user_1@testnas.local',
     )
   })
 
@@ -589,15 +539,15 @@ describe('SignInSheet: add mode', () => {
       return Promise.resolve({ kind: 'handed_off' })
     }
     await renderSheet({ mode: 'add', attempt })
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'naspolya')
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-username') as HTMLInputElement, ' sven ')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-username') as HTMLInputElement, ' test_user_6 ')
     await tick()
 
     buttonSaying('Add and open').click()
     await flush()
 
     expect(submissions).toEqual([
-      { mode: 'add_smb', address: 'smb://naspolya', name: '', username: 'sven', intent: 'open' },
+      { mode: 'add_smb', address: 'smb://testnas', name: '', username: 'test_user_6', intent: 'open' },
     ])
   })
 
@@ -607,20 +557,20 @@ describe('SignInSheet: add mode', () => {
       return Promise.resolve({ kind: 'handed_off' })
     }
     await renderSheet({ mode: 'add', attempt })
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'naspolya')
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-name') as HTMLInputElement, "  Sven's NAS ")
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-name') as HTMLInputElement, '  Test NAS ')
     await tick()
 
     buttonSaying('Add and open').click()
     await flush()
 
     expect(submissions).toEqual([
-      { mode: 'add_smb', address: 'smb://naspolya', name: "Sven's NAS", username: null, intent: 'open' },
+      { mode: 'add_smb', address: 'smb://testnas', name: 'Test NAS', username: null, intent: 'open' },
     ])
   })
 
   /**
-   * ❗ cmdr-reports#8: `sven@192.168.0.153`, typed for an SMB NAS, flipped the
+   * ❗ cmdr-reports#8: `test_user_6@192.168.50.20`, typed for an SMB NAS, flipped the
    * toggle to SFTP and dialed SSH without anyone clicking SFTP.
    */
   it('never moves the protocol while someone types, and dials the one they picked', async () => {
@@ -630,12 +580,15 @@ describe('SignInSheet: add mode', () => {
     }
     await renderSheet({ mode: 'add', attempt })
 
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'sven@192.168.0.153')
+    typeInto(
+      document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement,
+      'test_user_6@192.168.50.20',
+    )
     await tick()
     expect(protocolTab('SMB').getAttribute('aria-selected')).toBe('true')
     // SMB asks for no password here; the account the address named is kept.
     expect(document.body.querySelector('#server-secret')).toBeNull()
-    expect(document.body.querySelector<HTMLInputElement>('#server-username')?.value).toBe('sven')
+    expect(document.body.querySelector<HTMLInputElement>('#server-username')?.value).toBe('test_user_6')
     // `user@host` is a fine SMB address, so nothing warns about it.
     expect(document.body.querySelector('#server-address-warning')).toBeNull()
 
@@ -643,7 +596,13 @@ describe('SignInSheet: add mode', () => {
     await flush()
 
     expect(submissions).toEqual([
-      { mode: 'add_smb', address: 'smb://sven@192.168.0.153', name: '', username: 'sven', intent: 'open' },
+      {
+        mode: 'add_smb',
+        address: 'smb://test_user_6@192.168.50.20',
+        name: '',
+        username: 'test_user_6',
+        intent: 'open',
+      },
     ])
   })
 
@@ -655,7 +614,7 @@ describe('SignInSheet: add mode', () => {
     await renderSheet({ mode: 'add', attempt })
 
     const address = document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement
-    typeInto(address, 'sftp://ada@nas.local')
+    typeInto(address, 'sftp://test_user_1@testnas.local')
     await tick()
 
     const warning = document.body.querySelector('#server-address-warning')
@@ -666,7 +625,7 @@ describe('SignInSheet: add mode', () => {
     // Picking what it says retires the warning.
     await pickProtocol('SFTP')
     expect(document.body.querySelector('#server-address-warning')).toBeNull()
-    expect(document.body.querySelector<HTMLInputElement>('#server-username')?.value).toBe('ada')
+    expect(document.body.querySelector<HTMLInputElement>('#server-username')?.value).toBe('test_user_1')
   })
 
   it('sends an SFTP target once SFTP is picked, with the port and account the address carried', async () => {
@@ -677,9 +636,12 @@ describe('SignInSheet: add mode', () => {
     await renderSheet({ mode: 'add', attempt })
     await pickProtocol('SFTP')
 
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'ada@nas.local:2222')
+    typeInto(
+      document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement,
+      'test_user_1@testnas.local:2222',
+    )
     await tick()
-    expect(document.body.querySelector<HTMLInputElement>('#server-username')?.value).toBe('ada')
+    expect(document.body.querySelector<HTMLInputElement>('#server-username')?.value).toBe('test_user_1')
 
     buttonSaying('Add and open').click()
     await flush()
@@ -687,7 +649,7 @@ describe('SignInSheet: add mode', () => {
     expect(submissions).toHaveLength(1)
     const only = submissions[0]
     if (only.mode !== 'add') throw new Error('expected an add submission')
-    expect(only.target).toMatchObject({ protocol: 'sftp', host: 'nas.local', port: 2222, username: 'ada' })
+    expect(only.target).toMatchObject({ protocol: 'sftp', host: 'testnas.local', port: 2222, username: 'test_user_1' })
   })
 
   it('opens a prefilled URL on the protocol its scheme spells out', async () => {
@@ -707,7 +669,7 @@ describe('SignInSheet: add mode', () => {
     }
     const { done } = await renderSheet({ mode: 'add', attempt })
 
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'naspolya')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas')
     await tick()
     // ❗ SMB's connect is a share MOUNT: nothing is asked until a listing or a
     // mount refuses, so there is no password field to put in front of anyone.
@@ -717,7 +679,7 @@ describe('SignInSheet: add mode', () => {
     await flush()
 
     expect(submissions).toEqual([
-      { mode: 'add_smb', address: 'smb://naspolya', name: '', username: null, intent: 'open' },
+      { mode: 'add_smb', address: 'smb://testnas', name: '', username: null, intent: 'open' },
     ])
     expect(done).toEqual([{ kind: 'handed_off' }])
   })
@@ -732,7 +694,7 @@ describe('SignInSheet: add mode', () => {
 
     typeInto(
       document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement,
-      'ada@nas.local/srv/data',
+      'test_user_1@testnas.local/srv/data',
     )
     await tick()
     const startFolder = document.body.querySelector<HTMLInputElement>('#server-start-folder') as HTMLInputElement
@@ -758,7 +720,7 @@ describe('SignInSheet: add mode', () => {
 
     typeInto(
       document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement,
-      'ada@nas.local/srv/data',
+      'test_user_1@testnas.local/srv/data',
     )
     await tick()
     buttonSaying('Add and open').click()
@@ -767,312 +729,6 @@ describe('SignInSheet: add mode', () => {
     expect(document.body.querySelector('#server-start-folder-refusal')).not.toBeNull()
     expect(document.body.querySelector('#server-address-refusal')).toBeNull()
     expect(document.activeElement).toBe(document.body.querySelector('#server-start-folder'))
-  })
-})
-
-/**
- * ❗ Edit mode changes a server's SETTINGS. The address and the account are its
- * IDENTITY: Rust mints the volume id from `(host, port, username)` and
- * `sftp_known_servers::remember` is keyed on the same tuple, so an edited one
- * upserts a SECOND saved entry beside the first rather than moving anything.
- * The fields say so by being locked, and the hint says what to do instead.
- */
-describe('SignInSheet: edit mode', () => {
-  const SAVED = {
-    id: 'sftp-nas-local-22-ada',
-    protocol: 'sftp' as const,
-    displayName: 'Naspolya',
-    nameSource: 'user' as const,
-    address: 'nas.local:22',
-    username: 'ada',
-    pinned: true,
-    lastConnectedAt: null,
-    autoReconnect: true,
-    places: [],
-  }
-
-  const KNOWN_SFTP = {
-    host: 'nas.local',
-    port: 22,
-    username: 'ada',
-    displayName: 'Naspolya',
-    remoteRoot: '/srv/data',
-    keyFile: null,
-    useAgent: true,
-    autoReconnect: true,
-    pinned: true,
-    lastConnectedAt: '2026-09-06T00:00:00Z',
-  }
-
-  beforeEach(async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.getKnownSftpServers).mockResolvedValue([KNOWN_SFTP])
-    vi.mocked(commands.saveSftpCredentials).mockClear()
-    vi.mocked(commands.forgetServerSecret).mockClear()
-    vi.mocked(commands.updateSavedServer).mockClear()
-  })
-
-  it('opens an unnamed server with an empty name, its label as the placeholder, and the label in the title', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.getKnownSftpServers).mockResolvedValue([{ ...KNOWN_SFTP, displayName: '' }])
-    await renderSheet({ mode: 'edit', server: { ...SAVED, displayName: 'ada@nas.local', nameSource: 'fallback' } })
-
-    // ❗ The field holds what the user TYPED, which for an unnamed server is
-    // nothing. A name that looked like the address is what sent a person to
-    // widen the root through the wrong field.
-    const name = document.body.querySelector<HTMLInputElement>('#server-name')
-    expect(name?.value).toBe('')
-    expect(name?.placeholder).toBe('Leave empty to use ada@nas.local')
-    expect(document.body.textContent).toContain('Edit ada@nas.local')
-  })
-
-  it('shows the saved root folder and start folder', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.getKnownSftpServers).mockResolvedValue([{ ...KNOWN_SFTP, startFolder: '/srv/data/photos' }])
-    await renderSheet({ mode: 'edit', server: SAVED })
-
-    expect(document.body.querySelector<HTMLInputElement>('#server-remote-root')?.value).toBe('/srv/data')
-    expect(document.body.querySelector<HTMLInputElement>('#server-start-folder')?.value).toBe('/srv/data/photos')
-  })
-
-  it('closes as saved when the save lands', async () => {
-    const { done } = await renderSheet({ mode: 'edit', server: SAVED })
-
-    buttonSaying('Save').click()
-    await flush()
-
-    expect(done).toEqual([{ kind: 'saved' }])
-  })
-
-  it('explains "Reconnect automatically" beside its checkbox, since the label alone reads as "connect at startup"', async () => {
-    await renderSheet({ mode: 'edit', server: SAVED })
-
-    const tip = document.body.querySelector('button[aria-label="More about “Reconnect automatically”"]')
-    expect(tip).not.toBeNull()
-    // Beside the checkbox, ❌ never inside its `<label>`: a click on the glyph would flip the box.
-    expect(tip?.closest('label')).toBeNull()
-    expect(tip?.closest('.field')?.textContent).toContain('Reconnect automatically')
-  })
-
-  it('keeps the sheet open on a root the server lacks, under the root folder, and writes no password', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.updateSavedServer).mockResolvedValueOnce({ outcome: 'root_not_found' })
-    const { done } = await renderSheet({ mode: 'edit', server: SAVED })
-
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-secret') as HTMLInputElement, 'hunter2')
-    await tick()
-    buttonSaying('Save').click()
-    await flush()
-
-    const root = document.body.querySelector<HTMLInputElement>('#server-remote-root') as HTMLInputElement
-    expect(done).toEqual([])
-    expect(document.body.querySelector('#server-remote-root-refusal')?.textContent).toContain('nas.local')
-    expect(root.getAttribute('aria-invalid')).toBe('true')
-    expect(document.activeElement).toBe(root)
-    // ❗ A refusal saved nothing, so the password typed beside it isn't filed
-    // either: half an edit is a server that dials one way and lists another.
-    expect(vi.mocked(commands.saveSftpCredentials)).not.toHaveBeenCalled()
-  })
-
-  it('puts a start folder the server lacks under the start folder', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.updateSavedServer).mockResolvedValueOnce({ outcome: 'start_folder_not_found' })
-    const { done } = await renderSheet({ mode: 'edit', server: SAVED })
-
-    buttonSaying('Save').click()
-    await flush()
-
-    const startFolder = document.body.querySelector<HTMLInputElement>('#server-start-folder')
-    expect(done).toEqual([])
-    expect(document.body.querySelector('#server-start-folder-refusal')).not.toBeNull()
-    expect(document.body.querySelector('#server-remote-root-refusal')).toBeNull()
-    expect(document.activeElement).toBe(startFolder)
-  })
-
-  it('refuses a start folder outside the root before asking the backend', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    const { done } = await renderSheet({ mode: 'edit', server: SAVED })
-
-    const startFolder = document.body.querySelector<HTMLInputElement>('#server-start-folder') as HTMLInputElement
-    typeInto(startFolder, '/srv/database')
-    await tick()
-    buttonSaying('Save').click()
-    await flush()
-
-    expect(vi.mocked(commands.updateSavedServer)).not.toHaveBeenCalled()
-    expect(done).toEqual([])
-    expect(document.body.querySelector('#server-start-folder-refusal')).not.toBeNull()
-    expect(document.activeElement).toBe(startFolder)
-  })
-
-  it('stays open and says so when the connected server did not answer in time', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.updateSavedServer).mockResolvedValueOnce({ outcome: 'unreachable' })
-    const { done } = await renderSheet({ mode: 'edit', server: SAVED })
-
-    buttonSaying('Save').click()
-    await flush()
-
-    expect(done).toEqual([])
-    const formRefusal = document.body.querySelector('.form-refusal')
-    expect(formRefusal?.getAttribute('role')).toBe('alert')
-    expect(formRefusal?.textContent).toContain('nas.local')
-  })
-
-  it('lets the address move, locks the account and the protocol, and says what each does', async () => {
-    await renderSheet({ mode: 'edit', server: SAVED })
-
-    const address = document.body.querySelector<HTMLInputElement>('#server-address')
-    const username = document.body.querySelector<HTMLInputElement>('#server-username')
-    expect(address?.value).toBe('ada@nas.local:22')
-    // ❗ A server that moved (a new IP, a Tailscale name) keeps everything: the
-    // backend moves it on Save.
-    expect(address?.disabled).toBe(false)
-    expect(document.body.querySelector('#server-address-help')?.textContent).toContain('come along')
-    // Another account is another place, so that one stays an Add.
-    expect(username?.disabled).toBe(true)
-    expect(protocolTab('SFTP').disabled).toBe(true)
-    // ❗ An inert-looking field with no explanation is worse than no field. The
-    // hint names the path that actually works.
-    expect(document.body.querySelector('#server-identity-hint')?.textContent).toContain('add it as a new server')
-  })
-
-  it('saves as the place it was raised on, so the backend decides whether the address moved', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    await renderSheet({ mode: 'edit', server: SAVED })
-
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, '10.0.0.5')
-    await tick()
-    buttonSaying('Save').click()
-    await flush()
-
-    expect(vi.mocked(commands.updateSavedServer)).toHaveBeenCalledWith(
-      expect.objectContaining({ protocol: 'sftp', host: '10.0.0.5', username: 'ada' }),
-      'sftp-nas-local-22-ada',
-    )
-  })
-
-  it('puts an address another saved server holds under the address, naming that server', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.updateSavedServer).mockResolvedValueOnce({ outcome: 'address_taken', name: 'Old NAS' })
-    const { done } = await renderSheet({ mode: 'edit', server: SAVED })
-
-    const address = document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement
-    typeInto(address, 'old-nas.local')
-    await tick()
-    buttonSaying('Save').click()
-    await flush()
-
-    expect(done).toEqual([])
-    expect(document.body.querySelector('#server-address-refusal')?.textContent).toContain('Old NAS')
-    expect(document.activeElement).toBe(address)
-  })
-
-  it('forgets the password at the NEW address when Remember went off in the same save that moved it', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.hasServerSecret).mockResolvedValueOnce(true)
-    vi.mocked(commands.savedServerId).mockResolvedValueOnce('sftp-10-0-0-5-22-ada')
-    await renderSheet({ mode: 'edit', server: SAVED })
-
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, '10.0.0.5')
-    const remember = [...document.body.querySelectorAll('label')].find((l) =>
-      l.textContent.includes('Remember in Keychain'),
-    )
-    remember?.click()
-    await flush()
-    buttonSaying('Save').click()
-    await flush()
-
-    // ❗ The old id names nothing after a move, so a forget aimed there would leave
-    // the moved password filed.
-    expect(vi.mocked(commands.forgetServerSecret)).toHaveBeenCalledWith('sftp-10-0-0-5-22-ada')
-  })
-
-  it('writes a typed password through the Keychain, so the field does what it shows', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    await renderSheet({ mode: 'edit', server: SAVED })
-
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-secret') as HTMLInputElement, 'hunter2')
-    await tick()
-    buttonSaying('Save').click()
-    await flush()
-
-    // The tuple the volume id is minted from, so the entry the next dial reads
-    // is the one this writes.
-    expect(vi.mocked(commands.saveSftpCredentials)).toHaveBeenCalledWith('nas.local', 22, 'ada', 'hunter2')
-    expect(vi.mocked(commands.forgetServerSecret)).not.toHaveBeenCalled()
-  })
-
-  it('says the edit landed but the password did not when the Keychain refuses it', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.saveSftpCredentials).mockRejectedValueOnce(new Error('keychain refused: access_denied'))
-    const { done } = await renderSheet({ mode: 'edit', server: SAVED })
-
-    const secret = document.body.querySelector<HTMLInputElement>('#server-secret') as HTMLInputElement
-    typeInto(secret, 'hunter2')
-    await tick()
-    buttonSaying('Save').click()
-    await flush()
-
-    // ❗ The edit WAS saved and no server was contacted. "Couldn't reach" under
-    // the address sent people to save again over an edit that had landed.
-    expect(done).toEqual([])
-    expect(document.body.textContent).toContain('Cmdr saved your changes')
-    expect(document.body.textContent).not.toContain('couldn’t reach')
-    expect(secret.getAttribute('aria-invalid')).toBe('true')
-    expect(document.activeElement).toBe(secret)
-  })
-
-  it('leaves the store alone when the password field is left empty', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    await renderSheet({ mode: 'edit', server: SAVED })
-
-    buttonSaying('Save').click()
-    await flush()
-
-    // An empty box means "I didn't come here to change the password", ❌ never
-    // "store an empty one".
-    expect(vi.mocked(commands.saveSftpCredentials)).not.toHaveBeenCalled()
-    expect(vi.mocked(commands.forgetServerSecret)).not.toHaveBeenCalled()
-  })
-
-  it('says a stored password is kept when its field stays empty, and keeps it on Save', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.hasServerSecret).mockResolvedValueOnce(true)
-    const { done } = await renderSheet({ mode: 'edit', server: SAVED })
-
-    // ❗ A blank field over a stored secret read as "no password saved".
-    const secret = document.body.querySelector<HTMLInputElement>('#server-secret')
-    expect(secret?.value).toBe('')
-    expect(secret?.placeholder).toBe('Saved in Keychain. Leave empty to keep it.')
-
-    buttonSaying('Save').click()
-    await flush()
-
-    expect(done).toEqual([{ kind: 'saved' }])
-    expect(vi.mocked(commands.saveSftpCredentials)).not.toHaveBeenCalled()
-    expect(vi.mocked(commands.forgetServerSecret)).not.toHaveBeenCalled()
-  })
-
-  it('drops the "saved" placeholder once Remember goes off, since Save then forgets the password', async () => {
-    const commands = await import('#lib/tauri-commands/index.js')
-    vi.mocked(commands.hasServerSecret).mockResolvedValueOnce(true)
-    await renderSheet({ mode: 'edit', server: SAVED })
-    expect(document.body.querySelector<HTMLInputElement>('#server-secret')?.placeholder).not.toBe('')
-
-    const remember = [...document.body.querySelectorAll('label')].find((l) =>
-      l.textContent.includes('Remember in Keychain'),
-    )
-    remember?.click()
-    await flush()
-
-    expect(document.body.querySelector<HTMLInputElement>('#server-secret')?.placeholder ?? '').toBe('')
-  })
-
-  it('shows no "saved" placeholder when nothing is stored', async () => {
-    await renderSheet({ mode: 'edit', server: SAVED })
-
-    expect(document.body.querySelector<HTMLInputElement>('#server-secret')?.placeholder ?? '').toBe('')
   })
 })
 
@@ -1090,23 +746,23 @@ describe('SignInSheet: a refusal and the account that earned it', () => {
         displayName: 'observermch/data',
         address: 'smb://observermch/data',
         host: 'observermch',
-        username: 'ada',
+        username: 'test_user_1',
       },
       shape: { kind: 'username_password', guestAllowed: false },
       attempt,
     })
 
-    typeInto(document.body.querySelector<HTMLInputElement>('#sign-in-username') as HTMLInputElement, 'bob')
+    typeInto(document.body.querySelector<HTMLInputElement>('#sign-in-username') as HTMLInputElement, 'test_user_5')
     typeInto(document.body.querySelector<HTMLInputElement>('#sign-in-secret') as HTMLInputElement, 'hunter2')
     await tick()
     buttonSaying('Sign in').click()
     await flush()
 
-    // The share turned away `bob`, the account that was sent. Naming `ada`, who
+    // The share turned away `test_user_5`, the account that was sent. Naming `test_user_1`, who
     // the sheet happened to open with, blames an account nobody tried.
-    expect(submissions[0]?.mode === 'sign-in' && submissions[0].username).toBe('bob')
-    expect(document.body.textContent).toContain('bob doesn’t have access here')
-    expect(document.body.textContent).not.toContain('ada doesn’t have access here')
+    expect(submissions[0]?.mode === 'sign-in' && submissions[0].username).toBe('test_user_5')
+    expect(document.body.textContent).toContain('test_user_5 doesn’t have access here')
+    expect(document.body.textContent).not.toContain('test_user_1 doesn’t have access here')
   })
 })
 
@@ -1120,7 +776,7 @@ describe('SignInSheet: a refusal and the address that earned it', () => {
     await pickProtocol('SFTP')
 
     const address = document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement
-    typeInto(address, 'ada@typo.local:22')
+    typeInto(address, 'test_user_1@typo.local:22')
     await tick()
     buttonSaying('Add and open').click()
     await flush()
@@ -1131,9 +787,9 @@ describe('SignInSheet: a refusal and the address that earned it', () => {
     // Correcting the address retires it. Pre-fix the sentence survived AND
     // re-interpolated the live field, so a host Cmdr never contacted was on
     // screen being called unreachable.
-    typeInto(address, 'ada@nas.local:22')
+    typeInto(address, 'test_user_1@testnas.local:22')
     await tick()
-    expect(document.body.textContent).not.toContain('nas.local.')
+    expect(document.body.textContent).not.toContain('testnas.local.')
     expect(document.body.textContent).not.toContain('typo.local')
   })
 })
@@ -1151,17 +807,17 @@ describe('SignInSheet: a WebDAV address without encryption', () => {
     await pickProtocol('WebDAV')
     const address = document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement
 
-    typeInto(address, 'http://nas.local:5005')
+    typeInto(address, 'http://testnas.local:5005')
     await tick()
     expect(document.body.querySelector('#server-address-warning')?.textContent).toContain(CLEARTEXT)
     expect(address.getAttribute('aria-describedby')).toBe('server-address-warning')
 
-    typeInto(address, 'https://nas.local:5006')
+    typeInto(address, 'https://testnas.local:5006')
     await tick()
     expect(document.body.querySelector('#server-address-warning')).toBeNull()
 
     // No scheme reads as https, so it needs no warning either.
-    typeInto(address, 'nas.local')
+    typeInto(address, 'testnas.local')
     await tick()
     expect(document.body.querySelector('#server-address-warning')).toBeNull()
   })
@@ -1169,7 +825,7 @@ describe('SignInSheet: a WebDAV address without encryption', () => {
   it('says nothing about encryption for another protocol', async () => {
     await renderSheet({ mode: 'add', attempt })
     await pickProtocol('SFTP')
-    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'nas.local')
+    typeInto(document.body.querySelector<HTMLInputElement>('#server-address') as HTMLInputElement, 'testnas.local')
     await tick()
     expect(document.body.textContent).not.toContain(CLEARTEXT)
   })
@@ -1178,7 +834,7 @@ describe('SignInSheet: a WebDAV address without encryption', () => {
     await renderSheet({
       mode: 'sign-in',
       remembered: false,
-      endpoint: { ...endpoint, protocol: 'webdav', address: 'http://nas.local:5005' },
+      endpoint: { ...endpoint, protocol: 'webdav', address: 'http://testnas.local:5005' },
       shape: { kind: 'password' },
       attempt,
     })
@@ -1189,7 +845,7 @@ describe('SignInSheet: a WebDAV address without encryption', () => {
     await renderSheet({
       mode: 'sign-in',
       remembered: false,
-      endpoint: { ...endpoint, protocol: 'webdav', address: 'https://nas.local:5006' },
+      endpoint: { ...endpoint, protocol: 'webdav', address: 'https://testnas.local:5006' },
       shape: { kind: 'password' },
       attempt,
     })

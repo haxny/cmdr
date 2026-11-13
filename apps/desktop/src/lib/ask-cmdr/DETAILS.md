@@ -105,7 +105,16 @@ stays simple:
   only: the UI branches on `errorKind`, never on `detail`. `managedByOrganization` (the organization's MDM policy
   refused the turn, nothing sent) words the rule that refused through `managedAiRefusalMessage`: the send refusal and
   the `failed` event carry it as `managed` beside the unit kind. `askCmdr.error.managedByOrganization` is the fallback
-  when none came.
+  when none came. `requestTooLarge` (HTTP 413: the plan's limit is under one request, Groq's free tier) names the
+  provider: the item stores the preset's brand name as `provider`, read from settings when the turn fails so a later
+  provider switch can't rename it, and a local server or custom endpoint gets the unnamed line. `modelNotInPlan` and
+  `providerBusy` (overloaded through every retry) name it the same way (`NAMES_THE_PROVIDER`).
+- `providerBusyRetrying` → the provider turned the call away as overloaded and the backend waits to try it again: the
+  bubble's `busy` (`{ attempt, attempts, provider }`) shows "{provider} is busy right now. Trying again (2 of 4)…" in
+  place of "thinking…" and the stall line, and the event resets the watchdog (the wait is reported progress). The next
+  `textDelta`, `reasoningTick`, or `toolCallStarted`, a spend pause, Stop, or the turn's end clears it. Live only: a
+  reload mid-wait shows the plain working state until the next event. Backend: `src-tauri/src/agent/chat/DETAILS.md` § A
+  busy provider.
 - `stopped` → the backend's terminal for a cancelled turn. After the rail's own Stop it settles the stopped bubble (§
   Stop is local first). With no stop pending here (the status corner stopped a wake) it ends the turn like `done`
   (`endTurn`: stats, finalize, `streaming = false`, the review), so the watchdog never calls an ended turn a timeout.
@@ -224,7 +233,9 @@ a mid-turn and a post-turn decision).
 
 `AskCmdrToolLine.svelte` is one calm row: a glyph, the label naming what the call looked at, a "Same as above" tag, and
 a quieter note saying what came back. Every word is ours: the backend sends typed facts (`ToolSubject`, `ToolOutcome`,
-`repeatOf`, `TurnStats`) and `ask-cmdr-labels.ts` picks the catalog message per variant.
+`repeatOf`, `TurnStats`) and `ask-cmdr-labels.ts` picks the catalog message per variant. Every entry in the tool table
+has its own label in `ask-cmdr-tool-label-keys.ts`, whether or not the agent may run it yet: a refused call shows what
+it asked for, in `tried` words.
 
 - **The label** (`toolLineLabel`): keys stay per TOOL (doing while running, done after), and a subject that names
   something swaps in a key with params (`SUBJECT_WORDS`, a `Record` over every subject kind, so a new kind is a compile
@@ -247,9 +258,18 @@ a quieter note saying what came back. Every word is ours: the backend sends type
   reach it, ❌ never a raw search scope string.
 - **Gotcha: a path link can't be ellipsized from outside.** A `LinkButton` is a `<button>`, an atomic inline box, so the
   label's `text-overflow` replaced the whole link and every word after it: a long PDF name rendered as "Looked inside …"
-  (seen live, 2026-10-26). A label holding a path (`with-places`) is a flex row instead, where only the path shrinks and
-  truncates itself; `white-space: pre` keeps the spaces a flex row would drop at its pieces' edges. The preview's linked
-  row names truncate themselves the same way, beside a size that stays on their line.
+  (seen live, 2026-10-26). A label holding a path (`with-places`) is a flex row instead, and its words come through
+  `<Trans>`'s `text` snippet as `.words` elements, because bare text beside a flex item can't draw an ellipsis (it cut
+  "Tried to save a note to ../outside.md" to "Tried to s", path gone, #897). The words give way first, each with its own
+  ellipsis like a plain label's, and the path keeps its width up to 70% of the label, past which it truncates itself.
+  `white-space: pre` keeps the spaces a flex row would drop at its pieces' edges. The label's overflow tooltip still
+  fires, because `overflowOnly` counts a piece that cuts its own text. The preview's linked row names truncate
+  themselves the same way, beside a size that stays on their line.
+- **Decision: the outcome wraps under the label when the two don't fit, ❌ never squeezes it** (#897). Label, repeat
+  tag, and outcome sit in one wrapping `.body`, so a row that fits stays one line and a tight one becomes two, the
+  outcome (with its `·`) starting under the label. An outcome that reserved up to 60% of the row left the label too
+  little to keep its path; giving the outcome way first instead would hide the reason a call was refused. Checked at the
+  rail's 280 px minimum in English and Czech (2026-11-03, dev app): every path stays whole.
 - **What came back** (`toolOutcomeText`): a `Record` over every outcome kind. Counts, "showed N of M" when the model got
   part of a list, "so far" / "yet" for a lower bound (❌ never "nothing found" while ground is uncovered), one note per
   refusal reason and per `MemoryRefusalKind`, and nothing for `answered` / `saved` (the label and glyph say it), nor for
@@ -270,15 +290,15 @@ a quieter note saying what came back. Every word is ours: the backend sends type
 
 ## Groups and the expanded line
 
-A `tools` display segment of two or more lines renders as `AskCmdrToolGroup.svelte`: one quiet header ("Looked around: 6
-folders, 2 searches", `groupSummaryText` in `ask-cmdr-tool-group-summary.ts`) over its lines. A single line renders
+A `tools` display segment of two or more lines renders as `AskCmdrToolGroup.svelte`: one quiet header ("Worked through:
+6 folders, 2 searches", `groupSummaryText` in `ask-cmdr-tool-group-summary.ts`) over its lines. A single line renders
 alone, with no group chrome.
 
 - **The header counts per category** (`SUBJECT_CATEGORY`, a `Record` over every subject kind): folders, files (every
   path an `inspect_file` call asked about counts, so "3 files" stays true for one call), searches, checks (panes,
   drives, the operation log, suggestions), plans, notes, and "other" (an unknown tool, and a line with no subject yet,
-  so an unresolved call never breaks the header). Categories join with `formatUnitList`. "Looking around" while any line
-  runs.
+  so an unresolved call never breaks the header). Categories join with `formatUnitList`. "Working through" while any
+  line runs.
 - **Open state lives outside the message list** (`ask-cmdr-tool-groups.svelte.ts`): `AskCmdrRail.svelte` keys messages
   by index, so component state would jump on a prepend. A group is keyed by its first line's key once that round has a
   row (`groupKey`; calls only append, so it holds for the turn), a line by its display key. A group with no key yet
@@ -464,7 +484,8 @@ registry lives below `commands/` rather than inside the chat command.
 - **Sessions panel** (`AskCmdrSessions.svelte`, opened from the rail header's "Chats" button) overlays the rail body
   (`position: absolute; inset: 0`) with a search box, an active/archived filter, and the thread list. Its state lives in
   a separate slice, `ask-cmdr-sessions.svelte.ts` (`sessionsState`), which calls the trigger's `switchToThread` /
-  `newChat`; the trigger never imports it back (no cycle). Selecting a thread switches the rail and closes the panel.
+  `openNewChat`; the trigger never imports it back (no cycle). Selecting a thread switches the rail and closes the
+  panel.
 - **List paging mirrors the operation-log dialog**: the offset is `conversations.length` (one source of truth), so an
   append can't overlap or desync; a full page (`SESSIONS_PAGE`) means "load more" is offered. Rename edits the row's
   title in place. The archived filter has two states: active-only (default) and "show archived", which shows ALL threads
@@ -473,7 +494,33 @@ registry lives below `commands/` rather than inside the chat command.
   a flip just updates the badge in place.
 - **Search** is debounced (`SEARCH_DEBOUNCE_MS`) and guarded by a monotonic `searchSeq` so a slow earlier response can't
   overwrite a newer one. A non-empty query replaces the list with FTS hits (`searchAskCmdrConversations`); clearing it
-  restores the list. Each hit's `snippet` is backend FTS text rendered as plain `{text}` (never `{@html}`).
+  restores the list and bumps `searchSeq`, so an answer still in flight lands nowhere. Closing the panel clears the
+  search (`closeSessions` → `clearSearch`): a kept query would reopen the panel on old hits, and `noteThreadStarted`
+  skips while one is active, so a new thread wouldn't show either. The backend ranks and excerpts
+  (`apps/desktop/src-tauri/src/agent/store/search.rs`: title match, then `bm25`, then recency); the frontend only
+  renders.
+- **A search result is three lines** (`AskCmdrSearchHit.svelte`): the title plus its age (`formatTimeAgo`, from
+  `#lib/intl/relative-time-format.ts`, the calendar date in a tooltip), then two lines of the best-matching message with
+  the matched words in `<mark>`, then the archived badge when it applies. The excerpt arrives pre-split as
+  `SnippetPart`s and renders as plain text runs, ❌ never `{@html}`: it's thread text (user, model, file paths).
+- **The results are a combobox over a listbox**, the command palette's shape: focus stays in the field, its
+  `aria-activedescendant` names the cursor option, ↑/↓ wrap (`list-cursor.ts`, `textField` so Home/End stay caret keys),
+  PageUp/PageDown page, Enter opens, and a fresh result set puts the cursor on the best match, so typing then Enter
+  opens it. The pointer moves the same cursor. The cursor option carries `tabindex="0"` (axe's
+  `scrollable-region-focusable`, as the palette) and answers the same keys when Tab lands on it. A `LiveAnnouncer` says
+  the match count once a search settles.
+- **A wake thread's display title** (`threadDisplayTitle`, `ask-cmdr-thread-title.ts`): a wake stores its thread under
+  the busiest folder's basename (`test_user_3`, `tmp`), which said nothing. While that stored title is still the wake's
+  own, the row (list and search) gets `wakePlace` from the backend
+  (`apps/desktop/src-tauri/src/agent/store/wake_place.rs`) and reads "Activity in ~/tmp and 2 other folders". Renaming
+  starts from the display title and an unchanged commit renames nothing, so Enter can't freeze the English sentence into
+  `main.db`; a real rename drops `wakePlace` locally, as the backend does on the next read.
+- **Leaving the panel**: Escape anywhere in it steps back one layer (`escapeSessions`), the house pattern the shortcuts
+  filter and the viewer's search bar follow: a typed search clears first, and Escape in an empty box closes the panel.
+  The rename field's own Escape claims the key, so that press only cancels the rename. Closing the whole rail closes the
+  panel too: `AskCmdrRail` calls `dismissSessions` (`closeSessions` minus the composer focus, since the pane takes it)
+  as it unmounts, which every close path does (⌘⌥A, the close button, the error boundary). It's the rail's teardown and
+  not `closeRail` because the trigger can't import the sessions slice.
 - **A thread the agent opened wears a `bot` glyph**, the same one the status corner shows while a wake thinks, in the
   list AND in search results (`ConversationSearchHit.origin` exists for that second half: a hit that lost the mark reads
   as a thread the user started and forgot). ❌ The test is `origin === 'notification'`, never "origin is not null": the
@@ -491,10 +538,14 @@ registry lives below `commands/` rather than inside the chat command.
   (`ask-cmdr-rounds.ts`), which merges the older page's last bubble with the newer list's first bubble exactly when
   their `turnId`s match (rounds concatenated, the newer half's id and flags, the stats that exist), keeping any event
   the newer page hoisted above it.
-- **The "start a fresh one?" nudge counts user items + ROUNDS + every other item** (`softCapCount`) against
-  `THREAD_SOFT_CAP_MESSAGES` (40, mirroring the Rust constant). Each round counts, as each assistant row did when it was
-  its own bubble, so folding a turn into one bubble didn't make the nudge fire far later. A `TurnFinished` row draws no
-  item, so it doesn't count.
+- **The "this chat is getting long" nudge follows the gauge, not the item count** (`longChatNudge` over
+  `ask-cmdr-long-chat.ts`): it shows at 70% of the budget (`contextUsage`) or once this thread was trimmed (a
+  `contextTrimmed` line, or a measured call with `elidedResults > 0`), whichever comes first. Why: a count of 40 items
+  fired at 3% context on a chat of short questions, and missed a few huge tool results that filled the budget. Its round
+  × (`CloseButton`) hides it at the level it showed; a `soft` dismissal comes back once at 90% (`urgent`), an `urgent`
+  one stays gone. Dismissals live in memory per thread (`dismissedLongChatByThread`): switching threads keeps them, an
+  app restart may show a still-long chat's nudge once more (a fair reminder, and no stored column). A fresh chat files
+  its dismissal under its id when the send's answer names it (`claimThread`).
 - **Only the latest thread load may touch the rail** (`latestThreadLoad` in `ask-cmdr-trigger.svelte.ts`). Every read is
   its own command, so the first one asked can be the last one answered: picking thread A and then B must leave B on
   screen whichever answers second, and a late answer must not repaint a chat the user cleared with "new chat". An
@@ -502,12 +553,45 @@ registry lives below `commands/` rather than inside the chat command.
   drops its page the same way when any thread load happened since it asked, because its offset tiled against a list that
   is no longer on screen. ❌ Don't add a read that writes thread state after an `await` without this check.
 
+## In-chat find
+
+- **⌘F while the rail has focus** opens a find bar over the open conversation (`AskCmdrFind.svelte`, the house
+  `FindBar`; state and keys in `ask-cmdr-find.svelte.ts`). The keys are the FIXED `askCmdr.find` / `askCmdr.findNext` /
+  `askCmdr.findPrevious` commands (scope `Main window/Ask Cmdr`, listed read-only in Settings and the help window),
+  heard on the rail's own `<aside>` through `eventMatchesCommand` and CLAIMED (`claimKey`), so the document dispatcher
+  never sees them: Search files keeps ⌘F and Go to path keeps ⌘G everywhere else. Listening on the rail element IS the
+  rail-focus check (`explorerState.getRailFocused()` follows the same `focusin`). ⌘G / ⇧⌘G step from anywhere in the
+  rail while the bar is up; Enter / ⇧Enter and Escape only from the find field (in the composer they're the composer's).
+  Escape restores focus through `captureFocusOrigin` / `restoreFocus`, falling back to the rail when the element is
+  gone.
+- **What it searches is what's rendered**: the text nodes of the thread's `data-find-region`s (user bubbles, assistant
+  prose, tool-line labels and outcomes, group summaries), so Markdown matches without its asterisks and a line inside a
+  closed group isn't a hit until the group opens. `#lib/ui/find-in-dom.ts` walks them and paints through the CSS Custom
+  Highlight API, which never touches a node: wrapping hits in `<mark>` would split text nodes Svelte still updates, and
+  building HTML from message text would sidestep `renderAssistantMarkdown`, the XSS boundary. Old WebKit (no API)
+  outlines the current match's region instead.
+- **Loaded messages only.** A long chat is paged (§ Sessions, search, message paging), and the find covers what's
+  loaded, saying "Searching loaded messages" while `hasOlderMessages()`; "Load earlier" pulls a page in and the find
+  picks it up. Decision/Why: searching the whole thread needs a per-message backend search plus loading every page down
+  to the oldest hit, while the soft cap keeps most chats on one page; the FTS the sessions panel uses finds threads, not
+  messages.
+- **Streaming and re-renders**: a `MutationObserver` on the thread re-runs the find once per frame while the bar is up,
+  keeping the current index (clamped) and never scrolling. Only typing (debounced `FIND_TYPING_DEBOUNCE_MS`, landing on
+  the first hit at or below the view's top) and a step move the view, centring the match only when it's off screen;
+  `prefers-reduced-motion` makes that a jump.
+- **The menu road.** ⌘F and ⌘G are also native menu accelerators (Edit > Search files, Go > Go to path), and this repo
+  has seen AppKit fire a menu ahead of the webview for ⌘A (`routes/(main)/DETAILS.md` § Native-menu and input-focus
+  interactions). For these three keys the webview hears them first and the claim stops the menu: real ⌘F, ⌘G, ⇧⌘G, and
+  Escape with focus in the rail opened and stepped the find, and neither Search files nor Go to path opened (verified on
+  macOS 27, dev build, keypresses sent through System Events, 2026-11-03). So there's no menu claim
+  (`#lib/commands/menu-claims.ts`): one would also hijack a MOUSE pick of Edit > Search files while the rail has focus.
+
 ## Attachments by reference
 
 - The composer stages `AttachmentRef { path, kind }` chips (`askCmdrState.attachments`), sent with the next message and
   cleared after. They ride into the context envelope as `attached: <path> (<kind>)` on the latest user turn — **path +
-  kind only, structurally never contents** (the read-only privacy line). History user rows carry no chips (the refs were
-  envelope text, not stored blocks).
+  kind only, structurally never contents** (the egress line). History user rows carry no chips (the refs were envelope
+  text, not stored blocks).
 - **"Ask about selection"** (the paperclip button) calls its `readSelection` prop (`+page.svelte` →
   `ExplorerAPI.readSelectionAttachments` → `../file-explorer/pane/selection-attachments-read.ts`): the focused pane's
   WHOLE selection (or cursor item) as typed refs, resolved against the BACKEND listing, revision-checked, no filesystem
@@ -567,8 +651,8 @@ The rail's toggle lives in four places, and a miss fails silently (no error, jus
 nothing):
 
 - The frontend command registry, plus `COMMAND_IDS`, plus the `askCmdr.toggle` handler.
-- Rust `command_map.rs`.
-- Its row in the View menu in `menu/menu_bar.rs`.
+- Rust `crates/cmdr-menu/src/ids.rs`.
+- Its row in the View menu in `crates/cmdr-menu/src/bar.rs`.
 - `shortcuts-store.ts` `menuCommands`.
 
 The default is `⌘⌥A`, registered **Command-then-Option**: `⌥⌘`-order strings are native-menu-only, so writing the
@@ -676,7 +760,7 @@ engine's exclusive final rename remains the data-safety boundary.
 Checking and applying used to get a fixed five seconds, so a 500-row job on a NAS could time out every time while
 working fine. David's call (#152): no hard cap. A slow check shows a count and Stop checking, and a stuck stat can't
 hold the review hostage. Mechanism, including why the waiter owns the progress clock and how a stop detaches the scan:
-`apps/desktop/src-tauri/src/agent/tools/propose/rename/check.rs`.
+`apps/desktop/src-tauri/src/tools/propose/rename/check.rs`.
 
 - **Progress**: `bulk-rename-check-progress` lands in `proposal.checkProgress`, and `renameCheckProgress` sums the
   batches that reported. A finished batch stays in the sum at its full count until the last one ends, so the job's total
@@ -763,10 +847,10 @@ wrong name gets corrected in place.
   The backend's own wording is written for the model and stays in the log.
 - **The row's provenance state is scannable** (`rename-name-provenance.ts`, unit tested): `contentRead` (an image
   source, so the backend verified something was read), `nothingRead`, `nameKept` (nothing read AND the name didn't
-  change), `userEdited`. The last two badges exist because M4 tells the model to keep a neutral name when it couldn't
-  read a file, and that instruction is worthless if the user can't see which rows took that path — so the copy keeps
-  saying nothing inside the file was read, and never softens into something reassuring. A case-only change is a rename,
-  not a kept name.
+  change), `userEdited`. The last two badges exist because the prompt tells the model to keep a neutral name when it
+  couldn't read a file, and that instruction is worthless if the user can't see which rows took that path — so the copy
+  keeps saying nothing inside the file was read, and never softens into something reassuring. A case-only change is a
+  rename, not a kept name.
 - A `userEdited` row renders the label alone ("You typed this name"): its detail is empty by construction, because the
   user's name claims nothing and must never inherit the model's quote. Provenance in the operation log follows: a batch
   carrying one user-edited row is logged as `agentEdited`, not `agent`.
@@ -780,9 +864,9 @@ source to its catalog string; the raw `detail` renders below it.
 Three properties this column exists for:
 
 - **A name with no content behind it must look like one.** `imageText` / `imageTags` are the only sources the backend
-  verified against delivered image content (`agent/tools/propose/DETAILS.md`); the other three say plainly that nothing
-  inside the file was read ("File details, not contents", "The old name", "What you asked for"). Rewording one of those
-  into something that implies content would undo the guardrail's user-facing half.
+  verified against delivered image content (`tools/propose/DETAILS.md`); the other three say plainly that nothing inside
+  the file was read ("File details, not contents", "The old name", "What you asked for"). Rewording one of those into
+  something that implies content would undo the guardrail's user-facing half.
 - **A thin match must LOOK thin.** A bare quote made a 14-character hit inside 3,140 characters of recognized text read
   exactly as strong as a decisive one, which is the half of the failure no backend check can close: validation proves
   the model READ something, never that the name is right. So an `imageText` row with a `coverage` renders the quote
@@ -907,18 +991,26 @@ The app has no real AI provider under E2E, so `commands/agent/chat.rs::resolve_a
 scripted `FakeAgentLlm` when `CMDR_E2E_ASK_CMDR_FAKE=1` (set for the whole E2E run by the
 `desktop-svelte-e2e-playwright` check). It streams a fixed "Hi! I'm the test assistant." so `ask-cmdr.spec.ts` can
 assert send-and-render deterministically, zero network. A message starting with `[tools]` plays a three-round
-tool-running turn instead (`chat/session.rs`, `rail_fake_turn`: narration plus `app_state`, `list_volumes`, and a
-refused `delete`; narration plus `list_volumes` twice, reusing the first round's call ids; then the answer), which the
-spec reads live and again after reopening the thread, and asserts equal: the end-to-end half of live-equals-reload. The
-fake picks each round from the prompt it's handed (`FakeAgentLlm::by_prompt`), so a retry or a second thread can't
-desync it. `app_state` and `list_volumes` read the E2E machine's real state, so the spec asserts their shape, never
-their values, and never token counts (the fake reports none). `i18n-capture-ask-cmdr.ts` photographs the same turn
-(`ask-cmdr-tools`) with its groups open and one line expanded. `ask-cmdr-trigger.test.ts` covers the full event model
-(tool lines, soft cap, message paging, attachments) with mocked events, `ask-cmdr-stop-and-reload.test.ts` a Stop and a
-reload mid-turn, and `ask-cmdr-turn-parity.test.ts` the round reducer and live-equals-reload;
-`ask-cmdr-sessions.test.ts` covers list paging/search/rename/archive. The E2E spec also drives the sessions path
-end-to-end (create two threads, search finds the right one via real FTS over the persisted messages, switch works) — it
-seeds a per-run nonce into the message text so search never matches a thread left by an earlier run.
+tool-running turn instead (`apps/desktop/src-tauri/src/agent/chat/e2e_fake.rs`, `rail_fake_turn`: narration plus
+`app_state`, `list_volumes`, and a refused `format_drive`; narration plus `list_volumes` twice, reusing the first
+round's call ids; then the answer), which the spec reads live and again after reopening the thread, and asserts equal:
+the end-to-end half of live-equals-reload. The fake picks each round from the prompt it's handed
+(`FakeAgentLlm::by_prompt`), so a retry or a second thread can't desync it. `app_state` and `list_volumes` read the E2E
+machine's real state, so the spec asserts their shape, never their values, and never token counts (the fake reports
+none). `i18n-capture-ask-cmdr.ts` photographs the same turn (`ask-cmdr-tools`) with its groups open and one line
+expanded. `ask-cmdr-trigger.test.ts` covers the full event model (tool lines, the getting-long nudge, message paging,
+attachments) with mocked events, `ask-cmdr-stop-and-reload.test.ts` a Stop and a reload mid-turn, and
+`ask-cmdr-turn-parity.test.ts` the round reducer and live-equals-reload; `ask-cmdr-sessions.test.ts` covers list
+paging/search/rename/archive. The E2E spec also drives the sessions path end-to-end (create two threads, search finds
+the right one via real FTS over the persisted messages, switch works) — it seeds a per-run nonce into the message text
+so search never matches a thread left by an earlier run. `ask-cmdr-sessions.spec.ts` covers what a result shows and the
+keyboard: the older thread ABOUT the term ranks above a newer passing mention, each row has an age and marked words, and
+↓ then Enter opens the second.
+
+A message `[tool:copy] {"pane":"left"}` calls that one tool through the real gate, then signs off
+(`rail_fake_tool_trigger`), which is how `ask-cmdr-capability.spec.ts` acts as the agent against the real webview. The
+variable is readable in every build, so `ask_cmdr_fake_active` honors it only in a debug or `playwright-e2e` build, and
+the trigger isn't compiled into anything else.
 
 **The fake gets its own prompt budget.** It answers as a LOCAL provider with no local server behind it, so the real
 resolution would size its budget from `ai.localContextSize` — a setting the harness has no reason to touch, and whose
@@ -973,12 +1065,15 @@ backend's slot status does that (`ask_cmdr_slot_status` reads `test_mode::ask_cm
   model reads "cost unknown", a priced thread shows "about {amount}" — never a silent $0. The amount rounds to cents
   ("about $0.83", `costEstimateText`), and a real cost below half a cent reads "under $0.01" so it never looks free. The
   money is written wholly in the UI language (`getNumberFormatter`, so an English app on a Swedish-formatted Mac reads
-  "$0.83"; `#lib/intl/number-format.ts`). Its tooltip says it's USD and ignores provider-side prompt caching (the meter
-  prices every prompt token at the full rate, `src-tauri/src/agent/pricing.rs`). Token counts (here and in the per-turn
-  stats line) go compact from 2,000 up through `formatTokenCount` (`Intl` compact notation in the UI language: "2.2K",
-  "1.3M", zh "2.2万", one decimal at most), with the exact count in a tooltip. Always shown with the chat; a thread with
-  nothing metered reads zero (§ The context gauge). A fetched total is keyed by the thread it was read for: a thread
-  switch drops it at once, and a slow read for a thread the user already left is dropped.
+  "$0.83"; `#lib/intl/number-format.ts`). Its tooltip says it's USD at list prices, cached tokens at their lower rate
+  (the meter prices cache reads and writes at their own rates, `src-tauri/src/agent/pricing.rs`). Token counts (here and
+  in the per-turn stats line) go compact from 2,000 up through `formatTokenCount` (`Intl` compact notation in the UI
+  language: "2.2K", "1.3M", zh "2.2万", one decimal at most), with the exact count in a tooltip (`tokensTooltip`), which
+  also names the share the provider's cache served ("48,213 tokens, 41,002 of them cached") whenever it's above zero.
+  The settings spend list shows that same exact wording per day (`exactTokensText`). A turn's cached share rides
+  `TurnStats.cacheReadTokens`, absent (read as 0) on turns recorded before it was stored. Always shown with the chat; a
+  thread with nothing metered reads zero (§ The context gauge). A fetched total is keyed by the thread it was read for:
+  a thread switch drops it at once, and a slow read for a thread the user already left is dropped.
 - **Settings section** (`settings/sections/AskCmdrSection.svelte`, top-level `Ask Cmdr`): the `askCmdr.enabled` switch,
   a "cloud AI is off" hint plus an "Open AI settings" button when it's on over Cloud without consent, the provider hint
   (reads `ai.provider`) + the interactive-model row (`askCmdr.interactiveModel`), the two memory controls, and the
@@ -995,7 +1090,8 @@ sends" list moved to `ai.cloudConsent.askCmdr.*` in `ai.json`), the settings cop
 (`settings.askCmdr.*`, `settings.section.askCmdr`), and the command label in `commands.json`
 (`commands.askCmdrToggle.*`, `commands.askCmdrNewChat.*`), each with an `@key` translator description. The name, the
 gate, and the provider-notice copy are the re-translation surface if David adjusts the product calls. Tool + error
-labels are literal-keyed records in `ask-cmdr-labels.ts` (a computed prefix would trip the unused-key check).
+labels are literal-keyed records in `ask-cmdr-labels.ts` and `ask-cmdr-tool-label-keys.ts` (a computed prefix would trip
+the unused-key check).
 
 ## Decisions
 

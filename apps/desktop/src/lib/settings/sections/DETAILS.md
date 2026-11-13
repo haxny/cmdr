@@ -31,9 +31,9 @@ sections compose).
   described below, then Show in Finder (`RevealHandlerCard`) and Operation log (the retention limits
   `operationLog.maxAge` / `operationLog.maxSize`, plus the `settings.operationLog.intro` blurb). The conflict/progress
   settings live ONLY in Advanced (`maxConflictsToShow`, `progressUpdateInterval` → `section: ['Advanced']`), never
-  mirrored here. The hidden `behavior.doubleClickOnPaneNotificationSeen`, `behavior.textEditorHintSeen`, and
-  `behavior.openTerminalHereToastSeen` flags (one-time-hint trackers) are registered but render no row. Each card frame
-  gated via `anyVisible(shouldShow, ...)` (the card-group pattern).
+  mirrored here. The one-time-hint flags for this page's features (`behavior.doubleClickOnPaneNotificationSeen`,
+  `behavior.textEditorHintSeen`, `behavior.openTerminalHereToastSeen`, and the rest) live in Advanced's "Hints and
+  warnings" card, not here. Each card frame gated via `anyVisible(shouldShow, ...)` (the card-group pattern).
 - **`AppChoiceSelect.svelte`** + **`app-choice-options.ts`**: the shell behind both rows that pick an app off this Mac.
   **`TextEditorSelect.svelte`** + **`text-editor-options.ts`**: the "Edit files in" control.
   **`TerminalAppSelect.svelte`** + **`terminal-app-options.ts`**: the "Open terminal here uses" control. See § "Rows
@@ -244,9 +244,11 @@ sections compose).
   snapshot) so the name-search derivation stays reactive to the parent-driven global search prop
 - **`McpServerSection.svelte`**: `AI > MCP server`: one unlabeled `SectionCard` wrapping the enable switch, port row,
   and the live port-status block, gated via `anyVisible(shouldShow, 'developer.mcpEnabled', 'developer.mcpPort')`. (The
-  `developer.mcp*` id prefix is a stable persistence key; homing the setting under AI doesn't touch it.) Verbose logging
-  is NOT a section here: `developer.verboseLogging` lives in Advanced's "Logging" card (see `AdvancedSection` below),
-  whose open-log and copy-diagnostics action buttons ride the Advanced per-card "extra content" mechanism.
+  `developer.mcp*` id prefix is a stable persistence key; homing the setting under AI doesn't touch it.) There's no
+  direct mode switch: direct mode comes from the environment only (`src-tauri/src/tools/DETAILS.md` § Direct mode).
+  Verbose logging is NOT a section here: `developer.verboseLogging` lives in Advanced's "Logging" card (see
+  `AdvancedSection` below), whose open-log and copy-diagnostics action buttons ride the Advanced per-card "extra
+  content" mechanism.
 - **`UpdatesSection.svelte`**: `Updates & privacy`: on a managed Mac, the "Managed by your organization" card
   (`ManagedPolicySummary`, `../../managed-policy/DETAILS.md` § The UI) tops the page while no search is active; it has
   no search entry, since a static one would hit on every unmanaged Mac. Under `DisableUpdates` the check button stays
@@ -310,9 +312,21 @@ sections compose).
 - **`keyboard-shortcuts-grouping.ts`**: Pure scope→group logic for `KeyboardShortcutsSection` (one titled group per
   `CommandScope`, fixed order). Tested by the set-equality regression guard
 - **`keyboard-shortcuts-banner.ts`**: Pure conflict-banner classification for `KeyboardShortcutsSection`
-  (`classifyConflict` → native vs fixed vs normal, `classifySystemShortcut` → soft macOS-system warning with "Use
-  anyway"; `reservedByMacOsMessage` / `fixedKeyMessage` / `systemShortcutMessage`). Native > fixed > normal in mixed
-  sets; system checked only when no in-app conflict. Unit-tested
+  (`classifyConflict` → native vs fixed vs normal, `classifyMenuBarMnemonic` → Linux's soft "opens the File menu"
+  warning for a bar title's `Alt+<letter>` on a command outside a modal surface, read per language from
+  `getMenuBarTitleMnemonics` as each edit starts, `classifySystemShortcut` → soft "usually taken by the OS" warning with
+  "Use anyway"; `reservedByMacOsMessage` / `fixedKeyMessage` / `menuBarMnemonicMessage` / `systemShortcutMessage` /
+  `typingConflictMessage`). Native beats fixed beats normal in mixed sets; the mnemonic and system warnings are checked
+  only when no in-app conflict, mnemonic first; a combo typing takes first is refused before any of them
+  (`lib/shortcuts/DETAILS.md` § Combos typing takes first). Unit-tested
+- **`system-reserved-keys.ts`**: What each OS takes before Cmdr sees it, one table per platform, keyed by canonical
+  combos: macOS features, Windows features, and on Linux every listed desktop (GNOME, KDE Plasma, Xfce, Cinnamon,
+  Ubuntu) that binds the combo, since Cmdr can't ask which desktop runs until task 59 (then `systemReservation` narrows
+  the list, same shape). Only entries `docs/notes/windows-port/keymap-decisions.md` verified from each OS's source. Each
+  owner gets its own banner sentence (`shortcuts.conflict.systemShortcut` / `takenByWindows` / `takenByLinuxDesktops`),
+  picked by the reservation's `os`, and the desktop names go through `formatConjunctionList`. The keymap invariants test
+  reads it too: no Windows default is a key Windows takes, and a Linux command holding a desktop's key also holds one no
+  desktop takes
 
 Every section is axe-audited (tier-3) from one of the four directory-level `*.a11y.test.ts` files here, because
 `svelte-tests` charges per test FILE (`docs/testing.md` § "What a test actually costs"). `McpServerSection`,
@@ -494,14 +508,15 @@ more state than the race is worth. Revisit only if it shows up in practice.
 
 ## macOS-native and fixed-key rows are read-only
 
-The four `nativeShortcut` commands (`app.quit`/`hide`/`hideOthers`/`showAll`) render read-only: their combos show as
-plain read-only `ShortcutPill`s (`.shortcut-pill.static` spans) (no click-to-edit), with no `+` add, no `×` remove, no
-reset button, and never the add slot. Each native row also carries a small "macOS" badge (`.readonly-badge`) with a
-tooltip: "macOS handles this shortcut. Cmdr can't change it." (`Show all` has no default binding, so it renders its
-`(none)` unframed plus the badge.) The branch is keyed off `isNativeShortcutCommand(command.id)` from `#lib/shortcuts`.
-This is honest: AppKit owns both the behavior and the accelerator (see `lib/shortcuts/DETAILS.md` § "macOS-native
-commands are not customizable"), so an editable control here would be a double illusion. The store also refuses these
-writes as defense in depth, so the UI and the store agree.
+Where an app menu owns them (macOS), the four `nativeShortcut` commands (`app.quit`/`hide`/`hideOthers`/`showAll`)
+render read-only; on Windows and Linux the Hide trio isn't listed and Quit is an ordinary, editable row, and nothing
+claims a macOS reservation. Read-only rows show their combos as plain read-only `ShortcutPill`s (`.shortcut-pill.static`
+spans) (no click-to-edit), with no `+` add, no `×` remove, no reset button, and never the add slot. Each native row also
+carries a small "macOS" badge (`.readonly-badge`) with a tooltip: "macOS handles this shortcut. Cmdr can't change it."
+(`Show all` has no default binding, so it renders its `(none)` unframed plus the badge.) The branch is keyed off
+`isNativeShortcutCommand(command.id)` from `#lib/shortcuts`. This is honest: AppKit owns both the behavior and the
+accelerator (see `lib/shortcuts/DETAILS.md` § "macOS-native commands are not customizable"), so an editable control here
+would be a double illusion. The store also refuses these writes as defense in depth, so the UI and the store agree.
 
 The `FIXED_KEY_COMMAND_IDS` rows (nav arrows, palette navigation, modal Enter/Escape — `isFixedKeyCommand(command.id)`)
 get the same read-only treatment with a "Fixed" badge ("This key is built into Cmdr and can't be changed.") and share
@@ -515,8 +530,8 @@ captured combo that collides with a fixed key as non-resolvable (Cancel only, vi
 `handleKeyCapture` classifies the captured combo's conflicts via the pure `classifyConflict`
 (`keyboard-shortcuts-banner.ts`):
 
-- If the conflict set includes a `nativeShortcut` command (even in a MIXED set with a normal command — the native wins,
-  because the combo is unusable regardless), the banner reads
+- If the conflict set includes a command the app menu owns on this OS (`ownedByAppMenu`, so macOS only; even in a MIXED
+  set with a normal command — the native wins, because the combo is unusable regardless), the banner reads
   `⌘H is reserved by macOS (Hide Cmdr) and won't reach Cmdr. Pick a different combo.` (`reservedByMacOsMessage`) and
   offers ONLY Cancel. No "Remove from other" (removing Cmdr's binding doesn't free the OS accelerator) and no "Keep
   both" (the user's binding would never fire) — both would be a lie.
@@ -549,16 +564,16 @@ three files; the pieces are load-bearing in this order:
    target row out of the DOM. The section registers a resetter via `registerShortcutFilterReset`
    (`../pending-shortcut-highlight.svelte.ts`); the settings page calls `resetShortcutFilters()` BEFORE it scrolls.
 3. **Scroll the nested list, not the outer content**: the rows live inside `.commands-list`, an `overflow-y: auto`
-   scroller, so `routes/settings/+page.svelte`'s default `contentElement.scrollTo` can't reach them.
-   `scrollAnchorIntoView` branches on `commandIdFromShortcutAnchor`: shortcut anchors scroll the inner `.commands-list`
-   (via the live rect delta, not `offsetTop`), leaving the outer settings layout / drag region put; everything else
-   keeps the old `contentElement.scrollTo` path. The sequence is clear filters → `await tick()` (the row mounts only
-   after Svelte flushes the `$derived` filter state) → `setTimeout(0)` (defer past the handler, and stay off `rAF` for
-   the unfocused-window throttle, see `docs/testing.md`) → scroll + flash.
+   scroller, so `routes/settings/+page.svelte`'s `contentElement.scrollTo` can't reach them. `landDeepLink` branches on
+   `commandIdFromShortcutAnchor`: shortcut anchors scroll the inner `.commands-list` (via the live rect delta, not
+   `offsetTop`), leaving the outer settings layout / drag region put. The sequence is clear filters → `await tick()`
+   (the row mounts only after Svelte flushes the `$derived` filter state) → `setTimeout(0)` (defer past the handler, and
+   stay off `rAF` for the unfocused-window throttle, see `docs/testing.md`) → scroll + flash.
 4. **Flash**: the page calls `setPendingShortcutHighlight(commandId)`; the section reads it via a `$derived` and applies
-   `class:flash` on the matching row, clearing the state after the ~1.5 s animation. Two gentle `--color-accent-subtle`
-   pulses (a static fade under `prefers-reduced-motion`). State-driven, NOT a direct DOM class: the rows re-key on
-   `shortcutChangeCounter`, so an imperative class would vanish on the next re-render. Both ends import
+   `class:settings-flash` (the shared arrival flash, `../DETAILS.md` § "Jumping to a section") on the matching row,
+   clearing the state after the animation. State-driven, NOT a direct DOM class like the other targets: the rows re-key
+   on `shortcutChangeCounter`, so an imperative class would vanish on the next re-render. The row overrides the flash's
+   overhang to `inset: 0`, since overhang inside a scroller flicks on a scrollbar. Both ends import
    `pending-shortcut-highlight.svelte.ts` (the page writes, the section reads + registers the resetter) so knip doesn't
    flag either export.
 
@@ -569,7 +584,9 @@ three files; the pieces are load-bearing in this order:
 The file-system indexer lives in its own top-level section (`Indexing > Drive indexing`, `DriveIndexingSection`), while
 the notification-shaped watchers (the downloads watcher and the low-disk-space warning) live under
 `Behavior > Notifications` (`NotificationsSection`). The two notification cards share the same FDA gate, so
-`NotificationsSection` surfaces one shared FDA hint when the gate is closed; Drive indexing needs no such hint (it
+`NotificationsSection` surfaces one shared hint when the gate is closed or the watcher is down (on macOS it asks for
+Full Disk Access and links to System Settings; Windows and Linux have no such permission, so their branch of
+`common.downloadsFdaHint` says to check the Downloads folder, with no link); Drive indexing needs no such hint (it
 operates on whatever paths it can read). The indexer's own toggle carries the label "Drive indexing", the same string as
 the section title, so its single card renders unlabeled to avoid a duplicate heading.
 
@@ -578,7 +595,7 @@ The Downloads card carries `id={DOWNLOADS_NOTIFICATIONS_ANCHOR_ID}` (on `Section
 the section top; the Low disk space card carries `LOW_DISK_SPACE_ANCHOR_ID` the same way for its warn-toast link.
 `openSettingsWindow(surface, section, anchor)` accepts an optional `anchor` arg that the settings page
 (`routes/settings/+page.svelte`) reads from the URL on cold-open and from the `navigate-to-section` event on
-already-open windows, then `scrollIntoView`s the matching element.
+already-open windows, then scrolls to and flashes the matching element (`../DETAILS.md` § "Jumping to a section").
 
 ### Rows that pick an app (`AppChoiceSelect.svelte`)
 
@@ -620,8 +637,9 @@ answer confirms it.
 **The `CHOOSE_APP_VALUE` sentinel is neither `system`, nor a bundle id, nor an absolute path**, the shapes Rust's
 `parse_choice` reads, so it couldn't be mistaken for a real choice even if a bug wrote it.
 
-**Both rows render on macOS only.** `NavigationAndFileOpsSection.svelte` gates both cards on `isMacOS()`, and both
-settings carry `macOSOnly`, so a search off macOS can't land on them (`../DETAILS.md` § Searchable rows).
+**Each row renders only where its capability holds** (`textEditorChoice`, `openTerminalHere`; macOS today).
+`NavigationAndFileOpsSection.svelte` gates each card on it, and each setting carries it as `needsCapability`, so a
+search elsewhere can't land on them (`../DETAILS.md` § Searchable rows).
 
 ### "Edit files in": the text editor row
 
@@ -638,9 +656,9 @@ Text editor); `text-editor-options.ts` only presents that answer.
   path. ❌ Browsing never rewrites a stored value; the canonical form is asked for once, at pick time.
 - **A missing editor shows as the system default**, which is what F4 opens before it resets the setting.
 - **Deep-linking here**: `openSettingsToTextEditor()` in `apps/desktop/src/lib/text-editor/text-editor-setting.ts`, the
-  target of every text editor toast. The hidden `behavior.textEditorHintSeen` flag beside the row belongs to the
-  one-time hint, whose rules live in `apps/desktop/src/lib/text-editor/DETAILS.md` § The hint. This row only reads and
-  writes the choice.
+  target of every text editor toast. The `behavior.textEditorHintSeen` flag (a row in Advanced's "Hints and warnings"
+  card) belongs to the one-time hint, whose rules live in `apps/desktop/src/lib/text-editor/DETAILS.md` § The hint. This
+  row only reads and writes the choice.
 - **Decided edge**: TextEdit picked through "Choose an app…" canonicalizes to `com.apple.TextEdit`, which isn't
   `system`, so the row shows "System default (TextEdit)" AND a second "TextEdit" row. The pin survives a later change of
   the system default.
@@ -658,11 +676,11 @@ row passes no `resolvePick`.
 
 **Deep-linking here** uses the standard row anchor:
 `openSettingsWindow(surface, ['Behavior', 'Navigation & file ops'], settingAnchorId('behavior.openTerminalHereApp'))`.
-Both "Open terminal here" toasts arrive that way, and the hidden `behavior.openTerminalHereToastSeen` flag beside the
-row is theirs. The first-use picker that can WRITE this setting on the user's behalf (when exactly one terminal is
-running and the stored choice is still Terminal.app), the rule that it never overrides an explicit non-Terminal choice,
-and the toasts themselves all live in `apps/desktop/src/lib/open-terminal/DETAILS.md`. This row only reads and writes
-the value.
+Both "Open terminal here" toasts arrive that way, and the `behavior.openTerminalHereToastSeen` flag (a row in Advanced's
+"Hints and warnings" card) is theirs. The first-use picker that can WRITE this setting on the user's behalf (when
+exactly one terminal is running and the stored choice is still Terminal.app), the rule that it never overrides an
+explicit non-Terminal choice, and the toasts themselves all live in `apps/desktop/src/lib/open-terminal/DETAILS.md`.
+This row only reads and writes the value.
 
 ### Global go-to-latest hotkey: on/off in the Downloads card, combo edited in Keyboard shortcuts
 
@@ -695,8 +713,8 @@ file" would open Advanced with every card filtered out.
 
 ## Ask Cmdr section (`AskCmdrSection.svelte`)
 
-The `AI › Ask Cmdr` subsection (second card under the AI card-menu), over the read-only chat rail. Its `askCmdr.*`
-registry entries all live at `section: ['AI', 'Ask Cmdr']`. Its parts:
+The `AI › Ask Cmdr` subsection (second card under the AI card-menu), over the chat rail. Its `askCmdr.*` registry
+entries all live at `section: ['AI', 'Ask Cmdr']`. Its parts:
 
 - **The on/off is the `askCmdr.enabled` registry setting** (a `SettingSwitch`), a plain feature switch that grants no
   data flow. Consent to send anything to a cloud service is the Allow cloud AI switch in `AI › Provider`; this section

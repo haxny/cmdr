@@ -52,6 +52,7 @@ pub(crate) mod bundle_capper;
 pub mod preview_file;
 mod state_history;
 mod tail_walker;
+mod triage_settings;
 
 #[cfg(test)]
 mod auto_dispatcher_tests;
@@ -198,7 +199,7 @@ impl BundleScope {
 /// Default window for Flow A's manual-send path (and feedback with logs attached). Picked
 /// from "what would a user mean when they click 'send error report'?": a stuck moment is
 /// often an hour or more before the user gets to reporting it, so one hour missed the
-/// interesting part (vdavid/cmdr#605), while 24 h dilutes triage signal more than it adds
+/// interesting part (getcmdr/cmdr#605), while 24 h dilutes triage signal more than it adds
 /// context. The tail walker makes the width cheap, and [`FLOW_A_BUNDLE_CAP_MB`] still bounds
 /// the bundle: it fills newest-first, so a busy five hours loses its oldest lines, never the
 /// newest. The dialogs' copy says "the past five hours"; change both together.
@@ -324,10 +325,7 @@ impl ResolvedSettings {
             // The QUIET probe: a report bundle must never be the thing that raises a TCC
             // popup at someone already dealing with a problem. Off macOS there's no such
             // permission to lack, so the honest answer is "nothing is withheld".
-            #[cfg(target_os = "macos")]
             os_full_disk_access: crate::permissions::check_full_disk_access_quiet(),
-            #[cfg(not(target_os = "macos"))]
-            os_full_disk_access: true,
         }
     }
 }
@@ -347,6 +345,11 @@ pub struct BundleManifest {
     pub os_version: String,
     pub arch: String,
     pub active_settings: ResolvedSettings,
+    /// The hand-picked settings that change what Cmdr does (type-to-jump mode, conflict policy,
+    /// SMB direct connection, …), keyed by setting id, at their effective values. A short list on
+    /// purpose, ❌ never the heartbeat's whole config shape: see `triage_settings.rs`.
+    #[serde(default)]
+    pub triage_settings: std::collections::BTreeMap<String, serde_json::Value>,
     /// Effective log thresholds at bundle-build time. Lets a triager tell whether the
     /// absence of a debug line in the file means "didn't happen" or "filtered out."
     pub log_levels: LogLevelSnapshot,
@@ -753,6 +756,15 @@ pub mod settings_defaults {
         } else {
             None
         }
+    }
+
+    /// The default as JSON, whatever its shape, for a reader that ships the value as-is.
+    pub(super) fn lookup_json(key: &str) -> Option<serde_json::Value> {
+        Some(match get(key)? {
+            SettingValue::Bool(b) => serde_json::Value::Bool(b),
+            SettingValue::Integer(n) => serde_json::Value::from(n),
+            SettingValue::String(s) => serde_json::Value::String(s),
+        })
     }
 
     pub(super) fn lookup_u64(key: &str) -> Option<u64> {

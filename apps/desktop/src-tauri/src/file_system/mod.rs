@@ -2,6 +2,8 @@
 
 pub mod backend_settings;
 pub mod cloud_actions;
+/// Ungated: `open_path` answers with its error type on every platform.
+pub mod default_app;
 #[cfg(target_os = "macos")]
 pub mod file_provider_actions;
 /// A bounded pool of 8 MB-stack OS threads for synchronous macOS framework calls.
@@ -25,6 +27,16 @@ pub mod share;
 #[cfg(target_os = "macos")]
 pub mod sync_status;
 pub mod tags;
+#[cfg(target_os = "macos")]
+pub mod tags_io;
+#[cfg(not(target_os = "macos"))]
+#[path = "tags_io_off_macos.rs"]
+pub mod tags_io;
+#[cfg(all(test, target_os = "macos"))]
+mod tags_io_integration_test;
+/// A tag write's entry in the operation log, so the history can undo it.
+#[cfg(target_os = "macos")]
+pub mod tags_journal;
 #[cfg(target_os = "macos")]
 pub mod terminal;
 /// Ungated: `open_in_editor` answers with its wire types on every platform.
@@ -143,7 +155,6 @@ fn register_discovered_volumes() {
     // share, a disk image attached with `-mountpoint`) resolving to an ID
     // nothing served, so the pane died on "Volume not found".
     // `file_system::volume::mount_registration` carries the full why.
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
     volume::mount_registration::register_every_mount();
 
     // Register attached volumes and cloud drives (macOS)
@@ -156,12 +167,11 @@ fn register_discovered_volumes() {
         log::debug!("Registering {} attached volume(s)", attached.len());
         for location in attached {
             let mount = index_provider::mount_class_at(std::path::Path::new(&location.path));
-            let volume = Arc::new(LocalPosixVolume::on_mount(
+            let volume = crate::network::smb_mount_gate::mount_volume(
                 &location.name,
-                &location.path,
+                std::path::Path::new(&location.path),
                 mount,
-                crate::volume_host::host(),
-            ));
+            );
             get_volume_manager().register(&location.id, volume);
             log::debug!(
                 "  Registered attached volume: {} -> {}",
@@ -190,20 +200,19 @@ fn register_discovered_volumes() {
     // Register mounted volumes, cloud drives, and network mounts (Linux)
     #[cfg(target_os = "linux")]
     {
-        let locations = crate::volumes_linux::list_locations();
+        let locations = crate::volumes::list_locations();
         let non_fav: Vec<_> = locations
             .iter()
-            .filter(|l| l.category != crate::volumes_linux::LocationCategory::Favorite)
+            .filter(|l| l.category != crate::volumes::LocationCategory::Favorite)
             .collect();
         log::debug!("Registering {} volume(s)", non_fav.len());
         for location in non_fav {
             let mount = index_provider::mount_class_at(std::path::Path::new(&location.path));
-            let volume = Arc::new(LocalPosixVolume::on_mount(
+            let volume = crate::network::smb_mount_gate::mount_volume(
                 &location.name,
-                &location.path,
+                std::path::Path::new(&location.path),
                 mount,
-                crate::volume_host::host(),
-            ));
+            );
             get_volume_manager().register(&location.id, volume);
             log::debug!(
                 "  Registered volume: {} -> {}",
@@ -271,7 +280,7 @@ pub fn upgrade_existing_smb_mounts() {
 
     // Hold the mDNS browse for the whole pass so the per-volume hostname resolution
     // can find the host. Without it, the Keychain lookup misses on auth-required
-    // shares (creds are keyed by hostname like `smb://naspolya/share`, not by IP).
+    // shares (creds are keyed by hostname like `smb://testnas/share`, not by IP).
     // Each volume's own `discover_server` holds it too; this one covers the wait
     // below. `None` with networking off, and the pass goes ahead on IPs alone.
     let browse = crate::network::is_network_enabled().then(crate::network::discovery_gate::hold);
@@ -328,12 +337,6 @@ pub fn upgrade_existing_smb_mounts() {
     });
 }
 
-/// The per-platform mount-info struct `get_smb_mount_info` returns.
-#[cfg(target_os = "macos")]
-type SmbMountInfo = crate::volumes::SmbMountInfo;
-#[cfg(target_os = "linux")]
-type SmbMountInfo = crate::volumes_linux::SmbMountInfo;
-
 /// The OS-mounted SMB shares that don't have a Cmdr smb2 session yet, as
 /// `(mount_path, mount_info)`.
 ///
@@ -349,11 +352,8 @@ type SmbMountInfo = crate::volumes_linux::SmbMountInfo;
 /// `attempt_reconnect` rather than through a replacement. An unreadable table
 /// reads as nothing to do: the next pass asks again.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn os_mounted_smb_shares() -> Vec<(String, SmbMountInfo)> {
-    #[cfg(target_os = "macos")]
+fn os_mounted_smb_shares() -> Vec<(String, crate::volumes::SmbMountInfo)> {
     use crate::volumes::smb_mounts;
-    #[cfg(target_os = "linux")]
-    use crate::volumes_linux::smb_mounts;
 
     let Some(kernel_smb_mounts) = smb_mounts() else {
         log::debug!("The mount table wouldn't answer; no SMB mounts to upgrade this pass");

@@ -30,6 +30,7 @@ mod volume_error;
 
 use serde::{Deserialize, Serialize};
 
+use crate::volume::LockedContainer;
 use crate::volume::git_error::FriendlyGitErrorKind;
 
 // Public API re-exports: keep the `volume::friendly_error::*` import surface
@@ -54,6 +55,9 @@ pub use volume_error::{
 pub enum ErrorActionKind {
     /// User should grant Full Disk Access in macOS System Settings → Privacy & Security.
     OpenPrivacySettings,
+    /// User can turn "Always require SMB encryption" off in Cmdr's own Settings > File systems >
+    /// SMB/Network shares, or fix the server's encryption.
+    OpenSmbEncryptionSetting,
 }
 
 /// How serious a failure is, and therefore how the frontend styles it.
@@ -299,6 +303,25 @@ pub enum ListingErrorReason {
         /// The other server the link leads to.
         target: String,
     },
+    /// `VolumeError::EncryptionRequired`: "Always require SMB encryption" is on, and the share's
+    /// connection can't encrypt (an unencrypted macOS mount, or a server that can't), so Cmdr
+    /// didn't open it.
+    SmbEncryptionRequired {
+        /// The path the failure was about.
+        path: String,
+    },
+    /// `VolumeError::NegotiationInvalid`: the share's server didn't confirm the security settings
+    /// it agreed on, so Cmdr closed the connection (a misbehaving server, or tampering).
+    SmbNegotiationInvalid {
+        /// The path the failure was about.
+        path: String,
+    },
+    /// `VolumeError::EncryptionUnavailable`: the share only accepts encrypted connections, and the
+    /// connection agreed on no way to encrypt, so Cmdr didn't open it.
+    SmbEncryptionUnavailable {
+        /// The path the failure was about.
+        path: String,
+    },
     /// The volume or device is read-only.
     ReadOnly,
     /// The device is out of storage.
@@ -360,14 +383,17 @@ pub enum ListingErrorReason {
     /// classified at the listing seam from the path + error kind, not from a
     /// dedicated `VolumeError`.
     ArchiveUnreadable,
-    /// Browsing a HEADER-encrypted archive (a `-mhe=on` 7z) failed because its
-    /// metadata is itself encrypted, so even listing needs the password. The FE
-    /// renders the password prompt (not an error pane); `wrong_attempt` swaps the
-    /// copy to "that password didn't work" after a rejected try. Distinct from
-    /// `ArchiveUnreadable` (which is unrecoverable) — this one is retried by
-    /// supplying the password and re-navigating. (Content-encrypted archives list
-    /// fine and prompt only on extract, via the transfer path.)
+    /// Listing needs a password: a HEADER-encrypted archive (a `-mhe=on` 7z)
+    /// whose metadata is itself encrypted, or a locked restic repo. The FE
+    /// renders the password prompt over a fallback pane worded by `container`;
+    /// `wrong_attempt` swaps the copy to "that password didn't work" after a
+    /// rejected try. Distinct from `ArchiveUnreadable` (which is unrecoverable):
+    /// this one is retried by supplying the password and re-navigating.
+    /// (Content-encrypted archives list fine and prompt only on extract, via the
+    /// transfer path.)
     ArchiveNeedsPassword {
+        /// Which kind of container is locked, which picks the prompt's words.
+        container: LockedContainer,
         /// `true` once a supplied password has been rejected.
         wrong_attempt: bool,
     },
@@ -384,3 +410,6 @@ pub enum ListingErrorReason {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod errno_tests;

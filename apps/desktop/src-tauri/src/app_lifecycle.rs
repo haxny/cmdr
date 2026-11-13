@@ -13,14 +13,15 @@
 use tauri::{AppHandle, Manager, Window, Wry};
 
 use crate::downloads;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 use crate::network;
-use crate::{ai, crash_reporter, data_wipe, file_viewer, mcp, quit, search, security_log, window_state};
+use crate::{
+    ai, child_window_lifecycle, crash_reporter, data_wipe, file_viewer, mcp, quit, search, security_log, window_state,
+};
 #[cfg(target_os = "macos")]
 use crate::{dock, drag_image_detection, mtp, reveal};
 
 /// Stop the services that outlive a window: the local LLM, the MCP server, mDNS, and
-/// Linux's mount watchers.
+/// the mount watchers.
 ///
 /// Reached from three places (main window closed, main window destroyed, process
 /// exiting), because none of them implies the others fire: a `CloseRequested` the
@@ -30,14 +31,21 @@ use crate::{dock, drag_image_detection, mtp, reveal};
 fn stop_background_services() {
     ai::manager::shutdown();
     mcp::stop_mcp_server();
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
     network::discovery_gate::shut_down();
-    #[cfg(target_os = "linux")]
-    crate::volumes_linux::watcher::stop_volume_watcher();
+    crate::volumes::stop_volume_watcher();
+}
+
+/// Quits Cmdr the way closing the main window does: ask the quit gate; while it holds, do
+/// nothing more (the caller keeps the window open for the prompt); else stop the background
+/// services and exit. The main window's `CloseRequested` and the `quit_app` command (Quit off
+/// macOS, where no app menu owns it) both call this, so there's one way out past the gate.
+pub(crate) fn quit_through_gate<R: tauri::Runtime>(app: &AppHandle<R>) -> quit::QuitOutcome {
+    quit::quit_unless_held(app, stop_background_services)
 }
 
 /// Per-window signals: focus re-checks the FDA gate, closing the main window quits
-/// the app through the quit gate, and a destroyed viewer window frees its session.
+/// the app through the quit gate, closing a child window runs its animated, WebKit-safe
+/// close, and a destroyed viewer window frees its session.
 pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     // Main-window focus re-checks the FDA gate so the Downloads
     // watcher starts/stops on transitions. Covers the "user
@@ -66,13 +74,25 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     // "Keep working" leaves AI, MCP, and mDNS running. See `quit/`.
     if let tauri::WindowEvent::CloseRequested { api, .. } = event
         && window.label() == "main"
+        && quit_through_gate(window.app_handle()).is_held()
     {
-        if quit::request_quit(window.app_handle()).is_held() {
-            api.prevent_close();
-        } else {
-            stop_background_services();
-            window.app_handle().exit(0);
-        }
+        api.prevent_close();
+    }
+    // Every other close of a child window (the red button, ⌘W, the Window menu, a `close()` from
+    // Rust or JS, MCP included) goes through the same slide-out, hide, and deferred destroy as
+    // Escape. The default close would destroy the webview at once, which is the WebKit teardown
+    // race `child_window_lifecycle` exists to avoid. Its final `destroy()` emits no new
+    // `CloseRequested`, so this can't loop.
+    if let tauri::WindowEvent::CloseRequested { api, .. } = event
+        && child_window_lifecycle::is_child_window(window.label())
+    {
+        api.prevent_close();
+        child_window_lifecycle::close(window.app_handle(), window.label());
+    }
+    if let tauri::WindowEvent::Destroyed = event
+        && child_window_lifecycle::is_child_window(window.label())
+    {
+        child_window_lifecycle::forget(window.label());
     }
     // Clean up app-wide resources only when the main window is destroyed
     if let tauri::WindowEvent::Destroyed = event
@@ -89,7 +109,7 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     if let tauri::WindowEvent::Destroyed = event
         && window.label().starts_with("viewer-")
     {
-        file_viewer::close_session_for_window(window.label());
+        file_viewer::app_viewer().close_session_for_window(window.label());
     }
     // A Tags window owns its Multi-Rename session: however it goes (Escape, the red button, its
     // webview dying), the session is released and closed. Idempotent after the window's own close.
@@ -185,6 +205,10 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             // Last, after the plugins' own Exit handlers (Tauri runs those first, and the store
             // plugin saves every open store there): remove what shutdown wrote back after a wipe.
             data_wipe::on_exit();
+
+            // After every flush: a Restart's waiter opens the app again once this process is
+            // gone. A no-op unless `quit::relaunch::relaunch` armed it.
+            quit::relaunch::on_exit(app);
         }
         _ => {}
     }

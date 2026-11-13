@@ -47,9 +47,9 @@
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
   },
-  "viewer.error.linkTargetUnreachable": "Dit bestand ligt achter een link naar een andere server, en Cmdr kan die server nu niet bereiken. Controleer of de server draait en probeer het dan opnieuw.",
+  "viewer.error.linkTargetUnreachable": "Het pad van dit bestand leidt via een link naar een andere server, en Cmdr kan die server nu niet bereiken. Controleer of de server draait en probeer het dan opnieuw.",
   "@viewer.error.linkTargetUnreachable": {
-    "sourceHash": "8dcb736"
+    "sourceHash": "0540c9a"
   },
   "viewer.error.retry": "Probeer opnieuw",
   "@viewer.error.retry": {
@@ -79,9 +79,21 @@
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
   },
-  "viewer.binaryWarning.body": "Dit is de ruwe weergave van het bestand. Je wilt waarschijnlijk liever {category, select, image {de} other {het}} eigenlijke <kindName>{category, select, image {afbeelding} document {document} other {{ext}-bestand}}</kindName> bekijken. Sluit hiervoor dit venster en druk op <quickLookKey></quickLookKey> om de snelle weergave te openen, of druk op <openKey></openKey> (of dubbelklik op het bestand) om het in de bijbehorende app te openen.",
-  "@viewer.binaryWarning.body": {
-    "sourceHash": "fd5cfb7"
+  "viewer.binaryWarning.bodyWithKeys": "Dit is de ruwe weergave van het bestand. Je wilt waarschijnlijk liever {category, select, image {de eigenlijke <kindName>afbeelding</kindName>} document {het eigenlijke <kindName>document</kindName>} other {het eigenlijke <kindName>{ext}-bestand</kindName>}} bekijken. Sluit hiervoor dit venster en druk op <quickLookKey></quickLookKey> om de snelle weergave te openen, of druk op <openKey></openKey> (of dubbelklik op het bestand) om het in de bijbehorende app te openen.",
+  "@viewer.binaryWarning.bodyWithKeys": {
+    "sourceHash": "b8f2b8b"
+  },
+  "viewer.binaryWarning.bodyWithQuickLookKey": "Dit is de ruwe weergave van het bestand. Je wilt waarschijnlijk liever {category, select, image {de eigenlijke <kindName>afbeelding</kindName>} document {het eigenlijke <kindName>document</kindName>} other {het eigenlijke <kindName>{ext}-bestand</kindName>}} bekijken. Sluit hiervoor dit venster en druk op <quickLookKey></quickLookKey> om de snelle weergave te openen, of dubbelklik op het bestand om het in de bijbehorende app te openen.",
+  "@viewer.binaryWarning.bodyWithQuickLookKey": {
+    "sourceHash": "ee3a485"
+  },
+  "viewer.binaryWarning.bodyWithOpenKey": "Dit is de ruwe weergave van het bestand. Je wilt waarschijnlijk liever {category, select, image {de eigenlijke <kindName>afbeelding</kindName>} document {het eigenlijke <kindName>document</kindName>} other {het eigenlijke <kindName>{ext}-bestand</kindName>}} bekijken. Sluit hiervoor dit venster en druk op <openKey></openKey> (of dubbelklik op het bestand) om het in de bijbehorende app te openen.",
+  "@viewer.binaryWarning.bodyWithOpenKey": {
+    "sourceHash": "7325848"
+  },
+  "viewer.binaryWarning.bodyWithoutKeys": "Dit is de ruwe weergave van het bestand. Je wilt waarschijnlijk liever {category, select, image {de eigenlijke <kindName>afbeelding</kindName>} document {het eigenlijke <kindName>document</kindName>} other {het eigenlijke <kindName>{ext}-bestand</kindName>}} bekijken. Sluit hiervoor dit venster en dubbelklik op het bestand om het in de bijbehorende app te openen.",
+  "@viewer.binaryWarning.bodyWithoutKeys": {
+    "sourceHash": "6cc5695"
   },
   "viewer.binaryWarning.dismiss": "Sluit",
   "@viewer.binaryWarning.dismiss": {
@@ -329,18 +341,18 @@
   "@viewer.statusBar.hint.image": {
     "sourceHash": "bca0205"
   },
-  "viewer.statusBar.hint.wrap": "{key} terugloop",
+  "viewer.statusBar.hint.wrap": "<key></key> terugloop",
   "@viewer.statusBar.hint.wrap": {
-    "sourceHash": "b30ce00"
+    "sourceHash": "3460cf6"
   },
-  "viewer.statusBar.hint.tail": "{key} tail",
+  "viewer.statusBar.hint.tail": "<key></key> tail",
   "@viewer.statusBar.hint.tail": {
-    "sourceHash": "63d25d1",
+    "sourceHash": "55206fc",
     "sameAsSourceJustification": "The mode keeps its English name Tail, as the toolbar button viewer.toolbar.tail.label does (terms.json tail: Tail)."
   },
-  "viewer.statusBar.hint.search": "{key} zoeken",
+  "viewer.statusBar.hint.search": "<key></key> zoeken",
   "@viewer.statusBar.hint.search": {
-    "sourceHash": "1cf8c07"
+    "sourceHash": "a638ec6"
   },
   "viewer.media.dimensions": "{width} × {height}",
   "@viewer.media.dimensions": {
@@ -367,9 +379,9 @@
   "@viewer.copyDialog.confirmTitleUnknown": {
     "sourceHash": "0956c8b"
   },
-  "viewer.copyDialog.confirmBody": "Grote plakacties kunnen andere apps vertragen. Gebruik zoeken (⌘F) om het te beperken.",
-  "@viewer.copyDialog.confirmBody": {
-    "sourceHash": "c1f2927"
+  "viewer.copyDialog.confirmMessage": "Veel tegelijk plakken kan andere apps vertragen. Probeer zoeken (<key></key>) om de selectie te verkleinen.",
+  "@viewer.copyDialog.confirmMessage": {
+    "sourceHash": "eba735c"
   },
   "viewer.copyDialog.cancel": "Annuleer",
   "@viewer.copyDialog.cancel": {
@@ -383,9 +395,9 @@
   "@viewer.copyDialog.copy": {
     "sourceHash": "e21f935"
   },
-  "viewer.copyDialog.refuseBody": "Dat is groter dan de klembordlimiet van 100 MB. Gebruik zoeken (⌘F) om te vinden wat je nodig hebt, of bewaar de selectie als bestand.",
-  "@viewer.copyDialog.refuseBody": {
-    "sourceHash": "3eaf921"
+  "viewer.copyDialog.refuseMessage": "Dat is groter dan de klembordlimiet van 100 MB. Probeer zoeken (<key></key>) om te vinden wat je nodig hebt, of bewaar de selectie als bestand.",
+  "@viewer.copyDialog.refuseMessage": {
+    "sourceHash": "c2958d0"
   },
   "viewer.reloadToast.grew": "Bestand op schijf gewijzigd. Opnieuw laden?",
   "@viewer.reloadToast.grew": {
@@ -403,9 +415,41 @@
   "@viewer.reloadToast.dismissTooltip": {
     "sourceHash": "7f829ed"
   },
+  "viewer.reloadToast.gone": "Dit bestand is er niet meer. Als het terugkomt, probeer het dan opnieuw.",
+  "@viewer.reloadToast.gone": {
+    "sourceHash": "9c3ea8b"
+  },
+  "viewer.reloadToast.couldNotReload": "Kon het bestand niet opnieuw lezen. Controleer of je het nog kunt openen en probeer het dan nog eens.",
+  "@viewer.reloadToast.couldNotReload": {
+    "sourceHash": "b9a3ad7"
+  },
+  "viewer.reloadToast.retry": "Probeer opnieuw",
+  "@viewer.reloadToast.retry": {
+    "sourceHash": "d8b8392"
+  },
+  "viewer.sessionOp.slow": "De schijf doet er even over om te reageren. Zo meteen opnieuw proberen?",
+  "@viewer.sessionOp.slow": {
+    "sourceHash": "777af55"
+  },
+  "viewer.tail.couldNotTurnOn": "Tail-modus kon niet worden ingeschakeld. Opnieuw proberen?",
+  "@viewer.tail.couldNotTurnOn": {
+    "sourceHash": "b5f4176"
+  },
+  "viewer.tail.couldNotTurnOff": "Tail-modus kon niet worden uitgeschakeld. Opnieuw proberen?",
+  "@viewer.tail.couldNotTurnOff": {
+    "sourceHash": "f0cf63d"
+  },
+  "viewer.encoding.couldNotSwitch": "De codering kon niet worden gewijzigd. Opnieuw proberen?",
+  "@viewer.encoding.couldNotSwitch": {
+    "sourceHash": "83b3071"
+  },
   "viewer.copy.onClipboard": "{size} op je klembord",
   "@viewer.copy.onClipboard": {
     "sourceHash": "45934ed"
+  },
+  "viewer.copy.nothingSelected": "Er is niets geselecteerd, dus er is niets gekopieerd. Selecteer eerst wat tekst.",
+  "@viewer.copy.nothingSelected": {
+    "sourceHash": "f48a1d7"
   },
   "viewer.copy.clipboardUnreachable": "Het klembord was niet bereikbaar. Opnieuw proberen?",
   "@viewer.copy.clipboardUnreachable": {
@@ -418,10 +462,6 @@
   "viewer.copy.copyFailed": "De selectie kon niet worden gekopieerd. Opnieuw proberen?",
   "@viewer.copy.copyFailed": {
     "sourceHash": "b08416d"
-  },
-  "viewer.copy.readFailed": "De selectie kon niet worden gelezen. Opnieuw proberen?",
-  "@viewer.copy.readFailed": {
-    "sourceHash": "24ea14a"
   },
   "viewer.saveAs.title": "Bewaar selectie",
   "@viewer.saveAs.title": {
@@ -483,7 +523,7 @@
   "@viewer.selection.toEndOfFileNoLine": {
     "sourceHash": "e7e0442"
   },
-  "viewer.error.linkNeedsConsent": "Dit bestand ligt achter een link naar een andere server waar Cmdr nog niet mag inloggen. Open de map ervan in een paneel om te beslissen.",
+  "viewer.error.linkNeedsConsent": "Dit bestand ligt achter een link naar een andere server waar inloggen voor Cmdr nog niet is toegestaan. Open de map ervan in een paneel om te beslissen.",
   "@viewer.error.linkNeedsConsent": {
     "sourceHash": "b9b3e1f"
   }

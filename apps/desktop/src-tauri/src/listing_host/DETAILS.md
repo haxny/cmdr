@@ -30,16 +30,17 @@ first read (`test_listings`).
 Each is a unit struct that resolves the subsystem it answers from per call (never at construction: `install` runs
 before `index_host::install`, and capturing `index()` would win its slot with an unconfigured index).
 
-- `volumes.rs`, `AppVolumes`: the `VolumeManager`'s `get` / `resolve` / `resolve_local_only`. `unregistered` first
+- `volumes.rs`, `AppVolumes`: the `VolumeManager`'s `get` / `resolve_to_list` / `resolve_local_only` (the listing's resolve enters a snapshot zip's root, `apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Resolving a path: the three routes"). `unregistered` first
   tries to adopt the mount under the path when it derives exactly that id (a cloud drive mounted into the home folder
   posts no `NSWorkspace` notification, and the startup sweep can lose the race to a restored tab), bounded at 2 s, then
   asks `unregistered_volumes::why_unregistered`.
 - `events.rs`, `TauriListingEvents`: the only place the engine's facts become wire events, and every policy on them.
   `finished(Failed)` classifies the error into the typed `listing-error` (with the damaged-archive, password, and
   cloud-provider readings), computes the PII-free analytics category, records into the MCP recent-errors ring
-  (`mcp/DETAILS.md`), records a TCC denial, and asks `note_root_failure` whether the mount went stale.
+  (`ui_state/DETAILS.md`), records a TCC denial, and asks `note_root_failure` whether the mount went stale.
   `finished(Complete)` adds the TCC restricted-empty-root hint and clears the path from the restricted set, as a cancel
-  does. Split in two so a test drives the whole policy without an `AppHandle`: payloads go through a `ListingWire`
+  does. The hint keys on the engine's `empty_at_volume_root`, which is false when the root holds only hidden items: the
+  read saw the folder, so the pane shows its hidden-items text instead (`cmdr-listing`'s `hidden_count_test.rs`). Split in two so a test drives the whole policy without an `AppHandle`: payloads go through a `ListingWire`
   (the `AppHandle` in the app, `WireCollector` in tests), bookkeeping through `ListingEndEffects`. The wire structs
   (`listing-progress`, `-complete`, `-error`, `-cancelled`, `-read-complete`, `-opening`, `-stalled`,
   `directory-diff`, `listing-respelled`) keep their names and `tauri_specta` derives, so `bindings.ts` doesn't move.

@@ -90,7 +90,7 @@
       }
     ],
     "confidence": "high",
-    "sources": "catalog (main.cliCommand.canceled, errors.write.permissionDenied.suggestion.needsAdminMac, errors.listing.quotaExceeded.suggestion); ms (administrator → rendszergazda); macOS Finder (adminisztrátori név és jelszó, outvoted by the catalog)"
+    "sources": "catalog (main.cliCommand.canceled, errors.write.permissionDenied.suggestion.needsAdmin, errors.listing.quotaExceeded.suggestion); ms (administrator → rendszergazda); macOS Finder (adminisztrátori név és jelszó, outvoted by the catalog)"
   },
   "advanced": {
     "chosen": "Speciális",
@@ -127,6 +127,12 @@
     "confidence": "high",
     "sources": "catalog (settings.askCmdr.interactiveModel.description, AI-szolgáltató, az AI résznél)",
     "note": "Where English says the AI, Hungarian says az AI, never a Cmdr: suggestedOps.* (Miért, az AI szerint:) names the model, and its neighbor suggestedOps.reversible.moveBack (a Cmdr vissza tudja helyezni) names the app on purpose."
+  },
+  "ai-plan": {
+    "chosen": "csomag",
+    "confidence": "high",
+    "forms": "upgrade your plan → bővítsd a csomagodat (macOS Tárhely bővítése); your {provider} plan → a csomagod a szolgáltatónál ({provider})",
+    "sources": "MS data plan → adatforgalmi díjcsomag; macOS AppKit Upgrade Storage → Tárhely bővítése; catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*)"
   },
   "ai-provider": {
     "chosen": "szolgáltató",
@@ -168,7 +174,9 @@
     "confidence": "high",
     "sources": "macOS AppKit (Engedélyezés, Engedélyezés mindenképp); AOSP SystemUI usb_debugging_allow = Engedélyezés; ms (allow → engedélyez)",
     "exceptions": {
-      "errors.write.trashRefused.message.folderNotWritable": "English sense: “isn’t allowed to change” is a file-system permission, not granting consent, so it takes the -hat/-het potential (nem módosíthatja)"
+      "ui.toolAsk.decline": "Don’t allow is the safe button, and the settled deny word is Elutasítás (macOS AppKit; askCmdr.renameReview.deny)",
+      "errors.write.trashRefused.message.folderNotWritable": "English sense: “isn’t allowed to change” is a file-system permission, not granting consent, so it takes the -hat/-het potential (nem módosíthatja)",
+      "errors.write.trashRefused.message.notPermitted": "English sense: the Linux branch's “wasn’t allowed to touch” is a file-system refusal, not granting consent, so it takes the -hat/-het potential (nem férhetett hozzá)"
     }
   },
   "already-exists": {
@@ -177,6 +185,12 @@
     "forms": "title Már létezik; a runtime name leads bare and quoted: „{name}” már létezik ebben a mappában",
     "confidence": "high",
     "sources": "macOS Finder (PE1: Már létezik egy „^0” nevű elem ezen a helyen.); Nautilus"
+  },
+  "always": {
+    "chosen": "mindig",
+    "forms": "Always ask (option) → Mindig kérdezzen",
+    "confidence": "high",
+    "sources": "macOS Finder (VO14 Megnyitás mindig ikonnézetben; Always reveal in a new Finder window → Mindig új Finder-ablakban jelenjen meg); catalog (settings.fileOperations.allowFileExtensionChanges.opt.ask)"
   },
   "android-platform-tools": {
     "chosen": "az Android platform tools csomag",
@@ -317,11 +331,7 @@
     "forms": "unarchive → Archiválás visszavonása (tentative); the badge → Archivált",
     "confidence": "high",
     "sources": "ms (archive verb → archivál, a separate entry from the zip-archive noun); Gmail hu",
-    "note": "Distinct from the zip-archive noun archívum.",
-    "exceptions": {
-      "fileExplorer.list.rowKind.archive": "English sense: a zip-style archive file (the archive concept), not hiding a chat, so it takes the noun archívum.",
-      "suggestedOps.facts.archive": "English sense: the noun label before the zip file a compress suggestion creates (the archive concept), not hiding a chat, so it takes the noun Archívum."
-    }
+    "note": "Distinct from the zip-archive noun archívum."
   },
   "ask": {
     "chosen": "Rákérdezés",
@@ -330,7 +340,10 @@
     "confidence": "tentative",
     "sources": "descriptive; nominal form fits a one-cell control",
     "exceptions": {
-      "servers.sheet.nfsIdentityHelp": "English sense: “ask for a password” is requesting one, not asking a question, so it takes kér (nem kér jelszót)"
+      "askCmdr.tool.upgradeSmbToDirect.tried": "English sense: “ask for a direct connection” is requesting one (kér), not asking a question",
+      "askCmdr.tool.outcome.inBackground": "English sense: “for you to ask” is the person requesting something, not Cmdr asking a question",
+      "servers.sheet.nfsIdentityHelp": "English sense: “ask for a password” is requesting one, not asking a question, so it takes kér (nem kér jelszót)",
+      "errors.write.trashRefused.suggestion.notPermitted": "English sense: Finder “can ask for your password” is requesting it (elkéri a jelszavadat), not asking a question"
     }
   },
   "ask-cmdr": {
@@ -486,6 +499,7 @@
   "busy": {
     "chosen": "foglalt",
     "accept": ["elfoglalt"],
+    "proseAccept": ["el van foglalva"],
     "forms": "a greyed-out menu item → the base label + ` (foglalt)`, the base label unchanged letter for letter (Kiadás ({name}) (foglalt), Leválasztás (foglalt)); a provider or system that's busy → elfoglalt",
     "confidence": "high",
     "sources": "ms (foglalt, the line-busy sense); catalog (menu.volume.*Busy)",
@@ -706,6 +720,12 @@
     "confidence": "high",
     "sources": "macOS AppKit Printing (kattintson … gombra, here in te form); ms (click → kattint); catalog (38 keys)"
   },
+  "client": {
+    "chosen": "kliens",
+    "forms": "an AI client → AI-kliens",
+    "confidence": "high",
+    "sources": "ms (client → kliens, 2148780); Total Commander (Kliens); catalog (operationLog.initiator.aiClient)"
+  },
   "clipboard": {
     "chosen": "vágólap",
     "forms": "on the clipboard → a vágólapon (no possessive: there is one clipboard); clipboard content → vágólaptartalom",
@@ -754,6 +774,7 @@
   },
   "command": {
     "chosen": "parancs",
+    "accept": ["paranc"],
     "forms": "run the X command → futtasd ezt a parancsot: „{command}”; a menu item in running text → parancs (válaszd a Fájl > Infó megjelenítése parancsot)",
     "confidence": "high",
     "sources": "macOS Finder (NE18: Válassza a Fájl > Infó megjelenítése parancsot); ms",
@@ -788,7 +809,7 @@
   "complete": {
     "chosen": "befejezés",
     "accept": ["befejez", "befejeződ", "elkészül", "kész", "hiányos", "félbe"],
-    "forms": "Finish rolling back → Visszagörgetés befejezése; to complete the operation → a művelet befejezéséhez",
+    "forms": "the rest of a rollback → A többi visszagörgetése (no befejezés); to complete the operation → a művelet befejezéséhez",
     "confidence": "high",
     "sources": "macOS Finder (NE108 Másolás befejezése, AR4 Tömörítés befejezése)"
   },
@@ -862,11 +883,52 @@
     "note": "The two stems are a deliberate split: the pane title keeps Apple's kapcsolód-, the sheet's button and its siblings keep csatlakoz- because Connect is shared with fileExplorer.network.connect.",
     "decision": "A szerverlap"
   },
+  "data": {
+    "chosen": "adat",
+    "accept": ["adatok", "adatai", "adatait", "adatainak", "adataid"],
+    "confidence": "high",
+    "sources": "catalog (settings.dataWipe.card); macOS (adatok)"
+  },
+  "details": {
+    "chosen": "részletek",
+    "accept": ["részlet", "adat", "leírás"],
+    "forms": "Show details → Részletek megjelenítése; the facts about a photo, a song, or the app itself in prose → adatai (Fotók és zeneszámok adatai)",
+    "confidence": "high",
+    "sources": "macOS AppKit (Részletek megjelenítése, Részletek elrejtése); catalog (errorReporter.pageCrash.detailsLabel)"
+  },
+  "direct-connection": {
+    "chosen": "közvetlen kapcsolat",
+    "accept": ["közvetlen", "közvetlenül"],
+    "confidence": "high",
+    "sources": "catalog (fileExplorer.pane.connectedDirectlyToast, fileExplorer.network.osMountFallback.message)"
+  },
+  "dropped-file": {
+    "accept": ["behúzott"],
+    "chosen": "behúzott fájl",
+    "confidence": "tentative",
+    "sources": "GNOME Nautilus (Dropped Image → Kép eldobva; the file that you dropped → A leejtett fájl); behúzott follows the catalog's drag ruling (accept behúz), since leejtett/eldobva read as physically dropped"
+  },
+  "finder-extension": {
+    "chosen": "Finder-bővítmény",
+    "accept": ["bővítmény"],
+    "confidence": "high",
+    "sources": "macOS pane Indítóelemek és bővítmények (errors.provider.pCloudFuse.needsAction); rendszerbővítmény"
+  },
+  "include-in-approval": {
+    "chosen": "Belefoglalás",
+    "accept": ["belefoglal"],
+    "forms": "the Include column → Belefoglalás; Include {name} → Belefoglalás: {name}; a settings option meaning keep these files in → Belefoglalás",
+    "confidence": "high",
+    "sources": "macOS Finder (RV_SYSTEM_FILES_SLICE_DESCRIPTION Include system files → … belefoglalása); catalog (suggestedOps.columnInclude, suggestedOps.includeFile)"
+  },
   "learn-more": {
     "chosen": "Bővebben",
     "confidence": "high",
     "forms": "More about “X” → Bővebben: X (a colon, no quotes)",
-    "sources": "shipped catalog frame, the same in onboarding.moreAbout, servers.sheet.autoReconnectInfoLabel, and fileOperations.transferDialog.rememberChoiceInfoLabel"
+    "sources": "shipped catalog frame, the same in onboarding.moreAbout, servers.sheet.autoReconnectInfoLabel, and fileOperations.transferDialog.rememberChoiceInfoLabel",
+    "exceptions": {
+      "ai.cloudConsent.askCmdr.contentsRule": "English sense: “needs to know more” is the assistant needing information, not an info link"
+    }
   },
   "level": {
     "chosen": "szint",
@@ -883,9 +945,17 @@
   "menu": {
     "chosen": "menü",
     "accept": ["menüt", "menüb", "menüj"],
-    "forms": "X menu → X menü, two words (Kedvencek menü, Előbeállítások menü); context menu → Helyi menü",
+    "forms": "X menu → X menü, two words (Kedvencek menü, Előbeállítások menü); context menu → Helyi menü; menu bar → menüsor (macOS 27 System Settings pane, ControlCenterSettings)",
     "confidence": "high",
     "sources": "macOS 27.0.1 live (AXAction Open Menu → Menü megnyitása); catalog Kedvencek menü, Helyi menü"
+  },
+  "message": {
+    "chosen": "üzenet",
+    "confidence": "high",
+    "sources": "catalog (ai.cloudConsent.askCmdr.proactive); macOS Messages.app (Üzenetek)",
+    "exceptions": {
+      "licensing.dialog.retryExhausted": "English sense: “message us” is a verb, rendered írj nekünk"
+    }
   },
   "pane-divider": {
     "accept": ["elválasztó"],
@@ -1729,6 +1799,13 @@
     "confidence": "high",
     "sources": "ms (digital signature → aláírás)"
   },
+  "swap-panes": {
+    "chosen": "Panelek felcserélése",
+    "accept": ["felcserél"],
+    "forms": "done → Panelek felcserélve",
+    "confidence": "high",
+    "sources": "catalog (menu.view.swapPanes, commands.paneSwap.label); Total Commander (Minden fül felcserélése)"
+  },
   "sync": {
     "chosen": "szinkronizálás",
     "accept": ["szinkron"],
@@ -1798,7 +1875,12 @@
     "accept": ["tárhely", "tárolás"],
     "forms": "S3 storage → S3-tárhely; storage provider → tárhelyszolgáltató; cold storage → offline tárolás (ms); storing logs → naplótárolás",
     "confidence": "high",
-    "sources": "catalog (fileExplorer.mtp.noStorage, fileExplorer.diskSpace.noLimitNote, telefontárhely); ms (storage → tár / tárterület; cold storage → offline tárolás)"
+    "sources": "catalog (fileExplorer.mtp.noStorage, fileExplorer.diskSpace.noLimitNote, telefontárhely); ms (storage → tár / tárterület; cold storage → offline tárolás)",
+    "windows": {
+      "chosen": "Tárterület",
+      "accept": ["tárhely", "tárolás"],
+      "note": "the Windows Settings page System > Storage: Gépház > Rendszer > Tárterület (ms TBX Storage → Tárterület); storage in prose stays tárhely"
+    }
   },
   "store": {
     "accept": ["tárolható", "tárolni", "ment"],
@@ -1946,11 +2028,12 @@
   },
   "hint": {
     "chosen": "tipp",
-    "forms": "the internal flag → A <valami> tippje megjelent / elvetve",
+    "forms": "a Hints and warnings switch (Suppress the X hint) → A <valami> tippjének elnyomása",
     "confidence": "high",
     "sources": "descriptive; common Hungarian UI usage",
     "exceptions": {
-      "settings.advanced.exitFullScreenOnEscapeHintShown.label": "An internal flag named after the notification the user saw (Escape-értesítés)."
+      "settings.advanced.exitFullScreenOnEscapeHintShown.label": "The switch is named after the notification the user saw (Teljes képernyős Escape-értesítés).",
+      "settings.advanced.exitFullScreenOnEscapeHintShown.description": "Its help text says értesítés to match its own label (Escape-értesítés)."
     }
   },
   "history": {
@@ -2127,8 +2210,7 @@
     "confidence": "high",
     "sources": "macOS Finder (Kuka elemei, Másolni kívánt elemek, és ^0 további elem)",
     "exceptions": {
-      "errors.write.permissionDenied.suggestion.systemProtectedMac": "The item may be locked → Lehet, hogy zárolva van: the subject is the item the sentence opened with.",
-      "errors.write.permissionDenied.suggestion.systemProtectedOther": "The item may carry a flag → Lehet, hogy védelmi jelölés van rajta: the subject is the item the sentence opened with."
+      "errors.write.permissionDenied.suggestion.systemProtected": "The item may be locked → Lehet, hogy zárolva van: the subject is the item the sentence opened with. Off macOS: The item may carry a flag → Lehet, hogy védelmi jelölés van rajta: the subject is the item the sentence opened with."
     }
   },
   "just-now": {
@@ -2417,7 +2499,7 @@
   },
   "mount": {
     "chosen": "csatolás",
-    "accept": ["csatol", "csatlakoztat", "leválaszt", "lecsatol"],
+    "accept": ["csatol", "csatlakoztat", "leválaszt", "lecsatol", "válaszd le"],
     "forms": "verb csatol; mounted share → csatolt megosztás; can't be mounted → nem csatolható",
     "avoid": [
       {
@@ -2430,10 +2512,15 @@
   },
   "move": {
     "chosen": "áthelyezés",
-    "accept": ["áthelyez", "helyezd át", "mozgat", "helyez", "mozg"],
+    "accept": ["áthelyez", "helyezd át", "mozgat", "helyez", "mozg", "visszavi"],
     "forms": "label Áthelyezés; result áthelyezve; Move it instead → Helyezd át inkább; files being moved in prose → mozgat",
     "confidence": "high",
-    "sources": "macOS; ms"
+    "sources": "macOS; ms",
+    "exceptions": {
+      "fileOperations.delete.cloudOnlineOnlyMixedWarning": "Moving those to the Recycle Bin → a Lomtárba kerülnének: the sentence says where the files would land, as the macOS branch does with the Kuka.",
+      "fileOperations.delete.cloudOnlineOnlyAllWarning": "Moving it to the Recycle Bin → a Lomtárba kerülne: the sentence says where the files would land, as the macOS branch does with the Kuka.",
+      "stateRecovery.credentials.body": "a move to a new PC → új gépre költözöl: moving house to a new computer, not a file move."
+    }
   },
   "move-to-trash": {
     "chosen": "Áthelyezés a Kukába",
@@ -2536,7 +2623,14 @@
   },
   "not-finished": {
     "chosen": "Nem sikerült befejezni",
-    "accept": ["nem fejeződött be", "félbe", "nem futott le", "nem jutott a végére", "nem tudta befejezni"],
+    "accept": [
+      "nem fejeződött be",
+      "félbe",
+      "nem futott le",
+      "nem jutott a végére",
+      "nem tudta befejezni",
+      "nem fejezte be"
+    ],
     "forms": "queue status and failure toast → Nem sikerült befejezni (+ the action in the accusative, verb first); the operation log's softer Didn't finish → Nem fejeződött be; an unfinished move → félbemaradt; an unfinished copy left at the destination (a half-written file) → hiányos másolat",
     "avoid": [
       {
@@ -2681,7 +2775,7 @@
   },
   "overwrite": {
     "chosen": "felülírás",
-    "accept": ["felülír"],
+    "accept": ["felülír", "írta felül"],
     "forms": "the conflict button → Felülírás, quoted in prose: A „Felülírás” gomb",
     "confidence": "high",
     "sources": "macOS (Felülír, Felülírás a célhelyen); ms; Xfce (Felülírja?)"
@@ -2765,7 +2859,10 @@
     "accept": ["elérési út"],
     "forms": "a runtime path sits after a colon or in a neutral slot (A legközelebbi hely, ahová ugorhatsz: {dir}.), never suffixed",
     "confidence": "high",
-    "sources": "ms (path → útvonal)"
+    "sources": "ms (path → útvonal)",
+    "exceptions": {
+      "settings.fileOperations.adbBinaryPath.description": "The English hit is PATH, the environment variable, kept verbatim (a PATH-ban); the sentence's file path is elérési utat."
+    }
   },
   "pattern": {
     "chosen": "minta",
@@ -2793,10 +2890,7 @@
     "accept": ["jogosultság", "jog", "hozzáférés"],
     "forms": "file-system rights → engedély; the FDA / privacy grant → jogosultság; Sharing & Permissions → Megosztás és jogok; permission denied → hozzáférés megtagadva",
     "confidence": "high",
-    "sources": "macOS Finder (N30/N32/NE43 Megosztás és jogok); ms",
-    "exceptions": {
-      "onboarding.stepFda.firstAsk.explain": "grant permission to this → ezt nem adja meg: the object is the access named just before."
-    }
+    "sources": "macOS Finder (N30/N32/NE43 Megosztás és jogok); ms"
   },
   "phone": {
     "chosen": "telefon",
@@ -2913,7 +3007,12 @@
     "chosen": "tulajdonságai",
     "forms": "File properties → Fájl tulajdonságai",
     "confidence": "high",
-    "sources": "catalog; ms"
+    "sources": "catalog; ms",
+    "windows": {
+      "chosen": "Tulajdonságok",
+      "accept": ["tulajdonság"],
+      "note": "File Explorer's context-menu command and window, quoted as Windows shows it: válaszd a **Tulajdonságok** parancsot, a Tulajdonságok ablakában; its tabs Biztonság and Eszközök > Ellenőrzés (ms TBX Properties → Tulajdonságok, Security → Biztonság, Tools → Eszközök)"
+    }
   },
   "protocol": {
     "chosen": "protokoll",
@@ -2961,7 +3060,7 @@
   },
   "quit": {
     "chosen": "kilépés",
-    "accept": ["kilép", "bezárul", "lépj ki", "lépjen ki"],
+    "accept": ["kilép", "bezárul", "lépj ki", "lépjen ki", "ki nem lép"],
     "forms": "Quit Cmdr → Kilépés a Cmdrből (the menu's lowercase cmdr → Kilépés a cmdrből); Quit now → Kilépés most; Quit & Reopen → Kilépés és újranyitás; the question Kilépsz, amíg egy művelet folyamatban van?; quit unexpectedly → váratlanul bezárult",
     "avoid": [
       {
@@ -2976,6 +3075,13 @@
     "confidence": "high",
     "sources": "macOS (Kilépés, Kilépés a Finderből); ms; Double Commander; Total Commander",
     "decision": "A kilépési kapu"
+  },
+  "exit": {
+    "chosen": "kilépés",
+    "accept": ["kilép"],
+    "forms": "Exit Cmdr → Kilépés a Cmdrből, byte-identical to the Quit form: Hungarian Windows names File > Exit Kilépés too, so the two branches read alike",
+    "confidence": "high",
+    "sources": "ms (Exit, ProperNoun → Kilépés, id 342769; exit → kilép); GNOME Nautilus (Quit → Kilépés)"
   },
   "quota": {
     "chosen": "kvóta",
@@ -3025,8 +3131,16 @@
   },
   "reconnect": {
     "chosen": "újracsatlakozás",
-    "accept": ["újracsatlakoz", "újra csatlakoz", "csatlakoztasd újra", "csatlakoztass újra"],
-    "forms": "Reconnecting to {name}… → Újracsatlakozás ide: {name}…; Reconnect automatically → Automatikus újracsatlakozás",
+    "accept": [
+      "újracsatlakoz",
+      "újra csatlakoz",
+      "csatlakoztasd újra",
+      "csatlakoztass újra",
+      "csatlakozott újra",
+      "csatlakozz újra",
+      "újra nem csatlakoz"
+    ],
+    "forms": "Reconnecting to {name}… → Újracsatlakozás ide: {name}…; Reconnect automatically → Automatikus újracsatlakozás; negated, the prefix splits off: nem csatlakozott újra, amíg újra nem csatlakoznak; the te imperative splits too: majd csatlakozz újra",
     "avoid": [
       {
         "form": "újrakapcsolódás",
@@ -3150,7 +3264,10 @@
       }
     ],
     "confidence": "high",
-    "sources": "macOS Finder (Átnevezés, RN33/RN37 nem nevezhető át)"
+    "sources": "macOS Finder (Átnevezés, RN33/RN37 nem nevezhető át)",
+    "exceptions": {
+      "operationLog.tree.statusRenamedBack": "Renamed back is a rollback result that gives the old name back, so it takes the put-back ruling’s old-name form: Név visszaállítva (queue.row.reversalRenamingBack A régi nevek visszaállítása)."
+    }
   },
   "rename-cycle": {
     "chosen": "átnevezési ciklus",
@@ -3165,13 +3282,6 @@
     "forms": "Cmdr will replace it → A Cmdr lecseréli; replacing X with Y (a worked example) → X helyére Y kerül",
     "confidence": "high",
     "sources": "macOS Finder (Replace → Kicserélés, Csere)"
-  },
-  "reply": {
-    "chosen": "válasz",
-    "accept": ["válaszol"],
-    "forms": "the AI's replies → a válaszok; a server reply (SMB signing) → a szerver válasza, title Elutasított szerverválasz",
-    "confidence": "high",
-    "sources": "catalog (askCmdr.* A válasz nem fejeződött be; errors.volume.signatureInvalid A szerver válasza); macOS (Válasz)"
   },
   "report": {
     "chosen": "jelentés",
@@ -3226,7 +3336,7 @@
   },
   "reset": {
     "chosen": "visszaállítás",
-    "accept": ["visszaállít", "állíthatod vissza", "visszaáll"],
+    "accept": ["visszaállít", "állíthatod vissza", "visszaáll", "állítsd vissza"],
     "forms": "Reset to default → Visszaállítás alapértékre; Reset all to defaults → Összes visszaállítása alapértékre",
     "confidence": "high",
     "sources": "ms (Visszaállítás)"
@@ -3288,7 +3398,7 @@
   "rollback": {
     "chosen": "visszagörgetés",
     "accept": ["visszagörget", "görgethető vissza"],
-    "forms": "the button → Visszagörgetés; the progress title → Visszagörgetés…; status cells: Visszagörgethető / Nem görgethető vissza / Visszagörgetés folyamatban / Visszagörgetve / Részben visszagörgetve; Finish rolling back → Visszagörgetés befejezése",
+    "forms": "the button → Visszagörgetés; the progress title → Visszagörgetés…; status cells: Visszagörgethető / Nem görgethető vissza / Visszagörgetés folyamatban / Visszagörgetve / Részben visszagörgetve; Roll back the rest (both buttons) → A többi visszagörgetése; its confirmation title asks: Roll back the rest? → Visszagörgeted a többit? (the te question, like Roll this operation back? → Visszagörgeted ezt a műveletet?)",
     "avoid": [
       {
         "form": "visszavonás",
@@ -3420,7 +3530,12 @@
     "accept": ["kijelöl", "kiválaszt", "válassz", "kijeloles", "jelöld ki", "jelölj ki", "jelöli ki"],
     "forms": "the menu and the action → Kijelölés; Select all → Összes kijelölése; Select files → Fájlok kijelölése; the dropdown placeholder (the user picks an option) → Válassz",
     "confidence": "high",
-    "sources": "macOS Finder (172.title Összes kijelölése); Nautilus (Kijelölés)"
+    "sources": "macOS Finder (172.title Összes kijelölése); Nautilus (Kijelölés)",
+    "windows": {
+      "chosen": "kijelölés",
+      "accept": ["kijelöl", "kiválaszt", "válassz", "válaszd", "jelöld ki", "jelölj ki"],
+      "note": "Windows prose says select for picking a command or option, where macOS says choose: válaszd a **Tulajdonságok** parancsot. Marking files stays kijelölés."
+    }
   },
   "send": {
     "chosen": "küldés",
@@ -3439,7 +3554,10 @@
       }
     ],
     "confidence": "high",
-    "sources": "macOS (Kapcsolódás szerverre…, 38×); AppKit Menus.loctable and SystemFolderLocalizations (Servers = Szerverek)"
+    "sources": "macOS (Kapcsolódás szerverre…, 38×); AppKit Menus.loctable and SystemFolderLocalizations (Servers = Szerverek)",
+    "exceptions": {
+      "fileOperations.validation.pathNotAbsolute": "\\\\server\\share is a literal UNC path example, kept as typed."
+    }
   },
   "server-address": {
     "chosen": "szervercím",
@@ -3458,7 +3576,12 @@
     "accept": ["beállítás", "állít"],
     "forms": "a Settings path in a sentence → itt: Beállítások > AI (the path never takes a suffix); separators mirror English per key (> or ›)",
     "confidence": "high",
-    "sources": "macOS (Beállítások); ms"
+    "sources": "macOS (Beállítások); ms",
+    "windows": {
+      "chosen": "Gépház",
+      "accept": ["beállítás", "állít"],
+      "note": "the Windows Settings app is Gépház (ms TBX: Settings, “The app where people can find Windows and device settings” → Gépház), so a Windows Settings path reads itt: **Gépház > Hálózat és internet**; Cmdr's own Settings stay Beállítások"
+    }
   },
   "share-menu": {
     "chosen": "Megosztás",
@@ -3478,7 +3601,12 @@
     "accept": ["parancs", "gyorsbillentyű", "billentyűparancs", "billentyűparanc", "paranc"],
     "forms": "Keyboard shortcuts (the Settings section) → Billentyűparancsok; no shortcut → Nincs billentyűparancs; a shortcut glyph takes no suffix, so name it with a base word: A Shift+F8 billentyűparanccsal",
     "confidence": "high",
-    "sources": "macOS (Billentyűparancsok)"
+    "sources": "macOS (Billentyűparancsok)",
+    "exceptions": {
+      "shortcuts.conflict.systemShortcut": "The {combo}: colon frame names the key itself, and the genderless ezt points back at it unambiguously; the macOS text is frozen, and its siblings keep the same frame.",
+      "shortcuts.conflict.takenByWindows": "Same {combo}: ezt … frame as the frozen shortcuts.conflict.systemShortcut and reservedByMacOs; Hungarian ezt carries no gender, so no noun is needed.",
+      "shortcuts.conflict.takenByLinuxDesktops": "Same {combo}: ezt … frame as the frozen shortcuts.conflict.systemShortcut and reservedByMacOs; Hungarian ezt carries no gender, so no noun is needed."
+    }
   },
   "show": {
     "chosen": "megjelenítés",
@@ -3530,7 +3658,7 @@
   },
   "skip": {
     "chosen": "Átugrás",
-    "accept": ["átugr", "kihagy", "hagyott ki", "ugord át"],
+    "accept": ["átugr", "átugor", "ugorja át", "kihagy", "hagyott ki", "ugord át"],
     "forms": "the conflict-policy button → Átugrás; Skip all → Összes átugrása; a past outcome → kihagyva; telling the user to skip one item → Ugord át ezt az elemet (the imperative splits the prefix off)",
     "confidence": "high",
     "sources": "macOS Finder (PE112/AL6 Átugrás; Kihagyás/Kihagyva)",
@@ -3599,7 +3727,17 @@
     "chosen": "indítólemez",
     "forms": "your startup disk → az indítólemezed",
     "confidence": "high",
-    "sources": "macOS (Startup Disk = Indítólemez)"
+    "sources": "macOS (Startup Disk = Indítólemez)",
+    "windows": {
+      "chosen": "rendszermeghajtó",
+      "accept": ["rendszermeghajt"],
+      "note": "the Windows system drive: a rendszermeghajtód, a rendszermeghajtódon (ms TBX system drive → rendszermeghajtó)"
+    },
+    "other": {
+      "chosen": "rendszerlemez",
+      "accept": ["rendszerlemez"],
+      "note": "the Linux system disk: a rendszerlemezed, a rendszerlemezeden. No pile hit for system disk; built from rendszer + lemez (where English says disk → lemez), tentative"
+    }
   },
   "status": {
     "chosen": "állapot",
@@ -3678,7 +3816,10 @@
     "chosen": "Rendszerbeállítások",
     "forms": "usually the runtime token {system_settings}: never suffix it, use itt: {system_settings}",
     "confidence": "high",
-    "sources": "macOS"
+    "sources": "macOS",
+    "exceptions": {
+      "servers.refusal.clockSkewed": "The Linux branch names the desktop's own settings generically (a rendszered beállításaiban), not Apple's System Settings app."
+    }
   },
   "system-settings-pane": {
     "chosen": "Általános",
@@ -3839,6 +3980,33 @@
     "confidence": "high",
     "sources": "macOS (Kuka, 30×); GNOME; Xfce"
   },
+  "recycle-bin": {
+    "chosen": "Lomtár",
+    "accept": ["lomtár"],
+    "forms": "capitalized as the Windows feature: a Lomtárba, a Lomtár engedélyei; only in a platform select's windows branch (macOS and Linux say Kuka)",
+    "confidence": "high",
+    "sources": "ms (Recycle Bin, ProperNoun → Lomtár, id 100135; first-/second-stage Recycle Bin → felhasználói / rendszergazdai lomtár)"
+  },
+  "task-manager": {
+    "chosen": "Feladatkezelő",
+    "accept": ["feladatkezel"],
+    "forms": "the Windows app name, capitalized, no article in a label (Feladatkezelő)",
+    "confidence": "high",
+    "sources": "ms (Task Manager, ProperNoun → feladatkezelő, id 119990)"
+  },
+  "toggle": {
+    "chosen": "ki-be",
+    "accept": ["kapcsol", "vált"],
+    "forms": "Toggle X (a command name) → X ki-be (Rejtett fájlok ki-be, Teljes képernyős mód ki-be); where English says Turn X on or off → X be-/kikapcsolása (as the tag toggles)",
+    "confidence": "high",
+    "sources": "catalog (ki-be 7×: commands.viewShowHidden.label, commands.selectionToggle.label, commands.tabTogglePin.label, commands.viewerToggleWordWrap.label; be-/kikapcsolása 7× in commands.tagsToggle*); KDE Dolphin (Toggle Filter Bar → Szűrősor ki/be)"
+  },
+  "unix-group": {
+    "chosen": "csoport",
+    "forms": "the macOS pane Users & Groups → „Felhasználók és csoportok” (quoted in prose, a … beállításoknál); group ID → csoportazonosító",
+    "confidence": "tentative",
+    "sources": "catalog (errors.write.homeFolderRename.suggestion.isHome on origin/main, csoportazonosító in the user ruling); the pile's macOS/SystemSettings slice has no Users & Groups string"
+  },
   "trust": {
     "chosen": "megbízható",
     "accept": ["megbíz", "bizalm", "bízik", "bízz"],
@@ -3910,7 +4078,7 @@
   },
   "unplug": {
     "chosen": "kihúz",
-    "accept": ["húzd ki", "leválaszt", "megszakad", "csatlakoz", "választva"],
+    "accept": ["húzd ki", "leválaszt", "megszakad", "csatlakoz", "választva", "választ le"],
     "forms": "Unplug it once it's idle → Húzd ki, amikor már nincs használatban.; unplug and replug → húzd ki és dugd vissza; a drive that went away → leválasztódott; plugged in → csatlakozik / csatlakoztatva",
     "confidence": "tentative",
     "sources": "colloquial; no direct pile hit for unplug"
@@ -3987,7 +4155,10 @@
     "accept": ["felhasználóazonosító"],
     "forms": "user ID (a Unix uid) → felhasználóazonosító; group ID → csoportazonosító; user ID 0 → a 0-s felhasználóazonosító",
     "confidence": "high",
-    "sources": "ms (user ID → felhasználóazonosító); catalog (5× felhasználó)"
+    "sources": "ms (user ID → felhasználóazonosító); catalog (5× felhasználó)",
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "C:\\Users is a literal path example, kept as typed."
+    }
   },
   "username": {
     "chosen": "felhasználónév",
@@ -4104,7 +4275,8 @@
       "írjon",
       "létrehoz",
       "ki van írva",
-      "épp ír"
+      "épp ír",
+      "írhat"
     ],
     "forms": "flush → Az utolsó darab kiírása…; may already be partly written → lehet, hogy már részben ki van írva; half-written file → félig megírt fájl; were saved on a drive → kiíródtak-e ide: {volumeName}",
     "confidence": "high",
@@ -4212,10 +4384,22 @@
   },
   "from-to": {
     "chosen": "Forrás / Cél",
-    "accept": ["Forrás", "Cél", "Innen"],
-    "forms": "group headings and fact labels → Forrás / Cél; the inline label before a scan-phase path → Innen:",
+    "accept": ["Forrás", "Cél", "Innen", "Ide"],
+    "forms": "group headings and fact labels → Forrás / Cél; the inline label before a scan-phase path → Innen:; the Operation log's route lines → Innen: {from}, ide: {to} / Ide: {to} / Innen a Kukába: {from}",
     "confidence": "high",
     "sources": "catalog (fileOperations.transferDialog.sourceGroupTitle Forrás, targetGroupTitle Cél, scanPhase.fromLabel Innen:); Total Commander and Double Commander hu"
+  },
+  "cold-storage": {
+    "chosen": "offline tárolás",
+    "forms": "the file-row state → Offline tárolásban; archived in cold storage → Archiválva, offline tárolásban",
+    "avoid": [
+      {
+        "form": "Archivált",
+        "why": "reads as the zip-archive or the archived-chat sense"
+      }
+    ],
+    "confidence": "high",
+    "sources": "Microsoft terminology hu (cold storage → offline tárolás); catalog (fileExplorer.archivedFile.tooltip)"
   },
   "unknown": {
     "chosen": "ismeretlen",
@@ -4268,5 +4452,65 @@
     "chosen": "ez a számítógép",
     "confidence": "high",
     "sources": "catalog (errors.mount.hostUnreachable, errors.mount.unsupportedProtocol)"
+  },
+  "revoke": {
+    "chosen": "visszavon",
+    "accept": ["visszavon"],
+    "forms": "a revoked certificate → visszavont tanúsítvány",
+    "confidence": "high",
+    "sources": "MS terminology revoke → visszavon, revoked certificate → visszavont tanúsítvány, CRL → visszavont tanúsítványok listája"
+  },
+  "this-pc": {
+    "chosen": "ez a gép",
+    "accept": ["gép", "számítógép"],
+    "forms": "ezen a gépen",
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → PC; Windows names This PC Ez a gép"
+  },
+  "file-explorer": {
+    "chosen": "Fájlkezelő",
+    "accept": ["fájlkezelő"],
+    "forms": "capitalized as the Windows app: a Fájlkezelőben, a Fájlkezelőt; only in a platform select's windows branch. The generic kind of app stays lowercase (a fájlkezelődben, the Linux branch)",
+    "confidence": "high",
+    "sources": "ms (File Explorer → Fájlkezelő; the older Windows Explorer entry is not taken)"
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "forms": "kept English; front-vowel suffix with no hyphen: a PowerShellben",
+    "confidence": "high",
+    "sources": "ms (PowerShell → PowerShell)"
+  },
+  "user-folder": {
+    "chosen": "felhasználói mappa",
+    "accept": ["felhasználói mapp"],
+    "forms": "your user folder → a felhasználói mappád; only in a platform select's windows branch (macOS and Linux say saját mappa)",
+    "confidence": "tentative",
+    "sources": "no pile hit (the ms TBX has no “user folder”; its home folder → kezdőmappa is the server sense). Built from Windows' Users folder name (Felhasználók) and ms user → felhasználó"
+  },
+  "empty-trash": {
+    "chosen": "Kuka ürítése",
+    "accept": ["ürítsd ki a kuk", "kuka ürít"],
+    "forms": "the command → Kuka ürítése; imperative in prose → Ürítsd ki a Kukát",
+    "confidence": "high",
+    "sources": "macOS Finder (Empty Trash → Kuka ürítése, AL10, N157); GNOME Nautilus; Xfce Thunar",
+    "windows": {
+      "chosen": "Lomtár ürítése",
+      "accept": ["ürítsd ki a lomtár"],
+      "note": "the Recycle Bin's context-menu command as Windows shows it (no pile hit for the full label; built from ms Recycle Bin → Lomtár and the Finder/GNOME ürítése frame, tentative)"
+    }
+  },
+  "credential-manager": {
+    "chosen": "Hitelesítőadat-kezelő",
+    "accept": ["hitelesítőadat-kezelő"],
+    "forms": "capitalized as the Windows app and store: a Hitelesítőadat-kezelőben, a Hitelesítőadat-kezelőből; only in a platform select's windows branch (macOS says kulcskarika, Linux kulcstartó)",
+    "confidence": "high",
+    "sources": "ms (Credential Manager → Hitelesítőadat-kezelő)"
+  },
+  "app-closes": {
+    "chosen": "bezárul",
+    "accept": ["bezárult", "bezárás"],
+    "forms": "Cmdr closes afterwards → Utána a Cmdr bezárul; then closes → aztán bezárul; after Cmdr closes → miután a Cmdr bezárult; only in a platform select's windows branch (macOS and Linux say kilép)",
+    "confidence": "tentative",
+    "sources": "catalog (quit unexpectedly → váratlanul bezárult); ms (close → bezár); no TBX entry for an app closing by itself"
   }
 }

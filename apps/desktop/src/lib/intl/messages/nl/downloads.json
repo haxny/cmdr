@@ -12,21 +12,21 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "In de app: druk op <chip>{key}</chip> om hierheen te springen",
+  "downloads.toast.inAppHint": "In de app: druk op <chip></chip> om hierheen te springen",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "5b70d9c"
+    "sourceHash": "c579b1f"
   },
   "downloads.toast.globalHint": "In <em>elke</em> app (globale sneltoets): druk op <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "Spring met <inApp>{inAppKey}</inApp> in de app, <global>{globalKey}</global> globaal.",
+  "downloads.toast.summaryBoth": "Spring met <inApp></inApp> in de app, <global>{globalKey}</global> globaal.",
   "@downloads.toast.summaryBoth": {
-    "sourceHash": "59c4131"
+    "sourceHash": "a53ec51"
   },
-  "downloads.toast.summaryInApp": "Spring met <inApp>{inAppKey}</inApp> in de app.",
+  "downloads.toast.summaryInApp": "Spring met <inApp></inApp> in de app.",
   "@downloads.toast.summaryInApp": {
-    "sourceHash": "2c0fd22"
+    "sourceHash": "f73c3e3"
   },
   "downloads.toast.summaryGlobal": "Spring met <global>{globalKey}</global> globaal.",
   "@downloads.toast.summaryGlobal": {
@@ -72,9 +72,9 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "Cmdr heeft Volledige schijftoegang nodig om je map Downloads te volgen.",
+  "downloads.fda.message": "{platform, select, macos {Cmdr heeft Volledige schijftoegang nodig om je map Downloads te volgen.} other {Cmdr kan je map Downloads niet volgen. Controleer of de map bestaat en of je hem kunt openen.}}",
   "@downloads.fda.message": {
-    "sourceHash": "82c82c6"
+    "sourceHash": "dd37803"
   },
   "downloads.fda.dismiss": "Sluit",
   "@downloads.fda.dismiss": {
@@ -132,9 +132,9 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "Voeg een wijzigingstoets toe (⌘, ⌃, ⌥ of ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Voeg een speciale toets toe (⌘, ⌃, ⌥ of ⇧)} windows {Voeg een speciale toets toe (Ctrl, Alt, Shift of Win)} other {Voeg een speciale toets toe (Ctrl, Alt, Shift of Super)}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "28a5ba2"
+    "sourceHash": "a56bd6c"
   },
   "downloads.toggleDescription.bound": "Druk op {binding} vanuit elke app om naar je meest recente download te springen.",
   "@downloads.toggleDescription.bound": {

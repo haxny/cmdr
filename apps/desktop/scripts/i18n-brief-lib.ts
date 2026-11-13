@@ -48,23 +48,30 @@ import {
   parseMessage,
   isRawKey,
   isSearchKeywordsKey,
+  platformBranches,
   rawTokens,
   resolveLocaleSource,
+  visibleJson,
   visibleLiterals,
 } from './i18n-catalog-lib.ts'
 import type { Catalog } from './i18n-catalog-lib.ts'
+import { changeLines, currentValueText } from './i18n-brief-changes.ts'
+import { perOsNote } from './i18n-brief-per-os.ts'
+import { frozenMacosNote, pilePaths, workDirLines } from './i18n-brief-run.ts'
+import { pileFolders } from './i18n-repo-lib.ts'
 import { staleKeys } from './i18n-brief-select.ts'
 import { buildMemoryIndex, contentWords, isGenericWord, nearestKeys } from './i18n-brief-memory.ts'
 import type { MemoryIndex } from './i18n-brief-memory.ts'
 import {
   compileConcepts,
   coveredSpans,
-  decisionPointers,
   decisionsPath,
   englishMatchText,
+  englishMatchTexts,
   extractDigest,
   loadConceptsFor,
   loadTerms,
+  rulingParts,
   parseDecisions,
   readTextIfPresent,
   resolveDocsRoot,
@@ -100,6 +107,16 @@ export interface BriefOptions {
    * (`concepts.json`, `source-queue.md`) to per-locale proposals instead.
    */
   parallel?: boolean
+  /**
+   * Target locale → the keys whose macOS text the frozen copy baseline holds (`frozenKeysFor`): `pnpm i18n:apply`
+   * refuses to move that text, so the brief says so on each, plain values included.
+   */
+  frozenMacos?: Readonly<Record<string, ReadonlySet<string>>>
+  /**
+   * Target locale → its run directory (`newWorkDir`), holding `keys.txt` (the batch) and, once the translator writes
+   * it, `values.json`. The header names both and the batch-scoped check.
+   */
+  workDirs?: Readonly<Record<string, string>>
 }
 
 /** One named section of the brief (`--stats` reports each). */
@@ -111,44 +128,6 @@ export interface BriefSection {
 /** The assembled brief. */
 export interface Brief {
   sections: BriefSection[]
-}
-
-/**
- * A word-level diff, `[-removed-]` and `{+added+}` around the words that changed
- * (split on whitespace, so a placeholder or a punctuated word is one word).
- */
-export function wordDiff(before: string, after: string): string {
-  const a = before.split(/\s+/).filter(Boolean)
-  const b = after.split(/\s+/).filter(Boolean)
-  // Longest common subsequence, table from the ends.
-  const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0))
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
-    }
-  }
-  const out: string[] = []
-  let removed: string[] = []
-  let added: string[] = []
-  const flush = () => {
-    if (removed.length > 0) out.push(`[-${removed.join(' ')}-]`)
-    if (added.length > 0) out.push(`{+${added.join(' ')}+}`)
-    removed = []
-    added = []
-  }
-  let i = 0
-  let j = 0
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) {
-      flush()
-      out.push(a[i])
-      i++
-      j++
-    } else if (j < b.length && (i === a.length || lcs[i][j + 1] >= lcs[i + 1][j])) added.push(b[j++])
-    else removed.push(a[i++])
-  }
-  flush()
-  return out.join(' ')
 }
 
 /** Renders a path for the brief: repo-relative when it's inside the repo. */
@@ -173,11 +152,18 @@ interface BriefContext {
   memory: MemoryIndex
 }
 
-/** Placeholder and tag notes for a key: described ones from `@key.placeholders`, the rest bare. */
+/**
+ * Placeholder and tag notes for a key: described ones from `@key.placeholders`, the rest bare. A per-OS block is
+ * read branch by branch (a whole-value `rawTokens` reads a brace-free raw branch body as a token), and its
+ * `platform` selector is the runtime's to fill, never the translator's.
+ */
 function placeholderNotes(key: string, value: string, metadata: Record<string, unknown> | undefined): string[] {
   const described = (metadata?.placeholders ?? {}) as Record<string, unknown>
-  const names = isRawKey(key) ? rawTokens(value) : parseMessage(value).placeholders
-  const tags = isRawKey(key) ? new Set<string>() : parseMessage(value).tags
+  const branches = platformBranches(value).map(({ text }) => text)
+  const names = new Set(
+    branches.flatMap((text) => [...(isRawKey(key) ? rawTokens(text) : parseMessage(text).placeholders)]),
+  )
+  const tags = new Set(isRawKey(key) ? [] : branches.flatMap((text) => [...parseMessage(text).tags]))
   const notes: string[] = []
   for (const name of new Set([...Object.keys(described), ...names])) {
     const info = described[name]
@@ -204,15 +190,20 @@ function headerSection(ctx: BriefContext): BriefSection {
   ]
   if (ctx.multi) {
     lines.push(`- Style: each language's digest is below; its full \`<tag>/style.md\` is the elaboration.`)
-    lines.push(`- Reference pile: \`${join(opts.pileRoot, '<tag>')}/\`, mined only for terms marked "no ruling".`)
+    const remapped = opts.langs.filter((tag) => pileFolders(tag).join() !== tag)
+    const except = remapped.map((tag) => `${tag}: ${pilePaths(opts.pileRoot, tag)}`).join(', ')
+    lines.push(
+      `- Reference pile: \`${join(opts.pileRoot, '<tag>')}/\`${except ? ` (${except})` : ''}, mined only for terms marked "no ruling".`,
+    )
   } else {
     const tag = opts.langs[0]
     lines.push(
       `- Style: the digest below summarizes \`${shown(stylePath(tag, docsRoot), opts.repoRoot)}\`; read it in full too.`,
     )
-    lines.push(`- Reference pile: \`${join(opts.pileRoot, tag)}/\`, mined only for terms marked "no ruling".`)
+    lines.push(`- Reference pile: ${pilePaths(opts.pileRoot, tag)}, mined only for terms marked "no ruling".`)
   }
   lines.push(`- Mining recipes: \`${shown(join(docsRoot, 'reference-pile', 'how-to-mine.md'), opts.repoRoot)}\`.`)
+  lines.push(...workDirLines(opts.langs, opts.workDirs))
   if (opts.excludeTargetValues)
     lines.push("- Blind run: the batch keys' current translations and the decision excerpts are withheld.")
   if (ctx.staleOutside.length > 0) lines.push(staleOutsideLine(ctx.staleOutside))
@@ -272,8 +263,9 @@ function parallelNote(ctx: BriefContext): string {
     'Other translators work at the same time, so leave the shared files alone:',
     '',
     `- A new concept: write it to docs/i18n/${tag}/concepts-proposed.json (the concepts.json schema, a new ID), never to docs/i18n/concepts.json. The lead merges it.`,
-    '- A `notMatch` for an existing concept, or a source-queue proposal: put it in your Source feedback section only, never in docs/i18n/concepts.json or docs/i18n/source-queue.md. The lead applies it.',
-    `- Your own locale's files (its catalog, terms.json, decisions.md, review-queue.md) and \`sync-locale-keys.ts ${tag} --restamp\` stay as above: nobody else writes them.`,
+    `- A new concept through the tool: \`pnpm i18n:apply-terms --lang ${tag} --proposed --patch <file>\`.`,
+    '- A `notMatch` for an existing concept, a source-queue proposal, or process feedback: put it in your report only, never in docs/i18n/concepts.json or docs/i18n/source-queue.md. The lead applies it.',
+    `- Your own locale's files (its catalog through \`pnpm i18n:apply --lang ${tag}\`, terms.json through \`pnpm i18n:apply-terms --lang ${tag}\`, decisions.md, review-queue.md) stay as above: nobody else writes them.`,
   ].join('\n')
 }
 
@@ -321,19 +313,21 @@ const BRANDS = new Set(BRAND_WORDS.map((word) => word.toLowerCase()))
  * words fewer than `MIN_TERM_FREQUENCY` keys use are left out.
  */
 function uncoveredWords(ctx: BriefContext, key: string): string[] {
-  const text = englishMatchText(key, ctx.en.messages[key])
   const content = new Set(contentWords(key, ctx.en.messages[key]))
-  const spans = Object.values(ctx.concepts).flatMap((concept) =>
-    Array.isArray(concept.match) ? coveredSpans(concept.match, text) : [],
-  )
   const out: string[] = []
-  for (const hit of text.matchAll(/\p{L}+/gu)) {
-    const word = hit[0].toLowerCase()
-    const end = hit.index + hit[0].length
-    if (!content.has(word) || out.includes(word) || isGenericWord(word) || BRANDS.has(word)) continue
-    if ((ctx.memory.df.get(word) ?? 0) < MIN_TERM_FREQUENCY) continue
-    if (spans.some(([from, to]) => from < end && hit.index < to)) continue
-    out.push(word)
+  // Per platform branch, so a whole-value (`=queue`) form covers the one branch it equals.
+  for (const text of englishMatchTexts(key, ctx.en.messages[key])) {
+    const spans = Object.values(ctx.concepts).flatMap((concept) =>
+      Array.isArray(concept.match) ? coveredSpans(concept.match, text) : [],
+    )
+    for (const hit of text.matchAll(/\p{L}+/gu)) {
+      const word = hit[0].toLowerCase()
+      const end = hit.index + hit[0].length
+      if (!content.has(word) || out.includes(word) || isGenericWord(word) || BRANDS.has(word)) continue
+      if ((ctx.memory.df.get(word) ?? 0) < MIN_TERM_FREQUENCY) continue
+      if (spans.some(([from, to]) => from < end && hit.index < to)) continue
+      out.push(word)
+    }
   }
   return out
 }
@@ -350,28 +344,33 @@ function digestSection(ctx: BriefContext): BriefSection {
   return { name: 'digest', text: blocks.join('\n\n') }
 }
 
-/** One line per distinct older English the targets translated from: the word diff to today's. */
-function changeLines(previous: Record<string, string> | undefined, current: string): string[] {
-  const byEnglish = new Map<string, string[]>()
-  for (const [tag, english] of Object.entries(previous ?? {}))
-    byEnglish.set(english, [...(byEnglish.get(english) ?? []), tag])
-  return [...byEnglish].map(
-    ([english, tags]) => `  - English changed since ${tags.join(', ')} translated it: ${wordDiff(english, current)}`,
-  )
-}
-
 /** What a search keyword key gets in place of "No concept yet": the termbase doesn't govern it. */
 const KEYWORDS_NOTE =
   'Search keywords: hidden synonyms, outside the termbase (no ruling, avoid-list, or pile mining applies; see the Search keywords instruction).'
 
 function keysSection(ctx: BriefContext): BriefSection {
   const lines = [`## Keys (${String(ctx.opts.keys.length)})`, '']
+  // The per-OS and frozen-text notes say everything once, on the first key that carries each, and
+  // stay on every later key in a one-line form.
+  let perOsExplained = false
+  let frozenExplained = false
   for (const key of ctx.opts.keys) {
     const value = ctx.en.messages[key]
     const metadata = key in ctx.en.metadata ? ctx.en.metadata[key] : undefined
-    lines.push(`- \`${key}\`: ${JSON.stringify(value)}`)
+    lines.push(`- \`${key}\`: ${visibleJson(value)}`)
     lines.push(...changeLines(ctx.opts.previousEnglish?.[key], value))
     if (typeof metadata?.description === 'string') lines.push(`  - Note: ${metadata.description}`)
+    const perOs = perOsNote(value, perOsExplained)
+    if (perOs !== undefined) {
+      lines.push(`  - ${perOs}`)
+      perOsExplained = true
+    }
+    const frozenTags = ctx.opts.langs.filter((tag) => ctx.opts.frozenMacos?.[tag]?.has(key))
+    const frozen = frozenMacosNote(frozenTags, perOs !== undefined, frozenExplained)
+    if (frozen !== undefined) {
+      lines.push(`  - ${frozen}`)
+      frozenExplained = true
+    }
     const notes = placeholderNotes(key, value, metadata)
     if (notes.length > 0) lines.push(`  - ${notes.join(' · ')}`)
     if (isSearchKeywordsKey(key)) lines.push(`  - ${KEYWORDS_NOTE}`)
@@ -382,7 +381,7 @@ function keysSection(ctx: BriefContext): BriefSection {
     if (ctx.opts.excludeTargetValues) continue
     for (const tag of ctx.opts.langs) {
       const current = ctx.targets.get(tag)?.[key]
-      if (current !== undefined) lines.push(`  - ${tag} now: ${JSON.stringify(current)}`)
+      if (current !== undefined) lines.push(`  - ${tag} now: ${currentValueText(value, current)}`)
     }
   }
   return { name: 'keys', text: lines.join('\n') }
@@ -392,22 +391,14 @@ function keysSection(ctx: BriefContext): BriefSection {
 function rulingLine(ctx: BriefContext, tag: string, id: string): string {
   const term: Term | undefined = ctx.termbases.get(tag)?.[id]
   if (!term) return `- ${tag}: no ruling (mine the pile, then add one)`
-  const parts = [`**${term.chosen}** (${term.confidence})`]
-  if (term.accept?.length) parts.push(`accept: ${term.accept.join(', ')}`)
-  if (term.proseAccept?.length) parts.push(`prose only: ${term.proseAccept.join(', ')} (never in a name or label)`)
-  if (term.forms) parts.push(`forms: ${term.forms}`)
-  if (term.avoid?.length) parts.push(`avoid: ${term.avoid.map((a) => `${a.form} (${a.why})`).join('; ')}`)
-  if (term.note) parts.push(`note: ${term.note}`)
   // A blind run drops both: a batch key's exception names how it deviates, and
   // the decision it points at is withheld anyway.
-  if (!ctx.opts.excludeTargetValues) {
-    const exceptions = Object.entries(term.exceptions ?? {}).filter(([key]) => ctx.batch.has(key))
-    if (exceptions.length > 0) {
-      parts.push(`exceptions here: ${exceptions.map(([key, why]) => `\`${key}\` (${why})`).join('; ')}`)
-    }
-    const pointers = decisionPointers(term.decision)
-    if (pointers.length > 0) parts.push(`decision: ${pointers.map((pointer) => `"${pointer}"`).join('; ')}`)
-  }
+  const blind = ctx.opts.excludeTargetValues === true
+  const parts = rulingParts(term, {
+    exceptionLabel: 'exceptions here',
+    exceptionKeys: blind ? undefined : (key) => ctx.batch.has(key),
+    decision: !blind,
+  })
   return `- ${tag}: ${parts.join(' · ')}`
 }
 
@@ -424,9 +415,10 @@ function conceptsInPlay(ctx: BriefContext): ConceptsInPlay {
   const hitsBy = new Map<string, string[]>()
   const ruledKeys = ctx.opts.keys.filter((key) => !isSearchKeywordsKey(key))
   for (const key of ruledKeys) {
-    const text = englishMatchText(key, ctx.en.messages[key])
+    // Per platform branch, so a whole-value (`=queue`) form still meets the one branch it equals.
+    const texts = englishMatchTexts(key, ctx.en.messages[key])
     for (const [id, hit] of matchers) {
-      if (hit(text)) hitsBy.set(id, [...(hitsBy.get(id) ?? []), key])
+      if (texts.some((text) => hit(text, key))) hitsBy.set(id, [...(hitsBy.get(id) ?? []), key])
     }
   }
   const batchText = ruledKeys
@@ -501,9 +493,14 @@ function termsSection(ctx: BriefContext): BriefSection {
  * The regional overlays of the target languages (`es-419` over `es`): which batch
  * keys each already forks, and how to keep a fork in step. An overlay's fork is
  * checked against the base value it overrides, so a base edit leaves it stale, and
- * its hash is the hash of that base value, which `sync-locale-keys.ts --restamp`
- * computes. Empty when no target language has an overlay.
+ * its hash is the hash of that base value, which `pnpm i18n:apply` stamps when it
+ * writes the fork. Empty when no target language has an overlay.
  */
+/** The overlays with a drift test that sweeps the base for the forms they replace. */
+const OVERLAY_GUARDS: Readonly<Partial<Record<string, { forms: string; test: string }>>> = {
+  'es-419': { forms: 'Spain-only form (`Ajustes`, `papelera`, `añadir`, …)', test: 'i18n-es-overlay.test.ts' },
+}
+
 function overlaysSection(ctx: BriefContext): BriefSection {
   if (ctx.overlays.size === 0) return { name: 'overlays', text: '' }
   const lines = ['## Regional overlays']
@@ -519,12 +516,15 @@ function overlaysSection(ctx: BriefContext): BriefSection {
       lines.push(`- It forks these batch keys; keep each fork's meaning in step with your new \`${base}\` value:`)
       // A blind run withholds the fork's value along with the base translation it mirrors.
       for (const key of forks) {
-        lines.push(`  - \`${key}\`${ctx.opts.excludeTargetValues ? '' : `: ${JSON.stringify(messages[key])}`}`)
+        lines.push(`  - \`${key}\`${ctx.opts.excludeTargetValues ? '' : `: ${visibleJson(messages[key])}`}`)
       }
     }
+    const guard = OVERLAY_GUARDS[tag]
     lines.push(
-      `- A new or changed \`${base}\` value that uses a form \`${tag}\` replaces needs a fork there too (docs/i18n/${tag}/style.md lists the forms).`,
-      `- Stamp every fork you write or update with \`node scripts/sync-locale-keys.ts ${tag} --restamp <key>\` (in apps/desktop): it records the hash of the \`${base}\` value the fork overrides.`,
+      guard
+        ? `- A new or changed \`${base}\` value that uses a ${guard.forms} needs a \`${tag}\` fork, or \`scripts/${guard.test}\` fails (docs/i18n/${tag}/style.md lists the forms).`
+        : `- A new or changed \`${base}\` value that uses a form \`${tag}\` replaces needs a fork there too (docs/i18n/${tag}/style.md lists the forms).`,
+      `- Write a fork with \`pnpm i18n:apply --lang ${tag} --values <file>\` (in apps/desktop), a separate call from your \`${base}\` one: it stamps the hash of the \`${base}\` value the fork overrides, refuses a fork identical to it, and drops one given \`null\`.`,
     )
   }
   return { name: 'overlays', text: lines.join('\n') }
@@ -550,15 +550,15 @@ function memorySection(ctx: BriefContext): BriefSection {
         continue
       }
       shownKeys.add(other)
-      const en = JSON.stringify(ctx.en.messages[other])
+      const en = visibleJson(ctx.en.messages[other])
       if (!ctx.multi) {
-        lines.push(`- \`${other}\`: ${en} → ${JSON.stringify(targets[0][other])}`)
+        lines.push(`- \`${other}\`: ${en} → ${visibleJson(targets[0][other])}`)
         continue
       }
       lines.push(`- \`${other}\`: ${en}`)
       for (const tag of ctx.opts.langs) {
         const value = ctx.targets.get(tag)?.[other]
-        if (value !== undefined) lines.push(`  - ${tag}: ${JSON.stringify(value)}`)
+        if (value !== undefined) lines.push(`  - ${tag}: ${visibleJson(value)}`)
       }
     }
   }
@@ -644,7 +644,10 @@ function shippedValues(ctx: BriefContext): string[] {
     for (const key of ctx.opts.keys) {
       const value = ctx.targets.get(tag)?.[key]
       if (value === undefined) continue
-      for (const form of [value, value.replace(/''/g, "'"), visibleLiterals(value, tag)?.trim()]) {
+      // A per-OS block's branches are each a shipped sentence a doc might quote on its own.
+      const texts = new Set([value, ...platformBranches(value).map(({ text }) => text)])
+      const forms = [...texts].flatMap((text) => [text, text.replace(/''/g, "'"), visibleLiterals(text, tag)?.trim()])
+      for (const form of forms) {
         if (!form) continue
         // A rule often quotes one clause of a value rather than all of it.
         for (const part of [form, ...form.split(/\s*[.:;!?…]+(?:\s+|$)/)]) {
@@ -752,3 +755,5 @@ export function roughTokens(text: string): number {
   }
   return Math.round(ascii / 4 + other * 0.75)
 }
+
+export { wordDiff } from './i18n-brief-changes.ts'

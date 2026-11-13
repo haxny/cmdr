@@ -11,6 +11,8 @@
 use super::LocalPosixVolume;
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::file_identity::{device_of, first_sighting};
+use cmdr_fs::mac_only_files::MacOnlyFiles;
 use cmdr_fs::volume::ScanRecorder;
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::{CopyScanResult, ScanConflict, SourceItemInfo, VolumeError};
@@ -39,11 +41,15 @@ impl LocalPosixVolume {
     /// `recorder` gets every entry the walk counts, named under `path` as the
     /// caller spelled it. Handed in directly because the walk can't await the
     /// boundary from in here (see `ScanBoundary::counted`).
+    ///
+    /// `mac_only` leaves out the Mac-only files a transfer won't write (#314),
+    /// below the selection only, like the sidecars.
     pub(super) fn scan_subtree<'a>(
         &'a self,
         path: &'a Path,
         stop: cmdr_fs::volume::ScanStop,
         recorder: Option<Arc<dyn ScanRecorder>>,
+        mac_only: MacOnlyFiles,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         let abs_path = self.resolve(path);
         let sidecars = SidecarRule::with_probe(self.sidecar_probe);
@@ -55,7 +61,6 @@ impl LocalPosixVolume {
                     Ok(relative) if !relative.as_os_str().is_empty() => as_called.join(relative),
                     _ => as_called.clone(),
                 };
-                use std::os::unix::fs::MetadataExt;
 
                 let mut file_count = 0;
                 let mut dir_count = 0;
@@ -71,10 +76,11 @@ impl LocalPosixVolume {
                 // The same walk a transfer makes, so the count leaves out what
                 // `list_directory_as_source` leaves out. The top level is the
                 // person's selection, never filtered.
-                let walk = WalkDir::new(&abs_path)
-                    .min_depth(0)
-                    .into_iter()
-                    .filter_entry(|entry| entry.depth() == 0 || !is_walked_sidecar(&sidecars, entry));
+                let walk = WalkDir::new(&abs_path).min_depth(0).into_iter().filter_entry(|entry| {
+                    entry.depth() == 0
+                        || !(is_walked_sidecar(&sidecars, entry)
+                            || mac_only.leaves_out(entry.file_name(), entry.file_type().is_dir()))
+                });
                 for entry in walk {
                     if stop.should_stop_blocking() {
                         return Err(cmdr_fs::volume::scan_stopped());
@@ -94,10 +100,7 @@ impl LocalPosixVolume {
                         if let Ok(meta) = meta {
                             let len = meta.len();
                             total_bytes += len;
-                            // `nlink == 1` is the overwhelmingly common case
-                            // (no hardlinks): skip the set entirely. Only
-                            // multiply-linked inodes pay the lookup.
-                            if meta.nlink() <= 1 || seen_inodes.insert(meta.ino()) {
+                            if first_sighting(&meta, &mut seen_inodes) {
                                 dedup_bytes += len;
                             }
                         }
@@ -172,14 +175,13 @@ impl LocalPosixVolume {
             // The probe and the sibling checks are syscalls, and on a mounted
             // share one can stall, so they run where the listing itself did.
             Ok(spawn_blocking(move || {
-                use std::os::unix::fs::MetadataExt;
                 // An unreadable folder can't vouch for its device: keep everything.
                 let Ok(dir_meta) = std::fs::symlink_metadata(&abs_dir) else {
                     return entries;
                 };
                 entries
                     .into_iter()
-                    .filter(|entry| !sidecars.is_sidecar(&abs_dir, dir_meta.dev(), OsStr::new(&entry.name)))
+                    .filter(|entry| !sidecars.is_sidecar(&abs_dir, device_of(&dir_meta), OsStr::new(&entry.name)))
                     .collect()
             })
             .await
@@ -199,7 +201,7 @@ impl LocalPosixVolume {
             for path in paths {
                 boundary.check().await?;
                 let scan = self
-                    .scan_subtree(path, boundary.stop(), boundary.recorder().cloned())
+                    .scan_subtree(path, boundary.stop(), boundary.recorder().cloned(), boundary.mac_only())
                     .await?;
                 boundary.counted(&scan).await?;
                 per_path.push((path.clone(), scan));
@@ -256,12 +258,11 @@ impl LocalPosixVolume {
 /// `._` name pays for the `lstat`; a sidecar is a plain file, so its device is
 /// its folder's.
 fn is_walked_sidecar(sidecars: &SidecarRule, entry: &walkdir::DirEntry) -> bool {
-    use std::os::unix::fs::MetadataExt;
     if !entry.file_name().as_encoded_bytes().starts_with(b"._") {
         return false;
     }
     let (Some(dir), Ok(meta)) = (entry.path().parent(), entry.metadata()) else {
         return false;
     };
-    sidecars.is_sidecar(dir, meta.dev(), entry.file_name())
+    sidecars.is_sidecar(dir, device_of(&meta), entry.file_name())
 }

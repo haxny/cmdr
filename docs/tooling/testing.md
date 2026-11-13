@@ -51,15 +51,18 @@ host's runtime) so a production deadline elapses in virtual time. Worked example
 
 ### `indexing::test_support::count_allocations` / `heap_bytes_held` (memory shape)
 
-Under `cfg(test)` this module installs a pass-through global allocator that counts allocations and live bytes per THREAD
-(parallel tests can't pollute each other). `count_allocations(|| …)` reports how many allocations a closure made;
-`heap_bytes_held(|| …)` reports the requested bytes its result still holds. Use them to pin a hot path's SHAPE against a
-generous bound ("this walk doesn't allocate per row"), never an exact number: the numbers move with buffer growth and
-allocator internals, the shape is the invariant. Worked examples: `media_index/scheduler/enrich_memory_tests.rs`.
+Under `cfg(test)` this module installs a pass-through global allocator. `count_allocations(|| …)` reports how many
+allocations a closure made on the calling THREAD (parallel tests can't pollute it); `heap_bytes_held(|| …)` reports the
+requested bytes its result still holds, counted PROCESS-wide while the measurement is open, so a result built on worker
+threads counts (nextest's one process per test keeps other tests out). The app (`test_support.rs`) and `cmdr-search`
+(`src/test_alloc.rs`) carry the same harness, one per test binary. Use them to pin a hot path's SHAPE against a generous
+bound ("this walk doesn't allocate per row"), never an exact number: the numbers move with buffer growth and allocator
+internals, the shape is the invariant. Worked examples: `media_index/scheduler/enrich_memory_tests.rs`.
 
-For PARALLEL code the per-thread counters see nothing (rayon's workers do the work), so the app crate's
-`crate::test_support::allocations_on_pool(threads, || …)` runs the closure on a fresh rayon pool and counts every
-allocation that pool's threads make, into a counter of its own. Worked example: `search/engine/tests/allocations.rs`.
+For PARALLEL code the per-thread allocation count sees nothing (rayon's workers do the work), so the app crate's (and
+`cmdr-search`'s) `allocations_on_pool(threads, || …)` runs the closure on a fresh rayon pool and counts every allocation
+that pool's threads make, into a counter of its own. Worked example:
+`crates/cmdr-search/src/engine/tests/allocations.rs`.
 
 It lives in the indexing tree, not next to `wait_until`, because a `#[global_allocator]` is per BINARY: it has to sit in
 the crate whose test binary is measuring, and a shared crate would give the shipped app a second one. Rust memory
@@ -68,17 +71,66 @@ them with production figures.
 
 ### `proptest` (property-based testing)
 
-Dev-dependency on `cmdr-lib`. Use for pure functions where the input space is large enough that example tests miss edge
-cases: comparators, parsers, transforms, generators. State a property (round-trip, idempotence, "output is valid for the
-consumer"), let proptest fuzz inputs. Patterns to copy: `indexing/aggregator/tests.rs` (topological sort),
-`search/query.rs` (glob_to_regex + scope parsing), `indexing/store/tests/path_resolution.rs` (platform_case_compare
-comparator laws). Keep properties **tight**: "function doesn't panic" is too weak.
+A dependency of `cmdr-lib` and `cmdr-index`. Use for pure functions where the input space is large enough that example
+tests miss edge cases: comparators, parsers, transforms, generators. State a property (round-trip, idempotence, "output
+is valid for the consumer"), let proptest fuzz inputs. Patterns to copy: `indexing/aggregator/tests.rs` (topological
+sort), `crates/cmdr-search/src/query.rs` (glob_to_regex + scope parsing), `indexing/store/tests/path_resolution.rs`
+(platform_case_compare comparator laws). Keep properties **tight**: "function doesn't panic" is too weak.
 
 ### `cargo-fuzz` (fuzzing the parsers that read untrusted bytes)
 
-libFuzzer targets for the ADB, WebDAV, S3, archive, PDF, and image parsers live in `fuzz/` (repo root, outside the
-workspace, pinned nightly). `pnpm check fuzz` runs every target for `CMDR_FUZZ_SECONDS` (default 60); CI runs it in
-`slow-checks.yml`. Targets, adding one, and the reproduce-and-fix loop: `fuzz/DETAILS.md`.
+libFuzzer targets for the ADB, WebDAV, S3, NFS, archive, PDF, and image parsers live in `fuzz/` (repo root, outside the
+workspace, pinned nightly). `pnpm check fuzz` runs every target for `CMDR_FUZZ_SECONDS` (default 60); CI runs it for 20
+minutes per target in `slow-checks.yml`. Targets, adding one, and the reproduce-and-fix loop: `fuzz/DETAILS.md`.
+
+### Miri (undefined behavior in `unsafe` Rust)
+
+Miri interprets tests and stops at undefined behavior a native run executes silently: an out-of-bounds read, a reference
+outliving or overreaching what it borrows, a misaligned access, a data race. It can't cross FFI, and most of Cmdr's
+`unsafe` is FFI, so `pnpm check miri` runs only the modules whose `unsafe` is pure Rust, on the pinned nightly (macOS,
+slow lane, and its own job in `slow-checks.yml`). The scope, adding a module, and marking a test that reaches FFI:
+`scripts/check/checks/DETAILS.md` § "Miri".
+
+### Shuttle (thread interleavings)
+
+`#[test] fn shuttle_*` cells run a crate's real concurrent code under Shuttle's PCT scheduler, which picks who runs next
+at every lock and send, so a race the machine rarely produces shows up within a few hundred schedules and replays from
+the schedule it prints. The crate's `shuttle` feature swaps its primitives for Shuttle's; `pnpm check shuttle` (slow; in
+CI, a job of the Rust lane) builds and runs them in a target dir of their own. Today: the in-flight ledger and the pause
+gate (`crates/cmdr-operations/DETAILS.md` § "Thread interleavings (Shuttle)"). How it's wired and adding a crate:
+`scripts/check/checks/DETAILS.md` § "Interleaving tests (Shuttle)".
+
+### Kani proofs (every input up to a bound)
+
+[Kani](https://github.com/model-checking/kani) checks a function against every input up to a size bound, so for a small
+decision that guards user data or blocks a path escape it proves what proptest and fuzzing only sample. Proofs are
+`#[kani::proof]` fns in a `#[cfg(kani)] mod proofs;` beside the code (`crates/cmdr-archive/src/read/name/proofs.rs`,
+`crates/cmdr-operation-log/src/rollback/proofs.rs`), so they reach private items and never compile in a normal build
+(`cfg(kani)` is registered in the root `Cargo.toml`'s lints). Kani isn't a dependency: `cargo kani` injects its `kani`
+crate, so the shipped graph and `cargo deny` never see it. `pnpm check kani` (slow; in CI, a job of the Rust lane, so a
+stale proof blocks the land) installs the pinned Kani (`desktop-rust-kani.go`), which brings its own nightly and CBMC,
+and runs each crate's proofs into `target/kani/`. One proof by hand:
+`cargo kani -p <crate> --lib --harness <path> --exact`.
+
+- **Each proof states its bound and assumptions** in its module docs, and has a failing mutant on record (§ "Property
+  mutants" below; its property is `kani:<crate>/<module path>::<fn>`).
+- **Heap and std string searchers are out of reach.** A `String`, a `Vec`, or `str::split` made a 4-byte name time out
+  (4M SAT variables at 3 bytes); the same decision as an allocation-free byte walk proves 12 bytes in seconds (Kani
+  0.68.0 on the M1 Max, 2026-11-03). So prove the decision: extract an allocation-free core when that's also the better
+  design, and leave the building to the fuzz target. `name.rs`'s `walk_components` is the model.
+- **Pick the alphabet by what the code tells apart**: the sanitizer only asks "is it `/`, `\`, or `.`?", so names over
+  `{a, ., /, \}` reach every branch a real name can. Say so in the proof.
+- **Reach for a proof** when the input space is small or abstractable (enums, integers, short byte strings) and a wrong
+  answer costs data or safety. Integer and enum decisions (`verify_snapshot`, `resolve_final_state`) prove for every
+  value in under a second. Unicode tables, I/O, and parsers over big inputs stay with proptest and fuzzing.
+
+### Property mutants (every property can fail)
+
+Each property (a fuzz target's assertion, a Kani proof, or a Shuttle interleaving test) carries a recorded one-line
+change that must turn it red, in a `*.mutants.json` beside it. `pnpm check mutant-records` (in `--fast`) checks every
+record still applies; `pnpm check property-mutants` (minutes, CI nightly) applies each in a mirror of the tree and runs
+its catcher. Unlike `cargo-mutants`, which samples mutants for coverage triage, these are hand-picked and permanent: one
+per assertion, kept true as the code moves. Format and how-to: `scripts/check/checks/DETAILS.md` § "Property mutants".
 
 ### `cargo-mutants` (mutation testing)
 
@@ -185,6 +237,15 @@ it or `aria-owns`ed by it, with an `option` / `menuitem*` role and a non-empty a
 explorer's fallback, the container holding focus when the focused pane shows no list. The E2E twin,
 `expectFocusModel(page, selector, options)` in `apps/desktop/test/e2e-playwright/helpers/focus-model.ts`, bundles the
 same module with Vite and runs it in the real webview, so happy-dom and WKWebView are held to one contract.
+
+### `eventually()` and `pastPendingFrames()`: waiting for what lands a frame late
+
+In `apps/desktop/src/lib/test-frames.ts`, with the reader's flavors (`untilSpoken`, `pressAndHear`) in `test-vsr.ts`.
+The deferred active descendant and `LiveAnnouncer` land through `afterNextFrame`: a frame, or a 100 ms fallback.
+`eventually` retries an assertion on the real thing, for anything that should appear. `pastPendingFrames` is for
+checking something did NOT land: it asks `afterNextFrame` itself, so its turn comes after every landing already
+scheduled, however late. ❌ Don't sleep past the fallback instead: a stall eats the margin, and an absence assertion
+then passes without checking.
 
 ### `stryker-mutator` (mutation testing for TS)
 

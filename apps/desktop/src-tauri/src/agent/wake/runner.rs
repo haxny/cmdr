@@ -190,7 +190,7 @@ async fn run(app: AppHandle, slot: ResolvedSlot, turn: &BackgroundTurn) -> WakeC
         budget::files_per_batch(slot.prompt_budget),
     )
     .await;
-    let tools = crate::agent::tools::agent_tool_declarations();
+    let tools = crate::tools::agent_tool_declarations();
     // A wake reads the same memory the rail does. It is what keeps the agent from proposing
     // again what the user already turned down, which is the whole difference between a
     // colleague and a nag.
@@ -295,11 +295,17 @@ async fn run(app: AppHandle, slot: ResolvedSlot, turn: &BackgroundTurn) -> WakeC
 /// forbids the string match, and a provider's wording changes under us without notice.
 fn completion_for_failure(kind: AgentErrorKind, ordinary: WakeCompletion) -> WakeCompletion {
     match kind {
-        // A rejected key, no key at all, and a spent quota are all settled facts about the rest
-        // of the day rather than something worth retrying at the ordinary pace.
-        AgentErrorKind::NoKey | AgentErrorKind::AuthFailed | AgentErrorKind::RateLimited => {
-            WakeCompletion::ProviderRefused
-        }
+        // A rejected key, no key at all, a spent quota, a plan without the model, and a plan too
+        // small for one prompt are all settled facts about the rest of the day rather than
+        // something worth retrying at the ordinary pace.
+        AgentErrorKind::NoKey
+        | AgentErrorKind::AuthFailed
+        | AgentErrorKind::RateLimited
+        | AgentErrorKind::ModelNotInPlan
+        | AgentErrorKind::RequestTooLarge => WakeCompletion::ProviderRefused,
+        // Overloaded through every retry the turn made: transient, but asking again at the
+        // ordinary pace walks straight back into it.
+        AgentErrorKind::ProviderBusy => WakeCompletion::ProviderBusy,
         // ❌ Never fold a transient failure in here. An unreachable provider or a dropped stream
         // says nothing about the key, and six hours of silence for one flaky request would be
         // the agent punishing the user for their network. `NotConfigured` is a gate
@@ -356,6 +362,8 @@ mod tests {
             AgentErrorKind::AuthFailed,
             AgentErrorKind::NoKey,
             AgentErrorKind::RateLimited,
+            AgentErrorKind::ModelNotInPlan,
+            AgentErrorKind::RequestTooLarge,
         ] {
             assert_eq!(
                 completion_for_failure(kind, WakeCompletion::Wake),
@@ -392,6 +400,18 @@ mod tests {
                 completion_for_failure(kind, WakeCompletion::Wake),
                 WakeCompletion::Wake,
                 "{kind:?} is worth trying again at the ordinary pace"
+            );
+        }
+    }
+
+    /// A provider still overloaded after the turn's own retries is neither a settled refusal nor
+    /// a one-off: it gets the busy tier, from a wake and a follow-up alike.
+    #[test]
+    fn a_busy_provider_earns_the_busy_backoff() {
+        for ordinary in [WakeCompletion::Wake, WakeCompletion::FollowUp] {
+            assert_eq!(
+                completion_for_failure(AgentErrorKind::ProviderBusy, ordinary),
+                WakeCompletion::ProviderBusy
             );
         }
     }

@@ -6,8 +6,8 @@ Reference for minimum-OS pinning and for adopting newer JS features.
 
 Three numbers, and nothing but this note ties them together:
 
-- **`bundle.macOS.minimumSystemVersion` in `apps/desktop/src-tauri/tauri.conf.json`** is what the `.app` claims: macOS
-  10.15 Catalina. Three checks hold the native side to it, one per way the promise can break.
+- **`bundle.macOS.minimumSystemVersion` in `apps/desktop/src-tauri/tauri.macos.conf.json`** is what the `.app` claims:
+  macOS 10.15 Catalina. Three checks hold the native side to it, one per way the promise can break.
   `desktop-rust-macos-availability` enforces every Objective-C selector against it, so anything newer needs a
   `crate::platform::macos_at_least` gate plus the `allowed-newer-selector` marker. `desktop-macos-framework-floor`
   enforces every framework the built binary LOADS, which is the harder half: a framework link is a hard `LC_LOAD_DYLIB`
@@ -70,10 +70,42 @@ still calls whatever the source calls. `crypto.randomUUID` (15 files), `Object.h
 the `:has()` selector all arrived in Safari 15.4. Nothing lowers those, so 15.4 is the hard floor below which the app
 genuinely cannot work.
 
+The same gap runs the other way: a function NEWER than 15.4 (`toSorted`, `Object.groupBy`, `Set.union`) ships as written
+and throws `TypeError` on Catalina, breaking just the feature that calls it, so a startup smoke test can miss it. Three
+guards hold the line, all reading what's "newer" from MDN's browser-compat-data (`@mdn/browser-compat-data`, through
+`apps/desktop/scripts/vite-webkit-floor-compat.ts`, which also holds the floor constant), so no hand-kept list goes
+stale:
+
+- **JavaScript built-ins in the app's code**: `apps/desktop/tsconfig.json` pins `lib` to ES2022, and
+  `apps/desktop/src/webkit-floor.d.ts` adds back the ES2023 members Safari 15.4 has (`findLast`, `findLastIndex`), so a
+  newer one fails type-checking.
+- **DOM calls in the app's code**: the type-aware lint rule `cmdr/webkit-floor-dom`
+  (`apps/desktop/eslint-plugins/webkit-floor-dom.js`) asks TypeScript which declaration a call resolves to and looks up
+  exactly that BCD entry (`api.Element.checkVisibility`, `api.AbortSignal.timeout_static`). TypeScript's DOM lib can't
+  be versioned, and matching DOM method names in the bundle is hopeless: generic ones (`info`, `format`, `destroy`)
+  collide with libraries' own methods.
+- **Everything shipped, dependencies included**: `vite-webkit-api-floor.ts` scans each emitted client chunk for calls to
+  newer globals, owner-qualified statics, and JavaScript prototype methods whose name no older API shares. Hand-checked
+  uses sit in its `REVIEWED` list with the reason (devalue's feature-checked base64, LogTape's own `with` and `drop`).
+
+A call inside a check that names the function passes all three. On adding them, the bundle and the app's source had six
+hits, all already guarded through indirection the checks can't follow (a helper, a worker started behind a main-thread
+check), now marked with reasons (Vite 8.3.5 production build, BCD 8.1.8, 2026-11-05).
+
 **Beside the floors, ICU.** A staged Safari brings its own JavaScriptCore but keeps the OS's ICU, and some `Intl` APIs
 exist only on a newer ICU than Catalina's. So Safari 15.6.1 on Catalina still has no `Intl.ListFormat`, which crashed
 0.55.0's main window there (cmdr-reports#80). The app degrades rather than blocks on this; the ICU gates, the affected
 APIs, and the guardrail are in `apps/desktop/src/lib/intl/DETAILS.md` § Catalina has no Intl.ListFormat.
+
+**Beside the floors, regex syntax.** A regex feature has no lowering either, and the bundler hides that: given a literal
+the target can't parse, it emits `RegExp(`…`, `u`)` instead, silently, which turns a parse error into a runtime
+`SyntaxError` wherever the regex is built. 0.59.0 shipped one module-level lookbehind (Safari 16.4) in
+`apps/desktop/src/lib/utils/display-path.ts`, so on Catalina's Safari 15.6.1 the module graph threw
+`Invalid regular expression: invalid group specifier name` while evaluating, before the logger existed: no frontend log
+line at all, and the backend's 10 s fallback showed a blank window (verified on the Catalina test Mac, 10.15.8 and
+Safari 15.6.1, by loading the build in Safari with an error-reporting hook, 2026-11-04).
+`apps/desktop/scripts/vite-webkit-regex-floor.ts` (run by the `webkitFloor` plugin) now fails `vite build` on any
+lookbehind, `v` flag, inline modifier, or duplicate group name in the emitted client chunks, dependencies included.
 
 Together they're why the block screen is an inline ES5 `<script>` in `apps/desktop/src/app.html` that runs before the
 module boot script: a screen shipped inside the bundle is unreachable on exactly the Safari (13.x) that most needs it.
@@ -110,9 +142,30 @@ its executable asks for it; every other app gets the OS's, unless it asks the sa
   nothing staged: a minimal hardened, WebKit-linked probe took 8.0–13.7 ms per launch without it and 9.9–16.4 ms with it
   (300 launches per variant, three alternating rounds, macOS 26.6.2 on Apple Silicon, 2026-09-13). Next to Cmdr's own
   startup that's noise, which is why it's unconditional.
-- **Open questions** (2026-09-12): the whole chain is read from source, and the first build carrying the flag goes to
-  the Catalina user who reported the problem. On Apple Silicon Big Sur, WebKit's config links `DYLD_FRAMEWORK_PATH`
-  instead for arm64 on the macOS 11 SDK, so the versioned opt-in may not reach an M1 whose OS WebKit is below the floor.
+- **It works on Intel Catalina** (0.59.0 on the Catalina test Mac, 10.15.8, `lsof -p <Cmdr pid>` and `ps` on its WebKit
+  XPC services, 2026-11-04): Cmdr maps the staged `WebKit.framework` and `JavaScriptCore.framework`, and its WebContent,
+  Networking, and GPU processes run from the staged copy.
+- **Open question** (2026-09-12): on Apple Silicon Big Sur, WebKit's config links `DYLD_FRAMEWORK_PATH` instead for
+  arm64 on the macOS 11 SDK, so the versioned opt-in may not reach an M1 whose OS WebKit is below the floor.
+
+### Testing the frontend on the Catalina Mac
+
+CI has no Catalina runner, so the Catalina test Mac (`ssh air`; details in the `air2015` note in David's vault) is the
+check. Two ways, cheapest first:
+
+- **Safari, no app build** (about a minute): serve `apps/desktop/build/` from the laptop with a script injected at the
+  top of `<head>` that POSTs `error`, `unhandledrejection`, and `console.error` back to the server, reverse-tunnel the
+  port with `ssh -R <port>:127.0.0.1:<port> air`, and `open -a Safari http://127.0.0.1:<port>/` there. Safari runs the
+  same staged WebKit and ICU Cmdr gets, so a parse or module-evaluation error shows up with its chunk and column. Past
+  that point, the only errors are the missing `window.__TAURI_INTERNALS__`.
+- **The real app** (about five minutes warm, eight from a fresh worktree):
+  `node scripts/tauri-wrapper.ts build --no-bundle --target x86_64-apple-darwin -- --profile e2e` in `apps/desktop/`,
+  `scp` an installed `Cmdr.app` from the Air to the laptop, swap in `target/x86_64-apple-darwin/e2e/Cmdr`,
+  `codesign --force --deep -s -` it HERE (the Air has no command-line tools, so `codesign` fails there for want of
+  `codesign_allocate`), copy it back under `~`, and `open` it over `ssh`. `FE:` lines in
+  `~/Library/Logs/com.veszelovszki.cmdr/cmdr.log` mean the frontend mounted. Anything about painting needs the lid open:
+  closed, the window is on no screen and WebKit draws no frame at all (2026-11-05). The jsc in Catalina's own
+  `JavaScriptCore.framework` is Safari 13's, and it can't load the staged framework (missing symbols), so it's no help.
 
 ## Effective minimums imposed by the stack
 
@@ -128,12 +181,20 @@ its executable asks for it; every other app gets the OS's, unless it asks the sa
   `UniformTypeIdentifiers` (macOS 11) rode in behind an `objc2-quick-look-ui` feature default and made the app
   unlaunchable on Catalina. `desktop-macos-framework-floor` reads the load commands now, so this line stays true by
   enforcement rather than by assumption (verified by `otool -L` on the `aarch64-apple-darwin` build, 2026-09-05).
-- **Modern CSS**: nothing above the `build.target` floor ships. Container queries (Safari 16) are gone from the tree and
-  banned by stylelint (`at-rule-disallowed-list` / `property-disallowed-list` in `apps/desktop/.stylelintrc.mjs`); the
-  stand-in is `useInlineSize` in `apps/desktop/src/lib/utils/inline-size-action.ts`. `:has()` (Safari 15.4) sits ON the
-  capability floor, so the boot guard covers it. The one thing esbuild can't lower is `color-mix()` over a `var()`,
-  which is why the `@supports not (…)` fallbacks in `app.css` and the runtime mixes behind `webkit-compat.ts` both have
-  to stay.
+- **Modern CSS**: nothing newer than the floor ships without a fallback or a reviewed reason.
+  `apps/desktop/scripts/vite-webkit-css-floor.ts` checks every emitted stylesheet against BCD (properties, keyword
+  values, functions, selectors, at-rules, media features) and fails the build on anything Safari 15.4 drops that the
+  cascade doesn't cover; its `REVIEWED_CSS` list holds the accepted ones, `harmless` (scrollbar styling, `text-wrap`) or
+  `degrades` (none today). A fallback goes in an `@supports not (…)` block: Lightning CSS drops the earlier of two plain
+  declarations whenever its own data thinks the target has the newer value, so `overflow: hidden; overflow: clip` ships
+  as `clip` alone (lightningcss 1.33.0, 2026-11-05). The `subgrid` rows (servers hub, acknowledgements),
+  `contain: inline-size`, and `overflow: clip` fallbacks were checked in Safari 15.6.1 on the Catalina test Mac against
+  the build's real CSS, with a static page (2026-11-05). Container queries (Safari 16) are also banned by stylelint
+  (`at-rule-disallowed-list` / `property-disallowed-list` in `apps/desktop/.stylelintrc.mjs`); the stand-in is
+  `useInlineSize` in `apps/desktop/src/lib/utils/inline-size-action.ts`. `:has()` (Safari 15.4) sits ON the capability
+  floor, so the boot guard covers it. `color-mix()` over a `var()` can't be lowered, which is why the
+  `@supports not (…)` fallbacks in `app.css` and the runtime mixes behind `webkit-compat.ts` both have to stay (the CSS
+  check reads those fallbacks).
 - **llama-server (AI feature only)**: Apple Silicon only (no Intel AI build, rest of app works fine)
 
 **Effective practical floor: macOS 10.15 Catalina (2019-10)**, the version the plist declares, on the best-effort terms
@@ -181,21 +242,23 @@ future reference when we consider adopting them.
 
 ### What's safe to adopt today
 
-Without bumping our floor: only `Set.union` and friends. They need only macOS 13.6.5+, which most current Macs have.
-Everything else needs macOS 14.7+, so adopting them means declaring that floor and updating the website.
+None of them, while the floor is Catalina's Safari 15.4. Even `Set.union` and friends need Safari 17, which a Catalina
+Mac never gets, and the ES2022 `lib` pin plus the bundle scan (§ The two floors old WebKit crosses) fail the check on
+any of them. Adopting them means raising the floor (below).
 
 ## Recommendation if we want to use the fancier ES2025 features
 
-1. Raise `minimumSystemVersion` in `tauri.conf.json` to `14.7` (or `15.0`), `build.target` in `vite.config.js` to the
-   matching Safari, and the capability floor in `webkit-compat.ts` plus the `app.html` guard with them.
+1. Raise `minimumSystemVersion` in `tauri.macos.conf.json` to `14.7` (or `15.0`), `build.target` in `vite.config.js` to
+   the matching Safari, and the capability floor in `webkit-compat.ts` plus the `app.html` guard with them.
 2. Update website's download page system requirements to mention the version.
-3. Bump tsconfigs to `target: ES2025` so TypeScript knows these exist without manual `lib` overrides.
+3. Raise the `lib` pin in `apps/desktop/tsconfig.json` to match (and trim `src/webkit-floor.d.ts`), and drop the entries
+   the new Safari has from `API_LIST` in `apps/desktop/scripts/vite-webkit-api-floor.ts`.
 4. Adopt `using` / `Set.union` / iterator helpers selectively where they shorten code.
 5. For Linux: ask the alpha tester what distro they're on. Anything beyond `Set` methods needs WebKitGTK 2.46+, which
    Ubuntu 24.04 doesn't ship (24.04 has 2.44).
 
 If we'd rather keep the floor where it is, leave `build.target` on `safari15` and skip these features. Note that raising
-the floor takes all three numbers: the plist, `build.target`, and the capability floor.
+the floor takes all three numbers (the plist, `build.target`, and the capability floor) plus the two API guards.
 
 ## Other simplifications worth remembering for next time
 

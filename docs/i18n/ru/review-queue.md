@@ -97,8 +97,8 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
   tail reads `1 000 файлов · пропущено: 3 · не выполнено: 1`, and a failed row's marker is `Не удалось передать`.
   Natural in a tight gray count line?
 - **Data wipe leftovers** (`settings.dataWipe.leftover.secretItems`, `.secretsUnreadable`): Keychain entries are
-  `запись с именем «Cmdr»`, matching the catalog's `ai.secretError.removeKeychainBody` (`запись «Cmdr»`); the pile has
-  no Keychain Access strings, and Apple's help may say `объект связки ключей`. Which does Russian Keychain Access show?
+  `запись с именем «Cmdr»`, matching the catalog's `ai.secretError.removeBody` (`запись «Cmdr»`); the pile has no
+  Keychain Access strings, and Apple's help may say `объект связки ключей`. Which does Russian Keychain Access show?
 - **Data wipe headings** (`settings.dataWipe.goesHeading`, `.staysHeading`): `Что будет удалено` / `Что останется` for
   "What goes" / "What stays". Natural pair, or would `Что удалится` read lighter?
 - **NFS export** (`servers.sheet.nfsExport`): an NFS export is `общая папка`, as Synology DSM ru says, so it shares a
@@ -116,3 +116,22 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
 - **`общий накопитель`** (`errors.listing.phoneRefused.suggestion`, `errors.write.permissionDenied.suggestion.phone`):
   Android's own `storage_internal` wording, against the storage ruling's `память телефона`. Confirm which a Russian
   phone owner expects.
+- **`к общей папке <shareName>{share}</shareName>`** (`fileExplorer.network.osMountFallback.negotiationInvalid`,
+  `…encryptionUnavailable`): the new keys put a type noun before the insert, as the placeholder rule asks; the older
+  siblings (`…message`, `…otherServerNotAllowed`, `…shareNotOnServer`) still write a bare
+  `к <shareName>{share}</shareName>`. Confirm, then realign the siblings.
+- **`Включить` as the Include option** (`settings.fileOperations.macOnlyFiles.opt.include`): kept for term consistency
+  with `suggestedOps.columnInclude`, but under the label `Пропускать скрытые файлы только для Mac` it can read as "turn
+  on" (the skipping). `Не пропускать` is unambiguous; switching needs a reasoned `reviewed` entry in the
+  term-consistency allowlist.
+- **`Выбрать все` on the Operation log tree's header checkbox** (`operationLog.tree.selectAll`) matches the tree's other
+  checkbox strings, but the English "Select all" ties it to `menu.select.all` (`Выделить все`) through term-consistency,
+  so the split is recorded as a `reviewed` term-consistency allowlist entry (`Select all`), pending David's OK on it.
+- **Linux desktop environment** (`shortcuts.conflict.takenByLinuxDesktops`): `рабочая среда` (KDE's ru usage), no pile
+  source; `среда рабочего стола` is the alternative.
+- **Ctrl+Alt+Delete screen** (`shortcuts.system.securityScreen`): `экран безопасности`, no TBX entry; confirm Russian
+  Windows' own name.
+- **Windows Exit** (`menu.file.quit` windows branch): `Выйти из Cmdr` (infinitive, TBX exit → выйти) over the noun
+  `Выход` that Windows' own File menus use.
+- **Search dialogs heading** (`shortcuts.scope.searchDialog`): `Поиск и выделение файлов` paraphrases the two titles
+  (`Поиск`, `Выделить файлы`).

@@ -55,6 +55,11 @@
   "@fileExplorer.pane.locationEmpty": {
     "sourceHash": "4c4231e"
   },
+  "fileExplorer.pane.locationHiddenItems": "{location}. {emptyState}",
+  "@fileExplorer.pane.locationHiddenItems": {
+    "sourceHash": "c357dc8",
+    "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Aucune sélection} one {{countText} sélectionné} many {{countText} sélectionnés} other {{countText} sélectionnés}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -83,9 +88,9 @@
   "@fileExplorer.restrictedFolder.label": {
     "sourceHash": "bbcf72f"
   },
-  "fileExplorer.archivedFile.label": "Archivé",
+  "fileExplorer.archivedFile.label": "En stockage froid",
   "@fileExplorer.archivedFile.label": {
-    "sourceHash": "bdb8650"
+    "sourceHash": "78bf854"
   },
   "fileExplorer.archivedFile.tooltip": "Archivé en stockage froid. Restaurez le fichier dans la console de votre fournisseur de stockage avant de l’ouvrir ou de le copier.",
   "@fileExplorer.archivedFile.tooltip": {
@@ -140,9 +145,13 @@
   "@fileExplorer.pane.directConnectionUnreachableToast": {
     "sourceHash": "4a5ca66"
   },
-  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "Quelque chose sur ce Mac empêche Cmdr de se connecter directement à {server}, ce partage reste donc sur la connexion système. Essayez de désactiver puis de réactiver Cmdr dans {localNetwork}, ou vérifiez votre app de pare-feu.",
+  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "{platform, select, macos {Quelque chose sur ce Mac empêche Cmdr de se connecter directement à {server}, ce partage reste donc sur la connexion système. Essayez de désactiver puis de réactiver Cmdr dans {localNetwork}, ou vérifiez votre app de pare-feu.} windows {Quelque chose sur ce PC empêche Cmdr de se connecter directement à {server}, ce partage reste donc sur la connexion système. Vérifiez les paramètres de votre pare-feu.} other {Quelque chose sur cet ordinateur empêche Cmdr de se connecter directement à {server}, ce partage reste donc sur la connexion système. Vérifiez les réglages de votre pare-feu.}}",
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
-    "sourceHash": "74f758e"
+    "sourceHash": "48523c1"
+  },
+  "fileExplorer.pane.directConnectionBlockedAfterUpdateToast": "Cmdr s’est mis à jour, et macOS bloque parfois ensuite la connexion directe de Cmdr à {server}. Pour régler le problème, désactivez puis réactivez Cmdr dans {localNetwork}. D’ici là, ce partage reste sur la connexion système, plus lente.",
+  "@fileExplorer.pane.directConnectionBlockedAfterUpdateToast": {
+    "sourceHash": "c0dba06"
   },
   "fileExplorer.pane.openLocalNetworkSettings": "Ouvrir les réglages {localNetwork}",
   "@fileExplorer.pane.openLocalNetworkSettings": {
@@ -176,9 +185,9 @@
   "@fileExplorer.pane.directConnectionNotNetworkShareToast": {
     "sourceHash": "f634743"
   },
-  "fileExplorer.pane.trashUnconfirmedToast": "Impossible de confirmer le déplacement du fichier vers la corbeille. Le volume est peut-être lent, mais le fichier a peut-être bien été déplacé. Vérifiez votre corbeille pour en être sûr.",
+  "fileExplorer.pane.trashUnconfirmedToast": "{platform, select, windows {Impossible de confirmer le déplacement du fichier vers la Corbeille. Le volume est peut-être lent, mais le fichier a peut-être bien été déplacé. Vérifiez la Corbeille pour vous en assurer.} other {Impossible de confirmer le déplacement du fichier vers la corbeille. Le volume est peut-être lent, mais le fichier a peut-être bien été déplacé. Vérifiez votre corbeille pour en être sûr.}}",
   "@fileExplorer.pane.trashUnconfirmedToast": {
-    "sourceHash": "6764112"
+    "sourceHash": "46967f6"
   },
   "fileExplorer.pane.refreshStillRunningToast": "Ce dossier est encore en cours de lecture. La liste se met à jour dès qu’il arrive.",
   "@fileExplorer.pane.refreshStillRunningToast": {
@@ -212,9 +221,17 @@
   "@fileExplorer.pane.ejectFailedToast": {
     "sourceHash": "f4072a7"
   },
+  "fileExplorer.pane.detachShareFailedToast": "{platform, select, macos {Impossible d’éjecter {volumeName} : {message}} windows {Impossible de se déconnecter de {volumeName} : {message}} other {Impossible de démonter {volumeName} : {message}}}",
+  "@fileExplorer.pane.detachShareFailedToast": {
+    "sourceHash": "2e00aff"
+  },
   "fileExplorer.errorPane.tryAgain": "Réessayer",
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
+  },
+  "fileExplorer.errorPane.openSmbEncryptionSetting": "Ouvrir les réglages SMB",
+  "@fileExplorer.errorPane.openSmbEncryptionSetting": {
+    "sourceHash": "f428144"
   },
   "fileExplorer.errorPane.openSystemSettings": "Ouvrir {systemSettings}",
   "@fileExplorer.errorPane.openSystemSettings": {
@@ -224,9 +241,9 @@
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
   },
-  "fileExplorer.errorPane.goHome": "Aller au dossier personnel",
+  "fileExplorer.errorPane.goHome": "{platform, select, windows {Aller au dossier utilisateur} other {Aller au dossier personnel}}",
   "@fileExplorer.errorPane.goHome": {
-    "sourceHash": "74b2a8b"
+    "sourceHash": "0ae4c72"
   },
   "fileExplorer.errorPane.technicalDetails": "Détails techniques",
   "@fileExplorer.errorPane.technicalDetails": {
@@ -304,6 +321,18 @@
   "@fileExplorer.openingToast.withApp": {
     "sourceHash": "68aaf91"
   },
+  "fileExplorer.open.notOnThisMac": "{platform, select, macos {Cmdr ne peut pas encore ouvrir ce fichier dans une autre app, car ce n’est pas un fichier ordinaire de votre Mac. Appuyez sur {viewKey} pour le visualiser.} windows {Cmdr ne peut pas encore ouvrir ce fichier dans une autre app, car ce n’est pas un fichier ordinaire de votre PC. Appuyez sur {viewKey} pour le visualiser.} other {Cmdr ne peut pas encore ouvrir ce fichier dans une autre app, car ce n’est pas un fichier ordinaire de votre ordinateur. Appuyez sur {viewKey} pour le visualiser.}}",
+  "@fileExplorer.open.notOnThisMac": {
+    "sourceHash": "f927dac"
+  },
+  "fileExplorer.open.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr ne peut pas encore ouvrir ce fichier dans une autre app, car ce n’est pas un fichier ordinaire de votre Mac. Visualisez-le plutôt avec la commande « Visualiser ».} windows {Cmdr ne peut pas encore ouvrir ce fichier dans une autre app, car ce n’est pas un fichier ordinaire de votre PC. Visualisez-le plutôt avec la commande « Visualiser ».} other {Cmdr ne peut pas encore ouvrir ce fichier dans une autre app, car ce n’est pas un fichier ordinaire de votre ordinateur. Visualisez-le plutôt avec la commande « Visualiser ».}}",
+  "@fileExplorer.open.notOnThisMacWithoutKey": {
+    "sourceHash": "b281a7e"
+  },
+  "fileExplorer.open.didNotOpen": "{platform, select, macos {Le fichier « {fileName} » ne s’est pas ouvert. macOS n’a pas trouvé le fichier, ou aucune app ne peut l’ouvrir.} windows {Le fichier « {fileName} » ne s’est pas ouvert. Windows n’a pas trouvé le fichier, ou aucune app n’est définie pour l’ouvrir.} other {Le fichier « {fileName} » ne s’est pas ouvert. Le fichier a peut-être disparu, ou aucune app ne peut l’ouvrir.}}",
+  "@fileExplorer.open.didNotOpen": {
+    "sourceHash": "5df1868"
+  },
   "fileExplorer.openingToast.noApp": "{fileName} s’ouvre…",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -313,9 +342,9 @@
     "sourceHash": "e0926fd",
     "sameAsSourceJustification": "Same word as `settings.navigationAndFileOps.card.terminal` (terms.json `terminal`): the generic name for this class of app is \"Terminal\" in French too, and Apple keeps the app name in its localized Finder (\"Ouvrir dans Terminal\")."
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "La barre des touches de fonction est maintenant masquée. Vous pouvez la réactiver à tout moment dans <settingsLink>Réglages</settingsLink>.",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {La barre des touches de fonction est maintenant masquée. Vous pouvez la réactiver à tout moment dans <settingsLink>Réglages</settingsLink>.} other {La barre des touches de fonction est maintenant masquée. Vous pouvez la réactiver à tout moment dans <settingsLink>Réglages</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
-    "sourceHash": "f961d3b"
+    "sourceHash": "cb00b6d"
   },
   "fileExplorer.typeToJump.prefix": "Aller à : ",
   "@fileExplorer.typeToJump.prefix": {
@@ -353,13 +382,13 @@
   "@fileExplorer.network.signIn": {
     "sourceHash": "bfd402b"
   },
-  "fileExplorer.network.osMountFallback.message": "La connexion directe à <shareName>{share}</shareName> n’a pas pu être établie. Vous y avez bien accès, mais uniquement via la connexion réseau SMB native de macOS, qui est 4 fois plus lente que la connexion directe de Cmdr dans la plupart des cas (parfois 100 fois). Cliquez sur le bouton ci-dessous pour réessayer.",
+  "fileExplorer.network.osMountFallback.message": "{platform, select, macos {La connexion directe à <shareName>{share}</shareName> n’a pas pu être établie. Vous y avez bien accès, mais uniquement via la connexion réseau SMB native de macOS, qui est 4 fois plus lente que la connexion directe de Cmdr dans la plupart des cas (parfois 100 fois). Cliquez sur le bouton ci-dessous pour réessayer.} windows {La connexion directe à <shareName>{share}</shareName> n’a pas pu être établie. Vous y avez bien accès, mais uniquement via la connexion SMB propre à Windows, qui est souvent plus lente que la connexion directe de Cmdr. Sélectionnez le bouton ci-dessous pour réessayer.} other {La connexion directe à <shareName>{share}</shareName> n’a pas pu être établie. Vous y avez bien accès, mais uniquement via la connexion SMB de votre système (GVFS), qui est souvent bien plus lente que la connexion directe de Cmdr. Cliquez sur le bouton ci-dessous pour réessayer.}}",
   "@fileExplorer.network.osMountFallback.message": {
-    "sourceHash": "cb53372"
+    "sourceHash": "1279133"
   },
-  "fileExplorer.network.osMountFallback.shareNotOnServer": "La connexion directe à <shareName>{share}</shareName> n’a pas pu être établie, car le serveur indique qu’il n’a aucun partage de ce nom. Vous y avez toujours accès, mais via la connexion réseau SMB native de macOS, qui est bien plus lente. Cette situation ne se réglera pas d’elle-même : le partage a peut-être été renommé ou supprimé sur le serveur, il vaut donc la peine d’y jeter un œil.",
+  "fileExplorer.network.osMountFallback.shareNotOnServer": "{platform, select, macos {La connexion directe à <shareName>{share}</shareName> n’a pas pu être établie, car le serveur indique qu’il n’a aucun partage de ce nom. Vous y avez toujours accès, mais via la connexion réseau SMB native de macOS, qui est bien plus lente. Cette situation ne se réglera pas d’elle-même : le partage a peut-être été renommé ou supprimé sur le serveur, il vaut donc la peine d’y jeter un œil.} windows {La connexion directe à <shareName>{share}</shareName> n’a pas pu être établie, car le serveur indique qu’il n’a aucun partage de ce nom. Vous y avez toujours accès, mais via la connexion SMB propre à Windows, qui est bien plus lente. Cette situation ne se réglera pas d’elle-même : le partage a peut-être été renommé ou supprimé sur le serveur, il vaut donc la peine d’y jeter un œil.} other {La connexion directe à <shareName>{share}</shareName> n’a pas pu être établie, car le serveur indique qu’il n’a aucun partage de ce nom. Vous y avez toujours accès, mais via la connexion SMB de votre système, qui est bien plus lente. Cette situation ne se réglera pas d’elle-même : le partage a peut-être été renommé ou supprimé sur le serveur, il vaut donc la peine d’y jeter un œil.}}",
   "@fileExplorer.network.osMountFallback.shareNotOnServer": {
-    "sourceHash": "3ae984e"
+    "sourceHash": "aef7f41"
   },
   "fileExplorer.network.osMountFallback.retry": "Essayer de se connecter directement",
   "@fileExplorer.network.osMountFallback.retry": {
@@ -377,9 +406,9 @@
   "@fileExplorer.network.browser.refresh": {
     "sourceHash": "0e91610"
   },
-  "fileExplorer.network.browser.refreshHint": "Appuyez sur <key></key> ou cliquez ici pour actualiser",
+  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Appuyez sur <key></key> ou sélectionnez ici pour actualiser} other {Appuyez sur <key></key> ou cliquez ici pour actualiser}}",
   "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "7f65c7d"
+    "sourceHash": "3e17581"
   },
   "fileExplorer.network.browser.status.resolving": "Résolution…",
   "@fileExplorer.network.browser.status.resolving": {
@@ -461,9 +490,9 @@
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
   },
-  "fileExplorer.network.browser.removeHostConfirm": "Oublier {hostName} ? Cmdr n’affiche plus ce serveur ni ses partages enregistrés. Rien n’est démonté.",
+  "fileExplorer.network.browser.removeHostConfirm": "{platform, select, windows {Oublier {hostName} ? Cmdr n’affiche plus ce serveur ni ses partages enregistrés. Rien n’est déconnecté.} other {Oublier {hostName} ? Cmdr n’affiche plus ce serveur ni ses partages enregistrés. Rien n’est démonté.}}",
   "@fileExplorer.network.browser.removeHostConfirm": {
-    "sourceHash": "25262e0"
+    "sourceHash": "274c4b9"
   },
   "fileExplorer.network.browser.hostRemoved": "Serveur oublié : {hostName}",
   "@fileExplorer.network.browser.hostRemoved": {
@@ -493,9 +522,9 @@
   "@fileExplorer.network.browser.disconnectFailed": {
     "sourceHash": "e394098"
   },
-  "fileExplorer.network.share.credentialsStoredLocally": "Identifiants stockés localement (aucun trousseau système détecté)",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Identifiants stockés localement (Gestionnaire d’identification indisponible)} other {Identifiants stockés localement (aucun trousseau système détecté)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
-    "sourceHash": "18dd24e"
+    "sourceHash": "e14f91d"
   },
   "fileExplorer.network.share.notFound": "Le partage « {shareName} » est introuvable sur {hostName}",
   "@fileExplorer.network.share.notFound": {
@@ -529,9 +558,9 @@
   "@fileExplorer.network.share.backArrow": {
     "sourceHash": "76900f1"
   },
-  "fileExplorer.network.share.forgetPasswordTooltip": "Retirer le mot de passe enregistré du trousseau",
+  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Retirer le mot de passe enregistré du trousseau} windows {Retirer le mot de passe enregistré du Gestionnaire d’identification} other {Retirer le mot de passe enregistré de votre trousseau de clés}}",
   "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "f067186"
+    "sourceHash": "4ae6a02"
   },
   "fileExplorer.network.share.useGuest": "Parcourir en tant qu’invité",
   "@fileExplorer.network.share.useGuest": {
@@ -569,9 +598,9 @@
   "@fileExplorer.network.reconnect.willTryMore": {
     "sourceHash": "a7d887a"
   },
-  "fileExplorer.networkMount.mountingSlow": "Toujours en attente de la connexion par macOS. Vous pouvez annuler à tout moment.",
+  "fileExplorer.networkMount.mountingSlow": "{platform, select, macos {Toujours en attente de la connexion par macOS. Vous pouvez annuler à tout moment.} windows {Toujours en attente de la connexion par Windows. Vous pouvez annuler à tout moment.} other {Connexion au partage toujours en cours. Vous pouvez annuler à tout moment.}}",
   "@fileExplorer.networkMount.mountingSlow": {
-    "sourceHash": "e8e9040"
+    "sourceHash": "8267138"
   },
   "fileExplorer.networkMount.mountFailedTitle": "Impossible de monter le partage",
   "@fileExplorer.networkMount.mountFailedTitle": {
@@ -617,9 +646,9 @@
   "@fileExplorer.unreachable.disconnect": {
     "sourceHash": "acfc5be"
   },
-  "fileExplorer.unreachable.openHome": "Ouvrir le dossier personnel",
+  "fileExplorer.unreachable.openHome": "{platform, select, windows {Ouvrir le dossier utilisateur} other {Ouvrir le dossier personnel}}",
   "@fileExplorer.unreachable.openHome": {
-    "sourceHash": "a178b4d"
+    "sourceHash": "c5f1d02"
   },
   "fileExplorer.listingStalled.title": "Toujours en attente de ce dossier",
   "@fileExplorer.listingStalled.title": {
@@ -689,29 +718,57 @@
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
   },
+  "fileExplorer.clipboard.copyFromDeviceWithoutKey": "Le presse-papiers ne peut pas transporter les fichiers de cet appareil. Copiez-les plutôt avec la commande « Copier ».",
+  "@fileExplorer.clipboard.copyFromDeviceWithoutKey": {
+    "sourceHash": "ec9f6a4"
+  },
   "fileExplorer.clipboard.moveFromDevice": "Le presse-papiers ne peut pas transporter les fichiers de cet appareil. Utilisez {moveKey} pour les déplacer.",
   "@fileExplorer.clipboard.moveFromDevice": {
     "sourceHash": "e7da049"
+  },
+  "fileExplorer.clipboard.moveFromDeviceWithoutKey": "Le presse-papiers ne peut pas transporter les fichiers de cet appareil. Déplacez-les plutôt avec la commande « Déplacer ».",
+  "@fileExplorer.clipboard.moveFromDeviceWithoutKey": {
+    "sourceHash": "3e1a8d6"
   },
   "fileExplorer.clipboard.copyFromServer": "Le presse-papiers ne peut pas transporter les fichiers de ce serveur. Utilisez {copyKey} pour les copier.",
   "@fileExplorer.clipboard.copyFromServer": {
     "sourceHash": "12cb39f"
   },
+  "fileExplorer.clipboard.copyFromServerWithoutKey": "Le presse-papiers ne peut pas transporter les fichiers de ce serveur. Copiez-les plutôt avec la commande « Copier ».",
+  "@fileExplorer.clipboard.copyFromServerWithoutKey": {
+    "sourceHash": "a0b8b71"
+  },
   "fileExplorer.clipboard.moveFromServer": "Le presse-papiers ne peut pas transporter les fichiers de ce serveur. Utilisez {moveKey} pour les déplacer.",
   "@fileExplorer.clipboard.moveFromServer": {
     "sourceHash": "4ae83d7"
+  },
+  "fileExplorer.clipboard.moveFromServerWithoutKey": "Le presse-papiers ne peut pas transporter les fichiers de ce serveur. Déplacez-les plutôt avec la commande « Déplacer ».",
+  "@fileExplorer.clipboard.moveFromServerWithoutKey": {
+    "sourceHash": "958bc4b"
   },
   "fileExplorer.clipboard.copyFromUnknown": "Ces fichiers ne peuvent pas aller dans le presse-papiers. Utilisez {copyKey} pour les copier.",
   "@fileExplorer.clipboard.copyFromUnknown": {
     "sourceHash": "7aaabdb"
   },
+  "fileExplorer.clipboard.copyFromUnknownWithoutKey": "Ces fichiers ne peuvent pas aller dans le presse-papiers. Copiez-les plutôt avec la commande « Copier ».",
+  "@fileExplorer.clipboard.copyFromUnknownWithoutKey": {
+    "sourceHash": "eef58a6"
+  },
   "fileExplorer.clipboard.moveFromUnknown": "Ces fichiers ne peuvent pas aller dans le presse-papiers. Utilisez {moveKey} pour les déplacer.",
   "@fileExplorer.clipboard.moveFromUnknown": {
     "sourceHash": "7fed360"
   },
-  "fileExplorer.edit.notOnThisMac": "Cmdr ne peut pas encore modifier ce fichier dans l’éditeur, car ce n’est pas un fichier ordinaire de votre Mac. Appuyez sur F3 pour le visualiser.",
-  "@fileExplorer.edit.notOnThisMac": {
-    "sourceHash": "710100c"
+  "fileExplorer.clipboard.moveFromUnknownWithoutKey": "Ces fichiers ne peuvent pas aller dans le presse-papiers. Déplacez-les plutôt avec la commande « Déplacer ».",
+  "@fileExplorer.clipboard.moveFromUnknownWithoutKey": {
+    "sourceHash": "9148b09"
+  },
+  "fileExplorer.edit.notOnThisMacWithKey": "{platform, select, macos {Cmdr ne peut pas encore ouvrir ce fichier dans un éditeur, car ce n’est pas un fichier ordinaire de votre Mac. Appuyez sur {viewKey} pour le visualiser.} windows {Cmdr ne peut pas encore ouvrir ce fichier dans un éditeur, car ce n’est pas un fichier ordinaire de votre PC. Appuyez sur {viewKey} pour le visualiser.} other {Cmdr ne peut pas encore ouvrir ce fichier dans un éditeur, car ce n’est pas un fichier ordinaire de votre ordinateur. Appuyez sur {viewKey} pour le visualiser.}}",
+  "@fileExplorer.edit.notOnThisMacWithKey": {
+    "sourceHash": "6bc5d46"
+  },
+  "fileExplorer.edit.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr ne peut pas encore ouvrir ce fichier dans un éditeur, car ce n’est pas un fichier ordinaire de votre Mac. Visualisez-le plutôt avec la commande « Visualiser ».} windows {Cmdr ne peut pas encore ouvrir ce fichier dans un éditeur, car ce n’est pas un fichier ordinaire de votre PC. Visualisez-le plutôt avec la commande « Visualiser ».} other {Cmdr ne peut pas encore ouvrir ce fichier dans un éditeur, car ce n’est pas un fichier ordinaire de votre ordinateur. Visualisez-le plutôt avec la commande « Visualiser ».}}",
+  "@fileExplorer.edit.notOnThisMacWithoutKey": {
+    "sourceHash": "4572115"
   },
   "fileExplorer.edit.hint": "Fichier ouvert dans {app}. Vous voulez un autre éditeur la prochaine fois ? Choisissez-le dans les réglages.",
   "@fileExplorer.edit.hint": {
@@ -749,13 +806,25 @@
   "@fileExplorer.clipboard.copyToDevice": {
     "sourceHash": "f56d0c4"
   },
+  "fileExplorer.clipboard.copyToDeviceWithoutKey": "Copiez des fichiers vers cet appareil avec la commande « Copier ».",
+  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
+    "sourceHash": "06a1d58"
+  },
   "fileExplorer.clipboard.copyToServer": "Utilisez {copyKey} pour copier des fichiers vers ce serveur.",
   "@fileExplorer.clipboard.copyToServer": {
     "sourceHash": "f6002a0"
   },
-  "fileExplorer.clipboard.empty": "Aucun fichier dans le presse-papiers. Copiez d’abord des fichiers avec ⌘C.",
-  "@fileExplorer.clipboard.empty": {
-    "sourceHash": "0cbe304"
+  "fileExplorer.clipboard.copyToServerWithoutKey": "Copiez des fichiers vers ce serveur avec la commande « Copier ».",
+  "@fileExplorer.clipboard.copyToServerWithoutKey": {
+    "sourceHash": "1229e3a"
+  },
+  "fileExplorer.clipboard.noFilesWithKey": "Aucun fichier dans le presse-papiers. Copiez d’abord des fichiers avec {combo}.",
+  "@fileExplorer.clipboard.noFilesWithKey": {
+    "sourceHash": "1eb6ea9"
+  },
+  "fileExplorer.clipboard.noFiles": "Aucun fichier dans le presse-papiers. Copiez d’abord des fichiers.",
+  "@fileExplorer.clipboard.noFiles": {
+    "sourceHash": "295341a"
   },
   "fileExplorer.clipboard.stillPasting": "Création d’un fichier à partir du presse-papiers toujours en cours. Le volume met du temps à répondre.",
   "@fileExplorer.clipboard.stillPasting": {
@@ -857,9 +926,13 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
-  "fileExplorer.restic.useTransferToCopyOut": "Pour copier des fichiers hors d’une sauvegarde, utilisez F5.",
-  "@fileExplorer.restic.useTransferToCopyOut": {
-    "sourceHash": "b3674bd"
+  "fileExplorer.restic.copyOutWithKey": "Pour copier des fichiers hors d’une sauvegarde, utilisez {copyKey}.",
+  "@fileExplorer.restic.copyOutWithKey": {
+    "sourceHash": "d49d631"
+  },
+  "fileExplorer.restic.copyOutWithoutKey": "Pour copier des fichiers hors d’une sauvegarde, utilisez la commande « Copier ».",
+  "@fileExplorer.restic.copyOutWithoutKey": {
+    "sourceHash": "7cfa21e"
   },
   "fileExplorer.restic.snapshot.host": "Sauvegardé depuis {host}",
   "@fileExplorer.restic.snapshot.host": {
@@ -877,9 +950,9 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "Cmdr a verrouillé {name} pour l’instant, mais le mot de passe enregistré est resté dans le trousseau. Pour le retirer définitivement, supprimez-le dans Trousseaux d’accès.",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr a verrouillé {name} pour l’instant, mais le mot de passe enregistré est resté dans le trousseau. Pour le retirer définitivement, supprimez-le dans Trousseaux d’accès.} windows {Cmdr a verrouillé {name} pour l’instant, mais le mot de passe enregistré est resté dans le Gestionnaire d’identification. Pour le retirer définitivement, supprimez-le dans le Gestionnaire d’identification.} other {Cmdr a verrouillé {name} pour l’instant, mais le mot de passe enregistré est resté dans votre trousseau de clés. Pour le retirer définitivement, supprimez-le dans l’app qui gère votre trousseau de clés.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
-    "sourceHash": "56adfb0"
+    "sourceHash": "20277f3"
   },
   "fileExplorer.restic.forgetPassword.unreachable": "Cmdr n’a pas pu joindre {name} à l’instant, le mot de passe reste donc enregistré. Réessayez dans un moment.",
   "@fileExplorer.restic.forgetPassword.unreachable": {
@@ -889,9 +962,17 @@
   "@fileExplorer.restic.forgetPassword.noBackup": {
     "sourceHash": "50d7aff"
   },
-  "fileExplorer.archive.useTransferToCopyOut": "Pour copier des fichiers hors d’une archive, utilisez F5 pour copier ou F6 pour déplacer.",
-  "@fileExplorer.archive.useTransferToCopyOut": {
-    "sourceHash": "3edbc36"
+  "fileExplorer.archive.copyOutWithKeys": "Pour copier des fichiers hors d’une archive, utilisez {copyKey} pour copier ou {moveKey} pour déplacer.",
+  "@fileExplorer.archive.copyOutWithKeys": {
+    "sourceHash": "f68d0ba"
+  },
+  "fileExplorer.archive.copyOutWithCopyKey": "Pour copier des fichiers hors d’une archive, utilisez {copyKey}.",
+  "@fileExplorer.archive.copyOutWithCopyKey": {
+    "sourceHash": "adf47d1"
+  },
+  "fileExplorer.archive.copyOutWithoutKey": "Pour copier des fichiers hors d’une archive, utilisez la commande « Copier » ou « Déplacer ».",
+  "@fileExplorer.archive.copyOutWithoutKey": {
+    "sourceHash": "ea37784"
   },
   "fileExplorer.git.portalIntro.title": "Cmdr vous réserve un peu de magie git !",
   "@fileExplorer.git.portalIntro.title": {
@@ -953,9 +1034,17 @@
   "@fileExplorer.git.status.conflicted": {
     "sourceHash": "916a464"
   },
-  "fileExplorer.git.useTransferToCopyOut": "Pour copier des fichiers hors d’un instantané git, utilisez F5 pour copier ou F6 pour déplacer.",
-  "@fileExplorer.git.useTransferToCopyOut": {
-    "sourceHash": "a0d65fe"
+  "fileExplorer.git.copyOutWithKeys": "Pour copier des fichiers hors d’un instantané git, utilisez {copyKey} pour copier ou {moveKey} pour déplacer.",
+  "@fileExplorer.git.copyOutWithKeys": {
+    "sourceHash": "12e26a2"
+  },
+  "fileExplorer.git.copyOutWithCopyKey": "Pour copier des fichiers hors d’un instantané git, utilisez {copyKey}.",
+  "@fileExplorer.git.copyOutWithCopyKey": {
+    "sourceHash": "8a75857"
+  },
+  "fileExplorer.git.copyOutWithoutKey": "Pour copier des fichiers hors d’un instantané git, utilisez la commande « Copier » ou « Déplacer ».",
+  "@fileExplorer.git.copyOutWithoutKey": {
+    "sourceHash": "a8ebbf0"
   },
   "fileExplorer.openWith.copyRefused.tooLarge": "« {fileName} » dépasse {limit}, donc Cmdr ne peut pas ouvrir le fichier dans {appName} depuis l’archive.",
   "@fileExplorer.openWith.copyRefused.tooLarge": {
@@ -969,9 +1058,9 @@
   "@fileExplorer.openWith.copyRefused.tooLargeInBackup": {
     "sourceHash": "071fe99"
   },
-  "fileExplorer.openWith.copyRefused.notEnoughSpace": "Le disque de votre Mac n’a pas assez de place pour une copie de {size} de « {fileName} », donc Cmdr ne peut pas ouvrir le fichier dans {appName}. Libérez de l’espace, puis réessayez.",
+  "fileExplorer.openWith.copyRefused.notEnoughSpace": "{platform, select, macos {Le disque de votre Mac n’a pas assez de place pour une copie de {size} de « {fileName} », donc Cmdr ne peut pas ouvrir le fichier dans {appName}. Libérez de l’espace, puis réessayez.} windows {Votre PC n’a pas assez de place pour une copie de {size} de « {fileName} », donc Cmdr ne peut pas ouvrir le fichier dans {appName}. Libérez de l’espace, puis réessayez.} other {Le disque de votre ordinateur n’a pas assez de place pour une copie de {size} de « {fileName} », donc Cmdr ne peut pas ouvrir le fichier dans {appName}. Libérez de l’espace, puis réessayez.}}",
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
-    "sourceHash": "5cd8e49"
+    "sourceHash": "67ac459"
   },
   "fileExplorer.openWith.copyRefused.needsPassword": "« {fileName} » se trouve dans une archive protégée par un mot de passe. Copiez d’abord le fichier dans un dossier (Cmdr vous demandera le mot de passe), puis ouvrez-le dans {appName}.",
   "@fileExplorer.openWith.copyRefused.needsPassword": {
@@ -980,6 +1069,14 @@
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Impossible d’extraire « {fileName} » de son archive pour l’ouvrir dans {appName}. L’archive est peut-être endommagée ou utilise un format que Cmdr ne sait pas lire.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
+  },
+  "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre Mac. Appuyez sur {viewKey} pour le visualiser dans Cmdr.} windows {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre PC. Appuyez sur {viewKey} pour le visualiser dans Cmdr.} other {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre ordinateur. Appuyez sur {viewKey} pour le visualiser dans Cmdr.}}",
+  "@fileExplorer.openWith.notOnThisMac": {
+    "sourceHash": "94bd635"
+  },
+  "fileExplorer.openWith.notOnThisMacWithoutKey": "{platform, select, macos {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre Mac. Visualisez-le plutôt dans Cmdr avec la commande « Visualiser ».} windows {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre PC. Visualisez-le plutôt dans Cmdr avec la commande « Visualiser ».} other {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre ordinateur. Visualisez-le plutôt dans Cmdr avec la commande « Visualiser ».}}",
+  "@fileExplorer.openWith.notOnThisMacWithoutKey": {
+    "sourceHash": "9d98d51"
   },
   "fileExplorer.openWith.copyRefused.unreadable": "Impossible de lire « {fileName} » pour l’ouvrir dans {appName}. Vérifiez que le disque est toujours connecté, puis réessayez.",
   "@fileExplorer.openWith.copyRefused.unreadable": {
@@ -1075,6 +1172,18 @@
   "fileExplorer.list.empty": "Dossier vide",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.hiddenItems": "{count, plural, =1 {Ce dossier contient un élément caché.} one {Ce dossier contient {countText} élément caché.} many {Ce dossier contient {countText} éléments cachés.} other {Ce dossier contient {countText} éléments cachés.}}",
+  "@fileExplorer.list.hiddenItems": {
+    "sourceHash": "78a4459"
+  },
+  "fileExplorer.list.hiddenItemsHowToShortcut": "Pour afficher les éléments cachés, appuyez sur <key></key> ou choisissez « {menu} > {item} ».",
+  "@fileExplorer.list.hiddenItemsHowToShortcut": {
+    "sourceHash": "be0e475"
+  },
+  "fileExplorer.list.hiddenItemsHowToMenu": "Pour afficher les éléments cachés, choisissez « {menu} > {item} ».",
+  "@fileExplorer.list.hiddenItemsHowToMenu": {
+    "sourceHash": "34d817b"
   },
   "fileExplorer.list.fileListAriaLabel": "Liste des fichiers",
   "@fileExplorer.list.fileListAriaLabel": {
@@ -1188,6 +1297,14 @@
   "fileExplorer.dirSize.staleLine": "Ces tailles proviennent d’une analyse antérieure et peuvent être obsolètes.",
   "@fileExplorer.dirSize.staleLine": {
     "sourceHash": "4d6d21c"
+  },
+  "fileExplorer.dirSize.pausedForSpaceThisDrive": "Cette taille est peut-être obsolète : l’indexation est en pause, car ce disque est presque plein.",
+  "@fileExplorer.dirSize.pausedForSpaceThisDrive": {
+    "sourceHash": "c655c6f"
+  },
+  "fileExplorer.dirSize.pausedForSpaceOtherDrive": "{platform, select, macos {Cette taille est peut-être obsolète : l’indexation est en pause, car votre disque de démarrage, sur lequel Cmdr conserve son index, est presque plein.} windows {Cette taille est peut-être obsolète : l’indexation est en pause, car votre lecteur système, sur lequel Cmdr conserve son index, est presque plein.} other {Cette taille est peut-être obsolète : l’indexation est en pause, car votre disque système, sur lequel Cmdr conserve son index, est presque plein.}}",
+  "@fileExplorer.dirSize.pausedForSpaceOtherDrive": {
+    "sourceHash": "0063d50"
   },
   "fileExplorer.git.size.branches": "{count, plural, one {{countText} branche} many {{countText} branches} other {{countText} branches}}",
   "@fileExplorer.git.size.branches": {
@@ -1420,10 +1537,6 @@
   "@fileExplorer.imageIndex.drive.done": {
     "sourceHash": "0f4f795"
   },
-  "fileExplorer.selectionInfo.nothingHere": "Rien ici.",
-  "@fileExplorer.selectionInfo.nothingHere": {
-    "sourceHash": "140a431"
-  },
   "fileExplorer.selectionInfo.dir": "RÉP.",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -1536,17 +1649,17 @@
   "@fileExplorer.renameConflict.modified": {
     "sourceHash": "e8ce5dc"
   },
-  "fileExplorer.renameConflict.overwriteTrash": "Écraser et mettre l’ancien fichier à la corbeille",
+  "fileExplorer.renameConflict.overwriteTrash": "{platform, select, windows {Écraser et supprimer l’ancien fichier} other {Écraser et mettre l’ancien fichier à la corbeille}}",
   "@fileExplorer.renameConflict.overwriteTrash": {
-    "sourceHash": "e0192f6"
+    "sourceHash": "4461739"
   },
-  "fileExplorer.renameConflict.overwriteTrashFolder": "Écraser et mettre l’ancien dossier à la corbeille",
+  "fileExplorer.renameConflict.overwriteTrashFolder": "{platform, select, windows {Écraser et supprimer l’ancien dossier} other {Écraser et mettre l’ancien dossier à la corbeille}}",
   "@fileExplorer.renameConflict.overwriteTrashFolder": {
-    "sourceHash": "7f94bfa"
+    "sourceHash": "c3945c1"
   },
-  "fileExplorer.renameConflict.overwriteDelete": "Écraser et supprimer l’ancien fichier",
+  "fileExplorer.renameConflict.overwriteDelete": "{platform, select, windows {Écraser et supprimer définitivement l’ancien fichier} other {Écraser et supprimer l’ancien fichier}}",
   "@fileExplorer.renameConflict.overwriteDelete": {
-    "sourceHash": "02093d5"
+    "sourceHash": "4cf34c9"
   },
   "fileExplorer.renameConflict.cancel": "Annuler",
   "@fileExplorer.renameConflict.cancel": {
@@ -1564,13 +1677,13 @@
   "@fileExplorer.extensionChange.description": {
     "sourceHash": "ef7ac59"
   },
-  "fileExplorer.extensionChange.descriptionRemove": "{kind, select, folder {Voulez-vous vraiment retirer l’extension « .{oldExt} » ? macOS affichera alors cet élément comme un dossier ordinaire, et non plus comme un seul élément.} other {Voulez-vous vraiment retirer l’extension « .{oldExt} » ? Sans elle, votre Mac risque de ne pas savoir quelle app doit ouvrir le fichier.}}",
+  "fileExplorer.extensionChange.descriptionRemove": "{platform, select, macos {{kind, select, folder {Voulez-vous vraiment retirer l’extension « .{oldExt} » ? macOS affichera alors cet élément comme un dossier ordinaire, et non plus comme un seul élément.} other {Voulez-vous vraiment retirer l’extension « .{oldExt} » ? Sans elle, votre Mac risque de ne pas savoir quelle app doit ouvrir le fichier.}}} windows {{kind, select, folder {Voulez-vous vraiment retirer l’extension « .{oldExt} » ?} other {Voulez-vous vraiment retirer l’extension « .{oldExt} » ? Sans elle, Windows risque de ne pas savoir quelle app doit ouvrir le fichier.}}} other {{kind, select, folder {Voulez-vous vraiment retirer l’extension « .{oldExt} » ?} other {Voulez-vous vraiment retirer l’extension « .{oldExt} » ? Sans elle, votre ordinateur risque de ne pas savoir quelle app doit ouvrir le fichier.}}}}",
   "@fileExplorer.extensionChange.descriptionRemove": {
-    "sourceHash": "8c87a3d"
+    "sourceHash": "e33975c"
   },
-  "fileExplorer.extensionChange.descriptionAdd": "{kind, select, folder {Voulez-vous vraiment ajouter l’extension « .{newExt} » ? macOS pourrait alors afficher ce dossier comme un seul élément.} other {Voulez-vous vraiment ajouter l’extension « .{newExt} » ? Votre fichier pourrait s’ouvrir dans une autre app la prochaine fois.}}",
+  "fileExplorer.extensionChange.descriptionAdd": "{platform, select, macos {{kind, select, folder {Voulez-vous vraiment ajouter l’extension « .{newExt} » ? macOS pourrait alors afficher ce dossier comme un seul élément.} other {Voulez-vous vraiment ajouter l’extension « .{newExt} » ? Votre fichier pourrait s’ouvrir dans une autre app la prochaine fois.}}} other {{kind, select, folder {Voulez-vous vraiment ajouter l’extension « .{newExt} » ?} other {Voulez-vous vraiment ajouter l’extension « .{newExt} » ? Votre fichier pourrait s’ouvrir dans une autre app la prochaine fois.}}}}",
   "@fileExplorer.extensionChange.descriptionAdd": {
-    "sourceHash": "c18c736"
+    "sourceHash": "e3f2b28"
   },
   "fileExplorer.extensionChange.keepNone": "Conserver sans extension",
   "@fileExplorer.extensionChange.keepNone": {
@@ -1603,6 +1716,10 @@
   "fileExplorer.quickLookHint.quickView": "Dans Cmdr, vous pouvez ouvrir Coup d’œil avec <key></key>. (<key></key> fonctionne aussi dans le Finder, au passage !)",
   "@fileExplorer.quickLookHint.quickView": {
     "sourceHash": "5ddbea1"
+  },
+  "fileExplorer.quickLookHint.quickViewRebound": "Dans Cmdr, vous pouvez ouvrir Coup d’œil avec <key></key>.",
+  "@fileExplorer.quickLookHint.quickViewRebound": {
+    "sourceHash": "27e87e5"
   },
   "fileExplorer.quickLookHint.enterOpens": "Vous pouvez aussi utiliser <enter></enter> pour ouvrir les fichiers dans l’app par défaut.",
   "@fileExplorer.quickLookHint.enterOpens": {
@@ -1664,9 +1781,9 @@
   "@fileExplorer.navigation.favoritesAlreadyAdded": {
     "sourceHash": "731a929"
   },
-  "fileExplorer.navigation.favoritesCantAddHere": "Ce dossier ne peut pas rejoindre vos favoris : un favori pointe vers un dossier sur un disque, un partage, un serveur ou un téléphone",
+  "fileExplorer.navigation.favoritesCantAddHere": "{platform, select, windows {Ce dossier ne peut pas rejoindre vos favoris : un favori pointe vers un dossier sur un lecteur, un partage, un serveur ou un téléphone} other {Ce dossier ne peut pas rejoindre vos favoris : un favori pointe vers un dossier sur un disque, un partage, un serveur ou un téléphone}}",
   "@fileExplorer.navigation.favoritesCantAddHere": {
-    "sourceHash": "03886b7"
+    "sourceHash": "8949eb3"
   },
   "fileExplorer.navigation.switcherFavorites": "Favoris",
   "@fileExplorer.navigation.switcherFavorites": {
@@ -1688,13 +1805,13 @@
   "@fileExplorer.navigation.favoriteShortcutPrompt": {
     "sourceHash": "51f3d7d"
   },
-  "fileExplorer.navigation.favoriteShortcutAriaLabel": "Raccourci pour {name}. Appuyez sur A–Z ou sur Suppr pour l’effacer.",
+  "fileExplorer.navigation.favoriteShortcutAriaLabel": "Touche de raccourci pour {name}. Appuyez sur A–Z, ou sur Suppr pour effacer.",
   "@fileExplorer.navigation.favoriteShortcutAriaLabel": {
-    "sourceHash": "31515c1"
+    "sourceHash": "0c5db95"
   },
-  "fileExplorer.navigation.favoriteShortcutSaveFailed": "Impossible d’enregistrer ce raccourci. Réessayer ?",
+  "fileExplorer.navigation.favoriteShortcutSaveFailed": "Impossible d’enregistrer cette touche de raccourci. Réessayer ?",
   "@fileExplorer.navigation.favoriteShortcutSaveFailed": {
-    "sourceHash": "38e7225"
+    "sourceHash": "de62c34"
   },
   "fileExplorer.navigation.removeFavoriteFailed": "Impossible de retirer ce favori. Réessayer ?",
   "@fileExplorer.navigation.removeFavoriteFailed": {
@@ -1708,9 +1825,9 @@
   "@fileExplorer.navigation.reorderFavoritesFailed": {
     "sourceHash": "875befb"
   },
-  "fileExplorer.navigation.favoriteStatus.connects": "Pas connecté. L’ouvrir vous connecte à {place}.",
+  "fileExplorer.navigation.favoriteStatus.connects": "Non connecté. Ouvrir ce favori lance la connexion {kind, select, share {au partage « {place} »} server {au serveur « {place} »} phone {au téléphone « {place} »} other {à « {place} »}}.",
   "@fileExplorer.navigation.favoriteStatus.connects": {
-    "sourceHash": "a30b8cd"
+    "sourceHash": "0ed263f"
   },
   "fileExplorer.navigation.favoriteStatus.notFound": "Ce dossier n’est plus là.",
   "@fileExplorer.navigation.favoriteStatus.notFound": {
@@ -1720,9 +1837,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.phoneUnplugged": {
     "sourceHash": "00f7bf0"
   },
-  "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "L’espace de stockage où se trouvait ce dossier n’est pas disponible sur {device} pour le moment.",
+  "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "L’espace de stockage où se trouvait ce dossier n’est pas disponible sur l’appareil « {device} » pour le moment.",
   "@fileExplorer.navigation.favoriteUnreachable.storageUnplugged": {
-    "sourceHash": "a06d5ae"
+    "sourceHash": "ef526cd"
   },
   "fileExplorer.navigation.favoriteUnreachable.driveUnplugged": "Le disque « {drive} » n’est pas connecté. Connectez-le, puis réessayez.",
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
@@ -1736,9 +1853,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
     "sourceHash": "4fba610"
   },
-  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr ne sait plus comment joindre « {place} ». Reconnectez-vous depuis Serveurs, et ce favori fonctionnera de nouveau.",
+  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr ne sait plus comment joindre {kind, select, share {le partage « {place} »} server {le serveur « {place} »} phone {le téléphone « {place} »} other {« {place} »}}. Connectez-vous-y de nouveau depuis Serveurs, et ce favori fonctionnera à nouveau.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
-    "sourceHash": "842858c"
+    "sourceHash": "59f7041"
   },
   "fileExplorer.navigation.favoriteUnreachable.notFound": "« {name} » ne se trouve plus à {path}.",
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
@@ -1844,9 +1961,9 @@
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "fileExplorer.navigation.disconnectBusyTooltip": "Cmdr travaille encore sur des fichiers de ce serveur. Déconnectez-vous une fois l’opération terminée.",
+  "fileExplorer.navigation.disconnectBusyTooltip": "Cmdr travaille encore sur des fichiers de ce serveur. Vous pourrez vous déconnecter une fois l’opération terminée.",
   "@fileExplorer.navigation.disconnectBusyTooltip": {
-    "sourceHash": "bd52d60"
+    "sourceHash": "760edfd"
   },
   "fileExplorer.navigation.serverPinnedToast": "{name} est maintenant dans votre sélecteur de volume.",
   "@fileExplorer.navigation.serverPinnedToast": {
@@ -1870,6 +1987,10 @@
   },
   "fileExplorer.navigation.forgetConfirmButton": "Oublier",
   "@fileExplorer.navigation.forgetConfirmButton": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.navigation.forgetPasswordConfirmButton": "Oublier",
+  "@fileExplorer.navigation.forgetPasswordConfirmButton": {
     "sourceHash": "a6bd489"
   },
   "fileExplorer.navigation.forgetServerConfirm": "Oublier {name} ? Cmdr ferme la connexion et ne l’affiche plus. Vos fichiers restent sur le serveur.",
@@ -1912,13 +2033,25 @@
   "@fileExplorer.navigation.ejectVolumeAriaLabel": {
     "sourceHash": "61db18b"
   },
-  "fileExplorer.navigation.ejectBusyTooltip": "Cmdr travaille encore sur des fichiers de cet appareil. Éjectez-le une fois l’opération terminée.",
+  "fileExplorer.navigation.ejectBusyTooltip": "Cmdr travaille encore sur des fichiers de cet appareil. Vous pourrez l’éjecter une fois l’opération terminée.",
   "@fileExplorer.navigation.ejectBusyTooltip": {
-    "sourceHash": "3da6312"
+    "sourceHash": "b298e2f"
   },
   "fileExplorer.navigation.ejectingVolumeAriaLabel": "Éjection de {name}…",
   "@fileExplorer.navigation.ejectingVolumeAriaLabel": {
     "sourceHash": "e8bca64"
+  },
+  "fileExplorer.navigation.detachShareAriaLabel": "{platform, select, macos {Éjecter {name}} windows {Se déconnecter de {name}} other {Démonter {name}}}",
+  "@fileExplorer.navigation.detachShareAriaLabel": {
+    "sourceHash": "063ed02"
+  },
+  "fileExplorer.navigation.detachingShareAriaLabel": "{platform, select, macos {Éjection de {name}…} windows {Déconnexion de {name}…} other {Démontage de {name}…}}",
+  "@fileExplorer.navigation.detachingShareAriaLabel": {
+    "sourceHash": "d902264"
+  },
+  "fileExplorer.navigation.detachShareBusyTooltip": "{platform, select, macos {Cmdr travaille encore sur des fichiers de cet appareil. Vous pourrez l’éjecter une fois l’opération terminée.} windows {Cmdr travaille encore sur des fichiers de cet appareil. Vous pourrez le déconnecter une fois l’opération terminée.} other {Cmdr travaille encore sur des fichiers de cet appareil. Vous pourrez le démonter une fois l’opération terminée.}}",
+  "@fileExplorer.navigation.detachShareBusyTooltip": {
+    "sourceHash": "4614293"
   },
   "fileExplorer.navigation.usbSpeed": "{label} (max. {mbps} Mo/s)",
   "@fileExplorer.navigation.usbSpeed": {
@@ -1996,17 +2129,25 @@
   "@fileExplorer.navigation.driveIndex.tooltipFailed": {
     "sourceHash": "7c7e776"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "macOS a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}} {hours, plural, one {au cours de la dernière heure} many {au cours des {hoursText} dernières heures} other {au cours des {hoursText} dernières heures}}, donc la taille de quelques dossiers peut être un peu décalée. Ce sont en général des caches pleins de petits fichiers, et la prochaine analyse complète de Cmdr, {remaining, plural, one {dans une heure} many {dans {remainingText} heures} other {dans {remainingText} heures}}, remettra tout d’aplomb.",
+  "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "L’indexation est en pause, car ce disque est presque plein. Les tailles des dossiers peuvent être obsolètes jusqu’à la reprise de l’indexation, qui se fera automatiquement dès qu’il y aura plus d’espace libre.",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
+    "sourceHash": "5714115"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": "{platform, select, macos {L’indexation est en pause, car votre disque de démarrage, sur lequel Cmdr conserve son index, est presque plein. Les tailles des dossiers sur ce disque peuvent être obsolètes jusqu’à la reprise de l’indexation, qui se fera automatiquement dès qu’il y aura plus d’espace libre sur le disque de démarrage.} windows {L’indexation est en pause, car votre lecteur système, sur lequel Cmdr conserve son index, est presque plein. Les tailles des dossiers sur ce lecteur peuvent être obsolètes jusqu’à la reprise de l’indexation, qui se fera automatiquement dès qu’il y aura plus d’espace libre sur le lecteur système.} other {L’indexation est en pause, car votre disque système, sur lequel Cmdr conserve son index, est presque plein. Les tailles des dossiers sur ce disque peuvent être obsolètes jusqu’à la reprise de l’indexation, qui se fera automatiquement dès qu’il y aura plus d’espace libre sur le disque système.}}",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": {
+    "sourceHash": "0703785"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "{platform, select, macos {macOS a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}} {hours, plural, one {au cours de la dernière heure} many {au cours des {hoursText} dernières heures} other {au cours des {hoursText} dernières heures}}, donc la taille de quelques dossiers peut être un peu décalée. Ce sont en général des caches pleins de petits fichiers, et la prochaine analyse complète de Cmdr, {remaining, plural, one {dans une heure} many {dans {remainingText} heures} other {dans {remainingText} heures}}, remettra tout d’aplomb.} windows {Windows a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}} {hours, plural, one {au cours de la dernière heure} many {au cours des {hoursText} dernières heures} other {au cours des {hoursText} dernières heures}}, donc la taille de quelques dossiers peut être un peu décalée. Cela arrive en général quand de nombreux fichiers changent en même temps, et la prochaine analyse complète de Cmdr, {remaining, plural, one {dans une heure} many {dans {remainingText} heures} other {dans {remainingText} heures}}, remettra tout d’aplomb.} other {Votre système a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}} {hours, plural, one {au cours de la dernière heure} many {au cours des {hoursText} dernières heures} other {au cours des {hoursText} dernières heures}}, donc la taille de quelques dossiers peut être un peu décalée. Cela arrive en général quand de nombreux fichiers changent en même temps, et la prochaine analyse complète de Cmdr, {remaining, plural, one {dans une heure} many {dans {remainingText} heures} other {dans {remainingText} heures}}, remettra tout d’aplomb.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalesced": {
-    "sourceHash": "eb09aed"
+    "sourceHash": "2e13468"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "macOS a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}}, donc la taille de quelques dossiers peut être un peu décalée. Ce sont en général des caches pleins de petits fichiers, et l’analyse en cours va remettre tout d’aplomb.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "{platform, select, macos {macOS a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}}, donc la taille de quelques dossiers peut être un peu décalée. Ce sont en général des caches pleins de petits fichiers, et l’analyse en cours va remettre tout d’aplomb.} windows {Windows a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}}, donc la taille de quelques dossiers peut être un peu décalée. Cela arrive en général quand de nombreux fichiers changent en même temps, et l’analyse en cours va remettre tout d’aplomb.} other {Votre système a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}}, donc la taille de quelques dossiers peut être un peu décalée. Cela arrive en général quand de nombreux fichiers changent en même temps, et l’analyse en cours va remettre tout d’aplomb.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": {
-    "sourceHash": "0ff330c"
+    "sourceHash": "056944a"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "macOS a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}} {hours, plural, one {au cours de la dernière heure} many {au cours des {hoursText} dernières heures} other {au cours des {hoursText} dernières heures}}, donc la taille de quelques dossiers peut être un peu décalée. Ce sont en général des caches pleins de petits fichiers, rien de grave donc.",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "{platform, select, macos {macOS a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}} {hours, plural, one {au cours de la dernière heure} many {au cours des {hoursText} dernières heures} other {au cours des {hoursText} dernières heures}}, donc la taille de quelques dossiers peut être un peu décalée. Ce sont en général des caches pleins de petits fichiers, rien de grave donc.} windows {Windows a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}} {hours, plural, one {au cours de la dernière heure} many {au cours des {hoursText} dernières heures} other {au cours des {hoursText} dernières heures}}, donc la taille de quelques dossiers peut être un peu décalée. Cela arrive en général quand de nombreux fichiers changent en même temps, et la prochaine analyse complète de Cmdr remettra tout d’aplomb.} other {Votre système a perdu le fil des changements du système de fichiers {count, plural, one {une fois} many {{countText} fois} other {{countText} fois}} {hours, plural, one {au cours de la dernière heure} many {au cours des {hoursText} dernières heures} other {au cours des {hoursText} dernières heures}}, donc la taille de quelques dossiers peut être un peu décalée. Cela arrive en général quand de nombreux fichiers changent en même temps, et la prochaine analyse complète de Cmdr remettra tout d’aplomb.}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": {
-    "sourceHash": "68420b0"
+    "sourceHash": "c2e72eb"
   },
   "fileExplorer.navigation.driveIndex.tooltipUnreadable": "Cmdr n’a pas pu lire {count, plural, one {un endroit} many {{countText} endroits} other {{countText} endroits}} de ce disque, donc une recherche ici sera peut-être un peu incomplète.",
   "@fileExplorer.navigation.driveIndex.tooltipUnreadable": {
@@ -2082,9 +2223,9 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "L’indexation est désactivée dans les Réglages, donc Cmdr n’indexe pas {name}. Activez-la dans Indexation > Indexation du disque.",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "L’indexation est désactivée dans les Réglages, donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation du disque ».",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
-    "sourceHash": "ce0d45c"
+    "sourceHash": "0253edd"
   },
   "fileExplorer.navigation.driveIndex.driveLeaving": "{name} est en cours de déconnexion, Cmdr a donc laissé son index tel quel. Si le disque reste connecté, réessayez dans un instant.",
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
@@ -2094,9 +2235,9 @@
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
     "sourceHash": "6ebf6f4"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "L’indexation est désactivée dans les Réglages. Activez-la dans Indexation > Indexation du disque, et ce disque reprendra là où il s’était arrêté.",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "L’indexation est désactivée dans les Réglages. Activez-la dans « Indexation > Indexation du disque », et ce disque reprendra là où il s’était arrêté.",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
-    "sourceHash": "e045664"
+    "sourceHash": "26e250c"
   },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Copie de « {name} » impossible.} one {Copie de {countText} élément impossible.} many {Copie de {countText} éléments impossible.} other {Copie de {countText} éléments impossible.}}",
   "@fileExplorer.dragOut.failed": {
@@ -2105,6 +2246,62 @@
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Copie de « {name} » impossible.} one {Copie de {countText} élément impossible.} many {Copie de {countText} éléments impossible.} other {Copie de {countText} éléments impossible.}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} depuis {appName} ({host})",
+  "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
+    "sourceHash": "94c2e01"
+  },
+  "fileExplorer.dropIn.sourceNameFromApp": "{name} depuis {appName}",
+  "@fileExplorer.dropIn.sourceNameFromApp": {
+    "sourceHash": "c08306c"
+  },
+  "fileExplorer.dropIn.sourceNameFromHost": "{name} depuis {host}",
+  "@fileExplorer.dropIn.sourceNameFromHost": {
+    "sourceHash": "c29d126"
+  },
+  "fileExplorer.dropIn.sourceCountFromAppAndHost": "{count, plural, one {{countText} fichier} many {{countText} fichiers} other {{countText} fichiers}} depuis {appName} ({host})",
+  "@fileExplorer.dropIn.sourceCountFromAppAndHost": {
+    "sourceHash": "013a1fe"
+  },
+  "fileExplorer.dropIn.sourceCountFromApp": "{count, plural, one {{countText} fichier} many {{countText} fichiers} other {{countText} fichiers}} depuis {appName}",
+  "@fileExplorer.dropIn.sourceCountFromApp": {
+    "sourceHash": "f1434f5"
+  },
+  "fileExplorer.dropIn.sourceCountFromHost": "{count, plural, one {{countText} fichier} many {{countText} fichiers} other {{countText} fichiers}} depuis {host}",
+  "@fileExplorer.dropIn.sourceCountFromHost": {
+    "sourceHash": "8e00637"
+  },
+  "fileExplorer.dropIn.sourceCount": "{count, plural, one {{countText} fichier déposé} many {{countText} fichiers déposés} other {{countText} fichiers déposés}}",
+  "@fileExplorer.dropIn.sourceCount": {
+    "sourceHash": "ed46fe2"
+  },
+  "fileExplorer.dropIn.receiving": "{count, plural, one {Réception du fichier déposé…} many {Réception de {countText} fichiers déposés…} other {Réception de {countText} fichiers déposés…}}",
+  "@fileExplorer.dropIn.receiving": {
+    "sourceHash": "599f539"
+  },
+  "fileExplorer.dropIn.receivingFromApp": "{count, plural, one {Réception du fichier déposé depuis {appName}…} many {Réception de {countText} fichiers déposés depuis {appName}…} other {Réception de {countText} fichiers déposés depuis {appName}…}}",
+  "@fileExplorer.dropIn.receivingFromApp": {
+    "sourceHash": "c10dca2"
+  },
+  "fileExplorer.dropIn.nothingReceived": "L’app d’origine n’a pas transmis le fichier. Faites-le glisser à nouveau ou enregistrez-le d’abord depuis cette app.",
+  "@fileExplorer.dropIn.nothingReceived": {
+    "sourceHash": "6636842"
+  },
+  "fileExplorer.dropIn.nothingReceivedFromApp": "{appName} n’a pas transmis le fichier. Faites-le glisser à nouveau ou enregistrez-le d’abord depuis {appName}.",
+  "@fileExplorer.dropIn.nothingReceivedFromApp": {
+    "sourceHash": "439543b"
+  },
+  "fileExplorer.dropIn.timedOut": "Le fichier déposé n’est pas arrivé à temps. Faites-le glisser à nouveau.",
+  "@fileExplorer.dropIn.timedOut": {
+    "sourceHash": "7591ca5"
+  },
+  "fileExplorer.dropIn.noFolder": "{platform, select, windows {Cmdr n’a pas pu faire de place pour le fichier déposé. Vérifiez qu’il reste de l’espace libre sur votre PC, puis réessayez.} other {Cmdr n’a pas pu faire de place pour le fichier déposé. Vérifiez qu’il reste de l’espace libre sur votre disque, puis réessayez.}}",
+  "@fileExplorer.dropIn.noFolder": {
+    "sourceHash": "19630a6"
+  },
+  "fileExplorer.dropIn.someMissing": "{count, plural, one {Un fichier déposé n’est pas arrivé, il ne fait donc pas partie de cette copie.} many {{countText} fichiers déposés ne sont pas arrivés, ils ne font donc pas partie de cette copie.} other {{countText} fichiers déposés ne sont pas arrivés, ils ne font donc pas partie de cette copie.}}",
+  "@fileExplorer.dropIn.someMissing": {
+    "sourceHash": "e3fbd8a"
   },
   "fileExplorer.folderSizes.unreadable": "{count, plural, one {Lecture complète impossible pour # dossier : sa taille est donc peut-être incomplète.} many {Lecture complète impossible pour # dossiers : leurs tailles sont donc peut-être incomplètes.} other {Lecture complète impossible pour # dossiers : leurs tailles sont donc peut-être incomplètes.}}",
   "@fileExplorer.folderSizes.unreadable": {
@@ -2118,13 +2315,21 @@
   "@fileExplorer.typeToJump.modeJump": {
     "sourceHash": "292fdf5"
   },
-  "fileExplorer.typeToJump.clear": "Effacer « Aller à »",
+  "fileExplorer.typeToJump.clear": "Effacer le texte saisi",
   "@fileExplorer.typeToJump.clear": {
-    "sourceHash": "42ec82f"
+    "sourceHash": "61920c5"
   },
   "fileExplorer.quickFilter.clear": "Effacer le filtre",
   "@fileExplorer.quickFilter.clear": {
     "sourceHash": "ba59e2d"
+  },
+  "fileExplorer.quickFilter.typingHint.title": "Que s’est-il passé ?",
+  "@fileExplorer.quickFilter.typingHint.title": {
+    "sourceHash": "865b71e"
+  },
+  "fileExplorer.quickFilter.typingHint.body": "Vous avez appuyé sur <keyName>{key}</keyName>, et la touche a déclenché son action habituelle au lieu d’être saisie dans le filtre. Pour la saisir dans le filtre, appuyez dessus moins de {seconds, plural, one {{secondsText} seconde} many {{secondsText} secondes} other {{secondsText} secondes}} après la touche précédente.",
+  "@fileExplorer.quickFilter.typingHint.body": {
+    "sourceHash": "b91a5e4"
   },
   "fileExplorer.quickFilter.intro.title": "La saisie a filtré ce panneau",
   "@fileExplorer.quickFilter.intro.title": {
@@ -2146,9 +2351,9 @@
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "Réglages…",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Réglages} other {Réglages…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "fileExplorer.quickFilter.intro.gotIt": "D’accord",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -2166,9 +2371,33 @@
   "@fileExplorer.pane.directConnectionOtherServerNotAllowedToast": {
     "sourceHash": "c350d80"
   },
-  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "Impossible de se connecter directement à <shareName>{share}</shareName>, car ses fichiers se trouvent sur un autre serveur et Cmdr ne s’y identifie pas de lui-même. Vous restez connecté via la connexion réseau SMB native de macOS, qui est bien plus lente.",
+  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "{platform, select, macos {Impossible de se connecter directement à <shareName>{share}</shareName>, car ses fichiers se trouvent sur un autre serveur et Cmdr ne s’y identifie pas de lui-même. Vous y avez toujours accès, mais via la connexion réseau SMB native de macOS, qui est bien plus lente.} windows {Impossible de se connecter directement à <shareName>{share}</shareName>, car ses fichiers se trouvent sur un autre serveur et Cmdr ne s’y identifie pas de lui-même. Vous y avez toujours accès, mais via la connexion SMB propre à Windows, qui est bien plus lente.} other {Impossible de se connecter directement à <shareName>{share}</shareName>, car ses fichiers se trouvent sur un autre serveur et Cmdr ne s’y identifie pas de lui-même. Vous y avez toujours accès, mais via la connexion SMB de votre système, qui est bien plus lente.}}",
   "@fileExplorer.network.osMountFallback.otherServerNotAllowed": {
-    "sourceHash": "9c9c5a5"
+    "sourceHash": "c07ebf8"
+  },
+  "fileExplorer.pane.directConnectionNegotiationInvalidToast": "{server} n’a pas confirmé les réglages de sécurité convenus avec Cmdr, donc ce partage reste sur la connexion système. Un serveur qui fonctionne mal peut en être la cause, tout comme quelqu’un qui trafique la connexion.",
+  "@fileExplorer.pane.directConnectionNegotiationInvalidToast": {
+    "sourceHash": "9b3a6ae"
+  },
+  "fileExplorer.pane.directConnectionEncryptionUnavailableToast": "{server} n’accepte que les connexions chiffrées et n’a convenu avec Cmdr d’aucune façon de chiffrer la connexion, donc ce partage reste sur la connexion système.",
+  "@fileExplorer.pane.directConnectionEncryptionUnavailableToast": {
+    "sourceHash": "4df31b6"
+  },
+  "fileExplorer.pane.directConnectionEncryptionRequiredToast": "{server} ne peut pas chiffrer la connexion et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr, donc Cmdr ne s’est pas connecté directement.",
+  "@fileExplorer.pane.directConnectionEncryptionRequiredToast": {
+    "sourceHash": "fe17565"
+  },
+  "fileExplorer.network.osMountFallback.encryptionRequired": "{platform, select, macos {Impossible de se connecter directement à <shareName>{share}</shareName>, car le serveur ne peut pas chiffrer la connexion et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr. Vous y avez toujours accès, mais via la connexion réseau SMB native de macOS, qui est bien plus lente.} windows {Impossible de se connecter directement à <shareName>{share}</shareName>, car le serveur ne peut pas chiffrer la connexion et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr. Vous y avez toujours accès, mais via la connexion SMB propre à Windows, qui est bien plus lente.} other {Impossible de se connecter directement à <shareName>{share}</shareName>, car le serveur ne peut pas chiffrer la connexion et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr. Vous y avez toujours accès, mais via la connexion SMB de votre système, qui est bien plus lente.}}",
+  "@fileExplorer.network.osMountFallback.encryptionRequired": {
+    "sourceHash": "ce39f58"
+  },
+  "fileExplorer.network.osMountFallback.negotiationInvalid": "{platform, select, macos {Impossible de se connecter directement à <shareName>{share}</shareName>, car le serveur n’a pas confirmé les réglages de sécurité convenus avec Cmdr. Un serveur qui fonctionne mal peut en être la cause, tout comme quelqu’un qui trafique la connexion. Vous y avez toujours accès, mais via la connexion réseau SMB native de macOS, qui est bien plus lente.} windows {Impossible de se connecter directement à <shareName>{share}</shareName>, car le serveur n’a pas confirmé les réglages de sécurité convenus avec Cmdr. Un serveur qui fonctionne mal peut en être la cause, tout comme quelqu’un qui trafique la connexion. Vous y avez toujours accès, mais via la connexion SMB propre à Windows, qui est bien plus lente.} other {Impossible de se connecter directement à <shareName>{share}</shareName>, car le serveur n’a pas confirmé les réglages de sécurité convenus avec Cmdr. Un serveur qui fonctionne mal peut en être la cause, tout comme quelqu’un qui trafique la connexion. Vous y avez toujours accès, mais via la connexion SMB de votre système, qui est bien plus lente.}}",
+  "@fileExplorer.network.osMountFallback.negotiationInvalid": {
+    "sourceHash": "fb0da3f"
+  },
+  "fileExplorer.network.osMountFallback.encryptionUnavailable": "{platform, select, macos {Impossible de se connecter directement à <shareName>{share}</shareName>, car ce partage n’accepte que les connexions chiffrées et le serveur n’a convenu avec Cmdr d’aucune façon de chiffrer la connexion. Vous y avez toujours accès, mais via la connexion réseau SMB native de macOS, qui est bien plus lente.} windows {Impossible de se connecter directement à <shareName>{share}</shareName>, car ce partage n’accepte que les connexions chiffrées et le serveur n’a convenu avec Cmdr d’aucune façon de chiffrer la connexion. Vous y avez toujours accès, mais via la connexion SMB propre à Windows, qui est bien plus lente.} other {Impossible de se connecter directement à <shareName>{share}</shareName>, car ce partage n’accepte que les connexions chiffrées et le serveur n’a convenu avec Cmdr d’aucune façon de chiffrer la connexion. Vous y avez toujours accès, mais via la connexion SMB de votre système, qui est bien plus lente.}}",
+  "@fileExplorer.network.osMountFallback.encryptionUnavailable": {
+    "sourceHash": "cd7c5d3"
   },
   "fileExplorer.smbLinkConsent.title": "S’identifier sur un autre serveur ?",
   "@fileExplorer.smbLinkConsent.title": {
@@ -2193,5 +2422,53 @@
   "fileExplorer.smbLinkConsent.notNow": "Pas maintenant",
   "@fileExplorer.smbLinkConsent.notNow": {
     "sourceHash": "a0e63d7"
+  },
+  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
+  "@fileExplorer.openRules.appMissing": {
+    "sourceHash": "9406abd"
+  },
+  "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
+  "@fileExplorer.quickFilter.committedHint": {
+    "sourceHash": "bc0a152"
+  },
+  "fileExplorer.commandLine.ariaLabel": "Command line",
+  "@fileExplorer.commandLine.ariaLabel": {
+    "sourceHash": "c925a11"
+  },
+  "fileExplorer.commandLine.placeholder": "cd to a folder, or a command name",
+  "@fileExplorer.commandLine.placeholder": {
+    "sourceHash": "ab113be"
+  },
+  "fileExplorer.commandLine.hint.runs": "Enter runs: {label}",
+  "@fileExplorer.commandLine.hint.runs": {
+    "sourceHash": "f1280b5"
+  },
+  "fileExplorer.commandLine.hint.suggest": "Did you mean {label}? Press Tab.",
+  "@fileExplorer.commandLine.hint.suggest": {
+    "sourceHash": "30db211"
+  },
+  "fileExplorer.commandLine.hint.shell": "Cmdr doesn’t run shell commands. Open a terminal here with {shortcut}.",
+  "@fileExplorer.commandLine.hint.shell": {
+    "sourceHash": "2b6b479"
+  },
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use “Open terminal here” instead.",
+  "@fileExplorer.commandLine.hint.shellNoShortcut": {
+    "sourceHash": "046a847"
+  },
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches.",
+  "@fileExplorer.commandLine.hint.unknown": {
+    "sourceHash": "8e29b34"
+  },
+  "fileExplorer.commandLine.hint.commandRefused": "That command isn’t available right now.",
+  "@fileExplorer.commandLine.hint.commandRefused": {
+    "sourceHash": "c996d15"
+  },
+  "fileExplorer.commandLine.hint.cdFailed": "Cmdr couldn’t go to that folder.",
+  "@fileExplorer.commandLine.hint.cdFailed": {
+    "sourceHash": "fb8b7d8"
+  },
+  "fileExplorer.commandLine.hint.notLocal": "Tab completion works on local folders.",
+  "@fileExplorer.commandLine.hint.notLocal": {
+    "sourceHash": "dbd9929"
   }
 }

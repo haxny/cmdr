@@ -117,7 +117,7 @@ pnpm test:e2e:playwright:build
 # this app and nothing else. `wait` keeps the terminal attached to the app's
 # output exactly as a foreground launch would.
 CMDR_E2E_MODE=1 CMDR_DATA_DIR=/tmp/cmdr-e2e-data CMDR_E2E_START_PATH=/tmp/cmdr-e2e-fixtures \
-    CMDR_MCP_ENABLED=true CMDR_MCP_PORT=27614 /path/to/target/<triple>/e2e/Cmdr &
+    CMDR_MCP_ENABLED=true CMDR_MCP_PORT=27614 /path/to/target/<triple>/e2e/Cmdr -AppleShowScrollBars WhenScrolling &
 echo $! > /tmp/cmdr-e2e-app.pid && wait
 
 # Run the tests (app must be running with socket at /tmp/tauri-playwright.sock).
@@ -470,14 +470,19 @@ the capture walks, one test per step.
   documented skip). The license and FDA passes each need an app launched with their own mock env, and a shard launches
   its app once. Linux skips the whole spec: the capture runs on macOS only, and its staging branches on the platform
   (the FDA onboarding step, the Shift glyph, the Quick Look hint).
+- **A surface whose trigger is a backend state no fixture produces stubs that one IPC answer**
+  (`i18n-capture-ipc-stub.ts`: a server wanting an account, Finder's Automation refusal, an S3 price, a slot with no
+  provider). A webview can't replace Tauri's `invoke`, so the `playwright-e2e` backend holds the stub, and the
+  frontend's real code renders the answer. Restore from a `finally`: the app is shared.
 - **A step leaves the shared app as it found it**: overlays and windows closed, toasts dismissed, synthetic events
-  ended, and the favorite it added removed. The spec's `afterEach` drains operations and restores the fixture tree.
-  Checked by running `archive-editing.spec.ts` straight after it on the same app (2026-09-12).
+  ended, stubs restored, and the favorite, preset, and policy it added removed. The spec's `afterEach` drains operations
+  and restores the fixture tree. Checked by running `archive-editing.spec.ts` straight after it on the same app
+  (2026-09-12).
 - **Every step fits the 2 s duration budget**, which is why the main-window overlays are six steps, the conflict step
   cancels its parked copy before dismissing (the dialog never closes on Escape during a clash, so dismissing first waits
   out a 3 s poll), and `queue-failed` drains the throttled copies before starting its doomed ones. ❌ Don't regroup
-  steps to shorten the list; split one that grows past the budget. The spec costs about 14 s for 27 tests (two runs,
-  2026-09-12).
+  steps to shorten the list; split one that grows past the budget. The spec costs about 25 s for 45 tests (two runs,
+  2026-10-31).
 
 ## Real SFTP and WebDAV servers
 
@@ -506,9 +511,9 @@ the switcher row's → submenu "Reconnect automatically" checkbox, and Disconnec
   step's `.host-key .trust-row .btn-primary`, a switcher row's `[data-menu-row="<volumeId>"]` and its `.eject-button`,
   and a submenu row's `[data-menu-row="row:<volumeId>:toggle:auto-reconnect"]` with `data-checked` (`row-menu.ts` mints
   those values). The submenu opens from the keyboard: ArrowDown to the row, then →.
-- **A saved server is found by its app root**, `<scheme>://ada@<host>:<port>`, the tuple the volume id is minted from.
-  ❌ Not by the saved address: WebDAV keeps the URL as normalized, which drops a default `:80`, so the Docker lane's
-  address never contains `host:80`.
+- **A saved server is found by its app root**, `<scheme>://test_user_1@<host>:<port>`, the tuple the volume id is minted
+  from. ❌ Not by the saved address: WebDAV keeps the URL as normalized, which drops a default `:80`, so the Docker
+  lane's address never contains `host:80`.
 
 ## Transfer-dialog counters + programmatic drop entry
 
@@ -577,6 +582,12 @@ Two rules:
 
 ## Keyboard: no press in this suite is a real one
 
+The one exception is Linux's `helpers/x11-keys.ts`: real X key events through the packaged `xdotool` (XTest), for what
+GTK takes before the webview ever sees a keydown (the menu bar's `Alt+<letter>` mnemonics). Xvfb has no window manager,
+so `focusMainWindow` gives the biggest visible top-level window the X focus first, and an open GTK menu shows up as a
+new visible top-level window (`visibleTopLevelWindows`). `menu-mnemonic-mask.spec.ts` is its user. Not in the
+`helpers.js` barrel: it's Linux-only.
+
 `tauriPage.keyboard.press('Tab')` looks like Playwright's, but `@srsholmes/tauri-playwright` implements it as
 `document.activeElement.dispatchEvent(new KeyboardEvent(...))` inside the webview (read its `TauriKeyboard` class,
 verified on 0.4.1). Two consequences, and both have burned a test into looking right while measuring nothing:
@@ -625,7 +636,7 @@ different pins, both applied by every harness before the binary launches. `../e2
   (`src/lib/intl/CLAUDE.md`). Inert on Linux, which has no `NSUserDefaults`.
 
 Callers: `apps/desktop/scripts/e2e-linux.sh` (settings half only), `apps/desktop/scripts/i18n-capture.ts`, and
-`apps/desktop/scripts/marketing-shots.ts`. The checker launches its shards itself, so
+`apps/desktop/scripts/marketing-launch.ts` (the marketing shots and clips). The checker launches its shards itself, so
 `scripts/check/checks/e2e-locale-pin.go` carries a Go twin of both; keep the two in sync.
 
 **Measured on this machine, both halves** (verified 2026-08-19, release Playwright binary):
@@ -642,6 +653,27 @@ Both failure modes read as product regressions, which is what makes them worth p
 
 The pseudolocale pass is a separate path: `pnpm i18n:shots:overflow` drives `setLocale('en-XA')` against the RUNNING app
 and touches neither pin, so they don't meet.
+
+## The scrollbar pin
+
+macOS's default "Show scroll bars: Automatic" gives classic scrollbars as soon as a mouse is connected, and overlay ones
+otherwise. A classic one takes 17 px of layout (`offsetWidth - clientWidth` on a probe, macOS 27 WKWebView), so the same
+binary on the same commit goes red when a Bluetooth mouse wakes up. Both `dialog-inset.spec.ts` (`body 21.0/38.0px`) and
+`dialog-wrapping.spec.ts` (`scrolls sideways by 17px`) fail, on whichever dialogs scroll, and it reads as a layout
+regression from the branch.
+
+So every launcher passes `OVERLAY_SCROLLBAR_ARGS` (`-AppleShowScrollBars WhenScrolling`) beside the locale args, for the
+same reason and through the same argument domain: `../e2e-shared/pin-locale.ts`, with the Go twin in
+`scripts/check/checks/e2e-locale-pin.go`. A hand launch that leaves them off fails those two specs whenever a mouse is
+connected. (Verified 2026-11-02 on macOS 27 with a connected Bluetooth mouse: a probe reads 17 px without the argument
+and 0 px with it, on one binary.)
+
+The pin covers the suite, not the product: classic scrollbars had their own layout bug in dialogs (#889), fixed by
+reserving every dialog scroller's gutter (`../../src/lib/ui/DETAILS.md` § "Scrollbar gutters"). Since the suite never
+sees a classic bar, a change to dialog scrolling should run `dialog-inset.spec.ts` and `dialog-wrapping.spec.ts` once
+with classic bars: hand-launch (§ "Running on macOS") with `-AppleShowScrollBars Always` in place of `WhenScrolling`,
+which forces classic bars for that process alone, and run the two specs. (Verified 2026-11-04 on macOS 27: 19 of 19 pass
+that way.)
 
 ## The Full Disk Access pin
 
@@ -1175,13 +1207,25 @@ Toasts auto-dismiss after 4 seconds if `dismissal: 'transient'` (the default), o
 - **Test triggers a toast as a documented side effect** (e.g. F5 copy fires "Copy complete: copied 1 file."): same
   pattern. Use a stable prefix like `'Copy complete'` so the assertion survives small wording tweaks.
 - **Persistent toasts (AI download, update-ready, Quick Look hint)**: must be dismissed; assert on a stable fragment of
-  the message. The Quick Look hint that fires on first Space press, for example, is asserted with
-  `expectAndDismissToast(tauriPage, 'Space')` in `app.spec.ts`.
+  the message. The Quick Look hint fires on the first plain Space press only where the OS has Quick Look (macOS), so a
+  spec that presses Space settles it with `expectAndDismissQuickLookHint(tauriPage)`: it asserts and dismisses the hint
+  there, and asserts it stayed away on Linux. ❌ Never `expectAndDismissToast(tauriPage, 'Space')` outside that helper.
 - **Toasts nothing in the test triggered**: a device announcing itself fires on ITS schedule, not the test's, so the
   toast can land after whatever staged that area already cleaned up, and strand the run on something no step asked for.
   The virtual MTP device's connect toast does exactly this to the i18n capture run, which is why `i18n-capture.spec.ts`
   clears toasts once more at the very end rather than relying on per-surface cleanup. A test that merely runs long
   enough for a background event to fire needs the same end-of-test sweep.
+
+## The pane-split leak guard
+
+The divider's split is app layout: it outlives the test, and `ensureAppReady` doesn't reset it. A spec that drags it and
+leaves it there narrows a pane for every later spec on the shard, and a pane's width changes what renders: Full view
+drops its date column below a width (`src/lib/file-explorer/views/full-list-column-fit.ts`). That's how
+`brief-cursor-visibility`'s resize variant failed `pane-controls`' date-chevron test about 100 specs later, only in the
+full suite (verified on the Linux Docker lane, the pair alone reproduces it, 2026-11-04). The leak guard's third probe
+(`pane-split-leak.ts`) reads the left wrapper's width after every test, fails the test that left it off center, and
+re-centers it. **What a spec owes**: moved the divider? Re-center it in its own `afterEach`
+(`dispatchMenuCommand(tauriPage, 'pane.resetDivider')`, then poll for `50%`).
 
 ## Gotchas
 
@@ -1410,13 +1454,13 @@ Both halves matter, and both have bitten:
   → `handleFocus(side)` either does nothing or lands exactly the side you asked for.
 - **Read `.file-pane.is-focused`, ❌ never `cmdr://state`'s `focused:` field.** They are two different variables. The
   class renders off `explorerState.focusedPane`, which is what `openSearchSnapshotInPane` and every other focused-pane
-  action reads. The MCP field is a backend mirror in `mcp/pane_state.rs`, written by exactly two paths: the FE's
+  action reads. The MCP field is a backend mirror in `ui_state/pane_state.rs`, written by exactly two paths: the FE's
   fire-and-forget `updateFocusedPane` IPC (from `handleFocus` / `switchPane`), and the backend MCP executor, which sets
-  it optimistically for its own tools (`executor/nav.rs`). Which means a spec that emits an `mcp-*` event STRAIGHT at
-  the FE listener — `mcp-nav-to-path`, `mcp-volume-select`, what every reset helper here does — takes the FE-side focus
-  shift (`mcp-listeners.ts` calls the store-only `setFocusedPane`) without the backend half, and the two disagree until
-  something calls `handleFocus`. Production is consistent, because a real agent goes through the executor; the harness's
-  shortcut is what splits them.
+  it optimistically for its own tools (`apps/desktop/src-tauri/src/tools/actions/nav.rs`). Which means a spec that emits
+  an `mcp-*` event STRAIGHT at the FE listener — `mcp-nav-to-path`, `mcp-volume-select`, what every reset helper here
+  does — takes the FE-side focus shift (`mcp-listeners.ts` calls the store-only `setFocusedPane`) without the backend
+  half, and the two disagree until something calls `handleFocus`. Production is consistent, because a real agent goes
+  through the executor; the harness's shortcut is what splits them.
 
 Getting both wrong at once cost this suite a long-lived flake: `search-open-in-pane.spec.ts` answered a mirror read with
 a toggle, so "Open in pane" promoted the snapshot into the LEFT pane while the focus helper reported success, and the

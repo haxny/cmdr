@@ -9,6 +9,7 @@ import type { WriteConflictEvent } from '#lib/ipc/bindings.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { isPathOnVolume, isPlainFilesystemPath, parentOf, toCanonical } from '#lib/path/canonical.js'
 import { suggestCompressArchiveName } from './transfer-compress-name'
+import { isLocalPath, joinPath, parsePath, typedSeparators } from '#lib/path/grammar.js'
 
 /**
  * Generates a dialog title with proper pluralization for files and folders.
@@ -78,11 +79,12 @@ export function containingFolder(path: string): string | null {
 /**
  * Extracts the folder name from a full path.
  * Handles root paths, trailing slashes, and GVFS SMB share directories.
- * @param path - Full path like "/Users/john/Documents"
+ * @param path - Full path like "/Users/test_user_14/Documents"
  * @returns The last path component, like "Documents"
  */
 export function getFolderName(path: string): string {
   if (path === '/') return '/'
+  // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- a label: a root's trailing slash goes so its own name shows (`C:/` reads `C:`)
   const normalized = path.endsWith('/') ? path.slice(0, -1) : path
   const parts = normalized.split('/')
   const last = parts[parts.length - 1] || '/'
@@ -108,7 +110,9 @@ export function getFolderName(path: string): string {
  * @param volumeDisplayName - The volume's display name from the volume store
  */
 export function deriveTransferLabel(path: string, volumeRootPath: string, volumeDisplayName: string): string {
+  // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- both sides trimmed alike, so `C:/` and `//server/share/` compare as their roots
   const normPath = path.endsWith('/') && path !== '/' ? path.slice(0, -1) : path
+  // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- both sides trimmed alike, so `C:/` and `//server/share/` compare as their roots
   const normRoot = volumeRootPath.endsWith('/') && volumeRootPath !== '/' ? volumeRootPath.slice(0, -1) : volumeRootPath
   const atRoot = normPath === '' || normPath === '/' || normPath === normRoot
   if (atRoot && volumeDisplayName !== '') {
@@ -179,8 +183,8 @@ export function toBackendSelectionOrCursor(
  *
  * ❗ **Trim the volume root's trailing slash before slicing.** A remote volume is
  * rooted at `<prefix><server-side root>`, so one rooted at `/` (the DEFAULT for
- * SFTP, WebDAV, and ADB) really does spell itself `sftp://ada@nas.local:22/`.
- * Slicing by raw length then eats the separator and yields `home/ada/…`, which
+ * SFTP, WebDAV, and ADB) really does spell itself `sftp://test_user_1@testnas.local:22/`.
+ * Slicing by raw length then eats the separator and yields `home/test_user_1/…`, which
  * `validateDirectoryPath` rejects and `handleConfirm` refuses to act on, so the
  * Copy button does nothing at all. A volume rooted at a subfolder has no trailing
  * slash and never showed the bug, which is how it read as intermittent.
@@ -190,6 +194,7 @@ export function toBackendSelectionOrCursor(
  */
 export function toVolumeRelativePath(fullPath: string, volumePath: string): string {
   if (volumePath === '/') return fullPath
+  // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- a root's trailing slash is trimmed so the volume-relative rest keeps its leading `/` (`C:/Users` → `/Users`)
   const root = volumePath.endsWith('/') ? volumePath.slice(0, -1) : volumePath
   if (isPathOnVolume(fullPath, root)) return fullPath.slice(root.length) || '/'
   // A non-local volume whose caller already spelled the path volume-relative
@@ -276,6 +281,7 @@ export function joinPathLeaf(folder: string, leaf: string): string {
  * to refuse, ❌ never the folder's own name one level up.
  */
 export function splitPathLeaf(path: string): { folder: string; leaf: string } {
+  // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- the path box holds a volume-relative path, `/`-led on every volume
   const slash = path.lastIndexOf('/')
   if (slash === -1) return { folder: '/', leaf: path }
   const folder = path.slice(0, slash).replace(/\/+$/, '')
@@ -293,30 +299,36 @@ export function resolveTransferFilename(
   homePath = '',
   intoFolderName?: string,
 ): { parent: string; name: string } | null {
-  const trimmed = path.trim()
+  // On Windows a typed `\` separates too (`C:\Users\`); elsewhere it's a name character.
+  const trimmed = typedSeparators(path.trim())
   const entered = trimmed.endsWith('/') && intoFolderName ? `${trimmed}${intoFolderName}` : trimmed
   const leaf = entered.split('/').at(-1)
   if (!leaf || leaf === '.' || leaf === '..' || entered === '~') return null
   return splitNormalizedPath(toAbsoluteTarget(entered, sourceFolder, homePath))
 }
 
-/** `~/` expands from home; anything not absolute resolves from the source folder. */
+/**
+ * `~/` expands from home; a local app path (`/…`, and on Windows `C:/…` or `//server/share/…`)
+ * or a volume-relative `/…` stands; anything else resolves from the source folder.
+ */
 function toAbsoluteTarget(entered: string, sourceFolder: string, homePath: string): string {
-  const expanded = entered.startsWith('~/') && homePath ? `${homePath}/${entered.slice(2)}` : entered
-  return expanded.startsWith('/') ? expanded : `${sourceFolder}/${expanded}`
+  const expanded = entered.startsWith('~/') && homePath ? joinPath(homePath, entered.slice(2)) : entered
+  return expanded.startsWith('/') || isLocalPath(expanded) ? expanded : joinPath(sourceFolder, expanded)
 }
 
-/** Collapse `.` / `..` and split off the leaf. */
+/**
+ * Collapse `.` / `..` (clamped at the root, so dot segments can't obscure a destination
+ * inside the source subtree) and split off the leaf. The root survives: `C:/`, `//nas/share/`,
+ * or `/`. A volume-relative `/…` on Windows (`/DCIM` on a phone) splits on its own `/`;
+ * `//nas` without a share names no folder at all.
+ */
 function splitNormalizedPath(absolute: string): { parent: string; name: string } | null {
-  // Dot segments cannot obscure a destination inside the source subtree.
-  const parts: string[] = []
-  for (const part of absolute.split('/')) {
-    if (!part || part === '.') continue
-    if (part === '..') parts.pop()
-    else parts.push(part)
-  }
-  const name = parts.pop()
-  return name ? { parent: `/${parts.join('/')}`, name } : null
+  const volumeRelative = absolute.startsWith('/') && !absolute.startsWith('//')
+  const parsed = parsePath(absolute) ?? (volumeRelative ? parsePath(absolute, 'posix') : null)
+  if (parsed?.root == null || parsed.names === null) return null
+  const names = [...parsed.names]
+  const name = names.pop()
+  return name ? { parent: parsed.root + names.join('/'), name } : null
 }
 
 /** Keep the target folder when switching between folder and filename modes. */

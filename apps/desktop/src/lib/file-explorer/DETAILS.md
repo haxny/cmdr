@@ -21,16 +21,21 @@ close keys.
   is on screen, further Space presses just toggle selection — the hint module no-ops if the toast is already visible.
   The X on the toast frame closes the current instance without suppressing future ones. The toast's keys render as
   literal-mode `ShortcutChip`s: `Space` / `Enter` are fixed interaction keys, and the Quick Look key is snapshotted at
-  toast creation (`getEffectiveShortcuts('file.quickLook')[0]`, default `⇧Space`) so a mid-display rebind doesn't
-  rewrite the visible toast. The toast also carries a "Settings > Keyboard shortcuts" `LinkButton` that deep-links to
-  the `file.quickLook` row, so the chips themselves stay non-clickable.
+  toast creation (`getLiveShortcuts('file.quickLook').at(0)`) so a mid-display rebind doesn’t rewrite the visible toast;
+  with no key at all, the line that names one is left out. The toast also carries a "Settings > Keyboard shortcuts"
+  `LinkButton` that deep-links to the `file.quickLook` row, so the chips themselves stay non-clickable.
 - **Insert**: toggle selection at cursor and move cursor down (Total Commander style). `..` isn't selectable, but the
   cursor still advances. At the last row the cursor stays put. No physical Insert key on Apple keyboards — users can
   remap via Karabiner-Elements, plug in a PC USB keyboard, or rebind in Settings → Shortcuts.
 - **Shift+click**: mouse range selection with anchor (A) and end (B). If anchor was already selected, the range
   deselects.
-- **Cmd+click**: toggles the clicked item's selection (Finder-style). Moves the cursor to the clicked item and clears
-  the Shift+click anchor. `..` is a no-op. Shift wins when both modifiers are held.
+- **Cmd+click** (Ctrl+click on Windows and Linux; Ctrl+click on macOS is the context menu): toggles the clicked item's
+  selection (Finder-style). Both views read the modifier through `views/row-click.ts`, which also keeps the toggle
+  gesture from arming click-to-rename. Moves the cursor to the clicked item and clears the Shift+click anchor. `..` is a
+  no-op. Shift wins when both modifiers are held. With nothing selected, the cursor row counts as selected (Finder), so
+  the first Cmd+click on another row selects both. The cursor row stays out when it's `..` or the row the last Cmd+click
+  acted on (⌘-click A off, then ⌘-click B, selects only B). Mouse only: Space, Insert, and MCP toggles keep acting on
+  one row. Rule lives in `pane/pane-pointer.ts::handleSelect`.
 - **Shift+arrow / Shift+Page / Shift+Home/End / Shift+Left/Right (Brief)**: keyboard toggle-and-fill. Toggles the item
   at the cursor's _old_ position, then sets (not toggles) every item the cursor jumps over to that toggled state. The
   landing item is included only when the jump **overflowed** (intended distance > actual distance because of a list
@@ -354,8 +359,12 @@ file name. One message per reason (`fileExplorer.openWith.copyRefused.*`), chose
 `reason.kind`, ❌ never by the backend's message. `tooLarge` alone also reads the typed `source`: a file in a repo's
 history gets `tooLargeInRepoHistory`, since "from inside the archive" would be wrong there. When the launch goes ahead,
 `open-with-copy-launched` (first copy's name, copy count, app) becomes an info toast,
-`fileExplorer.openWith.readOnlyCopy`: the app got a read-only copy, and what it saves there stays there. Backend side:
-`src-tauri/src/file_viewer/DETAILS.md` § "Open with on a routed file".
+`fileExplorer.openWith.readOnlyCopy`: the app got a read-only copy, and what it saves there stays there. A third event,
+`open-with-not-on-this-mac` (the app's name), means no app launched: the row's volume hands out paths no other app can
+open (a phone, a server, a direct SMB share whose macOS mount went away). It becomes an info toast,
+`fileExplorer.openWith.notOnThisMac`, that points at the viewer's shortcut instead. Rust decides it in `launch_with`,
+because only the volume knows when a share's mount is gone. Backend side:
+`apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Open with on a routed file".
 
 ## TCC-restricted treatment
 
@@ -419,7 +428,8 @@ top-5 principle 3 ("the user is always in control").
 
 **MCP surface**: when the buffer or indicator is live, `FilePane` mirrors
 `{ buffer, indicatorVisible, indicatorStale, lastMatchedName }` into the synced `PaneState.typeToJump`, so MCP-driven
-E2E tests can assert the feature without poking at the DOM. See `src-tauri/src/mcp/DETAILS.md` § State stores.
+E2E tests can assert the feature without poking at the DOM. See `apps/desktop/src-tauri/src/ui_state/DETAILS.md` § State
+stores.
 
 ### Live disk space
 
@@ -456,12 +466,16 @@ MB card reads "3.20 MB of 7.50 MB", a 1 TB SSD "261 GB of 926 GB", a 4 TB drive 
 full "2.3 GB", then "800 MB". **Why**: the readout used two decimals of the friendliest unit at every size, so a busy 1
 TB disk changed its text (and repainted both status bars) every 10 MB, every 2–3 s under a build, which was most of the
 GPU helper's idle work (measured 2026-09-23, dev build). A change smaller than a pixel of the bar is one the user can't
-act on. The bar itself stays at whole percent (coarser than a pixel at any pane width over 100 px). The 1000 is a fixed
-reference, not the pane's measured width: a factor-of-ten precision ladder barely moves with the width, and a fixed
-number keeps the backend's emit gate (`space_poller/readout.rs`) a pure function with nothing to report from the
-webview. Both sides test against `/units/drive-figure-cases.json`. Storage with no ceiling keeps two decimals: no drive
-size to scale by. Two things are in the catalog that look like they belong in code, both because they vary by language:
-the `%` sign is a separate literal from `{percentText}` (German, French, and Swedish write `10 %`), and
+act on. **The free percent is banded and truncated** (`formatFreePercent`, `/units/free-percent.ts`): whole numbers from
+5% to 95% free, a tenth within 5 of an end, a hundredth within 1, never rounded up into the next band, and "100%" or
+"0%" only at exactly empty or full. **Why**: a 995 GB drive with 4 GB used read "(100%)", claiming an empty disk. The
+bar's meter carries that sentence as `aria-valuetext`, since its whole-percent `aria-valuenow` has the same flaw. The
+bar itself stays at whole percent (coarser than a pixel at any pane width over 100 px). The 1000 is a fixed reference,
+not the pane's measured width: a factor-of-ten precision ladder barely moves with the width, and a fixed number keeps
+the backend's emit gate (`space_poller/readout.rs`) a pure function with nothing to report from the webview. Both sides
+test against `/units/drive-figure-cases.json`. Storage with no ceiling keeps two decimals: no drive size to scale by.
+Two things are in the catalog that look like they belong in code, both because they vary by language: the `%` sign is a
+separate literal from `{percentText}` (German, French, and Swedish write `10 %`), and
 `fileExplorer.diskSpace.barTooltip` is a select whose only translatable content is the punctuation joining the size line
 to the notes after it (Chinese ends a sentence with `。`). `getDiskUsageLevel` returns a typed `severity` band, not an
 English label: the tooltip branches on the band, and the copy is only ever rendered.

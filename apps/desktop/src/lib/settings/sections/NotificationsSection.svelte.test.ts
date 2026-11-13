@@ -20,8 +20,9 @@
  * shortcut). All mocked so the tests can run without a Tauri runtime.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { mount, tick } from 'svelte'
+import { withCapabilities, withPlatform } from '#lib/platform/test-platform.js'
 
 const { getSettingMock, setSettingMock, downloadsWatcherStatusMock, recheckGateMock, setGlobalGoToLatestShortcutMock } =
   vi.hoisted(() => ({
@@ -80,6 +81,9 @@ function setStatus(fdaPending: boolean, running = true): void {
     data: { running, downloadsDir: '/Users/me/Downloads', fdaPending },
   })
 }
+
+// The go-to-latest toggle exists only where a shortcut fires from other apps.
+beforeEach(() => withCapabilities('globalShortcuts'))
 
 beforeEach(() => {
   getSettingMock.mockReset()
@@ -144,13 +148,28 @@ describe('NotificationsSection', () => {
     target.remove()
   })
 
+  it('says what to check, with no permission and no link, when the watcher is down off macOS', async () => {
+    // Windows and Linux have no Full Disk Access: the watcher is down because it couldn't attach.
+    setStatus(false, false)
+    const target = await mountSection()
+    const hints = target.querySelectorAll('.fda-hint')
+    expect(hints).toHaveLength(1)
+    expect(hints[0].textContent.trim()).toBe(
+      'Cmdr can’t watch your Downloads folder. Check that the folder exists and that you can open it.',
+    )
+    expect(hints[0].querySelector('button, a')).toBeNull()
+    target.remove()
+  })
+
   it('greys out the Downloads card with one shared hint when FDA is pending', async () => {
+    onTestFinished(withPlatform('macos'))
     setStatus(true)
     const target = await mountSection()
     // Exactly one FDA hint.
     const hints = target.querySelectorAll('.fda-hint')
     expect(hints).toHaveLength(1)
     expect(hints[0].textContent).toMatch(/Full Disk Access/)
+    expect(hints[0].querySelector('button, a')).not.toBeNull()
     // The Downloads card carries `data-gated="true"` to make the visual state
     // assertable without sniffing class names. Low disk space isn't FDA-gated.
     const gated = target.querySelectorAll('[data-gated="true"]')
@@ -158,17 +177,25 @@ describe('NotificationsSection', () => {
     target.remove()
   })
 
-  it('writes through to the settings store when the user picks a different downloads-notifications mode', async () => {
-    const target = await mountSection()
-    // ToggleGroup renders one button per option with the visible label.
-    const macosButton = Array.from(target.querySelectorAll('button')).find((b) => b.textContent.trim() === 'macOS')
-    if (!macosButton) throw new Error('macOS toggle not found')
-    macosButton.click()
-    await tick()
+  it.each([
+    ['macos', 'macOS'],
+    ['windows', 'Windows'],
+    ['linux', 'System'],
+  ] as const)(
+    'writes through to the settings store when the user picks the %s system-notification mode',
+    async (platform, label) => {
+      onTestFinished(withPlatform(platform))
+      const target = await mountSection()
+      // ToggleGroup renders one button per option with the visible label, named after the OS's notifications.
+      const systemButton = Array.from(target.querySelectorAll('button')).find((b) => b.textContent.trim() === label)
+      if (!systemButton) throw new Error(`${label} toggle not found`)
+      systemButton.click()
+      await tick()
 
-    expect(setSettingMock).toHaveBeenCalledWith('behavior.fileSystemWatching.downloadsNotifications', 'macos')
-    target.remove()
-  })
+      expect(setSettingMock).toHaveBeenCalledWith('behavior.fileSystemWatching.downloadsNotifications', 'macos')
+      target.remove()
+    },
+  )
 
   it('calls the backend IPC when the global-shortcut on/off toggle flips', async () => {
     const target = await mountSection()

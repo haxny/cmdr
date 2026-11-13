@@ -73,9 +73,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "Instellingen…",
+  "menu.app.settings": "{platform, select, windows {Instellingen} other {Instellingen…}}",
   "@menu.app.settings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "menu.app.services": "Voorzieningen",
   "@menu.app.services": {
@@ -150,13 +150,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFinder": "Toon in Finder",
-  "@menu.file.showInFinder": {
-    "sourceHash": "c2a9c77"
-  },
-  "menu.file.showInFileManager": "Toon in bestandsbeheer",
+  "menu.file.showInFileManager": "{platform, select, macos {Toon in Finder} windows {Toon in Verkenner} other {Toon in bestandsbeheer}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "3ca4dad"
+    "sourceHash": "21f1ff1"
   },
   "menu.file.openTerminalHere": "Terminal hier openen",
   "@menu.file.openTerminalHere": {
@@ -165,6 +161,10 @@
   "menu.file.getInfo": "Toon info",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.quit": "{platform, select, windows {Sluit Cmdr af} other {Stop Cmdr}}",
+  "@menu.file.quit": {
+    "sourceHash": "af7cf85"
   },
   "menu.file.quickLook": "Geef snel weer",
   "@menu.file.quickLook": {
@@ -178,17 +178,17 @@
   "@menu.edit.redo": {
     "sourceHash": "7427398"
   },
-  "menu.edit.undoTrash": "Herstel verplaatsen naar prullenmand",
+  "menu.edit.undoTrash": "{platform, select, windows {Herstel verwijderen} other {Herstel verplaatsen naar prullenmand}}",
   "@menu.edit.undoTrash": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "menu.edit.undoTrashOne": "Herstel verplaatsen van ‘{name}’ naar prullenmand",
+  "menu.edit.undoTrashOne": "{platform, select, windows {Herstel verwijderen van ‘{name}’} other {Herstel verplaatsen van ‘{name}’ naar prullenmand}}",
   "@menu.edit.undoTrashOne": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "menu.edit.undoTrashMany": "Herstel verplaatsen van {countText} onderdelen naar prullenmand",
+  "menu.edit.undoTrashMany": "{platform, select, windows {Herstel verwijderen van {countText} onderdelen} other {Herstel verplaatsen van {countText} onderdelen naar prullenmand}}",
   "@menu.edit.undoTrashMany": {
-    "sourceHash": "bb9192a"
+    "sourceHash": "4ad492a"
   },
   "menu.edit.cut": "Knip",
   "@menu.edit.cut": {
@@ -303,6 +303,10 @@
   "@menu.view.calculateFolderSizes": {
     "sourceHash": "d2a83da"
   },
+  "menu.view.fullScreen": "Volledig scherm",
+  "@menu.view.fullScreen": {
+    "sourceHash": "674fe2a"
+  },
   "menu.view.commandPalette": "Opdrachtenpalet…",
   "@menu.view.commandPalette": {
     "sourceHash": "6b1c93d"
@@ -401,9 +405,9 @@
   "@menu.go.rootFolder": {
     "sourceHash": "6d92528"
   },
-  "menu.go.home": "Thuismap",
+  "menu.go.home": "{platform, select, windows {Gebruikersmap} other {Thuismap}}",
   "@menu.go.home": {
-    "sourceHash": "3a78695"
+    "sourceHash": "4ff1502"
   },
   "menu.go.goToPath": "Ga naar map…",
   "@menu.go.goToPath": {
@@ -577,6 +581,18 @@
   "@menu.context.openWithDefault": {
     "sourceHash": "32a7cca"
   },
+  "menu.context.openWithPinned": "{app} (always)",
+  "@menu.context.openWithPinned": {
+    "sourceHash": "42f77aa"
+  },
+  "menu.context.openWithAlways": "Always open .{ext} files with",
+  "@menu.context.openWithAlways": {
+    "sourceHash": "a575375"
+  },
+  "menu.context.openWithAlwaysSystem": "Use the macOS default",
+  "@menu.context.openWithAlwaysSystem": {
+    "sourceHash": "6a5833f"
+  },
   "menu.context.openWithOther": "Andere…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
@@ -657,6 +673,14 @@
   "menu.volume.ejectBusy": "Werp uit ({name}) (bezet)",
   "@menu.volume.ejectBusy": {
     "sourceHash": "e2145a6"
+  },
+  "menu.volume.detachShare": "{platform, select, macos {Werp uit ({name})} windows {Verbreek verbinding ({name})} other {Ontkoppel ({name})}}",
+  "@menu.volume.detachShare": {
+    "sourceHash": "458748f"
+  },
+  "menu.volume.detachShareBusy": "{platform, select, macos {Werp uit ({name}) (bezet)} windows {Verbreek verbinding ({name}) (bezet)} other {Ontkoppel ({name}) (bezet)}}",
+  "@menu.volume.detachShareBusy": {
+    "sourceHash": "d3578bf"
   },
   "menu.volume.ejectAll": "Werp alle uit",
   "@menu.volume.ejectAll": {

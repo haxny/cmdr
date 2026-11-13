@@ -72,17 +72,6 @@ export const indexingSettings: SettingDefinitionSource[] = [
     component: 'text-input',
     hidden: true,
   },
-  {
-    // Internal (FE-owned): whether the one-time stale dialog has fired once.
-    id: 'indexing.firstStaleDialogShown',
-    section: ['Indexing', 'Drive indexing'],
-    labelKey: 'settings.indexing.firstStaleDialogShown.label',
-    descriptionKey: 'settings.indexing.firstStaleDialogShown.description',
-    type: 'boolean',
-    default: false,
-    component: 'switch',
-    hidden: true,
-  },
 
   // ========================================================================
   // Indexing › Image indexing
@@ -93,6 +82,10 @@ export const indexingSettings: SettingDefinitionSource[] = [
   // (`showFileStatusIcons`, `showInSearch`), and `parallelism` are visible rows in
   // its "Enable indexing" card; the rest are `hidden`, backing the bespoke scope /
   // slider / chosen-folder / network-volume / CLIP components.
+  //
+  // Every row needs `imageIndexing`: Vision and the CLIP towers are macOS frameworks,
+  // so a shipped build elsewhere starts no scheduler (#943), and where
+  // the capability says no, `buildSectionTree` and search drop the page.
   // ========================================================================
   {
     // Master toggle for image-content (OCR) indexing. Off by default; live-applied to
@@ -101,6 +94,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // that card's title renders (searching the visible title has to reach the row).
     id: 'mediaIndex.enabled',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.enabled.label',
     descriptionKey: 'settings.mediaIndex.enabled.description',
     cardKey: 'settings.mediaIndex.cards.enable',
@@ -117,6 +111,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // `ImageIndexingSection.svelte`, gated on `mediaIndex.enabled`.
     id: 'mediaIndex.showFileStatusIcons',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.showFileStatusIcons.label',
     descriptionKey: 'settings.mediaIndex.showFileStatusIcons.description',
     cardKey: 'settings.mediaIndex.cards.enable',
@@ -136,6 +131,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // so SCHEMA_VERSION doesn't move.
     id: 'mediaIndex.showInSearch',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.showInSearch.label',
     descriptionKey: 'settings.mediaIndex.showInSearch.description',
     cardKey: 'settings.mediaIndex.cards.enable',
@@ -152,6 +148,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // calling `media_index_set_network_volume_enabled`. Read by the Rust loader as an array.
     id: 'mediaIndex.networkVolumes',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.networkVolumes.label',
     descriptionKey: 'settings.mediaIndex.networkVolumes.description',
     type: 'string-array',
@@ -164,6 +161,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // AND pushed via `media_index_set_always_index_volume`.
     id: 'mediaIndex.alwaysIndexVolumes',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.alwaysIndexVolumes.label',
     descriptionKey: 'settings.mediaIndex.alwaysIndexVolumes.description',
     type: 'string-array',
@@ -182,6 +180,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // Live-applied via the `settings-applier.ts` passthrough → `media_index_set_scope`.
     id: 'mediaIndex.scope',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.scope.label',
     descriptionKey: 'settings.mediaIndex.scope.description',
     keywordsKey: 'settings.mediaIndex.scope.keywords',
@@ -203,6 +202,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // `media_index_set_always_index_folder` (which kicks a pass when a folder is added).
     id: 'mediaIndex.alwaysIndexFolders',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.alwaysIndexFolders.label',
     descriptionKey: 'settings.mediaIndex.alwaysIndexFolders.description',
     type: 'string-array',
@@ -217,6 +217,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // an array.
     id: 'mediaIndex.excludedFolders',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.excludedFolders.label',
     descriptionKey: 'settings.mediaIndex.excludedFolders.description',
     type: 'string-array',
@@ -233,6 +234,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // Live-applied via the `settings-applier.ts` passthrough → `media_index_set_importance_threshold`.
     id: 'mediaIndex.importanceThreshold',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.importanceThreshold.label',
     descriptionKey: 'settings.mediaIndex.importanceThreshold.description',
     keywordsKey: 'settings.mediaIndex.importanceThreshold.keywords',
@@ -252,6 +254,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // `1..=CPU-count` and a running pass resizes its pool between images).
     id: 'mediaIndex.parallelism',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.parallelism.label',
     descriptionKey: 'settings.mediaIndex.parallelism.description',
     cardKey: 'settings.mediaIndex.cards.enable',
@@ -272,6 +275,7 @@ export const indexingSettings: SettingDefinitionSource[] = [
     // at startup, so a sparse (unpersisted) store and the UI agree on the `true` default.
     id: 'mediaIndex.semanticSearch.enabled',
     section: ['Indexing', 'Image indexing'],
+    needsCapability: 'imageIndexing',
     labelKey: 'settings.mediaIndex.semanticSearch.label',
     descriptionKey: 'settings.mediaIndex.clip.description',
     cardKey: 'settings.mediaIndex.clip.title',

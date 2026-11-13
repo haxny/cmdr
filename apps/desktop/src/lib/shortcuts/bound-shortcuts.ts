@@ -3,7 +3,7 @@
  */
 
 import { COMMAND_IDS } from '#lib/commands/command-ids.js'
-import { getEffectiveShortcuts } from './shortcuts-store'
+import { getMenuShortcut } from './shortcuts-store'
 
 /**
  * Every shortcut bound right now, as `commandId → combo`.
@@ -12,7 +12,7 @@ import { getEffectiveShortcuts } from './shortcuts-store'
  * its items from this instead of carrying literal strings, which start lying the moment
  * someone rebinds a key in Settings > Shortcuts. A command with nothing bound is left
  * out, and its item then shows no accelerator, which is the honest answer. Rust looks
- * each one up by MENU id (`menu/menu_structure.rs`, `ContextMenuShortcuts`).
+ * each one up by MENU id (`cmdr_menu::context`, `ContextMenuShortcuts`).
  *
  * ❗ The canonical spelling, ❌ never `toDisplayShortcut`: the display glyphs (`⌫`, `⎋`)
  * mean nothing to Rust's accelerator conversion and come out as garbage, and macOS draws
@@ -29,7 +29,9 @@ import { getEffectiveShortcuts } from './shortcuts-store'
 export function boundShortcuts(): Record<string, string> {
   const bound: Record<string, string> = {}
   for (const commandId of COMMAND_IDS) {
-    const combo = getEffectiveShortcuts(commandId)[0]
+    // The first key that really runs it: a default another command's user binding
+    // shadows would label the item with someone else's key (`binding-priority.ts`).
+    const combo = getMenuShortcut(commandId)
     if (combo) bound[commandId] = combo
   }
   return bound

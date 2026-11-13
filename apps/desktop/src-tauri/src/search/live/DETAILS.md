@@ -23,7 +23,7 @@ What survives the flattening, and why each half matters:
 The wait comes from the tool's `maxWaitSeconds` (`AGENT_WAIT_DEFAULT` 20 s, `AGENT_WAIT_MAX` 120 s). It's a transport
 knob: it says how much of the walk to wait for, never whether to walk. The MCP reply carries the typed coverage signal
 as its own `coverage` block, with an authored sentence per cause beside it in `notes`
-(`mcp/executor/search/result.rs`), including the two unreadable lists.
+(`tools/actions/search/result.rs`), including the two unreadable lists.
 
 
 ## What a run says it's doing
@@ -77,6 +77,13 @@ App quit needs nothing beyond that — the process dies with the marks unwritten
 (`cmdr_fs::path_locations::location_count`), ❌ never the folder count, since a mount that went to sleep marks every directory a walk
 had reached inside it. `0` with the flag true is real (this run's own walk gave up on ground it recorded no path for)
 and the note has words for it. Why it stays a count rather than a fourth list of paths: `../DETAILS.md` § The shape.
+
+**A root the walk couldn't open is answered, not unreached** (`failed_roots`, off `CoverOutcome::failed_roots`): the
+volume was there and said no about that one folder (a name the server doesn't have, a folder gone since the coverage
+answer, a listing that failed outright). `ending_of` counts it with the covered roots, so the run can still end
+`Completed`; counted as unreached, the dialog said the drive had gone away over a NAS that was fine. The folder goes out
+as its own list with its own sentence ("Cmdr couldn't open this folder"), and a scope in it leaves
+`unresolved_scopes`, whose "press Enter" line would offer the walk that just ran. MCP's `complete` reads it too.
 
 
 ## What a live result carries, and what it can't

@@ -14,16 +14,20 @@ Related guides for the signing and distribution steps: `apple-signing-and-notari
 
 ## Signing secrets
 
-The secrets that sign, notarize, and updater-sign a build live in the `release` environment on `vdavid/cmdr`, and only
-the `sign` and `pkg` jobs declare `environment: release` (`compile`, which runs the third-party build code, doesn't: §
-How a release build is split). The environment's deployment policy admits `v*` tags only, with no required reviewers
-(releases run unattended), and no signing secret exists at repo level, so a workflow on a branch can't reach them. Where
-each value comes from: the vault note `projects/Cmdr/workflow/Cmdr signing keys.md`.
+The secrets that sign, notarize, and updater-sign a build live in the `release` environment on `getcmdr/cmdr`, and only
+only the `sign` jobs declare `environment: release` (`compile`, which runs the third-party build code, doesn't: § How a
+release build is split). The environment's deployment policy admits `v*` tags only and requires David's approval, with
+admin bypass off, so every release pauses once, at `sign` (one approval covers its three jobs), until he approves it
+under "Review deployments" on the build run's page. A hijacked agent or a stolen token can start a release build but
+can't get it signed. No signing secret exists at repo level, so a workflow on a branch can't reach them. A waiting job
+doesn't burn its `timeout-minutes` (the clock starts when it runs), and `release-finish.sh` prints it as "waiting for
+David's approval" (`scripts/release-finish/ci.go`, `ciJob.state`). Where each value comes from: the vault note
+`projects/Cmdr/workflow/Cmdr signing keys.md`.
 
 - **The eight secrets**: `APPLE_API_KEY`, `APPLE_API_KEY_BASE64`, `APPLE_API_ISSUER`, `APPLE_SIGNING_IDENTITY`,
   `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_INSTALLER_CERTIFICATE`, and
   `APPLE_INSTALLER_CERTIFICATE_PASSWORD`. The `.p12` files and their passwords come from Bitwarden, which agents can't
-  reach; set or replace one with `gh secret set <NAME> --env release -R vdavid/cmdr` (it prompts for the value).
+  reach; set or replace one with `gh secret set <NAME> --env release -R getcmdr/cmdr` (it prompts for the value).
 - ❌ **Never add a signing secret at repo level.** `release.yml` calls the pipeline with `secrets: inherit`, so a
   repo-level copy reaches every job, and any branch workflow could read it. (The repo-level copies were deleted on
   2026-10-08, after v0.51.0 signed and notarized from the environment alone.)
@@ -50,14 +54,19 @@ script, Vite plugin, and crate `build.rs`, and the 2026-10-15 incident tabletop 
   `pnpm install --ignore-scripts`, and fetches llama-server again (pinned by SHA-256). Only then does it set up the
   signing keychain and the notarization key, sign the llama-server binaries (`download-llama-server.go sign`, since the
   bundler signs the app but not the resources it copies in), and run `tauri bundle`, which bundles, signs, notarizes,
-  staples, and updater-signs. It deletes the signing material, runs the macOS floor checks on the bundled binary, and
-  uploads.
+  staples, and updater-signs. The universal job then builds the installer package from its own DMG (§ The installer
+  package). It deletes the signing material, runs the macOS floor checks on the bundled binary, and uploads, checking
+  each asset's SHA-256 on GitHub against the local file.
+- **Why the pkg lives in `sign`**: every macOS job waits for its own hosted runner. On v0.60.0 (2026-11-06) a separate
+  `pkg` job twice found no runner in 15 minutes, which stalled the release by half an hour, and the separate tag-push
+  `vet-update-archives` job queued 10 minutes. The universal `sign` job already holds a runner, the secrets, and the
+  bundle, and the pkg adds about 2.5 minutes to it.
 - **Why two jobs, not two steps**: code from one step can leave a process or a patched tool behind on its runner and
   read a later step's environment or keychain. A new job is a new machine.
 - **What still runs next to the secrets**: the Tauri CLI (it's the signer), pnpm and node to start it, Go running our
-  stdlib-only script, `cargo metadata`, Apple's tools, and the pinned actions. `tauri bundle` runs no
-  `beforeBuildCommand` and no cargo build (verified on Tauri CLI 2.12.1 by reading the `bundle` command's source in the
-  tauri repo, 2026-10-15).
+  stdlib-only script, our `build-pkg.sh` (bash, `jq`, and Apple's tools), `cargo metadata`, Apple's tools, and the
+  pinned actions. `tauri bundle` runs no `beforeBuildCommand` and no cargo build (verified on Tauri CLI 2.12.1 by
+  reading the `bundle` command's source in the tauri repo, 2026-10-15).
 - **What it doesn't protect**: the binary itself. A malicious dependency can still change what `compile` produces, and
   `sign` signs it. The split keeps the keys out of its reach, not the build.
 - **The upload** names the assets `Cmdr_<version>_<arch>.dmg` and `Cmdr_<version>_<arch>.app.tar.gz[.sig]` (the bundler
@@ -93,9 +102,11 @@ be the release's.
 
 - **On the laptop**, `release-finish.sh` runs it after the provenance check and before signing, dry runs included, and
   refuses to sign if any archive fails.
-- **On GitHub**, the `vet-update-archives` job (macOS) runs it on the release's three archives, and `publish` needs it,
-  in `ci` and `local` mode alike. In a `local` tag push it runs right after `sign`, so a bad build shows up before the
-  laptop is asked to sign it.
+- **On GitHub**, the `vet-update-archives` job (macOS) runs it on the release's three archives in whichever run
+  publishes (a `ci` mode tag push, or the `local` finishing dispatch), and `publish` needs it. A `local` tag push skips
+  it: the laptop runs the same check on the same archives before signing, so the job would only cost a macOS runner. ❌
+  Don't fold it into `sign`: it compiles `cmdr-vet-update`, whose crates' build scripts would then run in the job
+  holding the signing secrets (§ How a release build is split).
 - **By hand**: `cargo run --release -p cmdr-update-trust --bin cmdr-vet-update -- --version X.Y.Z <archives>`.
 
 ## Testing the pipeline without releasing
@@ -131,9 +142,9 @@ The repository variable `RELEASE_UPDATE_SIGNING` picks where it signs, read by t
 - **`ci`, or unset**: the tag push does everything, and the `sign` job signs each archive with `TAURI_SIGNING_*` from
   the `release` environment.
 - **`local`**: the key never leaves this laptop. Decided 2026-10-06; the threat-model discussion is private issue
-  `vdavid/cmdr-reports#39`.
+  `getcmdr/cmdr-reports#39`.
 
-Read it with `gh variable get RELEASE_UPDATE_SIGNING -R vdavid/cmdr` (an error means unset, so `ci`). Any other value
+Read it with `gh variable get RELEASE_UPDATE_SIGNING -R getcmdr/cmdr` (an error means unset, so `ci`). Any other value
 fails the guard. Both modes stay implemented in the same files (`release-pipeline.yml`, `release.yml`), so switching is
 the variable alone.
 
@@ -144,9 +155,10 @@ the variable alone.
 2. **The tag push's run** builds without publishing: `guard`, then `draft`, which creates the draft release up front
    (three parallel jobs each looking for a draft by tag could each create one; drafts can't be fetched by tag).
    `ci-gate` skips: nothing here is public, and CI is still running beside it. The two `compile` jobs and then the three
-   `sign` jobs build into it: the DMGs and `.app.tar.gz` archives, no `.sig` files. `sbom` runs beside them, and
-   `attest` attests the draft's assets. `publish` and `bump-tap` skip, so `latest.json` doesn't move and nothing is
-   public.
+   `sign` jobs (which wait at `waiting` for David's approval of the `release` environment, § Signing secrets; one
+   approval covers all three) build into it: the DMGs, the `.app.tar.gz` archives, and the pkg, no `.sig` files. `sbom`
+   runs beside them, and `attest` attests the draft's assets. `publish` and `bump-tap` skip, so `latest.json` doesn't
+   move and nothing is public.
    - The Tauri CLI won't bundle without an updater key once the config has a pubkey, and the archive must still come out
      of the bundler in the shape `ci` mode ships. So each `sign` job makes a throwaway key (a mismatch the bundler only
      warns about) and keeps its signatures on the runner (its upload step skips `.sig` files in `local` mode).
@@ -162,8 +174,8 @@ the variable alone.
 4. **The dispatched run** finishes it: `guard` (it also refuses a dispatch on a branch), `ci-gate` (the CI gate once
    more, server-side), `vet-update-archives` (§ The release gate), then `publish`, which needs both, verifies every
    archive's `.sig` against the app's trusted keys (main or backup), publishes the draft, and then runs exactly the `ci`
-   mode steps (`latest.json` from the `.sig` assets, checksums, release notes, marking the release Latest, the website
-   deploy), then `attest` and `bump-tap`. `draft`, `compile`, `sign`, and `sbom` skip.
+   mode steps (`latest.json` from the `.sig` assets, checksums, release notes, the EU mirror, marking the release
+   Latest, the website deploy), then `attest` and `bump-tap`. `draft`, `compile`, `sign`, and `sbom` skip.
 5. **Back into `main`**: `./scripts/release.sh X.Y.Z` again, once the release is published (§ Merging the release back
    into `main`).
 
@@ -183,9 +195,9 @@ verified against the app's pubkey; the default pin refused the same archives; th
 signatures and rejected one swapped across arches.)
 
 `release-finish.sh` asks `gh repo view` for the repo's current name instead of pinning it, and verifies an attestation
-against the repo its signer workflow names. So the first release after a move to the `getcmdr` org (#476) needs no code
-change, and a dry run of a pre-move release passes
-`-signer-workflow vdavid/cmdr/.github/workflows/release-pipeline.yml`.
+against the repo its signer workflow names. The repo moved from `vdavid/cmdr` to the `getcmdr` org (#476) after v0.60.0
+with no code change here, and a dry run of v0.60.0 or an earlier release passes
+`-signer-workflow vdavid/cmdr/.github/workflows/release-pipeline.yml` (or `release.yml`, above).
 
 ### What `local` mode protects, and what it doesn't
 
@@ -208,12 +220,12 @@ is its own proof of origin.
 
 ### Switching modes
 
-- **To `local`**: `gh variable set RELEASE_UPDATE_SIGNING -R vdavid/cmdr --body local`, before pushing the tag.
+- **To `local`**: `gh variable set RELEASE_UPDATE_SIGNING -R getcmdr/cmdr --body local`, before pushing the tag.
 - **Back to `ci`** (the revert):
-  1. `gh variable set RELEASE_UPDATE_SIGNING -R vdavid/cmdr --body ci` (or `gh variable delete`).
+  1. `gh variable set RELEASE_UPDATE_SIGNING -R getcmdr/cmdr --body ci` (or `gh variable delete`).
   2. Put the key back in the `release` environment from sops, piped so the values never reach the shell history or the
      screen:
-     `secret CMDR_TAURI_SIGNING_PRIVATE_KEY | gh secret set TAURI_SIGNING_PRIVATE_KEY --env release -R vdavid/cmdr`,
+     `secret CMDR_TAURI_SIGNING_PRIVATE_KEY | gh secret set TAURI_SIGNING_PRIVATE_KEY --env release -R getcmdr/cmdr`,
      then the same for `CMDR_TAURI_SIGNING_PRIVATE_KEY_PASSWORD` into `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
   3. Release as usual. § The release procedure reads the variable and skips `release-finish.sh` in `ci` mode.
 
@@ -264,7 +276,7 @@ check.
 ## The release procedure
 
 1. **Check the prerequisites**: find out who signs the update archives,
-   `gh variable get RELEASE_UPDATE_SIGNING -R vdavid/cmdr` (an error means unset, which is `ci`; § Who signs the update
+   `gh variable get RELEASE_UPDATE_SIGNING -R getcmdr/cmdr` (an error means unset, which is `ci`; § Who signs the update
    archives).
    - **`ci`**: run `gh secret list --env release` and verify that `TAURI_SIGNING_PRIVATE_KEY` and
      `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` both exist. If either is missing, warn the user and stop (§ Switching modes
@@ -277,7 +289,7 @@ check.
      to disable it again after the release.
    - **No known exploitable vulnerability ships** (EU Cyber Resilience Act, Annex I Part I (2)(a)). List the open
      security gaps in the private tracker, the ones `docs/threat-model.md` calls "tracked privately":
-     `gh issue list -R vdavid/cmdr-reports --label security-gap --state open`. For each, read it and say whether this
+     `gh issue list -R getcmdr/cmdr-reports --label security-gap --state open`. For each, read it and say whether this
      release's code is exploitable through it. David confirms. An exploitable one stops the release until it's fixed,
      unless David writes a risk decision on its issue. Then add one line to the vault's release log,
      `projects/Cmdr/business/CRA technical file/Release log.md`: the date, the version (filled in at step 6), the issue
@@ -287,6 +299,14 @@ check.
    main clone: `git pull --ff-only origin main`. Nothing waits on `main` from here on: `release.sh` puts the release
    commit on top of whatever `origin/main` is when it runs, and its one CI run tests exactly that commit (§ The CI
    gate). A commit landing after this sync ships too, unlisted in the changelog unless you add it.
+   - **Then start the Catalina smoke test right away**, as a background command, so it finishes while steps 3–6 run. CI
+     has no Catalina runner, and Catalina breaks without any check failing (0.59.0 shipped a blank window there), so the
+     Catalina test Mac (`ssh air`) is the only gate for the macOS floor. Use the real-app recipe in
+     `docs/notes/system-requirements-and-es2025.md` § Testing the frontend on the Catalina Mac, built from the synced
+     `main`. It passes when the log shows `FE:` lines, both panes list a folder, and there's no "Nothing showed the main
+     window" line and no crash report. A failure gets fixed and landed like any bug, then `main` is synced again and the
+     smoke test re-run, all before step 7. If the Air doesn't answer, tell David and ask whether to release without it;
+     don't skip it silently.
 3. **Draft the CHANGELOG** from the git commits since the last release, per § Writing the CHANGELOG, and present the
    draft for review.
    - **Draft the Security section from both sources**: the fix commits since the last release (our own flaws and
@@ -308,12 +328,16 @@ check.
      development (from the commits), not the release date, adding a new `<h3>` when the month rolls over.
    - **Feature status** (`feature-status.json` at the repo root, the single source of truth behind the `/features` page
      and the in-app badges): review every feature against what shipped. Flip `planned` → `alpha` for a feature that just
-     launched, graduate `alpha` → `beta` → `stable` as one matures, and refresh any note the release made stale. Keep
-     notes to one honest line, website voice (no "I"/"we"). Schema and consumers: `docs/feature-status.md`. Graduating
-     `search` or `select-files` out of `alpha` also means updating the pinned assertion in
-     `apps/desktop/src/lib/feature-status.test.ts`. A new feature id also needs its card in
-     `apps/website/src/pages/features.astro`, or the page fails to build; `release.sh` lets that file ride the release
-     commit too. Present the diff for review.
+     launched, and graduate `alpha` → `beta` → `stable` against the internal bar in `docs/feature-status.md` §
+     Graduation criteria: read its evidence (the dashboard report's "Feature usage", recent CHANGELOG "Fixed" entries
+     per feature, open `bug` issues by area) and propose each graduation to David with that evidence. Rewrite the note
+     of every feature whose status changes, and refresh any note the release made stale. Keep notes to one honest line,
+     website voice (no "I"/"we"). Schema and consumers: `docs/feature-status.md`. Changing the status of a feature that
+     wears an in-app badge also means updating the pinned assertions in `apps/desktop/src/lib/feature-status.test.ts`
+     and the badge tests that file names. A new feature id also needs its card in
+     `apps/website/src/lib/features-page.ts`, and a `planned` → `alpha` flip moves its card out of the `planned`
+     chapter, or the page fails to build; `release.sh` lets that file (and `features.astro`) ride the release commit
+     too. Present the diff for review.
    - **If either file changed, start the website for David** so he can check `/roadmap` and `/features` live: stop any
      running one first (`lsof -ti tcp:4829 -sTCP:LISTEN | xargs kill`; `astro dev stop` can't see it, since
      `--ignore-lock` skips the lock file), then run `pnpm dev:website` as a background command, confirm the URL answers,
@@ -322,20 +346,23 @@ check.
    - **Check the prep before asking for the go**: `pnpm check -m` (a plain full default run, about 5 minutes; `-m`
      because release prep happens in the main clone), and fix what it finds. The prep edits stay uncommitted until
      `release.sh` commits them, so no commit hook ever sees them, and a broken edit would otherwise surface only as a
-     red release CI run. One finding is expected: a new security advisory entry fails `desktop-security-advisories` (its
-     `fixedIn` is newer than the app version until `release.sh` bumps it).
+     red release CI run. Two findings are expected: a new security advisory entry fails `desktop-security-advisories`
+     (its `fixedIn` is newer than the app version until `release.sh` bumps it), and `website-e2e`'s changelog test fails
+     on the `## [Unreleased]` heading (it wants every heading to be `[X.Y.Z] - date`, which `release.sh` writes).
 6. **Advise the version** (patch: bug fixes, minor: new features, major: major launches), and give the user the
    `./scripts/release.sh x.x.x` command. Once the version is picked, **review the trust pages** per
    `docs/guides/trust-page-review.md` (start with `./scripts/trust-review.sh`) and stamp `verifiedAgainst` with it;
    `release.sh` refuses to run while the stamp names another version. The edits ride the release commit, and David
    reviews them with the rest of the prep.
-7. **Offer to run the release script**, and wait for confirmation before running it. Run it as a background command (a
-   few minutes): it syncs `main`, runs the release-prep checks (§ Release prep checks that abort before tagging),
-   commits `chore(release): vX.Y.Z` (call it R) on a `release/vX.Y.Z` branch on top of `origin/main`, signs the tag on
-   R, pushes the branch, and starts R's full CI run and CodeQL on it. In `local` mode it pushes the tag right away, so
-   the build (about an hour) runs beside CI (25–40 min); in `ci` mode, whose tag push publishes on its own, it waits for
-   green CI first. Re-run it with the same version after any stop: it resumes. If it stops before tagging, fix what it
-   says and re-run; if CI goes red later, § The CI gate says what to do.
+7. **Offer to run the release script** once step 2's Catalina smoke test passed on the `main` you're releasing (or David
+   said to go without it), and wait for confirmation before running it. Run it as a background command (a few minutes):
+   it syncs `main`, runs the release-prep checks (§ Release prep checks that abort before tagging), commits
+   `chore(release): vX.Y.Z` (call it R) on a `release/vX.Y.Z` branch on top of `origin/main`, signs the tag on R, pushes
+   the branch, and starts R's full CI run and CodeQL on it. In `local` mode it pushes the tag right away, so the build
+   (about 45 minutes) runs beside CI (well under the build; `pnpm land eta` prints its typical length); in `ci` mode,
+   whose tag push publishes on its own, it waits for green CI first. Re-run it with the same version after any stop: it
+   resumes. If it stops before tagging, fix what it says and re-run; if CI goes red later, § The CI gate says what to
+   do.
 8. **`local` mode: start `./scripts/release-finish.sh X.Y.Z` right after `release.sh`**, as a background command. It
    waits for the build and R's CI together, printing each job as it moves, and stops at the first red CI job (§ The CI
    gate: a flake gets its failed jobs re-run, a real failure aborts the release). Once both are green it requires the
@@ -346,11 +373,14 @@ check.
    step 10.
 9. **Confirm the build started**: wait ~30 seconds, then run `gh run view <release-run-id> --json jobs` and check the
    `Compile (...)` jobs. On GitHub-hosted runners both should be `in_progress` together; the three
-   `Sign and notarize (...)` jobs start once both are green. Self-hosted: see § Keep the Mac awake during the build.
+   `Sign and notarize (...)` jobs then sit at `waiting` until David approves the `release` environment ("Review
+   deployments" on the run's page; once per release, § Signing secrets). Tell David the run's link so he can approve.
+   Self-hosted: see § Keep the Mac awake during the build.
 10. **Monitor the build.** Tell the user their laptop is free (the build runs on GitHub's hardware). Poll `gh run view`
-    every few minutes in the background and report progress (which jobs are done, which are still running). Report when
-    all jobs complete; if one fails, show the failure details and advise how to fix it. Suggest the user also track it
-    at https://github.com/vdavid/cmdr/actions.
+    every few minutes in the background and report progress (which jobs are done, which are still running). A job at
+    `waiting` is paused for David's approval, not stuck: remind him once, with the run's link, rather than treating it
+    as a hang or re-running anything. Report when all jobs complete; if one fails, show the failure details and advise
+    how to fix it. Suggest the user also track it at https://github.com/getcmdr/cmdr/actions.
 11. **Merge the release back into `main`** once it's published: `./scripts/release.sh X.Y.Z` again, as a background
     command (§ Merging the release back into `main`). Its land puts the version bump and the changelog on `main`, and
     `main`'s push run that follows deploys the roadmap, feature-status, and landing-page changes (the release workflow
@@ -364,10 +394,11 @@ check.
       that shipped without the pkg on purpose (§ The installer package) takes `-no-pkg`.
     - **`getcmdr.com/latest.json` still on the old version** after its two-minute wait: the deploy webhook may have
       failed silently. Tell the user (the fix is re-triggering the website-deploy workflow via `workflow_dispatch`), but
-      don't block release success on it, since the GitHub release is what users download.
-    - **An updater archive URL that doesn't name this release's file or doesn't answer 200**: the workflow spells these
-      `.app.tar.gz` names out by hand in two places (the `sign` job's upload and `publish`), so a naming drift between
-      them surfaces here and nowhere else until installs stop updating.
+      don't block release success on it, since the GitHub release and the EU mirror already carry the new files.
+    - **An updater archive URL that doesn't name this release's file on `download.getcmdr.com` (or GitHub, for 0.59.0
+      and older) or doesn't answer 200**: the workflow spells these `.app.tar.gz` names out by hand in two places (the
+      `sign` job's upload and `publish`), so a naming drift between them surfaces here and nowhere else until installs
+      stop updating.
     - **A red `attest` job** (in `local` mode it checks both the tag push's run and the finishing run) **or a failed
       `gh attestation verify`** on the Apple Silicon DMG (both commands in § Provenance and SBOM attestations, pinned to
       the tag's commit). Neither blocks release success: see § "The attest or sbom job failed".
@@ -417,14 +448,16 @@ with these differences. The procedure pre-approves building and publishing it, s
   the tag can't be signed unattended and `release.sh` aborts before pushing. (Verified on David's laptop with
   `git config`, `ssh-add -l`, and the `v0.52.0` tag's SSH signature, 2026-10-15; the reboot path is untested.)
 - **Docker running**: `release.sh` aborts before tagging without it (§ Release prep checks that abort before tagging).
-- **The laptop awake and online for about 75 minutes after `release.sh`**, while `release-finish.sh` waits for the build
+- **The laptop awake and online for about an hour after `release.sh`**, while `release-finish.sh` waits for the build
   and CI, signs, and waits for the finishing run. Run it as `caffeinate -i ./scripts/release-finish.sh X.Y.Z`, on power
   with the lid open. If it stops, re-run it: it's resumable.
+- **David's approval of `sign`** in the build run ("Review deployments"), since the `release` environment requires it
+  with no bypass (§ Signing secrets). Tell him the run's link as soon as the tag is pushed.
 - MFA, Bitwarden, and the phone aren't needed: everything else runs on GitHub with credentials already in place.
 
 **Before tagging:**
 
-- Containment may have disabled the release workflow. Re-enable it: `gh workflow enable release.yml -R vdavid/cmdr`.
+- Containment may have disabled the release workflow. Re-enable it: `gh workflow enable release.yml -R getcmdr/cmdr`.
 - CI red for reasons outside the fix? Use the emergency bypass in § The CI gate, and clear `RELEASE_SKIP_CI_GATE_TAG`
   afterwards.
 - If the updater key itself leaked, make the fix release the rotation release too: § Rotating to the backup updater key,
@@ -432,14 +465,16 @@ with these differences. The procedure pre-approves building and publishing it, s
 - If `main` carries unreleased features, cut the fix from the last release tag instead: § Security-only patch release.
 
 **Timeline**, not yet measured on a real incident: two to three hours of agent work on the fix and changelog, then about
-75 minutes from `release.sh` to `latest.json`: the hour-long build with the release's CI run beside it, then signing and
-the finishing run. A running copy checks every three hours by default, so it picks the fix up within hours.
+an hour from `release.sh` to `latest.json`: the 45-minute build with the release's CI run beside it, then signing and
+the six-minute finishing run (v0.60.0, 2026-11-06: tag to green build 46 min, compiles 38 of them; a macOS runner
+shortage added 30 more that day). A running copy checks every three hours by default, so it picks the fix up within
+hours.
 
 **After it ships:** run steps 12 and 13 of § The release procedure, then:
 
 - Update an installed copy (**Cmdr > Check for updates**) and confirm it reaches the new version. For a key rotation,
   confirm the new build's `tauri.conf.json` pubkey is the new one.
-- Confirm no release or tag exists that we didn't make (`gh release list -R vdavid/cmdr`), and that `latest.json` names
+- Confirm no release or tag exists that we didn't make (`gh release list -R getcmdr/cmdr`), and that `latest.json` names
   ours.
 - Clear any bypass variable you set, and log the release with its UTC time in the `INCIDENT:` issue.
 
@@ -624,10 +659,13 @@ readers, and why it's never `latest.json`: `apps/desktop/src-tauri/src/security_
   same notes `SECURITY.md` § How fixed vulnerabilities are published describes.
 - **The entry**: `id` (the GHSA id, or a date slug like `2026-10-16-smb-path` when there's no GitHub advisory),
   `fixedIn` (this release's version, no `v`), `severity` (`low` / `medium` / `high` / `critical`, the CVSS v4.0 rating
-  in the CHANGELOG line), and `url` (the GitHub security advisory if there is one, else this release's entry on
-  `https://getcmdr.com/changelog`). For a dependency's flaw, `severity` is the upstream rating from the CHANGELOG line
-  and `url` is the changelog entry (the app's link allowlist admits only Cmdr's own advisories); an `(unrated)` one gets
-  no entry. Nothing else: the app shows generic, translated text.
+  in the CHANGELOG line), and `url` (the GitHub security advisory if there is one, else this release's changelog entry,
+  `https://getcmdr.com/changelog#v<fixedIn>`, like `#v0.58.0`; `desktop-security-advisories` fails any other changelog
+  form). For a dependency's flaw, `severity` is the upstream rating from the CHANGELOG line and `url` is the changelog
+  entry (the app's link allowlist admits only Cmdr's own advisories); an `(unrated)` one gets no entry. Nothing else:
+  the app shows generic, translated text. Write a GitHub advisory's link as
+  `https://github.com/vdavid/cmdr/security/advisories/<id>` (it redirects): builds before v0.55.0 only admit that name
+  (`apps/desktop/src-tauri/src/security_advisories/DETAILS.md` § The link allowlist).
 - **Append, never prune.** The list is cumulative, which is how an install that skips releases still hears about every
   fix it jumped over.
 - **Leave it uncommitted for `release.sh`**, which lets it through its dirty-tree guard and puts it in the release
@@ -663,7 +701,7 @@ registered, and nothing needs one.
   where that's no longer true.
 
 **If a self-hosted runner ever earns its keep again**, it's a from-scratch setup: register one with a token from
-`gh api -X POST repos/vdavid/cmdr/actions/runners/registration-token`, run `./config.sh` and `./svc.sh install`, then
+`gh api -X POST repos/getcmdr/cmdr/actions/runners/registration-token`, run `./config.sh` and `./svc.sh install`, then
 set `runs-on: [self-hosted, macOS, ARM64]` on both jobs. Fix the Finder Automation grant before the first run, or the
 DMG step hangs ~2 minutes and fails every job. Mind the runner version too: the pinned actions declare
 `runs.using: node24` (`actions/checkout` and `actions/download-artifact` at their pinned commits, read 2026-10-15),
@@ -705,7 +743,7 @@ once.
 - **CodeQL, on the same commit**: a green `codeql.yml` run on it, and no open high or critical CodeQL alert on `main`
   (`scripts/release-codeql-gate.sh`, `docs/tooling/ci.md` § CodeQL).
 - **It fails fast**: a wait prints each job as it moves and stops at the first red job, naming it, its log
-  (`gh api --allow-escape-sequences repos/vdavid/cmdr/actions/jobs/<job id>/logs`, which works mid-run;
+  (`gh api --allow-escape-sequences repos/getcmdr/cmdr/actions/jobs/<job id>/logs`, which works mid-run;
   `gh run view --log-failed` waits for the whole run), and the two ways on:
   - **A flake**: `gh run rerun <run id> --failed`, then re-run the command that stopped (`release-finish.sh` or
     `release-ci-gate.sh`). Its wait picks up the new attempt.
@@ -740,7 +778,7 @@ commit.
 - **Its PR's CI reports green in about a minute when `main` hasn't moved since R's parent**: the run tests R's exact
   tree, which the release's `run_all` run already passed, so `changes`' `verified` step skips every lane
   (`docs/tooling/ci.md` § Landing doesn't re-run the suite). If `main` moved, the merged tree is new and the lanes run
-  (~30 min). Nothing users get waits for either.
+  (a full land run). Nothing users get waits for either.
 
 ## Release prep checks that abort before tagging
 
@@ -759,8 +797,8 @@ tagged. Beyond the version/CHANGELOG checks and `oxfmt --ci`, five are worth kno
   (`desktop-bundle-size`, which fails when the frontend grew more than 10% past its baseline). A few minutes, mostly the
   mimalloc clippy build. Fix a bundle-size failure by shrinking the growth or, if it's intended, refreshing the baseline
   (delete `scripts/check/checks/desktop-bundle-size-baseline.json`, run `pnpm check desktop-bundle-size`, land it; no
-  need to ask). The same lane runs every six days in `slow-checks.yml`. What's in it and why: `scripts/check/DETAILS.md`
-  § Pre-release lane.
+  need to ask). The same lane runs nightly in `slow-checks.yml`. What's in it and why: `scripts/check/DETAILS.md` §
+  Pre-release lane.
 - **Visual baselines are auto-refreshed (Docker required).** After the CHANGELOG/roadmap/version are finalized, the
   script runs `apps/website/scripts/update-visual-baselines.sh`, which re-shoots any stale website baseline in a pinned
   Playwright container and folds the result into the release commit. Docker must be running; a stopped Docker aborts the
@@ -840,7 +878,7 @@ set up again.
 How a self-hosted build looks from the outside: exactly one `Compile (...)` job goes `in_progress` and the other stays
 `queued` (one machine, serialized), at ~5 min each on a warm cache, so the user keeps the laptop open for the whole
 build. If both are still `queued` after ~30 s, the runner is down: confirm with `launchctl list | grep cmdr` (look for
-`actions.runner.vdavid-cmdr.*`) and restart with `cd ~/actions-runner && ./svc.sh start`, falling back to
+`actions.runner.getcmdr-cmdr.*`) and restart with `cd ~/actions-runner && ./svc.sh start`, falling back to
 `launchctl bootout` + `bootstrap` if `svc.sh` errors with "Load failed: 5: Input/output error". Queued jobs pick up
 automatically once the runner reports in; no re-trigger or re-tag needed.
 
@@ -912,6 +950,9 @@ https://alternativeto.net/software/cmdr/about/ with the "Note about your changes
 
 ## What a release publishes
 
+The release pipeline's `demo` job also builds and publishes the browser demo (`apps/website/DETAILS.md` § Browser demo),
+and a release can't publish without it.
+
 One GitHub release per tag, carrying these assets for each of the three arches (`aarch64`, `x64`, `universal`):
 
 - `Cmdr_<version>_<arch>.dmg`: what people download. `getcmdr.com/download/latest/<arch>`, the website's download
@@ -950,12 +991,55 @@ Two naming details are load-bearing:
 - **Every bundle name carries the app version, `.app.tar.gz[.sig]` included.** The bundler writes `Cmdr.app.tar.gz`, and
   the `sign` job's upload step renames it. Releases up to 0.41.0 carry unversioned `Cmdr_<arch>.app.tar.gz` instead.
 
-**The publish job owns `latest.json`**, with `https://github.com/<repo>/releases/download/<tag>/<file>` URLs. ❌ Never
-API asset URLs (`api.github.com/repos/.../releases/assets/<id>`): those hand back the binary only to a caller sending
-`Accept: application/octet-stream`, and Cmdr's updater does a plain `reqwest` GET (`download_update` in
-`apps/desktop/src-tauri/src/updater/mod.rs`), so it would read JSON metadata and fail signature verification. Before
-uploading the manifest, the job asserts that every URL in it names an asset actually on the release: a name that drifts
-from what `sign` uploaded would strand every install in the field, with no fallback in the app to recover.
+**The publish job owns `latest.json`**, with `https://download.getcmdr.com/<tag>/<file>` URLs on the EU mirror (§ Where
+downloads are served from; releases up to 0.59.0 name `https://github.com/<repo>/releases/download/<tag>/<file>`). The
+updater does a plain `reqwest` GET of that URL (`download_update` in `apps/desktop/src-tauri/src/updater/mod.rs`), so ❌
+never GitHub API asset URLs (`api.github.com/repos/.../releases/assets/<id>`), which hand back JSON to a caller that
+doesn't send `Accept: application/octet-stream`. Before uploading the manifest, the job asserts that every URL in it
+names an asset actually on the release, and before marking the release Latest, the mirror step proves each URL serves
+that asset's bytes: a name that drifts from what `sign` uploaded would strand every install in the field, with no
+fallback in the app to recover.
+
+## Where downloads are served from
+
+Every update and website download comes from `download.getcmdr.com`, a public custom domain on the R2 bucket
+`cmdr-releases-eu` (jurisdiction `eu`, so the files are stored in the EU), cached at Cloudflare's edge. GitHub Releases
+stays the public mirror of every release and the only home of the SBOMs, the `.intoto.jsonl`, and the attestations.
+Decided by David on 2026-11-04 in #805: switch directly, no waiting period.
+
+- **What the bucket holds**: `v<version>/<file>` for each release's three `.app.tar.gz`, their `.sig`, the three DMGs,
+  the pkg when there is one, and `checksums.txt`; plus `preflight/last-check.txt`, overwritten by every release run.
+  Each object is `Cache-Control: public, max-age=31536000, immutable`, safe because a key names one version's one file
+  and nothing rewrites it after the release. Cloudflare's default rules edge-cache the `.dmg` and `.gz` files (`HIT` on
+  the second request); the `.sig`, `.txt`, and `.pkg` files come from the bucket every time, which is cheap. The bucket
+  lists nothing (`/` is a 404). Not in it: `latest.json`, which `getcmdr.com` serves.
+- **Who writes it**: `scripts/release-mirror.sh <version>` (`scripts/release-mirror/main.go`). It reads the release's
+  assets with `gh`, downloads the mirrored set, checks each file against GitHub's own digest and the DMGs and pkg
+  against `checksums.txt`, uploads each through Cloudflare's R2 REST API (the endpoint `wrangler r2 object put` uses, so
+  the release job runs no third-party code beside its credentials), reads each back through `download.getcmdr.com`
+  comparing SHA-256, and with `-manifest` checks that `latest.json` names only mirrored archives. It never deletes. By
+  hand it backfills a release, with `CLOUDFLARE_API_TOKEN` (the sops one) and `CLOUDFLARE_ACCOUNT_ID` set.
+- **In the pipeline**: the `guard` job runs `release-mirror.sh -preflight` (one small write), so a token that can't
+  write the bucket fails in seconds, before the 45-minute build. `publish` writes `latest.json` with mirror URLs, and
+  its "Mirror the downloads to the EU bucket" step runs after the checksums and before "Mark the release Latest". If it
+  fails, the release stays un-Latest, so the website keeps the old manifest; "Re-run failed jobs" retries it. Both use
+  the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, which need R2 write on the bucket.
+- **The download redirect** (`api.getcmdr.com/download/<version>/<arch>` and `/checksums`) sends 0.59.0 and later to the
+  mirror and anything older to GitHub (`releaseFileUrl` in `apps/api-server/src/telemetry/telemetry.ts`). The website's
+  direct links (blog download dropdowns, dev builds) go to the mirror.
+- **Why shipped versions follow it**: no updater Cmdr ever shipped checks the download host. The custom macOS updater
+  fetches whatever HTTPS URL the manifest names, from its first version (`reqwest::get(&url)` in `190a637767`,
+  2026-03-13) to today's `fetch_verified_tarball` through `server_request::send`, whose only gate is the managed policy,
+  never a host. Before it, the Tauri updater plugin did the same, and the app's CSP doesn't apply (the download runs in
+  Rust, not the webview). Trust rests on the minisign signature and the Developer ID check, neither tied to GitHub
+  (verified by reading every updater version in git history, 2026-11-05).
+- **The switch rides the next release**: the live manifest is the Latest release's own `latest.json`, so 0.59.0's keeps
+  naming GitHub until a release built with this pipeline replaces it. `/trust` names both hosts until then.
+- **Rollback** (the mirror is broken and installs can't update): upload a `latest.json` naming the same release's GitHub
+  URLs to that release (`gh release upload vX.Y.Z latest.json --clobber`, built from the live one with the host swapped)
+  and re-run the website deploy (`workflow_dispatch`); then revert the `BASE_URL` line in `publish` before the next
+  release. A rollback to 0.59.0 or older (§ The tag guard, and rolling back) republishes a GitHub-URL manifest by
+  itself.
 
 ## Provenance and SBOM attestations
 
@@ -1000,15 +1084,23 @@ Checking a release (step 12 of § The release procedure runs both through `relea
 the tag and its commit):
 
 ```bash
-gh attestation verify Cmdr_X.Y.Z_aarch64.dmg --repo vdavid/cmdr --format json \
-  --signer-workflow vdavid/cmdr/.github/workflows/release-pipeline.yml
-gh attestation verify Cmdr_X.Y.Z_aarch64.dmg --repo vdavid/cmdr --format json \
+gh attestation verify Cmdr_X.Y.Z_aarch64.dmg --repo getcmdr/cmdr --format json \
+  --signer-workflow getcmdr/cmdr/.github/workflows/release-pipeline.yml
+gh attestation verify Cmdr_X.Y.Z_aarch64.dmg --repo getcmdr/cmdr --format json \
   --predicate-type https://cyclonedx.org/bom
 ```
 
 The first checks provenance and that the reusable workflow signed it, the second the SBOM binding. Earlier releases were
 signed by `release.yml` itself, so check those with `--signer-workflow` pointing at `release.yml`. The public
-instruction on `/trust` is the shorter `gh attestation verify <file> --repo vdavid/cmdr`.
+instruction on `/trust` is the shorter `gh attestation verify <file> --repo getcmdr/cmdr`.
+
+**Two repo names, for good.** An attestation's signing certificate names the repo that built it, so releases up to and
+including v0.60.0 verify with `--owner vdavid` and
+`--signer-workflow vdavid/cmdr/.github/workflows/release-pipeline.yml`, and later ones with `getcmdr/cmdr`. `/trust` and
+`/trust/development` show both. **Gotcha**: GitHub keeps an attestation with the account that owned the repo when it was
+made, so `--repo vdavid/cmdr` finds nothing for those (it resolves to the moved repo and 404s); `--owner vdavid` or
+`--bundle Cmdr_X.Y.Z.intoto.jsonl` works. The release tools and `scripts/released-demo.sh` look up by owner for that
+reason (verified on v0.60.0's archive with `gh attestation verify`, 2026-11-09).
 
 **Gotcha**: without `--format json`, `gh attestation verify` prints nothing when its output isn't a terminal (an agent's
 shell, a pipe), only exit 0. Read the exit code, or keep the flag to see what it verified (`gh` 2.x, 2026-10-08).
@@ -1016,12 +1108,15 @@ shell, a pipe), only exit 0. Read the exit code, or keep the flag to see what it
 ## The installer package
 
 MDMs deploy software as flat, signed, notarized `.pkg` installers, so each release can carry
-`Cmdr_<version>_universal.pkg` beside the DMGs. The `pkg` job in `release-pipeline.yml` builds it; the packaging itself
-lives in `scripts/build-pkg.sh`, which also runs locally. Admin-facing side (deploying it, the Full Disk Access
-profile): `/trust#mdm-deploy`.
+`Cmdr_<version>_universal.pkg` beside the DMGs. The universal `sign` job in `release-pipeline.yml` builds it (§ How a
+release build is split says why there and not in a job of its own); the packaging itself lives in
+`scripts/build-pkg.sh`, which also runs locally. Admin-facing side (deploying it, the Full Disk Access profile):
+`/trust#mdm-deploy`.
 
-**How it's built.** The job downloads the universal DMG from the release, as uploaded, takes `Cmdr.app` out of it, and
-checks it's stapled and Gatekeeper-accepted. So the pkg wraps exactly the app people download. `build-pkg.sh` then:
+**How it's built.** Right after bundling, while the signing material is still on the runner and before any third-party
+code runs, the job takes `Cmdr.app` out of its own universal DMG and checks it's stapled and Gatekeeper-accepted. It
+uploads the pkg last, only after GitHub's SHA-256 of the uploaded DMG matches the local file, so the pkg wraps exactly
+the app people download. `build-pkg.sh` then:
 
 - runs `pkgbuild` with a component plist: **not relocatable** (otherwise Installer "upgrades" whatever copy with the
   same bundle id it finds, in Downloads or a dev build, instead of installing to `/Applications`), **not
@@ -1043,12 +1138,20 @@ which does no harm.
 `codesign --verify --deep --strict` and `spctl` passing, Full Disk Access intact after relaunch (verified on macOS
 27.0.1, the M1 enrolled in David's Fleet test rig, 2026-10-22). Cmdr wasn't running during the install.
 
-**Skips until the certificate exists.** Without `APPLE_INSTALLER_CERTIFICATE` in the `release` environment, the job logs
-a notice and ends green, and the release ships without a pkg. `publish` and `attest` wait for the job (so
-`checksums.txt` and the provenance cover the pkg) but don't need it to succeed: in `ci` mode a red `pkg` job never holds
-up the release. In `local` mode it does, since `release-finish.sh` waits for a fully green tag-push run: re-run the
-failed job, or, if the pkg can't be fixed now, delete `APPLE_INSTALLER_CERTIFICATE` from the environment and re-run it,
-which makes it skip.
+**Skips until the certificate exists.** Without `APPLE_INSTALLER_CERTIFICATE` in the `release` environment, the pkg
+steps log a notice and the release ships without a pkg. `publish` and `attest` wait for `sign`, so `checksums.txt` and
+the provenance cover the pkg.
+
+**A failed pkg never stops the build upload** (its steps are `continue-on-error`). The job's last step, "Account for the
+installer package", then decides by mode:
+
+- **`ci`**: a warning, and the release ships without the pkg. `release-evidence.sh verify` (step 12) flags the missing
+  asset.
+- **`local`**: the universal `sign` job goes red, so `release-finish.sh` stops before signing. Fix the cause and re-run
+  the failed jobs (this rebuilds the universal bundle; its notarization comes back fast for the same binary), or, if the
+  pkg can't be fixed now, delete `APPLE_INSTALLER_CERTIFICATE` from the environment and re-run, which makes it skip.
+  Stopping is the point: once published, a pkg can't join a release cleanly, since `checksums.txt` and the provenance
+  are already taken.
 
 **Signed in CI in both modes.** `RELEASE_UPDATE_SIGNING=local` keeps the updater key off GitHub because whoever holds it
 can ship an update to every installed Cmdr, for good. The installer certificate can't: a pkg reaches a Mac only when an
@@ -1070,8 +1173,9 @@ Managed Macs get each new version as a pkg pushed from the MDM, and setting `Dis
 `pkgbuild` and a warning about `._` entries when an agent runs it: the agent's process stamps `com.apple.provenance` on
 every file it copies, which nothing can strip (verified on macOS 27.0, 2026-10-07, building from 0.50.0).
 
-**Not verified yet**: a signed, notarized build (no certificate), and an install through a real MDM. Both are open on
-`vdavid/cmdr#118`.
+**Verified**: the pipeline's signed, notarized pkg (verified on `v0.60.1-pipelinetest.1`, `pkgutil --check-signature`,
+`spctl -a -t install`, and `stapler validate`, with the expanded pkg's `Cmdr.app` byte-identical to the universal DMG's,
+2026-11-11), and an install through a real MDM (`getcmdr/cmdr#118`).
 
 ### Setting up the installer certificate
 
@@ -1079,15 +1183,14 @@ every file it copies, which nothing can strip (verified on macOS 27.0, 2026-10-0
    key (My Certificates), then File › Export Items… as `developer-id-installer.p12` with a new password. Same steps as
    the application certificate: `docs/guides/apple-signing-and-notarization.md` § 1.5.
 2. Add both to the `release` environment, with the values never on screen or in shell history:
-   `base64 -i developer-id-installer.p12 | gh secret set APPLE_INSTALLER_CERTIFICATE --env release -R vdavid/cmdr`, then
-   `gh secret set APPLE_INSTALLER_CERTIFICATE_PASSWORD --env release -R vdavid/cmdr` (it prompts).
+   `base64 -i developer-id-installer.p12 | gh secret set APPLE_INSTALLER_CERTIFICATE --env release -R getcmdr/cmdr`,
+   then `gh secret set APPLE_INSTALLER_CERTIFICATE_PASSWORD --env release -R getcmdr/cmdr` (it prompts).
 3. Back up the `.p12` and its password where the other signing keys live (vault note
    `projects/Cmdr/workflow/Cmdr signing keys.md`), then delete the file.
 4. Optional local proof before a release:
    `./scripts/build-pkg.sh --sign "Developer ID Installer: Rymdskottkarra AB (83H6YAQMNP)"` signs from the login
    keychain and runs `pkgutil --check-signature`.
-5. The next release attaches the pkg. Then update `/trust` (the `DevTodo` under "Deploying Cmdr") and this section's
-   "Not verified yet".
+5. The next release attaches the pkg.
 
 ### Renewing the Developer ID Installer certificate
 
@@ -1112,8 +1215,8 @@ Full Disk Access profile.
      `developer-id-installer.p12` with `-passout env:PW` (without `-legacy`, macOS `security import` in CI may reject an
      OpenSSL 3 file). Check with `openssl pkcs12 -in developer-id-installer.p12 -passin env:PW -info -noout -legacy`.
    - Set both:
-     `base64 -i developer-id-installer.p12 | gh secret set APPLE_INSTALLER_CERTIFICATE --env release -R vdavid/cmdr`,
-     then `printf %s "$PW" | gh secret set APPLE_INSTALLER_CERTIFICATE_PASSWORD --env release -R vdavid/cmdr`. Delete
+     `base64 -i developer-id-installer.p12 | gh secret set APPLE_INSTALLER_CERTIFICATE --env release -R getcmdr/cmdr`,
+     then `printf %s "$PW" | gh secret set APPLE_INSTALLER_CERTIFICATE_PASSWORD --env release -R getcmdr/cmdr`. Delete
      `all.p12` and the PEM files.
 5. David stores the `.p12` and its password in Bitwarden, then deletes the file.
 6. Delete the previous certificate (and its private key) from the login keychain, and let it expire. The portal has no

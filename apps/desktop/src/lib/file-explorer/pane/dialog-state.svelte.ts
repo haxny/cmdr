@@ -22,7 +22,7 @@
  */
 
 import { onDirectoryDiff, findFileIndex } from '#lib/tauri-commands/index.js'
-import { dismissFailedOperation } from '#lib/tauri-commands/index.js'
+import { dismissFailedOperation, releasePromiseDrop } from '#lib/tauri-commands/index.js'
 import {
   getForegroundFailureId,
   getForegroundOperationId,
@@ -46,7 +46,7 @@ import { pathCrossesArchiveBoundary } from './archive-paths'
 import { transferOpLabel } from './transfer-op-label'
 import { createTransferPaneEffects } from './transfer-pane-effects'
 import { createAdoptedOperation } from './adopted-operation.svelte'
-import { createUnlockFlow, describeContainer } from './unlock-flow.svelte'
+import { createUnlockFlow, containerName } from './unlock-flow.svelte'
 import { createBackgroundOperations, type ArchiveNeedsPasswordError } from './background-operations.svelte'
 import { createWhenDialogsClear } from './when-dialogs-clear.svelte'
 import { createProgrammaticConfirm } from './programmatic-confirm'
@@ -71,6 +71,7 @@ import type {
   TransferConfirmPayload,
   TransferErrorPropsData,
   TransferProgressPropsData,
+  BrowseUnlockRequest,
 } from './dialog-props'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
@@ -78,6 +79,7 @@ import { announceOperationBlocked } from './operation-start-gate'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import { formatByteSize } from '#lib/units/index.js'
 import { pluralize } from '#lib/utils/pluralize.js'
+import { joinPath } from '#lib/path/grammar.js'
 
 const log = getAppLogger('fileExplorer')
 
@@ -448,6 +450,7 @@ export function createDialogState(deps: DialogStateDeps) {
         operationType: props.operationType,
         parentVolumeId: props.sourceVolumeId,
         path: error.path,
+        container: error.container,
         wrongAttempt: error.wrongAttempt,
         operationId,
       })
@@ -458,7 +461,7 @@ export function createDialogState(deps: DialogStateDeps) {
       })
       addToast(
         tString('fileOperations.backgroundStart.needsPasswordToast', {
-          archiveName: describeContainer(error.path).name,
+          archiveName: containerName(error.container, error.path),
         }),
         { level: 'info', timeoutMs: 10000 },
       )
@@ -473,10 +476,9 @@ export function createDialogState(deps: DialogStateDeps) {
         promptBackgroundPassword(props, error, null)
         return
       }
-      log.error('{op} in the background was refused: {error}', {
-        op: transferOpLabel(props.operationType),
-        error,
-      })
+      // `startTransferOperation` already logged the refusal itself, at the level
+      // its kind earns; this only says where it went.
+      log.info('{op} in the background was refused; showing why', { op: transferOpLabel(props.operationType) })
       // Nothing ran, so there is no retained failure to claim, and nothing to
       // refresh. The Retry starts it in the background again. Held while another
       // dialog is up, like the password prompt.
@@ -541,8 +543,8 @@ export function createDialogState(deps: DialogStateDeps) {
   }
 
   /** The birth context a confirmed delete or trash starts from, or `null` with
-   *  no delete dialog up. An MCP `dialog confirm`'s round-trip (`origin`) wins
-   *  over the dialog's own, so the start answers the agent that pressed. */
+   *  no delete dialog up. An MCP `dialog_confirm`'s round-trip rides `origin`, so
+   *  the start answers the agent that pressed. */
   function deleteBirthProps(
     previewId: string | null,
     operationType: 'delete' | 'trash',
@@ -569,11 +571,11 @@ export function createDialogState(deps: DialogStateDeps) {
       operationType,
       sourcePaths: deleteDialogProps.sourcePaths,
       sourceFolderPath: deleteDialogProps.sourceFolderPath,
-      sourcePaneSide: deps.getFocusedPaneSide(),
+      sourcePaneSide: deleteDialogProps.sourcePaneSide,
       previewId,
       sourceVolumeId: deleteDialogProps.sourceVolumeId,
       itemSizes,
-      mcpRequestId: origin?.mcpRequestId ?? deleteDialogProps.mcpRequestId,
+      mcpRequestId: origin?.mcpRequestId,
       initiator: deleteDialogProps.initiator,
       // A delete creates nothing, so there is never a copy to name.
       duplicateFollowUp: 'nothing',
@@ -583,6 +585,8 @@ export function createDialogState(deps: DialogStateDeps) {
   const programmaticConfirm = createProgrammaticConfirm({
     isTransferDialogOpen: () => showTransferDialog && transferDialogProps !== null,
     isDeleteDialogOpen: () => showDeleteDialog && deleteDialogProps !== null,
+    isNewFolderDialogOpen: () => showNewFolderDialog && newFolderDialogProps !== null,
+    isNewFileDialogOpen: () => showNewFileDialog && newFileDialogProps !== null,
     isArchivePasswordOpen: () => unlockFlow.showDialog,
     supplyStoredPassword: () => {
       unlockFlow.supplyStoredPassword()
@@ -650,6 +654,14 @@ export function createDialogState(deps: DialogStateDeps) {
       showAlertDialog = true
     },
 
+    /** Says why a delete, move, or rename of the person's own home folder won't
+     *  happen, IN PLACE OF its confirm dialog or the rename editor: the error
+     *  dialog over the typed refusal, which no operation produced (so nothing to
+     *  dismiss from the queue). `./home-folder-guard.ts`. */
+    showHomeFolderRefusal(operationType: TransferOperationType, error: WriteOperationError) {
+      openTransferError(operationType, error, null, null)
+    },
+
     /** Opens the copy/move/compress confirmation, or, with confirmations skipped
      *  (`confirmation-skip.ts`), answers it the way the dialog would have. */
     showTransfer(props: TransferDialogPropsData) {
@@ -690,9 +702,9 @@ export function createDialogState(deps: DialogStateDeps) {
       else showDeleteDialog = true
     },
 
-    /** Raises the browse-time archive-password prompt (a listing of a
-     *  header-encrypted archive). No transfer operation is involved. */
-    showUnlockForBrowse(info: { volumeId: string; path: string; wrongAttempt: boolean; retry: () => void }) {
+    /** Raises the browse-time password prompt (a listing of a header-encrypted
+     *  archive or a locked repo). No transfer operation is involved. */
+    showUnlockForBrowse(info: BrowseUnlockRequest) {
       unlockFlow.promptForBrowse(info)
     },
 
@@ -706,15 +718,15 @@ export function createDialogState(deps: DialogStateDeps) {
       conflictResolution,
       operationType,
       preKnownConflicts,
+      macOnlyFiles,
       newName,
       renameInPlace,
       startInBackground,
-      mcpRequestId: confirmRequestId,
+      mcpRequestId,
     }: TransferConfirmPayload) {
       if (!transferDialogProps) return
-      // An MCP `dialog confirm` waits for the operation's id like an auto-confirm
-      // does, so its round-trip wins, and it keeps a rename in place a transfer.
-      const mcpRequestId = confirmRequestId ?? transferDialogProps.mcpRequestId
+      // An MCP `dialog_confirm` waits for the operation's id, so its round-trip keeps
+      // a rename in place a transfer.
       if (
         renameInPlace &&
         destinationName &&
@@ -729,6 +741,7 @@ export function createDialogState(deps: DialogStateDeps) {
         operationType,
         sourcePaths: transferDialogProps.sourcePaths,
         sourceFolderPath: transferDialogProps.sourceFolderPath,
+        sourceDisplay: transferDialogProps.sourceDisplay,
         sourcePaneSide: transferDialogProps.direction === 'right' ? 'left' : 'right',
         destinationPath: destination,
         destinationName,
@@ -738,6 +751,7 @@ export function createDialogState(deps: DialogStateDeps) {
         destVolumeId: volumeId,
         conflictResolution,
         preKnownConflicts,
+        macOnlyFiles,
         fileCount: transferDialogProps.fileCount,
         folderCount: transferDialogProps.folderCount,
         mcpRequestId,
@@ -762,6 +776,9 @@ export function createDialogState(deps: DialogStateDeps) {
     },
 
     handleTransferCancel() {
+      // A promised drop's files go with the dialog: no copy will read them.
+      const promiseDropId = transferDialogProps?.promiseDropId
+      if (promiseDropId) void releasePromiseDrop(promiseDropId)
       showTransferDialog = false
       transferDialogProps = null
       deps.onRefocus()
@@ -926,19 +943,17 @@ export function createDialogState(deps: DialogStateDeps) {
           operationType: op,
           parentVolumeId: transferProgressProps.sourceVolumeId,
           path: error.path,
+          container: error.container,
           wrongAttempt: error.wrongAttempt,
           operationId: failedOperationId,
         })
         return
       }
 
-      // The typed error itself: `describeForLog` renders it as JSON with each path
-      // and name marked, so a report hashes exactly those values. The bridge forwards
-      // only the rendered message, so the payload must sit in the template.
-      log.error('{op} failed: {error}', {
-        op: transferOpLabel(op),
-        error,
-      })
+      // No log line here: the progress dialog already logged this failure, at the
+      // level its kind earns (`reportOutcome`, or `startTransferOperation` for a
+      // refused start). A second error line used to push one expected refusal
+      // over the auto-send threshold on its own (ERR-4K2HT).
 
       paneEffects.refreshPanesAfterTransfer()
       paneEffects.clearSourcePaneAfterTransfer()
@@ -982,7 +997,7 @@ export function createDialogState(deps: DialogStateDeps) {
     },
 
     handleNewFolderCreated(folderName: string) {
-      const paneRef = deps.getFocusedPaneRef()
+      const paneRef = newFolderDialogProps?.pane === 'right' ? deps.getRightPaneRef() : deps.getLeftPaneRef()
       const paneListingId = paneRef?.getListingId()
       const hasParent = paneRef?.hasParentEntry()
 
@@ -1009,7 +1024,7 @@ export function createDialogState(deps: DialogStateDeps) {
     },
 
     handleNewFileCreated(fileName: string) {
-      const paneRef = deps.getFocusedPaneRef()
+      const paneRef = newFileDialogProps?.pane === 'right' ? deps.getRightPaneRef() : deps.getLeftPaneRef()
       const paneListingId = paneRef?.getListingId()
       const hasParent = paneRef?.hasParentEntry()
       const currentPath = newFileDialogProps?.currentPath ?? ''
@@ -1036,7 +1051,7 @@ export function createDialogState(deps: DialogStateDeps) {
       // landed path), and an archive-inner path isn't openable in an external
       // editor anyway. The cursor still lands on it after the edit's refresh.
       if (pathCrossesArchiveBoundary(currentPath)) return
-      const fullPath = currentPath === '/' ? `/${fileName}` : `${currentPath}/${fileName}`
+      const fullPath = joinPath(currentPath, fileName)
       deps.onOpenInEditor(fullPath)
     },
 
@@ -1118,7 +1133,7 @@ export function createDialogState(deps: DialogStateDeps) {
       return showTransferDialog || showTransferProgressDialog || showDeleteDialog
     },
 
-    // The MCP `dialog confirm` (`programmatic-confirm.ts`).
+    // The MCP `dialog_confirm` (`programmatic-confirm.ts`).
     ...programmaticConfirm,
   }
   return state

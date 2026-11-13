@@ -5,7 +5,8 @@
  * a mark, and "Use the settings again" drops them.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick, unmount } from 'svelte'
 import MultiRenameDialog from './MultiRenameDialog.svelte'
 import { setLastMultiRenameRun } from './last-run.svelte'
@@ -60,23 +61,33 @@ async function settle(): Promise<void> {
   }
 }
 
-/** Past the preview's debounce, so the re-preview a read-back asks for has landed. */
+/**
+ * Waits for the re-preview the event just dispatched asks for, and for its answer to land. Call it
+ * in the same turn as the event: the debounce can't have run yet, so the count taken here is the
+ * one before that preview.
+ */
 async function settlePreview(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 150))
+  const asked = ipc.previewMultiRename.mock.calls.length
+  await vi.waitFor(
+    () => {
+      expect(ipc.previewMultiRename.mock.calls.length).toBeGreaterThan(asked)
+    },
+    { timeout: 4000 },
+  )
   await settle()
 }
 
 /** The mounted sheets, unmounted after each test so no window listener outlives it. */
 let mounted: ReturnType<typeof mount>[] = []
 
-async function mountSheet(onApplied = vi.fn()): Promise<HTMLElement> {
+async function mountSheet(onApplied = vi.fn(), resultsAvailable = true): Promise<HTMLElement> {
   const target = document.createElement('div')
   document.body.appendChild(target)
   mounted.push(
     mount(MultiRenameDialog, {
       target,
       props: {
-        session: { sessionId: 'S', count: 1 },
+        session: { sessionId: 'S', count: 1, resultsAvailable },
         onApplied,
         onUndoStarted: vi.fn(),
         onClose: vi.fn(),
@@ -120,13 +131,12 @@ function notice(root: HTMLElement): string {
 }
 
 describe('MultiRenameDialog Results', () => {
-  // `formatKeyCombo` emits ⌥-form modifiers only when `isMacOS()` is true, and happy-dom reports a Linux UA.
-  const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
+  // `formatKeyCombo` emits ⌥-form modifiers only when `isMacOS()` is true, and Vitest runs off macOS.
 
   beforeEach(() => {
     vi.clearAllMocks()
     document.body.innerHTML = ''
-    navigatorSpy.mockReturnValue({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' } as Navigator)
+    onTestFinished(withPlatform('macos'))
     ipc.previewMultiRename.mockResolvedValue({ ok: true, value: PREVIEW })
     ipc.renderMultiRenameExamples.mockImplementation((examples: unknown[]) => Promise.resolve(examples.map(() => null)))
     ipc.getMultiRenamePresets.mockResolvedValue([])
@@ -142,7 +152,6 @@ describe('MultiRenameDialog Results', () => {
   afterEach(async () => {
     for (const sheet of mounted) await unmount(sheet)
     mounted = []
-    navigatorSpy.mockReset()
   })
 
   it('⌥⏎ writes the shown preview’s names and opens them in the text editor, and never renames', async () => {
@@ -180,6 +189,32 @@ describe('MultiRenameDialog Results', () => {
     expect(notice(root)).toContain('1 name comes from your edited list')
     const mark = root.querySelector('[role="gridcell"][data-column="arrow"] .edited-mark')
     expect(mark?.textContent).toContain('You typed this name in Results')
+  })
+
+  it('where the app has no Results (the browser demo), the button says why and nothing writes the list', async () => {
+    const root = await mountSheet(vi.fn(), false)
+    const results = footerButton(root, 'Results…')
+    if (!results) throw new Error('no Results… button')
+    // Focusable, so its tooltip can show: `aria-disabled`, never `disabled`.
+    expect(results.getAttribute('aria-disabled')).toBe('true')
+    expect(results.disabled).toBe(false)
+    results.focus()
+    const tip = await vi.waitFor(
+      () => {
+        const id = results.getAttribute('aria-describedby')
+        expect(id).toBeTruthy()
+        return document.getElementById(id ?? '')
+      },
+      { timeout: 4000 },
+    )
+    expect(tip?.textContent).toContain('Results needs the Cmdr desktop app')
+
+    results.click()
+    const event = pressResults(root)
+    await settle()
+    expect(event.defaultPrevented).toBe(true)
+    expect(ipc.writeMultiRenameNames).not.toHaveBeenCalled()
+    expect(editor.openFileInEditor).not.toHaveBeenCalled()
   })
 
   it('focus does nothing before Results opened a file', async () => {

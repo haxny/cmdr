@@ -20,6 +20,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // `getDefaultShortcuts` reads the registry, not module-scoped store state, so
 // it stays valid across the `vi.resetModules()` reloads below.
 import { getDefaultShortcuts } from './shortcuts-store'
+import { withCapabilitiesPossibleOn, withPlatform } from '#lib/platform/test-platform.js'
 
 // Shared backing store for the fake plugin-store, persisting across
 // `vi.resetModules()` to stand in for the on-disk `shortcuts.json`. A `Map`
@@ -90,9 +91,15 @@ vi.mock('#lib/settings/store-path.js', () => ({
   resolveStorePath: (name: string) => Promise.resolve(name),
 }))
 
+// Every menu accelerator push, as `[commandId, shortcut]`.
+const menuPushes = vi.hoisted(() => [] as Array<[string, string]>)
+
 vi.mock('#lib/ipc/bindings.js', () => ({
   commands: {
-    updateMenuAccelerator: () => Promise.resolve({ status: 'ok' as const, data: null }),
+    updateMenuAccelerator: (commandId: string, shortcut: string) => {
+      menuPushes.push([commandId, shortcut])
+      return Promise.resolve({ status: 'ok' as const, data: null })
+    },
   },
 }))
 
@@ -123,6 +130,7 @@ beforeEach(() => {
   disk.clear()
   eventBus.listeners.clear()
   eventBus.emits.length = 0
+  menuPushes.length = 0
   vi.resetModules()
 })
 
@@ -452,6 +460,23 @@ describe('shortcuts-store refuses to customize macOS-native commands', () => {
   // an illusion. The editor no longer offers the controls, but the store mutators
   // are the real boundary — MCP events and future callers route through them too —
   // so they must refuse, and load must drop leaked entries.
+  beforeEach(() => {
+    const undoPlatform = withPlatform('macos')
+    const undoCapabilities = withCapabilitiesPossibleOn('macos')
+    return () => {
+      undoCapabilities()
+      undoPlatform()
+    }
+  })
+
+  it('still drops a saved Quit customization on macOS', async () => {
+    disk.set('shortcut:app.quit', ['⌘⌥Q'])
+    const store = await loadStore()
+    await store.initializeShortcuts()
+
+    expect(store.isShortcutModified('app.quit')).toBe(false)
+    expect(store.getEffectiveShortcuts('app.quit')).toEqual(['⌘Q'])
+  })
 
   it('drops a persisted native customization on load (the dev shortcuts.json case)', async () => {
     // David's dev shortcuts.json carries `app.hide: []` from live testing.
@@ -502,6 +527,52 @@ describe('shortcuts-store refuses to customize macOS-native commands', () => {
     expect(store.isShortcutModified('app.hide')).toBe(false)
     expect(store.getEffectiveShortcuts('app.hide')).toEqual(getDefaultShortcuts('app.hide'))
     expect(disk.has('shortcut:app.hide')).toBe(false)
+    expect(changedEmits()).toHaveLength(0)
+  })
+})
+
+describe.each(['windows', 'linux'] as const)('shortcuts-store on %s, where no app menu owns Quit', (platform) => {
+  beforeEach(() => {
+    const undoPlatform = withPlatform(platform)
+    const undoCapabilities = withCapabilitiesPossibleOn(platform)
+    return () => {
+      undoCapabilities()
+      undoPlatform()
+    }
+  })
+
+  it('loads a saved Quit customization', async () => {
+    disk.set('shortcut:app.quit', ['Ctrl+Shift+W'])
+    const store = await loadStore()
+    await store.initializeShortcuts()
+
+    expect(store.isNativeShortcutCommand('app.quit')).toBe(false)
+    expect(store.getEffectiveShortcuts('app.quit')).toEqual(['Ctrl+Shift+W'])
+  })
+
+  it('lets the user bind Quit a key', async () => {
+    const store = await loadStore()
+    await store.initializeShortcuts()
+
+    store.addShortcut('app.quit', 'Ctrl+Shift+W')
+    await flushSave()
+
+    expect(store.getEffectiveShortcuts('app.quit')).toEqual(['Ctrl+Shift+W'])
+    expect(disk.get('shortcut:app.quit')).toEqual(['Ctrl+Shift+W'])
+  })
+})
+
+describe('shortcuts-store refuses a combo typing takes first', () => {
+  it.each(['⇧A', 'A', '7'])('setShortcut and addShortcut are no-ops for %s (no write, no emit)', async (combo) => {
+    const store = await loadStore()
+    await store.initializeShortcuts()
+
+    store.setShortcut('file.copy', 0, combo)
+    store.addShortcut('file.copy', combo)
+    await flushSave()
+
+    expect(store.isShortcutModified('file.copy')).toBe(false)
+    expect(disk.has('shortcut:file.copy')).toBe(false)
     expect(changedEmits()).toHaveLength(0)
   })
 })
@@ -649,5 +720,56 @@ describe('shortcuts-store saves only what this window changed', () => {
 
     expect(disk.has('shortcut:file.copy')).toBe(false)
     expect(disk.get('shortcut:selection.invert')).toEqual(['*', '⌘I'])
+  })
+})
+
+describe('shortcuts-store menu accelerators follow the user-binding rule', () => {
+  // `tab.new` and `view.showHidden` share the `Main window` scope, and `tab.new` has a
+  // menu item. Binding `tab.new`'s default key to `view.showHidden` makes that key run
+  // `view.showHidden` (`binding-priority.ts`), so the menu must stop registering it.
+  async function pushesFor(commandId: string): Promise<string[]> {
+    await flushSave()
+    return menuPushes.filter(([id]) => id === commandId).map(([, shortcut]) => shortcut)
+  }
+
+  it("takes a default away from its menu item while the user's own binding holds it, and gives it back", async () => {
+    const store = await loadStore()
+    await store.initializeShortcuts()
+    const [newTabKey, ...rest] = store.getDefaultShortcuts('tab.new')
+
+    store.setShortcut('view.showHidden', 0, newTabKey)
+    expect(await pushesFor('tab.new')).toEqual([rest[0] ?? ''])
+
+    store.resetShortcut('view.showHidden')
+    expect(await pushesFor('tab.new')).toEqual([rest[0] ?? '', newTabKey])
+  })
+
+  it('leaves a shadowed default out of the live keys every hint reads', async () => {
+    const store = await loadStore()
+    await store.initializeShortcuts()
+    const [newTabKey, ...rest] = store.getDefaultShortcuts('tab.new')
+
+    store.setShortcut('view.showHidden', 0, newTabKey)
+    expect(store.getLiveShortcuts('tab.new')).toEqual(rest)
+    expect(store.getEffectiveShortcuts('tab.new')).toEqual([newTabKey, ...rest])
+    expect(store.getLiveShortcuts('view.showHidden')).toEqual([newTabKey])
+  })
+
+  it('pushes a shadowed menu item at load, though its own command was never customized', async () => {
+    disk.set('shortcut:view.showHidden', [getDefaultShortcuts('tab.new')[0]])
+    const store = await loadStore()
+    await store.initializeShortcuts()
+    expect(await pushesFor('tab.new')).toEqual([store.getDefaultShortcuts('tab.new')[1] ?? ''])
+  })
+
+  it('re-pushes a shadowed menu item after a menu-bar rebuild', async () => {
+    disk.set('shortcut:view.showHidden', [getDefaultShortcuts('tab.new')[0]])
+    const store = await loadStore()
+    await store.initializeShortcuts()
+    await flushSave()
+    menuPushes.length = 0
+
+    store.resyncMenuAccelerators()
+    expect(await pushesFor('tab.new')).toEqual([store.getDefaultShortcuts('tab.new')[1] ?? ''])
   })
 })

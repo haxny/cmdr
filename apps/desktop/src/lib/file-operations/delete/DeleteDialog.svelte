@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { onMount, onDestroy, tick } from 'svelte'
+    import { onMount, onDestroy } from 'svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
+    import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
     import Button from '#lib/ui/Button.svelte'
     import Switch from '#lib/ui/Switch.svelte'
     import {
@@ -23,11 +24,12 @@
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { displayPath } from '#lib/utils/display-path.js'
     import Trans from '#lib/intl/Trans.svelte'
-    import { t, tString } from '#lib/intl/messages.svelte.js'
+    import { pathParam, t, tString } from '#lib/intl/messages.svelte.js'
     import type { ConfirmOptions, ConfirmOrigin, DeleteConfirmer } from '#lib/file-explorer/pane/dialog-props.js'
     import StartInBackgroundButton from '../StartInBackgroundButton.svelte'
     import { createDeleteScanState } from './delete-scan-state.svelte'
     import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '../start-in-background-key'
+    import { homeFolderMessage } from '../transfer/transfer-error-messages'
 
     const log = getAppLogger('deleteDialog')
 
@@ -54,12 +56,7 @@
          *  confirmation dialog gets a live climbing tally instead of a silently
          *  failed local-FS walk. */
         sourceVolumeId: string
-        /** When true, dialog auto-confirms without user interaction (MCP). */
-        autoConfirm?: boolean
-        /** The auto-confirming agent's round-trip id, which the start answers with
-         *  the operation's id. A `dialog confirm` brings its own in `ConfirmOptions`. */
-        mcpRequestId?: string
-        /** `origin` names the MCP `dialog confirm` that pressed it, whose round-trip
+        /** `origin` names the MCP `dialog_confirm` that pressed it, whose round-trip
          *  the start answers with the operation's id. */
         onConfirm: (previewId: string | null, isPermanent: boolean, origin?: ConfirmOrigin) => void
         /** F2 or the Background button: TRASH with no progress dialog. No mode
@@ -68,9 +65,13 @@
          *  start at all. */
         onConfirmInBackground?: (previewId: string | null, origin?: ConfirmOrigin) => void
         /** Takes this dialog's own confirm for as long as it's mounted, so an MCP
-         *  `dialog confirm` presses the same button a person does. Returns the
+         *  `dialog_confirm` presses the same button a person does. Returns the
          *  unregister. */
         registerConfirmer?: (confirm: DeleteConfirmer) => () => void
+        /** Who to name when this opened by itself under the arming guard (`ModalDialog`). A held Shift
+         *  never upgrades such a delete: it can go down before the guard exists, and the trash is the
+         *  undo a person gave nobody leave to skip. */
+        startedBy?: ToolInitiator
         onCancel: () => void
     }
 
@@ -85,11 +86,10 @@
         cloudFolderMayHoldOnlineOnly = false,
         isFromCursor,
         sourceVolumeId,
-        autoConfirm = false,
-        mcpRequestId: autoConfirmRequestId,
         onConfirm,
         onConfirmInBackground,
         registerConfirmer,
+        startedBy,
         onCancel,
     }: Props = $props()
 
@@ -119,7 +119,7 @@
     /** Shift-hold only upgrades a dialog that opened as a trash: on a Shift+F8 dialog the user is
      *  still holding the key that opened it, so honouring the release would demote a delete they
      *  deliberately asked for. Snapshot at open; neither input changes for the dialog's lifetime. */
-    const shiftUpgradesToPermanent = !initialIsPermanent && supportsTrash
+    const shiftUpgradesToPermanent = !initialIsPermanent && supportsTrash && !startedBy
     // Shift only ever upgrades: a hold can't demote a permanent delete back to a trash.
     const isPermanent = $derived(switchIsPermanent || routedForOnlineOnly || (shiftUpgradesToPermanent && shiftHeld))
     /** A permanent delete never starts out of sight: it's the one operation nothing
@@ -127,6 +127,16 @@
      *  (the switch, a held Shift, online-only content, an archive, a volume with no
      *  trash), and goes the moment it reads "Delete permanently". */
     const canTrashInBackground = $derived(!isPermanent && onConfirmInBackground !== undefined)
+
+    /** The backend won't delete this: it's the person's own home folder, or holds
+     *  it. The dialog then says why and offers only Close (`home_folder.rs`). */
+    const homeFolderRefusal = $derived(scan.homeFolderRefusal)
+    /** The refusal's words, the same the error dialog shows for a start that skipped this dialog. */
+    const refusalText = $derived(
+        homeFolderRefusal
+            ? homeFolderMessage(homeFolderRefusal.path, homeFolderRefusal.relation, 'delete')
+            : null,
+    )
 
     const dialogTitle = $derived(generateDeleteTitle(sourceItems, isFromCursor))
     const abbreviatedPath = $derived(abbreviatePath(sourceFolderPath))
@@ -141,10 +151,13 @@
             : tString('fileOperations.delete.confirmMoveToTrash'),
     )
     const confirmVariant = $derived<'primary' | 'danger'>(isPermanent ? 'danger' : 'primary')
-    const dialogRole = $derived<'dialog' | 'alertdialog'>(isPermanent ? 'alertdialog' : 'dialog')
+    const dialogRole = $derived<'dialog' | 'alertdialog'>(isPermanent && !refusalText ? 'alertdialog' : 'dialog')
     // `delete-warning-text` only exists while a banner renders, so point
     // `aria-describedby` at the banner's condition, not at `isPermanent`.
     const hasWarningBanner = $derived(isArchive || routedForOnlineOnly || !supportsTrash)
+    const describedBy = $derived(
+        refusalText ? 'delete-refusal-text' : hasWarningBanner ? 'delete-warning-text' : undefined,
+    )
 
     // True once the user confirms. On confirm the delete/trash op (or the
     // progress dialog) takes over the same scan and consumes the cached result,
@@ -204,15 +217,9 @@
         unwatchShift()
     }
 
-    onMount(async () => {
+    onMount(() => {
         if (shiftUpgradesToPermanent) watchShift()
         scan.start()
-
-        // Auto-confirm if MCP requested it (after a tick so the dialog is fully initialized)
-        if (autoConfirm) {
-            await tick()
-            void handleConfirm()
-        }
     })
 
     onDestroy(() => {
@@ -228,14 +235,8 @@
         cleanup()
     })
 
-    /** The agent waiting on this press for its operation id: a `dialog confirm`'s
-     *  own `mcpRequestId`, or the auto-confirm's. */
-    function agentWaitingOnPress(mcpRequestId: string | undefined): string | undefined {
-        return mcpRequestId ?? autoConfirmRequestId
-    }
-
     /** Resolves `true` once the press reached `onConfirm` / `onConfirmInBackground`,
-     *  `false` when a guard stopped it (an MCP `dialog confirm` answers the agent
+     *  `false` when a guard stopped it (an MCP `dialog_confirm` answers the agent
      *  from that). */
     async function handleConfirm({ startInBackground = false, mcpRequestId }: ConfirmOptions = {}): Promise<boolean> {
         if (confirming) return false
@@ -251,20 +252,24 @@
         // The scan-preview IPC only mints an id and spawns the walk, so it
         // answers promptly even on a wedged share. See `scan.scanStarted`.
         await scan.scanStarted
+        // Refused for the home folder's sake: there's nothing to confirm, only Close.
+        if (scan.homeFolderRefusal) {
+            confirming = false
+            return false
+        }
 
         if (cloudFolderMayHoldOnlineOnly && !routedForOnlineOnly) {
             // A selected folder in a cloud drive: the walk decides whether this is
             // a trash or a delete, and pressing before it answers must not settle
             // it by luck. Everywhere else this block never runs.
-            await scan.awaitOnlineOnlyAnswer(agentWaitingOnPress(mcpRequestId))
+            await scan.awaitOnlineOnlyAnswer(mcpRequestId)
             if (destroyed) return false
-            if (scan.onlineOnlyFoundByWalk !== null && !autoConfirm) {
+            if (scan.onlineOnlyFoundByWalk !== null) {
                 // The answer just turned this button from "Move to trash" into a
                 // permanent delete, and the banner beside it changed too. Hand the
                 // dialog back rather than run the one operation nothing can undo
                 // off a press that meant something else, and say so: the dialog
-                // stays open either way, so silence reads as a dead button. An MCP
-                // auto-confirm asked for the delete outright, so it goes through.
+                // stays open either way, so silence reads as a dead button.
                 confirming = false
                 handedBackForOnlineOnly = true
                 return false
@@ -288,7 +293,7 @@
         return true
     }
 
-    // An MCP `dialog confirm` is the Confirm button: same preview, same mode.
+    // An MCP `dialog_confirm` is the Confirm button: same preview, same mode.
     // Registered during init, so a confirm that lands while the scan is still
     // starting finds it and waits for the id like a fast Enter does. Asking for
     // the background presses the Background button, under the same trash-only rule.
@@ -352,15 +357,31 @@
     titleId="delete-dialog-title"
     onkeydown={handleKeydown}
     dialogId="delete-confirmation"
+    {startedBy}
     role={dialogRole}
     onclose={handleCancel}
-    ariaDescribedby={hasWarningBanner ? 'delete-warning-text' : undefined}
+    ariaDescribedby={describedBy}
     containerStyle="width: 500px"
     resizable="horizontal"
 >
     {#snippet title()}{dialogTitle}{/snippet}
 
     <div class="dialog-body">
+        {#if refusalText}
+            <!-- The home folder, or a folder holding it: why not, in place of the
+                 whole confirm UI. The backend refuses the delete itself too. -->
+            <div class="refusal" role="alert" data-test="delete-home-folder-refusal">
+                <span class="refusal-icon" aria-hidden="true">
+                    <Icon name="house" size={18} />
+                </span>
+                <div id="delete-refusal-text" class="refusal-text">
+                    <!-- eslint-disable-next-line svelte/no-at-html-tags -- Built by homeFolderMessage from the catalog with the path escaped; no other input. -->
+                    <p>{@html refusalText.message}</p>
+                    <!-- eslint-disable-next-line svelte/no-at-html-tags -- Catalog text only. -->
+                    <p>{@html refusalText.suggestion}</p>
+                </div>
+            </div>
+        {:else}
         <!-- Warning banner: archive deletes are permanent (no Trash inside a zip);
              a selection holding online-only cloud content says so in its own words,
              since the person pressed Trash and got a delete; other no-trash volumes
@@ -410,7 +431,7 @@
             class="source-path"
             use:tooltip={{ text: displayPath(sourceFolderPath), overflowOnly: abbreviatedPath === sourceFolderPath }}
         >
-            {tString('fileOperations.delete.fromPath', { path: abbreviatedPath })}
+            {tString('fileOperations.delete.fromPath', { path: pathParam(abbreviatedPath) })}
         </div>
 
         <!-- Scrollable file list -->
@@ -520,13 +541,14 @@
                 {tString('fileOperations.delete.cloudOnlineOnlyHandedBack')}
             </p>
         {/if}
+        {/if}
     </div>
 
     <!-- Trash (on, the safe default) vs. permanent delete (off). Rides the footer
          row so it reads as a modifier on the confirm button beside it. Holding Shift
          flips it too, for as long as the key is down. -->
     {#snippet footerLeading()}
-        {#if trashAvailable}
+        {#if trashAvailable && !refusalText}
             <Switch checked={!isPermanent} onCheckedChange={(toTrash) => (switchIsPermanent = !toTrash)}
                 >{tString('fileOperations.delete.trashSwitch')}</Switch
             >
@@ -534,6 +556,9 @@
     {/snippet}
 
     {#snippet footer()}
+        {#if refusalText}
+            <Button variant="primary" onclick={handleCancel}>{tString('fileOperations.button.close')}</Button>
+        {:else}
         <Button variant="secondary" onclick={handleCancel}>{tString('fileOperations.button.cancel')}</Button>
         {#if canTrashInBackground}
             <StartInBackgroundButton
@@ -544,6 +569,7 @@
         <Button variant={confirmVariant} onclick={() => void handleConfirm()}>
             {#if confirming}<span class="confirm-spinner"><Spinner size="sm" /></span>{/if}{confirmLabel}
         </Button>
+        {/if}
     {/snippet}
 </ModalDialog>
 
@@ -585,6 +611,30 @@
         margin: 0;
         font-size: var(--font-size-sm);
         color: var(--color-text-secondary);
+    }
+
+    /* The home-folder refusal, in place of the confirm UI. */
+    .refusal {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--spacing-sm);
+    }
+
+    .refusal-icon {
+        flex-shrink: 0;
+        color: var(--color-text-secondary);
+        margin-top: 1px;
+    }
+
+    .refusal-text {
+        display: flex;
+        flex-direction: column;
+        gap: var(--spacing-sm);
+    }
+
+    .refusal-text p {
+        margin: 0;
+        color: var(--color-text-primary);
     }
 
     /* Scrollable file list */

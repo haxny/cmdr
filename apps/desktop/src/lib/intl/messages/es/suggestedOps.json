@@ -7,9 +7,9 @@
   "@suggestedOps.description": {
     "sourceHash": "4d98280"
   },
-  "suggestedOps.approvalNoticeDismiss": "No volver a mostrar esto",
+  "suggestedOps.approvalNoticeDismiss": "No volver a mostrar",
   "@suggestedOps.approvalNoticeDismiss": {
-    "sourceHash": "2c23c21"
+    "sourceHash": "f6f62e0"
   },
   "suggestedOps.sweepWhen.justNow": "Sugerido ahora mismo",
   "@suggestedOps.sweepWhen.justNow": {
@@ -63,13 +63,13 @@
   "@suggestedOps.action.copy": {
     "sourceHash": "e21f935"
   },
-  "suggestedOps.action.trash": "Mover a la papelera",
+  "suggestedOps.action.trash": "{platform, select, windows {Eliminar} other {Mover a la papelera}}",
   "@suggestedOps.action.trash": {
-    "sourceHash": "9adcdf3"
+    "sourceHash": "d4f0678"
   },
-  "suggestedOps.action.delete": "Eliminar",
+  "suggestedOps.action.delete": "{platform, select, windows {Eliminar permanentemente} other {Eliminar}}",
   "@suggestedOps.action.delete": {
-    "sourceHash": "e2d0a54"
+    "sourceHash": "45efa80"
   },
   "suggestedOps.action.rename": "Renombrar",
   "@suggestedOps.action.rename": {
@@ -83,6 +83,11 @@
   "@suggestedOps.action.extract": {
     "sourceHash": "c15301c"
   },
+  "suggestedOps.groupTitle": "<actionPart>{action}</actionPart> <titlePart>{title}</titlePart>",
+  "@suggestedOps.groupTitle": {
+    "sourceHash": "201c1fc",
+    "sameAsSourceJustification": "Tags and placeholders only: Spanish puts the action verb first (Mover Instaladores antiguos), the same order as English."
+  },
   "suggestedOps.approve.move": "Mover {countText} {count, plural, one {archivo} many {archivos} other {archivos}}",
   "@suggestedOps.approve.move": {
     "sourceHash": "4c89041"
@@ -91,13 +96,13 @@
   "@suggestedOps.approve.copy": {
     "sourceHash": "e10c490"
   },
-  "suggestedOps.approve.trash": "Mover {countText} {count, plural, one {archivo} many {archivos} other {archivos}} a la papelera",
+  "suggestedOps.approve.trash": "{platform, select, windows {Eliminar {countText} {count, plural, one {archivo} many {archivos} other {archivos}}} other {Mover {countText} {count, plural, one {archivo} many {archivos} other {archivos}} a la papelera}}",
   "@suggestedOps.approve.trash": {
-    "sourceHash": "3c82946"
+    "sourceHash": "fa0db8d"
   },
-  "suggestedOps.approve.delete": "Eliminar {countText} {count, plural, one {archivo} many {archivos} other {archivos}}",
+  "suggestedOps.approve.delete": "{platform, select, windows {Eliminar {countText} {count, plural, one {archivo} many {archivos} other {archivos}} permanentemente} other {Eliminar {countText} {count, plural, one {archivo} many {archivos} other {archivos}}}}",
   "@suggestedOps.approve.delete": {
-    "sourceHash": "218cf04"
+    "sourceHash": "cfb3b70"
   },
   "suggestedOps.approve.rename": "Renombrar {countText} {count, plural, one {archivo} many {archivos} other {archivos}}",
   "@suggestedOps.approve.rename": {
@@ -139,17 +144,17 @@
   "@suggestedOps.facts.archive": {
     "sourceHash": "66f4804"
   },
-  "suggestedOps.facts.trash": "Papelera",
+  "suggestedOps.facts.trash": "{platform, select, windows {Papelera de reciclaje} other {Papelera}}",
   "@suggestedOps.facts.trash": {
-    "sourceHash": "4e42c6e"
+    "sourceHash": "7b1fc0a"
   },
   "suggestedOps.facts.severalFolders": "Varias carpetas",
   "@suggestedOps.facts.severalFolders": {
     "sourceHash": "7c32950"
   },
-  "suggestedOps.reversible.trash": "Puedes deshacerlo: {count, plural, one {va} many {van} other {van}} a la papelera",
+  "suggestedOps.reversible.trash": "{platform, select, windows {Puedes deshacerlo: {count, plural, one {va} many {van} other {van}} a la Papelera de reciclaje} other {Puedes deshacerlo: {count, plural, one {va} many {van} other {van}} a la papelera}}",
   "@suggestedOps.reversible.trash": {
-    "sourceHash": "55bf957"
+    "sourceHash": "e42e327"
   },
   "suggestedOps.reversible.moveBack": "Puedes deshacerlo: Cmdr puede {count, plural, one {devolverlo} many {devolverlos} other {devolverlos}} a su sitio",
   "@suggestedOps.reversible.moveBack": {
@@ -175,13 +180,13 @@
   "@suggestedOps.irreversible.delete": {
     "sourceHash": "e32da9a"
   },
-  "suggestedOps.noTrash": "Esta unidad no tiene papelera",
+  "suggestedOps.noTrash": "{platform, select, windows {Esta unidad no tiene Papelera de reciclaje} other {Esta unidad no tiene papelera}}",
   "@suggestedOps.noTrash": {
-    "sourceHash": "38a6adc"
+    "sourceHash": "31f0f36"
   },
-  "suggestedOps.noTrashTooltip": "La unidad donde están estos archivos no tiene papelera, así que, si lo apruebas, se eliminarán para siempre.",
+  "suggestedOps.noTrashTooltip": "{platform, select, windows {La unidad donde están estos archivos no tiene Papelera de reciclaje, así que, si lo apruebas, se eliminarán para siempre.} other {La unidad donde están estos archivos no tiene papelera, así que, si lo apruebas, se eliminarán para siempre.}}",
   "@suggestedOps.noTrashTooltip": {
-    "sourceHash": "4327cb2"
+    "sourceHash": "e13c954"
   },
   "suggestedOps.irreversible.overwrite": "Esto no se puede deshacer: reemplaza un archivo comprimido existente",
   "@suggestedOps.irreversible.overwrite": {
@@ -263,6 +268,14 @@
   "@suggestedOps.columnModified": {
     "sourceHash": "0fe1058"
   },
+  "suggestedOps.factUnknownSize": "Desconocido",
+  "@suggestedOps.factUnknownSize": {
+    "sourceHash": "b764cdc"
+  },
+  "suggestedOps.factUnknownDate": "Desconocida",
+  "@suggestedOps.factUnknownDate": {
+    "sourceHash": "b764cdc"
+  },
   "suggestedOps.factChanged": "Ha cambiado desde la sugerencia",
   "@suggestedOps.factChanged": {
     "sourceHash": "958780a"
@@ -290,10 +303,6 @@
   "suggestedOps.sourceGone": "La unidad donde estaban estos archivos ya no está, así que sus tamaños y fechas son de cuando la IA sugirió esto.",
   "@suggestedOps.sourceGone": {
     "sourceHash": "1b30de5"
-  },
-  "suggestedOps.factUnknown": "Desconocido",
-  "@suggestedOps.factUnknown": {
-    "sourceHash": "b764cdc"
   },
   "suggestedOps.includeFile": "Incluir {name}",
   "@suggestedOps.includeFile": {
@@ -428,9 +437,9 @@
   "@suggestedOps.server.sharesAffected": {
     "sourceHash": "390f931"
   },
-  "suggestedOps.indicatorTooltip": "Hay sugerencias de la IA esperando. Haz clic para revisarlas.",
+  "suggestedOps.indicatorTooltip": "{platform, select, windows {Hay sugerencias de la IA esperando. Selecciona para revisarlas.} other {Hay sugerencias de la IA esperando. Haz clic para revisarlas.}}",
   "@suggestedOps.indicatorTooltip": {
-    "sourceHash": "4508b0b"
+    "sourceHash": "3c813c4"
   },
   "suggestedOps.newNameTaken": "El nombre ya está ocupado",
   "@suggestedOps.newNameTaken": {

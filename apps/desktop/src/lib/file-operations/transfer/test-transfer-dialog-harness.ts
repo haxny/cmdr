@@ -1,5 +1,5 @@
 /** Shared IPC doubles and mount helpers for TransferDialog component tests. */
-import { vi, beforeEach, afterEach } from 'vitest'
+import { vi, expect, beforeEach, afterEach } from 'vitest'
 import { mount, unmount, tick } from 'svelte'
 import TransferDialog from './TransferDialog.svelte'
 import * as commands from '#lib/tauri-commands/index.js'
@@ -129,9 +129,9 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
       isEjectable: true,
     },
     {
-      id: 'smb://nas.local/public',
+      id: 'smb://testnas.local/public',
       name: 'NAS share',
-      path: 'smb://nas.local/public',
+      path: 'smb://testnas.local/public',
       category: 'network',
       isEjectable: false,
     },
@@ -149,6 +149,7 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
         canBeIndexed: false,
         renamesCanCopy: true,
         hasOsMountFallback: false,
+        canStoreXattrs: false,
       },
     },
   ],
@@ -177,9 +178,26 @@ export async function flushMicrotasks(rounds = 8): Promise<void> {
   }
 }
 
+/**
+ * Waits for the dialog's next debounced destination check to run and land.
+ *
+ * ❌ Not a fixed sleep past the debounce: this helper's timer starts before the mount's effect
+ * flush starts the debounce's, so a stall in that flush ate the margin and the test read the
+ * dialog before the answer arrived. A test asserting something is ABSENT would pass that way.
+ */
+export async function settleExistsCheck(): Promise<void> {
+  const asked = destinationExistsMock.mock.calls.length
+  await vi.waitFor(
+    () => {
+      expect(destinationExistsMock.mock.calls.length).toBeGreaterThan(asked)
+    },
+    { timeout: 4000 },
+  )
+  await flushMicrotasks()
+}
+
 interface MountOpts {
-  autoConfirm?: boolean
-  autoConfirmOnConflict?: string
+  presetOnConflict?: string
   onConfirm?: ConfirmFn
   onCancel?: () => void
   operationType?: 'copy' | 'move' | 'compress'
@@ -191,7 +209,7 @@ interface MountOpts {
   /** Rename mode (F2 on a big S3 folder): one source, renamed in place. */
   newName?: string
   sourcePaths?: string[]
-  /** Takes the dialog's own confirm, as the MCP `dialog confirm` does. */
+  /** Takes the dialog's own confirm, as the MCP `dialog_confirm` does. */
   registerConfirmer?: (confirm: TransferConfirmer) => () => void
 }
 
@@ -214,8 +232,7 @@ export function mountDialog(opts: MountOpts = {}): HTMLDivElement {
       sourceFolderPath: opts.sourceFolderPath ?? '/Users/test',
       sourceVolumeId: opts.sourceVolumeId ?? 'root',
       destVolumeId: opts.currentVolumeId ?? 'root',
-      autoConfirm: opts.autoConfirm ?? false,
-      autoConfirmOnConflict: opts.autoConfirmOnConflict,
+      presetOnConflict: opts.presetOnConflict,
       newName: opts.newName,
       onConfirm: opts.onConfirm ?? (() => {}),
       registerConfirmer: opts.registerConfirmer,

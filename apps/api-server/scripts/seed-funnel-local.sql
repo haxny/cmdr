@@ -1,8 +1,8 @@
 -- Deterministic seed for QA of GET /admin/funnel against a LOCAL D1.
 -- Dates are relative to `now`, so the data always lands in the funnel window.
 -- Apply to a LOCAL D1 only (after migrations):
---   wrangler d1 migrations apply cmdr-telemetry --local
---   wrangler d1 execute cmdr-telemetry --local --file=scripts/seed-funnel-local.sql
+--   wrangler d1 migrations apply TELEMETRY_DB --local
+--   wrangler d1 execute TELEMETRY_DB --local --file=scripts/seed-funnel-local.sql
 --
 -- Hand-computed expectations (with today = D0, all UTC):
 --
@@ -47,6 +47,10 @@ INSERT INTO heartbeat (anal_id, created_at, app_version, os_version, arch) VALUE
  ('anal_w', datetime('now','-1 days'), '0.25.0','15.5','aarch64'),
  -- D0 cohort: today (too young)
  ('anal_today', datetime('now'), '0.25.0','15.5','aarch64');
+
+-- `/heartbeat` keeps `install_summary` in step; a raw seed has to build it, the way migration 0031 backfills.
+INSERT OR IGNORE INTO install_summary (anal_id, first_beat_at)
+ SELECT anal_id, MIN(created_at) FROM heartbeat GROUP BY anal_id;
 
 INSERT INTO downloads (created_at, app_version, arch, country, continent, hashed_ip, source, ref) VALUES
  (datetime('now','-2 days'),'0.25.0','aarch64','US','NA','a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1','website','hn'),

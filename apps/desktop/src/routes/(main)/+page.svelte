@@ -60,6 +60,10 @@
     import type { FileEntry } from '#lib/file-explorer/types.js'
     import StatusCorner from '#lib/status-corner/StatusCorner.svelte'
     import OperationConflictDialog from '#lib/file-operations/OperationConflictDialog.svelte'
+    import ToolRollbackDialog from '#lib/file-operations/ToolRollbackDialog.svelte'
+    import ToolAskHost from '#lib/tool-ask/ToolAskHost.svelte'
+    import { abandonToolAsk } from '#lib/tool-ask/tool-ask.svelte.js'
+    import { dismissToolRollback } from '#lib/file-operations/tool-rollback.svelte.js'
     import SourcesGonePrompt from '#lib/file-operations/SourcesGonePrompt.svelte'
     import LockedSourcesPrompt from '#lib/file-operations/LockedSourcesPrompt.svelte'
     import StaleDriveDialog from '#lib/indexing/StaleDriveDialog.svelte'
@@ -75,11 +79,12 @@
     import { navCommandForMouseButton } from './mouse-nav'
     import { resolveGlobalKeyAction, unclaimedDispatchWarning } from './global-keydown'
     import { exitFullScreenOnEscape, installEscapeStopClaims } from './escape-key'
-    import { isMacOS } from '#lib/shortcuts/key-capture.js'
+    import { hasCapability } from '#lib/platform/index.js'
     import { getMessage, tString } from '#lib/intl/messages.svelte.js'
     import { showMainOnMount } from './show-main-on-mount'
     import {
         type StartupGatesContext,
+        completeOnboardingWizard,
         maybeOfferNudges,
         maybeRunWhatsNew,
         maybeShowOldMacosNotice,
@@ -94,7 +99,7 @@
     import { createMountScope } from '#lib/utils/mount-scope.js'
     import { SOFT_DIALOG_REGISTRY } from '#lib/ui/dialog-registry.js'
     import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
-    import { notifyOnboardingComplete, setOnboardingShowing } from '#lib/updates/updater.svelte.js'
+    import { setOnboardingShowing } from '#lib/updates/updater.svelte.js'
     import { setWizardShowingForDownloadNotice } from '#lib/onboarding/local-download-notice.js'
     import { initSystemStrings } from '#lib/system-strings.svelte.js'
     import { getShowFunctionKeyBar, getShowHiddenFiles } from '#lib/settings/reactive-settings.svelte.js'
@@ -506,21 +511,21 @@
 
     /**
      * Wizard finished. Reached when the user clicks "Finish" on the last step (per-step
-     * persistence is wired inside each `Step*.svelte`). Persists `isOnboarded: true` via
-     * `notifyOnboardingComplete()` so the deferred update toast can fire and we stop
-     * re-opening the wizard on next launch.
+     * persistence is wired inside each `Step*.svelte`). `completeOnboardingWizard()` persists
+     * `isOnboarded: true` (so the deferred update toast can fire and we stop re-opening the
+     * wizard on next launch) and spends the upgrade nudge, since this person saw every option.
      */
     function handleWizardComplete() {
         setOnboardingVisible(false)
         // The wizard is where someone goes to grant FDA, so re-probe on the way out: the badge
         // must disappear the moment it's earned, without waiting for a relaunch.
         void refreshFdaStatus()
-        void notifyOnboardingComplete()
+        void completeOnboardingWizard()
         // Re-attempt the "What's new" check now that onboarding is closed: a popup that
         // `wait`ed on the wizard can show on this pass (matches the update-toast re-attempt).
         void maybeRunWhatsNew(startupGatesCtx)
         // Same for the two offers, so someone finishing onboarding on the day one of them
-        // comes due isn't quietly skipped. `notifyOnboardingComplete` sets the flag
+        // comes due isn't quietly skipped. `completeOnboardingWizard` sets the flag
         // synchronously, so this pass sees it.
         void maybeOfferNudges(startupGatesCtx)
     }
@@ -824,7 +829,7 @@
 </script>
 
 <div class="page-container">
-    {#if isMacOS()}
+    {#if hasCapability('overlayTitleBar')}
         <header
             class="title-bar"
             class:dev-mode={appMode === 'dev'}
@@ -1022,6 +1027,12 @@
             </DialogBoundary>
             <DialogBoundary name="operationConflict" onClose={() => void cancelConflictPrompt(false)}>
                 <OperationConflictDialog />
+            </DialogBoundary>
+            <DialogBoundary name="toolRollback" onClose={dismissToolRollback}>
+                <ToolRollbackDialog />
+            </DialogBoundary>
+            <DialogBoundary name="toolAsk" onClose={abandonToolAsk}>
+                <ToolAskHost />
             </DialogBoundary>
             <DialogBoundary name="sourcesGone" onClose={() => void cancelSourcesGonePrompt()}>
                 <SourcesGonePrompt />

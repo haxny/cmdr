@@ -6,11 +6,11 @@ use crate::operations_host::{
     refuse_scan_preview_not_installed, wire,
 };
 use cmdr_operations::{
-    ConflictId, ConflictResolution, ConflictResolutionOutcome, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
-    MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, OperationEventSink, ReadOnlySide,
-    ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanPreviewTotals, SourcesGoneAnswerOutcome,
-    TrashRoutingAnswer, WriteOperationConfig, WriteOperationError, WriteOperationStartResult, reply_within,
-    trash_routing_for_selection,
+    ConflictId, ConflictResolution, ConflictResolutionOutcome, HomeFolderAction, LockedSourcesAnswer,
+    LockedSourcesAnswerOutcome, MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled,
+    OperationEventSink, ReadOnlySide, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult,
+    ScanPreviewTotals, SourcesGoneAnswerOutcome, TrashRoutingAnswer, WriteOperationConfig, WriteOperationError,
+    WriteOperationStartResult, reply_within, trash_routing_for_selection,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -136,7 +136,7 @@ pub async fn create_directory(
     volume_id: Option<String>,
     parent_path: String,
     name: String,
-    initiator: Option<Initiator>,
+    initiator: Initiator,
 ) -> Result<MutationReply, MutationError> {
     create_directory_replying(
         volume_id,
@@ -153,14 +153,14 @@ async fn create_directory_replying(
     volume_id: Option<String>,
     parent_path: String,
     name: String,
-    initiator: Option<Initiator>,
+    initiator: Initiator,
     on_settled: impl FnOnce(MutationSettled) + Send + 'static,
 ) -> Result<MutationReply, MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
     let expanded_parent = expand_parent(volume_id.as_deref(), &parent_path);
     reply_within(
         MUTATION_REPLY_DEADLINE,
-        engine.create_directory_managed(volume_id, expanded_parent, name, initiator.unwrap_or(Initiator::User)),
+        engine.create_directory_managed(volume_id, expanded_parent, name, initiator),
         on_settled,
     )
     .await
@@ -174,7 +174,7 @@ pub async fn create_file(
     volume_id: Option<String>,
     parent_path: String,
     name: String,
-    initiator: Option<Initiator>,
+    initiator: Initiator,
 ) -> Result<MutationReply, MutationError> {
     create_file_replying(
         volume_id,
@@ -191,14 +191,14 @@ async fn create_file_replying(
     volume_id: Option<String>,
     parent_path: String,
     name: String,
-    initiator: Option<Initiator>,
+    initiator: Initiator,
     on_settled: impl FnOnce(MutationSettled) + Send + 'static,
 ) -> Result<MutationReply, MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
     let expanded_parent = expand_parent(volume_id.as_deref(), &parent_path);
     reply_within(
         MUTATION_REPLY_DEADLINE,
-        engine.create_file_managed(volume_id, expanded_parent, name, initiator.unwrap_or(Initiator::User)),
+        engine.create_file_managed(volume_id, expanded_parent, name, initiator),
         on_settled,
     )
     .await
@@ -246,7 +246,7 @@ pub async fn move_files(
     sources: Vec<String>,
     destination: String,
     config: Option<WriteOperationConfig>,
-    initiator: Option<Initiator>,
+    initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
@@ -263,7 +263,7 @@ pub async fn move_files(
             config,
             vec![],
             None,
-            initiator.unwrap_or(Initiator::User),
+            initiator,
             // No source binding: the user picked these in the pane they are looking at.
             None,
             // No typed sides: this is the same-`root` path, where both ends are the
@@ -282,7 +282,7 @@ pub async fn delete_files(
     sources: Vec<String>,
     volume_id: Option<String>,
     config: Option<WriteOperationConfig>,
-    initiator: Option<Initiator>,
+    initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
@@ -299,15 +299,31 @@ pub async fn delete_files(
     // rejection here. The `.zip` file itself deletes on the normal path.
     let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
     engine
-        .delete_files_start(
-            events,
-            sources,
-            config,
-            volume_id,
-            initiator.unwrap_or(Initiator::User),
-            None,
-        )
+        .delete_files_start(events, sources, config, volume_id, initiator, None)
         .await
+}
+
+/// The refusal a delete, move, or rename of `sources` would meet for the person's
+/// own home folder's sake, or `None` when it may go ahead (`cmdr-operations`'
+/// `home_folder.rs`). Asked before a confirm dialog or the rename editor opens,
+/// so no confirm UI ever shows for one the engine would refuse. Cheap: a path
+/// compare plus a few `stat`s. Before `install` there's no engine, so nothing
+/// to refuse with yet; the start itself refuses then.
+#[tauri::command]
+#[specta::specta]
+pub fn check_home_folder_guard(
+    sources: Vec<String>,
+    volume_id: Option<String>,
+    action: HomeFolderAction,
+) -> Option<WriteOperationError> {
+    let engine = operations().ok()?;
+    let volume_id = volume_id.unwrap_or_else(|| "root".to_string());
+    let sources: Vec<PathBuf> = if volume_id == "root" {
+        sources.iter().map(|s| PathBuf::from(expand_tilde(s))).collect()
+    } else {
+        sources.iter().map(PathBuf::from).collect()
+    };
+    engine.home_folder_guard(&volume_id, &sources, action)
 }
 
 /// Moves files to macOS Trash. Same events as `move_files` but with `operationType: trash`.
@@ -318,7 +334,7 @@ pub async fn trash_files(
     sources: Vec<String>,
     item_sizes: Option<Vec<u64>>,
     config: Option<WriteOperationConfig>,
-    initiator: Option<Initiator>,
+    initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
@@ -332,11 +348,7 @@ pub async fn trash_files(
     let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
     engine
         .trash_files_start(
-            events,
-            sources,
-            item_sizes,
-            config,
-            initiator.unwrap_or(Initiator::User),
+            events, sources, item_sizes, config, initiator,
             // No source binding: the user picked these in the pane they are looking at.
             None,
         )
@@ -395,6 +407,9 @@ pub async fn start_scan_preview(
     // Which dialog this walk serves: a transfer's also builds its live tree,
     // a compress's samples a compressed-size estimate (local sources only).
     purpose: ScanPreviewPurpose,
+    // What the transfer will leave out, so the totals match what it writes
+    // (`cmdr_fs::mac_only_files`). `None` (a delete) is `Include`.
+    mac_only_files: Option<cmdr_fs::mac_only_files::MacOnlyFiles>,
 ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
     let volume_id = source_volume_id.unwrap_or_else(|| "root".to_string());
     let is_local = volume_id == "root";
@@ -413,7 +428,15 @@ pub async fn start_scan_preview(
     let Ok(engine) = operations() else {
         return Ok(refuse_scan_preview_not_installed(&*events));
     };
-    Ok(engine.start_scan_preview(events, sources, source_volume, volume_id, progress_interval, purpose))
+    engine.start_scan_preview(
+        events,
+        sources,
+        source_volume,
+        volume_id,
+        progress_interval,
+        purpose,
+        mac_only_files.unwrap_or_default(),
+    )
 }
 
 #[tauri::command]
@@ -631,7 +654,7 @@ mod tests {
             Some(volume_id.to_string()),
             "/docs".to_string(),
             "photos".to_string(),
-            None,
+            Initiator::User,
             on_settled,
         )
         .await;
@@ -660,7 +683,7 @@ mod tests {
             Some(volume_id.to_string()),
             "/docs".to_string(),
             "taken".to_string(),
-            None,
+            Initiator::User,
             on_settled,
         )
         .await;
@@ -689,7 +712,7 @@ mod tests {
             Some(volume_id.to_string()),
             "/docs".to_string(),
             "quick".to_string(),
-            None,
+            Initiator::User,
             on_settled,
         )
         .await;

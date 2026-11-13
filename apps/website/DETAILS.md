@@ -126,15 +126,21 @@ was deleted.)
   `stripEmptySrcsetIntegration` (`src/plugins/strip-empty-srcset.ts`) removes it at `astro:build:done` (a rehype plugin
   can't — Astro injects the srcset after user plugins run).
 - **External links**: `rehype-external-links` auto-adds `target="_blank" rel="noopener noreferrer"`
+- **Changelog rendering**: `src/lib/changelog.ts` linkifies `CHANGELOG.md`'s bare commit hashes
+  (`scripts/check/checks/DETAILS.md` § "CHANGELOG commit refs") and gives each release heading the anchor `v<version>`,
+  like `#v0.58.0`. ❌ Don't change that form: the app's security notices link to it from already shipped builds
+  (`apps/desktop/src-tauri/src/security_advisories/DETAILS.md`). The dots are why `.htmlvalidate.json` sets `valid-id`
+  to `relaxed`: HTML allows them, the rule's stricter default doesn't. `scroll-margin-top` on the page's `h2` keeps a
+  jumped-to heading clear of the fixed header.
 - **Download dropdown**: the split-button + arch menu. `DownloadButton.astro` holds only markup (variants
   `hero`/`card`/`header`/`mobile`/`pricing`); its styling is global in `src/styles/download-button.css` and its
   open/close + keyboard JS is a global `astro:page-load` script in `Layout.astro`, both keyed off
   `[data-download-split-btn]`/`[data-download-chevron]`/`[data-download-dropdown]`. Arch auto-detection (the recommended
   ✓) is a separate inline script in `Layout.astro`. Because all three are global and attribute-driven, the dropdown also
   works when the `rehypeDownloadDropdown` plugin (`src/plugins/download-dropdown.ts`) emits an inline copy into a blog
-  post from the `[download](cmdr:download)` marker. That plugin must run after `rehype-external-links` (so its GitHub
+  post from the `[download](cmdr:download)` marker. That plugin must run after `rehype-external-links` (so its mirror
   links don't get `target="_blank"`) and reads `public/latest.json` directly, mirroring `src/lib/release.ts`'s
-  GitHub-fallback URL/size logic.
+  no-download-base URL/size logic (direct links to `download.getcmdr.com`).
 - **`public/latest.json` is live only in production.** The committed copy is frozen (dev and the check lanes build with
   it, so they never touch the network for it). The Docker build overwrites it with the live update manifest, the
   `latest.json` of the GitHub release marked "Latest" (`scripts/fetch-live-manifest.ts`), and a failed fetch fails the
@@ -154,7 +160,8 @@ was deleted.)
   a 200 (search engines treat that as a soft 404, and a broken link looks fine).
 - **Security headers**: every `nginx.conf` location that serves content includes `nginx-security-headers.conf` (copied
   to `/etc/nginx/snippets/` by the Dockerfile), because nginx drops server-level `add_header`s in any location that sets
-  its own. It carries the only copy of the CSP. `connect-src` has to list every origin the site's JS fetches
+  its own. It carries the site's only copy of the CSP (`/demo/` has its own, § Browser demo), and pulls the headers both
+  share from `nginx-security-headers-base.conf`. `connect-src` has to list every origin the site's JS fetches
   (`api.getcmdr.com` for likes and `?r=` codes, remark42, Paddle): the browser blocks the rest before the request
   leaves, and nothing in dev shows it, since Astro's dev server and the Playwright E2E serve no CSP. The blog's like
   button shipped that way and never worked until the origin was added. Two guards: the `website-csp-connect-src` check
@@ -179,8 +186,9 @@ was deleted.)
   PostHog, the deploy hook) and nginx's `/download/latest` redirects stay uncached. Every deploy purges the zone
   (`infra/deploy-webhook/deploy-website.sh`). Link-preview bots (`TelegramBot`, `Twitterbot`, and so on) skip the edge
   cache, so they always reach nginx's access log; human page views served from the edge don't, and Umami counts them.
-  nginx doesn't compress: Cloudflare only compresses with Brotli or zstd when the origin sends plain bytes. The rule
-  itself lives in the infra repo (`cloudflare/getcmdr.com-cache.tf`).
+  nginx doesn't compress: Cloudflare only compresses with Brotli or zstd when the origin sends plain bytes (the demo's
+  precompressed bundle is the one exception, § Browser demo). The rule itself lives in the infra repo
+  (`cloudflare/getcmdr.com-cache.tf`).
 - **Always-latest download links**: `getcmdr.com/download/latest/<arch>` (and bare `/download/latest`, which hands out
   the universal build) is an nginx `return 302` to the API server's `/download/latest/<arch>`, query string preserved so
   `?ref=` and `?src=` survive. It lives in `nginx.conf`, not Astro, because a static build can only emit a meta-refresh
@@ -197,11 +205,27 @@ was deleted.)
   is genuinely needed, and note that markup inside those strings gets no `data-astro-cid-…` scope attribute: it can't be
   targeted by the page's scoped `<style>`. Style such elements globally or wrap them in a classed span the template
   owns.
+- **Testimonials** (`src/components/Testimonials.astro`): the home page shows three cards out of the full list. Every
+  quote is in the built HTML, CSS hides all but the first three, and an inline script shuffles the cards on each load
+  (so no-JS visitors see the first three). Tests must never assume which three are visible: assert on the whole section
+  (`toContainText` reads hidden cards) or on the visible count. Avatars are local copies under
+  `src/assets/testimonials/`, never hotlinks.
 - **RSS autodiscovery**: `<link>` tag in `Layout.astro`
 - **Agent-facing endpoints**: `src/pages/llms.txt.ts` (concise) and `llms-full.txt.ts` (detailed) describe Cmdr for AI
-  agents; each blog post also has a Markdown mirror at `/blog/{slug}/index.md`. Keep the llms files in sync when product
-  facts (pricing, features, system requirements) change. nginx serves `.md` as `text/markdown` via a dedicated location
-  block in `nginx.conf`.
+  agents; each blog post also has a Markdown mirror at `/blog/{slug}/index.md`. `llms-full.txt`'s feature list is
+  generated from `feature-status.json` (grouped by `src/lib/features-page.ts`), so it follows the JSON on its own; keep
+  the rest of both files in sync by hand when product facts (pricing, features, system requirements) change.
+- **Language count**: every page that states how many languages Cmdr speaks (the landing tour, `/features`, both llms
+  files, the accessibility report) reads `shippedLanguageCount` from `src/lib/shipped-languages.ts`, which counts the
+  desktop's generated shipped-locale table at build time. ❌ Never type the number. Copy the build can't reach (blog
+  posts, `brand/listings/`) is held to it by `copy-language-count` (`scripts/check/checks/DETAILS.md` § Language count
+  in public copy). Gotcha: the site deploys from `main`, so a catalog landing there raises the number before a release
+  ships it; `docs/guides/trust-page-review.md` once caught "12 languages" live while the app shipped 11.
+- **`/features`**: one `ShowcaseSection` chapter per area, each with its product clips (every `CLIP_SLUGS` slug once)
+  and then that area's `FeatureCards` (masonry columns, since the notes run from one line to ten). Chapter placement and
+  the JSON completeness check live in `src/lib/features-page.ts`; the hairline between chapters comes from
+  `ShowcaseSection` itself, so the landing tour and this page share it. nginx serves `.md` as `text/markdown` via a
+  dedicated location block in `nginx.conf`.
 - **Sample MDM files**: `public/mdm/` holds the sample `.mobileconfig` profile and the bare `.plist` linked from
   `/trust#mdm`. nginx's `/mdm/` location gives them `application/x-apple-aspen-config` and `application/x-plist` (the
   default mime table knows neither). The page's key list renders from `managedPreferenceKeys` in `src/lib/trust-mdm.ts`.
@@ -230,8 +254,9 @@ Using it:
 
 - `<Icon name="rocket" size={40} />`. Default gold comes from `.icon { color: var(--color-accent) }` plus Lucide's
   `currentColor` stroke; recolor by passing a `class` (e.g. a Tailwind `text-text-secondary`).
-- When a data array feeds `<Icon name={…}>` (the `Features.astro` / `features.astro` grids), type its `icon` field as
-  `IconName` via `satisfies { …; icon: IconName }[]` so a bad name is a compile error at the data site.
+- When a data array feeds `<Icon name={…}>` (the `src/lib/features-page.ts` card map, the `Showcase.astro` reach strip),
+  type its `icon` field as `IconName` via `satisfies { …; icon: IconName }[]` so a bad name is a compile error at the
+  data site.
 - **Size is applied as CSS `width`/`height`, never as width/height attributes.** Lucide glyphs already ship
   `width="1.2em" height="1.2em"`; passing width/height props too emits duplicate attributes, which `html-validate`'s
   `no-dup-attr` rejects (it runs over `dist/**/*.html`). `Icon.astro` sizes via a scoped `.icon :global(svg)` rule.
@@ -269,6 +294,207 @@ All pages support both light and dark mode. Users can override their system pref
 
 **Decision/Why**: The dual-selector pattern (media query + `data-theme` attribute) ensures the site works correctly
 without JS (falls back to system preference) while supporting explicit overrides via the toggle.
+
+## Name pronunciation
+
+The hero says how to pronounce "Cmdr" right under the headline (`NamePronunciation.astro`): a dictionary-style line,
+"Cmdr /kəˈmændər/", whose dropped letters hop in to spell "Commander" once on load, on hover or focus, and on a click,
+which also plays David saying the word.
+
+- **Both spellings on purpose**: the phonetic one signals "this is a pronunciation", the spelled-out word is what most
+  people can read. Screen readers get one sentence from the button's `aria-label`; the visuals are `aria-hidden`.
+- **The sound is a recording, never browser speech**: `speechSynthesis` sounds different on every device and is silent
+  where no voice is installed. `public/audio/commander.mp3` (mono, about 12 KB) is fetched on the first click only.
+- **Re-recording it**: capture with macOS's own recorder (`AVAudioRecorder`); ffmpeg's `avfoundation` input dropped
+  audio chunks about every 0.1 s (verified on macOS 27.0, ffmpeg from Homebrew, 2026-11-12, by spectrogram). Then cut to
+  the word, `highpass=f=85`, `afftdn`, short fades, gain to a −2 dB peak, and encode with `libmp3lame -q:a 3`.
+- **The speaker pulse ends on a beat boundary** (`animationiteration`), and its keyframes name only the peak, so it
+  comes to rest at whatever the icon rests at (plain or the hover tilt) with no snap.
+- **Reduced motion**: nothing animates, so the word stays spelled out.
+
+## Product clips
+
+The landing page leads with short screen recordings of the app (`Showcase.astro`, order and pitch from issue #693):
+trust (copy and rollback, the queue), reach (two clips plus a card strip), multi-rename, the viewer, optional AI, and
+craft. The markup and styles are `ProductClip.astro`; its browser runtime is `src/client/product-clip-player.ts`, which
+the component's `<script>` imports. `src/client/` is where a component's script goes once it outgrows inline; eslint
+gives it browser globals.
+
+- **Files**: `pnpm marketing:clips` (apps/desktop) writes `public/clips/{slug}-{light,dark}-{av1,h264}.mp4`, a
+  `{slug}-{theme}.webp` poster per theme, and `clips.json` (`{ clips: [{ slug, width, height, duration, themes }] }`).
+  The contract and the "available" rule (manifest entry, both H.264 files, and both posters; AV1 optional) live in
+  `src/build/product-clips.ts`, read at build time.
+- **Player** (`ProductClip.astro`): no `src` until the clip scrolls near the viewport, then AV1 with H.264 as the
+  fallback (Safari decodes AV1 only in hardware), for the active theme. A theme toggle swaps the files and keeps the
+  position. Offscreen pauses. A play/pause button is always reachable (WCAG 2.2.2); with `prefers-reduced-motion` the
+  clip waits on its poster until clicked. Posters are lazy `<img>` pairs hidden per theme by CSS, so only the visible
+  one downloads, the same reasoning as the hero's background images.
+- **Progress and scrubbing**: a 2 px accent line along the bottom shows the position, redrawn per animation frame only
+  while playing (with reduced motion it steps on `timeupdate` instead of gliding). The whole frame is a `role="slider"`
+  overlay with `touch-action: pan-y`: a press without travel toggles play, a horizontal drag seeks relative to where it
+  started (full width spans the clip) and pauses only for the drag's length, and when focused, arrows (1 s), Page
+  Up/Down (5 s), Home, and End seek while Space and Enter toggle. A seek before the clip has loaded loads it first.
+  **Decision/Why**: the slider carries the clip's description through `aria-describedby`, so the `<video>` stays
+  `aria-hidden` (html-validate rejects naming a video) and the slider and the play/pause button are the honest controls.
+- **Key captions** (KeyCastr-style): an optional `public/clips/{slug}-{theme}.keys.json` (`{ keys: [{ at, label }] }`,
+  `at` in seconds from the encoded clip's start) is read at build time by `parseClipKeys`, which drops invalid entries,
+  and lands on the clip as `data-keys-{theme}`. The player shows the presses from the last 1.6 s as a row of caps in the
+  bottom tenth (up to five, newest last), sized in container units so phone and desktop match, with a short pop-in and a
+  fade over the last 0.4 s. It's computed from `currentTime`, never from events, so scrubbing, seeking, looping, and a
+  theme swap (each theme has its own timings) need nothing special. Reduced motion drops the pop and the fade. The
+  overlay is `aria-hidden` (the description covers it) and waits for `data-ready`. `/clip-fixture`
+  (`src/pages/clip-fixture.astro`, keys from `src/fixtures/clip-keys.json`, unlinked, `noindex`, out of the sitemap)
+  lets the E2E test timing without depending on recorded keys.
+- **Third-party media in a recording** gets a `credit` prop on its `ProductClip` (kind, linked title, author, linked
+  license), rendered as a small tertiary line under that clip only. No clip carries one right now.
+- **Window chrome is CSS**: the recordings have no alpha, so the rounded corners, hairline rim, and shadow come from
+  `.clip-window`.
+- **A missing clip** (no manifest entry, or a missing H.264 file or poster) renders a placeholder card labeled as one,
+  so a half-recorded set never breaks the build. The homepage E2E asserts every landing clip renders as a video, which
+  catches a `clips.json` shape drift that would silently turn them all into placeholders; only `reach-network` and
+  `reach-devices` may be placeholders while they wait to be recorded.
+
+## Browser demo
+
+`/demo/` serves the real desktop frontend on a fake backend, with the listing engine built to WASM (issue #302; the app
+side is `apps/desktop/src/lib/demo/CLAUDE.md`, the engine `crates/cmdr-listing-wasm/CLAUDE.md`). The home page's hero
+embeds it (below), and `/demo/` is a page of its own too, in the sitemap and `llms.txt`.
+
+- **Indexing**: search engines list `/demo/` and nothing else under it. The app's own routes (`/demo/settings` and the
+  like, its secondary windows) get the same page from the SPA fallback, so the page's canonical link names `/demo/`, and
+  nginx sends `X-Robots-Tag: noindex, nofollow` for every path under `/demo/` except the page itself (`$demo_robots` in
+  `nginx.conf`, read off `$request_uri`, since `try_files` rewrites `$uri`). The sitemap lists `/demo/` through
+  `customPages` in `astro.config.ts`, only on a `CMDR_WEBSITE_DEMO=1` build, and its `filter` drops any other `/demo/`
+  URL. `website-docker-build` probes the header both ways when a local demo is built.
+
+- **The hero embed** (`src/components/HeroLiveDemo.astro`): a same-origin iframe of `/demo/` at a fixed desktop size,
+  scaled to fit a tilted window. The iframe gets its `src` only after the page's `load` and an idle callback, so the
+  demo's bundle and WASM engine never count against the home page's own load or its Lighthouse scores. Same-origin is
+  load-bearing: the script reads pointer moves inside the frame (for the glow and the lean) and catches the first
+  `pointerdown` there. The app focuses its pane on boot, so the script hands focus back to the page until the visitor
+  clicks into the frame or tabs to it; otherwise Space and the arrows on the home page would drive the app. It's live on
+  phones too, with a narrower layout (`--demo-w` / `--demo-h`) so its text stays legible. The site CSP's
+  `frame-src 'self'` (`nginx-security-headers.conf`) is what lets it load in production.
+- **Dev**: `pnpm dev` serves `/demo/` from `apps/desktop/build-demo/` (a dev-server middleware in `src/plugins/demo.ts`,
+  file else app page, like nginx), so the hero is live locally once `pnpm build:demo` has run; without it, the window
+  shows a one-line "no demo build" note.
+
+- **Build**: `pnpm build:demo` at the repo root (the WASM engine, then `apps/desktop`'s `build:demo` into
+  `apps/desktop/build-demo/`). Then `CMDR_WEBSITE_DEMO=1 pnpm build` here: `src/plugins/demo.ts` copies it into
+  `dist/demo/`, gives the page its own `<title>`, description, canonical link, and link-preview tags (`demoPageHead`;
+  the copy is a draft David reviews), and writes `nginx-generated/csp-demo-script-hashes.conf` (the page's inline-script
+  hashes). With the flag set, a missing demo build fails the site build; without it, the site builds as always and the
+  snippet is written empty.
+- **Decision: opt-in, not part of every `pnpm build`.** The demo needs Rust, the wasm32 target, `wasm-bindgen`, and Go,
+  so building it on every website build would put that toolchain under the website checks, local dev, and Lighthouse.
+  The places that ship or test the site set the flag: the Dockerfile (on by default) and CI's `website` job.
+- **Decision: CI builds it, the server only copies it.** The Hetzner box also runs Caddy, Umami, Photato, and the
+  grocery apps, and the demo's Vite build alone peaks around 1.7 GB RSS (with 2.6 GB free and no swap, 2026-11-04), so a
+  Rust or Vite build there risks OOM-killing them. The release pipeline pushes the bundle as a `FROM scratch` image
+  (`demo-image.Dockerfile`) to `ghcr.io/getcmdr/cmdr-demo`, with `GITHUB_TOKEN` and `packages: write` (no new secret).
+  The deploy keeps `--no-cache`.
+- **Decision: the demo ships at release cadence.** The site serves the LAST RELEASE's demo, not `main`'s. Building it
+  per land put ~4 min of wasm builds in the Rust lane and a demo build in the website lane on every land run, for a page
+  that shows what users can download, which is the release. `release-pipeline.yml`'s `demo` job builds both wasm engines
+  with the listing engine's smoke run and golden traces (`desktop-rust-listing-wasm`, `desktop-rust-viewer-wasm`), runs
+  `pnpm build:demo` on the tagged sources, runs the full demo suite against it, pushes `cmdr-demo:<tag>`, and attests it
+  (SLSA provenance naming `release-pipeline.yml`, pushed beside the image). `publish` needs it, so a release whose demo
+  doesn't build or pass doesn't ship. The nightly CI run also builds both engines (`rust-lane.yml`'s `wasm` job) and the
+  demo with its full suite (`website-lane.yml`'s `demo-suite` job), so a host-only dep reaching the engine or a change
+  that breaks the demo surfaces the next morning, not on release day. A change to the desktop frontend or the engine
+  reaches `/demo/` with the next release; a change to the site itself still deploys on land.
+- **Decision: the source of truth is GitHub's "Latest" release, resolved at use.** `scripts/released-demo.sh` reads the
+  Latest release's tag, resolves `cmdr-demo:<tag>` to its digest, and runs `gh attestation verify` against
+  `release-pipeline.yml` as signer, so a tag moved by anything but the release pipeline is refused. Why this over a file
+  the release commits: "Latest" is already the one pointer to the live release (the site's `latest.json` and the release
+  guard read it, `docs/guides/releasing.md`), `publish` flips it only after the demo exists, a rollback
+  (`RELEASE_REPUBLISH_TAG`) moves the demo with it, and `main` only takes commits CI passed, so a release commit there
+  would need a land of its own. Releases up to 0.59.0 published no image: the script maps them to the demo `main`
+  deployed at the cutover, pinned by digest in the script.
+- **Decision: the build pins the image by digest.** The Dockerfile's `demo-bundle` stage is
+  `FROM ghcr.io/getcmdr/cmdr-demo@sha256:${DEMO_IMAGE_DIGEST}` (a tag can be moved, and Scorecard's Pinned-Dependencies
+  accepts this `@sha256:${ARG}` form). The deploy sends the digest, with the release tag for the log, in the HMAC-signed
+  webhook payload (the signature covers the whole body); `hooks.json` passes them to `deploy-website.sh` as
+  `DEMO_IMAGE_DIGEST` and `DEMO_VERSION`. Two senders: `ci.yml`'s `deploy-website` (a land that touched the site; it
+  runs `released-demo.sh`) and the release pipeline's `publish` (the new release's `latest.json` and demo, by the digest
+  its `demo` job pushed).
+- **The image must be public**: the server pulls anonymously. GHCR may create the `cmdr-demo` package private on its
+  first push; then David sets it public once at github.com/orgs/getcmdr/packages/container/cmdr-demo/settings. The
+  release's `demo` job checks an anonymous pull before the release can publish and names that page when it fails.
+- **Local builds**: `CMDR_WEBSITE_DEMO=1 pnpm build` reads `apps/desktop/build-demo/` directly. A local Docker build
+  passes that dir as a named build context for the placeholder ref the Dockerfile names without a digest:
+  `--build-context ghcr.io/getcmdr/cmdr-demo@sha256:<64 zeros>=apps/desktop/build-demo` (what `website-docker-build`
+  does; without a local demo it uses an empty dir and `CMDR_WEBSITE_DEMO=0`).
+- **Changing the webhook**: the listener reads `hooks.json` only at start (no `-hotreload`), so a change to it takes a
+  `sudo systemctl restart deploy-webhook` on the server after it lands, then a redeploy (`workflow_dispatch`).
+- **CI**: the website lane's `demo` job (`.github/workflows/website-lane.yml`) runs `released-demo.sh`, unpacks that
+  image on the bare runner (`docker buildx build --output type=local`; its `site` job runs inside the Playwright image,
+  which has no Docker), and hands the files over as an artifact, so the site's build, the demo smoke, and Lighthouse see
+  exactly the `/demo/` the deploy ships (the full demo suite runs elsewhere: the tests bullet below). The `website`
+  filter carries no demo source: a frontend or engine change doesn't run the lane. The lane's verdict therefore also
+  rides on which release is Latest, which its marker doesn't hash; the nightly full run (no markers) re-tests the site
+  against the current one.
+- **Serving** (`nginx.conf`): `/demo` redirects to `/demo/`; `/demo/_app/immutable/` is content-hashed (a year,
+  immutable, and a bare 404 when missing: no body, the demo's headers, never the site's HTML 404 page, so the demo's
+  loader can tell a stale chunk name in an old tab from a real failure); anything else under `/demo/` is the file or,
+  failing that, the app page, so a deep link or reload boots the app. `website-docker-build` starts the built image and
+  probes the bare 404 (`websiteServingProbes` in `scripts/check/checks/website-docker.go`). nginx's own mime table
+  serves `.wasm` as `application/wasm` (verified in `nginx:alpine` 1.31.6, `curl -I`, 2026-11-04).
+- **Precompressed Brotli**: `pnpm build:demo` ends with `apps/desktop/scripts/precompress-demo.ts`, which writes a
+  quality-11, 16 MiB-window `<file>.br` next to every `.wasm`, `.js`, and `.css` of 10 KiB or more under
+  `_app/immutable/` (57 files, 21,571,685 → 5,034,366 bytes, about 20–40 s on a Mac, 2026-11-04). The engine `.wasm`
+  goes out as 2,571,369 bytes instead of 9,358,817. It runs in CI with the rest of the demo build, so the `.br` files
+  ship inside the demo image and the server only copies them.
+  - nginx serves them with no third-party module (`nginx-demo-precompressed.conf`, included by one location per type
+    under `/demo/_app/immutable/`): a `map` turns `Accept-Encoding: br` into a `.br` suffix, `try_files $uri.br $uri`
+    falls back to the plain file, a per-location `types` gives the twin its original's Content-Type, and
+    `Content-Encoding: br` follows the file actually served, with `Vary: Accept-Encoding` on both. Verified in
+    `nginx:alpine` 1.31.6 (`curl -D -` with `br`, `gzip`, and `identity`; the `br` body decoded byte-identical; a file
+    with no twin went out plain and unlabeled; 2026-11-04).
+  - **Cloudflare must pass the origin's `br` through.** Its docs say it asks the origin with `accept-encoding: br, gzip`
+    and keeps an origin's `br` for visitors that accept it, as long as no content-rewriting feature touches the response
+    (developers.cloudflare.com/speed/optimization/content/compression/, read 2026-11-04). If it ever stops, nginx
+    answers plain and the edge compresses as before, so nothing breaks; the page only downloads more.
+  - **The post-deploy check**: `content-encoding: br` alone proves nothing, since the edge's own Brotli says the same.
+    The tell is the ETag: when Cloudflare compresses, it weakens the origin's ETag to `W/"…"`; a passed-through `.br`
+    keeps nginx's strong `"<mtime>-<size in hex>"`, and that size is the `.br` file's. Run
+    `curl -s https://getcmdr.com/demo/ | grep -o '/demo/_app/immutable/[^"]*\.js' | sort -u | while read -r p; do echo "$(curl -sI -H 'Accept-Encoding: br' "https://getcmdr.com$p" | tr -d '\r' | grep -i '^etag:') $p"; done`
+    and every chunk of 10 KiB or more should print a strong `etag: "…"`; a `W/` there means the edge recompressed it.
+    Before this shipped, `chunks/IoygyzeY.js` (646,867 bytes) went out as 166,052 bytes of edge Brotli with
+    `etag: W/"6aebaa25-9ded3"`; its quality-11 twin is 137,492 bytes, 17% smaller (2026-11-04). For the engine, find
+    `cmdr_listing_wasm_bg.<hash>.wasm` in the browser's network tab on `/demo/` (it loads lazily, so the page's HTML
+    doesn't name it) and `curl -sI -H 'Accept-Encoding: br'` it the same way.
+- **Headers**: `nginx-demo-security-headers.conf` replaces the site's CSP for `/demo/` only, sharing the rest via
+  `nginx-security-headers-base.conf`. The policy and why each part is there are in that file's header. Verified in the
+  built image with Chromium (2026-11-04): no CSP violation on boot, `WebAssembly.instantiate` allowed under `/demo/` and
+  refused under the site's own policy. It also sends the `X-Robots-Tag` (the Indexing bullet above).
+  `frame-src 'self' blob:` because the demo's secondary windows (Settings) are same-origin iframes of `/demo/<route>`,
+  and Chrome's PDF viewer checks `frame-src` for the viewer's `blob:` PDF; `frame-ancestors 'self'` lets our own pages
+  embed the demo. `connect-src 'self'` refuses a `data:` URL, so the demo's media imports are never inlined
+  (`apps/desktop/src/lib/demo/DETAILS.md` § Viewer media).
+- **Tests: a smoke on every land, the full suite against a demo of the same sources.** Both run against `dist/` like
+  every website E2E (so without nginx's headers; the CSP is verified by hand as above), skip locally when `dist/demo/`
+  isn't built, and fail in CI when it's missing. Locally they need Playwright's Chromium
+  (`pnpm exec playwright install chromium` here, once). Playwright projects split them (`playwright.config.ts`):
+  - `e2e/demo-smoke.spec.ts` (boots without a page error, is indexable with its description and canonical link, is the
+    sitemap's only `/demo/` URL, lists the home folder) is in the `chromium` project with every other spec, so
+    `website-e2e` runs it in the website lane against the RELEASED demo. It asks only what every release's demo answers;
+    the page's `<head>` and the sitemap come from the site's own build (`demoPageHead`), never the image, so those
+    asserts track `main`. The deep routes' `noindex` is an nginx header, so `website-docker-build` probes it instead.
+  - `e2e/demo.spec.ts` is everything else (⌘F, file operations, the queue and the operation log, Multi-Rename, drops, a
+    full disk via `/demo/?free=1000`, touch), the `demo` and `demo-mac` projects with the smoke (a Windows visitor and a
+    Mac one: the demo answers each with their own OS's keys and copy, so the spec asks `visitorOf` in
+    `e2e/demo-support.ts` which to press and expect), run by `website-demo-e2e` (CI-only) against a demo built from the
+    same sources: in the release pipeline's `demo` job before it publishes (a failure blocks the release), and in the
+    nightly full run's website `demo-suite` job (a failure reaches the CI health digest). **Why**: the land path tests
+    the released image, which predates `main`'s frontend, so a test of a new demo feature failed every land run until
+    the next release (land run 42134174874, 2026-11-06, two Multi-Rename cells). Both jobs prepare through
+    `.github/actions/website-demo-suite`. Locally: `pnpm build:demo`, `CMDR_WEBSITE_DEMO=1 pnpm build` here, then
+    `pnpm check website-demo-e2e`.
+- **Other dist checks skip `dist/demo/`**: `.htmlvalidateignore` (the desktop's `app.html` conventions differ) and
+  `website-dead-links` (Vite hashes its own asset names, so the `?v=` rule doesn't apply). A build without the demo (no
+  `CMDR_WEBSITE_DEMO=1`) can't judge links INTO `/demo/` either, like the hero's, so `website-dead-links` skips those
+  until `dist/demo/index.html` exists, and checks them once it does.
 
 ## Typed linting
 
@@ -427,7 +653,8 @@ can't show.
 - `fixture-dropdown`: the in-prose download dropdown, opened, clipped to itself.
 - `home-fold`: `/` at viewport size (nav, hero, split button, theme toggle).
 - `pricing-tiers`: the `[data-visual="pricing-tiers"]` grid.
-- `footer`: the `<footer>`, which is shared sitewide, so one shot covers every page.
+- `footer`: the `<footer>` on `/visual-fixture`. It's shared sitewide, so one shot covers every page; shot on `/`, it
+  churned with every landing edit (its top lands on a fractional pixel below the copy).
 
 **Two rules keep the set from regrowing.**
 
@@ -488,6 +715,14 @@ verification together.
     run the script with no arguments; an empty "Changed baselines:" list is the proof CI will pass.
 - The container installs and builds into anonymous volumes and chowns the written PNGs back, so it never overwrites the
   caller's macOS `node_modules`/`dist`. Requires Docker; a stopped Docker aborts before any change.
+- pnpm comes from `npm ci` on `scripts/pnpm-bootstrap/` (a `package.json` + `package-lock.json` holding only `pnpm`,
+  with integrity hashes), copied to `/opt` in the container first; `apps/website/Dockerfile` installs its pnpm the same
+  way. The Playwright images from v1.65.0 ship Node 26, which has no corepack (verified with
+  `docker run --rm <image> sh -c 'which corepack'`, 2026-11-10). `npm ci` keeps it hash-pinned:
+  `npm install --global pnpm@<v>` would be a new OpenSSF Scorecard Pinned-Dependencies finding. The manifest is a second
+  pnpm pin, so Renovate's `pnpm` group moves it with `packageManager` and `website-pnpm-bootstrap-in-step` fails when
+  they differ. To bump by hand: edit its `package.json`, then `npm install --package-lock-only` in that dir. It sits
+  outside the pnpm workspace (`apps/*` doesn't reach it).
 - `--full` sets `VISUAL_FULL=1`, which swaps in a `snapshotPathTemplate` (playwright.config.ts) pointing at the
   gitignored `e2e/visual-full-snapshots/` and shoots every real page full-page in both themes (~7 MB). It's the coverage
   the region set gives up: capture before an Astro major upgrade, upgrade, re-run to compare, then delete the dir.

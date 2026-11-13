@@ -7,13 +7,9 @@
   "@main.instanceLock.alertBody": {
     "sourceHash": "84f0191"
   },
-  "main.upgradeNudge.mac": "我们新增了入门引导选项。打开 Cmdr > 入门引导… 来查看。",
-  "@main.upgradeNudge.mac": {
-    "sourceHash": "439adfd"
-  },
-  "main.upgradeNudge.other": "我们新增了入门引导选项。打开命令面板并运行入门引导… 来查看。",
-  "@main.upgradeNudge.other": {
-    "sourceHash": "5afe1d2"
+  "main.upgradeNudge": "{platform, select, macos {我们新增了入门引导选项。打开 Cmdr > 入门引导… 来查看。} other {我们新增了入门引导选项。打开命令面板并运行入门引导… 来查看。}}",
+  "@main.upgradeNudge": {
+    "sourceHash": "b28cac1"
   },
   "main.dockPinNudge.title": "要把 Cmdr 留在程序坞里吗？",
   "@main.dockPinNudge.title": {
@@ -83,6 +79,54 @@
   "@main.revealNudge.notTurnedOn": {
     "sourceHash": "0f572c0"
   },
+  "main.finderExtensionNudge.title": "要把“在 Cmdr 中打开”添加到 Finder 右键菜单吗？",
+  "@main.finderExtensionNudge.title": {
+    "sourceHash": "b47335f"
+  },
+  "main.finderExtensionNudge.body": "这样，从启动磁盘上的任何文件或文件夹，只要点按一下就能打开 Cmdr。这会添加一个小进程，和 Finder 一起运行。",
+  "@main.finderExtensionNudge.body": {
+    "sourceHash": "ef5022c"
+  },
+  "main.finderExtensionNudge.switchBackNote": "随时可以在设置里改回来。",
+  "@main.finderExtensionNudge.switchBackNote": {
+    "sourceHash": "48c2bca"
+  },
+  "main.finderExtensionNudge.decline": "不用了，谢谢",
+  "@main.finderExtensionNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.finderExtensionNudge.accept": "好，添加",
+  "@main.finderExtensionNudge.accept": {
+    "sourceHash": "606fdf7"
+  },
+  "main.finderExtensionNudge.turnedOn": "“在 Cmdr 中打开”已经在 Finder 右键菜单里了。",
+  "@main.finderExtensionNudge.turnedOn": {
+    "sourceHash": "1c90e85"
+  },
+  "main.finderExtensionNudge.notTurnedOn": "Cmdr 这次没能添加这个菜单项。想再试的话，开关在设置里。",
+  "@main.finderExtensionNudge.notTurnedOn": {
+    "sourceHash": "fe4bc3f"
+  },
+  "main.revealNotShown.notAnswering": "无法显示“{name}”：它所在的驱动器或服务器没有响应。",
+  "@main.revealNotShown.notAnswering": {
+    "sourceHash": "b5b72c5"
+  },
+  "main.revealNotShown.folderNotOpened": "无法打开“{folder}”来显示“{name}”。",
+  "@main.revealNotShown.folderNotOpened": {
+    "sourceHash": "38701ca"
+  },
+  "main.revealNotShown.folderItselfNotOpened": "无法打开文件夹“{name}”。",
+  "@main.revealNotShown.folderItselfNotOpened": {
+    "sourceHash": "a21623c"
+  },
+  "main.revealNotShown.notInFolder": "已打开“{folder}”，但“{name}”现在不在里面。它可能已被移走，也可能是隐藏文件。",
+  "@main.revealNotShown.notInFolder": {
+    "sourceHash": "295785f"
+  },
+  "main.revealTabsDropped": "已打开 {opened, plural, other {# 个文件夹}}。还有 {dropped} 个放不下，因为一个窗格最多只能有 {limit} 个标签页。",
+  "@main.revealTabsDropped": {
+    "sourceHash": "ef684aa"
+  },
   "main.revealActivation.title": "“在 Finder 中显示”在这里打开了",
   "@main.revealActivation.title": {
     "sourceHash": "6bb18bb"
@@ -95,41 +139,41 @@
   "@main.revealActivation.openSettings": {
     "sourceHash": "673f711"
   },
-  "main.quit.title": "{count, plural, other {有 {countText} 项操作仍在进行，要退出吗？}}",
+  "main.quit.title": "{platform, select, windows {{count, plural, other {有 {countText} 项操作仍在进行，要退出吗？}}} other {{count, plural, other {有 {countText} 项操作仍在进行，要退出吗？}}}}",
   "@main.quit.title": {
-    "sourceHash": "2671a89"
+    "sourceHash": "a3f024b"
   },
   "main.quit.body": "已经完成的都会保留。正在写入的项目会就此停下，Cmdr 会把写了一半的文件清理掉。",
   "@main.quit.body": {
     "sourceHash": "79a69f9"
   },
-  "main.quit.countdown": "{seconds, plural, other {将在 {secondsText} 秒后自动退出，这样系统重新启动或退出登录时就不用等 Cmdr。}}",
+  "main.quit.countdown": "{platform, select, windows {{seconds, plural, other {将在 {secondsText} 秒后自动关闭，这样系统重新启动或退出登录时就不用等 Cmdr。}}} other {{seconds, plural, other {将在 {secondsText} 秒后自动退出，这样系统重新启动或退出登录时就不用等 Cmdr。}}}}",
   "@main.quit.countdown": {
-    "sourceHash": "a389e0c"
+    "sourceHash": "e220441"
   },
-  "main.quit.countdownAria": "Cmdr 自动退出前的剩余时间",
+  "main.quit.countdownAria": "{platform, select, windows {Cmdr 自动关闭前的剩余时间} other {Cmdr 自动退出前的剩余时间}}",
   "@main.quit.countdownAria": {
-    "sourceHash": "6b0b5c2"
+    "sourceHash": "c9dd122"
   },
   "main.quit.keepWorking": "继续工作",
   "@main.quit.keepWorking": {
     "sourceHash": "5ed03f2"
   },
-  "main.quit.quitNow": "立即退出",
+  "main.quit.quitNow": "{platform, select, windows {立即退出} other {立即退出}}",
   "@main.quit.quitNow": {
-    "sourceHash": "c96bcc8"
+    "sourceHash": "2895d9d"
   },
   "main.quit.operationsHeading": "仍在进行",
   "@main.quit.operationsHeading": {
     "sourceHash": "89acce5"
   },
-  "main.oldWebkit.title": "Cmdr 需要更新版本的 Safari",
+  "main.oldWebkit.title": "{platform, select, macos {Cmdr 需要更新版本的 Safari} other {Cmdr 需要更新版本的 WebKitGTK}}",
   "@main.oldWebkit.title": {
-    "sourceHash": "03e502b"
+    "sourceHash": "760c868"
   },
-  "main.oldWebkit.body": "Cmdr 的界面需要 Safari 15.4 或更高版本，而这台 Mac 上的版本更旧。打开“软件更新”，安装所有待处理的更新，通常就能解决。",
+  "main.oldWebkit.body": "{platform, select, macos {Cmdr 的界面需要 Safari 15.4 或更高版本，而这台 Mac 上的版本更旧。打开“软件更新”，安装所有待处理的更新，通常就能解决。} other {Cmdr 的界面需要比这台电脑上更新的 WebKitGTK。安装系统所有待处理的更新，通常就能解决。}}",
   "@main.oldWebkit.body": {
-    "sourceHash": "a7112ec"
+    "sourceHash": "200e524"
   },
   "main.oldMacos.title": "macOS {version} 上的 Cmdr",
   "@main.oldMacos.title": {

@@ -7,7 +7,8 @@
  * branch in the "find Cmdr in the list" copy.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { withCapabilities, withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick, unmount, flushSync } from 'svelte'
 import StepFda from './StepFda.svelte'
 import {
@@ -48,15 +49,13 @@ vi.mock('#lib/settings/index.js', async (importOriginal) => {
   }
 })
 
-// jsdom's userAgent doesn't contain "mac" by default, so the Linux safety net inside
-// `StepFda.svelte` would return null and leave us nothing to assert against. Pretend
-// we're on macOS for these tests; Linux flow is enforced by the wizard's resume rule,
-// not by the step body, and the resume-rule unit tests live in onboarding-state.test.ts.
-// The Linux case at the bottom flips `platform.isMac` for its one test.
-const platform = vi.hoisted(() => ({ isMac: true }))
-vi.mock('#lib/shortcuts/key-capture.js', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>()
-  return { ...actual, isMacOS: () => platform.isMac }
+// Without the `fullDiskAccess` capability, Vitest's default, the safety net inside `StepFda.svelte` would return
+// null and leave us nothing to assert against. Run on macOS with it; the no-FDA flow is enforced by the
+// wizard's resume rule, not by the step body, and the resume-rule unit tests live in
+// onboarding-state.test.ts. The Linux block at the bottom takes it away for its own tests.
+vi.hoisted(() => {
+  vi.stubGlobal('__CMDR_PLATFORM__', 'macos')
+  vi.stubGlobal('__CMDR_CAPABILITIES__', { fullDiskAccess: true })
 })
 
 function mountStep() {
@@ -139,7 +138,7 @@ describe('StepFda', () => {
     setStep1Variant('revoked')
     mounted = mountStep()
     await tick()
-    expect(mounted.target.textContent).toContain('accepted full disk access before but then revoked it')
+    expect(mounted.target.textContent).toContain('granted full disk access before but then turned it off')
     expect(findButtonContaining(mounted.target, 'Open')).not.toBeNull()
     expect(findButton(mounted.target, 'Deny')).not.toBeNull()
   })
@@ -285,7 +284,8 @@ describe('StepFda', () => {
 // Linux: StepFda renders nothing and the poller never runs.
 describe('StepFda on Linux', () => {
   beforeEach(() => {
-    platform.isMac = false
+    onTestFinished(withPlatform('linux'))
+    onTestFinished(withCapabilities())
     closeWizard()
     resetForTesting()
     openWizard('first-launch')
@@ -295,7 +295,6 @@ describe('StepFda on Linux', () => {
   })
 
   afterEach(() => {
-    platform.isMac = true
     closeWizard()
     resetForTesting()
   })

@@ -27,9 +27,13 @@
   "@ai.toast.readyTitle": {
     "sourceHash": "276c384"
   },
-  "ai.toast.readyDescription": "Hãy thử tạo thư mục mới (F7) để xem gợi ý tên do AI hỗ trợ.",
-  "@ai.toast.readyDescription": {
-    "sourceHash": "b3ae1b2"
+  "ai.toast.readyDescriptionWithKey": "Hãy thử tạo thư mục mới (<key></key>) để xem AI gợi ý tên.",
+  "@ai.toast.readyDescriptionWithKey": {
+    "sourceHash": "5285d4f"
+  },
+  "ai.toast.readyDescriptionWithoutKey": "Hãy thử tạo thư mục mới để xem AI gợi ý tên.",
+  "@ai.toast.readyDescriptionWithoutKey": {
+    "sourceHash": "2ec8316"
   },
   "ai.toast.gotIt": "Đã hiểu",
   "@ai.toast.gotIt": {
@@ -87,25 +91,25 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
-  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, khi bạn trò chuyện hoặc khi nó tự bắt đầu một cuộc trò chuyện:",
+  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, khi bạn trò chuyện hoặc khi Cmdr tự bắt đầu một cuộc trò chuyện:",
   "@ai.cloudConsent.askCmdr.title": {
-    "sourceHash": "26e139c"
+    "sourceHash": "bd006c2"
   },
-  "ai.cloudConsent.askCmdr.item.messages": "Tin nhắn của bạn",
+  "ai.cloudConsent.askCmdr.item.messages": "Tin nhắn của bạn, kể cả mọi mật khẩu bạn nhập ở đó để mở khóa một tệp nén hoặc một bản sao lưu",
   "@ai.cloudConsent.askCmdr.item.messages": {
-    "sourceHash": "befc6e9"
+    "sourceHash": "66e656b"
   },
-  "ai.cloudConsent.askCmdr.item.names": "Tên và đường dẫn của các tệp và thư mục mà Cmdr xem để trả lời bạn",
+  "ai.cloudConsent.askCmdr.item.names": "Tên và đường dẫn của các tệp và thư mục mà Cmdr xem",
   "@ai.cloudConsent.askCmdr.item.names": {
-    "sourceHash": "ce3259d"
+    "sourceHash": "4d5ea2c"
   },
   "ai.cloudConsent.askCmdr.item.sizes": "Kích cỡ và ngày tháng của chúng",
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Một phần nội dung của các tệp mà Cmdr mở để trả lời bạn: một ít văn bản, vài trang PDF, những gì bên trong một tệp nén và thông tin máy ảnh cùng vị trí chụp của một bức ảnh",
+  "ai.cloudConsent.askCmdr.item.contents": "Một phần nội dung của các tệp mà Cmdr mở: một ít văn bản, vài trang PDF, những gì bên trong một tệp nén, thông tin máy ảnh cùng vị trí chụp của một bức ảnh và văn bản mà Cmdr nhận dạng được bên trong ảnh",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "fcd0b73"
+    "sourceHash": "5e8355f"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "Những gì bạn đang xem ngay bây giờ: thư mục hiện tại, con trỏ, mục đã chọn và các ổ đĩa đang kết nối",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -115,29 +119,53 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
+  "ai.cloudConsent.askCmdr.item.mediaFields": "Chi tiết của ảnh và bài hát khi một lần đổi tên dùng đến chúng: ngày chụp, máy ảnh, tiêu đề, nghệ sĩ, album và những thứ tương tự",
+  "@ai.cloudConsent.askCmdr.item.mediaFields": {
+    "sourceHash": "e96157a"
+  },
+  "ai.cloudConsent.askCmdr.item.appState": "Những gì Cmdr đang làm: các thao tác đang chạy và đã qua, các hộp thoại đang mở, mục ưa thích, các vị trí đã lưu, việc lập chỉ mục ổ đĩa và những thư mục quan trọng nhất",
+  "@ai.cloudConsent.askCmdr.item.appState": {
+    "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.settings": "Cài đặt và phím tắt Cmdr của bạn, kể cả các thư mục bạn đã chọn để lập chỉ mục hình ảnh và địa chỉ dịch vụ AI. Mọi thứ trông giống mật khẩu, khóa hoặc token đều được che đi, và địa chỉ email của bạn cũng vậy",
+  "@ai.cloudConsent.askCmdr.item.settings": {
+    "sourceHash": "c7c0657"
+  },
+  "ai.cloudConsent.askCmdr.item.logs": "Các dòng nhật ký gần đây của Cmdr, trong đó tên, đường dẫn, địa chỉ và mọi thứ trông giống khóa đều được thay bằng phần giữ chỗ trước. Một vài chi tiết đơn giản vẫn giữ nguyên, như đuôi tệp và các tên thư mục phổ biến như Tài liệu",
+  "@ai.cloudConsent.askCmdr.item.logs": {
+    "sourceHash": "7aabf35"
+  },
   "ai.cloudConsent.askCmdr.item.memory": "Các ghi chú mà Cmdr lưu về bạn, được gửi lại cùng mỗi tin nhắn",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr không bao giờ gửi toàn bộ tệp, ảnh hay hình thu nhỏ. Khi bạn hỏi về một tệp, nó có thể đọc một phần có giới hạn của tệp đó: vài dòng văn bản, vài trang của một tệp PDF cùng với tiêu đề và tác giả của nó, danh sách các tệp bên trong một tệp nén, hoặc thông tin máy ảnh của một bức ảnh, kể cả vị trí chụp. Tìm kiếm ảnh cũng hoạt động theo cách đó: văn bản mà Cmdr nhận dạng được bên trong các ảnh khớp cùng thẻ của chúng sẽ được gửi đến nhà cung cấp của bạn để có thể tìm thấy chúng. Cmdr có thể đề xuất đổi tên, di chuyển và dọn dẹp, và không có gì xảy ra với tệp nào cho đến khi bạn phê duyệt.",
+  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr không bao giờ gửi toàn bộ tệp, ảnh hay hình thu nhỏ. Khi cần biết thêm về một tệp, Cmdr có thể đọc một phần có giới hạn của tệp đó: vài dòng văn bản, vài trang của một tệp PDF cùng với tiêu đề và tác giả của nó, danh sách các tệp bên trong một tệp nén, hoặc thông tin máy ảnh của một bức ảnh, kể cả vị trí chụp. Tìm kiếm ảnh cũng hoạt động theo cách đó: văn bản mà Cmdr nhận dạng được bên trong các ảnh khớp cùng thẻ của chúng sẽ được gửi đến nhà cung cấp của bạn để có thể tìm thấy chúng.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "5a378c1"
+    "sourceHash": "38dedbb"
+  },
+  "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Một số nội dung luôn ở lại trên máy Mac này, dù ai yêu cầu gì đi nữa: khóa SSH, thông tin đăng nhập của dịch vụ đám mây và công cụ, các chuỗi khóa của bạn, dữ liệu trình duyệt, Mail, Tin nhắn, Ghi chú, dữ liệu của chính Cmdr và mọi tệp chứa khóa riêng tư. Tên của chúng vẫn có thể đến nhà cung cấp của bạn.} windows {Một số nội dung luôn ở lại trên PC này, dù ai yêu cầu gì đi nữa: khóa SSH, thông tin đăng nhập của dịch vụ đám mây và công cụ, thông tin xác thực Windows, dữ liệu trình duyệt, dữ liệu email, dữ liệu của chính Cmdr và mọi tệp chứa khóa riêng tư. Tên của chúng vẫn có thể đến nhà cung cấp của bạn.} other {Một số nội dung luôn ở lại trên máy tính này, dù ai yêu cầu gì đi nữa: khóa SSH, thông tin đăng nhập của dịch vụ đám mây và công cụ, các kho khóa của bạn, dữ liệu trình duyệt, dữ liệu email, dữ liệu của chính Cmdr và mọi tệp chứa khóa riêng tư. Tên của chúng vẫn có thể đến nhà cung cấp của bạn.}}",
+  "@ai.cloudConsent.askCmdr.protectedContents": {
+    "sourceHash": "a533066"
+  },
+  "ai.cloudConsent.askCmdr.actions": "Trong cuộc trò chuyện do bạn bắt đầu, Ask Cmdr còn có thể thao tác ứng dụng thay bạn: đi tới các thư mục, chọn, sắp xếp, mở tab hay hộp thoại và kết nối tới một vị trí bạn đã lưu. Sao chép, di chuyển, nén, xóa, đổi tên và hoàn tác một thao tác đều mở một hộp thoại hoặc ô đổi tên để bạn xác nhận, và không có gì xảy ra cho đến khi bạn xác nhận. Mở tệp, thay đổi cài đặt (trừ giao diện của Cmdr), thoát, tháo ổ đĩa, gỡ bỏ máy chủ và thay đổi việc lập chỉ mục đều hỏi bạn trước. Tạo một thư mục hoặc tệp có tên và gắn thẻ cho tệp diễn ra ngay lập tức mà không hỏi gì, nhưng bạn có thể hoàn tác một lần thay đổi thẻ. Các lần đổi tên và dọn dẹp mà Ask Cmdr chuẩn bị thành một kế hoạch sẽ chờ bạn phê duyệt.",
+  "@ai.cloudConsent.askCmdr.actions": {
+    "sourceHash": "3a26068"
   },
   "ai.cloudConsent.askCmdr.memory": "Cmdr tự viết ghi chú về bạn: bạn thích sắp xếp mọi thứ ra sao, trước đây bạn đã từ chối điều gì, và bất cứ điều gì bạn nhờ nó nhớ. Những ghi chú đó đi kèm mọi tin nhắn bạn gửi, chừng nào chúng còn tồn tại, và có thể chứa văn bản mà Cmdr nhận dạng được bên trong ảnh của bạn. Bạn có thể đọc hoặc xóa chúng bất cứ lúc nào trong cài đặt Ask Cmdr.",
   "@ai.cloudConsent.askCmdr.memory": {
     "sourceHash": "496c78d"
   },
-  "ai.cloudConsent.askCmdr.proactive": "Cmdr cũng theo dõi các thư mục bạn dùng và bắt đầu một cuộc trò chuyện khi có điều gì đó để đề xuất, nên tin nhắn có thể đến nhà cung cấp của bạn mà bạn không hỏi gì trước. Bạn có thể tắt điều đó trong cài đặt Ask Cmdr, ở mục “Tự chủ động”.",
+  "ai.cloudConsent.askCmdr.proactive": "Cmdr cũng theo dõi các thư mục bạn dùng và bắt đầu một cuộc trò chuyện khi có điều gì đó để đề xuất, nên tin nhắn có thể đến nhà cung cấp của bạn mà bạn không hỏi gì trước. Trong những cuộc trò chuyện đó, Cmdr có thể đọc những gì liệt kê ở trên, chuẩn bị kế hoạch và viết ghi chú của mình, chỉ vậy thôi. Bạn có thể tắt điều đó trong cài đặt Ask Cmdr, ở mục “Tự chủ động”.",
   "@ai.cloudConsent.askCmdr.proactive": {
-    "sourceHash": "abfa80b"
+    "sourceHash": "95b18ac"
   },
-  "ai.cloudConsent.askCmdr.chatsStayLocal": "Các cuộc trò chuyện Ask Cmdr của bạn ở lại trên máy Mac này, trong một cơ sở dữ liệu cục bộ mà bạn có thể mở ra đọc.",
+  "ai.cloudConsent.askCmdr.chatsStayLocal": "{platform, select, macos {Các cuộc trò chuyện Ask Cmdr của bạn ở lại trên máy Mac này, trong một cơ sở dữ liệu cục bộ mà bạn có thể mở ra đọc.} windows {Các cuộc trò chuyện Ask Cmdr của bạn ở lại trên PC này, trong một cơ sở dữ liệu cục bộ mà bạn có thể mở ra đọc.} other {Các cuộc trò chuyện Ask Cmdr của bạn ở lại trên máy tính này, trong một cơ sở dữ liệu cục bộ mà bạn có thể mở ra đọc.}}",
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
-    "sourceHash": "283cdd7"
+    "sourceHash": "9557acc"
   },
-  "ai.cloudConsent.logsNote": "Nếu bạn bật tính năng ghi nhật ký lệnh gọi LLM trong phần cài đặt Nâng cao, Cmdr cũng sẽ lưu mỗi yêu cầu và câu trả lời vào một thư mục trên máy Mac của bạn. Các nhật ký đó cũng chỉ ở cục bộ, không bao giờ được gửi đi bất cứ đâu.",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {Nếu bạn bật “Ghi nhật ký lệnh gọi mô hình AI” trong phần cài đặt Nâng cao, Cmdr cũng sẽ lưu mỗi yêu cầu và câu trả lời vào một thư mục trên máy Mac của bạn. Các nhật ký lệnh gọi đó chỉ ở cục bộ, không bao giờ được gửi đi bất cứ đâu.} windows {Nếu bạn bật “Ghi nhật ký lệnh gọi mô hình AI” trong phần cài đặt Nâng cao, Cmdr cũng sẽ lưu mỗi yêu cầu và câu trả lời vào một thư mục trên PC của bạn. Các nhật ký lệnh gọi đó chỉ ở cục bộ, không bao giờ được gửi đi bất cứ đâu.} other {Nếu bạn bật “Ghi nhật ký lệnh gọi mô hình AI” trong phần cài đặt Nâng cao, Cmdr cũng sẽ lưu mỗi yêu cầu và câu trả lời vào một thư mục trên máy tính của bạn. Các nhật ký lệnh gọi đó chỉ ở cục bộ, không bao giờ được gửi đi bất cứ đâu.}}",
   "@ai.cloudConsent.logsNote": {
-    "sourceHash": "7e211fc"
+    "sourceHash": "e34c082"
   },
   "ai.cloudConsent.turnOffAnyTime": "Tắt mục này bất cứ lúc nào và Cmdr sẽ ngừng gửi ngay lập tức. Dịch vụ, khóa và các cuộc trò chuyện của bạn vẫn giữ nguyên.",
   "@ai.cloudConsent.turnOffAnyTime": {
@@ -199,9 +227,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Mô hình của bạn có thể cần ngân sách lớn hơn cho việc này. Hãy thử một mô hình nhanh hơn như gpt-4.1-mini trong Cài đặt > AI.",
+  "ai.translateError.emptyResponse.body": "Có thể mô hình của bạn đã dùng hết ngân sách token trước khi kịp trả lời. Hãy thử một mô hình nhanh hơn như gpt-4.1-mini trong Cài đặt > AI.",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "f1704cc"
+    "sourceHash": "d74db0d"
   },
   "ai.translateError.serverError.title": "Nhà cung cấp AI của bạn gặp trục trặc",
   "@ai.translateError.serverError.title": {
@@ -323,9 +351,9 @@
   "@ai.cloud.genericError": {
     "sourceHash": "ab827e3"
   },
-  "ai.cloud.timedOut": "Máy chủ đã không phản hồi kịp thời. Hãy thử lại sau giây lát.",
+  "ai.cloud.timedOut": "Dịch vụ đã không phản hồi kịp thời. Hãy thử lại sau giây lát.",
   "@ai.cloud.timedOut": {
-    "sourceHash": "d6888fb"
+    "sourceHash": "fd562b8"
   },
   "ai.cloud.invalidEndpoint": "Địa chỉ đó có vẻ không đúng. Hãy dùng một địa chỉ web đầy đủ bắt đầu bằng https://.",
   "@ai.cloud.invalidEndpoint": {
@@ -501,37 +529,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.keychainTitle": "{op, select, save {Không thể lưu khóa API của bạn: chuỗi khóa macOS đã từ chối quyền truy cập} other {Không thể đọc khóa API đã lưu của bạn: chuỗi khóa macOS đã từ chối quyền truy cập}}",
-  "@ai.secretError.keychainTitle": {
-    "sourceHash": "2b2ef89"
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Không thể lưu khóa API của bạn: chuỗi khóa macOS đã từ chối quyền truy cập} other {Không thể đọc khóa API đã lưu của bạn: chuỗi khóa macOS đã từ chối quyền truy cập}}} windows {{op, select, save {Không thể lưu khóa API của bạn: Trình quản lý thông tin xác thực đã từ chối quyền truy cập} other {Không thể đọc khóa API đã lưu của bạn: Trình quản lý thông tin xác thực đã từ chối quyền truy cập}}} other {{op, select, save {Không thể lưu khóa API của bạn: kho khóa hệ thống đã từ chối quyền truy cập} other {Không thể đọc khóa API đã lưu của bạn: kho khóa hệ thống đã từ chối quyền truy cập}}}}",
+  "@ai.secretError.title": {
+    "sourceHash": "25b34c4"
   },
-  "ai.secretError.keychainBody": "{op, select, save {Mở Truy cập chuỗi khóa và kiểm tra mục “Cmdr”, hoặc xóa mục đó rồi thử lưu lại.} other {Mở Truy cập chuỗi khóa, tìm mục “Cmdr”, cấp quyền truy cập, hoặc xóa mục đó rồi nhập lại khóa của bạn.}}",
-  "@ai.secretError.keychainBody": {
-    "sourceHash": "8f1380e"
-  },
-  "ai.secretError.keyringTitle": "{op, select, save {Không thể lưu khóa API của bạn: kho khóa hệ thống đã từ chối quyền truy cập} other {Không thể đọc khóa API đã lưu của bạn: kho khóa hệ thống đã từ chối quyền truy cập}}",
-  "@ai.secretError.keyringTitle": {
-    "sourceHash": "60f5401"
-  },
-  "ai.secretError.keyringBody": "Mở khóa kho khóa của bạn (ứng dụng Passwords / Keyrings) rồi thử lại.",
-  "@ai.secretError.keyringBody": {
-    "sourceHash": "023bde3"
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Mở Truy cập chuỗi khóa và kiểm tra mục “Cmdr”, hoặc xóa mục đó rồi thử lưu lại.} other {Mở Truy cập chuỗi khóa, tìm mục “Cmdr”, cấp quyền truy cập, hoặc xóa mục đó rồi nhập lại khóa của bạn.}}} windows {{op, select, save {Mở Trình quản lý thông tin xác thực, kiểm tra mục “Cmdr” trong Thông tin xác thực Windows, hoặc gỡ bỏ mục đó rồi thử lưu lại.} other {Mở Trình quản lý thông tin xác thực, tìm mục “Cmdr” trong Thông tin xác thực Windows, hoặc gỡ bỏ mục đó rồi nhập lại khóa của bạn.}}} other {Mở khóa kho khóa của bạn (ứng dụng Passwords / Keyrings) rồi thử lại.}}",
+  "@ai.secretError.body": {
+    "sourceHash": "d65c5e3"
   },
   "ai.secretError.genericTitle": "{op, select, save {Không thể lưu khóa API của bạn.} other {Không thể đọc khóa API đã lưu của bạn.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "Kiểm tra xem kho khóa hệ thống của bạn có sẵn sàng không, rồi thử lại. Nếu vẫn tiếp diễn, hãy khởi động lại ứng dụng.",
+  "ai.secretError.genericBody": "{platform, select, macos {Kiểm tra xem chuỗi khóa của bạn có sẵn sàng không, rồi thử lại. Nếu vẫn tiếp diễn, hãy khởi động lại ứng dụng.} windows {Kiểm tra xem Trình quản lý thông tin xác thực có sẵn sàng không, rồi thử lại. Nếu việc này cứ tiếp diễn, hãy khởi động lại Cmdr.} other {Kiểm tra xem kho khóa hệ thống của bạn có sẵn sàng không, rồi thử lại. Nếu vẫn tiếp diễn, hãy khởi động lại ứng dụng.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "2ee417d"
+    "sourceHash": "9fc0702"
   },
   "ai.secretError.removeTitle": "Không thể xóa khóa API đã lưu của bạn.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeKeychainBody": "Mở Truy cập chuỗi khóa, tìm mục “Cmdr” rồi xóa mục đó.",
-  "@ai.secretError.removeKeychainBody": {
-    "sourceHash": "4e3abe7"
+  "ai.secretError.removeBody": "{platform, select, macos {Mở Truy cập chuỗi khóa, tìm mục “Cmdr” rồi xóa mục đó.} windows {Mở Trình quản lý thông tin xác thực, tìm mục “Cmdr” trong Thông tin xác thực Windows rồi gỡ bỏ mục đó.} other {Mở khóa kho khóa của bạn (ứng dụng Passwords / Keyrings) rồi thử lại.}}",
+  "@ai.secretError.removeBody": {
+    "sourceHash": "3a85511"
   },
   "ai.managed.aiOff": "Tổ chức của bạn đã tắt AI trong Cmdr.",
   "@ai.managed.aiOff": {
@@ -545,9 +565,9 @@
   "@ai.managed.hostNotAllowed": {
     "sourceHash": "845a19f"
   },
-  "ai.managed.localOnlyUnsupported": "Tổ chức của bạn chỉ cho phép AI trên thiết bị, và máy Mac này không chạy được AI đó.",
+  "ai.managed.localOnlyUnsupported": "{platform, select, macos {Tổ chức của bạn chỉ cho phép AI trên thiết bị, và máy Mac này không chạy được AI đó.} windows {Tổ chức của bạn chỉ cho phép AI trên thiết bị, và PC này không chạy được AI đó.} other {Tổ chức của bạn chỉ cho phép AI trên thiết bị, và máy tính này không chạy được AI đó.}}",
   "@ai.managed.localOnlyUnsupported": {
-    "sourceHash": "b760ca4"
+    "sourceHash": "b468f8f"
   },
   "ai.managed.serviceNotAllowed": "tổ chức của bạn không cho phép",
   "@ai.managed.serviceNotAllowed": {

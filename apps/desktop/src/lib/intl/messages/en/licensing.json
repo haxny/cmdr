@@ -4,7 +4,6 @@
     "description": "⚠️ RAW string, NOT ICU: apostrophes stay single here and any {token} is replaced literally. The main window's TITLE BAR text while Cmdr runs under the free personal license, which is what most users see. Rust sets it before the frontend loads. \"Cmdr\" is the product name and must stay verbatim; the separator is an en dash (–, U+2013) with a space on each side. \"Personal use\" is the license tier's name and matches the wording on the website and in the license dialogs, so keep the two consistent. A licensed commercial user sees just \"Cmdr\" instead, with no key of its own. Window titles get truncated in the middle by the system, so shorter is better.",
     "screenshot": "main-window.png"
   },
-
   "licensing.acknowledgements.srTitle": "Acknowledgements",
   "@licensing.acknowledgements.srTitle": {
     "description": "Title of the Acknowledgements dialog, which lists the open-source libraries Cmdr is built on. Opened from the Cmdr menu on macOS, Help on Linux.",
@@ -22,7 +21,7 @@
   },
   "licensing.acknowledgements.signature": "David",
   "@licensing.acknowledgements.signature": {
-    "description": "Signature under the thank-you note. This is the developer's first name; do not translate or transliterate unless your language requires a different script.",
+    "description": "Signature under the thank-you note: the developer's first name. Keep it as the Latin “David” in every language, like onboarding.stepBeta.greeting.",
     "screenshot": "acknowledgements.png"
   },
   "licensing.acknowledgements.rustHeading": "Rust crates ({count, number})",
@@ -71,7 +70,7 @@
   },
   "licensing.about.srTitle": "About Cmdr",
   "@licensing.about.srTitle": {
-    "description": "Visually-hidden accessible title of the About dialog, read by screen readers. The dialog has no visible title; the app name below serves as the visual heading. 'Cmdr' is the product name and must NOT be translated.",
+    "description": "Visually-hidden accessible title of the About dialog, read by screen readers. The dialog has no visible title; the app name below serves as the visual heading. 'Cmdr' is the product name and must NOT be translated. Deliberately the same words as menu.app.about, the menu item that opens this window: keep the two identical.",
     "screenshot": "about.png"
   },
   "licensing.about.appName": "Cmdr",
@@ -128,7 +127,7 @@
   },
   "licensing.about.fallbackOrg": "your organization",
   "@licensing.about.fallbackOrg": {
-    "description": "Fallback used in place of the organization name when none is recorded, e.g. 'Commercial license for your organization'. Must read naturally where '{org}' is substituted in the other About license lines."
+    "description": "Fallback used in place of the organization name when none is recorded, e.g. 'Commercial license for your organization'. Must read naturally wherever {org} goes: licensing.about.perpetual, licensing.about.commercial, and licensing.about.commercialUntil, the About window's license line."
   },
   "licensing.about.aiAttribution": "AI powered by Falcon-H1R-7B by Technology Innovation Institute (TII)",
   "@licensing.about.aiAttribution": {
@@ -332,11 +331,11 @@
     "screenshot": "license-key-dialog.png",
     "screenshotNote": "The license dialog. This shows its key-entry state; your string belongs to one of its other states (the details view for a committed license, the verification banners, or an error message), which render in this same dialog."
   },
-  "licensing.dialog.pendingHint": "We’ll verify with the server automatically within {days} days.",
+  "licensing.dialog.pendingHint": "We’ll verify with the server automatically within {days, plural, one {# day} other {# days}}.",
   "@licensing.dialog.pendingHint": {
     "description": "Hint under the 'Not yet verified' validity row reassuring the user the app will re-check automatically soon. Always 2 or more days in practice, so plain plural is fine.",
     "placeholders": {
-      "days": "the number of days until automatic re-verification (currently 7)"
+      "days": "the number of days until automatic re-verification (currently 7); drives the plural"
     },
     "screenshot": "license-key-dialog.png",
     "screenshotNote": "The license dialog. This shows its key-entry state; your string belongs to one of its other states (the details view for a committed license, the verification banners, or an error message), which render in this same dialog."
@@ -381,11 +380,11 @@
     "description": "Placeholder text inside the license-key input showing the short-code format. 'CMDR-ABCD-EFGH-1234' is a format example and must NOT be translated; only the 'Example:' label is translatable.",
     "screenshot": "license-key-dialog.png"
   },
-  "licensing.dialog.retryExhausted": "We’ve tried {count} times and it didn’t work. We’re sorry for the trouble. Please drop us a message at <supportEmail>{email}</supportEmail> and we’ll sort it out.",
+  "licensing.dialog.retryExhausted": "We’ve tried {count, plural, one {# time} other {# times}} and it didn’t work. We’re sorry for the trouble. Please drop us a message at <supportEmail>{email}</supportEmail> and we’ll sort it out.",
   "@licensing.dialog.retryExhausted": {
     "description": "Help text shown after several failed activation attempts (3 or more) against a server-rejected key, apologizing and pointing to support. Warm and apologetic. <supportEmail> wraps the inline support-email link.",
     "placeholders": {
-      "count": "how many times activation was attempted (always 3 or more here)",
+      "count": "how many times activation was attempted (always 3 or more here); drives the plural",
       "email": "the support email address (shown as the link text), e.g. hello@getcmdr.com"
     },
     "screenshot": "license-key-dialog.png",

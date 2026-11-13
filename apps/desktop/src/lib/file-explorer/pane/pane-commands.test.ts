@@ -117,6 +117,9 @@ function buildPaneRef(
     isQuickFilterCommitted: vi.fn(() => false),
     commitQuickFilter: vi.fn(),
     uncommitQuickFilter: vi.fn(),
+    isFilterTypingLive: vi.fn(() => false),
+    endFilterTyping: vi.fn(),
+    noteFilterKeyRanCommand: vi.fn(),
     // Delegate spies
     toggleVolumeChooser: vi.fn(),
     openVolumeChooser: vi.fn(),
@@ -364,10 +367,10 @@ describe('getPathToCopyUnderCursor', () => {
       buildAccess({
         focusedPane: 'right',
         paneRefs: { left: buildPaneRef(), right: buildPaneRef({ filenameUnderCursor: '..' }) },
-        paths: { right: '/Volumes/naspi/papers' },
+        paths: { right: '/Volumes/testshare/documents' },
       }),
     )
-    expect(await cmds.getPathToCopyUnderCursor()).toBe('/Volumes/naspi/papers')
+    expect(await cmds.getPathToCopyUnderCursor()).toBe('/Volumes/testshare/documents')
   })
 
   it('returns null when no row is under the cursor', async () => {

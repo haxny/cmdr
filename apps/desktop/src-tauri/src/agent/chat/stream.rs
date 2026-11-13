@@ -29,9 +29,9 @@ use tauri_specta::Event;
 
 use super::message_view::MessageView;
 use super::runtime::{AgentChatEvent, AgentErrorKind, ResolvedCall};
+use crate::agent::line::{ToolOutcome, ToolSubject};
 use crate::agent::llm::types::{AgentStopReason, AgentUsage};
 use crate::agent::store::TurnStats;
-use crate::agent::tools::line::{ToolOutcome, ToolSubject};
 
 const LOG_TARGET: &str = "agent::chat";
 
@@ -99,7 +99,7 @@ pub enum AskCmdrStreamEvent {
     /// Display-only rename rows for the review surface. The frontend must send
     /// only opaque ids back when a later user action approves them.
     ProposalReady {
-        proposal: crate::agent::tools::propose::rename::RenameProposalSnapshot,
+        proposal: crate::tools::propose::rename::RenameProposalSnapshot,
     },
     /// The turn produced its final answer, carrying the persisted assistant id. `usage` is the
     /// last model call's; `turn` is what the whole turn spent, `None` when it ran no tool.
@@ -163,6 +163,10 @@ pub enum AskCmdrStreamEvent {
     SpendPaused { cost_micros: i64 },
     /// Keep going was pressed: the turn runs on, and the question leaves the screen.
     SpendResumed,
+    /// The provider is overloaded and the turn waits to try the same model call again, before
+    /// anything of it streamed. `attempt` is the try about to start (2 for the first retry), of
+    /// `attempts` in all. The rail says the provider is busy until the next chunk or the end.
+    ProviderBusyRetrying { attempt: u32, attempts: u32 },
     /// The user answered a suggestion this thread made, and the line saying so just landed in
     /// its timeline. The persisted event row's identity rides along, so a subscriber that also
     /// loaded the row shows it once.
@@ -213,6 +217,15 @@ pub enum AgentErrorKindView {
     Timeout,
     AuthFailed,
     RateLimited,
+    /// The account's plan doesn't include the chosen model. The rail names the provider and
+    /// points at Settings, so it doesn't read as the provider being busy.
+    ModelNotInPlan,
+    /// The provider's plan won't take a request as big as one Ask Cmdr prompt. The rail names
+    /// the provider, so this doesn't read as Cmdr's own problem.
+    RequestTooLarge,
+    /// The provider stayed overloaded through every retry. The rail names the provider and says
+    /// it's busy, so it doesn't read as a problem with the key or with Cmdr.
+    ProviderBusy,
     BudgetExhausted,
     /// The turn went in a circle: the model kept re-sending a tool call that had already come
     /// back with a problem, after being told repeating it changes nothing.
@@ -240,6 +253,9 @@ impl AgentErrorKindView {
             AgentErrorKindView::Timeout => "timeout",
             AgentErrorKindView::AuthFailed => "auth_failed",
             AgentErrorKindView::RateLimited => "rate_limited",
+            AgentErrorKindView::ModelNotInPlan => "model_not_in_plan",
+            AgentErrorKindView::RequestTooLarge => "request_too_large",
+            AgentErrorKindView::ProviderBusy => "provider_busy",
             AgentErrorKindView::BudgetExhausted => "budget_exhausted",
             AgentErrorKindView::RepeatedToolCall => "repeated_tool_call",
             AgentErrorKindView::UnfinishedReply => "unfinished_reply",
@@ -257,6 +273,9 @@ impl From<AgentErrorKind> for AgentErrorKindView {
             AgentErrorKind::Timeout => Self::Timeout,
             AgentErrorKind::AuthFailed => Self::AuthFailed,
             AgentErrorKind::RateLimited => Self::RateLimited,
+            AgentErrorKind::ModelNotInPlan => Self::ModelNotInPlan,
+            AgentErrorKind::RequestTooLarge => Self::RequestTooLarge,
+            AgentErrorKind::ProviderBusy => Self::ProviderBusy,
             AgentErrorKind::BudgetExhausted => Self::BudgetExhausted,
             AgentErrorKind::RepeatedToolCall => Self::RepeatedToolCall,
             AgentErrorKind::UnfinishedReply => Self::UnfinishedReply,
@@ -391,6 +410,9 @@ pub fn to_wire_event(event: AgentChatEvent) -> AskCmdrStreamEvent {
         AgentChatEvent::CostMetered => AskCmdrStreamEvent::CostMetered,
         AgentChatEvent::SpendPaused { cost_micros } => AskCmdrStreamEvent::SpendPaused { cost_micros },
         AgentChatEvent::SpendResumed => AskCmdrStreamEvent::SpendResumed,
+        AgentChatEvent::ProviderBusyRetrying { attempt, attempts } => {
+            AskCmdrStreamEvent::ProviderBusyRetrying { attempt, attempts }
+        }
     }
 }
 

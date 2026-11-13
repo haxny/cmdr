@@ -10,7 +10,7 @@
     import { loadThirdPartyPackages, type AttributedPackage } from './load-third-party-packages'
 
     /** The repo's notices file on GitHub; the full license texts also ship inside the app bundle. */
-    const NOTICES_URL = 'https://github.com/vdavid/cmdr/blob/main/THIRD-PARTY-NOTICES.md'
+    const NOTICES_URL = 'https://github.com/getcmdr/cmdr/blob/main/THIRD-PARTY-NOTICES.md'
 
     interface Props {
         onClose: () => void
@@ -180,6 +180,12 @@
         overflow-y: auto;
         margin-inline: calc(var(--spacing-sm) * -1);
         padding-inline: var(--spacing-sm);
+        /* A reserved gutter (#889), pulled further out into the body's inset by the bar's
+           width, as far as the panel edge. A 17px classic bar doesn't fit beside the 8px
+           row overhang in a 20px inset, so the striped rows end at the bar and their text
+           sits 5px inside the title's inset. `#lib/ui/DETAILS.md` § "Scrollbar gutters". */
+        scrollbar-gutter: stable;
+        margin-right: calc(min(var(--spacing-dialog), var(--spacing-sm) + var(--spacing-scrollbar-width)) * -1);
     }
 
     /* One grid for BOTH lists: each `ul` and each row is a `subgrid`, so the three
@@ -219,9 +225,24 @@
         color: var(--color-text-primary);
     }
 
+    .package-list,
+    .package-list li {
+        column-gap: var(--spacing-lg);
+        grid-template-columns: subgrid;
+    }
+
+    /* Where `subgrid` is missing (Safari 15: Catalina, and Big Sur before its updates), each
+       list and row takes fixed tracks of its own: the caps above, as widths, so the columns
+       still line up across rows. */
+    @supports not (grid-template-columns: subgrid) {
+        .package-list,
+        .package-list li {
+            grid-template-columns: minmax(0, 1fr) 10% 30%;
+        }
+    }
+
     .package-list {
         display: grid;
-        grid-template-columns: subgrid;
         list-style: none;
         margin: 0;
         padding: 0;
@@ -230,7 +251,6 @@
     .package-list li {
         grid-column: 1 / -1;
         display: grid;
-        grid-template-columns: subgrid;
         align-items: baseline;
         padding: var(--spacing-xxs) var(--spacing-sm);
         border-radius: var(--radius-sm);

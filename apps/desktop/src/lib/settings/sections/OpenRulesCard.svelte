@@ -25,7 +25,7 @@
     import Button from '#lib/ui/Button.svelte'
     import TextInput from '#lib/ui/TextInput.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import { isMacOS } from '#lib/shortcuts/key-capture.js'
+    import { hasCapability } from '#lib/platform/index.js'
     import { getSetting, setSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import { createShouldShow } from '#lib/settings/settings-search.js'
     import { normalizeExtension } from '#lib/file-explorer/pane/open-rules.js'
@@ -42,7 +42,8 @@
     const ROW_ID = 'row:behavior.fileAssociations'
 
     const shouldShow = $derived(createShouldShow(searchQuery))
-    const onMacOS = isMacOS()
+    // Open rules go through macOS's launcher: they ride the same fact as Get Info.
+    const onMacOS = hasCapability('getInfo')
 
     let rules = $state<Readonly<Record<string, string>>>(getSetting(SETTING_ID))
     let draftExtension = $state('')

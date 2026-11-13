@@ -3,9 +3,9 @@
   "@settings.appearance.language.label": {
     "sourceHash": "a4fe652"
   },
-  "settings.appearance.language.description": "Escolha o idioma que o Cmdr usa. “Padrão do sistema” segue o idioma do seu Mac.",
+  "settings.appearance.language.description": "{platform, select, macos {Escolha o idioma que o Cmdr usa. “Padrão do sistema” segue o idioma do seu Mac.} windows {Escolha o idioma que o Cmdr usa. “Padrão do sistema” segue o idioma de exibição do Windows.} other {Escolha o idioma que o Cmdr usa. “Padrão do sistema” segue o idioma do seu sistema.}}",
   "@settings.appearance.language.description": {
-    "sourceHash": "2dd7f63"
+    "sourceHash": "7ca0276"
   },
   "settings.appearance.language.opt.system": "Padrão do sistema",
   "@settings.appearance.language.opt.system": {
@@ -47,9 +47,9 @@
   "@settings.appearance.appColor.label": {
     "sourceHash": "b1107c8"
   },
-  "settings.appearance.appColor.description": "Para mudar a cor do tema do sistema, vá em Ajustes do Sistema > Aparência.",
+  "settings.appearance.appColor.description": "{platform, select, macos {Para mudar a cor do tema do sistema, vá em Ajustes do Sistema > Aparência.} windows {Para mudar a cor de destaque do sistema, vá em Configurações > Personalização > Cores.} other {Para mudar a cor de destaque do sistema, vá nos ajustes de aparência do seu sistema.}}",
   "@settings.appearance.appColor.description": {
-    "sourceHash": "7dc4ab7"
+    "sourceHash": "0045d05"
   },
   "settings.appearance.appColor.opt.system": "Cor do tema do sistema",
   "@settings.appearance.appColor.opt.system": {
@@ -166,9 +166,9 @@
   "@settings.listing.stripedRows.label": {
     "sourceHash": "c1537df"
   },
-  "settings.listing.stripedRows.description": "Alterna o sombreado das linhas para acompanhar cada linha com mais facilidade. Vale para os modos de exibição Completo e Resumido.",
+  "settings.listing.stripedRows.description": "Alterna o sombreado das linhas para acompanhar cada linha com mais facilidade. Vale para a visualização completa e para a resumida.",
   "@settings.listing.stripedRows.description": {
-    "sourceHash": "e95776a"
+    "sourceHash": "15c8cef"
   },
   "settings.listing.stripedRows.keywords": "listras, listrado, zebra, alternado, linha, linhas, sombreamento, acessibilidade",
   "@settings.listing.stripedRows.keywords": {
@@ -214,9 +214,9 @@
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"
   },
-  "settings.appearance.textSize.description": "Dimensiona o texto e a interface em todo o app. Combina com o tamanho de texto da Acessibilidade do macOS, onde 100% significa “exatamente o tamanho do sistema”.",
+  "settings.appearance.textSize.description": "{platform, select, macos {Dimensiona o texto e a interface em todo o app. Combina com o tamanho de texto da Acessibilidade do macOS, onde 100% significa “exatamente o tamanho do sistema”.} other {Dimensiona o texto e a interface em todo o app.}}",
   "@settings.appearance.textSize.description": {
-    "sourceHash": "49a0a6b"
+    "sourceHash": "c460c56"
   },
   "settings.appearance.textSize.keywords": "texto, tamanho, fonte, letra, maior, menor, aumentar, diminuir, acessibilidade, zoom, escala",
   "@settings.appearance.textSize.keywords": {
@@ -351,9 +351,9 @@
   "@settings.listing.showHiddenFiles.label": {
     "sourceHash": "b5ede7f"
   },
-  "settings.listing.showHiddenFiles.description": "Mostra os arquivos que começam com ponto (como .zshrc) e os itens que o sistema marca como ocultos. Vale para os dois painéis.",
+  "settings.listing.showHiddenFiles.description": "{platform, select, macos {Mostra os arquivos que começam com ponto (como .zshrc) e os itens que o sistema marca como ocultos. Vale para os dois painéis.} windows {Mostra os arquivos que começam com ponto (como .zshrc) e os itens que o sistema marca como ocultos. Vale para os dois painéis.} other {Mostra os arquivos que começam com ponto (como .bashrc) e os itens que o sistema marca como ocultos. Vale para os dois painéis.}}",
   "@settings.listing.showHiddenFiles.description": {
-    "sourceHash": "8e77c67"
+    "sourceHash": "2526fb4"
   },
   "settings.listing.showHiddenFiles.keywords": "oculto, ocultos, arquivos ocultos, invisível, invisíveis, sistema, mostrar, ponto",
   "@settings.listing.showHiddenFiles.keywords": {
@@ -487,9 +487,13 @@
   "@settings.fileOperations.pasteClipboardAsFile.label": {
     "sourceHash": "bf8c48d"
   },
-  "settings.fileOperations.pasteClipboardAsFile.description": "O que o ⌘V faz em uma pasta quando a área de transferência tem texto, uma imagem ou um PDF em vez de arquivos copiados.",
-  "@settings.fileOperations.pasteClipboardAsFile.description": {
-    "sourceHash": "7513ae5"
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": "O que o {combo} faz em uma pasta quando a área de transferência tem texto, uma imagem ou um PDF em vez de arquivos copiados.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": {
+    "sourceHash": "446ff1a"
+  },
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": "O que acontece ao colar em uma pasta quando a área de transferência tem texto, uma imagem ou um PDF em vez de arquivos copiados.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": {
+    "sourceHash": "4f57260"
   },
   "settings.fileOperations.pasteClipboardAsFile.opt.doNothing": "Não fazer nada",
   "@settings.fileOperations.pasteClipboardAsFile.opt.doNothing": {
@@ -507,17 +511,41 @@
   "@settings.fileOperations.pasteClipboardAsFile.keywords": {
     "sourceHash": "3e077e3"
   },
-  "settings.fileOperations.skipConfirmation.label": "Copiar, mover e mandar para o Lixo sem pedir confirmação",
+  "settings.fileOperations.macOnlyFiles.label": "Ignorar arquivos ocultos exclusivos do Mac",
+  "@settings.fileOperations.macOnlyFiles.label": {
+    "sourceHash": "be693c6"
+  },
+  "settings.fileOperations.macOnlyFiles.description": "Ignora os arquivos .DS_Store e ._* ao copiar, mover ou comprimir.",
+  "@settings.fileOperations.macOnlyFiles.description": {
+    "sourceHash": "02578a7"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.include": "Incluir",
+  "@settings.fileOperations.macOnlyFiles.opt.include": {
+    "sourceHash": "7285576"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.skip": "Ignorar",
+  "@settings.fileOperations.macOnlyFiles.opt.skip": {
+    "sourceHash": "28d0359"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.ask": "Sempre perguntar",
+  "@settings.fileOperations.macOnlyFiles.opt.ask": {
+    "sourceHash": "3c42771"
+  },
+  "settings.fileOperations.macOnlyFiles.keywords": "metadados, bagunça, tralha, sujeira, desnecessários, resource fork, bifurcação de recursos, compactar, arquivo compactado, copiar, mover, outros sistemas, só Mac",
+  "@settings.fileOperations.macOnlyFiles.keywords": {
+    "sourceHash": "b668774"
+  },
+  "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Copiar, mover e apagar sem pedir confirmação} other {Copiar, mover e mandar para o Lixo sem pedir confirmação}}",
   "@settings.fileOperations.skipConfirmation.label": {
-    "sourceHash": "6af6546"
+    "sourceHash": "f1b1b39"
   },
-  "settings.fileOperations.skipConfirmation.description": "F5 e F6 copiam e movem para o outro painel na hora, e F8 move para o Lixo sem perguntar. É um pouco arriscado, já que uma tecla age de imediato. Apagar permanentemente sempre pergunta antes.",
-  "@settings.fileOperations.skipConfirmation.description": {
-    "sourceHash": "086379d"
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {“Copiar” e “Mover” levam os itens direto para o outro painel, e “Apagar” manda para a Lixeira sem perguntar. É um pouco arriscado, já que uma tecla age na hora. Apagar permanentemente sempre pergunta antes.} other {“Copiar” e “Mover” levam os itens direto para o outro painel, e “Apagar” manda para o Lixo sem perguntar. É um pouco arriscado, já que uma tecla age na hora. Apagar permanentemente sempre pergunta antes.}}",
+  "@settings.fileOperations.skipConfirmation.explanation": {
+    "sourceHash": "564f000"
   },
-  "settings.fileOperations.skipConfirmation.keywords": "confirmar, confirmação, diálogo, perguntar, copiar, mover, lixo, apagar, pular, ignorar, cliques",
+  "settings.fileOperations.skipConfirmation.keywords": "{platform, select, windows {confirmar, confirmação, diálogo, perguntar, copiar, mover, lixeira, apagar, excluir, pular, ignorar, cliques} other {confirmar, confirmação, diálogo, perguntar, copiar, mover, lixo, apagar, pular, ignorar, cliques}}",
   "@settings.fileOperations.skipConfirmation.keywords": {
-    "sourceHash": "9f61258"
+    "sourceHash": "8179d90"
   },
   "settings.fileOperations.defaultConflictPolicy.label": "Quando os arquivos já existem",
   "@settings.fileOperations.defaultConflictPolicy.label": {
@@ -539,9 +567,9 @@
   "@settings.fileOperations.keepProgressOpenWhenDone.description": {
     "sourceHash": "005448f"
   },
-  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "concluído, terminado, finalizado, pronto, fim, resumo, resultado, relatório, estatísticas, velocidade, tempo, duração, manter, fixar, fechar, diálogo, copiar, mover, apagar, lixo, transferência",
+  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "{platform, select, windows {concluído, terminado, finalizado, pronto, fim, resumo, resultado, relatório, estatísticas, velocidade, tempo, duração, manter, fixar, fechar, diálogo, copiar, mover, apagar, excluir, lixeira, transferência} other {concluído, terminado, finalizado, pronto, fim, resumo, resultado, relatório, estatísticas, velocidade, tempo, duração, manter, fixar, fechar, diálogo, copiar, mover, apagar, lixo, transferência}}",
   "@settings.fileOperations.keepProgressOpenWhenDone.keywords": {
-    "sourceHash": "978b2ff"
+    "sourceHash": "1f64fb0"
   },
   "settings.fileOperations.defaultConflictPolicy.opt.skip": "Ignorar",
   "@settings.fileOperations.defaultConflictPolicy.opt.skip": {
@@ -823,9 +851,9 @@
   "@settings.mediaIndex.networkVolumes.alwaysHelp": {
     "sourceHash": "47f4a66"
   },
-  "settings.mediaIndex.networkVolumes.alwaysAria": "Sempre indexar fotos em {name}",
+  "settings.mediaIndex.networkVolumes.alwaysAria": "Sempre indexar este disco: {name}",
   "@settings.mediaIndex.networkVolumes.alwaysAria": {
-    "sourceHash": "10ee003"
+    "sourceHash": "187bf3d"
   },
   "settings.mediaIndex.networkVolumes.paused": "Pausado, retoma quando este disco se reconecta",
   "@settings.mediaIndex.networkVolumes.paused": {
@@ -943,9 +971,9 @@
   "@settings.mediaIndex.reclaim.button": {
     "sourceHash": "21c3b4b"
   },
-  "settings.mediaIndex.reclaim.confirmTitle": "Apagar entradas indexadas extras",
+  "settings.mediaIndex.reclaim.confirmTitle": "Apagar entradas indexadas extras?",
   "@settings.mediaIndex.reclaim.confirmTitle": {
-    "sourceHash": "778e9c6"
+    "sourceHash": "185109a"
   },
   "settings.mediaIndex.reclaim.confirmBody": "Apagar {doomed, plural, one {{doomedText} entrada indexada} other {{doomedText} entradas indexadas} many {{doomedText} entradas indexadas}} para liberar cerca de {size}? Você pode indexar essas imagens novamente depois, mas relê-las leva tempo.",
   "@settings.mediaIndex.reclaim.confirmBody": {
@@ -1027,13 +1055,17 @@
   "@settings.indexing.silencedDrives.description": {
     "sourceHash": "dc3defb"
   },
-  "settings.indexing.firstStaleDialogShown.label": "Diálogo de desatualização exibido",
+  "settings.indexing.firstStaleDialogShown.label": "Ocultar a explicação do índice desatualizado",
   "@settings.indexing.firstStaleDialogShown.label": {
-    "sourceHash": "5734f1a"
+    "sourceHash": "5289aef"
   },
-  "settings.indexing.firstStaleDialogShown.description": "Interno: se o diálogo único de disco desatualizado já foi exibido.",
+  "settings.indexing.firstStaleDialogShown.description": "Na primeira vez que o índice de um disco externo pode estar desatualizado, o Cmdr explica o que isso significa. Desative isto para ver a explicação de novo. A explicação só aparece enquanto “Avisar se o índice de algum disco externo ficar desatualizado” estiver ativado.",
   "@settings.indexing.firstStaleDialogShown.description": {
-    "sourceHash": "a879dbb"
+    "sourceHash": "649976c"
+  },
+  "settings.indexing.firstStaleDialogShown.keywords": "índice, desatualizado, antigo, disco externo, explicação, diálogo, aviso, dica",
+  "@settings.indexing.firstStaleDialogShown.keywords": {
+    "sourceHash": "06af8ea"
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.label": "Avisar sobre downloads",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.label": {
@@ -1047,10 +1079,10 @@
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {Sistema}}",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "Brand name; kept verbatim in every locale (do-not-translate list)."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macos and windows branches are the OS brand names macOS and Windows, kept verbatim in pt-BR (do-not-translate list)."
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": "Ambas",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": {
@@ -1068,9 +1100,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label": {
     "sourceHash": "492d0b6"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": "Pressione ⌃⌥⌘J de qualquer app para pular para o seu download mais recente. Requer Acesso Total ao Disco.",
-  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": {
-    "sourceHash": "ed2f65d"
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "Pule para o seu download mais recente a partir de qualquer app com um atalho global. Requer Acesso Total ao Disco.",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
+    "sourceHash": "88e2e48"
   },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": "atalho, tecla de atalho, global, download, downloads, último download, pular, saltar, ir para",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": {
@@ -1088,13 +1120,17 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.keywords": {
     "sourceHash": "a90591b"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Aviso do atalho global de ir para o download mais recente confirmado",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Não perguntar de novo sobre o atalho do último download",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": {
-    "sourceHash": "f45f095"
+    "sourceHash": "10be1ae"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Interno. Suprime o aviso da primeira vez.",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Na primeira vez que você pressiona o atalho que pula para o seu último download de qualquer app, o Cmdr pergunta se deve mantê-lo ativo. Mudar o atalho desativa isto, então a nova combinação também gera a pergunta. Desative isto para ver a pergunta de novo.",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": {
-    "sourceHash": "5f4247c"
+    "sourceHash": "93da205"
+  },
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": "download, downloads, atalho, tecla de atalho, global, pergunta, manter, aviso",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": {
+    "sourceHash": "e0bc8c5"
   },
   "settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": "Aviso de downloads recolhido",
   "@settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": {
@@ -1120,18 +1156,18 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
     "sourceHash": "911b74b"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "Como avisar você quando o disco de inicialização ficar com pouco espaço livre.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "{platform, select, macos {Como avisar você quando o disco de inicialização ficar com pouco espaço livre.} windows {Como avisar você quando a unidade do sistema ficar com pouco espaço livre.} other {Como avisar você quando o disco do sistema ficar com pouco espaço livre.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
-    "sourceHash": "32b852d"
+    "sourceHash": "07714d7"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": "No app",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {Sistema}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "Brand name; kept verbatim in every locale (do-not-translate list)."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macos and windows branches are the OS brand names macOS and Windows, kept verbatim in pt-BR (do-not-translate list)."
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": "Desativado",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": {
@@ -1145,9 +1181,9 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.label": {
     "sourceHash": "fd1382f"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "Avisa quando o espaço livre cair abaixo deste percentual do seu disco de inicialização.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "{platform, select, macos {Avisa quando o espaço livre cair abaixo deste percentual do seu disco de inicialização.} windows {Avisa quando o espaço livre cair abaixo deste percentual da sua unidade do sistema.} other {Avisa quando o espaço livre cair abaixo deste percentual do seu disco do sistema.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": {
-    "sourceHash": "9ed41b8"
+    "sourceHash": "b4d0378"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": "disco, espaço, limite, porcentagem, percentual, pouco, livre, aviso",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": {
@@ -1157,9 +1193,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "Executa buscas por nome de arquivo e regex automaticamente conforme você digita (1 segundo depois de parar). Buscas de IA sempre esperam o Enter, já que custam dinheiro. Quando desativado, pressione Enter ou clique no botão de executar para buscar.",
+  "settings.search.autoApply.description": "{platform, select, windows {Executa buscas por nome de arquivo e regex automaticamente conforme você digita (1 segundo depois de parar). Buscas de IA sempre esperam o Enter, já que custam dinheiro. Quando desativado, pressione Enter ou selecione o botão de executar para buscar.} other {Executa buscas por nome de arquivo e regex automaticamente conforme você digita (1 segundo depois de parar). Buscas de IA sempre esperam o Enter, já que custam dinheiro. Quando desativado, pressione Enter ou clique no botão de executar para buscar.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "19fcaf7"
+    "sourceHash": "b0f85fd"
   },
   "settings.search.autoApply.keywords": "busca, buscar, automático, aplicar, ao vivo, tempo real, nome do arquivo, instantâneo, imediato",
   "@settings.search.autoApply.keywords": {
@@ -1184,6 +1220,10 @@
   "settings.ai.provider.opt.local": "LLM local",
   "@settings.ai.provider.opt.local": {
     "sourceHash": "6689271"
+  },
+  "settings.ai.provider.localUnavailable": "{platform, select, windows {Seus ajustes pedem “LLM local”, que este PC não consegue executar, então a IA está desativada.} other {Seus ajustes pedem “LLM local”, que este computador não consegue executar, então a IA está desativada.}}",
+  "@settings.ai.provider.localUnavailable": {
+    "sourceHash": "5974157"
   },
   "settings.ai.provider.keywords": "IA, inteligência artificial, provedor, nuvem, local, desativado, modelo",
   "@settings.ai.provider.keywords": {
@@ -1233,9 +1273,9 @@
   "@settings.ai.reasoningEfforts.label.thinkingLevel": {
     "sourceHash": "96f115b"
   },
-  "settings.ai.reasoningEfforts.description": "Quanto tempo o modelo pensa antes de responder. Mais esforço ajuda em tarefas difíceis, mas as respostas demoram mais e o raciocínio é cobrado como saída.",
+  "settings.ai.reasoningEfforts.description": "Quanto tempo o modelo pensa antes de responder. Pensar mais ajuda em tarefas difíceis, mas as respostas demoram mais, e o que o modelo pensa é cobrado como saída.",
   "@settings.ai.reasoningEfforts.description": {
-    "sourceHash": "2c0938f"
+    "sourceHash": "0ad6737"
   },
   "settings.ai.reasoningEfforts.keywords": "esforço de raciocínio, esforço, raciocínio, pensar, pensamento, profundidade, velocidade, custo, qualidade",
   "@settings.ai.reasoningEfforts.keywords": {
@@ -1253,13 +1293,13 @@
   "@settings.ai.localContextSize.keywords": {
     "sourceHash": "cf1e449"
   },
-  "settings.network.enabled.label": "Ativar rede",
+  "settings.network.enabled.label": "{platform, select, windows {Ativar rede} other {Ativar rede}}",
   "@settings.network.enabled.label": {
-    "sourceHash": "10f5de9"
+    "sourceHash": "ecb8b03"
   },
-  "settings.network.enabled.description": "Descobre servidores SMB na sua rede local e conecta a eles. Quando desativado, o Cmdr ainda consegue ler e gravar arquivos em compartilhamentos já montados, mas não pedirá ao macOS o acesso à Rede Local.",
+  "settings.network.enabled.description": "{platform, select, macos {Descobre servidores SMB na sua rede local e conecta a eles. Quando desativado, o Cmdr ainda consegue ler e gravar arquivos em compartilhamentos já montados, mas não pedirá ao macOS o acesso à Rede Local.} windows {Descobre servidores SMB na sua rede local e conecta a eles. Quando desativado, o Cmdr ainda consegue ler e gravar arquivos em compartilhamentos já montados, e o Windows não pedirá para liberar o Cmdr no firewall.} other {Descobre servidores SMB na sua rede local e conecta a eles. Quando desativado, o Cmdr ainda consegue ler e gravar arquivos em compartilhamentos já montados.}}",
   "@settings.network.enabled.description": {
-    "sourceHash": "72a0854"
+    "sourceHash": "6994272"
   },
   "settings.network.enabled.keywords": "rede, ativar, ativado, descoberta, local, permissão, compartilhamento",
   "@settings.network.enabled.keywords": {
@@ -1281,13 +1321,25 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "Quando ativado, o Cmdr estabelece uma conexão direta com compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua para o Finder e outros apps.",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Quando ativado, o Cmdr estabelece uma conexão direta com compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua para o Finder e outros apps.} windows {Quando isto está ativado, o Cmdr estabelece uma conexão direta com compartilhamentos SMB para operações de arquivo mais rápidas. A conexão do sistema continua para o Explorador de Arquivos e outros apps.} other {Quando ativado, o Cmdr estabelece uma conexão direta com compartilhamentos SMB para operações de arquivo mais rápidas. A montagem do sistema continua para o seu gerenciador de arquivos e outros apps.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "44a5a6d"
+    "sourceHash": "429c68c"
   },
   "settings.network.directSmbConnection.keywords": "direto, direta, rápido, conexão, conectar, rede, desempenho, compartilhamento",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.requireSmbEncryption.label": "Sempre exigir criptografia SMB",
+  "@settings.network.requireSmbEncryption.label": {
+    "sourceHash": "4519b09"
+  },
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {O Cmdr criptografa as conexões que faz com compartilhamentos SMB, mesmo quando o servidor não pede, e não abre um compartilhamento cuja conexão não pode ser criptografada, inclusive um ao qual o seu Mac se conectou sem criptografia. Conexões de convidado não podem ser criptografadas, então você precisa iniciar a sessão. As conexões que o Cmdr já tem abertas continuam como estão até se reconectarem.} windows {O Cmdr criptografa as conexões que faz com compartilhamentos SMB, mesmo quando o servidor não pede, e não abre um compartilhamento cuja conexão não pode ser criptografada, inclusive um ao qual o seu PC se conectou sem criptografia. Conexões de convidado não podem ser criptografadas, então você precisa entrar com uma conta. As conexões que o Cmdr já tem abertas continuam como estão até se reconectarem.} other {O Cmdr criptografa as conexões que faz com compartilhamentos SMB, mesmo quando o servidor não pede, e não abre um compartilhamento cuja conexão não pode ser criptografada, inclusive um ao qual o seu computador se conectou sem criptografia. Conexões de convidado não podem ser criptografadas, então você precisa iniciar a sessão. As conexões que o Cmdr já tem abertas continuam como estão até se reconectarem.}}",
+  "@settings.network.requireSmbEncryption.description": {
+    "sourceHash": "26291fe"
+  },
+  "settings.network.requireSmbEncryption.keywords": "criptografar, criptografado, encriptação, cifrar, segurança, seguro, privacidade, proteção",
+  "@settings.network.requireSmbEncryption.keywords": {
+    "sourceHash": "1fc0e27"
   },
   "settings.network.shareCacheDuration.label": "Duração do cache de compartilhamentos",
   "@settings.network.shareCacheDuration.label": {
@@ -1394,9 +1446,9 @@
   "@settings.fileOperations.adbEnabled.label": {
     "sourceHash": "3651356"
   },
-  "settings.fileOperations.adbEnabled.description": "Acessa o sistema de arquivos inteiro de um celular Android com a depuração USB ativada, algo que o MTP não consegue mostrar. Precisa das ferramentas de plataforma do Android (o comando “adb”) neste Mac. Deixar isto ativado não custa nada se você não tiver nenhuma ferramenta do Android instalada.",
+  "settings.fileOperations.adbEnabled.description": "{platform, select, macos {Acessa o sistema de arquivos inteiro de um celular Android com a depuração USB ativada, algo que o MTP não consegue mostrar. Precisa das ferramentas de plataforma do Android (o comando “adb”) neste Mac. Deixar isto ativado não custa nada se você não tiver nenhuma ferramenta do Android instalada.} windows {Acessa o sistema de arquivos inteiro de um celular Android com a depuração USB ativada, algo que o MTP não consegue mostrar. Precisa das ferramentas de plataforma do Android (o comando “adb”) neste PC. Deixar isto ativado não custa nada se você não tiver nenhuma ferramenta do Android instalada.} other {Acessa o sistema de arquivos inteiro de um celular Android com a depuração USB ativada, algo que o MTP não consegue mostrar. Precisa das ferramentas de plataforma do Android (o comando “adb”) neste computador. Deixar isto ativado não custa nada se você não tiver nenhuma ferramenta do Android instalada.}}",
   "@settings.fileOperations.adbEnabled.description": {
-    "sourceHash": "a89c957"
+    "sourceHash": "4c92b52"
   },
   "settings.fileOperations.adbEnabled.keywords": "depuração USB, opções do desenvolvedor, celular, telefone, dispositivo",
   "@settings.fileOperations.adbEnabled.keywords": {
@@ -1406,9 +1458,9 @@
   "@settings.fileOperations.adbBinaryPath.label": {
     "sourceHash": "a67fbbd"
   },
-  "settings.fileOperations.adbBinaryPath.description": "Deixe em branco e o Cmdr procura o adb nos lugares de sempre, incluindo o Android SDK e o Homebrew. Aponte para outro lugar se você guarda as ferramentas de plataforma em um lugar separado.",
+  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Deixe em branco e o Cmdr procura o adb nos lugares de sempre, incluindo o Android SDK e o Homebrew. Aponte para outro lugar se você guarda as ferramentas de plataforma em um lugar separado.} other {Deixe em branco e o Cmdr procura o adb nos lugares de sempre, incluindo o Android SDK e o seu PATH. Aponte para outro lugar se você guarda as ferramentas de plataforma em um lugar separado.}}",
   "@settings.fileOperations.adbBinaryPath.description": {
-    "sourceHash": "940ff29"
+    "sourceHash": "e8cde17"
   },
   "settings.fileOperations.adbBinaryPath.keywords": "caminho, binário, executável, localização",
   "@settings.fileOperations.adbBinaryPath.keywords": {
@@ -1442,9 +1494,9 @@
   "@settings.fileExplorer.git.showStatusColumn.label": {
     "sourceHash": "0f6a836"
   },
-  "settings.fileExplorer.git.showStatusColumn.description": "Adiciona uma coluna mostrando o status git de cada arquivo (modificado, não rastreado, etc.) no modo Completo.",
+  "settings.fileExplorer.git.showStatusColumn.description": "Adiciona uma coluna mostrando o status git de cada arquivo (modificado, não rastreado, etc.) na visualização completa.",
   "@settings.fileExplorer.git.showStatusColumn.description": {
-    "sourceHash": "7ff07e4"
+    "sourceHash": "fc74b38"
   },
   "settings.fileExplorer.git.showStatusColumn.keywords": "status, coluna, modificado, não rastreado, ignorado, adicionado, apagado, removido",
   "@settings.fileExplorer.git.showStatusColumn.keywords": {
@@ -1486,9 +1538,9 @@
   "@settings.viewer.showTextCursor.keywords": {
     "sourceHash": "1214804"
   },
-  "settings.developer.mcpEnabled.label": "Ativar servidor MCP",
+  "settings.developer.mcpEnabled.label": "{platform, select, windows {Ativar servidor MCP} other {Ativar servidor MCP}}",
   "@settings.developer.mcpEnabled.label": {
-    "sourceHash": "32b62ff"
+    "sourceHash": "a2e166c"
   },
   "settings.developer.mcpEnabled.description": "Inicia um servidor Model Context Protocol para integração com assistentes de IA.",
   "@settings.developer.mcpEnabled.description": {
@@ -1566,9 +1618,9 @@
   "@settings.analytics.enabled.label": {
     "sourceHash": "89b309e"
   },
-  "settings.analytics.enabled.description": "Ative isto para nos ajudar a ver quais recursos importam durante o beta aberto.\nAs estatísticas não são ligadas ao seu nome nem ao seu e-mail, e sim a um identificador aleatório.\nO Cmdr nunca envia nomes de arquivo, caminhos, termos de busca nem prompts.\nCom isto desativado, o Cmdr não envia nenhuma estatística.",
+  "settings.analytics.enabled.description": "{platform, select, windows {Ative isto para nos ajudar a ver quais recursos importam durante o beta aberto.\nAs estatísticas não são ligadas ao seu nome nem ao seu e-mail, e sim a um identificador aleatório.\nO Cmdr nunca envia nomes de arquivo, caminhos, termos de busca nem prompts.\nCom isto desativado, o Cmdr não envia nenhuma estatística.} other {Ative isto para nos ajudar a ver quais recursos importam durante o beta aberto.\nAs estatísticas não são ligadas ao seu nome nem ao seu e-mail, e sim a um identificador aleatório.\nO Cmdr nunca envia nomes de arquivo, caminhos, termos de busca nem prompts.\nCom isto desativado, o Cmdr não envia nenhuma estatística.}}",
   "@settings.analytics.enabled.description": {
-    "sourceHash": "f5534ee"
+    "sourceHash": "2527a03"
   },
   "settings.analytics.enabled.keywords": "estatísticas, uso, análise, privacidade, telemetria, beta, rastreamento, desativar",
   "@settings.analytics.enabled.keywords": {
@@ -1590,9 +1642,9 @@
   "@settings.updates.crashReports.label": {
     "sourceHash": "2b8f06d"
   },
-  "settings.updates.crashReports.description": "Envia automaticamente um relatório quando o Cmdr encerra de forma inesperada ou tem um problema em segundo plano. Inclui a versão do app, a versão do macOS e qual parte do código teve o problema. Nunca nomes de arquivo ou dados pessoais.",
+  "settings.updates.crashReports.description": "{platform, select, macos {Envia automaticamente um relatório quando o Cmdr encerra de forma inesperada ou tem um problema em segundo plano. Inclui a versão do app, a versão do macOS e qual parte do código teve o problema. Nunca nomes de arquivo ou dados pessoais.} windows {Envia automaticamente um relatório quando o Cmdr encerra de forma inesperada ou tem um problema em segundo plano. Inclui a versão do app, a versão do Windows e qual parte do código teve o problema. Nunca nomes de arquivo ou dados pessoais.} other {Envia automaticamente um relatório quando o Cmdr encerra de forma inesperada ou tem um problema em segundo plano. Inclui a versão do app, a distribuição Linux e a versão dela, e qual parte do código teve o problema. Nunca nomes de arquivo ou dados pessoais.}}",
   "@settings.updates.crashReports.description": {
-    "sourceHash": "e726766"
+    "sourceHash": "abfdc61"
   },
   "settings.updates.crashReports.keywords": "falha, travamento, relatório, relatório de falha, privacidade, telemetria, bug, problema, erro",
   "@settings.updates.crashReports.keywords": {
@@ -1682,13 +1734,25 @@
   "@settings.advanced.diskSpaceChangeThreshold.keywords": {
     "sourceHash": "74628c1"
   },
+  "settings.advanced.indexPauseFreeSpacePercent.label": "Pausar a indexação quando o espaço livre estiver abaixo de (%)",
+  "@settings.advanced.indexPauseFreeSpacePercent.label": {
+    "sourceHash": "c6fe418"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.description": "{platform, select, macos {O Cmdr pausa a indexação de discos quando o espaço livre do seu disco de inicialização cai abaixo deste percentual, para que o índice não ocupe o espaço de que seus próprios arquivos precisam. A indexação continua de onde parou assim que o espaço livre sobe um ponto acima desse limite. Isso funciona com o “Aviso de pouco espaço em disco” ativado ou desativado.} windows {O Cmdr pausa a indexação de unidades quando o espaço livre da sua unidade do sistema cai abaixo deste percentual, para que o índice não ocupe o espaço de que seus próprios arquivos precisam. A indexação continua de onde parou assim que o espaço livre sobe um ponto acima desse limite. Isso funciona com o “Aviso de pouco espaço em disco” ativado ou desativado.} other {O Cmdr pausa a indexação de discos quando o espaço livre do seu disco do sistema cai abaixo deste percentual, para que o índice não ocupe o espaço de que seus próprios arquivos precisam. A indexação continua de onde parou assim que o espaço livre sobe um ponto acima desse limite. Isso funciona com o “Aviso de pouco espaço em disco” ativado ou desativado.}}",
+  "@settings.advanced.indexPauseFreeSpacePercent.description": {
+    "sourceHash": "bb41d41"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.keywords": "disco, espaço, cheio, livre, índice, indexação, pausa, armazenamento, limite, porcentagem, percentual, pouco",
+  "@settings.advanced.indexPauseFreeSpacePercent.keywords": {
+    "sourceHash": "1af2a91"
+  },
   "settings.fileViewer.suppressBinaryWarning.label": "Ocultar o aviso de visualização bruta para arquivos binários",
   "@settings.fileViewer.suppressBinaryWarning.label": {
     "sourceHash": "8cdaada"
   },
-  "settings.fileViewer.suppressBinaryWarning.description": "O F3 abre o visualizador de arquivos do Cmdr, que mostra os bytes brutos (com UTF-8 com perdas para conteúdo não textual). Ao abrir uma imagem, PDF, arquivo compactado ou outro arquivo binário, o visualizador mostra um banner vermelho explicando que ⇧Espaço (Visualização rápida) ou Enter (abrir no app associado) provavelmente é o que você queria. Ative isto (ou clique em “Não mostrar este aviso novamente” no banner) para ocultar o aviso de vez.",
-  "@settings.fileViewer.suppressBinaryWarning.description": {
-    "sourceHash": "a93b4cb"
+  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {O visualizador de arquivos do Cmdr mostra os bytes brutos (com UTF-8 com perdas para o conteúdo que não é texto). Quando você abre uma imagem, um PDF, um arquivo compactado ou outro arquivo binário, o visualizador mostra uma faixa vermelha explicando que a Visualização rápida ou abrir o arquivo no app associado provavelmente é o que você queria. Ative isto (ou clique em “Não mostrar este aviso novamente” na faixa) para ocultar o aviso de vez.} windows {O visualizador de arquivos do Cmdr mostra os bytes brutos (com UTF-8 com perdas para o conteúdo que não é texto). Quando você abre uma imagem, um PDF, um arquivo compactado ou outro arquivo binário, o visualizador mostra uma faixa vermelha explicando que abrir o arquivo no app associado provavelmente é o que você queria. Ative isto (ou selecione “Não mostrar este aviso novamente” na faixa) para ocultar o aviso de vez.} other {O visualizador de arquivos do Cmdr mostra os bytes brutos (com UTF-8 com perdas para o conteúdo que não é texto). Quando você abre uma imagem, um PDF, um arquivo compactado ou outro arquivo binário, o visualizador mostra uma faixa vermelha explicando que abrir o arquivo no app associado provavelmente é o que você queria. Ative isto (ou clique em “Não mostrar este aviso novamente” na faixa) para ocultar o aviso de vez.}}",
+  "@settings.fileViewer.suppressBinaryWarning.explanation": {
+    "sourceHash": "9f90a50"
   },
   "settings.fileViewer.suppressBinaryWarning.keywords": "visualizador, binário, imagem, bruto, aviso, faixa, banner, visualização rápida",
   "@settings.fileViewer.suppressBinaryWarning.keywords": {
@@ -1698,13 +1762,29 @@
   "@settings.fileExplorer.suppressQuickLookHint.label": {
     "sourceHash": "bd9da35"
   },
-  "settings.fileExplorer.suppressQuickLookHint.description": "O Cmdr usa Espaço para alternar a seleção de arquivos e ⇧Espaço para a Visualização rápida (o Finder usa só Espaço para a Visualização rápida). Cada vez que você pressiona Espaço na lista de arquivos, o Cmdr mostra um lembrete de um parágrafo sobre essa diferença. Ative isto (ou clique em “Não mostrar novamente” na notificação) para ocultar o lembrete de vez.",
-  "@settings.fileExplorer.suppressQuickLookHint.description": {
-    "sourceHash": "10357b4"
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": "O Cmdr usa Espaço para alternar a seleção de arquivos e {combo} para a Visualização rápida (o Finder usa só Espaço para a Visualização rápida). Cada vez que você pressiona Espaço na lista de arquivos, o Cmdr mostra um lembrete de um parágrafo sobre essa diferença. Ative isto (ou clique em “Não mostrar novamente” na notificação) para ocultar o lembrete de vez.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": {
+    "sourceHash": "f78b805"
+  },
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": "O Cmdr usa Espaço para alternar a seleção de arquivos, enquanto o Finder usa essa tecla para a Visualização rápida. Cada vez que você pressiona Espaço na lista de arquivos, o Cmdr mostra um lembrete de um parágrafo sobre essa diferença. Ative isto (ou clique em “Não mostrar novamente” na notificação) para ocultar o lembrete de vez.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": {
+    "sourceHash": "42f8704"
   },
   "settings.fileExplorer.suppressQuickLookHint.keywords": "visualização rápida, pré-visualização, espaço, barra de espaço, dica, aviso, lembrete",
   "@settings.fileExplorer.suppressQuickLookHint.keywords": {
     "sourceHash": "8f4a843"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.label": "Ocultar a dica de digitação no filtro rápido",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.label": {
+    "sourceHash": "874f4ac"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.description": "Com um filtro rápido ativo, teclas como Espaço, - e * só são digitadas nele enquanto você continua digitando. Depois de uma pausa, elas voltam a fazer o de sempre, como o Espaço, que seleciona um arquivo. Na primeira vez que isso acontece, o Cmdr explica uma vez. Desative isto para ver essa explicação de novo.",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.description": {
+    "sourceHash": "497ddd9"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.keywords": "dica, aviso, notificação, filtro, espaço, barra de espaço, digitação, digitar, curinga, asterisco",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.keywords": {
+    "sourceHash": "65ea83e"
   },
   "settings.suggestedOps.suppressApprovalNotice.label": "Ocultar a nota de aprovação em Sugestões da IA",
   "@settings.suggestedOps.suppressApprovalNotice.label": {
@@ -1718,13 +1798,13 @@
   "@settings.suggestedOps.suppressApprovalNotice.keywords": {
     "sourceHash": "ad9377a"
   },
-  "settings.fileOperations.showAlreadyGoneToast.label": "Avisar quando um item apagado já tinha sumido",
+  "settings.fileOperations.showAlreadyGoneToast.label": "Mostrar um aviso quando um item apagado já tinha sumido",
   "@settings.fileOperations.showAlreadyGoneToast.label": {
-    "sourceHash": "3fd8c41"
+    "sourceHash": "c7626c3"
   },
-  "settings.fileOperations.showAlreadyGoneToast.description": "Quando você apaga algo que outro app já moveu ou apagou, o Cmdr considera isso concluído e mostra uma nota curta avisando. Desative esta opção (ou clique em “Nunca mais mostrar” na nota) para pular a nota.",
+  "settings.fileOperations.showAlreadyGoneToast.description": "{platform, select, windows {Quando você apaga algo que outro app já moveu ou apagou, o Cmdr considera isso concluído e mostra um aviso curto informando isso. Desative esta opção (ou selecione “Nunca mais mostrar” no aviso), e esses avisos param de aparecer.} other {Quando você apaga algo que outro app já moveu ou apagou, o Cmdr considera isso concluído e mostra um aviso curto informando isso. Desative esta opção (ou clique em “Nunca mais mostrar” no aviso), e esses avisos param de aparecer.}}",
   "@settings.fileOperations.showAlreadyGoneToast.description": {
-    "sourceHash": "84abd5b"
+    "sourceHash": "72a3ead"
   },
   "settings.fileOperations.showAlreadyGoneToast.keywords": "sumido, desaparecido, ausente, removido, excluído, aviso, notificação, mensagem",
   "@settings.fileOperations.showAlreadyGoneToast.keywords": {
@@ -1734,9 +1814,13 @@
   "@settings.fileExplorer.tabs.closedTabHistorySize.label": {
     "sourceHash": "726894f"
   },
-  "settings.fileExplorer.tabs.closedTabHistorySize.description": "Quantas abas fechadas recentemente manter por painel para “Reabrir aba fechada” (⌘⇧T). Valores maiores deixam você reabrir mais para trás no histórico; valores menores liberam memória mais cedo. Vale só para abas fechadas na sessão atual.",
-  "@settings.fileExplorer.tabs.closedTabHistorySize.description": {
-    "sourceHash": "e53df3a"
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": "Quantas abas fechadas recentemente manter por painel para “Reabrir aba fechada” ({combo}). Valores maiores deixam você reabrir mais para trás no histórico; valores menores liberam memória mais cedo. Vale só para abas fechadas na sessão atual.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": {
+    "sourceHash": "0b55c5e"
+  },
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": "Quantas abas fechadas recentemente manter por painel para “Reabrir aba fechada”. Valores maiores deixam você reabrir mais para trás no histórico; valores menores liberam memória mais cedo. Vale só para abas fechadas na sessão atual.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": {
+    "sourceHash": "9caded4"
   },
   "settings.fileExplorer.tabs.closedTabHistorySize.keywords": "aba, abas, fechada, fechadas, reabrir, histórico, desfazer, painel",
   "@settings.fileExplorer.tabs.closedTabHistorySize.keywords": {
@@ -1766,13 +1850,17 @@
   "@settings.advanced.exitFullScreenOnEscape.keywords": {
     "sourceHash": "592c454"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Dica de Esc na tela cheia exibida",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Ocultar a dica de Esc na tela cheia",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.label": {
-    "sourceHash": "583b08f"
+    "sourceHash": "e22e870"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "Interno: acompanha se o aviso único sobre o Esc tirar a janela da tela cheia já apareceu. Oculto da interface.",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "Na primeira vez que a tecla Esc tira o Cmdr da tela cheia, o Cmdr avisa e oferece a opção para desativar esse comportamento. Desative isto para ver a dica de novo.",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.description": {
-    "sourceHash": "76ba76c"
+    "sourceHash": "be9de24"
+  },
+  "settings.advanced.exitFullScreenOnEscapeHintShown.keywords": "esc, tela cheia, sair, dica, aviso, notificação",
+  "@settings.advanced.exitFullScreenOnEscapeHintShown.keywords": {
+    "sourceHash": "b1c163a"
   },
   "settings.fileExplorer.typeToJump.resetDelay.label": "Atraso de reinício do digitar-para-pular",
   "@settings.fileExplorer.typeToJump.resetDelay.label": {
@@ -1782,6 +1870,18 @@
   "@settings.fileExplorer.typeToJump.resetDelay.description": {
     "sourceHash": "ff59a6a"
   },
+  "settings.fileExplorer.quickFilter.typingWindow.label": "Intervalo de digitação do filtro rápido",
+  "@settings.fileExplorer.quickFilter.typingWindow.label": {
+    "sourceHash": "b370484"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.description": "Define por quanto tempo, depois da tecla anterior, Espaço, -, * e outras teclas com ação ainda são digitadas no filtro rápido, em milissegundos. Depois de uma pausa mais longa, elas voltam a fazer o de sempre, como o Espaço, que seleciona um arquivo. Mover o cursor encerra a digitação na hora.",
+  "@settings.fileExplorer.quickFilter.typingWindow.description": {
+    "sourceHash": "60af485"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.keywords": "filtro, digitação, digitar, pausa, atraso, espera, tempo limite, espaço, curinga, milissegundos",
+  "@settings.fileExplorer.quickFilter.typingWindow.keywords": {
+    "sourceHash": "b02c87b"
+  },
   "settings.fileExplorer.typeToJump.resetDelay.keywords": "digitar, digitação, pular, saltar, zerar, redefinir, atraso, espera, aproximada, busca, navegação, tecla, buffer",
   "@settings.fileExplorer.typeToJump.resetDelay.keywords": {
     "sourceHash": "179755f"
@@ -1790,9 +1890,9 @@
   "@settings.fileExplorer.typeToJump.mode.label": {
     "sourceHash": "4ee8ef5"
   },
-  "settings.fileExplorer.typeToJump.mode.description": "“Ir para” move o cursor até a melhor correspondência. “Filtrar” mostra só os arquivos e pastas cujos nomes contêm o que você digita, como o filtro rápido do Total Commander; a tecla Apagar (⌫) edita o texto e Esc limpa o filtro.",
+  "settings.fileExplorer.typeToJump.mode.description": "{platform, select, macos {“Ir para” move o cursor até a melhor correspondência. “Filtrar” mostra só os arquivos e pastas cujos nomes contêm o que você digita, como o filtro rápido do Total Commander; a tecla Apagar (⌫) edita o texto e Esc limpa o filtro.} other {“Ir para” move o cursor até a melhor correspondência. “Filtrar” mostra só os arquivos e pastas cujos nomes contêm o que você digita, como o filtro rápido do Total Commander; a tecla Backspace edita o texto e Esc limpa o filtro.}}",
   "@settings.fileExplorer.typeToJump.mode.description": {
-    "sourceHash": "e142e97"
+    "sourceHash": "2d19407"
   },
   "settings.fileExplorer.typeToJump.mode.opt.jump": "Ir para",
   "@settings.fileExplorer.typeToJump.mode.opt.jump": {
@@ -1882,9 +1982,9 @@
   "@settings.advanced.logLlmCalls.label": {
     "sourceHash": "f865b3e"
   },
-  "settings.advanced.logLlmCalls.description": "Salva cada solicitação e resposta de IA em uma pasta local (llm-logs) para depuração. Esses arquivos ficam no seu Mac e incluem os nomes e caminhos de arquivo que o Cmdr envia ao seu provedor.",
+  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Salva cada solicitação e resposta de IA em uma pasta local (llm-logs) para depuração. Esses arquivos ficam no seu Mac e incluem os nomes e caminhos de arquivo que o Cmdr envia ao seu provedor.} windows {Salva cada solicitação e resposta de IA em uma pasta local (llm-logs) para depuração. Esses arquivos ficam no seu PC e incluem os nomes e caminhos de arquivo que o Cmdr envia ao seu provedor.} other {Salva cada solicitação e resposta de IA em uma pasta local (llm-logs) para depuração. Esses arquivos ficam no seu computador e incluem os nomes e caminhos de arquivo que o Cmdr envia ao seu provedor.}}",
   "@settings.advanced.logLlmCalls.description": {
-    "sourceHash": "86b3d34"
+    "sourceHash": "0f9361b"
   },
   "settings.advanced.logLlmCalls.keywords": "IA, registro, log, depuração, solicitação, requisição, resposta, prompt, chamadas, modelo",
   "@settings.advanced.logLlmCalls.keywords": {
@@ -1894,9 +1994,9 @@
   "@settings.advanced.serviceResolveTimeout.label": {
     "sourceHash": "a4b4e3e"
   },
-  "settings.advanced.serviceResolveTimeout.description": "Tempo limite para resolver serviços de rede via Bonjour.",
+  "settings.advanced.serviceResolveTimeout.description": "{platform, select, macos {Tempo limite para resolver serviços de rede via Bonjour.} other {Tempo limite para resolver serviços de rede encontrados na sua rede local (mDNS).}}",
   "@settings.advanced.serviceResolveTimeout.description": {
-    "sourceHash": "5cf231d"
+    "sourceHash": "cb44fa3"
   },
   "settings.advanced.serviceResolveTimeout.keywords": "resolver, resolução, tempo limite, serviço, rede, descoberta de serviços, descoberta de rede, busca, procurar, rede local, esperar, espera",
   "@settings.advanced.serviceResolveTimeout.keywords": {
@@ -2079,9 +2179,33 @@
   "@settings.navigationAndFileOps.card.showInFinder": {
     "sourceHash": "c2a9c77"
   },
+  "settings.finderExtension.card": "Abrir no Cmdr",
+  "@settings.finderExtension.card": {
+    "sourceHash": "49b51d0"
+  },
+  "settings.finderExtension.label": "Mostrar no topo do menu de contexto do Finder",
+  "@settings.finderExtension.label": {
+    "sourceHash": "02e8895"
+  },
+  "settings.finderExtension.description": "“Abrir no Cmdr” está sempre na seção Serviços do menu. Esta opção leva o item para o nível superior, no seu disco de inicialização. Ela adiciona um pequeno processo que roda junto com o Finder.",
+  "@settings.finderExtension.description": {
+    "sourceHash": "66672fe"
+  },
+  "settings.finderExtension.notInApplications": "Mova o Cmdr para a sua pasta Aplicativos para poder ativar isto.",
+  "@settings.finderExtension.notInApplications": {
+    "sourceHash": "de8d7fd"
+  },
+  "settings.finderExtension.notProductionBuild": "Só uma versão lançada do Cmdr pode ativar isto. Builds de desenvolvimento e de teste não incluem a extensão do Finder.",
+  "@settings.finderExtension.notProductionBuild": {
+    "sourceHash": "d991773"
+  },
   "settings.revealHandler.label": "Permitir que outros apps mostrem arquivos no Cmdr",
   "@settings.revealHandler.label": {
     "sourceHash": "8c39a2f"
+  },
+  "settings.behavior.finderExtension.keywords": "menu de contexto, clique direito, botão direito, clique secundário, extensão do Finder",
+  "@settings.behavior.finderExtension.keywords": {
+    "sourceHash": "29d5b1a"
   },
   "settings.behavior.revealHandler.keywords": "mostrar no Finder, revelar, gerenciador de arquivos padrão, navegador, downloads, outros apps",
   "@settings.behavior.revealHandler.keywords": {
@@ -2139,13 +2263,21 @@
   "@settings.behavior.textEditorApp.keywords": {
     "sourceHash": "2e247fe"
   },
-  "settings.behavior.textEditorHintSeen.label": "Dica do editor de texto exibida",
+  "settings.behavior.textEditorHintSeen.label": "Ocultar a dica do editor de texto",
   "@settings.behavior.textEditorHintSeen.label": {
-    "sourceHash": "4d2a7fc"
+    "sourceHash": "28c8305"
   },
-  "settings.behavior.textEditorHintSeen.description": "Se a dica única sobre escolher um editor de texto já foi exibida.",
-  "@settings.behavior.textEditorHintSeen.description": {
-    "sourceHash": "65440fb"
+  "settings.behavior.textEditorHintSeen.descriptionWithKey": "Na primeira vez que o {combo} abre um arquivo no editor padrão enquanto outro editor está instalado, o Cmdr comenta que você pode escolher outro. Desative isto para ver a dica de novo.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithKey": {
+    "sourceHash": "2edc690"
+  },
+  "settings.behavior.textEditorHintSeen.descriptionWithoutKey": "Na primeira vez que o Cmdr abre um arquivo no editor padrão enquanto outro editor está instalado, ele comenta que você pode escolher outro. Desative isto para ver a dica de novo.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
+    "sourceHash": "4aceea3"
+  },
+  "settings.behavior.textEditorHintSeen.keywords": "editar, editor, texto, app, dica, aviso",
+  "@settings.behavior.textEditorHintSeen.keywords": {
+    "sourceHash": "4b1acc2"
   },
   "settings.behavior.openTerminalHereApp.label": "“Abrir terminal aqui” usa",
   "@settings.behavior.openTerminalHereApp.label": {
@@ -2171,21 +2303,29 @@
   "@settings.behavior.openTerminalHereApp.keywords": {
     "sourceHash": "4e548b8"
   },
-  "settings.fileExplorer.git.portalIntroSeen.label": "Introdução à pasta do Git exibida",
+  "settings.fileExplorer.git.portalIntroSeen.label": "Ocultar a apresentação da pasta git",
   "@settings.fileExplorer.git.portalIntroSeen.label": {
-    "sourceHash": "8c1ae20"
+    "sourceHash": "c04ec04"
   },
-  "settings.fileExplorer.git.portalIntroSeen.description": "Se a introdução única sobre navegar pela pasta .git já foi exibida.",
+  "settings.fileExplorer.git.portalIntroSeen.description": "Na primeira vez que um painel abre a pasta raiz de um repositório git, o Cmdr apresenta a pasta .git, onde você pode navegar pelos branches, tags e commits antigos como em pastas comuns. Desative isto para ver a apresentação de novo.",
   "@settings.fileExplorer.git.portalIntroSeen.description": {
-    "sourceHash": "623d981"
+    "sourceHash": "cae21f7"
   },
-  "settings.behavior.openTerminalHereToastSeen.label": "Dica de “Abrir terminal aqui” exibida",
+  "settings.fileExplorer.git.portalIntroSeen.keywords": "repositório, repo, branch, commit, tag, apresentação, introdução, dica",
+  "@settings.fileExplorer.git.portalIntroSeen.keywords": {
+    "sourceHash": "e50231b"
+  },
+  "settings.behavior.openTerminalHereToastSeen.label": "Ocultar a dica de “Abrir terminal aqui”",
   "@settings.behavior.openTerminalHereToastSeen.label": {
-    "sourceHash": "22f31aa"
+    "sourceHash": "cd14dce"
   },
-  "settings.behavior.openTerminalHereToastSeen.description": "Se a dica única sobre escolher um app de terminal já foi exibida.",
+  "settings.behavior.openTerminalHereToastSeen.description": "Na primeira vez que você abre uma pasta em um terminal, o Cmdr diz qual app usou e onde escolher outro. Desative isto para ver a dica de novo.",
   "@settings.behavior.openTerminalHereToastSeen.description": {
-    "sourceHash": "f976886"
+    "sourceHash": "5f1d5d8"
+  },
+  "settings.behavior.openTerminalHereToastSeen.keywords": "terminal, shell, console, linha de comando, app, dica",
+  "@settings.behavior.openTerminalHereToastSeen.keywords": {
+    "sourceHash": "a7e75dc"
   },
   "settings.section.archives": "Arquivos compactados",
   "@settings.section.archives": {
@@ -2203,21 +2343,29 @@
   "@settings.behavior.doubleClickPaneNavigatesToParent.keywords": {
     "sourceHash": "091f9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "Dica de clique duplo para a pasta superior exibida",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "Ocultar a dica do clique duplo para subir de pasta",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.label": {
-    "sourceHash": "e830535"
+    "sourceHash": "0e1e9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "Se a dica única de clique duplo para a pasta superior já foi exibida.",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "Na primeira vez que você dá um clique duplo no espaço vazio de um painel, o Cmdr vai para a pasta superior e explica por quê. Desative isto para ver a dica de novo.",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.description": {
-    "sourceHash": "56238d4"
+    "sourceHash": "936672b"
   },
-  "settings.behavior.serversPinHintSeen.label": "Dica de “Desafixar do seletor” exibida",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.keywords": "clique duplo, duplo clique, subir, pasta superior, fundo, vazio, dica, aviso",
+  "@settings.behavior.doubleClickOnPaneNotificationSeen.keywords": {
+    "sourceHash": "98e1c97"
+  },
+  "settings.behavior.serversPinHintSeen.label": "Ocultar a dica do grupo Rede grande",
   "@settings.behavior.serversPinHintSeen.label": {
-    "sourceHash": "8513a3c"
+    "sourceHash": "040f89e"
   },
-  "settings.behavior.serversPinHintSeen.description": "Se a dica única sobre desafixar servidores já foi exibida.",
+  "settings.behavior.serversPinHintSeen.description": "Quando cinco ou mais servidores estão fixados no seletor de volumes, o Cmdr mostra como desafixar alguns para manter o grupo Rede curto. Desative isto para ver a dica de novo.",
   "@settings.behavior.serversPinHintSeen.description": {
-    "sourceHash": "fc0722f"
+    "sourceHash": "5527df2"
+  },
+  "settings.behavior.serversPinHintSeen.keywords": "servidor, servidores, fixar, desafixar, rede, seletor, lista, dica",
+  "@settings.behavior.serversPinHintSeen.keywords": {
+    "sourceHash": "64da081"
   },
   "settings.behavior.switcherFavoritesExpanded.label": "Favoritos abertos no seletor de volumes",
   "@settings.behavior.switcherFavoritesExpanded.label": {
@@ -2235,6 +2383,14 @@
   "@settings.behavior.dockPinNudgeOfferedAt.description": {
     "sourceHash": "fa3d324"
   },
+  "settings.behavior.finderExtensionNudgeOfferedAt.label": "Data da oferta do item de menu do Finder",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.label": {
+    "sourceHash": "204988e"
+  },
+  "settings.behavior.finderExtensionNudgeOfferedAt.description": "Quando a oferta única de adicionar “Abrir no Cmdr” ao menu de contexto do Finder foi feita.",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
+    "sourceHash": "18bb28e"
+  },
   "settings.behavior.revealNudgeOfferedAt.label": "Data da oferta do “Mostrar no Finder”",
   "@settings.behavior.revealNudgeOfferedAt.label": {
     "sourceHash": "aaae0a8"
@@ -2243,21 +2399,29 @@
   "@settings.behavior.revealNudgeOfferedAt.description": {
     "sourceHash": "b6a8933"
   },
-  "settings.behavior.revealActivationNoticeSeen.label": "Aviso do primeiro “Mostrar no Finder” exibido",
+  "settings.behavior.revealActivationNoticeSeen.label": "Ocultar o aviso de “Mostrar no Finder”",
   "@settings.behavior.revealActivationNoticeSeen.label": {
-    "sourceHash": "a62b8f1"
+    "sourceHash": "d234df3"
   },
-  "settings.behavior.revealActivationNoticeSeen.description": "Se o aviso sobre o primeiro “Mostrar no Finder” aberto no Cmdr já foi exibido.",
+  "settings.behavior.revealActivationNoticeSeen.description": "Quando o Cmdr está configurado para receber os pedidos de “Mostrar no Finder”, o primeiro que chega aqui vem com uma nota explicando por que um painel abriu em vez do Finder. Desative isto para ver a nota de novo.",
   "@settings.behavior.revealActivationNoticeSeen.description": {
-    "sourceHash": "009056a"
+    "sourceHash": "b9438eb"
   },
-  "settings.behavior.adbHintDismissed.label": "Dica de depuração USB dispensada",
+  "settings.behavior.revealActivationNoticeSeen.keywords": "revelar, mostrar na pasta, abrir, localização, aviso, nota, notificação",
+  "@settings.behavior.revealActivationNoticeSeen.keywords": {
+    "sourceHash": "1e3e612"
+  },
+  "settings.behavior.adbHintDismissed.label": "Ocultar a dica de depuração USB",
   "@settings.behavior.adbHintDismissed.label": {
-    "sourceHash": "ba3d7fc"
+    "sourceHash": "46ee148"
   },
-  "settings.behavior.adbHintDismissed.description": "Se a linha única que oferece a depuração USB já foi dispensada.",
+  "settings.behavior.adbHintDismissed.description": "Um celular conectado sem a depuração USB mostra uma linha no topo do painel sugerindo ativar a depuração USB, para o Cmdr acessar o celular inteiro. Fechar a linha pelo × ativa isto. Desative isto para ver a linha de novo.",
   "@settings.behavior.adbHintDismissed.description": {
-    "sourceHash": "37afcbc"
+    "sourceHash": "fd177b6"
+  },
+  "settings.behavior.adbHintDismissed.keywords": "celular, telefone, dispositivo, depuração, desenvolvedor, opções do desenvolvedor, dica",
+  "@settings.behavior.adbHintDismissed.keywords": {
+    "sourceHash": "c520d8c"
   },
   "settings.section.notifications": "Notificações",
   "@settings.section.notifications": {
@@ -2311,7 +2475,7 @@
   },
   "settings.askCmdr.cloudOffHint": "O Ask Cmdr usa seu serviço de IA na nuvem. Ative “Permitir IA na nuvem” nos ajustes de IA para começar a conversar.",
   "@settings.askCmdr.cloudOffHint": {
-    "sourceHash": "1d3ec5d"
+    "sourceHash": "ab62e7d"
   },
   "settings.askCmdr.openAiSettings": "Abrir ajustes de IA",
   "@settings.askCmdr.openAiSettings": {
@@ -2603,9 +2767,9 @@
   "@settings.summary.search": {
     "sourceHash": "0e1d70f"
   },
-  "settings.summary.smbNetworkShares": "Ativar rede, conexões SMB diretas, cache de compartilhamentos e tempos limite.",
+  "settings.summary.smbNetworkShares": "{platform, select, windows {Ativar rede, conexões SMB diretas, cache de compartilhamentos e tempos limite.} other {Ativar rede, conexões SMB diretas, cache de compartilhamentos e tempos limite.}}",
   "@settings.summary.smbNetworkShares": {
-    "sourceHash": "10604ac"
+    "sourceHash": "47e037d"
   },
   "settings.summary.servers": "As chaves de host SSH em que você confiou.",
   "@settings.summary.servers": {
@@ -2719,6 +2883,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.smbEncryption": "Criptografia SMB",
+  "@settings.managed.summary.smbEncryption": {
+    "sourceHash": "059bf46"
+  },
+  "settings.managed.summary.smbEncryptionRequired": "Sempre exigida",
+  "@settings.managed.summary.smbEncryptionRequired": {
+    "sourceHash": "8bac3f7"
+  },
   "settings.managed.summary.updates": "Atualizações",
   "@settings.managed.summary.updates": {
     "sourceHash": "22e2bad"
@@ -2771,22 +2943,18 @@
   "@settings.sidebar.matchCount": {
     "sourceHash": "fb95dc1"
   },
-  "settings.appearance.themeColorSwatchAria": "Abrir os Ajustes do Sistema para mudar a cor do tema do sistema",
+  "settings.appearance.themeColorSwatchAria": "{platform, select, macos {Abrir os Ajustes do Sistema para mudar a cor do tema do sistema} windows {Abrir as Configurações do Windows para mudar a cor de destaque do sistema} other {Abrir os ajustes do seu sistema para mudar a cor de destaque do sistema}}",
   "@settings.appearance.themeColorSwatchAria": {
-    "sourceHash": "4cad022"
+    "sourceHash": "b76cab4"
   },
-  "settings.appearance.appColorHintPrefix": "Para mudar a cor do tema do sistema, vá em",
+  "settings.appearance.appColorHintPrefix": "{platform, select, macos {Para mudar a cor do tema do sistema, vá em} other {Para mudar a cor de destaque do sistema, vá em}}",
   "@settings.appearance.appColorHintPrefix": {
-    "sourceHash": "748470a"
+    "sourceHash": "f06932f"
   },
-  "settings.appearance.appColorHintLinkMac": "{systemSettings} > {appearance}",
-  "@settings.appearance.appColorHintLinkMac": {
-    "sourceHash": "5c94206",
-    "sameAsSourceJustification": "Placeholder-only value '{systemSettings} > {appearance}': two OS-localized macOS labels injected at runtime, joined by the '> ' path arrow; no translatable text of our own."
-  },
-  "settings.appearance.appColorHintLinkOther": "os ajustes de aparência do seu sistema",
-  "@settings.appearance.appColorHintLinkOther": {
-    "sourceHash": "0aad057"
+  "settings.appearance.appColorHintLink": "{platform, select, macos {{systemSettings} > {appearance}} windows {Configurações > Personalização > Cores} other {os ajustes de aparência do seu sistema}}",
+  "@settings.appearance.appColorHintLink": {
+    "sourceHash": "551a3a4",
+    "sameAsSourceJustification": "The macos branch is only the two OS-localized placeholders {systemSettings} > {appearance}, which macOS supplies already translated; nothing to translate."
   },
   "settings.appearance.datePreviewLabel": "Pré-visualização:",
   "@settings.appearance.datePreviewLabel": {
@@ -2812,25 +2980,25 @@
   "@settings.appearance.formatHelpYear": {
     "sourceHash": "467ff57"
   },
-  "settings.appearance.formatHelpMonth": "mês com 2 dígitos (01-12)",
+  "settings.appearance.formatHelpMonth": "mês com 2 dígitos (01–12)",
   "@settings.appearance.formatHelpMonth": {
-    "sourceHash": "b11b1a6"
+    "sourceHash": "af28e63"
   },
-  "settings.appearance.formatHelpDay": "dia com 2 dígitos (01-31)",
+  "settings.appearance.formatHelpDay": "dia com 2 dígitos (01–31)",
   "@settings.appearance.formatHelpDay": {
-    "sourceHash": "cb5c2d8"
+    "sourceHash": "a8934b5"
   },
-  "settings.appearance.formatHelpHour": "hora com 2 dígitos (00-23)",
+  "settings.appearance.formatHelpHour": "hora com 2 dígitos (00–23)",
   "@settings.appearance.formatHelpHour": {
-    "sourceHash": "01feb4d"
+    "sourceHash": "80741e8"
   },
-  "settings.appearance.formatHelpMinute": "minuto com 2 dígitos (00-59)",
+  "settings.appearance.formatHelpMinute": "minuto com 2 dígitos (00–59)",
   "@settings.appearance.formatHelpMinute": {
-    "sourceHash": "6dffd33"
+    "sourceHash": "3c1e170"
   },
-  "settings.appearance.formatHelpSecond": "segundo com 2 dígitos (00-59)",
+  "settings.appearance.formatHelpSecond": "segundo com 2 dígitos (00–59)",
   "@settings.appearance.formatHelpSecond": {
-    "sourceHash": "982834c"
+    "sourceHash": "b48a952"
   },
   "settings.appearance.tintGroupDescription": "Adiciona um leve matiz de fundo aos painéis para você diferenciar os tipos de volume num relance.",
   "@settings.appearance.tintGroupDescription": {
@@ -3022,25 +3190,25 @@
   "@settings.securityLog.enabled.label": {
     "sourceHash": "9f5e32e"
   },
-  "settings.securityLog.enabled.description": "Mantém neste Mac um pequeno arquivo que anota mudanças e recusas relacionadas à segurança, como o consentimento para IA na nuvem, uma atualização instalada ou um app recusado pelo servidor MCP. O arquivo não contém nomes de arquivo, conteúdos nem senhas, e nunca sai do seu Mac.",
+  "settings.securityLog.enabled.description": "{platform, select, macos {Mantém neste Mac um pequeno arquivo que anota mudanças e recusas relacionadas à segurança, como o consentimento para IA na nuvem, uma atualização instalada ou um app recusado pelo servidor MCP. O arquivo não contém nomes de arquivo, conteúdos nem senhas, e nunca sai do seu Mac.} windows {Mantém neste PC um pequeno arquivo que anota mudanças e recusas relacionadas à segurança, como o consentimento para IA na nuvem, uma atualização instalada ou um app recusado pelo servidor MCP. O arquivo não contém nomes de arquivo, conteúdos nem senhas, e nunca sai do seu PC.} other {Mantém neste computador um pequeno arquivo que anota mudanças e recusas relacionadas à segurança, como o consentimento para IA na nuvem, uma atualização instalada ou um app recusado pelo servidor MCP. O arquivo não contém nomes de arquivo, conteúdos nem senhas, e nunca sai do seu computador.}}",
   "@settings.securityLog.enabled.description": {
-    "sourceHash": "11361eb"
+    "sourceHash": "c0d2160"
   },
   "settings.securityLog.enabled.keywords": "segurança, registro, auditoria, gravar, eventos, acesso, privacidade",
   "@settings.securityLog.enabled.keywords": {
     "sourceHash": "6f113c0"
   },
-  "settings.securityLog.showInFinder": "Mostrar no Finder",
+  "settings.securityLog.showInFinder": "{platform, select, macos {Mostrar no Finder} windows {Mostrar no Explorador de Arquivos} other {Mostrar no gerenciador de arquivos}}",
   "@settings.securityLog.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "settings.updates.showSecurityLog.keywords": "segurança, registro, auditoria, eventos, arquivo, abrir, mostrar, exibir, pasta, local, localização",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
   },
-  "settings.fileSystemWatching.globalShortcutHint": "Mude o atalho em Atalhos de teclado → Ir para o download mais recente (global).",
+  "settings.fileSystemWatching.globalShortcutHint": "Mude o atalho em “Atalhos de teclado → Ir para o último download”.",
   "@settings.fileSystemWatching.globalShortcutHint": {
-    "sourceHash": "1af3da4"
+    "sourceHash": "0020750"
   },
   "settings.network.localNetworkAccessLabel": "Acesso à {localNetwork}",
   "@settings.network.localNetworkAccessLabel": {
@@ -3095,9 +3263,9 @@
   "@settings.updates.emailSignupError": {
     "sourceHash": "14adb30"
   },
-  "settings.updates.emailPrivacyNote": "Salvo só no seu Mac. Nunca o enviamos junto com suas estatísticas de uso, então elas não podem ser ligadas a você. Usado só para entrar em contato e, opcionalmente, anexar a um relatório que você enviar. Para parar de receber e-mails, use o link de cancelamento em qualquer mensagem que enviarmos.",
+  "settings.updates.emailPrivacyNote": "{platform, select, macos {Salvo só no seu Mac. Nunca o enviamos junto com suas estatísticas de uso, então elas não podem ser ligadas a você. Usado só para entrar em contato e, opcionalmente, anexar a um relatório que você enviar. Para parar de receber e-mails, use o link de cancelamento em qualquer mensagem que enviarmos.} windows {Salvo só no seu PC. Nunca o enviamos junto com suas estatísticas de uso, então elas não podem ser ligadas a você. Usado só para entrar em contato e, opcionalmente, anexar a um relatório que você enviar. Para parar de receber e-mails, use o link de cancelamento em qualquer mensagem que enviarmos.} other {Salvo só no seu computador. Nunca o enviamos junto com suas estatísticas de uso, então elas não podem ser ligadas a você. Usado só para entrar em contato e, opcionalmente, anexar a um relatório que você enviar. Para parar de receber e-mails, use o link de cancelamento em qualquer mensagem que enviarmos.}}",
   "@settings.updates.emailPrivacyNote": {
-    "sourceHash": "cf92795"
+    "sourceHash": "d8146b0"
   },
   "settings.logging.openLogFile": "Abrir arquivo de registro",
   "@settings.logging.openLogFile": {
@@ -3263,13 +3431,13 @@
   "@settings.network.trustedCertificates.keywords": {
     "sourceHash": "554a965"
   },
-  "settings.servers.trustedCertificates.description": "Quando o macOS não confia no certificado de um servidor, o Cmdr pergunta antes de confiar no certificado por você, e guarda sua resposta aqui. Servidores domésticos costumam criar o próprio.",
+  "settings.servers.trustedCertificates.description": "{platform, select, macos {Quando o macOS não confia no certificado de um servidor, o Cmdr pergunta antes de confiar no certificado por você, e guarda sua resposta aqui. Servidores domésticos costumam criar o próprio.} windows {Quando o Windows não confia no certificado de um servidor, o Cmdr pergunta antes de confiar no certificado por você, e guarda sua resposta aqui. Servidores domésticos costumam criar o próprio.} other {Quando o seu sistema não confia no certificado de um servidor, o Cmdr pergunta antes de confiar no certificado por você, e guarda sua resposta aqui. Servidores domésticos costumam criar o próprio.}}",
   "@settings.servers.trustedCertificates.description": {
-    "sourceHash": "0b00c1e"
+    "sourceHash": "9eb44db"
   },
-  "settings.servers.trustedCertificates.empty": "Nenhum certificado confiável ainda. Quando você conectar a um servidor WebDAV em que o macOS não confia, o Cmdr mostra a impressão digital do certificado e pergunta se você confia nele.",
+  "settings.servers.trustedCertificates.empty": "{platform, select, macos {Nenhum certificado confiável ainda. Quando você conectar a um servidor WebDAV em que o macOS não confia, o Cmdr mostra a impressão digital do certificado e pergunta se você confia nele.} windows {Nenhum certificado confiável ainda. Quando você conectar a um servidor WebDAV em que o Windows não confia, o Cmdr mostra a impressão digital do certificado e pergunta se você confia nele.} other {Nenhum certificado confiável ainda. Quando você conectar a um servidor WebDAV em que o seu sistema não confia, o Cmdr mostra a impressão digital do certificado e pergunta se você confia nele.}}",
   "@settings.servers.trustedCertificates.empty": {
-    "sourceHash": "a3c2089"
+    "sourceHash": "da34116"
   },
   "settings.servers.trustedCertificates.confirmTitle": "Esquecer este certificado?",
   "@settings.servers.trustedCertificates.confirmTitle": {
@@ -3348,21 +3516,25 @@
   "@settings.adb.pickerTitle": {
     "sourceHash": "d6fc142"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.label": "Filtro rápido explicado",
+  "settings.fileExplorer.quickFilterIntroSeen.label": "Ocultar a explicação do filtro rápido",
   "@settings.fileExplorer.quickFilterIntroSeen.label": {
-    "sourceHash": "5d124bb"
+    "sourceHash": "0f3c44b"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.description": "Se o aviso que explica o primeiro filtro rápido já foi exibido.",
+  "settings.fileExplorer.quickFilterIntroSeen.description": "Na primeira vez que a sua digitação filtra um painel, o Cmdr explica o que aconteceu e que a tecla Esc traz todos os arquivos de volta. Desative isto para ver a explicação de novo.",
   "@settings.fileExplorer.quickFilterIntroSeen.description": {
-    "sourceHash": "855c661"
+    "sourceHash": "cf08219"
   },
-  "settings.dataWipe.card": "Seus dados neste Mac",
+  "settings.fileExplorer.quickFilterIntroSeen.keywords": "filtro, filtrar, digitação, digitar, explicação, introdução, dica, aviso",
+  "@settings.fileExplorer.quickFilterIntroSeen.keywords": {
+    "sourceHash": "c02e93d"
+  },
+  "settings.dataWipe.card": "{platform, select, macos {Seus dados neste Mac} windows {Seus dados neste PC} other {Seus dados neste computador}}",
   "@settings.dataWipe.card": {
-    "sourceHash": "e4b3cee"
+    "sourceHash": "3d21fb8"
   },
-  "settings.dataWipe.description": "Apague tudo o que o Cmdr mantém neste Mac: ajustes, senhas salvas, históricos, índices e modelos baixados. Depois, o Cmdr encerra.",
+  "settings.dataWipe.description": "{platform, select, macos {Apague tudo o que o Cmdr mantém neste Mac: ajustes, senhas salvas, históricos, índices e modelos baixados. Depois, o Cmdr encerra.} windows {Apague tudo o que o Cmdr mantém neste PC: ajustes, senhas salvas, históricos, índices e modelos baixados. Depois, o Cmdr fecha.} other {Apague tudo o que o Cmdr mantém neste computador: ajustes, senhas salvas, históricos, índices e modelos baixados. Depois, o Cmdr encerra.}}",
   "@settings.dataWipe.description": {
-    "sourceHash": "f1012f4"
+    "sourceHash": "7dc0c1c"
   },
   "settings.dataWipe.button": "Apagar todos os dados do Cmdr",
   "@settings.dataWipe.button": {
@@ -3372,17 +3544,17 @@
   "@settings.updates.deleteAllData.keywords": {
     "sourceHash": "0ffb0f6"
   },
-  "settings.dataWipe.title": "Apagar todos os dados do Cmdr neste Mac?",
+  "settings.dataWipe.title": "{platform, select, macos {Apagar todos os dados do Cmdr neste Mac?} windows {Apagar todos os dados do Cmdr neste PC?} other {Apagar todos os dados do Cmdr neste computador?}}",
   "@settings.dataWipe.title": {
-    "sourceHash": "35db003"
+    "sourceHash": "63322b8"
   },
-  "settings.dataWipe.intro": "O Cmdr apaga tudo o que mantém neste Mac e depois encerra. Esta ação não pode ser desfeita.",
+  "settings.dataWipe.intro": "{platform, select, macos {O Cmdr apaga tudo o que mantém neste Mac e depois encerra. Esta ação não pode ser desfeita.} windows {O Cmdr apaga tudo o que mantém neste PC e depois fecha. Esta ação não pode ser desfeita.} other {O Cmdr apaga tudo o que mantém neste computador e depois encerra. Esta ação não pode ser desfeita.}}",
   "@settings.dataWipe.intro": {
-    "sourceHash": "61ed875"
+    "sourceHash": "75dd0c6"
   },
-  "settings.dataWipe.introWithSize": "O Cmdr apaga tudo o que mantém neste Mac ({sizeText}) e depois encerra. Esta ação não pode ser desfeita.",
+  "settings.dataWipe.introWithSize": "{platform, select, macos {O Cmdr apaga tudo o que mantém neste Mac ({sizeText}) e depois encerra. Esta ação não pode ser desfeita.} windows {O Cmdr apaga tudo o que mantém neste PC ({sizeText}) e depois fecha. Esta ação não pode ser desfeita.} other {O Cmdr apaga tudo o que mantém neste computador ({sizeText}) e depois encerra. Esta ação não pode ser desfeita.}}",
   "@settings.dataWipe.introWithSize": {
-    "sourceHash": "e5262e8"
+    "sourceHash": "8dacc9c"
   },
   "settings.dataWipe.goesHeading": "O que sai",
   "@settings.dataWipe.goesHeading": {
@@ -3400,13 +3572,13 @@
   "@settings.dataWipe.goes.apiKeys": {
     "sourceHash": "146397c"
   },
-  "settings.dataWipe.goes.license": "A licença neste Mac. Para ativá-la de novo, insira a chave de licença do e-mail da sua compra.",
+  "settings.dataWipe.goes.license": "{platform, select, macos {A licença neste Mac. Para ativá-la de novo, insira a chave de licença do e-mail da sua compra.} windows {A licença neste PC. Para ativá-la de novo, insira a chave de licença do e-mail da sua compra.} other {A licença neste computador. Para ativá-la de novo, insira a chave de licença do e-mail da sua compra.}}",
   "@settings.dataWipe.goes.license": {
-    "sourceHash": "90b5b06"
+    "sourceHash": "12597d5"
   },
-  "settings.dataWipe.goes.licenseIfAny": "A licença neste Mac, se você ativou uma. Para ativá-la de novo, insira a chave de licença do e-mail da sua compra.",
+  "settings.dataWipe.goes.licenseIfAny": "{platform, select, macos {A licença neste Mac, se você ativou uma. Para ativá-la de novo, insira a chave de licença do e-mail da sua compra.} windows {A licença neste PC, se você ativou uma. Para ativá-la de novo, insira a chave de licença do e-mail da sua compra.} other {A licença neste computador, se você ativou uma. Para ativá-la de novo, insira a chave de licença do e-mail da sua compra.}}",
   "@settings.dataWipe.goes.licenseIfAny": {
-    "sourceHash": "db7f6f2"
+    "sourceHash": "93cc028"
   },
   "settings.dataWipe.goes.askCmdr": "Os chats do Ask Cmdr e o que o Cmdr lembra sobre você",
   "@settings.dataWipe.goes.askCmdr": {
@@ -3448,9 +3620,9 @@
   "@settings.dataWipe.cancel": {
     "sourceHash": "19766ed"
   },
-  "settings.dataWipe.confirm": "Apagar tudo e encerrar",
+  "settings.dataWipe.confirm": "{platform, select, windows {Apagar tudo e sair} other {Apagar tudo e encerrar}}",
   "@settings.dataWipe.confirm": {
-    "sourceHash": "5efdab7"
+    "sourceHash": "8b73f1a"
   },
   "settings.dataWipe.deleting": "Apagando…",
   "@settings.dataWipe.deleting": {
@@ -3472,9 +3644,9 @@
   "@settings.dataWipe.doneTitle": {
     "sourceHash": "18aa13d"
   },
-  "settings.dataWipe.doneMessage": "Tudo o que o Cmdr mantinha neste Mac foi apagado. Para remover também o app, mova-o para o Lixo depois que o Cmdr encerrar.",
+  "settings.dataWipe.doneMessage": "{platform, select, macos {Tudo o que o Cmdr mantinha neste Mac foi apagado. Para remover também o app, mova-o para o Lixo depois que o Cmdr encerrar.} windows {Tudo o que o Cmdr mantinha neste PC foi apagado. Para remover também o app, desinstale-o em Configurações > Aplicativos depois que o Cmdr fechar.} other {Tudo o que o Cmdr mantinha neste computador foi apagado. Para remover também o app, desinstale-o do mesmo jeito que você o instalou, depois que o Cmdr encerrar.}}",
   "@settings.dataWipe.doneMessage": {
-    "sourceHash": "a0d09dc"
+    "sourceHash": "a18fa9f"
   },
   "settings.dataWipe.partialTitle": "O Cmdr apagou a maior parte dos próprios dados",
   "@settings.dataWipe.partialTitle": {
@@ -3484,17 +3656,17 @@
   "@settings.dataWipe.partialMessage": {
     "sourceHash": "24d0b58"
   },
-  "settings.dataWipe.leftover.secretItems": "{count, plural, one {Um item chamado “{itemName}” no Acesso às Chaves} many {{countText} itens chamados “{itemName}” no Acesso às Chaves} other {{countText} itens chamados “{itemName}” no Acesso às Chaves}}",
+  "settings.dataWipe.leftover.secretItems": "{platform, select, macos {{count, plural, one {Um item chamado “{itemName}” no Acesso às Chaves} many {{countText} itens chamados “{itemName}” no Acesso às Chaves} other {{countText} itens chamados “{itemName}” no Acesso às Chaves}}} windows {{count, plural, one {Uma credencial chamada “{itemName}” no Gerenciador de Credenciais} many {{countText} credenciais chamadas “{itemName}” no Gerenciador de Credenciais} other {{countText} credenciais chamadas “{itemName}” no Gerenciador de Credenciais}}} other {{count, plural, one {Um item chamado “{itemName}” no seu chaveiro} many {{countText} itens chamados “{itemName}” no seu chaveiro} other {{countText} itens chamados “{itemName}” no seu chaveiro}}}}",
   "@settings.dataWipe.leftover.secretItems": {
-    "sourceHash": "91321bb"
+    "sourceHash": "6cf1e9c"
   },
-  "settings.dataWipe.leftover.secretsUnreadable": "Qualquer item chamado “{itemName}” no Acesso às Chaves",
+  "settings.dataWipe.leftover.secretsUnreadable": "{platform, select, macos {Qualquer item chamado “{itemName}” no Acesso às Chaves} windows {Qualquer credencial chamada “{itemName}” no Gerenciador de Credenciais} other {Qualquer item chamado “{itemName}” no seu chaveiro}}",
   "@settings.dataWipe.leftover.secretsUnreadable": {
-    "sourceHash": "e3b3312"
+    "sourceHash": "0e9e95b"
   },
-  "settings.dataWipe.quit": "Encerrar Cmdr",
+  "settings.dataWipe.quit": "{platform, select, windows {Sair do Cmdr} other {Encerrar Cmdr}}",
   "@settings.dataWipe.quit": {
-    "sourceHash": "b3455b4"
+    "sourceHash": "af7cf85"
   },
   "settings.askCmdr.forgetMemory.keywords": "esquecer, memória, anotações, apagar, limpar, lembra, privacidade",
   "@settings.askCmdr.forgetMemory.keywords": {
@@ -3515,6 +3687,106 @@
   "settings.license.getLicense.keywords": "licença, comprar, compra, preço, preços, comercial, pessoal, assinar",
   "@settings.license.getLicense.keywords": {
     "sourceHash": "5454f6d"
+  },
+  "settings.servers.card.smbLinkConsents": "Inícios de sessão de links SMB",
+  "@settings.servers.card.smbLinkConsents": {
+    "sourceHash": "831477d"
+  },
+  "settings.network.smbLinkConsents.keywords": "SMB, DFS, link, iniciar sessão, outro servidor, permitir, confiar, esquecer",
+  "@settings.network.smbLinkConsents.keywords": {
+    "sourceHash": "d88f7c7"
+  },
+  "settings.servers.smbLinkConsents.description": "Um link em um compartilhamento SMB pode levar a uma pasta em outro servidor. O Cmdr pergunta antes de iniciar sessão lá, e guarda sua resposta aqui.",
+  "@settings.servers.smbLinkConsents.description": {
+    "sourceHash": "03ed8ee"
+  },
+  "settings.servers.smbLinkConsents.empty": "Nada permitido ainda. Quando um link em um compartilhamento levar a outro servidor, o Cmdr pergunta primeiro.",
+  "@settings.servers.smbLinkConsents.empty": {
+    "sourceHash": "16326ce"
+  },
+  "settings.servers.smbLinkConsents.pair": "Links em {server} podem iniciar sessão em {target}",
+  "@settings.servers.smbLinkConsents.pair": {
+    "sourceHash": "093a03d"
+  },
+  "settings.servers.smbLinkConsents.confirmTitle": "Esquecer este início de sessão?",
+  "@settings.servers.smbLinkConsents.confirmTitle": {
+    "sourceHash": "edc2567"
+  },
+  "settings.servers.smbLinkConsents.confirm": "Na próxima vez que um link em {server} levar a {target}, o Cmdr vai perguntar de novo.",
+  "@settings.servers.smbLinkConsents.confirm": {
+    "sourceHash": "0218465"
+  },
+  "settings.navigationAndFileOps.card.openRules": "Open rules",
+  "@settings.navigationAndFileOps.card.openRules": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.label": "Open rules",
+  "@settings.openRules.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.keywords": "default app, file association, open with, always open in, file type, extension, pdf, preview",
+  "@settings.openRules.keywords": {
+    "sourceHash": "fd1f1af"
+  },
+  "settings.openRules.help": "Cmdr opens these file types in the app you pick here, whatever macOS has as the default.",
+  "@settings.openRules.help": {
+    "sourceHash": "163831b"
+  },
+  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "@settings.openRules.empty": {
+    "sourceHash": "69b99a3"
+  },
+  "settings.openRules.appFor": "App for .{extension} files",
+  "@settings.openRules.appFor": {
+    "sourceHash": "3c21858"
+  },
+  "settings.openRules.remove": "Remove",
+  "@settings.openRules.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.openRules.removeFor": "Remove the rule for .{extension}",
+  "@settings.openRules.removeFor": {
+    "sourceHash": "5949807"
+  },
+  "settings.openRules.extensionLabel": "File type",
+  "@settings.openRules.extensionLabel": {
+    "sourceHash": "ea1df05"
+  },
+  "settings.openRules.extensionPlaceholder": "pdf",
+  "@settings.openRules.extensionPlaceholder": {
+    "sourceHash": "c35b21d"
+  },
+  "settings.openRules.newAppLabel": "App for the new rule",
+  "@settings.openRules.newAppLabel": {
+    "sourceHash": "d5b3571"
+  },
+  "settings.openRules.chooseApp": "Choose an app…",
+  "@settings.openRules.chooseApp": {
+    "sourceHash": "26c3b61"
+  },
+  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
+  "@settings.openRules.chooseAppTitle": {
+    "sourceHash": "e824ae8"
+  },
+  "settings.openRules.add": "Add",
+  "@settings.openRules.add": {
+    "sourceHash": "9fd728c"
+  },
+  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
+  "@settings.openRules.hintExtension": {
+    "sourceHash": "6c86b6d"
+  },
+  "settings.openRules.hintApp": "Choose an app for this file type first.",
+  "@settings.openRules.hintApp": {
+    "sourceHash": "94a5787"
+  },
+  "settings.behavior.fileAssociations.label": "Open rules",
+  "@settings.behavior.fileAssociations.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
+  "@settings.behavior.fileAssociations.description": {
+    "sourceHash": "9a82bee"
   },
   "settings.multiRename.tagEditor.player.label": "Player for Open in player",
   "@settings.multiRename.tagEditor.player.label": {
@@ -3551,34 +3823,6 @@
   "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
   "@settings.multiRename.tagEditor.absSideFiles.keywords": {
     "sourceHash": "806b0cd"
-  },
-  "settings.servers.card.smbLinkConsents": "Inícios de sessão de links SMB",
-  "@settings.servers.card.smbLinkConsents": {
-    "sourceHash": "831477d"
-  },
-  "settings.network.smbLinkConsents.keywords": "SMB, DFS, link, iniciar sessão, outro servidor, permitir, confiar, esquecer",
-  "@settings.network.smbLinkConsents.keywords": {
-    "sourceHash": "d88f7c7"
-  },
-  "settings.servers.smbLinkConsents.description": "Um link em um compartilhamento SMB pode levar a uma pasta em outro servidor. O Cmdr pergunta antes de iniciar sessão lá, e guarda sua resposta aqui.",
-  "@settings.servers.smbLinkConsents.description": {
-    "sourceHash": "03ed8ee"
-  },
-  "settings.servers.smbLinkConsents.empty": "Nada permitido ainda. Quando um link em um compartilhamento levar a outro servidor, o Cmdr pergunta primeiro.",
-  "@settings.servers.smbLinkConsents.empty": {
-    "sourceHash": "16326ce"
-  },
-  "settings.servers.smbLinkConsents.pair": "Links em {server} podem iniciar sessão em {target}",
-  "@settings.servers.smbLinkConsents.pair": {
-    "sourceHash": "093a03d"
-  },
-  "settings.servers.smbLinkConsents.confirmTitle": "Esquecer este início de sessão?",
-  "@settings.servers.smbLinkConsents.confirmTitle": {
-    "sourceHash": "edc2567"
-  },
-  "settings.servers.smbLinkConsents.confirm": "Na próxima vez que um link em {server} levar a {target}, o Cmdr vai perguntar de novo.",
-  "@settings.servers.smbLinkConsents.confirm": {
-    "sourceHash": "0218465"
   },
   "settings.section.synchronizeFolders": "Synchronize folders",
   "@settings.section.synchronizeFolders": {

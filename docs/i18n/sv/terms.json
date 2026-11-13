@@ -102,6 +102,12 @@
     "forms": "Cmdr Settings section → Avancerat; quote settings.section.advanced exactly in navigation paths",
     "sources": "Network.appex Localizable (ADVANCED); catalog settings.section.advanced (macOS 26.6.2 build 25G83, live loctable key cross-reference, 2026-10-02)"
   },
+  "ai-client": {
+    "chosen": "AI-klient",
+    "confidence": "high",
+    "forms": "En AI-klient startade det här",
+    "sources": "catalog operationLog.initiator.aiClient, ui.startedElsewhere.aiClient; Total Commander klient"
+  },
   "ai-context": {
     "chosen": "kontext",
     "confidence": "tentative",
@@ -121,6 +127,13 @@
     "forms": "AI features → AI-funktioner (indefinite); the AI as subject → AI:n, genitive AI:ns",
     "sources": "catalog (settings.ai.tooltipOff, settings.ai.provider.description, ai.translateError.*)"
   },
+  "ai-plan": {
+    "chosen": "plan",
+    "confidence": "tentative",
+    "forms": "upgrade your plan → uppgradera din plan",
+    "sources": "catalog (ai.translateError.rateLimited.body, askCmdr.error.requestTooLarge.named, askCmdr.error.modelNotInPlan.*); MS data plan → dataabonnemang (the phone-subscription sense)",
+    "note": "The catalog says plan in three keys; MS only has the mobile-data sense (abonnemang). A native reviewer may prefer abonnemang."
+  },
   "ai-provider": {
     "accept": ["AI-leverantör", "molnleverantör"],
     "chosen": "leverantör",
@@ -132,15 +145,22 @@
   "ai-reply": {
     "chosen": "svar",
     "confidence": "high",
+    "decision": "Ask Cmdr chat",
     "forms": "neuter ett svar, svaret; a server's reply takes the same word (Serverns svar)",
     "sources": "MS terminology (reply → svar); catalog (Serverns svar, svaret)"
   },
   "ai-lookup": {
-    "accept": ["sökningar", "sökomgång"],
-    "chosen": "sökning",
-    "confidence": "high",
-    "forms": "a round of lookups → sökomgång / sökomgångar",
-    "sources": "catalog precedent: `askCmdr.error.repeatedToolCall`, `askCmdr.event.contextTrimmed`"
+    "accept": ["uppslagningar", "uppslagsomgång", "slå upp"],
+    "chosen": "uppslagning",
+    "confidence": "tentative",
+    "forms": "en uppslagning, uppslagningar; a round of lookups → uppslagsomgång / uppslagsomgångar; stopped looking → slutade leta",
+    "avoid": [
+      {
+        "form": "sökning",
+        "why": "the ⌘F search word; the `askCmdr.limit.*` copy counts lookups, and one word for both blurs what the limit counts (concepts.json ai-lookup note)"
+      }
+    ],
+    "sources": "macOS 27 AppKit and Finder (Look Up → Slå upp, Look Up in Dictionary → Slå upp i Ordbok); MS terminology (Lookup field → uppslagsfält, lookup view → uppslagsvy); catalog `askCmdr.limit.*`, `askCmdr.error.repeatedToolCall`, `askCmdr.event.contextTrimmed`"
   },
   "ai-tool": {
     "accept": ["platform tools"],
@@ -161,11 +181,11 @@
     "decision": "Android over ADB",
     "exceptions": {
       "fileOperations.validation.extensionChangeBlocked": "A rule, not a grant: Det går inte att ändra filtillägget.",
-      "search.coverage.denied": "Wasn't allowed to is fick inte in Swedish; tillåta would need a passive construction.",
       "errors.write.trashRefused.message.folderNotWritable": "English sense: “isn’t allowed to change” is a file-system permission, not granting consent, so it takes få (får inte ändra)"
     },
     "forms": "button Tillåt / Tillåt alla; switch label Tillåt moln-AI; Android's own button quoted bare: tryck på Tillåt",
-    "sources": "macOS TCC.framework (REQUEST_ACCESS_ALLOW = Tillåt), MS terminology (allow → tillåta), AOSP SystemUI usb_debugging_allow = Tillåt"
+    "sources": "macOS TCC.framework (REQUEST_ACCESS_ALLOW = Tillåt), MS terminology (allow → tillåta), AOSP SystemUI usb_debugging_allow = Tillåt",
+    "accept": ["får inte", "fick inte"]
   },
   "already-exists": {
     "accept": ["finns det redan", "redan finns"],
@@ -173,6 +193,12 @@
     "confidence": "high",
     "forms": "title Finns redan; Det finns redan en fil eller mapp på …",
     "sources": "macOS Finder"
+  },
+  "always": {
+    "chosen": "alltid",
+    "forms": "Always ask (segmented option) → Fråga alltid (verb first, as Finder puts it)",
+    "confidence": "high",
+    "sources": "macOS sv Finder (VO14 Öppna alltid i symbolvy; Always reveal in a new Finder window → Visa alltid i ett nytt Finder-fönster); catalog (settings.fileOperations.allowFileExtensionChanges.opt.ask)"
   },
   "android-platform-tools": {
     "chosen": "platform tools",
@@ -289,14 +315,11 @@
     "accept": ["avarkivera"],
     "chosen": "arkivera",
     "confidence": "high",
-    "exceptions": {
-      "fileExplorer.list.rowKind.archive": "English sense: a zip-like archive file (the archive concept, arkiv), not archiving a chat; source-queue asks to move it to archive-chat's notMatch.",
-      "suggestedOps.facts.archive": "English sense: the NOUN label before the zip file a compress suggestion creates (the archive concept, arkiv), not archiving a chat."
-    },
     "forms": "Arkivera; badge Arkiverad; Visa/Göm arkiverade; unarchive → avarkivera (tentative, av- reversal like avmontera)",
     "sources": "MS terminology (archive verb → arkivera)"
   },
   "ask": {
+    "accept": ["be om", "ber om", "bad om"],
     "chosen": "fråga",
     "confidence": "high",
     "forms": "segmented option Fråga; Fråga för varje / Fråga senare",
@@ -427,6 +450,7 @@
   },
   "busy": {
     "accept": ["upptaget", "upptagna"],
+    "proseAccept": ["fullt upp", "för mycket att göra"],
     "chosen": "upptagen",
     "confidence": "high",
     "decision": "Eject and disconnect errors",
@@ -564,8 +588,8 @@
     "chosen": "välj",
     "confidence": "high",
     "exceptions": {
-      "errors.write.permissionDenied.suggestion.needsAdminMac": "Finder's own instruction says gå till Visa info (”gå till Arkiv > Visa info och titta sedan under Delning och behörigheter”).",
-      "errors.write.permissionDenied.suggestion.systemProtectedMac": "Finder's own instruction says gå till Visa info."
+      "errors.write.permissionDenied.suggestion.needsAdmin": "Finder's own instruction says gå till Visa info (”gå till Arkiv > Visa info och titta sedan under Delning och behörigheter”).",
+      "errors.write.permissionDenied.suggestion.systemProtected": "Finder's own instruction says gå till Visa info."
     },
     "forms": "välj picks an option; marking files is markera",
     "sources": "macOS"
@@ -605,6 +629,12 @@
     "confidence": "high",
     "forms": "click X → klicka på X; pressing a key is tryck på",
     "sources": "macOS AppKit (Klicka på ”Fortsätt” om du vill …)"
+  },
+  "client": {
+    "chosen": "klient",
+    "confidence": "high",
+    "forms": "klienten, klienter; AI-klient",
+    "sources": "Total Commander (FTP-klient, Klientcertifikat); catalog operationLog.initiator.aiClient"
   },
   "clipboard": {
     "chosen": "urklipp",
@@ -649,6 +679,12 @@
     "forms": "molnmappar, molnmontering, molntjänst",
     "sources": "MS terminology (provider → leverantör)"
   },
+  "cold-storage": {
+    "chosen": "kall lagring",
+    "confidence": "high",
+    "forms": "the row glyph's name I kall lagring; the file itself reads arkiverad (Den här filen är arkiverad), getting it back is återställa",
+    "sources": "Microsoft Terminology (cold storage → kall lagring, id 2260077); catalog fileExplorer.archivedFile.tooltip"
+  },
   "column": {
     "chosen": "kolumn",
     "confidence": "high",
@@ -687,7 +723,7 @@
     "accept": ["klar", "slutför", "ofullständig", "avbruten"],
     "chosen": "slutföra",
     "confidence": "high",
-    "forms": "complete an operation → slutföra; finish rolling back → Ångra klart; an unfinished file → ofullständig; an unfinished process → avbruten",
+    "forms": "complete an operation → slutföra; the rest of a rollback → Ångra resten; an unfinished file → ofullständig; an unfinished process → avbruten",
     "sources": "macOS Finder (slutföra kopieringen, kopiera klart, skadad eller ofullständig)"
   },
   "compress": {
@@ -736,6 +772,68 @@
     "accept": ["konversation", "chatt"],
     "sources": "shipped settings.askCmdr.chatMemorySize.description and the chat ruling's note (conversation → samtal); MS terminology says konversation"
   },
+  "data": {
+    "chosen": "data",
+    "accept": ["uppgifter"],
+    "confidence": "high",
+    "forms": "takes plural agreement: dina data, Cmdrs egna data; compounds webbläsardata; personal data → personuppgifter",
+    "sources": "catalog ai.cloudConsent.whereItGoes (dina data … dem), errors.git.shallowBoundary.message"
+  },
+  "desktop": {
+    "chosen": "skrivbord",
+    "confidence": "high",
+    "forms": "the Desktop folder → Skrivbord; the Desktop & Dock pane → Skrivbord och Dock",
+    "sources": "MS terminology (desktop → skrivbord); macOS Finder sidebar (Skrivbord)"
+  },
+  "details": {
+    "accept": ["uppgifter", "information"],
+    "chosen": "detaljer",
+    "confidence": "high",
+    "forms": "behind a disclosure → detaljer (Visa rapportdetaljer); facts about a thing → uppgifter (kamerauppgifter, Cmdrs uppgifter); license details → Licensinformation",
+    "sources": "catalog crashReporter.dialog.showDetails, askCmdr.tool.readResource.doing, ai.cloudConsent.askCmdr.item.mediaFields"
+  },
+  "direct-connection": {
+    "exceptions": {
+      "settings.network.directSmbConnection.description": "Verb form with the subject between: ansluter Cmdr direkt."
+    },
+    "accept": [
+      "anslut direkt",
+      "ansluta direkt",
+      "ansluter direkt",
+      "ansluten direkt",
+      "direkta anslutning",
+      "anslöt inte direkt"
+    ],
+    "chosen": "direktanslutning",
+    "confidence": "high",
+    "forms": "Cmdrs direktanslutning; a failure in prose → Det gick inte att ansluta direkt",
+    "sources": "catalog fileExplorer.navigation.useDirectConnection, fileExplorer.network.osMountFallback.message, askCmdr.tool.upgradeSmbToDirect.doing"
+  },
+  "dropped-file": {
+    "accept": ["släppt"],
+    "chosen": "släppt fil",
+    "confidence": "high",
+    "sources": "GNOME Nautilus (Dropped Image → Släppt bild; the file that you dropped → Filen som du släppte)"
+  },
+  "exit": {
+    "chosen": "avsluta",
+    "confidence": "high",
+    "forms": "Windows File > Exit → Avsluta; Exit Cmdr → Avsluta Cmdr, same as macOS Quit",
+    "sources": "MS terminology SWEDISH.tbx (Exit → Avsluta), 2026-11-12"
+  },
+  "finder-extension": {
+    "chosen": "Finder-tillägg",
+    "accept": ["tillägg"],
+    "confidence": "high",
+    "sources": "macOS pane Startobjekt och tillägg (errors.provider.pCloudFuse.needsAction); systemtillägg"
+  },
+  "include-in-approval": {
+    "chosen": "Ta med",
+    "accept": ["tas med", "tar med", "togs med"],
+    "forms": "the Include column → Ta med; Include {name} → Ta med {name}; a settings option meaning keep these files in → Ta med; its default as a link → Tas med som standard",
+    "confidence": "high",
+    "sources": "catalog (suggestedOps.columnInclude, suggestedOps.includeFile); macOS sv Finder uses Inkludera (RV_SYSTEM_FILES_SLICE_DESCRIPTION), the catalog's everyday Ta med reads the same and is already shipped"
+  },
   "learn-more": {
     "chosen": "Mer om",
     "confidence": "high",
@@ -762,9 +860,16 @@
   "menu": {
     "chosen": "meny",
     "accept": ["menyn", "menyer"],
-    "forms": "compounds close up (snabbmeny, Favoritmeny, förinställningsmenyn); a named menu in prose → Hjälp-menyn",
+    "forms": "compounds close up (snabbmeny, Favoritmeny, förinställningsmenyn); a named menu in prose → Hjälp-menyn; menu bar → menyrad (macOS 27 System Settings pane, ControlCenterSettings)",
     "confidence": "high",
     "sources": "macOS 27.0.1 live (AXAction Open Menu → Öppna meny); catalog Favoritmeny, snabbmeny"
+  },
+  "message": {
+    "accept": ["meddelanden", "meddelandet"],
+    "chosen": "meddelande",
+    "confidence": "high",
+    "forms": "neuter; Apple app Messages → Meddelanden",
+    "sources": "macOS AppKit Services; live Messages.app CFBundleName sv (macOS 26, plutil, 2026-11-02); catalog ai.cloudConsent.askCmdr.item.messages"
   },
   "pane-divider": {
     "accept": ["avdelare"],
@@ -846,7 +951,7 @@
   "cursor": {
     "chosen": "markör",
     "confidence": "high",
-    "forms": "under markören; panelmarkören; the viewer's textmarkör",
+    "forms": "under markören; panelmarkören; the viewer's textmarkör; highlighted item → objektet under markören (markerat means selected)",
     "sources": "macOS (markören)"
   },
   "custom": {
@@ -1115,8 +1220,9 @@
     "sources": "macOS/Nautilus (teckenkodning)"
   },
   "encrypted": {
-    "accept": ["krypterat", "krypterade", "kryptering"],
+    "accept": ["krypterat", "krypterade", "kryptering", "kryptera"],
     "chosen": "krypterad",
+    "forms": "the verb kryptera / krypterar / krypteras (Cmdr krypterar sina anslutningar); the setting Kräv alltid SMB-kryptering",
     "confidence": "high",
     "sources": "standard Swedish IT"
   },
@@ -1263,10 +1369,18 @@
     "exceptions": {
       "askCmdr.renameReview.title": "Granska namnbyten: namnbyte already implies files, and the title is the settled one.",
       "menu.bar.file": "Apple's menu-bar title for File is Arkiv.",
-      "viewer.error.noPath": "File path is sökväg; a fil- prefix adds nothing."
+      "viewer.error.noPath": "File path is sökväg; a fil- prefix adds nothing.",
+      "errors.listing.authRequiredEneedauth.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
+      "errors.listing.couldntReadUnknown.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
+      "errors.listing.diskReadProblem.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
+      "errors.listing.noPermissionErrno.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
+      "errors.listing.notPermitted.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
+      "errors.listing.staleConnection.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren"
     },
     "forms": "filen, filer; the menu-bar File menu is Arkiv",
-    "sources": "macOS, MS, GNOME"
+    "sources": "macOS, MS, GNOME",
+    "accept": ["Utforskaren"],
+    "note": "The English concept also matches the app name File Explorer, which Swedish Windows calls Utforskaren with no fil- in it."
   },
   "file-list": {
     "chosen": "fillista",
@@ -1372,8 +1486,13 @@
     "chosen": "helskärmsläge",
     "confidence": "high",
     "decision": "Escape leaves full screen",
-    "forms": "Lämna helskärmsläge; tog Cmdr ur helskärmsläget",
-    "sources": "macOS AppKit MenuCommands (Exit Full Screen → Lämna helskärmsläge)"
+    "forms": "Lämna helskärmsläge; tog Cmdr ur helskärmsläget; the Windows and Linux View menu row and the browsers’ F11 → Helskärm (Edge, Chrome; MS terminology full screen → helskärm)",
+    "sources": "macOS AppKit MenuCommands (Exit Full Screen → Lämna helskärmsläge)",
+    "accept": ["helskärm"],
+    "windows": {
+      "chosen": "helskärm",
+      "note": "Windows and the browsers say Helskärm (MS TBX full screen → helskärm; Edge and Chrome F11); Toggle → Växla helskärm, matching menu.view.fullScreen. Linux keeps the base helskärmsläge, since its English says full screen mode (KDE Full Screen Mode); the pile's Linux catalogs have no full-screen string."
+    }
   },
   "full-view": {
     "chosen": "Fullständig",
@@ -1486,6 +1605,12 @@
     "confidence": "high",
     "forms": "ägaren; file ownership → ägare och behörigheter",
     "sources": "MS terminology (owner → ägare); catalog (errors.listing.noPermissionErrno.suggestion, notPermitted.suggestion)"
+  },
+  "recycle-bin": {
+    "chosen": "Papperskorgen",
+    "confidence": "high",
+    "forms": "capitalized as Windows names it, always definite (flyttar dem till Papperskorgen); has no Recycle Bin → kan inte använda Papperskorgen, since an indefinite Papperskorg reads wrong",
+    "sources": "MS terminology SWEDISH.tbx (Recycle Bin → Papperskorgen), 2026-11-12"
   },
   "repository": {
     "accept": ["repository"],
@@ -1608,7 +1733,7 @@
   "hint": {
     "chosen": "tips",
     "confidence": "high",
-    "forms": "internal flags: Tips om … visat",
+    "forms": "Hints and warnings switch label: Dölj tipset om … (an explainer is Dölj förklaringen om …); its description: Stäng av det här för att se tipset en gång till",
     "sources": "catalog"
   },
   "history": {
@@ -1935,7 +2060,7 @@
     "confidence": "tentative",
     "decision": "Ask Cmdr looks inside files",
     "exceptions": {
-      "search.coverage.declined": "The negation splits the verb: tittar med flit inte in i."
+      "search.coverage.line.declined": "The negation splits the verb: tittar inte in i."
     },
     "forms": "Tittar in i filer / Tittade in i filer; tittar in i en fil bara när du frågar om den",
     "sources": "sibling tool lines (Tittar på ett förslag); no direct source"
@@ -1998,11 +2123,22 @@
     "sources": "macOS Finder"
   },
   "modifier-key": {
-    "chosen": "modifierare",
-    "confidence": "tentative",
+    "accept": ["specialtangenter"],
+    "avoid": [
+      {
+        "form": "modifierare",
+        "why": "a composed word with no macOS source; macOS sv says Specialtangenter"
+      },
+      {
+        "form": "låstangent",
+        "why": "MS's form, but it's the lock-key sense"
+      }
+    ],
+    "chosen": "specialtangent",
+    "confidence": "confirmed",
     "decision": "Shortcut conflicts",
-    "forms": "Lägg till en modifierare (⌘, ⌃, ⌥ eller ⇧)",
-    "sources": "no macOS source; MS låstangent is the lock-key sense"
+    "forms": "pl. specialtangenter; Lägg till en specialtangent (⌘, ⌃, ⌥ eller ⇧)",
+    "sources": "macOS sv Specialtangenter (KeyboardSettings Modifier Keys sheet, macOS 27.0.1 26A434, 2026-11-02); David's decision"
   },
   "mount": {
     "accept": ["montering"],
@@ -2078,7 +2214,11 @@
     "confidence": "high",
     "exceptions": {
       "fileExplorer.network.osMountFallback.message": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
-      "fileExplorer.network.osMountFallback.shareNotOnServer": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy."
+      "fileExplorer.network.osMountFallback.otherServerNotAllowed": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
+      "fileExplorer.network.osMountFallback.shareNotOnServer": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
+      "fileExplorer.network.osMountFallback.negotiationInvalid": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
+      "fileExplorer.network.osMountFallback.encryptionUnavailable": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
+      "fileExplorer.network.osMountFallback.encryptionRequired": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy."
     },
     "forms": "the volume-switcher group Nätverk; network hosts → nätverksvärdar",
     "sources": "macOS, MS"
@@ -2153,9 +2293,6 @@
     "chosen": "notering",
     "confidence": "high",
     "decision": "Amending a sent error report",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "English-sense: the “note” is Cmdr’s own short toast, not text the user writes; meddelande, since the notification ruling avoids notis and avisering is macOS’s system-notification word"
-    },
     "forms": "a note on a report → notering; Ask Cmdr's notes about you → anteckningar",
     "sources": "catalog (Lägg till en notering)"
   },
@@ -2263,7 +2400,8 @@
     "confidence": "high",
     "decision": "Drive disconnected mid-work",
     "exceptions": {
-      "viewer.saveAs.savedInSourceEncoding": "English sense: “the file’s original encoding” is an adjective on teckenkodning, not the source files of a copy; Swedish says filens ursprungliga teckenkodning, and a compound originalteckenkodning would be clunky."
+      "viewer.saveAs.savedInSourceEncoding": "English sense: “the file’s original encoding” is an adjective on teckenkodning, not the source files of a copy; Swedish says filens ursprungliga teckenkodning, and a compound originalteckenkodning would be clunky.",
+      "operationLog.skipReason.restoreTargetOccupied": "English sense: “the original spot” is an adjective on plats, not the source files of a copy; Swedish says den ursprungliga platsen."
     },
     "forms": "neuter, plural unchanged: originalet, originalen",
     "sources": "macOS Finder (originalet ligger i papperskorgen)"
@@ -2274,7 +2412,16 @@
     "sources": "catalog"
   },
   "overwrite": {
-    "accept": ["skriva över", "skriver över", "skrivs över", "skrivit över", "skrivas över", "överskrivning"],
+    "accept": [
+      "skriva över",
+      "skriver över",
+      "skrivs över",
+      "skrivit över",
+      "skrivas över",
+      "överskrivning",
+      "skrev över",
+      "skrev inte över"
+    ],
     "chosen": "skriv över",
     "confidence": "high",
     "forms": "button Skriv över; a warning badge takes the noun (överskrivning!)",
@@ -2326,7 +2473,7 @@
     "sources": "Total Commander, Double Commander"
   },
   "paste": {
-    "accept": ["inklistr", "klistrade in"],
+    "accept": ["inklistr", "klistrade in", "klistrar in"],
     "chosen": "klistra in",
     "confidence": "high",
     "decision": "Paste clipboard as a file",
@@ -2461,7 +2608,7 @@
     "sources": "macOS AddPrinter IP.loctable (Protokoll)"
   },
   "put-back": {
-    "accept": ["lade tillbaka", "lägga tillbaka", "återställ"],
+    "accept": ["lade tillbaka", "lägga tillbaka", "lägger tillbaka", "återställ"],
     "avoid": [
       {
         "form": "flytta tillbaka",
@@ -2643,13 +2790,18 @@
     "confidence": "high",
     "exceptions": {
       "commands.queueToggleSelected.label": "Taking a row out of the selection is avmarkera, the pair of markera (catalog: Avmarkera allt).",
-      "main.cliCommand.takenByOther": "The user deletes someone else's file from /usr/local/bin, so it takes the delete verb radera (Radera det eller byt namn på det)."
+      "main.cliCommand.takenByOther": "The user deletes someone else's file from /usr/local/bin, so it takes the delete verb radera (Radera det eller byt namn på det).",
+      "operationLog.skipReason.locked": "Undoing a copy would delete the item from disk, so it takes the delete verb radera.",
+      "operationLog.tree.statusRemoved": "A rollback deleted the file or folder from disk, so the status is the delete participle Raderad (en-gender like fil / mapp and the sibling Överhoppad)."
     },
     "forms": "out of a list or collection; never deleting files from disk (that is radera)",
     "sources": "macOS Finder (Ta bort), GNOME"
   },
   "rename": {
     "accept": [
+      "byt inte namn",
+      "byter du namn",
+      "byt hellre namn",
       "byter namn",
       "bytte namn",
       "bytt namn",
@@ -2676,6 +2828,9 @@
     "chosen": "byt namn",
     "confidence": "high",
     "decision": "Rename toasts",
+    "exceptions": {
+      "operationLog.tree.statusRenamedBack": "Status after a rollback gave the old name back: names come back with återställa (queue.row.reversalRenamingBack De gamla namnen återställs), so Namnet återställt."
+    },
     "forms": "Byt namn på …; noun namnbyte (ett namnbyte, namnbytet, namnbyten), which takes av: namnbytet av ”X”; a count of files that WILL be renamed → # redo för namnbyte (multiRename.summary, matching multiRename.status.ready Redo för namnbyte)",
     "sources": "macOS Finder (Byt namn på …), Thunar/Dolphin (Namnbyte)",
     "note": "A pending count never uses present-tense byter namn: # byter namn reads as a rename already running. The pile has no bare count label for it (Finder BulkRenameWindow shows none; Thunar's to be renamed is filer att döpa om / att byta namn på, which needs the noun filer), so # redo för namnbyte is tentative, built on the ruled noun and the sibling status string."
@@ -2710,13 +2865,6 @@
     },
     "note": "Where English replaced means overwrote, Swedish says skriver över.",
     "sources": "macOS Finder (Replace → Ersätt)"
-  },
-  "reply": {
-    "chosen": "svar",
-    "confidence": "high",
-    "decision": "Ask Cmdr chat",
-    "forms": "neuter ett svar, svaret; names the antecedent where English says it or this one",
-    "sources": "MS terminology (reply → svara)"
   },
   "report": {
     "chosen": "rapport",
@@ -2803,13 +2951,14 @@
       },
       {
         "form": "Slutför ångringen",
-        "why": "the noun ångring is stilted in a UI; the button is Ångra klart"
+        "why": "the noun ångring is stilted on a button; the button is Ångra resten"
       }
     ],
     "chosen": "ångra",
+    "proseAccept": ["ångring"],
     "confidence": "high",
     "decision": "Rollback family",
-    "forms": "chips Går inte att ångra / Går att ångra / Ångrar / Ångrad / Delvis ångrad; Ångra klart; stopping it → Stoppa",
+    "forms": "chips Går inte att ångra / Går att ångra / Ångrar / Ångrad / Delvis ångrad; the rest of a partly rolled-back operation → Ångra resten (like Kopiera resten); prose noun en ångring (En ångring raderar …); stopping it → Stoppa",
     "sources": "macOS (Undo → Ångra), Nautilus (_Ångra Kopiera), MS (undo → ångra)"
   },
   "root-folder": {
@@ -2977,7 +3126,7 @@
     "chosen": "Delning och behörigheter",
     "forms": "unquoted in prose: under Delning och behörigheter",
     "confidence": "high",
-    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdminMac` (panel label Delning och behörigheter:)"
+    "sources": "macOS 27.0 Finder InfoWindowPermissionsView 6.title (plutil, 2026-10-14); matches the shipped `errors.write.permissionDenied.suggestion.needsAdmin` (panel label Delning och behörigheter:)"
   },
   "shortcut": {
     "chosen": "genväg",
@@ -3005,7 +3154,7 @@
     "sources": "Thunar (Sidopanel)"
   },
   "sign-in": {
-    "accept": ["loggar in", "loggat in", "loggade inte in", "inlogg"],
+    "accept": ["loggar in", "loggar Cmdr in", "loggat in", "loggade inte in", "inlogg"],
     "chosen": "logga in",
     "confidence": "high",
     "exceptions": {
@@ -3080,9 +3229,6 @@
     "accept": ["hoppar över", "hoppade över", "hoppas över", "överhoppad", "hoppas", "hoppades över"],
     "chosen": "hoppa över",
     "confidence": "high",
-    "exceptions": {
-      "settings.fileOperations.showAlreadyGoneToast.description": "English-sense: “skip the note” means not seeing a toast again, not leaving an item out of an operation (för att slippa meddelandet)"
-    },
     "forms": "outcome chip Överhoppad (tentative)",
     "sources": "Nautilus (_Hoppa över)"
   },
@@ -3191,6 +3337,13 @@
     "forms": "har stöd för / stöds; stöder … inte än",
     "sources": "macOS Finder (… eftersom den inte stöds.)"
   },
+  "swap-panes": {
+    "accept": ["byter plats på panelerna", "bytte plats på panelerna", "byta plats på panelerna"],
+    "chosen": "byt plats på panelerna",
+    "confidence": "high",
+    "forms": "menu and command Byt plats på panelerna; progress Byter plats på panelerna",
+    "sources": "catalog menu.view.swapPanes, commands.paneSwap.label"
+  },
   "symlink": {
     "accept": ["symbolisk länk", "symboliska länkar"],
     "chosen": "symlänk",
@@ -3216,7 +3369,10 @@
     "chosen": "Systeminställningar",
     "confidence": "high",
     "note": "Usually the runtime token {system_settings}; never hang a suffix or preposition off it.",
-    "sources": "macOS SystemSettings"
+    "sources": "macOS SystemSettings",
+    "exceptions": {
+      "servers.refusal.clockSkewed": "The Linux branch names no app: systemets inställningar is generic prose for the desktop's own settings, not macOS System Settings."
+    }
   },
   "system-settings-pane": {
     "accept": ["Startobjekt och tillägg", "Lagring"],
@@ -3266,6 +3422,11 @@
     "confidence": "high",
     "decision": "Android over ADB",
     "sources": "Android sv (Tryck på …)"
+  },
+  "task-manager": {
+    "chosen": "Aktivitetshanteraren",
+    "confidence": "high",
+    "sources": "MS terminology SWEDISH.tbx (Task Manager → Aktivitetshanteraren), 2026-11-12"
   },
   "technical-details": {
     "chosen": "tekniska detaljer",
@@ -3349,6 +3510,13 @@
     "confidence": "high",
     "decision": "Title-bar full disk access badge",
     "sources": "macOS"
+  },
+  "toggle": {
+    "chosen": "växla",
+    "accept": ["slå på eller av", "visa eller göm"],
+    "confidence": "high",
+    "forms": "a two-state command name → Växla … (Växla markering, Växla helskärmsläge); the viewer’s on/off rows say Slå på eller av …; show/hide toggles say Visa eller göm …",
+    "sources": "catalog (commands.selectionToggle.label, commands.sortToggleOrder.label, commands.viewerToggleWordWrap.label)"
   },
   "token": {
     "chosen": "token",
@@ -3442,15 +3610,21 @@
     "forms": "menu Avinstallera kommandot ”cmdr”; toast Avinstallerade kommandot ”cmdr”",
     "sources": "MS terminology (uninstall → avinstallera); catalog menu.app.cliCommandUninstall"
   },
+  "unix-group": {
+    "chosen": "grupp",
+    "confidence": "tentative",
+    "forms": "the macOS pane Users & Groups → Användare och grupper; group ID → grupp-ID",
+    "sources": "shipped catalog (errors.write.homeFolderRename.suggestion.isHome, macOS branch); the pile’s SystemSettings bundle lacks the pane name"
+  },
   "unknown": {
     "accept": ["Okänt"],
     "chosen": "okänd",
     "confidence": "high",
-    "forms": "agrees with its noun: a model or a size Okänd, in brackets (okänd); a cell value standing for either a size (en storlek) or a date (ett datum) takes the neuter Okänt (suggestedOps.factUnknown)",
+    "forms": "agrees with its noun: a model or a size Okänd, in brackets (okänd); a date (ett datum) takes the neuter Okänt (suggestedOps.factUnknownSize Okänd, suggestedOps.factUnknownDate Okänt)",
     "sources": "macOS AppKit (Okänd), Nautilus and Thunar (Okänd / okänd); catalog ai.local.modelUnknown"
   },
   "unlock": {
-    "accept": ["låsa upp", "låser upp", "upplåst", "låste inte upp"],
+    "accept": ["låsa upp", "låser upp", "låste upp", "upplåst", "låste inte upp"],
     "chosen": "lås upp",
     "confidence": "high",
     "sources": "macOS AppKit (Lås upp)"
@@ -3474,13 +3648,17 @@
       "ansluten",
       "kopplats från",
       "kopplades",
-      "kopplar du ur"
+      "kopplar du ur",
+      "ansluts"
     ],
     "chosen": "koppla ur",
     "confidence": "high",
     "decision": "Eject and disconnect errors",
     "forms": "the device out of the port → koppla ur; the cable → dra ur; state → frånkopplad",
-    "sources": "catalog (errors.listing.deviceReconnecting.suggestion)"
+    "sources": "catalog (errors.listing.deviceReconnecting.suggestion)",
+    "exceptions": {
+      "fileExplorer.network.browser.removeHostConfirm": "Windows branch says disconnected in the share sense (Windows' word for detaching a mapped drive) → Inget kopplas från, the disconnect ruling, not unplugging a device"
+    }
   },
   "unreachable": {
     "accept": ["nå"],
@@ -3524,11 +3702,14 @@
     "sources": "AOSP SettingsLib values-sv enable_adb (read 2026-09-07)"
   },
   "user": {
-    "accept": ["användaren", "användar-ID"],
+    "accept": ["användaren", "användar-ID", "användarkonto", "användarmapp", "användarcertifikat", "Användar-"],
     "chosen": "användare",
     "confidence": "high",
     "forms": "användaren, användare; user ID → användar-ID, group ID → grupp-ID (hyphen after the acronym)",
-    "sources": "MS terminology (user ID → användar-ID, group identifier → grupp-ID); catalog (användaren, användare)"
+    "sources": "MS terminology (user ID → användar-ID, group identifier → grupp-ID); catalog (användaren, användare)",
+    "exceptions": {
+      "goToPath.dialog.inputPlaceholder": "C:\\Users is a literal example path, kept as Windows stores it on disk."
+    }
   },
   "username": {
     "chosen": "användarnamn",
@@ -3625,7 +3806,10 @@
     "chosen": "fönster",
     "confidence": "high",
     "forms": "the Window menu → Fönster; the About window → Om-fönstret",
-    "sources": "macOS AppKit (Flytta fönstret till skrivbordet)"
+    "sources": "macOS AppKit (Flytta fönstret till skrivbordet)",
+    "exceptions": {
+      "shortcuts.system.windowMenu": "Windows names the Alt+Space menu systemmenyn (MS terminology: system menu → systemmeny), not a fönstermeny."
+    }
   },
   "word-wrap": {
     "accept": ["radbyte", "bryt"],
@@ -3801,5 +3985,180 @@
     "chosen": "den här datorn",
     "confidence": "high",
     "sources": "catalog (errors.mount.hostUnreachable, errors.mount.unsupportedProtocol)"
+  },
+  "this-pc": {
+    "chosen": "den här datorn",
+    "accept": ["dator"],
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → PC; Windows names This PC Den här datorn; same noun as this-computer"
+  },
+  "file-explorer": {
+    "chosen": "Utforskaren",
+    "confidence": "high",
+    "forms": "always definite, capitalized as Windows names it: i Utforskaren",
+    "sources": "MS terminology SWEDISH.tbx (File Explorer → Utforskaren), 2026-11-13",
+    "exceptions": {
+      "fileExplorer.pane.fileExplorerAriaLabel": "the generic pane name (a file explorer), not Windows' File Explorer app; keeps Filhanterare"
+    }
+  },
+  "file-manager": {
+    "chosen": "filhanterare",
+    "confidence": "high",
+    "forms": "the Linux branch's generic app → din filhanterare",
+    "sources": "kde-dolphin, xfce-thunar (File Manager → Filhanterare), 2026-11-13"
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "confidence": "high",
+    "forms": "uninflected: i PowerShell",
+    "sources": "MS terminology SWEDISH.tbx (PowerShell kept English), 2026-11-13"
+  },
+  "empty-trash": {
+    "chosen": "töm papperskorgen",
+    "confidence": "high",
+    "forms": "Finder's command Töm papperskorgen; Linux branch Töm papperskorgen i din filhanterare",
+    "sources": "macOS Finder LocalizableMerged (Empty Trash → Töm papperskorgen); gnome-nautilus, kde-dolphin, 2026-11-13"
+  },
+  "metadata": {
+    "chosen": "metadata",
+    "confidence": "high",
+    "forms": "plural agreement like data: de metadata",
+    "sources": "MS terminology SWEDISH.tbx; gnome-nautilus (Metadata), 2026-11-13"
+  },
+  "software": {
+    "chosen": "programvara",
+    "confidence": "high",
+    "forms": "compound serverprogramvara",
+    "sources": "MS terminology SWEDISH.tbx (software → programvara); gnome-nautilus, xfce-thunar, 2026-11-13",
+    "accept": ["program", "maskinvar"],
+    "exceptions": {
+      "errors.listing.deviceProblem.explanation": "hardware-level → på maskinvarunivå; the concept's hardware sense, no software word",
+      "errors.listing.diskReadProblem.explanation": "hardware-level → på maskinvarunivå; the concept's hardware sense, no software word",
+      "settings.network.smbConcurrency.description": "server resources → serverresurser; no software word in the sentence"
+    }
+  },
+  "internet": {
+    "chosen": "internet",
+    "confidence": "high",
+    "forms": "lowercase in prose; the Windows Settings section quotes Nätverk och Internet",
+    "sources": "MS terminology SWEDISH.tbx (Network & Internet → Nätverk och Internet); catalog ai.translateError.unavailable.body, 2026-11-13"
+  },
+  "user-folder": {
+    "chosen": "användarmapp",
+    "confidence": "tentative",
+    "forms": "din användarmapp, användarmappen; only in a platform select's windows branch (macOS and Linux say hemmapp)",
+    "sources": "no pile hit (pnpm i18n:pile --term \"user folder\", 2026-11-13; the TBX has no user folder); built from Swedish Windows' Användare (C:\\Users) and mapp"
+  },
+  "credential-manager": {
+    "chosen": "Autentiseringshanteraren",
+    "confidence": "high",
+    "forms": "always definite, capitalized as Windows names it: i Autentiseringshanteraren, från Autentiseringshanteraren",
+    "sources": "MS terminology SWEDISH.tbx (Credential Manager → Autentiseringshanteraren), 2026-11-13"
+  },
+  "app-closes": {
+    "chosen": "stängs",
+    "confidence": "tentative",
+    "forms": "Windows branch only: Cmdr stängs efteråt; och stängs sedan; när Cmdr har stängts (macOS and Linux keep avslutas)",
+    "sources": "no exact pile hit; MS terminology SWEDISH.tbx close → stäng, built as the passive like macOS's avslutas, 2026-11-13",
+    "accept": ["stängts", "stäng"]
+  },
+  "linux-distribution": {
+    "chosen": "Linux-distribution",
+    "confidence": "tentative",
+    "forms": "Linux-distribution och dess version",
+    "sources": "pile has no Linux sense (pnpm i18n:pile --term distribution, 2026-11-13; TBX only other senses); standard Swedish usage",
+    "accept": ["distribution"]
+  },
+  "accent": {
+    "chosen": "accent",
+    "confidence": "high",
+    "forms": "the Windows accent color → accentfärg (systemets accentfärg)",
+    "sources": "MS terminology SWEDISH.tbx (accent color → accentfärg), 2026-11-13"
+  },
+  "appearance": {
+    "chosen": "utseende",
+    "confidence": "high",
+    "forms": "section Utseende; Linux prose dina inställningar för systemets utseende",
+    "sources": "macOS System Settings Utseende; catalog settings.section.appearance, 2026-11-13"
+  },
+  "theme": {
+    "chosen": "tema",
+    "confidence": "high",
+    "forms": "macOS theme color → temafärg; Windows and Linux say accentfärg",
+    "sources": "catalog settings.appearance.appColor.opt.system (Systemets temafärg); MS TBX accent color → accentfärg, 2026-11-13"
+  },
+  "language": {
+    "chosen": "språk",
+    "confidence": "high",
+    "forms": "Windows display language → visningsspråk (ditt visningsspråk i Windows)",
+    "sources": "MS terminology SWEDISH.tbx (display language → visningsspråk); catalog settings.appearance.language.label, 2026-11-13"
+  },
+  "lock": {
+    "chosen": "låsa",
+    "confidence": "high",
+    "accept": ["låser", "låst", "låste"],
+    "forms": "låser säkerhetskopian igen; Cmdr har låst {name}",
+    "sources": "shipped macOS branches of commands.resticForgetPassword.description and fileExplorer.restic.forgetPassword.keychainKeptIt, 2026-11-13"
+  },
+  "personal-data": {
+    "chosen": "personuppgifter",
+    "confidence": "high",
+    "sources": "catalog crashReporter.dialog.privacyNote and the data ruling's form, 2026-11-13",
+    "accept": ["uppgifter"]
+  },
+  "prompt": {
+    "chosen": "prompt",
+    "confidence": "high",
+    "accept": ["prompter", "fråg"],
+    "forms": "AI text → prompt / prompter; a system or Cmdr prompt to the user → fråga (systemfråga, indexeringsfrågan)",
+    "sources": "catalog settings.analytics.enabled.description, settings.advanced.logLlmCalls.keywords, 2026-11-13"
+  },
+  "open-beta": {
+    "chosen": "öppna betan",
+    "confidence": "high",
+    "accept": ["öppen beta"],
+    "sources": "catalog onboarding.stepBeta.analyticsLede, settings.analytics.enabled.description, 2026-11-13"
+  },
+  "detect": {
+    "chosen": "upptäcka",
+    "confidence": "high",
+    "accept": ["upptäck"],
+    "sources": "catalog viewer.toolbar.encoding.detectedSuffix, fileExplorer.network.share.credentialsStoredLocally, 2026-11-13"
+  },
+  "speed": {
+    "chosen": "hastighet",
+    "confidence": "high",
+    "accept": ["snabbare", "snabb", "långsammare"],
+    "forms": "for faster file operations → för snabbare filåtgärder",
+    "sources": "catalog settings.network.directSmbConnection.*, 2026-11-13"
+  },
+  "smb-negotiated-security": {
+    "chosen": "de säkerhetsinställningar som hade avtalats med Cmdr",
+    "confidence": "high",
+    "sources": "shipped siblings servers.paneState.negotiationInvalid, fileExplorer.pane.directConnectionNegotiationInvalidToast, 2026-11-13"
+  },
+  "attribute": {
+    "chosen": "attribut",
+    "confidence": "high",
+    "accept": ["attributet", "filattribut", "utökade attribut"],
+    "forms": "extended attributes → utökade attribut (the Linux branch of transfer.metadataClass.extendedAttributes)",
+    "sources": "catalog: errors.listing.attributeNotFound.explanation (filattribut, utökade attribut); no pile hit for extended attributes (pnpm i18n:pile, 2026-11-13)"
+  },
+  "database": {
+    "chosen": "databas",
+    "confidence": "high",
+    "accept": ["databasen", "databaser"],
+    "sources": "catalog: ai.cloudConsent.askCmdr.chatsStayLocal macOS branch (en lokal databas), 2026-11-13"
+  },
+  "private-key": {
+    "chosen": "privat nyckel",
+    "confidence": "high",
+    "accept": ["privata nyckeln", "privata nycklar"],
+    "sources": "catalog: ai.cloudConsent.askCmdr.protectedContents macOS branch (en privat nyckel), 2026-11-13"
+  },
+  "release-notes": {
+    "chosen": "uppdateringsnoteringar",
+    "confidence": "tentative",
+    "sources": "catalog: whatsNew.optOutToast macOS/Linux branch (inga fler uppdateringsnoteringar), 2026-11-13"
   }
 }

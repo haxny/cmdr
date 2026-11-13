@@ -188,14 +188,14 @@ fn archive_quarantine(state: &WriteOperationState, source_volume: &Arc<dyn Volum
 }
 
 /// Linux has no quarantine to carry.
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_family = "wasm"))]
 fn archive_quarantine(_state: &WriteOperationState, _source_volume: &Arc<dyn Volume>) -> Option<Vec<u8>> {
     None
 }
 
 #[cfg(target_os = "macos")]
 fn read_quarantine(archive: &Path) -> Option<Vec<u8>> {
-    match xattr::get(archive, QUARANTINE_XATTR) {
+    match crate::local_disk::read_xattr(archive, QUARANTINE_XATTR) {
         Ok(value) => value,
         Err(e) => {
             log::debug!(

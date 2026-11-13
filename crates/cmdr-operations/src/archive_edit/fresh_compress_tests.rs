@@ -1,5 +1,6 @@
 //! Fresh compression coordinator shutdown and stage-validation tests.
 
+use cmdr_local::LocalPosixVolume;
 use std::ops::ControlFlow;
 
 use super::*;
@@ -114,6 +115,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
         }],
         source_bytes: 3,
         skipped: 0,
+        sidecars: true,
     };
     let destination: Arc<dyn Volume> = Arc::new(RefuseAfterProducerProgress {
         inner: InMemoryVolume::new("destination"),
@@ -289,12 +291,7 @@ impl Volume for GatedDestination {
                         raw_os_error: None,
                     });
                 }
-                if on_progress(StreamWriteProgress {
-                    bytes_written: written,
-                    expected_length: length,
-                })
-                .is_break()
-                {
+                if on_progress(StreamWriteProgress::new(written, length)).is_break() {
                     self.stopped_by_break.store(true, Ordering::SeqCst);
                     return Err(VolumeError::Cancelled(dest.display().to_string().into()));
                 }
@@ -789,6 +786,7 @@ fn plan_of(names: &[&str]) -> FreshPlan {
             .collect(),
         source_bytes: 0,
         skipped: 0,
+        sidecars: true,
     }
 }
 

@@ -36,7 +36,7 @@
     import RadioGroup from '#lib/ui/RadioGroup.svelte'
     import LinkButton from '#lib/ui/LinkButton.svelte'
     import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
-    import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+    import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import Trans from '#lib/intl/Trans.svelte'
@@ -45,6 +45,7 @@
     import { lockAllowsWrite } from '#lib/managed-policy/overlay.js'
     import { followPresetHostVerdicts } from '#lib/ai-provider-setup/preset-hosts.svelte.js'
     import { localAiErrorLogLevel, toLocalAiError } from '#lib/ai/local-ai-error.js'
+    import { hasCapability } from '#lib/platform/index.js'
     import type { Snippet } from 'svelte'
 
     /**
@@ -95,7 +96,7 @@
 
     // Drives the "Select" comparison cell: when `selection.selectFiles` is unbound the
     // chip renders nothing, so we swap to a wording that names the action instead.
-    const selectFilesShortcut = $derived(getFirstShortcutReactive('selection.selectFiles'))
+    const selectFilesBound = $derived(commandHasShortcut('selection.selectFiles'))
 
     type WizardChoice = 'cloud' | 'local' | 'off'
 
@@ -420,9 +421,15 @@
     // A service the organization refuses stays listed in the picker, disabled with the reason.
     const presetHosts = followPresetHostVerdicts()
 
+    // Local AI is an option only where this build ships a model runtime (`localAi`, macOS); an
+    // Intel Mac still lists it, greyed out with the reason (`localAiSupported`).
+    const offersLocalAi = hasCapability('localAi')
+
     const aiOptions = $derived([
         { value: 'off', label: tString('onboarding.stepAi.off.label') },
-        { value: 'local', label: tString('onboarding.stepAi.local.label'), disabled: !localAiSupported },
+        ...(offersLocalAi
+            ? [{ value: 'local', label: tString('onboarding.stepAi.local.label'), disabled: !localAiSupported }]
+            : []),
         { value: 'cloud', label: tString('onboarding.stepAi.cloud.label'), disabled: cloudRuledOut },
     ])
 
@@ -541,7 +548,7 @@
                          so a bare `+` doesn't read as a key separator. The chip renders nothing
                          when the command is unbound, so the sentence falls back to naming the
                          action instead of leaving a gap where the key would sit. -->
-                    {#if selectFilesShortcut}
+                    {#if selectFilesBound}
                         <Trans key="onboarding.stepAi.table.selectWithoutBound" snippets={{ chip, code }} />
                     {:else}
                         <Trans key="onboarding.stepAi.table.selectWithoutUnbound" snippets={{ code }} />

@@ -46,6 +46,8 @@ mod portal_rename_tests;
 #[cfg(test)]
 mod registry_routing_tests;
 #[cfg(test)]
+mod restic_archive_tests;
+#[cfg(test)]
 mod restic_copy_out_tests;
 #[cfg(test)]
 mod restic_guard_tests;
@@ -61,6 +63,7 @@ use tauri::AppHandle;
 use cmdr_operations::{OperationEventSink, Operations, OperationsBuilder};
 pub(crate) use events::VolumesBusyChanged;
 pub use sinks::{TauriEventSink, TauriScanPreviewSink};
+pub(crate) use volumes::AppOperationVolumes;
 
 /// The app's write engine, once [`install`] built it.
 static OPERATIONS: OnceLock<Operations> = OnceLock::new();
@@ -209,8 +212,8 @@ pub(crate) fn test_engine_journaling_into(log: &cmdr_operations::testing::TestOp
 /// where the engine-wide events go out, if anywhere, and `operation_log` the
 /// journal it records into.
 fn app_answers(app: Option<AppHandle>, operation_log: OperationLog) -> OperationsBuilder {
-    Operations::builder(
-        Arc::new(volumes::AppOperationVolumes),
+    let builder = Operations::builder(
+        Arc::new(AppOperationVolumes),
         Arc::new(events::TauriEngineEvents::new(app)),
     )
     .volume_host(crate::volume_host::host())
@@ -218,7 +221,14 @@ fn app_answers(app: Option<AppHandle>, operation_log: OperationLog) -> Operation
     .own_writes(Arc::new(own_writes::AppOwnWrites))
     .index(Arc::new(index::AppOperationIndex))
     .pacing(Arc::new(pacing::AppPacing))
-    .name_order(Arc::new(name_order::AppNameOrder))
+    .name_order(Arc::new(name_order::AppNameOrder));
+    // The person's own home folder, which no delete or trash may remove
+    // (`cmdr-operations`' `home_folder.rs`). No home answer guards nothing,
+    // the same as before the guard existed.
+    match dirs::home_dir() {
+        Some(home) => builder.home_folder(home),
+        None => builder,
+    }
 }
 
 #[cfg(test)]

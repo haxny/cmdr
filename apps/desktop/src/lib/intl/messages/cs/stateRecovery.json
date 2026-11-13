@@ -47,6 +47,10 @@
   "@stateRecovery.goToPathHistory.title": {
     "sourceHash": "c1c95a1"
   },
+  "stateRecovery.commandLineHistory.title": "Cmdr couldn’t read your command line history, so the list starts fresh",
+  "@stateRecovery.commandLineHistory.title": {
+    "sourceHash": "46eed5a"
+  },
   "stateRecovery.searchHistory.title": "Cmdr nemohl přečíst tvoje nedávná hledání, takže seznam začíná nanovo",
   "@stateRecovery.searchHistory.title": {
     "sourceHash": "75fe9db"

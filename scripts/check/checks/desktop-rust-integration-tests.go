@@ -58,6 +58,8 @@ func RunRustIntegrationTests(ctx *CheckContext) (CheckResult, error) {
 		// catch a regression in the escaping macOS's SMB stack requires of every
 		// mount URL (`network/mount.rs::build_smb_mount_url`).
 		"smb-consumer-unicode",
+		// Named streams and `vfs_fruit`: the Finder tag cells (`cmdr-smb`'s `xattrs_integration_test.rs`).
+		"smb-consumer-fruit",
 	}
 	if err := waitForContainers("smb-consumer", expected, 120*time.Second); err != nil {
 		return CheckResult{}, err
@@ -93,7 +95,7 @@ func RunRustIntegrationTests(ctx *CheckContext) (CheckResult, error) {
 	lane, output, _, err := runNextestLane(ctx.RootDir, nextestRunOptions{RunIgnoredOnly: true},
 		fixtureIntegrationFilter(ctx.RootDir))
 	if lane == nil {
-		return CheckResult{}, err
+		return rustLaneNotRun(err)
 	}
 	defer lane.remove()
 	// Before the verdict branch, so a red run records WHICH tests went red
@@ -116,6 +118,7 @@ func RunRustIntegrationTests(ctx *CheckContext) (CheckResult, error) {
 		count, _ = strconv.Atoi(matches[1])
 		message = fmt.Sprintf("%d %s passed", count, Pluralize(count, "test", "tests"))
 	}
+	message += lane.scope.note()
 
 	if flaky := ParseFlakyTests(output); len(flaky) > 0 {
 		return CheckResult{

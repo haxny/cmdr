@@ -23,8 +23,9 @@ and what moved is in § "rustic_core 0.13.0 facts". The guardrails the whole fea
 - **`max_concurrent_ops` stays at the trait's default of 1.** Concurrent `read_file_at` on one indexed repo is sound
   (`Send + Sync`, § "Opening a repo"); the limit is the parent's throughput, which the stream's read-ahead already uses
   (§ "Reads"). Raise it only with a measurement showing a parallel copy beats that.
-- **The password ask stays `VolumeError::NeedsPassword { wrong_attempt }`, with no container field.** **Why:** the
-  frontend tells a repo from an archive by the path it already classifies, so no archive mapping site changes
+- **The password ask is `VolumeError::NeedsPassword { container: ResticRepo, wrong_attempt }`.** **Why:** the frontend
+  words the prompt and picks its unlock flow from the typed `container`, ❌ never the path: a header-encrypted 7z backed
+  up in a snapshot sits under `Browse snapshots`, yet the archive is what's locked
   (`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "The unlock prompt").
 - **A repo's unlock verifies before the dialog closes** (an archive's is stored unchecked): the open is the check, so a
   wrong password re-arms the dialog in place.
@@ -198,8 +199,8 @@ never does.
   never one in use: an `Arc` held outside the slot (an open read stream, a listing in flight), a transfer's hold, or
   used within the last 2 s (`lease_grace`, the gap between a scan's listings). With every one in use the cap is
   overshot. Eviction drops the index only: the password, the opened repo, and the snapshot list stay, so coming back
-  reloads silently. A cap by count, not bytes: estimate an index at ~5x its `index/` folder, steady (§ "Why one index
-  and eight opened repos").
+  reloads silently. A cap by count, not bytes: estimate an index at ~1x its `index/` folder in footprint, ~1.7x in live
+  heap (§ "Why one index and eight opened repos").
 - **Idle drop after five minutes** unused (`index_idle_drop`), unless a read stream or a transfer still holds it.
   Getting it back is an unlock plus a load, which the progress phase covers.
 - **An index is freed on the blocking pool**, ❌ never under the slot's lock or on an async worker: the last `Arc` of a
@@ -213,10 +214,13 @@ never does.
 Decision/Why, from steady RSS (the process once the load's transient buffers are gone, which is what an index costs for
 as long as it stays loaded; `docs/notes/restic/open-cost.md` § "Streaming the index load"):
 
-- **A loaded index is ~5x its `index/` folder, steady**: 0.58–0.62 GB for 119 MB of index files. Peak and steady match
-  within a few MB, because the peak is rustic's own, at the end of the build; the streamed feed adds nothing above it.
-  David's 6 TB NAS repo (likely 250–350 MB of index files) would hold ~1.3–1.8 GB, and a coverage reload doubles that
-  for the swap. Two at once is past what a file manager should hold, so the cap stays one.
+- **A loaded index costs ~1x its `index/` folder in footprint, ~1.7x in live heap**: 171 MiB and 277 MiB for 162.5 MB of
+  index files, with `MallocLargeCache=0` as the app ships (verified on macOS 27.0.1, `open_cost` `load` and `lifecycle`,
+  2026-11-03, `../../docs/notes/performance/malloc-large-cache-2026-11-03.md`). A binary without it read 337–370 MiB
+  that night and 614–634 MiB on 2026-10-26: the rest is libmalloc's large-block cache, and the ~5x in
+  `../../docs/notes/restic/open-cost.md` is that reading. David's 6 TB NAS repo (likely 250–350 MB of index files) would
+  hold ~0.3–0.6 GB, and a coverage reload doubles that for the swap. Two at once is past what a file manager should
+  hold, so the cap stays one.
 - **An opened repo is a few MB** (the whole process is 43–45 MB after an unlock, runtime and all), so eight cost nothing
   worth capping lower, and they're what make coming back to a repo skip scrypt.
 
@@ -301,13 +305,16 @@ Reads:
   over SMB would be ruinous. A pack goes through a reader held open for it (`open_random_reader`), at most 8 at once,
   least recently used let go first: on SMB a `read_range` is open + read + close, about 14 ms per tree read on David's
   NAS against one round trip through a held handle (`docs/notes/restic/open-cost.md`). Packs never change once written,
-  so a held handle never goes stale. Each `HeldReader` closes itself on drop, on the runtime, so dropping the repo (or
-  evicting a reader mid-read) closes every handle once its last read ends. The held readers also close once none was
-  used for 5 s (`READER_IDLE`), whatever the index does: a held handle keeps a deleted file delete-pending on Samba and
-  Windows, so removing the repo's `data/` right after browsing would otherwise answer "folder not empty". A parent
-  without readers (`NotSupported`, asked once) gets one `read_range` per window. A parent without `read_range`
-  (`NotSupported`) falls back to streaming from the start and cutting the window out; correct, not cheap. A window that
-  comes back short is an error, so a pack truncated under us fails loudly instead of feeding rustic short bytes.
+  so a held handle never goes stale; across a reconnect the SMB reader reopens itself and proves the pack is the same
+  file (`crates/cmdr-smb/DETAILS.md` § "Carrying a handle across a reconnect"), and one that changed answers
+  `SourceChanged`, which surfaces as a backend error: a rewritten pack is real trouble. Each `HeldReader` closes itself
+  on drop, on the runtime, so dropping the repo (or evicting a reader mid-read) closes every handle once its last read
+  ends. The held readers also close once none was used for 5 s (`READER_IDLE`), whatever the index does: a held handle
+  keeps a deleted file delete-pending on Samba and Windows, so removing the repo's `data/` right after browsing would
+  otherwise answer "folder not empty". A parent without readers (`NotSupported`, asked once) gets one `read_range` per
+  window. A parent without `read_range` (`NotSupported`) falls back to streaming from the start and cutting the window
+  out; correct, not cheap. A window that comes back short is an error, so a pack truncated under us fails loudly instead
+  of feeding rustic short bytes.
 
 Writes: `create`, `write_bytes`, and `remove` all refuse and count the attempt (`write_attempts`, test-only), so a test
 can pin that browsing never even tries.
@@ -497,7 +504,8 @@ The feature's guardrails, crate and app together, numbered so reviews can cite t
 6. Every mutation inside the view is refused with a typed read-only refusal, on every seam, the ones that bypass
    `resolve` included; a move out is refused before anything is copied (the app's DETAILS § "Write guards").
 7. The leftmost CONFIRMED route boundary wins across git, restic, and archive routes; an unconfirmed candidate hands
-   over to the next (`apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Resolving a path: the three routes").
+   over to the next, and an archive inside a snapshot reads through the view, read-only
+   (`apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Resolving a path: the three routes").
 8. Every `rustic_core` call runs on the blocking pool; every long one (unlock, index load, file read) is cancelable, and
    a cancelled unlock keeps and files nothing. No hub-wide lock is held across scrypt, a Keychain call, or a read.
 9. One index load per repo at a time, shared by its waiters (the engine's stall retries included), with progress in real

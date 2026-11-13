@@ -288,10 +288,10 @@ One English word, two Chinese renderings; don't merge:
 - Regex: chip `正则`, tooltip or accessible name `正则表达式`. Running: a local server `运行中`, a task `进行中`.
   Scanning: progress `正在扫描…`, step `扫描` (AppKit). Select: command `选择`, unset dropdown `请选择`.
 
-## Finish rollback (`operationLog.dialog.finishRollBack`, `operationLog.rollback.partiallyRolledBackNotice`, `fileOperations.rollbackConfirm.titleFinish`/`.finishRollBack`, `queue.row.reversalInFolder`, `fileOperations.transferProgress.rollbackTooltipStopAndMoveBack`/`.rollbackAlreadyLandedTooltip`)
+## Finish rollback (`operationLog.dialog.rollBackRest`, `operationLog.rollback.partiallyRolledBackNotice`, `fileOperations.rollbackConfirm.titleRest`/`.rollBackRest`, `queue.row.reversalInFolder`, `fileOperations.transferProgress.rollbackTooltipStopAndMoveBack`/`.rollbackAlreadyLandedTooltip`)
 
-- `完成回滚` over `继续回滚` (`继续` is `queue.row.resume`; native review pending). The notice reuses `保持原样` and
-  `跳过没有把握的部分` verbatim.
+- `回滚其余项目` (title `回滚其余项目？`, byte-matched) over `继续回滚` (`queue.row.resume`). The notice reuses
+  `保持原样`, `跳过没有把握的部分`.
 - `in {folder}` is a trailing `位于 {folder}` (as `downloads.toast.inSubdir`), so the cell never reads as the folder
   being deleted; bare folder name.
 - Rolling back a move deletes nothing: `…放回原处`, ❌ `删除`.
@@ -544,3 +544,8 @@ Total Commander zh-CN labels: `批量重命名`, mask `名称规则` (TC `重命
 - Media fields (`multiRename.mediaField.*`): music names follow Music.app zh_CN (`艺人`, `专辑艺人`, `音轨编号`,
   `光盘编号`, `类型`, `注释`), photo ones Photos/Spotlight (`拍摄日期`, `镜头`, `焦距`, `方向`); a field is TC's `字段`,
   the button `媒体` (DC `媒体类型`). Camera model is `型号`, never the AI `模型`.
+
+## Security notices (`securityNotices.updateNotGenuine.*`, `updates.failure.notGenuine`, `servers.paneState.guestSessionRefused*`)
+
+- Genuine `真正的` (`不是真正的 Cmdr 版本`): a real release, never `正版` (piracy). Guest session `客人会话`, pairing
+  the shipped `以客人身份连接`. Both await a native read (`review-queue.md`).

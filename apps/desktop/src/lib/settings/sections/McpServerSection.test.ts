@@ -66,6 +66,7 @@ vi.mock('#lib/logging/logger.js', () => ({
 }))
 
 import McpServerSection from './McpServerSection.svelte'
+import { getSettingDefinition } from '#lib/settings/index.js'
 
 async function render(): Promise<{ target: HTMLElement; component: ReturnType<typeof mount> }> {
   const target = document.createElement('div')
@@ -208,6 +209,13 @@ describe('McpServerSection', () => {
     expect(text).toContain('Port 19225 is in use')
     expect(text).toContain('Use port 57821 instead')
     expect(text).not.toContain('Server is running')
+    void unmount(component)
+  })
+
+  it('has no direct mode switch, since direct mode comes from the environment only', async () => {
+    const { target, component } = await render()
+    expect(getSettingDefinition('developer.mcpDirectMode')).toBeUndefined()
+    expect(target.textContent).not.toMatch(/direct mode/i)
     void unmount(component)
   })
 })

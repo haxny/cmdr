@@ -141,6 +141,29 @@ async fn names_on(volume: &dyn Volume, dir: &Path) -> Vec<String> {
     names
 }
 
+/// Waits for `dir` to list exactly `expected`, for a listing right after an undo.
+///
+/// A delete that returned can stay listed for a moment on a server: another
+/// client's open handle on the folder leaves it delete-pending until that handle
+/// closes, and the fixture's share is every suite's (`crates/cmdr-smb/DETAILS.md`
+/// § "Delete safety"). A folder the undo really left behind outlasts the budget.
+async fn names_settle_to(volume: &dyn Volume, dir: &Path, expected: &[&str], label: &str) {
+    let deadline = tokio::time::Instant::now() + budget(SETTLE_BUDGET);
+    loop {
+        let names = names_on(volume, dir).await;
+        if names == expected {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "{label}: {} still lists {names:?}, expected {expected:?}",
+            dir.display()
+        );
+        // allowed-test-sleep: `wait_until_async` takes no async condition, and this one is a listing
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
 /// `dir` as the transfer dialog addresses it: under the volume's root. The SMB
 /// fixture hands out a share-relative scratch folder, and a same-share move
 /// journaled from relative paths doesn't undo (a fixture shape the app never
@@ -201,14 +224,14 @@ pub(super) async fn local_items_land_named_on_the_server_and_undo_restores_them(
         &*local_dir,
         crate::volume_host::host(),
     ));
-    let dest = dir.join("invoices paid");
+    let dest = dir.join("invoices");
     put(remote.as_ref(), &dest.join("Invoice-X.pdf"), b"bystander").await;
     let ids = (rig.register("local", &local), rig.register("remote", &remote));
 
     let invoice = PathBuf::from("downloads/Invoice-X.pdf");
     let scans = PathBuf::from("downloads/scans");
     let leaves = TransferLeaves::per_source([
-        (invoice.clone(), "2026-09-27 OpenAI invoice Rymd.pdf".to_string()),
+        (invoice.clone(), "2026-09-27 OpenAI invoice Testco.pdf".to_string()),
         (scans.clone(), "2026-09 scans".to_string()),
     ]);
     let sources = vec![invoice, PathBuf::from("downloads/receipt.pdf"), scans];
@@ -218,14 +241,14 @@ pub(super) async fn local_items_land_named_on_the_server_and_undo_restores_them(
         names_on(remote.as_ref(), &dest).await,
         vec![
             "2026-09 scans",
-            "2026-09-27 OpenAI invoice Rymd.pdf",
+            "2026-09-27 OpenAI invoice Testco.pdf",
             "Invoice-X.pdf",
             "receipt.pdf"
         ],
         "{label}: each item under the name it was given, beside the bystander"
     );
     assert_eq!(
-        read_all(remote.as_ref(), &dest.join("2026-09-27 OpenAI invoice Rymd.pdf")).await,
+        read_all(remote.as_ref(), &dest.join("2026-09-27 OpenAI invoice Testco.pdf")).await,
         b"invoice"
     );
     assert_eq!(
@@ -240,11 +263,7 @@ pub(super) async fn local_items_land_named_on_the_server_and_undo_restores_them(
 
     rig.undo(&op_id).await;
 
-    assert_eq!(
-        names_on(remote.as_ref(), &dest).await,
-        vec!["Invoice-X.pdf"],
-        "{label}: only the bystander stays"
-    );
+    names_settle_to(remote.as_ref(), &dest, &["Invoice-X.pdf"], &label).await;
     assert_eq!(
         read_all(remote.as_ref(), &dest.join("Invoice-X.pdf")).await,
         b"bystander"
@@ -305,7 +324,7 @@ pub(super) async fn items_move_named_within_the_server_and_undo_restores_them(re
 
     rig.undo(&op_id).await;
 
-    assert_eq!(names_on(remote.as_ref(), &dest).await, vec!["Invoice-X.pdf"], "{label}");
+    names_settle_to(remote.as_ref(), &dest, &["Invoice-X.pdf"], &label).await;
     assert_eq!(
         read_all(remote.as_ref(), &dest.join("Invoice-X.pdf")).await,
         b"bystander"

@@ -75,13 +75,9 @@
   "@queryUi.empty.aiBadge": {
     "sourceHash": "11fb682"
   },
-  "queryUi.empty.tip": "Порада: <newKey>⌘N</newKey> починає новий пошук, <historyKey>⌘H</historyKey> показує недавні пошуки.",
-  "@queryUi.empty.tip": {
-    "sourceHash": "6d00976"
-  },
-  "queryUi.empty.tipAi": "Порада: <newKey>⌘N</newKey> починає новий пошук, <historyKey>⌘H</historyKey> показує недавні пошуки, <aiKey>⌘Enter</aiKey> запускає пошук ШІ.",
-  "@queryUi.empty.tipAi": {
-    "sourceHash": "e83a0d6"
+  "queryUi.empty.keysTip": "Порада: <newChip></newChip> починає пошук заново, <historyChip></historyChip> показує недавні пошуки.",
+  "@queryUi.empty.keysTip": {
+    "sourceHash": "cbc047b"
   },
   "queryUi.ai.cloudOff.body": "Хмарний ШІ вимкнено. Дозвольте його в Параметрах > ШІ, щоб користуватися цим режимом.",
   "@queryUi.ai.cloudOff.body": {
@@ -619,13 +615,14 @@
   "@queryUi.date.preset.lastWeek": {
     "sourceHash": "1e4419c"
   },
-  "queryUi.date.preset.thisMonth": "{month}, 1-ше число, {time}",
+  "queryUi.date.preset.thisMonth": "{date}, {time}",
   "@queryUi.date.preset.thisMonth": {
-    "sourceHash": "030ee23"
+    "sourceHash": "ed860a4"
   },
-  "queryUi.date.preset.lastMonth": "{month} {year}, 1-ше число, {time}",
+  "queryUi.date.preset.lastMonth": "{date}, {time}",
   "@queryUi.date.preset.lastMonth": {
-    "sourceHash": "0838509"
+    "sourceHash": "1a88956",
+    "sameAsSourceJustification": "Placeholders only: Intl words the date in Ukrainian («1 квітня 2026 р.»), and a comma before the time reads naturally (docs/i18n/uk/decisions.md § Date presets)."
   },
   "queryUi.date.preset.yearStart": "1 січня {year}, {time}",
   "@queryUi.date.preset.yearStart": {

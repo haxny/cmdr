@@ -26,6 +26,8 @@
     import { maybeShowQuickFilterIntro } from './quick-filter-intro'
     import { createQuickFilterSession } from './quick-filter-session.svelte'
     import { resetQuickFilterOnNewListing } from './quick-filter-listing.svelte'
+    import { createQuickFilterTyping } from './quick-filter-typing'
+    import { maybeShowQuickFilterTypingHint } from './quick-filter-typing-hint'
     import type { ViewMode } from '#lib/app-status-store.js'
     import type { CommandId } from '#lib/commands/index.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
@@ -104,20 +106,27 @@
     import Menu from '#lib/ui/Menu.svelte'
     import { homeDir } from '@tauri-apps/api/path'
     import { type CanonicalPath, parentOf, toCanonical } from '#lib/path/canonical.js'
+    import { shownSeparator } from '#lib/path/grammar.js'
     import { getVolumes as getStoreVolumes } from '#lib/stores/volume-store.svelte.js'
     import type { UnreachableState } from '../tabs/tab-types'
-    import { getUsageBar, formatBarTooltip } from '../disk-space-utils'
+    import { getUsageBar, formatBarTooltip, formatDiskSpaceStatus } from '../disk-space-utils'
     import {
         getFileSizeFormat,
         getSpaceCalculatesFolderSize,
         getTypeToJumpMode,
         getTypeToJumpResetDelay,
+        getQuickFilterTypingWindow,
     } from '#lib/settings/reactive-settings.svelte.js'
     import { createRowOverlays } from './row-overlays.svelte'
     import { createSelectionInfoFeed } from './selection-info-feed.svelte'
     import type { CursorReadOptions } from './pressed-rows'
     import { createPaneKeyRouter } from './pane-key-router'
-    import { createEntryActivation } from './entry-activation'
+    import {
+        createEntryActivation,
+        type CursorItemDescription,
+        type ToolOpenAnswer,
+        type ToolOpenGate,
+    } from './entry-activation'
     import { createPanePointer } from './pane-pointer'
     import { contextMenuSelectionSizeBytes } from '../selection/context-menu-target'
     import { breadcrumbDisplayPath, createBreadcrumbHandlers } from './breadcrumb-bar'
@@ -131,10 +140,9 @@
     import { createSnapshotSelectionSync } from './snapshot-selection-sync.svelte'
     import { createHistoryCursorSync } from './history-cursor-sync.svelte'
     import type { CursorReading } from '../navigation/history-cursor'
-    import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
     import { focusPaneChrome } from './pane-chrome'
-    import { createPaneLocationAnnouncer, paneLocationLabel } from './pane-location-announcer.svelte'
+    import { createPaneLocationAnnouncer, paneArrivalMessage, paneLocationLabel } from './pane-location-announcer.svelte'
     import { createPaneStatusAnnouncer } from './pane-status-announcer.svelte'
 
     interface Props {
@@ -181,16 +189,11 @@
         /** Called when MTP connection fails fatally (device disconnected, timeout) - parent should fall back to previous volume */
         onMtpFatalError?: (error: string) => void
         /**
-         * A header-encrypted archive needs a password even to browse it: bubble the
+         * A locked container needs its password even to browse it: bubble the
          * browse-time prompt request to the parent (which owns the dialog state).
-         * `retry` re-lists the same directory after the password is stored.
+         * `retry` re-lists the same directory after the password is in.
          */
-        onNeedsPassword?: (info: {
-            volumeId: string
-            path: string
-            wrongAttempt: boolean
-            retry: () => void
-        }) => void
+        onNeedsPassword?: (info: BrowseUnlockRequest) => void
         /** Volume resolution timed out for this tab: show banner instead of file list */
         unreachable?: UnreachableState | null
         /** Called when user clicks "Retry" on the unreachable banner */
@@ -216,6 +219,8 @@
         onRevealSearchResult?: (path: string) => void
         /** Opens the Move dialog for a rename that copies too much to start unasked. */
         onConfirmRenameAsMove?: (request: RenameAsMoveRequest) => void
+        /** Asks the home-folder guard before a folder's rename editor opens (`home-folder-guard.ts`). */
+        passesHomeFolderGuard?: (target: { path: string; volumeId: string }) => Promise<boolean>
     }
 
     const {
@@ -251,6 +256,7 @@
         onCommand,
         onRevealSearchResult,
         onConfirmRenameAsMove,
+        passesHomeFolderGuard,
     }: Props = $props()
 
     let currentPath = $state(untrack(() => initialPath))
@@ -272,6 +278,8 @@
     // via injected setters) but read by many non-loader concerns, so they stay here.
     let listingId = $state('')
     let totalCount = $state(0)
+    // Hidden items an empty pane hides, for its empty state; zero whenever it shows rows or hidden files.
+    let hiddenCount = $state(0)
     // The column the listing's rows are in (the requested one, or Modified for a date the volume doesn't record).
     // Written only with the rows it describes; never persisted. `getEffectiveSortBy` answers a snapshot pane's own.
     let effectiveSortBy = $state<SortColumn | null>(null)
@@ -335,9 +343,10 @@
         getHasParent: () => hasParent,
         getCursorFilename: () => selectionInfo.entry?.name,
         getSelectedIndices: () => selection.getSelectedIndices(),
-        apply: ({ totalCount: count, cursorIndex: cursor, selectedIndices }) => {
+        apply: ({ totalCount: count, hiddenCount: hidden, cursorIndex: cursor, selectedIndices }) => {
             // Diffs numbered up to the switch speak the old rows; the refetch below holds them.
             totalCount = count
+            hiddenCount = hidden
             selection.setSelectedIndices(selectedIndices)
             cacheGeneration++
             void setCursorIndex(cursor)
@@ -346,14 +355,17 @@
         },
     })
 
+    // Whether the person is still typing, so Space types a space or selects (`quick-filter-typing.ts`).
+    const filterTyping = createQuickFilterTyping({ getWindowMs: getQuickFilterTypingWindow })
     const quickFilterSession = createQuickFilterSession({
         filter: quickFilter,
         jump,
         announce: (message) => { announcer?.announce(message) },
         onPlainFilterStarted: maybeShowQuickFilterIntro,
+        typing: filterTyping,
     })
 
-    const rename = createRenameState()
+    const rename = createRenameState(() => { renameFlow.cancelRename() })
 
     // The streaming loader reads pane lifecycle state through deferred accessors.
     const loader = createListingLoader({
@@ -391,6 +403,10 @@
         getTotalCount: () => totalCount,
         setTotalCount: (count) => {
             totalCount = count
+        },
+        getHiddenCount: () => hiddenCount,
+        setHiddenCount: (count) => {
+            hiddenCount = count
         },
         getEffectiveSortBy: () => effectiveSortBy,
         setEffectiveSortBy: (column) => {
@@ -471,6 +487,7 @@
     const listingPresentation = createListingPresentation({
         getListingId: () => listingId,
         getTotalCount: () => effectiveTotalCount,
+        getHiddenCount: () => hiddenCount,
         getLoading: () => loading,
         getParentRow: () => ({ hasParent, parentPath: hasParent && canonicalPath ? parentOf(canonicalPath) : '' }),
         getEffectiveSortBy: () => effectiveSortBy,
@@ -484,6 +501,7 @@
 
     import type { ListViewAPI, VolumeBreadcrumbAPI, NetworkMountViewAPI, NetworkCursorEntry } from './types'
     import type { StartRenameOptions } from './types'
+    import type { BrowseUnlockRequest, CreatePress } from './dialog-props'
     import type { DragAutoScrollFrameResult, DragAutoScrollPointer } from '../drag/drag-auto-scroll'
 
     // Component refs for keyboard navigation
@@ -562,7 +580,7 @@
     /** Number of result rows in the active snapshot, or 0 when not on a search-results pane. */
     const searchResultsCount = $derived(searchSnapshot?.entries.length ?? 0)
 
-    // User's home directory path (e.g. "/Users/veszelovszki"), fetched once on mount
+    // User's home directory path (e.g. "/Users/test_user_3"), fetched once on mount
     let userHomePath = $state('')
 
     // Canonical form of `currentPath` (`~` expanded). Null until `userHomePath`
@@ -653,6 +671,9 @@
             isSearchResults: isSearchResultsView,
         }),
     )
+
+    // What sits between the names: `\` for a Windows local path, `/` everywhere else.
+    const breadcrumbSeparator = $derived(shownSeparator(currentPath))
 
     // The path fitted into the bar's width: a segment that doesn't fit shows its start and end
     // around a middle `…` (`breadcrumb-fit.ts`, unit-tested), so no segment drops off the end.
@@ -987,6 +1008,15 @@
     export function clearQuickFilter(): void {
         quickFilterSession.clear()
     }
+    export function isFilterTypingLive(): boolean {
+        return filterTyping.isLive()
+    }
+    export function endFilterTyping(): void {
+        filterTyping.end()
+    }
+    export function noteFilterKeyRanCommand(char: string): void {
+        maybeShowQuickFilterTypingHint(char, getQuickFilterTypingWindow())
+    }
     export function isQuickFilterCommitted(): boolean {
         return quickFilterSession.committed
     }
@@ -1061,6 +1091,7 @@
     export function getRowState() { return rowState }
     export function applyRowResult(result: ResortResult): () => void {
         totalCount = result.totalCount
+        hiddenCount = result.hiddenCount
         effectiveSortBy = result.effectiveSortBy
         if (result.newSelectedIndices !== null) selection.setSelectedIndices(toFrontendIndices(result.newSelectedIndices, hasParent))
         cursorIndex = result.newCursorIndex === null ? Math.max(0, Math.min(cursorIndex, effectiveTotalCount - 1)) : result.newCursorIndex + (hasParent ? 1 : 0)
@@ -1266,6 +1297,7 @@
         indexOfEntry: (path: string) => activeListRef()?.indexOfEntry(path),
         moveCursorTo,
         onConfirmRenameAsMove: (request: RenameAsMoveRequest) => onConfirmRenameAsMove?.(request),
+        passesHomeFolderGuard: (path: string) => passesHomeFolderGuard?.({ path, volumeId }) ?? Promise.resolve(true),
     })
 
     // Destructure handlers: factory methods don't use `this`, safe to destructure
@@ -1297,6 +1329,11 @@
     // noinspection JSUnusedGlobalSymbols -- Used dynamically
     export function cancelRename(): void {
         renameFlow.cancelRename()
+    }
+
+    /** The MCP `dialog_confirm`: commits the open editor, under `name` when given. */
+    export function commitRenameFromTool(name?: string): Promise<CreatePress> {
+        return renameFlow.commitFromTool(name)
     }
 
     // Cache generation counter — bumped on **cold context changes** (sort,
@@ -1570,12 +1607,12 @@
     const showsEmptyFolder = $derived(paneViewKind === 'normal' && !loading && !friendlyError && !error
         && listingEntryCount === 0 && !quickFilter.isActive())
     const locationAnnouncer = createPaneLocationAnnouncer({ label: () => locationLabel, isFocused: () => isFocused,
-        message: () => (showsEmptyFolder ? tString('fileExplorer.pane.locationEmpty', { location: locationLabel }) : locationLabel),
+        message: () => paneArrivalMessage(locationLabel, showsEmptyFolder ? (isSearchResultsView ? 0 : hiddenCount) : null),
         isSettled: () => !loading || paneViewKind !== 'normal', announce: (message) => { announcer?.announce(message) } })
     // Changes in place (selection and filter counts, a folder going empty, a slow load).
     createPaneStatusAnnouncer({ announce: (message) => { announcer?.announce(message) }, read: () => ({ isFocused,
         location: currentPath, loading: loading && paneViewKind === 'normal', hasError: !!(friendlyError || error),
-        entryCount: listingEntryCount, selectedCount: selection.selectedIndices.size,
+        entryCount: listingEntryCount, hiddenCount: isSearchResultsView ? 0 : hiddenCount, selectedCount: selection.selectedIndices.size,
         filterPattern: quickFilter.isActive() ? quickFilter.pattern : null,
         filterCommitted: quickFilter.committed }) })
 
@@ -1615,8 +1652,10 @@
     // that goes up a folder. All in `pane-pointer.ts`.
     const pointer = createPanePointer({
         getCursorIndex: () => cursorIndex,
+        // A row click moves the cursor, which ends the filter's typing burst like an arrow does.
         setCursorIndex: (index) => {
             cursorIndex = index
+            filterTyping.end()
         },
         getHasParent: () => hasParent,
         getListingId: () => listingId,
@@ -1731,6 +1770,28 @@
             throw new Error('No entry under cursor')
         }
         await handleNavigate(entry)
+    }
+
+    function entryForTool(): FileEntry | undefined {
+        return isSearchResultsView ? searchResultsViewRef?.getCursorEntry() : getEntryUnderCursor()
+    }
+
+    /** What opening the cursor's entry would do. A network view only ever navigates, so it has nothing to say. */
+    export function describeCursorItem(): CursorItemDescription | null {
+        const entry = isNetworkView ? undefined : entryForTool()
+        return entry ? activation.describe(entry) : null
+    }
+
+    /** `openCursorItem` for a tool, checked against what a person agreed to. */
+    export async function openCursorItemForTool(gate: ToolOpenGate): Promise<ToolOpenAnswer> {
+        if (isNetworkView) {
+            if ('expectedPath' in gate) return 'changedWhileAsking'
+            networkMountViewRef?.openCursorItem()
+            return 'opened'
+        }
+        const entry = entryForTool()
+        if (!entry) throw new Error('No entry under cursor')
+        return activation.openForTool(entry, gate)
     }
 
     // Search-results pane keyboard: the pure `computeSearchPaneKeyAction` dispatch
@@ -1989,6 +2050,9 @@
         setTotalCount: (count: number) => {
             totalCount = count
         },
+        setHiddenCount: (count: number) => {
+            hiddenCount = count
+        },
         setEffectiveSortBy: (column) => {
             effectiveSortBy = column
         },
@@ -1998,7 +2062,7 @@
         scheduleColumnWidthRefetch,
         fetchEntryUnderCursor: () => void selectionInfo.fetchEntry(),
         fetchListingStats: () => void selectionInfo.fetchStats(),
-        onRequestFocus,
+        onRequestFocus: () => { renameFlow.restoreFocusAfterEditor(); },
         navigateToFallback: loader.navigateToFallback,
         adoptStoredPath,
         bumpCacheGeneration: () => {
@@ -2097,6 +2161,7 @@
         overlays.cleanup()
         selectionInfo.cleanup()
         debouncedMenuContext.cancel()
+        rename.dispose()
         debouncedServicesSelection.cancel()
         debouncedSyncMcp.cancel()
         indexSizesSyncMcp.cancel()
@@ -2119,6 +2184,7 @@
     class="file-pane"
     class:is-focused={isFocused}
     onclick={pointer.handlePaneClick}
+    onpointerdown={pointer.handlePanePointerDown}
     onmousedown={pointer.handlePaneMouseDown}
     ondblclick={pointer.handlePaneBackgroundDblClick}
     onkeydown={() => {}}
@@ -2150,7 +2216,7 @@
             onSwitchPane={() => onSwitchVolumeChooserPane?.()}
         />
         <!-- A middle-truncated segment shows its short form and speaks its full name. -->
-        <span class="path" use:breadcrumbFit.observe>{#each clickableBreadcrumbSegments as seg, i (i)}{@const shown = breadcrumbFit.shown[i] ?? seg.text}{#if hasSeparatorBefore(i, seg.text)}<span class="path-sep">/</span>{/if}{#if seg.target !== null}<button
+        <span class="path" use:breadcrumbFit.observe>{#each clickableBreadcrumbSegments as seg, i (i)}{@const shown = breadcrumbFit.shown[i] ?? seg.text}{#if hasSeparatorBefore(i, seg.text)}<span class="path-sep">{breadcrumbSeparator}</span>{/if}{#if seg.target !== null}<button
                     type="button"
                     class="path-segment"
                     class:git-portal={seg.gitPortal}
@@ -2237,12 +2303,12 @@
                 onCursorRowLanded={locationAnnouncer.cursorRowLanded}
                 selectedIndices={selection.selectedIndices}
                 onNavigate={(entry: FileEntry) => { void handleNavigate(entry) }}
-                onSelect={({ index, shiftKey, metaKey }: SelectPayload) => {
+                onSelect={({ index, shiftKey, toggle }: SelectPayload) => {
                     // Reuse the regular pane's click semantics so shift-range
                     // and cmd-toggle behave identically. The snapshot pane has
                     // no `..` row, so `hasParent` is always false; `handleSelect`
                     // honours it via the bound `hasParent` state.
-                    handleSelect({ index, shiftKey: shiftKey ?? false, metaKey: metaKey ?? false })
+                    handleSelect({ index, shiftKey: shiftKey ?? false, toggle: toggle ?? false })
                 }}
                 onVisibleRangeChange={handleVisibleRangeChange}
                 {onSortMenu}
@@ -2292,6 +2358,7 @@
                 getRowSequence={rowState.getSequence}
                 {volumeId}
                 totalCount={listingPresentation.totalCount}
+                hiddenCount={listingPresentation.hiddenCount}
                 {includeHidden}
                 {cacheGeneration}
                 {softRefreshTick}
@@ -2344,6 +2411,7 @@
                 getRowSequence={rowState.getSequence}
                 {volumeId}
                 totalCount={listingPresentation.totalCount}
+                hiddenCount={listingPresentation.hiddenCount}
                 {includeHidden}
                 {cacheGeneration}
                 {softRefreshTick}
@@ -2413,6 +2481,7 @@
                 role="meter"
                 aria-label={tString('fileExplorer.pane.diskUsageAriaLabel')}
                 aria-valuenow={usageBar?.usedPercent ?? 0}
+                aria-valuetext={diskSpace.volumeSpace ? formatDiskSpaceStatus(diskSpace.volumeSpace, getFileSizeFormat()) : undefined}
                 aria-valuemin={0}
                 aria-valuemax={100}
             >
@@ -2436,7 +2505,7 @@
             volumeSpace={diskSpace.volumeSpace}
             showVolumeSpace={footer.volumeSpace}
             totalMatches={searchSnapshot?.totalCount}
-            showInFolderShortcut={isSearchResultsView ? getFirstShortcutReactive('nav.parent') : undefined}
+            showInFolderHint={isSearchResultsView}
             {mtpSpaceHint}
         />
     {/if}
@@ -2452,6 +2521,7 @@
         oldExtension={renameFlow.extensionDialogState.oldExtension}
         newExtension={renameFlow.extensionDialogState.newExtension}
         isDirectory={renameFlow.extensionDialogState.isDirectory}
+        startedBy={rename.target?.startedBy}
         onKeepOld={handleExtensionKeepOld}
         onUseNew={handleExtensionUseNew}
     />
@@ -2472,6 +2542,7 @@
             isDirectory: renameFlow.conflictDialogState.validity.conflict.isDirectory,
         }}
         supportsTrash={renameFlow.conflictDialogState.supportsTrash}
+        startedBy={rename.target?.startedBy}
         onResolve={handleConflictResolve}
     />
 {/if}

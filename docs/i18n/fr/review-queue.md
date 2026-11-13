@@ -94,9 +94,9 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   over the pile’s `Fabricant`; `média` for the button; `{field} : aucune valeur` and `Champ inséré : {field}`, and
   `dans le masque` for `insertedMark`, all phrased so no participle agrees with a field name of unknown gender.
 - **Transfer tree row states** (`fileOperations.transferTree.state.*`, `failedCount`): `Non terminé` /
-  `{n} non terminés` for a file that couldn’t be transferred (reuses `operationLog.outcome.failed`; does it read as "not
-  attempted yet"?); `Compression` stays bare to match `transferProgress.stageCompressing`, while the siblings say
-  `Copie en cours` / `Déplacement en cours` because a bare `Copie` reads as "a copy" to a screen reader.
+  `{n} non terminés` for a file that couldn’t be transferred (reuses `operationLog.tree.statusUnfinished`; does it read
+  as "not attempted yet"?); `Compression` stays bare to match `transferProgress.stageCompressing`, while the siblings
+  say `Copie en cours` / `Déplacement en cours` because a bare `Copie` reads as "a copy" to a screen reader.
 - **Damaged-state notices** (`stateRecovery.*`, `transfer.durabilityUnconfirmed*`): `historique d’annulation` for "undo
   history" (the UI elsewhere says `Historique des opérations`); `vous repartez donc de zéro` for the chats (the people
   restart, not the chats); `Cmdr a conservé l’ancien fichier sous {path}` (`sous` because {path} ends in the file name);
@@ -104,13 +104,30 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **Restic backups** (`errors.write.sourcesSpanVolumes.*`, `fileOperations.resticPassword.*`): `vue` for the English
   "view" (a read-only virtual folder); does it read as a display mode? `à l’instant` for "couldn’t check the password
   just now" (meaning "right now").
-- **Ask Cmdr tool lines** (`askCmdr.tool.*`, `askCmdr.toolGroup.*`, `askCmdr.turnStats.stopped`): `A exploré : …` /
-  `Exploration en cours : …` for "Looked around"; `a montré 5 sur 6` (the tool as subject); `Réponse arrêtée · …` names
-  the answer so the participle can agree; `Demande de l’outil « x »` adds `l’outil` English leaves implicit;
-  `et de 3 autres` (and `de 1 suggestion`) before a numeral; `Ne rien changer` for "Leave them as I had them".
+- **Ask Cmdr tool lines** (`askCmdr.tool.*`, `askCmdr.toolGroup.*`, `askCmdr.turnStats.stopped`): `A traité : …` /
+  `Traitement en cours : …` for "Worked through"; `vous attend` for "waiting for you"; `Fermeture de Cmdr` for "Quitting
+  Cmdr" (`quitter` has no verbal noun); `a montré 5 sur 6` (the tool as subject); `Réponse arrêtée · …` names the answer
+  so the participle can agree; `Demande de l’outil « x »` adds `l’outil` English leaves implicit; `et de 3 autres` (and
+  `de 1 suggestion`) before a numeral; `Ne rien changer` for "Leave them as I had them".
 - **Refused-name dialog title** (`fileOperations.transferProgress.titleRefusedNameNotAllowed`):
   `Nom non autorisé à destination` follows the destination ruling's `à destination`; does it read as "on arrival" rather
   than "at the destination"? Fallback: `Nom refusé par la destination` (loses the `autoriser` term).
+- **Operation log item tree** (`operationLog.tree.rollupRolledBack`, `togglesCapped`, `dialog.selectedCount`): the
+  folder tally `{countText} rétablis` (beside `{countText} ignorés`) is a coined participle, since `retour en arrière`
+  has none; does it read right for deleted copies too? The count line is a colon form, `Sélection : 3 sur 12`, because
+  the plural driver is the total.
+- **Windows shortcut-conflict labels** (`shortcuts.system.*`): Windows' UI never names the Alt+Space menu, so
+  `le menu de la fenêtre` is descriptive (the TBX's `menu système` is a developer term); `le parcours des fenêtres` for
+  Alt+Esc and `le passage d’une app à l’autre` for Alt+Tab are coined. Do they read as Windows features?
+- **Search dialog keys** (`commands.searchModeByNumber.label`, `shortcuts.scope.searchDialog`):
+  `Passer au mode de recherche portant ce numéro` and the heading `Rechercher et sélectionner des fichiers` (both dialog
+  titles joined, verbs kept); natural enough?
+
+## Bascules
+
+- `commands.tagsToggle*.label` ship `Activer/désactiver le tag …`, the slash form style.md forbids (`toggle` ruling:
+  `Activer ou désactiver`). Fixing changes macOS-read text, so it needs `ACCEPTED_TRANSLATION_CHANGES` entries; until
+  then the keys sit in the ruling's `exceptions`.
 
 ## Overflow (check against the `en-XA` pseudolocale)
 

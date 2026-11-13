@@ -29,7 +29,9 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { pickPlatformBranch } from '../src/lib/intl/platform-select.ts'
 import {
+  RENDERED_PLATFORMS,
   loadCatalog,
   isRawKey,
   isSearchKeywordsKey,
@@ -37,7 +39,9 @@ import {
   parseMessage,
   resolveLocaleSource,
   sourceHash,
-  visibleLiterals,
+  pairPlatformBranches,
+  rawTokens,
+  visibleText,
 } from './i18n-catalog-lib.ts'
 
 const en = loadCatalog('en')
@@ -76,6 +80,10 @@ const AU_DIVERGES_FROM_GB: readonly string[] = [
   // mixed-selection wording says it: the all-online-only one can't offer that
   // remedy at all, so it stays identical to `en-GB`.
   'fileOperations.delete.cloudOnlineOnlyMixedWarning',
+  // The Operation log tree's keyboard commands deselect too.
+  'commands.operationLogToggleItem.label',
+  'commands.operationLogToggleItemAndDown.label',
+  'commands.operationLogDeselectAll.label',
 ]
 
 /**
@@ -86,13 +94,11 @@ const AU_DIVERGES_FROM_GB: readonly string[] = [
  * placeholder NAME and `queue.row.label`'s only "trash" is the operation-kind
  * selector Rust sends over IPC. Forking either would break rendering.
  *
- * The RAW families (`errors.*`, native `menu.*`) never reach the ICU engine, so
- * they get the same treatment by hand: strip `{token}` spans, keep the rest.
+ * A per-OS block counts every branch: a Windows branch saying "favorite" needs
+ * its fork as much as the macOS one (`visibleText` reads raw and ICU families,
+ * branch by branch).
  */
-function visibleTextOf(key: string, value: string): string {
-  if (isRawKey(key)) return value.replaceAll(/\{[^{}]*\}/g, ' ')
-  return visibleLiterals(value) ?? value.replaceAll(/\{[^{}]*\}/g, ' ')
-}
+const visibleTextOf = (key: string, value: string): string => visibleText(key, value)
 
 /**
  * Every American form these overlays fork, with the locales that fork it. Mirrors
@@ -300,10 +306,15 @@ describe('every overlay value stays renderable where base en is', () => {
       for (const [key, value] of Object.entries(cat.messages)) {
         const source = en.messages[key]
         if (isRawKey(key)) {
-          // The raw families never reach ICU; their `{token}` set is the contract.
-          const tokensOf = (v: string): string[] => sorted(new Set(v.match(/\{[^{}]*\}/g) ?? []))
-          if (String(tokensOf(value)) !== String(tokensOf(source))) {
-            mismatches.push(`${tag}: ${key} raw tokens ${String(tokensOf(value))} vs en ${String(tokensOf(source))}`)
+          // The raw families never reach ICU; their `{token}` set is the contract, per platform branch (a
+          // whole-value regex would read a raw block's brace-free branch bodies as tokens).
+          for (const pair of pairPlatformBranches(source, value)) {
+            const want = sorted(rawTokens(pair.source))
+            const got = sorted(rawTokens(pair.locale))
+            if (String(got) !== String(want)) {
+              const where = pair.name === null ? '' : ` (${pair.name} branch)`
+              mismatches.push(`${tag}: ${key}${where} raw tokens ${String(got)} vs en ${String(want)}`)
+            }
           }
           continue
         }
@@ -332,32 +343,58 @@ describe('every overlay value stays renderable where base en is', () => {
   })
 
   it('keeps every aria name containing the visible label it names (WCAG 2.5.3)', () => {
-    // If a label forks and its aria sibling doesn't, a voice-control user says the
-    // British words on screen and nothing matches. Pairs are discovered, not listed:
-    // any aria value that contains a sibling's value verbatim in base en must still
-    // contain it after the overlay resolves.
-    const broken: string[] = []
-    const family = (key: string): string => key.split('.').slice(0, 2).join('.')
-    const ariaKeys = Object.keys(en.messages).filter((k) => /aria/i.test(k))
-    const labelKeys = Object.entries(en.messages).filter(([k, v]) => !/aria/i.test(k) && v.length >= 4)
+    expect([
+      ...brokenAriaNames('en-GB', en.messages, gb.messages),
+      ...brokenAriaNames('en-AU', en.messages, au.messages),
+    ]).toEqual([])
+  })
 
-    for (const ariaKey of ariaKeys) {
-      for (const [labelKey, labelValue] of labelKeys) {
-        if (family(labelKey) !== family(ariaKey)) continue
-        if (!en.messages[ariaKey].includes(labelValue)) continue
-        for (const [tag, cat] of [
-          ['en-GB', gb],
-          ['en-AU', au],
-        ] as const) {
-          const aria = cat.messages[ariaKey] ?? en.messages[ariaKey]
-          const label = cat.messages[labelKey] ?? labelValue
-          if (!aria.includes(label)) broken.push(`${tag}: ${ariaKey} no longer contains ${labelKey} ("${label}")`)
-        }
-      }
+  it('compares aria names per rendered OS, so a label that is a platform block still pairs', () => {
+    const base = {
+      'a.b.show': '{platform, select, macos {Show in Finder} other {Show in folder}}',
+      'a.b.showAria': 'Show in folder for this row',
     }
-    expect(broken).toEqual([])
+    // en holds the pair where `other` renders (Windows and Linux); the overlay forks that branch and not the aria.
+    const overlay = { 'a.b.show': '{platform, select, macos {Show in Finder} other {Show in the folder}}' }
+    expect(brokenAriaNames('en-GB', base, overlay)).toEqual([
+      'en-GB: a.b.showAria no longer contains a.b.show on windows ("Show in the folder")',
+      'en-GB: a.b.showAria no longer contains a.b.show on linux ("Show in the folder")',
+    ])
   })
 })
+
+/**
+ * Every aria name an overlay broke. If a label forks and its aria sibling doesn't, a
+ * voice-control user says the British words on screen and nothing matches. Pairs are
+ * discovered, not listed: any aria value that contains a sibling's value verbatim in
+ * base en must still contain it after the overlay resolves. Compared per rendered OS
+ * (`pickPlatformBranch`), never per branch name: either key may be a platform block
+ * while the other isn't.
+ */
+function brokenAriaNames(tag: string, base: Record<string, string>, overlay: Record<string, string>): string[] {
+  const broken: string[] = []
+  const family = (key: string): string => key.split('.').slice(0, 2).join('.')
+  const ariaKeys = Object.keys(base).filter((k) => /aria/i.test(k))
+  const labelKeys = Object.keys(base).filter((k) => !/aria/i.test(k))
+  for (const ariaKey of ariaKeys) {
+    for (const labelKey of labelKeys) {
+      if (family(labelKey) !== family(ariaKey)) continue
+      for (const platform of RENDERED_PLATFORMS) {
+        const labelValue = pickPlatformBranch(base[labelKey], platform)
+        if (labelValue.length < 4 || !pickPlatformBranch(base[ariaKey], platform).includes(labelValue)) continue
+        const ariaValue = overlay[ariaKey] ?? base[ariaKey]
+        const labelResolved = overlay[labelKey] ?? base[labelKey]
+        const aria = pickPlatformBranch(ariaValue, platform)
+        const label = pickPlatformBranch(labelResolved, platform)
+        if (aria.includes(label)) continue
+        const on = aria === ariaValue && label === labelResolved ? '' : ` on ${platform}`
+        const line = `${tag}: ${ariaKey} no longer contains ${labelKey}${on} ("${label}")`
+        if (!broken.includes(line)) broken.push(line)
+      }
+    }
+  }
+  return broken
+}
 
 describe('the rulings the catalogs are supposed to encode', () => {
   // The rulings govern COPY. Search-keyword lists are never shown and keep the American form as a synonym beside the
@@ -370,8 +407,14 @@ describe('the rulings the catalogs are supposed to encode', () => {
       ['en-GB', gb],
       ['en-AU', au],
     ] as const) {
-      expect(cat.messages['fileOperations.delete.trashSwitch'], tag).toBe('Move to Bin')
-      expect(cat.messages['errors.mutation.trashRefused'], tag).toBe('macOS wouldn’t move this to the Bin.')
+      const trashSwitch = cat.messages['fileOperations.delete.trashSwitch']
+      expect(pickPlatformBranch(trashSwitch, 'macos'), tag).toBe('Move to Bin')
+      expect(pickPlatformBranch(trashSwitch, 'linux'), tag).toBe('Move to Bin')
+      expect(pickPlatformBranch(trashSwitch, 'windows'), tag).toBe('Move to the Recycle Bin')
+      const trashRefused = cat.messages['errors.mutation.trashRefused']
+      expect(pickPlatformBranch(trashRefused, 'macos'), tag).toBe('macOS wouldn’t move this to the Bin.')
+      expect(pickPlatformBranch(trashRefused, 'linux'), tag).toBe('Cmdr couldn’t move this to the Bin.')
+      expect(pickPlatformBranch(trashRefused, 'windows'), tag).toBe('Windows wouldn’t move this to the Recycle Bin.')
       const lowercased = copyOf(cat.messages).filter(([, v]) => / bin\b/.test(v))
       // "bin" survives only as the verb ("Counting items to bin...", "and bin old file", "copy, move, and bin").
       expect(lowercased.map(([k]) => k).sort(), tag).toEqual([
@@ -406,9 +449,12 @@ describe('the rulings the catalogs are supposed to encode', () => {
       const leftovers = copyOf(cat.messages).filter(([, v]) => /trash/i.test(v))
       expect(leftovers.map(([k]) => k).sort(), tag).toEqual([...icuSelectorOnly].sort())
       for (const [key, value] of leftovers) {
-        // The only occurrence is the selector itself, never prose.
-        expect(value.match(/trash/gi)?.length, `${tag}: ${key}`).toBe(1)
-        expect(value, `${tag}: ${key}`).toContain(' trash {')
+        // The only occurrence is the selector itself, never prose: once per platform branch.
+        for (const platform of ['macos', 'windows', 'linux'] as const) {
+          const branch = pickPlatformBranch(value, platform)
+          expect(branch.match(/trash/gi)?.length, `${tag}: ${key} (${platform})`).toBe(1)
+          expect(branch, `${tag}: ${key} (${platform})`).toContain(' trash {')
+        }
         expect(en.messages[key], `${tag}: ${key}`).toContain(' trash {')
       }
     }

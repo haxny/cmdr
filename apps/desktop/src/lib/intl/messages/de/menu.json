@@ -72,9 +72,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "Einstellungen …",
+  "menu.app.settings": "{platform, select, windows {Einstellungen} other {Einstellungen …}}",
   "@menu.app.settings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "menu.app.services": "Dienste",
   "@menu.app.services": {
@@ -148,13 +148,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFinder": "Im Finder anzeigen",
-  "@menu.file.showInFinder": {
-    "sourceHash": "c2a9c77"
-  },
-  "menu.file.showInFileManager": "Im Dateimanager anzeigen",
+  "menu.file.showInFileManager": "{platform, select, macos {Im Finder anzeigen} windows {Im Datei-Explorer anzeigen} other {Im Dateimanager anzeigen}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "3ca4dad"
+    "sourceHash": "21f1ff1"
   },
   "menu.file.openTerminalHere": "Terminal hier öffnen",
   "@menu.file.openTerminalHere": {
@@ -163,6 +159,10 @@
   "menu.file.getInfo": "Informationen",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.quit": "{platform, select, windows {Cmdr beenden} other {Cmdr beenden}}",
+  "@menu.file.quit": {
+    "sourceHash": "af7cf85"
   },
   "menu.file.quickLook": "Übersicht",
   "@menu.file.quickLook": {
@@ -176,17 +176,17 @@
   "@menu.edit.redo": {
     "sourceHash": "7427398"
   },
-  "menu.edit.undoTrash": "In den Papierkorb bewegen widerrufen",
+  "menu.edit.undoTrash": "{platform, select, windows {Löschen rückgängig machen} other {In den Papierkorb bewegen widerrufen}}",
   "@menu.edit.undoTrash": {
-    "sourceHash": "c6fea33"
+    "sourceHash": "66d6520"
   },
-  "menu.edit.undoTrashOne": "Bewegen von „{name}“ in den Papierkorb widerrufen",
+  "menu.edit.undoTrashOne": "{platform, select, windows {Löschen von „{name}“ rückgängig machen} other {Bewegen von „{name}“ in den Papierkorb widerrufen}}",
   "@menu.edit.undoTrashOne": {
-    "sourceHash": "45494c8"
+    "sourceHash": "0541a57"
   },
-  "menu.edit.undoTrashMany": "Bewegen von {countText} Objekten in den Papierkorb widerrufen",
+  "menu.edit.undoTrashMany": "{platform, select, windows {Löschen von {countText} Objekten rückgängig machen} other {Bewegen von {countText} Objekten in den Papierkorb widerrufen}}",
   "@menu.edit.undoTrashMany": {
-    "sourceHash": "bb9192a"
+    "sourceHash": "4ad492a"
   },
   "menu.edit.cut": "Ausschneiden",
   "@menu.edit.cut": {
@@ -301,6 +301,10 @@
   "@menu.view.calculateFolderSizes": {
     "sourceHash": "d2a83da"
   },
+  "menu.view.fullScreen": "Vollbildmodus",
+  "@menu.view.fullScreen": {
+    "sourceHash": "674fe2a"
+  },
   "menu.view.commandPalette": "Befehlspalette …",
   "@menu.view.commandPalette": {
     "sourceHash": "6b1c93d"
@@ -395,9 +399,9 @@
   "@menu.go.rootFolder": {
     "sourceHash": "6d92528"
   },
-  "menu.go.home": "Benutzerordner",
+  "menu.go.home": "{platform, select, windows {Benutzerordner} other {Benutzerordner}}",
   "@menu.go.home": {
-    "sourceHash": "3a78695"
+    "sourceHash": "4ff1502"
   },
   "menu.go.goToPath": "Gehe zu Ordner …",
   "@menu.go.goToPath": {
@@ -571,6 +575,18 @@
   "@menu.context.openWithDefault": {
     "sourceHash": "32a7cca"
   },
+  "menu.context.openWithPinned": "{app} (always)",
+  "@menu.context.openWithPinned": {
+    "sourceHash": "42f77aa"
+  },
+  "menu.context.openWithAlways": "Always open .{ext} files with",
+  "@menu.context.openWithAlways": {
+    "sourceHash": "a575375"
+  },
+  "menu.context.openWithAlwaysSystem": "Use the macOS default",
+  "@menu.context.openWithAlwaysSystem": {
+    "sourceHash": "6a5833f"
+  },
   "menu.context.openWithOther": "Andere …",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
@@ -652,6 +668,14 @@
   "menu.volume.ejectBusy": "Auswerfen ({name}) (in Benutzung)",
   "@menu.volume.ejectBusy": {
     "sourceHash": "e2145a6"
+  },
+  "menu.volume.detachShare": "{platform, select, macos {Auswerfen ({name})} windows {Trennen ({name})} other {Aushängen ({name})}}",
+  "@menu.volume.detachShare": {
+    "sourceHash": "458748f"
+  },
+  "menu.volume.detachShareBusy": "{platform, select, macos {Auswerfen ({name}) (in Benutzung)} windows {Trennen ({name}) (in Benutzung)} other {Aushängen ({name}) (in Benutzung)}}",
+  "@menu.volume.detachShareBusy": {
+    "sourceHash": "d3578bf"
   },
   "menu.volume.ejectAll": "Alle auswerfen",
   "@menu.volume.ejectAll": {

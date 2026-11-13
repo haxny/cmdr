@@ -40,9 +40,14 @@ Paths: a non-root volume's index stores them relative to its mount root, so the 
 (the one place that answers "where is this volume mounted", so nothing forks it). Resolution sorts by path, so the same
 selector over the same index freezes the same op sequence twice running.
 
+A volume with no live index can still be answered by a sleeping share member's index on disk:
+`SelectorIndex::resolve_stored` reads it through `Index::list_children` (read-only, app paths in, listed folders only),
+and `resolve_over_share` re-addresses each match onto the root's volume. Only `NotIndexed` falls back. The contract:
+`../../tools/suggestions/DETAILS.md` § Where a proposal may point.
+
 **Not available through the index today: "last opened".** The plan's flagship example ("installers you've already
 opened") wants it, and the drive index carries size, modification time, and inode but no access time. The visit counts
-in `importance.db` are per-FOLDER, not per-file. So a selector can express "old `.dmg` files in Downloads" but not yet
+in `visits-{id}.db` are per-FOLDER, not per-file. So a selector can express "old `.dmg` files in Downloads" but not yet
 "ones you opened"; wiring an access-time source is its own effort, not a line in this module.
 
 ## The display text, and why it carries no prose
@@ -99,7 +104,7 @@ said no.
 - The **creation snapshot** on `proposal_ops` came from the drive index when the agent proposed the group. It answers "has this changed since the agent looked at it?" — a stale BELIEF, surfaced in the review so the user can re-judge. Second precision is plenty: it is noticing a file that moved on days ago, and it is nullable because the index does not always hold all three fields.
 - The **preflight fingerprint** answers "has this changed since I showed it to you?" That is a RACE. The window is the review plus however long the operation then waits for its lane, which with `LANE_BUDGET = 1` can be well past an hour, and catching it needs the full nanosecond mtime a live `stat` gives.
 
-Converting the first into the second cannot work: whole seconds turn into a `modified_nanos` with a zero sub-second part, so it would mismatch nearly every real file and a bound group would skip everything. `capture_expected_sources` stats live instead, picking the namespace by `local_path()` exactly as the binding documents, and the fingerprints never reach the database — a restart must force a fresh preflight rather than resurrect one. This is the same rule, for the same reason, that `agent/tools/propose/rename/` already keeps its `AcceptedRenamePreflights` in memory.
+Converting the first into the second cannot work: whole seconds turn into a `modified_nanos` with a zero sub-second part, so it would mismatch nearly every real file and a bound group would skip everything. `capture_expected_sources` stats live instead, picking the namespace by `local_path()` exactly as the binding documents, and the fingerprints never reach the database — a restart must force a fresh preflight rather than resurrect one. This is the same rule, for the same reason, that `tools/propose/rename/` already keeps its `AcceptedRenamePreflights` in memory.
 
 A source that cannot be read at preflight simply gets no entry, and the binding drops what it does not name, so it is skipped and reported rather than acted on.
 
@@ -109,7 +114,7 @@ clicked one does, and the audit trail is the one place the difference is worth k
 make "what did the agent talk me into?" permanently unanswerable, at no benefit. `AgentEdited` marks the mixed case,
 where the user typed the name themselves (invariant 10) and the row would otherwise credit the model for it.
 
-**A move or copy with names is still one executor call.** `named_config` is the default config a click gets plus `TransferLeaves::per_source`, built by `transfer_names` from each op's stored NAME (`proposal_ops.destination`; `NULL` keeps the source's own). Its keys are EXACTLY the sources the binding keeps: a source preflight couldn't fingerprint, which the binding drops, takes its name with it. The engine validates the map once at the routed start (`crates/cmdr-operations/src/transfer/DETAILS.md` § Named destinations), the same rules the proposal already checked (`../tools/suggestions/DETAILS.md` § Moving or copying under a new name), so an approved group refusing there means something changed since. ❌ Never split a named group into several operations: one group is one call, one queue row, and one undo.
+**A move or copy with names is still one executor call.** `named_config` is the default config a click gets plus `TransferLeaves::per_source`, built by `transfer_names` from each op's stored NAME (`proposal_ops.destination`; `NULL` keeps the source's own). Its keys are EXACTLY the sources the binding keeps: a source preflight couldn't fingerprint, which the binding drops, takes its name with it. The engine validates the map once at the routed start (`crates/cmdr-operations/src/transfer/DETAILS.md` § Named destinations), the same rules the proposal already checked (`../../tools/suggestions/DETAILS.md` § Moving or copying under a new name), so an approved group refusing there means something changed since. ❌ Never split a named group into several operations: one group is one call, one queue row, and one undo.
 
 **Rename routes like every other verb.** Its executor is the one that takes per-row destinations and a fingerprint per row, and the live capture supplies exactly that: `rename_rows` rejoins the group's shared parent with each op's stored NAME (the executor refuses a row whose parents differ) and reads the fingerprint out of the binding rather than stat-ing the same files twice.
 
@@ -161,7 +166,7 @@ still stores one (`mark_server_group_completed`), ready for a core that grows a 
 
 - An SFTP, WebDAV, NFS, or S3 add: `save_target` with the draft plus the add form's defaults ("Reconnect
   automatically" on, no key file), which dials nothing for a place nobody connected. The SSH agent is the one
-  exception, saved OFF (`placement::target_of`): `../tools/suggestions/DETAILS.md` § Proposing a server says why.
+  exception, saved OFF (`placement::target_of`): `../../tools/suggestions/DETAILS.md` § Proposing a server says why.
 - An SMB add: `manual_servers::save_manual_server_without_contact` on `smb://host:port[/share]` (the same save the
   sheet's "Add anyway" makes), ❌ never `add_manual_server` with `Reachability::Check` (it probes, and joins
   discovery at once).
@@ -205,7 +210,7 @@ one is: the operation outlives the call that started it. This is the concrete pa
 **A server group's line names the server, not a count** (`store::proposals::decision_of`, below `wake/` so the follow-up
 builds the same line without a cycle): `ProposalDecision.protocol` comes
 from its draft, and a settled one is `ProposalOutcomeKind::Saved { note }`, the note saying what a partial save left
-undone ("saved the SMB server naspolya, not its share"). There are no ops to tally.
+undone ("saved the SMB server testnas, not its share"). There are no ops to tally.
 
 **Decision: `RejectSource` separates a dismissal from a rejection.**
 **Why**: `cancel_bulk_rename_proposal` calls `reject` when somebody closes the rename review, and the group does need
@@ -276,7 +281,7 @@ The dialog's facts are Cmdr's, read through the group's own volumes (`commands/a
 
 **The destination check** (`destination_state`) asks the destination volume for the entry, not `exists`: `exists` folds "the volume refused" into "not there", which would read as "will be created" on a share that only didn't answer. The list runs every group's check at once, each through `timeout_detached_typed` with `io_budget` (2 s, or at least 10 s on a live session). An unregistered volume is classified by `crate::unregistered_volumes`: a saved share or server nobody connected answers `NotConnected`, an id nothing knows answers `Unknown` with a warning. Every `Unknown` logs its reason under `agent::suggested_ops`.
 
-Gotcha: a `saved` SMB row in the switcher is published ONLY while that share's volume isn't registered (`server_volumes.rs::fold_saved_smb_shares`), so "the share shows `saved`" always means the registry lookup comes back empty. Before #747 that branch answered `Unknown` silently, and every move onto a saved NAS share read "Cmdr couldn't check the target folder" (QA 2026-10, a Downloads cleanup onto `naspi`).
+Gotcha: a `saved` SMB row in the switcher is published ONLY while that share's volume isn't registered (`server_volumes.rs::fold_saved_smb_shares`), so "the share shows `saved`" always means the registry lookup comes back empty. Before #747 that branch answered `Unknown` silently, and every move onto a saved NAS share read "Cmdr couldn't check the target folder" (QA 2026-10, a Downloads cleanup onto `testshare`).
 
 **A trash on a volume with no Trash runs as a permanent delete, and only when the user approved it as one** (David’s call, 2026-10-28). Trash goes through the OS on raw paths (`cmdr-operations`’s `delete/trash.rs::move_to_trash_sync`, `trashItemAtURL`), whatever backend serves the pane. On a volume without a Trash (a network mount) the OS refuses each item with `NSFeatureUnsupportedError`, the engine records `TrashRefusalKind::NoTrashForVolume` per item, the operation completes with every item refused, and nothing is deleted (verified by reading that code path, 2026-10-26). A user-approved action shouldn’t end in a no-op, so the review offers what the delete dialog offers a user there: a permanent delete. `reversible` stays the verb’s own answer (`GroupIntent::reversibility`, the one per-verb source) and a separate read-time fact says what the group runs as instead: `facts.rs::runs_as` answers `RunsAs::PermanentDelete` for a trash group whose source volume says `!Volume::has_trash()`. It’s read at read time because a volume’s state changes while a suggestion waits two weeks. The dialog (`runsAs`) and the agent’s `list_suggestions` both go through `source_runs_as`, so they can’t disagree. The approval sends back the `runsAs` the review showed, and the bridge deletes only when that AND the volume still say so (`bridge::approved_runs_as`): a stale review that offered a trash never becomes a delete nobody saw (it trashes, and the OS refuses each item, as a clicked trash there would), and a drive that gained a Trash since takes the trash. An unregistered source runs as its verb: approving it refuses with its own typed `SourceNotConnected`.
 
@@ -284,4 +289,4 @@ Gotcha: a `saved` SMB row in the switcher is published ONLY while that share's v
 
 **Header facts.** `sourceVolumeName` and `destinationVolumeName` are each the registered volume's own name, or a saved place's while nobody connected it (`destinationVolumeName` names the source volume for a rename). Both derive from the STORED ids, so a group the proposal re-addressed onto a live sibling names the volume it will write to, never the one the agent asked for (`tools/suggestions/DETAILS.md` § Where a proposal may point). `sourceFolder` is the `proposals.source_folder` column (v12), written with the op list at creation and on every amend from the paths already in memory (`store::proposals::shared_parent`), so a list refresh reads one column instead of streaming every op path of every group.
 
-**Live facts.** `suggested_ops_live_facts(groupId, offset, limit)` stats one window of a group's ops through the source volume, so the dialog draws a page from the frozen rows first and fills in what's true now. Each op answers `present` (size, modified), `missing`, or `unknown`; per-file trouble is that file's `unknown`, never a command error. The call refuses only when it can't ask at all: no store, no group, or a source volume that isn't connected (`sourceNotConnected`) or left (`sourceGone`). The dialog re-asks on scroll faster than a slow share answers, so stats share `facts.rs`'s `SOURCE_STATS` budget with the proposal-time snapshot, and a stat that outlives its deadline keeps its permit until it really ends: a dead mount's stragglers stay counted instead of piling up pool threads. A stat that only got its permit after its caller stopped waiting doesn't start.
+**Live facts.** `suggested_ops_live_facts(groupId, offset, limit)` stats one window of a group's ops through the source volume, so the dialog draws a page from the frozen rows first and fills in what's true now. Each op answers `present` (size, modified), `missing`, or `unknown`; per-file trouble is that file's `unknown`, never a command error. The call refuses only when it can't ask at all: no store, no group, or a source volume that isn't connected (`sourceNotConnected`) or left (`sourceGone`). The dialog re-asks on scroll faster than a slow share answers, so stats share `facts.rs`'s per-volume `SOURCE_STATS` budget with the proposal-time snapshot and a rename plan's existence check, and a stat that outlives its deadline keeps its permit until it really ends: a dead mount's stragglers stay counted instead of piling up pool threads, and hold only that volume's permits, so they never starve a stat on another volume (`../../tools/propose/DETAILS.md` § Where a plan may point). A stat that only got its permit after its caller stopped waiting doesn't start.

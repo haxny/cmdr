@@ -15,6 +15,7 @@
 //! `DETAILS.md`.
 
 pub(crate) mod commands;
+pub(crate) mod relaunch;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -188,6 +189,8 @@ pub(crate) fn blocks_quit(snapshot: &OperationSnapshot) -> bool {
         // Instant metadata ops (`manager::run_instant`) finish faster than a
         // human could read a dialog about them.
         WriteOperationType::Rename | WriteOperationType::CreateFolder | WriteOperationType::CreateFile => false,
+        // A tag reversal rewrites one small attribute per file and moves no bytes.
+        WriteOperationType::Tag => false,
     };
     still_going && moves_bytes
 }
@@ -251,6 +254,25 @@ impl QuitGate {
             timings,
             countdowns: AtomicU64::new(0),
         }
+    }
+
+    /// Quits unless the gate holds it: asks [`Self::request_quit`], and only when it may proceed
+    /// runs `before_exit` and ends the process through the host. While the gate holds, it does
+    /// nothing more: the gate asks, and ends the process itself on the answer or its deadline.
+    ///
+    /// Closing the main window and Cmdr's own Quit command (off macOS) both come through here
+    /// (`app_lifecycle::quit_through_gate`), so neither can skip the gate or tear down early.
+    pub(crate) fn quit_unless_held(
+        self: &Arc<Self>,
+        host: Arc<impl QuitHost>,
+        before_exit: impl FnOnce(),
+    ) -> QuitOutcome {
+        let outcome = self.request_quit(Arc::clone(&host));
+        if !outcome.is_held() {
+            before_exit();
+            host.exit();
+        }
+        outcome
     }
 
     /// Answers a quit request: [`QuitOutcome::Proceed`] to let it through,
@@ -386,6 +408,9 @@ impl QuitGate {
                 // Off the lock before touching the outside world, and only on
                 // the arm that actually took a prompt down.
                 drop(phase);
+                // A Restart that hit this prompt is called off with it, or the
+                // next plain ⌘Q would reopen the app.
+                relaunch::disarm();
                 host.announce_called_off();
                 QuitAnswer::Answered
             }
@@ -562,6 +587,15 @@ impl<R: tauri::Runtime> QuitHost for TauriQuitHost<R> {
 /// [`QuitGate::request_quit`].
 pub(crate) fn request_quit<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> QuitOutcome {
     gate().request_quit(TauriQuitHost::new(app.clone()))
+}
+
+/// Quits the app unless the gate holds it, running `before_exit` first. See
+/// [`QuitGate::quit_unless_held`]; the one caller is `app_lifecycle::quit_through_gate`.
+pub(crate) fn quit_unless_held<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    before_exit: impl FnOnce(),
+) -> QuitOutcome {
+    gate().quit_unless_held(TauriQuitHost::new(app.clone()), before_exit)
 }
 
 #[cfg(test)]

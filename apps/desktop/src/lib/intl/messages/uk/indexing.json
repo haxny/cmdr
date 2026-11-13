@@ -29,9 +29,9 @@
   "@indexing.phase.priorityFolders": {
     "sourceHash": "09dd19d"
   },
-  "indexing.phase.home": "Індексування решти домашньої папки",
+  "indexing.phase.home": "{platform, select, windows {Індексування решти папки користувача} other {Індексування решти домашньої папки}}",
   "@indexing.phase.home": {
-    "sourceHash": "8c31671"
+    "sourceHash": "4da71e9"
   },
   "indexing.phase.wholeDrive": "Індексування решти диска",
   "@indexing.phase.wholeDrive": {
@@ -209,9 +209,9 @@
   "@indexing.firstConnect.body": {
     "sourceHash": "56ec1e5"
   },
-  "indexing.firstConnect.enable": "Увімкнути індексування",
+  "indexing.firstConnect.enable": "{platform, select, windows {Увімкнути індексування} other {Увімкнути індексування}}",
   "@indexing.firstConnect.enable": {
-    "sourceHash": "3dc7ddf"
+    "sourceHash": "060aa19"
   },
   "indexing.firstConnect.silenceDrive": "Більше не питати про цей диск",
   "@indexing.firstConnect.silenceDrive": {
@@ -249,9 +249,9 @@
   "@indexing.enrich.label": {
     "sourceHash": "442068b"
   },
-  "indexing.enrich.progress": "{done, plural, one {Зображень: {doneText} з {totalText}} few {Зображень: {doneText} з {totalText}} many {Зображень: {doneText} з {totalText}} other {Зображень: {doneText} з {totalText}}}",
+  "indexing.enrich.progress": "{total, plural, one {{doneText} з {totalText} зображення} few {{doneText} з {totalText} зображень} many {{doneText} з {totalText} зображень} other {{doneText} з {totalText} зображення}}",
   "@indexing.enrich.progress": {
-    "sourceHash": "b307416"
+    "sourceHash": "7cf480d"
   },
   "indexing.enrich.rate": "{rateText}/хв",
   "@indexing.enrich.rate": {

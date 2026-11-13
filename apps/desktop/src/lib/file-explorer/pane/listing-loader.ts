@@ -29,6 +29,7 @@
 import { tick } from 'svelte'
 import type { ConnectionState, FriendlyError } from '../types'
 import type { ListingPhase, StalledOn } from '#lib/ipc/bindings.js'
+import type { BrowseUnlockRequest } from './dialog-props'
 import type { CancelLoadingPayload, ListingLoad, LoadDirectoryArgs, SwapState, VolumeChangePayload } from './types'
 import {
   type Location,
@@ -54,11 +55,13 @@ import { resolveValidPath } from '../navigation/path-resolution'
 import { restoredCursorIndex } from '../navigation/history-cursor'
 import type { HistoryCursor } from '../navigation/navigation-history'
 import { renderListingError } from '#lib/error-messages/listing-error.js'
+import { isAccessRefusal } from '#lib/error-messages/access-refusal.js'
 import { evictPerPathIconsForDir } from '#lib/icon-cache.js'
 import { cancelClickToRename } from '../rename/rename-activation'
 import { dismissTransientToastsForPane } from '#lib/ui/toast/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getSetting } from '#lib/settings/index.js'
+import { hasCapability } from '#lib/platform/index.js'
 import type { ListingDirectorySortMode } from '#lib/settings/index.js'
 import type { SortColumn, SortOrder } from '../types'
 import { basenameOf, type CanonicalPath, parentOf } from '#lib/path/canonical.js'
@@ -67,6 +70,7 @@ import type { VolumeCapabilities } from './volume-capabilities'
 import * as benchmark from '#lib/benchmark.js'
 import { isEventForCurrentLoad } from './listing-token'
 import { trackLiveListing, untrackLiveListing } from './listing-liveness'
+import { lastName } from '#lib/path/grammar.js'
 
 const log = getAppLogger('fileExplorer')
 
@@ -123,6 +127,12 @@ export interface ListingLoaderDeps {
   setLoading: (loading: boolean) => void
   getTotalCount: () => number
   setTotalCount: (count: number) => void
+  /**
+   * The hidden items an empty pane hides (`hiddenCount` on `listing-complete`), for its
+   * empty state. Zero whenever the pane shows rows or hidden files.
+   */
+  getHiddenCount: () => number
+  setHiddenCount: (count: number) => void
   /**
    * The column the shown rows are ordered by (`null` before any listing landed).
    * Written only together with the rows it describes: a landed listing, a swap.
@@ -186,13 +196,13 @@ export interface ListingLoaderDeps {
   onMtpFatalError?: (error: string) => void
   onCancelLoading?: (cancelled: CancelLoadingPayload) => void
   /**
-   * A header-encrypted archive (a `-mhe=on` 7z) needs its password even to LIST
-   * it: the whole metadata is encrypted. Fired instead of leaving only the
-   * fallback error pane, so the parent can raise the browse-time password prompt.
-   * `retry` re-lists the SAME directory (after the password is stored the re-list
-   * succeeds); `wrongAttempt` swaps the prompt copy after a rejected password.
+   * A locked container (a header-encrypted `-mhe=on` 7z, a restic repo) needs
+   * its password even to LIST it. Fired on top of the fallback error pane, so the
+   * parent can raise the browse-time password prompt. `retry` re-lists the SAME
+   * directory (after the password is in the re-list succeeds); `wrongAttempt`
+   * swaps the prompt copy after a rejected password.
    */
-  onNeedsPassword?: (info: { volumeId: string; path: string; wrongAttempt: boolean; retry: () => void }) => void
+  onNeedsPassword?: (info: BrowseUnlockRequest) => void
 }
 
 export interface ListingLoader {
@@ -304,7 +314,10 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     // flips a cancel flag, and a listing that already landed in the cache ignores it.
     abandonListing(deps.getListingId())
     deps.setListingId('')
-    if (!preserveTotalCount) deps.setTotalCount(0)
+    if (!preserveTotalCount) {
+      deps.setTotalCount(0)
+      deps.setHiddenCount(0)
+    }
     deps.setLoading(false)
     deps.setOpeningFolder(false)
     deps.setStalled(null)
@@ -433,6 +446,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     deps.clearSyncRetryTimer()
     deps.selection.clearSelection()
     deps.setTotalCount(0) // Reset to show empty list immediately
+    deps.setHiddenCount(0)
     deps.clearEntryUnderCursor() // Clear old under-the-cursor entry info
 
     // Store the load for use in event handlers, and as the one a cancel would stop
@@ -509,6 +523,32 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
               reason: reason?.reason ?? 'untyped',
             })
 
+            // Shows the failed listing and records it in history so Cmd+[ goes
+            // back one step, not two. The success path pushes via the
+            // `onPathChange` call in `handleListingComplete`; without this an
+            // error pane would be visible but absent from history, so Back
+            // would skip over it. `pushPath` deduplicates same-path retries. The
+            // error screen is what the pane shows now, so a later cancel returns here.
+            const showListingError = () => {
+              const rendered = payload.error ? renderListingError(payload.error) : undefined
+              resetLoadingState(payload.message, false, rendered)
+              lastShown = { volumeId, path: loadPath }
+              deps.onPathChange?.(loadPath)
+              // An agent reads the error screen, not an empty folder (`cmdr://state`'s `listing:`).
+              deps.syncMcp()
+            }
+
+            // Access refused (the OS, a share, a server, a phone): the folder IS there,
+            // so this is final, like the two cases below. ❌ Never the existence probe:
+            // a backend may not be able to stat a folder it may not read, and its "no"
+            // walked the pane to the parent as if the folder were deleted (#1018).
+            // Ahead of the MTP arm too: a phone refusing `Android/data` is still attached.
+            if (isAccessRefusal(reason)) {
+              log.info('Listing of {path} refused access, showing it in place', { path: loadPath })
+              showListingError()
+              return
+            }
+
             // For MTP volumes, trigger fallback on error (device likely disconnected)
             if (deps.getIsMtpView()) {
               resetLoadingState(payload.message)
@@ -519,22 +559,8 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
               return
             }
 
-            // Shows the failed listing and records it in history so Cmd+[ goes
-            // back one step, not two. The success path pushes via the
-            // `onPathChange` call in `handleListingComplete`; without this an
-            // error pane would be visible but absent from history, so Back
-            // would skip over it. `pushPath` deduplicates same-path retries. The
-            // error screen is what the pane shows now, so a later cancel returns here.
-            const showListingError = () => {
-              const rendered = payload.error ? renderListingError(payload.error, { path: loadPath }) : undefined
-              resetLoadingState(payload.message, false, rendered)
-              lastShown = { volumeId, path: loadPath }
-              deps.onPathChange?.(loadPath)
-              // An agent reads the error screen, not an empty folder (`cmdr://state`'s `listing:`).
-              deps.syncMcp()
-            }
-
-            // A header-encrypted archive needs its password even to LIST it.
+            // A locked container (a header-encrypted archive, a restic repo) needs
+            // its password even to LIST it.
             // Raise the browse-time password prompt ON TOP of the fallback
             // error pane: on submit `retry` re-lists this same path (which now
             // succeeds); on cancel the prompt closes and the "This archive
@@ -542,9 +568,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
             //
             // ⚠️ Answered BEFORE the existence probe below, not inside it. That
             // probe resolves through the same archive volume, which can't say
-            // whether an inner path exists without the password either — so it
-            // answers "gone", and the walk-up took the pane back out of the
-            // archive before anyone could be asked for the password. The typed
+            // whether an inner path exists without the password either (once it
+            // answered "gone", and the walk-up took the pane back out of the
+            // archive before anyone could be asked for the password). The typed
             // reason is definitive; ❌ don't make it wait on a probe that
             // cannot answer.
             if (reason?.reason === 'archiveNeedsPassword') {
@@ -552,6 +578,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
               deps.onNeedsPassword?.({
                 volumeId: deps.getVolumeId(),
                 path: loadPath,
+                container: reason.container,
                 wrongAttempt: reason.wrongAttempt,
                 retry: () => {
                   void loadDirectory({ path: loadPath })
@@ -651,7 +678,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     const parentRow = deps.getHasParent() ? 1 : 0
     let foundRowIndex: number | undefined
     if (cursor.rowPath !== undefined) {
-      const name = cursor.rowPath.slice(cursor.rowPath.lastIndexOf('/') + 1)
+      const name = lastName(cursor.rowPath)
       const found = await findFileIndex(deps.getListingId(), name, includeHidden)
       if (found !== null) foundRowIndex = found + parentRow
     }
@@ -663,6 +690,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     benchmark.logEventValue('listing-complete received, totalCount', payload.totalCount)
     trackLanded(deps.getListingId())
     deps.setTotalCount(payload.totalCount)
+    deps.setHiddenCount(payload.hiddenCount)
     // With the count, before any await: the rows that land now are in this column's
     // order, and the rows still on screen until then keep the column they were in.
     deps.setEffectiveSortBy(payload.effectiveSortBy)
@@ -720,7 +748,8 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     // so scrolling shows dots instantly and a future sort/filter sees them.
     // Cancelable via `isStale`: stops on unmount, a newer load, or a listing
     // swap. The detached loop's logic lives in `tag-sweep.ts` (testable).
-    if (getSetting('listing.showTags') && deps.getCaps().hasBackendListing) {
+    // `colorTags` first: off macOS the setting is hidden but keeps its default.
+    if (hasCapability('colorTags') && getSetting('listing.showTags') && deps.getCaps().hasBackendListing) {
       const sweepGen = loadGeneration
       const sweepListingId = deps.getListingId()
       void sweepListingTags({
@@ -821,6 +850,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
       currentPath: deps.getCurrentPath(),
       listingId: deps.getListingId(),
       totalCount: deps.getTotalCount(),
+      hiddenCount: deps.getHiddenCount(),
       effectiveSortBy: deps.getEffectiveSortBy(),
       cursorIndex: deps.getCursorIndex(),
       selectedIndices: deps.selection.getSelectedIndices(),
@@ -840,6 +870,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     loadedPath = state.currentPath
     trackLanded(state.listingId)
     deps.setTotalCount(state.totalCount)
+    deps.setHiddenCount(state.hiddenCount)
     deps.setEffectiveSortBy(state.effectiveSortBy)
     deps.setLastSequence(state.lastSequence)
 

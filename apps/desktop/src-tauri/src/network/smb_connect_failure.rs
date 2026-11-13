@@ -141,21 +141,35 @@ pub enum UpgradeFailure {
     ShareNotOnServer,
     /// It answered and then something we can't act on went wrong.
     Unexpected,
-    /// Something on this Mac refused Cmdr's own route to a server the Mac itself
-    /// can reach: the macOS Local Network permission (stuck on in ERR-XGS9X, fixed
-    /// by switching it off and on), or a firewall app. Read by [`Self::of_dial`],
-    /// ❌ never from the errno alone.
+    /// Something on this machine refused Cmdr's own route to a server the machine
+    /// itself can reach. On macOS: the Local Network permission (stuck on in
+    /// ERR-XGS9X, fixed by switching it off and on), or a firewall app. On Linux
+    /// and Windows, which have no such permission: a firewall rule. The evidence
+    /// is the same on every OS, so the variant is too, and the frontend words the
+    /// cause per OS. Read by [`Self::of_dial`], ❌ never from the errno alone.
     BlockedByThisMac,
     /// The share is a DFS namespace on another server, and nobody has allowed
     /// signing in there, so Cmdr didn't. Repeating can't help: it stays on the
     /// system connection.
     OtherServerNotAllowed,
+    /// The server didn't confirm the negotiation the connection ran on (SMB 3.0 and 3.0.2
+    /// check it after sign-in), so smb2 closed it. A misbehaving server or someone tampering
+    /// with the connection; repeating isn't offered, and the share stays on the system
+    /// connection, which checks the negotiation on its own.
+    NegotiationInvalid,
+    /// The share or server only accepts encrypted connections, and this one agreed on no way
+    /// to encrypt. Repeating gets the same negotiation, so it isn't offered.
+    EncryptionUnavailable,
+    /// "Always require SMB encryption" is on, and this connection can't encrypt (the server
+    /// agreed on no cipher, or answered with a guest session). Repeating gets the same answer
+    /// until the server or the setting changes, so it isn't offered.
+    EncryptionRequired,
 }
 
-/// The longest one dial attempt may take to fail and still count as this Mac
+/// The longest one dial attempt may take to fail and still count as this machine
 /// refusing the route.
 ///
-/// A refusal inside this Mac never leaves it: ERR-XGS9X's came back in 1–3 ms,
+/// A refusal inside this machine never leaves it: ERR-XGS9X's came back in 1–3 ms,
 /// every attempt. An `EHOSTUNREACH` from the network takes a round trip at least,
 /// and usually seconds (a router answers only once its own ARP gives up). 250 ms
 /// sits two orders of magnitude above the first, for a CPU-starved tokio worker,
@@ -166,7 +180,7 @@ pub(crate) const BLOCKED_DIAL_CEILING: std::time::Duration = std::time::Duration
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MountEvidence {
     /// Its `statfs` answered as an SMB mount under `MOUNT_READ_LIMIT`: the server
-    /// is reachable from this Mac, over the kernel's own connection.
+    /// is reachable from this machine, over the OS's own connection.
     Answered,
     /// Nothing vouches for the server: no SMB mount answered there.
     NoAnswer,
@@ -239,6 +253,16 @@ impl UpgradeFailure {
         if err.kind() == ErrorKind::DfsTargetNotAllowed {
             return Self::OtherServerNotAllowed;
         }
+        if err.kind() == ErrorKind::NegotiateValidationFailed {
+            return Self::NegotiationInvalid;
+        }
+        // By variant: the two share the `Unsupported` kind. The first is the server's
+        // requirement, the second Cmdr's own (`cmdr_smb::SmbEncryption`).
+        match err {
+            smb2::Error::EncryptionUnavailable { .. } => return Self::EncryptionUnavailable,
+            smb2::Error::EncryptionRequired => return Self::EncryptionRequired,
+            _ => {}
+        }
         // ❌ Read the kind AND the command, like `RefusedAt::of` above: the same
         // kind at another command is another thing entirely. At TreeConnect,
         // `NotFound` is `STATUS_BAD_NETWORK_NAME`, the server saying it has no
@@ -276,7 +300,7 @@ impl UpgradeFailure {
     /// attempt failed within [`BLOCKED_DIAL_CEILING`], and the mount answered. The
     /// errno alone can't say it: a server that's off, or a router giving up on it,
     /// answers `EHOSTUNREACH` too. The mount answering is what says the server is
-    /// there, and the speed says the refusal never left this Mac.
+    /// there, and the speed says the refusal never left this machine.
     pub(crate) fn of_dial(dial: &FailedDial, mount: MountEvidence) -> Self {
         if mount == MountEvidence::Answered
             && dial.slowest_attempt <= BLOCKED_DIAL_CEILING
@@ -323,7 +347,7 @@ impl UpgradeError {
 /// Where a failed direct connection leaves the user, which is what decides how
 /// loud the log is about it.
 pub(crate) enum DirectConnectOutcome {
-    /// Nobody will be asked anything: the share stays on the macOS kernel mount
+    /// Nobody will be asked anything: the share stays on the OS mount
     /// for the rest of the session, at kernel-mount speed and without the direct
     /// session's control surface. Always a WARN, because nothing else in the app
     /// will ever mention it.
@@ -331,6 +355,48 @@ pub(crate) enum DirectConnectOutcome {
     /// The caller gets the failure and surfaces it. A refusal here is ordinary
     /// flow (the "Connect directly" sheet asks for an account), so it's an INFO.
     SurfacedToCaller,
+}
+
+/// A direct connection the server didn't confirm the negotiation for, or whose sign-in reply was
+/// refused for its signature, is a tampering signal, so it reaches the security log under the
+/// share's `volume_id`, beside a reconnect's (which the backend reports through the volume host).
+/// A refused signature is marked [`SmbSignatureSource::DirectConnection`], so its notice offers no
+/// Reconnect: the share stays on the kernel mount (#1007). Both upgrade paths call it on a failed
+/// dial. Read by kind, ❌ never the message.
+///
+/// [`SmbSignatureSource::DirectConnection`]: crate::security_log::SmbSignatureSource::DirectConnection
+pub(crate) fn record_security_refusal(volume_id: &str, dial: &FailedDial) -> SecurityRecord {
+    use crate::security_log::{SmbScope, SmbSignatureSource};
+    match dial.error.kind() {
+        ErrorKind::NegotiateValidationFailed => {
+            crate::security_log::note_smb_negotiation_rejection(SmbScope::Volume(volume_id.to_string()));
+            SecurityRecord::RecordOnly
+        }
+        ErrorKind::SignatureInvalid => {
+            crate::security_log::note_smb_signature_rejection(
+                SmbScope::Volume(volume_id.to_string()),
+                SmbSignatureSource::DirectConnection,
+            );
+            SecurityRecord::RaisesNotice
+        }
+        _ => SecurityRecord::NotASecurityRefusal,
+    }
+}
+
+/// What [`record_security_refusal`] did with a failed dial, which decides whether the kernel-mount
+/// fallback notice still speaks for it. Mirrors `security_notices::notice_for` for the two direct
+/// connection events: keep them in step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SecurityRecord {
+    /// Not a tampering signal; nothing recorded.
+    NotASecurityRefusal,
+    /// Recorded, with no security notice (an unconfirmed negotiation), so the fallback notice's
+    /// own sentence is what tells the person.
+    RecordOnly,
+    /// Recorded, and it raises its own security notice (a refused signature,
+    /// `AccessNotice::SmbDirectSignatureRefused`). The fallback notice stays quiet: its "Try
+    /// connecting directly" would only be refused again (#1013).
+    RaisesNotice,
 }
 
 /// Writes down why a direct smb2 connection didn't happen, naming who was turned
@@ -358,19 +424,25 @@ pub(crate) fn log_direct_connect_failure(
     username: Option<&str>,
 ) {
     let err = &dial.error;
+    let words = super::os_mount::MOUNT_LOG_WORDS;
+    let mount = words.mount;
     let Some(refusal) = Refusal::of(err, SignInIdentity::from_username(username)) else {
         let io = dial_detail(err);
         let slowest = dial.slowest_attempt;
-        let why = match reason {
-            UpgradeFailure::BlockedByThisMac => {
-                " The share's kernel mount answered, so the server is reachable from this Mac: something on it (the Local Network permission, a firewall app) refused Cmdr's own connection."
-            }
-            _ => "",
-        };
+        let why = std::fmt::from_fn(|f| match reason {
+            UpgradeFailure::BlockedByThisMac => write!(
+                f,
+                " The share's kernel mount answered, so the server is reachable from {machine}: something on it ({blockers}) refused Cmdr's own connection.",
+                machine = words.machine,
+                blockers = words.route_blockers,
+            ),
+            _ => Ok(()),
+        });
         match outcome {
             DirectConnectOutcome::StaysOnKernelMount => log::warn!(
                 target: "smb_fallback",
-                "Couldn't establish an smb2 connection for server={server:?}, share={share:?} ({reason:?}, {io}, slowest_attempt={slowest:?}): {err}. Staying on the macOS kernel mount.{why}",
+                // allowed-log-private: `mount` is this OS's fixed word for its mount, not a user value
+                "Couldn't establish an smb2 connection for server={server:?}, share={share:?} ({reason:?}, {io}, slowest_attempt={slowest:?}): {err}. Staying on {mount}.{why}",
                 server = LogPrivate::host(server),
                 share = LogPrivate::volume(share),
             ),
@@ -395,7 +467,8 @@ pub(crate) fn log_direct_connect_failure(
     match outcome {
         DirectConnectOutcome::StaysOnKernelMount => log::warn!(
             target: "smb_fallback",
-            "server={server:?}, share={share:?} turned {who} away at {step} ({err}), so it stays on the macOS kernel mount: slower, and Cmdr can't manage the connection. {advice}",
+            // allowed-log-private: `mount` is this OS's fixed word for its mount, not a user value
+            "server={server:?}, share={share:?} turned {who} away at {step} ({err}), so it stays on {mount}: slower, and Cmdr can't manage the connection. {advice}",
             server = LogPrivate::host(server),
             share = LogPrivate::volume(share),
         ),

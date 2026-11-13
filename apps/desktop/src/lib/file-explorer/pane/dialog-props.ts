@@ -8,7 +8,7 @@
  * other's behavior.
  */
 
-import type { Initiator, ProgressAtStop } from '#lib/tauri-commands/index.js'
+import type { Initiator, MacOnlyFiles, ProgressAtStop } from '#lib/tauri-commands/index.js'
 import type {
   AlreadyGone,
   AppearedDuringMove,
@@ -19,6 +19,7 @@ import type {
   TrashRefusedItems,
   OpKind,
   SpaceShortfall,
+  LockedContainer,
 } from '#lib/ipc/bindings.js'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import type { CloudOnlineOnlyExtent, DeleteSourceItem } from '#lib/file-operations/delete/delete-dialog-utils.js'
@@ -29,7 +30,7 @@ import type { PaneRevealAPI } from '../navigation/navigate-and-select'
 
 /**
  * `TransferDialog`'s confirm payload: everything the user (or an MCP
- * auto-confirm) decided about one transfer. Shared by `TransferDialog`'s
+ * `dialog_confirm`) decided about one transfer. Shared by `TransferDialog`'s
  * `onConfirm`, `DialogManager`'s `onTransferConfirm`, and
  * `dialog-state.svelte.ts`'s `handleTransferConfirm`.
  */
@@ -44,6 +45,9 @@ export interface TransferConfirmPayload {
    *  under `Skip all`. Empty when no conflicts were found or the pre-flight
    *  scan failed. */
   preKnownConflicts: string[]
+  /** Whether to leave Mac-only hidden files out, as the dialog's toggle said. Absent from a
+   *  confirm the dialog never showed: the setting's default then decides. */
+  macOnlyFiles?: MacOnlyFiles
   /** Rename mode only: the leaf of the edited path, which the source moves under
    *  into `destination` (then the folder part alone). */
   newName?: string
@@ -53,12 +57,12 @@ export interface TransferConfirmPayload {
   /** F2 or the Background button: start the operation with no progress dialog
    *  (`background-operations.svelte.ts`). Everything else is what Enter sends. */
   startInBackground?: boolean
-  /** Pressed by an MCP `dialog confirm`: its round-trip id, which the start
-   *  answers with the operation's id. Wins over the dialog's own. */
+  /** Pressed by an MCP `dialog_confirm`: its round-trip id, which the start
+   *  answers with the operation's id. */
   mcpRequestId?: string
 }
 
-/** Who waits on a confirm's start: an MCP `dialog confirm`, by its round-trip id. */
+/** Who waits on a confirm's start: an MCP `dialog_confirm`, by its round-trip id. */
 export interface ConfirmOrigin {
   mcpRequestId?: string
 }
@@ -67,7 +71,23 @@ export interface ConfirmOrigin {
  *  `startInBackground`) the Background button beside it. */
 export interface ConfirmOptions extends ConfirmOrigin {
   startInBackground?: boolean
+  /** The name to commit, for the rename editor and the naming dialogs. Omitted, what the field holds. */
+  name?: string
 }
+
+/**
+ * How a programmatic commit of a name ended: the rename or create is `done`, a slow
+ * volume is still on it, or the name was `refused` with the sentence the field would
+ * show a person. `needsMoveDialog`: a rename that moved on to the Move dialog.
+ */
+export type CreatePress =
+  | { kind: 'done' }
+  | { kind: 'stillRunning' }
+  | { kind: 'refused'; reason: string }
+  | { kind: 'needsMoveDialog' }
+
+/** A naming dialog's own OK, as something a caller outside it can press, under `name` when given. */
+export type CreateConfirmer = (name?: string) => Promise<CreatePress>
 
 /**
  * What a programmatic press did. `pressed`: it reached the start, which answers
@@ -79,19 +99,19 @@ export type ConfirmPress = 'pressed' | 'notStarted' | 'refusedPermanentDelete'
 
 /**
  * The transfer dialog's own confirm, as something a caller outside it can press
- * (the MCP `dialog confirm`): the same function its button runs, under the
- * conflict policy the caller names. `startInBackground` presses the Background
+ * (the MCP `dialog_confirm`): the same function its button runs, under the conflict
+ * policy the caller names, or with none named the one it shows. `startInBackground` presses the Background
  * button instead, with the same guards F2 has. Resolves once the press reached
  * the start or a guard.
  */
 export type TransferConfirmer = (
-  conflictResolution: ConflictResolution,
+  conflictResolution: ConflictResolution | undefined,
   options?: ConfirmOptions,
 ) => Promise<ConfirmPress>
 
 /**
  * The delete dialog's own confirm, as something a caller outside it can press
- * (the MCP `dialog confirm`): the same function its button runs.
+ * (the MCP `dialog_confirm`): the same function its button runs.
  * `startInBackground` presses the Background button instead, which exists only
  * for a TRASH: on a permanent delete it does nothing, as F2 does, and says so.
  */
@@ -151,6 +171,8 @@ export interface TransferProgressPropsData {
   operationType: TransferOperationType
   sourcePaths: string[]
   sourceFolderPath: string
+  /** The source line in place of `sourceFolderPath` (a promised drop, `TransferDialogPropsData`). */
+  sourceDisplay?: string
   sourcePaneSide: 'left' | 'right'
   /** Not applicable for delete/trash */
   destinationPath?: string
@@ -169,6 +191,8 @@ export interface TransferProgressPropsData {
   /** Source filenames known to conflict at dest (from pre-flight scan).
    *  Forwarded to the BE so it can bulk-skip them upfront under `Skip all`. */
   preKnownConflicts?: string[]
+  /** Copy, move, compress: the dialog's "Skip Mac-only hidden files" answer, if it showed. */
+  macOnlyFiles?: MacOnlyFiles
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Top-level files the operation will transfer (for the completion toast's per-type
@@ -178,12 +202,11 @@ export interface TransferProgressPropsData {
   fileCount?: number
   /** Top-level folders the operation will transfer (for the completion toast's per-type split). */
   folderCount?: number
-  /** MCP round-trip id, present only for an op an agent started (an auto-confirm,
-   *  or a `dialog confirm`). Forwarded to the start, which replies `mcp-response`
-   *  with the spawned operationId. */
+  /** MCP round-trip id, present only for an op a `dialog_confirm` pressed. Forwarded
+   *  to the start, which replies `mcp-response` with the spawned operationId. */
   mcpRequestId?: string
-  /** Who triggered this operation (`aiClient` for MCP-originated writes). */
-  initiator?: Initiator
+  /** Who started this operation, for the backend's provenance record. */
+  initiator: Initiator
   /**
    * What happens when this operation duplicates ONE item in the folder it
    * already lived in: `openRenameEditor` (paste and F5) or `nothing`.
@@ -246,23 +269,31 @@ export type ForegroundOperationVerdict = 'adopted' | 'alreadyShowing' | 'busy'
 export type OperationStartVerdict = 'started' | { blockedBy: SoftDialogId }
 
 export interface NewFolderDialogPropsData {
+  /** The pane it creates in, which an MCP caller names and focus doesn't follow. */
+  pane: 'left' | 'right'
   currentPath: string
   listingId: string
   showHiddenFiles: boolean
   initialName: string
   volumeId: string
-  /** Who triggered this create (`aiClient` for the MCP `mkdir` tool). */
-  initiator?: Initiator
+  /** Who started this create. */
+  initiator: Initiator
+  /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
+  guard?: boolean
 }
 
 export interface NewFileDialogPropsData {
+  /** The pane it creates in, which an MCP caller names and focus doesn't follow. */
+  pane: 'left' | 'right'
   currentPath: string
   listingId: string
   showHiddenFiles: boolean
   initialName: string
   volumeId: string
-  /** Who triggered this create (`aiClient` for the MCP `mkfile` tool). */
-  initiator?: Initiator
+  /** Who started this create. */
+  initiator: Initiator
+  /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
+  guard?: boolean
 }
 
 export interface AlertDialogPropsData {
@@ -285,19 +316,33 @@ export interface TransferErrorPropsData {
 }
 
 /**
- * What a password prompt unlocks. Mirrors the backend's prompt-mirror
- * `container` (`ArchivePasswordPrompt` in `#lib/ipc/bindings`).
+ * What a password prompt unlocks: the `container` the backend's
+ * `NeedsPassword` named (`LockedContainer` in `#lib/ipc/bindings`).
  * - `'archive'`: an encrypted archive. The password is stored unchecked and
  *   proves itself on the retry.
  * - `'resticRepo'`: a restic backup repo. The password is checked before the
  *   prompt closes, and may be remembered in the Keychain.
  */
-export type UnlockContainer = 'archive' | 'resticRepo'
+export type UnlockContainer = LockedContainer
+
+/** A listing that needs a password before it can list, bubbled from a pane to
+ *  the browse-time prompt. */
+export interface BrowseUnlockRequest {
+  volumeId: string
+  /** The path that failed to list. */
+  path: string
+  /** What's locked, from the listing error's typed reason. */
+  container: UnlockContainer
+  /** True when a stored password was just rejected. */
+  wrongAttempt: boolean
+  /** Re-lists the same directory once the password is in. */
+  retry: () => void
+}
 
 export interface UnlockPromptPropsData {
-  /** What's locked; derived from the path (`unlock-flow.svelte.ts`). */
+  /** What's locked, as the backend's `NeedsPassword` said. */
   container: UnlockContainer
-  /** Display name: the archive file ("photos.zip") or the repo folder ("m3-restic"). */
+  /** Display name: the archive file ("photos.zip") or the repo folder ("test-restic"). */
   name: string
   /** True when a password was rejected: re-prompt with distinct copy. */
   wrongAttempt: boolean
@@ -324,6 +369,8 @@ export interface UnlockPromptPropsData {
 }
 
 export interface DeleteDialogPropsData {
+  /** The pane these items are in, which an MCP caller names and focus doesn't follow. */
+  sourcePaneSide: 'left' | 'right'
   sourceItems: DeleteSourceItem[]
   sourcePaths: string[]
   sourceFolderPath: string
@@ -352,20 +399,16 @@ export interface DeleteDialogPropsData {
    * confirm until it knows.
    */
   cloudFolderMayHoldOnlineOnly?: boolean
-  /** When true, dialog auto-confirms without user interaction (MCP auto-confirm). */
-  autoConfirm?: boolean
-  /** MCP round-trip id, present only for an auto-confirmed MCP delete/trash.
-   *  Forwarded to the progress state so it replies with the spawned operationId. */
-  mcpRequestId?: string
-  /** Who triggered this delete (`aiClient` for the MCP `delete` tool). */
-  initiator?: Initiator
+  /** Who started this delete. Only `user` may skip the confirmation. */
+  initiator: Initiator
+  /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
+  guard?: boolean
 }
 
 export interface DialogStateDeps {
   getLeftPaneRef: () => FilePaneAPI | undefined
   getRightPaneRef: () => FilePaneAPI | undefined
   getFocusedPaneRef: () => FilePaneAPI | undefined
-  getFocusedPaneSide: () => 'left' | 'right'
   getShowHiddenFiles: () => boolean
   /**
    * The pane-picking slice of the explorer, for a dialog outcome whose follow-up

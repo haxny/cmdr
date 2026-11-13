@@ -103,6 +103,8 @@
     import type { PtpcameradFixture } from './fixtures/devices'
     import type { MoveToApplicationsFixture } from './fixtures/updates'
     import type { QuitFixture } from './fixtures/quit'
+    import type { ToolAskFixture } from './fixtures/tool-ask'
+    import ToolAskDialog from '#lib/tool-ask/ToolAskDialog.svelte'
     import type { SelectionFixture } from './fixtures/selection'
     import type { SignInSheetFixture } from './fixtures/servers'
 
@@ -113,6 +115,7 @@
         | { kind: 'alert'; props: AlertFixture }
         | { kind: 'about' }
         | { kind: 'rollback-confirmation'; props: RollbackConfirmFixture }
+        | { kind: 'tool-ask'; props: ToolAskFixture }
         | { kind: 'sources-gone'; props: SourcesGoneFixture }
         | { kind: 'locked-sources'; props: LockedSourcesFixture }
         | { kind: 'acknowledgements' }
@@ -276,6 +279,11 @@
                 kind: 'locked-sources',
                 props: f,
             })),
+        'tool-ask': (id) =>
+            withFixture(fixtureRecords['tool-ask'][id], (f) => ({
+                kind: 'tool-ask',
+                props: f,
+            })),
         'rollback-confirmation': (id) =>
             withFixture(fixtureRecords['rollback-confirmation'][id], (f) => ({
                 kind: 'rollback-confirmation',
@@ -367,7 +375,12 @@
     {:else if plan?.kind === 'archive-password'}
         <UnlockDialog {...plan.props} onSubmit={closeGalleryDialog} onCancel={closeGalleryDialog} />
     {:else if plan?.kind === 'transfer-error'}
-        <TransferErrorDialog {...plan.props} onClose={closeGalleryDialog} onRetry={closeGalleryDialog} />
+        <TransferErrorDialog
+            {...plan.props}
+            onClose={closeGalleryDialog}
+            onRetry={closeGalleryDialog}
+            onCopyAnyway={closeGalleryDialog}
+        />
     {:else if plan?.kind === 'server-sign-in'}
         <SignInSheet request={plan.props.request} onDone={closeGalleryDialog} />
     {:else if plan?.kind === 'mtp-permission'}
@@ -395,9 +408,9 @@
     {:else if plan?.kind === 'transfer'}
         <TransferDialog {...plan.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
     {:else if plan?.kind === 'mkdir'}
-        <NewFolderDialog {...plan.props} onCreated={closeGalleryDialog} onCancel={closeGalleryDialog} />
+        <NewFolderDialog {...plan.props} initiator="user" onCreated={closeGalleryDialog} onCancel={closeGalleryDialog} />
     {:else if plan?.kind === 'mkfile'}
-        <NewFileDialog {...plan.props} onCreated={closeGalleryDialog} onCancel={closeGalleryDialog} />
+        <NewFileDialog {...plan.props} initiator="user" onCreated={closeGalleryDialog} onCancel={closeGalleryDialog} />
     {:else if plan?.kind === 'go-to-path'}
         <GoToPathDialog {...plan.props} onGo={closeGoToPathPreview} onCancel={closeGalleryDialog} />
     {:else if plan?.kind === 'transfer-progress'}
@@ -431,6 +444,8 @@
             onCancel={closeGalleryDialog}
             onQuit={closeGalleryDialog}
         />
+    {:else if plan?.kind === 'tool-ask'}
+        <ToolAskDialog {...plan.props} onAllow={closeGalleryDialog} onDecline={closeGalleryDialog} />
     {:else if plan?.kind === 'rollback-confirmation'}
         <RollbackConfirmDialog {...plan.props} onConfirm={closeGalleryDialog} onCancel={closeGalleryDialog} />
     {:else if plan?.kind === 'sources-gone'}

@@ -16,29 +16,29 @@
   "@fileOperations.delete.fromPath": {
     "sourceHash": "12851d4"
   },
-  "fileOperations.delete.noTrashWarningStrong": "Цей том не підтримує Смітник.",
+  "fileOperations.delete.noTrashWarningStrong": "{platform, select, windows {На цьому томі немає Кошика.} other {Цей том не підтримує Смітник.}}",
   "@fileOperations.delete.noTrashWarningStrong": {
-    "sourceHash": "911688a"
+    "sourceHash": "63875e3"
   },
   "fileOperations.delete.noTrashWarningRest": "Файли буде видалено остаточно.",
   "@fileOperations.delete.noTrashWarningRest": {
     "sourceHash": "0d73f99"
   },
-  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "Частина вибраного доступна лише онлайн. Щоб перемістити ці елементи в Смітник, їх довелося б <strong>спершу викачати</strong>. Тому Cmdr пропонує лише <strong>видалити</strong> всі вибрані елементи. Копій у Смітнику не буде, але в хмарних сервісах зазвичай є власний смітник, де файли зберігаються близько 30 днів. Натисніть «Видалити», якщо вас це влаштовує. Якщо ні, закрийте це діалогове вікно кнопкою «Скасувати». Далі можна спершу зробити всі файли доступними офлайн або зняти виділення з усіх файлів, доступних лише онлайн.",
+  "fileOperations.delete.cloudOnlineOnlyMixedWarning": "{platform, select, windows {Частина вибраного доступна лише онлайн. Щоб перемістити ці елементи в Кошик, їх довелося б <strong>спершу завантажити</strong>. Тому Cmdr пропонує лише <strong>видалити</strong> всі вибрані елементи. Копій у Кошику не буде, але хмарні сервіси зазвичай зберігають видалені файли близько 30 днів. Виберіть «Видалити остаточно», якщо вас це влаштовує. Якщо ні, закрийте це діалогове вікно кнопкою «Скасувати». Далі можна спершу зробити всі файли доступними офлайн або зняти виділення з усіх файлів, доступних лише онлайн.} other {Частина вибраного доступна лише онлайн. Щоб перемістити ці елементи в Смітник, їх довелося б <strong>спершу викачати</strong>. Тому Cmdr пропонує лише <strong>видалити</strong> всі вибрані елементи. Копій у Смітнику не буде, але в хмарних сервісах зазвичай є власний смітник, де файли зберігаються близько 30 днів. Натисніть «Видалити», якщо вас це влаштовує. Якщо ні, закрийте це діалогове вікно кнопкою «Скасувати». Далі можна спершу зробити всі файли доступними офлайн або зняти виділення з усіх файлів, доступних лише онлайн.}}",
   "@fileOperations.delete.cloudOnlineOnlyMixedWarning": {
-    "sourceHash": "2468db5"
+    "sourceHash": "88a6cc7"
   },
-  "fileOperations.delete.cloudOnlineOnlyAllWarning": "Усе вибране доступне лише онлайн. Щоб перемістити це в Смітник, його довелося б <strong>спершу викачати</strong>. Тому Cmdr пропонує лише <strong>видалити</strong> всі вибрані елементи. Копій у Смітнику не буде, але в хмарних сервісах зазвичай є власний смітник, де файли зберігаються близько 30 днів. Натисніть «Видалити», якщо вас це влаштовує. Якщо ні, закрийте це діалогове вікно кнопкою «Скасувати». Далі можна спершу зробити ці файли доступними офлайн.",
+  "fileOperations.delete.cloudOnlineOnlyAllWarning": "{platform, select, windows {Усе вибране доступне лише онлайн. Щоб перемістити це в Кошик, його довелося б <strong>спершу завантажити</strong>. Тому Cmdr пропонує лише <strong>видалити</strong> всі вибрані елементи. Копій у Кошику не буде, але хмарні сервіси зазвичай зберігають видалені файли близько 30 днів. Виберіть «Видалити остаточно», якщо вас це влаштовує. Якщо ні, закрийте це діалогове вікно кнопкою «Скасувати». Далі можна спершу зробити ці файли доступними офлайн.} other {Усе вибране доступне лише онлайн. Щоб перемістити це в Смітник, його довелося б <strong>спершу викачати</strong>. Тому Cmdr пропонує лише <strong>видалити</strong> всі вибрані елементи. Копій у Смітнику не буде, але в хмарних сервісах зазвичай є власний смітник, де файли зберігаються близько 30 днів. Натисніть «Видалити», якщо вас це влаштовує. Якщо ні, закрийте це діалогове вікно кнопкою «Скасувати». Далі можна спершу зробити ці файли доступними офлайн.}}",
   "@fileOperations.delete.cloudOnlineOnlyAllWarning": {
-    "sourceHash": "dd04d39"
+    "sourceHash": "7228d5a"
   },
-  "fileOperations.delete.cloudOnlineOnlyHandedBack": "Виявилося, що серед вибраного є вміст, доступний лише онлайн, тож кнопка нижче тепер пропонує «Видалити». Прочитайте примітку вище й натисніть кнопку ще раз, якщо вас це влаштовує.",
+  "fileOperations.delete.cloudOnlineOnlyHandedBack": "{platform, select, windows {Виявилося, що серед вибраного є вміст, доступний лише онлайн, тож кнопка нижче тепер пропонує «Видалити остаточно». Прочитайте примітку вище й натисніть кнопку ще раз, якщо вас це влаштовує.} other {Виявилося, що серед вибраного є вміст, доступний лише онлайн, тож кнопка нижче тепер пропонує «Видалити». Прочитайте примітку вище й натисніть кнопку ще раз, якщо вас це влаштовує.}}",
   "@fileOperations.delete.cloudOnlineOnlyHandedBack": {
-    "sourceHash": "d3f4a7a"
+    "sourceHash": "04a6895"
   },
-  "fileOperations.delete.archiveWarningStrong": "В архіві немає Смітника.",
+  "fileOperations.delete.archiveWarningStrong": "{platform, select, windows {В архіві немає Кошика.} other {В архіві немає Смітника.}}",
   "@fileOperations.delete.archiveWarningStrong": {
-    "sourceHash": "d25cd46"
+    "sourceHash": "423ca00"
   },
   "fileOperations.delete.archiveWarningRest": "Ці елементи буде остаточно видалено із zip-архіву.",
   "@fileOperations.delete.archiveWarningRest": {
@@ -48,9 +48,9 @@
   "@fileOperations.trash.undoAction": {
     "sourceHash": "a8283ad"
   },
-  "fileOperations.trash.goToTrashAction": "Перейти до Смітника",
+  "fileOperations.trash.goToTrashAction": "{platform, select, windows {Перейти до Кошика} other {Перейти до Смітника}}",
   "@fileOperations.trash.goToTrashAction": {
-    "sourceHash": "5332858"
+    "sourceHash": "687dada"
   },
   "fileOperations.trash.undoing": "Повернення назад…",
   "@fileOperations.trash.undoing": {
@@ -60,29 +60,29 @@
   "@fileOperations.trash.undone": {
     "sourceHash": "a76ffee"
   },
-  "fileOperations.trash.undonePartial": "Повернуто назад {restoredText} {restored, plural, one {файл} few {файли} many {файлів} other {файлу}}; {skippedText} {skipped, plural, one {елемент} few {елементи} many {елементів} other {елемента}} залишено у Смітнику.",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Повернуто назад {restoredText} {restored, plural, one {файл} few {файли} many {файлів} other {файлу}}; {skippedText} {skipped, plural, one {елемент} few {елементи} many {елементів} other {елемента}} залишено в Кошику.} other {Повернуто назад {restoredText} {restored, plural, one {файл} few {файли} many {файлів} other {файлу}}; {skippedText} {skipped, plural, one {елемент} few {елементи} many {елементів} other {елемента}} залишено у Смітнику.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "371413d"
+    "sourceHash": "820579a"
   },
   "fileOperations.trash.undoUnavailable": "Немає чого повернути назад. Можливо, ці елементи вже повернуто або їхній диск не підʼєднано.",
   "@fileOperations.trash.undoUnavailable": {
     "sourceHash": "ee17b5f"
   },
-  "fileOperations.trash.undoGone": "Немає чого повернути назад: {count, plural, =1 {елемент уже зник зі Смітника} one {елементи вже зникли зі Смітника} few {елементи вже зникли зі Смітника} many {елементи вже зникли зі Смітника} other {елементи вже зникли зі Смітника}}.",
+  "fileOperations.trash.undoGone": "{platform, select, windows {Немає чого повернути назад: {count, plural, =1 {елемент уже зник із Кошика} one {елементи вже зникли з Кошика} few {елементи вже зникли з Кошика} many {елементи вже зникли з Кошика} other {елементи вже зникли з Кошика}}.} other {Немає чого повернути назад: {count, plural, =1 {елемент уже зник зі Смітника} one {елементи вже зникли зі Смітника} few {елементи вже зникли зі Смітника} many {елементи вже зникли зі Смітника} other {елементи вже зникли зі Смітника}}.}}",
   "@fileOperations.trash.undoGone": {
-    "sourceHash": "69a90c2"
+    "sourceHash": "7a2975c"
   },
-  "fileOperations.trash.undoPartlyGone": "{countText} {count, plural, one {елемент уже зник зі Смітника} few {елементи вже зникли зі Смітника} many {елементів уже зникло зі Смітника} other {елемента вже зникло зі Смітника}}.",
+  "fileOperations.trash.undoPartlyGone": "{platform, select, windows {{countText} {count, plural, one {елемент уже зник із Кошика} few {елементи вже зникли з Кошика} many {елементів уже зникло з Кошика} other {елемента вже зникло з Кошика}}.} other {{countText} {count, plural, one {елемент уже зник зі Смітника} few {елементи вже зникли зі Смітника} many {елементів уже зникло зі Смітника} other {елемента вже зникло зі Смітника}}.}}",
   "@fileOperations.trash.undoPartlyGone": {
-    "sourceHash": "2e23577"
+    "sourceHash": "acece5b"
   },
-  "fileOperations.trash.noTrashHere": "На цьому диску немає Смітника.",
+  "fileOperations.trash.noTrashHere": "{platform, select, windows {На цьому диску немає Кошика.} other {На цьому диску немає Смітника.}}",
   "@fileOperations.trash.noTrashHere": {
-    "sourceHash": "f58bdab"
+    "sourceHash": "cff83da"
   },
-  "fileOperations.delete.trashSwitch": "Перемістити в Смітник",
+  "fileOperations.delete.trashSwitch": "{platform, select, windows {Перемістити в Кошик} other {Перемістити в Смітник}}",
   "@fileOperations.delete.trashSwitch": {
-    "sourceHash": "b250a45"
+    "sourceHash": "287751e"
   },
   "fileOperations.delete.overflowMore": "… і ще {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}",
   "@fileOperations.delete.overflowMore": {
@@ -96,13 +96,13 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
-  "fileOperations.delete.confirmDelete": "Видалити",
+  "fileOperations.delete.confirmDelete": "{platform, select, windows {Видалити остаточно} other {Видалити}}",
   "@fileOperations.delete.confirmDelete": {
-    "sourceHash": "e2d0a54"
+    "sourceHash": "45efa80"
   },
-  "fileOperations.delete.confirmMoveToTrash": "Перемістити в Смітник",
+  "fileOperations.delete.confirmMoveToTrash": "{platform, select, windows {Видалити} other {Перемістити в Смітник}}",
   "@fileOperations.delete.confirmMoveToTrash": {
-    "sourceHash": "b250a45"
+    "sourceHash": "362a813"
   },
   "fileOperations.delete.titleCursorFile": "Видалити 1 файл під курсором",
   "@fileOperations.delete.titleCursorFile": {
@@ -252,9 +252,9 @@
   "@fileOperations.transferDialog.spaceInfoUnbounded": {
     "sourceHash": "5d74d4d"
   },
-  "fileOperations.transferDialog.smbNativeNote": "Ця спільна папка використовує системне підʼєднання, тож скасування може спрацьовувати із затримкою. Виберіть «Підʼєднатися напряму зараз» у списку томів, і передача буде швидкою, а скасування надійним.",
+  "fileOperations.transferDialog.smbNativeNote": "Ця спільна папка використовує системне підʼєднання, тож скасування може спрацьовувати із затримкою. Виберіть «Підʼєднатися напряму для швидкого доступу» в перемикачі томів, і передача буде швидкою, а скасування надійним.",
   "@fileOperations.transferDialog.smbNativeNote": {
-    "sourceHash": "60af535"
+    "sourceHash": "95b30c0"
   },
   "fileOperations.transferDialog.targetWillBeCreatedCopy": "Цієї папки ще не існує. Cmdr створить її під час копіювання.",
   "@fileOperations.transferDialog.targetWillBeCreatedCopy": {
@@ -356,9 +356,9 @@
   "@fileOperations.transferDialog.mergeInfoSingle": {
     "sourceHash": "8331da7"
   },
-  "fileOperations.transferDialog.namedFolderHint": "«{target}» — це наявна папка, тож «{name}» отримає її назву. Щоб покласти «{name}» усередину цієї папки, допишіть у кінці шляху «/».",
+  "fileOperations.transferDialog.namedFolderHint": "{platform, select, windows {«{target}» — це наявна папка, тож «{name}» отримає її назву. Щоб покласти «{name}» усередину цієї папки, допишіть у кінці шляху «\\».} other {«{target}» — це наявна папка, тож «{name}» отримає її назву. Щоб покласти «{name}» усередину цієї папки, допишіть у кінці шляху «/».}}",
   "@fileOperations.transferDialog.namedFolderHint": {
-    "sourceHash": "41dc88c"
+    "sourceHash": "aaa65e6"
   },
   "fileOperations.transferDialog.mergeInfoMany": "{countText} {count, plural, one {папка вже існує в місці призначення, тож її вміст} few {папки вже існують у місці призначення, тож їхній вміст} many {папок уже існує в місці призначення, тож їхній вміст} other {папки вже існує в місці призначення, тож їхній вміст}} буде обʼєднано.",
   "@fileOperations.transferDialog.mergeInfoMany": {
@@ -396,9 +396,29 @@
   "@fileOperations.transferDialog.policyAskEach": {
     "sourceHash": "4302843"
   },
+  "fileOperations.transferDialog.presetOverwriteNote": "{reach, select, smaller {Це діалогове вікно відкрилося з вибором, що перезаписує менші файли, які вже є в місці призначення.} older {Це діалогове вікно відкрилося з вибором, що перезаписує старіші файли, які вже є в місці призначення.} other {Це діалогове вікно відкрилося з вибором, що перезаписує файли, які вже є в місці призначення.}}",
+  "@fileOperations.transferDialog.presetOverwriteNote": {
+    "sourceHash": "241c70e"
+  },
   "fileOperations.transferDialog.rememberedOverwriteNote": "{reach, select, smaller {Ваш збережений вибір перезаписує менші файли, які вже є в місці призначення.} older {Ваш збережений вибір перезаписує старіші файли, які вже є в місці призначення.} other {Ваш збережений вибір перезаписує файли, які вже є в місці призначення.}}",
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.toggle": "Пропускати приховані файли, потрібні лише на Mac (.DS_Store, ._*)",
+  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
+    "sourceHash": "0f28753"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Більше не питати",
+  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+    "sourceHash": "3f6e4da"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Типово включаються",
+  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+    "sourceHash": "23a2743"
+  },
+  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Типово пропускаються",
+  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+    "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Запамʼятати цей вибір",
   "@fileOperations.transferDialog.rememberChoice": {
@@ -416,13 +436,13 @@
   "@fileOperations.transferDialog.typeMismatchWarning": {
     "sourceHash": "76f1ab1"
   },
-  "fileOperations.transferDialog.titleVerbOnly": "{verb, select, copy {Скопіювати} move {Перемістити} compress {Створити архів} delete {Видалити} other {Перемістити в Смітник}}",
+  "fileOperations.transferDialog.titleVerbOnly": "{platform, select, windows {{verb, select, copy {Скопіювати} move {Перемістити} compress {Створити архів} delete {Видалити} other {Перемістити в Кошик}}} other {{verb, select, copy {Скопіювати} move {Перемістити} compress {Створити архів} delete {Видалити} other {Перемістити в Смітник}}}}",
   "@fileOperations.transferDialog.titleVerbOnly": {
-    "sourceHash": "b18b6e3"
+    "sourceHash": "61043bf"
   },
-  "fileOperations.transferDialog.titleWithCounts": "{verb, select, copy {Скопіювати {phrase}} move {Перемістити {phrase}} compress {Стиснути {phrase}} delete {Видалити {phrase}} other {Перемістити {phrase} у Смітник}}",
+  "fileOperations.transferDialog.titleWithCounts": "{platform, select, windows {{verb, select, copy {Скопіювати {phrase}} move {Перемістити {phrase}} compress {Стиснути {phrase}} delete {Видалити {phrase}} other {Перемістити {phrase} у Кошик}}} other {{verb, select, copy {Скопіювати {phrase}} move {Перемістити {phrase}} compress {Стиснути {phrase}} delete {Видалити {phrase}} other {Перемістити {phrase} у Смітник}}}}",
   "@fileOperations.transferDialog.titleWithCounts": {
-    "sourceHash": "d21c910"
+    "sourceHash": "9892d81"
   },
   "fileOperations.transferDialog.filesPart": "{countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}",
   "@fileOperations.transferDialog.filesPart": {
@@ -484,9 +504,9 @@
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
   },
-  "fileOperations.transferProgress.scanTitleTrash": "Підрахунок елементів для переміщення в Смітник…",
+  "fileOperations.transferProgress.scanTitleTrash": "{platform, select, windows {Підрахунок елементів для переміщення в Кошик…} other {Підрахунок елементів для переміщення в Смітник…}}",
   "@fileOperations.transferProgress.scanTitleTrash": {
-    "sourceHash": "6df6c7f"
+    "sourceHash": "44b29fd"
   },
   "fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": "Під час переміщення між томами відкат недоступний. Cmdr видаляє кожен оригінал, щойно його копія безпечно опиняється на місці, тож оригіналу, до якого можна повернутися, вже немає. Кнопка «Скасувати» зупиняє переміщення, і кожен файл лишається цілим: або на старому місці, або на новому.",
   "@fileOperations.transferProgress.rollbackUnavailableCrossVolumeTooltip": {
@@ -520,6 +540,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Повернення старих тегів} one {Повернення старих тегів {countText} файлу} few {Повернення старих тегів {countText} файлів} many {Повернення старих тегів {countText} файлів} other {Повернення старих тегів {countText} файлу}}…",
+  "@fileOperations.transferProgress.titleReversalRestoringTags": {
+    "sourceHash": "71e6947"
+  },
   "fileOperations.transferProgress.titleReversalRenamingBack": "{count, plural, =0 {Повернення старих назв} =1 {Повернення старої назви} one {Повернення старих назв {countText} файлу} few {Повернення старих назв {countText} файлів} many {Повернення старих назв {countText} файлів} other {Повернення старих назв {countText} файлу}}…",
   "@fileOperations.transferProgress.titleReversalRenamingBack": {
     "sourceHash": "2ad8510"
@@ -528,13 +552,13 @@
   "@fileOperations.transferProgress.titleCancelling": {
     "sourceHash": "7d0901a"
   },
-  "fileOperations.transferProgress.canceledAlertTitle": "{type, select, copy {Копіювання скасовано} move {Переміщення скасовано} compress {Архівування скасовано} delete {Видалення скасовано} trash {Переміщення в Смітник скасовано} other {Скасовано}}",
+  "fileOperations.transferProgress.canceledAlertTitle": "{platform, select, windows {{type, select, copy {Копіювання скасовано} move {Переміщення скасовано} compress {Архівування скасовано} delete {Видалення скасовано} trash {Переміщення в Кошик скасовано} other {Скасовано}}} other {{type, select, copy {Копіювання скасовано} move {Переміщення скасовано} compress {Архівування скасовано} delete {Видалення скасовано} trash {Переміщення в Смітник скасовано} other {Скасовано}}}}",
   "@fileOperations.transferProgress.canceledAlertTitle": {
-    "sourceHash": "3cba939"
+    "sourceHash": "b041c89"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{type, select, copy {Ви скасували це копіювання. Файли, які вже скопійовано, лишаються там, де є.} move {Ви скасували це переміщення. Файли, які вже переміщено, лишаються там, куди потрапили.} compress {Ви скасували це архівування.} delete {Ви скасували це видалення. Файли, які вже видалено, зникли, а решта на місці.} trash {Ви скасували це переміщення в Смітник. Файли, які вже переміщено, лишаються в Смітнику, а решта там, де й були.} other {Ви скасували цю операцію.}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {Ви скасували це копіювання. Файли, які вже скопійовано, лишаються там, де є.} move {Ви скасували це переміщення. Файли, які вже переміщено, лишаються там, куди потрапили.} compress {Ви скасували це архівування.} delete {Ви скасували це видалення. Файли, які вже видалено, зникли, а решта на місці.} trash {Ви скасували це переміщення в Кошик. Файли, які вже переміщено, лишаються в Кошику, а решта там, де й були.} other {Ви скасували цю операцію.}}} other {{type, select, copy {Ви скасували це копіювання. Файли, які вже скопійовано, лишаються там, де є.} move {Ви скасували це переміщення. Файли, які вже переміщено, лишаються там, куди потрапили.} compress {Ви скасували це архівування.} delete {Ви скасували це видалення. Файли, які вже видалено, зникли, а решта на місці.} trash {Ви скасували це переміщення в Смітник. Файли, які вже переміщено, лишаються в Смітнику, а решта там, де й були.} other {Ви скасували цю операцію.}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "1d1de76"
+    "sourceHash": "c2ed004"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "Скасування… (очищення)",
   "@fileOperations.transferProgress.titleCancellingSlow": {
@@ -604,9 +628,33 @@
   "@fileOperations.transferProgress.conflictPolicyCaption": {
     "sourceHash": "cec5c27"
   },
-  "fileOperations.transferProgress.titleDone": "{type, select, copy {{count, plural, =0 {Нічого не скопійовано} one {Скопійовано {countText} файл} few {Скопійовано {countText} файли} many {Скопійовано {countText} файлів} other {Скопійовано {countText} файлу}}} move {{count, plural, =0 {Нічого не переміщено} one {Переміщено {countText} файл} few {Переміщено {countText} файли} many {Переміщено {countText} файлів} other {Переміщено {countText} файлу}}} delete {{count, plural, =0 {Нічого не видалено} one {Видалено {countText} файл} few {Видалено {countText} файли} many {Видалено {countText} файлів} other {Видалено {countText} файлу}}} trash {{count, plural, =0 {Нічого не переміщено в Смітник} one {Переміщено в Смітник {countText} файл} few {Переміщено в Смітник {countText} файли} many {Переміщено в Смітник {countText} файлів} other {Переміщено в Смітник {countText} файлу}}} compress {{count, plural, =0 {Нічого не заархівовано} one {Заархівовано {countText} файл} few {Заархівовано {countText} файли} many {Заархівовано {countText} файлів} other {Заархівовано {countText} файлу}}} other {Готово}}",
+  "fileOperations.transferProgress.policyName.skip": "Пропустити",
+  "@fileOperations.transferProgress.policyName.skip": {
+    "sourceHash": "28d0359"
+  },
+  "fileOperations.transferProgress.policyName.overwrite": "Перезаписати",
+  "@fileOperations.transferProgress.policyName.overwrite": {
+    "sourceHash": "b24963e"
+  },
+  "fileOperations.transferProgress.policyName.overwriteSmaller": "Перезаписати, якщо менший",
+  "@fileOperations.transferProgress.policyName.overwriteSmaller": {
+    "sourceHash": "0473dc5"
+  },
+  "fileOperations.transferProgress.policyName.overwriteOlder": "Перезаписати, якщо старіший",
+  "@fileOperations.transferProgress.policyName.overwriteOlder": {
+    "sourceHash": "6c111a2"
+  },
+  "fileOperations.transferProgress.policyName.askEach": "Питати щодо кожного",
+  "@fileOperations.transferProgress.policyName.askEach": {
+    "sourceHash": "4302843"
+  },
+  "fileOperations.transferProgress.policyName.rename": "Перейменувати",
+  "@fileOperations.transferProgress.policyName.rename": {
+    "sourceHash": "3064d79"
+  },
+  "fileOperations.transferProgress.titleDone": "{platform, select, windows {{type, select, copy {{count, plural, =0 {Нічого не скопійовано} one {Скопійовано {countText} файл} few {Скопійовано {countText} файли} many {Скопійовано {countText} файлів} other {Скопійовано {countText} файлу}}} move {{count, plural, =0 {Нічого не переміщено} one {Переміщено {countText} файл} few {Переміщено {countText} файли} many {Переміщено {countText} файлів} other {Переміщено {countText} файлу}}} delete {{count, plural, =0 {Нічого не видалено} one {Видалено {countText} файл} few {Видалено {countText} файли} many {Видалено {countText} файлів} other {Видалено {countText} файлу}}} trash {{count, plural, =0 {Нічого не переміщено в Кошик} one {Переміщено в Кошик {countText} файл} few {Переміщено в Кошик {countText} файли} many {Переміщено в Кошик {countText} файлів} other {Переміщено в Кошик {countText} файлу}}} compress {{count, plural, =0 {Нічого не заархівовано} one {Заархівовано {countText} файл} few {Заархівовано {countText} файли} many {Заархівовано {countText} файлів} other {Заархівовано {countText} файлу}}} other {Готово}}} other {{type, select, copy {{count, plural, =0 {Нічого не скопійовано} one {Скопійовано {countText} файл} few {Скопійовано {countText} файли} many {Скопійовано {countText} файлів} other {Скопійовано {countText} файлу}}} move {{count, plural, =0 {Нічого не переміщено} one {Переміщено {countText} файл} few {Переміщено {countText} файли} many {Переміщено {countText} файлів} other {Переміщено {countText} файлу}}} delete {{count, plural, =0 {Нічого не видалено} one {Видалено {countText} файл} few {Видалено {countText} файли} many {Видалено {countText} файлів} other {Видалено {countText} файлу}}} trash {{count, plural, =0 {Нічого не переміщено в Смітник} one {Переміщено в Смітник {countText} файл} few {Переміщено в Смітник {countText} файли} many {Переміщено в Смітник {countText} файлів} other {Переміщено в Смітник {countText} файлу}}} compress {{count, plural, =0 {Нічого не заархівовано} one {Заархівовано {countText} файл} few {Заархівовано {countText} файли} many {Заархівовано {countText} файлів} other {Заархівовано {countText} файлу}}} other {Готово}}}}",
   "@fileOperations.transferProgress.titleDone": {
-    "sourceHash": "3db0154"
+    "sourceHash": "74225e6"
   },
   "fileOperations.transferProgress.doneSummaryRate": "<size></size> за {duration}, у середньому <rate></rate>/с",
   "@fileOperations.transferProgress.doneSummaryRate": {
@@ -644,9 +692,9 @@
   "@fileOperations.transferProgress.titleRemovingOriginals": {
     "sourceHash": "15a457d"
   },
-  "fileOperations.transferProgress.titleActive": "{gerund, select, copy {Копіювання} move {Переміщення} compress {Архівування} delete {Видалення} other {Переміщення в Смітник}}…",
+  "fileOperations.transferProgress.titleActive": "{platform, select, windows {{gerund, select, copy {Копіювання} move {Переміщення} compress {Архівування} delete {Видалення} other {Переміщення в Кошик}}…} other {{gerund, select, copy {Копіювання} move {Переміщення} compress {Архівування} delete {Видалення} other {Переміщення в Смітник}}…}}",
   "@fileOperations.transferProgress.titleActive": {
-    "sourceHash": "0c636e5"
+    "sourceHash": "f40304c"
   },
   "fileOperations.transferProgress.stageScanning": "Сканування",
   "@fileOperations.transferProgress.stageScanning": {
@@ -796,25 +844,25 @@
   "@fileOperations.sourcesGone.title": {
     "sourceHash": "9f8e2cb"
   },
-  "fileOperations.sourcesGone.message": "{type, select, copy {Відколи ви поставили це копіювання в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} move {Відколи ви поставили це переміщення в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} delete {Відколи ви поставили це видалення в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} trash {Відколи ви поставили це переміщення в Смітник у чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} other {Відколи ви поставили цю операцію в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які вона чекала, перемістили або видалили.}}",
+  "fileOperations.sourcesGone.message": "{platform, select, windows {{type, select, copy {Відколи ви поставили це копіювання в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} move {Відколи ви поставили це переміщення в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} delete {Відколи ви поставили це видалення в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} trash {Відколи ви поставили це переміщення в Кошик у чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} other {Відколи ви поставили цю операцію в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які вона чекала, перемістили або видалили.}}} other {{type, select, copy {Відколи ви поставили це копіювання в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} move {Відколи ви поставили це переміщення в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} delete {Відколи ви поставили це видалення в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} trash {Відколи ви поставили це переміщення в Смітник у чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які воно чекало, перемістили або видалили.} other {Відколи ви поставили цю операцію в чергу, {goneText} {gone, plural, one {елемент} few {елементи} many {елементів} other {елемента}} із {totalText}, на які вона чекала, перемістили або видалили.}}}}",
   "@fileOperations.sourcesGone.message": {
-    "sourceHash": "0512078"
+    "sourceHash": "bb8d9df"
   },
   "fileOperations.sourcesGone.moreItems": "{count, plural, one {і ще {countText} елемент} few {і ще {countText} елементи} many {і ще {countText} елементів} other {і ще {countText} елемента}}",
   "@fileOperations.sourcesGone.moreItems": {
     "sourceHash": "c39507d"
   },
-  "fileOperations.sourcesGone.continue": "{type, select, copy {Скопіювати решту} move {Перемістити решту} delete {Видалити решту} trash {Перемістити решту в Смітник} other {Виконати решту}}",
+  "fileOperations.sourcesGone.continue": "{platform, select, windows {{type, select, copy {Скопіювати решту} move {Перемістити решту} delete {Видалити решту остаточно} trash {Видалити решту} other {Виконати решту}}} other {{type, select, copy {Скопіювати решту} move {Перемістити решту} delete {Видалити решту} trash {Перемістити решту в Смітник} other {Виконати решту}}}}",
   "@fileOperations.sourcesGone.continue": {
-    "sourceHash": "2790bfb"
+    "sourceHash": "079ea59"
   },
-  "fileOperations.sourcesGone.heldToast": "{type, select, copy {Копіювання, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} move {Переміщення, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} delete {Видалення, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} trash {Переміщення в Смітник, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} other {Операція, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.}}",
+  "fileOperations.sourcesGone.heldToast": "{platform, select, windows {{type, select, copy {Копіювання, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} move {Переміщення, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} delete {Видалення, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} trash {Переміщення в Кошик, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} other {Операція, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.}}} other {{type, select, copy {Копіювання, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} move {Переміщення, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} delete {Видалення, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} trash {Переміщення в Смітник, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.} other {Операція, що чекає в черзі, потребує вашої відповіді. Запитання зʼявиться, щойно закриється відкрите діалогове вікно.}}}}",
   "@fileOperations.sourcesGone.heldToast": {
-    "sourceHash": "75f645d"
+    "sourceHash": "fc21ca7"
   },
-  "fileOperations.sourcesGone.nothingLeftToast": "{type, select, copy {Копіювати вже нічого: відколи ви поставили це копіювання в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} move {Переміщувати вже нічого: відколи ви поставили це переміщення в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} delete {Видаляти вже нічого: відколи ви поставили це видалення в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} trash {Переміщувати в Смітник уже нічого: відколи ви поставили це переміщення в Смітник у чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} other {Робити вже нічого: відколи ви поставили цю операцію в чергу, {total, plural, =1 {елемент, на який вона чекала,} one {усі {totalText} елемент, на які вона чекала,} few {усі {totalText} елементи, на які вона чекала,} many {усі {totalText} елементів, на які вона чекала,} other {усі {totalText} елемента, на які вона чекала,}} перемістили або видалили.}}",
+  "fileOperations.sourcesGone.nothingLeftToast": "{platform, select, windows {{type, select, copy {Копіювати вже нічого: відколи ви поставили це копіювання в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} move {Переміщувати вже нічого: відколи ви поставили це переміщення в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} delete {Видаляти вже нічого: відколи ви поставили це видалення в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} trash {Переміщувати в Кошик уже нічого: відколи ви поставили це переміщення в Кошик у чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} other {Робити вже нічого: відколи ви поставили цю операцію в чергу, {total, plural, =1 {елемент, на який вона чекала,} one {усі {totalText} елемент, на які вона чекала,} few {усі {totalText} елементи, на які вона чекала,} many {усі {totalText} елементів, на які вона чекала,} other {усі {totalText} елемента, на які вона чекала,}} перемістили або видалили.}}} other {{type, select, copy {Копіювати вже нічого: відколи ви поставили це копіювання в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} move {Переміщувати вже нічого: відколи ви поставили це переміщення в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} delete {Видаляти вже нічого: відколи ви поставили це видалення в чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} trash {Переміщувати в Смітник уже нічого: відколи ви поставили це переміщення в Смітник у чергу, {total, plural, =1 {елемент, на який воно чекало,} one {усі {totalText} елемент, на які воно чекало,} few {усі {totalText} елементи, на які воно чекало,} many {усі {totalText} елементів, на які воно чекало,} other {усі {totalText} елемента, на які воно чекало,}} перемістили або видалили.} other {Робити вже нічого: відколи ви поставили цю операцію в чергу, {total, plural, =1 {елемент, на який вона чекала,} one {усі {totalText} елемент, на які вона чекала,} few {усі {totalText} елементи, на які вона чекала,} many {усі {totalText} елементів, на які вона чекала,} other {усі {totalText} елемента, на які вона чекала,}} перемістили або видалили.}}}}",
   "@fileOperations.sourcesGone.nothingLeftToast": {
-    "sourceHash": "4d62b7d"
+    "sourceHash": "936d7b4"
   },
   "fileOperations.alreadyGone.one": "Елемента «{name}» уже немає. Мабуть, його перемістила або видалила інша програма.",
   "@fileOperations.alreadyGone.one": {
@@ -1000,9 +1048,9 @@
   "@fileOperations.rollbackConfirm.bodyStopAndMoveBack": {
     "sourceHash": "a058f98"
   },
-  "fileOperations.rollbackConfirm.titleFinish": "Завершити відкочування?",
-  "@fileOperations.rollbackConfirm.titleFinish": {
-    "sourceHash": "cfc998a"
+  "fileOperations.rollbackConfirm.titleRest": "Відкотити решту?",
+  "@fileOperations.rollbackConfirm.titleRest": {
+    "sourceHash": "08a5c9b"
   },
   "fileOperations.rollbackConfirm.bodyUndoByDeleting": "Буде видалено файли й папки, які створила операція. Cmdr пропускає все, у чому не впевнений, тож дещо може залишитися.",
   "@fileOperations.rollbackConfirm.bodyUndoByDeleting": {
@@ -1016,6 +1064,10 @@
   "@fileOperations.rollbackConfirm.bodyUndoByRenamingBack": {
     "sourceHash": "37932e7"
   },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTags": "Файлам буде повернуто теги, які вони мали раніше. Cmdr пропускає кожен файл, теги якого відтоді змінилися, тож деякі файли можуть залишитися з теперішніми тегами.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTags": {
+    "sourceHash": "9dc7b0d"
+  },
   "fileOperations.rollbackConfirm.leaveAsIs": "Залишити як є",
   "@fileOperations.rollbackConfirm.leaveAsIs": {
     "sourceHash": "2352119"
@@ -1028,9 +1080,33 @@
   "@fileOperations.rollbackConfirm.rollBack": {
     "sourceHash": "931f703"
   },
-  "fileOperations.rollbackConfirm.finishRollBack": "Завершити відкочування",
-  "@fileOperations.rollbackConfirm.finishRollBack": {
-    "sourceHash": "dbe3771"
+  "fileOperations.rollbackConfirm.rollBackRest": "Відкотити решту",
+  "@fileOperations.rollbackConfirm.rollBackRest": {
+    "sourceHash": "f954882"
+  },
+  "fileOperations.rollbackConfirm.titleSelected": "Відкотити вибрані елементи?",
+  "@fileOperations.rollbackConfirm.titleSelected": {
+    "sourceHash": "94d4cad"
+  },
+  "fileOperations.rollbackConfirm.rollBackSelected": "Відкотити вибрані",
+  "@fileOperations.rollbackConfirm.rollBackSelected": {
+    "sourceHash": "32a94c5"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": "Буде видалено вибрані файли й папки, які створила операція. Cmdr пропускає все, у чому не впевнений, тож дещо може залишитися.",
+  "@fileOperations.rollbackConfirm.bodyUndoByDeletingSelected": {
+    "sourceHash": "a2ed919"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": "Вибрані файли буде повернуто туди, звідки їх перемістили. Cmdr пропускає все, у чому не впевнений, тож дещо може залишитися там, де є.",
+  "@fileOperations.rollbackConfirm.bodyUndoByMovingBackSelected": {
+    "sourceHash": "b90e365"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": "Вибраним файлам буде повернуто старі назви. Cmdr пропускає все, у чому не впевнений, тож деякі файли можуть залишитися з теперішніми назвами.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRenamingBackSelected": {
+    "sourceHash": "2d2606f"
+  },
+  "fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": "Вибраним файлам буде повернуто теги, які вони мали раніше. Cmdr пропускає кожен файл, теги якого відтоді змінилися, тож деякі файли можуть залишитися з теперішніми тегами.",
+  "@fileOperations.rollbackConfirm.bodyUndoByRestoringTagsSelected": {
+    "sourceHash": "e388f91"
   },
   "fileOperations.cancelRollback.doneDeleting": "{count, plural, =1 {Видалено елемент, який записав Cmdr.} one {Видалено все, що записав Cmdr: {countText} елемент.} few {Видалено все, що записав Cmdr: {countText} елементи.} many {Видалено все, що записав Cmdr: {countText} елементів.} other {Видалено все, що записав Cmdr: {countText} елемента.}}",
   "@fileOperations.cancelRollback.doneDeleting": {
@@ -1072,49 +1148,49 @@
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
   },
-  "fileOperations.cancelRollback.reason.drift.counted": "Залишено як є {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}: їх змінили вже після того, як Cmdr їх туди помістив.",
+  "fileOperations.cancelRollback.reason.drift.counted": "{count, plural, one {Залишено як є: {countText} елемент, який змінили вже після того, як Cmdr його туди помістив.} few {Залишено як є: {countText} елементи, які змінили вже після того, як Cmdr їх туди помістив.} many {Залишено як є: {countText} елементів, які змінили вже після того, як Cmdr їх туди помістив.} other {Залишено як є: {countText} елемента, які змінили вже після того, як Cmdr їх туди помістив.}}",
   "@fileOperations.cancelRollback.reason.drift.counted": {
-    "sourceHash": "233b2f5"
+    "sourceHash": "b7514e3"
   },
   "fileOperations.cancelRollback.reason.unverifiable.named": "Залишено як є: {name}. Cmdr не вдалося перевірити, чи цей елемент змінювали.",
   "@fileOperations.cancelRollback.reason.unverifiable.named": {
     "sourceHash": "3e553b2"
   },
-  "fileOperations.cancelRollback.reason.unverifiable.counted": "Залишено як є {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}: Cmdr не вдалося перевірити, чи їх змінювали.",
+  "fileOperations.cancelRollback.reason.unverifiable.counted": "{count, plural, one {Залишено як є: {countText} елемент. Cmdr не вдалося перевірити, чи були зміни.} few {Залишено як є: {countText} елементи. Cmdr не вдалося перевірити, чи були зміни.} many {Залишено як є: {countText} елементів. Cmdr не вдалося перевірити, чи були зміни.} other {Залишено як є: {countText} елемента. Cmdr не вдалося перевірити, чи були зміни.}}",
   "@fileOperations.cancelRollback.reason.unverifiable.counted": {
-    "sourceHash": "25fe620"
+    "sourceHash": "f352e13"
   },
   "fileOperations.cancelRollback.reason.spotTaken.named": "Залишено на місці: {name}. На старому місці цього елемента тепер є щось інше.",
   "@fileOperations.cancelRollback.reason.spotTaken.named": {
     "sourceHash": "5e38d8d"
   },
-  "fileOperations.cancelRollback.reason.spotTaken.counted": "Залишено на місці {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}: на їхньому старому місці тепер є щось інше.",
+  "fileOperations.cancelRollback.reason.spotTaken.counted": "{count, plural, one {Залишено на місці: {countText} елемент, на старому місці якого тепер є щось інше.} few {Залишено на місці: {countText} елементи, на старих місцях яких тепер є щось інше.} many {Залишено на місці: {countText} елементів, на старих місцях яких тепер є щось інше.} other {Залишено на місці: {countText} елемента, на старих місцях яких тепер є щось інше.}}",
   "@fileOperations.cancelRollback.reason.spotTaken.counted": {
-    "sourceHash": "a55ac9a"
+    "sourceHash": "aae0dc9"
   },
   "fileOperations.cancelRollback.reason.folderNotEmpty.named": "Залишено як є папку {name}: у ній тепер щось є.",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.named": {
     "sourceHash": "b487d24"
   },
-  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "Залишено як є {countText} {count, plural, one {папку} few {папки} many {папок} other {папки}}: у них тепер щось є.",
+  "fileOperations.cancelRollback.reason.folderNotEmpty.counted": "{count, plural, one {Залишено як є: {countText} папка, у якій тепер щось є.} few {Залишено як є: {countText} папки, у яких тепер щось є.} many {Залишено як є: {countText} папок, у яких тепер щось є.} other {Залишено як є: {countText} папки, у яких тепер щось є.}}",
   "@fileOperations.cancelRollback.reason.folderNotEmpty.counted": {
-    "sourceHash": "d2c9f56"
+    "sourceHash": "fed8255"
   },
   "fileOperations.cancelRollback.reason.failed.named": "Не вдалося відмінити зміни: {name}. Можливо, диск цього елемента відʼєднано або він доступний лише для читання.",
   "@fileOperations.cancelRollback.reason.failed.named": {
     "sourceHash": "d22eda5"
   },
-  "fileOperations.cancelRollback.reason.failed.counted": "Не вдалося відмінити зміни для {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}. Можливо, їхній диск відʼєднано або він доступний лише для читання.",
+  "fileOperations.cancelRollback.reason.failed.counted": "{count, plural, one {Не вдалося відмінити зміни: {countText} елемент. Можливо, диск відʼєднано або він доступний лише для читання.} few {Не вдалося відмінити зміни: {countText} елементи. Можливо, диск відʼєднано або він доступний лише для читання.} many {Не вдалося відмінити зміни: {countText} елементів. Можливо, диск відʼєднано або він доступний лише для читання.} other {Не вдалося відмінити зміни: {countText} елемента. Можливо, диск відʼєднано або він доступний лише для читання.}}",
   "@fileOperations.cancelRollback.reason.failed.counted": {
-    "sourceHash": "fa172fb"
+    "sourceHash": "69b4096"
   },
   "fileOperations.cancelRollback.reason.locked.named": "Залишено на місці: {name}. Цей елемент замкнений, і Cmdr не може його відімкнути.",
   "@fileOperations.cancelRollback.reason.locked.named": {
     "sourceHash": "5d36672"
   },
-  "fileOperations.cancelRollback.reason.locked.counted": "Залишено на місці {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}: їх замкнено, і Cmdr не може їх відімкнути.",
+  "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {Залишено на місці: {countText} замкнений елемент, який Cmdr не може відімкнути.} few {Залишено на місці: {countText} замкнені елементи, які Cmdr не може відімкнути.} many {Залишено на місці: {countText} замкнених елементів, які Cmdr не може відімкнути.} other {Залишено на місці: {countText} замкненого елемента, які Cmdr не може відімкнути.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
-    "sourceHash": "4830a5e"
+    "sourceHash": "17d44dd"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Не вдалося видалити незавершену копію в місці призначення: {name}. Її можна видалити без ризику, а Cmdr спробує ще раз, коли наступного разу підʼєднається туди.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1228,9 +1304,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "Зберегти пароль у Вʼязці ключів",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Зберегти пароль у Вʼязці ключів} windows {Запамʼятати пароль} other {Зберегти пароль у вʼязці ключів}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "3fd7384"
+    "sourceHash": "42237e1"
   },
   "fileOperations.resticPassword.checking": "Перевірка пароля…",
   "@fileOperations.resticPassword.checking": {
@@ -1248,13 +1324,13 @@
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Назва папки задовга (байтів: {byteCount}/{maxBytes})} other {Назва файлу задовга (байтів: {byteCount}/{maxBytes})}}",
+  "fileOperations.validation.nameTooLong": "{kind, select, folder {Назва папки задовга ({byteCount}/{maxBytes} {max, plural, one {байт} few {байти} many {байтів} other {байта}})} other {Назва файлу задовга ({byteCount}/{maxBytes} {max, plural, one {байт} few {байти} many {байтів} other {байта}})}}",
   "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "76a85fd"
+    "sourceHash": "4978a6f"
   },
-  "fileOperations.validation.pathTooLong": "Повний шлях задовгий (байтів: {byteCount}/{maxBytes})",
+  "fileOperations.validation.pathTooLong": "Повний шлях задовгий ({byteCount}/{maxBytes} {max, plural, one {байт} few {байти} many {байтів} other {байта}})",
   "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "1658c7a"
+    "sourceHash": "9aa3b43"
   },
   "fileOperations.validation.extensionChangeBlocked": "Змінювати розширення файлу не дозволено (було «{oldExt}»)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1272,21 +1348,25 @@
   "@fileOperations.validation.pathEmpty": {
     "sourceHash": "c7afbbc"
   },
-  "fileOperations.validation.pathNotAbsolute": "Шлях має бути абсолютним (починатися з /)",
+  "fileOperations.validation.pathNotAbsolute": "{platform, select, windows {Шлях має бути абсолютним (починатися з літери диска, як-от C:\\, або зі спільної папки, як-от \\\\server\\share)} other {Шлях має бути абсолютним (починатися з /)}}",
   "@fileOperations.validation.pathNotAbsolute": {
-    "sourceHash": "3c08374"
+    "sourceHash": "f910f77"
+  },
+  "fileOperations.validation.pathShareMissing": "Додайте після назви сервера назву спільної папки, наприклад \\\\сервер\\папка",
+  "@fileOperations.validation.pathShareMissing": {
+    "sourceHash": "53f173e"
   },
   "fileOperations.validation.pathNullChar": "Шлях містить нульовий символ",
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Шлях задовгий (байтів: {byteCount}/{maxBytes})",
+  "fileOperations.validation.pathTotalTooLong": "Шлях задовгий ({byteCount}/{maxBytes} {max, plural, one {байт} few {байти} many {байтів} other {байта}})",
   "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "30aca7d"
+    "sourceHash": "dd75780"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Назва однієї з папок у шляху задовга (байтів: {byteCount}/{maxBytes})",
+  "fileOperations.validation.pathSegmentTooLong": "Назва однієї з папок у шляху задовга ({byteCount}/{maxBytes} {max, plural, one {байт} few {байти} many {байтів} other {байта}})",
   "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "75b2602"
+    "sourceHash": "c0773d3"
   },
   "fileOperations.transferTree.treeLabel": "Файли в цій операції",
   "@fileOperations.transferTree.treeLabel": {

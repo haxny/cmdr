@@ -125,6 +125,17 @@ pub enum VolumeConnection {
     /// ❗ Not [`NeedsCredentials`](Self::NeedsCredentials), whose prompt doesn't say what
     /// happened: usually a wrong password, rarely something tampering with the connection.
     GuestSessionRefused,
+    /// SMB: "Always require SMB encryption" is on and a reconnect's session can't encrypt, so
+    /// the backend refused it. The reconnect manager stops its backoff (the server answers the
+    /// same until it or the setting changes), and the pane says why and offers the setting.
+    EncryptionRequired,
+    /// SMB: a reconnect's server didn't confirm the security settings it agreed on, so the
+    /// backend closed the session (a misbehaving server, or someone tampering with the
+    /// connection). The reconnect manager stops its backoff and the pane says why.
+    NegotiationInvalid,
+    /// SMB: the share only accepts encrypted connections, and a reconnect's session agreed on no
+    /// way to encrypt. The reconnect manager stops its backoff and the pane says why.
+    EncryptionUnavailable,
 }
 
 /// Typed `volume-connection-changed` Tauri event. The frontend reconnect manager
@@ -180,6 +191,11 @@ pub struct SmbFellBackToOsMount {
     /// sentence that names the server: `BlockedByThisMac` says what Cmdr couldn't
     /// connect to.
     pub display_name: String,
+    /// `BlockedByThisMac` on the first launch after an update, when the cause is
+    /// almost always macOS's Local Network permission still pinned to the old
+    /// binary (#1019), so the notice names the update and the switch. `false`
+    /// for every other reason, and always on an OS without that permission.
+    pub after_update: bool,
 }
 
 /// Typed `smb-os-mount-notice-withdrawn` Tauri event: the notice a

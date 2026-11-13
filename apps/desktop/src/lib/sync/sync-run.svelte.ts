@@ -92,7 +92,11 @@ class SyncRunState {
   /** `startSyncRun` is on its way: the run's events already count. */
   private starting = false
 
-  constructor(private readonly deps: SyncRunDeps) {}
+  private readonly deps: SyncRunDeps
+
+  constructor(deps: SyncRunDeps) {
+    this.deps = deps
+  }
 
   async open(): Promise<void> {
     const { ipc } = this.deps

@@ -24,99 +24,19 @@ import type {
   TurnStats,
 } from '#lib/ipc/bindings.js'
 import { managedAiRefusalMessage } from '#lib/managed-policy/ai-refusal.js'
-import { formatTokenCount, totalTokens } from './ask-cmdr-cost'
+import { formatTokenCount, tokensTooltip, totalTokens } from './ask-cmdr-cost'
 import type { RailToolCall } from './ask-cmdr-messages'
 import { outcomeOk, placeName, type PathTarget } from './ask-cmdr-tool-line'
-
-/**
- * A tool line's label keys: present tense while it runs, past tense once it's done, and, where
- * the past tense would claim a success a refusal didn't have ("Saved a note"), the words for
- * having tried.
- */
-interface PhaseKeys {
-  doing: MessageKey
-  done: MessageKey
-  tried?: MessageKey
-}
-
-/** Param-less label keys per read-only tool: what a line says when its subject names nothing. */
-const TOOL_LABEL_KEYS: Partial<Record<string, PhaseKeys>> = {
-  app_state: { doing: 'askCmdr.tool.appState.doing', done: 'askCmdr.tool.appState.done' },
-  list_dir: { doing: 'askCmdr.tool.listDir.doing', done: 'askCmdr.tool.listDir.done' },
-  list_pane_files: { doing: 'askCmdr.tool.listDir.doing', done: 'askCmdr.tool.listDir.done' },
-  important_folders: { doing: 'askCmdr.tool.importantFolders.doing', done: 'askCmdr.tool.importantFolders.done' },
-  folder_importance: { doing: 'askCmdr.tool.folderImportance.doing', done: 'askCmdr.tool.folderImportance.done' },
-  list_volumes: { doing: 'askCmdr.tool.listVolumes.doing', done: 'askCmdr.tool.listVolumes.done' },
-  inspect_file: { doing: 'askCmdr.tool.inspectFile.doing', done: 'askCmdr.tool.inspectFile.done' },
-  operations_list: { doing: 'askCmdr.tool.operationsList.doing', done: 'askCmdr.tool.operationsList.done' },
-  operations_get: { doing: 'askCmdr.tool.operationsGet.doing', done: 'askCmdr.tool.operationsGet.done' },
-  search: { doing: 'askCmdr.tool.search.doing', done: 'askCmdr.tool.search.done' },
-  search_photos: { doing: 'askCmdr.tool.searchPhotos.doing', done: 'askCmdr.tool.searchPhotos.done' },
-  image_facts: { doing: 'askCmdr.tool.imageFacts.doing', done: 'askCmdr.tool.imageFacts.done' },
-  propose_rename_plan: { doing: 'askCmdr.tool.proposeRenamePlan.doing', done: 'askCmdr.tool.proposeRenamePlan.done' },
-  list_suggestions: { doing: 'askCmdr.tool.listSuggestions.doing', done: 'askCmdr.tool.listSuggestions.done' },
-  get_suggestion_group: {
-    doing: 'askCmdr.tool.getSuggestionGroup.doing',
-    done: 'askCmdr.tool.getSuggestionGroup.done',
-  },
-  propose_suggestions: { doing: 'askCmdr.tool.proposeSuggestions.doing', done: 'askCmdr.tool.proposeSuggestions.done' },
-  propose_server: { doing: 'askCmdr.tool.proposeServer.doing', done: 'askCmdr.tool.proposeServer.done' },
-  nothing_to_suggest: {
-    doing: 'askCmdr.tool.nothingToSuggest.doing',
-    done: 'askCmdr.tool.nothingToSuggest.done',
-  },
-  memory_write: {
-    doing: 'askCmdr.tool.memoryWrite.doing',
-    done: 'askCmdr.tool.memoryWrite.done',
-    tried: 'askCmdr.tool.memoryWrite.tried',
-  },
-  memory_edit: {
-    doing: 'askCmdr.tool.memoryEdit.doing',
-    done: 'askCmdr.tool.memoryEdit.done',
-    tried: 'askCmdr.tool.memoryEdit.tried',
-  },
-  connect_volume: {
-    doing: 'askCmdr.tool.connectVolume.doing',
-    done: 'askCmdr.tool.connectVolume.done',
-    tried: 'askCmdr.tool.connectVolume.tried',
-  },
-}
-
-const UNKNOWN_TOOL_KEYS: PhaseKeys = { doing: 'askCmdr.tool.unknown.doing', done: 'askCmdr.tool.unknown.done' }
-
-const LIST_FOLDER_KEYS: PhaseKeys = {
-  doing: 'askCmdr.tool.listDir.folder.doing',
-  done: 'askCmdr.tool.listDir.folder.done',
-}
-
-/** Label keys that name one folder, per tool whose subject is a `folder`. */
-const FOLDER_KEYS: Partial<Record<string, PhaseKeys>> = {
-  list_dir: LIST_FOLDER_KEYS,
-  folder_importance: {
-    doing: 'askCmdr.tool.folderImportance.folder.doing',
-    done: 'askCmdr.tool.folderImportance.folder.done',
-  },
-}
-
-/** Label keys that name the first of a call's files, per tool whose subject is `files`. */
-const FILES_KEYS: Partial<Record<string, PhaseKeys>> = {
-  inspect_file: { doing: 'askCmdr.tool.inspectFile.files.doing', done: 'askCmdr.tool.inspectFile.files.done' },
-  image_facts: { doing: 'askCmdr.tool.imageFacts.files.doing', done: 'askCmdr.tool.imageFacts.files.done' },
-}
-
-/** Label keys that name a note file, per tool whose subject is a `memoryFile`. */
-const MEMORY_FILE_KEYS: Partial<Record<string, PhaseKeys>> = {
-  memory_write: {
-    doing: 'askCmdr.tool.memoryWrite.file.doing',
-    done: 'askCmdr.tool.memoryWrite.file.done',
-    tried: 'askCmdr.tool.memoryWrite.file.tried',
-  },
-  memory_edit: {
-    doing: 'askCmdr.tool.memoryEdit.file.doing',
-    done: 'askCmdr.tool.memoryEdit.file.done',
-    tried: 'askCmdr.tool.memoryEdit.file.tried',
-  },
-}
+import {
+  FILES_KEYS,
+  FOLDER_KEYS,
+  LIST_FOLDER_KEYS,
+  MEMORY_FILE_KEYS,
+  PLACE_KEYS,
+  TOOL_LABEL_KEYS,
+  UNKNOWN_TOOL_KEYS,
+  type PhaseKeys,
+} from './ask-cmdr-tool-label-keys'
 
 /** A path a tool line names, and how the line shows it. */
 export interface LinePlace extends PathTarget {
@@ -192,6 +112,42 @@ function searchWords(subject: SubjectOf<'search'>): SubjectWords | null {
   return { keys, params: { placesText, folders }, places }
 }
 
+const READ_RESOURCE_TRIED: MessageKey = 'askCmdr.tool.readResource.tried'
+
+/** Which of Cmdr's own views a `read_resource` read: a person should see their logs being read. */
+const RESOURCE_KEYS: Record<SubjectOf<'resource'>['view'], PhaseKeys> = {
+  state: {
+    doing: 'askCmdr.tool.readResource.state.doing',
+    done: 'askCmdr.tool.readResource.state.done',
+    tried: READ_RESOURCE_TRIED,
+  },
+  dialogs: {
+    doing: 'askCmdr.tool.readResource.dialogs.doing',
+    done: 'askCmdr.tool.readResource.dialogs.done',
+    tried: READ_RESOURCE_TRIED,
+  },
+  indexing: {
+    doing: 'askCmdr.tool.readResource.indexing.doing',
+    done: 'askCmdr.tool.readResource.indexing.done',
+    tried: READ_RESOURCE_TRIED,
+  },
+  importance: {
+    doing: 'askCmdr.tool.readResource.importance.doing',
+    done: 'askCmdr.tool.readResource.importance.done',
+    tried: READ_RESOURCE_TRIED,
+  },
+  settings: {
+    doing: 'askCmdr.tool.readResource.settings.doing',
+    done: 'askCmdr.tool.readResource.settings.done',
+    tried: READ_RESOURCE_TRIED,
+  },
+  logs: {
+    doing: 'askCmdr.tool.readResource.logs.doing',
+    done: 'askCmdr.tool.readResource.logs.done',
+    tried: READ_RESOURCE_TRIED,
+  },
+}
+
 /**
  * The words each subject gives its line, or `null` to keep the tool's param-less label (a subject
  * that names nothing worth saying, or one this tool doesn't word). A `Record` over every kind, so
@@ -207,6 +163,7 @@ const SUBJECT_WORDS: { [K in ToolSubject['kind']]: (subject: SubjectOf<K>, tool:
     return placeWords(keys, folderPlace(subject.folder))
   },
   folder: (subject, tool) => placeWords(FOLDER_KEYS[tool], folderPlace(subject.path)),
+  place: (subject, tool) => placeWords(PLACE_KEYS[tool], folderPlace(subject.path)),
   files: (subject, tool) => {
     const words = placeWords(FILES_KEYS[tool], linePlace(subject.firstPath, 'file'))
     const others = Math.max(subject.count - 1, 0)
@@ -242,6 +199,12 @@ const SUBJECT_WORDS: { [K in ToolSubject['kind']]: (subject: SubjectOf<K>, tool:
     return { keys, params: { name: subject.name } }
   },
   panes: noWords,
+  nothing: noWords,
+  // The label reads the same in either pane.
+  pane: noWords,
+  // An id is a token (`appearance.theme`), not the name the person knows the setting by.
+  setting: noWords,
+  resource: (subject) => ({ keys: RESOURCE_KEYS[subject.view], params: {} }),
   importantFolders: noWords,
   drives: noWords,
   // A volume id is a token (`smb-192-168-1-5-…`), not a name a person knows the server by.
@@ -280,6 +243,7 @@ export function toolLineLabel(call: RailToolCall): LineLabel {
 
 function phaseKey(keys: PhaseKeys, call: RailToolCall): MessageKey {
   if (call.running) return keys.doing
+  if (keys.waiting !== undefined && call.outcome?.kind === 'awaitingPerson') return keys.waiting
   if (keys.tried !== undefined && call.outcome !== null && !outcomeOk(call.outcome)) return keys.tried
   return keys.done
 }
@@ -293,8 +257,11 @@ export function lineLabelText(label: LineLabel): string {
 
 const REFUSAL_KEYS: Record<Exclude<RefusalReason['kind'], 'memory'>, MessageKey> = {
   toolUnavailable: 'askCmdr.tool.outcome.toolUnavailable',
+  inBackground: 'askCmdr.tool.outcome.inBackground',
   repeatedCall: 'askCmdr.tool.outcome.repeatedCall',
   problem: 'askCmdr.tool.outcome.problem',
+  declined: 'askCmdr.tool.outcome.declined',
+  protected: 'askCmdr.tool.outcome.protected',
 }
 
 const MEMORY_REFUSAL_KEYS: Record<MemoryRefusalKind, MessageKey> = {
@@ -392,6 +359,8 @@ const OUTCOME_TEXT: { [K in ToolOutcome['kind']]: (outcome: OutcomeOf<K>) => str
   indexUnavailable: (outcome) => tString(INDEX_UNAVAILABLE_KEYS[outcome.reason]),
   staged: (outcome) => tString('askCmdr.tool.outcome.staged', counts(outcome.count)),
   notStaged: () => tString('askCmdr.tool.outcome.notStaged'),
+  awaitingPerson: () => tString('askCmdr.tool.outcome.awaitingPerson'),
+  outcomeUnknown: () => tString('askCmdr.tool.outcome.outcomeUnknown'),
   refused: ({ reason }) =>
     tString(reason.kind === 'memory' ? MEMORY_REFUSAL_KEYS[reason.refusal] : REFUSAL_KEYS[reason.kind]),
   locationMiss: ({ miss }) => tString(MISS_KEYS[miss]),
@@ -432,13 +401,11 @@ export function turnStatsText(stats: TurnStats | null): string | null {
   return stats.stopped === true ? tString('askCmdr.turnStats.stopped', { summary }) : summary
 }
 
-/** The exact token count behind a stats line's compact one ("194,776 tokens"), or `undefined`
- * when the line already shows it exactly. */
+/** The exact token count behind a stats line's compact one, with the cached share ("194,776
+ * tokens, 160,002 of them cached"), or `undefined` when the line already says it all. */
 export function turnStatsTokensTooltip(stats: TurnStats | null): string | undefined {
   if (stats === null || stats.toolCalls === 0) return undefined
-  const tokens = totalTokens(stats)
-  if (formatTokenCount(tokens) === formatInteger(tokens)) return undefined
-  return tString('askCmdr.cost.tokens', { count: tokens, countText: formatInteger(tokens) })
+  return tokensTooltip(totalTokens(stats), stats.cacheReadTokens ?? 0)
 }
 
 /**
@@ -490,6 +457,9 @@ const ERROR_KEYS: Record<AskCmdrErrorKind, MessageKey> = {
   timeout: 'askCmdr.error.timeout',
   authFailed: 'askCmdr.error.authFailed',
   rateLimited: 'askCmdr.error.rateLimited',
+  modelNotInPlan: 'askCmdr.error.modelNotInPlan.unnamed',
+  requestTooLarge: 'askCmdr.error.requestTooLarge.unnamed',
+  providerBusy: 'askCmdr.error.providerBusy.unnamed',
   budgetExhausted: 'askCmdr.error.budgetExhausted',
   repeatedToolCall: 'askCmdr.error.repeatedToolCall',
   unfinishedReply: 'askCmdr.error.unfinishedReply',
@@ -499,11 +469,26 @@ const ERROR_KEYS: Record<AskCmdrErrorKind, MessageKey> = {
 /**
  * The friendly, honest message for a typed turn failure (never the words error/failed). The
  * organization's refusal names the rule that refused (`managed`, from the backend) through the
- * shared copy map, so "only on-device AI" never reads as "doesn't allow this AI service".
+ * shared copy map, so "only on-device AI" never reads as "doesn't allow this AI service". A plan too
+ * small for one request names the provider (`provider`, the preset's brand name, when it has one),
+ * so it reads as that provider's limit, not as Cmdr's problem. A plan that lacks the model names the
+ * provider the same way, so it doesn't read as the provider being busy, and so does a provider that
+ * stayed busy through every retry, so it reads as theirs and passing.
  */
-export function errorMessage(kind: AskCmdrErrorKind, managed?: ManagedAiRefusal | null): string {
+export function errorMessage(kind: AskCmdrErrorKind, managed?: ManagedAiRefusal | null, provider?: string): string {
   if (kind === 'managedByOrganization' && managed) return managedAiRefusalMessage(managed)
+  if (kind === 'requestTooLarge' && provider) return tString('askCmdr.error.requestTooLarge.named', { provider })
+  if (kind === 'modelNotInPlan' && provider) return tString('askCmdr.error.modelNotInPlan.named', { provider })
+  if (kind === 'providerBusy' && provider) return tString('askCmdr.error.providerBusy.named', { provider })
   return tString(ERROR_KEYS[kind])
+}
+
+/** The bubble's status line while the provider is overloaded and the turn waits to try again:
+ * that it's busy, naming it when it has a name, and which try comes next. */
+export function providerBusyMessage(busy: { attempt: number; attempts: number; provider?: string }): string {
+  const counts = { attemptText: formatInteger(busy.attempt), attemptsText: formatInteger(busy.attempts) }
+  if (busy.provider) return tString('askCmdr.providerBusy.named', { provider: busy.provider, ...counts })
+  return tString('askCmdr.providerBusy.unnamed', counts)
 }
 
 const EVIDENCE_KEYS: Record<RenameEvidenceSource, MessageKey> = {

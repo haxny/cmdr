@@ -25,6 +25,9 @@ import type {
 } from './types'
 import { SettingValidationError } from './types'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+import { getPlatform, hasCapability } from '#lib/platform/index.js'
+import { resolveDefault } from './platform-default'
 import { appearanceSettings } from './definitions/appearance'
 import { behaviorSettings } from './definitions/behavior'
 import { indexingSettings } from './definitions/indexing'
@@ -78,6 +81,7 @@ function resolveOption(opt: EnumOptionSource | EnumOption): EnumOption {
     },
   }
   if (opt.icon !== undefined) out.icon = opt.icon
+  if (opt.needsCapability !== undefined) out.needsCapability = opt.needsCapability
   if (opt.descriptionKey !== undefined) {
     const descKey = opt.descriptionKey
     Object.defineProperty(out, 'description', { enumerable: true, get: () => tString(descKey) })
@@ -96,7 +100,7 @@ function resolveConstraints(c: SettingConstraintsSource | undefined): SettingCon
 /** Turns an authored source into a `SettingDefinition` with resolved copy. */
 function resolveDefinition(src: SettingDefinitionSource): SettingDefinition {
   // `labelKey` / `cardKey` stay on the definition (in `rest`): search indexes them in other languages.
-  const { descriptionKey, constraints, ...rest } = src
+  const { descriptionKey, descriptionWithKey, constraints, ...rest } = src
   const { labelKey, cardKey } = rest
   const def = {
     ...rest,
@@ -105,6 +109,9 @@ function resolveDefinition(src: SettingDefinitionSource): SettingDefinition {
       return tString(labelKey)
     },
     get description() {
+      // A key a hint names must run the command (`shortcutAsText` reads live keys).
+      const combo = descriptionWithKey && shortcutAsText(descriptionWithKey.commandId, 'settingDescription')
+      if (descriptionWithKey && combo !== undefined) return tString(descriptionWithKey.key, { combo })
       return descriptionKey === undefined ? '' : tString(descriptionKey)
     },
     get card() {
@@ -153,12 +160,13 @@ export function getAdvancedSettings(): SettingDefinition[] {
 }
 
 /**
- * Get the default value for a setting.
+ * Get the default value for a setting, on this platform (a `platformDefault` resolves to the
+ * running OS's arm on every call).
  */
 export function getDefaultValue<K extends SettingId>(id: K): SettingsValues[K] {
   const def = registryMap.get(id)
   if (!def) throw new Error(`Unknown setting: ${id}`)
-  return def.default as SettingsValues[K]
+  return resolveDefault(def.default, getPlatform()) as SettingsValues[K]
 }
 
 // ============================================================================
@@ -286,6 +294,36 @@ export interface SettingsSection {
 }
 
 /**
+ * Whether `value` names an option of `id` that this OS doesn't offer (`needsCapability`): a real
+ * option, on a build that can't honor it. Asked at call time, since a test switches capabilities.
+ */
+export function unofferedOption(id: string, value: unknown): boolean {
+  const option = registryMap.get(id)?.constraints?.options?.find((candidate) => candidate.value === value)
+  return option?.needsCapability !== undefined && !hasCapability(option.needsCapability)
+}
+
+/**
+ * {@link validateSettingValue} for a write: also refuses an option this OS doesn't offer. A LOAD
+ * keeps such a value (the file may come from a Mac, and goes back to one), so it validates without
+ * this.
+ */
+export function validateSettingWrite(id: string, value: unknown): void {
+  validateSettingValue(id, value)
+  if (unofferedOption(id, value)) {
+    throw new SettingValidationError(id, `Option '${String(value)}' isn't offered on this OS`)
+  }
+}
+
+/**
+ * Whether `setting` can render on this run: one with `needsCapability` needs this OS to
+ * offer it. The nav tree and the search index both ask this, so a search hit never opens a
+ * missing page.
+ */
+export function settingRendersHere(setting: SettingDefinition): boolean {
+  return setting.needsCapability === undefined || hasCapability(setting.needsCapability)
+}
+
+/**
  * Build the nav tree: every (sub)section that has something to show, in
  * first-appearance order.
  *
@@ -295,6 +333,10 @@ export interface SettingsSection {
  * is action rows (`Servers (SFTP, WebDAV)`), which no setting would otherwise
  * put in the sidebar. So `section.settings` stays controls only, and a row still
  * never decides what renders.
+ *
+ * A setting that can't render on this run ([`settingRendersHere`]) neither lands in a
+ * node nor creates one, so a page whose every visible setting is out (Image indexing
+ * without an image engine) leaves the sidebar.
  */
 export function buildSectionTree(): SettingsSection[] {
   const root: SettingsSection[] = []
@@ -342,6 +384,7 @@ export function buildSectionTree(): SettingsSection[] {
     // Internal-only settings (e.g. `network.firstTriggerDone`) are not nav rows,
     // and don't create one either.
     if (setting.hidden) continue
+    if (!settingRendersHere(setting)) continue
     ensureSection(setting.section).settings.push(setting)
   }
 

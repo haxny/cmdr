@@ -89,10 +89,10 @@ worth knowing before you touch the shell: `pnpm dev` does NOT hot-reload an edit
 server), and the guard's copy comes from the message catalog rather than the HTML. How and why:
 `src/lib/utils/DETAILS.md` § Old-WebKit boot guard.
 
-The bundle's `minimumSystemVersion` in `src-tauri/tauri.conf.json` (10.15) and `build.target` in `vite.config.js`
+The bundle's `minimumSystemVersion` in `src-tauri/tauri.macos.conf.json` (10.15) and `build.target` in `vite.config.js`
 (`safari15`) are the other two halves of the same story: `docs/notes/system-requirements-and-es2025.md`.
 
-The runtime half is `src-tauri/src/platform.rs::macos_at_least`, which anything newer than the 10.15 floor has to ask
+The runtime half is `src-tauri/src/platform/` (`macos_at_least`), which anything newer than the 10.15 floor has to ask
 before touching a selector. **Gotcha:** its `cfg(not(target_os = "macos"))` stub carries `#[allow(dead_code)]` and needs
 it. Every caller sits inside a macOS-only module, so on Linux only the unit test reaches the stub and the non-test lib
 build clippy runs reads it as dead, which fails the `Desktop (Rust)` and Linux E2E jobs while macOS stays green. Don't
@@ -212,6 +212,9 @@ failures):
 - Rust: `cd apps/desktop/src-tauri && cargo nextest run <test_name>`
 - Svelte: `cd apps/desktop && pnpm vitest run -t "<test_name>"`
 - Playwright: see `test/e2e-playwright/DETAILS.md` § "Running a single spec".
+- Types: `pnpm check svelte-check` (TypeScript 7 via `svelte-check --tsgo`; `pnpm check svelte-check-ts6` is the TS 6
+  backstop CI gates on). The `paths` twin of `#lib/*` in `tsconfig.json` exists for `--tsgo`. Why both:
+  `scripts/check/checks/DETAILS.md` § "svelte-check runs on TS 7 with a TS 6 backstop".
 
 Every E2E binary carries the dialog gallery and the i18n capture sink: `test:e2e:playwright:build` and the Linux Docker
 build set `CMDR_E2E_BUILD=1`, which turns on the `__CMDR_E2E_BUILD__` Vite define, and the fixture command behind it
@@ -238,7 +241,7 @@ The repo-wide worktree workflow is in `AGENTS.md` § Workflow. Desktop-specific 
     bare-cargo run after editing `.rs` can be a FALSE green (tests run against stale code). Always
     `find apps/desktop/src-tauri/src -name '*.rs' | xargs touch` before a bare cargo run in a worktree, or use
     `pnpm check` (cache-aware, builds correctly). Don't trust a bare-cargo green right after edits. (Also:
-    `pnpm check rust` does NOT run docs-group checks like `pluralize-noun` — run full `pnpm check` before claiming
+    `pnpm check rust` does NOT run docs-group checks like `pluralize-noun` — run `pnpm check --fast` too before claiming
     green.)
 - CodeGraph: `mkdir -p <worktree>/.codegraph`, `cp -c .codegraph/codegraph.db` and `cp .codegraph/config.json` into it,
   then `(cd <worktree> && codegraph sync)`. Without its own populated `.codegraph`, the worktree session deadlocks

@@ -4,7 +4,7 @@
  * Covers the decoupled conflict UX: the top-level conflict check runs in parallel with
  * the (potentially slow) scan preview, dir-vs-dir collisions classify as merge
  * info rather than conflicts, the file-policy radios show for merges too, the
- * cross-type "Overwrite all" guardrail, and the auto-confirm (MCP) payload
+ * cross-type "Overwrite all" guardrail, and the MCP preset's payload
  * wiring. The volume store, Tauri IPC, and settings are stubbed.
  */
 
@@ -23,6 +23,7 @@ import {
   destinationRootEchoMock,
   makeConflict,
   flushMicrotasks,
+  settleExistsCheck,
   mountDialog,
   radioGroup,
   scanState,
@@ -34,6 +35,7 @@ import {
   pathInput,
   type ConfirmFn,
 } from './test-transfer-dialog-harness'
+import { DEST_CHECK_DEBOUNCE_MS } from './transfer-dest-exists.svelte'
 it('shows a conflict spinner beside the file count only after 100 ms, without a checking row', async () => {
   vi.useFakeTimers()
   try {
@@ -204,7 +206,9 @@ describe('TransferDialog bulk-skip name forwarding', () => {
       captured.preKnown = preKnownConflicts
     }
 
-    mountDialog({ autoConfirm: true, autoConfirmOnConflict: 'skip_all', onConfirm })
+    const target = mountDialog({ presetOnConflict: 'skip_all', onConfirm })
+    await flushMicrotasks()
+    confirmButton(target).click()
     await flushMicrotasks()
 
     expect(captured.preKnown).toEqual(['notes.txt'])
@@ -255,10 +259,10 @@ describe('TransferDialog cross-type overwrite guardrail', () => {
 })
 
 /* ------------------------------------------------------------------------- */
-/* Auto-confirm (MCP) payload wiring                                         */
+/* MCP preset payload wiring                                                 */
 /* ------------------------------------------------------------------------- */
 
-describe('TransferDialog auto-confirm payload', () => {
+describe('TransferDialog MCP preset payload', () => {
   it('maps the MCP onConflict string onto the dispatched resolution', async () => {
     scanVolumeForConflictsMock.mockResolvedValue([
       makeConflict({ sourcePath: 'notes.txt', sourceIsDirectory: false, destIsDirectory: false }),
@@ -273,15 +277,14 @@ describe('TransferDialog auto-confirm payload', () => {
       captured.resolution = conflictResolution
     }
 
-    mountDialog({ autoConfirm: true, autoConfirmOnConflict: 'overwrite_all', onConfirm })
+    const target = mountDialog({ presetOnConflict: 'overwrite_all', onConfirm })
+    await flushMicrotasks()
+    confirmButton(target).click()
     await flushMicrotasks()
 
-    // `overwrite` does NOT wait for the conflict check (only `skip` does — see
-    // "confirm without waiting for the conflict check" below). The names ride along
-    // here because the check has already resolved by dispatch time, and this pins
-    // that we don't blank them just because the policy isn't `skip`. What is NOT
-    // asserted, because it isn't guaranteed: that a still-pending check delays this
-    // dispatch. Under a slow dest listing it dispatches with `[]`, by design.
+    // The names ride along here because the check has already resolved by dispatch
+    // time, and this pins that we don't blank them just because the policy isn't
+    // `skip`.
     expect(captured.preKnown).toEqual(['notes.txt'])
     expect(captured.resolution).toBe('overwrite')
   })
@@ -570,11 +573,6 @@ describe('TransferDialog data-scan-state marker', () => {
 /* Destination path: home long-form + "will be created" warning             */
 /* ------------------------------------------------------------------------- */
 
-async function settleExistsCheck(): Promise<void> {
-  await new Promise<void>((resolve) => setTimeout(resolve, 350))
-  await flushMicrotasks()
-}
-
 describe('TransferDialog destination path', () => {
   it('shows the home dir as its absolute long form when the destination is exactly ~', async () => {
     const target = mountDialog({ destinationPath: '~', currentVolumeId: 'root' })
@@ -620,8 +618,8 @@ describe('TransferDialog destination path', () => {
     destinationExistsMock.mockResolvedValue({ data: false, timedOut: false })
     const target = mountDialog({
       operationType: 'copy',
-      currentVolumeId: 'smb://nas.local/public',
-      destinationPath: 'smb://nas.local/public/brand-new',
+      currentVolumeId: 'smb://testnas.local/public',
+      destinationPath: 'smb://testnas.local/public/brand-new',
     })
     await settleExistsCheck()
 
@@ -649,12 +647,28 @@ describe('TransferDialog destination path', () => {
 
   it('lets the red error win over the yellow warning for an invalid path', async () => {
     destinationExistsMock.mockResolvedValue({ data: false, timedOut: false })
-    const target = mountDialog({ destinationPath: 'relative/path' })
-    await settleExistsCheck()
+    // An invalid path is never probed, so there's no answer to wait for: step the clock past the debounce.
+    vi.useFakeTimers()
+    try {
+      const target = mountDialog({ destinationPath: 'relative/path' })
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(DEST_CHECK_DEBOUNCE_MS)
 
-    // Structurally invalid → red error shows, yellow warning suppressed.
-    expect(target.querySelector('.path-error')).not.toBeNull()
-    expect(target.querySelector('.path-warning')).toBeNull()
+      // Structurally invalid → red error shows, yellow warning suppressed.
+      expect(target.querySelector('.path-error')).not.toBeNull()
+      expect(target.querySelector('.path-warning')).toBeNull()
+      expect(destinationExistsMock).not.toHaveBeenCalled()
+
+      // The same wait probes a valid path, so the silence above is the guard's, not the clock's.
+      const input = pathInput(target)
+      input.value = '/Users/test/brand-new'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(DEST_CHECK_DEBOUNCE_MS)
+      expect(destinationExistsMock).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   describe('a path repeating the place’s own root folder (#164)', () => {
@@ -672,7 +686,7 @@ describe('TransferDialog destination path', () => {
 
     it('names where the path goes and offers the stripped reading, prefilled or typed', async () => {
       // A prefilled path is ambiguous the same way a typed one is: a place rooted
-      // at `/home/bob` can really hold `/home/bob/home/bob/folder`.
+      // at `/home/test_user_5` can really hold `/home/test_user_5/home/test_user_5/folder`.
       destinationRootEchoMock.mockResolvedValue(ECHO)
       const target = mountDialog({ destinationPath: '/srv/data/photos' })
       await settleExistsCheck()
@@ -772,7 +786,7 @@ describe('TransferDialog destination path', () => {
 
   it('stays quiet when the backend can’t tell whether the folder takes writes', async () => {
     destinationWriteAccessMock.mockResolvedValue({ kind: 'unknown' })
-    const target = mountDialog({ destinationPath: '/Volumes/naspi/share' })
+    const target = mountDialog({ destinationPath: '/Volumes/testshare/share' })
     await settleExistsCheck()
 
     expect(target.querySelector('.path-error')).toBeNull()
@@ -830,20 +844,12 @@ describe('TransferDialog compress mode', () => {
     expect(target.querySelector('.path-warning')).toBeNull()
   })
 
-  it('auto-confirm does NOT overwrite an existing archive (surfaces the dialog instead)', async () => {
-    // Auto-confirm (MCP) with the target zip already present: the dialog must NOT
-    // dispatch — it stays open so the user decides.
-    destinationExistsMock.mockResolvedValue({ data: true, timedOut: false })
-    const onConfirm = vi.fn<ConfirmFn>()
-    mountDialog({ operationType: 'compress', autoConfirm: true, onConfirm })
-    await flushMicrotasks()
-    expect(onConfirm).not.toHaveBeenCalled()
-  })
-
-  it('auto-confirm proceeds when the target archive does not exist', async () => {
+  it('a confirm dispatches a compress with no conflict list', async () => {
     destinationExistsMock.mockResolvedValue({ data: false, timedOut: false })
     const onConfirm = vi.fn<ConfirmFn>()
-    mountDialog({ operationType: 'compress', autoConfirm: true, onConfirm })
+    const target = mountDialog({ operationType: 'compress', onConfirm })
+    await flushMicrotasks()
+    confirmButton(target).click()
     await flushMicrotasks()
     expect(onConfirm).toHaveBeenCalledTimes(1)
     // Compress dispatches with an empty conflict list (no multi-file conflicts).
@@ -896,24 +902,19 @@ describe('TransferDialog confirm without waiting for the conflict check', () => 
     expect(onConfirm.mock.calls[0][0].preKnownConflicts).toEqual([])
   })
 
-  it('still waits for the conflict names under the Skip policy (the bulk-skip perf win)', async () => {
-    // `Skip` is the ONE resolution the backend reads `pre_known_conflicts` for, and
-    // only the MCP path can select it before the check lands (the radios don't
-    // render while it runs), so no human is waiting on this await.
-    const pendingCheck = deferred<VolumeConflictInfo[]>()
-    scanVolumeForConflictsMock.mockReturnValue(pendingCheck.promise)
+  it('a preset of Skip waits for its radios rather than holding the confirm back', async () => {
+    // The dest listing never comes back. The press still goes out, and it asks per file:
+    // the preset only counts once the person can see it.
+    scanVolumeForConflictsMock.mockReturnValue(new Promise(() => {}))
 
     const onConfirm = vi.fn<ConfirmFn>()
-    mountDialog({ autoConfirm: true, autoConfirmOnConflict: 'skip_all', onConfirm })
+    const target = mountDialog({ presetOnConflict: 'skip_all', onConfirm })
     await flushMicrotasks()
-
-    expect(onConfirm, 'Skip needs the names upfront, so it waits').not.toHaveBeenCalled()
-
-    pendingCheck.resolve([makeConflict({ sourcePath: 'notes.txt' })])
+    confirmButton(target).click()
     await flushMicrotasks()
 
     expect(onConfirm).toHaveBeenCalledTimes(1)
-    expect(onConfirm.mock.calls[0][0].preKnownConflicts).toEqual(['notes.txt'])
+    expect(onConfirm.mock.calls[0][0].conflictResolution).toBe('stop')
   })
 
   it('disables the confirm button and shows a spinner while a confirm is genuinely pending', async () => {
@@ -941,19 +942,16 @@ describe('TransferDialog confirm without waiting for the conflict check', () => 
   })
 
   it('Cancel during a pending confirm leaves the scan preview alone', async () => {
-    // Skip is the policy that still waits, so it gives us a real in-flight confirm
-    // to fire Cancel against.
-    const pendingCheck = deferred<VolumeConflictInfo[]>()
-    scanVolumeForConflictsMock.mockReturnValue(pendingCheck.promise)
+    // A confirm waits on the preview id, which gives us a real in-flight confirm to
+    // fire Cancel against.
+    const pendingScan = deferred<{ previewId: string }>()
+    startScanPreviewMock.mockReturnValue(pendingScan.promise)
 
     const onConfirm = vi.fn<ConfirmFn>()
     const onCancel = vi.fn()
-    const target = mountDialog({
-      autoConfirm: true,
-      autoConfirmOnConflict: 'skip_all',
-      onConfirm,
-      onCancel,
-    })
+    const target = mountDialog({ onConfirm, onCancel })
+    await flushMicrotasks()
+    confirmButton(target).click()
     await flushMicrotasks()
     expect(onConfirm).not.toHaveBeenCalled()
 
@@ -972,7 +970,7 @@ describe('TransferDialog confirm without waiting for the conflict check', () => 
     expect(cancelScanPreviewMock, 'a confirmed dialog must not free its preview').not.toHaveBeenCalled()
     expect(onCancel, 'the confirm already committed; Cancel is a no-op').not.toHaveBeenCalled()
 
-    pendingCheck.resolve([makeConflict({ sourcePath: 'notes.txt' })])
+    pendingScan.resolve({ previewId: 'preview-1' })
     await flushMicrotasks()
 
     expect(onConfirm).toHaveBeenCalledTimes(1)

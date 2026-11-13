@@ -154,6 +154,39 @@ mod tests;
 	}
 }
 
+// A platform seam picks its macOS arm with `cfg_attr(target_os = "macos", path = …)`, so the
+// arm and the files it pulls in are as absent from the Linux build as a gated module. The Linux
+// arm beside it is not, and still has to gate a macOS-only import.
+func TestRunCfgGate_SkipsTheMacOSArmOfAPlatformSeam(t *testing.T) {
+	seam := func(linuxArm string) string {
+		root := writeCfgGateModuleWorkspace(t, "fn main() {}\n")
+		appSrc := filepath.Join(root, "apps", "desktop", "src-tauri", "src")
+		mustWrite(t, filepath.Join(appSrc, "lib.rs"), `mod commands;
+mod memory;
+#[cfg(target_os = "macos")]
+mod native_drag;
+`)
+		platform := filepath.Join(appSrc, "memory", "platform")
+		mustWrite(t, filepath.Join(appSrc, "memory", "mod.rs"), "mod platform;\n")
+		mustWrite(t, filepath.Join(platform, "mod.rs"), `#[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
+#[cfg_attr(target_os = "linux", path = "linux.rs")]
+mod imp;
+`)
+		mustWrite(t, filepath.Join(platform, "macos", "mod.rs"), "use crate::native_drag::DragSessionLocality;\nmod vm;\n")
+		mustWrite(t, filepath.Join(platform, "macos", "vm.rs"), "use crate::native_drag::DragSessionLocality;\n")
+		mustWrite(t, filepath.Join(platform, "linux.rs"), linuxArm)
+		return root
+	}
+
+	if _, err := RunCfgGate(&CheckContext{RootDir: seam("fn none() {}\n")}); err != nil {
+		t.Fatalf("the macOS arm of a seam and its children need no gate, got: %v", err)
+	}
+	_, err := RunCfgGate(&CheckContext{RootDir: seam("use crate::native_drag::DragSessionLocality;\n")})
+	if err == nil || !strings.Contains(err.Error(), "linux.rs:1") {
+		t.Fatalf("expected the Linux arm's ungated import flagged, got: %v", err)
+	}
+}
+
 // A gated `foo.rs` with its children in a sibling `foo/` (Rust 2018's non-`mod.rs` layout):
 // the directory existing must not hide `foo.rs` itself, which is just as absent from the
 // Linux build.
@@ -171,6 +204,124 @@ mod bulk;
 
 	if _, err := RunCfgGate(&CheckContext{RootDir: root}); err != nil {
 		t.Fatalf("a gated `bulk.rs` beside its `bulk/` dir needs no gate of its own, got: %v", err)
+	}
+}
+
+// A macOS module with a stand-in of the same name for everywhere else: the name resolves in
+// the Linux lane, so naming it outside a gate compiles there. That the stand-in carries
+// what's named is clippy-linux's job; a text scan can't see into it.
+func TestRunCfgGate_IgnoresAMacOSModuleWithAnOffMacOSStandIn(t *testing.T) {
+	root := writeCfgGateModuleWorkspace(t, "use crate::tags_io::enrich_listing;\n\nfn main() {}\n")
+	appSrc := filepath.Join(root, "apps", "desktop", "src-tauri", "src")
+	mustWrite(t, filepath.Join(appSrc, "lib.rs"), `mod commands;
+#[cfg(target_os = "macos")]
+pub mod tags_io;
+#[cfg(not(target_os = "macos"))]
+#[path = "tags_io_off_macos.rs"]
+pub mod tags_io;
+`)
+	mustWrite(t, filepath.Join(appSrc, "tags_io.rs"), "pub fn enrich_listing() {}\n")
+	mustWrite(t, filepath.Join(appSrc, "tags_io_off_macos.rs"), "pub fn enrich_listing() {}\n")
+
+	if _, err := RunCfgGate(&CheckContext{RootDir: root}); err != nil {
+		t.Fatalf("a module with an off-macOS stand-in exists on Linux, got: %v", err)
+	}
+}
+
+// The same name declared once per OS, each arm at its own path (`network::mount`): the Linux
+// declaration is what the Linux lane compiles, so the name isn't macOS-only.
+func TestRunCfgGate_IgnoresAMacOSModuleWithALinuxTwin(t *testing.T) {
+	root := writeCfgGateModuleWorkspace(t, "use crate::mount::MountError;\n\nfn main() {}\n")
+	appSrc := filepath.Join(root, "apps", "desktop", "src-tauri", "src")
+	mustWrite(t, filepath.Join(appSrc, "lib.rs"), `mod commands;
+#[cfg(target_os = "macos")]
+#[path = "mount.rs"]
+pub mod mount;
+#[cfg(target_os = "linux")]
+#[path = "mount_linux.rs"]
+pub mod mount;
+`)
+	mustWrite(t, filepath.Join(appSrc, "mount.rs"), "pub struct MountError;\n")
+	mustWrite(t, filepath.Join(appSrc, "mount_linux.rs"), "pub struct MountError;\n")
+
+	if _, err := RunCfgGate(&CheckContext{RootDir: root}); err != nil {
+		t.Fatalf("a module with a Linux twin exists on Linux, got: %v", err)
+	}
+}
+
+// A twin that never reaches Linux hides nothing: with the name declared for macOS and for
+// Windows only, the Linux lane has no `crate::mount`, and an ungated import of it breaks there.
+func TestRunCfgGate_FlagsAMacOSModuleWhoseOnlyTwinIsWindows(t *testing.T) {
+	root := writeCfgGateModuleWorkspace(t, "use crate::mount::MountError;\n\nfn main() {}\n")
+	appSrc := filepath.Join(root, "apps", "desktop", "src-tauri", "src")
+	mustWrite(t, filepath.Join(appSrc, "lib.rs"), `mod commands;
+#[cfg(target_os = "macos")]
+#[path = "mount.rs"]
+pub mod mount;
+#[cfg(target_os = "windows")]
+#[path = "mount_windows.rs"]
+pub mod mount;
+`)
+	mustWrite(t, filepath.Join(appSrc, "mount.rs"), "pub struct MountError;\n")
+	mustWrite(t, filepath.Join(appSrc, "mount_windows.rs"), "pub struct MountError;\n")
+
+	_, err := RunCfgGate(&CheckContext{RootDir: root})
+	if err == nil || !strings.Contains(err.Error(), "crate::mount") {
+		t.Fatalf("a module with only a Windows twin is absent on Linux, expected it flagged, got: %v", err)
+	}
+}
+
+// One arm per OS, all three: the Linux arm is what keeps the name alive in the Linux lane,
+// whatever sits beside it.
+func TestRunCfgGate_IgnoresAMacOSModuleWithLinuxAndWindowsTwins(t *testing.T) {
+	root := writeCfgGateModuleWorkspace(t, "use crate::mount::MountError;\n\nfn main() {}\n")
+	appSrc := filepath.Join(root, "apps", "desktop", "src-tauri", "src")
+	mustWrite(t, filepath.Join(appSrc, "lib.rs"), `mod commands;
+#[cfg(target_os = "macos")]
+#[path = "mount.rs"]
+pub mod mount;
+#[cfg(target_os = "windows")]
+#[path = "mount_windows.rs"]
+pub mod mount;
+#[cfg(target_os = "linux")]
+#[path = "mount_linux.rs"]
+pub mod mount;
+`)
+	for _, f := range []string{"mount.rs", "mount_windows.rs", "mount_linux.rs"} {
+		mustWrite(t, filepath.Join(appSrc, f), "pub struct MountError;\n")
+	}
+
+	if _, err := RunCfgGate(&CheckContext{RootDir: root}); err != nil {
+		t.Fatalf("a module with a Linux arm among its per-OS twins exists on Linux, got: %v", err)
+	}
+}
+
+func TestGateReachesLinux(t *testing.T) {
+	cases := []struct {
+		attr string
+		want bool
+	}{
+		{`#[cfg(target_os = "linux")]`, true},
+		{`#[cfg(not(target_os = "macos"))]`, true},
+		{`#[cfg(unix)]`, true},
+		{`#[cfg(target_family = "unix")]`, true},
+		{`#[cfg(any(target_os = "windows", target_os = "linux"))]`, true},
+		{`#[cfg(all(unix, not(target_os = "macos")))]`, true},
+		{`#[cfg(feature = "smb")]`, true},
+		{`#[cfg(all(test, target_os = "linux"))]`, true},
+		{`#[path = "mount_linux.rs"]`, true},
+		{`#[cfg(target_os = "windows")]`, false},
+		{`#[cfg(windows)]`, false},
+		{`#[cfg(target_os = "macos")]`, false},
+		{`#[cfg(not(unix))]`, false},
+		{`#[cfg(all(test, target_os = "windows"))]`, false},
+		{`#[cfg(any(target_os = "windows", target_os = "ios"))]`, false},
+		{`#[cfg(target_vendor = "apple")]`, false},
+	}
+	for _, c := range cases {
+		if got := gateReachesLinux(c.attr); got != c.want {
+			t.Errorf("gateReachesLinux(%q) = %v, want %v", c.attr, got, c.want)
+		}
 	}
 }
 

@@ -42,7 +42,7 @@
 //! `outage_volume_test_support_impl.rs` is the `impl Volume` that fires them.
 
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{BackendKind, InMemoryVolume};
+use cmdr_fs::volume::{BackendKind, InMemoryVolume, VolumeError};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -60,11 +60,14 @@ pub(crate) struct OutageVolume {
     lane: String,
     /// Whether the session is up: what `connection_state` reports and what
     /// every call checks first.
-    up: AtomicBool,
+    up: Arc<AtomicBool>,
     /// Whether a reconnect would succeed right now: the server is back.
-    reachable: AtomicBool,
+    reachable: Arc<AtomicBool>,
     /// A reconnect is refused for its credentials, as after a password change.
     needs_sign_in: AtomicBool,
+    /// What every reconnect is refused with, whatever the credentials: the server can't encrypt
+    /// under "Always require SMB encryption", didn't confirm the negotiation, and so on.
+    session_refusal: Mutex<Option<VolumeError>>,
     reconnect_attempts: AtomicUsize,
     /// A reconnect attempt never returns while this is set.
     hang_reconnects: AtomicBool,
@@ -73,6 +76,14 @@ pub(crate) struct OutageVolume {
     opens: AtomicUsize,
     /// Drop the session at the start of this (0-based) read-stream open.
     drop_at_open: Mutex<Option<usize>>,
+    /// The next read stream (an open or a resume) drops the session once it
+    /// has handed out this many bytes, once: a download the network went away
+    /// under, mid-file.
+    drop_mid_read: Mutex<Option<u64>>,
+    /// The offset of every resumed read (`Volume::resume_read_stream`), in order.
+    resumed_at: Mutex<Vec<u64>>,
+    /// Every byte any of its read streams handed out: a file read twice shows.
+    bytes_read: Arc<AtomicU64>,
     writes: AtomicUsize,
     /// Where each write went, in order.
     written: Mutex<Vec<PathBuf>>,
@@ -145,9 +156,13 @@ impl OutageVolume {
         Arc::new(Self {
             inner,
             lane: lane.to_owned(),
-            up: AtomicBool::new(true),
-            reachable: AtomicBool::new(true),
+            up: Arc::new(AtomicBool::new(true)),
+            reachable: Arc::new(AtomicBool::new(true)),
+            drop_mid_read: Mutex::new(None),
+            resumed_at: Mutex::new(Vec::new()),
+            bytes_read: Arc::new(AtomicU64::new(0)),
             needs_sign_in: AtomicBool::new(false),
+            session_refusal: Mutex::new(None),
             reconnect_attempts: AtomicUsize::new(0),
             hang_reconnects: AtomicBool::new(false),
             abandoned_reconnects: AtomicUsize::new(0),
@@ -223,10 +238,31 @@ impl OutageVolume {
         self.needs_sign_in.store(true, Ordering::SeqCst);
     }
 
+    /// Every reconnect from now on is refused with `refusal`, whatever the credentials.
+    pub(crate) fn refuse_sessions_with(&self, refusal: VolumeError) {
+        *self.session_refusal.lock_ignore_poison() = Some(refusal);
+    }
+
     /// The session drops (and the server goes away) the moment read-stream open
     /// number `n` (0-based) starts: a copy FROM the share meets the outage.
     pub(crate) fn drop_at_open(&self, n: usize) {
         *self.drop_at_open.lock_ignore_poison() = Some(n);
+    }
+
+    /// The next read stream drops the session (and the server goes away) once
+    /// it has handed out `bytes`, mid-file.
+    pub(crate) fn drop_mid_read(&self, bytes: u64) {
+        *self.drop_mid_read.lock_ignore_poison() = Some(bytes);
+    }
+
+    /// The offset of every resumed read, in order.
+    pub(crate) fn resumed_at(&self) -> Vec<u64> {
+        self.resumed_at.lock_ignore_poison().clone()
+    }
+
+    /// Every byte its read streams handed out.
+    pub(crate) fn bytes_read(&self) -> u64 {
+        self.bytes_read.load(Ordering::SeqCst)
     }
 
     /// The session drops (and the server goes away) the moment write number

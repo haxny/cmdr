@@ -185,6 +185,11 @@ const review = () => key('S', { metaKey: true, shiftKey: true, code: 'KeyS' })
 const statusLine = (): string => document.querySelector('.status')?.textContent ?? ''
 const dialogTitle = (): string => dialog()?.querySelector('h2, [id$="-title"]')?.textContent.trim() ?? ''
 
+import { beforeEach as beforeEachTest } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
+
+beforeEachTest(() => withPlatform('macos'))
+
 describe('the Tags window’s function keys', () => {
   it.each([
     ['F4', {}, 'Find and replace'],
@@ -826,7 +831,7 @@ describe('⌘⏎ and ⌘S write at once', () => {
     await settle()
     expect(ipc.applyTags).toHaveBeenCalledTimes(1)
     expect(dialog()).toBeNull()
-    expect(statusLine()).toContain('0 files written, 1 not written. Review changes (⌘⇧S) shows which.')
+    expect(statusLine()).toContain('0 files written, 1 not written. Review changes (⇧⌘S) shows which.')
   })
 
   it('a refused write shows the worded reason in the status line', async () => {

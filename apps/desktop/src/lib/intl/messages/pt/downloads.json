@@ -11,21 +11,21 @@
   "@downloads.toast.learnIntro": {
     "sourceHash": "3a06888"
   },
-  "downloads.toast.inAppHint": "No app: pressione <chip>{key}</chip> para pular para cá",
+  "downloads.toast.inAppHint": "No app: pressione <chip></chip> para pular para cá",
   "@downloads.toast.inAppHint": {
-    "sourceHash": "5b70d9c"
+    "sourceHash": "c579b1f"
   },
   "downloads.toast.globalHint": "Em <em>qualquer</em> app (atalho global), pressione <chip>{key}</chip>",
   "@downloads.toast.globalHint": {
     "sourceHash": "785e1f3"
   },
-  "downloads.toast.summaryBoth": "Pule com <inApp>{inAppKey}</inApp> no app, <global>{globalKey}</global> globalmente.",
+  "downloads.toast.summaryBoth": "Pule com <inApp></inApp> no app, <global>{globalKey}</global> globalmente.",
   "@downloads.toast.summaryBoth": {
-    "sourceHash": "59c4131"
+    "sourceHash": "a53ec51"
   },
-  "downloads.toast.summaryInApp": "Pule com <inApp>{inAppKey}</inApp> no app.",
+  "downloads.toast.summaryInApp": "Pule com <inApp></inApp> no app.",
   "@downloads.toast.summaryInApp": {
-    "sourceHash": "2c0fd22"
+    "sourceHash": "f73c3e3"
   },
   "downloads.toast.summaryGlobal": "Pule com <global>{globalKey}</global> globalmente.",
   "@downloads.toast.summaryGlobal": {
@@ -71,9 +71,9 @@
   "@downloads.empty.goToDownloads": {
     "sourceHash": "5c72aeb"
   },
-  "downloads.fda.message": "O Cmdr precisa de Acesso Total ao Disco para monitorar sua pasta Downloads.",
+  "downloads.fda.message": "{platform, select, macos {O Cmdr precisa de Acesso Total ao Disco para monitorar sua pasta Downloads.} other {O Cmdr não consegue monitorar sua pasta Downloads. Confira se a pasta existe e se você consegue abri-la.}}",
   "@downloads.fda.message": {
-    "sourceHash": "82c82c6"
+    "sourceHash": "dd37803"
   },
   "downloads.fda.dismiss": "Dispensar",
   "@downloads.fda.dismiss": {
@@ -132,9 +132,9 @@
   "@downloads.shortcutRow.unavailable": {
     "sourceHash": "8882532"
   },
-  "downloads.shortcutRow.addModifier": "Adicione um modificador (⌘, ⌃, ⌥ ou ⇧)",
+  "downloads.shortcutRow.addModifier": "{platform, select, macos {Adicione um modificador (⌘, ⌃, ⌥ ou ⇧)} windows {Adicione um modificador (Ctrl, Alt, Shift ou Win)} other {Adicione um modificador (Ctrl, Alt, Shift ou Super)}}",
   "@downloads.shortcutRow.addModifier": {
-    "sourceHash": "28a5ba2"
+    "sourceHash": "a56bd6c"
   },
   "downloads.toggleDescription.bound": "Pressione {binding} em qualquer app para pular para o seu download mais recente.",
   "@downloads.toggleDescription.bound": {

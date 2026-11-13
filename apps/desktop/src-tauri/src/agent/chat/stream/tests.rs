@@ -21,6 +21,9 @@ fn every_error_kind_maps_to_its_own_wire_kind() {
         AgentErrorKind::Timeout,
         AgentErrorKind::AuthFailed,
         AgentErrorKind::RateLimited,
+        AgentErrorKind::ModelNotInPlan,
+        AgentErrorKind::RequestTooLarge,
+        AgentErrorKind::ProviderBusy,
         AgentErrorKind::BudgetExhausted,
         AgentErrorKind::RepeatedToolCall,
         AgentErrorKind::UnfinishedReply,
@@ -40,6 +43,9 @@ fn every_error_kind_maps_to_its_own_wire_kind() {
             "timeout",
             "authFailed",
             "rateLimited",
+            "modelNotInPlan",
+            "requestTooLarge",
+            "providerBusy",
             "budgetExhausted",
             "repeatedToolCall",
             "unfinishedReply",
@@ -236,10 +242,11 @@ fn terminal_events_carry_what_the_turn_spent() {
         wall_ms: Some(4_250),
         prompt_tokens: 1_800,
         completion_tokens: 90,
+        cache_read_tokens: 1_200,
         stopped: true,
         limit: None,
     };
-    let expected = json!({ "toolCalls": 3, "wallMs": 4250, "promptTokens": 1800, "completionTokens": 90, "stopped": true, "limit": null });
+    let expected = json!({ "toolCalls": 3, "wallMs": 4250, "promptTokens": 1800, "completionTokens": 90, "cacheReadTokens": 1200, "stopped": true, "limit": null });
     assert_eq!(wire(AgentChatEvent::Stopped { turn: Some(stats) })["turn"], expected);
     let failed = wire(AgentChatEvent::Failed {
         kind: AgentErrorKind::BudgetExhausted,
@@ -277,7 +284,7 @@ fn user_persisted_carries_the_opener_as_history_shows_it() {
 /// subject and outcome cross as typed facts, never a sentence.
 #[test]
 fn tool_line_events_carry_the_line_identity_and_typed_facts() {
-    use crate::agent::tools::line::LineRef;
+    use crate::agent::line::LineRef;
     let resolved = wire(AgentChatEvent::ToolCallsResolved {
         message_id: 12,
         calls: vec![ResolvedCall {
@@ -421,7 +428,7 @@ fn a_decision_crosses_with_its_row_and_no_authored_sentence() {
         seq: 4,
         decision: ProposalDecision {
             verb: ProposalVerb::Trash,
-            what: "/Users/dana/Downloads/*.dmg".to_string(),
+            what: "/Users/test_user_13/Downloads/*.dmg".to_string(),
             ops: 3,
             outcome: ProposalOutcomeKind::Ran {
                 done: 2,
@@ -440,7 +447,7 @@ fn a_decision_crosses_with_its_row_and_no_authored_sentence() {
             "seq": 4,
             "decision": {
                 "verb": "trash",
-                "what": "/Users/dana/Downloads/*.dmg",
+                "what": "/Users/test_user_13/Downloads/*.dmg",
                 "ops": 3,
                 "outcome": { "kind": "ran", "done": 2, "skipped": 1, "failed": 0 },
                 "protocol": null,

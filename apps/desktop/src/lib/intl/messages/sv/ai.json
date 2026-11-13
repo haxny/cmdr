@@ -27,9 +27,13 @@
   "@ai.toast.readyTitle": {
     "sourceHash": "276c384"
   },
-  "ai.toast.readyDescription": "Prova att skapa en ny mapp (F7) för att se AI-drivna namnförslag.",
-  "@ai.toast.readyDescription": {
-    "sourceHash": "b3ae1b2"
+  "ai.toast.readyDescriptionWithKey": "Prova att skapa en ny mapp (<key></key>) för att se AI-drivna namnförslag.",
+  "@ai.toast.readyDescriptionWithKey": {
+    "sourceHash": "5285d4f"
+  },
+  "ai.toast.readyDescriptionWithoutKey": "Prova att skapa en ny mapp för att se AI-drivna namnförslag.",
+  "@ai.toast.readyDescriptionWithoutKey": {
+    "sourceHash": "2ec8316"
   },
   "ai.toast.gotIt": "Uppfattat",
   "@ai.toast.gotIt": {
@@ -87,25 +91,25 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
-  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, när du chattar eller när den startar ett samtal på eget initiativ:",
+  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, när du chattar eller när Cmdr startar ett samtal på eget initiativ:",
   "@ai.cloudConsent.askCmdr.title": {
-    "sourceHash": "26e139c"
+    "sourceHash": "bd006c2"
   },
-  "ai.cloudConsent.askCmdr.item.messages": "Dina meddelanden",
+  "ai.cloudConsent.askCmdr.item.messages": "Dina meddelanden, inklusive lösenord som du skriver där för att låsa upp ett arkiv eller en säkerhetskopia",
   "@ai.cloudConsent.askCmdr.item.messages": {
-    "sourceHash": "befc6e9"
+    "sourceHash": "66e656b"
   },
-  "ai.cloudConsent.askCmdr.item.names": "Namnen och sökvägarna för filer och mappar som Cmdr tittar på för att svara dig",
+  "ai.cloudConsent.askCmdr.item.names": "Namnen och sökvägarna för filer och mappar som Cmdr tittar på",
   "@ai.cloudConsent.askCmdr.item.names": {
-    "sourceHash": "ce3259d"
+    "sourceHash": "4d5ea2c"
   },
   "ai.cloudConsent.askCmdr.item.sizes": "Deras storlekar och datum",
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Delar av filer som Cmdr öppnar för att svara dig: lite text, PDF-sidor, vad som finns i ett arkiv samt en bilds kamerauppgifter och var den togs",
+  "ai.cloudConsent.askCmdr.item.contents": "Delar av filer som Cmdr öppnar: lite text, PDF-sidor, vad som finns i ett arkiv, en bilds kamerauppgifter och var den togs samt text som Cmdr känt igen i bilder",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "fcd0b73"
+    "sourceHash": "5e8355f"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "Vad du tittar på just nu: din aktuella mapp, markör, markering och anslutna enheter",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -115,29 +119,53 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
+  "ai.cloudConsent.askCmdr.item.mediaFields": "Uppgifter om bilder och låtar när ett namnbyte använder dem: tagningsdatum, kamera, titel, artist, album och liknande",
+  "@ai.cloudConsent.askCmdr.item.mediaFields": {
+    "sourceHash": "e96157a"
+  },
+  "ai.cloudConsent.askCmdr.item.appState": "Vad Cmdr håller på med: pågående och tidigare åtgärder, öppna dialoger, favoriter, sparade platser, enhetsindexering och vilka mappar som är viktigast",
+  "@ai.cloudConsent.askCmdr.item.appState": {
+    "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.settings": "Dina Cmdr-inställningar och tangentbordsgenvägar, inklusive mappar du har valt för bildindexering och adressen till din AI-tjänst. Allt som ser ut som ett lösenord, en nyckel eller en token maskeras, och det gör din e-postadress också",
+  "@ai.cloudConsent.askCmdr.item.settings": {
+    "sourceHash": "c7c0657"
+  },
+  "ai.cloudConsent.askCmdr.item.logs": "Cmdrs senaste loggrader, där namn, sökvägar, adresser och allt som ser ut som en nyckel först byts ut mot platshållare. Några enkla uppgifter blir kvar, som filtillägg och vanliga mappnamn som Dokument",
+  "@ai.cloudConsent.askCmdr.item.logs": {
+    "sourceHash": "7aabf35"
+  },
   "ai.cloudConsent.askCmdr.item.memory": "Anteckningarna som Cmdr för om dig, som skickas med igen vid varje meddelande",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr skickar aldrig hela filer, bilder eller miniatyrer. När du frågar om en fil kan Cmdr läsa en begränsad del av den: några rader text, några sidor ur en PDF tillsammans med dess titel och författare, vilka filer som finns i ett arkiv, eller en bilds kamerauppgifter, inklusive var den togs. Bildsökningen fungerar på samma sätt: texten som Cmdr känt igen i de matchande bilderna och deras taggar skickas till din leverantör så att den kan hitta dem. Cmdr kan föreslå namnbyten, flyttar och upprensningar, och ingenting händer med en fil förrän du godkänner det.",
+  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr skickar aldrig hela filer, bilder eller miniatyrer. När Cmdr behöver veta mer om en fil kan Cmdr läsa en begränsad del av den: några rader text, några sidor ur en PDF tillsammans med dess titel och författare, vilka filer som finns i ett arkiv, eller en bilds kamerauppgifter, inklusive var den togs. Bildsökningen fungerar på samma sätt: texten som Cmdr känt igen i de matchande bilderna och deras taggar skickas till din leverantör så att den kan hitta dem.",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "5a378c1"
+    "sourceHash": "38dedbb"
+  },
+  "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {Visst innehåll stannar hemma, vad någon än ber om: SSH-nycklar, inloggningsuppgifter för moln och verktyg, dina nyckelringar, webbläsardata, Mail, Meddelanden, Anteckningar, Cmdrs egna data och alla filer som innehåller en privat nyckel. Filernas namn kan ändå nå din leverantör.} windows {Visst innehåll stannar hemma, vad någon än ber om: SSH-nycklar, inloggningsuppgifter för moln och verktyg, Windows-autentiseringsuppgifter, webbläsardata, e-postdata, Cmdrs egna data och alla filer som innehåller en privat nyckel. Filernas namn kan ändå nå din leverantör.} other {Visst innehåll stannar hemma, vad någon än ber om: SSH-nycklar, inloggningsuppgifter för moln och verktyg, dina nyckelringar, webbläsardata, e-postdata, Cmdrs egna data och alla filer som innehåller en privat nyckel. Filernas namn kan ändå nå din leverantör.}}",
+  "@ai.cloudConsent.askCmdr.protectedContents": {
+    "sourceHash": "a533066"
+  },
+  "ai.cloudConsent.askCmdr.actions": "I en chatt som du har startat kan Ask Cmdr också sköta appen åt dig: gå till mappar, markera, sortera, öppna flikar och dialoger och ansluta till en plats du har sparat. Att kopiera, flytta, komprimera, radera, byta namn och ångra en åtgärd öppnar varje gång en dialog eller redigerare där du bekräftar, och ingenting händer förrän du gör det. Innan Ask Cmdr öppnar en fil, ändrar en inställning (utom hur Cmdr ser ut), avslutar, matar ut en enhet, tar bort en server eller ändrar indexeringen frågar Ask Cmdr dig först. Att skapa en namngiven mapp eller fil och att tagga filer sker direkt utan någon fråga, och du kan ångra en ändring av taggar. Namnbyten och upprensningar som Ask Cmdr förbereder som en plan väntar på ditt godkännande.",
+  "@ai.cloudConsent.askCmdr.actions": {
+    "sourceHash": "3a26068"
   },
   "ai.cloudConsent.askCmdr.memory": "Cmdr skriver anteckningar om dig: hur du gillar att ha saker ordnade, vad du har tackat nej till förut, och allt du ber den komma ihåg. Anteckningarna följer med varje meddelande du skickar, så länge de finns, och de kan innehålla text som Cmdr känt igen inuti dina bilder. Du kan läsa dem, eller radera dem, när som helst i inställningarna för Ask Cmdr.",
   "@ai.cloudConsent.askCmdr.memory": {
     "sourceHash": "496c78d"
   },
-  "ai.cloudConsent.askCmdr.proactive": "Cmdr håller också koll på mapparna du använder och startar ett samtal när den har något att föreslå, så meddelanden kan gå till din leverantör utan att du frågat om något. Du kan stänga av det i inställningarna för Ask Cmdr, under ”På eget initiativ”.",
+  "ai.cloudConsent.askCmdr.proactive": "Cmdr håller också koll på mapparna du använder och startar ett samtal när den har något att föreslå, så meddelanden kan gå till din leverantör utan att du frågat om något. I de samtalen kan Cmdr läsa det som står ovan, förbereda planer och skriva sina anteckningar, men inget annat. Du kan stänga av det i inställningarna för Ask Cmdr, under ”På eget initiativ”.",
   "@ai.cloudConsent.askCmdr.proactive": {
-    "sourceHash": "abfa80b"
+    "sourceHash": "95b18ac"
   },
-  "ai.cloudConsent.askCmdr.chatsStayLocal": "Dina chattar i Ask Cmdr stannar på din Mac, i en lokal databas som du kan öppna och läsa.",
+  "ai.cloudConsent.askCmdr.chatsStayLocal": "{platform, select, macos {Dina chattar i Ask Cmdr stannar på din Mac, i en lokal databas som du kan öppna och läsa.} windows {Dina chattar i Ask Cmdr stannar på din dator, i en lokal databas som du kan öppna och läsa.} other {Dina chattar i Ask Cmdr stannar på din dator, i en lokal databas som du kan öppna och läsa.}}",
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
-    "sourceHash": "283cdd7"
+    "sourceHash": "9557acc"
   },
-  "ai.cloudConsent.logsNote": "Om du aktiverar loggning av LLM-anrop i Avancerat i inställningarna sparar Cmdr också varje förfrågan och svar till en mapp på din Mac. Även de loggarna stannar lokalt, de skickas aldrig någonstans.",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {Om du aktiverar ”Logga AI-modellanrop” i Avancerat i inställningarna sparar Cmdr också varje förfrågan och svar i en mapp på din Mac. De anropsloggarna stannar lokalt och skickas aldrig någonstans.} windows {Om du aktiverar ”Logga AI-modellanrop” i Avancerat i inställningarna sparar Cmdr också varje förfrågan och svar i en mapp på din dator. De anropsloggarna stannar lokalt och skickas aldrig någonstans.} other {Om du aktiverar ”Logga AI-modellanrop” i Avancerat i inställningarna sparar Cmdr också varje förfrågan och svar i en mapp på din dator. De anropsloggarna stannar lokalt och skickas aldrig någonstans.}}",
   "@ai.cloudConsent.logsNote": {
-    "sourceHash": "7e211fc"
+    "sourceHash": "e34c082"
   },
   "ai.cloudConsent.turnOffAnyTime": "Stäng av det här när som helst, så slutar Cmdr skicka direkt. Tjänsten, nyckeln och chattarna finns kvar som de är.",
   "@ai.cloudConsent.turnOffAnyTime": {
@@ -199,9 +227,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Din modell kan behöva en större budget för det här. Prova en snabbare modell som gpt-4.1-mini i Inställningar > AI.",
+  "ai.translateError.emptyResponse.body": "Din modell kan ha gjort slut på sin tokenbudget innan den svarade. Prova en snabbare modell som gpt-4.1-mini i Inställningar > AI.",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "f1704cc"
+    "sourceHash": "d74db0d"
   },
   "ai.translateError.serverError.title": "Din AI-leverantör stötte på problem",
   "@ai.translateError.serverError.title": {
@@ -323,9 +351,9 @@
   "@ai.cloud.genericError": {
     "sourceHash": "ab827e3"
   },
-  "ai.cloud.timedOut": "Servern svarade inte i tid. Försök igen om en stund.",
+  "ai.cloud.timedOut": "Tjänsten svarade inte i tid. Försök igen om en stund.",
   "@ai.cloud.timedOut": {
-    "sourceHash": "d6888fb"
+    "sourceHash": "fd562b8"
   },
   "ai.cloud.invalidEndpoint": "Den adressen ser inte rätt ut. Använd en fullständig webbadress som börjar med https://.",
   "@ai.cloud.invalidEndpoint": {
@@ -503,37 +531,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.keychainTitle": "{op, select, save {Det gick inte att spara din API-nyckel: macOS Nyckelring nekade åtkomst} other {Det gick inte att läsa din sparade API-nyckel: macOS Nyckelring nekade åtkomst}}",
-  "@ai.secretError.keychainTitle": {
-    "sourceHash": "2b2ef89"
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Det gick inte att spara din API-nyckel: macOS Nyckelring nekade åtkomst} other {Det gick inte att läsa din sparade API-nyckel: macOS Nyckelring nekade åtkomst}}} windows {{op, select, save {Det gick inte att spara din API-nyckel: Autentiseringshanteraren nekade åtkomst} other {Det gick inte att läsa din sparade API-nyckel: Autentiseringshanteraren nekade åtkomst}}} other {{op, select, save {Det gick inte att spara din API-nyckel: systemets nyckelring nekade åtkomst} other {Det gick inte att läsa din sparade API-nyckel: systemets nyckelring nekade åtkomst}}}}",
+  "@ai.secretError.title": {
+    "sourceHash": "25b34c4"
   },
-  "ai.secretError.keychainBody": "{op, select, save {Öppna Nyckelhanterare och kontrollera posten ”Cmdr”, eller radera den och försök spara igen.} other {Öppna Nyckelhanterare, leta upp posten ”Cmdr”, ge åtkomst, eller radera den och ange din nyckel på nytt.}}",
-  "@ai.secretError.keychainBody": {
-    "sourceHash": "8f1380e"
-  },
-  "ai.secretError.keyringTitle": "{op, select, save {Det gick inte att spara din API-nyckel: systemets nyckelring nekade åtkomst} other {Det gick inte att läsa din sparade API-nyckel: systemets nyckelring nekade åtkomst}}",
-  "@ai.secretError.keyringTitle": {
-    "sourceHash": "60f5401"
-  },
-  "ai.secretError.keyringBody": "Lås upp din nyckelring (appen Lösenord eller Nyckelringar) och försök igen.",
-  "@ai.secretError.keyringBody": {
-    "sourceHash": "023bde3"
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Öppna Nyckelhanterare och kontrollera posten ”Cmdr”, eller radera den och försök spara igen.} other {Öppna Nyckelhanterare, leta upp posten ”Cmdr”, ge åtkomst, eller radera den och ange din nyckel på nytt.}}} windows {{op, select, save {Öppna Autentiseringshanteraren och kontrollera posten ”Cmdr” under Windows-autentiseringsuppgifter, eller ta bort den och försök spara igen.} other {Öppna Autentiseringshanteraren, leta upp posten ”Cmdr” under Windows-autentiseringsuppgifter, eller ta bort den och ange din nyckel igen.}}} other {Lås upp din nyckelring (appen Lösenord eller Nyckelringar) och försök igen.}}",
+  "@ai.secretError.body": {
+    "sourceHash": "d65c5e3"
   },
   "ai.secretError.genericTitle": "{op, select, save {Det gick inte att spara din API-nyckel.} other {Det gick inte att läsa din sparade API-nyckel.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "Kontrollera att systemets nyckelring är tillgänglig och försök igen. Om det kvarstår, starta om appen.",
+  "ai.secretError.genericBody": "{platform, select, macos {Kontrollera att systemets nyckelring är tillgänglig och försök igen. Om det kvarstår, starta om appen.} windows {Kontrollera att Autentiseringshanteraren är tillgänglig och försök igen. Om det fortsätter att hända, starta om Cmdr.} other {Kontrollera att systemets nyckelring är tillgänglig och försök igen. Om det kvarstår, starta om appen.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "2ee417d"
+    "sourceHash": "9fc0702"
   },
   "ai.secretError.removeTitle": "Det gick inte att ta bort din sparade API-nyckel.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeKeychainBody": "Öppna Nyckelhanterare, leta upp posten ”Cmdr” och radera den där.",
-  "@ai.secretError.removeKeychainBody": {
-    "sourceHash": "4e3abe7"
+  "ai.secretError.removeBody": "{platform, select, macos {Öppna Nyckelhanterare, leta upp posten ”Cmdr” och radera den där.} windows {Öppna Autentiseringshanteraren, leta upp posten ”Cmdr” under Windows-autentiseringsuppgifter och ta bort den där.} other {Lås upp din nyckelring (appen Lösenord eller Nyckelringar) och försök igen.}}",
+  "@ai.secretError.removeBody": {
+    "sourceHash": "3a85511"
   },
   "ai.managed.aiOff": "Din organisation har stängt av AI i Cmdr.",
   "@ai.managed.aiOff": {
@@ -547,9 +567,9 @@
   "@ai.managed.hostNotAllowed": {
     "sourceHash": "845a19f"
   },
-  "ai.managed.localOnlyUnsupported": "Din organisation tillåter bara lokal AI, som den här Macen inte kan köra.",
+  "ai.managed.localOnlyUnsupported": "{platform, select, macos {Din organisation tillåter bara lokal AI, som den här Macen inte kan köra.} windows {Din organisation tillåter bara lokal AI, som den här datorn inte kan köra.} other {Din organisation tillåter bara lokal AI, som den här datorn inte kan köra.}}",
   "@ai.managed.localOnlyUnsupported": {
-    "sourceHash": "b760ca4"
+    "sourceHash": "b468f8f"
   },
   "ai.managed.serviceNotAllowed": "tillåts inte av din organisation",
   "@ai.managed.serviceNotAllowed": {

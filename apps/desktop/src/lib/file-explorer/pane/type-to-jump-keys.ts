@@ -8,8 +8,22 @@
  * These predicates deliberately stay hand-rolled rather than resolving through the
  * command registry: type-to-jump matches a CLASS of keys (any printable character),
  * not a combo. They're already exact in the way that matters — every one bails on
- * ⌘/⌃/⌥, so no modifier combo can be swallowed as typing.
+ * ⌘/⌃/⌥. Shift stays allowed because it types capitals and symbols, so the one
+ * Shift combo that types nothing new, ⇧Space, gets its own check below. AltGr off
+ * macOS types too, though Windows reports it as Ctrl+Alt (`holdsCommandModifier`).
  */
+
+import { isAltGraphHeld, isBoundByAnyCommand, resolveKeyCombo } from '#lib/shortcuts/index.js'
+
+/**
+ * True when a modifier makes this keypress a command: ⌘ / ⌃ / ⌥, or off macOS Ctrl /
+ * Alt / Super. With AltGr held only Super counts, since Windows reports AltGr as
+ * Ctrl+Alt while the key types (Polish AltGr+A is `ą`).
+ */
+function holdsCommandModifier(e: KeyboardEvent): boolean {
+  if (isAltGraphHeld(e)) return e.metaKey
+  return e.metaKey || e.ctrlKey || e.altKey
+}
 
 /**
  * True if a letter or digit in ANY script (Cyrillic, Greek, CJK, …) with no
@@ -18,7 +32,7 @@
  * non-Latin layout unable to jump or filter (cmdr-reports#56).
  */
 export function isTypeToJumpChar(e: KeyboardEvent): boolean {
-  if (e.metaKey || e.ctrlKey || e.altKey) return false
+  if (holdsCommandModifier(e)) return false
   return /^[\p{L}\p{N}]$/u.test(e.key)
 }
 
@@ -29,9 +43,16 @@ export function isTypeToJumpChar(e: KeyboardEvent): boolean {
  * typing a name, every printable key extends the buffer instead of triggering a
  * single-char command like `-` (deselect) or Space (toggle selection). After the
  * buffer-reset timeout the buffer empties, so a lone `-` becomes a command again.
+ *
+ * ⇧Space is the exception: it types the same space plain Space does, so giving it to
+ * its command costs no character. Without this, Quick Look's ⇧Space did nothing while
+ * a filter or jump was on. Read live, so a rebind counts at once; unbound (Quick Look
+ * has no key off macOS), it stays a space for anyone typing with Shift held.
  */
 export function isPrintableJumpContinuation(e: KeyboardEvent): boolean {
-  if (e.metaKey || e.ctrlKey || e.altKey) return false
+  if (holdsCommandModifier(e)) return false
+  // eslint-disable-next-line cmdr/no-raw-key-match -- not a superset: ⌘⌃⌥ bailed above, so this is exactly ⇧Space, and the combo it asks about is any command's.
+  if (e.shiftKey && e.key === ' ' && isBoundByAnyCommand(resolveKeyCombo(e))) return false
   return e.key.length === 1
 }
 
@@ -56,6 +77,11 @@ export function isTypeToJumpResetKey(e: KeyboardEvent): boolean {
   }
 }
 
+/** A key that moves the cursor or focus, which ends the filter's typing burst: the reset keys bar the two that edit. */
+function isCursorMoveKey(e: KeyboardEvent): boolean {
+  return isTypeToJumpResetKey(e) && e.key !== 'Backspace' && e.key !== 'Escape'
+}
+
 /** The slice of a pane the typing intercept drives. `FilePaneAPI` satisfies it. */
 export interface TypingKeyTarget {
   isRenaming(): boolean
@@ -76,6 +102,12 @@ export interface TypingKeyTarget {
   commitQuickFilter(): void
   /** Re-opens a committed pattern for editing. */
   uncommitQuickFilter(): void
+  /** Whether the person is still typing into the filter (`quick-filter-typing.ts`). */
+  isFilterTypingLive(): boolean
+  /** The cursor moved, so a key pressed next is a command again. */
+  endFilterTyping(): void
+  /** A key that could have typed `char` into the filter ran its command instead. */
+  noteFilterKeyRanCommand(char: string): void
 }
 
 /**
@@ -96,13 +128,14 @@ export function typingFilters(mode: 'filter' | 'jump', isNetworkView: boolean): 
  * reset keys clear it and fall through.
  *
  * Filter mode (Total Commander's quick filter): letters/digits start the
- * pattern and, once it's active, any printable extends it. Backspace edits it
- * and Esc COMMITS it (the list stays filtered), both consumed while a pattern is
- * active, so Backspace only goes to the parent folder once the filter is empty.
- * While committed, Esc clears, a letter/digit or Backspace re-opens editing, and
- * everything else (Space, `+`, `-`) falls through to its normal command, so Space
- * selects in the filtered list. Arrows, Enter, and the rest
- * fall through and leave the filter alone: you navigate within the filtered list.
+ * pattern and always extend it. Once it's active, any other printable extends it
+ * too while the person is still typing (the burst, `quick-filter-typing.ts`) or
+ * when no command is bound to it. Outside the burst a bound one (Space, `-`, `*`)
+ * runs its command, so Space selects what the filter left. Backspace edits the
+ * pattern and Esc clears it, both consumed while a pattern is active, so Backspace
+ * only goes to the parent folder once the filter is empty. Arrows, Enter, and the
+ * rest fall through and leave the filter alone (you navigate within the filtered
+ * list), and as cursor moves they end the burst at once.
  *
  * A ⌃S session (`quick-filter-session.svelte.ts`) takes this same Filter route on both of its
  * kinds, even with an empty pattern: `isQuickFilterMode` and `isQuickFilterActive` say yes, and
@@ -127,10 +160,21 @@ export function routeTypingKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean
 function routeFilterKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
   const active = pane.isQuickFilterActive()
   if (active && pane.isQuickFilterCommitted()) return routeCommittedFilterKey(pane, e)
-  if (isTypeToJumpChar(e) || (active && isPrintableJumpContinuation(e))) {
+  if (isTypeToJumpChar(e)) {
     pane.appendQuickFilter(e.key)
     return true
   }
+  if (active && isPrintableJumpContinuation(e)) {
+    // Read live, so a rebound key follows its new command (or none) at once.
+    if (pane.isFilterTypingLive() || !isBoundByAnyCommand(resolveKeyCombo(e))) {
+      pane.appendQuickFilter(e.key)
+      return true
+    }
+    pane.noteFilterKeyRanCommand(e.key)
+    return false
+  }
+  // A cursor move, with or without modifiers (⇧↓ extends the selection as it goes).
+  if (isCursorMoveKey(e)) pane.endFilterTyping()
   if (!active || e.metaKey || e.ctrlKey || e.altKey) return false
   if (e.key === 'Backspace') {
     pane.backspaceQuickFilter()

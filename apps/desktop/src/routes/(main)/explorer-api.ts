@@ -24,9 +24,12 @@ import type { MultiRenameSelection, TagsTarget } from '#lib/file-explorer/pane/p
 import type { SelectedPathsRead } from '#lib/file-explorer/pane/selected-paths-read.js'
 import type { SelectionAttachmentsRead } from '#lib/file-explorer/pane/selection-attachments-read.js'
 import type { SplitDirection } from '#lib/file-explorer/pane/pane-split.js'
+import type { PaneMoveBy } from '#lib/file-explorer/pane/active-pane-focus.js'
+import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from '#lib/file-explorer/pane/entry-activation.js'
 import type {
   CopyPathBetweenPanesArgs,
   OpenDeleteDialogArgs,
+  OpenNamingDialogArgs,
   OpenTransferDialogArgs,
   StartRenameOptions,
 } from '#lib/file-explorer/pane/types.js'
@@ -57,10 +60,10 @@ export interface SelectionActionArgs {
 
 export interface ExplorerAPI {
   refocus: () => void
-  switchPane: () => void
+  switchPane: (by: PaneMoveBy) => void
   /** Focus the focused pane's location bar, the keyboard way into its chrome (`pane.focusControls`). */
   focusPaneControls: () => void
-  swapPanes: () => void
+  swapPanes: (by: PaneMoveBy) => void
   /** Nudge the pane divider one keyboard step (`pane-split.ts`). */
   moveDivider: (direction: SplitDirection) => void
   /** Put the pane divider back in the middle, like its double-click. */
@@ -166,6 +169,10 @@ export interface ExplorerAPI {
    */
   routePanelKey: (payload: QuickLookKeyEventPayload) => void
   openItemUnderCursor: () => Promise<void>
+  /** What opening the cursor's entry would do, for `open_under_cursor`'s question. */
+  describeItemUnderCursor: () => CursorItemDescription | null
+  /** `openItemUnderCursor` for a tool, checked against what a person agreed to. */
+  openItemUnderCursorForTool: (gate: ToolOpenGate) => Promise<ToolOpenAnswer>
   /**
    * Opens the focused pane's context menu on its CURSOR row (`⌃⏎`), anchored there
    * instead of at the pointer. Same menu and the same
@@ -261,6 +268,8 @@ export interface ExplorerAPI {
    * optionally a specific tab), unlike the focused-pane `newTab`/`cycleTab`/etc.
    */
   handleMcpTabAction: (pane: 'left' | 'right', action: McpTabAction, tabId?: string, pinned?: boolean) => void
+  /** Opens a new tab in a SPECIFIC pane. `false` means the pane is at its tab limit. */
+  openTabInPane: (pane: 'left' | 'right') => boolean
   /**
    * Moves a tab to another slot or to the other pane, under the same rules as a tab
    * drag, and says what happened. The MCP `tab move` action; the mouse goes through the
@@ -270,19 +279,19 @@ export interface ExplorerAPI {
   /** Push both panes' tab lists to the backend now, past the mirror's debounce. */
   syncTabsToMcp: () => Promise<void>
   startRename: (options?: StartRenameOptions) => void
-  openCopyDialog: (args?: OpenTransferDialogArgs) => Promise<void>
+  openCopyDialog: (args: OpenTransferDialogArgs) => Promise<void>
   /** Copies the focused pane's selection (or cursor item) into the folder it
    *  already lives in. No dialog, no rename editor: `file-operation-commands.ts`. */
   duplicateInPlace: () => Promise<void>
-  openMoveDialog: (args?: OpenTransferDialogArgs) => Promise<void>
-  openCompressDialog: (args?: OpenTransferDialogArgs) => Promise<void>
+  openMoveDialog: (args: OpenTransferDialogArgs) => Promise<void>
+  openCompressDialog: (args: OpenTransferDialogArgs) => Promise<void>
   copyToClipboard: () => Promise<void>
   cutToClipboard: () => Promise<void>
   pasteFromClipboard: (forceMove: boolean) => Promise<void>
-  openNewFolderDialog: (name?: string, pane?: 'left' | 'right', initiator?: Initiator) => Promise<void>
-  openNewFileDialog: (name?: string, pane?: 'left' | 'right', initiator?: Initiator) => Promise<void>
-  createFolderDirect: (name: string, pane?: 'left' | 'right', initiator?: Initiator) => Promise<void>
-  createFileDirect: (name: string, pane?: 'left' | 'right', initiator?: Initiator) => Promise<void>
+  openNewFolderDialog: (args: OpenNamingDialogArgs) => Promise<void>
+  openNewFileDialog: (args: OpenNamingDialogArgs) => Promise<void>
+  createFolderDirect: (name: string, pane: 'left' | 'right' | undefined, initiator: Initiator) => Promise<void>
+  createFileDirect: (name: string, pane: 'left' | 'right' | undefined, initiator: Initiator) => Promise<void>
   openDeleteDialog: (args: OpenDeleteDialogArgs) => Promise<void>
   /**
    * Shows an operation that is already running in the main window's progress
@@ -316,7 +325,7 @@ export interface ExplorerAPI {
    * all apply.
    */
   openSearchSnapshotInPane: (snapshotId: string, pane?: 'left' | 'right') => void
-  moveCursor: (pane: 'left' | 'right', to: number | string) => Promise<void>
+  moveCursor: (pane: 'left' | 'right', to: number | string, by: PaneMoveBy) => Promise<void>
   scrollTo: (pane: 'left' | 'right', index: number) => void
   refreshPane: () => Promise<void>
   refreshNetworkHosts: () => void

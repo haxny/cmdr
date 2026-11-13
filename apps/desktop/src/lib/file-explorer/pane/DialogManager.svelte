@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { startedByWhenGuarded } from '#lib/ui/started-elsewhere-guard.js'
     import TransferDialog from '../../file-operations/transfer/TransferDialog.svelte'
     import TransferProgressDialog from '../../file-operations/transfer/TransferProgressDialog.svelte'
     import TransferErrorDialog from '../../file-operations/transfer/TransferErrorDialog.svelte'
@@ -21,6 +22,7 @@
         TransferConfirmPayload,
         TransferConfirmer,
         DeleteConfirmer,
+        CreateConfirmer,
         ConfirmOrigin,
         TransferCompletePayload,
         CompletionView,
@@ -50,6 +52,8 @@
         onTransferConfirm,
         registerTransferConfirmer,
         registerDeleteConfirmer,
+        registerNewFolderConfirmer,
+        registerNewFileConfirmer,
         onTransferCancel,
         onTransferComplete,
         onTransferDoneClosed,
@@ -95,10 +99,13 @@
         showDeleteDialog: boolean
         deleteDialogProps: DeleteDialogPropsData | null
         onTransferConfirm: (payload: TransferConfirmPayload) => void
-        /** Hands the mounted transfer dialog's own confirm to the dialog state, for the MCP `dialog confirm`. */
+        /** Hands the mounted transfer dialog's own confirm to the dialog state, for the MCP `dialog_confirm`. */
         registerTransferConfirmer: (confirm: TransferConfirmer) => () => void
         /** The delete dialog's twin of `registerTransferConfirmer`. */
         registerDeleteConfirmer: (confirm: DeleteConfirmer) => () => void
+        /** The naming dialogs' twins of `registerTransferConfirmer`. */
+        registerNewFolderConfirmer: (confirm: CreateConfirmer) => () => void
+        registerNewFileConfirmer: (confirm: CreateConfirmer) => () => void
         onTransferCancel: () => void
         onTransferComplete: (payload: TransferCompletePayload, view: CompletionView) => void
         /** The person closed a finished operation's done state (the progress
@@ -160,11 +167,11 @@
                 fileCount={transferDialogProps.fileCount}
                 folderCount={transferDialogProps.folderCount}
                 sourceFolderPath={transferDialogProps.sourceFolderPath}
+                sourceDisplay={transferDialogProps.sourceDisplay}
                 sourceVolumeId={transferDialogProps.sourceVolumeId}
                 destVolumeId={transferDialogProps.destVolumeId}
-                autoConfirm={transferDialogProps.autoConfirm}
-                autoConfirmOnConflict={transferDialogProps.autoConfirmOnConflict}
-                mcpRequestId={transferDialogProps.mcpRequestId}
+                presetOnConflict={transferDialogProps.presetOnConflict}
+                startedBy={startedByWhenGuarded(transferDialogProps.initiator, transferDialogProps.guard)}
                 newName={transferDialogProps.newName}
                 onConfirm={onTransferConfirm}
                 registerConfirmer={registerTransferConfirmer}
@@ -203,6 +210,7 @@
             operationType={transferProgressProps.operationType}
             sourcePaths={transferProgressProps.sourcePaths}
             sourceFolderPath={transferProgressProps.sourceFolderPath}
+            sourceDisplay={transferProgressProps.sourceDisplay}
             destinationPath={transferProgressProps.destinationPath}
             destinationName={transferProgressProps.destinationName}
             direction={transferProgressProps.direction}
@@ -211,6 +219,7 @@
             destVolumeId={transferProgressProps.destVolumeId}
             conflictResolution={transferProgressProps.conflictResolution}
             preKnownConflicts={transferProgressProps.preKnownConflicts}
+            macOnlyFiles={transferProgressProps.macOnlyFiles}
             spaceShortfall={transferProgressProps.spaceShortfall}
             itemSizes={transferProgressProps.itemSizes}
             fileCount={transferProgressProps.fileCount}
@@ -239,8 +248,7 @@
                 cloudFolderMayHoldOnlineOnly={deleteDialogProps.cloudFolderMayHoldOnlineOnly}
                 isFromCursor={deleteDialogProps.isFromCursor}
                 sourceVolumeId={deleteDialogProps.sourceVolumeId}
-                autoConfirm={deleteDialogProps.autoConfirm}
-                mcpRequestId={deleteDialogProps.mcpRequestId}
+                startedBy={startedByWhenGuarded(deleteDialogProps.initiator, deleteDialogProps.guard)}
                 onConfirm={onDeleteConfirm}
                 onConfirmInBackground={onTrashInBackground}
                 registerConfirmer={registerDeleteConfirmer}
@@ -257,6 +265,8 @@
             initialName={newFolderDialogProps.initialName}
             volumeId={newFolderDialogProps.volumeId}
             initiator={newFolderDialogProps.initiator}
+            startedBy={startedByWhenGuarded(newFolderDialogProps.initiator, newFolderDialogProps.guard)}
+            registerConfirmer={registerNewFolderConfirmer}
             onCreated={onNewFolderCreated}
             onCancel={onNewFolderCancel}
         />
@@ -270,6 +280,8 @@
             initialName={newFileDialogProps.initialName}
             volumeId={newFileDialogProps.volumeId}
             initiator={newFileDialogProps.initiator}
+            startedBy={startedByWhenGuarded(newFileDialogProps.initiator, newFileDialogProps.guard)}
+            registerConfirmer={registerNewFileConfirmer}
             onCreated={onNewFileCreated}
             onCancel={onNewFileCancel}
         />

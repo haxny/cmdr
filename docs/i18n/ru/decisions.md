@@ -5,7 +5,7 @@ heading cites a batch key (exact or `*` wildcard), so every heading cites its ke
 
 ## Lowercase вы
 
-Over Apple's `Вы` (129 `Вы`, 0 lowercase in macOS ru): letter etiquette; MS, Google, and Yandex write lowercase.
+Over Apple's `Вы` (129 `Вы`, 0 lowercase in macOS ru): letter etiquette; MS, Google, Yandex write lowercase.
 
 ## `е` over `ё`
 
@@ -36,7 +36,7 @@ ALL_FILES_QUIT_*). ❌ `Доступ ко всему диску`: an older label
 
 The TCC button (`QUIT_APP`, 26A428); a back-translated `Завершить и открыть заново` names no real button.
 
-## Click and double-click: нажать over щелкнуть (`*oubleClick*`, `fileExplorer.network.browser.tooltip.*`, `viewer.binaryWarning.body`, `*navigateTooltip`)
+## Click and double-click: нажать over щелкнуть (`*oubleClick*`, `fileExplorer.network.browser.tooltip.*`, `viewer.binaryWarning.body*`, `*navigateTooltip`)
 
 macOS (Finder MR20 `Нажмите «Отменить»`, AppKit `Нажать для выбора`, zero `Щелкните`): `нажмите`, `дважды нажмите` /
 `двойное нажатие`. MS's `щелкнуть` passes the check but isn't the default; one verb per catalog.
@@ -95,10 +95,10 @@ macOS (DirectoryBinding Хост, ssh `подлинность хоста`); MS's
 macOS Sharing `Общие папки`, MS `общая папка`; `общий ресурс` is Windows. Prose may say `сетевая папка`; mounted is
 `том`.
 
-## Locked: Защита (`*ileLocked*`, `*deleteMac`, `*notPermitted`)
+## Locked: Защита (`*ileLocked*`, `*d.suggestion.delete`, `*notPermitted`)
 
-Finder's checkbox `Защита`, command `Снять защиту`; `Разблокируйте` would name a second thing. Phone, keychain, and
-archive unlocks keep `разблокировать`.
+Finder checkbox `Защита`, command `Снять защиту`; `Разблокируйте` names another thing. Phones, keychains, and archives
+keep `разблокировать`.
 
 ## Incoming item: Входящий over Новый (`fileOperations.transferProgress.new*Label`)
 
@@ -239,6 +239,12 @@ ETAs are lowercase, "roughly" after (`{eta} (примерно)`). Drive hosts sa
 Front the object (`Этим параметром управляет ваша организация`) so indeclinable `ИИ` isn't read as the subject; card
 `Под управлением вашей организации`. IT staff → `ИТ-отдел` (MS `ИТ-службы` reads institutional):
 `В вашем ИТ-отделе подскажут, …`.
+
+## Require SMB encryption (`settings.network.requireSmbEncryption.*`, `*encryptionRequired*`, `*EncryptionRequired*`)
+
+Label `Всегда требовать шифрование SMB`; messages quote it as `в Cmdr включен параметр «…»` (masculine agrees with
+`параметр`). Busy provider: `Поставщик {provider} сейчас занят`, progress `Повторная попытка (2 из 4)…` (catalog's
+form).
 
 ## Servers (`servers.paneState.*`, `*autoReconnect*`, `*needsStoredSecret`, `*editNearbyHint`, `*addedToast`, `*timedOut`, `*.timeout`)
 

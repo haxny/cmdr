@@ -3,15 +3,16 @@
 //! Most variants delegate to the canonical `kinds::*` constructors so the typed
 //! `reason` is the same regardless of which layer the error originated in. A few
 //! variants are unique to this layer:
-//! - `IoError { raw_os_error: Some(_) }` dispatches to `errno::listing_error_from_errno` for
-//!   per-errno reasons
+//! - `IoError { raw_os_error: Some(_) }` dispatches to `errno::listing_error_from_class` for
+//!   per-class reasons
 //! - `FriendlyGit(_)` carries a typed `FriendlyGitErrorKind` from the git module, which rides as
 //!   the `Git` reason so the FE renders git copy from its parallel git factory
 
 use std::path::Path;
 
-use super::errno::listing_error_from_errno;
+use super::errno::listing_error_from_class;
 use super::{ErrorCategory, ListingError, ListingErrorReason, kinds};
+use crate::volume::LockedContainer;
 use crate::volume::git_error::FriendlyGitErrorKind;
 use crate::volume::{RemoteRefuser, VolumeError};
 
@@ -42,7 +43,7 @@ pub(super) fn git_category(kind: FriendlyGitErrorKind) -> ErrorCategory {
 
 /// Converts a `VolumeError` into a typed, word-free `ListingError`.
 ///
-/// For `IoError` with a `raw_os_error`, matches against platform-specific errno codes.
+/// For an `IoError` carrying an OS code, matches on that code's `OsErrorClass`.
 /// For typed `VolumeError` variants, delegates to the shared `kinds::*` constructors.
 ///
 /// Git failures arrive as `VolumeError::FriendlyGit(FriendlyGitError)` from the
@@ -66,16 +67,19 @@ pub fn archive_unreadable_listing_error() -> ListingError {
     }
 }
 
-/// The "this archive needs a password to browse" listing error, produced when a
-/// HEADER-encrypted archive's metadata can't be read without the password
-/// (`VolumeError::NeedsPassword` on the LISTING path). The FE renders the password
-/// prompt rather than an error pane; `wrong_attempt` picks the retry copy. Not
-/// `Serious`/no-retry like `archive_unreadable` — supplying the password and
-/// re-navigating recovers it.
-pub fn archive_needs_password_listing_error(wrong_attempt: bool) -> ListingError {
+/// The "this needs a password to browse" listing error, produced when a locked
+/// container (a HEADER-encrypted archive's metadata, a restic repo) can't be
+/// read without the password (`VolumeError::NeedsPassword` on the LISTING path).
+/// The FE renders the password prompt over a fallback pane worded by
+/// `container`; `wrong_attempt` picks the retry copy. Not `Serious`/no-retry like
+/// `archive_unreadable`: supplying the password and re-navigating recovers it.
+pub fn archive_needs_password_listing_error(container: LockedContainer, wrong_attempt: bool) -> ListingError {
     ListingError {
         category: ErrorCategory::NeedsAction,
-        reason: ListingErrorReason::ArchiveNeedsPassword { wrong_attempt },
+        reason: ListingErrorReason::ArchiveNeedsPassword {
+            container,
+            wrong_attempt,
+        },
         provider: None,
         action_kind: None,
         retry_hint: false,
@@ -148,6 +152,16 @@ pub fn listing_error_from_volume_error(err: &VolumeError, path: &Path) -> Listin
         VolumeError::Cancelled(_) => kinds::cancelled(raw),
         VolumeError::InvalidName(_) => kinds::invalid_name(&path_display, raw),
         VolumeError::DeletePending(_) => kinds::delete_pending(&path_display, raw),
+        // The fact `EBUSY` states, already typed: another handle holds it
+        // exclusively until it closes, so it's the same reason and a Retry.
+        VolumeError::FileInUse(_) => ListingError {
+            category: ErrorCategory::Transient,
+            reason: ListingErrorReason::ResourceBusy { path: path_display },
+            provider: None,
+            action_kind: None,
+            retry_hint: true,
+            raw_detail: raw,
+        },
         VolumeError::AmbiguousName(_) => kinds::ambiguous_name(&path_display, raw),
         VolumeError::DuplicateName(_) => kinds::duplicate_name(&path_display, raw),
         VolumeError::ColdStorage(_) => kinds::cold_storage(&path_display, raw),
@@ -164,6 +178,15 @@ pub fn listing_error_from_volume_error(err: &VolumeError, path: &Path) -> Listin
         // A refused reply: the generic serious reason until the notice work (#457) gives it its
         // own words. Never a retry hint: asking again over the same path invites the same answer.
         VolumeError::SignatureInvalid(_) => kinds::io_serious(&path_display, &raw, raw.clone()),
+        VolumeError::EncryptionRequired(_) => kinds::smb_encryption_required(&path_display, raw),
+        // Both come from building a session (a reconnect, or an extra scan or transfer session),
+        // ❌ never a retry hint: the same server gives the same answer.
+        VolumeError::NegotiationInvalid(_) => {
+            kinds::smb_session_refused(ListingErrorReason::SmbNegotiationInvalid { path: path_display }, raw)
+        }
+        VolumeError::EncryptionUnavailable(_) => {
+            kinds::smb_session_refused(ListingErrorReason::SmbEncryptionUnavailable { path: path_display }, raw)
+        }
         VolumeError::IsADirectory(_) => ListingError {
             category: ErrorCategory::NeedsAction,
             reason: ListingErrorReason::IsADirectory { path: path_display },
@@ -184,16 +207,20 @@ pub fn listing_error_from_volume_error(err: &VolumeError, path: &Path) -> Listin
         VolumeError::IoError {
             raw_os_error: Some(errno),
             ..
-        } => listing_error_from_errno(*errno, path, err),
+        } => listing_error_from_class(crate::os_error::OsErrorClass::of_code(*errno), *errno, path, err),
         VolumeError::IoError {
             raw_os_error: None,
             message,
         } => kinds::io_serious(&path_display, &message.to_string(), raw),
-        // A HEADER-encrypted archive (a `-mhe=on` 7z) reaches the LISTING path with
-        // `NeedsPassword`: its metadata is encrypted, so even browsing needs the
-        // password. Surface the dedicated reason the FE renders as a password prompt
-        // (content-encrypted archives list fine and prompt only on extract, via the
-        // write-op path's `WriteOperationError::ArchiveNeedsPassword`).
-        VolumeError::NeedsPassword { wrong_attempt } => archive_needs_password_listing_error(*wrong_attempt),
+        // A HEADER-encrypted archive (a `-mhe=on` 7z) or a locked restic repo
+        // reaches the LISTING path with `NeedsPassword`, so even browsing needs
+        // the password. Surface the dedicated reason the FE renders as a password
+        // prompt, carrying which container asked (content-encrypted archives list
+        // fine and prompt only on extract, via the write-op path's
+        // `WriteOperationError::ArchiveNeedsPassword`).
+        VolumeError::NeedsPassword {
+            container,
+            wrong_attempt,
+        } => archive_needs_password_listing_error(*container, *wrong_attempt),
     }
 }

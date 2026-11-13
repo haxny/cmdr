@@ -3,9 +3,9 @@
   "@settings.appearance.language.label": {
     "sourceHash": "a4fe652"
   },
-  "settings.appearance.language.description": "Kies de taal die Cmdr gebruikt. ‘Systeemstandaard’ volgt de taal van je Mac.",
+  "settings.appearance.language.description": "{platform, select, macos {Kies de taal die Cmdr gebruikt. ‘Systeemstandaard’ volgt de taal van je Mac.} windows {Kies de taal die Cmdr gebruikt. ‘Systeemstandaard’ volgt je Windows-weergavetaal.} other {Kies de taal die Cmdr gebruikt. ‘Systeemstandaard’ volgt de taal van je systeem.}}",
   "@settings.appearance.language.description": {
-    "sourceHash": "2dd7f63"
+    "sourceHash": "7ca0276"
   },
   "settings.appearance.language.opt.system": "Systeemstandaard",
   "@settings.appearance.language.opt.system": {
@@ -47,9 +47,9 @@
   "@settings.appearance.appColor.label": {
     "sourceHash": "b1107c8"
   },
-  "settings.appearance.appColor.description": "Ga naar Systeeminstellingen > Weergave om je systeemthemakleur te wijzigen.",
+  "settings.appearance.appColor.description": "{platform, select, macos {Ga naar Systeeminstellingen > Weergave om je systeemthemakleur te wijzigen.} windows {Ga naar Instellingen > Persoonlijke instellingen > Kleuren om de accentkleur van je systeem te wijzigen.} other {Ga naar je instellingen voor systeemweergave om de accentkleur van je systeem te wijzigen.}}",
   "@settings.appearance.appColor.description": {
-    "sourceHash": "7dc4ab7"
+    "sourceHash": "0045d05"
   },
   "settings.appearance.appColor.opt.system": "Systeemthemakleur",
   "@settings.appearance.appColor.opt.system": {
@@ -168,7 +168,7 @@
   },
   "settings.listing.stripedRows.description": "Wissel de rijarcering af om regels makkelijker te volgen. Geldt voor zowel de Volledige weergave als de Beknopte weergave.",
   "@settings.listing.stripedRows.description": {
-    "sourceHash": "e95776a"
+    "sourceHash": "15c8cef"
   },
   "settings.listing.stripedRows.keywords": "strepen, gestreept, zebra, afwisselend, rij, rijen, arcering, toegankelijkheid, leesbaarheid",
   "@settings.listing.stripedRows.keywords": {
@@ -214,9 +214,9 @@
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"
   },
-  "settings.appearance.textSize.description": "Schaalt tekst en interface in de hele app. Werkt samen met de macOS-toegankelijkheidstekstgrootte, waarbij 100% ‘precies de systeemgrootte’ betekent.",
+  "settings.appearance.textSize.description": "{platform, select, macos {Schaalt tekst en interface in de hele app. Werkt samen met de macOS-toegankelijkheidstekstgrootte, waarbij 100% ‘precies de systeemgrootte’ betekent.} other {Schaalt tekst en interface in de hele app.}}",
   "@settings.appearance.textSize.description": {
-    "sourceHash": "49a0a6b"
+    "sourceHash": "c460c56"
   },
   "settings.appearance.textSize.keywords": "tekst, tekstgrootte, grootte, lettertype, letters, groter, kleiner, vergroten, toegankelijkheid, zoom, schaal",
   "@settings.appearance.textSize.keywords": {
@@ -352,9 +352,9 @@
   "@settings.listing.showHiddenFiles.label": {
     "sourceHash": "b5ede7f"
   },
-  "settings.listing.showHiddenFiles.description": "Toon bestanden die met een punt beginnen (zoals .zshrc) en onderdelen die het systeem als verborgen markeert. Geldt voor beide panelen.",
+  "settings.listing.showHiddenFiles.description": "{platform, select, macos {Toon bestanden die met een punt beginnen (zoals .zshrc) en onderdelen die het systeem als verborgen markeert. Geldt voor beide panelen.} windows {Toon bestanden die met een punt beginnen (zoals .zshrc) en onderdelen die het systeem als verborgen markeert. Geldt voor beide panelen.} other {Toon bestanden die met een punt beginnen (zoals .bashrc) en onderdelen die het systeem als verborgen markeert. Geldt voor beide panelen.}}",
   "@settings.listing.showHiddenFiles.description": {
-    "sourceHash": "8e77c67"
+    "sourceHash": "2526fb4"
   },
   "settings.listing.showHiddenFiles.keywords": "verborgen, onzichtbaar, puntbestanden, systeembestanden, systeem, tonen, zichtbaar",
   "@settings.listing.showHiddenFiles.keywords": {
@@ -488,9 +488,13 @@
   "@settings.fileOperations.pasteClipboardAsFile.label": {
     "sourceHash": "bf8c48d"
   },
-  "settings.fileOperations.pasteClipboardAsFile.description": "Wat ⌘V in een map doet wanneer het klembord tekst, een afbeelding of een PDF bevat in plaats van gekopieerde bestanden.",
-  "@settings.fileOperations.pasteClipboardAsFile.description": {
-    "sourceHash": "7513ae5"
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": "Wat {combo} in een map doet wanneer het klembord tekst, een afbeelding of een PDF bevat in plaats van gekopieerde bestanden.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": {
+    "sourceHash": "446ff1a"
+  },
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": "Wat plakken in een map doet wanneer het klembord tekst, een afbeelding of een PDF bevat in plaats van gekopieerde bestanden.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": {
+    "sourceHash": "4f57260"
   },
   "settings.fileOperations.pasteClipboardAsFile.opt.doNothing": "Niets doen",
   "@settings.fileOperations.pasteClipboardAsFile.opt.doNothing": {
@@ -508,17 +512,41 @@
   "@settings.fileOperations.pasteClipboardAsFile.keywords": {
     "sourceHash": "3e077e3"
   },
-  "settings.fileOperations.skipConfirmation.label": "Bevestiging overslaan bij kopiëren, verplaatsen en naar prullenmand",
+  "settings.fileOperations.macOnlyFiles.label": "Mac-specifieke verborgen bestanden overslaan",
+  "@settings.fileOperations.macOnlyFiles.label": {
+    "sourceHash": "be693c6"
+  },
+  "settings.fileOperations.macOnlyFiles.description": "Slaat bij kopiëren, verplaatsen of comprimeren de bestanden .DS_Store en ._* over.",
+  "@settings.fileOperations.macOnlyFiles.description": {
+    "sourceHash": "02578a7"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.include": "Meenemen",
+  "@settings.fileOperations.macOnlyFiles.opt.include": {
+    "sourceHash": "7285576"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.skip": "Sla over",
+  "@settings.fileOperations.macOnlyFiles.opt.skip": {
+    "sourceHash": "28d0359"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.ask": "Altijd vragen",
+  "@settings.fileOperations.macOnlyFiles.opt.ask": {
+    "sourceHash": "3c42771"
+  },
+  "settings.fileOperations.macOnlyFiles.keywords": "metadata, rommel, troep, overbodig, puntbestanden, resource fork, bronvork, archief, inpakken, kopiëren, verplaatsen, andere systemen, alleen Mac",
+  "@settings.fileOperations.macOnlyFiles.keywords": {
+    "sourceHash": "b668774"
+  },
+  "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Bevestiging overslaan bij kopiëren, verplaatsen en verwijderen} other {Bevestiging overslaan bij kopiëren, verplaatsen en naar prullenmand}}",
   "@settings.fileOperations.skipConfirmation.label": {
-    "sourceHash": "6af6546"
+    "sourceHash": "f1b1b39"
   },
-  "settings.fileOperations.skipConfirmation.description": "F5 en F6 kopiëren en verplaatsen meteen naar het andere paneel, en F8 verplaatst zonder te vragen naar de prullenmand. Een beetje riskant, want één toetsaanslag voert het direct uit. Definitief verwijderen vraagt altijd eerst om bevestiging.",
-  "@settings.fileOperations.skipConfirmation.description": {
-    "sourceHash": "086379d"
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {‘Kopieer’ en ‘Verplaats’ gaan meteen naar het andere paneel, en ‘Verwijder’ verplaatst zonder te vragen naar de prullenbak. Een beetje riskant, want één toetsaanslag voert het direct uit. Definitief verwijderen vraagt altijd eerst om bevestiging.} other {‘Kopieer’ en ‘Verplaats’ gaan meteen naar het andere paneel, en ‘Verwijder’ verplaatst zonder te vragen naar de prullenmand. Een beetje riskant, want één toetsaanslag voert het direct uit. Definitief verwijderen vraagt altijd eerst om bevestiging.}}",
+  "@settings.fileOperations.skipConfirmation.explanation": {
+    "sourceHash": "564f000"
   },
-  "settings.fileOperations.skipConfirmation.keywords": "bevestigen, bevestiging, venster, vragen, kopiëren, verplaatsen, prullenmand, verwijderen, overslaan, klikken",
+  "settings.fileOperations.skipConfirmation.keywords": "{platform, select, windows {bevestigen, bevestiging, venster, vragen, kopiëren, verplaatsen, prullenbak, verwijderen, wissen, overslaan, klikken} other {bevestigen, bevestiging, venster, vragen, kopiëren, verplaatsen, prullenmand, verwijderen, overslaan, klikken}}",
   "@settings.fileOperations.skipConfirmation.keywords": {
-    "sourceHash": "9f61258"
+    "sourceHash": "8179d90"
   },
   "settings.fileOperations.defaultConflictPolicy.label": "Als bestanden al bestaan",
   "@settings.fileOperations.defaultConflictPolicy.label": {
@@ -540,9 +568,9 @@
   "@settings.fileOperations.keepProgressOpenWhenDone.description": {
     "sourceHash": "005448f"
   },
-  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "voortgang, klaar, voltooid, afgerond, gereed, samenvatting, resultaat, overzicht, verslag, blijven staan, openhouden, sluiten, venster, dialoogvenster, kopiëren, verplaatsen, verwijderen, prullenmand",
+  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "{platform, select, windows {voortgang, klaar, voltooid, afgerond, gereed, samenvatting, resultaat, overzicht, verslag, blijven staan, openhouden, sluiten, venster, dialoogvenster, kopiëren, verplaatsen, verwijderen, prullenbak} other {voortgang, klaar, voltooid, afgerond, gereed, samenvatting, resultaat, overzicht, verslag, blijven staan, openhouden, sluiten, venster, dialoogvenster, kopiëren, verplaatsen, verwijderen, prullenmand}}",
   "@settings.fileOperations.keepProgressOpenWhenDone.keywords": {
-    "sourceHash": "978b2ff"
+    "sourceHash": "1f64fb0"
   },
   "settings.fileOperations.defaultConflictPolicy.opt.skip": "Sla over",
   "@settings.fileOperations.defaultConflictPolicy.opt.skip": {
@@ -825,9 +853,9 @@
   "@settings.mediaIndex.networkVolumes.alwaysHelp": {
     "sourceHash": "47f4a66"
   },
-  "settings.mediaIndex.networkVolumes.alwaysAria": "Foto''s op {name} altijd indexeren",
+  "settings.mediaIndex.networkVolumes.alwaysAria": "Deze schijf altijd indexeren: {name}",
   "@settings.mediaIndex.networkVolumes.alwaysAria": {
-    "sourceHash": "10ee003"
+    "sourceHash": "187bf3d"
   },
   "settings.mediaIndex.networkVolumes.paused": "Gepauzeerd, gaat verder zodra deze schijf opnieuw verbinding maakt",
   "@settings.mediaIndex.networkVolumes.paused": {
@@ -945,9 +973,9 @@
   "@settings.mediaIndex.reclaim.button": {
     "sourceHash": "21c3b4b"
   },
-  "settings.mediaIndex.reclaim.confirmTitle": "Extra geïndexeerde vermeldingen verwijderen",
+  "settings.mediaIndex.reclaim.confirmTitle": "Extra geïndexeerde vermeldingen verwijderen?",
   "@settings.mediaIndex.reclaim.confirmTitle": {
-    "sourceHash": "778e9c6"
+    "sourceHash": "185109a"
   },
   "settings.mediaIndex.reclaim.confirmBody": "{doomed, plural, one {{doomedText} geïndexeerde vermelding} other {{doomedText} geïndexeerde vermeldingen}} verwijderen om ongeveer {size} vrij te maken? Je kunt deze afbeeldingen later opnieuw indexeren, maar ze opnieuw inlezen kost tijd.",
   "@settings.mediaIndex.reclaim.confirmBody": {
@@ -1029,13 +1057,17 @@
   "@settings.indexing.silencedDrives.description": {
     "sourceHash": "dc3defb"
   },
-  "settings.indexing.firstStaleDialogShown.label": "Dialoog voor verouderde schijf getoond",
+  "settings.indexing.firstStaleDialogShown.label": "De uitleg over een verouderde index onderdrukken",
   "@settings.indexing.firstStaleDialogShown.label": {
-    "sourceHash": "5734f1a"
+    "sourceHash": "5289aef"
   },
-  "settings.indexing.firstStaleDialogShown.description": "Intern: of de eenmalige dialoog voor een verouderde schijf is getoond.",
+  "settings.indexing.firstStaleDialogShown.description": "De eerste keer dat de index van een externe schijf mogelijk verouderd is, legt Cmdr uit wat dat betekent. Zet dit uit om de uitleg nog een keer te zien. De uitleg verschijnt alleen zolang ‘Waarschuw me als de index van een externe schijf verouderd raakt’ is ingeschakeld.",
   "@settings.indexing.firstStaleDialogShown.description": {
-    "sourceHash": "a879dbb"
+    "sourceHash": "649976c"
+  },
+  "settings.indexing.firstStaleDialogShown.keywords": "oud, niet actueel, niet bijgewerkt, schijf, externe schijf, venster, melding, hint, opnieuw tonen",
+  "@settings.indexing.firstStaleDialogShown.keywords": {
+    "sourceHash": "06af8ea"
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.label": "Melden bij downloads",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.label": {
@@ -1049,10 +1081,10 @@
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {Systeem}}",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "Brand name; kept verbatim in every locale (do-not-translate list)."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macOS and Windows branches are the OS brand names macOS and Windows, kept verbatim in Dutch."
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": "Beide",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": {
@@ -1070,9 +1102,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label": {
     "sourceHash": "492d0b6"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": "Druk vanuit elke app op ⌃⌥⌘J om naar je meest recente download te springen. Vereist Volledige schijftoegang.",
-  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": {
-    "sourceHash": "ed2f65d"
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "Spring vanuit elke app naar je meest recente download met een systeembrede sneltoets. Vereist Volledige schijftoegang.",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
+    "sourceHash": "88e2e48"
   },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": "sneltoets, toetsencombinatie, globaal, download, downloads, springen, ga naar, laatste",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": {
@@ -1090,13 +1122,17 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.keywords": {
     "sourceHash": "a90591b"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Globale waarschuwingsmelding ga-naar-laatste-download bevestigd",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Niet meer naar de sneltoets voor de laatste download vragen",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": {
-    "sourceHash": "f45f095"
+    "sourceHash": "10be1ae"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Intern. Onderdrukt de waarschuwingsmelding bij de eerste keer activeren.",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "De eerste keer dat je op de sneltoets drukt die vanuit elke app naar je laatste download springt, vraagt Cmdr of de sneltoets aan moet blijven. Als je de sneltoets wijzigt, gaat dit uit, zodat Cmdr ook naar een nieuwe combinatie vraagt. Zet dit uit om de vraag nog een keer te zien.",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": {
-    "sourceHash": "5f4247c"
+    "sourceHash": "93da205"
+  },
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": "download, downloads, toetsencombinatie, globaal, waarschuwing, aan laten staan, melding, hint",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": {
+    "sourceHash": "e0bc8c5"
   },
   "settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": "Downloadmelding ingeklapt",
   "@settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": {
@@ -1122,18 +1158,18 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
     "sourceHash": "911b74b"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "Hoe je wordt gewaarschuwd wanneer je opstartschijf weinig vrije ruimte heeft.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "{platform, select, macos {Hoe je wordt gewaarschuwd wanneer je opstartschijf weinig vrije ruimte heeft.} windows {Hoe je wordt gewaarschuwd wanneer je systeemstation weinig vrije ruimte heeft.} other {Hoe je wordt gewaarschuwd wanneer je systeemschijf weinig vrije ruimte heeft.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
-    "sourceHash": "32b852d"
+    "sourceHash": "07714d7"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": "In de app",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {Systeem}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "Brand name; kept verbatim in every locale (do-not-translate list)."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macOS and Windows branches are the OS brand names macOS and Windows, kept verbatim in Dutch."
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": "Uit",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": {
@@ -1147,9 +1183,9 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.label": {
     "sourceHash": "fd1382f"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "Waarschuw wanneer de vrije ruimte onder dit percentage van je opstartschijf zakt.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "{platform, select, macos {Waarschuw wanneer de vrije ruimte onder dit percentage van je opstartschijf zakt.} windows {Waarschuw wanneer de vrije ruimte onder dit percentage van je systeemstation zakt.} other {Waarschuw wanneer de vrije ruimte onder dit percentage van je systeemschijf zakt.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": {
-    "sourceHash": "9ed41b8"
+    "sourceHash": "b4d0378"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": "schijf, ruimte, schijfruimte, drempel, procent, percentage, weinig, vrij, waarschuwing",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": {
@@ -1159,9 +1195,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "Voer bestandsnaam- en regex-zoekopdrachten automatisch uit terwijl je typt (1 seconde nadat je stopt). AI-zoekopdrachten wachten altijd op Enter, omdat ze geld kosten. Wanneer dit uit staat, druk je op Enter of klik je op de uitvoerknop om te zoeken.",
+  "settings.search.autoApply.description": "{platform, select, windows {Voer bestandsnaam- en regex-zoekopdrachten automatisch uit terwijl je typt (1 seconde nadat je stopt). AI-zoekopdrachten wachten altijd op Enter, omdat ze geld kosten. Wanneer dit uit staat, druk je op Enter of selecteer je de uitvoerknop om te zoeken.} other {Voer bestandsnaam- en regex-zoekopdrachten automatisch uit terwijl je typt (1 seconde nadat je stopt). AI-zoekopdrachten wachten altijd op Enter, omdat ze geld kosten. Wanneer dit uit staat, druk je op Enter of klik je op de uitvoerknop om te zoeken.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "19fcaf7"
+    "sourceHash": "b0f85fd"
   },
   "settings.search.autoApply.keywords": "zoeken, zoekopdracht, automatisch, toepassen, live, direct, meteen, bestandsnaam, vertraging",
   "@settings.search.autoApply.keywords": {
@@ -1186,6 +1222,10 @@
   "settings.ai.provider.opt.local": "Lokale LLM",
   "@settings.ai.provider.opt.local": {
     "sourceHash": "6689271"
+  },
+  "settings.ai.provider.localUnavailable": "{platform, select, windows {Je instellingen vragen om ‘Lokale LLM’, maar die kan deze pc niet draaien, dus AI staat uit.} other {Je instellingen vragen om ‘Lokale LLM’, maar die kan deze computer niet draaien, dus AI staat uit.}}",
+  "@settings.ai.provider.localUnavailable": {
+    "sourceHash": "5974157"
   },
   "settings.ai.provider.keywords": "ai, kunstmatige intelligentie, aanbieder, cloud, lokaal, uit, model",
   "@settings.ai.provider.keywords": {
@@ -1236,9 +1276,9 @@
   "@settings.ai.reasoningEfforts.label.thinkingLevel": {
     "sourceHash": "96f115b"
   },
-  "settings.ai.reasoningEfforts.description": "Hoelang het model nadenkt voordat het antwoordt. Meer inspanning helpt bij lastige taken, maar antwoorden komen trager en het nadenken wordt gefactureerd als uitvoer.",
+  "settings.ai.reasoningEfforts.description": "Hoelang het model nadenkt voordat het antwoordt. Meer nadenken helpt bij lastige taken, maar antwoorden komen trager en het nadenken wordt gefactureerd als uitvoer.",
   "@settings.ai.reasoningEfforts.description": {
-    "sourceHash": "2c0938f"
+    "sourceHash": "0ad6737"
   },
   "settings.ai.reasoningEfforts.keywords": "redeneerinspanning, inspanning, redeneren, nadenken, denken, denktijd, diepte, snelheid, kosten, kwaliteit",
   "@settings.ai.reasoningEfforts.keywords": {
@@ -1256,13 +1296,13 @@
   "@settings.ai.localContextSize.keywords": {
     "sourceHash": "cf1e449"
   },
-  "settings.network.enabled.label": "Netwerk inschakelen",
+  "settings.network.enabled.label": "{platform, select, windows {Netwerk inschakelen} other {Netwerk inschakelen}}",
   "@settings.network.enabled.label": {
-    "sourceHash": "10f5de9"
+    "sourceHash": "ecb8b03"
   },
-  "settings.network.enabled.description": "Ontdek SMB-servers in je lokale netwerk en maak er verbinding mee. Wanneer dit uit staat, kan Cmdr nog steeds bestanden lezen en schrijven op al aangekoppelde shares, maar vraagt het macOS niet om toegang tot Lokaal netwerk.",
+  "settings.network.enabled.description": "{platform, select, macos {Ontdek SMB-servers in je lokale netwerk en maak er verbinding mee. Wanneer dit uit staat, kan Cmdr nog steeds bestanden lezen en schrijven op al aangekoppelde shares, maar vraagt het macOS niet om toegang tot Lokaal netwerk.} windows {Ontdek SMB-servers in je lokale netwerk en maak er verbinding mee. Wanneer dit uit staat, kan Cmdr nog steeds bestanden lezen en schrijven op al aangekoppelde shares, en vraagt Windows niet of Cmdr door de firewall mag.} other {Ontdek SMB-servers in je lokale netwerk en maak er verbinding mee. Wanneer dit uit staat, kan Cmdr nog steeds bestanden lezen en schrijven op al aangekoppelde shares.}}",
   "@settings.network.enabled.description": {
-    "sourceHash": "72a0854"
+    "sourceHash": "6994272"
   },
   "settings.network.enabled.keywords": "netwerk, inschakelen, ingeschakeld, detectie, lokaal netwerk, toestemming, bevoegdheid",
   "@settings.network.enabled.keywords": {
@@ -1284,13 +1324,25 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor Finder en andere apps.",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor Finder en andere apps.} windows {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemverbinding blijft voor Verkenner en andere apps.} other {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor je bestandsbeheerder en andere apps.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "44a5a6d"
+    "sourceHash": "429c68c"
   },
   "settings.network.directSmbConnection.keywords": "rechtstreeks, direct, snel, sneller, verbinding, verbinden, netwerk, prestaties",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.requireSmbEncryption.label": "Altijd SMB-versleuteling vereisen",
+  "@settings.network.requireSmbEncryption.label": {
+    "sourceHash": "4519b09"
+  },
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr versleutelt zijn verbindingen met SMB-shares, ook als de server daar niet om vraagt, en opent geen gedeelde map waarvan de verbinding niet kan worden versleuteld, ook niet als je Mac er zonder versleuteling mee verbonden is. Gastverbindingen kunnen niet worden versleuteld, dus je moet inloggen. Verbindingen die Cmdr al open heeft, blijven zoals ze zijn tot ze opnieuw verbinding maken.} windows {Cmdr versleutelt zijn verbindingen met SMB-shares, ook als de server daar niet om vraagt, en opent geen gedeelde map waarvan de verbinding niet kan worden versleuteld, ook niet als je pc er zonder versleuteling mee verbonden is. Gastverbindingen kunnen niet worden versleuteld, dus je moet je aanmelden. Verbindingen die Cmdr al open heeft, blijven zoals ze zijn tot ze opnieuw verbinding maken.} other {Cmdr versleutelt zijn verbindingen met SMB-shares, ook als de server daar niet om vraagt, en opent geen gedeelde map waarvan de verbinding niet kan worden versleuteld, ook niet als je computer er zonder versleuteling mee verbonden is. Gastverbindingen kunnen niet worden versleuteld, dus je moet inloggen. Verbindingen die Cmdr al open heeft, blijven zoals ze zijn tot ze opnieuw verbinding maken.}}",
+  "@settings.network.requireSmbEncryption.description": {
+    "sourceHash": "26291fe"
+  },
+  "settings.network.requireSmbEncryption.keywords": "versleutelen, versleuteld, encryptie, codering, beveiliging, veilig, privacy, afschermen",
+  "@settings.network.requireSmbEncryption.keywords": {
+    "sourceHash": "1fc0e27"
   },
   "settings.network.shareCacheDuration.label": "Cacheduur van shares",
   "@settings.network.shareCacheDuration.label": {
@@ -1396,9 +1448,9 @@
   "@settings.fileOperations.adbEnabled.label": {
     "sourceHash": "3651356"
   },
-  "settings.fileOperations.adbEnabled.description": "Krijg toegang tot het hele bestandssysteem van een Android-telefoon waarop USB-foutopsporing is ingeschakeld, iets wat MTP je niet kan laten zien. Hiervoor heb je de Android platform tools (de opdracht ‘adb’) op deze Mac nodig. Het kost niets om dit ingeschakeld te laten als je geen Android-tools hebt geïnstalleerd.",
+  "settings.fileOperations.adbEnabled.description": "{platform, select, macos {Krijg toegang tot het hele bestandssysteem van een Android-telefoon waarop USB-foutopsporing is ingeschakeld, iets wat MTP je niet kan laten zien. Hiervoor heb je de Android platform tools (de opdracht ‘adb’) op deze Mac nodig. Het kost niets om dit ingeschakeld te laten als je geen Android-tools hebt geïnstalleerd.} windows {Krijg toegang tot het hele bestandssysteem van een Android-telefoon waarop USB-foutopsporing is ingeschakeld, iets wat MTP je niet kan laten zien. Hiervoor heb je de Android platform tools (de opdracht ‘adb’) op deze pc nodig. Het kost niets om dit ingeschakeld te laten als je geen Android-tools hebt geïnstalleerd.} other {Krijg toegang tot het hele bestandssysteem van een Android-telefoon waarop USB-foutopsporing is ingeschakeld, iets wat MTP je niet kan laten zien. Hiervoor heb je de Android platform tools (de opdracht ‘adb’) op deze computer nodig. Het kost niets om dit ingeschakeld te laten als je geen Android-tools hebt geïnstalleerd.}}",
   "@settings.fileOperations.adbEnabled.description": {
-    "sourceHash": "a89c957"
+    "sourceHash": "4c92b52"
   },
   "settings.fileOperations.adbEnabled.keywords": "usb-foutopsporing, foutopsporing, ontwikkelaarsopties, ontwikkelaar, telefoon, apparaat",
   "@settings.fileOperations.adbEnabled.keywords": {
@@ -1408,9 +1460,9 @@
   "@settings.fileOperations.adbBinaryPath.label": {
     "sourceHash": "a67fbbd"
   },
-  "settings.fileOperations.adbBinaryPath.description": "Laat dit leeg, dan zoekt Cmdr op de gebruikelijke manier naar adb, onder meer in de Android SDK en Homebrew. Wijs zelf een pad aan als je de platform tools op een eigen plek bewaart.",
+  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Laat dit leeg, dan zoekt Cmdr op de gebruikelijke manier naar adb, onder meer in de Android SDK en Homebrew. Wijs zelf een pad aan als je de platform tools op een eigen plek bewaart.} other {Laat dit leeg, dan zoekt Cmdr op de gebruikelijke manier naar adb, onder meer in de Android SDK en je PATH. Wijs zelf een pad aan als je de platform tools op een eigen plek bewaart.}}",
   "@settings.fileOperations.adbBinaryPath.description": {
-    "sourceHash": "940ff29"
+    "sourceHash": "e8cde17"
   },
   "settings.fileOperations.adbBinaryPath.keywords": "pad, binair bestand, programma, locatie, plek",
   "@settings.fileOperations.adbBinaryPath.keywords": {
@@ -1446,7 +1498,7 @@
   },
   "settings.fileExplorer.git.showStatusColumn.description": "Voeg een kolom toe met de git-status per bestand (gewijzigd, niet gevolgd, enz.) in de Volledige weergave.",
   "@settings.fileExplorer.git.showStatusColumn.description": {
-    "sourceHash": "7ff07e4"
+    "sourceHash": "fc74b38"
   },
   "settings.fileExplorer.git.showStatusColumn.keywords": "status, kolom, gewijzigd, niet gevolgd, genegeerd, toegevoegd, verwijderd",
   "@settings.fileExplorer.git.showStatusColumn.keywords": {
@@ -1488,9 +1540,9 @@
   "@settings.viewer.showTextCursor.keywords": {
     "sourceHash": "1214804"
   },
-  "settings.developer.mcpEnabled.label": "MCP-server inschakelen",
+  "settings.developer.mcpEnabled.label": "{platform, select, windows {MCP-server inschakelen} other {MCP-server inschakelen}}",
   "@settings.developer.mcpEnabled.label": {
-    "sourceHash": "32b62ff"
+    "sourceHash": "a2e166c"
   },
   "settings.developer.mcpEnabled.description": "Start een Model Context Protocol-server voor integratie met een AI-assistent.",
   "@settings.developer.mcpEnabled.description": {
@@ -1568,9 +1620,9 @@
   "@settings.analytics.enabled.label": {
     "sourceHash": "89b309e"
   },
-  "settings.analytics.enabled.description": "Zet dit aan om ons te helpen zien welke functies ertoe doen tijdens de open bèta.\nDe statistieken zijn niet gekoppeld aan je naam of e-mailadres, maar aan een willekeurige id.\nCmdr stuurt nooit bestandsnamen, paden, zoektermen of prompts.\nStaat het uit, dan stuurt Cmdr helemaal geen statistieken.",
+  "settings.analytics.enabled.description": "{platform, select, windows {Zet dit aan om ons te helpen zien welke functies ertoe doen tijdens de open bèta.\nDe statistieken zijn niet gekoppeld aan je naam of e-mailadres, maar aan een willekeurige id.\nCmdr stuurt nooit bestandsnamen, paden, zoektermen of prompts.\nStaat het uit, dan stuurt Cmdr helemaal geen statistieken.} other {Zet dit aan om ons te helpen zien welke functies ertoe doen tijdens de open bèta.\nDe statistieken zijn niet gekoppeld aan je naam of e-mailadres, maar aan een willekeurige id.\nCmdr stuurt nooit bestandsnamen, paden, zoektermen of prompts.\nStaat het uit, dan stuurt Cmdr helemaal geen statistieken.}}",
   "@settings.analytics.enabled.description": {
-    "sourceHash": "f5534ee"
+    "sourceHash": "2527a03"
   },
   "settings.analytics.enabled.keywords": "analyse, gebruik, gebruiksstatistieken, statistieken, privacy, telemetrie, bèta, volgen, tracking, afmelden",
   "@settings.analytics.enabled.keywords": {
@@ -1592,9 +1644,9 @@
   "@settings.updates.crashReports.label": {
     "sourceHash": "2b8f06d"
   },
-  "settings.updates.crashReports.description": "Verstuur automatisch een rapport wanneer Cmdr onverwachts stopt of op de achtergrond een probleem tegenkomt. Bevat de appversie, de macOS-versie en welk deel van de code het probleem tegenkwam. Nooit bestandsnamen of persoonlijke gegevens.",
+  "settings.updates.crashReports.description": "{platform, select, macos {Verstuur automatisch een rapport wanneer Cmdr onverwachts stopt of op de achtergrond een probleem tegenkomt. Bevat de appversie, de macOS-versie en welk deel van de code het probleem tegenkwam. Nooit bestandsnamen of persoonlijke gegevens.} windows {Verstuur automatisch een rapport wanneer Cmdr onverwachts stopt of op de achtergrond een probleem tegenkomt. Bevat de appversie, de Windows-versie en welk deel van de code het probleem tegenkwam. Nooit bestandsnamen of persoonlijke gegevens.} other {Verstuur automatisch een rapport wanneer Cmdr onverwachts stopt of op de achtergrond een probleem tegenkomt. Bevat de appversie, de Linux-distributie en de versie daarvan, en welk deel van de code het probleem tegenkwam. Nooit bestandsnamen of persoonlijke gegevens.}}",
   "@settings.updates.crashReports.description": {
-    "sourceHash": "e726766"
+    "sourceHash": "abfdc61"
   },
   "settings.updates.crashReports.keywords": "crash, crashrapport, vastgelopen, rapport, privacy, telemetrie, bug, fout",
   "@settings.updates.crashReports.keywords": {
@@ -1684,13 +1736,25 @@
   "@settings.advanced.diskSpaceChangeThreshold.keywords": {
     "sourceHash": "74628c1"
   },
+  "settings.advanced.indexPauseFreeSpacePercent.label": "Indexeren pauzeren bij vrije ruimte onder (%)",
+  "@settings.advanced.indexPauseFreeSpacePercent.label": {
+    "sourceHash": "c6fe418"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.description": "{platform, select, macos {Cmdr pauzeert het indexeren van schijven wanneer de vrije ruimte op je opstartschijf onder dit percentage zakt, zodat de index niet de ruimte inneemt die je eigen bestanden nodig hebben. Het indexeren gaat verder waar het gebleven was zodra de vrije ruimte één procentpunt hoger ligt. Dit werkt of de ‘Waarschuwing bij weinig schijfruimte’ nu aan of uit staat.} windows {Cmdr pauzeert het indexeren van schijven wanneer de vrije ruimte op je systeemstation onder dit percentage zakt, zodat de index niet de ruimte inneemt die je eigen bestanden nodig hebben. Het indexeren gaat verder waar het gebleven was zodra de vrije ruimte één procentpunt hoger ligt. Dit werkt of de ‘Waarschuwing bij weinig schijfruimte’ nu aan of uit staat.} other {Cmdr pauzeert het indexeren van schijven wanneer de vrije ruimte op je systeemschijf onder dit percentage zakt, zodat de index niet de ruimte inneemt die je eigen bestanden nodig hebben. Het indexeren gaat verder waar het gebleven was zodra de vrije ruimte één procentpunt hoger ligt. Dit werkt of de ‘Waarschuwing bij weinig schijfruimte’ nu aan of uit staat.}}",
+  "@settings.advanced.indexPauseFreeSpacePercent.description": {
+    "sourceHash": "bb41d41"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.keywords": "schijf, ruimte, schijfruimte, vol, vrij, index, indexeren, pauze, opslag, drempel, procent, percentage, weinig",
+  "@settings.advanced.indexPauseFreeSpacePercent.keywords": {
+    "sourceHash": "1af2a91"
+  },
   "settings.fileViewer.suppressBinaryWarning.label": "De ruwe-weergavewaarschuwing voor binaire bestanden onderdrukken",
   "@settings.fileViewer.suppressBinaryWarning.label": {
     "sourceHash": "8cdaada"
   },
-  "settings.fileViewer.suppressBinaryWarning.description": "F3 opent het weergavevenster van Cmdr, dat ruwe bytes toont (met verliesgevende UTF-8 voor niet-tekstinhoud). Wanneer je een afbeelding, PDF, archief of ander binair bestand opent, toont het weergavevenster een rode banner die uitlegt dat ⇧Spatie (snelle weergave) of Enter (openen in de bijbehorende app) waarschijnlijk is wat je wilde. Zet dit aan (of klik op ‘Toon deze waarschuwing niet meer’ in de banner) om de waarschuwing voorgoed te onderdrukken.",
-  "@settings.fileViewer.suppressBinaryWarning.description": {
-    "sourceHash": "a93b4cb"
+  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {Het weergavevenster van Cmdr toont ruwe bytes (met verliesgevende UTF-8 voor niet-tekstinhoud). Wanneer je een afbeelding, PDF, archief of ander binair bestand opent, toont het weergavevenster een rode banner die uitlegt dat de snelle weergave of openen in de bijbehorende app waarschijnlijk is wat je wilde. Zet dit aan (of klik op ‘Toon deze waarschuwing niet meer’ in de banner) om de waarschuwing voorgoed te onderdrukken.} windows {Het weergavevenster van Cmdr toont ruwe bytes (met verliesgevende UTF-8 voor niet-tekstinhoud). Wanneer je een afbeelding, PDF, archief of ander binair bestand opent, toont het weergavevenster een rode banner die uitlegt dat openen in de bijbehorende app waarschijnlijk is wat je wilde. Zet dit aan (of selecteer ‘Toon deze waarschuwing niet meer’ in de banner) om de waarschuwing voorgoed te onderdrukken.} other {Het weergavevenster van Cmdr toont ruwe bytes (met verliesgevende UTF-8 voor niet-tekstinhoud). Wanneer je een afbeelding, PDF, archief of ander binair bestand opent, toont het weergavevenster een rode banner die uitlegt dat openen in de bijbehorende app waarschijnlijk is wat je wilde. Zet dit aan (of klik op ‘Toon deze waarschuwing niet meer’ in de banner) om de waarschuwing voorgoed te onderdrukken.}}",
+  "@settings.fileViewer.suppressBinaryWarning.explanation": {
+    "sourceHash": "9f90a50"
   },
   "settings.fileViewer.suppressBinaryWarning.keywords": "weergavevenster, binair, afbeelding, ruw, ruwe weergave, waarschuwing, banner, snelle weergave",
   "@settings.fileViewer.suppressBinaryWarning.keywords": {
@@ -1700,13 +1764,29 @@
   "@settings.fileExplorer.suppressQuickLookHint.label": {
     "sourceHash": "bd9da35"
   },
-  "settings.fileExplorer.suppressQuickLookHint.description": "Cmdr gebruikt Spatie om de bestandsselectie te wisselen en ⇧Spatie voor snelle weergave (Finder gebruikt gewone Spatie voor snelle weergave). Telkens als je in de bestandenlijst op Spatie drukt, toont Cmdr een herinnering van één alinea over dit verschil. Zet dit aan (of klik op ‘Niet meer tonen’ in de melding) om de herinnering voorgoed te onderdrukken.",
-  "@settings.fileExplorer.suppressQuickLookHint.description": {
-    "sourceHash": "10357b4"
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": "Cmdr gebruikt Spatie om de bestandsselectie te wisselen en {combo} voor snelle weergave (Finder gebruikt gewone Spatie voor snelle weergave). Telkens als je in de bestandenlijst op Spatie drukt, toont Cmdr een herinnering van één alinea over dit verschil. Zet dit aan (of klik op ‘Niet meer tonen’ in de melding) om de herinnering voorgoed te onderdrukken.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": {
+    "sourceHash": "f78b805"
+  },
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": "Cmdr gebruikt Spatie om de bestandsselectie te wisselen, terwijl Finder Spatie gebruikt voor snelle weergave. Telkens als je in de bestandenlijst op Spatie drukt, toont Cmdr een herinnering van één alinea over dit verschil. Zet dit aan (of klik op ‘Niet meer tonen’ in de melding) om de herinnering voorgoed te onderdrukken.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": {
+    "sourceHash": "42f8704"
   },
   "settings.fileExplorer.suppressQuickLookHint.keywords": "snelle weergave, geef snel weer, voorvertoning, spatie, spatiebalk, hint, tip, melding, herinnering",
   "@settings.fileExplorer.suppressQuickLookHint.keywords": {
     "sourceHash": "8f4a843"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.label": "De hint over typen in het snelfilter onderdrukken",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.label": {
+    "sourceHash": "874f4ac"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.description": "Zolang een snelfilter aanstaat, typen toetsen zoals Spatie, - en * er alleen in zolang je blijft typen. Na een pauze doen ze weer hun gewone werk, zoals Spatie die een bestand selecteert. De eerste keer dat dat gebeurt, legt Cmdr het één keer uit. Zet dit uit om die uitleg weer te zien.",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.description": {
+    "sourceHash": "497ddd9"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.keywords": "tip, melding, spatiebalk, sterretje, jokerteken, intypen, toets, uitleg",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.keywords": {
+    "sourceHash": "65ea83e"
   },
   "settings.suggestedOps.suppressApprovalNotice.label": "De melding over goedkeuren in ‘AI-suggesties’ onderdrukken",
   "@settings.suggestedOps.suppressApprovalNotice.label": {
@@ -1720,13 +1800,13 @@
   "@settings.suggestedOps.suppressApprovalNotice.keywords": {
     "sourceHash": "ad9377a"
   },
-  "settings.fileOperations.showAlreadyGoneToast.label": "Melden wanneer een verwijderd onderdeel al weg was",
+  "settings.fileOperations.showAlreadyGoneToast.label": "Melding tonen wanneer een verwijderd onderdeel al weg was",
   "@settings.fileOperations.showAlreadyGoneToast.label": {
-    "sourceHash": "3fd8c41"
+    "sourceHash": "c7626c3"
   },
-  "settings.fileOperations.showAlreadyGoneToast.description": "Als je iets verwijdert dat een andere app al heeft verplaatst of verwijderd, beschouwt Cmdr dat als klaar en toont het daar een korte melding over. Zet dit uit (of klik in de melding op ‘Toon dit nooit meer’) om geen melding meer te krijgen.",
+  "settings.fileOperations.showAlreadyGoneToast.description": "{platform, select, windows {Als je iets verwijdert dat een andere app al heeft verplaatst of verwijderd, beschouwt Cmdr dat als klaar en toont het daar een korte melding over. Zet dit uit (of selecteer in de melding ‘Toon dit nooit meer’) om deze meldingen te stoppen.} other {Als je iets verwijdert dat een andere app al heeft verplaatst of verwijderd, beschouwt Cmdr dat als klaar en toont het daar een korte melding over. Zet dit uit (of klik in de melding op ‘Toon dit nooit meer’) om deze meldingen te stoppen.}}",
   "@settings.fileOperations.showAlreadyGoneToast.description": {
-    "sourceHash": "84abd5b"
+    "sourceHash": "72a3ead"
   },
   "settings.fileOperations.showAlreadyGoneToast.keywords": "ontbreekt, verdwenen, kwijt, weg, verschoven, gewist, melding, notificatie, pop-up, waarschuwing",
   "@settings.fileOperations.showAlreadyGoneToast.keywords": {
@@ -1736,9 +1816,13 @@
   "@settings.fileExplorer.tabs.closedTabHistorySize.label": {
     "sourceHash": "726894f"
   },
-  "settings.fileExplorer.tabs.closedTabHistorySize.description": "Hoeveel recent gesloten tabbladen per paneel bewaard worden voor ‘Heropen gesloten tabblad’ (⌘⇧T). Hogere waarden laten je verder terug in de geschiedenis heropenen; lagere waarden maken sneller geheugen vrij. Geldt alleen voor tabbladen die in de huidige sessie zijn gesloten.",
-  "@settings.fileExplorer.tabs.closedTabHistorySize.description": {
-    "sourceHash": "e53df3a"
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": "Hoeveel recent gesloten tabbladen per paneel bewaard worden voor ‘Heropen gesloten tabblad’ ({combo}). Hogere waarden laten je verder terug in de geschiedenis heropenen; lagere waarden maken sneller geheugen vrij. Geldt alleen voor tabbladen die in de huidige sessie zijn gesloten.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": {
+    "sourceHash": "0b55c5e"
+  },
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": "Hoeveel recent gesloten tabbladen per paneel bewaard worden voor ‘Heropen gesloten tabblad’. Hogere waarden laten je verder terug in de geschiedenis heropenen; lagere waarden maken sneller geheugen vrij. Geldt alleen voor tabbladen die in de huidige sessie zijn gesloten.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": {
+    "sourceHash": "9caded4"
   },
   "settings.fileExplorer.tabs.closedTabHistorySize.keywords": "tabblad, tabbladen, gesloten, heropenen, geschiedenis, ongedaan maken, paneel",
   "@settings.fileExplorer.tabs.closedTabHistorySize.keywords": {
@@ -1768,13 +1852,17 @@
   "@settings.advanced.exitFullScreenOnEscape.keywords": {
     "sourceHash": "592c454"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Melding over Escape en schermvullende weergave getoond",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "De hint over Escape en schermvullende weergave onderdrukken",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.label": {
-    "sourceHash": "583b08f"
+    "sourceHash": "e22e870"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "Intern: houdt bij of de eenmalige melding over Escape die de schermvullende weergave verlaat al is getoond. Verborgen in de interface.",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "De eerste keer dat Escape Cmdr uit de schermvullende weergave haalt, meldt Cmdr dat, samen met de schakelaar waarmee je dit uitzet. Zet dit uit om de hint nog een keer te zien.",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.description": {
-    "sourceHash": "76ba76c"
+    "sourceHash": "be9de24"
+  },
+  "settings.advanced.exitFullScreenOnEscapeHintShown.keywords": "esc, schermvullend, volledig scherm, verlaten, uitschakelen, venster, melding, tip",
+  "@settings.advanced.exitFullScreenOnEscapeHintShown.keywords": {
+    "sourceHash": "b1c163a"
   },
   "settings.fileExplorer.typeToJump.resetDelay.label": "Resetvertraging voor typ-om-te-springen",
   "@settings.fileExplorer.typeToJump.resetDelay.label": {
@@ -1784,6 +1872,18 @@
   "@settings.fileExplorer.typeToJump.resetDelay.description": {
     "sourceHash": "ff59a6a"
   },
+  "settings.fileExplorer.quickFilter.typingWindow.label": "Tijdvenster voor typen in het snelfilter",
+  "@settings.fileExplorer.quickFilter.typingWindow.label": {
+    "sourceHash": "b370484"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.description": "Hoe lang na de vorige toets Spatie, -, * en andere toetsen met een actie nog in het snelfilter typen, in milliseconden. Na een langere pauze doen ze weer hun gewone werk, zoals Spatie die een bestand selecteert. Als je de cursor verplaatst, stopt het typen meteen.",
+  "@settings.fileExplorer.quickFilter.typingWindow.description": {
+    "sourceHash": "60af485"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.keywords": "filter, vertraging, wachttijd, time-out, spatiebalk, sterretje, jokerteken, snelheid, langzaam",
+  "@settings.fileExplorer.quickFilter.typingWindow.keywords": {
+    "sourceHash": "b02c87b"
+  },
   "settings.fileExplorer.typeToJump.resetDelay.keywords": "typen, springen, resetten, opnieuw instellen, vertraging, wachttijd, zoeken, navigatie, toetsaanslag, buffer",
   "@settings.fileExplorer.typeToJump.resetDelay.keywords": {
     "sourceHash": "179755f"
@@ -1792,9 +1892,9 @@
   "@settings.fileExplorer.typeToJump.mode.label": {
     "sourceHash": "4ee8ef5"
   },
-  "settings.fileExplorer.typeToJump.mode.description": "‘Ga naar’ zet de cursor op de beste overeenkomst. ‘Filter’ toont alleen de bestanden en mappen waarvan de naam bevat wat je typt, zoals het snelfilter van Total Commander; Delete (⌫) past het aan en Escape wist het.",
+  "settings.fileExplorer.typeToJump.mode.description": "{platform, select, macos {‘Ga naar’ zet de cursor op de beste overeenkomst. ‘Filter’ toont alleen de bestanden en mappen waarvan de naam bevat wat je typt, zoals het snelfilter van Total Commander; Delete (⌫) past het aan en Escape wist het.} other {‘Ga naar’ zet de cursor op de beste overeenkomst. ‘Filter’ toont alleen de bestanden en mappen waarvan de naam bevat wat je typt, zoals het snelfilter van Total Commander; Backspace past het aan en Escape wist het.}}",
   "@settings.fileExplorer.typeToJump.mode.description": {
-    "sourceHash": "e142e97"
+    "sourceHash": "2d19407"
   },
   "settings.fileExplorer.typeToJump.mode.opt.jump": "Ga naar",
   "@settings.fileExplorer.typeToJump.mode.opt.jump": {
@@ -1885,9 +1985,9 @@
   "@settings.advanced.logLlmCalls.label": {
     "sourceHash": "f865b3e"
   },
-  "settings.advanced.logLlmCalls.description": "Bewaar elk AI-verzoek en -antwoord in een lokale map (llm-logs) om te debuggen. Deze bestanden blijven op je Mac en bevatten de bestandsnamen en paden die Cmdr naar je aanbieder stuurt.",
+  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Bewaar elk AI-verzoek en -antwoord in een lokale map (llm-logs) om te debuggen. Deze bestanden blijven op je Mac en bevatten de bestandsnamen en paden die Cmdr naar je aanbieder stuurt.} windows {Bewaar elk AI-verzoek en -antwoord in een lokale map (llm-logs) om te debuggen. Deze bestanden blijven op je pc en bevatten de bestandsnamen en paden die Cmdr naar je aanbieder stuurt.} other {Bewaar elk AI-verzoek en -antwoord in een lokale map (llm-logs) om te debuggen. Deze bestanden blijven op je computer en bevatten de bestandsnamen en paden die Cmdr naar je aanbieder stuurt.}}",
   "@settings.advanced.logLlmCalls.description": {
-    "sourceHash": "86b3d34"
+    "sourceHash": "0f9361b"
   },
   "settings.advanced.logLlmCalls.keywords": "ai, log, logboek, foutopsporing, debug, verzoek, antwoord, reactie, prompt",
   "@settings.advanced.logLlmCalls.keywords": {
@@ -1897,9 +1997,9 @@
   "@settings.advanced.serviceResolveTimeout.label": {
     "sourceHash": "a4b4e3e"
   },
-  "settings.advanced.serviceResolveTimeout.description": "Time-out voor het resolven van netwerkservices via Bonjour.",
+  "settings.advanced.serviceResolveTimeout.description": "{platform, select, macos {Time-out voor het resolven van netwerkservices via Bonjour.} other {Time-out voor het resolven van netwerkservices die in je lokale netwerk zijn gevonden (mDNS).}}",
   "@settings.advanced.serviceResolveTimeout.description": {
-    "sourceHash": "5cf231d"
+    "sourceHash": "cb44fa3"
   },
   "settings.advanced.serviceResolveTimeout.keywords": "resolutie, oplossen, opzoeken, time-out, service, servicedetectie, netwerkdetectie, netwerk zoeken, lokaal netwerk, wachten, wachttijd",
   "@settings.advanced.serviceResolveTimeout.keywords": {
@@ -2084,9 +2184,34 @@
   "@settings.navigationAndFileOps.card.showInFinder": {
     "sourceHash": "c2a9c77"
   },
+  "settings.finderExtension.card": "Open in Cmdr",
+  "@settings.finderExtension.card": {
+    "sourceHash": "49b51d0",
+    "sameAsSourceJustification": "Dutch macOS's menu verb is the bare stem Open (terms.json open), \"in\" is the same word, and Cmdr stays verbatim."
+  },
+  "settings.finderExtension.label": "Bovenaan in het contextmenu van Finder tonen",
+  "@settings.finderExtension.label": {
+    "sourceHash": "02e8895"
+  },
+  "settings.finderExtension.description": "‘Open in Cmdr’ staat altijd in het gedeelte ‘Voorzieningen’ van het menu. Hiermee komt dit onderdeel op het hoogste niveau te staan, op je opstartschijf. Dit voegt een klein proces toe dat naast Finder draait.",
+  "@settings.finderExtension.description": {
+    "sourceHash": "66672fe"
+  },
+  "settings.finderExtension.notInApplications": "Verplaats Cmdr naar de map ‘Apps’ om dit aan te kunnen zetten.",
+  "@settings.finderExtension.notInApplications": {
+    "sourceHash": "de8d7fd"
+  },
+  "settings.finderExtension.notProductionBuild": "Je kunt dit alleen aanzetten in een uitgebrachte versie van Cmdr. Dev- en testbuilds hebben de Finder-extensie niet.",
+  "@settings.finderExtension.notProductionBuild": {
+    "sourceHash": "d991773"
+  },
   "settings.revealHandler.label": "Laat andere apps bestanden in Cmdr tonen",
   "@settings.revealHandler.label": {
     "sourceHash": "8c39a2f"
+  },
+  "settings.behavior.finderExtension.keywords": "contextmenu, rechtsklik, rechtermuisknop, secundaire klik, Finder-extensie",
+  "@settings.behavior.finderExtension.keywords": {
+    "sourceHash": "29d5b1a"
   },
   "settings.behavior.revealHandler.keywords": "toon in finder, zoek in finder, tonen, onthullen, standaard bestandsbeheer, bestandsbeheerder, browser, downloads",
   "@settings.behavior.revealHandler.keywords": {
@@ -2144,13 +2269,21 @@
   "@settings.behavior.textEditorApp.keywords": {
     "sourceHash": "2e247fe"
   },
-  "settings.behavior.textEditorHintSeen.label": "Hint voor teksteditor getoond",
+  "settings.behavior.textEditorHintSeen.label": "De hint over de teksteditor onderdrukken",
   "@settings.behavior.textEditorHintSeen.label": {
-    "sourceHash": "4d2a7fc"
+    "sourceHash": "28c8305"
   },
-  "settings.behavior.textEditorHintSeen.description": "Of de eenmalige hint over het kiezen van een teksteditor is getoond.",
-  "@settings.behavior.textEditorHintSeen.description": {
-    "sourceHash": "65440fb"
+  "settings.behavior.textEditorHintSeen.descriptionWithKey": "De eerste keer dat {combo} een bestand in de standaardeditor opent terwijl er een andere editor is geïnstalleerd, vertelt Cmdr dat je een andere kunt kiezen. Zet dit uit om de hint nog een keer te zien.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithKey": {
+    "sourceHash": "2edc690"
+  },
+  "settings.behavior.textEditorHintSeen.descriptionWithoutKey": "De eerste keer dat Cmdr een bestand in de standaardeditor opent terwijl er een andere editor is geïnstalleerd, vertelt de app dat je een andere kunt kiezen. Zet dit uit om de hint nog een keer te zien.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
+    "sourceHash": "4aceea3"
+  },
+  "settings.behavior.textEditorHintSeen.keywords": "bewerken, bewerk, editor, app, programma, melding, tip",
+  "@settings.behavior.textEditorHintSeen.keywords": {
+    "sourceHash": "4b1acc2"
   },
   "settings.behavior.openTerminalHereApp.label": "‘Terminal hier openen’ gebruikt",
   "@settings.behavior.openTerminalHereApp.label": {
@@ -2176,21 +2309,29 @@
   "@settings.behavior.openTerminalHereApp.keywords": {
     "sourceHash": "4e548b8"
   },
-  "settings.fileExplorer.git.portalIntroSeen.label": "Uitleg over git-map getoond",
+  "settings.fileExplorer.git.portalIntroSeen.label": "De introductie van de git-map onderdrukken",
   "@settings.fileExplorer.git.portalIntroSeen.label": {
-    "sourceHash": "8c1ae20"
+    "sourceHash": "c04ec04"
   },
-  "settings.fileExplorer.git.portalIntroSeen.description": "Of de eenmalige uitleg over het doorbladeren van de map .git is getoond.",
+  "settings.fileExplorer.git.portalIntroSeen.description": "De eerste keer dat een paneel de hoofdmap van een git-repository opent, stelt Cmdr de map .git voor, waarin je branches, tags en oude commits als gewone mappen kunt doorbladeren. Zet dit uit om de introductie nog een keer te zien.",
   "@settings.fileExplorer.git.portalIntroSeen.description": {
-    "sourceHash": "623d981"
+    "sourceHash": "cae21f7"
   },
-  "settings.behavior.openTerminalHereToastSeen.label": "Hint voor ‘Terminal hier openen’ getoond",
+  "settings.fileExplorer.git.portalIntroSeen.keywords": "repository, repo, branch, commit, tag, versiebeheer, geschiedenis, melding, tip",
+  "@settings.fileExplorer.git.portalIntroSeen.keywords": {
+    "sourceHash": "e50231b"
+  },
+  "settings.behavior.openTerminalHereToastSeen.label": "De hint over ‘Terminal hier openen’ onderdrukken",
   "@settings.behavior.openTerminalHereToastSeen.label": {
-    "sourceHash": "22f31aa"
+    "sourceHash": "cd14dce"
   },
-  "settings.behavior.openTerminalHereToastSeen.description": "Of de eenmalige hint over het kiezen van een terminal-app is getoond.",
+  "settings.behavior.openTerminalHereToastSeen.description": "De eerste keer dat je een map in een terminal opent, vertelt Cmdr welke app er is gebruikt en waar je een andere kunt kiezen. Zet dit uit om de hint nog een keer te zien.",
   "@settings.behavior.openTerminalHereToastSeen.description": {
-    "sourceHash": "f976886"
+    "sourceHash": "5f1d5d8"
+  },
+  "settings.behavior.openTerminalHereToastSeen.keywords": "shell, console, opdrachtregel, app, terminal-app, melding, tip",
+  "@settings.behavior.openTerminalHereToastSeen.keywords": {
+    "sourceHash": "a7e75dc"
   },
   "settings.section.archives": "Archieven",
   "@settings.section.archives": {
@@ -2208,21 +2349,29 @@
   "@settings.behavior.doubleClickPaneNavigatesToParent.keywords": {
     "sourceHash": "091f9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "Hint voor dubbelklik naar bovenliggende map getoond",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "De hint over dubbelklikken om omhoog te gaan onderdrukken",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.label": {
-    "sourceHash": "e830535"
+    "sourceHash": "0e1e9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "Of de eenmalige hint voor dubbelklik naar bovenliggende map is getoond.",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "De eerste keer dat je op een lege plek in een paneel dubbelklikt, gaat Cmdr naar de bovenliggende map en legt uit waarom. Zet dit uit om de hint nog een keer te zien.",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.description": {
-    "sourceHash": "56238d4"
+    "sourceHash": "936672b"
   },
-  "settings.behavior.serversPinHintSeen.label": "Hint voor ‘Maak los uit volumekiezer’ getoond",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.keywords": "dubbelklik, bovenliggende map, terug, achtergrond, paneelachtergrond, melding, tip",
+  "@settings.behavior.doubleClickOnPaneNotificationSeen.keywords": {
+    "sourceHash": "98e1c97"
+  },
+  "settings.behavior.serversPinHintSeen.label": "De hint over een lange groep Netwerk onderdrukken",
   "@settings.behavior.serversPinHintSeen.label": {
-    "sourceHash": "8513a3c"
+    "sourceHash": "040f89e"
   },
-  "settings.behavior.serversPinHintSeen.description": "Of de eenmalige hint over het losmaken van servers is getoond.",
+  "settings.behavior.serversPinHintSeen.description": "Zodra vijf of meer servers in de volumekiezer vastgezet zijn, laat Cmdr zien hoe je er een paar losmaakt om de groep Netwerk kort te houden. Zet dit uit om de hint nog een keer te zien.",
   "@settings.behavior.serversPinHintSeen.description": {
-    "sourceHash": "fc0722f"
+    "sourceHash": "5527df2"
+  },
+  "settings.behavior.serversPinHintSeen.keywords": "server, vastzetten, losmaken, vast, los, lijst, lang, melding, tip",
+  "@settings.behavior.serversPinHintSeen.keywords": {
+    "sourceHash": "64da081"
   },
   "settings.behavior.switcherFavoritesExpanded.label": "Favorieten open in de volumekiezer",
   "@settings.behavior.switcherFavoritesExpanded.label": {
@@ -2240,6 +2389,14 @@
   "@settings.behavior.dockPinNudgeOfferedAt.description": {
     "sourceHash": "fa3d324"
   },
+  "settings.behavior.finderExtensionNudgeOfferedAt.label": "Aanbod voor Finder-menu-item gedaan op",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.label": {
+    "sourceHash": "204988e"
+  },
+  "settings.behavior.finderExtensionNudgeOfferedAt.description": "Wanneer het eenmalige aanbod om ‘Open in Cmdr’ aan het contextmenu van Finder toe te voegen is gedaan.",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
+    "sourceHash": "18bb28e"
+  },
   "settings.behavior.revealNudgeOfferedAt.label": "‘Toon in Finder’-aanbod gedaan op",
   "@settings.behavior.revealNudgeOfferedAt.label": {
     "sourceHash": "aaae0a8"
@@ -2248,21 +2405,29 @@
   "@settings.behavior.revealNudgeOfferedAt.description": {
     "sourceHash": "b6a8933"
   },
-  "settings.behavior.revealActivationNoticeSeen.label": "Melding bij eerste keer getoond",
+  "settings.behavior.revealActivationNoticeSeen.label": "De melding over ‘Toon in Finder’ onderdrukken",
   "@settings.behavior.revealActivationNoticeSeen.label": {
-    "sourceHash": "a62b8f1"
+    "sourceHash": "d234df3"
   },
-  "settings.behavior.revealActivationNoticeSeen.description": "Of de melding over de eerste ‘Toon in Finder’ die in Cmdr opende is getoond.",
+  "settings.behavior.revealActivationNoticeSeen.description": "Als Cmdr is ingesteld om ‘Toon in Finder’ op te vangen, legt een melding de eerste keer uit waarom er een paneel openging in plaats van Finder. Zet dit uit om de melding nog een keer te zien.",
   "@settings.behavior.revealActivationNoticeSeen.description": {
-    "sourceHash": "009056a"
+    "sourceHash": "b9438eb"
   },
-  "settings.behavior.adbHintDismissed.label": "Hint voor USB-foutopsporing gesloten",
+  "settings.behavior.revealActivationNoticeSeen.keywords": "tonen, toon in map, openen, onderscheppen, overnemen, hint, tip",
+  "@settings.behavior.revealActivationNoticeSeen.keywords": {
+    "sourceHash": "1e3e612"
+  },
+  "settings.behavior.adbHintDismissed.label": "De hint over USB-foutopsporing onderdrukken",
   "@settings.behavior.adbHintDismissed.label": {
-    "sourceHash": "ba3d7fc"
+    "sourceHash": "46ee148"
   },
-  "settings.behavior.adbHintDismissed.description": "Of de eenmalige regel over USB-foutopsporing is gesloten.",
+  "settings.behavior.adbHintDismissed.description": "Een telefoon die zonder USB-foutopsporing is aangesloten, toont bovenaan zijn paneel een regel die voorstelt om USB-foutopsporing aan te zetten, zodat Cmdr de hele telefoon kan bereiken. Als je de regel met × sluit, gaat dit aan. Zet dit uit om de regel weer te zien.",
   "@settings.behavior.adbHintDismissed.description": {
-    "sourceHash": "37afcbc"
+    "sourceHash": "fd177b6"
+  },
+  "settings.behavior.adbHintDismissed.keywords": "telefoon, mobiel, smartphone, foutopsporing, debuggen, ontwikkelaar, ontwikkelaarsopties, tip",
+  "@settings.behavior.adbHintDismissed.keywords": {
+    "sourceHash": "c520d8c"
   },
   "settings.section.notifications": "Meldingen",
   "@settings.section.notifications": {
@@ -2315,9 +2480,9 @@
   "@settings.askCmdr.enabled.keywords": {
     "sourceHash": "3ca6b54"
   },
-  "settings.askCmdr.cloudOffHint": "Ask Cmdr gebruikt je cloud-AI-service. Sta cloud-AI toe in de AI-instellingen om te beginnen met chatten.",
+  "settings.askCmdr.cloudOffHint": "Ask Cmdr gebruikt je cloud-AI-service. Zet ‘Cloud-AI toestaan’ aan in de AI-instellingen om te beginnen met chatten.",
   "@settings.askCmdr.cloudOffHint": {
-    "sourceHash": "1d3ec5d"
+    "sourceHash": "ab62e7d"
   },
   "settings.askCmdr.openAiSettings": "Ga naar AI-instellingen",
   "@settings.askCmdr.openAiSettings": {
@@ -2610,9 +2775,9 @@
   "@settings.summary.search": {
     "sourceHash": "0e1d70f"
   },
-  "settings.summary.smbNetworkShares": "Netwerk inschakelen, rechtstreekse SMB-verbindingen, share-cache, en time-outs.",
+  "settings.summary.smbNetworkShares": "{platform, select, windows {Netwerk inschakelen, rechtstreekse SMB-verbindingen, share-cache, en time-outs.} other {Netwerk inschakelen, rechtstreekse SMB-verbindingen, share-cache, en time-outs.}}",
   "@settings.summary.smbNetworkShares": {
-    "sourceHash": "10604ac"
+    "sourceHash": "47e037d"
   },
   "settings.summary.servers": "De SSH-serversleutels die je hebt vertrouwd.",
   "@settings.summary.servers": {
@@ -2726,6 +2891,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.smbEncryption": "SMB-versleuteling",
+  "@settings.managed.summary.smbEncryption": {
+    "sourceHash": "059bf46"
+  },
+  "settings.managed.summary.smbEncryptionRequired": "Altijd vereist",
+  "@settings.managed.summary.smbEncryptionRequired": {
+    "sourceHash": "8bac3f7"
+  },
   "settings.managed.summary.updates": "Updates",
   "@settings.managed.summary.updates": {
     "sourceHash": "22e2bad",
@@ -2780,22 +2953,18 @@
   "@settings.sidebar.matchCount": {
     "sourceHash": "fb95dc1"
   },
-  "settings.appearance.themeColorSwatchAria": "Open Systeeminstellingen om de systeemthemakleur te wijzigen",
+  "settings.appearance.themeColorSwatchAria": "{platform, select, macos {Open Systeeminstellingen om de systeemthemakleur te wijzigen} windows {Open Windows-instellingen om de accentkleur van het systeem te wijzigen} other {Open je systeeminstellingen om de accentkleur van het systeem te wijzigen}}",
   "@settings.appearance.themeColorSwatchAria": {
-    "sourceHash": "4cad022"
+    "sourceHash": "b76cab4"
   },
-  "settings.appearance.appColorHintPrefix": "Ga voor het wijzigen van je systeemthemakleur naar",
+  "settings.appearance.appColorHintPrefix": "{platform, select, macos {Ga voor het wijzigen van je systeemthemakleur naar} other {Ga voor het wijzigen van de accentkleur van je systeem naar}}",
   "@settings.appearance.appColorHintPrefix": {
-    "sourceHash": "748470a"
+    "sourceHash": "f06932f"
   },
-  "settings.appearance.appColorHintLinkMac": "{systemSettings} > {appearance}",
-  "@settings.appearance.appColorHintLinkMac": {
-    "sourceHash": "5c94206",
-    "sameAsSourceJustification": "Placeholder-only value '{systemSettings} > {appearance}': two OS-localized labels joined by a '>' path arrow. No translatable text."
-  },
-  "settings.appearance.appColorHintLinkOther": "je instellingen voor systeemweergave",
-  "@settings.appearance.appColorHintLinkOther": {
-    "sourceHash": "0aad057"
+  "settings.appearance.appColorHintLink": "{platform, select, macos {{systemSettings} > {appearance}} windows {Instellingen > Persoonlijke instellingen > Kleuren} other {je instellingen voor systeemweergave}}",
+  "@settings.appearance.appColorHintLink": {
+    "sourceHash": "551a3a4",
+    "sameAsSourceJustification": "The macOS branch is placeholders only ({systemSettings} > {appearance}); the OS supplies both labels already localized."
   },
   "settings.appearance.datePreviewLabel": "Voorvertoning:",
   "@settings.appearance.datePreviewLabel": {
@@ -2821,25 +2990,25 @@
   "@settings.appearance.formatHelpYear": {
     "sourceHash": "467ff57"
   },
-  "settings.appearance.formatHelpMonth": "Maand van 2 cijfers (01-12)",
+  "settings.appearance.formatHelpMonth": "Maand van 2 cijfers (01–12)",
   "@settings.appearance.formatHelpMonth": {
-    "sourceHash": "b11b1a6"
+    "sourceHash": "af28e63"
   },
-  "settings.appearance.formatHelpDay": "Dag van 2 cijfers (01-31)",
+  "settings.appearance.formatHelpDay": "Dag van 2 cijfers (01–31)",
   "@settings.appearance.formatHelpDay": {
-    "sourceHash": "cb5c2d8"
+    "sourceHash": "a8934b5"
   },
-  "settings.appearance.formatHelpHour": "Uur van 2 cijfers (00-23)",
+  "settings.appearance.formatHelpHour": "Uur van 2 cijfers (00–23)",
   "@settings.appearance.formatHelpHour": {
-    "sourceHash": "01feb4d"
+    "sourceHash": "80741e8"
   },
-  "settings.appearance.formatHelpMinute": "Minuut van 2 cijfers (00-59)",
+  "settings.appearance.formatHelpMinute": "Minuut van 2 cijfers (00–59)",
   "@settings.appearance.formatHelpMinute": {
-    "sourceHash": "6dffd33"
+    "sourceHash": "3c1e170"
   },
-  "settings.appearance.formatHelpSecond": "Seconde van 2 cijfers (00-59)",
+  "settings.appearance.formatHelpSecond": "Seconde van 2 cijfers (00–59)",
   "@settings.appearance.formatHelpSecond": {
-    "sourceHash": "982834c"
+    "sourceHash": "b48a952"
   },
   "settings.appearance.tintGroupDescription": "Voegt een vage achtergrondtint toe aan panelen zodat je volumetypen in één oogopslag uit elkaar kunt houden.",
   "@settings.appearance.tintGroupDescription": {
@@ -3033,25 +3202,25 @@
   "@settings.securityLog.enabled.label": {
     "sourceHash": "9f5e32e"
   },
-  "settings.securityLog.enabled.description": "Houd op deze Mac een klein bestand bij met beveiligingsrelevante wijzigingen en weigeringen, zoals toestemming voor cloud-AI, een geïnstalleerde update of een app die de MCP-server heeft geweigerd. Het bestand bevat geen bestandsnamen, inhoud of wachtwoorden en verlaat je Mac nooit.",
+  "settings.securityLog.enabled.description": "{platform, select, macos {Houd op deze Mac een klein bestand bij met beveiligingsrelevante wijzigingen en weigeringen, zoals toestemming voor cloud-AI, een geïnstalleerde update of een app die de MCP-server heeft geweigerd. Het bestand bevat geen bestandsnamen, inhoud of wachtwoorden en verlaat je Mac nooit.} windows {Houd op deze pc een klein bestand bij met beveiligingsrelevante wijzigingen en weigeringen, zoals toestemming voor cloud-AI, een geïnstalleerde update of een app die de MCP-server heeft geweigerd. Het bestand bevat geen bestandsnamen, inhoud of wachtwoorden en verlaat je pc nooit.} other {Houd op deze computer een klein bestand bij met beveiligingsrelevante wijzigingen en weigeringen, zoals toestemming voor cloud-AI, een geïnstalleerde update of een app die de MCP-server heeft geweigerd. Het bestand bevat geen bestandsnamen, inhoud of wachtwoorden en verlaat je computer nooit.}}",
   "@settings.securityLog.enabled.description": {
-    "sourceHash": "11361eb"
+    "sourceHash": "c0d2160"
   },
   "settings.securityLog.enabled.keywords": "beveiliging, log, logboek, audit, controle, bijhouden, vastleggen, gebeurtenissen, toegang, privacy",
   "@settings.securityLog.enabled.keywords": {
     "sourceHash": "6f113c0"
   },
-  "settings.securityLog.showInFinder": "Toon in Finder",
+  "settings.securityLog.showInFinder": "{platform, select, macos {Toon in Finder} windows {Toon in Verkenner} other {Toon in bestandsbeheer}}",
   "@settings.securityLog.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "settings.updates.showSecurityLog.keywords": "beveiliging, log, logboek, audit, gebeurtenissen, bestand, openen, tonen, laten zien, map, locatie",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
   },
-  "settings.fileSystemWatching.globalShortcutHint": "Wijzig de sneltoets onder Sneltoetsen → Ga naar laatste download (globaal).",
+  "settings.fileSystemWatching.globalShortcutHint": "Wijzig de sneltoets onder ‘Sneltoetsen → Ga naar laatste download’.",
   "@settings.fileSystemWatching.globalShortcutHint": {
-    "sourceHash": "1af3da4"
+    "sourceHash": "0020750"
   },
   "settings.network.localNetworkAccessLabel": "Toegang tot {localNetwork}",
   "@settings.network.localNetworkAccessLabel": {
@@ -3106,9 +3275,9 @@
   "@settings.updates.emailSignupError": {
     "sourceHash": "14adb30"
   },
-  "settings.updates.emailPrivacyNote": "Alleen op je Mac opgeslagen. We sturen het nooit samen met je gebruiksstatistieken, zodat die niet aan jou gekoppeld kunnen worden. Alleen gebruikt om contact op te nemen en om optioneel toe te voegen aan een rapport dat je stuurt. Om geen e-mails meer te ontvangen, gebruik je de afmeldlink in elk bericht dat we sturen.",
+  "settings.updates.emailPrivacyNote": "{platform, select, macos {Alleen op je Mac opgeslagen. We sturen het nooit samen met je gebruiksstatistieken, zodat die niet aan jou gekoppeld kunnen worden. Alleen gebruikt om contact op te nemen en om optioneel toe te voegen aan een rapport dat je stuurt. Om geen e-mails meer te ontvangen, gebruik je de afmeldlink in elk bericht dat we sturen.} windows {Alleen op je pc opgeslagen. We sturen het nooit samen met je gebruiksstatistieken, zodat die niet aan jou gekoppeld kunnen worden. Alleen gebruikt om contact op te nemen en om optioneel toe te voegen aan een rapport dat je stuurt. Om geen e-mails meer te ontvangen, gebruik je de afmeldlink in elk bericht dat we sturen.} other {Alleen op je computer opgeslagen. We sturen het nooit samen met je gebruiksstatistieken, zodat die niet aan jou gekoppeld kunnen worden. Alleen gebruikt om contact op te nemen en om optioneel toe te voegen aan een rapport dat je stuurt. Om geen e-mails meer te ontvangen, gebruik je de afmeldlink in elk bericht dat we sturen.}}",
   "@settings.updates.emailPrivacyNote": {
-    "sourceHash": "cf92795"
+    "sourceHash": "d8146b0"
   },
   "settings.logging.openLogFile": "Open logbestand",
   "@settings.logging.openLogFile": {
@@ -3274,13 +3443,13 @@
   "@settings.network.trustedCertificates.keywords": {
     "sourceHash": "554a965"
   },
-  "settings.servers.trustedCertificates.description": "Als macOS het certificaat van een server niet vertrouwt, vraagt Cmdr het je voordat het dat certificaat voor je vertrouwt, en het onthoudt je antwoord hier. Thuisservers maken vaak hun eigen certificaat.",
+  "settings.servers.trustedCertificates.description": "{platform, select, macos {Als macOS het certificaat van een server niet vertrouwt, vraagt Cmdr het je voordat het dat certificaat voor je vertrouwt, en het onthoudt je antwoord hier. Thuisservers maken vaak hun eigen certificaat.} windows {Als Windows het certificaat van een server niet vertrouwt, vraagt Cmdr het je voordat het dat certificaat voor je vertrouwt, en het onthoudt je antwoord hier. Thuisservers maken vaak hun eigen certificaat.} other {Als je systeem het certificaat van een server niet vertrouwt, vraagt Cmdr het je voordat het dat certificaat voor je vertrouwt, en het onthoudt je antwoord hier. Thuisservers maken vaak hun eigen certificaat.}}",
   "@settings.servers.trustedCertificates.description": {
-    "sourceHash": "0b00c1e"
+    "sourceHash": "9eb44db"
   },
-  "settings.servers.trustedCertificates.empty": "Nog niets vertrouwd. Als je verbinding maakt met een WebDAV-server die macOS niet vertrouwt, laat Cmdr je de vingerafdruk van het certificaat zien en vraagt het of je het certificaat vertrouwt.",
+  "settings.servers.trustedCertificates.empty": "{platform, select, macos {Nog niets vertrouwd. Als je verbinding maakt met een WebDAV-server die macOS niet vertrouwt, laat Cmdr je de vingerafdruk van het certificaat zien en vraagt het of je het certificaat vertrouwt.} windows {Nog niets vertrouwd. Als je verbinding maakt met een WebDAV-server die Windows niet vertrouwt, laat Cmdr je de vingerafdruk van het certificaat zien en vraagt het of je het certificaat vertrouwt.} other {Nog niets vertrouwd. Als je verbinding maakt met een WebDAV-server die je systeem niet vertrouwt, laat Cmdr je de vingerafdruk van het certificaat zien en vraagt het of je het certificaat vertrouwt.}}",
   "@settings.servers.trustedCertificates.empty": {
-    "sourceHash": "a3c2089"
+    "sourceHash": "da34116"
   },
   "settings.servers.trustedCertificates.confirmTitle": "Dit certificaat vergeten?",
   "@settings.servers.trustedCertificates.confirmTitle": {
@@ -3359,21 +3528,25 @@
   "@settings.adb.pickerTitle": {
     "sourceHash": "d6fc142"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.label": "Snelfilter uitgelegd",
+  "settings.fileExplorer.quickFilterIntroSeen.label": "De uitleg over het snelfilter onderdrukken",
   "@settings.fileExplorer.quickFilterIntroSeen.label": {
-    "sourceHash": "5d124bb"
+    "sourceHash": "0f3c44b"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.description": "Of de melding die het eerste snelfilter uitlegt is getoond.",
+  "settings.fileExplorer.quickFilterIntroSeen.description": "De eerste keer dat je typt en daarmee een paneel filtert, legt Cmdr uit wat er gebeurde en dat Escape alle bestanden terugbrengt. Zet dit uit om de uitleg nog een keer te zien.",
   "@settings.fileExplorer.quickFilterIntroSeen.description": {
-    "sourceHash": "855c661"
+    "sourceHash": "cf08219"
   },
-  "settings.dataWipe.card": "Je gegevens op deze Mac",
+  "settings.fileExplorer.quickFilterIntroSeen.keywords": "filteren, intypen, introductie, intro, melding, hint, tip",
+  "@settings.fileExplorer.quickFilterIntroSeen.keywords": {
+    "sourceHash": "c02e93d"
+  },
+  "settings.dataWipe.card": "{platform, select, macos {Je gegevens op deze Mac} windows {Je gegevens op deze pc} other {Je gegevens op deze computer}}",
   "@settings.dataWipe.card": {
-    "sourceHash": "e4b3cee"
+    "sourceHash": "3d21fb8"
   },
-  "settings.dataWipe.description": "Verwijder alles wat Cmdr op deze Mac bewaart: instellingen, opgeslagen wachtwoorden, geschiedenis, indexen en gedownloade modellen. Cmdr stopt daarna.",
+  "settings.dataWipe.description": "{platform, select, macos {Verwijder alles wat Cmdr op deze Mac bewaart: instellingen, opgeslagen wachtwoorden, geschiedenis, indexen en gedownloade modellen. Cmdr stopt daarna.} windows {Verwijder alles wat Cmdr op deze pc bewaart: instellingen, opgeslagen wachtwoorden, geschiedenis, indexen en gedownloade modellen. Cmdr sluit daarna af.} other {Verwijder alles wat Cmdr op deze computer bewaart: instellingen, opgeslagen wachtwoorden, geschiedenis, indexen en gedownloade modellen. Cmdr stopt daarna.}}",
   "@settings.dataWipe.description": {
-    "sourceHash": "f1012f4"
+    "sourceHash": "7dc0c1c"
   },
   "settings.dataWipe.button": "Verwijder alle Cmdr-gegevens",
   "@settings.dataWipe.button": {
@@ -3383,17 +3556,17 @@
   "@settings.updates.deleteAllData.keywords": {
     "sourceHash": "0ffb0f6"
   },
-  "settings.dataWipe.title": "Alle Cmdr-gegevens op deze Mac verwijderen?",
+  "settings.dataWipe.title": "{platform, select, macos {Alle Cmdr-gegevens op deze Mac verwijderen?} windows {Alle Cmdr-gegevens op deze pc verwijderen?} other {Alle Cmdr-gegevens op deze computer verwijderen?}}",
   "@settings.dataWipe.title": {
-    "sourceHash": "35db003"
+    "sourceHash": "63322b8"
   },
-  "settings.dataWipe.intro": "Cmdr verwijdert alles wat het op deze Mac bewaart en stopt daarna. Dit kun je niet ongedaan maken.",
+  "settings.dataWipe.intro": "{platform, select, macos {Cmdr verwijdert alles wat het op deze Mac bewaart en stopt daarna. Dit kun je niet ongedaan maken.} windows {Cmdr verwijdert alles wat het op deze pc bewaart en sluit daarna af. Dit kun je niet ongedaan maken.} other {Cmdr verwijdert alles wat het op deze computer bewaart en stopt daarna. Dit kun je niet ongedaan maken.}}",
   "@settings.dataWipe.intro": {
-    "sourceHash": "61ed875"
+    "sourceHash": "75dd0c6"
   },
-  "settings.dataWipe.introWithSize": "Cmdr verwijdert alles wat het op deze Mac bewaart ({sizeText}) en stopt daarna. Dit kun je niet ongedaan maken.",
+  "settings.dataWipe.introWithSize": "{platform, select, macos {Cmdr verwijdert alles wat het op deze Mac bewaart ({sizeText}) en stopt daarna. Dit kun je niet ongedaan maken.} windows {Cmdr verwijdert alles wat het op deze pc bewaart ({sizeText}) en sluit daarna af. Dit kun je niet ongedaan maken.} other {Cmdr verwijdert alles wat het op deze computer bewaart ({sizeText}) en stopt daarna. Dit kun je niet ongedaan maken.}}",
   "@settings.dataWipe.introWithSize": {
-    "sourceHash": "e5262e8"
+    "sourceHash": "8dacc9c"
   },
   "settings.dataWipe.goesHeading": "Wat verdwijnt",
   "@settings.dataWipe.goesHeading": {
@@ -3411,13 +3584,13 @@
   "@settings.dataWipe.goes.apiKeys": {
     "sourceHash": "146397c"
   },
-  "settings.dataWipe.goes.license": "De licentie op deze Mac. Voer de licentiesleutel uit je aankoopmail in om hem opnieuw te activeren.",
+  "settings.dataWipe.goes.license": "{platform, select, macos {De licentie op deze Mac. Voer de licentiesleutel uit je aankoopmail in om hem opnieuw te activeren.} windows {De licentie op deze pc. Voer de licentiesleutel uit je aankoopmail in om hem opnieuw te activeren.} other {De licentie op deze computer. Voer de licentiesleutel uit je aankoopmail in om hem opnieuw te activeren.}}",
   "@settings.dataWipe.goes.license": {
-    "sourceHash": "90b5b06"
+    "sourceHash": "12597d5"
   },
-  "settings.dataWipe.goes.licenseIfAny": "De licentie op deze Mac, als je er een hebt geactiveerd. Voer de licentiesleutel uit je aankoopmail in om hem opnieuw te activeren.",
+  "settings.dataWipe.goes.licenseIfAny": "{platform, select, macos {De licentie op deze Mac, als je er een hebt geactiveerd. Voer de licentiesleutel uit je aankoopmail in om hem opnieuw te activeren.} windows {De licentie op deze pc, als je er een hebt geactiveerd. Voer de licentiesleutel uit je aankoopmail in om hem opnieuw te activeren.} other {De licentie op deze computer, als je er een hebt geactiveerd. Voer de licentiesleutel uit je aankoopmail in om hem opnieuw te activeren.}}",
   "@settings.dataWipe.goes.licenseIfAny": {
-    "sourceHash": "db7f6f2"
+    "sourceHash": "93cc028"
   },
   "settings.dataWipe.goes.askCmdr": "Ask Cmdr-chats en wat Cmdr over je onthoudt",
   "@settings.dataWipe.goes.askCmdr": {
@@ -3459,9 +3632,9 @@
   "@settings.dataWipe.cancel": {
     "sourceHash": "19766ed"
   },
-  "settings.dataWipe.confirm": "Verwijder alles en stop",
+  "settings.dataWipe.confirm": "{platform, select, windows {Verwijder alles en sluit af} other {Verwijder alles en stop}}",
   "@settings.dataWipe.confirm": {
-    "sourceHash": "5efdab7"
+    "sourceHash": "8b73f1a"
   },
   "settings.dataWipe.deleting": "Verwijderen…",
   "@settings.dataWipe.deleting": {
@@ -3483,9 +3656,9 @@
   "@settings.dataWipe.doneTitle": {
     "sourceHash": "18aa13d"
   },
-  "settings.dataWipe.doneMessage": "Alles wat Cmdr op deze Mac bewaarde, is weg. Wil je ook de app verwijderen, verplaats hem dan naar de prullenmand nadat Cmdr is gestopt.",
+  "settings.dataWipe.doneMessage": "{platform, select, macos {Alles wat Cmdr op deze Mac bewaarde, is weg. Wil je ook de app verwijderen, verplaats hem dan naar de prullenmand nadat Cmdr is gestopt.} windows {Alles wat Cmdr op deze pc bewaarde, is weg. Wil je ook de app verwijderen, verwijder hem dan via Instellingen > Apps nadat Cmdr is afgesloten.} other {Alles wat Cmdr op deze computer bewaarde, is weg. Wil je ook de app verwijderen, verwijder hem dan op dezelfde manier als je hem hebt geïnstalleerd, nadat Cmdr is gestopt.}}",
   "@settings.dataWipe.doneMessage": {
-    "sourceHash": "a0d09dc"
+    "sourceHash": "a18fa9f"
   },
   "settings.dataWipe.partialTitle": "Cmdr heeft het grootste deel van zijn gegevens verwijderd",
   "@settings.dataWipe.partialTitle": {
@@ -3495,17 +3668,17 @@
   "@settings.dataWipe.partialMessage": {
     "sourceHash": "24d0b58"
   },
-  "settings.dataWipe.leftover.secretItems": "{count, plural, one {Eén onderdeel in Sleutelhangertoegang met de naam ‘{itemName}’} other {{countText} onderdelen in Sleutelhangertoegang met de naam ‘{itemName}’}}",
+  "settings.dataWipe.leftover.secretItems": "{platform, select, macos {{count, plural, one {Eén onderdeel in Sleutelhangertoegang met de naam ‘{itemName}’} other {{countText} onderdelen in Sleutelhangertoegang met de naam ‘{itemName}’}}} windows {{count, plural, one {Eén referentie in Referentiebeheer met de naam ‘{itemName}’} other {{countText} referenties in Referentiebeheer met de naam ‘{itemName}’}}} other {{count, plural, one {Eén onderdeel in je sleutelhanger met de naam ‘{itemName}’} other {{countText} onderdelen in je sleutelhanger met de naam ‘{itemName}’}}}}",
   "@settings.dataWipe.leftover.secretItems": {
-    "sourceHash": "91321bb"
+    "sourceHash": "6cf1e9c"
   },
-  "settings.dataWipe.leftover.secretsUnreadable": "Eventuele onderdelen in Sleutelhangertoegang met de naam ‘{itemName}’",
+  "settings.dataWipe.leftover.secretsUnreadable": "{platform, select, macos {Eventuele onderdelen in Sleutelhangertoegang met de naam ‘{itemName}’} windows {Eventuele referenties in Referentiebeheer met de naam ‘{itemName}’} other {Eventuele onderdelen in je sleutelhanger met de naam ‘{itemName}’}}",
   "@settings.dataWipe.leftover.secretsUnreadable": {
-    "sourceHash": "e3b3312"
+    "sourceHash": "0e9e95b"
   },
-  "settings.dataWipe.quit": "Stop Cmdr",
+  "settings.dataWipe.quit": "{platform, select, windows {Sluit Cmdr af} other {Stop Cmdr}}",
   "@settings.dataWipe.quit": {
-    "sourceHash": "b3455b4"
+    "sourceHash": "af7cf85"
   },
   "settings.askCmdr.forgetMemory.keywords": "vergeten, geheugen, wissen, verwijderen, onthoudt, notities, privacy",
   "@settings.askCmdr.forgetMemory.keywords": {
@@ -3526,6 +3699,106 @@
   "settings.license.getLicense.keywords": "licentie, kopen, aanschaffen, prijs, prijzen, commercieel, zakelijk, persoonlijk, privé, upgrade",
   "@settings.license.getLicense.keywords": {
     "sourceHash": "5454f6d"
+  },
+  "settings.servers.card.smbLinkConsents": "Inloggen via SMB-links",
+  "@settings.servers.card.smbLinkConsents": {
+    "sourceHash": "831477d"
+  },
+  "settings.network.smbLinkConsents.keywords": "SMB, DFS, link, inloggen, andere server, toestaan, vertrouwen, vergeten",
+  "@settings.network.smbLinkConsents.keywords": {
+    "sourceHash": "d88f7c7"
+  },
+  "settings.servers.smbLinkConsents.description": "Een link in een SMB-share kan naar een map op een andere server leiden. Cmdr vraagt het je voordat het daar inlogt, en onthoudt je antwoord hier.",
+  "@settings.servers.smbLinkConsents.description": {
+    "sourceHash": "03ed8ee"
+  },
+  "settings.servers.smbLinkConsents.empty": "Nog niets toegestaan. Als een link in een gedeelde map naar een andere server leidt, vraagt Cmdr het eerst.",
+  "@settings.servers.smbLinkConsents.empty": {
+    "sourceHash": "16326ce"
+  },
+  "settings.servers.smbLinkConsents.pair": "Links op {server} mogen inloggen bij {target}",
+  "@settings.servers.smbLinkConsents.pair": {
+    "sourceHash": "093a03d"
+  },
+  "settings.servers.smbLinkConsents.confirmTitle": "Dit inloggen vergeten?",
+  "@settings.servers.smbLinkConsents.confirmTitle": {
+    "sourceHash": "edc2567"
+  },
+  "settings.servers.smbLinkConsents.confirm": "De volgende keer dat een link op {server} naar {target} leidt, vraagt Cmdr het opnieuw.",
+  "@settings.servers.smbLinkConsents.confirm": {
+    "sourceHash": "0218465"
+  },
+  "settings.navigationAndFileOps.card.openRules": "Open rules",
+  "@settings.navigationAndFileOps.card.openRules": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.label": "Open rules",
+  "@settings.openRules.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.keywords": "default app, file association, open with, always open in, file type, extension, pdf, preview",
+  "@settings.openRules.keywords": {
+    "sourceHash": "fd1f1af"
+  },
+  "settings.openRules.help": "Cmdr opens these file types in the app you pick here, whatever macOS has as the default.",
+  "@settings.openRules.help": {
+    "sourceHash": "163831b"
+  },
+  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "@settings.openRules.empty": {
+    "sourceHash": "69b99a3"
+  },
+  "settings.openRules.appFor": "App for .{extension} files",
+  "@settings.openRules.appFor": {
+    "sourceHash": "3c21858"
+  },
+  "settings.openRules.remove": "Remove",
+  "@settings.openRules.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.openRules.removeFor": "Remove the rule for .{extension}",
+  "@settings.openRules.removeFor": {
+    "sourceHash": "5949807"
+  },
+  "settings.openRules.extensionLabel": "File type",
+  "@settings.openRules.extensionLabel": {
+    "sourceHash": "ea1df05"
+  },
+  "settings.openRules.extensionPlaceholder": "pdf",
+  "@settings.openRules.extensionPlaceholder": {
+    "sourceHash": "c35b21d"
+  },
+  "settings.openRules.newAppLabel": "App for the new rule",
+  "@settings.openRules.newAppLabel": {
+    "sourceHash": "d5b3571"
+  },
+  "settings.openRules.chooseApp": "Choose an app…",
+  "@settings.openRules.chooseApp": {
+    "sourceHash": "26c3b61"
+  },
+  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
+  "@settings.openRules.chooseAppTitle": {
+    "sourceHash": "e824ae8"
+  },
+  "settings.openRules.add": "Add",
+  "@settings.openRules.add": {
+    "sourceHash": "9fd728c"
+  },
+  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
+  "@settings.openRules.hintExtension": {
+    "sourceHash": "6c86b6d"
+  },
+  "settings.openRules.hintApp": "Choose an app for this file type first.",
+  "@settings.openRules.hintApp": {
+    "sourceHash": "94a5787"
+  },
+  "settings.behavior.fileAssociations.label": "Open rules",
+  "@settings.behavior.fileAssociations.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
+  "@settings.behavior.fileAssociations.description": {
+    "sourceHash": "9a82bee"
   },
   "settings.multiRename.tagEditor.player.label": "Player for Open in player",
   "@settings.multiRename.tagEditor.player.label": {
@@ -3562,34 +3835,6 @@
   "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
   "@settings.multiRename.tagEditor.absSideFiles.keywords": {
     "sourceHash": "806b0cd"
-  },
-  "settings.servers.card.smbLinkConsents": "Inloggen via SMB-links",
-  "@settings.servers.card.smbLinkConsents": {
-    "sourceHash": "831477d"
-  },
-  "settings.network.smbLinkConsents.keywords": "SMB, DFS, link, inloggen, andere server, toestaan, vertrouwen, vergeten",
-  "@settings.network.smbLinkConsents.keywords": {
-    "sourceHash": "d88f7c7"
-  },
-  "settings.servers.smbLinkConsents.description": "Een link in een gedeelde SMB-map kan naar een map op een andere server leiden. Cmdr vraagt het je voordat het daar inlogt, en onthoudt je antwoord hier.",
-  "@settings.servers.smbLinkConsents.description": {
-    "sourceHash": "03ed8ee"
-  },
-  "settings.servers.smbLinkConsents.empty": "Nog niets toegestaan. Als een link in een gedeelde map naar een andere server leidt, vraagt Cmdr het eerst.",
-  "@settings.servers.smbLinkConsents.empty": {
-    "sourceHash": "16326ce"
-  },
-  "settings.servers.smbLinkConsents.pair": "Links op {server} mogen inloggen bij {target}",
-  "@settings.servers.smbLinkConsents.pair": {
-    "sourceHash": "093a03d"
-  },
-  "settings.servers.smbLinkConsents.confirmTitle": "Dit inloggen vergeten?",
-  "@settings.servers.smbLinkConsents.confirmTitle": {
-    "sourceHash": "edc2567"
-  },
-  "settings.servers.smbLinkConsents.confirm": "De volgende keer dat een link op {server} naar {target} leidt, vraagt Cmdr het opnieuw.",
-  "@settings.servers.smbLinkConsents.confirm": {
-    "sourceHash": "0218465"
   },
   "settings.section.synchronizeFolders": "Synchronize folders",
   "@settings.section.synchronizeFolders": {

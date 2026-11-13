@@ -27,9 +27,13 @@
   "@ai.toast.readyTitle": {
     "sourceHash": "276c384"
   },
-  "ai.toast.readyDescription": "試試新增一個資料夾（F7），看看 AI 建議的名稱。",
-  "@ai.toast.readyDescription": {
-    "sourceHash": "b3ae1b2"
+  "ai.toast.readyDescriptionWithKey": "試試新增一個資料夾（<key></key>），看看 AI 建議的名稱。",
+  "@ai.toast.readyDescriptionWithKey": {
+    "sourceHash": "5285d4f"
+  },
+  "ai.toast.readyDescriptionWithoutKey": "試試新增一個資料夾，看看 AI 建議的名稱。",
+  "@ai.toast.readyDescriptionWithoutKey": {
+    "sourceHash": "2ec8316"
   },
   "ai.toast.gotIt": "知道了",
   "@ai.toast.gotIt": {
@@ -87,25 +91,25 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
-  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>，在你聊天時，或它主動開啟對話時：",
+  "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>，在你聊天時，或 Cmdr 主動開啟對話時：",
   "@ai.cloudConsent.askCmdr.title": {
-    "sourceHash": "26e139c"
+    "sourceHash": "bd006c2"
   },
-  "ai.cloudConsent.askCmdr.item.messages": "你的訊息",
+  "ai.cloudConsent.askCmdr.item.messages": "你的訊息，包括你在對話裡輸入、用來解鎖封存檔或備份的任何密碼",
   "@ai.cloudConsent.askCmdr.item.messages": {
-    "sourceHash": "befc6e9"
+    "sourceHash": "66e656b"
   },
-  "ai.cloudConsent.askCmdr.item.names": "Cmdr 為了回答你而查看的檔案和資料夾名稱與路徑",
+  "ai.cloudConsent.askCmdr.item.names": "Cmdr 查看的檔案和資料夾名稱與路徑",
   "@ai.cloudConsent.askCmdr.item.names": {
-    "sourceHash": "ce3259d"
+    "sourceHash": "4d5ea2c"
   },
   "ai.cloudConsent.askCmdr.item.sizes": "它們的大小和日期",
   "@ai.cloudConsent.askCmdr.item.sizes": {
     "sourceHash": "2484530"
   },
-  "ai.cloudConsent.askCmdr.item.contents": "Cmdr 為了回答你而開啟的檔案裡的部分內容：一些文字、PDF 的幾頁、封存檔裡有哪些東西，以及照片的相機資訊和拍攝地點",
+  "ai.cloudConsent.askCmdr.item.contents": "Cmdr 開啟的檔案裡的部分內容：一些文字、PDF 的幾頁、封存檔裡有哪些東西、照片的相機資訊和拍攝地點，以及 Cmdr 在照片裡辨識出的文字",
   "@ai.cloudConsent.askCmdr.item.contents": {
-    "sourceHash": "fcd0b73"
+    "sourceHash": "5e8355f"
   },
   "ai.cloudConsent.askCmdr.item.envelope": "你此刻正在看的東西：目前的資料夾、游標、選取的項目，以及已連接的磁碟機",
   "@ai.cloudConsent.askCmdr.item.envelope": {
@@ -115,29 +119,53 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
+  "ai.cloudConsent.askCmdr.item.mediaFields": "重新命名用到照片和歌曲的資訊時，這些資訊本身：拍攝日期、相機、標題、演出者、專輯等等",
+  "@ai.cloudConsent.askCmdr.item.mediaFields": {
+    "sourceHash": "e96157a"
+  },
+  "ai.cloudConsent.askCmdr.item.appState": "Cmdr 正在做的事：進行中和過去的操作、開著的對話方塊、喜好項目、儲存的位置、磁碟機索引，以及哪些資料夾最重要",
+  "@ai.cloudConsent.askCmdr.item.appState": {
+    "sourceHash": "4159dde"
+  },
+  "ai.cloudConsent.askCmdr.item.settings": "你的 Cmdr 設定和鍵盤快速鍵，包括你選來建立影像索引的資料夾，以及你的 AI 服務位址。任何看起來像密碼、金鑰或 token 的內容都會被遮蔽，你的電子郵件地址也一樣",
+  "@ai.cloudConsent.askCmdr.item.settings": {
+    "sourceHash": "c7c0657"
+  },
+  "ai.cloudConsent.askCmdr.item.logs": "Cmdr 最近的記錄行，其中的名稱、路徑、位址和任何看起來像金鑰的內容，都會先換成預留位置。少數一般資訊會留著，例如副檔名和「文件」這類常見資料夾的名稱",
+  "@ai.cloudConsent.askCmdr.item.logs": {
+    "sourceHash": "7aabf35"
+  },
   "ai.cloudConsent.askCmdr.item.memory": "Cmdr 記下的關於你的筆記，每一則訊息都會再送一次",
   "@ai.cloudConsent.askCmdr.item.memory": {
     "sourceHash": "7779513"
   },
-  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr 絕不會送出整個檔案、照片或縮圖。當你問到某個檔案時，它可以讀取其中有限的一部分：幾行文字、PDF 的幾頁連同它的標題和作者、封存檔裡的檔案列表，或是照片的相機資訊，包括拍攝地點。照片搜尋也是同樣的做法：Cmdr 在符合的照片裡辨識出的文字和標籤會送給你的提供者，好讓它找得到。Cmdr 可以建議重新命名、移動和整理，但在你同意之前，任何檔案都不會有變化。",
+  "ai.cloudConsent.askCmdr.contentsRule": "Cmdr 絕不會送出整個檔案、照片或縮圖。當它需要進一步了解某個檔案時，可以讀取其中有限的一部分：幾行文字、PDF 的幾頁連同它的標題和作者、封存檔裡的檔案列表，或是照片的相機資訊，包括拍攝地點。照片搜尋也是同樣的做法：Cmdr 在符合的照片裡辨識出的文字和標籤會送給你的提供者，好讓它找得到。",
   "@ai.cloudConsent.askCmdr.contentsRule": {
-    "sourceHash": "5a378c1"
+    "sourceHash": "38dedbb"
+  },
+  "ai.cloudConsent.askCmdr.protectedContents": "{platform, select, macos {有些內容不管誰怎麼要求，都只會留在你的 Mac 上：SSH 金鑰、雲端和工具的登入資訊、你的鑰匙圈、瀏覽器資料、「郵件」、「訊息」、「備忘錄」、Cmdr 自己的資料，以及任何存有私密金鑰的檔案。它們的名稱仍然可能送到你的提供者那裡。} windows {有些內容不管誰怎麼要求，都只會留在你的電腦上：SSH 金鑰、雲端和工具的登入資訊、Windows 認證、瀏覽器資料、電子郵件資料、Cmdr 自己的資料，以及任何存有私密金鑰的檔案。它們的名稱仍然可能送到你的提供者那裡。} other {有些內容不管誰怎麼要求，都只會留在你的電腦上：SSH 金鑰、雲端和工具的登入資訊、你的鑰匙圈、瀏覽器資料、電子郵件資料、Cmdr 自己的資料，以及任何存有私密金鑰的檔案。它們的名稱仍然可能送到你的提供者那裡。}}",
+  "@ai.cloudConsent.askCmdr.protectedContents": {
+    "sourceHash": "a533066"
+  },
+  "ai.cloudConsent.askCmdr.actions": "在你自己開始的對話裡，Ask Cmdr 還能替你操作這個 App：導覽、選取、排序、開啟分頁和對話方塊，以及連線到你儲存的位置。複製、移動、壓縮、刪除、重新命名和復原一項操作，都會先開啟對話方塊或編輯器讓你確認，在你確認之前什麼都不會發生。開啟檔案、更改設定（Cmdr 外觀的設定除外）、結束 Cmdr、退出磁碟機、移除伺服器和更改索引，都會先問你。建立指定名稱的資料夾或檔案、替檔案加上標籤，會立刻執行，不會問你，不過標籤的更改可以復原。它準備成計畫的重新命名和整理，會等你同意。",
+  "@ai.cloudConsent.askCmdr.actions": {
+    "sourceHash": "3a26068"
   },
   "ai.cloudConsent.askCmdr.memory": "Cmdr 會給自己記下關於你的筆記：你喜歡怎麼整理東西、你以前拒絕過什麼，還有任何你要它記住的事。只要這些筆記還在，你送出的每一則訊息都會帶著它們一起走，其中也可能包含 Cmdr 在你照片裡辨識出的文字。你隨時可以在 Ask Cmdr 的設定裡讀它們，或是全部清掉。",
   "@ai.cloudConsent.askCmdr.memory": {
     "sourceHash": "496c78d"
   },
-  "ai.cloudConsent.askCmdr.proactive": "Cmdr 還會留意你正在使用的資料夾，有東西可以建議時就主動開啟對話，所以訊息可能在你沒開口的情況下就送到提供者那裡。你可以在 Ask Cmdr 設定的「主動提醒」裡把它關掉。",
+  "ai.cloudConsent.askCmdr.proactive": "Cmdr 還會留意你正在使用的資料夾，有東西可以建議時就主動開啟對話，所以訊息可能在你沒開口的情況下就送到提供者那裡。在這些對話裡，它可以讀取上面列出的內容、準備計畫，以及寫下它的筆記，就只有這些。你可以在 Ask Cmdr 設定的「主動提醒」裡把它關掉。",
   "@ai.cloudConsent.askCmdr.proactive": {
-    "sourceHash": "abfa80b"
+    "sourceHash": "95b18ac"
   },
-  "ai.cloudConsent.askCmdr.chatsStayLocal": "你的 Ask Cmdr 對話會留在你的 Mac 上，存在一個你可以開啟來讀的本機資料庫裡。",
+  "ai.cloudConsent.askCmdr.chatsStayLocal": "{platform, select, macos {你的 Ask Cmdr 對話會留在你的 Mac 上，存在一個你可以開啟來讀的本機資料庫裡。} windows {你的 Ask Cmdr 對話會留在你的電腦上，存在一個你可以開啟來讀的本機資料庫裡。} other {你的 Ask Cmdr 對話會留在你的電腦上，存在一個你可以開啟來讀的本機資料庫裡。}}",
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
-    "sourceHash": "283cdd7"
+    "sourceHash": "9557acc"
   },
-  "ai.cloudConsent.logsNote": "如果你在「進階」設定裡開啟 AI 模型呼叫的記錄，Cmdr 還會把每次的請求和回覆存到你 Mac 上的一個資料夾裡。這些記錄一樣只留在本機，絕不會送到任何地方。",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {如果你在「進階」設定裡開啟「記錄 AI 模型呼叫」，Cmdr 還會把每次的請求和回覆存到你 Mac 上的一個資料夾裡。這些呼叫記錄只留在本機，絕不會送到任何地方。} windows {如果你在「進階」設定裡開啟「記錄 AI 模型呼叫」，Cmdr 還會把每次的請求和回覆存到你電腦上的一個資料夾裡。這些呼叫記錄只留在本機，絕不會送到任何地方。} other {如果你在「進階」設定裡開啟「記錄 AI 模型呼叫」，Cmdr 還會把每次的請求和回覆存到你電腦上的一個資料夾裡。這些呼叫記錄只留在本機，絕不會送到任何地方。}}",
   "@ai.cloudConsent.logsNote": {
-    "sourceHash": "7e211fc"
+    "sourceHash": "e34c082"
   },
   "ai.cloudConsent.turnOffAnyTime": "隨時都可以關掉這一項，Cmdr 會立刻停止傳送。你的服務、金鑰和對話都會維持原樣。",
   "@ai.cloudConsent.turnOffAnyTime": {
@@ -199,9 +227,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "你的模型可能需要更多預算才能處理這個。到「設定 > AI」換一個比較快的模型，像是 gpt-4.1-mini。",
+  "ai.translateError.emptyResponse.body": "你的模型可能在回答之前就把 token 預算用完了。到「設定 > AI」換一個比較快的模型，像是 gpt-4.1-mini。",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "f1704cc"
+    "sourceHash": "d74db0d"
   },
   "ai.translateError.serverError.title": "你的 AI 提供者遇到了狀況",
   "@ai.translateError.serverError.title": {
@@ -323,9 +351,9 @@
   "@ai.cloud.genericError": {
     "sourceHash": "ab827e3"
   },
-  "ai.cloud.timedOut": "伺服器沒有及時回應。請稍後再試一次。",
+  "ai.cloud.timedOut": "服務沒有及時回應。請稍後再試一次。",
   "@ai.cloud.timedOut": {
-    "sourceHash": "d6888fb"
+    "sourceHash": "fd562b8"
   },
   "ai.cloud.invalidEndpoint": "這個網址看起來不對。請使用以 https:// 開頭的完整網址。",
   "@ai.cloud.invalidEndpoint": {
@@ -501,37 +529,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.keychainTitle": "{op, select, save {無法儲存你的 API 金鑰：macOS 鑰匙圈拒絕存取} other {無法讀取你已儲存的 API 金鑰：macOS 鑰匙圈拒絕存取}}",
-  "@ai.secretError.keychainTitle": {
-    "sourceHash": "2b2ef89"
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {無法儲存你的 API 金鑰：macOS 鑰匙圈拒絕存取} other {無法讀取你已儲存的 API 金鑰：macOS 鑰匙圈拒絕存取}}} windows {{op, select, save {無法儲存你的 API 金鑰：認證管理員拒絕存取} other {無法讀取你已儲存的 API 金鑰：認證管理員拒絕存取}}} other {{op, select, save {無法儲存你的 API 金鑰：系統鑰匙圈拒絕存取} other {無法讀取你已儲存的 API 金鑰：系統鑰匙圈拒絕存取}}}}",
+  "@ai.secretError.title": {
+    "sourceHash": "25b34c4"
   },
-  "ai.secretError.keychainBody": "{op, select, save {請開啟「鑰匙圈存取」，檢查其中的「Cmdr」項目，或是把它刪掉再儲存一次。} other {請開啟「鑰匙圈存取」，找到「Cmdr」項目並授予存取權，或是把它刪掉，重新輸入你的金鑰。}}",
-  "@ai.secretError.keychainBody": {
-    "sourceHash": "8f1380e"
-  },
-  "ai.secretError.keyringTitle": "{op, select, save {無法儲存你的 API 金鑰：系統鑰匙圈拒絕存取} other {無法讀取你已儲存的 API 金鑰：系統鑰匙圈拒絕存取}}",
-  "@ai.secretError.keyringTitle": {
-    "sourceHash": "60f5401"
-  },
-  "ai.secretError.keyringBody": "請解鎖你的鑰匙圈（「密碼」或「鑰匙圈」App），然後再試一次。",
-  "@ai.secretError.keyringBody": {
-    "sourceHash": "023bde3"
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {請開啟「鑰匙圈存取」，檢查其中的「Cmdr」項目，或是把它刪掉再儲存一次。} other {請開啟「鑰匙圈存取」，找到「Cmdr」項目並授予存取權，或是把它刪掉，重新輸入你的金鑰。}}} windows {{op, select, save {請開啟「認證管理員」，在「Windows 認證」下檢查「Cmdr」項目，或是把它移除再儲存一次。} other {請開啟「認證管理員」，在「Windows 認證」下找到「Cmdr」項目，或是把它移除，重新輸入你的金鑰。}}} other {請解鎖你的鑰匙圈（「密碼」或「鑰匙圈」App），然後再試一次。}}",
+  "@ai.secretError.body": {
+    "sourceHash": "d65c5e3"
   },
   "ai.secretError.genericTitle": "{op, select, save {無法儲存你的 API 金鑰。} other {無法讀取你已儲存的 API 金鑰。}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "請確認你的系統鑰匙圈可以使用，然後再試一次。如果還是這樣，請重新啟動 App。",
+  "ai.secretError.genericBody": "{platform, select, macos {請確認你的系統鑰匙圈可以使用，然後再試一次。如果還是這樣，請重新啟動 App。} windows {請確認認證管理員可以使用，然後再試一次。如果一直發生，請重新啟動 Cmdr。} other {請確認你的系統鑰匙圈可以使用，然後再試一次。如果還是這樣，請重新啟動 App。}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "2ee417d"
+    "sourceHash": "9fc0702"
   },
   "ai.secretError.removeTitle": "無法移除你已儲存的 API 金鑰。",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeKeychainBody": "請開啟「鑰匙圈存取」，找到「Cmdr」項目，然後在那裡把它刪掉。",
-  "@ai.secretError.removeKeychainBody": {
-    "sourceHash": "4e3abe7"
+  "ai.secretError.removeBody": "{platform, select, macos {請開啟「鑰匙圈存取」，找到「Cmdr」項目，然後在那裡把它刪掉。} windows {請開啟「認證管理員」，在「Windows 認證」下找到「Cmdr」項目，然後在那裡把它移除。} other {請解鎖你的鑰匙圈（「密碼」或「鑰匙圈」App），然後再試一次。}}",
+  "@ai.secretError.removeBody": {
+    "sourceHash": "3a85511"
   },
   "ai.managed.aiOff": "你的組織已關閉 Cmdr 的 AI。",
   "@ai.managed.aiOff": {
@@ -545,9 +565,9 @@
   "@ai.managed.hostNotAllowed": {
     "sourceHash": "845a19f"
   },
-  "ai.managed.localOnlyUnsupported": "你的組織只允許使用裝置端 AI，但這部 Mac 無法執行。",
+  "ai.managed.localOnlyUnsupported": "{platform, select, macos {你的組織只允許使用裝置端 AI，但這部 Mac 無法執行。} windows {你的組織只允許使用裝置端 AI，但這台電腦無法執行。} other {你的組織只允許使用裝置端 AI，但這台電腦無法執行。}}",
   "@ai.managed.localOnlyUnsupported": {
-    "sourceHash": "b760ca4"
+    "sourceHash": "b468f8f"
   },
   "ai.managed.serviceNotAllowed": "你的組織不允許",
   "@ai.managed.serviceNotAllowed": {

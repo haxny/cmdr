@@ -56,8 +56,7 @@ fn planning_row(source: &str, destination: &str) -> BulkRenameRow {
         source: PathBuf::from(source),
         destination: PathBuf::from(destination),
         expected_fingerprint: SourceFingerprint::Local {
-            device: 0,
-            inode: 0,
+            id: Some(cmdr_fs::file_identity::FileId::from_stored(0, 0)),
             content: super::super::super::source_binding::LocalContent::File {
                 size: 0,
                 modified_nanos: None,
@@ -589,6 +588,15 @@ fn a_skipped_row_reaches_the_journal_instead_of_vanishing() {
     let rows = bed.rows();
     assert_eq!(rows.len(), 1, "the skipped row is recorded, not dropped");
     assert_eq!(rows[0].outcome, ItemOutcome::Skipped);
+    assert_eq!(
+        rows[0].rollback_skip_reason, None,
+        "the batch's own skip, not a rollback's"
+    );
+    // It names where it was MEANT to go (a path someone else holds), so a dest on a
+    // rename row doesn't prove the rename landed there: only `done` does.
+    assert_eq!(rows[0].source_name, "keep.txt");
+    assert!(rows[0].dest_dir_id.is_some(), "{rows:?}");
+    assert_eq!(rows[0].dest_name.as_deref(), Some("taken.txt"));
 }
 
 /// A case-only rename goes through a private temp name. If the temp hop isn't

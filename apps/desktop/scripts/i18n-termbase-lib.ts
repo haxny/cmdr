@@ -16,18 +16,28 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isRawKey, visibleLiterals } from './i18n-catalog-lib.ts'
+import { isRawKey, platformBranches, visibleLiterals } from './i18n-catalog-lib.ts'
 
 /** One recurring English concept, shared by every locale. */
 export interface Concept {
   en: string
   match: string[]
-  /** same syntax as `match`; a text it hits doesn't count for the concept (another English sense) */
-  notMatch?: string[]
+  /**
+   * a text a string form hits doesn't count for the concept (another English sense,
+   * same syntax as `match`); a `{ key, why }` entry excludes that one message key
+   */
+  notMatch?: NotMatchEntry[]
   sense: string
   distinct?: string[]
   note?: string
 }
+
+/**
+ * One `notMatch` exclusion: a form over the English (`"math operation"`), or one
+ * message key whose English reads the same but means another sense (`Archive`, the
+ * zip noun, vs archiving a chat), where no phrase in the text tells them apart.
+ */
+export type NotMatchEntry = string | { key: string; why: string }
 
 /** `concepts.json` (or a locale's `concepts-proposed.json`): concept ID → concept. */
 export type Concepts = Record<string, Concept>
@@ -58,6 +68,104 @@ export interface Term {
   exceptions?: Record<string, string>
   /** one or more `decisions.md` headings, each exact or a unique prefix (`resolveDecision`) */
   decision?: string | string[]
+  /** the forms a platform block's `windows` branch is judged against, when Windows names the concept differently */
+  windows?: OsForms
+  /** the forms a platform block's `other` branch (Linux, and Windows where it has no branch) is judged against */
+  other?: OsForms
+}
+
+/**
+ * A ruling's forms for the text one OS reads. When present it REPLACES the base
+ * ruling's `chosen` / `accept` / `proseAccept` / `avoid` for that branch (a
+ * Windows "Excluir" is judged against Windows' forms, never the macOS ruling's
+ * avoid list); a branch with no OS forms falls back to the base ruling.
+ */
+export interface OsForms {
+  chosen: string
+  accept?: string[]
+  proseAccept?: string[]
+  avoid?: AvoidForm[]
+  note?: string
+}
+
+/** The ruling fields that may carry per-OS forms, keyed by the platform branch that reads them. */
+export const OS_FORM_BRANCHES: readonly ('windows' | 'other')[] = Object.freeze(['windows', 'other'])
+
+/** How a ruling's per-OS forms are named in the brief: the OS whose platform branch they judge. */
+const OS_FORM_LABEL: Readonly<Record<(typeof OS_FORM_BRANCHES)[number], string>> = {
+  windows: 'Windows',
+  other: 'Linux and other OSes',
+}
+
+/**
+ * A ruling's per-OS forms as the brief prints them, one `Windows: **taak**
+ * (accept: taken)` part per OS that has its own, beside the base ruling.
+ */
+export function osFormsSummaries(term: Term): string[] {
+  return OS_FORM_BRANCHES.flatMap((branch) => {
+    const forms = term[branch]
+    if (forms === undefined) return []
+    const extra = [
+      ...(forms.accept?.length ? [`accept: ${forms.accept.join(', ')}`] : []),
+      ...(forms.proseAccept?.length ? [`prose only: ${forms.proseAccept.join(', ')}`] : []),
+      ...(forms.avoid?.length ? [`avoid: ${forms.avoid.map((a) => `${a.form} (${a.why})`).join('; ')}`] : []),
+      ...(forms.note ? [`note: ${forms.note}`] : []),
+    ]
+    return [`${OS_FORM_LABEL[branch]}: **${forms.chosen}**${extra.length > 0 ? ` (${extra.join('; ')})` : ''}`]
+  })
+}
+
+/**
+ * The forms one branch is judged against: its OS's forms when the ruling has
+ * them, else the base ruling. A plain value and a `macos` branch read the base.
+ * @param term the locale's ruling
+ * @param branch the platform branch name, or `null` for a plain value
+ */
+export function formsForBranch(term: Term, branch: 'macos' | 'windows' | 'other' | null): OsForms {
+  if (branch === 'windows' || branch === 'other') {
+    const forms = term[branch]
+    if (forms !== undefined) return forms
+  }
+  return term
+}
+
+/** A ruling's form fields, one part each: accept, prose-only, forms, avoid, note, and the per-OS forms. */
+function formParts(term: Term): string[] {
+  const parts: string[] = []
+  if (term.accept?.length) parts.push(`accept: ${term.accept.join(', ')}`)
+  if (term.proseAccept?.length) parts.push(`prose only: ${term.proseAccept.join(', ')} (never in a name or label)`)
+  if (term.forms) parts.push(`forms: ${term.forms}`)
+  if (term.avoid?.length) parts.push(`avoid: ${term.avoid.map((a) => `${a.form} (${a.why})`).join('; ')}`)
+  if (term.note) parts.push(`note: ${term.note}`)
+  return [...parts, ...osFormsSummaries(term)]
+}
+
+/**
+ * A ruling as the brief and `pnpm i18n:term` print it, one part per field:
+ * `**chosen** (confidence)`, then accept, prose-only forms, forms, avoid, note,
+ * the per-OS forms, the exceptions `exceptionKeys` selects, and the decision
+ * pointer. Single-sourced so the two readers can't word a ruling differently.
+ */
+export function rulingParts(
+  term: Term,
+  {
+    exceptionKeys,
+    exceptionLabel = 'exceptions',
+    decision = true,
+  }: { exceptionKeys?: (key: string) => boolean; exceptionLabel?: string; decision?: boolean } = {},
+): string[] {
+  const parts = [`**${term.chosen}** (${term.confidence})`, ...formParts(term)]
+  if (exceptionKeys) {
+    const exceptions = Object.entries(term.exceptions ?? {}).filter(([key]) => exceptionKeys(key))
+    if (exceptions.length > 0) {
+      parts.push(`${exceptionLabel}: ${exceptions.map(([key, why]) => `\`${key}\` (${why})`).join('; ')}`)
+    }
+  }
+  if (decision) {
+    const pointers = decisionPointers(term.decision)
+    if (pointers.length > 0) parts.push(`decision: ${pointers.map((pointer) => `"${pointer}"`).join('; ')}`)
+  }
+  return parts
 }
 
 /** A term's `decision` pointers as a list, whichever shape the file uses. */
@@ -221,9 +329,13 @@ function escapeRegExp(text: string): string {
  * Compiles a concept's `match` forms into one predicate over English copy:
  * case-insensitive, whole-word (a letter or digit on either side breaks the
  * match, accented letters included), any whitespace run standing in for a space in
- * a phrase, and a trailing `*` meaning "this prefix".
+ * a phrase, and a trailing `*` meaning "this prefix". With `caseSensitive`, the
+ * word and phrase forms match case for case (a `=` form never compares case).
  */
-export function compileMatch(forms: readonly string[]): (text: string) => boolean {
+export function compileMatch(
+  forms: readonly string[],
+  { caseSensitive = false }: { caseSensitive?: boolean } = {},
+): (text: string) => boolean {
   const trimmed = forms.map((form) => straightQuotes(form.trim())).filter((form) => form.length > 0)
   const wholeValues = new Set(trimmed.filter((form) => form.startsWith('=')).map((form) => wholeValueOf(form.slice(1))))
   const alternatives = trimmed
@@ -233,7 +345,8 @@ export function compileMatch(forms: readonly string[]): (text: string) => boolea
       const body = (prefix ? form.slice(0, -1) : form).split(/\s+/).map(escapeRegExp).join('\\s+')
       return prefix ? body : `${body}(?![\\p{L}\\p{N}])`
     })
-  const re = alternatives.length > 0 ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join('|')})`, 'iu') : undefined
+  const flags = caseSensitive ? 'u' : 'iu'
+  const re = alternatives.length > 0 ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join('|')})`, flags) : undefined
   return (raw) => {
     const text = straightQuotes(raw)
     return (re?.test(text) ?? false) || (wholeValues.size > 0 && wholeValues.has(wholeValueOf(text)))
@@ -277,18 +390,33 @@ function wholeValueOf(text: string): string {
  * an error suggestion is a command the reader types verbatim, so the locale keeps
  * it English and it says nothing about the concept "hostname". File-system paths
  * and domains go for the same reason (`PATH_OR_DOMAIN`): `local` in
- * `/usr/local/bin` or `nas.local` names a folder or a host, never the concept "local".
+ * `/usr/local/bin` or `testnas.local` names a folder or a host, never the concept "local".
+ *
+ * A platform block reads every branch, one per line (`englishMatchTexts`), so a
+ * raw block's bodies aren't stripped as `{token}`s. A `=form` (whole-value) match
+ * needs one branch at a time: use `englishMatchTexts` where that matters.
  */
 export function englishMatchText(key: string, value: string): string {
-  const literals = isRawKey(key) ? undefined : visibleLiterals(value)
-  const text = (literals ?? stripRawIdentifiers(value)).replace(/`[^`\n]*`/g, '').replace(PATH_OR_DOMAIN, '')
-  return isRawKey(key) ? text : text.replace(/''/g, "'")
+  return englishMatchTexts(key, value).join('\n')
+}
+
+/**
+ * `englishMatchText` per platform branch (`platformBranches`): one text for a
+ * plain value, one per branch for a block, so a concept is judged against the
+ * words one OS reads.
+ */
+export function englishMatchTexts(key: string, value: string): string[] {
+  return platformBranches(value).map(({ text: branch }) => {
+    const literals = isRawKey(key) ? undefined : visibleLiterals(branch)
+    const text = (literals ?? stripRawIdentifiers(branch)).replace(/`[^`\n]*`/g, '').replace(PATH_OR_DOMAIN, '')
+    return isRawKey(key) ? text : text.replace(/''/g, "'")
+  })
 }
 
 /**
  * An absolute or home-relative path (`/usr/local/bin`, `~/Documents`; never `GB/s`
  * or `copy/move`, where a letter sits before the slash), or a lowercase dotted name
- * (`getcmdr.com`, `nas.local`, `photo.jpg`; never `e.g.`, whose labels are one letter).
+ * (`getcmdr.com`, `testnas.local`, `photo.jpg`; never `e.g.`, whose labels are one letter).
  */
 const PATH_OR_DOMAIN =
   /(?<![\p{L}\p{N}])~?\/[^\s"“”‘’'`,;()]*|(?<![\p{L}\p{N}.])[a-z0-9][a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![\p{L}\p{N}])/gu
@@ -309,30 +437,61 @@ function stripRawIdentifiers(value: string): string {
   return text.replace(/\]\([^)\s]*\)/g, ']')
 }
 
-/** Compiled matchers, one per concept, reused across a run. */
-export type ConceptMatchers = Map<string, (text: string) => boolean>
+/**
+ * Compiled matchers, one per concept, reused across a run. Pass the message `key`
+ * the text came from so a key-scoped `notMatch` can exclude it; without one, only
+ * the form exclusions apply.
+ */
+export type ConceptMatchers = Map<string, (text: string, key?: string) => boolean>
 
 /**
  * Compiles every concept's matcher once: its `match` hits AND its `notMatch`
  * doesn't. `notMatch` carries the English-sense exclusions ("come back" is not the
  * Back button) once for every locale, rather than as the same `exceptions` entry
- * repeated in each `terms.json`.
+ * repeated in each `terms.json`. A `{ key }` entry does the same for one key whose
+ * English no phrase can tell apart.
  */
 export function compileConcepts(concepts: Concepts): ConceptMatchers {
   const matchers: ConceptMatchers = new Map()
   for (const [id, concept] of Object.entries(concepts)) {
+    const entries: unknown[] = Array.isArray(concept.notMatch) ? concept.notMatch : []
     const hits = compileMatch(Array.isArray(concept.match) ? concept.match : [])
-    const excluded = compileMatch(Array.isArray(concept.notMatch) ? concept.notMatch : [])
-    matchers.set(id, (text) => hits(text) && !excluded(text))
+    const forms = entries.filter((entry): entry is string => typeof entry === 'string')
+    const excluded = compileMatch(forms.filter((form) => !isCasedForm(form)))
+    const excludedCased = compileMatch(forms.filter(isCasedForm), { caseSensitive: true })
+    const excludedKeys = new Set(entries.flatMap((entry) => notMatchKey(entry) ?? []))
+    matchers.set(
+      id,
+      (text, key) =>
+        hits(text) && !excluded(text) && !excludedCased(text) && !(key !== undefined && excludedKeys.has(key)),
+    )
   }
   return matchers
 }
 
-/** Every concept ID whose `match` hits `text`, sorted. */
-export function conceptsInText(concepts: Concepts | ConceptMatchers, text: string): string[] {
+/**
+ * Whether a `notMatch` form matches case for case: it carries a capital letter
+ * and isn't a whole-value (`=`) form. That's how one English word with two senses
+ * told apart only by case is excluded: `Windows`, the OS, out of the `window`
+ * concept, which still reads "close all windows". Lowercase forms stay
+ * case-insensitive, as every `match` form is.
+ */
+export function isCasedForm(form: string): boolean {
+  return !form.trim().startsWith('=') && form !== form.toLowerCase()
+}
+
+/** The key a key-scoped `notMatch` entry names, or `undefined` for a form (or a malformed entry). */
+export function notMatchKey(entry: unknown): string | undefined {
+  if (typeof entry !== 'object' || entry === null) return undefined
+  const key: unknown = (entry as Record<string, unknown>).key
+  return typeof key === 'string' ? key : undefined
+}
+
+/** Every concept ID whose `match` hits `text` (from message `key`, when given), sorted. */
+export function conceptsInText(concepts: Concepts | ConceptMatchers, text: string, key?: string): string[] {
   const matchers = concepts instanceof Map ? concepts : compileConcepts(concepts)
   const hits: string[] = []
-  for (const [id, hit] of matchers) if (hit(text)) hits.push(id)
+  for (const [id, hit] of matchers) if (hit(text, key)) hits.push(id)
   return hits.sort()
 }
 

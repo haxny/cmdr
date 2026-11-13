@@ -18,6 +18,6 @@ export const openRulesRows: SearchableRow[] = [
     cardKey: 'settings.navigationAndFileOps.card.openRules',
     keywordsKey: 'settings.openRules.keywords',
     terms: ['pdf', 'preview'],
-    macOSOnly: true,
+    needsCapability: 'getInfo',
   },
 ]

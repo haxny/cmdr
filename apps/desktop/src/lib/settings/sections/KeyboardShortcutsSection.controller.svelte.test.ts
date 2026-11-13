@@ -9,10 +9,10 @@
  * subset matching), the search/filter derivations, and the capture/conflict
  * branches, with the store + registry mocked for determinism.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { withCapabilities, withPlatform } from '#lib/platform/test-platform.js'
 
 // ── Mocked store + registry ──────────────────────────────────────────────────
-let macOS = true
 const effectiveShortcuts = new Map<string, string[]>()
 const modifiedIds = new Set<string>()
 
@@ -24,15 +24,9 @@ const resetAllShortcuts = vi.fn(() => Promise.resolve())
 const findConflictsForShortcut = vi.fn<
   (payload: { shortcut: string; scope: string; excludeCommandId: string }) => unknown[]
 >(() => [])
-const confirmDialog = vi.fn<(payload: { message: string; title: string }) => Promise<boolean>>(() =>
-  Promise.resolve(false),
+const confirmDialog = vi.fn<(payload: { message: string; title: string; confirmLabel?: string }) => Promise<boolean>>(
+  () => Promise.resolve(false),
 )
-
-vi.stubGlobal('navigator', {
-  get userAgent() {
-    return macOS ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' : 'Mozilla/5.0 (X11; Linux x86_64)'
-  },
-})
 
 vi.mock('#lib/shortcuts/index.js', async () => ({
   getEffectiveShortcuts: (id: string) => effectiveShortcuts.get(id) ?? [],
@@ -50,26 +44,40 @@ vi.mock('#lib/shortcuts/index.js', async () => ({
     resetShortcut(...a)
   },
   resetAllShortcuts: () => resetAllShortcuts(),
-  isMacOS: () => macOS,
   isModifierKey: (key: string) => ['Meta', 'Control', 'Alt', 'Shift'].includes(key),
   // The REAL capture helper: what the field records is the vocabulary contract
   // itself (typed symbols by character, retyped ⌥ keys by position), and a
-  // hand-copied fake here would drift from it. `navigator` follows `macOS` below.
+  // hand-copied fake here would drift from it. It follows the platform each test sets.
   capturedKeyCombo: (
     await vi.importActual<typeof import('#lib/shortcuts/key-capture.js')>('#lib/shortcuts/key-capture.js')
   ).capturedKeyCombo,
+  typingRefusal: (
+    await vi.importActual<typeof import('#lib/shortcuts/key-capture.js')>('#lib/shortcuts/key-capture.js')
+  ).typingRefusal,
+  // The real token writer too: the live modifier value must spell what a stored combo holds.
+  formatChord: (await vi.importActual<typeof import('#lib/shortcuts/key-capture.js')>('#lib/shortcuts/key-capture.js'))
+    .formatChord,
+  // The real display pair: the field shows `Win` on Windows and must read it back as `Super`.
+  toDisplayModifiers: (
+    await vi.importActual<typeof import('#lib/shortcuts/key-capture.js')>('#lib/shortcuts/key-capture.js')
+  ).toDisplayModifiers,
+  toCanonicalShortcut: (
+    await vi.importActual<typeof import('#lib/shortcuts/key-capture.js')>('#lib/shortcuts/key-capture.js')
+  ).toCanonicalShortcut,
   findConflictsForShortcut: (shortcut: string, scope: string, excludeCommandId: string) =>
     findConflictsForShortcut({ shortcut, scope, excludeCommandId }),
   getConflictingCommandIds: () => new Set<string>(),
   getConflictCount: () => 0,
 }))
 
-vi.mock('#lib/commands/command-registry.js', () => ({
-  commands: [
+vi.mock('#lib/commands/command-registry.js', () => {
+  const commands = [
     { id: 'app.about', name: 'About Cmdr', scope: 'App' },
     { id: 'file.copy', name: 'Copy', scope: 'Main window/File list' },
-  ],
-}))
+  ]
+  // Neither command is one the app menu owns.
+  return { commands, listedCommands: () => commands, ownedByAppMenu: () => false }
+})
 
 vi.mock('#lib/commands/fuzzy-search.js', () => ({
   searchAllCommands: (q: string) =>
@@ -82,10 +90,12 @@ vi.mock('#lib/commands/fuzzy-search.js', () => ({
 }))
 
 vi.mock('#lib/utils/confirm-dialog.js', () => ({
-  confirmDialog: (message: string, title: string) => confirmDialog({ message, title }),
+  confirmDialog: (message: string, title: string, confirmLabel?: string) =>
+    confirmDialog({ message, title, confirmLabel }),
 }))
 
 import { createKeyboardShortcutsController } from './KeyboardShortcutsSection.controller.svelte'
+import { tString } from '#lib/intl/messages.svelte.js'
 
 let dispose: (() => void) | undefined
 
@@ -112,7 +122,7 @@ function keyEvent(init: Partial<KeyboardEvent> & { key: string }): KeyboardEvent
 }
 
 beforeEach(() => {
-  macOS = true
+  onTestFinished(withPlatform('macos'))
   effectiveShortcuts.clear()
   modifiedIds.clear()
   vi.clearAllMocks()
@@ -150,6 +160,12 @@ describe('key-filter field (macOS)', () => {
     expect(c.keySearchQuery).toBe('⌥⇧=')
   })
 
+  it('shows exactly what it filters by, word key names included', () => {
+    const c = create()
+    c.handleKeyFilterKeyDown(keyEvent({ key: 'Backspace', metaKey: true }))
+    expect(c.keySearchDisplay).toBe('⌘Backspace')
+  })
+
   it('lets Tab through without capturing', () => {
     const c = create()
     c.keySearchQuery = '⌘'
@@ -160,15 +176,52 @@ describe('key-filter field (macOS)', () => {
 
 describe('key-filter field (non-macOS)', () => {
   it('shows word-form modifiers on keydown and clears a modifiers-only value on full release', () => {
-    macOS = false
+    onTestFinished(withPlatform('linux'))
     const c = create()
     c.handleKeyFilterKeyDown(keyEvent({ key: 'Control', ctrlKey: true }))
     expect(c.keySearchQuery).toBe('Ctrl')
-    // The non-mac regex recognizes a Ctrl/Alt/Shift/Win-only value, so releasing
+    // The non-mac regex recognizes a Ctrl/Alt/Shift/Super-only value, so releasing
     // the last modifier clears it.
     c.handleKeyFilterKeyUp(keyEvent({ key: 'Control', ctrlKey: false }))
     expect(c.keySearchQuery).toBe('')
   })
+
+  it.each(['windows', 'linux'] as const)(
+    'names the Super key Super on %s, the token a stored combo holds, so held modifiers filter',
+    (platform) => {
+      onTestFinished(withPlatform(platform))
+      effectiveShortcuts.set('file.copy', ['Ctrl+Super+C'])
+      effectiveShortcuts.set('app.about', ['Ctrl+A'])
+      const c = create()
+      c.handleKeyFilterKeyDown(keyEvent({ key: 'Meta', ctrlKey: true, metaKey: true }))
+      expect(c.keySearchQuery).toBe('Ctrl+Super')
+      expect(c.filteredCommands.map((cmd) => cmd.id)).toEqual(['file.copy'])
+      // Releasing the last modifier clears a Super-only value.
+      c.handleKeyFilterKeyDown(keyEvent({ key: 'Meta', metaKey: true }))
+      c.handleKeyFilterKeyUp(keyEvent({ key: 'Meta', metaKey: false }))
+      expect(c.keySearchQuery).toBe('')
+    },
+  )
+
+  it.each([
+    ['windows', 'Ctrl+Win'],
+    ['linux', 'Ctrl+Super'],
+  ] as const)(
+    'shows the held Super key as each OS names it on %s, and still filters by the stored token',
+    (platform, shown) => {
+      onTestFinished(withPlatform(platform))
+      effectiveShortcuts.set('file.copy', ['Ctrl+Super+C'])
+      effectiveShortcuts.set('app.about', ['Ctrl+A'])
+      const c = create()
+      c.handleKeyFilterKeyDown(keyEvent({ key: 'Meta', ctrlKey: true, metaKey: true }))
+      expect(c.keySearchDisplay).toBe(shown)
+      expect(c.keySearchQuery).toBe('Ctrl+Super')
+      // The field writes back what it shows (the search box's clear button, a paste): it still matches.
+      c.keySearchDisplay = `${shown}+C`
+      expect(c.keySearchQuery).toBe('Ctrl+Super+C')
+      expect(c.filteredCommands.map((cmd) => cmd.id)).toEqual(['file.copy'])
+    },
+  )
 })
 
 describe('filtering', () => {
@@ -213,9 +266,15 @@ describe('filtering', () => {
   })
 
   it('shows the global go-to-latest row only when relevant', () => {
+    onTestFinished(withCapabilities('globalShortcuts'))
     const c = create()
     expect(c.showGlobalGoToLatestRow).toBe(true)
     c.activeFilter = 'modified'
+    expect(c.showGlobalGoToLatestRow).toBe(false)
+  })
+
+  it('hides the global go-to-latest row where no shortcut fires from other apps (Wayland)', () => {
+    const c = create()
     expect(c.showGlobalGoToLatestRow).toBe(false)
   })
 
@@ -276,6 +335,44 @@ describe('capture + conflict engine', () => {
     vi.useRealTimers()
   })
 
+  // ⇧+letter types a capital, so the file list takes it as a filter or jump keystroke
+  // and the binding would never fire.
+  it('refuses a Shift+letter combo: a banner, no save, and the next key still captures', () => {
+    vi.useFakeTimers()
+    effectiveShortcuts.set('file.copy', ['F5'])
+    const c = create()
+    c.startEditingShortcut('file.copy', 0)
+
+    c.handleKeyDown(keyEvent({ key: 'A', code: 'KeyA', shiftKey: true }))
+    expect(c.pendingKey).toBe('⇧A')
+    expect(c.conflictWarning).toEqual({ shortcut: '⇧A', conflict: { kind: 'shiftLetter' } })
+    vi.advanceTimersByTime(500)
+    expect(setShortcut).not.toHaveBeenCalled()
+    expect(findConflictsForShortcut).not.toHaveBeenCalled()
+
+    c.handleKeyDown(keyEvent({ key: 'X', metaKey: true }))
+    expect(c.conflictWarning).toBe(null)
+    vi.advanceTimersByTime(500)
+    expect(setShortcut).toHaveBeenCalledWith({ commandId: 'file.copy', index: 0, shortcut: '⌘X' })
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ['a letter', 'a', 'KeyA', 'A'],
+    ['a digit', '7', 'Digit7', '7'],
+  ])('refuses %s on its own on a main-window command', (_what, key, code, combo) => {
+    vi.useFakeTimers()
+    effectiveShortcuts.set('file.copy', ['F5'])
+    const c = create()
+    c.startEditingShortcut('file.copy', 0)
+
+    c.handleKeyDown(keyEvent({ key, code }))
+    expect(c.conflictWarning).toEqual({ shortcut: combo, conflict: { kind: 'bareKey' } })
+    vi.advanceTimersByTime(500)
+    expect(setShortcut).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
   it('persists the physical key for an ⌥-modified punctuation combo, not what the layout typed', () => {
     vi.useFakeTimers()
     effectiveShortcuts.set('file.copy', ['F5'])
@@ -319,5 +416,17 @@ describe('capture + conflict engine', () => {
     const c = create()
     await c.handleResetAll()
     expect(resetAllShortcuts).toHaveBeenCalledOnce()
+  })
+
+  it('asks in the catalog’s words, naming the act on its button', async () => {
+    confirmDialog.mockResolvedValueOnce(false)
+    const c = create()
+    await c.handleResetAll()
+    expect(confirmDialog).toHaveBeenLastCalledWith({
+      message: tString('shortcuts.section.resetAllConfirm'),
+      title: tString('shortcuts.section.resetAllConfirmTitle'),
+      confirmLabel: tString('shortcuts.section.resetAllConfirmButton'),
+    })
+    expect(resetAllShortcuts).not.toHaveBeenCalled()
   })
 })

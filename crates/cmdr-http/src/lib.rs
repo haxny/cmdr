@@ -40,9 +40,32 @@ pub(crate) trait SystemProxies: Send + Sync {
 /// redirect policy, and decoders on top. ❌ Never call `reqwest::Client::builder()` directly:
 /// the workspace `clippy.toml` refuses it outside this crate.
 pub fn client_builder() -> reqwest::ClientBuilder {
+    builder_with(process_env(), Arc::new(system::OsSystem))
+}
+
+/// The `*_PROXY` variables, read on first use: a running process's environment doesn't change.
+fn process_env() -> Arc<EnvProxies> {
     static ENV: OnceLock<Arc<EnvProxies>> = OnceLock::new();
-    let env = ENV.get_or_init(|| Arc::new(EnvProxies::from_process())).clone();
-    builder_with(env, Arc::new(system::MacSystem))
+    ENV.get_or_init(|| Arc::new(EnvProxies::from_process())).clone()
+}
+
+/// Runs the PAC file macOS would use for `url`, once, on a background thread, so the process's
+/// slow first evaluation happens before a request waits on it. Call it at launch with the host
+/// the first requests go to. A request to that host arriving meanwhile waits for this answer
+/// rather than running the PAC again. Does nothing when no PAC applies (no PAC configured, a
+/// local host, or an environment variable decides first), and nothing off macOS.
+pub fn warm_up_pac(url: &str) {
+    let Some(url) = as_asked(url) else { return };
+    system::warm_up(url, process_env());
+}
+
+/// `url` the way reqwest's `Proxy::custom` asks about it: `scheme://host[:port]`, no path or
+/// query. The PAC cache is keyed on this, so a warm-up under any other form would miss it.
+fn as_asked(url: &str) -> Option<Url> {
+    let url = Url::parse(url).ok()?;
+    let host = url.host_str()?;
+    let port = url.port().map(|port| format!(":{port}")).unwrap_or_default();
+    Url::parse(&format!("{}://{host}{port}", url.scheme())).ok()
 }
 
 /// [`client_builder`] with its two inputs injected, so a test can route without touching the

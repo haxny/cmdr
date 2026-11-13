@@ -282,12 +282,7 @@ fn unreadable_folders_are_counted_and_the_rest_still_opens() {
 }
 
 fn sessions_over(listing: &TestListingGuard) -> usize {
-    use crate::ignore_poison::IgnorePoison;
-    super::SESSIONS
-        .lock_ignore_poison()
-        .values()
-        .filter(|s| s.listing_id == listing.id())
-        .count()
+    crate::multi_rename::app_host::app_multi_rename().sessions_over_listing(listing.id())
 }
 
 #[test]

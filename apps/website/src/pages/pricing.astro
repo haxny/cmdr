@@ -64,12 +64,12 @@ const faq = [
     },
     {
         question: 'Do I pay extra for Cmdr AI?',
-        answer: "Not during the beta: Cmdr AI is free for everyone right now. It runs on an API key you bring from a provider you pick, or fully on-device with a local model. Later, Cmdr AI moves to a Pro plan that includes hosted models, so you won't need an API key at all. The file manager itself stays free for personal use, and a Commercial license bought today keeps Cmdr AI with your own key or the on-device model for as long as your updates run.",
+        answer: "Not during the beta: Cmdr AI is free for everyone right now. It runs on an API key you bring from a provider you pick, or fully on-device with a local model. A Pro plan that includes hosted models, so you won't need an API key at all, may come later. The file manager itself stays free for personal use, and a Commercial license bought today keeps Cmdr AI with your own key or the on-device model for as long as your updates run.",
     },
     {
         question: 'Can I see the source code?',
         answer: "Yes! Cmdr is source-available. You can view the code, learn from it, verify that there are no nasty backdoors or any other weird stuff going on. You just can't reuse or republish the code or the app. The BSL 1.1 license converts to AGPL-3.0 after 3 years, meaning that if the dev gets hit by a bus, you won't end up without updates forever.",
-        answerHtml: 'Yes! Cmdr is <a href="https://github.com/vdavid/cmdr" target="_blank" rel="noopener noreferrer" class="text-accent-text underline underline-offset-2 hover:text-accent-hover">source-available</a>. You can view the code, learn from it, verify that there are no nasty backdoors or any other weird stuff going on. Just you can\'t reuse/republish the code or the app. The BSL 1.1 license converts to AGPL-3.0 after 3 years, meaning that if the dev gets hit by a bus, you won\'t end up without updates forever.',
+        answerHtml: 'Yes! Cmdr is <a href="https://github.com/getcmdr/cmdr" target="_blank" rel="noopener noreferrer" class="text-accent-text underline underline-offset-2 hover:text-accent-hover">source-available</a>. You can view the code, learn from it, verify that there are no nasty backdoors or any other weird stuff going on. Just you can\'t reuse/republish the code or the app. The BSL 1.1 license converts to AGPL-3.0 after 3 years, meaning that if the dev gets hit by a bus, you won\'t end up without updates forever.',
     },
     {
         question: 'What if I regret the purchase?',
@@ -80,6 +80,16 @@ const faq = [
         question: 'Do you offer team and enterprise licenses?',
         answer: 'Yes. For a handful of people, buying Commercial licenses one by one is the quickest route, and each person can use theirs on all of their machines. Once your IT department has to deploy Cmdr, your security team has to sign off on it, or finance wants one invoice against a PO, that\'s an enterprise deal: email sales@getcmdr.com with your headcount and what you need, and you\'ll get a quote back.',
         answerHtml: 'Yes. For a handful of people, buying Commercial licenses one by one is the quickest route, and each person can use theirs on all of their machines. Once your IT department has to deploy Cmdr, your security team has to sign off on it, or finance wants one invoice against a PO, that\'s an enterprise deal: email <a href="mailto:sales@getcmdr.com" class="text-accent-text underline underline-offset-2 hover:text-accent-hover">sales@getcmdr.com</a> with your headcount and what you need, and you\'ll get a quote back.',
+    },
+    {
+        question: 'Who sells it, and which tax form does our accounts payable team need?',
+        answer: "Paddle sells Cmdr for us as the merchant of record, so a license bought on this page is a purchase from Paddle (Paddle.com Market Ltd, a UK company). Paddle handles the sales tax and VAT, and it's the vendor your accounts payable team sets up, so you don't need a W-9 from us. As a company outside the US, Paddle uses Form W-8BEN-E. Ask Paddle's buyer support at paddle.net for it.",
+        answerHtml: 'Paddle sells Cmdr for us as the merchant of record, so a license bought on this page is a purchase from Paddle (Paddle.com Market Ltd, a UK company). Paddle handles the sales tax and VAT, and it\'s the vendor your accounts payable team sets up, so you don\'t need a W-9 from us. As a company outside the US, Paddle uses Form W-8BEN-E. Ask <a href="https://paddle.net" target="_blank" rel="noopener noreferrer" class="text-accent-text underline underline-offset-2 hover:text-accent-hover">Paddle\'s buyer support</a> for it.',
+    },
+    {
+        question: 'When does support answer?',
+        answer: "Within two business days, Monday to Friday, Stockholm time, and usually sooner. During Swedish holidays and summer breaks, a reply can take up to a week in extreme cases. Write to hello@getcmdr.com.",
+        answerHtml: 'Within two business days, Monday to Friday, Stockholm time, and usually sooner. During Swedish holidays and summer breaks, a reply can take up to a week in extreme cases. Write to <a href="mailto:hello@getcmdr.com" class="text-accent-text underline underline-offset-2 hover:text-accent-hover">hello@getcmdr.com</a>.',
     },
 ]
 ---
@@ -171,7 +181,7 @@ const faq = [
                 </ul>
                 <p class="mb-6 rounded-lg border border-border-subtle bg-background p-3 text-xs text-text-secondary">
                     Ready for your security review: every line is readable on <a
-                        href="https://github.com/vdavid/cmdr"
+                        href="https://github.com/getcmdr/cmdr"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="text-accent-text underline underline-offset-2 hover:text-accent-hover">GitHub</a
@@ -232,11 +242,13 @@ const faq = [
             </div>
         </div>
 
-        <!-- The beta note is the promise that lets Cmdr AI move to a Pro plan later without
-             anyone feeling rug-pulled: say it here, on the page people screenshot. -->
+        <!-- The beta note leaves room for a Pro plan later without anyone feeling rug-pulled: say it
+             here, on the page people screenshot. "May come later", never a date: none is promised.
+             `docs/business/pricing.md` § The live tiers. -->
         <p class="mx-auto mb-16 max-w-3xl text-center text-sm text-text-tertiary">
-            Cmdr AI is free for everyone while Cmdr is in beta. Later it moves to a Pro plan with hosted models included,
-            so you won't need an API key. The file manager itself stays free for personal use.
+            Cmdr AI is free for everyone while Cmdr is in beta, on your own API key or fully on-device. A Pro plan with
+            hosted models included, so you won't need an API key, may come later. The file manager itself stays free for
+            personal use.
         </p>
 
         <!-- FAQ Section: ld+json and visible cards both render from the `faq` array in frontmatter -->

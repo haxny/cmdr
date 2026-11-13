@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 use crate::error_detail::ErrorDetail;
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
+use crate::os_error::OsErrorClass;
 use crate::volume::git_error::FriendlyGitError;
+use crate::volume::locked_container::LockedContainer;
 
 /// A sign-in on another server, through a link, that nobody has allowed.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -162,6 +164,23 @@ pub enum VolumeError {
     /// once the last handle closes; any new `Create` (stat, open, write) on the path
     /// fails with this status in the meantime. SMB-only today.
     DeletePending(String),
+    /// Something else has the file open in a way that keeps this request out: another
+    /// app, another machine, or the server itself holds a handle that denies sharing,
+    /// or a byte-range lock covers it. Carries the path.
+    ///
+    /// SMB raises it from `STATUS_SHARING_VIOLATION` and `STATUS_FILE_LOCK_CONFLICT`
+    /// (smb2's `ErrorKind::SharingViolation`, cmdr-reports#110). Typed rather than an
+    /// [`IoError`](Self::IoError): the fix is closing the file where it's open, which
+    /// the person can do and Cmdr can't, and the expected refusal must log at warn
+    /// so it never files an error report. ❌ Never a transport fault: asking again
+    /// meets the same handle until it closes.
+    ///
+    /// Also WebDAV's `423 Locked` (another client's lock) and a local file's Windows
+    /// sharing or lock violation (`OsErrorClass::InUseByAnotherApp`, via
+    /// [`from_io_at`](Self::from_io_at)). ❌ Never `EBUSY`: a busy mount or device is
+    /// `OsErrorClass::Busy`, which no closing of an app fixes. Which backends map it and
+    /// which deliberately don't: `file_system/volume/DETAILS.md` § "File in use".
+    FileInUse(String),
     /// A path names more than one stored entry, so the backend refused to pick
     /// one. Carries the path as it was given.
     ///
@@ -207,7 +226,10 @@ pub enum VolumeError {
     /// what happened; a retry copies the new version. Raised by an S3
     /// server-side copy in parts (`cmdr-s3` `server_copy.rs`), and by the copy
     /// engine for a source stream that delivered more or fewer bytes than its
-    /// `StreamLength::Known` (`cmdr-operations` `transfer/volume/source_reads.rs`).
+    /// `StreamLength::Known` (`cmdr-operations` `transfer/volume/source_reads.rs`),
+    /// and by SMB when a held reader or a download comes back after a reconnect
+    /// to a file that isn't the version it was reading (`cmdr-smb` `resume.rs`),
+    /// which the viewer reloads on.
     SourceChanged(String),
     /// The entry has no bytes a copy can carry: a symlink the backend can't
     /// recreate, or a device, fifo, or socket. Carries the path.
@@ -224,22 +246,49 @@ pub enum VolumeError {
     /// between the Mac and the server (or a broken network device), not a transport blip, so
     /// it's never retried and the host records it (`SecurityRefusal`). SMB-only today.
     SignatureInvalid(ErrorDetail),
-    /// Anything the backend couldn't classify further. The classifier
-    /// re-dispatches on `raw_os_error` when one is present.
+    /// "Always require SMB encryption" is on, and the connection this path would ride can't
+    /// encrypt, so nothing went over it. Carries the path.
+    ///
+    /// Two sources: a rebuilt smb2 session the server can't encrypt (`smb2::Error::EncryptionRequired`),
+    /// and a macOS or GVFS kernel mount that isn't encrypted, which the app refuses to browse while
+    /// the requirement is on. Typed rather than an [`IoError`](Self::IoError): the same server
+    /// gives the same answer until it or the setting changes, so it's ❌ never retried, and the
+    /// person is pointed at the setting. SMB-only.
+    EncryptionRequired(String),
+    /// The server didn't confirm the security settings the connection agreed on (SMB 3.0 and 3.0.2
+    /// check them after sign-in), so the backend closed it. Carries what the backend reported, for
+    /// the technical-details panel.
+    ///
+    /// Like [`SignatureInvalid`](Self::SignatureInvalid), a possible sign of tampering (or a
+    /// misbehaving server), so it's ❌ never retried and the host records it (`SecurityRefusal`).
+    /// SMB-only.
+    NegotiationInvalid(ErrorDetail),
+    /// The share or server only accepts encrypted connections, and the connection agreed on no
+    /// way to encrypt. Carries the path. The server's own requirement, where
+    /// [`EncryptionRequired`](Self::EncryptionRequired) is Cmdr's: the same server answers the
+    /// same until its settings change, so it's ❌ never retried. SMB-only.
+    EncryptionUnavailable(String),
+    /// Anything the backend couldn't classify further. The classifiers
+    /// re-dispatch on its [`os_class`](Self::os_class) when it carries a code.
     IoError {
         /// What the OS or backend reported, for the technical-details panel.
         message: ErrorDetail,
         /// The errno behind it, when there was one.
         raw_os_error: Option<i32>,
     },
-    /// A password-protected archive needs a password to browse (header-encrypted
-    /// 7z) or extract (any encrypted entry). `wrong_attempt` is `false` when no
-    /// password has been tried and `true` when the supplied one was rejected, so
-    /// the frontend can prompt afresh vs. say "that password didn't work". The
-    /// archive backend raises this; the frontend supplies a per-archive password
-    /// via `unlock_container` and retries. Carries no path — the failing path
-    /// is the one the caller was reading.
+    /// A password-locked container needs its password: an archive to browse
+    /// (header-encrypted 7z) or extract (any encrypted entry), a restic repo to
+    /// open. `container` says which one asked, so the frontend words the prompt
+    /// and picks its unlock flow from it (a 7z inside a restic snapshot is an
+    /// archive, though its path runs through the repo). `wrong_attempt` is
+    /// `false` when no password has been tried and `true` when the supplied one
+    /// was rejected, so the frontend can prompt afresh vs. say "that password
+    /// didn't work". The frontend supplies the password via `unlock_container`
+    /// and retries. Carries no path: the failing path is the one the caller was
+    /// reading.
     NeedsPassword {
+        /// Which kind of container is locked.
+        container: LockedContainer,
         /// `false` when no password has been tried yet, `true` when the supplied
         /// one was rejected.
         wrong_attempt: bool,
@@ -288,6 +337,7 @@ impl ErrorLogText for VolumeError {
             Self::IsADirectory(path) => ("Is a directory: ", LogPrivate::dir_path(path)),
             Self::NotADirectory(path) => ("Not a directory: ", LogPrivate::path(path)),
             Self::DeletePending(path) => ("Delete pending: ", LogPrivate::path(path)),
+            Self::FileInUse(path) => ("Open somewhere else: ", LogPrivate::path(path)),
             Self::AmbiguousName(path) => ("More than one stored name matches: ", LogPrivate::path(path)),
             Self::DuplicateName(path) => ("Same-named siblings: ", LogPrivate::path(path)),
             Self::StaleDestinationHandle(path) => ("Destination folder handle was stale: ", LogPrivate::dir_path(path)),
@@ -297,6 +347,14 @@ impl ErrorLogText for VolumeError {
             ),
             Self::SourceChanged(path) => ("The source changed during the copy: ", LogPrivate::file_path(path)),
             Self::NoContent(path) => ("No bytes to copy (a link or a special file): ", LogPrivate::path(path)),
+            Self::EncryptionRequired(path) => (
+                "SMB encryption is required and this connection can't encrypt: ",
+                LogPrivate::path(path),
+            ),
+            Self::EncryptionUnavailable(path) => (
+                "The share only accepts encryption this connection couldn't agree on: ",
+                LogPrivate::path(path),
+            ),
             Self::NotSupported => return out.write_str("Operation not supported"),
             Self::DeviceDisconnected(msg) => return detail_line(out, "Device disconnected: ", msg),
             Self::DeviceSessionReset(msg) => return detail_line(out, "Device session restarted: ", msg),
@@ -306,9 +364,24 @@ impl ErrorLogText for VolumeError {
             Self::Cancelled(msg) => return detail_line(out, "Cancelled: ", msg),
             Self::InvalidName(msg) => return detail_line(out, "Name not usable at the destination: ", msg),
             Self::SignatureInvalid(msg) => return detail_line(out, "Reply refused, its signature didn't hold: ", msg),
+            Self::NegotiationInvalid(msg) => return detail_line(out, "Negotiation not confirmed: ", msg),
             Self::IoError { message, .. } => return detail_line(out, "I/O error: ", message),
-            Self::NeedsPassword { wrong_attempt: true } => return out.write_str("Archive password is incorrect"),
-            Self::NeedsPassword { wrong_attempt: false } => return out.write_str("Archive is password-protected"),
+            Self::NeedsPassword {
+                container,
+                wrong_attempt,
+            } => {
+                let noun = match container {
+                    LockedContainer::Archive => "Archive",
+                    LockedContainer::ResticRepo => "Backup repo",
+                };
+                let state = if *wrong_attempt {
+                    " password is incorrect"
+                } else {
+                    " is password-protected"
+                };
+                out.write_str(noun)?;
+                return out.write_str(state);
+            }
             Self::FriendlyGit(err) => {
                 out.write_str("git: ")?;
                 return out.error(err);
@@ -358,11 +431,11 @@ impl VolumeError {
     /// [`InvalidName`](Self::InvalidName). As an `IoError` each reached the user
     /// as a generic failure with a Retry that could only fail again.
     ///
-    /// ❗ Everything else stays an `IoError` carrying its errno, which classifiers
-    /// dispatch on: `note_root_failure` promotes a mount on `ETIMEDOUT` /
-    /// `ENOTCONN` / `ESTALE`, transfer retry treats those as a blip, and every
-    /// backend spells a non-empty folder `ENOTEMPTY`. ❌ Never lift one of those
-    /// into a typed variant here.
+    /// ❗ Everything else stays an `IoError` carrying its errno, whose
+    /// [`os_class`](Self::os_class) classifiers dispatch on: `note_root_failure`
+    /// promotes a mount on a timeout, a lost connection, or a stale handle, transfer
+    /// retry treats those as a blip, and every backend spells a non-empty folder
+    /// [`OsErrorClass::NotEmpty`]. ❌ Never lift one of those into a typed variant here.
     pub fn from_io_at(err: &std::io::Error, path: impl AsRef<std::path::Path>) -> Self {
         use std::io::ErrorKind;
 
@@ -382,6 +455,10 @@ impl VolumeError {
                 message: err.to_string().into(),
             },
             ErrorKind::InvalidFilename => Self::InvalidName(err.to_string().into()),
+            // Windows' sharing and lock violations: another app holds the file open, the
+            // fact an SMB share's sharing violation states. ❌ Never `EBUSY` (`Busy`): that's
+            // a busy mount or device, which no app closing fixes.
+            _ if OsErrorClass::of_io(err) == Some(OsErrorClass::InUseByAnotherApp) => Self::FileInUse(located()),
             _ => Self::from_io_without_path(err),
         }
     }
@@ -396,6 +473,20 @@ impl VolumeError {
         Self::IoError {
             message: Self::io_detail(err),
             raw_os_error: err.raw_os_error(),
+        }
+    }
+
+    /// An [`IoError`](Self::IoError) a backend read off the wire as a CLASS of OS
+    /// failure (a protocol status, a device's own errno), carrying this OS's code for
+    /// it, so every classifier and the technical detail treat it as the OS's own.
+    ///
+    /// ❌ Never fake a `libc` number instead: numbers differ per OS, and a class this
+    /// OS has no code for (`InUseByAnotherApp` on Unix) carries none rather than a
+    /// wrong one.
+    pub fn io_of_class(message: impl Into<ErrorDetail>, class: OsErrorClass) -> Self {
+        Self::IoError {
+            message: message.into(),
+            raw_os_error: class.host_code(),
         }
     }
 
@@ -418,6 +509,15 @@ impl VolumeError {
             Self::PermissionDenied { raw_os_error, .. } | Self::IoError { raw_os_error, .. } => *raw_os_error,
             _ => None,
         }
+    }
+
+    /// What the carried code means, for every caller that decides on it: the class
+    /// of [`raw_os_error`](Self::raw_os_error), read the way the OS that produced it
+    /// numbers it. `None` when the variant carries no code. ❌ Never compare the
+    /// number itself.
+    #[must_use]
+    pub fn os_class(&self) -> Option<OsErrorClass> {
+        self.raw_os_error().map(OsErrorClass::of_code)
     }
 
     /// `, errno=13` for a log line when the variant carries an errno, and nothing otherwise.

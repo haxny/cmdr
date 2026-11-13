@@ -9,10 +9,12 @@ tags + feature print from ONE decode), and the provenance stamps `engine_version
 `analysis_stamp`. Two impls:
 
 - `fake::FakeVisionBackend` — deterministic, zero-FFI (scripted/derived OCR text, tags, and a stem-derived unit
-  embedding). Every test injects it via `MediaScheduler::new`; it's also the production fallback off-macOS. It exposes
-  `with_engine_version` / `with_taxonomy_version` to simulate a stamp bump, and `missing_for` to script a vanished file.
+  embedding). Every test injects it via `MediaScheduler::new`. It exposes `with_engine_version` /
+  `with_taxonomy_version` to simulate a stamp bump, and `missing_for` to script a vanished file (all `cfg(test)`). The
+  Linux E2E build (`cmdr-index/playwright-e2e`, never shipped) runs it unscripted as its backend.
 - `vision::VisionOcrBackend` (macOS only) — the real OCR + classify + feature print. `MediaScheduler::start` selects it
-  on macOS.
+  on macOS. A shipped build off macOS has no backend: the scheduler doesn't start (#943), the master toggle goes off,
+  and `volume_files::remove_every_media_store` deletes what an older build's fake left there (#1001).
 
 Faces become sibling methods on this trait as later work lands, each returning its own typed result, each fakeable the
 same way. CLIP is deliberately NOT a method here: it rides `analyze_media(input, want_vision, want_clip)` and hands the
@@ -81,9 +83,9 @@ events + vanished-file skip).
 
 **The local read (`vision::read_local_image`) accepts a regular file and nothing else.** The index picks images by name,
 so a named pipe, a device link, or a symlink called `x.jpg` reaches it, and it runs on the serialized backend thread,
-where a hang wedges every later pass ([#547](https://github.com/vdavid/cmdr/issues/547)). It opens with `O_NOFOLLOW` (a
+where a hang wedges every later pass ([#547](https://github.com/getcmdr/cmdr/issues/547)). It opens with `O_NOFOLLOW` (a
 symlink fails with `ELOOP`: the backstop to the walk's symlink filter, for a link swapped in since, which could point
-into an excluded folder, [#532](https://github.com/vdavid/cmdr/issues/532)) and `O_NONBLOCK` (so opening a FIFO with no
+into an excluded folder, [#532](https://github.com/getcmdr/cmdr/issues/532)) and `O_NONBLOCK` (so opening a FIFO with no
 writer can't block), checks the type on the OPENED handle (`fstat`, so nothing can swap the path between check and
 read), and reads through `take(MAX_IMAGE_BYTES + 1)`, the 256 MB cap the network fetch shares (`media_index/mod.rs`).
 Each refusal is a `Decode`. A network image never reaches it: its bytes arrive prefetched.

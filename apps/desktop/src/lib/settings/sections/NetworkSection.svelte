@@ -11,6 +11,7 @@
     import { openLocalNetworkSettings } from '#lib/tauri-commands/index.js'
     import { systemStrings } from '#lib/system-strings.svelte.js'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { hasCapability } from '#lib/platform/index.js'
 
     interface Props {
         searchQuery: string
@@ -18,11 +19,15 @@
 
     const { searchQuery }: Props = $props()
 
+    /** The OS asks the user before Cmdr may reach the local network (macOS's TCC permission). */
+    const asksLocalNetworkPermission = hasCapability('localNetworkPermission')
+
     const shouldShow = $derived(createShouldShow(searchQuery))
 
     const defaultDef = { label: '', description: '' }
     const networkEnabledDef = getSettingDefinition('network.enabled') ?? defaultDef
     const directSmbDef = getSettingDefinition('network.directSmbConnection') ?? defaultDef
+    const requireEncryptionDef = getSettingDefinition('network.requireSmbEncryption') ?? defaultDef
     const cacheDurationDef = getSettingDefinition('network.shareCacheDuration') ?? defaultDef
     const timeoutModeDef = getSettingDefinition('network.timeoutMode') ?? defaultDef
 
@@ -36,7 +41,7 @@
 </script>
 
 <SettingsSection title={tString('settings.section.smbNetworkShares')}>
-    {#if anyVisible(shouldShow, 'network.enabled', 'network.directSmbConnection')}
+    {#if anyVisible(shouldShow, 'network.enabled', 'network.directSmbConnection', 'network.requireSmbEncryption')}
         <SectionCard label={tString('settings.network.card.connection')}>
             {#if shouldShow('network.enabled')}
                 <SettingRow
@@ -48,6 +53,7 @@
                     <SettingSwitch id="network.enabled" />
                 </SettingRow>
 
+                {#if asksLocalNetworkPermission}
                 <div class="local-network-info">
                     <h4>{localNetworkAccessLabel}</h4>
                     <p>
@@ -70,6 +76,7 @@
                         {tString('settings.network.permissionWithout')}
                     </p>
                 </div>
+                {/if}
             {/if}
 
             {#if shouldShow('network.directSmbConnection')}
@@ -80,6 +87,17 @@
                     {searchQuery}
                 >
                     <SettingSwitch id="network.directSmbConnection" />
+                </SettingRow>
+            {/if}
+
+            {#if shouldShow('network.requireSmbEncryption')}
+                <SettingRow
+                    id="network.requireSmbEncryption"
+                    label={requireEncryptionDef.label}
+                    description={requireEncryptionDef.description}
+                    {searchQuery}
+                >
+                    <SettingSwitch id="network.requireSmbEncryption" />
                 </SettingRow>
             {/if}
         </SectionCard>

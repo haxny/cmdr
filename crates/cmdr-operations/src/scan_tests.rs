@@ -13,7 +13,9 @@ use super::super::state::FileInfo;
 use super::*;
 use crate::host::testing::PANE_ORDER_LISTINGS;
 use crate::testing::TestOperations;
+use cmdr_fs::volume::CopyScanResult;
 use std::fs;
+use std::time::Instant;
 
 fn make_file_info(path: &str, source_root: &str) -> FileInfo {
     FileInfo {
@@ -43,6 +45,7 @@ fn plain_walk_context<'a>() -> WalkContext<'a, String> {
         on_file: None,
         online_only: None,
         sidecars: &NO_SIDECARS,
+        mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
     }
 }
 
@@ -119,7 +122,7 @@ fn walk_reports_a_symlinked_directory_source_as_a_file() {
     let root: &Path = &dir;
     fs::create_dir(root.join("real")).unwrap();
     fs::write(root.join("real/inside.txt"), b"xyz").unwrap();
-    std::os::unix::fs::symlink(root.join("real"), root.join("link")).unwrap();
+    cmdr_fs::testing::symlink(root.join("real"), root.join("link")).unwrap();
 
     let per_path = walk_for_test(&[root.join("link")]);
 
@@ -215,6 +218,7 @@ fn run_walker_with_sources(sources: &[PathBuf]) -> WalkOutcome {
         on_file: None,
         online_only: None,
         sidecars: &NO_SIDECARS,
+        mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
     };
     for source in sources {
         let source_root = source.parent().unwrap_or(source);
@@ -554,7 +558,7 @@ mod online_only_tally {
         let folder = scratch.join("Work");
         fs::create_dir_all(&folder).expect("fixture tree");
         fs::write(folder.join("real.txt"), b"local").expect("the target");
-        std::os::unix::fs::symlink(folder.join("real.txt"), folder.join("evicted.txt")).expect("the link");
+        cmdr_fs::testing::symlink(folder.join("real.txt"), folder.join("evicted.txt")).expect("the link");
 
         assert!(
             !walk_finds_online_only(&[folder], "evicted.txt"),

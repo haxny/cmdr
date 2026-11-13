@@ -26,7 +26,7 @@ and § "The approval-hook spike" differ, the spike wins.
   volumes of its synthesized container.
 - **`DADiskCreateFromVolumePath` runs `statfs` then `realpath`** (`DiskArbitration/DADisk.c:413-421`), so it hangs on a
   DMG whose backing file lives on a hung SMB share. It returns NULL for a path that's no longer a mount.
-- **DA doesn't track SMB**: `diskutil info /Volumes/naspi` prints "Could not find disk".
+- **DA doesn't track SMB**: `diskutil info /Volumes/testshare` prints "Could not find disk".
 - **IOKit ancestry of an APFS volume** (`ioreg -p IOService -t`): `AppleAPFSVolume` → `AppleAPFSContainer` (the
   synthesized whole disk) → `AppleAPFSContainerScheme` → `IOMedia` (the physical store partition) → the physical whole.
 
@@ -277,8 +277,8 @@ sources: DiskArbitration-535.0.10.
 
 ## What the landed approver confirmed
 
-Verified on macOS 27.0 (2026-09-16) by `volumes::unmount_approver::real_image`: a real approval session on its own
-serial queue, against synthetic HFS+ images. The spike's design consequences hold on this macOS.
+Verified on macOS 27.0 (2026-09-16) by `volumes::platform::imp::unmount_approver::real_image`: a real approval session
+on its own serial queue, against synthetic HFS+ images. The spike's design consequences hold on this macOS.
 
 - DA asks Cmdr's session before `diskutil unmount` and `diskutil unmountDisk`, and waits for the answer: every stop in
   these runs ran while its volume was still in the mount table.

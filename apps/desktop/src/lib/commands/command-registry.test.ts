@@ -1,7 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, onTestFinished } from 'vitest'
+import { withCapabilities, withCapabilitiesPossibleOn, withPlatform } from '#lib/platform/test-platform.js'
 import {
+  APP_MENU_ONLY_COMMAND_IDS,
   commands,
+  ownedByAppMenu,
+  commandOffered,
+  defaultShortcuts,
   getPaletteCommands,
+  listedCommands,
   updateLicenseCommandName,
   NATIVE_SHORTCUT_COMMAND_IDS,
   FIXED_KEY_COMMAND_IDS,
@@ -21,6 +27,8 @@ import { DISPATCH_EXEMPT_IDS } from '../../routes/(main)/command-handlers/types'
  * user can pick from the palette.
  */
 const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
+  // No app menu in this suite's context, so Quit is Cmdr's own command (macOS: AppKit's item).
+  'app.quit',
   'app.about',
   'app.acknowledgements',
   'app.licenseKey',
@@ -209,13 +217,13 @@ describe('nativeShortcut flag', () => {
     expect(flagged).toEqual(expected)
   })
 
-  it('every native command is also dispatch-exempt (Family 1)', () => {
-    // The native commands are handler-less by design (AppKit runs them). The
-    // dispatch-exempt list sources Family 1 from the same registry list, so this
-    // also proves that single-source wiring round-trips.
+  it('every app-menu-only command is dispatch-exempt (Family 1), and Quit is not', () => {
+    // The Hide trio is handler-less by design (AppKit runs it, and it exists only there). The
+    // dispatch-exempt list sources Family 1 from the same registry list, so this also proves that
+    // single-source wiring round-trips. Quit has a handler: without an app menu it's Cmdr's own.
     const exempt = new Set<string>(DISPATCH_EXEMPT_IDS)
     for (const id of NATIVE_SHORTCUT_COMMAND_IDS) {
-      expect(exempt.has(id), `${id} must be dispatch-exempt`).toBe(true)
+      expect(exempt.has(id), id).toBe(id !== 'app.quit')
     }
   })
 
@@ -247,8 +255,11 @@ const RUNS_OVER_DIALOGS: readonly CommandId[] = [
   'view.zoom.set150',
   'view.zoom.in',
   'view.zoom.out',
-  // macOS runs these from the menu bar, and they never reach the dispatch core.
+  // Changes the window, not anything in it.
+  'view.toggleFullScreen',
+  // The quit gate asks about work in flight, so no dialog blocks quitting (AppKit's item on macOS).
   'app.quit',
+  // macOS runs these from the menu bar, and they never reach the dispatch core.
   'app.hide',
   'app.hideOthers',
   'app.showAll',
@@ -304,6 +315,131 @@ describe('conditional palette rows', () => {
   it('shows them where it can', () => {
     const ids = getPaletteCommands(() => true).map((c) => c.id)
     for (const id of shareLinkIds) expect(ids).toContain(id)
+  })
+})
+
+/**
+ * A command for an OS feature (Get info, Quick Look, color tags, …) exists only where the OS
+ * offers it: the palette, the Keyboard shortcuts section, the help window, and the MCP listing
+ * all skip it elsewhere, and it carries no default key there.
+ */
+describe('a capability-gated command', () => {
+  const byId = (id: CommandId) => commands.find((c) => c.id === id)
+
+  it('declares the capability its OS feature needs', () => {
+    expect(byId('file.getInfo')?.needsCapability).toBe('getInfo')
+    expect(byId('file.quickLook')?.needsCapability).toBe('quickLook')
+    expect(byId('file.openTerminalHere')?.needsCapability).toBe('openTerminalHere')
+    expect(byId('app.toggleCliCommand')?.needsCapability).toBe('cliCommand')
+    expect(byId('cloud.makeOffline')?.needsCapability).toBe('cloudFileActions')
+    expect(byId('tags.toggleRed')?.needsCapability).toBe('colorTags')
+  })
+
+  it('is listed nowhere where the OS lacks it', () => {
+    const listed = listedCommands().map((c) => c.id)
+    const palette = getPaletteCommands().map((c) => c.id)
+    for (const id of ['file.getInfo', 'file.quickLook'] as const) {
+      expect(listed).not.toContain(id)
+      expect(palette).not.toContain(id)
+      expect(commandOffered(byId(id) ?? {})).toBe(false)
+    }
+  })
+
+  it('is listed where the OS offers it', () => {
+    onTestFinished(withCapabilities('getInfo'))
+    expect(listedCommands().map((c) => c.id)).toContain('file.getInfo')
+    expect(getPaletteCommands().map((c) => c.id)).toContain('file.getInfo')
+    expect(listedCommands().map((c) => c.id)).not.toContain('file.quickLook')
+  })
+
+  it('carries no default key where the OS lacks it, so nothing claims ⌘I or ⇧Space for it', () => {
+    onTestFinished(withPlatform('macos'))
+    expect(defaultShortcuts('file.getInfo')).toEqual([])
+    expect(defaultShortcuts('file.quickLook')).toEqual([])
+  })
+
+  it('asks the capability on every read, so a later answer is never stale', () => {
+    onTestFinished(withPlatform('macos'))
+    expect(defaultShortcuts('file.getInfo')).toEqual([])
+    onTestFinished(withCapabilities('getInfo'))
+    expect(defaultShortcuts('file.getInfo')).toEqual(['⌘I'])
+  })
+
+  it('reads each platform its own arm, whatever platform this window runs on', () => {
+    onTestFinished(withPlatform('macos'))
+    expect(defaultShortcuts('app.commandPalette', 'macos')).toEqual(['⌘⇧P'])
+    expect(defaultShortcuts('app.commandPalette', 'windows')).toEqual(['Ctrl+Shift+P'])
+    expect(defaultShortcuts('app.commandPalette', 'linux')).toEqual(['Ctrl+Shift+P'])
+    expect(defaultShortcuts('app.commandPalette')).toEqual(['⌘⇧P'])
+  })
+
+  it('leaves every ungated command listed', () => {
+    const listed = new Set(listedCommands().map((c) => c.id))
+    for (const c of commands) if (c.needsCapability === undefined) expect(listed.has(c.id), c.id).toBe(true)
+  })
+})
+
+describe('the app menu commands, per OS', () => {
+  const ids = (list: { id: string }[]): string[] => list.map((c) => c.id)
+  const byId = (id: string) => commands.find((c) => c.id === id)
+
+  it('on macOS, the app menu owns all four: listed, out of the palette, never Cmdr-run', () => {
+    onTestFinished(withPlatform('macos'))
+    onTestFinished(withCapabilitiesPossibleOn('macos'))
+    for (const id of NATIVE_SHORTCUT_COMMAND_IDS) {
+      expect(ids(listedCommands()), id).toContain(id)
+      expect(ownedByAppMenu(byId(id) ?? {}), id).toBe(true)
+      expect(byId(id)?.showInPalette, id).toBe(false)
+    }
+    expect(defaultShortcuts('app.quit')).toEqual(['⌘Q'])
+    expect(defaultShortcuts('app.hide')).toEqual(['⌘H'])
+  })
+
+  it.each(['windows', 'linux'] as const)('on %s, Quit is an ordinary command and the Hide trio is gone', (platform) => {
+    onTestFinished(withPlatform(platform))
+    onTestFinished(withCapabilitiesPossibleOn(platform))
+    const quit = byId('app.quit')
+    expect(ownedByAppMenu(quit ?? {})).toBe(false)
+    expect(quit?.showInPalette).toBe(true)
+    expect(ids(getPaletteCommands())).toContain('app.quit')
+    expect(defaultShortcuts('app.quit')).toEqual([])
+    for (const id of ['app.hide', 'app.hideOthers', 'app.showAll']) {
+      expect(ids(listedCommands()), id).not.toContain(id)
+      expect(defaultShortcuts(id), id).toEqual([])
+    }
+  })
+
+  it('has a handler for Quit and none for the Hide trio, which only the app menu runs', () => {
+    const exempt = new Set<string>(DISPATCH_EXEMPT_IDS)
+    expect(exempt.has('app.quit')).toBe(false)
+    for (const id of APP_MENU_ONLY_COMMAND_IDS) expect(exempt.has(id), id).toBe(true)
+    // The trio is exactly the native commands that exist only with an app menu.
+    expect([...APP_MENU_ONLY_COMMAND_IDS].sort()).toEqual(
+      commands
+        .filter((c) => c.nativeShortcut && c.needsCapability === 'appMenu')
+        .map((c) => c.id)
+        .sort(),
+    )
+  })
+})
+
+describe('full screen', () => {
+  it.each(['windows', 'linux'] as const)('is F11 on %s', (platform) => {
+    onTestFinished(withPlatform(platform))
+    onTestFinished(withCapabilitiesPossibleOn(platform))
+    expect(defaultShortcuts('view.toggleFullScreen')).toEqual(['F11'])
+    expect(getPaletteCommands().map((c) => c.id)).toContain('view.toggleFullScreen')
+  })
+
+  it('is a palette row with no key on macOS, where AppKit’s own View item keeps its key', () => {
+    onTestFinished(withPlatform('macos'))
+    onTestFinished(withCapabilitiesPossibleOn('macos'))
+    expect(defaultShortcuts('view.toggleFullScreen')).toEqual([])
+    expect(getPaletteCommands().map((c) => c.id)).toContain('view.toggleFullScreen')
+  })
+
+  it('isn’t there without the capability', () => {
+    expect(listedCommands().map((c) => c.id)).not.toContain('view.toggleFullScreen')
   })
 })
 
@@ -390,17 +526,19 @@ describe('CommandId is a closed union (compile-time)', () => {
     // `file.copy` is dispatched arg-less from the F-bar / palette and with a
     // payload from the MCP `copy` tool, so its tuple is `[args?]`.
     const noArgs: CommandDispatchArgs<'file.copy'> = []
-    const withArgs: CommandDispatchArgs<'file.copy'> = [{ autoConfirm: true, onConflict: 'overwrite_all' }]
+    const withArgs: CommandDispatchArgs<'file.copy'> = [
+      { pane: 'right', onConflict: 'overwrite_all', initiator: 'aiClient' },
+    ]
 
     expect(noArgs).toEqual([])
-    expect(withArgs[0]?.autoConfirm).toBe(true)
+    expect(withArgs[0]?.pane).toBe('right')
   })
 })
 
 describe('updateLicenseCommandName', () => {
   it('mutates the license command name in place (the registry stays mutable)', () => {
     updateLicenseCommandName(false)
-    expect(commands.find((c) => c.id === 'app.licenseKey')?.name).toBe('Enter license key')
+    expect(commands.find((c) => c.id === 'app.licenseKey')?.name).toBe('Enter license key…')
 
     updateLicenseCommandName(true)
     expect(commands.find((c) => c.id === 'app.licenseKey')?.name).toBe('See license details')
@@ -464,9 +602,9 @@ describe('fixedKey flag', () => {
   })
 })
 
-/** Every command whose default shortcuts include `shortcut`, to guard against a silent double-bind. */
+/** Every command whose macOS defaults include `shortcut`, to guard against a silent double-bind. */
 const claimants = (shortcut: string): CommandId[] =>
-  commands.filter((c) => c.shortcuts.includes(shortcut)).map((c) => c.id)
+  commands.filter((c) => c.shortcuts.macos.includes(shortcut)).map((c) => c.id)
 
 describe('operation-log shortcut binding', () => {
   // The alpha "Operation log" command opens the dialog from the View menu and
@@ -475,7 +613,7 @@ describe('operation-log shortcut binding', () => {
   it('binds log.operationLog to exactly ⌘⌥L', () => {
     const cmd = commands.find((c) => c.id === 'log.operationLog')
     expect(cmd, 'log.operationLog must be registered').toBeDefined()
-    expect(cmd?.shortcuts).toEqual(['⌘⌥L'])
+    expect(cmd?.shortcuts.macos).toEqual(['⌘⌥L'])
   })
 
   it('does not double-bind ⌘⌥L (its default) or ⌘⌥O (Show in Finder, the plan pick it avoided)', () => {
@@ -486,11 +624,13 @@ describe('operation-log shortcut binding', () => {
 
 describe('go-to-path shortcut binding', () => {
   // ⌘G is the menu accelerator; ⌘⇧G matches Finder's "Go to Folder…" for muscle memory.
-  it('binds nav.goToPath to ⌘G, then ⌘⇧G, and nothing else claims either', () => {
+  // The one other claimant is the Ask Cmdr rail's in-chat find, a fixed key heard only
+  // while the rail has focus (it shadows Go to path there, on purpose).
+  it('binds nav.goToPath to ⌘G, then ⌘⇧G, and only the rail’s find shares them', () => {
     const cmd = commands.find((c) => c.id === 'nav.goToPath')
-    expect(cmd?.shortcuts).toEqual(['⌘G', '⌘⇧G'])
-    expect(claimants('⌘G')).toEqual(['nav.goToPath'])
-    expect(claimants('⌘⇧G')).toEqual(['nav.goToPath'])
+    expect(cmd?.shortcuts.macos).toEqual(['⌘G', '⌘⇧G'])
+    expect(claimants('⌘G')).toEqual(['nav.goToPath', 'askCmdr.findNext'])
+    expect(claimants('⌘⇧G')).toEqual(['nav.goToPath', 'askCmdr.findPrevious'])
   })
 })
 
@@ -510,7 +650,7 @@ describe('Synchronize folders shortcut', () => {
   // TC has no default for its Synchronize dirs; ⇧F12 pairs with ⇧F2 (Compare folders), which stays as it is.
   it('⇧F12 is bound to sync.openDialog only', () => {
     const cmd = commands.find((c) => c.id === 'sync.openDialog')
-    expect(cmd?.shortcuts).toEqual(['⇧F12'])
+    expect(cmd?.shortcuts.macos).toEqual(['⇧F12'])
     expect(cmd?.scope).toBe('Main window')
     expect(cmd?.showInPalette).toBe(true)
     // The Tags window is a window of its own (its ⇧F2 is its own), so its keys never meet the main window's.
@@ -521,7 +661,7 @@ describe('Synchronize folders shortcut', () => {
 
   it('sync.openProfiles is a palette command with no key (F2 is the dialog’s own)', () => {
     const cmd = commands.find((c) => c.id === 'sync.openProfiles')
-    expect(cmd?.shortcuts).toEqual([])
+    expect(cmd?.shortcuts).toEqual({ macos: [], windows: [], linux: [] })
     expect(cmd?.showInPalette).toBe(true)
     expect(cmd?.scope).toBe('Main window')
   })

@@ -37,6 +37,12 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **Terminal's article**: the catalog writes `En la Terminal` 24 times and `en Terminal` five; Apple's Spanish help says
   `Abrir en Terminal` with no article. Settle one form.
 
+- **`Se ha ido a una carpeta`** (`askCmdr.tool.navToPath.done`, es-419 `Se fue a …`): follows the `Se ha …` line rule,
+  but `irse` can read as "left". A native eye may prefer another verb across the go-to lines.
+- **`Mail`, `Mensajes`, `Notas`** (`ai.cloudConsent.askCmdr.protectedContents`): Apple's Spanish app names, not in the
+  pile's macOS folders; composed from general knowledge.
+- **`Se oculta`** for masked secrets (`ai.cloudConsent.askCmdr.item.settings`): no catalog or pile word for "masked".
+
 ## Surfaces
 
 - **`a {destination}` with no object** (`fileOperations.operationConflict.context`): "Copiando a Ana" can momentarily
@@ -74,3 +80,10 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **The Jump badge's × button** (`fileExplorer.typeToJump.clear`): `Borrar salto` copies the frame of `Borrar filtro`,
   but a jump isn't something you normally clear; a reader should say whether it's clear to a screen-reader user, or
   whether `Borrar texto` reads better.
+- **Windows and Linux words from the keymap batch** (`shortcuts.system.*`,
+  `settings.fileExplorer.typeToJump.mode.description`, `errors.write.homeFolderRename.suggestion.isHome*`): `Retroceso`
+  for Backspace, `el menú de la ventana` for Alt+Space, `la pantalla de seguridad` for Ctrl+Alt+Supr, and
+  `Papelera de reciclaje` capitalized mid-sentence are tentative (no Windows es UI in the pile); the macOS pane
+  `“Usuarios y grupos”` comes from the shipped catalog, not the pile.
+- **`Entrar o salir de pantalla completa`** (`commands.viewToggleFullScreen.label`): built from macOS's own pair rather
+  than the catalog's `Activar o desactivar …`; a reader should say whether it reads naturally in the palette.

@@ -1,10 +1,10 @@
 //! What arrives through `RunEvent::Opened`: the cold-launch buffer, the plan a set of
 //! revealed paths becomes, and the pane move that carries it out.
 //!
-//! Two senders share this door. Another app's "Show in Finder" (once the `NSFileViewer` key
-//! is ours) arrives as `file://` URLs; the `cmdr` terminal command arrives as a
-//! `cmdr-cli://open?…` URL (`crate::cli`). Both become a [`RevealRequest`] here, and only
-//! their origin tells them apart from then on.
+//! Several senders share this door. Another app's "Show in Finder" (once the `NSFileViewer`
+//! key is ours) arrives as `file://` URLs; the `cmdr` terminal command arrives as a
+//! `cmdr-cli://open?…` URL (`crate::cli`). Each becomes a [`RevealRequest`] here, and only
+//! its origin tells it apart from then on.
 //!
 //! macOS-only, like the mechanism itself. Its parent `mod.rs` is NOT gated, because
 //! [`super::RevealDelivered`] has to resolve on every platform for `ipc.rs`'s
@@ -20,9 +20,9 @@ use tauri_specta::Event;
 
 use crate::cli::open_url::{SCHEME as CLI_SCHEME, parse_cli_url};
 use crate::ignore_poison::IgnorePoison;
-use crate::mcp::GoToTarget;
+use crate::tools::{GoToFailure, GoToTarget, PaneChoice};
 
-use super::RevealDelivered;
+use super::{RevealDelivered, RevealNotShown, RevealNotShownReason, RevealTabsDropped};
 
 /// The one buffer, and process-global on purpose.
 ///
@@ -37,6 +37,11 @@ pub(super) static PENDING: LazyLock<PendingReveals> = LazyLock::new(PendingRevea
 /// request rather than guess at the answer.
 const CLASSIFY_TIMEOUT: Duration = Duration::from_secs(2);
 
+/// One delivery at a time, across batches, in arrival order (Tokio's mutex is fair): two
+/// moves racing for the same pane would land in whichever order they finish, and each one's
+/// tabs would interleave with the other's.
+static DELIVERY_TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Who asked for a reveal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RevealOrigin {
@@ -46,6 +51,9 @@ pub(crate) enum RevealOrigin {
     /// frontend spends a once-ever "Show in Finder now lands here" notice on the first
     /// one, and a terminal open says nothing about Finder.
     Terminal,
+    /// "Open in Cmdr" in Finder's right-click menu. Never announced, for the same reason
+    /// as [`Self::Terminal`]: the person just asked for Cmdr by name.
+    OpenInCmdr,
 }
 
 /// One request to show paths in a pane.
@@ -56,7 +64,7 @@ pub(crate) struct RevealRequest {
     pub origin: RevealOrigin,
 }
 
-/// Where one reveal request puts the pane.
+/// One pane move a request becomes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RevealPlan {
     /// The directory the pane navigates to.
@@ -64,6 +72,8 @@ pub(crate) struct RevealPlan {
     /// Entries to select there, cursor on the first. Empty when the request named a
     /// folder, which is opened rather than pointed at.
     pub entries: Vec<String>,
+    /// Whether this move wants a tab of its own.
+    pub new_tab: bool,
 }
 
 /// Reveal requests that arrived before the frontend could act on them.
@@ -153,6 +163,7 @@ pub(crate) fn plan_reveal(paths: &[PathBuf], is_dir: &dyn Fn(&Path) -> bool) -> 
         return Some(RevealPlan {
             dir: first.clone(),
             entries: Vec::new(),
+            new_tab: false,
         });
     }
     let dir = first.parent()?.to_path_buf();
@@ -164,7 +175,132 @@ pub(crate) fn plan_reveal(paths: &[PathBuf], is_dir: &dyn Fn(&Path) -> bool) -> 
     if entries.is_empty() {
         return None;
     }
-    Some(RevealPlan { dir, entries })
+    Some(RevealPlan {
+        dir,
+        entries,
+        new_tab: false,
+    })
+}
+
+/// Turn one request into its pane moves, in the order they should land.
+///
+/// - A terminal request is one move, in the tab it asked for.
+/// - Everything else gives each folder a new tab of its own.
+/// - Files from Finder's right-click menu get one new tab per directory, each with its files
+///   selected there.
+/// - Revealed files stay in the current tab, as one move: a reveal points at something, and
+///   a pane shows one directory, so files elsewhere are dropped (`deliver` logs how many).
+pub(crate) fn plan_moves(request: &RevealRequest, is_dir: &dyn Fn(&Path) -> bool) -> Vec<RevealPlan> {
+    if request.origin == RevealOrigin::Terminal {
+        return plan_reveal(&request.paths, is_dir)
+            .map(|plan| RevealPlan {
+                new_tab: request.target.new_tab,
+                ..plan
+            })
+            .into_iter()
+            .collect();
+    }
+    let files_get_a_tab = request.origin == RevealOrigin::OpenInCmdr;
+    let mut plans: Vec<RevealPlan> = Vec::new();
+    for path in &request.paths {
+        // A revealed package (`Foo.app`, just downloaded or unpacked) is one item to the
+        // person, as in Finder, so it gets selected in its folder rather than opened up.
+        let opens_as_folder = is_dir(path) && !(request.origin == RevealOrigin::Finder && is_listed_package_path(path));
+        if opens_as_folder {
+            plans.push(RevealPlan {
+                dir: path.clone(),
+                entries: Vec::new(),
+                new_tab: true,
+            });
+            continue;
+        }
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+            continue;
+        };
+        let name = name.to_string_lossy().to_string();
+        // Only a file move holds entries, so a folder opened at the same path stays its own.
+        let is_file_move = |plan: &RevealPlan| !plan.entries.is_empty();
+        if let Some(plan) = plans.iter_mut().find(|plan| is_file_move(plan) && plan.dir == dir) {
+            plan.entries.push(name);
+        } else if files_get_a_tab || !plans.iter().any(is_file_move) {
+            plans.push(RevealPlan {
+                dir: dir.to_path_buf(),
+                entries: vec![name],
+                new_tab: files_get_a_tab,
+            });
+        }
+    }
+    plans
+}
+
+/// Whether `path`'s name is on the product's package list (`Foo.app`). Name-only, so it
+/// costs no I/O inside the classify deadline; a package the list doesn't know stays a folder.
+fn is_listed_package_path(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(cmdr_fs::file_extension::is_listed_package)
+}
+
+/// The name a person knows `path` by: its last component, or the whole path for the root.
+fn display_name(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(|| path.to_string_lossy(), |name| name.to_string_lossy())
+        .to_string()
+}
+
+/// What the toast names when nothing could be planned for `paths`: the first item and the
+/// folder it sits in.
+fn not_shown_for_paths(paths: &[PathBuf], reason: RevealNotShownReason) -> Option<RevealNotShown> {
+    let first = paths.first()?;
+    let folder = first.parent().map_or_else(|| display_name(first), display_name);
+    Some(RevealNotShown {
+        name: display_name(first),
+        folder,
+        reason,
+    })
+}
+
+/// What the toast names when a planned move didn't land: the first entry it was to point
+/// at (the folder itself for a folder move) and the folder.
+fn not_shown_for_plan(plan: &RevealPlan, failure: &GoToFailure) -> RevealNotShown {
+    let folder = display_name(&plan.dir);
+    let reason = match failure {
+        GoToFailure::NotPointed(_) => RevealNotShownReason::NotInFolder,
+        failure if failure.folder_stalled() => RevealNotShownReason::NotAnswering,
+        GoToFailure::NotOpened(_) => RevealNotShownReason::FolderNotOpened,
+    };
+    RevealNotShown {
+        name: plan.entries.first().cloned().unwrap_or_else(|| folder.clone()),
+        folder,
+        reason,
+    }
+}
+
+/// Tell the person what a reveal couldn't show. The window is already in front by now, so
+/// staying quiet would leave them looking at the wrong folder with no idea why.
+fn announce_not_shown<R: Runtime>(app: &AppHandle<R>, not_shown: RevealNotShown) {
+    if let Err(err) = not_shown.emit(app) {
+        log::warn!(target: "reveal", "Couldn't announce the reveal that didn't show: {err}");
+    }
+}
+
+/// What a move does when the pane refused its new tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AtTabLimit {
+    /// Nothing has landed yet, so this move takes the current tab and the rest are dropped.
+    /// Somebody who asked for a folder should land somewhere, and one overwritten tab is the
+    /// price of that. ❌ Never more than one, or the extras would keep overwriting it.
+    UseCurrentTabThenStop,
+    /// Earlier moves got their tabs. This one and the rest are dropped.
+    Stop,
+}
+
+fn at_tab_limit(index: usize) -> AtTabLimit {
+    if index == 0 {
+        AtTabLimit::UseCurrentTabThenStop
+    } else {
+        AtTabLimit::Stop
+    }
 }
 
 /// Handle a `RunEvent::Opened`: the one door every arriving reveal comes through.
@@ -183,6 +319,17 @@ pub fn on_urls_opened(app: &AppHandle<Wry>, urls: Vec<tauri::Url>) {
         log::debug!(target: "reveal", "An open event carried nothing to show; ignoring");
         return;
     }
+    take_requests(app, requests);
+}
+
+/// Raise the window and park or deliver `requests`. Every sender ends up here.
+///
+/// The raise comes FIRST, before the pane has moved, on purpose: macOS already activates
+/// Cmdr when the open event arrives, so waiting wouldn't keep it behind, and a covered
+/// window's webview is a hidden page that WebKit throttles, which would slow the very
+/// round trip the move waits on. A move that then doesn't land says so in a toast
+/// (`RevealNotShown`), so being in front never goes unexplained. `DETAILS.md` § Delivery.
+pub(super) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) {
     raise_main_window(app);
     let ready: Vec<RevealRequest> = requests
         .into_iter()
@@ -208,10 +355,11 @@ fn raise_main_window<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// Run deliveries on the async runtime, off whatever thread asked for them, one after the
-/// other: two moves racing for the same pane would land in whichever order they finish.
+/// other ([`DELIVERY_TURN`]).
 pub(super) fn spawn_delivery<R: Runtime>(app: &AppHandle<R>, requests: Vec<RevealRequest>) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        let _turn = DELIVERY_TURN.lock().await;
         for request in requests {
             deliver(&app, request).await;
         }
@@ -220,209 +368,133 @@ pub(super) fn spawn_delivery<R: Runtime>(app: &AppHandle<R>, requests: Vec<Revea
 
 /// Move a pane onto one request's paths.
 async fn deliver<R: Runtime>(app: &AppHandle<R>, request: RevealRequest) {
-    let RevealRequest { paths, target, origin } = request;
-    let requested = paths.len();
+    let requested = request.paths.len();
+    let (pane, origin) = (request.target.pane, request.origin);
     log::info!(target: "reveal", "{origin:?} reveal: {requested} path(s) to show");
-    let probe = paths.clone();
-    let plan = cmdr_fs::deadline::blocking_with_timeout(CLASSIFY_TIMEOUT, None, move || {
-        plan_reveal(&probe, &|path| path.is_dir())
+    let paths = request.paths.clone();
+    // `None` only when the probe outlived its deadline: a stalled mount, told apart from a
+    // request that planned to nothing, since the person hears a different reason for each.
+    let plans = cmdr_fs::deadline::blocking_with_timeout(CLASSIFY_TIMEOUT, None, move || {
+        Some(plan_moves(&request, &|path| path.is_dir()))
     })
     .await;
-    let Some(plan) = plan else {
-        log::warn!(
-            target: "reveal",
-            "Couldn't work out what to show for {requested} path(s) (unreadable, parentless, or a stalled mount)",
-        );
-        return;
+    let plans = match plans {
+        Some(plans) if !plans.is_empty() => plans,
+        unplanned => {
+            let reason = if unplanned.is_none() {
+                RevealNotShownReason::NotAnswering
+            } else {
+                RevealNotShownReason::FolderNotOpened
+            };
+            log::warn!(
+                target: "reveal",
+                "Couldn't work out what to show for {requested} path(s): {reason:?}",
+            );
+            if let Some(not_shown) = not_shown_for_paths(&paths, reason) {
+                announce_not_shown(app, not_shown);
+            }
+            return;
+        }
     };
-    // A folder plan shows one path (the folder) with no entries to select.
-    let shown = plan.entries.len().max(1);
+    // A folder move shows one path (the folder) with no entries to select.
+    let shown: usize = plans.iter().map(|plan| plan.entries.len().max(1)).sum();
     if shown < requested {
         log::info!(
             target: "reveal",
             "Showing {shown} of {requested} revealed path(s); the rest sit in other directories",
         );
     }
-    let dir = plan.dir.to_string_lossy().to_string();
-    if let Err(err) = crate::mcp::go_to_in_pane(app, target, &dir, &plan.entries).await {
-        log::warn!(
-            target: "reveal",
-            "Couldn't show {dir}: {}",
-            err.message,
-            dir = cmdr_fs::log_private::LogPrivate::dir_path(&dir)
-        );
-        return;
+    let mut outcome = run_moves(app, pane, &plans).await;
+    if let Some(not_shown) = outcome.not_shown.take() {
+        announce_not_shown(app, not_shown);
     }
-    // Announced only once the pane has actually moved, and only for Finder reveals: the
-    // frontend turns the first of these into a once-ever notice about "Show in Finder",
-    // which neither a reveal that went nowhere nor a terminal open may spend.
+    if outcome.dropped > 0 {
+        log::info!(
+            target: "reveal",
+            "The pane is at its tab limit, so {} of {} move(s) won't open",
+            outcome.dropped,
+            plans.len()
+        );
+        let dropped = RevealTabsDropped {
+            opened: outcome.landed,
+            dropped: outcome.dropped,
+        };
+        if let Err(err) = dropped.emit(app) {
+            log::warn!(target: "reveal", "Couldn't announce the dropped tabs: {err}");
+        }
+    }
+    // Announced only once a pane has actually moved, and only for a reveal the `NSFileViewer`
+    // key sent here: the frontend turns the first of these into a once-ever notice about
+    // "Show in Finder", which neither a reveal that went nowhere, a terminal open, nor a
+    // folder opened through the folder default may spend.
     if origin == RevealOrigin::Finder
+        && outcome.landed > 0
+        && super::registration::key_is_ours()
         && let Err(err) = (RevealDelivered {}).emit(app)
     {
         log::warn!(target: "reveal", "Couldn't announce the delivered reveal: {err}");
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::mcp::PaneChoice;
-
-    fn dirs(paths: &[&str]) -> impl Fn(&Path) -> bool + use<> {
-        let dirs: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
-        move |path: &Path| dirs.iter().any(|d| d == path)
-    }
-
-    fn p(path: &str) -> PathBuf {
-        PathBuf::from(path)
-    }
-
-    fn finder(paths: &[&str]) -> RevealRequest {
-        RevealRequest {
-            paths: paths.iter().map(PathBuf::from).collect(),
-            target: GoToTarget::FOCUSED,
-            origin: RevealOrigin::Finder,
-        }
-    }
-
-    fn terminal(paths: &[&str], pane: PaneChoice) -> RevealRequest {
-        RevealRequest {
-            paths: paths.iter().map(PathBuf::from).collect(),
-            target: GoToTarget { pane, new_tab: false },
-            origin: RevealOrigin::Terminal,
-        }
-    }
-
-    fn urls(raw: &[&str]) -> Vec<tauri::Url> {
-        raw.iter().map(|url| tauri::Url::parse(url).expect("a URL")).collect()
-    }
-
-    #[test]
-    fn a_file_opens_its_parent_with_the_cursor_on_it() {
-        let plan = plan_reveal(&[p("/Users/dave/notes/todo.md")], &dirs(&[])).expect("a plan");
-        assert_eq!(plan.dir, p("/Users/dave/notes"));
-        assert_eq!(plan.entries, vec!["todo.md"]);
-    }
-
-    #[test]
-    fn a_folder_is_opened_rather_than_pointed_at() {
-        // A reveal OF a folder becomes an open of it. Finder parity isn't the goal here;
-        // landing inside the folder the user asked about is.
-        let plan = plan_reveal(&[p("/Users/dave/notes")], &dirs(&["/Users/dave/notes"])).expect("a plan");
-        assert_eq!(plan.dir, p("/Users/dave/notes"));
-        assert!(plan.entries.is_empty());
-    }
-
-    #[test]
-    fn siblings_are_all_selected() {
-        let plan =
-            plan_reveal(&[p("/tmp/one.txt"), p("/tmp/two.txt"), p("/tmp/three.txt")], &dirs(&[])).expect("a plan");
-        assert_eq!(plan.dir, p("/tmp"));
-        assert_eq!(plan.entries, vec!["one.txt", "two.txt", "three.txt"]);
-    }
-
-    #[test]
-    fn paths_outside_the_first_ones_directory_are_left_out() {
-        // One pane shows one directory. Anything elsewhere is dropped, and `deliver`
-        // logs how many.
-        let plan = plan_reveal(&[p("/tmp/one.txt"), p("/var/other.txt")], &dirs(&[])).expect("a plan");
-        assert_eq!(plan.entries, vec!["one.txt"]);
-    }
-
-    #[test]
-    fn a_folder_first_ignores_the_rest() {
-        let plan = plan_reveal(&[p("/tmp/folder"), p("/tmp/one.txt")], &dirs(&["/tmp/folder"])).expect("a plan");
-        assert_eq!(plan.dir, p("/tmp/folder"));
-        assert!(plan.entries.is_empty());
-    }
-
-    #[test]
-    fn nothing_to_show_yields_no_plan() {
-        assert!(plan_reveal(&[], &dirs(&[])).is_none());
-        // A parentless path (the root itself, reported as a file) can't be revealed.
-        assert!(plan_reveal(&[p("/")], &dirs(&[])).is_none());
-    }
-
-    #[test]
-    fn a_cold_launch_parks_reveals_until_the_frontend_drains_them() {
-        let pending = PendingReveals::default();
-        assert!(
-            pending.accept(finder(&["/tmp/one.txt"])).is_empty(),
-            "nothing may be delivered before the frontend is listening"
-        );
-        assert!(pending.accept(finder(&["/tmp/two.txt"])).is_empty());
-        // Back-to-back Finder reveals become one move, so both end up selected.
-        assert_eq!(pending.drain(), vec![finder(&["/tmp/one.txt", "/tmp/two.txt"])]);
-    }
-
-    #[test]
-    fn a_second_reveal_never_erases_the_first() {
-        let pending = PendingReveals::default();
-        pending.accept(finder(&["/tmp/one.txt"]));
-        pending.accept(terminal(&["/tmp/two.txt"], PaneChoice::Right));
-        assert_eq!(pending.drain().len(), 2);
-    }
-
-    #[test]
-    fn terminal_requests_keep_their_own_pane_and_never_merge() {
-        let pending = PendingReveals::default();
-        pending.accept(terminal(&["/tmp/a"], PaneChoice::Left));
-        pending.accept(terminal(&["/tmp/b"], PaneChoice::Right));
-        pending.accept(finder(&["/tmp/c"]));
-        assert_eq!(
-            pending.drain(),
-            vec![
-                terminal(&["/tmp/a"], PaneChoice::Left),
-                terminal(&["/tmp/b"], PaneChoice::Right),
-                finder(&["/tmp/c"]),
-            ],
-            "arrival order, each with its own target"
-        );
-    }
-
-    #[test]
-    fn once_drained_a_reveal_is_delivered_straight_away() {
-        let pending = PendingReveals::default();
-        pending.drain();
-        assert_eq!(
-            pending.accept(finder(&["/tmp/one.txt"])),
-            vec![finder(&["/tmp/one.txt"])]
-        );
-        assert!(
-            pending.drain().is_empty(),
-            "an accepted request must not be queued twice"
-        );
-    }
-
-    #[test]
-    fn file_urls_become_one_finder_reveal() {
-        let requests = requests_from_urls(&urls(&["file:///tmp/a.txt", "file:///tmp/b%20c.txt"]));
-        assert_eq!(requests, vec![finder(&["/tmp/a.txt", "/tmp/b c.txt"])]);
-    }
-
-    #[test]
-    fn a_cli_url_becomes_a_terminal_request_with_its_target() {
-        let requests = requests_from_urls(&urls(&["cmdr-cli://open?path=%2Ftmp%2Fa&pane=right&tab=new"]));
-        assert_eq!(
-            requests,
-            vec![RevealRequest {
-                paths: vec![p("/tmp/a")],
-                target: GoToTarget {
-                    pane: PaneChoice::Right,
-                    new_tab: true
-                },
-                origin: RevealOrigin::Terminal,
-            }]
-        );
-    }
-
-    #[test]
-    fn invalid_cli_urls_and_other_schemes_are_dropped() {
-        let requests = requests_from_urls(&urls(&[
-            "cmdr-cli://open?path=relative",
-            "cmdr-cli://delete?path=%2Ftmp",
-            "https://example.com/",
-        ]));
-        assert!(requests.is_empty());
-    }
+/// What a run of pane moves came to.
+struct MovesOutcome {
+    landed: u32,
+    /// Moves the pane's tab limit turned away.
+    dropped: u32,
+    /// The first move that didn't show what it was asked for, worded for the person.
+    not_shown: Option<RevealNotShown>,
 }
+
+/// Make `plans`' pane moves in order, stopping at the pane's tab limit.
+async fn run_moves<R: Runtime>(app: &AppHandle<R>, pane: PaneChoice, plans: &[RevealPlan]) -> MovesOutcome {
+    let mut outcome = MovesOutcome {
+        landed: 0,
+        dropped: 0,
+        not_shown: None,
+    };
+    for (index, plan) in plans.iter().enumerate() {
+        let tab_opened = !plan.new_tab
+            || crate::tools::open_tab_in_pane(app, pane).await.unwrap_or_else(|err| {
+                // allowed-log-private: a `ToolError`'s agent-facing `String`, no typed value left to mark
+                log::warn!(target: "reveal", "Couldn't open a new tab: {}", err.message);
+                false
+            });
+        let limit = (!tab_opened).then(|| at_tab_limit(index));
+        if limit == Some(AtTabLimit::Stop) {
+            outcome.dropped = u32::try_from(plans.len() - index).unwrap_or(u32::MAX);
+            return outcome;
+        }
+        let dir = plan.dir.to_string_lossy().to_string();
+        match crate::tools::go_to_in_pane(app, pane, &dir, &plan.entries).await {
+            Ok(()) => outcome.landed += 1,
+            Err(failure) => {
+                // A move that opened the folder but missed the item still counts as landed:
+                // the pane did move, and that's what `RevealDelivered` is about.
+                if matches!(failure, GoToFailure::NotPointed(_)) {
+                    outcome.landed += 1;
+                }
+                log::warn!(
+                    target: "reveal",
+                    "Couldn't show {dir}: {}",
+                    // allowed-log-private: a `ToolError`'s agent-facing `String`, no typed value left to mark
+                    failure.error().message,
+                    dir = cmdr_fs::log_private::LogPrivate::dir_path(&dir)
+                );
+                // One toast per batch: the first miss is the one worth naming, and a stack
+                // of them for one click would bury it.
+                if outcome.not_shown.is_none() {
+                    outcome.not_shown = Some(not_shown_for_plan(plan, &failure));
+                }
+            }
+        }
+        if limit == Some(AtTabLimit::UseCurrentTabThenStop) {
+            outcome.dropped = u32::try_from(plans.len() - index - 1).unwrap_or(u32::MAX);
+            return outcome;
+        }
+    }
+    outcome
+}
+
+#[cfg(test)]
+#[path = "delivery_test.rs"]
+mod tests;

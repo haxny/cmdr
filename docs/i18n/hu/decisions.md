@@ -233,7 +233,7 @@ Each follows `Nem sikerült kiadni: {volumeName}: {message}`, so it's a sentence
 `A Cmdr problémába ütközött, és nem tudta megállapítani, hogy mi.`, apart from `errors.mutation.unexpected`: after the
 wrapper, `Valami nem sikerült` would repeat itself.
 
-## A macOS-panelnevek magyarul (`errors.write.fileLocked.suggestion.mac`, `errors.write.permissionDenied.suggestion.deleteMac`, `errors.listing.*ermission*.suggestion`)
+## A macOS-panelnevek magyarul (`errors.write.fileLocked.suggestion`, `errors.write.permissionDenied.suggestion.delete`, `errors.listing.*ermission*.suggestion`)
 
 Apple translates them: `„Zárolt”` (quoted, as Apple), `Megosztás és jogok`, `Apple-fiók`, `Általános`,
 `Indítóelemek és bővítmények` (macOS 26.6.2 `.loctable`, 2026-08-30). A menu item is a `parancs`, never a `menü`.
@@ -549,7 +549,9 @@ Quoted when named; verb `engedélyezd a felhő-AI-t`. `oldalpanel` (tentative). 
 
 ## MDM (`*.managed.*`, `*managedOff`, `updates.status.heldByPolicy`, `errors.serverRequest.blockedByPolicy`)
 
-`A szervezeted kezeli` (MS `kezel`); `IT-csapat`; Off → `Ki`. `legfeljebb ezt a verziót engedi: {ceiling}`.
+`A szervezeted kezeli` (MS `kezel`); `IT-csapat`; Off → `Ki`. `legfeljebb ezt a verziót engedi: {ceiling}`. require →
+`kötelező` (macOS `Kötelező megadni`): `Mindig kötelező SMB-titkosítás` / `Mindig kötelező`; prose quotes it:
+`be van kapcsolva a „…” beállítás`.
 
 ## Csoportos átnevezés súgói (`multiRename.placeholderHelp.*`, `multiRename.searchOptionHelp.*`)
 
@@ -564,3 +566,12 @@ Quoted when named; verb `engedélyezd a felhő-AI-t`. `oldalpanel` (tentative). 
 
 "X of Y" aria → `X kész ennyiből: Y` (a size can't take `-ból/-ből`). `Követés` (the viewer's tail toggle); rows reuse
 queue and log words.
+
+## A Windows- és Linux-ágak szavai (`errors.listing.*.suggestion`, `errors.write.homeFolder*`, `errors.write.*.trash`)
+
+- Windows: `Fájlkezelő`, `Feladatkezelő`, `Erőforrás-figyelő` (ms) > `Társított leírók` (ms handle → leíró, tentative),
+  `Start menü`, `Gépház > Hálózat és internet` / `Rendszer > Tárterület`, `Tulajdonságok` > `Biztonság` /
+  `Eszközök > Ellenőrzés`, `Lomtár ürítése`, the quoted checkbox `„Írásvédett”` beside prose `csak olvasható`.
+- PC → `a géped` / `ez a gép`, user folder → `felhasználói mappa` (tentative), `Windows-fiók`, `hálózati adapter`.
+- Linux: `egy terminálban`, `a fájlkezelődben`, `rendszerfigyelő app`, `Jogosultságok` lap (GNOME, KDE, Xfce), unmount →
+  `leválaszt`, mount → `csatol`, `GNOME Lemezek`, `a számítógéped`.

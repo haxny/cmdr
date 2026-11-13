@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::rt::Runtime;
 use cmdr_fs::volume::{BackendKind, Volume};
-use tokio::runtime::Handle;
 
 use crate::host::MountTable;
 pub use crate::host::events::StalledOn;
@@ -25,7 +25,7 @@ const RESOLVE_TIMEOUT: Duration = Duration::from_millis(500);
 /// is resolved through its symlinks first (`~/nas` → `/Volumes/nas`), off-thread
 /// and bounded by [`RESOLVE_TIMEOUT`].
 pub(crate) async fn stalled_on(
-    runtime: &Handle,
+    runtime: &Runtime,
     mounts: Arc<dyn MountTable>,
     volume: &Arc<dyn Volume>,
     path: &Path,
@@ -39,7 +39,7 @@ pub(crate) async fn stalled_on(
     }
     let path = path.to_path_buf();
     let resolved = runtime.spawn_blocking(move || stalled_on_mount_of(mounts.as_ref(), &resolve_symlinks(&path)));
-    match tokio::time::timeout(RESOLVE_TIMEOUT, resolved).await {
+    match crate::rt::time::timeout(RESOLVE_TIMEOUT, resolved).await {
         Ok(Ok(answer)) => answer,
         // Timed out (the probe sits on a hung mount) or the task panicked.
         _ => StalledOn::Unknown,
@@ -154,7 +154,7 @@ mod tests {
     fn network_filesystems_are_servers() {
         let shares = [
             // macOS `f_fstypename`
-            ("smbfs", "//david@192.0.2.9/naspi"),
+            ("smbfs", "//test_user_3@192.0.2.9/testshare"),
             ("nfs", "server:/export"),
             ("afpfs", "afp://server/share"),
             ("webdav", "https://dav.example.com/files"),
@@ -212,7 +212,7 @@ mod tests {
         let target = dir.path().join("target");
         std::fs::create_dir(&target).unwrap();
         let link = dir.path().join("link");
-        std::os::unix::fs::symlink(&target, &link).unwrap();
+        cmdr_fs::testing::symlink(&target, &link).unwrap();
         assert_eq!(resolve_symlinks(&link), std::fs::canonicalize(&target).unwrap());
     }
 
@@ -233,9 +233,9 @@ mod tests {
     fn a_folder_on_a_local_disk_reads_as_a_drive() {
         let mounts = crate::testing::FakeMountTable::default()
             .mount("/", "apfs", "/dev/disk3s1s1")
-            .mount("/Volumes/share", "smbfs", "//ada@nas/share");
+            .mount("/Volumes/share", "smbfs", "//test_user_1@nas/share");
         assert_eq!(
-            stalled_on_mount_of(&mounts, Path::new("/Users/ada/Documents")),
+            stalled_on_mount_of(&mounts, Path::new("/Users/test_user_1/Documents")),
             StalledOn::Drive
         );
         assert_eq!(

@@ -22,7 +22,7 @@ import (
 func RunWebsiteDeadLinks(ctx *CheckContext) (CheckResult, error) {
 	distDir := filepath.Join(ctx.RootDir, "apps", "website", "dist")
 	if !hasBuildOutput(distDir) {
-		return Skipped("dist/ not found (run website-build first)"), nil
+		return SkippedNoEnvironment("dist/ not found (run website-build first)"), nil
 	}
 
 	scan, err := scanWebsiteDeadLinks(distDir)
@@ -50,6 +50,9 @@ type websitePageLink struct {
 	value string
 }
 
+// websiteDemoDir is where the site's build puts the browser demo, relative to `dist/`.
+const websiteDemoDir = "demo"
+
 // websiteLinkAttrs maps each element to the attribute holding the URL it loads or links to.
 var websiteLinkAttrs = map[string]string{"a": "href", "link": "href", "img": "src", "script": "src", "source": "src"}
 
@@ -58,6 +61,11 @@ func scanWebsiteDeadLinks(distDir string) (websiteDeadLinkScan, error) {
 	var links []websitePageLink
 
 	err := filepath.WalkDir(distDir, func(p string, d fs.DirEntry, err error) error {
+		// The browser demo (`src/plugins/demo.ts`) is the desktop frontend's build: Vite
+		// content-hashes its assets itself, and the desktop's checks own its markup.
+		if err == nil && d.IsDir() && p == filepath.Join(distDir, websiteDemoDir) {
+			return fs.SkipDir
+		}
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".html") {
 			return err
 		}
@@ -148,7 +156,7 @@ func websiteLinkProblem(distDir string, idsByPage map[string]map[string]bool, li
 	if err != nil {
 		return "unparseable URL", true
 	}
-	if u.Scheme != "" || u.Host != "" {
+	if !websiteJudgesLink(distDir, u) {
 		return "", false
 	}
 
@@ -171,6 +179,31 @@ func websiteLinkProblem(distDir string, idsByPage map[string]map[string]bool, li
 		return fmt.Sprintf("no id %q on %s", fragment, target), true
 	}
 	return "", true
+}
+
+// websiteJudgesLink reports whether this check can judge a parsed link at all: external URLs and
+// other schemes are out of reach (no network in a check), and so is a link into the browser demo
+// when this build didn't publish it (it's opt-in through `CMDR_WEBSITE_DEMO=1`, and the home page's
+// hero embeds it).
+func websiteJudgesLink(distDir string, u *url.URL) bool {
+	if u.Scheme != "" || u.Host != "" {
+		return false
+	}
+	return !websiteIsDemoPath(u.Path) || websiteHasDemo(distDir)
+}
+
+// websiteIsDemoPath reports whether an absolute URL path points into the browser demo.
+func websiteIsDemoPath(urlPath string) bool {
+	return urlPath == "/"+websiteDemoDir || strings.HasPrefix(urlPath, "/"+websiteDemoDir+"/")
+}
+
+// websiteHasDemo reports whether this build published the browser demo.
+func websiteHasDemo(distDir string) bool {
+	info, err := os.Stat(filepath.Join(distDir, websiteDemoDir, "index.html"))
+	if err != nil {
+		return false
+	}
+	return !info.IsDir()
 }
 
 // websiteVersionedExtensions mirrors `VERSIONED_EXTENSIONS` in `apps/website/src/plugins/asset-versions.ts`:

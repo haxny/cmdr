@@ -7,8 +7,9 @@
  * user to fix the wrong thing: "check your password" for a server that never saw
  * one is the exact case the outcome enum was split to prevent.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, onTestFinished } from 'vitest'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { refusalField, wordConnectRefusal, wordPaneRefusal } from './connect-refusals'
 import type { ConnectRefusalKind } from './connect-refusals'
 
@@ -18,6 +19,7 @@ const KINDS: ConnectRefusalKind[] = [
   'needs_credentials',
   'auth_method_unsupported',
   'certificate_untrusted',
+  'certificate_rejected',
   'not_a_webdav_server',
   'invalid_url',
   'timed_out',
@@ -47,7 +49,7 @@ const KINDS: ConnectRefusalKind[] = [
   'no_nfs_v3',
 ]
 
-const subject = { host: 'nas.local', username: 'ada' }
+const subject = { host: 'testnas.local', username: 'test_user_1' }
 
 beforeAll(() => {
   _setLocaleForTests('en-US')
@@ -81,12 +83,12 @@ describe('wordConnectRefusal', () => {
   })
 
   it('names the account only where the account is what is wrong', () => {
-    // "That password didn't work for ada" is about the account; "Cmdr couldn't
-    // reach nas.local" is about the server, and mixing them misdirects the fix.
-    expect(wordConnectRefusal('authentication_rejected', subject)).toContain('ada')
-    expect(wordConnectRefusal('unreachable', subject)).toContain('nas.local')
-    expect(wordConnectRefusal('timed_out', subject)).toContain('nas.local')
-    expect(wordConnectRefusal('needs_credentials', subject)).not.toContain('ada')
+    // "That password didn't work for test_user_1" is about the account; "Cmdr couldn't
+    // reach testnas.local" is about the server, and mixing them misdirects the fix.
+    expect(wordConnectRefusal('authentication_rejected', subject)).toContain('test_user_1')
+    expect(wordConnectRefusal('unreachable', subject)).toContain('testnas.local')
+    expect(wordConnectRefusal('timed_out', subject)).toContain('testnas.local')
+    expect(wordConnectRefusal('needs_credentials', subject)).not.toContain('test_user_1')
   })
 
   it('❌ never tells someone who offered nothing that their password is wrong', () => {
@@ -97,17 +99,30 @@ describe('wordConnectRefusal', () => {
   })
 
   it('names the server a folder refusal or an unconfirmed save is about', () => {
-    expect(wordConnectRefusal('root_not_found', subject)).toContain('nas.local')
-    expect(wordConnectRefusal('start_folder_not_found', subject)).toContain('nas.local')
-    expect(wordConnectRefusal('save_unconfirmed', subject)).toContain('nas.local')
+    expect(wordConnectRefusal('root_not_found', subject)).toContain('testnas.local')
+    expect(wordConnectRefusal('start_folder_not_found', subject)).toContain('testnas.local')
+    expect(wordConnectRefusal('save_unconfirmed', subject)).toContain('testnas.local')
   })
+
+  it.each(['macos', 'windows', 'linux'] as const)(
+    '❌ never tells anyone on %s to trust a revoked or broken certificate (#1111)',
+    (platform) => {
+      onTestFinished(withPlatform(platform))
+      const rejected = wordConnectRefusal('certificate_rejected', subject)
+      expect(rejected).not.toBe(wordConnectRefusal('certificate_untrusted', subject))
+      for (const nudge of ['Keychain', 'trusted certificates', 'Add it', 'Manage user certificates']) {
+        expect(rejected, `says "${nudge}"`).not.toContain(nudge)
+      }
+      expect(refusalField('certificate_rejected')).toBe('form')
+    },
+  )
 
   it('❌ never blames the password when the account signed in and the place turned it away', () => {
     // The password worked. Pointing at it sends the user to fix the one thing that
     // isn't wrong, and the sentence belongs above the buttons rather than marking
     // the password field invalid.
     const sentence = wordConnectRefusal('account_not_permitted', subject)
-    expect(sentence).toContain('ada')
+    expect(sentence).toContain('test_user_1')
     expect(sentence.toLowerCase()).not.toContain('password')
     expect(refusalField('account_not_permitted')).toBe('form')
   })
@@ -115,18 +130,18 @@ describe('wordConnectRefusal', () => {
 
 describe('wordPaneRefusal', () => {
   it('names an unreachable saved server by the name the user gave it', () => {
-    const sentence = wordPaneRefusal('unreachable', { ...subject, name: 'Naspolya' })
-    expect(sentence).toContain('Naspolya')
-    expect(sentence).not.toContain('nas.local')
+    const sentence = wordPaneRefusal('unreachable', { ...subject, name: 'Testnas' })
+    expect(sentence).toContain('Testnas')
+    expect(sentence).not.toContain('testnas.local')
   })
 
   it('falls back to the host when the place has no name', () => {
-    expect(wordPaneRefusal('unreachable', { ...subject, name: '' })).toContain('nas.local')
+    expect(wordPaneRefusal('unreachable', { ...subject, name: '' })).toContain('testnas.local')
   })
 
   it('words every other reason the way the sheet does', () => {
     for (const kind of KINDS.filter((k) => k !== 'unreachable')) {
-      expect(wordPaneRefusal(kind, { ...subject, name: 'Naspolya' })).toBe(wordConnectRefusal(kind, subject))
+      expect(wordPaneRefusal(kind, { ...subject, name: 'Testnas' })).toBe(wordConnectRefusal(kind, subject))
     }
   })
 })
@@ -199,7 +214,7 @@ describe('NFS refusals', () => {
 
   it('names the server each one is about', () => {
     for (const kind of ['export_not_found', 'export_refused', 'reserved_port_required', 'no_nfs_v3'] as const) {
-      expect(wordConnectRefusal(kind, subject), kind).toContain('nas.local')
+      expect(wordConnectRefusal(kind, subject), kind).toContain('testnas.local')
     }
   })
 })
@@ -228,6 +243,6 @@ describe('refusalField', () => {
 
 describe('a move to an address another saved server holds', () => {
   it('names the server that holds it, so the person knows which one to open or forget', () => {
-    expect(wordConnectRefusal('address_taken', { ...subject, takenBy: 'Naspolya' })).toContain('Naspolya')
+    expect(wordConnectRefusal('address_taken', { ...subject, takenBy: 'Testnas' })).toContain('Testnas')
   })
 })

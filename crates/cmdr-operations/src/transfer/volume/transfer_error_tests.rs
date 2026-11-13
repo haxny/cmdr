@@ -14,6 +14,7 @@
 
 use super::*;
 use crate::types::PermissionRefusal;
+use cmdr_fs::volume::LockedContainer;
 
 #[test]
 fn test_map_volume_error_not_found() {
@@ -38,7 +39,7 @@ fn a_local_destination_refusing_the_write_names_why() {
         )
     };
 
-    let read_only = map_volume_error("/naspi/shortcut.lnk", PathRole::Destination, refused(libc::EROFS));
+    let read_only = map_volume_error("/testshare/shortcut.lnk", PathRole::Destination, refused(libc::EROFS));
     assert!(
         matches!(
             read_only,
@@ -50,9 +51,9 @@ fn a_local_destination_refusing_the_write_names_why() {
         "got {read_only:?}"
     );
 
-    let full = map_volume_error("/naspi/shortcut.lnk", PathRole::Destination, refused(libc::ENOSPC));
+    let full = map_volume_error("/testshare/shortcut.lnk", PathRole::Destination, refused(libc::ENOSPC));
     assert!(
-        matches!(&full, WriteOperationError::DestinationFull { path } if path == "/naspi/shortcut.lnk"),
+        matches!(&full, WriteOperationError::DestinationFull { path } if path == "/testshare/shortcut.lnk"),
         "got {full:?}"
     );
 }
@@ -165,6 +166,33 @@ fn test_map_volume_error_permission_denied() {
     );
 }
 
+/// cmdr-reports#103: an SMB server refused the staged temp, and `message` carried
+/// its path as plain text, so a report's fallback read it only up to a `, ` in the
+/// name. The path rides typed: the frontend's text is unchanged, and the log text
+/// marks it as one span.
+#[test]
+fn a_refused_temps_path_rides_marked_in_the_message() {
+    let temp = "/Volumes/Share/Contracts/.cmdr-tmp-1a2b-Lease, Persón Test.pdf";
+    let err = map_volume_error(
+        "/Volumes/Share/Contracts/Lease, Persón Test.pdf",
+        PathRole::Destination,
+        VolumeError::PermissionDenied {
+            path: temp.to_string(),
+            raw_os_error: None,
+        },
+    );
+    let WriteOperationError::PermissionDenied { message, .. } = &err else {
+        panic!("expected PermissionDenied, got {err:?}");
+    };
+    assert_eq!(message, temp);
+    let logged = format!("{}", cmdr_fs::log_error::LogError(message));
+    assert_eq!(
+        logged,
+        format!("{}", cmdr_fs::log_private::LogPrivate::path(temp)),
+        "the whole path is one span"
+    );
+}
+
 /// ❗ A phone's or a server's refusal gets its own advice whichever errno rides along:
 /// NFS's `NFS3ERR_ACCES` carries `EACCES`, which read as `FolderPermissions` would send
 /// someone to Finder for a folder on a server. The errno stays for the details block.
@@ -173,10 +201,18 @@ fn a_phones_or_a_servers_refusal_names_who_refused() {
     for (path, raw_os_error, expected) in [
         ("adb://R58M123/data/a.txt", None, PermissionRefusal::Phone),
         ("mtp://pixel/65537/a.txt", None, PermissionRefusal::Phone),
-        ("sftp://ada@nas.local:22/etc/a.txt", None, PermissionRefusal::Server),
-        ("webdav://ada@nas.local:443/a.txt", None, PermissionRefusal::Server),
         (
-            "nfs://nas.local:2049/%2Fexport/a.txt",
+            "sftp://test_user_1@testnas.local:22/etc/a.txt",
+            None,
+            PermissionRefusal::Server,
+        ),
+        (
+            "webdav://test_user_1@testnas.local:443/a.txt",
+            None,
+            PermissionRefusal::Server,
+        ),
+        (
+            "nfs://testnas.local:2049/%2Fexport/a.txt",
             Some(libc::EACCES),
             PermissionRefusal::Server,
         ),
@@ -302,6 +338,24 @@ fn test_map_volume_error_delete_pending() {
 }
 
 #[test]
+fn test_map_volume_error_file_in_use() {
+    // An SMB sharing violation (cmdr-reports#110): another client has the file
+    // open. It must reach the dialog typed, naming the item the walker was on,
+    // or the user reads "Couldn't copy" with reference `copy/io_error`.
+    for role in [PathRole::Source, PathRole::Destination] {
+        let err = map_volume_error(
+            "/ctx",
+            role,
+            VolumeError::FileInUse("/Volumes/share/report.pdf".to_string()),
+        );
+        assert!(
+            matches!(&err, WriteOperationError::FileInUse { path } if path == "/ctx"),
+            "{role:?}: got {err:?}"
+        );
+    }
+}
+
+#[test]
 fn test_map_volume_error_cold_storage() {
     // An S3 object in Glacier can't be read until it's restored. It must stay
     // typed to the dialog: as an `IoError` it would offer a Retry that can only
@@ -335,14 +389,14 @@ fn test_map_volume_error_invalid_name() {
     // generic IoError the dialog says "couldn't copy the file" and offers a
     // retry, which can only fail again: renaming is the one thing that works.
     let err = map_volume_error(
-        "/Volumes/naspi/export/report:2026.json",
+        "/Volumes/testshare/export/report:2026.json",
         PathRole::Source,
         VolumeError::InvalidName("Protocol error: STATUS_OBJECT_NAME_INVALID during Create".into()),
     );
     assert!(
         matches!(
             &err,
-            WriteOperationError::InvalidName { path, .. } if path == "/Volumes/naspi/export/report:2026.json"
+            WriteOperationError::InvalidName { path, .. } if path == "/Volumes/testshare/export/report:2026.json"
         ),
         "expected a typed InvalidName naming the failing file, got: {err:?}"
     );
@@ -350,27 +404,83 @@ fn test_map_volume_error_invalid_name() {
 
 #[test]
 fn test_map_volume_error_needs_password() {
-    // Extracting from a password-protected archive must become the typed
-    // `ArchiveNeedsPassword` (carrying the wrong-attempt flag) so the FE prompts
-    // and retries via `unlock_container`, never a generic read error.
+    // Reading from a locked archive or repo must become the typed
+    // `ArchiveNeedsPassword` (carrying which container asked and the
+    // wrong-attempt flag) so the FE prompts and retries via `unlock_container`,
+    // never a generic read error.
     let fresh = map_volume_error(
         "/ctx",
         PathRole::Source,
-        VolumeError::NeedsPassword { wrong_attempt: false },
+        VolumeError::NeedsPassword {
+            container: LockedContainer::Archive,
+            wrong_attempt: false,
+        },
     );
     assert!(matches!(
         fresh,
-        WriteOperationError::ArchiveNeedsPassword { path, wrong_attempt: false } if path == "/ctx"
+        WriteOperationError::ArchiveNeedsPassword { path, container: LockedContainer::Archive, wrong_attempt: false } if path == "/ctx"
     ));
     let retried = map_volume_error(
         "/ctx",
         PathRole::Source,
-        VolumeError::NeedsPassword { wrong_attempt: true },
+        VolumeError::NeedsPassword {
+            container: LockedContainer::ResticRepo,
+            wrong_attempt: true,
+        },
     );
     assert!(matches!(
         retried,
-        WriteOperationError::ArchiveNeedsPassword { path, wrong_attempt: true } if path == "/ctx"
+        WriteOperationError::ArchiveNeedsPassword { path, container: LockedContainer::ResticRepo, wrong_attempt: true } if path == "/ctx"
     ));
+}
+
+/// A share that can't encrypt while "Always require SMB encryption" is on stops the transfer with
+/// its own typed reason (#966), ❌ never the generic `IoError` a retry would chase.
+#[test]
+fn a_share_that_cant_encrypt_stops_with_its_own_reason() {
+    let err = map_volume_error(
+        "/Volumes/testshare/photos/a.jpg",
+        PathRole::Destination,
+        VolumeError::EncryptionRequired("/Volumes/testshare".into()),
+    );
+    assert!(
+        matches!(
+            &err,
+            WriteOperationError::SmbEncryptionRequired { path } if path == "/Volumes/testshare/photos/a.jpg"
+        ),
+        "got {err:?}"
+    );
+}
+
+/// A session the server didn't confirm the negotiation for, or one that couldn't agree on the
+/// encryption its share requires, stops the transfer with its own typed reason (#1000), ❌ never
+/// the generic `IoError` that offers a Retry: the same server answers the same.
+#[test]
+fn an_unconfirmed_negotiation_or_unavailable_encryption_stops_with_its_own_reason() {
+    let unconfirmed = map_volume_error(
+        "/Volumes/testshare/photos/a.jpg",
+        PathRole::Source,
+        VolumeError::NegotiationInvalid("the server answered a different dialect".into()),
+    );
+    assert!(
+        matches!(
+            &unconfirmed,
+            WriteOperationError::SmbNegotiationInvalid { path, .. } if path == "/Volumes/testshare/photos/a.jpg"
+        ),
+        "got {unconfirmed:?}"
+    );
+    let unencrypted = map_volume_error(
+        "/Volumes/testshare/photos/a.jpg",
+        PathRole::Destination,
+        VolumeError::EncryptionUnavailable("/Volumes/testshare".into()),
+    );
+    assert!(
+        matches!(
+            &unencrypted,
+            WriteOperationError::SmbEncryptionUnavailable { path } if path == "/Volumes/testshare/photos/a.jpg"
+        ),
+        "got {unencrypted:?}"
+    );
 }
 
 /// A server reply refused for its signature stops the transfer with its own typed reason (#457),
@@ -408,7 +518,7 @@ fn lost_at(path: &str) -> PathedVolumeError {
 fn a_server_connection_the_wait_gave_up_on_is_named_as_the_cause() {
     let failure = WriteFailure::from(
         lost_at("/smb/share/photos/a.jpg").with_lost_connection(Some(LostConnection {
-            volume_name: "Naspolya".to_string(),
+            volume_name: "Testnas".to_string(),
             gave_up_after: Some(std::time::Duration::from_secs(900)),
         })),
     );
@@ -417,7 +527,7 @@ fn a_server_connection_the_wait_gave_up_on_is_named_as_the_cause() {
         matches!(
             &failure.error,
             WriteOperationError::ServerConnectionLost { path, volume_name, gave_up_after_secs: Some(900) }
-                if path == "/smb/share/photos/a.jpg" && volume_name == "Naspolya"
+                if path == "/smb/share/photos/a.jpg" && volume_name == "Testnas"
         ),
         "got {:?}",
         failure.error
@@ -441,7 +551,7 @@ fn a_disconnect_with_no_lost_connection_keeps_its_device_wording() {
 #[test]
 fn where_the_new_data_is_outranks_a_lost_connection() {
     let mut error = lost_at("/smb/share/a.jpg").with_lost_connection(Some(LostConnection {
-        volume_name: "Naspolya".to_string(),
+        volume_name: "Testnas".to_string(),
         gave_up_after: None,
     }));
     error.aftermath = Some(LandingAftermath::NewDataKeptAt(PathBuf::from(
@@ -495,7 +605,7 @@ fn a_hard_abort_marks_the_path_it_stopped_waiting_for() {
 fn a_long_name_refused_at_the_landing_is_too_long() {
     let long_leaf = format!("{}.flac", "Ölmalmen – a very long live recording title ".repeat(4));
     assert!(long_leaf.len() > cmdr_fs::staging::MAX_SCRATCH_NAME_BYTES);
-    let dest = PathBuf::from(format!("/Volumes/naspi/music/{long_leaf}"));
+    let dest = PathBuf::from(format!("/Volumes/testshare/music/{long_leaf}"));
     let failure = FinalizeFailure {
         error: VolumeError::InvalidName("Protocol error: STATUS_OBJECT_NAME_INVALID during SetInfo".into()),
         aftermath: None,
@@ -513,7 +623,7 @@ fn a_long_name_refused_at_the_landing_is_too_long() {
 /// length proves nothing: it stays the "name not allowed" refusal.
 #[test]
 fn a_short_name_refused_at_the_landing_stays_not_allowed() {
-    let dest = PathBuf::from("/Volumes/naspi/export/CON");
+    let dest = PathBuf::from("/Volumes/testshare/export/CON");
     let failure = FinalizeFailure {
         error: VolumeError::InvalidName("STATUS_OBJECT_NAME_INVALID".into()),
         aftermath: None,
@@ -533,7 +643,7 @@ fn a_short_name_refused_at_the_landing_stays_not_allowed() {
 #[test]
 fn a_destination_refusing_a_name_over_every_limit_says_too_long() {
     let leaf = "a".repeat(300);
-    let path = format!("/Volumes/naspi/{leaf}");
+    let path = format!("/Volumes/testshare/{leaf}");
 
     let error = map_volume_error(&path, PathRole::Destination, VolumeError::InvalidName("refused".into()));
     assert!(
@@ -543,7 +653,7 @@ fn a_destination_refusing_a_name_over_every_limit_says_too_long() {
 
     // 100 three-byte characters: 300 UTF-8 bytes, but 100 UTF-16 units, which
     // NTFS and exFAT store fine, so the length isn't what they refused.
-    let wide = format!("/Volumes/naspi/{}", "日".repeat(100));
+    let wide = format!("/Volumes/testshare/{}", "日".repeat(100));
     let error = map_volume_error(&wide, PathRole::Destination, VolumeError::InvalidName("refused".into()));
     assert!(
         matches!(error, WriteOperationError::InvalidName { .. }),

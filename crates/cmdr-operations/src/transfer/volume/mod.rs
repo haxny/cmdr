@@ -24,10 +24,12 @@ mod extract_quarantine;
 // concatenates it with the child's header and resolves the merged doc in THIS
 // scope, so the child's links to its own items break.
 mod folder_metadata;
+mod held_sweeps;
 mod item_identity;
 mod landed_flags;
 mod landing;
 mod link_carry;
+mod local_mounts;
 mod merge;
 mod merge_ctx;
 /// `move` is a Rust keyword, so the module is `r#move`. Nothing outside this
@@ -42,6 +44,7 @@ mod naming;
 mod piped_file;
 mod preflight;
 mod refused_item;
+mod remembered_source;
 mod rename_merge;
 mod scan_wait;
 mod sequential_extract;

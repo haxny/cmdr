@@ -20,67 +20,9 @@ use crate::indexing::writer::WriteMessage;
 
 // ── System directory exclusions ──────────────────────────────────────
 
-/// Common system, build, and cache directory names: machine output nobody searches
-/// for and nobody ranks as important.
-///
-/// The indexer's policy, read by three consumers so they can't drift: search
-/// applies it when `SearchQuery::exclude_system_dirs` isn't `Some(false)`, the
-/// importance scorer treats a match as known-unimportant, and the folder-size
-/// tooltip command skips a match when it sums a directory. ❌ Match on NAME
-/// EQUALITY, never a substring: a folder called
-/// `my-build-notes` is not build output.
-///
-/// ❌ The SCANNER is not one of them, and never should be (Decision 6 of
-/// `docs/specs/unindexed-search-plan.md`): this tier is large and sits under
-/// folders people search, so skipping it at walk time would stamp coverage on
-/// parents whose `dir_stats` are badly short. `should_exclude` below is the
-/// structural policy the walk does apply, and it shares no names with this list.
-pub const SYSTEM_DIR_EXCLUDES: &[&str] = &[
-    // Package managers & build tools
-    "node_modules",
-    ".pnpm-store",
-    ".npm",
-    ".yarn",
-    ".cargo",
-    ".m2",
-    ".gradle",
-    // VCS
-    ".git",
-    ".svn",
-    ".hg",
-    // Python
-    "__pycache__",
-    ".venv",
-    "venv",
-    ".tox",
-    // JS/TS build output
-    "build",
-    "dist",
-    ".next",
-    ".nuxt",
-    ".cache",
-    ".parcel-cache",
-    "target",
-    // macOS system & caches
-    "Caches",
-    "CacheStorage",
-    "Cache",
-    "GPUCache",
-    "ScriptCache",
-    "GrShaderCache",
-    "ShaderCache",
-    "Logs",
-    "Cookies",
-    "WebKit",
-    "Saved Application State",
-    ".Trash",
-    ".Spotlight-V100",
-    ".fseventsd",
-    ".DocumentRevisions-V100",
-    // IDE workspace caches
-    "workspaceStorage",
-    "DerivedData",
-];
+// The machine-output name list (`node_modules`, `.git`, caches) lives in
+// `cmdr_fs::system_dirs`: search, the importance scorer, and the folder-size
+// tooltip read it, and the scanner deliberately doesn't (its doc says why).
 
 /// Which exclusion tier applies to a `should_exclude` check, derived from the
 /// volume being scanned (never from `is_volume_root` — the boot `/` scan is also
@@ -270,8 +212,8 @@ pub(in crate::indexing) const EXCLUDED_PREFIXES: &[&str] = &[
     "/var/run/",
 ];
 
-/// Fallback exclusion prefixes for other platforms.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+/// Windows has no exclusion list yet; these Unix prefixes never match a Windows path.
+#[cfg(target_os = "windows")]
 pub(in crate::indexing) const EXCLUDED_PREFIXES: &[&str] = &["/dev/", "/proc/"];
 
 /// The subset of [`EXCLUDED_PREFIXES`] that marks a MOUNTED EXTERNAL VOLUME
@@ -285,21 +227,18 @@ pub(in crate::indexing) const EXCLUDED_PREFIXES: &[&str] = &["/dev/", "/proc/"];
 /// NOT under one of these (a boot-disk path, or a cloud-drive folder in the home
 /// dir) stays on `root`, whose index owns it. Single-sourced with the scan
 /// exclusions via the `external_mount_prefixes_are_excluded` test, so the two
-/// can't drift.
-#[cfg(target_os = "macos")]
-pub(in crate::indexing) const EXTERNAL_MOUNT_PREFIXES: &[&str] = &["/Volumes/"];
-#[cfg(target_os = "linux")]
-pub(in crate::indexing) const EXTERNAL_MOUNT_PREFIXES: &[&str] = &["/mnt/", "/media/"];
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub(in crate::indexing) const EXTERNAL_MOUNT_PREFIXES: &[&str] = &[];
+/// can't drift. The OS's user-mount layout (`cmdr_fs::mount_layout::user_mount_prefixes`).
+pub(in crate::indexing) fn external_mount_prefixes() -> &'static [&'static str] {
+    cmdr_fs::mount_layout::user_mount_prefixes()
+}
 
-/// Whether `path` sits on a mounted external volume ([`EXTERNAL_MOUNT_PREFIXES`]),
+/// Whether `path` sits on a mounted external volume ([`external_mount_prefixes`]),
 /// so it belongs to that mount's own index rather than `root`'s. Pure string work
 /// (no syscall), safe on the enrichment / dir-stats hot path. A cheap fast-reject
 /// for the common boot-disk / cloud-drive path: it returns `false` before routing
 /// ever touches the `VolumeManager` registry.
 pub(in crate::indexing) fn is_on_mounted_external_volume(path: &str) -> bool {
-    EXTERNAL_MOUNT_PREFIXES
+    external_mount_prefixes()
         .iter()
         .any(|prefix| path.starts_with(prefix) || path == prefix.trim_end_matches('/'))
 }

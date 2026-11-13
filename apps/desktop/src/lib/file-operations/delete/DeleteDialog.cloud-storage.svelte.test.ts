@@ -272,7 +272,7 @@ describe('an agent pressing confirm while the walk is still counting', () => {
   }
   const holds = () => emitted.filter(({ payload }) => (payload as { holdMs?: number }).holdMs !== undefined)
 
-  it('asks the dialog confirm round-trip to hold for as long as the dialog waits', async () => {
+  it('asks the dialog_confirm round-trip to hold for as long as the dialog waits', async () => {
     emitted.length = 0
     const registration: { press: DeleteConfirmer | null } = { press: null }
     mountDialog({
@@ -288,14 +288,6 @@ describe('an agent pressing confirm while the walk is still counting', () => {
     await settle()
 
     expect(holds()).toEqual([{ event: 'mcp-response', payload: { requestId: 'req-1', holdMs: 90_000 } }])
-  })
-
-  it('asks an auto-confirmed delete round-trip to hold too', async () => {
-    emitted.length = 0
-    mountDialog({ ...cloudFolder, autoConfirm: true, mcpRequestId: 'req-auto' })
-    await settle()
-
-    expect(holds()).toEqual([{ event: 'mcp-response', payload: { requestId: 'req-auto', holdMs: 90_000 } }])
   })
 
   it('asks nothing of a press no agent waits on', async () => {

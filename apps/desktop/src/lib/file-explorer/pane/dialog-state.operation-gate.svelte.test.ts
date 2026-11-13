@@ -60,7 +60,6 @@ function makeState() {
     getLeftPaneRef: () => pane,
     getRightPaneRef: () => pane,
     getFocusedPaneRef: () => pane,
-    getFocusedPaneSide: () => 'right',
     getShowHiddenFiles: () => false,
     // No pane navigation in these suites; the trash toast is the only consumer.
     getExplorer: () => undefined,
@@ -73,6 +72,7 @@ function makeState() {
 
 function copyProps(overrides: Partial<TransferProgressPropsData> = {}): TransferProgressPropsData {
   return {
+    initiator: 'user',
     operationType: 'copy',
     sourcePaths: [`${SOURCE_FOLDER}/first.jpg`],
     sourceFolderPath: SOURCE_FOLDER,
@@ -88,8 +88,9 @@ function copyProps(overrides: Partial<TransferProgressPropsData> = {}): Transfer
 }
 
 /** The confirmation dialog's payload, the shape `handleTransferConfirm` reads. */
-function transferConfirmationProps(mcpRequestId?: string): TransferDialogPropsData {
+function transferConfirmationProps(): TransferDialogPropsData {
   return {
+    initiator: 'user',
     operationType: 'copy',
     sourcePaths: [`${SOURCE_FOLDER}/second.jpg`],
     destinationPath: '/Users/me/elsewhere',
@@ -100,7 +101,6 @@ function transferConfirmationProps(mcpRequestId?: string): TransferDialogPropsDa
     sourceFolderPath: SOURCE_FOLDER,
     sourceVolumeId: 'root',
     destVolumeId: 'root',
-    mcpRequestId,
     duplicateFollowUp: 'nothing',
   }
 }
@@ -149,6 +149,7 @@ describe('a second operation while the progress dialog is up', () => {
       {
         type: 'archive_needs_password',
         path: '/Users/me/secret.zip/inner/report.pdf',
+        container: 'archive',
         wrongAttempt: false,
       },
       null,
@@ -165,7 +166,7 @@ describe('the refusal an MCP agent receives', () => {
   it('fails the round-trip instead of letting it time out, and types the blocking dialog', () => {
     const { dialogs } = makeState()
     dialogs.startTransferProgress(copyProps())
-    dialogs.showTransfer(transferConfirmationProps('req-7'))
+    dialogs.showTransfer(transferConfirmationProps())
 
     dialogs.handleTransferConfirm({
       destination: '/Users/me/elsewhere',
@@ -174,6 +175,7 @@ describe('the refusal an MCP agent receives', () => {
       conflictResolution: 'skip',
       operationType: 'copy',
       preKnownConflicts: [],
+      mcpRequestId: 'req-7',
     })
 
     expect(emit).toHaveBeenCalledWith(
@@ -185,7 +187,7 @@ describe('the refusal an MCP agent receives', () => {
   it('carries a sentence the agent can act on', () => {
     const { dialogs } = makeState()
     dialogs.startTransferProgress(copyProps())
-    dialogs.showTransfer(transferConfirmationProps('req-7'))
+    dialogs.showTransfer(transferConfirmationProps())
 
     dialogs.handleTransferConfirm({
       destination: '/Users/me/elsewhere',
@@ -194,6 +196,7 @@ describe('the refusal an MCP agent receives', () => {
       conflictResolution: 'skip',
       operationType: 'copy',
       preKnownConflicts: [],
+      mcpRequestId: 'req-7',
     })
 
     const payload = vi.mocked(emit).mock.calls.find(([name]) => name === 'mcp-response')?.[1] as {

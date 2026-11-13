@@ -61,7 +61,7 @@ impl RecoveredOriginal {
 /// result-returning metadata ops that flow through `manager::run_instant`
 /// (registered + busy-marked, but NOT lane-queued), not the streaming
 /// `spawn_managed` path the transfers/deletes use. They cross the wire as
-/// `rename` / `create_folder` / `create_file` (snake_case).
+/// `rename` / `create_folder` / `create_file` (snake_case). `Tag` queues only as an undo.
 ///
 /// `ArchiveEdit` is the zip-mutation op (add / delete / rename / mkdir / mkfile
 /// inside a `.zip`, and copy/move INTO one), while `Compress` identifies a fresh
@@ -84,6 +84,7 @@ pub enum WriteOperationType {
     CreateFile,
     ArchiveEdit,
     Compress,
+    Tag,
 }
 
 /// Whether cancelling an operation can also UNDO what it wrote, and when it
@@ -610,6 +611,10 @@ pub struct WriteOperationConfig {
     /// See [`ItemKinds`].
     #[serde(default)]
     pub source_kinds: Option<ItemKinds>,
+    /// Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+    /// out of its destination. See `cmdr_fs::mac_only_files`.
+    #[serde(default)]
+    pub mac_only_files: cmdr_fs::mac_only_files::MacOnlyFiles,
 }
 
 impl Default for WriteOperationConfig {
@@ -624,6 +629,7 @@ impl Default for WriteOperationConfig {
             leaves: TransferLeaves::default(),
             space_shortfall: SpaceShortfall::Refuse,
             source_kinds: None,
+            mac_only_files: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
         }
     }
 }
@@ -687,11 +693,16 @@ pub enum ScanPreviewRefusal {
     /// instead is what this exists to stop: it can only fail, and the dialog
     /// would then offer a Retry that never works.
     SourceNotConnected { volume_id: String },
+    /// A delete or trash preview over the person's own home folder, or a folder
+    /// holding it. The delete itself would refuse the same way
+    /// (`WriteOperationError::HomeFolder`), so the dialog shows why and offers no
+    /// Delete button, and nothing sizes up the whole disk first.
+    HomeFolder { path: String, relation: HomeFolderRelation },
 }
 
 /// Cached scan-preview totals, returned by `check_scan_preview_status` when the
 /// scan has already completed. Lets the FE recover from a race where events
-/// fired between IPC dispatch and listener registration (M2a's watcher-backed
+/// fired between IPC dispatch and listener registration (the watcher-backed
 /// oracle can finish a scan in ~5 ms, so the FE sometimes registers its
 /// listeners too late and never sees the progress/complete events).
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -762,6 +773,10 @@ pub struct VolumeCopyConfig {
     /// See [`ItemKinds`].
     #[serde(default)]
     pub source_kinds: Option<ItemKinds>,
+    /// Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+    /// out of its destination. See `cmdr_fs::mac_only_files`.
+    #[serde(default)]
+    pub mac_only_files: cmdr_fs::mac_only_files::MacOnlyFiles,
 }
 
 impl Default for VolumeCopyConfig {
@@ -776,6 +791,7 @@ impl Default for VolumeCopyConfig {
             compression_level: None,
             space_shortfall: SpaceShortfall::Refuse,
             source_kinds: None,
+            mac_only_files: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
         }
     }
 }
@@ -794,6 +810,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             compression_level: None,
             space_shortfall: config.space_shortfall,
             source_kinds: config.source_kinds,
+            mac_only_files: config.mac_only_files,
         }
     }
 }

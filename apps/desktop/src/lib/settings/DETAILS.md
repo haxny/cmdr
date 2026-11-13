@@ -52,7 +52,12 @@ Each entry is authored as a `SettingDefinitionSource` (in `types.ts`) carrying:
 - `section`: Path in settings tree (e.g., `['Appearance', 'Colors and formats']`) — stays English (see i18n below)
 - `labelKey` / `descriptionKey`: i18n message KEYS, not English (see i18n below)
 - `type`: boolean, number, string, enum, duration
-- `default`: Default value
+- `default`: Default value, or `platformDefault({ macos, windows, linux })` (`platform-default.ts`) where each OS
+  defaults differently, each arm in that OS's own form (today only the global go-to-latest hotkey's binding).
+  `getDefaultValue` picks the running OS's arm on every call; ❌ never read `definition.default` directly, which returns
+  the wrapper. The analytics defaults manifest parses literal defaults only (`scripts/gen-analytics-defaults-lib.ts`),
+  so a `platformDefault` on a key that reaches the heartbeat's config shape fails that parse; the manifest has no OS
+  axis to hold one.
 - `constraints`: Type-specific validation (min/max, enum options, etc.); enum options carry `labelKey` (or a literal
   `label` for non-copy values like brand names and numerals)
 - `component`: UI hint (switch, select, slider, etc.). Advanced is the one auto-rendered section: it renders boolean,
@@ -71,6 +76,14 @@ section components, the search index in `settings-search.ts`, the MCP YAML bridg
 `AdvancedSection`) unchanged — zero call-site churn — while moving the copy into the catalog. Getters also give the
 right reactivity semantics for free: a `t()` read in markup re-renders on a locale change, and a read in plain `.ts` is
 a snapshot (the same semantics the transfer pilot uses). An empty description (no `descriptionKey`) resolves to `''`.
+
+**A description that names a key** declares `descriptionWithKey: { key, commandId }`: the getter renders `key` with
+`{combo}` filled from the command's first LIVE key (`shortcutAsText(…, 'settingDescription')`, this OS's display form,
+reactive; why a description is a text sink: `../shortcuts/DETAILS.md` § Shortcuts as text), and falls back to
+`descriptionKey`, the same sentence without the key, while none runs the command. So no row shows a Mac glyph off macOS,
+a key the user moved, or a dangling "with". ❌ Never a literal key in a catalog value: the copy row either passes the
+key or doesn't name one. A key that isn't a command's (the global go-to-latest hotkey) is rendered by its section from
+the setting, and the registry keeps keyless text for search and agents.
 
 **Why `section` stays English.** The `section: string[]` array is a STRUCTURAL identity used for routing
 (`SettingsContent`), the section tree (`buildSectionTree`), section matching (`getSettingsInSection`), and search's
@@ -403,28 +416,32 @@ split-layout rule, and the `SettingPasswordInput` store-driven vs controlled mod
   a row). See § "Deep-link arrival into a shortcut row" below and `sections/CLAUDE.md`.
 - **pending-shortcut-highlight.svelte.ts**: shared module-level `$state` seam for the deep-link arrival flash. The
   settings page writes the target command id (`setPendingShortcutHighlight`) after scrolling its row into view; the
-  `KeyboardShortcutsSection` reads it (`getPendingShortcutHighlight`) to apply a `class:flash`, then clears it
+  `KeyboardShortcutsSection` reads it (`getPendingShortcutHighlight`) to apply a `class:settings-flash`, then clears it
   (`clearPendingShortcutHighlight`) once the animation ends. The section also registers a filter resetter
   (`registerShortcutFilterReset`) the page calls before scrolling, so a leftover filter can't hide the target row. State
   (not a direct DOM class) because the rows re-key on `shortcutChangeCounter` — an imperative class would vanish on
   re-render. Both ends must import the module or knip flags the exports as unused.
+- **settings-navigation.ts**: Section DOM ids, the scroll target, and the arrival flash. § "Jumping to a section".
 - **format-utils.ts**: Shared formatters used in settings UI (e.g., duration, file-size display strings). Date/time is
   covered in detail under § "Date display" above. `formatDateForDisplay` is the canonical entry point. Every token
   format emits a fixed character count (`YYYY`=4, the rest zero-padded to 2), so the file-list date column lines up
   across rows under tabular figures with no split-cell trick; custom format default is `YYYY-MM-DD HH:mm`. The
   `'system'` formatter requests fixed-width components (2-digit month/day/hour/minute) so locale formats align too, and
   is memoized at module scope (constructing `Intl.DateTimeFormat` per call shows up in virtualized scroll profiles).
-- **mcp-main-bridge.ts**: MCP bridge for settings. ❌ `set_setting` refuses a definition marked `mcpSettable: false` (a
-  setting that records a consent answer: the two `onboarding.termsAccepted*`, `ai.cloudConsentRevokePending`,
-  `askCmdr.consentRevokePending`, `askCmdr.enabled`) with a typed `notSettableOverMcp` refusal, keyed on the registry
-  mark, never the id; a new consent-bearing setting sets the mark. The data-sharing switches (`analytics.enabled`,
-  `updates.crashReports`, `updates.errorReports`) are `mcpSettable: 'offOnly'`: a client may write `false` (helping
-  someone opt out), and anything else is refused as `onlyOffOverMcp`. The YAML lists both marks, and the `set_setting`
-  tool description explains them. A setting the organization's policy manages is marked `managed: true` (its `value` is
-  already the effective one), and a write the lock rules out is refused with `refusal: 'managedByOrganization'`, the
-  backstop to the backend's own refusal before the round trip. It handles `mcp-get-all-settings` and `mcp-set-setting`
-  round-trip events in the main window (always alive), enabling AI agents to query and modify settings without the
-  settings window open
+- **mcp-main-bridge.ts**: MCP bridge for settings. `mcp-describe-setting` tells `set_setting`'s question what the
+  registry knows (`src-tauri/src/tools/DETAILS.md` § The human gate), including each value's option label and whether
+  the value names an app (`valueNamesApp`, so the backend resolves the app's name). `mcpAskFree: true` skips the
+  question, for what only changes looks and is trivially reversed; `mcp-main-bridge.test.ts` pins the set, so a new
+  setting asks. ❌ `set_setting` refuses a definition marked `mcpSettable: false` (a setting that records a consent
+  answer: the two `onboarding.termsAccepted*`, `ai.cloudConsentRevokePending`, `askCmdr.consentRevokePending`,
+  `askCmdr.enabled`) with a typed `notSettableOverMcp` refusal, keyed on the registry mark, never the id; a new
+  consent-bearing setting sets the mark. The data-sharing switches (`analytics.enabled`, `updates.crashReports`,
+  `updates.errorReports`) are `mcpSettable: 'offOnly'`: a client may write `false` (helping someone opt out), and
+  anything else is refused as `onlyOffOverMcp`. The YAML lists both marks, and the `set_setting` tool description
+  explains them. A setting the organization's policy manages is marked `managed: true` (its `value` is already the
+  effective one), and a write the lock rules out is refused with `refusal: 'managedByOrganization'`, the backstop to the
+  backend's own refusal before the round trip. It handles `mcp-get-all-settings` and `mcp-set-setting` round-trip events
+  in the main window (always alive), enabling AI agents to query and modify settings without the settings window open
 
 ### Every open funnels through `openSettingsWindow`
 
@@ -457,12 +474,37 @@ The E2E `openSettingsWindowViaProd` helper emits the same `open-settings` event 
 - Platform-specific display strings (macOS: `⌘⇧P`, Windows: `Ctrl+Shift+P`)
 - Scope hierarchy determines conflict detection
 
+### Jumping to a section
+
+`routes/settings/+page.svelte` drives this, with the pure parts in `settings-navigation.ts`.
+
+- **Sidebar or summary-card pick, no search**: the pick replaces the page, which starts at the top with no flash.
+- **Sidebar pick during a search**: every result is already on the page, so it scrolls to the pick and flashes it. A
+  parent like `AI` has no element of its own, so it means its rendered subsections: scroll to the first, flash them all.
+  The flash is what answers the click when results are too short to scroll.
+- **In-app link** (`openSettingsWindow` with a `section`): ends any running search, since it could filter the target
+  away, then scrolls to and flashes the most specific target: the anchor, else the section. `resetSearch()` on the
+  sidebar also drops typing still in its 200 ms delay, which would otherwise bring the search straight back.
+- **Section ids**: `sectionDomId(path)` is the one definition. `SettingsContent` stamps every section with it, pinned by
+  `SettingsContent.test.ts`. When these were hand-written next to a sidebar-side regex, five sections drifted and
+  silently ignored clicks.
+- **Landing spot**: `contentScrollTopFor` parks the target `CONTENT_FADE_BAND_PX` below the scroller's top, the same
+  constant that sizes the top fade. A higher target sits under the fade, nearly invisible. It reads live rects because
+  `offsetTop` counts from the nearest positioned ancestor (`.settings-window` here, past the wrapper's padding).
+- **The flash**: `flashElements` sets `.settings-flash` (`app-utilities.css`): one soft accent glow (a blurred
+  `box-shadow`, no hard ring) on a `::after` overlay, on then off in 1.1 s (or appearing at once and fading under
+  `prefers-reduced-motion`). A glow, not a fill, so the content reads as it was (David's call, 2026-11-03: a double
+  background pulse felt loud, a held glow slow, a solid ring harsh). Shortcut rows apply the same class through state:
+  `sections/DETAILS.md` § "Deep-link arrival into a shortcut row".
+- **Screenshots**: the i18n capture run visits every section through this deep link, so it hides the flash
+  (`hideSettingsFlash`) to keep translators' reference shots plain.
+
 ## Search (`settings-search.ts`)
 
-The index covers the whole registry (Advanced and `hidden` included, `macOSOnly` dropped off macOS) plus the searchable
-rows, and runs through the shared engine in `#lib/utils/unicode-fuzzy.ts` (the command palette's): every script counts
-as letters, accents fold on both sides (`tema` finds `Téma`, `ngon ngu` finds `Ngôn ngữ`), and a CJK query matches
-exactly, since one typo in a two-to-five-character term is a different word. The engine's rules and why:
+The index covers the whole registry (Advanced and `hidden` included, a `needsCapability` one dropped without it) plus
+the searchable rows, and runs through the shared engine in `#lib/utils/unicode-fuzzy.ts` (the command palette's): every
+script counts as letters, accents fold on both sides (`tema` finds `Téma`, `ngon ngu` finds `Ngôn ngữ`), and a CJK query
+matches exactly, since one typo in a two-to-five-character term is a different word. The engine's rules and why:
 `../utils/DETAILS.md` § unicode-fuzzy.ts.
 
 **One entry's text**, built by `indexEntry`, in this order:
@@ -495,6 +537,10 @@ exactly, since one typo in a two-to-five-character term is a different word. The
   A list the language hasn't translated resolves to English (`tStringIn` walks the fallback chain, and
   `sync-locale-keys.ts` seeds English skeletons), so `keywordsIn` treats a value equal to the English one as no
   keywords; the English fallback indexes it once.
+- **Keywords speak the OS's words too.** A label, description, or keywords value can be a platform block
+  (`src/lib/intl/DETAILS.md` § "Platform variants"), and the index reads the branch this window's OS renders. So a list
+  naming an OS concept swaps the word per branch: `skipConfirmation.keywords` says "recycle bin" on Windows where macOS
+  and Linux say "trash", so neither OS finds the row by the other's word. `settings-search.platform.test.ts` pins it.
 
 **The index is keyed by the catalog on screen** (`uiCatalogLocale()`) and rebuilds lazily when that changes, so a
 language switch needs no invalidation call (`clearSearchIndex()` is for tests that flip the platform or swap a catalog's
@@ -510,7 +556,9 @@ search. ❌ No hardcoded keyword list: License and AI once had one, which lit th
 (`settings-search.i18n.test.ts` § "sections a hit lights up" pins that each old keyword reaches a real row).
 
 Tests: `settings-search.test.ts` (index shape, cards, rows) and `settings-search.i18n.test.ts` (the real catalogs:
-language switch, scripts, accents, the fallback, catalog keywords and terms, the Language setting).
+language switch, scripts, accents, the fallback, catalog keywords and terms, the Language setting), and
+`settings-search.platform.test.ts` (each OS finds a row by its own words). A test that pins a translated description
+runs under `withPlatform('macos')`: Vitest runs as Linux, whose branch may read English until it's translated.
 
 ## Card groups (in-page SectionCard grouping)
 
@@ -640,19 +688,39 @@ element and widen that signature — deliberately not done for an unused capabil
 - **A card that renders a row lists its id in the card's `anyVisible(...)` guard**, or a hit filters every card away.
 - **Only register a row that's there whenever its page is.** Rows gated on runtime state (the image-index reclaim offer,
   the CLIP model's download/delete, everything behind the image-index master toggle) stay unregistered: a hit that
-  scrolls to a row that isn't rendered is worse than no hit. A row that renders on one platform only is fine:
-  `macOSOnly: true` keeps it out of the index everywhere else (`searchable-rows.ts`, pinned by its test).
-- **Settings take the same flag.** `SettingDefinition.macOSOnly` drops a setting from the index off macOS
-  (`buildSearchIndex` in `settings-search.ts`, pinned by `settings-search.test.ts`), for a setting whose section renders
-  it on macOS only. It decides nothing about rendering: the section gates its own markup on `isMacOS()`. Hidden settings
-  still enter search, so a macOS-only feature's hidden flags take it too (`behavior.textEditorHintSeen`).
+  scrolls to a row that isn't rendered is worse than no hit. A row that renders only where the OS offers a feature is
+  fine: `needsCapability: '<capability>'` keeps it out of the index everywhere else (`searchable-rows.ts`, pinned by its
+  test; the capabilities are `#lib/platform`'s).
+- **An enum OPTION takes it too.** `EnumOptionSource.needsCapability` marks an option only some OSes can honor
+  (`ai.provider`'s `local`). Where the capability is missing, a stored or organization-pinned value naming it READS as
+  the setting's default (`effectiveValue` in `settings-store.ts`), a write of it is refused (`validateSettingWrite`),
+  and the file keeps the value: a `settings.json` brought over from a Mac goes back to one unchanged. A load validates
+  without this on purpose, or the value would be dropped. Because the read is where it resolves, every reader of
+  `getSetting` (the section, `pushConfigToBackend`, Ask Cmdr's gate, the dialogs' AI affordances, `cmdr://settings`)
+  sees the same real state with no call-site change. `unofferedSettingValue(id)` answers what the store holds that this
+  OS can't honor, for the one line that says why: Settings > AI shows Off checked plus
+  `settings.ai.provider.localUnavailable`. Pinned by `settings-store.unoffered.test.ts`.
+- **Settings take the same flag.** `SettingDefinition.needsCapability` drops a setting from the index where this OS
+  doesn't offer it (`buildSearchIndex` in `settings-search.ts`, pinned by `settings-search.test.ts`), for a setting
+  whose section renders it only there. `buildSectionTree` skips it too, so a page whose every visible setting needs a
+  missing capability leaves the sidebar: the Image indexing page off macOS (#943), whose `imageIndexing` the Linux E2E
+  build answers yes for its fake engine. Both filters ask one predicate, `settingRendersHere` (`settings-registry.ts`),
+  and `AdvancedSection` applies it to its rows (`behavior.textEditorHintSeen` and the other hint flags only one feature
+  raises). `createShouldShow` asks it too, so a hand-rendering section's `shouldShow(id)` and `anyVisible` card frames
+  hide a gated setting by its definition alone, query or not; markup beside a setting (the Local Network explainer, the
+  Local AI option) gates on the same `hasCapability`. The MCP settings resource leaves such a setting out too
+  (`mcp-main-bridge.ts`). A hidden setting still reads its default through `getSetting`, so every reader of one whose
+  default turns something on asks the capability as well (`listing.showTags`'s tag fetches, the full-screen Escape).
+  Hidden settings still enter search, so a capability-gated feature's hidden flags take it too. Pinned by
+  `settings-registry.test.ts` (each OS-feature setting's capability) and `settings-search.test.ts`.
 
 ## OS-backed rows (a control whose value lives outside Cmdr)
 
 A third kind of row, beside a registry setting and a `SearchableRow`: a control the user operates, whose value is a
-piece of machine state Cmdr doesn't own. `RevealHandlerCard` (`sections/RevealHandlerCard.svelte`) is the first and,
-today, only one. Its switch reads and writes the macOS `NSFileViewer` preference, which decides whether another app's
-"Show in Finder" lands in a Cmdr pane; the mechanism and its own decisions are `src-tauri/src/reveal/DETAILS.md`.
+piece of machine state Cmdr doesn't own. `RevealHandlerCard` (`sections/RevealHandlerCard.svelte`) is the first, and
+`FinderExtensionCard` (over `pluginkit`) the second. The first one's switch reads and writes the macOS `NSFileViewer`
+preference, which decides whether another app's "Show in Finder" lands in a Cmdr pane; the mechanism and its own
+decisions are `src-tauri/src/reveal/DETAILS.md`.
 
 **When to reach for it.** All three must hold, or it's a normal setting: (a) something outside Cmdr can change the
 value, (b) nothing tells us when it does, and (c) rendering a stale answer would mislead rather than merely lag. Miss
@@ -671,9 +739,10 @@ Three consequences fall out of that shape, all accepted deliberately:
 - **It carries its own DOM anchor.** With no `SettingId`, `settingAnchorId` has nothing to derive one from, so the card
   takes an `id` that lives beside its only deep-linker: `#lib/reveal/reveal-settings-link.ts`. Same shape as the
   sub-group anchors (`settings-downloads-notifications`).
-- **It's a `SearchableRow` like any other** (`sections/RevealHandlerCard.rows.ts`, `macOSOnly`), gated on `shouldShow`
-  inside the card, since the card owns its frame. Its keywords carry how people look for it ("Finder", "Find in Finder",
-  "Chrome", "Google"), not only its label. That's honest because the row renders on every Mac (next bullet).
+- **It's a `SearchableRow` like any other** (`sections/RevealHandlerCard.rows.ts`, `needsCapability: 'revealHandler'`),
+  gated on `shouldShow` inside the card, since the card owns its frame. Its keywords carry how people look for it
+  ("Finder", "Find in Finder", "Chrome", "Google"), not only its label. That's honest because the row renders on every
+  Mac (next bullet).
 - **It explains itself rather than hiding.** Where this copy may not operate the switch (a debug, worktree, or E2E
   build, or a copy outside an Applications folder), the backend still reads the real state and says why through
   `blockedBy`, so the row renders disabled with the reason as a tooltip. It renders nothing only where there's no
@@ -706,6 +775,18 @@ agents workflow. The hybrid approach gives: search that works perfectly (registr
 per section, single source of truth for metadata, and CI catches missing UI or orphaned registry entries automatically.
 UI components use Ark UI (see `../ui/CLAUDE.md`).
 
+### Why once-ever hint flags are visible rows
+
+A boolean that records "this one-time hint, toast, or notice was shown or dismissed" (`*Seen`, `*Shown`, `*Dismissed`,
+`…acknowledged`) lives in Advanced's "Hints and warnings" card (`section: ['Advanced']` +
+`cardKey: 'settings.advanced.card.hintsAndWarnings'`), never `hidden`. On means "already shown, don't show it again",
+matching the suppress switches beside it, so turning a row off brings its hint back once. The code that raises the hint
+spends the flag as the hint goes up and reads it fresh each time, so no wiring beyond the registry entry is needed. A
+hint only one feature raises carries that feature's `needsCapability`, which `AdvancedSection` honors. Still `hidden`:
+cooldown stamps (`*OfferedAt`, `#lib/nudges/`), consent and onboarding state, version markers, UI state
+(expanded/collapsed), and `advanced.oldMacosNoticeShown` (fires only below the supported macOS, so the row would do
+nothing for nearly everyone).
+
 ### Why separate shortcuts from settings?
 
 Settings and shortcuts have different access patterns. Settings are mostly static config loaded at startup. Shortcuts
@@ -730,6 +811,31 @@ Linux without Secret Service) via `crate::secrets`. Access goes through the `sav
 of Time Machine, cloud-sync backups, and any tool that mirrors `~/Library/Application Support`. Same secret store backs
 SMB credentials. See `src-tauri/src/secrets/CLAUDE.md`.
 
+### What the settings resource shows
+
+The resource is built here (`mcp-main-bridge.ts`), and since the agent reads it, it reaches a cloud provider. Every
+value, default, and shortcut row goes through `formatYamlValue`, so through `maskSecrets` (`setting-secret-mask.ts`) and
+then JSON, which is also what stops a quote or newline in a value forging a row.
+
+- **Why shape, and not a list of secret settings**: a list misses the next setting.
+  `gets no secret-shaped value past any registered setting` walks the whole registry with every shape, in a string and
+  in an array, so a new setting is covered by construction. ❌ Never carve one out.
+- **What it masks**: a URL's userinfo, query, and fragment, and any path on `http(s)` (a webhook or a gateway account
+  can be the credential; a share's path is its name, so `smb://host/share` stays); key-shaped runs (`sk-…`, `ghp_…`,
+  JWTs, `Bearer …`, a long letters-and-digits run, an address, `user:pass@host`); anything holding `PRIVATE KEY`; and,
+  in JSON held in a string, any value under a credential-named key. A `-` or `_` doesn't count toward the long run, so a
+  long model name survives.
+- **`mcpMasked`**: the whole value goes, because no shape catches it half-typed. Today that's `analytics.email`.
+- **A masked value can't come back**: `set_setting`'s question refuses a value holding the placeholder (`invalidValue`),
+  or copying what it read would overwrite a real base URL with `https://host/********`.
+- **The audit** (every registered setting, 2026-11-02, 156 of them): booleans, numbers, durations, and enums hold no
+  free text. Of the 18 strings and four string arrays, only `ai.cloudProviderConfigs` can hold a credential (`baseUrl`),
+  and `analytics.email` is personal. The rest name things the disclosure already covers: folder paths and volume ids
+  (`mediaIndex.*`, `indexing.silencedDrives`), a model id (`askCmdr.interactiveModel`), app ids, versions, dates, and
+  formats. API keys and SMB passwords are in the OS secret store, outside the registry.
+- **`set_setting`'s question shows the person the real old value** (only `sensitive` masks it there): it reaches the
+  dialog, never the tool result (`ask_plans.rs`).
+
 ### Why debounced saves?
 
 Users often change multiple related settings in quick succession (for example, tweaking slider values). Debouncing the
@@ -742,6 +848,13 @@ The settings window and main window both need to react to setting changes. Witho
 wouldn't update the main window until restart.
 
 ## Gotchas
+
+### A section path that isn't a section opens a blank page
+
+`SettingsContent` renders what matches `selectedSection`, so a path no section has shows the sidebar beside nothing. The
+`open-settings` event carries one word, and an AI tool's `section` reaches it as the model chose it, so
+`resolveSettingsSection` (`settings-section-lookup.ts`) turns that word into a real path or `undefined`, which opens
+where the window was last. A deep link passes a path it knows, and doesn't go through it.
 
 ### `$state` requires `.svelte.ts` extension
 

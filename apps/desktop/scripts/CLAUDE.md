@@ -1,29 +1,33 @@
 # Desktop build / dev scripts
 
 Composition layer for `pnpm dev` and `pnpm build`. Owns the instance-isolation primitive (`CMDR_INSTANCE_ID`) at the
-launch boundary, the llama-server fetch, and the type-drift check.
+launch boundary and the llama-server fetch.
 
 ## Module map
 
 - **`tauri-wrapper.ts`**: what `pnpm dev` / `pnpm build` call. Resolves `CMDR_INSTANCE_ID`, reserves ephemeral ports
   (Vite + tauri-MCP bridge), writes the generated `tauri.instance.json` to `$TMPDIR`, exports env, spawns Tauri.
   Dev-only: `CMDR_VIRTUAL_MTP` appends `--features virtual-mtp` (`docs/tooling/virtual-mtp.md`)
-- **`instance-id.ts`**: the wrapper's pure instance-isolation helpers, covered by `instance-id.test.ts`
+- **`instance-id.ts`**: the wrapper's pure instance-isolation helpers
 - **`download-llama-server.go`**: build-time llama-server downloader, invoked from `src-tauri/build.rs`
 - **`check-type-drift.ts`**: fast-lane check for hand-written types drifting from `bindings.ts`
 - **`gen-shipped-locales.ts`** (+ `-lib.ts`): the Rust locale resolver's tables: shipped catalogs with their CLDR
   scripts, plus `cldr-core`'s parent-locale overrides (`pnpm intl:shipped-locales`, `shipped-locales-fresh`)
-- **`gen-native-strings.ts`** (+ `-lib.ts`): the catalog subset Rust draws itself (`menu.`, the window title, the
-  already-running alert), read by `menu_t`. `pnpm intl:native-strings`, guarded by `native-strings-fresh`
-- **`gen-boot-guard-lib.ts`**: the old-WebKit block screen's translated strings, spliced into the app shell by
-  `vite.config.js` at config-load time (no CLI, nothing committed). `src/lib/utils/DETAILS.md` § Old-WebKit boot guard
-- **`i18n-*.ts`**: catalog lib, locale checks, generators, key sync, `pnpm i18n:brief`, and the termbase/mechanics
-  checks (`docs/i18n/termbase.md`)
+- **`gen-native-strings.ts`** (+ `-lib.ts`): the catalog subset Rust draws itself (`menu.`, window title,
+  already-running alert), plus the Finder menu item's titles. `pnpm intl:native-strings`, guarded by
+  `native-strings-fresh`
+- **`gen-boot-guard-lib.ts`**: the old-WebKit block screen's strings, spliced in by `vite.config.js` (nothing
+  committed). `src/lib/utils/DETAILS.md` § Old-WebKit boot guard
+- **`vite-webkit-floor.ts`**: fails a build Safari 15.4 can't run (regex, API, CSS: `vite-webkit-*-floor.ts`)
+- **`precompress-demo.ts`**: the demo's `.br` files; **`demo-sample-docs/`**: its sample PDFs' sources
+  (`src/lib/demo/DETAILS.md`)
+- **`i18n-*.ts`**: catalog lib, checks, generators, key sync, the translator tools (DETAILS § "Translator tools"),
+  per-OS blocks (`src/lib/intl/DETAILS.md`)
 - **`gen-analytics-defaults.ts`** (+ `-lib.ts`): the per-version settings-defaults manifest the dashboard resolves
   absent config keys against (`pnpm analytics:defaults`, guarded by `settings-defaults`); DETAILS § "The defaults
   manifest"
-- **`marketing-shots.ts`**: reshoots the brand masters (`pnpm marketing:shots`); `docs/guides/screenshots.md`. Needs
-  ImageMagick, and a missing `magick` fails up front
+- **`marketing-shots.ts`** / **`marketing-clips.ts`**: the brand stills and the website clips, both launched through
+  `marketing-launch.ts`; `docs/guides/screenshots.md`, `docs/guides/product-clips.md`
 - **`capture-runtime.ts`**: launch primitives for both capture orchestrators (`ensureE2eBinary`), plus
   `createTrackedArtifactGuard` (only a green run keeps its rewrite of tracked artifacts; DETAILS § "The capture guard").
   `capture-countdown.ts`: the self-calibrating estimate behind the specs' orange hands-off countdown (DETAILS § "The
@@ -52,7 +56,6 @@ Wrapper architecture, decisions, instance-isolation reference: `DETAILS.md`, `do
 - **`download-llama-server.go` takes the binaries from the main clone in a worktree when `.version` matches**, as a
   COPY, ❌ never a symlink: the Linux-E2E container bind-mounts only the worktree, where such a symlink dangles. Signing
   is the `sign` subcommand, ❌ never the fetch. DETAILS § "The llama-server fetch".
-- **`--worktree` slug isn't validated against the directory name.** The wrapper sanitizes whatever slug you pass, so
-  isolation can be pinned from a non-worktree shell.
+- **`--worktree` slug isn't checked against the dir**: pin isolation from any shell.
 - **`instance-id.ts` is stdlib-only** (`node:net`/`fs`/`os`/`path`/`child_process`), imported by `tauri-wrapper.ts` and
   the test. New helpers need a default-arg shape so existing wrapper code keeps working.

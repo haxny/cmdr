@@ -68,10 +68,13 @@ The `impl IndexStore` block is divided into four more sibling files (each `impl 
 index. On Linux/Windows `normalize_for_comparison()` is the identity function, so `name_folded = name` and the index
 behaves identically to a `(parent_id, name)` index. A schema-version mismatch triggers drop+rebuild. `IndexStoreError`
 carries the typed SQLite classifiers callers branch on (never the message string): `sqlite_code()`,
-`is_fatal_storage_error()`, `as_index_failure()`, `is_primary_key_conflict()`, `is_transient_lock_error()`, and
-`indicates_corruption()`. `is_primary_key_conflict()` separates an `entries.id` collision (extended 1555, the writer
-heals it by resyncing its counter) from a `(parent_id, name_folded)` conflict (2067, which must never be retried under a
-fresh id); rationale and the writer side: `../writer/DETAILS.md` § "Decision: a PRIMARY KEY conflict".
+`is_fatal_storage_error()`, `as_index_failure()`, `is_disk_full()`, `could_be_low_disk_space()`,
+`is_primary_key_conflict()`, `is_transient_lock_error()`, and `indicates_corruption()`. `could_be_low_disk_space()`
+(`SQLITE_IOERR*` or `SQLITE_CANTOPEN`) exists so either on a nearly full disk can pause the index rather than fail it
+(`../lifecycle/DETAILS.md` § "Pausing for disk space"). `is_primary_key_conflict()` separates an `entries.id` collision
+(extended 1555, the writer heals it by resyncing its counter) from a `(parent_id, name_folded)` conflict (2067, which
+must never be retried under a fresh id); rationale and the writer side: `../writer/DETAILS.md` § "Decision: a PRIMARY
+KEY conflict".
 
 **`with_savepoint` releases on the error path too (load-bearing).** The failure arm runs
 `ROLLBACK TO <name>; RELEASE <name>`. `ROLLBACK TO` alone undoes the work but leaves the savepoint — and the implicit
@@ -122,18 +125,21 @@ Two additions serve the search frontier (`../read/DETAILS.md` § "The coverage f
 it: the descent rule reads one and refuses to answer without the other.
 
 **`entries.unreadable_cause`** (schema v16) marks a directory nothing is going to read into right now, and says WHY.
-This is the CANONICAL description of the three causes; everywhere else points here.
+This is the CANONICAL description of the four causes; everywhere else points here.
 
-- **`Denied` (1)** — a walk tried and the OS refused. The user's to fix: on macOS, granting Full Disk Access and
-  searching again heals it.
+- **`Denied` (1)** — a walk tried and macOS's privacy protection (TCC) refused. The user's to fix: granting Full Disk
+  Access and searching again heals it.
+- **`OffLimits` (4)** — a walk tried and the OS refused for good: POSIX permissions, SIP, a data vault, and every
+  refusal off macOS. Nobody's to fix from Cmdr, so it's shown and never offered Full Disk Access. Which refusal earns
+  which of these two is `../scanner/DETAILS.md` § "Ground the walk couldn't read".
 - **`Declined` (2)** — no walk will read it at all, by Cmdr's own choice: a NAS snapshot tree
   (`../network_scanner/DETAILS.md`). A standing policy, nothing to fix.
 - **`Abandoned` (3)** — a walk tried and gave up: the read stalled past the watchdog, or `readdir` failed with an errno
-  that isn't `EACCES`, or the walker's consecutive-failure budget pruned the task unread. Cmdr's to RETRY, on the
-  backoff in `../writer/abandoned_retry.rs`.
+  that isn't permission denied, or the walker's consecutive-failure budget pruned the task unread. Cmdr's to RETRY, on
+  the backoff in `../writer/abandoned_retry.rs`.
 
-`0` is the ordinary state, "something may yet read this". A CAUSE rather than a flag because the three reach the user as
-different sentences and only the first is one they can act on; telling them apart from the paths would mean matching
+`0` is the ordinary state, "something may yet read this". A CAUSE rather than a flag because the four reach the user as
+different sentences and only `Denied` is one they can act on; telling them apart from the paths would mean matching
 folder names, which isn't an option. An unknown stored value reads as `Denied`, the truthful half of any cause a future
 schema could add. Deliberately NOT folded into `listed_epoch`: an unreadable directory was never listed, so it stays at
 `0` and keeps absorbing its ancestors' `min_subtree_epoch` to `0`, which is what keeps sizes honest.
@@ -311,8 +317,8 @@ epoch and no children, and the coverage frontier never re-covers it.
 
 High-bit inodes are ordinary on a MOUNTED SMB share, which the local scanner walks like any other volume:
 `ATTR_CMN_FILEID` on smbfs is the server's 64-bit file id, or a path hash when the server has none. 43% of the files in
-one directory on a QNAP measured above `i64::MAX` (verified on macOS 26.5.2 against `//…/naspi`, `stat -f '%i'` over 111
-files, 2026-08-27), which is how a user's 609-entry directory indexed as empty (`ERR-AYVM4`).
+one directory on a QNAP measured above `i64::MAX` (verified on macOS 26.5.2 against `//…/testshare`, `stat -f '%i'` over
+111 files, 2026-08-27), which is how a user's 609-entry directory indexed as empty (`ERR-AYVM4`).
 
 ## Decision: SQLite page memory is one process-wide slab, not a per-connection budget
 

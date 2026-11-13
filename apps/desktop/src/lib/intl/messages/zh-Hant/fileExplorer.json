@@ -55,6 +55,10 @@
   "@fileExplorer.pane.locationEmpty": {
     "sourceHash": "4c4231e"
   },
+  "fileExplorer.pane.locationHiddenItems": "{location}。{emptyState}",
+  "@fileExplorer.pane.locationHiddenItems": {
+    "sourceHash": "c357dc8"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {未選取項目} other {已選取 {countText} 個項目}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"
@@ -83,9 +87,9 @@
   "@fileExplorer.restrictedFolder.label": {
     "sourceHash": "bbcf72f"
   },
-  "fileExplorer.archivedFile.label": "已封存",
+  "fileExplorer.archivedFile.label": "位於冷儲存空間",
   "@fileExplorer.archivedFile.label": {
-    "sourceHash": "bdb8650"
+    "sourceHash": "78bf854"
   },
   "fileExplorer.archivedFile.tooltip": "已封存到冷儲存空間。開啟或複製之前，請先到儲存服務提供者的主控台回復這個檔案。",
   "@fileExplorer.archivedFile.tooltip": {
@@ -139,9 +143,13 @@
   "@fileExplorer.pane.directConnectionUnreachableToast": {
     "sourceHash": "4a5ca66"
   },
-  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "這部 Mac 上有東西讓 Cmdr 無法直接連上 {server}，所以這個共享資料夾會繼續使用系統連線。試試在「{localNetwork}」裡把 Cmdr 關掉再開啟，或檢查一下你的防火牆 App。",
+  "fileExplorer.pane.directConnectionBlockedByThisMacToast": "{platform, select, macos {這部 Mac 上有東西讓 Cmdr 無法直接連上 {server}，所以這個共享資料夾會繼續使用系統連線。試試在「{localNetwork}」裡把 Cmdr 關掉再開啟，或檢查一下你的防火牆 App。} windows {這台電腦上有東西讓 Cmdr 無法直接連上 {server}，所以這個共享資料夾會繼續使用系統連線。請檢查一下你的防火牆設定。} other {這台電腦上有東西讓 Cmdr 無法直接連上 {server}，所以這個共享資料夾會繼續使用系統連線。請檢查一下你的防火牆設定。}}",
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
-    "sourceHash": "74f758e"
+    "sourceHash": "48523c1"
+  },
+  "fileExplorer.pane.directConnectionBlockedAfterUpdateToast": "Cmdr 已經更新，但更新後 macOS 有時仍會讓 Cmdr 無法直接連線到 {server}。在「{localNetwork}」裡把 Cmdr 關掉再開啟就能解決。在那之前，這個共享資料夾會繼續使用較慢的系統連線。",
+  "@fileExplorer.pane.directConnectionBlockedAfterUpdateToast": {
+    "sourceHash": "c0dba06"
   },
   "fileExplorer.pane.openLocalNetworkSettings": "開啟「{localNetwork}」設定",
   "@fileExplorer.pane.openLocalNetworkSettings": {
@@ -175,9 +183,9 @@
   "@fileExplorer.pane.directConnectionNotNetworkShareToast": {
     "sourceHash": "f634743"
   },
-  "fileExplorer.pane.trashUnconfirmedToast": "無法確認檔案是否已移至垃圾桶。這個卷宗可能比較慢，不過檔案也許已經移走了。請查看垃圾桶確認一下。",
+  "fileExplorer.pane.trashUnconfirmedToast": "{platform, select, windows {無法確認檔案是否已移至資源回收筒。這個磁碟區可能比較慢，不過檔案也許已經移走了。請查看資源回收筒確認一下。} other {無法確認檔案是否已移至垃圾桶。這個卷宗可能比較慢，不過檔案也許已經移走了。請查看垃圾桶確認一下。}}",
   "@fileExplorer.pane.trashUnconfirmedToast": {
-    "sourceHash": "6764112"
+    "sourceHash": "46967f6"
   },
   "fileExplorer.pane.refreshStillRunningToast": "還在讀取這個資料夾。資料一到，列表就會更新。",
   "@fileExplorer.pane.refreshStillRunningToast": {
@@ -211,9 +219,17 @@
   "@fileExplorer.pane.ejectFailedToast": {
     "sourceHash": "f4072a7"
   },
+  "fileExplorer.pane.detachShareFailedToast": "{platform, select, macos {無法退出 {volumeName}：{message}} windows {無法中斷與 {volumeName} 的連線：{message}} other {無法卸載 {volumeName}：{message}}}",
+  "@fileExplorer.pane.detachShareFailedToast": {
+    "sourceHash": "2e00aff"
+  },
   "fileExplorer.errorPane.tryAgain": "再試一次",
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
+  },
+  "fileExplorer.errorPane.openSmbEncryptionSetting": "開啟 SMB 設定",
+  "@fileExplorer.errorPane.openSmbEncryptionSetting": {
+    "sourceHash": "f428144"
   },
   "fileExplorer.errorPane.openSystemSettings": "開啟 {systemSettings}",
   "@fileExplorer.errorPane.openSystemSettings": {
@@ -223,9 +239,9 @@
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
   },
-  "fileExplorer.errorPane.goHome": "前往個人專屬資料夾",
+  "fileExplorer.errorPane.goHome": "{platform, select, windows {前往使用者資料夾} other {前往個人專屬資料夾}}",
   "@fileExplorer.errorPane.goHome": {
-    "sourceHash": "74b2a8b"
+    "sourceHash": "0ae4c72"
   },
   "fileExplorer.errorPane.technicalDetails": "技術詳細資訊",
   "@fileExplorer.errorPane.technicalDetails": {
@@ -303,6 +319,18 @@
   "@fileExplorer.openingToast.withApp": {
     "sourceHash": "68aaf91"
   },
+  "fileExplorer.open.notOnThisMac": "{platform, select, macos {Cmdr 還不能用其他 App 開啟這個檔案，因為它不是你 Mac 上的一般檔案。請按 {viewKey} 檢視。} windows {Cmdr 還不能用其他 App 開啟這個檔案，因為它不是你電腦上的一般檔案。請按 {viewKey} 檢視。} other {Cmdr 還不能用其他 App 開啟這個檔案，因為它不是你電腦上的一般檔案。請按 {viewKey} 檢視。}}",
+  "@fileExplorer.open.notOnThisMac": {
+    "sourceHash": "f927dac"
+  },
+  "fileExplorer.open.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr 還不能用其他 App 開啟這個檔案，因為它不是你 Mac 上的一般檔案。請改用「檢視」指令檢視。} windows {Cmdr 還不能用其他 App 開啟這個檔案，因為它不是你電腦上的一般檔案。請改用「檢視」指令檢視。} other {Cmdr 還不能用其他 App 開啟這個檔案，因為它不是你電腦上的一般檔案。請改用「檢視」指令檢視。}}",
+  "@fileExplorer.open.notOnThisMacWithoutKey": {
+    "sourceHash": "b281a7e"
+  },
+  "fileExplorer.open.didNotOpen": "{platform, select, macos {無法開啟「{fileName}」。macOS 找不到這個檔案，或沒有任何 App 能開啟它。} windows {無法開啟「{fileName}」。Windows 找不到這個檔案，或沒有設定任何 App 來開啟它。} other {無法開啟「{fileName}」。這個檔案可能已經不在了，或沒有任何 App 能開啟它。}}",
+  "@fileExplorer.open.didNotOpen": {
+    "sourceHash": "5df1868"
+  },
   "fileExplorer.openingToast.noApp": "正在開啟「{fileName}」⋯",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -311,9 +339,9 @@
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "功能鍵列現已隱藏，可隨時在<settingsLink>設定</settingsLink>中重新開啟。",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {功能鍵列現已隱藏，可隨時在<settingsLink>設定</settingsLink>中重新開啟。} other {功能鍵列現已隱藏，可隨時在<settingsLink>設定</settingsLink>中重新開啟。}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
-    "sourceHash": "f961d3b"
+    "sourceHash": "cb00b6d"
   },
   "fileExplorer.typeToJump.prefix": "跳至：",
   "@fileExplorer.typeToJump.prefix": {
@@ -351,13 +379,13 @@
   "@fileExplorer.network.signIn": {
     "sourceHash": "bfd402b"
   },
-  "fileExplorer.network.osMountFallback.message": "無法直接連線到 <shareName>{share}</shareName>。你已經連上了，但用的是 macOS 內建的 SMB 網路連線，大多數情況下比 Cmdr 的直接連線慢 4 倍（有時候慢 100 倍）。請按下方的按鈕再試一次。",
+  "fileExplorer.network.osMountFallback.message": "{platform, select, macos {無法直接連線到 <shareName>{share}</shareName>。你已經連上了，但用的是 macOS 內建的 SMB 網路連線，大多數情況下比 Cmdr 的直接連線慢 4 倍（有時候慢 100 倍）。請按下方的按鈕再試一次。} windows {無法直接連線到 <shareName>{share}</shareName>。你已經連上了，但用的是 Windows 內建的 SMB 連線，通常比 Cmdr 的直接連線慢。請選取下方的按鈕再試一次。} other {無法直接連線到 <shareName>{share}</shareName>。你已經連上了，但用的是系統的 SMB 連線（GVFS），通常比 Cmdr 的直接連線慢上許多。請按下方的按鈕再試一次。}}",
   "@fileExplorer.network.osMountFallback.message": {
-    "sourceHash": "cb53372"
+    "sourceHash": "1279133"
   },
-  "fileExplorer.network.osMountFallback.shareNotOnServer": "無法直接連線到 <shareName>{share}</shareName>，因為伺服器說它沒有這個名字的共享資料夾。你仍然連著，但用的是 macOS 內建的 SMB 網路連線，慢上許多。這種情況等下去也不會好：這個共享資料夾可能在伺服器上被重新命名或移除了，值得去那邊看看。",
+  "fileExplorer.network.osMountFallback.shareNotOnServer": "{platform, select, macos {無法直接連線到 <shareName>{share}</shareName>，因為伺服器說它沒有這個名字的共享資料夾。你仍然連著，但用的是 macOS 內建的 SMB 網路連線，慢上許多。這種情況等下去也不會好：這個共享資料夾可能在伺服器上被重新命名或移除了，值得去那邊看看。} windows {無法直接連線到 <shareName>{share}</shareName>，因為伺服器說它沒有這個名字的共享資料夾。你仍然連著，但用的是 Windows 內建的 SMB 連線，慢上許多。這種情況等下去也不會好：這個共享資料夾可能在伺服器上被重新命名或移除了，值得去那邊看看。} other {無法直接連線到 <shareName>{share}</shareName>，因為伺服器說它沒有這個名字的共享資料夾。你仍然連著，但用的是系統的 SMB 連線，慢上許多。這種情況等下去也不會好：這個共享資料夾可能在伺服器上被重新命名或移除了，值得去那邊看看。}}",
   "@fileExplorer.network.osMountFallback.shareNotOnServer": {
-    "sourceHash": "3ae984e"
+    "sourceHash": "aef7f41"
   },
   "fileExplorer.network.osMountFallback.retry": "試試直接連線",
   "@fileExplorer.network.osMountFallback.retry": {
@@ -375,9 +403,9 @@
   "@fileExplorer.network.browser.refresh": {
     "sourceHash": "0e91610"
   },
-  "fileExplorer.network.browser.refreshHint": "按 <key></key> 或按這裡重新整理",
+  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {按 <key></key> 或選取這裡重新整理} other {按 <key></key> 或按這裡重新整理}}",
   "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "7f65c7d"
+    "sourceHash": "3e17581"
   },
   "fileExplorer.network.browser.status.resolving": "正在解析⋯",
   "@fileExplorer.network.browser.status.resolving": {
@@ -459,9 +487,9 @@
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
   },
-  "fileExplorer.network.browser.removeHostConfirm": "要忘記 {hostName} 嗎？Cmdr 不會再列出這部主機，以及儲存在它底下的共享資料夾。不會卸除任何東西。",
+  "fileExplorer.network.browser.removeHostConfirm": "{platform, select, windows {要忘記 {hostName} 嗎？Cmdr 不會再列出這部主機，以及儲存在它底下的共享資料夾。不會中斷任何連線。} other {要忘記 {hostName} 嗎？Cmdr 不會再列出這部主機，以及儲存在它底下的共享資料夾。不會卸除任何東西。}}",
   "@fileExplorer.network.browser.removeHostConfirm": {
-    "sourceHash": "25262e0"
+    "sourceHash": "274c4b9"
   },
   "fileExplorer.network.browser.hostRemoved": "已忘記 {hostName}",
   "@fileExplorer.network.browser.hostRemoved": {
@@ -491,9 +519,9 @@
   "@fileExplorer.network.browser.disconnectFailed": {
     "sourceHash": "e394098"
   },
-  "fileExplorer.network.share.credentialsStoredLocally": "登入資訊已儲存在本機（沒有偵測到系統鑰匙圈）",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {登入資訊已儲存在本機（無法使用認證管理員）} other {登入資訊已儲存在本機（沒有偵測到系統鑰匙圈）}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
-    "sourceHash": "18dd24e"
+    "sourceHash": "e14f91d"
   },
   "fileExplorer.network.share.notFound": "在 {hostName} 上找不到共享資料夾「{shareName}」",
   "@fileExplorer.network.share.notFound": {
@@ -527,9 +555,9 @@
   "@fileExplorer.network.share.backArrow": {
     "sourceHash": "76900f1"
   },
-  "fileExplorer.network.share.forgetPasswordTooltip": "從鑰匙圈中移除已儲存的密碼",
+  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {從鑰匙圈中移除已儲存的密碼} windows {從認證管理員中移除已儲存的密碼} other {從你的鑰匙圈中移除已儲存的密碼}}",
   "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "f067186"
+    "sourceHash": "4ae6a02"
   },
   "fileExplorer.network.share.useGuest": "以訪客身分瀏覽",
   "@fileExplorer.network.share.useGuest": {
@@ -567,9 +595,9 @@
   "@fileExplorer.network.reconnect.willTryMore": {
     "sourceHash": "a7d887a"
   },
-  "fileExplorer.networkMount.mountingSlow": "還在等待 macOS 完成連線。你可以隨時取消。",
+  "fileExplorer.networkMount.mountingSlow": "{platform, select, macos {還在等待 macOS 完成連線。你可以隨時取消。} windows {還在等待 Windows 完成連線。你可以隨時取消。} other {還在連線到這個共享資料夾。你可以隨時取消。}}",
   "@fileExplorer.networkMount.mountingSlow": {
-    "sourceHash": "e8e9040"
+    "sourceHash": "8267138"
   },
   "fileExplorer.networkMount.mountFailedTitle": "無法裝載共享資料夾",
   "@fileExplorer.networkMount.mountFailedTitle": {
@@ -615,9 +643,9 @@
   "@fileExplorer.unreachable.disconnect": {
     "sourceHash": "acfc5be"
   },
-  "fileExplorer.unreachable.openHome": "開啟個人專屬資料夾",
+  "fileExplorer.unreachable.openHome": "{platform, select, windows {開啟使用者資料夾} other {開啟個人專屬資料夾}}",
   "@fileExplorer.unreachable.openHome": {
-    "sourceHash": "a178b4d"
+    "sourceHash": "c5f1d02"
   },
   "fileExplorer.listingStalled.title": "還在等待這個資料夾",
   "@fileExplorer.listingStalled.title": {
@@ -687,29 +715,57 @@
   "@fileExplorer.clipboard.copyFromDevice": {
     "sourceHash": "ba69ee7"
   },
+  "fileExplorer.clipboard.copyFromDeviceWithoutKey": "這個裝置上的檔案不能放到剪貼板。請改用「複製」指令。",
+  "@fileExplorer.clipboard.copyFromDeviceWithoutKey": {
+    "sourceHash": "ec9f6a4"
+  },
   "fileExplorer.clipboard.moveFromDevice": "這個裝置上的檔案不能放到剪貼板。請用 {moveKey} 移動。",
   "@fileExplorer.clipboard.moveFromDevice": {
     "sourceHash": "e7da049"
+  },
+  "fileExplorer.clipboard.moveFromDeviceWithoutKey": "這個裝置上的檔案不能放到剪貼板。請改用「移動」指令。",
+  "@fileExplorer.clipboard.moveFromDeviceWithoutKey": {
+    "sourceHash": "3e1a8d6"
   },
   "fileExplorer.clipboard.copyFromServer": "這個伺服器上的檔案不能放到剪貼板。請用 {copyKey} 複製。",
   "@fileExplorer.clipboard.copyFromServer": {
     "sourceHash": "12cb39f"
   },
+  "fileExplorer.clipboard.copyFromServerWithoutKey": "這個伺服器上的檔案不能放到剪貼板。請改用「複製」指令。",
+  "@fileExplorer.clipboard.copyFromServerWithoutKey": {
+    "sourceHash": "a0b8b71"
+  },
   "fileExplorer.clipboard.moveFromServer": "這個伺服器上的檔案不能放到剪貼板。請用 {moveKey} 移動。",
   "@fileExplorer.clipboard.moveFromServer": {
     "sourceHash": "4ae83d7"
+  },
+  "fileExplorer.clipboard.moveFromServerWithoutKey": "這個伺服器上的檔案不能放到剪貼板。請改用「移動」指令。",
+  "@fileExplorer.clipboard.moveFromServerWithoutKey": {
+    "sourceHash": "958bc4b"
   },
   "fileExplorer.clipboard.copyFromUnknown": "這些檔案不能放到剪貼板。請用 {copyKey} 複製。",
   "@fileExplorer.clipboard.copyFromUnknown": {
     "sourceHash": "7aaabdb"
   },
+  "fileExplorer.clipboard.copyFromUnknownWithoutKey": "這些檔案不能放到剪貼板。請改用「複製」指令。",
+  "@fileExplorer.clipboard.copyFromUnknownWithoutKey": {
+    "sourceHash": "eef58a6"
+  },
   "fileExplorer.clipboard.moveFromUnknown": "這些檔案不能放到剪貼板。請用 {moveKey} 移動。",
   "@fileExplorer.clipboard.moveFromUnknown": {
     "sourceHash": "7fed360"
   },
-  "fileExplorer.edit.notOnThisMac": "Cmdr 還不能用編輯器編輯這個檔案，因為它不是你 Mac 上的一般檔案。請按 F3 檢視。",
-  "@fileExplorer.edit.notOnThisMac": {
-    "sourceHash": "710100c"
+  "fileExplorer.clipboard.moveFromUnknownWithoutKey": "這些檔案不能放到剪貼板。請改用「移動」指令。",
+  "@fileExplorer.clipboard.moveFromUnknownWithoutKey": {
+    "sourceHash": "9148b09"
+  },
+  "fileExplorer.edit.notOnThisMacWithKey": "{platform, select, macos {Cmdr 還不能用編輯器開啟這個檔案，因為它不是你 Mac 上的一般檔案。請按 {viewKey} 檢視。} windows {Cmdr 還不能用編輯器開啟這個檔案，因為它不是你電腦上的一般檔案。請按 {viewKey} 檢視。} other {Cmdr 還不能用編輯器開啟這個檔案，因為它不是你電腦上的一般檔案。請按 {viewKey} 檢視。}}",
+  "@fileExplorer.edit.notOnThisMacWithKey": {
+    "sourceHash": "6bc5d46"
+  },
+  "fileExplorer.edit.notOnThisMacWithoutKey": "{platform, select, macos {Cmdr 還不能用編輯器開啟這個檔案，因為它不是你 Mac 上的一般檔案。請改用「檢視」指令檢視。} windows {Cmdr 還不能用編輯器開啟這個檔案，因為它不是你電腦上的一般檔案。請改用「檢視」指令檢視。} other {Cmdr 還不能用編輯器開啟這個檔案，因為它不是你電腦上的一般檔案。請改用「檢視」指令檢視。}}",
+  "@fileExplorer.edit.notOnThisMacWithoutKey": {
+    "sourceHash": "4572115"
   },
   "fileExplorer.edit.hint": "已在 {app} 裡開啟這個檔案。想下次換個編輯器？在「設定」裡選一個。",
   "@fileExplorer.edit.hint": {
@@ -747,13 +803,25 @@
   "@fileExplorer.clipboard.copyToDevice": {
     "sourceHash": "f56d0c4"
   },
+  "fileExplorer.clipboard.copyToDeviceWithoutKey": "請用「複製」指令把檔案複製到這個裝置。",
+  "@fileExplorer.clipboard.copyToDeviceWithoutKey": {
+    "sourceHash": "06a1d58"
+  },
   "fileExplorer.clipboard.copyToServer": "請用 {copyKey} 把檔案複製到這個伺服器。",
   "@fileExplorer.clipboard.copyToServer": {
     "sourceHash": "f6002a0"
   },
-  "fileExplorer.clipboard.empty": "剪貼板上沒有檔案。請先用 ⌘C 複製檔案。",
-  "@fileExplorer.clipboard.empty": {
-    "sourceHash": "0cbe304"
+  "fileExplorer.clipboard.copyToServerWithoutKey": "請用「複製」指令把檔案複製到這個伺服器。",
+  "@fileExplorer.clipboard.copyToServerWithoutKey": {
+    "sourceHash": "1229e3a"
+  },
+  "fileExplorer.clipboard.noFilesWithKey": "剪貼板上沒有檔案。請先用 {combo} 複製檔案。",
+  "@fileExplorer.clipboard.noFilesWithKey": {
+    "sourceHash": "1eb6ea9"
+  },
+  "fileExplorer.clipboard.noFiles": "剪貼板上沒有檔案。請先複製檔案。",
+  "@fileExplorer.clipboard.noFiles": {
+    "sourceHash": "295341a"
   },
   "fileExplorer.clipboard.stillPasting": "仍在用剪貼板的內容建立檔案。卷宗回應很慢。",
   "@fileExplorer.clipboard.stillPasting": {
@@ -855,9 +923,13 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
-  "fileExplorer.restic.useTransferToCopyOut": "要把檔案從備份裡複製出來，請用 F5 複製。",
-  "@fileExplorer.restic.useTransferToCopyOut": {
-    "sourceHash": "b3674bd"
+  "fileExplorer.restic.copyOutWithKey": "要把檔案從備份裡複製出來，請用 {copyKey} 複製。",
+  "@fileExplorer.restic.copyOutWithKey": {
+    "sourceHash": "d49d631"
+  },
+  "fileExplorer.restic.copyOutWithoutKey": "要把檔案從備份裡複製出來，請用「複製」指令。",
+  "@fileExplorer.restic.copyOutWithoutKey": {
+    "sourceHash": "7cfa21e"
   },
   "fileExplorer.restic.snapshot.host": "備份自 {host}",
   "@fileExplorer.restic.snapshot.host": {
@@ -875,9 +947,9 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "Cmdr 暫時鎖定了 {name}，但鑰匙圈裡還留著已儲存的密碼。要徹底移除，請到「鑰匙圈存取」裡把它刪掉。",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr 暫時鎖定了 {name}，但鑰匙圈裡還留著已儲存的密碼。要徹底移除，請到「鑰匙圈存取」裡把它刪掉。} windows {Cmdr 暫時鎖定了 {name}，但認證管理員裡還留著已儲存的密碼。要徹底移除，請到「認證管理員」裡把它刪掉。} other {Cmdr 暫時鎖定了 {name}，但你的鑰匙圈裡還留著已儲存的密碼。要徹底移除，請到你的鑰匙圈 App 裡把它刪掉。}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
-    "sourceHash": "56adfb0"
+    "sourceHash": "20277f3"
   },
   "fileExplorer.restic.forgetPassword.unreachable": "Cmdr 剛剛連不上 {name}，所以密碼仍然儲存著。稍後再試一次吧。",
   "@fileExplorer.restic.forgetPassword.unreachable": {
@@ -887,9 +959,17 @@
   "@fileExplorer.restic.forgetPassword.noBackup": {
     "sourceHash": "50d7aff"
   },
-  "fileExplorer.archive.useTransferToCopyOut": "要把檔案從壓縮檔裡複製出來，請用 F5 複製或 F6 移動。",
-  "@fileExplorer.archive.useTransferToCopyOut": {
-    "sourceHash": "3edbc36"
+  "fileExplorer.archive.copyOutWithKeys": "要把檔案從封存檔裡複製出來，請用 {copyKey} 複製或 {moveKey} 移動。",
+  "@fileExplorer.archive.copyOutWithKeys": {
+    "sourceHash": "f68d0ba"
+  },
+  "fileExplorer.archive.copyOutWithCopyKey": "要把檔案從封存檔裡複製出來，請用 {copyKey} 複製。",
+  "@fileExplorer.archive.copyOutWithCopyKey": {
+    "sourceHash": "adf47d1"
+  },
+  "fileExplorer.archive.copyOutWithoutKey": "要把檔案從封存檔裡複製出來，請用「複製」或「移動」指令。",
+  "@fileExplorer.archive.copyOutWithoutKey": {
+    "sourceHash": "ea37784"
   },
   "fileExplorer.git.portalIntro.title": "Cmdr 為你準備了一點 git 魔法！",
   "@fileExplorer.git.portalIntro.title": {
@@ -951,9 +1031,17 @@
   "@fileExplorer.git.status.conflicted": {
     "sourceHash": "916a464"
   },
-  "fileExplorer.git.useTransferToCopyOut": "要把檔案從 git 快照裡複製出來，請用 F5 複製或 F6 移動。",
-  "@fileExplorer.git.useTransferToCopyOut": {
-    "sourceHash": "a0d65fe"
+  "fileExplorer.git.copyOutWithKeys": "要把檔案從 git 快照裡複製出來，請用 {copyKey} 複製或 {moveKey} 移動。",
+  "@fileExplorer.git.copyOutWithKeys": {
+    "sourceHash": "12e26a2"
+  },
+  "fileExplorer.git.copyOutWithCopyKey": "要把檔案從 git 快照裡複製出來，請用 {copyKey} 複製。",
+  "@fileExplorer.git.copyOutWithCopyKey": {
+    "sourceHash": "8a75857"
+  },
+  "fileExplorer.git.copyOutWithoutKey": "要把檔案從 git 快照裡複製出來，請用「複製」或「移動」指令。",
+  "@fileExplorer.git.copyOutWithoutKey": {
+    "sourceHash": "a8ebbf0"
   },
   "fileExplorer.openWith.copyRefused.tooLarge": "「{fileName}」超過 {limit}，所以 Cmdr 無法從封存檔裡用 {appName} 開啟它。",
   "@fileExplorer.openWith.copyRefused.tooLarge": {
@@ -967,9 +1055,9 @@
   "@fileExplorer.openWith.copyRefused.tooLargeInBackup": {
     "sourceHash": "071fe99"
   },
-  "fileExplorer.openWith.copyRefused.notEnoughSpace": "你的 Mac 磁碟上沒有足夠空間存放「{fileName}」的 {size} 副本，所以 Cmdr 無法用 {appName} 開啟它。請騰出一些空間，然後再試一次。",
+  "fileExplorer.openWith.copyRefused.notEnoughSpace": "{platform, select, macos {你的 Mac 磁碟上沒有足夠空間存放「{fileName}」的 {size} 副本，所以 Cmdr 無法用 {appName} 開啟它。請騰出一些空間，然後再試一次。} windows {你的電腦上沒有足夠空間存放「{fileName}」的 {size} 副本，所以 Cmdr 無法用 {appName} 開啟它。請騰出一些空間，然後再試一次。} other {你電腦的磁碟上沒有足夠空間存放「{fileName}」的 {size} 副本，所以 Cmdr 無法用 {appName} 開啟它。請騰出一些空間，然後再試一次。}}",
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
-    "sourceHash": "5cd8e49"
+    "sourceHash": "67ac459"
   },
   "fileExplorer.openWith.copyRefused.needsPassword": "「{fileName}」在一個有密碼保護的封存檔裡。請先把它複製到一個資料夾（Cmdr 會問你密碼），再用 {appName} 開啟。",
   "@fileExplorer.openWith.copyRefused.needsPassword": {
@@ -978,6 +1066,14 @@
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "無法把「{fileName}」從封存檔裡取出來，所以沒辦法用 {appName} 開啟。這個封存檔可能已損壞，或用了 Cmdr 讀不了的格式。",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
+  },
+  "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} 無法開啟這個檔案，因為它不是你 Mac 上的一般檔案。請按 {viewKey} 在 Cmdr 中檢視。} windows {{appName} 無法開啟這個檔案，因為它不是你電腦上的一般檔案。請按 {viewKey} 在 Cmdr 中檢視。} other {{appName} 無法開啟這個檔案，因為它不是你電腦上的一般檔案。請按 {viewKey} 在 Cmdr 中檢視。}}",
+  "@fileExplorer.openWith.notOnThisMac": {
+    "sourceHash": "94bd635"
+  },
+  "fileExplorer.openWith.notOnThisMacWithoutKey": "{platform, select, macos {{appName} 無法開啟這個檔案，因為它不是你 Mac 上的一般檔案。請改用「檢視」指令在 Cmdr 中檢視。} windows {{appName} 無法開啟這個檔案，因為它不是你電腦上的一般檔案。請改用「檢視」指令在 Cmdr 中檢視。} other {{appName} 無法開啟這個檔案，因為它不是你電腦上的一般檔案。請改用「檢視」指令在 Cmdr 中檢視。}}",
+  "@fileExplorer.openWith.notOnThisMacWithoutKey": {
+    "sourceHash": "9d98d51"
   },
   "fileExplorer.openWith.copyRefused.unreadable": "無法讀取「{fileName}」，所以沒辦法用 {appName} 開啟。請確認它所在的磁碟機仍然連接著，然後再試一次。",
   "@fileExplorer.openWith.copyRefused.unreadable": {
@@ -1071,6 +1167,18 @@
   "fileExplorer.list.empty": "空的資料夾",
   "@fileExplorer.list.empty": {
     "sourceHash": "ca1fd45"
+  },
+  "fileExplorer.list.hiddenItems": "{count, plural, other {這個資料夾裡有 {countText} 個隱藏項目。}}",
+  "@fileExplorer.list.hiddenItems": {
+    "sourceHash": "78a4459"
+  },
+  "fileExplorer.list.hiddenItemsHowToShortcut": "按 <key></key> 或選擇「{menu} > {item}」就能看到隱藏項目。",
+  "@fileExplorer.list.hiddenItemsHowToShortcut": {
+    "sourceHash": "be0e475"
+  },
+  "fileExplorer.list.hiddenItemsHowToMenu": "選擇「{menu} > {item}」就能看到隱藏項目。",
+  "@fileExplorer.list.hiddenItemsHowToMenu": {
+    "sourceHash": "34d817b"
   },
   "fileExplorer.list.fileListAriaLabel": "檔案列表",
   "@fileExplorer.list.fileListAriaLabel": {
@@ -1183,6 +1291,14 @@
   "fileExplorer.dirSize.staleLine": "這些大小來自比較早的掃描，可能已經過時。",
   "@fileExplorer.dirSize.staleLine": {
     "sourceHash": "4d6d21c"
+  },
+  "fileExplorer.dirSize.pausedForSpaceThisDrive": "這個大小可能已經過時：這個磁碟機快滿了，所以索引已暫停。",
+  "@fileExplorer.dirSize.pausedForSpaceThisDrive": {
+    "sourceHash": "c655c6f"
+  },
+  "fileExplorer.dirSize.pausedForSpaceOtherDrive": "{platform, select, macos {這個大小可能已經過時：Cmdr 把索引存放在你的啟動磁碟上，而啟動磁碟快滿了，所以索引已暫停。} windows {這個大小可能已經過時：Cmdr 把索引存放在你的系統磁碟機上，而系統磁碟機快滿了，所以索引已暫停。} other {這個大小可能已經過時：Cmdr 把索引存放在你的系統磁碟上，而系統磁碟快滿了，所以索引已暫停。}}",
+  "@fileExplorer.dirSize.pausedForSpaceOtherDrive": {
+    "sourceHash": "0063d50"
   },
   "fileExplorer.git.size.branches": "{count, plural, other {{countText} 個分支}}",
   "@fileExplorer.git.size.branches": {
@@ -1413,10 +1529,6 @@
   "@fileExplorer.imageIndex.drive.done": {
     "sourceHash": "0f4f795"
   },
-  "fileExplorer.selectionInfo.nothingHere": "這裡什麼都沒有。",
-  "@fileExplorer.selectionInfo.nothingHere": {
-    "sourceHash": "140a431"
-  },
   "fileExplorer.selectionInfo.dir": "目錄",
   "@fileExplorer.selectionInfo.dir": {
     "sourceHash": "d313ad9"
@@ -1529,17 +1641,17 @@
   "@fileExplorer.renameConflict.modified": {
     "sourceHash": "e8ce5dc"
   },
-  "fileExplorer.renameConflict.overwriteTrash": "覆寫並把舊檔案移至垃圾桶",
+  "fileExplorer.renameConflict.overwriteTrash": "{platform, select, windows {覆寫並刪除舊檔案} other {覆寫並把舊檔案移至垃圾桶}}",
   "@fileExplorer.renameConflict.overwriteTrash": {
-    "sourceHash": "e0192f6"
+    "sourceHash": "4461739"
   },
-  "fileExplorer.renameConflict.overwriteTrashFolder": "覆寫並把舊資料夾移至垃圾桶",
+  "fileExplorer.renameConflict.overwriteTrashFolder": "{platform, select, windows {覆寫並刪除舊資料夾} other {覆寫並把舊資料夾移至垃圾桶}}",
   "@fileExplorer.renameConflict.overwriteTrashFolder": {
-    "sourceHash": "7f94bfa"
+    "sourceHash": "c3945c1"
   },
-  "fileExplorer.renameConflict.overwriteDelete": "覆寫並永久刪除舊檔案",
+  "fileExplorer.renameConflict.overwriteDelete": "{platform, select, windows {覆寫並永久刪除舊檔案} other {覆寫並永久刪除舊檔案}}",
   "@fileExplorer.renameConflict.overwriteDelete": {
-    "sourceHash": "02093d5"
+    "sourceHash": "4cf34c9"
   },
   "fileExplorer.renameConflict.cancel": "取消",
   "@fileExplorer.renameConflict.cancel": {
@@ -1557,13 +1669,13 @@
   "@fileExplorer.extensionChange.description": {
     "sourceHash": "ef7ac59"
   },
-  "fileExplorer.extensionChange.descriptionRemove": "{kind, select, folder {確定要移除副檔名「.{oldExt}」嗎？macOS 會把這個項目顯示成一般資料夾，而不是單一項目。} other {確定要移除副檔名「.{oldExt}」嗎？少了副檔名，你的 Mac 可能不知道該用哪個 App 開啟這個檔案。}}",
+  "fileExplorer.extensionChange.descriptionRemove": "{platform, select, macos {{kind, select, folder {確定要移除副檔名「.{oldExt}」嗎？macOS 會把這個項目顯示成一般資料夾，而不是單一項目。} other {確定要移除副檔名「.{oldExt}」嗎？少了副檔名，你的 Mac 可能不知道該用哪個 App 開啟這個檔案。}}} windows {{kind, select, folder {確定要移除副檔名「.{oldExt}」嗎？} other {確定要移除副檔名「.{oldExt}」嗎？少了副檔名，Windows 可能不知道該用哪個 App 開啟這個檔案。}}} other {{kind, select, folder {確定要移除副檔名「.{oldExt}」嗎？} other {確定要移除副檔名「.{oldExt}」嗎？少了副檔名，你的電腦可能不知道該用哪個 App 開啟這個檔案。}}}}",
   "@fileExplorer.extensionChange.descriptionRemove": {
-    "sourceHash": "8c87a3d"
+    "sourceHash": "e33975c"
   },
-  "fileExplorer.extensionChange.descriptionAdd": "{kind, select, folder {確定要加入副檔名「.{newExt}」嗎？macOS 可能會把這個資料夾顯示成單一項目。} other {確定要加入副檔名「.{newExt}」嗎？下次開啟時，這個檔案可能會用不同的 App 開啟。}}",
+  "fileExplorer.extensionChange.descriptionAdd": "{platform, select, macos {{kind, select, folder {確定要加入副檔名「.{newExt}」嗎？macOS 可能會把這個資料夾顯示成單一項目。} other {確定要加入副檔名「.{newExt}」嗎？下次開啟時，這個檔案可能會用不同的 App 開啟。}}} other {{kind, select, folder {確定要加入副檔名「.{newExt}」嗎？} other {確定要加入副檔名「.{newExt}」嗎？下次開啟時，這個檔案可能會用不同的 App 開啟。}}}}",
   "@fileExplorer.extensionChange.descriptionAdd": {
-    "sourceHash": "c18c736"
+    "sourceHash": "e3f2b28"
   },
   "fileExplorer.extensionChange.keepNone": "保持無副檔名",
   "@fileExplorer.extensionChange.keepNone": {
@@ -1596,6 +1708,10 @@
   "fileExplorer.quickLookHint.quickView": "在 Cmdr 中，你可以用 <key></key> 開啟快速查看。（順帶一提，<key></key> 在 Finder 裡也能用！）",
   "@fileExplorer.quickLookHint.quickView": {
     "sourceHash": "5ddbea1"
+  },
+  "fileExplorer.quickLookHint.quickViewRebound": "在 Cmdr 中，你可以用 <key></key> 開啟快速查看。",
+  "@fileExplorer.quickLookHint.quickViewRebound": {
+    "sourceHash": "27e87e5"
   },
   "fileExplorer.quickLookHint.enterOpens": "你也可以用 <enter></enter> 在預設 App 中開啟檔案。",
   "@fileExplorer.quickLookHint.enterOpens": {
@@ -1653,9 +1769,9 @@
   "@fileExplorer.navigation.favoritesAlreadyAdded": {
     "sourceHash": "731a929"
   },
-  "fileExplorer.navigation.favoritesCantAddHere": "這個資料夾不能加入喜好項目：喜好項目指向的是磁碟、共享資料夾、伺服器和手機上的資料夾",
+  "fileExplorer.navigation.favoritesCantAddHere": "{platform, select, windows {這個資料夾不能加入喜好項目：喜好項目指向的是磁碟機、共享資料夾、伺服器和手機上的資料夾} other {這個資料夾不能加入喜好項目：喜好項目指向的是磁碟、共享資料夾、伺服器和手機上的資料夾}}",
   "@fileExplorer.navigation.favoritesCantAddHere": {
-    "sourceHash": "03886b7"
+    "sourceHash": "8949eb3"
   },
   "fileExplorer.navigation.switcherFavorites": "喜好項目",
   "@fileExplorer.navigation.switcherFavorites": {
@@ -1679,11 +1795,11 @@
   },
   "fileExplorer.navigation.favoriteShortcutAriaLabel": "{name} 的快速鍵。按 A–Z 設定，或按 Delete 清除。",
   "@fileExplorer.navigation.favoriteShortcutAriaLabel": {
-    "sourceHash": "31515c1"
+    "sourceHash": "0c5db95"
   },
   "fileExplorer.navigation.favoriteShortcutSaveFailed": "無法儲存這個快速鍵。請再試一次。",
   "@fileExplorer.navigation.favoriteShortcutSaveFailed": {
-    "sourceHash": "38e7225"
+    "sourceHash": "de62c34"
   },
   "fileExplorer.navigation.removeFavoriteFailed": "無法移除那個喜好項目。要再試一次嗎？",
   "@fileExplorer.navigation.removeFavoriteFailed": {
@@ -1697,9 +1813,9 @@
   "@fileExplorer.navigation.reorderFavoritesFailed": {
     "sourceHash": "875befb"
   },
-  "fileExplorer.navigation.favoriteStatus.connects": "未連線。開啟它就會連線到 {place}。",
+  "fileExplorer.navigation.favoriteStatus.connects": "目前沒有連線。開啟這個喜好項目時，Cmdr 會先連線到{kind, select, share {共享資料夾「{place}」} server {伺服器「{place}」} phone {手機「{place}」} other {「{place}」}}。",
   "@fileExplorer.navigation.favoriteStatus.connects": {
-    "sourceHash": "a30b8cd"
+    "sourceHash": "0ed263f"
   },
   "fileExplorer.navigation.favoriteStatus.notFound": "這個資料夾已經不在了。",
   "@fileExplorer.navigation.favoriteStatus.notFound": {
@@ -1709,9 +1825,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.phoneUnplugged": {
     "sourceHash": "00f7bf0"
   },
-  "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "這個資料夾所在的儲存空間目前在 {device} 上無法使用。",
+  "fileExplorer.navigation.favoriteUnreachable.storageUnplugged": "這個資料夾所在的儲存空間目前在「{device}」上無法使用。",
   "@fileExplorer.navigation.favoriteUnreachable.storageUnplugged": {
-    "sourceHash": "a06d5ae"
+    "sourceHash": "ef526cd"
   },
   "fileExplorer.navigation.favoriteUnreachable.driveUnplugged": "「{drive}」沒有連接。連接好之後再試一次。",
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
@@ -1725,9 +1841,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
     "sourceHash": "4fba610"
   },
-  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr 已經不知道怎麼連到「{place}」了。從「伺服器」重新連線，這個喜好項目就能再用了。",
+  "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr 已經不知道怎麼連到{kind, select, share {共享資料夾「{place}」} server {伺服器「{place}」} phone {手機「{place}」} other {「{place}」}}了。從「伺服器」重新連線，這個喜好項目就能再用了。",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
-    "sourceHash": "842858c"
+    "sourceHash": "59f7041"
   },
   "fileExplorer.navigation.favoriteUnreachable.notFound": "「{name}」已經不在 {path} 了。",
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
@@ -1833,9 +1949,9 @@
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "fileExplorer.navigation.disconnectBusyTooltip": "Cmdr 還在處理這個伺服器上的檔案。完成後再中斷連線。",
+  "fileExplorer.navigation.disconnectBusyTooltip": "Cmdr 還在處理這個伺服器上的檔案。完成之後，你就可以中斷連線。",
   "@fileExplorer.navigation.disconnectBusyTooltip": {
-    "sourceHash": "bd52d60"
+    "sourceHash": "760edfd"
   },
   "fileExplorer.navigation.serverPinnedToast": "{name} 已經在你的卷宗切換器裡了。",
   "@fileExplorer.navigation.serverPinnedToast": {
@@ -1859,6 +1975,10 @@
   },
   "fileExplorer.navigation.forgetConfirmButton": "忘記",
   "@fileExplorer.navigation.forgetConfirmButton": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.navigation.forgetPasswordConfirmButton": "忘記",
+  "@fileExplorer.navigation.forgetPasswordConfirmButton": {
     "sourceHash": "a6bd489"
   },
   "fileExplorer.navigation.forgetServerConfirm": "要忘記 {name} 嗎？Cmdr 會中斷連線，也不再列出它。你的檔案會留在伺服器上。",
@@ -1901,13 +2021,25 @@
   "@fileExplorer.navigation.ejectVolumeAriaLabel": {
     "sourceHash": "61db18b"
   },
-  "fileExplorer.navigation.ejectBusyTooltip": "Cmdr 還在處理這個裝置上的檔案。完成後再退出。",
+  "fileExplorer.navigation.ejectBusyTooltip": "Cmdr 還在處理這個裝置上的檔案。完成之後，你就可以退出它。",
   "@fileExplorer.navigation.ejectBusyTooltip": {
-    "sourceHash": "3da6312"
+    "sourceHash": "b298e2f"
   },
   "fileExplorer.navigation.ejectingVolumeAriaLabel": "正在退出 {name}⋯",
   "@fileExplorer.navigation.ejectingVolumeAriaLabel": {
     "sourceHash": "e8bca64"
+  },
+  "fileExplorer.navigation.detachShareAriaLabel": "{platform, select, macos {退出 {name}} windows {中斷連線：{name}} other {卸載 {name}}}",
+  "@fileExplorer.navigation.detachShareAriaLabel": {
+    "sourceHash": "063ed02"
+  },
+  "fileExplorer.navigation.detachingShareAriaLabel": "{platform, select, macos {正在退出 {name}⋯} windows {正在中斷連線：{name}⋯} other {正在卸載 {name}⋯}}",
+  "@fileExplorer.navigation.detachingShareAriaLabel": {
+    "sourceHash": "d902264"
+  },
+  "fileExplorer.navigation.detachShareBusyTooltip": "{platform, select, macos {Cmdr 還在處理這個裝置上的檔案。完成之後，你就可以退出它。} windows {Cmdr 還在處理這個裝置上的檔案。完成之後，你就可以中斷和它的連線。} other {Cmdr 還在處理這個裝置上的檔案。完成之後，你就可以卸載它。}}",
+  "@fileExplorer.navigation.detachShareBusyTooltip": {
+    "sourceHash": "4614293"
   },
   "fileExplorer.navigation.usbSpeed": "{label}（最高 {mbps} MB/s）",
   "@fileExplorer.navigation.usbSpeed": {
@@ -1985,17 +2117,25 @@
   "@fileExplorer.navigation.driveIndex.tooltipFailed": {
     "sourceHash": "7c7e776"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "在過去 {hours, plural, other {{hoursText} 小時}}內，macOS 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常只是塞滿小檔案的快取，Cmdr 會在 {remaining, plural, other {{remainingText} 小時}}後做下一次完整檢查，屆時就會恢復準確。",
+  "fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": "這個磁碟機快滿了，所以索引已暫停。在索引繼續之前，資料夾大小可能過時。可用空間變多後，索引會自動繼續。",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedThisDrive": {
+    "sourceHash": "5714115"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": "{platform, select, macos {Cmdr 把索引存放在你的啟動磁碟上，而啟動磁碟快滿了，所以索引已暫停。在索引繼續之前，這個磁碟機上的資料夾大小可能過時。啟動磁碟的可用空間變多後，索引會自動繼續。} windows {Cmdr 把索引存放在你的系統磁碟機上，而系統磁碟機快滿了，所以索引已暫停。在索引繼續之前，這個磁碟機上的資料夾大小可能過時。系統磁碟機的可用空間變多後，索引會自動繼續。} other {Cmdr 把索引存放在你的系統磁碟上，而系統磁碟快滿了，所以索引已暫停。在索引繼續之前，這個磁碟機上的資料夾大小可能過時。系統磁碟的可用空間變多後，索引會自動繼續。}}",
+  "@fileExplorer.navigation.driveIndex.tooltipPausedOtherDrive": {
+    "sourceHash": "0703785"
+  },
+  "fileExplorer.navigation.driveIndex.tooltipCoalesced": "{platform, select, macos {在過去 {hours, plural, other {{hoursText} 小時}}內，macOS 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常只是塞滿小檔案的快取，Cmdr 會在 {remaining, plural, other {{remainingText} 小時}}後做下一次完整檢查，屆時就會恢復準確。} windows {在過去 {hours, plural, other {{hoursText} 小時}}內，Windows 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常發生在大量檔案同時變動的時候，Cmdr 會在 {remaining, plural, other {{remainingText} 小時}}後做下一次完整檢查，屆時就會恢復準確。} other {在過去 {hours, plural, other {{hoursText} 小時}}內，你的系統有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常發生在大量檔案同時變動的時候，Cmdr 會在 {remaining, plural, other {{remainingText} 小時}}後做下一次完整檢查，屆時就會恢復準確。}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalesced": {
-    "sourceHash": "eb09aed"
+    "sourceHash": "2e13468"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "macOS 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常只是塞滿小檔案的快取，正在進行的這次檢查會把它們修正回來。",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": "{platform, select, macos {macOS 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常只是塞滿小檔案的快取，正在進行的這次檢查會把它們修正回來。} windows {Windows 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常發生在大量檔案同時變動的時候，正在進行的這次檢查會把它們修正回來。} other {你的系統有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常發生在大量檔案同時變動的時候，正在進行的這次檢查會把它們修正回來。}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedCheckRunning": {
-    "sourceHash": "0ff330c"
+    "sourceHash": "056944a"
   },
-  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "在過去 {hours, plural, other {{hoursText} 小時}}內，macOS 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常只是塞滿小檔案的快取，不是什麼大問題。",
+  "fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": "{platform, select, macos {在過去 {hours, plural, other {{hoursText} 小時}}內，macOS 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常只是塞滿小檔案的快取，不是什麼大問題。} windows {在過去 {hours, plural, other {{hoursText} 小時}}內，Windows 有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常發生在大量檔案同時變動的時候，Cmdr 下一次做完整檢查時就會修正。} other {在過去 {hours, plural, other {{hoursText} 小時}}內，你的系統有 {count, plural, other {{countText} 次}}沒跟上檔案系統的改動，所以少數資料夾大小可能會有點出入。這通常發生在大量檔案同時變動的時候，Cmdr 下一次做完整檢查時就會修正。}}",
   "@fileExplorer.navigation.driveIndex.tooltipCoalescedNoNextCheck": {
-    "sourceHash": "68420b0"
+    "sourceHash": "c2e72eb"
   },
   "fileExplorer.navigation.driveIndex.tooltipUnreadable": "Cmdr 讀不到這個磁碟機上的 {count, plural, other {{countText} 處}}，所以在這裡搜尋的結果可能會少一些。",
   "@fileExplorer.navigation.driveIndex.tooltipUnreadable": {
@@ -2071,7 +2211,7 @@
   },
   "fileExplorer.navigation.driveIndex.refusedIndexingOff": "磁碟機索引已在設定中關閉，所以 {name} 仍然沒有建立索引。可以在「索引 > 磁碟機索引」中開啟。",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
-    "sourceHash": "ce0d45c"
+    "sourceHash": "0253edd"
   },
   "fileExplorer.navigation.driveIndex.driveLeaving": "{name} 正在中斷連線，所以 Cmdr 讓它的索引維持原樣。如果磁碟機仍保持連線，請稍後再試一次。",
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
@@ -2083,7 +2223,7 @@
   },
   "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "磁碟機索引已在設定中關閉。可以在「索引 > 磁碟機索引」中開啟，這個磁碟機會從上次的進度繼續。",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
-    "sourceHash": "e045664"
+    "sourceHash": "26e250c"
   },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {無法複製「{name}」。} other {無法複製 {countText} 個項目。}}",
   "@fileExplorer.dragOut.failed": {
@@ -2092,6 +2232,62 @@
   "fileExplorer.dragOut.partial": "{summary}{count, plural, =1 {無法複製「{name}」。} other {無法複製 {countText} 個項目。}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.dropIn.sourceNameFromAppAndHost": "來自 {appName}（{host}）的 {name}",
+  "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
+    "sourceHash": "94c2e01"
+  },
+  "fileExplorer.dropIn.sourceNameFromApp": "來自 {appName} 的 {name}",
+  "@fileExplorer.dropIn.sourceNameFromApp": {
+    "sourceHash": "c08306c"
+  },
+  "fileExplorer.dropIn.sourceNameFromHost": "來自 {host} 的 {name}",
+  "@fileExplorer.dropIn.sourceNameFromHost": {
+    "sourceHash": "c29d126"
+  },
+  "fileExplorer.dropIn.sourceCountFromAppAndHost": "來自 {appName}（{host}）的 {count, plural, other {{countText} 個檔案}}",
+  "@fileExplorer.dropIn.sourceCountFromAppAndHost": {
+    "sourceHash": "013a1fe"
+  },
+  "fileExplorer.dropIn.sourceCountFromApp": "來自 {appName} 的 {count, plural, other {{countText} 個檔案}}",
+  "@fileExplorer.dropIn.sourceCountFromApp": {
+    "sourceHash": "f1434f5"
+  },
+  "fileExplorer.dropIn.sourceCountFromHost": "來自 {host} 的 {count, plural, other {{countText} 個檔案}}",
+  "@fileExplorer.dropIn.sourceCountFromHost": {
+    "sourceHash": "8e00637"
+  },
+  "fileExplorer.dropIn.sourceCount": "{count, plural, other {{countText} 個拖放的檔案}}",
+  "@fileExplorer.dropIn.sourceCount": {
+    "sourceHash": "ed46fe2"
+  },
+  "fileExplorer.dropIn.receiving": "{count, plural, other {正在接收 {countText} 個拖放的檔案⋯}}",
+  "@fileExplorer.dropIn.receiving": {
+    "sourceHash": "599f539"
+  },
+  "fileExplorer.dropIn.receivingFromApp": "{count, plural, other {正在從 {appName} 接收 {countText} 個拖放的檔案⋯}}",
+  "@fileExplorer.dropIn.receivingFromApp": {
+    "sourceHash": "c10dca2"
+  },
+  "fileExplorer.dropIn.nothingReceived": "來源 App 沒有把檔案交過來。請再拖移一次，或先在那個 App 裡儲存檔案。",
+  "@fileExplorer.dropIn.nothingReceived": {
+    "sourceHash": "6636842"
+  },
+  "fileExplorer.dropIn.nothingReceivedFromApp": "{appName} 沒有把檔案交過來。請再拖移一次，或先在 {appName} 裡儲存檔案。",
+  "@fileExplorer.dropIn.nothingReceivedFromApp": {
+    "sourceHash": "439543b"
+  },
+  "fileExplorer.dropIn.timedOut": "拖放的檔案沒有及時送達。請再拖移一次。",
+  "@fileExplorer.dropIn.timedOut": {
+    "sourceHash": "7591ca5"
+  },
+  "fileExplorer.dropIn.noFolder": "{platform, select, windows {Cmdr 無法為拖放的檔案騰出空間。請確認你的電腦還有可用空間，然後再試一次。} other {Cmdr 無法為拖放的檔案騰出空間。請確認你的磁碟還有可用空間，然後再試一次。}}",
+  "@fileExplorer.dropIn.noFolder": {
+    "sourceHash": "19630a6"
+  },
+  "fileExplorer.dropIn.someMissing": "{count, plural, other {有 {countText} 個拖放的檔案沒有送達，所以不會包含在這次複製中。}}",
+  "@fileExplorer.dropIn.someMissing": {
+    "sourceHash": "e3fbd8a"
   },
   "fileExplorer.folderSizes.unreadable": "{count, plural, other {有 # 個資料夾無法完整讀取，所以資料夾大小可能不完整。}}",
   "@fileExplorer.folderSizes.unreadable": {
@@ -2105,13 +2301,21 @@
   "@fileExplorer.typeToJump.modeJump": {
     "sourceHash": "292fdf5"
   },
-  "fileExplorer.typeToJump.clear": "清除「跳至」的輸入內容",
+  "fileExplorer.typeToJump.clear": "清除輸入的文字",
   "@fileExplorer.typeToJump.clear": {
-    "sourceHash": "42ec82f"
+    "sourceHash": "61920c5"
   },
   "fileExplorer.quickFilter.clear": "清除篩選",
   "@fileExplorer.quickFilter.clear": {
     "sourceHash": "ba59e2d"
+  },
+  "fileExplorer.quickFilter.typingHint.title": "剛剛發生了什麼事？",
+  "@fileExplorer.quickFilter.typingHint.title": {
+    "sourceHash": "865b71e"
+  },
+  "fileExplorer.quickFilter.typingHint.body": "你按下了 <keyName>{key}</keyName>，它執行了平常的動作，沒有輸入到篩選裡。想把它輸入到篩選裡，請在按下上一個鍵之後的 {seconds, plural, other {{secondsText} 秒內}}按下它。",
+  "@fileExplorer.quickFilter.typingHint.body": {
+    "sourceHash": "b91a5e4"
   },
   "fileExplorer.quickFilter.intro.title": "已依輸入內容篩選這個窗格",
   "@fileExplorer.quickFilter.intro.title": {
@@ -2133,9 +2337,9 @@
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "設定⋯",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {設定} other {設定⋯}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
-    "sourceHash": "7a04083"
+    "sourceHash": "7af8e23"
   },
   "fileExplorer.quickFilter.intro.gotIt": "知道了",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -2153,9 +2357,33 @@
   "@fileExplorer.pane.directConnectionOtherServerNotAllowedToast": {
     "sourceHash": "c350d80"
   },
-  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "無法直接連線到 <shareName>{share}</shareName>，因為它的檔案在另一個伺服器上，而 Cmdr 不會自行登入那裡。你仍透過 macOS 原生的 SMB 網路連線存取，速度慢很多。",
+  "fileExplorer.network.osMountFallback.otherServerNotAllowed": "{platform, select, macos {無法直接連線到 <shareName>{share}</shareName>，因為它的檔案在另一個伺服器上，而 Cmdr 不會自行登入那裡。你仍然連著，但用的是 macOS 內建的 SMB 網路連線，慢上許多。} windows {無法直接連線到 <shareName>{share}</shareName>，因為它的檔案在另一個伺服器上，而 Cmdr 不會自行登入那裡。你仍然連著，但用的是 Windows 內建的 SMB 連線，慢上許多。} other {無法直接連線到 <shareName>{share}</shareName>，因為它的檔案在另一個伺服器上，而 Cmdr 不會自行登入那裡。你仍然連著，但用的是系統的 SMB 連線，慢上許多。}}",
   "@fileExplorer.network.osMountFallback.otherServerNotAllowed": {
-    "sourceHash": "9c9c5a5"
+    "sourceHash": "c07ebf8"
+  },
+  "fileExplorer.pane.directConnectionNegotiationInvalidToast": "{server} 沒有確認和 Cmdr 協商好的安全性設定，所以這個共享資料夾會繼續使用系統連線。伺服器運作不正常可能造成這種情況，有人竄改連線也可能。",
+  "@fileExplorer.pane.directConnectionNegotiationInvalidToast": {
+    "sourceHash": "9b3a6ae"
+  },
+  "fileExplorer.pane.directConnectionEncryptionUnavailableToast": "{server} 只接受加密的連線，而且沒有和 Cmdr 協商出加密的方式，所以這個共享資料夾會繼續使用系統連線。",
+  "@fileExplorer.pane.directConnectionEncryptionUnavailableToast": {
+    "sourceHash": "4df31b6"
+  },
+  "fileExplorer.pane.directConnectionEncryptionRequiredToast": "{server} 無法加密連線，而 Cmdr 已啟用「一律要求 SMB 加密」，所以 Cmdr 沒有直接連線。",
+  "@fileExplorer.pane.directConnectionEncryptionRequiredToast": {
+    "sourceHash": "fe17565"
+  },
+  "fileExplorer.network.osMountFallback.encryptionRequired": "{platform, select, macos {無法直接連線到 <shareName>{share}</shareName>，因為伺服器無法加密連線，而 Cmdr 已啟用「一律要求 SMB 加密」。你仍然連著，但用的是 macOS 內建的 SMB 網路連線，慢上許多。} windows {無法直接連線到 <shareName>{share}</shareName>，因為伺服器無法加密連線，而 Cmdr 已啟用「一律要求 SMB 加密」。你仍然連著，但用的是 Windows 內建的 SMB 連線，慢上許多。} other {無法直接連線到 <shareName>{share}</shareName>，因為伺服器無法加密連線，而 Cmdr 已啟用「一律要求 SMB 加密」。你仍然連著，但用的是系統的 SMB 連線，慢上許多。}}",
+  "@fileExplorer.network.osMountFallback.encryptionRequired": {
+    "sourceHash": "ce39f58"
+  },
+  "fileExplorer.network.osMountFallback.negotiationInvalid": "{platform, select, macos {無法直接連線到 <shareName>{share}</shareName>，因為伺服器沒有確認和 Cmdr 協商好的安全性設定。伺服器運作不正常可能造成這種情況，有人竄改連線也可能。你仍然連著，但用的是 macOS 內建的 SMB 網路連線，慢上許多。} windows {無法直接連線到 <shareName>{share}</shareName>，因為伺服器沒有確認和 Cmdr 協商好的安全性設定。伺服器運作不正常可能造成這種情況，有人竄改連線也可能。你仍然連著，但用的是 Windows 內建的 SMB 連線，慢上許多。} other {無法直接連線到 <shareName>{share}</shareName>，因為伺服器沒有確認和 Cmdr 協商好的安全性設定。伺服器運作不正常可能造成這種情況，有人竄改連線也可能。你仍然連著，但用的是系統的 SMB 連線，慢上許多。}}",
+  "@fileExplorer.network.osMountFallback.negotiationInvalid": {
+    "sourceHash": "fb0da3f"
+  },
+  "fileExplorer.network.osMountFallback.encryptionUnavailable": "{platform, select, macos {無法直接連線到 <shareName>{share}</shareName>，因為這個共享資料夾只接受加密的連線，而伺服器沒有和 Cmdr 協商出加密的方式。你仍然連著，但用的是 macOS 內建的 SMB 網路連線，慢上許多。} windows {無法直接連線到 <shareName>{share}</shareName>，因為這個共享資料夾只接受加密的連線，而伺服器沒有和 Cmdr 協商出加密的方式。你仍然連著，但用的是 Windows 內建的 SMB 連線，慢上許多。} other {無法直接連線到 <shareName>{share}</shareName>，因為這個共享資料夾只接受加密的連線，而伺服器沒有和 Cmdr 協商出加密的方式。你仍然連著，但用的是系統的 SMB 連線，慢上許多。}}",
+  "@fileExplorer.network.osMountFallback.encryptionUnavailable": {
+    "sourceHash": "cd7c5d3"
   },
   "fileExplorer.smbLinkConsent.title": "要登入另一個伺服器嗎？",
   "@fileExplorer.smbLinkConsent.title": {
@@ -2180,5 +2408,53 @@
   "fileExplorer.smbLinkConsent.notNow": "以後再說",
   "@fileExplorer.smbLinkConsent.notNow": {
     "sourceHash": "a0e63d7"
+  },
+  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
+  "@fileExplorer.openRules.appMissing": {
+    "sourceHash": "9406abd"
+  },
+  "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
+  "@fileExplorer.quickFilter.committedHint": {
+    "sourceHash": "bc0a152"
+  },
+  "fileExplorer.commandLine.ariaLabel": "Command line",
+  "@fileExplorer.commandLine.ariaLabel": {
+    "sourceHash": "c925a11"
+  },
+  "fileExplorer.commandLine.placeholder": "cd to a folder, or a command name",
+  "@fileExplorer.commandLine.placeholder": {
+    "sourceHash": "ab113be"
+  },
+  "fileExplorer.commandLine.hint.runs": "Enter runs: {label}",
+  "@fileExplorer.commandLine.hint.runs": {
+    "sourceHash": "f1280b5"
+  },
+  "fileExplorer.commandLine.hint.suggest": "Did you mean {label}? Press Tab.",
+  "@fileExplorer.commandLine.hint.suggest": {
+    "sourceHash": "30db211"
+  },
+  "fileExplorer.commandLine.hint.shell": "Cmdr doesn’t run shell commands. Open a terminal here with {shortcut}.",
+  "@fileExplorer.commandLine.hint.shell": {
+    "sourceHash": "2b6b479"
+  },
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use “Open terminal here” instead.",
+  "@fileExplorer.commandLine.hint.shellNoShortcut": {
+    "sourceHash": "046a847"
+  },
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches.",
+  "@fileExplorer.commandLine.hint.unknown": {
+    "sourceHash": "8e29b34"
+  },
+  "fileExplorer.commandLine.hint.commandRefused": "That command isn’t available right now.",
+  "@fileExplorer.commandLine.hint.commandRefused": {
+    "sourceHash": "c996d15"
+  },
+  "fileExplorer.commandLine.hint.cdFailed": "Cmdr couldn’t go to that folder.",
+  "@fileExplorer.commandLine.hint.cdFailed": {
+    "sourceHash": "fb8b7d8"
+  },
+  "fileExplorer.commandLine.hint.notLocal": "Tab completion works on local folders.",
+  "@fileExplorer.commandLine.hint.notLocal": {
+    "sourceHash": "dbd9929"
   }
 }

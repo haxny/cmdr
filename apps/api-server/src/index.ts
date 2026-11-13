@@ -3,6 +3,8 @@ import type { Bindings } from './types'
 import { licensing } from './licensing/licensing'
 import { admin } from './admin/admin'
 import { funnel } from './admin/funnel'
+import { funnelCountries } from './admin/funnel-countries'
+import { featureUsage } from './admin/feature-usage'
 import { telemetry } from './telemetry/telemetry'
 import { heartbeat } from './telemetry/heartbeat'
 import { errorReport } from './telemetry/error-report'
@@ -11,6 +13,7 @@ import { feedback } from './telemetry/feedback'
 import { likes } from './website/likes'
 import { betaSignup } from './website/beta-signup'
 import { newsletterSignup } from './website/newsletter-signup'
+import { subprocessorUpdatesSignup } from './website/subprocessor-updates-signup'
 import { linkCodes } from './website/link-codes'
 import { cspReport } from './website/csp-report'
 import { s3Prices } from './s3-prices/s3-prices'
@@ -32,6 +35,7 @@ import { fileCrashCards, fileErrorReportCards, fileFeedbackCards, postAmendments
 import { handleReportDigest } from './report-digest'
 import { applyCardRatings } from './report-ratings'
 import { MORNING_CRON, handleMorningBrief, isMorningBriefTick } from './morning-brief'
+import { handleCiHealth } from './ci-health'
 
 const app = new Hono<{ Bindings: Bindings }>()
 
@@ -44,6 +48,8 @@ app.get('/', (c) => {
 app.route('/', licensing)
 app.route('/', admin)
 app.route('/', funnel)
+app.route('/', funnelCountries)
+app.route('/', featureUsage)
 app.route('/', telemetry)
 app.route('/', heartbeat)
 app.route('/', likes)
@@ -51,6 +57,7 @@ app.route('/', errorReport)
 app.route('/', errorReportAmend)
 app.route('/', betaSignup)
 app.route('/', newsletterSignup)
+app.route('/', subprocessorUpdatesSignup)
 app.route('/', feedback)
 app.route('/', linkCodes)
 app.route('/', cspReport)
@@ -65,7 +72,7 @@ export { app }
  * `console.error` alone is where cron failures used to go, and Workers logs weren't retained, so a
  * job could throw every three hours forever with nothing to show for it. Two channels carry the
  * alarm now, and they fail independently: the caller reports the failed job to healthchecks.io,
- * which emails through its OWN infrastructure (so a dead Resend key or a broken D1 still alerts),
+ * which emails through its OWN infrastructure (so a dead SMTP2Go key or a broken D1 still alerts),
  * and an ops event puts the cause in the next report digest.
  *
  * A job with grace (`alertAfter` > 1) alerts only once it has thrown on that many ticks in a row
@@ -121,7 +128,7 @@ export default {
     // the check's period is the three-hour tick, and a success ping here would only blur that.
     if (event.cron === MORNING_CRON) {
       if (!isMorningBriefTick(new Date(event.scheduledTime))) return
-      await run('Morning brief', () => handleMorningBrief(env))
+      await run('Morning brief', () => handleMorningBrief(env, new Date(event.scheduledTime)))
       if (env.HEALTHCHECKS_PING_URL && failedJobs.length) await pingCronHealth(env.HEALTHCHECKS_PING_URL, failedJobs)
       return
     }
@@ -134,7 +141,9 @@ export default {
     await runEveryTick('Amendments on the board', () => postAmendmentsToBoard(env))
     // Before the digest, so a rating that failed on this tick is in it.
     await runEveryTick('Card ratings', () => applyCardRatings(env))
-    await runEveryTick('Report digest', () => handleReportDigest(env))
+    // Also before the digest, so a CI change seen on this tick is in it. Never throws on GitHub.
+    await runEveryTick('CI health', () => handleCiHealth(env))
+    await runEveryTick('Report digest', () => handleReportDigest(env, new Date(event.scheduledTime)))
 
     // Daily jobs: only run on the 00:00 UTC invocation
     if (new Date(event.scheduledTime).getUTCHours() === 0) {

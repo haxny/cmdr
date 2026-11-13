@@ -83,6 +83,124 @@ describe('findDivergences: full translation', () => {
   })
 })
 
+describe('findDivergences: platform blocks', () => {
+  const source = cat({
+    'a.trash': 'Move to Trash',
+    'b.trash': '{platform, select, macos {Move to Trash} windows {Move to Recycle Bin} other {Delete}}',
+    'c.delete': 'Delete',
+  })
+
+  it('groups each branch with the keys sharing its English, and names the branch', () => {
+    const de = cat({
+      'a.trash': 'In den Papierkorb',
+      'b.trash': '{platform, select, macos {In den Papierkorb legen} windows {Move to Recycle Bin} other {Löschen}}',
+      'c.delete': 'Löschen',
+    })
+    expect(findDivergences(source, de, false, source.messages)).toEqual([
+      {
+        source: 'Move to Trash',
+        renderings: [
+          { value: 'In den Papierkorb', keys: ['a.trash'] },
+          { value: 'In den Papierkorb legen', keys: ['b.trash (macos)'] },
+        ],
+      },
+    ])
+  })
+
+  it('compares what one OS shows: two OS branches of one key, each in its own OS’s word, are not a split', () => {
+    const english = cat({
+      'v.full':
+        '{platform, select, macos {Toggle full screen} windows {Toggle full screen} other {Toggle full screen mode}}',
+      'm.full': '{platform, select, macos {Enter full screen} windows {Toggle full screen} other {Full screen}}',
+    })
+    const nl = cat({
+      'v.full':
+        '{platform, select, macos {Schermvullende weergave aan/uit} windows {Volledig scherm aan/uit} other {Volledig scherm aan/uit}}',
+      'm.full':
+        '{platform, select, macos {Schermvullende weergave} windows {Volledig scherm aan/uit} other {Volledig scherm}}',
+    })
+    expect(findDivergences(english, nl, false, english.messages)).toEqual([])
+    // Windows still compares across keys: a second Windows name for the same English is a split.
+    const drifted = cat({
+      ...nl.messages,
+      'm.full': nl.messages['m.full'].replace('windows {Volledig scherm aan/uit}', 'windows {Schermvullend aan/uit}'),
+    })
+    expect(findDivergences(english, drifted, false, english.messages)).toEqual([
+      {
+        source: 'Toggle full screen',
+        renderings: [
+          { value: 'Schermvullend aan/uit', keys: ['m.full (windows)'] },
+          { value: 'Volledig scherm aan/uit', keys: ['v.full (windows)'] },
+        ],
+      },
+    ])
+  })
+
+  it('reads `other` where a block has no branch for the OS: Linux always, Windows when `windows` is missing', () => {
+    const english = cat({
+      'a.del': '{platform, select, macos {Move to Trash} other {Delete}}',
+      'b.del': 'Delete',
+    })
+    const de = cat({ 'a.del': '{platform, select, macos {In den Papierkorb} other {Entfernen}}', 'b.del': 'Löschen' })
+    // Windows and Linux both read a.del's `other`, so one finding, labelled with the branch they read.
+    expect(findDivergences(english, de, false, english.messages)).toEqual([
+      {
+        source: 'Delete',
+        renderings: [
+          { value: 'Entfernen', keys: ['a.del (other)'] },
+          { value: 'Löschen', keys: ['b.del'] },
+        ],
+      },
+    ])
+  })
+
+  it('reports a split every OS shows once, not once per OS', () => {
+    const english = cat({ 'a.x': 'Copy', 'b.x': 'Copy' })
+    const de = cat({ 'a.x': 'Kopieren', 'b.x': 'Kopie' })
+    expect(findDivergences(english, de, false, english.messages)).toHaveLength(1)
+  })
+
+  it('skips a branch still carrying its English, pending translation', () => {
+    const de = cat({
+      'a.trash': 'In den Papierkorb',
+      'b.trash': '{platform, select, macos {In den Papierkorb} windows {Move to Recycle Bin} other {Delete}}',
+      'c.delete': 'Löschen',
+    })
+    expect(findDivergences(source, de, false, source.messages)).toEqual([])
+  })
+
+  it('skips a translated overlay’s English branch too: pending is judged against en, not the overlay’s base', () => {
+    // es-419 over es, both mid-migration: es still carries English `other` branches, es-419 has translated one.
+    const english = {
+      ...source.messages,
+      'd.remove': '{platform, select, macos {Remove} other {Delete}}',
+    }
+    const es = cat({
+      'a.trash': 'Mover a la papelera',
+      'b.trash': '{platform, select, macos {Mover a la papelera} windows {Move to Recycle Bin} other {Delete}}',
+      'c.delete': 'Eliminar',
+      'd.remove': '{platform, select, macos {Quitar} other {Delete}}',
+    })
+    const es419 = cat({ 'd.remove': '{platform, select, macos {Sacar} other {Borrar}}' })
+    // Without the English reference, `b.trash`'s pending branch reads as a second name for "Delete".
+    expect(findDivergences(es, es419, true)).toHaveLength(1)
+    expect(findDivergences(es, es419, true, english)).toEqual([])
+  })
+
+  it('judges an overlay’s unforked branch: it IS what the overlay renders', () => {
+    const gb = cat({ 'c.delete': 'Remove' })
+    expect(findDivergences(source, gb, true)).toEqual([
+      {
+        source: 'Delete',
+        renderings: [
+          { value: 'Delete', keys: ['b.trash (other)'] },
+          { value: 'Remove', keys: ['c.delete'] },
+        ],
+      },
+    ])
+  })
+})
+
 describe('findDivergences: overlay', () => {
   // `source` is what the overlay renders on top of (en, layered). The two keys share one English value.
   const source = cat({ 'errors.noTrash': 'no Trash here', 'ops.noTrash': 'no Trash here' })
@@ -245,9 +363,20 @@ describe('report: the summary line has to be true', () => {
     expect(lines[lines.length - 1]).toBe('Term consistency: every locale names one thing one way (or says why not).')
   })
 
-  it('leaves the warn path alone: a grown baseline still exits non-zero', () => {
-    const { code } = linesFor([outcome('hu', 30, 28)])
+  it('leaves the warn path alone: a grown baseline still exits non-zero, and names every divergent term', () => {
+    const { code, lines } = linesFor([outcome('hu', 30, 28)])
     expect(code).toBe(1)
+    expect(lines.join('\n')).toContain('"term 29" renders 2 ways:')
+    expect(lines.join('\n')).toContain('"b" ← x.b')
+  })
+
+  it('names a baselined locale’s divergent terms when asked to list them, and stays quiet otherwise', () => {
+    const quiet: string[] = []
+    report([outcome('zh', 2, 2)], (line) => quiet.push(line))
+    expect(quiet.join('\n')).not.toContain('renders')
+    const listed: string[] = []
+    expect(report([outcome('zh', 2, 2)], (line) => listed.push(line), { listAll: true })).toBe(0)
+    expect(listed.join('\n')).toContain('"term 1" renders 2 ways:')
   })
 
   it('judges a baselined locale on what is still UNEXPLAINED, so one term can be triaged at a time', () => {

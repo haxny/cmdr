@@ -7,9 +7,9 @@
   "@adb.connect.openSettings": {
     "sourceHash": "3f94010"
   },
-  "adb.connect.serverUnreachable": "Az Android-fejlesztőeszközök nem válaszoltak ezen a Macen.",
+  "adb.connect.serverUnreachable": "{platform, select, macos {Az Android-fejlesztőeszközök nem válaszoltak ezen a Macen.} windows {Az Android-fejlesztőeszközök nem válaszoltak ezen a gépen.} other {Az Android-fejlesztőeszközök nem válaszoltak ezen a számítógépen.}}",
   "@adb.connect.serverUnreachable": {
-    "sourceHash": "b53716b"
+    "sourceHash": "0b8e427"
   },
   "adb.connect.deviceGone": "A telefonod már nincs csatlakoztatva.",
   "@adb.connect.deviceGone": {
@@ -55,9 +55,9 @@
   "@adb.readiness.offline": {
     "sourceHash": "6061885"
   },
-  "adb.readiness.noPermissions": "Ez a Mac nem éri el a telefonodat USB-n keresztül. Próbálj másik kábelt vagy portot.",
+  "adb.readiness.noPermissions": "{platform, select, macos {Ez a Mac nem éri el a telefonodat USB-n keresztül. Próbálj másik kábelt vagy portot.} windows {Ez a gép nem éri el a telefonodat USB-n keresztül. Próbálj másik kábelt vagy portot.} other {Ez a számítógép nem éri el a telefonodat USB-n keresztül. Próbálj másik kábelt vagy portot.}}",
   "@adb.readiness.noPermissions": {
-    "sourceHash": "265d7ed"
+    "sourceHash": "30bcbc3"
   },
   "adb.hint.text": "Kell a teljes fájlrendszer? Kapcsold be az USB-hibakeresést.",
   "@adb.hint.text": {
@@ -75,9 +75,9 @@
   "@adb.disconnectDeviceAriaLabel": {
     "sourceHash": "8f755cb"
   },
-  "adb.disconnectBusyTooltip": "A Cmdr még fájlokkal dolgozik ezen az eszközön. Válaszd le, amint ez befejeződik.",
+  "adb.disconnectBusyTooltip": "A Cmdr még fájlokkal dolgozik ezen az eszközön. Leválaszthatod, amint ez befejeződik.",
   "@adb.disconnectBusyTooltip": {
-    "sourceHash": "73c355e"
+    "sourceHash": "7a49436"
   },
   "adb.disconnectingDeviceAriaLabel": "{name} leválasztása folyamatban…",
   "@adb.disconnectingDeviceAriaLabel": {

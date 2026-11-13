@@ -8,11 +8,17 @@ fn paths(raw: &[&str]) -> Vec<PathBuf> {
 
 #[test]
 fn a_path_under_home_reads_with_a_tilde() {
-    let home = Path::new("/Users/david");
-    assert_eq!(tildify(Path::new("/Users/david/Dropbox"), Some(home)), "~/Dropbox");
-    assert_eq!(tildify(Path::new("/Users/david"), Some(home)), "~");
+    let home = Path::new("/Users/test_user_3");
+    assert_eq!(
+        tildify(Path::new("/Users/test_user_3/Dropbox"), Some(home)),
+        "~/Dropbox"
+    );
+    assert_eq!(tildify(Path::new("/Users/test_user_3"), Some(home)), "~");
     // A sibling whose name only starts with the home folder's isn't inside it.
-    assert_eq!(tildify(Path::new("/Users/davidson/x"), Some(home)), "/Users/davidson/x");
+    assert_eq!(
+        tildify(Path::new("/Users/test_user_3son/x"), Some(home)),
+        "/Users/test_user_3son/x"
+    );
     assert_eq!(tildify(Path::new("/Volumes/USB"), Some(home)), "/Volumes/USB");
     assert_eq!(tildify(Path::new("/tmp"), None), "/tmp");
 }
@@ -35,6 +41,19 @@ fn a_path_on_a_volume_reads_as_its_name_then_the_path_inside_it() {
         "Phone/DCIM/Camera"
     );
     assert_eq!(location_on("Phone", Path::new("/"), Path::new("/DCIM")), "Phone/DCIM");
+}
+
+/// The browser demo's one volume is "Macintosh HD" without being backed by a disk;
+/// its labels read as the desktop's own disk's, never `root/Users/you`.
+#[test]
+fn a_volume_standing_in_for_the_own_disk_reads_like_it() {
+    use cmdr_fs::volume::InMemoryVolume;
+    let disk = InMemoryVolume::new("Macintosh HD").standing_in_for_own_disk("/Users/you");
+    assert_eq!(volume_location(&disk, Path::new("/Users/you")), "~");
+    assert_eq!(volume_location(&disk, Path::new("/Users/you/Documents")), "~/Documents");
+    assert_eq!(volume_location(&disk, Path::new("/Applications")), "/Applications");
+    let phone = InMemoryVolume::new("Phone");
+    assert_eq!(volume_location(&phone, Path::new("/DCIM")), "Phone/DCIM");
 }
 
 #[test]

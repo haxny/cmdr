@@ -16,7 +16,8 @@
  * (`transfer-error-messages.test.ts` covers the same factory with partial /
  * structural assertions; this is the exhaustive full-string net.)
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { getUserFriendlyMessage } from './transfer-error-messages'
 import type { FriendlyErrorMessage } from './transfer-error-messages'
 import type { WriteOperationError, TransferOperationType } from '#lib/file-explorer/types.js'
@@ -45,21 +46,18 @@ const fifteenMinutes = formatDuration(seconds(900))
 // Pin it so the suggestion is deterministic across platforms.
 vi.mock('#lib/shortcuts/index.js', async (orig) => {
   const actual = await orig<typeof import('#lib/shortcuts/index.js')>()
-  return { ...actual, getEffectiveShortcuts: (id: string) => (id === 'file.deletePermanently' ? ['⇧F8'] : []) }
+  return { ...actual, getLiveShortcuts: (id: string) => (id === 'file.deletePermanently' ? ['⇧F8'] : []) }
 })
-
-const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
+/** Runs the rest of the current test on macOS or, with `false`, off it. */
 function setMacOS(isMac: boolean) {
-  navigatorSpy.mockReturnValue({
-    userAgent: isMac ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' : 'Mozilla/5.0 (X11; Linux x86_64)',
-  } as Navigator)
+  onTestFinished(withPlatform(isMac ? 'macos' : 'linux'))
 }
-afterEach(() => navigatorSpy.mockReset())
 
 interface Case {
   name: string
   error: WriteOperationError
   op?: TransferOperationType
+  /** The OS the case runs on: macOS unless `false`. */
   mac?: boolean
   expected: FriendlyErrorMessage
 }
@@ -204,10 +202,10 @@ const cases: Case[] = [
     error: { type: 'sources_span_volumes', path: '/r/Browse snapshots' },
     op: 'copy',
     expected: {
-      title: 'Part of your selection is inside a view',
+      title: 'Part of your selection is inside a backup, archive, or git history',
       message:
         '/r/Browse snapshots is inside a backup’s snapshots, an archive, or a repository’s history, and the rest of your selection isn’t, so Cmdr can’t read them together. Nothing was changed.',
-      suggestion: 'Do it in two steps: the items inside the view on their own, then the rest.',
+      suggestion: 'Do it in two steps: those items on their own, then the rest.',
     },
   },
   {
@@ -257,24 +255,24 @@ const cases: Case[] = [
     error: {
       type: 'device_disconnected',
       path: '/p',
-      side: { role: 'destination', volumeId: 'v', volumeName: 'Fältkamera', counterpartName: 'Macintosh HD' },
+      side: { role: 'destination', volumeId: 'v', volumeName: 'Tëstkamera', counterpartName: 'Macintosh HD' },
     },
     op: 'move',
     expected: {
       title: 'Device disconnected',
       message:
-        'Fältkamera was disconnected before Cmdr could finish the move, so all your files are still on Macintosh HD.',
+        'Tëstkamera was disconnected before Cmdr could finish the move, so all your files are still on Macintosh HD.',
       suggestion: 'Make sure the device is properly connected and try again.',
     },
   },
   {
     name: 'move_not_confirmed (named destination)',
-    error: { type: 'move_not_confirmed', path: '/p', errno: 5, volumeName: 'Fältkamera' },
+    error: { type: 'move_not_confirmed', path: '/p', errno: 5, volumeName: 'Tëstkamera' },
     op: 'move',
     expected: {
       title: 'Couldn’t confirm the move',
       message:
-        'Cmdr couldn’t confirm the moved files were saved on Fältkamera, so it kept your originals where they were.',
+        'Cmdr couldn’t confirm the moved files were saved on Tëstkamera, so it kept your originals where they were.',
       suggestion: 'Have a look at the destination, then try the move again. Your originals haven’t moved.',
     },
   },
@@ -548,7 +546,7 @@ const cases: Case[] = [
     mac: false,
     expected: {
       title: 'Couldn’t access this location',
-      message: 'Your macOS user can’t change /srv/locked.',
+      message: 'Your user account can’t change /srv/locked.',
       suggestion:
         'Changing it needs administrator rights. To give your own account access, adjust the folder’s permissions (for example with chmod) and try again.',
     },
@@ -611,22 +609,22 @@ const cases: Case[] = [
     // The connection to a server ended the copy after the outage wait gave up: the
     // connection heads the title, the file is context by name only.
     name: 'server_connection_lost (copy, gave up)',
-    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Naspolya', gaveUpAfterSecs: 900 },
+    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Testnas', gaveUpAfterSecs: 900 },
     op: 'copy',
     expected: {
-      title: 'Lost the connection to Naspolya',
-      message: `Cmdr waited ${fifteenMinutes} for Naspolya to come back, then stopped. It was copying a.jpg.`,
+      title: 'Lost the connection to Testnas',
+      message: `Cmdr waited ${fifteenMinutes} for Testnas to come back, then stopped. It was copying a.jpg.`,
       suggestion:
         'Check that the server is on and your network is up, then try again. Files that finished copying are already there.',
     },
   },
   {
     name: 'server_connection_lost (move, gave up)',
-    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Naspolya', gaveUpAfterSecs: 900 },
+    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Testnas', gaveUpAfterSecs: 900 },
     op: 'move',
     expected: {
-      title: 'Lost the connection to Naspolya',
-      message: `Cmdr waited ${fifteenMinutes} for Naspolya to come back, then stopped. It was moving a.jpg.`,
+      title: 'Lost the connection to Testnas',
+      message: `Cmdr waited ${fifteenMinutes} for Testnas to come back, then stopped. It was moving a.jpg.`,
       suggestion:
         'Check that the server is on and your network is up, then try again. Files that finished moving are already there.',
     },
@@ -634,77 +632,77 @@ const cases: Case[] = [
   {
     // No wait this time: the server wants a sign-in, or the link kept dropping.
     name: 'server_connection_lost (copy, dropped)',
-    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Naspolya', gaveUpAfterSecs: null },
+    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Testnas', gaveUpAfterSecs: null },
     op: 'copy',
     expected: {
-      title: 'Lost the connection to Naspolya',
-      message: 'The connection to Naspolya dropped while Cmdr was copying a.jpg.',
+      title: 'Lost the connection to Testnas',
+      message: 'The connection to Testnas dropped while Cmdr was copying a.jpg.',
       suggestion:
         'Check that the server is on and your network is up, then try again. Files that finished copying are already there.',
     },
   },
   {
     name: 'server_connection_lost (move, dropped)',
-    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Naspolya', gaveUpAfterSecs: null },
+    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Testnas', gaveUpAfterSecs: null },
     op: 'move',
     expected: {
-      title: 'Lost the connection to Naspolya',
-      message: 'The connection to Naspolya dropped while Cmdr was moving a.jpg.',
+      title: 'Lost the connection to Testnas',
+      message: 'The connection to Testnas dropped while Cmdr was moving a.jpg.',
       suggestion:
         'Check that the server is on and your network is up, then try again. Files that finished moving are already there.',
     },
   },
   {
     name: 'server_connection_lost (delete, gave up)',
-    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Naspolya', gaveUpAfterSecs: 900 },
+    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Testnas', gaveUpAfterSecs: 900 },
     op: 'delete',
     expected: {
-      title: 'Lost the connection to Naspolya',
-      message: `Cmdr waited ${fifteenMinutes} for Naspolya to come back, then stopped. It was deleting a.jpg.`,
+      title: 'Lost the connection to Testnas',
+      message: `Cmdr waited ${fifteenMinutes} for Testnas to come back, then stopped. It was deleting a.jpg.`,
       suggestion:
         'Check that the server is on and your network is up, then try again. Files Cmdr already deleted are gone.',
     },
   },
   {
     name: 'server_connection_lost (delete, dropped)',
-    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Naspolya', gaveUpAfterSecs: null },
+    error: { type: 'server_connection_lost', path: '/nas/photos/a.jpg', volumeName: 'Testnas', gaveUpAfterSecs: null },
     op: 'delete',
     expected: {
-      title: 'Lost the connection to Naspolya',
-      message: 'The connection to Naspolya dropped while Cmdr was deleting a.jpg.',
+      title: 'Lost the connection to Testnas',
+      message: 'The connection to Testnas dropped while Cmdr was deleting a.jpg.',
       suggestion:
         'Check that the server is on and your network is up, then try again. Files Cmdr already deleted are gone.',
     },
   },
   {
     name: 'server_connection_lost (compress, gave up)',
-    error: { type: 'server_connection_lost', path: '/nas/photos.zip', volumeName: 'Naspolya', gaveUpAfterSecs: 900 },
+    error: { type: 'server_connection_lost', path: '/nas/photos.zip', volumeName: 'Testnas', gaveUpAfterSecs: 900 },
     op: 'compress',
     expected: {
-      title: 'Lost the connection to Naspolya',
-      message: `Cmdr waited ${fifteenMinutes} for Naspolya to come back, then stopped. It was creating photos.zip.`,
+      title: 'Lost the connection to Testnas',
+      message: `Cmdr waited ${fifteenMinutes} for Testnas to come back, then stopped. It was creating photos.zip.`,
       suggestion: 'Check that the server is on and your network is up, then try again.',
     },
   },
   {
     name: 'server_connection_lost (archive edit, dropped)',
-    error: { type: 'server_connection_lost', path: '/nas/photos.zip', volumeName: 'Naspolya', gaveUpAfterSecs: null },
+    error: { type: 'server_connection_lost', path: '/nas/photos.zip', volumeName: 'Testnas', gaveUpAfterSecs: null },
     op: 'archive_edit',
     expected: {
-      title: 'Lost the connection to Naspolya',
-      message: 'The connection to Naspolya dropped while Cmdr was updating photos.zip.',
+      title: 'Lost the connection to Testnas',
+      message: 'The connection to Testnas dropped while Cmdr was updating photos.zip.',
       suggestion: 'Check that the server is on and your network is up, then try again.',
     },
   },
   {
     // A delete that waited out the drop and found someone else's file at a path it listed.
     name: 'changed_while_disconnected',
-    error: { type: 'changed_while_disconnected', path: '/nas/photos/a.jpg', volumeName: 'Naspolya' },
+    error: { type: 'changed_while_disconnected', path: '/nas/photos/a.jpg', volumeName: 'Testnas' },
     op: 'delete',
     expected: {
       title: 'Cmdr left a changed file alone',
       message:
-        'The connection to Naspolya dropped during the delete. When it came back, a.jpg wasn’t the file Cmdr had listed, so Cmdr left it and stopped.',
+        'The connection to Testnas dropped during the delete. When it came back, a.jpg wasn’t the file Cmdr had listed, so Cmdr left it and stopped.',
       suggestion:
         'Check what’s there now, then delete again if you still want it gone. Files Cmdr deleted before it are gone.',
     },
@@ -716,9 +714,43 @@ const cases: Case[] = [
     error: { type: 'reply_signature_refused', path: '/p', message: 'signature verification failed' },
     expected: {
       title: 'Server reply refused',
-      message: 'The server’s reply had no valid signature, so Cmdr stopped.',
+      message: 'The server’s reply had no valid signature, so Cmdr stopped there.',
       suggestion:
         'A flaky network device can cause this, and so can someone tampering with traffic between you and the server. Reconnect, and if it happens again, check your network.',
+    },
+  },
+  {
+    // A share that can't encrypt under "Always require SMB encryption" has its own stopped state (#966).
+    name: 'smb_encryption_required',
+    error: { type: 'smb_encryption_required', path: '/p' },
+    expected: {
+      title: 'Connection not encrypted',
+      message:
+        'The share’s connection can’t encrypt, and Cmdr is set to always require SMB encryption, so Cmdr stopped.',
+      suggestion:
+        'Sign in with an account rather than as a guest, or turn on SMB encryption on the server. You can also turn off “Always require SMB encryption” in Settings.',
+    },
+  },
+  {
+    // A server that didn't confirm the negotiation has its own stopped state (#1000).
+    name: 'smb_negotiation_invalid',
+    error: { type: 'smb_negotiation_invalid', path: '/p', message: 'dialect' },
+    expected: {
+      title: 'Connection not confirmed',
+      message:
+        'The server didn’t confirm the security settings it agreed on with Cmdr, so Cmdr closed the connection and stopped. A misbehaving server can cause this, and so can someone tampering with the connection.',
+      suggestion: 'Check your network and the server’s settings, then reconnect.',
+    },
+  },
+  {
+    // A share that only accepts encryption the connection couldn't agree on (#1000).
+    name: 'smb_encryption_unavailable',
+    error: { type: 'smb_encryption_unavailable', path: '/p' },
+    expected: {
+      title: 'Share requires encryption',
+      message:
+        'The share only accepts encrypted connections, and the server didn’t agree on a way to encrypt one with Cmdr, so Cmdr stopped.',
+      suggestion: 'Check the server’s SMB encryption settings.',
     },
   },
   {
@@ -748,7 +780,7 @@ const cases: Case[] = [
     error: { type: 'read_only_device', path: '/p', deviceName: null, side: 'destination' },
     expected: {
       title: 'Read-only device',
-      message: 'The target device is read-only. You can copy files from it, but not to it.',
+      message: 'The destination is read-only. You can copy files from it, but not to it.',
       suggestion: 'Choose a different destination that supports writing.',
     },
   },
@@ -805,13 +837,26 @@ const cases: Case[] = [
     // Names the file: a move involves two, and "this file" left a reader guessing
     // between the one being moved and the one at the destination (cmdr-reports#17).
     name: 'delete_pending',
-    error: { type: 'delete_pending', path: '/Volumes/naspi/photos/a.jpg' },
+    error: { type: 'delete_pending', path: '/Volumes/archive/photos/a.jpg' },
     expected: {
       title: 'File is being removed',
       message:
-        'The file at /Volumes/naspi/photos/a.jpg is on its way out. The server marked it for deletion, but another open handle is keeping it around until that handle closes.',
+        'The file at /Volumes/archive/photos/a.jpg is on its way out. The server marked it for deletion, but another open handle is keeping it around until that handle closes.',
       suggestion:
         'Wait a moment and try again. Once the last handle closes, the file disappears. If it sticks around, close any other apps that might have it open.',
+    },
+  },
+  {
+    // An SMB sharing violation (cmdr-reports#110). Names the file, for the same
+    // reason as `delete_pending`.
+    name: 'file_in_use',
+    error: { type: 'file_in_use', path: '/Volumes/archive/photos/a.pdf' },
+    expected: {
+      title: 'File is in use',
+      message:
+        'The file at /Volumes/archive/photos/a.pdf is open somewhere else: in another app, on another computer, or on the server itself.',
+      suggestion:
+        'Close it there and try again. If nothing seems to have it open, wait a moment: the server may be busy with it.',
     },
   },
 
@@ -830,15 +875,68 @@ const cases: Case[] = [
   },
 
   {
+    // The person's own home folder: refused whoever asked.
+    name: 'home_folder (is home)',
+    error: { type: 'home_folder', path: '/Users/test_user_11', relation: 'isHome', action: 'delete' },
+    op: 'delete',
+    expected: {
+      title: 'Please don’t delete your home folder',
+      message: 'Hey, you can’t delete your own home folder.',
+      suggestion:
+        'If you want to get rid of all your files, go in there, select all, and delete. Although, it still sounds like a very bad idea.',
+    },
+  },
+
+  {
+    // A folder holding the home folder: names it, escaped, as code.
+    name: 'home_folder (holds home)',
+    error: { type: 'home_folder', path: '/Users/<x>', relation: 'holdsHome', action: 'delete' },
+    op: 'trash',
+    expected: {
+      title: 'Please don’t delete your home folder',
+      message:
+        'You can’t delete <code>/Users/&lt;x&gt;</code> because it contains your home folder, and you can’t delete your home folder.',
+      suggestion:
+        'If you want to free up space, be a bit more specific. If you want to get rid of everything on this machine, do an OS reset.',
+    },
+  },
+
+  {
+    // A move of the home folder: the account would break, so it gets its own words.
+    name: 'home_folder (move, is home)',
+    error: { type: 'home_folder', path: '/Users/test_user_11', relation: 'isHome', action: 'move' },
+    op: 'move',
+    expected: {
+      title: 'Please don’t move your home folder',
+      message:
+        'Hey, your home folder lives right where it is. Move it, and your Mac will look for you in the wrong place next time you log in.',
+      suggestion:
+        'If you want your files somewhere else, go in there, pick what you need, and move that. Your Mac will thank you.',
+    },
+  },
+
+  {
+    name: 'home_folder (rename, holds home)',
+    error: { type: 'home_folder', path: '/Users', relation: 'holdsHome', action: 'rename' },
+    op: 'move',
+    expected: {
+      title: 'Please don’t rename your home folder',
+      message:
+        'You can’t rename <code>/Users</code> because your home folder is in there, and your Mac expects to find it at this exact path.',
+      suggestion: 'Rename something inside it instead, or let this one be. It’s holding up more than it looks.',
+    },
+  },
+
+  {
     // A delete that would have walked into a mounted drive: names the mount,
     // which can sit deep inside the selection, and says nothing was deleted.
     name: 'mounted_volume_inside (delete)',
-    error: { type: 'mounted_volume_inside', mountPoint: '/Users/david/projects/backup/nas', action: 'delete' },
+    error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'delete' },
     op: 'delete',
     expected: {
       title: 'A mounted drive is in the way',
       message:
-        'A drive or server is mounted at /Users/david/projects/backup/nas, and deleting there would erase everything on it. Cmdr stopped before deleting anything.',
+        'A drive or server is mounted at /Users/test_user_11/projects/backup/nas, and deleting there would erase everything on it. Cmdr stopped before deleting anything.',
       suggestion:
         'Eject that drive, then delete again. To clear the drive itself, open it and delete what’s on it there.',
     },
@@ -847,12 +945,12 @@ const cases: Case[] = [
   {
     // An Overwrite that would have replaced a folder holding a mounted drive.
     name: 'mounted_volume_inside (copy)',
-    error: { type: 'mounted_volume_inside', mountPoint: '/Users/david/projects/backup/nas', action: 'replace' },
+    error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'replace' },
     op: 'copy',
     expected: {
       title: 'A mounted drive is in the way',
       message:
-        'A drive or server is mounted at /Users/david/projects/backup/nas, so replacing the folder that holds it would erase everything on the drive. Cmdr left that folder and the drive as they were.',
+        'A drive or server is mounted at /Users/test_user_11/projects/backup/nas, so replacing the folder that holds it would erase everything on the drive. Cmdr left that folder and the drive as they were.',
       suggestion: 'Eject that drive, then try again. To keep the folder, choose Skip or Rename instead of Overwrite.',
     },
   },
@@ -860,12 +958,12 @@ const cases: Case[] = [
   {
     // A move's own Overwrite still words itself as the replacement it refused.
     name: 'mounted_volume_inside (move, Overwrite)',
-    error: { type: 'mounted_volume_inside', mountPoint: '/Users/david/projects/backup/nas', action: 'replace' },
+    error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'replace' },
     op: 'move',
     expected: {
       title: 'A mounted drive is in the way',
       message:
-        'A drive or server is mounted at /Users/david/projects/backup/nas, so replacing the folder that holds it would erase everything on the drive. Cmdr left that folder and the drive as they were.',
+        'A drive or server is mounted at /Users/test_user_11/projects/backup/nas, so replacing the folder that holds it would erase everything on the drive. Cmdr left that folder and the drive as they were.',
       suggestion: 'Eject that drive, then try again. To keep the folder, choose Skip or Rename instead of Overwrite.',
     },
   },
@@ -874,12 +972,12 @@ const cases: Case[] = [
     // A move onto another drive of a folder holding a mounted drive: it would
     // have copied the drive's files off, then deleted them there.
     name: 'mounted_volume_inside (move)',
-    error: { type: 'mounted_volume_inside', mountPoint: '/Users/david/projects/backup/nas', action: 'move' },
+    error: { type: 'mounted_volume_inside', mountPoint: '/Users/test_user_11/projects/backup/nas', action: 'move' },
     op: 'move',
     expected: {
       title: 'A mounted drive is in the way',
       message:
-        'A drive or server is mounted at /Users/david/projects/backup/nas, so moving the folder that holds it would move everything off the drive. Cmdr stopped before moving anything.',
+        'A drive or server is mounted at /Users/test_user_11/projects/backup/nas, so moving the folder that holds it would move everything off the drive. Cmdr stopped before moving anything.',
       suggestion:
         'Eject that drive, then move again. To move what’s on the drive, open it and move the files from there.',
     },
@@ -1176,7 +1274,7 @@ const cases: Case[] = [
     error: {
       type: 'source_not_removed',
       path: '/Users/me/a.jpg',
-      landedAt: '/Volumes/naspi/photos/a.jpg',
+      landedAt: '/Volumes/archive/photos/a.jpg',
       cause: {
         type: 'permission_denied',
         path: '/Users/me/a.jpg',
@@ -1192,7 +1290,7 @@ const cases: Case[] = [
     expected: {
       title: 'The copy arrived, but the original stayed',
       message:
-        'Everything arrived at /Volumes/naspi/photos/a.jpg, but Cmdr couldn’t remove the original at /Users/me/a.jpg, so it’s in both places now. Nothing was lost.',
+        'Everything arrived at /Volumes/archive/photos/a.jpg, but Cmdr couldn’t remove the original at /Users/me/a.jpg, so it’s in both places now. Nothing was lost.',
       suggestion:
         'macOS protects this one itself, so administrator rights won’t change it. The item may be locked: select it in Finder, choose Get Info, and uncheck Locked. To finish the move, delete the original yourself.',
     },
@@ -1253,7 +1351,8 @@ const cases: Case[] = [
 describe('write-error copy parity (getUserFriendlyMessage renders the English catalog byte-for-byte)', () => {
   for (const c of cases) {
     it(c.name, () => {
-      if (c.mac !== undefined) setMacOS(c.mac)
+      // A case without `mac` pins the English a Mac shows; `mac: false` pins the other-OS branch.
+      setMacOS(c.mac ?? true)
       const actual = getUserFriendlyMessage(c.error, c.op ?? 'copy')
       expect(actual.title, `${c.name} title`).toBe(c.expected.title)
       expect(actual.message, `${c.name} message`).toBe(c.expected.message)

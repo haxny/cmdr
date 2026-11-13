@@ -25,6 +25,11 @@ use std::time::Duration;
 /// this var to append `--features virtual-mtp` to the dev build.
 pub const VIRTUAL_MTP_ENV: &str = "CMDR_VIRTUAL_MTP";
 
+/// Env var naming the virtual device's model, for screen recordings that should show a
+/// plausible phone ("Pixel 8") rather than "Virtual Pixel 9". Unset or empty keeps the
+/// default every test relies on.
+const VIRTUAL_MTP_MODEL_ENV: &str = "CMDR_VIRTUAL_MTP_MODEL";
+
 /// Holds the watcher guard while the watcher is paused. Protected by a mutex
 /// so it can be accessed from Tauri commands (which run on arbitrary threads).
 static WATCHER_GUARD: Mutex<Option<WatcherGuard>> = Mutex::new(None);
@@ -144,8 +149,33 @@ impl VirtualDeviceFixture {
 #[cfg(any(test, feature = "testing"))]
 pub fn setup_virtual_mtp_device() -> VirtualDeviceFixture {
     let root = tempfile::tempdir().expect("failed to create a virtual-device fixture root");
-    let location_id = register_virtual_mtp_device_at(root.path(), false);
+    let location_id = register_virtual_mtp_device_at(root.path(), false, PartialReads::Supported);
     VirtualDeviceFixture { location_id, root }
+}
+
+/// [`setup_virtual_mtp_device`] for a responder that can only hand over whole
+/// objects: both partial-read operations are REFUSED, the way libhaze and simple
+/// PTP responders refuse them. mtp-rs then reads a whole file as one held-open
+/// `GetObject`, which is the path where Cmdr's read session keeps the device
+/// lock across calls (`connection/DETAILS.md` § "Bounded-window reads").
+#[cfg(test)]
+pub(crate) fn setup_virtual_mtp_device_without_partial_reads() -> VirtualDeviceFixture {
+    let root = tempfile::tempdir().expect("failed to create a virtual-device fixture root");
+    let location_id = register_virtual_mtp_device_at(root.path(), false, PartialReads::Refused);
+    VirtualDeviceFixture { location_id, root }
+}
+
+/// Whether the virtual device serves `GetPartialObject64` and `GetPartialObject`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PartialReads {
+    /// Both served, like the Pixel this device stands in for.
+    Supported,
+    /// Both refused, like a responder that only hands over whole objects.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "only this crate's own cells model such a device")
+    )]
+    Refused,
 }
 
 /// Registers a virtual MTP device backed by `root`, with two storages and
@@ -154,13 +184,13 @@ pub fn setup_virtual_mtp_device() -> VirtualDeviceFixture {
 /// Must be called **before** `start_mtp_watcher()` so the device appears in the
 /// initial device snapshot.
 pub fn setup_virtual_mtp_device_at(root: &Path) -> u64 {
-    register_virtual_mtp_device_at(root, true)
+    register_virtual_mtp_device_at(root, true, PartialReads::Supported)
 }
 
 /// The shared body of [`setup_virtual_mtp_device_at`] and (test-only)
 /// `setup_virtual_mtp_device`. `watch_backing_dirs` arms the device's
 /// filesystem watcher, which turns out-of-band disk writes into PTP events.
-fn register_virtual_mtp_device_at(root: &Path, watch_backing_dirs: bool) -> u64 {
+fn register_virtual_mtp_device_at(root: &Path, watch_backing_dirs: bool, partial_reads: PartialReads) -> u64 {
     let internal = root.join("internal");
     let readonly = root.join("readonly");
 
@@ -205,7 +235,12 @@ fn register_virtual_mtp_device_at(root: &Path, watch_backing_dirs: bool) -> u64 
 
     let config = VirtualDeviceConfig {
         manufacturer: "Google".into(),
-        model: "Virtual Pixel 9".into(),
+        // The marketing recordings name it like a real phone (`CMDR_VIRTUAL_MTP_MODEL`,
+        // `docs/tooling/virtual-mtp.md`); every test keeps the default.
+        model: std::env::var(VIRTUAL_MTP_MODEL_ENV)
+            .ok()
+            .filter(|model| !model.trim().is_empty())
+            .unwrap_or_else(|| "Virtual Pixel 9".into()),
         serial: "cmdr-e2e-virtual".into(),
         storages: vec![
             VirtualStorageConfig {
@@ -221,10 +256,11 @@ fn register_virtual_mtp_device_at(root: &Path, watch_backing_dirs: bool) -> u64 
                 read_only: true,
             },
         ],
-        // `supports_rename` and `supports_partial_object_64` come from the default
-        // (both true), which models a modern Android device: the virtual device
-        // stands in for a Pixel 9. Setting the latter false would exercise mtp-rs's
-        // 32-bit GetPartialObject fallback instead (cameras like the Lumix TZ61).
+        // `supports_rename` comes from the default (true), which models a modern
+        // Android device: the virtual device stands in for a Pixel 9. The partial
+        // reads stay on unless a cell models a whole-objects-only responder.
+        supports_partial_object_64: partial_reads == PartialReads::Supported,
+        supports_partial_object: partial_reads == PartialReads::Supported,
         event_poll_interval: Duration::from_millis(100),
         watch_backing_dirs,
         // Dates carry their offset (`Z`), unlike a real Android phone's. A

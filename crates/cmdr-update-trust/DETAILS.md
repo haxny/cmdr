@@ -55,8 +55,9 @@ Two callers, so a refused archive can't reach `latest.json` by either path:
 
 - `scripts/release-finish` (`vet.go`) runs it on the downloaded draft archives after the provenance check and before
   signing, in real runs and dry runs.
-- The release pipeline's `vet-update-archives` job (macOS) runs it on the release's archives, and `publish` needs it, in
-  `ci` and `local` mode alike. In a `local` tag push it runs too, so a bad build shows before the laptop signs.
+- The release pipeline's `vet-update-archives` job (macOS) runs it on the release's archives in whichever run publishes
+  (a `ci` mode tag push, or the `local` finishing dispatch), and `publish` needs it. A `local` tag push skips it, since
+  the laptop vets before signing.
 
 How it fits the release: `docs/guides/releasing.md` § The release gate.
 
@@ -69,7 +70,7 @@ passed for the v0.52.0 aarch64, x64, and universal archives (macOS 27.0, 2026-10
 requirement, the flags, or the extraction:
 
 ```sh
-gh release download v0.52.0 -R vdavid/cmdr -p 'Cmdr_0.52.0_aarch64.app.tar.gz' -D <scratch>
+gh release download v0.52.0 -R getcmdr/cmdr -p 'Cmdr_0.52.0_aarch64.app.tar.gz' -D <scratch>
 CMDR_UPDATER_RELEASE_TARBALL=<scratch>/Cmdr_0.52.0_aarch64.app.tar.gz \
   cargo test -p cmdr-update-trust --lib -- --ignored a_published_release_passes_and_its_doctored_copies_dont
 ```

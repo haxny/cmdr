@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, AtomicU64};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 
@@ -101,10 +100,16 @@ pub(in crate::transfer) fn register_operation(
         ends,
         source_inbound_rate: AtomicU64::new(NO_INBOUND_RATE),
         state,
-        started: Instant::now(),
+        started: crate::rt::now(),
     });
     probes.insert(operation_id, Arc::clone(&probe));
-    spawn_watchdog(&runtime, Arc::downgrade(&probes), operation_id.to_owned());
+    let table = Arc::downgrade(&probes);
+    let id = operation_id.to_owned();
+    spawn_watchdog(
+        &runtime,
+        move || table.upgrade().and_then(|probes| probes.get(&id)),
+        operation_id.to_owned(),
+    );
     OperationProbeGuard {
         operation_id: operation_id.to_owned(),
         probe,

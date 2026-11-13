@@ -4,8 +4,8 @@
  * registry and resolved into `Command`s.
  */
 import type { CommandSource } from '../types'
+import { cmdOrCtrl, macOnly, sameOnAll } from '../platform-shortcuts'
 import { getBadgeStatus } from '#lib/feature-status.js'
-import { isMacOS } from '#lib/shortcuts/key-capture.js'
 import { sameKindCommandLabel } from '#lib/file-explorer/pane/same-kind-target.svelte.js'
 import { trashUndoCommandLabel } from '#lib/file-operations/delete/trash-undo.js'
 import { BLOCKED_BY_DIALOGS, IN_TEXT_INPUTS_ONLY } from '../while-dialog-open'
@@ -19,7 +19,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navUp.label',
     scope: 'Main window/File list',
     showInPalette: false, // Too basic for palette
-    shortcuts: ['↑'],
+    shortcuts: sameOnAll('↑'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },
@@ -28,7 +28,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navDown.label',
     scope: 'Main window/File list',
     showInPalette: false,
-    shortcuts: ['↓'],
+    shortcuts: sameOnAll('↓'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },
@@ -39,7 +39,7 @@ export const fileListCommands: CommandSource[] = [
     showInPalette: true,
     // `Enter` and `⌘↓` are display entries; FilePane handles both keys directly in
     // `handleKeyDown` (mirroring `⌘↑` = parent), the palette/MCP path uses the handler.
-    shortcuts: ['Enter', '⌘↓'],
+    shortcuts: { macos: ['Enter', '⌘↓'], windows: ['Enter', 'Ctrl+PageDown'], linux: ['Enter', 'Ctrl+PageDown'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -47,7 +47,11 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navParent.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['Backspace', '⌘↑'],
+    shortcuts: {
+      macos: ['Backspace', '⌘↑'],
+      windows: ['Backspace', 'Alt+↑', 'Ctrl+PageUp'],
+      linux: ['Backspace', 'Alt+↑', 'Ctrl+PageUp'],
+    },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -55,7 +59,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navHome.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌥↑', 'Home'],
+    shortcuts: { macos: ['⌥↑', 'Home'], windows: ['Home'], linux: ['Home'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -63,7 +67,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navEnd.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌥↓', 'End'],
+    shortcuts: { macos: ['⌥↓', 'End'], windows: ['End'], linux: ['End'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -71,7 +75,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navPageUp.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['PageUp'],
+    shortcuts: sameOnAll('PageUp'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -79,7 +83,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navPageDown.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['PageDown'],
+    shortcuts: sameOnAll('PageDown'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -87,7 +91,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navBack.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘['],
+    shortcuts: { macos: ['⌘[', '⌥←'], windows: ['Alt+←'], linux: ['Alt+←'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -95,7 +99,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navForward.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘]'],
+    shortcuts: { macos: ['⌘]', '⌥→'], windows: ['Alt+→'], linux: ['Alt+→'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -104,7 +108,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navGoToRoot.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘/'],
+    shortcuts: { macos: ['⌘/'], windows: ['Ctrl+\\', 'Ctrl+<', 'Ctrl+/'], linux: ['Ctrl+\\', 'Ctrl+<', 'Ctrl+/'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -114,20 +118,24 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navGoHome.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘⇧H'],
+    shortcuts: cmdOrCtrl('⌘⇧H'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
+    // Windows names it "Go to user folder", so "home" stays findable for muscle memory.
+    keywords: ['home'],
   },
   {
     // ErrorPane owns this key outright: it registers a CAPTURE-phase document
-    // listener while an error screen is showing, so ⌘D reaches the disclosure even
-    // when the user has bound ⌘D to something else. Fixed for exactly that reason
+    // listener while an error screen is showing, so its key reaches the disclosure even
+    // when the user has bound it to something else. Off macOS it's `Ctrl+Shift+D`
+    // (`Ctrl+D` is Show favorites there), which a dev build's debug window also uses: the
+    // claim stops that one only while an error screen has focus. Fixed for exactly that reason
     // — a rebind here would be a no-op illusion, and releasing the key would break
     // the "Technical details ⌘D" hint the screen advertises.
     id: 'errorPane.toggleTechnicalDetails',
     nameKey: 'commands.errorPaneToggleTechnicalDetails.label',
     scope: 'Main window/Error screen',
     showInPalette: false,
-    shortcuts: ['⌘D'],
+    shortcuts: { macos: ['⌘D'], windows: ['Ctrl+Shift+D'], linux: ['Ctrl+Shift+D'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },
@@ -140,7 +148,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navLeft.label',
     scope: 'Main window/Brief mode',
     showInPalette: false,
-    shortcuts: ['←'],
+    shortcuts: sameOnAll('←'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },
@@ -149,7 +157,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navRight.label',
     scope: 'Main window/Brief mode',
     showInPalette: false,
-    shortcuts: ['→'],
+    shortcuts: sameOnAll('→'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },
@@ -162,7 +170,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.navFirstInFull.label',
     scope: 'Main window/Full mode',
     showInPalette: false,
-    shortcuts: ['←'],
+    shortcuts: sameOnAll('←'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },
@@ -175,7 +183,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileRename.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['F2', '⇧F6'],
+    shortcuts: sameOnAll('F2', '⇧F6'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -185,7 +193,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.paneCommandLine.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘L'],
+    shortcuts: cmdOrCtrl('⌘L'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.paneCommandLine.description',
     keywords: ['cd', 'prompt', 'console', 'type a command'],
@@ -197,7 +205,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.paneQuickFilter.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌃S'],
+    shortcuts: { macos: ['⌃S'], windows: ['Ctrl+S'], linux: ['Ctrl+S'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.paneQuickFilter.description',
     keywords: ['narrow', 'type to jump', 'search names'],
@@ -208,7 +216,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileMultiRename.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌃M'],
+    shortcuts: { macos: ['⌃M'], windows: ['Ctrl+M'], linux: ['Ctrl+M'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileMultiRename.description',
     // Phrases, not loose words: the palette's uFuzzy matches a query's words in order and at
@@ -224,7 +232,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileEditTags.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘⇧E'],
+    shortcuts: macOnly('⌘⇧E'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileEditTags.description',
     keywords: ['audio tags', 'id3 tags', 'mp3 tags', 'audiobook tags'],
@@ -235,7 +243,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileView.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['F3'],
+    shortcuts: sameOnAll('F3'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -243,7 +251,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileEdit.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['F4'],
+    shortcuts: sameOnAll('F4'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -251,7 +259,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileCopy.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['F5'],
+    shortcuts: sameOnAll('F5'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -259,18 +267,19 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileMove.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['F6'],
+    shortcuts: sameOnAll('F6'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
-    // ⌘D is Finder's Duplicate. The error screen's ⌘D (a capture-phase listener,
-    // `fixedKey` above) shows INSTEAD of the file list and shadows this one there
-    // on purpose, which `scope-hierarchy.ts` documents as a non-conflict.
+    // ⌘D is Finder's Duplicate; Windows and Linux take Total Commander's "copy in the same
+    // directory", `Shift+F5`, leaving `Ctrl+D` to Show favorites. On macOS the error screen's ⌘D
+    // (a capture-phase listener, `fixedKey` above) shows INSTEAD of the file list and shadows this
+    // one there on purpose, which `scope-hierarchy.ts` documents as a non-conflict.
     id: 'file.duplicate',
     nameKey: 'commands.fileDuplicate.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘D'],
+    shortcuts: { macos: ['⌘D'], windows: ['Shift+F5'], linux: ['Shift+F5'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileDuplicate.description',
   },
@@ -279,7 +288,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileCompress.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌥F5'],
+    shortcuts: { macos: ['⌥F5'], windows: ['Alt+F5'], linux: ['Alt+F5', 'Alt+Shift+P'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
 
@@ -291,7 +300,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.editCopy.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘C'],
+    shortcuts: cmdOrCtrl('⌘C'),
     whileDialogOpen: IN_TEXT_INPUTS_ONLY,
     descriptionKey: 'commands.editCopy.description',
   },
@@ -300,7 +309,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.editCut.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘X'],
+    shortcuts: cmdOrCtrl('⌘X'),
     whileDialogOpen: IN_TEXT_INPUTS_ONLY,
     descriptionKey: 'commands.editCut.description',
   },
@@ -309,7 +318,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.editPaste.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘V'],
+    shortcuts: cmdOrCtrl('⌘V'),
     whileDialogOpen: IN_TEXT_INPUTS_ONLY,
     descriptionKey: 'commands.editPaste.description',
   },
@@ -318,7 +327,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.editPasteAsMove.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘⌥V'],
+    shortcuts: { macos: ['⌘⌥V'], windows: ['Ctrl+Shift+V'], linux: ['Ctrl+Shift+V'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.editPasteAsMove.description',
   },
@@ -327,7 +336,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileNewFolder.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['F7'],
+    shortcuts: sameOnAll('F7'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -335,7 +344,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileNewFile.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⇧F4'],
+    shortcuts: sameOnAll('⇧F4'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -348,7 +357,7 @@ export const fileListCommands: CommandSource[] = [
     // and Windows users reach for it. The menu accelerator stays `F8` (first
     // shortcut); the other two dispatch purely via the document keydown handler,
     // which leaves them to a focused text field.
-    shortcuts: ['F8', '⌘Backspace', 'Delete'],
+    shortcuts: { macos: ['F8', '⌘Backspace', 'Delete'], windows: ['F8', 'Delete'], linux: ['F8', 'Delete'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -358,7 +367,11 @@ export const fileListCommands: CommandSource[] = [
     showInPalette: true,
     // Each delete-to-trash key with Shift, Total Commander's way (`⇧F8`, `⇧Delete`),
     // plus Finder's "Delete Immediately" (`⌥⌘⌫`). The menu accelerator stays `⇧F8`.
-    shortcuts: ['⇧F8', '⇧Delete', '⌘⌥Backspace'],
+    shortcuts: {
+      macos: ['⇧F8', '⇧Delete', '⌘⌥Backspace'],
+      windows: ['Shift+F8', 'Shift+Delete'],
+      linux: ['Shift+F8', 'Shift+Delete'],
+    },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -369,10 +382,10 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.editUndoTrash.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.editUndoTrash.description',
-    keywords: ['undo', 'trash', 'bin', 'restore', 'put back', 'recover', 'deleted'],
+    keywords: ['undo', 'trash', 'bin', 'recycle bin', 'restore', 'put back', 'recover', 'deleted'],
     // Offered only while there's a trash to undo, and named after it, the way the Edit menu
     // item greys out and relabels itself.
     paletteCondition: 'trashUndoAvailable',
@@ -385,21 +398,21 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileGoToTrash.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileGoToTrash.description',
-    keywords: ['trash', 'bin', 'deleted', 'recover', 'restore', 'goto'],
+    keywords: ['trash', 'bin', 'recycle bin', 'deleted', 'recover', 'restore', 'goto'],
   },
   {
     id: 'file.showInFinder',
-    nameKey: isMacOS() ? 'commands.fileShowInFinder.mac.label' : 'commands.fileShowInFinder.other.label',
+    nameKey: 'commands.fileShowInFileManager.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘⌥O'],
+    shortcuts: { macos: ['⌘⌥O'], windows: ['Ctrl+Shift+E'], linux: ['Ctrl+Shift+E'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
-    // macOS only: the known-terminals table and its launch recipes are a macOS
+    // Behind `openTerminalHere`: the known-terminals table and its launch recipes are a macOS
     // vocabulary, and there's no Linux module behind the command yet.
     // F9 first: it's the F-key bar's slot, so the bar chip, the palette, and the
     // menu all show it. ⌘⌥T stays as a second binding, written Command-then-Option
@@ -407,8 +420,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'file.openTerminalHere',
     nameKey: 'commands.fileOpenTerminalHere.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: isMacOS() ? ['F9', '⌘⌥T'] : [],
+    needsCapability: 'openTerminalHere',
+    showInPalette: true,
+    shortcuts: { macos: ['F9', '⌘⌥T'], windows: ['F9'], linux: ['F9'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileOpenTerminalHere.description',
     keywords: ['terminal', 'shell', 'console', 'cd', 'iterm', 'ghostty', 'warp'],
@@ -418,7 +432,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileCopyPath.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘⌥C'],
+    shortcuts: { macos: ['⌘⌥C'], windows: ['Ctrl+Shift+C'], linux: ['Ctrl+Shift+C'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -426,7 +440,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileCopyCurrentDirectoryPath.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -434,7 +448,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.fileCopyFilename.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -444,7 +458,7 @@ export const fileListCommands: CommandSource[] = [
     showInPalette: true,
     // Only where the focused pane's volume can mint one (S3 today), by capability.
     paletteCondition: 'focusedPaneSharesLinks',
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileCopyShareLink.description',
   },
@@ -455,7 +469,7 @@ export const fileListCommands: CommandSource[] = [
     showInPalette: true,
     // Only where the focused pane's volume can mint one (S3 today), by capability.
     paletteCondition: 'focusedPaneSharesLinks',
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileCopyShareLinkOneDay.description',
   },
@@ -466,27 +480,31 @@ export const fileListCommands: CommandSource[] = [
     showInPalette: true,
     // Only where the focused pane's volume can mint one (S3 today), by capability.
     paletteCondition: 'focusedPaneSharesLinks',
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileCopyShareLinkOneHour.description',
   },
   {
     id: 'file.getInfo',
-    nameKey: isMacOS() ? 'commands.fileGetInfo.mac.label' : 'commands.fileGetInfo.other.label',
+    nameKey: 'commands.fileGetInfo.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: isMacOS() ? ['⌘I'] : [],
+    needsCapability: 'getInfo',
+    showInPalette: true,
+    // Off macOS it's a Properties dialog's key, `Alt+Enter` (Explorer and the Linux file
+    // managers); `Ctrl+I` is Switch pane's there.
+    shortcuts: { macos: ['⌘I'], windows: ['Alt+Enter'], linux: ['Alt+Enter'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
     id: 'file.quickLook',
-    nameKey: isMacOS() ? 'commands.fileQuickLook.mac.label' : 'commands.fileQuickLook.other.label',
+    nameKey: 'commands.fileQuickLook.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
+    needsCapability: 'quickLook',
+    showInPalette: true,
     // ⇧Space matches the menu accelerator. key-capture.ts maps `' '` → 'Space',
     // and registry shortcuts use that same `⇧Space` form (no separator) for the
     // Tier-1 dispatcher and the menu-accelerator sync to agree.
-    shortcuts: isMacOS() ? ['⇧Space'] : [],
+    shortcuts: sameOnAll('⇧Space'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -497,7 +515,7 @@ export const fileListCommands: CommandSource[] = [
     // Finder's own combo for the same thing. `⌃` is nearly unused here (only
     // `⌃Tab` / `⌃⇧Tab`), and `#lib/context-menu-ownership.ts` listens for the DOM
     // `contextmenu` event rather than a keydown, so nothing else wants it.
-    shortcuts: ['⌃Enter'],
+    shortcuts: { macos: ['⌃Enter'], windows: ['Shift+F10', 'Ctrl+Enter'], linux: ['Shift+F10', 'Ctrl+Enter'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileContextMenu.description',
   },
@@ -505,8 +523,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'cloud.makeOffline',
     nameKey: 'commands.cloudMakeOffline.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'cloudFileActions',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.cloudMakeOffline.description',
   },
@@ -514,8 +533,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'cloud.removeDownload',
     nameKey: 'commands.cloudRemoveDownload.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'cloudFileActions',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.cloudRemoveDownload.description',
   },
@@ -523,8 +543,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'cloud.openInGoogleDrive',
     nameKey: 'commands.cloudOpenInGoogleDrive.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'cloudFileActions',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.cloudOpenInGoogleDrive.description',
   },
@@ -532,8 +553,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'cloud.copyGoogleDriveLink',
     nameKey: 'commands.cloudCopyGoogleDriveLink.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'cloudFileActions',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.cloudCopyGoogleDriveLink.description',
   },
@@ -541,8 +563,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'cloud.askGemini',
     nameKey: 'commands.cloudAskGemini.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'cloudFileActions',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.cloudAskGemini.description',
   },
@@ -552,7 +575,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.resticForgetPassword.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.resticForgetPassword.description',
   },
@@ -565,8 +588,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'tags.toggleGrey',
     nameKey: 'commands.tagsToggleGrey.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.tagsToggleGrey.description',
   },
@@ -574,8 +598,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'tags.toggleGreen',
     nameKey: 'commands.tagsToggleGreen.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.tagsToggleGreen.description',
   },
@@ -583,8 +608,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'tags.togglePurple',
     nameKey: 'commands.tagsTogglePurple.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.tagsTogglePurple.description',
   },
@@ -592,8 +618,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'tags.toggleBlue',
     nameKey: 'commands.tagsToggleBlue.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.tagsToggleBlue.description',
   },
@@ -601,8 +628,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'tags.toggleYellow',
     nameKey: 'commands.tagsToggleYellow.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.tagsToggleYellow.description',
   },
@@ -610,8 +638,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'tags.toggleRed',
     nameKey: 'commands.tagsToggleRed.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.tagsToggleRed.description',
   },
@@ -619,8 +648,9 @@ export const fileListCommands: CommandSource[] = [
     id: 'tags.toggleOrange',
     nameKey: 'commands.tagsToggleOrange.label',
     scope: 'Main window/File list',
-    showInPalette: isMacOS(),
-    shortcuts: [],
+    needsCapability: 'colorTags',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.tagsToggleOrange.description',
   },
@@ -633,7 +663,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.selectionToggle.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['Space'],
+    shortcuts: sameOnAll('Space'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -641,7 +671,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.selectionToggleAndDown.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['Insert'],
+    shortcuts: sameOnAll('Insert'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.selectionToggleAndDown.description',
   },
@@ -650,7 +680,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.selectionSelectAll.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘A'],
+    shortcuts: cmdOrCtrl('⌘A'),
     whileDialogOpen: IN_TEXT_INPUTS_ONLY,
   },
   {
@@ -658,7 +688,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.selectionDeselectAll.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⌘⇧A'],
+    shortcuts: cmdOrCtrl('⌘⇧A'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
@@ -669,7 +699,7 @@ export const fileListCommands: CommandSource[] = [
     // Total Commander's invert key: whichever key types `*` on the user's layout
     // (US ⇧8, Swedish ⇧', the numpad, an AltGr-style ⌥ combo), since
     // `formatKeyCombo` names typed symbols by character.
-    shortcuts: ['*'],
+    shortcuts: sameOnAll('*'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.selectionInvert.description',
   },
@@ -685,7 +715,7 @@ export const fileListCommands: CommandSource[] = [
     // menu DISPLAYS; the file pane's keydown handler owns both, so neither is a
     // real menu accelerator (a bare-ish `⌥` combo would eat the character in
     // every text field).
-    shortcuts: ['⌥⇧=', '⌥+'],
+    shortcuts: sameOnAll('⌥⇧=', '⌥+'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.selectionSelectSameKind.description',
     // The palette alone reads this; every listing surface keeps the static name.
@@ -698,7 +728,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.selectionCompareDirectories.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['⇧F2'],
+    shortcuts: sameOnAll('⇧F2'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.selectionCompareDirectories.description',
   },
@@ -707,7 +737,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.selectionCompareDirectoriesMissing.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.selectionCompareDirectoriesMissing.description',
   },
@@ -716,7 +746,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.selectionCompareDirectoriesSize.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: [],
+    shortcuts: sameOnAll(),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.selectionCompareDirectoriesSize.description',
   },
@@ -725,7 +755,7 @@ export const fileListCommands: CommandSource[] = [
     nameKey: 'commands.selectionSelectFiles.label',
     scope: 'Main window/File list',
     showInPalette: true,
-    shortcuts: ['+'],
+    shortcuts: sameOnAll('+'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     status: getBadgeStatus('select-files'),
     descriptionKey: 'commands.selectionSelectFiles.description',
@@ -738,7 +768,7 @@ export const fileListCommands: CommandSource[] = [
     // Total Commander's `-`: the main-row key and the numpad one, whatever Shift
     // the layout needs to type it (`formatKeyCombo` names typed symbols by
     // character). The menu only displays it: no ⌘ / ⌃ / ⌥, so no accelerator.
-    shortcuts: ['-'],
+    shortcuts: sameOnAll('-'),
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     status: getBadgeStatus('select-files'),
     descriptionKey: 'commands.selectionDeselectFiles.description',

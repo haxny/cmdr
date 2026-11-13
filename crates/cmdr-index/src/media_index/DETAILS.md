@@ -3,8 +3,8 @@
 Image-ML enrichment: makes a volume's images searchable by their content. This doc covers what's SUBSYSTEM-WIDE (the
 numbered decision log, the port rationale, the GC safety argument, the coverage/scope model) plus the top-level files no
 area subdir owns; each area documents itself. What's still unbuilt is in GitHub issues: faces
-[#223](https://github.com/vdavid/cmdr/issues/223) and [#224](https://github.com/vdavid/cmdr/issues/224), captions
-[#225](https://github.com/vdavid/cmdr/issues/225).
+[#223](https://github.com/getcmdr/cmdr/issues/223) and [#224](https://github.com/getcmdr/cmdr/issues/224), captions
+[#225](https://github.com/getcmdr/cmdr/issues/225).
 
 Read this before any non-trivial work here: editing, planning, reorganizing, or advising.
 
@@ -84,7 +84,7 @@ on `file_id` (`store/DETAILS.md`), and the staleness key is `(path, mtime, size)
 Everything the models compute (OCR text, tags, embeddings, detections, computed clusters) is disposable and lives in
 `media.db`. Human work (face names and merge/split/"not this person" corrections, once faces exist) must survive a
 `media.db` wipe, so it goes in a SEPARATE durable store. That store and its conservative re-attach rules are unbuilt;
-their design is in [#224](https://github.com/vdavid/cmdr/issues/224).
+their design is in [#224](https://github.com/getcmdr/cmdr/issues/224).
 
 - **The compatibility key is an enrichment-provenance stamp, not a bare model id:**
   `{model id + version, Core ML / OS version, tag-taxonomy version}`. A `.mlmodelc` recompiles per OS version and Neural
@@ -148,7 +148,7 @@ zip-slip guard, SHA-256 verification BEFORE unpacking, and a gate distinct from 
 ### Decision 10: the cloud sees image-derived text only through the agent's consent gate
 
 Everything runs on-device by default. The one planned cloud path (optional LLM captions) goes through the shipped
-`agent/` stack behind its own explicit egress consent ([#225](https://github.com/vdavid/cmdr/issues/225)).
+`agent/` stack behind its own explicit egress consent ([#225](https://github.com/getcmdr/cmdr/issues/225)).
 
 - **Image-derived text is sensitive content, not metadata:** a passport scan's OCR snippet IS the passport number. So
   the photo-search agent and MCP tools return a text-only DTO that structurally can't carry image bytes (enforced by a
@@ -204,6 +204,12 @@ Three deletion paths bypass this completed-scan edge, each for a reason the edge
 and the reclaim prune (both USER-EXPLICIT, settings-derived — § Per-folder photo-search exclude, `scheduler/DETAILS.md`
 § Reclaim space), and the live-tick scoped GC (INDEX-CONFIRMED, scoped to the touched dirs — `scheduler/DETAILS.md` §
 Live enrichment). None may run the whole-store `gc_targets` outside a completed pass.
+
+One more removal sits outside GC altogether, and never runs on macOS: a shipped build with no image engine
+(`scheduler/lifecycle.rs::retire_media_without_an_engine`) deletes every volume's `media-*.db` at launch, through
+`volume_files::remove_every_media_store`. Before #943 the test fake was that platform's backend, so every row there is
+text made up from file names, and no engine can ever enrich it honestly (#1001). It's PLATFORM-derived, not
+settings-derived, and it takes nothing a real engine wrote.
 
 ## The image-qualification predicate (`predicate.rs`)
 
@@ -364,9 +370,9 @@ folder is an O(entries) index walk, so it's cached per volume (`coverage::get_or
 threshold is applied cheaply by intersecting the scores with it — a debounced drag only re-runs the CACHED importance
 read (§ The importance score cache) + `covered_in_scope` (pure, unit-tested; it dispatches on the scope, so the count
 follows the same rule the enrichment gate does — § The indexing scope). `pending` is `true` when any enabled requested
-volume isn't ready (still scanning / not yet scored), so the UI voices "naspi still scanning" rather than a confident
-wrong number. `media_index_volume_state` carries `qualifying_count: Option<u64>` (the honest denominator for "12,000 of
-38,900 images"); ETA math lives UI-side off `(enriched_count, qualifying_count)`.
+volume isn't ready (still scanning / not yet scored), so the UI voices "testshare still scanning" rather than a
+confident wrong number. `media_index_volume_state` carries `qualifying_count: Option<u64>` (the honest denominator for
+"12,000 of 38,900 images"); ETA math lives UI-side off `(enriched_count, qualifying_count)`.
 
 **Counting is a SINK over the walk, never a materialized list.** `enrich::for_each_qualifying_image` is the one walk
 shape (`scheduler/DETAILS.md` § The walk); `coverage::count_qualifying_images` aggregates straight into
@@ -722,8 +728,8 @@ than code):
 
 ❗ `media_index Decision N` (and a bare `Decision N` inside `media_index/`) is a different scheme: § "Key decisions"
 above. A spelled-out `M4a` / `M4b` means faces and `M5` means LLM captions, both open (faces
-[#223](https://github.com/vdavid/cmdr/issues/223) and [#224](https://github.com/vdavid/cmdr/issues/224), captions
-[#225](https://github.com/vdavid/cmdr/issues/225)).
+[#223](https://github.com/getcmdr/cmdr/issues/223) and [#224](https://github.com/getcmdr/cmdr/issues/224), captions
+[#225](https://github.com/getcmdr/cmdr/issues/225)).
 
 The durable account of everything those milestones built is this file and the `CLAUDE.md` / `DETAILS.md` pairs beneath
 it; neither wiped plan is needed to understand any of it. ❌ Don't add a new bare `plan M<n>` comment: name the thing
@@ -744,7 +750,7 @@ listener. Fine at a few-volumes scale, but it scales per mounted volume — note
   the text tower stays fp (~184 MB; its 8-bit inference NaNs). Down from ~392 MB non-palettized. Numbers:
   `clip/install.rs`.
 - **Later:** faces (detect/embed/cluster/name), the durable identity store, LLM captions, and MTP on-demand enrichment:
-  [#223](https://github.com/vdavid/cmdr/issues/223) to [#226](https://github.com/vdavid/cmdr/issues/226).
+  [#223](https://github.com/getcmdr/cmdr/issues/223) to [#226](https://github.com/getcmdr/cmdr/issues/226).
 
 ## Testing
 

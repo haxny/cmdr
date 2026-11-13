@@ -276,7 +276,7 @@ sudo apt remove cmdr              # to uninstall
 ```
 
 The launcher entry comes from `apps/desktop/src-tauri/linux/cmdr.desktop.hbs`, wired up through `bundle.linux.deb` in
-`tauri.conf.json`. That's what puts Cmdr in a real file-manager category instead of the default catch-all.
+`tauri.linux.conf.json`. That's what puts Cmdr in a real file-manager category instead of the default catch-all.
 
 **Gotcha: don't run `pnpm check bindings-fresh` on Linux.** `pnpm bindings:regen` exports `bindings.ts` from whatever
 the host platform's `cfg` gates compile, so on Linux every macOS-only IPC command regenerates as its
@@ -378,7 +378,7 @@ See the ngrok generic tooling doc for API recipes.
 ## API server local dev
 
 To run the API server locally (for testing license activation, generating test keys, etc.), you need a `.dev.vars` file
-with Paddle and Resend secrets. See the [API server README](apps/api-server/README.md#local-development) for the full
+with Paddle and SMTP2Go secrets. See the [API server README](apps/api-server/README.md#local-development) for the full
 setup. Ask a maintainer for the current values if you don't have dashboard access.
 
 ## Self-hosted GitHub Actions macOS runner (maintainers)
@@ -387,7 +387,7 @@ The release workflow runs on a self-hosted macOS runner and can save a bunch of 
 
 To set one up:
 
-1. Go to [repo](https://github.com/vdavid/cmdr) → **Settings** → **Actions** → **Runners** → **New self-hosted runner**
+1. Go to [repo](https://github.com/getcmdr/cmdr) → **Settings** → **Actions** → **Runners** → **New self-hosted runner**
 2. Select **macOS** and **ARM64**
 3. Follow GitHub's instructions to download, configure, and register the runner, and run it to test it works.
 4. Quit it, then install it as a launchd service so it starts on boot:

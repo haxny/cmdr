@@ -498,7 +498,37 @@ pub(in crate::indexing) async fn run_live_event_loop(
 /// directory's creation event would fail `resolve_path()` and be silently
 /// skipped ("parent not in DB"). Without Phase 1.5, renames are processed as
 /// delete+insert, which clears the renamed dir's `dir_stats`.
+///
+/// **Blocking, so it runs inside `tokio::task::block_in_place`.** A batch
+/// `lstat`s each path and reads SQLite (a busy read waits up to the 5 s
+/// `busy_timeout`), and its callers are async loops on the shared runtime: a slow
+/// batch hands its worker's core to another thread instead of pinning a runtime
+/// worker. ERR-P4GWB logged batches of 3.6 s and 6.3 s under download churn while
+/// the whole runtime starved. Wrapping it here, not at each call site, means no
+/// loop can forget it.
 pub(in crate::indexing) fn process_live_batch(
+    pending_events: &mut HashMap<String, watcher::FsChangeEvent>,
+    reconciler: &mut EventReconciler,
+    space: &IndexPathSpace,
+    conn: &Connection,
+    writer: &IndexWriter,
+    pending_origins: &mut HashSet<String>,
+    observers: &mut BatchObservers,
+) {
+    tokio::task::block_in_place(|| {
+        process_live_batch_blocking(
+            pending_events,
+            reconciler,
+            space,
+            conn,
+            writer,
+            pending_origins,
+            observers,
+        );
+    });
+}
+
+fn process_live_batch_blocking(
     pending_events: &mut HashMap<String, watcher::FsChangeEvent>,
     reconciler: &mut EventReconciler,
     space: &IndexPathSpace,

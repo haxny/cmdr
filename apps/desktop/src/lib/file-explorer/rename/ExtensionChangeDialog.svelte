@@ -4,6 +4,7 @@
     import Checkbox from '#lib/ui/Checkbox.svelte'
     import { setSetting } from '#lib/settings/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
 
     interface Props {
         /** The extension before the rename, no dot; `''` when the name had none. */
@@ -12,11 +13,13 @@
         newExtension: string
         /** A folder (a macOS package, since only those have extensions) words its consequence differently. */
         isDirectory?: boolean
+        /** Who started the rename, when it was a guarded caller: they chose the new extension. */
+        startedBy?: ToolInitiator
         onKeepOld: () => void
         onUseNew: () => void
     }
 
-    const { oldExtension, newExtension, isDirectory = false, onKeepOld, onUseNew }: Props = $props()
+    const { oldExtension, newExtension, isDirectory = false, startedBy, onKeepOld, onUseNew }: Props = $props()
 
     // Three different changes, each worded on its own so nothing ever reads "Use ." or "to “.”".
     const kind = $derived(isDirectory ? 'folder' : 'file')
@@ -58,6 +61,7 @@
 <ModalDialog
     titleId="extension-change-title"
     dialogId="extension-change"
+    {startedBy}
     role="alertdialog"
     ariaDescribedby="extension-change-description"
     onkeydown={handleKeydown}

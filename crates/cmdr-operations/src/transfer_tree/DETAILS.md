@@ -2,7 +2,7 @@
 
 Read this before any non-trivial work here. Must-knows: `CLAUDE.md`. What the tree promises the person watching it, and
 the frontend half: `apps/desktop/src/lib/file-operations/transfer-tree/DETAILS.md`. Issue:
-[#382](https://github.com/vdavid/cmdr/issues/382).
+[#382](https://github.com/getcmdr/cmdr/issues/382).
 
 **Budget for a million-file job**: ≤ 64 B per node in memory (below), freed when its dialog closes after the operation
 settles (at most 10 minutes later); ≤ 200 rows per view answer and ≤ 2,000 hand toggles each way per request; O(depth)
@@ -139,7 +139,7 @@ a subtree-at-once report holds for as long as the subtree is big.
 
 The other reader is `cmdr://state`: each running or paused operation row asks for
 `TransferTreeViewRequest::following_the_work()` (no toggles, `Follow { lead: 0 }`, `MAX_LIMIT` rows) and renders its
-active files grouped by folder (`mcp/resources/DETAILS.md`, the `activeFolders:` paragraph).
+active files grouped by folder (`tools/resources/DETAILS.md`, the `activeFolders:` paragraph).
 
 ## How drivers report (`report.rs`)
 

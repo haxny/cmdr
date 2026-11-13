@@ -5,6 +5,10 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
+[package.metadata.cmdr]
+# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
+platforms = ["linux", "macos"]
+
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -54,6 +58,10 @@ tokio-util = { version = "0.7.18", default-features = false }
 # the way a listing does). Its own crate, so code that only orders names (the
 # write engine's tree order) needn't depend on the listing engine.
 cmdr-collation = { path = "../cmdr-collation" }
+# What a pane asks to sort by (`SortColumn`, `SortOrder`, `DirectorySortMode`),
+# re-exported at the root. Its own crate so the menu bar names a sort without
+# linking this engine.
+cmdr-sort = { path = "../cmdr-sort" }
 # The stall watch polls every read of a volume at once (`FuturesUnordered`).
 futures-util = "0.3"
 # Fuzzy matcher for the in-directory "type to jump" feature (`fuzzy_jump.rs`).
@@ -71,7 +79,7 @@ cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
 # `#[tokio::test]` with a multi-threaded flavor, and `start_paused` clocks.
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
 # Unique volume and listing ids for the tests that share a real registry slot.
-uuid = { version = "1.29.0", features = ["v4"] }
+uuid = { version = "1.29.1", features = ["v4"] }
 # The stall probe's symlink cells need a real directory to resolve through.
 tempfile = "3"
 # The `errno`s a stalled network read fails with (`ENOTCONN`, `ETIMEDOUT`).

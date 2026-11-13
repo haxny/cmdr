@@ -20,7 +20,8 @@
  * duplicated: command grouping in `keyboard-shortcuts-grouping`, conflict
  * classification in `keyboard-shortcuts-banner`.
  */
-import { commands } from '#lib/commands/command-registry.js'
+import { commands, listedCommands } from '#lib/commands/command-registry.js'
+import { getPlatform, hasCapability, isMacOS } from '#lib/platform/index.js'
 import { searchAllCommands } from '#lib/commands/fuzzy-search.js'
 import {
   getEffectiveShortcuts,
@@ -31,16 +32,30 @@ import {
   resetShortcut,
   resetAllShortcuts,
   capturedKeyCombo,
+  formatChord,
   isModifierKey,
-  isMacOS,
+  typingRefusal,
   findConflictsForShortcut,
   getConflictingCommandIds,
   getConflictCount,
+  toCanonicalShortcut,
+  toDisplayModifiers,
 } from '#lib/shortcuts/index.js'
 import { confirmDialog } from '#lib/utils/confirm-dialog.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { dependOn } from '#lib/utils/reactivity.js'
 import { groupCommandsByScope } from './keyboard-shortcuts-grouping'
-import { classifyConflict, classifySystemShortcut, type ConflictKind } from './keyboard-shortcuts-banner'
+import {
+  classifyConflict,
+  classifyMenuBarMnemonic,
+  classifySystemShortcut,
+  type ConflictKind,
+} from './keyboard-shortcuts-banner'
+import { getMenuBarTitleMnemonics } from '#lib/tauri-commands/index.js'
+import type { BarTitleMnemonic } from '#lib/ipc/bindings.js'
+import { getAppLogger } from '#lib/logging/logger.js'
+
+const log = getAppLogger('shortcuts')
 
 /** The combo being captured plus its classification (drives the conflict banner). */
 export interface ConflictWarning {
@@ -81,6 +96,21 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
   // The captured combo plus its classification (native → reserved-by-macOS,
   // Cancel-only; normal → resolvable Remove/Keep/Cancel). See keyboard-shortcuts-banner.ts.
   let conflictWarning = $state<ConflictWarning | null>(null)
+  // The menu bar titles' `Alt+<letter>` keys in the UI language (Linux), read fresh as each edit
+  // starts, so a language switch since the last one counts.
+  let menuBarMnemonics: readonly BarTitleMnemonic[] = []
+
+  function refreshMenuBarMnemonics(): void {
+    if (getPlatform() !== 'linux') return
+    void getMenuBarTitleMnemonics()
+      .then((mnemonics) => {
+        menuBarMnemonics = mnemonics
+      })
+      .catch((error: unknown) => {
+        // Only the warning goes missing; the recorder works the same.
+        log.warn("Couldn't read the menu bar's mnemonics for the shortcut recorder: {error}", { error })
+      })
+  }
 
   // Reactivity trigger for shortcut changes. The component subscribes to
   // `onShortcutChange` in an `$effect` and bumps this so the derivations below
@@ -115,7 +145,7 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
   const filteredCommands = $derived.by(() => {
     dependOn(shortcutChangeCounter) // Trigger on shortcut changes
 
-    let cmds = [...commands]
+    let cmds = listedCommands()
 
     // Filter by name search. `searchAllCommands`, not `searchCommands`: this section
     // renders the full registry, so the search must cover the same set (palette-only
@@ -148,8 +178,10 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
   // The global go-to-latest hotkey is a bespoke row (its binding lives in
   // settings.json, not shortcuts.json — see `GlobalShortcutRow.svelte`). It
   // shows whenever there's no active filter, or the name filter matches its
-  // label. The key filter doesn't apply (we don't index its combo here).
+  // label. The key filter doesn't apply (we don't index its combo here). It needs an
+  // OS that fires a shortcut from any app (`globalShortcuts`: not a Wayland session).
   const showGlobalGoToLatestRow = $derived.by(() => {
+    if (!hasCapability('globalShortcuts')) return false
     if (activeFilter === 'modified' || activeFilter === 'conflicts') return false
     if (keySearchQuery.trim()) return false
     if (!nameSearchQuery.trim()) return true
@@ -178,15 +210,28 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
     if (confirmTimeout) {
       clearTimeout(confirmTimeout)
     }
+    // This key replaces the last one, so the last one's banner no longer applies.
+    conflictWarning = null
 
     // Check for conflicts (editingShortcut is guaranteed non-null here due to early return)
     const currentEditCommandId = editingShortcut.commandId
     const command = commands.find((c) => c.id === currentEditCommandId)
     if (command) {
+      // Typing takes this key first, so no in-app or system clash matters.
+      const refusal = typingRefusal(combo, command.scope)
+      if (refusal) {
+        conflictWarning = { shortcut: combo, conflict: { kind: refusal } }
+        return
+      }
+
       const conflicts = findConflictsForShortcut(combo, command.scope, command.id)
-      // In-app conflicts take priority; with none, still warn when macOS
-      // itself usually owns the combo (Spotlight, Mission Control, …).
-      const conflict = classifyConflict(conflicts) ?? classifySystemShortcut(combo)
+      // In-app conflicts take priority; with none, still warn when the OS
+      // (or a Linux desktop) usually takes the combo (Spotlight, Alt+Tab, …).
+      // A bar title's `Alt+<letter>` on Linux next: the menu takes it outside a dialog.
+      const conflict =
+        classifyConflict(conflicts) ??
+        classifyMenuBarMnemonic(combo, command.scope, menuBarMnemonics) ??
+        classifySystemShortcut(combo)
       if (conflict) {
         conflictWarning = { shortcut: combo, conflict }
         return // Don't auto-save, wait for user decision
@@ -282,6 +327,7 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
     editingShortcut = { commandId, index: getEffectiveShortcuts(commandId).length }
     pendingKey = ''
     conflictWarning = null
+    refreshMenuBarMnemonics()
   }
 
   function handleRemoveShortcutAtIndex(commandId: string, index: number) {
@@ -293,7 +339,11 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
   }
 
   async function handleResetAll() {
-    const confirmed = await confirmDialog('Reset all keyboard shortcuts to their defaults?', 'Reset keyboard shortcuts')
+    const confirmed = await confirmDialog(
+      tString('shortcuts.section.resetAllConfirm'),
+      tString('shortcuts.section.resetAllConfirmTitle'),
+      tString('shortcuts.section.resetAllConfirmButton'),
+    )
     if (confirmed) {
       await resetAllShortcuts()
     }
@@ -304,6 +354,7 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
     editingShortcut = { commandId, index }
     pendingKey = ''
     conflictWarning = null
+    refreshMenuBarMnemonics()
   }
 
   /** Clicking the synthetic add-slot pill resets the in-progress capture. */
@@ -346,21 +397,13 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
     return true
   }
 
-  /** Build the display string for the modifiers currently held (platform-aware). */
+  /**
+   * The modifiers currently held, in the platform's canonical spelling (`formatChord`, the token
+   * writer `formatKeyCombo` uses), so the live value is a prefix of the stored combos it filters:
+   * `Super`, never `Win`, for the Meta key off macOS.
+   */
   function formatModifiers(event: KeyboardEvent): string {
-    const parts: string[] = []
-    if (isMacOS()) {
-      if (event.metaKey) parts.push('⌘')
-      if (event.ctrlKey) parts.push('⌃')
-      if (event.altKey) parts.push('⌥')
-      if (event.shiftKey) parts.push('⇧')
-    } else {
-      if (event.ctrlKey) parts.push('Ctrl')
-      if (event.altKey) parts.push('Alt')
-      if (event.shiftKey) parts.push('Shift')
-      if (event.metaKey) parts.push('Win')
-    }
-    return isMacOS() ? parts.join('') : parts.join('+')
+    return formatChord(event, '')
   }
 
   function handleKeyFilterKeyDown(event: KeyboardEvent) {
@@ -402,7 +445,7 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
         // If the value is only modifiers (no regular key), clear it
         const isOnlyModifiers = isMacOS()
           ? /^[⌘⌃⌥⇧]*$/.test(currentValue)
-          : /^(Ctrl\+?|Alt\+?|Shift\+?|Win\+?)*$/.test(currentValue)
+          : /^(Ctrl\+?|Alt\+?|Shift\+?|Super\+?)*$/.test(currentValue)
         if (isOnlyModifiers) {
           keySearchQuery = ''
         }
@@ -433,6 +476,13 @@ export function createKeyboardShortcutsController(getSearchQuery: () => string) 
     },
     set keySearchQuery(value: string) {
       keySearchQuery = value
+    },
+    /** What the key filter field shows (`Win` for the Windows key on Windows); the query stays canonical. */
+    get keySearchDisplay() {
+      return toDisplayModifiers(keySearchQuery)
+    },
+    set keySearchDisplay(value: string) {
+      keySearchQuery = toCanonicalShortcut(value)
     },
     get activeFilter() {
       return activeFilter

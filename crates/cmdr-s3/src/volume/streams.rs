@@ -14,7 +14,7 @@ use std::time::SystemTime;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
 use cmdr_fs::pluralize::pluralize_grouped;
-use cmdr_fs::volume::{StreamLength, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{HttpEntityVersion, SourceVersion, StreamLength, VolumeError, VolumeReadStream};
 use http::StatusCode;
 
 use super::S3Volume;
@@ -87,6 +87,9 @@ pub(super) struct S3ReadStream {
     /// The creation date and mode off the same headers (rclone's `btime` and
     /// `mode`), when a copy put them there.
     carried: CarriedMetadata,
+    /// Which object the GET read, by its ETag and length, for a copy to carry
+    /// on from after an outage (`Volume::resume_read_stream`'s default).
+    version: Option<HttpEntityVersion>,
 }
 
 impl S3ReadStream {
@@ -162,6 +165,12 @@ impl VolumeReadStream for S3ReadStream {
     fn metadata(&self, wanted: MetadataClasses) -> CarriedMetadata {
         self.carried.clone().restricted_to(wanted)
     }
+
+    fn source_version(&self) -> Option<SourceVersion> {
+        self.version
+            .clone()
+            .map(|version| SourceVersion::comparable(version, HttpEntityVersion::is_same_as))
+    }
 }
 
 impl S3Volume {
@@ -180,8 +189,12 @@ impl S3Volume {
         );
         let modified_at = stored_mtime(opened.header(MTIME_HEADER), opened.header("last-modified"));
         let carried = carried_from_headers(opened.header(BTIME_HEADER), opened.header(MODE_HEADER));
+        let version_of = |total: Option<u64>| {
+            total.and_then(|total| HttpEntityVersion::of(opened.header("etag"), opened.header("last-modified"), total))
+        };
         match answered {
             Answered::Window { total, skip } => Ok(S3ReadStream {
+                version: version_of(total),
                 body: Some(opened),
                 total,
                 size_hint: None,
@@ -193,6 +206,7 @@ impl S3Volume {
                 carried,
             }),
             Answered::PastTheEnd { total } => Ok(S3ReadStream {
+                version: version_of(total),
                 body: None,
                 total,
                 size_hint: None,
@@ -246,6 +260,7 @@ impl S3Volume {
             path: remote,
             modified_at: None,
             carried: CarriedMetadata::default(),
+            version: None,
         };
         let mut out = Vec::with_capacity(len);
         while out.len() < len {

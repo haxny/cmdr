@@ -10,24 +10,21 @@
  * native menu accelerator). This test fails loudly if that happens.
  */
 
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { getEffectiveShortcuts } from '#lib/shortcuts/shortcuts-store.js'
 import { formatKeyCombo } from '#lib/shortcuts/key-capture.js'
 import { initShortcutDispatch, lookupCommand, destroyShortcutDispatch } from '#lib/shortcuts/shortcut-dispatch.js'
 
-// These modules read the platform (`isMacOS()`, userAgent-based) only at call time, never
-// at module load, so a static import is safe: the mock below is active before any of them run.
-const navigatorSpy = vi.spyOn(globalThis, 'navigator', 'get')
-beforeAll(() => {
-  // Force the macOS branch of isMacOS() for both the shortcut-map build (toPlatformShortcut)
-  // and formatKeyCombo, so they agree the way they do on a real Mac.
-  navigatorSpy.mockReturnValue({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' } as Navigator)
-})
-afterAll(() => navigatorSpy.mockReset())
+// These modules read the platform (`isMacOS()`) only at call time, never
+// at module load, so a static import is safe: the platform below is set before any of them run.
+// macOS for both the shortcut-map build (the registry's macOS arm) and formatKeyCombo, so they agree
+// the way they do on a real Mac.
+beforeAll(() => withPlatform('macos'))
 
 describe('log.operationLog default shortcut (⌘⌥L)', () => {
   it('a real Option+Command+L keydown resolves to log.operationLog', () => {
-    // The registry default, converted to the active platform (macOS: unchanged).
+    // The registry's default for the active platform.
     expect(getEffectiveShortcuts('log.operationLog')).toEqual(['⌘⌥L'])
 
     // The string a genuine keypress produces must match that exactly.

@@ -36,10 +36,12 @@ pre-measured column width agree: don't re-inline the decision in any of them.
   that dir) and whether THIS row's ground is being walked. The `'scanning'` tooltip is "Sizes appear as the scan
   progresses", so a fresh install reads as quietly working rather than `Scanning...` on every row. Freshness-stale
   (`'size-stale'`) renders exactly like `'size'`: no glyph, no muting, with the staleness voiced by the per-drive
-  freshness badge and the tooltip's stale line (see `#lib/indexing/DETAILS.md` § Honest size rendering). The per-dir
-  flag rides `DirStats.recursiveSizePending`, copied onto entries by `updateIndexSizesInPlace` / `applyFolderSizes` /
-  `createParentEntry` (backend: `indexing/read/pending_sizes.rs`). The backend already debounces it (on after 2 s of
-  continuous updating, up for at least 1 s), so ❌ don't add a frontend delay on top.
+  freshness badge and the tooltip's stale line (see `#lib/indexing/DETAILS.md` § Honest size rendering). A drive paused
+  for disk space is the exception: every shown folder size gets a warning glyph (`showsPausedSizeWarning`, same
+  section), which the measurer reserves via `sizesPaused`. The per-dir flag rides `DirStats.recursiveSizePending`,
+  copied onto entries by `updateIndexSizesInPlace` / `applyFolderSizes` / `createParentEntry` (backend:
+  `indexing/read/pending_sizes.rs`). The backend already debounces it (on after 2 s of continuous updating, up for at
+  least 1 s), so ❌ don't add a frontend delay on top.
 
 **The walked-ground input is PER ROW, and the measurer contract follows from it.** `getWalkedGround(volumeId)` +
 `isPathAffectedByWalk` (`#lib/indexing/walked-ground.ts`) answer whether one row's folder size can move: the volume is
@@ -73,9 +75,9 @@ grid template, same fetch loop, same DOM.
 **Both views take a `loadingOverlay?: Snippet` for a slow load.** The pane passes its `LoadingIcon` once a load outlasts
 the grace period, and the view lays it over a `.row-area` wrapper around the scroller, so the header above stays. While
 it's up the scroller is `visibility: hidden` (`is-covered`): the retained rows keep their layout, so scroll and
-measurements hold, but neither paint nor reach the a11y tree, and the pane's own background shows through. The "empty
-folder" text stays hidden too. ❌ Don't render the loading view in place of the list: unmounting the list is what
-blinked the column header out on every slow navigation (`../pane/DETAILS.md` has the pane side).
+measurements hold, but neither paint nor reach the a11y tree, and the pane's own background shows through. The empty
+state stays hidden too. ❌ Don't render the loading view in place of the list: unmounting the list is what blinked the
+column header out on every slow navigation (`../pane/DETAILS.md` has the pane side).
 
 ### FullList's siblings
 
@@ -198,10 +200,25 @@ FilePane (parent)
 `BriefList` holds those three inline; `FullList` holds the same shape in `full-list-cache.svelte.ts` (`cache.entries` /
 `cache.range` / `cache.windowRows()`).
 
-Brief's manual double-click detector keys its previous click by both `listingId` and row index. A navigation can keep
-the component and its old rows mounted until the replacement range lands, so an index alone is not a row identity: row
-zero from the old listing followed quickly by row zero from the new one must remain two single clicks. Otherwise the
-second click can open the new listing's `..` row and immediately navigate back to its parent.
+Opening a row (`row-activation.ts`, shared by both views) splits by the pointer type of the row's last `pointerdown`. A
+mouse opens on `dblclick` only, so the OS's double-click speed decides. A touch or pen opens on the second of two clicks
+on the same row within 300 ms (Chrome's double-tap window), and drops a `dblclick` that follows, so the row opens once.
+**Why**: Chrome's DevTools device mode turns a double tap into two plain clicks with no `dblclick` (seen in Chrome's
+device mode, 2026-11-04; same report at github.com/Leaflet/Leaflet/issues/6777), while Playwright's touch taps do send
+one. The pointer type comes from `pointerdown`, not the `click`, because older WebKit delivers `click` as a plain
+`MouseEvent`. A click-timing detector that also ran for the mouse would open the row twice per double-click (`dblclick`
+follows the second click). The same core (`createDoublePress`) drives the pane background's go-up gesture
+(`pane/pane-pointer.ts`). Pinned by `row-activation.views.test.ts`, `pane/pane-pointer.test.ts`, and
+`apps/website/e2e/demo.spec.ts`.
+
+The double-tap detector keys its previous tap by both `listingId` and row index. A navigation can keep the component and
+its old rows mounted until the replacement range lands, so an index alone is not a row identity: row zero from the old
+listing followed quickly by row zero from the new one must remain two single taps. Otherwise the second tap can open the
+new listing's `..` row and immediately navigate back to its parent.
+
+A touch or pen held still on a row presses it as a mouse does: `row-activation.ts`'s `onPointerDown` hands the press to
+`../drag/touch-hold.ts`, which calls the view's own `handleMouseDown` (the `hold` dep) once the finger stays put, so the
+select and drag rules stay one code path. Why and how the touch drag then runs: `../drag/DETAILS.md` § Touch drags.
 
 **Key**: Data lives in the Rust listing cache (`cmdr-listing`). Frontend fetches visible ranges on-demand via
 `getFileRange(listingId, start, count, includeHidden)`.
@@ -308,11 +325,12 @@ from a full-width header, and every column would drift.
 bindings observe the BORDER box, which a scrollbar appearing doesn't move, so they kept the pre-overflow numbers. The
 action observes the content box, so a window resize, a font-scale change, and a listing that starts or stops overflowing
 all re-measure without a manual trigger. `BriefList` reads its client box through the same action. The number reaches
-CSS as `--spacing-scrollbar-width` (declared `0px` in `app.css`, overridden inline on `.header-row`), and
-`FullListHeader` spends it as `padding-right: calc(var(--spacing-md) + var(--spacing-scrollbar-width))`. The header's
-background still runs edge to edge, over the scrollbar's column, as a native list header does. It travels as a custom
-property rather than a ready-made `padding-right` so the `calc` stays in the stylesheet, and because jsdom drops an
-inline `calc()` containing a `var()` (which is why `FullListHeader.test.ts` asserts on the property).
+CSS as `--spacing-scrollbar-width` (overridden inline on `.header-row`: the lists style their bars, so the `:root` value
+`#lib/ui/scrollbar-width.ts` measures from an unstyled probe isn't theirs), and `FullListHeader` spends it as
+`padding-right: calc(var(--spacing-md) + var(--spacing-scrollbar-width))`. The header's background still runs edge to
+edge, over the scrollbar's column, as a native list header does. It travels as a custom property rather than a
+ready-made `padding-right` so the `calc` stays in the stylesheet, and because jsdom drops an inline `calc()` containing
+a `var()` (which is why `FullListHeader.test.ts` asserts on the property).
 
 **Decision**: both lists style `::-webkit-scrollbar` (`src/app-file-list.css`), so the bar is always visible while the
 list overflows and takes its own strip instead of floating over rows. **Why**: macOS overlay scrollbars fade out and
@@ -332,10 +350,24 @@ Virtual-scroll math: `.full-list`'s own `clientHeight` IS the row area, bound st
 `getVisibleItemsCountUtil`. `scrollTop` and the spacer's offset differ only by `.listbox-region`'s gutter (see the
 gutter gotcha below), which `spacerScrollTop` and `scrollToIndex` convert between. A11y: in BOTH views the listbox role
 sits on a `.listbox-region` wrapper around `.virtual-spacer`, never on the scroller, because the scroll content holds
-non-options **beside** it: Full's "Empty folder" text and both views' rename field (`../rename/RenameOverlay.svelte`).
-An empty listbox passes `aria-required-children`, a listbox holding a non-option child doesn't. `BriefList` keeps its
-empty-folder overlay outside `.brief-list` for the identical reason. ❌ Don't move any of them inside to simplify the
-layout.
+non-options **beside** it: both views' rename field (`../rename/RenameOverlay.svelte`). An empty listbox passes
+`aria-required-children`, a listbox holding a non-option child doesn't. The empty state (`EmptyFolderState.svelte`) sits
+outside the scroller for the identical reason. ❌ Don't move any of them inside to simplify the layout.
+
+### The empty state
+
+Both views render ONE `EmptyFolderState` when the listing has no rows and no load is covering them: "Empty folder", or,
+when the folder looks empty only because hidden files are off, "There are N hidden items in this folder." plus how to
+reveal them (the live `view.showHidden` binding and the View menu path, or the menu path alone once unbound). The words
+come from `empty-folder-text.ts`, which the pane's status announcer reads aloud too, so screen and speech can't drift.
+The count is the backend's `hiddenCount` (`crates/cmdr-listing/DETAILS.md` § "The hidden count"), nonzero only while the
+pane shows no rows and hides hidden files, so the views do no hidden-file logic of their own.
+
+- **Placement: absolutely laid over `.row-area`**, the box below the header in both views, so it sits mid-pane in Full
+  and Brief alike. Inside Full's `.full-list` it sat right under `..`: that's a plain block scroller, so a flex child's
+  centering did nothing. Pinned by the hidden-items cases in `full-list.a11y.test.ts` / `BriefList.a11y.test.ts`.
+- `pointer-events: none`, so a click on it still lands on the list background (double-click to the parent).
+- Debug > Components > Empty states shows all three variants.
 
 **`aria-activedescendant` names a row only when that row is RENDERED.** Both views derive the id from the rows in the
 virtual window (`visibleColumns` / `visibleFiles`), not from `cursorIndex >= 0`: the cursor legitimately points at
@@ -528,6 +560,35 @@ costs the pane no column width and the measurer reserves none for it. ❌ Don't 
 
 Brief view is unaffected (it already renders `file.name` whole). The inline rename editor's column span shrinks in this
 mode (`.col-rename.no-ext-col`) so it doesn't bleed into the Size column now that the Ext track is gone.
+
+### Narrow panes drop the date, then Ext
+
+**Decision**: a Full pane too narrow for every column drops the date first, then Ext, Finder-style; icon and Size always
+stay. `fitFullListColumns` (`full-list-column-fit.ts`) decides from the pane's own scroller `clientWidth` (so the
+splitter counts, not just the window) and the measured `columnWidths`: a column stays while Name keeps
+`FULL_NAME_MIN_WIDTH` (120 px, about 18 characters) × the text scale. **Why**: at the 950 px minimum window with the
+splitter at its 25 % limit (~240 px pane), `icon 1fr ext size date` left Name 0 px wide.
+
+- A dropped Ext behaves exactly like `showExtensionInName`: `FullList`'s `extInName` (setting OR narrow) drives the
+  cells, the grid template, the header's split Name/Ext triggers, the rename span, and the row name's restic host. A
+  dropped date drops its cells and its header cell and chevron (the date sorts stay in the header's right-click popup),
+  but the row's accessible name keeps the date phrase: a screen reader hears the same row at any pane width, and the
+  conformance report's "size and date" rows stay true.
+- ❌ Feed the fit the widths measured with the SETTING, never the fitted layout: a dropped Ext would measure `ext: 0`,
+  fit again, and flap. The measurer still measures Ext and date while they're hidden, so nothing waits when they return.
+- **A scroll never pops a column**: the fit reads `fitWidths`, `columnWidths` latched per measuring key (listing,
+  generation, every measuring setting, scale). It follows along until the visible range first moves under that key, then
+  freezes; a new key or a pane resize re-latches. **Why**: the tracks shrink-wrap the rows on screen, so scrolling from
+  folders to `.controller` files widens Ext, and a pane near a threshold dropped the date mid-scroll. Following until
+  the first move (rather than latching the first measurement) lets a navigation's retained rows hand over to the fresh
+  ones. Pinned by `FullList.narrow-pane-scroll.test.ts`.
+- Thresholds follow the latched widths, so they move with content and text size. The Ext floor (`MIN_EXT_WIDTH`, 28 px)
+  scales with text size like the measured text (`measure-column-widths.scale.test.ts`). Measured in the demo build
+  (2026-11-04, the `~` demo folder): at 100 % Ext 28, Size 46, date 113 px, so the date drops below 379 px and Ext below
+  258 px; the 950 px window split 50/50 (475 px) keeps everything. At 150 % (icon 24, Size 65, date 161) a 475 px pane
+  drops the date and a 320 px one drops Ext too.
+- Unmeasured (`clientWidth` 0) keeps the full layout. Pinned by `full-list-column-fit.test.ts`,
+  `FullList.narrow-pane.test.ts`, and `FullListHeader.test.ts`.
 
 ## Gotchas
 
@@ -728,5 +789,5 @@ facts on `FileEntry.resticMeta` (`ResticSnapshotMeta`), on the dated rows and `l
 - **`wordResticSnapshot` words all three** (`fileExplorer.restic.snapshot.*`), one line each, a line left out when the
   snapshot recorded nothing for it. Full hovers it on the Ext cell and on the name (name, blank line, facts, so a
   `showExtensionInName` user still reaches it); Brief, with no Ext cell, puts it above the folder's size tooltip.
-- **The row's accessible name says the host** right after the name, as "(Backed up from) naspolya" (WCAG 2.5.3: the Ext
+- **The row's accessible name says the host** right after the name, as "(Backed up from) testnas" (WCAG 2.5.3: the Ext
   cell is visible text), and only while the Ext column shows.

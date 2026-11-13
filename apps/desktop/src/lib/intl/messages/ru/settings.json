@@ -3,9 +3,9 @@
   "@settings.appearance.language.label": {
     "sourceHash": "a4fe652"
   },
-  "settings.appearance.language.description": "Выберите язык Cmdr. «Как в системе» использует язык вашего Mac.",
+  "settings.appearance.language.description": "{platform, select, macos {Выберите язык Cmdr. «Как в системе» использует язык вашего Mac.} windows {Выберите язык Cmdr. «Как в системе» использует язык интерфейса Windows.} other {Выберите язык Cmdr. «Как в системе» использует язык вашей системы.}}",
   "@settings.appearance.language.description": {
-    "sourceHash": "2dd7f63"
+    "sourceHash": "7ca0276"
   },
   "settings.appearance.language.opt.system": "Как в системе",
   "@settings.appearance.language.opt.system": {
@@ -47,9 +47,9 @@
   "@settings.appearance.appColor.label": {
     "sourceHash": "b1107c8"
   },
-  "settings.appearance.appColor.description": "Чтобы изменить цвет системной темы, откройте «Системные настройки > Оформление».",
+  "settings.appearance.appColor.description": "{platform, select, macos {Чтобы изменить цвет системной темы, откройте «Системные настройки > Оформление».} windows {Чтобы изменить контрастный цвет системы, откройте «Параметры > Персонализация > Цвета».} other {Чтобы изменить контрастный цвет системы, откройте настройки оформления вашей системы.}}",
   "@settings.appearance.appColor.description": {
-    "sourceHash": "7dc4ab7"
+    "sourceHash": "0045d05"
   },
   "settings.appearance.appColor.opt.system": "Цвет системной темы",
   "@settings.appearance.appColor.opt.system": {
@@ -164,9 +164,9 @@
   "@settings.listing.stripedRows.label": {
     "sourceHash": "c1537df"
   },
-  "settings.listing.stripedRows.description": "Чередовать фон строк, чтобы легче следить за строкой. Работает в подробном и кратком режимах просмотра.",
+  "settings.listing.stripedRows.description": "Чередовать фон строк, чтобы легче следить за строкой. Работает и в подробном, и в кратком режиме.",
   "@settings.listing.stripedRows.description": {
-    "sourceHash": "e95776a"
+    "sourceHash": "15c8cef"
   },
   "settings.listing.stripedRows.keywords": "полосы, полосатые, зебра, чередование, строки, фон строк, заливка, читаемость, универсальный доступ",
   "@settings.listing.stripedRows.keywords": {
@@ -212,9 +212,9 @@
   "@settings.appearance.textSize.label": {
     "sourceHash": "d68761c"
   },
-  "settings.appearance.textSize.description": "Масштаб текста и интерфейса во всем приложении. Применяется дополнительно к размеру текста универсального доступа macOS: 100 % означает «точно как в системе».",
+  "settings.appearance.textSize.description": "{platform, select, macos {Масштаб текста и интерфейса во всем приложении. Применяется дополнительно к размеру текста универсального доступа macOS: 100 % означает «точно как в системе».} other {Масштаб текста и интерфейса во всем приложении.}}",
   "@settings.appearance.textSize.description": {
-    "sourceHash": "49a0a6b"
+    "sourceHash": "c460c56"
   },
   "settings.appearance.textSize.keywords": "текст, размер, шрифт, крупнее, мельче, крупный, мелкий, масштаб, увеличение, универсальный доступ",
   "@settings.appearance.textSize.keywords": {
@@ -348,9 +348,9 @@
   "@settings.listing.showHiddenFiles.label": {
     "sourceHash": "b5ede7f"
   },
-  "settings.listing.showHiddenFiles.description": "Показывать файлы с точкой в начале имени (например, .zshrc) и объекты, скрытые системой. Действует на обе панели.",
+  "settings.listing.showHiddenFiles.description": "{platform, select, macos {Показывать файлы с точкой в начале имени (например, .zshrc) и объекты, скрытые системой. Действует на обе панели.} windows {Показывать файлы с точкой в начале имени (например, .zshrc) и объекты, скрытые системой. Действует на обе панели.} other {Показывать файлы с точкой в начале имени (например, .bashrc) и объекты, скрытые системой. Действует на обе панели.}}",
   "@settings.listing.showHiddenFiles.description": {
-    "sourceHash": "8e77c67"
+    "sourceHash": "2526fb4"
   },
   "settings.listing.showHiddenFiles.keywords": "скрытые, невидимые, системные, файлы с точкой, показать, показывать",
   "@settings.listing.showHiddenFiles.keywords": {
@@ -484,9 +484,13 @@
   "@settings.fileOperations.pasteClipboardAsFile.label": {
     "sourceHash": "bf8c48d"
   },
-  "settings.fileOperations.pasteClipboardAsFile.description": "Действие ⌘V в папке, когда в буфере обмена текст, изображение или PDF вместо скопированных файлов.",
-  "@settings.fileOperations.pasteClipboardAsFile.description": {
-    "sourceHash": "7513ae5"
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": "Что делает {combo} в папке, когда в буфере обмена не скопированные файлы, а текст, изображение или PDF.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithKey": {
+    "sourceHash": "446ff1a"
+  },
+  "settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": "Что происходит при вставке в папку, когда в буфере обмена не скопированные файлы, а текст, изображение или PDF.",
+  "@settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey": {
+    "sourceHash": "4f57260"
   },
   "settings.fileOperations.pasteClipboardAsFile.opt.doNothing": "Ничего не делать",
   "@settings.fileOperations.pasteClipboardAsFile.opt.doNothing": {
@@ -504,17 +508,41 @@
   "@settings.fileOperations.pasteClipboardAsFile.keywords": {
     "sourceHash": "3e077e3"
   },
-  "settings.fileOperations.skipConfirmation.label": "Копировать и перемещать без подтверждения, в том числе в Корзину",
+  "settings.fileOperations.macOnlyFiles.label": "Пропускать скрытые файлы только для Mac",
+  "@settings.fileOperations.macOnlyFiles.label": {
+    "sourceHash": "be693c6"
+  },
+  "settings.fileOperations.macOnlyFiles.description": "Пропускает файлы .DS_Store и ._* при копировании, перемещении или сжатии.",
+  "@settings.fileOperations.macOnlyFiles.description": {
+    "sourceHash": "02578a7"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.include": "Включить",
+  "@settings.fileOperations.macOnlyFiles.opt.include": {
+    "sourceHash": "7285576"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.skip": "Пропустить",
+  "@settings.fileOperations.macOnlyFiles.opt.skip": {
+    "sourceHash": "28d0359"
+  },
+  "settings.fileOperations.macOnlyFiles.opt.ask": "Всегда спрашивать",
+  "@settings.fileOperations.macOnlyFiles.opt.ask": {
+    "sourceHash": "3c42771"
+  },
+  "settings.fileOperations.macOnlyFiles.keywords": "метаданные, мусор, хлам, лишние файлы, служебные файлы, точечные файлы, resource fork, ресурсная вилка, архив, сжатие, копирование, перемещение, другие системы, только Mac",
+  "@settings.fileOperations.macOnlyFiles.keywords": {
+    "sourceHash": "b668774"
+  },
+  "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Копировать, перемещать и удалять без подтверждения} other {Копировать и перемещать без подтверждения, в том числе в Корзину}}",
   "@settings.fileOperations.skipConfirmation.label": {
-    "sourceHash": "6af6546"
+    "sourceHash": "f1b1b39"
   },
-  "settings.fileOperations.skipConfirmation.description": "F5 и F6 сразу копируют и перемещают в другую панель, а F8 без вопросов перемещает в Корзину. Немного рискованно: одно нажатие клавиши срабатывает мгновенно. Перед безвозвратным удалением Cmdr всегда спрашивает.",
-  "@settings.fileOperations.skipConfirmation.description": {
-    "sourceHash": "086379d"
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {«Скопировать» и «Переместить» сразу отправляют файлы в другую панель, а «Удалить» без вопросов перемещает их в Корзину. Это немного рискованно: одно нажатие клавиши срабатывает сразу. Перед безвозвратным удалением Cmdr всегда спрашивает.} other {«Скопировать» и «Переместить» сразу отправляют файлы в другую панель, а «Удалить» без вопросов перемещает их в Корзину. Это немного рискованно: одно нажатие клавиши срабатывает сразу. Перед безвозвратным удалением Cmdr всегда спрашивает.}}",
+  "@settings.fileOperations.skipConfirmation.explanation": {
+    "sourceHash": "564f000"
   },
-  "settings.fileOperations.skipConfirmation.keywords": "подтверждение, подтверждать, диалог, спрашивать, копирование, перемещение, Корзина, удаление, пропустить, без вопросов, нажатия",
+  "settings.fileOperations.skipConfirmation.keywords": "{platform, select, windows {подтверждение, подтверждать, диалог, спрашивать, копирование, перемещение, Корзина, удаление, пропустить, без вопросов, нажатия} other {подтверждение, подтверждать, диалог, спрашивать, копирование, перемещение, Корзина, удаление, пропустить, без вопросов, нажатия}}",
   "@settings.fileOperations.skipConfirmation.keywords": {
-    "sourceHash": "9f61258"
+    "sourceHash": "8179d90"
   },
   "settings.fileOperations.defaultConflictPolicy.label": "Если файлы уже существуют",
   "@settings.fileOperations.defaultConflictPolicy.label": {
@@ -536,9 +564,9 @@
   "@settings.fileOperations.keepProgressOpenWhenDone.description": {
     "sourceHash": "005448f"
   },
-  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "прогресс, ход, готово, завершено, закончено, итог, итоги, сводка, результат, отчет, оставить, не закрывать, закрыть, окно, диалог, копирование, перемещение, удаление, Корзина",
+  "settings.fileOperations.keepProgressOpenWhenDone.keywords": "{platform, select, windows {прогресс, ход, готово, завершено, закончено, итог, итоги, сводка, результат, отчет, оставить, не закрывать, закрыть, окно, диалог, копирование, перемещение, удаление, Корзина} other {прогресс, ход, готово, завершено, закончено, итог, итоги, сводка, результат, отчет, оставить, не закрывать, закрыть, окно, диалог, копирование, перемещение, удаление, Корзина}}",
   "@settings.fileOperations.keepProgressOpenWhenDone.keywords": {
-    "sourceHash": "978b2ff"
+    "sourceHash": "1f64fb0"
   },
   "settings.fileOperations.defaultConflictPolicy.opt.skip": "Пропустить",
   "@settings.fileOperations.defaultConflictPolicy.opt.skip": {
@@ -820,9 +848,9 @@
   "@settings.mediaIndex.networkVolumes.alwaysHelp": {
     "sourceHash": "47f4a66"
   },
-  "settings.mediaIndex.networkVolumes.alwaysAria": "Всегда индексировать фотографии на {name}",
+  "settings.mediaIndex.networkVolumes.alwaysAria": "Всегда индексировать этот диск: {name}",
   "@settings.mediaIndex.networkVolumes.alwaysAria": {
-    "sourceHash": "10ee003"
+    "sourceHash": "187bf3d"
   },
   "settings.mediaIndex.networkVolumes.paused": "Приостановлено до повторного подключения диска",
   "@settings.mediaIndex.networkVolumes.paused": {
@@ -940,9 +968,9 @@
   "@settings.mediaIndex.reclaim.button": {
     "sourceHash": "21c3b4b"
   },
-  "settings.mediaIndex.reclaim.confirmTitle": "Удалить лишние записи индекса",
+  "settings.mediaIndex.reclaim.confirmTitle": "Удалить лишние записи индекса?",
   "@settings.mediaIndex.reclaim.confirmTitle": {
-    "sourceHash": "778e9c6"
+    "sourceHash": "185109a"
   },
   "settings.mediaIndex.reclaim.confirmBody": "Удалить {doomed, plural, one {{doomedText} запись индекса} few {{doomedText} записи индекса} many {{doomedText} записей индекса} other {{doomedText} записи индекса}}, чтобы освободить около {size}? Изображения можно проиндексировать снова, но повторное чтение займет время.",
   "@settings.mediaIndex.reclaim.confirmBody": {
@@ -1024,13 +1052,17 @@
   "@settings.indexing.silencedDrives.description": {
     "sourceHash": "dc3defb"
   },
-  "settings.indexing.firstStaleDialogShown.label": "Диалог об устаревшем индексе показан",
+  "settings.indexing.firstStaleDialogShown.label": "Скрывать объяснение об устаревшем индексе",
   "@settings.indexing.firstStaleDialogShown.label": {
-    "sourceHash": "5734f1a"
+    "sourceHash": "5289aef"
   },
-  "settings.indexing.firstStaleDialogShown.description": "Внутренний параметр: был ли показан однократный диалог об устаревшем индексе диска.",
+  "settings.indexing.firstStaleDialogShown.description": "Когда индекс внешнего диска впервые может оказаться устаревшим, Cmdr объясняет, что это значит. Выключите параметр, чтобы увидеть объяснение еще раз. Оно показывается, только пока включен параметр «Уведомлять об устаревшем индексе внешнего диска».",
   "@settings.indexing.firstStaleDialogShown.description": {
-    "sourceHash": "a879dbb"
+    "sourceHash": "649976c"
+  },
+  "settings.indexing.firstStaleDialogShown.keywords": "неактуальный, старый индекс, внешний диск, окно, пояснение, подсказка, совет",
+  "@settings.indexing.firstStaleDialogShown.keywords": {
+    "sourceHash": "06af8ea"
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.label": "Уведомлять о загрузках",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.label": {
@@ -1044,10 +1076,10 @@
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {В системе}}",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "macOS product name retained verbatim per Russian style guide."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macos and windows branches are OS brand names, kept verbatim in Russian as macOS and Windows themselves write them."
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": "Оба варианта",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": {
@@ -1065,9 +1097,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label": {
     "sourceHash": "492d0b6"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": "Нажмите ⌃⌥⌘J в любом приложении, чтобы перейти к последней загрузке. Требуется полный доступ к диску.",
-  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.description": {
-    "sourceHash": "ed2f65d"
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "Переход к последней загрузке из любого приложения по глобальному сочетанию клавиш. Нужен полный доступ к диску.",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
+    "sourceHash": "88e2e48"
   },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": "сочетание клавиш, горячая клавиша, глобальный, загрузка, загрузки, последняя загрузка, перейти, переход",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": {
@@ -1085,13 +1117,17 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.binding.keywords": {
     "sourceHash": "a90591b"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Предупреждение о глобальном сочетании принято",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": "Не спрашивать о сочетании клавиш для последней загрузки",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label": {
-    "sourceHash": "f45f095"
+    "sourceHash": "10be1ae"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Внутренний параметр. Скрывает предупреждение при первом использовании.",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "Когда вы впервые нажимаете сочетание клавиш, которое из любого приложения позволяет перейти к последней загрузке, Cmdr спрашивает, оставить ли его включенным. Если изменить сочетание клавиш, этот параметр выключится, и Cmdr спросит и о новом сочетании. Выключите параметр, чтобы увидеть вопрос еще раз.",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": {
-    "sourceHash": "5f4247c"
+    "sourceHash": "93da205"
+  },
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": "загрузки, горячая клавиша, глобальное, предупреждение, оставить, спросить, уведомление",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords": {
+    "sourceHash": "e0bc8c5"
   },
   "settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": "Уведомление о загрузках свернуто",
   "@settings.behavior.fileSystemWatching.downloadsToastCollapsed.label": {
@@ -1117,18 +1153,18 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
     "sourceHash": "911b74b"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "Как предупреждать, когда на загрузочном диске остается мало места.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "{platform, select, macos {Как предупреждать, когда на загрузочном диске остается мало места.} windows {Как предупреждать, когда на системном диске остается мало места.} other {Как предупреждать, когда на системном диске остается мало места.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
-    "sourceHash": "32b852d"
+    "sourceHash": "07714d7"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": "В приложении",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": {
     "sourceHash": "a2de156"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "macOS",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {В системе}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": {
-    "sourceHash": "aed6b7a",
-    "sameAsSourceJustification": "macOS product name retained verbatim per Russian style guide."
+    "sourceHash": "24dac61",
+    "sameAsSourceJustification": "The macos and windows branches are OS brand names, kept verbatim in Russian as macOS and Windows themselves write them."
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": "Выключено",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": {
@@ -1142,9 +1178,9 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.label": {
     "sourceHash": "fd1382f"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "Предупреждать, когда свободного места на загрузочном диске остается меньше указанного процента.",
+  "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": "{platform, select, macos {Предупреждать, когда свободного места на загрузочном диске остается меньше указанного процента.} windows {Предупреждать, когда свободного места на системном диске остается меньше указанного процента.} other {Предупреждать, когда свободного места на системном диске остается меньше указанного процента.}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description": {
-    "sourceHash": "9ed41b8"
+    "sourceHash": "b4d0378"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": "диск, место, порог, процент, мало места, свободное место, предупреждение",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords": {
@@ -1154,9 +1190,9 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "Искать по имени файла и регулярному выражению автоматически, пока вы печатаете (через секунду после того, как вы остановитесь). Поиск с ИИ всегда ждет Enter, потому что он платный. Если выключено, нажмите Enter или кнопку запуска, чтобы начать поиск.",
+  "settings.search.autoApply.description": "{platform, select, windows {Искать по имени файла и регулярному выражению автоматически, пока вы печатаете (через секунду после того, как вы остановитесь). Поиск с ИИ всегда ждет Enter, потому что он платный. Если выключено, нажмите Enter или кнопку запуска, чтобы начать поиск.} other {Искать по имени файла и регулярному выражению автоматически, пока вы печатаете (через секунду после того, как вы остановитесь). Поиск с ИИ всегда ждет Enter, потому что он платный. Если выключено, нажмите Enter или кнопку запуска, чтобы начать поиск.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "19fcaf7"
+    "sourceHash": "b0f85fd"
   },
   "settings.search.autoApply.keywords": "поиск, автоматически, авто, применять, на лету, сразу, мгновенно, задержка, имя файла",
   "@settings.search.autoApply.keywords": {
@@ -1181,6 +1217,10 @@
   "settings.ai.provider.opt.local": "Локальная LLM",
   "@settings.ai.provider.opt.local": {
     "sourceHash": "6689271"
+  },
+  "settings.ai.provider.localUnavailable": "{platform, select, windows {В настройках выбрана «Локальная LLM», но этот компьютер не может ее запустить, поэтому ИИ выключен.} other {В настройках выбрана «Локальная LLM», но этот компьютер не может ее запустить, поэтому ИИ выключен.}}",
+  "@settings.ai.provider.localUnavailable": {
+    "sourceHash": "5974157"
   },
   "settings.ai.provider.keywords": "ИИ, искусственный интеллект, нейросеть, поставщик, провайдер, облако, облачный, локальный, выключен, модель",
   "@settings.ai.provider.keywords": {
@@ -1230,9 +1270,9 @@
   "@settings.ai.reasoningEfforts.label.thinkingLevel": {
     "sourceHash": "96f115b"
   },
-  "settings.ai.reasoningEfforts.description": "Сколько модель размышляет перед ответом. Глубокие размышления помогают со сложными задачами, но ответы приходят медленнее, а размышления оплачиваются как вывод модели.",
+  "settings.ai.reasoningEfforts.description": "Как долго модель думает перед ответом. Чем дольше она думает, тем лучше справляется со сложными задачами, но ответы приходят медленнее, а обдумывание оплачивается как вывод модели.",
   "@settings.ai.reasoningEfforts.description": {
-    "sourceHash": "2c0938f"
+    "sourceHash": "0ad6737"
   },
   "settings.ai.reasoningEfforts.keywords": "глубина рассуждений, усилие, усилия, рассуждение, размышление, думать, скорость, стоимость, качество",
   "@settings.ai.reasoningEfforts.keywords": {
@@ -1250,13 +1290,13 @@
   "@settings.ai.localContextSize.keywords": {
     "sourceHash": "cf1e449"
   },
-  "settings.network.enabled.label": "Включить сетевые функции",
+  "settings.network.enabled.label": "{platform, select, windows {Включить сетевые функции} other {Включить сетевые функции}}",
   "@settings.network.enabled.label": {
-    "sourceHash": "10f5de9"
+    "sourceHash": "ecb8b03"
   },
-  "settings.network.enabled.description": "Находить SMB-серверы в локальной сети и подключаться к ним. Если выключено, Cmdr по-прежнему читает и записывает файлы в уже подключенных общих папках, но не запрашивает у macOS доступ к локальной сети.",
+  "settings.network.enabled.description": "{platform, select, macos {Находить SMB-серверы в локальной сети и подключаться к ним. Если выключено, Cmdr по-прежнему читает и записывает файлы в уже подключенных общих папках, но не запрашивает у macOS доступ к локальной сети.} windows {Находить SMB-серверы в локальной сети и подключаться к ним. Если выключено, Cmdr по-прежнему читает и записывает файлы в уже подключенных общих папках, а Windows не спрашивает, пропускать ли Cmdr через брандмауэр.} other {Находить SMB-серверы в локальной сети и подключаться к ним. Если выключено, Cmdr по-прежнему читает и записывает файлы в уже подключенных общих папках.}}",
   "@settings.network.enabled.description": {
-    "sourceHash": "72a0854"
+    "sourceHash": "6994272"
   },
   "settings.network.enabled.keywords": "сеть, сетевой, включить, включено, обнаружение, поиск в сети, локальная сеть, разрешение",
   "@settings.network.enabled.keywords": {
@@ -1278,13 +1318,25 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "Если включено, Cmdr подключается к общим папкам SMB напрямую, чтобы файловые операции выполнялись быстрее. Системное подключение остается для Finder и других приложений.",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Если включено, Cmdr подключается к общим папкам SMB напрямую, чтобы файловые операции выполнялись быстрее. Системное подключение остается для Finder и других приложений.} windows {Если включено, Cmdr подключается к общим папкам SMB напрямую, чтобы файловые операции выполнялись быстрее. Системное подключение остается для Проводника и других приложений.} other {Если включено, Cmdr подключается к общим папкам SMB напрямую, чтобы файловые операции выполнялись быстрее. Системное подключение остается для файлового менеджера и других приложений.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "44a5a6d"
+    "sourceHash": "429c68c"
   },
   "settings.network.directSmbConnection.keywords": "напрямую, прямое подключение, быстро, быстрее, подключение, соединение, сеть, производительность, общая папка",
   "@settings.network.directSmbConnection.keywords": {
     "sourceHash": "6043806"
+  },
+  "settings.network.requireSmbEncryption.label": "Всегда требовать шифрование SMB",
+  "@settings.network.requireSmbEncryption.label": {
+    "sourceHash": "4519b09"
+  },
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr шифрует свои подключения к общим папкам SMB, даже если сервер этого не просит, и не открывает общую папку, подключение к которой нельзя зашифровать, в том числе ту, которую ваш Mac подключил без шифрования. Гостевые подключения зашифровать нельзя, поэтому нужно войти. Уже открытые подключения Cmdr остаются как есть, пока не подключатся снова.} windows {Cmdr шифрует свои подключения к общим папкам SMB, даже если сервер этого не просит, и не открывает общую папку, подключение к которой нельзя зашифровать, в том числе ту, которую ваш компьютер подключил без шифрования. Гостевые подключения зашифровать нельзя, поэтому нужно войти. Уже открытые подключения Cmdr остаются как есть, пока не подключатся снова.} other {Cmdr шифрует свои подключения к общим папкам SMB, даже если сервер этого не просит, и не открывает общую папку, подключение к которой нельзя зашифровать, в том числе ту, которую ваш компьютер подключил без шифрования. Гостевые подключения зашифровать нельзя, поэтому нужно войти. Уже открытые подключения Cmdr остаются как есть, пока не подключатся снова.}}",
+  "@settings.network.requireSmbEncryption.description": {
+    "sourceHash": "26291fe"
+  },
+  "settings.network.requireSmbEncryption.keywords": "шифровать, зашифровано, шифр, безопасность, защита, конфиденциальность, приватность, безопасное соединение",
+  "@settings.network.requireSmbEncryption.keywords": {
+    "sourceHash": "1fc0e27"
   },
   "settings.network.shareCacheDuration.label": "Время хранения кэша общих папок",
   "@settings.network.shareCacheDuration.label": {
@@ -1390,9 +1442,9 @@
   "@settings.fileOperations.adbEnabled.label": {
     "sourceHash": "3651356"
   },
-  "settings.fileOperations.adbEnabled.description": "Полный доступ к файловой системе телефона Android с включенной отладкой по USB, чего MTP не позволяет. Нужен пакет Android platform tools (команда «adb») на этом Mac. Если инструменты Android не установлены, параметр можно оставить включенным без всяких затрат.",
+  "settings.fileOperations.adbEnabled.description": "{platform, select, macos {Полный доступ к файловой системе телефона Android с включенной отладкой по USB, чего MTP не позволяет. Нужен пакет Android platform tools (команда «adb») на этом Mac. Если инструменты Android не установлены, параметр можно оставить включенным без всяких затрат.} windows {Полный доступ к файловой системе телефона Android с включенной отладкой по USB, чего MTP не позволяет. Нужен пакет Android platform tools (команда «adb») на этом компьютере. Если инструменты Android не установлены, параметр можно оставить включенным без всяких затрат.} other {Полный доступ к файловой системе телефона Android с включенной отладкой по USB, чего MTP не позволяет. Нужен пакет Android platform tools (команда «adb») на этом компьютере. Если инструменты Android не установлены, параметр можно оставить включенным без всяких затрат.}}",
   "@settings.fileOperations.adbEnabled.description": {
-    "sourceHash": "a89c957"
+    "sourceHash": "4c92b52"
   },
   "settings.fileOperations.adbEnabled.keywords": "отладка по USB, параметры разработчика, для разработчиков, телефон, смартфон, устройство",
   "@settings.fileOperations.adbEnabled.keywords": {
@@ -1402,9 +1454,9 @@
   "@settings.fileOperations.adbBinaryPath.label": {
     "sourceHash": "a67fbbd"
   },
-  "settings.fileOperations.adbBinaryPath.description": "Оставьте поле пустым, и Cmdr найдет adb обычным способом, в том числе в Android SDK и Homebrew. Укажите другой путь, если пакет Android platform tools лежит в отдельной папке.",
+  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Оставьте поле пустым, и Cmdr найдет adb обычным способом, в том числе в Android SDK и Homebrew. Укажите другой путь, если пакет Android platform tools лежит в отдельной папке.} other {Оставьте поле пустым, и Cmdr найдет adb обычным способом, в том числе в Android SDK и в переменной PATH. Укажите другой путь, если пакет Android platform tools лежит в отдельной папке.}}",
   "@settings.fileOperations.adbBinaryPath.description": {
-    "sourceHash": "940ff29"
+    "sourceHash": "e8cde17"
   },
   "settings.fileOperations.adbBinaryPath.keywords": "путь, исполняемый файл, программа, расположение, где находится",
   "@settings.fileOperations.adbBinaryPath.keywords": {
@@ -1440,7 +1492,7 @@
   },
   "settings.fileExplorer.git.showStatusColumn.description": "Добавлять колонку состояния git каждого файла (изменено, не отслеживается и другие) в подробном режиме.",
   "@settings.fileExplorer.git.showStatusColumn.description": {
-    "sourceHash": "7ff07e4"
+    "sourceHash": "fc74b38"
   },
   "settings.fileExplorer.git.showStatusColumn.keywords": "состояние, статус, столбец, колонка, изменен, не отслеживается, неотслеживаемый, игнорируется, игнорируемый, добавлен, удален",
   "@settings.fileExplorer.git.showStatusColumn.keywords": {
@@ -1482,9 +1534,9 @@
   "@settings.viewer.showTextCursor.keywords": {
     "sourceHash": "1214804"
   },
-  "settings.developer.mcpEnabled.label": "Включить сервер MCP",
+  "settings.developer.mcpEnabled.label": "{platform, select, windows {Включить сервер MCP} other {Включить сервер MCP}}",
   "@settings.developer.mcpEnabled.label": {
-    "sourceHash": "32b62ff"
+    "sourceHash": "a2e166c"
   },
   "settings.developer.mcpEnabled.description": "Запускать сервер Model Context Protocol для интеграции с ИИ-ассистентами.",
   "@settings.developer.mcpEnabled.description": {
@@ -1562,9 +1614,9 @@
   "@settings.analytics.enabled.label": {
     "sourceHash": "89b309e"
   },
-  "settings.analytics.enabled.description": "Включите, чтобы помочь нам понять, какие возможности важны во время открытого бета-тестирования.\nСтатистика связана со случайным идентификатором, а не с именем или почтой.\nCmdr никогда не отправляет имена файлов, пути, поисковые запросы или запросы к ИИ.\nЕсли выключено, Cmdr не отправляет статистику.",
+  "settings.analytics.enabled.description": "{platform, select, windows {Включите, чтобы помочь нам понять, какие возможности важны во время открытого бета-тестирования.\nСтатистика связана со случайным идентификатором, а не с именем или почтой.\nCmdr никогда не отправляет имена файлов, пути, поисковые запросы или запросы к ИИ.\nЕсли выключено, Cmdr не отправляет статистику.} other {Включите, чтобы помочь нам понять, какие возможности важны во время открытого бета-тестирования.\nСтатистика связана со случайным идентификатором, а не с именем или почтой.\nCmdr никогда не отправляет имена файлов, пути, поисковые запросы или запросы к ИИ.\nЕсли выключено, Cmdr не отправляет статистику.}}",
   "@settings.analytics.enabled.description": {
-    "sourceHash": "f5534ee"
+    "sourceHash": "2527a03"
   },
   "settings.analytics.enabled.keywords": "аналитика, использование, статистика, конфиденциальность, приватность, телеметрия, бета, отслеживание, отказаться",
   "@settings.analytics.enabled.keywords": {
@@ -1586,9 +1638,9 @@
   "@settings.updates.crashReports.label": {
     "sourceHash": "2b8f06d"
   },
-  "settings.updates.crashReports.description": "Автоматически отправлять отчет при сбое Cmdr или проблеме в фоне. Включает версию приложения, версию macOS и место проблемы в коде. Не содержит имен файлов и личных данных.",
+  "settings.updates.crashReports.description": "{platform, select, macos {Автоматически отправлять отчет при сбое Cmdr или проблеме в фоне. Включает версию приложения, версию macOS и место проблемы в коде. Не содержит имен файлов и личных данных.} windows {Автоматически отправлять отчет при сбое Cmdr или проблеме в фоне. Включает версию приложения, версию Windows и место проблемы в коде. Не содержит имен файлов и личных данных.} other {Автоматически отправлять отчет при сбое Cmdr или проблеме в фоне. Включает версию приложения, название и версию дистрибутива Linux и место проблемы в коде. Не содержит имен файлов и личных данных.}}",
   "@settings.updates.crashReports.description": {
-    "sourceHash": "e726766"
+    "sourceHash": "abfdc61"
   },
   "settings.updates.crashReports.keywords": "сбой, вылет, падение, отчет, конфиденциальность, приватность, телеметрия, баг, ошибка",
   "@settings.updates.crashReports.keywords": {
@@ -1678,13 +1730,25 @@
   "@settings.advanced.diskSpaceChangeThreshold.keywords": {
     "sourceHash": "74628c1"
   },
+  "settings.advanced.indexPauseFreeSpacePercent.label": "Приостанавливать индексацию, если свободного места меньше (%)",
+  "@settings.advanced.indexPauseFreeSpacePercent.label": {
+    "sourceHash": "c6fe418"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.description": "{platform, select, macos {Cmdr приостанавливает индексацию дисков, когда свободного места на загрузочном диске становится меньше этого процента, чтобы индекс не занимал место, нужное вашим собственным файлам. Индексация продолжится с того же места, как только свободного места станет на один процентный пункт больше порога. Это работает независимо от того, включен ли параметр «Предупреждать о нехватке места».} windows {Cmdr приостанавливает индексацию дисков, когда свободного места на системном диске становится меньше этого процента, чтобы индекс не занимал место, нужное вашим собственным файлам. Индексация продолжится с того же места, как только свободного места станет на один процентный пункт больше порога. Это работает независимо от того, включен ли параметр «Предупреждать о нехватке места».} other {Cmdr приостанавливает индексацию дисков, когда свободного места на системном диске становится меньше этого процента, чтобы индекс не занимал место, нужное вашим собственным файлам. Индексация продолжится с того же места, как только свободного места станет на один процентный пункт больше порога. Это работает независимо от того, включен ли параметр «Предупреждать о нехватке места».}}",
+  "@settings.advanced.indexPauseFreeSpacePercent.description": {
+    "sourceHash": "bb41d41"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.keywords": "диск, место, заполнен, свободное место, индекс, индексация, пауза, хранилище, порог, процент, мало места",
+  "@settings.advanced.indexPauseFreeSpacePercent.keywords": {
+    "sourceHash": "1af2a91"
+  },
   "settings.fileViewer.suppressBinaryWarning.label": "Скрывать предупреждение о просмотре двоичных файлов",
   "@settings.fileViewer.suppressBinaryWarning.label": {
     "sourceHash": "8cdaada"
   },
-  "settings.fileViewer.suppressBinaryWarning.description": "F3 открывает окно просмотра Cmdr, которое показывает исходные байты (нетекстовые данные читаются как UTF-8 с потерями). Если открыть изображение, PDF, архив или другой двоичный файл, в окне появится красное предупреждение: скорее всего, вам нужен ⇧Пробел (Быстрый просмотр) или Enter (открыть в приложении по умолчанию). Включите параметр (или нажмите «Больше не показывать это предупреждение» в самом предупреждении), чтобы больше его не видеть.",
-  "@settings.fileViewer.suppressBinaryWarning.description": {
-    "sourceHash": "a93b4cb"
+  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {Окно просмотра Cmdr показывает файл как есть, байт за байтом (нетекстовое содержимое выводится как UTF-8 с потерями). Когда вы открываете изображение, PDF, архив или другой двоичный файл, в окне просмотра появляется красный баннер: скорее всего, вам нужен Быстрый просмотр или открытие файла в приложении по умолчанию. Включите этот параметр (или нажмите «Больше не показывать это предупреждение» в баннере), чтобы скрыть предупреждение навсегда.} windows {Окно просмотра Cmdr показывает файл как есть, байт за байтом (нетекстовое содержимое выводится как UTF-8 с потерями). Когда вы открываете изображение, PDF, архив или другой двоичный файл, в окне просмотра появляется красный баннер: скорее всего, вам нужно открыть файл в приложении по умолчанию. Включите этот параметр (или нажмите «Больше не показывать это предупреждение» в баннере), чтобы скрыть предупреждение навсегда.} other {Окно просмотра Cmdr показывает файл как есть, байт за байтом (нетекстовое содержимое выводится как UTF-8 с потерями). Когда вы открываете изображение, PDF, архив или другой двоичный файл, в окне просмотра появляется красный баннер: скорее всего, вам нужно открыть файл в приложении по умолчанию. Включите этот параметр (или нажмите «Больше не показывать это предупреждение» в баннере), чтобы скрыть предупреждение навсегда.}}",
+  "@settings.fileViewer.suppressBinaryWarning.explanation": {
+    "sourceHash": "9f90a50"
   },
   "settings.fileViewer.suppressBinaryWarning.keywords": "окно просмотра, просмотр, двоичный, бинарный, изображение, необработанный, сырой, предупреждение, баннер, Быстрый просмотр",
   "@settings.fileViewer.suppressBinaryWarning.keywords": {
@@ -1694,13 +1758,29 @@
   "@settings.fileExplorer.suppressQuickLookHint.label": {
     "sourceHash": "bd9da35"
   },
-  "settings.fileExplorer.suppressQuickLookHint.description": "Cmdr использует Пробел, чтобы выделять файлы, а ⇧Пробел для Быстрого просмотра (в Finder Быстрый просмотр открывается обычным Пробелом). Каждый раз, когда вы нажимаете Пробел в списке файлов, Cmdr коротко напоминает об этой разнице. Включите параметр (или нажмите «Больше не показывать» в уведомлении), чтобы больше не видеть напоминание.",
-  "@settings.fileExplorer.suppressQuickLookHint.description": {
-    "sourceHash": "10357b4"
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": "Cmdr выделяет файлы и снимает выделение Пробелом, а Быстрый просмотр открывает клавишами {combo} (в Finder Быстрый просмотр открывается просто Пробелом). Каждый раз, когда вы нажимаете Пробел в списке файлов, Cmdr показывает короткое напоминание об этой разнице. Включите этот параметр (или нажмите «Больше не показывать» в уведомлении), чтобы скрыть напоминание навсегда.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": {
+    "sourceHash": "f78b805"
+  },
+  "settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": "Cmdr выделяет файлы и снимает выделение Пробелом, а в Finder Пробел открывает Быстрый просмотр. Каждый раз, когда вы нажимаете Пробел в списке файлов, Cmdr показывает короткое напоминание об этой разнице. Включите этот параметр (или нажмите «Больше не показывать» в уведомлении), чтобы скрыть напоминание навсегда.",
+  "@settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey": {
+    "sourceHash": "42f8704"
   },
   "settings.fileExplorer.suppressQuickLookHint.keywords": "Быстрый просмотр, просмотр, предпросмотр, пробел, подсказка, уведомление, всплывающее сообщение, напоминание",
   "@settings.fileExplorer.suppressQuickLookHint.keywords": {
     "sourceHash": "8f4a843"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.label": "Скрывать подсказку о вводе в быстрый фильтр",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.label": {
+    "sourceHash": "874f4ac"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.description": "Пока включен быстрый фильтр, клавиши вроде Пробела, - и * вводят символы в него, только пока вы продолжаете печатать. После паузы они снова выполняют свое обычное действие, например Пробел выделяет файл. Когда это происходит впервые, Cmdr один раз это объясняет. Выключите параметр, чтобы снова увидеть объяснение.",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.description": {
+    "sourceHash": "497ddd9"
+  },
+  "settings.fileExplorer.quickFilterTypingHintSeen.keywords": "совет, уведомление, фильтрация, пробел, набор текста, звездочка, подстановочный знак",
+  "@settings.fileExplorer.quickFilterTypingHintSeen.keywords": {
+    "sourceHash": "65ea83e"
   },
   "settings.suggestedOps.suppressApprovalNotice.label": "Скрывать примечание об одобрении в окне «Предложения ИИ»",
   "@settings.suggestedOps.suppressApprovalNotice.label": {
@@ -1714,13 +1794,13 @@
   "@settings.suggestedOps.suppressApprovalNotice.keywords": {
     "sourceHash": "ad9377a"
   },
-  "settings.fileOperations.showAlreadyGoneToast.label": "Сообщать, если удаляемого объекта уже нет",
+  "settings.fileOperations.showAlreadyGoneToast.label": "Показывать уведомление, если удаляемого объекта уже нет",
   "@settings.fileOperations.showAlreadyGoneToast.label": {
-    "sourceHash": "3fd8c41"
+    "sourceHash": "c7626c3"
   },
-  "settings.fileOperations.showAlreadyGoneToast.description": "Если вы удаляете то, что другое приложение уже переместило или удалило, Cmdr считает удаление выполненным и коротко сообщает об этом. Выключите (или нажмите «Больше не показывать» в сообщении), и Cmdr будет пропускать это сообщение.",
+  "settings.fileOperations.showAlreadyGoneToast.description": "{platform, select, windows {Если вы удаляете то, что другое приложение уже переместило или удалило, Cmdr считает удаление выполненным и показывает об этом короткое уведомление. Выключите этот параметр (или нажмите «Больше не показывать» в уведомлении), чтобы Cmdr перестал показывать такие уведомления.} other {Если вы удаляете то, что другое приложение уже переместило или удалило, Cmdr считает удаление выполненным и показывает об этом короткое уведомление. Выключите этот параметр (или нажмите «Больше не показывать» в уведомлении), чтобы Cmdr перестал показывать такие уведомления.}}",
   "@settings.fileOperations.showAlreadyGoneToast.description": {
-    "sourceHash": "84abd5b"
+    "sourceHash": "72a3ead"
   },
   "settings.fileOperations.showAlreadyGoneToast.keywords": "пропал, исчез, нет на месте, перемещен, удален, уведомление, всплывающее сообщение, подсказка",
   "@settings.fileOperations.showAlreadyGoneToast.keywords": {
@@ -1730,9 +1810,13 @@
   "@settings.fileExplorer.tabs.closedTabHistorySize.label": {
     "sourceHash": "726894f"
   },
-  "settings.fileExplorer.tabs.closedTabHistorySize.description": "Сколько недавно закрытых вкладок хранить в каждой панели для команды «Открыть закрытую вкладку» (⌘⇧T). Чем больше значение, тем дальше можно вернуться по истории; чем меньше, тем быстрее освобождается память. Действует только для вкладок, закрытых в текущем сеансе.",
-  "@settings.fileExplorer.tabs.closedTabHistorySize.description": {
-    "sourceHash": "e53df3a"
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": "Сколько недавно закрытых вкладок хранить для каждой панели, чтобы их можно было вернуть командой «Открыть закрытую вкладку» ({combo}). Чем больше значение, тем дальше в историю можно вернуться; чем меньше, тем раньше освобождается память. Касается только вкладок, закрытых в текущем сеансе.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey": {
+    "sourceHash": "0b55c5e"
+  },
+  "settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": "Сколько недавно закрытых вкладок хранить для каждой панели, чтобы их можно было вернуть командой «Открыть закрытую вкладку». Чем больше значение, тем дальше в историю можно вернуться; чем меньше, тем раньше освобождается память. Касается только вкладок, закрытых в текущем сеансе.",
+  "@settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey": {
+    "sourceHash": "9caded4"
   },
   "settings.fileExplorer.tabs.closedTabHistorySize.keywords": "вкладка, вкладки, закрытые, открыть снова, восстановить, история, отменить, панель",
   "@settings.fileExplorer.tabs.closedTabHistorySize.keywords": {
@@ -1762,13 +1846,17 @@
   "@settings.advanced.exitFullScreenOnEscape.keywords": {
     "sourceHash": "592c454"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Подсказка о выходе из полноэкранного режима по Escape показана",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Скрывать подсказку о выходе из полноэкранного режима по Escape",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.label": {
-    "sourceHash": "583b08f"
+    "sourceHash": "e22e870"
   },
-  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "Внутренний параметр: было ли показано однократное уведомление о выходе из полноэкранного режима по Escape. Скрыт в интерфейсе.",
+  "settings.advanced.exitFullScreenOnEscapeHintShown.description": "Когда Escape впервые выводит Cmdr из полноэкранного режима, Cmdr сообщает об этом и предлагает переключатель, который выключает такое поведение. Выключите параметр, чтобы увидеть подсказку еще раз.",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.description": {
-    "sourceHash": "76ba76c"
+    "sourceHash": "be9de24"
+  },
+  "settings.advanced.exitFullScreenOnEscapeHintShown.keywords": "Esc, полный экран, на весь экран, выйти, выход, уведомление, совет",
+  "@settings.advanced.exitFullScreenOnEscapeHintShown.keywords": {
+    "sourceHash": "b1c163a"
   },
   "settings.fileExplorer.typeToJump.resetDelay.label": "Задержка сброса перехода по вводу",
   "@settings.fileExplorer.typeToJump.resetDelay.label": {
@@ -1778,6 +1866,18 @@
   "@settings.fileExplorer.typeToJump.resetDelay.description": {
     "sourceHash": "ff59a6a"
   },
+  "settings.fileExplorer.quickFilter.typingWindow.label": "Интервал ввода в быстрый фильтр",
+  "@settings.fileExplorer.quickFilter.typingWindow.label": {
+    "sourceHash": "b370484"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.description": "Сколько миллисекунд после предыдущей клавиши Пробел, -, * и другие клавиши с действием еще вводят символы в быстрый фильтр. После более долгой паузы они снова выполняют свое обычное действие, например Пробел выделяет файл. Перемещение курсора сразу завершает ввод.",
+  "@settings.fileExplorer.quickFilter.typingWindow.description": {
+    "sourceHash": "60af485"
+  },
+  "settings.fileExplorer.quickFilter.typingWindow.keywords": "задержка, пауза, таймаут, тайм-аут, пробел, звездочка, скорость набора, миллисекунды",
+  "@settings.fileExplorer.quickFilter.typingWindow.keywords": {
+    "sourceHash": "b02c87b"
+  },
   "settings.fileExplorer.typeToJump.resetDelay.keywords": "ввод, набор, переход, быстрый поиск, сброс, задержка, нечеткий поиск, поиск, навигация, нажатие клавиш, буфер",
   "@settings.fileExplorer.typeToJump.resetDelay.keywords": {
     "sourceHash": "179755f"
@@ -1786,9 +1886,9 @@
   "@settings.fileExplorer.typeToJump.mode.label": {
     "sourceHash": "4ee8ef5"
   },
-  "settings.fileExplorer.typeToJump.mode.description": "«Переход» ставит курсор на лучшее совпадение. «Фильтр» показывает только файлы и папки, в именах которых есть введенный текст, как быстрый фильтр в Total Commander; клавиша Delete (⌫) меняет текст фильтра, а Escape очищает его.",
+  "settings.fileExplorer.typeToJump.mode.description": "{platform, select, macos {«Переход» ставит курсор на самое подходящее имя. «Фильтр» показывает только файлы и папки, в именах которых есть набранный текст, как быстрый фильтр в Total Commander; Delete (⌫) изменяет набранный текст, а Esc очищает его.} other {«Переход» ставит курсор на самое подходящее имя. «Фильтр» показывает только файлы и папки, в именах которых есть набранный текст, как быстрый фильтр в Total Commander; Backspace изменяет набранный текст, а Esc очищает его.}}",
   "@settings.fileExplorer.typeToJump.mode.description": {
-    "sourceHash": "e142e97"
+    "sourceHash": "2d19407"
   },
   "settings.fileExplorer.typeToJump.mode.opt.jump": "Переход",
   "@settings.fileExplorer.typeToJump.mode.opt.jump": {
@@ -1878,9 +1978,9 @@
   "@settings.advanced.logLlmCalls.label": {
     "sourceHash": "f865b3e"
   },
-  "settings.advanced.logLlmCalls.description": "Сохранять все запросы к ИИ и ответы в локальную папку (llm-logs) для отладки. Эти файлы остаются на вашем Mac и содержат имена файлов и пути, которые Cmdr отправляет поставщику ИИ.",
+  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Сохранять все запросы к ИИ и ответы в локальную папку (llm-logs) для отладки. Эти файлы остаются на вашем Mac и содержат имена файлов и пути, которые Cmdr отправляет поставщику ИИ.} windows {Сохранять все запросы к ИИ и ответы в локальную папку (llm-logs) для отладки. Эти файлы остаются на вашем компьютере и содержат имена файлов и пути, которые Cmdr отправляет поставщику ИИ.} other {Сохранять все запросы к ИИ и ответы в локальную папку (llm-logs) для отладки. Эти файлы остаются на вашем компьютере и содержат имена файлов и пути, которые Cmdr отправляет поставщику ИИ.}}",
   "@settings.advanced.logLlmCalls.description": {
-    "sourceHash": "86b3d34"
+    "sourceHash": "0f9361b"
   },
   "settings.advanced.logLlmCalls.keywords": "ИИ, нейросеть, журнал, лог, отладка, запрос, ответ, промпт",
   "@settings.advanced.logLlmCalls.keywords": {
@@ -1890,9 +1990,9 @@
   "@settings.advanced.serviceResolveTimeout.label": {
     "sourceHash": "a4b4e3e"
   },
-  "settings.advanced.serviceResolveTimeout.description": "Тайм-аут определения адресов сетевых служб через Bonjour.",
+  "settings.advanced.serviceResolveTimeout.description": "{platform, select, macos {Тайм-аут определения адресов сетевых служб через Bonjour.} other {Тайм-аут определения адресов сетевых служб, найденных в локальной сети (mDNS).}}",
   "@settings.advanced.serviceResolveTimeout.description": {
-    "sourceHash": "5cf231d"
+    "sourceHash": "cb44fa3"
   },
   "settings.advanced.serviceResolveTimeout.keywords": "разрешение имени, служба, сервис, тайм-аут, время ожидания, обнаружение, обнаружение служб, обнаружение сети, поиск, локальная сеть, ожидание, ждать",
   "@settings.advanced.serviceResolveTimeout.keywords": {
@@ -2074,9 +2174,33 @@
   "@settings.navigationAndFileOps.card.showInFinder": {
     "sourceHash": "c2a9c77"
   },
+  "settings.finderExtension.card": "Открыть в Cmdr",
+  "@settings.finderExtension.card": {
+    "sourceHash": "49b51d0"
+  },
+  "settings.finderExtension.label": "Показывать вверху контекстного меню Finder",
+  "@settings.finderExtension.label": {
+    "sourceHash": "02e8895"
+  },
+  "settings.finderExtension.description": "«Открыть в Cmdr» всегда есть в разделе «Службы» этого меню. Этот параметр выносит пункт на верхний уровень, на загрузочном диске. Добавляется небольшой процесс, который работает рядом с Finder.",
+  "@settings.finderExtension.description": {
+    "sourceHash": "66672fe"
+  },
+  "settings.finderExtension.notInApplications": "Переместите Cmdr в папку «Программы», чтобы включить этот параметр.",
+  "@settings.finderExtension.notInApplications": {
+    "sourceHash": "de8d7fd"
+  },
+  "settings.finderExtension.notProductionBuild": "Включить это может только выпущенная версия Cmdr. В сборках для разработки и тестирования нет расширения для Finder.",
+  "@settings.finderExtension.notProductionBuild": {
+    "sourceHash": "d991773"
+  },
   "settings.revealHandler.label": "Разрешить другим приложениям показывать файлы в Cmdr",
   "@settings.revealHandler.label": {
     "sourceHash": "8c39a2f"
+  },
+  "settings.behavior.finderExtension.keywords": "контекстное меню, правый клик, правая кнопка, правой кнопкой, расширение Finder",
+  "@settings.behavior.finderExtension.keywords": {
+    "sourceHash": "29d5b1a"
   },
   "settings.behavior.revealHandler.keywords": "Показать в Finder, показать файл, найти в Finder, файловый менеджер по умолчанию, по умолчанию, браузер, загрузки",
   "@settings.behavior.revealHandler.keywords": {
@@ -2134,13 +2258,21 @@
   "@settings.behavior.textEditorApp.keywords": {
     "sourceHash": "2e247fe"
   },
-  "settings.behavior.textEditorHintSeen.label": "Подсказка о текстовом редакторе показана",
+  "settings.behavior.textEditorHintSeen.label": "Скрывать подсказку о текстовом редакторе",
   "@settings.behavior.textEditorHintSeen.label": {
-    "sourceHash": "4d2a7fc"
+    "sourceHash": "28c8305"
   },
-  "settings.behavior.textEditorHintSeen.description": "Была ли показана однократная подсказка о выборе текстового редактора.",
-  "@settings.behavior.textEditorHintSeen.description": {
-    "sourceHash": "65440fb"
+  "settings.behavior.textEditorHintSeen.descriptionWithKey": "Когда {combo} впервые открывает файл в редакторе по умолчанию, а у вас установлен и другой редактор, Cmdr подсказывает, что можно выбрать другой. Выключите параметр, чтобы увидеть подсказку еще раз.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithKey": {
+    "sourceHash": "2edc690"
+  },
+  "settings.behavior.textEditorHintSeen.descriptionWithoutKey": "Когда Cmdr впервые открывает файл в редакторе по умолчанию, а у вас установлен и другой редактор, Cmdr подсказывает, что можно выбрать другой. Выключите параметр, чтобы увидеть подсказку еще раз.",
+  "@settings.behavior.textEditorHintSeen.descriptionWithoutKey": {
+    "sourceHash": "4aceea3"
+  },
+  "settings.behavior.textEditorHintSeen.keywords": "правка, редактировать, изменить, редактор, F4, приложение, уведомление",
+  "@settings.behavior.textEditorHintSeen.keywords": {
+    "sourceHash": "4b1acc2"
   },
   "settings.behavior.openTerminalHereApp.label": "Терминал для команды «Открыть терминал здесь»",
   "@settings.behavior.openTerminalHereApp.label": {
@@ -2166,21 +2298,29 @@
   "@settings.behavior.openTerminalHereApp.keywords": {
     "sourceHash": "4e548b8"
   },
-  "settings.fileExplorer.git.portalIntroSeen.label": "Знакомство с папкой .git показано",
+  "settings.fileExplorer.git.portalIntroSeen.label": "Скрывать знакомство с папкой .git",
   "@settings.fileExplorer.git.portalIntroSeen.label": {
-    "sourceHash": "8c1ae20"
+    "sourceHash": "c04ec04"
   },
-  "settings.fileExplorer.git.portalIntroSeen.description": "Было ли показано однократное знакомство с просмотром папки .git.",
+  "settings.fileExplorer.git.portalIntroSeen.description": "Когда панель впервые открывает корневую папку репозитория git, Cmdr рассказывает о папке .git, где ветки, теги и старые коммиты можно просматривать как обычные папки. Выключите параметр, чтобы Cmdr еще раз показал это знакомство.",
   "@settings.fileExplorer.git.portalIntroSeen.description": {
-    "sourceHash": "623d981"
+    "sourceHash": "cae21f7"
   },
-  "settings.behavior.openTerminalHereToastSeen.label": "Подсказка об открытии терминала показана",
+  "settings.fileExplorer.git.portalIntroSeen.keywords": "репозиторий, ветка, коммит, тег, введение, обзор, уведомление",
+  "@settings.fileExplorer.git.portalIntroSeen.keywords": {
+    "sourceHash": "e50231b"
+  },
+  "settings.behavior.openTerminalHereToastSeen.label": "Скрывать подсказку о команде «Открыть терминал здесь»",
   "@settings.behavior.openTerminalHereToastSeen.label": {
-    "sourceHash": "22f31aa"
+    "sourceHash": "cd14dce"
   },
-  "settings.behavior.openTerminalHereToastSeen.description": "Была ли показана однократная подсказка о выборе приложения терминала.",
+  "settings.behavior.openTerminalHereToastSeen.description": "Когда вы впервые открываете папку в терминале, Cmdr сообщает, какое приложение он использовал и где выбрать другое. Выключите параметр, чтобы увидеть подсказку еще раз.",
   "@settings.behavior.openTerminalHereToastSeen.description": {
-    "sourceHash": "f976886"
+    "sourceHash": "5f1d5d8"
+  },
+  "settings.behavior.openTerminalHereToastSeen.keywords": "терминал, оболочка, консоль, командная строка, приложение, уведомление",
+  "@settings.behavior.openTerminalHereToastSeen.keywords": {
+    "sourceHash": "a7e75dc"
   },
   "settings.section.archives": "Архивы",
   "@settings.section.archives": {
@@ -2198,21 +2338,29 @@
   "@settings.behavior.doubleClickPaneNavigatesToParent.keywords": {
     "sourceHash": "091f9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "Подсказка о переходе двойным нажатием показана",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.label": "Скрывать подсказку о переходе на уровень выше двойным нажатием",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.label": {
-    "sourceHash": "e830535"
+    "sourceHash": "0e1e9e9"
   },
-  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "Была ли показана однократная подсказка о переходе на уровень выше двойным нажатием.",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.description": "Когда вы впервые дважды нажимаете на пустое место в панели, Cmdr открывает папку на уровень выше и объясняет почему. Выключите параметр, чтобы увидеть подсказку еще раз.",
   "@settings.behavior.doubleClickOnPaneNotificationSeen.description": {
-    "sourceHash": "56238d4"
+    "sourceHash": "936672b"
   },
-  "settings.behavior.serversPinHintSeen.label": "Подсказка об откреплении из переключателя показана",
+  "settings.behavior.doubleClickOnPaneNotificationSeen.keywords": "двойной щелчок, двойной клик, родительская папка, вверх, фон, уведомление, совет",
+  "@settings.behavior.doubleClickOnPaneNotificationSeen.keywords": {
+    "sourceHash": "98e1c97"
+  },
+  "settings.behavior.serversPinHintSeen.label": "Скрывать подсказку о длинной группе «Сеть»",
   "@settings.behavior.serversPinHintSeen.label": {
-    "sourceHash": "8513a3c"
+    "sourceHash": "040f89e"
   },
-  "settings.behavior.serversPinHintSeen.description": "Была ли показана однократная подсказка об откреплении серверов.",
+  "settings.behavior.serversPinHintSeen.description": "Когда в переключателе томов закреплено пять или больше серверов, Cmdr показывает, как открепить часть из них, чтобы группа «Сеть» оставалась короткой. Выключите параметр, чтобы увидеть подсказку еще раз.",
   "@settings.behavior.serversPinHintSeen.description": {
-    "sourceHash": "fc0722f"
+    "sourceHash": "5527df2"
+  },
+  "settings.behavior.serversPinHintSeen.keywords": "серверы, закрепить, открепить, сеть, список дисков, уведомление, совет",
+  "@settings.behavior.serversPinHintSeen.keywords": {
+    "sourceHash": "64da081"
   },
   "settings.behavior.switcherFavoritesExpanded.label": "Избранное открыто в переключателе томов",
   "@settings.behavior.switcherFavoritesExpanded.label": {
@@ -2230,6 +2378,14 @@
   "@settings.behavior.dockPinNudgeOfferedAt.description": {
     "sourceHash": "fa3d324"
   },
+  "settings.behavior.finderExtensionNudgeOfferedAt.label": "Время предложения добавить пункт в меню Finder",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.label": {
+    "sourceHash": "204988e"
+  },
+  "settings.behavior.finderExtensionNudgeOfferedAt.description": "Когда было сделано однократное предложение добавить «Открыть в Cmdr» в контекстное меню Finder.",
+  "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
+    "sourceHash": "18bb28e"
+  },
   "settings.behavior.revealNudgeOfferedAt.label": "Время предложения «Показать в Finder»",
   "@settings.behavior.revealNudgeOfferedAt.label": {
     "sourceHash": "aaae0a8"
@@ -2238,21 +2394,29 @@
   "@settings.behavior.revealNudgeOfferedAt.description": {
     "sourceHash": "b6a8933"
   },
-  "settings.behavior.revealActivationNoticeSeen.label": "Первое уведомление о показе файла показано",
+  "settings.behavior.revealActivationNoticeSeen.label": "Скрывать уведомление о команде «Показать в Finder»",
   "@settings.behavior.revealActivationNoticeSeen.label": {
-    "sourceHash": "a62b8f1"
+    "sourceHash": "d234df3"
   },
-  "settings.behavior.revealActivationNoticeSeen.description": "Было ли показано уведомление о первом выполнении «Показать в Finder» в Cmdr.",
+  "settings.behavior.revealActivationNoticeSeen.description": "Если Cmdr настроен перехватывать «Показать в Finder», первая такая команда приходит с примечанием, почему открылась панель, а не Finder. Выключите параметр, чтобы увидеть примечание еще раз.",
   "@settings.behavior.revealActivationNoticeSeen.description": {
-    "sourceHash": "009056a"
+    "sourceHash": "b9438eb"
   },
-  "settings.behavior.adbHintDismissed.label": "Подсказка об отладке по USB скрыта",
+  "settings.behavior.revealActivationNoticeSeen.keywords": "показать в папке, раскрыть, открыть, расположение, перехват, уведомление",
+  "@settings.behavior.revealActivationNoticeSeen.keywords": {
+    "sourceHash": "1e3e612"
+  },
+  "settings.behavior.adbHintDismissed.label": "Скрывать подсказку об отладке по USB",
   "@settings.behavior.adbHintDismissed.label": {
-    "sourceHash": "ba3d7fc"
+    "sourceHash": "46ee148"
   },
-  "settings.behavior.adbHintDismissed.description": "Была ли скрыта однократная строка с предложением отладки по USB.",
+  "settings.behavior.adbHintDismissed.description": "Если телефон подключен без отладки по USB, вверху его панели появляется строка с предложением включить отладку, чтобы Cmdr получил доступ ко всему телефону. Если закрыть строку кнопкой ×, этот параметр включится. Выключите параметр, чтобы снова увидеть строку.",
   "@settings.behavior.adbHintDismissed.description": {
-    "sourceHash": "37afcbc"
+    "sourceHash": "fd177b6"
+  },
+  "settings.behavior.adbHintDismissed.keywords": "телефон, смартфон, мобильный, отладка, разработчик, параметры разработчика, совет",
+  "@settings.behavior.adbHintDismissed.keywords": {
+    "sourceHash": "c520d8c"
   },
   "settings.section.notifications": "Уведомления",
   "@settings.section.notifications": {
@@ -2304,9 +2468,9 @@
   "@settings.askCmdr.enabled.keywords": {
     "sourceHash": "3ca6b54"
   },
-  "settings.askCmdr.cloudOffHint": "Ask Cmdr работает через облачный сервис ИИ. Включите «Разрешить облачный ИИ» в настройках ИИ, чтобы начать общение.",
+  "settings.askCmdr.cloudOffHint": "Ask Cmdr работает через облачный сервис ИИ. Включите параметр «Разрешить облачный ИИ» в настройках ИИ, чтобы начать общение.",
   "@settings.askCmdr.cloudOffHint": {
-    "sourceHash": "1d3ec5d"
+    "sourceHash": "ab62e7d"
   },
   "settings.askCmdr.openAiSettings": "Открыть настройки ИИ",
   "@settings.askCmdr.openAiSettings": {
@@ -2598,9 +2762,9 @@
   "@settings.summary.search": {
     "sourceHash": "0e1d70f"
   },
-  "settings.summary.smbNetworkShares": "Включение сетевых функций, прямые подключения SMB, кэш общих папок и тайм-ауты.",
+  "settings.summary.smbNetworkShares": "{platform, select, windows {Включение сетевых функций, прямые подключения SMB, кэш общих папок и тайм-ауты.} other {Включение сетевых функций, прямые подключения SMB, кэш общих папок и тайм-ауты.}}",
   "@settings.summary.smbNetworkShares": {
-    "sourceHash": "10604ac"
+    "sourceHash": "47e037d"
   },
   "settings.summary.servers": "Ключи хостов SSH, которым вы доверяете.",
   "@settings.summary.servers": {
@@ -2714,6 +2878,14 @@
   "@settings.managed.summary.securityLogRequired": {
     "sourceHash": "baf73d6"
   },
+  "settings.managed.summary.smbEncryption": "Шифрование SMB",
+  "@settings.managed.summary.smbEncryption": {
+    "sourceHash": "059bf46"
+  },
+  "settings.managed.summary.smbEncryptionRequired": "Требуется всегда",
+  "@settings.managed.summary.smbEncryptionRequired": {
+    "sourceHash": "8bac3f7"
+  },
   "settings.managed.summary.updates": "Обновления",
   "@settings.managed.summary.updates": {
     "sourceHash": "22e2bad"
@@ -2766,22 +2938,18 @@
   "@settings.sidebar.matchCount": {
     "sourceHash": "fb95dc1"
   },
-  "settings.appearance.themeColorSwatchAria": "Открыть Системные настройки, чтобы изменить цвет системной темы",
+  "settings.appearance.themeColorSwatchAria": "{platform, select, macos {Открыть Системные настройки, чтобы изменить цвет системной темы} windows {Открыть Параметры Windows, чтобы изменить контрастный цвет системы} other {Открыть настройки системы, чтобы изменить контрастный цвет системы}}",
   "@settings.appearance.themeColorSwatchAria": {
-    "sourceHash": "4cad022"
+    "sourceHash": "b76cab4"
   },
-  "settings.appearance.appColorHintPrefix": "Чтобы изменить цвет системной темы, откройте",
+  "settings.appearance.appColorHintPrefix": "{platform, select, macos {Чтобы изменить цвет системной темы, откройте} other {Чтобы изменить контрастный цвет системы, откройте}}",
   "@settings.appearance.appColorHintPrefix": {
-    "sourceHash": "748470a"
+    "sourceHash": "f06932f"
   },
-  "settings.appearance.appColorHintLinkMac": "{systemSettings} > {appearance}",
-  "@settings.appearance.appColorHintLinkMac": {
-    "sourceHash": "5c94206",
-    "sameAsSourceJustification": "Brand, internationally recognized size unit or placeholder-only expression retained per Russian style guide."
-  },
-  "settings.appearance.appColorHintLinkOther": "настройки оформления вашей системы",
-  "@settings.appearance.appColorHintLinkOther": {
-    "sourceHash": "0aad057"
+  "settings.appearance.appColorHintLink": "{platform, select, macos {{systemSettings} > {appearance}} windows {Параметры > Персонализация > Цвета} other {настройки оформления вашей системы}}",
+  "@settings.appearance.appColorHintLink": {
+    "sourceHash": "551a3a4",
+    "sameAsSourceJustification": "The macos branch is placeholders and the path arrow only; macOS supplies both names already localized."
   },
   "settings.appearance.datePreviewLabel": "Пример:",
   "@settings.appearance.datePreviewLabel": {
@@ -2807,25 +2975,25 @@
   "@settings.appearance.formatHelpYear": {
     "sourceHash": "467ff57"
   },
-  "settings.appearance.formatHelpMonth": "Месяц, 2 цифры (01-12)",
+  "settings.appearance.formatHelpMonth": "Месяц, две цифры (01–12)",
   "@settings.appearance.formatHelpMonth": {
-    "sourceHash": "b11b1a6"
+    "sourceHash": "af28e63"
   },
-  "settings.appearance.formatHelpDay": "День, 2 цифры (01-31)",
+  "settings.appearance.formatHelpDay": "День, две цифры (01–31)",
   "@settings.appearance.formatHelpDay": {
-    "sourceHash": "cb5c2d8"
+    "sourceHash": "a8934b5"
   },
-  "settings.appearance.formatHelpHour": "Час, 2 цифры (00-23)",
+  "settings.appearance.formatHelpHour": "Час, две цифры (00–23)",
   "@settings.appearance.formatHelpHour": {
-    "sourceHash": "01feb4d"
+    "sourceHash": "80741e8"
   },
-  "settings.appearance.formatHelpMinute": "Минута, 2 цифры (00-59)",
+  "settings.appearance.formatHelpMinute": "Минута, две цифры (00–59)",
   "@settings.appearance.formatHelpMinute": {
-    "sourceHash": "6dffd33"
+    "sourceHash": "3c1e170"
   },
-  "settings.appearance.formatHelpSecond": "Секунда, 2 цифры (00-59)",
+  "settings.appearance.formatHelpSecond": "Секунда, две цифры (00–59)",
   "@settings.appearance.formatHelpSecond": {
-    "sourceHash": "982834c"
+    "sourceHash": "b48a952"
   },
   "settings.appearance.tintGroupDescription": "Добавляет легкий оттенок фона панелей, чтобы сразу различать типы томов.",
   "@settings.appearance.tintGroupDescription": {
@@ -3016,25 +3184,25 @@
   "@settings.securityLog.enabled.label": {
     "sourceHash": "9f5e32e"
   },
-  "settings.securityLog.enabled.description": "Вести на этом Mac небольшой файл, где отмечаются изменения и отказы, важные для безопасности: например, согласие на облачный ИИ, установленное обновление или приложение, которому сервер MCP отказал в доступе. В файле нет имен файлов, их содержимого и паролей, и он никогда не покидает ваш Mac.",
+  "settings.securityLog.enabled.description": "{platform, select, macos {Вести на этом Mac небольшой файл, где отмечаются изменения и отказы, важные для безопасности: например, согласие на облачный ИИ, установленное обновление или приложение, которому сервер MCP отказал в доступе. В файле нет имен файлов, их содержимого и паролей, и он никогда не покидает ваш Mac.} windows {Вести на этом компьютере небольшой файл, где отмечаются изменения и отказы, важные для безопасности: например, согласие на облачный ИИ, установленное обновление или приложение, которому сервер MCP отказал в доступе. В файле нет имен файлов, их содержимого и паролей, и он никогда не покидает ваш компьютер.} other {Вести на этом компьютере небольшой файл, где отмечаются изменения и отказы, важные для безопасности: например, согласие на облачный ИИ, установленное обновление или приложение, которому сервер MCP отказал в доступе. В файле нет имен файлов, их содержимого и паролей, и он никогда не покидает ваш компьютер.}}",
   "@settings.securityLog.enabled.description": {
-    "sourceHash": "11361eb"
+    "sourceHash": "c0d2160"
   },
   "settings.securityLog.enabled.keywords": "безопасность, журнал, аудит, запись, записывать, события, доступ, конфиденциальность",
   "@settings.securityLog.enabled.keywords": {
     "sourceHash": "6f113c0"
   },
-  "settings.securityLog.showInFinder": "Показать в Finder",
+  "settings.securityLog.showInFinder": "{platform, select, macos {Показать в Finder} windows {Показать в Проводнике} other {Показать в файловом менеджере}}",
   "@settings.securityLog.showInFinder": {
-    "sourceHash": "c2a9c77"
+    "sourceHash": "21f1ff1"
   },
   "settings.updates.showSecurityLog.keywords": "безопасность, журнал, аудит, события, файл, открыть, показать, папка, расположение, где находится",
   "@settings.updates.showSecurityLog.keywords": {
     "sourceHash": "a5708ab"
   },
-  "settings.fileSystemWatching.globalShortcutHint": "Измените сочетание в разделе «Сочетания клавиш» → «Перейти к последней загрузке (глобальное)».",
+  "settings.fileSystemWatching.globalShortcutHint": "Измените сочетание в разделе «Сочетания клавиш → Перейти к последней загрузке».",
   "@settings.fileSystemWatching.globalShortcutHint": {
-    "sourceHash": "1af3da4"
+    "sourceHash": "0020750"
   },
   "settings.network.localNetworkAccessLabel": "Доступ: {localNetwork}",
   "@settings.network.localNetworkAccessLabel": {
@@ -3089,9 +3257,9 @@
   "@settings.updates.emailSignupError": {
     "sourceHash": "14adb30"
   },
-  "settings.updates.emailPrivacyNote": "Хранится только на вашем Mac. Мы никогда не отправляем адрес вместе со статистикой использования, поэтому ее нельзя связать с вами. Используется только для связи с вами и, по вашему желанию, чтобы приложить его к отчету. Чтобы больше не получать письма, нажмите ссылку для отписки в любом нашем письме.",
+  "settings.updates.emailPrivacyNote": "{platform, select, macos {Хранится только на вашем Mac. Мы никогда не отправляем адрес вместе со статистикой использования, поэтому ее нельзя связать с вами. Используется только для связи с вами и, по вашему желанию, чтобы приложить его к отчету. Чтобы больше не получать письма, нажмите ссылку для отписки в любом нашем письме.} windows {Хранится только на вашем компьютере. Мы никогда не отправляем адрес вместе со статистикой использования, поэтому ее нельзя связать с вами. Используется только для связи с вами и, по вашему желанию, чтобы приложить его к отчету. Чтобы больше не получать письма, нажмите ссылку для отписки в любом нашем письме.} other {Хранится только на вашем компьютере. Мы никогда не отправляем адрес вместе со статистикой использования, поэтому ее нельзя связать с вами. Используется только для связи с вами и, по вашему желанию, чтобы приложить его к отчету. Чтобы больше не получать письма, нажмите ссылку для отписки в любом нашем письме.}}",
   "@settings.updates.emailPrivacyNote": {
-    "sourceHash": "cf92795"
+    "sourceHash": "d8146b0"
   },
   "settings.logging.openLogFile": "Открыть файл журнала",
   "@settings.logging.openLogFile": {
@@ -3257,13 +3425,13 @@
   "@settings.network.trustedCertificates.keywords": {
     "sourceHash": "554a965"
   },
-  "settings.servers.trustedCertificates.description": "Если macOS не доверяет сертификату сервера, Cmdr спрашивает, доверять ли такому сертификату, и запоминает ответ здесь. Домашние серверы часто создают собственный сертификат.",
+  "settings.servers.trustedCertificates.description": "{platform, select, macos {Если macOS не доверяет сертификату сервера, Cmdr спрашивает, доверять ли такому сертификату, и запоминает ответ здесь. Домашние серверы часто создают собственный сертификат.} windows {Если Windows не доверяет сертификату сервера, Cmdr спрашивает, доверять ли такому сертификату, и запоминает ответ здесь. Домашние серверы часто создают собственный сертификат.} other {Если ваша система не доверяет сертификату сервера, Cmdr спрашивает, доверять ли такому сертификату, и запоминает ответ здесь. Домашние серверы часто создают собственный сертификат.}}",
   "@settings.servers.trustedCertificates.description": {
-    "sourceHash": "0b00c1e"
+    "sourceHash": "9eb44db"
   },
-  "settings.servers.trustedCertificates.empty": "Пока нет доверенных сертификатов. Когда вы подключаетесь к WebDAV-серверу, которому не доверяет macOS, Cmdr показывает отпечаток его сертификата и спрашивает.",
+  "settings.servers.trustedCertificates.empty": "{platform, select, macos {Пока нет доверенных сертификатов. Когда вы подключаетесь к WebDAV-серверу, которому не доверяет macOS, Cmdr показывает отпечаток его сертификата и спрашивает.} windows {Пока нет доверенных сертификатов. Когда вы подключаетесь к WebDAV-серверу, которому не доверяет Windows, Cmdr показывает отпечаток его сертификата и спрашивает.} other {Пока нет доверенных сертификатов. Когда вы подключаетесь к WebDAV-серверу, которому не доверяет ваша система, Cmdr показывает отпечаток его сертификата и спрашивает.}}",
   "@settings.servers.trustedCertificates.empty": {
-    "sourceHash": "a3c2089"
+    "sourceHash": "da34116"
   },
   "settings.servers.trustedCertificates.confirmTitle": "Забыть этот сертификат?",
   "@settings.servers.trustedCertificates.confirmTitle": {
@@ -3341,21 +3509,25 @@
   "@settings.adb.pickerTitle": {
     "sourceHash": "d6fc142"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.label": "Объяснение быстрого фильтра показано",
+  "settings.fileExplorer.quickFilterIntroSeen.label": "Скрывать объяснение быстрого фильтра",
   "@settings.fileExplorer.quickFilterIntroSeen.label": {
-    "sourceHash": "5d124bb"
+    "sourceHash": "0f3c44b"
   },
-  "settings.fileExplorer.quickFilterIntroSeen.description": "Было ли показано уведомление, объясняющее первый быстрый фильтр.",
+  "settings.fileExplorer.quickFilterIntroSeen.description": "Когда ваш ввод впервые фильтрует панель, Cmdr объясняет, что произошло и что Escape возвращает все файлы. Выключите параметр, чтобы увидеть объяснение еще раз.",
   "@settings.fileExplorer.quickFilterIntroSeen.description": {
-    "sourceHash": "855c661"
+    "sourceHash": "cf08219"
   },
-  "settings.dataWipe.card": "Ваши данные на этом Mac",
+  "settings.fileExplorer.quickFilterIntroSeen.keywords": "фильтрация, ввод, набор, буквы, сузить, введение, уведомление, совет",
+  "@settings.fileExplorer.quickFilterIntroSeen.keywords": {
+    "sourceHash": "c02e93d"
+  },
+  "settings.dataWipe.card": "{platform, select, macos {Ваши данные на этом Mac} windows {Ваши данные на этом компьютере} other {Ваши данные на этом компьютере}}",
   "@settings.dataWipe.card": {
-    "sourceHash": "e4b3cee"
+    "sourceHash": "3d21fb8"
   },
-  "settings.dataWipe.description": "Cmdr удалит все, что хранит на этом Mac: настройки, сохраненные пароли, историю, индексы и загруженные модели. Затем Cmdr завершит работу.",
+  "settings.dataWipe.description": "{platform, select, macos {Cmdr удалит все, что хранит на этом Mac: настройки, сохраненные пароли, историю, индексы и загруженные модели. Затем Cmdr завершит работу.} windows {Cmdr удалит все, что хранит на этом компьютере: настройки, сохраненные пароли, историю, индексы и загруженные модели. Затем Cmdr закроется.} other {Cmdr удалит все, что хранит на этом компьютере: настройки, сохраненные пароли, историю, индексы и загруженные модели. Затем Cmdr завершит работу.}}",
   "@settings.dataWipe.description": {
-    "sourceHash": "f1012f4"
+    "sourceHash": "7dc0c1c"
   },
   "settings.dataWipe.button": "Удалить все данные Cmdr",
   "@settings.dataWipe.button": {
@@ -3365,17 +3537,17 @@
   "@settings.updates.deleteAllData.keywords": {
     "sourceHash": "0ffb0f6"
   },
-  "settings.dataWipe.title": "Удалить все данные Cmdr на этом Mac?",
+  "settings.dataWipe.title": "{platform, select, macos {Удалить все данные Cmdr на этом Mac?} windows {Удалить все данные Cmdr на этом компьютере?} other {Удалить все данные Cmdr на этом компьютере?}}",
   "@settings.dataWipe.title": {
-    "sourceHash": "35db003"
+    "sourceHash": "63322b8"
   },
-  "settings.dataWipe.intro": "Cmdr удалит все, что хранит на этом Mac, и завершит работу. Это нельзя отменить.",
+  "settings.dataWipe.intro": "{platform, select, macos {Cmdr удалит все, что хранит на этом Mac, и завершит работу. Это нельзя отменить.} windows {Cmdr удалит все, что хранит на этом компьютере, и закроется. Это нельзя отменить.} other {Cmdr удалит все, что хранит на этом компьютере, и завершит работу. Это нельзя отменить.}}",
   "@settings.dataWipe.intro": {
-    "sourceHash": "61ed875"
+    "sourceHash": "75dd0c6"
   },
-  "settings.dataWipe.introWithSize": "Cmdr удалит все, что хранит на этом Mac ({sizeText}), и завершит работу. Это нельзя отменить.",
+  "settings.dataWipe.introWithSize": "{platform, select, macos {Cmdr удалит все, что хранит на этом Mac ({sizeText}), и завершит работу. Это нельзя отменить.} windows {Cmdr удалит все, что хранит на этом компьютере ({sizeText}), и закроется. Это нельзя отменить.} other {Cmdr удалит все, что хранит на этом компьютере ({sizeText}), и завершит работу. Это нельзя отменить.}}",
   "@settings.dataWipe.introWithSize": {
-    "sourceHash": "e5262e8"
+    "sourceHash": "8dacc9c"
   },
   "settings.dataWipe.goesHeading": "Что будет удалено",
   "@settings.dataWipe.goesHeading": {
@@ -3393,13 +3565,13 @@
   "@settings.dataWipe.goes.apiKeys": {
     "sourceHash": "146397c"
   },
-  "settings.dataWipe.goes.license": "Лицензия на этом Mac. Чтобы снова активировать ее, введите лицензионный ключ из письма о покупке.",
+  "settings.dataWipe.goes.license": "{platform, select, macos {Лицензия на этом Mac. Чтобы снова активировать ее, введите лицензионный ключ из письма о покупке.} windows {Лицензия на этом компьютере. Чтобы снова активировать ее, введите лицензионный ключ из письма о покупке.} other {Лицензия на этом компьютере. Чтобы снова активировать ее, введите лицензионный ключ из письма о покупке.}}",
   "@settings.dataWipe.goes.license": {
-    "sourceHash": "90b5b06"
+    "sourceHash": "12597d5"
   },
-  "settings.dataWipe.goes.licenseIfAny": "Лицензия на этом Mac, если вы ее активировали. Чтобы снова активировать ее, введите лицензионный ключ из письма о покупке.",
+  "settings.dataWipe.goes.licenseIfAny": "{platform, select, macos {Лицензия на этом Mac, если вы ее активировали. Чтобы снова активировать ее, введите лицензионный ключ из письма о покупке.} windows {Лицензия на этом компьютере, если вы ее активировали. Чтобы снова активировать ее, введите лицензионный ключ из письма о покупке.} other {Лицензия на этом компьютере, если вы ее активировали. Чтобы снова активировать ее, введите лицензионный ключ из письма о покупке.}}",
   "@settings.dataWipe.goes.licenseIfAny": {
-    "sourceHash": "db7f6f2"
+    "sourceHash": "93cc028"
   },
   "settings.dataWipe.goes.askCmdr": "Чаты Ask Cmdr и то, что Cmdr помнит о вас",
   "@settings.dataWipe.goes.askCmdr": {
@@ -3441,9 +3613,9 @@
   "@settings.dataWipe.cancel": {
     "sourceHash": "19766ed"
   },
-  "settings.dataWipe.confirm": "Удалить все и завершить",
+  "settings.dataWipe.confirm": "{platform, select, windows {Удалить все и выйти} other {Удалить все и завершить}}",
   "@settings.dataWipe.confirm": {
-    "sourceHash": "5efdab7"
+    "sourceHash": "8b73f1a"
   },
   "settings.dataWipe.deleting": "Удаление…",
   "@settings.dataWipe.deleting": {
@@ -3465,9 +3637,9 @@
   "@settings.dataWipe.doneTitle": {
     "sourceHash": "18aa13d"
   },
-  "settings.dataWipe.doneMessage": "Все, что Cmdr хранил на этом Mac, удалено. Чтобы удалить и само приложение, переместите его в Корзину после того, как Cmdr завершит работу.",
+  "settings.dataWipe.doneMessage": "{platform, select, macos {Все, что Cmdr хранил на этом Mac, удалено. Чтобы удалить и само приложение, переместите его в Корзину после того, как Cmdr завершит работу.} windows {Все, что Cmdr хранил на этом компьютере, удалено. Чтобы удалить и само приложение, дождитесь, пока Cmdr закроется, и удалите его в разделе «Параметры > Приложения».} other {Все, что Cmdr хранил на этом компьютере, удалено. Чтобы удалить и само приложение, дождитесь, пока Cmdr завершит работу, и удалите его тем же способом, которым устанавливали.}}",
   "@settings.dataWipe.doneMessage": {
-    "sourceHash": "a0d09dc"
+    "sourceHash": "a18fa9f"
   },
   "settings.dataWipe.partialTitle": "Большая часть данных Cmdr удалена",
   "@settings.dataWipe.partialTitle": {
@@ -3477,17 +3649,17 @@
   "@settings.dataWipe.partialMessage": {
     "sourceHash": "24d0b58"
   },
-  "settings.dataWipe.leftover.secretItems": "{count, plural, =1 {Одна запись с именем «{itemName}» в приложении «Связка ключей»} one {{countText} запись с именем «{itemName}» в приложении «Связка ключей»} few {{countText} записи с именем «{itemName}» в приложении «Связка ключей»} many {{countText} записей с именем «{itemName}» в приложении «Связка ключей»} other {{countText} записи с именем «{itemName}» в приложении «Связка ключей»}}",
+  "settings.dataWipe.leftover.secretItems": "{platform, select, macos {{count, plural, =1 {Одна запись с именем «{itemName}» в приложении «Связка ключей»} one {{countText} запись с именем «{itemName}» в приложении «Связка ключей»} few {{countText} записи с именем «{itemName}» в приложении «Связка ключей»} many {{countText} записей с именем «{itemName}» в приложении «Связка ключей»} other {{countText} записи с именем «{itemName}» в приложении «Связка ключей»}}} windows {{count, plural, =1 {Одна запись с именем «{itemName}» в Диспетчере учетных данных} one {{countText} запись с именем «{itemName}» в Диспетчере учетных данных} few {{countText} записи с именем «{itemName}» в Диспетчере учетных данных} many {{countText} записей с именем «{itemName}» в Диспетчере учетных данных} other {{countText} записи с именем «{itemName}» в Диспетчере учетных данных}}} other {{count, plural, =1 {Одна запись с именем «{itemName}» в хранилище ключей} one {{countText} запись с именем «{itemName}» в хранилище ключей} few {{countText} записи с именем «{itemName}» в хранилище ключей} many {{countText} записей с именем «{itemName}» в хранилище ключей} other {{countText} записи с именем «{itemName}» в хранилище ключей}}}}",
   "@settings.dataWipe.leftover.secretItems": {
-    "sourceHash": "91321bb"
+    "sourceHash": "6cf1e9c"
   },
-  "settings.dataWipe.leftover.secretsUnreadable": "Все записи с именем «{itemName}» в приложении «Связка ключей», если они есть",
+  "settings.dataWipe.leftover.secretsUnreadable": "{platform, select, macos {Все записи с именем «{itemName}» в приложении «Связка ключей», если они есть} windows {Все записи с именем «{itemName}» в Диспетчере учетных данных, если они есть} other {Все записи с именем «{itemName}» в хранилище ключей, если они есть}}",
   "@settings.dataWipe.leftover.secretsUnreadable": {
-    "sourceHash": "e3b3312"
+    "sourceHash": "0e9e95b"
   },
-  "settings.dataWipe.quit": "Завершить Cmdr",
+  "settings.dataWipe.quit": "{platform, select, windows {Выйти из Cmdr} other {Завершить Cmdr}}",
   "@settings.dataWipe.quit": {
-    "sourceHash": "b3455b4"
+    "sourceHash": "af7cf85"
   },
   "settings.askCmdr.forgetMemory.keywords": "забыть, память, стереть, удалить, очистить, помнит, конфиденциальность",
   "@settings.askCmdr.forgetMemory.keywords": {
@@ -3508,6 +3680,106 @@
   "settings.license.getLicense.keywords": "лицензия, купить, покупка, цена, стоимость, коммерческая, личная, некоммерческая, расширить",
   "@settings.license.getLicense.keywords": {
     "sourceHash": "5454f6d"
+  },
+  "settings.servers.card.smbLinkConsents": "Вход по ссылкам SMB",
+  "@settings.servers.card.smbLinkConsents": {
+    "sourceHash": "831477d"
+  },
+  "settings.network.smbLinkConsents.keywords": "SMB, DFS, ссылка, вход, другой сервер, разрешить, доверять, забыть",
+  "@settings.network.smbLinkConsents.keywords": {
+    "sourceHash": "d88f7c7"
+  },
+  "settings.servers.smbLinkConsents.description": "Ссылка в общей папке SMB может вести к папке на другом сервере. Cmdr спрашивает, прежде чем войти туда, и запоминает ответ здесь.",
+  "@settings.servers.smbLinkConsents.description": {
+    "sourceHash": "03ed8ee"
+  },
+  "settings.servers.smbLinkConsents.empty": "Пока ничего не разрешено. Когда ссылка в общей папке ведет на другой сервер, Cmdr сначала спрашивает.",
+  "@settings.servers.smbLinkConsents.empty": {
+    "sourceHash": "16326ce"
+  },
+  "settings.servers.smbLinkConsents.pair": "Ссылки на {server} могут входить на {target}",
+  "@settings.servers.smbLinkConsents.pair": {
+    "sourceHash": "093a03d"
+  },
+  "settings.servers.smbLinkConsents.confirmTitle": "Забыть этот вход?",
+  "@settings.servers.smbLinkConsents.confirmTitle": {
+    "sourceHash": "edc2567"
+  },
+  "settings.servers.smbLinkConsents.confirm": "Когда ссылка на {server} в следующий раз поведет на {target}, Cmdr спросит снова.",
+  "@settings.servers.smbLinkConsents.confirm": {
+    "sourceHash": "0218465"
+  },
+  "settings.navigationAndFileOps.card.openRules": "Open rules",
+  "@settings.navigationAndFileOps.card.openRules": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.label": "Open rules",
+  "@settings.openRules.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.openRules.keywords": "default app, file association, open with, always open in, file type, extension, pdf, preview",
+  "@settings.openRules.keywords": {
+    "sourceHash": "fd1f1af"
+  },
+  "settings.openRules.help": "Cmdr opens these file types in the app you pick here, whatever macOS has as the default.",
+  "@settings.openRules.help": {
+    "sourceHash": "163831b"
+  },
+  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "@settings.openRules.empty": {
+    "sourceHash": "69b99a3"
+  },
+  "settings.openRules.appFor": "App for .{extension} files",
+  "@settings.openRules.appFor": {
+    "sourceHash": "3c21858"
+  },
+  "settings.openRules.remove": "Remove",
+  "@settings.openRules.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.openRules.removeFor": "Remove the rule for .{extension}",
+  "@settings.openRules.removeFor": {
+    "sourceHash": "5949807"
+  },
+  "settings.openRules.extensionLabel": "File type",
+  "@settings.openRules.extensionLabel": {
+    "sourceHash": "ea1df05"
+  },
+  "settings.openRules.extensionPlaceholder": "pdf",
+  "@settings.openRules.extensionPlaceholder": {
+    "sourceHash": "c35b21d"
+  },
+  "settings.openRules.newAppLabel": "App for the new rule",
+  "@settings.openRules.newAppLabel": {
+    "sourceHash": "d5b3571"
+  },
+  "settings.openRules.chooseApp": "Choose an app…",
+  "@settings.openRules.chooseApp": {
+    "sourceHash": "26c3b61"
+  },
+  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
+  "@settings.openRules.chooseAppTitle": {
+    "sourceHash": "e824ae8"
+  },
+  "settings.openRules.add": "Add",
+  "@settings.openRules.add": {
+    "sourceHash": "9fd728c"
+  },
+  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
+  "@settings.openRules.hintExtension": {
+    "sourceHash": "6c86b6d"
+  },
+  "settings.openRules.hintApp": "Choose an app for this file type first.",
+  "@settings.openRules.hintApp": {
+    "sourceHash": "94a5787"
+  },
+  "settings.behavior.fileAssociations.label": "Open rules",
+  "@settings.behavior.fileAssociations.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
+  "@settings.behavior.fileAssociations.description": {
+    "sourceHash": "9a82bee"
   },
   "settings.multiRename.tagEditor.player.label": "Player for Open in player",
   "@settings.multiRename.tagEditor.player.label": {
@@ -3544,34 +3816,6 @@
   "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
   "@settings.multiRename.tagEditor.absSideFiles.keywords": {
     "sourceHash": "806b0cd"
-  },
-  "settings.servers.card.smbLinkConsents": "Вход по ссылкам SMB",
-  "@settings.servers.card.smbLinkConsents": {
-    "sourceHash": "831477d"
-  },
-  "settings.network.smbLinkConsents.keywords": "SMB, DFS, ссылка, вход, другой сервер, разрешить, доверять, забыть",
-  "@settings.network.smbLinkConsents.keywords": {
-    "sourceHash": "d88f7c7"
-  },
-  "settings.servers.smbLinkConsents.description": "Ссылка в общей папке SMB может вести к папке на другом сервере. Cmdr спрашивает, прежде чем войти туда, и запоминает ответ здесь.",
-  "@settings.servers.smbLinkConsents.description": {
-    "sourceHash": "03ed8ee"
-  },
-  "settings.servers.smbLinkConsents.empty": "Пока ничего не разрешено. Когда ссылка в общей папке ведет на другой сервер, Cmdr сначала спрашивает.",
-  "@settings.servers.smbLinkConsents.empty": {
-    "sourceHash": "16326ce"
-  },
-  "settings.servers.smbLinkConsents.pair": "Ссылки на {server} могут входить на {target}",
-  "@settings.servers.smbLinkConsents.pair": {
-    "sourceHash": "093a03d"
-  },
-  "settings.servers.smbLinkConsents.confirmTitle": "Забыть этот вход?",
-  "@settings.servers.smbLinkConsents.confirmTitle": {
-    "sourceHash": "edc2567"
-  },
-  "settings.servers.smbLinkConsents.confirm": "Когда ссылка на {server} в следующий раз поведет на {target}, Cmdr спросит снова.",
-  "@settings.servers.smbLinkConsents.confirm": {
-    "sourceHash": "0218465"
   },
   "settings.section.synchronizeFolders": "Synchronize folders",
   "@settings.section.synchronizeFolders": {

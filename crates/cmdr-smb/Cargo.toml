@@ -5,6 +5,10 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
+[package.metadata.cmdr]
+# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
+platforms = ["linux", "macos"]
+
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -38,7 +42,7 @@ cmdr-fs = { path = "../cmdr-fs" }
 # 0.20.1 is a floor, not a preference: it is the first version where each
 # connection carries its own `ClientGuid`, which is what lets the scan pool open
 # its sessions simultaneously. See `volume/scan_pool.rs::open_slots`.
-smb2 = { version = "0.38.0", features = ["serde"] }
+smb2 = { version = "0.43.0", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 # Type export for the Rust↔TS bindings: `ShareListResult` and friends cross IPC.
 # Pinned to the EXACT same version the app uses, for the reason `cmdr-fs` gives:
@@ -51,7 +55,7 @@ log = "0.4"
 # background work spawns onto, and `macros` for `select!`. Deliberately NOT
 # `rt-multi-thread`: the runtime is the app's, handed down through
 # `VolumeHost::runtime`, and a backend that could build its own would.
-tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
 # `CancellationToken`, on the cancelable listing path. Default features off, the
 # same shape `cmdr-fs` pins, so no second copy enters the graph.
 tokio-util = { version = "0.7.18", default-features = false }
@@ -80,9 +84,12 @@ cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
 # multi-threaded runtime the lib deliberately can't build for itself. `net` and
 # `io-util` are the credit-cap proxy's (`volume/credit_cap_proxy.rs`). `test-util`
 # pauses the clock for the watcher's slow-server tests.
-tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "test-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "test-util", "macros"] }
 
 [target.'cfg(unix)'.dev-dependencies]
+# The mount half of `examples/tag_sweep_bench.rs`, what a sweep cost before smb2 did it.
+# Unix-only: `xattr` doesn't build for Windows.
+xattr = "1"
 # `getpeername` over the process's fds, for the mount/unmount socket-lifetime cell
 # (`volume/session_integration_test.rs`). No new package: the graph already
 # carries `libc`.

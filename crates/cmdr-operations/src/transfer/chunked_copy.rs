@@ -7,7 +7,6 @@
 
 use super::super::state::WriteOperationState;
 use std::io::{Read, Write};
-use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 #[cfg(test)]
 use std::sync::atomic::Ordering;
@@ -89,16 +88,15 @@ pub(crate) fn chunked_copy_with_metadata(
     // One `fstat` answers the size, the dates, the mode, and the flags.
     let src_meta = src_file.metadata().map_err(|e| read_error(e, "read source metadata"))?;
 
-    let mut dst_file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(dest)
-        .map_err(|e| WriteOperationError::WriteError {
-            path: dest.display().to_string(),
-            message: format!("Failed to create destination file: {}", e).into(),
-        })?;
+    let mut dst_file = crate::local_disk::with_mode(
+        std::fs::OpenOptions::new().write(true).create(true).truncate(true),
+        0o600,
+    )
+    .open(dest)
+    .map_err(|e| WriteOperationError::WriteError {
+        path: dest.display().to_string(),
+        message: format!("Failed to create destination file: {}", e).into(),
+    })?;
 
     let bytes = copy_data_chunked(
         &mut src_file,
@@ -110,23 +108,26 @@ pub(crate) fn chunked_copy_with_metadata(
         progress_callback,
     )?;
 
-    // Flush the file's data pages durably before signalling success.
+    // The file has its bytes: the operation's barriers sync it. On a local
+    // disk that waits for the next pass (every 2 s, and the closing flush
+    // before `write-complete`), which syncs everything written since the last
+    // one and then barriers: a sync per file was most of what a many-small-file
+    // copy still cost (#1145). The landing tells the barriers its final name
+    // (`overwrite::stage_and_land_file`), and syncs it first when it replaces.
     //
-    // `sync_all` defeating cancellation only applies *during* the chunk loop;
-    // at this point we've left the loop, there's nothing left to cancel, and
-    // the next thing the caller does is emit `write-complete`. Without this,
-    // the user can pull a USB drive after "Copy finished" and lose a file
-    // that lived only in the OS page cache.
-    //
-    // ❗ Before the dates, not after: on a macOS SMB mount, writes still
-    // buffered when the dates go on reach the server at the handle's real
-    // close (the landing rename), and the server stamps that close's time as
-    // the mtime (verified against the Docker Samba share, macOS 27.0,
-    // 2026-10-11: a time-set before the flush read back the rename's time).
-    cmdr_fs::durable::sync_file_data(&dst_file).map_err(|e| WriteOperationError::WriteError {
-        path: dest.display().to_string(),
-        message: format!("Couldn't flush destination to disk: {}", e).into(),
-    })?;
+    // ❗ Before the dates, not after: on a network mount `note_written` syncs
+    // here, and there it must. Writes still buffered when the dates go on
+    // reach the server at the handle's real close (the landing rename), and
+    // the server stamps that close's time as the mtime (verified against the
+    // Docker Samba share, macOS 27.0, 2026-10-11: a time-set before the flush
+    // read back the rename's time).
+    state
+        .barriers
+        .note_written(&dst_file, dest)
+        .map_err(|e| WriteOperationError::WriteError {
+            path: dest.display().to_string(),
+            message: format!("Couldn't flush destination to disk: {}", e).into(),
+        })?;
 
     // Best effort: a refused class is logged and the copy stands (invariant 1).
     let carried = CarriedMetadata::of_local_file(&src_file, &src_meta);
@@ -167,10 +168,11 @@ pub(crate) fn chunked_copy_with_metadata(
 /// that dies can't wedge the suite.
 #[cfg(test)]
 pub(crate) mod chunk_park {
+    use crate::rt::Instant;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     use cmdr_fs::ignore_poison::IgnorePoison;
 

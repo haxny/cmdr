@@ -15,9 +15,9 @@
   "@queue.empty.body": {
     "sourceHash": "89e6045"
   },
-  "queue.row.label": "{type, select, copy {Wird kopiert} move {Wird bewegt} delete {Wird gelöscht} trash {Wird in den Papierkorb bewegt} rename {Wird umbenannt} create_folder {Ordner wird erstellt} create_file {Datei wird erstellt} archive_edit {Archiv wird bearbeitet} compress {Wird komprimiert} other {In Arbeit}}",
+  "queue.row.label": "{platform, select, windows {{type, select, copy {Wird kopiert} move {Wird bewegt} delete {Wird gelöscht} trash {Wird in den Papierkorb bewegt} rename {Wird umbenannt} create_folder {Ordner wird erstellt} create_file {Datei wird erstellt} archive_edit {Archiv wird bearbeitet} compress {Wird komprimiert} tag {Tags werden geändert} other {In Arbeit}}} other {{type, select, copy {Wird kopiert} move {Wird bewegt} delete {Wird gelöscht} trash {Wird in den Papierkorb bewegt} rename {Wird umbenannt} create_folder {Ordner wird erstellt} create_file {Datei wird erstellt} archive_edit {Archiv wird bearbeitet} compress {Wird komprimiert} tag {Tags werden geändert} other {In Arbeit}}}}",
   "@queue.row.label": {
-    "sourceHash": "3c8e776"
+    "sourceHash": "6210892"
   },
   "queue.row.reversalMovingBack": "Dateien werden zurückgelegt",
   "@queue.row.reversalMovingBack": {
@@ -30,6 +30,10 @@
   "queue.row.reversalRenamingBack": "Alte Namen werden zurückgesetzt",
   "@queue.row.reversalRenamingBack": {
     "sourceHash": "3e00fd5"
+  },
+  "queue.row.reversalRestoringTags": "Alte Tags werden zurückgesetzt",
+  "@queue.row.reversalRestoringTags": {
+    "sourceHash": "1b063e8"
   },
   "queue.row.reversalInFolder": "in „{folder}“",
   "@queue.row.reversalInFolder": {
@@ -156,9 +160,9 @@
   "@queue.toolbar.selectedCount": {
     "sourceHash": "5f13640"
   },
-  "queue.failureToast.title": "{type, select, copy {Kopieren nicht abgeschlossen} move {Bewegen nicht abgeschlossen} delete {Löschen nicht abgeschlossen} trash {In den Papierkorb bewegen nicht abgeschlossen} rename {Umbenennen nicht abgeschlossen} create_folder {Ordner erstellen nicht abgeschlossen} create_file {Datei erstellen nicht abgeschlossen} archive_edit {Archiv bearbeiten nicht abgeschlossen} other {Nicht abgeschlossen}}",
+  "queue.failureToast.title": "{platform, select, windows {{type, select, copy {Kopieren nicht abgeschlossen} move {Bewegen nicht abgeschlossen} delete {Löschen nicht abgeschlossen} trash {In den Papierkorb bewegen nicht abgeschlossen} rename {Umbenennen nicht abgeschlossen} create_folder {Ordner erstellen nicht abgeschlossen} create_file {Datei erstellen nicht abgeschlossen} archive_edit {Archiv bearbeiten nicht abgeschlossen} other {Nicht abgeschlossen}}} other {{type, select, copy {Kopieren nicht abgeschlossen} move {Bewegen nicht abgeschlossen} delete {Löschen nicht abgeschlossen} trash {In den Papierkorb bewegen nicht abgeschlossen} rename {Umbenennen nicht abgeschlossen} create_folder {Ordner erstellen nicht abgeschlossen} create_file {Datei erstellen nicht abgeschlossen} archive_edit {Archiv bearbeiten nicht abgeschlossen} other {Nicht abgeschlossen}}}}",
   "@queue.failureToast.title": {
-    "sourceHash": "b5f2b47"
+    "sourceHash": "6055ffa"
   },
   "queue.failureToast.action": "In der Vorgangswarteschlange anzeigen",
   "@queue.failureToast.action": {

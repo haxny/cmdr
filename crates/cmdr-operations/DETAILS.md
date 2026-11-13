@@ -71,7 +71,9 @@ Pre-flight scans reuse cached listings when the source volume reports `WatchCove
   Leftovers carry a KIND (❌ only a `temp` goes on sight); ❌ only the installed engine's `claim_ledger` opens the
   ledger. § "What the sweep does with each kind".
 - **Every mutation journals through its `OpScope`**; a VOLUME op passes its REAL volume id. Bulk rename journals each
-  hop as it lands: ❌ never batch to the end, nor put a rotation temp in `in_flight_temps` (its sweep DELETES it).
+  hop as it lands: ❌ never batch to the end, nor put a rotation temp in `in_flight_temps` (its sweep DELETES it). A
+  single rename journals its source's size and mtime on every volume (one `get_metadata` probe off the local disk), or
+  the planner can't verify the undo and skips it as `unverifiablePrecondition`.
 - **A transfer carries both volumes as typed sides** (`transfer_sides.rs`), captured at start: a vanished drive can't be
   named later. A drive that LEFT is the mount table's answer, ❌ never an errno.
 - **Free space: `free_space.rs`**, `statvfs` first, slow NSURL only on a shortfall; a shortfall is the person's call
@@ -128,23 +130,33 @@ The full top-level inventory is here:
 - `lib.rs` (the `Operations` handle and its `Inner`, and the public list: the `pub use` lines, everything outside the
   crate may name; every submodule but `host` is private), `testing/` (`any(test, feature = "testing")`:
   `TestOperations`, an engine a test owns, in `engine.rs`; the Criterion bench's door in `bench.rs`; and what test cells
-  outside the crate reach beyond the public list), `local_start.rs` (the local copy, move, delete, and trash starters
-  and the `start_write_operation` lifecycle they share), `handle.rs` (building an `Operations` and reaching its parts),
-  `scope.rs` (`OpScope`, what one operation reaches its engine through), `host/` (what the engine needs from the app:
-  the runtime, the volumes, the engine-wide events, and the optional seams, § "The engine's host"), `manager.rs`
-  (registry + lane admission; what the queue window asks in `manager/queue_api.rs`, its request answers in
-  `manager/wire.rs`, reordering the line in `manager/reorder.rs`, and a retained failure's way to start again in
-  `manager/retry.rs`, § "Retained failures"), `state.rs` (`WriteOperationState`, plus `state/settled_guard.rs`: the
-  settle guard, `state/registry.rs`: `WriteOperationRegistry` and its walks, and `state/controls.rs`: the by-id cancel /
-  abort / pause / resume / conflict-answer entry points, re-exported through `state`, and `state/activity.rs`: the one
-  wait classifier, § "Naming a wait"), `outage_slot.rs` (which volume the operation waits on to come back, and how
-  patiently: `src/transfer/DETAILS.md` § "Waiting out a volume that went away"), `status_cache.rs` (the status cache,
-  the busy-volumes set it derives, the external drag-out seam, and `get_operation_status`), `summary.rs` (what the queue
-  row says an operation acts on, § "What a row says it acts on"), `operation_intent.rs` (`OperationIntent`,
-  `PauseGate`), `human_wait.rs` (how long a person, or a volume that left, has kept the operation waiting),
+  outside the crate reach beyond the public list), `golden/` (`any(test, feature = "golden")`: the golden-trace
+  scenarios, written once against a `World`, their normalizer, and `VOLUME_GOLDENS`, the volume fixtures embedded; run
+  by `golden_trace_tests.rs` on both engines and by `cmdr-listing-wasm`'s `golden_test.rs` on the demo's host, natively
+  and in wasm. Its own feature because `testing` pulls `cmdr-local`, which wasm32 can't build), `write_start.rs` (the
+  same-`root` move, delete, and trash starts, routing to the local disk or the volume engine), `local_start.rs` (the
+  local copy, move, delete, and trash starters and the `start_write_operation` lifecycle they share), `local_disk/` (the
+  host's own disk as the shared code needs it: errnos, a file's device and mode, the no-replace rename, mount and
+  filesystem questions, a volume over a local folder; natively forwards to `cmdr_local` / `libc` / `std::os::unix`, in
+  the browser build the answers of a host with none), `rt.rs` (the clocks, timers, and yields, over `cmdr_fs::rt`;
+  `host/DETAILS.md`), `handle.rs` (building an `Operations` and reaching its parts), `scope.rs` (`OpScope`, what one
+  operation reaches its engine through), `host/` (what the engine needs from the app: the runtime, the volumes, the
+  engine-wide events, and the optional seams, § "The engine's host"), `manager.rs` (registry + lane admission; what the
+  queue window asks in `manager/queue_api.rs`, its request answers in `manager/wire.rs`, reordering the line in
+  `manager/reorder.rs`, and a retained failure's way to start again in `manager/retry.rs`, § "Retained failures"),
+  `state.rs` (`WriteOperationState`, plus `state/settled_guard.rs`: the settle guard, `state/registry.rs`:
+  `WriteOperationRegistry` and its walks, and `state/controls.rs`: the by-id cancel / abort / pause / resume /
+  conflict-answer entry points, re-exported through `state`, and `state/activity.rs`: the one wait classifier, § "Naming
+  a wait"), `outage_slot.rs` (which volume the operation waits on to come back, and how patiently:
+  `src/transfer/DETAILS.md` § "Waiting out a volume that went away"), `status_cache.rs` (the status cache, the
+  busy-volumes set it derives, the external drag-out seam, and `get_operation_status`), `summary.rs` (what the queue row
+  says an operation acts on, § "What a row says it acts on"), `operation_intent.rs` (`OperationIntent`, `PauseGate`),
+  `sync_primitives.rs` (std's sync primitives, or Shuttle's under `--features shuttle`, § "Thread interleavings
+  (Shuttle)"), `human_wait.rs` (how long a person, or a volume that left, has kept the operation waiting),
   `metadata_losses.rs` (per-class counts of the metadata a destination couldn't keep, for the completion's note:
   `src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata"), `mount_boundary.rs` (where a delete's walk
-  stops: `src/delete/DETAILS.md` § "A mount is a wall"), `archive_edit/` (the zip-edit driver).
+  stops: `src/delete/DETAILS.md` § "A mount is a wall"), `home_folder.rs` (the home folder no delete, trash, move, or
+  rename touches: `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver).
 - The in-flight ledgers and what reverses them: `ledger.rs` (`CopyTransaction` and `WrittenFile`, the vocabulary of what
   an operation currently has at the destination, plus the `Drop` panic net) and `reversal.rs` (the policy over it: the
   recheck before each destructive act, and `ReversalTally`), plus `unblocked_removal.rs` (the one removal every reversal
@@ -169,13 +181,13 @@ The full top-level inventory is here:
 - **The scan is four files, and only one of them knows what a write operation is.** `scan_walker.rs` holds the shared
   local-FS recursion (`WalkContext`, `walk_dir_recursive`, `walk_sources_with_per_path`, and the hardlink dedup): one
   descent, parameterized by callbacks, so the copy scan, the delete scan, and the dry run share a symlink stance, cancel
-  checkpoints, and the authoritative-listing fast path. It names no operation type. `scan.rs` turns a walk into totals
-  (`scan_sources`, `scan_subtree_with_oracle`). `scan_source_tracker.rs` is the per-TOP-LEVEL-source bookkeeping over a
-  flat result (`SourceItemTracker`, `FileVerdict`, `top_level_source_path`), which is what makes
-  `write-source-item-done` fire once per source rather than once per file. `scan_dry_run.rs` is the preview that writes
-  nothing. They're flat siblings rather than a `scan/` directory, matching `scan_preview.rs` / `scan_cache.rs` /
-  `scan_bridge.rs` / `scan_watchdog.rs` — and because `pub(super)` here means "visible to `cmdr-operations`", which a
-  directory would silently narrow.
+  checkpoints, and the authoritative-listing fast path. It names no operation type. `scan.rs` turns a local walk into
+  totals (`scan_sources`); `scan_oracle.rs` totals one subtree on any volume (`scan_subtree_with_oracle`).
+  `scan_source_tracker.rs` is the per-TOP-LEVEL-source bookkeeping over a flat result (`SourceItemTracker`,
+  `FileVerdict`, `top_level_source_path`), which is what makes `write-source-item-done` fire once per source rather than
+  once per file. `scan_dry_run.rs` is the preview that writes nothing. They're flat siblings rather than a `scan/`
+  directory, matching `scan_preview.rs` / `scan_cache.rs` / `scan_bridge.rs` / `scan_watchdog.rs` — and because
+  `pub(super)` here means "visible to `cmdr-operations`", which a directory would silently narrow.
 
   The one thing the walk carries for a caller that isn't a write operation: `WalkContext::online_only`, an
   `OnlineOnlyWatch` the delete confirmation's preview arms when its sources reach into a cloud drive. It answers whether
@@ -210,7 +222,9 @@ The full top-level inventory is here:
   `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in another Unicode spelling, and where a new
   folder, file, or rename target goes; § "Look-alike names"). Cancellation and durability: `cancellable.rs`,
   `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the executor the
-  operation-log engine injects.
+  operation-log engine injects. `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the
+  whole operation, which MCP and undo always pass) and hands it to the log's gate and its executor, which normalize it
+  and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry — both re-exported through `types`), `event_sinks.rs`
   (the collector sinks and the event builders), `host/` (the seams the app answers, § "The engine's host"),
@@ -220,26 +234,26 @@ The full top-level inventory is here:
   returns), `mutation_reply.rs` (its reply within the deadline, and the late settle, § "A slow instant mutation says it
   is still running"), `validation.rs`, `leaf_validation.rs` (the one check of a transfer's `TransferLeaves`,
   `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the copy's free-space pre-flight, § "The
-  free-space pre-flight"), `eta.rs`. Journaling: `journal.rs`, `journal_search.rs`. The scratch dir archive edits stage
-  local bytes in: `scratch_dir.rs` (the remote edit itself is `archive_edit/remote.rs`). Entry points: `create/` +
-  `create.rs`, `rename/` + `rename.rs`, `create_numbered.rs` (paste-as-file's numbered create), `routing.rs` (the one
-  routing every cross-volume transfer takes: `start_volume_{copy,move,compress}`, plus `start_rename_by_move`;
-  `routing/retry.rs` is the Retry recipe a copy or move leaves with the manager), `routed_writes.rs` (the refusal every
-  drive-only entry point asks first for an in-zip or `.git/<category>/` path, `host/DETAILS.md`). `source_binding.rs` is
-  the optional set of sources an op may touch. `queued_sources.rs` is the check an op that waited in the queue runs on
-  its sources when admitted, parking on `sources_gone_slot.rs` (a leaf the state owns, like `outage_slot.rs`). Layering,
-  so the three stay out of a cycle: `source_binding` → `queued_sources` → `state` → `sources_gone_slot`, and the empty
-  batch's terminal shape is `WriteCompleteEvent::all_skipped` in `types`. `locked_sources.rs` is a move's question about
-  Locked items and the plan its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked
-  items"). `refused_name.rs` is a transfer's question about a name the destination refuses, asked through the conflict
-  slot (§ "A name the destination refuses"); its "Skip all" latch is `refused_names_latch.rs`, a leaf the state owns.
-  Fixtures: `testing/` (an engine a test owns, and what test cells outside the engine reach beyond its public list) and
-  `test_support.rs` (the placeholder conflict, the park-window wait, and the queued-operation fixture). Every backend's
-  cells through this pipeline live app-side, in `operations_host/backend_suites/`, because they need the app around the
-  engine (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the
-  Criterion bench's door in: thin wrappers over five entry points, each with a no-op sink and an unregistered state on
-  an engine the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` §
-  `criterion`).
+  free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`). Journaling: `journal.rs`, `journal_search.rs`. The scratch
+  dir archive edits stage local bytes in: `scratch_dir.rs` (the remote edit itself is `archive_edit/remote.rs`). Entry
+  points: `create/` + `create.rs`, `rename/` + `rename.rs`, `create_numbered.rs` (paste-as-file's numbered create),
+  `routing.rs` (the one routing every cross-volume transfer takes: `start_volume_{copy,move,compress}`, plus
+  `start_rename_by_move`; `routing/retry.rs` is the Retry recipe a copy or move leaves with the manager),
+  `routed_writes.rs` (the refusal every drive-only entry point asks first for an in-zip or `.git/<category>/` path,
+  `host/DETAILS.md`). `source_binding.rs` is the optional set of sources an op may touch. `queued_sources.rs` is the
+  check an op that waited in the queue runs on its sources when admitted, parking on `sources_gone_slot.rs` (a leaf the
+  state owns, like `outage_slot.rs`). Layering, so the three stay out of a cycle: `source_binding` → `queued_sources` →
+  `state` → `sources_gone_slot`, and the empty batch's terminal shape is `WriteCompleteEvent::all_skipped` in `types`.
+  `locked_sources.rs` is a move's question about Locked items and the plan its answer makes, parking on
+  `locked_sources_slot.rs` the same way (§ "Moving Locked items"). `refused_name.rs` is a transfer's question about a
+  name the destination refuses, asked through the conflict slot (§ "A name the destination refuses"); its "Skip all"
+  latch is `refused_names_latch.rs`, a leaf the state owns. Fixtures: `testing/` (an engine a test owns, and what test
+  cells outside the engine reach beyond its public list) and `test_support.rs` (the placeholder conflict, the
+  park-window wait, and the queued-operation fixture). Every backend's cells through this pipeline live app-side, in
+  `operations_host/backend_suites/`, because they need the app around the engine
+  (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
+  bench's door in: thin wrappers over five entry points, each with a no-op sink and an unregistered state on an engine
+  the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`).
 
 What the mechanisms DO is in the sections below: the registry, lanes, and `run_instant` in § "Operation manager"; the
 zip-edit driver in § "Archive edits"; cancellation, pause, Stop-mode conflicts, safe overwrite, scan-preview caching,
@@ -263,12 +277,15 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
 - **`types/errors.rs` splits the same way**: `WriteOperationError` and the types that exist only as one of its variants'
   payloads (`ReadOnlySide`, `TransferRole`, `DisconnectedSide`, `TrashRefusalKind`, `RecoveredOriginal`,
   `OversizedFile`). `RecoveredOriginal` itself sits in `types.rs`, and its `new` is `pub(crate)`: its callers are the
-  transfer engines. How an error reads in a log line (`log_detail`, its per-key marking table) is the
-  `src/types/errors/log_detail.rs` child's.
+  transfer engines. How an error reads in a log line (`log_detail`, its per-key marking table, and the `ErrorLogText`
+  - `Display` that make its text its JSON) is the `src/types/errors/log_detail.rs` child's. A log site prints it as
+    `detail={:?}` with `log_detail()`, ❌ never `{:?}` of the error (its derived `Debug` marks nothing;
+    cmdr-reports#103), and an error that wraps one (`MutationError`'s `detail`, a refusal folded into a `VolumeError`)
+    holds `ErrorDetail::of(e)`, ❌ never a `format!("{e:?}")`.
 - **`error_classification.rs` classifies from `errno` / `ErrorKind` only, never the message**. The native copy calls on
   both platforms (`macos_copy`, `linux_copy`) share `classify_copy_io_error`, which also picks the path: a refused write
   names the destination, anything else the source. One table, so the platforms can't drift apart again. A dropped link's
-  errno (`cmdr_fs::volume::is_transport_errno`, the set the transfer engine's retry and outage wait also ask) maps to
+  errno (`OsErrorClass::is_transport`, the set the transfer engine's retry and outage wait also ask) maps to
   `ConnectionInterrupted`.
 - **A vanished DRIVE is decided by the mount table, not by the errno** (`transfer_sides.rs`). A drive pulled mid-write
   answers `ENOENT`, `EIO`, `EBADF`, or `ENXIO` depending on which call was in flight, and every one of those would read
@@ -434,7 +451,7 @@ Frontend
           → free-space check (copy: `free_space.rs`, § "The free-space pre-flight")
           → execute phase: per-file copy/delete
               → throttled write-progress events (200ms default)
-          → success (copy/move): flush_created_destinations() → emit write-progress (phase: flushing) → fdatasync dests → CopyTransaction::commit(), emit write-complete
+          → success (copy/move): flush_created_destinations() → emit write-progress (phase: flushing) → sync dests + dirs, closing device barrier → CopyTransaction::commit(), emit write-complete
           → success (delete/trash): emit write-complete (no sync)
           → cancel (Stopped): CopyTransaction::commit(), emit write-cancelled (rollback: notRolledBack)
           → cancel (RollingBack): rollback_with_progress() → emit write-progress (phase: rolling_back) → emit write-cancelled (rollback: what the reversal managed)
@@ -452,11 +469,48 @@ Rates and ETA are computed in the backend (`eta.rs`) and shipped on every `Write
 copy/move/delete/MTP/SMB/local. Putting the math in Svelte couples the estimator to dialog lifecycle and makes any
 future client (CLI, menu bar app) reinvent it.
 
-**Why two axes, not one:** the bug we hit in May 2026 was a delete of 5.4 GB / 174k files where the size bar saturated
-in the first second (a few large files) and the byte-based ETA collapsed to ~0 s while 165k small files were still
-streaming through. The estimator now tracks bytes/sec and files/sec independently and reports
-`eta = max(ETA_bytes, ETA_files)`. The operation can't finish before either axis is done, so the larger one is reality.
-When one axis has zero remaining work, its ETA is `0` and the other axis dominates naturally, with no branching needed.
+**Two rates, priced by learned costs:** the estimator tracks bytes/sec and files/sec, and learns from the phase's own
+history what one file costs against one byte (`eta_cost_model.rs`, `time ≈ a · files + b · bytes`). The ETA is
+`(a · files_left + b · bytes_left) / (a · files_rate + b · bytes_rate)`: a big-file copy (`a` negligible) reads as bytes
+left over the byte rate, a run of tiny files (`b` negligible) as files left over the files rate, and a mix prices each
+half of the remaining work at its own cost. Only the ratio `a : b` matters, so the rates keep their 3 s responsiveness.
+Both single-axis readings broke on real runs: a delete of 5.4 GB / 174k files saturated the size bar in a second and a
+byte ETA said ~0 s with 165k files to go; and the `max(ETA_bytes, ETA_files)` that fixed it read "2h 9m left" on 11
+minutes of work deep in a folder of 1 kB files, with 1.5 GB of bigger files ahead over a byte rate collapsed to 199 kB/s
+(#1146). That `max` stays as the fallback when the costs can't speak (a cost clamped to zero with only its axis left).
+
+- **The cost fit is recursive least squares with DIRECTIONAL forgetting** (τ 10 s): it forgets only along the direction
+  a sample re-measures, so a long run of tiny files (which says nothing about bytes) keeps the byte cost the big files
+  before it taught, to price the big files after it. Plain exponential forgetting washed that out.
+- **A weak prior in files and MiB** (5 ms per file, 10 ms per MiB, weighing one file or one MiB of evidence) settles the
+  split a run of same-size files can't: kilobyte files land on `a`, gigabyte files on `b`. Weighed a thousand times
+  lighter, the timing noise of kilobyte files dragged the byte cost to 15x its value.
+- **A sample spans at least `MIN_FILES_WINDOW`**, so an off-cadence completion microseconds after the last emit doesn't
+  read as a free file, and a stretch that moved nothing (a device barrier, a stall) is dropped: the rates already count
+  it as slowness.
+- **Device barriers stay out of what the costs learn.** A file longer than the 2 s barrier interval
+  (`cmdr_fs::durable::BARRIER_INTERVAL`) pays a barrier each, which the counters alone read as a per-file cost: during
+  big files, every small file still ahead was priced a barrier high (big-then-small overshot +96% on a disk image, +435%
+  on a spinning disk; #1149). `DeviceBarriers::time_spent` counts the time its barriers take (a running one live, so a
+  barrier spanning two emits isn't taken out of the second whole), each `EtaSample` carries it as `barrier_total`, and
+  the cost model learns from the working time minus it. The rates keep it, since barriers are real slowness, and the
+  work-per-second side of the ETA prices the barriers still ahead at the pace they've been coming; no separate term was
+  needed (both shapes now land within 6.5%).
+- **A pass's FILE syncs stay in what the costs learn.** On a local disk the local engine's syncs wait for the pass
+  (`src/transfer/DETAILS.md` § Durability), so each pass pays the syncs of every file since the last one. That's each
+  file's own cost, so `time_spent` leaves it out: counted as barrier time, the simulation priced a sync-heavy run's
+  files left at half their cost. The trade that stays: the syncs land as one lump every 2 s, so the predicted finish
+  wobbles more (up to ~10% of the time left on the tiny-file shape, against 4%), and a small-file tail after big files
+  estimates up to ~30% short until its passes have been seen. Both rest on a guessed spinning-disk sync cost; nobody has
+  measured one yet.
+- **Only the local engine's barriers show** (`WriteOperationState::barriers`). A volume write onto `LocalPosixVolume`
+  (MTP, SMB, or USB into a local disk) barriers on the VOLUME's tracker, shared by every operation writing there, so its
+  time can't be charged to one op and still reads as per-file cost. The fix would be `write_from_stream` answering the
+  barrier time its own call paid (on `StreamWritten`); worth it only if an import's tail estimates high, since those
+  backends' per-file overhead dwarfs a 12–62 ms barrier.
+- Pinned against a simulated device with known costs and the engine's barrier rule in `eta_workload_tests.rs` (the
+  reported tiny-file shape, big files, big-then-small on both barrier costs, interleaved), the old `max` failing all
+  five, plus the batched-sync cells (the tiny-file shape and big-then-small with each file's sync paid at the pass).
 
 **EWMA, not blended overall:** `α = 1 - exp(-Δt / τ)` with `τ = 3 s` (see `EWMA_TAU_SECS`). Pure exponential decay, no
 "overall average" anchor. If the network drops mid-operation, the EWMA converges to the new rate within a few τ instead
@@ -506,12 +560,17 @@ burst the whole reported speed. Remaining work is identical either way (`done` a
 changes the rate and never the ETA's numerator. Every skip site calls `state.note_skipped(files, bytes)`; the list and
 the throttling that goes with it: `src/transfer/DETAILS.md` § "Skipped work moves the bars, and stays out of the rate".
 
-**The bottleneck axis:** `EtaStats::bottleneck` (and `WriteProgressEvent::bottleneck`) names the axis whose ETA decides,
-with hysteresis: the other axis takes over only after its ETA has led by more than 10% (`AXIS_LEAD`) for 3 s of working
-time (`AXIS_HOLD`). `Bytes` while warming up, `Files` from the start for an operation that moves no bytes (a rename
-move). Every folder bar in the transfer tree fills along it, so one answer serves every surface; a lead that comes and
-goes inside the hold would redraw them all. Pinned in `eta_tests.rs` (`the_file_count_takes_over_only_after_*`,
-`a_lead_that_ends_before_*`).
+**The bottleneck axis:** `EtaStats::bottleneck` (and `WriteProgressEvent::bottleneck`) names the axis holding the larger
+share of the remaining work at the learned costs (`costed_shares`: `b · bytes_left` against `a · files_left`), the same
+prices the estimate uses, so a folder bar fills as the time goes. The per-axis ETAs weigh in only when the costs price
+the work left at nothing. Comparing those ETAs was the old rule, and deep in a run of tiny files it picked bytes (the
+bytes ahead over a byte rate collapsed to kB/s read as hours): the bars crawled while the file count raced (#1149). It
+also put a copy of four 2 GB files on files for two-thirds of the run, filling in quarters. Hysteresis (`SettledAxis`):
+the other axis takes over only after its weight has led by more than 10% (`AXIS_LEAD`) for 3 s of working time
+(`AXIS_HOLD`). `Bytes` while warming up, `Files` from the start for an operation that moves no bytes (a rename move).
+Every folder bar in the transfer tree fills along it, so one answer serves every surface; a lead that comes and goes
+inside the hold would redraw them all. Pinned in `eta_tests.rs` (`the_file_count_takes_over_only_after_*`, `a_lead_*`)
+and per shape in `eta_workload_tests.rs` (`assert_axis`).
 
 **Phase transitions reset:** `update()` reseeds on every `phase` change. Without this, the counters' reset (scanning →
 copying both restart from 0) would feed a negative delta into the EWMA. Rollback is treated as a forward phase toward
@@ -580,8 +639,9 @@ volumes. It ranks under a pause and a prompt (both deliberate, both named elsewh
 **One classifier, two readers.** `WriteOperationState::activity(operation_id)` is the only place a wait is decided.
 `enrich_progress` puts it on every `write-progress` event; `status_cache::get_operation_status` puts it on every
 `OperationStatus`, which is what `cmdr://state`'s `operations:` rows render as `waitingOn` / `stillForSeconds` /
-`inFlight` (`mcp/DETAILS.md` § Resources). A poller and a subscriber therefore can't disagree: a snapshot saying
-`moving` while the event stream said `destination` sends an agent down the wrong branch.
+`inFlight` (`apps/desktop/src-tauri/src/tools/resources/DETAILS.md` § Resources). A poller and a subscriber therefore
+can't disagree: a snapshot saying `moving` while the event stream said `destination` sends an agent down the wrong
+branch.
 
 - **Classified at READ time, never cached.** The status cache echoes the last progress tick's counters; the wait is
   recomputed on every read, because a wait that is over is worth nothing and a stale one is worse than none. This is
@@ -592,7 +652,7 @@ volumes. It ranks under a pause and a prompt (both deliberate, both named elsewh
   renders that as silence rather than a stand-in a poller would act on. Pinned by
   `status_cache_tests.rs::a_settled_operation_reports_no_activity`,
   `state_tests.rs::an_operation_with_nothing_to_say_reports_no_activity`, and
-  `mcp/tests/resource_operations_tests.rs::a_backend_that_cannot_classify_its_wait_says_nothing_rather_than_moving`.
+  `apps/desktop/src-tauri/src/tools/tests/resource_operations_tests.rs::a_backend_that_cannot_classify_its_wait_says_nothing_rather_than_moving`.
 - **`enrich_progress` leaves an activity a caller already set alone.** The stall watchdog emits from the probe it is
   stepping (`transfer_probe::emit_heartbeat`), and its copy is the one that just decided the transfer is wedged; a
   second lookup there would cost the re-emitted event the very activity it exists to carry. Pinned by
@@ -1008,8 +1068,8 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   needs no data dir. The dialog's scan preview then feeds the cost line it shows
   (`apps/desktop/src-tauri/src/s3_costs/DETAILS.md`); a rename that starts without the dialog costs nothing worth a
   line.
-- **The MCP rename tool** (autoConfirm) calls `rename_file_replying`, so it takes F2's route; a `StillRunning` reply
-  becomes an `OK` saying the rename is still running.
+- **The `rename` tool** opens F2's editor, so it takes F2's route; `dialog_confirm rename` answers a `StillRunning`
+  reply as `stillRunning`.
 - **Bulk rename and Ask Cmdr's proposals** go through `start_renames`: every row's `rename_work` is asked (eight at a
   time; free on a volume that renames in one call), and a batch with any copying row runs as ONE move with the new names
   (`rename/bulk/by_move.rs`): the executor's dependency order (a chain moves its last link first), conflicts skipped (a
@@ -1071,8 +1131,8 @@ identical-looking twin beside the user's entry.
   "existed" (not rollbackable, like any overwrite); else the target is a new name, spelled the parent's way. Two or more
   look-alikes are refused as `DestinationExists` before anything is seeded. Replacing is safe because the dialog warned:
   its overwrite warning asks `destination_exists` (`transfer-dest-exists.svelte.ts`), which counts a look-alike via
-  `held_in_another_spelling`, and MCP auto-confirm refuses to proceed on the same answer. Cells:
-  `archive_edit/compress_remote_tests.rs`, `apps/desktop/src-tauri/src/commands/file_system/destination_exists_test.rs`.
+  `held_in_another_spelling`. Cells: `archive_edit/compress_remote_tests.rs`,
+  `apps/desktop/src-tauri/src/commands/file_system/destination_exists_test.rs`.
 - **The dialogs' existence probe**
   (`apps/desktop/src-tauri/src/commands/file_system/path_checks.rs::destination_exists`) is the look-alike-aware twin of
   `path_exists`, which stays byte-exact for the panes (a remembered path and the eviction poll then LIST the path, and a
@@ -1207,12 +1267,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 89 root promises, 58 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 90 root promises, 59 `Operations` methods, one public module (`host`), and
 25 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (89), by who needs them:
+Root promises (90), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1241,7 +1301,7 @@ Root promises (89), by who needs them:
   name refuses while the model can still fix the call. The alternative was a second copy of the rules app-side, which is
   how a proposal and the start would come to disagree; the function itself is an associated fn on the already-public
   `TransferLeaves`, so it costs no promise.
-- **The wire vocabulary** (42): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
+- **The wire vocabulary** (43): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
   (`WriteOperationConfig`, `VolumeCopyConfig`, `WriteOperationError`, the `Write*Event` and `ScanPreview*Event`
   payloads, `ConflictResolution`, `LifecycleStatus`, `OperationStatus`, …). The Locked-items question added three (its
   event, `LockedSourcesAnswer`, and `LockedSourcesAnswerOutcome`), the same shape as the sources-gone question's.
@@ -1250,11 +1310,12 @@ Root promises (89), by who needs them:
   take a partly counted folder's floor for its size, which is how a 40 GB folder read as 12 KB on the replace prompt
   (#528). `TransferLeaves` is the type of both transfer configs' `leaves` field: on the wire it's the single
   `destinationName`, and the per-source map only Rust builds (the agent's approval bridge, and the app's SMB and MTP
-  filing cells) needs its constructor named. `ipc.rs` registers them; `bindings.ts` is generated from them, so none can
-  go private without the frontend losing a type.
+  filing cells) needs its constructor named. `HomeFolderAction` is `check_home_folder_guard`'s argument (the home-folder
+  guard below). `ipc.rs` registers them; `bindings.ts` is generated from them, so none can go private without the
+  frontend losing a type.
 - **`host`** (1): the public module below.
 
-`Operations` methods (58), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (59), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1268,8 +1329,10 @@ verbs read one-to-one:
   file), `rename_managed`, `check_rename_validity_impl` (priced app-side into the wire answer), and
   `check_rename_permission_for_volume`.
 - **Previews and pre-flight**: `start_scan_preview`, `cancel_scan_preview`, `get_scan_preview_totals`,
-  `cached_cost_facts`, `scan_volume_for_conflicts_within`, and the agent bridge's `resolve_source_volume` and
-  `unregistered_source_error`.
+  `cached_cost_facts`, `scan_volume_for_conflicts_within`, the agent bridge's `resolve_source_volume` and
+  `unregistered_source_error`, and `home_folder_guard`: whether a delete, move, or rename would be refused for the
+  person's own home folder, asked BEFORE its confirm dialog or the rename editor renders (`home_folder.rs`). No verb
+  answers that without starting something, and a frontend copy of the rule would drift from what MCP meets.
 - **The queue and one operation's controls**: `list_operations`, `latest_operation_progress`, `get_operation_status`,
   `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`, `pause_operation`,
   `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
@@ -1333,13 +1396,13 @@ the host's test surface, never a promise to a shipped build.
 - **`scan-preview-error`**: Preview scan failed
 - **`scan-preview-cancelled`**: Preview scan cancelled
 
-**MCP consumer note**: the MCP server records each op's terminal outcome into a bounded ring (`mcp::terminal_ops`) at
-the `TauriEventSink` emit sites for `write-complete` / `write-cancelled` / `write-error`, so its
+**MCP consumer note**: the MCP server records each op's terminal outcome into a bounded ring (`ui_state::terminal_ops`)
+at the `TauriEventSink` emit sites for `write-complete` / `write-cancelled` / `write-error`, so its
 `await operation_complete` can report a settled op's status. It has to tap these terminal events specifically:
 `operations-changed` fires AFTER removal-on-terminal, so a completed or cancelled op leaves the snapshot entirely. A
 FAILED op is the one exception — it stays on the snapshot as a retained row (see
-[Retained failures](#retained-failures)) — but the ring still owns `Completed` / `Cancelled`. See `mcp/DETAILS.md` §
-State stores.
+[Retained failures](#retained-failures)) — but the ring still owns `Completed` / `Cancelled`. See
+`apps/desktop/src-tauri/src/ui_state/DETAILS.md` § State stores.
 
 ## Operation manager
 
@@ -1490,6 +1553,19 @@ summary), emitted from `spawn_managed` / `on_settled` / `cancel_if_queued` / `se
 deliberately excludes 200 ms progress — the queue window reads the per-file `write-progress` stream for live bars. The
 manager reports it as an engine-wide fact (`EngineEvents::operations_changed`, § "The engine's host"); the app emits it.
 
+**The last snapshot the host hears is the current one.** Broadcasts race: a quick operation settles on the runtime while
+its own registration is still broadcasting on the caller's thread, so a snapshot read first can reach the host second.
+Landing last, it would leave every queue view showing a finished operation as running until something else changed the
+queue. So `emit_changed` numbers each snapshot under the records lock and sends under a `sent` lock that guards nothing
+else, dropping one older than what the host already heard. **Why drop rather than read the snapshot under `sent`**: a
+lock held across `list()` would order itself before the records, registry, and status locks for every caller of a
+broadcast; a lock around the host call alone is a leaf. So a snapshot can go unsent, and ❌ a count of snapshots heard
+is not a count of changes (`emit_count` counts attempts). An operation that settles before its registration reads its
+snapshot is never listed at all; ask `list_operations` whether it's still there, ❌ never the event history.
+`src/manager/tests/broadcast_order.rs` pins the order. (Found as a 0.1% failure of the demo's selective-rollback test
+under 256-way load, 20 in 20,000 runs on macOS, 2026-11-12: half were a stale snapshot landing last, half a reversal no
+snapshot ever listed.)
+
 A live RECORD only ever holds `Queued` / `Running` / `Paused`: `Done` and `Cancelled` are declared but never assigned,
 because `on_settled` deletes the record before anything could set them. `Failed` is the one terminal status that reaches
 a snapshot, and only through the retained-failure list below, never on a record.
@@ -1543,7 +1619,7 @@ at `FAILURE_CAPACITY = 20`, oldest evicted first — and `snapshot()` appends th
   `manager::tests::a_failed_op_frees_its_lane_and_admits_the_next_exactly_as_before`.
 - **Recorded at the emit site.** The app's `TauriEventSink::emit_error` calls `OperationManager::retain_failure` through
   `terminal_effects::error` (`apps/desktop/src-tauri/src/operations_host/terminal_effects.rs`), after the
-  `mcp::terminal_ops::record` line and before the emit (order pinned by `terminal_effects_tests.rs`). ❌ Not in the
+  `ui_state::terminal_ops::record` line and before the emit (order pinned by `terminal_effects_tests.rs`). ❌ Not in the
   `OperationEventSink` trait and not in `CollectorEventSink`: test sinks stay side-effect-free.
 - **⚠️ A failure whose record is still LIVE is filtered out of the snapshot.** `emit_error` runs inside the op's own
   task, before `on_settled` removes the record, so for a moment the op is both running and failed. Emitting both rows
@@ -1591,10 +1667,10 @@ are visible; ❌ keep the two in step. It's held as a `StartAgain` trait object,
 never names the routing it would re-enter (one module cycle fewer). Only copy and move carry one: delete, trash,
 compress, and a local same-volume move show Dismiss alone.
 
-**Decision: runtime-only, capped at 20. Why.** The cap and its reasoning mirror `mcp::terminal_ops::CAPACITY`: enough
-that a user returning from lunch still finds what went wrong, bounded so a long batch session can't grow memory without
-limit. A restart clears the list, which is consistent with the rest of the manager's state and correct in kind — the
-operation log is where a failure lives permanently; this list only exists to make one visible right now.
+**Decision: runtime-only, capped at 20. Why.** The cap and its reasoning mirror `ui_state::terminal_ops::CAPACITY`:
+enough that a user returning from lunch still finds what went wrong, bounded so a long batch session can't grow memory
+without limit. A restart clears the list, which is consistent with the rest of the manager's state and correct in kind —
+the operation log is where a failure lives permanently; this list only exists to make one visible right now.
 
 ### Naming a reversal on screen (`reverses`)
 
@@ -1860,7 +1936,9 @@ path. Both workers' arms match.
 watchdog's timeout names the first source (`ScanTarget`). ❌ Don't flatten it back to a string: that's what sent
 `ERR-VETBX` to the user as `Copy error: Path: ; Error: No such file or directory`, a missing file reported as a nameless
 I/O failure. The dialog's `scan-preview-error` reads only `timed_out`; its `message` is the failure's technical form,
-for the log. Pinned by `scan_failure_tests.rs`.
+for the log. Pinned by `scan_failure_tests.rs`. One exception: a delete or trash steps past its preview's
+`SourceNotFound` (`scan_bridge::MissingSource`) and lets its own probe decide, since the absence is its goal:
+`delete/DETAILS.md` § "An item that's already gone is done".
 
 ## The park
 
@@ -1908,6 +1986,13 @@ the cancel check beside it.
 sets BEFORE it wakes the gate) and the preview's own `cancelled` flag (which `abandon_claim` sets). ❌ Dropping either
 leaves the thread on a gate nobody will open — the async volume walk parks on `wait_while_paused_until`, the local one
 on the sync twin `wait_while_paused_sync_until`, and neither re-checks on a timer.
+
+**The walk stops on the same answer the park exits on.** Both preview workers (`scan_preview/local.rs`,
+`scan_preview/volume.rs`) ask `ScanPause::told_to_stop` per entry AND when deciding whether they settled as cancelled,
+❌ never the preview's flag alone. The flag rises only when the operation's task reaches `abandon_claim`, after the
+cancel has already woken the walk, so a walk reading only the flag could finish the tree in that gap and publish a
+complete result for an operation that's over (#869;
+`scan_pause_tests::a_woken_walk_stops_on_its_owners_cancel_before_the_claim_is_abandoned` holds the gap open).
 
 **The watchdog has to know.** A paused scan counts nothing, which is precisely what `ScanWatchdog`'s 60 s inactivity
 bound fires on, so holding Pause would have ended the scan with "stopped responding" — the user's own click reported
@@ -2258,7 +2343,7 @@ then stopped in Phase 4 with every original kept: the files in both places and a
   with an empty plan, so a Locked original stays and the move reports it. A `0500` folder still refuses its children's
   removal on a cross-drive move after its lock is lifted: a mode, which no Locked answer covers.
 - **Observable and answerable by an agent**: `cmdr://state` renders the parked question as `pendingLockedSources`, and
-  the `queue` tool's `move_locked` / `skip_locked` answer it.
+  `queue_move_locked` (`DevOnly`, since it clears the lock) and the `queue` tool's `skip_locked` answer it.
 - `OperationEventSink::emit_locked_sources` defaults to a no-op; a wrapping sink forwards it (`SinkDecorator` does by
   default), as a dropped one leaves nobody asked and the move waiting until cancelled.
 
@@ -2555,30 +2640,33 @@ seconds is fresh enough" TTL, just "the volume's `listing_watch_coverage(path)` 
 `crates/cmdr-listing/src/caching.rs::try_get_authoritative_listing` for the per-backend debounce windows that contract
 tolerates.
 
-**Decision**: Copy and move are durable before they report complete: per-file `sync_data` (fdatasync) in chunked copy,
-plus an end-of-op pass that syncs the data the strategy didn't and fsyncs every directory that gained an entry. A
-cross-FS move deletes its sources only when that pass answers `Ok`. Delete and trash don't sync at all. **Why**:
-"Complete" must mean "durable on disk," not "buffered in the OS page cache." Without it, a user who copies to a USB
+**Decision**: Copy and move are durable before they report complete: a pass every 2 s while the operation writes that
+syncs each file written since the last one (a plain `fsync` on macOS; a replacing landing, a network mount, and Linux
+sync each file at once instead) and then runs a device barrier (`F_FULLFSYNC`), and an end-of-op pass that syncs the
+data the strategy didn't, fsyncs every directory that gained an entry, and runs the closing pass. A cross-FS move
+deletes its sources only when that pass answers `Ok`. Delete and trash don't sync at all. **Why**: "Complete" must mean
+"durable on disk," not "buffered in the OS page cache" or the drive's cache. Without it, a user who copies to a USB
 stick / SD card and ejects (or the machine sleeps) right after "Copy finished" loses the file — and on a move it's gone
 from both source and dest. The flush is targeted, not a whole-machine `libc::sync()`: that global sync also stalled
-unrelated apps (AGENTS.md principle #5). The mechanism: (1) `transfer/chunked_copy.rs` calls `dst_file.sync_data()` per
-file, so each file is durable as it completes — a crash mid-batch on a long transfer leaves earlier files safe. (2)
+unrelated apps (AGENTS.md principle #5). And the barrier is per DEVICE, not per file: one covers every file handed over
+before it, and one per file made a many-small-file copy ~30x slower than Finder (#1145). The mechanism: (1)
+`transfer/chunked_copy.rs` notes each file in `WriteOperationState::barriers` (`cmdr_fs::durable::DeviceBarriers`),
+whose interval pass syncs it and bounds what a power cut mid-copy can lose to the last couple of seconds of files. (2)
 Before emitting `write-complete`, `durability::flush_created_destinations` emits a `Flushing`-phase progress event,
-`fdatasync`s every created file the strategy didn't already make durable (it reuses `CopyTransaction.created_files` and
-`created_dirs`, no parallel dest-tracking), and `fsync`s every directory that gained an entry. It answers a `Result`:
-the cross-FS move gates its source delete on it, and the copy completes with `durability_unconfirmed` set so the person
-hears it. Same-FS move (pure rename) writes no data at all, so it takes the sibling pass `flush_touched_directories`:
-one `fsync` per DIRECTORY the renames touched, and none on the moved files, which would cost an `F_FULLFSYNC` device
-barrier each for bytes nothing wrote. The rules (which errnos count as "not supported", the staged-to-landed path
-mapping, what a failure keeps) and the measurements live in `src/transfer/DETAILS.md` § "Durability (flush before
-reporting complete)". Pinned by `transfer/copy/copy_tests.rs::local_copy_emits_flushing_phase_before_complete` and
+syncs every created file whose sync nothing carries (it reuses `CopyTransaction.created_files` and `created_dirs`, no
+parallel dest-tracking), `fsync`s every directory that gained an entry, then runs the closing barrier. It answers a
+`Result`: the cross-FS move gates its source delete on it, and the copy completes with `durability_unconfirmed` set so
+the person hears it. Same-FS move (pure rename) writes no data at all, so it takes the sibling pass
+`flush_touched_directories`: one `fsync` per DIRECTORY the renames touched, then the one barrier, and nothing on the
+moved files. The rules (the barrier, which errnos count as "not supported", the staged-to-landed path mapping, what a
+failure keeps) and the measurements live in `src/transfer/DETAILS.md` § "Durability (flush before reporting complete)".
+Pinned by `transfer/copy/copy_tests.rs::local_copy_emits_flushing_phase_before_complete` and
 `transfer/move_op/move_progress_tests.rs::cross_fs_local_move_emits_flushing_phase_before_complete`; FE label by
 `TransferProgressDialog.flushing.test.ts`. **Cross-volume copy/move landing on a local disk** (MTP → Local, SMB → Local,
-USB import) doesn't go through this local-FS engine — it flows through `LocalPosixVolume::write_from_stream`, which
-keeps the same promise by `sync_data`-ing each file (plus a best-effort parent-dir fsync for the directory entry) before
-it returns, so each file is durable as it completes. That path doesn't yet emit the `Flushing` UI phase (the volume
-copy/move handlers don't call `flush_created_destinations`); a follow-up could route them through the end-of-op pass for
-UI consistency, but the per-file `sync_data` already makes them durable.
+USB import) doesn't go through this local-FS engine: it flows through `LocalPosixVolume::write_from_stream`, which syncs
+each file to its drive, and the volume copy and move run the destination's `Volume::flush_writes` (the closing barrier)
+before `write-complete` and before each source sweep. That path doesn't emit the `Flushing` UI phase; a follow-up could,
+for UI consistency.
 
 **Decision**: `TauriEventSink::emit_error` logs the whole typed error at **WARN**, and that is the only place a failed
 write operation's technical reason is written down. **Why**: The variant travels to the frontend, which raises the
@@ -2693,6 +2781,28 @@ engine, and the build's long pole would become `cmdr-fs → cmdr-listing → cmd
 engine needed from it, the collator, sits in `cmdr-collation` instead. `cmdr-index` stays out the same way: the engine
 asks the index through `OperationIndex`.
 
+## The browser build
+
+The demo's WASM engine links this crate (`crates/cmdr-listing-wasm`), so it builds for `wasm32-unknown-unknown`:
+`cmdr-local` and tokio's `fs` are host-only dependencies (`Cargo.toml`), the shared code reaches the host's disk only
+through `local_disk/` (the browser answers there are a host with none), and clocks go through `rt.rs`. The local-disk
+engine's trees (the list in `operations-local-disk-boundary.go`) are NOT compiled there: each `mod` line carries
+`#[cfg(not(target_family = "wasm"))]`, so a browser path into them can't be written. What they shared lives outside
+them: the same-`root` move, delete, and trash starts (`write_start.rs`, which hand the local disk's case to
+`local_start.rs` behind one `cfg`), the trash routing's wire answer (`src/delete/trash_routing.rs`), the oracle subtree
+scan (`scan_oracle.rs`), an Overwrite's displaced entry and the no-replace rename (`displaced_entry.rs`), a conflict
+resolution's result (`conflict.rs`), and the mount table (`local_disk::mount_points`, so `mount_boundary.rs` is shared).
+Helpers in shared modules that only the local engine calls go unused there, which `lib.rs` allows on that target. The
+leftover sweep's `block_on` shapes have browser twins (`in_flight_sweep.rs`): no persisted records there, and the
+arrival sweep awaits on the page's loop. The wasm lane (`desktop-rust-listing-wasm`) compiles it as part of the demo's
+module, which links it. The boundary is enforced: `operations-local-disk-boundary`
+(`scripts/check/checks/operations-local-disk-boundary.go`) fails any `libc`, `cmdr_local`, `objc2`, `xattr`, `trash`,
+`dirs`, or `std::os::unix` in production code outside `local_disk/` and the local-engine trees it lists (test files and
+`#[cfg(test)]` modules are exempt), and any listed tree whose `mod` line lacks the browser gate. A new host-disk
+question goes into `local_disk/` (`posix.rs` holds the POSIX ones: `(dev, ino)`, `access(W_OK)`, BSD flags, mount
+points, xattrs, the home folder), each with its browser answer. `walkdir` stays a dependency on every target: the
+archive edits compile in the browser too, and refuse there before any walk.
+
 ## Testing bar
 
 This crate's state machine (`state.rs`) is the spine of the cancel UX. Past investigations found one real production bug
@@ -2783,6 +2893,31 @@ own with no guard; the guards elsewhere (`cmdr_listing::testing::TestListingGuar
 process-global.
 
 See also: `docs/testing.md` for the project-wide testing playbook.
+
+## Thread interleavings (Shuttle)
+
+Two places here are raced by several threads at once and guard data or liveness: the in-flight ledger (copies recording,
+a quit flushing, a launch sweeping, arrivals claiming) and the pause gate (a parked worker, a person pausing and
+stopping, quit's teardown). Their races run under [Shuttle](https://github.com/awslabs/shuttle) in
+`in_flight_shuttle_tests.rs` and `operation_intent_shuttle_tests.rs`, through the `desktop-rust-shuttle` lane
+(`scripts/check/checks/DETAILS.md` § "Interleaving tests (Shuttle)").
+
+- **The seam is `sync_primitives.rs`**, a `cfg`'d re-export: the crate's `shuttle` feature swaps those modules' `Mutex`,
+  `Condvar`, `Once`, `mpsc`, atomics, and threads for Shuttle's, and a shipped build names std's types and nothing else.
+  Shuttle's PCT scheduler then picks who runs next at every lock, send, and atomic, and prints the schedule of any
+  failure (`shuttle_support.rs` says how to replay it). ❗ Anything those threads share goes through it, or Shuttle
+  can't switch threads there.
+- ❌ **Never turn the feature on outside that lane**: Shuttle's primitives panic outside a Shuttle run, so every other
+  cell touching a ledger or a gate would fail.
+- **Each cell has a recorded mutant** (the `*.mutants.json` beside it). Three of them survive every example cell here
+  and fall to Shuttle within a few schedules (verified 2026-11-03, `shuttle` 0.9.9, each applied by hand against
+  `cargo nextest run -p cmdr-operations`): an arrival's claim split across two locks, a launch sweep settling what the
+  ledger holds rather than what it replayed, and a gate wake that notifies its condvar without the lock (a lost wakeup
+  that leaves a cancelled, paused copy parked for good).
+- **What Shuttle can't see**: a switch happens only at its own primitives, so tokio's `Notify` is one opaque step. The
+  async gate's lost-wakeup window (creating the `Notified` after the flag check) never opens under it; that ordering
+  stays pinned by its comment and tokio's documented pattern. And it treats every atomic ordering as `SeqCst`, so a
+  `Relaxed` that needed `Acquire` passes.
 
 ## Bulk rename's hop log
 
@@ -2929,6 +3064,8 @@ cell proves a temp only queues while an aside waits to be on disk (seams: `in_fl
 engine it's handed (each launch on an engine of its own, whose `FakeVolumes` holds the cell's volume); `live_paths()` is
 what that ledger alone believes is on disk. So a cell's log, tally, and live set hold its own records and nothing else,
 and it can assert on all of them whole.
+
+**Its races run under Shuttle** (`in_flight_shuttle_tests.rs`): § "Thread interleavings (Shuttle)".
 
 - ❌ **Don't reintroduce a singleton that tests install a log into.** That's how a sweep cell replayed the records of
   every transfer test running beside it and deleted their live temps mid-copy under plain `cargo test` (#162; the check

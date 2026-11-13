@@ -10,7 +10,8 @@
  * dialog-tracking IPC is stubbed so it mounts in happy-dom.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import { mount, tick } from 'svelte'
 import UnlockDialog from './UnlockDialog.svelte'
 
@@ -32,6 +33,28 @@ async function settle(): Promise<void> {
   await tick()
   await tick()
 }
+
+describe('raised while someone types in the rail', () => {
+  it('keeps their text out of the password field, and their Enter from submitting', async () => {
+    const page = document.createElement('div')
+    page.innerHTML = '<aside class="ask-cmdr-rail"><textarea></textarea></aside><div class="host"></div>'
+    document.body.appendChild(page)
+    page.querySelector('textarea')?.focus()
+    const onSubmit = vi.fn()
+    const host = page.querySelector('.host') as HTMLElement
+
+    mount(UnlockDialog, { target: host, props: { ...archiveProps(), onSubmit } })
+    await settle()
+
+    const input = passwordInput(host)
+    expect(document.activeElement).not.toBe(input)
+    expect(host.querySelector('[data-armed]')).not.toBeNull()
+    const stray = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    ;(document.activeElement ?? document.body).dispatchEvent(stray)
+    expect(onSubmit).not.toHaveBeenCalled()
+    page.remove()
+  })
+})
 
 function passwordInput(target: HTMLElement): HTMLInputElement {
   const input = target.querySelector<HTMLInputElement>('input[type="password"]')
@@ -68,7 +91,7 @@ const archiveProps = (overrides: Partial<DialogProps> = {}): DialogProps => ({
 
 const repoProps = (overrides: Partial<DialogProps> = {}): DialogProps => ({
   container: 'resticRepo',
-  name: 'm3-restic',
+  name: 'test-restic',
   wrongAttempt: false,
   onSubmit: () => {},
   onCancel: () => {},
@@ -157,25 +180,33 @@ describe('UnlockDialog, restic repo', () => {
     await settle()
 
     const message = target.querySelector('#unlock-message')?.textContent ?? ''
-    expect(message).toContain('m3-restic')
+    expect(message).toContain('test-restic')
     expect(message).toContain('backup')
     expect(message).not.toContain('archive')
     expect(document.activeElement).toBe(passwordInput(target))
   })
 
-  it('offers "Remember in Keychain", on by default, and submits it', async () => {
-    const onSubmit = vi.fn()
-    mount(UnlockDialog, { target, props: repoProps({ onSubmit }) })
-    await settle()
+  it.each([
+    ['macos', 'Remember in Keychain'],
+    ['windows', 'Remember password'],
+    ['linux', 'Remember in keyring'],
+  ] as const)(
+    'offers to remember the password on %s (“%s”), on by default, and submits it',
+    async (platform, label) => {
+      onTestFinished(withPlatform(platform))
+      const onSubmit = vi.fn()
+      mount(UnlockDialog, { target, props: repoProps({ onSubmit }) })
+      await settle()
 
-    const box = rememberBox(target)
-    expect(box?.checked).toBe(true)
-    expect(box?.closest('label')?.textContent).toContain('Remember in Keychain')
+      const box = rememberBox(target)
+      expect(box?.checked).toBe(true)
+      expect(box?.closest('label')?.textContent).toContain(label)
 
-    await type(target, 'hunter2')
-    findButton(target, 'Unlock').click()
-    expect(onSubmit).toHaveBeenCalledWith({ password: 'hunter2', remember: true })
-  })
+      await type(target, 'hunter2')
+      findButton(target, 'Unlock').click()
+      expect(onSubmit).toHaveBeenCalledWith({ password: 'hunter2', remember: true })
+    },
+  )
 
   it('submits remember: false once the box is unchecked', async () => {
     const onSubmit = vi.fn()
@@ -269,7 +300,7 @@ describe('UnlockDialog, a refused password', () => {
     const note = wrongNote(target)
     expect(note?.getAttribute('role')).toBe('alert')
     expect(note?.textContent).toContain('didn’t unlock')
-    expect(note?.textContent).toContain('m3-restic')
+    expect(note?.textContent).toContain('test-restic')
     const input = passwordInput(target)
     expect(input.getAttribute('aria-invalid')).toBe('true')
     expect(input.getAttribute('aria-describedby')).toBe('unlock-wrong')

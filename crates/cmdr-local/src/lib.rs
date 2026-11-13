@@ -39,7 +39,7 @@
 use cmdr_local as _;
 //noinspection RsUnusedImport
 // Read by one space cell, which only the macOS test build compiles.
-#[cfg(all(test, not(target_os = "macos")))]
+#[cfg(all(test, target_os = "linux"))]
 use dirs as _;
 
 /// Whether this build takes the test fast paths: space from `statvfs` rather than
@@ -61,6 +61,7 @@ pub mod linux_mounts;
 pub mod live_space;
 #[cfg(target_os = "macos")]
 pub mod mount_table;
+pub mod mounts;
 pub mod mutation;
 #[cfg(target_os = "macos")]
 pub mod nsurl;
@@ -76,7 +77,11 @@ pub use local_posix::{LocalPosixVolume, rename_local_exclusive, rename_volume_er
 #[cfg(test)]
 mod local_posix_conformance_test;
 #[cfg(test)]
+mod local_posix_durability_test;
+#[cfg(test)]
 mod local_posix_link_test;
+#[cfg(test)]
+mod local_posix_resume_test;
 #[cfg(test)]
 mod local_posix_test;
 #[cfg(test)]

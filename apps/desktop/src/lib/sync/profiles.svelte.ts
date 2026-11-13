@@ -86,10 +86,13 @@ function refusalOf(error: unknown, what: string): ProfileRefusal {
 class SyncProfilesState {
   entries = $state.raw<ProfileEntry[]>([])
 
-  constructor(
-    private readonly ipc: SyncProfilesIpc,
-    private readonly newId: () => string,
-  ) {}
+  private readonly ipc: SyncProfilesIpc
+  private readonly newId: () => string
+
+  constructor(ipc: SyncProfilesIpc, newId: () => string) {
+    this.ipc = ipc
+    this.newId = newId
+  }
 
   async refresh(): Promise<void> {
     try {

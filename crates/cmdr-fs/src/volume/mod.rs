@@ -49,7 +49,7 @@ pub trait Volume: Send + Sync {
     /// backend can't change root without rebuilding its transport.
     ///
     /// One filesystem can be reached through several mount points (macOS mounts
-    /// the same SMB share at `/Volumes/naspi` AND `/Volumes/naspi-1`), and they
+    /// the same SMB share at `/Volumes/testshare` AND `/Volumes/testshare-1`), and they
     /// all derive one volume ID. The registry therefore tracks the SET of roots
     /// carrying an ID and keeps one of them active; when the active one dies it
     /// promotes a survivor, and this is how the promotion is carried out. See
@@ -315,23 +315,34 @@ pub trait Volume: Send + Sync {
         path: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>>;
 
-    /// Checks if a path exists (relative to volume root).
-    ///
-    /// Defaults to "[`get_metadata`](Self::get_metadata) answered", which is the
-    /// right answer for any backend whose only existence primitive is a stat.
-    /// Override when the backend can answer more cheaply (a bare protocol
-    /// `stat`, an in-memory index) or when its truth differs:
-    /// `LocalPosixVolume` uses `symlink_metadata`, because a BROKEN symlink is
-    /// still a thing on disk the user can see and delete.
+    /// Checks if a path exists (relative to volume root): [`presence`](Self::presence)
+    /// as a plain yes/no, where "couldn't tell" is a no. The right fold for a
+    /// conflict check; ❌ the wrong one wherever "no" means "deleted".
     fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-        Box::pin(async move { self.get_metadata(path).await.is_ok() })
+        Box::pin(async move { self.presence(path).await.is_present() })
+    }
+
+    /// Whether a path is there, with "couldn't tell" kept apart from "not
+    /// there" (relative to volume root). [`exists`](Self::exists) is this
+    /// folded to a yes/no, so a backend overrides THIS, ❌ not `exists`.
+    ///
+    /// Defaults to [`Presence::of`] on [`get_metadata`](Self::get_metadata):
+    /// only `NotFound` is [`Presence::Absent`]. ❗ A refusal is
+    /// [`Presence::Unknown`], ❌ never `Absent`: a folder the account may not
+    /// read is still there, and the pane's deleted-folder walk-up reads
+    /// "absent" as "deleted" (#1018). Override when the backend can answer
+    /// more cheaply (a bare protocol `stat`, an in-memory index) or when its
+    /// truth differs: `LocalPosixVolume` uses `symlink_metadata`, because a
+    /// BROKEN symlink is still a thing on disk the user can see and delete.
+    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
+        Box::pin(async move { Presence::of(&self.get_metadata(path).await) })
     }
 
     /// Checks if a path is a directory.
     /// Returns Ok(true) if directory, Ok(false) if file, Err if path doesn't exist.
     ///
     /// Defaults to the directory bit off [`get_metadata`](Self::get_metadata).
-    /// Same reasons to override as [`exists`](Self::exists).
+    /// Same reasons to override as [`presence`](Self::presence).
     fn is_directory<'a>(
         &'a self,
         path: &'a Path,
@@ -1067,6 +1078,52 @@ pub trait Volume: Send + Sync {
         self.supports_local_fs_access()
     }
 
+    /// Whether this volume stores extended attributes: the byte-level store behind
+    /// Finder tags, and later FinderInfo and copy-preserving. Default `false`, whose
+    /// `*_xattr*` methods answer [`VolumeError::NotSupported`]. Who answers what, and
+    /// the servers' quirks: `crates/cmdr-fs/DETAILS.md` § "Extended attributes".
+    fn supports_xattrs(&self) -> bool {
+        false
+    }
+
+    /// Reads xattr `name` from each of `paths`, one result per path in input order,
+    /// each independent of the others. `Ok(None)` is a file with no such attribute;
+    /// what a missing file answers is `mode`'s call.
+    ///
+    /// Async and possibly network-bound, so a caller on a wait of its own bounds it
+    /// from outside (`cmdr_fs::deadline`), ❌ never by dropping this future.
+    fn read_xattr_many<'a>(
+        &'a self,
+        paths: &'a [PathBuf],
+        _name: &'a str,
+        _mode: XattrReadMode,
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
+        Box::pin(async move { paths.iter().map(|_| Err(VolumeError::NotSupported)).collect() })
+    }
+
+    /// Creates or replaces xattr `name` on `path`. A missing file is
+    /// [`VolumeError::NotFound`], and is ❌ never created.
+    fn write_xattr<'a>(
+        &'a self,
+        _path: &'a Path,
+        _name: &'a str,
+        _value: &'a [u8],
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
+    /// Removes xattr `name` from `path`. Removing one that isn't there succeeds; a
+    /// missing file is [`VolumeError::NotFound`]. [`VolumeError::NotSupported`] when
+    /// the store keeps what it was told to delete, as a QNAP does with Finder tags:
+    /// ❗ so clearing tags writes an empty plist instead (`tags.rs`).
+    fn remove_xattr<'a>(
+        &'a self,
+        _path: &'a Path,
+        _name: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
     /// Whether moving one of this volume's paths to the Trash can land it in a
     /// Trash the user restores from.
     ///
@@ -1269,6 +1326,7 @@ pub trait Volume: Send + Sync {
                 && self.mount_class().is_none_or(MountClass::can_be_indexed),
             renames_can_copy: self.renames_can_copy(),
             has_os_mount_fallback: self.backend_kind().has_os_mount_fallback(),
+            can_store_xattrs: self.supports_xattrs(),
         }
     }
 
@@ -1395,6 +1453,13 @@ pub trait Volume: Send + Sync {
     /// 1k+ entries is ~17 s of USB round trips), the scan watchdog can tell a
     /// slow share from a dead one, and Cancel and Pause reach a walk that would
     /// otherwise run for minutes with no way to stop it.
+    ///
+    /// ❗ **Ask `boundary.leaves_out(name, is_directory)` of every LISTED child
+    /// first**, and skip one it answers `true` for: neither counted, recorded, nor
+    /// walked. That's how a transfer that skips Mac-only files (`.DS_Store`, `._*`,
+    /// `crate::mac_only_files`) gets totals that match what it writes. A selected
+    /// top-level path is never asked. The per-path default below can't honor it
+    /// (it sees only totals), so a backend with directories overrides this.
     ///
     /// ❗ **Ask BEFORE the round trip, not after.** A boundary on the far side of
     /// a listing is a boundary the user waits out; over a sleeping NAS that is
@@ -1539,6 +1604,15 @@ pub trait Volume: Send + Sync {
     /// Used to optimize local-to-local copies using native OS APIs (such as copyfile on macOS).
     /// Returns None for non-local volumes (MTP, S3, FTP, etc.).
     fn local_path(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// The home folder, for a volume that stands in for the computer's own disk
+    /// without being backed by it (the browser demo's one volume): a path label
+    /// then reads as the desktop words its own disk's, `~/Documents` and
+    /// `/Applications` rather than `<volume name>/…`. `None` for every real
+    /// backend; the local disk is recognized by its `local_path` instead.
+    fn stands_in_for_own_disk(&self) -> Option<&Path> {
         None
     }
 
@@ -1696,6 +1770,31 @@ pub trait Volume: Send + Sync {
         self.open_read_stream(path)
     }
 
+    /// [`open_read_stream_with_hint`](Self::open_read_stream_with_hint) for a
+    /// copy, told what the copy will ask the stream's `metadata` and
+    /// `metadata_outline` about (`ask`), so a backend that learns a class in a
+    /// frame its open already sends asks for it only when someone will look:
+    /// `SmbVolume` lists a file's named streams in the read's own frame, and
+    /// reads their values only for a destination that keeps xattrs.
+    ///
+    /// The stream still answers `metadata(wanted)` for any `wanted`; a class
+    /// `ask` left out may just come back empty. Default: the hinted open, which
+    /// is right for every backend whose open learns the same either way. ❗ A
+    /// wrapper volume forwards it.
+    #[allow(
+        clippy::type_complexity,
+        reason = "async trait method returns a pinned boxed future by design"
+    )]
+    fn open_read_stream_for_copy<'a>(
+        &'a self,
+        path: &'a Path,
+        size_hint: Option<u64>,
+        ask: crate::metadata::MetadataAsk,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        let _ = ask;
+        self.open_read_stream_with_hint(path, size_hint)
+    }
+
     /// Opens a read stream for BACKGROUND bulk work (media enrichment prefetch),
     /// bracketed by [`begin_scan_session`](Self::begin_scan_session) /
     /// [`end_scan_session`](Self::end_scan_session).
@@ -1726,14 +1825,15 @@ pub trait Volume: Send + Sync {
     /// remaining tail), so a resumed transfer's progress stays anchored to the
     /// whole file; `bytes_read()` counts only this segment.
     ///
-    /// A resumable-read primitive. The copy path no longer reopens at an offset
-    /// (pause and foreground yield park in place between bounded windows in the
-    /// transfer wrapper `CheckpointStream`, so nothing calls this with a non-zero
-    /// offset today), but MTP keeps it correct: a non-zero `offset` streams
-    /// exactly `[offset, size)` with no gap or overlap.
+    /// A version-blind primitive: nothing checks the file is the one an earlier
+    /// read saw, so a copy carried on after an outage goes through
+    /// [`resume_read_stream`](Self::resume_read_stream) instead, which several
+    /// backends build on this. A non-zero `offset` streams exactly
+    /// `[offset, size)` with no gap or overlap.
     ///
-    /// Default is `NotSupported`; only MTP implements it. `MtpVolume`'s
-    /// `open_read_stream` routes through it with `offset == 0`.
+    /// Default is `NotSupported`. MTP, ADB, S3, WebDAV, NFS, and the archive
+    /// route implement it; `MtpVolume`'s and `AdbVolume`'s `open_read_stream`
+    /// route through it with `offset == 0`.
     #[allow(
         clippy::type_complexity,
         reason = "async trait method returns a pinned boxed future by design"
@@ -1745,6 +1845,59 @@ pub trait Volume: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         let _ = (path, offset);
         Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
+    /// Opens `path` again from byte `offset`, once this backend has proven the
+    /// file is still `version` (what [`VolumeReadStream::source_version`] said
+    /// when the first stream opened it). How a copy carries on after an outage
+    /// longer than its backend bridges by itself, keeping the bytes it already
+    /// wrote rather than running the file again from its first byte.
+    ///
+    /// Contract, every part load-bearing:
+    ///
+    /// - **Proof before bytes.** A file that isn't `version` any more answers
+    ///   [`VolumeError::SourceChanged`] carrying `path`, before any byte is
+    ///   read: bytes of the new version spliced onto the old one's are a
+    ///   corrupt copy. A file that's gone answers `NotFound`.
+    /// - **Exactly `[offset, size)`**, no gap and no overlap. `total_size()`
+    ///   reports the FULL file size, like
+    ///   [`open_read_stream_at_offset`](Self::open_read_stream_at_offset).
+    /// - **The same `version` carries on**: the stream's own `source_version`
+    ///   answers the first open's, so a file that changed while the first
+    ///   stream still read is caught at whichever resume comes next.
+    /// - **The metadata is the first stream's.** The engine answers it for the
+    ///   resumed stream, so a backend needn't ask again.
+    ///
+    /// Default: for a [`comparable`](SourceVersion::comparable) version, the
+    /// offset open ([`open_read_stream_at_offset`](Self::open_read_stream_at_offset)),
+    /// kept only when the version the new stream names is the same by that
+    /// version's own rule, and `SourceChanged` otherwise, dropped before a
+    /// byte is read. So a backend whose offset open learns the version anyway
+    /// (S3, WebDAV, NFS, SFTP) needs no override. Any other version, or a
+    /// backend with no offset open, is `NotSupported`, and the caller runs the
+    /// file again from its first byte. Where each backend stands:
+    /// `crates/cmdr-operations/src/transfer/DETAILS.md` § "Carrying a file on
+    /// after a long outage".
+    #[allow(
+        clippy::type_complexity,
+        reason = "async trait method returns a pinned boxed future by design"
+    )]
+    fn resume_read_stream<'a>(
+        &'a self,
+        path: &'a Path,
+        version: &'a SourceVersion,
+        offset: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            if version.is_same_as(version).is_none() {
+                return Err(VolumeError::NotSupported);
+            }
+            let stream = self.open_read_stream_at_offset(path, offset).await?;
+            match stream.source_version() {
+                Some(now) if version.is_same_as(&now) == Some(true) => Ok(stream),
+                _ => Err(VolumeError::SourceChanged(path.display().to_string())),
+            }
+        })
     }
 
     /// Reads a bounded byte range `[offset, offset + len)` of `path`, returning
@@ -1835,8 +1988,10 @@ pub trait Volume: Send + Sync {
     /// foreground work is pending; resume from the current offset once it drains),
     /// without the user pausing.
     ///
-    /// `true` only for MTP. Its reads are bounded windows, so a foreground
-    /// listing/nav already slips in between windows; this opt-in additionally
+    /// `true` only for MTP. Its reads are bounded windows on every phone, so a
+    /// foreground listing/nav already slips in between windows (its
+    /// `foreground_pending` answers `false` during a held-open read, which can't
+    /// let anyone in); this opt-in additionally
     /// keeps the copy from immediately re-grabbing the device lock and starving
     /// foreground — the copy's per-window checkpoint behaves like the index scan's
     /// `background_yield_point`, parking until foreground drains. No session is
@@ -1874,7 +2029,7 @@ pub trait Volume: Send + Sync {
     /// to answer?
     ///
     /// This is one of the two gates on the transfer watchdog's aggressive action:
-    /// ending the wait on a task that has stopped moving (`transfer_probe.rs`).
+    /// ending the wait on a task that has stopped moving (`transfer_probe_watchdog.rs`).
     /// ❌ Elapsed silence is NOT an answer to this question and must never be
     /// dressed up as one: a large write to a loaded spinning-disk NAS is
     /// legitimately slow, and killing it trades a rare wedge for frequent
@@ -1917,7 +2072,7 @@ pub trait Volume: Send + Sync {
     /// Only ever compared against an earlier reading of the same volume, and it
     /// can drop: a rebuilt session starts counting from zero. The transfer
     /// watchdog reads a drop as "no rate this tick"
-    /// (`crates/cmdr-operations/src/transfer/transfer_probe.rs`).
+    /// (`crates/cmdr-operations/src/transfer/transfer_probe_watchdog.rs`).
     fn connection_bytes_received(&self) -> Option<u64> {
         None
     }
@@ -2082,6 +2237,66 @@ pub trait Volume: Send + Sync {
         Box::pin(async { Err(VolumeError::NotSupported) })
     }
 
+    /// Whether [`continue_write_from_stream`](Self::continue_write_from_stream)
+    /// carries a write on here. ❗ Saying yes is a promise about
+    /// [`write_from_stream`](Self::write_from_stream) too: its
+    /// [`StreamWriteProgress::continues_from`] names a CONTIGUOUS prefix of
+    /// the target, every byte before it on disk, and a write that fails
+    /// leaves that prefix in place. The engine continues from the last one it
+    /// heard. A backend whose writes land in order reports its count
+    /// ([`StreamWriteProgress::in_order`]); one whose writes land out of order
+    /// reports a checkpoint it proved (SMB: a FLUSH after every WRITE before
+    /// it was answered), and ❌ never its live count.
+    ///
+    /// Default `false`.
+    fn continues_writes(&self) -> bool {
+        false
+    }
+
+    /// Carries a [`write_from_stream`](Self::write_from_stream) that failed
+    /// part-way on, into the same `target`, from byte `at`: the engine's own
+    /// staged temp, which the failed write left holding at least `at` bytes.
+    /// `stream` yields the file from `at` on, and `length` is the WHOLE file's.
+    ///
+    /// - Opens `target` without creating it, and refuses (any error but a
+    ///   transport fault, `NotSupported` by convention) a target that's gone
+    ///   or shorter than `at`. The engine then runs the file again from its
+    ///   first byte.
+    /// - Writes from `at` on, and leaves nothing past the file's last byte: a
+    ///   byte past the last `continues_from` is one nobody proved (cut first,
+    ///   or overwritten and the tail trimmed at the end, as SMB does).
+    /// - Progress and the returned byte count are from the start of the file,
+    ///   `at` included, and the metadata goes on exactly as
+    ///   `write_from_stream` puts it.
+    ///
+    /// Only asked when [`continues_writes`](Self::continues_writes) says yes.
+    /// Default `NotSupported`.
+    fn continue_write_from_stream<'a>(
+        &'a self,
+        target: &'a Path,
+        at: u64,
+        length: StreamLength,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
+        let _ = (target, at, length, stream, on_progress);
+        Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
+    /// Makes every [`write_from_stream`](Self::write_from_stream) this volume
+    /// answered `Ok` for durable on its device. A finished write is handed to
+    /// the drive but may still sit in the drive's own cache, so a caller that is
+    /// about to report a write done (or delete a moved source) runs this first
+    /// and treats an `Err` as "not proven durable".
+    ///
+    /// The local disk runs its device barrier here, once for every file written
+    /// since the last one (`cmdr_fs::durable::DeviceBarriers`), so a
+    /// many-file copy never pays one per file. Default `Ok`: a remote backend's
+    /// write is the server's or the device's to keep once it answered.
+    fn flush_writes(&self) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + '_>> {
+        Box::pin(async { Ok(()) })
+    }
+
     /// Copies one FILE from `from` to `to` inside THIS volume, without the bytes
     /// travelling through Cmdr.
     ///
@@ -2198,7 +2413,7 @@ pub trait Volume: Send + Sync {
 /// form every backend accepts.
 ///
 /// Cmdr's UI speaks two path dialects: a pane sends the absolute path it
-/// displays (`/Volumes/naspi/photos`), while the transfer dialog's destination
+/// displays (`/Volumes/testshare/photos`), while the transfer dialog's destination
 /// box is volume-relative (`/photos`, because the volume is a separate
 /// dropdown). Both are legitimate, and the difference is invisible to the
 /// receiving backend: a leading `/` says nothing about which dialect this is.
@@ -2214,8 +2429,8 @@ pub trait Volume: Send + Sync {
 ///
 /// - Every spelling of "the volume root" (empty, `.`, `/`) is `root` itself.
 /// - A path already under `root` is returned untouched, matched by whole
-///   COMPONENTS so the sibling mount `/Volumes/naspi-1` can't pass as being
-///   under `/Volumes/naspi`.
+///   COMPONENTS so the sibling mount `/Volumes/testshare-1` can't pass as being
+///   under `/Volumes/testshare`.
 /// - Anything else is volume-relative: its leading `/` (if any) goes, and the
 ///   rest hangs off `root`.
 ///
@@ -2251,11 +2466,14 @@ mod ids;
 mod in_memory;
 pub mod listing_progress;
 pub mod liveness;
+mod locked_container;
 pub mod mkdir_all;
 pub mod mtp_ids;
 mod node_identity;
 mod password_locked;
 pub mod patching;
+pub mod path_grammar;
+mod presence;
 mod read_stream;
 pub mod read_window;
 pub mod remote_paths;
@@ -2271,12 +2489,15 @@ pub mod scan_walk;
 pub mod secret_store;
 pub mod server_side;
 pub mod share_link;
+mod source_version;
 mod supported_dates;
 pub mod tls;
 mod transfer_hold;
 mod transport_fault;
 mod types;
 mod usb_speed;
+mod write_progress;
+mod xattr_read_mode;
 
 // Docs live in the file's own `//!` header. ❌ Never add an outer `///` here on
 // top of it: rustdoc resolves the concatenated fragments in THIS module's scope,
@@ -2307,12 +2528,15 @@ pub use connection_reporter::{ConnectionReporter, ReportedState};
 pub use entry_kind::EntryKind;
 pub use error::{ErrnoField, LinkSignIn, VolumeError};
 pub use ids::*;
+pub use presence::Presence;
 pub use server_side::{RenameWork, ServerCopyProgress, SubtreeTally};
 pub use share_link::{ShareLink, ShareLinkExpiry};
+pub use source_version::{HttpEntityVersion, SourceVersion};
 pub use supported_dates::SupportedDates;
 // The app-path schemes live beside the translation they feed; re-exported here
 // so callers keep `volume::sftp_app_root` and friends.
-pub use in_memory::InMemoryVolume;
+pub use in_memory::{HeldAt, InMemoryContent, InMemoryVolume, SubtreeTotals};
+pub use locked_container::LockedContainer;
 pub use mkdir_all::{LeadsTo, MadeDirectories, MakesDirectories};
 pub use node_identity::NodeIdentity;
 pub use password_locked::{PasswordForgotten, PasswordLocked, UnlockOutcome};
@@ -2332,9 +2556,11 @@ pub use scan_recorder::ScanRecorder;
 pub use scan_stop::{ScanStop, ScanStopSignal};
 pub use scan_walk::{ScanSource, Walking, conflicts_against, fold_batch, scan_conflicts, scan_one, scan_trees};
 pub use transfer_hold::TransferHold;
-pub use transport_fault::{TransportFault, is_transport_errno};
+pub use transport_fault::TransportFault;
 pub use types::*;
 pub use usb_speed::UsbSpeed;
+pub use write_progress::{StreamLength, StreamWriteProgress};
+pub use xattr_read_mode::{XattrAnswer, XattrReadMode};
 
 #[cfg(test)]
 mod capabilities_test;

@@ -32,6 +32,12 @@ export function directConnectionUnavailableMessage(reason: UpgradeFailure, serve
       return tString('fileExplorer.pane.directConnectionShareNotOnServerToast', { server })
     case 'otherServerNotAllowed':
       return tString('fileExplorer.pane.directConnectionOtherServerNotAllowedToast', { server })
+    case 'negotiationInvalid':
+      return tString('fileExplorer.pane.directConnectionNegotiationInvalidToast', { server })
+    case 'encryptionUnavailable':
+      return tString('fileExplorer.pane.directConnectionEncryptionUnavailableToast', { server })
+    case 'encryptionRequired':
+      return tString('fileExplorer.pane.directConnectionEncryptionRequiredToast', { server })
     case 'unexpected':
       return tString('fileExplorer.pane.directConnectionUnexpectedToast', { server })
     case 'blockedByThisMac':
@@ -40,6 +46,19 @@ export function directConnectionUnavailableMessage(reason: UpgradeFailure, serve
         localNetwork: systemStrings.localNetwork,
       })
   }
+}
+
+/**
+ * The `blockedByThisMac` sentence for the first launch after an update, when the
+ * cause is almost always macOS's Local Network permission still pinned to the
+ * replaced binary (#1019, `src-tauri/src/updater/local_network_refresh.rs`), so it
+ * names the update and the one switch that fixes it, without the firewall aside.
+ */
+export function blockedAfterUpdateMessage(server: string): string {
+  return tString('fileExplorer.pane.directConnectionBlockedAfterUpdateToast', {
+    server,
+    localNetwork: systemStrings.localNetwork,
+  })
 }
 
 /**
@@ -80,3 +99,17 @@ export function nothingToUpgradeMessage(status: 'volumeGone' | 'notSmbMount', na
       return tString('fileExplorer.pane.directConnectionNotNetworkShareToast', { volume: name })
   }
 }
+
+/**
+ * The reasons a retry can't fix that the OS-mount notice gives their own sentence
+ * (`shareNotOnServer`, the other one, has the notice's default sentence).
+ */
+export const STUCK_REASONS = [
+  'otherServerNotAllowed',
+  'negotiationInvalid',
+  'encryptionUnavailable',
+  'encryptionRequired',
+] as const satisfies readonly UpgradeFailure[]
+
+/** One of {@link STUCK_REASONS}: what the notice says instead of offering a retry. */
+export type StuckReason = (typeof STUCK_REASONS)[number]

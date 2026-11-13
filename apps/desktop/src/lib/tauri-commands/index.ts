@@ -92,6 +92,7 @@ export {
   viewerWriteRangeToFile,
   viewerSetEncoding,
   viewerSetTailMode,
+  viewerForwardEditActionToPage,
   viewerReload,
   viewerGetEncodingOptions,
   onViewerPullProgress,
@@ -136,6 +137,8 @@ export {
   openInEditor,
   OpenInEditorFailure,
   asOpenInEditorError,
+  OpenPathFailure,
+  asOpenPathError,
   listTextEditors,
   listTerminalApps,
   openTerminalHere,
@@ -156,6 +159,7 @@ export type {
   GetInfoError,
   MenuAnchor,
   OpenInEditorError,
+  OpenPathError,
   OpenTerminalError,
   OpenTerminalOutcome,
   PaneContextMenuFacts,
@@ -197,6 +201,7 @@ export {
   registerKnownDialogs,
   setFileOperationsBlocked,
   setCommandsRefusedOverDialog,
+  setMenuMnemonicsSuspended,
   updateMenuContext,
   updateServicesSelection,
   activateWindowMenu,
@@ -216,8 +221,10 @@ export {
   setChildWindowRect,
   closeChildWindow,
   raiseChildWindow,
+  showChildWindow,
   updateMenuAccelerator,
   setUiLanguage,
+  getMenuBarTitleMnemonics,
 } from './app-state'
 export type { PaneFileEntry, PaneState, McpTabInfo, RequestedSort, SelectedRows, ServicesSelection } from './app-state'
 
@@ -253,6 +260,7 @@ export {
   setDiskSpaceThreshold,
   setDiskSpaceSizeFormat,
   setLowDiskSpaceConfig,
+  setIndexPauseFreeSpacePercent,
   checkFullDiskAccess,
   checkFullDiskAccessQuiet,
   getRestrictedPaths,
@@ -340,6 +348,7 @@ export {
   deleteFiles,
   trashFiles,
   trashRoutingForPaths,
+  checkHomeFolderGuard,
   cancelWriteOperation,
   resolveWriteConflict,
   onWriteProgress,
@@ -410,7 +419,7 @@ export type {
 
 // The quit gate: the backend holding an exit while operations run, and the
 // dialog's two answers.
-export { quitConfirm, quitCancel, onQuitRequested, onQuitCalledOff } from './quit'
+export { quitConfirm, quitCancel, quitApp, relaunchApp, onQuitRequested, onQuitCalledOff } from './quit'
 export type { QuitAnswer, QuitRequested, TagsAtQuit } from './quit'
 
 // Network types
@@ -423,6 +432,9 @@ export type { RowBeside } from '#lib/ipc/bindings.js'
 
 /** Which dialog a scan preview walks for (`startScanPreview`). */
 export type { ScanPreviewPurpose } from '#lib/ipc/bindings.js'
+
+/** Whether a transfer leaves Finder's `.DS_Store` and AppleDouble `._*` files out (#314). */
+export type { MacOnlyFiles } from '#lib/ipc/bindings.js'
 
 // Write + scan-preview event payload types, from typed events via `write-operations.ts`.
 export type {
@@ -552,6 +564,8 @@ export type {
   RenameProposalRow,
   WakeDigestFolderView,
   WakeDigestRollupView,
+  WakePlace,
+  SnippetPart,
   ProposalDecision,
 } from './ask-cmdr'
 
@@ -644,6 +658,7 @@ export {
   onMenuBarRebuilt,
   onOpenWithCopyRefused,
   onFileAssociationPicked,
+  onOpenWithNotOnThisMac,
   onOpenWithCopyLaunched,
 } from './menu-events'
 
@@ -651,7 +666,18 @@ export {
 export { onDirectoryDiff, onDirectoryDeleted } from './directory-watcher'
 
 // Native drag events
-export { onDragImageSize, onDragModifiers, onDragOutSessionStarted, onDragOutSessionComplete } from './native-drag'
+export {
+  onDragImageSize,
+  onDragModifiers,
+  onDragOutSessionStarted,
+  onDragOutSessionComplete,
+  onDragPayloadKind,
+  onPromiseDropStarted,
+  onPromiseDropReady,
+  onPromiseDropFailed,
+  releasePromiseDrop,
+} from './native-drag'
+export type { DragPayloadKind, DropSource, PromiseDropFailure } from '#lib/ipc/bindings.js'
 
 // Quick Look events
 export { onQuickLookKey, onQuickLookClosed } from './quick-look'
@@ -670,7 +696,16 @@ export {
 export { getNotificationPermission, showNotification } from './notifications'
 
 // "Reveal in Cmdr" (macOS)
-export { drainPendingReveals, getRevealHandlerState, onRevealDelivered, setRevealHandlerEnabled } from './reveal'
+export {
+  drainPendingReveals,
+  getFinderExtensionStatus,
+  getRevealHandlerState,
+  onRevealDelivered,
+  onRevealNotShown,
+  onRevealTabsDropped,
+  setFinderExtensionEnabled,
+  setRevealHandlerEnabled,
+} from './reveal'
 
 // The `cmdr` terminal command (macOS)
 export { getCliCommandStatus, installCliCommand, uninstallCliCommand } from './cli-command'
@@ -705,6 +740,9 @@ export {
   requestForegroundOperation,
   onForegroundOperationRequested,
   onMouseNav,
+  onToolAskRequested,
+  onToolAskDismissed,
+  answerToolAsk,
 } from './dialog-events'
 
 // Licensing
@@ -816,6 +854,7 @@ export {
   setMaxLogStorageMb,
   setErrorReportsEnabled,
   setSecurityLogEnabled,
+  setRequireSmbEncryption,
   revealSecurityLog,
   setShowVirtualGitPortal,
   setIndexingEnabled,
@@ -894,6 +933,7 @@ export {
   sortSearchResults,
   searchFilesStreaming,
   cancelSearch,
+  isSearchRunLive,
   onSearchProgress,
   onSearchComplete,
   onSearchCancelled,

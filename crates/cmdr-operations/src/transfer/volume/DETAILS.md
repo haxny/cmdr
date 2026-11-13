@@ -35,15 +35,16 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   (`copy_single_path`, `resolve_source_is_directory`, `pull_path_to_local`); `stream_pipe.rs` moves one file's bytes
   (`stream_pipe_file`: staging, retry, outages, the auto-yield tuning, both cancel tiers) and calls neither half back.
   It's a step runner: `stream_pipe.rs` holds the runner and its one fault decision, `stream_pipe_steps.rs` the steps
-  (settle an unanswered create, open, write, land). What a landed file reports (`PipedFile`, `landed_at_final_name`) is
-  a leaf, `piped_file.rs`, shared with `server_side_copy.rs` and `sequential_extract.rs`, so the server-side copy never
-  imports `stream_pipe.rs` back (it would close a module cycle). The vocabulary both halves and both drivers speak
-  (`FileWindow`, `MergeCtx`, `MergeProbe`, `CreatedPaths`) sits beside them in `merge_ctx.rs`. `merge.rs` walks a tree
-  (`copy_directory_streaming`, `resolve_merge_child`): a directory child recurses there, a file child goes to
-  `stream_pipe.rs`. `sequential_extract.rs` reuses the same walk in plan mode, which is why the merge/conflict/rollback
-  code is not reimplemented for one-pass archives. `folder_metadata.rs` holds what the walk notes about the folders it
-  created, stamped once the subtree landed, and `landed_flags.rs` the flags a FILE waits to wear until its landing (both
-  § "Copies keep the source's metadata").
+  (settle an unanswered create, open, write or carry a write on, land), with `remembered_source.rs` replaying the first
+  stream's metadata to a carried-on one (`../DETAILS.md` § "Carrying a file on after a long outage"). What a landed file
+  reports (`PipedFile`, `landed_at_final_name`) is a leaf, `piped_file.rs`, shared with `server_side_copy.rs` and
+  `sequential_extract.rs`, so the server-side copy never imports `stream_pipe.rs` back (it would close a module cycle).
+  The vocabulary both halves and both drivers speak (`FileWindow`, `MergeCtx`, `MergeProbe`, `CreatedPaths`) sits beside
+  them in `merge_ctx.rs`. `merge.rs` walks a tree (`copy_directory_streaming`, `resolve_merge_child`): a directory child
+  recurses there, a file child goes to `stream_pipe.rs`. `sequential_extract.rs` reuses the same walk in plan mode,
+  which is why the merge/conflict/rollback code is not reimplemented for one-pass archives. `folder_metadata.rs` holds
+  what the walk notes about the folders it created, stamped once the subtree landed, and `landed_flags.rs` the flags a
+  FILE waits to wear until its landing (both § "Copies keep the source's metadata").
 - **The move is three files, and the dependency runs ONE way.** `r#move` is the DISPATCHER and nothing else: it picks
   same-volume (`move_same`), both-local (`local_move_start`, one level up), or cross-volume (`move_cross`), then owns
   the managed-op lifecycle around whichever it picked. Both engines are leaves under it. ❗ Nothing in an engine may
@@ -53,7 +54,9 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   been restating privately. Shared vocabulary between the dispatcher and its engines belongs in `transfer_driver` or in
   `preflight.rs`, ❌ never in the dispatcher. One engine may hand off to the other: `move_same` calls
   `move_cross::move_volumes_with_progress` when a rename copies (§ "A same-volume move whose renames copy"), and
-  `move_cross` names nothing back, so the edge stays one-way.
+  `move_cross` names nothing back, so the edge stays one-way. `move_cross` holds each landed source in `held_sweeps.rs`
+  (one destination barrier per batch, the mount-table question about each local side, `local_mounts.rs`, then the sweeps
+  it proves, `source_sweep.rs`), whose rule lives in `../DETAILS.md` § Durability, "Cross-volume move".
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
 - **`refused_item.rs` turns a failure into the refused-name question** for the item its caller owns (a merge walker's
@@ -123,9 +126,11 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   drive; `super::super` is `volume` from there, the same as before): `move_tests.rs` (cross-volume happy path, conflict
   matrix, bulk skip, dest auto-create), `move_same_tests.rs` (the same-volume rename path), `move_cancel_tests.rs`,
   `move_failure_tests.rs` (swap-rename failure and error naming), `move_progress_tests.rs` (byte totals, scan tallies,
-  leaf granularity), and `move_merge_tests.rs` (the no-byte-lost policy matrix, which owns its own fixture trees).
-  Fixtures every suite shares (`make_state`, `make_state_with_interval_ms`, `make_volumes`, `config_default`) plus the
-  `CancelAfterFirstSink`, `SampleInFlightTableSink`, and `MoveRenameFailsDestVolume` doubles live in
+  leaf granularity), and `move_merge_tests.rs` (the no-byte-lost policy matrix, which owns its own fixture trees), plus
+  `move_held_sweep_tests.rs` (one barrier per batch, and what a stop keeps) and `move_vanished_tests.rs` (a local drive
+  on either side leaving before or during the sweep, on a current-thread runtime so `transfer_sides::test_hook` reaches
+  it). Fixtures every suite shares (`make_state`, `make_state_with_interval_ms`, `make_volumes`, `config_default`) plus
+  the `CancelAfterFirstSink`, `SampleInFlightTableSink`, and `MoveRenameFailsDestVolume` doubles live in
   `move_test_support.rs`, reached as `super::test_support` — a new move test adds itself to the matching subject rather
   than growing one file. `SampleInFlightTableSink` is the only way to see the probe's in-flight table: it renders the
   table from `emit_progress`, which the destination calls from inside `write_from_stream` and therefore inside the
@@ -1492,16 +1497,18 @@ store.** This is the canonical home of the contract, for every engine: the trait
 backend docs, and the code comments that cite an invariant by number point here. Local → local copies keep everything on
 their own path (`chunked_copy.rs`, copyfile/clonefile, `cmdr_fs::metadata`); their folders are below. The invariants,
 what each pair keeps, and the decisions behind both close this section. Measured evidence:
-`docs/notes/transfer-metadata-experiments-2026-10-11.md`. Open: xattrs over direct SMB
-([#405](https://github.com/vdavid/cmdr/issues/405)). Moving a Locked item asks first and unlocks only with consent:
+`docs/notes/transfer-metadata-experiments-2026-10-11.md`. Moving a Locked item asks first and unlocks only with consent:
 `crates/cmdr-operations/DETAILS.md` § "Moving Locked items".
 
 - **Source half**: `VolumeReadStream::modified_at` (REQUIRED, so a new backend can't skip mtime by omission) and
   `VolumeReadStream::metadata(wanted)` (default empty: creation date, mode, user flags, xattrs, as a
   `cmdr_fs::metadata::CarriedMetadata`). A stream answers from what its open already learned (the stat, the listing
   entry, the CREATE response), ❌ never an extra round trip, and reads a costly class (a local file's xattrs) only when
-  `wanted` asks. A wrapper (`CheckpointStream`, `fresh_compress.rs`'s pause wrapper, the quarantine decorator) forwards
-  both. `ChannelReadStream` takes them through `with_modified_at` and `with_metadata`.
+  `wanted` asks. The engine opens the source with `Volume::open_read_stream_for_copy`, handing it the
+  `MetadataAsk::for_copy` of the pair (the values the destination keeps, an outline of what it can't), so a backend that
+  learns a class in its open's own frame asks only for a copy that will look: SMB's stream listing. A wrapper
+  (`CheckpointStream`, `fresh_compress.rs`'s pause wrapper, the quarantine decorator) forwards both. `ChannelReadStream`
+  takes them through `with_modified_at` and `with_metadata`.
 - **Destination half**: every destination that can store a class writes it inside `write_from_stream`, asking `metadata`
   once, before the first chunk, for the classes it stores. So every engine path (staged, single-shot, whole-publish)
   gets it with no engine code. A staged write sets it on the temp and the engine's final rename carries it; an in-place
@@ -1562,8 +1569,6 @@ The mechanics:
   (`StreamWritten::nothing_refused`). Pinned by `metadata_loss_tests.rs`, through `InMemoryVolume::with_write_refusing`.
 - **Not counted**: the native engine (local to local keeps everything local disk can hold), and a server-side copy (the
   store keeps its own metadata).
-- ❗ **The wording is David's placeholder** (`transfer.metadataLeftBehind`, `transfer.metadataClass.*`), marked so in
-  the `@key` descriptions.
 
 **Folders keep their source's dates too, set AFTER their contents land.** Writing a child bumps its folder's date on
 every real store, so a folder dated when it's created lists "now" by the end of the copy.
@@ -1616,7 +1621,7 @@ every real store, so a folder dated when it's created lists "now" by the end of 
 
 - **Local** (`crates/cmdr-local/src/local_posix/streams.rs`): reports the open's `stat` (mtime, birth, mode, flags) and
   its xattrs off the fd when asked. Writes through `cmdr_fs::metadata::apply_staged` on the open handle after the last
-  byte AND the flush (`cmdr_fs::durable::sync_file_data`): xattrs, the folded mode, then birth and mtime in one call. ❗
+  byte AND the flush (`cmdr_fs::durable::sync_to_drive`): xattrs, the folded mode, then birth and mtime in one call. ❗
   Flush first: on a macOS SMB mount, writes still buffered when the dates go on reach the server at the handle's real
   close, which stamps its own mtime (verified against the Docker Samba share, macOS 27.0, 2026-10-11). `apply_metadata`
   does a folder (or a landed file's flags) by path, the same helper, flags last. Birth and flags are macOS-only: Linux
@@ -1641,7 +1646,10 @@ every real store, so a folder dated when it's created lists "now" by the end of 
   one-frame compound write. Folders by path, both times in one compound. The landing rename keeps `CreationTime`
   (`crates/cmdr-smb/DETAILS.md` § "Dates on copies"). Hidden and Locked map to `HIDDEN` and `READONLY`: Hidden rides the
   write's dates frame, Read-only the post-landing `apply_metadata`, one frame for a Locked file alone; a dotfile's
-  Hidden is its name's, never a flag (`crates/cmdr-smb/DETAILS.md` § "Hidden and Locked on copies").
+  Hidden is its name's, never a flag (`crates/cmdr-smb/DETAILS.md` § "Hidden and Locked on copies"). On a share with
+  named streams (per share, from the connect probe) the xattrs too, both ways and on folders, as the streams macOS's own
+  client writes; the listing rides the read's frame and the values go on the staged temp before the dates
+  (`crates/cmdr-smb/DETAILS.md` § "Xattrs on copies").
 - **Archive (source only)**: reports each entry's date and mode from the parsed index, and its xattrs from its
   AppleDouble sidecar (a Finder-made zip's `__MACOSX`, a macOS tar's `._name`) or pax records, on random-access reads
   and the one-pass sequential extract alike (whole seconds; zip's DOS time keeps even seconds); a folder's xattrs
@@ -1759,8 +1767,8 @@ it yet.
   unlocked for the rename and locked again where it lands. **Cross-filesystem local move**: the chunked row, made
   permanent; a Locked or `deny delete` original is unlocked right before Phase 4 deletes it, on the same consent
   (`crates/cmdr-operations/DETAILS.md` § "Moving Locked items").
-- **Local ↔ direct SMB, and SMB → SMB**: mtime, birth, Hidden, and Locked, on files and folders; xattrs lost (#405);
-  mode and ACL not applicable.
+- **Local ↔ direct SMB, and SMB → SMB**: mtime, birth, Hidden, and Locked, on files and folders, and the xattrs on a
+  share with named streams (lost, and noted, on one without); mode and ACL not applicable.
 - **Local ↔ SFTP**: mtime and the file mode (folded); birth not applicable (SFTP v3); a folder's mode not carried (§
   "What mode a landed file wears").
 - **Local → WebDAV**: mtime where the server stores one (Nextcloud, not `mod_dav`), plus on Nextcloud file and folder

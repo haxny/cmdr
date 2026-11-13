@@ -58,12 +58,12 @@ decision rather than a default.
   `UpdateMeta`, `DeleteMeta`, `BumpCurrentEpoch`. These are the messages paying one COMMIT each today.
 - **`Barrier`** (commit BEFORE handling): `Flush` (the reply is a durability barrier for both reconcilers and both
   scan-start funnels), `EmitDirUpdated` (the UI refetches on it, so it must name committed rows), `GetEntryCount` (it
-  replies with a value), `BeginTransaction` / `CommitTransaction` (SQLite has no nested transactions), `TruncateData` /
-  `IncrementalVacuum` / `WalCheckpoint` (a checkpoint fails `SQLITE_LOCKED` inside a transaction and
-  `incremental_vacuum` frees nothing), `Shutdown` (else a clean quit rolls the last batch back), the four bulk
-  recomputes (`ComputeAllAggregates`, `ComputePartialAggregates`, `ComputeSubtreeAggregates`, `BackfillMissingDirStats`)
-  plus `PayLedgerIfUnpaid` — already amortized, and each emits progress or `DirsUpdated` events whose job is to make
-  COMMITTED sizes visible — and `MarkLedgerUnpaid`.
+  replies with a value), `BeginTransaction` / `CommitTransaction` (SQLite has no nested transactions; § "Explicit
+  transactions"), `TruncateData` / `IncrementalVacuum` / `WalCheckpoint` (a checkpoint fails `SQLITE_LOCKED` inside a
+  transaction and `incremental_vacuum` frees nothing), `Shutdown` (else a clean quit rolls the last batch back), the
+  four bulk recomputes (`ComputeAllAggregates`, `ComputePartialAggregates`, `ComputeSubtreeAggregates`,
+  `BackfillMissingDirStats`) plus `PayLedgerIfUnpaid` — already amortized, and each emits progress or `DirsUpdated`
+  events whose job is to make COMMITTED sizes visible — and `MarkLedgerUnpaid`.
 - **`Neutral`** (joins an open batch, never opens one): `InsertEntriesV2`, `SetDeltaPropagation`, `ArmLedgerHealLatch`.
 
 **Decision: `MarkLedgerUnpaid` is a barrier, not a mutation.** It records the ledger debt DURABLY before the first
@@ -92,6 +92,34 @@ blocking wait, and the disconnect path commits rather than losing a clean quit's
 microseconds), and a hard crash loses at most one batch of recent live index work. Both are fine by design — the index
 is a disposable cache the reconciler resyncs (`../CLAUDE.md` § "Rebuild, don't migrate"), and search already tolerates
 far more (it serves a warm arena with a 30 s refresh floor).
+
+## Explicit transactions (`transaction.rs`)
+
+A bulk run (the journal replay, the network fresh and cover walks) wraps its writes in one explicit `BEGIN IMMEDIATE` so
+it pays one fsync instead of thousands. It opens one with `IndexWriter::begin_transaction()`, which returns a
+`WriterTransaction` guard: `commit()` ends it, `finish()` commits early while keeping the guard (a walk must commit
+before its marks and aggregate, which run in autocommit), `commit_and_continue()` steps a long walk's rows into view,
+and DROP commits whatever is still open, so an early return, a `?`, or a dropped future can't leave it open.
+
+**Decision: the raw messages carry a `TransactionToken` only `writer` can mint.** `BeginTransaction(TransactionToken)`
+and `CommitTransaction(TransactionToken)` exist for the guard to send; nothing outside this module can construct the
+token, so a hand-sent BEGIN with no matching COMMIT is unrepresentable rather than a rule to remember. **Why:** the
+replay used to send both by hand, and its five early fallback returns (journal gap, over budget three ways, ingestion
+backlog) all skipped the COMMIT. On 2026-11-03 an over-budget replay left the root writer inside its transaction for
+days: the fallback rescan and the live loop wrote into a transaction no reader could see (`reconcile_subtree`'s "root
+still not in DB after upsert" fired about 1,000 times a minute), sizes and search froze at the last commit, the WAL grew
+with every checkpoint deferred, and the stored replay position never advanced, so each launch replayed the same span,
+overflowed again, and leaked again. Regression: `../watch/event_loop/tests/replay.rs`.
+
+**Decision: drop COMMITS, it doesn't roll back.** Every write a bulk run sends is a fact read off the disk, so keeping
+what landed is right even when the run gives up early, and whatever runs next (a fallback rescan, the live loop) builds
+on it.
+
+**`LongTransactionWatch`: the writer's own backstop.** After each message and each idle wakeup the loop asks the
+CONNECTION whether a transaction is open that isn't its implicit batch (`!is_autocommit() && !batch.is_open()`). Past
+five minutes (a network walk commits every 2 s; a healthy replay ends in seconds to a minute or two) it warns, naming
+the volume, the age, and the messages held, then repeats every 15 minutes while it stays open. The guard covers every
+sender; this catches what a guard can't, like a bulk run that hangs while holding one.
 
 ## The caught-up point and the idle epoch
 
@@ -198,9 +226,16 @@ state.
 
 **Classification (typed, never the message string).** `IndexStoreError::sqlite_code()` extracts
 `(rusqlite::ErrorCode, extended_code)`; `is_fatal_storage_error()` is `true` for the storage-death classes
-(`SQLITE_IOERR*`, `SQLITE_CORRUPT`, `SQLITE_CANTOPEN`, `SQLITE_FULL`, `SQLITE_READONLY`, `SQLITE_NOTADB`) where every
-later op fails identically. Transient contention (`SQLITE_BUSY` / `SQLITE_LOCKED`) is deliberately NOT fatal (the busy
-handler backs those off). `as_index_failure()` builds the typed `IndexFailure { code, extended_code }`.
+(`SQLITE_IOERR*`, `SQLITE_CORRUPT`, `SQLITE_CANTOPEN`, `SQLITE_READONLY`, `SQLITE_NOTADB`) where every later op fails
+identically. Transient contention (`SQLITE_BUSY` / `SQLITE_LOCKED`) is deliberately NOT fatal (the busy handler backs
+those off). `as_index_failure()` builds the typed `IndexFailure { code, extended_code }`. `SQLITE_FULL` is its own class
+(`is_disk_full()`): it stops the writer the same way, but as `IndexStop::OutOfSpace`, which the lifecycle PAUSES and
+resumes, logged at warn with no error report; so does `space_guard.rs` when the host says the disk is below the index's
+own free-space threshold (`advanced.indexPauseFreeSpacePercent`, separate from the low-disk-space warning's; the host
+answers on demand, `space_poller/low_space.rs`; `../lifecycle/DETAILS.md` § "Pausing for disk space"). An
+`SQLITE_IOERR*` or `SQLITE_CANTOPEN` (`could_be_low_disk_space()`) while that same host answer is true pauses too, in
+`note`. Maintenance errors take their own door, `note_maintenance` (§ "Decision: a failed maintenance pass never stops
+the index").
 
 **Detection lives here (`../failure.rs::IndexFailureSignal`).** A one-shot per-volume `Arc<IndexFailureSignal>` created
 in `IndexWriter::spawn_for`, cloned into the writer thread, exposed via `IndexWriter::failure_signal()`. Every
@@ -711,12 +746,23 @@ between operations, if one connection holds it, or (2) a brief idle-time barrier
 the wrong tool: it adds seconds to launch, and the same readers would block it mid-session.
 
 **Gotcha — a checkpoint can't run inside a transaction, so the tick defers it.** `PRAGMA wal_checkpoint(TRUNCATE)` fails
-with `SQLITE_LOCKED` whenever a transaction is open. A journal replay wraps its entire run in one `BeginTransaction`, so
-the 30 s tick would fail on every tick for the whole replay (a warn per tick naming a non-error, and no checkpoint when
-write volume was highest). `request_wal_checkpoint` now checks `conn.is_autocommit()` and parks the tick
-(`deferred_checkpoint`, debug-logged); `run_deferred_wal_checkpoint` runs it right after the `CommitTransaction`
-handler's COMMIT and re-checks `is_autocommit` first. A real SQLite error from a checkpoint that DID run still routes to
-`signal.note`.
+with `SQLITE_LOCKED` whenever a transaction is open, and a bulk run (a replay, a network walk) holds one most of the
+time, so the 30 s tick would fail on nearly every tick (a warn per tick naming a non-error, and no checkpoint when write
+volume was highest). `request_wal_checkpoint` checks `conn.is_autocommit()` and parks the tick (`deferred_checkpoint`,
+debug-logged); `run_deferred_wal_checkpoint` runs it right after the `CommitTransaction` handler's COMMIT and re-checks
+`is_autocommit` first. A real SQLite error from a checkpoint that DID run goes to `signal.note_maintenance` (§
+"Decision: a failed maintenance pass never stops the index"). ⚠️ This only bounds the WAL if the bulk run COMMITS along
+the way: a replay that held one transaction for its whole run parked every checkpoint until the end and filled a nearly
+full disk (cmdr-reports#100), which is why the replay commits in chunks (`../watch/DETAILS.md` § "A replay commits in
+chunks").
+
+**Decision: a failed maintenance pass never stops the index.** Every maintenance error (the checkpoint, both vacuums,
+the `freelist_count` read) goes through `IndexFailureSignal::note_maintenance`, ❌ never `note`: it logs at warn and the
+next 30 s tick retries. Only proven corruption (`indicates_corruption`) escalates to `note`, since the file is unusable
+whichever statement found out. Why: cmdr-reports#105, a checkpoint's `SQLITE_IOERR_TRUNCATE` at 0.2% free failed a
+healthy index and cost a full rebuild. Maintenance writes nothing the index answers from, so a dying disk still stops
+the index at the next real write. A wrong guess costs at most two warn lines a minute while the writer idles. Pinned by
+`failure.rs::tests::a_maintenance_error_never_stops_the_index`.
 
 **A checkpoint with nothing to do says nothing.** `handle_wal_checkpoint`'s `(busy, log_size, checkpointed) = (0, 0, 0)`
 row means the WAL was already empty, which on a quiet machine is every 30 s tick (~160 lines an hour across the three

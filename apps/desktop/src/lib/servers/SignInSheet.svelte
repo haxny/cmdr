@@ -19,9 +19,10 @@
      * closed between rounds would lose what was typed; one that armed Cancel
      * afterwards would leave a person watching a spinner they can't stop.
      */
-    import { onMount, tick } from 'svelte'
+    import { onMount, tick, untrack } from 'svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import { focusFirstField } from '#lib/ui/focus-trap.js'
+    import { mayBeToolRaised } from '#lib/ui/tool-raised.js'
     import Button from '#lib/ui/Button.svelte'
     import Spinner from '#lib/ui/Spinner.svelte'
     import HostKeyStep from './HostKeyStep.svelte'
@@ -381,7 +382,7 @@
     /**
      * The one remedy worth a button: a bare Nextcloud origin answers "nothing
      * here speaks WebDAV", and the fix is a collection path nobody knows.
-     * ownCloud shares it. ❌ `certificate_untrusted` gets no button: it's a
+     * ownCloud shares it. ❌ `certificate_rejected` gets no button: it's a
      * certificate no pin can answer (revoked, malformed), and one a pin CAN
      * answer comes back as the trust step instead.
      */
@@ -939,6 +940,10 @@
         rememberWhenOpened = true
     }
 
+    /** Read once, before this takes focus: chat text mustn't land here as a password. A tool only
+     *  ever raises `sign-in`: the other modes follow a person's own click on Add or Edit. */
+    const toolRaised = untrack(() => request.mode === 'sign-in') && mayBeToolRaised()
+
     function handleKeydown(event: KeyboardEvent) {
         if (event.key === 'Enter' && canSubmit && step === 'form') {
             event.preventDefault()
@@ -954,6 +959,7 @@
     onkeydown={handleKeydown}
     containerStyle="width: 460px"
     growDownward
+    opensOnItsOwn={toolRaised}
 >
     {#snippet title()}{sheetTitle}{/snippet}
 

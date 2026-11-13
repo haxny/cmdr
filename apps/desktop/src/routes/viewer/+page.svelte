@@ -23,6 +23,7 @@
         activateWindowMenu,
         type RowText,
     } from '#lib/tauri-commands/index.js'
+    import { showSelfWindow } from '#lib/child-window-show.js'
     import { goto } from '$app/navigation'
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
     import { createViewerNavigation } from './viewer-navigation.svelte'
@@ -36,7 +37,6 @@
     import { initGlassMaterial, cleanupGlassMaterial } from '#lib/glass-material.js'
     import { initDisplayAccessibility, cleanupDisplayAccessibility } from '#lib/display-accessibility.js'
     import { initTextSize, cleanupTextSize } from '#lib/text-size.svelte.js'
-    import { tooltip } from '#lib/tooltip/tooltip.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { pluralize } from '#lib/utils/pluralize.js'
     import { closeSelfWindow } from '#lib/child-window-close.js'
@@ -46,8 +46,11 @@
     import { createIndexingPoll } from './viewer-indexing-poll'
     import { handleOpenFailure } from './viewer-open-failure'
     import { createViewerKeyboard, isSearchInputFocused } from './viewer-keyboard'
-    import { runViewerContextMenuAction, runViewerEditAction } from './viewer-menu-actions'
+    import { editSurfaceFor, runViewerContextMenuAction, runViewerEditAction } from './viewer-menu-actions'
     import { createViewerTail } from './viewer-tail.svelte'
+    import { logSessionOpFailure, sessionOpFailureKey, type SessionOp } from './viewer-session-op-failure'
+    import type { ViewerError } from '#lib/tauri-commands/index.js'
+    import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
     import {
         createViewerSelection,
         describeSelectionForAt,
@@ -62,12 +65,13 @@
     import { createViewerTextCursor } from './viewer-text-cursor.svelte'
     import ViewerTextCursor from './ViewerTextCursor.svelte'
     import { getViewerShowTextCursor } from '#lib/settings/reactive-settings.svelte.js'
-    import TextInput from '#lib/ui/TextInput.svelte'
     import ViewerToolbar from './ViewerToolbar.svelte'
     import ViewerStatusBar from './ViewerStatusBar.svelte'
+    import ViewerSearchBar from './ViewerSearchBar.svelte'
     import ViewerRow from './ViewerRow.svelte'
     import RawByteView from './RawByteView.svelte'
     import { modeForKey, type ViewerDisplayMode } from './viewer-view-mode'
+    import { focusQuietly } from './quiet-focus'
     import { initializeShortcuts } from '#lib/shortcuts/index.js'
     import { availableMediaKind } from './media-view'
     import ViewerCopyDialogs from './ViewerCopyDialogs.svelte'
@@ -75,7 +79,8 @@
     import MediaStage from './MediaStage.svelte'
     import MediaMarkdownView from './MediaMarkdownView.svelte'
     import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
-    import Spinner from '#lib/ui/Spinner.svelte'
+    import { commandHasShortcut } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+    import { binaryWarningKey } from './binary-warning'
     import type { EncodingChoice, FileEncoding } from '#lib/ipc/bindings.js'
     import { viewerSetEncoding, viewerSetTailMode, viewerGetEncodingOptions } from '#lib/tauri-commands/index.js'
     import { categorizeForViewerWarning } from '#lib/file-viewer/binary-warning.js'
@@ -83,6 +88,7 @@
     import { createViewerMedia } from './viewer-media.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import Trans from '#lib/intl/Trans.svelte'
+    import { lastName } from '#lib/path/grammar.js'
 
     const log = getAppLogger('viewer')
 
@@ -165,43 +171,54 @@
         },
     })
 
+    /**
+     * The backend's view of the file moved (a tail extend, or a reload from the toast). Refetch
+     * the visible window so the new bytes show immediately, and restart the indexing poll so
+     * the status bar's `totalLines` / `totalBytes` follow (the backend advanced them, but the
+     * FE state is updated by the poll). The poll self-terminates once it sees
+     * `is_indexing: false` again, so this is cheap.
+     */
+    function refetchAfterBackendChange(): void {
+        scroll.clearCache()
+        scroll.fetchVisibleNow()
+        indexingPoll.start()
+    }
+
     const viewerTail = createViewerTail({
         getSessionId: () => sessionId,
         getTailMode: () => tailMode,
-        onAppendDetected: () => {
-            // Tail mode is on: the backend already extended its index in
-            // response to the watcher event. Refetch the visible window so the
-            // user sees the new bytes immediately, and restart the indexing
-            // poll so the status bar's `totalLines` / `totalBytes` reflect the
-            // new content (the BE advanced `total_bytes` inside
-            // `apply_tail_extend`, but the FE state is updated by the poll).
-            // The poll self-terminates once it sees `is_indexing: false` again,
-            // so this is cheap.
-            scroll.clearCache()
-            scroll.fetchVisibleNow()
-            indexingPoll.start()
-        },
+        onAppendDetected: refetchAfterBackendChange,
+        onReloaded: refetchAfterBackendChange,
     })
+
+    /** Says a session op didn't take, logged at the level its kind earns. One toast id per op, so repeats replace. */
+    function reportSessionOpFailure(op: SessionOp, error: ViewerError | null): void {
+        logSessionOpFailure(log, op, error)
+        addToast(tString(sessionOpFailureKey(op, error)), { id: `viewer-session-op-${op}`, level: 'warn' })
+    }
 
     /**
      * Set the tail-mode flag and push the new value down to the backend. Tail
      * mode is per-session only: it starts off on every viewer open unless the
      * opener asked for `tail=1`, and isn't persisted across sessions. Calling
-     * without a sessionId (during startup) is a no-op.
+     * without a sessionId (during startup) is a no-op. The backend stores the
+     * flag and returns (its catch-up check runs in the background), so a
+     * refusal here means the flag didn't change: the switch goes back and says so.
      */
     async function setTailMode(next: boolean): Promise<void> {
         if (!sessionId) return
         tailMode = next
+        const op: SessionOp = next ? 'tailOn' : 'tailOff'
         try {
             const res = await viewerSetTailMode(sessionId, next)
             if (res.status === 'error') {
-                log.warn('viewer_set_tail_mode failed: {error}', { error: res.error })
                 tailMode = !next
-                return
+                reportSessionOpFailure(op, res.error)
             }
         } catch (e) {
-            log.warn('viewer_set_tail_mode threw: {error}', { error: e })
+            log.error('viewer_set_tail_mode threw: {error}', { error: e })
             tailMode = !next
+            reportSessionOpFailure(op, null)
         }
     }
 
@@ -290,8 +307,8 @@
         try {
             const res = await viewerSetEncoding(sessionId, encoding)
             if (res.status === 'error') {
-                log.error('set_encoding failed: {message}', { message: res.error })
                 currentEncoding = prev
+                reportSessionOpFailure('encoding', res.error)
                 return
             }
             scroll.clearCache()
@@ -305,6 +322,7 @@
         } catch (e) {
             log.error('set_encoding threw: {error}', { error: e })
             currentEncoding = prev
+            reportSessionOpFailure('encoding', null)
         }
     }
 
@@ -636,6 +654,16 @@
                 log.warn('Copying the search query to the clipboard failed: {error}', { error: e })
             })
         },
+        selectAllDocument: () => {
+            markdownViewRef?.selectAll()
+        },
+        readDomSelection: () => window.getSelection()?.toString() ?? '',
+        copyDomText: (text: string) => {
+            void copyFlow.copyText(text)
+        },
+        reportNothingToCopy: (surface: string) => {
+            copyFlow.reportNothingToCopy(surface, 'browserSelection')
+        },
     }
 
     /**
@@ -668,7 +696,7 @@
             viewMode = next
             if (next === 'text') {
                 await tick()
-                scroll.contentRef?.focus()
+                if (scroll.contentRef) focusQuietly(scroll.contentRef)
             }
         }
     }
@@ -866,18 +894,7 @@
         // `viewer-menu-actions.ts`. An image or PDF has no text to select or copy; a formatted
         // Markdown document uses the browser's own selection, like Binary and Hex.
         unlistenEditAction = await onViewerEditAction(({ action }) => {
-            const formattedDocument = viewMode === 'media' && media.kind === 'markdown'
-            if ((viewMode === 'binary' || viewMode === 'hex' || formattedDocument) && action === 'copy') {
-                const selected = window.getSelection()?.toString()
-                if (selected) viewerEditActionDeps.writeClipboardText(selected)
-                return
-            }
-            if (formattedDocument && action === 'selectAll') {
-                markdownViewRef?.selectAll()
-                return
-            }
-            if (!isTextView) return
-            runViewerEditAction(action, viewerEditActionDeps)
+            runViewerEditAction(action, editSurfaceFor(viewMode, media.kind), viewerEditActionDeps)
         })
 
         // Copy / Select all from the native right-click menu over the text, always the file's.
@@ -1034,7 +1051,7 @@
         // eslint-disable-next-line svelte/no-navigation-without-resolve -- same-route query update built from the current URL; resolve() takes a route id, not a URL object
         await goto(url, { state: {}, shallow: true, replace: true })
         await tick()
-        if (viewMode === 'text') scroll.contentRef?.focus()
+        if (viewMode === 'text' && scroll.contentRef) focusQuietly(scroll.contentRef)
     }
 
     onMount(async () => {
@@ -1076,6 +1093,12 @@
         // Apply compounded text size after settings are loaded so the user's
         // persisted slider value is honored on first paint.
         await initTextSize()
+
+        // The opener creates this window hidden; it looks right now, so show it
+        // (`#lib/child-window-show`). The file itself may take minutes (a phone pull), so the
+        // show doesn't wait for it.
+        await tick()
+        showSelfWindow()
 
         const params = new URLSearchParams(window.location.search)
         const pathParam = params.get('path')
@@ -1202,19 +1225,27 @@
     {#if showWarningBanner}
         <!--
             Banner explaining that the file viewer shows raw bytes; the user
-            probably wanted Quick Look (⇧Space) or "Open in associated app"
-            (Enter / double-click). Local "Close" dismisses this instance;
-            "Never show this warning again" flips a persisted setting.
+            probably wanted Quick Look or "Open in associated app" (each by its
+            live key, dropped from the sentence once unbound, or double-click).
+            Local "Close" dismisses this instance; "Never show this warning
+            again" flips a persisted setting.
         -->
+        {@const quickLookBound = commandHasShortcut('file.quickLook')}
+        {@const openBound = commandHasShortcut('nav.open')}
         <aside class="binary-warning" role="note">
             <p class="binary-warning-text">
                 {#snippet kindSnippet(children: import('svelte').Snippet)}<strong>{@render children()}</strong>{/snippet}
+                <!-- Non-clickable: a chip's deep link opens Settings, which this restricted window can't create. -->
                 {#snippet quickLookKey(children: import('svelte').Snippet)}<ShortcutChip
-                        key="⇧Space"
+                        commandId="file.quickLook"
+                        clickable={false}
                     />{@render children()}{/snippet}
-                {#snippet openKey(children: import('svelte').Snippet)}<ShortcutChip key="Enter" />{@render children()}{/snippet}
+                {#snippet openKey(children: import('svelte').Snippet)}<ShortcutChip
+                        commandId="nav.open"
+                        clickable={false}
+                    />{@render children()}{/snippet}
                 <Trans
-                    key="viewer.binaryWarning.body"
+                    key={binaryWarningKey({ quickLookBound, openBound })}
                     params={{ category: warning.category ?? 'binary', ext: warning.ext }}
                     snippets={{ kindName: kindSnippet, quickLookKey, openKey }}
                 />
@@ -1230,123 +1261,12 @@
         </aside>
     {/if}
     {#if search.searchVisible}
-        <div class="search-bar" role="search">
-            <TextInput
-                bind:inputElement={search.searchInputRef}
-                bind:value={search.searchQuery}
-                type="search"
-                radius="sm"
-                containerStyle="flex: 1; max-width: 300px"
-                placeholder={tString('viewer.search.placeholder')}
-                ariaLabel={tString('viewer.search.ariaLabel')}
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck={false}
-                onfocus={() => { pushSearchInputFocused(true); }}
-                onblur={() => { pushSearchInputFocused(false); }}
-            />
-            <button
-                type="button"
-                class="search-toggle"
-                class:active={search.caseSensitive}
-                aria-pressed={search.caseSensitive}
-                aria-label={tString('viewer.search.caseSensitive')}
-                onclick={() => { search.toggleCaseSensitive(); }}
-                use:tooltip={{ text: tString('viewer.search.caseSensitive'), shortcut: '⌘⌥C' }}
-            >
-                <!-- eslint-disable-next-line cmdr/no-raw-user-facing-string -- typographic glyph for the case-sensitive toggle, not copy (the a11y label + tooltip carry the copy) -->
-                <span>Aa</span>
-            </button>
-            <button
-                type="button"
-                class="search-toggle"
-                class:active={search.useRegex}
-                aria-pressed={search.useRegex}
-                aria-label={tString('viewer.search.regex')}
-                onclick={() => { search.toggleUseRegex(); }}
-                use:tooltip={{ text: tString('viewer.search.regex'), shortcut: '⌘⌥R' }}
-            >
-                .*
-            </button>
-            <span class="match-count" aria-live="polite">
-                {#if search.searchStatus === 'invalidQuery'}
-                    <span class="search-error" role="alert">{search.searchError}</span>
-                {:else if search.searchStatus === 'running'}
-                    <span class="search-spinner"><Spinner size="sm" /></span>
-                    {#if search.searchMatches.length > 0}
-                        {tString('viewer.search.matchPosition', {
-                            current: search.currentMatchIndex + 1,
-                            total: search.searchMatches.length,
-                            more: search.searchLimitReached ? 'yes' : 'no',
-                        })}
-                        &middot; {Math.round(search.searchProgress * 100)}%
-                    {:else}
-                        {tString('viewer.search.searching')} {Math.round(search.searchProgress * 100)}%
-                    {/if}
-                {:else if search.searchMatches.length > 0}
-                    {tString('viewer.search.matchPosition', {
-                        current: search.currentMatchIndex + 1,
-                        total: search.searchMatches.length,
-                        more: search.searchLimitReached ? 'yes' : 'no',
-                    })}
-                    {#if search.searchStatus === 'cancelled'}
-                        {tString('viewer.search.partial')}
-                    {/if}
-                {:else if search.searchQuery && (search.searchStatus === 'done' || search.searchStatus === 'cancelled')}
-                    {tString('viewer.search.noMatches')}{search.searchStatus === 'cancelled'
-                        ? ' ' + tString('viewer.search.partial')
-                        : ''}
-                {/if}
-            </span>
-            {#if search.searchStatus === 'running'}
-                <button
-                    onclick={() => {
-                        search.stopSearch()
-                    }}
-                    aria-label={tString('viewer.search.stop')}
-                    use:tooltip={tString('viewer.search.stopTooltip')}>&#x25A0;</button
-                >
-            {/if}
-            <button
-                onclick={() => {
-                    search.findPrev()
-                }}
-                disabled={search.searchMatches.length === 0}
-                aria-label={tString('viewer.search.previous')}
-                use:tooltip={{ text: tString('viewer.search.previous'), shortcut: '⇧Enter' }}>&#x25B2;</button
-            >
-            <button
-                onclick={() => {
-                    search.findNext()
-                }}
-                disabled={search.searchMatches.length === 0}
-                aria-label={tString('viewer.search.next')}
-                use:tooltip={{ text: tString('viewer.search.next'), shortcut: 'Enter' }}>&#x25BC;</button
-            >
-            <button
-                onclick={() => {
-                    search.closeSearch()
-                }}
-                aria-label={tString('viewer.search.close')}
-                use:tooltip={{ text: tString('viewer.search.closeTooltip'), shortcut: 'Esc' }}>&#x2715;</button
-            >
-            {#if search.searchStatus === 'running'}
-                <div
-                    class="search-progress"
-                    role="progressbar"
-                    aria-valuenow={Math.round(search.searchProgress * 100)}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                >
-                    <div class="search-progress-fill" style="width: {search.searchProgress * 100}%"></div>
-                </div>
-            {/if}
-        </div>
+        <ViewerSearchBar {search} onFocusChange={pushSearchInputFocused} />
     {/if}
 
     {#if (loading || navigation.navigating) && pull.visible}
         <PullProgressPanel
-            fileName={filePath.split('/').pop() ?? filePath}
+            fileName={lastName(filePath)}
             bytesDone={pull.bytesDone}
             bytesTotal={pull.bytesTotal}
             fraction={pull.fraction}
@@ -1493,21 +1413,10 @@
         outline: none;
     }
 
-    .search-bar {
-        position: relative;
-        display: flex;
-        align-items: center;
-        gap: var(--spacing-xs);
-        padding: var(--spacing-xs) var(--spacing-sm);
-        background: var(--color-bg-secondary);
-        border-bottom: 1px solid var(--color-border-strong);
-        flex-shrink: 0;
-    }
-
     /* Binary-file warning banner. Reuses the existing error palette
        (`--color-error-bg/text/border`) and the shared `ShortcutChip` for the
        key hints so it reads as part of Cmdr's visual language, not a one-off.
-       Bottom border mirrors `.search-bar`. */
+       Bottom border mirrors the search bar's (`ViewerSearchBar.svelte`). */
     .binary-warning {
         display: flex;
         flex-direction: column;
@@ -1557,86 +1466,6 @@
         box-shadow: var(--shadow-focus-contrast);
     }
 
-    .match-count {
-        font-size: var(--font-size-sm);
-        color: var(--color-text-secondary);
-        min-width: 70px;
-        white-space: nowrap;
-    }
-
-    .search-spinner {
-        vertical-align: text-bottom;
-        margin-right: var(--spacing-xxs);
-    }
-
-    .search-progress {
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: 2px;
-        background: var(--color-bg-tertiary);
-        overflow: hidden;
-    }
-
-    .search-progress-fill {
-        height: 100%;
-        background: var(--color-accent);
-        transition: width var(--transition-base);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .search-progress-fill {
-            transition: none;
-        }
-    }
-
-    .search-bar button {
-        background: var(--color-bg-tertiary);
-        border: 1px solid var(--color-border-subtle);
-        border-radius: var(--radius-sm);
-        color: var(--color-text-primary);
-        font-size: var(--font-size-sm);
-        font-weight: 500;
-        padding: var(--spacing-xxs) var(--spacing-xs);
-        line-height: var(--font-line-height-flat);
-        transition: all var(--transition-base);
-    }
-
-    .search-bar button:focus-visible {
-        outline: 2px solid var(--color-accent);
-        outline-offset: 1px;
-    }
-
-    .search-bar button:hover:not(:disabled) {
-        background: var(--color-bg-secondary);
-        color: var(--color-text-primary);
-    }
-
-    .search-bar button:disabled {
-        opacity: 0.4;
-        cursor: default;
-    }
-
-    /* Search-mode toggles (Aa, .*). Use the same chrome as other search-bar
-       buttons but switch background + text colour when active so the toggle
-       state is visible at a glance. */
-    .search-toggle {
-        font-family: var(--font-mono);
-        min-width: 2.2em;
-    }
-
-    .search-toggle.active {
-        background: var(--color-accent-subtle);
-        border-color: var(--color-accent);
-        color: var(--color-accent-text);
-    }
-
-    .search-error {
-        color: var(--color-error);
-        font-size: var(--font-size-sm);
-    }
-
     .file-content {
         flex: 1;
         overflow: auto;
@@ -1655,6 +1484,13 @@
         user-select: none;
         -webkit-user-select: none;
         cursor: text;
+        outline: none;
+    }
+
+    /* The view focuses itself after a mode switch or a link follow, quietly (`quiet-focus.ts`). */
+    .file-content:focus-visible:not([data-quiet-focus]) {
+        outline: 2px solid var(--color-accent);
+        outline-offset: -2px;
     }
 
     .scroll-spacer {

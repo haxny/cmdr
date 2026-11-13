@@ -24,6 +24,20 @@ here:
   shell; the component supplies `dialogsOnScreen()` (the only reactive input, § What `dialogsOnScreen()` is made of) and
   then runs `preventDefault` and `dispatchers.keyboard`. Keeping the decision out of the component is also what stops
   the `file-length`-flagged `+page.svelte` from growing per keyboard rule.
+- **A focused text field owns the platform's native text keys** (`native-text-keys.ts`, `nativeTextKeys(platform)`): the
+  sets in `docs/notes/windows-port/keymap-decisions.md` § "Native text keys", keyed on the COMBO, never the command it
+  runs, and checked before dispatch whatever scope is active. So off macOS `Ctrl+←` / `Ctrl+→` is word motion in every
+  main-window field (path bar, rename, the Ask Cmdr composer, the search dialog; the quick filter is a drawn badge over
+  the file list, not a field, so its F5 / F6 / F8 stay live) and copies the path between panes everywhere else,
+  `Ctrl+Backspace` deletes a word, never the files, and on macOS `⌘⌫` deletes to the line start. The menu bar reads the
+  same table (`crates/cmdr-menu/src/page_owned_keys.tsv`, generated from it) and never registers one past a row's own
+  key. The copy combo (⌘C, `Ctrl+C`) is the browser's while the page holds a text selection, in a field or not (the
+  error pane). `Ctrl+I` is kept apart: not native, but Switch pane would blur a rename editor. The Settings window and
+  the viewer need no such table: Settings dispatches no registry key, and the viewer skips its registry keys while its
+  search input has focus.
+- **The suppressed browser defaults and the debug window are per-OS chords** (`isPrimaryChord`): select all (⌘A,
+  `Ctrl+A`) when nothing claimed it, the inspector in production (⌥⌘I; `Ctrl+Shift+I` in WebKitGTK and WebView2), and
+  the dev-only debug window (⌘⇧D, `Ctrl+Shift+D`), each exact, on the platform's primary modifier.
 - **A focused pane-chrome control keeps bare Enter, Space, the arrows, and Home/End** (`paneChromeOwnsKey`, beside the
   text-input bails in `commandForCombo`): a path segment's Enter clicks it rather than opening the cursor row. `Tab` and
   every modifier combo still dispatch. `#lib/file-explorer/pane/pane-chrome.ts`.
@@ -93,7 +107,13 @@ while the window is still hidden) but deliberately never shows it.
 **Show first, check after.** There used to be a paint gate _before_ the show, awaiting `waitForNextPaint` (a double
 `requestAnimationFrame`). That's gone: it cost a fixed second of startup and produced no usable signal. The check now
 runs after the show, where the window is visible and rAF isn't throttled, so its answer means something. If no frame
-lands within 1 s we re-show, because `makeKeyAndOrderFront:` re-invalidates the view.
+lands within 1 s we re-show, because `makeKeyAndOrderFront:` re-invalidates the view. Then it keeps waiting up to 10 s
+in total: a frame landing in that stretch is LATE, not stuck, and logs the real time to first frame at info; only no
+frame at all warns, so a slow Mac busy mounting both panes logs a number instead of a false alarm.
+
+A window on no screen never gets a frame, so it warns after the full 10 s: WebKit draws nothing for it. That's what the
+Catalina test Mac reports with its lid closed (`AppleClamshellState = Yes`, display off), on every launch (0.59.0,
+10.15.8, `ssh air` launches, 2026-11-05). Open the lid before reading a time-to-first-frame there.
 
 The risk it guards is real but unreproduced: `show()` can land before the compositor presents a frame, and if nothing
 invalidates the view afterward the window sits blank until the user resizes it (observed once on a cold prod launch
@@ -203,12 +223,15 @@ the answer is the same whichever road a command came in by.
   Multi-rename sheet's F2 (its Presets menu) is File > Rename's accelerator. While the sheet is mounted, the MENU road's
   `file.rename` runs the sheet's claim, ahead of the gate that would refuse it; every other road, and the menu road with
   no claim, is unchanged. The sheet answers the keydown too and drops the second half of a double fire itself
-  (`createKeyRoadEcho`), so it works whichever of AppKit and the webview gets the key first.
+  (`createKeyRoadEcho`), so it works whichever of AppKit and the webview gets the key first. A claim may answer `false`
+  to pass a fire on: the Operation log claims `selection.selectAll` / `deselectAll` and takes them only while its item
+  tree holds focus (`lib/operation-log/DETAILS.md` § Keyboard).
 - **Why it lives in the core.** When only the keyboard resolver knew about dialogs, a native-menu accelerator (⌘W, ⌘T,
   ⌘K) reached its handler behind an open dialog: the `execute-command` listener had no gate. Refusing that listener
   wholesale isn't the fix either (§ Native-menu and input-focus interactions); the per-command rule is.
 - **What runs over a dialog** is pinned in `#lib/commands/command-registry.test.ts`: the windows of their own (Settings,
-  keyboard shortcuts help, the queue), zoom, the four macOS-native commands, and MCP's `dialog.confirm`.
+  keyboard shortcuts help, the queue), zoom, full screen, Quit (the quit gate asks about work in flight, so no dialog
+  traps anyone), the Hide trio, and MCP's `dialog.confirm`.
 - **The native menu shows the same answer.** `menu-dialog-gate.svelte.ts` pushes every `BLOCKED_BY_DIALOGS` command to
   Rust while something is open, which greys those items out, and makes the two check items (show hidden files, the view
   modes) revert a refused click: they toggle themselves before the frontend hears of it, and show hidden never passes
@@ -303,11 +326,11 @@ path; its `fromMenu` flag picks `setViewModeFromMenu` (skip `pushViewMenuState`)
 ### `mcp-volume-select` replies from its handler
 
 The listener dispatches `volume.selectByName` with `volumeId` (preferred), the legacy `name`, and `mcpRequestId` in its
-args, the way the auto-confirmed file ops carry theirs. `selectVolumeForMcp` chooses the id whenever both selectors are
-present, preserving the exact MTP / ADB / server connection when display names collide. The bus doesn't gate it (MCP is
-exempt, § The dialog gate); what it buys is the typed `CommandId`, so a registry rename breaks compilation, and the
-`log.info` line and breadcrumb every command gets. The handler voids `selectVolumeForMcp` (`mcp-volume-select.ts`),
-which switches the pane and replies with where it came to rest, on the same wire shape as `mcp-nav-to-path`:
+args, the way `dialog_confirm` carries its own. `selectVolumeForMcp` chooses the id whenever both selectors are present,
+preserving the exact MTP / ADB / server connection when display names collide. The bus doesn't gate it (MCP is exempt, §
+The dialog gate); what it buys is the typed `CommandId`, so a registry rename breaks compilation, and the `log.info`
+line and breadcrumb every command gets. The handler voids `selectVolumeForMcp` (`mcp-volume-select.ts`), which switches
+the pane and replies with where it came to rest, on the same wire shape as `mcp-nav-to-path`:
 
 1. Await the switch's `corrected`, so the folder the switch reopens (the one last used on the volume) is decided.
 2. Wait for the pane to go quiet (`mcp-nav-landing.ts`). It requires a NEW listing only when the landing differs from
@@ -382,6 +405,13 @@ of full screen" (verified on macOS 27, Tauri dev build, 2026-09-23). So the main
   `advanced.exitFullScreenOnEscape` (default on, like Finder). The first time, a toast explains it and carries the
   switch (`EscapeFullScreenToastContent.svelte`, once per install via the hidden `…HintShown` flag). Needs the
   `core:window:allow-set-fullscreen` capability.
+
+Entering full screen from Cmdr is `view.toggleFullScreen` (`full-screen.ts`): it reads `isFullscreen()` and calls
+`setFullscreen(!…)` on the main window, on every OS that offers `fullScreen` (all three). On macOS that's tao's
+`toggleFullScreen:`, the same native full screen AppKit's View menu item enters and this Escape leaves; it has no key
+there (AppKit's item keeps its own). On Windows and Linux it's `F11`, and the Escape setting and its hint show there
+too. The macOS equivalence is read from the code, not yet checked by hand (`docs/specs/windows-port-plan.md`'s Windows
+checklist lists the macOS hand checks too).
 
 Not covered: an Escape AppKit gets before the webview is first responder (for example right after clicking the green
 full-screen button) never reaches JS, so macOS's own handling applies there.
@@ -510,6 +540,15 @@ dispatch path can't rely on the keydown bail.
 - **⌘A (`selection.selectAll`).** Intercepted as a menu accelerator before the webview. The handler routes to
   `active.select()` when a `<input>` / `<textarea>` is focused, otherwise delegates to
   `explorerRef.handleSelectionAction({ action: 'selectAll' })`. The keydown bail doesn't help; the menu fires first.
+- **A command that moves or removes files never runs from a key or the menu bar while a text field has focus**
+  (`text-field-gate.ts`, `FILE_MOVING_COMMAND_IDS`: Move to trash, Delete permanently, Move, Move here, Undo trash,
+  Remove download), on any OS and whatever key it's on, F-keys included. None has a text twin. The keyboard resolver
+  leaves the key unclaimed so the field gets it; the dispatch core refuses the menu road, because a bar accelerator
+  (macOS's `F8`, `⇧F8`, `F6`, `⌥⌘V`) fires before the field sees the key: ⌥⌘V in the path bar or a rename editor once
+  moved the clipboard's files, and `⌘⌫` trashed the selection. The menu event can't tell a click from a key, so a click
+  on File > Delete with a field focused does nothing too; the palette, the F-key bar, and MCP run them.
+  `text-field-gate.test.ts` walks every default key of every such command on all three OSes. Off macOS Move here's
+  `Ctrl+Shift+V` is also the field's paste as plain text, which the bar only shows.
 - **The text-editing family while a dialog is open.** `edit.cut` / `edit.copy` / `edit.paste` / `selection.selectAll`
   declare `IN_TEXT_INPUTS_ONLY`, so the dialog gate (§ The dialog gate) lets them through with focus in a text input,
   from every road, and refuses them otherwise. Their handlers branch on `isTextInputFocused()` and edit the text.
@@ -520,6 +559,10 @@ dispatch path can't rely on the keydown bail.
   the native one) and the menu twin is swallowed by the cross-source dedup. When a dialog made the resolver leave ⌘V
   unclaimed, both ran and the clipboard text landed TWICE, in every dialog with a text field. The dedup can't catch
   that: only one command dispatch happens, and the other insertion is a browser default action it never sees.
+
+  Non-Latin layouts are the same shape: macOS matches the menu's ⌘V by key position, but the keydown reports `⌘М` on
+  Russian. So in a text input `commandForEvent` also tries `latinKeyCombo` after the exact combo, through the same bails
+  (the typing guard keeps `⇧В` typing), and claims the key. Pinned by the Russian ⌘V case in `global-keydown.test.ts`.
 
   Two shapes that look like fixes and aren't: adding ⌘V to the suppress list makes paste depend on a native menu
   existing (it breaks in the dev browser, and on any platform whose menu lacks the item), and refusing everything the

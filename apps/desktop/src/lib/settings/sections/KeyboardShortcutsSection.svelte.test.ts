@@ -12,7 +12,8 @@
  * bindings, the settings store) are mocked so the real `#lib/shortcuts` store
  * runs end-to-end against an in-memory disk, exactly like `shortcuts-store.test`.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { withCapabilities, withPlatform } from '#lib/platform/test-platform.js'
 import { mount, unmount, flushSync, createRawSnippet } from 'svelte'
 
 // In-memory disk for the fake plugin-store (mirrors shortcuts-store.test.ts).
@@ -56,6 +57,7 @@ vi.mock('#lib/ipc/bindings.js', () => ({
 // GlobalShortcutRow (rendered at the bottom of the section) reads settings.
 vi.mock('#lib/settings/index.js', () => ({
   getSetting: vi.fn(() => undefined),
+  getDefaultValue: vi.fn(() => undefined),
   onSpecificSettingChange: vi.fn(() => () => {}),
 }))
 
@@ -201,6 +203,7 @@ describe('KeyboardShortcutsSection scope cards', () => {
 
 describe('KeyboardShortcutsSection Global card', () => {
   it('renders the Global hotkey in its own card when shown, gated outside the card', () => {
+    onTestFinished(withCapabilities('globalShortcuts'))
     render()
     // With no filter, the Global card renders and holds the GlobalShortcutRow.
     expect(cardLabels()).toContain('Global')
@@ -208,6 +211,11 @@ describe('KeyboardShortcutsSection Global card', () => {
       (el) => el.textContent.trim() === 'Global',
     )
     expect(globalLabel?.closest('.section-card-wrap')?.querySelector('.section-card')).not.toBeNull()
+  })
+
+  it('has no Global card where no shortcut fires from other apps (a Wayland session)', () => {
+    render()
+    expect(cardLabels()).not.toContain('Global')
   })
 
   it('hides the Global card entirely when the filter excludes it (no empty Global card)', () => {
@@ -376,7 +384,7 @@ describe('KeyboardShortcutsSection fixed-key rows', () => {
     expect(banner).not.toBeNull()
     const text = banner?.textContent ?? ''
     expect(text).toContain('fixed key in Cmdr')
-    expect(text).toContain('Select previous file')
+    expect(text).toContain('Move cursor to previous item')
 
     // Only Cancel: the fixed binding can't be removed and would keep firing.
     const buttonLabels = [...(banner?.querySelectorAll('button') ?? [])].map((b) => b.textContent.trim())
@@ -385,6 +393,22 @@ describe('KeyboardShortcutsSection fixed-key rows', () => {
 })
 
 describe('KeyboardShortcutsSection native macOS rows', () => {
+  beforeEach(() => {
+    const undoPlatform = withPlatform('macos')
+    const undoCapabilities = withCapabilities('appMenu')
+    return () => {
+      undoCapabilities()
+      undoPlatform()
+    }
+  })
+
+  it('renders Quit read-only too', () => {
+    render()
+    const quitRow = row('app.quit')
+    expect(quitRow.querySelector('.add-shortcut')).toBeNull()
+    expect(quitRow.querySelector('.readonly-badge')?.textContent.trim()).toBe('macOS')
+  })
+
   it('renders a native row read-only: a macOS badge, no editable pill, no +/×/reset', () => {
     render()
     const hideRow = row(HIDE)
@@ -414,10 +438,9 @@ describe('KeyboardShortcutsSection native macOS rows', () => {
 
   it('capturing a native combo (⌘H) on another command shows the reserved-by-macOS banner with only Cancel', async () => {
     render()
-    // Capture Ctrl+H on the add slot of file.copy. In the test (non-macOS) env
-    // app.hide's ⌘H default resolves to Ctrl+H, so this conflicts with the native.
+    // Capture ⌘H on the add slot of file.copy: app.hide's own key on macOS.
     clickAddShortcut(COPY)
-    pressKey({ key: 'h', ctrlKey: true })
+    pressKey({ key: 'h', metaKey: true })
     await flushSave()
 
     const banner = target.querySelector('.conflict-warning')
@@ -432,6 +455,26 @@ describe('KeyboardShortcutsSection native macOS rows', () => {
 
     // Nothing was persisted to the conflicting command.
     expect(isShortcutModified(COPY)).toBe(false)
+  })
+})
+
+describe('KeyboardShortcutsSection without an app menu (Windows and Linux)', () => {
+  beforeEach(() => withPlatform('linux'))
+
+  it('lists Quit as an ordinary, editable row and no Hide rows', () => {
+    render()
+    const quitRow = row('app.quit')
+    expect(quitRow.querySelector('.add-shortcut')).not.toBeNull()
+    expect(quitRow.querySelector('.readonly-badge')).toBeNull()
+    expect(target.querySelector(`[id$="${HIDE}"]`)).toBeNull()
+  })
+
+  it('reserves nothing for macOS: Ctrl+H binds without a reserved-by-macOS banner', async () => {
+    render()
+    clickAddShortcut(COPY)
+    pressKey({ key: 'h', ctrlKey: true })
+    await flushSave()
+    expect(target.querySelector('.conflict-warning')?.textContent ?? '').not.toContain('reserved by macOS')
   })
 })
 

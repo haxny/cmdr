@@ -109,7 +109,8 @@ Three typed set tests sit beside the factory, all module exports, all sets rathe
   nothing left to say, a failed one has the only thing the user still wants.
 - `isInstantOperation(type)` — `rename` / `create_folder` / `create_file`, the metadata ops that emit no
   `write-progress` at all. This window still lists them (it promises completeness); ambient surfaces like the corner
-  chip skip them, since there's never a bar to draw and they're gone before the eye lands on them.
+  chip skip them, since there's never a bar to draw and they're gone before the eye lands on them. `tag` is NOT one: it
+  only queues as a tag change's reversal, which reports progress per file and can run long on a share.
 
 ## `queue-backlog.ts` — the word on the progress dialog's button
 
@@ -530,9 +531,9 @@ A waiting row's grip (`grip-vertical`, left of its checkbox) drags it among the 
 
 ## The row's right-click menu
 
-A native muda menu (`apps/desktop/src-tauri/src/menu/queue_row_menu.rs`), per `docs/guides/building-ui.md` § Building a
-menu: plain rows, opened by a right-click on a backend object. Right-clicking puts the cursor on the row first, as in
-any list.
+A native muda menu (its rows are `crates/cmdr-menu/src/context/popups.rs`'s `queue_row_menu`), per
+`docs/guides/building-ui.md` § Building a menu: plain rows, opened by a right-click on a backend object. Right-clicking
+puts the cursor on the row first, as in any list.
 
 - **Every row**: Move up (⌥↑), Move down (⌥↓), divider, Select (Space, ticked while the row is selected), divider,
   Cancel (C), or Dismiss (⌫) on a failure. **A running or paused row** leads with Show (↩) and Pause or Resume (P), then

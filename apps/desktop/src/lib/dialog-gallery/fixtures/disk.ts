@@ -16,6 +16,7 @@
 
 import type { DeleteSourceItem } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
+import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
 import type { GalleryDiskFixture } from '../gallery-state.svelte'
 
 /** Props of `DeleteDialog.svelte`, minus its callbacks. */
@@ -27,6 +28,7 @@ export interface DeleteFixture {
   supportsTrash: boolean
   isFromCursor: boolean
   sourceVolumeId: string
+  startedBy?: ToolInitiator
 }
 
 /** Props of `TransferDialog.svelte`, minus its callbacks. */
@@ -149,6 +151,7 @@ export const deleteFixtures: Record<string, DiskFixtureBuilder<DeleteFixture> | 
   // permanent is the only option, which is a different dialog to review.
   'no-trash-support': (disk) => deleteFixture(disk, 3, { isPermanent: true, supportsTrash: false }),
   'long-name': (disk) => deleteFixture(disk, 1, { isPermanent: false, entries: [longestNamed(disk)] }),
+  'started-by-agent': (disk) => ({ ...deleteFixture(disk, 1, { isPermanent: false }), startedBy: 'agent' }),
 }
 
 /** Keyed by the `transfer-confirmation` entry's state ids in `gallery-registry.ts`. */
@@ -161,7 +164,7 @@ export const transferFixtures: Record<string, DiskFixtureBuilder<TransferFixture
 /** Keyed by the `mkdir-confirmation` entry's state ids in `gallery-registry.ts`. */
 export const mkdirFixtures: Record<string, DiskFixtureBuilder<NewEntryFixture> | undefined> = {
   empty: (disk) => newEntryFixture(disk, ''),
-  prefilled: (disk) => newEntryFixture(disk, 'Stockholm archipelago, July 2026'),
+  prefilled: (disk) => newEntryFixture(disk, 'Testville harbor, July 2026'),
   // The name of a folder that really is in there, so the conflict warning comes
   // from the live listing rather than from a fixture claiming there's a clash.
   conflict: (disk) => newEntryFixture(disk, disk.existingFolderName),
