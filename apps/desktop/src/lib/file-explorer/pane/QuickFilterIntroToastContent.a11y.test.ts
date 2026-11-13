@@ -30,4 +30,15 @@ describe('the quick filter surfaces', () => {
     await tick()
     await expectNoA11yViolations(target)
   })
+
+  it('the committed filter badge has no a11y violations', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(TypeToJumpIndicator, {
+      target,
+      props: { buffer: 'rep', visible: true, stale: false, kind: 'filter', committed: true, onClear: vi.fn() },
+    })
+    await tick()
+    await expectNoA11yViolations(target)
+  })
 })

@@ -222,6 +222,15 @@ describe('commit (first Esc)', () => {
     expect(session.kind).toBeNull()
   })
 
+  it('uncommit re-opens the pattern for editing', () => {
+    const { session, filter } = setup({ pattern: 're' })
+    session.commit()
+    session.uncommit()
+    expect(filter.uncommit).toHaveBeenCalledOnce()
+    expect(session.committed).toBe(false)
+    expect(filter.pattern).toBe('re')
+  })
+
   it('clears on Jump, where Esc always cleared', () => {
     const { session, jump } = setup({ pattern: 're' })
     session.cycle()

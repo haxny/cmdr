@@ -66,7 +66,10 @@ export interface QuickFilterSession {
   backspace: () => void
   /** True while the pattern is kept after the first Esc (a Filter pattern only; never a Jump one). */
   readonly committed: boolean
-  /** First Esc: keeps a Filter pattern as the list's filter. On a Jump or empty pattern it clears and closes, as Esc always did. */
+  /**
+   * First Esc: keeps a Filter pattern as the list's filter. On a Jump or empty pattern it clears
+   * and closes, as Esc always did.
+   */
   commit: () => void
   uncommit: () => void
   /** Esc or the ×: clears the pattern and closes the session. */

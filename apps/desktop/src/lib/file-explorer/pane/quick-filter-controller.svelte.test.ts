@@ -365,6 +365,48 @@ describe('createQuickFilterController', () => {
       expect(ctl.committed).toBe(false)
     })
 
+    it('a refresh of the same listing keeps the pattern and the committed flag', async () => {
+      let loading = false
+      const { ctl } = setup({ getLoading: () => loading })
+      ctl.append('p')
+      await settle()
+      ctl.commit()
+      loading = true // the refresh re-reads the folder
+      loading = false
+      await settle()
+      expect(ctl.pattern).toBe('p')
+      expect(ctl.committed).toBe(true)
+    })
+
+    it('typing after a refused replay emptied a committed pattern starts uncommitted', async () => {
+      ipc.setListingNameFilter.mockResolvedValue({
+        accepted: false,
+        totalCount: 2,
+        newCursorIndex: 0,
+        newSelectedIndices: [],
+        sequence: null,
+      })
+      const { ctl } = setup()
+      ctl.append('z')
+      ctl.append('q')
+      ctl.commit() // lands while the first call is still in flight
+      await settle()
+      await settle()
+      expect(ctl.pattern).toBe('')
+
+      ipc.setListingNameFilter.mockResolvedValue({
+        accepted: true,
+        totalCount: 2,
+        newCursorIndex: 0,
+        newSelectedIndices: [],
+        sequence: 1,
+      })
+      ctl.append('x')
+      await settle()
+      expect(ctl.pattern).toBe('x')
+      expect(ctl.committed).toBe(false)
+    })
+
     it('backspacing the last character leaves nothing committed', async () => {
       const { ctl } = setup()
       ctl.append('p')

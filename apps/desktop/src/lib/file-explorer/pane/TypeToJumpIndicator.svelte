@@ -17,7 +17,8 @@
      * a click must leave focus on the pane it filters.
      *
      * `committed` is the state after the first Esc: the list stays filtered so Space can select in
-     * it, the badge goes muted without a caret, and its tooltip says that Esc clears it.
+     * it, the badge goes muted without a caret, and its tooltip says that Esc clears it. The
+     * hint reaches screen readers through the pane's live region (`pane-status-announcer`).
      *
      * `caret` marks a badge ⌃S opened, where typing edits the pattern. It's drawn, ❌ not a
      * text field: DOM focus stays on the list (`CLAUDE.md` § Must-knows), so arrows keep
@@ -52,7 +53,7 @@
         class:is-committed={committed}
         title={committed ? tString('fileExplorer.quickFilter.committedHint') : undefined}
     >
-        <span aria-label={committed ? tString('fileExplorer.quickFilter.committedHint') : undefined}>
+        <span>
             {kind === 'filter'
                 ? tString('fileExplorer.quickFilter.prefix')
                 : tString('fileExplorer.typeToJump.prefix')}<span class="buffer">{buffer}</span>{#if caret}<span

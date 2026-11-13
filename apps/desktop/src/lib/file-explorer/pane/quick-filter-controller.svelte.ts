@@ -185,7 +185,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     const accepted = await sendOnce(listingId, sent)
     if (accepted !== false || edit !== startedEdit) return
     if (!sent.startsWith(base)) {
-      if (pattern.startsWith(sent)) pattern = applied
+      if (pattern.startsWith(sent)) setReplayedPattern(applied)
       return
     }
     const suffix = Array.from(sent.slice(base.length))
@@ -194,7 +194,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
       // A single-character refusal already tells us everything; don't retry it.
       const matches = suffix.length === 1 ? false : await sendOnce(listingId, candidate)
       if (matches === undefined || edit !== startedEdit) return
-      if (!matches) pattern = applied + pattern.slice(candidate.length)
+      if (!matches) setReplayedPattern(applied + pattern.slice(candidate.length))
     }
   }
 
@@ -221,6 +221,12 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     }
   }
 
+  /** The replay of refused growth edits the pattern without a sync; an emptied one holds nothing to keep. */
+  function setReplayedPattern(next: string): void {
+    pattern = next
+    if (next === '') committed = false
+  }
+
   function setPattern(next: string): void {
     pattern = next
     if (next === '') committed = false
@@ -232,7 +238,6 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
       return pattern
     },
     get committed() {
-      // A replay of refused growth can empty the pattern without going through `setPattern`.
       return committed && pattern !== ''
     },
     isActive: () => pattern !== '',
@@ -251,6 +256,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     },
     append: (char: string) => {
       if (!canFilter()) return
+      committed = false
       setPattern(pattern + char)
     },
     backspace: () => {

@@ -1573,7 +1573,8 @@
     createPaneStatusAnnouncer({ announce: (message) => { announcer?.announce(message) }, read: () => ({ isFocused,
         location: currentPath, loading: loading && paneViewKind === 'normal', hasError: !!(friendlyError || error),
         entryCount: listingEntryCount, selectedCount: selection.selectedIndices.size,
-        filterPattern: quickFilter.isActive() ? quickFilter.pattern : null }) })
+        filterPattern: quickFilter.isActive() ? quickFilter.pattern : null,
+        filterCommitted: quickFilter.committed }) })
 
     // Effective total count includes ".." entry if not at root.
     // For search-results panes, the snapshot owns the count (the backend

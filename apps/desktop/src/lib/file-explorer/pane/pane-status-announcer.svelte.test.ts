@@ -39,6 +39,7 @@ describe('createPaneStatusAnnouncer', () => {
       entryCount: 5,
       selectedCount: 0,
       filterPattern: null,
+      filterCommitted: false,
       ...initial,
     })
     const announce = vi.fn<(message: string) => void>()
@@ -161,6 +162,15 @@ describe('createPaneStatusAnnouncer', () => {
       })
       vi.advanceTimersByTime(STATUS_SETTLE_MS)
       expect(announce).toHaveBeenCalledExactlyOnceWith('No names contain “zz”')
+    })
+
+    it('says the filter is kept, once, when the first Esc commits it', () => {
+      const { state, announce } = setup({ entryCount: 3, filterPattern: 're' })
+      change(() => {
+        state.filterCommitted = true
+      })
+      vi.advanceTimersByTime(STATUS_SETTLE_MS)
+      expect(announce).toHaveBeenCalledExactlyOnceWith('Filter kept. Esc clears it.')
     })
 
     it('says the filter is gone, with the count it shows again, when it clears', () => {
