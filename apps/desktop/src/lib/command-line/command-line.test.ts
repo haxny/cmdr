@@ -11,6 +11,10 @@ import {
 import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
 
 const none = () => undefined
+/** Every palette condition holds. */
+const all = () => true
+const findAll = (q: string) => findCommandForLine(q, all)
+const suggestAll = (q: string) => suggestCommandForLine(q, all)
 const find = (q: string) => (q === 'About Cmdr' ? { id: 'app.about', label: 'About Cmdr' } : undefined)
 
 describe('parseCommandLine', () => {
@@ -77,10 +81,22 @@ describe('parseCommandLine', () => {
   })
 
   it.each(['~/x', '/etc', '/Users', './a', '../a', 'a/b', '.hidden'])('%s is refused with the real lookup', (t) => {
-    expect(parseCommandLine(t, findCommandForLine, suggestCommandForLine)).toEqual({
+    expect(parseCommandLine(t, findAll, suggestAll)).toEqual({
       kind: 'refused',
       reason: 'unknown',
     })
+  })
+
+  it('an exact label with a slash runs (exact match comes before the path refusal)', () => {
+    expect(parseCommandLine('pin / unpin server', findAll, suggestAll)).toEqual({
+      kind: 'command',
+      commandId: 'servers.togglePin',
+      label: 'Pin / unpin server',
+    })
+  })
+
+  it('path-shaped text near a slashed label is still refused, never fuzzy', () => {
+    expect(parseCommandLine('pin / unpin', findAll, suggestAll)).toEqual({ kind: 'refused', reason: 'unknown' })
   })
 
   it('a known command name runs that command', () => {
@@ -94,17 +110,17 @@ describe('parseCommandLine', () => {
 
 describe('findCommandForLine', () => {
   it('exact command name runs that command', () => {
-    expect(findCommandForLine('about cmdr')?.id).toBe('app.about')
+    expect(findCommandForLine('about cmdr', all)?.id).toBe('app.about')
   })
 
   it('exact id runs that command', () => {
-    expect(findCommandForLine('APP.ABOUT')?.id).toBe('app.about')
+    expect(findCommandForLine('APP.ABOUT', all)?.id).toBe('app.about')
   })
 
   it('a fuzzy or prefix query is not a match', () => {
-    expect(findCommandForLine('abou')).toBeUndefined()
-    expect(findCommandForLine('del')).toBeUndefined()
-    expect(findCommandForLine('copy path')).toBeUndefined()
+    expect(findCommandForLine('abou', all)).toBeUndefined()
+    expect(findCommandForLine('del', all)).toBeUndefined()
+    expect(findCommandForLine('copy path', all)).toBeUndefined()
   })
 
   it('a command whose palette condition fails never matches', () => {
@@ -116,11 +132,11 @@ describe('findCommandForLine', () => {
 
 describe('suggestCommandForLine', () => {
   it('suggests the top hit for three or more characters', () => {
-    expect(suggestCommandForLine('copy path')).toBeDefined()
+    expect(suggestCommandForLine('copy path', all)).toBeDefined()
   })
 
   it('two-letter query has no suggestion', () => {
-    expect(suggestCommandForLine('ab')).toBeUndefined()
+    expect(suggestCommandForLine('ab', all)).toBeUndefined()
   })
 
   it('never suggests a command whose palette condition fails', () => {
@@ -129,15 +145,15 @@ describe('suggestCommandForLine', () => {
   })
 
   it('path-shaped text has no suggestion', () => {
-    expect(suggestCommandForLine('~/x')).toBeUndefined()
+    expect(suggestCommandForLine('~/x', all)).toBeUndefined()
   })
 })
 
 describe('acceptSuggestion', () => {
   it('fills in the suggestion label, which then runs as an exact match', () => {
-    const text = acceptSuggestion('abou', { id: 'app.about', label: 'About Cmdr' })
+    const text = acceptSuggestion({ id: 'app.about', label: 'About Cmdr' })
     expect(text).toBe('About Cmdr')
-    expect(findCommandForLine(text)?.id).toBe('app.about')
+    expect(findCommandForLine(text, all)?.id).toBe('app.about')
   })
 })
 

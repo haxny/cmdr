@@ -23,26 +23,8 @@
     import { createDebounce } from '#lib/utils/timing.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
-    import type { PaletteCondition } from '#lib/commands/index.js'
-    import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
-    import { capabilitiesForPane } from '#lib/file-explorer/pane/volume-capabilities.js'
-    import { isTrashUndoAvailable } from '#lib/file-operations/delete/trash-undo.js'
-    import { getSetting } from '#lib/settings/index.js'
+    import { paletteConditionHolds } from './palette-conditions'
 
-    /**
-     * Whether each conditional row belongs in the palette right now. A record, so a
-     * new `PaletteCondition` doesn't compile until it's answered here. Read through
-     * the focused pane's routed kind, so an archive's insides on a bucket don't count.
-     */
-    const PALETTE_CONDITIONS: Record<PaletteCondition, () => boolean> = {
-        focusedPaneSharesLinks: () =>
-            capabilitiesForPane(getFocusedPaneVolumeId(), getFocusedPanePath()).canShareLinks,
-        // Like the greyed-out Edit menu item: a row that could only do nothing isn't offered.
-        trashUndoAvailable: isTrashUndoAvailable,
-        // Fork: Edit tags is offered only while the opt-in tag editor setting is on.
-        tagEditorOn: () => getSetting('multiRename.tagEditor'),
-    }
-    const paletteConditionHolds = (condition: PaletteCondition): boolean => PALETTE_CONDITIONS[condition]()
 
     /** How many shortcut chips a palette row shows (power users discover alternates). */
     const MAX_SHORTCUTS_SHOWN = 3

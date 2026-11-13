@@ -20,7 +20,10 @@ export type ParsedLine =
   | { kind: 'command'; commandId: string; label: string }
   | { kind: 'refused'; reason: 'shell' | 'unknown'; suggestion?: FoundCommand }
 
-/** The palette's answer to "does this conditional command apply right now?". Injected so tests stay pure. */
+/**
+ * The palette's answer to "does this conditional command apply right now?" (`paletteConditionHolds` from
+ * `#lib/command-palette/palette-conditions`). Required, so no lookup can forget it. Injected so tests stay pure.
+ */
 export type PaletteHolds = (condition: PaletteCondition) => boolean
 
 /** A fuzzy query shorter than this gets no suggestion. */
@@ -65,10 +68,11 @@ export function parseCommandLine(
   }
 
   if (looksLikeShell(trimmed)) return { kind: 'refused', reason: 'shell' }
-  if (looksLikePath(trimmed)) return { kind: 'refused', reason: 'unknown' }
-
+  // An exact name runs even when it holds a `/` ("Pin / unpin server"); anything else path-shaped stops here.
   const found = findCommand(trimmed)
   if (found) return { kind: 'command', commandId: found.id, label: found.label }
+  if (looksLikePath(trimmed)) return { kind: 'refused', reason: 'unknown' }
+
   const suggestion = suggestCommand(trimmed)
   return suggestion ? { kind: 'refused', reason: 'unknown', suggestion } : { kind: 'refused', reason: 'unknown' }
 }
@@ -77,9 +81,9 @@ export function parseCommandLine(
  * The one command whose display name or id equals the query, ignoring case, among the palette's
  * commands. Nothing else runs: a fuzzy or prefix hit would execute a command the person didn't name.
  */
-export function findCommandForLine(query: string, holds?: PaletteHolds): FoundCommand | undefined {
+export function findCommandForLine(query: string, holds: PaletteHolds): FoundCommand | undefined {
   const needle = query.trim().toLowerCase()
-  if (needle === '' || looksLikePath(needle)) return undefined
+  if (needle === '') return undefined
   const exact = getPaletteCommands(holds).find(
     (c) => c.displayName.toLowerCase() === needle || c.id.toLowerCase() === needle,
   )
@@ -87,7 +91,7 @@ export function findCommandForLine(query: string, holds?: PaletteHolds): FoundCo
 }
 
 /** The top fuzzy hit for a refused line, to offer (never run). Needs three characters. */
-export function suggestCommandForLine(query: string, holds?: PaletteHolds): FoundCommand | undefined {
+export function suggestCommandForLine(query: string, holds: PaletteHolds): FoundCommand | undefined {
   const text = query.trim()
   if (text.length < MIN_SUGGEST_LENGTH || looksLikePath(text)) return undefined
   const top = searchCommands(text, [], holds).at(0)?.command
@@ -95,7 +99,7 @@ export function suggestCommandForLine(query: string, holds?: PaletteHolds): Foun
 }
 
 /** What Tab puts in the line for a suggestion: its label, which Enter then runs as an exact match. */
-export function acceptSuggestion(_text: string, suggestion: FoundCommand): string {
+export function acceptSuggestion(suggestion: FoundCommand): string {
   return suggestion.label
 }
 

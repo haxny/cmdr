@@ -15,8 +15,10 @@ calls this.
   `~/x`, `a/b`, `ls -la`, `sudo …` and non-`cd` lines with `|`, `;`, `&&`, `>`, a backtick or `$(` are refused, never
   navigated. The 'shell' reason only picks the hint; safety is that nothing spawns.
 - **Fuzzy never runs.** A command runs only on an exact (case-insensitive) name or id among palette commands whose
-  `paletteCondition` holds (inject `holds`). The top fuzzy hit of three or more characters is a `suggestion` on the
-  refused line; Tab fills its label, Enter then runs it exactly.
+  `paletteCondition` holds (`holds` is required: pass `paletteConditionHolds` from
+  `lib/command-palette/palette-conditions.ts`, the palette's own answer). An exact name wins before the path-shape
+  refusal, so "Pin / unpin server" runs. The top fuzzy hit of three or more characters is a `suggestion` on the refused
+  line; Tab fills its label, Enter then runs it exactly.
 - **Only the path part goes to completion.** `complete_go_to_path` neither trims nor strips `cd `, so `completeCd`
   passes the text after `cd ` and rebuilds `cd <completed>`. A path with a space gets an opening `"` that stays open;
   `parseCommandLine` strips an unterminated quote.
