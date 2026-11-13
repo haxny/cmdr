@@ -1,7 +1,7 @@
 /**
  * What a focused pane says through its live region (`FilePaneAPI.announce`) besides where it
  * is: a load that's taking a while, a folder that just went empty, the selection count, and
- * the quick filter's match count (and its clearing, which brings every name back). Each is otherwise visible only (the loading icon, the
+ * the quick filter's match count (its commit on the first Esc, and its clearing, which brings every name back). Each is otherwise visible only (the loading icon, the
  * "Empty folder" text, the status bar, the filter badge).
  *
  * Where it is ("Left pane, Documents", plus "empty folder" when it arrives in one) is
@@ -36,6 +36,8 @@ export interface PaneStatusInput {
   selectedCount: number
   /** The quick filter's pattern while it narrows the list, else `null`. */
   filterPattern: string | null
+  /** The quick filter kept its pattern after the first Esc (the badge no longer takes input). */
+  filterCommitted: boolean
 }
 
 export interface PaneStatusAnnouncerDeps {
@@ -45,6 +47,9 @@ export interface PaneStatusAnnouncerDeps {
 
 /** The one message a settled change earns, or `null` when nothing worth saying changed. */
 function messageFor(from: PaneStatusInput, to: PaneStatusInput): string | null {
+  if (to.filterPattern !== null && to.filterCommitted && !from.filterCommitted) {
+    return tString('fileExplorer.quickFilter.committedHint')
+  }
   if (to.filterPattern !== null && (to.filterPattern !== from.filterPattern || to.entryCount !== from.entryCount)) {
     return tString('fileExplorer.pane.filterMatches', {
       count: to.entryCount,

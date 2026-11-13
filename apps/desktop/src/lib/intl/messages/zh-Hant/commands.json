@@ -480,10 +480,6 @@
   "@commands.navFirstInFull.label": {
     "sourceHash": "f0ea135"
   },
-  "commands.navLastInFull.label": "跳至最後一個檔案",
-  "@commands.navLastInFull.label": {
-    "sourceHash": "e6d6a52"
-  },
   "commands.fileRename.label": "重新命名",
   "@commands.fileRename.label": {
     "sourceHash": "3064d79"

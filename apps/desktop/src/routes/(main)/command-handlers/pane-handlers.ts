@@ -1,9 +1,10 @@
 /**
- * Pane handlers: switch / swap the active pane, move focus to its controls, clone the focused pane into the
+ * Pane handlers: switch / swap the active pane, open the command line, move focus to its controls, clone the focused pane into the
  * other, toggle each pane's volume chooser, copy a path between panes, refresh the focused pane (⌘R and the
  * MCP `refresh` tool), and move or center the divider between the panes.
  */
 import type { CommandHandlerRecord } from './types'
+import { openCommandLine } from '#lib/command-line/command-line-state.svelte.js'
 
 export const paneHandlers = {
   'pane.switch': ({ explorerRef }) => {
@@ -12,6 +13,10 @@ export const paneHandlers = {
 
   'pane.quickFilter': ({ explorerRef }) => {
     explorerRef?.cycleQuickFilter()
+  },
+
+  'pane.commandLine': () => {
+    openCommandLine()
   },
 
   'pane.focusControls': ({ explorerRef }) => {

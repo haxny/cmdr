@@ -78,7 +78,7 @@ vi.mock('./GoToPathAncestorToastContent.svelte', () => ({
   default: { __toastContent: 'GoToPathAncestorToastContent' },
 }))
 
-import { goToPath, digitToRecentIndex, shouldPrefillClipboard } from './go-to-path'
+import { goToPath, goToPathReporting, digitToRecentIndex, shouldPrefillClipboard } from './go-to-path'
 import GoToPathAncestorToastContent from './GoToPathAncestorToastContent.svelte'
 import type { GoToPathResolution } from '#lib/ipc/bindings.js'
 import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
@@ -319,5 +319,49 @@ describe('shouldPrefillClipboard', () => {
   it('is false for nearestAncestor and invalid resolutions', () => {
     expect(shouldPrefillClipboard({ kind: 'nearestAncestor', requested: '/x/y', ancestorDir: '/x' })).toBe(false)
     expect(shouldPrefillClipboard({ kind: 'invalid', reason: 'empty' })).toBe(false)
+  })
+})
+
+// The command line counts a `cd` as done only when the pane went somewhere: a refused navigation or a
+// resolve that came back with nothing keeps the line open and out of its history.
+describe('goToPathReporting', () => {
+  beforeEach(() => {
+    resolveGoToPathMock.mockReset()
+    resolveLocationOrToastMock.mockReset().mockImplementation((path: string) => Promise.resolve(okLocation(path)))
+    addRecentPathStateMock.mockReset().mockResolvedValue(undefined)
+    navigateToDirMock.mockReset().mockResolvedValue(true)
+    navigateToFileMock.mockReset().mockResolvedValue(true)
+    readSchemeInputMock.mockReset().mockResolvedValue(null)
+    getFocusedPanePathMock.mockReset().mockReturnValue('/home/me')
+  })
+
+  it('a directory the pane opened is navigated', async () => {
+    okResolve({ kind: 'directory', path: '/tmp' })
+    expect((await goToPathReporting(makeExplorerStub(), '/tmp')).navigated).toBe(true)
+  })
+
+  it('a navigation the pane refused is not', async () => {
+    okResolve({ kind: 'directory', path: '/tmp' })
+    navigateToDirMock.mockResolvedValue(false)
+    const report = await goToPathReporting(makeExplorerStub(), '/tmp')
+    expect(report).toEqual({ outcome: { kind: 'directory', path: '/tmp' }, navigated: false })
+  })
+
+  it('a folder with no volume is not', async () => {
+    okResolve({ kind: 'directory', path: '/tmp' })
+    resolveLocationOrToastMock.mockResolvedValue(null)
+    expect((await goToPathReporting(makeExplorerStub(), '/tmp')).navigated).toBe(false)
+  })
+
+  it('an invalid input or a resolve that timed out is not', async () => {
+    okResolve({ kind: 'invalid', reason: 'empty' })
+    expect((await goToPathReporting(makeExplorerStub(), '')).navigated).toBe(false)
+    resolveGoToPathMock.mockResolvedValue({ status: 'error', error: { type: 'timedOut' } })
+    expect(await goToPathReporting(makeExplorerStub(), '/slow')).toEqual({ outcome: undefined, navigated: false })
+  })
+
+  it('a nearest ancestor the pane opened is navigated', async () => {
+    okResolve({ kind: 'nearestAncestor', requested: '/a/b', ancestorDir: '/a' })
+    expect((await goToPathReporting(makeExplorerStub(), '/a/b')).navigated).toBe(true)
   })
 })

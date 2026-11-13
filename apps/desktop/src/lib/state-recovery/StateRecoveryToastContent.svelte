@@ -37,6 +37,7 @@
         chat_history: () => tString('stateRecovery.chatHistory.title'),
         favorites: () => tString('stateRecovery.favorites.title'),
         go_to_path_history: () => tString('stateRecovery.goToPathHistory.title'),
+        command_line_history: () => tString('stateRecovery.commandLineHistory.title'),
         search_history: () => tString('stateRecovery.searchHistory.title'),
         selection_history: () => tString('stateRecovery.selectionHistory.title'),
         multi_rename_presets: () => tString('stateRecovery.multiRenamePresets.title'),

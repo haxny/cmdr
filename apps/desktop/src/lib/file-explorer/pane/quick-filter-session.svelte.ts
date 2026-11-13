@@ -5,7 +5,8 @@
  * typing controllers.
  *
  * A session sits above the `fileExplorer.typeToJump.mode` setting: while one is open, typing goes
- * to its kind whatever the setting says. It lasts until Esc, the × on the badge, or the pane
+ * to its kind whatever the setting says. It lasts until Esc (the second one on a Filter pattern:
+ * the first commits it, see `QuickFilterController.committed`), the × on the badge, or the pane
  * leaving the folder (`end()`), and then plain typing follows the setting again.
  *
  * ## The pattern lives with whichever controller is on
@@ -34,7 +35,16 @@ export type QuickFilterSessionKind = 'filter' | 'jump'
 export interface QuickFilterSessionDeps {
   filter: Pick<
     QuickFilterController,
-    'pattern' | 'canFilter' | 'isActive' | 'append' | 'backspace' | 'clear' | 'replace'
+    | 'pattern'
+    | 'committed'
+    | 'commit'
+    | 'uncommit'
+    | 'canFilter'
+    | 'isActive'
+    | 'append'
+    | 'backspace'
+    | 'clear'
+    | 'replace'
   >
   jump: Pick<
     TypeToJumpController,
@@ -54,6 +64,14 @@ export interface QuickFilterSession {
   append: (char: string) => void
   /** Drops the pattern's last character; on an empty badge, closes it. */
   backspace: () => void
+  /** True while the pattern is kept after the first Esc (a Filter pattern only; never a Jump one). */
+  readonly committed: boolean
+  /**
+   * First Esc: keeps a Filter pattern as the list's filter. On a Jump or empty pattern it clears
+   * and closes, as Esc always did.
+   */
+  commit: () => void
+  uncommit: () => void
   /** Esc or the ×: clears the pattern and closes the session. */
   clear: () => void
   /** Closes the session and drops a held pattern, ❌ no filter IPC: the pane is on new rows. */
@@ -129,6 +147,20 @@ export function createQuickFilterSession(deps: QuickFilterSessionDeps): QuickFil
       if (pattern === '') end()
       else if (kind === 'jump') jump.backspaceHeld()
       else filter.backspace()
+    },
+    get committed() {
+      return kind !== 'jump' && filter.committed
+    },
+    commit: () => {
+      if (kind === 'jump' || !filter.isActive()) {
+        filter.clear()
+        end()
+        return
+      }
+      filter.commit()
+    },
+    uncommit: () => {
+      filter.uncommit()
     },
     clear: () => {
       filter.clear()

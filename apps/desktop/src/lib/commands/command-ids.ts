@@ -141,6 +141,8 @@ export const COMMAND_IDS = [
   'pane.clone',
   'pane.focusControls',
   'pane.quickFilter',
+  // The line under the panes (`#lib/command-line/`).
+  'pane.commandLine',
   // Focus into the toast stack (`#lib/ui/toast/toast-focus.ts`).
   'app.focusNotifications',
   'pane.leftVolumeChooser',
@@ -202,7 +204,6 @@ export const COMMAND_IDS = [
 
   // Full mode specific
   'nav.firstInFull',
-  'nav.lastInFull',
 
   // File action commands
   'file.rename',

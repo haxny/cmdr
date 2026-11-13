@@ -70,6 +70,12 @@ export interface TypingKeyTarget {
   /** Drops the last character of the pattern (clearing it when that was the last one). */
   backspaceQuickFilter(): void
   clearQuickFilter(): void
+  /** True while the pattern is kept (first Esc): the list stays filtered but typing no longer edits it. */
+  isQuickFilterCommitted(): boolean
+  /** First Esc on an active pattern: keep the filtered list, stop taking input. */
+  commitQuickFilter(): void
+  /** Re-opens a committed pattern for editing. */
+  uncommitQuickFilter(): void
 }
 
 /**
@@ -91,8 +97,11 @@ export function typingFilters(mode: 'filter' | 'jump', isNetworkView: boolean): 
  *
  * Filter mode (Total Commander's quick filter): letters/digits start the
  * pattern and, once it's active, any printable extends it. Backspace edits it
- * and Esc clears it, both consumed while a pattern is active, so Backspace only
- * goes to the parent folder once the filter is empty. Arrows, Enter, and the rest
+ * and Esc COMMITS it (the list stays filtered), both consumed while a pattern is
+ * active, so Backspace only goes to the parent folder once the filter is empty.
+ * While committed, Esc clears, a letter/digit or Backspace re-opens editing, and
+ * everything else (Space, `+`, `-`) falls through to its normal command, so Space
+ * selects in the filtered list. Arrows, Enter, and the rest
  * fall through and leave the filter alone: you navigate within the filtered list.
  *
  * A ⌃S session (`quick-filter-session.svelte.ts`) takes this same Filter route on both of its
@@ -114,9 +123,10 @@ export function routeTypingKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean
   return false
 }
 
-/** `routeTypingKey` in Filter mode: what extends, edits, or clears the pattern. */
+/** `routeTypingKey` in Filter mode: what extends, edits, commits, or clears the pattern. */
 function routeFilterKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
   const active = pane.isQuickFilterActive()
+  if (active && pane.isQuickFilterCommitted()) return routeCommittedFilterKey(pane, e)
   if (isTypeToJumpChar(e) || (active && isPrintableJumpContinuation(e))) {
     pane.appendQuickFilter(e.key)
     return true
@@ -127,7 +137,27 @@ function routeFilterKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
     return true
   }
   if (e.key === 'Escape') {
+    pane.commitQuickFilter()
+    return true
+  }
+  return false
+}
+
+/** The committed pattern: Esc clears, letters and Backspace re-open it, the rest isn't ours. */
+function routeCommittedFilterKey(pane: TypingKeyTarget, e: KeyboardEvent): boolean {
+  if (e.metaKey || e.ctrlKey || e.altKey) return false
+  if (e.key === 'Escape') {
     pane.clearQuickFilter()
+    return true
+  }
+  if (isTypeToJumpChar(e)) {
+    pane.uncommitQuickFilter()
+    pane.appendQuickFilter(e.key)
+    return true
+  }
+  if (e.key === 'Backspace') {
+    pane.uncommitQuickFilter()
+    pane.backspaceQuickFilter()
     return true
   }
   return false

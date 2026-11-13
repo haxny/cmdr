@@ -1,7 +1,7 @@
 // "Go to path" (⌘G) commands: resolving typed input against a pane's base dir,
 // and the persisted recent-paths list the dialog renders.
 
-import { commands, type RecentPathEntry } from '#lib/ipc/bindings.js'
+import { commands, type CommandLineHistoryEntry, type RecentPathEntry } from '#lib/ipc/bindings.js'
 
 /**
  * Resolves a typed input against the focused pane's `baseDir`. Serves the live
@@ -29,4 +29,22 @@ export function addRecentPath(entry: RecentPathEntry) {
 /** Removes a recent-path entry by id. No-op when the id isn't present. */
 export function removeRecentPath(id: string) {
   return commands.removeRecentPath(id)
+}
+
+/**
+ * Folder names completing `input` for the command line's `cd` Tab. Entries come back as
+ * `input`'s directory part + the on-disk name + `/`. Passthrough: the caller checks the typed `Result`.
+ */
+export function completeGoToPath(input: string, baseDir: string) {
+  return commands.completeGoToPath(input, baseDir)
+}
+
+/** Reads the command line's persisted history (newest first). */
+export function getCommandLineHistory(): Promise<CommandLineHistoryEntry[]> {
+  return commands.getCommandLineHistory()
+}
+
+/** Adds a command-line entry. Dedupes by text, moves the match to the top, caps at 50. */
+export function addCommandLineHistory(entry: CommandLineHistoryEntry) {
+  return commands.addCommandLineHistory(entry)
 }

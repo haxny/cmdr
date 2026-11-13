@@ -55,9 +55,24 @@ const log = getAppLogger('go-to-path')
  * stay open on `invalid`).
  */
 export async function goToPath(explorer: ExplorerAPI | undefined, input: string): Promise<GoToPathOutcome | undefined> {
+  return (await goToPathReporting(explorer, input)).outcome
+}
+
+/** What a jump resolved to, and whether the pane actually went there (or a sign-in sheet took over). */
+export interface GoToPathReport {
+  outcome: GoToPathOutcome | undefined
+  navigated: boolean
+}
+
+/**
+ * `goToPath`, also saying whether the pane went anywhere. The command line counts a `cd` as done only
+ * then: a resolve that timed out, an invalid input, a folder with no volume, or a navigation the pane
+ * refused keep the line open and out of its history, as they keep the target out of ⌘G's recents.
+ */
+export async function goToPathReporting(explorer: ExplorerAPI | undefined, input: string): Promise<GoToPathReport> {
   if (!explorer) {
     log.debug('goToPath: no explorer; skipping (HMR or pre-mount)')
-    return undefined
+    return { outcome: undefined, navigated: false }
   }
 
   // ❗ Before the local resolver, always. A `sftp://` or `smb://` input joins onto
@@ -72,11 +87,12 @@ export async function goToPath(explorer: ExplorerAPI | undefined, input: string)
     // The backend's refusal is typed, so the log names the REASON; there is no
     // sentence here for a copy edit to change under it.
     log.info("goToPath: couldn't resolve {input}: {reason}", { input, reason: result.error.type })
-    return undefined
+    return { outcome: undefined, navigated: false }
   }
 
   const resolution = result.data
   const pane = explorer.getFocusedPane()
+  const report = (navigated: boolean): GoToPathReport => ({ outcome: resolution, navigated })
 
   // Exhaustive switch on the typed enum. Never branch on a message string —
   // the `kind` discriminator is the contract. Each jump resolves its target dir
@@ -86,20 +102,22 @@ export async function goToPath(explorer: ExplorerAPI | undefined, input: string)
   switch (resolution.kind) {
     case 'directory': {
       const location = await resolveLocationOrToast(resolution.path)
-      if (!location) return resolution
-      if (await navigateToDirInPane(explorer, pane, location)) await recordRecent(resolution.path)
-      return resolution
+      if (!location) return report(false)
+      if (!(await navigateToDirInPane(explorer, pane, location))) return report(false)
+      await recordRecent(resolution.path)
+      return report(true)
     }
     case 'file': {
       const location = await resolveLocationOrToast(resolution.parentDir)
-      if (!location) return resolution
-      if (await navigateToFileInPane(explorer, pane, location, resolution.fileName)) await recordRecent(resolution.path)
-      return resolution
+      if (!location) return report(false)
+      if (!(await navigateToFileInPane(explorer, pane, location, resolution.fileName))) return report(false)
+      await recordRecent(resolution.path)
+      return report(true)
     }
     case 'nearestAncestor': {
       const location = await resolveLocationOrToast(resolution.ancestorDir)
-      if (!location) return resolution
-      if (!(await navigateToDirInPane(explorer, pane, location))) return resolution
+      if (!location) return report(false)
+      if (!(await navigateToDirInPane(explorer, pane, location))) return report(false)
       // Snapshot the back-shortcut at toast-creation time so a later rebind
       // doesn't rewrite a visible toast (matches the downloads snapshot rule).
       const backShortcut = toDisplayShortcut(getEffectiveShortcuts('nav.back')[0] ?? '')
@@ -114,16 +132,16 @@ export async function goToPath(explorer: ExplorerAPI | undefined, input: string)
         },
       })
       await recordRecent(resolution.ancestorDir)
-      return resolution
+      return report(true)
     }
     case 'invalid':
       log.debug('goToPath: invalid input {input}: {reason}', { input, reason: resolution.reason })
-      return resolution
+      return report(false)
   }
 }
 
 /** Acts on a `<scheme>://` input, and jumps to the place it named when there is one. */
-async function goToSchemeInput(explorer: ExplorerAPI, intent: SchemeIntent): Promise<GoToPathOutcome> {
+async function goToSchemeInput(explorer: ExplorerAPI, intent: SchemeIntent): Promise<GoToPathReport> {
   const outcome = await actOnSchemeInput(intent, {
     // ❗ The SAME destination ⌘K's hand-off uses: the saved host's share list,
     // mounting the share the address named. An SMB connect is a share MOUNT, so
@@ -140,11 +158,14 @@ async function goToSchemeInput(explorer: ExplorerAPI, intent: SchemeIntent): Pro
       })
     },
   })
-  if (outcome.kind !== 'directory') return outcome
+  // A sign-in sheet took the address over: the jump is in its hands now.
+  if (outcome.kind === 'handed_off') return { outcome, navigated: true }
+  if (outcome.kind !== 'directory') return { outcome, navigated: false }
   const location = await resolveLocationOrToast(outcome.path)
-  if (!location) return outcome
-  if (await navigateToDirInPane(explorer, explorer.getFocusedPane(), location)) await recordRecent(outcome.path)
-  return outcome
+  if (!location) return { outcome, navigated: false }
+  if (!(await navigateToDirInPane(explorer, explorer.getFocusedPane(), location))) return { outcome, navigated: false }
+  await recordRecent(outcome.path)
+  return { outcome, navigated: true }
 }
 
 /**

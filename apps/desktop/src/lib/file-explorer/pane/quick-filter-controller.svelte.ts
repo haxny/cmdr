@@ -77,6 +77,8 @@ export interface QuickFilterControllerDeps {
 export interface QuickFilterController {
   /** The pattern the user has typed; empty when no filter is on. */
   readonly pattern: string
+  /** True after the first Esc: the list stays filtered but typing no longer edits the pattern. False whenever the pattern is empty. */
+  readonly committed: boolean
   isActive: () => boolean
   /** Whether the pane has a listing to filter right now. */
   canFilter: () => boolean
@@ -84,6 +86,10 @@ export interface QuickFilterController {
   /** Puts a whole pattern on, the way ⌃S brings it back from Jump. No-op without a listing to filter. */
   replace: (next: string) => void
   backspace: () => void
+  /** Keeps the pattern as the list's filter and stops it taking input. No-op on an empty pattern. */
+  commit: () => void
+  /** Re-opens a committed pattern for editing. */
+  uncommit: () => void
   /** Clears the pattern and shows every row again. */
   clear: () => void
   /** Forgets the pattern without IPC: the pane moved to a listing that starts unfiltered. */
@@ -98,6 +104,7 @@ function toBackend(indices: number[], hasParent: boolean): number[] {
 
 export function createQuickFilterController(deps: QuickFilterControllerDeps): QuickFilterController {
   let pattern = $state('')
+  let committed = $state(false)
   /** The pattern the backend's listing holds, per our last answered call. */
   let applied = ''
   let inFlight = false
@@ -178,7 +185,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     const accepted = await sendOnce(listingId, sent)
     if (accepted !== false || edit !== startedEdit) return
     if (!sent.startsWith(base)) {
-      if (pattern.startsWith(sent)) pattern = applied
+      if (pattern.startsWith(sent)) setReplayedPattern(applied)
       return
     }
     const suffix = Array.from(sent.slice(base.length))
@@ -187,7 +194,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
       // A single-character refusal already tells us everything; don't retry it.
       const matches = suffix.length === 1 ? false : await sendOnce(listingId, candidate)
       if (matches === undefined || edit !== startedEdit) return
-      if (!matches) pattern = applied + pattern.slice(candidate.length)
+      if (!matches) setReplayedPattern(applied + pattern.slice(candidate.length))
     }
   }
 
@@ -214,8 +221,15 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     }
   }
 
+  /** The replay of refused growth edits the pattern without a sync; an emptied one holds nothing to keep. */
+  function setReplayedPattern(next: string): void {
+    pattern = next
+    if (next === '') committed = false
+  }
+
   function setPattern(next: string): void {
     pattern = next
+    if (next === '') committed = false
     void sync()
   }
 
@@ -223,15 +237,26 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     get pattern() {
       return pattern
     },
+    get committed() {
+      return committed && pattern !== ''
+    },
     isActive: () => pattern !== '',
+    commit: () => {
+      if (pattern !== '') committed = true
+    },
+    uncommit: () => {
+      committed = false
+    },
     canFilter,
     replace: (next: string) => {
       if (!canFilter()) return
       edit++
+      committed = false
       setPattern(next)
     },
     append: (char: string) => {
       if (!canFilter()) return
+      committed = false
       setPattern(pattern + char)
     },
     backspace: () => {
@@ -247,6 +272,7 @@ export function createQuickFilterController(deps: QuickFilterControllerDeps): Qu
     reset: () => {
       edit++
       generation++
+      committed = false
       pattern = ''
       applied = ''
     },

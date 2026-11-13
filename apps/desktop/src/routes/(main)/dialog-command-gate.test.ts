@@ -40,6 +40,13 @@ describe('isRefusedOverDialog', () => {
     }
   })
 
+  // Review Focus 5: an open dialog or an inline rename (which reports as a dialog) keeps ⌘L.
+  it('never opens the command line behind a dialog or a rename', () => {
+    for (const source of USER_SOURCES) {
+      expect(refused('pane.commandLine', source, DIALOG_OPEN), source).toBe(true)
+    }
+  })
+
   it('lets MCP through, since its tools answer for themselves and some act on the dialog', () => {
     expect(refused('tab.close', 'mcp', DIALOG_OPEN)).toBe(false)
     expect(refused('dialog.confirm', 'mcp', DIALOG_OPEN)).toBe(false)

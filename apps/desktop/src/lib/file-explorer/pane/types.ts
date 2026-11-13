@@ -337,6 +337,12 @@ export interface FilePaneAPI {
   backspaceQuickFilter(): void
   /** Quick filter: clear the pattern and show every row again. */
   clearQuickFilter(): void
+  /** Quick filter: true after the first Esc, while the list stays filtered but typing no longer edits the pattern. */
+  isQuickFilterCommitted(): boolean
+  /** Quick filter: first Esc on an active pattern, keeps the filtered list for selecting. */
+  commitQuickFilter(): void
+  /** Quick filter: re-open a committed pattern for editing. */
+  uncommitQuickFilter(): void
 
   /** Debug only: inject a FriendlyError into this pane's error state. */
   injectError(friendly: FriendlyError): void

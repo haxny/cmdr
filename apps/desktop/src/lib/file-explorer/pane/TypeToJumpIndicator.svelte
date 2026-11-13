@@ -1,6 +1,7 @@
 <script lang="ts">
     import { tString } from '#lib/intl/messages.svelte.js'
     import Icon from '#lib/ui/Icon.svelte'
+    import { tooltip } from '#lib/tooltip/tooltip.js'
 
     /**
      * Tooltip-like overlay that surfaces the user's in-flight type-to-jump buffer
@@ -15,6 +16,10 @@
      * which stays up for as long as the filter narrows the list. Set `onClear` for a ×
      * that clears it by mouse. The × takes no focus: the keyboard's way out is Esc, and
      * a click must leave focus on the pane it filters.
+     *
+     * `committed` is the state after the first Esc: the list stays filtered so Space can select in
+     * it, the badge goes muted without a caret, and its tooltip says that Esc clears it. The
+     * hint reaches screen readers through the pane's live region (`pane-status-announcer`).
      *
      * `caret` marks a badge ⌃S opened, where typing edits the pattern. It's drawn, ❌ not a
      * text field: DOM focus stays on the list (`CLAUDE.md` § Must-knows), so arrows keep
@@ -33,15 +38,22 @@
         kind?: 'jump' | 'filter'
         /** Draws a caret after the pattern. */
         caret?: boolean
+        /** The pattern is kept after the first Esc: no caret, muted, with a hint that Esc clears it. */
+        committed?: boolean
         /** Clears the pattern; shows the × when set. */
         onClear?: () => void
     }
 
-    const { buffer, visible, stale, kind = 'jump', caret = false, onClear }: Props = $props()
+    const { buffer, visible, stale, kind = 'jump', caret = false, committed = false, onClear }: Props = $props()
 </script>
 
 {#if visible}
-    <div class="type-to-jump-indicator" class:is-stale={stale}>
+    <div
+        class="type-to-jump-indicator"
+        class:is-stale={stale}
+        class:is-committed={committed}
+        use:tooltip={committed ? tString('fileExplorer.quickFilter.committedHint') : ''}
+    >
         <span>
             {kind === 'filter'
                 ? tString('fileExplorer.quickFilter.prefix')
@@ -97,6 +109,12 @@
        way, since it doesn't inherit through its explicit `color:` below. */
     .type-to-jump-indicator.is-stale {
         font-style: italic;
+        color: var(--color-text-quiet);
+    }
+
+    /* Committed: the list stays filtered but the badge no longer takes input, so it goes quiet. */
+    .type-to-jump-indicator.is-committed,
+    .type-to-jump-indicator.is-committed .buffer {
         color: var(--color-text-quiet);
     }
 

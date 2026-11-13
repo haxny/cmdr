@@ -339,10 +339,10 @@ responses. Backend match runs in `crates/cmdr-listing/src/fuzzy_jump.rs`; the ne
 **Quick filter (Filter typing mode, the default).** `fileExplorer.typeToJump.mode` picks what typing does: `filter`
 (Total Commander's quick filter) or `jump`, and the network views always jump (`typingFilters`). `routeTypingKey`
 (`type-to-jump-keys.ts`) is the one intercept for both, and in Filter mode `routeFilterKey` sends letters and digits
-(any printable once a pattern is on) to `quick-filter-controller.svelte.ts`; Backspace edits and Esc clears while a
-pattern is on; arrows and Enter fall through, so you navigate the filtered list. The filtering is the backend's
-(`crates/cmdr-listing/ DETAILS.md` § Quick filter), and everything the pane reads (count, rows, selection, diffs) is the
-filtered row space.
+(any printable once a pattern is on) to `quick-filter-controller.svelte.ts`; Backspace edits and the first Esc COMMITS
+while a pattern is on (see the next list); arrows and Enter fall through, so you navigate the filtered list. The
+filtering is the backend's (`crates/cmdr-listing/ DETAILS.md` § Quick filter), and everything the pane reads (count,
+rows, selection, diffs) is the filtered row space.
 
 - **One call in flight, latest pattern wins**: keystrokes that land mid-call only move `pattern`, and the loop sends
   whatever stands when the call returns. Successful bursts stay batched; refused growth is replayed one character at a
@@ -356,6 +356,19 @@ filtered row space.
   batches, and installs the response before new-space batches drain. Generation changes invalidate async selection
   reads; compare and operation snapshots require settled rows. Counts come from committed batches, so a trailing UI
   refresh never restores an old count. `listing-filter-sync.svelte.test.ts` pins both delivery orders.
+- **Two-step Esc (committed state, like Total Commander).** The first Esc keeps the filtered list but stops the badge
+  taking input (`controller.committed`, always false on an empty pattern): so Space (and Insert, Shift+arrows) select in
+  the filtered rows, and `+`/`-` keep their normal meaning, because `routeFilterKey` returns false for them. In that
+  state Esc clears, a letter/digit or Backspace uncommits and then edits as before, and the badge goes muted with no
+  caret and the tooltip "Filter kept. Esc clears it.", which `pane-status-announcer` also says through the live region
+  (the badge itself isn't one). In a ⌃S Filter session a committed pattern behaves the same: Space and every other
+  non-letter printable fall through to their commands instead of appending (intended, Decision 1: Space must select);
+  letters and Backspace re-open editing. The session's `commit` degrades to a plain clear on a Jump pattern or an empty
+  ⌃S badge, so those Esc presses behave as they always did. The committed flag lives with the pattern: `reset()` (new
+  listing) and `clear()` drop it, a refresh of the same listing keeps both: a refresh re-reads the same listing id, and
+  `quick-filter-listing.svelte.ts` resets only on a new id or network host. The selection summary needs nothing special:
+  `get_listing_stats` counts the filtered rows only (pinned by `stats_with_name_filter_counts_only_visible_rows` in
+  `crates/cmdr-listing`).
 - **The pattern belongs to its listing and its mode**: a new listing starts unfiltered (`reset()`, no IPC), and leaving
   Filter mode clears it, since in Jump mode nothing could.
 - **⌃S (`pane.quickFilter`) opens a session** (`quick-filter-session.svelte.ts`, the rules are in its header): the badge

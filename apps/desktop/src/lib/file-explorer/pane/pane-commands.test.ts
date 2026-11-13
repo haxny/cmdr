@@ -114,6 +114,9 @@ function buildPaneRef(
     appendQuickFilter: vi.fn(),
     backspaceQuickFilter: vi.fn(),
     clearQuickFilter: vi.fn(),
+    isQuickFilterCommitted: vi.fn(() => false),
+    commitQuickFilter: vi.fn(),
+    uncommitQuickFilter: vi.fn(),
     // Delegate spies
     toggleVolumeChooser: vi.fn(),
     openVolumeChooser: vi.fn(),

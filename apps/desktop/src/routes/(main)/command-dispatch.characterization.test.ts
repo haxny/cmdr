@@ -224,15 +224,15 @@ beforeEach(() => {
 // Self-checks: the dispatchable / exempt sets partition COMMAND_IDS.
 // ===========================================================================
 describe('characterization — id partition self-check', () => {
-  it('exempt set is exactly 88 ids, all real CommandIds', () => {
-    expect(EXEMPT_IDS).toHaveLength(88)
+  it('exempt set is exactly 87 ids, all real CommandIds', () => {
+    expect(EXEMPT_IDS).toHaveLength(87)
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 
   // haxny fork: upstream's 150 (v0.58.0, with `pane.quickFilter`) plus the fork's `file.editTags`, plus
   // `sync.openDialog` (Synchronize folders, ⇧F12) and `sync.openProfiles` (its profiles, from the palette).
-  it('dispatchable set is exactly 153 ids', () => {
-    expect(DISPATCHABLE_IDS).toHaveLength(153)
+  it('dispatchable set is exactly 154 ids', () => {
+    expect(DISPATCHABLE_IDS).toHaveLength(154)
   })
 
   it('dispatchable ∪ exempt = COMMAND_IDS, disjoint', () => {
@@ -884,18 +884,18 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
     explorer.closeActiveTabWithConfirmation.mockResolvedValue('closed')
 
     // (downloads.goToLatest, about.openWebsite/openUpgrade hit module mocks.)
-    await expect(handleCommandExecute('tab.close', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.edit', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.showInFinder', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.copyPath', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.copyCurrentDirectoryPath', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.copyFilename', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.getInfo', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('cloud.makeOffline', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('cloud.removeDownload', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('downloads.goToLatest', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('about.openWebsite', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('about.openUpgrade', makeCtx(explorer))).resolves.toBeUndefined()
+    await expect(handleCommandExecute('tab.close', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.edit', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.showInFinder', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.copyPath', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.copyCurrentDirectoryPath', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.copyFilename', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.getInfo', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('cloud.makeOffline', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('cloud.removeDownload', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('downloads.goToLatest', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('about.openWebsite', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('about.openUpgrade', makeCtx(explorer))).resolves.toBe('ran')
   })
 
   it('tab.close awaits the close, then awaits the window close on the last-tab branch', async () => {
@@ -998,7 +998,7 @@ describe('characterization — exempt ids (preamble-then-silent-no-op)', () => {
     const explorer = makeExplorerSpy()
     const ctx = makeCtx(explorer)
 
-    await expect(handleCommandExecute(id, ctx)).resolves.toBeUndefined()
+    await expect(handleCommandExecute(id, ctx)).resolves.toBe('ran')
 
     // Preamble ran: log + breadcrumb.
     expect(logInfo).toHaveBeenCalledExactlyOnceWith(id)
@@ -1042,9 +1042,9 @@ describe('characterization — every dispatchable id dispatches without throwing
     const ctx = makeCtx(explorer)
     const args = ARGS[id]
     if (args === undefined) {
-      await expect(handleCommandExecute(id, ctx)).resolves.toBeUndefined()
+      await expect(handleCommandExecute(id, ctx)).resolves.toBe('ran')
     } else {
-      await expect(handleCommandExecute(id, ctx, args as never)).resolves.toBeUndefined()
+      await expect(handleCommandExecute(id, ctx, args as never)).resolves.toBe('ran')
     }
     expect(logInfo).toHaveBeenCalledWith(id)
   })

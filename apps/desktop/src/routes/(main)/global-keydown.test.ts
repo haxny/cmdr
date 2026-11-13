@@ -61,6 +61,34 @@ describe('resolveGlobalKeyAction', () => {
     destroyShortcutDispatch()
   })
 
+  describe('the command line on ⌘L', () => {
+    it('opens with nothing in the way', () => {
+      expect(resolveGlobalKeyAction(cmd('l'), NOTHING_OPEN)).toEqual({
+        kind: 'dispatch',
+        commandId: 'pane.commandLine',
+      })
+    })
+
+    // The focused command line counts as a dialog (`+page.svelte` § `dialogsOnScreen`): ⌘⌫ / ⌥⌘⌫ typed
+    // there edit its text and never reach Move to Trash or Delete permanently.
+    it('leaves ⌘⌫ and ⌥⌘⌫ to the text while the command line holds focus', () => {
+      cleanupFocus = focus('input')
+      expect(resolveGlobalKeyAction(cmd('Backspace'), DIALOG_OPEN)).toEqual({ kind: 'ignore' })
+      const optCmd = new KeyboardEvent('keydown', { key: 'Backspace', metaKey: true, altKey: true })
+      expect(resolveGlobalKeyAction(optCmd, DIALOG_OPEN)).toEqual({ kind: 'ignore' })
+      expect(resolveGlobalKeyAction(cmd('Backspace'), NOTHING_OPEN)).toEqual({
+        kind: 'dispatch',
+        commandId: 'file.delete',
+      })
+    })
+
+    // An inline rename counts as a dialog (`+page.svelte` § `isExplorerOverlayOpen`), so the rename keeps ⌘L,
+    // and so does the Sync folders dialog, whose own keydown makes ⌘L "copy to the right" (`sync-keys.ts`).
+    it('does nothing while renaming or with a dialog open', () => {
+      expect(resolveGlobalKeyAction(cmd('l'), DIALOG_OPEN)).not.toEqual(expect.objectContaining({ kind: 'dispatch' }))
+    })
+  })
+
   describe('with nothing open', () => {
     it('dispatches the command bound to the combo', () => {
       expect(resolveGlobalKeyAction(cmd('v'), NOTHING_OPEN)).toEqual({ kind: 'dispatch', commandId: 'edit.paste' })

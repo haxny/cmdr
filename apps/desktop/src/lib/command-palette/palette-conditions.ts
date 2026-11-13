@@ -1,0 +1,25 @@
+/**
+ * Whether each conditional palette row applies right now. Shared by the palette and the command line, so a
+ * row the palette hides can't be run by name from the line either.
+ */
+import type { PaletteCondition } from '#lib/commands/index.js'
+import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
+import { capabilitiesForPane } from '#lib/file-explorer/pane/volume-capabilities.js'
+import { isTrashUndoAvailable } from '#lib/file-operations/delete/trash-undo.js'
+import { getSetting } from '#lib/settings/index.js'
+
+/**
+ * A record, so a new `PaletteCondition` doesn't compile until it's answered here. Read through the focused
+ * pane's routed kind, so an archive's insides on a bucket don't count.
+ */
+const PALETTE_CONDITIONS: Record<PaletteCondition, () => boolean> = {
+  focusedPaneSharesLinks: () => capabilitiesForPane(getFocusedPaneVolumeId(), getFocusedPanePath()).canShareLinks,
+  // Like the greyed-out Edit menu item: a row that could only do nothing isn't offered.
+  trashUndoAvailable: isTrashUndoAvailable,
+  // Fork: Edit tags is offered only while the opt-in tag editor setting is on.
+  tagEditorOn: () => getSetting('multiRename.tagEditor'),
+}
+
+export function paletteConditionHolds(condition: PaletteCondition): boolean {
+  return PALETTE_CONDITIONS[condition]()
+}

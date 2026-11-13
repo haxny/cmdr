@@ -5,6 +5,8 @@ VS Code/Spotlight-style modal for searching and executing app commands via fuzzy
 ## Module map
 
 - **`CommandPalette.svelte`**: modal UI (keyboard nav, mouse hover, fuzzy-highlighted results, recents on empty query).
+- **`palette-conditions.ts`**: `paletteConditionHolds`, which conditional rows apply now; the command line reads it too,
+  so both surfaces agree.
 - **`CommandPalette.test.ts`** / **`CommandPalette.a11y.test.ts`**: Vitest tests with mocked `#lib/commands` and
   `#lib/app-status-store`.
 

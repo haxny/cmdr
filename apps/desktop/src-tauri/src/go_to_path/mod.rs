@@ -46,6 +46,8 @@
 //!   `/Users/x/Foo` and `/Users/x/foo` show as two entries. Worst case: a
 //!   duplicate-looking row. We don't `canonicalize()` (reasons above) to fix it.
 
+pub mod command_line_history;
+pub mod complete;
 pub mod history;
 
 use std::path::{Component, Path, PathBuf};
@@ -53,6 +55,8 @@ use std::path::{Component, Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::commands::file_system::expand_tilde;
+
+pub use complete::complete;
 
 /// The outcome of resolving a typed "go to path" input against the local
 /// filesystem. The variant is the contract the frontend branches on; never
@@ -124,6 +128,21 @@ fn nearest_existing_ancestor(path: &Path) -> PathBuf {
     }
 }
 
+/// Turns typed input into a lexically normalized path: expands a leading `~`,
+/// joins a relative input against `base_dir`, then drops `.` / resolves `..`.
+/// Shared by [`resolve`] and [`complete`] so jumping and Tab completion read
+/// the input identically. Touches no disk.
+fn resolve_input_path(input: &str, base_dir: &str) -> PathBuf {
+    let expanded = expand_tilde(input);
+    let expanded_path = Path::new(&expanded);
+    let joined = if expanded_path.is_absolute() {
+        expanded_path.to_path_buf()
+    } else {
+        Path::new(base_dir).join(expanded_path)
+    };
+    lexical_normalize(&joined)
+}
+
 /// Resolves a typed input against `base_dir` into a [`GoToPathResolution`].
 ///
 /// Pure: no `AppHandle`, no IPC. The disk is only read via `exists` / `metadata`
@@ -137,16 +156,7 @@ pub fn resolve(input: &str, base_dir: &str) -> GoToPathResolution {
         };
     }
 
-    // Expand `~` first, then join relative inputs against the focused pane's dir.
-    let expanded = expand_tilde(trimmed);
-    let expanded_path = Path::new(&expanded);
-    let joined = if expanded_path.is_absolute() {
-        expanded_path.to_path_buf()
-    } else {
-        Path::new(base_dir).join(expanded_path)
-    };
-
-    let normalized = lexical_normalize(&joined);
+    let normalized = resolve_input_path(trimmed, base_dir);
     let normalized_str = normalized.to_string_lossy().to_string();
 
     // A path that crosses into a supported archive is browsed as a folder, even

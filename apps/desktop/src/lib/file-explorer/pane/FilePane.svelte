@@ -25,6 +25,7 @@
     import { createListingUpdateQueue } from './listing-update-queue'
     import { maybeShowQuickFilterIntro } from './quick-filter-intro'
     import { createQuickFilterSession } from './quick-filter-session.svelte'
+    import { resetQuickFilterOnNewListing } from './quick-filter-listing.svelte'
     import type { ViewMode } from '#lib/app-status-store.js'
     import type { CommandId } from '#lib/commands/index.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
@@ -89,6 +90,7 @@
     import { volumeScheme } from '#lib/volume-scheme.js'
     import { getPaneTintBg, getPaneTintName } from './volume-tint.svelte'
     import { createCursorNavKeys } from './cursor-nav-keys'
+    import { openCommandLine } from '#lib/command-line/command-line-state.svelte.js'
     import { typingFilters } from './type-to-jump-keys'
     import { createSearchPaneKeys } from './search-pane-keys'
     import { computeHasParent, effectiveVolumeRootFor } from './has-parent'
@@ -985,18 +987,28 @@
     export function clearQuickFilter(): void {
         quickFilterSession.clear()
     }
+    export function isQuickFilterCommitted(): boolean {
+        return quickFilterSession.committed
+    }
+    export function commitQuickFilter(): void {
+        quickFilterSession.commit()
+    }
+    export function uncommitQuickFilter(): void {
+        quickFilterSession.uncommit()
+    }
     export function cycleQuickFilter(): void {
         if (!rename.active) quickFilterSession.cycle()
     }
 
-    // A pattern belongs to its listing; a new one starts unfiltered on the backend. A network
-    // view has no listing, so its session goes with the list it was opened on.
-    $effect(() => {
-        dependOn(listingId, networkHost.host)
-        untrack(() => {
+    // A pattern belongs to its listing; a new one starts unfiltered on the backend, a refresh of the
+    // same one keeps it. A network view has no listing, so its session goes with its host.
+    resetQuickFilterOnNewListing({
+        getListingId: () => listingId,
+        getNetworkHost: () => networkHost.host,
+        onNewListing: () => {
             quickFilter.reset()
             quickFilterSession.end()
-        })
+        },
     })
 
     // Changing the setting ends a session, and leaving Filter mode takes its pattern along: in
@@ -1564,7 +1576,8 @@
     createPaneStatusAnnouncer({ announce: (message) => { announcer?.announce(message) }, read: () => ({ isFocused,
         location: currentPath, loading: loading && paneViewKind === 'normal', hasError: !!(friendlyError || error),
         entryCount: listingEntryCount, selectedCount: selection.selectedIndices.size,
-        filterPattern: quickFilter.isActive() ? quickFilter.pattern : null }) })
+        filterPattern: quickFilter.isActive() ? quickFilter.pattern : null,
+        filterCommitted: quickFilter.committed }) })
 
     // Effective total count includes ".." entry if not at root.
     // For search-results panes, the snapshot owns the count (the backend
@@ -1677,6 +1690,7 @@
         getEffectiveTotalCount: () => effectiveTotalCount,
         getBriefListRef: () => briefListRef,
         getFullListRef: () => fullListRef,
+        openCommandLine,
     })
 
     /** The list view on screen, for row reads and scrolling. */
@@ -2173,7 +2187,8 @@
             visible={quickFilter.isActive() || quickFilterSession.kind === 'filter'}
             stale={false}
             kind="filter"
-            caret={quickFilterSession.kind === 'filter'}
+            caret={quickFilterSession.kind === 'filter' && !quickFilter.committed}
+            committed={quickFilter.committed}
             onClear={quickFilterSession.clear}
         />
         {#if unreachable}

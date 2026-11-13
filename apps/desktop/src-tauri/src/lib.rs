@@ -599,6 +599,7 @@ pub fn run() {
 
             // Same for recent paths (Go to path dialog history).
             go_to_path::history::RECENT_PATHS.load(app.handle());
+            go_to_path::command_line_history::COMMAND_LINE_HISTORY.load(app.handle());
 
             // Load manually-added servers and inject into discovery state
             #[cfg(any(target_os = "macos", target_os = "linux"))]

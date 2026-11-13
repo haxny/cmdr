@@ -3818,6 +3818,12 @@ export const commands = {
    */
   resolveGoToPath: (input: string, baseDir: string) =>
     typedError<GoToPathResolution, DeadlineError>(__TAURI_INVOKE('resolve_go_to_path', { input, baseDir })),
+  /**
+   *  Folder names completing `input` for `cd` Tab completion (see `go_to_path::complete`).
+   *  Reads a directory, so it shares the blocking pool and 2s deadline with resolve.
+   */
+  completeGoToPath: (input: string, baseDir: string) =>
+    typedError<string[], DeadlineError>(__TAURI_INVOKE('complete_go_to_path', { input, baseDir })),
   // Reads the persisted recent-path entries (newest first).
   getRecentPaths: () => __TAURI_INVOKE<RecentPathEntry[]>('get_recent_paths'),
   /**
@@ -3829,6 +3835,14 @@ export const commands = {
   removeRecentPath: (id: string) => typedError<null, string>(__TAURI_INVOKE('remove_recent_path', { id })),
   // Clears every recent-path entry.
   clearRecentPaths: () => typedError<null, string>(__TAURI_INVOKE('clear_recent_paths')),
+  // Reads the command line's persisted history (newest first).
+  getCommandLineHistory: () => __TAURI_INVOKE<CommandLineHistoryEntry[]>('get_command_line_history'),
+  /**
+   *  Adds a command-line entry. Dedupes by text, moves the match to the top, and
+   *  trims to the fixed cap.
+   */
+  addCommandLineHistory: (entry: CommandLineHistoryEntry) =>
+    typedError<null, string>(__TAURI_INVOKE('add_command_line_history', { entry })),
   /**
    *  Adds a favorite for `path`, on the volume the add gate names. When `name` is omitted, the label
    *  defaults to the path's file name. A re-add of the same folder on the same volume moves the
@@ -7803,6 +7817,15 @@ export type CloudAiConsentWriteError =
   | { kind: 'storeUnavailable' }
   // `main.db` refused the write. `detail` is for logs only.
   | { kind: 'storeRefused'; detail: string }
+
+// A single command-line history entry, persisted verbatim.
+export type CommandLineHistoryEntry = {
+  id: string
+  // Unix epoch milliseconds.
+  timestamp: number
+  // The line in its canonical form (`cd <path>` or the command's display name), never raw input.
+  text: string
+}
 
 // What [`count_all`] decided for a listing.
 export type CommitCountPass =
@@ -20219,6 +20242,8 @@ export type StateFile =
   | 'favorites'
   // The Go to path dialog's recent paths.
   | 'go_to_path_history'
+  // The command line's typed history.
+  | 'command_line_history'
   // The search dialog's recent queries.
   | 'search_history'
   // The Selection dialog's recent selections.

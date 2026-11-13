@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { FilePaneAPI } from './types'
 import { createKeyDispatch, isTypingInInput, type KeyDispatchDeps } from './key-dispatch'
 import { focusActivePane } from './active-pane-focus'
+import { createCursorNavKeys } from './cursor-nav-keys'
 
 function makePaneRef(overrides: Record<string, unknown> = {}) {
   return {
@@ -17,6 +18,9 @@ function makePaneRef(overrides: Record<string, unknown> = {}) {
     appendQuickFilter: vi.fn(),
     backspaceQuickFilter: vi.fn(),
     clearQuickFilter: vi.fn(),
+    isQuickFilterCommitted: vi.fn(() => false),
+    commitQuickFilter: vi.fn(),
+    uncommitQuickFilter: vi.fn(),
     handleKeyDown: vi.fn(),
     handleKeyUp: vi.fn(),
     focusList: vi.fn(() => false),
@@ -104,6 +108,39 @@ describe('createKeyDispatch', () => {
 
     expect(left.handleJumpKeystroke).toHaveBeenCalledWith('-')
     expect(left.handleKeyDown).not.toHaveBeenCalled()
+  })
+
+  // Review Focus 3: → is a filter fall-through key; in the Full view the pane turns it into
+  // "open the command line" (`cursor-nav-keys.ts`), so the filter must come out untouched.
+  it('ArrowRight with an uncommitted quick filter opens the line and keeps the pattern', () => {
+    // The pane's real Full-view handler behind the routing, so the test sees the line open.
+    const openCommandLine = vi.fn()
+    const cursorNav = createCursorNavKeys({
+      getCursorIndex: () => 0,
+      applyCursor: vi.fn(),
+      extendSelection: vi.fn(),
+      getHasParent: () => false,
+      getEffectiveTotalCount: () => 3,
+      getBriefListRef: () => undefined,
+      getFullListRef: () => undefined,
+      openCommandLine,
+    })
+    const left = makePaneRef({
+      isQuickFilterMode: vi.fn(() => true),
+      isQuickFilterActive: vi.fn(() => true),
+      handleKeyDown: vi.fn((event: KeyboardEvent) => cursorNav.handleFullModeKeys(event)),
+    })
+    const kd = setup({ left })
+    const e = keyEvent('ArrowRight')
+
+    kd.handleKeyDown(e)
+
+    expect(openCommandLine).toHaveBeenCalledOnce()
+    expect(left.clearQuickFilter).not.toHaveBeenCalled()
+    expect(left.commitQuickFilter).not.toHaveBeenCalled()
+    expect(left.uncommitQuickFilter).not.toHaveBeenCalled()
+    expect(left.appendQuickFilter).not.toHaveBeenCalled()
+    expect(left.backspaceQuickFilter).not.toHaveBeenCalled()
   })
 
   it('a reset key clears the jump buffer and still forwards to the pane', () => {

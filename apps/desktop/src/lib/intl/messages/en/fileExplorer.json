@@ -3096,7 +3096,11 @@
   },
   "fileExplorer.quickFilter.clear": "Clear filter",
   "@fileExplorer.quickFilter.clear": {
-    "description": "Accessible name and tooltip-less label of the small × on the \"Filter: …\" badge in a pane's corner. Clicking it shows every file again (same as Esc)."
+    "description": "Accessible name and tooltip-less label of the small × on the \"Filter: …\" badge in a pane's corner. Clicking it shows every file again at any time, whether or not the filter was kept with the first Esc (same as pressing Esc a second time)."
+  },
+  "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
+  "@fileExplorer.quickFilter.committedHint": {
+    "description": "Tooltip and screen-reader text of the \"Filter: …\" badge after the first Esc. The pane still shows only the matching files so the person can select among them (Space, Insert), and the badge no longer takes typing. A second Esc clears the filter and shows every file again."
   },
   "fileExplorer.quickFilter.intro.title": "Typing filtered this pane",
   "@fileExplorer.quickFilter.intro.title": {
@@ -3106,9 +3110,9 @@
   "@fileExplorer.quickFilter.intro.body": {
     "description": "Body line of the same toast. Shown once, the first time typing in a pane filters it (Filter is the default typing mode)."
   },
-  "fileExplorer.quickFilter.intro.escape": "Press Esc to see all your files again.",
+  "fileExplorer.quickFilter.intro.escape": "Press Esc to keep the filtered list, then Esc again to see all your files.",
   "@fileExplorer.quickFilter.intro.escape": {
-    "description": "Emphasized line of the same toast: how to undo the filter. \"Esc\" is the Escape key; use the key name your macOS keyboard shows. Shown once, the first time typing in a pane filters it (Filter is the default typing mode)."
+    "description": "Emphasized line of the same toast: how to leave the filter. The first Esc keeps the filtered list so the person can select in it, the second Esc clears the filter. \"Esc\" is the Escape key; use the key name your macOS keyboard shows. Shown once, the first time typing in a pane filters it (Filter is the default typing mode)."
   },
   "fileExplorer.quickFilter.intro.jumpNote": "Prefer moving the cursor to a matching name without hiding anything? Switch to Jump, here or in Settings.",
   "@fileExplorer.quickFilter.intro.jumpNote": {
@@ -3184,5 +3188,64 @@
   "fileExplorer.smbLinkConsent.notNow": "Not now",
   "@fileExplorer.smbLinkConsent.notNow": {
     "description": "The dialog’s cancel button. Nothing is sent, and it will ask again next time."
+  },
+
+  "fileExplorer.commandLine.ariaLabel": "Command line",
+  "@fileExplorer.commandLine.ariaLabel": {
+    "description": "Accessibility label (read by screen readers) for the one-line text field under the two file panes, where the user types cd and a folder path, or a Cmdr command name."
+  },
+
+  "fileExplorer.commandLine.placeholder": "cd to a folder, or a command name",
+  "@fileExplorer.commandLine.placeholder": {
+    "description": "Placeholder in the empty command line under the panes. \"cd\" is the literal command (change directory) and stays untranslated."
+  },
+
+  "fileExplorer.commandLine.hint.runs": "Enter runs: {label}",
+  "@fileExplorer.commandLine.hint.runs": {
+    "description": "Hint above the command line when the typed text exactly names a command: pressing Enter runs it. \"Enter\" is the key.",
+    "placeholders": {
+      "label": "the command's name, for example \"Show hidden files\""
+    }
+  },
+
+  "fileExplorer.commandLine.hint.suggest": "Did you mean {label}? Press Tab.",
+  "@fileExplorer.commandLine.hint.suggest": {
+    "description": "Hint above the command line when the typed text is close to a command name but not exact. Enter does nothing; Tab fills in the name, then Enter runs it. \"Tab\" is the key.",
+    "placeholders": {
+      "label": "the closest command's name, for example \"About Cmdr\""
+    }
+  },
+
+  "fileExplorer.commandLine.hint.shell": "Cmdr doesn’t run shell commands. Open a terminal here with {shortcut}.",
+  "@fileExplorer.commandLine.hint.shell": {
+    "description": "Hint above the command line after the user typed something that looks like a shell command (sudo, pipes, and so on) and pressed Enter. Cmdr refuses and points to the \"Open terminal here\" command.",
+    "placeholders": {
+      "shortcut": "the keyboard shortcut of \"Open terminal here\", for example F9"
+    }
+  },
+
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use “Open terminal here” instead.",
+  "@fileExplorer.commandLine.hint.shellNoShortcut": {
+    "description": "Same as commandLine.hint.shell, when \"Open terminal here\" has no keyboard shortcut. Use the same words as commands.fileOpenTerminalHere.label."
+  },
+
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches.",
+  "@fileExplorer.commandLine.hint.unknown": {
+    "description": "Hint above the command line after the user pressed Enter on text that is neither cd nor the name of a Cmdr command."
+  },
+
+  "fileExplorer.commandLine.hint.commandRefused": "That command isn’t available right now.",
+  "@fileExplorer.commandLine.hint.commandRefused": {
+    "description": "Hint above the command line after the user pressed Enter on an exact command name, but Cmdr couldn't run that command right now (for example a dialog is in the way, or the current folder doesn't support it). The line stays open with the text."
+  },
+
+  "fileExplorer.commandLine.hint.cdFailed": "Cmdr couldn’t go to that folder.",
+  "@fileExplorer.commandLine.hint.cdFailed": {
+    "description": "Hint above the command line after the user pressed Enter on cd and a path, and the pane couldn't open it (the path doesn't exist, the drive didn't answer in time, or the pane refused). The line stays open with the text so the user can fix the path."
+  },
+
+  "fileExplorer.commandLine.hint.notLocal": "Tab completion works on local folders.",
+  "@fileExplorer.commandLine.hint.notLocal": {
+    "description": "Hint above the command line after the user pressed Tab to complete a folder name while the pane shows a server, a phone, a cloud bucket, or the inside of an archive: completing names only works for folders on this Mac. \"Tab\" is the key."
   }
 }

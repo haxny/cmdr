@@ -426,11 +426,14 @@ the middle button included, is handed straight back.
 
 ## What `dialogsOnScreen()` is made of
 
-What the dialog gate reads, through `resolveGlobalKeyAction` and the core's `ctx.getDialogsOnScreen()`. Three arms,
+What the dialog gate reads, through `resolveGlobalKeyAction` and the core's `ctx.getDialogsOnScreen()`. Four arms,
 reported as two flags (the palette apart, because it never blocks its own rows), and the shape of the list is the point:
 
 ```ts
-{ dialogOpen: isAnySoftDialogOpen() || isExplorerOverlayOpen(), paletteOpen: showCommandPalette }
+{
+  dialogOpen: isAnySoftDialogOpen() || isExplorerOverlayOpen() || isCommandLineFocused(),
+  paletteOpen: showCommandPalette,
+}
 ```
 
 **`isAnySoftDialogOpen()` (`#lib/ui/open-dialogs.svelte`) covers every registered soft dialog**, roughly 35 of them in
@@ -448,6 +451,13 @@ to `ignore`, and walks backwards normally, which is the asymmetry that gives thi
 the command palette (its own overlay, never a `ModalDialog`) and the explorer's own overlays (inline rename, the volume
 chooser, a confirmation). `#lib/dialog-gallery/gallery-registry.ts`'s `UNREGISTERED_OVERLAY_ENTRIES` is the standing
 list of modal-looking things outside the registry, and it holds exactly those two.
+
+**The focused command line is the fourth arm** (`#lib/command-line/command-line-state.svelte.ts`). A keystroke typed
+there is a text edit, and ⌘⌫ ("delete to line start") is also Move to Trash: counting the focused line as in the way
+refuses every `BLOCKED_BY_DIALOGS` command by the keyboard and as a native-menu accelerator, while app-wide and
+text-editing commands keep running by their own rule. A click is not a text edit: the `explorer` and `mouse` dispatchers
+call `leaveCommandLineFor(source)` first, which closes a focused line, so an F-key bar click (whose mousedown keeps
+focus in the line) still runs. `#lib/command-line/DETAILS.md` § Decision: modifier combos stay in the bar.
 
 **No same-tick guard is needed**, unlike `anyDialogOpen()` in `#lib/file-explorer/pane/dialog-state.svelte.ts`, which
 keeps local flags for the window between `show* = true` and the mount that registers it. Every dispatch starts in an

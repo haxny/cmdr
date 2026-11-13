@@ -25,6 +25,14 @@ Depth and rationale. `CLAUDE.md` holds the must-knows; the decision rationale an
   open an Add sheet instead of the server. Handle-less, through `config::standalone_app_data_dir()`, the dir the
   app-bound facade resolves too.
 
+- **Completion matches like the panes sort.** `complete` compares names NFC-normalized and lowercased, so a typed `č`
+  (NFC) finds a folder stored as `c` + combining caron (NFD: older HFS+, zips, SMB shares), and returns the on-disk
+  spelling. Candidates are ordered with the panes' `NameCollator` (the caller passes it), byte order breaking ties, and
+  capped at 50. The name filter runs before any type check; a plain entry's type comes with the directory read, and
+  only a symlink pays a `metadata` (followed, so a broken link drops out). The scan stops after 20,000 entries so an
+  empty prefix in a huge network folder stays inside the 2 s deadline. A bare `~` completes to `~/`. The frontend asks
+  only on a pane whose folders are on this Mac (`local` or a mounted `smb` share): the read is always the local disk.
+
 ## v1 limitations
 
 - **Relative paths on a non-local pane.** `base_dir` is the focused pane's path; if that pane is on MTP/SMB, a relative
