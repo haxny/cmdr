@@ -25,6 +25,7 @@
     import { createListingUpdateQueue } from './listing-update-queue'
     import { maybeShowQuickFilterIntro } from './quick-filter-intro'
     import { createQuickFilterSession } from './quick-filter-session.svelte'
+    import { resetQuickFilterOnNewListing } from './quick-filter-listing.svelte'
     import type { ViewMode } from '#lib/app-status-store.js'
     import type { CommandId } from '#lib/commands/index.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
@@ -999,14 +1000,15 @@
         if (!rename.active) quickFilterSession.cycle()
     }
 
-    // A pattern belongs to its listing; a new one starts unfiltered on the backend. A network
-    // view has no listing, so its session goes with the list it was opened on.
-    $effect(() => {
-        dependOn(listingId, networkHost.host)
-        untrack(() => {
+    // A pattern belongs to its listing; a new one starts unfiltered on the backend, a refresh of the
+    // same one keeps it. A network view has no listing, so its session goes with its host.
+    resetQuickFilterOnNewListing({
+        getListingId: () => listingId,
+        getNetworkHost: () => networkHost.host,
+        onNewListing: () => {
             quickFilter.reset()
             quickFilterSession.end()
-        })
+        },
     })
 
     // Changing the setting ends a session, and leaving Filter mode takes its pattern along: in

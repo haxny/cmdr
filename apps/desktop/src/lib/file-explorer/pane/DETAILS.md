@@ -365,7 +365,8 @@ rows, selection, diffs) is the filtered row space.
   non-letter printable fall through to their commands instead of appending (intended, Decision 1: Space must select);
   letters and Backspace re-open editing. The session's `commit` degrades to a plain clear on a Jump pattern or an empty
   ⌃S badge, so those Esc presses behave as they always did. The committed flag lives with the pattern: `reset()` (new
-  listing) and `clear()` drop it, a refresh of the same listing keeps both. The selection summary needs nothing special:
+  listing) and `clear()` drop it, a refresh of the same listing keeps both: a refresh re-reads the same listing id, and
+  `quick-filter-listing.svelte.ts` resets only on a new id or network host. The selection summary needs nothing special:
   `get_listing_stats` counts the filtered rows only (pinned by `stats_with_name_filter_counts_only_visible_rows` in
   `crates/cmdr-listing`).
 - **The pattern belongs to its listing and its mode**: a new listing starts unfiltered (`reset()`, no IPC), and leaving
