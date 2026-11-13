@@ -44,6 +44,8 @@
         place?: EditorPlace
         /** Why `text` can't be sent as it is, or `null` when it can. Enter then keeps the box open with the words. */
         blockedHint?: (text: string) => string | null
+        /** A secondary line under the box that follows the typing (e.g. how many values), or `null` for none. */
+        hintOf?: (text: string) => string | null
         /** Called with the typed text, only when it differs from `value`. */
         onCommit: (text: string) => void | Promise<void>
         /**
@@ -64,6 +66,7 @@
         describedBy,
         place,
         blockedHint,
+        hintOf,
         onCommit,
         onClose,
     }: Props = $props()
@@ -72,6 +75,7 @@
     const uid = $props.id()
     const hintId = `${uid}-hint`
     const keysId = `${uid}-keys`
+    const noteId = `${uid}-note`
     const tall = $derived(multiline || large)
 
     let draft = $state(untrack(() => seed ?? value))
@@ -82,8 +86,16 @@
     /** The box opened empty for a dead key and nothing was typed: closing it sends nothing (it never clears the row). */
     let untouched = untrack(() => seed === '')
 
+    const note = $derived(hintOf?.(draft) ?? null)
     const describedByAll = $derived(
-        [describedBy, large ? keysId : undefined, hint === null ? undefined : hintId].filter(Boolean).join(' ') || undefined,
+        [
+            describedBy,
+            large ? keysId : undefined,
+            note === null ? undefined : noteId,
+            hint === null ? undefined : hintId,
+        ]
+            .filter(Boolean)
+            .join(' ') || undefined,
     )
 
     /** Brings the whole frame (box and hint) into the scroller's view. jsdom has no `scrollIntoView`. */
@@ -255,6 +267,9 @@
             {tString(multiline ? 'multiRename.tags.editor.largeKeysLine' : 'multiRename.tags.editor.largeKeys')}
         </p>
     {/if}
+    {#if note !== null}
+        <p class="tag-value-note" id={noteId}>{note}</p>
+    {/if}
     {#if hint !== null}
         <p class="tag-value-hint" id={hintId} role="status">{hint}</p>
     {/if}
@@ -337,6 +352,15 @@
     .tag-value-keys {
         margin: 0;
         padding: var(--spacing-xxs) var(--spacing-sm);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        line-height: var(--font-line-height-normal);
+        white-space: normal;
+    }
+
+    .tag-value-note {
+        margin: var(--spacing-xxs) 0 0;
+        padding: 0 var(--spacing-xs);
         color: var(--color-text-secondary);
         font-size: var(--font-size-sm);
         line-height: var(--font-line-height-normal);

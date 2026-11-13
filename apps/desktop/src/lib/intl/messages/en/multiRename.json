@@ -2876,5 +2876,13 @@
     "placeholders": {
       "countText": "how many files, ready to drop into the sentence"
     }
+  },
+  "multiRename.tags.editor.multiHint": "Separate several values with ;",
+  "@multiRename.tags.editor.multiHint": {
+    "description": "Line under the box when you edit a field that can hold several values (Artist, Composer, Performer, Genre) in the tag editor window, while the text holds only one value. Tells you how to add another: type a semicolon between them. Keep the semicolon as it is."
+  },
+  "multiRename.tags.editor.valueCount": "{count, plural, one {# value} other {# values}}: {list}",
+  "@multiRename.tags.editor.valueCount": {
+    "description": "Line under the box when you edit a field that can hold several values (Artist, Composer, Performer, Genre) in the tag editor window, once the text holds more than one. {count} is how many values the text splits into, {list} the values themselves separated by a middle dot."
   }
 }

@@ -22,6 +22,18 @@ describe('TagValueEditor a11y', () => {
     await expectNoA11yViolations(mounted.root)
   })
 
+  it('a multi-value box with its value count line has no violations', async () => {
+    const mounted = await mountInto(TagValueEditor, {
+      value: 'A; B',
+      ariaLabel: 'Composer for all files',
+      hintOf: () => '2 values: A · B',
+      onCommit: () => {},
+      onClose: () => {},
+    })
+    cleanup = mounted.cleanup
+    await expectNoA11yViolations(mounted.root)
+  })
+
   it('a multiline invalid value has no violations', async () => {
     const mounted = await mountInto(TagValueEditor, {
       value: 'Line one',

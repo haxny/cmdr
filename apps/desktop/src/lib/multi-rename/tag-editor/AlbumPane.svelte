@@ -23,7 +23,7 @@
     import { FIELD_LABELS } from './field-labels'
     import { editorBox, needsLargeEditor, onResize, paneCursorMove, revealRow, visibleRowCount, type EditorPlace } from './pane-cursor'
     import './tag-pane.css'
-    import { formatFieldValue, isMultiLineField, multipleText, parseSharedEdit, sharedEditHint } from './shared-field-input'
+    import { formatFieldValue, isMultiLineField, isMultiValueField, multipleText, parseSharedEdit, sharedEditBlock, sharedEditHint, valueCountHint } from './shared-field-input'
     import { useScrollBoxSize, type ScrollBoxSize } from '#lib/utils/scroll-box-size-action.js'
     import TagValueEditor from './TagValueEditor.svelte'
     import type { TagsCommandId } from './tags-function-keys'
@@ -302,6 +302,9 @@
                 describedBy={row.invalid ? DATE_HINT_ID : undefined}
                 place={editing.place}
                 blockedHint={(typed: string) => sharedEditHint(typed, row.more)}
+                hintOf={isMultiValueField(row.field)
+                    ? (typed: string) => (sharedEditBlock(typed, row.more) === null ? valueCountHint(row.field, typed) : null)
+                    : undefined}
                 onCommit={(typed: string) => commit(row, typed)}
                 onClose={closeEditor}
             />

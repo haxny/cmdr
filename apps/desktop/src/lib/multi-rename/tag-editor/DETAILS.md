@@ -201,12 +201,17 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   distinct values joined by "; " without the marker; Tracks: the active cell, # or Title; an empty field copies ""), Cut
   copies then empties it as Delete does (not when the copy didn't go through), and Paste sets the clipboard's plain text
   (`field-clipboard.ts`: one trailing line break dropped; a one-line field takes the first line, a multi-value field
-  joins the lines with "; "; Comment and Description keep them) on the Album row in Clear's scope, or on the Tracks
-  cursor row, or on every selected row when several are and the cursor is on one. Each is a pending edit (⌘Z). The
-  clipboard goes through the backend (`copyToClipboard`, `readClipboardText`), ❌ not `navigator.clipboard`: the menu's
-  action is no user gesture in the page, so WebKit would refuse the read or show its Paste callout. A read that fails, a
-  clipboard with no text (or only blanks), and text over the field's limit (`pasteRefusal`: 64 KiB for Comment and
-  Description, 4 KiB for the rest) say so in the status line and change nothing.
+  joins the lines with "; " and splits on ";" with any spaces, "A;B" being two values, never on a comma; Comment and
+  Description keep them) on the Album row in Clear's scope, or on the Tracks cursor row, or on every selected row when
+  several are and the cursor is on one. Each is a pending edit (⌘Z). The clipboard goes through the backend
+  (`copyToClipboard`, `readClipboardText`), ❌ not `navigator.clipboard`: the menu's action is no user gesture in the
+  page, so WebKit would refuse the read or show its Paste callout. A read that fails, a clipboard with no text (or only
+  blanks), and text over the field's limit (`pasteRefusal`: 64 KiB for Comment and Description, 4 KiB for the rest) say
+  so in the status line and change nothing.
+- **Several values in one box**: a multi-value field's text splits on ";" with any spaces (`MULTI_SPLIT`,
+  `parseFieldText`), and its editor says under the box how many values it reads (`valueCountHint`, `TagValueEditor`'s
+  `hintOf`) or how to add one. Format field on a multi-value field (backend `text_tools.rs`) copies a lone
+  `[=tag.<multi-value field>]` value by value and splits any other rendered text on ";".
 - **Why edits are keyed by path**: the session's order can change under the view; every edit stays with its file.
   `open()` fetches the view again (`openTagEditor(id)`, never a restart) when asked, so the list follows the order; the
   unwritten edits live in the backend session and come back with it. A view answer older than one already shown is

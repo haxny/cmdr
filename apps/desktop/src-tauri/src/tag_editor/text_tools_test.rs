@@ -275,6 +275,55 @@ fn format_reads_n_of_m_track_and_disc_as_n() {
     close_rename(&id);
 }
 
+fn same(values: &[&str]) -> SharedValue {
+    SharedValue::Same(values.iter().map(ToString::to_string).collect())
+}
+
+#[test]
+fn format_copies_a_multi_value_field_as_separate_values() {
+    let (_dir, _listing, id) = album("tag-text-multi-copy");
+    open(&id, false).expect("opens");
+    edit(&id, vec![set_all(TagField::Composer, &["A", "B"])]).expect("sets the composers");
+    let view = run(&id, format(TagField::Performer, "[=tag.composer]"), None).expect("formats");
+    assert_eq!(shared(&view, TagField::Performer), &same(&["A", "B"]));
+    close(&id);
+    close_rename(&id);
+}
+
+#[test]
+fn format_splits_a_rendered_multi_value_result_on_semicolons() {
+    let (_dir, _listing, id) = album("tag-text-multi-split");
+    open(&id, false).expect("opens");
+    edit(&id, vec![set_all(TagField::Comment, &["A; B"])]).expect("sets the comment");
+    let view = run(&id, format(TagField::Performer, "[=tag.comment]"), None).expect("formats");
+    assert_eq!(shared(&view, TagField::Performer), &same(&["A", "B"]));
+    let view = run(&id, format(TagField::Title, "[=tag.comment]"), None).expect("formats");
+    assert_eq!(titles(&view), vec![Some("A; B"), Some("A; B"), Some("A; B")]);
+    close(&id);
+    close_rename(&id);
+}
+
+#[test]
+fn format_keeps_a_mixed_mask_as_rendered() {
+    let (_dir, _listing, id) = album("tag-text-multi-mixed");
+    open(&id, false).expect("opens");
+    edit(&id, vec![set_all(TagField::Composer, &["A", "B"])]).expect("sets the composers");
+    let view = run(&id, format(TagField::Performer, "[=tag.composer] (cte)"), None).expect("formats");
+    assert_eq!(shared(&view, TagField::Performer), &same(&["A, B (cte)"]));
+    close(&id);
+    close_rename(&id);
+}
+
+#[test]
+fn lone_tag_source_names_only_a_whole_multi_value_mask() {
+    use super::text_tools::lone_tag_source;
+    assert_eq!(lone_tag_source("[=tag.composer]"), Some(TagField::Composer));
+    assert_eq!(lone_tag_source(" [=TAG.Genre] "), Some(TagField::Genre));
+    assert_eq!(lone_tag_source("[=tag.comment]"), None);
+    assert_eq!(lone_tag_source("[=tag.composer] (cte)"), None);
+    assert_eq!(lone_tag_source("[N]"), None);
+}
+
 fn text(fields: &[TagField], greek: bool, diacritics: bool, nfc: bool) -> TagTextTool {
     TagTextTool::Text {
         fields: fields.to_vec(),

@@ -263,4 +263,23 @@ describe('TagValueEditor looks like the cell', () => {
       expect(onClose).toHaveBeenCalledTimes(1)
     })
   })
+
+  it('shows the hint under the box and follows the typing', async () => {
+    const onCommit = vi.fn()
+    const mounted = await mountInto(TagValueEditor, {
+      value: 'A',
+      ariaLabel: 'Composer',
+      hintOf: (text: string) => (text.includes(';') ? '2 values: A · B' : 'Separate several values with ;'),
+      onCommit,
+      onClose: vi.fn(),
+    })
+    cleanup = mounted.cleanup
+    const input = mounted.root.querySelector<HTMLInputElement>('input')
+    if (!input) throw new Error('no input')
+    const note = () => mounted.root.querySelector('.tag-value-note')
+    expect(note()?.textContent).toBe('Separate several values with ;')
+    await typeInto(input, 'A; B')
+    expect(note()?.textContent).toBe('2 values: A · B')
+    expect(input.getAttribute('aria-describedby')).toContain(note()?.id ?? 'missing')
+  })
 })

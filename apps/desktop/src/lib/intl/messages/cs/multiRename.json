@@ -2440,5 +2440,13 @@
   "multiRename.tags.write.reviewSideFiles": "{count, plural, one {Soubor vedle knihy obsahuje něco jiného, proto seznam nejdřív zobrazuje jeho nahrazení.} few {Soubory vedle knihy obsahují něco jiného, proto seznam nejdřív zobrazuje jejich nahrazení.} many {Soubory vedle knihy obsahují něco jiného, proto seznam nejdřív zobrazuje jejich nahrazení.} other {Soubory vedle knihy obsahují něco jiného, proto seznam nejdřív zobrazuje jejich nahrazení.}}",
   "@multiRename.tags.write.reviewSideFiles": {
     "sourceHash": "def8bc2"
+  },
+  "multiRename.tags.editor.multiHint": "Víc hodnot odděl středníkem ;",
+  "@multiRename.tags.editor.multiHint": {
+    "sourceHash": "8d37401"
+  },
+  "multiRename.tags.editor.valueCount": "{count, plural, one {# hodnota} few {# hodnoty} other {# hodnot}}: {list}",
+  "@multiRename.tags.editor.valueCount": {
+    "sourceHash": "09434f3"
   }
 }

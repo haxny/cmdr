@@ -113,7 +113,8 @@ re-reads or follows a file that something else renamed.
   session, `PlayerUnavailable` when nothing could start.
 - **Text tools run in the app.** `text_tools.rs` builds on `multi_rename::{mask, transform}` (`Mask`, `Transform`,
   `Replace`), which `cmdr-tags` can't depend on; they validate first, change nothing on a bad pattern, never strip
-  diacritics, and take a scope like every other tool.
+  diacritics, and take a scope like every other tool. Format into a multi-value field keeps a lone `[=tag.composer]`-style
+  mask's values as separate values (`lone_tag_source`) and splits any other rendered text on `;`.
 - **`Cover.data` is `Arc<[u8]>`** so the on-disk and edited tags and every file given one cover share the bytes.
 - **Covers are hashed once per read, never per view.** `Loaded::cover_key` is taken in `read_entry` and, for a cover new
   to the session, in `store` (once per shared buffer, however many files get it); `view::build` and `same_cover` compare

@@ -68,10 +68,12 @@ pub enum TagTextTool {
     /// Runs `steps` one after another over every track, as ONE edit (one undo step). Each step is
     /// `Replace`; all of them compile first, and one that doesn't is `BadRegex` with nothing changed.
     Steps { steps: Vec<ReplaceStep> },
-    /// Rebuilds `field` from a Multi-Rename `mask`. `[N]` is the field's current FIRST value (a
-    /// multi-value field loses its other values: the whole field becomes the one rendered value),
-    /// `[=tag.album]` and the like read the file's other fields. A file whose mask has no value
-    /// for it (a `FieldGap`) is left unchanged; the result is trimmed, and an empty one removes the field.
+    /// Rebuilds `field` from a Multi-Rename `mask`. `[N]` is the field's current FIRST value,
+    /// `[=tag.album]` and the like read the file's other fields. A multi-value `field` fed by a mask
+    /// that is exactly one multi-value tag (`[=tag.composer]`) takes that tag's values as they are;
+    /// any other mask renders one text, which a multi-value `field` splits on `;` (a single-value
+    /// field keeps it whole). A file whose mask has no value for it (a `FieldGap`) is left
+    /// unchanged; the result is trimmed, and an empty one removes the field.
     Format { field: TagField, mask: String },
     /// Runs the ticked Multi-Rename text options over every value of each listed field, in
     /// Multi-Rename's order: Greek to Latin, Remove diacritics, Normalize Unicode (NFC), so the
@@ -122,9 +124,10 @@ pub fn run(session_id: &str, tool: TagTextTool, scope: Option<Vec<String>>) -> R
             })
         }
         TagTextTool::Format { field, mask } => {
-            let mask = Mask::parse(&mask).map_err(|error| TagEditorError::BadMask { error })?;
+            let parsed = Mask::parse(&mask).map_err(|error| TagEditorError::BadMask { error })?;
+            let lone = lone_tag_source(&mask).filter(|_| field.is_multi());
             edit_scoped(session_id, scope, move |paths, before, _| {
-                Ok(format_field(paths, before, field, &mask))
+                Ok(format_field(paths, before, field, &parsed, lone))
             })
         }
         TagTextTool::Text {
@@ -191,8 +194,46 @@ fn replace_in(files: &[FileTags], fields: Option<&[TagField]>, compiled: &Compil
         .collect()
 }
 
-/// `files` with `field` rebuilt from `mask`, each file's position in the scope as its counter.
-fn format_field(paths: &[PathBuf], files: &[FileTags], field: TagField, mask: &Mask) -> Vec<FileTags> {
+/// The multi-value field a mask names and nothing else (`[=tag.composer]`, case-insensitive), or `None`.
+pub(super) fn lone_tag_source(mask: &str) -> Option<TagField> {
+    let name = mask.trim().strip_prefix("[=")?.strip_suffix(']')?.to_ascii_lowercase();
+    let field = match name.strip_prefix("tag.")? {
+        "artist" => TagField::Artist,
+        "albumartist" => TagField::AlbumArtist,
+        "performer" => TagField::Performer,
+        "composer" => TagField::Composer,
+        "genre" => TagField::Genre,
+        "translator" => TagField::Translator,
+        "www" => TagField::Www,
+        _ => return None,
+    };
+    Some(field)
+}
+
+/// The values a rendered `text` stands for in `field`: split on `;` (trimmed, empties and repeats dropped)
+/// for a multi-value field, the whole text for any other.
+fn rendered_values(field: TagField, text: &str) -> Vec<String> {
+    if !field.is_multi() {
+        return vec![text.to_string()];
+    }
+    let mut values: Vec<String> = Vec::new();
+    for part in text.split(';').map(str::trim).filter(|part| !part.is_empty()) {
+        if !values.iter().any(|seen| seen == part) {
+            values.push(part.to_string());
+        }
+    }
+    values
+}
+
+/// `files` with `field` rebuilt from `mask`, each file's position in the scope as its counter. `lone` is the
+/// multi-value field the whole mask copies (`lone_tag_source`), whose values then pass over untouched.
+fn format_field(
+    paths: &[PathBuf],
+    files: &[FileTags],
+    field: TagField,
+    mask: &Mask,
+    lone: Option<TagField>,
+) -> Vec<FileTags> {
     let all_facts: Vec<MediaFacts> = files.iter().map(media_facts_of).collect();
     let number_width = NumberWidth::of(&all_facts);
     paths
@@ -218,12 +259,17 @@ fn format_field(paths: &[PathBuf], files: &[FileTags], field: TagField, mask: &M
                 number_width,
             };
             let mut out = tags.clone();
-            if let Ok(text) = mask.render(&row) {
-                let text = text.trim();
-                if text.is_empty() {
+            if let Some(source) = lone {
+                match tags.fields.get(&source).filter(|values| !values.is_empty()) {
+                    Some(values) => out.fields.insert(field, values.clone()),
+                    None => out.fields.remove(&field),
+                };
+            } else if let Ok(text) = mask.render(&row) {
+                let values = rendered_values(field, text.trim());
+                if values.is_empty() {
                     out.fields.remove(&field);
                 } else {
-                    out.fields.insert(field, vec![text.to_string()]);
+                    out.fields.insert(field, values);
                 }
             }
             out

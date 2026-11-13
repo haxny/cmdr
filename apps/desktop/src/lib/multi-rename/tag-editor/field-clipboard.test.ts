@@ -62,3 +62,9 @@ describe('pasteRefusal', () => {
     expect(pasteRefusal('title', 'č'.repeat(PASTE_LIMIT_LINE / 2 + 1))).toBe('multiRename.tags.clipboard.tooLong')
   })
 })
+
+describe('pastedValues with a tight separator', () => {
+  it('pastes "A;B" into Performer as two values', () => {
+    expect(pastedValues('performer', 'A;B\n')).toEqual(['A', 'B'])
+  })
+})
