@@ -220,3 +220,44 @@ fn test_stats_entries_without_sizes() {
     assert_eq!(stats.selected_size, Some(0));
     assert_eq!(stats.selected_physical_size, Some(0));
 }
+
+// ============================================================================
+// Quick filter
+// ============================================================================
+
+#[test]
+fn stats_with_name_filter_counts_only_visible_rows() {
+    let entries = vec![
+        make_entry("a.pdf", false, Some(100), Some(4_096)),
+        make_entry("b.pdf", false, Some(200), Some(4_096)),
+        make_entry("c.txt", false, Some(400), Some(4_096)),
+    ];
+    let listing = insert_test_listing("stats-name-filter", entries);
+    listing
+        .engine()
+        .inner
+        .set_listing_name_filter(listing.id(), Some("pdf"), true, None, &[], false)
+        .unwrap();
+
+    // The two matching rows are rows 0 and 1; the hidden c.txt must reach neither the totals nor the selection.
+    let stats = listing
+        .engine()
+        .inner
+        .get_listing_stats(listing.id(), true, Some(&[0, 1]))
+        .unwrap();
+
+    assert_eq!(stats.total_files, 2);
+    assert_eq!(stats.total_size, 300);
+    assert_eq!(stats.selected_files, Some(2));
+    assert_eq!(stats.selected_size, Some(300));
+    assert_eq!(stats.selected_physical_size, Some(8_192));
+
+    // A row index past the visible rows (where c.txt sits unfiltered) selects nothing.
+    let past_end = listing
+        .engine()
+        .inner
+        .get_listing_stats(listing.id(), true, Some(&[2]))
+        .unwrap();
+    assert_eq!(past_end.selected_files, Some(0));
+    assert_eq!(past_end.selected_size, Some(0));
+}

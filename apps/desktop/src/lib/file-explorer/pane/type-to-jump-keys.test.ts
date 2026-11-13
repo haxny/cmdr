@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { routeTypingKey, typingFilters, type TypingKeyTarget } from './type-to-jump-keys'
 
 /** The target with its spies as plain `vi.fn()` properties (not `TypingKeyTarget` methods), so asserting on one isn't an unbound method. */
-function pane(mode: 'jump' | 'filter', active = false, renaming = false) {
+function pane(mode: 'jump' | 'filter', active = false, renaming = false, committed = false) {
   const target = {
     isRenaming: () => renaming,
     isJumpActive: () => active,
@@ -17,6 +17,9 @@ function pane(mode: 'jump' | 'filter', active = false, renaming = false) {
     appendQuickFilter: vi.fn(),
     backspaceQuickFilter: vi.fn(),
     clearQuickFilter: vi.fn(),
+    isQuickFilterCommitted: () => committed,
+    commitQuickFilter: vi.fn(),
+    uncommitQuickFilter: vi.fn(),
   } satisfies TypingKeyTarget
   return target
 }
@@ -58,14 +61,67 @@ describe('routeTypingKey in filter mode', () => {
     expect(routeTypingKey(p, key('Escape'))).toBe(false)
   })
 
-  it('extends an active filter with any printable, edits with Backspace, clears with Esc', () => {
+  it('extends an active filter with any printable and edits with Backspace', () => {
     const p = pane('filter', true)
     expect(routeTypingKey(p, key('.'))).toBe(true)
     expect(p.appendQuickFilter).toHaveBeenCalledWith('.')
     expect(routeTypingKey(p, key('Backspace'))).toBe(true)
     expect(p.backspaceQuickFilter).toHaveBeenCalled()
+  })
+
+  it('Esc on an active uncommitted filter commits and consumes', () => {
+    const p = pane('filter', true)
     expect(routeTypingKey(p, key('Escape'))).toBe(true)
-    expect(p.clearQuickFilter).toHaveBeenCalled()
+    expect(p.commitQuickFilter).toHaveBeenCalledTimes(1)
+    expect(p.clearQuickFilter).not.toHaveBeenCalled()
+  })
+
+  it('Space on an active uncommitted filter still appends', () => {
+    const p = pane('filter', true)
+    expect(routeTypingKey(p, key(' '))).toBe(true)
+    expect(p.appendQuickFilter).toHaveBeenCalledWith(' ')
+  })
+
+  describe('committed', () => {
+    it('Esc clears', () => {
+      const p = pane('filter', true, false, true)
+      expect(routeTypingKey(p, key('Escape'))).toBe(true)
+      expect(p.clearQuickFilter).toHaveBeenCalled()
+      expect(p.commitQuickFilter).not.toHaveBeenCalled()
+    })
+
+    it('Space falls through so it selects', () => {
+      const p = pane('filter', true, false, true)
+      expect(routeTypingKey(p, key(' '))).toBe(false)
+      expect(p.appendQuickFilter).not.toHaveBeenCalled()
+    })
+
+    it('a letter uncommits, then appends', () => {
+      const p = pane('filter', true, false, true)
+      expect(routeTypingKey(p, key('a'))).toBe(true)
+      expect(p.uncommitQuickFilter).toHaveBeenCalledTimes(1)
+      expect(p.appendQuickFilter).toHaveBeenCalledWith('a')
+      expect(p.uncommitQuickFilter.mock.invocationCallOrder[0]).toBeLessThan(
+        p.appendQuickFilter.mock.invocationCallOrder[0],
+      )
+    })
+
+    it('Backspace uncommits, then backspaces', () => {
+      const p = pane('filter', true, false, true)
+      expect(routeTypingKey(p, key('Backspace'))).toBe(true)
+      expect(p.uncommitQuickFilter).toHaveBeenCalledTimes(1)
+      expect(p.backspaceQuickFilter).toHaveBeenCalledTimes(1)
+      expect(p.uncommitQuickFilter.mock.invocationCallOrder[0]).toBeLessThan(
+        p.backspaceQuickFilter.mock.invocationCallOrder[0],
+      )
+    })
+
+    it('+ and - fall through', () => {
+      const p = pane('filter', true, false, true)
+      expect(routeTypingKey(p, key('+'))).toBe(false)
+      expect(routeTypingKey(p, key('-'))).toBe(false)
+      expect(p.appendQuickFilter).not.toHaveBeenCalled()
+    })
   })
 
   it('lets navigation keys through and keeps the filter', () => {

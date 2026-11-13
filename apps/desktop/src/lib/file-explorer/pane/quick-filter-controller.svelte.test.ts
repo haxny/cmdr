@@ -314,4 +314,64 @@ describe('createQuickFilterController', () => {
     expect(ctl.pattern).toBe('')
     expect(ipc.setListingNameFilter).toHaveBeenLastCalledWith('listing-1', null, false, 'charlie.pdf', [1, 2], false)
   })
+
+  describe('commit', () => {
+    it('stays uncommitted on an empty pattern', () => {
+      const { ctl } = setup()
+      ctl.commit()
+      expect(ctl.committed).toBe(false)
+    })
+
+    it('commits a pattern and uncommits it again', async () => {
+      const { ctl } = setup()
+      ctl.append('p')
+      await settle()
+      ctl.commit()
+      expect(ctl.committed).toBe(true)
+      ctl.uncommit()
+      expect(ctl.committed).toBe(false)
+      expect(ctl.pattern).toBe('p')
+    })
+
+    it('clear resets committed', async () => {
+      const { ctl } = setup()
+      ctl.append('p')
+      await settle()
+      ctl.commit()
+      ctl.clear()
+      expect(ctl.committed).toBe(false)
+      expect(ctl.pattern).toBe('')
+    })
+
+    it('reset (navigation to a new listing) resets committed', async () => {
+      const { ctl } = setup()
+      ctl.append('p')
+      await settle()
+      ctl.commit()
+      ctl.reset()
+      expect(ctl.committed).toBe(false)
+      expect(ctl.pattern).toBe('')
+    })
+
+    it('appending after uncommit keeps the existing pattern', async () => {
+      const { ctl } = setup()
+      ctl.append('p')
+      await settle()
+      ctl.commit()
+      ctl.uncommit()
+      ctl.append('d')
+      await settle()
+      expect(ctl.pattern).toBe('pd')
+      expect(ctl.committed).toBe(false)
+    })
+
+    it('backspacing the last character leaves nothing committed', async () => {
+      const { ctl } = setup()
+      ctl.append('p')
+      await settle()
+      ctl.commit()
+      ctl.backspace()
+      expect(ctl.committed).toBe(false)
+    })
+  })
 })

@@ -985,6 +985,15 @@
     export function clearQuickFilter(): void {
         quickFilterSession.clear()
     }
+    export function isQuickFilterCommitted(): boolean {
+        return quickFilterSession.committed
+    }
+    export function commitQuickFilter(): void {
+        quickFilterSession.commit()
+    }
+    export function uncommitQuickFilter(): void {
+        quickFilterSession.uncommit()
+    }
     export function cycleQuickFilter(): void {
         if (!rename.active) quickFilterSession.cycle()
     }
@@ -2173,7 +2182,8 @@
             visible={quickFilter.isActive() || quickFilterSession.kind === 'filter'}
             stale={false}
             kind="filter"
-            caret={quickFilterSession.kind === 'filter'}
+            caret={quickFilterSession.kind === 'filter' && !quickFilter.committed}
+            committed={quickFilter.committed}
             onClear={quickFilterSession.clear}
         />
         {#if unreachable}

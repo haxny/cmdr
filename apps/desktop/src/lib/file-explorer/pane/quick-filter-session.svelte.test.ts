@@ -14,8 +14,15 @@ import { createQuickFilterSession, type QuickFilterSessionDeps } from './quick-f
 function setup({ canFilter = true, canMatch = true, pattern = '', buffer = '' } = {}) {
   const filter = {
     pattern,
+    committed: false,
     canFilter: () => canFilter,
     isActive: () => filter.pattern !== '',
+    commit: vi.fn(() => {
+      if (filter.pattern !== '') filter.committed = true
+    }),
+    uncommit: vi.fn(() => {
+      filter.committed = false
+    }),
     append: vi.fn((char: string) => {
       filter.pattern += char
     }),
@@ -24,6 +31,7 @@ function setup({ canFilter = true, canMatch = true, pattern = '', buffer = '' } 
     }),
     clear: vi.fn(() => {
       filter.pattern = ''
+      filter.committed = false
     }),
     replace: vi.fn((next: string) => {
       filter.pattern = next
@@ -183,6 +191,45 @@ describe('typing in the badge', () => {
     opened.session.cycle()
     opened.session.append('a')
     expect(opened.onPlainFilterStarted).not.toHaveBeenCalled()
+  })
+})
+
+describe('commit (first Esc)', () => {
+  it('keeps a plain filter pattern and leaves the session state alone', () => {
+    const { session, filter } = setup({ pattern: 're' })
+    session.commit()
+    expect(filter.commit).toHaveBeenCalledOnce()
+    expect(filter.clear).not.toHaveBeenCalled()
+    expect(session.committed).toBe(true)
+  })
+
+  it('keeps a ⌃S Filter pattern, and a second Esc (clear) closes the session', () => {
+    const { session, filter } = setup({ pattern: 're' })
+    session.cycle()
+    session.commit()
+    expect(session.kind).toBe('filter')
+    expect(session.committed).toBe(true)
+    session.clear()
+    expect(session.kind).toBeNull()
+    expect(filter.pattern).toBe('')
+  })
+
+  it('closes an empty ⌃S badge instead of committing nothing', () => {
+    const { session, filter } = setup()
+    session.cycle()
+    session.commit()
+    expect(filter.commit).not.toHaveBeenCalled()
+    expect(session.kind).toBeNull()
+  })
+
+  it('clears on Jump, where Esc always cleared', () => {
+    const { session, jump } = setup({ pattern: 're' })
+    session.cycle()
+    session.cycle()
+    session.commit()
+    expect(session.kind).toBeNull()
+    expect(jump.buffer).toBe('')
+    expect(session.committed).toBe(false)
   })
 })
 

@@ -3088,7 +3088,11 @@
   },
   "fileExplorer.quickFilter.clear": "Clear filter",
   "@fileExplorer.quickFilter.clear": {
-    "description": "Accessible name and tooltip-less label of the small × on the \"Filter: …\" badge in a pane's corner. Clicking it shows every file again (same as Esc)."
+    "description": "Accessible name and tooltip-less label of the small × on the \"Filter: …\" badge in a pane's corner. Clicking it shows every file again (same as pressing Esc a second time)."
+  },
+  "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
+  "@fileExplorer.quickFilter.committedHint": {
+    "description": "Tooltip and screen-reader text of the \"Filter: …\" badge after the first Esc. The pane still shows only the matching files so the person can select among them (Space, Insert), and the badge no longer takes typing. A second Esc clears the filter and shows every file again."
   },
   "fileExplorer.quickFilter.intro.title": "Typing filtered this pane",
   "@fileExplorer.quickFilter.intro.title": {
