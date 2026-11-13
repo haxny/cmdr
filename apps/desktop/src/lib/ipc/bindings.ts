@@ -3807,6 +3807,12 @@ export const commands = {
    */
   resolveGoToPath: (input: string, baseDir: string) =>
     typedError<GoToPathResolution, DeadlineError>(__TAURI_INVOKE('resolve_go_to_path', { input, baseDir })),
+  /**
+   *  Folder names completing `input` for `cd` Tab completion (see `go_to_path::complete`).
+   *  Reads a directory, so it shares the blocking pool and 2s deadline with resolve.
+   */
+  completeGoToPath: (input: string, baseDir: string) =>
+    typedError<string[], DeadlineError>(__TAURI_INVOKE('complete_go_to_path', { input, baseDir })),
   // Reads the persisted recent-path entries (newest first).
   getRecentPaths: () => __TAURI_INVOKE<RecentPathEntry[]>('get_recent_paths'),
   /**

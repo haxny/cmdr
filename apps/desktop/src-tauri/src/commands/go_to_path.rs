@@ -30,6 +30,20 @@ pub async fn resolve_go_to_path(input: String, base_dir: String) -> Result<GoToP
     .await
 }
 
+/// Folder names completing `input` for `cd` Tab completion (see `go_to_path::complete`).
+/// Reads a directory, so it shares the blocking pool and 2s deadline with resolve.
+#[tauri::command]
+#[specta::specta]
+pub async fn complete_go_to_path(input: String, base_dir: String) -> Result<Vec<String>, DeadlineError> {
+    blocking_typed_result_with_timeout(
+        RESOLVE_TIMEOUT,
+        || DeadlineError::TimedOut,
+        |detail| DeadlineError::Unexpected { detail },
+        move || Ok(go_to_path::complete(&input, &base_dir)),
+    )
+    .await
+}
+
 /// Reads the persisted recent-path entries (newest first).
 #[tauri::command]
 #[specta::specta]
