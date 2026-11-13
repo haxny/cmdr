@@ -15,7 +15,11 @@
     import LicenseKeyDialog from '#lib/licensing/LicenseKeyDialog.svelte'
     import CommandPalette from '#lib/command-palette/CommandPalette.svelte'
     import CommandLine from '#lib/command-line/CommandLine.svelte'
-    import { closeCommandLine, isCommandLineOpen } from '#lib/command-line/command-line-state.svelte.js'
+    import {
+        closeCommandLine,
+        isCommandLineFocused,
+        isCommandLineOpen,
+    } from '#lib/command-line/command-line-state.svelte.js'
     import SearchDialog from '#lib/search/SearchDialog.svelte'
     import SelectionDialog from '#lib/selection-dialog/SelectionDialog.svelte'
     import MultiRenameDialog from '#lib/multi-rename/MultiRenameDialog.svelte'
@@ -119,6 +123,7 @@
         triggerValidationIfNeeded,
     } from '#lib/licensing/licensing-store.svelte.js'
     import { updateLicenseCommandName } from '#lib/commands/command-registry.js'
+    import type { CommandId } from '#lib/commands/index.js'
     import type { ExplorerAPI } from './explorer-api'
     import type { SelectionAttachmentsRead } from '#lib/file-explorer/pane/selection-attachments-read.js'
 
@@ -255,12 +260,19 @@
      * standing list of those two). The palette is reported apart because it never stands in
      * the way of its own rows.
      *
+     * The command line counts while it holds focus (`isCommandLineFocused`): a keystroke typed there
+     * edits its text, so ⌘⌫ ("delete to line start") must not reach Move to Trash, by the keyboard or
+     * as the native menu's accelerator. App-wide and text-editing commands still run, by their own rule.
+     *
      * No same-tick guard is needed here, unlike `#lib/file-explorer/pane/dialog-state.svelte.ts`:
      * every dispatch starts in an event handler (keydown, a menu event, a click), so a
      * `show* = true` set in an earlier turn has long since mounted and registered.
      */
     function dialogsOnScreen(): DialogsOnScreen {
-        return { dialogOpen: isAnySoftDialogOpen() || isExplorerOverlayOpen(), paletteOpen: showCommandPalette }
+        return {
+            dialogOpen: isAnySoftDialogOpen() || isExplorerOverlayOpen() || isCommandLineFocused(),
+            paletteOpen: showCommandPalette,
+        }
     }
 
     /**
@@ -731,6 +743,19 @@
     const dispatchLog = getAppLogger('user-action')
 
     /**
+     * The command line's road: the palette's (it names palette commands), but it waits for the outcome,
+     * so the line remembers only a command that ran, not one a guard refused or whose handler threw.
+     */
+    async function runFromCommandLine(commandId: CommandId): Promise<boolean> {
+        try {
+            return (await dispatchCommand(commandId, { ...commandDispatchCtx, source: 'palette' })) === 'ran'
+        } catch (e) {
+            dispatchLog.debug('Command {commandId} from the command line rejected: {reason}', { commandId, reason: e })
+            return false
+        }
+    }
+
+    /**
      * The strict dispatcher for one road: a handler's rejection reaches the caller. Only the
      * MCP adapter keeps it. A few handlers reject on purpose so the adapter can report the
      * real outcome (`pane.refresh` does when a re-read outlives its wait).
@@ -1006,7 +1031,7 @@
             <!-- The command line under the panes (⌘L, or → in the Full view). A broken one closes; the panes stay. -->
             <DialogBoundary name="commandLine" onClose={closeCommandLine}>
                 {#if isCommandLineOpen()}
-                    <CommandLine explorer={explorerRef} onExecute={dispatchers.palette} />
+                    <CommandLine explorer={explorerRef} onExecute={runFromCommandLine} />
                 {/if}
             </DialogBoundary>
             <FunctionKeyBar visible={showFunctionKeyBar} onCommand={dispatchers.explorer} />

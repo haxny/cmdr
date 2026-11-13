@@ -25,7 +25,6 @@
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
     import { paletteConditionHolds } from './palette-conditions'
 
-
     /** How many shortcut chips a palette row shows (power users discover alternates). */
     const MAX_SHORTCUTS_SHOWN = 3
     /** How long typing must pause before the match count is said, so a word typed is one message. */

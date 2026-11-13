@@ -122,7 +122,8 @@ export function historyTextFor(parsed: ParsedLine): string | undefined {
 
 export interface RunDeps {
   goToPath: (explorer: ExplorerAPI | undefined, input: string) => Promise<GoToPathOutcome | undefined>
-  execute: (id: string) => void
+  /** Runs the command; resolves `true` once it ran, `false` when the dispatch refused it. */
+  execute: (id: string) => Promise<boolean>
   explorer: ExplorerAPI | undefined
 }
 
@@ -134,8 +135,7 @@ export async function runCommandLine(parsed: ParsedLine, deps: RunDeps): Promise
       return outcome === undefined || outcome.kind === 'invalid' ? 'stay' : 'done'
     }
     case 'command':
-      deps.execute(parsed.commandId)
-      return 'done'
+      return (await deps.execute(parsed.commandId)) ? 'done' : 'stay'
     case 'refused':
     case 'empty':
       return 'stay'

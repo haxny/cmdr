@@ -97,6 +97,28 @@ describe('handleCommandExecute — the dialog gate', () => {
     expect(newTab).toHaveBeenCalledOnce()
   })
 
+  it('says whether the command ran or a guard refused it', async () => {
+    const newTab = vi.fn(() => true)
+    expect(
+      await handleCommandExecute('tab.new', makeCtx({ newTab }, { source: 'palette', onScreen: DIALOG_OPEN })),
+    ).toBe('refused')
+    expect(
+      await handleCommandExecute('tab.new', makeCtx({ newTab }, { source: 'palette', onScreen: NOTHING_OPEN })),
+    ).toBe('ran')
+  })
+
+  // The command line's focus counts as a dialog (`+page.svelte` § `dialogsOnScreen`): ⌘⌫ typed there
+  // reaches the native menu's Move to Trash accelerator, which must not run.
+  it('refuses Move to Trash and Delete permanently from the menu while the command line holds focus', async () => {
+    const outcome = await handleCommandExecute('file.delete', makeCtx({}, { source: 'menu', onScreen: DIALOG_OPEN }))
+    expect(outcome).toBe('refused')
+    const permanently = await handleCommandExecute(
+      'file.deletePermanently',
+      makeCtx({}, { source: 'menu', onScreen: DIALOG_OPEN }),
+    )
+    expect(permanently).toBe('refused')
+  })
+
   it('runs Settings over a dialog, since it opens its own window', async () => {
     await handleCommandExecute('app.settings', makeCtx({}, { source: 'menu', onScreen: DIALOG_OPEN }))
     expect(openSettingsWindow).toHaveBeenCalledOnce()

@@ -137,6 +137,13 @@ function handleTextRegionShortcut(commandId: CommandId): boolean {
 }
 
 /**
+ * Whether a dispatch reached its handler (`'ran'`), or a guard stopped it first (`'refused'`: the
+ * cross-source dedup, the dialog gate, or the focused pane's capabilities). The command line reads it so
+ * it remembers only commands that ran.
+ */
+export type DispatchOutcome = 'ran' | 'refused'
+
+/**
  * Typed dispatch entry point. The generic `K` keeps the public signature
  * arg-checked per command (arg-less ids take no second argument; arg-carrying
  * ones like `view.setMode` require their typed payload). Inside, `commandId`
@@ -147,7 +154,7 @@ export async function handleCommandExecute<K extends CommandId>(
   commandId: K,
   ctx: CommandDispatchContext,
   ...args: CommandDispatchArgs<K>
-): Promise<void> {
+): Promise<DispatchOutcome> {
   // Widen the generic so the id is the full union for the record lookup (a
   // generic `K` doesn't index the record). The lone arg payload, if any, is read
   // from `dispatchArgs` by the matched handler.
@@ -160,7 +167,7 @@ export async function handleCommandExecute<K extends CommandId>(
   // dispatch-dedup.ts for the source-pair rationale.
   if (shouldDropCrossSourceDuplicate(id, ctx.source)) {
     log.debug('Dropped cross-source duplicate dispatch of {id}', { id })
-    return
+    return 'refused'
   }
 
   // An open dialog that answers this command's accelerator itself (the Multi-rename sheet's
@@ -168,7 +175,7 @@ export async function handleCommandExecute<K extends CommandId>(
   // refuse it. `#lib/commands/menu-claims.ts`.
   if (ctx.source === 'menu' && runMenuClaim(id)) {
     log.debug('Handed {id} from the menu to the open dialog that claims it', { id })
-    return
+    return 'ran'
   }
 
   const explorerRef = ctx.getExplorer()
@@ -178,7 +185,7 @@ export async function handleCommandExecute<K extends CommandId>(
   // outside the file pane, so without this guard every text copy would log
   // `edit.copy` / `selection.selectAll` and trigger file-scope behavior. Ahead of the
   // dialog gate: copying the text of an error shown inside a dialog touches no pane.
-  if (handleTextRegionShortcut(id)) return
+  if (handleTextRegionShortcut(id)) return 'ran'
 
   // Refuse a command that can't run behind what's on screen (a dialog, an explorer
   // overlay, the palette), whichever road it came in by. The rule is the command's own
@@ -189,7 +196,7 @@ export async function handleCommandExecute<K extends CommandId>(
     isRefusedOverDialog({ commandId: id, source: ctx.source, onScreen: ctx.getDialogsOnScreen(), textInputFocused })
   ) {
     log.debug('Refused {id} from the {source}: a dialog or overlay is in front of it', { id, source: ctx.source })
-    return
+    return 'refused'
   }
 
   // Every keyboard / palette / menu command flows through here. Two channels:
@@ -205,7 +212,7 @@ export async function handleCommandExecute<K extends CommandId>(
   // Block destination-side actions the focused pane's capabilities can't satisfy
   // with a friendly toast. Menu paths are visibly disabled at the source; this
   // catches the shortcut-driven path that bypasses the UI.
-  if (blockedByCapabilities(id, explorerRef)) return
+  if (blockedByCapabilities(id, explorerRef)) return 'refused'
 
   // Look up the family handler. An id with no handler is one of the 20
   // `DispatchExemptId`s (see `command-handlers/types.ts`): native-menu-owned,
@@ -214,7 +221,8 @@ export async function handleCommandExecute<K extends CommandId>(
   // `Exclude<CommandId, DispatchExemptId>` key type guarantees only those 20 ids
   // reach this guard.
   const handler = (commandHandlers as Partial<Record<CommandId, CommandHandler>>)[id]
-  if (!handler) return
+  if (!handler) return 'ran'
 
   await handler({ explorerRef, ctx, dispatchArgs })
+  return 'ran'
 }

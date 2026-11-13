@@ -25,7 +25,8 @@ import type { ListViewAPI } from './types'
  * Every command whose key moves the file-list cursor, across both view modes. The
  * fixed-key five (`nav.up`/`down`/`left`/`right`/`firstInFull`) can't be rebound; the
  * paged four can, and this list is how a rebind reaches the cursor. `nav.right`'s → also
- * covers the Full view, where it opens the command line instead of moving.
+ * covers the Full view, where plain → opens the command line and ⇧→ extends the selection
+ * to the last row.
  */
 const cursorCommands = [
   'nav.up',
@@ -179,13 +180,16 @@ export function createCursorNavKeys(deps: CursorNavKeysDeps): CursorNavKeys {
       applyNavigation({ newIndex: 0, listRef: fullListRef, shiftKey: e.shiftKey, overflow: true })
       return true
     }
-    // → opens the command line (the Full view has no columns to move between); the last
-    // row is on End. The cursor, the selection, and any quick filter stay as they are.
-    // ⇧→ does nothing here: there's no range to extend into.
+    // Plain → opens the command line (the Full view has no columns to move between); the
+    // last row is on End. The cursor, the selection, and any quick filter stay as they are.
+    // ⇧→ keeps extending the selection to the last row, which always overflows.
     if (e.key === 'ArrowRight') {
-      if (e.shiftKey) return false
       claimKey(e)
-      deps.openCommandLine()
+      if (e.shiftKey) {
+        applyNavigation({ newIndex: effectiveTotalCount - 1, listRef: fullListRef, shiftKey: true, overflow: true })
+      } else {
+        deps.openCommandLine()
+      }
       return true
     }
     return false

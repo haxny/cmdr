@@ -295,7 +295,7 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'favorites.open': 'Open the favorites menu on the focused pane, and press a number to jump to that favorite.',
   'downloads.goToLatest': 'Open ~/Downloads and select the most recent file.',
   'pane.clone': 'Open this pane’s folder in the other pane too.',
-  'pane.commandLine': 'Opens a line under the panes for cd and Cmdr commands by name',
+  'pane.commandLine': 'Opens a line under the panes for cd and Cmdr commands by name. In the Full view, → opens it too',
   'pane.quickFilter': 'Opens the filter badge on the current pattern. Press again to switch between Filter and Jump',
   'pane.focusControls':
     'Reach the focused pane’s tabs, location bar, and sort buttons from the keyboard. Arrow keys move between them, and Escape takes you back to the files.',

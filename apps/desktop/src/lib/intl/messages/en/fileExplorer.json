@@ -3216,7 +3216,7 @@
     }
   },
 
-  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use Open terminal here instead.",
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use “Open terminal here” instead.",
   "@fileExplorer.commandLine.hint.shellNoShortcut": {
     "description": "Same as commandLine.hint.shell, when \"Open terminal here\" has no keyboard shortcut. Use the same words as commands.fileOpenTerminalHere.label."
   },

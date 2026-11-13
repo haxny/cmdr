@@ -26,6 +26,9 @@ history, and the bar itself.
   `parseCommandLine` strips an unterminated quote.
 - **History holds the canonical form** (`historyTextFor`: `cd <path>` or the command's display name), and refused input
   never reaches it: the bar pushes `historyTextFor(parsed)` only after a run returns `'done'`.
+- **The focused bar counts as a dialog** (`isCommandLineFocused()` in `+page.svelte` § `dialogsOnScreen`), and its
+  keydown keeps every modifier combo whose command is `BLOCKED_BY_DIALOGS`. Drop either and ⌘⌫ typed in the bar trashes
+  the selected files (keyboard or menu accelerator).
 - **Tab is debounced and single-flight** (150 ms, a Tab during a lookup is ignored), so a hung mount can't pile up
   backend completions.
 

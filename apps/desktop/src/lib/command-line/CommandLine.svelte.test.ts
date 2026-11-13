@@ -41,8 +41,14 @@ vi.mock('./command-line-history-store', async () => {
   }
 })
 
+import { initShortcutDispatch, destroyShortcutDispatch } from '#lib/shortcuts/shortcut-dispatch.js'
 import CommandLine from './CommandLine.svelte'
-import { openCommandLine, isCommandLineOpen, resetCommandLineForTests } from './command-line-state.svelte'
+import {
+  openCommandLine,
+  isCommandLineOpen,
+  isCommandLineFocused,
+  resetCommandLineForTests,
+} from './command-line-state.svelte'
 
 const settle = async (ms = 0) => {
   await new Promise((r) => setTimeout(r, ms))
@@ -52,7 +58,7 @@ const settle = async (ms = 0) => {
 let target: HTMLElement
 let component: ReturnType<typeof mount> | undefined
 let origin: HTMLButtonElement
-const onExecute = vi.fn()
+const onExecute = vi.fn<(commandId: string) => Promise<boolean>>()
 
 async function setup() {
   origin = document.createElement('button')
@@ -72,22 +78,30 @@ function type(input: HTMLInputElement, text: string) {
   flushSync()
 }
 
-function press(input: HTMLInputElement, key: string) {
-  const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+function press(
+  input: HTMLInputElement,
+  key: string,
+  mods: { metaKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {},
+) {
+  const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods })
   input.dispatchEvent(e)
   flushSync()
   return e
 }
 
-const hint = () => target.querySelector('[aria-live="polite"]')?.textContent.trim() ?? ''
+const hint = () => target.querySelector('.hint')?.textContent.trim() ?? ''
+const announced = () => target.querySelector('[data-live-announcer]')?.textContent.trim() ?? ''
 
 describe('CommandLine', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    onExecute.mockResolvedValue(true)
     resetCommandLineForTests()
+    initShortcutDispatch()
   })
 
   afterEach(() => {
+    destroyShortcutDispatch()
     if (component) void unmount(component)
     component = undefined
     document.body.innerHTML = ''
@@ -212,5 +226,108 @@ describe('CommandLine', () => {
     await settle()
     expect(isCommandLineOpen()).toBe(true)
     expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  // ⌘⌫ is "delete to line start" in a text field and Move to Trash in the file list: inside the bar it must
+  // only edit text. The bar keeps every combo whose command a dialog would refuse; the page's dialog gate
+  // counts the focused bar as in the way (`+page.svelte` § `dialogsOnScreen`), which covers the menu road.
+  it.each([
+    ['⌘⌫', { metaKey: true }],
+    ['⌥⌘⌫', { metaKey: true, altKey: true }],
+    ['⌥⌫', { altKey: true }],
+  ])('%s edits the text and never reaches the file list', async (_name, mods) => {
+    const input = await setup()
+    const reached = vi.fn()
+    document.addEventListener('keydown', reached)
+    const e = press(input, 'Backspace', mods)
+    document.removeEventListener('keydown', reached)
+    expect(reached).not.toHaveBeenCalled()
+    expect(e.defaultPrevented).toBe(false)
+    expect(isCommandLineFocused()).toBe(true)
+  })
+
+  it.each([
+    ['⌘↑', 'ArrowUp', { metaKey: true }],
+    ['⌥↓', 'ArrowDown', { altKey: true }],
+    ['⌘←', 'ArrowLeft', { metaKey: true }],
+    ['⌥→', 'ArrowRight', { altKey: true }],
+  ])('%s stays in the input', async (_name, key, mods) => {
+    const input = await setup()
+    const reached = vi.fn()
+    document.addEventListener('keydown', reached)
+    press(input, key, mods)
+    document.removeEventListener('keydown', reached)
+    expect(reached).not.toHaveBeenCalled()
+  })
+
+  // Settings runs over dialogs; ⌘A / ⌘C / ⌘V are the text-editing family, whose handlers edit the text.
+  it.each([
+    ['⌘,', ','],
+    ['⌘A', 'a'],
+    ['⌘C', 'c'],
+    ['⌘V', 'v'],
+  ])('%s goes on to the app', async (_name, key) => {
+    const input = await setup()
+    const reached = vi.fn()
+    document.addEventListener('keydown', reached)
+    press(input, key, { metaKey: true })
+    document.removeEventListener('keydown', reached)
+    expect(reached).toHaveBeenCalledOnce()
+  })
+
+  it('⌘L in the bar closes it', async () => {
+    const input = await setup()
+    press(input, 'l', { metaKey: true })
+    expect(isCommandLineOpen()).toBe(false)
+  })
+
+  it('a Tab followed by typing within the debounce completes nothing', async () => {
+    mocks.completeGoToPath.mockResolvedValue({ status: 'ok', data: ['/a/alpha/'] })
+    const input = await setup()
+    type(input, 'cd /a')
+    press(input, 'Tab')
+    type(input, 'cd /ab')
+    await settle(200)
+    expect(mocks.completeGoToPath).not.toHaveBeenCalled()
+    expect(input.value).toBe('cd /ab')
+  })
+
+  it('a completion made while browsing history becomes the new draft', async () => {
+    mocks.completeGoToPath.mockResolvedValue({ status: 'ok', data: ['/tmp/x/'] })
+    const input = await setup()
+    press(input, 'ArrowUp')
+    expect(input.value).toBe('cd /tmp')
+    press(input, 'Tab')
+    await settle(200)
+    expect(input.value).toBe('cd /tmp/x/')
+    press(input, 'ArrowDown')
+    expect(input.value).toBe('cd /tmp/x/')
+    press(input, 'ArrowUp')
+    expect(input.value).toBe('cd /tmp')
+    press(input, 'ArrowDown')
+    expect(input.value).toBe('cd /tmp/x/')
+  })
+
+  it('a command the dispatch refused is not remembered', async () => {
+    onExecute.mockResolvedValue(false)
+    const input = await setup()
+    type(input, 'About Cmdr')
+    press(input, 'Enter')
+    await settle()
+    expect(onExecute).toHaveBeenCalledWith('app.about')
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it('the input is described by the hint, and a suggestion is said once typing pauses', async () => {
+    const input = await setup()
+    const hintId = input.getAttribute('aria-describedby')
+    expect(hintId).toBeTruthy()
+    expect(target.querySelector(`[id="${String(hintId)}"]`)?.classList.contains('hint')).toBe(true)
+    type(input, 'abou')
+    type(input, 'about')
+    await settle(50)
+    expect(announced()).toBe('')
+    await settle(600)
+    expect(announced()).toBe('Did you mean About Cmdr? Press Tab.')
   })
 })

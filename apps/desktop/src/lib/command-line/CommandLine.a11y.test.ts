@@ -25,17 +25,19 @@ import CommandLine from './CommandLine.svelte'
 import { openCommandLine } from './command-line-state.svelte'
 
 describe('CommandLine a11y', () => {
-  it('labels the input, announces the hint politely, and has no violations', async () => {
+  it('labels the input, describes it with the hint, has a polite announcer, and has no violations', async () => {
     const target = document.createElement('div')
     document.body.appendChild(target)
     openCommandLine()
-    mount(CommandLine, { target, props: { explorer: undefined, onExecute: () => {} } })
+    mount(CommandLine, { target, props: { explorer: undefined, onExecute: () => Promise.resolve(true) } })
     await tick()
     await new Promise((r) => setTimeout(r, 0))
     await tick()
     const input = target.querySelector('input')
     expect(input?.getAttribute('aria-label')).toBe('Command line')
-    expect(target.querySelector('[aria-live="polite"]')).not.toBeNull()
+    const hint = target.querySelector(`[id="${String(input?.getAttribute('aria-describedby'))}"]`)
+    expect(hint?.classList.contains('hint')).toBe(true)
+    expect(target.querySelector('[data-live-announcer][aria-live="polite"]')).not.toBeNull()
     await expectNoA11yViolations(target)
   })
 })

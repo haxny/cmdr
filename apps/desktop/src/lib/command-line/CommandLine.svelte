@@ -3,22 +3,27 @@
      * The command line under the panes: a prompt (the focused pane's folder, `~` for home) and one input.
      * It takes `cd [path]` and Cmdr commands by exact name or id, nothing else, ever (`command-line.ts`).
      *
-     * Enter runs; Esc closes and gives focus back to the pane; ↑/↓ walk history; Tab completes a `cd` path
-     * or accepts a suggested command. Only the keys it handles are stopped, so ⌘ shortcuts keep working.
+     * Enter runs; Esc or ⌘L closes and gives focus back to the pane; ↑/↓ walk history; Tab completes a `cd`
+     * path or accepts a suggested command. A modifier combo stays in the input unless its command may run
+     * over a dialog (app-wide ones like Settings, and the text-editing family): `keepsInInput`.
      */
     import { onMount, tick } from 'svelte'
     import { homeDir } from '@tauri-apps/api/path'
     import TextInput from '#lib/ui/TextInput.svelte'
+    import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import type { CommandId } from '#lib/commands/index.js'
+    import { whileDialogOpenFor, type CommandId } from '#lib/commands/index.js'
     import { goToPath } from '#lib/go-to-path/go-to-path.js'
     import { completeGoToPath } from '#lib/tauri-commands/index.js'
     import { paletteConditionHolds } from '#lib/command-palette/palette-conditions.js'
     import { getFocusedPanePath } from '#lib/file-explorer/pane/focused-pane-reads.js'
     import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+    import { eventMatchesCommand, formatKeyCombo } from '#lib/shortcuts/index.js'
+    import { lookupCommand } from '#lib/shortcuts/shortcut-dispatch.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { dependOn } from '#lib/utils/reactivity.js'
+    import { createDebounce } from '#lib/utils/timing.js'
     import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
     import {
         acceptSuggestion,
@@ -37,16 +42,20 @@
         getCommandLineFocusRequest,
         getCommandLineHistory,
         promptPath,
+        setCommandLineFocused,
     } from './command-line-state.svelte'
 
     /** Tab waits this long before asking the backend, so a burst of Tabs costs one lookup on a slow mount. */
     const TAB_DEBOUNCE_MS = 150
+    /** How long typing must pause before a changed hint is said, so a word typed is one message. */
+    const ANNOUNCE_DELAY_MS = 500
+    const HINT_ID = 'command-line-hint'
 
     interface Props {
         /** Where `cd` navigates (the focused pane). */
         explorer: ExplorerAPI | undefined
-        /** Runs a command the line named exactly, down the palette's road. */
-        onExecute: (commandId: CommandId) => void
+        /** Runs a command the line named exactly; resolves `true` once it ran, `false` when it was refused. */
+        onExecute: (commandId: CommandId) => Promise<boolean>
     }
 
     const { explorer, onExecute }: Props = $props()
@@ -57,11 +66,13 @@
     let submitted = $state(false)
     let home = $state<string | undefined>()
     let inputElement: HTMLInputElement | undefined = $state()
+    let announcer: { announce: (message: string) => void } | undefined = $state()
     /** What the person was typing before ↑ took over; `undefined` while not browsing history. */
     let draft: string | undefined
     let running = false
     let completing = false
     let tabTimer: ReturnType<typeof setTimeout> | undefined
+    let lastAnnounced = ''
 
     const parsed: ParsedLine = $derived(
         parseCommandLine(
@@ -94,6 +105,18 @@
         }
     }
 
+    // The visible hint changes per keystroke; a screen reader hears it once typing pauses, and only when it
+    // says something new. The input's `aria-describedby` points at the visible hint for a re-read.
+    const announceHint = createDebounce(() => {
+        if (hintText === '' || hintText === lastAnnounced) return
+        lastAnnounced = hintText
+        announcer?.announce(hintText)
+    }, ANNOUNCE_DELAY_MS)
+    $effect(() => {
+        dependOn(hintText)
+        announceHint.call()
+    })
+
     // Every open (a second ⌘L too) puts the caret back in the line.
     $effect(() => {
         dependOn(getCommandLineFocusRequest())
@@ -111,14 +134,23 @@
             })
         return () => {
             clearTimeout(tabTimer)
+            announceHint.cancel()
+            setCommandLineFocused(false)
         }
     })
 
-    /** Puts text in the line the way typing would, minus the history reset. */
-    function replaceText(next: string): void {
+    /** Puts history text in the line: the walk goes on from here. */
+    function showHistoryText(next: string): void {
         text = next
         options = []
         submitted = false
+    }
+
+    /** An edit that isn't typing (a completion, an accepted suggestion) is new text: it ends any history walk. */
+    function editText(next: string): void {
+        showHistoryText(next)
+        draft = undefined
+        getCommandLineHistory().resetCursor()
     }
 
     function handleInput(): void {
@@ -132,17 +164,17 @@
         const older = getCommandLineHistory().older()
         if (older === undefined) return
         draft ??= text
-        replaceText(older)
+        showHistoryText(older)
     }
 
     function showNewer(): void {
         if (draft === undefined) return
         const newer = getCommandLineHistory().newer()
         if (newer !== undefined) {
-            replaceText(newer)
+            showHistoryText(newer)
             return
         }
-        replaceText(draft)
+        showHistoryText(draft)
         draft = undefined
     }
 
@@ -152,27 +184,31 @@
 
     function handleTab(): void {
         if (isCdLine(text)) {
-            scheduleCompletion()
+            scheduleCompletion(text)
             return
         }
-        if (parsed.kind === 'refused' && parsed.suggestion) replaceText(acceptSuggestion(parsed.suggestion))
+        if (parsed.kind === 'refused' && parsed.suggestion) editText(acceptSuggestion(parsed.suggestion))
     }
 
-    /** One completion at a time: a hung mount can't pile up backend lookups behind repeated Tabs. */
-    function scheduleCompletion(): void {
+    /**
+     * One completion at a time, for the text Tab was pressed on: a hung mount can't pile up backend
+     * lookups, and typing after the Tab cancels it.
+     */
+    function scheduleCompletion(requested: string): void {
         if (completing) return
         clearTimeout(tabTimer)
-        tabTimer = setTimeout(() => void complete(), TAB_DEBOUNCE_MS)
+        tabTimer = setTimeout(() => {
+            if (text === requested) void complete(requested)
+        }, TAB_DEBOUNCE_MS)
     }
 
-    async function complete(): Promise<void> {
+    async function complete(requested: string): Promise<void> {
         completing = true
-        const requested = text
         try {
             const result = await completeCd(requested.trimStart(), getFocusedPanePath(), completeGoToPath)
             // Typing moved on while the backend looked: its answer is for a line that's gone.
             if (text !== requested) return
-            replaceText(result.text)
+            editText(result.text)
             options = result.options.length > 1 ? result.options : []
         } catch (error) {
             log.warn("Couldn't complete the cd path: {error}", { error })
@@ -194,7 +230,7 @@
                 // Close first, so focus is home before the command opens its dialog or moves it.
                 execute: (commandId) => {
                     closeCommandLine()
-                    onExecute(commandId as CommandId)
+                    return onExecute(commandId as CommandId)
                 },
             })
             if (outcome !== 'done') return
@@ -208,8 +244,28 @@
         }
     }
 
+    /**
+     * Whether a modifier combo stays in the input (native text editing only). It goes on to the app only
+     * when its command may run over a dialog: app-wide ones (Settings, zoom) and the text-editing family
+     * (cut, copy, paste, select all), whose handlers edit the text. Everything else, ⌘⌫ (Move to Trash in
+     * the panes, "delete to line start" here) first, stays put. The page's dialog gate counts the focused
+     * bar as in the way, which stops the same commands arriving as native-menu accelerators.
+     */
+    function keepsInInput(e: KeyboardEvent): boolean {
+        const commandId = lookupCommand(formatKeyCombo(e))
+        return commandId === undefined || whileDialogOpenFor(commandId).runs === 'never'
+    }
+
     function handleKeyDown(e: KeyboardEvent): void {
-        if (e.metaKey || e.ctrlKey || e.altKey) return
+        if (eventMatchesCommand(e, 'pane.commandLine')) {
+            claimKey(e)
+            closeCommandLine()
+            return
+        }
+        if (e.metaKey || e.ctrlKey || e.altKey) {
+            if (keepsInInput(e)) e.stopPropagation()
+            return
+        }
         switch (e.key) {
             case 'Escape':
                 claimKey(e)
@@ -236,8 +292,16 @@
     }
 </script>
 
-<div class="command-line">
-    <div class="hint" aria-live="polite">{hintText}</div>
+<div
+    class="command-line"
+    onfocusin={() => {
+        setCommandLineFocused(true)
+    }}
+    onfocusout={(e: FocusEvent) => {
+        if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setCommandLineFocused(false)
+    }}
+>
+    <div class="hint" id={HINT_ID}>{hintText}</div>
     <div class="row">
         <span class="prompt">{prompt}</span>
         <TextInput
@@ -248,6 +312,7 @@
             variant="chromeless"
             mono
             ariaLabel={tString('fileExplorer.commandLine.ariaLabel')}
+            aria-describedby={HINT_ID}
             placeholder={tString('fileExplorer.commandLine.placeholder')}
             spellcheck={false}
             autocomplete="off"
@@ -255,6 +320,7 @@
             containerStyle="flex: 1; min-width: 0"
         />
     </div>
+    <LiveAnnouncer bind:this={announcer} />
 </div>
 
 <style>

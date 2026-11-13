@@ -201,12 +201,18 @@ describe('runCommandLine', () => {
   })
 
   it('command executes by id', async () => {
-    const execute = vi.fn()
+    const execute = vi.fn().mockResolvedValue(true)
     const goToPath = vi.fn()
     const parsed = { kind: 'command', commandId: 'app.about', label: 'About' } as const
     expect(await runCommandLine(parsed, { goToPath, execute, explorer })).toBe('done')
     expect(execute).toHaveBeenCalledWith('app.about')
     expect(goToPath).not.toHaveBeenCalled()
+  })
+
+  it('a command the dispatch refused is not done', async () => {
+    const execute = vi.fn().mockResolvedValue(false)
+    const parsed = { kind: 'command', commandId: 'app.about', label: 'About' } as const
+    expect(await runCommandLine(parsed, { goToPath: vi.fn(), execute, explorer })).toBe('stay')
   })
 
   it('refused and empty stay open and touch nothing', async () => {

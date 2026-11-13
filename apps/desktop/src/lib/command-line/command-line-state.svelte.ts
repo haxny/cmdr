@@ -5,7 +5,7 @@
  * the bar to take focus again. `closeCommandLine` puts focus back where it was (the focused pane, through
  * the focus home), so Esc lands on the files.
  */
-import { captureFocusOrigin, restoreFocus, type FocusOrigin } from '#lib/ui/focus-restore.js'
+import { captureFocusOrigin, focusHome, restoreFocus, type FocusOrigin } from '#lib/ui/focus-restore.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { CommandLineHistory } from './command-line-history'
 import { createPersistedCommandLineHistory } from './command-line-history-store'
@@ -16,9 +16,25 @@ let open = $state(false)
 /** Bumped on every open, so the bar refocuses its input on a second ⌘L. */
 let focusRequest = $state(0)
 let focusOrigin: FocusOrigin | null = null
+/** Whether focus is inside the bar. Reactive, so the native menu greys what the bar holds back. */
+let focused = $state(false)
 
 export function isCommandLineOpen(): boolean {
   return open
+}
+
+/**
+ * True while the bar holds focus. `+page.svelte` counts it as in the way for the dialog gate, so a
+ * file-list command can't run from a keystroke meant for the text (⌘⌫ is "delete to line start" there,
+ * Move to Trash in the panes), whether it comes by the keyboard or as a native-menu accelerator.
+ */
+export function isCommandLineFocused(): boolean {
+  return open && focused
+}
+
+/** The bar reports focus entering and leaving it. */
+export function setCommandLineFocused(value: boolean): void {
+  focused = value
 }
 
 export function getCommandLineFocusRequest(): number {
@@ -36,8 +52,14 @@ export function openCommandLine(): void {
 export function closeCommandLine(): void {
   if (!open) return
   open = false
+  focused = false
   const origin = focusOrigin
   focusOrigin = null
+  // Opened from a palette row, the origin is the palette's input, gone by now: go to the focused pane.
+  if (origin === null || (origin.kind === 'element' && !origin.element.isConnected)) {
+    focusHome()
+    return
+  }
   restoreFocus(origin)
 }
 
@@ -70,6 +92,7 @@ export function resetCommandLineForTests(): void {
   open = false
   focusRequest = 0
   focusOrigin = null
+  focused = false
   history = undefined
 }
 

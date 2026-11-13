@@ -1,6 +1,7 @@
 <script lang="ts">
     import { tString } from '#lib/intl/messages.svelte.js'
     import Icon from '#lib/ui/Icon.svelte'
+    import { tooltip } from '#lib/tooltip/tooltip.js'
 
     /**
      * Tooltip-like overlay that surfaces the user's in-flight type-to-jump buffer
@@ -51,7 +52,7 @@
         class="type-to-jump-indicator"
         class:is-stale={stale}
         class:is-committed={committed}
-        title={committed ? tString('fileExplorer.quickFilter.committedHint') : undefined}
+        use:tooltip={committed ? tString('fileExplorer.quickFilter.committedHint') : ''}
     >
         <span>
             {kind === 'filter'

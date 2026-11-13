@@ -884,18 +884,18 @@ describe('characterization — await semantics (deferred-promise pins)', () => {
     explorer.closeActiveTabWithConfirmation.mockResolvedValue('closed')
 
     // (downloads.goToLatest, about.openWebsite/openUpgrade hit module mocks.)
-    await expect(handleCommandExecute('tab.close', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.edit', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.showInFinder', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.copyPath', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.copyCurrentDirectoryPath', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.copyFilename', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('file.getInfo', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('cloud.makeOffline', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('cloud.removeDownload', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('downloads.goToLatest', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('about.openWebsite', makeCtx(explorer))).resolves.toBeUndefined()
-    await expect(handleCommandExecute('about.openUpgrade', makeCtx(explorer))).resolves.toBeUndefined()
+    await expect(handleCommandExecute('tab.close', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.edit', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.showInFinder', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.copyPath', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.copyCurrentDirectoryPath', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.copyFilename', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('file.getInfo', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('cloud.makeOffline', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('cloud.removeDownload', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('downloads.goToLatest', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('about.openWebsite', makeCtx(explorer))).resolves.toBe('ran')
+    await expect(handleCommandExecute('about.openUpgrade', makeCtx(explorer))).resolves.toBe('ran')
   })
 
   it('tab.close awaits the close, then awaits the window close on the last-tab branch', async () => {
@@ -998,7 +998,7 @@ describe('characterization — exempt ids (preamble-then-silent-no-op)', () => {
     const explorer = makeExplorerSpy()
     const ctx = makeCtx(explorer)
 
-    await expect(handleCommandExecute(id, ctx)).resolves.toBeUndefined()
+    await expect(handleCommandExecute(id, ctx)).resolves.toBe('ran')
 
     // Preamble ran: log + breadcrumb.
     expect(logInfo).toHaveBeenCalledExactlyOnceWith(id)
@@ -1042,9 +1042,9 @@ describe('characterization — every dispatchable id dispatches without throwing
     const ctx = makeCtx(explorer)
     const args = ARGS[id]
     if (args === undefined) {
-      await expect(handleCommandExecute(id, ctx)).resolves.toBeUndefined()
+      await expect(handleCommandExecute(id, ctx)).resolves.toBe('ran')
     } else {
-      await expect(handleCommandExecute(id, ctx, args as never)).resolves.toBeUndefined()
+      await expect(handleCommandExecute(id, ctx, args as never)).resolves.toBe('ran')
     }
     expect(logInfo).toHaveBeenCalledWith(id)
   })

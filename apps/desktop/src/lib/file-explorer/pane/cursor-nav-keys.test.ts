@@ -118,11 +118,14 @@ describe('createCursorNavKeys', () => {
     expect(stopPropagation).toHaveBeenCalled()
   })
 
-  it('⇧→ in Full view neither opens the command line nor moves the cursor', () => {
-    const { nav, spies } = setup()
-    expect(nav.handleFullModeKeys(key('ArrowRight', { shiftKey: true }).e)).toBe(false)
+  it('⇧→ in Full view still extends the selection to the last row', () => {
+    const { nav, spies } = setup({ getEffectiveTotalCount: () => 10 })
+    const { e, stopPropagation } = key('ArrowRight', { shiftKey: true })
+    expect(nav.handleFullModeKeys(e)).toBe(true)
+    expect(spies.extendSelection).toHaveBeenCalledWith({ fromIndex: 5, toIndex: 9, overflow: true, hasParent: true })
+    expect(spies.applyCursor).toHaveBeenCalledWith(9)
     expect(spies.openCommandLine).not.toHaveBeenCalled()
-    expect(spies.applyCursor).not.toHaveBeenCalled()
+    expect(stopPropagation).toHaveBeenCalled()
   })
 
   it('ArrowRight in Brief view still moves a column', () => {
