@@ -3180,5 +3180,49 @@
   "fileExplorer.smbLinkConsent.notNow": "Not now",
   "@fileExplorer.smbLinkConsent.notNow": {
     "description": "The dialog’s cancel button. Nothing is sent, and it will ask again next time."
+  },
+
+  "fileExplorer.commandLine.ariaLabel": "Command line",
+  "@fileExplorer.commandLine.ariaLabel": {
+    "description": "Accessibility label (read by screen readers) for the one-line text field under the two file panes, where the user types cd and a folder path, or a Cmdr command name."
+  },
+
+  "fileExplorer.commandLine.placeholder": "cd to a folder, or a command name",
+  "@fileExplorer.commandLine.placeholder": {
+    "description": "Placeholder in the empty command line under the panes. \"cd\" is the literal command (change directory) and stays untranslated."
+  },
+
+  "fileExplorer.commandLine.hint.runs": "Enter runs: {label}",
+  "@fileExplorer.commandLine.hint.runs": {
+    "description": "Hint above the command line when the typed text exactly names a command: pressing Enter runs it. \"Enter\" is the key.",
+    "placeholders": {
+      "label": "the command's name, for example \"Show hidden files\""
+    }
+  },
+
+  "fileExplorer.commandLine.hint.suggest": "Did you mean {label}? Press Tab.",
+  "@fileExplorer.commandLine.hint.suggest": {
+    "description": "Hint above the command line when the typed text is close to a command name but not exact. Enter does nothing; Tab fills in the name, then Enter runs it. \"Tab\" is the key.",
+    "placeholders": {
+      "label": "the closest command's name, for example \"About Cmdr\""
+    }
+  },
+
+  "fileExplorer.commandLine.hint.shell": "Cmdr doesn’t run shell commands. Open a terminal here with {shortcut}.",
+  "@fileExplorer.commandLine.hint.shell": {
+    "description": "Hint above the command line after the user typed something that looks like a shell command (sudo, pipes, and so on) and pressed Enter. Cmdr refuses and points to the \"Open terminal here\" command.",
+    "placeholders": {
+      "shortcut": "the keyboard shortcut of \"Open terminal here\", for example F9"
+    }
+  },
+
+  "fileExplorer.commandLine.hint.shellNoShortcut": "Cmdr doesn’t run shell commands. Use Open terminal here instead.",
+  "@fileExplorer.commandLine.hint.shellNoShortcut": {
+    "description": "Same as commandLine.hint.shell, when \"Open terminal here\" has no keyboard shortcut. Use the same words as commands.fileOpenTerminalHere.label."
+  },
+
+  "fileExplorer.commandLine.hint.unknown": "No Cmdr command matches",
+  "@fileExplorer.commandLine.hint.unknown": {
+    "description": "Hint above the command line after the user pressed Enter on text that is neither cd nor the name of a Cmdr command."
   }
 }

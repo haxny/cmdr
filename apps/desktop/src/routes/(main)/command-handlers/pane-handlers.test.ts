@@ -4,6 +4,9 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 
+const { openCommandLine } = vi.hoisted(() => ({ openCommandLine: vi.fn() }))
+vi.mock('#lib/command-line/command-line-state.svelte.js', () => ({ openCommandLine }))
+
 import { paneHandlers } from './pane-handlers'
 import type { CommandHandlerContext } from './types'
 
@@ -29,5 +32,12 @@ describe('pane.clone handler', () => {
     expect(() => {
       paneHandlers['pane.clone'](hctx)
     }).not.toThrow()
+  })
+})
+
+describe('pane.commandLine handler', () => {
+  it('pane.commandLine opens the bar', () => {
+    paneHandlers['pane.commandLine']()
+    expect(openCommandLine).toHaveBeenCalledOnce()
   })
 })

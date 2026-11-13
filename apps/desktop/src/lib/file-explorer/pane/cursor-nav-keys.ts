@@ -23,8 +23,9 @@ import type { ListViewAPI } from './types'
 
 /**
  * Every command whose key moves the file-list cursor, across both view modes. The
- * fixed-key six (`nav.up`/`down`/`left`/`right`/`firstInFull`/`lastInFull`) can't be
- * rebound; the paged four can, and this list is how a rebind reaches the cursor.
+ * fixed-key five (`nav.up`/`down`/`left`/`right`/`firstInFull`) can't be rebound; the
+ * paged four can, and this list is how a rebind reaches the cursor. `nav.right`'s → also
+ * covers the Full view, where it opens the command line instead of moving.
  */
 const cursorCommands = [
   'nav.up',
@@ -32,7 +33,6 @@ const cursorCommands = [
   'nav.left',
   'nav.right',
   'nav.firstInFull',
-  'nav.lastInFull',
   'nav.home',
   'nav.end',
   'nav.pageUp',
@@ -77,6 +77,8 @@ export interface CursorNavKeysDeps {
   getEffectiveTotalCount: () => number
   getBriefListRef: () => ListViewAPI | undefined
   getFullListRef: () => ListViewAPI | undefined
+  /** → in the Full view: open the command line under the panes (`#lib/command-line/`). */
+  openCommandLine: () => void
 }
 
 /**
@@ -99,7 +101,7 @@ export interface CursorNavKeys {
   applyNavigation: (args: ApplyNavigationArgs) => void
   /** Handle a keydown in Brief mode. Returns true if the key moved the cursor. */
   handleBriefModeKeys: (e: KeyboardEvent) => boolean
-  /** Handle a keydown in Full mode. Returns true if the key moved the cursor. */
+  /** Handle a keydown in Full mode. Returns true if the key moved the cursor or opened the command line. */
   handleFullModeKeys: (e: KeyboardEvent) => boolean
 }
 
@@ -170,16 +172,20 @@ export function createCursorNavKeys(deps: CursorNavKeysDeps): CursorNavKeys {
       applyNavigation({ newIndex, listRef: fullListRef, shiftKey: e.shiftKey, overflow: newIndex === cursorIndex })
       return true
     }
-    // Left/Right arrows jump to first/last (same as Brief mode at boundaries).
-    // These always overflow: intended distance = infinity.
+    // ← jumps to the first row (same as Brief mode at the boundary); it always
+    // overflows: intended distance = infinity.
     if (e.key === 'ArrowLeft') {
       claimKey(e)
       applyNavigation({ newIndex: 0, listRef: fullListRef, shiftKey: e.shiftKey, overflow: true })
       return true
     }
+    // → opens the command line (the Full view has no columns to move between); the last
+    // row is on End. The cursor, the selection, and any quick filter stay as they are.
+    // ⇧→ does nothing here: there's no range to extend into.
     if (e.key === 'ArrowRight') {
+      if (e.shiftKey) return false
       claimKey(e)
-      applyNavigation({ newIndex: effectiveTotalCount - 1, listRef: fullListRef, shiftKey: e.shiftKey, overflow: true })
+      deps.openCommandLine()
       return true
     }
     return false

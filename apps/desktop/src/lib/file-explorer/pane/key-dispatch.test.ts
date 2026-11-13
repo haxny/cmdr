@@ -109,6 +109,23 @@ describe('createKeyDispatch', () => {
     expect(left.handleKeyDown).not.toHaveBeenCalled()
   })
 
+  // Review Focus 3: → is a filter fall-through key; in the Full view the pane turns it into
+  // "open the command line" (`cursor-nav-keys.ts`), so the filter must come out untouched.
+  it('ArrowRight with an uncommitted quick filter opens the line and keeps the pattern', () => {
+    const left = makePaneRef({ isQuickFilterMode: vi.fn(() => true), isQuickFilterActive: vi.fn(() => true) })
+    const kd = setup({ left })
+    const e = keyEvent('ArrowRight')
+
+    kd.handleKeyDown(e)
+
+    expect(left.handleKeyDown).toHaveBeenCalledWith(e)
+    expect(left.clearQuickFilter).not.toHaveBeenCalled()
+    expect(left.commitQuickFilter).not.toHaveBeenCalled()
+    expect(left.uncommitQuickFilter).not.toHaveBeenCalled()
+    expect(left.appendQuickFilter).not.toHaveBeenCalled()
+    expect(left.backspaceQuickFilter).not.toHaveBeenCalled()
+  })
+
   it('a reset key clears the jump buffer and still forwards to the pane', () => {
     const left = makePaneRef()
     const kd = setup({ left })

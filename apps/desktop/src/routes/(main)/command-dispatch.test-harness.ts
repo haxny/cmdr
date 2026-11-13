@@ -20,7 +20,7 @@ import type { ExplorerAPI } from './explorer-api'
 /**
  * The ids registered (for the rebinding UI) but with NO dispatch handler —
  * four families: native-menu-owned (`app.quit`/`hide`/`hideOthers`/`showAll`),
- * per-keystroke P2 (`nav.up`/`down`/`left`/`right`/`firstInFull`/`lastInFull`),
+ * per-keystroke P2 (`nav.up`/`down`/`left`/`right`/`firstInFull`),
  * component-scoped (palette/volume/network/share/errorPane/queue), and the viewer
  * window's own keys (`viewer.*`). Mirrors the
  * production `DispatchExemptId` union (`command-handlers/types.ts`), kept as an
@@ -37,7 +37,6 @@ export const EXEMPT_IDS = [
   'nav.left',
   'nav.right',
   'nav.firstInFull',
-  'nav.lastInFull',
   'palette.up',
   'palette.down',
   'palette.execute',

@@ -224,15 +224,15 @@ beforeEach(() => {
 // Self-checks: the dispatchable / exempt sets partition COMMAND_IDS.
 // ===========================================================================
 describe('characterization — id partition self-check', () => {
-  it('exempt set is exactly 88 ids, all real CommandIds', () => {
-    expect(EXEMPT_IDS).toHaveLength(88)
+  it('exempt set is exactly 87 ids, all real CommandIds', () => {
+    expect(EXEMPT_IDS).toHaveLength(87)
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 
   // haxny fork: upstream's 150 (v0.58.0, with `pane.quickFilter`) plus the fork's `file.editTags`, plus
   // `sync.openDialog` (Synchronize folders, ⇧F12) and `sync.openProfiles` (its profiles, from the palette).
-  it('dispatchable set is exactly 153 ids', () => {
-    expect(DISPATCHABLE_IDS).toHaveLength(153)
+  it('dispatchable set is exactly 154 ids', () => {
+    expect(DISPATCHABLE_IDS).toHaveLength(154)
   })
 
   it('dispatchable ∪ exempt = COMMAND_IDS, disjoint', () => {

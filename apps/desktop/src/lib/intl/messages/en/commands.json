@@ -580,15 +580,18 @@
     "description": "Command name for jumping to the first item in Full view (the detailed single-column layout). Shown only in the keyboard-shortcuts list (not the palette).",
     "screenshot": "settings-keyboard-shortcuts.png"
   },
-  "commands.navLastInFull.label": "Jump to last file",
-  "@commands.navLastInFull.label": {
-    "description": "Command name for jumping to the last item in Full view (the detailed single-column layout). Shown only in the keyboard-shortcuts list (not the palette).",
-    "screenshot": "settings-keyboard-shortcuts.png"
-  },
   "commands.fileRename.label": "Rename",
   "@commands.fileRename.label": {
     "description": "Command name that renames the selected file or folder. Appears in the command palette. A terse control label.",
     "screenshot": "settings-keyboard-shortcuts.png"
+  },
+  "commands.paneCommandLine.label": "Command line",
+  "@commands.paneCommandLine.label": {
+    "description": "Command name (Cmd+L) in the command palette and the keyboard-shortcuts list: opens a one-line text field under the two file panes where the user types cd and a folder path, or the name of a Cmdr command. It never runs shell commands."
+  },
+  "commands.paneCommandLine.description": "Opens a line under the panes for cd and Cmdr commands by name",
+  "@commands.paneCommandLine.description": {
+    "description": "Longer help text for \"Command line\", shown as a secondary line in the command palette. \"cd\" is the literal command (change directory) and stays untranslated."
   },
   "commands.paneQuickFilter.label": "Quick filter",
   "@commands.paneQuickFilter.label": {

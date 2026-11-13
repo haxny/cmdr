@@ -480,10 +480,6 @@
   "@commands.navFirstInFull.label": {
     "sourceHash": "f0ea135"
   },
-  "commands.navLastInFull.label": "Ugrás az utolsó fájlra",
-  "@commands.navLastInFull.label": {
-    "sourceHash": "e6d6a52"
-  },
   "commands.fileRename.label": "Átnevezés",
   "@commands.fileRename.label": {
     "sourceHash": "3064d79"

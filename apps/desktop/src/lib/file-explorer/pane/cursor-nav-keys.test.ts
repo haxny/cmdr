@@ -1,7 +1,7 @@
 /**
  * Tests for `cursor-nav-keys.ts`, the Brief/Full list cursor movement glue. They
  * pin: applyNavigation's shift-extend + commit + scroll, the Full-mode arrow math
- * (up/down clamp + overflow, left/right jump-to-edge), the Page/Home/End delegation
+ * (up/down clamp + overflow, ← to the first row, → opening the command line), the Page/Home/End delegation
  * to `handleNavigationShortcut`, the `⌘←`/`⌘→` bail (Copy-path-between-panes), and
  * the Brief-mode delegation to the list's own key navigation.
  *
@@ -23,6 +23,7 @@ function setup(over: Partial<CursorNavKeysDeps> = {}) {
     briefScroll: vi.fn(),
     fullScroll: vi.fn(),
     briefNav: vi.fn(),
+    openCommandLine: vi.fn(),
   }
   const briefListRef = {
     scrollToIndex: spies.briefScroll,
@@ -40,6 +41,7 @@ function setup(over: Partial<CursorNavKeysDeps> = {}) {
     getEffectiveTotalCount: () => 10,
     getBriefListRef: () => briefListRef,
     getFullListRef: () => fullListRef,
+    openCommandLine: spies.openCommandLine,
     ...over,
   }
   return { nav: createCursorNavKeys(deps), spies }
@@ -99,12 +101,36 @@ describe('createCursorNavKeys', () => {
     expect(spies.applyCursor).toHaveBeenCalledWith(0)
   })
 
-  it('Full mode ArrowLeft/ArrowRight jump to first/last', () => {
+  it('Full mode ArrowLeft jumps to the first row', () => {
     const { nav, spies } = setup({ getEffectiveTotalCount: () => 10 })
     nav.handleFullModeKeys(key('ArrowLeft').e)
     expect(spies.applyCursor).toHaveBeenCalledWith(0)
-    nav.handleFullModeKeys(key('ArrowRight').e)
-    expect(spies.applyCursor).toHaveBeenCalledWith(9)
+  })
+
+  it('ArrowRight in Full view opens the command line and does not move the cursor', () => {
+    const { nav, spies } = setup()
+    const { e, preventDefault, stopPropagation } = key('ArrowRight')
+    expect(nav.handleFullModeKeys(e)).toBe(true)
+    expect(spies.openCommandLine).toHaveBeenCalledOnce()
+    expect(spies.applyCursor).not.toHaveBeenCalled()
+    expect(spies.extendSelection).not.toHaveBeenCalled()
+    expect(preventDefault).toHaveBeenCalled()
+    expect(stopPropagation).toHaveBeenCalled()
+  })
+
+  it('⇧→ in Full view neither opens the command line nor moves the cursor', () => {
+    const { nav, spies } = setup()
+    expect(nav.handleFullModeKeys(key('ArrowRight', { shiftKey: true }).e)).toBe(false)
+    expect(spies.openCommandLine).not.toHaveBeenCalled()
+    expect(spies.applyCursor).not.toHaveBeenCalled()
+  })
+
+  it('ArrowRight in Brief view still moves a column', () => {
+    const { nav, spies } = setup()
+    spies.briefNav.mockReturnValue({ newIndex: 8, overflow: false })
+    expect(nav.handleBriefModeKeys(key('ArrowRight').e)).toBe(true)
+    expect(spies.applyCursor).toHaveBeenCalledWith(8)
+    expect(spies.openCommandLine).not.toHaveBeenCalled()
   })
 
   it('Full mode delegates Page/Home/End to handleNavigationShortcut', () => {

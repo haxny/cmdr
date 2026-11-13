@@ -102,8 +102,8 @@ All under `apps/desktop/src/lib/`.
   the system default with a toast when that app is gone, and points at the setting once with a hint. The Settings row is
   `apps/desktop/src/lib/settings/sections/TextEditorSelect.svelte`. See `apps/desktop/src/lib/text-editor/CLAUDE.md`
 - `go-to-path/`: "Go to folder" (⌘G) dialog + handler: thin presenter over backend `resolve_go_to_path`, recents mirror
-- `command-line/`: logic of the command line under the panes (parse `cd` and Cmdr commands, run, Tab-complete, history);
-  no shell
+- `command-line/`: the command line under the panes (⌘L, → in the Full view): `CommandLine.svelte` over the logic (parse
+  `cd` and Cmdr commands, run, Tab-complete, history); no shell
 - `query-ui/`: Shared filter-and-act-on primitives for Search and Selection: `QueryBar`, `ModeChips`, `QueryResults`,
   recent-items, `createQueryFilterState()`
 - `query-ui/filter-chips/`: Filter chip popover subsystem (size/modified/scope/pattern)

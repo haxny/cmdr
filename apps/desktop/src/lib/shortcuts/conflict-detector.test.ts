@@ -253,14 +253,12 @@ describe('conflict-detector', () => {
       expect(conflicts[0].commandIds).toContain('b')
     })
 
-    it('does NOT report a conflict for the default Brief/Full ←/→ pairs', () => {
-      // The registry binds ← and → in BOTH Brief and Full mode on purpose; the
+    it('does NOT report a conflict for the default Brief/Full ← pair', () => {
+      // The registry binds ← in BOTH Brief and Full mode on purpose; the
       // modes are mutually exclusive, so they must never be flagged as conflicts.
       setCommands(
         makeCommand({ id: 'nav.left', shortcuts: ['←'], scope: 'Main window/Brief mode' }),
-        makeCommand({ id: 'nav.right', shortcuts: ['→'], scope: 'Main window/Brief mode' }),
         makeCommand({ id: 'nav.firstInFull', shortcuts: ['←'], scope: 'Main window/Full mode' }),
-        makeCommand({ id: 'nav.lastInFull', shortcuts: ['→'], scope: 'Main window/Full mode' }),
       )
       expect(getAllConflicts()).toEqual([])
     })

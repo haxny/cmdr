@@ -1,13 +1,15 @@
-# Command line (logic)
+# Command line
 
-The pure logic of the line under the panes: parse, run, Tab-complete `cd`, history. The UI lives elsewhere and only
-calls this.
+The line under the panes, opened with ⌘L (`pane.commandLine`) or → in the Full view: parse, run, Tab-complete `cd`,
+history, and the bar itself.
 
 ## Module map
 
 - `command-line.ts`: `parseCommandLine`, `findCommandForLine`, `runCommandLine`, `completeCd`.
 - `command-line-history.ts` (injected load/save, so it is unit-testable) and `command-line-history-store.ts` (wires it
   to the backend list).
+- `CommandLine.svelte` (the bar, mounted by `+page.svelte` above the F-key bar), `command-line-state.svelte.ts`
+  (`openCommandLine` / `closeCommandLine`, focus return, the window's one history), `command-line-hint.ts`.
 
 ## Must-knows
 
@@ -23,6 +25,8 @@ calls this.
   passes the text after `cd ` and rebuilds `cd <completed>`. A path with a space gets an opening `"` that stays open;
   `parseCommandLine` strips an unterminated quote.
 - **History holds the canonical form** (`historyTextFor`: `cd <path>` or the command's display name), and refused input
-  never reaches it: the caller pushes only what ran.
+  never reaches it: the bar pushes `historyTextFor(parsed)` only after a run returns `'done'`.
+- **Tab is debounced and single-flight** (150 ms, a Tab during a lookup is ignored), so a hung mount can't pile up
+  backend completions.
 
 Details: `DETAILS.md`.

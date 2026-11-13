@@ -480,10 +480,6 @@
   "@commands.navFirstInFull.label": {
     "sourceHash": "f0ea135"
   },
-  "commands.navLastInFull.label": "Перейти одразу до останнього файлу",
-  "@commands.navLastInFull.label": {
-    "sourceHash": "e6d6a52"
-  },
   "commands.fileRename.label": "Перейменувати",
   "@commands.fileRename.label": {
     "sourceHash": "3064d79"

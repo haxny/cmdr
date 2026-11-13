@@ -1,0 +1,295 @@
+<script lang="ts">
+    /**
+     * The command line under the panes: a prompt (the focused pane's folder, `~` for home) and one input.
+     * It takes `cd [path]` and Cmdr commands by exact name or id, nothing else, ever (`command-line.ts`).
+     *
+     * Enter runs; Esc closes and gives focus back to the pane; ↑/↓ walk history; Tab completes a `cd` path
+     * or accepts a suggested command. Only the keys it handles are stopped, so ⌘ shortcuts keep working.
+     */
+    import { onMount, tick } from 'svelte'
+    import { homeDir } from '@tauri-apps/api/path'
+    import TextInput from '#lib/ui/TextInput.svelte'
+    import { tString } from '#lib/intl/messages.svelte.js'
+    import type { CommandId } from '#lib/commands/index.js'
+    import { goToPath } from '#lib/go-to-path/go-to-path.js'
+    import { completeGoToPath } from '#lib/tauri-commands/index.js'
+    import { paletteConditionHolds } from '#lib/command-palette/palette-conditions.js'
+    import { getFocusedPanePath } from '#lib/file-explorer/pane/focused-pane-reads.js'
+    import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+    import { claimKey } from '#lib/shortcuts/claim-key.js'
+    import { getAppLogger } from '#lib/logging/logger.js'
+    import { dependOn } from '#lib/utils/reactivity.js'
+    import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
+    import {
+        acceptSuggestion,
+        completeCd,
+        findCommandForLine,
+        historyTextFor,
+        parseCommandLine,
+        runCommandLine,
+        suggestCommandForLine,
+        type ParsedLine,
+    } from './command-line'
+    import { hintFor, type CommandLineHint } from './command-line-hint'
+    import {
+        closeCommandLine,
+        commandLineHistoryReady,
+        getCommandLineFocusRequest,
+        getCommandLineHistory,
+        promptPath,
+    } from './command-line-state.svelte'
+
+    /** Tab waits this long before asking the backend, so a burst of Tabs costs one lookup on a slow mount. */
+    const TAB_DEBOUNCE_MS = 150
+
+    interface Props {
+        /** Where `cd` navigates (the focused pane). */
+        explorer: ExplorerAPI | undefined
+        /** Runs a command the line named exactly, down the palette's road. */
+        onExecute: (commandId: CommandId) => void
+    }
+
+    const { explorer, onExecute }: Props = $props()
+    const log = getAppLogger('command-line')
+
+    let text = $state('')
+    let options = $state<string[]>([])
+    let submitted = $state(false)
+    let home = $state<string | undefined>()
+    let inputElement: HTMLInputElement | undefined = $state()
+    /** What the person was typing before ↑ took over; `undefined` while not browsing history. */
+    let draft: string | undefined
+    let running = false
+    let completing = false
+    let tabTimer: ReturnType<typeof setTimeout> | undefined
+
+    const parsed: ParsedLine = $derived(
+        parseCommandLine(
+            text,
+            (query) => findCommandForLine(query, paletteConditionHolds),
+            (query) => suggestCommandForLine(query, paletteConditionHolds),
+        ),
+    )
+    const hint = $derived(hintFor({ parsed, submitted, options }))
+    const terminalShortcut = $derived(getFirstShortcutReactive('file.openTerminalHere'))
+    const hintText = $derived(textFor(hint))
+    const prompt = $derived(`${promptPath(getFocusedPanePath(), home)}>`)
+
+    function textFor(h: CommandLineHint): string {
+        switch (h.kind) {
+            case 'none':
+                return ''
+            case 'runs':
+                return tString('fileExplorer.commandLine.hint.runs', { label: h.label })
+            case 'suggest':
+                return tString('fileExplorer.commandLine.hint.suggest', { label: h.label })
+            case 'shell':
+                return terminalShortcut
+                    ? tString('fileExplorer.commandLine.hint.shell', { shortcut: terminalShortcut })
+                    : tString('fileExplorer.commandLine.hint.shellNoShortcut')
+            case 'unknown':
+                return tString('fileExplorer.commandLine.hint.unknown')
+            case 'options':
+                return h.text
+        }
+    }
+
+    // Every open (a second ⌘L too) puts the caret back in the line.
+    $effect(() => {
+        dependOn(getCommandLineFocusRequest())
+        void tick().then(() => inputElement?.focus())
+    })
+
+    onMount(() => {
+        void commandLineHistoryReady()
+        homeDir()
+            .then((path) => {
+                home = path
+            })
+            .catch((error: unknown) => {
+                log.debug('No home folder for the prompt: {error}', { error })
+            })
+        return () => {
+            clearTimeout(tabTimer)
+        }
+    })
+
+    /** Puts text in the line the way typing would, minus the history reset. */
+    function replaceText(next: string): void {
+        text = next
+        options = []
+        submitted = false
+    }
+
+    function handleInput(): void {
+        options = []
+        submitted = false
+        draft = undefined
+        getCommandLineHistory().resetCursor()
+    }
+
+    function showOlder(): void {
+        const older = getCommandLineHistory().older()
+        if (older === undefined) return
+        draft ??= text
+        replaceText(older)
+    }
+
+    function showNewer(): void {
+        if (draft === undefined) return
+        const newer = getCommandLineHistory().newer()
+        if (newer !== undefined) {
+            replaceText(newer)
+            return
+        }
+        replaceText(draft)
+        draft = undefined
+    }
+
+    function isCdLine(line: string): boolean {
+        return /^cd(\s|$)/i.test(line.trimStart())
+    }
+
+    function handleTab(): void {
+        if (isCdLine(text)) {
+            scheduleCompletion()
+            return
+        }
+        if (parsed.kind === 'refused' && parsed.suggestion) replaceText(acceptSuggestion(parsed.suggestion))
+    }
+
+    /** One completion at a time: a hung mount can't pile up backend lookups behind repeated Tabs. */
+    function scheduleCompletion(): void {
+        if (completing) return
+        clearTimeout(tabTimer)
+        tabTimer = setTimeout(() => void complete(), TAB_DEBOUNCE_MS)
+    }
+
+    async function complete(): Promise<void> {
+        completing = true
+        const requested = text
+        try {
+            const result = await completeCd(requested.trimStart(), getFocusedPanePath(), completeGoToPath)
+            // Typing moved on while the backend looked: its answer is for a line that's gone.
+            if (text !== requested) return
+            replaceText(result.text)
+            options = result.options.length > 1 ? result.options : []
+        } catch (error) {
+            log.warn("Couldn't complete the cd path: {error}", { error })
+        } finally {
+            completing = false
+        }
+    }
+
+    async function submit(): Promise<void> {
+        if (running) return
+        const line = parsed
+        submitted = true
+        if (line.kind !== 'cd' && line.kind !== 'command') return
+        running = true
+        try {
+            const outcome = await runCommandLine(line, {
+                goToPath,
+                explorer,
+                // Close first, so focus is home before the command opens its dialog or moves it.
+                execute: (commandId) => {
+                    closeCommandLine()
+                    onExecute(commandId as CommandId)
+                },
+            })
+            if (outcome !== 'done') return
+            const entry = historyTextFor(line)
+            if (entry !== undefined) getCommandLineHistory().push(entry)
+            closeCommandLine()
+        } catch (error) {
+            log.warn("Couldn't run the command line: {error}", { error })
+        } finally {
+            running = false
+        }
+    }
+
+    function handleKeyDown(e: KeyboardEvent): void {
+        if (e.metaKey || e.ctrlKey || e.altKey) return
+        switch (e.key) {
+            case 'Escape':
+                claimKey(e)
+                closeCommandLine()
+                return
+            case 'Enter':
+                claimKey(e)
+                void submit()
+                return
+            case 'Tab':
+                if (e.shiftKey) return
+                claimKey(e)
+                handleTab()
+                return
+            case 'ArrowUp':
+                claimKey(e)
+                showOlder()
+                return
+            case 'ArrowDown':
+                claimKey(e)
+                showNewer()
+                return
+        }
+    }
+</script>
+
+<div class="command-line">
+    <div class="hint" aria-live="polite">{hintText}</div>
+    <div class="row">
+        <span class="prompt">{prompt}</span>
+        <TextInput
+            bind:inputElement
+            bind:value={text}
+            oninput={handleInput}
+            onkeydown={handleKeyDown}
+            variant="chromeless"
+            mono
+            ariaLabel={tString('fileExplorer.commandLine.ariaLabel')}
+            placeholder={tString('fileExplorer.commandLine.placeholder')}
+            spellcheck={false}
+            autocomplete="off"
+            autocapitalize="off"
+            containerStyle="flex: 1; min-width: 0"
+        />
+    </div>
+</div>
+
+<style>
+    .command-line {
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        padding: var(--spacing-xs) var(--spacing-sm);
+        border-top: 1px solid var(--color-border-subtle);
+        background: var(--color-bg-secondary);
+    }
+
+    .hint {
+        min-height: 1lh;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary);
+    }
+
+    .row {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-xs);
+    }
+
+    .prompt {
+        flex-shrink: 1;
+        min-width: 0;
+        max-width: 40%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family: var(--font-mono);
+        color: var(--color-text-secondary);
+    }
+</style>

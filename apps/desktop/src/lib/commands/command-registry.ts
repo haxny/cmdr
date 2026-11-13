@@ -61,7 +61,6 @@ export const FIXED_KEY_COMMAND_IDS = [
   'nav.left',
   'nav.right',
   'nav.firstInFull',
-  'nav.lastInFull',
   // Family 3 — component-scoped modal / sub-view keys.
   'palette.up',
   'palette.down',

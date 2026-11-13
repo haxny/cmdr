@@ -89,6 +89,7 @@
     import { volumeScheme } from '#lib/volume-scheme.js'
     import { getPaneTintBg, getPaneTintName } from './volume-tint.svelte'
     import { createCursorNavKeys } from './cursor-nav-keys'
+    import { openCommandLine } from '#lib/command-line/command-line-state.svelte.js'
     import { typingFilters } from './type-to-jump-keys'
     import { createSearchPaneKeys } from './search-pane-keys'
     import { computeHasParent, effectiveVolumeRootFor } from './has-parent'
@@ -1687,6 +1688,7 @@
         getEffectiveTotalCount: () => effectiveTotalCount,
         getBriefListRef: () => briefListRef,
         getFullListRef: () => fullListRef,
+        openCommandLine,
     })
 
     /** The list view on screen, for row reads and scrolling. */

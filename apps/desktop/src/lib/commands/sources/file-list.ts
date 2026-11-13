@@ -155,7 +155,7 @@ export const fileListCommands: CommandSource[] = [
   },
 
   // ============================================================================
-  // Full mode specific (left/right jump to first/last in full mode)
+  // Full mode specific (← jumps to the first row; → opens the command line, `pane.commandLine`)
   // ============================================================================
   {
     id: 'nav.firstInFull',
@@ -163,15 +163,6 @@ export const fileListCommands: CommandSource[] = [
     scope: 'Main window/Full mode',
     showInPalette: false,
     shortcuts: ['←'],
-    whileDialogOpen: BLOCKED_BY_DIALOGS,
-    fixedKey: true,
-  },
-  {
-    id: 'nav.lastInFull',
-    nameKey: 'commands.navLastInFull.label',
-    scope: 'Main window/Full mode',
-    showInPalette: false,
-    shortcuts: ['→'],
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },
@@ -186,6 +177,18 @@ export const fileListCommands: CommandSource[] = [
     showInPalette: true,
     shortcuts: ['F2', '⇧F6'],
     whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    // The line under the panes: `cd` and Cmdr commands by exact name, no shell (`#lib/command-line/`).
+    // In the Full view → opens it too, through the pane's own keydown (`cursor-nav-keys.ts`).
+    id: 'pane.commandLine',
+    nameKey: 'commands.paneCommandLine.label',
+    scope: 'Main window/File list',
+    showInPalette: true,
+    shortcuts: ['⌘L'],
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    descriptionKey: 'commands.paneCommandLine.description',
+    keywords: ['cd', 'prompt', 'console', 'type a command'],
   },
   {
     // Total Commander's Ctrl+S. It stays out of plain typing's way: the Settings mode decides

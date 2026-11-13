@@ -14,6 +14,8 @@
     import AboutWindow from '#lib/licensing/AboutWindow.svelte'
     import LicenseKeyDialog from '#lib/licensing/LicenseKeyDialog.svelte'
     import CommandPalette from '#lib/command-palette/CommandPalette.svelte'
+    import CommandLine from '#lib/command-line/CommandLine.svelte'
+    import { closeCommandLine, isCommandLineOpen } from '#lib/command-line/command-line-state.svelte.js'
     import SearchDialog from '#lib/search/SearchDialog.svelte'
     import SelectionDialog from '#lib/selection-dialog/SelectionDialog.svelte'
     import MultiRenameDialog from '#lib/multi-rename/MultiRenameDialog.svelte'
@@ -1001,6 +1003,12 @@
         {/if}
 
         {#if showApp}
+            <!-- The command line under the panes (⌘L, or → in the Full view). A broken one closes; the panes stay. -->
+            <DialogBoundary name="commandLine" onClose={closeCommandLine}>
+                {#if isCommandLineOpen()}
+                    <CommandLine explorer={explorerRef} onExecute={dispatchers.palette} />
+                {/if}
+            </DialogBoundary>
             <FunctionKeyBar visible={showFunctionKeyBar} onCommand={dispatchers.explorer} />
         {/if}
     </main>
