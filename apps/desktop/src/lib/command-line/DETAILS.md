@@ -4,8 +4,8 @@
 
 Why: the ⌘G recents already use the generic `RecentsFile<T>` store. The line gets `COMMAND_LINE_HISTORY`
 (`command-line-history.json`, entries `{ id, timestamp, text }`, dedupe by text, cap 50) through the same machinery, and
-`get`/`add`/`clear_command_line_history` commands. The TS history keeps injected `load`/`save` so the cursor walk is
-testable without IPC.
+`get`/`add_command_line_history` commands. The TS history keeps injected `load`/`save` so the cursor walk is testable
+without IPC.
 
 ## Cursor walk
 

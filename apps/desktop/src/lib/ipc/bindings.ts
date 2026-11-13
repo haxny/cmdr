@@ -3832,8 +3832,6 @@ export const commands = {
    */
   addCommandLineHistory: (entry: CommandLineHistoryEntry) =>
     typedError<null, string>(__TAURI_INVOKE('add_command_line_history', { entry })),
-  // Clears the command line's history.
-  clearCommandLineHistory: () => typedError<null, string>(__TAURI_INVOKE('clear_command_line_history')),
   /**
    *  Adds a favorite for `path`, on the volume the add gate names. When `name` is omitted, the label
    *  defaults to the path's file name. A re-add of the same folder on the same volume moves the

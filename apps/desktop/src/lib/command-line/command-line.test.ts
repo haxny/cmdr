@@ -1,5 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
-import { parseCommandLine, findCommandForLine, runCommandLine, completeCd } from './command-line'
+import {
+  parseCommandLine,
+  findCommandForLine,
+  suggestCommandForLine,
+  acceptSuggestion,
+  historyTextFor,
+  runCommandLine,
+  completeCd,
+} from './command-line'
 import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
 
 const none = () => undefined
@@ -30,6 +38,19 @@ describe('parseCommandLine', () => {
     expect(parseCommandLine('CD /tmp', none)).toEqual({ kind: 'cd', path: '/tmp' })
   })
 
+  it('single quotes work like double quotes', () => {
+    expect(parseCommandLine("cd 'My Folder'", none)).toEqual({ kind: 'cd', path: 'My Folder' })
+  })
+
+  it.each(['cd "', 'cd ""', "cd ''"])('%s is refused, not home', (t) => {
+    expect(parseCommandLine(t, none)).toEqual({ kind: 'refused', reason: 'unknown' })
+  })
+
+  it('a cd path may hold shell characters', () => {
+    expect(parseCommandLine('cd "a;b"', none)).toEqual({ kind: 'cd', path: 'a;b' })
+    expect(parseCommandLine('cd a>b', none)).toEqual({ kind: 'cd', path: 'a>b' })
+  })
+
   it('cdx is not cd', () => {
     expect(parseCommandLine('cdx', none)).toEqual({ kind: 'refused', reason: 'unknown' })
   })
@@ -42,12 +63,24 @@ describe('parseCommandLine', () => {
     expect(parseCommandLine(t, none)).toEqual({ kind: 'refused', reason: 'shell' })
   })
 
-  it('pipe is refused as shell even after cd', () => {
-    expect(parseCommandLine('cd a | b', none)).toEqual({ kind: 'refused', reason: 'shell' })
-  })
-
   it.each(['/Users', '~/x', 'ls -la'])('bare path or program %s is refused unknown', (t) => {
     expect(parseCommandLine(t, none)).toEqual({ kind: 'refused', reason: 'unknown' })
+  })
+
+  it('a fuzzy hit is only a suggestion, never run', () => {
+    const suggest = (q: string) => (q === 'abou' ? { id: 'app.about', label: 'About Cmdr' } : undefined)
+    expect(parseCommandLine('abou', none, suggest)).toEqual({
+      kind: 'refused',
+      reason: 'unknown',
+      suggestion: { id: 'app.about', label: 'About Cmdr' },
+    })
+  })
+
+  it.each(['~/x', '/etc', '/Users', './a', '../a', 'a/b', '.hidden'])('%s is refused with the real lookup', (t) => {
+    expect(parseCommandLine(t, findCommandForLine, suggestCommandForLine)).toEqual({
+      kind: 'refused',
+      reason: 'unknown',
+    })
   })
 
   it('a known command name runs that command', () => {
@@ -68,17 +101,60 @@ describe('findCommandForLine', () => {
     expect(findCommandForLine('APP.ABOUT')?.id).toBe('app.about')
   })
 
-  it('two-letter fuzzy query is unknown', () => {
-    expect(findCommandForLine('ab')).toBeUndefined()
+  it('a fuzzy or prefix query is not a match', () => {
+    expect(findCommandForLine('abou')).toBeUndefined()
+    expect(findCommandForLine('del')).toBeUndefined()
+    expect(findCommandForLine('copy path')).toBeUndefined()
   })
 
-  it('fuzzy query picks the top hit', () => {
-    const hit = findCommandForLine('copy path')
-    expect(hit).toBeDefined()
+  it('a command whose palette condition fails never matches', () => {
+    const holds = (c: string) => c !== 'trashUndoAvailable'
+    expect(findCommandForLine('edit.undoTrash', holds)).toBeUndefined()
+    expect(findCommandForLine('edit.undoTrash', () => true)?.id).toBe('edit.undoTrash')
+  })
+})
+
+describe('suggestCommandForLine', () => {
+  it('suggests the top hit for three or more characters', () => {
+    expect(suggestCommandForLine('copy path')).toBeDefined()
   })
 
-  it('nonsense is unknown', () => {
-    expect(findCommandForLine('qqqzzzxxx')).toBeUndefined()
+  it('two-letter query has no suggestion', () => {
+    expect(suggestCommandForLine('ab')).toBeUndefined()
+  })
+
+  it('never suggests a command whose palette condition fails', () => {
+    const holds = (c: string) => c !== 'trashUndoAvailable'
+    expect(suggestCommandForLine('undo trash', holds)?.id).not.toBe('edit.undoTrash')
+  })
+
+  it('path-shaped text has no suggestion', () => {
+    expect(suggestCommandForLine('~/x')).toBeUndefined()
+  })
+})
+
+describe('acceptSuggestion', () => {
+  it('fills in the suggestion label, which then runs as an exact match', () => {
+    const text = acceptSuggestion('abou', { id: 'app.about', label: 'About Cmdr' })
+    expect(text).toBe('About Cmdr')
+    expect(findCommandForLine(text)?.id).toBe('app.about')
+  })
+})
+
+describe('historyTextFor', () => {
+  it('stores the canonical cd form', () => {
+    expect(historyTextFor({ kind: 'cd', path: '/tmp' })).toBe('cd /tmp')
+    expect(historyTextFor({ kind: 'cd', path: '' })).toBe('cd')
+    expect(historyTextFor({ kind: 'cd', path: 'My Folder' })).toBe('cd "My Folder"')
+  })
+
+  it('stores a command by its display name', () => {
+    expect(historyTextFor({ kind: 'command', commandId: 'app.about', label: 'About Cmdr' })).toBe('About Cmdr')
+  })
+
+  it('never stores refused or empty input', () => {
+    expect(historyTextFor({ kind: 'refused', reason: 'unknown' })).toBeUndefined()
+    expect(historyTextFor({ kind: 'empty' })).toBeUndefined()
   })
 })
 

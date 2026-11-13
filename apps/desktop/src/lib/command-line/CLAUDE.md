@@ -11,13 +11,16 @@ calls this.
 
 ## Must-knows
 
-- **No shell, ever.** The line takes `cd [path]` and Cmdr commands by name or id. `/Users`, `~/x`, `ls -la`, `sudo …`
-  and anything with `|`, `;`, `&&`, `>`, a backtick or `$(` are refused, never navigated. Only `cd` navigates.
-- **Fuzzy command match needs three characters**, and only after an exact name or id match among palette-visible
-  commands. Shorter queries are unknown, so a typo can't run a random command.
+- **No shell, ever.** The line takes `cd [path]` and Cmdr commands by exact display name or id, nothing else. `/Users`,
+  `~/x`, `a/b`, `ls -la`, `sudo …` and non-`cd` lines with `|`, `;`, `&&`, `>`, a backtick or `$(` are refused, never
+  navigated. The 'shell' reason only picks the hint; safety is that nothing spawns.
+- **Fuzzy never runs.** A command runs only on an exact (case-insensitive) name or id among palette commands whose
+  `paletteCondition` holds (inject `holds`). The top fuzzy hit of three or more characters is a `suggestion` on the
+  refused line; Tab fills its label, Enter then runs it exactly.
 - **Only the path part goes to completion.** `complete_go_to_path` neither trims nor strips `cd `, so `completeCd`
   passes the text after `cd ` and rebuilds `cd <completed>`. A path with a space gets an opening `"` that stays open;
   `parseCommandLine` strips an unterminated quote.
-- **Refused input never reaches history.** The caller pushes only what ran. The backend dedupes and caps at 50 too.
+- **History holds the canonical form** (`historyTextFor`: `cd <path>` or the command's display name), and refused input
+  never reaches it: the caller pushes only what ran.
 
 Details: `DETAILS.md`.

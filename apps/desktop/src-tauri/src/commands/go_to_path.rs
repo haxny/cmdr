@@ -97,11 +97,3 @@ pub fn add_command_line_history(app: tauri::AppHandle, entry: CommandLineHistory
     COMMAND_LINE_HISTORY.add(&app, entry, MAX_COMMAND_LINE_HISTORY);
     Ok(())
 }
-
-/// Clears the command line's history.
-#[tauri::command]
-#[specta::specta]
-pub fn clear_command_line_history(app: tauri::AppHandle) -> Result<(), String> {
-    COMMAND_LINE_HISTORY.clear(&app);
-    Ok(())
-}

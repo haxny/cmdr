@@ -7,20 +7,24 @@
 
 import type { GoToPathOutcome } from '#lib/go-to-path/go-to-path.js'
 import { completeGoToPath } from '#lib/tauri-commands/index.js'
+import type { PaletteCondition } from '#lib/commands/index.js'
 import { getPaletteCommands } from '#lib/commands/command-registry.js'
 import { searchCommands } from '#lib/commands/fuzzy-search.js'
 import type { ExplorerAPI } from '../../routes/(main)/explorer-api'
+
+export type FoundCommand = { id: string; label: string }
 
 export type ParsedLine =
   | { kind: 'empty' }
   | { kind: 'cd'; path: string }
   | { kind: 'command'; commandId: string; label: string }
-  | { kind: 'refused'; reason: 'shell' | 'unknown' }
+  | { kind: 'refused'; reason: 'shell' | 'unknown'; suggestion?: FoundCommand }
 
-type FoundCommand = { id: string; label: string }
+/** The palette's answer to "does this conditional command apply right now?". Injected so tests stay pure. */
+export type PaletteHolds = (condition: PaletteCondition) => boolean
 
-/** A fuzzy query shorter than this is too ambiguous to run as a command. */
-const MIN_FUZZY_LENGTH = 3
+/** A fuzzy query shorter than this gets no suggestion. */
+const MIN_SUGGEST_LENGTH = 3
 
 const SHELL_MARKERS = ['|', ';', '&&', '>', '`', '$(']
 const CD_PATTERN = /^cd(?:\s+(.*))?$/i
@@ -30,41 +34,86 @@ function looksLikeShell(text: string): boolean {
   return SHELL_MARKERS.some((marker) => text.includes(marker))
 }
 
-/** Drops the quote a completed or hand-typed path may start with, and the one that may close it. */
-function stripQuotes(path: string): string {
-  const withoutOpening = path.startsWith('"') ? path.slice(1) : path
-  return withoutOpening.endsWith('"') ? withoutOpening.slice(0, -1) : withoutOpening
+/** Path-shaped text is never a command name, whatever fuzzy matching would make of it. */
+function looksLikePath(text: string): boolean {
+  return /^[/~.]/.test(text) || text.includes('/')
 }
 
-export function parseCommandLine(text: string, findCommand: (query: string) => FoundCommand | undefined): ParsedLine {
+/** Drops the quote a completed or hand-typed path may start with, and the matching one that may close it. */
+function stripQuotes(path: string): string {
+  const quote = path.at(0)
+  if (quote !== '"' && quote !== "'") return path
+  const inner = path.slice(1)
+  return inner.endsWith(quote) ? inner.slice(0, -1) : inner
+}
+
+export function parseCommandLine(
+  text: string,
+  findCommand: (query: string) => FoundCommand | undefined,
+  suggestCommand: (query: string) => FoundCommand | undefined = () => undefined,
+): ParsedLine {
   const trimmed = text.trim()
   if (trimmed === '') return { kind: 'empty' }
-  if (looksLikeShell(trimmed)) return { kind: 'refused', reason: 'shell' }
 
   const cd = CD_PATTERN.exec(trimmed)
-  if (cd) return { kind: 'cd', path: stripQuotes((cd.at(1) ?? '').trim()) }
+  if (cd) {
+    const rest = (cd.at(1) ?? '').trim()
+    const path = stripQuotes(rest)
+    // `cd "` and `cd ""` name nothing: going home would be a surprise.
+    if (rest !== '' && path === '') return { kind: 'refused', reason: 'unknown' }
+    return { kind: 'cd', path }
+  }
+
+  if (looksLikeShell(trimmed)) return { kind: 'refused', reason: 'shell' }
+  if (looksLikePath(trimmed)) return { kind: 'refused', reason: 'unknown' }
 
   const found = findCommand(trimmed)
   if (found) return { kind: 'command', commandId: found.id, label: found.label }
-  return { kind: 'refused', reason: 'unknown' }
+  const suggestion = suggestCommand(trimmed)
+  return suggestion ? { kind: 'refused', reason: 'unknown', suggestion } : { kind: 'refused', reason: 'unknown' }
 }
 
 /**
- * Exact case-insensitive match on display name or id among palette-visible commands first;
- * otherwise the top fuzzy hit, but only for a query of at least three characters.
+ * The one command whose display name or id equals the query, ignoring case, among the palette's
+ * commands. Nothing else runs: a fuzzy or prefix hit would execute a command the person didn't name.
  */
-export function findCommandForLine(query: string): FoundCommand | undefined {
+export function findCommandForLine(query: string, holds?: PaletteHolds): FoundCommand | undefined {
   const needle = query.trim().toLowerCase()
-  if (needle === '') return undefined
-
-  const exact = getPaletteCommands().find(
+  if (needle === '' || looksLikePath(needle)) return undefined
+  const exact = getPaletteCommands(holds).find(
     (c) => c.displayName.toLowerCase() === needle || c.id.toLowerCase() === needle,
   )
-  if (exact) return { id: exact.id, label: exact.displayName }
+  return exact ? { id: exact.id, label: exact.displayName } : undefined
+}
 
-  if (needle.length < MIN_FUZZY_LENGTH) return undefined
-  const top = searchCommands(query.trim()).at(0)?.command
+/** The top fuzzy hit for a refused line, to offer (never run). Needs three characters. */
+export function suggestCommandForLine(query: string, holds?: PaletteHolds): FoundCommand | undefined {
+  const text = query.trim()
+  if (text.length < MIN_SUGGEST_LENGTH || looksLikePath(text)) return undefined
+  const top = searchCommands(text, [], holds).at(0)?.command
   return top ? { id: top.id, label: top.displayName } : undefined
+}
+
+/** What Tab puts in the line for a suggestion: its label, which Enter then runs as an exact match. */
+export function acceptSuggestion(_text: string, suggestion: FoundCommand): string {
+  return suggestion.label
+}
+
+/**
+ * The canonical text a run leaves in history: `cd <path>`, or the command's display name. Replaying it
+ * never depends on fuzzy matching. Refused and empty lines have none.
+ */
+export function historyTextFor(parsed: ParsedLine): string | undefined {
+  switch (parsed.kind) {
+    case 'cd':
+      if (parsed.path === '') return 'cd'
+      return parsed.path.includes(' ') ? `cd "${parsed.path}"` : `cd ${parsed.path}`
+    case 'command':
+      return parsed.label
+    case 'refused':
+    case 'empty':
+      return undefined
+  }
 }
 
 export interface RunDeps {

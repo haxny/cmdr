@@ -528,7 +528,6 @@ macro_rules! ipc_command_manifest {
                     crate::commands::go_to_path::clear_recent_paths,
                     crate::commands::go_to_path::get_command_line_history,
                     crate::commands::go_to_path::add_command_line_history,
-                    crate::commands::go_to_path::clear_command_line_history,
                     crate::commands::favorites::add_favorite,
                     crate::commands::favorites::remove_favorite,
                     crate::commands::favorites::rename_favorite,
