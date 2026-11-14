@@ -3,14 +3,14 @@
  *
  * The inner path doesn't exist on disk, so the backend pulls a read-only copy with the
  * "Open with" machinery and launches that, in the app an open rule pins or else the
- * system default (`src-tauri/src/file_viewer/open_routed.rs`). Pulling can take seconds
+ * system default (`src-tauri/src/commands/file_actions/platform/macos.rs`). Pulling can take seconds
  * for a big file, so the "Opening…" toast shows meanwhile. A pull that can't finish
  * (too big, encrypted, damaged) gets the same toast as "Open with" on such a file.
  *
  * Never throws: the callers are fire-and-forget key and menu handlers.
  */
 
-import { OpenCopyRefusedFailure, openRoutedFile } from '#lib/tauri-commands/index.js'
+import { OpenCopyRefusedFailure, openRoutedFile } from '#lib/tauri-commands/file-actions.js'
 import type { OpenWithAppOutcome } from '#lib/ipc/bindings.js'
 import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'

@@ -567,10 +567,11 @@ volume-id string. The record has two halves, and which half answers is the whole
 - **A file inside an archive opens through `archive-entry-open.ts`, not `default-app-open.ts`.** Its inner path doesn't
   exist on disk, so `openEntryExternally` calls `openRoutedFile(path, ruleApp | null)`: the backend pulls a read-only
   copy with the "Open with" machinery and launches it in the open rule's app, else the system default
-  (`file_viewer/open_routed.rs`). `resolveActivation` answers `launch` for it (a folder inside an archive still browses;
-  F3 still opens the viewer). The "Opening…" toast shows meanwhile (a big extract takes seconds). A pull that can't
-  finish (too big, encrypted RAR, damaged) rejects with `OpenCopyRefusedFailure`, worded by the bridge's `raiseNotice`,
-  the same toast as "Open with"; ❌ never a silent no-op. A phone, SFTP or `.git` row keeps the `notOnThisMac` toast.
+  (`commands/file_actions/platform/macos.rs`). `resolveActivation` answers `launch` for it (a folder inside an archive
+  still browses; F3 still opens the viewer). The "Opening…" toast shows meanwhile (a big extract takes seconds). A pull
+  that can't finish (too big, encrypted RAR, damaged) rejects with `OpenCopyRefusedFailure`, worded by the bridge's
+  `raiseNotice`, the same toast as "Open with"; ❌ never a silent no-op. A phone, SFTP or `.git` row keeps the
+  `notOnThisMac` toast.
 - **❗ Nothing switches exhaustively over `VolumeKind`.** Every consumer is a positive-list comparison, so a new member
   compiles clean everywhere and silently falls out of each list. The five to walk when you add one:
   `pane/clipboard-operations.ts` (the system-clipboard refusal — a missed kind puts an unusable scheme path on the OS

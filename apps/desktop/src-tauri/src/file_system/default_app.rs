@@ -16,7 +16,7 @@
 //! ❌ Never read `open`'s stderr to tell those apart: its wording is the OS's, and
 //! a missing file and an app-less one both exit 1. The exit code is the answer.
 //!
-//! A file inside an archive has no path on disk: `file_viewer/open_routed.rs` pulls a read-only copy and
+//! A file inside an archive has no path on disk: `commands/file_actions/platform/macos.rs` pulls a read-only copy and
 //! calls [`open_with_default_app`] on it (or opens it in an open rule's app).
 //!
 //! The `playwright-e2e` build asks the same volume question, then records the path

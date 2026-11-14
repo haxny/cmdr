@@ -17,7 +17,7 @@ const { ipc, toast, announce, notice } = vi.hoisted<{
   notice: { raiseNotice: vi.fn() },
 }))
 
-vi.mock('#lib/tauri-commands/index.js', () => {
+vi.mock('#lib/tauri-commands/file-actions.js', () => {
   class OpenCopyRefusedFailure extends Error {
     readonly failure: unknown
     constructor(failure: unknown) {
@@ -32,7 +32,7 @@ vi.mock('#lib/intl/messages.svelte.js', () => ({ tString: (key: string) => key }
 vi.mock('./opening-toast', () => ({ announceOpening: announce.announceOpening, OPENING_TOAST_ID: 'opening-file' }))
 vi.mock('../open-with-copy-bridge', () => ({ raiseNotice: notice.raiseNotice }))
 
-import { OpenCopyRefusedFailure } from '#lib/tauri-commands/index.js'
+import { OpenCopyRefusedFailure } from '#lib/tauri-commands/file-actions.js'
 import { openArchiveEntryOrExplain } from './archive-entry-open'
 
 const entry = {

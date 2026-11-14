@@ -28,3 +28,7 @@ pub(super) use imp::get_info;
 
 /// Opens `path` in the text editor `app_choice` names, falling back to the OS's default.
 pub(super) use imp::open_in_editor;
+
+/// Opens a file inside an archive (a row only a route serves) in its pinned or default app, off a
+/// read-only copy. Nothing launches where the copy-out isn't built.
+pub(super) use imp::open_routed_file;
