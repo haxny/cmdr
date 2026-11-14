@@ -278,15 +278,12 @@ pub fn activate_window_menu<R: Runtime>(app: AppHandle<R>, kind: String) -> Resu
             let _ = &app;
             Ok(())
         }
-        "tags" => {
+        // The Tags window keeps only Select all live (`"tags"`); every other window greys the
+        // file-scoped items (`"other"`). Same bar either way.
+        "tags" | "other" => {
             #[cfg(target_os = "macos")]
             swap_to_main_menu(&app);
-            set_menu_context(app, "tags".to_string())
-        }
-        "other" => {
-            #[cfg(target_os = "macos")]
-            swap_to_main_menu(&app);
-            set_menu_context(app, "other".to_string())
+            set_menu_context(app, kind)
         }
         other => Err(format!("Unknown window menu kind: {other}")),
     }

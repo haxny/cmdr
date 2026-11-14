@@ -2553,7 +2553,7 @@
   "@multiRename.tags.editor.multiHint": {
     "sourceHash": "8d37401"
   },
-  "multiRename.tags.editor.valueCount": "{count, plural, one {# hodnota} few {# hodnoty} other {# hodnot}}: {list}",
+  "multiRename.tags.editor.valueCount": "{count, plural, one {# hodnota} few {# hodnoty} many {# hodnoty} other {# hodnot}}: {list}",
   "@multiRename.tags.editor.valueCount": {
     "sourceHash": "09434f3"
   }
