@@ -124,7 +124,72 @@ describe('NamePatternPanel', () => {
 
   it('an empty pattern cannot be previewed', async () => {
     const { root } = await mountPanel()
+    await typeInto(pattern(root), '')
     expect(buttonNamed(root, 'Preview').disabled).toBe(true)
+  })
+
+  it('opens with the last used pattern, else %track% %title%, and previews it', async () => {
+    const first = await mountPanel()
+    expect(pattern(first.root).value).toBe('%track% %title%')
+    expect(first.tags.previewFromNames).toHaveBeenCalledTimes(1)
+    expect(first.tags.previewFromNames).toHaveBeenCalledWith({ kind: 'format', pattern: '%track% %title%' }, SCOPE)
+    expect(first.root.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(buttonNamed(first.root, 'Take').disabled).toBe(false)
+    cleanup?.()
+    store.disk = [{ kind: 'format', pattern: '%title%' }]
+    const second = await mountPanel()
+    expect(pattern(second.root).value).toBe('%title%')
+    expect(second.tags.previewFromNames).toHaveBeenCalledWith({ kind: 'format', pattern: '%title%' }, SCOPE)
+  })
+
+  it('shows no error before the user previews their own text', async () => {
+    store.disk = [{ kind: 'regex', pattern: '(' }]
+    const tags = fakeTags(ROWS)
+    const error = { kind: 'badPattern', error: { kind: 'badRegex' } } as const
+    tags.previewFromNames.mockImplementation(() => {
+      tags.error = error
+      return Promise.resolve({ ok: false as const, error })
+    })
+    const mounted = await mountInto(NamePatternPanel, {
+      disabled: false,
+      state: asTags(tags),
+      runScoped: fakeRunScoped(),
+      scopeKey: 'A',
+    })
+    cleanup = mounted.cleanup
+    await settle()
+    expect(mounted.root.querySelector('[role="alert"]')).toBeNull()
+    await click(buttonNamed(mounted.root, 'Preview'))
+    expect(mounted.root.querySelector('[role="alert"]')).not.toBeNull()
+  })
+
+  it('lists the placeholders with an example each, and a click inserts one at the caret', async () => {
+    const { root } = await mountPanel()
+    const names = [...root.querySelectorAll('details button')].map((b) => b.textContent.trim())
+    expect(names).toEqual([
+      '%track%',
+      '%title%',
+      '%artist%',
+      '%albumartist%',
+      '%album%',
+      '%disc%',
+      '%performer%',
+      '%composer%',
+      '%year%',
+      '%dummy%',
+    ])
+    expect(root.querySelector('details')?.textContent).toContain('skips text')
+    const box = pattern(root)
+    box.focus()
+    box.setSelectionRange(0, 0)
+    await click(buttonNamed(root.querySelector('details') as HTMLElement, '%artist%'))
+    expect(box.value).toBe('%artist%%track% %title%')
+  })
+
+  it('keeps the regex sample in regex mode while no regex was taken', async () => {
+    const { root } = await mountPanel()
+    await click(buttonNamed(root, 'Regular expression'))
+    expect(pattern(root).value).toBe('(?<track>\\d+) (?<title>.+)')
   })
 
   it('remembers a taken pattern, and the recent list refills the box', async () => {

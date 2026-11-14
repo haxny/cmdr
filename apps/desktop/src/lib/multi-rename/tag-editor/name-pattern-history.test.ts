@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { withPattern } from './name-pattern-history'
+import { DEFAULT_NAME_PATTERN, firstPattern, patternForMode, withPattern } from './name-pattern-history'
 
 describe('withPattern', () => {
   it('puts the newest first', () => {
@@ -31,5 +31,29 @@ describe('withPattern', () => {
     expect(history).toHaveLength(10)
     expect(history[0]).toEqual({ kind: 'format', pattern: 'p11' })
     expect(history[9]).toEqual({ kind: 'format', pattern: 'p2' })
+  })
+})
+
+describe('firstPattern', () => {
+  it('is the newest taken pattern, else %track% %title%', () => {
+    expect(firstPattern([])).toEqual(DEFAULT_NAME_PATTERN)
+    expect(DEFAULT_NAME_PATTERN).toEqual({ kind: 'format', pattern: '%track% %title%' })
+    expect(
+      firstPattern([
+        { kind: 'regex', pattern: 'x' },
+        { kind: 'format', pattern: 'y' },
+      ]),
+    ).toEqual({
+      kind: 'regex',
+      pattern: 'x',
+    })
+  })
+})
+
+describe('patternForMode', () => {
+  it('is the last taken pattern of that mode, else the mode’s sample', () => {
+    const history = [{ kind: 'format' as const, pattern: 'y' }]
+    expect(patternForMode(history, 'format')).toEqual({ kind: 'format', pattern: 'y' })
+    expect(patternForMode(history, 'regex').pattern).toBe('(?<track>\\d+) (?<title>.+)')
   })
 })

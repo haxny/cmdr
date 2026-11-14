@@ -221,6 +221,12 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   before the history). Nothing is taken unless ↓/↑ moved to an entry: Enter then takes it and commits, Tab takes it and
   keeps the box; Enter with none highlighted commits the typed text; Esc closes the list first. The input is the
   combobox (`aria-activedescendant`); options are never tab stops. Multiline fields have no list.
+- **Tags from file names (F6, `NamePatternPanel`)** opens ready: the last pattern taken (else `%track% %title%`,
+  `firstPattern`) is in the box and previewed at once; an error shows only for a Preview or Take of the user's own text,
+  never for the preview made on open. The placeholders are listed (`NAME_PLACEHOLDERS`) with a sample each, a click
+  inserts one at the caret. Switching to regex mode swaps a stock text for the last regex taken, else a sample
+  (`patternForMode`), never the user's own text. A multi-value field's match splits on ";" like typed text
+  (`cmdr_tags::tools::from_file_name`).
 - **Fix Czech encoding** (`EncodingFixDialog.svelte`, hosted by `TagToolDialogs` from Clean up's "Fix Czech encoding…"):
   previews on open what `previewCzechEncoding` finds in all text fields or the cursor field, with a tick per row (the
   backend's `ticked`: a lone changed character starts unticked); Fix sends the previewed scope and the ticked rows as

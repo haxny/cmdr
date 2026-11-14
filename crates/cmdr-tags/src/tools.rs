@@ -128,7 +128,8 @@ pub fn apply_tool_in(files: &[FileTags], ctx: &ToolContext, tool: &TagTool) -> V
 
 /// Sets fields from each file's name (`ctx.stems`) by `pattern`. A file whose name doesn't match,
 /// has no stem in `ctx`, or any file when the pattern is bad is left unchanged. A matched value
-/// replaces the field as one value (multi-value fields aren't split) and keeps its text as matched.
+/// replaces the field and keeps its text as matched; a multi-value field's match splits on `;` into values
+/// (`A; B - Kapitola` read as `%performer% - %title%` gives two performers), a single-value field's stays whole.
 pub fn from_file_name(files: &[FileTags], ctx: &ToolContext, pattern: &NamePattern) -> Vec<FileTags> {
     let Ok(compiled) = compile_pattern(pattern) else {
         return files.to_vec();
@@ -152,14 +153,29 @@ pub fn from_file_name(files: &[FileTags], ctx: &ToolContext, pattern: &NamePatte
                 }
                 if !set.contains(&field) {
                     set.push(field);
-                    out.fields.insert(field, vec![value]);
+                    out.fields.insert(field, values_of(field, value));
                 } else if field.is_multi() {
-                    out.fields.entry(field).or_default().push(value);
+                    out.fields.entry(field).or_default().extend(values_of(field, value));
                 }
             }
             out
         })
         .collect()
+}
+
+/// A matched `value` as the values it holds: split on `;` (spaces around it dropped, empties and repeats left out) for a
+/// multi-value field, as one value otherwise.
+fn values_of(field: TagField, value: String) -> Vec<String> {
+    if !field.is_multi() {
+        return vec![value];
+    }
+    let mut values: Vec<String> = Vec::new();
+    for part in value.split(';').map(str::trim).filter(|part| !part.is_empty()) {
+        if !values.iter().any(|seen| seen == part) {
+            values.push(part.to_string());
+        }
+    }
+    values
 }
 
 /// The fields of `tags` that must not carry diacritics and do: those not kept

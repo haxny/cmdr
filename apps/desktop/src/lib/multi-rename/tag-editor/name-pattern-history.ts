@@ -5,6 +5,24 @@
 import { TAG_NAME_PATTERNS_MAX, loadTagNamePatterns, saveTagNamePatterns } from '#lib/app-status-store.js'
 import type { NamePattern } from '#lib/ipc/bindings.js'
 
+/** What the panel opens with when nothing was taken before. */
+export const DEFAULT_NAME_PATTERN: NamePattern = { kind: 'format', pattern: '%track% %title%' }
+
+/** The regular-expression sample the box shows in regex mode while no regex was taken before. */
+export const DEFAULT_REGEX_PATTERN: NamePattern = { kind: 'regex', pattern: '(?<track>\\d+) (?<title>.+)' }
+
+/** The pattern the panel opens with: the last one taken, else `%track% %title%`. */
+export function firstPattern(history: readonly NamePattern[]): NamePattern {
+  return history[0] ?? DEFAULT_NAME_PATTERN
+}
+
+/** The pattern to show when the mode is switched to `kind`: the last one taken in that mode, else its sample. */
+export function patternForMode(history: readonly NamePattern[], kind: NamePattern['kind']): NamePattern {
+  return (
+    history.find((entry) => entry.kind === kind) ?? (kind === 'regex' ? DEFAULT_REGEX_PATTERN : DEFAULT_NAME_PATTERN)
+  )
+}
+
 export function loadNamePatterns(): Promise<NamePattern[]> {
   return loadTagNamePatterns()
 }

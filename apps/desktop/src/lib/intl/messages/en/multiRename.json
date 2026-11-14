@@ -2416,6 +2416,50 @@
   "@multiRename.tags.tools.name.recent": {
     "description": "Accessible name of the list of the patterns used last in the From file name panel of the tag editor window. Picking one fills the pattern box."
   },
+  "multiRename.tags.tools.name.placeholders": "Placeholders",
+  "@multiRename.tags.tools.name.placeholders": {
+    "description": "Heading of the collapsible list of placeholders (like %title%) in the From file name panel of the tag editor window. Each placeholder stands for a tag field read from the file name; clicking one inserts it into the pattern."
+  },
+  "multiRename.tags.tools.name.placeholder.track": "03",
+  "@multiRename.tags.tools.name.placeholder.track": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. Track number."
+  },
+  "multiRename.tags.tools.name.placeholder.title": "Kapitola 1",
+  "@multiRename.tags.tools.name.placeholder.title": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. A chapter title; it is Czech on purpose, like the file names the tool is used on."
+  },
+  "multiRename.tags.tools.name.placeholder.artist": "Author",
+  "@multiRename.tags.tools.name.placeholder.artist": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The artist, for an audiobook the author."
+  },
+  "multiRename.tags.tools.name.placeholder.albumartist": "Author",
+  "@multiRename.tags.tools.name.placeholder.albumartist": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The album artist."
+  },
+  "multiRename.tags.tools.name.placeholder.album": "Book",
+  "@multiRename.tags.tools.name.placeholder.album": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The album, for an audiobook the book."
+  },
+  "multiRename.tags.tools.name.placeholder.disc": "1",
+  "@multiRename.tags.tools.name.placeholder.disc": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. Disc number."
+  },
+  "multiRename.tags.tools.name.placeholder.performer": "Narrator",
+  "@multiRename.tags.tools.name.placeholder.performer": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The performer, for an audiobook the narrator."
+  },
+  "multiRename.tags.tools.name.placeholder.composer": "Composer",
+  "@multiRename.tags.tools.name.placeholder.composer": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The composer."
+  },
+  "multiRename.tags.tools.name.placeholder.year": "2017",
+  "@multiRename.tags.tools.name.placeholder.year": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. A year."
+  },
+  "multiRename.tags.tools.name.placeholder.dummy": "skips text",
+  "@multiRename.tags.tools.name.placeholder.dummy": {
+    "description": "Short note beside the %dummy% placeholder in the From file name panel of the tag editor window: this placeholder matches part of the file name and ignores it."
+  },
   "multiRename.tags.tools.name.preview": "Preview",
   "@multiRename.tags.tools.name.preview": {
     "description": "Button in the From file name panel of the tag editor window: shows what the pattern reads from each file name without changing any tag."

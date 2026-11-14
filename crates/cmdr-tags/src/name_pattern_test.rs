@@ -326,3 +326,33 @@ fn from_file_name_skips_track_on_a_one_file_book() {
     assert!(!out[0].fields.contains_key(&TagField::TrackTotal));
     assert!(!out[0].fields.contains_key(&TagField::Track));
 }
+
+#[test]
+fn a_file_name_match_splits_a_multi_value_field_on_semicolons() {
+    let files = [FileTags::default()];
+    let ctx = ToolContext {
+        folders: vec![],
+        stems: vec!["A; B - Kapitola".to_string()],
+        session_files: 0,
+        book_folders: Vec::new(),
+    };
+    let tool = TagTool::FromFileName {
+        pattern: format("%performer% - %title%"),
+    };
+    let out = apply_tool_in(&files, &ctx, &tool);
+    assert_eq!(
+        out[0].fields[&TagField::Performer],
+        vec!["A".to_string(), "B".to_string()]
+    );
+    // A single-value field keeps its semicolons.
+    assert_eq!(out[0].fields[&TagField::Title], vec!["Kapitola".to_string()]);
+    let same = TagTool::FromFileName {
+        pattern: format("%title% - %album%"),
+    };
+    let ctx = ToolContext {
+        stems: vec!["A;B - Kniha".to_string()],
+        ..ctx
+    };
+    let out = apply_tool_in(&files, &ctx, &same);
+    assert_eq!(out[0].fields[&TagField::Title], vec!["A;B".to_string()]);
+}

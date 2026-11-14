@@ -2040,6 +2040,50 @@
   "@multiRename.tags.tools.name.recent": {
     "sourceHash": "ba57dc2"
   },
+  "multiRename.tags.tools.name.placeholders": "Zástupné znaky",
+  "@multiRename.tags.tools.name.placeholders": {
+    "sourceHash": "89cd502"
+  },
+  "multiRename.tags.tools.name.placeholder.track": "03",
+  "@multiRename.tags.tools.name.placeholder.track": {
+    "sourceHash": "0b8efa5"
+  },
+  "multiRename.tags.tools.name.placeholder.title": "Kapitola 1",
+  "@multiRename.tags.tools.name.placeholder.title": {
+    "sourceHash": "6535da8"
+  },
+  "multiRename.tags.tools.name.placeholder.artist": "Autor",
+  "@multiRename.tags.tools.name.placeholder.artist": {
+    "sourceHash": "d95082a"
+  },
+  "multiRename.tags.tools.name.placeholder.albumartist": "Autor",
+  "@multiRename.tags.tools.name.placeholder.albumartist": {
+    "sourceHash": "d95082a"
+  },
+  "multiRename.tags.tools.name.placeholder.album": "Kniha",
+  "@multiRename.tags.tools.name.placeholder.album": {
+    "sourceHash": "909cb81"
+  },
+  "multiRename.tags.tools.name.placeholder.disc": "1",
+  "@multiRename.tags.tools.name.placeholder.disc": {
+    "sourceHash": "6b86b27"
+  },
+  "multiRename.tags.tools.name.placeholder.performer": "Interpret",
+  "@multiRename.tags.tools.name.placeholder.performer": {
+    "sourceHash": "6cb7dad"
+  },
+  "multiRename.tags.tools.name.placeholder.composer": "Skladatel",
+  "@multiRename.tags.tools.name.placeholder.composer": {
+    "sourceHash": "9cb2832"
+  },
+  "multiRename.tags.tools.name.placeholder.year": "2017",
+  "@multiRename.tags.tools.name.placeholder.year": {
+    "sourceHash": "46e67c5"
+  },
+  "multiRename.tags.tools.name.placeholder.dummy": "přeskočí text",
+  "@multiRename.tags.tools.name.placeholder.dummy": {
+    "sourceHash": "537d759"
+  },
   "multiRename.tags.tools.name.preview": "Náhled",
   "@multiRename.tags.tools.name.preview": {
     "sourceHash": "324b134"
