@@ -329,6 +329,21 @@ describe('the Tags window’s function keys', () => {
     ])
   })
 
+  it('⌘A from the menu selects every track', async () => {
+    await mountWindow()
+    await key('Tab')
+    menuSelect.all?.()
+    await settle()
+    await key('F8')
+    buttonNamed(dialog() as HTMLElement, 'Clear').click()
+    await settle()
+    // Every track marked: Clear goes to each one, not to "every file" as with no selection.
+    expect(ipc.editTags).toHaveBeenLastCalledWith(
+      'S',
+      ['01', '02', '03'].map((n) => ({ kind: 'setOne', path: `/b/${n}.mp3`, field: 'title', values: [] })),
+    )
+  })
+
   it('Clear with no track selected empties the field on every file', async () => {
     await mountWindow()
     await key('F8')

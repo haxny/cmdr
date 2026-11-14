@@ -230,9 +230,10 @@ export async function updateServicesSelection(selection: ServicesSelection): Pro
  * on Linux it only toggles the item enabled state (per-window menus already exist).
  *
  * Call with "main" when the main file explorer has focus, "viewer" when a file
- * viewer window has focus, and "other" when Settings or another window has focus.
+ * viewer window has focus, and "other" when Settings or another window has focus. "tags" is "other" for a Tags
+ * window, which keeps Select all and Deselect all live for its own ⌘A and ⌘⇧A.
  */
-export async function activateWindowMenu(kind: 'main' | 'viewer' | 'other'): Promise<void> {
+export async function activateWindowMenu(kind: 'main' | 'viewer' | 'other' | 'tags'): Promise<void> {
   // eslint-disable-next-line cmdr/no-raw-tauri-invoke -- generic over Runtime; not in typed bindings
   await invoke('activate_window_menu', { kind })
 }

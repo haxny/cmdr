@@ -85,6 +85,7 @@ pub(crate) fn swap_to_viewer_menu<R: Runtime>(app: &AppHandle<R>) {
 
 /// Records which window's menu the explorer items answer to, and recomputes every item from it.
 /// - `"explorer"`: the main file explorer has focus
+/// - `"tags"`: a Tags window has focus: as `"other"`, but Select all and Deselect all stay live for its ⌘A / ⌘⇧A
 /// - `"other"`: Settings or Debug has focus, so every non-App item greys out except Close tab (⌘W),
 ///   which doubles as "close the focused window" (standard macOS behavior)
 ///
@@ -97,6 +98,9 @@ pub(crate) fn set_menu_context<R: Runtime>(app: AppHandle<R>, context: String) -
     menu_state
         .explorer_menu_active
         .store(context == "explorer", Ordering::Relaxed);
+    menu_state
+        .tags_window_active
+        .store(context == "tags", Ordering::Relaxed);
     apply_menu_item_states(&menu_state);
     Ok(())
 }
@@ -112,6 +116,7 @@ pub(crate) fn apply_menu_item_states<R: Runtime>(menu_state: &MenuState<R>) {
     let refused = menu_state.commands_refused_over_dialog.lock_ignore_poison().clone();
     let inputs = MenuItemInputs {
         explorer_menu_active: menu_state.explorer_menu_active.load(Ordering::Relaxed),
+        tags_window_active: menu_state.tags_window_active.load(Ordering::Relaxed),
         file_operations_blocked: menu_state.file_operations_blocked.load(Ordering::Relaxed),
         open_terminal_here_enabled: menu_state.open_terminal_here_enabled.load(Ordering::Relaxed),
         reopen_closed_tab_enabled: menu_state.reopen_closed_tab_enabled.load(Ordering::Relaxed),

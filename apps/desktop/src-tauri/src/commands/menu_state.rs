@@ -278,6 +278,11 @@ pub fn activate_window_menu<R: Runtime>(app: AppHandle<R>, kind: String) -> Resu
             let _ = &app;
             Ok(())
         }
+        "tags" => {
+            #[cfg(target_os = "macos")]
+            swap_to_main_menu(&app);
+            set_menu_context(app, "tags".to_string())
+        }
         "other" => {
             #[cfg(target_os = "macos")]
             swap_to_main_menu(&app);

@@ -15,6 +15,7 @@ use crate::spec::{EntryKind, Platform};
 fn scenarios<'a>(dialog: &'a HashSet<String>, nothing: &'a HashSet<String>) -> [MenuItemInputs<'a>; 4] {
     let explorer = MenuItemInputs {
         explorer_menu_active: true,
+        tags_window_active: false,
         file_operations_blocked: false,
         open_terminal_here_enabled: true,
         reopen_closed_tab_enabled: true,

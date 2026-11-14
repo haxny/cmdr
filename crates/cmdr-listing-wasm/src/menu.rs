@@ -102,6 +102,7 @@ impl MenuModel {
     fn inputs(&self) -> MenuItemInputs<'_> {
         MenuItemInputs {
             explorer_menu_active: self.explorer_menu_active,
+            tags_window_active: false,
             file_operations_blocked: self.file_operations_blocked,
             open_terminal_here_enabled: self.open_terminal_here_enabled,
             reopen_closed_tab_enabled: self.reopen_closed_tab_enabled,

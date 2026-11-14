@@ -29,6 +29,7 @@ fn refusing(command_ids: &[&str]) -> HashSet<String> {
 fn inputs(refused: &HashSet<String>) -> MenuItemInputs<'_> {
     MenuItemInputs {
         explorer_menu_active: true,
+        tags_window_active: false,
         file_operations_blocked: false,
         open_terminal_here_enabled: true,
         reopen_closed_tab_enabled: true,
@@ -169,4 +170,24 @@ fn a_blur_from_the_viewer_left_behind_cannot_take_the_menu_from_the_one_in_front
     note_viewer_search_focus(&mut blur_first, "viewer-1", false);
     note_viewer_search_focus(&mut blur_first, "viewer-2", true);
     assert_eq!(blur_first.as_deref(), Some("viewer-2"));
+}
+
+/// A Tags window in front keeps Select all and Deselect all live (its ⌘A / ⌘⇧A road, `tag_editor/menu_route.rs`);
+/// every other file item stays greyed, and the explorer's own state is untouched.
+#[test]
+fn select_all_and_deselect_all_stay_enabled_while_a_tags_window_owns_the_menu() {
+    use crate::ids::{DESELECT_ALL_ID, FILE_COPY_ID, SELECT_ALL_ID};
+    let nothing = refusing(&[]);
+    let plain_other = MenuItemInputs {
+        explorer_menu_active: false,
+        ..inputs(&nothing)
+    };
+    assert!(!menu_item_enabled(SELECT_ALL_ID, &plain_other));
+    let tags = MenuItemInputs {
+        tags_window_active: true,
+        ..plain_other
+    };
+    assert!(menu_item_enabled(SELECT_ALL_ID, &tags));
+    assert!(menu_item_enabled(DESELECT_ALL_ID, &tags));
+    assert!(!menu_item_enabled(FILE_COPY_ID, &tags));
 }
