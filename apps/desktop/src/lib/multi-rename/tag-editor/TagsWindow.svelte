@@ -75,6 +75,11 @@
     /** ⌘A: the text of the box being typed in, as in any text field, else every track, as in a file pane. */
     function selectAll(): void {
         const box = textBoxOf(document.activeElement)
+        // DIAG(select-all): temporary.
+        log.info('DIAG select-all reached the Tags window, active element {tag}, text box {box}', {
+            tag: document.activeElement?.tagName ?? 'none',
+            box: box !== null,
+        })
         if (box) box.select()
         else if (content?.hasDialog() !== true) content?.selectAllTracks()
     }

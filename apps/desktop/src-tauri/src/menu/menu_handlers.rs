@@ -226,6 +226,16 @@ fn viewer_history_direction_for(menu_id: &str) -> Option<ViewerHistoryDirection>
 /// state syncing, focus-routed clipboard handling, or native macOS panels.
 pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEvent) {
     let id = event.id().as_ref();
+    // DIAG(select-all): temporary, to find where ⌘A stops. Remove with the diag commit.
+    if id == SELECT_ALL_ID {
+        let focused: Vec<String> = app
+            .webview_windows()
+            .iter()
+            .filter(|(_, w)| w.is_focused().unwrap_or(false))
+            .map(|(label, _)| label.clone())
+            .collect();
+        log::info!(target: "menu", "DIAG select-all menu event, focused windows: {focused:?}");
+    }
 
     // === A context-menu row's own lane: what it asks for comes off its id (`cmdr_menu::context::click`),
     // the same answer the browser demo's context menu gets. A plain command falls through to the
