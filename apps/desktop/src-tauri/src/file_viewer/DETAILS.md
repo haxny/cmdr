@@ -166,6 +166,11 @@ the reasons; the shape:
   any row routes, it pulls on the blocking pool and hops back to the main thread for `open_paths_with`. The volume
   under the path is `mount_id_for_path` (else the default volume), since the menu carries paths only and a route rides
   on its parent drive's volume.
+- **A plain open uses the same copy.** `open_routed.rs` (the `open_routed_file` command) serves Enter, double-click and
+  the context menu's Open on an archive entry: `launch_paths` on the blocking pool, then `open_path_with_app` (an open
+  rule's app) or `default_app::open_with_default_app` (the system default) on the copy, so the e2e mock, deadlines and
+  typed refusals stay single-sourced. A refused pull comes back as the typed `OpenWithCopyRefused` instead of an event;
+  a launch emits `OpenWithCopyLaunched`. F3 (View) is unrelated and keeps the viewer's own temp.
 - **A pull that can't finish launches nothing and says why.** `launch_paths` answers a `RefusedCopy` (the row, plus a
   typed `OpenWithCopyRefusal`: `tooLarge { cap }`, `notEnoughSpace { needed }`, `needsPassword`, `archiveUnreadable`, `unreadable`, mapped from the
   `ViewerError` variant, ❌ never its message), and an `OpenWithCopySource` (`archive` / `repoHistory`) taken from the

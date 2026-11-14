@@ -151,6 +151,8 @@ export {
   googleDriveLinks,
   copyShareLink,
   openFileWithApp,
+  openRoutedFile,
+  OpenCopyRefusedFailure,
 } from './file-actions'
 export type {
   DriveItemLinks,

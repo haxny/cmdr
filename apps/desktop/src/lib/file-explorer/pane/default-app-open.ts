@@ -13,7 +13,9 @@
  * Either refusal gets a toast pointing at the viewer, which reads the file over Cmdr's
  * own connection. The launch itself now answers too: when macOS's opener says no, the
  * toast says so, where the open used to vanish into a silent catch.
- * ❌ Downloading to a temp file and opening that isn't built.
+ * A file INSIDE an archive never gets here: it has its own path, `archive-entry-open.ts`, which
+ * extracts a read-only copy in the backend first. A phone, SFTP or `.git` row still only gets the
+ * toast: ❌ downloading those to a temp file and opening that isn't built.
  */
 
 import { asOpenPathError, openFile } from '#lib/tauri-commands/index.js'

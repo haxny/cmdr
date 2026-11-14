@@ -7,8 +7,9 @@
  *   `ask` raises the popup, and the whole policy is skipped once the PANE is
  *   already inside an archive,
  * - an archive file browses in place like a folder,
- * - a file inside an archive routes to the viewer, not the OS default app (what
- *   the default-app open says and refuses is `default-app-open.test.ts`'s),
+ * - a file inside an archive launches through the archive-entry open (a read-only
+ *   copy, in the open rule's app or the default), not the viewer (what the
+ *   default-app open says and refuses is `default-app-open.test.ts`'s),
  * - every search-results row leaves the snapshot volume first, and an
  *   unresolvable path navigates nowhere,
  * - going up remembers the folder we came from so it lands selected.
@@ -17,7 +18,8 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { toCanonical, type CanonicalPath } from '#lib/path/canonical.js'
 import type { FileEntry } from '../types'
 
-const { launcher, settings, policy, viewer, navigate, ipc, toast, gate } = vi.hoisted<{
+const { launcher, settings, policy, viewer, navigate, ipc, toast, gate, archive } = vi.hoisted<{
+  archive: { open: Mock }
   gate: { rowHasFileOnThisMac: Mock }
   launcher: { open: Mock<(path: string) => Promise<void>>; openOnVolume: Mock }
   ipc: { openFileWithApp: Mock }
@@ -36,6 +38,7 @@ const { launcher, settings, policy, viewer, navigate, ipc, toast, gate } = vi.ho
   // is the module's real two-argument seam, for the test that pins the volume.
   launcher: { open: vi.fn(), openOnVolume: vi.fn() },
   gate: { rowHasFileOnThisMac: vi.fn() },
+  archive: { open: vi.fn() },
   ipc: { openFileWithApp: vi.fn() },
   toast: { addToast: vi.fn() },
   settings: { getSetting: vi.fn() },
@@ -60,6 +63,7 @@ vi.mock('./default-app-open', () => ({
     return launcher.open(entry.path)
   },
 }))
+vi.mock('./archive-entry-open', () => ({ openArchiveEntryOrExplain: archive.open }))
 vi.mock('#lib/tauri-commands/index.js', () => ({ openFileWithApp: ipc.openFileWithApp }))
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: toast.addToast }))
 vi.mock('#lib/intl/messages.svelte.js', () => ({
@@ -182,14 +186,14 @@ describe('createEntryActivation', () => {
       // gate reads the WIDE predicate, because a pane sitting AT `/dir/a.zip` is
       // already showing the archive's contents.
       policy.pathCrossesArchiveBoundary.mockImplementation((p: string) => p.startsWith('/dir/a.zip'))
-      // The entry itself is genuinely inside, so the viewer arm below takes the
+      // The entry itself is genuinely inside, so the archive-entry open takes the
       // narrow answer. Both are set here precisely because they differ: the pane
       // path is AT the archive, the entry path is IN it.
       policy.pathInsideArchive.mockImplementation((p: string) => p.startsWith('/dir/a.zip/'))
       paneState.currentPath = '/dir/a.zip'
       await createEntryActivation(deps).handleNavigate(entryOf({ name: 'inner.txt', path: '/dir/a.zip/inner.txt' }))
       expect(policy.resolveEnterPolicy).not.toHaveBeenCalled()
-      expect(viewer.openFileViewer).toHaveBeenCalledWith('/dir/a.zip/inner.txt', 'root')
+      expect(archive.open).toHaveBeenCalledWith(expect.objectContaining({ path: '/dir/a.zip/inner.txt' }), null)
     })
 
     it('goes to the real volume instead of showing the popup on a search-results pane', async () => {
@@ -230,11 +234,21 @@ describe('createEntryActivation', () => {
       expect(calls.setCurrentPath).not.toHaveBeenCalled()
     })
 
-    it('routes a file inside an archive to the viewer with the pane drive volume', async () => {
+    it('opens a file inside an archive through the archive-entry open, not the viewer or the OS path open', async () => {
       policy.pathInsideArchive.mockImplementation((p: string) => p.startsWith('/dir/a.zip/'))
       await createEntryActivation(deps).handleNavigate(entryOf({ name: 'inner.txt', path: '/dir/a.zip/inner.txt' }))
-      expect(viewer.openFileViewer).toHaveBeenCalledWith('/dir/a.zip/inner.txt', 'root')
+      expect(archive.open).toHaveBeenCalledWith(expect.objectContaining({ path: '/dir/a.zip/inner.txt' }), null)
+      expect(viewer.openFileViewer).not.toHaveBeenCalled()
       expect(launcher.open).not.toHaveBeenCalled()
+    })
+
+    it('browses into a folder inside an archive', async () => {
+      policy.pathInsideArchive.mockImplementation((p: string) => p.startsWith('/dir/a.zip/'))
+      await createEntryActivation(deps).handleNavigate(
+        entryOf({ name: 'Folder', path: '/dir/a.zip/Folder', isDirectory: true }),
+      )
+      expect(calls.loadDirectory).toHaveBeenCalledWith({ path: '/dir/a.zip/Folder', selectName: undefined })
+      expect(archive.open).not.toHaveBeenCalled()
     })
 
     it('hands a plain file to the OS default app', async () => {
@@ -328,9 +342,9 @@ describe('what a tool has to ask about', () => {
       expect(resolveActivation(entryOf({ name: 'a.docx' }), context())).toBe('launch')
     })
 
-    it('a file inside an archive goes to the viewer', () => {
+    it('a file inside an archive launches (extracted by the backend), it is not the viewer', () => {
       policy.pathInsideArchive.mockReturnValue(true)
-      expect(resolveActivation(file, context())).toBe('viewer')
+      expect(resolveActivation(file, context())).toBe('launch')
     })
 
     it('a redirect browses', () => {
@@ -398,6 +412,20 @@ describe('what a tool has to ask about', () => {
       await activate().activation.handleNavigate(entryOf({ name: 'Doc.PDF', path: '/dir/Doc.PDF' }))
       expect(ipc.openFileWithApp).toHaveBeenCalledWith('/dir/Doc.PDF', 'com.pdfcraft')
       expect(launcher.open).not.toHaveBeenCalled()
+    })
+
+    it("opens a file inside an archive in the rule's app, via the archive-entry open", async () => {
+      withRules({ mp3: 'com.player' })
+      policy.pathInsideArchive.mockReturnValue(true)
+      archive.open.mockResolvedValue('opened')
+      await activate().activation.openEntryExternally(
+        entryOf({ name: '1. Track.MP3', path: '/dir/a.rar/1. Track.MP3' }),
+      )
+      expect(archive.open).toHaveBeenCalledWith(
+        expect.objectContaining({ path: '/dir/a.rar/1. Track.MP3' }),
+        'com.player',
+      )
+      expect(ipc.openFileWithApp).not.toHaveBeenCalled()
     })
 
     it('skips the rule for a row with no file on this Mac (phone, SFTP, archive inside) and takes the default open', async () => {

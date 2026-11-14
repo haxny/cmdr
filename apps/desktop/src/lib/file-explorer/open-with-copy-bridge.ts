@@ -82,7 +82,8 @@ function raiseLaunchedNotice({ fileName, appName, copyCount }: OpenWithCopyLaunc
   )
 }
 
-function raiseNotice(payload: OpenWithCopyRefused): void {
+/** Toasts why a copy-out refused. Also what an Enter on an archive entry shows (`pane/archive-entry-open.ts`). */
+export function raiseNotice(payload: OpenWithCopyRefused): void {
   log.info('Open with {appName} didn’t launch: couldn’t copy {fileName} out ({reason})', {
     appName: payload.appName,
     fileName: payload.fileName,

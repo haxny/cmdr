@@ -194,9 +194,15 @@ pub struct OpenWithCopyRefused {
 impl OpenWithCopyRefused {
     /// The notice for `refused`, a launch of the app bundle at `app_path`.
     pub(crate) fn new(refused: &RefusedCopy, app_path: &Path) -> Self {
+        Self::with_app_name(refused, display_name(app_path.file_stem(), app_path))
+    }
+
+    /// The notice for `refused` when the caller already knows the app's display name
+    /// (an open that goes to the system default app has no bundle path to take it from).
+    pub(crate) fn with_app_name(refused: &RefusedCopy, app_name: String) -> Self {
         Self {
             file_name: display_name(refused.path.file_name(), &refused.path),
-            app_name: display_name(app_path.file_stem(), app_path),
+            app_name,
             reason: refused.reason,
             source: refused.source,
         }
@@ -222,12 +228,17 @@ impl OpenWithCopyLaunched {
     /// The notice for a launch of the app bundle at `app_path` on `launched`, what
     /// [`launch_paths`] made of `rows`; `None` when no row needed a copy.
     pub(crate) fn new(rows: &[PathBuf], launched: &[PathBuf], app_path: &Path) -> Option<Self> {
+        Self::with_app_name(rows, launched, display_name(app_path.file_stem(), app_path))
+    }
+
+    /// [`Self::new`] for a caller that already knows the app's display name.
+    pub(crate) fn with_app_name(rows: &[PathBuf], launched: &[PathBuf], app_name: String) -> Option<Self> {
         let mut copied = rows.iter().zip(launched).filter(|(row, launched)| row != launched);
         let (first, _) = copied.next()?;
         Some(Self {
             file_name: display_name(first.file_name(), first),
             copy_count: u32::try_from(copied.count() + 1).unwrap_or(u32::MAX),
-            app_name: display_name(app_path.file_stem(), app_path),
+            app_name,
         })
     }
 }

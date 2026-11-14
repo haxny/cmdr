@@ -7,11 +7,12 @@
  * 2. the archive / bundle Enter policy (`browse` / `open` / `ask`), skipped once
  *    the PANE itself is inside an archive;
  * 3. a directory or archive file browses in place;
- * 4. a file inside an archive goes to the viewer (its inner path doesn't exist
- *    on disk, so the OS open would be a silent no-op);
- * 5. anything else goes to its default app, with a short "Opening…" toast, or a
- *    toast saying why it didn't (`default-app-open.ts`: a row with no file another
- *    app can open, or macOS saying no).
+ * 4. anything else goes to its default app (or the app an open rule pins), with a
+ *    short "Opening…" toast, or a toast saying why it didn't (`default-app-open.ts`:
+ *    a row with no file another app can open, or macOS saying no). A file inside an
+ *    archive has no file on disk, so the backend extracts a read-only copy and
+ *    opens that (`archive-entry-open.ts`). F3 (View) is separate and still opens
+ *    the viewer.
  *
  * On a search-results pane every arm that would browse or launch instead LEAVES
  * the snapshot volume first: `resolveLocationOrToast` resolves the row's real
@@ -30,6 +31,7 @@ import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
 import { resolveLocationOrToast } from '../navigation/navigate-and-select'
 import type { LoadDirectoryArgs } from './types'
 import { openWithDefaultAppOrExplain } from './default-app-open'
+import { openArchiveEntryOrExplain } from './archive-entry-open'
 import { openFileWithApp } from '#lib/tauri-commands/index.js'
 import { rowHasFileOnThisMac } from './volume-capabilities'
 import { ruleFor } from './open-rules'
@@ -69,11 +71,8 @@ export function resolveActivation(
   // An archive file (`.zip`) browses like a folder, same-volume in place. `isDirectory` stays false
   // on an archive, so it's an explicit second arm.
   if (entry.isDirectory || entry.isArchive) return 'browse'
-  // The NARROW check: only a path with a real inner part is unopenable. The inner path doesn't exist
-  // on disk, so the OS open would be a silent no-op: the viewer (bounded temp-extract, same as F3) is
-  // the honest interim until extract-then-launch lands (`crates/cmdr-archive/DETAILS.md` § "Left for
-  // later").
-  if (pathInsideArchive(entry.path)) return 'viewer'
+  // A file inside an archive launches too: `openEntryExternally` has the backend extract a
+  // read-only copy and open that (`archive-entry-open.ts`). F3 still opens the viewer.
   return 'launch'
 }
 
@@ -159,6 +158,16 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
    * default via LaunchServices. A row no other app can open, or a launch macOS refuses, gets a toast.
    */
   async function openEntryExternally(entry: FileEntry): Promise<void> {
+    // A file inside an archive has no path on disk: the backend extracts a read-only copy and
+    // launches it, in the rule's app if one exists, else the default.
+    if (!entry.isDirectory && pathInsideArchive(entry.path)) {
+      const archiveRule = ruleFor(entry.name, openRulesNow())
+      const archiveOutcome = await openArchiveEntryOrExplain(entry, archiveRule?.appChoice ?? null)
+      if (archiveRule && typeof archiveOutcome === 'object' && archiveOutcome !== null) {
+        tellPinnedAppIsGone(entry, archiveRule.extension, archiveOutcome.appMissingOpenedDefault.appLabel)
+      }
+      return
+    }
     // Fork: the app pinned by an open rule for the extension wins over the default (read live, so
     // a change applies at once). If nothing launched for it, fall back to the default open so
     // Enter is never a silent no-op.

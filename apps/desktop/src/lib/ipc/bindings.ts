@@ -3023,6 +3023,17 @@ export const commands = {
   openPathWithApp: (path: string, appChoice: string) =>
     __TAURI_INVOKE<OpenWithAppOutcome>('open_path_with_app', { path, appChoice }),
   /**
+   *  Opens a file inside an archive (a row only a route serves) in its pinned or default app.
+   *
+   *  The inner path doesn't exist on disk, so this pulls a read-only copy first, with the
+   *  "Open with" machinery (`file_viewer::open_routed`), and launches the copy: in the app
+   *  `app_choice` names (an open rule), else in the system default. A pull that can't
+   *  finish (too big, an encrypted or damaged archive) launches nothing and answers the
+   *  typed `OpenWithCopyRefused` the frontend words as a toast.
+   */
+  openRoutedFile: (path: string, appChoice: string | null) =>
+    typedError<OpenWithAppOutcome, OpenWithCopyRefused>(__TAURI_INVOKE('open_routed_file', { path, appChoice })),
+  /**
    *  The Google Drive web URLs for an item, or `None` when the path isn't one we can
    *  identify. Backs "Open in Google Drive", "Copy Google Drive link", and "Ask Gemini".
    *

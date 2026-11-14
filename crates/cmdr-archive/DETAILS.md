@@ -384,7 +384,9 @@ the settled design for the fast zip tail-add in #258 is `docs/notes/m-append-spi
 
 "Open with" on a file inside an archive launches the app on a fresh read-only copy, with its own
 persist-until-next-launch lifecycle: `apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Open with on a routed file".
-Enter still opens the viewer.
+Enter, double-click and the context menu's Open on such a file use the same copy: `open_routed_file`
+(`file_viewer/open_routed.rs`) launches it in the open rule's app, else the system default app. F3 still opens the
+viewer.
 
 A REMOTE source copied INTO a zip (an MTP/SMB file dropped onto an archive) now works: the source subtree is pulled to a
 local scratch dir first, then the ordinary local ingest runs against the pulled bytes (source-side pull in

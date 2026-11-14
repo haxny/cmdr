@@ -12,6 +12,8 @@ mod events;
 mod markdown_image_fetch;
 pub(crate) mod materialize;
 pub mod media_protocol;
+#[cfg(target_os = "macos")]
+pub(crate) mod open_routed;
 mod open_with_copies;
 pub(crate) mod open_with_extract;
 
