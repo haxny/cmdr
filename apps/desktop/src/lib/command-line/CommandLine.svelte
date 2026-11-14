@@ -388,18 +388,26 @@
         display: flex;
         flex-direction: column;
         flex-shrink: 0;
-        padding: var(--spacing-xs) var(--spacing-sm);
+        /* The same band as the readout above and the function-key bar below: their inset, their size,
+           their system font (the typed text and the prompt stay mono, below). */
+        padding: var(--spacing-sm) var(--spacing-md);
         border-top: 1px solid var(--color-border-subtle);
         background: var(--color-bg-secondary);
+        font-family: var(--font-system), sans-serif;
+        font-size: calc(var(--font-size-sm) * 0.95);
     }
 
     .hint {
-        min-height: 1lh;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: var(--font-size-sm);
         color: var(--color-text-secondary);
+    }
+
+    /* No hint, no row: an empty line would make the whole band a line taller than its neighbours. The element
+       stays in the tree, since the input's aria-describedby names it. */
+    .hint:empty {
+        display: none;
     }
 
     .row {
