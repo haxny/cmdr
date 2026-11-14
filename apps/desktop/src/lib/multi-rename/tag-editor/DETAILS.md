@@ -197,17 +197,22 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   (`TagsContent.clipboard`, `tags-clipboard.ts`). A focused text box, or focus in the cover section, gets the same
   action back as the native `cut:` / `copy:` / `paste:` (`tagsNativeEdit`), so the box's own clipboard and its typing
   undo, and the cover's picture paste (`beforepaste` / `paste`, below), work as before; under a dialog nothing else
-  happens. Otherwise Copy puts the cursor field's text on the clipboard (Album: the row, a «multiple values» row as its
-  distinct values joined by "; " without the marker; Tracks: the active cell, # or Title; an empty field copies ""), Cut
-  copies then empties it as Delete does (not when the copy didn't go through), and Paste sets the clipboard's plain text
-  (`field-clipboard.ts`: one trailing line break dropped; a one-line field takes the first line, a multi-value field
-  joins the lines with "; " and splits on ";" with any spaces, "A;B" being two values, never on a comma; Comment and
-  Description keep them) on the Album row in Clear's scope, or on the Tracks cursor row, or on every selected row when
-  several are and the cursor is on one. Each is a pending edit (⌘Z). The clipboard goes through the backend
-  (`copyToClipboard`, `readClipboardText`), ❌ not `navigator.clipboard`: the menu's action is no user gesture in the
-  page, so WebKit would refuse the read or show its Paste callout. A read that fails, a clipboard with no text (or only
-  blanks), and text over the field's limit (`pasteRefusal`: 64 KiB for Comment and Description, 4 KiB for the rest) say
-  so in the status line and change nothing.
+  happens. Otherwise Copy puts the cursor field's text on the clipboard (Album: the row; a «multiple values» row goes
+  FILE BY FILE, one line per scoped track in track order with a file's several values joined by "; ", Mp3tag style:
+  `tags.fieldValues` asks the backend (`get_tag_field_values`) and the copy is remembered as `FieldCopy`, a failed ask
+  falling back to the distinct values joined by "; " without the marker; Tracks: the active cell, # or Title; an empty
+  field copies ""), Cut copies then empties it as Delete does (not when the copy didn't go through), and Paste sets the
+  clipboard's plain text (`field-clipboard.ts`: one trailing line break dropped; a one-line field takes the first line,
+  a multi-value field joins the lines with "; " and splits on ";" with any spaces, "A;B" being two values, never on a
+  comma; Comment and Description keep them) on the Album row in Clear's scope, or on the Tracks cursor row, or on every
+  selected row when several are and the cursor is on one. Pasting Cmdr's OWN per-file copy (the clipboard text still
+  equals it) onto an Album row gives each file its own values by path in ONE edit (`perFilePaste`: only files in both
+  the copy and the scope; a file's two values stay two; any other text pastes as above, so foreign text never goes line
+  by line). Each is a pending edit (⌘Z). The clipboard goes through the backend (`copyToClipboard`,
+  `readClipboardText`), ❌ not `navigator.clipboard`: the menu's action is no user gesture in the page, so WebKit would
+  refuse the read or show its Paste callout. A read that fails, a clipboard with no text (or only blanks), and text over
+  the field's limit (`pasteRefusal`: 64 KiB for Comment and Description, 4 KiB for the rest) say so in the status line
+  and change nothing.
 - **Several values in one box**: a multi-value field's text splits on ";" with any spaces (`MULTI_SPLIT`,
   `parseFieldText`), and its editor says under the box how many values it reads (`valueCountHint`, `TagValueEditor`'s
   `hintOf`) or how to add one. Format field on a multi-value field (backend `text_tools.rs`) copies a lone

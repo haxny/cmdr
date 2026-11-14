@@ -2378,6 +2378,9 @@ export const commands = {
     typedError<NamePreviewRow[], TagEditorError>(
       __TAURI_INVOKE('preview_tags_from_names', { sessionId, pattern, scope }),
     ),
+  // What each track at `scope` (or every track) holds in `field`, for copying a «multiple values» row file by file.
+  getTagFieldValues: (sessionId: string, field: TagField, scope: string[] | null) =>
+    typedError<PathValues[], TagEditorError>(__TAURI_INVOKE('get_tag_field_values', { sessionId, field, scope })),
   // What a write as `kind` would change, per file, including what the kind removes.
   getTagChanges: (sessionId: string, kind: ContentKind) =>
     typedError<FileChangeView[], TagEditorError>(__TAURI_INVOKE('get_tag_changes', { sessionId, kind })),
@@ -16714,6 +16717,12 @@ export type PathLimits = {
   maxPathBytes: number
 }
 
+// One readable file's values of the asked field: `values` is empty when the file has none.
+export type PathValues = {
+  path: string
+  values: string[]
+}
+
 /**
  *  Result of resolving a path to its containing volume.
  *  Unlike `TimedOut<Option<VolumeInfo>>`, `timed_out: true` means "the filesystem
@@ -22667,10 +22676,12 @@ export type TagTextTool =
    */
   | { kind: 'steps'; steps: ReplaceStep[] }
   /**
-   *  Rebuilds `field` from a Multi-Rename `mask`. `[N]` is the field's current FIRST value (a
-   *  multi-value field loses its other values: the whole field becomes the one rendered value),
-   *  `[=tag.album]` and the like read the file's other fields. A file whose mask has no value
-   *  for it (a `FieldGap`) is left unchanged; the result is trimmed, and an empty one removes the field.
+   *  Rebuilds `field` from a Multi-Rename `mask`. `[N]` is the field's current FIRST value,
+   *  `[=tag.album]` and the like read the file's other fields. A multi-value `field` fed by a mask
+   *  that is exactly one multi-value tag (`[=tag.composer]`) takes that tag's values as they are;
+   *  any other mask renders one text, which a multi-value `field` splits on `;` (a single-value
+   *  field keeps it whole). A file whose mask has no value for it (a `FieldGap`) is left
+   *  unchanged; the result is trimmed, and an empty one removes the field.
    */
   | { kind: 'format'; field: TagField; mask: string }
   /**

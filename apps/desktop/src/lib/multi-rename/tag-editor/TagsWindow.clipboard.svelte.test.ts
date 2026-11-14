@@ -38,6 +38,7 @@ const ipc = vi.hoisted(() => ({
   tagsNativeEdit: vi.fn(() => Promise.resolve()),
   copyToClipboard: vi.fn(() => Promise.resolve()),
   readClipboardText: vi.fn(),
+  getTagFieldValues: vi.fn(),
   getTagChanges: vi.fn(() => Promise.resolve({ ok: true, value: [] })),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
@@ -115,6 +116,14 @@ beforeEach(() => {
   ipc.editTags.mockResolvedValue({ ok: true, value: { ...VIEW, dirty: true, canUndoEdit: true } })
   ipc.undoTagEdit.mockResolvedValue({ ok: true, value: VIEW })
   ipc.readClipboardText.mockResolvedValue('Pasted')
+  ipc.getTagFieldValues.mockResolvedValue({
+    ok: true,
+    value: [
+      { path: '/b/01.mp3', values: ['Jan Novák'] },
+      { path: '/b/02.mp3', values: ['Jan Novák'] },
+      { path: '/b/03.mp3', values: ['Eva Malá', 'Jan Novák'] },
+    ],
+  })
 })
 afterEach(() => {
   cleanup?.()
@@ -151,14 +160,14 @@ import { withPlatform } from '#lib/platform/test-platform.js'
 beforeEachTest(() => withPlatform('macos'))
 
 describe('⌘C on a field', () => {
-  it('copies the Album pane’s cursor row; «multiple values» copies the values without the marker; empty copies ""', async () => {
+  it('copies the Album pane’s cursor row; «multiple values» copies one line per file; empty copies ""', async () => {
     await mountWindow()
     await fromMenu('copy')
     await key('ArrowDown')
     await fromMenu('copy')
     await key('ArrowDown')
     await fromMenu('copy')
-    expect(ipc.copyToClipboard.mock.calls).toEqual([['Kniha'], ['Jan Novák; Eva Malá'], ['']])
+    expect(ipc.copyToClipboard.mock.calls).toEqual([['Kniha'], ['Jan Novák\nJan Novák\nEva Malá; Jan Novák\n'], ['']])
     expect(ipc.editTags).not.toHaveBeenCalled()
     expect(ipc.tagsNativeEdit).not.toHaveBeenCalled()
   })
@@ -179,6 +188,46 @@ describe('⌘C on a field', () => {
     await mountWindow()
     await fromMenu('copy')
     expect(ipc.copyToClipboard).toHaveBeenCalledWith('Kniha')
+  })
+})
+
+describe('per-file copy of a «multiple values» row', () => {
+  it('⌘C on a «multiple values» Artist row and ⌘V on Genre give each track its own values, in one undo step', async () => {
+    await mountWindow()
+    await key('ArrowDown')
+    await fromMenu('copy')
+    expect(ipc.getTagFieldValues).toHaveBeenCalledWith('S', 'artist', null)
+    ipc.readClipboardText.mockResolvedValue('Jan Novák\nJan Novák\nEva Malá; Jan Novák\n')
+    await key('ArrowDown')
+    await fromMenu('paste')
+    expect(ipc.editTags).toHaveBeenCalledTimes(1)
+    expect(ipc.editTags).toHaveBeenCalledWith('S', [
+      { kind: 'setOne', path: '/b/01.mp3', field: 'genre', values: ['Jan Novák'] },
+      { kind: 'setOne', path: '/b/02.mp3', field: 'genre', values: ['Jan Novák'] },
+      { kind: 'setOne', path: '/b/03.mp3', field: 'genre', values: ['Eva Malá', 'Jan Novák'] },
+    ])
+    await key('z', { metaKey: true, code: 'KeyZ' })
+    expect(ipc.undoTagEdit).toHaveBeenCalledTimes(1)
+  })
+
+  it('⌘V of the copy into the Tracks Title cell stays a plain paste', async () => {
+    await mountWindow()
+    await key('ArrowDown')
+    await fromMenu('copy')
+    ipc.readClipboardText.mockResolvedValue('Jan Novák\nJan Novák\nEva Malá; Jan Novák\n')
+    await key('Tab')
+    await fromMenu('paste')
+    expect(ipc.editTags).toHaveBeenCalledTimes(1)
+    const edits = ipc.editTags.mock.calls[0]?.[1] as { kind: string; path: string; field: string }[]
+    expect(edits.map((e) => [e.kind, e.path, e.field])).toEqual([['setOne', '/b/01.mp3', 'title']])
+  })
+
+  it('a failed ask falls back to the plain copy', async () => {
+    ipc.getTagFieldValues.mockResolvedValue({ ok: false, error: { kind: 'noSession' } })
+    await mountWindow()
+    await key('ArrowDown')
+    await fromMenu('copy')
+    expect(ipc.copyToClipboard).toHaveBeenCalledWith('Jan Novák; Eva Malá')
   })
 })
 

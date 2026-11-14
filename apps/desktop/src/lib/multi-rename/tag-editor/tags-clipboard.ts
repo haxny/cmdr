@@ -8,7 +8,7 @@
  * through `say`, for the status line.
  */
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import type { TagField } from '#lib/ipc/bindings.js'
+import type { PathValues, TagField } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import {
   copyToClipboard,
@@ -18,10 +18,18 @@ import {
   type TagsClipboardAction,
 } from '#lib/tauri-commands/index.js'
 import { trackCellValue } from './shared-field-input'
-import { pastedValues, pasteRefusal, sharedCopyText } from './field-clipboard'
+import {
+  pastedValues,
+  pasteRefusal,
+  perFileCopyText,
+  perFilePaste,
+  sharedCopyText,
+  type FieldCopy,
+} from './field-clipboard'
 import type { TagEditorState } from './tag-editor-state.svelte'
 import { textBoxOf } from './tags-function-keys'
 import type { TagsPaneId } from './tags-panes.svelte'
+import type { RunScoped } from './tag-tools'
 import type { ToolScope } from './track-selection.svelte'
 import type { TrackCell } from './typed-key'
 
@@ -33,6 +41,8 @@ interface ClipboardTarget {
   text: string
   path: string | null
   index: number
+  /** An Album row whose files differ: its copy goes file by file (`field-clipboard.ts`). */
+  multiple?: boolean
 }
 
 export interface TagsClipboardDeps {
@@ -50,6 +60,8 @@ export interface TagsClipboardDeps {
   }
   /** Sets `field` on the selected tracks, or every file when none is selected (Clear's scope). */
   setFieldScoped: (field: TagField, values: string[]) => Promise<void>
+  /** Runs `call` on the Album scope (selected tracks, else the filter's, else `null` for every track). */
+  runScoped: RunScoped
   /** Empties the target's field, as Delete does (on a Tracks row, `cursorTracks`'s rows). */
   clearTarget: (target: { field: TagField; path: string | null }) => Promise<void>
   /** A dialog is open over the panes. */
@@ -83,6 +95,8 @@ export function cursorTracks(
 /** The window's ⌘X / ⌘C / ⌘V handler. */
 export function createTagsClipboard(deps: TagsClipboardDeps): (action: TagsClipboardAction) => Promise<void> {
   const { tags, panes, selection } = deps
+  /** The last per-file copy of a «multiple values» row; any other copy forgets it. */
+  let lastCopy: FieldCopy | null = null
 
   /** The target, or `null`; a Tracks row the filter hides is none, and the status line says why. */
   function targetOf(): ClipboardTarget | null {
@@ -91,7 +105,9 @@ export function createTagsClipboard(deps: TagsClipboardDeps): (action: TagsClipb
     if (panes.active === 'album') {
       const index = Math.max(0, Math.min(panes.albumCursor, view.shared.length - 1))
       const row = view.shared.at(index)
-      return row === undefined ? null : { field: row.field, text: sharedCopyText(row), path: null, index }
+      return row === undefined
+        ? null
+        : { field: row.field, text: sharedCopyText(row), path: null, index, multiple: row.value === 'multiple' }
     }
     if (panes.active !== 'tracks') return null
     if (!deps.cursorShown()) {
@@ -138,6 +154,36 @@ export function createTagsClipboard(deps: TagsClipboardDeps): (action: TagsClipb
     return text
   }
 
+  /** Each file's own values of a «multiple values» row in the Album scope, or `null` when they can't be had. */
+  async function perFileOf(field: TagField): Promise<PathValues[] | null> {
+    const asked = await deps.runScoped((scope) => tags.fieldValues(field, scope))
+    return asked?.ok === true && asked.value.length > 0 ? asked.value : null
+  }
+
+  /** What ⌘C puts on the clipboard for `target`; a «multiple values» row goes file by file, and is remembered. */
+  async function textToCopy(target: ClipboardTarget): Promise<string> {
+    lastCopy = null
+    if (target.multiple !== true) return target.text
+    const perFile = await perFileOf(target.field)
+    if (perFile === null) return target.text
+    const text = perFileCopyText(perFile)
+    lastCopy = { field: target.field, text, perFile }
+    return text
+  }
+
+  /** Pastes Cmdr's own per-file copy file by file in ONE edit; `false` when `text` isn't that copy. */
+  async function pastePerFile(field: TagField, text: string): Promise<boolean> {
+    const copy = lastCopy
+    const done = await deps.runScoped(async (scope) => {
+      const paths = scope ?? [...readablePathsOf(tags.view)]
+      const edits = perFilePaste(copy, text, field, paths)
+      if (edits === null) return false
+      if (edits.length > 0) await tags.edit(edits)
+      return true
+    })
+    return done === true
+  }
+
   async function paste(target: ClipboardTarget): Promise<void> {
     const text = await clipboardText()
     if (text === null) return
@@ -149,6 +195,7 @@ export function createTagsClipboard(deps: TagsClipboardDeps): (action: TagsClipb
     const values = pastedValues(target.field, text)
     const { field, path } = target
     if (path === null) {
+      if (lastCopy !== null && (await pastePerFile(field, text))) return
       await deps.setFieldScoped(field, values)
       return
     }
@@ -171,7 +218,7 @@ export function createTagsClipboard(deps: TagsClipboardDeps): (action: TagsClipb
       if (editable) await paste(target)
       return
     }
-    if (!(await copyText(target.text)) || action === 'copy' || !editable || target.text === '') return
+    if (!(await copyText(await textToCopy(target))) || action === 'copy' || !editable || target.text === '') return
     if (target.path !== null && !readablePathsOf(tags.view).has(target.path)) return
     await deps.clearTarget({ field: target.field, path: target.path })
   }

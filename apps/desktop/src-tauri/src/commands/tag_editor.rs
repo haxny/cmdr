@@ -2,7 +2,7 @@
 //! File work runs on the blocking pool, never on the IPC thread.
 
 use cmdr_tags::tools::TagTool;
-use cmdr_tags::{ContentKind, NamePattern, RestoreReport};
+use cmdr_tags::{ContentKind, NamePattern, RestoreReport, TagField};
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -21,6 +21,7 @@ use crate::tag_editor::cover_choices::{
     CoverChoice, DROP_READS, image_of, list as list_covers, set_for_all, set_from_bytes_within, set_from_path_within,
     thumbnail, use_for_all,
 };
+use crate::tag_editor::field_values::{PathValues, field_values};
 use crate::tag_editor::history::{redo_edit, undo_edit};
 use crate::tag_editor::last_apply::{LastTagApply, last_of};
 use crate::tag_editor::playback::{
@@ -259,6 +260,17 @@ pub async fn preview_tags_from_names(
     scope: Option<Vec<String>>,
 ) -> Result<Vec<NamePreviewRow>, TagEditorError> {
     blocking(move || preview_names(&session_id, pattern, scope)).await
+}
+
+/// What each track at `scope` (or every track) holds in `field`, for copying a «multiple values» row file by file.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_tag_field_values(
+    session_id: String,
+    field: TagField,
+    scope: Option<Vec<String>>,
+) -> Result<Vec<PathValues>, TagEditorError> {
+    blocking(move || field_values(&session_id, field, scope)).await
 }
 
 /// What a write as `kind` would change, per file, including what the kind removes.

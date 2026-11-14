@@ -14,6 +14,7 @@ import {
   type LastTagApply,
   type NamePattern,
   type NamePreviewRow,
+  type PathValues,
   type PlayerOpened,
   type ReplacePreset,
   type ReplacePresetRefusal,
@@ -25,6 +26,7 @@ import {
   type TagEdit_Deserialize,
   type TagEditorError,
   type TagEditorView,
+  type TagField,
   type TagTextTool,
   type TagTool,
   type TrackSort,
@@ -46,6 +48,7 @@ export type {
   FileChangeView,
   NamePattern,
   NamePreviewRow,
+  PathValues,
   PlayerOpened,
   ReplacePreset,
   ReplacePresetRefusal,
@@ -186,6 +189,18 @@ export async function previewTagsFromNames(
   scope: string[] | null = null,
 ): Promise<TagEditorResult<NamePreviewRow[]>> {
   return result(await commands.previewTagsFromNames(sessionId, pattern, scope))
+}
+
+/**
+ * What each readable file of `scope` (or of every file when `null`) holds in `field`, in current order, an empty list
+ * for a file without it. Read-only: the Album pane's per-file copy of a «multiple values» row.
+ */
+export async function getTagFieldValues(
+  sessionId: string,
+  field: TagField,
+  scope: string[] | null = null,
+): Promise<TagEditorResult<PathValues[]>> {
+  return result(await commands.getTagFieldValues(sessionId, field, scope))
 }
 
 /** What a write as `kind` would change, per file, in current order, with what the kind removes. */

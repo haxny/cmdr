@@ -98,6 +98,9 @@ re-reads or follows a file that something else renamed.
   counts the files numbered (as Mp3tag does). A bad file-name pattern is `BadPattern` before anything is touched;
   `preview_names` shows what a pattern reads per file (`fields: None` when the name doesn't match), matching outside the
   lock and changing nothing.
+- **`field_values.rs`**: `field_values` lists what each scoped readable track holds in ONE field (`PathValues`, empty when
+  it has none), read-only from the session's memory via `scoped_tags` (no file read, a read-only session answers too).
+  The Album pane copies a «multiple values» row file by file with it.
 - **Every stored edit is normalized for its format** (`store` → `cmdr_tags::normalize_for`): an M4A holds track and disc
   numbers as integers, so a padded `01` is kept as `1`, and the window shows what the write will leave. A name with no
   supported extension is stored as given.

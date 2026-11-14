@@ -25,6 +25,7 @@ vi.mock('#lib/ipc/bindings.js', () => ({
     setCoverFromBytes: vi.fn(),
     setCoverFromPath: vi.fn(),
     previewTagsFromNames: vi.fn(),
+    getTagFieldValues: vi.fn(),
     tagTrackAudioUrl: vi.fn(),
     releaseTagTrackAudio: vi.fn(),
     openTagsInPlayer: vi.fn(),
@@ -41,6 +42,7 @@ import {
   getCoverImage,
   getCoverThumbnail,
   getTagChanges,
+  getTagFieldValues,
   listCoverCandidates,
   listTagCovers,
   openTagEditor,
@@ -159,6 +161,17 @@ describe('previewTagsFromNames', () => {
     const error = { kind: 'badPattern', error: { kind: 'noFields' } } as const
     vi.mocked(commands.previewTagsFromNames).mockResolvedValue({ status: 'error', error })
     expect(await previewTagsFromNames('s1', pattern, ['/a.mp3'])).toEqual({ ok: false, error })
+  })
+})
+
+describe('getTagFieldValues', () => {
+  it('passes the field and the scope through and answers the rows', async () => {
+    const rows = [{ path: '/a.mp3', values: ['A', 'B'] }]
+    vi.mocked(commands.getTagFieldValues).mockResolvedValue({ status: 'ok', data: rows })
+    expect(await getTagFieldValues('s1', 'composer', ['/a.mp3'])).toEqual({ ok: true, value: rows })
+    expect(commands.getTagFieldValues).toHaveBeenCalledWith('s1', 'composer', ['/a.mp3'])
+    await getTagFieldValues('s1', 'composer')
+    expect(commands.getTagFieldValues).toHaveBeenLastCalledWith('s1', 'composer', null)
   })
 })
 

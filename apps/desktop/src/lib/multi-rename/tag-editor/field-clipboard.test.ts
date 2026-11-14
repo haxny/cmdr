@@ -3,7 +3,16 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { SharedRow } from '#lib/ipc/bindings.js'
-import { PASTE_LIMIT_LINE, PASTE_LIMIT_PROSE, pasteRefusal, pastedValues, sharedCopyText } from './field-clipboard'
+import {
+  PASTE_LIMIT_LINE,
+  PASTE_LIMIT_PROSE,
+  pasteRefusal,
+  pastedValues,
+  perFileCopyText,
+  perFilePaste,
+  sharedCopyText,
+  type FieldCopy,
+} from './field-clipboard'
 
 const row = (value: SharedRow['value'], choices: SharedRow['choices'] = [], choicesMore = 0): SharedRow => ({
   field: 'artist',
@@ -66,5 +75,49 @@ describe('pasteRefusal', () => {
 describe('pastedValues with a tight separator', () => {
   it('pastes "A;B" into Performer as two values', () => {
     expect(pastedValues('performer', 'A;B\n')).toEqual(['A', 'B'])
+  })
+})
+
+describe('per-file copy and paste', () => {
+  const copy: FieldCopy = {
+    field: 'composer',
+    text: 'A\nA; B\n',
+    perFile: [
+      { path: '/1', values: ['A'] },
+      { path: '/2', values: ['A', 'B'] },
+    ],
+  }
+
+  it('copies a multi-file row as one line per file', () => {
+    expect(
+      perFileCopyText([
+        { path: '/1', values: ['A'] },
+        { path: '/2', values: ['A', 'B'] },
+        { path: '/3', values: [] },
+      ]),
+    ).toBe('A\nA; B\n\n')
+  })
+
+  it('pastes its own copy back file by file', () => {
+    expect(perFilePaste(copy, copy.text, 'performer', ['/1', '/2'])).toEqual([
+      { kind: 'setOne', path: '/1', field: 'performer', values: ['A'] },
+      { kind: 'setOne', path: '/2', field: 'performer', values: ['A', 'B'] },
+    ])
+  })
+
+  it('pastes only into tracks of both the copy and the scope', () => {
+    expect(perFilePaste(copy, copy.text, 'performer', ['/2', '/9'])).toEqual([
+      { kind: 'setOne', path: '/2', field: 'performer', values: ['A', 'B'] },
+    ])
+  })
+
+  it('pastes a two-value file as two values', () => {
+    const edits = perFilePaste(copy, copy.text, 'performer', ['/2'])
+    expect(edits?.[0]).toMatchObject({ values: ['A', 'B'] })
+  })
+
+  it('is not a per-file paste for foreign text or a changed clipboard', () => {
+    expect(perFilePaste(null, 'X\nY\n', 'performer', ['/1', '/2'])).toBeNull()
+    expect(perFilePaste(copy, 'X\nY\n', 'performer', ['/1', '/2'])).toBeNull()
   })
 })

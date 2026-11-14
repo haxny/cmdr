@@ -8,7 +8,7 @@
  * outlives the window: this only mirrors it, asking again on open and after every write and undo.
  */
 
-import type { ContentKind, TagTextTool } from '#lib/ipc/bindings.js'
+import type { ContentKind, PathValues, TagField, TagTextTool } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import {
   applyTags,
@@ -23,6 +23,7 @@ import {
   listTagCovers,
   openTagEditor,
   previewTagsFromNames,
+  getTagFieldValues,
   runTagTextTool,
   runTagTool,
   setCoverFromBytes,
@@ -150,6 +151,8 @@ export interface TagEditorState {
   textTool(tool: TagTextTool, scope?: string[] | null): Promise<void>
   /** What `pattern` would read from the file names of `scope` (or of every track), changing nothing. */
   previewFromNames(pattern: NamePattern, scope?: string[] | null): Promise<TagStateResult<NamePreviewRow[]>>
+  /** Each readable file's own values of `field` (per-file copy); a failure never sets `error`, the caller falls back. */
+  fieldValues(field: TagField, scope?: string[] | null): Promise<TagStateResult<PathValues[]>>
   /**
    * Resolves `true` when every call now out has answered (an edit a blur just started included), or `false` after
    * `limitMs` (default `SETTLE_LIMIT_MS`) with one still out, say on a stalled network mount, so a caller can go on.
@@ -446,6 +449,7 @@ export function createTagEditorState(sessionId: string): TagEditorState {
         () => previewTagsFromNames(sessionId, pattern, scope),
         (current) => current.kind === 'badPattern',
       ),
+    fieldValues: (field, scope = null) => track(() => getTagFieldValues(sessionId, field, scope), null),
     settled,
     async coverImage(key = null) {
       const res = await getCoverImage(sessionId, key)
