@@ -71,4 +71,16 @@ describe('TagValueEditor a11y', () => {
     cleanup = mounted.cleanup
     await expectNoA11yViolations(mounted.root)
   })
+
+  it('with its list of earlier values open has no violations', async () => {
+    const mounted = await mountInto(TagValueEditor, {
+      value: 'Dom',
+      ariaLabel: 'Performer for all files',
+      suggestions: () => ['Dominique Collignon-Maurin', 'Dora'],
+      onCommit: () => {},
+      onClose: () => {},
+    })
+    cleanup = mounted.cleanup
+    await expectNoA11yViolations(mounted.root)
+  })
 })

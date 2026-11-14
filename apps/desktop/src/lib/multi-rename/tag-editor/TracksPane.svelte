@@ -10,7 +10,7 @@
      * ⌘F (`tags.filter`) opens the filter field above the header (`TrackFilterBar`): the pane then lists the `shown` rows
      * alone, by their indices in `tracks`, so the selection, the cursor and the editor keep working on absolute indices.
      */
-    import { tick, type Snippet } from 'svelte'
+    import { onMount, tick, type Snippet } from 'svelte'
     import { classifySelectionKey } from '#lib/file-explorer/pane/selection-keys.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -26,6 +26,7 @@
     import { editorBox, needsLargeEditor, onResize, paneCursorMove, revealRow, visibleRowCount, type EditorPlace } from './pane-cursor'
     import './tag-pane.css'
     import { formatTrackLength, parseFieldText, trackCellValue } from './shared-field-input'
+    import { loadHistory, peekHistory, rememberValues, suggestionsFor } from './field-history'
     import TagValueEditor from './TagValueEditor.svelte'
     import TrackFilterBar from './TrackFilterBar.svelte'
     import { filterCountText } from './track-filter-text'
@@ -236,8 +237,20 @@
         if (refocus) list?.focus()
     }
 
-    function commit(path: string, field: EditedField, text: string): void | Promise<void> {
-        return onEdit([{ kind: 'setOne', path, field, values: parseFieldText(field, text) }])
+    onMount(() => {
+        void loadHistory()
+    })
+
+    async function commit(path: string, field: EditedField, text: string): Promise<void> {
+        const values = parseFieldText(field, text)
+        await onEdit([{ kind: 'setOne', path, field, values }])
+        if (field === 'title') rememberValues(field, values)
+    }
+
+    /** Earlier titles that fit the typing: the tracks' own, then the ones typed before. Only the Title cell has any. */
+    function titleSuggestions(typed: string): string[] {
+        const own = tracks.flatMap((track) => (track.title === null ? [] : [track.title]))
+        return suggestionsFor('title', typed, own, peekHistory())
     }
 
     function play(index: number): void {
@@ -473,6 +486,7 @@
                 ariaLabel={tString(EDITOR_LABELS[field], { fileName: track.fileName })}
                 place={editing.place}
                 large={editing.large}
+                suggestions={field === 'title' ? titleSuggestions : undefined}
                 onCommit={(text: string) => commit(track.path, field, text)}
                 onClose={closeEditor}
             />

@@ -283,3 +283,79 @@ describe('TagValueEditor looks like the cell', () => {
     expect(input.getAttribute('aria-describedby')).toContain(note()?.id ?? 'missing')
   })
 })
+
+describe('TagValueEditor suggestions', () => {
+  const known = ['Dominique Collignon-Maurin', 'Dora']
+  const suggestions = (text: string): string[] => {
+    const segment = (text.split(';').at(-1) ?? '').trim().toLowerCase()
+    return segment === '' ? [] : known.filter((value) => value.toLowerCase().startsWith(segment))
+  }
+  const applySuggestion = ({ typed, value }: { typed: string; value: string }): string =>
+    [...typed.split(/\s*;\s*/).slice(0, -1), value].join('; ')
+
+  async function mountSuggesting(value = '') {
+    const onCommit = vi.fn()
+    const onClose = vi.fn()
+    const mounted = await mountInto(TagValueEditor, {
+      value,
+      ariaLabel: 'Performer',
+      suggestions,
+      applySuggestion,
+      onCommit,
+      onClose,
+    })
+    cleanup = mounted.cleanup
+    const input = mounted.root.querySelector<HTMLInputElement>('input')
+    if (!input) throw new Error('no input')
+    return { input, onCommit, onClose, root: mounted.root }
+  }
+
+  it('↓ highlights a suggestion and Enter takes it into the current segment', async () => {
+    const { input, onCommit } = await mountSuggesting()
+    await typeInto(input, 'Bernard Giraudeau; dom')
+    expect(input.getAttribute('role')).toBe('combobox')
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+    await press(input, 'ArrowDown')
+    expect(input.getAttribute('aria-activedescendant')).not.toBeNull()
+    await press(input, 'Enter')
+    expect(onCommit).toHaveBeenCalledWith('Bernard Giraudeau; Dominique Collignon-Maurin')
+  })
+
+  it('Enter without a highlighted suggestion commits the typed text', async () => {
+    const { input, onCommit } = await mountSuggesting()
+    await typeInto(input, 'Do')
+    await press(input, 'Enter')
+    expect(onCommit).toHaveBeenCalledWith('Do')
+  })
+
+  it('Esc first closes the list, a second Esc cancels', async () => {
+    const { input, onClose, root } = await mountSuggesting()
+    await typeInto(input, 'Do')
+    expect(root.querySelector('[role="listbox"]')).not.toBeNull()
+    await press(input, 'Escape')
+    expect(root.querySelector('[role="listbox"]')).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    await press(input, 'Escape')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('Tab takes the highlighted suggestion without committing', async () => {
+    const { input, onCommit, onClose } = await mountSuggesting()
+    await typeInto(input, 'Do')
+    await press(input, 'ArrowDown')
+    await press(input, 'ArrowDown')
+    await press(input, 'Tab')
+    expect(input.value).toBe('Dora')
+    expect(onCommit).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('shows no list and claims no ↓ when nothing fits', async () => {
+    const { input, root } = await mountSuggesting()
+    await typeInto(input, 'Zed')
+    expect(root.querySelector('[role="listbox"]')).toBeNull()
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+    const event = await press(input, 'ArrowDown')
+    expect(event.defaultPrevented).toBe(false)
+  })
+})

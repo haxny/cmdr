@@ -1470,6 +1470,10 @@
   "@multiRename.tags.editor.largeKeysLine": {
     "sourceHash": "94d9915"
   },
+  "multiRename.tags.editor.suggestions": "Dřívější hodnoty",
+  "@multiRename.tags.editor.suggestions": {
+    "sourceHash": "b93d81e"
+  },
   "multiRename.tags.discard.title": "Zahodit změny tagů?",
   "@multiRename.tags.discard.title": {
     "sourceHash": "fb94558"

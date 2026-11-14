@@ -10,7 +10,8 @@ import { isSnapshotPath } from './file-explorer/navigation/real-folder-history'
 import { volumeScheme } from './volume-scheme'
 import { resolveStorePath } from './settings/store-path'
 import type { Location } from './tauri-commands'
-import type { NamePattern } from './ipc/bindings'
+import type { NamePattern, TagField } from './ipc/bindings'
+import { TAG_FIELDS } from './multi-rename/tag-editor/field-labels'
 
 const STORE_NAME = 'app-status.json'
 const DEFAULT_PATH = '~'
@@ -580,6 +581,52 @@ export async function saveTagNamePatterns(patterns: readonly NamePattern[]): Pro
   try {
     const store = await getStore()
     await store.set(TAG_NAME_PATTERNS_KEY, patterns.slice(0, TAG_NAME_PATTERNS_MAX))
+    await store.save()
+  } catch {
+    // Silently fail - persistence is nice-to-have
+  }
+}
+
+// ============================================================================
+// Tag editor field history (fork: values suggested in the value editor)
+// ============================================================================
+
+const TAG_FIELD_HISTORY_KEY = 'tagFieldHistory'
+
+/** How many earlier values the Tags tab remembers per field. */
+export const TAG_FIELD_HISTORY_MAX = 50
+
+/** Earlier values per tag field, newest first. */
+export type TagFieldHistory = Partial<Record<TagField, string[]>>
+
+/** The history in `raw` that is well formed: known fields, non-empty text, no repeats, at most `TAG_FIELD_HISTORY_MAX`. */
+export function parseTagFieldHistory(raw: unknown): TagFieldHistory {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {}
+  const known = new Set<string>(TAG_FIELDS)
+  const out: TagFieldHistory = {}
+  for (const [field, entries] of Object.entries(raw as Record<string, unknown>)) {
+    if (!known.has(field) || !Array.isArray(entries)) continue
+    const values = [...new Set((entries as unknown[]).filter((v): v is string => typeof v === 'string' && v !== ''))]
+    if (values.length > 0) out[field as TagField] = values.slice(0, TAG_FIELD_HISTORY_MAX)
+  }
+  return out
+}
+
+/** The remembered values per field; empty before any or when the stored value is unusable. */
+export async function loadTagFieldHistory(): Promise<TagFieldHistory> {
+  try {
+    const store = await getStore()
+    return parseTagFieldHistory(await store.get(TAG_FIELD_HISTORY_KEY))
+  } catch {
+    return {}
+  }
+}
+
+/** Remembers the history (the caller keeps it newest first and capped). */
+export async function saveTagFieldHistory(history: TagFieldHistory): Promise<void> {
+  try {
+    const store = await getStore()
+    await store.set(TAG_FIELD_HISTORY_KEY, history)
     await store.save()
   } catch {
     // Silently fail - persistence is nice-to-have

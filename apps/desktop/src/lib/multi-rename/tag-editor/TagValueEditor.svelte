@@ -19,6 +19,7 @@
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
     import type { EditorPlace } from './pane-cursor'
+    import ValueSuggestions from './ValueSuggestions.svelte'
 
     interface Props {
         id?: string
@@ -46,6 +47,14 @@
         blockedHint?: (text: string) => string | null
         /** A secondary line under the box that follows the typing (e.g. how many values), or `null` for none. */
         hintOf?: (text: string) => string | null
+        /**
+         * Earlier values that fit the typing (`suggestionsFor`), listed under the box. Nothing is taken unless the user
+         * moves to an entry with ↓/↑: then Enter takes it and commits, Tab takes it and keeps the box open. Enter with
+         * no entry highlighted commits the typed text; Esc closes the list first, a second Esc cancels.
+         */
+        suggestions?: (text: string) => string[]
+        /** `typed` with `value` taken in (the last ";" segment replaced); the value itself by default. */
+        applySuggestion?: (taken: { typed: string; value: string }) => string
         /** Called with the typed text, only when it differs from `value`. */
         onCommit: (text: string) => void | Promise<void>
         /**
@@ -67,6 +76,8 @@
         place,
         blockedHint,
         hintOf,
+        suggestions,
+        applySuggestion = ({ value }: { typed: string; value: string }) => value,
         onCommit,
         onClose,
     }: Props = $props()
@@ -87,6 +98,14 @@
     let untouched = untrack(() => seed === '')
 
     const note = $derived(hintOf?.(draft) ?? null)
+    /** The list was closed with Esc; typing opens it again. */
+    let listClosed = $state(false)
+    /** The highlighted suggestion; `null` when the user hasn't moved to one. */
+    let highlight = $state<number | null>(null)
+    const items = $derived(listClosed || suggestions === undefined || tall ? [] : suggestions(draft))
+    const listId = `${uid}-suggestions`
+    const listShown = $derived(items.length > 0)
+    const activeIndex = $derived(highlight !== null && highlight < items.length ? highlight : null)
     const describedByAll = $derived(
         [
             describedBy,
@@ -157,8 +176,52 @@
         return plainEnter || eventMatchesCommand(e, 'multiRename.rename') ? 'commit' : null
     }
 
+    /** Takes `value` into the text (the last ";" segment), caret at the end; the list closes until the next typing. */
+    function takeInto(value: string): void {
+        draft = applySuggestion({ typed: draft, value })
+        highlight = null
+        listClosed = true
+        void tick().then(() => {
+            box?.setSelectionRange(draft.length, draft.length)
+        })
+    }
+
+    /** ↓/↑: the highlight moves through the list, wrapping round. */
+    function moveHighlight(step: 1 | -1): void {
+        const from = activeIndex ?? (step === 1 ? -1 : items.length)
+        highlight = (from + step + items.length) % items.length
+    }
+
+    /** What each key means while the list shows, or `null` when the key isn't the list's. */
+    function suggestionAction(e: KeyboardEvent, picked: string | undefined): (() => void) | null {
+        if (e.key === 'ArrowDown') return () => { moveHighlight(1) }
+        if (e.key === 'ArrowUp') return () => { moveHighlight(-1) }
+        if (e.key === 'Escape') return () => {
+            listClosed = true
+            highlight = null
+        }
+        if (picked === undefined) return null
+        if (e.key === 'Tab') return () => { takeInto(picked) }
+        if (e.key === 'Enter') return () => {
+            takeInto(picked)
+            tryCommit()
+        }
+        return null
+    }
+
+    /** The list's keys while it shows; `true` when the key was one of them and is claimed. */
+    function suggestionKey(e: KeyboardEvent): boolean {
+        if (!listShown || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false
+        const action = suggestionAction(e, activeIndex === null ? undefined : items.at(activeIndex))
+        if (action === null) return false
+        claimKey(e)
+        action()
+        return true
+    }
+
     function onkeydown(e: KeyboardEvent): void {
         if (e.isComposing) return
+        if (suggestionKey(e)) return
         if (eventMatchesCommand(e, 'tags.write') || eventMatchesCommand(e, 'tags.review')) {
             // ⌘⏎ / ⌘S (write) or ⌘⇧S (review): committed, the key goes on to the window, which acts; refused, it stops
             // here with the hint. Before the Enter kinds, so ⌘⏎ commits once and writes once.
@@ -181,6 +244,8 @@
     /** Typing: a shown hint follows the text, and goes once the text can be sent. */
     function oninput(e: Event): void {
         untouched = false
+        listClosed = false
+        highlight = null
         if (hint === null) return
         const target = e.currentTarget
         if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) hint = refusal(target.value)
@@ -257,10 +322,18 @@
             aria-label={ariaLabel}
             aria-invalid={invalid ? 'true' : undefined}
             aria-describedby={describedByAll}
+            role={suggestions === undefined ? undefined : 'combobox'}
+            aria-autocomplete={suggestions === undefined ? undefined : 'list'}
+            aria-expanded={suggestions === undefined ? undefined : listShown}
+            aria-controls={listShown ? listId : undefined}
+            aria-activedescendant={activeIndex === null ? undefined : `${listId}-${String(activeIndex)}`}
             {onkeydown}
             {oninput}
             {onblur}
         />
+    {/if}
+    {#if listShown}
+        <ValueSuggestions {items} active={activeIndex} {listId} onPick={takeInto} />
     {/if}
     {#if large}
         <p class="tag-value-keys" id={keysId}>

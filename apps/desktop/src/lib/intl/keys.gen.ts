@@ -3713,6 +3713,7 @@ export type MessageKey =
   | 'multiRename.tags.editor.largeKeys'
   | 'multiRename.tags.editor.largeKeysLine'
   | 'multiRename.tags.editor.multiHint'
+  | 'multiRename.tags.editor.suggestions'
   | 'multiRename.tags.editor.valueCount'
   | 'multiRename.tags.error'
   | 'multiRename.tags.field.album'

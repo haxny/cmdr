@@ -213,6 +213,14 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   refuse the read or show its Paste callout. A read that fails, a clipboard with no text (or only blanks), and text over
   the field's limit (`pasteRefusal`: 64 KiB for Comment and Description, 4 KiB for the rest) say so in the status line
   and change nothing.
+- **Earlier values suggested** (`field-history.ts`, `ValueSuggestions.svelte`, `TagValueEditor`'s `suggestions`): a
+  committed Album edit, a Values… pick, an Album paste and a Title commit/paste remember what was set per field (newest
+  first, once each, 50 per field, never Comment or Description; `tagFieldHistory` in `app-status.json`, loaded once per
+  window, `rememberValues` fire and forget). The open box lists up to 8 values fitting what is typed (the segment after
+  the last ";" in a multi-value field; case and diacritics ignored; prefix before substring; the files' own values
+  before the history). Nothing is taken unless ↓/↑ moved to an entry: Enter then takes it and commits, Tab takes it and
+  keeps the box; Enter with none highlighted commits the typed text; Esc closes the list first. The input is the
+  combobox (`aria-activedescendant`); options are never tab stops. Multiline fields have no list.
 - **Several values in one box**: a multi-value field's text splits on ";" with any spaces (`MULTI_SPLIT`,
   `parseFieldText`), and its editor says under the box how many values it reads (`valueCountHint`, `TagValueEditor`'s
   `hintOf`) or how to add one. Format field on a multi-value field (backend `text_tools.rs`) copies a lone

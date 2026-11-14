@@ -10,7 +10,7 @@
      * header says "5 of 42 tracks", and so does the editor's name). The cursor row's Clear and Values… sit under the
      * list; the cover is the last group, inside the list's scroll after the rows.
      */
-    import type { Snippet } from 'svelte'
+    import { onMount, type Snippet } from 'svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import type { SharedRow, TagField } from '#lib/ipc/bindings.js'
@@ -21,6 +21,7 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import Button from '#lib/ui/Button.svelte'
     import { FIELD_LABELS } from './field-labels'
+    import { loadHistory, peekHistory, rememberValues, suggestionsFor, takeSuggestion } from './field-history'
     import { editorBox, needsLargeEditor, onResize, paneCursorMove, revealRow, visibleRowCount, type EditorPlace } from './pane-cursor'
     import './tag-pane.css'
     import { formatFieldValue, isMultiLineField, isMultiValueField, multipleText, parseSharedEdit, sharedEditBlock, sharedEditHint, valueCountHint } from './shared-field-input'
@@ -98,6 +99,8 @@
                 field: row.field,
                 label: tString(FIELD_LABELS[row.field]),
                 choices: row.choices,
+                /** What the files hold now: the suggestions' first source. */
+                values: typeof row.value === 'object' ? row.value.same : row.choices.flatMap((choice) => choice.values),
                 empty: row.value === 'empty',
                 multiple,
                 more: row.choicesMore,
@@ -193,9 +196,19 @@
         if (refocus) list?.focus()
     }
 
+    onMount(() => {
+        void loadHistory()
+    })
+
+    /** What an edit set joins the field's history, so the editor suggests it next time. */
+    async function sent(edits: TagEdit[]): Promise<void> {
+        await onEdit(edits)
+        for (const edit of edits) if (edit.kind === 'setAll') rememberValues(edit.field, edit.values)
+    }
+
     function commit(row: (typeof shown)[number], typed: string): void | Promise<void> {
         const edit = parseSharedEdit(row.field, row.text, typed, row.more)
-        if (edit) return onEdit([edit])
+        if (edit) return sent([edit])
     }
 
     /** Typing on the cursor row opens its value holding the character; Delete / Backspace empty it. */
@@ -302,6 +315,10 @@
                 describedBy={row.invalid ? DATE_HINT_ID : undefined}
                 place={editing.place}
                 blockedHint={(typed: string) => sharedEditHint(typed, row.more)}
+                suggestions={isMultiLineField(row.field)
+                    ? undefined
+                    : (typed: string) => suggestionsFor(row.field, typed, row.values, peekHistory())}
+                applySuggestion={({ typed, value }: { typed: string; value: string }) => takeSuggestion(row.field, typed, value)}
                 hintOf={isMultiValueField(row.field)
                     ? (typed: string) => (sharedEditBlock(typed, row.more) === null ? valueCountHint(row.field, typed) : null)
                     : undefined}
@@ -326,7 +343,7 @@
                     field={row.label}
                     choices={row.choices}
                     disabled={!editable}
-                    onPick={(values: string[]) => { void onEdit([{ kind: 'setAll', field: row.field, values }]) }}
+                    onPick={(values: string[]) => { void sent([{ kind: 'setAll', field: row.field, values }]) }}
                 />
             {/if}
             <Button

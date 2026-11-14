@@ -17,6 +17,7 @@ import {
   type TagEditorView,
   type TagsClipboardAction,
 } from '#lib/tauri-commands/index.js'
+import { rememberValues } from './field-history'
 import { trackCellValue } from './shared-field-input'
 import {
   pastedValues,
@@ -197,10 +198,13 @@ export function createTagsClipboard(deps: TagsClipboardDeps): (action: TagsClipb
     if (path === null) {
       if (lastCopy !== null && (await pastePerFile(field, text))) return
       await deps.setFieldScoped(field, values)
+      rememberValues(field, values)
       return
     }
     const paths = cursorTracks(selection, tags.view, { path, index: target.index })
-    if (paths.length > 0) await tags.edit(paths.map((one) => ({ kind: 'setOne', path: one, field, values })))
+    if (paths.length === 0) return
+    await tags.edit(paths.map((one) => ({ kind: 'setOne', path: one, field, values })))
+    if (field === 'title') rememberValues(field, values)
   }
 
   return async (action) => {
