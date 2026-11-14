@@ -278,6 +278,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::tag_editor::delete_tag_replace_preset,
                     crate::commands::tag_editor::preview_tags_from_names,
                     crate::commands::tag_editor::get_tag_field_values,
+                    crate::commands::tag_editor::preview_czech_encoding,
                     crate::commands::tag_editor::get_tag_changes,
                     crate::commands::tag_editor::get_side_file_changes,
                     crate::commands::tag_editor::apply_tags,

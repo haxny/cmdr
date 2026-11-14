@@ -8,7 +8,7 @@
  * outlives the window: this only mirrors it, asking again on open and after every write and undo.
  */
 
-import type { ContentKind, PathValues, TagField, TagTextTool } from '#lib/ipc/bindings.js'
+import type { ContentKind, EncodingFixRow, PathValues, TagField, TagTextTool } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import {
   applyTags,
@@ -24,6 +24,7 @@ import {
   openTagEditor,
   previewTagsFromNames,
   getTagFieldValues,
+  previewCzechEncoding,
   runTagTextTool,
   runTagTool,
   setCoverFromBytes,
@@ -151,6 +152,8 @@ export interface TagEditorState {
   textTool(tool: TagTextTool, scope?: string[] | null): Promise<void>
   /** What `pattern` would read from the file names of `scope` (or of every track), changing nothing. */
   previewFromNames(pattern: NamePattern, scope?: string[] | null): Promise<TagStateResult<NamePreviewRow[]>>
+  /** The values Czech encoding repair would change in `fields`; read-only, a failure never sets `error`. */
+  previewCzechEncoding(fields: TagField[], scope?: string[] | null): Promise<TagStateResult<EncodingFixRow[]>>
   /** Each readable file's own values of `field` (per-file copy); a failure never sets `error`, the caller falls back. */
   fieldValues(field: TagField, scope?: string[] | null): Promise<TagStateResult<PathValues[]>>
   /**
@@ -449,6 +452,7 @@ export function createTagEditorState(sessionId: string): TagEditorState {
         () => previewTagsFromNames(sessionId, pattern, scope),
         (current) => current.kind === 'badPattern',
       ),
+    previewCzechEncoding: (fields, scope = null) => track(() => previewCzechEncoding(sessionId, fields, scope), null),
     fieldValues: (field, scope = null) => track(() => getTagFieldValues(sessionId, field, scope), null),
     settled,
     async coverImage(key = null) {

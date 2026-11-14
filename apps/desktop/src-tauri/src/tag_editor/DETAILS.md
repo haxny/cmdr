@@ -98,6 +98,12 @@ re-reads or follows a file that something else renamed.
   counts the files numbered (as Mp3tag does). A bad file-name pattern is `BadPattern` before anything is touched;
   `preview_names` shows what a pattern reads per file (`fields: None` when the name doesn't match), matching outside the
   lock and changing nothing.
+- **`czech_encoding.rs`**: `fix_czech` repairs a value saved as Windows-1250 and read as Windows-1252 ("Uèeò" → "Učeň"):
+  it changes only when the same bytes re-read as 1250 give ASCII plus Czech letters and at least one letter only 1250
+  has here (č ě ň ř ď ů ť); a lone capital "Ø" is no evidence, so "Øresund" stays. French/German text ("à", "ê")
+  never qualifies. `preview` lists the rows (read-only); a row is `ticked` when two or more different characters change
+  ("Èas", "Hélène" start unticked). The text tool `FixCzechEncoding { fields, only }` applies the picked rows (`only`
+  `None`: all) as one edit. (verified on the unit tests, 2026-11-14)
 - **`field_values.rs`**: `field_values` lists what each scoped readable track holds in ONE field (`PathValues`, empty when
   it has none), read-only from the session's memory via `scoped_tags` (no file read, a read-only session answers too).
   The Album pane copies a «multiple values» row file by file with it.

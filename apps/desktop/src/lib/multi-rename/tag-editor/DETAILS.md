@@ -221,6 +221,11 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   before the history). Nothing is taken unless ↓/↑ moved to an entry: Enter then takes it and commits, Tab takes it and
   keeps the box; Enter with none highlighted commits the typed text; Esc closes the list first. The input is the
   combobox (`aria-activedescendant`); options are never tab stops. Multiline fields have no list.
+- **Fix Czech encoding** (`EncodingFixDialog.svelte`, hosted by `TagToolDialogs` from Clean up's "Fix Czech encoding…"):
+  previews on open what `previewCzechEncoding` finds in all text fields or the cursor field, with a tick per row (the
+  backend's `ticked`: a lone changed character starts unticked); Fix sends the previewed scope and the ticked rows as
+  `fixCzechEncoding { only }`. A change of the checked tracks (`scopeKey`) or of the fields makes the preview stale and
+  Fix waits for "Preview again".
 - **Several values in one box**: a multi-value field's text splits on ";" with any spaces (`MULTI_SPLIT`,
   `parseFieldText`), and its editor says under the box how many values it reads (`valueCountHint`, `TagValueEditor`'s
   `hintOf`) or how to add one. Format field on a multi-value field (backend `text_tools.rs`) copies a lone

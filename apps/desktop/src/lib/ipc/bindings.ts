@@ -2381,6 +2381,11 @@ export const commands = {
   // What each track at `scope` (or every track) holds in `field`, for copying a «multiple values» row file by file.
   getTagFieldValues: (sessionId: string, field: TagField, scope: string[] | null) =>
     typedError<PathValues[], TagEditorError>(__TAURI_INVOKE('get_tag_field_values', { sessionId, field, scope })),
+  // The values the Czech encoding repair would change in `fields` at `scope`, changing nothing.
+  previewCzechEncoding: (sessionId: string, fields: TagField[], scope: string[] | null) =>
+    typedError<EncodingFixRow[], TagEditorError>(
+      __TAURI_INVOKE('preview_czech_encoding', { sessionId, fields, scope }),
+    ),
   // What a write as `kind` would change, per file, including what the kind removes.
   getTagChanges: (sessionId: string, kind: ContentKind) =>
     typedError<FileChangeView[], TagEditorError>(__TAURI_INVOKE('get_tag_changes', { sessionId, kind })),
@@ -10532,6 +10537,27 @@ export type EncodingChoice = {
   encoding: FileEncoding
   label: string
   group: EncodingGroup
+}
+
+// One row the user left ticked: the tool changes exactly these.
+export type EncodingFixPick = {
+  path: string
+  field: TagField
+  before: string
+}
+
+// One value the repair would change, for the preview table.
+export type EncodingFixRow = {
+  path: string
+  fileName: string
+  field: TagField
+  before: string
+  after: string
+  /**
+   *  Starts ticked: two or more different characters changed. A single one ("Èas", "Hélène") is as likely a
+   *  real foreign letter, so that row starts unticked and the user decides.
+   */
+  ticked: boolean
 }
 
 // Coarse grouping for the encoding dropdown's `<optgroup>` split.
@@ -22691,6 +22717,12 @@ export type TagTextTool =
    *  UI) are untouched.
    */
   | { kind: 'text'; fields: TagField[]; greekToLatin: boolean; removeDiacritics: boolean; normalizeUnicode: boolean }
+  /**
+   *  Repairs Czech text saved as Windows-1250 and read as Windows-1252 (`czech_encoding::fix_czech`) in each listed
+   *  field. `only` names the previewed rows to apply (what the user left ticked); `None` applies every row the
+   *  preview lists. Everything else, and every value the repair doesn't accept, is untouched.
+   */
+  | { kind: 'fixCzechEncoding'; fields: TagField[]; only: EncodingFixPick[] | null }
 
 // Every tool as one serializable value, so the app and the MCP server share one tool set.
 export type TagTool =

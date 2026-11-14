@@ -8,6 +8,7 @@ pub(crate) mod cover;
 pub(crate) mod cover_choices;
 pub(crate) mod cover_image;
 pub(crate) mod cover_likeness;
+pub(crate) mod czech_encoding;
 pub(crate) mod error;
 pub(crate) mod field_values;
 pub(crate) mod file_changes;
@@ -40,6 +41,8 @@ mod cover_choices_test;
 mod cover_near_test;
 #[cfg(test)]
 mod cover_test;
+#[cfg(test)]
+mod czech_encoding_test;
 #[cfg(test)]
 mod field_values_test;
 #[cfg(test)]

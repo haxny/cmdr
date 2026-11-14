@@ -18,6 +18,7 @@
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import Select from '#lib/ui/Select.svelte'
     import { FIELD_LABELS, TAG_FIELDS } from './field-labels'
+    import EncodingFixDialog from './EncodingFixDialog.svelte'
     import FormatPanel from './FormatPanel.svelte'
     import NamePatternPanel from './NamePatternPanel.svelte'
     import NumberingDialog from './NumberingDialog.svelte'
@@ -68,6 +69,7 @@
         cleanUp: 'multiRename.tags.dialog.cleanUp',
         extras: 'multiRename.tags.dialog.extras',
         clearField: 'multiRename.tags.dialog.clearField',
+        encoding: 'multiRename.tags.encoding.title',
     }
 
     const CASES: readonly { value: CaseTool; label: MessageKey }[] = [
@@ -89,6 +91,10 @@
 
     /** The text tools keep their panel open to run again; the rest close once run. */
     const STAYS_OPEN: ReadonlySet<TagToolId> = new Set(['replace', 'format', 'fromName'])
+
+    /** Clean up's "Fix Czech encoding…" swaps the dialog's body for its own preview. */
+    let encodingShown = $state(false)
+    const shown = $derived<TagToolId>(open === 'cleanUp' && encodingShown ? 'encoding' : open)
 
     let checked = $state.raw<readonly string[]>([])
     // Read once: the field is the one the tool opened on.
@@ -142,7 +148,7 @@
     <NumberingDialog {trackCount} state={tags} {runScoped} onClose={onClose} />
 {:else}
     <ModalDialog titleId="tag-tool-title" containerStyle="width: 480px; max-width: 90vw" growDownward onclose={onClose}>
-        {#snippet title()}{tString(TITLES[open])}{/snippet}
+        {#snippet title()}{tString(TITLES[shown])}{/snippet}
         <div class="tool">
             {#if open === 'replace'}
                 <ReplacePanel disabled={false} state={tags} {runScoped} focusedField={field} />
@@ -157,6 +163,8 @@
                         <Button onclick={() => { run(caseTool(choice.value, field)) }}>{tString(choice.label)}</Button>
                     {/each}
                 </div>
+            {:else if shown === 'encoding'}
+                <EncodingFixDialog state={tags} {runScoped} {scopeKey} {field} onDone={onClose} />
             {:else if open === 'cleanUp'}
                 <!-- eslint-disable-next-line cmdr/dialog-buttons-in-footer -- each button is a tool that runs and closes, a choice list like Case's, not the dialog's own actions (those are in the footer). -->
                 <div class="choices">
@@ -166,6 +174,7 @@
                     {#each PLAIN as plain (plain.label)}
                         <Button onclick={() => { run(plain.tool) }}>{tString(plain.label)}</Button>
                     {/each}
+                    <Button onclick={() => { encodingShown = true }}>{tString('multiRename.tags.tools.fixCzechEncoding')}</Button>
                 </div>
                 <div class="text" role="group" aria-labelledby="tag-text-group">
                     <h3 id="tag-text-group">{tString('multiRename.tags.tools.text.group')}</h3>

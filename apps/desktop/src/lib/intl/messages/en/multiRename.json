@@ -1867,6 +1867,66 @@
   "@multiRename.tags.tools.text.run": {
     "description": "Shown in the tag editor's Clean up dialog: the button that runs the ticked text options (Greek to Latin, Remove diacritics, Normalize Unicode) on the chosen fields."
   },
+  "multiRename.tags.tools.fixCzechEncoding": "Fix Czech encoding…",
+  "@multiRename.tags.tools.fixCzechEncoding": {
+    "description": "Button in the Clean up dialog of the tag editor window. It opens a preview of Czech text that was saved in the Windows-1250 code page but shows up garbled (like Uèeò for Učeň), so the user can fix it. The ellipsis means a further dialog opens."
+  },
+  "multiRename.tags.encoding.title": "Fix Czech encoding",
+  "@multiRename.tags.encoding.title": {
+    "description": "Title of the dialog in the tag editor window that previews and fixes garbled Czech text in tags."
+  },
+  "multiRename.tags.encoding.explain": "Fixes Czech text that was saved in the Windows-1250 code page but read as Windows-1252 (Uèeò → Učeň). Only values that turn into Czech text change.",
+  "@multiRename.tags.encoding.explain": {
+    "description": "Explanation at the top of the Fix Czech encoding dialog. Windows-1250 and Windows-1252 are names of text encodings (code pages), keep them as they are. The arrow shows a before and after example: garbled text, then the fixed text."
+  },
+  "multiRename.tags.encoding.none": "Nothing to fix in these tracks.",
+  "@multiRename.tags.encoding.none": {
+    "description": "Shown in the Fix Czech encoding dialog when none of the tag values looks like garbled Czech text."
+  },
+  "multiRename.tags.encoding.fix": "Fix",
+  "@multiRename.tags.encoding.fix": {
+    "description": "Primary button of the Fix Czech encoding dialog. It repairs the ticked rows of the preview table."
+  },
+  "multiRename.tags.encoding.preview": "Preview again",
+  "@multiRename.tags.encoding.preview": {
+    "description": "Button of the Fix Czech encoding dialog that lists the fixes again, used after the selected tracks or the chosen fields changed."
+  },
+  "multiRename.tags.encoding.stale": "The tracks or the fields changed. Preview again before fixing.",
+  "@multiRename.tags.encoding.stale": {
+    "description": "Shown in the Fix Czech encoding dialog when the selected tracks or the chosen fields changed after the preview, so the table is out of date and Fix is off until the preview is refreshed."
+  },
+  "multiRename.tags.encoding.allFields": "All text fields",
+  "@multiRename.tags.encoding.allFields": {
+    "description": "Choice in the Fix Czech encoding dialog: look through every text tag field of the tracks (all except the numbers)."
+  },
+  "multiRename.tags.encoding.unsure": "Rows where only one letter changes start unticked, because a real foreign letter looks the same. Check them before ticking.",
+  "@multiRename.tags.encoding.unsure": {
+    "description": "Hint under the table of the Fix Czech encoding dialog. A row where only one letter would change might be real French or other foreign text, so it is not ticked at first."
+  },
+  "multiRename.tags.encoding.rowLabel": "Fix {field} of {fileName}",
+  "@multiRename.tags.encoding.rowLabel": {
+    "description": "Accessible name of the checkbox on a row of the Fix Czech encoding preview table. {field} is a tag field name like Title, {fileName} a file name."
+  },
+  "multiRename.tags.encoding.previewLabel": "Czech encoding fixes",
+  "@multiRename.tags.encoding.previewLabel": {
+    "description": "Accessible name of the preview table in the Fix Czech encoding dialog."
+  },
+  "multiRename.tags.encoding.columnFile": "File",
+  "@multiRename.tags.encoding.columnFile": {
+    "description": "Column heading in the Fix Czech encoding preview table: the audio file's name."
+  },
+  "multiRename.tags.encoding.columnField": "Field",
+  "@multiRename.tags.encoding.columnField": {
+    "description": "Column heading in the Fix Czech encoding preview table: the tag field, like Title."
+  },
+  "multiRename.tags.encoding.columnNow": "Now",
+  "@multiRename.tags.encoding.columnNow": {
+    "description": "Column heading in the Fix Czech encoding preview table: the value as it is now (garbled)."
+  },
+  "multiRename.tags.encoding.columnFixed": "Fixed",
+  "@multiRename.tags.encoding.columnFixed": {
+    "description": "Column heading in the Fix Czech encoding preview table: the value after the fix."
+  },
   "multiRename.tags.tools.stripTrackPrefix": "Strip track prefix",
   "@multiRename.tags.tools.stripTrackPrefix": {
     "description": "Shown in the tag editor window: a clean-up tool button. Removes a leading track number like \"01 - \" from every title."

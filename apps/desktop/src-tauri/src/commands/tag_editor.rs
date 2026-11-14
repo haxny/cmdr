@@ -21,6 +21,7 @@ use crate::tag_editor::cover_choices::{
     CoverChoice, DROP_READS, image_of, list as list_covers, set_for_all, set_from_bytes_within, set_from_path_within,
     thumbnail, use_for_all,
 };
+use crate::tag_editor::czech_encoding::{EncodingFixRow, preview as preview_encoding};
 use crate::tag_editor::field_values::{PathValues, field_values};
 use crate::tag_editor::history::{redo_edit, undo_edit};
 use crate::tag_editor::last_apply::{LastTagApply, last_of};
@@ -260,6 +261,17 @@ pub async fn preview_tags_from_names(
     scope: Option<Vec<String>>,
 ) -> Result<Vec<NamePreviewRow>, TagEditorError> {
     blocking(move || preview_names(&session_id, pattern, scope)).await
+}
+
+/// The values the Czech encoding repair would change in `fields` at `scope`, changing nothing.
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_czech_encoding(
+    session_id: String,
+    fields: Vec<TagField>,
+    scope: Option<Vec<String>>,
+) -> Result<Vec<EncodingFixRow>, TagEditorError> {
+    blocking(move || preview_encoding(&session_id, &fields, scope)).await
 }
 
 /// What each track at `scope` (or every track) holds in `field`, for copying a «multiple values» row file by file.

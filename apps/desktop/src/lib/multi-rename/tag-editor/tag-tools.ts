@@ -48,7 +48,21 @@ export function removeExtrasTool(checked: readonly string[]): TagTool | null {
 }
 
 /** The tools that open a dialog over the Tags window's panes (`TagToolDialogs`). */
-export type TagToolId = 'replace' | 'format' | 'fromName' | 'number' | 'case' | 'cleanUp' | 'extras' | 'clearField'
+export type TagToolId =
+  | 'replace'
+  | 'format'
+  | 'fromName'
+  | 'number'
+  | 'case'
+  | 'cleanUp'
+  | 'extras'
+  | 'clearField'
+  | 'encoding'
+
+/** The text fields the Czech encoding repair looks through: all but the numbers. */
+export const ENCODING_FIELDS: readonly TagField[] = TAG_FIELDS.filter(
+  (field) => field !== 'track' && field !== 'disc' && field !== 'trackTotal' && field !== 'discTotal',
+)
 
 /**
  * Runs a backend call over the tracks the Tags window's tools work on: waits for pending edits, then hands the call the

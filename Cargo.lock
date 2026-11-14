@@ -1487,6 +1487,7 @@ dependencies = [
  "dirs 7.0.0",
  "dispatch2",
  "ed25519-dalek",
+ "encoding_rs",
  "env_logger",
  "fern",
  "filetime",

@@ -1539,6 +1539,66 @@
   "@multiRename.tags.tools.text.run": {
     "sourceHash": "00d60e3"
   },
+  "multiRename.tags.tools.fixCzechEncoding": "Opravit české kódování…",
+  "@multiRename.tags.tools.fixCzechEncoding": {
+    "sourceHash": "03df755"
+  },
+  "multiRename.tags.encoding.title": "Opravit české kódování",
+  "@multiRename.tags.encoding.title": {
+    "sourceHash": "473942c"
+  },
+  "multiRename.tags.encoding.explain": "Opraví český text uložený v kódování Windows-1250, který se načetl jako Windows-1252 (Uèeò → Učeň). Změní se jen hodnoty, ze kterých vznikne český text.",
+  "@multiRename.tags.encoding.explain": {
+    "sourceHash": "dd38d05"
+  },
+  "multiRename.tags.encoding.none": "V těchto stopách není co opravit.",
+  "@multiRename.tags.encoding.none": {
+    "sourceHash": "6f792aa"
+  },
+  "multiRename.tags.encoding.fix": "Opravit",
+  "@multiRename.tags.encoding.fix": {
+    "sourceHash": "21f1595"
+  },
+  "multiRename.tags.encoding.preview": "Zobrazit náhled znovu",
+  "@multiRename.tags.encoding.preview": {
+    "sourceHash": "2dd16fe"
+  },
+  "multiRename.tags.encoding.stale": "Stopy nebo pole se změnily. Před opravou zobraz náhled znovu.",
+  "@multiRename.tags.encoding.stale": {
+    "sourceHash": "b4cd21f"
+  },
+  "multiRename.tags.encoding.allFields": "Všechna textová pole",
+  "@multiRename.tags.encoding.allFields": {
+    "sourceHash": "f30b075"
+  },
+  "multiRename.tags.encoding.unsure": "Řádky, kde se změní jen jedno písmeno, jsou zpočátku nezaškrtnuté, protože skutečné cizí písmeno vypadá stejně. Zkontroluj je, než je zaškrtneš.",
+  "@multiRename.tags.encoding.unsure": {
+    "sourceHash": "0b3d3ff"
+  },
+  "multiRename.tags.encoding.rowLabel": "Opravit pole {field} v souboru {fileName}",
+  "@multiRename.tags.encoding.rowLabel": {
+    "sourceHash": "3aac132"
+  },
+  "multiRename.tags.encoding.previewLabel": "Opravy českého kódování",
+  "@multiRename.tags.encoding.previewLabel": {
+    "sourceHash": "78494ef"
+  },
+  "multiRename.tags.encoding.columnFile": "Soubor",
+  "@multiRename.tags.encoding.columnFile": {
+    "sourceHash": "50009ce"
+  },
+  "multiRename.tags.encoding.columnField": "Pole",
+  "@multiRename.tags.encoding.columnField": {
+    "sourceHash": "f45fc1d"
+  },
+  "multiRename.tags.encoding.columnNow": "Teď",
+  "@multiRename.tags.encoding.columnNow": {
+    "sourceHash": "fe18013"
+  },
+  "multiRename.tags.encoding.columnFixed": "Opraveno",
+  "@multiRename.tags.encoding.columnFixed": {
+    "sourceHash": "1246fc9"
+  },
   "multiRename.tags.tools.stripTrackPrefix": "Odstranit číslo stopy z názvu",
   "@multiRename.tags.tools.stripTrackPrefix": {
     "sourceHash": "6f8b4db"
