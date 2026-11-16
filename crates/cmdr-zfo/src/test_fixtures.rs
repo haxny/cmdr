@@ -1,0 +1,179 @@
+//! Builders for SYNTHETIC `.zfo` bytes. Everything here is obviously fake data
+//! (`test_user_1`, `12345678`, box ids like `abc1234`); no real data-box file is
+//! ever read, copied, or imitated. The XML shapes follow this crate's own reading
+//! of the ISDS format (`DETAILS.md` § "Element names"), so a green test proves the
+//! reader agrees with that reading, not that it matches a real file.
+
+/// How the BER container's lengths are written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lengths {
+    /// Every length is definite (what DER and most ISDS files use).
+    Definite,
+    /// Every constructed element uses the indefinite form, ended by `00 00`.
+    Indefinite,
+    /// Indefinite, and the content is a constructed OCTET STRING of small
+    /// primitive chunks (what a streaming BER encoder writes for a big payload).
+    ChunkedIndefinite,
+}
+
+/// DER length bytes for `len`.
+fn length_bytes(len: usize) -> Vec<u8> {
+    if len < 0x80 {
+        return vec![len as u8];
+    }
+    let be = len.to_be_bytes();
+    let first = be.iter().position(|b| *b != 0).unwrap_or(be.len() - 1);
+    let mut out = vec![0x80 | (be.len() - first) as u8];
+    out.extend_from_slice(&be[first..]);
+    out
+}
+
+/// One TLV with a definite length.
+pub fn definite(tag: u8, content: &[u8]) -> Vec<u8> {
+    let mut out = vec![tag];
+    out.extend(length_bytes(content.len()));
+    out.extend_from_slice(content);
+    out
+}
+
+/// One constructed TLV with an indefinite length (`tag 80 content 00 00`).
+pub fn indefinite(tag: u8, content: &[u8]) -> Vec<u8> {
+    let mut out = vec![tag, 0x80];
+    out.extend_from_slice(content);
+    out.extend_from_slice(&[0, 0]);
+    out
+}
+
+fn wrap(style: Lengths, tag: u8, content: &[u8]) -> Vec<u8> {
+    match style {
+        Lengths::Definite => definite(tag, content),
+        Lengths::Indefinite | Lengths::ChunkedIndefinite => indefinite(tag, content),
+    }
+}
+
+const OID_SIGNED_DATA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02];
+const OID_DATA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x01];
+const OID_SHA256: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01];
+
+/// The OCTET STRING holding `content`, in the shape `style` asks for.
+fn octet_string(style: Lengths, content: &[u8]) -> Vec<u8> {
+    match style {
+        Lengths::Definite | Lengths::Indefinite => definite(0x04, content),
+        Lengths::ChunkedIndefinite => {
+            let chunks: Vec<u8> = content.chunks(1000).flat_map(|c| definite(0x04, c)).collect();
+            indefinite(0x24, &chunks)
+        }
+    }
+}
+
+/// A CMS `SignedData` container around `content`, with NO real signature (an empty
+/// signer set): the structure a reader walks, nothing a verifier could accept.
+pub fn cms_wrapping(content: &[u8], style: Lengths) -> Vec<u8> {
+    let version = definite(0x02, &[1]);
+    let digest_algs = wrap(style, 0x31, &wrap(style, 0x30, &definite(0x06, OID_SHA256)));
+    let econtent = wrap(style, 0xa0, &octet_string(style, content));
+    let encap = wrap(style, 0x30, &[definite(0x06, OID_DATA), econtent].concat());
+    let certs = wrap(style, 0xa0, &[]);
+    let signers = wrap(style, 0x31, &[]);
+    let signed_data = wrap(style, 0x30, &[version, digest_algs, encap, certs, signers].concat());
+    let explicit = wrap(style, 0xa0, &signed_data);
+    wrap(style, 0x30, &[definite(0x06, OID_SIGNED_DATA), explicit].concat())
+}
+
+/// One attachment of a synthetic message.
+#[derive(Debug, Clone)]
+pub struct FakeFile<'a> {
+    /// The `dmFileDescr` attribute, verbatim (may be hostile).
+    pub name: &'a str,
+    /// The decoded bytes (base64-encoded into the XML).
+    pub bytes: &'a [u8],
+}
+
+/// Minimal base64 (standard alphabet, padded), so fixtures need no dependency.
+pub fn base64_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16)
+            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*chunk.get(2).unwrap_or(&0));
+        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            ALPHABET[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            ALPHABET[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// Escapes text for an XML attribute or element body.
+fn esc(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// A synthetic ISDS message document with the given attachments.
+pub fn message_xml(files: &[FakeFile<'_>]) -> String {
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
+         <q:MessageDownloadResponse xmlns:q=\"http://isds.czechpoint.cz/v20\" xmlns:p=\"http://isds.czechpoint.cz/v20/message\">\
+         <q:dmReturnedMessage><p:dmDm>\
+         <p:dmID>12345678</p:dmID>\
+         <p:dbIDSender>abc1234</p:dbIDSender>\
+         <p:dmSender>Test Sender 1 &amp; Co.</p:dmSender>\
+         <p:dmSenderAddress>Testova 1, 11000 Praha 1</p:dmSenderAddress>\
+         <p:dbIDRecipient>def5678</p:dbIDRecipient>\
+         <p:dmRecipient>test_user_1</p:dmRecipient>\
+         <p:dmAnnotation>Test annotation</p:dmAnnotation>\
+         <p:dmSenderRefNumber>REF-1</p:dmSenderRefNumber>\
+         <p:dmFiles>",
+    );
+    for (i, f) in files.iter().enumerate() {
+        let meta = if i == 0 { "main" } else { "enclosure" };
+        xml.push_str(&format!(
+            "<p:dmFile dmMimeType=\"application/octet-stream\" dmFileMetaType=\"{meta}\" dmFileDescr=\"{}\">\
+             <p:dmEncodedContent>{}</p:dmEncodedContent></p:dmFile>",
+            esc(f.name),
+            base64_encode(f.bytes)
+        ));
+    }
+    xml.push_str(
+        "</p:dmFiles></p:dmDm>\
+         <p:dmHash algorithm=\"SHA-256\">AAAA</p:dmHash>\
+         <p:dmQTimestamp>AAAA</p:dmQTimestamp>\
+         <p:dmDeliveryTime>2026-01-02T10:11:12.000+01:00</p:dmDeliveryTime>\
+         <p:dmAcceptanceTime>2026-01-03T09:00:00.000+01:00</p:dmAcceptanceTime>\
+         <p:dmMessageStatus>6</p:dmMessageStatus>\
+         <p:dmEvents>\
+         <p:dmEvent><p:dmEventTime>2026-01-02T10:11:12.000+01:00</p:dmEventTime><p:dmEventDescr>EV11: message delivered</p:dmEventDescr></p:dmEvent>\
+         </p:dmEvents>\
+         </q:dmReturnedMessage></q:MessageDownloadResponse>",
+    );
+    xml
+}
+
+/// A synthetic delivery receipt document with two events.
+pub fn receipt_xml() -> String {
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
+     <q:GetDeliveryInfoResponse xmlns:q=\"http://isds.czechpoint.cz/v20\" xmlns:p=\"http://isds.czechpoint.cz/v20/message\">\
+     <q:dmDelivery>\
+     <p:dmID>12345678</p:dmID>\
+     <p:dmDeliveryTime>2026-01-02T10:11:12.000+01:00</p:dmDeliveryTime>\
+     <p:dmAcceptanceTime>2026-01-03T09:00:00.000+01:00</p:dmAcceptanceTime>\
+     <p:dmMessageStatus>6</p:dmMessageStatus>\
+     <p:dmEvents>\
+     <p:dmEvent><p:dmEventTime>2026-01-02T10:11:12.000+01:00</p:dmEventTime><p:dmEventDescr>EV1: delivered to the data box</p:dmEventDescr></p:dmEvent>\
+     <p:dmEvent><p:dmEventTime>2026-01-03T09:00:00.000+01:00</p:dmEventTime><p:dmEventDescr>EV5: accepted by login</p:dmEventDescr></p:dmEvent>\
+     </p:dmEvents>\
+     </q:dmDelivery></q:GetDeliveryInfoResponse>"
+        .to_string()
+}

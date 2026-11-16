@@ -1,0 +1,30 @@
+# cmdr-zfo
+
+Reads a Czech ISDS data-box message file (`.zfo`) into the entries of a read-only folder: bytes in, `(name, bytes)`
+entries out. Volume-free; `cmdr-archive` (`ArchiveFormat::Zfo`) turns the entries into a browsable tree. Depends on
+`quick-xml` and `base64` only.
+
+## Module map
+
+- `src/lib.rs`: the whole public surface (`read_folder`, `looks_like_zfo`, `Limits`, `ZfoEntry`, `ZfoError`).
+- `src/ber.rs`: the minimal BER reader that finds the CMS `eContent`. `src/xml.rs`: the ISDS XML reader.
+- `src/names.rs`: safe, unique attachment names. `src/render.rs`: `envelope.txt` / `receipt.txt` text.
+- `src/test_fixtures.rs`: synthetic `.zfo` builders, `pub` under the `testing` feature so the archive tests use them.
+
+## Must-knows
+
+- **Never claim verification.** The signature and the time stamp are NOT checked, and `envelope.txt` / `receipt.txt`
+  open by saying so. ❌ No wording that reads as verified, valid, or authentic; `the_envelope_says_the_signature_...`
+  pins it.
+- **Hostile input is the normal case.** Every BER length is checked against the bytes left before anything is sliced,
+  nesting is capped, and a truncated file is a typed `ZfoError`, never a panic. ❌ Don't `unwrap`, index, or recurse
+  without a depth cap in `ber.rs`.
+- **Attachment names are never trusted.** They pass `names::assign_names` (last component, no separators or bidi marks,
+  unique case-insensitively, reserved generated names protected), then `cmdr-archive`'s `sanitize_entry_name` again.
+- **Size caps leave an attachment OUT with a stated reason; they don't fail the folder.** Only input size and attachment
+  count are hard errors. The base64 text is size-checked before it's decoded.
+- **Element names are matched by local name, anywhere**, because their exact nesting is partly unverified against real
+  files (`DETAILS.md` § "Element names"). ❌ Don't tighten that without a real file to test against.
+- **Fixtures are synthetic and obviously fake.** ❌ Never read, copy, or imitate a real `.zfo` in tests or docs.
+
+Design, limits, and the unverified list: `DETAILS.md`. Read it before any non-trivial work here.

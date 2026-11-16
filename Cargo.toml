@@ -29,6 +29,7 @@ members = [
   "crates/cmdr-sync",
   "crates/cmdr-tags",
   "crates/cmdr-sort",
+  "crates/cmdr-zfo",
   "crates/cmdr-update-trust",
   "crates/cmdr-viewer",
   "crates/cmdr-webdav",

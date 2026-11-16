@@ -658,6 +658,22 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Set to exactly what the crate exposes, with no headroom.
+		//
+		// Five root promises, all of them what the archive backend calls: `read_folder`
+		// (a whole `.zfo` in, the folder's entries out), `looks_like_zfo` (the routing
+		// magic check), and the three types they exchange (`Limits`, `ZfoEntry`,
+		// `ZfoError`). No handle type and no public module; the parsed ISDS model is
+		// private on purpose. A new item here is argued in `crates/cmdr-zfo/DETAILS.md`
+		// first.
+		Name: "cmdr-zfo",
+		Ceilings: surfaceCeilings{
+			RootPromises:   5,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-11-04, at the extraction, and set to exactly what the crate
 		// exposes, with no headroom.
 		//

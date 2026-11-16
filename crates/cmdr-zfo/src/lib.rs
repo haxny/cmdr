@@ -1,0 +1,141 @@
+// The lint set this crate is held to lives in the workspace root's
+// `[workspace.lints]`, opted into by `Cargo.toml`'s `lints.workspace = true`.
+// `unused_crate_dependencies` can't go with them: it's judged per compilation
+// unit, so it belongs on the lib alone. `missing_docs` and `unreachable_pub` are
+// this crate's own contract, as in every crate whose surface is capped.
+#![warn(unused_crate_dependencies)]
+#![warn(unreachable_pub)]
+#![deny(missing_docs)]
+
+//! Reads a Czech ISDS data-box message file (`.zfo`) into the entries of a
+//! read-only folder. Volume-free: bytes in, `(name, bytes)` entries out; the
+//! archive backend (`cmdr-archive`) turns them into a browsable tree.
+//!
+//! A `.zfo` is a CMS (PKCS#7) `SignedData` container, BER encoded, whose embedded
+//! content is ISDS XML: a message with attachments, or a delivery receipt. This
+//! crate extracts that content and reads the XML. It does NOT verify the
+//! signature or the time stamp, and everything it produces says so.
+//!
+//! Why the shape, the element names it could not verify, and the limits:
+//! `DETAILS.md`.
+
+// We dev-depend on ourselves so the `testing` feature is on for dev targets and
+// off for the lib (see `Cargo.toml`); that makes `cmdr_zfo` an extern crate of its
+// own test target, which `unused_crate_dependencies` reports.
+#[cfg(test)]
+use cmdr_zfo as _;
+
+mod ber;
+mod error;
+mod model;
+mod names;
+mod render;
+mod xml;
+
+/// Builders for synthetic `.zfo` bytes, for this crate's tests and the archive
+/// backend's.
+#[cfg(any(test, feature = "testing"))]
+pub mod test_fixtures;
+
+#[cfg(test)]
+#[path = "folder_test.rs"]
+mod folder_test;
+
+pub use error::ZfoError;
+
+use model::{DocKind, FileData};
+
+/// Caps that keep a hostile file from costing unbounded memory.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    /// The largest `.zfo` file read at all.
+    pub max_input_bytes: u64,
+    /// The largest single decoded attachment. A bigger one is left out of the
+    /// folder, and `envelope.txt` says so.
+    pub max_attachment_bytes: u64,
+    /// The most decoded attachment bytes in one folder. An attachment that would
+    /// pass it is left out, and `envelope.txt` says so.
+    pub max_total_bytes: u64,
+    /// The most attachments; more is [`ZfoError::TooManyAttachments`].
+    pub max_attachments: usize,
+    /// The deepest XML nesting followed.
+    pub max_xml_depth: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        const MIB: u64 = 1024 * 1024;
+        Self {
+            // ISDS caps a message at 20 MB of attachments, so these leave generous room.
+            max_input_bytes: 160 * MIB,
+            max_attachment_bytes: 50 * MIB,
+            max_total_bytes: 100 * MIB,
+            max_attachments: 1_000,
+            max_xml_depth: 64,
+        }
+    }
+}
+
+/// One file of the folder a `.zfo` presents.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZfoEntry {
+    /// A safe, unique, flat file name (never a path).
+    pub name: String,
+    /// The file's content.
+    pub bytes: Vec<u8>,
+}
+
+/// File names this crate generates, which no attachment may take.
+const RESERVED_NAMES: [&str; 4] = ["envelope.txt", "message.xml", "receipt.txt", "receipt.xml"];
+
+/// Whether `header` (a file's first bytes) opens like a CMS `SignedData`
+/// container, which is what every `.zfo` is. The routing layer's magic check.
+pub fn looks_like_zfo(header: &[u8]) -> bool {
+    ber::looks_like_cms(header)
+}
+
+/// Reads `input` (a whole `.zfo`) into the folder's entries, in order: for a
+/// message `envelope.txt`, `message.xml`, then each attachment; for a delivery
+/// receipt `receipt.txt` and `receipt.xml`. Never panics on hostile input: every
+/// failure is a typed [`ZfoError`].
+pub fn read_folder(input: &[u8], limits: &Limits) -> Result<Vec<ZfoEntry>, ZfoError> {
+    if input.len() as u64 > limits.max_input_bytes {
+        return Err(ZfoError::InputTooLarge {
+            size: input.len() as u64,
+            limit: limits.max_input_bytes,
+        });
+    }
+    let xml = ber::extract_econtent(input)?;
+    let doc = xml::parse_document(&xml, limits)?;
+    let raw_names: Vec<Option<&str>> = doc.files.iter().map(|f| f.name.as_deref()).collect();
+    let names = names::assign_names(&raw_names, &RESERVED_NAMES);
+    let mut entries = Vec::with_capacity(2 + doc.files.len());
+    match doc.kind {
+        DocKind::Message => {
+            entries.push(ZfoEntry {
+                name: "envelope.txt".to_string(),
+                bytes: render::envelope_text(&doc, &names).into_bytes(),
+            });
+            entries.push(ZfoEntry {
+                name: "message.xml".to_string(),
+                bytes: xml,
+            });
+        }
+        DocKind::Receipt => {
+            entries.push(ZfoEntry {
+                name: "receipt.txt".to_string(),
+                bytes: render::receipt_text(&doc).into_bytes(),
+            });
+            entries.push(ZfoEntry {
+                name: "receipt.xml".to_string(),
+                bytes: xml,
+            });
+        }
+    }
+    for (file, name) in doc.files.into_iter().zip(names) {
+        if let FileData::Bytes(bytes) = file.data {
+            entries.push(ZfoEntry { name, bytes });
+        }
+    }
+    Ok(entries)
+}

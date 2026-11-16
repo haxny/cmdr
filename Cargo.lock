@@ -2162,6 +2162,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmdr-zfo"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "cmdr-zfo",
+ "quick-xml 0.42.0",
+]
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
