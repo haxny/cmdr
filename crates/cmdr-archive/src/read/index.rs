@@ -112,6 +112,7 @@ pub(super) enum EntryStore {
     Tar(super::tar::TarStore),
     SevenZ(super::sevenz::SevenZStore),
     Rar(super::rar::RarStore),
+    Zfo(super::zfo::ZfoStore),
 }
 
 impl EntryStore {
@@ -140,6 +141,7 @@ impl EntryStore {
             EntryStore::SevenZ(store) => store.open_read(inner, size, source, password),
             // libarchive can't decrypt RAR: an encrypted entry answers `EncryptedUnsupported`.
             EntryStore::Rar(store) => store.open_read(inner, size, source),
+            EntryStore::Zfo(store) => store.open_read(inner, size, source),
         }
     }
 
@@ -172,7 +174,7 @@ impl EntryStore {
             }
             // Random-access: no one-pass producer. Dropping `sink` closes the
             // channel, so the reader yields no members.
-            EntryStore::Zip(_) => drop(sink),
+            EntryStore::Zip(_) | EntryStore::Zfo(_) => drop(sink),
         }
         reader
     }
@@ -283,6 +285,12 @@ impl ArchiveIndex {
                 Ok(build_index(entries, SidecarLayout::None)?
                     .into_index(|members| EntryStore::Rar(super::rar::RarStore::new(members))))
             }
+            // An ISDS data-box message, decoded by `cmdr-zfo` into a flat folder.
+            ArchiveFormat::Zfo => {
+                let entries = super::zfo::parse(source.as_ref())?;
+                Ok(build_index(entries, SidecarLayout::None)?
+                    .into_index(|members| EntryStore::Zfo(super::zfo::ZfoStore::new(members))))
+            }
         }
     }
 
@@ -327,7 +335,7 @@ impl ArchiveIndex {
             EntryStore::Zip(files) => files
                 .get(normalize_lookup(inner_path))
                 .map(super::zip::ZipHandle::header_offset),
-            EntryStore::Tar(_) | EntryStore::SevenZ(_) | EntryStore::Rar(_) => None,
+            EntryStore::Tar(_) | EntryStore::SevenZ(_) | EntryStore::Rar(_) | EntryStore::Zfo(_) => None,
         }
     }
 

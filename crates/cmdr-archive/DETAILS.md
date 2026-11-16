@@ -254,6 +254,17 @@ This surfaces on:
 
 Both are machine-readable.
 
+## `.zfo` data-box messages
+
+`ArchiveFormat::Zfo` presents a Czech ISDS message file as a small flat folder, read-only and random-access, through the
+`cmdr-zfo` crate (the reading arm: `src/read/DETAILS.md` § ".zfo"; the folder's contents, the "signature not verified"
+stance, and the unverified element names: `crates/cmdr-zfo/DETAILS.md`). Routing is the usual name suffix plus magic
+(`cmdr_zfo::looks_like_zfo`, any BER length form). Enter, F5, F3, and open-with-default-app work inside it through the
+same archive-entry paths as every format; the pane lists `.zfo` in `SUPPORTED_ARCHIVE_SUFFIXES`, so its Enter behavior
+is the archive-enter setting's, like `.rar`. A file over `cmdr_zfo::Limits::max_input_bytes`, or with too many
+attachments, answers `ArchiveError::TooLarge`, which this layer maps to `NotSupported` like every rejection; an over-cap
+single attachment instead stays out of the folder and is named in `envelope.txt`.
+
 ## RAR through the system libarchive
 
 RAR (1.5–4 and RAR5) browses and extracts read-only, **on macOS only**, through the libarchive macOS ships

@@ -57,6 +57,7 @@ mod sidecars;
 mod source;
 mod tar;
 mod volume_set;
+mod zfo;
 mod zip;
 mod zip_times;
 

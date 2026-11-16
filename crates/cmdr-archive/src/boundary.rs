@@ -63,6 +63,9 @@ pub fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) -> bool {
             header.starts_with(&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])
                 || header.starts_with(&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00])
         }
+        // A data-box message is a BER CMS `signedData` container, which opens with a
+        // SEQUENCE and the `signedData` OID in any length form (`cmdr_zfo` owns it).
+        ArchiveFormat::Zfo => cmdr_zfo::looks_like_zfo(header),
     }
 }
 
@@ -327,6 +330,18 @@ mod tests {
             &[0x52, 0x61, 0x72, 0x21]
         ));
         assert!(!bytes_match_archive_magic(ArchiveFormat::Rar, &[]));
+    }
+
+    #[test]
+    fn zfo_magic_confirms_a_cms_container_and_rejects_everything_else() {
+        let zfo = cmdr_zfo::test_fixtures::cms_wrapping(b"<x/>", cmdr_zfo::test_fixtures::Lengths::Definite);
+        assert!(bytes_match_archive_magic(ArchiveFormat::Zfo, &zfo));
+        assert!(!bytes_match_archive_magic(ArchiveFormat::Zfo, b"PK\x03\x04"));
+        assert!(!bytes_match_archive_magic(
+            ArchiveFormat::Zfo,
+            b"<?xml version=\"1.0\"?>"
+        ));
+        assert!(!bytes_match_archive_magic(ArchiveFormat::Zfo, &[]));
     }
 
     #[test]

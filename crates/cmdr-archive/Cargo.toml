@@ -29,6 +29,9 @@ testing = ["sevenz-rust2/compress"]
 # asks the app through. The only crate below this one.
 cmdr-fs = { path = "../cmdr-fs" }
 log = "0.4"
+# The `.zfo` (ISDS data-box message) reader: a volume-free crate that turns the file
+# into the folder's entries. `ArchiveFormat::Zfo` serves them.
+cmdr-zfo = { path = "../cmdr-zfo" }
 # `spawn_blocking` for the parse and every decompress (both are CPU-bound and must
 # stay off the async executor), and `tokio::sync::Mutex` for the one-pass subtree
 # extractor's shared decoder.
@@ -100,6 +103,8 @@ sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["comp
 # leaves it off for the lib, so a shipped build carries no fixture builders and no
 # 7z encoder.
 cmdr-archive = { path = ".", features = ["testing"] }
+# The synthetic `.zfo` builders, for the `.zfo` reading arm's and volume's tests.
+cmdr-zfo = { path = "../cmdr-zfo", features = ["testing"] }
 # `wait_until_async`, for the FSEvents-driven watch tests.
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
 # Real archives on disk: the local byte source needs a real path.

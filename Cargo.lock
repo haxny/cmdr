@@ -1595,6 +1595,7 @@ dependencies = [
  "chrono",
  "cmdr-archive",
  "cmdr-fs",
+ "cmdr-zfo",
  "filetime",
  "flate2",
  "log",

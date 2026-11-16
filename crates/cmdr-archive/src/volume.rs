@@ -870,3 +870,7 @@ mod volume_test;
 #[cfg(test)]
 #[path = "volume_apple_double_test.rs"]
 mod volume_apple_double_test;
+
+#[cfg(test)]
+#[path = "volume_zfo_test.rs"]
+mod volume_zfo_test;

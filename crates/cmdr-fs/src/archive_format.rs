@@ -37,6 +37,11 @@ pub enum ArchiveFormat {
     /// A RAR archive, RAR4 or RAR5 (read-only; read through the system libarchive,
     /// never UnRAR code).
     Rar,
+    /// A Czech ISDS data-box message file (`.zfo`), read-only: a CMS container around
+    /// ISDS XML, presented as a small folder (`cmdr-zfo`). Not an archive a user
+    /// assembled and never writable; it joins the archive routing so Enter, F5, F3,
+    /// and open-with all work inside it.
+    Zfo,
 }
 
 /// The outer compression wrapping a tar's byte stream. `Plain` is an
@@ -76,6 +81,7 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Zstd) => "tar.zst",
             ArchiveFormat::SevenZ => "7z",
             ArchiveFormat::Rar => "rar",
+            ArchiveFormat::Zfo => "zfo",
         }
     }
 
@@ -95,6 +101,8 @@ impl ArchiveFormat {
             ArchiveFormat::SevenZ => true,
             // Solid blocks and RAR's own stream layout: no cheap random access.
             ArchiveFormat::Rar => true,
+            // Decoded once into memory: every entry is a random read.
+            ArchiveFormat::Zfo => false,
         }
     }
 }
@@ -125,6 +133,7 @@ pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
         (".zip", ArchiveFormat::Zip),
         (".7z", ArchiveFormat::SevenZ),
         (".rar", ArchiveFormat::Rar),
+        (".zfo", ArchiveFormat::Zfo),
         // Zip containers that are a DOCUMENT or an app package, not an archive
         // the user assembled. Browsable (they really are zips), never writable.
         (".docx", ArchiveFormat::Ooxml),
@@ -241,6 +250,7 @@ mod tests {
             ArchiveFormat::Tar(TarCodec::Zstd),
             ArchiveFormat::SevenZ,
             ArchiveFormat::Rar,
+            ArchiveFormat::Zfo,
         ] {
             assert_eq!(format_for_name(&format!("a.{}", format.label())), Some(format));
         }
@@ -329,6 +339,15 @@ mod tests {
         assert!(ArchiveFormat::Tar(TarCodec::Gzip).is_sequential());
         assert!(ArchiveFormat::SevenZ.is_sequential());
         assert!(ArchiveFormat::Rar.is_sequential());
+        assert!(!ArchiveFormat::Zfo.is_sequential());
+    }
+
+    #[test]
+    fn zfo_is_recognized_by_suffix_case_insensitively() {
+        assert_eq!(format_for_name("a.zfo"), Some(ArchiveFormat::Zfo));
+        assert_eq!(format_for_name("DS_12345678.ZFO"), Some(ArchiveFormat::Zfo));
+        assert!(has_supported_archive_extension("message.Zfo"));
+        assert_eq!(format_for_name(".zfo"), None);
     }
 
     #[test]

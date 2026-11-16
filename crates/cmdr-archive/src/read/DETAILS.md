@@ -436,6 +436,19 @@ and its read fails as `Corrupt` ("Truncated RAR file data"), and as a set of one
 bytes are `Corrupt` ("Unrecognized archive format"); `encryption_header.rar` is `EncryptedUnsupported` at parse;
 `encryption_data.rar` lists and is `EncryptedUnsupported` at read.
 
+## .zfo (ISDS data-box message, via `cmdr-zfo`)
+
+A `.zfo` is one signed container, so the arm in `zfo.rs` keeps no per-entry handle: `parse` reads and decodes the whole
+file through `cmdr_zfo::read_folder` for the tree (names, sizes), and every `ZfoStore::open_read` decodes it again to
+stream ONE entry. **Decision/Why:** the cached index stays metadata-only (the attachments are never held between reads,
+so a 1,000-message pane doesn't pin them), at the cost of one decode per opened file. This is the one reader that
+buffers whole entries, which the "never whole-entry buffered" rule normally forbids; it's bounded by `cmdr_zfo::Limits`
+(160 MiB file, 50 MiB per attachment, 100 MiB total), and the file size is checked against the cap before any byte is
+read. `From<ZfoError> for ArchiveError` types the failures: a size or count cap is `TooLarge`, a broken structure
+`Corrupt`, non-ISDS XML `Unsupported`, a non-CMS file `NotAnArchive`. The format is random-access (`is_sequential` is
+false), has no sidecars, never encrypts, and records no times or modes (`None`, not a plausible default). What the
+folder holds, the verification stance, and the unverified ISDS element names: `crates/cmdr-zfo/DETAILS.md`.
+
 ## Testing
 
 `test_fixtures.rs` (lives at the archive root, shared with the volume/mutation/watch tests) builds clean zips with the

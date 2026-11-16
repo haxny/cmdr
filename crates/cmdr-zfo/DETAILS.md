@@ -35,9 +35,9 @@ parent that is remote (it reads through the same byte-source seam as every forma
   at the cost of taking the first occurrence of a field.
 - **A cap leaves an attachment out with a reason, it doesn't fail the folder.** `Limits` defaults: 160 MiB file, 50 MiB
   per attachment, 100 MiB total, 1,000 attachments, XML depth 64 (ISDS itself caps a message at 20 MB). Memory is the
-  file plus the decoded attachments, because the archive index holds the decoded bytes (`cmdr-archive`
-  `src/read/DETAILS.md` § ".zfo"). An over-cap attachment is listed in `envelope.txt` as "not shown: ...". A file over
-  the input cap, or with too many attachments, is a typed error and the folder doesn't open.
+  file plus the decoded attachments, transiently per decode (`cmdr-archive` decodes once for the tree and once per
+  opened file, and keeps nothing between). An over-cap attachment is listed in `envelope.txt` as "not shown: ...". A
+  file over the input cap, or with too many attachments, is a typed error and the folder doesn't open.
 - **No `DOCTYPE`.** An ISDS document never has one; refusing it removes entity handling from the threat model.
 - **Names:** last path component, separators / colon / controls / bidi and zero-width marks replaced by `_`, leading
   dots stripped, cut to 200 bytes with the extension kept, unique case-insensitively with ` (2)` before the extension,

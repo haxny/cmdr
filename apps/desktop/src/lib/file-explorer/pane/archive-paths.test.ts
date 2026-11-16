@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
+  hasSupportedArchiveExtension,
+  isWritableArchiveName,
   pathCrossesArchiveBoundary,
   pathInsideArchive,
   archiveNameFromPath,
@@ -142,9 +144,18 @@ describe('pathInsideArchive — tar family, 7z, and rar', () => {
       'a.tar.zst',
       'a.7z',
       'a.rar',
+      'DZ_12345678.zfo',
     ]) {
       expect(pathInsideArchive(`/dir/${name}/inner`), name).toBe(true)
     }
+  })
+
+  it('treats a data-box message (.zfo) as a browsable, read-only archive', () => {
+    expect(SUPPORTED_ARCHIVE_SUFFIXES).toContain('.zfo')
+    expect(WRITABLE_ARCHIVE_SUFFIXES).not.toContain('.zfo')
+    expect(hasSupportedArchiveExtension('Message.ZFO')).toBe(true)
+    expect(isWritableArchiveName('message.zfo')).toBe(false)
+    expect(hasSupportedArchiveExtension('.zfo')).toBe(false)
   })
 
   it('does NOT treat a bare compressed file (not a tar) as an archive', () => {

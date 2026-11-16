@@ -26,6 +26,8 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.zip',
   '.7z',
   '.rar',
+  // An ISDS data-box message: a CMS container shown as a small read-only folder.
+  '.zfo',
   // Zip containers that are a DOCUMENT or an app package rather than an archive
   // the user assembled. Browsable, never writable — see below.
   '.docx',
@@ -36,7 +38,7 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
 ]
 
 /**
- * The WRITABLE archive suffixes: only zip. tar, 7z, and rar are browse + extract only,
+ * The WRITABLE archive suffixes: only zip. tar, 7z, rar, and zfo are browse + extract only,
  * so a pane inside one gets the read-only archive capability. Mirrors the backend
  * write chokepoint (`archive_edit::ensure_zip_writable`).
  *
