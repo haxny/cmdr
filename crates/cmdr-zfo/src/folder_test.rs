@@ -61,7 +61,19 @@ fn the_envelope_text_lists_the_envelope_and_the_attachments() {
         "Test annotation",
         "2026-01-02T10:11:12.000+01:00",
         "2026-01-03T09:00:00.000+01:00",
-        "EV11: message delivered",
+        "test_user_2",
+        "Testova 1, 11000 Praha 1",
+        "Testova 2, 60200 Brno",
+        "Sender type: 10",
+        "IDENT-S",
+        "IDENT-R",
+        "REF-2",
+        "99/2001",
+        "Delivered: 2026-01-02T10:11:12.000+01:00",
+        "Status code: 6",
+        "Attachment size: 12 kB",
+        "Personal delivery: yes",
+        "Substitute delivery allowed: no",
         "a.pdf",
         "1,234 bytes",
         "application/octet-stream",
@@ -105,9 +117,13 @@ fn a_delivery_receipt_becomes_receipt_text_and_xml() {
     for needle in [
         "Delivery receipt",
         "12345678",
-        "EV1: delivered to the data box",
-        "EV5: accepted by login",
+        "EV0",
+        "delivered to the data box",
+        "EV5",
+        "accepted by login",
         "2026-01-03T09:00:00.000+01:00",
+        "abc1234",
+        "Status code: 6",
         "have not been verified",
     ] {
         assert!(receipt.contains(needle), "missing {needle:?} in:\n{receipt}");
@@ -238,12 +254,13 @@ fn a_base64_bomb_is_left_out_without_being_decoded() {
 }
 
 #[test]
-fn invalid_base64_leaves_that_attachment_out_and_keeps_the_rest() {
+fn invalid_base64_is_a_typed_error_not_a_silent_drop() {
     let xml = message_xml(&[file("good.txt", b"fine"), file("bad.txt", b"zzz")])
         .replace(&base64_encode(b"zzz"), "!!!not base64!!!");
-    let entries = read_folder(&cms_wrapping(xml.as_bytes(), Lengths::Definite), &Limits::default()).unwrap();
-    assert_eq!(names(&entries), ["envelope.txt", "message.xml", "good.txt"]);
-    assert!(text(&entries, "envelope.txt").contains("not shown: its content is not valid base64"));
+    assert_eq!(
+        read_folder(&cms_wrapping(xml.as_bytes(), Lengths::Definite), &Limits::default()).unwrap_err(),
+        ZfoError::InvalidBase64
+    );
 }
 
 #[test]

@@ -41,6 +41,10 @@ pub mod test_fixtures;
 #[path = "folder_test.rs"]
 mod folder_test;
 
+#[cfg(test)]
+#[path = "quirks_test.rs"]
+mod quirks_test;
+
 pub use error::ZfoError;
 
 use model::{DocKind, FileData};

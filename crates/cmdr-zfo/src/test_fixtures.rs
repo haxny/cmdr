@@ -121,20 +121,35 @@ fn esc(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// A synthetic ISDS message document with the given attachments.
+/// A synthetic ISDS message document with the given attachments. `dmDm` sits in
+/// its own namespace (`p`), different from its parent's (`q`), as in real files.
 pub fn message_xml(files: &[FakeFile<'_>]) -> String {
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
-         <q:MessageDownloadResponse xmlns:q=\"http://isds.czechpoint.cz/v20\" xmlns:p=\"http://isds.czechpoint.cz/v20/message\">\
+         <q:MessageDownloadResponse xmlns:q=\"http://example.invalid/ns-q\" xmlns:p=\"http://example.invalid/ns-p\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\
          <q:dmReturnedMessage><p:dmDm>\
          <p:dmID>12345678</p:dmID>\
          <p:dbIDSender>abc1234</p:dbIDSender>\
          <p:dmSender>Test Sender 1 &amp; Co.</p:dmSender>\
          <p:dmSenderAddress>Testova 1, 11000 Praha 1</p:dmSenderAddress>\
+         <p:dmSenderType>10</p:dmSenderType>\
          <p:dbIDRecipient>def5678</p:dbIDRecipient>\
          <p:dmRecipient>test_user_1</p:dmRecipient>\
+         <p:dmRecipientAddress>Testova 2, 60200 Brno</p:dmRecipientAddress>\
+         <p:dmToHands>test_user_2</p:dmToHands>\
          <p:dmAnnotation>Test annotation</p:dmAnnotation>\
          <p:dmSenderRefNumber>REF-1</p:dmSenderRefNumber>\
+         <p:dmSenderIdent>IDENT-S</p:dmSenderIdent>\
+         <p:dmRecipientRefNumber>REF-2</p:dmRecipientRefNumber>\
+         <p:dmRecipientIdent>IDENT-R</p:dmRecipientIdent>\
+         <p:dmLegalTitleLaw>99</p:dmLegalTitleLaw>\
+         <p:dmLegalTitleYear>2001</p:dmLegalTitleYear>\
+         <p:dmLegalTitleSect>7</p:dmLegalTitleSect>\
+         <p:dmLegalTitlePar>3</p:dmLegalTitlePar>\
+         <p:dmLegalTitlePoint>b</p:dmLegalTitlePoint>\
+         <p:dmPersonalDelivery>true</p:dmPersonalDelivery>\
+         <p:dmAllowSubstDelivery>false</p:dmAllowSubstDelivery>\
+         <p:dmType>K</p:dmType>\
          <p:dmFiles>",
     );
     for (i, f) in files.iter().enumerate() {
@@ -149,29 +164,25 @@ pub fn message_xml(files: &[FakeFile<'_>]) -> String {
     xml.push_str(
         "</p:dmFiles></p:dmDm>\
          <p:dmHash algorithm=\"SHA-256\">AAAA</p:dmHash>\
-         <p:dmQTimestamp>AAAA</p:dmQTimestamp>\
          <p:dmDeliveryTime>2026-01-02T10:11:12.000+01:00</p:dmDeliveryTime>\
          <p:dmAcceptanceTime>2026-01-03T09:00:00.000+01:00</p:dmAcceptanceTime>\
          <p:dmMessageStatus>6</p:dmMessageStatus>\
-         <p:dmEvents>\
-         <p:dmEvent><p:dmEventTime>2026-01-02T10:11:12.000+01:00</p:dmEventTime><p:dmEventDescr>EV11: message delivered</p:dmEventDescr></p:dmEvent>\
-         </p:dmEvents>\
+         <p:dmAttachmentSize>12</p:dmAttachmentSize>\
          </q:dmReturnedMessage></q:MessageDownloadResponse>",
     );
     xml
 }
 
-/// A synthetic delivery receipt document with two events.
+/// A synthetic delivery receipt document with two events. Its `dmDm` carries only
+/// the ids, as real receipts do.
 pub fn receipt_xml() -> String {
     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
-     <q:GetDeliveryInfoResponse xmlns:q=\"http://isds.czechpoint.cz/v20\" xmlns:p=\"http://isds.czechpoint.cz/v20/message\">\
+     <q:GetDeliveryInfoResponse xmlns:q=\"http://example.invalid/ns-q\" xmlns:p=\"http://example.invalid/ns-p\">\
      <q:dmDelivery>\
-     <p:dmID>12345678</p:dmID>\
-     <p:dmDeliveryTime>2026-01-02T10:11:12.000+01:00</p:dmDeliveryTime>\
-     <p:dmAcceptanceTime>2026-01-03T09:00:00.000+01:00</p:dmAcceptanceTime>\
+     <p:dmDm><p:dmID>12345678</p:dmID><p:dbIDSender>abc1234</p:dbIDSender><p:dbIDRecipient>def5678</p:dbIDRecipient></p:dmDm>\
      <p:dmMessageStatus>6</p:dmMessageStatus>\
      <p:dmEvents>\
-     <p:dmEvent><p:dmEventTime>2026-01-02T10:11:12.000+01:00</p:dmEventTime><p:dmEventDescr>EV1: delivered to the data box</p:dmEventDescr></p:dmEvent>\
+     <p:dmEvent><p:dmEventTime>2026-01-02T10:11:12.000+01:00</p:dmEventTime><p:dmEventDescr>EV0: delivered to the data box</p:dmEventDescr></p:dmEvent>\
      <p:dmEvent><p:dmEventTime>2026-01-03T09:00:00.000+01:00</p:dmEventTime><p:dmEventDescr>EV5: accepted by login</p:dmEventDescr></p:dmEvent>\
      </p:dmEvents>\
      </q:dmDelivery></q:GetDeliveryInfoResponse>"

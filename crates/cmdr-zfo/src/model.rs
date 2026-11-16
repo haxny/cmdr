@@ -27,12 +27,28 @@ pub(crate) struct Envelope {
     pub delivery_time: Option<String>,
     pub acceptance_time: Option<String>,
     pub status: Option<String>,
+    pub sender_type: Option<String>,
+    pub sender_ident: Option<String>,
+    pub recipient_ident: Option<String>,
+    pub legal_title_law: Option<String>,
+    pub legal_title_year: Option<String>,
+    pub legal_title_sect: Option<String>,
+    pub legal_title_par: Option<String>,
+    pub legal_title_point: Option<String>,
+    pub personal_delivery: Option<bool>,
+    pub allow_subst_delivery: Option<bool>,
+    pub message_type: Option<String>,
+    /// `dmAttachmentSize`, in kB, as the document gives it.
+    pub attachment_size: Option<String>,
 }
 
 /// One entry of the document's event log. Both fields stay the document's own text.
 #[derive(Debug, Clone)]
 pub(crate) struct Event {
     pub time: String,
+    /// The `EV<digits>` code before the first colon of the text, when it has one.
+    pub code: Option<String>,
+    /// The whole `dmEventDescr` text, code included.
     pub description: String,
 }
 
@@ -43,8 +59,6 @@ pub(crate) enum Omission {
     TooLarge { limit: u64 },
     /// Adding it would pass the folder's total cap.
     TotalLimit { limit: u64 },
-    /// Its content isn't valid base64.
-    InvalidBase64,
 }
 
 /// An attachment's content, or the reason it's left out.
@@ -64,7 +78,7 @@ pub(crate) struct ParsedFile {
     pub data: FileData,
 }
 
-/// A whole parsed document.
+/// A whole parsed document. `envelope.id` is always present (a missing `dmID` is an error).
 #[derive(Debug, Clone)]
 pub(crate) struct ParsedDoc {
     pub kind: DocKind,

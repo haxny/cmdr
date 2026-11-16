@@ -1,11 +1,12 @@
 //! Reads the ISDS XML that sits inside the container.
 //!
-//! Elements are matched by LOCAL name (namespace prefixes ignored) wherever they
-//! appear, because the exact nesting of the envelope fields is one of the things
-//! this crate could not verify against a real file (`DETAILS.md` § "Element
-//! names"). A `DOCTYPE` is refused, so no entity machinery is ever involved, and
-//! nesting is capped. Attachment bytes are size-checked from the base64 text
-//! BEFORE they are decoded, so a base64 bomb costs one text scan, not memory.
+//! Elements are matched by LOCAL name only, wherever they appear: prefixes and
+//! namespace URIs are never compared (`dmDm` lives in a different namespace than
+//! its parent in real files). A `DOCTYPE` is refused, so no entity machinery is
+//! ever involved, and nesting is capped. Attachment bytes are size-checked from
+//! the base64 text BEFORE they are decoded, so a base64 bomb costs one text scan,
+//! not memory. An `xsi:nil="true"` element, an empty or blank text, and an empty
+//! attribute all mean "missing", never an empty string.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -21,6 +22,7 @@ use crate::model::{DocKind, Envelope, Event, FileData, Omission, ParsedDoc, Pars
 #[derive(Clone, Copy)]
 enum Slot {
     Envelope(fn(&mut Envelope) -> &mut Option<String>),
+    Flag(fn(&mut Envelope) -> &mut Option<bool>),
     EventTime,
     EventDescription,
     FileContent,
@@ -32,16 +34,28 @@ fn slot_for(local: &str) -> Option<Slot> {
         "dbIDSender" => |e| &mut e.sender_box_id,
         "dmSender" => |e| &mut e.sender_name,
         "dmSenderAddress" => |e| &mut e.sender_address,
+        "dmSenderType" => |e| &mut e.sender_type,
         "dbIDRecipient" => |e| &mut e.recipient_box_id,
         "dmRecipient" => |e| &mut e.recipient_name,
         "dmRecipientAddress" => |e| &mut e.recipient_address,
+        "dmToHands" => |e| &mut e.to_hands,
         "dmAnnotation" => |e| &mut e.annotation,
         "dmSenderRefNumber" => |e| &mut e.sender_ref,
+        "dmSenderIdent" => |e| &mut e.sender_ident,
         "dmRecipientRefNumber" => |e| &mut e.recipient_ref,
-        "dmToHands" => |e| &mut e.to_hands,
+        "dmRecipientIdent" => |e| &mut e.recipient_ident,
+        "dmLegalTitleLaw" => |e| &mut e.legal_title_law,
+        "dmLegalTitleYear" => |e| &mut e.legal_title_year,
+        "dmLegalTitleSect" => |e| &mut e.legal_title_sect,
+        "dmLegalTitlePar" => |e| &mut e.legal_title_par,
+        "dmLegalTitlePoint" => |e| &mut e.legal_title_point,
+        "dmType" => |e| &mut e.message_type,
         "dmDeliveryTime" => |e| &mut e.delivery_time,
         "dmAcceptanceTime" => |e| &mut e.acceptance_time,
         "dmMessageStatus" => |e| &mut e.status,
+        "dmAttachmentSize" => |e| &mut e.attachment_size,
+        "dmPersonalDelivery" => return Some(Slot::Flag(|e| &mut e.personal_delivery)),
+        "dmAllowSubstDelivery" => return Some(Slot::Flag(|e| &mut e.allow_subst_delivery)),
         "dmEventTime" => return Some(Slot::EventTime),
         "dmEventDescr" => return Some(Slot::EventDescription),
         "dmEncodedContent" => return Some(Slot::FileContent),
@@ -52,6 +66,20 @@ fn slot_for(local: &str) -> Option<Slot> {
 
 fn local_name(start: &BytesStart<'_>) -> String {
     start.local_name().as_ref().to_string()
+}
+
+/// A non-empty attribute value, or `None` (an empty attribute is missing).
+fn non_empty(value: String) -> Option<String> {
+    (!value.trim().is_empty()).then_some(value)
+}
+
+/// Whether `start` carries `xsi:nil="true"` (any prefix; `1` is tolerated).
+fn is_nil(start: &BytesStart<'_>) -> bool {
+    start.attributes().flatten().any(|a| {
+        a.key.local_name().as_ref() == "nil"
+            && a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .is_ok_and(|v| matches!(v.trim(), "true" | "1"))
+    })
 }
 
 /// The `dmFile` attributes this reader uses.
@@ -66,50 +94,67 @@ fn file_from_attributes(start: &BytesStart<'_>) -> ParsedFile {
         let Ok(value) = attribute.normalized_value(quick_xml::XmlVersion::Implicit1_0) else {
             continue;
         };
-        let value = value.into_owned();
+        let value = non_empty(value.into_owned());
         match attribute.key.local_name().as_ref() {
-            "dmFileDescr" => file.name = Some(value),
-            "dmMimeType" => file.mime_type = Some(value),
-            "dmFileMetaType" => file.meta_type = Some(value),
+            "dmFileDescr" => file.name = value,
+            "dmMimeType" => file.mime_type = value,
+            "dmFileMetaType" => file.meta_type = value,
             _ => {}
         }
     }
     file
 }
 
-/// Checks the base64 `text` against the caps and decodes it, or says why not.
-fn decode_content(text: &str, limits: &Limits, used_total: &mut u64) -> FileData {
+/// Checks the base64 `text` against the caps and decodes it. A cap leaves the
+/// attachment out ([`Omission`]); text that isn't base64 is an error. Empty text is
+/// an empty attachment.
+fn decode_content(text: &str, limits: &Limits, used_total: &mut u64) -> Result<FileData, ZfoError> {
     let cleaned: Vec<u8> = text.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
     // Exact for well-formed padded base64; padding is subtracted so a payload sitting on
     // the cap isn't refused by two phantom bytes.
     let padding = cleaned.iter().rev().take(2).take_while(|b| **b == b'=').count() as u64;
     let claimed = (cleaned.len() as u64 / 4 * 3).saturating_sub(padding);
     if claimed > limits.max_attachment_bytes {
-        return FileData::Omitted(Omission::TooLarge {
+        return Ok(FileData::Omitted(Omission::TooLarge {
             limit: limits.max_attachment_bytes,
-        });
+        }));
     }
     if used_total.saturating_add(claimed) > limits.max_total_bytes {
-        return FileData::Omitted(Omission::TotalLimit {
+        return Ok(FileData::Omitted(Omission::TotalLimit {
             limit: limits.max_total_bytes,
-        });
+        }));
     }
-    let Ok(bytes) = STANDARD.decode(&cleaned) else {
-        return FileData::Omitted(Omission::InvalidBase64);
-    };
+    let bytes = STANDARD.decode(&cleaned).map_err(|_| ZfoError::InvalidBase64)?;
     let size = bytes.len() as u64;
     if size > limits.max_attachment_bytes {
-        return FileData::Omitted(Omission::TooLarge {
+        return Ok(FileData::Omitted(Omission::TooLarge {
             limit: limits.max_attachment_bytes,
-        });
+        }));
     }
     if used_total.saturating_add(size) > limits.max_total_bytes {
-        return FileData::Omitted(Omission::TotalLimit {
+        return Ok(FileData::Omitted(Omission::TotalLimit {
             limit: limits.max_total_bytes,
-        });
+        }));
     }
     *used_total += size;
-    FileData::Bytes(bytes)
+    Ok(FileData::Bytes(bytes))
+}
+
+/// `true`/`1` and `false`/`0`; anything else is missing.
+fn parse_flag(text: &str) -> Option<bool> {
+    match text.trim() {
+        "true" | "1" => Some(true),
+        "false" | "0" => Some(false),
+        _ => None,
+    }
+}
+
+/// The `EV<digits>` code before the first colon of an event text, if it has one.
+fn event_code(description: &str) -> Option<String> {
+    let (prefix, _) = description.split_once(':')?;
+    let prefix = prefix.trim();
+    let digits = prefix.strip_prefix("EV")?;
+    (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())).then(|| prefix.to_string())
 }
 
 /// Parses `xml` into a [`ParsedDoc`], or says why it isn't one.
@@ -121,15 +166,15 @@ pub(crate) fn parse_document(xml: &[u8], limits: &Limits) -> Result<ParsedDoc, Z
     let mut events: Vec<Event> = Vec::new();
     let mut files: Vec<ParsedFile> = Vec::new();
     let mut root: Option<String> = None;
-    let mut saw_delivery = false;
-    let mut saw_message_body = false;
+    let mut first_marker: Option<DocKind> = None;
     let mut used_total = 0u64;
 
     let mut depth = 0usize;
-    let mut capture: Option<(usize, Slot)> = None;
+    // The element being captured: its depth, what it feeds, and whether it is nil.
+    let mut capture: Option<(usize, Slot, bool)> = None;
     let mut text = String::new();
     let mut current_file: Option<ParsedFile> = None;
-    let mut current_event = (String::new(), String::new());
+    let mut pending_time: Option<String> = None;
 
     let push_file = |files: &mut Vec<ParsedFile>, file: ParsedFile| -> Result<(), ZfoError> {
         if files.len() >= limits.max_attachments {
@@ -139,6 +184,15 @@ pub(crate) fn parse_document(xml: &[u8], limits: &Limits) -> Result<ParsedDoc, Z
         }
         files.push(file);
         Ok(())
+    };
+    let note_marker = |marker: &mut Option<DocKind>, name: &str| {
+        if marker.is_none() {
+            *marker = match name {
+                "dmReturnedMessage" => Some(DocKind::Message),
+                "dmDelivery" => Some(DocKind::Receipt),
+                _ => None,
+            };
+        }
     };
 
     loop {
@@ -153,17 +207,14 @@ pub(crate) fn parse_document(xml: &[u8], limits: &Limits) -> Result<ParsedDoc, Z
                 if root.is_none() {
                     root = Some(name.clone());
                 }
-                match name.as_str() {
-                    "dmDelivery" => saw_delivery = true,
-                    "dmDm" => saw_message_body = true,
-                    "dmFile" => current_file = Some(file_from_attributes(&start)),
-                    "dmEvent" => current_event = (String::new(), String::new()),
-                    _ => {}
+                note_marker(&mut first_marker, &name);
+                if name == "dmFile" {
+                    current_file = Some(file_from_attributes(&start));
                 }
                 if capture.is_none()
                     && let Some(slot) = slot_for(&name)
                 {
-                    capture = Some((depth, slot));
+                    capture = Some((depth, slot, is_nil(&start)));
                     text.clear();
                 }
             }
@@ -175,46 +226,53 @@ pub(crate) fn parse_document(xml: &[u8], limits: &Limits) -> Result<ParsedDoc, Z
                 if root.is_none() {
                     root = Some(name.clone());
                 }
-                match name.as_str() {
-                    "dmDelivery" => saw_delivery = true,
-                    "dmDm" => saw_message_body = true,
-                    "dmFile" => push_file(&mut files, file_from_attributes(&start))?,
-                    _ => {}
+                note_marker(&mut first_marker, &name);
+                // An empty content element is an empty attachment (the file's default), so
+                // there is nothing else to record for it.
+                if name == "dmFile" {
+                    push_file(&mut files, file_from_attributes(&start))?;
                 }
             }
             XmlEvent::End(end) => {
-                if let Some((at, slot)) = capture
+                if let Some((at, slot, nil)) = capture
                     && at == depth
                 {
                     capture = None;
+                    let value = std::mem::take(&mut text);
                     match slot {
+                        Slot::FileContent => {
+                            if let Some(file) = current_file.as_mut() {
+                                file.data = decode_content(&value, limits, &mut used_total)?;
+                            }
+                        }
+                        _ if nil || value.trim().is_empty() => {}
                         Slot::Envelope(field) => {
                             let target = field(&mut envelope);
                             if target.is_none() {
-                                *target = Some(std::mem::take(&mut text));
+                                *target = Some(value.trim().to_string());
                             }
                         }
-                        Slot::EventTime => current_event.0 = std::mem::take(&mut text),
-                        Slot::EventDescription => current_event.1 = std::mem::take(&mut text),
-                        Slot::FileContent => {
-                            if let Some(file) = current_file.as_mut() {
-                                file.data = decode_content(&text, limits, &mut used_total);
+                        Slot::Flag(field) => {
+                            let target = field(&mut envelope);
+                            if target.is_none() {
+                                *target = parse_flag(&value);
                             }
-                            text = String::new();
+                        }
+                        Slot::EventTime => pending_time = Some(value.trim().to_string()),
+                        Slot::EventDescription => {
+                            let description = value.trim().to_string();
+                            events.push(Event {
+                                time: pending_time.take().unwrap_or_default(),
+                                code: event_code(&description),
+                                description,
+                            });
                         }
                     }
                 }
-                match end.local_name().as_ref() {
-                    "dmFile" => {
-                        if let Some(file) = current_file.take() {
-                            push_file(&mut files, file)?;
-                        }
-                    }
-                    "dmEvent" => events.push(Event {
-                        time: std::mem::take(&mut current_event.0),
-                        description: std::mem::take(&mut current_event.1),
-                    }),
-                    _ => {}
+                if end.local_name().as_ref() == "dmFile"
+                    && let Some(file) = current_file.take()
+                {
+                    push_file(&mut files, file)?;
                 }
                 depth = depth.saturating_sub(1);
             }
@@ -253,15 +311,15 @@ pub(crate) fn parse_document(xml: &[u8], limits: &Limits) -> Result<ParsedDoc, Z
     if depth != 0 {
         return Err(ZfoError::XmlMalformed("unexpected end of document".to_string()));
     }
-    let kind = if !files.is_empty() {
-        DocKind::Message
-    } else if root.ends_with("DeliveryInfoResponse") || saw_delivery {
-        DocKind::Receipt
-    } else if saw_message_body || root == "MessageDownloadResponse" {
-        DocKind::Message
-    } else {
-        return Err(ZfoError::UnknownDocument);
+    // By the root's local name first; the first marker element is the fallback.
+    let kind = match root.as_str() {
+        "MessageDownloadResponse" | "SignedMessageDownloadResponse" => DocKind::Message,
+        "GetDeliveryInfoResponse" | "GetSignedDeliveryInfoResponse" => DocKind::Receipt,
+        _ => first_marker.ok_or(ZfoError::UnknownDocument)?,
     };
+    if envelope.id.is_none() {
+        return Err(ZfoError::MissingMessageId);
+    }
     Ok(ParsedDoc {
         kind,
         envelope,

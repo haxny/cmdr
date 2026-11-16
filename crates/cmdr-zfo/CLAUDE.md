@@ -21,10 +21,10 @@ entries out. Volume-free; `cmdr-archive` (`ArchiveFormat::Zfo`) turns the entrie
   without a depth cap in `ber.rs`.
 - **Attachment names are never trusted.** They pass `names::assign_names` (last component, no separators or bidi marks,
   unique case-insensitively, reserved generated names protected), then `cmdr-archive`'s `sanitize_entry_name` again.
-- **Size caps leave an attachment OUT with a stated reason; they don't fail the folder.** Only input size and attachment
-  count are hard errors. The base64 text is size-checked before it's decoded.
-- **Element names are matched by local name, anywhere**, because their exact nesting is partly unverified against real
-  files (`DETAILS.md` § "Element names"). ❌ Don't tighten that without a real file to test against.
+- **Size caps leave an attachment OUT with a stated reason; they don't fail the folder.** Input size, attachment count,
+  invalid base64, and a missing `dmID` are typed errors. The base64 text is size-checked before it's decoded.
+- **Element names are matched by LOCAL name, anywhere; namespaces are never compared.** Names are verified by a report
+  on a 2011 archive (`DETAILS.md` § "Element names"); newer ISDS XML is untested.
 - **Fixtures are synthetic and obviously fake.** ❌ Never read, copy, or imitate a real `.zfo` in tests or docs.
 
-Design, limits, and the unverified list: `DETAILS.md`. Read it before any non-trivial work here.
+Design, limits, and the element-name evidence: `DETAILS.md`. Read it before any non-trivial work here.

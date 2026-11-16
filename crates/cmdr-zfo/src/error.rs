@@ -32,6 +32,10 @@ pub enum ZfoError {
     DoctypeNotAllowed,
     /// Well-formed XML that is neither an ISDS message nor a delivery receipt.
     UnknownDocument,
+    /// The document has no `dmID`, the message's identity.
+    MissingMessageId,
+    /// An attachment's `dmEncodedContent` isn't valid base64.
+    InvalidBase64,
     /// More attachments than [`Limits::max_attachments`](crate::Limits).
     TooManyAttachments {
         /// The cap it exceeded.
@@ -57,6 +61,8 @@ impl std::fmt::Display for ZfoError {
             Self::XmlTooDeep => f.write_str("XML nesting is too deep"),
             Self::DoctypeNotAllowed => f.write_str("XML with a DOCTYPE is refused"),
             Self::UnknownDocument => f.write_str("neither a data-box message nor a delivery receipt"),
+            Self::MissingMessageId => f.write_str("the document has no message ID (dmID)"),
+            Self::InvalidBase64 => f.write_str("an attachment's content is not valid base64"),
             Self::TooManyAttachments { limit } => write!(f, "attachment limit of {limit} exceeded"),
         }
     }

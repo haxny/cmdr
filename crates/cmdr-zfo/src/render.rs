@@ -57,21 +57,62 @@ fn party(name: &Option<String>, box_id: &Option<String>, address: &Option<String
     Some(text)
 }
 
+/// A yes/no field, absent when the document gave none.
+fn flag(out: &mut String, label: &str, value: Option<bool>) {
+    if let Some(value) = value {
+        let _ = writeln!(out, "{label}: {}", if value { "yes" } else { "no" });
+    }
+}
+
+/// `99/2001, section 7, paragraph 3, point b`, from whichever parts exist.
+fn legal_title(e: &Envelope) -> Option<String> {
+    let clean = |v: &Option<String>| v.as_deref().map(one_line).filter(|v| !v.is_empty());
+    let number = match (clean(&e.legal_title_law), clean(&e.legal_title_year)) {
+        (Some(law), Some(year)) => Some(format!("{law}/{year}")),
+        (Some(law), None) => Some(law),
+        (None, Some(year)) => Some(format!("year {year}")),
+        (None, None) => None,
+    };
+    let parts: Vec<String> = [
+        number,
+        clean(&e.legal_title_sect).map(|v| format!("section {v}")),
+        clean(&e.legal_title_par).map(|v| format!("paragraph {v}")),
+        clean(&e.legal_title_point).map(|v| format!("point {v}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!parts.is_empty()).then(|| parts.join(", "))
+}
+
 fn envelope_lines(out: &mut String, e: &Envelope) {
     field(out, "Message ID", &e.id);
     field(out, "Subject", &e.annotation);
     if let Some(from) = party(&e.sender_name, &e.sender_box_id, &e.sender_address) {
         let _ = writeln!(out, "From: {from}");
     }
+    field(out, "Sender type", &e.sender_type);
     if let Some(to) = party(&e.recipient_name, &e.recipient_box_id, &e.recipient_address) {
         let _ = writeln!(out, "To: {to}");
     }
     field(out, "To the attention of", &e.to_hands);
     field(out, "Sender's reference", &e.sender_ref);
+    field(out, "Sender's ident", &e.sender_ident);
     field(out, "Recipient's reference", &e.recipient_ref);
+    field(out, "Recipient's ident", &e.recipient_ident);
+    if let Some(title) = legal_title(e) {
+        let _ = writeln!(out, "Legal title: {title}");
+    }
+    flag(out, "Personal delivery", e.personal_delivery);
+    flag(out, "Substitute delivery allowed", e.allow_subst_delivery);
+    field(out, "Message type", &e.message_type);
     field(out, "Delivered", &e.delivery_time);
     field(out, "Accepted", &e.acceptance_time);
     field(out, "Status code", &e.status);
+    if let Some(size) = e.attachment_size.as_deref().map(one_line).filter(|v| !v.is_empty()) {
+        let shown = size.parse::<u64>().map_or(size, group_digits);
+        let _ = writeln!(out, "Attachment size: {shown} kB");
+    }
 }
 
 fn event_lines(out: &mut String, doc: &ParsedDoc) {
@@ -80,7 +121,18 @@ fn event_lines(out: &mut String, doc: &ParsedDoc) {
     }
     out.push_str("\nEvents:\n");
     for event in &doc.events {
-        let _ = writeln!(out, "  {}  {}", one_line(&event.time), one_line(&event.description));
+        let description = one_line(&event.description);
+        // With a code, show it once: the text after its colon is the description.
+        let (code, text) = match &event.code {
+            Some(code) => (
+                format!("{code}  "),
+                description
+                    .split_once(':')
+                    .map_or(description.as_str(), |(_, rest)| rest.trim()),
+            ),
+            None => (String::new(), description.as_str()),
+        };
+        let _ = writeln!(out, "  {}  {code}{text}", one_line(&event.time));
     }
 }
 
@@ -98,7 +150,6 @@ fn omission_text(omission: Omission) -> String {
                 group_digits(limit)
             )
         }
-        Omission::InvalidBase64 => "not shown: its content is not valid base64".to_string(),
     }
 }
 

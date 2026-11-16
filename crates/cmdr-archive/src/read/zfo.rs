@@ -34,7 +34,9 @@ impl From<ZfoError> for ArchiveError {
             | ZfoError::NoContent
             | ZfoError::XmlMalformed(_)
             | ZfoError::XmlTooDeep
-            | ZfoError::DoctypeNotAllowed => Self::Corrupt(err.to_string()),
+            | ZfoError::DoctypeNotAllowed
+            | ZfoError::MissingMessageId
+            | ZfoError::InvalidBase64 => Self::Corrupt(err.to_string()),
         }
     }
 }
