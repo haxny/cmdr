@@ -1,8 +1,18 @@
 /** What a write did, merged across "Write anyway", and the request that re-sends only the would-drop files. */
 import { describe, expect, it } from 'vitest'
-import type { TagError } from '#lib/ipc/bindings.js'
+import type { FailedRow, TagError } from '#lib/ipc/bindings.js'
 import type { TagApplyReport } from '#lib/tauri-commands/index.js'
-import { countsOf, failureKey, reviewFirstPart, fileNameOf, outcomeOf, writeAnywayRequest } from './apply-outcome'
+import {
+  countsOf,
+  failureKey,
+  failureParams,
+  fileNameOf,
+  groupFailures,
+  outcomeOf,
+  repairablePaths,
+  reviewFirstPart,
+  writeAnywayRequest,
+} from './apply-outcome'
 
 function report(over: Partial<TagApplyReport> = {}): TagApplyReport {
   return {
@@ -107,14 +117,57 @@ describe('apply-outcome', () => {
 
   it.each<[TagError, string]>([
     [{ type: 'notSupported' }, 'multiRename.tags.write.error.notSupported'],
-    [{ type: 'io', data: ['PermissionDenied', 'denied'] }, 'multiRename.tags.write.error.io'],
-    [{ type: 'parse', data: 'x' }, 'multiRename.tags.write.error.parse'],
-    [{ type: 'write', data: 'x' }, 'multiRename.tags.write.error.write'],
+    [{ type: 'io', data: ['PermissionDenied', 'denied'] }, 'multiRename.tags.write.error.ioDetail'],
+    [{ type: 'io', data: ['PermissionDenied', ''] }, 'multiRename.tags.write.error.io'],
+    [{ type: 'parse', data: 'x' }, 'multiRename.tags.write.error.parseDetail'],
+    [{ type: 'parse', data: '' }, 'multiRename.tags.write.error.parse'],
+    [{ type: 'write', data: 'x' }, 'multiRename.tags.write.error.writeDetail'],
     [{ type: 'badDate', data: '2010-20-09' }, 'multiRename.tags.write.error.badDate'],
     [{ type: 'wouldDrop', data: ['TSOP'] }, 'multiRename.tags.write.error.wouldDrop'],
     [{ type: 'unwritableExtra', data: 'K' }, 'multiRename.tags.write.error.unwritableExtra'],
+    [
+      { type: 'damagedCoverMarker', data: { pictures: 1, repairable: true } },
+      'multiRename.tags.write.error.damagedCover',
+    ],
+    [
+      { type: 'damagedCoverMarker', data: { pictures: 1, repairable: false } },
+      'multiRename.tags.write.error.damagedCoverUnclear',
+    ],
   ])('a failed file (%j) is worded by its kind', (error, key) => {
     expect(failureKey(error)).toBe(key)
+  })
+
+  it('an unknown failure shows the library message as it is', () => {
+    expect(failureParams({ type: 'parse', data: 'unknown type set in data atom' })).toEqual({
+      detail: 'unknown type set in data atom',
+    })
+    expect(failureParams({ type: 'io', data: ['NotFound', 'No such file'] })).toEqual({ detail: 'No such file' })
+    expect(failureParams({ type: 'wouldDrop', data: ['TSOP'] })).toEqual({})
+  })
+
+  it('files failing for the same reason are grouped, in the order the reasons first appeared', () => {
+    const damaged: TagError = { type: 'damagedCoverMarker', data: { pictures: 1, repairable: true } }
+    const rows: FailedRow[] = [
+      { path: '/b/1.m4a', error: damaged },
+      { path: '/b/2.mp3', error: { type: 'parse', data: 'bad frame' } },
+      { path: '/b/3.m4a', error: damaged },
+    ]
+
+    const groups = groupFailures(rows)
+
+    expect(groups.map((group) => [group.key, group.rows.map((row) => row.path)])).toEqual([
+      ['multiRename.tags.write.error.damagedCover', ['/b/1.m4a', '/b/3.m4a']],
+      ['multiRename.tags.write.error.parseDetail', ['/b/2.mp3']],
+    ])
+  })
+
+  it('only a repairable damaged marker is offered the repair', () => {
+    const rows: FailedRow[] = [
+      { path: '/a', error: { type: 'damagedCoverMarker', data: { pictures: 1, repairable: true } } },
+      { path: '/b', error: { type: 'damagedCoverMarker', data: { pictures: 1, repairable: false } } },
+      { path: '/c', error: { type: 'parse', data: 'x' } },
+    ]
+    expect(repairablePaths(rows)).toEqual(['/a'])
   })
 
   it('a path shows as its file name', () => {

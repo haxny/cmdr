@@ -1664,6 +1664,42 @@
   "@multiRename.tags.write.error.unwritableExtra": {
     "sourceHash": "468d4a5"
   },
+  "multiRename.tags.write.error.damagedCover": "the cover picture in the file has a damaged type marker",
+  "@multiRename.tags.write.error.damagedCover": {
+    "sourceHash": "6e06b22"
+  },
+  "multiRename.tags.write.error.damagedCoverUnclear": "the cover picture in the file has a damaged type marker and isn’t clearly a JPEG or PNG, so it can’t be repaired here",
+  "@multiRename.tags.write.error.damagedCoverUnclear": {
+    "sourceHash": "88e422b"
+  },
+  "multiRename.tags.write.error.ioDetail": "the file couldn’t be opened or saved ({detail})",
+  "@multiRename.tags.write.error.ioDetail": {
+    "sourceHash": "d756740"
+  },
+  "multiRename.tags.write.error.parseDetail": "its tags couldn’t be read ({detail})",
+  "@multiRename.tags.write.error.parseDetail": {
+    "sourceHash": "075ebed"
+  },
+  "multiRename.tags.write.error.writeDetail": "the tags couldn’t be saved ({detail})",
+  "@multiRename.tags.write.error.writeDetail": {
+    "sourceHash": "507cbcf"
+  },
+  "multiRename.tags.write.failedGroup": "{count, plural, one {{countText} file: {reason}} other {{countText} files: {reason}}}",
+  "@multiRename.tags.write.failedGroup": {
+    "sourceHash": "47901a8"
+  },
+  "multiRename.tags.write.repairCover": "Repair cover marker",
+  "@multiRename.tags.write.repairCover": {
+    "sourceHash": "64936c3"
+  },
+  "multiRename.tags.write.repaired": "{count, plural, one {Repaired the cover marker in {countText} file. Write again.} other {Repaired the cover marker in {countText} files. Write again.}}",
+  "@multiRename.tags.write.repaired": {
+    "sourceHash": "e4b12c5"
+  },
+  "multiRename.tags.write.repairFailed": "{count, plural, one {Couldn’t repair the cover marker in {countText} file.} other {Couldn’t repair the cover marker in {countText} files.}}",
+  "@multiRename.tags.write.repairFailed": {
+    "sourceHash": "49863d0"
+  },
   "multiRename.tags.write.changedOnDiskHeading": "Changed on disk since it was read, not written:",
   "@multiRename.tags.write.changedOnDiskHeading": {
     "sourceHash": "1093cd1"

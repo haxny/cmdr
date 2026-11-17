@@ -1,6 +1,7 @@
 /** A fake Tags window state and a view for the Apply panel's tests. */
 
 import { vi } from 'vitest'
+import type { FailedRow } from '#lib/ipc/bindings.js'
 import type { FileChangeView, SideFileChange, TagApplyReport, TagEditorView } from '#lib/tauri-commands/index.js'
 import type { TagEditorState } from './tag-editor-state.svelte'
 import type { LastTagApply } from './last-tag-apply'
@@ -78,6 +79,10 @@ export function fakeState(view: TagEditorView = PANEL_VIEW, reports: TagApplyRep
     writing: false,
     editing: false,
     undoable: null as LastTagApply | null,
+    lastFailures: [] as FailedRow[],
+    repairCoverMarkers: vi.fn(() =>
+      Promise.resolve({ ok: true as const, value: { repaired: [] as string[], failed: [] as FailedRow[] } }),
+    ),
     settled: vi.fn(() => Promise.resolve(true)),
     changes: vi.fn(() => Promise.resolve({ ok: true as const, value: CHANGES })),
     sideFileChanges: vi.fn(() => Promise.resolve({ ok: true as const, value: [] as SideFileChange[] })),

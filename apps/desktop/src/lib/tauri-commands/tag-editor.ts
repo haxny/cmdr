@@ -18,6 +18,7 @@ import {
   type ReplacePreset,
   type ReplacePresetRefusal,
   type ReplaceStep,
+  type RepairReport,
   type RestoreReport,
   type SideFileChange,
   type SideFileSeen,
@@ -50,6 +51,7 @@ export type {
   ReplacePreset,
   ReplacePresetRefusal,
   ReplaceStep,
+  RepairReport,
   RestoreReport,
   SideFileChange,
   SideFileSeen,
@@ -212,6 +214,17 @@ export async function applyTags(
   continues = false,
 ): Promise<TagEditorResult<TagApplyReport>> {
   return result(await commands.applyTags(sessionId, request, continues))
+}
+
+/**
+ * Repairs the damaged cover marker of MP4 files a write refused for it (`damagedCoverMarker`): only that marker is
+ * rewritten; the session keeps its pending edits and shows the picture.
+ */
+export async function repairTagCoverMarkers(
+  sessionId: string,
+  paths: string[],
+): Promise<TagEditorResult<RepairReport>> {
+  return result(await commands.repairTagCoverMarkers(sessionId, paths))
 }
 
 /**

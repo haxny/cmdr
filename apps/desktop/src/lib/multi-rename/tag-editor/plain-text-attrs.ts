@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'svelte/elements'
+import type { HTMLInputAttributes } from 'svelte/elements'
 
 /**
  * Tag values and patterns are names, titles, and regexes, not prose: WebKit's macOS "capitalise words
@@ -11,4 +11,4 @@ export const PLAIN_TEXT_ATTRS = {
   spellcheck: false,
   // The string, so the attribute renders as `="false"` rather than dropping out.
   writingsuggestions: 'false',
-} as const satisfies HTMLAttributes<HTMLElement>
+} as const satisfies HTMLInputAttributes

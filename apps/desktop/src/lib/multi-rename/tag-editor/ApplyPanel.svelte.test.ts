@@ -193,6 +193,26 @@ describe('ApplyPanel', () => {
     expect(listed(root, 'Skipped, not written:')).toEqual(['02.mp3'])
   })
 
+  it('the Review list shows why the last write left files, and Repair cover marker fixes them and lists again', async () => {
+    const damaged = { type: 'damagedCoverMarker', data: { pictures: 1, repairable: true } } as const
+    const fake = {
+      ...fakeState(),
+      lastFailures: [
+        { path: '/b/02.m4a', error: damaged },
+        { path: '/b/03.m4a', error: damaged },
+      ],
+    }
+    const { root } = await mountPanel(fake)
+
+    await press(root, 'Write tags…')
+
+    expect(listed(root, 'Not written:')).toEqual(['2 files: the cover picture in the file has a damaged type marker'])
+    await press(root, 'Repair cover marker')
+    expect(fake.repairCoverMarkers).toHaveBeenCalledWith(['/b/02.m4a', '/b/03.m4a'])
+    expect(fake.changes).toHaveBeenCalledTimes(2)
+    expect(root.textContent).toContain('Repaired the cover marker in 0 files. Write again.')
+  })
+
   it('failed_rows_listed', async () => {
     const fake = fakeState(PANEL_VIEW, [
       applyReport({
@@ -207,11 +227,11 @@ describe('ApplyPanel', () => {
     await press(root, 'Write tags…')
     await press(root, 'Write tags')
     expect(listed(root, 'Not written:')).toEqual([
-      '02.mp3: the file couldn’t be opened or saved',
-      '03.mp3: its tags couldn’t be read',
+      '02.mp3: the file couldn’t be opened or saved (denied)',
+      '03.mp3: its tags couldn’t be read (bad)',
     ])
-    // The OS message stays out of the UI.
-    expect(root.textContent).not.toContain('denied')
+    // An unknown failure shows the library's own message, so the user can say what went wrong.
+    expect(root.textContent).toContain('denied')
   })
 
   it('a file changed on disk is listed, and Read the files again asks before dropping edits', async () => {

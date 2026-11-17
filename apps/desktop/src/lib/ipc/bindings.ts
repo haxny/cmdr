@@ -2403,6 +2403,12 @@ export const commands = {
   undoTagApply: (applyId: string, sessionId: string | null) =>
     typedError<RestoreReport, TagEditorError>(__TAURI_INVOKE('undo_tag_apply', { applyId, sessionId })),
   /**
+   *  Repairs the damaged cover marker of MP4 files a write refused for it (`damagedCoverMarker`): only that
+   *  marker is rewritten, the picture and everything else stay. The session keeps its pending edits.
+   */
+  repairTagCoverMarkers: (sessionId: string, paths: string[]) =>
+    typedError<RepairReport, TagEditorError>(__TAURI_INVOKE('repair_tag_cover_markers', { sessionId, paths })),
+  /**
    *  The last tag write of the session's folder, which ⌘Z undoes: kept for the app's lifetime, so a
    *  Tags window opened later over the same folder still offers it. `None` when there's none.
    */
@@ -18180,6 +18186,9 @@ export type ResticSnapshotMeta = {
   paths: string[]
 }
 
+// What a repair did, per file; paths as the view shows them.
+export type RepairReport = { repaired: string[]; failed: FailedRow[] }
+
 // What a restore did, per file, in the order the files were recorded.
 export type RestoreReport = {
   // Files whose old tags are back.
@@ -22572,6 +22581,21 @@ export type TagError =
    *  managed field. Nothing was written.
    */
   | { type: 'unwritableExtra'; data: string }
+  /**
+   *  An MP4's cover picture has a broken type marker (its `covr` `data` box), so a safe write
+   *  refuses the file, and this write doesn't set or remove the cover, which would replace the
+   *  picture. `repairable`: every such picture is clearly a JPEG or PNG, so
+   *  [`crate::repair_cover_marker`] can fix the marker. Nothing was written.
+   */
+  | {
+      type: 'damagedCoverMarker'
+      data: {
+        // How many pictures have the broken marker.
+        pictures: number
+        // Whether a repair can fix them all.
+        repairable: boolean
+      }
+    }
 
 // A text field the editor manages. The order is the editor's display order.
 export type TagField =

@@ -7,10 +7,10 @@
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
-import type { ContentKind } from '#lib/ipc/bindings.js'
+import type { ContentKind, FailedRow } from '#lib/ipc/bindings.js'
 import { getFirstShiftShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import type { TagApplyReport, TagEditorView } from '#lib/tauri-commands/index.js'
-import { countsOf, outcomeOf, refusalOf, reviewFirstPart } from './apply-outcome'
+import { countsOf, groupFailures, outcomeOf, refusalOf, reviewFirstPart } from './apply-outcome'
 import type { TagEditorState, WriteNowResult } from './tag-editor-state.svelte'
 import { answerWriteAnyway } from './write-anyway'
 import { KIND_LABELS } from './write-kind'
@@ -82,7 +82,12 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
   }
 
   /** How many files were written, and how many weren't (pointing at Review, which lists them). */
-  function showDone(written: number, notWritten: number, after: SummaryPart[] = []): void {
+  function showDone(
+    written: number,
+    notWritten: number,
+    after: SummaryPart[] = [],
+    failures: readonly FailedRow[] = [],
+  ): void {
     const count = { count: written, countText: formatInteger(written) }
     const done: SummaryPart =
       notWritten === 0
@@ -96,19 +101,30 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
               shortcut: getFirstShiftShortcutReactive('tags.review') ?? '',
             },
           }
-    showSummary([done, ...after], after.length > 0 ? 'alert' : 'status')
+    // Why, one line per reason: "12 files: the cover picture in the file has a damaged type marker".
+    const reasons: SummaryPart[] = groupFailures(failures).map((group) => ({
+      key: 'multiRename.tags.write.failedGroup',
+      params: {
+        count: group.rows.length,
+        countText: formatInteger(group.rows.length),
+        reason: tString(group.key, group.params),
+      },
+    }))
+    const parts = [done, ...reasons, ...after]
+    showSummary(parts, after.length > 0 || reasons.length > 0 ? 'alert' : 'status')
   }
 
   /** The summary of every apply of one press (the first, and a "Write anyway"), each file once. */
   function showOutcome(reports: TagApplyReport[], after: SummaryPart[] = []): void {
-    const { written, notWritten } = countsOf(outcomeOf(reports))
-    showDone(written, notWritten, after)
+    const outcome = outcomeOf(reports)
+    const { written, notWritten } = countsOf(outcome)
+    showDone(written, notWritten, after, outcome.failed)
   }
 
   function answerWrite(res: WriteNowResult): void {
     switch (res.kind) {
       case 'done':
-        showDone(res.written, res.failed + res.changedOnDisk)
+        showDone(res.written, res.failed + res.changedOnDisk, [], res.failures)
         break
       case 'wouldDrop':
         dropChoice = {

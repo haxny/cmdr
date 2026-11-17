@@ -2020,6 +2020,42 @@
   "@multiRename.tags.write.error.unwritableExtra": {
     "description": "Shown in the tag editor window: why a file wasn’t written, after its name. Lower case, no full stop."
   },
+  "multiRename.tags.write.error.damagedCover": "the cover picture in the file has a damaged type marker",
+  "@multiRename.tags.write.error.damagedCover": {
+    "description": "Shown in the tag editor window: why a file wasn’t written, after its name or after a count of files. The cover picture inside an MP4 audio file (M4A, M4B) carries a marker saying whether it is a JPEG or a PNG, and that marker is damaged, so the tag editor won’t rewrite the file without losing the picture. A button beside it repairs the marker. Lower case, no full stop."
+  },
+  "multiRename.tags.write.error.damagedCoverUnclear": "the cover picture in the file has a damaged type marker and isn’t clearly a JPEG or PNG, so it can’t be repaired here",
+  "@multiRename.tags.write.error.damagedCoverUnclear": {
+    "description": "Shown in the tag editor window: why a file wasn’t written, after its name or after a count of files. Like the damaged-marker message, but the picture itself doesn’t look like a JPEG or a PNG, so the repair button leaves it alone. Lower case, no full stop."
+  },
+  "multiRename.tags.write.error.ioDetail": "the file couldn’t be opened or saved ({detail})",
+  "@multiRename.tags.write.error.ioDetail": {
+    "description": "Shown in the tag editor window: why a file wasn’t written (a disk or permission problem), after its name. {detail} is the system’s own message, in English, shown as it is. Lower case, no full stop."
+  },
+  "multiRename.tags.write.error.parseDetail": "its tags couldn’t be read ({detail})",
+  "@multiRename.tags.write.error.parseDetail": {
+    "description": "Shown in the tag editor window: why a file wasn’t written, after its name. {detail} is the tag library’s own message, in English, shown as it is. Lower case, no full stop."
+  },
+  "multiRename.tags.write.error.writeDetail": "the tags couldn’t be saved ({detail})",
+  "@multiRename.tags.write.error.writeDetail": {
+    "description": "Shown in the tag editor window: why a file wasn’t written, after its name. {detail} is the tag library’s own message, in English, shown as it is. Lower case, no full stop."
+  },
+  "multiRename.tags.write.failedGroup": "{count, plural, one {{countText} file: {reason}} other {{countText} files: {reason}}}",
+  "@multiRename.tags.write.failedGroup": {
+    "description": "Shown in the tag editor window after a write: one line for all the files that weren’t written for the same reason. {reason} is a reason that starts in lower case, like \"its tags couldn’t be read\", and is already translated."
+  },
+  "multiRename.tags.write.repairCover": "Repair cover marker",
+  "@multiRename.tags.write.repairCover": {
+    "description": "Button in the tag editor window beside the files that weren’t written because the cover picture’s type marker (the part of an MP4 audio file that says whether the picture is a JPEG or a PNG) is damaged. It rewrites only that marker, keeps the picture as it is, and the pending edits stay."
+  },
+  "multiRename.tags.write.repaired": "{count, plural, one {Repaired the cover marker in {countText} file. Write again.} other {Repaired the cover marker in {countText} files. Write again.}}",
+  "@multiRename.tags.write.repaired": {
+    "description": "Shown in the tag editor window after the repair button fixed the damaged cover markers; the edits are still waiting to be written."
+  },
+  "multiRename.tags.write.repairFailed": "{count, plural, one {Couldn’t repair the cover marker in {countText} file.} other {Couldn’t repair the cover marker in {countText} files.}}",
+  "@multiRename.tags.write.repairFailed": {
+    "description": "Shown in the tag editor window when the repair button couldn’t fix the damaged cover marker of some files; nothing in them was changed."
+  },
   "multiRename.tags.write.changedOnDiskHeading": "Changed on disk since it was read, not written:",
   "@multiRename.tags.write.changedOnDiskHeading": {
     "description": "Shown in the tag editor window: heading of the list of files another app changed after the tag editor window read them, so they were left alone."

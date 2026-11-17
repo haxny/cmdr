@@ -10,7 +10,7 @@
     import { formatInteger } from '#lib/intl/number-format.js'
     import { formatUnitList } from '#lib/intl/list-format.js'
     import Button from '#lib/ui/Button.svelte'
-    import { failureKey, failureParams, fileNameOf, type ApplyOutcome } from './apply-outcome'
+    import { fileNameOf, groupFailures, repairablePaths, type ApplyOutcome } from './apply-outcome'
 
     interface Props {
         outcome: ApplyOutcome
@@ -18,22 +18,30 @@
         someUndoable: boolean
         /** Reads every file again (after "changed on disk"). */
         onReload: () => void
+        /** Repairs the damaged cover marker of these files (the failed ones that can be); absent: no button. */
+        onRepair?: (paths: string[]) => void
         /** How a file is named in the lists (its path below the book folder); the bare file name by default. */
         nameOf?: (path: string) => string
     }
 
-    const { outcome, someUndoable, onReload, nameOf = fileNameOf }: Props = $props()
+    const { outcome, someUndoable, onReload, onRepair, nameOf = fileNameOf }: Props = $props()
+    const repairable = $derived(repairablePaths(outcome.failed))
 
     const lists = $derived(
         [
             {
                 heading: 'multiRename.tags.write.failedHeading' as MessageKey,
-                rows: outcome.failed.map((row) =>
-                    tString('multiRename.tags.write.failedRow', {
-                        fileName: nameOf(row.path),
-                        reason: tString(failureKey(row.error), failureParams(row.error)),
-                    }),
-                ),
+                // Files failing for the same reason are one line ("12 files: ..."); a lone one names its file.
+                rows: groupFailures(outcome.failed).map((group) => {
+                    const reason = tString(group.key, group.params)
+                    return group.rows.length === 1
+                        ? tString('multiRename.tags.write.failedRow', { fileName: nameOf(group.rows[0].path), reason })
+                        : tString('multiRename.tags.write.failedGroup', {
+                              count: group.rows.length,
+                              countText: formatInteger(group.rows.length),
+                              reason,
+                          })
+                }),
             },
             {
                 heading: 'multiRename.tags.write.changedOnDiskHeading' as MessageKey,
@@ -81,6 +89,11 @@
             {/each}
         </ul>
     {/each}
+    {#if onRepair && repairable.length > 0}
+        <div>
+            <Button size="mini" onclick={() => { onRepair(repairable) }}>{tString('multiRename.tags.write.repairCover')}</Button>
+        </div>
+    {/if}
     {#if outcome.changedOnDisk.length > 0}
         <div>
             <Button size="mini" onclick={onReload}>{tString('multiRename.tags.write.reload')}</Button>

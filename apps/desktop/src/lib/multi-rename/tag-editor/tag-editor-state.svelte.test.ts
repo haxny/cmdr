@@ -29,6 +29,7 @@ const ipc = vi.hoisted(() => ({
   setCoverFromBytes: vi.fn(),
   setCoverFromPath: vi.fn(),
   previewTagsFromNames: vi.fn(),
+  repairTagCoverMarkers: vi.fn(),
 }))
 vi.mock('#lib/tauri-commands/index.js', () => ipc)
 const warn = vi.hoisted(() => vi.fn())
@@ -785,7 +786,13 @@ describe('writeNow (⌘⏎, ⌘S): writes at once, as the Write dialog’s list 
     await Promise.resolve()
     expect(ipc.applyTags).not.toHaveBeenCalled()
     landed({ ok: true, value: EDITED })
-    expect(await writing).toEqual({ kind: 'done', written: 1, failed: 1, changedOnDisk: 1 })
+    expect(await writing).toEqual({
+      kind: 'done',
+      written: 1,
+      failed: 1,
+      changedOnDisk: 1,
+      failures: [{ path: '/b.mp3', error: { type: 'notSupported' } }],
+    })
     expect(ipc.getTagChanges).toHaveBeenCalledWith('S', 'music')
     expect(ipc.applyTags).toHaveBeenCalledWith(
       'S',
@@ -794,6 +801,24 @@ describe('writeNow (⌘⏎, ⌘S): writes at once, as the Write dialog’s list 
     )
     expect(onWriting).toHaveBeenCalledTimes(1)
     expect(onWriting.mock.invocationCallOrder[0]).toBeLessThan(ipc.applyTags.mock.invocationCallOrder[0])
+  })
+
+  it('keeps why files weren’t written for the Review sheet, until a repair fixes them or a write leaves none', async () => {
+    const damaged = { type: 'damagedCoverMarker', data: { pictures: 1, repairable: true } } as const
+    ipc.applyTags.mockResolvedValueOnce({
+      ok: true,
+      value: report({ written: [], failed: [{ path: '/a.m4a', error: damaged }] }),
+    })
+    ipc.repairTagCoverMarkers.mockResolvedValue({ ok: true, value: { repaired: ['/a.m4a'], failed: [] } })
+    const state = createTagEditorState('S')
+    await state.writeNow()
+    expect(state.lastFailures).toEqual([{ path: '/a.m4a', error: damaged }])
+
+    const repaired = await state.repairCoverMarkers(['/a.m4a'])
+
+    expect(repaired).toEqual({ ok: true, value: { repaired: ['/a.m4a'], failed: [] } })
+    expect(ipc.repairTagCoverMarkers).toHaveBeenCalledWith('S', ['/a.m4a'])
+    expect(state.lastFailures).toEqual([])
   })
 
   it('a file the backend held back for a removal at the write asks for the list, continuing that apply', async () => {
@@ -960,7 +985,7 @@ describe('Audiobookshelf side files (reader.txt, desc.txt) behind the setting', 
     ipc.getSideFileChanges.mockResolvedValue({ ok: true, value: [READER_CREATE] })
     ipc.applyTags.mockResolvedValue({ ok: true, value: report({ sideFilesWritten: ['/b/reader.txt'] }) })
     const state = createTagEditorState('S')
-    expect(await state.writeNow()).toEqual({ kind: 'done', written: 2, failed: 0, changedOnDisk: 0 })
+    expect(await state.writeNow()).toEqual({ kind: 'done', written: 2, failed: 0, changedOnDisk: 0, failures: [] })
     expect(ipc.applyTags).toHaveBeenCalledWith('S', request(true), false)
   })
 
@@ -990,7 +1015,7 @@ describe('Audiobookshelf side files (reader.txt, desc.txt) behind the setting', 
     ipc.getSideFileChanges.mockResolvedValue({ ok: true, value: [READER_CREATE] })
     ipc.applyTags.mockResolvedValue({ ok: true, value: report({ sideFilesHeld: ['/b/reader.txt'] }) })
     const state = createTagEditorState('S')
-    expect(await state.writeNow()).toEqual({ kind: 'done', written: 1, failed: 1, changedOnDisk: 0 })
+    expect(await state.writeNow()).toEqual({ kind: 'done', written: 1, failed: 1, changedOnDisk: 0, failures: [] })
   })
 
   it('a would-drop choice carries whether the press writes side files', async () => {

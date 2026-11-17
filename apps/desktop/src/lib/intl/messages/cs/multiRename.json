@@ -1677,6 +1677,42 @@
   "@multiRename.tags.write.error.unwritableExtra": {
     "sourceHash": "468d4a5"
   },
+  "multiRename.tags.write.error.damagedCover": "obrázek obálky v souboru má poškozenou značku typu",
+  "@multiRename.tags.write.error.damagedCover": {
+    "sourceHash": "6e06b22"
+  },
+  "multiRename.tags.write.error.damagedCoverUnclear": "obrázek obálky v souboru má poškozenou značku typu a nevypadá jako JPEG ani PNG, takže ho tady nelze opravit",
+  "@multiRename.tags.write.error.damagedCoverUnclear": {
+    "sourceHash": "88e422b"
+  },
+  "multiRename.tags.write.error.ioDetail": "soubor nešel otevřít nebo uložit ({detail})",
+  "@multiRename.tags.write.error.ioDetail": {
+    "sourceHash": "d756740"
+  },
+  "multiRename.tags.write.error.parseDetail": "nešly přečíst jeho tagy ({detail})",
+  "@multiRename.tags.write.error.parseDetail": {
+    "sourceHash": "075ebed"
+  },
+  "multiRename.tags.write.error.writeDetail": "tagy nešly uložit ({detail})",
+  "@multiRename.tags.write.error.writeDetail": {
+    "sourceHash": "507cbcf"
+  },
+  "multiRename.tags.write.failedGroup": "{count, plural, one {{countText} soubor: {reason}} few {{countText} soubory: {reason}} many {{countText} souboru: {reason}} other {{countText} souborů: {reason}}}",
+  "@multiRename.tags.write.failedGroup": {
+    "sourceHash": "47901a8"
+  },
+  "multiRename.tags.write.repairCover": "Opravit značku obálky",
+  "@multiRename.tags.write.repairCover": {
+    "sourceHash": "64936c3"
+  },
+  "multiRename.tags.write.repaired": "{count, plural, one {Značka obálky opravena v {countText} souboru. Zapiš znovu.} few {Značka obálky opravena ve {countText} souborech. Zapiš znovu.} many {Značka obálky opravena ve {countText} souboru. Zapiš znovu.} other {Značka obálky opravena ve {countText} souborech. Zapiš znovu.}}",
+  "@multiRename.tags.write.repaired": {
+    "sourceHash": "e4b12c5"
+  },
+  "multiRename.tags.write.repairFailed": "{count, plural, one {Značku obálky v {countText} souboru se nepodařilo opravit.} few {Značku obálky ve {countText} souborech se nepodařilo opravit.} many {Značku obálky ve {countText} souboru se nepodařilo opravit.} other {Značku obálky ve {countText} souborech se nepodařilo opravit.}}",
+  "@multiRename.tags.write.repairFailed": {
+    "sourceHash": "49863d0"
+  },
   "multiRename.tags.write.changedOnDiskHeading": "Od načtení změněno na disku, nezapsáno:",
   "@multiRename.tags.write.changedOnDiskHeading": {
     "sourceHash": "1093cd1"
