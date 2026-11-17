@@ -2227,10 +2227,41 @@
   },
   "multiRename.tags.choices.item": "{value} ({countText})",
   "@multiRename.tags.choices.item": {
-    "description": "One entry in the list of values of a «multiple values» row in the tag editor window: a value the files hold and, in brackets, how many files have exactly it. Picking it sets it on every file.",
+    "description": "One entry in the list of values of a «multiple values» row in the tag editor window: a value the files hold and, in brackets, how many files have exactly it. Picking it puts it in the box being edited.",
     "placeholders": {
       "value": "the tag value, like an album title; several values of a multi-value tag are already joined with semicolons",
       "countText": "how many files have exactly this value, ready to drop into the text (for example 1,234)"
+    }
+  },
+  "multiRename.tags.choices.change": "Change…",
+  "@multiRename.tags.choices.change": {
+    "description": "Button in the list of values of a tag in the tag editor window: renames the highlighted value, on every file that holds it. Changes nothing in the files until Write."
+  },
+  "multiRename.tags.choices.changeTo": "Change “{value}” to:",
+  "@multiRename.tags.choices.changeTo": {
+    "description": "Label of the text box that opens in the list of values of a tag in the tag editor window, to type the new text for one value. {value} is the value being changed.",
+    "placeholders": {
+      "value": "The value being renamed, as the files hold it."
+    }
+  },
+  "multiRename.tags.choices.changeCount": "{count, plural, one {Changes {countText} file} other {Changes {countText} files}}",
+  "@multiRename.tags.choices.changeCount": {
+    "description": "Shown beside the text box for renaming a value in the tag editor window: how many files hold that value and will get the new text. Nothing is written until Write.",
+    "placeholders": {
+      "count": "Number of files.",
+      "countText": "The number of files with thousands separators."
+    }
+  },
+  "multiRename.tags.choices.changeApply": "Change",
+  "@multiRename.tags.choices.changeApply": {
+    "description": "Button in the tag editor window that applies the new text of a renamed value, as a change waiting to be written."
+  },
+  "multiRename.tags.choices.useTicked": "{count, plural, =0 {Use highlighted} one {Use {countText} ticked} other {Use {countText} ticked}}",
+  "@multiRename.tags.choices.useTicked": {
+    "description": "Button in the list of values of a tag that holds several values (artists, genres) in the tag editor window: puts the ticked values, or the highlighted one when none is ticked, into the box being edited.",
+    "placeholders": {
+      "count": "Number of ticked values.",
+      "countText": "The number with thousands separators."
     }
   },
   "multiRename.tags.choices.empty": "‹empty›",

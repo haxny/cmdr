@@ -105,7 +105,8 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   every key but ⌘⏎ / ⌘S / ⌘⇧S (which the value box commits first) while a value is typed (⌘Z stays the box's text undo),
   and Enter on a focused control. "A dialog is open" is one check for every road (keys, menu keys, ⌘A / ⌘⇧A, ⌘X / ⌘C /
   ⌘V): `hasDialog()` is the content's own dialogs or any `role="dialog"` in the page (`dialogIsOpen`, which the panes
-  use too), so the Values… popover holds them all back; in its list only a plain Enter or Space picks. While a write at
+  use too), so the Values… popover holds them all back; in its list a plain Enter or Space acts (a pick, or on a
+  multi-value field a tick and then the ticked list), F2 renames the value, Esc closes the list only. While a write at
   once runs, only `tags.play` runs: its answer may open a dialog, and two must never be up at once. Clean up (⇧F5,
   `tags.cleanUp`) is not in the plan's key list: it holds the one-press tools the old bar had (Remove diacritics,
   Renumber, Strip track prefix, Album artist = Artist, Narrator from text, Clear title = album, Disc from folder, Keep
@@ -288,3 +289,15 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   comes with the Czech locale port). `sync-locale-keys.ts` copies a plural message's English branches only, so the extra
   CLDR categories i18n-plural asks for (`many` in es, fr, pt; `few` and `many` in ru, for
   `multiRename.tags.clearField.some`) are English copies added by hand: deliberate, not stale.
+
+- **Values… fills the box, never commits.** A pick (or the ticked list of a multi-value field) goes into the open value
+  box through `TagValueEditor.setText`, and with no box open the cursor row's box opens holding it; Enter then makes it
+  an edit and Write writes it. The list and its button carry `data-tag-choices`, which the box's `keepsOpen` reads so a
+  focus move to them isn't a click away (the button's mousedown is prevented: WebKit gives a clicked button no focus).
+  «Change…» renames one whole value through the Replace tool (`^value$`, regex, case-sensitive, in the scope Replace
+  uses, `$` doubled in the replacement): ONE pending edit, ⌘Z undoes it; it also changes that value inside lists, so its
+  file count can be lower than the files it touches. A combination of values has no «Change…».
+- **Tab in a value box** (`TagValueEditor` `onTab`) commits and opens the next (⇧Tab: previous) row's box, in the Tracks
+  pane the same cell of the next editable track; past an end the list keeps focus. Without it the browser's Tab went to
+  the next control in the DOM, the cover area, which follows the box. The box is keyed by row, so a new one is a new
+  box.

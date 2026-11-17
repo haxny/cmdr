@@ -1859,6 +1859,26 @@
     "sourceHash": "d2d9b66",
     "sameAsSourceJustification": "Placeholders with brackets; nothing translatable."
   },
+  "multiRename.tags.choices.change": "Změnit…",
+  "@multiRename.tags.choices.change": {
+    "sourceHash": "a6b4705"
+  },
+  "multiRename.tags.choices.changeTo": "Změnit „{value}“ na:",
+  "@multiRename.tags.choices.changeTo": {
+    "sourceHash": "173bf4c"
+  },
+  "multiRename.tags.choices.changeCount": "{count, plural, one {Změní {countText} soubor} few {Změní {countText} soubory} many {Změní {countText} souboru} other {Změní {countText} souborů}}",
+  "@multiRename.tags.choices.changeCount": {
+    "sourceHash": "059209a"
+  },
+  "multiRename.tags.choices.changeApply": "Změnit",
+  "@multiRename.tags.choices.changeApply": {
+    "sourceHash": "c0bf75b"
+  },
+  "multiRename.tags.choices.useTicked": "{count, plural, =0 {Použít zvýrazněnou} one {Použít {countText} zaškrtnutou} few {Použít {countText} zaškrtnuté} many {Použít {countText} zaškrtnuté} other {Použít {countText} zaškrtnutých}}",
+  "@multiRename.tags.choices.useTicked": {
+    "sourceHash": "d629e05"
+  },
   "multiRename.tags.choices.empty": "‹prázdné›",
   "@multiRename.tags.choices.empty": {
     "sourceHash": "d58e123"

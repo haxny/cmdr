@@ -58,6 +58,11 @@
          * page (the cover area), leaving the field list.
          */
         onTab?: (backwards: boolean) => void
+        /**
+         * Whether focus moving to `to` is the pane's own helper (the value picker) rather than a click away: the box then
+         * stays open and doesn't commit, so a pick can fill it.
+         */
+        keepsOpen?: (to: EventTarget | null) => boolean
     }
 
     const {
@@ -74,6 +79,7 @@
         onCommit,
         onClose,
         onTab,
+        keepsOpen,
     }: Props = $props()
 
     const log = getAppLogger('tagEditor')
@@ -199,7 +205,7 @@
      * dialog took it (the box stays open with its text and hint behind the dialog).
      */
     function onblur(e: FocusEvent): void {
-        if (done) return
+        if (done || keepsOpen?.(e.relatedTarget) === true) return
         const why = refusal(draft)
         if (why === null) {
             finish(true, e.relatedTarget === null)
@@ -216,6 +222,22 @@
      * Something else is about to act (a key of the bar, a tool): sends the text as Enter does and closes the box, or,
      * when the text can't be sent, keeps it open with the hint and answers `false`, so the caller doesn't act.
      */
+    /** Puts `text` in the box (a pick from the value list), caret at its end, and takes focus back. Nothing is sent. */
+    export function setText(text: string): void {
+        untouched = false
+        draft = text
+        hint = refusal(text)
+        void tick().then(() => {
+            box?.focus()
+            box?.setSelectionRange(text.length, text.length)
+        })
+    }
+
+    /** Takes focus back into the box (the value list closed). */
+    export function focusBox(): void {
+        box?.focus()
+    }
+
     export function commit(): boolean {
         if (done) return true
         return tryCommit()

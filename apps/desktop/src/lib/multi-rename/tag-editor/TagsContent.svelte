@@ -270,6 +270,30 @@
     const runScoped: RunScoped = (call) => runScopedFrom(undefined, call)
 
     /**
+     * «Change…» in a value list: the value `from` becomes `to` in `field`, on the files that hold it, in the scope Replace
+     * works in. The Replace tool with the whole value as the search: one ordinary pending edit, undone with ⌘Z.
+     */
+    async function replaceValue({ field, from, to }: { field: TagField; from: string; to: string }): Promise<void> {
+        await runScoped((scope) =>
+            tags
+                .textTool(
+                    {
+                        kind: 'replace',
+                        fields: [field],
+                        search: `^${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+                        // `$` is a group reference in a regex replacement: `$$` is a literal one.
+                        replace: to.replaceAll('$', '$$$$'),
+                        caseSensitive: true,
+                        firstOnly: false,
+                        regex: true,
+                    },
+                    scope,
+                )
+                .then(() => true),
+        )
+    }
+
+    /**
      * [`runScoped`] on `taken`, the scope read when the edit started (an Album box's commit), so a click that blurs
      * the box and changes the selection in the same event never redirects the value; `undefined` reads it now. A
      * selection that vanished meanwhile still refuses.
@@ -558,6 +582,7 @@
                     onEdit={(edits: TagEdit[]) => editAlbum(edits)}
                     onClear={(target) => void clearTarget(target)}
                     onSwitchPane={() => { panes.switchPane() }}
+                    onReplaceValue={(change: { field: TagField; from: string; to: string }) => void replaceValue(change)}
                     isEcho={(id: TagsCommandId) => isEcho(id, 'keyboard')}
                     cover={coverGroup}
                 />

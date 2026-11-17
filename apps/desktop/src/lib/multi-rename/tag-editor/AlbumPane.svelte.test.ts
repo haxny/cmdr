@@ -256,7 +256,7 @@ describe('AlbumPane keys', () => {
 })
 
 describe('AlbumPane row actions', () => {
-  it('Values… on a «multiple values» cursor row sets the picked value on every file', async () => {
+  it('Values… on a «multiple values» cursor row puts the picked value in the row’s box, sending nothing yet', async () => {
     const { root, onEdit } = await mountPane({ cursor: 1 })
     root.querySelector<HTMLButtonElement>('button[aria-label="Album values"]')?.click()
     await tick()
@@ -265,7 +265,9 @@ describe('AlbumPane row actions', () => {
     expect(option?.textContent.trim()).toBe('Book two (1)')
     option?.click()
     await tick()
-    expect(onEdit).toHaveBeenCalledWith([{ kind: 'setAll', field: 'album', values: ['Book two'] }])
+    await tick()
+    expect(onEdit).not.toHaveBeenCalled()
+    expect(root.querySelector<HTMLInputElement>('.tag-value-editor')?.value).toBe('Book two')
   })
 
   it('a row with one value has no Values… button, and read-only locks Clear', async () => {
@@ -451,5 +453,60 @@ describe('AlbumPane composition, Shift and multiple values', () => {
     }
     expect(editorOf(root)).toBe(box)
     expect(onClear).not.toHaveBeenCalled()
+  })
+})
+
+describe('AlbumPane value list', () => {
+  const choicesButton = (root: HTMLElement) =>
+    root.querySelector<HTMLButtonElement>('button[aria-label="Album values"]')
+  const optionsOpen = () => [...document.querySelectorAll<HTMLElement>('.choices [role="option"]')]
+
+  it('a pick fills the open box and leaves it open, with nothing sent', async () => {
+    const { root, list, onEdit } = await mountPane({ cursor: 1 })
+    await press(list, 'F2')
+    const box = editorOf(root)
+    if (!box) throw new Error('no editor')
+    // Focus moving to the picker's button is no click away: the box keeps its text and stays open.
+    box.dispatchEvent(new FocusEvent('blur', { relatedTarget: choicesButton(root) }))
+    choicesButton(root)?.click()
+    await tick()
+    expect(editorOf(root)).not.toBeNull()
+    expect(onEdit).not.toHaveBeenCalled()
+
+    optionsOpen()[1]?.click()
+    await tick()
+    await tick()
+
+    expect(onEdit).not.toHaveBeenCalled()
+    expect(editorOf(root)?.value).toBe('Book two')
+    expect(document.activeElement).toBe(editorOf(root))
+  })
+
+  it('with no box open the pick opens the row’s box holding the value; Enter then sends it', async () => {
+    const { root, onEdit } = await mountPane({ cursor: 1 })
+    choicesButton(root)?.click()
+    await tick()
+
+    optionsOpen()[0]?.click()
+    await tick()
+    await tick()
+
+    expect(onEdit).not.toHaveBeenCalled()
+    const box = editorOf(root)
+    expect(box?.value).toBe('Book one')
+    if (!box) throw new Error('no editor')
+    await press(box, 'Enter')
+    expect(onEdit).toHaveBeenCalledWith([{ kind: 'setAll', field: 'album', values: ['Book one'] }])
+  })
+
+  it('Escape closes only the list: the box stays open', async () => {
+    const { root, list } = await mountPane({ cursor: 1 })
+    await press(list, 'F2')
+    choicesButton(root)?.click()
+    await tick()
+    await press(optionsOpen()[0] as HTMLElement, 'Escape')
+    await tick()
+    expect(optionsOpen()).toHaveLength(0)
+    expect(editorOf(root)).not.toBeNull()
   })
 })

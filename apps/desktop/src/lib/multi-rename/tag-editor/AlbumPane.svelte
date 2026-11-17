@@ -10,7 +10,7 @@
      * header says "5 of 42 tracks", and so does the editor's name). The cursor row's Clear and Values… sit under the
      * list; the cover is the last group, inside the list's scroll after the rows.
      */
-    import type { Snippet } from 'svelte'
+    import { tick, type Snippet } from 'svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import type { SharedRow, TagField } from '#lib/ipc/bindings.js'
@@ -23,7 +23,15 @@
     import { FIELD_LABELS } from './field-labels'
     import { editorBox, needsLargeEditor, onResize, paneCursorMove, revealRow, visibleRowCount, type EditorPlace } from './pane-cursor'
     import './tag-pane.css'
-    import { formatFieldValue, isMultiLineField, multipleText, parseSharedEdit, sharedEditHint } from './shared-field-input'
+    import {
+        MULTI_SEPARATOR,
+        formatFieldValue,
+        isMultiLineField,
+        isMultiValueField,
+        multipleText,
+        parseSharedEdit,
+        sharedEditHint,
+    } from './shared-field-input'
     import { useScrollBoxSize, type ScrollBoxSize } from '#lib/utils/scroll-box-size-action.js'
     import TagValueEditor from './TagValueEditor.svelte'
     import type { TagsCommandId } from './tags-function-keys'
@@ -48,6 +56,8 @@
         /** Delete or Backspace on the cursor row: empties the field, in the scope Clear works in, without asking. */
         onClear: (target: { field: TagField; path: string | null }) => void
         onSwitchPane: () => void
+        /** «Change…» in a row's value list: renames the value `from` to `to` on the files that hold it (a pending edit). */
+        onReplaceValue?: (change: { field: TagField; from: string; to: string }) => void
         /** Whether this key press is the echo of one the native menu already delivered (`createTagsKeyEcho`). */
         isEcho?: (id: TagsCommandId) => boolean
         /** The cover group, last in the pane's scroll. */
@@ -65,6 +75,7 @@
         onEdit,
         onClear,
         onSwitchPane,
+        onReplaceValue,
         isEcho,
         cover,
     }: Props = $props()
@@ -137,7 +148,7 @@
         list?.focus()
     }
 
-    let editor = $state<{ commit: () => boolean }>()
+    let editor = $state<{ commit: () => boolean; setText: (text: string) => void; focusBox: () => void }>()
 
     /**
      * Before another command acts: sends the open box's text and closes it. `false` when the text can't be sent; the
@@ -168,6 +179,24 @@
         // A typed character starts a fresh text, so only an opened value that is long gets the large panel.
         const large = seed === undefined && cell !== undefined && cell !== null && needsLargeEditor(cell, row.text)
         editing = { field: row.field, place, seed, large }
+    }
+
+    /**
+     * A pick from the value list: the open box takes the values as its text (the box stays open, focus returns to it);
+     * with no box open the cursor row's box opens with them. Nothing is sent: Enter commits it, as for typed text, and
+     * Write writes it.
+     */
+    function fillBox(field: TagField, values: string[]): void {
+        const text = values.join(MULTI_SEPARATOR)
+        if (editing !== null && editing.field !== field && !(editor?.commit() ?? true)) return
+        if (editing === null || editing.field !== field) openEditor(at)
+        void tick().then(() => { editor?.setText(text) })
+    }
+
+    /** The value list closed: focus goes back to the box it fills, or to the list when none is open. */
+    function backToBox(): void {
+        if (editing !== null && editor) editor.focusBox()
+        else list?.focus()
     }
 
     /** Tab in a box: the next (⇧Tab: previous) row's box opens; past either end the list just keeps focus. */
@@ -321,6 +350,7 @@
                 onCommit={(typed: string) => commit(row, typed)}
                 onClose={closeEditor}
                 onTab={(backwards: boolean) => { editNeighbour(backwards) }}
+                keepsOpen={(to: EventTarget | null) => to instanceof Element && to.closest('[data-tag-choices]') !== null}
             />
             {/key}
         {/if}
@@ -341,7 +371,10 @@
                     field={row.label}
                     choices={row.choices}
                     disabled={!editable}
-                    onPick={(values: string[]) => { void onEdit([{ kind: 'setAll', field: row.field, values }]) }}
+                    multi={isMultiValueField(row.field)}
+                    onPick={(values: string[]) => { fillBox(row.field, values) }}
+                    onChange={onReplaceValue === undefined ? undefined : (change: { from: string; to: string }) => { onReplaceValue({ field: row.field, ...change }) }}
+                    onClosed={backToBox}
                 />
             {/if}
             <Button

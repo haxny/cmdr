@@ -509,6 +509,33 @@ describe('TagsContent', () => {
     expect(state.textTool).toHaveBeenCalledWith(expect.objectContaining({ kind: 'replace' }), ['/b/02.mp3'])
   })
 
+  it('«Change…» in a row’s value list renames that whole value through the Replace tool, in the selected tracks', async () => {
+    const { root, state } = await mountTab()
+    await toggleTrack(root, '/b/02.mp3')
+    root.querySelector<HTMLButtonElement>('button[aria-label="Album values"]')?.click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const first = document.querySelector<HTMLElement>('.choices [role="option"]')
+    if (!first) throw new Error('no option')
+    await press(first, 'F2')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const input = byId<HTMLInputElement>(document.body, 'tag-choices-change')
+    await typeInto(input, 'Kniha $1 (a.b)')
+    await press(input, 'Enter')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(state.textTool).toHaveBeenCalledWith(
+      {
+        kind: 'replace',
+        fields: ['album'],
+        search: '^Book one$',
+        replace: 'Kniha $$1 (a.b)',
+        caseSensitive: true,
+        firstOnly: false,
+        regex: true,
+      },
+      ['/b/02.mp3'],
+    )
+  })
+
   it.each([
     { kind: 'badRegex' },
     { kind: 'badMask', error: { type: 'unclosed', at: 0 } },
@@ -647,7 +674,7 @@ describe('TagsContent with tracks selected', () => {
       { kind: 'setOne', path: '/b/02.mp3', field: 'album', values: ['Dracula'] },
       { kind: 'setOne', path: '/b/04.mp3', field: 'album', values: ['Dracula'] },
     ])
-    root.querySelector<HTMLButtonElement>('.row-actions button:last-child')?.click()
+    root.querySelector<HTMLButtonElement>('.row-actions > button:last-child')?.click()
     await settle()
     expect(state.edit).toHaveBeenLastCalledWith([
       { kind: 'setOne', path: '/b/02.mp3', field: 'album', values: [] },
