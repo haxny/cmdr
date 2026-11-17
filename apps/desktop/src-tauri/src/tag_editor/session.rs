@@ -209,9 +209,11 @@ fn code_of(error: &TagError) -> ReadErrorCode {
         TagError::NotSupported => ReadErrorCode::Unsupported,
         TagError::Io(..) => ReadErrorCode::Io,
         TagError::Parse(_) => ReadErrorCode::Parse,
-        TagError::Write(_) | TagError::BadDate(_) | TagError::WouldDrop(_) | TagError::UnwritableExtra(_) => {
-            ReadErrorCode::Unreadable
-        }
+        TagError::Write(_)
+        | TagError::BadDate(_)
+        | TagError::WouldDrop(_)
+        | TagError::UnwritableExtra(_)
+        | TagError::DamagedCoverMarker { .. } => ReadErrorCode::Unreadable,
     }
 }
 

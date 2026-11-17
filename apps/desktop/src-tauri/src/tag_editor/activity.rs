@@ -1,13 +1,16 @@
 //! What the Tags window did, in the log: one `info` line per user action (counts and durations),
-//! `debug` for the detail. ❌ Never a path or a tag value: errors go in by kind only (a
-//! `TagError::Write` message can quote a value).
+//! `debug` for the detail, `warn` for every refusal and every file not written. A path, an error
+//! message (a `TagError::Write` message can quote a tag value), and a file's name only go in
+//! marked with `LogPrivate`, so an error report hashes them; never bare.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::time::Instant;
 
-use cmdr_tags::{RestoreReport, TagError};
+use cmdr_fs::log_private::LogPrivate;
+use cmdr_tags::{RestoreReport, TagError, format_of};
 
-use super::apply::TagApplyReport;
+use super::apply::{FailedRow, TagApplyReport};
 use super::session::{FileChangeView, TagEditorError};
 use super::view::TagEditorView;
 
@@ -70,6 +73,7 @@ pub(crate) fn applied(result: &Result<TagApplyReport, TagEditorError>, started: 
     if !report.failed.is_empty() {
         let by_kind = counts(report.failed.iter().map(|row| tag_error_kind(&row.error)));
         log::debug!(target: LOG_TARGET, "apply: not written, by kind: {by_kind:?}");
+        log_failures(&report.failed);
     }
     if report.undo_unavailable {
         log::info!(target: LOG_TARGET, "apply: this write can't be undone");
@@ -93,7 +97,87 @@ pub(crate) fn undone(result: &Result<RestoreReport, TagEditorError>, started: In
 }
 
 fn refused(action: &str, error: &TagEditorError, ms: u128) {
-    log::info!(target: LOG_TARGET, "{action}: refused ({}), in {ms} ms", error_kind(error));
+    log::warn!(
+        target: LOG_TARGET,
+        "{action}: refused ({}){}, in {ms} ms",
+        error_kind(error),
+        detail_of(error)
+    );
+}
+
+/// A call that answered with an error and logs nothing else (the IPC commands without an activity line):
+/// one `warn` with what it was and why.
+pub(crate) fn refused_call(action: &str, error: &TagEditorError) {
+    log::warn!(target: LOG_TARGET, "{action}: refused ({}){}", error_kind(error), detail_of(error));
+}
+
+/// The typed detail an error carries, marked (it can quote a tag value or a path); empty when it has none.
+fn detail_of(error: &TagEditorError) -> String {
+    match error {
+        TagEditorError::Undo { error } => format!(": {:?}", LogPrivate::name(&error.to_string())),
+        TagEditorError::BadPattern { error } => format!(": {:?}", LogPrivate::name(&format!("{error:?}"))),
+        TagEditorError::BadMask { error } => format!(": {:?}", LogPrivate::name(&format!("{error:?}"))),
+        _ => String::new(),
+    }
+}
+
+/// How many files of one reason get their own line; the rest are counted.
+const FILES_LOGGED_PER_REASON: usize = 3;
+
+/// Every file not written, at `warn`: its path, the error's kind and full message, the format, and the size.
+/// Files failing for the same reason (kind and message) log the first few in full, then one
+/// `[+N identical suppressed]` line, so a folder of 300 tracks doesn't write 300 lines.
+fn log_failures(failed: &[FailedRow]) {
+    let mut seen: BTreeMap<(&'static str, String), usize> = BTreeMap::new();
+    for row in failed {
+        let reason = (tag_error_kind(&row.error), row.error.to_string());
+        let count = seen.entry(reason.clone()).or_default();
+        *count += 1;
+        if *count > FILES_LOGGED_PER_REASON {
+            continue;
+        }
+        let path = Path::new(&row.path);
+        let format = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(format_of)
+            .map_or_else(|| "unknown".to_owned(), |format| format!("{format:?}"));
+        let size = std::fs::metadata(path).map_or_else(|e| format!("unknown ({})", e.kind()), |m| m.len().to_string());
+        log::warn!(
+            target: LOG_TARGET,
+            "apply: not written: path={:?} kind={} format={format} size={size} message={:?}",
+            LogPrivate::file_path(path),
+            reason.0,
+            LogPrivate::name(&reason.1)
+        );
+    }
+    for ((kind, message), count) in &seen {
+        if *count > FILES_LOGGED_PER_REASON {
+            log::warn!(
+                target: LOG_TARGET,
+                "apply: not written: kind={kind} message={:?} [+{} identical suppressed]",
+                LogPrivate::name(message),
+                count - FILES_LOGGED_PER_REASON
+            );
+        }
+    }
+}
+
+/// After repairing damaged cover markers.
+pub(crate) fn repaired(result: &Result<super::repair::RepairReport, TagEditorError>, started: Instant) {
+    let ms = started.elapsed().as_millis();
+    match result {
+        Ok(report) => {
+            log::info!(
+                target: LOG_TARGET,
+                "repair cover marker: {} repaired, {} failed, in {ms} ms",
+                report.repaired.len(),
+                report.failed.len()
+            );
+            log_failures(&report.failed);
+        }
+        Err(error) => refused("repair cover marker", error, ms),
+    }
 }
 
 fn counts<'a>(kinds: impl Iterator<Item = &'a str>) -> BTreeMap<&'a str, usize> {
@@ -140,5 +224,6 @@ fn tag_error_kind(error: &TagError) -> &'static str {
         TagError::BadDate(_) => "badDate",
         TagError::WouldDrop(_) => "wouldDrop",
         TagError::UnwritableExtra(_) => "unwritableExtra",
+        TagError::DamagedCoverMarker { .. } => "damagedCoverMarker",
     }
 }

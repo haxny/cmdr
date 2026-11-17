@@ -281,6 +281,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::tag_editor::get_side_file_changes,
                     crate::commands::tag_editor::apply_tags,
                     crate::commands::tag_editor::undo_tag_apply,
+                    crate::commands::tag_editor::repair_tag_cover_markers,
                     crate::commands::tag_editor::last_tag_apply,
                     crate::commands::tag_editor::close_tag_editor,
                     crate::commands::tag_editor::list_cover_candidates,

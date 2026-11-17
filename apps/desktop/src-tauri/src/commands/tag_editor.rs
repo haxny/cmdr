@@ -26,6 +26,7 @@ use crate::tag_editor::last_apply::{LastTagApply, last_of};
 use crate::tag_editor::playback::{
     AppChoice, PlayerOpened, audio_url, choose_player, open_in_player, player_choices, player_targets, release,
 };
+use crate::tag_editor::repair::{RepairReport, repair_cover_markers};
 use crate::tag_editor::replace_presets::{
     MAX_PRESETS, REPLACE_PRESETS, ReplacePreset, ReplacePresetRefusal, delete_in as delete_replace_preset_in,
     save_in as save_replace_preset_in, seed_in as seed_replace_presets_in,
@@ -49,6 +50,16 @@ const COVER_READ_STALL_LIMIT: std::time::Duration = std::time::Duration::from_se
 const PASTE_CONVERT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 /// How long a thumbnail's decode and resize may take (CPU, growing with the picture).
 const THUMBNAIL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Awaits `call`, and logs a refusal at `warn` (for the commands that have no activity line of their own), so no
+/// tag-editor call ends in a silent failure.
+async fn logged<T>(action: &str, call: impl Future<Output = Result<T, TagEditorError>>) -> Result<T, TagEditorError> {
+    let result = call.await;
+    if let Err(error) = &result {
+        activity::refused_call(action, error);
+    }
+    result
+}
 
 /// Runs blocking `work` off the IPC thread.
 async fn blocking<T: Send + 'static>(
@@ -175,7 +186,11 @@ pub async fn set_tag_view_scope(
     session_id: String,
     paths: Option<Vec<String>>,
 ) -> Result<TagEditorView, TagEditorError> {
-    blocking(move || set_view_scope(&session_id, paths)).await
+    logged(
+        "set_tag_view_scope",
+        blocking(move || set_view_scope(&session_id, paths)),
+    )
+    .await
 }
 
 /// Runs a tool over the tracks at `scope` (their paths), or over the whole session for `None`.
@@ -258,7 +273,11 @@ pub async fn preview_tags_from_names(
     pattern: NamePattern,
     scope: Option<Vec<String>>,
 ) -> Result<Vec<NamePreviewRow>, TagEditorError> {
-    blocking(move || preview_names(&session_id, pattern, scope)).await
+    logged(
+        "preview_tags_from_names",
+        blocking(move || preview_names(&session_id, pattern, scope)),
+    )
+    .await
 }
 
 /// What a write as `kind` would change, per file, including what the kind removes.
@@ -279,7 +298,11 @@ pub async fn get_tag_changes(session_id: String, kind: ContentKind) -> Result<Ve
 #[tauri::command]
 #[specta::specta]
 pub async fn get_side_file_changes(session_id: String) -> Result<Vec<SideFileChange>, TagEditorError> {
-    blocking(move || side_file_changes(&session_id)).await
+    logged(
+        "get_side_file_changes",
+        blocking(move || side_file_changes(&session_id)),
+    )
+    .await
 }
 
 /// Writes the changed files. `continues`: this is a "Write anyway" after a press that wrote, so
@@ -324,6 +347,21 @@ pub async fn undo_tag_apply(
     .await
 }
 
+/// Repairs the damaged cover marker of MP4 files a write refused for it (`damagedCoverMarker`): only that
+/// marker is rewritten, the picture and everything else stay. The session keeps its pending edits.
+#[tauri::command]
+#[specta::specta]
+pub async fn repair_tag_cover_markers(session_id: String, paths: Vec<String>) -> Result<RepairReport, TagEditorError> {
+    blocking(move || {
+        let _writing = at_quit::writing();
+        let started = Instant::now();
+        let result = repair_cover_markers(&session_id, &paths);
+        activity::repaired(&result, started);
+        result
+    })
+    .await
+}
+
 /// The last tag write of the session's folder, which ⌘Z undoes: kept for the app's lifetime, so a
 /// Tags window opened later over the same folder still offers it. `None` when there's none.
 #[tauri::command]
@@ -344,7 +382,7 @@ pub async fn close_tag_editor(session_id: String) {
 #[tauri::command]
 #[specta::specta]
 pub async fn tag_track_audio_url(session_id: String, path: String) -> Result<String, TagEditorError> {
-    blocking(move || audio_url(&session_id, &path)).await
+    logged("tag_track_audio_url", blocking(move || audio_url(&session_id, &path))).await
 }
 
 /// Ends a URL `tag_track_audio_url` gave. Closing the tag session ends all of them.
@@ -365,7 +403,11 @@ pub async fn open_tags_in_player(
     paths: Vec<String>,
     player: String,
 ) -> Result<PlayerOpened, TagEditorError> {
-    blocking(move || open_in_player(&app, player_targets(&session_id, &paths)?, &player)).await
+    logged(
+        "open_tags_in_player",
+        blocking(move || open_in_player(&app, player_targets(&session_id, &paths)?, &player)),
+    )
+    .await
 }
 
 /// The apps that can open the session's tracks (the system default first), plus `player`'s app when
@@ -373,14 +415,18 @@ pub async fn open_tags_in_player(
 #[tauri::command]
 #[specta::specta]
 pub async fn tag_player_choices(session_id: String, player: String) -> Result<Vec<AppChoice>, TagEditorError> {
-    blocking(move || player_choices(&session_id, &player)).await
+    logged(
+        "tag_player_choices",
+        blocking(move || player_choices(&session_id, &player)),
+    )
+    .await
 }
 
 /// Asks the user for a player app with the system's open panel; `None` when they cancel.
 #[tauri::command]
 #[specta::specta]
 pub async fn choose_tag_player(app: tauri::AppHandle) -> Result<Option<AppChoice>, TagEditorError> {
-    choose_player(&app).await
+    logged("choose_tag_player", choose_player(&app)).await
 }
 
 /// The folder the session's tracks share, when its files are on the local disk.
@@ -397,7 +443,11 @@ fn local_folder(session_id: &str) -> Result<std::path::PathBuf, TagEditorError> 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_cover_candidates(session_id: String) -> Result<Vec<CoverCandidate>, TagEditorError> {
-    blocking(move || candidates_in(&local_folder(&session_id)?)).await
+    logged(
+        "list_cover_candidates",
+        blocking(move || candidates_in(&local_folder(&session_id)?)),
+    )
+    .await
 }
 
 /// Gives every file the cover image `file_name` of the session's folder.
@@ -421,7 +471,11 @@ pub async fn set_cover_from_file(session_id: String, file_name: String) -> Resul
 #[tauri::command]
 #[specta::specta]
 pub async fn get_cover_image(session_id: String, key: Option<String>) -> Result<Option<String>, TagEditorError> {
-    blocking(move || image_of(&session_id, key.as_deref())).await
+    logged(
+        "get_cover_image",
+        blocking(move || image_of(&session_id, key.as_deref())),
+    )
+    .await
 }
 
 /// Every distinct cover of the session's readable files with how many carry it, the most common
@@ -429,7 +483,7 @@ pub async fn get_cover_image(session_id: String, key: Option<String>) -> Result<
 #[tauri::command]
 #[specta::specta]
 pub async fn list_tag_covers(session_id: String) -> Result<Vec<CoverChoice>, TagEditorError> {
-    blocking(move || list_covers(&session_id)).await
+    logged("list_tag_covers", blocking(move || list_covers(&session_id))).await
 }
 
 /// Gives every file the cover `key` names, in memory: a change listed for Write, nothing written.
@@ -486,11 +540,14 @@ pub async fn set_cover_from_path(session_id: String, path: String) -> Result<Tag
 #[tauri::command]
 #[specta::specta]
 pub async fn get_cover_thumbnail(session_id: String, key: String) -> Result<Option<String>, TagEditorError> {
-    cmdr_fs::deadline::blocking_typed_result_with_timeout(
-        THUMBNAIL_TIMEOUT,
-        || TagEditorError::CoverTimedOut,
-        |_| TagEditorError::TaskFailed,
-        move || thumbnail(&session_id, &key),
+    logged(
+        "get_cover_thumbnail",
+        cmdr_fs::deadline::blocking_typed_result_with_timeout(
+            THUMBNAIL_TIMEOUT,
+            || TagEditorError::CoverTimedOut,
+            |_| TagEditorError::TaskFailed,
+            move || thumbnail(&session_id, &key),
+        ),
     )
     .await
 }

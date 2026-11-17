@@ -286,7 +286,7 @@ lossy form, so a skip may cover two files whose names differ only in invalid byt
   Unreadable rows are never written and count in no summary.
 - **A drop's read is stall-watched and the edit follows only its awaited answer** (`set_from_path_within`): a late
   read from a hung mount must never set a cover afterwards. Same split for a pasted TIFF's conversion.
-- **❌ No file read under `SESSIONS`' lock**; ❌ never log paths or tag values.
+- **❌ No file read under `SESSIONS`' lock**; ❌ never log a path, error message, or tag value unmarked (`LogPrivate`, `activity.rs`); every refusal and every file not written logs at `warn`, files of one reason after the first three as `[+N identical suppressed]`.
 - **Record before write**: `apply` records the old tags first, then seals the record to the files written with their
   post-write `Fingerprint`, so undo touches exactly those, and only while unchanged (never a file renamed onto the
   path). `WouldDrop` is never auto-accepted. Lock order: the store is outermost (`undo.rs`).
