@@ -13,6 +13,7 @@
     import { FIELD_LABELS, TAG_FIELDS } from './field-labels'
     import type { TagEditorState } from './tag-editor-state.svelte'
     import type { RunScoped } from './tag-tools'
+    import { PLAIN_TEXT_ATTRS } from './plain-text-attrs'
 
     interface Props {
         disabled: boolean
@@ -51,7 +52,7 @@
             onChange={(value: string) => { field = value as TagField }}
         />
         <label for="tag-format-mask">{tString('multiRename.tags.tools.format.mask')}</label>
-        <TextInput id="tag-format-mask" bind:value={mask} {disabled} invalid={failure !== null} mono />
+        <TextInput id="tag-format-mask" bind:value={mask} {disabled} invalid={failure !== null} mono {...PLAIN_TEXT_ATTRS} />
         <Button size="mini" variant="primary" disabled={!ready} onclick={() => void run()}>
             {tString('multiRename.tags.tools.format.run')}
         </Button>

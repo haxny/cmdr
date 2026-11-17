@@ -29,6 +29,7 @@
     import { FIELD_LABELS, TAG_FIELDS } from './field-labels'
     import type { TagEditorState } from './tag-editor-state.svelte'
     import type { RunScoped } from './tag-tools'
+    import { PLAIN_TEXT_ATTRS } from './plain-text-attrs'
 
     interface Props {
         disabled: boolean
@@ -169,7 +170,7 @@
 <div class="panel">
     <div class="line">
         <label for="tag-replace-search">{tString('multiRename.tags.tools.replace.search')}</label>
-        <TextInput id="tag-replace-search" bind:value={search} {disabled} invalid={badRegex} mono oninput={() => { badRegex = false }} />
+        <TextInput id="tag-replace-search" bind:value={search} {disabled} invalid={badRegex} mono {...PLAIN_TEXT_ATTRS} oninput={() => { badRegex = false }} />
         <SearchOptionChips
             spec={options}
             only={CHIPS}
@@ -180,7 +181,7 @@
     </div>
     <div class="line">
         <label for="tag-replace-with">{tString('multiRename.tags.tools.replace.replaceWith')}</label>
-        <TextInput id="tag-replace-with" bind:value={replacement} {disabled} mono />
+        <TextInput id="tag-replace-with" bind:value={replacement} {disabled} mono {...PLAIN_TEXT_ATTRS} />
     </div>
     <div class="fields" role="group" aria-label={tString('multiRename.tags.tools.replace.fieldsLabel')}>
         <Checkbox checked={allFields} {disabled} onCheckedChange={(on: boolean) => { allFields = on }}>
@@ -229,7 +230,7 @@
                 {tString('multiRename.tags.tools.replace.lists.addStep')}
             </Button>
             <label for="tag-replace-list-name">{tString('multiRename.tags.tools.replace.lists.name')}</label>
-            <TextInput id="tag-replace-list-name" bind:value={listName} {disabled} />
+            <TextInput id="tag-replace-list-name" bind:value={listName} {disabled} {...PLAIN_TEXT_ATTRS} />
             <Button size="mini" disabled={!canSave} onclick={() => void saveList()}>
                 {tString('multiRename.tags.tools.replace.lists.save')}
             </Button>

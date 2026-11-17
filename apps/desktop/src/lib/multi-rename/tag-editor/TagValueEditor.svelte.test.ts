@@ -25,6 +25,32 @@ async function mountEditor(value = 'Old') {
 }
 
 describe('TagValueEditor', () => {
+  it('turns off auto-capitalise, autocorrect, spellcheck, and suggestions on the one-line field', async () => {
+    const { input } = await mountEditor()
+    expect(input.getAttribute('autocapitalize')).toBe('off')
+    expect(input.getAttribute('autocorrect')).toBe('off')
+    expect(input.getAttribute('spellcheck')).toBe('false')
+    expect(input.getAttribute('writingsuggestions')).toBe('false')
+  })
+
+  it('turns them off on the multi-line field too', async () => {
+    const onCommit = vi.fn()
+    const mounted = await mountInto(TagValueEditor, {
+      value: 'a',
+      ariaLabel: 'Comment',
+      multiline: true,
+      blockedHint,
+      onCommit,
+      onClose: vi.fn(),
+    })
+    cleanup = mounted.cleanup
+    const area = mounted.root.querySelector('textarea')
+    expect(area?.getAttribute('autocapitalize')).toBe('off')
+    expect(area?.getAttribute('autocorrect')).toBe('off')
+    expect(area?.getAttribute('spellcheck')).toBe('false')
+    expect(area?.getAttribute('writingsuggestions')).toBe('false')
+  })
+
   it('takes focus with its text selected', async () => {
     const { input } = await mountEditor()
     expect(document.activeElement).toBe(input)

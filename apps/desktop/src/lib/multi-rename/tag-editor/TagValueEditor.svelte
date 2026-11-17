@@ -19,6 +19,7 @@
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
     import type { EditorPlace } from './pane-cursor'
+    import { PLAIN_TEXT_ATTRS } from './plain-text-attrs'
 
     interface Props {
         id?: string
@@ -232,6 +233,7 @@
             {onkeydown}
             {oninput}
             {onblur}
+            {...PLAIN_TEXT_ATTRS}
         ></textarea>
     {:else}
         <!-- eslint-disable-next-line cmdr/prefer-ui-primitive -- laid over a pane row like the inline rename field (`InlineRenameEditor`): it takes the row's height and font, which the framed `TextInput`'s padding would break. -->
@@ -248,6 +250,7 @@
             {onkeydown}
             {oninput}
             {onblur}
+            {...PLAIN_TEXT_ATTRS}
         />
     {/if}
     {#if large}

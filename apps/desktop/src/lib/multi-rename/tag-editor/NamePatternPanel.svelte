@@ -14,6 +14,7 @@
     import { FIELD_LABELS } from './field-labels'
     import { loadNamePatterns, rememberNamePattern } from './name-pattern-history'
     import { REGEX_EXAMPLE, patternErrorText } from './pattern-error-text'
+    import { PLAIN_TEXT_ATTRS } from './plain-text-attrs'
     import type { TagEditorState, TagStateError } from './tag-editor-state.svelte'
     import type { RunScoped } from './tag-tools'
 
@@ -109,6 +110,7 @@
             {disabled}
             invalid={failure !== null}
             mono
+            {...PLAIN_TEXT_ATTRS}
             ariaLabel={mode === 'regex'
                 ? tString('multiRename.tags.tools.name.patternRegex', { example: REGEX_EXAMPLE })
                 : tString('multiRename.tags.tools.name.patternPattern')}
