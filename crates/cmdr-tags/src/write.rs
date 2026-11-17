@@ -156,9 +156,27 @@ fn write_with(path: &Path, tags: &FileTags, opts: &WriteOptions, conductor: Opti
             save_safely(path, |out| save(&id3, out, v23, format, &expected, &raw))
         }
         AudioFormat::Mp4 => {
-            let file = Mp4File::read_from(&mut source, parse).map_err(parse_error)?;
+            let (file, damage) = match Mp4File::read_from(&mut source, parse) {
+                Ok(file) => (file, None),
+                Err(error) => {
+                    let (file, damage) = parse_past_damaged_cover(path).ok_or_else(|| parse_error(error))?;
+                    (file, Some(damage))
+                }
+            };
             let mut ilst = file.ilst().cloned().unwrap_or_default();
             let current = read_ilst(&ilst);
+            if let Some(damage) = &damage {
+                // Only a write that sets or removes the cover replaces the picture the strict parse
+                // refuses; any other would silently drop it, so it is refused (and can be repaired).
+                if tags.cover == current.cover {
+                    return Err(damage.error());
+                }
+                log::debug!(
+                    target: "cmdr_tags::write",
+                    "Writing an MP4 past {} cover picture(s) with a damaged type marker; the edit replaces them",
+                    damage.pictures.len()
+                );
+            }
             let hidden = hidden_items(&ilst_items(&ilst), &current)
                 .into_iter()
                 .chain(hidden_items(&ilst_total_items(&ilst), &current));
@@ -204,6 +222,14 @@ fn write_with(path: &Path, tags: &FileTags, opts: &WriteOptions, conductor: Opti
 /// can't decode fails the write instead of being dropped from the copy that gets saved.
 fn write_parse_options(format: AudioFormat) -> ParseOptions {
     parse_options(format).parsing_mode(ParsingMode::Strict)
+}
+
+/// The lenient parse of an MP4 the strict one refused, when the only thing it lost is `covr`
+/// pictures with a broken type marker (checked against the boxes themselves).
+fn parse_past_damaged_cover(path: &Path) -> Option<(Mp4File, crate::damaged_cover::CoverDamage)> {
+    let damage = crate::damaged_cover::find(path)?;
+    let file = crate::damaged_cover::lenient_parse(path, &damage)?;
+    Some((file, damage))
 }
 
 /// A strict parse doesn't search for an ID3v2 tag behind junk bytes before the audio; the

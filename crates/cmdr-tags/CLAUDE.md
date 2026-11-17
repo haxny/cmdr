@@ -15,6 +15,9 @@ read-only sibling that Multi-Rename uses; this crate is the writer.
 - `shared.rs`: the foobar2000-style view, edits, change list, and `distinct_values`. `tools.rs` / `text.rs`: pure
   clean-up tools. `name_pattern.rs`: `%track% - %title%` and named-group regex patterns that read tags from file names
   (`FromFileName`).
+- `damaged_cover.rs`: an MP4 `covr` whose `data` type indicator is broken (lofty's strict parse refuses it, the lenient
+  one drops it): a write that sets the cover goes past it, any other is `DamagedCoverMarker`, and `repair_cover_marker`
+  rewrites just the 4 indicator bytes.
 - `undo.rs`: `UndoStore`, an apply's old tags, written back after renames; `fingerprint.rs`: what a sealed record
   checks.
 

@@ -1,0 +1,311 @@
+//! An MP4 `covr` picture whose `data` box has a broken type indicator, and what a write or a
+//! repair may do about it.
+//!
+//! lofty reads the type indicator as one byte (the type set, always 0 for the well-known types)
+//! plus three. A file whose first byte is something else (seen in the wild: `ff fd 00 0d`, a
+//! mangled `00 00 00 0d`) parses fine leniently, where the picture is skipped, but a strict parse
+//! refuses it. The writer parses strictly on purpose, so such a file can't be written, unless
+//! the damage is exactly that and nothing else: this module finds it by walking the boxes itself
+//! (`moov.udta.meta.ilst.<item>.data`, reading headers and a few bytes, never a picture), and
+//! checks that the lenient parse lost only those pictures.
+
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::Path;
+
+use lofty::mp4::{AtomIdent, Ilst};
+
+use crate::format::AudioFormat;
+use crate::model::TagError;
+use crate::read::{format_of_path, parse_options, read_both_from, read_ilst};
+use crate::save::save_safely;
+
+const COVR: [u8; 4] = *b"covr";
+/// The type indicator of a JPEG and of a PNG (the well-known type set).
+const JPEG: [u8; 4] = [0, 0, 0, 13];
+const PNG: [u8; 4] = [0, 0, 0, 14];
+/// Past this a box header is taken for garbage.
+const MAX_NAME: u64 = 512;
+
+/// What an item's `data` boxes are, keyed as lofty keys an atom.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Key {
+    Fourcc([u8; 4]),
+    Freeform(String, String),
+}
+
+/// One `covr` picture whose type indicator is broken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DamagedPicture {
+    /// Where the four indicator bytes start in the file.
+    indicator_at: u64,
+    /// The type indicator it should have, from the picture's first bytes; `None` when they are
+    /// neither a JPEG's nor a PNG's.
+    fix: Option<[u8; 4]>,
+    /// The picture's first bytes (up to eight), for the log and for the sniff.
+    pub(crate) head: Vec<u8>,
+}
+
+/// What the walk found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CoverDamage {
+    pub(crate) pictures: Vec<DamagedPicture>,
+    /// Some other item has a `data` box lofty skips (or none it can read): not this module's case.
+    other_trouble: bool,
+    /// The `data` boxes lofty can read, by item. What the lenient parse must hold.
+    readable: BTreeMap<Key, usize>,
+}
+
+impl CoverDamage {
+    /// Whether every damaged picture is clearly a JPEG or a PNG.
+    pub(crate) fn repairable(&self) -> bool {
+        self.pictures.iter().all(|p| p.fix.is_some())
+    }
+
+    /// The error a write that doesn't touch the cover (or a repair that can't) answers with.
+    pub(crate) fn error(&self) -> TagError {
+        TagError::DamagedCoverMarker {
+            pictures: u32::try_from(self.pictures.len()).unwrap_or(u32::MAX),
+            repairable: self.repairable(),
+        }
+    }
+
+    /// Whether the lenient parse `ilst` holds exactly the readable items, so the pictures with a
+    /// broken marker are all it lost.
+    pub(crate) fn lenient_lost_only_pictures(&self, ilst: &Ilst) -> bool {
+        if self.other_trouble {
+            return false;
+        }
+        let mut held: BTreeMap<Key, usize> = BTreeMap::new();
+        for atom in ilst {
+            let key = match atom.ident() {
+                AtomIdent::Fourcc(fourcc) => Key::Fourcc(*fourcc),
+                AtomIdent::Freeform { mean, name } => Key::Freeform(mean.to_string(), name.to_string()),
+            };
+            *held.entry(key).or_default() += atom.data().count();
+        }
+        held == self.readable
+    }
+}
+
+/// A box header: where its body starts and ends.
+struct Header {
+    kind: [u8; 4],
+    body: u64,
+    end: u64,
+}
+
+fn header(file: &mut (impl Read + Seek), limit: u64) -> Option<Header> {
+    let start = file.stream_position().ok()?;
+    if start + 8 > limit {
+        return None;
+    }
+    let mut head = [0u8; 8];
+    file.read_exact(&mut head).ok()?;
+    let size = u64::from(u32::from_be_bytes([head[0], head[1], head[2], head[3]]));
+    let kind = [head[4], head[5], head[6], head[7]];
+    let (body, size) = match size {
+        0 => (start + 8, limit - start),
+        1 => {
+            let mut big = [0u8; 8];
+            file.read_exact(&mut big).ok()?;
+            (start + 16, u64::from_be_bytes(big))
+        }
+        size => (start + 8, size),
+    };
+    let end = start.checked_add(size)?;
+    (end <= limit && end >= body).then_some(Header { kind, body, end })
+}
+
+/// Walks the children of the box body at `from..to` for `kind`; the first match's header.
+fn child(file: &mut (impl Read + Seek), from: u64, to: u64, kind: &[u8; 4]) -> Option<Header> {
+    file.seek(SeekFrom::Start(from)).ok()?;
+    while let Some(h) = header(file, to) {
+        if h.kind == *kind {
+            return Some(h);
+        }
+        file.seek(SeekFrom::Start(h.end)).ok()?;
+    }
+    None
+}
+
+/// The `ilst` box's body range, or `None` when the file has none this walk can reach.
+fn ilst_range(file: &mut (impl Read + Seek)) -> Option<(u64, u64)> {
+    let len = file.seek(SeekFrom::End(0)).ok()?;
+    let moov = child(file, 0, len, b"moov")?;
+    let udta = child(file, moov.body, moov.end, b"udta")?;
+    let meta = child(file, udta.body, udta.end, b"meta")?;
+    // `meta` is a full box (four version and flag bytes) except in old QuickTime files.
+    file.seek(SeekFrom::Start(meta.body)).ok()?;
+    let mut probe = [0u8; 8];
+    file.read_exact(&mut probe).ok()?;
+    let from = if &probe[4..8] == b"hdlr" {
+        meta.body
+    } else {
+        meta.body + 4
+    };
+    let ilst = child(file, from, meta.end, b"ilst")?;
+    Some((ilst.body, ilst.end))
+}
+
+/// The picture bytes' kind as a type indicator.
+fn sniff(head: &[u8]) -> Option<[u8; 4]> {
+    if head.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some(JPEG)
+    } else if head.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Some(PNG)
+    } else {
+        None
+    }
+}
+
+fn read_text(file: &mut (impl Read + Seek), h: &Header, skip: u64) -> Option<String> {
+    let len = h.end.checked_sub(h.body + skip)?;
+    if len > MAX_NAME {
+        return None;
+    }
+    file.seek(SeekFrom::Start(h.body + skip)).ok()?;
+    let mut bytes = vec![0u8; usize::try_from(len).ok()?];
+    file.read_exact(&mut bytes).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The cover damage in the MP4 at `path`, `None` when there is none or the boxes can't be
+/// walked (then the original parse error stands).
+pub(crate) fn find(path: &Path) -> Option<CoverDamage> {
+    if format_of_path(path).ok()? != AudioFormat::Mp4 {
+        return None;
+    }
+    let mut file = File::open(path).ok()?;
+    let (from, to) = ilst_range(&mut file)?;
+    let mut damage = CoverDamage {
+        pictures: Vec::new(),
+        other_trouble: false,
+        readable: BTreeMap::new(),
+    };
+    file.seek(SeekFrom::Start(from)).ok()?;
+    while let Some(item) = header(&mut file, to) {
+        scan_item(&mut file, &item, &mut damage)?;
+        file.seek(SeekFrom::Start(item.end)).ok()?;
+    }
+    (!damage.pictures.is_empty()).then_some(damage)
+}
+
+fn scan_item(file: &mut (impl Read + Seek), item: &Header, damage: &mut CoverDamage) -> Option<()> {
+    let (mut mean, mut name) = (None, None);
+    let mut datas = Vec::new();
+    file.seek(SeekFrom::Start(item.body)).ok()?;
+    while let Some(h) = header(file, item.end) {
+        match &h.kind {
+            b"mean" => mean = read_text(file, &h, 4),
+            b"name" => name = read_text(file, &h, 4),
+            b"data" => datas.push(read_data(file, &h)?),
+            _ => {}
+        }
+        file.seek(SeekFrom::Start(h.end)).ok()?;
+    }
+    let key = if item.kind == *b"----" {
+        Key::Freeform(mean?, name?)
+    } else {
+        Key::Fourcc(item.kind)
+    };
+    for data in datas {
+        match data {
+            Data::Readable => *damage.readable.entry(key.clone()).or_default() += 1,
+            Data::Skipped => damage.other_trouble = true,
+            Data::Damaged(picture) if item.kind == COVR => damage.pictures.push(picture),
+            Data::Damaged(_) => damage.other_trouble = true,
+        }
+    }
+    Some(())
+}
+
+enum Data {
+    Readable,
+    /// lofty skips it for a reason this module doesn't handle (too short).
+    Skipped,
+    Damaged(DamagedPicture),
+}
+
+fn read_data(file: &mut (impl Read + Seek), h: &Header) -> Option<Data> {
+    // lofty skips a `data` box under 16 bytes in total, so one without a body.
+    if h.end - h.body < 8 {
+        return Some(Data::Skipped);
+    }
+    let mut head = [0u8; 8];
+    file.read_exact(&mut head).ok()?;
+    if head[0] == 0 {
+        // An empty one is skipped too.
+        return Some(if h.end - h.body == 8 {
+            Data::Skipped
+        } else {
+            Data::Readable
+        });
+    }
+    let mut picture = vec![0u8; usize::try_from((h.end - h.body - 8).min(8)).ok()?];
+    file.read_exact(&mut picture).ok()?;
+    Some(Data::Damaged(DamagedPicture {
+        indicator_at: h.body,
+        fix: sniff(&picture),
+        head: picture,
+    }))
+}
+
+/// Why a write may go past `damage`: the lenient parse lost exactly the damaged pictures. The
+/// writer then parses leniently, and the picture is replaced by the edit's own cover.
+pub(crate) fn lenient_parse(path: &Path, damage: &CoverDamage) -> Option<lofty::mp4::Mp4File> {
+    use lofty::file::AudioFile;
+    let file = lofty::mp4::Mp4File::read_from(&mut File::open(path).ok()?, parse_options(AudioFormat::Mp4)).ok()?;
+    let empty = Ilst::default();
+    damage
+        .lenient_lost_only_pictures(file.ilst().unwrap_or(&empty))
+        .then_some(file)
+}
+
+/// Repairs the type indicator of every damaged `covr` picture in the MP4 at `path`: the four
+/// bytes become a JPEG's or a PNG's, as the picture's own first bytes say. The picture bytes and
+/// every other byte of the file stay as they are. Refused when a picture is neither, or when the
+/// damage is anything else. Goes through [`save_safely`], and the result must parse strictly and
+/// read back as the file did, with the picture now in the cover.
+///
+/// # Errors
+///
+/// [`TagError::DamagedCoverMarker`] with `repairable: false` for a picture that isn't clearly a
+/// JPEG or PNG, [`TagError::Parse`] when the file has no such damage.
+pub fn repair_cover_marker(path: &Path) -> Result<(), TagError> {
+    let nothing = || TagError::Parse("the file has no damaged cover marker".to_owned());
+    let damage = find(path).ok_or_else(nothing)?;
+    let file = lenient_parse(path, &damage).ok_or_else(nothing)?;
+    if !damage.repairable() {
+        return Err(damage.error());
+    }
+    let ilst = file.ilst().cloned().unwrap_or_default();
+    let before = read_ilst(&ilst);
+    let size = std::fs::metadata(path)?.len();
+    log::debug!(
+        target: "cmdr_tags::damaged_cover",
+        "Repairing {} cover marker(s) in an MP4 of {size} bytes",
+        damage.pictures.len()
+    );
+    save_safely(path, |out| {
+        for picture in &damage.pictures {
+            let fix = picture.fix.expect("checked repairable");
+            out.seek(SeekFrom::Start(picture.indicator_at))?;
+            out.write_all(&fix)?;
+        }
+        out.flush()?;
+        if out.metadata()?.len() != size {
+            return Err(TagError::Write("the repaired copy changed size".to_owned()));
+        }
+        out.rewind()?;
+        let strict = parse_options(AudioFormat::Mp4).parsing_mode(lofty::config::ParsingMode::Strict);
+        let (after, _) = read_both_from(out, AudioFormat::Mp4, strict)
+            .map_err(|e| TagError::Write(format!("the repaired copy doesn't parse: {e}")))?;
+        let cover_is_a_picture = after.cover.as_ref().is_some_and(|c| !c.data.is_empty());
+        if after.fields != before.fields || after.extras != before.extras || !cover_is_a_picture {
+            return Err(TagError::Write("the repaired copy reads back differently".to_owned()));
+        }
+        Ok(())
+    })
+}

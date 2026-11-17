@@ -199,6 +199,17 @@ pub enum TagError {
     /// can't add: an empty key, no values, or a key the format's reader would take for a
     /// managed field. Nothing was written.
     UnwritableExtra(String),
+    /// An MP4's cover picture has a broken type marker (its `covr` `data` box), so a safe write
+    /// refuses the file, and this write doesn't set or remove the cover, which would replace the
+    /// picture. `repairable`: every such picture is clearly a JPEG or PNG, so
+    /// [`crate::repair_cover_marker`] can fix the marker. Nothing was written.
+    #[serde(rename_all = "camelCase")]
+    DamagedCoverMarker {
+        /// How many pictures have the broken marker.
+        pictures: u32,
+        /// Whether a repair can fix them all.
+        repairable: bool,
+    },
 }
 
 impl fmt::Display for TagError {
@@ -211,6 +222,15 @@ impl fmt::Display for TagError {
             TagError::BadDate(date) => write!(f, "{date:?} isn't a date the tag can hold"),
             TagError::WouldDrop(ids) => write!(f, "the write would drop {}", ids.join(", ")),
             TagError::UnwritableExtra(key) => write!(f, "can't add the extra {key:?}"),
+            TagError::DamagedCoverMarker { pictures, repairable } => write!(
+                f,
+                "{pictures} cover picture(s) have a damaged type marker ({})",
+                if *repairable {
+                    "repairable"
+                } else {
+                    "not clearly a JPEG or PNG"
+                }
+            ),
         }
     }
 }
