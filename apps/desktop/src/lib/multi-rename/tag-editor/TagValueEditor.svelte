@@ -52,6 +52,12 @@
          * it, or a click on no control), so the pane takes it back.
          */
         onClose: (refocus: boolean) => void
+        /**
+         * Tab (`backwards`: ⇧Tab) in the box: the text is committed like Enter does, then the pane opens the next (or
+         * previous) field's box. Without it Tab isn't taken here, and the browser moves focus to the next control in the
+         * page (the cover area), leaving the field list.
+         */
+        onTab?: (backwards: boolean) => void
     }
 
     const {
@@ -67,6 +73,7 @@
         blockedHint,
         onCommit,
         onClose,
+        onTab,
     }: Props = $props()
 
     const log = getAppLogger('tagEditor')
@@ -152,6 +159,12 @@
             // ⌘⏎ / ⌘S (write) or ⌘⇧S (review): committed, the key goes on to the window, which acts; refused, it stops
             // here with the hint. Before the Enter kinds, so ⌘⏎ commits once and writes once.
             if (!tryCommit()) claimKey(e)
+            return
+        }
+        if (e.key === 'Tab' && onTab !== undefined && !e.altKey && !e.metaKey && !e.ctrlKey) {
+            // Committed, the box closes and the pane opens the neighbour's; refused, it stays with its hint.
+            claimKey(e)
+            if (tryCommit()) onTab(e.shiftKey)
             return
         }
         const enter = enterKind(e)

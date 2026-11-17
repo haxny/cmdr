@@ -220,6 +220,20 @@
         editing = { path: track.path, field, place, seed, large }
     }
 
+    /** Tab in a box: the same cell of the next (⇧Tab: previous) editable track opens; past either end the list keeps focus. */
+    function editNeighbour(backwards: boolean): void {
+        const closed = justClosed
+        if (closed === null) return
+        const { path, field } = closed
+        const step = backwards ? -1 : 1
+        for (let to = tracks.findIndex((track) => track.path === path) + step; to >= 0 && to < tracks.length; to += step) {
+            if (!canEdit(tracks.at(to))) continue
+            onCursorChange(to)
+            openEditor(to, field)
+            return
+        }
+    }
+
     // A resize reflows the flexing Title column: the open editor follows its cell.
     $effect(() => {
         if (!scroller) return
@@ -231,7 +245,11 @@
         })
     })
 
+    /** The box that closed last: Tab's neighbour is found from it, since a box closes before it asks for the next. */
+    let justClosed: { path: string; field: EditedField } | null = null
+
     function closeEditor(refocus: boolean): void {
+        justClosed = editing
         editing = null
         if (refocus) list?.focus()
     }
@@ -466,6 +484,8 @@
         {#if editing !== null && edited !== undefined}
             {@const track = edited}
             {@const field = editing.field}
+            <!-- Keyed by the cell: Tab opens the next track's box at once, and it must be a fresh box, not this one reused. -->
+            {#key `${track.path}\u0000${field}`}
             <TagValueEditor
                 bind:this={editor}
                 value={trackCellValue(track, field)}
@@ -475,7 +495,9 @@
                 large={editing.large}
                 onCommit={(text: string) => commit(track.path, field, text)}
                 onClose={closeEditor}
+                onTab={(backwards: boolean) => { editNeighbour(backwards) }}
             />
+            {/key}
         {/if}
     </div>
     <div class="foot">

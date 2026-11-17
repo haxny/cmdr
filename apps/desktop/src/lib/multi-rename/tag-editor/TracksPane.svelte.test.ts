@@ -187,6 +187,20 @@ describe('TracksPane keys', () => {
     expect(onEdit).toHaveBeenCalledWith([{ kind: 'setOne', path: '/b/02.mp3', field: 'title', values: ['Konec'] }])
   })
 
+  it('Tab in the open Title box commits it and opens the next track’s Title box', async () => {
+    const { root, list, onEdit } = await mountPane({ cursor: 0 })
+    await press(list, 'F2')
+    const editor = editorOf(root)
+    if (!editor) throw new Error('no editor')
+    await typeInto(editor, 'Prvni')
+
+    const tab = await press(editor, 'Tab')
+
+    expect(tab.defaultPrevented).toBe(true)
+    expect(onEdit).toHaveBeenCalledWith([{ kind: 'setOne', path: '/b/01.mp3', field: 'title', values: ['Prvni'] }])
+    expect(editorOf(root)?.value).toBe('T02')
+  })
+
   it('⇧F2 edits #, and Esc cancels', async () => {
     const { root, list, onEdit } = await mountPane()
     await press(list, 'F2', { shiftKey: true })

@@ -25,6 +25,53 @@ async function mountEditor(value = 'Old') {
 }
 
 describe('TagValueEditor', () => {
+  it('Tab commits like Enter and asks the pane for the next field; ⇧Tab for the previous one', async () => {
+    const onCommit = vi.fn()
+    const onClose = vi.fn()
+    const onTab = vi.fn()
+    const mounted = await mountInto(TagValueEditor, { value: 'Old', ariaLabel: 'Title', onCommit, onClose, onTab })
+    cleanup = mounted.cleanup
+    const input = mounted.root.querySelector('input')
+    if (!input) throw new Error('no input')
+    await typeInto(input, 'New')
+
+    const tab = await press(input, 'Tab', { shiftKey: true })
+
+    expect(tab.defaultPrevented).toBe(true)
+    expect(onCommit).toHaveBeenCalledWith('New')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onTab).toHaveBeenCalledWith(true)
+  })
+
+  it('Tab on a text that can’t be sent stays in the box with the hint and moves nowhere', async () => {
+    const onTab = vi.fn()
+    const onClose = vi.fn()
+    const mounted = await mountInto(TagValueEditor, {
+      value: 'BLOCK a',
+      ariaLabel: 'Title',
+      blockedHint,
+      onCommit: vi.fn(),
+      onClose,
+      onTab,
+    })
+    cleanup = mounted.cleanup
+    const input = mounted.root.querySelector('input')
+    if (!input) throw new Error('no input')
+    await typeInto(input, 'BLOCK ab')
+
+    await press(input, 'Tab')
+
+    expect(onTab).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(mounted.root.querySelector('.tag-value-hint')).not.toBeNull()
+  })
+
+  it('without onTab the key is left to the browser', async () => {
+    const { input } = await mountEditor()
+    const tab = await press(input, 'Tab')
+    expect(tab.defaultPrevented).toBe(false)
+  })
+
   it('turns off auto-capitalise, autocorrect, spellcheck, and suggestions on the one-line field', async () => {
     const { input } = await mountEditor()
     expect(input.getAttribute('autocapitalize')).toBe('off')

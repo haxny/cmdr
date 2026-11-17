@@ -170,6 +170,16 @@
         editing = { field: row.field, place, seed, large }
     }
 
+    /** Tab in a box: the next (⇧Tab: previous) row's box opens; past either end the list just keeps focus. */
+    function editNeighbour(backwards: boolean): void {
+        const closed = justClosed
+        if (closed === null) return
+        const to = shown.findIndex((row) => row.field === closed.field) + (backwards ? -1 : 1)
+        if (to < 0 || to >= shown.length) return
+        onCursorChange(to)
+        openEditor(to)
+    }
+
     // A resize reflows the flexing Value column: the open editor follows its cell.
     $effect(() => {
         if (!scroller) return
@@ -188,7 +198,11 @@
         onCursorChange(index)
     }
 
+    /** The box that closed last: Tab's neighbour is found from it, since a box closes before it asks for the next. */
+    let justClosed: { field: TagField } | null = null
+
     function closeEditor(refocus: boolean): void {
+        justClosed = editing
         editing = null
         if (refocus) list?.focus()
     }
@@ -291,6 +305,8 @@
         </div>
         {#if editing !== null && edited !== undefined}
             {@const row = edited}
+            <!-- Keyed by the row: Tab opens the next row's box at once, and it must be a fresh box, not this one reused. -->
+            {#key row.field}
             <TagValueEditor
                 bind:this={editor}
                 value={row.text}
@@ -304,7 +320,9 @@
                 blockedHint={(typed: string) => sharedEditHint(typed, row.more)}
                 onCommit={(typed: string) => commit(row, typed)}
                 onClose={closeEditor}
+                onTab={(backwards: boolean) => { editNeighbour(backwards) }}
             />
+            {/key}
         {/if}
         {#if cover}
             <!-- The cover is the pane's last group, in its scroll after the rows, so it never pushes or resizes the

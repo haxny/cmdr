@@ -166,6 +166,42 @@ describe('AlbumPane keys', () => {
     expect(editorOf(root)).toBeNull()
   })
 
+  it('Tab in the open box commits it and opens the next row’s box, ⇧Tab the previous one’s; never the cover area', async () => {
+    const { root, list, onEdit, onCursorChange } = await mountPane()
+    await press(list, 'F2')
+    const first = editorOf(root)
+    if (!first) throw new Error('no editor')
+    await typeInto(first, 'Josef Capek')
+
+    const tab = await press(first, 'Tab')
+    await tick()
+
+    expect(tab.defaultPrevented).toBe(true)
+    expect(onEdit).toHaveBeenCalledWith([{ kind: 'setAll', field: 'artist', values: ['Josef Capek'] }])
+    expect(onCursorChange).toHaveBeenLastCalledWith(1)
+    expect(editorOf(root)?.getAttribute('aria-label')).toContain('Album')
+
+    const second = editorOf(root)
+    if (!second) throw new Error('no second editor')
+    await press(second, 'Tab', { shiftKey: true })
+    await tick()
+    expect(onCursorChange).toHaveBeenLastCalledWith(0)
+    expect(editorOf(root)?.getAttribute('aria-label')).toContain('Artist')
+  })
+
+  it('Tab in the last row’s box commits it and keeps the list focused instead of leaving it', async () => {
+    const { root, list } = await mountPane({ cursor: 3 })
+    await press(list, 'F2')
+    const editor = editorOf(root)
+    if (!editor) throw new Error('no editor')
+    await typeInto(editor, 'Note')
+    const tab = await press(editor, 'Tab')
+    await tick()
+    expect(tab.defaultPrevented).toBe(true)
+    expect(editorOf(root)).toBeNull()
+    expect(document.activeElement).toBe(list)
+  })
+
   it('Enter opens the editor too, and Esc cancels without sending and claims the key', async () => {
     const { root, list, onEdit } = await mountPane()
     await press(list, 'Enter')

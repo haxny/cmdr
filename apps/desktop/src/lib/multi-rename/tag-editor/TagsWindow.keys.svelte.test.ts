@@ -588,16 +588,16 @@ describe('the Tags window’s function keys', () => {
     expect(dialog()).not.toBeNull()
   })
 
-  it('Tab in the value box doesn’t switch the panes', async () => {
+  it('Tab in the value box doesn’t switch the panes or leave the list: it commits, and with no next field the list keeps focus', async () => {
     const root = await mountWindow()
-    const box = await editCursorRow(paneList(root, 'Album tags'))
+    await editCursorRow(paneList(root, 'Album tags'))
     const tab = await key('Tab')
-    expect(tab.defaultPrevented).toBe(false)
+    expect(tab.defaultPrevented).toBe(true)
     expect(document.activeElement).not.toBe(paneList(root, 'Tracks'))
     expect(root.querySelector('[data-pane="tracks"] .full-list-container')?.classList.contains('is-focused')).toBe(
       false,
     )
-    expect(box.isConnected).toBe(true)
+    expect(document.activeElement).toBe(paneList(root, 'Album tags'))
   })
 
   it('refused text in the value box: a click on Write acts on nothing, and focus settles in the box with no loop', async () => {
