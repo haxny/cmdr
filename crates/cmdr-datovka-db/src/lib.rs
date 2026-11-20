@@ -46,4 +46,4 @@ mod db_test;
 pub use cmdr_zfo::{Limits, ZfoEntry};
 pub use error::DbError;
 pub use list::{MessageHead, MessageList};
-pub use open::{DatovkaDb, is_message_database, looks_like_sqlite};
+pub use open::{DatovkaDb, has_unfinished_journal, is_message_database, looks_like_sqlite};

@@ -60,6 +60,10 @@ signed message (summary, `envelope.txt`, `message.xml`, attachments), then the d
 - **Hostile files.** Every failure is a typed `DbError`; a truncated or scrambled database is tested to fail without a
   panic. `cell_size_check` turns a few kinds of page corruption into errors. SQLite itself is a large attack surface on
   a hostile file; the file is only ever one the user chose to open, and is opened read-only.
+- **Bytes, not characters.** A stored value's size is measured with `length(CAST(.. AS BLOB))` for TEXT (`length()` of
+  TEXT counts characters and stops at a NUL, so a multi-byte or NUL-laden value would pass the cap) and `length()` for a
+  BLOB; `SQLITE_LIMIT_LENGTH` (224 MiB) bounds even the one read that loads a TEXT to measure it.
+- **Routing cost.** `is_message_database` is cached by (path, size, mtime), 64 files; a repeat is one `stat`.
 - **Caps.** Same as `cmdr-zfo` (`Limits`: input 160 MiB, attachment 50 MiB, total 100 MiB, 1,000 attachments). A stored
   value is length-checked in SQL before it is read; its base64 text is capped at 4/3 of the input cap.
 - **Not checked:** that the `dmID` inside a stored signed message equals the row's key (Datovka does not check it
@@ -67,7 +71,7 @@ signed message (summary, `envelope.txt`, `message.xml`, attachments), then the d
 
 ## Public surface
 
-Eight root items (see `index-crate-isolation-ceilings.go`): `DatovkaDb` (`open`, `list_messages`, `folder_entries`,
-`about_text`), `is_message_database`, `looks_like_sqlite`, `MessageHead`, `MessageList`, `DbError`, and the re-exports
-`Limits` and `ZfoEntry`. No handle beyond `DatovkaDb`, no public module beyond the `testing`-gated `test_fixtures`. A
-wider surface is argued here first.
+Nine root items (see `index-crate-isolation-ceilings.go`): `DatovkaDb` (`open`, `list_messages`, `folder_entries`,
+`about_text`), `is_message_database`, `looks_like_sqlite`, `has_unfinished_journal`, `MessageHead`, `MessageList`,
+`DbError`, and the re-exports `Limits` and `ZfoEntry`. No handle beyond `DatovkaDb`, no public module beyond the
+`testing`-gated `test_fixtures`. A wider surface is argued here first.

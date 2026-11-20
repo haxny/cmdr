@@ -29,7 +29,7 @@ pub struct MessageHead {
 pub struct MessageList {
     /// The messages shown, newest ID first.
     pub heads: Vec<MessageHead>,
-    /// How many rows `messages` holds, shown or not.
+    /// How many listable rows (an integer `dmID`) `messages` holds, shown or not.
     pub total: u64,
 }
 
@@ -76,9 +76,11 @@ impl DatovkaDb {
             }
             raw.push((dm_id, name, delivery.as_deref().and_then(parse_iso_epoch)));
         }
-        let total: i64 = self
-            .conn
-            .query_row("SELECT count(*) FROM messages", [], |row| row.get(0))?;
+        let total: i64 = self.conn.query_row(
+            "SELECT count(*) FROM messages WHERE typeof(dmID) = 'integer'",
+            [],
+            |row| row.get(0),
+        )?;
         let names = cmdr_zfo::safe_names(&raw.iter().map(|(_, n, _)| Some(n.as_str())).collect::<Vec<_>>(), &[]);
         let heads = raw
             .into_iter()

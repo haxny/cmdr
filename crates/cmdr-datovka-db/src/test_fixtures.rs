@@ -29,8 +29,10 @@ pub enum Raw {
     Message(Vec<(String, Vec<u8>)>),
     /// A synthetic sent message in the newer shape.
     Sent(Vec<(String, Vec<u8>)>),
-    /// Arbitrary stored bytes (garbage, truncated, ...).
+    /// Arbitrary stored bytes (garbage, truncated, ...), as a BLOB.
     Bytes(Vec<u8>),
+    /// Arbitrary stored bytes as TEXT (multi-byte characters, embedded NULs).
+    Text(Vec<u8>),
 }
 
 /// One fake message.
@@ -128,15 +130,21 @@ pub fn build_db(path: &Path, version: Version, messages: &[FakeMessage]) {
             Raw::Absent => None,
             Raw::Message(files) => Some(zfo_for(m.dm_id, files, false)),
             Raw::Sent(files) => Some(zfo_for(m.dm_id, files, true)),
-            Raw::Bytes(bytes) => Some(bytes.clone()),
+            Raw::Bytes(bytes) | Raw::Text(bytes) => Some(bytes.clone()),
         };
         if let Some(bytes) = stored {
             let text = match &m.raw {
-                Raw::Bytes(_) => bytes,
+                Raw::Bytes(_) | Raw::Text(_) => bytes,
                 _ => cmdr_zfo::test_fixtures::base64_encode(&bytes).into_bytes(),
             };
+            // `CAST(.. AS TEXT)` keeps the bytes (NULs too) but stores them as TEXT.
+            let value_sql = if matches!(m.raw, Raw::Text(_)) {
+                "CAST(?2 AS TEXT)"
+            } else {
+                "?2"
+            };
             conn.execute(
-                "INSERT INTO raw_message_data (message_id, message_type, data) VALUES (?1, 1, ?2)",
+                &format!("INSERT INTO raw_message_data (message_id, message_type, data) VALUES (?1, 1, {value_sql})"),
                 params![m.dm_id, text],
             )
             .expect("insert a raw message");

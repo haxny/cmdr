@@ -62,7 +62,15 @@ impl DatovkaDb {
         let length: Option<i64> = self
             .conn
             .query_row(
-                &format!("SELECT length(\"{column}\") FROM \"{table}\" WHERE \"{key_column}\" = ?1 LIMIT 1"),
+                // BYTES, not characters: `length()` of TEXT counts characters and stops at
+                // the first NUL, so a multi-byte or NUL-laden value would pass the cap. A
+                // BLOB's `length()` is its byte count without loading it; a TEXT is cast
+                // (loaded, bounded by SQLITE_LIMIT_LENGTH) to measure it.
+                &format!(
+                    "SELECT CASE typeof(\"{column}\") WHEN 'blob' THEN length(\"{column}\") \
+                     ELSE length(CAST(\"{column}\" AS BLOB)) END \
+                     FROM \"{table}\" WHERE \"{key_column}\" = ?1 LIMIT 1"
+                ),
                 [key],
                 |row| row.get(0),
             )
@@ -177,8 +185,9 @@ impl DatovkaDb {
         }
     }
 
-    /// The about text for the folder tree's root.
-    pub fn about_text(&self, list: &MessageList) -> String {
+    /// The about text for the folder tree's root. `copied` says the database was
+    /// read from a private copy made when it was opened (a snapshot, not the live file).
+    pub fn about_text(&self, list: &MessageList, copied: bool) -> String {
         let mut out = String::new();
         out.push_str(
             "This is a read-only view of a Datovka message database.\n\
@@ -192,6 +201,15 @@ impl DatovkaDb {
             "The database is opened read-only and without changing it: no journal or other file is \
              written next to it.\n\n",
         );
+        if copied {
+            out.push_str(
+                "This view was read from a copy made when you opened the file, so it is a snapshot: \
+                 the original may be newer. Cmdr could check for an unfinished journal beside the \
+                 original only where it could see the file's own path, not for a file it only read \
+                 through a network or other volume. If Datovka is open or writing to the original, \
+                 close it and open the file again.\n\n",
+            );
+        }
         out.push_str(&format!(
             "Messages in the database: {}\nMessages shown: {}\n",
             group_digits(list.total),

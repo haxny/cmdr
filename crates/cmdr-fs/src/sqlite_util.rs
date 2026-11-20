@@ -327,7 +327,13 @@ pub fn open_read_only_immutable(db_path: &Path) -> rusqlite::Result<Connection> 
 fn immutable_uri(path: &Path) -> String {
     let mut uri = String::from("file:");
     // The platform's own encoding of the name (raw bytes on Unix), so no byte is lost.
-    for &byte in path.as_os_str().as_encoded_bytes() {
+    let mut bytes = path.as_os_str().as_encoded_bytes();
+    // `file://` starts an authority in a URI, so `//x/y` would read `x` as a host. A
+    // POSIX path with extra leading slashes names the same file as one slash.
+    while bytes.starts_with(b"//") {
+        bytes = &bytes[1..];
+    }
+    for &byte in bytes {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'-' | b'_' | b'.' | b'~') {
             uri.push(byte as char);
         } else {

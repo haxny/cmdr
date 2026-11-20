@@ -564,3 +564,14 @@ fn an_immutable_read_only_open_reads_and_leaves_no_sidecar() {
         .collect();
     assert_eq!(before, after, "no journal, wal, or shm appears");
 }
+
+/// Extra leading slashes would start a URI authority; they collapse to one.
+#[test]
+fn the_immutable_uri_never_starts_an_authority() {
+    assert_eq!(immutable_uri(Path::new("//x/y.db")), "file:/x/y.db?mode=ro&immutable=1");
+    assert_eq!(immutable_uri(Path::new("///x.db")), "file:/x.db?mode=ro&immutable=1");
+    assert_eq!(
+        immutable_uri(Path::new("/a b/c%.db")),
+        "file:/a%20b/c%25.db?mode=ro&immutable=1"
+    );
+}

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use crate::test_fixtures::{FakeMessage, Raw, Version, add_raw_file_row, build_db, build_unrelated_db, zfo_for};
-use crate::{DatovkaDb, DbError, Limits, is_message_database, looks_like_sqlite};
+use crate::{DatovkaDb, DbError, Limits, has_unfinished_journal, is_message_database, looks_like_sqlite};
 
 fn temp_db(version: Version, messages: &[FakeMessage]) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().expect("temp dir");
@@ -128,7 +128,7 @@ fn opening_and_reading_leaves_the_database_and_its_folder_exactly_as_they_were()
         let db = DatovkaDb::open(&path).unwrap();
         let list = db.list_messages().unwrap();
         db.folder_entries(list.heads[0].dm_id, &Limits::default()).unwrap();
-        assert!(!db.about_text(&list).is_empty());
+        assert!(!db.about_text(&list, false).is_empty());
     }
     assert_eq!(std::fs::read(&path).unwrap(), before);
     let listing_after: Vec<_> = std::fs::read_dir(dir.path())
@@ -413,9 +413,72 @@ fn the_about_text_states_the_stance_and_the_counts_and_never_claims_verification
     let (_dir, path) = temp_db(Version::New, &[FakeMessage::simple(1), FakeMessage::simple(2)]);
     let db = DatovkaDb::open(&path).unwrap();
     let list = db.list_messages().unwrap();
-    let about = db.about_text(&list);
+    let about = db.about_text(&list, false);
     assert!(about.contains("has not verified any signature"));
     assert!(about.contains("Messages in the database: 2"));
     assert!(about.contains("datovka.gov.cz"));
     assert!(!about.contains("is_verified"));
+    assert!(!about.contains("snapshot"));
+    assert!(db.about_text(&list, true).contains("snapshot"));
+}
+
+#[test]
+fn the_count_ignores_rows_that_cannot_be_listed_so_nothing_is_called_cut_when_it_is_not() {
+    // A hostile schema: `dmID` is a plain column here, so a row can hold text in it.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("x___0.db");
+    let conn = cmdr_fs::sqlite_util::open(&path).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE messages (dmID, dmSender); CREATE TABLE files (message_id); \
+         CREATE TABLE raw_message_data (message_id, data); \
+         INSERT INTO messages VALUES (1, 'a'), ('not a number', 'x'), (NULL, 'y');",
+    )
+    .unwrap();
+    drop(conn);
+    let db = DatovkaDb::open(&path).unwrap();
+    let list = db.list_messages().unwrap();
+    assert_eq!((list.heads.len(), list.total), (1, 1));
+    assert!(!list.is_truncated());
+    assert!(!db.about_text(&list, false).contains("more messages than are shown"));
+}
+
+#[test]
+fn a_symlink_to_the_database_is_checked_for_a_journal_beside_the_real_file() {
+    let (dir, path) = temp_db(Version::New, &[FakeMessage::simple(1)]);
+    let link_dir = tempfile::tempdir().unwrap();
+    let link = link_dir.path().join("link___0.db");
+    std::os::unix::fs::symlink(&path, &link).unwrap();
+    assert!(!has_unfinished_journal(&link));
+    let mut wal = path.clone().into_os_string();
+    wal.push("-wal");
+    std::fs::write(&wal, b"pending").unwrap();
+    assert!(has_unfinished_journal(&link), "the sidecar beside the real file counts");
+    assert_eq!(DatovkaDb::open(&link).unwrap_err(), DbError::InUse);
+    drop(dir);
+}
+
+#[test]
+fn the_size_cap_counts_bytes_not_characters_and_does_not_stop_at_a_nul() {
+    let limits = Limits {
+        max_input_bytes: 3_000, // a stored-value cap of 4,064 bytes
+        ..Limits::default()
+    };
+    // 2,000 three-byte characters: 2,000 chars but 6,000 bytes.
+    let euro = "\u{20ac}".repeat(2_000).into_bytes();
+    // A NUL after four bytes, then 10,000 more: `length()` of TEXT would say 4.
+    let mut nul = b"AAAA\0".to_vec();
+    nul.extend(std::iter::repeat_n(b'B', 10_000));
+    for (dm_id, stored) in [(1, euro), (2, nul)] {
+        let m = FakeMessage {
+            raw: Raw::Text(stored),
+            ..FakeMessage::simple(dm_id)
+        };
+        let (_dir, path) = temp_db(Version::New, &[m]);
+        let got = DatovkaDb::open(&path).unwrap().folder_entries(dm_id, &limits).unwrap();
+        assert_eq!(got[0].name, "00 Not the signed original.txt", "{dm_id}");
+        assert!(
+            text(&got, "00 Not the signed original.txt").contains("size limit"),
+            "{dm_id}"
+        );
+    }
 }
