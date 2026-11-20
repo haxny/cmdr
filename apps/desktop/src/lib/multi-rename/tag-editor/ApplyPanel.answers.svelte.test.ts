@@ -148,7 +148,7 @@ describe('ApplyPanel answers every press', () => {
   })
 
   it.each([
-    [{ kind: 'readOnly' }, 'Tags can only be edited for files on a local disk.'],
+    [{ kind: 'readOnly' }, 'Tags can’t be written for these files here.'],
     [
       { kind: 'undo', error: { type: 'io', data: ['PermissionDenied', 'x'] } },
       'Couldn’t use the store that keeps the old tags for Undo.',

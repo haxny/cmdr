@@ -303,8 +303,22 @@ read over the app's own session (`SmbVolume` answers `false`) opened with 0 trac
   `read_range` blocks, fetch cap 32 MiB, time cap = the volume's I/O budget). Audio is never fetched; a refusal
   is `ReadErrorCode::Unreachable` / `VolumeCantRead`.
 - **Write** (`remote_write.rs`, SMB only: `is_writable && supports_streaming && supports_atomic_replace_rename`):
-  stat and compare, download to a private scratch folder (cap 1 GiB, 4 MiB windows, 30 s stall each), `write_tags` there
-  (strict read-back), stat again, upload to `<name>.cmdr-tmp-<id>` with `CreateNew`, `rename(force)`, stat for the new fingerprint. Any
-  failure removes the temp name; the original stays. No undo record (the store restores through `std::fs`), no side files.
+  stat and compare, download to a private scratch folder (cap 1 GiB, 4 MiB windows, 90 s each = the 50 KB/s floor, free space
+  checked first: twice the file plus 64 MiB), `write_tags` there (strict read-back), stat again, upload to
+  `<name>.cmdr-tmp-<id>` with `CreateNew` (budget: size over 50 KB/s plus 30 s, at most 30 min), `rename(force)`, stat for the new
+  fingerprint. A failed upload removes the temp name (a refusal is logged); the original stays. No undo record (the store
+  restores through `std::fs`), no side files, and playback and the cover-marker repair refuse a remote session (they
+  work by path, never through an OS mount).
+- **A replace that gets no answer is classified, not assumed**: after a rename timeout or transport fault the file is
+  stat'ed; still as read means the temp goes and the write is `Couldn't reach the server`; anything else is `Unsure`
+  ("may have been replaced; reopen") and the temp name is left alone, as the copy path's landing does.
+- **Limits of the fingerprint** (size + modified time in whole seconds, no inode): a rewrite of the same size within the
+  same second is not seen, and a server that reports no modified time is refused (`CantTell`). The rename that
+  replaces the file is the server's own, so ACLs, creation time, and attributes of the replaced file are not carried
+  (verified: not measured on a real share; follows from the temp being a new file).
+- A live upload keeps its temp's modified time moving, so the copy path's one-hour stale-temp reap
+  (`transfer/volume/cleanup.rs`) doesn't take it mid-upload; a leftover from a lost reply is ours to the reap after an hour.
+- Nothing cancels an apply today: the remote path takes a cancel flag (checked between windows, before the upload,
+  and in the upload's progress callback), and `apply` passes one that is never set.
 - `web content process terminated` in the log is `tauri-runtime-wry` logging at every webview creation, not a crash
   (`tauri-runtime-wry-2.12.3/src/lib.rs:5054`; a real termination logs `webview reloaded`, zero in the logs).

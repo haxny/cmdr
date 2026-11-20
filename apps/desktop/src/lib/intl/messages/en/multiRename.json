@@ -1568,7 +1568,7 @@
   "@multiRename.tags.track.volumeCantRead": {
     "description": "Read by screen readers beside a file in the tag editor's track list when the location it is on (a phone, say) can't hand over parts of a file, so its tags can't be read. The file is never changed."
   },
-  "multiRename.tags.readOnly": "Tags can only be edited for files on a local disk.",
+  "multiRename.tags.readOnly": "Tags can’t be written for these files here.",
   "@multiRename.tags.readOnly": {
     "description": "Shown at the top of the tag editor window when the selected files are on a server or another non-local location, so the tag boxes are locked."
   },

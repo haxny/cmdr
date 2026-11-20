@@ -116,7 +116,7 @@ describe('TagsContent words a refused list or write once', () => {
   it.each([
     [{ kind: 'notOpen' }, 'The tags aren’t open any more. Close Multi-Rename and open it again.'],
     [{ kind: 'noSession' }, 'The tags aren’t open any more. Close Multi-Rename and open it again.'],
-    [{ kind: 'readOnly' }, 'Tags can only be edited for files on a local disk.'],
+    [{ kind: 'readOnly' }, 'Tags can’t be written for these files here.'],
     [{ kind: 'noAppDataDir' }, 'Couldn’t use the store that keeps the old tags for Undo.'],
     [{ kind: 'taskFailed' }, 'The write stopped before it finished, so some files may not have their new tags.'],
   ] as const)('a write refused with %j shows its reason once', async (error, reason) => {
@@ -143,7 +143,7 @@ describe('TagsContent words a refused list or write once', () => {
 
 describe('TagsContent words a refused write at once (⌘⏎) once, in the status line', () => {
   it.each([
-    [{ kind: 'readOnly' }, 'Tags can only be edited for files on a local disk.'],
+    [{ kind: 'readOnly' }, 'Tags can’t be written for these files here.'],
     [{ kind: 'taskFailed' }, 'The write stopped before it finished, so some files may not have their new tags.'],
   ] as const)('a write refused with %j says why once', async (error, reason) => {
     ipc.applyTags.mockResolvedValue({ ok: false, error })

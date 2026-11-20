@@ -10,11 +10,13 @@ use cmdr_media_meta::test_fixtures::mp3_frames;
 use cmdr_tags::{ContentKind, FileTags, TagError, TagField, WriteOptions, read_tags_from, write_tags};
 
 use super::remote::{FETCH_CAP_BYTES, fingerprint_on, read_entry_on};
-use super::remote_write::{RemoteWriteError, write_remote};
+use super::remote_write::{Control, Job, Limits, RemoteWriteError, scratch_has_room, write_remote};
 use super::session::Entry;
 use super::session_test::tags;
 use super::view::ReadErrorCode;
 use crate::test_support::TestDir;
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 const ID: &str = "tag-remote-test";
 const FILE: &str = "/share/book/01.mp3";
@@ -98,6 +100,15 @@ async fn a_missing_file_is_an_unreadable_row_not_a_panic() {
     assert!(matches!(entry, Entry::Unreadable(_)));
 }
 
+static NEVER: AtomicBool = AtomicBool::new(false);
+
+fn ctl() -> Control<'static> {
+    Control {
+        cancel: &NEVER,
+        limits: Limits::standard(),
+    }
+}
+
 fn new_title(title: &str) -> FileTags {
     tags(&[(TagField::Title, title)])
 }
@@ -114,13 +125,16 @@ async fn writes_through_a_staged_copy_and_replaces_atomically() {
         write_remote(
             &dynamic,
             ID,
-            Path::new(FILE),
-            recorded.as_ref(),
-            &new_title("New"),
-            &WriteOptions {
-                kind: ContentKind::Music,
-                ..WriteOptions::default()
+            &Job {
+                path: Path::new(FILE),
+                recorded: recorded.as_ref(),
+                tags: &new_title("New"),
+                opts: &WriteOptions {
+                    kind: ContentKind::Music,
+                    ..WriteOptions::default()
+                },
             },
+            &ctl(),
             &|_| Ok(()),
         )
     })
@@ -163,10 +177,13 @@ async fn a_file_changed_since_the_read_is_never_written() {
         write_remote(
             &dynamic,
             ID,
-            Path::new(FILE),
-            recorded.as_ref(),
-            &new_title("New"),
-            &WriteOptions::default(),
+            &Job {
+                path: Path::new(FILE),
+                recorded: recorded.as_ref(),
+                tags: &new_title("New"),
+                opts: &WriteOptions::default(),
+            },
+            &ctl(),
             &|_| Ok(()),
         )
     })
@@ -194,10 +211,13 @@ async fn a_refused_replace_leaves_the_original_and_no_temp_name() {
         write_remote(
             &dynamic,
             ID,
-            Path::new(FILE),
-            recorded.as_ref(),
-            &new_title("New"),
-            &WriteOptions::default(),
+            &Job {
+                path: Path::new(FILE),
+                recorded: recorded.as_ref(),
+                tags: &new_title("New"),
+                opts: &WriteOptions::default(),
+            },
+            &ctl(),
             &|_| Ok(()),
         )
     })
@@ -229,10 +249,13 @@ async fn the_engines_refusal_is_a_typed_error_and_changes_nothing() {
         write_remote(
             &dynamic,
             ID,
-            Path::new(FILE),
-            recorded.as_ref(),
-            &bad,
-            &WriteOptions::default(),
+            &Job {
+                path: Path::new(FILE),
+                recorded: recorded.as_ref(),
+                tags: &bad,
+                opts: &WriteOptions::default(),
+            },
+            &ctl(),
             &|_| Ok(()),
         )
     })
@@ -308,4 +331,195 @@ fn a_selection_without_audio_says_so() {
     assert_eq!(view.empty_reason, Some(EmptyReason::NoAudioFiles));
     close(&id);
     close_rename(&id);
+}
+
+// ── What the volume layer can do to a write ─────────────────────────────────
+
+/// Runs one remote write of the title "New" against `volume` with `limits`; `check` sees the downloaded copy.
+async fn write_new(
+    volume: &Arc<InMemoryVolume>,
+    limits: Limits,
+    cancel: &'static AtomicBool,
+    check: impl Fn(&Path) -> Result<(), RemoteWriteError> + Send + 'static,
+) -> Result<Option<cmdr_tags::Fingerprint>, RemoteWriteError> {
+    let dynamic: Arc<dyn Volume> = volume.clone();
+    let recorded = {
+        let dynamic = dynamic.clone();
+        blocking(move || fingerprint_on(&dynamic, ID, Path::new(FILE))).await
+    };
+    blocking(move || {
+        let control = Control { cancel, limits };
+        write_remote(
+            &dynamic,
+            ID,
+            &Job {
+                path: Path::new(FILE),
+                recorded: recorded.as_ref(),
+                tags: &new_title("New"),
+                opts: &WriteOptions::default(),
+            },
+            &control,
+            &check,
+        )
+    })
+    .await
+}
+
+async fn server_bytes(volume: &Arc<InMemoryVolume>) -> Vec<u8> {
+    volume
+        .read_range(Path::new(FILE), 0, 10 * 1024 * 1024)
+        .await
+        .expect("reads")
+}
+
+async fn entries_beside(volume: &Arc<InMemoryVolume>) -> usize {
+    volume
+        .list_directory(Path::new("/share/book"), None)
+        .await
+        .expect("lists")
+        .len()
+}
+
+/// A modified time on the file, so it can be fingerprinted at all.
+fn dated(volume: &Arc<InMemoryVolume>) {
+    volume.set_modified_at(Path::new(FILE), Some(1_700_000_000));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replace_whose_reply_was_lost_but_landed_is_reported_unsure_not_unreachable() {
+    let volume = Arc::new(
+        InMemoryVolume::new("Share")
+            .with_rename_landing_then_failing(VolumeError::DeviceDisconnected("reply lost".to_string().into())),
+    );
+    volume
+        .create_directory_all(Path::new("/share/book"))
+        .await
+        .expect("dirs");
+    volume
+        .create_file(Path::new(FILE), &tagged_mp3("Old"))
+        .await
+        .expect("file");
+    dated(&volume);
+    let result = write_new(&volume, Limits::standard(), &NEVER, |_| Ok(())).await;
+    assert!(matches!(result, Err(RemoteWriteError::Unsure)), "{result:?}");
+    // The swap did land, and nothing was deleted on the strength of the lost reply.
+    let on_server = read_tags_from(&mut std::io::Cursor::new(server_bytes(&volume).await), "01.mp3").expect("parses");
+    assert_eq!(on_server.fields.get(&TagField::Title), Some(&vec!["New".to_string()]));
+    assert_eq!(entries_beside(&volume).await, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_gives_no_modified_time_is_never_written() {
+    let original = tagged_mp3("Old");
+    let volume = volume_with(&original).await;
+    volume.set_modified_at(Path::new(FILE), None);
+    let result = write_new(&volume, Limits::standard(), &NEVER, |_| Ok(())).await;
+    assert!(matches!(result, Err(RemoteWriteError::CantTell)), "{result:?}");
+    assert_eq!(server_bytes(&volume).await, original);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_over_the_stage_cap_is_refused_before_any_download() {
+    let volume = volume_with(&tagged_mp3("Old")).await;
+    dated(&volume);
+    let limits = Limits {
+        stage_cap: 10,
+        ..Limits::standard()
+    };
+    let result = write_new(&volume, limits, &NEVER, |_| Ok(())).await;
+    assert!(matches!(result, Err(RemoteWriteError::TooBig)), "{result:?}");
+    assert!(volume.read_range_log().is_empty(), "nothing was downloaded");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stalled_download_is_unreachable_and_leaves_the_file_alone() {
+    let original = tagged_mp3("Old");
+    let volume = Arc::new(InMemoryVolume::new("Share").with_range_read_delay(Duration::from_millis(600)));
+    volume
+        .create_directory_all(Path::new("/share/book"))
+        .await
+        .expect("dirs");
+    volume.create_file(Path::new(FILE), &original).await.expect("file");
+    dated(&volume);
+    let limits = Limits {
+        window_budget: Duration::from_millis(50),
+        ..Limits::standard()
+    };
+    let result = write_new(&volume, limits, &NEVER, |_| Ok(())).await;
+    assert!(matches!(result, Err(RemoteWriteError::Unreachable)), "{result:?}");
+    assert_eq!(entries_beside(&volume).await, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_changed_during_the_download_is_never_overwritten() {
+    let volume = volume_with(&tagged_mp3("Old")).await;
+    dated(&volume);
+    let rewritten = tagged_mp3("Someone else's longer title");
+    let during = volume.clone();
+    let expected = rewritten.clone();
+    let result = write_new(&volume, Limits::standard(), &NEVER, move |_| {
+        // Runs after the download, on the blocking thread: someone rewrites the file right now.
+        let during = during.clone();
+        let rewritten = rewritten.clone();
+        tokio::runtime::Handle::current().block_on(async move {
+            during.delete(Path::new(FILE)).await.expect("deleted");
+            during
+                .create_file(Path::new(FILE), &rewritten)
+                .await
+                .expect("rewritten");
+        });
+        Ok(())
+    })
+    .await;
+    assert!(matches!(result, Err(RemoteWriteError::ChangedOnDisk)), "{result:?}");
+    assert_eq!(server_bytes(&volume).await, expected, "the other writer's file stands");
+    assert_eq!(entries_beside(&volume).await, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failing_upload_leaves_the_original_and_no_temp_name() {
+    let original = tagged_mp3("Old");
+    // Room for the file as it is, none for a second copy beside it.
+    let volume = Arc::new(InMemoryVolume::new("Share").with_capacity(original.len() as u64 + 100));
+    volume
+        .create_directory_all(Path::new("/share/book"))
+        .await
+        .expect("dirs");
+    volume.create_file(Path::new(FILE), &original).await.expect("file");
+    dated(&volume);
+    let result = write_new(&volume, Limits::standard(), &NEVER, |_| Ok(())).await;
+    assert!(result.is_err(), "{result:?}");
+    assert_eq!(server_bytes(&volume).await, original);
+    assert_eq!(entries_beside(&volume).await, 1, "no temp name is left");
+}
+
+static CANCELLED: AtomicBool = AtomicBool::new(true);
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancelled_write_touches_nothing() {
+    let original = tagged_mp3("Old");
+    let volume = volume_with(&original).await;
+    dated(&volume);
+    let result = write_new(&volume, Limits::standard(), &CANCELLED, |_| Ok(())).await;
+    assert!(matches!(result, Err(RemoteWriteError::Cancelled)), "{result:?}");
+    assert_eq!(server_bytes(&volume).await, original);
+    assert_eq!(entries_beside(&volume).await, 1);
+}
+
+#[test]
+fn a_scratch_disk_needs_the_file_twice_plus_headroom() {
+    let mib = 1024 * 1024;
+    assert!(!scratch_has_room(100 * mib, 100 * mib));
+    assert!(scratch_has_room(300 * mib, 100 * mib));
+}
+
+#[test]
+fn the_upload_budget_scales_with_size_and_never_passes_its_ceiling() {
+    let limits = Limits::standard();
+    let small = limits.upload_budget(1_000_000);
+    let big = limits.upload_budget(250 * 1024 * 1024);
+    assert!(small < big && big <= limits.upload_ceiling);
+    assert!(limits.upload_budget(u64::MAX) <= limits.upload_ceiling);
+    // A 4 MiB window at the 50 KB/s floor fits its budget.
+    assert!(limits.window_budget >= Duration::from_secs(4 * 1024 * 1024 / limits.upload_floor));
 }

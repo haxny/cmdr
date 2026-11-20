@@ -1282,6 +1282,22 @@
   "@multiRename.tags.track.unreadable": {
     "sourceHash": "f6093cc"
   },
+  "multiRename.tags.empty.noAudioFiles": "Ve výběru nejsou žádné zvukové soubory. Vyber soubory MP3, M4A, M4B, FLAC, Ogg nebo Opus, nebo složku, která je obsahuje.",
+  "@multiRename.tags.empty.noAudioFiles": {
+    "description": "Shown in the tracks list of the tag editor window when the selection has no audio file the editor can handle. Lists the supported formats."
+  },
+  "multiRename.tags.empty.volumeUnavailable": "K souborům se nelze připojit. Server nebo disk, na kterém leží, není připojený. Připoj ho a otevři úpravu tagů znovu.",
+  "@multiRename.tags.empty.volumeUnavailable": {
+    "description": "Shown in the tracks list of the tag editor window when the volume the selected files are on isn't connected, so no track could be listed."
+  },
+  "multiRename.tags.track.unreachable": "K serveru se nepodařilo připojit, tagy tohoto souboru nejdou přečíst",
+  "@multiRename.tags.track.unreachable": {
+    "description": "Read by screen readers beside a file in the tag editor's track list when the server or drive stopped answering while its tags were read. The file is greyed out and is never changed."
+  },
+  "multiRename.tags.track.volumeCantRead": "Tagy z tohoto druhu umístění úprava tagů číst neumí",
+  "@multiRename.tags.track.volumeCantRead": {
+    "description": "Read by screen readers beside a file in the tag editor's track list when the location it is on (a phone, say) can't hand over parts of a file, so its tags can't be read. The file is never changed."
+  },
   "multiRename.tags.readOnly": "Tagy lze upravovat jen u souborů na místním disku.",
   "@multiRename.tags.readOnly": {
     "sourceHash": "c08c76d"

@@ -120,6 +120,10 @@ pub fn player_targets(session_id: &str, paths: &[String]) -> Result<Vec<PathBuf>
 /// Each requested path as (the session's track, its canonical path). No file is read under the
 /// store's lock: the tracks are copied out first.
 fn match_tracks(session_id: &str, paths: &[String]) -> Result<Vec<(PathBuf, PathBuf)>, TagEditorError> {
+    // Playback reads the file by its path; a share's files are read through its own layer, never its OS mount.
+    if !super::session::is_local_session(session_id)? {
+        return Err(TagEditorError::PlayerUnavailable);
+    }
     let tracks: Vec<(PathBuf, PathBuf)> = loaded_tracks(session_id)?
         .into_iter()
         .filter_map(|track| std::fs::canonicalize(&track).ok().map(|canonical| (track, canonical)))

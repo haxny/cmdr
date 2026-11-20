@@ -596,7 +596,7 @@ describe('TagsContent', () => {
   it('read-only says why, opens no editor, and locks every button that writes', async () => {
     const { root } = await mountTab({ view: { ...VIEW, editable: false, readOnlyReason: 'remoteVolume' } })
     // Once, in the status line: it explains every locked row and key, Write included.
-    expect(root.textContent.split('Tags can only be edited for files on a local disk.')).toHaveLength(2)
+    expect(root.textContent.split('Tags can’t be written for these files here.')).toHaveLength(2)
     await press(paneList(root, 'Album tags'), 'F2')
     await press(paneList(root, 'Tracks'), 'F2')
     expect(root.querySelector('.tag-value-editor')).toBeNull()

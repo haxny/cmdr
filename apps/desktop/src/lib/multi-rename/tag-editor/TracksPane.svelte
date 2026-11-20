@@ -36,7 +36,7 @@
 
     interface Props {
         tracks: TrackRow[]
-        /** Why `tracks` is empty, when it is: the pane says so instead of showing nothing. */
+        /** Why `tracks` is empty, when the session has loaded and it is; `null` before that (nothing is said yet). */
         emptyReason?: EmptyReason | null
         editable: boolean
         focused: boolean
@@ -459,8 +459,8 @@
             aria-activedescendant={cursorShown ? `tag-track-row-${String(at)}` : undefined}
             {onkeydown}
         >
-            {#if tracks.length === 0}
-                <p class="empty" role="status">{tString(EMPTY_TEXT[emptyReason ?? 'noAudioFiles'])}</p>
+            {#if tracks.length === 0 && emptyReason !== null}
+                <p class="empty" role="status">{tString(EMPTY_TEXT[emptyReason])}</p>
             {/if}
             {#each rows as { track, index }, row (track.path)}
                 {@const selected = selection.has(index)}

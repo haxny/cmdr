@@ -28,6 +28,10 @@ pub struct RepairReport {
 pub fn repair_cover_markers(session_id: &str, paths: &[String]) -> Result<RepairReport, TagEditorError> {
     let targets: Vec<PathBuf> = with_session(session_id, |layout, session| {
         require_editable(layout)?;
+        // The repair rewrites the file in place by its path: a file on a share never goes through its OS mount.
+        if !matches!(layout.source, super::remote::Source::Local) {
+            return Err(TagEditorError::ReadOnly);
+        }
         paths
             .iter()
             .map(|shown_path| {

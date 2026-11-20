@@ -33,7 +33,7 @@ pub enum ReadOnlyReason {
 pub enum EmptyReason {
     /// The selection holds no audio file the editor handles.
     NoAudioFiles,
-    /// The volume the files are on isn't connected, or can't be read by the editor.
+    /// The volume the files are on isn't connected (no volume answers for it), so no track could be listed.
     VolumeUnavailable,
 }
 

@@ -152,6 +152,12 @@ pub(super) static SESSIONS: LazyLock<Mutex<HashMap<String, TagSession>>> = LazyL
 /// The last `TagEditorView::view_seq` handed out, taken under `SESSIONS`' lock: it follows the order sessions change in.
 static VIEW_SEQ: AtomicU64 = AtomicU64::new(0);
 
+/// Whether the session's files are read through `std::fs` (the local disk or an OS mount), as playback and the
+/// cover-marker repair need: they work on a path, never through a volume's own layer.
+pub(super) fn is_local_session(session_id: &str) -> Result<bool, TagEditorError> {
+    Ok(matches!(layout(session_id)?.source, Source::Local))
+}
+
 /// The layout, or `NoSession`, which also drops the tag session left behind.
 fn layout(session_id: &str) -> Result<Layout, TagEditorError> {
     match files_of(session_id) {

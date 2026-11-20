@@ -9,13 +9,15 @@
 //! one `rename(force)` onto the original (atomic on the volumes that publish
 //! `supports_atomic_replace_rename`); (6) stat the landed file for its new fingerprint. A failure
 //! at any step removes the scratch folder and the temp name; the original stays as it was.
-//! Every wait is bounded: a window or upload that gets no answer for [`STALL_LIMIT`] is
-//! `Couldn't reach the server`, and the work detaches, never drops (`cmdr_fs::deadline`).
+//! Every wait is bounded by [`Limits`] (a window 90 s, the upload its size over a 50 KB/s floor, 30 min at most):
+//! one that runs out is `Couldn't reach the server`, and the work detaches, never drops (`cmdr_fs::deadline`).
+//! A replace that gets no answer is classified by a stat before the temp name is touched.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 use cmdr_fs::deadline::{Deadline, timeout_detached_within};
@@ -23,118 +25,212 @@ use cmdr_fs::volume::{StreamLength, Volume, VolumeError, VolumeReadStream, Write
 use cmdr_media_meta::{ByteSource, ReadError, VolumeByteSource};
 use cmdr_tags::{FileTags, Fingerprint, TagError, WriteOptions, write_tags};
 
-use super::remote::{fingerprint_on, runtime_handle, volume_is_down};
-use crate::file_system::volume::io_budget_for_volume;
-
-/// The biggest file a tag write stages: an audiobook part is up to a few hundred MB.
-pub(super) const STAGE_CAP_BYTES: u64 = 1024 * 1024 * 1024;
-/// How many bytes one download window fetches.
-const WINDOW: usize = 4 * 1024 * 1024;
-/// How long one window or the upload may get no answer.
-const STALL_LIMIT: Duration = Duration::from_secs(30);
+use super::remote::{fingerprint_on, runtime_handle, stat_on, volume_is_down};
 
 /// How a remote write ended, besides success.
 #[derive(Debug)]
 pub(super) enum RemoteWriteError {
     /// The file isn't what the session read (changed, or gone).
     ChangedOnDisk,
+    /// The volume reports no modified time, so a change can't be told from the size alone: nothing is written.
+    CantTell,
     /// The engine refused or failed (a `WouldDrop` included).
     Tags(TagError),
     /// The server didn't answer in time or went away; the original is untouched.
     Unreachable,
-    /// The file is over [`STAGE_CAP_BYTES`], so it is never staged.
+    /// The file is over the stage cap, so it is never staged.
     TooBig,
     /// The volume refused part of the transfer; the original is untouched.
     Volume,
+    /// The temporary copy on this computer couldn't be made or written (a full disk, say); the server was not touched.
+    ScratchIo,
+    /// The replace didn't answer, and the file on the server is no longer as it was read: the swap may have landed.
+    /// The temp name beside it is left alone.
+    Unsure,
+    /// The write was cancelled before the replace; the original is untouched.
+    Cancelled,
 }
 
 impl RemoteWriteError {
     /// The error a report row shows: typed, and without a path.
     pub(super) fn into_tag_error(self) -> TagError {
+        use std::io::ErrorKind;
         match self {
             Self::Tags(error) => error,
             Self::ChangedOnDisk => TagError::Write("the file changed on the server".to_owned()),
-            Self::Unreachable => TagError::Io(std::io::ErrorKind::TimedOut, "Couldn't reach the server".to_owned()),
+            Self::CantTell => TagError::Write(
+                "the server gives no modified time, so a change can't be told; the file isn't written".to_owned(),
+            ),
+            Self::Unreachable => TagError::Io(ErrorKind::TimedOut, "Couldn't reach the server".to_owned()),
             Self::TooBig => TagError::Io(
-                std::io::ErrorKind::FileTooLarge,
+                ErrorKind::FileTooLarge,
                 "the file is too big to write over the network".to_owned(),
             ),
-            Self::Volume => TagError::Io(std::io::ErrorKind::Other, "the server refused the upload".to_owned()),
+            Self::Volume => TagError::Io(ErrorKind::Other, "the server refused the transfer".to_owned()),
+            Self::ScratchIo => TagError::Io(
+                ErrorKind::StorageFull,
+                "the temporary copy on this computer couldn't be made; is the disk full?".to_owned(),
+            ),
+            Self::Unsure => TagError::Write(
+                "the server didn't confirm the replace, and the file may have been replaced; reopen the window to check"
+                    .to_owned(),
+            ),
+            Self::Cancelled => TagError::Io(ErrorKind::Interrupted, "cancelled before the file was replaced".to_owned()),
         }
     }
 }
 
+/// The limits one remote write works within. [`Limits::standard`] is the app's; tests shrink them.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Limits {
+    /// The biggest file staged: an audiobook part is up to a few hundred MB.
+    pub stage_cap: u64,
+    /// How long one download window may take. 4 MiB at the slowest link we serve (50 KB/s) is 84 s.
+    pub window_budget: Duration,
+    /// The slowest upload we wait for, in bytes a second: the upload's budget is its size over this.
+    pub upload_floor: u64,
+    /// The most an upload may take, however big the file: a link slower than the floor over this is "unreachable".
+    pub upload_ceiling: Duration,
+    /// How long the stat, the rename, and the temp delete may each take.
+    pub call_budget: Duration,
+}
+
+impl Limits {
+    pub(super) const fn standard() -> Self {
+        Self {
+            stage_cap: STAGE_CAP_BYTES,
+            window_budget: Duration::from_secs(90),
+            upload_floor: 50_000,
+            upload_ceiling: Duration::from_secs(30 * 60),
+            call_budget: Duration::from_secs(30),
+        }
+    }
+
+    pub(super) fn upload_budget(&self, len: u64) -> Duration {
+        Duration::from_secs(len / self.upload_floor.max(1))
+            .saturating_add(self.call_budget)
+            .min(self.upload_ceiling)
+    }
+}
+
+/// The file to write and what to write into it.
+#[derive(Clone, Copy)]
+pub(super) struct Job<'a> {
+    pub path: &'a Path,
+    /// The fingerprint the session read; the file must still have it.
+    pub recorded: Option<&'a Fingerprint>,
+    pub tags: &'a FileTags,
+    pub opts: &'a WriteOptions,
+}
+
+/// What a remote write is told besides the file: whether to stop, and its limits.
+pub(super) struct Control<'a> {
+    pub cancel: &'a AtomicBool,
+    pub limits: Limits,
+}
+
+/// The biggest file a tag write stages.
+pub(super) const STAGE_CAP_BYTES: u64 = 1024 * 1024 * 1024;
+/// How many bytes one download window fetches.
+const WINDOW: usize = 4 * 1024 * 1024;
+/// Room beyond twice the file the scratch disk must have (the engine's safe overwrite clones the staged file).
+const SCRATCH_HEADROOM: u64 = 64 * 1024 * 1024;
+
 /// A private scratch folder, removed on drop (the staged copy never outlives the write).
 struct Scratch(tempfile::TempDir);
+
+/// Whether a scratch disk with `available` bytes holds a `size`-byte file twice (copy and clone) with headroom.
+pub(super) fn scratch_has_room(available: u64, size: u64) -> bool {
+    available >= size.saturating_mul(2).saturating_add(SCRATCH_HEADROOM)
+}
 
 /// Writes `tags` into the file at `path` on `volume`, which still must have `recorded`.
 /// `check_staged` sees the downloaded copy before the write (the app's kind-removal check) and may refuse it
 /// by returning an error. Blocking: call it off the async executor. Returns the landed file's fingerprint
 /// (`None` when it couldn't be stat'ed right after).
+///
+/// The replace is classified before anything is deleted: a rename that gets no answer is followed by a stat,
+/// and only a file still exactly as it was read lets the temp name go; anything else is [`RemoteWriteError::Unsure`].
 pub(super) fn write_remote(
     volume: &Arc<dyn Volume>,
     volume_id: &str,
-    path: &Path,
-    recorded: Option<&Fingerprint>,
-    tags: &FileTags,
-    opts: &WriteOptions,
+    job: &Job<'_>,
+    ctl: &Control<'_>,
     check_staged: &dyn Fn(&Path) -> Result<(), RemoteWriteError>,
 ) -> Result<Option<Fingerprint>, RemoteWriteError> {
+    let Job {
+        path,
+        recorded,
+        tags,
+        opts,
+    } = *job;
     let handle = runtime_handle().ok_or(RemoteWriteError::Volume)?;
-    let before = fingerprint_on(volume, volume_id, path).ok_or(RemoteWriteError::ChangedOnDisk)?;
+    let (size, modified) = stat_on(volume, volume_id, path).map_err(|_| RemoteWriteError::Unreachable)?;
+    if modified.is_none() {
+        return Err(RemoteWriteError::CantTell);
+    }
+    let before = Fingerprint::remote(size, modified);
     if recorded != Some(&before) {
         return Err(RemoteWriteError::ChangedOnDisk);
     }
-    let (size, _) = super::remote::stat_on(volume, volume_id, path).map_err(|_| RemoteWriteError::Unreachable)?;
-    if size > STAGE_CAP_BYTES {
+    if size > ctl.limits.stage_cap {
         return Err(RemoteWriteError::TooBig);
+    }
+    if let Some(available) = cmdr_local::space::get_space_info_for_path(&std::env::temp_dir())
+        .ok()
+        .and_then(|space| space.available_bytes())
+        && !scratch_has_room(available, size)
+    {
+        return Err(RemoteWriteError::ScratchIo);
     }
     let name = path.file_name().ok_or(RemoteWriteError::Volume)?.to_owned();
     let scratch = Scratch(
         tempfile::Builder::new()
             .prefix(".cmdr-tags-stage-")
             .tempdir()
-            .map_err(|_| RemoteWriteError::Volume)?,
+            .map_err(|_| RemoteWriteError::ScratchIo)?,
     );
     let staged = scratch.0.path().join(&name);
-    download(volume, path, size, &staged, &handle, volume_down_marker(volume))?;
+    download(volume, path, size, &staged, &handle, ctl)?;
     check_staged(&staged)?;
     write_tags(&staged, tags, opts).map_err(RemoteWriteError::Tags)?;
     // The file may have changed while it downloaded and was written: never overwrite what we didn't read.
     if fingerprint_on(volume, volume_id, path).as_ref() != Some(&before) {
         return Err(RemoteWriteError::ChangedOnDisk);
     }
-    upload_over(volume, volume_id, path, &staged, &handle)?;
+    if ctl.cancel.load(Ordering::Relaxed) {
+        return Err(RemoteWriteError::Cancelled);
+    }
+    upload_over(volume, volume_id, path, &before, &staged, &handle, ctl)?;
     Ok(fingerprint_on(volume, volume_id, path))
 }
 
-fn volume_down_marker(volume: &Arc<dyn Volume>) -> bool {
-    volume_is_down(volume)
-}
-
-/// Downloads `size` bytes of `path` into `to`, one window at a time, each with its own stall limit.
+/// Downloads `size` bytes of `path` into `to`, one window at a time, each within the window budget.
 fn download(
     volume: &Arc<dyn Volume>,
     path: &Path,
     size: u64,
     to: &Path,
     handle: &tokio::runtime::Handle,
-    down_at_start: bool,
+    ctl: &Control<'_>,
 ) -> Result<(), RemoteWriteError> {
-    if down_at_start {
+    if volume_is_down(volume) {
         return Err(RemoteWriteError::Unreachable);
     }
-    let mut out = std::fs::File::create(to).map_err(|_| RemoteWriteError::Volume)?;
+    let mut out = std::fs::File::create(to).map_err(|_| RemoteWriteError::ScratchIo)?;
     let mut offset = 0u64;
     while offset < size {
+        if ctl.cancel.load(Ordering::Relaxed) {
+            return Err(RemoteWriteError::Cancelled);
+        }
         let want = usize::try_from((size - offset).min(WINDOW as u64)).unwrap_or(WINDOW);
         let source = VolumeByteSource::new(
             Arc::clone(volume),
             path.to_path_buf(),
             size,
             handle.clone(),
-            Deadline::new(STALL_LIMIT),
-            Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            Deadline::new(ctl.limits.window_budget),
+            Arc::new(AtomicBool::new(false)),
         );
         let chunk = source
             .read_at(offset, want)
@@ -147,40 +243,54 @@ fn download(
             // The file ended before its stat said: it shrank under us.
             return Err(RemoteWriteError::ChangedOnDisk);
         }
-        out.write_all(&chunk).map_err(|_| RemoteWriteError::Volume)?;
+        out.write_all(&chunk).map_err(|_| RemoteWriteError::ScratchIo)?;
         offset += chunk.len() as u64;
     }
-    out.sync_all().map_err(|_| RemoteWriteError::Volume)
+    out.sync_all().map_err(|_| RemoteWriteError::ScratchIo)
 }
 
-/// Uploads `staged` beside `path` under a temp name and renames it over `path`; the temp name goes on any failure.
+/// Uploads `staged` beside `path` under a temp name and renames it over `path`.
+/// A failed or timed-out upload deletes the temp name (and logs when that is refused); a replace that gets
+/// no answer is classified by a stat against `before` first.
 fn upload_over(
     volume: &Arc<dyn Volume>,
     volume_id: &str,
     path: &Path,
+    before: &Fingerprint,
     staged: &Path,
     handle: &tokio::runtime::Handle,
+    ctl: &Control<'_>,
 ) -> Result<(), RemoteWriteError> {
-    let len = std::fs::metadata(staged).map_err(|_| RemoteWriteError::Volume)?.len();
+    let len = std::fs::metadata(staged)
+        .map_err(|_| RemoteWriteError::ScratchIo)?
+        .len();
     let temp = temp_name_beside(path);
-    let budget = Deadline::new(io_budget_for_volume(volume_id, STALL_LIMIT).max(upload_budget(len)));
     let uploaded = {
         let volume = Arc::clone(volume);
         let temp = temp.clone();
         let staged = staged.to_path_buf();
+        let cancel_flag = ctl.cancel;
+        let cancelled = Arc::new(AtomicBool::new(cancel_flag.load(Ordering::Relaxed)));
+        let watch = Arc::clone(&cancelled);
         handle.block_on(timeout_detached_within(
-            &budget,
+            &Deadline::new(ctl.limits.upload_budget(len)),
             || RemoteWriteError::Unreachable,
             |_| RemoteWriteError::Volume,
             async move {
-                let stream = LocalFileStream::open(&staged, len).map_err(|_| RemoteWriteError::Volume)?;
+                let stream = LocalFileStream::open(&staged, len).map_err(|_| RemoteWriteError::ScratchIo)?;
                 volume
                     .write_from_stream(
                         &temp,
                         WriteMode::CreateNew,
                         StreamLength::Known(len),
                         Box::new(stream),
-                        &|_| std::ops::ControlFlow::Continue(()),
+                        &|_| {
+                            if watch.load(Ordering::Relaxed) {
+                                std::ops::ControlFlow::Break(())
+                            } else {
+                                std::ops::ControlFlow::Continue(())
+                            }
+                        },
                     )
                     .await
                     .map(|_| ())
@@ -188,20 +298,22 @@ fn upload_over(
                         VolumeError::DeviceDisconnected(_) | VolumeError::NotConnected(_) => {
                             RemoteWriteError::Unreachable
                         }
+                        VolumeError::Cancelled(_) => RemoteWriteError::Cancelled,
                         _ => RemoteWriteError::Volume,
                     })
             },
         ))
     };
     if let Err(error) = uploaded {
-        remove_temp(volume, volume_id, &temp, handle);
+        // A timed-out upload may still land late: the temp name is asked to go, and a refusal is logged.
+        remove_temp(volume, &temp, handle, ctl);
         return Err(error);
     }
     let renamed = {
         let volume = Arc::clone(volume);
         let (temp, path) = (temp.clone(), path.to_path_buf());
         handle.block_on(timeout_detached_within(
-            &Deadline::new(io_budget_for_volume(volume_id, STALL_LIMIT)),
+            &Deadline::new(ctl.limits.call_budget),
             || RemoteWriteError::Unreachable,
             |_| RemoteWriteError::Volume,
             async move {
@@ -212,19 +324,25 @@ fn upload_over(
             },
         ))
     };
-    if renamed.is_err() {
-        remove_temp(volume, volume_id, &temp, handle);
+    let Err(refusal) = renamed else {
+        return Ok(());
+    };
+    // Classify before acting: a reply that never came doesn't say the swap didn't happen.
+    if fingerprint_on(volume, volume_id, path).as_ref() == Some(before) {
+        remove_temp(volume, &temp, handle, ctl);
+        return Err(refusal);
     }
-    renamed
-}
-
-/// A generous upload budget: the stall limit per 4 MiB, so a 250 MB file may take minutes but a dead link doesn't wait forever.
-fn upload_budget(len: u64) -> Duration {
-    let windows = len / (WINDOW as u64) + 1;
-    STALL_LIMIT.saturating_mul(u32::try_from(windows).unwrap_or(u32::MAX))
+    log::warn!(
+        target: "tag_editor::remote_write",
+        "The replace of a tag-written file got no answer and the file on the server is no longer as it was read, so it may have been replaced; the temp name beside it ({}) is left alone",
+        cmdr_fs::staging::STAGING_TEMP_MARKER
+    );
+    Err(RemoteWriteError::Unsure)
 }
 
 /// `<name>.cmdr-tmp-<id>` beside `path` (the staging marker, so a leftover is recognisable and listed as ours).
+/// A live upload keeps the temp's modified time moving, so the copy path's age-gated stale-temp reap (one hour,
+/// `transfer/volume/cleanup.rs`) never takes it mid-upload.
 fn temp_name_beside(path: &Path) -> PathBuf {
     let name = path
         .file_name()
@@ -237,18 +355,22 @@ fn temp_name_beside(path: &Path) -> PathBuf {
     ))
 }
 
-/// Best-effort removal of our temp name; the original is untouched either way.
-fn remove_temp(volume: &Arc<dyn Volume>, volume_id: &str, temp: &Path, handle: &tokio::runtime::Handle) {
+/// Best-effort removal of our temp name; the original is untouched either way. A refusal is logged, not hidden.
+fn remove_temp(volume: &Arc<dyn Volume>, temp: &Path, handle: &tokio::runtime::Handle, ctl: &Control<'_>) {
     let volume = Arc::clone(volume);
     let temp = temp.to_path_buf();
     let removed = handle.block_on(timeout_detached_within(
-        &Deadline::new(io_budget_for_volume(volume_id, STALL_LIMIT)),
+        &Deadline::new(ctl.limits.call_budget),
         || (),
         |_| (),
         async move { volume.delete(&temp).await.map_err(|_| ()) },
     ));
     if removed.is_err() {
-        log::warn!(target: "tag_editor::remote_write", "A temp file from a tag write couldn't be removed from the server; it carries our staging marker");
+        log::warn!(
+            target: "tag_editor::remote_write",
+            "A temp file from a tag write couldn't be removed from the server (or didn't answer); it carries our staging marker ({})",
+            cmdr_fs::staging::STAGING_TEMP_MARKER
+        );
     }
 }
 

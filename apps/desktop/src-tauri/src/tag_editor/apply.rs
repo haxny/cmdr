@@ -27,7 +27,7 @@ use cmdr_tags::{
 };
 
 use super::remote::{Source, holds_on};
-use super::remote_write::{RemoteWriteError, write_remote};
+use super::remote_write::{Control, Job, Limits, RemoteWriteError, write_remote};
 use super::removals::{Removals, removals_of};
 use super::session::{Pending, TagEditorError, Target, mark_written, pending};
 use super::side_files::{self, BookTags, SideFileSeen, book_of};
@@ -327,14 +327,23 @@ fn write_one_remote(
         }
         None => Ok(()),
     };
+    // Nothing cancels an apply today; the flag is the seam the remote path already honours.
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let ctl = Control {
+        cancel: &cancel,
+        limits: Limits::standard(),
+    };
     let outcome = contain_panics(|| {
         write_remote(
             volume,
             &target.volume_id,
-            &file.path,
-            file.fingerprint.as_ref(),
-            &file.tags,
-            opts,
+            &Job {
+                path: &file.path,
+                recorded: file.fingerprint.as_ref(),
+                tags: &file.tags,
+                opts,
+            },
+            &ctl,
             &check,
         )
     })
