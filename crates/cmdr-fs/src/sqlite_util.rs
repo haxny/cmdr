@@ -305,6 +305,39 @@ pub fn open_read_only(db_path: &Path) -> rusqlite::Result<Connection> {
     Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
 }
 
+/// Open a database file read-only AND immutable (`mode=ro&immutable=1`), installing the
+/// shared page cache first. SQLite takes no lock and writes nothing, not even a
+/// journal, `-wal`, or `-shm`, so the file may sit in a folder the caller must not
+/// touch. Immutable means SQLite assumes the file never changes and ignores a journal
+/// or WAL beside it: the caller checks those itself if they matter.
+///
+/// `db_path` is percent-encoded into the URI, so no file-name character can end the
+/// path or add a parameter.
+pub fn open_read_only_immutable(db_path: &Path) -> rusqlite::Result<Connection> {
+    ensure_shared_page_cache();
+    #[cfg(any(test, feature = "testing"))]
+    record_open(db_path);
+    Connection::open_with_flags(
+        immutable_uri(db_path),
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+}
+
+/// `file:<percent-encoded path>?mode=ro&immutable=1`.
+fn immutable_uri(path: &Path) -> String {
+    let mut uri = String::from("file:");
+    // The platform's own encoding of the name (raw bytes on Unix), so no byte is lost.
+    for &byte in path.as_os_str().as_encoded_bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'-' | b'_' | b'.' | b'~') {
+            uri.push(byte as char);
+        } else {
+            uri.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    uri.push_str("?mode=ro&immutable=1");
+    uri
+}
+
 /// Open an in-memory database, installing the shared page cache first. See
 /// [`open`] for why every open funnels through this module. Test-only today:
 /// production always opens a file.

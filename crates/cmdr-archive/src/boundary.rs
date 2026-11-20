@@ -166,7 +166,7 @@ fn file_matches_archive_magic(path: &Path, format: ArchiveFormat) -> bool {
     // next to a Datovka one are never claimed. A file that isn't on a local file
     // system is NOT opened by SQLite here (see `local_fs`): it is accepted on its
     // name and header, and the parse copies and checks it.
-    if format == ArchiveFormat::DatovkaDb && crate::local_fs::is_local_filesystem(path) {
+    if format == ArchiveFormat::DatovkaDb && crate::host_fs::is_local_filesystem(path) {
         return cmdr_datovka_db::is_message_database(path);
     }
     true

@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use cmdr_zfo::test_fixtures::{FakeFile, Lengths, cms_wrapping_chunked, message_xml, receipt_xml, sent_message_xml};
-use rusqlite::{Connection, params};
+use rusqlite::params;
 
 /// Which generation of the layout to build.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,7 +93,7 @@ fn receipt_for(dm_id: i64) -> Vec<u8> {
 
 /// Creates a synthetic database at `path` (which must not exist).
 pub fn build_db(path: &Path, version: Version, messages: &[FakeMessage]) {
-    let conn = Connection::open(path).expect("create the synthetic database");
+    let conn = cmdr_fs::sqlite_util::open(path).expect("create the synthetic database");
     let new = version == Version::New;
     conn.execute_batch(&format!(
         "CREATE TABLE messages (dmID INTEGER PRIMARY KEY, is_verified INTEGER, _origin INTEGER, \
@@ -164,7 +164,7 @@ pub fn build_db(path: &Path, version: Version, messages: &[FakeMessage]) {
 
 /// A database with the SQLite magic and unrelated tables, like `tag.db`.
 pub fn build_unrelated_db(path: &Path) {
-    let conn = Connection::open(path).expect("create the synthetic database");
+    let conn = cmdr_fs::sqlite_util::open(path).expect("create the synthetic database");
     conn.execute_batch("CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO tags (name) VALUES ('x');")
         .expect("create the synthetic schema");
 }
@@ -172,7 +172,7 @@ pub fn build_unrelated_db(path: &Path) {
 /// Adds a row to `files` of an existing synthetic database, with raw content text
 /// (for the fallback tests that need invalid base64).
 pub fn add_raw_file_row(path: &Path, dm_id: i64, name: &str, content: &[u8]) {
-    let conn = Connection::open(path).expect("open the synthetic database");
+    let conn = cmdr_fs::sqlite_util::open(path).expect("open the synthetic database");
     conn.execute(
         "INSERT INTO files (message_id, _dmFileDescr, _dmFileMetaType, dmEncodedContent) VALUES (?1, ?2, 'encl', ?3)",
         params![dm_id, name, content],

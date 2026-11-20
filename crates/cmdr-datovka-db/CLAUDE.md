@@ -2,8 +2,8 @@
 
 Reads a desktop Datovka (CZ.NIC) message database into the entries of a read-only folder tree: one folder per message,
 holding what `cmdr-zfo` makes of the signed message the row stores. Volume-free: a local path in, `(name, bytes)`
-entries out. `cmdr-archive` (`ArchiveFormat::DatovkaDb`) turns them into a browsable tree. Depends on `cmdr-zfo` and
-`rusqlite` (the workspace's one bundled SQLite).
+entries out. `cmdr-archive` (`ArchiveFormat::DatovkaDb`) turns them into a browsable tree. Depends on `cmdr-zfo`,
+`rusqlite` (the workspace's one bundled SQLite), and `cmdr-fs` for its connection factory.
 
 ## Module map
 
@@ -14,8 +14,10 @@ entries out. `cmdr-archive` (`ArchiveFormat::DatovkaDb`) turns them into a brows
 
 ## Must-knows
 
-- **Strictly read-only.** The file opens with `mode=ro&immutable=1`, so SQLite creates no `-journal`, `-wal`, or `-shm`
-  beside the user's database; `query_only` is on too. ❌ Never write, `VACUUM`, `ATTACH`, or open without the URI.
+- **Strictly read-only.** The file opens through `cmdr_fs::sqlite_util::open_read_only_immutable`
+  (`mode=ro&immutable=1`; every SQLite open must go through `sqlite_util`), so SQLite creates no `-journal`, `-wal`, or
+  `-shm` beside the user's database; `query_only` is on too. ❌ Never write, `VACUUM`, `ATTACH`, or open without the
+  URI.
 - **Never open a network file.** SQLite's locking over SMB or NFS corrupts databases. `open` takes a LOCAL path only;
   the archive layer copies anything else to a private temp file first (`crates/cmdr-archive/src/read/DETAILS.md`).
 - **Never claim verification.** Nothing here checks a signature. The stored `is_verified` column is never read or shown.

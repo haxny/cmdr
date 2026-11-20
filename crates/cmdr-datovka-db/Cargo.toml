@@ -19,6 +19,10 @@ workspace = true
 testing = []
 
 [dependencies]
+# The one SQLite connection factory (`sqlite_util`): the first connection in the
+# process initializes SQLite, so every open goes through it. Already below
+# `cmdr-archive`, which is this crate's only consumer.
+cmdr-fs = { path = "../cmdr-fs" }
 # Reads the message folders out of the `.zfo` bytes each message row holds, and
 # names them as safely as an attachment.
 cmdr-zfo = { path = "../cmdr-zfo" }

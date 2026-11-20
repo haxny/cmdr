@@ -533,3 +533,34 @@ fn cap_larger_than_freelist_drains_all_without_error() {
     run_incremental_vacuum(&conn, Some(before + 1_000)).expect("vacuum");
     assert_eq!(freelist(&conn), 0, "a cap above the freelist size drains all pages");
 }
+
+/// The immutable open reads a file whose name is full of URI syntax, never creates a
+/// sidecar, and refuses a write.
+#[test]
+fn an_immutable_read_only_open_reads_and_leaves_no_sidecar() {
+    let dir = crate::testing::TestDir::new("sqlite-immutable");
+    let path = dir.join("a b%41?x=1#frag.db");
+    let conn = open(&path).expect("create");
+    conn.execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY); INSERT INTO t VALUES (7);")
+        .expect("fill");
+    drop(conn);
+    let before: Vec<_> = std::fs::read_dir(&*dir)
+        .expect("list")
+        .map(|e| e.expect("entry").file_name())
+        .collect();
+
+    let ro = open_read_only_immutable(&path).expect("open immutable");
+    let id: i64 = ro.query_row("SELECT id FROM t", [], |r| r.get(0)).expect("read");
+    assert_eq!(id, 7);
+    assert!(
+        ro.execute_batch("INSERT INTO t VALUES (8)").is_err(),
+        "writes are refused"
+    );
+    drop(ro);
+
+    let after: Vec<_> = std::fs::read_dir(&*dir)
+        .expect("list")
+        .map(|e| e.expect("entry").file_name())
+        .collect();
+    assert_eq!(before, after, "no journal, wal, or shm appears");
+}

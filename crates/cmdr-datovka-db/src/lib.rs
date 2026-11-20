@@ -19,6 +19,12 @@
 //!
 //! Why the shapes, the schema evidence, and the limits: `DETAILS.md`.
 
+// We dev-depend on ourselves so the `testing` feature is on for dev targets and
+// off for the lib (see `Cargo.toml`); that makes `cmdr_datovka_db` an extern crate of
+// its own test target, which `unused_crate_dependencies` reports.
+#[cfg(test)]
+use cmdr_datovka_db as _;
+
 mod error;
 mod fallback;
 mod folder;

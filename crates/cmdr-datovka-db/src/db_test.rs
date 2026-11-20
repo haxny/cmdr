@@ -333,7 +333,7 @@ fn an_original_over_the_size_cap_falls_back_instead_of_being_read() {
 fn an_unreadable_receipt_leaves_the_message_and_adds_a_note() {
     let m = FakeMessage::simple(1001);
     let (_dir, path) = temp_db(Version::New, &[m]);
-    let conn = rusqlite::Connection::open(&path).unwrap();
+    let conn = cmdr_fs::sqlite_util::open(&path).unwrap();
     conn.execute(
         "INSERT INTO raw_delivery_info_data (message_id, data) VALUES (1001, ?1)",
         [b"@@@@".to_vec()],

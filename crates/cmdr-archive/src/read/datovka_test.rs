@@ -221,6 +221,7 @@ fn a_failing_copy_leaves_no_temp_file_behind() {
 }
 
 fn copies_in_temp() -> Vec<PathBuf> {
+    // allowed-fixed-temp-dir: counts the copies the code under test makes in the OS temp root, which is where it must put them
     std::fs::read_dir(std::env::temp_dir())
         .map(|d| {
             d.filter_map(|e| e.ok())

@@ -65,19 +65,12 @@ impl TempCopy {
         let size = source.size();
         if size > MAX_COPY_BYTES {
             return Err(ArchiveError::TooLarge(format!(
-                "the database is {size} bytes and is not on this Mac's own disk, so Cmdr would have to copy it to read it, \
-                 and it is over the {MAX_COPY_BYTES}-byte copy limit. Copy the file to a local folder yourself, then open the copy"
+                "the database (size in bytes: {size}) is not on this Mac's own disk, so Cmdr would have to copy it to read it, \
+                 and it is over the copy limit (in bytes: {MAX_COPY_BYTES}). Copy the file to a local folder yourself, then open the copy"
             )));
         }
         let path = std::env::temp_dir().join(format!("cmdr-datovka-{}.db", uuid::Uuid::new_v4()));
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt as _;
-            options.mode(0o600);
-        }
-        let file = options.open(&path)?;
+        let file = crate::host_fs::create_private_file(&path)?;
         // From here the guard owns the file: any early return deletes it.
         let copy = Self { path };
         let mut out = std::io::BufWriter::new(file);
@@ -151,7 +144,7 @@ pub(super) fn parse(source: &dyn ArchiveByteSource) -> Result<(Vec<(RawEntry, ()
 
 fn open_db(source: &dyn ArchiveByteSource) -> Result<(DatovkaDb, Option<TempCopy>), ArchiveError> {
     if let Some(path) = source.local_path()
-        && crate::local_fs::is_local_filesystem(path)
+        && crate::host_fs::is_local_filesystem(path)
     {
         return Ok((DatovkaDb::open(path)?, None));
     }

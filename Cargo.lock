@@ -1643,6 +1643,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
  "cmdr-datovka-db",
+ "cmdr-fs",
  "cmdr-zfo",
  "rusqlite",
  "tempfile",

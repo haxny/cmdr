@@ -4,8 +4,8 @@
 use std::io::Read;
 use std::path::Path;
 
+use rusqlite::Connection;
 use rusqlite::limits::Limit;
-use rusqlite::{Connection, OpenFlags};
 
 use crate::error::DbError;
 use crate::schema::Schema;
@@ -38,30 +38,6 @@ impl std::fmt::Debug for DatovkaDb {
     }
 }
 
-/// Percent-encodes `path` into a `file:` URI SQLite accepts, with the query that
-/// makes the open read-only and immutable. `%`, `?`, `#`, and every byte outside
-/// the unreserved set (other than `/`) are escaped, so no character of a file name
-/// can end the path early or add a parameter.
-fn immutable_uri(path: &Path) -> String {
-    #[cfg(unix)]
-    let raw: Vec<u8> = {
-        use std::os::unix::ffi::OsStrExt as _;
-        path.as_os_str().as_bytes().to_vec()
-    };
-    #[cfg(not(unix))]
-    let raw: Vec<u8> = path.to_string_lossy().into_owned().into_bytes();
-    let mut uri = String::from("file:");
-    for byte in raw {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'-' | b'_' | b'.' | b'~') {
-            uri.push(byte as char);
-        } else {
-            uri.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    uri.push_str("?mode=ro&immutable=1");
-    uri
-}
-
 fn has_content(path: &Path, suffix: &str) -> bool {
     let mut name = path.as_os_str().to_os_string();
     name.push(suffix);
@@ -84,10 +60,7 @@ impl DatovkaDb {
         if !looks_like_sqlite(&header) {
             return Err(DbError::NotSqlite);
         }
-        let conn = Connection::open_with_flags(
-            immutable_uri(path),
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
+        let conn = cmdr_fs::sqlite_util::open_read_only_immutable(path)?;
         conn.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)?;
         // Belt and braces on a file we don't trust: no writes through this handle,
         // no schema-defined functions or views running code, page-level sanity checks.

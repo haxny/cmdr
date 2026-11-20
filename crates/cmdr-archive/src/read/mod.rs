@@ -37,6 +37,7 @@
 
 mod cache;
 mod datovka;
+mod entry_store;
 mod error;
 mod extract;
 mod format;

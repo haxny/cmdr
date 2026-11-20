@@ -23,9 +23,10 @@ signed message (summary, `envelope.txt`, `message.xml`, attachments), then the d
 
 - **Own crate, not inside `cmdr-archive`.** `cmdr-zfo` stays free of SQLite (a pure bytes-to-entries reader, also fine
   for wasm), and `cmdr-archive` stays a tree-and-volume layer. The database reader is a second `cmdr-zfo` consumer with
-  its own dependency (`rusqlite`, already in the graph with the same features, so no second `sqlite3.c`). Cost: one more
-  crate and one more surface ceiling. `cmdr-zfo` gained three small public helpers (`safe_names`, `one_line`,
-  `plausible_day`) instead of this crate copying its name rules.
+  its own dependency (`rusqlite`, already in the graph with the same features, so no second `sqlite3.c`, opened only
+  through `cmdr-fs`'s `sqlite_util`, which installs the process-wide page-cache slab before any connection; the
+  immutable factory lives there). Cost: one more crate and one more surface ceiling. `cmdr-zfo` gained three small
+  public helpers (`safe_names`, `one_line`, `plausible_day`) instead of this crate copying its name rules.
 - **Folder name: `<dmID> - <sender> - <subject> (<yyyy-mm-dd of delivery>)`**, parts left out when missing, sender cut
   to 40 and subject to 60 bytes, `/ \ :` to `_`, then `cmdr_zfo::safe_names` (bidi and zero-width marks, controls,
   200-byte cap, case-insensitive uniqueness). The ID leads because the user asked for "dmID plus the gist" and it makes
@@ -49,12 +50,13 @@ signed message (summary, `envelope.txt`, `message.xml`, attachments), then the d
 
 ## Safety
 
-- **Immutable read-only open.** `file:<percent-encoded path>?mode=ro&immutable=1` with `SQLITE_OPEN_READ_ONLY`; the path
-  is escaped so no file-name character can end it or add a parameter. Pragmas on the handle: `query_only`,
-  `trusted_schema = OFF`, `cell_size_check = ON`. `SQLITE_LIMIT_LENGTH` is 256 MiB, so a hostile value errors instead of
-  allocating a gigabyte. Immutable means SQLite ignores a journal or WAL, so `open` refuses (`DbError::InUse`) when a
-  non-empty `-journal` or `-wal` sits next to the file: reading the main file alone could show a state Datovka never
-  had. The check comes AFTER the schema check, so a database Datovka is writing is still recognized as one.
+- **Immutable read-only open.** `sqlite_util::open_read_only_immutable`:
+  `file:<percent-encoded path>?mode=ro&immutable=1` with `SQLITE_OPEN_READ_ONLY`; the path is escaped so no file-name
+  character can end it or add a parameter. Pragmas on the handle: `query_only`, `trusted_schema = OFF`,
+  `cell_size_check = ON`. `SQLITE_LIMIT_LENGTH` is 256 MiB, so a hostile value errors instead of allocating a gigabyte.
+  Immutable means SQLite ignores a journal or WAL, so `open` refuses (`DbError::InUse`) when a non-empty `-journal` or
+  `-wal` sits next to the file: reading the main file alone could show a state Datovka never had. The check comes AFTER
+  the schema check, so a database Datovka is writing is still recognized as one.
 - **Hostile files.** Every failure is a typed `DbError`; a truncated or scrambled database is tested to fail without a
   panic. `cell_size_check` turns a few kinds of page corruption into errors. SQLite itself is a large attack surface on
   a hostile file; the file is only ever one the user chose to open, and is opened read-only.

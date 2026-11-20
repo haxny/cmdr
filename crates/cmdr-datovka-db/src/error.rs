@@ -36,7 +36,7 @@ impl std::fmt::Display for DbError {
             Self::InUse => f.write_str(
                 "the database has an unfinished journal or write-ahead log next to it; close Datovka, or copy the file after it is closed",
             ),
-            Self::TooLarge { limit } => write!(f, "the database is over the size limit ({limit} bytes)"),
+            Self::TooLarge { limit } => write!(f, "the database is over the size limit (limit in bytes: {limit})"),
             Self::Unreadable(why) => write!(f, "the stored message could not be read: {why}"),
             Self::NoSuchMessage(id) => write!(f, "message {id} is not in the database"),
             Self::Sqlite(why) => write!(f, "SQLite could not read the database: {why}"),
