@@ -27,6 +27,16 @@ pub enum ReadOnlyReason {
     RemoteVolume,
 }
 
+/// Why the track list is empty, so the window never shows a bare nothing. A stable code, worded by the UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum EmptyReason {
+    /// The selection holds no audio file the editor handles.
+    NoAudioFiles,
+    /// The volume the files are on isn't connected, or can't be read by the editor.
+    VolumeUnavailable,
+}
+
 /// Why a file has no tags in the list. A stable code, worded by the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +47,10 @@ pub enum ReadErrorCode {
     Unsupported,
     /// The file couldn't be opened or read.
     Io,
+    /// The server or drive stopped answering, or went away, while the file was read.
+    Unreachable,
+    /// The file's volume can't read parts of a file, so the editor can't read its tags there.
+    VolumeCantRead,
     /// The file's tags couldn't be parsed.
     Parse,
 }
@@ -123,6 +137,8 @@ pub struct TagEditorView {
     /// When the session built this view, under its lock: a later view has a higher number, so the UI keeps the
     /// newest by the backend's order, never by the order it asked in. Set by the session; 0 straight out of `build`.
     pub view_seq: u64,
+    /// Why `tracks` is empty; `None` when it isn't. Set by the session.
+    pub empty_reason: Option<EmptyReason>,
 }
 
 /// What the session's rules say about the window, apart from the files.
@@ -178,6 +194,7 @@ pub(super) fn build(access: Access, tracks: &[(&Path, &Entry)], scope: Option<&[
         can_redo_edit: false,
         scope_count: scope.map(|scoped| u32::try_from(scoped.len()).unwrap_or(u32::MAX)),
         view_seq: 0,
+        empty_reason: None,
     }
 }
 

@@ -10486,6 +10486,13 @@ export type EmptyFolderWire = {
   path: string
 }
 
+// Why the track list is empty, so the window never shows a bare nothing. A stable code, worded by the UI.
+export type EmptyReason =
+  // The selection holds no audio file the editor handles.
+  | 'noAudioFiles'
+  // The volume the files are on isn't connected, or can't be read by the editor.
+  | 'volumeUnavailable'
+
 /**
  *  The outcome of a per-drive "Turn on indexing" request.
  *
@@ -17661,6 +17668,10 @@ export type ReadErrorCode =
   | 'unsupported'
   // The file couldn't be opened or read.
   | 'io'
+  // The server or drive stopped answering, or went away, while the file was read.
+  | 'unreachable'
+  // The file's volume can't read parts of a file, so the editor can't read its tags there.
+  | 'volumeCantRead'
   // The file's tags couldn't be parsed.
   | 'parse'
 
@@ -22551,6 +22562,8 @@ export type TagEditorView = {
    *  newest by the backend's order, never by the order it asked in. Set by the session; 0 straight out of `build`.
    */
   viewSeq: number
+  // Why `tracks` is empty; `None` when it isn't. Set by the session.
+  emptyReason: EmptyReason | null
 }
 
 /**

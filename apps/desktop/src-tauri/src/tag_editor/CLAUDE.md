@@ -5,7 +5,7 @@ A tag session per Multi-Rename session: the supported audio files' tags, as on d
 
 ## Module map
 
-- `session.rs` the store (`SESSIONS`), `open` / `edit` / `tool` / `changes` / `close`; `error.rs` `TagEditorError`.
+- `remote.rs` / `remote_write.rs` files on a volume without `std::fs`; `session_layout.rs` where a session's files are; `session.rs` the store (`SESSIONS`), `open` / `edit` / `tool` / `changes` / `close`; `error.rs` `TagEditorError`.
 - `sort.rs` the track order (`TrackSort`): reorders only the rename session's names via `set_order`, never a file or an
   edit; opens in disc/track order (file name when no track has a number), once.
 - `history.rs` the pending-edit undo/redo (⌘Z, ⇧⌘Z): one step per edit call (batch, tool run, text-tool run, cover change), only the files it changed, `EDIT_HISTORY_LIMIT = 200`; a write, a restart, or a reload under the edits clears it; a sort is no edit. `TagEditorView.can_undo_edit`/`can_redo_edit`.
@@ -21,8 +21,8 @@ A tag session per Multi-Rename session: the supported audio files' tags, as on d
   written.
 - **Tools run on a scope** (selected tracks, else all), in session order; an unknown path refuses.
 - **The no-track rule is about the BOOK**: only a one-track book loses its track number, counting all its audio tracks.
-- **Only the `root` volume is editable**; other volumes are `editable: false` and `edit` / `tool` / `apply` refuse with
-  `ReadOnly`.
+- **Only `root` and a share with atomic replace (SMB) are editable**; other volumes are `editable: false` and `edit` / `tool` / `apply` refuse with
+  `ReadOnly`. A volume `std::fs` doesn't reach is read through `Volume::read_range` and written staged (`remote.rs`, `remote_write.rs`), ❌ never through its OS mount path; a remote write has no undo (`undoUnavailable`). An empty list always carries `emptyReason`.
 - **Every lofty call goes through `contain_panics`**; a panic is a `readError` or `failed` row, never a crash.
   Unreadable rows are never written.
 - **A drop's read is stall-watched** and the edit follows only its awaited answer: a late read from a hung mount must

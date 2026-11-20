@@ -15,7 +15,7 @@
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
-    import type { TagField, TrackRow, TrackSort, TrackSortKey } from '#lib/ipc/bindings.js'
+    import type { EmptyReason, ReadErrorCode, TagField, TrackRow, TrackSort, TrackSortKey } from '#lib/ipc/bindings.js'
     import { getRowHeight, getStripedRows } from '#lib/settings/reactive-settings.svelte.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
@@ -36,6 +36,8 @@
 
     interface Props {
         tracks: TrackRow[]
+        /** Why `tracks` is empty, when it is: the pane says so instead of showing nothing. */
+        emptyReason?: EmptyReason | null
         editable: boolean
         focused: boolean
         cursor: number
@@ -67,6 +69,7 @@
 
     const {
         tracks,
+        emptyReason = null,
         editable,
         focused,
         cursor,
@@ -85,6 +88,19 @@
         shown = null,
         onFilterChange,
     }: Props = $props()
+
+    const EMPTY_TEXT: Record<EmptyReason, MessageKey> = {
+        noAudioFiles: 'multiRename.tags.empty.noAudioFiles',
+        volumeUnavailable: 'multiRename.tags.empty.volumeUnavailable',
+    }
+    /** What a row's read error says (the sr-only text beside the file name). */
+    const READ_ERROR_TEXT: Partial<Record<ReadErrorCode, MessageKey>> = {
+        unreachable: 'multiRename.tags.track.unreachable',
+        volumeCantRead: 'multiRename.tags.track.volumeCantRead',
+    }
+    function readErrorText(code: ReadErrorCode): string {
+        return tString(READ_ERROR_TEXT[code] ?? 'multiRename.tags.track.unreadable')
+    }
 
     type EditedField = TrackCell
     /** The cell columns, left to right. */
@@ -443,6 +459,9 @@
             aria-activedescendant={cursorShown ? `tag-track-row-${String(at)}` : undefined}
             {onkeydown}
         >
+            {#if tracks.length === 0}
+                <p class="empty" role="status">{tString(EMPTY_TEXT[emptyReason ?? 'noAudioFiles'])}</p>
+            {/if}
             {#each rows as { track, index }, row (track.path)}
                 {@const selected = selection.has(index)}
                 <!-- Not focusable, as in `FullList`: the listbox holds focus and names the cursor row through
@@ -476,7 +495,7 @@
                     <span class="cut" class:is-active-cell={index === at && activeCell === 'title'} data-col="title" use:tooltip={{ text: track.title ?? '', overflowOnly: true }}>{track.title ?? ''}</span>
                     <span class="cut end length" data-col="length">{formatTrackLength(track.durationMs)}</span>
                     <span class="cut file" data-col="file" use:tooltip={{ text: track.fileName, overflowOnly: true }}
-                        >{track.fileName}{#if track.readError !== null}<span class="sr-only">, {tString('multiRename.tags.track.unreadable')}</span>{/if}{#if playing === track.path}<span class="sr-only">, {tString('multiRename.tags.track.playing')}</span>{/if}</span
+                        >{track.fileName}{#if track.readError !== null}<span class="sr-only">, {readErrorText(track.readError)}</span>{/if}{#if playing === track.path}<span class="sr-only">, {tString('multiRename.tags.track.playing')}</span>{/if}</span
                     >
                 </div>
             {/each}
@@ -573,6 +592,12 @@
         gap: var(--spacing-sm);
         padding: var(--spacing-xs) var(--spacing-md);
         border-top: 1px solid var(--color-border-subtle);
+    }
+
+    .empty {
+        margin: 0;
+        padding: var(--spacing-md);
+        color: var(--color-text-secondary);
     }
 
     .count {

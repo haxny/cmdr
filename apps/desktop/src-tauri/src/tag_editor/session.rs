@@ -32,14 +32,14 @@ use cmdr_tags::{
 
 use super::follow::follow_disk;
 use super::history::{EditHistory, capture, clear, record};
+use super::remote::{Source, read_entry_on};
+pub(crate) use super::session_layout::volume_gives_local_paths;
+pub(super) use super::session_layout::{Layout, layout_of};
 use super::sort::{TrackSort, reorder};
-use super::view::{
-    Access, CoverKeys, ReadErrorCode, ReadOnlyReason, TagEditorView, build, cover_key, file_name_of, scoped_tracks,
-    stem_of,
-};
+use super::view::{CoverKeys, ReadErrorCode, TagEditorView, build, cover_key, file_name_of, scoped_tracks, stem_of};
 use crate::crash_reporter::contain_panics;
 use crate::ignore_poison::IgnorePoison;
-use crate::multi_rename::session::{SessionFiles, files_of};
+use crate::multi_rename::session::files_of;
 
 /// The only volume v1 writes: the local disk, as Multi-Rename's apply tells it (`run.rs`).
 pub(crate) const LOCAL_VOLUME_ID: &str = "root";
@@ -152,47 +152,6 @@ pub(super) static SESSIONS: LazyLock<Mutex<HashMap<String, TagSession>>> = LazyL
 /// The last `TagEditorView::view_seq` handed out, taken under `SESSIONS`' lock: it follows the order sessions change in.
 static VIEW_SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// The session's audio files in its current order, where they are, and what the window may do
-/// with them.
-pub(super) struct Layout {
-    access: Access,
-    volume_id: String,
-    /// The folder the session's names are relative to.
-    pub(super) dir: PathBuf,
-    pub(super) tracks: Vec<PathBuf>,
-}
-
-pub(super) fn layout_of(files: &SessionFiles) -> Layout {
-    let local = files.volume_id == LOCAL_VOLUME_ID;
-    let reachable = local || volume_gives_local_paths(&files.volume_id);
-    let tracks = if reachable {
-        files
-            .names
-            .iter()
-            .filter(|name| format_of(name).is_some())
-            .map(|name| files.dir.join(name))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    Layout {
-        access: Access {
-            editable: local,
-            reason: (!local).then_some(ReadOnlyReason::RemoteVolume),
-        },
-        volume_id: files.volume_id.clone(),
-        dir: files.dir.clone(),
-        tracks,
-    }
-}
-
-/// Whether `std::fs` reaches the volume's files (an OS-mounted share), so they can be read.
-pub(crate) fn volume_gives_local_paths(volume_id: &str) -> bool {
-    crate::file_system::volume::manager::get_volume_manager()
-        .get(volume_id)
-        .is_some_and(|volume| volume.supports_local_fs_access())
-}
-
 /// The layout, or `NoSession`, which also drops the tag session left behind.
 fn layout(session_id: &str) -> Result<Layout, TagEditorError> {
     match files_of(session_id) {
@@ -219,6 +178,19 @@ fn code_of(error: &TagError) -> ReadErrorCode {
 
 /// Reads one file. Lofty may panic on a hostile file: that is a row with a code, not a crash.
 fn read_entry(path: &Path) -> Entry {
+    read_entry_from(&Source::Local, "", path)
+}
+
+/// [`read_entry`] from wherever the session's files are.
+fn read_entry_from(source: &Source, volume_id: &str, path: &Path) -> Entry {
+    match source {
+        Source::Local => read_entry_local(path),
+        Source::Remote(volume) => read_entry_on(volume, volume_id, path),
+        Source::Unavailable => Entry::Unreadable(ReadErrorCode::Unreachable),
+    }
+}
+
+fn read_entry_local(path: &Path) -> Entry {
     let fingerprint = Fingerprint::of(path);
     match contain_panics(|| read_tags(path)) {
         None => Entry::Unreadable(ReadErrorCode::Unreadable),
@@ -267,7 +239,7 @@ pub(crate) fn open_counting(
         .tracks
         .iter()
         .map(|path| {
-            let entry = read_entry(path);
+            let entry = read_entry_from(&layout.source, &layout.volume_id, path);
             read.fetch_add(1, Ordering::Relaxed);
             (path.clone(), entry)
         })
@@ -328,7 +300,9 @@ pub(super) fn view_of(layout: &Layout, session: &TagSession) -> TagEditorView {
             |name| name.to_string_lossy().into_owned(),
         );
     }
+    let empty_reason = view.tracks.is_empty().then_some(layout.empty).flatten();
     TagEditorView {
+        empty_reason,
         sort: session.sort,
         can_undo_edit: session.history.can_undo(),
         can_redo_edit: session.history.can_redo(),
@@ -598,6 +572,7 @@ pub(super) struct Pending {
 /// Where a session's files are, for the writer's media-cache refresh.
 pub(super) struct Target {
     pub volume_id: String,
+    pub source: Source,
 }
 
 /// The readable files whose edited tags differ from the disk's, in current order, minus those
@@ -623,6 +598,7 @@ pub(super) fn pending(
             .collect();
         let target = Target {
             volume_id: layout.volume_id.clone(),
+            source: layout.source.clone(),
         };
         Ok((target, pending))
     })
@@ -639,10 +615,17 @@ pub(super) fn mark_written(session_id: &str, written: Vec<(PathBuf, FileTags)>) 
         // Nothing moved on disk: every edit is still pending, and so is its undo.
         return;
     }
+    let (source, volume_id) = match files_of(session_id) {
+        Ok(files) => {
+            let layout = layout_of(&files);
+            (layout.source, layout.volume_id)
+        }
+        Err(_) => (Source::Local, String::new()),
+    };
     let fresh: Vec<(PathBuf, FileTags, Entry)> = written
         .into_iter()
         .map(|(path, requested)| {
-            let entry = read_entry(&path);
+            let entry = read_entry_from(&source, &volume_id, &path);
             (path, requested, entry)
         })
         .collect();

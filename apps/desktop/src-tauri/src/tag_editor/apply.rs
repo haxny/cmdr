@@ -26,8 +26,10 @@ use cmdr_tags::{
     ApplyId, ContentKind, FileTags, Fingerprint, KindRemoval, TagError, UndoStore, WriteOptions, write_tags,
 };
 
+use super::remote::{Source, holds_on};
+use super::remote_write::{RemoteWriteError, write_remote};
 use super::removals::{Removals, removals_of};
-use super::session::{Pending, TagEditorError, mark_written, pending};
+use super::session::{Pending, TagEditorError, Target, mark_written, pending};
 use super::side_files::{self, BookTags, SideFileSeen, book_of};
 use crate::crash_reporter::contain_panics;
 use crate::multi_rename::session::media_over;
@@ -151,21 +153,21 @@ pub(super) fn apply_with_before_write(
     let skip = |path: &Path| req.skip.iter().any(|skipped| *skipped == shown(path));
     let (target, candidates) = pending(session_id, &skip)?;
     let mut report = TagApplyReport::default();
-    let (ready, moved): (Vec<Pending>, Vec<Pending>) = candidates
-        .into_iter()
-        .partition(|file| Fingerprint::holds(file.fingerprint.as_ref(), &file.path));
+    let (ready, moved): (Vec<Pending>, Vec<Pending>) =
+        candidates.into_iter().partition(|file| still_there(&target, file));
     report.changed_on_disk = moved.iter().map(|file| shown(&file.path)).collect();
     if ready.is_empty() {
         return Ok(report);
     }
 
     let id = ApplyId(format!("tags-{}-{session_id}", unix_millis()));
-    let written = write_tracks(store, &id, ready, &req, before_write, &mut report)?;
+    let written = write_tracks(store, &id, &target, ready, &req, before_write, &mut report)?;
     let written_paths: Vec<PathBuf> = written.iter().map(|(path, _)| path.clone()).collect();
     mark_written(session_id, written);
     reread_media(&target.volume_id, &written_paths);
     // Side files ride along with a tag write, never alone, and say what the files on disk say now.
-    if req.side_files && !report.written.is_empty() {
+    // (Side files are plain files beside the book: only a local one has them written.)
+    if req.side_files && !report.written.is_empty() && matches!(target.source, Source::Local) {
         write_side_files(session_id, &req.allow_side_files, &mut report);
     }
     Ok(report)
@@ -198,16 +200,22 @@ fn write_side_files(session_id: &str, allowed: &[SideFileSeen], report: &mut Tag
 fn write_tracks(
     store: &UndoStore,
     id: &ApplyId,
+    target: &Target,
     ready: Vec<Pending>,
     req: &ApplyRequest,
     before_write: &dyn Fn(&Path),
     report: &mut TagApplyReport,
 ) -> Result<Vec<(PathBuf, FileTags)>, TagEditorError> {
+    let remote = !matches!(target.source, Source::Local);
     let paths: Vec<PathBuf> = ready.iter().map(|file| file.path.clone()).collect();
-    // `record` parses each file with lofty.
-    contain_panics(|| store.record(id, &paths))
-        .unwrap_or_else(|| Err(panicked()))
-        .map_err(|error| TagEditorError::Undo { error })?;
+    // `record` parses each file with lofty from disk. A remote file has no undo record: the store restores
+    // through `std::fs`, which never reaches a share the app reads over its own session, so the write is
+    // reported as `undoUnavailable` and the strict read-back before the atomic replace is its safety.
+    if !remote {
+        contain_panics(|| store.record(id, &paths))
+            .unwrap_or_else(|| Err(panicked()))
+            .map_err(|error| TagEditorError::Undo { error })?;
+    }
 
     // The totals travel in the tags (`TrackTotal`, `DiscTotal`), so no fallback is passed.
     let opts = WriteOptions {
@@ -217,7 +225,7 @@ fn write_tracks(
         allow_frame_loss: req.allow_frame_loss,
     };
     let allowed = |path: &Path| req.allow_removals.iter().any(|allowed| *allowed == shown(path));
-    let written = write_each(ready, &opts, &allowed, before_write, report);
+    let written = write_each(target, ready, &opts, &allowed, before_write, report);
     report.written = written.iter().map(|file| shown(&file.path)).collect();
     let sealed: Vec<(PathBuf, Fingerprint)> = written
         .iter()
@@ -227,7 +235,9 @@ fn write_tracks(
         // Gone or unreachable right after its write: an undo couldn't tell it's still ours.
         log::warn!(target: LOG_TARGET, "A written file couldn't be stat'ed after its write, so its undo is unavailable");
     }
-    if narrow_record(store, id, &sealed) {
+    if remote {
+        report.undo_unavailable = !written.is_empty();
+    } else if narrow_record(store, id, &sealed) {
         report.apply_id = Some(id.0.clone());
     } else {
         report.undo_unavailable = !written.is_empty();
@@ -246,6 +256,7 @@ struct Written {
 /// Writes each file, re-checking its fingerprint right before. Files not written land in
 /// `report`; the written ones come back with the tags asked for and their new fingerprint.
 fn write_each(
+    target: &Target,
     ready: Vec<Pending>,
     opts: &WriteOptions,
     removal_allowed: &dyn Fn(&Path) -> bool,
@@ -255,6 +266,10 @@ fn write_each(
     let mut written = Vec::new();
     for file in ready {
         before_write(&file.path);
+        if let Source::Remote(volume) = &target.source {
+            write_one_remote(volume, target, file, opts, removal_allowed, report, &mut written);
+            continue;
+        }
         if !Fingerprint::holds(file.fingerprint.as_ref(), &file.path) {
             report.changed_on_disk.push(shown(&file.path));
             continue;
@@ -281,6 +296,70 @@ fn write_each(
         }
     }
     written
+}
+
+/// Whether the file is still the one the session read, wherever it is.
+fn still_there(target: &Target, file: &Pending) -> bool {
+    match &target.source {
+        Source::Local => Fingerprint::holds(file.fingerprint.as_ref(), &file.path),
+        Source::Remote(volume) => holds_on(volume, &target.volume_id, file.fingerprint.as_ref(), &file.path),
+        Source::Unavailable => false,
+    }
+}
+
+/// One file of a remote session, staged, written, and replaced atomically (`remote_write.rs`); its outcome lands
+/// in `report` or `written` as a local write's does.
+fn write_one_remote(
+    volume: &std::sync::Arc<dyn cmdr_fs::volume::Volume>,
+    target: &Target,
+    file: Pending,
+    opts: &WriteOptions,
+    removal_allowed: &dyn Fn(&Path) -> bool,
+    report: &mut TagApplyReport,
+    written: &mut Vec<Written>,
+) {
+    let shown_path = shown(&file.path);
+    let held = std::cell::RefCell::new(None);
+    let check = |staged: &Path| match held_back(staged, opts.kind, &|_| removal_allowed(&file.path)) {
+        Some(row) => {
+            *held.borrow_mut() = Some(row);
+            Err(RemoteWriteError::Volume)
+        }
+        None => Ok(()),
+    };
+    let outcome = contain_panics(|| {
+        write_remote(
+            volume,
+            &target.volume_id,
+            &file.path,
+            file.fingerprint.as_ref(),
+            &file.tags,
+            opts,
+            &check,
+        )
+    })
+    .unwrap_or(Err(RemoteWriteError::Tags(panicked())));
+    if let Some(mut row) = held.into_inner() {
+        row.path = shown_path;
+        report.would_remove.push(row);
+        return;
+    }
+    match outcome {
+        Ok(fingerprint) => written.push(Written {
+            fingerprint,
+            path: file.path,
+            tags: file.tags,
+        }),
+        Err(RemoteWriteError::ChangedOnDisk) => report.changed_on_disk.push(shown_path),
+        Err(RemoteWriteError::Tags(TagError::WouldDrop(items))) => report.would_drop.push(WouldDropRow {
+            path: shown_path,
+            items,
+        }),
+        Err(error) => report.failed.push(FailedRow {
+            path: shown_path,
+            error: error.into_tag_error(),
+        }),
+    }
 }
 
 /// The row for a file the kind would remove a field from (or may: an unreadable check) when the

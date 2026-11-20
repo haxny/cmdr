@@ -1552,6 +1552,22 @@
   "@multiRename.tags.track.unreadable": {
     "description": "Shown in a row of the track list in the tag editor window for a file whose tags couldn't be read. The file is greyed out and is never changed."
   },
+  "multiRename.tags.empty.noAudioFiles": "No audio files in the selection. Select MP3, M4A, M4B, FLAC, Ogg, or Opus files, or a folder that holds them.",
+  "@multiRename.tags.empty.noAudioFiles": {
+    "description": "Shown in the tracks list of the tag editor window when the selection has no audio file the editor can handle. Lists the supported formats."
+  },
+  "multiRename.tags.empty.volumeUnavailable": "Can’t reach these files. The server or drive they are on isn’t connected. Reconnect it and open the tag editor again.",
+  "@multiRename.tags.empty.volumeUnavailable": {
+    "description": "Shown in the tracks list of the tag editor window when the volume the selected files are on isn't connected, so no track could be listed."
+  },
+  "multiRename.tags.track.unreachable": "Couldn’t reach the server to read the tags of this file",
+  "@multiRename.tags.track.unreachable": {
+    "description": "Read by screen readers beside a file in the tag editor's track list when the server or drive stopped answering while its tags were read. The file is greyed out and is never changed."
+  },
+  "multiRename.tags.track.volumeCantRead": "This kind of location can’t be read by the tag editor",
+  "@multiRename.tags.track.volumeCantRead": {
+    "description": "Read by screen readers beside a file in the tag editor's track list when the location it is on (a phone, say) can't hand over parts of a file, so its tags can't be read. The file is never changed."
+  },
   "multiRename.tags.readOnly": "Tags can only be edited for files on a local disk.",
   "@multiRename.tags.readOnly": {
     "description": "Shown at the top of the tag editor window when the selected files are on a server or another non-local location, so the tag boxes are locked."

@@ -592,6 +592,7 @@
                 <TracksPane
                     bind:this={tracksPane}
                     tracks={view.tracks}
+                    emptyReason={view.emptyReason}
                     editable={view.editable}
                     focused={inPanes && panes.active === 'tracks'}
                     cursor={panes.tracksCursor}

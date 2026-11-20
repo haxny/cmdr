@@ -292,3 +292,19 @@ lossy form, so a skip may cover two files whose names differ only in invalid byt
   path). `WouldDrop` is never auto-accepted. Lock order: the store is outermost (`undo.rs`).
 - `diacritics` only reports, it never strips; `bad_dates` flags a Date the writer would refuse (`date_is_writable`).
 - `sort.rs`: a stored sort stands only while the tracks still are in the order it made (`sorted_tracks`); `reorder` records it after `set_order` succeeds and only if the tracks still match, so a failed or raced sort claims nothing and a Multi-Rename move clears it. `ordered` keeps a reopen from re-sorting a hand-moved order.
+
+## Files on a volume `std::fs` doesn't reach (SMB, SFTP, ...)
+
+Decision/Why: the Tags window once listed such a session's files only when `supports_local_fs_access()` held, so a share
+read over the app's own session (`SmbVolume` answers `false`) opened with 0 tracks and no word why (2026-11-17 log,
+`sorted 0 tracks`). Now `session_layout.rs` picks a `Source`: local `std::fs`, `Remote(volume)`, or `Unavailable`.
+
+- **Read** (`remote.rs`): stat for size and `Fingerprint::remote(size, mtime)`, then lofty over `BlockReader` (64 KiB
+  `read_range` blocks, fetch cap 32 MiB, time cap = the volume's I/O budget). Audio is never fetched; a refusal
+  is `ReadErrorCode::Unreachable` / `VolumeCantRead`.
+- **Write** (`remote_write.rs`, SMB only: `is_writable && supports_streaming && supports_atomic_replace_rename`):
+  stat and compare, download to a private scratch folder (cap 1 GiB, 4 MiB windows, 30 s stall each), `write_tags` there
+  (strict read-back), stat again, upload to `<name>.cmdr-tmp-<id>` with `CreateNew`, `rename(force)`, stat for the new fingerprint. Any
+  failure removes the temp name; the original stays. No undo record (the store restores through `std::fs`), no side files.
+- `web content process terminated` in the log is `tauri-runtime-wry` logging at every webview creation, not a crash
+  (`tauri-runtime-wry-2.12.3/src/lib.rs:5054`; a real termination logs `webview reloaded`, zero in the logs).

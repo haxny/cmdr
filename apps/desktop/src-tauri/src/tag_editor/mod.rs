@@ -15,10 +15,13 @@ pub(crate) mod history;
 pub(crate) mod last_apply;
 pub(crate) mod menu_route;
 pub(crate) mod playback;
+mod remote;
+mod remote_write;
 mod removals;
 pub(crate) mod repair;
 pub(crate) mod replace_presets;
 pub(crate) mod session;
+mod session_layout;
 pub(crate) mod side_files;
 pub(crate) mod sort;
 pub(crate) mod text_tools;
@@ -48,6 +51,8 @@ mod kind_test;
 mod last_apply_test;
 #[cfg(test)]
 mod playback_test;
+#[cfg(test)]
+mod remote_test;
 #[cfg(test)]
 mod repair_test;
 #[cfg(test)]
