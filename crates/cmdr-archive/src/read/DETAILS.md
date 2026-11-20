@@ -468,8 +468,8 @@ created exclusively, in the system temp dir, deleted when the index drops) and S
 SQLite's locking over SMB or NFS corrupts databases and backups on a NAS are the main use, so refusing would defeat the
 feature; reading the bytes once is safe because the original is never handed to SQLite. The copy is capped at 1 GiB
 (`MAX_COPY_BYTES`); over it the answer is `TooLarge` with a message that says why and to copy the file to a local
-folder. A crash leaves at most one `cmdr-datovka-*.db` in the temp dir, which the OS clears. The index cache keeps the
-index (and so the copy and the open connection) until it evicts the entry or the volume is dropped.
+folder. The index cache keeps the index (and so the copy and the open connection) until it evicts the entry or the
+volume is dropped.
 
 `From<DbError> for ArchiveError`: not SQLite or not a Datovka database is `NotAnArchive`, an unfinished journal or WAL
 beside the file `Unsupported` (close Datovka first), a file SQLite can't read `Corrupt`, over a cap `TooLarge`.

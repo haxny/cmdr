@@ -678,17 +678,17 @@ var surfaceGuardedCrates = []struct {
 	{
 		// Set to exactly what the crate exposes, with no headroom.
 		//
-		// Eight root promises, all of them what the archive backend calls:
+		// Nine root promises, all of them what the archive backend calls:
 		// `DatovkaDb` (the open, read-only database; `open`, `list_messages`,
-		// `folder_entries`, `about_text`), `is_message_database` and `looks_like_sqlite`
-		// (the routing checks), the types the calls exchange (`MessageHead`,
+		// `folder_entries`, `about_text`), `is_message_database`, `looks_like_sqlite`,
+		// and `has_unfinished_journal` (the routing and sidecar checks), the types the calls exchange (`MessageHead`,
 		// `MessageList`, `DbError`), and `Limits` and `ZfoEntry`, re-exported from
 		// `cmdr-zfo` so the host needs no second import. No public module beyond the
 		// `testing`-gated `test_fixtures`. A new item here is argued in
 		// `crates/cmdr-datovka-db/DETAILS.md` first.
 		Name: "cmdr-datovka-db",
 		Ceilings: surfaceCeilings{
-			RootPromises:   8,
+			RootPromises:   9,
 			PublicModules:  0,
 			SubsystemItems: 0,
 		},

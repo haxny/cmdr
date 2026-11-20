@@ -164,7 +164,7 @@ fn file_matches_archive_magic(path: &Path, format: ArchiveFormat) -> bool {
     // A SQLite header says nothing about WHICH database this is. Open it (read-only,
     // immutable) and look for the message tables, so `tag.db` and the other databases
     // next to a Datovka one are never claimed. A file that isn't on a local file
-    // system is NOT opened by SQLite here (see `local_fs`): it is accepted on its
+    // system is NOT opened by SQLite here (see `host_fs`): it is accepted on its
     // name and header, and the parse copies and checks it.
     if format == ArchiveFormat::DatovkaDb && crate::host_fs::is_local_filesystem(path) {
         return cmdr_datovka_db::is_message_database(path);

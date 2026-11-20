@@ -142,7 +142,10 @@ fn a_local_database_is_opened_in_place_and_leaves_its_folder_untouched() {
         .collect();
     let src = local(&path);
     let (_, store) = parse(src.as_ref()).expect("parses");
-    assert!(store._copy.is_none(), "a local file is read where it is");
+    assert!(
+        store.inner.lock().unwrap().copy.is_none(),
+        "a local file is read where it is"
+    );
     let folder = store.folders.keys().next().unwrap().clone();
     assert!(!store.list_folder(&folder).is_empty());
     drop(store);
@@ -166,7 +169,14 @@ fn a_database_that_is_not_on_a_local_disk_is_read_from_a_private_copy_that_is_de
     let src: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
     let (entries, store) = parse(src.as_ref()).expect("parses");
     assert_eq!(entries.len(), 3);
-    let copy = store._copy.as_ref().map(|c| c.path.clone()).expect("copied");
+    let copy = store
+        .inner
+        .lock()
+        .unwrap()
+        .copy
+        .as_ref()
+        .map(|c| c.path.clone())
+        .expect("copied");
     assert!(copy.exists());
     assert_ne!(copy, path, "the copy is not the original");
     #[cfg(unix)]
@@ -195,8 +205,24 @@ fn a_database_over_the_copy_cap_is_refused_with_an_explicit_way_out() {
     let ArchiveError::TooLarge(why) = err else {
         panic!("{err:?}")
     };
-    assert!(why.contains("not on this Mac's own disk"), "{why}");
+    assert!(why.contains("not on this computer's own disk"), "{why}");
     assert!(why.contains("Copy the file to a local folder"), "{why}");
+}
+
+/// A host whose copies go to a directory only this test uses, so a count of its files is exact.
+fn host_in(dir: &Path) -> Host {
+    Host {
+        temp_dir: dir.to_path_buf(),
+        is_local: crate::host_fs::is_local_filesystem,
+    }
+}
+
+fn not_local(_: &Path) -> bool {
+    false
+}
+
+fn files_in(dir: &Path) -> usize {
+    std::fs::read_dir(dir).unwrap().count()
 }
 
 #[test]
@@ -214,25 +240,122 @@ fn a_failing_copy_leaves_no_temp_file_behind() {
             Err(std::io::Error::other("share went away"))
         }
     }
-    let before = copies_in_temp();
-    assert!(parse(&Dying(false.into())).is_err());
-    // Other tests may hold their own copies for a moment; ours must not have leaked.
-    assert!(copies_in_temp().len() <= before.len());
+    let copies = tempfile::tempdir().unwrap();
+    assert!(parse_with(&Dying(false.into()), &host_in(copies.path())).is_err());
+    assert_eq!(files_in(copies.path()), 0, "the half-written copy is deleted");
 }
 
-fn copies_in_temp() -> Vec<PathBuf> {
-    // allowed-fixed-temp-dir: counts the copies the code under test makes in the OS temp root, which is where it must put them
-    std::fs::read_dir(std::env::temp_dir())
-        .map(|d| {
-            d.filter_map(|e| e.ok())
-                .map(|e| e.path())
-                .filter(|p| {
-                    p.file_name()
-                        .is_some_and(|n| n.to_string_lossy().starts_with("cmdr-datovka-"))
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+#[test]
+fn a_database_that_fails_to_open_after_the_copy_leaves_nothing_behind_either() {
+    let copies = tempfile::tempdir().unwrap();
+    let src: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(b"SQLite format 3\0 then nonsense".to_vec()));
+    assert!(parse_with(src.as_ref(), &host_in(copies.path())).is_err());
+    assert_eq!(files_in(copies.path()), 0);
+}
+
+#[test]
+fn a_file_with_a_path_that_is_not_on_a_local_disk_is_copied_and_the_original_is_untouched() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = db_in(&dir, &two_messages());
+    let before = std::fs::read(&path).unwrap();
+    let names_before: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    let copies = tempfile::tempdir().unwrap();
+    let host = Host {
+        temp_dir: copies.path().to_path_buf(),
+        is_local: not_local,
+    };
+    let src = local(&path);
+    assert!(
+        src.local_path().is_some(),
+        "the source knows its path, yet is told it is not local"
+    );
+    let (_, store) = parse_with(src.as_ref(), &host).expect("parses");
+    assert!(
+        store.inner.lock().unwrap().copy.is_some(),
+        "copied, not opened in place"
+    );
+    assert_eq!(files_in(copies.path()), 1);
+    let folder = store.folders.keys().next().unwrap().clone();
+    assert!(!store.list_folder(&folder).is_empty());
+    drop(store);
+    assert_eq!(files_in(copies.path()), 0);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    let names_after: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names_before, names_after, "SQLite never touched the original's folder");
+}
+
+#[test]
+fn a_journal_beside_the_original_is_refused_before_any_copy_is_made() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = db_in(&dir, &two_messages());
+    let mut wal = path.clone().into_os_string();
+    wal.push("-wal");
+    std::fs::write(&wal, b"pending").unwrap();
+    let copies = tempfile::tempdir().unwrap();
+    let host = Host {
+        temp_dir: copies.path().to_path_buf(),
+        is_local: not_local,
+    };
+    let err = parse_with(local(&path).as_ref(), &host).err().expect("refused");
+    assert!(matches!(err, ArchiveError::Unsupported(_)), "{err:?}");
+    assert_eq!(files_in(copies.path()), 0, "nothing was copied");
+}
+
+#[test]
+fn a_source_without_a_path_is_copied_and_its_about_text_says_it_is_a_snapshot() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = std::fs::read(db_in(&dir, &two_messages())).unwrap();
+    let src: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
+    let (_, store) = parse(src.as_ref()).expect("parses");
+    let about = String::from_utf8(store.root_files.values().next().unwrap().clone()).unwrap();
+    assert!(about.contains("snapshot"), "{about}");
+}
+
+#[test]
+fn a_database_changed_on_disk_after_it_was_opened_in_place_is_not_read_through() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = db_in(&dir, &two_messages());
+    let (_, store) = parse(local(&path).as_ref()).expect("parses");
+    let folder = store.folders.keys().next().unwrap().clone();
+    assert!(store.list_folder(&folder).iter().any(|n| n.name == "envelope.txt"));
+    // Datovka writes to its file: the size changes.
+    let mut grown = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+    std::io::Write::write_all(&mut grown, &[0u8; 4096]).unwrap();
+    drop(grown);
+    let after = store.list_folder(&folder);
+    assert_eq!(after.len(), 1, "{after:?}");
+    assert_eq!(after[0].name, "00 Could not read this message.txt");
+}
+
+#[test]
+fn a_copy_is_a_snapshot_and_a_change_to_the_original_does_not_matter() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = db_in(&dir, &two_messages());
+    let copies = tempfile::tempdir().unwrap();
+    let host = Host {
+        temp_dir: copies.path().to_path_buf(),
+        is_local: not_local,
+    };
+    let (_, store) = parse_with(local(&path).as_ref(), &host).expect("parses");
+    std::fs::write(&path, b"overwritten").unwrap();
+    let folder = store.folders.keys().next().unwrap().clone();
+    assert!(store.list_folder(&folder).iter().any(|n| n.name == "envelope.txt"));
+}
+
+#[tokio::test]
+async fn a_path_with_url_special_characters_opens_through_the_reading_arm() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a b%41?x=1#frag___0.db");
+    build_db(&path, Version::New, &two_messages());
+    let src = local(&path);
+    let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::DatovkaDb, None).expect("parses");
+    assert_eq!(index.list("").unwrap().len(), 3);
 }
 
 #[test]
