@@ -1,4 +1,4 @@
-use std::fs::File;
+use std::fs::{File, Metadata};
 use std::io;
 use std::path::Path;
 
@@ -44,4 +44,11 @@ pub(crate) fn create_private_file(path: &Path) -> io::Result<File> {
         .create_new(true)
         .mode(0o600)
         .open(path)
+}
+
+/// This OS: the file's owner is the effective user.
+pub(crate) fn is_owned_by_current_user(metadata: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    // SAFETY: `geteuid` takes no arguments, touches no memory, and cannot fail.
+    metadata.uid() == unsafe { libc::geteuid() }
 }
