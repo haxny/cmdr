@@ -5,14 +5,48 @@
 A `.zfo` is a CMS (PKCS#7) `SignedData` container, BER encoded (indefinite lengths and chunked OCTET STRINGs occur),
 whose encapsulated content is ISDS XML. Slice 1 presents it as a read-only folder, the way `.rar` and `.zip` open:
 
-- **Message:** `envelope.txt` (readable envelope, attachment list, events), `message.xml` (the XML exactly as the file
-  holds it), then each attachment under its sanitized name.
-- **Delivery receipt (dodejka):** `receipt.txt` and `receipt.xml`.
+- **Message:** a summary entry named after the message (see "The summary entry"), `envelope.txt` (readable envelope,
+  attachment list with each file's kind, events), `message.xml` (the XML exactly as the file holds it), then each
+  attachment under its sanitized name.
+- **Delivery receipt (dodejka):** `Delivery receipt for message <id>.txt`, `receipt.txt` and `receipt.xml`.
 
-There is deliberately no "signature not verified" marker file. Instead `envelope.txt` and `receipt.txt` both open with a
-paragraph saying the signature and time stamp have not been verified. The archive volume has no folder-level info line
-to put the same words on, so that line is the one place the wording lives; a pane-level notice would need a new `Volume`
-seam and UI, which slice 1 leaves out.
+There is deliberately no "signature not verified" marker file. Instead the summary, `envelope.txt` and `receipt.txt` all
+open with a paragraph saying the signature and time stamp have not been verified, then one plain line that they can be
+checked by uploading the file at datovka.gov.cz (Cmdr checks nothing itself). The archive volume has no folder-level
+info line to put the same words on; a pane-level notice would need a new `Volume` seam and UI, which stays out.
+
+## The summary entry (decision, 2026-11-20)
+
+The complaint: a `.zfo` folder showed `envelope.txt`, `message.xml` and the attachments, and the sender, subject, and
+day were visible only after opening a file. Options weighed:
+
+- **(a) Name the file after the gist.** Chosen. The folder listing is the one surface every pane, F3, copy, and Quick
+  Look already share, so the data shows with no new UI and no new IPC. The cost is a second small generated file.
+- **(b) A pane-level info line.** Rejected: `cmdr-archive` exposes no folder info to the pane (the `Volume` trait has no
+  header or notice seam), and a new one touches IPC, the pane, and every translation.
+- **(c) Only reorder `envelope.txt`'s fields.** Not enough alone: it still has to be opened. (The key facts already open
+  the file; the summary repeats the short list.)
+
+So the first entry is `Message from <sender> - <subject> (<yyyy-mm-dd of delivery>).txt` (parts that are missing are
+left out; no delivery time on a sent message means no day; the sender falls back to its box ID), or
+`Delivery receipt for message <id>.txt`. Its text is the not-verified paragraph, the datovka.gov.cz line, Subject, From,
+To, Delivered, Message ID, attachment count, and a pointer to `envelope.txt`, which stays the full record. The name
+comes from the file's own text, so it is hostile input: each part is put on one line, `/ \ :` become `_`, sender and
+subject are cut to 50 and 80 characters, then the name goes through `names::assign_names` (bidi and zero-width marks
+removed, controls replaced, 200-byte cap with `.txt` kept, unique against the fixed names) and attachments are named
+against it. It sorts beside `message.xml` in a name-sorted pane; the pane's own sort decides the position.
+
+**Attachment kinds.** `dmFileMetaType` is matched case-insensitively after trimming: `main` is "main document",
+`enclosure` and `encl` (Datovka's database spelling) "enclosure", `signature` "signature of another attachment", `meta`
+"machine-readable metadata"; anything else is shown as the file gave it, on one line without bidi marks. The label sits
+in `envelope.txt`'s attachment list only. Entry names are the attachments' own names and stay so.
+
+**Nested `.zfo`.** An attachment named `*.zfo` is listed with its exact bytes and kind, but it does NOT open as a folder
+from inside the outer one: `cmdr-fs`'s `archive_boundary_candidate` routes `a.zfo/b.zfo` by the leftmost archive name
+and treats `b.zfo` as a plain inner entry, for every format ("nested archives are out of scope",
+`cmdr-archive/DETAILS.md` § "Routing and lifecycle"). Pinned by `a_zfo_inside_a_zfo_is_a_plain_inner_entry_too` and the
+archive test `the_summary_entry_shows_the_gist_and_a_nested_zfo_stays_a_plain_file`. Opening one means F5 to a real
+folder first. What is missing: a router that can mint an `ArchiveVolume` whose parent is another `ArchiveVolume`.
 
 ## The plan (slice 1)
 
@@ -22,8 +56,9 @@ seam and UI, which slice 1 leaves out.
 3. The pane: `.zfo` joins the supported archive suffixes, so Enter, F5, F3, and open-with-default-app ride the same code
    `.rar` uses; no new IPC command.
 
-Out of scope: verifying the signature or time stamp, a pane-level notice, writing a `.zfo`, `.zfo` inside an archive
-parent that is remote (it reads through the same byte-source seam as every format).
+Out of scope: verifying the signature or time stamp, a pane-level notice (see "The summary entry" for what stands in),
+writing a `.zfo`, `.zfo` inside an archive parent that is remote (it reads through the same byte-source seam as every
+format).
 
 ## Decisions
 
@@ -53,7 +88,8 @@ the reader agrees with `test_fixtures.rs`, which follows that report.
 - **Variant:** by the root's LOCAL name: `MessageDownloadResponse` or `SignedMessageDownloadResponse` is a message,
   `GetDeliveryInfoResponse` or `GetSignedDeliveryInfoResponse` a receipt. Fallback: the first `dmReturnedMessage` means
   message, the first `dmDelivery` receipt; otherwise `UnknownDocument`. Namespace prefixes and URIs are never compared
-  (`dmDm` can sit in a different namespace than its parent).
+  (`dmDm` can sit in a different namespace than its parent). If neither root nor `dmReturnedMessage` says "message", the
+  first `dmFiles` does (only a message holds one).
 - **Message:**
   `dmReturnedMessage > dmDm > dmID, dbIDSender, dmSender, dmSenderAddress, dmSenderType, dbIDRecipient, dmRecipient, dmRecipientAddress, dmToHands, dmAnnotation, dmSenderRefNumber, dmSenderIdent, dmRecipientRefNumber, dmRecipientIdent, dmLegalTitleLaw / Year / Sect / Par / Point, dmPersonalDelivery, dmAllowSubstDelivery, dmType`,
   and `dmDm > dmFiles > dmFile` (repeats; attributes `dmFileDescr`, `dmFileMetaType`, `dmMimeType`) `> dmEncodedContent`
@@ -64,6 +100,16 @@ the reader agrees with `test_fixtures.rs`, which follows that report.
 - **Events:** a `dmEventTime` precedes its `dmEventDescr`; any such pair anywhere is an event. The code is the text
   before the first colon, only when it is `EV` plus digits (`EV0`, `EV5`, `EV11`), else none.
 - Matching is by local name, anywhere, first occurrence wins; the code does not check nesting.
+
+**Newer shapes (tolerated, tested on synthetic fixtures built from the documented description, not from a real file):**
+a sent message in the namespace `http://isds.czechpoint.cz/v20/SentMessage` with an `isds_send` attribute (ignored; no
+namespace is compared), no XML declaration, a UTF-8 byte-order mark before the XML, most optional children carrying
+`xsi:nil="true"` (missing, so no line is shown), and no `dmDeliveryTime`, `dmAcceptanceTime`, or `dmMessageStatus` (the
+"Delivered" line and the summary's day are simply absent). A delivery receipt (`GetDeliveryInfoResponse`) is unchanged.
+The container's `eContent` may be a constructed OCTET STRING of chunks (BER, indefinite length, 1000-byte chunks);
+`ber.rs` joins the chunks BEFORE the XML parser sees a byte, so a tag or text cut at a chunk border is whole
+(`a_tag_split_across_two_chunks_is_joined_before_parsing` tries every chunk size from 1 to 39 plus a border inside
+`<p:dmID>`).
 
 **Quirks:** the CMS `eContent` is an OCTET STRING often built from BER chunks with indefinite lengths (joined); no
 `eContent` is `NoContent`. All whitespace is stripped from base64 before a standard padded decode; an empty
