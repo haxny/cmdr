@@ -18006,6 +18006,12 @@ export type RenameValidityResult = {
   byMove: RenameByMove | null
 }
 
+// What a repair did, per file; paths as the view shows them.
+export type RepairReport = {
+  repaired: string[]
+  failed: FailedRow[]
+}
+
 // One saved list.
 export type ReplacePreset = {
   id: string
@@ -18185,9 +18191,6 @@ export type ResticSnapshotMeta = {
    */
   paths: string[]
 }
-
-// What a repair did, per file; paths as the view shows them.
-export type RepairReport = { repaired: string[]; failed: FailedRow[] }
 
 // What a restore did, per file, in the order the files were recorded.
 export type RestoreReport = {
