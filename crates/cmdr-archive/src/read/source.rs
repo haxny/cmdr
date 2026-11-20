@@ -50,6 +50,13 @@ pub trait ArchiveByteSource: Send + Sync {
     fn volume_parts(&self) -> Option<&[Arc<dyn ArchiveByteSource>]> {
         None
     }
+
+    /// The real local file behind this source, when it is exactly one. Only a
+    /// reader that needs a PATH (SQLite, for a Datovka database) asks; a remote or
+    /// in-memory source answers `None`, and that reader copies the bytes instead.
+    fn local_path(&self) -> Option<&Path> {
+        None
+    }
 }
 
 impl<T: ArchiveByteSource + ?Sized> ArchiveByteSource for Arc<T> {
@@ -61,6 +68,9 @@ impl<T: ArchiveByteSource + ?Sized> ArchiveByteSource for Arc<T> {
     }
     fn volume_parts(&self) -> Option<&[Arc<dyn ArchiveByteSource>]> {
         (**self).volume_parts()
+    }
+    fn local_path(&self) -> Option<&Path> {
+        (**self).local_path()
     }
 }
 
@@ -75,6 +85,7 @@ pub struct LocalFileSource {
     #[cfg(not(target_family = "wasm"))]
     file: RandomAccessFile,
     size: u64,
+    path: std::path::PathBuf,
 }
 
 impl LocalFileSource {
@@ -85,7 +96,11 @@ impl LocalFileSource {
         let size = file
             .size()?
             .ok_or_else(|| io::Error::other("archive file has no known size"))?;
-        Ok(Self { file, size })
+        Ok(Self {
+            file,
+            size,
+            path: path.to_path_buf(),
+        })
     }
 
     /// The browser build has no local files to open.
@@ -98,6 +113,9 @@ impl LocalFileSource {
 impl ArchiveByteSource for LocalFileSource {
     fn size(&self) -> u64 {
         self.size
+    }
+    fn local_path(&self) -> Option<&Path> {
+        Some(&self.path)
     }
     #[cfg(not(target_family = "wasm"))]
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<usize> {

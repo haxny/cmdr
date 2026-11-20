@@ -162,6 +162,14 @@ fn an_unfinished_journal_or_wal_refuses_the_open() {
     wal.push("-wal");
     std::fs::write(&wal, b"pending").unwrap();
     assert_eq!(DatovkaDb::open(&path).unwrap_err(), DbError::InUse);
+    assert!(is_message_database(&path), "still recognized as a Datovka database");
+    let dir = tempfile::tempdir().unwrap();
+    let tag = dir.path().join("tag.db");
+    build_unrelated_db(&tag);
+    let mut tag_wal = tag.clone().into_os_string();
+    tag_wal.push("-wal");
+    std::fs::write(&tag_wal, b"pending").unwrap();
+    assert!(!is_message_database(&tag));
 }
 
 #[test]

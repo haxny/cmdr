@@ -63,6 +63,7 @@ pub mod volume;
 pub mod watch;
 
 mod apple_double;
+mod local_fs;
 mod mutation;
 
 /// Fixture builders for archive tests: clean zips, hostile byte-patched variants,

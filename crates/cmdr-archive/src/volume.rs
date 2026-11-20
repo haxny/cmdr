@@ -874,3 +874,7 @@ mod volume_apple_double_test;
 #[cfg(test)]
 #[path = "volume_zfo_test.rs"]
 mod volume_zfo_test;
+
+#[cfg(test)]
+#[path = "volume_datovka_test.rs"]
+mod volume_datovka_test;

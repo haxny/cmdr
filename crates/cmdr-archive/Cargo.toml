@@ -32,6 +32,9 @@ log = "0.4"
 # The `.zfo` (ISDS data-box message) reader: a volume-free crate that turns the file
 # into the folder's entries. `ArchiveFormat::Zfo` serves them.
 cmdr-zfo = { path = "../cmdr-zfo" }
+# The Datovka message database (`.db`): a read-only, volume-free reader that turns
+# the file into one folder per message. `ArchiveFormat::DatovkaDb` serves it.
+cmdr-datovka-db = { path = "../cmdr-datovka-db" }
 # `spawn_blocking` for the parse and every decompress (both are CPU-bound and must
 # stay off the async executor), and `tokio::sync::Mutex` for the one-pass subtree
 # extractor's shared decoder.
@@ -81,6 +84,11 @@ zeroize = "1.9.0"
 # broken-down local-free UTC fields before `zip::DateTime` can take them.
 chrono = "0.4"
 
+# `statfs`, to tell a local file system from a network share before SQLite is
+# handed a path (`src/local_fs.rs`). Already in the graph through `cmdr-fs`.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # A `ReadAt` cursor over a local `File`, for the local byte source. The browser
 # build has no local files.
@@ -105,6 +113,8 @@ sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["comp
 cmdr-archive = { path = ".", features = ["testing"] }
 # The synthetic `.zfo` builders, for the `.zfo` reading arm's and volume's tests.
 cmdr-zfo = { path = "../cmdr-zfo", features = ["testing"] }
+# The synthetic Datovka databases, for the database reading arm's and volume's tests.
+cmdr-datovka-db = { path = "../cmdr-datovka-db", features = ["testing"] }
 # `wait_until_async`, for the FSEvents-driven watch tests.
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
 # Real archives on disk: the local byte source needs a real path.

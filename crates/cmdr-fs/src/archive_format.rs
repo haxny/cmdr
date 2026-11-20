@@ -42,6 +42,13 @@ pub enum ArchiveFormat {
     /// assembled and never writable; it joins the archive routing so Enter, F5, F3,
     /// and open-with all work inside it.
     Zfo,
+    /// A desktop Datovka (CZ.NIC) message database (`<login>_<year>___0.db`, or a
+    /// backup `...___0~<date>.db`), read-only: a SQLite file shown as one folder per
+    /// message (`cmdr-datovka-db`). Named by the `___0` marker Datovka puts before
+    /// `.db`, never by `.db` alone (`tag.db`, `prefs.db` and the other databases next
+    /// to it are not claimed), and confirmed by the SQLite magic plus the message
+    /// tables before anything routes.
+    DatovkaDb,
 }
 
 /// The outer compression wrapping a tar's byte stream. `Plain` is an
@@ -82,6 +89,9 @@ impl ArchiveFormat {
             ArchiveFormat::SevenZ => "7z",
             ArchiveFormat::Rar => "rar",
             ArchiveFormat::Zfo => "zfo",
+            // Not a suffix (`.db` alone is never enough), so it doesn't round-trip
+            // through `format_for_name`, like `Ooxml`.
+            ArchiveFormat::DatovkaDb => "datovka-db",
         }
     }
 
@@ -103,6 +113,8 @@ impl ArchiveFormat {
             ArchiveFormat::Rar => true,
             // Decoded once into memory: every entry is a random read.
             ArchiveFormat::Zfo => false,
+            // Queried per message from the database: every folder is a random read.
+            ArchiveFormat::DatovkaDb => false,
         }
     }
 }
@@ -147,7 +159,22 @@ pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
             return Some(*format);
         }
     }
-    None
+    is_datovka_db_name(&lower).then_some(ArchiveFormat::DatovkaDb)
+}
+
+/// Whether the lowercase `name` is how Datovka names a message database:
+/// `<login>_<year>___0.db`, or a backup `<login>_<year>___0~<date>.db`. The `___0`
+/// marker before the `.db` (and before a backup's `~`) is what tells it from
+/// `tag.db`, `prefs.db`, `records_management.db`, and `messages.shelf.db`, which sit
+/// in the same folder and must never be claimed. A pure string check; the file's
+/// magic and tables confirm it at navigation time. A renamed copy is not routed.
+fn is_datovka_db_name(lower: &str) -> bool {
+    const MARKER: &str = "___0";
+    let Some(stem) = lower.strip_suffix(".db") else {
+        return false;
+    };
+    let base = stem.split('~').next().unwrap_or(stem);
+    base.len() > MARKER.len() && base.ends_with(MARKER)
 }
 
 /// The archive format the last component of `path` denotes (see
@@ -254,6 +281,33 @@ mod tests {
         ] {
             assert_eq!(format_for_name(&format!("a.{}", format.label())), Some(format));
         }
+    }
+
+    #[test]
+    fn a_datovka_database_is_named_by_its_marker_never_by_db_alone() {
+        for name in [
+            "test_user_2026___0.db",
+            "TEST_USER_inv___0.DB",
+            "test_user_2026___0~20250210-022254.db",
+        ] {
+            assert_eq!(format_for_name(name), Some(ArchiveFormat::DatovkaDb), "{name}");
+            assert!(has_supported_archive_extension(name), "{name}");
+        }
+        for name in [
+            "tag.db",
+            "prefs.db",
+            "records_management.db",
+            "messages.shelf.db",
+            "backup.db",
+            "___0.db",
+            "x___0",
+            "x___0~1.db.bak",
+            "x___01.db",
+            "x__0.db",
+        ] {
+            assert_eq!(format_for_name(name), None, "{name}");
+        }
+        assert!(!ArchiveFormat::DatovkaDb.is_sequential());
     }
 
     #[test]

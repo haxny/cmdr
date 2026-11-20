@@ -84,9 +84,6 @@ impl DatovkaDb {
         if !looks_like_sqlite(&header) {
             return Err(DbError::NotSqlite);
         }
-        if has_content(path, "-wal") || has_content(path, "-journal") {
-            return Err(DbError::InUse);
-        }
         let conn = Connection::open_with_flags(
             immutable_uri(path),
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -96,6 +93,12 @@ impl DatovkaDb {
         // no schema-defined functions or views running code, page-level sanity checks.
         conn.execute_batch("PRAGMA query_only = ON; PRAGMA trusted_schema = OFF; PRAGMA cell_size_check = ON;")?;
         let schema = Schema::read(&conn)?;
+        // Checked AFTER the schema, so a Datovka database that Datovka is writing is
+        // still recognized as one (and the person is told to close Datovka) rather than
+        // treated as some other file.
+        if has_content(path, "-wal") || has_content(path, "-journal") {
+            return Err(DbError::InUse);
+        }
         Ok(Self { conn, schema })
     }
 }
@@ -103,7 +106,8 @@ impl DatovkaDb {
 /// Whether `path` is a Datovka message database: the SQLite magic AND the message
 /// tables. Any failure to answer is `false`, so a routing check never claims a file
 /// it could not read (`tag.db`, `prefs.db`, `records_management.db`, and
-/// `messages.shelf.db` all answer `false`).
+/// `messages.shelf.db` all answer `false`). A database with an unfinished journal
+/// IS one (it answers `true`; opening it says to close Datovka first).
 pub fn is_message_database(path: &Path) -> bool {
-    DatovkaDb::open(path).is_ok()
+    matches!(DatovkaDb::open(path), Ok(_) | Err(DbError::InUse))
 }
