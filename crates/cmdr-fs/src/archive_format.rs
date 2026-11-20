@@ -420,6 +420,13 @@ mod tests {
     }
 
     #[test]
+    fn a_zfo_inside_a_zfo_is_a_plain_inner_entry_too() {
+        let (outer, inner) = archive_boundary_candidate(Path::new("/m/a.zfo/b.zfo")).expect("boundary");
+        assert_eq!(outer, PathBuf::from("/m/a.zfo"));
+        assert_eq!(inner, PathBuf::from("b.zfo"));
+    }
+
+    #[test]
     fn candidates_list_every_archive_component_left_to_right_sliced() {
         let found: Vec<(String, String)> =
             archive_boundary_candidates(Path::new("sftp://nas/backups.zip/r/Browse snapshots/latest/b.zip/x/"))

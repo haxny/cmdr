@@ -5,12 +5,16 @@
 
 use std::fmt::Write as _;
 
-use crate::model::{Envelope, FileData, Omission, ParsedDoc};
+use crate::model::{DocKind, Envelope, FileData, Omission, ParsedDoc};
 
 /// Said at the top of both texts. Cmdr reads the signed container but doesn't
 /// check the signature or the qualified time stamp, so it must not look checked.
 const NOT_VERIFIED: &str = "The signature and time stamp have not been verified by Cmdr. \
 This listing shows what the file says; it is not proof of who sent it or when.";
+
+/// Said in both texts and the summary: where the signature can be checked. Cmdr
+/// itself checks nothing, and this line must never read as if it had.
+const CHECK_HINT: &str = "To check the signature and time stamp, upload the file at datovka.gov.cz.";
 
 /// `1234567` as `1,234,567`.
 pub(crate) fn group_digits(n: u64) -> String {
@@ -25,13 +29,29 @@ pub(crate) fn group_digits(n: u64) -> String {
     out
 }
 
-/// A field's text on one line: controls (including newlines) become spaces.
+/// A field's text on one line: controls (including newlines) become spaces, and
+/// the invisible bidi and zero-width marks (which disguise text) are dropped.
 fn one_line(text: &str) -> String {
     text.chars()
+        .filter(|c| !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{feff}'))
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect::<String>()
         .trim()
         .to_string()
+}
+
+/// What an attachment's `dmFileMetaType` means, for people. Matched without
+/// regard to case or surrounding blanks; `encl` is the short form Datovka's own
+/// database stores. An unknown value is shown as the file gave it, on one line.
+fn meta_label(raw: &str) -> String {
+    let shown = one_line(raw);
+    match shown.to_lowercase().as_str() {
+        "main" => "main document".to_string(),
+        "enclosure" | "encl" => "enclosure".to_string(),
+        "signature" => "signature of another attachment".to_string(),
+        "meta" => "machine-readable metadata".to_string(),
+        _ => shown,
+    }
 }
 
 fn field(out: &mut String, label: &str, value: &Option<String>) {
@@ -157,16 +177,19 @@ fn omission_text(omission: Omission) -> String {
 /// document order.
 pub(crate) fn envelope_text(doc: &ParsedDoc, names: &[String]) -> String {
     let mut out = String::from("Data-box message (ISDS)\n\n");
-    let _ = writeln!(out, "{NOT_VERIFIED}\n");
+    let _ = writeln!(out, "{NOT_VERIFIED}\n{CHECK_HINT}\n");
     envelope_lines(&mut out, &doc.envelope);
     let _ = writeln!(out, "\nAttachments: {}", group_digits(doc.files.len() as u64));
     for (i, file) in doc.files.iter().enumerate() {
-        let kind = [file.meta_type.as_deref(), file.mime_type.as_deref()]
-            .into_iter()
-            .flatten()
-            .map(one_line)
-            .collect::<Vec<_>>()
-            .join(", ");
+        let kind = [
+            file.meta_type.as_deref().map(meta_label),
+            file.mime_type.as_deref().map(one_line),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|v| !v.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
         let kind = if kind.is_empty() {
             String::new()
         } else {
@@ -191,9 +214,86 @@ pub(crate) fn envelope_text(doc: &ParsedDoc, names: &[String]) -> String {
 /// The text for a delivery receipt.
 pub(crate) fn receipt_text(doc: &ParsedDoc) -> String {
     let mut out = String::from("Delivery receipt (ISDS)\n\n");
-    let _ = writeln!(out, "{NOT_VERIFIED}\n");
+    let _ = writeln!(out, "{NOT_VERIFIED}\n{CHECK_HINT}\n");
     envelope_lines(&mut out, &doc.envelope);
     event_lines(&mut out, doc);
     out.push_str("\nreceipt.xml is the document as the file holds it.\n");
+    out
+}
+
+/// `text` cut to `max` characters, on one line, with every character a file name
+/// must not carry made harmless. The text comes from the file, so it is hostile.
+fn name_part(text: &Option<String>, max: usize) -> Option<String> {
+    let cleaned: String = text
+        .as_deref()
+        .map(one_line)?
+        .chars()
+        .map(|c| if matches!(c, '/' | '\\' | ':') { '_' } else { c })
+        .take(max)
+        .collect();
+    let cleaned = cleaned.trim().to_string();
+    (!cleaned.is_empty()).then_some(cleaned)
+}
+
+/// The day of an ISO 8601 time (`2026-01-02` of `2026-01-02T10:11:12...`), when the
+/// text starts with one.
+fn day_of(time: &Option<String>) -> Option<String> {
+    let day: String = time.as_deref()?.trim().chars().take(10).collect();
+    let b = day.as_bytes();
+    let shaped = b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                *c == b'-'
+            } else {
+                c.is_ascii_digit()
+            }
+        });
+    shaped.then_some(day)
+}
+
+/// The raw (not yet sanitized) name of the summary entry, so the folder shows the
+/// gist without opening a file: `Message from <sender> - <subject> (<day>).txt`,
+/// with whichever parts exist, or `Delivery receipt for message <id>.txt`.
+pub(crate) fn summary_name(doc: &ParsedDoc) -> String {
+    let e = &doc.envelope;
+    if doc.kind == DocKind::Receipt {
+        return match name_part(&e.id, 40) {
+            Some(id) => format!("Delivery receipt for message {id}.txt"),
+            None => "Delivery receipt.txt".to_string(),
+        };
+    }
+    let mut name = String::from("Message");
+    if let Some(sender) = name_part(&e.sender_name, 50).or_else(|| name_part(&e.sender_box_id, 20)) {
+        let _ = write!(name, " from {sender}");
+    }
+    if let Some(subject) = name_part(&e.annotation, 80) {
+        let _ = write!(name, " - {subject}");
+    }
+    if let Some(day) = day_of(&e.delivery_time) {
+        let _ = write!(name, " ({day})");
+    }
+    name.push_str(".txt");
+    name
+}
+
+/// The few facts worth seeing first, in a short text of their own, with the same
+/// not-verified notice. `envelope_name` is the full record's name.
+pub(crate) fn summary_text(doc: &ParsedDoc, full_record: &str) -> String {
+    let e = &doc.envelope;
+    let mut out = String::new();
+    let _ = writeln!(out, "{NOT_VERIFIED}\n{CHECK_HINT}\n");
+    field(&mut out, "Subject", &e.annotation);
+    if let Some(from) = party(&e.sender_name, &e.sender_box_id, &e.sender_address) {
+        let _ = writeln!(out, "From: {from}");
+    }
+    if let Some(to) = party(&e.recipient_name, &e.recipient_box_id, &e.recipient_address) {
+        let _ = writeln!(out, "To: {to}");
+    }
+    field(&mut out, "Delivered", &e.delivery_time);
+    field(&mut out, "Message ID", &e.id);
+    if doc.kind == DocKind::Message {
+        let _ = writeln!(out, "Attachments: {}", group_digits(doc.files.len() as u64));
+    }
+    let _ = writeln!(out, "\nEverything else the file says is in {full_record}.");
     out
 }

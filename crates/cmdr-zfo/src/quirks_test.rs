@@ -106,7 +106,7 @@ fn an_empty_attribute_is_missing_so_the_name_falls_back_and_the_mime_type_is_omi
     let entries = read(&xml).unwrap();
     assert!(!text_of(&entries, "envelope.txt").contains("application/octet-stream"));
     let unnamed = one_file("x.txt").replace("dmFileDescr=\"x.txt\"", "dmFileDescr=\"\"");
-    assert_eq!(read(&unnamed).unwrap()[2].name, "attachment-1");
+    assert_eq!(read(&unnamed).unwrap()[3].name, "attachment-1");
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn all_whitespace_in_base64_is_stripped() {
     let xml = one_file("w.txt").replace(&crate::test_fixtures::base64_encode(b"data"), &messy);
     let entries = read(&xml).unwrap();
     assert_eq!(
-        entries[2].bytes,
+        entries[3].bytes,
         b"spaced and wrapped payload, long enough to need a few lines"
     );
 }
@@ -134,10 +134,10 @@ fn all_whitespace_in_base64_is_stripped() {
 fn an_empty_dm_encoded_content_is_an_empty_attachment() {
     let xml = one_file("empty.txt").replace(&crate::test_fixtures::base64_encode(b"data"), "");
     let entries = read(&xml).unwrap();
-    assert_eq!(entries[2].name, "empty.txt");
-    assert!(entries[2].bytes.is_empty());
+    assert_eq!(entries[3].name, "empty.txt");
+    assert!(entries[3].bytes.is_empty());
     let selfclosed = xml.replace("<p:dmEncodedContent></p:dmEncodedContent>", "<p:dmEncodedContent/>");
-    assert!(read(&selfclosed).unwrap()[2].bytes.is_empty());
+    assert!(read(&selfclosed).unwrap()[3].bytes.is_empty());
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn entities_and_cdata_are_unescaped_in_text_and_attributes() {
     let text = envelope(&xml);
     assert!(text.contains("Subject: a <b> \u{10d} <raw & text>"), "{text}");
     let named = one_file("Tom & Jerry \u{10d}.txt");
-    assert_eq!(read(&named).unwrap()[2].name, "Tom & Jerry \u{10d}.txt");
+    assert_eq!(read(&named).unwrap()[3].name, "Tom & Jerry \u{10d}.txt");
 }
 
 #[test]

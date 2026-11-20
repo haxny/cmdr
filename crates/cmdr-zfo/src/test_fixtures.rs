@@ -56,11 +56,11 @@ const OID_DATA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x01];
 const OID_SHA256: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01];
 
 /// The OCTET STRING holding `content`, in the shape `style` asks for.
-fn octet_string(style: Lengths, content: &[u8]) -> Vec<u8> {
+fn octet_string(style: Lengths, content: &[u8], chunk_len: usize) -> Vec<u8> {
     match style {
         Lengths::Definite | Lengths::Indefinite => definite(0x04, content),
         Lengths::ChunkedIndefinite => {
-            let chunks: Vec<u8> = content.chunks(1000).flat_map(|c| definite(0x04, c)).collect();
+            let chunks: Vec<u8> = content.chunks(chunk_len).flat_map(|c| definite(0x04, c)).collect();
             indefinite(0x24, &chunks)
         }
     }
@@ -69,9 +69,16 @@ fn octet_string(style: Lengths, content: &[u8]) -> Vec<u8> {
 /// A CMS `SignedData` container around `content`, with NO real signature (an empty
 /// signer set): the structure a reader walks, nothing a verifier could accept.
 pub fn cms_wrapping(content: &[u8], style: Lengths) -> Vec<u8> {
+    cms_wrapping_chunked(content, style, 1000)
+}
+
+/// Like [`cms_wrapping`], with the chunk size of a chunked content chosen by the
+/// caller (`chunk_len` is ignored for the other styles). A small size puts the
+/// chunk borders inside XML tags, as a streaming encoder's borders fall anywhere.
+pub fn cms_wrapping_chunked(content: &[u8], style: Lengths, chunk_len: usize) -> Vec<u8> {
     let version = definite(0x02, &[1]);
     let digest_algs = wrap(style, 0x31, &wrap(style, 0x30, &definite(0x06, OID_SHA256)));
-    let econtent = wrap(style, 0xa0, &octet_string(style, content));
+    let econtent = wrap(style, 0xa0, &octet_string(style, content, chunk_len.max(1)));
     let encap = wrap(style, 0x30, &[definite(0x06, OID_DATA), econtent].concat());
     let certs = wrap(style, 0xa0, &[]);
     let signers = wrap(style, 0x31, &[]);
@@ -124,6 +131,12 @@ fn esc(text: &str) -> String {
 /// A synthetic ISDS message document with the given attachments. `dmDm` sits in
 /// its own namespace (`p`), different from its parent's (`q`), as in real files.
 pub fn message_xml(files: &[FakeFile<'_>]) -> String {
+    message_xml_typed(files, &[])
+}
+
+/// Like [`message_xml`], with each attachment's `dmFileMetaType` given in `metas`
+/// (by position; a missing entry is `main` for the first file, else `enclosure`).
+pub fn message_xml_typed(files: &[FakeFile<'_>], metas: &[&str]) -> String {
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
          <q:MessageDownloadResponse xmlns:q=\"http://example.invalid/ns-q\" xmlns:p=\"http://example.invalid/ns-p\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\
@@ -153,7 +166,8 @@ pub fn message_xml(files: &[FakeFile<'_>]) -> String {
          <p:dmFiles>",
     );
     for (i, f) in files.iter().enumerate() {
-        let meta = if i == 0 { "main" } else { "enclosure" };
+        let default_meta = if i == 0 { "main" } else { "enclosure" };
+        let meta = metas.get(i).copied().unwrap_or(default_meta);
         xml.push_str(&format!(
             "<p:dmFile dmMimeType=\"application/octet-stream\" dmFileMetaType=\"{meta}\" dmFileDescr=\"{}\">\
              <p:dmEncodedContent>{}</p:dmEncodedContent></p:dmFile>",
@@ -168,6 +182,47 @@ pub fn message_xml(files: &[FakeFile<'_>]) -> String {
          <p:dmAcceptanceTime>2026-01-03T09:00:00.000+01:00</p:dmAcceptanceTime>\
          <p:dmMessageStatus>6</p:dmMessageStatus>\
          <p:dmAttachmentSize>12</p:dmAttachmentSize>\
+         </q:dmReturnedMessage></q:MessageDownloadResponse>",
+    );
+    xml
+}
+
+/// A synthetic SENT message in the newer ISDS shape: its own namespace, an
+/// `isds_send` attribute, no XML declaration, nil elements for most optional
+/// fields, and no delivery or acceptance time or status.
+pub fn sent_message_xml(files: &[FakeFile<'_>]) -> String {
+    let mut xml = String::from(
+        "<q:MessageDownloadResponse isds_send=\"true\" xmlns:q=\"http://isds.czechpoint.cz/v20/SentMessage\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\
+         <q:dmReturnedMessage><q:dmDm>\
+         <q:dmID>12345678</q:dmID>\
+         <q:dbIDSender>abc1234</q:dbIDSender>\
+         <q:dmSender>Test Sender 1</q:dmSender>\
+         <q:dmSenderAddress xsi:nil=\"true\"/>\
+         <q:dmSenderType>10</q:dmSenderType>\
+         <q:dbIDRecipient>def5678</q:dbIDRecipient>\
+         <q:dmRecipient>test_user_1</q:dmRecipient>\
+         <q:dmRecipientAddress xsi:nil=\"true\"></q:dmRecipientAddress>\
+         <q:dmToHands xsi:nil=\"true\"/>\
+         <q:dmAnnotation>Test sent annotation</q:dmAnnotation>\
+         <q:dmSenderRefNumber xsi:nil=\"true\"/>\
+         <q:dmLegalTitleLaw xsi:nil=\"true\"/>\
+         <q:dmPersonalDelivery xsi:nil=\"true\"/>\
+         <q:dmFiles>",
+    );
+    for (i, f) in files.iter().enumerate() {
+        let meta = if i == 0 { "main" } else { "enclosure" };
+        xml.push_str(&format!(
+            "<q:dmFile dmMimeType=\"application/octet-stream\" dmFileMetaType=\"{meta}\" dmFileDescr=\"{}\">\
+             <q:dmEncodedContent>{}</q:dmEncodedContent></q:dmFile>",
+            esc(f.name),
+            base64_encode(f.bytes)
+        ));
+    }
+    xml.push_str(
+        "</q:dmFiles></q:dmDm>\
+         <q:dmDeliveryTime xsi:nil=\"true\"/>\
+         <q:dmAcceptanceTime xsi:nil=\"true\"/>\
+         <q:dmMessageStatus xsi:nil=\"true\"/>\
          </q:dmReturnedMessage></q:MessageDownloadResponse>",
     );
     xml

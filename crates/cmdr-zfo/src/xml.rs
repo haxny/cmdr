@@ -188,7 +188,9 @@ pub(crate) fn parse_document(xml: &[u8], limits: &Limits) -> Result<ParsedDoc, Z
     let note_marker = |marker: &mut Option<DocKind>, name: &str| {
         if marker.is_none() {
             *marker = match name {
-                "dmReturnedMessage" => Some(DocKind::Message),
+                // `dmFiles` only ever sits in a message, so a message whose
+                // wrapper element has another name is still found.
+                "dmReturnedMessage" | "dmFiles" => Some(DocKind::Message),
                 "dmDelivery" => Some(DocKind::Receipt),
                 _ => None,
             };

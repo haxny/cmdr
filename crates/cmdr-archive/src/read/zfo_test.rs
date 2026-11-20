@@ -43,7 +43,13 @@ async fn a_message_lists_its_files_flat_with_sizes_and_reads_each_back() {
         let names: Vec<&str> = listed.iter().map(|n| n.name.as_str()).collect();
         assert_eq!(
             names,
-            ["envelope.txt", "message.xml", "příloha.txt", "Žádost.pdf"],
+            [
+                "envelope.txt",
+                "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
+                "message.xml",
+                "příloha.txt",
+                "Žádost.pdf"
+            ],
             "{style:?}"
         );
         assert_eq!(index.get("Žádost.pdf").and_then(|n| n.size), Some(9));
@@ -63,7 +69,14 @@ async fn a_delivery_receipt_lists_receipt_text_and_xml() {
     let src = source(cms_wrapping(receipt_xml().as_bytes(), Lengths::Definite));
     let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::Zfo, None).expect("parses");
     let names: Vec<String> = index.list("").unwrap().into_iter().map(|n| n.name).collect();
-    assert_eq!(names, ["receipt.txt", "receipt.xml"]);
+    assert_eq!(
+        names,
+        [
+            "Delivery receipt for message 12345678.txt",
+            "receipt.txt",
+            "receipt.xml"
+        ]
+    );
     assert!(!index.has_encrypted_entries());
     assert!(index.quarantined().is_empty());
 }
@@ -123,7 +136,17 @@ fn a_hostile_name_set_never_reaches_the_tree_unsafe() {
     let src = source(cms_wrapping(xml.as_bytes(), Lengths::Definite));
     let index = ArchiveIndex::parse(src, ArchiveFormat::Zfo, None).expect("parses");
     let names: Vec<String> = index.list("").unwrap().into_iter().map(|n| n.name).collect();
-    assert_eq!(names, ["a (2).txt", "a.txt", "envelope.txt", "message.xml", "passwd"]);
+    assert_eq!(
+        names,
+        [
+            "a (2).txt",
+            "a.txt",
+            "envelope.txt",
+            "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
+            "message.xml",
+            "passwd"
+        ]
+    );
     assert!(index.quarantined().is_empty());
 }
 
@@ -141,4 +164,25 @@ fn a_file_over_the_input_cap_is_too_large() {
     }
     let result = ArchiveIndex::parse(Arc::new(Huge), ArchiveFormat::Zfo, None);
     assert!(matches!(result, Err(ArchiveError::TooLarge(_))), "{result:?}");
+}
+
+#[tokio::test]
+async fn the_summary_entry_shows_the_gist_and_a_nested_zfo_stays_a_plain_file() {
+    let inner = cms_wrapping(message_xml(&[]).as_bytes(), Lengths::Definite);
+    let xml = message_xml(&[FakeFile {
+        name: "Doručenka.zfo",
+        bytes: &inner,
+    }]);
+    let src = source(cms_wrapping(xml.as_bytes(), Lengths::Definite));
+    let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::Zfo, None).expect("parses");
+    let summary_name = "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt";
+    let summary = String::from_utf8(read(&index, summary_name, &src).await).unwrap();
+    assert!(summary.contains("Subject: Test annotation"), "{summary}");
+    assert!(summary.contains("have not been verified"), "{summary}");
+    // The nested file is an ordinary entry with its exact bytes; whether Enter opens
+    // it as a folder is the volume router's call (`a.zfo/b.zfo` is a plain inner
+    // path there, see `archive_boundary_candidate`).
+    let nested = index.get("Doručenka.zfo").expect("listed");
+    assert!(!nested.is_dir);
+    assert_eq!(read(&index, "Doručenka.zfo", &src).await, inner);
 }

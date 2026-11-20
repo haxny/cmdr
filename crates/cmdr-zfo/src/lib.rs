@@ -45,6 +45,10 @@ mod folder_test;
 #[path = "quirks_test.rs"]
 mod quirks_test;
 
+#[cfg(test)]
+#[path = "summary_test.rs"]
+mod summary_test;
+
 pub use error::ZfoError;
 
 use model::{DocKind, FileData};
@@ -89,7 +93,8 @@ pub struct ZfoEntry {
     pub bytes: Vec<u8>,
 }
 
-/// File names this crate generates, which no attachment may take.
+/// Fixed file names this crate generates, which no attachment may take. The
+/// summary entry's name depends on the message, so it is reserved separately.
 const RESERVED_NAMES: [&str; 4] = ["envelope.txt", "message.xml", "receipt.txt", "receipt.xml"];
 
 /// Whether `header` (a file's first bytes) opens like a CMS `SignedData`
@@ -98,8 +103,9 @@ pub fn looks_like_zfo(header: &[u8]) -> bool {
     ber::looks_like_cms(header)
 }
 
-/// Reads `input` (a whole `.zfo`) into the folder's entries, in order: for a
-/// message `envelope.txt`, `message.xml`, then each attachment; for a delivery
+/// Reads `input` (a whole `.zfo`) into the folder's entries, in order: first a
+/// short summary text named after the message (sender, subject, day), then for a
+/// message `envelope.txt`, `message.xml`, and each attachment; for a delivery
 /// receipt `receipt.txt` and `receipt.xml`. Never panics on hostile input: every
 /// failure is a typed [`ZfoError`].
 pub fn read_folder(input: &[u8], limits: &Limits) -> Result<Vec<ZfoEntry>, ZfoError> {
@@ -111,9 +117,22 @@ pub fn read_folder(input: &[u8], limits: &Limits) -> Result<Vec<ZfoEntry>, ZfoEr
     }
     let xml = ber::extract_econtent(input)?;
     let doc = xml::parse_document(&xml, limits)?;
+    // The summary name comes from the file's own text, so it takes the same road
+    // as an attachment name (made safe, unique against the fixed names).
+    let summary_raw = render::summary_name(&doc);
+    let summary_name = names::assign_names(&[Some(summary_raw.as_str())], &RESERVED_NAMES).remove(0);
+    let reserved: Vec<&str> = RESERVED_NAMES.iter().copied().chain([summary_name.as_str()]).collect();
     let raw_names: Vec<Option<&str>> = doc.files.iter().map(|f| f.name.as_deref()).collect();
-    let names = names::assign_names(&raw_names, &RESERVED_NAMES);
-    let mut entries = Vec::with_capacity(2 + doc.files.len());
+    let names = names::assign_names(&raw_names, &reserved);
+    let mut entries = Vec::with_capacity(3 + doc.files.len());
+    let full_record = match doc.kind {
+        DocKind::Message => "envelope.txt",
+        DocKind::Receipt => "receipt.txt",
+    };
+    entries.push(ZfoEntry {
+        bytes: render::summary_text(&doc, full_record).into_bytes(),
+        name: summary_name,
+    });
     match doc.kind {
         DocKind::Message => {
             entries.push(ZfoEntry {

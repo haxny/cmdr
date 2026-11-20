@@ -1,6 +1,7 @@
 use crate::test_fixtures::{FakeFile, Lengths, base64_encode, cms_wrapping, message_xml, receipt_xml};
 use crate::{Limits, ZfoEntry, ZfoError, looks_like_zfo, read_folder};
 
+const SUMMARY: &str = "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt";
 const STYLES: [Lengths; 3] = [Lengths::Definite, Lengths::Indefinite, Lengths::ChunkedIndefinite];
 
 fn file<'a>(name: &'a str, bytes: &'a [u8]) -> FakeFile<'a> {
@@ -39,7 +40,7 @@ fn a_message_with_two_czech_named_attachments_becomes_a_folder() {
         let entries = read_folder(&cms_wrapping(xml.as_bytes(), style), &Limits::default()).unwrap();
         assert_eq!(
             names(&entries),
-            ["envelope.txt", "message.xml", czech_one, czech_two],
+            [SUMMARY, "envelope.txt", "message.xml", czech_one, czech_two],
             "{style:?}"
         );
         assert_eq!(entry(&entries, "message.xml").bytes, xml.as_bytes());
@@ -104,14 +105,21 @@ fn the_envelope_says_the_signature_and_timestamp_are_not_verified_and_never_clai
 #[test]
 fn no_marker_file_is_added_for_the_unverified_signature() {
     let entries = read_folder(&zfo(&[]), &Limits::default()).unwrap();
-    assert_eq!(names(&entries), ["envelope.txt", "message.xml"]);
+    assert_eq!(names(&entries), [SUMMARY, "envelope.txt", "message.xml"]);
 }
 
 #[test]
 fn a_delivery_receipt_becomes_receipt_text_and_xml() {
     let xml = receipt_xml();
     let entries = read_folder(&cms_wrapping(xml.as_bytes(), Lengths::Indefinite), &Limits::default()).unwrap();
-    assert_eq!(names(&entries), ["receipt.txt", "receipt.xml"]);
+    assert_eq!(
+        names(&entries),
+        [
+            "Delivery receipt for message 12345678.txt",
+            "receipt.txt",
+            "receipt.xml"
+        ]
+    );
     assert_eq!(entry(&entries, "receipt.xml").bytes, xml.as_bytes());
     let receipt = text(&entries, "receipt.txt");
     for needle in [
@@ -141,7 +149,7 @@ fn duplicate_attachment_names_get_a_suffix_case_insensitively() {
     ];
     let entries = read_folder(&zfo(&files), &Limits::default()).unwrap();
     assert_eq!(
-        &names(&entries)[2..],
+        &names(&entries)[3..],
         ["a.pdf", "a (2).pdf", "A (3).PDF", "noext", "noext (2)"]
     );
     assert_eq!(entry(&entries, "a (2).pdf").bytes, b"2");
@@ -167,7 +175,7 @@ fn hostile_names_never_escape_or_collide_with_the_generated_files() {
     ];
     let files: Vec<FakeFile<'_>> = hostile.iter().map(|n| file(n, b"x")).collect();
     let entries = read_folder(&zfo(&files), &Limits::default()).unwrap();
-    assert_eq!(entries.len(), 2 + hostile.len());
+    assert_eq!(entries.len(), 3 + hostile.len());
     let mut seen = std::collections::HashSet::new();
     for e in &entries {
         assert!(!e.name.is_empty());
@@ -190,7 +198,7 @@ fn hostile_names_never_escape_or_collide_with_the_generated_files() {
 fn a_very_long_name_is_cut_but_keeps_its_extension() {
     let long = format!("{}.pdf", "ž".repeat(500));
     let entries = read_folder(&zfo(&[file(&long, b"x")]), &Limits::default()).unwrap();
-    let name = &entries[2].name;
+    let name = &entries[3].name;
     assert!(name.len() <= 255, "{}", name.len());
     assert!(name.ends_with(".pdf"));
 }
@@ -199,7 +207,7 @@ fn a_very_long_name_is_cut_but_keeps_its_extension() {
 fn a_missing_name_gets_a_numbered_stand_in() {
     let xml = message_xml(&[file("x", b"data")]).replace(" dmFileDescr=\"x\"", "");
     let entries = read_folder(&cms_wrapping(xml.as_bytes(), Lengths::Definite), &Limits::default()).unwrap();
-    assert_eq!(entries[2].name, "attachment-1");
+    assert_eq!(entries[3].name, "attachment-1");
 }
 
 #[test]
@@ -210,7 +218,7 @@ fn an_over_cap_attachment_is_left_out_with_a_stated_reason() {
     };
     let big = vec![7u8; 5000];
     let entries = read_folder(&zfo(&[file("small.txt", b"ok"), file("big.bin", &big)]), &limits).unwrap();
-    assert_eq!(names(&entries), ["envelope.txt", "message.xml", "small.txt"]);
+    assert_eq!(names(&entries), [SUMMARY, "envelope.txt", "message.xml", "small.txt"]);
     let envelope = text(&entries, "envelope.txt");
     assert!(envelope.contains("big.bin"), "{envelope}");
     assert!(
@@ -233,7 +241,10 @@ fn the_total_cap_leaves_out_what_would_pass_it() {
         &limits,
     )
     .unwrap();
-    assert_eq!(names(&entries), ["envelope.txt", "message.xml", "a.bin", "c.txt"]);
+    assert_eq!(
+        names(&entries),
+        [SUMMARY, "envelope.txt", "message.xml", "a.bin", "c.txt"]
+    );
     assert!(text(&entries, "envelope.txt").contains("not shown: the total size limit of 1,500 bytes"));
 }
 
@@ -249,7 +260,7 @@ fn a_base64_bomb_is_left_out_without_being_decoded() {
         ..Limits::default()
     };
     let entries = read_folder(&cms_wrapping(xml.as_bytes(), Lengths::Definite), &limits).unwrap();
-    assert_eq!(names(&entries), ["envelope.txt", "message.xml"]);
+    assert_eq!(names(&entries), [SUMMARY, "envelope.txt", "message.xml"]);
     assert!(text(&entries, "envelope.txt").contains("bomb.bin"));
 }
 

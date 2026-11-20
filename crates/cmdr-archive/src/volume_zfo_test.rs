@@ -44,7 +44,13 @@ async fn a_zfo_lists_as_a_flat_folder_and_every_file_reads_back() {
     let names: Vec<&str> = root.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
         names,
-        ["a.txt", "envelope.txt", "message.xml", "Žádost o přezkoumání.pdf"]
+        [
+            "a.txt",
+            "envelope.txt",
+            "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
+            "message.xml",
+            "Žádost o přezkoumání.pdf"
+        ]
     );
     assert!(root.iter().all(|e| !e.is_directory));
     assert_eq!(read_all(&volume, "a.txt").await, b"first");
