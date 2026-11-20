@@ -97,27 +97,35 @@ pub(crate) fn undone(result: &Result<RestoreReport, TagEditorError>, started: In
 }
 
 fn refused(action: &str, error: &TagEditorError, ms: u128) {
-    log::warn!(
-        target: LOG_TARGET,
-        "{action}: refused ({}){}, in {ms} ms",
-        error_kind(error),
-        detail_of(error)
-    );
+    log_refused(action, error, &format!(", in {ms} ms"));
 }
 
 /// A call that answered with an error and logs nothing else (the IPC commands without an activity line):
 /// one `warn` with what it was and why.
 pub(crate) fn refused_call(action: &str, error: &TagEditorError) {
-    log::warn!(target: LOG_TARGET, "{action}: refused ({}){}", error_kind(error), detail_of(error));
+    log_refused(action, error, "");
 }
 
-/// The typed detail an error carries, marked (it can quote a tag value or a path); empty when it has none.
-fn detail_of(error: &TagEditorError) -> String {
+/// One `warn`: the action, the error's kind, its typed detail marked as private when it has one, then `tail`.
+fn log_refused(action: &str, error: &TagEditorError, tail: &str) {
+    let kind = error_kind(error);
+    match detail_of(error) {
+        Some(detail) => log::warn!(
+            target: LOG_TARGET,
+            "{action}: refused ({kind}): {:?}{tail}",
+            LogPrivate::name(&detail)
+        ),
+        None => log::warn!(target: LOG_TARGET, "{action}: refused ({kind}){tail}"),
+    }
+}
+
+/// The typed detail an error carries (it can quote a tag value or a path, so a log site must mark it); `None` when it has none.
+fn detail_of(error: &TagEditorError) -> Option<String> {
     match error {
-        TagEditorError::Undo { error } => format!(": {:?}", LogPrivate::name(&error.to_string())),
-        TagEditorError::BadPattern { error } => format!(": {:?}", LogPrivate::name(&format!("{error:?}"))),
-        TagEditorError::BadMask { error } => format!(": {:?}", LogPrivate::name(&format!("{error:?}"))),
-        _ => String::new(),
+        TagEditorError::Undo { error } => Some(error.to_string()),
+        TagEditorError::BadPattern { error } => Some(format!("{error:?}")),
+        TagEditorError::BadMask { error } => Some(format!("{error:?}")),
+        _ => None,
     }
 }
 

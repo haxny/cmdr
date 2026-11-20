@@ -281,6 +281,10 @@
         color: var(--color-text-secondary);
     }
 
+    .choice.is-ticked {
+        background: var(--color-accent-subtle);
+    }
+
     .choice:hover,
     .choice:focus-visible {
         background: var(--color-accent-subtle);

@@ -285,7 +285,7 @@ pub fn repair_cover_marker(path: &Path) -> Result<(), TagError> {
     let size = std::fs::metadata(path)?.len();
     log::debug!(
         target: "cmdr_tags::damaged_cover",
-        "Repairing {} cover marker(s) in an MP4 of {size} bytes",
+        "Repairing an MP4 (size_bytes={size}, cover_markers={})",
         damage.pictures.len()
     );
     save_safely(path, |out| {
