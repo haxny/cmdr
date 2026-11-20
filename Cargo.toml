@@ -5,6 +5,7 @@ members = [
   "crates/cmdr-archive",
   "crates/cmdr-brief-columns",
   "crates/cmdr-collation",
+  "crates/cmdr-datovka-db",
   "crates/cmdr-fs",
   "crates/cmdr-git",
   "crates/cmdr-http",

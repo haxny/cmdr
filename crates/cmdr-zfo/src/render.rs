@@ -34,7 +34,7 @@ pub(crate) fn group_digits(n: u64) -> String {
 /// A field's text on one line: controls and the line and paragraph separators
 /// become spaces, and the other invisible characters (`names::is_hidden`, which
 /// disguise text) are dropped.
-fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     text.chars()
         .filter(|c| matches!(c, '\u{2028}' | '\u{2029}') || !names::is_hidden(*c))
         .map(|c| {
@@ -250,7 +250,7 @@ fn name_part(text: &Option<String>, max: usize) -> Option<String> {
 /// The day AS WRITTEN IN THE FILE (`2026-01-02` of `2026-01-02T10:11:12...`), when
 /// the text starts with a plausible one: month 01-12, day 01-31. Anything else is
 /// left out; the file's claim is shown, never checked.
-fn day_of(time: &Option<String>) -> Option<String> {
+pub(crate) fn day_of(time: &Option<String>) -> Option<String> {
     let day: String = time.as_deref()?.trim().chars().take(10).collect();
     let b = day.as_bytes();
     let shaped = b.len() == 10

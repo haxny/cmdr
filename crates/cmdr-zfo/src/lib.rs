@@ -97,6 +97,28 @@ pub struct ZfoEntry {
 /// summary entry's name depends on the message, so it is reserved separately.
 const RESERVED_NAMES: [&str; 4] = ["envelope.txt", "message.xml", "receipt.txt", "receipt.xml"];
 
+/// Safe, unique, flat names for hostile `raw` names (one per input, `None` where
+/// the source gave none), none of which collides case-insensitively with
+/// `reserved` or each other. The same rules as the attachment names inside a
+/// `.zfo`; the Datovka database reader names its message folders with it so a
+/// folder name is as safe as an entry name.
+pub fn safe_names(raw: &[Option<&str>], reserved: &[&str]) -> Vec<String> {
+    names::assign_names(raw, reserved)
+}
+
+/// A field's text on one line, hostile characters dropped or replaced (the
+/// shared invisible-character list). For callers that render file-controlled
+/// text next to this crate's own.
+pub fn one_line(text: &str) -> String {
+    render::one_line(text)
+}
+
+/// The day (`yyyy-mm-dd`) AS WRITTEN at the start of an ISDS time text, when it
+/// is plausible (month 01-12, day 01-31); never checked against a calendar.
+pub fn plausible_day(time: &str) -> Option<String> {
+    render::day_of(&Some(time.to_string()))
+}
+
 /// Whether `header` (a file's first bytes) opens like a CMS `SignedData`
 /// container, which is what every `.zfo` is. The routing layer's magic check.
 pub fn looks_like_zfo(header: &[u8]) -> bool {

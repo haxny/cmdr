@@ -1636,6 +1636,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmdr-datovka-db"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "cmdr-datovka-db",
+ "cmdr-zfo",
+ "rusqlite",
+ "tempfile",
+]
+
+[[package]]
 name = "cmdr-fs"
 version = "0.0.0"
 dependencies = [

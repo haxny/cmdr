@@ -297,3 +297,22 @@ fn the_hint_names_the_portal_and_warns_about_uploading() {
         "{body}"
     );
 }
+
+#[test]
+fn the_shared_name_and_text_helpers_apply_the_same_rules_as_the_folder() {
+    let names = crate::safe_names(
+        &[Some("a/../b\u{202e}.txt"), Some("B\u{202e}.txt"), None],
+        &["reserved.txt"],
+    );
+    assert_eq!(names, ["b_.txt", "B_ (2).txt", "attachment-3"]);
+    assert_eq!(
+        crate::safe_names(&[Some("Reserved.TXT")], &["reserved.txt"]),
+        ["Reserved (2).TXT"]
+    );
+    assert_eq!(crate::one_line("a\u{202e}b\nc\u{2028}d"), "ab c d");
+    assert_eq!(
+        crate::plausible_day("2026-01-02T10:11:12"),
+        Some("2026-01-02".to_string())
+    );
+    assert_eq!(crate::plausible_day("2026-13-02"), None);
+}
