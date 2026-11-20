@@ -265,6 +265,16 @@ is the archive-enter setting's, like `.rar`. A file over `cmdr_zfo::Limits::max_
 attachments, answers `ArchiveError::TooLarge`, which this layer maps to `NotSupported` like every rejection; an over-cap
 single attachment instead stays out of the folder and is named in `envelope.txt`.
 
+## Datovka message databases
+
+`ArchiveFormat::DatovkaDb` presents a desktop Datovka SQLite database as one read-only folder per message (the reading
+arm and its decisions: `src/read/DETAILS.md` § "Datovka database"; the schema evidence, the folder naming, and the
+stance: `crates/cmdr-datovka-db/DETAILS.md`). Routing is stricter than any other format's: the NAME must carry Datovka's
+`___0` marker (so `tag.db` and `prefs.db` are never candidates), the header must be SQLite, and for a file on a local
+disk the message tables must be there (`file_matches_archive_magic`). Enter, F5, F3, and the archive-enter setting work
+as for `.zfo` and `.rar`. SQLite is only ever opened on a local disk (`src/local_fs.rs`); anything else is copied to a
+private temp file first.
+
 ## RAR through the system libarchive
 
 RAR (1.5–4 and RAR5) browses and extracts read-only, **on macOS only**, through the libarchive macOS ships

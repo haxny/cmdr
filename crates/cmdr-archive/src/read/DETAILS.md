@@ -449,6 +449,31 @@ read. `From<ZfoError> for ArchiveError` types the failures: a size or count cap 
 false), has no sidecars, never encrypts, and records no times or modes (`None`, not a plausible default). What the
 folder holds, the verification stance, and the unverified ISDS element names: `crates/cmdr-zfo/DETAILS.md`.
 
+## Datovka database (via `cmdr-datovka-db`)
+
+The one arm whose tree is NOT built whole. `datovka.rs::parse` lists only the `messages` rows (a folder node per message
+plus an About text), so a database of tens of thousands of messages opens without decoding an attachment. The nodes
+UNDER a message folder come from `DatovkaStore`, which `ArchiveIndex::find` / `list` consult for a path two levels deep
+(`folder/entry`); the tree never holds them. **Decision/Why:** a folder costs one message decode when first listed, and
+the store keeps only the NAMES and SIZES of the last four folders (`META_SLOTS`), never bytes, so memory stays flat
+however many folders are browsed. `open_read` decodes the one message again and streams one entry, like `.zfo`. A decode
+failure is shown, not hidden: the folder then holds one `00 Could not read this message.txt`, so the listing, `get`, and
+a read agree.
+
+**Where SQLite may open the file.** Only a LOCAL disk (`local_fs::is_local_filesystem`: macOS `MNT_LOCAL`, Linux a list
+of local file system magics; any doubt answers "not local"), and only through a source that knows its path
+(`ArchiveByteSource::local_path`, answered by `LocalFileSource`). Everything else (a NAS mount, an SMB/SFTP/MTP parent
+read through `read_range`, an unknown FUSE mount) is COPIED through the byte source into a private temp file (`0600`,
+created exclusively, in the system temp dir, deleted when the index drops) and SQLite opens the copy. **Decision/Why:**
+SQLite's locking over SMB or NFS corrupts databases and backups on a NAS are the main use, so refusing would defeat the
+feature; reading the bytes once is safe because the original is never handed to SQLite. The copy is capped at 1 GiB
+(`MAX_COPY_BYTES`); over it the answer is `TooLarge` with a message that says why and to copy the file to a local
+folder. A crash leaves at most one `cmdr-datovka-*.db` in the temp dir, which the OS clears. The index cache keeps the
+index (and so the copy and the open connection) until it evicts the entry or the volume is dropped.
+
+`From<DbError> for ArchiveError`: not SQLite or not a Datovka database is `NotAnArchive`, an unfinished journal or WAL
+beside the file `Unsupported` (close Datovka first), a file SQLite can't read `Corrupt`, over a cap `TooLarge`.
+
 ## Testing
 
 `test_fixtures.rs` (lives at the archive root, shared with the volume/mutation/watch tests) builds clean zips with the

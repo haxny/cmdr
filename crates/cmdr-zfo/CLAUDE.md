@@ -2,11 +2,12 @@
 
 Reads a Czech ISDS data-box message file (`.zfo`) into the entries of a read-only folder: bytes in, `(name, bytes)`
 entries out. Volume-free; `cmdr-archive` (`ArchiveFormat::Zfo`) turns the entries into a browsable tree. Depends on
-`quick-xml` and `base64` only.
+`quick-xml` and `base64` only (no SQLite: `cmdr-datovka-db` reads Datovka databases and reuses `read_folder`).
 
 ## Module map
 
-- `src/lib.rs`: the whole public surface (`read_folder`, `looks_like_zfo`, `Limits`, `ZfoEntry`, `ZfoError`).
+- `src/lib.rs`: the whole public surface (`read_folder`, `looks_like_zfo`, `Limits`, `ZfoEntry`, `ZfoError`, and the
+  name and text helpers `safe_names`, `one_line`, `plausible_day` that `cmdr-datovka-db` shares).
 - `src/ber.rs`: the minimal BER reader that finds the CMS `eContent`. `src/xml.rs`: the ISDS XML reader.
 - `src/names.rs`: safe, unique attachment names. `src/render.rs`: summary, `envelope.txt` / `receipt.txt` text.
 - `src/test_fixtures.rs`: synthetic `.zfo` builders, `pub` under the `testing` feature so the archive tests use them.

@@ -133,6 +133,9 @@ empty or blank text, and an empty attribute (`dmMimeType=""`) all mean missing. 
 
 ## Public surface
 
-Five root items (`read_folder`, `looks_like_zfo`, `Limits`, `ZfoEntry`, `ZfoError`), no handle type, no public module
-beyond the `testing`-gated `test_fixtures`. The parsed model stays private: the host needs entries, not a schema. The
-ceiling lives in `index-crate-isolation`; a wider surface is argued here first.
+Eight root items, no handle type, no public module beyond the `testing`-gated `test_fixtures`: `read_folder`,
+`looks_like_zfo`, `Limits`, `ZfoEntry`, `ZfoError`, and three text helpers, `safe_names`, `one_line`, `plausible_day`.
+**Decision/Why (2026-11-20):** the helpers exist so `cmdr-datovka-db` (the Datovka message database reader, which reuses
+`read_folder` for each stored message) names its message folders and writes its texts by exactly the rules the `.zfo`
+entries follow, one list of hidden characters, instead of copying them. The parsed model stays private: the host needs
+entries, not a schema. The ceiling lives in `index-crate-isolation`; a wider surface is argued here first.

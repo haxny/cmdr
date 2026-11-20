@@ -145,6 +145,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-viewer", Kind: KindApp, Glob: "crates/cmdr-viewer/**"},
 	{Pkg: "cmdr-webdav", Kind: KindApp, Glob: "crates/cmdr-webdav/**"},
 	{Pkg: "cmdr-zfo", Kind: KindApp, Glob: "crates/cmdr-zfo/**"},
+	{Pkg: "cmdr-datovka-db", Kind: KindApp, Glob: "crates/cmdr-datovka-db/**"},
 	{Pkg: "index-query", Kind: KindTool, Glob: "crates/index-query/**"},
 	{Pkg: "operation-log-dump", Kind: KindTool, Glob: "crates/operation-log-dump/**"},
 }
@@ -412,6 +413,7 @@ var websiteDemoInputs = []string{
 	"crates/cmdr-operation-log/**",
 	"crates/cmdr-archive/**",
 	"crates/cmdr-zfo/**",
+	"crates/cmdr-datovka-db/**",
 	"crates/cmdr-viewer/**",
 	"brand/screenshots/**",
 	"apps/desktop/test/e2e-shared/media-fixtures/**",
