@@ -77,6 +77,6 @@ pub use model::{ContentKind, Cover, FileTags, KindRemoval, TagError, TagField};
 pub use name_pattern::{CompiledPattern, NamePattern, PatternError, compile_pattern};
 pub use normalize::normalize_for;
 pub use numbering::{DiscOptions, NumberOptions};
-pub use read::{read_duration, read_tags, removed_by_kind};
+pub use read::{read_duration, read_duration_from, read_tags, read_tags_from, removed_by_kind};
 pub use undo::{ApplyId, RestoreReport, UndoLimits, UndoStore};
 pub use write::{WriteOptions, date_is_writable, write_tags};

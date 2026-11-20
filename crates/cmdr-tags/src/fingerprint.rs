@@ -34,6 +34,19 @@ impl Fingerprint {
         })
     }
 
+    /// The fingerprint of a file on a volume `std::fs` doesn't reach (a share over the app's own
+    /// session): its size and modification time as the volume reports them. No inode or status
+    /// change time exists there, so the pair is all that can tell a rewrite apart. It never equals
+    /// a local file's fingerprint, so the two kinds are never mixed up.
+    pub fn remote(size: u64, modified: Option<SystemTime>) -> Self {
+        Self {
+            size,
+            modified,
+            inode: None,
+            changed: None,
+        }
+    }
+
     /// Whether the file at `path` still has `recorded`, a fingerprint taken earlier. No
     /// recorded fingerprint counts as changed. Blocking: ❌ not under a lock.
     pub fn holds(recorded: Option<&Self>, path: &Path) -> bool {

@@ -471,3 +471,22 @@ fn a_total_without_its_number_reads_as_nothing() {
         "a write would drop it, so the view doesn't show it"
     );
 }
+
+#[test]
+fn reading_from_a_reader_matches_reading_the_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.mp3");
+    std::fs::write(&path, mp3_frames()).unwrap();
+    let mut tags = FileTags::default();
+    tags.fields.insert(TagField::Title, strings(&["Dune"]));
+    write_tags(&path, &tags, &WriteOptions::default()).unwrap();
+    let from_path = read(&path);
+    let bytes = std::fs::read(&path).unwrap();
+    let from_reader = crate::read::read_tags_from(&mut std::io::Cursor::new(bytes.clone()), "a.mp3").unwrap();
+    assert_eq!(from_reader, from_path);
+    assert!(crate::read::read_duration_from(&mut std::io::Cursor::new(bytes.clone()), "a.mp3").is_some());
+    assert!(matches!(
+        crate::read::read_tags_from(&mut std::io::Cursor::new(bytes), "a.txt"),
+        Err(TagError::NotSupported)
+    ));
+}
