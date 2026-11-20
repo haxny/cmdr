@@ -45,9 +45,9 @@ async fn a_zfo_lists_as_a_flat_folder_and_every_file_reads_back() {
     assert_eq!(
         names,
         [
+            "00 Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
             "a.txt",
             "envelope.txt",
-            "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
             "message.xml",
             "Žádost o přezkoumání.pdf"
         ]

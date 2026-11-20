@@ -8,12 +8,13 @@ whose encapsulated content is ISDS XML. Slice 1 presents it as a read-only folde
 - **Message:** a summary entry named after the message (see "The summary entry"), `envelope.txt` (readable envelope,
   attachment list with each file's kind, events), `message.xml` (the XML exactly as the file holds it), then each
   attachment under its sanitized name.
-- **Delivery receipt (dodejka):** `Delivery receipt for message <id>.txt`, `receipt.txt` and `receipt.xml`.
+- **Delivery receipt (dodejka):** `00 Delivery receipt for message <id>.txt`, `receipt.txt` and `receipt.xml`.
 
 There is deliberately no "signature not verified" marker file. Instead the summary, `envelope.txt` and `receipt.txt` all
 open with a paragraph saying the signature and time stamp have not been verified, then one plain line that they can be
-checked by uploading the file at datovka.gov.cz (Cmdr checks nothing itself). The archive volume has no folder-level
-info line to put the same words on; a pane-level notice would need a new `Volume` seam and UI, which stays out.
+checked at the official data-box portal (datovka.gov.cz), only if the reader is comfortable uploading the contents (a
+confidentiality decision for the user; Cmdr checks nothing itself). The archive volume has no folder-level info line to
+put the same words on; a pane-level notice would need a new `Volume` seam and UI, which stays out.
 
 ## The summary entry (decision, 2026-11-20)
 
@@ -27,19 +28,30 @@ day were visible only after opening a file. Options weighed:
 - **(c) Only reorder `envelope.txt`'s fields.** Not enough alone: it still has to be opened. (The key facts already open
   the file; the summary repeats the short list.)
 
-So the first entry is `Message from <sender> - <subject> (<yyyy-mm-dd of delivery>).txt` (parts that are missing are
+So the first entry is `00 Message from <sender> - <subject> (<yyyy-mm-dd of delivery>).txt` (parts that are missing are
 left out; no delivery time on a sent message means no day; the sender falls back to its box ID), or
-`Delivery receipt for message <id>.txt`. Its text is the not-verified paragraph, the datovka.gov.cz line, Subject, From,
-To, Delivered, Message ID, attachment count, and a pointer to `envelope.txt`, which stays the full record. The name
-comes from the file's own text, so it is hostile input: each part is put on one line, `/ \ :` become `_`, sender and
-subject are cut to 50 and 80 characters, then the name goes through `names::assign_names` (bidi and zero-width marks
+`00 Delivery receipt for message <id>.txt`. Its text is the not-verified paragraph, the datovka.gov.cz line, Subject,
+From, To, Delivered, Message ID, attachment count, and a pointer to `envelope.txt`, which stays the full record. The
+name comes from the file's own text, so it is hostile input: each part is put on one line, `/ \ :` become `_`, sender
+and subject are cut to 50 and 80 characters, then the name goes through `names::assign_names` (bidi and zero-width marks
 removed, controls replaced, 200-byte cap with `.txt` kept, unique against the fixed names) and attachments are named
-against it. It sorts beside `message.xml` in a name-sorted pane; the pane's own sort decides the position.
+against it. The `00 ` prefix is there because a pane sorts by name: without it the summary landed beside `message.xml`,
+not first. It is a cosmetic, reversible choice (drop the prefix in `render::summary_name` and the tests follow). Sender
+and subject are cut by BYTES (40 and 60, on a character boundary), so Czech two-byte letters can't push the day or
+`.txt` out of the 200-byte cap. The day is the one written in the file (month 01-12, day 01-31, else left out), never
+checked.
+
+**The entry name carries file-controlled text.** A subject can claim anything, including "valid" or "verified", and it
+is shown in the name. The not-verified notice is in the body of the summary, `envelope.txt`, and `receipt.txt`, not in
+the name; read the name as what the file says, like every other field. One list of invisible and line-breaking
+characters (`names::is_hidden`: bidi, zero-width, U+2028/2029, U+061C, U+206A-206F, tag characters, soft hyphen, U+180E)
+serves both the names (replaced by `_`) and the texts (dropped, line separators become spaces).
 
 **Attachment kinds.** `dmFileMetaType` is matched case-insensitively after trimming: `main` is "main document",
-`enclosure` and `encl` (Datovka's database spelling) "enclosure", `signature` "signature of another attachment", `meta`
-"machine-readable metadata"; anything else is shown as the file gave it, on one line without bidi marks. The label sits
-in `envelope.txt`'s attachment list only. Entry names are the attachments' own names and stay so.
+`enclosure` and `encl` (Datovka's database spelling) "enclosure", `signature` "marked as a signature file (not
+checked)", `meta` "marked as metadata (not checked)"; anything else is shown as the file gave it, on one line without
+bidi marks. The label sits in `envelope.txt`'s attachment list only. Entry names are the attachments' own names and stay
+so.
 
 **Nested `.zfo`.** An attachment named `*.zfo` is listed with its exact bytes and kind, but it does NOT open as a folder
 from inside the outer one: `cmdr-fs`'s `archive_boundary_candidate` routes `a.zfo/b.zfo` by the leftmost archive name

@@ -10,13 +10,29 @@ const MAX_NAME_BYTES: usize = 200;
 /// The longest extension kept intact when a name is cut.
 const MAX_EXTENSION_BYTES: usize = 16;
 
+/// Characters that are invisible or break a line without being ASCII controls:
+/// the bidi and zero-width marks used to disguise text (`a<RLO>fdp.exe`), the
+/// line and paragraph separators (a fake second line), the Arabic letter mark,
+/// the deprecated format characters, tag characters, the soft hyphen, and the
+/// Mongolian vowel separator. The one list names and texts both use.
+pub(crate) fn is_hidden(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{61c}'
+            | '\u{180e}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{e0000}'..='\u{e007f}'
+    )
+}
+
 /// Characters that never survive into a name: path separators, the drive colon,
-/// controls, and the invisible bidi and zero-width marks used to disguise an
-/// extension (`a<RLO>fdp.exe`).
+/// controls, and the [`is_hidden`] ones.
 fn is_unsafe(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '/' | '\\' | ':')
-        || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+    c.is_control() || matches!(c, '/' | '\\' | ':') || is_hidden(c)
 }
 
 /// Splits `name` into stem and extension (with its dot), keeping a leading-dot or

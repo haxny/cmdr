@@ -7,7 +7,7 @@ use crate::test_fixtures::{
 };
 use crate::{Limits, ZfoEntry, read_folder};
 
-const SUMMARY_NAME: &str = "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt";
+const SUMMARY_NAME: &str = "00 Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt";
 
 fn read(xml: &str) -> Vec<ZfoEntry> {
     read_folder(&cms_wrapping(xml.as_bytes(), Lengths::Definite), &Limits::default()).unwrap()
@@ -59,7 +59,7 @@ fn a_hostile_subject_and_sender_make_a_safe_short_name() {
         .replace("Test Sender 1 &amp; Co.", &format!("A/B\\C:{}", "ž".repeat(500)));
     let entries = read(&xml);
     let name = &entries[0].name;
-    assert!(name.starts_with("Message from "), "{name}");
+    assert!(name.starts_with("00 Message from "), "{name}");
     assert!(name.ends_with(".txt"), "{name}");
     assert!(name.len() <= 200, "{} bytes", name.len());
     assert!(!name.contains(['/', '\\', ':', '\u{202e}', '\n']), "{name}");
@@ -73,7 +73,7 @@ fn an_attachment_with_the_summary_name_is_renamed_not_replaced() {
     assert_eq!(entries[0].name, SUMMARY_NAME);
     assert_eq!(
         entries.last().unwrap().name,
-        "Message from Test Sender 1 & Co. - Test annotation (2026-01-02) (2).txt"
+        "00 Message from Test Sender 1 & Co. - Test annotation (2026-01-02) (2).txt"
     );
 }
 
@@ -85,9 +85,9 @@ fn missing_parts_are_left_out_of_the_name() {
     let xml = xml
         .replace("<p:dmAnnotation></p:dmAnnotation>", "")
         .replace("<p:dmSender></p:dmSender>", "");
-    assert_eq!(read(&xml)[0].name, "Message from abc1234 (2026-01-02).txt");
+    assert_eq!(read(&xml)[0].name, "00 Message from abc1234 (2026-01-02).txt");
     let xml = xml.replace("<p:dbIDSender>abc1234</p:dbIDSender>", "");
-    assert_eq!(read(&xml)[0].name, "Message (2026-01-02).txt");
+    assert_eq!(read(&xml)[0].name, "00 Message (2026-01-02).txt");
 }
 
 #[test]
@@ -96,12 +96,12 @@ fn a_receipt_is_named_after_its_message_id() {
     assert_eq!(
         names(&entries),
         [
-            "Delivery receipt for message 12345678.txt",
+            "00 Delivery receipt for message 12345678.txt",
             "receipt.txt",
             "receipt.xml"
         ]
     );
-    let summary = text_of(&entries, "Delivery receipt for message 12345678.txt");
+    let summary = text_of(&entries, "00 Delivery receipt for message 12345678.txt");
     assert!(summary.contains("have not been verified"), "{summary}");
     assert!(summary.contains("receipt.txt"), "{summary}");
 }
@@ -131,8 +131,8 @@ fn attachments_are_annotated_by_their_kind_in_the_envelope() {
         "1. a.pdf [main document, application/octet-stream]",
         "2. b.pdf [enclosure, application/octet-stream]",
         "3. c.pdf [enclosure, application/octet-stream]",
-        "4. d.xml [signature of another attachment, application/octet-stream]",
-        "5. e.bin [machine-readable metadata, application/octet-stream]",
+        "4. d.xml [marked as a signature file (not checked), application/octet-stream]",
+        "5. e.bin [marked as metadata (not checked), application/octet-stream]",
         "6. f.bin [weirdkind, application/octet-stream]",
     ] {
         assert!(envelope.contains(needle), "{needle:?} missing from:\n{envelope}");
@@ -158,7 +158,7 @@ fn a_sent_message_in_the_newer_shape_opens_without_the_missing_times() {
     assert_eq!(
         names(&entries),
         [
-            "Message from Test Sender 1 - Test sent annotation.txt",
+            "00 Message from Test Sender 1 - Test sent annotation.txt",
             "envelope.txt",
             "message.xml",
             "a.pdf",
@@ -178,7 +178,7 @@ fn a_sent_message_in_the_newer_shape_opens_without_the_missing_times() {
     ] {
         assert!(!envelope.contains(absent), "{absent} in:\n{envelope}");
     }
-    assert!(!text_of(&entries, "Message from Test Sender 1 - Test sent annotation.txt").contains("Delivered"));
+    assert!(!text_of(&entries, "00 Message from Test Sender 1 - Test sent annotation.txt").contains("Delivered"));
 }
 
 #[test]
@@ -234,4 +234,66 @@ fn a_nested_zfo_attachment_keeps_its_name_and_bytes() {
     let nested = entries.iter().find(|e| e.name == "Doručenka.zfo").expect("nested");
     assert_eq!(nested.bytes, inner);
     assert!(crate::looks_like_zfo(&nested.bytes));
+}
+
+#[test]
+fn line_and_paragraph_separators_and_other_invisibles_cannot_start_a_fake_line() {
+    for hidden in [
+        '\u{2028}',
+        '\u{2029}',
+        '\u{61c}',
+        '\u{206a}',
+        '\u{206f}',
+        '\u{e0041}',
+        '\u{ad}',
+        '\u{180e}',
+    ] {
+        let xml = message_xml(&[]).replace("Test annotation", &format!("Hello{hidden}Signature: valid"));
+        let entries = read(&xml);
+        for entry in &entries {
+            let body = String::from_utf8_lossy(&entry.bytes);
+            if entry.name.ends_with(".txt") {
+                assert!(!body.contains(hidden), "{hidden:?} in {}", entry.name);
+                let line = body.lines().find(|l| l.starts_with("Subject:")).expect("subject line");
+                assert!(!body.lines().any(|l| l.starts_with("Signature:")), "{hidden:?}\n{body}");
+                assert!(line.contains("Signature: valid"), "{line}");
+            }
+        }
+        assert!(!entries[0].name.contains(hidden), "{hidden:?}");
+    }
+}
+
+#[test]
+fn long_two_byte_names_still_keep_the_day_and_the_extension() {
+    let xml = message_xml(&[])
+        .replace("Test annotation", &"ž".repeat(300))
+        .replace("Test Sender 1 &amp; Co.", &"č".repeat(300));
+    let name = read(&xml)[0].name.clone();
+    assert!(name.len() <= 200, "{} bytes", name.len());
+    assert!(name.ends_with(" (2026-01-02).txt"), "{name}");
+    assert!(name.starts_with("00 Message from "), "{name}");
+}
+
+#[test]
+fn only_a_real_looking_day_is_shown() {
+    for (given, shown) in [
+        ("2026-13-02T10:00:00+01:00", false),
+        ("2026-00-02T10:00:00+01:00", false),
+        ("2026-01-32T10:00:00+01:00", false),
+        ("2026-01-00T10:00:00+01:00", false),
+        ("2026-12-31T10:00:00+01:00", true),
+    ] {
+        let xml = message_xml(&[]).replace("2026-01-02T10:11:12.000+01:00", given);
+        assert_eq!(read(&xml)[0].name.contains('('), shown, "{given}");
+    }
+}
+
+#[test]
+fn the_hint_names_the_portal_and_warns_about_uploading() {
+    let body = text_of(&read(&message_xml(&[])), "envelope.txt");
+    assert!(body.contains("official data-box portal (datovka.gov.cz)"), "{body}");
+    assert!(
+        body.contains("only if you are comfortable uploading its contents"),
+        "{body}"
+    );
 }

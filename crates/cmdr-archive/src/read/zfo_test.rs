@@ -44,8 +44,8 @@ async fn a_message_lists_its_files_flat_with_sizes_and_reads_each_back() {
         assert_eq!(
             names,
             [
+                "00 Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
                 "envelope.txt",
-                "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
                 "message.xml",
                 "příloha.txt",
                 "Žádost.pdf"
@@ -72,7 +72,7 @@ async fn a_delivery_receipt_lists_receipt_text_and_xml() {
     assert_eq!(
         names,
         [
-            "Delivery receipt for message 12345678.txt",
+            "00 Delivery receipt for message 12345678.txt",
             "receipt.txt",
             "receipt.xml"
         ]
@@ -139,10 +139,10 @@ fn a_hostile_name_set_never_reaches_the_tree_unsafe() {
     assert_eq!(
         names,
         [
+            "00 Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
             "a (2).txt",
             "a.txt",
             "envelope.txt",
-            "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt",
             "message.xml",
             "passwd"
         ]
@@ -175,7 +175,7 @@ async fn the_summary_entry_shows_the_gist_and_a_nested_zfo_stays_a_plain_file() 
     }]);
     let src = source(cms_wrapping(xml.as_bytes(), Lengths::Definite));
     let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::Zfo, None).expect("parses");
-    let summary_name = "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt";
+    let summary_name = "00 Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt";
     let summary = String::from_utf8(read(&index, summary_name, &src).await).unwrap();
     assert!(summary.contains("Subject: Test annotation"), "{summary}");
     assert!(summary.contains("have not been verified"), "{summary}");

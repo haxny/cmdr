@@ -1,7 +1,7 @@
 use crate::test_fixtures::{FakeFile, Lengths, base64_encode, cms_wrapping, message_xml, receipt_xml};
 use crate::{Limits, ZfoEntry, ZfoError, looks_like_zfo, read_folder};
 
-const SUMMARY: &str = "Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt";
+const SUMMARY: &str = "00 Message from Test Sender 1 & Co. - Test annotation (2026-01-02).txt";
 const STYLES: [Lengths; 3] = [Lengths::Definite, Lengths::Indefinite, Lengths::ChunkedIndefinite];
 
 fn file<'a>(name: &'a str, bytes: &'a [u8]) -> FakeFile<'a> {
@@ -115,7 +115,7 @@ fn a_delivery_receipt_becomes_receipt_text_and_xml() {
     assert_eq!(
         names(&entries),
         [
-            "Delivery receipt for message 12345678.txt",
+            "00 Delivery receipt for message 12345678.txt",
             "receipt.txt",
             "receipt.xml"
         ]

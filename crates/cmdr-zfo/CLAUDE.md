@@ -14,7 +14,7 @@ entries out. Volume-free; `cmdr-archive` (`ArchiveFormat::Zfo`) turns the entrie
 ## Must-knows
 
 - **Never claim verification.** The signature and the time stamp are NOT checked, and `envelope.txt` / `receipt.txt`
-  open by saying so (and point to datovka.gov.cz for a real check). ❌ No wording that reads as verified, valid, or
+  open by saying so (and point to the official portal for a real check). ❌ No wording that reads as verified, valid, or
   authentic; `the_envelope_says_the_signature_...` pins it.
 - **The first entry is a summary named after the message** (sender, subject, day), so the folder shows the gist
   unopened. Its name is hostile text: it goes through `names::assign_names` like an attachment.
