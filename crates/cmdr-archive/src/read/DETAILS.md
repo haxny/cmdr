@@ -460,7 +460,7 @@ however many folders are browsed. `open_read` decodes the one message again and 
 failure is shown, not hidden: the folder then holds one `00 Could not read this message.txt`, so the listing, `get`, and
 a read agree.
 
-**Where SQLite may open the file.** Only a LOCAL disk (`local_fs::is_local_filesystem`: macOS `MNT_LOCAL`, Linux a list
+**Where SQLite may open the file.** Only a LOCAL disk (`host_fs::is_local_filesystem`: macOS `MNT_LOCAL`, Linux a list
 of local file system magics; any doubt answers "not local"), and only through a source that knows its path
 (`ArchiveByteSource::local_path`, answered by `LocalFileSource`). Everything else (a NAS mount, an SMB/SFTP/MTP parent
 read through `read_range`, an unknown FUSE mount) is COPIED through the byte source into a private temp file (`0600`,

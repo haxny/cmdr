@@ -272,7 +272,7 @@ arm and its decisions: `src/read/DETAILS.md` § "Datovka database"; the schema e
 stance: `crates/cmdr-datovka-db/DETAILS.md`). Routing is stricter than any other format's: the NAME must carry Datovka's
 `___0` marker (so `tag.db` and `prefs.db` are never candidates), the header must be SQLite, and for a file on a local
 disk the message tables must be there (`file_matches_archive_magic`). Enter, F5, F3, and the archive-enter setting work
-as for `.zfo` and `.rar`. SQLite is only ever opened on a local disk (`src/local_fs.rs`); anything else is copied to a
+as for `.zfo` and `.rar`. SQLite is only ever opened on a local disk (`src/host_fs/`); anything else is copied to a
 private temp file first.
 
 ## RAR through the system libarchive
