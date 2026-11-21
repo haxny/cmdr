@@ -191,7 +191,7 @@ pub(crate) fn decode_pasted(text: &str) -> Result<Vec<u8>, TagEditorError> {
         .map_err(|_| TagEditorError::PastedNotAnImage)
 }
 
-/// A pasted picture as a cover. A JPEG, PNG, or WebP by its first bytes is taken as it is, at most 10 MiB
+/// A pasted picture as a cover. A JPEG or PNG by its first bytes is taken as it is (a WebP becomes a PNG), at most 10 MiB
 /// (`CoverTooLarge`); a TIFF (at most 40 MiB) becomes a PNG, or a JPEG when the PNG is over 10 MiB; anything else is
 /// `PastedNotAnImage` (a paste has no file name to blame).
 pub(crate) fn cover_from_bytes(data: Vec<u8>) -> Result<Cover, TagEditorError> {
@@ -209,12 +209,17 @@ pub(crate) fn cover_from_bytes(data: Vec<u8>) -> Result<Cover, TagEditorError> {
 }
 
 /// `data` as a cover: at most 10 MiB (`CoverTooLarge`), and a JPEG, PNG, or WebP image by its first bytes
-/// (`CoverNotAnImage`), whatever it was called.
+/// (`CoverNotAnImage`), whatever it was called. A WebP is converted to a PNG (or JPEG).
 fn sniffed(data: Vec<u8>) -> Result<Cover, TagEditorError> {
     if u64::try_from(data.len()).unwrap_or(u64::MAX) > MAX_COVER_BYTES {
         return Err(TagEditorError::CoverTooLarge);
     }
     let mime = image_mime(&data).ok_or(TagEditorError::CoverNotAnImage)?;
+    // The one place every route (picker, drop, paste, "use for all") passes: an MP4 book can't hold a WebP cover, so a
+    // WebP becomes a PNG (or JPEG) here. A WebP that doesn't decode isn't an image.
+    if mime == "image/webp" {
+        return super::cover_image::cover_from_webp(&data).ok_or(TagEditorError::CoverNotAnImage);
+    }
     Ok(Cover {
         mime: mime.to_owned(),
         data: data.into(),

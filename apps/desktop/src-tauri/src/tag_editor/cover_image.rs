@@ -80,20 +80,36 @@ pub(super) fn is_tiff(data: &[u8]) -> bool {
 /// A pasted TIFF as a cover: a PNG of it, or (when that is over 10 MiB, as a big photo is) a JPEG at quality 90,
 /// else `CoverTooLarge`. Bytes that don't decode are `PastedNotAnImage`.
 pub(super) fn cover_from_tiff(data: &[u8]) -> Result<Cover, TagEditorError> {
-    let picture = decode(data, Some(ImageFormat::Tiff)).ok_or(TagEditorError::PastedNotAnImage)?;
+    cover_from_decoded(data, ImageFormat::Tiff).unwrap_or(Err(TagEditorError::PastedNotAnImage))
+}
+
+/// A WebP picture as a cover: a PNG of its first frame (an animated one says nothing), or a JPEG at quality 90 when
+/// the PNG is over 10 MiB. An MP4 book can't hold `image/webp` (its writer refuses the cover), so every WebP is
+/// converted here, once, whichever route it came by. `None` when the bytes don't decode: the caller refuses them as
+/// not an image.
+pub(super) fn cover_from_webp(data: &[u8]) -> Option<Cover> {
+    cover_from_decoded(data, ImageFormat::WebP).and_then(Result::ok)
+}
+
+/// The decode-and-encode shared by the TIFF and WebP conversions: `None` when `data` doesn't decode as `format`,
+/// else the PNG (or JPEG) cover, or `CoverTooLarge` when neither fits the cap.
+fn cover_from_decoded(data: &[u8], format: ImageFormat) -> Option<Result<Cover, TagEditorError>> {
+    let picture = decode(data, Some(format))?;
     if let Some(png) = encode(&picture, ImageFormat::Png).filter(|png| fits(png)) {
-        return Ok(Cover {
+        return Some(Ok(Cover {
             mime: "image/png".to_owned(),
             data: png.into(),
-        });
+        }));
     }
-    let jpeg = encode_jpeg(&picture)
-        .filter(|jpeg| fits(jpeg))
-        .ok_or(TagEditorError::CoverTooLarge)?;
-    Ok(Cover {
-        mime: "image/jpeg".to_owned(),
-        data: jpeg.into(),
-    })
+    Some(
+        encode_jpeg(&picture)
+            .filter(|jpeg| fits(jpeg))
+            .map(|jpeg| Cover {
+                mime: "image/jpeg".to_owned(),
+                data: jpeg.into(),
+            })
+            .ok_or(TagEditorError::CoverTooLarge),
+    )
 }
 
 /// Thumbnails by cover key (a hash of the bytes, the same in every session).

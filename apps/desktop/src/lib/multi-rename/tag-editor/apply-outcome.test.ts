@@ -143,6 +143,7 @@ describe('apply-outcome', () => {
     [{ type: 'parse', data: 'x' }, 'multiRename.tags.write.error.parseDetail'],
     [{ type: 'parse', data: '' }, 'multiRename.tags.write.error.parse'],
     [{ type: 'write', data: 'x' }, 'multiRename.tags.write.error.writeDetail'],
+    [{ type: 'write', data: "an MP4 cover can't be image/webp" }, 'multiRename.tags.write.error.coverFormat'],
     [{ type: 'badDate', data: '2010-20-09' }, 'multiRename.tags.write.error.badDate'],
     [{ type: 'wouldDrop', data: ['TSOP'] }, 'multiRename.tags.write.error.wouldDrop'],
     [{ type: 'unwritableExtra', data: 'K' }, 'multiRename.tags.write.error.unwritableExtra'],

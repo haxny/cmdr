@@ -74,11 +74,60 @@ fn cover_name_cannot_leave_the_folder() {
 }
 
 #[test]
-fn a_webp_named_jpg_gets_the_webp_type() {
+fn a_webp_named_jpg_is_sniffed_and_converted_to_a_png() {
     let dir = TestDir::new("cover-mislabeled");
-    std::fs::write(dir.join("cover.jpg"), WEBP).expect("writes");
+    std::fs::write(dir.join("cover.jpg"), webp_of(noise(24, 16))).expect("writes");
     let cover = read_cover(&dir, "cover.jpg").expect("reads");
-    assert_eq!(cover.mime, "image/webp");
+    assert_eq!(cover.mime, "image/png");
+    let decoded = image::load_from_memory(&cover.data).expect("a PNG");
+    assert_eq!((decoded.width(), decoded.height()), (24, 16));
+}
+
+/// The WebP bytes that only start like one (a header, no pixels) can't be decoded, so no cover: an MP4 book would
+/// refuse an `image/webp` cover at write time otherwise.
+#[test]
+fn a_header_only_webp_is_not_a_cover() {
+    let dir = TestDir::new("cover-webp-header");
+    std::fs::write(dir.join("cover.webp"), WEBP).expect("writes");
+    assert_eq!(read_cover(&dir, "cover.webp"), Err(TagEditorError::CoverNotAnImage));
+}
+
+/// A WebP cut short is refused with the typed error, never a panic.
+#[test]
+fn a_truncated_webp_is_refused() {
+    let mut broken = webp_of(noise(40, 40));
+    broken.truncate(broken.len() / 2);
+    assert_eq!(cover_from_bytes(broken.clone()), Err(TagEditorError::PastedNotAnImage));
+    let dir = TestDir::new("cover-webp-truncated");
+    std::fs::write(dir.join("cover.webp"), &broken).expect("writes");
+    assert_eq!(read_cover(&dir, "cover.webp"), Err(TagEditorError::CoverNotAnImage));
+    assert_eq!(
+        read_dropped(&dir.join("cover.webp")),
+        Err(TagEditorError::CoverNotAnImage)
+    );
+}
+
+/// A WebP picked from the folder, dropped, or pasted is a PNG, and an MP4 book takes it.
+#[test]
+fn a_webp_cover_from_every_route_can_be_written_to_an_m4a() {
+    let dir = TestDir::new("cover-webp-m4a");
+    let webp = webp_of(noise(32, 32));
+    std::fs::write(dir.join("front.webp"), &webp).expect("writes");
+    let routes = [
+        read_cover(&dir, "front.webp").expect("picker"),
+        read_dropped(&dir.join("front.webp")).expect("drop"),
+        cover_from_bytes(webp).expect("paste"),
+    ];
+    for (index, cover) in routes.into_iter().enumerate() {
+        assert_eq!(cover.mime, "image/png", "route {index}");
+        let path = dir.join(format!("book{index}.m4b"));
+        std::fs::write(&path, cmdr_media_meta::test_fixtures::m4a_file()).expect("writes");
+        let mut tags = cmdr_tags::read_tags(&path).expect("reads");
+        tags.cover = Some(cover);
+        cmdr_tags::write_tags(&path, &tags, &cmdr_tags::WriteOptions::default()).expect("an M4B takes the cover");
+        let back = cmdr_tags::read_tags(&path).expect("reads back");
+        assert_eq!(back.cover.map(|c| c.mime), Some("image/png".to_owned()));
+    }
 }
 
 #[test]
@@ -158,7 +207,12 @@ fn the_thumbnail_is_a_data_url_typed_by_the_bytes() {
 fn pasted_bytes_are_sniffed_and_capped() {
     let cover = cover_from_bytes(PNG.to_vec()).expect("a PNG");
     assert_eq!((cover.mime.as_str(), &*cover.data), ("image/png", PNG));
-    assert_eq!(cover_from_bytes(WEBP.to_vec()).expect("a WebP").mime, "image/webp");
+    assert_eq!(
+        cover_from_bytes(webp_of(noise(8, 8))).expect("a WebP").mime,
+        "image/png",
+        "a WebP is converted: an MP4 book can't hold one"
+    );
+    assert_eq!(cover_from_bytes(WEBP.to_vec()), Err(TagEditorError::PastedNotAnImage));
     for refused in [
         Vec::new(),
         b"<html>".to_vec(),
@@ -245,6 +299,14 @@ fn noise(width: u32, height: u32) -> image::RgbImage {
         };
         image::Rgb([next(), next(), next()])
     })
+}
+
+fn webp_of(picture: image::RgbImage) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(picture)
+        .write_to(&mut out, image::ImageFormat::WebP)
+        .expect("encodes a WebP");
+    out.into_inner()
 }
 
 fn tiff_of(picture: image::RgbImage) -> Vec<u8> {

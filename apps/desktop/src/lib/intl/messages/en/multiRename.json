@@ -2259,6 +2259,10 @@
   "@multiRename.tags.write.error.writeDetail": {
     "description": "Shown in the tag editor window: why a file wasn’t written, after its name. {detail} is the tag library’s own message, in English, shown as it is. Lower case, no full stop."
   },
+  "multiRename.tags.write.error.coverFormat": "the cover picture is a format an MP4 book can’t hold; pick a JPEG or PNG picture",
+  "@multiRename.tags.write.error.coverFormat": {
+    "description": "Shown in the tag editor window: why a file wasn’t written, after its name or after a count of files. The chosen cover picture is of a type (for example WebP) that an MP4 audio file (M4A, M4B) can’t store. The editor converts WebP pictures itself, so this is a safety net. Lower case, no full stop."
+  },
   "multiRename.tags.write.failedGroup": "{count, plural, one {{countText} file: {reason}} other {{countText} files: {reason}}}",
   "@multiRename.tags.write.failedGroup": {
     "description": "Shown in the tag editor window after a write: one line for all the files that weren’t written for the same reason. {reason} is a reason that starts in lower case, like \"its tags couldn’t be read\", and is already translated."
