@@ -64,6 +64,18 @@ re-reads or follows a file that something else renamed.
   without reading, so repeated drops onto a dead mount never stack blocking threads. Tested: a read moving for 2.4 s
   against a 1 s stall limit is taken; a stalled one is refused and its late end changes nothing; a third drop with two
   stuck is refused unread.
+- **A WebP is converted before it is a cover.** `cover_image::cover_from_webp` (first frame of an animated one, same
+  limits and `contain_panics`) runs in `cover::sniffed`, which the picker, drop and paste routes pass, and in
+  `cover_choices::use_for_all`, which takes its cover from a file's TAGS (a WebP embedded in an MP3 or FLAC), off the
+  session lock. Both exist because `cmdr-tags`'s MP4 writer refuses any `covr` type but JPEG/PNG/BMP/GIF. The header
+  is checked first: a declared size over 40 megapixels is `CoverTooLarge` before any pixel buffer exists (the decode
+  limit misses image-webp's second RGB buffer for lossless pictures). Output: PNG, but an opaque picture whose PNG is
+  over max(2 x the WebP's bytes, 1 MiB) is a JPEG q90 instead (a lossy photo WebP would otherwise grow 5-10x in every
+  file of the book), and one with transparency stays PNG unless the 10 MiB cap forces a JPEG, whose transparent part
+  is composited onto white (`Policy`). A WebP that doesn't decode (a bare header, a cut file) is `CoverNotAnImage`
+  (`PastedNotAnImage` for a paste). If a refusal still reaches the writer it is `TagError::UnsupportedCoverType`,
+  worded by `apply-outcome.ts` as `coverFormat`. Not covered by tests: lossy (VP8) WebP and animated WebP (the image
+  crate only encodes lossless, still pictures), so the JPEG rule's numbers are tested by injecting the policy.
 - **A paste** has no file name, so its refusal is `PastedNotAnImage`, worded apart from a file's `CoverNotAnImage`.
   A TIFF (magic `II*\0` / `MM\0*`, at most 40 MiB: an uncompressed clipboard photo is big) is decoded
   (`cover_image.rs`, `contain_panics`, `image::Limits`: 20,000 px a side, 256 MiB) and re-encoded as PNG; when that PNG

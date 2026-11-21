@@ -8,6 +8,7 @@ use super::cover::{
     MAX_COVER_BYTES, MAX_PASTED_TIFF_BYTES, candidates_in, cover_from_bytes, decode_pasted, read_capped, read_cover,
     read_dropped, thumbnail_url,
 };
+use super::cover_image::{Policy, convert_webp};
 use super::session::TagEditorError;
 use crate::test_support::TestDir;
 
@@ -353,4 +354,134 @@ fn a_pasted_picture_is_decoded_from_base64_and_an_oversized_one_is_refused_unrea
     let cap = usize::try_from(MAX_PASTED_TIFF_BYTES).expect("fits");
     let too_long = "A".repeat(base64::encoded_len(cap, true).expect("fits") + 4);
     assert_eq!(decode_pasted(&too_long), Err(TagEditorError::CoverTooLarge));
+}
+
+/// A WebP whose lossless header (`VP8L`) only DECLARES `width` x `height`: a few bytes that would ask a decoder for
+/// gigabytes. Nothing after the header, so a decoder that allocates first and reads later is the one it hurts.
+fn webp_declaring(width: u32, height: u32) -> Vec<u8> {
+    let size = (width - 1) | ((height - 1) << 14);
+    let mut chunk = vec![0x2F];
+    chunk.extend_from_slice(&size.to_le_bytes());
+    let mut out = b"RIFF".to_vec();
+    out.extend_from_slice(&(4 + 8 + 6u32).to_le_bytes());
+    out.extend_from_slice(b"WEBPVP8L");
+    out.extend_from_slice(&5u32.to_le_bytes());
+    out.extend_from_slice(&chunk);
+    out.push(0);
+    out
+}
+
+/// More pixels than any cover but under the decoder's own allocation limit (7,000 x 7,000 RGBA is 196 MB, below the
+/// 256 MiB `max_alloc`, though the lossless decoder allocates a second buffer): refused by its declared size, before a
+/// pixel is allocated, as too large. A header asking for 16,384 squared is stopped by the decoder's limit already.
+#[test]
+fn a_webp_declaring_huge_dimensions_is_refused_before_decoding() {
+    let huge = webp_declaring(7_000, 7_000);
+    assert_eq!(cover_from_bytes(huge.clone()), Err(TagEditorError::CoverTooLarge));
+    let dir = TestDir::new("cover-webp-huge");
+    std::fs::write(dir.join("big.webp"), &huge).expect("writes");
+    assert_eq!(read_cover(&dir, "big.webp"), Err(TagEditorError::CoverTooLarge));
+    assert_eq!(read_dropped(&dir.join("big.webp")), Err(TagEditorError::CoverTooLarge));
+    assert!(cover_from_bytes(webp_declaring(16_384, 16_384)).is_err());
+}
+
+fn rgba_half_transparent(side: u32) -> image::RgbaImage {
+    let noisy = noise(side, side);
+    image::RgbaImage::from_fn(side, side, |x, y| {
+        if x < side / 2 {
+            image::Rgba([0, 0, 0, 0])
+        } else {
+            let p = noisy.get_pixel(x, y);
+            image::Rgba([p[0], p[1], p[2], 255])
+        }
+    })
+}
+
+fn webp_of_rgba(picture: image::RgbaImage) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(picture)
+        .write_to(&mut out, image::ImageFormat::WebP)
+        .expect("encodes a WebP");
+    out.into_inner()
+}
+
+const ALWAYS_JPEG: Policy = Policy {
+    cap: MAX_COVER_BYTES,
+    jpeg_ratio: 0,
+    jpeg_floor: 0,
+};
+
+/// An opaque picture whose PNG is bigger than the rule allows (here: any size) becomes a JPEG; the image crate only
+/// writes lossless WebP, so the rule's numbers are injected rather than made by a real lossy photo.
+#[test]
+fn an_opaque_webp_whose_png_is_too_big_for_the_rule_becomes_a_jpeg() {
+    let cover = convert_webp(&webp_of(noise(48, 40)), &ALWAYS_JPEG).expect("converts");
+    assert_eq!(cover.mime, "image/jpeg");
+    let decoded = image::load_from_memory(&cover.data).expect("a JPEG");
+    assert_eq!((decoded.width(), decoded.height()), (48, 40));
+    // The real rule keeps a small picture lossless.
+    assert_eq!(
+        convert_webp(&webp_of(noise(48, 40)), &Policy::COVER)
+            .expect("converts")
+            .mime,
+        "image/png"
+    );
+}
+
+/// A picture with transparency stays a PNG, alpha intact, whatever the size rule says.
+#[test]
+fn a_transparent_webp_stays_a_png_with_its_alpha() {
+    let cover = convert_webp(&webp_of_rgba(rgba_half_transparent(32)), &ALWAYS_JPEG).expect("converts");
+    assert_eq!(cover.mime, "image/png");
+    let decoded = image::load_from_memory(&cover.data).expect("a PNG").to_rgba8();
+    assert_eq!(
+        decoded.get_pixel(2, 2)[3],
+        0,
+        "the transparent half is still transparent"
+    );
+    assert_eq!(decoded.get_pixel(30, 2)[3], 255);
+}
+
+/// Over the byte cap, even a transparent picture falls back to a JPEG, and its transparent part is white, not black.
+#[test]
+fn the_jpeg_fallback_flattens_transparency_onto_white() {
+    let webp = webp_of_rgba(rgba_half_transparent(64));
+    let png_len = convert_webp(&webp, &Policy::COVER).expect("a PNG").data.len();
+    let tight = Policy {
+        cap: u64::try_from(png_len).expect("fits") - 1,
+        ..Policy::COVER
+    };
+    let cover = convert_webp(&webp, &tight).expect("falls back to a JPEG");
+    assert_eq!(cover.mime, "image/jpeg");
+    assert!(cover.data.len() < png_len, "the JPEG fits under the cap the PNG missed");
+    let decoded = image::load_from_memory(&cover.data).expect("a JPEG").to_rgb8();
+    let pixel = decoded.get_pixel(4, 32);
+    assert!(
+        pixel.0.iter().all(|&channel| channel > 235),
+        "transparent part is white, got {pixel:?}"
+    );
+}
+
+/// Neither fits: too large, typed.
+#[test]
+fn a_webp_that_fits_no_way_is_too_large() {
+    let none = Policy {
+        cap: 10,
+        ..Policy::COVER
+    };
+    assert_eq!(
+        convert_webp(&webp_of(noise(16, 16)), &none),
+        Err(TagEditorError::CoverTooLarge)
+    );
+}
+
+/// The scratch folder of a test is gone once its guard drops.
+#[test]
+fn a_test_dir_is_removed_when_it_drops() {
+    let dir = TestDir::new("cover-dir-removed");
+    let path = dir.to_path_buf();
+    std::fs::write(path.join("front.webp"), webp_of(noise(8, 8))).expect("writes");
+    assert!(path.exists());
+    drop(dir);
+    assert!(!path.exists());
 }

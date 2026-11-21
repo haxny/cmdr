@@ -11,7 +11,7 @@ use std::io::Cursor;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use cmdr_tags::Cover;
-use image::{DynamicImage, ImageFormat, ImageReader, Limits};
+use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
 
 use super::cover::MAX_COVER_BYTES;
 use super::cover_likeness::{Likeness, likeness};
@@ -56,9 +56,11 @@ fn encode(picture: &DynamicImage, format: ImageFormat) -> Option<Vec<u8>> {
     Some(out.into_inner())
 }
 
+/// A JPEG of `picture` at [`JPEG_QUALITY`]. Transparency is composited onto white first: a plain `to_rgb8` drops the
+/// alpha channel and turns a transparent background black.
 fn encode_jpeg(picture: &DynamicImage) -> Option<Vec<u8>> {
     let mut out = Vec::new();
-    let rgb = DynamicImage::ImageRgb8(picture.to_rgb8());
+    let rgb = DynamicImage::ImageRgb8(flatten_on_white(picture));
     contain_panics(|| {
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY)
             .encode_image(&rgb)
@@ -68,8 +70,20 @@ fn encode_jpeg(picture: &DynamicImage) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn fits(data: &[u8]) -> bool {
-    u64::try_from(data.len()).is_ok_and(|len| len <= MAX_COVER_BYTES)
+/// `picture` as opaque RGB, its transparent parts blended onto white.
+fn flatten_on_white(picture: &DynamicImage) -> image::RgbImage {
+    if !picture.color().has_alpha() {
+        return picture.to_rgb8();
+    }
+    let rgba = picture.to_rgba8();
+    image::RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
+        let [r, g, b, a] = rgba.get_pixel(x, y).0;
+        let blend = |channel: u8| {
+            let (channel, alpha) = (u32::from(channel), u32::from(a));
+            u8::try_from((channel * alpha + 255 * (255 - alpha) + 127) / 255).unwrap_or(u8::MAX)
+        };
+        image::Rgb([blend(r), blend(g), blend(b)])
+    })
 }
 
 /// Whether `data` starts like a TIFF (little- or big-endian).
@@ -77,39 +91,124 @@ pub(super) fn is_tiff(data: &[u8]) -> bool {
     data.starts_with(b"II*\0") || data.starts_with(b"MM\0*")
 }
 
+/// What a conversion may produce: the byte cap, and when an opaque picture goes JPEG instead of PNG.
+///
+/// A lossy photo WebP becomes a lossless PNG often 5 to 10 times larger, and the cover is embedded in every file of
+/// a book. So an opaque picture whose PNG is bigger than `max(jpeg_ratio x the source's bytes, jpeg_floor)` is
+/// written as a JPEG (q90) instead; one with transparency stays PNG (a JPEG can't hold it) unless the cap forces
+/// the JPEG fallback.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Policy {
+    /// The most bytes a cover may have.
+    pub cap: u64,
+    /// An opaque PNG over this many times the source's bytes is replaced by a JPEG.
+    pub jpeg_ratio: u64,
+    /// ... but only when it is also over this many bytes (a small picture stays lossless).
+    pub jpeg_floor: u64,
+}
+
+impl Policy {
+    /// The rule for a WebP cover: cap 10 MiB; a JPEG over twice the WebP's bytes and 1 MiB.
+    pub(super) const COVER: Policy = Policy {
+        cap: MAX_COVER_BYTES,
+        jpeg_ratio: 2,
+        jpeg_floor: 1024 * 1024,
+    };
+    /// A pasted TIFF: PNG while it fits the cap, JPEG only then (no size rule).
+    const TIFF: Policy = Policy {
+        cap: MAX_COVER_BYTES,
+        jpeg_ratio: u64::MAX,
+        jpeg_floor: u64::MAX,
+    };
+
+    fn fits(&self, data: &[u8]) -> bool {
+        u64::try_from(data.len()).is_ok_and(|len| len <= self.cap)
+    }
+
+    fn prefers_jpeg(&self, png_len: usize, source_len: usize) -> bool {
+        let png = u64::try_from(png_len).unwrap_or(u64::MAX);
+        let source = u64::try_from(source_len).unwrap_or(u64::MAX);
+        png > self.jpeg_ratio.saturating_mul(source).max(self.jpeg_floor)
+    }
+}
+
+/// The most pixels a WebP cover may declare, checked from its header before any pixel buffer exists. The decoder's
+/// own limit (`limits`) doesn't see image-webp's second RGB buffer for lossless pictures, so a small file declaring
+/// 16,384 x 16,384 would ask for gigabytes. A cover needs nothing near 40 megapixels.
+const MAX_WEBP_PIXELS: u64 = 40_000_000;
+
 /// A pasted TIFF as a cover: a PNG of it, or (when that is over 10 MiB, as a big photo is) a JPEG at quality 90,
 /// else `CoverTooLarge`. Bytes that don't decode are `PastedNotAnImage`.
 pub(super) fn cover_from_tiff(data: &[u8]) -> Result<Cover, TagEditorError> {
-    cover_from_decoded(data, ImageFormat::Tiff).unwrap_or(Err(TagEditorError::PastedNotAnImage))
+    convert(data, ImageFormat::Tiff, None, &Policy::TIFF).map_err(|error| match error {
+        TagEditorError::CoverNotAnImage => TagEditorError::PastedNotAnImage,
+        other => other,
+    })
 }
 
-/// A WebP picture as a cover: a PNG of its first frame (an animated one says nothing), or a JPEG at quality 90 when
-/// the PNG is over 10 MiB. An MP4 book can't hold `image/webp` (its writer refuses the cover), so every WebP is
-/// converted here, once, whichever route it came by. `None` when the bytes don't decode: the caller refuses them as
-/// not an image.
-pub(super) fn cover_from_webp(data: &[u8]) -> Option<Cover> {
-    cover_from_decoded(data, ImageFormat::WebP).and_then(Result::ok)
+/// A WebP picture as a cover ([`Policy::COVER`]): a PNG of its first frame (an animated one says nothing), a JPEG
+/// when that PNG is much bigger than the WebP or over the cap. An MP4 book can't hold `image/webp` (its writer refuses
+/// the cover), so every WebP is converted, whichever route it came by. Bytes that don't decode are `CoverNotAnImage`;
+/// a declared size over [`MAX_WEBP_PIXELS`] is `CoverTooLarge`.
+pub(super) fn cover_from_webp(data: &[u8]) -> Result<Cover, TagEditorError> {
+    convert_webp(data, &Policy::COVER)
 }
 
-/// The decode-and-encode shared by the TIFF and WebP conversions: `None` when `data` doesn't decode as `format`,
-/// else the PNG (or JPEG) cover, or `CoverTooLarge` when neither fits the cap.
-fn cover_from_decoded(data: &[u8], format: ImageFormat) -> Option<Result<Cover, TagEditorError>> {
-    let picture = decode(data, Some(format))?;
-    if let Some(png) = encode(&picture, ImageFormat::Png).filter(|png| fits(png)) {
-        return Some(Ok(Cover {
+/// [`cover_from_webp`] under `policy`.
+pub(super) fn convert_webp(data: &[u8], policy: &Policy) -> Result<Cover, TagEditorError> {
+    convert(data, ImageFormat::WebP, Some(MAX_WEBP_PIXELS), policy)
+}
+
+/// `data` decoded as `format` within [`limits`], refused before decoding when its header declares more than
+/// `max_pixels`. `CoverNotAnImage` when it doesn't decode or the decoder panics.
+fn decode_capped(data: &[u8], format: ImageFormat, max_pixels: Option<u64>) -> Result<DynamicImage, TagEditorError> {
+    contain_panics(|| {
+        let mut reader = ImageReader::with_format(Cursor::new(data), format);
+        reader.limits(limits());
+        let decoder = reader.into_decoder().ok()?;
+        let (width, height) = decoder.dimensions();
+        if max_pixels.is_some_and(|max| u64::from(width) * u64::from(height) > max) {
+            return Some(Err(TagEditorError::CoverTooLarge));
+        }
+        DynamicImage::from_decoder(decoder).ok().map(Ok)
+    })
+    .flatten()
+    .unwrap_or(Err(TagEditorError::CoverNotAnImage))
+}
+
+/// The decode-and-encode shared by the TIFF and WebP conversions: a PNG, or a JPEG when `policy` prefers it (an
+/// opaque picture whose PNG is too big for the source) or the PNG is over the cap; `CoverTooLarge` when neither fits.
+fn convert(
+    data: &[u8],
+    format: ImageFormat,
+    max_pixels: Option<u64>,
+    policy: &Policy,
+) -> Result<Cover, TagEditorError> {
+    let picture = decode_capped(data, format, max_pixels)?;
+    let png = encode(&picture, ImageFormat::Png);
+    let jpeg_first = !picture.color().has_alpha()
+        && png
+            .as_ref()
+            .is_none_or(|png| policy.prefers_jpeg(png.len(), data.len()));
+    if !jpeg_first && let Some(png) = png.as_ref().filter(|png| policy.fits(png)) {
+        return Ok(Cover {
+            mime: "image/png".to_owned(),
+            data: png.clone().into(),
+        });
+    }
+    if let Some(jpeg) = encode_jpeg(&picture).filter(|jpeg| policy.fits(jpeg)) {
+        return Ok(Cover {
+            mime: "image/jpeg".to_owned(),
+            data: jpeg.into(),
+        });
+    }
+    // A JPEG that wouldn't fit either: the PNG, if the rule had only preferred the JPEG.
+    png.filter(|png| policy.fits(png))
+        .map(|png| Cover {
             mime: "image/png".to_owned(),
             data: png.into(),
-        }));
-    }
-    Some(
-        encode_jpeg(&picture)
-            .filter(|jpeg| fits(jpeg))
-            .map(|jpeg| Cover {
-                mime: "image/jpeg".to_owned(),
-                data: jpeg.into(),
-            })
-            .ok_or(TagEditorError::CoverTooLarge),
-    )
+        })
+        .ok_or(TagEditorError::CoverTooLarge)
 }
 
 /// Thumbnails by cover key (a hash of the bytes, the same in every session).

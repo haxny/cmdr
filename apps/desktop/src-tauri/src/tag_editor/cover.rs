@@ -215,10 +215,11 @@ fn sniffed(data: Vec<u8>) -> Result<Cover, TagEditorError> {
         return Err(TagEditorError::CoverTooLarge);
     }
     let mime = image_mime(&data).ok_or(TagEditorError::CoverNotAnImage)?;
-    // The one place every route (picker, drop, paste, "use for all") passes: an MP4 book can't hold a WebP cover, so a
-    // WebP becomes a PNG (or JPEG) here. A WebP that doesn't decode isn't an image.
+    // The one place the file-and-paste routes (picker, drop, paste) pass: an MP4 book can't hold a WebP cover, so a
+    // WebP becomes a PNG (or JPEG) here. A WebP that doesn't decode isn't an image. "Use for all" takes its cover from
+    // a file's tags instead and converts in `cover_choices::use_for_all`.
     if mime == "image/webp" {
-        return super::cover_image::cover_from_webp(&data).ok_or(TagEditorError::CoverNotAnImage);
+        return super::cover_image::cover_from_webp(&data);
     }
     Ok(Cover {
         mime: mime.to_owned(),

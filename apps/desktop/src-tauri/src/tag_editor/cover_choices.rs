@@ -266,6 +266,9 @@ pub fn thumbnail(session_id: &str, key: &str) -> Result<Option<String>, TagEdito
 pub fn use_for_all(session_id: &str, key: &str) -> Result<TagEditorView, TagEditorError> {
     let chosen = with_loaded(session_id, |files| find(files, key))?.ok_or(TagEditorError::UnknownCover)?;
     let cover_edit = match chosen {
+        // A cover read from a file's tags never passed the file/paste sniff (`cover::sniffed`): a WebP embedded in an
+        // MP3 or FLAC is converted here, off the session lock, so an MP4 book can take it.
+        Some(cover) if cover.mime == "image/webp" => CoverEdit::Set(super::cover_image::cover_from_webp(&cover.data)?),
         Some(cover) => CoverEdit::Set(cover),
         None => CoverEdit::Remove,
     };

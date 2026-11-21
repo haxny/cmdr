@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use cmdr_tags::{ContentKind, Cover, FileTags, TagField, WriteOptions, write_tags};
 
 use super::cover_choices::{
-    CoverChoice, NO_COVER_KEY, choices_of, covers_of, image_of, list, set_for_all, set_from_path_within, use_for_all,
+    CoverChoice, NO_COVER_KEY, choices_of, covers_of, image_of, list, set_for_all, set_from_path_within, shared_cover,
+    use_for_all,
 };
 use super::cover_image::{thumbnail_encodes, thumbnail_of};
 use super::session::{Entry, Loaded, TagEditorError, changes, close, open};
@@ -127,6 +128,71 @@ fn use_for_all_sets_that_cover_on_every_file_and_lists_it_as_a_change() {
     assert_eq!(after.len(), 1);
     assert_eq!((after[0].key.as_str(), after[0].files), (key_of(&front).as_str(), 3));
 
+    close(&id);
+    close_rename(&id);
+}
+
+/// A WebP cover embedded in one file's tags (an MP3 from a web download) used for all: converted, so the books that
+/// are M4B take it (this route never passes the file/paste sniff).
+#[test]
+fn use_for_all_converts_a_webp_cover_read_from_a_files_tags() {
+    let (dir, _listing, id) = album("tag-editor-cover-webp-all");
+    let mut webp = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_fn(20, 12, |x, y| {
+        image::Rgb([x as u8 * 9, y as u8 * 9, 7])
+    }))
+    .write_to(&mut webp, image::ImageFormat::WebP)
+    .expect("encodes a WebP");
+    let embedded = Cover {
+        mime: "image/webp".to_string(),
+        data: webp.into_inner().into(),
+    };
+    let mut with_cover = tags(&[(TagField::Title, "Alpha"), (TagField::Album, "Book")]);
+    with_cover.cover = Some(embedded.clone());
+    write_tags(&dir.join("a.mp3"), &with_cover, &WriteOptions::default()).expect("writes the cover");
+    open(&id, false).expect("opens");
+
+    let choices = list(&id).expect("lists");
+    let webp_key = choices
+        .iter()
+        .find(|c| c.files == 1)
+        .expect("the WebP's choice")
+        .key
+        .clone();
+    use_for_all(&id, &webp_key).expect("uses it");
+
+    let shared = shared_cover(&id).expect("reads").expect("every file shares one cover");
+    assert_eq!(shared.mime, "image/png", "converted, not image/webp");
+    let decoded = image::load_from_memory(&shared.data).expect("a PNG");
+    assert_eq!((decoded.width(), decoded.height()), (20, 12));
+    let m4b = dir.join("book.m4b");
+    std::fs::write(&m4b, cmdr_media_meta::test_fixtures::m4a_file()).expect("writes");
+    let mut book = cmdr_tags::read_tags(&m4b).expect("reads");
+    book.cover = Some(shared);
+    write_tags(&m4b, &book, &WriteOptions::default()).expect("an M4B takes the converted cover");
+    close(&id);
+    close_rename(&id);
+}
+
+/// A tag-embedded WebP that doesn't decode can't be used for all: refused as not an image, nothing changed.
+#[test]
+fn use_for_all_refuses_an_undecodable_webp_from_a_files_tags() {
+    let (dir, _listing, id) = album("tag-editor-cover-webp-bad");
+    let mut with_cover = tags(&[(TagField::Title, "Alpha"), (TagField::Album, "Book")]);
+    with_cover.cover = Some(Cover {
+        mime: "image/webp".to_string(),
+        data: b"RIFF\x24\0\0\0WEBPVP8 ".to_vec().into(),
+    });
+    write_tags(&dir.join("a.mp3"), &with_cover, &WriteOptions::default()).expect("writes the cover");
+    open(&id, false).expect("opens");
+    let key = list(&id)
+        .expect("lists")
+        .into_iter()
+        .find(|c| c.files == 1)
+        .expect("choice")
+        .key;
+    assert_eq!(use_for_all(&id, &key), Err(TagEditorError::CoverNotAnImage));
+    assert!(changes(&id, ContentKind::Audiobook).expect("changes").is_empty());
     close(&id);
     close_rename(&id);
 }
