@@ -210,6 +210,14 @@ pub enum TagError {
         /// Whether a repair can fix them all.
         repairable: bool,
     },
+    /// The cover to write is of a type the file's format can't hold (an MP4's `covr` takes JPEG, PNG, BMP and GIF
+    /// only, so `image/webp` lands here). Nothing was written. The editor converts WebP itself, so this is the
+    /// writer's safety net.
+    #[serde(rename_all = "camelCase")]
+    UnsupportedCoverType {
+        /// The cover's MIME type, such as `image/webp`.
+        mime: String,
+    },
 }
 
 impl fmt::Display for TagError {
@@ -222,6 +230,7 @@ impl fmt::Display for TagError {
             TagError::BadDate(date) => write!(f, "{date:?} isn't a date the tag can hold"),
             TagError::WouldDrop(ids) => write!(f, "the write would drop {}", ids.join(", ")),
             TagError::UnwritableExtra(key) => write!(f, "can't add the extra {key:?}"),
+            TagError::UnsupportedCoverType { mime } => write!(f, "couldn't write tags: an MP4 cover can't be {mime}"),
             TagError::DamagedCoverMarker { pictures, repairable } => write!(
                 f,
                 "{pictures} cover picture(s) have a damaged type marker ({})",

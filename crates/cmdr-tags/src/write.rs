@@ -651,7 +651,9 @@ fn write_ilst(
             "image/jpeg" | "image/png" | "image/bmp" | "image/gif" | UNKNOWN_MIME
         )
     {
-        return Err(TagError::Write(format!("an MP4 cover can't be {}", cover.mime)));
+        return Err(TagError::UnsupportedCoverType {
+            mime: cover.mime.clone(),
+        });
     }
     let atoms = values
         .iter()

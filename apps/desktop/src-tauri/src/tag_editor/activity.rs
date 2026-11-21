@@ -233,5 +233,6 @@ fn tag_error_kind(error: &TagError) -> &'static str {
         TagError::WouldDrop(_) => "wouldDrop",
         TagError::UnwritableExtra(_) => "unwritableExtra",
         TagError::DamagedCoverMarker { .. } => "damagedCoverMarker",
+        TagError::UnsupportedCoverType { .. } => "unsupportedCoverType",
     }
 }

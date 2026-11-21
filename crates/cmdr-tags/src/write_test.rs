@@ -811,7 +811,12 @@ fn unsupported_m4a_cover_type_is_refused() {
         &MUSIC,
     );
 
-    assert!(matches!(result, Err(TagError::Write(_))), "{result:?}");
+    assert_eq!(
+        result,
+        Err(TagError::UnsupportedCoverType {
+            mime: "image/webp".to_owned()
+        })
+    );
     assert_eq!(fs::read(&path).unwrap(), before);
     assert_eq!(listing(dir.path()), names);
 }

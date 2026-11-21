@@ -181,7 +181,8 @@ fn code_of(error: &TagError) -> ReadErrorCode {
         | TagError::BadDate(_)
         | TagError::WouldDrop(_)
         | TagError::UnwritableExtra(_)
-        | TagError::DamagedCoverMarker { .. } => ReadErrorCode::Unreadable,
+        | TagError::DamagedCoverMarker { .. }
+        | TagError::UnsupportedCoverType { .. } => ReadErrorCode::Unreadable,
     }
 }
 

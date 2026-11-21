@@ -181,6 +181,7 @@ const FAILURE_KEYS: Readonly<Record<TagError['type'], MessageKey>> = {
   wouldDrop: 'multiRename.tags.write.error.wouldDrop',
   unwritableExtra: 'multiRename.tags.write.error.unwritableExtra',
   damagedCoverMarker: 'multiRename.tags.write.error.damagedCover',
+  unsupportedCoverType: 'multiRename.tags.write.error.coverFormat',
 }
 
 /** The same reasons with the library's own message, for a failure the app has no plain wording for. */
@@ -195,16 +196,10 @@ const DETAIL_KEYS: Readonly<Partial<Record<TagError['type'], MessageKey>>> = {
  * gets its own sentence; an unknown one (a parse, write, or I/O failure) shows the library's raw message after it.
  */
 export function failureKey(error: TagError): MessageKey {
-  if (error.type === 'write' && isCoverFormatRefusal(error.data)) return 'multiRename.tags.write.error.coverFormat'
   if (error.type === 'damagedCoverMarker' && !error.data.repairable)
     return 'multiRename.tags.write.error.damagedCoverUnclear'
   if (detailOf(error) !== null) return DETAIL_KEYS[error.type] ?? FAILURE_KEYS[error.type]
   return FAILURE_KEYS[error.type]
-}
-
-/** The writer's refusal of a cover type an MP4 can't hold (`cmdr-tags` `write_ilst`: "an MP4 cover can't be image/webp"). */
-function isCoverFormatRefusal(detail: string): boolean {
-  return /^an MP4 cover can't be /.test(detail.trim())
 }
 
 /** The library's own message of a parse, write, or I/O failure; `null` when it has none or the kind carries none. */
