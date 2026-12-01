@@ -28,6 +28,7 @@ fn loaded(pairs: &[(TagField, &str)], cover: Option<&[u8]>, extras: &[&str]) -> 
         edited: tags,
         duration_ms: Some(1500),
         fingerprint: None,
+        damaged_cover: false,
     }))
 }
 

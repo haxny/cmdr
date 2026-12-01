@@ -26,8 +26,8 @@ pub(super) use cmdr_tags::Fingerprint;
 use cmdr_tags::shared::{CoverEdit, Edit, apply_edits};
 use cmdr_tags::tools::{TagTool, ToolContext, apply_tool_in};
 use cmdr_tags::{
-    FileTags, KindRemoval, NamePattern, TagError, TagField, compile_pattern, format_of, normalize_for, read_duration,
-    read_tags,
+    FileTags, KindRemoval, NamePattern, TagError, TagField, compile_pattern, format_of, has_damaged_cover_marker,
+    normalize_for, read_duration, read_tags,
 };
 
 use super::follow::follow_disk;
@@ -108,6 +108,9 @@ pub(super) struct Loaded {
     /// Taken just BEFORE the read, so a change during the read shows as a change. `None` when
     /// the file couldn't be stat'ed, which counts as changed.
     pub fingerprint: Option<Fingerprint>,
+    /// An MP4 whose cover picture has a damaged type marker: the read shows no cover, and a write repairs it
+    /// (`cmdr_tags::write_tags_repairing`). Only a local read looks (a header walk, no picture read).
+    pub damaged_cover: bool,
 }
 
 impl Loaded {
@@ -205,7 +208,11 @@ fn read_entry_local(path: &Path) -> Entry {
             let duration_ms = contain_panics(|| read_duration(path))
                 .flatten()
                 .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX));
+            // Only a file that shows no cover can have a hidden one; a walk of the boxes' headers finds it.
+            let damaged_cover =
+                tags.cover.is_none() && contain_panics(|| has_damaged_cover_marker(path)).unwrap_or(false);
             Entry::Loaded(Box::new(Loaded {
+                damaged_cover,
                 cover_key: tags.cover.as_ref().map(cover_key),
                 disk: tags.clone(),
                 edited: tags,
@@ -652,6 +659,7 @@ pub(super) fn mark_written(session_id: &str, written: Vec<(PathBuf, FileTags)>) 
                 }
                 loaded.disk = now.disk;
                 loaded.fingerprint = now.fingerprint;
+                loaded.damaged_cover = now.damaged_cover;
                 loaded.duration_ms = now.duration_ms;
             }
             (slot, entry) => {

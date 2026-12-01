@@ -123,6 +123,15 @@ pub(crate) fn hidden_cover(path: &Path) -> Option<Cover> {
     })
 }
 
+/// Whether the MP4 at `path` has exactly the damage a repairing write fixes: one `covr` picture
+/// with a damaged type marker that is clearly a JPEG or PNG, and no other `data` box lofty would
+/// skip. A header walk that reads a few bytes per box and never a picture, so it is cheap on a
+/// local disk; `false` for any other file. (A write still checks the lenient parse itself.)
+#[must_use]
+pub fn has_damaged_cover_marker(path: &Path) -> bool {
+    find(path).is_some_and(|damage| !damage.other_trouble && damage.pictures.len() == 1 && damage.repairable())
+}
+
 /// A box header: where its body starts and ends.
 struct Header {
     kind: [u8; 4],

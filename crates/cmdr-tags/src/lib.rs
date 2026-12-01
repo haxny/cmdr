@@ -72,7 +72,7 @@ mod write_test;
 #[cfg(test)]
 mod write_totals_test;
 
-pub use damaged_cover::repair_cover_marker;
+pub use damaged_cover::{has_damaged_cover_marker, repair_cover_marker};
 pub use fingerprint::Fingerprint;
 pub use format::{AudioFormat, format_of};
 pub use model::{ContentKind, Cover, FileTags, KindRemoval, TagError, TagField};

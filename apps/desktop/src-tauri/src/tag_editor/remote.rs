@@ -180,6 +180,8 @@ pub(super) fn read_entry_on(volume: &Arc<dyn Volume>, volume_id: &str, path: &Pa
         edited: tags,
         duration_ms,
         fingerprint: Some(Fingerprint::remote(size, modified)),
+        // A walk of the boxes over the network would cost round trips per file: a write still repairs it.
+        damaged_cover: false,
     }))
 }
 

@@ -126,6 +126,9 @@ pub struct TagEditorView {
     /// How many files carry a Date the writer would refuse (an MP3 whose TDAT reads as month 20):
     /// flagged on open, so the user corrects it before writing.
     pub bad_dates: u32,
+    /// How many files are MP4s whose cover picture has a damaged type marker: shown on open, so the user knows
+    /// before editing that the write repairs it. Local files only (a share would cost a walk of the boxes per file).
+    pub damaged_covers: u32,
     /// The order the tracks are in. Set by the session; `None` straight out of `build`.
     pub sort: Option<TrackSort>,
     /// An edit step can be undone (⌘Z); set by the session.
@@ -189,6 +192,7 @@ pub(super) fn build(access: Access, tracks: &[(&Path, &Entry)], scope: Option<&[
             .into_iter()
             .collect(),
         bad_dates: count_bad_dates(tracks),
+        damaged_covers: count_damaged_covers(tracks),
         sort: None,
         can_undo_edit: false,
         can_redo_edit: false,
@@ -227,6 +231,15 @@ fn shared_row(edited: &[FileTags], field: TagField, value: SharedValue) -> Share
         choices,
         choices_more,
     }
+}
+
+/// The readable files that read without a cover because its type marker is damaged (`Loaded::damaged_cover`).
+fn count_damaged_covers(tracks: &[(&Path, &Entry)]) -> u32 {
+    let damaged = tracks
+        .iter()
+        .filter(|(_, entry)| entry.loaded().is_some_and(|loaded| loaded.damaged_cover))
+        .count();
+    u32::try_from(damaged).unwrap_or(u32::MAX)
 }
 
 /// The readable files whose edited Date is one the writer refuses (`cmdr_tags::date_is_writable`, on the first value, as the writer reads it).

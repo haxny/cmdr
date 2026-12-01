@@ -14,8 +14,8 @@ use crate::model::{TagError, TagField};
 use crate::test_files::{fourcc_text, write_m4a};
 use crate::undo::{ApplyId, UndoLimits, UndoStore};
 use crate::write_tags;
-use crate::write_tags_repairing;
 use crate::write_test::{MUSIC, jpeg, read, strings, write};
+use crate::{has_damaged_cover_marker, write_tags_repairing};
 
 const JPEG_HEAD: [u8; 8] = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
 const PNG_HEAD: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
@@ -347,4 +347,25 @@ fn undoing_a_repairing_write_keeps_the_picture() {
     let cover = after.cover.expect("the picture was in the file and stays there");
     assert_eq!(cover.data.len(), 68);
     assert_eq!(cover.data[..8], JPEG_HEAD);
+}
+
+#[test]
+fn the_cheap_check_tells_a_repairable_damaged_marker_without_parsing_the_picture() {
+    let dir = tempfile::tempdir().unwrap();
+    let damaged_file = damaged(dir.path(), JPEG_HEAD);
+    assert!(has_damaged_cover_marker(&damaged_file));
+    repair_cover_marker(&damaged_file).unwrap();
+    assert!(!has_damaged_cover_marker(&damaged_file), "a repaired file has none");
+
+    let gif_dir = tempfile::tempdir().unwrap();
+    let gif = damaged(gif_dir.path(), [0x47, 0x49, 0x46, 0x38, 0, 0, 0, 0]);
+    assert!(
+        !has_damaged_cover_marker(&gif),
+        "an unclear picture is not auto-repairable"
+    );
+
+    let other_dir = tempfile::tempdir().unwrap();
+    let other = damaged(other_dir.path(), JPEG_HEAD);
+    patch(&other, b"\xA9nam", [1, 0, 0, 1]);
+    assert!(!has_damaged_cover_marker(&other), "damage beyond the cover is not");
 }

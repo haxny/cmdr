@@ -28,6 +28,17 @@ fn damaged_m4a(title: &str) -> Vec<u8> {
     concat(&[&ftyp(b"M4A "), &moov, &atom(b"mdat", &[])])
 }
 
+/// The same file with its marker intact.
+fn intact_m4a(title: &str) -> Vec<u8> {
+    let mut bytes = damaged_m4a(title);
+    let at = bytes
+        .windows(4)
+        .position(|w| w == [0xFF, 0xFD, 0x00, 0x0D])
+        .expect("the broken marker");
+    bytes[at..at + 4].copy_from_slice(&[0, 0, 0, 13]);
+    bytes
+}
+
 #[test]
 fn a_write_over_a_damaged_cover_marker_repairs_it_and_writes_in_the_same_pass() {
     let (dir, listing) = folder(
@@ -51,6 +62,11 @@ fn a_write_over_a_damaged_cover_marker_repairs_it_and_writes_in_the_same_pass() 
 
     assert_eq!(names(&report.written), vec!["a.m4a"]);
     assert!(report.failed.is_empty(), "{:?}", report.failed);
+    assert_eq!(
+        open(&id, false).expect("open").damaged_covers,
+        1,
+        "b.m4a still has its damaged marker, a.m4a no longer"
+    );
     assert_eq!(names(&report.repaired_covers), vec!["a.m4a"]);
     assert!(report.apply_id.is_some(), "the write keeps its undo");
     let after = on_disk(&dir, "a.m4a");
@@ -157,5 +173,16 @@ fn repairing_a_path_the_session_doesnt_hold_is_refused() {
         before,
         "nothing was touched"
     );
+    done(&id);
+}
+
+#[test]
+fn a_folder_without_damage_has_no_damaged_covers_in_its_view() {
+    let (_dir, listing) = folder("tag-repair-none", "root", &[("a.m4a", intact_m4a("Alpha"))]);
+    let id = open_rename(listing.id(), true, None, 0)
+        .expect("the rename session opens")
+        .session_id;
+    let view = open(&id, false).expect("opens");
+    assert_eq!(view.damaged_covers, 0);
     done(&id);
 }
