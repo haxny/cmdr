@@ -25,6 +25,8 @@ const COVR: [u8; 4] = *b"covr";
 /// The type indicator of a JPEG and of a PNG (the well-known type set).
 const JPEG: [u8; 4] = [0, 0, 0, 13];
 const PNG: [u8; 4] = [0, 0, 0, 14];
+/// The biggest hidden picture a repairing write reads into memory.
+const MAX_PICTURE: u64 = 64 * 1024 * 1024;
 /// Past this a box header is taken for garbage.
 const MAX_NAME: u64 = 512;
 
@@ -96,6 +98,11 @@ impl CoverDamage {
 /// the file shows as its cover once the marker is repaired. `None` for anything else (no damage,
 /// several pictures, an unclear one, other damage, or a readable picture beside it).
 pub(crate) fn hidden_cover(path: &Path) -> Option<Cover> {
+    hidden_cover_within(path, MAX_PICTURE)
+}
+
+/// [`hidden_cover`] with a picture of at most `cap` bytes (a bigger one is taken for garbage).
+pub(crate) fn hidden_cover_within(path: &Path, cap: u64) -> Option<Cover> {
     let damage = find(path)?;
     let file = lenient_parse(path, &damage)?;
     let readable_picture = file
@@ -112,7 +119,11 @@ pub(crate) fn hidden_cover(path: &Path) -> Option<Cover> {
     } else {
         "image/png"
     };
-    let len = usize::try_from(picture.end.checked_sub(picture.indicator_at + 8)?).ok()?;
+    let len = picture.end.checked_sub(picture.indicator_at + 8)?;
+    if len > cap {
+        return None;
+    }
+    let len = usize::try_from(len).ok()?;
     let mut file = File::open(path).ok()?;
     file.seek(SeekFrom::Start(picture.indicator_at + 8)).ok()?;
     let mut data = vec![0u8; len];
@@ -125,11 +136,18 @@ pub(crate) fn hidden_cover(path: &Path) -> Option<Cover> {
 
 /// Whether the MP4 at `path` has exactly the damage a repairing write fixes: one `covr` picture
 /// with a damaged type marker that is clearly a JPEG or PNG, and no other `data` box lofty would
-/// skip. A header walk that reads a few bytes per box and never a picture, so it is cheap on a
-/// local disk; `false` for any other file. (A write still checks the lenient parse itself.)
+/// skip, and the lenient parse loses only that picture (the check a write makes). A header walk
+/// plus one lenient parse (which reads the file's tags, not the damaged picture); `false` for any
+/// other file.
 #[must_use]
 pub fn has_damaged_cover_marker(path: &Path) -> bool {
-    find(path).is_some_and(|damage| !damage.other_trouble && damage.pictures.len() == 1 && damage.repairable())
+    find(path).is_some_and(|damage| {
+        !damage.other_trouble
+            && damage.pictures.len() == 1
+            && damage.repairable()
+            && damage.pictures[0].end - damage.pictures[0].indicator_at <= MAX_PICTURE + 8
+            && lenient_parse(path, &damage).is_some()
+    })
 }
 
 /// A box header: where its body starts and ends.

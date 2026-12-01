@@ -221,7 +221,8 @@ lossy form, so a skip may cover two files whose names differ only in invalid byt
 
 - **Early notice** (`Loaded::damaged_cover`, `TagEditorView::damaged_covers`): a local read of an MP4 that shows no
   cover also walks the file's box headers (`cmdr_tags::has_damaged_cover_marker`: a few small reads, no picture), so the
-  Tags window says on open how many files have a damaged cover marker. A remote read doesn't look (a walk is round
+  Tags window says on open how many files have a damaged cover marker and an unset edited cover (a new cover replaces
+  the damaged picture, so that file leaves the count). The walk is followed by one lenient parse, as the write makes. A remote read doesn't look (a walk is round
   trips per file, over a share), so a share's files are only found at the write. `mark_written` takes the flag from the
   re-read.
 - **Auto-repair on write** (`apply.rs`): `write_each` and `write_remote` call `write_tags_repairing`, so a file whose

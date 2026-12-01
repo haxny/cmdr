@@ -155,8 +155,13 @@ by lofty's lenient parse (so the reader shows no cover) and refused by the stric
   damage keep the refusal with its reason.
 - `repair_cover_marker`: patches only the 4 indicator bytes (picture and everything else untouched), for files nothing
   else changes.
-- `has_damaged_cover_marker(path)`: the cheap header walk behind the Tags window's notice on open: no picture read, no
-  lofty parse; it can be wrong only where the lenient parse loses more than the pictures, which the write still checks.
+- `has_damaged_cover_marker(path)`: behind the Tags window's notice on open. A header walk (no picture read) plus the
+  same lenient parse a write makes (`lenient_parse`, which reads the file's tags but not the damaged picture), so the
+  notice only promises what the write will do: one picture, clearly JPEG or PNG, nothing else lost, and at most 64 MiB
+  (`MAX_PICTURE`; a write reads the picture into memory, and a bigger one is refused with the usual reason).
+- **A batch "remove cover" on a damaged file** keeps the hidden picture and repairs it: the file reads without a cover,
+  so the edit leaves it as it is, and the write counts as a repair (the tags and the picture stay). To drop the picture,
+  set a new cover.
 
 **Undo.** `read_snapshot` (the undo store's read) adds the hidden picture when the file shows no cover, so undoing a
 write over a damaged file puts the old tags back and keeps the picture. The restored file carries a proper marker, not

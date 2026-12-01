@@ -523,3 +523,46 @@ fn the_upload_budget_scales_with_size_and_never_passes_its_ceiling() {
     // A 4 MiB window at the 50 KB/s floor fits its budget.
     assert!(limits.window_budget >= Duration::from_secs(4 * 1024 * 1024 / limits.upload_floor));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_with_a_damaged_cover_marker_is_repaired_in_the_staged_copy_and_lands_whole() {
+    const M4A: &str = "/share/book/01.m4a";
+    let volume = Arc::new(InMemoryVolume::new("Share"));
+    volume
+        .create_directory_all(Path::new("/share/book"))
+        .await
+        .expect("dirs");
+    volume
+        .create_file(Path::new(M4A), &super::repair_test::damaged_m4a("Old"))
+        .await
+        .expect("file");
+    let dynamic: Arc<dyn Volume> = volume.clone();
+    let recorded = {
+        let dynamic = dynamic.clone();
+        blocking(move || fingerprint_on(&dynamic, ID, Path::new(M4A))).await
+    };
+    let landed = blocking(move || {
+        write_remote(
+            &dynamic,
+            ID,
+            &Job {
+                path: Path::new(M4A),
+                recorded: recorded.as_ref(),
+                tags: &new_title("New"),
+                opts: &WriteOptions::default(),
+            },
+            &ctl(),
+            &|_| Ok(()),
+        )
+    })
+    .await
+    .expect("the write lands");
+    assert!(landed.repaired_cover, "the repair is reported");
+    let bytes = volume
+        .read_range(Path::new(M4A), 0, 10 * 1024 * 1024)
+        .await
+        .expect("reads");
+    let on_server = read_tags_from(&mut std::io::Cursor::new(bytes), "01.m4a").expect("parses");
+    assert_eq!(on_server.fields.get(&TagField::Title), Some(&vec!["New".to_string()]));
+    assert_eq!(on_server.cover.expect("the picture shows now").data.len(), 44);
+}

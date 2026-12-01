@@ -3,18 +3,19 @@
 //! The files are synthetic.
 
 use cmdr_media_meta::test_fixtures::{atom, concat, ftyp, full, mvhd_v0};
-use cmdr_tags::{TagError, TagField};
+use cmdr_tags::shared::CoverEdit;
+use cmdr_tags::{Cover, TagError, TagField};
 
 use super::apply::apply_with;
 use super::apply_test::{done, names, request, store};
 use super::repair::repair_cover_markers;
-use super::session::{TagEditorError, open};
+use super::session::{TagEdit, TagEditorError, open};
 use super::session_test::{folder, on_disk, path_of, set_title};
 use crate::multi_rename::session::open as open_rename;
 
 /// An M4A with a title and a cover picture (a JPEG's first bytes) whose `data` box's type indicator is
 /// `ff fd 00 0d`.
-fn damaged_m4a(title: &str) -> Vec<u8> {
+pub(super) fn damaged_m4a(title: &str) -> Vec<u8> {
     let text = atom(b"data", &concat(&[&[0, 0, 0, 1, 0, 0, 0, 0], title.as_bytes()]));
     let mut picture = vec![0xFF, 0xFD, 0x00, 0x0D, 0, 0, 0, 0, 0xFF, 0xD8, 0xFF, 0xE0];
     picture.extend([7u8; 40]);
@@ -184,5 +185,72 @@ fn a_folder_without_damage_has_no_damaged_covers_in_its_view() {
         .session_id;
     let view = open(&id, false).expect("opens");
     assert_eq!(view.damaged_covers, 0);
+    done(&id);
+}
+
+#[test]
+fn setting_a_new_cover_takes_the_file_out_of_the_damaged_cover_notice() {
+    let (dir, listing) = folder(
+        "tag-repair-notice-cover",
+        "root",
+        &[("a.m4a", damaged_m4a("Alpha")), ("b.m4a", damaged_m4a("Beta"))],
+    );
+    let id = open_rename(listing.id(), true, None, 0)
+        .expect("the rename session opens")
+        .session_id;
+    assert_eq!(open(&id, false).expect("opens").damaged_covers, 2);
+    let _ = &dir;
+
+    super::session::edit(
+        &id,
+        vec![TagEdit::Cover {
+            edit: CoverEdit::Set(Cover {
+                mime: "image/jpeg".to_owned(),
+                data: vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3].into(),
+            }),
+        }],
+    )
+    .expect("edits");
+
+    assert_eq!(
+        open(&id, false).expect("open").damaged_covers,
+        0,
+        "the new cover replaces the damaged picture, so nothing is left to repair"
+    );
+    done(&id);
+}
+
+/// Two `covr` items, each with a damaged picture.
+fn two_covr_items_m4a() -> Vec<u8> {
+    let mut picture = vec![0xFF, 0xFD, 0x00, 0x0D, 0, 0, 0, 0, 0xFF, 0xD8, 0xFF, 0xE0];
+    picture.extend([7u8; 40]);
+    let covr = atom(b"covr", &atom(b"data", &picture));
+    let ilst = atom(b"ilst", &concat(&[&covr, &covr]));
+    let hdlr = atom(b"hdlr", &full(0, &concat(&[&[0; 4], b"mdir", b"appl", &[0; 9]])));
+    let meta = atom(b"meta", &full(0, &concat(&[&hdlr, &ilst])));
+    let moov = atom(b"moov", &concat(&[&mvhd_v0(0), &atom(b"udta", &meta)]));
+    concat(&[&ftyp(b"M4A "), &moov, &atom(b"mdat", &[])])
+}
+
+#[test]
+fn a_file_with_two_damaged_covers_is_still_refused_with_its_reason() {
+    let (dir, listing) = folder("tag-repair-two-covr", "root", &[("a.m4a", two_covr_items_m4a())]);
+    let id = open_rename(listing.id(), true, None, 0)
+        .expect("the rename session opens")
+        .session_id;
+    let (_store_dir, store) = store("tag-repair-two-covr-store");
+    open(&id, false).expect("opens");
+    super::session::edit(&id, vec![set_title(&dir, "a.m4a", "Alpha edited")]).expect("edits");
+    let before = std::fs::read(dir.join("a.m4a")).expect("a reads");
+
+    let report = apply_with(&store, &id, request()).expect("applies");
+
+    assert!(report.written.is_empty());
+    assert!(report.repaired_covers.is_empty());
+    assert!(matches!(
+        report.failed[0].error,
+        TagError::DamagedCoverMarker { pictures: 2, .. }
+    ));
+    assert_eq!(std::fs::read(dir.join("a.m4a")).expect("a reads"), before);
     done(&id);
 }

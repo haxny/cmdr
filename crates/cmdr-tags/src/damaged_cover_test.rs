@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 
 use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst};
 use lofty::picture::{MimeType, Picture, PictureType};
+use lofty::tag::Accessor;
 
 use crate::damaged_cover::repair_cover_marker;
 use crate::model::{TagError, TagField};
-use crate::test_files::{fourcc_text, write_m4a};
+use crate::test_files::{fourcc_text, freeform, write_m4a};
 use crate::undo::{ApplyId, UndoLimits, UndoStore};
 use crate::write_tags;
 use crate::write_test::{MUSIC, jpeg, read, strings, write};
@@ -368,4 +369,113 @@ fn the_cheap_check_tells_a_repairable_damaged_marker_without_parsing_the_picture
     let other = damaged(other_dir.path(), JPEG_HEAD);
     patch(&other, b"\xA9nam", [1, 0, 0, 1]);
     assert!(!has_damaged_cover_marker(&other), "damage beyond the cover is not");
+}
+
+/// A damaged file that also carries a freeform item, a track and a disc with totals.
+fn damaged_rich(dir: &Path) -> PathBuf {
+    let mut ilst = Ilst::new();
+    fourcc_text(&mut ilst, *b"\xA9nam", "Kapitola 1");
+    freeform(&mut ilst, "com.apple.iTunes", "MYEXTRA", &["hodnota"]);
+    ilst.set_track(3);
+    ilst.set_track_total(12);
+    ilst.set_disk(2);
+    ilst.set_disk_total(4);
+    let mut data = JPEG_HEAD.to_vec();
+    data.extend([0xAB; 60]);
+    let picture = Picture::unchecked(data)
+        .pic_type(PictureType::Other)
+        .mime_type(MimeType::Jpeg)
+        .build();
+    ilst.insert(Atom::new(AtomIdent::Fourcc(*b"covr"), AtomData::Picture(picture)));
+    let path = write_m4a(dir, "bohata.m4a", &ilst);
+    patch(&path, b"covr", BROKEN);
+    path
+}
+
+#[test]
+fn a_repairing_write_keeps_freeform_items_extras_and_the_track_and_disc_numbers() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = damaged_rich(dir.path());
+    let before = read(&path);
+    assert!(!before.extras.is_empty(), "the fixture has an extra");
+    let tags = edited_title(&path);
+
+    let outcome = write_tags_repairing(&path, &tags, &MUSIC).unwrap();
+
+    assert_eq!(outcome.repaired_covers, 1);
+    let after = read(&path);
+    assert_eq!(after.extras, before.extras);
+    for field in [
+        TagField::Track,
+        TagField::Disc,
+        TagField::TrackTotal,
+        TagField::DiscTotal,
+    ] {
+        assert_eq!(after.fields.get(&field), before.fields.get(&field), "{field:?}");
+    }
+    assert_eq!(after.fields[&TagField::Title], tags.fields[&TagField::Title]);
+    assert!(after.cover.is_some());
+}
+
+#[test]
+fn a_covr_item_with_two_damaged_pictures_is_refused_by_a_repairing_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut ilst = Ilst::new();
+    fourcc_text(&mut ilst, *b"\xA9nam", "Kapitola 1");
+    let picture = |byte: u8| {
+        let mut data = JPEG_HEAD.to_vec();
+        data.extend([byte; 60]);
+        Picture::unchecked(data)
+            .pic_type(PictureType::Other)
+            .mime_type(MimeType::Jpeg)
+            .build()
+    };
+    ilst.insert(
+        Atom::from_collection(
+            AtomIdent::Fourcc(*b"covr"),
+            vec![AtomData::Picture(picture(1)), AtomData::Picture(picture(2))],
+        )
+        .unwrap(),
+    );
+    let path = write_m4a(dir.path(), "dva.m4a", &ilst);
+    let mut bytes = fs::read(&path).unwrap();
+    let covr_at = bytes.windows(4).position(|w| w == b"covr").unwrap();
+    let datas: Vec<usize> = bytes[covr_at..]
+        .windows(4)
+        .enumerate()
+        .filter(|(_, w)| *w == b"data")
+        .map(|(i, _)| covr_at + i + 4)
+        .take(2)
+        .collect();
+    assert_eq!(datas.len(), 2);
+    for at in datas {
+        bytes[at..at + 4].copy_from_slice(&BROKEN);
+    }
+    fs::write(&path, &bytes).unwrap();
+
+    let error = write_tags_repairing(&path, &edited_title(&path), &MUSIC).unwrap_err();
+
+    assert_eq!(
+        error,
+        TagError::DamagedCoverMarker {
+            pictures: 2,
+            repairable: true
+        }
+    );
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    assert!(
+        !has_damaged_cover_marker(&path),
+        "no promise of an automatic repair either"
+    );
+}
+
+#[test]
+fn a_hidden_picture_over_the_cap_is_not_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = damaged(dir.path(), JPEG_HEAD);
+    assert!(
+        crate::damaged_cover::hidden_cover_within(&path, 67).is_none(),
+        "68 bytes is over a 67-byte cap"
+    );
+    assert!(crate::damaged_cover::hidden_cover_within(&path, 68).is_some());
 }

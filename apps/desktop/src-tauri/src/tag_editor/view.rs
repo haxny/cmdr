@@ -233,11 +233,16 @@ fn shared_row(edited: &[FileTags], field: TagField, value: SharedValue) -> Share
     }
 }
 
-/// The readable files that read without a cover because its type marker is damaged (`Loaded::damaged_cover`).
+/// The readable files that read without a cover because its type marker is damaged (`Loaded::damaged_cover`) and
+/// whose edited cover is still unset (a new cover replaces the damaged picture, so there's nothing to repair).
 fn count_damaged_covers(tracks: &[(&Path, &Entry)]) -> u32 {
     let damaged = tracks
         .iter()
-        .filter(|(_, entry)| entry.loaded().is_some_and(|loaded| loaded.damaged_cover))
+        .filter(|(_, entry)| {
+            entry
+                .loaded()
+                .is_some_and(|loaded| loaded.damaged_cover && loaded.edited.cover.is_none())
+        })
         .count();
     u32::try_from(damaged).unwrap_or(u32::MAX)
 }
