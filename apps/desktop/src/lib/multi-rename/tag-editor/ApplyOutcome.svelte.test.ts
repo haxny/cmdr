@@ -13,6 +13,7 @@ afterEach(() => {
 
 const NO_UNDO: Outcome = {
   written: 2,
+  repairedCovers: 0,
   failed: [],
   changedOnDisk: [],
   skipped: [],
@@ -36,6 +37,20 @@ describe('ApplyOutcome', () => {
     const text = await textOf(true)
     expect(text).toContain('Some of these files can’t be undone')
     expect(text).not.toContain('This write can’t be undone')
+  })
+
+  it('says how many written files had a damaged cover marker the write repaired', async () => {
+    const mounted = await mountInto(ApplyOutcome, {
+      outcome: { ...NO_UNDO, undoUnavailable: false, written: 26, repairedCovers: 26 },
+      someUndoable: true,
+      onReload: vi.fn(),
+    })
+    cleanup = mounted.cleanup
+    expect(mounted.root.textContent).toContain('26 of the written files had a damaged cover marker, repaired.')
+  })
+
+  it('says nothing about covers when none was repaired', async () => {
+    expect(await textOf(true)).not.toContain('cover marker')
   })
 
   const DAMAGED: FailedRow['error'] = { type: 'damagedCoverMarker', data: { pictures: 1, repairable: true } }

@@ -69,6 +69,7 @@ function report(over: Partial<TagApplyReport> = {}): TagApplyReport {
     sideFilesWritten: [],
     sideFilesHeld: [],
     sideFilesFailed: [],
+    repairedCovers: [],
     ...over,
   }
 }
@@ -789,6 +790,7 @@ describe('writeNow (⌘⏎, ⌘S): writes at once, as the Write dialog’s list 
     expect(await writing).toEqual({
       kind: 'done',
       written: 1,
+      repairedCovers: 0,
       failed: 1,
       changedOnDisk: 1,
       failures: [{ path: '/b.mp3', error: { type: 'notSupported' } }],
@@ -985,7 +987,14 @@ describe('Audiobookshelf side files (reader.txt, desc.txt) behind the setting', 
     ipc.getSideFileChanges.mockResolvedValue({ ok: true, value: [READER_CREATE] })
     ipc.applyTags.mockResolvedValue({ ok: true, value: report({ sideFilesWritten: ['/b/reader.txt'] }) })
     const state = createTagEditorState('S')
-    expect(await state.writeNow()).toEqual({ kind: 'done', written: 2, failed: 0, changedOnDisk: 0, failures: [] })
+    expect(await state.writeNow()).toEqual({
+      kind: 'done',
+      written: 2,
+      repairedCovers: 0,
+      failed: 0,
+      changedOnDisk: 0,
+      failures: [],
+    })
     expect(ipc.applyTags).toHaveBeenCalledWith('S', request(true), false)
   })
 
@@ -1015,7 +1024,14 @@ describe('Audiobookshelf side files (reader.txt, desc.txt) behind the setting', 
     ipc.getSideFileChanges.mockResolvedValue({ ok: true, value: [READER_CREATE] })
     ipc.applyTags.mockResolvedValue({ ok: true, value: report({ sideFilesHeld: ['/b/reader.txt'] }) })
     const state = createTagEditorState('S')
-    expect(await state.writeNow()).toEqual({ kind: 'done', written: 1, failed: 1, changedOnDisk: 0, failures: [] })
+    expect(await state.writeNow()).toEqual({
+      kind: 'done',
+      written: 1,
+      repairedCovers: 0,
+      failed: 1,
+      changedOnDisk: 0,
+      failures: [],
+    })
   })
 
   it('a would-drop choice carries whether the press writes side files', async () => {

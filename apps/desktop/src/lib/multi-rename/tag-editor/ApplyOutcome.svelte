@@ -71,6 +71,14 @@
             {tString('multiRename.tags.write.done', { count: outcome.written, countText: formatInteger(outcome.written) })}
         </p>
     {/if}
+    {#if outcome.repairedCovers > 0}
+        <p role="status">
+            {tString('multiRename.tags.write.coversRepairedSummary', {
+                count: outcome.repairedCovers,
+                countText: formatInteger(outcome.repairedCovers),
+            })}
+        </p>
+    {/if}
     {#if outcome.sideFilesWritten.length > 0}
         <p role="status">
             {tString('multiRename.tags.write.sideWritten', { files: formatUnitList(outcome.sideFilesWritten.map(fileNameOf)) })}

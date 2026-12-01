@@ -72,6 +72,7 @@ const VIEW: TagEditorView = {
   dirty: false,
   diacritics: [],
   badDates: 0,
+  damagedCovers: 0,
   emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
@@ -196,11 +197,24 @@ describe('TagsContent', () => {
     expect(cursorPath()).toBe('/b/02.mp3')
   })
 
+  it('says on open how many files have a damaged cover marker that the write repairs', async () => {
+    const { root } = await mountTab({ view: { ...VIEW, damagedCovers: 26 } })
+    expect(root.textContent).toContain(
+      '26 files have a damaged cover marker; it’s repaired automatically when you write.',
+    )
+  })
+
+  it('has no such notice when no file has one', async () => {
+    const { root } = await mountTab()
+    expect(root.textContent).not.toContain('damaged cover marker')
+  })
+
   it("passes the view's bad-date count on, so the Date row is flagged on open", async () => {
     const view: TagEditorView = {
       ...VIEW,
       shared: [{ field: 'date', value: { same: ['2010-20-09'] }, choices: [], choicesMore: 0 }],
       badDates: 3,
+      damagedCovers: 0,
     }
     const { root } = await mountTab({ view })
     expect(byId(root, 'tag-album-row-date').classList.contains('is-invalid')).toBe(true)

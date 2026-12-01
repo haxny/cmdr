@@ -15,6 +15,7 @@ afterEach(() => {
 
 const CLEAN: Outcome = {
   written: 3,
+  repairedCovers: 0,
   failed: [],
   changedOnDisk: [],
   skipped: [],
@@ -38,6 +39,7 @@ describe('ApplyOutcome a11y', () => {
     await expectNoA11yViolations(
       await mountOutcome({
         written: 1,
+        repairedCovers: 1,
         failed: [{ path: '/b/02.mp3', error: { type: 'notSupported' } }],
         changedOnDisk: ['/b/03.mp3'],
         skipped: [{ path: '/b/04.mp3', items: ['TSOP'] }],

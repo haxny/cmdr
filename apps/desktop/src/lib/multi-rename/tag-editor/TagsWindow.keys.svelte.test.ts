@@ -106,6 +106,7 @@ const VIEW: TagEditorView = {
   dirty: false,
   diacritics: [],
   badDates: 0,
+  damagedCovers: 0,
   emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
@@ -153,6 +154,7 @@ beforeEach(() => {
       sideFilesWritten: [],
       sideFilesHeld: [],
       sideFilesFailed: [],
+      repairedCovers: [],
     },
   })
 })
@@ -302,6 +304,7 @@ describe('the Tags window’s function keys', () => {
         sideFilesWritten: [],
         sideFilesHeld: [],
         sideFilesFailed: [],
+        repairedCovers: [],
       },
     })
     await settle()
@@ -666,6 +669,7 @@ describe('the Tags window’s function keys', () => {
         sideFilesWritten: [],
         sideFilesHeld: [],
         sideFilesFailed: [],
+        repairedCovers: [],
       },
     })
     const root = await mountWindow()
@@ -732,6 +736,7 @@ describe('closing the Tags window during a write', () => {
         sideFilesWritten: [],
         sideFilesHeld: [],
         sideFilesFailed: [],
+        repairedCovers: [],
       },
     })
     await settle()
@@ -758,6 +763,7 @@ describe('⌘⏎ and ⌘S write at once', () => {
     sideFilesWritten: [],
     sideFilesHeld: [],
     sideFilesFailed: [],
+    repairedCovers: [],
   }
 
   it.each([

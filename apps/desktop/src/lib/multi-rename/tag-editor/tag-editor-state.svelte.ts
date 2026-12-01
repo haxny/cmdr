@@ -93,7 +93,14 @@ export interface ApplyOptions {
  * the wait, so nothing was listed or written.
  */
 export type WriteNowResult =
-  | { kind: 'done'; written: number; failed: number; changedOnDisk: number; failures: FailedRow[] }
+  | {
+      kind: 'done'
+      written: number
+      repairedCovers: number
+      failed: number
+      changedOnDisk: number
+      failures: FailedRow[]
+    }
   | { kind: 'wouldDrop'; report: TagApplyReport; writtenAs: ContentKind; sideFiles: boolean }
   | { kind: 'refused'; error: TagStateError }
   | { kind: 'listFailed'; error: TagStateError }
@@ -409,6 +416,7 @@ export function createTagEditorState(sessionId: string): TagEditorState {
     return {
       kind: 'done',
       written: outcome.written + outcome.sideFilesWritten.length,
+      repairedCovers: outcome.repairedCovers,
       failed: outcome.failed.length + outcome.sideFilesNotWritten.length,
       changedOnDisk: outcome.changedOnDisk.length,
       failures: outcome.failed,

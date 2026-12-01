@@ -11,6 +11,8 @@ import type { TagStateError } from './tag-editor-state.svelte'
 
 export interface ApplyOutcome {
   written: number
+  /** Of the files written, how many had a damaged cover marker that the write repaired by itself. */
+  repairedCovers: number
   /** Not written, with why. */
   failed: FailedRow[]
   /** Not written: the file changed on disk since it was read. */
@@ -148,6 +150,7 @@ export function outcomeOf(reports: readonly TagApplyReport[]): ApplyOutcome {
   const latest = new Map<string, FileStatus>(reports.flatMap(statusesOf))
   const outcome: ApplyOutcome = {
     written: 0,
+    repairedCovers: 0,
     failed: [],
     changedOnDisk: [],
     skipped: [],
@@ -155,9 +158,12 @@ export function outcomeOf(reports: readonly TagApplyReport[]): ApplyOutcome {
     sideFilesWritten: [],
     sideFilesNotWritten: [],
   }
+  const repaired = new Set(reports.flatMap((report) => report.repairedCovers))
   for (const [path, status] of latest) {
-    if (status.kind === 'written') outcome.written += 1
-    else if (status.kind === 'failed') outcome.failed.push(status.row)
+    if (status.kind === 'written') {
+      outcome.written += 1
+      if (repaired.has(path)) outcome.repairedCovers += 1
+    } else if (status.kind === 'failed') outcome.failed.push(status.row)
     else if (status.kind === 'changedOnDisk') outcome.changedOnDisk.push(path)
     else if (status.kind === 'sideWritten') outcome.sideFilesWritten.push(path)
     else if (status.kind === 'sideNotWritten') outcome.sideFilesNotWritten.push(path)

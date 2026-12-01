@@ -26,11 +26,29 @@ function report(over: Partial<TagApplyReport> = {}): TagApplyReport {
     sideFilesWritten: [],
     sideFilesHeld: [],
     sideFilesFailed: [],
+    repairedCovers: [],
     ...over,
   }
 }
 
 describe('apply-outcome', () => {
+  it('counts the written files whose cover marker the write repaired, each once across the presses', () => {
+    const outcome = outcomeOf([
+      report({ written: ['/a', '/b'], repairedCovers: ['/a'] }),
+      report({ written: ['/b', '/c'], repairedCovers: ['/b', '/c'] }),
+    ])
+    expect(outcome.written).toBe(3)
+    expect(outcome.repairedCovers).toBe(3)
+  })
+
+  it('a repaired file that a later press left unwritten is no longer counted', () => {
+    const outcome = outcomeOf([
+      report({ written: ['/a'], repairedCovers: ['/a'] }),
+      report({ failed: [{ path: '/a', error: { type: 'notSupported' } }] }),
+    ])
+    expect(outcome.repairedCovers).toBe(0)
+  })
+
   it('Write anyway allows frame loss for the would-drop paths only and skips every other path', () => {
     const request = writeAnywayRequest(
       'music',
@@ -51,6 +69,7 @@ describe('apply-outcome', () => {
     ])
     expect(outcome).toEqual({
       written: 2,
+      repairedCovers: 0,
       failed: [{ path: '/c', error: { type: 'notSupported' } }],
       changedOnDisk: ['/d'],
       skipped: [],
@@ -65,6 +84,7 @@ describe('apply-outcome', () => {
     const second = report({ written: ['/b'], undoUnavailable: true })
     expect(outcomeOf([first, second])).toEqual({
       written: 2,
+      repairedCovers: 0,
       failed: [],
       changedOnDisk: ['/d'],
       skipped: [],
@@ -80,6 +100,7 @@ describe('apply-outcome', () => {
     const relisted = report({ written: ['/c'], failed: [{ path: '/b', error: { type: 'notSupported' } }] })
     expect(outcomeOf([first, relisted])).toEqual({
       written: 2,
+      repairedCovers: 0,
       failed: [{ path: '/b', error: { type: 'notSupported' } }],
       changedOnDisk: [],
       skipped: [],

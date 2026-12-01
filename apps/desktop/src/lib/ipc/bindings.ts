@@ -22424,6 +22424,11 @@ export type TagApplyReport = {
   // What undoes this write; `None` when nothing was written.
   applyId: string | null
   written: string[]
+  /**
+   *  Written, and each had a damaged cover marker (an MP4 `covr` picture whose type indicator is broken) that the
+   *  write repaired in the same pass; a subset of `written`.
+   */
+  repairedCovers: string[]
   // Not written: the write would drop these items. The UI asks.
   wouldDrop: WouldDropRow[]
   // Not written: the kind would remove a field the request didn't allow. The UI lists it.
@@ -22549,6 +22554,11 @@ export type TagEditorView = {
    *  flagged on open, so the user corrects it before writing.
    */
   badDates: number
+  /**
+   *  How many files are MP4s whose cover picture has a damaged type marker: shown on open, so the user knows
+   *  before editing that the write repairs it. Local files only (a share would cost a walk of the boxes per file).
+   */
+  damagedCovers: number
   // The order the tracks are in. Set by the session; `None` straight out of `build`.
   sort: TrackSort | null
   // An edit step can be undone (⌘Z); set by the session.

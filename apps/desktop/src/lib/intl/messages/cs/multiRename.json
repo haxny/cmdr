@@ -1725,6 +1725,18 @@
   "@multiRename.tags.write.repaired": {
     "sourceHash": "e4b12c5"
   },
+  "multiRename.tags.write.doneRepairedSummary": "{count, plural, one {{countText} soubor zapsán} few {{countText} soubory zapsány} many {{countText} souboru zapsáno} other {{countText} souborů zapsáno}}; {repaired, plural, one {{repairedText} mělo poškozenou značku obálky, opraveno} few {{repairedText} mělo poškozenou značku obálky, opraveno} many {{repairedText} mělo poškozenou značku obálky, opraveno} other {{repairedText} mělo poškozenou značku obálky, opraveno}}",
+  "@multiRename.tags.write.doneRepairedSummary": {
+    "sourceHash": "fce012d"
+  },
+  "multiRename.tags.write.coversRepairedSummary": "{count, plural, one {{countText} ze zapsaných souborů mělo poškozenou značku obálky, opraveno.} few {{countText} ze zapsaných souborů mělo poškozenou značku obálky, opraveno.} many {{countText} ze zapsaných souborů mělo poškozenou značku obálky, opraveno.} other {{countText} ze zapsaných souborů mělo poškozenou značku obálky, opraveno.}}",
+  "@multiRename.tags.write.coversRepairedSummary": {
+    "sourceHash": "61f6d51"
+  },
+  "multiRename.tags.damagedCoversNotice": "{count, plural, one {{countText} soubor má poškozenou značku obálky; při zápisu se opraví sám.} few {{countText} soubory mají poškozenou značku obálky; při zápisu se opraví samy.} many {{countText} souboru má poškozenou značku obálky; při zápisu se opraví samy.} other {{countText} souborů má poškozenou značku obálky; při zápisu se opraví samy.}}",
+  "@multiRename.tags.damagedCoversNotice": {
+    "sourceHash": "504b66d"
+  },
   "multiRename.tags.write.repairFailed": "{count, plural, one {Značku obálky v {countText} souboru se nepodařilo opravit.} few {Značku obálky ve {countText} souborech se nepodařilo opravit.} many {Značku obálky ve {countText} souboru se nepodařilo opravit.} other {Značku obálky ve {countText} souborech se nepodařilo opravit.}}",
   "@multiRename.tags.write.repairFailed": {
     "sourceHash": "49863d0"

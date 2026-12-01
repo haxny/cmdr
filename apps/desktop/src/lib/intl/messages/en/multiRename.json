@@ -2068,6 +2068,28 @@
   "@multiRename.tags.write.repaired": {
     "description": "Shown in the tag editor window after the repair button fixed the damaged cover markers; the edits are still waiting to be written."
   },
+  "multiRename.tags.write.doneRepairedSummary": "{count, plural, one {{countText} file written} other {{countText} files written}}; {repaired, plural, one {{repairedText} had a damaged cover marker, repaired} other {{repairedText} had a damaged cover marker, repaired}}",
+  "@multiRename.tags.write.doneRepairedSummary": {
+    "description": "Status line at the foot of the tag editor window (the separate window that edits audio files’ tags) after a write in which no file was left unwritten, and some of the written files (MP4 audio files) had a damaged cover marker (the part of the file that says whether the cover picture is a JPEG or a PNG) that the write repaired by itself: how many files were written, and how many of them were repaired. Short; it goes away after a few seconds. Reads like \"26 files written; 26 had a damaged cover marker, repaired\".",
+    "placeholders": {
+      "countText": "how many files were written, ready to drop into the sentence (for example 1,234)",
+      "repairedText": "how many of the written files had a damaged cover marker, ready to drop into the sentence (for example 26)"
+    }
+  },
+  "multiRename.tags.write.coversRepairedSummary": "{count, plural, one {{countText} of the written files had a damaged cover marker, repaired.} other {{countText} of the written files had a damaged cover marker, repaired.}}",
+  "@multiRename.tags.write.coversRepairedSummary": {
+    "description": "A sentence of the status line at the foot of the tag editor window, and a line in the Write dialog, after a write that left some files unwritten: how many of the files that were written (MP4 audio files) had a damaged cover marker (the part of the file that says whether the cover picture is a JPEG or a PNG) that the write repaired by itself. It follows a sentence that says how many files were written and how many weren’t.",
+    "placeholders": {
+      "countText": "how many of the written files had a damaged cover marker, ready to drop into the sentence (for example 26)"
+    }
+  },
+  "multiRename.tags.damagedCoversNotice": "{count, plural, one {{countText} file has a damaged cover marker; it’s repaired automatically when you write.} other {{countText} files have a damaged cover marker; it’s repaired automatically when you write.}}",
+  "@multiRename.tags.damagedCoversNotice": {
+    "description": "Shown at the foot of the tag editor window (the separate window that edits audio files’ tags) as soon as it opens, when some of the MP4 audio files have a damaged cover marker (the part of the file that says whether the cover picture is a JPEG or a PNG). The cover doesn’t show for them, but writing the tags repairs it by itself and keeps the picture, so the user needs to do nothing. A notice, not a warning.",
+    "placeholders": {
+      "countText": "how many files have the damaged marker, ready to drop into the sentence (for example 26)"
+    }
+  },
   "multiRename.tags.write.repairFailed": "{count, plural, one {Couldn’t repair the cover marker in {countText} file.} other {Couldn’t repair the cover marker in {countText} files.}}",
   "@multiRename.tags.write.repairFailed": {
     "description": "Shown in the tag editor window when the repair button couldn’t fix the damaged cover marker of some files; nothing in them was changed."

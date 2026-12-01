@@ -88,11 +88,19 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
     after: SummaryPart[] = [],
     failures: readonly FailedRow[] = [],
     changedOnDisk = 0,
+    repairedCovers = 0,
   ): void {
     const count = { count: written, countText: formatInteger(written) }
+    // Files whose damaged cover marker the write repaired: said in the done line when all went through, else in a
+    // sentence of their own after the line that points at Review.
     const done: SummaryPart =
       notWritten === 0
-        ? { key: 'multiRename.tags.write.doneSummary', params: count }
+        ? repairedCovers > 0
+          ? {
+              key: 'multiRename.tags.write.doneRepairedSummary',
+              params: { ...count, repaired: repairedCovers, repairedText: formatInteger(repairedCovers) },
+            }
+          : { key: 'multiRename.tags.write.doneSummary', params: count }
         : {
             key: 'multiRename.tags.write.doneWithProblems',
             params: {
@@ -124,8 +132,17 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
             },
           ]
         : []
+    const repaired: SummaryPart[] =
+      repairedCovers > 0 && notWritten > 0
+        ? [
+            {
+              key: 'multiRename.tags.write.coversRepairedSummary',
+              params: { count: repairedCovers, countText: formatInteger(repairedCovers) },
+            },
+          ]
+        : []
     // First, so a narrow status line that ends in an ellipsis still shows why files were left.
-    const parts = [...changed, done, ...reasons, ...after]
+    const parts = [...changed, done, ...repaired, ...reasons, ...after]
     showSummary(parts, after.length > 0 || reasons.length > 0 || changed.length > 0 ? 'alert' : 'status')
   }
 
@@ -133,13 +150,13 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
   function showOutcome(reports: TagApplyReport[], after: SummaryPart[] = []): void {
     const outcome = outcomeOf(reports)
     const { written, notWritten } = countsOf(outcome)
-    showDone(written, notWritten, after, outcome.failed, outcome.changedOnDisk.length)
+    showDone(written, notWritten, after, outcome.failed, outcome.changedOnDisk.length, outcome.repairedCovers)
   }
 
   function answerWrite(res: WriteNowResult): void {
     switch (res.kind) {
       case 'done':
-        showDone(res.written, res.failed + res.changedOnDisk, [], res.failures, res.changedOnDisk)
+        showDone(res.written, res.failed + res.changedOnDisk, [], res.failures, res.changedOnDisk, res.repairedCovers)
         break
       case 'wouldDrop':
         dropChoice = {

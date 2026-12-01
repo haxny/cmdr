@@ -13,6 +13,7 @@
      */
     import { onDestroy, onMount, untrack } from 'svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { formatInteger } from '#lib/intl/number-format.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import type { TagField, TagTool, TrackSort } from '#lib/ipc/bindings.js'
     import {
@@ -618,6 +619,15 @@
             <!-- eslint-disable @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
             {#if !view.editable}
                 {@render line('multiRename.tags.readOnly', 'status')}
+            {/if}
+            {#if view.editable && view.damagedCovers > 0}
+                {@render textLine(
+                    tString('multiRename.tags.damagedCoversNotice', {
+                        count: view.damagedCovers,
+                        countText: formatInteger(view.damagedCovers),
+                    }),
+                    'status',
+                )}
             {/if}
             {#if tags.error !== null}
                 {@const errorKey = editErrorKey(tags.error)}

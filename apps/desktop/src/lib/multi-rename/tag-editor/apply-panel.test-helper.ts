@@ -25,6 +25,7 @@ export const PANEL_VIEW: TagEditorView = {
   dirty: true,
   diacritics: [],
   badDates: 0,
+  damagedCovers: 0,
   emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
@@ -66,6 +67,7 @@ export function applyReport(over: Partial<TagApplyReport> = {}): TagApplyReport 
     sideFilesWritten: [],
     sideFilesHeld: [],
     sideFilesFailed: [],
+    repairedCovers: [],
     ...over,
   }
 }
