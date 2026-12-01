@@ -16,8 +16,8 @@ read-only sibling that Multi-Rename uses; this crate is the writer.
   clean-up tools. `name_pattern.rs`: `%track% - %title%` and named-group regex patterns that read tags from file names
   (`FromFileName`).
 - `damaged_cover.rs`: an MP4 `covr` whose `data` type indicator is broken (lofty's strict parse refuses it, the lenient
-  one drops it): a write that sets the cover goes past it, any other is `DamagedCoverMarker`, and `repair_cover_marker`
-  rewrites just the 4 indicator bytes.
+  one drops it): a write that sets the cover goes past it, `write_tags` refuses any other as `DamagedCoverMarker`,
+  `write_tags_repairing` repairs it in the same pass, and `repair_cover_marker` rewrites just the 4 indicator bytes.
 - `undo.rs`: `UndoStore`, an apply's old tags, written back after renames; `fingerprint.rs`: what a sealed record
   checks.
 

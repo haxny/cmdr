@@ -138,6 +138,30 @@ The read-back exists because lofty 0.25.4's `replace_range` truncates to `old_le
 `start + new_len` when the edited range ends at EOF and shrinks: a FLAC whose metadata runs to the end of the file came
 out cut mid-STREAMINFO (verified in `write_test::corrupting_save_is_refused`, 2026-10-26).
 
+## Damaged cover marker (`damaged_cover.rs`)
+
+An MP4 `covr` `data` box whose type indicator starts with a non-zero byte (`ff fd 00 0d` for `00 00 00 0d`) is skipped
+by lofty's lenient parse (so the reader shows no cover) and refused by the strict one the writer uses. Three paths:
+
+- `write_tags`: the file is parsed leniently past the damage only when a box walk shows the lenient parse lost exactly
+  the damaged pictures. A write that sets or removes the cover replaces the picture; any other is
+  `DamagedCoverMarker { pictures, repairable }` and the file stays as it was.
+- `write_tags_repairing` (what the apply uses, locally and on the staged copy of a share): the same, except that a lone
+  damaged picture that is clearly a JPEG or PNG, with no readable picture beside it, and an edit that leaves the cover
+  alone, is not a refusal. `hidden_cover` reads the picture's bytes (data box body from `indicator_at + 8` to the box
+  end), the write carries it as the cover to write, and the rewritten `ilst` holds it under a proper marker. It is one
+  `save_safely` pass with the usual strict read-back, which now also checks the cover equals those bytes. Answers
+  `WriteOutcome { repaired_covers }` (0 or 1 per file). Several damaged pictures, an unclear one (GIF, ...), or other
+  damage keep the refusal with its reason.
+- `repair_cover_marker`: patches only the 4 indicator bytes (picture and everything else untouched), for files nothing
+  else changes.
+- `has_damaged_cover_marker(path)`: the cheap header walk behind the Tags window's notice on open: no picture read, no
+  lofty parse; it can be wrong only where the lenient parse loses more than the pictures, which the write still checks.
+
+**Undo.** `read_snapshot` (the undo store's read) adds the hidden picture when the file shows no cover, so undoing a
+write over a damaged file puts the old tags back and keeps the picture. The restored file carries a proper marker, not
+the broken one: restoring four wrong bytes would only make the file unwritable again.
+
 ## Serialized shapes
 
 The types the app's IPC carries derive `Serialize` / `Deserialize` in camelCase, like the model types: `FileTags`,

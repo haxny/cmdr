@@ -217,6 +217,20 @@ lossy form, so a skip may cover two files whose names differ only in invalid byt
 **Known gap.** A media read already in flight when the write lands may store the old facts; the next listing change
 (the write moves the file's mtime) queues it again.
 
+## Damaged cover marker
+
+- **Early notice** (`Loaded::damaged_cover`, `TagEditorView::damaged_covers`): a local read of an MP4 that shows no
+  cover also walks the file's box headers (`cmdr_tags::has_damaged_cover_marker`: a few small reads, no picture), so the
+  Tags window says on open how many files have a damaged cover marker. A remote read doesn't look (a walk is round
+  trips per file, over a share), so a share's files are only found at the write. `mark_written` takes the flag from the
+  re-read.
+- **Auto-repair on write** (`apply.rs`): `write_each` and `write_remote` call `write_tags_repairing`, so a file whose
+  only blocker is a repairable damaged marker is repaired and written in the same atomic pass, with the fingerprint
+  check, the strict read-back and the undo record (taken before the write; its snapshot holds the hidden picture) as for
+  any write. `TagApplyReport::repaired_covers` lists those files (a subset of `written`); the status line and the Write
+  dialog say so. Unrepairable files stay `failed` with `DamagedCoverMarker { repairable: false }`.
+- **The Repair button** (`repair.rs`) stays for files nothing else changes. Local files only.
+
 ## The last write, and quitting
 
 - **The last write per folder** (`last_apply.rs`): `apply` records each report into the folder's last write under the

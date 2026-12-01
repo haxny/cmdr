@@ -160,6 +160,12 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   `every_main_menu_key_a_tags_window_command_holds_reaches_the_tags_window`. ❗ Not yet checked by hand in a built app:
   F2–F8, ⇧F2–⇧F5, ⇧F8, Tab (panes, a tool dialog, the value box), ⌘S, ⌘Z (in and out of a box), ⌘W, Esc (Plan 2c Task 4b
   fix rounds 1–2, 2026-10-28).
+- **Damaged cover marker**: `view.damagedCovers` (files whose MP4 cover has a broken type marker, local only) puts "N
+  files have a damaged cover marker; it's repaired automatically when you write." in the status line on open. A write
+  repairs it by itself: `TagApplyReport.repairedCovers` becomes `ApplyOutcome.repairedCovers` (the written files that
+  were repaired, each once across a press's applies), said in the done line (`doneRepairedSummary`, when nothing was
+  left unwritten) or as its own sentence (`coversRepairedSummary`, also a line in `ApplyOutcome`). The Repair button
+  stays for files a write refused for another reason or that nothing else changes.
 - **Invalid date flag**: `AlbumPane` takes the view's `badDates` and marks the Date row `invalid` (red row, the
   `multiRename.tags.date.invalid` hint under the list, `aria-describedby` on the row and its editor) while it is above
   zero. It is on open and follows every edit, so correcting the Date clears it. Why: an existing date such as
