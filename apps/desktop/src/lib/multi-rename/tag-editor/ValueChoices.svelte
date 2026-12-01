@@ -192,7 +192,7 @@
                     class="choice"
                     class:is-ticked={ticked[index]}
                     role="option"
-                    aria-selected={multi && ticked[index]}
+                    aria-selected={multi && (ticked.at(index) ?? false)}
                     tabindex="0"
                     onfocus={() => { active = index }}
                     onclick={() => {
