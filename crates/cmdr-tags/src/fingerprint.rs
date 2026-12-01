@@ -8,9 +8,9 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 /// A file's size, modification time, and (on unix) inode and status-change time. A rewrite, a
-/// replace, and a rename-over each move at least one; the ctime also catches a write that put
-/// the mtime back (`touch -r`, a copy keeping dates). Serialized into undo records, so it
-/// survives an app restart.
+/// replace, and a rename-over each move at least one of size, mtime and inode. The ctime is
+/// kept in the record (old records still load) but not compared, see [`Fingerprint::same_file`].
+/// Serialized into undo records, so it survives an app restart.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Fingerprint {
@@ -50,7 +50,18 @@ impl Fingerprint {
     /// Whether the file at `path` still has `recorded`, a fingerprint taken earlier. No
     /// recorded fingerprint counts as changed. Blocking: ❌ not under a lock.
     pub fn holds(recorded: Option<&Self>, path: &Path) -> bool {
-        recorded.is_some_and(|recorded| Self::of(path).as_ref() == Some(recorded))
+        recorded.is_some_and(|recorded| Self::of(path).is_some_and(|now| now.same_file(recorded)))
+    }
+
+    /// Whether `other` describes the same file state: size, modification time and inode all
+    /// equal. The status-change time is recorded but not compared: macOS bumps it on any xattr
+    /// change (Spotlight, Finder, `com.apple.lastuseddate`, copying), which says nothing about
+    /// the file's content, and comparing it refused whole batches of untouched files. A rewrite
+    /// that keeps size and mtime and the inode (`touch -r` after an in-place write) is the one
+    /// case this no longer catches; the safe overwrite replaces the inode, so the app's own
+    /// writes and other tools' atomic saves are still seen.
+    pub fn same_file(&self, other: &Self) -> bool {
+        self.size == other.size && self.modified == other.modified && self.inode == other.inode
     }
 }
 

@@ -30,6 +30,8 @@ mod damaged_cover_test;
 #[cfg(test)]
 mod disc_test;
 #[cfg(test)]
+mod fingerprint_test;
+#[cfg(test)]
 mod format_test;
 #[cfg(test)]
 mod name_pattern_test;
