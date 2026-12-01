@@ -98,6 +98,7 @@ const VIEW: TagEditorView = {
   dirty: false,
   diacritics: [],
   badDates: 0,
+  emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
   scopeCount: null,

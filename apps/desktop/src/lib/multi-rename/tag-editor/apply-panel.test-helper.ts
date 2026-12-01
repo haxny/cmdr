@@ -25,6 +25,7 @@ export const PANEL_VIEW: TagEditorView = {
   dirty: true,
   diacritics: [],
   badDates: 0,
+  emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
   scopeCount: null,

@@ -72,6 +72,7 @@ describe('TagsWindow a11y', () => {
         dirty: false,
         diacritics: [],
         badDates: 0,
+        emptyReason: null,
         canUndoEdit: false,
         canRedoEdit: false,
         scopeCount: null,
