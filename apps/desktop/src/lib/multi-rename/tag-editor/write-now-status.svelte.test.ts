@@ -22,7 +22,7 @@ describe('write at once, files changed on disk', () => {
   it('names the count and says nothing was written, as an alert', async () => {
     const summary = await summaryAfter({ kind: 'done', written: 0, failed: 0, changedOnDisk: 34, failures: [] })
     expect(summary?.role).toBe('alert')
-    expect(summary?.parts.map((part) => part.key)).toContain('multiRename.tags.write.changedOnDiskSummary')
+    expect(summary?.parts[0].key).toBe('multiRename.tags.write.changedOnDiskSummary')
     const part = summary?.parts.find((p) => p.key === 'multiRename.tags.write.changedOnDiskSummary')
     expect(part?.params?.count).toBe(34)
   })

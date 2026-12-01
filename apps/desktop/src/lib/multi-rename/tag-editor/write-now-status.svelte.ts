@@ -120,12 +120,12 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
               params: {
                 count: changedOnDisk,
                 countText: formatInteger(changedOnDisk),
-                shortcut: getFirstShiftShortcutReactive('tags.review') ?? '',
               },
             },
           ]
         : []
-    const parts = [done, ...reasons, ...changed, ...after]
+    // First, so a narrow status line that ends in an ellipsis still shows why files were left.
+    const parts = [...changed, done, ...reasons, ...after]
     showSummary(parts, after.length > 0 || reasons.length > 0 || changed.length > 0 ? 'alert' : 'status')
   }
 
