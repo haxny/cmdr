@@ -580,7 +580,7 @@
                     cursor={panes.albumCursor}
                     onCursorChange={(index: number) => { panes.albumCursor = index }}
                     onEdit={(edits: TagEdit[]) => editAlbum(edits)}
-                    onClear={(target) => void clearTarget(target)}
+                    onClear={(target: { field: TagField; path: string | null }) => void clearTarget(target)}
                     onSwitchPane={() => { panes.switchPane() }}
                     onReplaceValue={(change: { field: TagField; from: string; to: string }) => void replaceValue(change)}
                     isEcho={(id: TagsCommandId) => isEcho(id, 'keyboard')}
@@ -601,7 +601,7 @@
                     playing={player.playing}
                     onPlay={(path: string) => void player.toggle(path)}
                     onEdit={(edits: TagEdit[]) => tags.edit(edits)}
-                    onClear={(target) => void clearTarget(target)}
+                    onClear={(target: { field: TagField; path: string | null }) => void clearTarget(target)}
                     onSwitchPane={() => { panes.switchPane() }}
                     sort={view.sort}
                     onSort={(sort: TrackSort) => void tags.sortTracks(sort)}
