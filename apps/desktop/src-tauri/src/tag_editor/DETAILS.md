@@ -7,7 +7,7 @@ store's lock. Without `restart` an existing tag session comes back with its edit
 Every other call runs under the lock on in-memory tags and first drops entries that left the layout.
 
 Guaranteed: the file set is the one at `open` (Multi-Rename's names are fixed per session, a reorder only changes the
-order); each file has a `Fingerprint` (size, mtime, inode, ctime) taken before its read, and (in tests)
+order); each file has a `Fingerprint` (size, mtime, inode compared; ctime recorded but not compared, since macOS bumps it on any xattr change and every untouched file then looked changed) taken before its read, and (in tests)
 `unchanged_on_disk` tells whether it still holds (stat'ed outside the lock); after the app's own write `mark_written`
 makes the written tags the disk copy and takes a fresh fingerprint; closing or evicting the rename session closes the
 tag session (hooks in `multi_rename/session.rs`), and a `NoSession` answer removes a leftover one. Not done: nothing
