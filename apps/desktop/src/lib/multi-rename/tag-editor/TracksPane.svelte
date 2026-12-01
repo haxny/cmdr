@@ -1,12 +1,12 @@
 <script lang="ts">
     /**
-     * The Tags window's right pane: the session's audio files in its order, ☐ ▶ # Disc Title Length File, drawn with the
+     * The Tags window's right pane: the session's audio files in its order, ☐ ▶ Disc # Title Length File, drawn with the
      * file panes' row classes, row height and font. Selection works as it does on files (`classifySelectionKey` over
      * `track-selection.svelte.ts`, which is `createSelectionState`): Space toggles, Insert toggles and moves down,
      * ⇧ + a cursor key extends, ⌘A selects all; the ☐ column shows it, and the tag tools work on it. F2
-     * (`tags.edit`) edits the cursor row's active cell in place (← / → move it between #, Disc and Title), ⇧F2 (`tags.editNumber`) its #, F3 or ⌥Space
+     * (`tags.edit`) edits the cursor row's active cell in place (← / → move it between Disc, # and Title), ⇧F2 (`tags.editNumber`) its #, F3 or ⌥Space
      * (`tags.play`) plays it, and Tab (`tags.switchPane`) goes to the Album pane. A single-file book has
-     * no # column: it has no track number. The Disc column is always drawn, narrow; its header sorts like # (disc, then track).
+     * no # column: it has no track number. The Disc column, always drawn and narrow, comes before #; its header sorts like # (disc, then track).
      * ⌘F (`tags.filter`) opens the filter field above the header (`TrackFilterBar`): the pane then lists the `shown` rows
      * alone, by their indices in `tracks`, so the selection, the cursor and the editor keep working on absolute indices.
      */
@@ -104,7 +104,7 @@
 
     type EditedField = TrackCell
     /** The cell columns, left to right. */
-    const CELL_COLUMN: Record<EditedField, string> = { track: 'number', disc: 'disc', title: 'title' }
+    const CELL_COLUMN: Record<EditedField, string> = { disc: 'disc', track: 'number', title: 'title' }
 
     const CELL_NAMES: Record<EditedField, MessageKey> = {
         track: 'multiRename.tags.track.cellNumber',
@@ -126,8 +126,8 @@
             // The header's select-all Checkbox is 16px whatever the font scale, so this column is too.
             '16px',
             'calc(14px * var(--font-scale))',
-            ...(showNumber ? ['calc(32px * var(--font-scale))'] : []),
             'calc(36px * var(--font-scale))',
+            ...(showNumber ? ['calc(32px * var(--font-scale))'] : []),
             'minmax(0, 1fr)',
             'calc(52px * var(--font-scale))',
             'calc(170px * var(--font-scale))',
@@ -153,10 +153,10 @@
     const measureScroller = (box: ScrollBoxSize) => {
         scrollbarWidth = Math.max(0, box.offsetWidth - box.clientWidth)
     }
-    /** The cell the cursor is on, for typing, Delete and F2: ←/→ move it between # and Title. */
+    /** The cell the cursor is on, for typing, Delete and F2: ←/→ move it between Disc, # and Title. */
     let cell = $state<EditedField>('title')
-    /** The cells ← / → step through: # (not in a single-file book), Disc, Title. */
-    const cells = $derived<EditedField[]>(showNumber ? ['track', 'disc', 'title'] : ['disc', 'title'])
+    /** The cells ← / → step through: Disc, # (not in a single-file book), Title. */
+    const cells = $derived<EditedField[]>(showNumber ? ['disc', 'track', 'title'] : ['disc', 'title'])
     const activeCell = $derived<EditedField>(cells.includes(cell) ? cell : 'title')
     let editing = $state<{ path: string; field: EditedField; place: EditorPlace; seed?: string; large: boolean } | null>(null)
     const edited = $derived(editing === null ? undefined : tracks.find((track) => track.path === editing?.path))
@@ -197,7 +197,7 @@
         openEditor(at, target)
     }
 
-    /** The cursor row's cell that typing, Delete, F2 and ⌘C / ⌘X / ⌘V act on: #, Disc or Title. */
+    /** The cursor row's cell that typing, Delete, F2 and ⌘C / ⌘X / ⌘V act on: Disc, # or Title. */
     export function activeField(): EditedField {
         return activeCell
     }
@@ -326,7 +326,7 @@
         return true
     }
 
-    /** ← / → move the active cell between #, Disc and Title (# only while it is drawn). */
+    /** ← / → move the active cell between Disc, # and Title (# only while it is drawn). */
     function answerCellKey(e: KeyboardEvent): boolean {
         if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return false
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return false
@@ -433,11 +433,11 @@
             />
         </span>
         <span data-col="play"><span class="sr-only">{tString('multiRename.tags.col.play')}</span></span>
+        <!-- Disc sorts like # (one order: disc, then track); # shows it while it's there, so a screen reader hears one sorted header. -->
+        <TrackSortHeader col="disc" sortKey="discTrack" label={tString('multiRename.tags.col.disc')} current={showNumber ? null : sort} onClick={sortBy} align="right" />
         {#if showNumber}
             <TrackSortHeader col="number" sortKey="discTrack" label={tString('multiRename.tags.col.number')} current={sort} onClick={sortBy} align="right" />
         {/if}
-        <!-- Disc sorts like # (one order: disc, then track); # shows it while it's there, so a screen reader hears one sorted header. -->
-        <TrackSortHeader col="disc" sortKey="discTrack" label={tString('multiRename.tags.col.disc')} current={showNumber ? null : sort} onClick={sortBy} align="right" />
         <TrackSortHeader col="title" sortKey="title" label={tString('multiRename.tags.col.title')} current={sort} onClick={sortBy} />
         <TrackSortHeader col="length" sortKey="length" label={tString('multiRename.tags.col.length')} current={sort} onClick={sortBy} align="right" />
         <TrackSortHeader col="file" sortKey="fileName" label={tString('multiRename.tags.col.fileName')} current={sort} onClick={sortBy} />
@@ -490,8 +490,8 @@
                     <span class="play" class:on={playing === track.path} data-col="play" aria-hidden="true" onclick={() => { play(index) }}
                         >{track.readError !== null ? '' : playing === track.path ? '■' : '▶'}</span
                     >
-                    {#if showNumber}<span class="cut end" class:is-active-cell={index === at && activeCell === 'track'} data-col="number">{track.track ?? ''}</span>{/if}
                     <span class="cut end" class:is-active-cell={index === at && activeCell === 'disc'} data-col="disc" use:tooltip={{ text: track.disc ?? '', overflowOnly: true }}>{track.disc ?? ''}</span>
+                    {#if showNumber}<span class="cut end" class:is-active-cell={index === at && activeCell === 'track'} data-col="number">{track.track ?? ''}</span>{/if}
                     <span class="cut" class:is-active-cell={index === at && activeCell === 'title'} data-col="title" use:tooltip={{ text: track.title ?? '', overflowOnly: true }}>{track.title ?? ''}</span>
                     <span class="cut end length" data-col="length">{formatTrackLength(track.durationMs)}</span>
                     <span class="cut file" data-col="file" use:tooltip={{ text: track.fileName, overflowOnly: true }}
