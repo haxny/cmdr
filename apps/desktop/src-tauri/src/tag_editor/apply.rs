@@ -23,7 +23,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use cmdr_tags::{
-    ApplyId, ContentKind, FileTags, Fingerprint, KindRemoval, TagError, UndoStore, WriteOptions, write_tags,
+    ApplyId, ContentKind, FileTags, Fingerprint, KindRemoval, TagError, UndoStore, WriteOptions, write_tags_repairing,
 };
 
 use super::remote::{Source, holds_on};
@@ -66,6 +66,9 @@ pub struct TagApplyReport {
     /// What undoes this write; `None` when nothing was written.
     pub apply_id: Option<String>,
     pub written: Vec<String>,
+    /// Written, and each had a damaged cover marker (an MP4 `covr` picture whose type indicator is broken) that the
+    /// write repaired in the same pass; a subset of `written`.
+    pub repaired_covers: Vec<String>,
     /// Not written: the write would drop these items. The UI asks.
     pub would_drop: Vec<WouldDropRow>,
     /// Not written: the kind would remove a field the request didn't allow. The UI lists it.
@@ -227,6 +230,11 @@ fn write_tracks(
     let allowed = |path: &Path| req.allow_removals.iter().any(|allowed| *allowed == shown(path));
     let written = write_each(target, ready, &opts, &allowed, before_write, report);
     report.written = written.iter().map(|file| shown(&file.path)).collect();
+    report.repaired_covers = written
+        .iter()
+        .filter(|file| file.repaired_cover)
+        .map(|file| shown(&file.path))
+        .collect();
     let sealed: Vec<(PathBuf, Fingerprint)> = written
         .iter()
         .filter_map(|file| Some((file.path.clone(), file.fingerprint.clone()?)))
@@ -251,6 +259,8 @@ struct Written {
     path: PathBuf,
     tags: FileTags,
     fingerprint: Option<Fingerprint>,
+    /// The write repaired a damaged cover marker.
+    repaired_cover: bool,
 }
 
 /// Writes each file, re-checking its fingerprint right before. Files not written land in
@@ -278,9 +288,11 @@ fn write_each(
             report.would_remove.push(row);
             continue;
         }
-        let outcome = contain_panics(|| write_tags(&file.path, &file.tags, opts)).unwrap_or_else(|| Err(panicked()));
+        let outcome =
+            contain_panics(|| write_tags_repairing(&file.path, &file.tags, opts)).unwrap_or_else(|| Err(panicked()));
         match outcome {
-            Ok(()) => written.push(Written {
+            Ok(done) => written.push(Written {
+                repaired_cover: done.repaired_covers > 0,
                 fingerprint: Fingerprint::of(&file.path),
                 path: file.path,
                 tags: file.tags,
@@ -354,8 +366,9 @@ fn write_one_remote(
         return;
     }
     match outcome {
-        Ok(fingerprint) => written.push(Written {
-            fingerprint,
+        Ok(landed) => written.push(Written {
+            repaired_cover: landed.repaired_cover,
+            fingerprint: landed.fingerprint,
             path: file.path,
             tags: file.tags,
         }),

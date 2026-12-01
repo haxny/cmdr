@@ -1,5 +1,5 @@
-//! A write that a damaged MP4 cover marker refuses says so (`damagedCoverMarker`, with the file untouched), and
-//! "Repair cover marker" fixes it: the pending edits stay, the picture shows, and the write then goes through.
+//! A write over a damaged MP4 cover marker repairs it and writes in the same pass (one that can't be repaired is
+//! refused as `damagedCoverMarker`, the file untouched), and "Repair cover marker" still fixes files on its own.
 //! The files are synthetic.
 
 use cmdr_media_meta::test_fixtures::{atom, concat, ftyp, full, mvhd_v0};
@@ -29,7 +29,7 @@ fn damaged_m4a(title: &str) -> Vec<u8> {
 }
 
 #[test]
-fn a_write_refused_for_the_cover_marker_says_so_and_repairing_it_lets_the_write_through() {
+fn a_write_over_a_damaged_cover_marker_repairs_it_and_writes_in_the_same_pass() {
     let (dir, listing) = folder(
         "tag-repair-cover-marker",
         "root",
@@ -41,25 +41,95 @@ fn a_write_refused_for_the_cover_marker_says_so_and_repairing_it_lets_the_write_
     let (_store_dir, store) = store("tag-repair-cover-marker-store");
     open(&id, false).expect("opens");
     super::session::edit(&id, vec![set_title(&dir, "a.m4a", "Alpha edited")]).expect("edits");
+    let picture_before = cmdr_tags::read_tags(&dir.join("b.m4a")).expect("b reads").cover;
+    assert!(
+        picture_before.is_none(),
+        "the damaged picture doesn't show before the write"
+    );
+
+    let report = apply_with(&store, &id, request()).expect("applies");
+
+    assert_eq!(names(&report.written), vec!["a.m4a"]);
+    assert!(report.failed.is_empty(), "{:?}", report.failed);
+    assert_eq!(names(&report.repaired_covers), vec!["a.m4a"]);
+    assert!(report.apply_id.is_some(), "the write keeps its undo");
+    let after = on_disk(&dir, "a.m4a");
+    assert_eq!(after.fields[&TagField::Title], vec!["Alpha edited".to_owned()]);
+    let cover = after.cover.expect("the picture shows now");
+    assert_eq!(cover.data.len(), 44, "the picture is whole");
+    assert_eq!(cover.data[..4], [0xFF, 0xD8, 0xFF, 0xE0]);
+    assert!(
+        on_disk(&dir, "b.m4a").cover.is_none(),
+        "an unedited file is not touched"
+    );
+    done(&id);
+}
+
+#[test]
+fn undoing_such_a_write_puts_the_old_tags_back_and_keeps_the_picture() {
+    let (dir, listing) = folder("tag-repair-cover-undo", "root", &[("a.m4a", damaged_m4a("Alpha"))]);
+    let id = open_rename(listing.id(), true, None, 0)
+        .expect("the rename session opens")
+        .session_id;
+    let (_store_dir, store) = store("tag-repair-cover-undo-store");
+    open(&id, false).expect("opens");
+    super::session::edit(&id, vec![set_title(&dir, "a.m4a", "Alpha edited")]).expect("edits");
+    let report = apply_with(&store, &id, request()).expect("applies");
+    let apply_id = report.apply_id.expect("undoable");
+
+    let undone = super::undo::undo_with(&store, &apply_id, None).expect("undoes");
+
+    assert_eq!(undone.restored, vec![dir.join("a.m4a")]);
+    let after = on_disk(&dir, "a.m4a");
+    assert_eq!(after.fields[&TagField::Title], vec!["Alpha".to_owned()]);
+    assert_eq!(after.cover.expect("the picture stays").data.len(), 44);
+    done(&id);
+}
+
+#[test]
+fn a_picture_that_is_not_clearly_a_jpeg_or_png_still_refuses_the_write_with_its_reason() {
+    let mut gif = damaged_m4a("Alpha");
+    let at = gif
+        .windows(4)
+        .position(|w| w == [0xFF, 0xD8, 0xFF, 0xE0])
+        .expect("the picture head");
+    gif[at..at + 4].copy_from_slice(b"GIF8");
+    let (dir, listing) = folder("tag-repair-cover-gif", "root", &[("a.m4a", gif)]);
+    let id = open_rename(listing.id(), true, None, 0)
+        .expect("the rename session opens")
+        .session_id;
+    let (_store_dir, store) = store("tag-repair-cover-gif-store");
+    open(&id, false).expect("opens");
+    super::session::edit(&id, vec![set_title(&dir, "a.m4a", "Alpha edited")]).expect("edits");
     let before = std::fs::read(dir.join("a.m4a")).expect("a reads");
 
     let report = apply_with(&store, &id, request()).expect("applies");
 
     assert!(report.written.is_empty());
-    assert_eq!(report.failed.len(), 1);
-    assert_eq!(names(&[report.failed[0].path.clone()]), vec!["a.m4a"]);
+    assert!(report.repaired_covers.is_empty());
     assert_eq!(
         report.failed[0].error,
         TagError::DamagedCoverMarker {
             pictures: 1,
-            repairable: true
+            repairable: false
         }
     );
-    assert_eq!(
-        std::fs::read(dir.join("a.m4a")).expect("a reads"),
-        before,
-        "nothing was written"
+    assert_eq!(std::fs::read(dir.join("a.m4a")).expect("a reads"), before);
+    done(&id);
+}
+
+#[test]
+fn the_repair_button_still_fixes_files_with_nothing_else_changed() {
+    let (dir, listing) = folder(
+        "tag-repair-button",
+        "root",
+        &[("a.m4a", damaged_m4a("Alpha")), ("b.m4a", damaged_m4a("Beta"))],
     );
+    let id = open_rename(listing.id(), true, None, 0)
+        .expect("the rename session opens")
+        .session_id;
+    open(&id, false).expect("opens");
+    super::session::edit(&id, vec![set_title(&dir, "a.m4a", "Alpha edited")]).expect("edits");
 
     let repaired = repair_cover_markers(&id, &[path_of(&dir, "a.m4a"), path_of(&dir, "b.m4a")]).expect("repairs");
 
@@ -67,16 +137,6 @@ fn a_write_refused_for_the_cover_marker_says_so_and_repairing_it_lets_the_write_
     assert!(repaired.failed.is_empty());
     assert!(open(&id, false).expect("open").dirty, "the title edit is still pending");
     assert!(on_disk(&dir, "a.m4a").cover.is_some(), "the picture shows now");
-
-    let again = apply_with(&store, &id, request()).expect("applies");
-
-    assert_eq!(names(&again.written), vec!["a.m4a"]);
-    assert!(again.failed.is_empty(), "{:?}", again.failed);
-    assert_eq!(
-        on_disk(&dir, "a.m4a").fields[&TagField::Title],
-        vec!["Alpha edited".to_owned()]
-    );
-    assert!(on_disk(&dir, "a.m4a").cover.is_some());
     done(&id);
 }
 

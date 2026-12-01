@@ -140,7 +140,7 @@ async fn writes_through_a_staged_copy_and_replaces_atomically() {
     })
     .await
     .expect("the write lands");
-    assert!(landed.is_some(), "the landed file is stat'ed");
+    assert!(landed.fingerprint.is_some(), "the landed file is stat'ed");
     let bytes = volume
         .read_range(Path::new(FILE), 0, 10 * 1024 * 1024)
         .await
@@ -341,7 +341,7 @@ async fn write_new(
     limits: Limits,
     cancel: &'static AtomicBool,
     check: impl Fn(&Path) -> Result<(), RemoteWriteError> + Send + 'static,
-) -> Result<Option<cmdr_tags::Fingerprint>, RemoteWriteError> {
+) -> Result<super::remote_write::Landed, RemoteWriteError> {
     let dynamic: Arc<dyn Volume> = volume.clone();
     let recorded = {
         let dynamic = dynamic.clone();

@@ -23,9 +23,18 @@ use std::time::{Duration, SystemTime};
 use cmdr_fs::deadline::{Deadline, timeout_detached_within};
 use cmdr_fs::volume::{StreamLength, Volume, VolumeError, VolumeReadStream, WriteMode};
 use cmdr_media_meta::{ByteSource, ReadError, VolumeByteSource};
-use cmdr_tags::{FileTags, Fingerprint, TagError, WriteOptions, write_tags};
+use cmdr_tags::{FileTags, Fingerprint, TagError, WriteOptions, write_tags_repairing};
 
 use super::remote::{fingerprint_on, runtime_handle, stat_on, volume_is_down};
+
+/// A remote write that landed.
+#[derive(Debug)]
+pub(super) struct Landed {
+    /// The landed file's fingerprint (`None` when it couldn't be stat'ed right after).
+    pub fingerprint: Option<Fingerprint>,
+    /// The write repaired a damaged cover marker on the way.
+    pub repaired_cover: bool,
+}
 
 /// How a remote write ended, besides success.
 #[derive(Debug)]
@@ -147,7 +156,7 @@ pub(super) fn scratch_has_room(available: u64, size: u64) -> bool {
 /// Writes `tags` into the file at `path` on `volume`, which still must have `recorded`.
 /// `check_staged` sees the downloaded copy before the write (the app's kind-removal check) and may refuse it
 /// by returning an error. Blocking: call it off the async executor. Returns the landed file's fingerprint
-/// (`None` when it couldn't be stat'ed right after).
+/// (`None` when it couldn't be stat'ed right after) and whether a damaged cover marker was repaired.
 ///
 /// The replace is classified before anything is deleted: a rename that gets no answer is followed by a stat,
 /// and only a file still exactly as it was read lets the temp name go; anything else is [`RemoteWriteError::Unsure`].
@@ -157,7 +166,7 @@ pub(super) fn write_remote(
     job: &Job<'_>,
     ctl: &Control<'_>,
     check_staged: &dyn Fn(&Path) -> Result<(), RemoteWriteError>,
-) -> Result<Option<Fingerprint>, RemoteWriteError> {
+) -> Result<Landed, RemoteWriteError> {
     let Job {
         path,
         recorded,
@@ -193,7 +202,7 @@ pub(super) fn write_remote(
     let staged = scratch.0.path().join(&name);
     download(volume, path, size, &staged, &handle, ctl)?;
     check_staged(&staged)?;
-    write_tags(&staged, tags, opts).map_err(RemoteWriteError::Tags)?;
+    let done = write_tags_repairing(&staged, tags, opts).map_err(RemoteWriteError::Tags)?;
     // The file may have changed while it downloaded and was written: never overwrite what we didn't read.
     if fingerprint_on(volume, volume_id, path).as_ref() != Some(&before) {
         return Err(RemoteWriteError::ChangedOnDisk);
@@ -202,7 +211,10 @@ pub(super) fn write_remote(
         return Err(RemoteWriteError::Cancelled);
     }
     upload_over(volume, volume_id, path, &before, &staged, &handle, ctl)?;
-    Ok(fingerprint_on(volume, volume_id, path))
+    Ok(Landed {
+        fingerprint: fingerprint_on(volume, volume_id, path),
+        repaired_cover: done.repaired_covers > 0,
+    })
 }
 
 /// Downloads `size` bytes of `path` into `to`, one window at a time, each within the window budget.
