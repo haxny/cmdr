@@ -146,7 +146,13 @@ pub(crate) fn read_raw(path: &Path) -> Result<RawTags, TagError> {
 /// describe the same state of the file (the undo store's snapshot).
 pub(crate) fn read_snapshot(path: &Path) -> Result<(FileTags, RawTags), TagError> {
     let format = format_of_path(path)?;
-    read_both_from(&mut File::open(path)?, format, parse_options(format))
+    let (mut tags, raw) = read_both_from(&mut File::open(path)?, format, parse_options(format))?;
+    // An MP4 whose only cover has a damaged type marker reads without one; the snapshot keeps the
+    // picture so an undo never removes it.
+    if format == AudioFormat::Mp4 && tags.cover.is_none() {
+        tags.cover = crate::damaged_cover::hidden_cover(path);
+    }
+    Ok((tags, raw))
 }
 
 /// The [`FileTags`] and [`RawTags`] of `format` from `source` with `options`, from one parse.

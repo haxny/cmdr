@@ -14,6 +14,7 @@ use crate::model::{TagError, TagField};
 use crate::test_files::{fourcc_text, write_m4a};
 use crate::undo::{ApplyId, UndoLimits, UndoStore};
 use crate::write_tags;
+use crate::write_tags_repairing;
 use crate::write_test::{MUSIC, jpeg, read, strings, write};
 
 const JPEG_HEAD: [u8; 8] = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
@@ -122,10 +123,12 @@ fn such_a_write_keeps_its_undo_record() {
     let report = store.restore(&id, &MUSIC).unwrap();
 
     assert_eq!(report.restored, vec![path.clone()]);
+    let after = read(&path);
+    assert_eq!(after.fields, before.fields, "the old tags are back");
     assert_eq!(
-        read(&path),
-        before,
-        "the old tags are back (the damaged picture was never held)"
+        after.cover.expect("the replaced damaged picture is back").data.len(),
+        68,
+        "the snapshot held the damaged picture, so the undo puts it back"
     );
 }
 
@@ -216,4 +219,132 @@ fn an_intact_file_has_nothing_to_repair() {
     let before = fs::read(&path).unwrap();
     assert!(matches!(repair_cover_marker(&path), Err(TagError::Parse(_))));
     assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+// ── Repair as part of the write ───────────────────────────────────────────────
+
+fn edited_title(path: &Path) -> crate::model::FileTags {
+    let mut tags = read(path);
+    tags.fields.insert(
+        TagField::Title,
+        strings(&["Nový, mnohem delší název kapitoly číslo jedna"]),
+    );
+    tags
+}
+
+#[test]
+fn a_repairing_write_fixes_the_marker_and_writes_the_tags_in_one_pass() {
+    for (head, mime) in [(JPEG_HEAD, "image/jpeg"), (PNG_HEAD, "image/png")] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = damaged(dir.path(), head);
+        let tags = edited_title(&path);
+
+        let outcome = write_tags_repairing(&path, &tags, &MUSIC).unwrap();
+
+        assert_eq!(outcome.repaired_covers, 1);
+        let after = read(&path);
+        assert_eq!(after.fields, tags.fields);
+        assert_eq!(after.fields[&TagField::Artist], strings(&["Jan Novotny"]));
+        let cover = after.cover.as_ref().expect("the picture shows now");
+        assert_eq!(cover.mime, mime);
+        assert_eq!(cover.data.len(), 68, "the picture is whole");
+        assert_eq!(cover.data[..8], head, "the picture bytes are untouched");
+        assert!(cover.data[8..].iter().all(|b| *b == 0xAB));
+        // The file parses strictly now: an ordinary write goes through.
+        let mut again = after.clone();
+        again.fields.insert(
+            TagField::Title,
+            strings(&["Ještě jiný, ale zase dlouhý název kapitoly"]),
+        );
+        write(&path, &again, &MUSIC);
+        assert_eq!(read(&path), again);
+    }
+}
+
+#[test]
+fn a_repairing_write_of_an_intact_file_repairs_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = damaged(dir.path(), JPEG_HEAD);
+    repair_cover_marker(&path).unwrap();
+    let tags = edited_title(&path);
+
+    let outcome = write_tags_repairing(&path, &tags, &MUSIC).unwrap();
+
+    assert_eq!(outcome.repaired_covers, 0);
+    assert_eq!(read(&path), tags);
+}
+
+#[test]
+fn a_repairing_write_that_sets_the_cover_replaces_the_damaged_one_and_counts_no_repair() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = damaged(dir.path(), JPEG_HEAD);
+    let mut tags = edited_title(&path);
+    tags.cover = Some(jpeg(80, 0x42));
+
+    let outcome = write_tags_repairing(&path, &tags, &MUSIC).unwrap();
+
+    assert_eq!(outcome.repaired_covers, 0);
+    assert_eq!(read(&path), tags);
+}
+
+#[test]
+fn a_repairing_write_still_refuses_what_is_not_clearly_a_jpeg_or_png() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = damaged(dir.path(), [0x47, 0x49, 0x46, 0x38, 0, 0, 0, 0]);
+    let before = fs::read(&path).unwrap();
+
+    let error = write_tags_repairing(&path, &edited_title(&path), &MUSIC).unwrap_err();
+
+    assert_eq!(
+        error,
+        TagError::DamagedCoverMarker {
+            pictures: 1,
+            repairable: false
+        }
+    );
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+#[test]
+fn a_repairing_write_still_refuses_damage_beyond_the_cover() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = damaged(dir.path(), JPEG_HEAD);
+    patch(&path, b"\xA9nam", [1, 0, 0, 1]);
+    let before = fs::read(&path).unwrap();
+
+    let result = write_tags_repairing(&path, &read(&path), &MUSIC);
+
+    assert!(matches!(result, Err(TagError::Parse(_))), "{result:?}");
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+#[test]
+fn the_plain_write_still_refuses_a_damaged_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = damaged(dir.path(), JPEG_HEAD);
+    assert!(matches!(
+        write_tags(&path, &edited_title(&path), &MUSIC),
+        Err(TagError::DamagedCoverMarker { repairable: true, .. })
+    ));
+}
+
+#[test]
+fn undoing_a_repairing_write_keeps_the_picture() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = damaged(dir.path(), JPEG_HEAD);
+    let store_dir = tempfile::tempdir().unwrap();
+    let store = UndoStore::open(store_dir.path().to_path_buf(), UndoLimits::default()).unwrap();
+    let id = ApplyId("op-1".to_owned());
+    let before = read(&path);
+    store.record(&id, std::slice::from_ref(&path)).unwrap();
+    write_tags_repairing(&path, &edited_title(&path), &MUSIC).unwrap();
+
+    let report = store.restore(&id, &MUSIC).unwrap();
+
+    assert_eq!(report.restored, vec![path.clone()]);
+    let after = read(&path);
+    assert_eq!(after.fields, before.fields, "the old tags are back");
+    let cover = after.cover.expect("the picture was in the file and stays there");
+    assert_eq!(cover.data.len(), 68);
+    assert_eq!(cover.data[..8], JPEG_HEAD);
 }

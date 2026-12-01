@@ -81,4 +81,4 @@ pub use normalize::normalize_for;
 pub use numbering::{DiscOptions, NumberOptions};
 pub use read::{read_duration, read_duration_from, read_tags, read_tags_from, removed_by_kind};
 pub use undo::{ApplyId, RestoreReport, UndoLimits, UndoStore};
-pub use write::{WriteOptions, date_is_writable, write_tags};
+pub use write::{WriteOptions, WriteOutcome, date_is_writable, write_tags, write_tags_repairing};

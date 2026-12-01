@@ -17,7 +17,7 @@ use std::path::Path;
 use lofty::mp4::{AtomIdent, Ilst};
 
 use crate::format::AudioFormat;
-use crate::model::TagError;
+use crate::model::{Cover, TagError};
 use crate::read::{format_of_path, parse_options, read_both_from, read_ilst};
 use crate::save::save_safely;
 
@@ -40,6 +40,8 @@ enum Key {
 pub(crate) struct DamagedPicture {
     /// Where the four indicator bytes start in the file.
     indicator_at: u64,
+    /// Where the picture's `data` box ends: the picture runs from `indicator_at + 8` to here.
+    end: u64,
     /// The type indicator it should have, from the picture's first bytes; `None` when they are
     /// neither a JPEG's nor a PNG's.
     fix: Option<[u8; 4]>,
@@ -87,6 +89,38 @@ impl CoverDamage {
         }
         held == self.readable
     }
+}
+
+/// The cover a file with exactly one damaged, clearly JPEG or PNG picture and nothing else
+/// the lenient parse loses has hidden in it: the picture as it stands in the file, which is what
+/// the file shows as its cover once the marker is repaired. `None` for anything else (no damage,
+/// several pictures, an unclear one, other damage, or a readable picture beside it).
+pub(crate) fn hidden_cover(path: &Path) -> Option<Cover> {
+    let damage = find(path)?;
+    let file = lenient_parse(path, &damage)?;
+    let readable_picture = file
+        .ilst()
+        .is_some_and(|ilst| ilst.pictures().is_some_and(|mut p| p.next().is_some()));
+    if readable_picture {
+        return None;
+    }
+    let [picture] = damage.pictures.as_slice() else {
+        return None;
+    };
+    let mime = if picture.fix? == JPEG {
+        "image/jpeg"
+    } else {
+        "image/png"
+    };
+    let len = usize::try_from(picture.end.checked_sub(picture.indicator_at + 8)?).ok()?;
+    let mut file = File::open(path).ok()?;
+    file.seek(SeekFrom::Start(picture.indicator_at + 8)).ok()?;
+    let mut data = vec![0u8; len];
+    file.read_exact(&mut data).ok()?;
+    Some(Cover {
+        mime: mime.to_owned(),
+        data: data.into(),
+    })
 }
 
 /// A box header: where its body starts and ends.
@@ -247,6 +281,7 @@ fn read_data(file: &mut (impl Read + Seek), h: &Header) -> Option<Data> {
     file.read_exact(&mut picture).ok()?;
     Some(Data::Damaged(DamagedPicture {
         indicator_at: h.body,
+        end: h.end,
         fix: sniff(&picture),
         head: picture,
     }))
