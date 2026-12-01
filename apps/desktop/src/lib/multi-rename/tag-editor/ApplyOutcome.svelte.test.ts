@@ -96,4 +96,19 @@ describe('ApplyOutcome', () => {
     cleanup = mounted.cleanup
     expect(mounted.root.textContent).not.toContain('Repair cover marker')
   })
+
+  it('when every file changed on disk it says nothing was written, lists them and offers to read them again', async () => {
+    const changedOnDisk = ['/b/1.mp3', '/b/2.mp3']
+    const onReload = vi.fn()
+    const mounted = await mountInto(ApplyOutcome, {
+      outcome: { ...NO_UNDO, written: 0, undoUnavailable: false, changedOnDisk },
+      someUndoable: false,
+      onReload,
+    })
+    cleanup = mounted.cleanup
+    expect(mounted.root.querySelector('[role="alert"]')?.textContent).toContain('No file was written')
+    expect([...mounted.root.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['1.mp3', '2.mp3'])
+    mounted.root.querySelector('button')?.click()
+    expect(onReload).toHaveBeenCalledOnce()
+  })
 })

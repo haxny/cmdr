@@ -3922,6 +3922,7 @@ export type MessageKey =
   | 'multiRename.tags.write.back'
   | 'multiRename.tags.write.changeLabel'
   | 'multiRename.tags.write.changedOnDiskHeading'
+  | 'multiRename.tags.write.changedOnDiskSummary'
   | 'multiRename.tags.write.checking'
   | 'multiRename.tags.write.closeWaits'
   | 'multiRename.tags.write.confirm'

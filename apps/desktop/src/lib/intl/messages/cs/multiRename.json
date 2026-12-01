@@ -2413,6 +2413,10 @@
   "@multiRename.tags.write.doneWithProblems": {
     "sourceHash": "9cceaed"
   },
+  "multiRename.tags.write.changedOnDiskSummary": "{count, plural, one {{countText} soubor se od načtení změnil na disku, proto nebyl zapsán.} few {{countText} soubory se od načtení změnily na disku, proto nebyly zapsány.} many {{countText} souboru se od načtení změnilo na disku, proto nebyly zapsány.} other {{countText} souborů se od načtení změnilo na disku, proto nebyly zapsány.}} Tvoje úpravy zůstávají. Posoudit změny ({shortcut}) je vypíše a umí je načíst znovu.",
+  "@multiRename.tags.write.changedOnDiskSummary": {
+    "sourceHash": "b784d6a"
+  },
   "multiRename.tags.write.reviewRemovals": "{count, plural, one {Zápis jako {kind} odstraní tag z {countText} souboru, proto ho seznam zobrazuje nejdřív.} few {Zápis jako {kind} odstraní tag z {countText} souborů, proto je seznam zobrazuje nejdřív.} many {Zápis jako {kind} odstraní tag z {countText} souboru, proto je seznam zobrazuje nejdřív.} other {Zápis jako {kind} odstraní tag z {countText} souborů, proto je seznam zobrazuje nejdřív.}}",
   "@multiRename.tags.write.reviewRemovals": {
     "sourceHash": "5bd733f"

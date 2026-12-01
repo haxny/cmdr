@@ -2829,6 +2829,14 @@
       "shortcut": "the key of the Review command, as the function-key bar shows it (for example ⌘⇧S); don’t translate"
     }
   },
+  "multiRename.tags.write.changedOnDiskSummary": "{count, plural, one {{countText} file changed on disk since it was read, so it was not written.} other {{countText} files changed on disk since they were read, so none of them was written.}} Your edits are kept. Review changes ({shortcut}) lists them and can read them again.",
+  "@multiRename.tags.write.changedOnDiskSummary": {
+    "description": "Status line at the foot of the tag editor window after a write at once left files unwritten because their size, modification time or file identity changed on disk after the editor read them. “Review changes” names the command that lists them; keep the key in brackets as given. One or two short sentences.",
+    "placeholders": {
+      "countText": "how many files changed on disk (for example 34)",
+      "shortcut": "the key of the Review command, as the function-key bar shows it (for example ⌘⇧S); don’t translate"
+    }
+  },
   "multiRename.tags.write.reviewRemovals": "{count, plural, one {Writing as {kind} removes a tag from {countText} file, so the list shows it first.} other {Writing as {kind} removes a tag from {countText} files, so the list shows them first.}}",
   "@multiRename.tags.write.reviewRemovals": {
     "description": "Status line at the foot of the tag editor window (the separate window that edits audio files’ tags) after Command+Return or Command+S: writing as the chosen content kind would remove a tag from some files (for example an MP3’s conductor when writing as Audiobook), so nothing was written and the list of changes opened instead, naming what each file loses. The user confirms there.",

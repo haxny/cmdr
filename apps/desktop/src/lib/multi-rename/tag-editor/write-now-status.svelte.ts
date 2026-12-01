@@ -87,6 +87,7 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
     notWritten: number,
     after: SummaryPart[] = [],
     failures: readonly FailedRow[] = [],
+    changedOnDisk = 0,
   ): void {
     const count = { count: written, countText: formatInteger(written) }
     const done: SummaryPart =
@@ -110,21 +111,35 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
         reason: tString(group.key, group.params),
       },
     }))
-    const parts = [done, ...reasons, ...after]
-    showSummary(parts, after.length > 0 || reasons.length > 0 ? 'alert' : 'status')
+    // Files another app touched since they were read: said outright, since nothing else explains a write of 0.
+    const changed: SummaryPart[] =
+      changedOnDisk > 0
+        ? [
+            {
+              key: 'multiRename.tags.write.changedOnDiskSummary',
+              params: {
+                count: changedOnDisk,
+                countText: formatInteger(changedOnDisk),
+                shortcut: getFirstShiftShortcutReactive('tags.review') ?? '',
+              },
+            },
+          ]
+        : []
+    const parts = [done, ...reasons, ...changed, ...after]
+    showSummary(parts, after.length > 0 || reasons.length > 0 || changed.length > 0 ? 'alert' : 'status')
   }
 
   /** The summary of every apply of one press (the first, and a "Write anyway"), each file once. */
   function showOutcome(reports: TagApplyReport[], after: SummaryPart[] = []): void {
     const outcome = outcomeOf(reports)
     const { written, notWritten } = countsOf(outcome)
-    showDone(written, notWritten, after, outcome.failed)
+    showDone(written, notWritten, after, outcome.failed, outcome.changedOnDisk.length)
   }
 
   function answerWrite(res: WriteNowResult): void {
     switch (res.kind) {
       case 'done':
-        showDone(res.written, res.failed + res.changedOnDisk, [], res.failures)
+        showDone(res.written, res.failed + res.changedOnDisk, [], res.failures, res.changedOnDisk)
         break
       case 'wouldDrop':
         dropChoice = {
