@@ -11,8 +11,7 @@ use crate::fingerprint::Fingerprint;
 fn bump_ctime(path: &Path) {
     let before = Fingerprint::of(path).unwrap();
     let mode = fs::metadata(path).unwrap().permissions().mode();
-    // A chmod moves the ctime and nothing else, like an xattr write does.
-    std::thread::sleep(Duration::from_millis(20));
+    // A chmod moves the ctime and nothing else, like an xattr write does (APFS keeps it to the nanosecond).
     fs::set_permissions(path, fs::Permissions::from_mode(mode ^ 0o001)).unwrap();
     fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
     let after = Fingerprint::of(path).unwrap();
