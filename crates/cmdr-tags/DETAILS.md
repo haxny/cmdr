@@ -216,3 +216,10 @@ safe path component: not empty, no `/`, `\`, NUL, or `..`, no leading `.`; anyth
   one-file book has no track number). `read_duration(path)` reads lofty's audio properties (which `read_tags` skips) and
   is `None` for anything unreadable.
 - **Record before the apply writes**: `UndoStore::record(id, paths)` reads the files itself.
+
+## Fingerprint: what it compares, and the known gap
+
+`Fingerprint::same_file` compares size, mtime and inode. The ctime is recorded (so old undo records still load) but not
+compared: macOS bumps it on any xattr change (Spotlight, Finder, `com.apple.lastuseddate`, copying), which made every
+untouched file look changed. Known gap, accepted: another tool's in-place rewrite that keeps the size, the mtime and the
+inode goes unseen. The app's own safe overwrite and atomic saves by other tools replace the inode and are still caught.

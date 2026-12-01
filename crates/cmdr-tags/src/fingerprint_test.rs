@@ -89,12 +89,23 @@ fn no_recorded_fingerprint_counts_as_changed() {
     assert!(!Fingerprint::holds(None, &path));
 }
 
+/// A record written before this change (ctime in the record, compared then): a hard-coded literal, so a
+/// later rename of a field fails here and not silently in a user's undo store.
 #[test]
-fn an_old_serialized_fingerprint_still_loads_and_holds_after_a_ctime_bump() {
+fn a_legacy_serialized_fingerprint_loads_and_holds_after_a_ctime_bump() {
     let (_dir, path) = file();
-    let json = serde_json::to_string(&Fingerprint::of(&path).unwrap()).unwrap();
-    assert!(json.contains("\"changed\""), "the field stays in the record: {json}");
-    let recorded: Fingerprint = serde_json::from_str(&json).unwrap();
+    let now = Fingerprint::of(&path).unwrap();
+    let meta = fs::metadata(&path).unwrap();
+    let modified = meta.modified().unwrap().duration_since(SystemTime::UNIX_EPOCH).unwrap();
+    let legacy = format!(
+        r#"{{"size":{},"modified":{{"secs_since_epoch":{},"nanos_since_epoch":{}}},"inode":{},"changed":[1700000000,5]}}"#,
+        meta.len(),
+        modified.as_secs(),
+        modified.subsec_nanos(),
+        std::os::unix::fs::MetadataExt::ino(&meta),
+    );
+    let recorded: Fingerprint = serde_json::from_str(&legacy).expect("legacy record loads");
+    assert!(recorded.same_file(&now));
     bump_ctime(&path);
     assert!(Fingerprint::holds(Some(&recorded), &path));
 }
