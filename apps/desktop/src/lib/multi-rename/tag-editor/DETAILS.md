@@ -303,9 +303,18 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   Run repairs them first, then the other ticked options. The Apply panel shows a notice with one example and a "Fix
   Czech characters" button when the evidence is strong (`view.mojibake.strong`), and holds Remove diacritics back until
   then (`èert` would become `eert`); nothing is ever repaired unasked. Method and limits: `crates/cmdr-tags/DETAILS.md`.
+- **Strip trailing dot and Pad numbers to N digits** (`PadNumbersControls`, in Find and replace and in Clean up's Text
+  group): one-shot steps on the values when the tool runs, never a stored state (the next run starts from what the tags
+  hold; padding again changes nothing). Pad brings every standalone number in the field (or only the first) to N digits:
+  `1` → `01`, `10` stays, `H2O`, `mp3`, `3.14`, `9:5`, `1/2` are left. The backend order in Clean up is Czech repair →
+  closing dot → padding → Greek → diacritics → NFC, so `èást` is repaired before any search and "Tasmansky cert" comes
+  out of the diacritics step last. In Find and replace the order is search/replace → closing dot → padding, and a step
+  may have an empty search when it only strips or pads.
 - **F4 saved lists**: `ReplacePanel` collects steps ("Add as step"), saves them by name (`tag-replace-presets.json`,
-  backend-seeded built-in "Czech part words → numbers"), and runs a list as `TagTextTool` `steps`: one edit, one ⌘Z.
-  Steps saved with all fields store `fields: null`, so a later new field is covered.
+  backend-seeded built-ins "Czech part words → numbers" and "Kapitola N. - část M. - X → Kapitola NN X - MM": drop a
+  closing dot, move the part to the end (`Kapitola 2. - část 1. - X` → `Kapitola 2 X - 1`), then pad every number to two
+  digits), and runs a list as `TagTextTool` `steps`: one edit, one ⌘Z. Steps saved with all fields store `fields: null`,
+  so a later new field is covered.
 - **Strings**: `multiRename.tags.*` in `messages/en/multiRename.json`; other locales hold untranslated skeletons (Czech
   comes with the Czech locale port). `sync-locale-keys.ts` copies a plural message's English branches only, so the extra
   CLDR categories i18n-plural asks for (`many` in es, fr, pt; `few` and `many` in ru, for

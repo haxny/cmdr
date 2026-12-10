@@ -116,7 +116,10 @@ re-reads or follows a file that something else renamed.
   diacritics, and take a scope like every other tool. The `Text` tool runs the Czech repair first (`mojibake_fields`, a
   list apart from `fields`: Comment and Description get repaired too, while the other options leave them), then
   Greek, diacritics, NFC. `view.mojibake` (`MojibakeSummary`, `cmdr_tags::mojibake_report` over the edited values) feeds
-  the Apply panel's notice (only when `strong`) and the Clean up preview; the repair is one undo step like any edit.
+  the Apply panel's notice (only when `strong`) and the Clean up preview; the repair is one undo step like any edit. `ReplaceStep` (and `Replace`, `Text`) take `strip_trailing_dot` and
+  `pad_numbers` (`cmdr_tags::tools::PadNumbers`), both `#[serde(default)]` so a list saved earlier still loads; a step
+  with an empty search only strips or pads. Built-in seeds are append-only (`SEEDS`): the chapter list is the second, an
+  existing install gets it once (`seedVersion` 1 → 2).
 - **`Cover.data` is `Arc<[u8]>`** so the on-disk and edited tags and every file given one cover share the bytes.
 - **Covers are hashed once per read, never per view.** `Loaded::cover_key` is taken in `read_entry` and, for a cover new
   to the session, in `store` (once per shared buffer, however many files get it); `view::build` and `same_cover` compare

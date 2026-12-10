@@ -17,7 +17,18 @@ vi.mock('#lib/tauri-commands/index.js', async (original) => ({ ...(await origina
 const CZECH = {
   id: 'czech',
   name: 'Czech part words → numbers',
-  steps: [{ fields: ['title'], search: 'x', replace: ' 01', caseSensitive: false, firstOnly: false, regex: true }],
+  steps: [
+    {
+      fields: ['title'],
+      search: 'x',
+      replace: ' 01',
+      caseSensitive: false,
+      firstOnly: false,
+      regex: true,
+      stripTrailingDot: false,
+      padNumbers: null,
+    },
+  ],
 }
 
 let cleanup: (() => void) | undefined
@@ -67,6 +78,8 @@ describe('ReplacePanel', () => {
         caseSensitive: false,
         firstOnly: false,
         regex: false,
+        stripTrailingDot: false,
+        padNumbers: null,
       },
       SCOPE,
     )
@@ -131,6 +144,32 @@ describe('ReplacePanel', () => {
     const { root } = await mountPanel()
     expect(root.querySelector('.search-option-tip')).not.toBeNull()
     expect(root.querySelector('.search-option-tip kbd')).toBeNull()
+  })
+
+  it('Strip trailing dot and Pad numbers to N digits go with the replacement, and either alone is enough to run', async () => {
+    const { root, tags } = await mountPanel()
+    expect(buttonNamed(root, 'Replace').disabled).toBe(true)
+    await click(boxNamed(root, 'Strip trailing dot'))
+    expect(buttonNamed(root, 'Replace').disabled).toBe(false)
+    await click(boxNamed(root, 'Pad numbers to N digits'))
+    await click(buttonNamed(root, 'Replace'))
+    expect(tags.textTool).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'replace',
+        search: '',
+        stripTrailingDot: true,
+        padNumbers: { digits: 2, scope: 'field' },
+      }),
+      SCOPE,
+    )
+  })
+
+  it('Pad numbers alone, unticked again, leaves Replace disabled', async () => {
+    const { root } = await mountPanel()
+    await click(boxNamed(root, 'Pad numbers to N digits'))
+    expect(buttonNamed(root, 'Replace').disabled).toBe(false)
+    await click(boxNamed(root, 'Pad numbers to N digits'))
+    expect(buttonNamed(root, 'Replace').disabled).toBe(true)
   })
 
   it('an empty search disables Replace', async () => {

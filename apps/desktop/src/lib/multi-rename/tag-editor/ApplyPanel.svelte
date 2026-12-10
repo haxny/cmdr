@@ -327,6 +327,8 @@
             kind: 'text',
             fields: [],
             mojibakeFields: fields,
+            stripTrailingDot: false,
+            padNumbers: null,
             greekToLatin: false,
             removeDiacritics: false,
             normalizeUnicode: false,

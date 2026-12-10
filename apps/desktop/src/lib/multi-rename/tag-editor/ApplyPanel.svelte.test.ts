@@ -180,6 +180,8 @@ describe('ApplyPanel', () => {
       kind: 'text',
       fields: [],
       mojibakeFields: ['title'],
+      stripTrailingDot: false,
+      padNumbers: null,
       greekToLatin: false,
       removeDiacritics: false,
       normalizeUnicode: false,

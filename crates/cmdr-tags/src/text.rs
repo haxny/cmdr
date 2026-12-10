@@ -2,6 +2,8 @@
 //! sentence/title case.
 
 use unicode_normalization::UnicodeNormalization;
+
+use crate::tools::{PadNumbers, PadScope};
 use unicode_normalization::char::is_combining_mark;
 
 /// `text` without diacritics on Latin and Greek letters: each such letter is
@@ -93,4 +95,62 @@ pub fn title_case(text: &str) -> String {
         starts_word = c == ' ' || (starts_word && !c.is_alphabetic());
     }
     out
+}
+
+/// `text` without a closing full stop (and the blanks around the end): `Poprava a Birgitta.` becomes
+/// `Poprava a Birgitta`. An ellipsis (`...` or `…`) is not a full stop and stays.
+pub fn strip_trailing_dot(text: &str) -> String {
+    let trimmed = text.trim_end();
+    match trimmed.strip_suffix('.') {
+        Some(rest) if !rest.ends_with('.') => rest.trim_end().to_string(),
+        _ => trimmed.to_string(),
+    }
+}
+
+/// `text` with its numbers brought to at least `pad.digits` digits by leading zeros (`1` becomes `01`, `10` stays),
+/// all of them or only the first. A number is a run of ASCII digits that stands alone: one touching a letter (`H2O`,
+/// `mp3`, `5x`) or joined to another number by `.`, `,`, `:` or `/` (a decimal, a time, a date, `3/12`) is left, and
+/// with [`PadScope::First`] the first run decides: when it is left, nothing is padded. A one-shot step on the values,
+/// never a stored state.
+pub fn pad_numbers(text: &str, pad: PadNumbers) -> String {
+    let width = usize::from(pad.digits.min(9));
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len() + 4);
+    let mut at = 0;
+    let mut seen_number = false;
+    while at < chars.len() {
+        if !chars[at].is_ascii_digit() {
+            out.push(chars[at]);
+            at += 1;
+            continue;
+        }
+        let start = at;
+        while at < chars.len() && chars[at].is_ascii_digit() {
+            at += 1;
+        }
+        let first = !seen_number;
+        seen_number = true;
+        let wanted = width > at - start && (pad.scope == PadScope::Field || first) && stands_alone(&chars, start, at);
+        if wanted {
+            out.extend(std::iter::repeat_n('0', width - (at - start)));
+        }
+        out.extend(&chars[start..at]);
+    }
+    out
+}
+
+/// Whether the digit run `chars[start..end]` is a number of its own: no letter touches it, and no `.` `,` `:` `/`
+/// joins it to another digit.
+fn stands_alone(chars: &[char], start: usize, end: usize) -> bool {
+    let joins = |at: Option<usize>, beyond: Option<usize>| {
+        let sep = at.and_then(|i| chars.get(i));
+        let next = beyond.and_then(|i| chars.get(i));
+        sep.is_some_and(|c| matches!(c, '.' | ',' | ':' | '/')) && next.is_some_and(char::is_ascii_digit)
+    };
+    let before = start.checked_sub(1).map(|i| chars[i]);
+    let after = chars.get(end).copied();
+    let touches_letter = before.is_some_and(char::is_alphabetic) || after.is_some_and(char::is_alphabetic);
+    let joined_before = joins(start.checked_sub(1), start.checked_sub(2));
+    let joined_after = joins(Some(end), Some(end + 1));
+    !touches_letter && !joined_before && !joined_after
 }

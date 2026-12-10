@@ -28,6 +28,28 @@ pub enum CaseTool {
     Upper,
 }
 
+/// Which numbers [`crate::text::pad_numbers`] pads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum PadScope {
+    /// Every number in the value.
+    Field,
+    /// Only the first number in the value.
+    First,
+}
+
+/// "Pad numbers to N digits": a one-shot step on tag values, never a stored state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PadNumbers {
+    /// The width to bring numbers to (1 to 9); shorter numbers get leading zeros, longer ones stay.
+    pub digits: u8,
+    /// Which numbers.
+    pub scope: PadScope,
+}
+
 /// Every tool as one serializable value, so the app and the MCP server share one tool set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]

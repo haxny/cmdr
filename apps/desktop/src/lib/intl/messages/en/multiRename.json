@@ -1902,6 +1902,30 @@
   "@multiRename.tags.tools.text.fixMojibakeSamples": {
     "description": "Accessible label of the list of before and after examples under the Fix broken Czech characters checkbox in the tag editor's Clean up dialog."
   },
+  "multiRename.tags.tools.text.stripDot": "Strip trailing dot",
+  "@multiRename.tags.tools.text.stripDot": {
+    "description": "Checkbox in the tag editor's Clean up dialog (Text options) and in Find and replace: removes a full stop at the very end of each value, so “Poprava a Birgitta.” becomes “Poprava a Birgitta”. A closing ellipsis (three dots) stays."
+  },
+  "multiRename.tags.tools.text.padNumbers": "Pad numbers to N digits",
+  "@multiRename.tags.tools.text.padNumbers": {
+    "description": "Checkbox in the tag editor's Clean up dialog (Text options) and in Find and replace: gives the numbers in each value the same number of digits by adding leading zeros (1 becomes 01, 10 stays 10). N is chosen in the box next to it. It is a one-time step when the tool runs, not a saved setting."
+  },
+  "multiRename.tags.tools.text.padDigits": "Number of digits",
+  "@multiRename.tags.tools.text.padDigits": {
+    "description": "Accessible label of the box (1 to 9) next to the Pad numbers to N digits checkbox in the tag editor: the width the numbers are padded to."
+  },
+  "multiRename.tags.tools.text.padScope": "Which numbers to pad",
+  "@multiRename.tags.tools.text.padScope": {
+    "description": "Accessible label of the choice next to the Pad numbers to N digits checkbox in the tag editor: pad every number in the value, or only the first one."
+  },
+  "multiRename.tags.tools.text.padScopeField": "Every number in the field",
+  "@multiRename.tags.tools.text.padScopeField": {
+    "description": "Choice next to the Pad numbers to N digits checkbox in the tag editor: pad every number in the value (a number touching letters, like H2O, or part of a decimal or date is left alone)."
+  },
+  "multiRename.tags.tools.text.padScopeFirst": "Only the first number",
+  "@multiRename.tags.tools.text.padScopeFirst": {
+    "description": "Choice next to the Pad numbers to N digits checkbox in the tag editor: pad only the first number in the value."
+  },
   "multiRename.tags.mojibake.warning": "Broken Czech characters in: {fields}, for example “{before}” should be “{after}”.",
   "@multiRename.tags.mojibake.warning": {
     "description": "Shown in the tag editor window above the Write button when some tag values look like Czech text with wrong letters (Windows-1250 text read as Latin-1). Never fixed on its own: a button beside it offers the repair.",

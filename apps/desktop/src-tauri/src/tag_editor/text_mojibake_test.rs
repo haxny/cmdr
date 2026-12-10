@@ -18,6 +18,8 @@ fn fix(fields: &[TagField], diacritics: bool) -> TagTextTool {
     TagTextTool::Text {
         fields: fields.to_vec(),
         mojibake_fields: fields.to_vec(),
+        strip_trailing_dot: false,
+        pad_numbers: None,
         greek_to_latin: false,
         remove_diacritics: diacritics,
         normalize_unicode: false,

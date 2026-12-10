@@ -54,6 +54,8 @@ vi.mock('#lib/app-status-store.js', () => ({
   saveTagNumbering: vi.fn(() => Promise.resolve()),
   loadTagWriteKind: vi.fn(() => Promise.resolve(null)),
   saveTagWriteKind: vi.fn(() => Promise.resolve()),
+  loadTagTrackColumns: vi.fn(() => Promise.resolve({})),
+  saveTagTrackColumns: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
   getFileSizeFormat: () => 'binary',

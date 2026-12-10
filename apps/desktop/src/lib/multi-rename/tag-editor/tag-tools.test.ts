@@ -32,12 +32,21 @@ describe('tag-tools', () => {
   })
 
   it('the Text tool sends the ticked options on the chosen fields, and nothing while none is ticked', () => {
-    const off = { fixMojibake: false, greekToLatin: false, removeDiacritics: false, normalizeUnicode: false }
+    const off = {
+      fixMojibake: false,
+      stripTrailingDot: false,
+      padNumbers: null,
+      greekToLatin: false,
+      removeDiacritics: false,
+      normalizeUnicode: false,
+    }
     expect(textTool(off, ['title'])).toBeNull()
     expect(textTool({ ...off, normalizeUnicode: true }, ['title', 'album'])).toEqual({
       kind: 'text',
       fields: ['title', 'album'],
       mojibakeFields: [],
+      stripTrailingDot: false,
+      padNumbers: null,
       greekToLatin: false,
       removeDiacritics: false,
       normalizeUnicode: true,
@@ -45,14 +54,43 @@ describe('tag-tools', () => {
   })
 
   it('the Czech repair alone is a run, and it names its own fields (Comment too), apart from the diacritics fields', () => {
-    const off = { fixMojibake: false, greekToLatin: false, removeDiacritics: false, normalizeUnicode: false }
+    const off = {
+      fixMojibake: false,
+      stripTrailingDot: false,
+      padNumbers: null,
+      greekToLatin: false,
+      removeDiacritics: false,
+      normalizeUnicode: false,
+    }
     expect(textTool({ ...off, fixMojibake: true }, DIACRITICS_FIELDS, TAG_FIELDS)).toEqual({
       kind: 'text',
       fields: [...DIACRITICS_FIELDS],
       mojibakeFields: [...TAG_FIELDS],
+      stripTrailingDot: false,
+      padNumbers: null,
       greekToLatin: false,
       removeDiacritics: false,
       normalizeUnicode: false,
+    })
+  })
+
+  it('stripping a closing dot or padding numbers alone is a run too', () => {
+    const off = {
+      fixMojibake: false,
+      stripTrailingDot: false,
+      padNumbers: null,
+      greekToLatin: false,
+      removeDiacritics: false,
+      normalizeUnicode: false,
+    }
+    expect(textTool({ ...off, stripTrailingDot: true }, ['title'])).toMatchObject({
+      kind: 'text',
+      stripTrailingDot: true,
+      padNumbers: null,
+    })
+    expect(textTool({ ...off, padNumbers: { digits: 2, scope: 'first' } }, ['title'])).toMatchObject({
+      kind: 'text',
+      padNumbers: { digits: 2, scope: 'first' },
     })
   })
 

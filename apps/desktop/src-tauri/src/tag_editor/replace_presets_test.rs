@@ -5,6 +5,8 @@ use super::replace_presets::{
 };
 use super::text_tools::ReplaceStep;
 
+const CHAPTER_PRESET: &str = "Kapitola N. - část M. - X → Kapitola NN X - MM";
+
 fn step(search: &str) -> ReplaceStep {
     ReplaceStep {
         fields: None,
@@ -13,6 +15,8 @@ fn step(search: &str) -> ReplaceStep {
         case_sensitive: false,
         first_only: false,
         regex: false,
+        strip_trailing_dot: false,
+        pad_numbers: None,
     }
 }
 
@@ -74,11 +78,25 @@ fn the_built_in_goes_in_once_and_a_deleted_one_stays_deleted() {
         seed_version: 0,
     };
     assert!(seed_in(&mut list, MAX_PRESETS));
-    assert_eq!(names(&list.entries), ["Mine", "Czech part words → numbers"]);
+    assert_eq!(
+        names(&list.entries),
+        ["Mine", "Czech part words → numbers", CHAPTER_PRESET]
+    );
     assert_eq!(list.entries[1].steps.len(), 21);
-    list.entries.pop();
+    list.entries.truncate(1);
     assert!(!seed_in(&mut list, MAX_PRESETS), "already at the current version");
     assert_eq!(names(&list.entries), ["Mine"]);
+}
+
+#[test]
+fn an_install_that_took_the_first_built_in_gets_the_chapter_one_once() {
+    let mut list = PresetList {
+        entries: vec![preset("1", "Mine")],
+        seed_version: 1,
+    };
+    assert!(seed_in(&mut list, MAX_PRESETS));
+    assert_eq!(names(&list.entries), ["Mine", CHAPTER_PRESET]);
+    assert!(!seed_in(&mut list, MAX_PRESETS));
 }
 
 #[test]
@@ -88,8 +106,8 @@ fn a_user_list_with_the_built_ins_name_is_not_doubled() {
         seed_version: 0,
     };
     seed_in(&mut list, MAX_PRESETS);
-    assert_eq!(list.entries.len(), 1);
-    assert_eq!(list.seed_version, 1);
+    assert_eq!(names(&list.entries), ["czech part words → numbers", CHAPTER_PRESET]);
+    assert_eq!(list.seed_version, 2);
 }
 
 #[test]
@@ -99,13 +117,16 @@ fn lists_and_the_seed_version_survive_a_restart() {
     let store = ReplacePresetStore::new();
     store.load_at(&path);
     let after = store.edit_at(Some(&path), "a seed", |list| seed_in(list, MAX_PRESETS));
-    assert_eq!(after.len(), 1);
+    assert_eq!(after.len(), 2);
     store.edit_at(Some(&path), "a save", |list| {
         save_in(&mut list.entries, preset("m", "Mine"), MAX_PRESETS).is_ok()
     });
     store.edit_at(Some(&path), "a delete", |list| {
-        let id = list.entries[0].id.clone();
-        delete_in(&mut list.entries, &id)
+        let ids: Vec<String> = list.entries.iter().take(2).map(|p| p.id.clone()).collect();
+        for id in &ids {
+            delete_in(&mut list.entries, id);
+        }
+        !ids.is_empty()
     });
 
     let reopened = ReplacePresetStore::new();

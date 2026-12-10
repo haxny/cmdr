@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_media_meta::MediaFacts;
+use cmdr_tags::tools::PadNumbers;
 use cmdr_tags::{FileTags, TagField};
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
@@ -28,24 +29,67 @@ pub struct ReplaceStep {
     pub case_sensitive: bool,
     pub first_only: bool,
     pub regex: bool,
+    /// After the replacement, drops a closing full stop (not an ellipsis). Absent in a list saved before it existed.
+    #[serde(default)]
+    pub strip_trailing_dot: bool,
+    /// After that, brings the numbers to N digits (`1` to `01`): a one-shot step on the value, never stored state.
+    #[serde(default)]
+    pub pad_numbers: Option<PadNumbers>,
+}
+
+/// A step ready to run: the search compiled (an empty search is no search, so a step may only strip or pad).
+struct CompiledStep {
+    fields: Option<Vec<TagField>>,
+    search: Option<CompiledTransform>,
+    strip_trailing_dot: bool,
+    pad_numbers: Option<PadNumbers>,
 }
 
 impl ReplaceStep {
-    fn compile(&self) -> Result<CompiledTransform, TagEditorError> {
-        Transform {
-            replace: Some(Replace {
-                search: self.search.clone(),
-                replace: self.replace.clone(),
-                case_sensitive: self.case_sensitive,
-                first_only: self.first_only,
-                include_extension: false,
-                regex: self.regex,
-                substitute: false,
-            }),
-            ..Transform::default()
+    fn compile(&self) -> Result<CompiledStep, TagEditorError> {
+        let search = if self.search.is_empty() {
+            None
+        } else {
+            Some(
+                Transform {
+                    replace: Some(Replace {
+                        search: self.search.clone(),
+                        replace: self.replace.clone(),
+                        case_sensitive: self.case_sensitive,
+                        first_only: self.first_only,
+                        include_extension: false,
+                        regex: self.regex,
+                        substitute: false,
+                    }),
+                    ..Transform::default()
+                }
+                .compile()
+                .map_err(|_| TagEditorError::BadRegex)?,
+            )
+        };
+        Ok(CompiledStep {
+            fields: self.fields.clone(),
+            search,
+            strip_trailing_dot: self.strip_trailing_dot,
+            pad_numbers: self.pad_numbers,
+        })
+    }
+}
+
+impl CompiledStep {
+    /// The value after the replacement, the closing dot's removal, and the padding, in that order.
+    fn apply(&self, value: &str) -> String {
+        let mut text = self
+            .search
+            .as_ref()
+            .map_or_else(|| value.to_string(), |search| search.apply(value, "").0);
+        if self.strip_trailing_dot {
+            text = cmdr_tags::text::strip_trailing_dot(&text);
         }
-        .compile()
-        .map_err(|_| TagEditorError::BadRegex)
+        if let Some(pad) = self.pad_numbers {
+            text = cmdr_tags::text::pad_numbers(&text, pad);
+        }
+        text
     }
 }
 
@@ -64,9 +108,15 @@ pub enum TagTextTool {
         case_sensitive: bool,
         first_only: bool,
         regex: bool,
+        /// After the replacement, drops a closing full stop. An empty `search` then replaces nothing.
+        #[serde(default)]
+        strip_trailing_dot: bool,
+        /// After that, pads the numbers to N digits (one-shot, not stored).
+        #[serde(default)]
+        pad_numbers: Option<PadNumbers>,
     },
     /// Runs `steps` one after another over every track, as ONE edit (one undo step). Each step is
-    /// `Replace`; all of them compile first, and one that doesn't is `BadRegex` with nothing changed.
+    /// `Replace` (with its optional closing-dot strip and number padding); all of them compile first, and one that doesn't is `BadRegex` with nothing changed.
     Steps { steps: Vec<ReplaceStep> },
     /// Rebuilds `field` from a Multi-Rename `mask`. `[N]` is the field's current FIRST value (a
     /// multi-value field loses its other values: the whole field becomes the one rendered value),
@@ -82,6 +132,12 @@ pub enum TagTextTool {
         /// Fields to repair Czech text in that was read from Windows-1250 bytes as Latin-1 (`èert` to `čert`);
         /// empty for no repair. Runs first, so the other options see the repaired text.
         mojibake_fields: Vec<TagField>,
+        /// Drops a closing full stop (not an ellipsis) from each value, before the padding.
+        #[serde(default)]
+        strip_trailing_dot: bool,
+        /// Pads the numbers to N digits (one-shot, not stored), before Greek, diacritics and NFC.
+        #[serde(default)]
+        pad_numbers: Option<PadNumbers>,
         greek_to_latin: bool,
         remove_diacritics: bool,
         normalize_unicode: bool,
@@ -98,6 +154,8 @@ pub fn run(session_id: &str, tool: TagTextTool, scope: Option<Vec<String>>) -> R
             case_sensitive,
             first_only,
             regex,
+            strip_trailing_dot,
+            pad_numbers,
         } => {
             let step = ReplaceStep {
                 fields: Some(fields),
@@ -106,22 +164,16 @@ pub fn run(session_id: &str, tool: TagTextTool, scope: Option<Vec<String>>) -> R
                 case_sensitive,
                 first_only,
                 regex,
+                strip_trailing_dot,
+                pad_numbers,
             };
             let compiled = step.compile()?;
-            let fields = step.fields;
-            edit_scoped(session_id, scope, move |_, before, _| {
-                Ok(replace_in(before, fields.as_deref(), &compiled))
-            })
+            edit_scoped(session_id, scope, move |_, before, _| Ok(replace_in(before, &compiled)))
         }
         TagTextTool::Steps { steps } => {
-            let compiled = steps
-                .iter()
-                .map(|step| step.compile().map(|compiled| (step.fields.clone(), compiled)))
-                .collect::<Result<Vec<_>, _>>()?;
+            let compiled = compile_steps(&steps)?;
             edit_scoped(session_id, scope, move |_, before, _| {
-                Ok(compiled.iter().fold(before.to_vec(), |files, (fields, compiled)| {
-                    replace_in(&files, fields.as_deref(), compiled)
-                }))
+                Ok(apply_compiled(before, &compiled))
             })
         }
         TagTextTool::Format { field, mask } => {
@@ -133,12 +185,20 @@ pub fn run(session_id: &str, tool: TagTextTool, scope: Option<Vec<String>>) -> R
         TagTextTool::Text {
             fields,
             mojibake_fields,
+            strip_trailing_dot,
+            pad_numbers,
             greek_to_latin,
             remove_diacritics,
             normalize_unicode,
         } => edit_scoped(session_id, scope, move |_, before, _| {
             let clean = |value: &str| {
                 let mut text = value.to_string();
+                if strip_trailing_dot {
+                    text = cmdr_tags::text::strip_trailing_dot(&text);
+                }
+                if let Some(pad) = pad_numbers {
+                    text = cmdr_tags::text::pad_numbers(&text, pad);
+                }
                 if greek_to_latin {
                     text = crate::multi_rename::transliterate::greek_to_latin(&text);
                 }
@@ -172,18 +232,39 @@ fn map_values(files: &[FileTags], fields: &[TagField], clean: impl Fn(&str) -> S
         .collect()
 }
 
+/// Every step compiled, or `BadRegex` for the first that won't.
+fn compile_steps(steps: &[ReplaceStep]) -> Result<Vec<CompiledStep>, TagEditorError> {
+    steps.iter().map(ReplaceStep::compile).collect()
+}
+
+/// `files` after each compiled step in turn, the next seeing the last's result.
+fn apply_compiled(files: &[FileTags], steps: &[CompiledStep]) -> Vec<FileTags> {
+    steps
+        .iter()
+        .fold(files.to_vec(), |files, step| replace_in(&files, step))
+}
+
+/// `files` after `steps`, in memory: what a saved list does to a session's tags.
+#[cfg(test)]
+pub(super) fn apply_steps(files: &[FileTags], steps: &[ReplaceStep]) -> Result<Vec<FileTags>, TagEditorError> {
+    Ok(apply_compiled(files, &compile_steps(steps)?))
+}
+
 /// `files` with the search run over each value of `fields`, dropping values that end up empty.
-fn replace_in(files: &[FileTags], fields: Option<&[TagField]>, compiled: &CompiledTransform) -> Vec<FileTags> {
+fn replace_in(files: &[FileTags], step: &CompiledStep) -> Vec<FileTags> {
     files
         .iter()
         .map(|file| {
             let mut out = file.clone();
-            let listed: Vec<TagField> = fields.map_or_else(|| file.fields.keys().copied().collect(), <[_]>::to_vec);
+            let listed: Vec<TagField> = step
+                .fields
+                .as_deref()
+                .map_or_else(|| file.fields.keys().copied().collect(), <[_]>::to_vec);
             for field in &listed {
                 if let Some(values) = out.fields.get_mut(field) {
                     *values = values
                         .iter()
-                        .map(|value| compiled.apply(value, "").0)
+                        .map(|value| step.apply(value))
                         .filter(|value| !value.is_empty())
                         .collect();
                     if values.is_empty() {

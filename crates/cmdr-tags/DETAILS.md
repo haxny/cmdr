@@ -163,6 +163,14 @@ the preview).
 - **Write**: the repaired text is written like any text (ID3v2.3 as UTF-16 via lofty), covered by `mojibake_test` (a
   synthetic Latin-1 MP3: read, repair, write, read back, a second run changes nothing).
 
+## Closing dot and number padding (`text.rs`)
+
+`strip_trailing_dot` removes one closing full stop (and blanks at the end); `...` and `…` stay. `pad_numbers` brings
+standalone ASCII-digit numbers to at least N digits (1 to 9) with leading zeros, every one (`PadScope::Field`) or only
+the first (`First`); a number touching a letter or joined to another by `. , : /` is not standalone and is left, and
+with `First` the first digit run decides (left means nothing is padded). Both are pure one-shot steps; the app runs them
+from `TagTextTool` (`Replace`, `Steps`, `Text`), never as stored state.
+
 ## Damaged cover marker (`damaged_cover.rs`)
 
 An MP4 `covr` `data` box whose type indicator starts with a non-zero byte (`ff fd 00 0d` for `00 00 00 0d`) is skipped

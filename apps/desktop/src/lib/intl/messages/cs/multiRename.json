@@ -1567,6 +1567,30 @@
   "@multiRename.tags.tools.text.fixMojibakeSamples": {
     "sourceHash": "d542f99"
   },
+  "multiRename.tags.tools.text.stripDot": "Odstranit koncovou tečku",
+  "@multiRename.tags.tools.text.stripDot": {
+    "sourceHash": "ba9c2a4"
+  },
+  "multiRename.tags.tools.text.padNumbers": "Doplnit čísla nulami na N číslic",
+  "@multiRename.tags.tools.text.padNumbers": {
+    "sourceHash": "0fc46c0"
+  },
+  "multiRename.tags.tools.text.padDigits": "Počet číslic",
+  "@multiRename.tags.tools.text.padDigits": {
+    "sourceHash": "6523ac8"
+  },
+  "multiRename.tags.tools.text.padScope": "Která čísla doplnit",
+  "@multiRename.tags.tools.text.padScope": {
+    "sourceHash": "1c38122"
+  },
+  "multiRename.tags.tools.text.padScopeField": "Každé číslo v poli",
+  "@multiRename.tags.tools.text.padScopeField": {
+    "sourceHash": "5bd4169"
+  },
+  "multiRename.tags.tools.text.padScopeFirst": "Jen první číslo",
+  "@multiRename.tags.tools.text.padScopeFirst": {
+    "sourceHash": "95227c5"
+  },
   "multiRename.tags.mojibake.warning": "Rozbitá čeština v polích: {fields}, například „{before}“ má být „{after}“.",
   "@multiRename.tags.mojibake.warning": {
     "sourceHash": "36ce4e8"

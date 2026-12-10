@@ -12,7 +12,7 @@
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { formatUnitList } from '#lib/intl/list-format.js'
-    import type { CaseTool, TagField, TagTool } from '#lib/ipc/bindings.js'
+    import type { CaseTool, PadNumbers, TagField, TagTool } from '#lib/ipc/bindings.js'
     import Button from '#lib/ui/Button.svelte'
     import Checkbox from '#lib/ui/Checkbox.svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
@@ -21,6 +21,7 @@
     import FormatPanel from './FormatPanel.svelte'
     import NamePatternPanel from './NamePatternPanel.svelte'
     import NumberingDialog from './NumberingDialog.svelte'
+    import PadNumbersControls from './PadNumbersControls.svelte'
     import ReplacePanel from './ReplacePanel.svelte'
     import type { TagEditorState } from './tag-editor-state.svelte'
     import {
@@ -101,7 +102,7 @@
 
     /** The Clean up dialog's Text group: Remove diacritics on all fields but Comment and Description is the default. */
     const ALL_FIELDS = 'all'
-    let textOptions = $state<TextOptions>({ fixMojibake: false, greekToLatin: false, removeDiacritics: true, normalizeUnicode: false })
+    let textOptions = $state<TextOptions>({ fixMojibake: false, stripTrailingDot: false, padNumbers: null, greekToLatin: false, removeDiacritics: true, normalizeUnicode: false })
     let textChoice = $state(ALL_FIELDS)
     let textFailed = $state(false)
     const textFieldItems = $derived([
@@ -193,6 +194,10 @@
                             {/if}
                         </div>
                     {/if}
+                    <Checkbox checked={textOptions.stripTrailingDot} onCheckedChange={(on: boolean) => { textOptions = { ...textOptions, stripTrailingDot: on } }}>
+                        {tString('multiRename.tags.tools.text.stripDot')}
+                    </Checkbox>
+                    <PadNumbersControls value={textOptions.padNumbers} onChange={(padNumbers: PadNumbers | null) => { textOptions = { ...textOptions, padNumbers } }} />
                     <Checkbox checked={textOptions.greekToLatin} onCheckedChange={(on: boolean) => { textOptions = { ...textOptions, greekToLatin: on } }}>
                         {tString('multiRename.greekToLatin')}
                     </Checkbox>

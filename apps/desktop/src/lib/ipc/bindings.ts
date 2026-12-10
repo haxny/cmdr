@@ -8288,6 +8288,21 @@ export type CaseChange =
   // Every word's first letter upper, the rest lower.
   | 'words'
 
+// "Pad numbers to N digits": a one-shot step on tag values, never a stored state.
+export type PadNumbers = {
+  // The width to bring numbers to (1 to 9); shorter numbers get leading zeros, longer ones stay.
+  digits: number
+  // Which numbers.
+  scope: PadScope
+}
+
+// Which numbers [`crate::text::pad_numbers`] pads.
+export type PadScope =
+  // Every number in the value.
+  | 'field'
+  // Only the first number in the value.
+  | 'first'
+
 // How [`change_case`] rewrites a value.
 export type CaseTool =
   // First letter upper, the rest lower.
@@ -18048,6 +18063,10 @@ export type ReplaceStep = {
   caseSensitive: boolean
   firstOnly: boolean
   regex: boolean
+  // After the replacement, drops a closing full stop (not an ellipsis). Absent in a list saved before it existed.
+  stripTrailingDot: boolean
+  // After that, brings the numbers to N digits (`1` to `01`): a one-shot step on the value, never stored state.
+  padNumbers: PadNumbers | null
 }
 
 /**
@@ -22730,6 +22749,10 @@ export type TagTextTool =
       caseSensitive: boolean
       firstOnly: boolean
       regex: boolean
+      // After the replacement, drops a closing full stop. An empty `search` then replaces nothing.
+      stripTrailingDot: boolean
+      // After that, pads the numbers to N digits (one-shot, not stored).
+      padNumbers: PadNumbers | null
     }
   /**
    *  Runs `steps` one after another over every track, as ONE edit (one undo step). Each step is
@@ -22755,6 +22778,10 @@ export type TagTextTool =
       // Fields to repair Czech text in that was read from Windows-1250 bytes as Latin-1 (`èert` to `čert`);
       // empty for no repair. Runs first, so the other options see the repaired text.
       mojibakeFields: TagField[]
+      // Drops a closing full stop (not an ellipsis) from each value, before the padding.
+      stripTrailingDot: boolean
+      // Pads the numbers to N digits (one-shot, not stored), before Greek, diacritics and NFC.
+      padNumbers: PadNumbers | null
       greekToLatin: boolean
       removeDiacritics: boolean
       normalizeUnicode: boolean

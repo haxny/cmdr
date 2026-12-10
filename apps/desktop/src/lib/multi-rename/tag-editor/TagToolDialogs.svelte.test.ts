@@ -123,6 +123,8 @@ describe('TagToolDialogs', () => {
         kind: 'text',
         fields: [...DIACRITICS_FIELDS],
         mojibakeFields: [],
+        stripTrailingDot: false,
+        padNumbers: null,
         greekToLatin: false,
         removeDiacritics: true,
         normalizeUnicode: false,
@@ -144,6 +146,8 @@ describe('TagToolDialogs', () => {
         kind: 'text',
         fields: [...DIACRITICS_FIELDS],
         mojibakeFields: [],
+        stripTrailingDot: false,
+        padNumbers: null,
         greekToLatin: true,
         removeDiacritics: true,
         normalizeUnicode: true,
@@ -172,6 +176,29 @@ describe('TagToolDialogs', () => {
         kind: 'text',
         fields: ['comment'],
         mojibakeFields: [],
+        stripTrailingDot: false,
+        padNumbers: null,
+        greekToLatin: false,
+        removeDiacritics: true,
+        normalizeUnicode: false,
+      },
+      SCOPE,
+    )
+  })
+
+  it('Clean up’s Strip trailing dot and Pad numbers go in the same run, before the diacritics step', async () => {
+    const { fake } = await mountTool('cleanUp')
+    boxNamed(document.body, 'Strip trailing dot').click()
+    boxNamed(document.body, 'Pad numbers to N digits').click()
+    await tick()
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(
+      {
+        kind: 'text',
+        fields: [...DIACRITICS_FIELDS],
+        mojibakeFields: [],
+        stripTrailingDot: true,
+        padNumbers: { digits: 2, scope: 'field' },
         greekToLatin: false,
         removeDiacritics: true,
         normalizeUnicode: false,
@@ -196,6 +223,8 @@ describe('TagToolDialogs', () => {
         kind: 'text',
         fields: [...DIACRITICS_FIELDS],
         mojibakeFields: [...TAG_FIELDS],
+        stripTrailingDot: false,
+        padNumbers: null,
         greekToLatin: false,
         removeDiacritics: true,
         normalizeUnicode: false,
@@ -230,6 +259,8 @@ describe('TagToolDialogs', () => {
         kind: 'text',
         fields: ['comment'],
         mojibakeFields: ['comment'],
+        stripTrailingDot: false,
+        padNumbers: null,
         greekToLatin: false,
         removeDiacritics: false,
         normalizeUnicode: false,

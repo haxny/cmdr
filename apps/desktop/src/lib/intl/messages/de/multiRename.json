@@ -1560,6 +1560,30 @@
   "@multiRename.tags.tools.text.fixMojibakeSamples": {
     "sourceHash": "d542f99"
   },
+  "multiRename.tags.tools.text.stripDot": "Strip trailing dot",
+  "@multiRename.tags.tools.text.stripDot": {
+    "sourceHash": "ba9c2a4"
+  },
+  "multiRename.tags.tools.text.padNumbers": "Pad numbers to N digits",
+  "@multiRename.tags.tools.text.padNumbers": {
+    "sourceHash": "0fc46c0"
+  },
+  "multiRename.tags.tools.text.padDigits": "Number of digits",
+  "@multiRename.tags.tools.text.padDigits": {
+    "sourceHash": "6523ac8"
+  },
+  "multiRename.tags.tools.text.padScope": "Which numbers to pad",
+  "@multiRename.tags.tools.text.padScope": {
+    "sourceHash": "1c38122"
+  },
+  "multiRename.tags.tools.text.padScopeField": "Every number in the field",
+  "@multiRename.tags.tools.text.padScopeField": {
+    "sourceHash": "5bd4169"
+  },
+  "multiRename.tags.tools.text.padScopeFirst": "Only the first number",
+  "@multiRename.tags.tools.text.padScopeFirst": {
+    "sourceHash": "95227c5"
+  },
   "multiRename.tags.mojibake.warning": "Broken Czech characters in: {fields}, for example “{before}” should be “{after}”.",
   "@multiRename.tags.mojibake.warning": {
     "sourceHash": "36ce4e8"
