@@ -73,12 +73,15 @@ pub enum TagTextTool {
     /// `[=tag.album]` and the like read the file's other fields. A file whose mask has no value
     /// for it (a `FieldGap`) is left unchanged; the result is trimmed, and an empty one removes the field.
     Format { field: TagField, mask: String },
-    /// Runs the ticked Multi-Rename text options over every value of each listed field, in
-    /// Multi-Rename's order: Greek to Latin, Remove diacritics, Normalize Unicode (NFC), so the
+    /// Runs the ticked Multi-Rename text options over every value of each listed field, after the Czech repair
+    /// (`mojibake_fields`), in Multi-Rename's order: Greek to Latin, Remove diacritics, Normalize Unicode (NFC), so the
     /// results match file renames. Fields not listed (Comment and Description by default in the
     /// UI) are untouched.
     Text {
         fields: Vec<TagField>,
+        /// Fields to repair Czech text in that was read from Windows-1250 bytes as Latin-1 (`èert` to `čert`);
+        /// empty for no repair. Runs first, so the other options see the repaired text.
+        mojibake_fields: Vec<TagField>,
         greek_to_latin: bool,
         remove_diacritics: bool,
         normalize_unicode: bool,
@@ -129,6 +132,7 @@ pub fn run(session_id: &str, tool: TagTextTool, scope: Option<Vec<String>>) -> R
         }
         TagTextTool::Text {
             fields,
+            mojibake_fields,
             greek_to_latin,
             remove_diacritics,
             normalize_unicode,
@@ -146,7 +150,8 @@ pub fn run(session_id: &str, tool: TagTextTool, scope: Option<Vec<String>>) -> R
                 }
                 text
             };
-            Ok(map_values(before, &fields, clean))
+            let repaired = cmdr_tags::tools::fix_mojibake(before, &mojibake_fields);
+            Ok(map_values(&repaired, &fields, clean))
         }),
     }
 }

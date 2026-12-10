@@ -26,6 +26,7 @@ export const PANEL_VIEW: TagEditorView = {
   diacritics: [],
   badDates: 0,
   damagedCovers: 0,
+  mojibake: { fields: [], count: 0, strong: false, samples: [] },
   emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
@@ -91,6 +92,7 @@ export function fakeState(view: TagEditorView = PANEL_VIEW, reports: TagApplyRep
     sideFileChanges: vi.fn(() => Promise.resolve({ ok: true as const, value: [] as SideFileChange[] })),
     apply: vi.fn(() => Promise.resolve({ ok: true as const, value: queue.shift() ?? applyReport() })),
     tool: vi.fn(() => Promise.resolve()),
+    textTool: vi.fn(() => Promise.resolve()),
     reload: vi.fn(() => Promise.resolve()),
     undo: vi.fn(() =>
       Promise.resolve({ ok: true as const, value: { restored: [], missing: [], changed: [], failed: [] } }),

@@ -138,6 +138,31 @@ The read-back exists because lofty 0.25.4's `replace_range` truncates to `old_le
 `start + new_len` when the edited range ends at EOF and shrinks: a FLAC whose metadata runs to the end of the file came
 out cut mid-STREAMINFO (verified in `write_test::corrupting_save_is_refused`, 2026-10-26).
 
+## Broken Czech characters (`mojibake.rs`)
+
+A Windows tagger wrote Czech text as Windows-1250 bytes into an ID3v2.3 frame labelled Latin-1 (encoding byte 0). lofty
+reads such a frame as Latin-1, so the tag holds `èert` for `čert`, `pøezdívaný` for `přezdívaný`, and C1 controls where
+`š ž ť` were (or `š ž` themselves, when some other layer reads the bytes as Windows-1252). The BYTES are what the tagger
+wrote and the label lies; nothing in the frame says so, and plenty of real Latin-1 text (`très`, `Nesbø`, `Åsa`) decodes
+to plausible-looking Czech too. So **the reader never guesses** (a guess would corrupt right files and the
+safe-overwrite read-back would then compare against the wrong text); the repair is a user-run step, `fix_czech_mojibake`
+(text in, text out; `tools::fix_mojibake` over fields) and `mojibake_report` (what it would change, for the notice and
+the preview).
+
+- **Method**: each char back to its byte (U+0000-FF as is; Windows-1252's letters for 0x80-0x9F), the bytes decoded as
+  Windows-1250. Answers only when every char that changed is a Czech letter (`čďěňřšťůž` and capitals) or typographic
+  punctuation, at least one is a Czech letter, nothing is above Latin-1 (other than those 1252 letters), and no byte is
+  undefined in 1250. `à` (decodes to Slovak `ŕ`), `Å` (`Ĺ`), `£` (`Ł`), Greek, CJK refuse the whole value. A value whose
+  only evidence is `ø`/`Ø` (Nordic names) must read as Czech around its `ř` (a vowel or `p t k b d h c m v z s č`
+  before, a vowel after): `Nesbø`, `Ørsted`, `Bjørn` stay, `pøíklad` is repaired. Known miss: a Nordic name like `Søren`
+  passes (`Sřen`); the dialog shows before and after, so nothing is rewritten unseen.
+- **Idempotent and safe on right text**: a repaired value holds letters beyond Latin-1, so a second run finds nothing;
+  right Czech text has such letters too (or decodes to itself), so it never changes.
+- **Evidence for the unasked notice** (`MojibakeReport::strong`): a C1 control char (real text never has one) or three
+  or more changed values. One `très` is offered only on request, in the Clean up dialog.
+- **Write**: the repaired text is written like any text (ID3v2.3 as UTF-16 via lofty), covered by `mojibake_test` (a
+  synthetic Latin-1 MP3: read, repair, write, read back, a second run changes nothing).
+
 ## Damaged cover marker (`damaged_cover.rs`)
 
 An MP4 `covr` `data` box whose type indicator starts with a non-zero byte (`ff fd 00 0d` for `00 00 00 0d`) is skipped

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::disc::{disc_from_folder, disc_number_only};
 use crate::model::{FileTags, TagField};
+use crate::mojibake::fix_czech_mojibake;
 use crate::name_pattern::{NamePattern, compile_pattern};
 use crate::numbering::{NumberOptions, auto_number};
 use crate::text::{remove_diacritics, sentence_case, title_case};
@@ -160,6 +161,14 @@ pub fn from_file_name(files: &[FileTags], ctx: &ToolContext, pattern: &NamePatte
             out
         })
         .collect()
+}
+
+/// Repairs Czech text read from Windows-1250 bytes as Latin-1 (`èert` to `čert`) in `fields`; a value that isn't
+/// plausibly that is left as it is (`text` and `mojibake` modules).
+pub fn fix_mojibake(files: &[FileTags], fields: &[TagField]) -> Vec<FileTags> {
+    map_fields(files, fields, |value| {
+        fix_czech_mojibake(value).unwrap_or_else(|| value.to_string())
+    })
 }
 
 /// The fields of `tags` that must not carry diacritics and do: those not kept

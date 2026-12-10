@@ -1882,6 +1882,39 @@
   "@multiRename.tags.tools.text.allFields": {
     "description": "Shown in the tag editor's Clean up dialog: a choice of fields for the text options. Every tag field but Comment and Description, which keep their diacritics on purpose."
   },
+  "multiRename.tags.tools.text.fixMojibake": "Fix broken Czech characters",
+  "@multiRename.tags.tools.text.fixMojibake": {
+    "description": "Shown in the tag editor's Clean up dialog, first of the Text options: a checkbox that rewrites Czech text whose letters came out wrong (for example “èert” instead of “čert”, “pøezdívaný” instead of “přezdívaný”) back to the right letters when the Run button is pressed. It runs before the other text options."
+  },
+  "multiRename.tags.tools.text.fixMojibakeNone": "No broken Czech characters were found in the tags.",
+  "@multiRename.tags.tools.text.fixMojibakeNone": {
+    "description": "Shown in the tag editor's Clean up dialog under the Fix broken Czech characters checkbox when ticked and nothing needs fixing."
+  },
+  "multiRename.tags.tools.text.fixMojibakeCount": "{count, plural, one {{countText} value would change, for example:} other {{countText} values would change, for example:}}",
+  "@multiRename.tags.tools.text.fixMojibakeCount": {
+    "description": "Shown in the tag editor's Clean up dialog under the Fix broken Czech characters checkbox when ticked: how many tag values the repair would change, followed by a short list of before and after examples.",
+    "placeholders": {
+      "count": "the number of values, for choosing the plural form",
+      "countText": "the same number, formatted"
+    }
+  },
+  "multiRename.tags.tools.text.fixMojibakeSamples": "Before and after",
+  "@multiRename.tags.tools.text.fixMojibakeSamples": {
+    "description": "Accessible label of the list of before and after examples under the Fix broken Czech characters checkbox in the tag editor's Clean up dialog."
+  },
+  "multiRename.tags.mojibake.warning": "Broken Czech characters in: {fields}, for example “{before}” should be “{after}”.",
+  "@multiRename.tags.mojibake.warning": {
+    "description": "Shown in the tag editor window above the Write button when some tag values look like Czech text with wrong letters (Windows-1250 text read as Latin-1). Never fixed on its own: a button beside it offers the repair.",
+    "placeholders": {
+      "fields": "a list of tag field names, like Album, Title",
+      "before": "a tag value as it is now, with the broken letters",
+      "after": "the same value as the repair would write it"
+    }
+  },
+  "multiRename.tags.mojibake.fix": "Fix Czech characters",
+  "@multiRename.tags.mojibake.fix": {
+    "description": "Shown in the tag editor window: beside the broken Czech characters warning, the button that repairs those fields. Removing diacritics is held back until it has been used."
+  },
   "multiRename.tags.tools.text.failed": "Couldn’t change the tags. Nothing was changed.",
   "@multiRename.tags.tools.text.failed": {
     "description": "Shown in the tag editor's Clean up dialog under the Text options when running them didn't work. The dialog stays open so the user can try again."

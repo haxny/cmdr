@@ -12,6 +12,7 @@ mod disc;
 mod fingerprint;
 mod format;
 mod model;
+pub mod mojibake;
 mod name_pattern;
 mod normalize;
 mod numbering;
@@ -33,6 +34,8 @@ mod disc_test;
 mod fingerprint_test;
 #[cfg(test)]
 mod format_test;
+#[cfg(test)]
+mod mojibake_test;
 #[cfg(test)]
 mod name_pattern_test;
 #[cfg(test)]

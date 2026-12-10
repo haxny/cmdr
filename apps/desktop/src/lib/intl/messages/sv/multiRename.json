@@ -1546,6 +1546,30 @@
   "@multiRename.tags.tools.text.allFields": {
     "sourceHash": "fec24a7"
   },
+  "multiRename.tags.tools.text.fixMojibake": "Fix broken Czech characters",
+  "@multiRename.tags.tools.text.fixMojibake": {
+    "sourceHash": "6b1ad25"
+  },
+  "multiRename.tags.tools.text.fixMojibakeNone": "No broken Czech characters were found in the tags.",
+  "@multiRename.tags.tools.text.fixMojibakeNone": {
+    "sourceHash": "5f48d3d"
+  },
+  "multiRename.tags.tools.text.fixMojibakeCount": "{count, plural, one {{countText} value would change, for example:} other {{countText} values would change, for example:}}",
+  "@multiRename.tags.tools.text.fixMojibakeCount": {
+    "sourceHash": "b6576e8"
+  },
+  "multiRename.tags.tools.text.fixMojibakeSamples": "Before and after",
+  "@multiRename.tags.tools.text.fixMojibakeSamples": {
+    "sourceHash": "d542f99"
+  },
+  "multiRename.tags.mojibake.warning": "Broken Czech characters in: {fields}, for example “{before}” should be “{after}”.",
+  "@multiRename.tags.mojibake.warning": {
+    "sourceHash": "36ce4e8"
+  },
+  "multiRename.tags.mojibake.fix": "Fix Czech characters",
+  "@multiRename.tags.mojibake.fix": {
+    "sourceHash": "0579bb5"
+  },
   "multiRename.tags.tools.text.failed": "Couldn’t change the tags. Nothing was changed.",
   "@multiRename.tags.tools.text.failed": {
     "sourceHash": "ee97e79"

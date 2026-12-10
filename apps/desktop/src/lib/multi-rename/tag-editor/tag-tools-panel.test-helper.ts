@@ -1,6 +1,7 @@
 /** A fake Tags window state and scope runner for the three tool panels' tests. */
 
 import { vi } from 'vitest'
+import type { TagEditorView } from '#lib/ipc/bindings.js'
 import type { NamePreviewRow } from '#lib/tauri-commands/index.js'
 import type { TagEditorState, TagStateError, TagStateResult } from './tag-editor-state.svelte'
 import type { RunScoped } from './tag-tools'
@@ -10,6 +11,7 @@ export const SCOPE = ['/b/01.mp3', '/b/02.mp3']
 export function fakeTags(rows: NamePreviewRow[] = []) {
   const tags = {
     error: null as TagStateError | null,
+    view: null as TagEditorView | null,
     busy: false,
     textTool: vi.fn<TagEditorState['textTool']>(() => Promise.resolve()),
     tool: vi.fn<TagEditorState['tool']>(() => Promise.resolve()),

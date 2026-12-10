@@ -4,10 +4,11 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tick } from 'svelte'
-import type { TagField } from '#lib/ipc/bindings.js'
+import type { TagEditorView, TagField } from '#lib/ipc/bindings.js'
 import TagToolDialogs from './TagToolDialogs.svelte'
 import type { TagToolId } from './tag-tools'
 import { DIACRITICS_FIELDS } from './tag-tools'
+import { TAG_FIELDS } from './field-labels'
 import { mountInto } from './tag-cell.test-helper'
 import { SCOPE, asTags, boxNamed, buttonNamed, fakeRunScoped, fakeTags } from './tag-tools-panel.test-helper'
 
@@ -68,6 +69,17 @@ async function click(text: string): Promise<void> {
   await tick()
 }
 
+function viewWithMojibake(count: number): TagEditorView {
+  return {
+    mojibake: {
+      fields: count === 0 ? [] : ['title'],
+      count,
+      strong: count > 0,
+      samples: count === 0 ? [] : [{ field: 'title', before: 'Tasmánský èert', after: 'Tasmánský čert' }],
+    },
+  } as unknown as TagEditorView
+}
+
 describe('TagToolDialogs', () => {
   it.each([
     ['replace', 'Find and replace'],
@@ -110,6 +122,7 @@ describe('TagToolDialogs', () => {
       {
         kind: 'text',
         fields: [...DIACRITICS_FIELDS],
+        mojibakeFields: [],
         greekToLatin: false,
         removeDiacritics: true,
         normalizeUnicode: false,
@@ -130,6 +143,7 @@ describe('TagToolDialogs', () => {
       {
         kind: 'text',
         fields: [...DIACRITICS_FIELDS],
+        mojibakeFields: [],
         greekToLatin: true,
         removeDiacritics: true,
         normalizeUnicode: true,
@@ -154,7 +168,72 @@ describe('TagToolDialogs', () => {
     await tick()
     await click('Run')
     expect(fake.textTool).toHaveBeenCalledWith(
-      { kind: 'text', fields: ['comment'], greekToLatin: false, removeDiacritics: true, normalizeUnicode: false },
+      {
+        kind: 'text',
+        fields: ['comment'],
+        mojibakeFields: [],
+        greekToLatin: false,
+        removeDiacritics: true,
+        normalizeUnicode: false,
+      },
+      SCOPE,
+    )
+  })
+
+  it('Clean up’s Fix broken Czech characters is off until ticked, then runs first on all fields with a before and after preview', async () => {
+    const { fake } = await mountTool('cleanUp')
+    fake.view = viewWithMojibake(2)
+    expect(boxNamed(document.body, 'Fix broken Czech characters').checked).toBe(false)
+    expect(document.body.textContent).not.toContain('Tasmánský èert')
+    boxNamed(document.body, 'Fix broken Czech characters').click()
+    await tick()
+    expect(document.querySelector('[aria-label="Before and after"]')?.textContent).toContain('Tasmánský èert')
+    expect(document.querySelector('[aria-label="Before and after"]')?.textContent).toContain('Tasmánský čert')
+    expect(document.body.textContent).toContain('2 values would change')
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(
+      {
+        kind: 'text',
+        fields: [...DIACRITICS_FIELDS],
+        mojibakeFields: [...TAG_FIELDS],
+        greekToLatin: false,
+        removeDiacritics: true,
+        normalizeUnicode: false,
+      },
+      SCOPE,
+    )
+  })
+
+  it('Clean up’s Fix broken Czech characters says so when nothing is broken', async () => {
+    const { fake } = await mountTool('cleanUp')
+    fake.view = viewWithMojibake(0)
+    boxNamed(document.body, 'Fix broken Czech characters').click()
+    await tick()
+    expect(document.body.textContent).toContain('No broken Czech characters were found')
+  })
+
+  it('Clean up’s Fix broken Czech characters on one chosen field repairs only that field', async () => {
+    const { fake } = await mountTool('cleanUp', { field: 'comment' })
+    boxNamed(document.body, 'Fix broken Czech characters').click()
+    boxNamed(document.body, 'Remove diacritics').click()
+    document.querySelector<HTMLElement>('.select-trigger')?.click()
+    await tick()
+    await tick()
+    ;[...document.querySelectorAll<HTMLElement>('[data-part="content"][data-state="open"] [data-part="item"]')]
+      .find((el) => el.getAttribute('data-value') === 'comment')
+      ?.click()
+    await tick()
+    await tick()
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(
+      {
+        kind: 'text',
+        fields: ['comment'],
+        mojibakeFields: ['comment'],
+        greekToLatin: false,
+        removeDiacritics: false,
+        normalizeUnicode: false,
+      },
       SCOPE,
     )
   })

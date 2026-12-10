@@ -278,6 +278,7 @@ fn format_reads_n_of_m_track_and_disc_as_n() {
 fn text(fields: &[TagField], greek: bool, diacritics: bool, nfc: bool) -> TagTextTool {
     TagTextTool::Text {
         fields: fields.to_vec(),
+        mojibake_fields: vec![],
         greek_to_latin: greek,
         remove_diacritics: diacritics,
         normalize_unicode: nfc,

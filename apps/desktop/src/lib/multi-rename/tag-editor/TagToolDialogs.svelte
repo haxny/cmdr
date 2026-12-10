@@ -101,16 +101,20 @@
 
     /** The Clean up dialog's Text group: Remove diacritics on all fields but Comment and Description is the default. */
     const ALL_FIELDS = 'all'
-    let textOptions = $state<TextOptions>({ greekToLatin: false, removeDiacritics: true, normalizeUnicode: false })
+    let textOptions = $state<TextOptions>({ fixMojibake: false, greekToLatin: false, removeDiacritics: true, normalizeUnicode: false })
     let textChoice = $state(ALL_FIELDS)
     let textFailed = $state(false)
     const textFieldItems = $derived([
         { value: ALL_FIELDS, label: tString('multiRename.tags.tools.text.allFields') },
         ...(field === null ? [] : [{ value: field, label: tString(FIELD_LABELS[field]) }]),
     ])
+    const textOnAll = $derived(textChoice === ALL_FIELDS || field === null)
+    /** The Czech repair also covers Comment and Description, which the other options leave out on "all fields". */
     const textToRun = $derived(
-        textTool(textOptions, textChoice === ALL_FIELDS || field === null ? DIACRITICS_FIELDS : [field]),
+        textTool(textOptions, textOnAll ? DIACRITICS_FIELDS : [field ?? 'title'], textOnAll ? TAG_FIELDS : [field ?? 'title']),
     )
+    /** What the Czech repair would change now, for the preview under its checkbox (the whole session, not the scope). */
+    const mojibake = $derived(tags.view?.mojibake ?? null)
 
     async function runText(): Promise<void> {
         const tool = textToRun
@@ -169,6 +173,26 @@
                 </div>
                 <div class="text" role="group" aria-labelledby="tag-text-group">
                     <h3 id="tag-text-group">{tString('multiRename.tags.tools.text.group')}</h3>
+                    <Checkbox checked={textOptions.fixMojibake} onCheckedChange={(on: boolean) => { textOptions = { ...textOptions, fixMojibake: on } }}>
+                        {tString('multiRename.tags.tools.text.fixMojibake')}
+                    </Checkbox>
+                    {#if textOptions.fixMojibake}
+                        <!-- Before and after, so nothing is rewritten unseen; a live region, as it follows the checkbox. -->
+                        <div class="preview" role="status">
+                            {#if mojibake === null || mojibake.count === 0}
+                                <p class="hint">{tString('multiRename.tags.tools.text.fixMojibakeNone')}</p>
+                            {:else}
+                                <p class="hint">
+                                    {tString('multiRename.tags.tools.text.fixMojibakeCount', { count: mojibake.count, countText: formatInteger(mojibake.count) })}
+                                </p>
+                                <ul class="samples" aria-label={tString('multiRename.tags.tools.text.fixMojibakeSamples')}>
+                                    {#each mojibake.samples as sample (sample.before)}
+                                        <li><span>{sample.before}</span> → <span class="after">{sample.after}</span></li>
+                                    {/each}
+                                </ul>
+                            {/if}
+                        </div>
+                    {/if}
                     <Checkbox checked={textOptions.greekToLatin} onCheckedChange={(on: boolean) => { textOptions = { ...textOptions, greekToLatin: on } }}>
                         {tString('multiRename.greekToLatin')}
                     </Checkbox>
@@ -273,6 +297,29 @@
     .error {
         margin: 0;
         color: var(--color-error-text);
+    }
+
+    .preview {
+        display: flex;
+        flex-direction: column;
+        gap: var(--spacing-xxs);
+        padding-inline-start: var(--spacing-lg);
+    }
+
+    .samples {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        max-height: none;
+        overflow: visible;
+    }
+
+    .samples li {
+        overflow-wrap: anywhere;
+    }
+
+    .after {
+        color: var(--color-accent-text);
     }
 
     h3 {

@@ -22533,6 +22533,21 @@ export type TagEditorError =
   // Neither the chosen player nor the files' default app could be launched.
   | { kind: 'playerUnavailable' }
 
+// What the Czech-mojibake repair would do over the edited values (`cmdr_tags::mojibake`).
+export type MojibakeSummary = {
+  // The fields with a value the repair would change.
+  fields: TagField[]
+  // How many values it would change.
+  count: number
+  // Whether the evidence is enough to offer the repair unasked (the notice shows only then).
+  strong: boolean
+  // The first few changes, before and after.
+  samples: MojibakeSample[]
+}
+
+// One value the repair would change.
+export type MojibakeSample = { field: TagField; before: string; after: string }
+
 // The whole tab.
 export type TagEditorView = {
   // `false` means read-only (a non-local volume).
@@ -22549,6 +22564,11 @@ export type TagEditorView = {
   dirty: boolean
   // The fields whose edited values still carry diacritics they must not.
   diacritics: TagField[]
+  /**
+   *  What "Fix broken Czech characters" would change in the edited values (Windows-1250 text read as Latin-1:
+   *  `èert` for `čert`), for the notice beside the diacritics one and the Clean up preview.
+   */
+  mojibake: MojibakeSummary
   /**
    *  How many files carry a Date the writer would refuse (an MP3 whose TDAT reads as month 20):
    *  flagged on open, so the user corrects it before writing.
@@ -22724,12 +22744,21 @@ export type TagTextTool =
    */
   | { kind: 'format'; field: TagField; mask: string }
   /**
-   *  Runs the ticked Multi-Rename text options over every value of each listed field, in
-   *  Multi-Rename's order: Greek to Latin, Remove diacritics, Normalize Unicode (NFC), so the
+   *  Runs the ticked Multi-Rename text options over every value of each listed field, after the Czech repair
+   *  (`mojibake_fields`), in Multi-Rename's order: Greek to Latin, Remove diacritics, Normalize Unicode (NFC), so the
    *  results match file renames. Fields not listed (Comment and Description by default in the
    *  UI) are untouched.
    */
-  | { kind: 'text'; fields: TagField[]; greekToLatin: boolean; removeDiacritics: boolean; normalizeUnicode: boolean }
+  | {
+      kind: 'text'
+      fields: TagField[]
+      // Fields to repair Czech text in that was read from Windows-1250 bytes as Latin-1 (`èert` to `čert`);
+      // empty for no repair. Runs first, so the other options see the repaired text.
+      mojibakeFields: TagField[]
+      greekToLatin: boolean
+      removeDiacritics: boolean
+      normalizeUnicode: boolean
+    }
 
 // Every tool as one serializable value, so the app and the MCP server share one tool set.
 export type TagTool =

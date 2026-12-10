@@ -123,6 +123,9 @@ pub struct TagEditorView {
     pub dirty: bool,
     /// The fields whose edited values still carry diacritics they must not.
     pub diacritics: Vec<TagField>,
+    /// What "Fix broken Czech characters" would change in the edited values (Windows-1250 text read as Latin-1:
+    /// `èert` for `čert`), for the notice beside the diacritics one and the Clean up preview.
+    pub mojibake: MojibakeSummary,
     /// How many files carry a Date the writer would refuse (an MP3 whose TDAT reads as month 20):
     /// flagged on open, so the user corrects it before writing.
     pub bad_dates: u32,
@@ -142,6 +145,47 @@ pub struct TagEditorView {
     pub view_seq: u64,
     /// Why `tracks` is empty; `None` when it isn't. Set by the session.
     pub empty_reason: Option<EmptyReason>,
+}
+
+/// What the Czech-mojibake repair would do over the edited values (`cmdr_tags::mojibake`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MojibakeSummary {
+    /// The fields with a value the repair would change.
+    pub fields: Vec<TagField>,
+    /// How many values it would change.
+    pub count: u32,
+    /// Whether the evidence is enough to offer the repair unasked (the notice shows only then).
+    pub strong: bool,
+    /// The first few changes, before and after.
+    pub samples: Vec<MojibakeSample>,
+}
+
+/// One value the repair would change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MojibakeSample {
+    pub field: TagField,
+    pub before: String,
+    pub after: String,
+}
+
+fn mojibake_summary(edited: &[FileTags]) -> MojibakeSummary {
+    let report = cmdr_tags::mojibake::mojibake_report(edited, &TagField::ALL);
+    MojibakeSummary {
+        fields: report.fields,
+        count: u32::try_from(report.count).unwrap_or(u32::MAX),
+        strong: report.strong,
+        samples: report
+            .samples
+            .into_iter()
+            .map(|sample| MojibakeSample {
+                field: sample.field,
+                before: sample.before,
+                after: sample.after,
+            })
+            .collect(),
+    }
 }
 
 /// What the session's rules say about the window, apart from the files.
@@ -191,6 +235,7 @@ pub(super) fn build(access: Access, tracks: &[(&Path, &Entry)], scope: Option<&[
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect(),
+        mojibake: mojibake_summary(&edited),
         bad_dates: count_bad_dates(tracks),
         damaged_covers: count_damaged_covers(tracks),
         sort: None,

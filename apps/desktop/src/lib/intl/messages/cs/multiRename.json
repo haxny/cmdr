@@ -1551,6 +1551,30 @@
   "@multiRename.tags.tools.text.allFields": {
     "sourceHash": "fec24a7"
   },
+  "multiRename.tags.tools.text.fixMojibake": "Opravit rozbitou češtinu",
+  "@multiRename.tags.tools.text.fixMojibake": {
+    "sourceHash": "6b1ad25"
+  },
+  "multiRename.tags.tools.text.fixMojibakeNone": "V tazích se žádná rozbitá čeština nenašla.",
+  "@multiRename.tags.tools.text.fixMojibakeNone": {
+    "sourceHash": "5f48d3d"
+  },
+  "multiRename.tags.tools.text.fixMojibakeCount": "{count, plural, one {Změní se {countText} hodnota, například:} few {Změní se {countText} hodnoty, například:} many {Změní se {countText} hodnoty, například:} other {Změní se {countText} hodnot, například:}}",
+  "@multiRename.tags.tools.text.fixMojibakeCount": {
+    "sourceHash": "b6576e8"
+  },
+  "multiRename.tags.tools.text.fixMojibakeSamples": "Před a po",
+  "@multiRename.tags.tools.text.fixMojibakeSamples": {
+    "sourceHash": "d542f99"
+  },
+  "multiRename.tags.mojibake.warning": "Rozbitá čeština v polích: {fields}, například „{before}“ má být „{after}“.",
+  "@multiRename.tags.mojibake.warning": {
+    "sourceHash": "36ce4e8"
+  },
+  "multiRename.tags.mojibake.fix": "Opravit češtinu",
+  "@multiRename.tags.mojibake.fix": {
+    "sourceHash": "0579bb5"
+  },
   "multiRename.tags.tools.text.failed": "Tagy se nepodařilo změnit. Nic se nezměnilo.",
   "@multiRename.tags.tools.text.failed": {
     "sourceHash": "ee97e79"

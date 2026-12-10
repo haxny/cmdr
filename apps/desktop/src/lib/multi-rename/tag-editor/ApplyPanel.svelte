@@ -320,6 +320,19 @@
         return { step: 'undone', restored: res.restored.restored.length, left, changed: res.restored.changed.length }
     }
 
+    /** The one-click repair beside the notice: the Czech repair alone, on the fields it found. */
+    async function fixMojibake(fields: TagField[]): Promise<void> {
+        await tags.settled()
+        await tags.textTool({
+            kind: 'text',
+            fields: [],
+            mojibakeFields: fields,
+            greekToLatin: false,
+            removeDiacritics: false,
+            normalizeUnicode: false,
+        })
+    }
+
     async function removeDiacritics(fields: TagField[]): Promise<void> {
         await tags.settled()
         await tags.tool({ kind: 'stripDiacritics', fields })
@@ -378,16 +391,32 @@
         onBusy?.(current.step === 'writing' || (current.step === 'wouldDrop' && current.answering))
     })
 
+    /** Broken Czech characters are offered unasked only on strong evidence; until repaired, stripping diacritics would turn `èert` into `eert`. */
+    const showMojibake = $derived(view !== null && view.mojibake.strong && view.mojibake.count > 0)
+
     const undoable = $derived(tags.undoable !== null && current.step !== 'writing' && current.step !== 'wouldDrop')
 </script>
 
 <section class="apply" aria-label={tString('multiRename.tags.write.confirm')}>
+    {#if view !== null && showMojibake}
+        <p class="warning">
+            {tString('multiRename.tags.mojibake.warning', {
+                fields: formatUnitList(fieldNames(view.mojibake.fields)),
+                before: view.mojibake.samples[0]?.before ?? '',
+                after: view.mojibake.samples[0]?.after ?? '',
+            })}
+            <Button size="mini" disabled={!canWrite} onclick={() => { void fixMojibake([...view.mojibake.fields]) }}>
+                {tString('multiRename.tags.mojibake.fix')}
+            </Button>
+        </p>
+    {/if}
+
     {#if view !== null && view.diacritics.length > 0}
         <p class="warning">
             {tString('multiRename.tags.diacritics.warning', { fields: formatUnitList(fieldNames(view.diacritics)) })}
             <Button
                 size="mini"
-                disabled={!canWrite}
+                disabled={!canWrite || showMojibake}
                 onclick={() => { void removeDiacritics([...view.diacritics]) }}
             >
                 {tString('multiRename.tags.diacritics.fix')}

@@ -161,6 +161,56 @@ describe('ApplyPanel', () => {
     expect(fake.tool).toHaveBeenCalledWith({ kind: 'stripDiacritics', fields: ['album', 'title'] })
   })
 
+  it('broken Czech characters are named with one example and a fix, never repaired on their own', async () => {
+    const mojibake = {
+      fields: ['title' as const],
+      count: 4,
+      strong: true,
+      samples: [{ field: 'title' as const, before: 'Tasmánský èert', after: 'Tasmánský čert' }],
+    }
+    const { root, fake } = await mountPanel(fakeState({ ...PANEL_VIEW, mojibake }))
+    expect(root.textContent).toContain(
+      'Broken Czech characters in: Title, for example “Tasmánský èert” should be “Tasmánský čert”.',
+    )
+    await press(root, 'Write tags…')
+    await press(root, 'Write tags')
+    expect(fake.textTool).not.toHaveBeenCalled()
+    await press(root, 'Fix Czech characters')
+    expect(fake.textTool).toHaveBeenCalledWith({
+      kind: 'text',
+      fields: [],
+      mojibakeFields: ['title'],
+      greekToLatin: false,
+      removeDiacritics: false,
+      normalizeUnicode: false,
+    })
+  })
+
+  it('a weak sign (one value, no control character) is not offered unasked', async () => {
+    const mojibake = {
+      fields: ['title' as const],
+      count: 1,
+      strong: false,
+      samples: [{ field: 'title' as const, before: 'très', after: 'trčs' }],
+    }
+    const { root } = await mountPanel(fakeState({ ...PANEL_VIEW, mojibake }))
+    expect(root.textContent).not.toContain('Broken Czech characters')
+  })
+
+  it('Remove diacritics is held back while the broken Czech characters are unrepaired, so èert never becomes eert', async () => {
+    const mojibake = {
+      fields: ['title' as const],
+      count: 4,
+      strong: true,
+      samples: [{ field: 'title' as const, before: 'èert', after: 'čert' }],
+    }
+    const { root, fake } = await mountPanel(fakeState({ ...PANEL_VIEW, diacritics: ['title'], mojibake }))
+    const remove = [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Remove diacritics')
+    expect(remove?.disabled).toBe(true)
+    remove?.click()
+    expect(fake.tool).not.toHaveBeenCalled()
+  })
+
   it('would_drop_dialog_write_anyway_resends_with_allow', async () => {
     const fake = fakeState(PANEL_VIEW, [
       applyReport({ written: ['/b/01.mp3'], wouldDrop: [{ path: '/b/02.mp3', items: ['TSOP'] }] }),

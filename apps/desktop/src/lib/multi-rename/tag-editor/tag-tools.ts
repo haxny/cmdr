@@ -16,15 +16,26 @@ export const DIACRITICS_FIELDS: readonly TagField[] = TAG_FIELDS.filter(
 
 /** Which text options (Multi-Rename's own three) the Clean up dialog's Text group has ticked. */
 export interface TextOptions {
+  /** Repair Czech text that was read from Windows-1250 bytes as Latin-1 (`èert` for `čert`). Runs first. */
+  fixMojibake: boolean
   greekToLatin: boolean
   removeDiacritics: boolean
   normalizeUnicode: boolean
 }
 
-/** What one Run of the Text group sends; `null` while nothing is ticked, so Run stays disabled. */
-export function textTool(options: TextOptions, fields: readonly TagField[]): TagTextTool | null {
-  if (!options.greekToLatin && !options.removeDiacritics && !options.normalizeUnicode) return null
-  return { kind: 'text', fields: [...fields], ...options }
+/**
+ * What one Run of the Text group sends; `null` while nothing is ticked, so Run stays disabled. The Czech repair works
+ * on `mojibakeFields` (Comment and Description too: a broken comment is broken, unlike a diacritic it is never wanted),
+ * the other options on `fields`.
+ */
+export function textTool(
+  options: TextOptions,
+  fields: readonly TagField[],
+  mojibakeFields: readonly TagField[] = fields,
+): TagTextTool | null {
+  const { fixMojibake, ...rest } = options
+  if (!fixMojibake && !rest.greekToLatin && !rest.removeDiacritics && !rest.normalizeUnicode) return null
+  return { kind: 'text', fields: [...fields], mojibakeFields: fixMojibake ? [...mojibakeFields] : [], ...rest }
 }
 
 /** The fields Case changes: the focused one, or with none the default set. */

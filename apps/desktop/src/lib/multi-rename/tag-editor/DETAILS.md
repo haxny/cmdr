@@ -298,6 +298,11 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
 - **Text tools live in the app**: find/replace and format a field run in `src-tauri/src/tag_editor/text_tools.rs`,
   reusing Multi-Rename's `Transform`/`Replace`/`Mask`, so the wildcard, case and regex rules match Multi-Rename's; the
   pure tag tools (file name → tags, `cmdr_tags::TagTool::FromFileName`, among them) stay in `cmdr-tags`.
+- **Fix broken Czech characters** (Clean up's Text group, first option, off until ticked; `tags.view.mojibake`): ticking
+  it shows how many values would change and up to five before → after pairs (the whole session's, not the scope's), and
+  Run repairs them first, then the other ticked options. The Apply panel shows a notice with one example and a "Fix
+  Czech characters" button when the evidence is strong (`view.mojibake.strong`), and holds Remove diacritics back until
+  then (`èert` would become `eert`); nothing is ever repaired unasked. Method and limits: `crates/cmdr-tags/DETAILS.md`.
 - **F4 saved lists**: `ReplacePanel` collects steps ("Add as step"), saves them by name (`tag-replace-presets.json`,
   backend-seeded built-in "Czech part words → numbers"), and runs a list as `TagTextTool` `steps`: one edit, one ⌘Z.
   Steps saved with all fields store `fields: null`, so a later new field is covered.

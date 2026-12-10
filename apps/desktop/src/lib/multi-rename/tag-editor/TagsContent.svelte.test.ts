@@ -73,6 +73,7 @@ const VIEW: TagEditorView = {
   diacritics: [],
   badDates: 0,
   damagedCovers: 0,
+  mojibake: { fields: [], count: 0, strong: false, samples: [] },
   emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
@@ -215,6 +216,7 @@ describe('TagsContent', () => {
       shared: [{ field: 'date', value: { same: ['2010-20-09'] }, choices: [], choicesMore: 0 }],
       badDates: 3,
       damagedCovers: 0,
+      mojibake: { fields: [], count: 0, strong: false, samples: [] },
     }
     const { root } = await mountTab({ view })
     expect(byId(root, 'tag-album-row-date').classList.contains('is-invalid')).toBe(true)

@@ -113,7 +113,10 @@ re-reads or follows a file that something else renamed.
   session, `PlayerUnavailable` when nothing could start.
 - **Text tools run in the app.** `text_tools.rs` builds on `multi_rename::{mask, transform}` (`Mask`, `Transform`,
   `Replace`), which `cmdr-tags` can't depend on; they validate first, change nothing on a bad pattern, never strip
-  diacritics, and take a scope like every other tool.
+  diacritics, and take a scope like every other tool. The `Text` tool runs the Czech repair first (`mojibake_fields`, a
+  list apart from `fields`: Comment and Description get repaired too, while the other options leave them), then
+  Greek, diacritics, NFC. `view.mojibake` (`MojibakeSummary`, `cmdr_tags::mojibake_report` over the edited values) feeds
+  the Apply panel's notice (only when `strong`) and the Clean up preview; the repair is one undo step like any edit.
 - **`Cover.data` is `Arc<[u8]>`** so the on-disk and edited tags and every file given one cover share the bytes.
 - **Covers are hashed once per read, never per view.** `Loaded::cover_key` is taken in `read_entry` and, for a cover new
   to the session, in `store` (once per shared buffer, however many files get it); `view::build` and `same_cover` compare

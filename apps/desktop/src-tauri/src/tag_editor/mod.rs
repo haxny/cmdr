@@ -68,6 +68,8 @@ mod side_files_test;
 #[cfg(test)]
 mod sort_test;
 #[cfg(test)]
+mod text_mojibake_test;
+#[cfg(test)]
 mod text_tools_test;
 #[cfg(test)]
 mod view_test;
