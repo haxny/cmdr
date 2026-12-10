@@ -119,10 +119,36 @@
     )
     /** What the Czech repair would change now, for the preview under its checkbox (the whole session, not the scope). */
     const mojibake = $derived(tags.view?.mojibake ?? null)
+    /** The field the Text options work on when it isn't "all": the one the dialog opened on. */
+    const chosenField = $derived(field ?? 'title')
+    /** What Run would repair: the view counts the selected tracks (its scope); a single chosen field narrows it further. */
+    const repairCount = $derived(
+        mojibake === null ? 0 : textOnAll ? mojibake.count : (mojibake.byField.find((f) => f.field === chosenField)?.count ?? 0),
+    )
+    const repairSamples = $derived(
+        mojibake === null ? [] : textOnAll ? mojibake.samples : mojibake.samples.filter((sample) => sample.field === chosenField),
+    )
+    // Broken Czech characters in what Run would touch: the repair is ticked for the user, once, and says why. Removing
+    // diacritics first would turn `èert` into `eert`.
+    let preticked = $state(false)
+    $effect(() => {
+        if (open !== 'cleanUp' || preticked || mojibake === null || mojibake.count === 0) return
+        preticked = true
+        textOptions = { ...textOptions, fixMojibake: true }
+    })
+    /** Run would strip diacritics from text that looks broken, with the repair off: asks once, for these very settings. */
+    const needsConfirm = $derived(repairCount > 0 && !textOptions.fixMojibake && textOptions.removeDiacritics)
+    let confirmedFor = $state<string | null>(null)
+    const settingsKey = $derived(JSON.stringify([textOptions, textChoice]))
+    const confirmed = $derived(confirmedFor === settingsKey)
 
     async function runText(): Promise<void> {
         const tool = textToRun
         if (tool === null) return
+        if (needsConfirm && !confirmed) {
+            confirmedFor = settingsKey
+            return
+        }
         textFailed = false
         const ran = await runScoped((scope) => tags.textTool(tool, scope).then(() => true))
         // Stay open when the run didn't happen or failed, so the notice is seen and Run can be retried.
@@ -189,14 +215,17 @@
                     {#if textOptions.fixMojibake}
                         <!-- Before and after, so nothing is rewritten unseen; a live region, as it follows the checkbox. -->
                         <div class="preview" role="status">
-                            {#if mojibake === null || mojibake.count === 0}
+                            {#if preticked}
+                                <p class="hint">{tString('multiRename.tags.tools.text.fixMojibakeWhy')}</p>
+                            {/if}
+                            {#if repairCount === 0}
                                 <p class="hint">{tString('multiRename.tags.tools.text.fixMojibakeNone')}</p>
                             {:else}
                                 <p class="hint">
-                                    {tString('multiRename.tags.tools.text.fixMojibakeCount', { count: mojibake.count, countText: formatInteger(mojibake.count) })}
+                                    {tString('multiRename.tags.tools.text.fixMojibakeCount', { count: repairCount, countText: formatInteger(repairCount) })}
                                 </p>
                                 <ul class="samples" aria-label={tString('multiRename.tags.tools.text.fixMojibakeSamples')}>
-                                    {#each mojibake.samples as sample (sample.before)}
+                                    {#each repairSamples as sample (sample.before)}
                                         <li><span>{sample.before}</span> → <span class="after">{sample.after}</span></li>
                                     {/each}
                                 </ul>
@@ -224,6 +253,9 @@
                             onChange={(value: string) => { textChoice = value }}
                         />
                     </div>
+                    {#if needsConfirm && confirmed}
+                        <p class="error" role="alert">{tString('multiRename.tags.tools.text.fixMojibakeOff')}</p>
+                    {/if}
                     {#if textFailed}
                         <p class="error" role="alert" bind:this={textError}>{tString('multiRename.tags.tools.text.failed')}</p>
                     {/if}

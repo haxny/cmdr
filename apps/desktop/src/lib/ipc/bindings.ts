@@ -22558,11 +22558,16 @@ export type MojibakeSummary = {
   fields: TagField[]
   // How many values it would change.
   count: number
+  // The same count per field.
+  byField: MojibakeFieldCount[]
   // Whether the evidence is enough to offer the repair unasked (the notice shows only then).
   strong: boolean
   // The first few changes, before and after.
   samples: MojibakeSample[]
 }
+
+// How many values of one field the repair would change.
+export type MojibakeFieldCount = { field: TagField; count: number }
 
 // One value the repair would change.
 export type MojibakeSample = { field: TagField; before: string; after: string }

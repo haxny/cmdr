@@ -4,8 +4,8 @@
 use cmdr_tags::TagField;
 
 use super::history::undo_edit;
-use super::session::{close, edit, open};
-use super::session_test::{album, set_title};
+use super::session::{close, edit, open, set_view_scope};
+use super::session_test::{album, path_of, set_title};
 use super::text_tools::{TagTextTool, run};
 use super::view::TagEditorView;
 use crate::multi_rename::session::close as close_rename;
@@ -97,6 +97,28 @@ fn only_the_chosen_fields_are_repaired() {
     edit(&id, vec![set_title(&dir, "a.mp3", "Tasmánský èert")]).expect("edits");
     let view = run(&id, fix(&[TagField::Album], false), None).expect("runs");
     assert_eq!(titles(&view)[0], Some("Tasmánský èert"));
+    close(&id);
+    close_rename(&id);
+}
+
+#[test]
+fn the_summary_counts_the_selected_tracks_and_fields_alone() {
+    let (dir, _listing, id) = album("tag-mojibake-scope");
+    open(&id, false).expect("opens");
+    edit(
+        &id,
+        vec![
+            set_title(&dir, "a.mp3", "Tasmánský èert"),
+            set_title(&dir, "b.mp3", "Skokanská vì\u{9e}"),
+        ],
+    )
+    .expect("edits");
+    let all = set_view_scope(&id, None).expect("all");
+    assert_eq!(all.mojibake.count, 2);
+    assert_eq!(all.mojibake.by_field.len(), 1);
+    let one = set_view_scope(&id, Some(vec![path_of(&dir, "a.mp3")])).expect("one track");
+    assert_eq!(one.mojibake.count, 1);
+    assert_eq!(one.mojibake.samples[0].before, "Tasmánský èert");
     close(&id);
     close_rename(&id);
 }

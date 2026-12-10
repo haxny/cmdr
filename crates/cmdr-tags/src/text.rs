@@ -97,12 +97,13 @@ pub fn title_case(text: &str) -> String {
     out
 }
 
-/// `text` without a closing full stop (and the blanks around the end): `Poprava a Birgitta.` becomes
+/// `text` without a closing full stop (and the blanks around the end; a value that is only the dot stays): `Poprava a Birgitta.` becomes
 /// `Poprava a Birgitta`. An ellipsis (`...` or `…`) is not a full stop and stays.
 pub fn strip_trailing_dot(text: &str) -> String {
     let trimmed = text.trim_end();
     match trimmed.strip_suffix('.') {
-        Some(rest) if !rest.ends_with('.') => rest.trim_end().to_string(),
+        // A value that is only the dot keeps it: stripping would empty the field.
+        Some(rest) if !rest.ends_with('.') && !rest.trim_end().is_empty() => rest.trim_end().to_string(),
         _ => trimmed.to_string(),
     }
 }

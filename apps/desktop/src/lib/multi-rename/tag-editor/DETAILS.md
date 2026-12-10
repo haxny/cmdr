@@ -304,11 +304,14 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   the column clips sideways overflow (`overflow-x: clip`), so a wide row (a long field name, the option controls) can't
   add a horizontal scroll bar to the body. Guarded by a stylesheet test, since jsdom does no layout; not seen in a real
   window by the agent that made it.
-- **Fix broken Czech characters** (Clean up's Text group, first option, off until ticked; `tags.view.mojibake`): ticking
-  it shows how many values would change and up to five before → after pairs (the whole session's, not the scope's), and
-  Run repairs them first, then the other ticked options. The Apply panel shows a notice with one example and a "Fix
-  Czech characters" button when the evidence is strong (`view.mojibake.strong`), and holds Remove diacritics back until
-  then (`èert` would become `eert`); nothing is ever repaired unasked. Method and limits: `crates/cmdr-tags/DETAILS.md`.
+- **Fix broken Czech characters** (Clean up's Text group, first option; `tags.view.mojibake`, which counts the Tracks
+  pane's selection like Run does, per field in `byField`): the dialog ticks it ONCE when anything would change and says
+  why (`èert` would become `eert` under Remove diacritics); unticking it with Remove diacritics on makes the first Run
+  ask (one sentence, a second press runs). Otherwise it is off until ticked, and ticking it shows how many values would
+  change and up to five before → after pairs (the whole session's, not the scope's), and Run repairs them first, then
+  the other ticked options. The Apply panel shows a notice with one example and a "Fix Czech characters" button when the
+  evidence is strong (`view.mojibake.strong`), and holds Remove diacritics back until then (`èert` would become `eert`);
+  nothing is ever repaired unasked. Method and limits: `crates/cmdr-tags/DETAILS.md`.
 - **Strip trailing dot and Pad numbers to N digits** (`PadNumbersControls`, in Find and replace and in Clean up's Text
   group): one-shot steps on the values when the tool runs, never a stored state (the next run starts from what the tags
   hold; padding again changes nothing). Pad brings every standalone number in the field (or only the first) to N digits:

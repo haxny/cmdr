@@ -109,7 +109,7 @@ const VIEW: TagEditorView = {
   diacritics: [],
   badDates: 0,
   damagedCovers: 0,
-  mojibake: { fields: [], count: 0, strong: false, samples: [] },
+  mojibake: { fields: [], count: 0, byField: [], strong: false, samples: [] },
   emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,

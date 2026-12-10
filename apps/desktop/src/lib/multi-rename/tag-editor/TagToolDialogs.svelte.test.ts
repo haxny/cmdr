@@ -36,13 +36,20 @@ afterEach(() => {
 
 async function mountTool(
   open: TagToolId,
-  over: { trackCount?: number; extras?: string[]; field?: TagField | null; selectedCount?: number } = {},
+  over: {
+    trackCount?: number
+    extras?: string[]
+    field?: TagField | null
+    selectedCount?: number
+    view?: TagEditorView
+  } = {},
 ) {
   const onTool = vi.fn()
   const onClear = vi.fn()
   const onClose = vi.fn()
   const runScoped = fakeRunScoped()
   const fake = fakeTags()
+  if (over.view !== undefined) fake.view = over.view
   const mounted = await mountInto(TagToolDialogs, {
     open,
     field: over.field ?? null,
@@ -76,6 +83,7 @@ function viewWithMojibake(count: number): TagEditorView {
     mojibake: {
       fields: count === 0 ? [] : ['title'],
       count,
+      byField: count === 0 ? [] : [{ field: 'title', count }],
       strong: count > 0,
       samples: count === 0 ? [] : [{ field: 'title', before: 'Tasmánský èert', after: 'Tasmánský čert' }],
     },
@@ -209,13 +217,10 @@ describe('TagToolDialogs', () => {
     )
   })
 
-  it('Clean up’s Fix broken Czech characters is off until ticked, then runs first on all fields with a before and after preview', async () => {
-    const { fake } = await mountTool('cleanUp')
-    fake.view = viewWithMojibake(2)
-    expect(boxNamed(document.body, 'Fix broken Czech characters').checked).toBe(false)
-    expect(document.body.textContent).not.toContain('Tasmánský èert')
-    boxNamed(document.body, 'Fix broken Czech characters').click()
+  it('Clean up’s Fix broken Czech characters runs first on all fields, with a before and after preview', async () => {
+    const { fake } = await mountTool('cleanUp', { view: viewWithMojibake(2) })
     await tick()
+    expect(boxNamed(document.body, 'Fix broken Czech characters').checked).toBe(true)
     expect(document.querySelector('[aria-label="Before and after"]')?.textContent).toContain('Tasmánský èert')
     expect(document.querySelector('[aria-label="Before and after"]')?.textContent).toContain('Tasmánský čert')
     expect(document.body.textContent).toContain('2 values would change')
@@ -233,6 +238,71 @@ describe('TagToolDialogs', () => {
       },
       SCOPE,
     )
+  })
+
+  it('Clean up ticks the Czech repair itself when the tags look broken, says why, and Run sends it ahead of Remove diacritics', async () => {
+    const view = {
+      mojibake: {
+        fields: ['title'],
+        count: 1,
+        byField: [{ field: 'title', count: 1 }],
+        strong: false,
+        samples: [
+          {
+            field: 'title',
+            before: 'Kapitola 2. - èást 1. - Tasmánský èert',
+            after: 'Kapitola 2. - část 1. - Tasmánský čert',
+          },
+        ],
+      },
+    } as unknown as TagEditorView
+    const { fake } = await mountTool('cleanUp', { view })
+    await tick()
+    expect(boxNamed(document.body, 'Fix broken Czech characters').checked).toBe(true)
+    expect(document.body.textContent).toContain('Ticked for you')
+    expect(document.body.textContent).toContain('Kapitola 2. - èást 1. - Tasmánský èert')
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(
+      expect.objectContaining({ mojibakeFields: [...TAG_FIELDS], removeDiacritics: true }),
+      SCOPE,
+    )
+  })
+
+  it('Clean up ticks nothing for tags without broken Czech characters', async () => {
+    await mountTool('cleanUp', { view: viewWithMojibake(0) })
+    await tick()
+    expect(boxNamed(document.body, 'Fix broken Czech characters').checked).toBe(false)
+    expect(document.body.textContent).not.toContain('Ticked for you')
+  })
+
+  it('Unticking the repair on broken text asks once at Run, then runs on the second press', async () => {
+    const { fake } = await mountTool('cleanUp', { view: viewWithMojibake(2) })
+    await tick()
+    boxNamed(document.body, 'Fix broken Czech characters').click()
+    await tick()
+    await click('Run')
+    expect(fake.textTool).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('You turned the Czech repair off')
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(expect.objectContaining({ mojibakeFields: [] }), SCOPE)
+  })
+
+  it('the preview counts one chosen field alone', async () => {
+    const view = viewWithMojibake(3)
+    const { fake } = await mountTool('cleanUp', { field: 'album', view })
+    await tick()
+    expect(fake).toBeDefined()
+    boxNamed(document.body, 'Fix broken Czech characters').checked ||
+      boxNamed(document.body, 'Fix broken Czech characters').click()
+    document.querySelector<HTMLElement>('.select-trigger')?.click()
+    await tick()
+    await tick()
+    ;[...document.querySelectorAll<HTMLElement>('[data-part="content"][data-state="open"] [data-part="item"]')]
+      .find((el) => el.getAttribute('data-value') === 'album')
+      ?.click()
+    await tick()
+    await tick()
+    expect(document.body.textContent).toContain('No broken Czech characters were found')
   })
 
   it('Clean up’s Fix broken Czech characters says so when nothing is broken', async () => {

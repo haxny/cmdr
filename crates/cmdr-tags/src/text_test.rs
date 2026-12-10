@@ -104,6 +104,6 @@ fn strip_trailing_dot_removes_one_closing_full_stop_only() {
         "an ellipsis is not a full stop"
     );
     assert_eq!(strip_trailing_dot("A tak dále…"), "A tak dále…");
-    assert_eq!(strip_trailing_dot("."), "");
+    assert_eq!(strip_trailing_dot("."), ".", "stripping would empty the field");
     assert_eq!(strip_trailing_dot(""), "");
 }

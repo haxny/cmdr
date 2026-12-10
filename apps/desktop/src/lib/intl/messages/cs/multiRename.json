@@ -1567,6 +1567,14 @@
   "@multiRename.tags.tools.text.fixMojibakeSamples": {
     "sourceHash": "d542f99"
   },
+  "multiRename.tags.tools.text.fixMojibakeWhy": "Zaškrtnuto za tebe: tagy vypadají jako čeština s rozbitými znaky a kdyby se nejdřív odstranila diakritika, z „èert“ by bylo „eert“.",
+  "@multiRename.tags.tools.text.fixMojibakeWhy": {
+    "sourceHash": "f0a122a"
+  },
+  "multiRename.tags.tools.text.fixMojibakeOff": "Opravu češtiny jsi vypnul: rozbité znaky přijdou o diakritiku bez opravy. Pokračuj dalším stisknutím tlačítka Spustit.",
+  "@multiRename.tags.tools.text.fixMojibakeOff": {
+    "sourceHash": "4338600"
+  },
   "multiRename.tags.tools.text.stripDot": "Odstranit koncovou tečku",
   "@multiRename.tags.tools.text.stripDot": {
     "sourceHash": "ba9c2a4"

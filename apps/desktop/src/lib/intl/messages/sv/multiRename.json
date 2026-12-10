@@ -1562,6 +1562,14 @@
   "@multiRename.tags.tools.text.fixMojibakeSamples": {
     "sourceHash": "d542f99"
   },
+  "multiRename.tags.tools.text.fixMojibakeWhy": "Ticked for you: these tags look like Czech text with broken characters, and removing diacritics first would turn “èert” into “eert”.",
+  "@multiRename.tags.tools.text.fixMojibakeWhy": {
+    "sourceHash": "f0a122a"
+  },
+  "multiRename.tags.tools.text.fixMojibakeOff": "You turned the Czech repair off: the broken characters will lose their diacritics without being repaired. Press Run again to go on.",
+  "@multiRename.tags.tools.text.fixMojibakeOff": {
+    "sourceHash": "4338600"
+  },
   "multiRename.tags.tools.text.stripDot": "Strip trailing dot",
   "@multiRename.tags.tools.text.stripDot": {
     "sourceHash": "ba9c2a4"

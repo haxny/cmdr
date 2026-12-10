@@ -147,7 +147,7 @@ pub struct TagEditorView {
     pub empty_reason: Option<EmptyReason>,
 }
 
-/// What the Czech-mojibake repair would do over the edited values (`cmdr_tags::mojibake`).
+/// What the Czech-mojibake repair would do over the edited values of the tracks in the view's scope (`cmdr_tags::mojibake`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct MojibakeSummary {
@@ -155,10 +155,20 @@ pub struct MojibakeSummary {
     pub fields: Vec<TagField>,
     /// How many values it would change.
     pub count: u32,
+    /// The same count per field.
+    pub by_field: Vec<MojibakeFieldCount>,
     /// Whether the evidence is enough to offer the repair unasked (the notice shows only then).
     pub strong: bool,
     /// The first few changes, before and after.
     pub samples: Vec<MojibakeSample>,
+}
+
+/// How many values of one field the repair would change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MojibakeFieldCount {
+    pub field: TagField,
+    pub count: u32,
 }
 
 /// One value the repair would change.
@@ -175,6 +185,14 @@ fn mojibake_summary(edited: &[FileTags]) -> MojibakeSummary {
     MojibakeSummary {
         fields: report.fields,
         count: u32::try_from(report.count).unwrap_or(u32::MAX),
+        by_field: report
+            .by_field
+            .into_iter()
+            .map(|(field, n)| MojibakeFieldCount {
+                field,
+                count: u32::try_from(n).unwrap_or(u32::MAX),
+            })
+            .collect(),
         strong: report.strong,
         samples: report
             .samples
@@ -235,7 +253,7 @@ pub(super) fn build(access: Access, tracks: &[(&Path, &Entry)], scope: Option<&[
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect(),
-        mojibake: mojibake_summary(&edited),
+        mojibake: mojibake_summary(&in_scope),
         bad_dates: count_bad_dates(tracks),
         damaged_covers: count_damaged_covers(tracks),
         sort: None,

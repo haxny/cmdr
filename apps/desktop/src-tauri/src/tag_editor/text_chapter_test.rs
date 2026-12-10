@@ -208,3 +208,8 @@ fn a_list_saved_before_padding_existed_still_loads() {
     let step: ReplaceStep = serde_json::from_str(old).expect("an old saved step loads");
     assert!(!step.strip_trailing_dot && step.pad_numbers.is_none());
 }
+
+#[test]
+fn a_title_that_is_only_a_dot_is_never_emptied_by_the_chapter_list() {
+    assert_eq!(run_titles(&["."]), ["."]);
+}

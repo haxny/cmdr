@@ -164,6 +164,8 @@ pub struct MojibakeReport {
     pub fields: Vec<TagField>,
     /// How many values it changes.
     pub count: usize,
+    /// How many values each field has that the repair changes, in field order.
+    pub by_field: Vec<(TagField, usize)>,
     /// The first few distinct changes, to show before and after.
     pub samples: Vec<MojibakeSample>,
     /// Whether the evidence is enough to offer the repair unasked: a value with a C1 control, or three or more
@@ -192,6 +194,10 @@ pub fn mojibake_report(files: &[FileTags], fields: &[TagField]) -> MojibakeRepor
                 if !report.fields.contains(field) {
                     report.fields.push(*field);
                 }
+                match report.by_field.iter_mut().find(|(f, _)| f == field) {
+                    Some((_, n)) => *n += 1,
+                    None => report.by_field.push((*field, 1)),
+                }
                 let seen = report.samples.iter().any(|s| s.before == *value);
                 if report.samples.len() < MAX_SAMPLES && !seen {
                     report.samples.push(MojibakeSample {
@@ -204,6 +210,7 @@ pub fn mojibake_report(files: &[FileTags], fields: &[TagField]) -> MojibakeRepor
         }
     }
     report.fields.sort();
+    report.by_field.sort();
     report.strong = conclusive || (report.count >= STRONG_COUNT && kinds.len() >= 2);
     report
 }

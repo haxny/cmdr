@@ -1902,6 +1902,14 @@
   "@multiRename.tags.tools.text.fixMojibakeSamples": {
     "description": "Accessible label of the list of before and after examples under the Fix broken Czech characters checkbox in the tag editor's Clean up dialog."
   },
+  "multiRename.tags.tools.text.fixMojibakeWhy": "Ticked for you: these tags look like Czech text with broken characters, and removing diacritics first would turn “èert” into “eert”.",
+  "@multiRename.tags.tools.text.fixMojibakeWhy": {
+    "description": "Shown in the tag editor's Clean up dialog under the Fix broken Czech characters checkbox when the dialog ticked it itself because the selected tags look like Czech text with broken letters. The quoted examples are the wrong text and what removing diacritics would make of it; keep them as they are."
+  },
+  "multiRename.tags.tools.text.fixMojibakeOff": "You turned the Czech repair off: the broken characters will lose their diacritics without being repaired. Press Run again to go on.",
+  "@multiRename.tags.tools.text.fixMojibakeOff": {
+    "description": "Shown in the tag editor's Clean up dialog after Run is pressed with Fix broken Czech characters unticked while the selected tags look like broken Czech text and Remove diacritics is ticked. Nothing has run yet; pressing Run once more runs it."
+  },
   "multiRename.tags.tools.text.stripDot": "Strip trailing dot",
   "@multiRename.tags.tools.text.stripDot": {
     "description": "Checkbox in the tag editor's Clean up dialog (Text options) and in Find and replace: removes a full stop at the very end of each value, so “Poprava a Birgitta.” becomes “Poprava a Birgitta”. A closing ellipsis (three dots) stays."

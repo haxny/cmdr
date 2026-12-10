@@ -165,6 +165,7 @@ describe('ApplyPanel', () => {
     const mojibake = {
       fields: ['title' as const],
       count: 4,
+      byField: [{ field: 'title' as const, count: 4 }],
       strong: true,
       samples: [{ field: 'title' as const, before: 'Tasmánský èert', after: 'Tasmánský čert' }],
     }
@@ -192,6 +193,7 @@ describe('ApplyPanel', () => {
     const mojibake = {
       fields: ['title' as const],
       count: 1,
+      byField: [{ field: 'title' as const, count: 1 }],
       strong: false,
       samples: [{ field: 'title' as const, before: 'très', after: 'trčs' }],
     }

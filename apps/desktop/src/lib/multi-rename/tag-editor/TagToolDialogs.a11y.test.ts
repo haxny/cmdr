@@ -61,6 +61,7 @@ describe('TagToolDialogs a11y', () => {
       mojibake: {
         fields: ['title'],
         count: 2,
+        byField: [{ field: 'title', count: 2 }],
         strong: true,
         samples: [{ field: 'title', before: 'èert', after: 'čert' }],
       },
