@@ -548,6 +548,8 @@ describe('TagsContent', () => {
         caseSensitive: true,
         firstOnly: false,
         regex: true,
+        stripTrailingDot: false,
+        padNumbers: null,
       },
       ['/b/02.mp3'],
     )
