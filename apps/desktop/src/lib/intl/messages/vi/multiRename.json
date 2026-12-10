@@ -1249,6 +1249,14 @@
   "@multiRename.tags.col.fileName": {
     "sourceHash": "3efed3d"
   },
+  "multiRename.tags.col.resize": "Resize the {column} column",
+  "@multiRename.tags.col.resize": {
+    "sourceHash": "96b2140"
+  },
+  "multiRename.tags.col.resizeTip": "Drag to resize, double-click to fit",
+  "@multiRename.tags.col.resizeTip": {
+    "sourceHash": "6e01763"
+  },
   "multiRename.tags.track.titleLabel": "Title of {fileName}",
   "@multiRename.tags.track.titleLabel": {
     "sourceHash": "d1d8d11"

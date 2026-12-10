@@ -11,6 +11,7 @@ import { volumeScheme } from './volume-scheme'
 import { resolveStorePath } from './settings/store-path'
 import type { Location } from './tauri-commands'
 import type { NamePattern } from './ipc/bindings'
+import { parseColumnWidths, type ColumnWidths } from './multi-rename/tag-editor/track-columns'
 
 const STORE_NAME = 'app-status.json'
 const DEFAULT_PATH = '~'
@@ -580,6 +581,33 @@ export async function saveTagNamePatterns(patterns: readonly NamePattern[]): Pro
   try {
     const store = await getStore()
     await store.set(TAG_NAME_PATTERNS_KEY, patterns.slice(0, TAG_NAME_PATTERNS_MAX))
+    await store.save()
+  } catch {
+    // Silently fail - persistence is nice-to-have
+  }
+}
+
+// ============================================================================
+// Tag editor tracks-pane column widths (fork)
+// ============================================================================
+
+const TAG_TRACK_COLUMNS_KEY = 'tagTrackColumns'
+
+/** The widths the user dragged the Tags window's track columns to; empty before any or when the stored value is unusable. */
+export async function loadTagTrackColumns(): Promise<ColumnWidths> {
+  try {
+    const store = await getStore()
+    return parseColumnWidths(await store.get(TAG_TRACK_COLUMNS_KEY))
+  } catch {
+    return {}
+  }
+}
+
+/** Remembers the dragged widths of the Tags window's track columns. */
+export async function saveTagTrackColumns(widths: ColumnWidths): Promise<void> {
+  try {
+    const store = await getStore()
+    await store.set(TAG_TRACK_COLUMNS_KEY, parseColumnWidths(widths))
     await store.save()
   } catch {
     // Silently fail - persistence is nice-to-have

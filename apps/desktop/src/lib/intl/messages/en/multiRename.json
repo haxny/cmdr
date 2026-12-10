@@ -1515,6 +1515,17 @@
   "@multiRename.tags.col.fileName": {
     "description": "Column heading in the track list of the tag editor window: the name of each file on disk."
   },
+  "multiRename.tags.col.resize": "Resize the {column} column",
+  "@multiRename.tags.col.resize": {
+    "description": "Spoken name of the grab edge on the right of a column header above the track list in the tag editor window. Arrow keys change the width, Enter fits it to the longest value.",
+    "placeholders": {
+      "column": "the column header’s own text, for example Disc, Title, or File name"
+    }
+  },
+  "multiRename.tags.col.resizeTip": "Drag to resize, double-click to fit",
+  "@multiRename.tags.col.resizeTip": {
+    "description": "Hover tooltip on the grab edge of a column header above the track list in the tag editor window: dragging it changes the column’s width, a double-click fits it to its longest value."
+  },
   "multiRename.tags.track.titleLabel": "Title of {fileName}",
   "@multiRename.tags.track.titleLabel": {
     "description": "Accessible name of the box that edits one file's title in the track list of the tag editor window. Only read aloud by screen readers.",

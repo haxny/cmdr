@@ -12,11 +12,11 @@ no tag IPC). The fork's Multi-Rename changes apply either way: `src-tauri/src/mu
   releases, `closeTagEditor`, `closeMultiRename`, `closeSelfWindow()`. ❌ Never `getCurrentWindow().close()` from a key
   handler. The backend ends the session on the window's `Destroyed` too.
 - **Two panes like the file panes**, Album | Tracks (`AlbumPane`, `TracksPane`): the global `app-file-list.css` row
-  classes, `getRowHeight()`, the list font; fixed columns with one flexing, so nothing scrolls sideways. Keys are
-  `Tags window` registry commands answered by the focused pane's listbox (Tab, F2/Enter, ⇧F2, F3/⌥Space), plus the file
-  panes' own selection commands (`classifySelectionKey`) and `list-cursor.ts`. ❌ Rows never take focus (no `tabindex`;
-  mousedown keeps it on the list), or the keys die after a click. ⌘A, ⌘⇧A, ⌘X, ⌘C, ⌘V come from the native menu
-  (`onTags*`), never as a keydown.
+  classes, `getRowHeight()`, the list font; Title and File flex (25% each at least), the rest fixed and draggable. Keys
+  are `Tags window` registry commands answered by the focused pane's listbox (Tab, F2/Enter, ⇧F2, F3/⌥Space), plus the
+  file panes' own selection commands (`classifySelectionKey`) and `list-cursor.ts`. ❌ Rows never take focus (no
+  `tabindex`; mousedown keeps it on the list), or the keys die after a click. ⌘A, ⌘⇧A, ⌘X, ⌘C, ⌘V come from the native
+  menu (`onTags*`), never as a keydown.
 - **The function-key bar and the dialogs**: `TagsFunctionKeyBar` at the foot runs the tools (F4–F8, ⇧F3–⇧F8), ⌘⏎ Write
   (at once) and ⌘⇧S Review (the list first); each opens a `ModalDialog`. ❌ Nothing goes in the window's flow above or
   below the panes but the one fixed status line: the panes never move. DETAILS § Layout and keys.

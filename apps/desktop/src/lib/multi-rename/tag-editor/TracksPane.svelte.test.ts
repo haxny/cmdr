@@ -104,10 +104,10 @@ describe('TracksPane look', () => {
     expect(rows[2].classList.contains('is-under-cursor')).toBe(true)
   })
 
-  it('the columns are ☐ ▶ Disc # Title Length File; only Title flexes, the file name is cut with …', async () => {
+  it('the columns are ☐ ▶ Disc # Title Length File; Title and File flex with a guaranteed share, the file name is cut with …', async () => {
     const { root } = await mountPane()
     const template = rowsOf(root)[0].style.gridTemplateColumns
-    expect(template.match(/minmax\(0, 1fr\)/g)).toHaveLength(1)
+    expect(template.match(/minmax\(25%, 1fr\)/g)).toHaveLength(2)
     expect(template).not.toMatch(/max-content|auto/)
     const cells = [...rowsOf(root)[0].children].map((cell) => cell.getAttribute('data-col'))
     expect(cells).toEqual(['mark', 'play', 'disc', 'number', 'title', 'length', 'file'])

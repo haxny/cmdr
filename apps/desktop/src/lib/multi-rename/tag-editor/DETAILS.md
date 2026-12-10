@@ -48,6 +48,16 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   undo). Why: Undo outlived the Multi-Rename sheet before the window existed, and a write's Undo dying with its window
   broke "undo first". `discard-guard.ts` asks only about edits: a read stuck on a stalled share closes without a
   question.
+- **Track column widths** (`track-columns.ts`, `ColumnResizeHandle.svelte` inside `TrackSortHeader`, wiring in
+  `TracksPane`): Title and File are flexing tracks `minmax(25%, Nfr)`, so each keeps a quarter of the pane and both are
+  in view in a narrow window; Disc, #, Length are fixed (`calc(Npx * var(--font-scale))`, pixels once dragged). Every
+  header cell has a grab edge on its right (a focusable `separator`: drag with pointer capture, ←/→ 8 px, ⇧ 32 px,
+  double-click or Enter fits the column to its widest cell). A Disc/#/Length drag changes that column alone; a Title or
+  File drag moves their boundary (what one gains the other loses, from the widths measured when the drag began) and
+  stores both as flex weights, so the pair keeps filling the pane. Widths are remembered in `app-status.json`
+  (`tagTrackColumns`, validated by `parseColumnWidths`; a lone Title or File is dropped), loaded when a pane mounts,
+  saved on release. Not built: moving columns by dragging their headers (no table here has a reorder pattern; the
+  Disc-before-# order is fixed).
 - **Parts**: `AlbumPane` (one row per shared field, Name | Value; a "multiple values" row is untouched until changed;
   the cursor row's Values… and Clear under the list; `CoverPanel` as the last group, inside the list's scroll),
   `TracksPane` (☐ ▶ Disc # Title Length File; the # column is hidden for a one-file book, Disc (narrow,

@@ -4,9 +4,11 @@
      * caret, keyed by the pane's `TrackSortKey` instead of a file column. A native button, so Tab reaches it and
      * Enter / Space click it.
      */
+    import type { ComponentProps } from 'svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import type { TrackSort, TrackSortKey } from '#lib/ipc/bindings.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
+    import ColumnResizeHandle from './ColumnResizeHandle.svelte'
 
     interface Props {
         sortKey: TrackSortKey
@@ -18,9 +20,11 @@
         align?: 'left' | 'right'
         /** The column's `data-col`, the one its row cells carry, so the header cell and its column are paired. */
         col?: string
+        /** The grab edge on the column's right (width, limits, and what a drag or key does); none draws no handle. */
+        resize?: Omit<ComponentProps<typeof ColumnResizeHandle>, 'label'>
     }
 
-    const { sortKey, label, current, onClick, align = 'left', col }: Props = $props()
+    const { sortKey, label, current, onClick, align = 'left', col, resize }: Props = $props()
 
     const isActive = $derived(current?.key === sortKey)
     const order = $derived(!isActive ? 'none' : current?.descending === true ? 'descending' : 'ascending')
@@ -28,23 +32,33 @@
     const ariaLabel = $derived(tString('multiRename.tags.sort.state', { column: label, order }))
 </script>
 
-<button
-    class="sortable-header"
-    class:is-active={isActive}
-    class:align-right={align === 'right'}
-    data-col={col}
-    onclick={() => { onClick(sortKey) }}
-    type="button"
-    aria-label={ariaLabel}
-    use:tooltip={{ text: tString('multiRename.tags.sort.by', { column: label }) }}
->
-    <span class="label">{label}</span>
-    <span class="sort-indicator" hidden={!isActive} aria-hidden="true">
-        {order === 'descending' ? '▼' : '▲'}
-    </span>
-</button>
+<!-- The grid cell: the sort button, and the resize edge on its right, which a button can't hold. -->
+<div class="head-cell" class:align-right={align === 'right'} data-col={col}>
+    <button
+        class="sortable-header"
+        class:is-active={isActive}
+        class:align-right={align === 'right'}
+        onclick={() => { onClick(sortKey) }}
+        type="button"
+        aria-label={ariaLabel}
+        use:tooltip={{ text: tString('multiRename.tags.sort.by', { column: label }) }}
+    >
+        <span class="label">{label}</span>
+        <span class="sort-indicator" hidden={!isActive} aria-hidden="true">
+            {order === 'descending' ? '▼' : '▲'}
+        </span>
+    </button>
+    {#if resize !== undefined}<ColumnResizeHandle {label} {...resize} />{/if}
+</div>
 
 <style>
+    .head-cell {
+        position: relative;
+        display: flex;
+        height: 100%;
+        min-width: 0;
+    }
+
     /* Same look as the file panes' headers. The negative margin pulls the button 4px outside its column track, so
        with its own 4px padding the label still lines up with the cells below and the hover fill gets some room. */
     .sortable-header {
@@ -52,6 +66,7 @@
         flex-direction: row;
         align-items: center;
         gap: var(--spacing-xs);
+        flex: 1;
         height: 100%;
         min-width: 0;
         margin-block: 0;

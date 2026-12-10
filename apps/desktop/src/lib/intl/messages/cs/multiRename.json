@@ -1254,6 +1254,14 @@
   "@multiRename.tags.col.fileName": {
     "sourceHash": "3efed3d"
   },
+  "multiRename.tags.col.resize": "Změnit šířku sloupce {column}",
+  "@multiRename.tags.col.resize": {
+    "sourceHash": "96b2140"
+  },
+  "multiRename.tags.col.resizeTip": "Tažením změníš šířku, dvojklikem ji přizpůsobíš obsahu",
+  "@multiRename.tags.col.resizeTip": {
+    "sourceHash": "6e01763"
+  },
   "multiRename.tags.track.titleLabel": "Název stopy {fileName}",
   "@multiRename.tags.track.titleLabel": {
     "sourceHash": "d1d8d11"

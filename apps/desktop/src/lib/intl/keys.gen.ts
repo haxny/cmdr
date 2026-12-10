@@ -3656,6 +3656,8 @@ export type MessageKey =
   | 'multiRename.tags.col.length'
   | 'multiRename.tags.col.number'
   | 'multiRename.tags.col.play'
+  | 'multiRename.tags.col.resize'
+  | 'multiRename.tags.col.resizeTip'
   | 'multiRename.tags.col.title'
   | 'multiRename.tags.cover.allFilesFiltered'
   | 'multiRename.tags.cover.busy'
