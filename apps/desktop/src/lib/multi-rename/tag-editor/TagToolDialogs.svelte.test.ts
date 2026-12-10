@@ -359,7 +359,7 @@ describe('TagToolDialogs', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/lib/multi-rename/tag-editor/TagToolDialogs.svelte'), 'utf8')
     const css = source.slice(source.indexOf('<style>'))
     expect(css).toMatch(/\.tool\s*\{[^}]*min-width:\s*0/)
-    expect(css).toMatch(/\.tool\s*\{[^}]*overflow-x:\s*clip/)
+    expect(css).toMatch(/\.tool\s*\{[^}]*overflow-x:\s*hidden/)
     expect(css).toMatch(/\.line\s*\{[^}]*flex-wrap:\s*wrap/)
     expect(css).toMatch(/\.text\s*\{[^}]*min-width:\s*0/)
   })

@@ -327,9 +327,8 @@
         gap: var(--spacing-sm);
         min-width: 0;
         max-width: 100%;
-        /* Safari before 16 has no `clip`: `hidden` is the fallback (the build's WebKit floor insists on one). */
+        /* `hidden`, not `clip`: `clip` is Safari 16+ and the build's WebKit floor refuses it. */
         overflow-x: hidden;
-        overflow-x: clip;
     }
 
     .choices,

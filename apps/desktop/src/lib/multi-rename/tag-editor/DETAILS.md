@@ -301,9 +301,9 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
 - **Clean up's layout**: the dialog is a `growDownward` panel (body scrolls, footer never does). The Text group's Run
   lives in the FOOTER beside Close (it was in the body, where a tall dialog in a short window pushed it out of sight); a
   failed run's notice stays in the body and is scrolled into view. `.tool` and its rows carry `min-width: 0`, wrap, and
-  the column clips sideways overflow (`overflow-x: clip`), so a wide row (a long field name, the option controls) can't
-  add a horizontal scroll bar to the body. Guarded by a stylesheet test, since jsdom does no layout; not seen in a real
-  window by the agent that made it.
+  the column clips sideways overflow (`overflow-x: hidden`), so a wide row (a long field name, the option controls)
+  can't add a horizontal scroll bar to the body. Guarded by a stylesheet test, since jsdom does no layout; not seen in a
+  real window by the agent that made it.
 - **Fix broken Czech characters** (Clean up's Text group, first option; `tags.view.mojibake`, which counts the Tracks
   pane's selection like Run does, per field in `byField`): the dialog ticks it ONCE when anything would change and says
   why (`èert` would become `eert` under Remove diacritics); unticking it with Remove diacritics on makes the first Run
