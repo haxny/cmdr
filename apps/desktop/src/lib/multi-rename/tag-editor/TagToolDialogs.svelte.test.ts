@@ -2,6 +2,8 @@
  * The tag tools' dialogs: each sends its exact tool, Renumber and Remove extras follow the tag canon, Case and Clear
  * start on the field the user was on, and the one-press tools close their dialog once run.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tick } from 'svelte'
 import type { TagEditorView, TagField } from '#lib/ipc/bindings.js'
@@ -267,6 +269,29 @@ describe('TagToolDialogs', () => {
       },
       SCOPE,
     )
+  })
+
+  it('Clean up’s Run is in the footer beside Close, not in the scrolling body, and is off until something is ticked', async () => {
+    await mountTool('cleanUp')
+    const footer = document.querySelector('.modal-footer')
+    const run = [...(footer?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === 'Run')
+    expect(run).toBeDefined()
+    expect([...(footer?.querySelectorAll('button') ?? [])].map((b) => b.textContent.trim())).toEqual(['Close', 'Run'])
+    expect(document.querySelector('.modal-body')?.textContent).not.toMatch(/\bRun\b/)
+    expect(run?.disabled).toBe(false)
+    boxNamed(document.body, 'Remove diacritics').click()
+    await tick()
+    expect(run?.disabled).toBe(true)
+  })
+
+  it('Clean up’s rows can shrink: the content column and its rows carry min-width: 0 and wrap, so nothing scrolls sideways', () => {
+    // jsdom injects no component styles and does no layout, so the guard is on the stylesheet itself.
+    const source = readFileSync(resolve(process.cwd(), 'src/lib/multi-rename/tag-editor/TagToolDialogs.svelte'), 'utf8')
+    const css = source.slice(source.indexOf('<style>'))
+    expect(css).toMatch(/\.tool\s*\{[^}]*min-width:\s*0/)
+    expect(css).toMatch(/\.tool\s*\{[^}]*overflow-x:\s*clip/)
+    expect(css).toMatch(/\.line\s*\{[^}]*flex-wrap:\s*wrap/)
+    expect(css).toMatch(/\.text\s*\{[^}]*min-width:\s*0/)
   })
 
   it('a failed run keeps the dialog open and says so', async () => {

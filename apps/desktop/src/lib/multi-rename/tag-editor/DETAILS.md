@@ -298,6 +298,12 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
 - **Text tools live in the app**: find/replace and format a field run in `src-tauri/src/tag_editor/text_tools.rs`,
   reusing Multi-Rename's `Transform`/`Replace`/`Mask`, so the wildcard, case and regex rules match Multi-Rename's; the
   pure tag tools (file name → tags, `cmdr_tags::TagTool::FromFileName`, among them) stay in `cmdr-tags`.
+- **Clean up's layout**: the dialog is a `growDownward` panel (body scrolls, footer never does). The Text group's Run
+  lives in the FOOTER beside Close (it was in the body, where a tall dialog in a short window pushed it out of sight); a
+  failed run's notice stays in the body and is scrolled into view. `.tool` and its rows carry `min-width: 0`, wrap, and
+  the column clips sideways overflow (`overflow-x: clip`), so a wide row (a long field name, the option controls) can't
+  add a horizontal scroll bar to the body. Guarded by a stylesheet test, since jsdom does no layout; not seen in a real
+  window by the agent that made it.
 - **Fix broken Czech characters** (Clean up's Text group, first option, off until ticked; `tags.view.mojibake`): ticking
   it shows how many values would change and up to five before → after pairs (the whole session's, not the scope's), and
   Run repairs them first, then the other ticked options. The Apply panel shows a notice with one example and a "Fix

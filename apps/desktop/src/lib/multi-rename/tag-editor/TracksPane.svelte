@@ -172,8 +172,8 @@
     }
     // The widths on screen follow a window resize and a drag.
     $effect(() => {
-        void grid
-        if (!header) return
+        // Reading `grid` re-runs this when a drag or a new saved width changes the columns.
+        if (grid === '' || !header) return
         measure()
         return onResize(header, measure)
     })

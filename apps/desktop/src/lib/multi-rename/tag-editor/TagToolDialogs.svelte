@@ -8,6 +8,7 @@
      * when the selected tracks are gone). Case and Clear start on the field the user was on when the tool opened
      * (`field`), or with none the five name fields (Case) and Title (Clear). Remove extras starts with nothing ticked.
      */
+    import { tick } from 'svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { formatInteger } from '#lib/intl/number-format.js'
@@ -105,6 +106,8 @@
     let textOptions = $state<TextOptions>({ fixMojibake: false, stripTrailingDot: false, padNumbers: null, greekToLatin: false, removeDiacritics: true, normalizeUnicode: false })
     let textChoice = $state(ALL_FIELDS)
     let textFailed = $state(false)
+    /** The notice under the Text options: scrolled into view when Run (in the footer) fails, as the body may be scrolled away. */
+    let textError = $state<HTMLElement>()
     const textFieldItems = $derived([
         { value: ALL_FIELDS, label: tString('multiRename.tags.tools.text.allFields') },
         ...(field === null ? [] : [{ value: field, label: tString(FIELD_LABELS[field]) }]),
@@ -124,7 +127,13 @@
         const ran = await runScoped((scope) => tags.textTool(tool, scope).then(() => true))
         // Stay open when the run didn't happen or failed, so the notice is seen and Run can be retried.
         if (ran === true && tags.error === null) onClose()
-        else if (ran === true) textFailed = true
+        else if (ran === true) {
+            textFailed = true
+            await tick()
+            // jsdom (the unit tests) has no `scrollIntoView`.
+            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- absent in jsdom
+            textError?.scrollIntoView?.({ block: 'nearest' })
+        }
     }
 
     function setChecked(key: string, on: boolean): void {
@@ -214,12 +223,9 @@
                             ariaLabel={tString('multiRename.tags.tools.text.fieldsLabel')}
                             onChange={(value: string) => { textChoice = value }}
                         />
-                        <Button size="mini" variant="primary" disabled={textToRun === null} onclick={() => void runText()}>
-                            {tString('multiRename.tags.tools.text.run')}
-                        </Button>
                     </div>
                     {#if textFailed}
-                        <p class="error" role="alert">{tString('multiRename.tags.tools.text.failed')}</p>
+                        <p class="error" role="alert" bind:this={textError}>{tString('multiRename.tags.tools.text.failed')}</p>
                     {/if}
                 </div>
             {:else if open === 'extras'}
@@ -257,7 +263,14 @@
             {/if}
         </div>
         {#snippet footer()}
-            {#if STAYS_OPEN.has(open) || open === 'case' || open === 'cleanUp'}
+            {#if open === 'cleanUp'}
+                <!-- The Text group's Run lives here, not in the body: the footer never scrolls away, so the button that
+                     does the work is in view however tall the dialog and however small the window. -->
+                <Button onclick={onClose}>{tString('multiRename.tags.dialog.close')}</Button>
+                <Button variant="primary" disabled={textToRun === null} onclick={() => void runText()}>
+                    {tString('multiRename.tags.tools.text.run')}
+                </Button>
+            {:else if STAYS_OPEN.has(open) || open === 'case'}
                 <Button onclick={onClose}>{tString('multiRename.tags.dialog.close')}</Button>
             {:else if open === 'extras'}
                 <Button onclick={onClose}>{tString('multiRename.tags.dialog.close')}</Button>
@@ -273,10 +286,16 @@
 {/if}
 
 <style>
+    /* `min-width: 0` all the way down: a flex column's children never shrink below their content, so one wide row
+       (a long field name in the Select, a row of option controls) made the dialog's body scroll sideways. Rows wrap
+       instead, and `clip` cuts what still can't fit rather than adding a scroll bar to the body. */
     .tool {
         display: flex;
         flex-direction: column;
         gap: var(--spacing-sm);
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: clip;
     }
 
     .choices,
@@ -285,6 +304,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: var(--spacing-xs);
+        min-width: 0;
     }
 
     .hint {
@@ -297,6 +317,7 @@
         flex-direction: column;
         gap: var(--spacing-xs);
         margin-top: var(--spacing-xs);
+        min-width: 0;
     }
 
     .error {
