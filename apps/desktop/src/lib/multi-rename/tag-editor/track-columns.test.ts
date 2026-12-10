@@ -69,14 +69,15 @@ describe('withColumnWidth', () => {
 
   it('never takes either flexing column below its minimum', () => {
     const wide = withColumnWidth({}, MEASURED, 'title', 5000)
-    expect(wide.file).toBe(MIN_WIDTH.file)
+    expect(wide.file).toBe(125)
+    expect(wide.title).toBe(375)
     const narrow = withColumnWidth({}, MEASURED, 'title', 1)
-    expect(narrow.title).toBe(MIN_WIDTH.title)
+    expect(narrow.title).toBe(125)
   })
 
   it('clamps a fixed column to its range', () => {
     expect(withColumnWidth({}, MEASURED, 'disc', 1)).toEqual({ disc: MIN_WIDTH.disc })
-    expect(withColumnWidth({}, MEASURED, 'disc', 9999).disc).toBeLessThanOrEqual(400)
+    expect(withColumnWidth({}, MEASURED, 'disc', 9999).disc).toBeLessThanOrEqual(200)
   })
 
   it('does not mutate what it was given', () => {

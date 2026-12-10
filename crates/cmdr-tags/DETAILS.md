@@ -156,6 +156,9 @@ the preview).
   only evidence is `ø`/`Ø` (Nordic names) must read as Czech around its `ř` (a vowel or `p t k b d h c m v z s č`
   before, a vowel after): `Nesbø`, `Ørsted`, `Bjørn` stay, `pøíklad` is repaired. Known miss: a Nordic name like `Søren`
   passes (`Sřen`); the dialog shows before and after, so nothing is rewritten unseen.
+- **Italian and French accents**: without a C1 control, a value whose only changed letters are a whole word or end their
+  word (`caffè`, `così`, `più`, `è`) is taken as right text. Known miss: a mid-word `è` (`très` → `trčs`) is offered by
+  the dialog (never by the notice: `strong` needs a control char, or three values with two different repaired letters).
 - **Idempotent and safe on right text**: a repaired value holds letters beyond Latin-1, so a second run finds nothing;
   right Czech text has such letters too (or decodes to itself), so it never changes.
 - **Evidence for the unasked notice** (`MojibakeReport::strong`): a C1 control char (real text never has one) or three

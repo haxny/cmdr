@@ -205,3 +205,35 @@ fn a_latin1_frame_with_windows_1250_bytes_reads_as_mojibake_and_the_fix_writes_p
     // A second run finds nothing to do.
     assert_eq!(fix_mojibake(std::slice::from_ref(&again), &[TagField::Title])[0], again);
 }
+
+#[test]
+fn french_and_italian_accents_are_right_text() {
+    for text in [
+        "Così",
+        "caffè",
+        "più",
+        "très",
+        "è",
+        "où",
+        "Il caffè è buono",
+        "Cosi è così",
+    ] {
+        assert_eq!(fix_czech_mojibake(text), None, "{text}");
+    }
+}
+
+#[test]
+fn three_values_of_one_letter_are_not_strong() {
+    let files = [
+        tags(&[(TagField::Title, "Tasmánský èert")]),
+        tags(&[(TagField::Title, "Velký èert")]),
+        tags(&[(TagField::Title, "Malý èert")]),
+    ];
+    assert!(!mojibake_report(&files, &[TagField::Title]).strong);
+    let two_kinds = [
+        files[0].clone(),
+        files[1].clone(),
+        tags(&[(TagField::Title, "Skokanská vìže")]),
+    ];
+    assert!(mojibake_report(&two_kinds, &[TagField::Title]).strong);
+}

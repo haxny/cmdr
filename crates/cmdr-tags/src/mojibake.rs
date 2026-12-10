@@ -99,6 +99,18 @@ fn czech_r_caron_context(text: &str) -> bool {
         })
 }
 
+/// Whether every changed letter of `text` (against `fixed`) is a whole word or the last letter of its word.
+fn only_word_final_or_alone(text: &str, fixed: &str) -> bool {
+    let a: Vec<char> = text.chars().collect();
+    let b: Vec<char> = fixed.chars().collect();
+    let letter = |c: char| c.is_alphabetic();
+    a.iter()
+        .zip(&b)
+        .enumerate()
+        .filter(|(_, (x, y))| x != y && CZECH_LETTERS.contains(**y))
+        .all(|(i, _)| !a.get(i + 1).copied().is_some_and(letter))
+}
+
 /// `text` as Czech, when it is Windows-1250 bytes read as Latin-1 (or Windows-1252); `None` when it isn't plausibly
 /// that, or there is nothing to change.
 pub fn fix_czech_mojibake(text: &str) -> Option<String> {
@@ -119,6 +131,12 @@ pub fn fix_czech_mojibake(text: &str) -> Option<String> {
         out.push(decoded);
     }
     if letters.is_empty() {
+        return None;
+    }
+    // Italian and French accents (`è ì ò ù`) are the same bytes as Czech `č ě ň ů`: without a control char to prove it, a
+    // word that is one changed letter (`è`), or whose only changed letters end their words (`caffè`, `così`, `più`), is
+    // taken as right text.
+    if !has_c1_control(text) && only_word_final_or_alone(text, &out) {
         return None;
     }
     let only_o_stroke = letters.iter().all(|c| matches!(c, 'ř' | 'Ř')) && !has_c1_control(text);
@@ -149,7 +167,7 @@ pub struct MojibakeReport {
     /// The first few distinct changes, to show before and after.
     pub samples: Vec<MojibakeSample>,
     /// Whether the evidence is enough to offer the repair unasked: a value with a C1 control, or three or more
-    /// changed values. One `très` is not (French has `è`); the Clean up dialog still offers it on request.
+    /// changed values with at least two different repaired letters. One `très` is not (French has `è`); the Clean up dialog still offers it on request.
     pub strong: bool,
 }
 
@@ -161,6 +179,7 @@ const STRONG_COUNT: usize = 3;
 pub fn mojibake_report(files: &[FileTags], fields: &[TagField]) -> MojibakeReport {
     let mut report = MojibakeReport::default();
     let mut conclusive = false;
+    let mut kinds = std::collections::BTreeSet::new();
     for file in files {
         for field in fields {
             for value in file.fields.get(field).into_iter().flatten() {
@@ -169,6 +188,7 @@ pub fn mojibake_report(files: &[FileTags], fields: &[TagField]) -> MojibakeRepor
                 };
                 report.count += 1;
                 conclusive |= has_c1_control(value);
+                kinds.extend(value.chars().zip(after.chars()).filter(|(x, y)| x != y).map(|(x, _)| x));
                 if !report.fields.contains(field) {
                     report.fields.push(*field);
                 }
@@ -184,6 +204,6 @@ pub fn mojibake_report(files: &[FileTags], fields: &[TagField]) -> MojibakeRepor
         }
     }
     report.fields.sort();
-    report.strong = conclusive || report.count >= STRONG_COUNT;
+    report.strong = conclusive || (report.count >= STRONG_COUNT && kinds.len() >= 2);
     report
 }

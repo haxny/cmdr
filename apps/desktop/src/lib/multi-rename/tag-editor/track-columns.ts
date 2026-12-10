@@ -13,7 +13,7 @@ export type MeasuredColumns = Record<ColumnKey, number>
 /** The share of the pane's width that Title and File are each guaranteed. */
 export const FLEX_SHARE = 0.25
 export const MIN_WIDTH: Record<ColumnKey, number> = { disc: 24, number: 24, title: 60, length: 40, file: 60 }
-const MAX_FIXED_WIDTH = 400
+const MAX_FIXED_WIDTH = 200
 const MAX_STORED_WIDTH = 4000
 
 const COLUMN_KEYS: readonly ColumnKey[] = ['disc', 'number', 'title', 'length', 'file']
@@ -82,7 +82,9 @@ export function withColumnWidth(
   if (!isFlex(key)) return { ...widths, [key]: clamp(key, width) }
   const other = key === 'title' ? 'file' : 'title'
   const total = measured[key] + measured[other]
-  const own = Math.max(MIN_WIDTH[key], Math.min(total - MIN_WIDTH[other], width))
+  // Neither goes below its guaranteed share (what the grid keeps on screen), so a stored weight is never a dead zone.
+  const floor = Math.max(MIN_WIDTH[key], FLEX_SHARE * total)
+  const own = Math.max(floor, Math.min(total - Math.max(MIN_WIDTH[other], FLEX_SHARE * total), width))
   return { ...widths, [key]: Math.round(own), [other]: Math.round(total - own) }
 }
 

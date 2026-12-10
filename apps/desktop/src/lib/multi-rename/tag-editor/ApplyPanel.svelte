@@ -393,7 +393,7 @@
         onBusy?.(current.step === 'writing' || (current.step === 'wouldDrop' && current.answering))
     })
 
-    /** Broken Czech characters are offered unasked only on strong evidence; until repaired, stripping diacritics would turn `èert` into `eert`. */
+    /** Broken Czech characters are offered unasked only on strong evidence; the notice sits above the diacritics one, so the repair comes first. */
     const showMojibake = $derived(view !== null && view.mojibake.strong && view.mojibake.count > 0)
 
     const undoable = $derived(tags.undoable !== null && current.step !== 'writing' && current.step !== 'wouldDrop')
@@ -418,7 +418,7 @@
             {tString('multiRename.tags.diacritics.warning', { fields: formatUnitList(fieldNames(view.diacritics)) })}
             <Button
                 size="mini"
-                disabled={!canWrite || showMojibake}
+                disabled={!canWrite}
                 onclick={() => { void removeDiacritics([...view.diacritics]) }}
             >
                 {tString('multiRename.tags.diacritics.fix')}

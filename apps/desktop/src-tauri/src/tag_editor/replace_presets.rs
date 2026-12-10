@@ -176,8 +176,8 @@ fn czech_part_steps() -> Vec<ReplaceStep> {
 /// one-shot step on the value. Diacritics stay: Clean up's Remove diacritics comes after this list (and the Czech
 /// repair before it, for titles read as `èást`), which gives `Kapitola 02 Tasmansky cert, klaun a Svedka - 01`.
 ///
-/// A title that doesn't start with `Kapitola N` is left alone. A number inside the text (`Rok 5`) is padded too: the
-/// pad covers the whole field, by design.
+/// Only the two regex steps are specific to `Kapitola N` titles. The first step (closing dot) and the last (pad) run on
+/// EVERY Title in scope, so `Úvod.` loses its dot and `Track 5` becomes `Track 05`: select the chapter tracks first.
 fn chapter_part_steps() -> Vec<ReplaceStep> {
     let title = || Some(vec![cmdr_tags::TagField::Title]);
     let regex_step = |search: &str, replace: &str| ReplaceStep {
