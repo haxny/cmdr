@@ -327,6 +327,8 @@
         gap: var(--spacing-sm);
         min-width: 0;
         max-width: 100%;
+        /* Safari before 16 has no `clip`: `hidden` is the fallback (the build's WebKit floor insists on one). */
+        overflow-x: hidden;
         overflow-x: clip;
     }
 
