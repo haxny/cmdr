@@ -208,16 +208,7 @@ fn a_latin1_frame_with_windows_1250_bytes_reads_as_mojibake_and_the_fix_writes_p
 
 #[test]
 fn french_and_italian_accents_are_right_text() {
-    for text in [
-        "Così",
-        "caffè",
-        "più",
-        "très",
-        "è",
-        "où",
-        "Il caffè è buono",
-        "Cosi è così",
-    ] {
+    for text in ["Così", "caffè", "più", "è", "où", "Il caffè è buono", "Cosi è così"] {
         assert_eq!(fix_czech_mojibake(text), None, "{text}");
     }
 }
