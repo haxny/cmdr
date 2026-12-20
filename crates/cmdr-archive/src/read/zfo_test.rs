@@ -84,8 +84,8 @@ async fn a_delivery_receipt_lists_receipt_text_and_xml() {
     assert!(index.quarantined().is_empty());
 }
 
-#[test]
-fn a_directory_or_missing_path_is_a_typed_error() {
+#[tokio::test]
+async fn a_directory_or_missing_path_is_a_typed_error() {
     let src = source(two_attachments(Lengths::Definite));
     let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::Zfo, None).expect("parses");
     assert!(matches!(

@@ -3192,11 +3192,11 @@
   },
   "settings.multiRename.tagEditor.absSideFiles.label": "Write reader.txt and desc.txt for Audiobookshelf",
   "@settings.multiRename.tagEditor.absSideFiles.label": {
-    "description": "Advanced-section label for the switch that makes the Tags window also write two small text files beside an audiobook. \"reader.txt\" and \"desc.txt\" are file names and \"Audiobookshelf\" is an app name: keep all three as they are."
+    "description": "Advanced-section label for the switch that makes the Tags window also write two small text files beside an audiobook. \"reader.txt\" and \"desc.txt\" are filenames and \"Audiobookshelf\" is an app name: keep all three as they are."
   },
   "settings.multiRename.tagEditor.absSideFiles.description": "Audiobookshelf takes the narrator only from Composer or from reader.txt, never from Performer. With this on, writing tags also writes the narrator (Performer) into reader.txt and the description into desc.txt in the book folder. A file that says something else is replaced only after you've seen it in the list of changes.",
   "@settings.multiRename.tagEditor.absSideFiles.description": {
-    "description": "Help text for the Audiobookshelf side-files switch in Settings > Advanced. \"Audiobookshelf\" is an app name; \"reader.txt\" and \"desc.txt\" are file names; \"Composer\" and \"Performer\" are names of tag fields as the Tags window shows them. The narrator is the person reading an audiobook aloud."
+    "description": "Help text for the Audiobookshelf side-files switch in Settings > Advanced. \"Audiobookshelf\" is an app name; \"reader.txt\" and \"desc.txt\" are filenames; \"Composer\" and \"Performer\" are names of tag fields as the Tags window shows them. The narrator is the person reading an audiobook aloud."
   },
   "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
   "@settings.multiRename.tagEditor.absSideFiles.keywords": {

@@ -696,10 +696,6 @@
       "ext": "the file extension the selected files share, lowercase, without a dot (e.g. \"flac\", \"pdf\"); never translated"
     }
   },
-  "menu.context.openWithAlwaysSystem": "Use the macOS default",
-  "@menu.context.openWithAlwaysSystem": {
-    "description": "Last entry of the \"Always open .{ext} files with\" submenu, shown only when the user already chose an app for this file type. Picking it forgets that choice, so these files open in whatever app macOS assigns to them again. \"Default\" means the app macOS would pick on its own."
-  },
   "menu.context.openWithAlwaysOther": "Other…",
   "@menu.context.openWithAlwaysOther": {
     "description": "Last app entry of the \"Cmdr rule for .{ext} files\" submenu: opens a file picker so the user can choose an app that isn't listed, which then becomes the app for this file type. \"Other\" means another application. Same word as menu.context.openWithOther. The trailing … is U+2026 and must stay."

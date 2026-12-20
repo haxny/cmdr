@@ -176,7 +176,13 @@ describe('createCursorNavKeys', () => {
     const { nav, spies } = setup({ getEffectiveTotalCount: () => 10 })
     const { e, stopPropagation } = key('ArrowRight', { shiftKey: true })
     expect(nav.handleFullModeKeys(e)).toBe(true)
-    expect(spies.extendSelection).toHaveBeenCalledWith({ fromIndex: 5, toIndex: 9, overflow: true, hasParent: true })
+    expect(spies.extendSelection).toHaveBeenCalledWith({
+      fromIndex: 5,
+      toIndex: 9,
+      overflow: true,
+      hasParent: true,
+      direction: 1,
+    })
     expect(spies.applyCursor).toHaveBeenCalledWith(9)
     expect(spies.openCommandLine).not.toHaveBeenCalled()
     expect(stopPropagation).toHaveBeenCalled()

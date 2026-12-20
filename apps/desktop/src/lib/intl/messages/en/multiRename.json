@@ -1294,7 +1294,7 @@
   },
   "multiRename.preset.foobarSftRadioShow": "SFT radio show",
   "@multiRename.preset.foobarSftRadioShow": {
-    "description": "Name of a preset Cmdr adds to the Presets list once, saved in this language; the user can rename or delete it like their own. It names audio files from their tags with a foobar2000 pattern (diacritics removed): a radio show recording: SFT, date, disc and track number in parentheses, title and artist in parentheses, like SFT 19470625 (103) Kapitola treti (Anne Frank): the date without dashes, as file names carry it. SFT is a fixed label; keep it."
+    "description": "Name of a preset Cmdr adds to the Presets list once, saved in this language; the user can rename or delete it like their own. It names audio files from their tags with a foobar2000 pattern (diacritics removed): a radio show recording: SFT, date, disc and track number in parentheses, title and artist in parentheses, like SFT 19470625 (103) Kapitola treti (Anne Frank): the date without dashes, as filenames carry it. SFT is a fixed label; keep it."
   },
   "multiRename.error.foobar.unknownField": "Cmdr doesn’t know the field %{name}% (character {position})",
   "@multiRename.error.foobar.unknownField": {
@@ -1358,39 +1358,39 @@
   },
   "multiRename.mediaField.tagPerformer": "Performer",
   "@multiRename.mediaField.tagPerformer": {
-    "description": "Name of a music field Multi-rename can put in a file name: the performer (for an audiobook, the narrator)."
+    "description": "Name of a music field Multi-rename can put in a filename: the performer (for an audiobook, the narrator)."
   },
   "multiRename.mediaField.tagComposer": "Composer",
   "@multiRename.mediaField.tagComposer": {
-    "description": "Name of a music field Multi-rename can put in a file name: the composer."
+    "description": "Name of a music field Multi-rename can put in a filename: the composer."
   },
   "multiRename.mediaField.tagPublisher": "Publisher",
   "@multiRename.mediaField.tagPublisher": {
-    "description": "Name of a music field Multi-rename can put in a file name: the publisher or label."
+    "description": "Name of a music field Multi-rename can put in a filename: the publisher or label."
   },
   "multiRename.mediaField.tagDate": "Date",
   "@multiRename.mediaField.tagDate": {
-    "description": "Name of a music field Multi-rename can put in a file name: the full release date as the file stores it, like “2010-09-20” (the year alone is “Year”)."
+    "description": "Name of a music field Multi-rename can put in a filename: the full release date as the file stores it, like “2010-09-20” (the year alone is “Year”)."
   },
   "multiRename.mediaField.tagTotalTracks": "Total tracks",
   "@multiRename.mediaField.tagTotalTracks": {
-    "description": "Name of a music field Multi-rename can put in a file name: how many tracks the album has, the 12 in “3/12”."
+    "description": "Name of a music field Multi-rename can put in a filename: how many tracks the album has, the 12 in “3/12”."
   },
   "multiRename.mediaField.tagTotalDiscs": "Total discs",
   "@multiRename.mediaField.tagTotalDiscs": {
-    "description": "Name of a music field Multi-rename can put in a file name: how many discs the album has, the 2 in “1/2”."
+    "description": "Name of a music field Multi-rename can put in a filename: how many discs the album has, the 2 in “1/2”."
   },
   "multiRename.mediaField.tagDescription": "Description",
   "@multiRename.mediaField.tagDescription": {
-    "description": "Name of a music field Multi-rename can put in a file name: the long description in the file's tags."
+    "description": "Name of a music field Multi-rename can put in a filename: the long description in the file's tags."
   },
   "multiRename.mediaField.tagTranslator": "Translator",
   "@multiRename.mediaField.tagTranslator": {
-    "description": "Name of a music field Multi-rename can put in a file name: the translator, for a translated audiobook or book."
+    "description": "Name of a music field Multi-rename can put in a filename: the translator, for a translated audiobook or book."
   },
   "multiRename.mediaField.tagWww": "Web address",
   "@multiRename.mediaField.tagWww": {
-    "description": "Name of a music field Multi-rename can put in a file name: the web address in the file's tags."
+    "description": "Name of a music field Multi-rename can put in a filename: the web address in the file's tags."
   },
   "multiRename.mediaEditor.digitsHintTrack": "Pads with leading zeros, so 2 turns 3 into 03. Leave empty to pad to the longest number in these files, like 07 for 42 tracks.",
   "@multiRename.mediaEditor.digitsHintTrack": {
@@ -1536,7 +1536,7 @@
   },
   "multiRename.tags.filter.label": "Filter the tracks",
   "@multiRename.tags.filter.label": {
-    "description": "Accessible name of the filter field that Command+F opens above the list of audio files (tracks) in the tag editor window. Typing narrows the list to the tracks whose number, disc, title, length, or file name holds the text."
+    "description": "Accessible name of the filter field that Command+F opens above the list of audio files (tracks) in the tag editor window. Typing narrows the list to the tracks whose number, disc, title, length, or filename holds the text."
   },
   "multiRename.tags.filter.placeholder": "Filter, or title: text",
   "@multiRename.tags.filter.placeholder": {
@@ -1634,7 +1634,7 @@
   "@multiRename.tags.col.length": {
     "description": "Column heading in the track list of the tag editor window: how long each audio file plays, like 3:07."
   },
-  "multiRename.tags.col.fileName": "File name",
+  "multiRename.tags.col.fileName": "Filename",
   "@multiRename.tags.col.fileName": {
     "description": "Column heading in the track list of the tag editor window: the name of each file on disk."
   },
@@ -1642,7 +1642,7 @@
   "@multiRename.tags.col.resize": {
     "description": "Spoken name of the grab edge on the right of a column header above the track list in the tag editor window. Arrow keys change the width, Enter fits it to the longest value.",
     "placeholders": {
-      "column": "the column header’s own text, for example Disc, Title, or File name"
+      "column": "the column header’s own text, for example Disc, Title, or Filename"
     }
   },
   "multiRename.tags.col.resizeTip": "Drag to resize, double-click to fit",
@@ -1746,7 +1746,7 @@
   },
   "multiRename.tags.cover.candidate": "{fileName} ({sizeText})",
   "@multiRename.tags.cover.candidate": {
-    "description": "One picture offered as a cover in the tag editor window: its file name and size.",
+    "description": "One picture offered as a cover in the tag editor window: its filename and size.",
     "placeholders": {
       "fileName": "the name of the picture file",
       "sizeText": "the size of the picture, like 245 KB"
@@ -1897,11 +1897,11 @@
   "@multiRename.tags.cover.pasteNotAnImage": {
     "description": "Shown in the tag editor window when what the user pasted on the cover section isn't a usable picture. Nothing is changed."
   },
-  "multiRename.tags.cover.timedOut": "The drive that picture is on stopped answering, so the cover is unchanged. Copy the picture to this Mac first, then drop it again.",
+  "multiRename.tags.cover.timedOut": "The drive that picture is on stopped answering, so the cover is unchanged. Copy the picture to this computer first, then drop it again.",
   "@multiRename.tags.cover.timedOut": {
     "description": "Shown in the tag editor window when the drive of a picture file dropped on the cover section (for example a network drive) stopped sending it. A slow drive is waited for; only one that stopped is given up on. Nothing is changed."
   },
-  "multiRename.tags.cover.busy": "Earlier pictures from a drive that stopped answering are still being read. Wait a moment, or copy the picture to this Mac first, then drop it again.",
+  "multiRename.tags.cover.busy": "Earlier pictures from a drive that stopped answering are still being read. Wait a moment, or copy the picture to this computer first, then drop it again.",
   "@multiRename.tags.cover.busy": {
     "description": "Shown in the tag editor window when a picture file is dropped on the cover section while two earlier drops are still being read from a drive that stopped answering. The new drop isn't started. Nothing is changed."
   },
@@ -2515,7 +2515,7 @@
   },
   "multiRename.tags.tools.replace.button": "Find and replace",
   "@multiRename.tags.tools.replace.button": {
-    "description": "Button in the tag editor window that opens the panel for replacing text inside tag values (not in file names)."
+    "description": "Button in the tag editor window that opens the panel for replacing text inside tag values (not in filenames)."
   },
   "multiRename.tags.tools.format.button": "Format a field",
   "@multiRename.tags.tools.format.button": {
@@ -2633,119 +2633,119 @@
   "@multiRename.tags.tools.format.run": {
     "description": "Button that rebuilds the chosen tag field from the mask in the tag editor window."
   },
-  "multiRename.tags.tools.name.mode": "How to read the file names",
+  "multiRename.tags.tools.name.mode": "How to read the filenames",
   "@multiRename.tags.tools.name.mode": {
-    "description": "Accessible name of the switch between a simple pattern and a regular expression in the From file name panel of the tag editor window."
+    "description": "Accessible name of the switch between a simple pattern and a regular expression in the From filename panel of the tag editor window."
   },
   "multiRename.tags.tools.name.modePattern": "Pattern",
   "@multiRename.tags.tools.name.modePattern": {
-    "description": "Option in the From file name panel of the tag editor window: read file names with a simple pattern such as %track% - %title%."
+    "description": "Option in the From filename panel of the tag editor window: read filenames with a simple pattern such as %track% - %title%."
   },
   "multiRename.tags.tools.name.modeRegex": "Regular expression",
   "@multiRename.tags.tools.name.modeRegex": {
-    "description": "Option in the From file name panel of the tag editor window: read file names with a regular expression whose named groups are tag fields."
+    "description": "Option in the From filename panel of the tag editor window: read filenames with a regular expression whose named groups are tag fields."
   },
   "multiRename.tags.tools.name.patternPattern": "Pattern, like %track% - %title%",
   "@multiRename.tags.tools.name.patternPattern": {
-    "description": "Label of the pattern text box in the From file name panel of the tag editor window while the Pattern mode is on. The percent signs wrap tag field names and must stay as they are."
+    "description": "Label of the pattern text box in the From filename panel of the tag editor window while the Pattern mode is on. The percent signs wrap tag field names and must stay as they are."
   },
   "multiRename.tags.tools.name.patternRegex": "Regular expression, like {example}",
   "@multiRename.tags.tools.name.patternRegex": {
-    "description": "Label of the pattern text box in the From file name panel of the tag editor window while the Regular expression mode is on. Named groups are tag field names.",
+    "description": "Label of the pattern text box in the From filename panel of the tag editor window while the Regular expression mode is on. Named groups are tag field names.",
     "placeholders": {
       "example": "a sample regular expression with named groups, like (?<track>\\d+)_(?<title>.+); never translate it"
     }
   },
   "multiRename.tags.tools.name.recent": "Recent patterns",
   "@multiRename.tags.tools.name.recent": {
-    "description": "Accessible name of the list of the patterns used last in the From file name panel of the tag editor window. Picking one fills the pattern box."
+    "description": "Accessible name of the list of the patterns used last in the From filename panel of the tag editor window. Picking one fills the pattern box."
   },
   "multiRename.tags.tools.name.placeholders": "Placeholders",
   "@multiRename.tags.tools.name.placeholders": {
-    "description": "Heading of the collapsible list of placeholders (like %title%) in the From file name panel of the tag editor window. Each placeholder stands for a tag field read from the file name; clicking one inserts it into the pattern."
+    "description": "Heading of the collapsible list of placeholders (like %title%) in the From filename panel of the tag editor window. Each placeholder stands for a tag field read from the filename; clicking one inserts it into the pattern."
   },
   "multiRename.tags.tools.name.placeholder.track": "03",
   "@multiRename.tags.tools.name.placeholder.track": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. Track number."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. Track number."
   },
   "multiRename.tags.tools.name.placeholder.title": "Kapitola 1",
   "@multiRename.tags.tools.name.placeholder.title": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. A chapter title; it is Czech on purpose, like the file names the tool is used on."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. A chapter title; it is Czech on purpose, like the filenames the tool is used on."
   },
   "multiRename.tags.tools.name.placeholder.artist": "Author",
   "@multiRename.tags.tools.name.placeholder.artist": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The artist, for an audiobook the author."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. The artist, for an audiobook the author."
   },
   "multiRename.tags.tools.name.placeholder.albumartist": "Author",
   "@multiRename.tags.tools.name.placeholder.albumartist": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The album artist."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. The album artist."
   },
   "multiRename.tags.tools.name.placeholder.album": "Book",
   "@multiRename.tags.tools.name.placeholder.album": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The album, for an audiobook the book."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. The album, for an audiobook the book."
   },
   "multiRename.tags.tools.name.placeholder.disc": "1",
   "@multiRename.tags.tools.name.placeholder.disc": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. Disc number."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. Disc number."
   },
   "multiRename.tags.tools.name.placeholder.performer": "Narrator",
   "@multiRename.tags.tools.name.placeholder.performer": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The performer, for an audiobook the narrator."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. The performer, for an audiobook the narrator."
   },
   "multiRename.tags.tools.name.placeholder.composer": "Composer",
   "@multiRename.tags.tools.name.placeholder.composer": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The composer."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. The composer."
   },
   "multiRename.tags.tools.name.placeholder.year": "2017",
   "@multiRename.tags.tools.name.placeholder.year": {
-    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. A year."
+    "description": "Sample value shown beside a placeholder in the From filename panel of the tag editor window, to show what the placeholder reads from a filename. It is an invented example, not a real name. A year."
   },
   "multiRename.tags.tools.name.placeholder.dummy": "skips text",
   "@multiRename.tags.tools.name.placeholder.dummy": {
-    "description": "Short note beside the %dummy% placeholder in the From file name panel of the tag editor window: this placeholder matches part of the file name and ignores it."
+    "description": "Short note beside the %dummy% placeholder in the From filename panel of the tag editor window: this placeholder matches part of the filename and ignores it."
   },
   "multiRename.tags.tools.name.preview": "Preview",
   "@multiRename.tags.tools.name.preview": {
-    "description": "Button in the From file name panel of the tag editor window: shows what the pattern reads from each file name without changing any tag."
+    "description": "Button in the From filename panel of the tag editor window: shows what the pattern reads from each filename without changing any tag."
   },
   "multiRename.tags.tools.name.take": "Take",
   "@multiRename.tags.tools.name.take": {
-    "description": "Button in the From file name panel of the tag editor window: puts the values read from the file names into the tags. Disabled until the current pattern was previewed."
+    "description": "Button in the From filename panel of the tag editor window: puts the values read from the filenames into the tags. Disabled until the current pattern was previewed."
   },
   "multiRename.tags.tools.name.stale": "Preview again to take this pattern.",
   "@multiRename.tags.tools.name.stale": {
-    "description": "Hint in the From file name panel of the tag editor window, shown after the pattern was edited since the last preview, because Take works only on a pattern that was previewed."
+    "description": "Hint in the From filename panel of the tag editor window, shown after the pattern was edited since the last preview, because Take works only on a pattern that was previewed."
   },
-  "multiRename.tags.tools.name.previewLabel": "What the pattern reads from each file name",
+  "multiRename.tags.tools.name.previewLabel": "What the pattern reads from each filename",
   "@multiRename.tags.tools.name.previewLabel": {
-    "description": "Accessible name of the preview table in the From file name panel of the tag editor window."
+    "description": "Accessible name of the preview table in the From filename panel of the tag editor window."
   },
-  "multiRename.tags.tools.name.columnFile": "File name",
+  "multiRename.tags.tools.name.columnFile": "Filename",
   "@multiRename.tags.tools.name.columnFile": {
-    "description": "Column heading of the preview table in the From file name panel of the tag editor window: the file’s name."
+    "description": "Column heading of the preview table in the From filename panel of the tag editor window: the file’s name."
   },
   "multiRename.tags.tools.name.columnFields": "Read from it",
   "@multiRename.tags.tools.name.columnFields": {
-    "description": "Column heading of the preview table in the From file name panel of the tag editor window: the tag values the pattern reads from that file name."
+    "description": "Column heading of the preview table in the From filename panel of the tag editor window: the tag values the pattern reads from that filename."
   },
   "multiRename.tags.tools.name.noMatch": "Doesn’t match",
   "@multiRename.tags.tools.name.noMatch": {
-    "description": "Cell of the preview table in the From file name panel of the tag editor window: the pattern doesn’t fit this file name, so nothing would be taken from it."
+    "description": "Cell of the preview table in the From filename panel of the tag editor window: the pattern doesn’t fit this filename, so nothing would be taken from it."
   },
   "multiRename.tags.tools.name.badRegex": "The pattern isn’t a valid regular expression.",
   "@multiRename.tags.tools.name.badRegex": {
-    "description": "Error in the From file name panel of the tag editor window: the regular expression doesn’t compile. Nothing was changed."
+    "description": "Error in the From filename panel of the tag editor window: the regular expression doesn’t compile. Nothing was changed."
   },
   "multiRename.tags.tools.name.unknownField": "“{name}” isn’t a tag field.",
   "@multiRename.tags.tools.name.unknownField": {
-    "description": "Error in the From file name panel of the tag editor window: the pattern names a tag field Cmdr doesn’t know. Nothing was changed.",
+    "description": "Error in the From filename panel of the tag editor window: the pattern names a tag field Cmdr doesn’t know. Nothing was changed.",
     "placeholders": {
       "name": "the unknown field name exactly as the user wrote it, like titel"
     }
   },
   "multiRename.tags.tools.name.noFields": "The pattern reads no tag field. Use a field like %title% or a named group like {example}.",
   "@multiRename.tags.tools.name.noFields": {
-    "description": "Error in the From file name panel of the tag editor window: the pattern has no placeholder or named group, so there is nothing to read. The percent signs must stay as they are.",
+    "description": "Error in the From filename panel of the tag editor window: the pattern has no placeholder or named group, so there is nothing to read. The percent signs must stay as they are.",
     "placeholders": {
       "example": "a sample named group, like (?<title>.+); never translate it"
     }
@@ -2814,7 +2814,7 @@
   "@multiRename.tags.sort.state": {
     "description": "What a screen reader says for a column header button above the track list in the tag editor window: the column’s name, then whether the tracks are sorted by it and which way, as in “Length, sorted descending” or “Title, not sorted”. Never shown on screen; the button shows only the column name and a small arrow.",
     "placeholders": {
-      "column": "the column header’s own text, for example #, Title, Length, or File name",
+      "column": "the column header’s own text, for example #, Title, Length, or Filename",
       "order": "ascending or descending when the tracks are sorted by this column, anything else when they aren’t"
     }
   },
@@ -2822,7 +2822,7 @@
   "@multiRename.tags.sort.by": {
     "description": "Hover tooltip on a column header above the track list in the tag editor window: clicking it puts the tracks in that column’s order (a second click reverses it).",
     "placeholders": {
-      "column": "the column header’s own text, for example #, Title, Length, or File name"
+      "column": "the column header’s own text, for example #, Title, Length, or Filename"
     }
   },
   "multiRename.tags.col.play": "Play",
@@ -2961,7 +2961,7 @@
   },
   "multiRename.tags.keys.fromName": "From name",
   "@multiRename.tags.keys.fromName": {
-    "description": "A button in the function-key bar at the foot of the tag editor window (the separate window that edits audio files’ tags). Shown next to its key (like F4); keep it short, one or two words, so ten buttons fit side by side. Opens the dialog that reads tags out of the file names."
+    "description": "A button in the function-key bar at the foot of the tag editor window (the separate window that edits audio files’ tags). Shown next to its key (like F4); keep it short, one or two words, so ten buttons fit side by side. Opens the dialog that reads tags out of the filenames."
   },
   "multiRename.tags.keys.number": "Number",
   "@multiRename.tags.keys.number": {
@@ -3006,7 +3006,7 @@
   "@multiRename.tags.keys.review": {
     "description": "A button in the function-key bar at the foot of the tag editor window (the separate window that edits audio files’ tags). Shown next to its key (like F4) while Shift is held, in the place of Write; keep it short, one or two words, so ten buttons fit side by side. Lists what will change in each file first, and writes on confirm."
   },
-  "multiRename.tags.dialog.fromName": "Tags from file names",
+  "multiRename.tags.dialog.fromName": "Tags from filenames",
   "@multiRename.tags.dialog.fromName": {
     "description": "Title of the dialog in the tag editor window (the separate window that edits audio files’ tags) that reads tag values (title, track number, and so on) out of the files’ names."
   },
@@ -3220,9 +3220,9 @@
   },
   "multiRename.tags.write.sideWritten": "Also written beside the book: {files}",
   "@multiRename.tags.write.sideWritten": {
-    "description": "Shown in the tag editor window after a write: the small text files (reader.txt, desc.txt) it also wrote into the book folder. {files} is a list of file names.",
+    "description": "Shown in the tag editor window after a write: the small text files (reader.txt, desc.txt) it also wrote into the book folder. {files} is a list of filenames.",
     "placeholders": {
-      "files": "the file names, as a list (for example reader.txt and desc.txt)"
+      "files": "the filenames, as a list (for example reader.txt and desc.txt)"
     }
   },
   "multiRename.tags.write.sideNotWrittenHeading": "Not written beside the book:",

@@ -26657,8 +26657,6 @@ export type StateFile =
   | 'multi_rename_presets'
   // Saved Tags window F4 Replace lists.
   | 'tag_replace_presets'
-  // `sync-profiles.json`: saved Synchronize folders profiles.
-  | 'sync_profiles'
   // The multi-rename dialog's last settings.
   | 'multi_rename_last_settings'
   // The multi-rename dialog's per-field history.

@@ -96,10 +96,11 @@ errorPane.toggleTechnicalDetails	⌘D
 nav.left	←
 nav.right	→
 nav.firstInFull	←
-nav.lastInFull	→
 file.rename	F2, ⇧F6
+pane.commandLine	⌘L
 pane.quickFilter	⌃S
 file.multiRename	⌃M
+file.editTags	⌘⇧E
 file.changeAttributes	⌃A
 file.synchronizeFolders	⌥⇧F5
 file.view	F3
@@ -265,6 +266,25 @@ viewer.search	⌘F
 viewer.toggleSearchRegex	⌘⌥R
 viewer.toggleSearchCase	⌘⌥C
 viewer.toggleSearchHex	⌘⌥X
+tags.close	Escape, ⌘W
+tags.switchPane	Tab
+tags.edit	F2, Enter
+tags.editNumber	⇧F2
+tags.play	F3, ⌥Space
+tags.openInPlayer	⇧F3
+tags.replace	F4
+tags.case	⇧F4
+tags.format	F5
+tags.cleanUp	⇧F5
+tags.fromName	F6
+tags.number	F7
+tags.clearField	F8
+tags.removeExtras	⇧F8
+tags.write	⌘Enter, ⌘S
+tags.review	⌘⇧S
+tags.undo	⌘Z
+tags.redo	⌘⇧Z
+tags.filter	⌘F
 compare.nextChange	⌥↓
 compare.prevChange	⌥↑
 compare.toggleIgnoreWhitespace	⌘⌥W

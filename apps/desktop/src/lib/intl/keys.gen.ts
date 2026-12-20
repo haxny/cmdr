@@ -3961,7 +3961,6 @@ export type MessageKey =
   | 'menu.context.openWithAlways'
   | 'menu.context.openWithAlwaysOther'
   | 'menu.context.openWithAlwaysStop'
-  | 'menu.context.openWithAlwaysSystem'
   | 'menu.context.openWithChooseAnother'
   | 'menu.context.openWithDefault'
   | 'menu.context.openWithLoading'

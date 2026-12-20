@@ -181,6 +181,7 @@ export const MENU_ENGINE_COMMANDS = [
   'activate_window_menu',
   'set_file_operations_blocked',
   'set_reopen_closed_tab_enabled',
+  'set_edit_tags_enabled',
   'set_commands_refused_over_dialog',
   'set_commands_unavailable_here',
   'update_menu_accelerator',

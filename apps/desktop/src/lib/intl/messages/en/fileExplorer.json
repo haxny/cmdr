@@ -1493,9 +1493,9 @@
   "@fileExplorer.readOnly.archiveTitle": {
     "description": "Alert dialog title shown when the user tries a write action (rename, create, paste) inside a read-only archive (a tar, 7z, or rar file). \"archive\" = a compressed file Cmdr browses like a folder."
   },
-  "fileExplorer.readOnly.archiveMessage": "Cmdr browses and extracts tar, 7z, and rar archives, but only zip archives can be edited.",
+  "fileExplorer.readOnly.archiveMessage": "Cmdr browses and extracts tar and 7z archives, but only zip archives can be edited.",
   "@fileExplorer.readOnly.archiveMessage": {
-    "description": "Alert body when the user tries to modify the contents of a read-only archive. Explains that tar, 7z, and rar archives are browse + extract only, while zip archives can be edited. \"Cmdr\" is the app name; do NOT translate. \"tar\", \"7z\", \"rar\", and \"zip\" are archive file formats."
+    "description": "Alert body when the user tries to modify the contents of a read-only archive. Explains that tar and 7z archives are browse + extract only, while zip archives can be edited. \"Cmdr\" is the app name; do NOT translate. \"tar\", \"7z\", \"rar\", and \"zip\" are archive file formats."
   },
   "fileExplorer.readOnly.nestedArchiveTitle": "Archive inside an archive",
   "@fileExplorer.readOnly.nestedArchiveTitle": {

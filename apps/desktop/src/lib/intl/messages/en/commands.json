@@ -740,7 +740,7 @@
   },
   "commands.tagsReplace.label": "Find and replace in the tags",
   "@commands.tagsReplace.label": {
-    "description": "Row in the Keyboard shortcuts list: what F4 does in the tag editor window. It opens a dialog that finds text inside tag values (not file names) and replaces it. Read-only (the key can’t be rebound)."
+    "description": "Row in the Keyboard shortcuts list: what F4 does in the tag editor window. It opens a dialog that finds text inside tag values (not filenames) and replaces it. Read-only (the key can’t be rebound)."
   },
   "commands.tagsCase.label": "Change the case of a tag",
   "@commands.tagsCase.label": {
@@ -754,7 +754,7 @@
   "@commands.tagsCleanUp.label": {
     "description": "Row in the Keyboard shortcuts list: what Shift+F5 does in the tag editor window. It opens a dialog of one-press clean-up tools (remove diacritics, strip a track-number prefix from titles, and similar). Read-only (the key can’t be rebound)."
   },
-  "commands.tagsFromName.label": "Read the tags from the file names",
+  "commands.tagsFromName.label": "Read the tags from the filenames",
   "@commands.tagsFromName.label": {
     "description": "Row in the Keyboard shortcuts list: what F6 does in the tag editor window. It opens a dialog that reads tag values (title, track number, and so on) out of the audio files’ names. Read-only (the key can’t be rebound)."
   },

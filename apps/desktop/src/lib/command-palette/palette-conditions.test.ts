@@ -13,8 +13,13 @@ vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({
 vi.mock('#lib/file-explorer/pane/volume/volume-capabilities.js', () => ({
   capabilitiesForPane: () => ({ canShareLinks: state.shares }),
 }))
-vi.mock('#lib/file-operations/delete/trash-undo.js', () => ({ isTrashUndoAvailable: () => state.undo }))
-vi.mock('#lib/file-explorer/pane/volume/focused-pane-availability.svelte.js', () => ({ commandAvailableHere: () => true }))
+vi.mock('#lib/file-operations/delete/trash-undo.js', () => ({
+  isTrashUndoAvailable: () => state.undo,
+  trashUndoCommandLabel: () => 'Undo move to trash',
+}))
+vi.mock('#lib/file-explorer/pane/volume/focused-pane-availability.svelte.js', () => ({
+  commandAvailableHere: () => true,
+}))
 vi.mock('#lib/settings/index.js', () => ({ getSetting: () => state.tags }))
 
 import { paletteConditionHolds } from './palette-conditions'

@@ -631,10 +631,6 @@
   "@menu.context.openWithAlways": {
     "sourceHash": "afa3162"
   },
-  "menu.context.openWithAlwaysSystem": "Use the macOS default",
-  "@menu.context.openWithAlwaysSystem": {
-    "sourceHash": "6a5833f"
-  },
   "menu.context.openWithAlwaysOther": "Andere …",
   "@menu.context.openWithAlwaysOther": {
     "sourceHash": "1e37529"

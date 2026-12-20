@@ -378,7 +378,7 @@ describe('goToPathReporting', () => {
     okResolve({ kind: 'directory', path: '/tmp', crossedLink: false })
     navigateToDirMock.mockResolvedValue(false)
     const report = await goToPathReporting(makeExplorerStub(), '/tmp')
-    expect(report).toEqual({ outcome: { kind: 'directory', path: '/tmp' }, navigated: false })
+    expect(report).toEqual({ outcome: { kind: 'directory', path: '/tmp', crossedLink: false }, navigated: false })
   })
 
   it('a folder with no volume is not', async () => {

@@ -816,21 +816,20 @@ fn unsupported_m4a_cover_type_is_refused() {
     assert_eq!(listing(dir.path()), names);
 }
 
-/// lofty 0.25.4 truncates a FLAC whose metadata runs to the end of the file when the
-/// metadata shrinks; the read-back check refuses the broken copy.
+/// lofty 0.25.4 truncated a FLAC whose metadata runs to the end of the file when the metadata shrank, and the
+/// read-back check refused the broken copy. lofty 0.26 writes it whole, so the save now lands and reads back
+/// without the removed field; the read-back check still guards any regression.
 #[test]
-fn corrupting_save_is_refused() {
+fn a_shrinking_flac_save_lands_whole() {
     let dir = tempfile::tempdir().unwrap();
     let mut comments = VorbisComments::new();
     comments.push("COMPOSER".to_owned(), "Skladatel".to_owned());
     let path = write_vorbis_stream(dir.path(), "a.flac", flac_stream(), comments, 0);
-    let before = fs::read(&path).unwrap();
     let names = listing(dir.path());
 
-    let result = write_tags(&path, &without(read(&path), TagField::Composer), &MUSIC);
+    write_tags(&path, &without(read(&path), TagField::Composer), &MUSIC).unwrap();
 
-    assert!(matches!(result, Err(TagError::Write(_))), "{result:?}");
-    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(read(&path).fields.get(&TagField::Composer).is_none());
     assert_eq!(listing(dir.path()), names);
 }
 
