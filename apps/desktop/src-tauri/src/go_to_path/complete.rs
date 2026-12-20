@@ -8,6 +8,10 @@
 //!
 //! No remote completion in v1: `scheme://` input answers an empty list.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "local folder-name completion for the command line; remote paths are refused before any read"
+)]
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 

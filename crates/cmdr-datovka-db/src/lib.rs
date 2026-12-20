@@ -6,6 +6,13 @@
 #![warn(unused_crate_dependencies)]
 #![warn(unreachable_pub)]
 #![deny(missing_docs)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "tests list their own scratch folder on the local disk"
+    )
+)]
 
 //! Reads a desktop Datovka (CZ.NIC) message database into the folders of a
 //! read-only tree: one folder per message, holding what the `.zfo` reader

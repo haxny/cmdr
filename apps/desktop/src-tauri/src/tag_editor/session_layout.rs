@@ -27,7 +27,7 @@ pub(super) struct Layout {
 
 /// The OS-path form of a session's folder: the native path where it has one, else its app spelling as a path.
 pub(crate) fn os_dir(dir: &AppPath) -> PathBuf {
-    dir.to_native().unwrap_or_else(|_| PathBuf::from(dir.as_str()))
+    dir.to_native().unwrap_or_else(|_| PathBuf::from(dir.wire().as_ref()))
 }
 
 /// The OS-path form of the session name `name` inside `dir`: the native path where the folder has one, else the
@@ -37,8 +37,12 @@ pub(super) fn os_path(dir: &AppPath, name: &str) -> PathBuf {
         .ok()
         .and_then(|rel| dir.join_relative(rel).ok())
         .map_or_else(
-            || PathBuf::from(dir.as_str()).join(name),
-            |joined| joined.to_native().unwrap_or_else(|_| PathBuf::from(joined.as_str())),
+            || PathBuf::from(dir.wire().as_ref()).join(name),
+            |joined| {
+                joined
+                    .to_native()
+                    .unwrap_or_else(|_| PathBuf::from(joined.wire().as_ref()))
+            },
         )
 }
 

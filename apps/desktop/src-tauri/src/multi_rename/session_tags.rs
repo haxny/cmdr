@@ -2,6 +2,10 @@
 //! one whose media cache starts empty (no EXIF or tag read), from a pane's selection or as a copy
 //! of an open sheet's.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "walks local folders chosen for the Tags window; the walk is capped and refuses remote folders"
+)]
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -235,7 +239,7 @@ fn names_for_tags(
                 })
                 .flatten();
             candidates.push(Candidate {
-                name: entry.name.as_str().to_string(),
+                name: entry.name.wire().to_string(),
                 real,
                 is_link: false,
             });

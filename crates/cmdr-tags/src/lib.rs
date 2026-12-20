@@ -1,5 +1,11 @@
 #![warn(unused_crate_dependencies)]
 #![deny(missing_docs)]
+// The tag engine reads and writes local files and its own scratch folders by design; it holds no volume, so
+// the workspace's `std::fs` directory bans (for app paths) do not apply to its undo store.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "local files and its own scratch folders, never an app path on a volume"
+)]
 
 //! The tag editor's engine: read and write the text tags and front cover of
 //! audio files (MP3, M4A/M4B, FLAC, Ogg Vorbis, Opus). No `tauri`, no app types,

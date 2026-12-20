@@ -133,6 +133,10 @@ impl Drop for TempCopy {
 }
 
 /// Sweeps stale copies from the system temp dir at most once an hour per process.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "a throttle for the local temp sweep; no app-visible clock or volume involved"
+)]
 fn sweep_leftovers(dir: &Path) {
     static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
     let mut last = LAST.lock_ignore_poison();

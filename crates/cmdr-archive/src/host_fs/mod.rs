@@ -76,7 +76,11 @@ mod tests {
 
     fn age(path: &std::path::Path, days: u64) {
         let when = std::time::SystemTime::now() - Duration::from_secs(days * 86_400);
-        filetime::set_file_mtime(path, filetime::FileTime::from_system_time(when)).expect("set mtime");
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(when))
+            .expect("set mtime");
     }
 
     #[test]

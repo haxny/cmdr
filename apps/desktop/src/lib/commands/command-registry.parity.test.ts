@@ -67,7 +67,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'tags.case': 'Change the case of a tag',
   'tags.format': 'Format a tag field',
   'tags.cleanUp': 'Clean up the tags',
-  'tags.fromName': 'Read the tags from the file names',
+  'tags.fromName': 'Read the tags from the filenames',
   'tags.number': 'Number the tracks',
   'tags.clearField': 'Clear a tag field',
   'tags.removeExtras': 'Remove extra tags',

@@ -282,7 +282,7 @@ tags.clearField	F8
 tags.removeExtras	⇧F8
 tags.write	⌘Enter, ⌘S
 tags.review	⌘⇧S
-tags.undo	⌘Z
+tags.undo	
 tags.redo	⌘⇧Z
 tags.filter	⌘F
 compare.nextChange	⌥↓

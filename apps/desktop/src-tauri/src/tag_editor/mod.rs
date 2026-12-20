@@ -1,6 +1,10 @@
 //! The Tags window: a tag session per Multi-Rename session, edited in memory.
 //! See `CLAUDE.md`.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "the Tags window edits local audio files and its own scratch folders on disk by design; paths there are native OS paths"
+)]
 pub(crate) mod activity;
 pub(crate) mod apply;
 pub(crate) mod at_quit;

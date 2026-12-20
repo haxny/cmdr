@@ -52,6 +52,12 @@ describe('the tag editor’s commands in Settings › Keyboard shortcuts', () =>
     }
   })
 
+  it('tags.undo holds no key of its own: the window runs it on edit.undo’s ⌘Z, which stays upstream’s', () => {
+    expect(getDefaultShortcuts('tags.undo')).toEqual([])
+    expect(getDefaultShortcuts('edit.undo')).toEqual(['⌘Z'])
+    expect(getConflictingCommandIds().has('tags.undo')).toBe(false)
+  })
+
   it.each([
     ['tags.switchPane', ['Tab']],
     ['tags.edit', ['F2', 'Enter']],
@@ -68,7 +74,6 @@ describe('the tag editor’s commands in Settings › Keyboard shortcuts', () =>
     ['tags.removeExtras', ['⇧F8']],
     ['tags.write', ['⌘Enter', '⌘S']],
     ['tags.review', ['⌘⇧S']],
-    ['tags.undo', ['⌘Z']],
     ['tags.redo', ['⌘⇧Z']],
     ['tags.filter', ['⌘F']],
   ] as const)('%s is %j, and no other command in the Tags window or App takes those keys', (id, keys) => {

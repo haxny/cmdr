@@ -366,7 +366,7 @@ describe('TracksPane sorting', () => {
     ['#', 'discTrack'],
     ['Title', 'title'],
     ['Length', 'length'],
-    ['File name', 'fileName'],
+    ['Filename', 'fileName'],
   ])('clicking %s sorts ascending, and a second click on the active header descending', async (label, key) => {
     const { root, onSort } = await mountPane()
     headerButton(root, label).click()

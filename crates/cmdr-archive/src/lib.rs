@@ -78,6 +78,10 @@ pub mod fuzzing;
 
 mod apple_double;
 mod boundary_on_parent;
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the one local-disk door of the zfo and Datovka readers: a native directory sweep and a clock read"
+)]
 mod host_fs;
 mod mutation;
 mod sfx;

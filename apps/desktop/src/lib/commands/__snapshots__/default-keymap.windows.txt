@@ -265,7 +265,7 @@ tags.clearField	F8
 tags.removeExtras	Shift+F8
 tags.write	Ctrl+Enter, Ctrl+S
 tags.review	Ctrl+Shift+S
-tags.undo	Ctrl+Z
+tags.undo	
 tags.redo	Ctrl+Shift+Z
 tags.filter	Ctrl+F
 compare.nextChange	Alt+↓

@@ -242,11 +242,11 @@ describe('TagsContent', () => {
     ],
     [
       { kind: 'coverTimedOut' },
-      'The drive that picture is on stopped answering, so the cover is unchanged. Copy the picture to this Mac first, then drop it again.',
+      'The drive that picture is on stopped answering, so the cover is unchanged. Copy the picture to this computer first, then drop it again.',
     ],
     [
       { kind: 'coverBusy' },
-      'Earlier pictures from a drive that stopped answering are still being read. Wait a moment, or copy the picture to this Mac first, then drop it again.',
+      'Earlier pictures from a drive that stopped answering are still being read. Wait a moment, or copy the picture to this computer first, then drop it again.',
     ],
     [
       { kind: 'pasteTimedOut' },

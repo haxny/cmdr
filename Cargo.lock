@@ -1578,7 +1578,6 @@ dependencies = [
  "compcol",
  "crc32fast",
  "encoding_rs",
- "filetime",
  "flate2",
  "jiff 1.1.1",
  "libc",

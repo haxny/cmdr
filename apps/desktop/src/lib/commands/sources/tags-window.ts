@@ -66,8 +66,9 @@ export const tagsWindowCommands: CommandSource[] = [
   // Lists the changes in a dialog (the Write dialog), then writes on confirm.
   { id: 'tags.review', nameKey: 'commands.tagsReview.label', shortcuts: cmdOrCtrl('⌘⇧S'), ...tagsWindowKey },
   // Undoes the last pending edit at once; with none, the last write (asks first). While a value is typed ⌘Z (and
-  // ⇧⌘Z) stay the box's own text undo.
-  { id: 'tags.undo', nameKey: 'commands.tagsUndo.label', shortcuts: cmdOrCtrl('⌘Z'), ...tagsWindowKey },
+  // ⇧⌘Z) stay the box's own text undo. No key of its own: `edit.undo` (App) holds ⌘Z / Ctrl+Z, and the window runs
+  // this command on that key (`TagsWindow.svelte`), so the two never claim one combo in overlapping scopes.
+  { id: 'tags.undo', nameKey: 'commands.tagsUndo.label', shortcuts: sameOnAll(), ...tagsWindowKey },
   { id: 'tags.redo', nameKey: 'commands.tagsRedo.label', shortcuts: cmdOrCtrl('⌘⇧Z'), ...tagsWindowKey },
   // Opens the Tracks pane's filter field (`TracksPane`), as ⌘F searches in the main window. Edit > Search files holds
   // ⌘F too, so the press also comes by the native menu (`menu_key_command_of`).

@@ -26,6 +26,8 @@ const KEYBOARD_PATH_NOT_NEEDED: Partial<Record<CommandId, string>> = {
   'view.setMode':
     "Per-pane twin of `view.briefMode` / `view.fullMode`, dispatched by a click on the inactive pane's View menu item so that pane changes without taking focus.",
   'sort.set': MCP_ONLY_REASON,
+  'tags.undo':
+    "The Tags window runs it on `edit.undo`'s key (⌘Z / Ctrl+Z), so it holds none of its own (`TagsWindow.svelte`).",
 }
 
 /** Per-OS additions to `KEYBOARD_PATH_NOT_NEEDED`, for a command that has a keyboard path on one OS only. */

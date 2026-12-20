@@ -1,6 +1,7 @@
 //! A Tags window opened over folders: the audio files below a selected folder, named by their path
 //! below the listing's folder, with the caps and refusals that keep a huge or remote folder out.
 
+#![allow(clippy::disallowed_methods, reason = "tests list their own scratch folder")]
 use super::tags::{TAGS_FOLDER_DEPTH, TAGS_FOLDER_FILE_CAP};
 use super::{
     MultiRenameError, OpenHandshake, close, files_of, held_twin, hold, hold_with_twin, open_for_tags, release, reopen,

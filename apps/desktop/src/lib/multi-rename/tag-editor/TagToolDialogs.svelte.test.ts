@@ -94,7 +94,7 @@ describe('TagToolDialogs', () => {
   it.each([
     ['replace', 'Find and replace'],
     ['format', 'Format a field'],
-    ['fromName', 'Tags from file names'],
+    ['fromName', 'Tags from filenames'],
     ['number', 'Auto-numbering wizard'],
     ['case', 'Change case'],
     ['cleanUp', 'Clean up'],

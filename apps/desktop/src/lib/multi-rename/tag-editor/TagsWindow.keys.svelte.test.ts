@@ -27,7 +27,7 @@ const ipc = vi.hoisted(() => ({
   lastTagApply: vi.fn(),
   runTagTool: vi.fn(),
   runTagTextTool: vi.fn(),
-  previewTagsFromNames: vi.fn(),
+  previewTagsFromNames: vi.fn(() => Promise.resolve({ ok: true, value: [] })),
   getCoverImage: vi.fn(),
   listTagCovers: vi.fn(() => Promise.resolve({ ok: true, value: [] })),
   listCoverCandidates: vi.fn(),
@@ -200,7 +200,7 @@ describe('the Tags window’s function keys', () => {
   it.each([
     ['F4', {}, 'Find and replace'],
     ['F5', {}, 'Format a field'],
-    ['F6', {}, 'Tags from file names'],
+    ['F6', {}, 'Tags from filenames'],
     ['F7', {}, 'Auto-numbering wizard'],
     ['F8', {}, 'Clear a field'],
     ['F4', { shiftKey: true }, 'Change case'],

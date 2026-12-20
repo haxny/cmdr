@@ -154,7 +154,7 @@
 
     /** The command a key means here, or `null`: what the key is, then whether it may act where it was pressed. */
     function commandOf(e: KeyboardEvent): TagsCommandId | 'tags.close' | null {
-        const id = eventMatchesCommand(e, 'tags.close') ? 'tags.close' : TAGS_WINDOW_KEYS.find((key) => eventMatchesCommand(e, key))
+        const id = eventMatchesCommand(e, 'tags.close') ? 'tags.close' : TAGS_WINDOW_KEYS.find((key) => eventMatchesCommand(e, key === 'tags.undo' ? 'edit.undo' : key))
         if (id === undefined) return null
         const target = e.target instanceof Element ? e.target : null
         // Typing a value: its own keys (⌘Z is its text undo); ⌘⏎ / ⌘S / ⌘⇧S get here only once the box committed.

@@ -829,7 +829,7 @@ fn a_shrinking_flac_save_lands_whole() {
 
     write_tags(&path, &without(read(&path), TagField::Composer), &MUSIC).unwrap();
 
-    assert!(read(&path).fields.get(&TagField::Composer).is_none());
+    assert!(!read(&path).fields.contains_key(&TagField::Composer));
     assert_eq!(listing(dir.path()), names);
 }
 
