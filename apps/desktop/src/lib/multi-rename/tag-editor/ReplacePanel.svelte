@@ -234,7 +234,7 @@
                         <span class="mono">
                             {item.search === '' ? '' : tString('multiRename.tags.tools.replace.lists.stepSummary', { search: item.search, replace: item.replace })}
                             {#if item.stripTrailingDot}{tString('multiRename.tags.tools.text.stripDot')}{/if}
-                            {#if item.padNumbers !== null}{tString('multiRename.tags.tools.text.padNumbers')} ({item.padNumbers.digits}){/if}
+                            {#if item.padNumbers}{tString('multiRename.tags.tools.text.padNumbers')} ({item.padNumbers.digits}){/if}
                         </span>
                         <Button
                             size="mini"

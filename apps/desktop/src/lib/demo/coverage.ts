@@ -66,6 +66,10 @@ const SUBSYSTEM_SETTING = "a setting pushed to a backend subsystem the demo does
 const COMPARE_WINDOW = 'The compare window is a desktop window of its own, which the demo does not open'
 const SYNC =
   "Synchronize folders' sessions and runs live in the app's backend (`src-tauri/src/sync/`), which the demo doesn't host"
+const TAGS =
+  "the Tags window is a desktop window of its own, which edits real files through the app's backend; the demo doesn't open it"
+const COMMAND_LINE =
+  "the command line (⌘L) keeps its history and completion in the app's backend, which the demo doesn't host"
 const ATTRIBUTES =
   "Change attributes reads through the app's operations engine (`cmdr_operations::attributes`), which the demo doesn't host"
 const IN_PAGE_MENUS =
@@ -426,6 +430,48 @@ export const notInDemo = {
   getAttributesSummary: ATTRIBUTES,
   cancelAttributesSummary: ATTRIBUTES,
   changeAttributes: ATTRIBUTES,
+  openTagEditor: TAGS,
+  editTags: TAGS,
+  undoTagEdit: TAGS,
+  redoTagEdit: TAGS,
+  closeTagEditor: TAGS,
+  tagsWindowMayClose: TAGS,
+  holdTagsSession: TAGS,
+  openTagsSession: TAGS,
+  releaseTagsSession: TAGS,
+  reopenForTags: TAGS,
+  applyTags: TAGS,
+  undoTagApply: TAGS,
+  lastTagApply: TAGS,
+  runTagTextTool: TAGS,
+  runTagTool: TAGS,
+  previewTagsFromNames: TAGS,
+  getTagChanges: TAGS,
+  getTagFieldValues: TAGS,
+  getSideFileChanges: TAGS,
+  getTagReplacePresets: TAGS,
+  saveTagReplacePreset: TAGS,
+  deleteTagReplacePreset: TAGS,
+  setTagViewScope: TAGS,
+  sortTagTracks: TAGS,
+  listTagCovers: TAGS,
+  listCoverCandidates: TAGS,
+  getCoverImage: TAGS,
+  getCoverThumbnail: TAGS,
+  setCoverFromBytes: TAGS,
+  setCoverFromFile: TAGS,
+  setCoverFromPath: TAGS,
+  useCoverForAll: TAGS,
+  repairTagCoverMarkers: TAGS,
+  tagPlayerChoices: TAGS,
+  chooseTagPlayer: TAGS,
+  openTagsInPlayer: TAGS,
+  tagTrackAudioUrl: TAGS,
+  releaseTagTrackAudio: TAGS,
+  tagsNativeEdit: TAGS,
+  completeGoToPath: COMMAND_LINE,
+  getCommandLineHistory: COMMAND_LINE,
+  addCommandLineHistory: COMMAND_LINE,
 } satisfies Record<Unanswered, string>
 
 /**

@@ -9,7 +9,6 @@
     "visibility": "tooltip",
     "screenshot": "mtp-browse.png"
   },
-
   "common.attachEmail": "Attach my email address ({emailAddress} – <change>change</change>) so you can follow up",
   "@common.attachEmail": {
     "description": "Label for an opt-in checkbox to include the user's email address so the team can follow up on their report. Shared verbatim by the crash-report, error-report, and feedback dialogs. \"You\" is the Cmdr team; the user is the one speaking. This variant appears when the app already has an address on file, shown in the parentheses; when it doesn't, common.attachEmailPrompt takes its place, so keep the two wordings parallel. <change> wraps the inline link that opens Settings on the field holding that address; keep its text short and lowercase, a verb the user acts on. The crash-report and feedback dialogs place the same checkbox above their Send button.",
@@ -17,36 +16,30 @@
       "emailAddress": "the user's email address on file (e.g. test_user_11@example.com)"
     }
   },
-
   "common.attachEmailInputLabel": "Your email address",
   "@common.attachEmailInputLabel": {
     "description": "Accessible name of the email field that appears under the attach-email checkbox in the crash-report, error-report, and feedback dialogs once the user ticks it with no address on file. It has no visible label (the checkbox above it carries the wording), so this is what a screen reader announces. Keep it short.",
     "visibility": "screenReader"
   },
-
   "common.attachEmailInvalid": "That doesn’t look like an email address",
   "@common.attachEmailInvalid": {
     "description": "Inline validation message under the email field in the crash-report, error-report, and feedback dialogs, shown while what the user typed can't be an address (no @, or a space in it). The Send button stays disabled until it's fixed. Gentle and non-blaming, never accusing the user of a mistake; avoid the words \"error\" and \"invalid\"."
   },
-
   "common.attachEmailPlaceholder": "you@example.com",
   "@common.attachEmailPlaceholder": {
     "description": "Placeholder inside the email field in the crash-report, error-report, and feedback dialogs, showing the expected shape. Localize the LOCAL part to your language's natural word for \"you\" (German \"du@\", French \"vous@\"); if your script can’t be typed in an email address (Cyrillic, for example), use a generic Latin word like \"name@\" instead, and keep the \"example.com\" domain: it's the domain reserved for examples (RFC 2606), so it can never be someone's real address. All three email placeholders (settings.updates.emailPlaceholder, common.attachEmailPlaceholder, onboarding.stepBeta.emailPlaceholder) must use the SAME address in your language."
   },
-
   "common.attachEmailPrompt": "Attach my email address so you can follow up",
   "@common.attachEmailPrompt": {
     "description": "Label for the same opt-in checkbox as common.attachEmail, used when the app has no address on file yet: ticking it reveals a field to type one in. Shared by the crash-report, error-report, and feedback dialogs. \"You\" is the Cmdr team; the user is the one speaking. Keep it parallel to common.attachEmail, minus the parenthesized address and its link.",
     "screenshot": "error-report.png"
   },
-
   "common.downloadsFdaHint": "{platform, select, macos {Cmdr needs Full Disk Access to watch your Downloads folder. <settingsLink>Open System Settings</settingsLink>} other {Cmdr can’t watch your Downloads folder. Check that the folder exists and that you can open it.}}",
   "@common.downloadsFdaHint": {
     "description": "Hint shown while Cmdr isn't watching the Downloads folder. The macos branch gives the cause there, a missing Full Disk Access permission, and <settingsLink> wraps the inline action that opens System Settings. The other branch (Windows and Linux, which have no such permission) says what to check instead and has no link.",
     "screenshot": "settings-behavior-notifications.png",
     "screenshotNote": "Settings > Behavior > Notifications, pictured here. Your string is the hint at the top of this section that appears only while Cmdr can’t watch the Downloads folder for lack of Full Disk Access, with a link that opens System Settings."
   },
-
   "common.sizeUnit.byte": "{count, plural, one {byte} other {bytes}}",
   "@common.sizeUnit.byte": {
     "description": "The byte unit word after a whole number of bytes, everywhere Cmdr shows a size below one kilobyte ('512 bytes') or an exact byte count ('(1,234,567 bytes)' in a size tooltip). The app writes the number and one space in front of it, so this is ONLY the word. Use your language's usual word or symbol for bytes (French 'octet' / 'octets'), and its own plural categories. Keep it short: it sits in narrow size columns.",
@@ -55,64 +48,53 @@
     },
     "screenshot": "main-window.png"
   },
-
   "common.sizeUnit.kibibyte": "KiB",
   "@common.sizeUnit.kibibyte": {
     "description": "Unit symbol for a kibibyte, the BINARY (base 1024, IEC 80000-13) unit: 1 KiB = 1,024 bytes. Shown after a number in every size, free-space readout, and transfer speed when the user picked the binary size format (Settings > Appearance > File and folder sizes, the default), like '1.50 KiB'; the app adds the number and the space. Write your language's IEC binary symbol (for example French 'Kio', Russian 'КиБ'), never the decimal one: it must stay distinct from common.sizeUnit.kilobyte, which means base 1000. Symbol only, never the full word. Keep it in step with the other binary common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*."
   },
-
   "common.sizeUnit.mebibyte": "MiB",
   "@common.sizeUnit.mebibyte": {
     "description": "Unit symbol for a mebibyte, the BINARY (base 1024, IEC 80000-13) unit: 1 MiB = 1,024 KiB. Shown after a number in every size, free-space readout, and transfer speed when the user picked the binary size format (Settings > Appearance > File and folder sizes, the default), like '83.59 MiB'; the app adds the number and the space. Write your language's IEC binary symbol (for example French 'Mio', Russian 'МиБ'), never the decimal one: it must stay distinct from common.sizeUnit.megabyte, which means base 1000. Symbol only, never the full word. Keep it in step with the other binary common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*.",
     "screenshot": "settings-behavior-navigation-and-file-ops.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
-
   "common.sizeUnit.gibibyte": "GiB",
   "@common.sizeUnit.gibibyte": {
     "description": "Unit symbol for a gibibyte, the BINARY (base 1024, IEC 80000-13) unit: 1 GiB = 1,024 MiB. Shown after a number in every size, free-space readout, and transfer speed when the user picked the binary size format (Settings > Appearance > File and folder sizes, the default), like '1.70 GiB'; the app adds the number and the space. Write your language's IEC binary symbol (for example French 'Gio', Russian 'ГиБ'), never the decimal one: it must stay distinct from common.sizeUnit.gigabyte, which means base 1000. Symbol only, never the full word. Keep it in step with the other binary common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*.",
     "screenshot": "settings-behavior-navigation-and-file-ops-page-3.png"
   },
-
   "common.sizeUnit.tebibyte": "TiB",
   "@common.sizeUnit.tebibyte": {
     "description": "Unit symbol for a tebibyte, the BINARY (base 1024, IEC 80000-13) unit: 1 TiB = 1,024 GiB. Shown after a number in every size, free-space readout, and transfer speed when the user picked the binary size format (Settings > Appearance > File and folder sizes, the default), like '1.23 TiB'; the app adds the number and the space. Write your language's IEC binary symbol (for example French 'Tio', Russian 'ТиБ'), never the decimal one: it must stay distinct from common.sizeUnit.terabyte, which means base 1000. Symbol only, never the full word. Keep it in step with the other binary common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*."
   },
-
   "common.sizeUnit.pebibyte": "PiB",
   "@common.sizeUnit.pebibyte": {
     "description": "Unit symbol for a pebibyte, the BINARY (base 1024, IEC 80000-13) unit: 1 PiB = 1,024 TiB, the largest unit Cmdr shows. Shown after a number in every size, free-space readout, and transfer speed when the user picked the binary size format (Settings > Appearance > File and folder sizes, the default), like '1.00 PiB'; the app adds the number and the space. Write your language's IEC binary symbol (for example French 'Pio', Russian 'ПиБ'), never the decimal one: it must stay distinct from common.sizeUnit.petabyte, which means base 1000. Symbol only, never the full word. Keep it in step with the other binary common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*."
   },
-
   "common.sizeUnit.kilobyte": "kB",
   "@common.sizeUnit.kilobyte": {
     "description": "Unit symbol for a kilobyte, the DECIMAL (base 1000, SI) unit: 1 kB = 1,000 bytes. Shown after a number in every size, free-space readout, and transfer speed when the user picked the SI size format (Settings > Appearance > File and folder sizes), like '1.50 kB', and in fixed copy that names a decimal amount; the app adds the number and the space. The lowercase k is the SI prefix. Write your language's SI symbol (for example French 'ko'), never the binary one: it must stay distinct from common.sizeUnit.kibibyte, which means base 1024. Symbol only, never the full word. Keep it in step with the other decimal common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*.",
     "screenshot": "main-window.png"
   },
-
   "common.sizeUnit.megabyte": "MB",
   "@common.sizeUnit.megabyte": {
     "description": "Unit symbol for a megabyte, the DECIMAL (base 1000, SI) unit: 1 MB = 1,000 kB. Shown after a number in every size, free-space readout, and transfer speed when the user picked the SI size format (Settings > Appearance > File and folder sizes), like '87.65 MB', and in fixed copy that names a decimal amount; the app adds the number and the space. Write your language's SI symbol (for example French 'Mo'), never the binary one: it must stay distinct from common.sizeUnit.mebibyte, which means base 1024. Symbol only, never the full word. Keep it in step with the other decimal common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*.",
     "screenshot": "main-window.png"
   },
-
   "common.sizeUnit.gigabyte": "GB",
   "@common.sizeUnit.gigabyte": {
     "description": "Unit symbol for a gigabyte, the DECIMAL (base 1000, SI) unit: 1 GB = 1,000 MB. Shown after a number in every size, free-space readout, and transfer speed when the user picked the SI size format (Settings > Appearance > File and folder sizes), like '1.70 GB', and in fixed copy that names a decimal amount; the app adds the number and the space. Write your language's SI symbol (for example French 'Go'), never the binary one: it must stay distinct from common.sizeUnit.gibibyte, which means base 1024. Symbol only, never the full word. Keep it in step with the other decimal common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*.",
     "screenshot": "main-window.png"
   },
-
   "common.sizeUnit.terabyte": "TB",
   "@common.sizeUnit.terabyte": {
     "description": "Unit symbol for a terabyte, the DECIMAL (base 1000, SI) unit: 1 TB = 1,000 GB. Shown after a number in every size, free-space readout, and transfer speed when the user picked the SI size format (Settings > Appearance > File and folder sizes), like '1.23 TB', and in fixed copy that names a decimal amount; the app adds the number and the space. Write your language's SI symbol (for example French 'To'), never the binary one: it must stay distinct from common.sizeUnit.tebibyte, which means base 1024. Symbol only, never the full word. Keep it in step with the other decimal common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*.",
     "screenshot": "pane-volume-chooser.png"
   },
-
   "common.sizeUnit.petabyte": "PB",
   "@common.sizeUnit.petabyte": {
     "description": "Unit symbol for a petabyte, the DECIMAL (base 1000, SI) unit: 1 PB = 1,000 TB, the largest unit Cmdr shows. Shown after a number in every size, free-space readout, and transfer speed when the user picked the SI size format (Settings > Appearance > File and folder sizes), like '1.00 PB', and in fixed copy that names a decimal amount; the app adds the number and the space. Write your language's SI symbol (for example French 'Po'), never the binary one: it must stay distinct from common.sizeUnit.pebibyte, which means base 1024. Symbol only, never the full word. Keep it in step with the other decimal common.sizeUnit symbols and with the symbols named in settings.appearance.fileSizeFormat.*."
   },
-
   "common.sizeComparison.same": "(same size)",
   "@common.sizeComparison.same": {
     "description": "Annotation after the incoming item's size in the 'file already exists' prompts (copy, move, and rename onto a taken name) when the two files are exactly the same size, down to the byte. It sits inline after a size like '1.18 MiB', in the spot where '(larger)' goes when one file is bigger, so keep it short and keep the parentheses."

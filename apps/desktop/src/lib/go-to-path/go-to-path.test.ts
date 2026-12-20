@@ -370,19 +370,19 @@ describe('goToPathReporting', () => {
   })
 
   it('a directory the pane opened is navigated', async () => {
-    okResolve({ kind: 'directory', path: '/tmp' })
+    okResolve({ kind: 'directory', path: '/tmp', crossedLink: false })
     expect((await goToPathReporting(makeExplorerStub(), '/tmp')).navigated).toBe(true)
   })
 
   it('a navigation the pane refused is not', async () => {
-    okResolve({ kind: 'directory', path: '/tmp' })
+    okResolve({ kind: 'directory', path: '/tmp', crossedLink: false })
     navigateToDirMock.mockResolvedValue(false)
     const report = await goToPathReporting(makeExplorerStub(), '/tmp')
     expect(report).toEqual({ outcome: { kind: 'directory', path: '/tmp' }, navigated: false })
   })
 
   it('a folder with no volume is not', async () => {
-    okResolve({ kind: 'directory', path: '/tmp' })
+    okResolve({ kind: 'directory', path: '/tmp', crossedLink: false })
     resolveLocationOrToastMock.mockResolvedValue(null)
     expect((await goToPathReporting(makeExplorerStub(), '/tmp')).navigated).toBe(false)
   })

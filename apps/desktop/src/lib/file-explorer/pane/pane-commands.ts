@@ -464,7 +464,11 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
    */
   function getFocusedPaneTagsTarget(): TagsTarget | null {
     const pane = access.getPaneRef(access.getFocusedPane())
-    if (!pane || !capabilitiesFor(pane.getVolumeId()).hasBackendListing) return null
+    if (
+      !pane ||
+      !capabilitiesForPane(pane.getVolumeId(), access.getPanePath(access.getFocusedPane())).hasBackendListing
+    )
+      return null
     const listingId = pane.getListingId()
     if (listingId === '') return null
     const allSelected = pane.isAllSelected()

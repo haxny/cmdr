@@ -147,7 +147,14 @@ export function createTrackSelection(): TrackSelection {
       marks.toggleAt(index, false)
     },
     extend(move) {
-      if (shown === null) marks.handleShiftKeyboardNavigation(move.from, move.to, move.overflow, false)
+      if (shown === null)
+        marks.handleShiftKeyboardNavigation({
+          fromIndex: move.from,
+          toIndex: move.to,
+          overflow: move.overflow,
+          direction: move.to < move.from ? -1 : 1,
+          hasParent: false,
+        })
       else extendShown(shown, move)
     },
     extendTo(index, cursor) {

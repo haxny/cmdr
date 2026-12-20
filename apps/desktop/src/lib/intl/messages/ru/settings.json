@@ -2543,19 +2543,63 @@
   "@settings.openRules.intro": {
     "sourceHash": "06a6707"
   },
-  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "settings.openRules.empty": "Правил пока нет, поэтому каждый файл открывается в своем обычном приложении.",
   "@settings.openRules.empty": {
-    "sourceHash": "69b99a3"
+    "sourceHash": "6e32936"
   },
-  "settings.openRules.add": "Add",
+  "settings.openRules.add": "Добавить правило…",
   "@settings.openRules.add": {
-    "sourceHash": "9fd728c"
+    "sourceHash": "3278e70"
+  },
+  "settings.multiRename.tagEditor.player.label": "Player for Open in player",
+  "@settings.multiRename.tagEditor.player.label": {
+    "sourceHash": "9b1caf9"
+  },
+  "settings.multiRename.tagEditor.player.description": "Internal: the app that opens the tracks from the Tags window.",
+  "@settings.multiRename.tagEditor.player.description": {
+    "sourceHash": "a650205"
+  },
+  "settings.advanced.card.multiRename": "Multi-Rename",
+  "@settings.advanced.card.multiRename": {
+    "sourceHash": "566cd7f"
+  },
+  "settings.multiRename.tagEditor.label": "Tag editor in Multi-Rename",
+  "@settings.multiRename.tagEditor.label": {
+    "sourceHash": "1afc844"
+  },
+  "settings.multiRename.tagEditor.description": "Adds a Tags tab to Multi-Rename for editing music and audiobook tags before renaming.",
+  "@settings.multiRename.tagEditor.description": {
+    "sourceHash": "1569f38"
+  },
+  "settings.multiRename.tagEditor.keywords": "tags, id3, mp3, m4b, audiobook, music, metadata, artist, album",
+  "@settings.multiRename.tagEditor.keywords": {
+    "sourceHash": "8981b26"
+  },
+  "settings.multiRename.tagEditor.absSideFiles.label": "Write reader.txt and desc.txt for Audiobookshelf",
+  "@settings.multiRename.tagEditor.absSideFiles.label": {
+    "sourceHash": "208b53c"
+  },
+  "settings.multiRename.tagEditor.absSideFiles.description": "Audiobookshelf takes the narrator only from Composer or from reader.txt, never from Performer. With this on, writing tags also writes the narrator (Performer) into reader.txt and the description into desc.txt in the book folder. A file that says something else is replaced only after you've seen it in the list of changes.",
+  "@settings.multiRename.tagEditor.absSideFiles.description": {
+    "sourceHash": "e48b1f3"
+  },
+  "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
+  "@settings.multiRename.tagEditor.absSideFiles.keywords": {
+    "sourceHash": "806b0cd"
+  },
+  "settings.section.synchronizeFolders": "Synchronize folders",
+  "@settings.section.synchronizeFolders": {
+    "sourceHash": "1ff942e"
+  },
+  "settings.summary.synchronizeFolders": "Where replaced and removed files go, time tolerance, and limits on removals.",
+  "@settings.summary.synchronizeFolders": {
+    "sourceHash": "68398f5"
   },
   "settings.openRules.edit": "Изменить",
   "@settings.openRules.edit": {
     "sourceHash": "464c4ff"
   },
-  "settings.openRules.remove": "Remove",
+  "settings.openRules.remove": "Убрать",
   "@settings.openRules.remove": {
     "sourceHash": "c3812fc"
   },
@@ -4281,49 +4325,5 @@
   "settings.servers.smbLinkConsents.confirm": "Когда ссылка на {server} в следующий раз поведет на {target}, Cmdr спросит снова.",
   "@settings.servers.smbLinkConsents.confirm": {
     "sourceHash": "0218465"
-  },
-  "settings.multiRename.tagEditor.player.label": "Player for Open in player",
-  "@settings.multiRename.tagEditor.player.label": {
-    "sourceHash": "9b1caf9"
-  },
-  "settings.multiRename.tagEditor.player.description": "Internal: the app that opens the tracks from the Tags window.",
-  "@settings.multiRename.tagEditor.player.description": {
-    "sourceHash": "a650205"
-  },
-  "settings.advanced.card.multiRename": "Multi-Rename",
-  "@settings.advanced.card.multiRename": {
-    "sourceHash": "566cd7f"
-  },
-  "settings.multiRename.tagEditor.label": "Tag editor in Multi-Rename",
-  "@settings.multiRename.tagEditor.label": {
-    "sourceHash": "1afc844"
-  },
-  "settings.multiRename.tagEditor.description": "Adds a Tags tab to Multi-Rename for editing music and audiobook tags before renaming.",
-  "@settings.multiRename.tagEditor.description": {
-    "sourceHash": "1569f38"
-  },
-  "settings.multiRename.tagEditor.keywords": "tags, id3, mp3, m4b, audiobook, music, metadata, artist, album",
-  "@settings.multiRename.tagEditor.keywords": {
-    "sourceHash": "8981b26"
-  },
-  "settings.multiRename.tagEditor.absSideFiles.label": "Write reader.txt and desc.txt for Audiobookshelf",
-  "@settings.multiRename.tagEditor.absSideFiles.label": {
-    "sourceHash": "208b53c"
-  },
-  "settings.multiRename.tagEditor.absSideFiles.description": "Audiobookshelf takes the narrator only from Composer or from reader.txt, never from Performer. With this on, writing tags also writes the narrator (Performer) into reader.txt and the description into desc.txt in the book folder. A file that says something else is replaced only after you've seen it in the list of changes.",
-  "@settings.multiRename.tagEditor.absSideFiles.description": {
-    "sourceHash": "e48b1f3"
-  },
-  "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
-  "@settings.multiRename.tagEditor.absSideFiles.keywords": {
-    "sourceHash": "806b0cd"
-  },
-  "settings.section.synchronizeFolders": "Synchronize folders",
-  "@settings.section.synchronizeFolders": {
-    "sourceHash": "1ff942e"
-  },
-  "settings.summary.synchronizeFolders": "Where replaced and removed files go, time tolerance, and limits on removals.",
-  "@settings.summary.synchronizeFolders": {
-    "sourceHash": "68398f5"
   }
 }

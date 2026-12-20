@@ -659,8 +659,6 @@
         min-width: 0;
     }
 
-    }
-
     /* One row of whole-name options, each with its key chip beside it. */
     .options {
         display: flex;

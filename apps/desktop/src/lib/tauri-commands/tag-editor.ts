@@ -12,6 +12,7 @@ import {
   type CoverChoice,
   type FileChangeView,
   type LastTagApply,
+  type TagEdit,
   type NamePattern,
   type NamePreviewRow,
   type PathValues,
@@ -24,7 +25,6 @@ import {
   type SideFileChange,
   type SideFileSeen,
   type TagApplyReport,
-  type TagEdit_Deserialize,
   type TagEditorError,
   type TagEditorView,
   type TagField,
@@ -59,7 +59,7 @@ export type {
   SideFileChange,
   SideFileSeen,
   TagApplyReport,
-  TagEdit_Deserialize as TagEdit,
+  TagEdit,
   TagEditorError,
   TagEditorView,
   TagTextTool,
@@ -88,10 +88,7 @@ export async function openTagEditor(sessionId: string, restart = false): Promise
 }
 
 /** Applies edits in memory. An unknown track (`unknownTrack`) refuses the whole batch. */
-export async function editTags(
-  sessionId: string,
-  edits: TagEdit_Deserialize[],
-): Promise<TagEditorResult<TagEditorView>> {
+export async function editTags(sessionId: string, edits: TagEdit[]): Promise<TagEditorResult<TagEditorView>> {
   return result(await commands.editTags(sessionId, edits))
 }
 

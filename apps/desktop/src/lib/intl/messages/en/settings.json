@@ -1076,6 +1076,10 @@
     "description": "Search keywords for the “Drive indexing” setting (settings.indexing.enabled.label) in Settings > Indexing > Drive indexing. What it does: turns on background indexing of a drive, which gives instant folder sizes. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.mediaIndex.privacyNote": "This runs entirely on your Mac using Apple’s built-in Vision framework. Your images never leave your computer, and no AI provider or API key is involved.",
+  "@settings.mediaIndex.privacyNote": {
+    "description": "Privacy reassurance shown in Settings > Indexing > Image indexing, under the master toggle. Clarifies that this AI feature is on-device only, unlike the provider-backed AI features. \"Mac\" is the Apple computer; \"Vision\" is Apple’s framework name (do not translate); \"API key\" is a credential for a cloud AI provider.",
+    "screenshot": "settings-indexing-image-indexing.png"
+  },
   "settings.mediaIndex.clip.title": "Semantic search",
   "@settings.mediaIndex.clip.title": {
     "description": "Title of the control (inside the Image search settings card) for the natural-language photo search feature, where you find a photo by describing what’s in it.",
@@ -1183,10 +1187,6 @@
   "@settings.mediaIndex.progressSummary.title": {
     "description": "Heading above the live per-drive image-indexing progress shown in the Enable indexing card while a pass is running (each drive lists how many images are done, plus a rate and time estimate).",
     "screenshot": "settings-image-indexing-on.png"
-  },
-  "@settings.mediaIndex.privacyNote": {
-    "description": "Privacy reassurance shown in Settings > Indexing > Image indexing, under the master toggle. Clarifies that this AI feature is on-device only, unlike the provider-backed AI features. \"Mac\" is the Apple computer; \"Vision\" is Apple’s framework name (do not translate); \"API key\" is a credential for a cloud AI provider.",
-    "screenshot": "settings-indexing-image-indexing.png"
   },
   "settings.mediaIndex.enabled.label": "Index image contents",
   "@settings.mediaIndex.enabled.label": {
@@ -3156,13 +3156,59 @@
     "description": "Explanation at the top of the card of Cmdr's own \"open with\" rules (settings.openRules.card.title). A rule says: files with these extensions open in this app (on Enter, double-click, Open, and Open in app), whatever app the operating system would have picked. Where Enter browses inside a type instead, the rule's row says so (settings.openRules.enterBrowses).",
     "screenshot": "settings-behavior-opening-files.png"
   },
-  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "settings.openRules.empty": "No rules yet, so every file opens in its usual app.",
   "@settings.openRules.empty": {
-    "description": "Shown in the Open rules card in Settings while the list of rules is empty. \"Below\" points at the Add row under it."
+    "description": "Shown in Settings > Behavior > Opening files, in the \"Apps for file types\" card (settings.openRules.card.title) instead of the list when the user has no rules. \"Its usual app\" means the app the operating system opens that kind of file with.",
+    "screenshot": "settings-behavior-opening-files.png"
   },
-  "settings.openRules.add": "Add",
+  "settings.openRules.add": "Add a rule…",
   "@settings.openRules.add": {
-    "description": "Visible label of the button in the Open rules card that saves the file type and app the user entered as a rule. If the file type already has a rule, the new app replaces it."
+    "description": "Button under the rule list in Settings > Behavior > Opening files, in the \"Apps for file types\" card (settings.openRules.card.title). Opens a small form right below to type extensions and pick an app. The ellipsis says more input follows.",
+    "screenshot": "settings-behavior-opening-files.png"
+  },
+  "settings.multiRename.tagEditor.player.label": "Player for Open in player",
+  "@settings.multiRename.tagEditor.player.label": {
+    "description": "Internal label for a hidden setting (never shown in the UI) that stores which app the Tags window's Open in player button uses: the system default, or one the user picked."
+  },
+  "settings.multiRename.tagEditor.player.description": "Internal: the app that opens the tracks from the Tags window.",
+  "@settings.multiRename.tagEditor.player.description": {
+    "description": "Internal description for a hidden, non-user-facing setting that stores the player app of the Tags window."
+  },
+  "settings.advanced.card.multiRename": "Multi-Rename",
+  "@settings.advanced.card.multiRename": {
+    "description": "Heading of the Multi-Rename card (the tag editor switch) in Settings > Advanced."
+  },
+  "settings.multiRename.tagEditor.label": "Tag editor in Multi-Rename",
+  "@settings.multiRename.tagEditor.label": {
+    "description": "Advanced-section label for the switch that adds a Tags tab to the Multi-Rename sheet. \"Multi-Rename\" is the feature name, keep it."
+  },
+  "settings.multiRename.tagEditor.description": "Adds a Tags tab to Multi-Rename for editing music and audiobook tags before renaming.",
+  "@settings.multiRename.tagEditor.description": {
+    "description": "Help text for the tag-editor switch in Settings > Advanced. \"Multi-Rename\" is the feature name, keep it. \"Tags\" is the name of the tab. Tags are the metadata inside audio files (artist, album, title)."
+  },
+  "settings.multiRename.tagEditor.keywords": "tags, id3, mp3, m4b, audiobook, music, metadata, artist, album",
+  "@settings.multiRename.tagEditor.keywords": {
+    "description": "Search keywords for the “Tag editor in Multi-Rename” setting (settings.multiRename.tagEditor.label) in Settings > Advanced. What it does: adds a tab to the batch-rename sheet for editing the tags inside music and audiobook files. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.multiRename.tagEditor.absSideFiles.label": "Write reader.txt and desc.txt for Audiobookshelf",
+  "@settings.multiRename.tagEditor.absSideFiles.label": {
+    "description": "Advanced-section label for the switch that makes the Tags window also write two small text files beside an audiobook. \"reader.txt\" and \"desc.txt\" are file names and \"Audiobookshelf\" is an app name: keep all three as they are."
+  },
+  "settings.multiRename.tagEditor.absSideFiles.description": "Audiobookshelf takes the narrator only from Composer or from reader.txt, never from Performer. With this on, writing tags also writes the narrator (Performer) into reader.txt and the description into desc.txt in the book folder. A file that says something else is replaced only after you've seen it in the list of changes.",
+  "@settings.multiRename.tagEditor.absSideFiles.description": {
+    "description": "Help text for the Audiobookshelf side-files switch in Settings > Advanced. \"Audiobookshelf\" is an app name; \"reader.txt\" and \"desc.txt\" are file names; \"Composer\" and \"Performer\" are names of tag fields as the Tags window shows them. The narrator is the person reading an audiobook aloud."
+  },
+  "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
+  "@settings.multiRename.tagEditor.absSideFiles.keywords": {
+    "description": "Search keywords for the “Write reader.txt and desc.txt for Audiobookshelf” setting (settings.multiRename.tagEditor.absSideFiles.label) in Settings > Advanced. What it does: writing audiobook tags also writes the narrator and the description into two small text files beside the book, for the Audiobookshelf server app. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.section.synchronizeFolders": "Synchronize folders",
+  "@settings.section.synchronizeFolders": {
+    "description": "Settings subsection title under Behavior: Synchronize folders. Covers where the files Synchronize folders replaces or removes are kept, how it compares modified times, and when Mirror asks before removing. \"Synchronize folders\" is the feature name; translate it like the command that opens it. Sidebar and page heading."
+  },
+  "settings.summary.synchronizeFolders": "Where replaced and removed files go, time tolerance, and limits on removals.",
+  "@settings.summary.synchronizeFolders": {
+    "description": "One-line summary shown under the \"Synchronize folders\" subsection heading in Settings > Behavior. \"Synchronize folders\" is the feature that makes two folders match."
   },
   "settings.openRules.edit": "Edit",
   "@settings.openRules.edit": {
@@ -3170,7 +3216,7 @@
   },
   "settings.openRules.remove": "Remove",
   "@settings.openRules.remove": {
-    "description": "Visible label of the button that deletes one rule in the Open rules card. The file type stops being pinned to an app; the files are not touched."
+    "description": "Button on each rule in Settings > Behavior > Opening files, in the \"Apps for file types\" card (settings.openRules.card.title). Deletes that rule at once; files with those extensions go back to opening in the operating system's usual app. A verb."
   },
   "settings.openRules.appMissing": "{appName} isn’t installed",
   "@settings.openRules.appMissing": {
@@ -5423,49 +5469,5 @@
       "server": "the server the share is on",
       "target": "the other server the link leads to"
     }
-  },
-  "settings.multiRename.tagEditor.player.label": "Player for Open in player",
-  "@settings.multiRename.tagEditor.player.label": {
-    "description": "Internal label for a hidden setting (never shown in the UI) that stores which app the Tags window's Open in player button uses: the system default, or one the user picked."
-  },
-  "settings.multiRename.tagEditor.player.description": "Internal: the app that opens the tracks from the Tags window.",
-  "@settings.multiRename.tagEditor.player.description": {
-    "description": "Internal description for a hidden, non-user-facing setting that stores the player app of the Tags window."
-  },
-  "settings.advanced.card.multiRename": "Multi-Rename",
-  "@settings.advanced.card.multiRename": {
-    "description": "Heading of the Multi-Rename card (the tag editor switch) in Settings > Advanced."
-  },
-  "settings.multiRename.tagEditor.label": "Tag editor in Multi-Rename",
-  "@settings.multiRename.tagEditor.label": {
-    "description": "Advanced-section label for the switch that adds a Tags tab to the Multi-Rename sheet. \"Multi-Rename\" is the feature name, keep it."
-  },
-  "settings.multiRename.tagEditor.description": "Adds a Tags tab to Multi-Rename for editing music and audiobook tags before renaming.",
-  "@settings.multiRename.tagEditor.description": {
-    "description": "Help text for the tag-editor switch in Settings > Advanced. \"Multi-Rename\" is the feature name, keep it. \"Tags\" is the name of the tab. Tags are the metadata inside audio files (artist, album, title)."
-  },
-  "settings.multiRename.tagEditor.keywords": "tags, id3, mp3, m4b, audiobook, music, metadata, artist, album",
-  "@settings.multiRename.tagEditor.keywords": {
-    "description": "Search keywords for the “Tag editor in Multi-Rename” setting (settings.multiRename.tagEditor.label) in Settings > Advanced. What it does: adds a tab to the batch-rename sheet for editing the tags inside music and audiobook files. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
-  },
-  "settings.multiRename.tagEditor.absSideFiles.label": "Write reader.txt and desc.txt for Audiobookshelf",
-  "@settings.multiRename.tagEditor.absSideFiles.label": {
-    "description": "Advanced-section label for the switch that makes the Tags window also write two small text files beside an audiobook. \"reader.txt\" and \"desc.txt\" are file names and \"Audiobookshelf\" is an app name: keep all three as they are."
-  },
-  "settings.multiRename.tagEditor.absSideFiles.description": "Audiobookshelf takes the narrator only from Composer or from reader.txt, never from Performer. With this on, writing tags also writes the narrator (Performer) into reader.txt and the description into desc.txt in the book folder. A file that says something else is replaced only after you've seen it in the list of changes.",
-  "@settings.multiRename.tagEditor.absSideFiles.description": {
-    "description": "Help text for the Audiobookshelf side-files switch in Settings > Advanced. \"Audiobookshelf\" is an app name; \"reader.txt\" and \"desc.txt\" are file names; \"Composer\" and \"Performer\" are names of tag fields as the Tags window shows them. The narrator is the person reading an audiobook aloud."
-  },
-  "settings.multiRename.tagEditor.absSideFiles.keywords": "narrator, reader, description, sidecar, audiobook, library, server",
-  "@settings.multiRename.tagEditor.absSideFiles.keywords": {
-    "description": "Search keywords for the “Write reader.txt and desc.txt for Audiobookshelf” setting (settings.multiRename.tagEditor.absSideFiles.label) in Settings > Advanced. What it does: writing audiobook tags also writes the narrator and the description into two small text files beside the book, for the Audiobookshelf server app. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
-  },
-  "settings.section.synchronizeFolders": "Synchronize folders",
-  "@settings.section.synchronizeFolders": {
-    "description": "Settings subsection title under Behavior: Synchronize folders. Covers where the files Synchronize folders replaces or removes are kept, how it compares modified times, and when Mirror asks before removing. \"Synchronize folders\" is the feature name; translate it like the command that opens it. Sidebar and page heading."
-  },
-  "settings.summary.synchronizeFolders": "Where replaced and removed files go, time tolerance, and limits on removals.",
-  "@settings.summary.synchronizeFolders": {
-    "description": "One-line summary shown under the \"Synchronize folders\" subsection heading in Settings > Behavior. \"Synchronize folders\" is the feature that makes two folders match."
   }
 }

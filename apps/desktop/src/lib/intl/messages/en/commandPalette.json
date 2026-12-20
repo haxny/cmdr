@@ -4,18 +4,15 @@
     "description": "Placeholder text in the command palette's search input, shown when it's empty. The command palette is a Spotlight-style popup for finding and running commands. The trailing \"…\" suggests typing; keep it.",
     "screenshot": "command-palette.png"
   },
-
   "commandPalette.searchAriaLabel": "Search commands",
   "@commandPalette.searchAriaLabel": {
     "description": "Accessibility label (read by screen readers) for the command palette's search input.",
     "screenshot": "command-palette.png"
   },
-
   "commandPalette.noResults": "No commands found",
   "@commandPalette.noResults": {
     "description": "Empty-state message shown in the command palette when a search matches no commands."
   },
-
   "commandPalette.resultCount": "{count, plural, one {{countText} command} other {{countText} commands}}",
   "@commandPalette.resultCount": {
     "description": "Said by a screen reader (never shown) after the user pauses typing in the command palette’s search box: how many commands match, for example “12 commands”. When nothing matches, commandPalette.noResults is said instead.",
@@ -25,20 +22,17 @@
     },
     "visibility": "screenReader"
   },
-
   "commandPalette.resultsAriaLabel": "Commands",
   "@commandPalette.resultsAriaLabel": {
     "description": "Accessibility label (read by screen readers) for the command palette's results list.",
     "screenshot": "command-palette.png"
   },
-
   "commandPalette.groupRecent": "Recent",
   "@commandPalette.groupRecent": {
     "description": "Heading above the recently-used commands at the top of the command palette (shown when the search box is empty). A short section label.",
     "screenshot": "command-palette.png",
     "screenshotNote": "The command palette, pictured here. Your string is one of the two section headings it shows above its list while the search box is empty."
   },
-
   "commandPalette.groupAll": "All commands",
   "@commandPalette.groupAll": {
     "description": "Heading above the full command list in the command palette, shown below the \"Recent\" group. A short section label.",
