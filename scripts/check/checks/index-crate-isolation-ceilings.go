@@ -658,6 +658,42 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Set to exactly what the crate exposes, with no headroom.
+		//
+		// Eight root promises, all of them what the archive backend and the Datovka
+		// database reader call: `read_folder` (a whole `.zfo` in, the folder's entries
+		// out), `looks_like_zfo` (the routing magic check), the three types they
+		// exchange (`Limits`, `ZfoEntry`, `ZfoError`), and the three text helpers the
+		// database reader shares so its folder names and texts follow the same rules
+		// (`safe_names`, `one_line`, `plausible_day`). No handle type and no public
+		// module; the parsed ISDS model is private on purpose. A new item here is
+		// argued in `crates/cmdr-zfo/DETAILS.md` first.
+		Name: "cmdr-zfo",
+		Ceilings: surfaceCeilings{
+			RootPromises:   8,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
+		// Set to exactly what the crate exposes, with no headroom.
+		//
+		// Nine root promises, all of them what the archive backend calls:
+		// `DatovkaDb` (the open, read-only database; `open`, `list_messages`,
+		// `folder_entries`, `about_text`), `is_message_database`, `looks_like_sqlite`,
+		// and `has_unfinished_journal` (the routing and sidecar checks), the types the calls exchange (`MessageHead`,
+		// `MessageList`, `DbError`), and `Limits` and `ZfoEntry`, re-exported from
+		// `cmdr-zfo` so the host needs no second import. No public module beyond the
+		// `testing`-gated `test_fixtures`. A new item here is argued in
+		// `crates/cmdr-datovka-db/DETAILS.md` first.
+		Name: "cmdr-datovka-db",
+		Ceilings: surfaceCeilings{
+			RootPromises:   9,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-11-04, at the extraction, and set to exactly what the crate
 		// exposes, with no headroom.
 		//

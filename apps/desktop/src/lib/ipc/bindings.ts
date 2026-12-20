@@ -2378,6 +2378,14 @@ export const commands = {
     typedError<NamePreviewRow[], TagEditorError>(
       __TAURI_INVOKE('preview_tags_from_names', { sessionId, pattern, scope }),
     ),
+  // What each track at `scope` (or every track) holds in `field`, for copying a «multiple values» row file by file.
+  getTagFieldValues: (sessionId: string, field: TagField, scope: string[] | null) =>
+    typedError<PathValues[], TagEditorError>(__TAURI_INVOKE('get_tag_field_values', { sessionId, field, scope })),
+  // The values the Czech encoding repair would change in `fields` at `scope`, changing nothing.
+  previewCzechEncoding: (sessionId: string, fields: TagField[], scope: string[] | null) =>
+    typedError<EncodingFixRow[], TagEditorError>(
+      __TAURI_INVOKE('preview_czech_encoding', { sessionId, fields, scope }),
+    ),
   // What a write as `kind` would change, per file, including what the kind removes.
   getTagChanges: (sessionId: string, kind: ContentKind) =>
     typedError<FileChangeView[], TagEditorError>(__TAURI_INVOKE('get_tag_changes', { sessionId, kind })),
@@ -3014,6 +3022,17 @@ export const commands = {
    */
   openPathWithApp: (path: string, appChoice: string) =>
     __TAURI_INVOKE<OpenWithAppOutcome>('open_path_with_app', { path, appChoice }),
+  /**
+   *  Opens a file inside an archive (a row only a route serves) in its pinned or default app.
+   *
+   *  The inner path doesn't exist on disk, so this pulls a read-only copy first, with the
+   *  "Open with" machinery (`file_viewer::open_routed`), and launches the copy: in the app
+   *  `app_choice` names (an open rule), else in the system default. A pull that can't
+   *  finish (too big, an encrypted or damaged archive) launches nothing and answers the
+   *  typed `OpenWithCopyRefused` the frontend words as a toast.
+   */
+  openRoutedFile: (path: string, appChoice: string | null) =>
+    typedError<OpenWithAppOutcome, OpenWithCopyRefused>(__TAURI_INVOKE('open_routed_file', { path, appChoice })),
   /**
    *  The Google Drive web URLs for an item, or `None` when the path isn't one we can
    *  identify. Backs "Open in Google Drive", "Copy Google Drive link", and "Ask Gemini".
@@ -10531,6 +10550,27 @@ export type EncodingChoice = {
   group: EncodingGroup
 }
 
+// One row the user left ticked: the tool changes exactly these.
+export type EncodingFixPick = {
+  path: string
+  field: TagField
+  before: string
+}
+
+// One value the repair would change, for the preview table.
+export type EncodingFixRow = {
+  path: string
+  fileName: string
+  field: TagField
+  before: string
+  after: string
+  /**
+   *  Starts ticked: two or more different characters changed. A single one ("Èas", "Hélène") is as likely a
+   *  real foreign letter, so that row starts unticked and the user decides.
+   */
+  ticked: boolean
+}
+
 // Coarse grouping for the encoding dropdown's `<optgroup>` split.
 export type EncodingGroup = 'unicode' | 'western'
 
@@ -16714,6 +16754,12 @@ export type PathLimits = {
   maxPathBytes: number
 }
 
+// One readable file's values of the asked field: `values` is empty when the file has none.
+export type PathValues = {
+  path: string
+  values: string[]
+}
+
 /**
  *  Result of resolving a path to its containing volume.
  *  Unlike `TimedOut<Option<VolumeInfo>>`, `timed_out: true` means "the filesystem
@@ -22667,10 +22713,12 @@ export type TagTextTool =
    */
   | { kind: 'steps'; steps: ReplaceStep[] }
   /**
-   *  Rebuilds `field` from a Multi-Rename `mask`. `[N]` is the field's current FIRST value (a
-   *  multi-value field loses its other values: the whole field becomes the one rendered value),
-   *  `[=tag.album]` and the like read the file's other fields. A file whose mask has no value
-   *  for it (a `FieldGap`) is left unchanged; the result is trimmed, and an empty one removes the field.
+   *  Rebuilds `field` from a Multi-Rename `mask`. `[N]` is the field's current FIRST value,
+   *  `[=tag.album]` and the like read the file's other fields. A multi-value `field` fed by a mask
+   *  that is exactly one multi-value tag (`[=tag.composer]`) takes that tag's values as they are;
+   *  any other mask renders one text, which a multi-value `field` splits on `;` (a single-value
+   *  field keeps it whole). A file whose mask has no value for it (a `FieldGap`) is left
+   *  unchanged; the result is trimmed, and an empty one removes the field.
    */
   | { kind: 'format'; field: TagField; mask: string }
   /**
@@ -22680,6 +22728,12 @@ export type TagTextTool =
    *  UI) are untouched.
    */
   | { kind: 'text'; fields: TagField[]; greekToLatin: boolean; removeDiacritics: boolean; normalizeUnicode: boolean }
+  /**
+   *  Repairs Czech text saved as Windows-1250 and read as Windows-1252 (`czech_encoding::fix_czech`) in each listed
+   *  field. `only` names the previewed rows to apply (what the user left ticked); `None` applies every row the
+   *  preview lists. Everything else, and every value the repair doesn't accept, is untouched.
+   */
+  | { kind: 'fixCzechEncoding'; fields: TagField[]; only: EncodingFixPick[] | null }
 
 // Every tool as one serializable value, so the app and the MCP server share one tool set.
 export type TagTool =

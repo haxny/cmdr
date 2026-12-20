@@ -1787,6 +1787,10 @@
   "@multiRename.tags.editor.largeKeysLine": {
     "description": "Line under the large text panel that opens in the tag editor window when you edit a long Comment or Description. Lists the keys: Enter saves the text to the tags, Option+Enter (⌥Enter) starts a new line in the text, Esc closes the panel without saving. Keep the key names and the ⌥ symbol as they are on the keyboard. Per OS: the new-line key is ⌥Enter on a Mac and Alt+Enter on Windows and Linux."
   },
+  "multiRename.tags.editor.suggestions": "Earlier values",
+  "@multiRename.tags.editor.suggestions": {
+    "description": "Label of the list of suggestions under a text box in the tag editor window (the Album pane's value editor and the Title cell). It lists values typed into the same tag field before and values the selected files already hold; screen readers read it as the name of the list."
+  },
   "multiRename.tags.discard.title": "Discard tag changes?",
   "@multiRename.tags.discard.title": {
     "description": "Title of the question asked when closing Multi-Rename (or pressing Rename) while tag edits in the tag editor window have not been written to the files yet."
@@ -1862,6 +1866,66 @@
   "multiRename.tags.tools.text.run": "Run",
   "@multiRename.tags.tools.text.run": {
     "description": "Shown in the tag editor's Clean up dialog: the button that runs the ticked text options (Greek to Latin, Remove diacritics, Normalize Unicode) on the chosen fields."
+  },
+  "multiRename.tags.tools.fixCzechEncoding": "Fix Czech encoding…",
+  "@multiRename.tags.tools.fixCzechEncoding": {
+    "description": "Button in the Clean up dialog of the tag editor window. It opens a preview of Czech text that was saved in the Windows-1250 code page but shows up garbled (like Uèeò for Učeň), so the user can fix it. The ellipsis means a further dialog opens."
+  },
+  "multiRename.tags.encoding.title": "Fix Czech encoding",
+  "@multiRename.tags.encoding.title": {
+    "description": "Title of the dialog in the tag editor window that previews and fixes garbled Czech text in tags."
+  },
+  "multiRename.tags.encoding.explain": "Fixes Czech text that was saved in the Windows-1250 code page but read as Windows-1252 (Uèeò → Učeň). Only values that turn into Czech text change.",
+  "@multiRename.tags.encoding.explain": {
+    "description": "Explanation at the top of the Fix Czech encoding dialog. Windows-1250 and Windows-1252 are names of text encodings (code pages), keep them as they are. The arrow shows a before and after example: garbled text, then the fixed text."
+  },
+  "multiRename.tags.encoding.none": "Nothing to fix in these tracks.",
+  "@multiRename.tags.encoding.none": {
+    "description": "Shown in the Fix Czech encoding dialog when none of the tag values looks like garbled Czech text."
+  },
+  "multiRename.tags.encoding.fix": "Fix",
+  "@multiRename.tags.encoding.fix": {
+    "description": "Primary button of the Fix Czech encoding dialog. It repairs the ticked rows of the preview table."
+  },
+  "multiRename.tags.encoding.preview": "Preview again",
+  "@multiRename.tags.encoding.preview": {
+    "description": "Button of the Fix Czech encoding dialog that lists the fixes again, used after the selected tracks or the chosen fields changed."
+  },
+  "multiRename.tags.encoding.stale": "The tracks or the fields changed. Preview again before fixing.",
+  "@multiRename.tags.encoding.stale": {
+    "description": "Shown in the Fix Czech encoding dialog when the selected tracks or the chosen fields changed after the preview, so the table is out of date and Fix is off until the preview is refreshed."
+  },
+  "multiRename.tags.encoding.allFields": "All text fields",
+  "@multiRename.tags.encoding.allFields": {
+    "description": "Choice in the Fix Czech encoding dialog: look through every text tag field of the tracks (all except the numbers)."
+  },
+  "multiRename.tags.encoding.unsure": "Rows where only one letter changes start unticked, because a real foreign letter looks the same. Check them before ticking.",
+  "@multiRename.tags.encoding.unsure": {
+    "description": "Hint under the table of the Fix Czech encoding dialog. A row where only one letter would change might be real French or other foreign text, so it is not ticked at first."
+  },
+  "multiRename.tags.encoding.rowLabel": "Fix {field} of {fileName}",
+  "@multiRename.tags.encoding.rowLabel": {
+    "description": "Accessible name of the checkbox on a row of the Fix Czech encoding preview table. {field} is a tag field name like Title, {fileName} a file name."
+  },
+  "multiRename.tags.encoding.previewLabel": "Czech encoding fixes",
+  "@multiRename.tags.encoding.previewLabel": {
+    "description": "Accessible name of the preview table in the Fix Czech encoding dialog."
+  },
+  "multiRename.tags.encoding.columnFile": "File",
+  "@multiRename.tags.encoding.columnFile": {
+    "description": "Column heading in the Fix Czech encoding preview table: the audio file's name."
+  },
+  "multiRename.tags.encoding.columnField": "Field",
+  "@multiRename.tags.encoding.columnField": {
+    "description": "Column heading in the Fix Czech encoding preview table: the tag field, like Title."
+  },
+  "multiRename.tags.encoding.columnNow": "Now",
+  "@multiRename.tags.encoding.columnNow": {
+    "description": "Column heading in the Fix Czech encoding preview table: the value as it is now (garbled)."
+  },
+  "multiRename.tags.encoding.columnFixed": "Fixed",
+  "@multiRename.tags.encoding.columnFixed": {
+    "description": "Column heading in the Fix Czech encoding preview table: the value after the fix."
   },
   "multiRename.tags.tools.stripTrackPrefix": "Strip track prefix",
   "@multiRename.tags.tools.stripTrackPrefix": {
@@ -2351,6 +2415,50 @@
   "multiRename.tags.tools.name.recent": "Recent patterns",
   "@multiRename.tags.tools.name.recent": {
     "description": "Accessible name of the list of the patterns used last in the From file name panel of the tag editor window. Picking one fills the pattern box."
+  },
+  "multiRename.tags.tools.name.placeholders": "Placeholders",
+  "@multiRename.tags.tools.name.placeholders": {
+    "description": "Heading of the collapsible list of placeholders (like %title%) in the From file name panel of the tag editor window. Each placeholder stands for a tag field read from the file name; clicking one inserts it into the pattern."
+  },
+  "multiRename.tags.tools.name.placeholder.track": "03",
+  "@multiRename.tags.tools.name.placeholder.track": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. Track number."
+  },
+  "multiRename.tags.tools.name.placeholder.title": "Kapitola 1",
+  "@multiRename.tags.tools.name.placeholder.title": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. A chapter title; it is Czech on purpose, like the file names the tool is used on."
+  },
+  "multiRename.tags.tools.name.placeholder.artist": "Author",
+  "@multiRename.tags.tools.name.placeholder.artist": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The artist, for an audiobook the author."
+  },
+  "multiRename.tags.tools.name.placeholder.albumartist": "Author",
+  "@multiRename.tags.tools.name.placeholder.albumartist": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The album artist."
+  },
+  "multiRename.tags.tools.name.placeholder.album": "Book",
+  "@multiRename.tags.tools.name.placeholder.album": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The album, for an audiobook the book."
+  },
+  "multiRename.tags.tools.name.placeholder.disc": "1",
+  "@multiRename.tags.tools.name.placeholder.disc": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. Disc number."
+  },
+  "multiRename.tags.tools.name.placeholder.performer": "Narrator",
+  "@multiRename.tags.tools.name.placeholder.performer": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The performer, for an audiobook the narrator."
+  },
+  "multiRename.tags.tools.name.placeholder.composer": "Composer",
+  "@multiRename.tags.tools.name.placeholder.composer": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. The composer."
+  },
+  "multiRename.tags.tools.name.placeholder.year": "2017",
+  "@multiRename.tags.tools.name.placeholder.year": {
+    "description": "Sample value shown beside a placeholder in the From file name panel of the tag editor window, to show what the placeholder reads from a file name. It is an invented example, not a real name. A year."
+  },
+  "multiRename.tags.tools.name.placeholder.dummy": "skips text",
+  "@multiRename.tags.tools.name.placeholder.dummy": {
+    "description": "Short note beside the %dummy% placeholder in the From file name panel of the tag editor window: this placeholder matches part of the file name and ignores it."
   },
   "multiRename.tags.tools.name.preview": "Preview",
   "@multiRename.tags.tools.name.preview": {
@@ -2876,5 +2984,13 @@
     "placeholders": {
       "countText": "how many files, ready to drop into the sentence"
     }
+  },
+  "multiRename.tags.editor.multiHint": "Separate several values with ;",
+  "@multiRename.tags.editor.multiHint": {
+    "description": "Line under the box when you edit a field that can hold several values (Artist, Composer, Performer, Genre) in the tag editor window, while the text holds only one value. Tells you how to add another: type a semicolon between them. Keep the semicolon as it is."
+  },
+  "multiRename.tags.editor.valueCount": "{count, plural, one {# value} other {# values}}: {list}",
+  "@multiRename.tags.editor.valueCount": {
+    "description": "Line under the box when you edit a field that can hold several values (Artist, Composer, Performer, Genre) in the tag editor window, once the text holds more than one. {count} is how many values the text splits into, {list} the values themselves separated by a middle dot."
   }
 }

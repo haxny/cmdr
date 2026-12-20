@@ -399,6 +399,14 @@ fn scoped(
         .unzip())
 }
 
+/// The readable tracks at `scope`, cloned out under the lock (`scoped`), for the read-only views that read nothing from disk.
+pub(super) fn scoped_tags(
+    session_id: &str,
+    scope: Option<&[String]>,
+) -> Result<(Vec<PathBuf>, Vec<FileTags>), TagEditorError> {
+    with_session(session_id, |layout, session| scoped(layout, session, scope))
+}
+
 /// The folder a file is in, as text.
 fn folder_text(path: &Path) -> String {
     path.parent()

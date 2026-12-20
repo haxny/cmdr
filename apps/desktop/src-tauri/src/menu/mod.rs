@@ -418,6 +418,8 @@ pub struct MenuState<R: Runtime> {
     /// it, a focus round-trip through Settings would re-enable Copy while a dialog is
     /// still up, since `set_menu_context` enables every explorer item.
     pub explorer_menu_active: AtomicBool,
+    /// A Tags window owns the menu (`activate_window_menu("tags")`), so Select all / Deselect all stay live for it.
+    pub tags_window_active: AtomicBool,
     /// Whether the main window currently refuses to START a file operation: a dialog
     /// is up, or the Ask Cmdr composer has focus. Pushed by the frontend
     /// (`routes/(main)/menu-operation-gate.svelte.ts`), which is the only writer.
@@ -566,6 +568,7 @@ impl<R: Runtime> Default for MenuState<R> {
             context: Mutex::new(MenuContext::default()),
             has_existing_license: AtomicBool::new(false),
             explorer_menu_active: AtomicBool::new(true),
+            tags_window_active: AtomicBool::new(false),
             file_operations_blocked: AtomicBool::new(false),
             open_terminal_here_enabled: AtomicBool::new(true),
             view_left_pane_submenu: Mutex::new(None),

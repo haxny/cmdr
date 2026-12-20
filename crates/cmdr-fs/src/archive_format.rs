@@ -37,6 +37,18 @@ pub enum ArchiveFormat {
     /// A RAR archive, RAR4 or RAR5 (read-only; read through the system libarchive,
     /// never UnRAR code).
     Rar,
+    /// A Czech ISDS data-box message file (`.zfo`), read-only: a CMS container around
+    /// ISDS XML, presented as a small folder (`cmdr-zfo`). Not an archive a user
+    /// assembled and never writable; it joins the archive routing so Enter, F5, F3,
+    /// and open-with all work inside it.
+    Zfo,
+    /// A desktop Datovka (CZ.NIC) message database (`<login>_<year>___0.db`, or a
+    /// backup `...___0~<date>.db`), read-only: a SQLite file shown as one folder per
+    /// message (`cmdr-datovka-db`). Named by the `___0` marker Datovka puts before
+    /// `.db`, never by `.db` alone (`tag.db`, `prefs.db` and the other databases next
+    /// to it are not claimed), and confirmed by the SQLite magic plus the message
+    /// tables before anything routes.
+    DatovkaDb,
 }
 
 /// The outer compression wrapping a tar's byte stream. `Plain` is an
@@ -76,6 +88,10 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Zstd) => "tar.zst",
             ArchiveFormat::SevenZ => "7z",
             ArchiveFormat::Rar => "rar",
+            ArchiveFormat::Zfo => "zfo",
+            // Not a suffix (`.db` alone is never enough), so it doesn't round-trip
+            // through `format_for_name`, like `Ooxml`.
+            ArchiveFormat::DatovkaDb => "datovka-db",
         }
     }
 
@@ -95,6 +111,10 @@ impl ArchiveFormat {
             ArchiveFormat::SevenZ => true,
             // Solid blocks and RAR's own stream layout: no cheap random access.
             ArchiveFormat::Rar => true,
+            // Decoded once into memory: every entry is a random read.
+            ArchiveFormat::Zfo => false,
+            // Queried per message from the database: every folder is a random read.
+            ArchiveFormat::DatovkaDb => false,
         }
     }
 }
@@ -125,6 +145,7 @@ pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
         (".zip", ArchiveFormat::Zip),
         (".7z", ArchiveFormat::SevenZ),
         (".rar", ArchiveFormat::Rar),
+        (".zfo", ArchiveFormat::Zfo),
         // Zip containers that are a DOCUMENT or an app package, not an archive
         // the user assembled. Browsable (they really are zips), never writable.
         (".docx", ArchiveFormat::Ooxml),
@@ -138,7 +159,22 @@ pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
             return Some(*format);
         }
     }
-    None
+    is_datovka_db_name(&lower).then_some(ArchiveFormat::DatovkaDb)
+}
+
+/// Whether the lowercase `name` is how Datovka names a message database:
+/// `<login>_<year>___0.db`, or a backup `<login>_<year>___0~<date>.db`. The `___0`
+/// marker before the `.db` (and before a backup's `~`) is what tells it from
+/// `tag.db`, `prefs.db`, `records_management.db`, and `messages.shelf.db`, which sit
+/// in the same folder and must never be claimed. A pure string check; the file's
+/// magic and tables confirm it at navigation time. A renamed copy is not routed.
+fn is_datovka_db_name(lower: &str) -> bool {
+    const MARKER: &str = "___0";
+    let Some(stem) = lower.strip_suffix(".db") else {
+        return false;
+    };
+    let base = stem.split('~').next().unwrap_or(stem);
+    base.len() > MARKER.len() && base.ends_with(MARKER)
 }
 
 /// The archive format the last component of `path` denotes (see
@@ -241,9 +277,37 @@ mod tests {
             ArchiveFormat::Tar(TarCodec::Zstd),
             ArchiveFormat::SevenZ,
             ArchiveFormat::Rar,
+            ArchiveFormat::Zfo,
         ] {
             assert_eq!(format_for_name(&format!("a.{}", format.label())), Some(format));
         }
+    }
+
+    #[test]
+    fn a_datovka_database_is_named_by_its_marker_never_by_db_alone() {
+        for name in [
+            "test_user_2026___0.db",
+            "TEST_USER_inv___0.DB",
+            "test_user_2026___0~20250210-022254.db",
+        ] {
+            assert_eq!(format_for_name(name), Some(ArchiveFormat::DatovkaDb), "{name}");
+            assert!(has_supported_archive_extension(name), "{name}");
+        }
+        for name in [
+            "tag.db",
+            "prefs.db",
+            "records_management.db",
+            "messages.shelf.db",
+            "backup.db",
+            "___0.db",
+            "x___0",
+            "x___0~1.db.bak",
+            "x___01.db",
+            "x__0.db",
+        ] {
+            assert_eq!(format_for_name(name), None, "{name}");
+        }
+        assert!(!ArchiveFormat::DatovkaDb.is_sequential());
     }
 
     #[test]
@@ -329,6 +393,15 @@ mod tests {
         assert!(ArchiveFormat::Tar(TarCodec::Gzip).is_sequential());
         assert!(ArchiveFormat::SevenZ.is_sequential());
         assert!(ArchiveFormat::Rar.is_sequential());
+        assert!(!ArchiveFormat::Zfo.is_sequential());
+    }
+
+    #[test]
+    fn zfo_is_recognized_by_suffix_case_insensitively() {
+        assert_eq!(format_for_name("a.zfo"), Some(ArchiveFormat::Zfo));
+        assert_eq!(format_for_name("DS_12345678.ZFO"), Some(ArchiveFormat::Zfo));
+        assert!(has_supported_archive_extension("message.Zfo"));
+        assert_eq!(format_for_name(".zfo"), None);
     }
 
     #[test]
@@ -398,6 +471,13 @@ mod tests {
         let (zip, inner) = archive_boundary_candidate(Path::new("/a.zip/b.zip/x")).expect("boundary");
         assert_eq!(zip, PathBuf::from("/a.zip"));
         assert_eq!(inner, PathBuf::from("b.zip/x"));
+    }
+
+    #[test]
+    fn a_zfo_inside_a_zfo_is_a_plain_inner_entry_too() {
+        let (outer, inner) = archive_boundary_candidate(Path::new("/m/a.zfo/b.zfo")).expect("boundary");
+        assert_eq!(outer, PathBuf::from("/m/a.zfo"));
+        assert_eq!(inner, PathBuf::from("b.zfo"));
     }
 
     #[test]

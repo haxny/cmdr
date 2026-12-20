@@ -254,6 +254,27 @@ This surfaces on:
 
 Both are machine-readable.
 
+## `.zfo` data-box messages
+
+`ArchiveFormat::Zfo` presents a Czech ISDS message file as a small flat folder, read-only and random-access, through the
+`cmdr-zfo` crate (the reading arm: `src/read/DETAILS.md` § ".zfo"; the folder's contents, the "signature not verified"
+stance, and the unverified element names: `crates/cmdr-zfo/DETAILS.md`). Routing is the usual name suffix plus magic
+(`cmdr_zfo::looks_like_zfo`, any BER length form). Enter, F5, F3, and open-with-default-app work inside it through the
+same archive-entry paths as every format; the pane lists `.zfo` in `SUPPORTED_ARCHIVE_SUFFIXES`, so its Enter behavior
+is the archive-enter setting's, like `.rar`. A file over `cmdr_zfo::Limits::max_input_bytes`, or with too many
+attachments, answers `ArchiveError::TooLarge`, which this layer maps to `NotSupported` like every rejection; an over-cap
+single attachment instead stays out of the folder and is named in `envelope.txt`.
+
+## Datovka message databases
+
+`ArchiveFormat::DatovkaDb` presents a desktop Datovka SQLite database as one read-only folder per message (the reading
+arm and its decisions: `src/read/DETAILS.md` § "Datovka database"; the schema evidence, the folder naming, and the
+stance: `crates/cmdr-datovka-db/DETAILS.md`). Routing is stricter than any other format's: the NAME must carry Datovka's
+`___0` marker (so `tag.db` and `prefs.db` are never candidates), the header must be SQLite, and for a file on a local
+disk the message tables must be there (`file_matches_archive_magic`). Enter, F5, F3, and the archive-enter setting work
+as for `.zfo` and `.rar`. SQLite is only ever opened on a local disk (`src/host_fs/`); anything else is copied to a
+private temp file first.
+
 ## RAR through the system libarchive
 
 RAR (1.5–4 and RAR5) browses and extracts read-only, **on macOS only**, through the libarchive macOS ships
@@ -384,7 +405,9 @@ the settled design for the fast zip tail-add in #258 is `docs/notes/m-append-spi
 
 "Open with" on a file inside an archive launches the app on a fresh read-only copy, with its own
 persist-until-next-launch lifecycle: `apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Open with on a routed file".
-Enter still opens the viewer.
+Enter, double-click and the context menu's Open on such a file use the same copy: `open_routed_file`
+(`commands/file_actions/platform/macos.rs`) launches it in the open rule's app, else the system default app. F3 still
+opens the viewer.
 
 A REMOTE source copied INTO a zip (an MTP/SMB file dropped onto an archive) now works: the source subtree is pulled to a
 local scratch dir first, then the ordinary local ingest runs against the pulled bytes (source-side pull in

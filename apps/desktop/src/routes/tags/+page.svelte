@@ -92,7 +92,7 @@
             // macOS shares one menu bar: this window gets the main menu with the file items greyed.
             unlisten.push(
                 await win.onFocusChanged(({ payload: focused }) => {
-                    if (focused) void activateWindowMenu('other')
+                    if (focused) void activateWindowMenu('tags')
                 }),
             )
             unlisten.push(await trackOwnRect(TAGS_WINDOW_RECT_KEY))

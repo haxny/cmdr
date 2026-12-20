@@ -8,6 +8,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
+  hasSupportedArchiveExtension,
+  isDatovkaDbName,
+  isWritableArchiveName,
   pathCrossesArchiveBoundary,
   pathInsideArchive,
   archiveNameFromPath,
@@ -142,9 +145,39 @@ describe('pathInsideArchive — tar family, 7z, and rar', () => {
       'a.tar.zst',
       'a.7z',
       'a.rar',
+      'DZ_12345678.zfo',
     ]) {
       expect(pathInsideArchive(`/dir/${name}/inner`), name).toBe(true)
     }
+  })
+
+  it('treats a data-box message (.zfo) as a browsable, read-only archive', () => {
+    expect(SUPPORTED_ARCHIVE_SUFFIXES).toContain('.zfo')
+    expect(WRITABLE_ARCHIVE_SUFFIXES).not.toContain('.zfo')
+    expect(hasSupportedArchiveExtension('Message.ZFO')).toBe(true)
+    expect(isWritableArchiveName('message.zfo')).toBe(false)
+    expect(hasSupportedArchiveExtension('.zfo')).toBe(false)
+  })
+
+  it('treats a Datovka message database as an archive by its ___0 marker, never by .db alone', () => {
+    for (const name of ['test_user_2026___0.db', 'TEST_USER_inv___0.DB', 'test_user_2026___0~20250210-022254.db']) {
+      expect(hasSupportedArchiveExtension(name), name).toBe(true)
+      expect(isWritableArchiveName(name), name).toBe(false)
+      expect(pathInsideArchive(`/nas/${name}/1001 - Test Sender`), name).toBe(true)
+    }
+    for (const name of [
+      'tag.db',
+      'prefs.db',
+      'records_management.db',
+      'messages.shelf.db',
+      '___0.db',
+      'x___0',
+      'x___01.db',
+    ]) {
+      expect(hasSupportedArchiveExtension(name), name).toBe(false)
+    }
+    expect(isDatovkaDbName('test_user_2026___0.db')).toBe(true)
+    expect(isDatovkaDbName('tag.db')).toBe(false)
   })
 
   it('does NOT treat a bare compressed file (not a tar) as an archive', () => {

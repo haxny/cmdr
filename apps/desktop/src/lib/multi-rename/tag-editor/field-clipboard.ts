@@ -4,7 +4,8 @@
  */
 
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import type { SharedRow, TagField } from '#lib/ipc/bindings.js'
+import type { PathValues, SharedRow, TagField } from '#lib/ipc/bindings.js'
+import type { TagEdit } from '#lib/tauri-commands/index.js'
 import { MULTI_SEPARATOR, isMultiLineField, isMultiValueField, parseFieldText } from './shared-field-input'
 
 /**
@@ -42,4 +43,41 @@ export const PASTE_LIMIT_LINE = 4_096
 export function pasteRefusal(field: TagField, text: string): MessageKey | null {
   const limit = isMultiLineField(field) ? PASTE_LIMIT_PROSE : PASTE_LIMIT_LINE
   return new TextEncoder().encode(text).length > limit ? 'multiRename.tags.clipboard.tooLong' : null
+}
+
+/** The last copy of a «multiple values» Album row: its text and each file's own values, as the clipboard got them. */
+export interface FieldCopy {
+  field: TagField
+  text: string
+  perFile: PathValues[]
+}
+
+/** One line per file in track order, a file's several values joined with "; ", a line break after each. */
+export function perFileCopyText(perFile: readonly PathValues[]): string {
+  return perFile.map((file) => file.values.join(MULTI_SEPARATOR) + '\n').join('')
+}
+
+const normalizeBreaks = (text: string): string => text.replace(/\r\n?/g, '\n')
+
+/**
+ * The edits that paste Cmdr's OWN copy back file by file, or `null` when this isn't that (no copy, or the clipboard
+ * text differs from it, so it's foreign text and pastes as plain text). Only files in both the copy and `scope` get
+ * values (each line through `parseFieldText`; a blank line clears the field); the rest keep theirs.
+ */
+export function perFilePaste(
+  copy: FieldCopy | null,
+  text: string,
+  field: TagField,
+  scope: readonly string[],
+): TagEdit[] | null {
+  if (copy === null || normalizeBreaks(text) !== normalizeBreaks(copy.text)) return null
+  const wanted = new Set(scope)
+  return copy.perFile
+    .filter((file) => wanted.has(file.path))
+    .map((file) => ({
+      kind: 'setOne',
+      path: file.path,
+      field,
+      values: parseFieldText(field, file.values.join(MULTI_SEPARATOR)),
+    }))
 }

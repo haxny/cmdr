@@ -522,6 +522,18 @@ mod tests {
             .collect()
     }
 
+    /// "Open with" on a folder row sends the folder itself, as it is, to `open_paths_with` (no copy-out, no stand-in file).
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_local_folder_is_sent_to_the_app_as_itself() {
+        let dir = crate::test_support::TestDir::new("open-with-folder");
+        let folder = dir.join("Harry Potter 1.2");
+        std::fs::create_dir(&folder).expect("makes the folder");
+        let sent = vec![folder.clone()];
+        assert!(!crate::file_viewer::open_with_extract::any_needs_extraction(&sent));
+        assert_eq!(crate::file_viewer::open_with_extract::listing_path(&folder), folder);
+    }
+
     #[test]
     fn always_submenu_shown_only_when_all_selected_files_share_one_extension() {
         assert_eq!(shared_extension(&paths(&["a.pdf", "B.PDF"])).as_deref(), Some("pdf"));

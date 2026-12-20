@@ -140,6 +140,23 @@ pub async fn open_path_with_app(path: String, app_choice: String) -> OpenWithApp
     launched.data
 }
 
+/// Opens a file inside an archive (a row only a route serves) in its pinned or default app.
+///
+/// The inner path doesn't exist on disk, so this pulls a read-only copy first, with the
+/// "Open with" machinery, and launches the copy: in the app `app_choice` names (an open
+/// rule), else in the system default. A pull that can't finish (too big, an encrypted or
+/// damaged archive) launches nothing and answers the typed `OpenWithCopyRefused` the
+/// frontend words as a toast. macOS only; elsewhere nothing launches (`platform/`).
+#[tauri::command]
+#[specta::specta]
+pub async fn open_routed_file(
+    app: AppHandle,
+    path: String,
+    app_choice: Option<String>,
+) -> Result<OpenWithAppOutcome, crate::file_viewer::open_with_extract::OpenWithCopyRefused> {
+    platform::open_routed_file(app, path, app_choice).await
+}
+
 /// Off macOS there are no pinned apps: the system opener decides, as `open_path` does.
 #[tauri::command]
 #[specta::specta]

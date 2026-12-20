@@ -174,7 +174,12 @@ pub fn show_file_context_menu<R: Runtime>(
     let services_paths: Vec<std::path::PathBuf> = context_paths.iter().map(std::path::PathBuf::from).collect();
     // Path text only, so cheap on this thread: no disk, no LaunchServices.
     #[cfg(target_os = "macos")]
-    let open_rule = crate::menu::open_with::OpenRulePin::for_paths(&services_paths, open_rule_app);
+    let open_rule = if is_directory {
+        // A folder is opened with an app one-off: rules are keyed by extension, and a folder's dot is no type.
+        crate::menu::open_with::OpenRulePin::default()
+    } else {
+        crate::menu::open_with::OpenRulePin::for_paths(&services_paths, open_rule_app)
+    };
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     let _ = open_rule_app;
 

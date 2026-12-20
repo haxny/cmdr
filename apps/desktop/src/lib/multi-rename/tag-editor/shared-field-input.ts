@@ -2,8 +2,9 @@
  * The pure half of the shared-fields table: text typed into a field ⇄ the values the field holds, and a track's
  * length as text, and the «multiple values» box (marker + every value) and what typing in it means.
  *
- * ❗ A multi-value field whose single value contains "; " is split into two values when its row is committed again:
- * the text form can't tell the two apart. That is inherent to showing several values in one box.
+ * ❗ A multi-value field whose single value contains ";" is split into two values when its row is committed again:
+ * the text form can't tell the two apart. That is inherent to showing several values in one box. A ";" with any
+ * spaces around it separates values ("A;B" is two); a comma never does (a name can hold one).
  */
 
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -14,6 +15,9 @@ import type { TrackCell } from './typed-key'
 
 /** What joins the values of a multi-value field in its text. */
 export const MULTI_SEPARATOR = '; '
+
+/** What separates values in typed or pasted text: a ";" with any spaces around it. */
+export const MULTI_SPLIT = /\s*;\s*/
 
 /** The fields that hold several values (the engine's `TagField::is_multi`). */
 const MULTI_FIELDS: ReadonlySet<TagField> = new Set<TagField>([
@@ -37,7 +41,7 @@ export function isMultiLineField(field: TagField): boolean {
 }
 
 /**
- * The values `text` stands for. A multi-value field splits on "; " and trims each value; any other field keeps its
+ * The values `text` stands for. A multi-value field splits on ";" (`MULTI_SPLIT`), trims, drops empties and repeats each value; any other field keeps its
  * text as one value (trimmed, except the prose fields Comment and Description, which are kept as typed). Nothing left (blank text) is `[]`, which removes the field.
  */
 /** What a Tracks pane cell shows for `track`: its Title, Disc or # as written. */
@@ -49,10 +53,21 @@ export function parseFieldText(field: TagField, text: string): string[] {
   if (text.trim() === '') return []
   if (isMultiLineField(field)) return [text]
   if (!MULTI_FIELDS.has(field)) return [text.trim()]
-  return text
-    .split(MULTI_SEPARATOR)
-    .map((value) => value.trim())
-    .filter((value) => value !== '')
+  return [...new Set(text.split(MULTI_SPLIT).filter((value) => value.trim() !== ''))].map((value) => value.trim())
+}
+
+/**
+ * What the editor of a multi-value field says under its box: how many values the text holds and which, or, while
+ * it holds one, how to add another. `null` for any other field.
+ */
+export function valueCountHint(field: TagField, text: string): string | null {
+  if (!MULTI_FIELDS.has(field)) return null
+  const values = parseFieldText(field, text)
+  if (values.length < 2) return tString('multiRename.tags.editor.multiHint')
+  return tString('multiRename.tags.editor.valueCount', {
+    count: values.length,
+    list: values.join(' · '),
+  })
 }
 
 /** A shared value as text. `multiple` has no text of its own: the row's box holds `multipleText(choices)` instead. */

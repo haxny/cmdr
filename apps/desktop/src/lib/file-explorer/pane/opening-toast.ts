@@ -25,9 +25,10 @@ export const OPENING_TOAST_MS = 2000
  */
 export const OPENING_TOAST_ID = 'opening-file'
 
-export async function announceOpening(entry: FileEntry): Promise<void> {
-  // `defaultAppName` answers `null` rather than throwing (off macOS, or no app).
-  const appName = entry.isDirectory ? null : await defaultAppName(entry.path)
+export async function announceOpening(entry: FileEntry, namesDefaultApp = true): Promise<void> {
+  // `defaultAppName` answers `null` rather than throwing (off macOS, or no app). An open rule
+  // pins another app, so its caller skips the lookup rather than name the wrong one.
+  const appName = entry.isDirectory || !namesDefaultApp ? null : await defaultAppName(entry.path)
   const message = appName
     ? tString('fileExplorer.openingToast.withApp', { fileName: entry.name, appName })
     : tString('fileExplorer.openingToast.noApp', { fileName: entry.name })

@@ -63,6 +63,13 @@ pub fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) -> bool {
             header.starts_with(&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])
                 || header.starts_with(&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00])
         }
+        // A data-box message is a BER CMS `signedData` container, which opens with a
+        // SEQUENCE and the `signedData` OID in any length form (`cmdr_zfo` owns it).
+        ArchiveFormat::Zfo => cmdr_zfo::looks_like_zfo(header),
+        // Every SQLite file opens like this, `tag.db` and `prefs.db` included: this is
+        // only the cheap first check. A local file is then confirmed by its tables
+        // (`file_matches_archive_magic`), and a remote one by the parse itself.
+        ArchiveFormat::DatovkaDb => cmdr_datovka_db::looks_like_sqlite(header),
     }
 }
 
@@ -151,7 +158,18 @@ fn file_matches_archive_magic(path: &Path, format: ArchiveFormat) -> bool {
             Err(_) => return false,
         }
     }
-    bytes_match_archive_magic(format, &buf[..filled])
+    if !bytes_match_archive_magic(format, &buf[..filled]) {
+        return false;
+    }
+    // A SQLite header says nothing about WHICH database this is. Open it (read-only,
+    // immutable) and look for the message tables, so `tag.db` and the other databases
+    // next to a Datovka one are never claimed. A file that isn't on a local file
+    // system is NOT opened by SQLite here (see `host_fs`): it is accepted on its
+    // name and header, and the parse copies and checks it.
+    if format == ArchiveFormat::DatovkaDb && crate::host_fs::is_local_filesystem(path) {
+        return cmdr_datovka_db::is_message_database(path);
+    }
+    true
 }
 
 /// Whether `bytes` (a file's first four bytes) match one of the three zip
@@ -330,6 +348,18 @@ mod tests {
     }
 
     #[test]
+    fn zfo_magic_confirms_a_cms_container_and_rejects_everything_else() {
+        let zfo = cmdr_zfo::test_fixtures::cms_wrapping(b"<x/>", cmdr_zfo::test_fixtures::Lengths::Definite);
+        assert!(bytes_match_archive_magic(ArchiveFormat::Zfo, &zfo));
+        assert!(!bytes_match_archive_magic(ArchiveFormat::Zfo, b"PK\x03\x04"));
+        assert!(!bytes_match_archive_magic(
+            ArchiveFormat::Zfo,
+            b"<?xml version=\"1.0\"?>"
+        ));
+        assert!(!bytes_match_archive_magic(ArchiveFormat::Zfo, &[]));
+    }
+
+    #[test]
     fn confirm_routes_a_rar_file_by_name_and_magic() {
         let dir = tempfile::tempdir().expect("tempdir");
         let rar = dir.path().join("real.rar");
@@ -348,5 +378,39 @@ mod tests {
         let fake = dir.path().join("notreally.tar.gz");
         std::fs::write(&fake, b"plain text, definitely not gzip").expect("write file");
         assert!(confirm_archive_boundary(&fake.join("inner")).is_none());
+    }
+
+    #[test]
+    fn a_sqlite_header_is_only_the_first_check_for_a_datovka_database() {
+        assert!(bytes_match_archive_magic(
+            ArchiveFormat::DatovkaDb,
+            b"SQLite format 3\0rest"
+        ));
+        assert!(!bytes_match_archive_magic(ArchiveFormat::DatovkaDb, b"PK\x03\x04"));
+        assert!(!bytes_match_archive_magic(ArchiveFormat::DatovkaDb, &[]));
+    }
+
+    #[test]
+    fn confirm_routes_a_datovka_database_only_when_its_tables_are_there() {
+        use cmdr_datovka_db::test_fixtures::{FakeMessage, Version, build_db, build_unrelated_db};
+        let dir = tempfile::tempdir().expect("tempdir");
+        let real = dir.path().join("test_user_2026___0.db");
+        build_db(&real, Version::New, &[FakeMessage::simple(1)]);
+        assert!(confirm_archive_boundary(&real).is_some());
+        assert!(confirm_archive_boundary(&real.join("folder")).is_some());
+
+        // The name matches, the tables don't (another SQLite file): not claimed.
+        let other = dir.path().join("other___0.db");
+        build_unrelated_db(&other);
+        assert!(confirm_archive_boundary(&other).is_none());
+        // Plain text under the marker name.
+        let fake = dir.path().join("fake___0.db");
+        std::fs::write(&fake, b"plain text").expect("write");
+        assert!(confirm_archive_boundary(&fake).is_none());
+        // The databases next to a Datovka one carry no marker, so no route at all,
+        // even when one of them happens to hold the message tables.
+        let tag = dir.path().join("tag.db");
+        build_db(&tag, Version::New, &[FakeMessage::simple(1)]);
+        assert!(confirm_archive_boundary(&tag).is_none());
     }
 }

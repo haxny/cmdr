@@ -112,8 +112,9 @@ pub struct FactsRequest {
 }
 
 impl FactsRequest {
-    /// The facts this menu can use. "Open with" is a file-only submenu, `Share` and the tag
-    /// colors need OS paths, and sync status matters only in iCloud Drive.
+    /// The facts this menu can use. "Open with" is offered on a folder too (the folder itself goes to the app,
+    /// one-off: no rule is pinned for a folder), `Share` and the tag colors need OS paths, and sync status matters
+    /// only in iCloud Drive.
     ///
     /// On sync status: the probe is provider-agnostic and answers correctly for third-party
     /// providers too (a streamed Google Drive file carries `SF_DATALESS` like any other stub,
@@ -128,9 +129,7 @@ impl FactsRequest {
         if self.is_icloud_drive {
             kinds.insert(FactKind::SyncStatus);
         }
-        if !self.is_directory {
-            kinds.insert(FactKind::OpenWith);
-        }
+        kinds.insert(FactKind::OpenWith);
         if self.can_share {
             kinds.insert(FactKind::Share);
         }
@@ -595,10 +594,10 @@ mod tests {
             can_tag: rows_are_os_paths,
             listing_id: String::new(),
         };
-        // A folder on a phone: no Open with, no Share, no tag colors, no eviction pair.
+        // A folder on a phone: Open with (the folder itself goes to the app), no Share, no tag colors, no eviction pair.
         assert_eq!(
             request(true, false, false).kinds(),
-            BTreeSet::from([FactKind::DriveLinks, FactKind::ProviderOffer])
+            BTreeSet::from([FactKind::DriveLinks, FactKind::ProviderOffer, FactKind::OpenWith])
         );
         // A file in iCloud Drive: everything.
         assert_eq!(

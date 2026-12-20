@@ -24,8 +24,8 @@ use std::sync::Arc;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::Xattr;
-use tokio::task::spawn_blocking;
 
+use super::entry_store::EntryStore;
 use super::error::ArchiveError;
 use super::extract::{SubtreeExtractReader, SubtreeMember};
 use super::format::ArchiveFormat;
@@ -101,81 +101,6 @@ struct NodeSeed {
     modified: Option<i64>,
     encrypted: bool,
     mode: Option<u32>,
-}
-
-/// The per-format read handles, keyed by sanitized inner path. Each variant
-/// knows how to open a streaming reader for one entry; [`Self::open_read`]
-/// dispatches. The zip store IS the rc-zip entry map; tar and 7z carry their own
-/// location/metadata handles plus the format state their reader needs.
-pub(super) enum EntryStore {
-    Zip(HashMap<String, super::zip::ZipHandle>),
-    Tar(super::tar::TarStore),
-    SevenZ(super::sevenz::SevenZStore),
-    Rar(super::rar::RarStore),
-}
-
-impl EntryStore {
-    /// Opens a streaming reader for the file at the already-normalized `inner`
-    /// path. The caller ([`ArchiveIndex::open_read`]) has confirmed it's a file,
-    /// not a directory, and passes the tree's `size` so every format reports the
-    /// same uncompressed total for progress. `password` decrypts an encrypted zip
-    /// entry (ZipCrypto or WinZip AES) or a content-encrypted 7z entry; it's
-    /// ignored for a plaintext entry and for tar (never encrypted). Maps a missing
-    /// handle to `NotFound`.
-    pub(super) fn open_read(
-        &self,
-        inner: &str,
-        size: u64,
-        source: Arc<dyn ArchiveByteSource>,
-        password: Option<&str>,
-    ) -> Result<ArchiveEntryReader, ArchiveError> {
-        match self {
-            EntryStore::Zip(files) => {
-                let handle = files
-                    .get(inner)
-                    .ok_or_else(|| ArchiveError::NotFound(inner.to_string()))?;
-                super::zip::open_read(handle, source, password.map(str::as_bytes))
-            }
-            EntryStore::Tar(store) => store.open_read(inner, size, source),
-            EntryStore::SevenZ(store) => store.open_read(inner, size, source, password),
-            // libarchive can't decrypt RAR: an encrypted entry answers `EncryptedUnsupported`.
-            EntryStore::Rar(store) => store.open_read(inner, size, source),
-        }
-    }
-
-    /// Spawns the one-pass subtree producer for this store's format over
-    /// `source`, emitting every file in `wanted` (inner path → the member the
-    /// tree describes) in archive order (see [`super::extract`]).
-    ///
-    /// Only sequential formats have a producer; a random-access store (zip, plain
-    /// tar) yields nothing — the copy planner never routes those here (it gates on
-    /// [`Volume::extraction_is_sequential`](cmdr_fs::volume::Volume::extraction_is_sequential)),
-    /// so an empty stream is the correct defensive fallback.
-    fn spawn_subtree_extract(
-        &self,
-        source: Arc<dyn ArchiveByteSource>,
-        wanted: HashMap<String, SubtreeMember>,
-        password: Option<&str>,
-    ) -> SubtreeExtractReader {
-        let (reader, sink) = SubtreeExtractReader::channel();
-        match self {
-            EntryStore::Tar(tar_store) => {
-                let codec = tar_store.codec();
-                spawn_blocking(move || super::tar::stream_subtree(source, codec, wanted, &sink));
-            }
-            EntryStore::SevenZ(_) => {
-                let password = password.map(str::to_owned);
-                spawn_blocking(move || super::sevenz::stream_subtree(source, wanted, password.as_deref(), &sink));
-            }
-            EntryStore::Rar(_) => {
-                spawn_blocking(move || super::rar::stream_subtree(source, wanted, &sink));
-            }
-            // Random-access: no one-pass producer. Dropping `sink` closes the
-            // channel, so the reader yields no members.
-            EntryStore::Zip(_) => drop(sink),
-        }
-        reader
-    }
 }
 
 /// The output of the shared tree builder plus the pruned per-format handle map,
@@ -283,6 +208,39 @@ impl ArchiveIndex {
                 Ok(build_index(entries, SidecarLayout::None)?
                     .into_index(|members| EntryStore::Rar(super::rar::RarStore::new(members))))
             }
+            // An ISDS data-box message, decoded by `cmdr-zfo` into a flat folder.
+            ArchiveFormat::Zfo => {
+                let entries = super::zfo::parse(source.as_ref())?;
+                Ok(build_index(entries, SidecarLayout::None)?
+                    .into_index(|members| EntryStore::Zfo(super::zfo::ZfoStore::new(members))))
+            }
+            // A Datovka message database: only the messages are listed here, each
+            // folder's entries are read when it is opened (`DatovkaStore`).
+            ArchiveFormat::DatovkaDb => {
+                let (entries, store) = super::datovka::parse(source.as_ref())?;
+                let store = Arc::new(store);
+                Ok(build_index(entries, SidecarLayout::None)?.into_index(|_| EntryStore::Datovka(store)))
+            }
+        }
+    }
+
+    /// The Datovka store when this index is one and `key` is a message folder.
+    fn lazy_folder(&self, key: &str) -> Option<&super::datovka::DatovkaStore> {
+        match &self.store {
+            EntryStore::Datovka(store) if store.is_folder(key) => Some(store),
+            _ => None,
+        }
+    }
+
+    /// The node at `key`: from the tree, or (Datovka) an entry inside a message
+    /// folder, which the tree does not hold.
+    fn find(&self, key: &str) -> Option<ArchiveNode> {
+        if let Some(node) = self.nodes.get(key) {
+            return Some(node.clone());
+        }
+        match &self.store {
+            EntryStore::Datovka(store) => store.child(key),
+            _ => None,
         }
     }
 
@@ -295,6 +253,9 @@ impl ArchiveIndex {
         if !self.nodes.get(key).is_some_and(|n| n.is_dir) {
             return None;
         }
+        if let Some(store) = self.lazy_folder(key) {
+            return Some(store.list_folder(key));
+        }
         let child_paths = match self.children.get(key) {
             Some(paths) => paths,
             None => return Some(Vec::new()),
@@ -305,19 +266,18 @@ impl ArchiveIndex {
     /// Metadata for the node at `inner_path` (a file or a directory), or `None`
     /// if nothing exists there. The archive root (`""`) is a directory node.
     pub fn get(&self, inner_path: &str) -> Option<ArchiveNode> {
-        let key = normalize_lookup(inner_path);
-        self.nodes.get(key).cloned()
+        self.find(normalize_lookup(inner_path))
     }
 
     /// Whether `inner_path` exists in the archive.
     pub fn exists(&self, inner_path: &str) -> bool {
-        self.nodes.contains_key(normalize_lookup(inner_path))
+        self.find(normalize_lookup(inner_path)).is_some()
     }
 
     /// `Some(true)` if `inner_path` is a directory, `Some(false)` if a file,
     /// `None` if it doesn't exist.
     pub fn is_directory(&self, inner_path: &str) -> Option<bool> {
-        self.nodes.get(normalize_lookup(inner_path)).map(|n| n.is_dir)
+        self.find(normalize_lookup(inner_path)).map(|n| n.is_dir)
     }
 
     /// Where the local header of the zip entry behind the FILE node at
@@ -327,7 +287,11 @@ impl ArchiveIndex {
             EntryStore::Zip(files) => files
                 .get(normalize_lookup(inner_path))
                 .map(super::zip::ZipHandle::header_offset),
-            EntryStore::Tar(_) | EntryStore::SevenZ(_) | EntryStore::Rar(_) => None,
+            EntryStore::Tar(_)
+            | EntryStore::SevenZ(_)
+            | EntryStore::Rar(_)
+            | EntryStore::Zfo(_)
+            | EntryStore::Datovka(_) => None,
         }
     }
 
@@ -357,10 +321,7 @@ impl ArchiveIndex {
         password: Option<&str>,
     ) -> Result<ArchiveEntryReader, ArchiveError> {
         let key = normalize_lookup(inner_path);
-        let node = self
-            .nodes
-            .get(key)
-            .ok_or_else(|| ArchiveError::NotFound(key.to_string()))?;
+        let node = self.find(key).ok_or_else(|| ArchiveError::NotFound(key.to_string()))?;
         if node.is_dir {
             return Err(ArchiveError::IsADirectory(key.to_string()));
         }
@@ -430,7 +391,7 @@ impl ArchiveIndex {
     /// path or a directory. Used by the sequential one-pass extractor to size a
     /// member from the tree without touching the store.
     pub(super) fn file_size(&self, inner_path: &str) -> Option<u64> {
-        let node = self.nodes.get(normalize_lookup(inner_path))?;
+        let node = self.find(normalize_lookup(inner_path))?;
         (!node.is_dir).then_some(node.size.unwrap_or(0))
     }
 

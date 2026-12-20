@@ -26,6 +26,8 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
   '.zip',
   '.7z',
   '.rar',
+  // An ISDS data-box message: a CMS container shown as a small read-only folder.
+  '.zfo',
   // Zip containers that are a DOCUMENT or an app package rather than an archive
   // the user assembled. Browsable, never writable — see below.
   '.docx',
@@ -36,7 +38,7 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
 ]
 
 /**
- * The WRITABLE archive suffixes: only zip. tar, 7z, and rar are browse + extract only,
+ * The WRITABLE archive suffixes: only zip. tar, 7z, rar, zfo, and a Datovka database are browse + extract only,
  * so a pane inside one gets the read-only archive capability. Mirrors the backend
  * write chokepoint (`archive_edit::ensure_zip_writable`).
  *
@@ -56,11 +58,26 @@ function nameHasSuffix(name: string, suffix: string): boolean {
 }
 
 /**
- * True if `name`'s suffix is a supported archive format (case-insensitive).
- * Mirrors the backend's `has_supported_archive_extension`.
+ * Whether `name` is how desktop Datovka names a message database: `<login>_<year>___0.db`
+ * or a backup `<login>_<year>___0~<date>.db`. The `___0` marker before the `.db` (and
+ * before a backup's `~`) is what keeps `tag.db`, `prefs.db`, and the other databases
+ * beside it from counting. MIRRORS the backend's `is_datovka_db_name`
+ * (`crates/cmdr-fs/src/archive_format.rs`); the backend confirms by magic and tables.
+ */
+export function isDatovkaDbName(name: string): boolean {
+  const lower = name.toLowerCase()
+  if (!lower.endsWith('.db')) return false
+  const base = lower.slice(0, -'.db'.length).split('~')[0]
+  return base.length > '___0'.length && base.endsWith('___0')
+}
+
+/**
+ * True if `name`'s suffix is a supported archive format (case-insensitive), or it is
+ * a Datovka message database by name. Mirrors the backend's
+ * `has_supported_archive_extension`.
  */
 export function hasSupportedArchiveExtension(name: string): boolean {
-  return SUPPORTED_ARCHIVE_SUFFIXES.some((s) => nameHasSuffix(name, s))
+  return SUPPORTED_ARCHIVE_SUFFIXES.some((s) => nameHasSuffix(name, s)) || isDatovkaDbName(name)
 }
 
 /** True if `name` is a WRITABLE archive (zip) — tar/7z/rar return false. */

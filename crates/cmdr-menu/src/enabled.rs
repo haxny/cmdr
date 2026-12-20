@@ -12,10 +12,10 @@
 use std::collections::HashSet;
 
 use crate::ids::{
-    CLOSE_TAB_ID, CommandScope, EDIT_PASTE_MOVE_ID, EDIT_TAGS_ID, FILE_COMPRESS_ID, FILE_COPY_ID, FILE_DELETE_ID,
-    FILE_DELETE_PERMANENTLY_ID, FILE_MOVE_ID, FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, OPEN_TERMINAL_HERE_ID,
-    PIN_TAB_MENU_ID, RENAME_ID, REOPEN_CLOSED_TAB_ID, UNDO_TRASH_ID, VIEW_SET_MODE_COMMAND_ID,
-    VIEW_SHOW_HIDDEN_COMMAND_ID, menu_id_to_command,
+    CLOSE_TAB_ID, CommandScope, DESELECT_ALL_ID, EDIT_PASTE_MOVE_ID, EDIT_TAGS_ID, FILE_COMPRESS_ID, FILE_COPY_ID,
+    FILE_DELETE_ID, FILE_DELETE_PERMANENTLY_ID, FILE_MOVE_ID, FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID,
+    OPEN_TERMINAL_HERE_ID, PIN_TAB_MENU_ID, RENAME_ID, REOPEN_CLOSED_TAB_ID, SELECT_ALL_ID, UNDO_TRASH_ID,
+    VIEW_SET_MODE_COMMAND_ID, VIEW_SHOW_HIDDEN_COMMAND_ID, menu_id_to_command,
 };
 use crate::spec::{CheckRole, EntryKind, SubmenuRole, Tracking};
 
@@ -24,6 +24,9 @@ use crate::spec::{CheckRole, EntryKind, SubmenuRole, Tracking};
 pub struct MenuItemInputs<'a> {
     /// The main file explorer owns the menu (`activate_window_menu("main")`).
     pub explorer_menu_active: bool,
+    /// A Tags window owns the menu (`activate_window_menu("tags")`; fork): Select all and Deselect all stay live for
+    /// it, since a greyed item may not fire its accelerator and ⌘A would then select the page's text.
+    pub tags_window_active: bool,
     /// The main window can't start a file operation right now (`set_file_operations_blocked`).
     pub file_operations_blocked: bool,
     /// The focused pane sits somewhere a shell can `cd` into (`set_open_terminal_here_enabled`).
@@ -48,7 +51,8 @@ pub fn menu_item_enabled(id: &str, inputs: &MenuItemInputs) -> bool {
     if id == CLOSE_TAB_ID {
         return !(inputs.explorer_menu_active && refused);
     }
-    let in_scope = matches!(command, Some((_, CommandScope::App))) || inputs.explorer_menu_active;
+    let tags_item = inputs.tags_window_active && matches!(id, SELECT_ALL_ID | DESELECT_ALL_ID);
+    let in_scope = matches!(command, Some((_, CommandScope::App))) || inputs.explorer_menu_active || tags_item;
     let own_verdict = match id {
         REOPEN_CLOSED_TAB_ID => inputs.reopen_closed_tab_enabled,
         EDIT_TAGS_ID => inputs.edit_tags_enabled,

@@ -25,6 +25,8 @@ vi.mock('#lib/ipc/bindings.js', () => ({
     setCoverFromBytes: vi.fn(),
     setCoverFromPath: vi.fn(),
     previewTagsFromNames: vi.fn(),
+    getTagFieldValues: vi.fn(),
+    previewCzechEncoding: vi.fn(),
     tagTrackAudioUrl: vi.fn(),
     releaseTagTrackAudio: vi.fn(),
     openTagsInPlayer: vi.fn(),
@@ -41,11 +43,13 @@ import {
   getCoverImage,
   getCoverThumbnail,
   getTagChanges,
+  getTagFieldValues,
   listCoverCandidates,
   listTagCovers,
   openTagEditor,
   chooseTagPlayer,
   openTagsInPlayer,
+  previewCzechEncoding,
   previewTagsFromNames,
   releaseTagTrackAudio,
   runTagTextTool,
@@ -159,6 +163,17 @@ describe('previewTagsFromNames', () => {
     const error = { kind: 'badPattern', error: { kind: 'noFields' } } as const
     vi.mocked(commands.previewTagsFromNames).mockResolvedValue({ status: 'error', error })
     expect(await previewTagsFromNames('s1', pattern, ['/a.mp3'])).toEqual({ ok: false, error })
+  })
+})
+
+describe('getTagFieldValues', () => {
+  it('passes the field and the scope through and answers the rows', async () => {
+    const rows = [{ path: '/a.mp3', values: ['A', 'B'] }]
+    vi.mocked(commands.getTagFieldValues).mockResolvedValue({ status: 'ok', data: rows })
+    expect(await getTagFieldValues('s1', 'composer', ['/a.mp3'])).toEqual({ ok: true, value: rows })
+    expect(commands.getTagFieldValues).toHaveBeenCalledWith('s1', 'composer', ['/a.mp3'])
+    await getTagFieldValues('s1', 'composer')
+    expect(commands.getTagFieldValues).toHaveBeenLastCalledWith('s1', 'composer', null)
   })
 })
 
@@ -385,5 +400,19 @@ describe('tagPlayerChoices and chooseTagPlayer', () => {
     expect(await chooseTagPlayer()).toEqual({ ok: true, value: picked })
     vi.mocked(commands.chooseTagPlayer).mockResolvedValueOnce({ status: 'ok', data: null })
     expect(await chooseTagPlayer()).toEqual({ ok: true, value: null })
+  })
+})
+
+describe('previewCzechEncoding', () => {
+  it('asks for the fields and scope, and answers the rows', async () => {
+    const rows = [{ path: '/a.mp3', fileName: 'a.mp3', field: 'title', before: 'Uèeò', after: 'Učeň', ticked: true }]
+    vi.mocked(commands.previewCzechEncoding).mockResolvedValue({ status: 'ok', data: rows } as never)
+    expect(await previewCzechEncoding('s1', ['title'], ['/a.mp3'])).toEqual({ ok: true, value: rows })
+    expect(commands.previewCzechEncoding).toHaveBeenCalledWith('s1', ['title'], ['/a.mp3'])
+  })
+
+  it('answers a refusal as it is', async () => {
+    vi.mocked(commands.previewCzechEncoding).mockResolvedValue({ status: 'error', error: noSession } as never)
+    expect(await previewCzechEncoding('s1', ['title'])).toEqual({ ok: false, error: noSession })
   })
 })

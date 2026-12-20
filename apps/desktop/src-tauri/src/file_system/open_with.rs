@@ -61,6 +61,12 @@ pub fn intersect_candidate_lists(lists: &[Vec<PathBuf>]) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The candidate-cache key for `path`: its extension for a file, never one for a folder (a folder named `Book 1.2`
+/// must not take the `2` files' cached apps, nor leave its own for them).
+pub fn candidate_cache_key(path: &Path, is_directory: bool) -> Option<String> {
+    if is_directory { None } else { extension_cache_key(path) }
+}
+
 /// Lowercased extension (without the dot), or `None` if the file has none. Used as
 /// the candidate-cache key.
 pub fn extension_cache_key(path: &Path) -> Option<String> {
@@ -182,7 +188,8 @@ mod imp {
     /// Looks up cached candidates for the path's extension, falling back to a fresh
     /// query if not present or expired.
     fn candidates_for_path_cached(path: &Path) -> Vec<PathBuf> {
-        let Some(key) = extension_cache_key(path) else {
+        let is_directory = std::fs::metadata(path).is_ok_and(|meta| meta.is_dir());
+        let Some(key) = candidate_cache_key(path, is_directory) else {
             return fetch_candidates_for_path(path);
         };
         if let Some(entry) = EXT_CACHE.lock_ignore_poison().get(&key)
@@ -542,6 +549,12 @@ mod tests {
     fn ext_key_lowercases() {
         assert_eq!(extension_cache_key(Path::new("foo.PNG")).as_deref(), Some("png"));
         assert_eq!(extension_cache_key(Path::new("foo.tar.gz")).as_deref(), Some("gz"));
+    }
+
+    #[test]
+    fn a_folder_never_takes_a_file_types_cached_apps() {
+        assert_eq!(candidate_cache_key(Path::new("Book 1.2"), false).as_deref(), Some("2"));
+        assert_eq!(candidate_cache_key(Path::new("Book 1.2"), true), None);
     }
 
     #[test]

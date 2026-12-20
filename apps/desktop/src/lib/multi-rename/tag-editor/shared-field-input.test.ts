@@ -13,6 +13,7 @@ import {
   parseSharedEdit,
   sharedEditBlock,
   sharedEditHint,
+  valueCountHint,
 } from './shared-field-input'
 
 const MARKER = '‹multiple values›'
@@ -32,6 +33,23 @@ describe('parseFieldText', () => {
     ['genre', ' ; ', []],
   ] as const)('%s %j gives %j', (field, text, expected) => {
     expect(parseFieldText(field, text)).toEqual(expected)
+  })
+})
+
+describe('multi-value splitting', () => {
+  it('splits a multi-value field on ; with any spaces', () => {
+    expect(parseFieldText('composer', 'Bernard Giraudeau;Dominique Collignon-Maurin')).toEqual([
+      'Bernard Giraudeau',
+      'Dominique Collignon-Maurin',
+    ])
+    expect(parseFieldText('performer', 'A ;  B; ;A')).toEqual(['A', 'B'])
+    expect(parseFieldText('performer', 'Novák, Jan')).toEqual(['Novák, Jan'])
+    expect(parseFieldText('title', 'A; B')).toEqual(['A; B'])
+  })
+  it('says how many values a multi-value text holds', () => {
+    expect(valueCountHint('composer', 'A; B')).toBe('2 values: A · B')
+    expect(valueCountHint('composer', 'A')).toBe('Separate several values with ;')
+    expect(valueCountHint('title', 'A; B')).toBeNull()
   })
 })
 

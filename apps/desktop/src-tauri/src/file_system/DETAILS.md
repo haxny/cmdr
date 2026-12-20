@@ -300,6 +300,8 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
   `NSWorkspace.didLaunchApplicationNotification` / `didTerminateApplicationNotification` for invalidation (per the
   "Subscribe, don't poll" principle; the TTL is a fallback only).
 - `open_paths_with` launches with a single multi-URL
+  A folder row gets "Open with" too: the folder itself goes to the app, one-off (no "Always" rule, rules are keyed by extension), and it
+  never uses the extension-keyed candidate cache (`candidate_cache_key`).
   `openURLs:withApplicationAtURL:configuration:completionHandler:` call.
 - `pick_app_via_open_panel` shows an `NSOpenPanel` filtered to `.app` bundles for the "Open with → Other…" entry.
 - Worker threads use 8 MB stacks (FileProvider XPC depth), per the gotcha in `CLAUDE.md`.

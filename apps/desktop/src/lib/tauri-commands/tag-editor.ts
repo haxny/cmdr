@@ -12,8 +12,10 @@ import {
   type CoverChoice,
   type FileChangeView,
   type LastTagApply,
+  type EncodingFixRow,
   type NamePattern,
   type NamePreviewRow,
+  type PathValues,
   type PlayerOpened,
   type ReplacePreset,
   type ReplacePresetRefusal,
@@ -25,6 +27,7 @@ import {
   type TagEdit_Deserialize,
   type TagEditorError,
   type TagEditorView,
+  type TagField,
   type TagTextTool,
   type TagTool,
   type TrackSort,
@@ -38,6 +41,7 @@ import {
 } from '#lib/ipc/bindings.js'
 
 export type {
+  EncodingFixRow,
   AppChoice,
   ApplyRequest,
   LastTagApply,
@@ -46,6 +50,7 @@ export type {
   FileChangeView,
   NamePattern,
   NamePreviewRow,
+  PathValues,
   PlayerOpened,
   ReplacePreset,
   ReplacePresetRefusal,
@@ -186,6 +191,30 @@ export async function previewTagsFromNames(
   scope: string[] | null = null,
 ): Promise<TagEditorResult<NamePreviewRow[]>> {
   return result(await commands.previewTagsFromNames(sessionId, pattern, scope))
+}
+
+/**
+ * The text values Czech encoding repair would change in `fields` of `scope` (or of every file when `null`), changing
+ * nothing; each row says whether it starts ticked in the preview.
+ */
+export async function previewCzechEncoding(
+  sessionId: string,
+  fields: TagField[],
+  scope: string[] | null = null,
+): Promise<TagEditorResult<EncodingFixRow[]>> {
+  return result(await commands.previewCzechEncoding(sessionId, fields, scope))
+}
+
+/**
+ * What each readable file of `scope` (or of every file when `null`) holds in `field`, in current order, an empty list
+ * for a file without it. Read-only: the Album pane's per-file copy of a «multiple values» row.
+ */
+export async function getTagFieldValues(
+  sessionId: string,
+  field: TagField,
+  scope: string[] | null = null,
+): Promise<TagEditorResult<PathValues[]>> {
+  return result(await commands.getTagFieldValues(sessionId, field, scope))
 }
 
 /** What a write as `kind` would change, per file, in current order, with what the kind removes. */

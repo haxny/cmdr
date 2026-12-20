@@ -1487,6 +1487,7 @@ dependencies = [
  "dirs 7.0.0",
  "dispatch2",
  "ed25519-dalek",
+ "encoding_rs",
  "env_logger",
  "fern",
  "filetime",
@@ -1593,9 +1594,12 @@ dependencies = [
  "bzip2",
  "chrono",
  "cmdr-archive",
+ "cmdr-datovka-db",
  "cmdr-fs",
+ "cmdr-zfo",
  "filetime",
  "flate2",
+ "libc",
  "log",
  "lzma-rust2",
  "notify-debouncer-full",
@@ -1631,6 +1635,18 @@ version = "0.0.0"
 dependencies = [
  "icu_collator",
  "icu_locale_core",
+]
+
+[[package]]
+name = "cmdr-datovka-db"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "cmdr-datovka-db",
+ "cmdr-fs",
+ "cmdr-zfo",
+ "rusqlite",
+ "tempfile",
 ]
 
 [[package]]
@@ -2158,6 +2174,15 @@ dependencies = [
  "tokio-util",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "cmdr-zfo"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "cmdr-zfo",
+ "quick-xml 0.42.0",
 ]
 
 [[package]]

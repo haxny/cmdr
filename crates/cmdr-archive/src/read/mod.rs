@@ -36,6 +36,8 @@
 )]
 
 mod cache;
+mod datovka;
+mod entry_store;
 mod error;
 mod extract;
 mod format;
@@ -57,6 +59,7 @@ mod sidecars;
 mod source;
 mod tar;
 mod volume_set;
+mod zfo;
 mod zip;
 mod zip_times;
 

@@ -14,6 +14,7 @@ import {
   type OpenTerminalError,
   type OpenTerminalOutcome,
   type OpenWithAppOutcome,
+  type OpenWithCopyRefused,
   type TerminalAppList,
   type TextEditorList,
   type TimedOut,
@@ -79,6 +80,26 @@ export async function openFile(path: string, volumeId: string | null): Promise<v
  */
 export async function openFileWithApp(path: string, appChoice: string): Promise<OpenWithAppOutcome> {
   return commands.openPathWithApp(path, appChoice)
+}
+
+/** A copy-out for an archive entry's open that couldn't be made; carries the backend's typed reason. */
+export class OpenCopyRefusedFailure extends TypedFailure<OpenWithCopyRefused> {
+  constructor(failure: OpenWithCopyRefused) {
+    super(failure, `open copy refused: ${failure.reason.kind}`)
+    this.name = 'OpenCopyRefusedFailure'
+  }
+}
+
+/**
+ * Opens a file inside an archive: the backend pulls a read-only copy and launches it in the app
+ * `appChoice` names (an open rule), or in the system default app when `null`. Resolves once the
+ * launch answered, which can take seconds for a big file.
+ * @throws OpenCopyRefusedFailure when the copy couldn't be made (too big, encrypted, damaged).
+ */
+export async function openRoutedFile(path: string, appChoice: string | null): Promise<OpenWithAppOutcome> {
+  const res = await commands.openRoutedFile(path, appChoice)
+  if (res.status === 'error') throw new OpenCopyRefusedFailure(res.error)
+  return res.data
 }
 
 /**

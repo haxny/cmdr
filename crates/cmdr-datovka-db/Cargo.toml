@@ -1,0 +1,43 @@
+[package]
+name = "cmdr-datovka-db"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[features]
+# "This is a test build." Consumers turn it on through a dev-dependency, which
+# keeps it off in every shipped build. It publishes `test_fixtures`, the builders
+# for SYNTHETIC Datovka message databases, so the archive backend's tests build
+# their fixtures the same way this crate's do.
+testing = []
+
+[dependencies]
+# The one SQLite connection factory (`sqlite_util`): the first connection in the
+# process initializes SQLite, so every open goes through it. Already below
+# `cmdr-archive`, which is this crate's only consumer.
+cmdr-fs = { path = "../cmdr-fs" }
+# Reads the message folders out of the `.zfo` bytes each message row holds, and
+# names them as safely as an attachment.
+cmdr-zfo = { path = "../cmdr-zfo" }
+# The database itself. The SAME version and feature set as every other crate that
+# uses SQLite (`cmdr-fs`, `cmdr-index`, ...), so the one bundled `sqlite3.c` is
+# shared and no second copy enters the graph. `limits` caps one value's size.
+rusqlite = { version = "0.41", features = ["bundled", "collation", "fallible_uint", "limits"] }
+# The fallback attachments (rebuilt from the `files` rows) are base64. Same version
+# as `cmdr-zfo`.
+base64 = "0.23.0"
+
+[dev-dependencies]
+# Depending on ourselves turns the `testing` feature on for every DEV target and
+# leaves it off for the lib.
+cmdr-datovka-db = { path = ".", features = ["testing"] }
+cmdr-zfo = { path = "../cmdr-zfo", features = ["testing"] }
+# Synthetic databases live in a temp dir that disappears with the test.
+tempfile = "3"

@@ -357,6 +357,7 @@
         cursorShown: () => shown === null || shown.includes(panes.tracksCursor),
         selection,
         setFieldScoped,
+        runScoped,
         clearTarget,
         hasDialog: () => hasDialog(),
         say: (key) => {
