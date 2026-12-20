@@ -4762,6 +4762,7 @@ export type MessageKey =
   | 'multiRename.tags.write.doneSummary'
   | 'multiRename.tags.write.doneWithProblems'
   | 'multiRename.tags.write.error.badDate'
+  | 'multiRename.tags.write.error.coverFormat'
   | 'multiRename.tags.write.error.damagedCover'
   | 'multiRename.tags.write.error.damagedCoverUnclear'
   | 'multiRename.tags.write.error.io'

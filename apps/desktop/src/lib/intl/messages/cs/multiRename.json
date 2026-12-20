@@ -1805,6 +1805,10 @@
   "@multiRename.tags.write.error.writeDetail": {
     "sourceHash": "507cbcf"
   },
+  "multiRename.tags.write.error.coverFormat": "obrázek obálky je ve formátu, který kniha MP4 neumí uložit; vyber obrázek JPEG nebo PNG",
+  "@multiRename.tags.write.error.coverFormat": {
+    "sourceHash": "a600626"
+  },
   "multiRename.tags.write.failedGroup": "{count, plural, one {{countText} soubor: {reason}} few {{countText} soubory: {reason}} many {{countText} souboru: {reason}} other {{countText} souborů: {reason}}}",
   "@multiRename.tags.write.failedGroup": {
     "sourceHash": "47901a8"

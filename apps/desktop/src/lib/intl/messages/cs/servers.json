@@ -51,10 +51,6 @@
   "@servers.hub.status.waitingForKey": {
     "sourceHash": "f0a43e8"
   },
-  "servers.hub.neverUsed": "Nikdy",
-  "@servers.hub.neverUsed": {
-    "sourceHash": "6300ef8"
-  },
   "servers.hub.shareAccount": "jako {username}",
   "@servers.hub.shareAccount": {
     "sourceHash": "56f57a1"
@@ -67,17 +63,9 @@
   "@servers.hub.editPickHint": {
     "sourceHash": "08e6752"
   },
-  "servers.hub.editShareHint": "Sdílená složka nemá nic k úpravě. Pokud chceš upravit její server, vyber řádek serveru.",
-  "@servers.hub.editShareHint": {
-    "sourceHash": "8cc5e87"
-  },
   "servers.hub.editNearbyHint": "Server {name} byl nalezen v okolí a není uložený, takže tu není co upravit.",
   "@servers.hub.editNearbyHint": {
     "sourceHash": "64653de"
-  },
-  "servers.hub.openAccountHint": "Účet {name} se otevřít nedá. Otevři některý z bucketů pod ním.",
-  "@servers.hub.openAccountHint": {
-    "sourceHash": "c52ee6f"
   },
   "servers.hub.browseAsGuestUnavailable": "Server {name} nepustil dovnitř žádného hosta, takže není možné přejít zpět k procházení jako host.",
   "@servers.hub.browseAsGuestUnavailable": {
@@ -102,14 +90,6 @@
   "servers.hub.forgetShareConfirm": "Zapomenout sdílenou složku {name}? Cmdr ji přestane vypisovat. Pokud je připojená, zůstane připojená a tvoje soubory na serveru zůstanou.",
   "@servers.hub.forgetShareConfirm": {
     "sourceHash": "8c14aaa"
-  },
-  "servers.hub.discoveryOffLink": "Zapni ho v Nastavení",
-  "@servers.hub.discoveryOffLink": {
-    "sourceHash": "818571b"
-  },
-  "servers.hub.emptyMessage": "{platform, select, macos {Přidej server níže, nebo ve své síti zapni Mac či NAS a Cmdr ho najde.} windows {Přidej server níže, nebo ve své síti zapni počítač či NAS a Cmdr ho najde.} other {Přidej server níže, nebo ve své síti zapni počítač či NAS a Cmdr ho najde.}}",
-  "@servers.hub.emptyMessage": {
-    "sourceHash": "04bdc26"
   },
   "servers.paneState.connecting": "Připojování k serveru {name}…",
   "@servers.paneState.connecting": {

@@ -444,30 +444,6 @@
   "@fileExplorer.network.osMountFallback.closeTooltip": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Stiskni <key></key> nebo sem klikni a seznam se obnoví} other {Stiskni <key></key> nebo sem klikni a seznam se obnoví}}",
-  "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "7f65c7d"
-  },
-  "fileExplorer.network.browser.tooltip.doubleClickToConnect": "Dvojitým kliknutím se připojíš a zobrazíš sdílené složky",
-  "@fileExplorer.network.browser.tooltip.doubleClickToConnect": {
-    "sourceHash": "a068f74"
-  },
-  "fileExplorer.network.browser.tooltip.credsStored": "Přihlašovací údaje jsou uložené. Dvojitým kliknutím se připojíš.",
-  "@fileExplorer.network.browser.tooltip.credsStored": {
-    "sourceHash": "ff82a32"
-  },
-  "fileExplorer.network.browser.tooltip.credsRejected": "Uložené přihlašovací údaje byly odmítnuty. Přihlas se prosím s aktualizovanými údaji.",
-  "@fileExplorer.network.browser.tooltip.credsRejected": {
-    "sourceHash": "a3d55a2"
-  },
-  "fileExplorer.network.browser.tooltip.requiresLogin": "Tento hostitel vyžaduje přihlášení. Dvojitým kliknutím zadáš přihlašovací údaje.",
-  "@fileExplorer.network.browser.tooltip.requiresLogin": {
-    "sourceHash": "8e64ac0"
-  },
-  "fileExplorer.network.browser.tooltip.authFailed": "Ověření se nepodařilo. Zkontroluj přihlašovací údaje a zkus to znovu.",
-  "@fileExplorer.network.browser.tooltip.authFailed": {
-    "sourceHash": "b8620ab"
-  },
   "fileExplorer.network.osMountFallback.signInNeeded": "{platform, select, macos {Ke sdílené složce <shareName>{share}</shareName> se Cmdr přímo připojí jen s účtem, takže je složka teď připojená přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší. Pro přímé připojení se přihlaste.} windows {Ke sdílené složce <shareName>{share}</shareName> se Cmdr přímo připojí jen s účtem, takže je složka teď připojená přes vlastní připojení SMB systému Windows, které je často pomalejší. Pro přímé připojení se přihlaste.} other {Ke sdílené složce <shareName>{share}</shareName> se Cmdr přímo připojí jen s účtem, takže je složka teď připojená přes systémové připojení SMB (GVFS), které je často mnohem pomalejší. Pro přímé připojení se přihlaste.}}",
   "@fileExplorer.network.osMountFallback.signInNeeded": {
     "sourceHash": "13babcb"
@@ -551,10 +527,6 @@
   "fileExplorer.network.share.signInMessage": "Tento server zobrazí své sdílené složky, jakmile se přihlásíš.",
   "@fileExplorer.network.share.signInMessage": {
     "sourceHash": "a07c053"
-  },
-  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Odstranit uložené heslo ze svazku klíčů} windows {Odstranit uložené heslo ze Správce přihlašovacích údajů} other {Odstranit uložené heslo ze systémové klíčenky}}",
-  "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "f067186"
   },
   "fileExplorer.network.share.parentRowName": "Zpět na servery",
   "@fileExplorer.network.share.parentRowName": {
@@ -1169,10 +1141,6 @@
   "fileExplorer.openWith.copyRefused.notEnoughSpace": "{platform, select, macos {Na disku tohoto Macu není místo pro kopii souboru {fileName} o velikosti {size}, takže ho Cmdr nemůže otevřít v aplikaci {appName}. Uvolni trochu místa a zkus to znovu.} windows {Na tomto počítači není místo pro kopii souboru {fileName} o velikosti {size}, takže ho Cmdr nemůže otevřít v aplikaci {appName}. Uvolni trochu místa a zkus to znovu.} other {Na disku tohoto počítače není místo pro kopii souboru {fileName} o velikosti {size}, takže ho Cmdr nemůže otevřít v aplikaci {appName}. Uvolni trochu místa a zkus to znovu.}}",
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "5cd8e49"
-  },
-  "fileExplorer.openWith.copyRefused.needsPassword": "Soubor {fileName} je v archivu chráněném heslem. Nejdřív ho zkopíruj do složky (Cmdr se zeptá na heslo) a pak ho otevři v aplikaci {appName}.",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
   },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Soubor {fileName} se nepodařilo dostat z archivu a otevřít v aplikaci {appName}. Archiv může být poškozený nebo používat formát, který Cmdr neumí přečíst.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {

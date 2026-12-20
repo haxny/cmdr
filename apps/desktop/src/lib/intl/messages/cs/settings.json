@@ -3,10 +3,6 @@
   "@settings.appearance.language.label": {
     "sourceHash": "a4fe652"
   },
-  "settings.appearance.language.description": "{platform, select, macos {Vyber jazyk, který Cmdr používá. „Podle systému“ se řídí jazykem tvého Macu.} windows {Vyber jazyk, který Cmdr používá. „Podle systému“ se řídí jazykem zobrazení ve Windows.} other {Vyber jazyk, který Cmdr používá. „Podle systému“ se řídí jazykem tvého systému.}}",
-  "@settings.appearance.language.description": {
-    "sourceHash": "2dd7f63"
-  },
   "settings.appearance.language.opt.system": "Podle systému",
   "@settings.appearance.language.opt.system": {
     "sourceHash": "b045921"
@@ -22,10 +18,6 @@
   "settings.theme.mode.label": "Světlý nebo tmavý režim",
   "@settings.theme.mode.label": {
     "sourceHash": "0c97f31"
-  },
-  "settings.theme.mode.description": "Vyber světlý nebo tmavý motiv, případně motiv podle systému.",
-  "@settings.theme.mode.description": {
-    "sourceHash": "42b18b9"
   },
   "settings.theme.mode.opt.light": "Světlý",
   "@settings.theme.mode.opt.light": {
@@ -584,10 +576,6 @@
   "@settings.listing.foldersFirst.label": {
     "sourceHash": "a61d73e"
   },
-  "settings.listing.foldersFirst.description": "Řadí složky v seznamu nad soubory. Když to vypneš, složky a soubory se promíchají.",
-  "@settings.listing.foldersFirst.description": {
-    "sourceHash": "8505ff3"
-  },
   "settings.listing.foldersFirst.keywords": "řazení, seřadit, adresář, adresáře, složka, složky, nejdřív, nahoře, smíšené, pořadí, seznam",
   "@settings.listing.foldersFirst.keywords": {
     "sourceHash": "c4f9de2"
@@ -607,10 +595,6 @@
   "settings.listing.directorySortMode.label": "Řazení složek",
   "@settings.listing.directorySortMode.label": {
     "sourceHash": "7d0b088"
-  },
-  "settings.listing.directorySortMode.description": "Jak se řadí složky, když změníš sloupec řazení.",
-  "@settings.listing.directorySortMode.description": {
-    "sourceHash": "797d93b"
   },
   "settings.listing.directorySortMode.disabledReason": "Teď vypnuto, protože se složky míchají se soubory. Zapni „Zobrazit složky jako první“ a toto nastavení se zpřístupní.",
   "@settings.listing.directorySortMode.disabledReason": {
@@ -1401,10 +1385,6 @@
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
     "sourceHash": "911b74b"
   },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "{platform, select, macos {Jak tě upozornit, když na startovacím disku dochází volné místo.} windows {Jak tě upozornit, když na systémové jednotce dochází volné místo.} other {Jak tě upozornit, když na systémovém disku dochází volné místo.}}",
-  "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
-    "sourceHash": "32b852d"
-  },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": "V aplikaci",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": {
     "sourceHash": "a2de156"
@@ -1453,10 +1433,6 @@
   "settings.ai.provider.label": "Poskytovatel",
   "@settings.ai.provider.label": {
     "sourceHash": "472590a"
-  },
-  "settings.ai.provider.description": "Vyber, co pohání funkce AI.",
-  "@settings.ai.provider.description": {
-    "sourceHash": "f8c0f5d"
   },
   "settings.ai.provider.opt.off": "Vypnuto",
   "@settings.ai.provider.opt.off": {
@@ -1930,10 +1906,6 @@
   "settings.analytics.email.label": "Kontaktní e‑mail pro betu",
   "@settings.analytics.email.label": {
     "sourceHash": "71e5c9a"
-  },
-  "settings.analytics.email.description": "Příklad: ty@example.com",
-  "@settings.analytics.email.description": {
-    "sourceHash": "03574f9"
   },
   "settings.analytics.email.keywords": "e-mail, beta, kontakt, zpravodaj, aktualizace, průzkum",
   "@settings.analytics.email.keywords": {
@@ -3082,14 +3054,6 @@
   "@settings.askCmdr.provider.title": {
     "sourceHash": "b9fdc88"
   },
-  "settings.askCmdr.provider.shared": "Cmdr používá poskytovatele AI a klíč, které máš nastavené v Nastavení > AI ({provider}).",
-  "@settings.askCmdr.provider.shared": {
-    "sourceHash": "9442b09"
-  },
-  "settings.askCmdr.provider.off": "Pokud chceš začít chatovat, zapni poskytovatele AI v Nastavení > AI.",
-  "@settings.askCmdr.provider.off": {
-    "sourceHash": "5cc1481"
-  },
   "settings.askCmdr.provider.usesProvider": "Ask Cmdr používá stejnou AI jako zbytek Cmdru: {provider}. <providerLink>Změnit v části AI > Poskytovatel</providerLink>",
   "@settings.askCmdr.provider.usesProvider": {
     "sourceHash": "978e715"
@@ -3998,10 +3962,6 @@
   "settings.advanced.defaultPrefix": "Výchozí:",
   "@settings.advanced.defaultPrefix": {
     "sourceHash": "d1f6d9e"
-  },
-  "settings.applier.logStorageRestart": "Znovu spusť Cmdr, aby se změna ukládání protokolů použila.",
-  "@settings.applier.logStorageRestart": {
-    "sourceHash": "b833dee"
   },
   "settings.mediaIndex.progress.coveredOfTotal": "{total, plural, one {{enrichedText} z {totalText} obrázku v zahrnutých složkách} few {{enrichedText} z {totalText} obrázků v zahrnutých složkách} many {{enrichedText} z {totalText} obrázku v zahrnutých složkách} other {{enrichedText} z {totalText} obrázků v zahrnutých složkách}}",
   "@settings.mediaIndex.progress.coveredOfTotal": {

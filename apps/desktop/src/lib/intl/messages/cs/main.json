@@ -227,10 +227,6 @@
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "a7fc48a"
   },
-  "main.escapeFullScreenHint.onceNote": "Tohle uvidíš jen jednou.",
-  "@main.escapeFullScreenHint.onceNote": {
-    "sourceHash": "210b892"
-  },
   "main.cliCommand.installed": "Příkaz „cmdr“ je připravený. Napiš v terminálu „cmdr .“ a otevře se složka, ve které jsi.",
   "@main.cliCommand.installed": {
     "sourceHash": "5b72efe"

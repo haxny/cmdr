@@ -1508,6 +1508,10 @@
   "@multiRename.tags.editor.largeKeysLine": {
     "sourceHash": "94d9915"
   },
+  "multiRename.tags.editor.suggestions": "Earlier values",
+  "@multiRename.tags.editor.suggestions": {
+    "sourceHash": "b93d81e"
+  },
   "multiRename.tags.discard.title": "Discard tag changes?",
   "@multiRename.tags.discard.title": {
     "sourceHash": "fb94558"
@@ -1787,6 +1791,10 @@
   "multiRename.tags.write.error.writeDetail": "the tags couldn’t be saved ({detail})",
   "@multiRename.tags.write.error.writeDetail": {
     "sourceHash": "507cbcf"
+  },
+  "multiRename.tags.write.error.coverFormat": "the cover picture is a format an MP4 book can’t hold; pick a JPEG or PNG picture",
+  "@multiRename.tags.write.error.coverFormat": {
+    "sourceHash": "a600626"
   },
   "multiRename.tags.write.failedGroup": "{count, plural, one {{countText} file: {reason}} other {{countText} files: {reason}}}",
   "@multiRename.tags.write.failedGroup": {
@@ -2131,6 +2139,50 @@
   "multiRename.tags.tools.name.recent": "Recent patterns",
   "@multiRename.tags.tools.name.recent": {
     "sourceHash": "ba57dc2"
+  },
+  "multiRename.tags.tools.name.placeholders": "Placeholders",
+  "@multiRename.tags.tools.name.placeholders": {
+    "sourceHash": "89cd502"
+  },
+  "multiRename.tags.tools.name.placeholder.track": "03",
+  "@multiRename.tags.tools.name.placeholder.track": {
+    "sourceHash": "0b8efa5"
+  },
+  "multiRename.tags.tools.name.placeholder.title": "Kapitola 1",
+  "@multiRename.tags.tools.name.placeholder.title": {
+    "sourceHash": "6535da8"
+  },
+  "multiRename.tags.tools.name.placeholder.artist": "Author",
+  "@multiRename.tags.tools.name.placeholder.artist": {
+    "sourceHash": "d95082a"
+  },
+  "multiRename.tags.tools.name.placeholder.albumartist": "Author",
+  "@multiRename.tags.tools.name.placeholder.albumartist": {
+    "sourceHash": "d95082a"
+  },
+  "multiRename.tags.tools.name.placeholder.album": "Book",
+  "@multiRename.tags.tools.name.placeholder.album": {
+    "sourceHash": "909cb81"
+  },
+  "multiRename.tags.tools.name.placeholder.disc": "1",
+  "@multiRename.tags.tools.name.placeholder.disc": {
+    "sourceHash": "6b86b27"
+  },
+  "multiRename.tags.tools.name.placeholder.performer": "Narrator",
+  "@multiRename.tags.tools.name.placeholder.performer": {
+    "sourceHash": "6cb7dad"
+  },
+  "multiRename.tags.tools.name.placeholder.composer": "Composer",
+  "@multiRename.tags.tools.name.placeholder.composer": {
+    "sourceHash": "9cb2832"
+  },
+  "multiRename.tags.tools.name.placeholder.year": "2017",
+  "@multiRename.tags.tools.name.placeholder.year": {
+    "sourceHash": "46e67c5"
+  },
+  "multiRename.tags.tools.name.placeholder.dummy": "skips text",
+  "@multiRename.tags.tools.name.placeholder.dummy": {
+    "sourceHash": "537d759"
   },
   "multiRename.tags.tools.name.preview": "Preview",
   "@multiRename.tags.tools.name.preview": {
@@ -2599,5 +2651,13 @@
   "multiRename.tags.write.reviewSideFiles": "{count, plural, one {A file beside the book says something else, so the list shows its replacement first.} other {Files beside the book say something else, so the list shows their replacement first.}}",
   "@multiRename.tags.write.reviewSideFiles": {
     "sourceHash": "def8bc2"
+  },
+  "multiRename.tags.editor.multiHint": "Separate several values with ;",
+  "@multiRename.tags.editor.multiHint": {
+    "sourceHash": "8d37401"
+  },
+  "multiRename.tags.editor.valueCount": "{count, plural, one {# value} other {# values}}: {list}",
+  "@multiRename.tags.editor.valueCount": {
+    "sourceHash": "09434f3"
   }
 }

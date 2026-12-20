@@ -1498,14 +1498,6 @@
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Název složky je příliš dlouhý ({byteCount}/{maxBytes} {max, plural, one {bajt} few {bajty} many {bajtu} other {bajtů}})} other {Název souboru je příliš dlouhý ({byteCount}/{maxBytes} {max, plural, one {bajt} few {bajty} many {bajtu} other {bajtů}})}}",
-  "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "76a85fd"
-  },
-  "fileOperations.validation.pathTooLong": "Celá cesta je příliš dlouhá ({byteCount}/{maxBytes} {max, plural, one {bajt} few {bajty} many {bajtu} other {bajtů}})",
-  "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "1658c7a"
-  },
   "fileOperations.validation.dotName": "{kind, select, folder {Názvy složek nesmí být „.“ ani „..“} other {Názvy souborů nesmí být „.“ ani „..“}}",
   "@fileOperations.validation.dotName": {
     "sourceHash": "bfa0ccb"
@@ -1557,14 +1549,6 @@
   "fileOperations.validation.pathNullChar": "Cesta obsahuje znak null",
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
-  },
-  "fileOperations.validation.pathTotalTooLong": "Cesta je příliš dlouhá ({byteCount}/{maxBytes} {max, plural, one {bajt} few {bajty} many {bajtu} other {bajtů}})",
-  "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "30aca7d"
-  },
-  "fileOperations.validation.pathSegmentTooLong": "Název složky v cestě je příliš dlouhý ({byteCount}/{maxBytes} {max, plural, one {bajt} few {bajty} many {bajtu} other {bajtů}})",
-  "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "75b2602"
   },
   "fileOperations.validation.typedPathLength": "Cesta je příliš dlouhá ({length}/{maxLength} {unit, select, bytes {{max, plural, one {bajt} few {bajty} many {bajtu} other {bajtů}}} other {{max, plural, one {znak} few {znaky} many {znaku} other {znaků}}}})",
   "@fileOperations.validation.typedPathLength": {
