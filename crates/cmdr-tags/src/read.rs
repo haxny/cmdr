@@ -66,6 +66,39 @@ pub fn read_duration(path: &Path) -> Option<std::time::Duration> {
     }
 }
 
+/// Reads the tags of the audio file called `name` from `source`, a reader over its bytes (a
+/// remote file's, fetched on demand), the way [`read_tags`] reads a path. The format comes from
+/// `name`'s extension. Seeks around the file, so a reader that fetches blocks lazily reads
+/// little of a big one.
+pub fn read_tags_from<R: Read + Seek>(source: &mut R, name: &str) -> Result<FileTags, TagError> {
+    let format = format_of(name).ok_or(TagError::NotSupported)?;
+    read_from(source, format, parse_options(format))
+}
+
+/// The playing time of the audio file called `name` from `source`, as [`read_duration`] reads
+/// it from a path; `None` when it can't be parsed. Like lofty, it may panic on hostile input.
+pub fn read_duration_from<R: Read + Seek>(source: &mut R, name: &str) -> Option<std::time::Duration> {
+    let format = format_of(name)?;
+    let options = ParseOptions::new().read_properties(true).read_tags(false);
+    match format {
+        AudioFormat::Mp3 => MpegFile::read_from(source, options)
+            .ok()
+            .map(|f| f.properties().duration()),
+        AudioFormat::Mp4 => Mp4File::read_from(source, options)
+            .ok()
+            .map(|f| f.properties().duration()),
+        AudioFormat::Flac => FlacFile::read_from(source, options)
+            .ok()
+            .map(|f| f.properties().duration()),
+        AudioFormat::OggVorbis => VorbisFile::read_from(source, options)
+            .ok()
+            .map(|f| f.properties().duration()),
+        AudioFormat::Opus => OpusFile::read_from(source, options)
+            .ok()
+            .map(|f| f.properties().duration()),
+    }
+}
+
 /// Reads the tags of `format` from `source` with `options`.
 pub(crate) fn read_from<R: Read + Seek>(
     source: &mut R,
@@ -113,7 +146,13 @@ pub(crate) fn read_raw(path: &Path) -> Result<RawTags, TagError> {
 /// describe the same state of the file (the undo store's snapshot).
 pub(crate) fn read_snapshot(path: &Path) -> Result<(FileTags, RawTags), TagError> {
     let format = format_of_path(path)?;
-    read_both_from(&mut File::open(path)?, format, parse_options(format))
+    let (mut tags, raw) = read_both_from(&mut File::open(path)?, format, parse_options(format))?;
+    // An MP4 whose only cover has a damaged type marker reads without one; the snapshot keeps the
+    // picture so an undo never removes it.
+    if format == AudioFormat::Mp4 && tags.cover.is_none() {
+        tags.cover = crate::damaged_cover::hidden_cover(path);
+    }
+    Ok((tags, raw))
 }
 
 /// The [`FileTags`] and [`RawTags`] of `format` from `source` with `options`, from one parse.

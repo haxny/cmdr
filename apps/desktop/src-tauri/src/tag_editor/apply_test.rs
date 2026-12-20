@@ -486,14 +486,15 @@ fn a_second_apply_after_a_write_goes_through() {
     done(&id);
 }
 
-/// A `chmod` moves only the ctime, and still counts as a change.
+/// A `chmod` moves only the ctime (as macOS does for any xattr change: Spotlight, Finder), which is no
+/// change of the file: it is still written, not refused as "changed on disk".
 #[test]
-fn a_permission_change_counts_as_changed_on_disk() {
+fn a_ctime_only_change_is_not_changed_on_disk() {
     let (dir, _listing, id) = album("tag-apply-ctime");
     open(&id, false).expect("opens");
     // APFS keeps the ctime to the nanosecond, so the chmod right after the read still moves it.
     set_mode(&dir.join("a.mp3"), 0o600);
-    assert_eq!(unchanged_on_disk(&id, &dir.join("a.mp3")), Ok(false));
+    assert_eq!(unchanged_on_disk(&id, &dir.join("a.mp3")), Ok(true));
     done(&id);
 }
 

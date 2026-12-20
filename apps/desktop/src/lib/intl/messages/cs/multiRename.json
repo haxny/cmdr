@@ -1254,6 +1254,14 @@
   "@multiRename.tags.col.fileName": {
     "sourceHash": "3efed3d"
   },
+  "multiRename.tags.col.resize": "Změnit šířku sloupce {column}",
+  "@multiRename.tags.col.resize": {
+    "sourceHash": "96b2140"
+  },
+  "multiRename.tags.col.resizeTip": "Tažením změníš šířku, dvojklikem ji přizpůsobíš obsahu",
+  "@multiRename.tags.col.resizeTip": {
+    "sourceHash": "6e01763"
+  },
   "multiRename.tags.track.titleLabel": "Název stopy {fileName}",
   "@multiRename.tags.track.titleLabel": {
     "sourceHash": "d1d8d11"
@@ -1281,6 +1289,22 @@
   "multiRename.tags.track.unreadable": "Tagy tohoto souboru nelze přečíst",
   "@multiRename.tags.track.unreadable": {
     "sourceHash": "f6093cc"
+  },
+  "multiRename.tags.empty.noAudioFiles": "Ve výběru nejsou žádné zvukové soubory. Vyber soubory MP3, M4A, M4B, FLAC, Ogg nebo Opus, nebo složku, která je obsahuje.",
+  "@multiRename.tags.empty.noAudioFiles": {
+    "description": "Shown in the tracks list of the tag editor window when the selection has no audio file the editor can handle. Lists the supported formats."
+  },
+  "multiRename.tags.empty.volumeUnavailable": "K souborům se nelze připojit. Server nebo disk, na kterém leží, není připojený. Připoj ho a otevři úpravu tagů znovu.",
+  "@multiRename.tags.empty.volumeUnavailable": {
+    "description": "Shown in the tracks list of the tag editor window when the volume the selected files are on isn't connected, so no track could be listed."
+  },
+  "multiRename.tags.track.unreachable": "K serveru se nepodařilo připojit, tagy tohoto souboru nejdou přečíst",
+  "@multiRename.tags.track.unreachable": {
+    "description": "Read by screen readers beside a file in the tag editor's track list when the server or drive stopped answering while its tags were read. The file is greyed out and is never changed."
+  },
+  "multiRename.tags.track.volumeCantRead": "Tagy z tohoto druhu umístění úprava tagů číst neumí",
+  "@multiRename.tags.track.volumeCantRead": {
+    "description": "Read by screen readers beside a file in the tag editor's track list when the location it is on (a phone, say) can't hand over parts of a file, so its tags can't be read. The file is never changed."
   },
   "multiRename.tags.readOnly": "Tagy lze upravovat jen u souborů na místním disku.",
   "@multiRename.tags.readOnly": {
@@ -1531,6 +1555,62 @@
   "@multiRename.tags.tools.text.allFields": {
     "sourceHash": "fec24a7"
   },
+  "multiRename.tags.tools.text.fixMojibake": "Opravit rozbitou češtinu",
+  "@multiRename.tags.tools.text.fixMojibake": {
+    "sourceHash": "6b1ad25"
+  },
+  "multiRename.tags.tools.text.fixMojibakeNone": "V tazích se žádná rozbitá čeština nenašla.",
+  "@multiRename.tags.tools.text.fixMojibakeNone": {
+    "sourceHash": "5f48d3d"
+  },
+  "multiRename.tags.tools.text.fixMojibakeCount": "{count, plural, one {Změní se {countText} hodnota, například:} few {Změní se {countText} hodnoty, například:} many {Změní se {countText} hodnoty, například:} other {Změní se {countText} hodnot, například:}}",
+  "@multiRename.tags.tools.text.fixMojibakeCount": {
+    "sourceHash": "b6576e8"
+  },
+  "multiRename.tags.tools.text.fixMojibakeSamples": "Před a po",
+  "@multiRename.tags.tools.text.fixMojibakeSamples": {
+    "sourceHash": "d542f99"
+  },
+  "multiRename.tags.tools.text.fixMojibakeWhy": "Zaškrtnuto za tebe: tagy vypadají jako čeština s rozbitými znaky a kdyby se nejdřív odstranila diakritika, z „èert“ by bylo „eert“.",
+  "@multiRename.tags.tools.text.fixMojibakeWhy": {
+    "sourceHash": "f0a122a"
+  },
+  "multiRename.tags.tools.text.fixMojibakeOff": "Opravu češtiny jsi vypnul: rozbité znaky přijdou o diakritiku bez opravy. Pokračuj dalším stisknutím tlačítka Spustit.",
+  "@multiRename.tags.tools.text.fixMojibakeOff": {
+    "sourceHash": "4338600"
+  },
+  "multiRename.tags.tools.text.stripDot": "Odstranit koncovou tečku",
+  "@multiRename.tags.tools.text.stripDot": {
+    "sourceHash": "ba9c2a4"
+  },
+  "multiRename.tags.tools.text.padNumbers": "Doplnit čísla nulami na N číslic",
+  "@multiRename.tags.tools.text.padNumbers": {
+    "sourceHash": "0fc46c0"
+  },
+  "multiRename.tags.tools.text.padDigits": "Počet číslic",
+  "@multiRename.tags.tools.text.padDigits": {
+    "sourceHash": "6523ac8"
+  },
+  "multiRename.tags.tools.text.padScope": "Která čísla doplnit",
+  "@multiRename.tags.tools.text.padScope": {
+    "sourceHash": "1c38122"
+  },
+  "multiRename.tags.tools.text.padScopeField": "Každé číslo v poli",
+  "@multiRename.tags.tools.text.padScopeField": {
+    "sourceHash": "5bd4169"
+  },
+  "multiRename.tags.tools.text.padScopeFirst": "Jen první číslo",
+  "@multiRename.tags.tools.text.padScopeFirst": {
+    "sourceHash": "95227c5"
+  },
+  "multiRename.tags.mojibake.warning": "Rozbitá čeština v polích: {fields}, například „{before}“ má být „{after}“.",
+  "@multiRename.tags.mojibake.warning": {
+    "sourceHash": "36ce4e8"
+  },
+  "multiRename.tags.mojibake.fix": "Opravit češtinu",
+  "@multiRename.tags.mojibake.fix": {
+    "sourceHash": "0579bb5"
+  },
   "multiRename.tags.tools.text.failed": "Tagy se nepodařilo změnit. Nic se nezměnilo.",
   "@multiRename.tags.tools.text.failed": {
     "sourceHash": "ee97e79"
@@ -1741,6 +1821,54 @@
   "@multiRename.tags.write.error.unwritableExtra": {
     "sourceHash": "468d4a5"
   },
+  "multiRename.tags.write.error.damagedCover": "obrázek obálky v souboru má poškozenou značku typu",
+  "@multiRename.tags.write.error.damagedCover": {
+    "sourceHash": "6e06b22"
+  },
+  "multiRename.tags.write.error.damagedCoverUnclear": "obrázek obálky v souboru má poškozenou značku typu a nevypadá jako JPEG ani PNG, takže ho tady nelze opravit",
+  "@multiRename.tags.write.error.damagedCoverUnclear": {
+    "sourceHash": "88e422b"
+  },
+  "multiRename.tags.write.error.ioDetail": "soubor nešel otevřít nebo uložit ({detail})",
+  "@multiRename.tags.write.error.ioDetail": {
+    "sourceHash": "d756740"
+  },
+  "multiRename.tags.write.error.parseDetail": "nešly přečíst jeho tagy ({detail})",
+  "@multiRename.tags.write.error.parseDetail": {
+    "sourceHash": "075ebed"
+  },
+  "multiRename.tags.write.error.writeDetail": "tagy nešly uložit ({detail})",
+  "@multiRename.tags.write.error.writeDetail": {
+    "sourceHash": "507cbcf"
+  },
+  "multiRename.tags.write.failedGroup": "{count, plural, one {{countText} soubor: {reason}} few {{countText} soubory: {reason}} many {{countText} souboru: {reason}} other {{countText} souborů: {reason}}}",
+  "@multiRename.tags.write.failedGroup": {
+    "sourceHash": "47901a8"
+  },
+  "multiRename.tags.write.repairCover": "Opravit značku obálky",
+  "@multiRename.tags.write.repairCover": {
+    "sourceHash": "64936c3"
+  },
+  "multiRename.tags.write.repaired": "{count, plural, one {Značka obálky opravena v {countText} souboru. Zapiš znovu.} few {Značka obálky opravena ve {countText} souborech. Zapiš znovu.} many {Značka obálky opravena ve {countText} souboru. Zapiš znovu.} other {Značka obálky opravena ve {countText} souborech. Zapiš znovu.}}",
+  "@multiRename.tags.write.repaired": {
+    "sourceHash": "e4b12c5"
+  },
+  "multiRename.tags.write.doneRepairedSummary": "{count, plural, one {{countText} soubor zapsán} few {{countText} soubory zapsány} many {{countText} souboru zapsáno} other {{countText} souborů zapsáno}}; {repaired, plural, one {{repairedText} mělo poškozenou značku obálky, opraveno} few {{repairedText} mělo poškozenou značku obálky, opraveno} many {{repairedText} mělo poškozenou značku obálky, opraveno} other {{repairedText} mělo poškozenou značku obálky, opraveno}}",
+  "@multiRename.tags.write.doneRepairedSummary": {
+    "sourceHash": "fce012d"
+  },
+  "multiRename.tags.write.coversRepairedSummary": "{count, plural, one {{countText} ze zapsaných souborů mělo poškozenou značku obálky, opraveno.} few {{countText} ze zapsaných souborů mělo poškozenou značku obálky, opraveno.} many {{countText} ze zapsaných souborů mělo poškozenou značku obálky, opraveno.} other {{countText} ze zapsaných souborů mělo poškozenou značku obálky, opraveno.}}",
+  "@multiRename.tags.write.coversRepairedSummary": {
+    "sourceHash": "61f6d51"
+  },
+  "multiRename.tags.damagedCoversNotice": "{count, plural, one {{countText} soubor má poškozenou značku obálky; při zápisu se opraví sám.} few {{countText} soubory mají poškozenou značku obálky; při zápisu se opraví samy.} many {{countText} souboru má poškozenou značku obálky; při zápisu se opraví samy.} other {{countText} souborů má poškozenou značku obálky; při zápisu se opraví samy.}}",
+  "@multiRename.tags.damagedCoversNotice": {
+    "sourceHash": "504b66d"
+  },
+  "multiRename.tags.write.repairFailed": "{count, plural, one {Značku obálky v {countText} souboru se nepodařilo opravit.} few {Značku obálky ve {countText} souborech se nepodařilo opravit.} many {Značku obálky ve {countText} souboru se nepodařilo opravit.} other {Značku obálky ve {countText} souborech se nepodařilo opravit.}}",
+  "@multiRename.tags.write.repairFailed": {
+    "sourceHash": "49863d0"
+  },
   "multiRename.tags.write.changedOnDiskHeading": "Od načtení změněno na disku, nezapsáno:",
   "@multiRename.tags.write.changedOnDiskHeading": {
     "sourceHash": "1093cd1"
@@ -1886,6 +2014,26 @@
   "@multiRename.tags.choices.item": {
     "sourceHash": "d2d9b66",
     "sameAsSourceJustification": "Placeholders with brackets; nothing translatable."
+  },
+  "multiRename.tags.choices.change": "Změnit…",
+  "@multiRename.tags.choices.change": {
+    "sourceHash": "a6b4705"
+  },
+  "multiRename.tags.choices.changeTo": "Změnit „{value}“ na:",
+  "@multiRename.tags.choices.changeTo": {
+    "sourceHash": "173bf4c"
+  },
+  "multiRename.tags.choices.changeCount": "{count, plural, one {Změní {countText} soubor} few {Změní {countText} soubory} many {Změní {countText} souboru} other {Změní {countText} souborů}}",
+  "@multiRename.tags.choices.changeCount": {
+    "sourceHash": "059209a"
+  },
+  "multiRename.tags.choices.changeApply": "Změnit",
+  "@multiRename.tags.choices.changeApply": {
+    "sourceHash": "c0bf75b"
+  },
+  "multiRename.tags.choices.useTicked": "{count, plural, =0 {Použít zvýrazněnou} one {Použít {countText} zaškrtnutou} few {Použít {countText} zaškrtnuté} many {Použít {countText} zaškrtnuté} other {Použít {countText} zaškrtnutých}}",
+  "@multiRename.tags.choices.useTicked": {
+    "sourceHash": "d629e05"
   },
   "multiRename.tags.choices.empty": "‹prázdné›",
   "@multiRename.tags.choices.empty": {
@@ -2448,6 +2596,10 @@
   "multiRename.tags.write.doneWithProblems": "{count, plural, one {{countText} soubor zapsán} few {{countText} soubory zapsány} many {{countText} souboru zapsáno} other {{countText} souborů zapsáno}}, {notWritten, plural, one {{notWrittenText} nezapsán} few {{notWrittenText} nezapsány} many {{notWrittenText} nezapsáno} other {{notWrittenText} nezapsáno}}. Které to jsou, ukáže Posoudit změny ({shortcut}).",
   "@multiRename.tags.write.doneWithProblems": {
     "sourceHash": "9cceaed"
+  },
+  "multiRename.tags.write.changedOnDiskSummary": "{count, plural, one {{countText} soubor se od načtení změnil na disku, proto nebyl zapsán.} few {{countText} soubory se od načtení změnily na disku, proto nebyly zapsány.} many {{countText} souboru se od načtení změnilo na disku, proto nebyly zapsány.} other {{countText} souborů se od načtení změnilo na disku, proto nebyly zapsány.}} Tvoje úpravy zůstávají; Posoudit změny umí soubory načíst znovu.",
+  "@multiRename.tags.write.changedOnDiskSummary": {
+    "sourceHash": "2c45293"
   },
   "multiRename.tags.write.reviewRemovals": "{count, plural, one {Zápis jako {kind} odstraní tag z {countText} souboru, proto ho seznam zobrazuje nejdřív.} few {Zápis jako {kind} odstraní tag z {countText} souborů, proto je seznam zobrazuje nejdřív.} many {Zápis jako {kind} odstraní tag z {countText} souboru, proto je seznam zobrazuje nejdřív.} other {Zápis jako {kind} odstraní tag z {countText} souborů, proto je seznam zobrazuje nejdřív.}}",
   "@multiRename.tags.write.reviewRemovals": {

@@ -138,6 +138,71 @@ The read-back exists because lofty 0.25.4's `replace_range` truncates to `old_le
 `start + new_len` when the edited range ends at EOF and shrinks: a FLAC whose metadata runs to the end of the file came
 out cut mid-STREAMINFO (verified in `write_test::corrupting_save_is_refused`, 2026-10-26).
 
+## Broken Czech characters (`mojibake.rs`)
+
+A Windows tagger wrote Czech text as Windows-1250 bytes into an ID3v2.3 frame labelled Latin-1 (encoding byte 0). lofty
+reads such a frame as Latin-1, so the tag holds `èert` for `čert`, `pøezdívaný` for `přezdívaný`, and C1 controls where
+`š ž ť` were (or `š ž` themselves, when some other layer reads the bytes as Windows-1252). The BYTES are what the tagger
+wrote and the label lies; nothing in the frame says so, and plenty of real Latin-1 text (`très`, `Nesbø`, `Åsa`) decodes
+to plausible-looking Czech too. So **the reader never guesses** (a guess would corrupt right files and the
+safe-overwrite read-back would then compare against the wrong text); the repair is a user-run step, `fix_czech_mojibake`
+(text in, text out; `tools::fix_mojibake` over fields) and `mojibake_report` (what it would change, for the notice and
+the preview).
+
+- **Method**: each char back to its byte (U+0000-FF as is; Windows-1252's letters for 0x80-0x9F), the bytes decoded as
+  Windows-1250. Answers only when every char that changed is a Czech letter (`čďěňřšťůž` and capitals) or typographic
+  punctuation, at least one is a Czech letter, nothing is above Latin-1 (other than those 1252 letters), and no byte is
+  undefined in 1250. `à` (decodes to Slovak `ŕ`), `Å` (`Ĺ`), `£` (`Ł`), Greek, CJK refuse the whole value. A value whose
+  only evidence is `ø`/`Ø` (Nordic names) must read as Czech around its `ř` (a vowel or `p t k b d h c m v z s č`
+  before, a vowel after): `Nesbø`, `Ørsted`, `Bjørn` stay, `pøíklad` is repaired. Known miss: a Nordic name like `Søren`
+  passes (`Sřen`); the dialog shows before and after, so nothing is rewritten unseen.
+- **Italian and French accents**: without a C1 control, a value whose only changed letters are a whole word or end their
+  word (`caffè`, `così`, `più`, `è`) is taken as right text. Known miss: a mid-word `è` (`très` → `trčs`) is offered by
+  the dialog (never by the notice: `strong` needs a control char, or three values with two different repaired letters).
+- **Idempotent and safe on right text**: a repaired value holds letters beyond Latin-1, so a second run finds nothing;
+  right Czech text has such letters too (or decodes to itself), so it never changes.
+- **Evidence for the unasked notice** (`MojibakeReport::strong`): a C1 control char (real text never has one) or three
+  or more changed values. One `très` is offered only on request, in the Clean up dialog.
+- **Write**: the repaired text is written like any text (ID3v2.3 as UTF-16 via lofty), covered by `mojibake_test` (a
+  synthetic Latin-1 MP3: read, repair, write, read back, a second run changes nothing).
+
+## Closing dot and number padding (`text.rs`)
+
+`strip_trailing_dot` removes one closing full stop (and blanks at the end); `...` and `…` stay. `pad_numbers` brings
+standalone ASCII-digit numbers to at least N digits (1 to 9) with leading zeros, every one (`PadScope::Field`) or only
+the first (`First`); a number touching a letter or joined to another by `. , : /` is not standalone and is left, and
+with `First` the first digit run decides (left means nothing is padded). Both are pure one-shot steps; the app runs them
+from `TagTextTool` (`Replace`, `Steps`, `Text`), never as stored state.
+
+## Damaged cover marker (`damaged_cover.rs`)
+
+An MP4 `covr` `data` box whose type indicator starts with a non-zero byte (`ff fd 00 0d` for `00 00 00 0d`) is skipped
+by lofty's lenient parse (so the reader shows no cover) and refused by the strict one the writer uses. Three paths:
+
+- `write_tags`: the file is parsed leniently past the damage only when a box walk shows the lenient parse lost exactly
+  the damaged pictures. A write that sets or removes the cover replaces the picture; any other is
+  `DamagedCoverMarker { pictures, repairable }` and the file stays as it was.
+- `write_tags_repairing` (what the apply uses, locally and on the staged copy of a share): the same, except that a lone
+  damaged picture that is clearly a JPEG or PNG, with no readable picture beside it, and an edit that leaves the cover
+  alone, is not a refusal. `hidden_cover` reads the picture's bytes (data box body from `indicator_at + 8` to the box
+  end), the write carries it as the cover to write, and the rewritten `ilst` holds it under a proper marker. It is one
+  `save_safely` pass with the usual strict read-back, which now also checks the cover equals those bytes. Answers
+  `WriteOutcome { repaired_covers }` (0 or 1 per file). Several damaged pictures, an unclear one (GIF, ...), or other
+  damage keep the refusal with its reason.
+- `repair_cover_marker`: patches only the 4 indicator bytes (picture and everything else untouched), for files nothing
+  else changes.
+- `has_damaged_cover_marker(path)`: behind the Tags window's notice on open. A header walk (no picture read) plus the
+  same lenient parse a write makes (`lenient_parse`, which reads the file's tags but not the damaged picture), so the
+  notice only promises what the write will do: one picture, clearly JPEG or PNG, nothing else lost, and at most 64 MiB
+  (`MAX_PICTURE`; a write reads the picture into memory, and a bigger one is refused with the usual reason).
+- **A batch "remove cover" on a damaged file** keeps the hidden picture and repairs it: the file reads without a cover,
+  so the edit leaves it as it is, and the write counts as a repair (the tags and the picture stay). To drop the picture,
+  set a new cover.
+
+**Undo.** `read_snapshot` (the undo store's read) adds the hidden picture when the file shows no cover, so undoing a
+write over a damaged file puts the old tags back and keeps the picture. The restored file carries a proper marker, not
+the broken one: restoring four wrong bytes would only make the file unwritable again.
+
 ## Serialized shapes
 
 The types the app's IPC carries derive `Serialize` / `Deserialize` in camelCase, like the model types: `FileTags`,
@@ -216,3 +281,10 @@ safe path component: not empty, no `/`, `\`, NUL, or `..`, no leading `.`; anyth
   one-file book has no track number). `read_duration(path)` reads lofty's audio properties (which `read_tags` skips) and
   is `None` for anything unreadable.
 - **Record before the apply writes**: `UndoStore::record(id, paths)` reads the files itself.
+
+## Fingerprint: what it compares, and the known gap
+
+`Fingerprint::same_file` compares size, mtime and inode. The ctime is recorded (so old undo records still load) but not
+compared: macOS bumps it on any xattr change (Spotlight, Finder, `com.apple.lastuseddate`, copying), which made every
+untouched file look changed. Known gap, accepted: another tool's in-place rewrite that keeps the size, the mtime and the
+inode goes unseen. The app's own safe overwrite and atomic saves by other tools replace the inode and are still caught.

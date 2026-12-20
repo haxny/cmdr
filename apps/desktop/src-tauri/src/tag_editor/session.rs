@@ -26,20 +26,20 @@ pub(super) use cmdr_tags::Fingerprint;
 use cmdr_tags::shared::{CoverEdit, Edit, apply_edits};
 use cmdr_tags::tools::{TagTool, ToolContext, apply_tool_in};
 use cmdr_tags::{
-    FileTags, KindRemoval, NamePattern, TagError, TagField, compile_pattern, format_of, normalize_for, read_duration,
-    read_tags,
+    FileTags, KindRemoval, NamePattern, TagError, TagField, compile_pattern, format_of, has_damaged_cover_marker,
+    normalize_for, read_duration, read_tags,
 };
 
 use super::follow::follow_disk;
 use super::history::{EditHistory, capture, clear, record};
+use super::remote::{Source, read_entry_on};
+pub(crate) use super::session_layout::volume_gives_local_paths;
+pub(super) use super::session_layout::{Layout, layout_of};
 use super::sort::{TrackSort, reorder};
-use super::view::{
-    Access, CoverKeys, ReadErrorCode, ReadOnlyReason, TagEditorView, build, cover_key, file_name_of, scoped_tracks,
-    stem_of,
-};
+use super::view::{CoverKeys, ReadErrorCode, TagEditorView, build, cover_key, file_name_of, scoped_tracks, stem_of};
 use crate::crash_reporter::contain_panics;
 use crate::ignore_poison::IgnorePoison;
-use crate::multi_rename::session::{SessionFiles, files_of};
+use crate::multi_rename::session::files_of;
 
 /// The only volume v1 writes: the local disk, as Multi-Rename's apply tells it (`run.rs`).
 pub(crate) const LOCAL_VOLUME_ID: &str = "root";
@@ -108,6 +108,9 @@ pub(super) struct Loaded {
     /// Taken just BEFORE the read, so a change during the read shows as a change. `None` when
     /// the file couldn't be stat'ed, which counts as changed.
     pub fingerprint: Option<Fingerprint>,
+    /// An MP4 whose cover picture has a damaged type marker: the read shows no cover, and a write repairs it
+    /// (`cmdr_tags::write_tags_repairing`). Only a local read looks (a header walk, no picture read).
+    pub damaged_cover: bool,
 }
 
 impl Loaded {
@@ -152,45 +155,10 @@ pub(super) static SESSIONS: LazyLock<Mutex<HashMap<String, TagSession>>> = LazyL
 /// The last `TagEditorView::view_seq` handed out, taken under `SESSIONS`' lock: it follows the order sessions change in.
 static VIEW_SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// The session's audio files in its current order, where they are, and what the window may do
-/// with them.
-pub(super) struct Layout {
-    access: Access,
-    volume_id: String,
-    /// The folder the session's names are relative to.
-    pub(super) dir: PathBuf,
-    pub(super) tracks: Vec<PathBuf>,
-}
-
-pub(super) fn layout_of(files: &SessionFiles) -> Layout {
-    let local = files.volume_id == LOCAL_VOLUME_ID;
-    let reachable = local || volume_gives_local_paths(&files.volume_id);
-    let tracks = if reachable {
-        files
-            .names
-            .iter()
-            .filter(|name| format_of(name).is_some())
-            .map(|name| files.dir.join(name))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    Layout {
-        access: Access {
-            editable: local,
-            reason: (!local).then_some(ReadOnlyReason::RemoteVolume),
-        },
-        volume_id: files.volume_id.clone(),
-        dir: files.dir.clone(),
-        tracks,
-    }
-}
-
-/// Whether `std::fs` reaches the volume's files (an OS-mounted share), so they can be read.
-pub(crate) fn volume_gives_local_paths(volume_id: &str) -> bool {
-    crate::file_system::volume::manager::get_volume_manager()
-        .get(volume_id)
-        .is_some_and(|volume| volume.supports_local_fs_access())
+/// Whether the session's files are read through `std::fs` (the local disk or an OS mount), as playback and the
+/// cover-marker repair need: they work on a path, never through a volume's own layer.
+pub(super) fn is_local_session(session_id: &str) -> Result<bool, TagEditorError> {
+    Ok(matches!(layout(session_id)?.source, Source::Local))
 }
 
 /// The layout, or `NoSession`, which also drops the tag session left behind.
@@ -209,14 +177,29 @@ fn code_of(error: &TagError) -> ReadErrorCode {
         TagError::NotSupported => ReadErrorCode::Unsupported,
         TagError::Io(..) => ReadErrorCode::Io,
         TagError::Parse(_) => ReadErrorCode::Parse,
-        TagError::Write(_) | TagError::BadDate(_) | TagError::WouldDrop(_) | TagError::UnwritableExtra(_) => {
-            ReadErrorCode::Unreadable
-        }
+        TagError::Write(_)
+        | TagError::BadDate(_)
+        | TagError::WouldDrop(_)
+        | TagError::UnwritableExtra(_)
+        | TagError::DamagedCoverMarker { .. } => ReadErrorCode::Unreadable,
     }
 }
 
 /// Reads one file. Lofty may panic on a hostile file: that is a row with a code, not a crash.
 fn read_entry(path: &Path) -> Entry {
+    read_entry_from(&Source::Local, "", path)
+}
+
+/// [`read_entry`] from wherever the session's files are.
+fn read_entry_from(source: &Source, volume_id: &str, path: &Path) -> Entry {
+    match source {
+        Source::Local => read_entry_local(path),
+        Source::Remote(volume) => read_entry_on(volume, volume_id, path),
+        Source::Unavailable => Entry::Unreadable(ReadErrorCode::Unreachable),
+    }
+}
+
+fn read_entry_local(path: &Path) -> Entry {
     let fingerprint = Fingerprint::of(path);
     match contain_panics(|| read_tags(path)) {
         None => Entry::Unreadable(ReadErrorCode::Unreadable),
@@ -225,7 +208,11 @@ fn read_entry(path: &Path) -> Entry {
             let duration_ms = contain_panics(|| read_duration(path))
                 .flatten()
                 .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX));
+            // Only a file that shows no cover can have a hidden one; a walk of the boxes' headers finds it.
+            let damaged_cover =
+                tags.cover.is_none() && contain_panics(|| has_damaged_cover_marker(path)).unwrap_or(false);
             Entry::Loaded(Box::new(Loaded {
+                damaged_cover,
                 cover_key: tags.cover.as_ref().map(cover_key),
                 disk: tags.clone(),
                 edited: tags,
@@ -265,7 +252,7 @@ pub(crate) fn open_counting(
         .tracks
         .iter()
         .map(|path| {
-            let entry = read_entry(path);
+            let entry = read_entry_from(&layout.source, &layout.volume_id, path);
             read.fetch_add(1, Ordering::Relaxed);
             (path.clone(), entry)
         })
@@ -326,7 +313,9 @@ pub(super) fn view_of(layout: &Layout, session: &TagSession) -> TagEditorView {
             |name| name.to_string_lossy().into_owned(),
         );
     }
+    let empty_reason = view.tracks.is_empty().then_some(layout.empty).flatten();
     TagEditorView {
+        empty_reason,
         sort: session.sort,
         can_undo_edit: session.history.can_undo(),
         can_redo_edit: session.history.can_redo(),
@@ -604,6 +593,7 @@ pub(super) struct Pending {
 /// Where a session's files are, for the writer's media-cache refresh.
 pub(super) struct Target {
     pub volume_id: String,
+    pub source: Source,
 }
 
 /// The readable files whose edited tags differ from the disk's, in current order, minus those
@@ -629,6 +619,7 @@ pub(super) fn pending(
             .collect();
         let target = Target {
             volume_id: layout.volume_id.clone(),
+            source: layout.source.clone(),
         };
         Ok((target, pending))
     })
@@ -645,10 +636,17 @@ pub(super) fn mark_written(session_id: &str, written: Vec<(PathBuf, FileTags)>) 
         // Nothing moved on disk: every edit is still pending, and so is its undo.
         return;
     }
+    let (source, volume_id) = match files_of(session_id) {
+        Ok(files) => {
+            let layout = layout_of(&files);
+            (layout.source, layout.volume_id)
+        }
+        Err(_) => (Source::Local, String::new()),
+    };
     let fresh: Vec<(PathBuf, FileTags, Entry)> = written
         .into_iter()
         .map(|(path, requested)| {
-            let entry = read_entry(&path);
+            let entry = read_entry_from(&source, &volume_id, &path);
             (path, requested, entry)
         })
         .collect();
@@ -669,6 +667,7 @@ pub(super) fn mark_written(session_id: &str, written: Vec<(PathBuf, FileTags)>) 
                 }
                 loaded.disk = now.disk;
                 loaded.fingerprint = now.fingerprint;
+                loaded.damaged_cover = now.damaged_cover;
                 loaded.duration_ms = now.duration_ms;
             }
             (slot, entry) => {

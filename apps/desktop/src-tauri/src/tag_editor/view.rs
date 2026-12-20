@@ -27,6 +27,16 @@ pub enum ReadOnlyReason {
     RemoteVolume,
 }
 
+/// Why the track list is empty, so the window never shows a bare nothing. A stable code, worded by the UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum EmptyReason {
+    /// The selection holds no audio file the editor handles.
+    NoAudioFiles,
+    /// The volume the files are on isn't connected (no volume answers for it), so no track could be listed.
+    VolumeUnavailable,
+}
+
 /// Why a file has no tags in the list. A stable code, worded by the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +47,10 @@ pub enum ReadErrorCode {
     Unsupported,
     /// The file couldn't be opened or read.
     Io,
+    /// The server or drive stopped answering, or went away, while the file was read.
+    Unreachable,
+    /// The file's volume can't read parts of a file, so the editor can't read its tags there.
+    VolumeCantRead,
     /// The file's tags couldn't be parsed.
     Parse,
 }
@@ -109,9 +123,15 @@ pub struct TagEditorView {
     pub dirty: bool,
     /// The fields whose edited values still carry diacritics they must not.
     pub diacritics: Vec<TagField>,
+    /// What "Fix broken Czech characters" would change in the edited values (Windows-1250 text read as Latin-1:
+    /// `èert` for `čert`), for the notice beside the diacritics one and the Clean up preview.
+    pub mojibake: MojibakeSummary,
     /// How many files carry a Date the writer would refuse (an MP3 whose TDAT reads as month 20):
     /// flagged on open, so the user corrects it before writing.
     pub bad_dates: u32,
+    /// How many files are MP4s whose cover picture has a damaged type marker: shown on open, so the user knows
+    /// before editing that the write repairs it. Local files only (a share would cost a walk of the boxes per file).
+    pub damaged_covers: u32,
     /// The order the tracks are in. Set by the session; `None` straight out of `build`.
     pub sort: Option<TrackSort>,
     /// An edit step can be undone (⌘Z); set by the session.
@@ -123,6 +143,67 @@ pub struct TagEditorView {
     /// When the session built this view, under its lock: a later view has a higher number, so the UI keeps the
     /// newest by the backend's order, never by the order it asked in. Set by the session; 0 straight out of `build`.
     pub view_seq: u64,
+    /// Why `tracks` is empty; `None` when it isn't. Set by the session.
+    pub empty_reason: Option<EmptyReason>,
+}
+
+/// What the Czech-mojibake repair would do over the edited values of the tracks in the view's scope (`cmdr_tags::mojibake`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MojibakeSummary {
+    /// The fields with a value the repair would change.
+    pub fields: Vec<TagField>,
+    /// How many values it would change.
+    pub count: u32,
+    /// The same count per field.
+    pub by_field: Vec<MojibakeFieldCount>,
+    /// Whether the evidence is enough to offer the repair unasked (the notice shows only then).
+    pub strong: bool,
+    /// The first few changes, before and after.
+    pub samples: Vec<MojibakeSample>,
+}
+
+/// How many values of one field the repair would change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MojibakeFieldCount {
+    pub field: TagField,
+    pub count: u32,
+}
+
+/// One value the repair would change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MojibakeSample {
+    pub field: TagField,
+    pub before: String,
+    pub after: String,
+}
+
+fn mojibake_summary(edited: &[FileTags]) -> MojibakeSummary {
+    let report = cmdr_tags::mojibake::mojibake_report(edited, &TagField::ALL);
+    MojibakeSummary {
+        fields: report.fields,
+        count: u32::try_from(report.count).unwrap_or(u32::MAX),
+        by_field: report
+            .by_field
+            .into_iter()
+            .map(|(field, n)| MojibakeFieldCount {
+                field,
+                count: u32::try_from(n).unwrap_or(u32::MAX),
+            })
+            .collect(),
+        strong: report.strong,
+        samples: report
+            .samples
+            .into_iter()
+            .map(|sample| MojibakeSample {
+                field: sample.field,
+                before: sample.before,
+                after: sample.after,
+            })
+            .collect(),
+    }
 }
 
 /// What the session's rules say about the window, apart from the files.
@@ -172,12 +253,15 @@ pub(super) fn build(access: Access, tracks: &[(&Path, &Entry)], scope: Option<&[
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect(),
+        mojibake: mojibake_summary(&in_scope),
         bad_dates: count_bad_dates(tracks),
+        damaged_covers: count_damaged_covers(tracks),
         sort: None,
         can_undo_edit: false,
         can_redo_edit: false,
         scope_count: scope.map(|scoped| u32::try_from(scoped.len()).unwrap_or(u32::MAX)),
         view_seq: 0,
+        empty_reason: None,
     }
 }
 
@@ -210,6 +294,20 @@ fn shared_row(edited: &[FileTags], field: TagField, value: SharedValue) -> Share
         choices,
         choices_more,
     }
+}
+
+/// The readable files that read without a cover because its type marker is damaged (`Loaded::damaged_cover`) and
+/// whose edited cover is still unset (a new cover replaces the damaged picture, so there's nothing to repair).
+fn count_damaged_covers(tracks: &[(&Path, &Entry)]) -> u32 {
+    let damaged = tracks
+        .iter()
+        .filter(|(_, entry)| {
+            entry
+                .loaded()
+                .is_some_and(|loaded| loaded.damaged_cover && loaded.edited.cover.is_none())
+        })
+        .count();
+    u32::try_from(damaged).unwrap_or(u32::MAX)
 }
 
 /// The readable files whose edited Date is one the writer refuses (`cmdr_tags::date_is_writable`, on the first value, as the writer reads it).

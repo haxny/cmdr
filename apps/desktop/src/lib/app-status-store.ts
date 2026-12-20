@@ -12,6 +12,7 @@ import { resolveStorePath } from './settings/store-path'
 import type { Location } from './tauri-commands'
 import type { NamePattern, TagField } from './ipc/bindings'
 import { TAG_FIELDS } from './multi-rename/tag-editor/field-labels'
+import { parseColumnWidths, type ColumnWidths } from './multi-rename/tag-editor/track-columns'
 
 const STORE_NAME = 'app-status.json'
 const DEFAULT_PATH = '~'
@@ -589,7 +590,11 @@ export async function saveTagNamePatterns(patterns: readonly NamePattern[]): Pro
 
 // ============================================================================
 // Tag editor field history (fork: values suggested in the value editor)
-// ============================================================================
+// =====================================================================  } catch {
+    return {}
+  }
+}
+
 
 const TAG_FIELD_HISTORY_KEY = 'tagFieldHistory'
 
@@ -617,6 +622,17 @@ export async function loadTagFieldHistory(): Promise<TagFieldHistory> {
   try {
     const store = await getStore()
     return parseTagFieldHistory(await store.get(TAG_FIELD_HISTORY_KEY))
+=======
+// Tag editor tracks-pane column widths (fork)
+// ============================================================================
+
+const TAG_TRACK_COLUMNS_KEY = 'tagTrackColumns'
+
+/** The widths the user dragged the Tags window's track columns to; empty before any or when the stored value is unusable. */
+export async function loadTagTrackColumns(): Promise<ColumnWidths> {
+  try {
+    const store = await getStore()
+    return parseColumnWidths(await store.get(TAG_TRACK_COLUMNS_KEY))
   } catch {
     return {}
   }
@@ -627,6 +643,17 @@ export async function saveTagFieldHistory(history: TagFieldHistory): Promise<voi
   try {
     const store = await getStore()
     await store.set(TAG_FIELD_HISTORY_KEY, history)
+    await store.save()
+  } catch {
+    // Silently fail - persistence is nice-to-have
+  }
+}
+
+/** Remembers the dragged widths of the Tags window's track columns. */
+export async function saveTagTrackColumns(widths: ColumnWidths): Promise<void> {
+  try {
+    const store = await getStore()
+    await store.set(TAG_TRACK_COLUMNS_KEY, parseColumnWidths(widths))
     await store.save()
   } catch {
     // Silently fail - persistence is nice-to-have

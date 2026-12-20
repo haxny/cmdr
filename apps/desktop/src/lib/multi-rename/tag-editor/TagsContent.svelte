@@ -13,6 +13,7 @@
      */
     import { onDestroy, onMount, untrack } from 'svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import { formatInteger } from '#lib/intl/number-format.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import type { TagField, TagTool, TrackSort } from '#lib/ipc/bindings.js'
     import {
@@ -268,6 +269,32 @@
      * alone (`null` for all). Resolves `undefined` without calling when the selected tracks are gone.
      */
     const runScoped: RunScoped = (call) => runScopedFrom(undefined, call)
+
+    /**
+     * «Change…» in a value list: the value `from` becomes `to` in `field`, on the files that hold it, in the scope Replace
+     * works in. The Replace tool with the whole value as the search: one ordinary pending edit, undone with ⌘Z.
+     */
+    async function replaceValue({ field, from, to }: { field: TagField; from: string; to: string }): Promise<void> {
+        await runScoped((scope) =>
+            tags
+                .textTool(
+                    {
+                        kind: 'replace',
+                        fields: [field],
+                        search: `^${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+                        // `$` is a group reference in a regex replacement: `$$` is a literal one.
+                        replace: to.replaceAll('$', '$$$$'),
+                        caseSensitive: true,
+                        firstOnly: false,
+                        regex: true,
+                        stripTrailingDot: false,
+                        padNumbers: null,
+                    },
+                    scope,
+                )
+                .then(() => true),
+        )
+    }
 
     /**
      * [`runScoped`] on `taken`, the scope read when the edit started (an Album box's commit), so a click that blurs
@@ -557,8 +584,9 @@
                     cursor={panes.albumCursor}
                     onCursorChange={(index: number) => { panes.albumCursor = index }}
                     onEdit={(edits: TagEdit[]) => editAlbum(edits)}
-                    onClear={(target) => void clearTarget(target)}
+                    onClear={(target: { field: TagField; path: string | null }) => void clearTarget(target)}
                     onSwitchPane={() => { panes.switchPane() }}
+                    onReplaceValue={(change: { field: TagField; from: string; to: string }) => void replaceValue(change)}
                     isEcho={(id: TagsCommandId) => isEcho(id, 'keyboard')}
                     cover={coverGroup}
                 />
@@ -568,6 +596,7 @@
                 <TracksPane
                     bind:this={tracksPane}
                     tracks={view.tracks}
+                    emptyReason={view.emptyReason}
                     editable={view.editable}
                     focused={inPanes && panes.active === 'tracks'}
                     cursor={panes.tracksCursor}
@@ -576,7 +605,7 @@
                     playing={player.playing}
                     onPlay={(path: string) => void player.toggle(path)}
                     onEdit={(edits: TagEdit[]) => tags.edit(edits)}
-                    onClear={(target) => void clearTarget(target)}
+                    onClear={(target: { field: TagField; path: string | null }) => void clearTarget(target)}
                     onSwitchPane={() => { panes.switchPane() }}
                     sort={view.sort}
                     onSort={(sort: TrackSort) => void tags.sortTracks(sort)}
@@ -593,6 +622,15 @@
             <!-- eslint-disable @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
             {#if !view.editable}
                 {@render line('multiRename.tags.readOnly', 'status')}
+            {/if}
+            {#if view.editable && view.damagedCovers > 0}
+                {@render textLine(
+                    tString('multiRename.tags.damagedCoversNotice', {
+                        count: view.damagedCovers,
+                        countText: formatInteger(view.damagedCovers),
+                    }),
+                    'status',
+                )}
             {/if}
             {#if tags.error !== null}
                 {@const errorKey = editErrorKey(tags.error)}

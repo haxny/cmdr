@@ -7,10 +7,12 @@
 //!
 //! Module map and must-knows: `CLAUDE.md`; field map and decisions: `DETAILS.md`.
 
+mod damaged_cover;
 mod disc;
 mod fingerprint;
 mod format;
 mod model;
+pub mod mojibake;
 mod name_pattern;
 mod normalize;
 mod numbering;
@@ -25,9 +27,15 @@ mod write;
 mod write_extras;
 
 #[cfg(test)]
+mod damaged_cover_test;
+#[cfg(test)]
 mod disc_test;
 #[cfg(test)]
+mod fingerprint_test;
+#[cfg(test)]
 mod format_test;
+#[cfg(test)]
+mod mojibake_test;
 #[cfg(test)]
 mod name_pattern_test;
 #[cfg(test)]
@@ -67,12 +75,13 @@ mod write_test;
 #[cfg(test)]
 mod write_totals_test;
 
+pub use damaged_cover::{has_damaged_cover_marker, repair_cover_marker};
 pub use fingerprint::Fingerprint;
 pub use format::{AudioFormat, format_of};
 pub use model::{ContentKind, Cover, FileTags, KindRemoval, TagError, TagField};
 pub use name_pattern::{CompiledPattern, NamePattern, PatternError, compile_pattern};
 pub use normalize::normalize_for;
 pub use numbering::{DiscOptions, NumberOptions};
-pub use read::{read_duration, read_tags, removed_by_kind};
+pub use read::{read_duration, read_duration_from, read_tags, read_tags_from, removed_by_kind};
 pub use undo::{ApplyId, RestoreReport, UndoLimits, UndoStore};
-pub use write::{WriteOptions, date_is_writable, write_tags};
+pub use write::{WriteOptions, WriteOutcome, date_is_writable, write_tags, write_tags_repairing};

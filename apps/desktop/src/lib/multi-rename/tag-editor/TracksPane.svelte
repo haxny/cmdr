@@ -1,21 +1,22 @@
 <script lang="ts">
     /**
-     * The Tags window's right pane: the session's audio files in its order, ☐ ▶ # Disc Title Length File, drawn with the
+     * The Tags window's right pane: the session's audio files in its order, ☐ ▶ Disc # Title Length File, drawn with the
      * file panes' row classes, row height and font. Selection works as it does on files (`classifySelectionKey` over
      * `track-selection.svelte.ts`, which is `createSelectionState`): Space toggles, Insert toggles and moves down,
      * ⇧ + a cursor key extends, ⌘A selects all; the ☐ column shows it, and the tag tools work on it. F2
-     * (`tags.edit`) edits the cursor row's active cell in place (← / → move it between #, Disc and Title), ⇧F2 (`tags.editNumber`) its #, F3 or ⌥Space
-     * (`tags.play`) plays it, and Tab (`tags.switchPane`) goes to the Album pane. A single-file book has
-     * no # column: it has no track number. The Disc column is always drawn, narrow; its header sorts like # (disc, then track).
+     * (`tags.edit`) edits the cursor row's active cell in place (← / → move it between Disc, # and Title), ⇧F2 (`tags.editNumber`) its #, F3 or ⌥Space
+     * (`tags.play`) plays it, and Tab (`tags.switchPane`) goes to the Album pane. The columns' widths: Title and File each keep at least a quarter of the pane, and every header has a grab edge (`ColumnResizeHandle`; drag, ←/→, double-click fits), remembered in `app-status.json`. A single-file book has
+     * no # column: it has no track number. The Disc column, always drawn and narrow, comes before #; its header sorts like # (disc, then track).
      * ⌘F (`tags.filter`) opens the filter field above the header (`TrackFilterBar`): the pane then lists the `shown` rows
      * alone, by their indices in `tracks`, so the selection, the cursor and the editor keep working on absolute indices.
      */
     import { onMount, tick, type Snippet } from 'svelte'
+    import { loadTagTrackColumns, saveTagTrackColumns } from '#lib/app-status-store.js'
     import { classifySelectionKey } from '#lib/file-explorer/pane/selection-keys.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'
-    import type { TagField, TrackRow, TrackSort, TrackSortKey } from '#lib/ipc/bindings.js'
+    import type { EmptyReason, ReadErrorCode, TagField, TrackRow, TrackSort, TrackSortKey } from '#lib/ipc/bindings.js'
     import { getRowHeight, getStripedRows } from '#lib/settings/reactive-settings.svelte.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import { eventMatchesCommand } from '#lib/shortcuts/index.js'
@@ -31,12 +32,23 @@
     import TrackFilterBar from './TrackFilterBar.svelte'
     import { filterCountText } from './track-filter-text'
     import TrackSortHeader from './TrackSortHeader.svelte'
+    import {
+        MIN_WIDTH,
+        gridTemplate,
+        nudgeColumn,
+        withColumnWidth,
+        type ColumnKey,
+        type ColumnWidths,
+        type MeasuredColumns,
+    } from './track-columns'
     import { dialogIsOpen, isClearKey, startsComposition, typedSeed, type TrackCell } from './typed-key'
     import type { TagsCommandId } from './tags-function-keys'
     import type { TrackSelection } from './track-selection.svelte'
 
     interface Props {
         tracks: TrackRow[]
+        /** Why `tracks` is empty, when the session has loaded and it is; `null` before that (nothing is said yet). */
+        emptyReason?: EmptyReason | null
         editable: boolean
         focused: boolean
         cursor: number
@@ -68,6 +80,7 @@
 
     const {
         tracks,
+        emptyReason = null,
         editable,
         focused,
         cursor,
@@ -87,9 +100,22 @@
         onFilterChange,
     }: Props = $props()
 
+    const EMPTY_TEXT: Record<EmptyReason, MessageKey> = {
+        noAudioFiles: 'multiRename.tags.empty.noAudioFiles',
+        volumeUnavailable: 'multiRename.tags.empty.volumeUnavailable',
+    }
+    /** What a row's read error says (the sr-only text beside the file name). */
+    const READ_ERROR_TEXT: Partial<Record<ReadErrorCode, MessageKey>> = {
+        unreachable: 'multiRename.tags.track.unreachable',
+        volumeCantRead: 'multiRename.tags.track.volumeCantRead',
+    }
+    function readErrorText(code: ReadErrorCode): string {
+        return tString(READ_ERROR_TEXT[code] ?? 'multiRename.tags.track.unreadable')
+    }
+
     type EditedField = TrackCell
     /** The cell columns, left to right. */
-    const CELL_COLUMN: Record<EditedField, string> = { track: 'number', disc: 'disc', title: 'title' }
+    const CELL_COLUMN: Record<EditedField, string> = { disc: 'disc', track: 'number', title: 'title' }
 
     const CELL_NAMES: Record<EditedField, MessageKey> = {
         track: 'multiRename.tags.track.cellNumber',
@@ -105,19 +131,10 @@
     const rowHeight = $derived(getRowHeight())
     const striped = $derived(getStripedRows())
     const showNumber = $derived(tracks.length !== 1)
-    /** Fixed columns, flexing Title: the pane never scrolls sideways. */
-    const grid = $derived(
-        [
-            // The header's select-all Checkbox is 16px whatever the font scale, so this column is too.
-            '16px',
-            'calc(14px * var(--font-scale))',
-            ...(showNumber ? ['calc(32px * var(--font-scale))'] : []),
-            'calc(36px * var(--font-scale))',
-            'minmax(0, 1fr)',
-            'calc(52px * var(--font-scale))',
-            'calc(170px * var(--font-scale))',
-        ].join(' '),
-    )
+    /** The columns the user dragged (px); a column not in it has its default. Remembered across windows and restarts. */
+    let widths = $state<ColumnWidths>({})
+    /** Title and File flex, each with a guaranteed share of the pane; the other columns are fixed, so nothing scrolls sideways. */
+    const grid = $derived(gridTemplate(widths, showNumber))
     const at = $derived(Math.max(0, Math.min(cursor, tracks.length - 1)))
     /** The rows drawn: every track, or the ones the filter shows; `index` is the track's place in `tracks`. */
     const rows = $derived(
@@ -138,10 +155,89 @@
     const measureScroller = (box: ScrollBoxSize) => {
         scrollbarWidth = Math.max(0, box.offsetWidth - box.clientWidth)
     }
-    /** The cell the cursor is on, for typing, Delete and F2: ←/→ move it between # and Title. */
+    let header = $state<HTMLElement>()
+    /** The columns' widths on screen, for the resize handles' spoken value; kept by `measure`. */
+    let measured = $state<MeasuredColumns>({ disc: 0, number: 0, title: 0, length: 0, file: 0 })
+    const COLUMN_KEYS: ColumnKey[] = ['disc', 'number', 'title', 'length', 'file']
+
+    function measureNow(): MeasuredColumns {
+        const out = { disc: 0, number: 0, title: 0, length: 0, file: 0 }
+        for (const key of COLUMN_KEYS) {
+            const cell = header?.querySelector<HTMLElement>(`:scope > [data-col="${key}"]`)
+            out[key] = cell?.getBoundingClientRect().width ?? 0
+        }
+        return out
+    }
+    const measure = () => {
+        measured = measureNow()
+    }
+    // The widths on screen follow a window resize and a drag.
+    $effect(() => {
+        // Reading `grid` re-runs this when a drag or a new saved width changes the columns.
+        if (grid === '' || !header) return
+        measure()
+        return onResize(header, measure)
+    })
+
+    onMount(() => {
+        let alive = true
+        void loadTagTrackColumns().then((saved) => {
+            if (alive) widths = saved
+        })
+        return () => {
+            alive = false
+        }
+    })
+
+    /** What a drag began from: the dragged widths and the widths on screen then. */
+    let dragFrom: { widths: ColumnWidths; measured: MeasuredColumns } | null = null
+
+    function remember(): void {
+        void saveTagTrackColumns(widths)
+    }
+
+    /** Fits `key` to its widest cell (or its header, when that is wider). */
+    function fitColumn(key: ColumnKey): void {
+        const now = measureNow()
+        let widest = header?.querySelector<HTMLElement>(`:scope > [data-col="${key}"] button`)?.scrollWidth ?? 0
+        for (const cell of list?.querySelectorAll<HTMLElement>(`[data-col="${key}"]`) ?? []) {
+            widest = Math.max(widest, cell.scrollWidth)
+        }
+        widths = withColumnWidth(widths, now, key, Math.max(widest + 4, MIN_WIDTH[key]))
+        remember()
+    }
+
+    /** The resize handle's wiring for column `key`. */
+    function resizeFor(key: ColumnKey) {
+        return {
+            width: measured[key],
+            min: MIN_WIDTH[key],
+            max: 4000,
+            onBegin: () => {
+                dragFrom = { widths, measured: measureNow() }
+            },
+            onDragBy: (dx: number) => {
+                if (dragFrom === null) return
+                widths = withColumnWidth(dragFrom.widths, dragFrom.measured, key, dragFrom.measured[key] + dx)
+            },
+            onEnd: () => {
+                dragFrom = null
+                remember()
+            },
+            onNudge: (delta: number) => {
+                widths = nudgeColumn(widths, measureNow(), key, delta)
+                remember()
+            },
+            onFit: () => {
+                fitColumn(key)
+            },
+        }
+    }
+
+    /** The cell the cursor is on, for typing, Delete and F2: ←/→ move it between Disc, # and Title. */
     let cell = $state<EditedField>('title')
-    /** The cells ← / → step through: # (not in a single-file book), Disc, Title. */
-    const cells = $derived<EditedField[]>(showNumber ? ['track', 'disc', 'title'] : ['disc', 'title'])
+    /** The cells ← / → step through: Disc, # (not in a single-file book), Title. */
+    const cells = $derived<EditedField[]>(showNumber ? ['disc', 'track', 'title'] : ['disc', 'title'])
     const activeCell = $derived<EditedField>(cells.includes(cell) ? cell : 'title')
     let editing = $state<{ path: string; field: EditedField; place: EditorPlace; seed?: string; large: boolean } | null>(null)
     const edited = $derived(editing === null ? undefined : tracks.find((track) => track.path === editing?.path))
@@ -182,7 +278,7 @@
         openEditor(at, target)
     }
 
-    /** The cursor row's cell that typing, Delete, F2 and ⌘C / ⌘X / ⌘V act on: #, Disc or Title. */
+    /** The cursor row's cell that typing, Delete, F2 and ⌘C / ⌘X / ⌘V act on: Disc, # or Title. */
     export function activeField(): EditedField {
         return activeCell
     }
@@ -221,6 +317,20 @@
         editing = { path: track.path, field, place, seed, large }
     }
 
+    /** Tab in a box: the same cell of the next (⇧Tab: previous) editable track opens; past either end the list keeps focus. */
+    function editNeighbour(backwards: boolean): void {
+        const closed = justClosed
+        if (closed === null) return
+        const { path, field } = closed
+        const step = backwards ? -1 : 1
+        for (let to = tracks.findIndex((track) => track.path === path) + step; to >= 0 && to < tracks.length; to += step) {
+            if (!canEdit(tracks.at(to))) continue
+            onCursorChange(to)
+            openEditor(to, field)
+            return
+        }
+    }
+
     // A resize reflows the flexing Title column: the open editor follows its cell.
     $effect(() => {
         if (!scroller) return
@@ -232,7 +342,11 @@
         })
     })
 
+    /** The box that closed last: Tab's neighbour is found from it, since a box closes before it asks for the next. */
+    let justClosed: { path: string; field: EditedField } | null = null
+
     function closeEditor(refocus: boolean): void {
+        justClosed = editing
         editing = null
         if (refocus) list?.focus()
     }
@@ -305,7 +419,7 @@
         return true
     }
 
-    /** ← / → move the active cell between #, Disc and Title (# only while it is drawn). */
+    /** ← / → move the active cell between Disc, # and Title (# only while it is drawn). */
     function answerCellKey(e: KeyboardEvent): boolean {
         if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return false
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return false
@@ -394,6 +508,7 @@
         />
     {/if}
     <div
+        bind:this={header}
         class="tag-pane-header"
         role="group"
         aria-label={tString('multiRename.tags.sort.label')}
@@ -412,14 +527,14 @@
             />
         </span>
         <span data-col="play"><span class="sr-only">{tString('multiRename.tags.col.play')}</span></span>
-        {#if showNumber}
-            <TrackSortHeader col="number" sortKey="discTrack" label={tString('multiRename.tags.col.number')} current={sort} onClick={sortBy} align="right" />
-        {/if}
         <!-- Disc sorts like # (one order: disc, then track); # shows it while it's there, so a screen reader hears one sorted header. -->
-        <TrackSortHeader col="disc" sortKey="discTrack" label={tString('multiRename.tags.col.disc')} current={showNumber ? null : sort} onClick={sortBy} align="right" />
-        <TrackSortHeader col="title" sortKey="title" label={tString('multiRename.tags.col.title')} current={sort} onClick={sortBy} />
-        <TrackSortHeader col="length" sortKey="length" label={tString('multiRename.tags.col.length')} current={sort} onClick={sortBy} align="right" />
-        <TrackSortHeader col="file" sortKey="fileName" label={tString('multiRename.tags.col.fileName')} current={sort} onClick={sortBy} />
+        <TrackSortHeader col="disc" sortKey="discTrack" label={tString('multiRename.tags.col.disc')} current={showNumber ? null : sort} onClick={sortBy} align="right" resize={resizeFor('disc')} />
+        {#if showNumber}
+            <TrackSortHeader col="number" sortKey="discTrack" label={tString('multiRename.tags.col.number')} current={sort} onClick={sortBy} align="right" resize={resizeFor('number')} />
+        {/if}
+        <TrackSortHeader col="title" sortKey="title" label={tString('multiRename.tags.col.title')} current={sort} onClick={sortBy} resize={resizeFor('title')} />
+        <TrackSortHeader col="length" sortKey="length" label={tString('multiRename.tags.col.length')} current={sort} onClick={sortBy} align="right" resize={resizeFor('length')} />
+        <TrackSortHeader col="file" sortKey="fileName" label={tString('multiRename.tags.col.fileName')} current={sort} onClick={sortBy} resize={resizeFor('file')} />
     </div>
     <!-- Says which cell typing, Delete and F2 act on, when ← / → move it. -->
     <span class="sr-only" role="status">{tString(CELL_NAMES[activeCell])}</span>
@@ -438,6 +553,9 @@
             aria-activedescendant={cursorShown ? `tag-track-row-${String(at)}` : undefined}
             {onkeydown}
         >
+            {#if tracks.length === 0 && emptyReason !== null}
+                <p class="empty" role="status">{tString(EMPTY_TEXT[emptyReason])}</p>
+            {/if}
             {#each rows as { track, index }, row (track.path)}
                 {@const selected = selection.has(index)}
                 <!-- Not focusable, as in `FullList`: the listbox holds focus and names the cursor row through
@@ -466,12 +584,12 @@
                     <span class="play" class:on={playing === track.path} data-col="play" aria-hidden="true" onclick={() => { play(index) }}
                         >{track.readError !== null ? '' : playing === track.path ? '■' : '▶'}</span
                     >
-                    {#if showNumber}<span class="cut end" class:is-active-cell={index === at && activeCell === 'track'} data-col="number">{track.track ?? ''}</span>{/if}
                     <span class="cut end" class:is-active-cell={index === at && activeCell === 'disc'} data-col="disc" use:tooltip={{ text: track.disc ?? '', overflowOnly: true }}>{track.disc ?? ''}</span>
+                    {#if showNumber}<span class="cut end" class:is-active-cell={index === at && activeCell === 'track'} data-col="number">{track.track ?? ''}</span>{/if}
                     <span class="cut" class:is-active-cell={index === at && activeCell === 'title'} data-col="title" use:tooltip={{ text: track.title ?? '', overflowOnly: true }}>{track.title ?? ''}</span>
                     <span class="cut end length" data-col="length">{formatTrackLength(track.durationMs)}</span>
                     <span class="cut file" data-col="file" use:tooltip={{ text: track.fileName, overflowOnly: true }}
-                        >{track.fileName}{#if track.readError !== null}<span class="sr-only">, {tString('multiRename.tags.track.unreadable')}</span>{/if}{#if playing === track.path}<span class="sr-only">, {tString('multiRename.tags.track.playing')}</span>{/if}</span
+                        >{track.fileName}{#if track.readError !== null}<span class="sr-only">, {readErrorText(track.readError)}</span>{/if}{#if playing === track.path}<span class="sr-only">, {tString('multiRename.tags.track.playing')}</span>{/if}</span
                     >
                 </div>
             {/each}
@@ -479,6 +597,8 @@
         {#if editing !== null && edited !== undefined}
             {@const track = edited}
             {@const field = editing.field}
+            <!-- Keyed by the cell: Tab opens the next track's box at once, and it must be a fresh box, not this one reused. -->
+            {#key `${track.path}\u0000${field}`}
             <TagValueEditor
                 bind:this={editor}
                 value={trackCellValue(track, field)}
@@ -489,7 +609,9 @@
                 suggestions={field === 'title' ? titleSuggestions : undefined}
                 onCommit={(text: string) => commit(track.path, field, text)}
                 onClose={closeEditor}
+                onTab={(backwards: boolean) => { editNeighbour(backwards) }}
             />
+            {/key}
         {/if}
     </div>
     <div class="foot">
@@ -565,6 +687,12 @@
         gap: var(--spacing-sm);
         padding: var(--spacing-xs) var(--spacing-md);
         border-top: 1px solid var(--color-border-subtle);
+    }
+
+    .empty {
+        margin: 0;
+        padding: var(--spacing-md);
+        color: var(--color-text-secondary);
     }
 
     .count {

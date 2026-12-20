@@ -104,13 +104,15 @@ describe('TracksPane look', () => {
     expect(rows[2].classList.contains('is-under-cursor')).toBe(true)
   })
 
-  it('the columns are ☐ ▶ # Disc Title Length File; only Title flexes, the file name is cut with …', async () => {
+  it('the columns are ☐ ▶ Disc # Title Length File; Title and File flex with a guaranteed share, the file name is cut with …', async () => {
     const { root } = await mountPane()
     const template = rowsOf(root)[0].style.gridTemplateColumns
-    expect(template.match(/minmax\(0, 1fr\)/g)).toHaveLength(1)
+    expect(template.match(/minmax\(25%, 1fr\)/g)).toHaveLength(2)
     expect(template).not.toMatch(/max-content|auto/)
     const cells = [...rowsOf(root)[0].children].map((cell) => cell.getAttribute('data-col'))
-    expect(cells).toEqual(['mark', 'play', 'number', 'disc', 'title', 'length', 'file'])
+    expect(cells).toEqual(['mark', 'play', 'disc', 'number', 'title', 'length', 'file'])
+    const heads = [...root.querySelectorAll('.tag-pane-header > *')].map((cell) => cell.getAttribute('data-col'))
+    expect(heads).toEqual(['mark', 'play', 'disc', 'number', 'title', 'length', 'file'])
     expect(rowsOf(root)[0].querySelector('[data-col="file"]')?.classList.contains('cut')).toBe(true)
   })
 
@@ -185,6 +187,20 @@ describe('TracksPane keys', () => {
     await typeInto(editor, 'Konec')
     await press(editor, 'Enter')
     expect(onEdit).toHaveBeenCalledWith([{ kind: 'setOne', path: '/b/02.mp3', field: 'title', values: ['Konec'] }])
+  })
+
+  it('Tab in the open Title box commits it and opens the next track’s Title box', async () => {
+    const { root, list, onEdit } = await mountPane({ cursor: 0 })
+    await press(list, 'F2')
+    const editor = editorOf(root)
+    if (!editor) throw new Error('no editor')
+    await typeInto(editor, 'Prvni')
+
+    const tab = await press(editor, 'Tab')
+
+    expect(tab.defaultPrevented).toBe(true)
+    expect(onEdit).toHaveBeenCalledWith([{ kind: 'setOne', path: '/b/01.mp3', field: 'title', values: ['Prvni'] }])
+    expect(editorOf(root)?.value).toBe('T02')
   })
 
   it('⇧F2 edits #, and Esc cancels', async () => {
@@ -530,13 +546,11 @@ describe('TracksPane type-to-edit and Delete', () => {
 })
 
 describe('TracksPane active cell and composition', () => {
-  it('←/→ move the active cell between #, Disc and Title; typing, F2 and Delete act on it, ⇧F2 still edits #', async () => {
+  it('←/→ move the active cell between Disc, # and Title; typing, F2 and Delete act on it, ⇧F2 still edits #', async () => {
     const { root, list, onClear, onEdit } = await mountPane({ cursor: 1 })
     expect(root.querySelector('[role="status"]')?.textContent).toBe('Title column')
-    const disc = await press(list, 'ArrowLeft')
-    expect(disc.defaultPrevented).toBe(true)
-    expect(root.querySelector('[role="status"]')?.textContent).toBe('Disc column')
-    await press(list, 'ArrowLeft')
+    const number = await press(list, 'ArrowLeft')
+    expect(number.defaultPrevented).toBe(true)
     expect(root.querySelector('[role="status"]')?.textContent).toBe('Track number column')
     expect(rowsOf(root)[1].querySelector('[data-col="number"]')?.classList.contains('is-active-cell')).toBe(true)
     await press(list, '9')
@@ -575,6 +589,7 @@ describe('TracksPane active cell and composition', () => {
     })
     expect(rowsOf(root).map((row) => row.querySelector('[data-col="disc"]')?.textContent)).toEqual(['CD1', 'CD2'])
     await press(list, 'ArrowLeft')
+    await press(list, 'ArrowLeft')
     expect(rowsOf(root)[1].querySelector('[data-col="disc"]')?.classList.contains('is-active-cell')).toBe(true)
     await press(list, 'F2')
     expect(editorOf(root)?.value).toBe('CD2')
@@ -586,6 +601,7 @@ describe('TracksPane active cell and composition', () => {
     expect(onEdit).toHaveBeenLastCalledWith([{ kind: 'setOne', path: '/b/02.mp3', field: 'disc', values: ['2'] }])
     await press(list, 'Delete')
     expect(onClear).toHaveBeenLastCalledWith({ field: 'disc', path: '/b/02.mp3' })
+    await press(list, 'ArrowRight')
     await press(list, 'ArrowRight')
     expect(root.querySelector('[role="status"]')?.textContent).toBe('Title column')
     rowsOf(root)[0]

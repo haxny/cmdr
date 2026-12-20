@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::disc::{disc_from_folder, disc_number_only};
 use crate::model::{FileTags, TagField};
+use crate::mojibake::fix_czech_mojibake;
 use crate::name_pattern::{NamePattern, compile_pattern};
 use crate::numbering::{NumberOptions, auto_number};
 use crate::text::{remove_diacritics, sentence_case, title_case};
@@ -25,6 +26,28 @@ pub enum CaseTool {
     Lower,
     /// All upper.
     Upper,
+}
+
+/// Which numbers [`crate::text::pad_numbers`] pads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum PadScope {
+    /// Every number in the value.
+    Field,
+    /// Only the first number in the value.
+    First,
+}
+
+/// "Pad numbers to N digits": a one-shot step on tag values, never a stored state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PadNumbers {
+    /// The width to bring numbers to (1 to 9); shorter numbers get leading zeros, longer ones stay.
+    pub digits: u8,
+    /// Which numbers.
+    pub scope: PadScope,
 }
 
 /// Every tool as one serializable value, so the app and the MCP server share one tool set.
@@ -176,6 +199,14 @@ fn values_of(field: TagField, value: String) -> Vec<String> {
         }
     }
     values
+}
+
+/// Repairs Czech text read from Windows-1250 bytes as Latin-1 (`èert` to `čert`) in `fields`; a value that isn't
+/// plausibly that is left as it is (`text` and `mojibake` modules).
+pub fn fix_mojibake(files: &[FileTags], fields: &[TagField]) -> Vec<FileTags> {
+    map_fields(files, fields, |value| {
+        fix_czech_mojibake(value).unwrap_or_else(|| value.to_string())
+    })
 }
 
 /// The fields of `tags` that must not carry diacritics and do: those not kept

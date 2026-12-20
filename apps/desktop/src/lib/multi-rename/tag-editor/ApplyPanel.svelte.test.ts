@@ -161,6 +161,46 @@ describe('ApplyPanel', () => {
     expect(fake.tool).toHaveBeenCalledWith({ kind: 'stripDiacritics', fields: ['album', 'title'] })
   })
 
+  it('broken Czech characters are named with one example and a fix, never repaired on their own', async () => {
+    const mojibake = {
+      fields: ['title' as const],
+      count: 4,
+      byField: [{ field: 'title' as const, count: 4 }],
+      strong: true,
+      samples: [{ field: 'title' as const, before: 'Tasmánský èert', after: 'Tasmánský čert' }],
+    }
+    const { root, fake } = await mountPanel(fakeState({ ...PANEL_VIEW, mojibake }))
+    expect(root.textContent).toContain(
+      'Broken Czech characters in: Title, for example “Tasmánský èert” should be “Tasmánský čert”.',
+    )
+    await press(root, 'Write tags…')
+    await press(root, 'Write tags')
+    expect(fake.textTool).not.toHaveBeenCalled()
+    await press(root, 'Fix Czech characters')
+    expect(fake.textTool).toHaveBeenCalledWith({
+      kind: 'text',
+      fields: [],
+      mojibakeFields: ['title'],
+      stripTrailingDot: false,
+      padNumbers: null,
+      greekToLatin: false,
+      removeDiacritics: false,
+      normalizeUnicode: false,
+    })
+  })
+
+  it('a weak sign (one value, no control character) is not offered unasked', async () => {
+    const mojibake = {
+      fields: ['title' as const],
+      count: 1,
+      byField: [{ field: 'title' as const, count: 1 }],
+      strong: false,
+      samples: [{ field: 'title' as const, before: 'très', after: 'trčs' }],
+    }
+    const { root } = await mountPanel(fakeState({ ...PANEL_VIEW, mojibake }))
+    expect(root.textContent).not.toContain('Broken Czech characters')
+  })
+
   it('would_drop_dialog_write_anyway_resends_with_allow', async () => {
     const fake = fakeState(PANEL_VIEW, [
       applyReport({ written: ['/b/01.mp3'], wouldDrop: [{ path: '/b/02.mp3', items: ['TSOP'] }] }),
@@ -193,6 +233,26 @@ describe('ApplyPanel', () => {
     expect(listed(root, 'Skipped, not written:')).toEqual(['02.mp3'])
   })
 
+  it('the Review list shows why the last write left files, and Repair cover marker fixes them and lists again', async () => {
+    const damaged = { type: 'damagedCoverMarker', data: { pictures: 1, repairable: true } } as const
+    const fake = {
+      ...fakeState(),
+      lastFailures: [
+        { path: '/b/02.m4a', error: damaged },
+        { path: '/b/03.m4a', error: damaged },
+      ],
+    }
+    const { root } = await mountPanel(fake)
+
+    await press(root, 'Write tags…')
+
+    expect(listed(root, 'Not written:')).toEqual(['2 files: the cover picture in the file has a damaged type marker'])
+    await press(root, 'Repair cover marker')
+    expect(fake.repairCoverMarkers).toHaveBeenCalledWith(['/b/02.m4a', '/b/03.m4a'])
+    expect(fake.changes).toHaveBeenCalledTimes(2)
+    expect(root.textContent).toContain('Repaired the cover marker in 0 files. Write again.')
+  })
+
   it('failed_rows_listed', async () => {
     const fake = fakeState(PANEL_VIEW, [
       applyReport({
@@ -207,11 +267,11 @@ describe('ApplyPanel', () => {
     await press(root, 'Write tags…')
     await press(root, 'Write tags')
     expect(listed(root, 'Not written:')).toEqual([
-      '02.mp3: the file couldn’t be opened or saved',
-      '03.mp3: its tags couldn’t be read',
+      '02.mp3: the file couldn’t be opened or saved (denied)',
+      '03.mp3: its tags couldn’t be read (bad)',
     ])
-    // The OS message stays out of the UI.
-    expect(root.textContent).not.toContain('denied')
+    // An unknown failure shows the library's own message, so the user can say what went wrong.
+    expect(root.textContent).toContain('denied')
   })
 
   it('a file changed on disk is listed, and Read the files again asks before dropping edits', async () => {

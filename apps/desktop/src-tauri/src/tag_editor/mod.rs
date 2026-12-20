@@ -17,9 +17,13 @@ pub(crate) mod history;
 pub(crate) mod last_apply;
 pub(crate) mod menu_route;
 pub(crate) mod playback;
+mod remote;
+mod remote_write;
 mod removals;
+pub(crate) mod repair;
 pub(crate) mod replace_presets;
 pub(crate) mod session;
+mod session_layout;
 pub(crate) mod side_files;
 pub(crate) mod sort;
 pub(crate) mod text_tools;
@@ -54,6 +58,10 @@ mod last_apply_test;
 #[cfg(test)]
 mod playback_test;
 #[cfg(test)]
+mod remote_test;
+#[cfg(test)]
+mod repair_test;
+#[cfg(test)]
 mod replace_presets_test;
 #[cfg(test)]
 mod session_disc_test;
@@ -65,6 +73,10 @@ mod side_files_book_test;
 mod side_files_test;
 #[cfg(test)]
 mod sort_test;
+#[cfg(test)]
+mod text_chapter_test;
+#[cfg(test)]
+mod text_mojibake_test;
 #[cfg(test)]
 mod text_tools_test;
 #[cfg(test)]

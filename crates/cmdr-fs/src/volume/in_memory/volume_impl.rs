@@ -609,6 +609,9 @@ impl Volume for InMemoryVolume {
             .await;
             if result.is_ok() {
                 self.patch_renamed_at(&self.normalize(from), &self.normalize(to)).await;
+                if let Some(lost_reply) = &self.rename_fails_after_landing {
+                    return Err(lost_reply.clone());
+                }
             }
             result
         })
@@ -780,6 +783,9 @@ impl Volume for InMemoryVolume {
         Box::pin(async move {
             if self.read_range_unsupported {
                 return Err(VolumeError::NotSupported);
+            }
+            if let Some(delay) = self.range_read_delay {
+                crate::rt::time::sleep(delay).await;
             }
             let normalized = self.normalize(path);
             self.record_read_range(offset, len);

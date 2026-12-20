@@ -176,6 +176,10 @@ pub struct InMemoryVolume {
     /// `AlreadyExists`" need a rename that fails some OTHER way. Default `None`.
     /// Set via [`Self::with_rename_failing`].
     rename_failure: Option<VolumeError>,
+    /// Set via [`Self::with_rename_landing_then_failing`].
+    rename_fails_after_landing: Option<VolumeError>,
+    /// Set via [`Self::with_range_read_delay`].
+    range_read_delay: Option<std::time::Duration>,
     rename_to_failing: RwLock<HashSet<PathBuf>>, // [`Self::set_rename_to_failing`]
     /// When `true`, [`Volume::create_directory`] returns `NotFound` for the path it
     /// was handed instead of creating it. Models a backend that can't ADDRESS the
@@ -296,6 +300,8 @@ impl InMemoryVolume {
             capacity: None,
             pane_patches: None,
             rename_failure: None,
+            rename_fails_after_landing: None,
+            range_read_delay: None,
             rename_to_failing: RwLock::new(HashSet::new()),
             create_directory_not_found: false,
             composes_new_names: false,

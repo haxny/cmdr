@@ -11,6 +11,8 @@ import type { TagStateError } from './tag-editor-state.svelte'
 
 export interface ApplyOutcome {
   written: number
+  /** Of the files written, how many had a damaged cover marker that the write repaired by itself. */
+  repairedCovers: number
   /** Not written, with why. */
   failed: FailedRow[]
   /** Not written: the file changed on disk since it was read. */
@@ -148,6 +150,7 @@ export function outcomeOf(reports: readonly TagApplyReport[]): ApplyOutcome {
   const latest = new Map<string, FileStatus>(reports.flatMap(statusesOf))
   const outcome: ApplyOutcome = {
     written: 0,
+    repairedCovers: 0,
     failed: [],
     changedOnDisk: [],
     skipped: [],
@@ -155,9 +158,12 @@ export function outcomeOf(reports: readonly TagApplyReport[]): ApplyOutcome {
     sideFilesWritten: [],
     sideFilesNotWritten: [],
   }
+  const repaired = new Set(reports.flatMap((report) => report.repairedCovers))
   for (const [path, status] of latest) {
-    if (status.kind === 'written') outcome.written += 1
-    else if (status.kind === 'failed') outcome.failed.push(status.row)
+    if (status.kind === 'written') {
+      outcome.written += 1
+      if (repaired.has(path)) outcome.repairedCovers += 1
+    } else if (status.kind === 'failed') outcome.failed.push(status.row)
     else if (status.kind === 'changedOnDisk') outcome.changedOnDisk.push(path)
     else if (status.kind === 'sideWritten') outcome.sideFilesWritten.push(path)
     else if (status.kind === 'sideNotWritten') outcome.sideFilesNotWritten.push(path)
@@ -174,16 +180,66 @@ const FAILURE_KEYS: Readonly<Record<TagError['type'], MessageKey>> = {
   badDate: 'multiRename.tags.write.error.badDate',
   wouldDrop: 'multiRename.tags.write.error.wouldDrop',
   unwritableExtra: 'multiRename.tags.write.error.unwritableExtra',
+  damagedCoverMarker: 'multiRename.tags.write.error.damagedCover',
 }
 
-/** Why a file wasn't written, by the error's kind (its OS message stays out of the UI). */
+/** The same reasons with the library's own message, for a failure the app has no plain wording for. */
+const DETAIL_KEYS: Readonly<Partial<Record<TagError['type'], MessageKey>>> = {
+  io: 'multiRename.tags.write.error.ioDetail',
+  parse: 'multiRename.tags.write.error.parseDetail',
+  write: 'multiRename.tags.write.error.writeDetail',
+}
+
+/**
+ * Why a file wasn't written, by the error's kind. A kind the app can word plainly (a damaged cover marker, a bad date)
+ * gets its own sentence; an unknown one (a parse, write, or I/O failure) shows the library's raw message after it.
+ */
 export function failureKey(error: TagError): MessageKey {
+  if (error.type === 'damagedCoverMarker' && !error.data.repairable)
+    return 'multiRename.tags.write.error.damagedCoverUnclear'
+  if (detailOf(error) !== null) return DETAIL_KEYS[error.type] ?? FAILURE_KEYS[error.type]
   return FAILURE_KEYS[error.type]
 }
 
-/** What `failureKey`'s message names: a bad date shows the date, so the user knows what to correct. */
+/** The library's own message of a parse, write, or I/O failure; `null` when it has none or the kind carries none. */
+function detailOf(error: TagError): string | null {
+  const text = error.type === 'parse' || error.type === 'write' ? error.data : error.type === 'io' ? error.data[1] : ''
+  return text.trim() === '' ? null : text
+}
+
+/** What `failureKey`'s message names: a bad date shows the date, so the user knows what to correct; others their message. */
 export function failureParams(error: TagError): Record<string, string> {
-  return error.type === 'badDate' ? { date: error.data } : {}
+  if (error.type === 'badDate') return { date: error.data }
+  const detail = detailOf(error)
+  return detail === null ? {} : { detail }
+}
+
+/** Files not written for one and the same reason (the same worded sentence). */
+export interface FailureGroup {
+  key: MessageKey
+  params: Record<string, string>
+  rows: FailedRow[]
+}
+
+/** The failed files grouped by identical reason, in the order each reason first appeared. */
+export function groupFailures(failed: readonly FailedRow[]): FailureGroup[] {
+  const groups = new Map<string, FailureGroup>()
+  for (const row of failed) {
+    const key = failureKey(row.error)
+    const params = failureParams(row.error)
+    const id = JSON.stringify([key, params])
+    const group = groups.get(id)
+    if (group) group.rows.push(row)
+    else groups.set(id, { key, params, rows: [row] })
+  }
+  return [...groups.values()]
+}
+
+/** The files a "Repair cover marker" can fix: refused for a damaged marker on pictures that are clearly JPEG or PNG. */
+export function repairablePaths(failed: readonly FailedRow[]): string[] {
+  return failed
+    .filter((row) => row.error.type === 'damagedCoverMarker' && row.error.data.repairable)
+    .map((row) => row.path)
 }
 
 export function fileNameOf(path: string): string {

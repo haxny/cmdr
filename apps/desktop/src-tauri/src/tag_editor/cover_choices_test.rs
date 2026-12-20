@@ -35,6 +35,7 @@ fn loaded(cover: Option<Cover>) -> Entry {
         edited: tags,
         duration_ms: None,
         fingerprint: None,
+        damaged_cover: false,
     }))
 }
 

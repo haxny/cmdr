@@ -7,7 +7,7 @@ store's lock. Without `restart` an existing tag session comes back with its edit
 Every other call runs under the lock on in-memory tags and first drops entries that left the layout.
 
 Guaranteed: the file set is the one at `open` (Multi-Rename's names are fixed per session, a reorder only changes the
-order); each file has a `Fingerprint` (size, mtime, inode, ctime) taken before its read, and (in tests)
+order); each file has a `Fingerprint` (size, mtime, inode compared; ctime recorded but not compared, since macOS bumps it on any xattr change and every untouched file then looked changed) taken before its read, and (in tests)
 `unchanged_on_disk` tells whether it still holds (stat'ed outside the lock); after the app's own write `mark_written`
 makes the written tags the disk copy and takes a fresh fingerprint; closing or evicting the rename session closes the
 tag session (hooks in `multi_rename/session.rs`), and a `NoSession` answer removes a leftover one. Not done: nothing
@@ -122,8 +122,15 @@ re-reads or follows a file that something else renamed.
   session, `PlayerUnavailable` when nothing could start.
 - **Text tools run in the app.** `text_tools.rs` builds on `multi_rename::{mask, transform}` (`Mask`, `Transform`,
   `Replace`), which `cmdr-tags` can't depend on; they validate first, change nothing on a bad pattern, never strip
-  diacritics, and take a scope like every other tool. Format into a multi-value field keeps a lone `[=tag.composer]`-style
-  mask's values as separate values (`lone_tag_source`) and splits any other rendered text on `;`.
+  diacritics, and take a scope like every other tool. The `Text` tool runs the Czech repair first (`mojibake_fields`, a
+  list apart from `fields`: Comment and Description get repaired too, while the other options leave them), then
+  Greek, diacritics, NFC. `view.mojibake` (`MojibakeSummary`, `cmdr_tags::mojibake_report` over the edited values) feeds
+  the Apply panel's notice (only when `strong`) and the Clean up preview; the repair is one undo step like any edit. `ReplaceStep` (and `Replace`, `Text`) take `strip_trailing_dot` and
+  `pad_numbers` (`cmdr_tags::tools::PadNumbers`), both `#[serde(default)]` so a list saved earlier still loads; a step
+  with an empty search only strips or pads. Built-in seeds are append-only (`SEEDS`): the chapter list is the second, an
+  existing install gets it once (`seedVersion` 1 → 2).
+  Format into a multi-value field keeps a lone `[=tag.composer]`-style mask's values as separate values
+  (`lone_tag_source`) and splits any other rendered text on `;`.
 - **`Cover.data` is `Arc<[u8]>`** so the on-disk and edited tags and every file given one cover share the bytes.
 - **Covers are hashed once per read, never per view.** `Loaded::cover_key` is taken in `read_entry` and, for a cover new
   to the session, in `store` (once per shared buffer, however many files get it); `view::build` and `same_cover` compare
@@ -227,6 +234,21 @@ lossy form, so a skip may cover two files whose names differ only in invalid byt
 **Known gap.** A media read already in flight when the write lands may store the old facts; the next listing change
 (the write moves the file's mtime) queues it again.
 
+## Damaged cover marker
+
+- **Early notice** (`Loaded::damaged_cover`, `TagEditorView::damaged_covers`): a local read of an MP4 that shows no
+  cover also walks the file's box headers (`cmdr_tags::has_damaged_cover_marker`: a few small reads, no picture), so the
+  Tags window says on open how many files have a damaged cover marker and an unset edited cover (a new cover replaces
+  the damaged picture, so that file leaves the count). The walk is followed by one lenient parse, as the write makes. A remote read doesn't look (a walk is round
+  trips per file, over a share), so a share's files are only found at the write. `mark_written` takes the flag from the
+  re-read.
+- **Auto-repair on write** (`apply.rs`): `write_each` and `write_remote` call `write_tags_repairing`, so a file whose
+  only blocker is a repairable damaged marker is repaired and written in the same atomic pass, with the fingerprint
+  check, the strict read-back and the undo record (taken before the write; its snapshot holds the hidden picture) as for
+  any write. `TagApplyReport::repaired_covers` lists those files (a subset of `written`); the status line and the Write
+  dialog say so. Unrepairable files stay `failed` with `DamagedCoverMarker { repairable: false }`.
+- **The Repair button** (`repair.rs`) stays for files nothing else changes. Local files only.
+
 ## The last write, and quitting
 
 - **The last write per folder** (`last_apply.rs`): `apply` records each report into the folder's last write under the
@@ -296,9 +318,39 @@ lossy form, so a skip may cover two files whose names differ only in invalid byt
   Unreadable rows are never written and count in no summary.
 - **A drop's read is stall-watched and the edit follows only its awaited answer** (`set_from_path_within`): a late
   read from a hung mount must never set a cover afterwards. Same split for a pasted TIFF's conversion.
-- **❌ No file read under `SESSIONS`' lock**; ❌ never log paths or tag values.
+- **❌ No file read under `SESSIONS`' lock**; ❌ never log a path, error message, or tag value unmarked (`LogPrivate`, `activity.rs`); every refusal and every file not written logs at `warn`, files of one reason after the first three as `[+N identical suppressed]`.
 - **Record before write**: `apply` records the old tags first, then seals the record to the files written with their
   post-write `Fingerprint`, so undo touches exactly those, and only while unchanged (never a file renamed onto the
   path). `WouldDrop` is never auto-accepted. Lock order: the store is outermost (`undo.rs`).
 - `diacritics` only reports, it never strips; `bad_dates` flags a Date the writer would refuse (`date_is_writable`).
 - `sort.rs`: a stored sort stands only while the tracks still are in the order it made (`sorted_tracks`); `reorder` records it after `set_order` succeeds and only if the tracks still match, so a failed or raced sort claims nothing and a Multi-Rename move clears it. `ordered` keeps a reopen from re-sorting a hand-moved order.
+
+## Files on a volume `std::fs` doesn't reach (SMB, SFTP, ...)
+
+Decision/Why: the Tags window once listed such a session's files only when `supports_local_fs_access()` held, so a share
+read over the app's own session (`SmbVolume` answers `false`) opened with 0 tracks and no word why (2026-11-17 log,
+`sorted 0 tracks`). Now `session_layout.rs` picks a `Source`: local `std::fs`, `Remote(volume)`, or `Unavailable`.
+
+- **Read** (`remote.rs`): stat for size and `Fingerprint::remote(size, mtime)`, then lofty over `BlockReader` (64 KiB
+  `read_range` blocks, fetch cap 32 MiB, time cap = the volume's I/O budget). Audio is never fetched; a refusal
+  is `ReadErrorCode::Unreachable` / `VolumeCantRead`.
+- **Write** (`remote_write.rs`, SMB only: `is_writable && supports_streaming && supports_atomic_replace_rename`):
+  stat and compare, download to a private scratch folder (cap 1 GiB, 4 MiB windows, 90 s each = the 50 KB/s floor, free space
+  checked first: twice the file plus 64 MiB), `write_tags` there (strict read-back), stat again, upload to
+  `<name>.cmdr-tmp-<id>` with `CreateNew` (budget: size over 50 KB/s plus 30 s, at most 30 min), `rename(force)`, stat for the new
+  fingerprint. A failed upload removes the temp name (a refusal is logged); the original stays. No undo record (the store
+  restores through `std::fs`), no side files, and playback and the cover-marker repair refuse a remote session (they
+  work by path, never through an OS mount).
+- **A replace that gets no answer is classified, not assumed**: after a rename timeout or transport fault the file is
+  stat'ed; still as read means the temp goes and the write is `Couldn't reach the server`; anything else is `Unsure`
+  ("may have been replaced; reopen") and the temp name is left alone, as the copy path's landing does.
+- **Limits of the fingerprint** (size + modified time in whole seconds, no inode): a rewrite of the same size within the
+  same second is not seen, and a server that reports no modified time is refused (`CantTell`). The rename that
+  replaces the file is the server's own, so ACLs, creation time, and attributes of the replaced file are not carried
+  (verified: not measured on a real share; follows from the temp being a new file).
+- A live upload keeps its temp's modified time moving, so the copy path's one-hour stale-temp reap
+  (`transfer/volume/cleanup.rs`) doesn't take it mid-upload; a leftover from a lost reply is ours to the reap after an hour.
+- Nothing cancels an apply today: the remote path takes a cancel flag (checked between windows, before the upload,
+  and in the upload's progress callback), and `apply` passes one that is never set.
+- `web content process terminated` in the log is `tauri-runtime-wry` logging at every webview creation, not a crash
+  (`tauri-runtime-wry-2.12.3/src/lib.rs:5054`; a real termination logs `webview reloaded`, zero in the logs).

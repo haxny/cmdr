@@ -2,6 +2,7 @@
 
 import { afterEach, describe, it, vi } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
+import type { TagEditorView } from '#lib/ipc/bindings.js'
 import TagToolDialogs from './TagToolDialogs.svelte'
 import type { TagToolId } from './tag-tools'
 import { asTags, fakeRunScoped, fakeTags } from './tag-tools-panel.test-helper'
@@ -27,7 +28,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function mountTool(open: TagToolId): Promise<HTMLElement> {
+async function mountTool(open: TagToolId, fake = fakeTags()): Promise<HTMLElement> {
   const root = document.createElement('div')
   document.body.appendChild(root)
   const dialogs = mount(TagToolDialogs, {
@@ -38,7 +39,7 @@ async function mountTool(open: TagToolId): Promise<HTMLElement> {
       trackCount: 3,
       selectedCount: 1,
       extras: ['TXXX:MOOD'],
-      state: asTags(fakeTags()),
+      state: asTags(fake),
       runScoped: fakeRunScoped(),
       scopeKey: 'k',
       onTool: () => {},
@@ -54,6 +55,23 @@ async function mountTool(open: TagToolId): Promise<HTMLElement> {
 }
 
 describe('TagToolDialogs a11y', () => {
+  it('cleanUp with the Czech repair ticked and its before and after list has no violations', async () => {
+    const fake = fakeTags()
+    fake.view = {
+      mojibake: {
+        fields: ['title'],
+        count: 2,
+        byField: [{ field: 'title', count: 2 }],
+        strong: true,
+        samples: [{ field: 'title', before: 'èert', after: 'čert' }],
+      },
+    } as unknown as TagEditorView
+    const body = await mountTool('cleanUp', fake)
+    body.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click()
+    await tick()
+    await expectNoA11yViolations(body)
+  })
+
   it.each(['replace', 'format', 'fromName', 'case', 'cleanUp', 'extras', 'clearField'] as const)(
     '%s has no violations',
     async (open) => {

@@ -12,6 +12,8 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
+use cmdr_tags::tools::{PadNumbers, PadScope};
+
 use super::text_tools::ReplaceStep;
 use crate::ignore_poison::IgnorePoison;
 use crate::state_recovery::{StateFile, StateRead};
@@ -96,10 +98,16 @@ struct Seed {
     build: fn() -> Vec<ReplaceStep>,
 }
 
-const SEEDS: &[Seed] = &[Seed {
-    name: "Czech part words → numbers",
-    build: czech_part_steps,
-}];
+const SEEDS: &[Seed] = &[
+    Seed {
+        name: "Czech part words → numbers",
+        build: czech_part_steps,
+    },
+    Seed {
+        name: "Kapitola N. - část M. - X → Kapitola NN X - MM",
+        build: chapter_part_steps,
+    },
+];
 
 /// Czech ordinals 1..=20, each in its masculine and feminine form, with and without diacritics.
 const ORDINALS: [&str; 20] = [
@@ -144,6 +152,8 @@ fn czech_part_steps() -> Vec<ReplaceStep> {
             case_sensitive: false,
             first_only: false,
             regex: true,
+            strip_trailing_dot: false,
+            pad_numbers: None,
         })
         .collect();
     steps.push(ReplaceStep {
@@ -153,8 +163,63 @@ fn czech_part_steps() -> Vec<ReplaceStep> {
         case_sensitive: false,
         first_only: false,
         regex: true,
+        strip_trailing_dot: false,
+        pad_numbers: None,
     });
     steps
+}
+
+/// `Kapitola 2. - část 1. - Tasmánský čert, klaun a Švédka.` → `Kapitola 02 Tasmánský čert, klaun a Švédka - 01` and
+/// `Kapitola 11. - Poprava a Birgitta se svléká` → `Kapitola 11 Poprava a Birgitta se svléká` on Title: a closing dot
+/// goes (an ellipsis stays), the chapter number moves out of its dot and the part number to the end after a hyphen
+/// (`část` also without its háček, any case), then every number is padded to two digits (`1` → `01`, `10` stays), as a
+/// one-shot step on the value. Diacritics stay: Clean up's Remove diacritics comes after this list (and the Czech
+/// repair before it, for titles read as `èást`), which gives `Kapitola 02 Tasmansky cert, klaun a Svedka - 01`.
+///
+/// Only the two regex steps are specific to `Kapitola N` titles. The first step (closing dot) and the last (pad) run on
+/// EVERY Title in scope, so `Úvod.` loses its dot and `Track 5` becomes `Track 05`: select the chapter tracks first.
+fn chapter_part_steps() -> Vec<ReplaceStep> {
+    let title = || Some(vec![cmdr_tags::TagField::Title]);
+    let regex_step = |search: &str, replace: &str| ReplaceStep {
+        fields: title(),
+        search: search.to_string(),
+        replace: replace.to_string(),
+        case_sensitive: false,
+        first_only: false,
+        regex: true,
+        strip_trailing_dot: false,
+        pad_numbers: None,
+    };
+    vec![
+        ReplaceStep {
+            fields: title(),
+            search: String::new(),
+            replace: String::new(),
+            case_sensitive: false,
+            first_only: false,
+            regex: false,
+            strip_trailing_dot: true,
+            pad_numbers: None,
+        },
+        regex_step(
+            r"^\s*Kapitola\s+(\d+)\.?\s*[-–]\s*[čc][áa]st\s+(\d+)\.?\s*[-–]\s*(.+?)\s*$",
+            "Kapitola $1 $3 - $2",
+        ),
+        regex_step(r"^\s*Kapitola\s+(\d+)\.?\s*[-–]\s*(.+?)\s*$", "Kapitola $1 $2"),
+        ReplaceStep {
+            fields: title(),
+            search: String::new(),
+            replace: String::new(),
+            case_sensitive: false,
+            first_only: false,
+            regex: false,
+            strip_trailing_dot: false,
+            pad_numbers: Some(PadNumbers {
+                digits: 2,
+                scope: PadScope::Field,
+            }),
+        },
+    ]
 }
 
 /// Adds the built-ins this list hasn't taken yet (those past its `seed_version`), skipping a name the

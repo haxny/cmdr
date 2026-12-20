@@ -18,6 +18,8 @@ fn replace(fields: &[TagField], search: &str, with: &str) -> TagTextTool {
         case_sensitive: false,
         first_only: false,
         regex: false,
+        strip_trailing_dot: false,
+        pad_numbers: None,
     }
 }
 
@@ -78,6 +80,8 @@ fn replace_regex_groups() {
         case_sensitive: false,
         first_only: false,
         regex: true,
+        strip_trailing_dot: false,
+        pad_numbers: None,
     };
     let view = run(&id, tool, None).expect("replaces");
     assert_eq!(titles(&view), vec![Some("Predmluva"), Some("Konec"), Some("Gamma")]);
@@ -98,6 +102,8 @@ fn replace_case_insensitive_by_default() {
         case_sensitive: true,
         first_only: false,
         regex: false,
+        strip_trailing_dot: false,
+        pad_numbers: None,
     };
     let view = run(&id, sensitive, None).expect("replaces");
     assert_eq!(titles(&view)[1], Some("Beta"), "a case-sensitive search misses");
@@ -130,6 +136,8 @@ fn replace_multi_value_field_each_value() {
         case_sensitive: false,
         first_only: true,
         regex: false,
+        strip_trailing_dot: false,
+        pad_numbers: None,
     };
     let view = run(&id, tool, None).expect("replaces");
     assert_eq!(
@@ -222,6 +230,8 @@ fn bad_regex_is_typed() {
         case_sensitive: false,
         first_only: false,
         regex: true,
+        strip_trailing_dot: false,
+        pad_numbers: None,
     };
     assert_eq!(run(&id, tool, None), Err(TagEditorError::BadRegex));
     assert_eq!(
@@ -327,6 +337,9 @@ fn lone_tag_source_names_only_a_whole_multi_value_mask() {
 fn text(fields: &[TagField], greek: bool, diacritics: bool, nfc: bool) -> TagTextTool {
     TagTextTool::Text {
         fields: fields.to_vec(),
+        mojibake_fields: vec![],
+        strip_trailing_dot: false,
+        pad_numbers: None,
         greek_to_latin: greek,
         remove_diacritics: diacritics,
         normalize_unicode: nfc,
@@ -441,6 +454,8 @@ fn step(search: &str, with: &str) -> super::text_tools::ReplaceStep {
         case_sensitive: false,
         first_only: false,
         regex: false,
+        strip_trailing_dot: false,
+        pad_numbers: None,
     }
 }
 

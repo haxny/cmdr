@@ -49,6 +49,7 @@ fn loaded(pairs: &[(TagField, &str)], duration_ms: Option<u64>) -> Loaded {
         duration_ms,
         cover_key: None,
         fingerprint: None,
+        damaged_cover: false,
     }
 }
 

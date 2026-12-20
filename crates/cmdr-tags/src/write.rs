@@ -80,7 +80,27 @@ pub struct WriteOptions {
 /// [`TagError::Parse`] rather than vanishing from the saved file), and the saved copy must
 /// read back as exactly the intended tags before it replaces the original.
 pub fn write_tags(path: &Path, tags: &FileTags, opts: &WriteOptions) -> Result<(), TagError> {
-    write_with(path, tags, opts, None)
+    write_with(path, tags, opts, None, false).map(|_| ())
+}
+
+/// What [`write_tags_repairing`] did besides writing the tags.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WriteOutcome {
+    /// Cover pictures whose damaged type marker the write repaired (0 or 1 per file).
+    pub repaired_covers: u32,
+}
+
+/// [`write_tags`], except that an MP4 whose only blocker is one `covr` picture with a damaged type
+/// marker (clearly a JPEG or PNG; see `damaged_cover`) is written anyway: the picture, bytes
+/// unchanged, goes back into the file under a proper marker as part of the same safe overwrite
+/// (so the same strict read-back checks it), as long as the edit doesn't set or remove the cover
+/// itself. Anything else the plain write refuses stays refused, with the same error.
+///
+/// # Errors
+///
+/// As [`write_tags`].
+pub fn write_tags_repairing(path: &Path, tags: &FileTags, opts: &WriteOptions) -> Result<WriteOutcome, TagError> {
+    write_with(path, tags, opts, None, true).map(|repaired_covers| WriteOutcome { repaired_covers })
 }
 
 /// Writes a snapshot back as it was: `tags` (totals included; `raw`'s totals for a total field
@@ -98,7 +118,7 @@ pub(crate) fn restore_tags(
         disc_total: raw.disc_total,
         allow_frame_loss,
     };
-    write_with(path, tags, &opts, raw.conductor.as_deref())
+    write_with(path, tags, &opts, raw.conductor.as_deref(), false).map(|_| ())
 }
 
 impl Default for WriteOptions {
@@ -113,8 +133,15 @@ impl Default for WriteOptions {
 }
 
 /// [`write_tags`], plus a `TPE3` to write on MP3 (`None` leaves the file's, or for an
-/// audiobook removes it).
-fn write_with(path: &Path, tags: &FileTags, opts: &WriteOptions, conductor: Option<&str>) -> Result<(), TagError> {
+/// audiobook removes it). With `repair`, a lone repairable damaged cover picture is kept and
+/// repaired instead of refused; answers how many covers that repaired.
+fn write_with(
+    path: &Path,
+    tags: &FileTags,
+    opts: &WriteOptions,
+    conductor: Option<&str>,
+    repair: bool,
+) -> Result<u32, TagError> {
     let format = format_of_path(path)?;
     let tags = &match format {
         AudioFormat::Flac | AudioFormat::OggVorbis | AudioFormat::Opus => upper_extra_keys(tags),
@@ -153,12 +180,50 @@ fn write_with(path: &Path, tags: &FileTags, opts: &WriteOptions, conductor: Opti
                 ..RawTags::default()
             };
             let v23 = LoftyWriteOptions::new().use_id3v23(true);
-            save_safely(path, |out| save(&id3, out, v23, format, &expected, &raw))
+            save_safely(path, |out| save(&id3, out, v23, format, &expected, &raw)).map(|()| 0)
         }
         AudioFormat::Mp4 => {
-            let file = Mp4File::read_from(&mut source, parse).map_err(parse_error)?;
+            let (file, damage) = match Mp4File::read_from(&mut source, parse) {
+                Ok(file) => (file, None),
+                Err(error) => {
+                    let (file, damage) = parse_past_damaged_cover(path).ok_or_else(|| parse_error(error))?;
+                    (file, Some(damage))
+                }
+            };
             let mut ilst = file.ilst().cloned().unwrap_or_default();
             let current = read_ilst(&ilst);
+            let mut kept_cover;
+            let mut repaired = 0;
+            let mut tags = tags;
+            if let Some(damage) = &damage {
+                // Only a write that sets or removes the cover replaces the picture the strict parse
+                // refuses; any other would silently drop it, so it is refused (and can be repaired),
+                // unless the caller asked for the repair: then the picture itself is the cover to
+                // write, which puts it back under a proper marker.
+                if tags.cover == current.cover {
+                    let hidden = if repair && damage.repairable() && damage.pictures.len() == 1 {
+                        crate::damaged_cover::hidden_cover(path)
+                    } else {
+                        None
+                    };
+                    let Some(cover) = hidden else {
+                        return Err(damage.error());
+                    };
+                    kept_cover = tags.clone();
+                    kept_cover.cover = Some(cover);
+                    tags = &kept_cover;
+                    repaired = 1;
+                    log::debug!(
+                        target: "cmdr_tags::write",
+                        "Writing an MP4 and repairing its cover picture's damaged type marker in the same pass"
+                    );
+                } else {
+                    log::debug!(
+                        target: "cmdr_tags::write",
+                        "Writing an MP4 past a cover picture with a damaged type marker; the edit replaces it"
+                    );
+                }
+            }
             let hidden = hidden_items(&ilst_items(&ilst), &current)
                 .into_iter()
                 .chain(hidden_items(&ilst_total_items(&ilst), &current));
@@ -166,7 +231,7 @@ fn write_with(path: &Path, tags: &FileTags, opts: &WriteOptions, conductor: Opti
             write_ilst(&mut ilst, &current, tags, &values, opts)?;
             let expected = expected_tags(&current, tags, &values, opts, format, &read_ilst(&ilst))?;
             let raw = RawTags::default();
-            save_safely(path, |out| save(&ilst, out, defaults, format, &expected, &raw))
+            save_safely(path, |out| save(&ilst, out, defaults, format, &expected, &raw)).map(|()| repaired)
         }
         AudioFormat::Flac => {
             let mut file = FlacFile::read_from(&mut source, parse).map_err(parse_error)?;
@@ -183,19 +248,19 @@ fn write_with(path: &Path, tags: &FileTags, opts: &WriteOptions, conductor: Opti
             }
             let (comments, expected) = write_vorbis_family(&comments, tags, &values, opts, format)?;
             let raw = RawTags::default();
-            save_safely(path, |out| save(&comments, out, defaults, format, &expected, &raw))
+            save_safely(path, |out| save(&comments, out, defaults, format, &expected, &raw)).map(|()| 0)
         }
         AudioFormat::OggVorbis => {
             let file = VorbisFile::read_from(&mut source, parse).map_err(parse_error)?;
             let (comments, expected) = write_vorbis_family(file.vorbis_comments(), tags, &values, opts, format)?;
             let raw = RawTags::default();
-            save_safely(path, |out| save(&comments, out, defaults, format, &expected, &raw))
+            save_safely(path, |out| save(&comments, out, defaults, format, &expected, &raw)).map(|()| 0)
         }
         AudioFormat::Opus => {
             let file = OpusFile::read_from(&mut source, parse).map_err(parse_error)?;
             let (comments, expected) = write_vorbis_family(file.vorbis_comments(), tags, &values, opts, format)?;
             let raw = RawTags::default();
-            save_safely(path, |out| save(&comments, out, defaults, format, &expected, &raw))
+            save_safely(path, |out| save(&comments, out, defaults, format, &expected, &raw)).map(|()| 0)
         }
     }
 }
@@ -204,6 +269,14 @@ fn write_with(path: &Path, tags: &FileTags, opts: &WriteOptions, conductor: Opti
 /// can't decode fails the write instead of being dropped from the copy that gets saved.
 fn write_parse_options(format: AudioFormat) -> ParseOptions {
     parse_options(format).parsing_mode(ParsingMode::Strict)
+}
+
+/// The lenient parse of an MP4 the strict one refused, when the only thing it lost is `covr`
+/// pictures with a broken type marker (checked against the boxes themselves).
+fn parse_past_damaged_cover(path: &Path) -> Option<(Mp4File, crate::damaged_cover::CoverDamage)> {
+    let damage = crate::damaged_cover::find(path)?;
+    let file = crate::damaged_cover::lenient_parse(path, &damage)?;
+    Some((file, damage))
 }
 
 /// A strict parse doesn't search for an ID3v2 tag behind junk bytes before the audio; the

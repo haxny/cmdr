@@ -359,6 +359,20 @@ impl super::InMemoryVolume {
         self
     }
 
+    /// Makes [`Volume::rename`] DO the rename and then answer `error`: a rename whose reply was lost
+    /// (a timeout, a session that dropped after the server acted). A caller that treats the error as
+    /// "nothing happened" is wrong, which is what a test of its classification needs.
+    pub fn with_rename_landing_then_failing(mut self, error: crate::volume::VolumeError) -> Self {
+        self.rename_fails_after_landing = Some(error);
+        self
+    }
+
+    /// Makes every [`Volume::read_range`] answer only after `delay` (a slow or stalled link).
+    pub fn with_range_read_delay(mut self, delay: Duration) -> Self {
+        self.range_read_delay = Some(delay);
+        self
+    }
+
     /// Gives the volume `total_bytes` of room: free space is that minus what the
     /// files hold, read live, and a write that wouldn't fit is refused
     /// `StorageFull` before it reads a byte.

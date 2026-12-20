@@ -8,6 +8,7 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
     import TextInput from '#lib/ui/TextInput.svelte'
+    import { PLAIN_TEXT_ATTRS } from './plain-text-attrs'
     import { filterCountText } from './track-filter-text'
 
     interface Props {
@@ -58,7 +59,7 @@
         ariaLabel={tString('multiRename.tags.filter.label')}
         placeholder={tString('multiRename.tags.filter.placeholder')}
         autocomplete="off"
-        spellcheck={false}
+        {...PLAIN_TEXT_ATTRS}
         containerStyle="flex: 1; min-width: 0"
         oninput={(e: Event & { currentTarget: HTMLInputElement }) => { onChange(e.currentTarget.value) }}
         {onkeydown}

@@ -434,6 +434,14 @@ impl ReadError {
         }
     }
 
+    /// [`ReadError::from_io`] for an error that is only borrowed (a source noting its refusal as it passes it on).
+    pub fn from_io_ref(error: &std::io::Error) -> Self {
+        match error.get_ref().and_then(|inner| inner.downcast_ref::<Carried>()) {
+            Some(Carried(carried)) => carried.clone(),
+            None => Self::Io(error.to_string()),
+        }
+    }
+
     /// The `ReadError` carried anywhere in `error`'s source chain (a parser
     /// wrapping the byte source's refusal in its own error), or `Io` with the
     /// chain's text.

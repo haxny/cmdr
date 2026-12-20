@@ -35,6 +35,7 @@ import {
   undoTagApply,
   undoTagEdit,
   redoTagEdit,
+  repairTagCoverMarkers,
   useCoverForAll,
   type ApplyRequest,
   type CoverCandidate,
@@ -42,6 +43,7 @@ import {
   type FileChangeView,
   type NamePattern,
   type NamePreviewRow,
+  type RepairReport,
   type RestoreReport,
   type SideFileChange,
   type TagApplyReport,
@@ -52,6 +54,7 @@ import {
   type TagTool,
   type TrackSort,
 } from '#lib/tauri-commands/index.js'
+import type { FailedRow } from '#lib/ipc/bindings.js'
 import { outcomeOf } from './apply-outcome'
 import type { LastTagApply } from './last-tag-apply'
 import { replacing, sideFilesOn } from './side-files'
@@ -92,7 +95,14 @@ export interface ApplyOptions {
  * the wait, so nothing was listed or written.
  */
 export type WriteNowResult =
-  | { kind: 'done'; written: number; failed: number; changedOnDisk: number }
+  | {
+      kind: 'done'
+      written: number
+      repairedCovers: number
+      failed: number
+      changedOnDisk: number
+      failures: FailedRow[]
+    }
   | { kind: 'wouldDrop'; report: TagApplyReport; writtenAs: ContentKind; sideFiles: boolean }
   | { kind: 'refused'; error: TagStateError }
   | { kind: 'listFailed'; error: TagStateError }
@@ -119,6 +129,8 @@ export interface TagEditorState {
   readonly editing: boolean
   /** The last write Undo can reverse, or `null` when there's none. */
   readonly undoable: LastTagApply | null
+  /** The files the last write left unwritten with why (empty after a write that left none, or after a repair): the Review sheet lists them. */
+  readonly lastFailures: readonly FailedRow[]
   /** Fetches the view; when one is there already, fetches it again in the session's current order. */
   open(): Promise<void>
   /** Reads every file again, dropping every unwritten edit (after "changed on disk since it was read"). */
@@ -197,6 +209,11 @@ export interface TagEditorState {
    * and otherwise applies them with no frame loss and no skips.
    */
   writeNow(options?: WriteNowOptions): Promise<WriteNowResult>
+  /**
+   * Repairs the damaged cover marker of the files at `paths` (the MP4 files a write refused for it) and takes the view
+   * with the picture showing; pending edits stay. Clears the files it fixed from `lastFailures`.
+   */
+  repairCoverMarkers(paths: string[]): Promise<TagStateResult<RepairReport>>
   /** Writes the old tags of the last write back, the last apply first. A failure leaves the rest undoable. */
   undo(): Promise<TagUndoResult>
   close(): Promise<void>
@@ -217,6 +234,8 @@ export function createTagEditorState(sessionId: string): TagEditorState {
   let editsMade = 0
   /** The backend's last write of this folder, mirrored. */
   let last = $state.raw<LastTagApply | null>(null)
+  /** The last write's not-written files with why, for the Review sheet. */
+  let lastFailures = $state.raw<readonly FailedRow[]>([])
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping of pending promises, nothing renders from it
   const inFlight = new Set<Promise<unknown>>()
   let opening: Promise<void> | null = null
@@ -343,7 +362,21 @@ export function createTagEditorState(sessionId: string): TagEditorState {
       if (answer.ok) await refreshLast()
       return answer
     })
-    if (res.ok) await replaceView(() => openTagEditor(sessionId))
+    if (res.ok) {
+      // A "Write anyway" only re-sends the would-drop files: the earlier press's failures stay listed beside its own.
+      lastFailures = continues ? [...lastFailures, ...res.value.failed] : res.value.failed
+      await replaceView(() => openTagEditor(sessionId))
+    }
+    return res
+  }
+
+  async function repairCoverMarkers(paths: string[]): Promise<TagStateResult<RepairReport>> {
+    const res = await whileWriting(() => track(() => repairTagCoverMarkers(sessionId, paths), null))
+    if (res.ok) {
+      const { repaired } = res.value
+      lastFailures = lastFailures.filter((row) => !repaired.includes(row.path))
+      await replaceView(() => openTagEditor(sessionId))
+    }
     return res
   }
 
@@ -389,8 +422,10 @@ export function createTagEditorState(sessionId: string): TagEditorState {
     return {
       kind: 'done',
       written: outcome.written + outcome.sideFilesWritten.length,
+      repairedCovers: outcome.repairedCovers,
       failed: outcome.failed.length + outcome.sideFilesNotWritten.length,
       changedOnDisk: outcome.changedOnDisk.length,
+      failures: outcome.failed,
     }
   }
 
@@ -430,6 +465,10 @@ export function createTagEditorState(sessionId: string): TagEditorState {
     get undoable() {
       return undoableWrite()
     },
+    get lastFailures() {
+      return lastFailures
+    },
+    repairCoverMarkers,
     open,
     edit: (batch) => editView(() => editTags(sessionId, batch)),
     async undoEdit() {
@@ -507,6 +546,7 @@ export function createTagEditorState(sessionId: string): TagEditorState {
     },
     reload: async () => {
       editsMade += 1
+      lastFailures = []
       await replaceView(() => openTagEditor(sessionId, true))
     },
     async close() {

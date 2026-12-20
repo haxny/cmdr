@@ -2,12 +2,15 @@
  * The tag tools' dialogs: each sends its exact tool, Renumber and Remove extras follow the tag canon, Case and Clear
  * start on the field the user was on, and the one-press tools close their dialog once run.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tick } from 'svelte'
-import type { TagField } from '#lib/ipc/bindings.js'
+import type { TagEditorView, TagField } from '#lib/ipc/bindings.js'
 import TagToolDialogs from './TagToolDialogs.svelte'
 import type { TagToolId } from './tag-tools'
 import { DIACRITICS_FIELDS } from './tag-tools'
+import { TAG_FIELDS } from './field-labels'
 import { mountInto } from './tag-cell.test-helper'
 import { SCOPE, asTags, boxNamed, buttonNamed, fakeRunScoped, fakeTags } from './tag-tools-panel.test-helper'
 
@@ -33,13 +36,20 @@ afterEach(() => {
 
 async function mountTool(
   open: TagToolId,
-  over: { trackCount?: number; extras?: string[]; field?: TagField | null; selectedCount?: number } = {},
+  over: {
+    trackCount?: number
+    extras?: string[]
+    field?: TagField | null
+    selectedCount?: number
+    view?: TagEditorView
+  } = {},
 ) {
   const onTool = vi.fn()
   const onClear = vi.fn()
   const onClose = vi.fn()
   const runScoped = fakeRunScoped()
   const fake = fakeTags()
+  if (over.view !== undefined) fake.view = over.view
   const mounted = await mountInto(TagToolDialogs, {
     open,
     field: over.field ?? null,
@@ -66,6 +76,18 @@ async function click(text: string): Promise<void> {
   if (!target) throw new Error(`no button ${text}`)
   target.click()
   await tick()
+}
+
+function viewWithMojibake(count: number): TagEditorView {
+  return {
+    mojibake: {
+      fields: count === 0 ? [] : ['title'],
+      count,
+      byField: count === 0 ? [] : [{ field: 'title', count }],
+      strong: count > 0,
+      samples: count === 0 ? [] : [{ field: 'title', before: 'Tasmánský èert', after: 'Tasmánský čert' }],
+    },
+  } as unknown as TagEditorView
 }
 
 describe('TagToolDialogs', () => {
@@ -110,6 +132,9 @@ describe('TagToolDialogs', () => {
       {
         kind: 'text',
         fields: [...DIACRITICS_FIELDS],
+        mojibakeFields: [],
+        stripTrailingDot: false,
+        padNumbers: null,
         greekToLatin: false,
         removeDiacritics: true,
         normalizeUnicode: false,
@@ -130,6 +155,9 @@ describe('TagToolDialogs', () => {
       {
         kind: 'text',
         fields: [...DIACRITICS_FIELDS],
+        mojibakeFields: [],
+        stripTrailingDot: false,
+        padNumbers: null,
         greekToLatin: true,
         removeDiacritics: true,
         normalizeUnicode: true,
@@ -154,9 +182,186 @@ describe('TagToolDialogs', () => {
     await tick()
     await click('Run')
     expect(fake.textTool).toHaveBeenCalledWith(
-      { kind: 'text', fields: ['comment'], greekToLatin: false, removeDiacritics: true, normalizeUnicode: false },
+      {
+        kind: 'text',
+        fields: ['comment'],
+        mojibakeFields: [],
+        stripTrailingDot: false,
+        padNumbers: null,
+        greekToLatin: false,
+        removeDiacritics: true,
+        normalizeUnicode: false,
+      },
       SCOPE,
     )
+  })
+
+  it('Clean up’s Strip trailing dot and Pad numbers go in the same run, before the diacritics step', async () => {
+    const { fake } = await mountTool('cleanUp')
+    boxNamed(document.body, 'Strip trailing dot').click()
+    boxNamed(document.body, 'Pad numbers to N digits').click()
+    await tick()
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(
+      {
+        kind: 'text',
+        fields: [...DIACRITICS_FIELDS],
+        mojibakeFields: [],
+        stripTrailingDot: true,
+        padNumbers: { digits: 2, scope: 'field' },
+        greekToLatin: false,
+        removeDiacritics: true,
+        normalizeUnicode: false,
+      },
+      SCOPE,
+    )
+  })
+
+  it('Clean up’s Fix broken Czech characters runs first on all fields, with a before and after preview', async () => {
+    const { fake } = await mountTool('cleanUp', { view: viewWithMojibake(2) })
+    await tick()
+    expect(boxNamed(document.body, 'Fix broken Czech characters').checked).toBe(true)
+    expect(document.querySelector('[aria-label="Before and after"]')?.textContent).toContain('Tasmánský èert')
+    expect(document.querySelector('[aria-label="Before and after"]')?.textContent).toContain('Tasmánský čert')
+    expect(document.body.textContent).toContain('2 values would change')
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(
+      {
+        kind: 'text',
+        fields: [...DIACRITICS_FIELDS],
+        mojibakeFields: [...TAG_FIELDS],
+        stripTrailingDot: false,
+        padNumbers: null,
+        greekToLatin: false,
+        removeDiacritics: true,
+        normalizeUnicode: false,
+      },
+      SCOPE,
+    )
+  })
+
+  it('Clean up ticks the Czech repair itself when the tags look broken, says why, and Run sends it ahead of Remove diacritics', async () => {
+    const view = {
+      mojibake: {
+        fields: ['title'],
+        count: 1,
+        byField: [{ field: 'title', count: 1 }],
+        strong: false,
+        samples: [
+          {
+            field: 'title',
+            before: 'Kapitola 2. - èást 1. - Tasmánský èert',
+            after: 'Kapitola 2. - část 1. - Tasmánský čert',
+          },
+        ],
+      },
+    } as unknown as TagEditorView
+    const { fake } = await mountTool('cleanUp', { view })
+    await tick()
+    expect(boxNamed(document.body, 'Fix broken Czech characters').checked).toBe(true)
+    expect(document.body.textContent).toContain('Ticked for you')
+    expect(document.body.textContent).toContain('Kapitola 2. - èást 1. - Tasmánský èert')
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(
+      expect.objectContaining({ mojibakeFields: [...TAG_FIELDS], removeDiacritics: true }),
+      SCOPE,
+    )
+  })
+
+  it('Clean up ticks nothing for tags without broken Czech characters', async () => {
+    await mountTool('cleanUp', { view: viewWithMojibake(0) })
+    await tick()
+    expect(boxNamed(document.body, 'Fix broken Czech characters').checked).toBe(false)
+    expect(document.body.textContent).not.toContain('Ticked for you')
+  })
+
+  it('Unticking the repair on broken text asks once at Run, then runs on the second press', async () => {
+    const { fake } = await mountTool('cleanUp', { view: viewWithMojibake(2) })
+    await tick()
+    boxNamed(document.body, 'Fix broken Czech characters').click()
+    await tick()
+    await click('Run')
+    expect(fake.textTool).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('You turned the Czech repair off')
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(expect.objectContaining({ mojibakeFields: [] }), SCOPE)
+  })
+
+  it('the preview counts one chosen field alone', async () => {
+    const view = viewWithMojibake(3)
+    const { fake } = await mountTool('cleanUp', { field: 'album', view })
+    await tick()
+    expect(fake).toBeDefined()
+    boxNamed(document.body, 'Fix broken Czech characters').checked ||
+      boxNamed(document.body, 'Fix broken Czech characters').click()
+    document.querySelector<HTMLElement>('.select-trigger')?.click()
+    await tick()
+    await tick()
+    ;[...document.querySelectorAll<HTMLElement>('[data-part="content"][data-state="open"] [data-part="item"]')]
+      .find((el) => el.getAttribute('data-value') === 'album')
+      ?.click()
+    await tick()
+    await tick()
+    expect(document.body.textContent).toContain('No broken Czech characters were found')
+  })
+
+  it('Clean up’s Fix broken Czech characters says so when nothing is broken', async () => {
+    const { fake } = await mountTool('cleanUp')
+    fake.view = viewWithMojibake(0)
+    boxNamed(document.body, 'Fix broken Czech characters').click()
+    await tick()
+    expect(document.body.textContent).toContain('No broken Czech characters were found')
+  })
+
+  it('Clean up’s Fix broken Czech characters on one chosen field repairs only that field', async () => {
+    const { fake } = await mountTool('cleanUp', { field: 'comment' })
+    boxNamed(document.body, 'Fix broken Czech characters').click()
+    boxNamed(document.body, 'Remove diacritics').click()
+    document.querySelector<HTMLElement>('.select-trigger')?.click()
+    await tick()
+    await tick()
+    ;[...document.querySelectorAll<HTMLElement>('[data-part="content"][data-state="open"] [data-part="item"]')]
+      .find((el) => el.getAttribute('data-value') === 'comment')
+      ?.click()
+    await tick()
+    await tick()
+    await click('Run')
+    expect(fake.textTool).toHaveBeenCalledWith(
+      {
+        kind: 'text',
+        fields: ['comment'],
+        mojibakeFields: ['comment'],
+        stripTrailingDot: false,
+        padNumbers: null,
+        greekToLatin: false,
+        removeDiacritics: false,
+        normalizeUnicode: false,
+      },
+      SCOPE,
+    )
+  })
+
+  it('Clean up’s Run is in the footer beside Close, not in the scrolling body, and is off until something is ticked', async () => {
+    await mountTool('cleanUp')
+    const footer = document.querySelector('.modal-footer')
+    const run = [...(footer?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim() === 'Run')
+    expect(run).toBeDefined()
+    expect([...(footer?.querySelectorAll('button') ?? [])].map((b) => b.textContent.trim())).toEqual(['Close', 'Run'])
+    expect(document.querySelector('.modal-body')?.textContent).not.toMatch(/\bRun\b/)
+    expect(run?.disabled).toBe(false)
+    boxNamed(document.body, 'Remove diacritics').click()
+    await tick()
+    expect(run?.disabled).toBe(true)
+  })
+
+  it('Clean up’s rows can shrink: the content column and its rows carry min-width: 0 and wrap, so nothing scrolls sideways', () => {
+    // jsdom injects no component styles and does no layout, so the guard is on the stylesheet itself.
+    const source = readFileSync(resolve(process.cwd(), 'src/lib/multi-rename/tag-editor/TagToolDialogs.svelte'), 'utf8')
+    const css = source.slice(source.indexOf('<style>'))
+    expect(css).toMatch(/\.tool\s*\{[^}]*min-width:\s*0/)
+    expect(css).toMatch(/\.tool\s*\{[^}]*overflow-x:\s*hidden/)
+    expect(css).toMatch(/\.line\s*\{[^}]*flex-wrap:\s*wrap/)
+    expect(css).toMatch(/\.text\s*\{[^}]*min-width:\s*0/)
   })
 
   it('a failed run keeps the dialog open and says so', async () => {

@@ -90,6 +90,8 @@
     let notice = $state<MessageKey | null>(null)
     /** A press is being answered: set at once, so a second click or ⌘⏎ before any step shows starts nothing. */
     let pressing = $state(false)
+    /** What the last repair did, worded next to the list; cleared by the next press. */
+    let repairNote = $state<{ key: MessageKey; count: number } | null>(null)
 
     /** Runs a press unless one is already being answered. */
     async function oncePressed(run: () => Promise<void>): Promise<void> {
@@ -318,9 +320,40 @@
         return { step: 'undone', restored: res.restored.restored.length, left, changed: res.restored.changed.length }
     }
 
+    /** The one-click repair beside the notice: the Czech repair alone, on the fields it found. */
+    async function fixMojibake(fields: TagField[]): Promise<void> {
+        await tags.settled()
+        await tags.textTool({
+            kind: 'text',
+            fields: [],
+            mojibakeFields: fields,
+            stripTrailingDot: false,
+            padNumbers: null,
+            greekToLatin: false,
+            removeDiacritics: false,
+            normalizeUnicode: false,
+        })
+    }
+
     async function removeDiacritics(fields: TagField[]): Promise<void> {
         await tags.settled()
         await tags.tool({ kind: 'stripDiacritics', fields })
+    }
+
+    /** "Repair cover marker": fixes the marker of the files a write refused for it, then lists the changes again. */
+    async function repairCover(paths: string[]): Promise<void> {
+        await oncePressed(async () => {
+            const res = await tags.repairCoverMarkers(paths)
+            if (!res.ok) {
+                notice = 'multiRename.tags.write.stopped'
+                return
+            }
+            await review()
+            const { repaired, failed } = res.value
+            repairNote = failed.length > 0
+                ? { key: 'multiRename.tags.write.repairFailed', count: failed.length }
+                : { key: 'multiRename.tags.write.repaired', count: repaired.length }
+        })
     }
 
     async function reload(): Promise<void> {
@@ -360,10 +393,26 @@
         onBusy?.(current.step === 'writing' || (current.step === 'wouldDrop' && current.answering))
     })
 
+    /** Broken Czech characters are offered unasked only on strong evidence; the notice sits above the diacritics one, so the repair comes first. */
+    const showMojibake = $derived(view !== null && view.mojibake.strong && view.mojibake.count > 0)
+
     const undoable = $derived(tags.undoable !== null && current.step !== 'writing' && current.step !== 'wouldDrop')
 </script>
 
 <section class="apply" aria-label={tString('multiRename.tags.write.confirm')}>
+    {#if view !== null && showMojibake}
+        <p class="warning">
+            {tString('multiRename.tags.mojibake.warning', {
+                fields: formatUnitList(fieldNames(view.mojibake.fields)),
+                before: view.mojibake.samples[0]?.before ?? '',
+                after: view.mojibake.samples[0]?.after ?? '',
+            })}
+            <Button size="mini" disabled={!canWrite} onclick={() => { void fixMojibake([...view.mojibake.fields]) }}>
+                {tString('multiRename.tags.mojibake.fix')}
+            </Button>
+        </p>
+    {/if}
+
     {#if view !== null && view.diacritics.length > 0}
         <p class="warning">
             {tString('multiRename.tags.diacritics.warning', { fields: formatUnitList(fieldNames(view.diacritics)) })}
@@ -386,7 +435,20 @@
                 {nameOf}
                 someUndoable={tags.undoable !== null}
                 onReload={() => { void reload() }}
+                onRepair={(paths: string[]) => { void repairCover(paths) }}
             />
+        {/if}
+        {#if earlier.length === 0 && tags.lastFailures.length > 0}
+            <ApplyOutcome
+                outcome={{ ...outcomeOf([]), failed: [...tags.lastFailures] }}
+                {nameOf}
+                someUndoable={tags.undoable !== null}
+                onReload={() => { void reload() }}
+                onRepair={(paths: string[]) => { void repairCover(paths) }}
+            />
+        {/if}
+        {#if repairNote !== null}
+            <p role="status">{tString(repairNote.key, { count: repairNote.count, countText: formatInteger(repairNote.count) })}</p>
         {/if}
         {#if changes.length === 0}
             <p>{tString('multiRename.tags.write.nothing')}</p>
@@ -438,6 +500,7 @@
                 {nameOf}
                 someUndoable={tags.undoable !== null}
                 onReload={() => { void reload() }}
+                onRepair={(paths: string[]) => { void repairCover(paths) }}
             />
         {:else if current.step === 'waiting'}
             <p class="waiting" role="status"><Spinner size="sm" />{tString('multiRename.tags.write.waiting')}</p>

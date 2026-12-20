@@ -55,6 +55,8 @@ vi.mock('#lib/app-status-store.js', () => ({
   saveTagNumbering: vi.fn(() => Promise.resolve()),
   loadTagWriteKind: vi.fn(() => Promise.resolve(null)),
   saveTagWriteKind: vi.fn(() => Promise.resolve()),
+  loadTagTrackColumns: vi.fn(() => Promise.resolve({})),
+  saveTagTrackColumns: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
   getFileSizeFormat: () => 'binary',
@@ -99,6 +101,9 @@ const VIEW: TagEditorView = {
   dirty: false,
   diacritics: [],
   badDates: 0,
+  damagedCovers: 0,
+  mojibake: { fields: [], count: 0, byField: [], strong: false, samples: [] },
+  emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
   scopeCount: null,
@@ -177,7 +182,6 @@ describe('⌘C on a field', () => {
     await key('Tab')
     await key('ArrowDown')
     await fromMenu('copy')
-    await key('ArrowLeft')
     await key('ArrowLeft')
     await fromMenu('copy')
     expect(ipc.copyToClipboard.mock.calls).toEqual([['Druha'], ['02']])
@@ -358,17 +362,17 @@ describe('⌘V on a field', () => {
     await mountWindow()
     await key('Tab')
     await key('ArrowLeft')
-    await key('ArrowLeft')
     await fromMenu('paste')
     expect(ipc.editTags).toHaveBeenCalledWith('S', [
       { kind: 'setOne', path: '/b/01.mp3', field: 'track', values: ['7'] },
     ])
   })
 
-  it('copies and pastes the Disc cell: ← from Title reaches it', async () => {
+  it('copies and pastes the Disc cell: ← ← from Title reaches it', async () => {
     ipc.readClipboardText.mockResolvedValue('2\n')
     await mountWindow()
     await key('Tab')
+    await key('ArrowLeft')
     await key('ArrowLeft')
     await fromMenu('copy')
     expect(ipc.copyToClipboard.mock.calls).toEqual([['']])

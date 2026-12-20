@@ -222,6 +222,8 @@ base64 = "0.23.0"
 rayon = "1.11.0"
 regex = "1"
 uuid = { version = "1.29.1", features = ["v4", "v7"] }
+# The tag editor's scratch folder for a file staged off a share (`tag_editor/remote_write.rs`).
+tempfile = "3"
 tauri-plugin-clipboard-manager = "2"
 notify-debouncer-full = "0.7.0"
 bincode2 = "2"
@@ -516,8 +518,6 @@ muda = { version = "0.20", default-features = false }
 # Dev-only now: the production upload path moved into `cmdr-mtp`, which declares
 # its own copy.
 bytes = "1"
-# Scratch directories for the lib's unit tests.
-tempfile = "3"
 # The workspace crates below are the same crates as the normal dependencies above,
 # listed again to turn `testing` on for dev targets only. `testing` widens a
 # crate's test scaffolding from `#[cfg(test)]` to `pub`, the only way OUR tests

@@ -127,6 +127,8 @@ pub struct BlockReader<S: ByteSource> {
     /// Kept blocks by their start offset, the most recently used last.
     blocks: VecDeque<(u64, Vec<u8>)>,
     fetched: u64,
+    /// The most bytes this reader may fetch.
+    fetch_cap: u64,
 }
 
 impl<S: ByteSource> BlockReader<S> {
@@ -140,7 +142,15 @@ impl<S: ByteSource> BlockReader<S> {
             holes: Vec::new(),
             blocks: VecDeque::with_capacity(KEPT_BLOCKS),
             fetched: 0,
+            fetch_cap: MAX_FETCHED_BYTES_PER_FILE,
         }
+    }
+
+    /// The same reader with its own fetch ceiling instead of [`MAX_FETCHED_BYTES_PER_FILE`]: a tag
+    /// editor needs a whole cover, which metadata reading never does.
+    pub fn with_fetch_cap(mut self, cap: u64) -> Self {
+        self.fetch_cap = cap;
+        self
     }
 
     /// The same reader, serving the bytes in `holes` as zeros without fetching
@@ -181,7 +191,7 @@ impl<S: ByteSource> BlockReader<S> {
             self.blocks.push_back(block);
         } else {
             let want = BLOCK_SIZE.min(self.size - start);
-            if self.fetched + want > MAX_FETCHED_BYTES_PER_FILE {
+            if self.fetched + want > self.fetch_cap {
                 return Err(ReadError::TooLarge.into_io());
             }
             let data = self.fetch(start, want)?;

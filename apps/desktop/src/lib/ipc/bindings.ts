@@ -2411,6 +2411,12 @@ export const commands = {
   undoTagApply: (applyId: string, sessionId: string | null) =>
     typedError<RestoreReport, TagEditorError>(__TAURI_INVOKE('undo_tag_apply', { applyId, sessionId })),
   /**
+   *  Repairs the damaged cover marker of MP4 files a write refused for it (`damagedCoverMarker`): only that
+   *  marker is rewritten, the picture and everything else stay. The session keeps its pending edits.
+   */
+  repairTagCoverMarkers: (sessionId: string, paths: string[]) =>
+    typedError<RepairReport, TagEditorError>(__TAURI_INVOKE('repair_tag_cover_markers', { sessionId, paths })),
+  /**
    *  The last tag write of the session's folder, which ⌘Z undoes: kept for the app's lifetime, so a
    *  Tags window opened later over the same folder still offers it. `None` when there's none.
    */
@@ -8301,6 +8307,21 @@ export type CaseChange =
   // Every word's first letter upper, the rest lower.
   | 'words'
 
+// "Pad numbers to N digits": a one-shot step on tag values, never a stored state.
+export type PadNumbers = {
+  // The width to bring numbers to (1 to 9); shorter numbers get leading zeros, longer ones stay.
+  digits: number
+  // Which numbers.
+  scope: PadScope
+}
+
+// Which numbers [`crate::text::pad_numbers`] pads.
+export type PadScope =
+  // Every number in the value.
+  | 'field'
+  // Only the first number in the value.
+  | 'first'
+
 // How [`change_case`] rewrites a value.
 export type CaseTool =
   // First letter upper, the rest lower.
@@ -10498,6 +10519,13 @@ export type EmptyFolderWire = {
   // The folder.
   path: string
 }
+
+// Why the track list is empty, so the window never shows a bare nothing. A stable code, worded by the UI.
+export type EmptyReason =
+  // The selection holds no audio file the editor handles.
+  | 'noAudioFiles'
+  // The volume the files are on isn't connected, or can't be read by the editor.
+  | 'volumeUnavailable'
 
 /**
  *  The outcome of a per-drive "Turn on indexing" request.
@@ -17701,6 +17729,10 @@ export type ReadErrorCode =
   | 'unsupported'
   // The file couldn't be opened or read.
   | 'io'
+  // The server or drive stopped answering, or went away, while the file was read.
+  | 'unreachable'
+  // The file's volume can't read parts of a file, so the editor can't read its tags there.
+  | 'volumeCantRead'
   // The file's tags couldn't be parsed.
   | 'parse'
 
@@ -18046,6 +18078,12 @@ export type RenameValidityResult = {
   byMove: RenameByMove | null
 }
 
+// What a repair did, per file; paths as the view shows them.
+export type RepairReport = {
+  repaired: string[]
+  failed: FailedRow[]
+}
+
 // One saved list.
 export type ReplacePreset = {
   id: string
@@ -18071,6 +18109,10 @@ export type ReplaceStep = {
   caseSensitive: boolean
   firstOnly: boolean
   regex: boolean
+  // After the replacement, drops a closing full stop (not an ellipsis). Absent in a list saved before it existed.
+  stripTrailingDot: boolean
+  // After that, brings the numbers to N digits (`1` to `01`): a one-shot step on the value, never stored state.
+  padNumbers: PadNumbers | null
 }
 
 /**
@@ -22447,6 +22489,11 @@ export type TagApplyReport = {
   // What undoes this write; `None` when nothing was written.
   applyId: string | null
   written: string[]
+  /**
+   *  Written, and each had a damaged cover marker (an MP4 `covr` picture whose type indicator is broken) that the
+   *  write repaired in the same pass; a subset of `written`.
+   */
+  repairedCovers: string[]
   // Not written: the write would drop these items. The UI asks.
   wouldDrop: WouldDropRow[]
   // Not written: the kind would remove a field the request didn't allow. The UI lists it.
@@ -22551,6 +22598,26 @@ export type TagEditorError =
   // Neither the chosen player nor the files' default app could be launched.
   | { kind: 'playerUnavailable' }
 
+// What the Czech-mojibake repair would do over the edited values (`cmdr_tags::mojibake`).
+export type MojibakeSummary = {
+  // The fields with a value the repair would change.
+  fields: TagField[]
+  // How many values it would change.
+  count: number
+  // The same count per field.
+  byField: MojibakeFieldCount[]
+  // Whether the evidence is enough to offer the repair unasked (the notice shows only then).
+  strong: boolean
+  // The first few changes, before and after.
+  samples: MojibakeSample[]
+}
+
+// How many values of one field the repair would change.
+export type MojibakeFieldCount = { field: TagField; count: number }
+
+// One value the repair would change.
+export type MojibakeSample = { field: TagField; before: string; after: string }
+
 // The whole tab.
 export type TagEditorView = {
   // `false` means read-only (a non-local volume).
@@ -22568,10 +22635,20 @@ export type TagEditorView = {
   // The fields whose edited values still carry diacritics they must not.
   diacritics: TagField[]
   /**
+   *  What "Fix broken Czech characters" would change in the edited values (Windows-1250 text read as Latin-1:
+   *  `èert` for `čert`), for the notice beside the diacritics one and the Clean up preview.
+   */
+  mojibake: MojibakeSummary
+  /**
    *  How many files carry a Date the writer would refuse (an MP3 whose TDAT reads as month 20):
    *  flagged on open, so the user corrects it before writing.
    */
   badDates: number
+  /**
+   *  How many files are MP4s whose cover picture has a damaged type marker: shown on open, so the user knows
+   *  before editing that the write repairs it. Local files only (a share would cost a walk of the boxes per file).
+   */
+  damagedCovers: number
   // The order the tracks are in. Set by the session; `None` straight out of `build`.
   sort: TrackSort | null
   // An edit step can be undone (⌘Z); set by the session.
@@ -22585,6 +22662,8 @@ export type TagEditorView = {
    *  newest by the backend's order, never by the order it asked in. Set by the session; 0 straight out of `build`.
    */
   viewSeq: number
+  // Why `tracks` is empty; `None` when it isn't. Set by the session.
+  emptyReason: EmptyReason | null
 }
 
 /**
@@ -22618,6 +22697,21 @@ export type TagError =
    *  managed field. Nothing was written.
    */
   | { type: 'unwritableExtra'; data: string }
+  /**
+   *  An MP4's cover picture has a broken type marker (its `covr` `data` box), so a safe write
+   *  refuses the file, and this write doesn't set or remove the cover, which would replace the
+   *  picture. `repairable`: every such picture is clearly a JPEG or PNG, so
+   *  [`crate::repair_cover_marker`] can fix the marker. Nothing was written.
+   */
+  | {
+      type: 'damagedCoverMarker'
+      data: {
+        // How many pictures have the broken marker.
+        pictures: number
+        // Whether a repair can fix them all.
+        repairable: boolean
+      }
+    }
 
 // A text field the editor manages. The order is the editor's display order.
 export type TagField =
@@ -22706,6 +22800,10 @@ export type TagTextTool =
       caseSensitive: boolean
       firstOnly: boolean
       regex: boolean
+      // After the replacement, drops a closing full stop. An empty `search` then replaces nothing.
+      stripTrailingDot: boolean
+      // After that, pads the numbers to N digits (one-shot, not stored).
+      padNumbers: PadNumbers | null
     }
   /**
    *  Runs `steps` one after another over every track, as ONE edit (one undo step). Each step is
@@ -22722,11 +22820,12 @@ export type TagTextTool =
    */
   | { kind: 'format'; field: TagField; mask: string }
   /**
-   *  Runs the ticked Multi-Rename text options over every value of each listed field, in
-   *  Multi-Rename's order: Greek to Latin, Remove diacritics, Normalize Unicode (NFC), so the
+   *  Runs the ticked Multi-Rename text options over every value of each listed field, after the Czech repair
+   *  (`mojibake_fields`), in Multi-Rename's order: Greek to Latin, Remove diacritics, Normalize Unicode (NFC), so the
    *  results match file renames. Fields not listed (Comment and Description by default in the
    *  UI) are untouched.
    */
+<<<<<<< HEAD
   | { kind: 'text'; fields: TagField[]; greekToLatin: boolean; removeDiacritics: boolean; normalizeUnicode: boolean }
   /**
    *  Repairs Czech text saved as Windows-1250 and read as Windows-1252 (`czech_encoding::fix_czech`) in each listed
@@ -22734,6 +22833,22 @@ export type TagTextTool =
    *  preview lists. Everything else, and every value the repair doesn't accept, is untouched.
    */
   | { kind: 'fixCzechEncoding'; fields: TagField[]; only: EncodingFixPick[] | null }
+=======
+  | {
+      kind: 'text'
+      fields: TagField[]
+      // Fields to repair Czech text in that was read from Windows-1250 bytes as Latin-1 (`èert` to `čert`);
+      // empty for no repair. Runs first, so the other options see the repaired text.
+      mojibakeFields: TagField[]
+      // Drops a closing full stop (not an ellipsis) from each value, before the padding.
+      stripTrailingDot: boolean
+      // Pads the numbers to N digits (one-shot, not stored), before Greek, diacritics and NFC.
+      padNumbers: PadNumbers | null
+      greekToLatin: boolean
+      removeDiacritics: boolean
+      normalizeUnicode: boolean
+    }
+>>>>>>> fix/tag-editor-network
 
 // Every tool as one serializable value, so the app and the MCP server share one tool set.
 export type TagTool =

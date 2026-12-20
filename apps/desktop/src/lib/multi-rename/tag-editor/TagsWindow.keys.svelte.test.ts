@@ -73,6 +73,8 @@ vi.mock('#lib/app-status-store.js', () => ({
   saveTagNumbering: vi.fn(() => Promise.resolve()),
   loadTagWriteKind: vi.fn(() => Promise.resolve(null)),
   saveTagWriteKind: vi.fn(() => Promise.resolve()),
+  loadTagTrackColumns: vi.fn(() => Promise.resolve({})),
+  saveTagTrackColumns: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
   getFileSizeFormat: () => 'binary',
@@ -106,6 +108,9 @@ const VIEW: TagEditorView = {
   dirty: false,
   diacritics: [],
   badDates: 0,
+  damagedCovers: 0,
+  mojibake: { fields: [], count: 0, byField: [], strong: false, samples: [] },
+  emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
   scopeCount: null,
@@ -152,6 +157,7 @@ beforeEach(() => {
       sideFilesWritten: [],
       sideFilesHeld: [],
       sideFilesFailed: [],
+      repairedCovers: [],
     },
   })
 })
@@ -272,7 +278,6 @@ describe('the Tags window’s function keys', () => {
     const root = await mountWindow()
     await key('Tab')
     await key('ArrowLeft')
-    await key('ArrowLeft')
     await toggleTrack(root, '/b/02.mp3')
     await key('F8')
     buttonNamed(dialog() as HTMLElement, 'Clear').click()
@@ -302,6 +307,7 @@ describe('the Tags window’s function keys', () => {
         sideFilesWritten: [],
         sideFilesHeld: [],
         sideFilesFailed: [],
+        repairedCovers: [],
       },
     })
     await settle()
@@ -603,16 +609,16 @@ describe('the Tags window’s function keys', () => {
     expect(dialog()).not.toBeNull()
   })
 
-  it('Tab in the value box doesn’t switch the panes', async () => {
+  it('Tab in the value box doesn’t switch the panes or leave the list: it commits, and with no next field the list keeps focus', async () => {
     const root = await mountWindow()
-    const box = await editCursorRow(paneList(root, 'Album tags'))
+    await editCursorRow(paneList(root, 'Album tags'))
     const tab = await key('Tab')
-    expect(tab.defaultPrevented).toBe(false)
+    expect(tab.defaultPrevented).toBe(true)
     expect(document.activeElement).not.toBe(paneList(root, 'Tracks'))
     expect(root.querySelector('[data-pane="tracks"] .full-list-container')?.classList.contains('is-focused')).toBe(
       false,
     )
-    expect(box.isConnected).toBe(true)
+    expect(document.activeElement).toBe(paneList(root, 'Album tags'))
   })
 
   it('refused text in the value box: a click on Write acts on nothing, and focus settles in the box with no loop', async () => {
@@ -681,6 +687,7 @@ describe('the Tags window’s function keys', () => {
         sideFilesWritten: [],
         sideFilesHeld: [],
         sideFilesFailed: [],
+        repairedCovers: [],
       },
     })
     const root = await mountWindow()
@@ -747,6 +754,7 @@ describe('closing the Tags window during a write', () => {
         sideFilesWritten: [],
         sideFilesHeld: [],
         sideFilesFailed: [],
+        repairedCovers: [],
       },
     })
     await settle()
@@ -773,6 +781,7 @@ describe('⌘⏎ and ⌘S write at once', () => {
     sideFilesWritten: [],
     sideFilesHeld: [],
     sideFilesFailed: [],
+    repairedCovers: [],
   }
 
   it.each([

@@ -11,7 +11,7 @@
      */
     import { onMount } from 'svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import type { TagField } from '#lib/ipc/bindings.js'
+    import type { PadNumbers, TagField } from '#lib/ipc/bindings.js'
     import Button from '#lib/ui/Button.svelte'
     import Checkbox from '#lib/ui/Checkbox.svelte'
     import TextInput from '#lib/ui/TextInput.svelte'
@@ -25,10 +25,12 @@
         type ReplaceStep,
     } from '#lib/tauri-commands/index.js'
     import SearchOptionChips from '../SearchOptionChips.svelte'
+    import PadNumbersControls from './PadNumbersControls.svelte'
     import type { SearchOptionField } from '../search-option-help'
     import { FIELD_LABELS, TAG_FIELDS } from './field-labels'
     import type { TagEditorState } from './tag-editor-state.svelte'
     import type { RunScoped } from './tag-tools'
+    import { PLAIN_TEXT_ATTRS } from './plain-text-attrs'
 
     interface Props {
         disabled: boolean
@@ -56,9 +58,14 @@
         substitute: false,
     })
     let badRegex = $state(false)
+    /** After the replacement: drop a closing full stop, then bring the numbers to N digits (one-shot, never saved). */
+    let stripDot = $state(false)
+    let padNumbers = $state<PadNumbers | null>(null)
 
     const fields = $derived(allFields ? [...TAG_FIELDS] : TAG_FIELDS.filter((field) => chosen.includes(field)))
-    const ready = $derived(!disabled && search !== '' && fields.length > 0)
+    /** A step may only strip the closing dot or pad the numbers: no search text is then needed. */
+    const hasWork = $derived(search !== '' || stripDot || padNumbers !== null)
+    const ready = $derived(!disabled && hasWork && fields.length > 0)
 
     // The saved lists and the one in the making.
     let presets = $state.raw<readonly ReplacePreset[]>([])
@@ -75,6 +82,8 @@
         caseSensitive: options.caseSensitive,
         firstOnly: options.firstOnly,
         regex: options.regex,
+        stripTrailingDot: stripDot,
+        padNumbers,
     })
     const stepsToSave = $derived(ready ? [...steps, formStep] : steps)
     const canSave = $derived(!disabled && listName.trim() !== '' && stepsToSave.length > 0)
@@ -95,6 +104,8 @@
         steps = [...steps, formStep]
         search = ''
         replacement = ''
+        stripDot = false
+        padNumbers = null
         badRegex = false
     }
 
@@ -106,6 +117,8 @@
             listName = ''
             search = ''
             replacement = ''
+            stripDot = false
+            padNumbers = null
         } catch (e) {
             const refusal = e instanceof ReplacePresetRefused ? e.refusal.type : null
             listProblem = tString(
@@ -157,6 +170,8 @@
                     caseSensitive: options.caseSensitive,
                     firstOnly: options.firstOnly,
                     regex: options.regex,
+                    stripTrailingDot: stripDot,
+                    padNumbers,
                 },
                 scope,
             )
@@ -169,7 +184,7 @@
 <div class="panel">
     <div class="line">
         <label for="tag-replace-search">{tString('multiRename.tags.tools.replace.search')}</label>
-        <TextInput id="tag-replace-search" bind:value={search} {disabled} invalid={badRegex} mono oninput={() => { badRegex = false }} />
+        <TextInput id="tag-replace-search" bind:value={search} {disabled} invalid={badRegex} mono {...PLAIN_TEXT_ATTRS} oninput={() => { badRegex = false }} />
         <SearchOptionChips
             spec={options}
             only={CHIPS}
@@ -180,7 +195,7 @@
     </div>
     <div class="line">
         <label for="tag-replace-with">{tString('multiRename.tags.tools.replace.replaceWith')}</label>
-        <TextInput id="tag-replace-with" bind:value={replacement} {disabled} mono />
+        <TextInput id="tag-replace-with" bind:value={replacement} {disabled} mono {...PLAIN_TEXT_ATTRS} />
     </div>
     <div class="fields" role="group" aria-label={tString('multiRename.tags.tools.replace.fieldsLabel')}>
         <Checkbox checked={allFields} {disabled} onCheckedChange={(on: boolean) => { allFields = on }}>
@@ -195,6 +210,12 @@
                 {tString(FIELD_LABELS[field])}
             </Checkbox>
         {/each}
+    </div>
+    <div class="line after">
+        <Checkbox checked={stripDot} {disabled} onCheckedChange={(on: boolean) => { stripDot = on }}>
+            {tString('multiRename.tags.tools.text.stripDot')}
+        </Checkbox>
+        <PadNumbersControls value={padNumbers} {disabled} onChange={(next: PadNumbers | null) => { padNumbers = next }} />
     </div>
     {#if badRegex}
         <p class="error" role="alert">{tString('multiRename.error.badRegex')}</p>
@@ -211,7 +232,9 @@
                 {#each steps as item, at (at)}
                     <li>
                         <span class="mono">
-                            {tString('multiRename.tags.tools.replace.lists.stepSummary', { search: item.search, replace: item.replace })}
+                            {item.search === '' ? '' : tString('multiRename.tags.tools.replace.lists.stepSummary', { search: item.search, replace: item.replace })}
+                            {#if item.stripTrailingDot}{tString('multiRename.tags.tools.text.stripDot')}{/if}
+                            {#if item.padNumbers !== null}{tString('multiRename.tags.tools.text.padNumbers')} ({item.padNumbers.digits}){/if}
                         </span>
                         <Button
                             size="mini"
@@ -229,7 +252,7 @@
                 {tString('multiRename.tags.tools.replace.lists.addStep')}
             </Button>
             <label for="tag-replace-list-name">{tString('multiRename.tags.tools.replace.lists.name')}</label>
-            <TextInput id="tag-replace-list-name" bind:value={listName} {disabled} />
+            <TextInput id="tag-replace-list-name" bind:value={listName} {disabled} {...PLAIN_TEXT_ATTRS} />
             <Button size="mini" disabled={!canSave} onclick={() => void saveList()}>
                 {tString('multiRename.tags.tools.replace.lists.save')}
             </Button>

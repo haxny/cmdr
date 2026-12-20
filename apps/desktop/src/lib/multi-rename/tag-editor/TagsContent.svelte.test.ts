@@ -72,6 +72,9 @@ const VIEW: TagEditorView = {
   dirty: false,
   diacritics: [],
   badDates: 0,
+  damagedCovers: 0,
+  mojibake: { fields: [], count: 0, byField: [], strong: false, samples: [] },
+  emptyReason: null,
   canUndoEdit: false,
   canRedoEdit: false,
   scopeCount: null,
@@ -195,11 +198,25 @@ describe('TagsContent', () => {
     expect(cursorPath()).toBe('/b/02.mp3')
   })
 
+  it('says on open how many files have a damaged cover marker that the write repairs', async () => {
+    const { root } = await mountTab({ view: { ...VIEW, damagedCovers: 26 } })
+    expect(root.textContent).toContain(
+      '26 files have a damaged cover marker; it’s repaired automatically when you write.',
+    )
+  })
+
+  it('has no such notice when no file has one', async () => {
+    const { root } = await mountTab()
+    expect(root.textContent).not.toContain('damaged cover marker')
+  })
+
   it("passes the view's bad-date count on, so the Date row is flagged on open", async () => {
     const view: TagEditorView = {
       ...VIEW,
       shared: [{ field: 'date', value: { same: ['2010-20-09'] }, choices: [], choicesMore: 0 }],
       badDates: 3,
+      damagedCovers: 0,
+      mojibake: { fields: [], count: 0, byField: [], strong: false, samples: [] },
     }
     const { root } = await mountTab({ view })
     expect(byId(root, 'tag-album-row-date').classList.contains('is-invalid')).toBe(true)
@@ -509,6 +526,35 @@ describe('TagsContent', () => {
     expect(state.textTool).toHaveBeenCalledWith(expect.objectContaining({ kind: 'replace' }), ['/b/02.mp3'])
   })
 
+  it('«Change…» in a row’s value list renames that whole value through the Replace tool, in the selected tracks', async () => {
+    const { root, state } = await mountTab()
+    await toggleTrack(root, '/b/02.mp3')
+    root.querySelector<HTMLButtonElement>('button[aria-label="Album values"]')?.click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const first = document.querySelector<HTMLElement>('.choices [role="option"]')
+    if (!first) throw new Error('no option')
+    await press(first, 'F2')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const input = byId<HTMLInputElement>(document.body, 'tag-choices-change')
+    await typeInto(input, 'Kniha $1 (a.b)')
+    await press(input, 'Enter')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(state.textTool).toHaveBeenCalledWith(
+      {
+        kind: 'replace',
+        fields: ['album'],
+        search: '^Book one$',
+        replace: 'Kniha $$1 (a.b)',
+        caseSensitive: true,
+        firstOnly: false,
+        regex: true,
+        stripTrailingDot: false,
+        padNumbers: null,
+      },
+      ['/b/02.mp3'],
+    )
+  })
+
   it.each([
     { kind: 'badRegex' },
     { kind: 'badMask', error: { type: 'unclosed', at: 0 } },
@@ -569,7 +615,7 @@ describe('TagsContent', () => {
   it('read-only says why, opens no editor, and locks every button that writes', async () => {
     const { root } = await mountTab({ view: { ...VIEW, editable: false, readOnlyReason: 'remoteVolume' } })
     // Once, in the status line: it explains every locked row and key, Write included.
-    expect(root.textContent.split('Tags can only be edited for files on a local disk.')).toHaveLength(2)
+    expect(root.textContent.split('Tags can’t be written for these files here.')).toHaveLength(2)
     await press(paneList(root, 'Album tags'), 'F2')
     await press(paneList(root, 'Tracks'), 'F2')
     expect(root.querySelector('.tag-value-editor')).toBeNull()
@@ -647,7 +693,7 @@ describe('TagsContent with tracks selected', () => {
       { kind: 'setOne', path: '/b/02.mp3', field: 'album', values: ['Dracula'] },
       { kind: 'setOne', path: '/b/04.mp3', field: 'album', values: ['Dracula'] },
     ])
-    root.querySelector<HTMLButtonElement>('.row-actions button:last-child')?.click()
+    root.querySelector<HTMLButtonElement>('.row-actions > button:last-child')?.click()
     await settle()
     expect(state.edit).toHaveBeenLastCalledWith([
       { kind: 'setOne', path: '/b/02.mp3', field: 'album', values: [] },

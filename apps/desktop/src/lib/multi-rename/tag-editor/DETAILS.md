@@ -48,19 +48,29 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   undo). Why: Undo outlived the Multi-Rename sheet before the window existed, and a write's Undo dying with its window
   broke "undo first". `discard-guard.ts` asks only about edits: a read stuck on a stalled share closes without a
   question.
+- **Track column widths** (`track-columns.ts`, `ColumnResizeHandle.svelte` inside `TrackSortHeader`, wiring in
+  `TracksPane`): Title and File are flexing tracks `minmax(25%, Nfr)`, so each keeps a quarter of the pane and both are
+  in view in a narrow window; Disc, #, Length are fixed (`calc(Npx * var(--font-scale))`, pixels once dragged). Every
+  header cell has a grab edge on its right (a focusable `separator`: drag with pointer capture, ←/→ 8 px, ⇧ 32 px,
+  double-click or Enter fits the column to its widest cell). A Disc/#/Length drag changes that column alone; a Title or
+  File drag moves their boundary (what one gains the other loses, from the widths measured when the drag began) and
+  stores both as flex weights, so the pair keeps filling the pane. Widths are remembered in `app-status.json`
+  (`tagTrackColumns`, validated by `parseColumnWidths`; a lone Title or File is dropped), loaded when a pane mounts,
+  saved on release. Not built: moving columns by dragging their headers (no table here has a reorder pattern; the
+  Disc-before-# order is fixed).
 - **Parts**: `AlbumPane` (one row per shared field, Name | Value; a "multiple values" row is untouched until changed;
   the cursor row's Values… and Clear under the list; `CoverPanel` as the last group, inside the list's scroll),
-  `TracksPane` (☐ ▶ # Disc Title Length File; the # column is hidden for a one-file book, Disc (narrow,
-  `data-col="disc"`) is always drawn; ←/→ move the active cell # → Disc → Title and typing, Delete, F2, a double-click
-  and ⌘C/⌘V act on it; # Disc Title Length File are `TrackSortHeader` buttons that call `onSort`, the active one
-  flipping direction and any other starting ascending, from `view.sort` (Disc sorts `discTrack` like #, but only # shows
-  the state, so a screen reader hears one sorted header); the header pads by the scroller's scroll bar width, and a
-  double-click edits # or Title). Every header cell is one grid cell with its column's `data-col` and alignment: the ▶
-  header's `.sr-only` label sits inside a span, since an `.sr-only` grid child is `position: absolute`, takes no column,
-  and moved every label after it one column left (the labels didn't sit over their cells), `TagValueEditor` (the box F2
-  lays over a row), `TagsFunctionKeyBar` (the foot), `TagToolDialogs` (each tool's dialog), `WriteDialog`
-  (`ApplyPanel` + `ApplyOutcome`: what will change, the per-file result, Undo; `WouldDropDialog`: items a format would
-  lose, Write anyway or Skip).
+  `TracksPane` (☐ ▶ Disc # Title Length File; the # column is hidden for a one-file book, Disc (narrow,
+  `data-col="disc"`, before #) is always drawn; ←/→ move the active cell Disc → # → Title and typing, Delete, F2, a
+  double-click and ⌘C/⌘V act on it; Disc # Title Length File are `TrackSortHeader` buttons that call `onSort`, the
+  active one flipping direction and any other starting ascending, from `view.sort` (Disc sorts `discTrack` like #, but
+  only # shows the state, so a screen reader hears one sorted header); the header pads by the scroller's scroll bar
+  width, and a double-click edits # or Title). Every header cell is one grid cell with its column's `data-col` and
+  alignment: the ▶ header's `.sr-only` label sits inside a span, since an `.sr-only` grid child is `position: absolute`,
+  takes no column, and moved every label after it one column left (the labels didn't sit over their cells),
+  `TagValueEditor` (the box F2 lays over a row), `TagsFunctionKeyBar` (the foot), `TagToolDialogs` (each tool's dialog),
+  `WriteDialog` (`ApplyPanel` + `ApplyOutcome`: what will change, the per-file result, Undo; `WouldDropDialog`: items a
+  format would lose, Write anyway or Skip).
 - **Covers** (`CoverPanel`, `CoverViewer`, `cover-choices.ts`, `cover-drop.ts`): every distinct cover as a tile with how
   many files carry it and its size, the files without one counted (`listTagCovers`, asked again on each new view; a new
   view also clears the section's notice). Tiles show `getCoverThumbnail` (asked once more when none came, then "No
@@ -105,7 +115,8 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   every key but ⌘⏎ / ⌘S / ⌘⇧S (which the value box commits first) while a value is typed (⌘Z stays the box's text undo),
   and Enter on a focused control. "A dialog is open" is one check for every road (keys, menu keys, ⌘A / ⌘⇧A, ⌘X / ⌘C /
   ⌘V): `hasDialog()` is the content's own dialogs or any `role="dialog"` in the page (`dialogIsOpen`, which the panes
-  use too), so the Values… popover holds them all back; in its list only a plain Enter or Space picks. While a write at
+  use too), so the Values… popover holds them all back; in its list a plain Enter or Space acts (a pick, or on a
+  multi-value field a tick and then the ticked list), F2 renames the value, Esc closes the list only. While a write at
   once runs, only `tags.play` runs: its answer may open a dialog, and two must never be up at once. Clean up (⇧F5,
   `tags.cleanUp`) is not in the plan's key list: it holds the one-press tools the old bar had (Remove diacritics,
   Renumber, Strip track prefix, Album artist = Artist, Narrator from text, Clear title = album, Disc from folder, Keep
@@ -159,6 +170,12 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   `every_main_menu_key_a_tags_window_command_holds_reaches_the_tags_window`. ❗ Not yet checked by hand in a built app:
   F2–F8, ⇧F2–⇧F5, ⇧F8, Tab (panes, a tool dialog, the value box), ⌘S, ⌘Z (in and out of a box), ⌘W, Esc (Plan 2c Task 4b
   fix rounds 1–2, 2026-10-28).
+- **Damaged cover marker**: `view.damagedCovers` (files whose MP4 cover has a broken type marker, local only) puts "N
+  files have a damaged cover marker; it's repaired automatically when you write." in the status line on open. A write
+  repairs it by itself: `TagApplyReport.repairedCovers` becomes `ApplyOutcome.repairedCovers` (the written files that
+  were repaired, each once across a press's applies), said in the done line (`doneRepairedSummary`, when nothing was
+  left unwritten) or as its own sentence (`coversRepairedSummary`, also a line in `ApplyOutcome`). The Repair button
+  stays for files a write refused for another reason or that nothing else changes.
 - **Invalid date flag**: `AlbumPane` takes the view's `badDates` and marks the Date row `invalid` (red row, the
   `multiRename.tags.date.invalid` hint under the list, `aria-describedby` on the row and its editor) while it is above
   zero. It is on open and follows every edit, so correcting the Date clears it. Why: an existing date such as
@@ -310,10 +327,45 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
 - **Text tools live in the app**: find/replace and format a field run in `src-tauri/src/tag_editor/text_tools.rs`,
   reusing Multi-Rename's `Transform`/`Replace`/`Mask`, so the wildcard, case and regex rules match Multi-Rename's; the
   pure tag tools (file name → tags, `cmdr_tags::TagTool::FromFileName`, among them) stay in `cmdr-tags`.
+- **Clean up's layout**: the dialog is a `growDownward` panel (body scrolls, footer never does). The Text group's Run
+  lives in the FOOTER beside Close (it was in the body, where a tall dialog in a short window pushed it out of sight); a
+  failed run's notice stays in the body and is scrolled into view. `.tool` and its rows carry `min-width: 0`, wrap, and
+  the column clips sideways overflow (`overflow-x: hidden`), so a wide row (a long field name, the option controls)
+  can't add a horizontal scroll bar to the body. Guarded by a stylesheet test, since jsdom does no layout; not seen in a
+  real window by the agent that made it.
+- **Fix broken Czech characters** (Clean up's Text group, first option; `tags.view.mojibake`, which counts the Tracks
+  pane's selection like Run does, per field in `byField`): the dialog ticks it ONCE when anything would change and says
+  why (`èert` would become `eert` under Remove diacritics); unticking it with Remove diacritics on makes the first Run
+  ask (one sentence, a second press runs). Otherwise it is off until ticked, and ticking it shows how many values would
+  change and up to five before → after pairs (the whole session's, not the scope's), and Run repairs them first, then
+  the other ticked options. The Apply panel shows a notice with one example and a "Fix Czech characters" button when the
+  evidence is strong (`view.mojibake.strong`), and holds Remove diacritics back until then (`èert` would become `eert`);
+  nothing is ever repaired unasked. Method and limits: `crates/cmdr-tags/DETAILS.md`.
+- **Strip trailing dot and Pad numbers to N digits** (`PadNumbersControls`, in Find and replace and in Clean up's Text
+  group): one-shot steps on the values when the tool runs, never a stored state (the next run starts from what the tags
+  hold; padding again changes nothing). Pad brings every standalone number in the field (or only the first) to N digits:
+  `1` → `01`, `10` stays, `H2O`, `mp3`, `3.14`, `9:5`, `1/2` are left. The backend order in Clean up is Czech repair →
+  closing dot → padding → Greek → diacritics → NFC, so `èást` is repaired before any search and "Tasmansky cert" comes
+  out of the diacritics step last. In Find and replace the order is search/replace → closing dot → padding, and a step
+  may have an empty search when it only strips or pads.
 - **F4 saved lists**: `ReplacePanel` collects steps ("Add as step"), saves them by name (`tag-replace-presets.json`,
-  backend-seeded built-in "Czech part words → numbers"), and runs a list as `TagTextTool` `steps`: one edit, one ⌘Z.
-  Steps saved with all fields store `fields: null`, so a later new field is covered.
+  backend-seeded built-ins "Czech part words → numbers" and "Kapitola N. - část M. - X → Kapitola NN X - MM": drop a
+  closing dot, move the part to the end (`Kapitola 2. - část 1. - X` → `Kapitola 2 X - 1`), then pad every number to two
+  digits), and runs a list as `TagTextTool` `steps`: one edit, one ⌘Z. Steps saved with all fields store `fields: null`,
+  so a later new field is covered.
 - **Strings**: `multiRename.tags.*` in `messages/en/multiRename.json`; other locales hold untranslated skeletons (Czech
   comes with the Czech locale port). `sync-locale-keys.ts` copies a plural message's English branches only, so the extra
   CLDR categories i18n-plural asks for (`many` in es, fr, pt; `few` and `many` in ru, for
   `multiRename.tags.clearField.some`) are English copies added by hand: deliberate, not stale.
+
+- **Values… fills the box, never commits.** A pick (or the ticked list of a multi-value field) goes into the open value
+  box through `TagValueEditor.setText`, and with no box open the cursor row's box opens holding it; Enter then makes it
+  an edit and Write writes it. The list and its button carry `data-tag-choices`, which the box's `keepsOpen` reads so a
+  focus move to them isn't a click away (the button's mousedown is prevented: WebKit gives a clicked button no focus).
+  «Change…» renames one whole value through the Replace tool (`^value$`, regex, case-sensitive, in the scope Replace
+  uses, `$` doubled in the replacement): ONE pending edit, ⌘Z undoes it; it also changes that value inside lists, so its
+  file count can be lower than the files it touches. A combination of values has no «Change…».
+- **Tab in a value box** (`TagValueEditor` `onTab`) commits and opens the next (⇧Tab: previous) row's box, in the Tracks
+  pane the same cell of the next editable track; past an end the list keeps focus. Without it the browser's Tab went to
+  the next control in the DOM, the cover area, which follows the box. The box is keyed by row, so a new one is a new
+  box.
