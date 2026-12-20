@@ -94,5 +94,5 @@ export const queueWindowCommands: CommandSource[] = [
     shortcuts: sameOnAll('←'),
     ...queueWindowKey,
   },
-  { id: 'queue.close', nameKey: 'commands.queueClose.label', shortcuts: sameOnAll('Escape'), ...queueWindowKey },
+  { id: 'queue.close', nameKey: 'commands.queueClose.label', shortcuts: sameOnAll('Escape', 'F2'), ...queueWindowKey },
 ]
