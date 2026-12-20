@@ -13,7 +13,7 @@ import { waitForUpdates, useMountTarget, type ListenRecorder } from './integrati
 import type { FilePaneAPI } from './types'
 import type { FileEntry } from '../types'
 import { explorerState } from './explorer-state.svelte'
-import { createInitialTabState } from './tab-operations'
+import { createInitialTabState } from '../tabs/tab-operations'
 import { createTabManager } from '../tabs/tab-state-manager.svelte'
 
 const events = vi.hoisted(() => ({ recorder: null as ListenRecorder | null }))
@@ -37,8 +37,8 @@ const ROWS = vi.hoisted(() =>
   })),
 )
 
-vi.mock('./list-kind-words', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./list-kind-words')>()),
+vi.mock('./servers/list-kind-words', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./servers/list-kind-words')>()),
   trailingRowFor: () => ({ label: 'Make a thing…', commandId: 'servers.connect', mcpName: '+ Make a thing…' }),
 }))
 
@@ -83,7 +83,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
     updateSelectSameKindMenu: vi.fn().mockResolvedValue(undefined),
     updateLeftPaneState: vi.fn().mockResolvedValue(undefined),
     updateRightPaneState: vi.fn().mockResolvedValue(undefined),
-    listVolumes: vi.fn().mockResolvedValue({ data: [], timedOut: false }),
+    listVolumes: vi.fn().mockResolvedValue({ data: [], timedOut: false, shortcuts: {} }),
     resolvePathVolume: vi.fn().mockResolvedValue({ volume: null, timedOut: false }),
     getDefaultVolumeId: vi.fn().mockResolvedValue('root'),
     getVolumeSpace: vi.fn().mockResolvedValue({ data: null, timedOut: false }),
@@ -134,6 +134,7 @@ vi.mock('#lib/drag-drop', () => ({ startDragTracking: vi.fn() }))
 
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({
   getVolumes: vi.fn().mockReturnValue([]),
+  getRowShortcuts: () => ({}),
   getVolumesTimedOut: vi.fn().mockReturnValue(false),
   isVolumesRefreshing: vi.fn().mockReturnValue(false),
   isVolumeRetryFailed: vi.fn().mockReturnValue(false),

@@ -8,6 +8,7 @@ use std::ops::ControlFlow;
 use super::*;
 use crate::archive_edit::fresh_pipeline::produce_into;
 use crate::archive_edit::fresh_plan::{FreshPlan, PlannedEntry, PlannedSource};
+use crate::archive_edit::fresh_validate::ReadBack;
 use crate::archive_edit::fresh_zip::{FreshZipCancellation, FreshZipProgressObserver};
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
@@ -131,7 +132,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
             &plan,
             destination,
             PathBuf::from("archive.zip"),
-            None,
+            &CompressSettings::default(),
             progress,
             cancellation,
         ),
@@ -621,7 +622,7 @@ async fn cancel_reaches_a_producer_waiting_on_a_hung_remote_source() {
     assert_eq!(events.cancelled.lock_ignore_poison().len(), 1, "the op ends cancelled");
     assert!(events.complete.lock_ignore_poison().is_empty());
     assert_eq!(std::fs::read(&archive).expect("read original"), original);
-    let leftovers = std::fs::read_dir(dest_dir.path())
+    let leftovers = cmdr_fs::dir_read::read_dir(dest_dir.path())
         .expect("list dest")
         .filter_map(Result::ok)
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
@@ -728,7 +729,7 @@ fn assert_refused_before_producing(events: &CollectorEventSink, dest_dir: &Path)
             .any(|event| event.phase == WriteOperationPhase::Compressing),
         "it fails from the plan, before compressing a byte"
     );
-    let leftovers = std::fs::read_dir(dest_dir).expect("list dest").count();
+    let leftovers = cmdr_fs::dir_read::read_dir(dest_dir).expect("list dest").count();
     assert_eq!(leftovers, 0, "nothing lands at the destination, not even a stage");
 }
 
@@ -845,9 +846,16 @@ async fn validation_rejects_byte_count_drift_before_parsing() {
         .expect("create stage");
 
     assert!(
-        validate_stage(&volume, Path::new("archive.zip"), 9, 8, &ExpectedIndex::of_names([]))
-            .await
-            .is_err()
+        validate_stage(
+            &volume,
+            Path::new("archive.zip"),
+            9,
+            8,
+            &ExpectedIndex::of_names([]),
+            ReadBack::ZIP
+        )
+        .await
+        .is_err()
     );
 }
 
@@ -867,7 +875,8 @@ async fn validation_rejects_corrupt_zip_bytes_even_when_counts_agree() {
             Path::new("archive.zip"),
             size,
             size,
-            &ExpectedIndex::of_names([])
+            &ExpectedIndex::of_names([]),
+            ReadBack::ZIP,
         )
         .await
         .is_err()

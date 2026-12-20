@@ -36,6 +36,7 @@ import {
 import { readReportFacts } from './telemetry/error-report-amend'
 import { PRESIGN_TTL_HOURS, buildPresignedUrl } from './telemetry/error-report'
 import { osOfRow } from './client-os'
+import { readLogWatchColumn } from './log-watch'
 import type { Bindings } from './types'
 
 /**
@@ -113,7 +114,7 @@ export async function fileCrashCards(env: Bindings): Promise<void> {
   if (!resolveIssueTarget(env)) return
 
   const { results } = await env.TELEMETRY_DB.prepare(
-    `SELECT id, created_at, app_version, os_version, os, arch, signal, top_function, short_id, email, panic_message, app_fate, image_base, os_exception, os_frames
+    `SELECT id, created_at, app_version, os_version, os, arch, signal, top_function, short_id, email, panic_message, app_fate, image_base, os_exception, os_frames, backtrace
          FROM crash_reports
          WHERE issue_number IS NULL AND ${RELEASE_ONLY}
          ORDER BY id
@@ -136,6 +137,7 @@ export async function fileCrashCards(env: Bindings): Promise<void> {
       image_base: string | null
       os_exception: string | null
       os_frames: string | null
+      backtrace: string | null
     }>()
 
   const cards = results.map((row) => ({
@@ -156,6 +158,7 @@ export async function fileCrashCards(env: Bindings): Promise<void> {
         osException: row.os_exception,
         osFrames: parseOsFrames(row.os_frames),
         imageBase: row.image_base,
+        backtrace: parseOsFrames(row.backtrace),
         email: row.email,
       }),
       personalComment: buildPersonalComment({
@@ -176,7 +179,7 @@ export async function fileErrorReportCards(env: Bindings): Promise<void> {
   // (`fileFeedbackCards`), so a report whose feedback still owes a card is held back. Logs that
   // arrive after the feedback card was filed get their own card, pointing at it.
   const { results } = await env.TELEMETRY_DB.prepare(
-    `SELECT id, short_id, created_at, kind, app_version, os_version, arch, size_bytes, r2_key, user_note, email,
+    `SELECT id, short_id, created_at, kind, app_version, os_version, arch, size_bytes, r2_key, user_note, email, log_watch,
             (SELECT f.issue_number FROM feedback f WHERE f.error_report_id = error_reports.short_id ORDER BY f.id DESC LIMIT 1) AS feedback_issue
          FROM error_reports
          WHERE issue_number IS NULL AND build_mode = 'release'
@@ -201,6 +204,7 @@ export async function fileErrorReportCards(env: Bindings): Promise<void> {
       r2_key: string
       user_note: string | null
       email: string | null
+      log_watch: string | null
       feedback_issue: number | null
     }>()
 
@@ -222,6 +226,7 @@ export async function fileErrorReportCards(env: Bindings): Promise<void> {
           uploadedUnixSeconds: Math.floor(Date.parse(`${row.created_at.replace(' ', 'T')}Z`) / 1000),
           email: row.email,
           feedbackCard: row.feedback_issue,
+          logWatch: readLogWatchColumn(row.log_watch),
         }),
         personalComment: buildPersonalComment({
           userNote: row.user_note,
@@ -424,9 +429,10 @@ async function presignQuietly(env: Bindings, key: string): Promise<string | null
 }
 
 /**
- * `os_frames` is stored as the JSON array the client sent, truncated to a byte budget at write
- * time, so a long stack can leave the column holding a partial array. A parse failure therefore
- * means "the stack didn't fit": drop the frames and file the rest. ❌ Never let this throw.
+ * `os_frames` and `backtrace` are stored as the JSON array the client sent, truncated to a byte
+ * budget at write time, so a long stack can leave the column holding a partial array. A parse
+ * failure therefore means "the stack didn't fit": keep every frame that arrived whole (the top of
+ * the stack, which is what a card shows) and drop the cut one. ❌ Never let this throw.
  */
 export function parseOsFrames(stored: string | null | undefined): string[] {
   if (!stored) return []
@@ -434,6 +440,16 @@ export function parseOsFrames(stored: string | null | undefined): string[] {
     const parsed: unknown = JSON.parse(stored)
     return Array.isArray(parsed) ? parsed.filter((frame): frame is string => typeof frame === 'string') : []
   } catch {
-    return []
+    if (!stored.startsWith('[')) return []
+    const whole: string[] = []
+    for (const match of stored.matchAll(/"(?:[^"\\]|\\.)*"/g)) {
+      try {
+        const frame: unknown = JSON.parse(match[0])
+        if (typeof frame === 'string') whole.push(frame)
+      } catch {
+        return whole
+      }
+    }
+    return whole
   }
 }

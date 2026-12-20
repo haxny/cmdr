@@ -12,7 +12,7 @@
 //! The round cells run on a paused clock: every `sleep` is an exact jump in virtual
 //! time, so "the event went out at 100 ms" is a fact, not a race.
 
-use super::round::{Broadcaster, LocalSnapshot};
+use super::round::{Broadcaster, Completed, LocalSnapshot};
 use super::{LIST_TIMEOUT, PROVISIONAL_AFTER, VolumesChanged};
 use crate::ignore_poison::IgnorePoison;
 use crate::volume_listing::{ListingOutcome, LocationCategory, LocationInfo};
@@ -41,7 +41,6 @@ fn volume(id: &str) -> LocationInfo {
         device_readiness: None,
         usb_speed: None,
         capabilities: None,
-        favorite_shortcut: None,
         favorite_target: None,
         root_label: None,
         mount_account: None,
@@ -205,7 +204,10 @@ async fn round(
         async move {
             let mut list = local;
             list.extend(servers.lock_ignore_poison().iter().cloned());
-            list
+            Completed {
+                data: list,
+                shortcuts: Default::default(),
+            }
         }
     };
     let events = Arc::clone(events);
@@ -338,4 +340,34 @@ async fn a_round_lost_mid_discovery_doesnt_leave_every_later_event_pending() {
     let (_, last) = events.last().expect("the second round emitted");
     assert!(!last.discovery_pending, "the lost round no longer counts as running");
     assert_eq!(ids(&last.data), ["Macintosh HD"]);
+}
+
+// ============================================================================
+// The wire shape
+// ============================================================================
+
+/// What the backend sends reads back as the same event, so a Rust reader of
+/// `volumes-changed` can only trip on a payload someone else wrote (`src-tauri/DETAILS.md`
+/// § "Typed events from Rust").
+#[test]
+fn volumes_changed_round_trips_through_json() {
+    let event = VolumesChanged {
+        data: vec![
+            volume("Macintosh HD"),
+            LocationInfo {
+                fs_type: Some("sftp".to_string()),
+                pinned: Some(true),
+                landing_path: Some("/srv/test_dir".to_string()),
+                root_label: Some("test_share".to_string()),
+                mount_account: Some("test_user_1".to_string()),
+                ..server("/test_dir")
+            },
+        ],
+        timed_out: true,
+        discovery_pending: true,
+        shortcuts: [("root".to_string(), "C".to_string())].into_iter().collect(),
+    };
+    let sent = serde_json::to_value(&event).expect("the event serializes");
+    let read: VolumesChanged = serde_json::from_value(sent.clone()).expect("what we send reads back");
+    assert_eq!(serde_json::to_value(&read).expect("the event serializes"), sent);
 }

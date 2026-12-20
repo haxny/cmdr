@@ -515,6 +515,18 @@
   "@errors.listing.remotePermissionDenied.suggestion": {
     "sourceHash": "3e6497d"
   },
+  "errors.listing.nfsMountRefused.title": "{platform, select, macos {Server odmítl tento Mac} other {Server odmítl tento počítač}}",
+  "@errors.listing.nfsMountRefused.title": {
+    "sourceHash": "3d3daba"
+  },
+  "errors.listing.nfsMountRefused.explanation": "{platform, select, macos {Složka `{path}` je ve sdílené složce NFS, jejíž server tento Mac nepouští dovnitř. O tom, které počítače se můžou připojit, rozhoduje server, takže to žádné nastavení na tomto Macu nezmění.} other {Složka `{path}` je ve sdílené složce NFS, jejíž server tento počítač nepouští dovnitř. O tom, které počítače se můžou připojit, rozhoduje server, takže to žádné nastavení na tomto počítači nezmění.}}",
+  "@errors.listing.nfsMountRefused.explanation": {
+    "sourceHash": "81f55cb"
+  },
+  "errors.listing.nfsMountRefused.suggestion": "{platform, select, macos {Co můžete zkusit:\n- Připojte se raději přes Cmdr: otevřete **Servery** a připojte se k tomuto serveru odtud. Vlastní připojení NFS v Cmdru nemusí sdílenou složku připojovat jako svazek a často projde i tam, kde server odmítne svazek připojený na tomto Macu\n- Zkontrolujte na serveru pravidla NFS pro tuto sdílenou složku: mnoho zařízení NAS pouští jen připojení z privilegovaných portů nebo z adres na svém seznamu. Povolte tam tento Mac\n- Po restartu serveru tato pravidla zkontrolujte znovu: některá zařízení NAS je při každém restartu přepisují} other {Co můžete zkusit:\n- Připojte se raději přes Cmdr: otevřete **Servery** a připojte se k tomuto serveru odtud. Vlastní připojení NFS v Cmdru nemusí sdílenou složku připojovat jako svazek a často projde i tam, kde server odmítne svazek připojený na tomto počítači\n- Zkontrolujte na serveru pravidla NFS pro tuto sdílenou složku: mnoho zařízení NAS pouští jen připojení z privilegovaných portů nebo z adres na svém seznamu. Povolte tam tento počítač\n- Po restartu serveru tato pravidla zkontrolujte znovu: některá zařízení NAS je při každém restartu přepisují}}",
+  "@errors.listing.nfsMountRefused.suggestion": {
+    "sourceHash": "e6367ae"
+  },
   "errors.listing.phoneRefused.title": "Tuto složku si telefon nechává pro sebe",
   "@errors.listing.phoneRefused.title": {
     "sourceHash": "f41a6b7"
@@ -766,6 +778,18 @@
   "errors.listing.nestedArchive.suggestion": "Zkopírujte ho z tohoto archivu do složky a pak otevřete kopii.",
   "@errors.listing.nestedArchive.suggestion": {
     "sourceHash": "11d55a6"
+  },
+  "errors.listing.missingArchivePart.title": "Chybí část tohoto archivu",
+  "@errors.listing.missingArchivePart.title": {
+    "sourceHash": "70b37d7"
+  },
+  "errors.listing.missingArchivePart.explanation": "Tento archiv je rozdělený na části a soubor **{part}** není ve stejné složce jako první z nich. Cmdr potřebuje všechny části, jinak nezobrazí, co je uvnitř.",
+  "@errors.listing.missingArchivePart.explanation": {
+    "sourceHash": "443e830"
+  },
+  "errors.listing.missingArchivePart.suggestion": "Vraťte soubor {part} zpět k ostatním částem a zkuste to znovu.",
+  "@errors.listing.missingArchivePart.suggestion": {
+    "sourceHash": "4aee6a5"
   },
   "errors.listing.archiveNeedsPassword.title": "Tento archiv vyžaduje heslo",
   "@errors.listing.archiveNeedsPassword.title": {
@@ -1197,6 +1221,18 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceAlreadyAtDestination.title": "Už přesunuto",
+  "@errors.write.sourceAlreadyAtDestination.title": {
+    "sourceHash": "4c7fd36"
+  },
+  "errors.write.sourceAlreadyAtDestination.message": "Položka „{name}“ už ve své původní složce není a „{destination}“ už existuje. Dřívější přesun se nejspíš dokončil, i když to Cmdr tehdy nemohl potvrdit.",
+  "@errors.write.sourceAlreadyAtDestination.message": {
+    "sourceHash": "522f55f"
+  },
+  "errors.write.sourceAlreadyAtDestination.suggestion": "Otevřete cíl a zkontrolujte, že je tam to, co čekáte. Cmdr tentokrát nic nezměnil.",
+  "@errors.write.sourceAlreadyAtDestination.suggestion": {
+    "sourceHash": "17409e6"
+  },
   "errors.write.destinationNotFound.title": "Cílovou složku se nepodařilo najít",
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
@@ -1369,13 +1405,13 @@
   "@errors.write.deviceDisconnected.sided.destination.move": {
     "sourceHash": "7da0918"
   },
-  "errors.write.deviceDisconnected.sided.source.copy": "Disk {volumeName} se odpojil, když z něj Cmdr kopíroval soubory na disk {counterpart}. Zkopírováno souborů: {done} z {total}. Zbývající soubory jsou pořád na disku {volumeName}.",
+  "errors.write.deviceDisconnected.sided.source.copy": "{total, plural, one {Disk {volumeName} se odpojil poté, co z něj Cmdr zkopíroval {done} z # souboru na disk {counterpart}. Soubor je pořád na disku {volumeName}.} few {Disk {volumeName} se odpojil poté, co z něj Cmdr zkopíroval {done} z # souborů na disk {counterpart}. Zbývající soubory jsou pořád na disku {volumeName}.} many {Disk {volumeName} se odpojil poté, co z něj Cmdr zkopíroval {done} z # souboru na disk {counterpart}. Zbývající soubory jsou pořád na disku {volumeName}.} other {Disk {volumeName} se odpojil poté, co z něj Cmdr zkopíroval {done} z # souborů na disk {counterpart}. Zbývající soubory jsou pořád na disku {volumeName}.}}",
   "@errors.write.deviceDisconnected.sided.source.copy": {
-    "sourceHash": "70d4976"
+    "sourceHash": "33d82bb"
   },
-  "errors.write.deviceDisconnected.sided.source.move": "Disk {volumeName} se odpojil, když z něj Cmdr přesouval soubory na disk {counterpart}. Přesunuto souborů: {done} z {total}. Zbývající soubory jsou pořád na disku {volumeName}.",
+  "errors.write.deviceDisconnected.sided.source.move": "{total, plural, one {Disk {volumeName} se odpojil poté, co z něj Cmdr přesunul {done} z # souboru na disk {counterpart}. Soubor je pořád na disku {volumeName}.} few {Disk {volumeName} se odpojil poté, co z něj Cmdr přesunul {done} z # souborů na disk {counterpart}. Zbývající soubory jsou pořád na disku {volumeName}.} many {Disk {volumeName} se odpojil poté, co z něj Cmdr přesunul {done} z # souboru na disk {counterpart}. Zbývající soubory jsou pořád na disku {volumeName}.} other {Disk {volumeName} se odpojil poté, co z něj Cmdr přesunul {done} z # souborů na disk {counterpart}. Zbývající soubory jsou pořád na disku {volumeName}.}}",
   "@errors.write.deviceDisconnected.sided.source.move": {
-    "sourceHash": "bf2d6e7"
+    "sourceHash": "d5cb775"
   },
   "errors.write.moveNotConfirmed.title": "Přesun se nepodařilo potvrdit",
   "@errors.write.moveNotConfirmed.title": {
@@ -1420,6 +1456,18 @@
   "errors.write.connectionInterrupted.suggestion": "Zkontroluj připojení a zkus to znovu. Pokud kopíruješ do síťového umístění, ověř, že je server dostupný.",
   "@errors.write.connectionInterrupted.suggestion": {
     "sourceHash": "d8d3c79"
+  },
+  "errors.write.writeNotConfirmed.title": "Zařízení nepotvrdilo uložení souboru",
+  "@errors.write.writeNotConfirmed.title": {
+    "sourceHash": "1f35f22"
+  },
+  "errors.write.writeNotConfirmed.message": "Zařízení přijalo celý tento soubor, ale ani po dlouhém čekání nepotvrdilo, že ho uložilo.",
+  "@errors.write.writeNotConfirmed.message": {
+    "sourceHash": "f07298d"
+  },
+  "errors.write.writeNotConfirmed.suggestion": "Zkontrolujte, jestli je soubor v zařízení. Pokud tam není, restartujte zařízení a zkuste to znovu.",
+  "@errors.write.writeNotConfirmed.suggestion": {
+    "sourceHash": "a75d311"
   },
   "errors.write.serverConnectionLost.title": "Připojení k serveru {volumeName} se přerušilo",
   "@errors.write.serverConnectionLost.title": {
@@ -1661,29 +1709,29 @@
   "@errors.write.trashRefused.message.notPermitted": {
     "sourceHash": "57a38d7"
   },
-  "errors.write.trashRefused.message.locked": "macOS nepřesouvá zamčené položky, a proto zůstalo na místě {count} z vybraných položek.",
+  "errors.write.trashRefused.message.locked": "{count, plural, one {macOS nepřesouvá zamčené položky, a proto # položka zůstala na místě.} few {macOS nepřesouvá zamčené položky, a proto # položky zůstaly na místě.} many {macOS nepřesouvá zamčené položky, a proto # položky zůstalo na místě.} other {macOS nepřesouvá zamčené položky, a proto # položek zůstalo na místě.}}",
   "@errors.write.trashRefused.message.locked": {
-    "sourceHash": "5733f47"
+    "sourceHash": "df10ebf"
   },
-  "errors.write.trashRefused.message.folderNotWritable": "Cmdr nemá povoleno měnit složku, ve které je {count} z vybraných položek, takže zůstaly na místě.",
+  "errors.write.trashRefused.message.folderNotWritable": "{count, plural, one {Cmdr nemá povoleno měnit složku, ve které je # položka, a proto zůstala na místě.} few {Cmdr nemá povoleno měnit složku, ve které jsou # položky, a proto zůstaly na místě.} many {Cmdr nemá povoleno měnit složku, ve které je # položky, a proto zůstaly na místě.} other {Cmdr nemá povoleno měnit složku, ve které je # položek, a proto zůstaly na místě.}}",
   "@errors.write.trashRefused.message.folderNotWritable": {
-    "sourceHash": "d2f7954"
+    "sourceHash": "3c73124"
   },
-  "errors.write.trashRefused.message.ownedByAnotherUser": "{platform, select, macos {Jiný účet na tomto Macu vlastní {count} z vybraných položek a jejich složka dovoluje přesunout položku jen jejímu vlastníkovi.} windows {Jiný účet na tomto počítači vlastní {count} z vybraných položek a jejich složka dovoluje přesunout položku jen jejímu vlastníkovi.} other {Jiný účet na tomto počítači vlastní {count} z vybraných položek a jejich složka dovoluje přesunout položku jen jejímu vlastníkovi.}}",
+  "errors.write.trashRefused.message.ownedByAnotherUser": "{platform, select, macos {{count, plural, one {Jiný účet na tomto Macu vlastní # položku a složka, ve které je, dovoluje přesunout položku jen jejímu vlastníkovi.} few {Jiný účet na tomto Macu vlastní # položky a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.} many {Jiný účet na tomto Macu vlastní # položky a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.} other {Jiný účet na tomto Macu vlastní # položek a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.}}} windows {{count, plural, one {Jiný účet na tomto počítači vlastní # položku a složka, ve které je, dovoluje přesunout položku jen jejímu vlastníkovi.} few {Jiný účet na tomto počítači vlastní # položky a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.} many {Jiný účet na tomto počítači vlastní # položky a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.} other {Jiný účet na tomto počítači vlastní # položek a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.}}} other {{count, plural, one {Jiný účet na tomto počítači vlastní # položku a složka, ve které je, dovoluje přesunout položku jen jejímu vlastníkovi.} few {Jiný účet na tomto počítači vlastní # položky a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.} many {Jiný účet na tomto počítači vlastní # položky a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.} other {Jiný účet na tomto počítači vlastní # položek a složka, ve které jsou, dovoluje přesunout položku jen jejímu vlastníkovi.}}}}",
   "@errors.write.trashRefused.message.ownedByAnotherUser": {
-    "sourceHash": "b65d875"
+    "sourceHash": "2ad40cf"
   },
-  "errors.write.trashRefused.message.trashNotWritable": "{platform, select, windows {Do koše na této jednotce nemůže Cmdr nic vložit, a proto zůstalo na místě {count} z vybraných položek.} other {Do koše na tomto disku nemůže Cmdr nic vložit, a proto zůstalo na místě {count} z vybraných položek.}}",
+  "errors.write.trashRefused.message.trashNotWritable": "{platform, select, windows {{count, plural, one {Do koše na této jednotce nemůže Cmdr nic vložit, a proto # položka zůstala na místě.} few {Do koše na této jednotce nemůže Cmdr nic vložit, a proto # položky zůstaly na místě.} many {Do koše na této jednotce nemůže Cmdr nic vložit, a proto # položky zůstalo na místě.} other {Do koše na této jednotce nemůže Cmdr nic vložit, a proto # položek zůstalo na místě.}}} other {{count, plural, one {Do koše na tomto disku nemůže Cmdr nic vložit, a proto # položka zůstala na místě.} few {Do koše na tomto disku nemůže Cmdr nic vložit, a proto # položky zůstaly na místě.} many {Do koše na tomto disku nemůže Cmdr nic vložit, a proto # položky zůstalo na místě.} other {Do koše na tomto disku nemůže Cmdr nic vložit, a proto # položek zůstalo na místě.}}}}",
   "@errors.write.trashRefused.message.trashNotWritable": {
-    "sourceHash": "c3d5e1e"
+    "sourceHash": "f312676"
   },
   "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {Vybrané položky, pro které macOS nenašel koš: {count}.} windows {Vybrané položky, pro které systém Windows nenašel koš: {count}.} other {Vybrané položky, pro které Cmdr nenašel koš: {count}.}}",
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "702ae17"
   },
-  "errors.write.trashRefused.message.inUse": "Jiná aplikace má otevřeno {count} z vybraných položek, takže zůstaly na místě.",
+  "errors.write.trashRefused.message.inUse": "{count, plural, one {Jiná aplikace má otevřenou # položku, takže zůstala na místě.} few {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} many {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} other {Jiná aplikace má otevřených # položek, takže zůstaly na místě.}}",
   "@errors.write.trashRefused.message.inUse": {
-    "sourceHash": "133593e"
+    "sourceHash": "4768e4e"
   },
   "errors.write.trashRefused.message.other": "{platform, select, macos {Vybrané položky, které macOS odmítl přesunout do koše: {count}.} windows {Vybrané položky, které systém Windows odmítl přesunout do koše: {count}.} other {Vybrané položky, které Cmdr nedokázal přesunout do koše: {count}.}}",
   "@errors.write.trashRefused.message.other": {
@@ -1705,13 +1753,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový Mac. Opravíte to tak, že svůj uživatelský účet znovu nastavíte jako vlastníka složky koše s přístupem pro čtení i zápis. Na hlavním disku vašeho Macu je to skrytá složka .Trash ve vaší domovské složce. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.} windows {To se může stát, když se změní oprávnění koše, třeba po přechodu na nový počítač. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.} other {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový počítač. Opravíte to tak, že svůj uživatelský účet znovu nastavíte jako vlastníka složky koše s přístupem pro čtení i zápis. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový Mac. Opravíte to tak, že svůj uživatelský účet znovu nastavíte jako vlastníka složky koše s přístupem pro čtení i zápis. Na startovacím disku je to skrytá složka .Trash ve vaší domovské složce. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.} windows {To se může stát, když se změní oprávnění koše, třeba po přechodu na nový počítač. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.} other {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový počítač. Opravíte to tak, že svůj uživatelský účet znovu nastavíte jako vlastníka složky koše s přístupem pro čtení i zápis. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "d7766ac"
+    "sourceHash": "9928c65"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový Mac. Opravíte to tak, že svůj uživatelský účet znovu nastavíte jako vlastníka složky koše s přístupem pro čtení i zápis. Na hlavním disku vašeho Macu je to skrytá složka .Trash ve vaší domovské složce. Pořád můžete položky smazat příkazem „Smazat trvale“.} windows {To se může stát, když se změní oprávnění koše, třeba po přechodu na nový počítač. Pořád můžete položky smazat příkazem „Smazat trvale“.} other {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový počítač. Opravíte to tak, že svůj uživatelský účet znovu nastavíte jako vlastníka složky koše s přístupem pro čtení i zápis. Pořád můžete položky smazat příkazem „Smazat trvale“.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový Mac. Opravíte to tak, že svůj uživatelský účet znovu nastavíte jako vlastníka složky koše s přístupem pro čtení i zápis. Na startovacím disku je to skrytá složka .Trash ve vaší domovské složce. Pořád můžete položky smazat příkazem „Smazat trvale“.} windows {To se může stát, když se změní oprávnění koše, třeba po přechodu na nový počítač. Pořád můžete položky smazat příkazem „Smazat trvale“.} other {To se může stát, když se změní oprávnění složky koše, třeba po přechodu na nový počítač. Opravíte to tak, že svůj uživatelský účet znovu nastavíte jako vlastníka složky koše s přístupem pro čtení i zápis. Pořád můžete položky smazat příkazem „Smazat trvale“.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "5425b4b"
+    "sourceHash": "08df810"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.} other {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky trvale smazat zkratkou {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1785,9 +1833,9 @@
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
   },
-  "errors.write.permissionDenied.deletedSoFar": "Smazáno souborů, než se Cmdr zastavil: {done} z {total}.",
+  "errors.write.permissionDenied.deletedSoFar": "{total, plural, one {Cmdr už stihl smazat {done} z # souboru, než se zastavil.} few {Cmdr už stihl smazat {done} z # souborů, než se zastavil.} many {Cmdr už stihl smazat {done} z # souboru, než se zastavil.} other {Cmdr už stihl smazat {done} z # souborů, než se zastavil.}}",
   "@errors.write.permissionDenied.deletedSoFar": {
-    "sourceHash": "4bee284"
+    "sourceHash": "1c666fe"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Nemáš oprávnění tady přesouvat soubory do koše.} other {Nemáš oprávnění tady přesouvat soubory do koše.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1969,6 +2017,30 @@
   "@errors.write.fileInUse.suggestion": {
     "sourceHash": "020fa85"
   },
+  "errors.write.archiveMissingPart.title": "Chybí část tohoto archivu",
+  "@errors.write.archiveMissingPart.title": {
+    "sourceHash": "70b37d7"
+  },
+  "errors.write.archiveMissingPart.message": "Tento archiv je rozdělený na části a soubor {part} není ve stejné složce jako první z nich, takže Cmdr nemůže přečíst soubory, které jsou v něm uložené.",
+  "@errors.write.archiveMissingPart.message": {
+    "sourceHash": "428f144"
+  },
+  "errors.write.archiveMissingPart.suggestion": "Vraťte soubor {part} zpět k ostatním částem a zkuste to znovu.",
+  "@errors.write.archiveMissingPart.suggestion": {
+    "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveEntryDamaged.title": "Jeden soubor v tomto archivu je poškozený",
+  "@errors.write.archiveEntryDamaged.title": {
+    "sourceHash": "f1d2a7e"
+  },
+  "errors.write.archiveEntryDamaged.message": "Cmdr nedokázal rozbalit soubor „{path}“, protože jeho data v archivu jsou poškozená.",
+  "@errors.write.archiveEntryDamaged.message": {
+    "sourceHash": "e335da8"
+  },
+  "errors.write.archiveEntryDamaged.suggestion": "Další pokus nic nezmění. Opatřete si novou kopii archivu: stáhněte ho znovu, nebo požádejte toho, kdo vám ho poslal, o nový. Nejčastější příčinou je přerušené stahování.",
+  "@errors.write.archiveEntryDamaged.suggestion": {
+    "sourceHash": "3956cfc"
+  },
   "errors.write.sourceInColdStorage.title": "Tento soubor je archivovaný",
   "@errors.write.sourceInColdStorage.title": {
     "sourceHash": "73da082"
@@ -1997,9 +2069,9 @@
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
   },
-  "errors.write.cantTellIfSameFile.message": "Tento disk neumí říct, jestli je soubor {path} ten samý soubor, který kopírujete, jen dostupný jinou cestou. Nahrazení by mohlo smazat váš původní soubor, a proto Cmdr kopírování tady zastavil a ten soubor nechal tak, jak byl.",
+  "errors.write.cantTellIfSameFile.message": "{platform, select, windows {Tato jednotka neumí říct, jestli je soubor {path} ten samý soubor, který kopírujete, jen dostupný jinou cestou. Nahrazení by mohlo smazat váš původní soubor, a proto Cmdr kopírování tady zastavil a ten soubor nechal tak, jak byl.} other {Tento disk neumí říct, jestli je soubor {path} ten samý soubor, který kopírujete, jen dostupný jinou cestou. Nahrazení by mohlo smazat váš původní soubor, a proto Cmdr kopírování tady zastavil a ten soubor nechal tak, jak byl.}}",
   "@errors.write.cantTellIfSameFile.message": {
-    "sourceHash": "358ef5a"
+    "sourceHash": "4e05279"
   },
   "errors.write.cantTellIfSameFile.suggestion": "Pokud víte jistě, že jde o dva různé soubory, smažte soubor v cíli a spusťte kopírování znovu. Nebo kopírujte do jiné složky, případně si ponechte oba soubory pod různými názvy.",
   "@errors.write.cantTellIfSameFile.suggestion": {
@@ -2125,9 +2197,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Souborový systém v cíli neumí uložit symbolické odkazy, takže Cmdr odkaz do umístění {path} nezkopíroval. Nic se tam nezměnilo.",
+  "errors.write.linksNotSupported.message": "Souborový systém v cíli neumí uložit symbolické odkazy, takže Cmdr odkaz do umístění {path} nevytvořil. Nic se tam nezměnilo.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "bb2d53a"
+    "sourceHash": "7453d01"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopírujte na disk naformátovaný jako APFS nebo Mac OS rozšířený, nebo odkaz při kopírování vynechte.} windows {Cmdr ve Windows zatím neumí vytvářet odkazy. Odkaz při kopírování vynechte, nebo zkopírujte položku, na kterou odkaz vede.} other {Kopírujte na disk s linuxovým souborovým systémem, například ext4, nebo odkaz při kopírování vynechte.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2165,6 +2237,22 @@
   "@errors.write.originalsKeptAside.suggestion.many": {
     "sourceHash": "2b05c26"
   },
+  "errors.write.originalsKeptAside.replaceInterrupted.message.one": "Připojení spadlo, zatímco Cmdr nahrazoval soubor {path}, takže váš původní soubor je teď na cestě {keptAt}. Nic se nezahodilo.",
+  "@errors.write.originalsKeptAside.replaceInterrupted.message.one": {
+    "sourceHash": "e00d11b"
+  },
+  "errors.write.originalsKeptAside.replaceInterrupted.message.many": "{count, plural, one {Připojení spadlo, zatímco Cmdr nahrazoval # soubor, takže původní soubor má teď dočasný název. Nic se nezahodilo a v technických podrobnostech níže najdete, kde je.} few {Připojení spadlo, zatímco Cmdr nahrazoval # soubory, takže původní soubory mají teď dočasné názvy. Nic se nezahodilo a seznam všech souborů najdete v technických podrobnostech níže.} many {Připojení spadlo, zatímco Cmdr nahrazoval # souboru, takže původní soubory mají teď dočasné názvy. Nic se nezahodilo a seznam všech souborů najdete v technických podrobnostech níže.} other {Připojení spadlo, zatímco Cmdr nahrazoval # souborů, takže původní soubory mají teď dočasné názvy. Nic se nezahodilo a seznam všech souborů najdete v technických podrobnostech níže.}}",
+  "@errors.write.originalsKeptAside.replaceInterrupted.message.many": {
+    "sourceHash": "af39f2d"
+  },
+  "errors.write.originalsKeptAside.replaceInterrupted.suggestion.one": "Cmdr původní soubor sám vrátí na místo, až se příště připojí ke sdílené složce. Pokud ho chcete zkontrolovat hned, otevřete soubor {keptAt}.",
+  "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.one": {
+    "sourceHash": "7bcb531"
+  },
+  "errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": "Cmdr původní soubory sám vrátí na místo, až se příště připojí ke sdílené složce. Pokud je chcete zkontrolovat hned, v technických podrobnostech níže najdete, kde je který soubor.",
+  "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
+    "sourceHash": "0ffe4b0"
+  },
   "errors.write.sourceNotRemoved.title": "Kopie dorazila, ale původní položka zůstala",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2181,9 +2269,9 @@
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
   },
-  "errors.write.newFilesKept.landing.many": "V umístění {volumeName} čekají pod dočasnými názvy úplné soubory (počet: {count}). Každý dostane vlastní název, až se Cmdr k umístění {volumeName} příště připojí.",
+  "errors.write.newFilesKept.landing.many": "{count, plural, one {V umístění {volumeName} čeká pod dočasným názvem # úplný soubor. Vlastní název dostane, až se Cmdr k umístění {volumeName} příště připojí.} few {V umístění {volumeName} čekají pod dočasnými názvy # úplné soubory. Každý dostane vlastní název, až se Cmdr k umístění {volumeName} příště připojí.} many {V umístění {volumeName} čeká pod dočasnými názvy # úplného souboru. Každý dostane vlastní název, až se Cmdr k umístění {volumeName} příště připojí.} other {V umístění {volumeName} čeká pod dočasnými názvy # úplných souborů. Každý dostane vlastní název, až se Cmdr k umístění {volumeName} příště připojí.}}",
   "@errors.write.newFilesKept.landing.many": {
-    "sourceHash": "51da3d5"
+    "sourceHash": "c7c06a7"
   },
   "errors.write.newFilesKept.rescued.one": "Cmdr uložil v umístění {volumeName} úplný nový soubor jako {name}, protože nemohl dostat vlastní název. Zkontroluj ho a pak mu dej název, jaký chceš.",
   "@errors.write.newFilesKept.rescued.one": {
@@ -2325,6 +2413,10 @@
   "@errors.volume.storageFull": {
     "sourceHash": "1fcdb67"
   },
+  "errors.volume.writeNotConfirmed": "Zařízení přijalo celý soubor, ale nepotvrdilo, že ho uložilo.",
+  "@errors.volume.writeNotConfirmed": {
+    "sourceHash": "98dad32"
+  },
   "errors.volume.connectionTimeout": "Připojení neodpovědělo včas.",
   "@errors.volume.connectionTimeout": {
     "sourceHash": "f21c934"
@@ -2336,6 +2428,14 @@
   "errors.volume.isADirectory": "Položka „{path}“ je složka, ne soubor.",
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
+  },
+  "errors.volume.missingArchivePart": "Část tohoto archivu, „{part}“, není u ostatních. Vraťte ji zpět a zkuste to znovu.",
+  "@errors.volume.missingArchivePart": {
+    "sourceHash": "7c89541"
+  },
+  "errors.volume.archiveDamaged": "Tento archiv je poškozený, takže Cmdr nedokáže přečíst jeho obsah. Zkuste to s novou kopií.",
+  "@errors.volume.archiveDamaged": {
+    "sourceHash": "a7de585"
   },
   "errors.volume.nestedArchive": "„{path}“ je archiv uvnitř jiného archivu a Cmdr takové archivy zatím neumí otevřít.",
   "@errors.volume.nestedArchive": {
@@ -2548,6 +2648,10 @@
   "errors.mount.permissionDenied": "Na serveru „{server}“ je přihlášený účet „{username}“, ale ten nemůže otevřít sdílenou složku „{share}“. Přihlas se jiným účtem.",
   "@errors.mount.permissionDenied": {
     "sourceHash": "05611b7"
+  },
+  "errors.mount.adminShareBlocked": "Windows ve výchozím nastavení nepouští místní účty ke sdíleným složkám pro správu, jako je „{share}“. Přihlaste se doménovým účtem, nebo přístup povolte na počítači s Windows.",
+  "@errors.mount.adminShareBlocked": {
+    "sourceHash": "dffefac"
   },
   "errors.mount.cancelled": "Připojování ke sdílené složce „{share}“ se zastavilo před dokončením. Až budeš chtít, zkus to znovu.",
   "@errors.mount.cancelled": {

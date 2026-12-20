@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { AwsClient } from 'aws4fetch'
 import { parseClientOs } from '../client-os'
+import { logWatchColumn } from '../log-watch'
 import {
   enforceIpRateLimit,
   hasEmailShape,
@@ -47,7 +48,6 @@ const MAX_BODY_BYTES = MAX_BUNDLE_BYTES + 1024 * 1024
  */
 export const PRESIGN_TTL_HOURS = 24
 const PRESIGN_TTL_SECONDS = PRESIGN_TTL_HOURS * 60 * 60
-const DEFAULT_BUCKET_NAME = 'cmdr-error-reports'
 
 /**
  * Matches the client-side `ERR-XXXXX` short ID produced by
@@ -89,6 +89,11 @@ export interface ErrorReportMeta {
    * value is stored as NULL and never refuses the bundle. See migration `0033`.
    */
   os?: unknown
+  /**
+   * Call sites that tripped the app's log-storm watchdog, and third-party error counts. Re-checked by
+   * `log-watch.ts` and kept on the row; an absent or malformed section never refuses the bundle.
+   */
+  logWatch?: unknown
 }
 
 function isValidMeta(value: unknown): value is ErrorReportMeta {
@@ -149,8 +154,8 @@ export function r2S3Host(accountId: string, jurisdiction: string | undefined): s
  * Returns null if R2 credentials aren't configured.
  */
 export async function buildPresignedUrl(env: Bindings, key: string): Promise<string | null> {
-  if (!env.R2_ACCOUNT_ID || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY) return null
-  const bucketName = env.R2_ERROR_REPORTS_BUCKET_NAME ?? DEFAULT_BUCKET_NAME
+  const bucketName = env.R2_ERROR_REPORTS_BUCKET_NAME
+  if (!env.R2_ACCOUNT_ID || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !bucketName) return null
   const host = r2S3Host(env.R2_ACCOUNT_ID, env.R2_ERROR_REPORTS_JURISDICTION)
   const client = new AwsClient({
     accessKeyId: env.R2_ACCESS_KEY_ID,
@@ -208,8 +213,8 @@ async function postUploadWork(env: Bindings, args: UploadedReport): Promise<void
 async function queueErrorReport(db: D1Database, args: Omit<UploadedReport, 'date'>) {
   await db
     .prepare(
-      `INSERT INTO error_reports (short_id, kind, build_mode, app_version, os_version, arch, size_bytes, r2_key, user_note, email, os)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO error_reports (short_id, kind, build_mode, app_version, os_version, arch, size_bytes, r2_key, user_note, email, os, log_watch)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       args.id,
@@ -223,6 +228,7 @@ async function queueErrorReport(db: D1Database, args: Omit<UploadedReport, 'date
       args.meta.userNote?.trim() || null,
       args.meta.email ?? null,
       parseClientOs(args.meta.os),
+      logWatchColumn(args.meta.logWatch),
     )
     .run()
 }

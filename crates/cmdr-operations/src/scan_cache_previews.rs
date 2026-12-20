@@ -525,6 +525,7 @@ impl ScanPreviews {
             dedup_bytes_total: cached.dedup_bytes,
             estimated_compressed_bytes: cached.estimated_compressed_bytes.clone(),
             name_portability: cached.name_portability().cloned(),
+            unknown_length_files: cached.unknown_length_files(),
         })
     }
 
@@ -557,6 +558,7 @@ impl ScanPreviews {
             tree: None,
             os_junk: OsJunkFiles::Include,
             name_portability: None,
+            unknown_length_files: 0,
         };
         self.write().insert(
             preview_id,
@@ -607,8 +609,9 @@ impl ScanPreviews {
 
     /// Test-only: publish a completed preview in one call, the shape
     /// `run_scan_preview` produces. Keeps the fixtures that seed a consumable
-    /// result off the two-step register/settle dance.
-    #[cfg(test)]
+    /// result off the two-step register/settle dance (the generated-sequences
+    /// harness's preview axis, `fuzzing/run.rs`, among them).
+    #[cfg(any(test, feature = "fuzzing"))]
     pub(crate) fn insert_scan_result(&self, preview_id: String, result: CachedScanResult) {
         self.settle_preview(&preview_id, ScanOutcome::Complete, Some(result));
     }

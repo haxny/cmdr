@@ -229,6 +229,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "Conectar pela lista Servidores",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "Abrir ajustes de SMB",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -519,6 +523,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} servidor, rede desativada} many {{countText} servidores, rede desativada} other {{countText} servidores, rede desativada}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {A rede está desativada, então adicione seus servidores manualmente para vê-los. Você pode ativar a rede a qualquer momento nas <settingsLink>Configurações</settingsLink>.} linuxGnome {A rede está desativada, então adicione seus servidores manualmente para vê-los. Você pode ativar a rede a qualquer momento nas <settingsLink>Preferências</settingsLink>.} linuxKde {A rede está desativada, então adicione seus servidores manualmente para vê-los. Você pode ativar a rede a qualquer momento em <settingsLink>Configurar Cmdr</settingsLink>.} other {A rede está desativada, então adicione seus servidores manualmente para vê-los. Você pode ativar a rede a qualquer momento nos <settingsLink>Ajustes</settingsLink>.}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "Nenhum servidor ainda. Pressione F7 para adicionar um.",
   "@fileExplorer.network.servers.emptyList": {
@@ -1057,10 +1065,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "{fileName} está em um arquivo compactado protegido por senha. Copie o arquivo para uma pasta primeiro (o Cmdr vai pedir a senha) e depois abra-o em {appName}.",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Não foi possível tirar {fileName} do arquivo compactado para abrir em {appName}. O arquivo compactado pode estar danificado ou usar um formato que o Cmdr não consegue ler.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1219,6 +1223,10 @@
   "fileExplorer.list.rowKind.archive": "arquivo compactado",
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
+  },
+  "fileExplorer.list.rowArchivePart": "parte de um arquivo compactado dividido em várias partes",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "última modificação: {date}",
   "@fileExplorer.list.rowModified": {
@@ -1737,6 +1745,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "Este arquivo é muito grande ({sizeText}) para usar a Visualização rápida (limite atual: {limitText}).",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "Extraia o arquivo primeiro para vê-lo, ou aumente o limite de {limitText} nos Ajustes.",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Copie o arquivo primeiro para uma pasta neste Mac e pré-visualize-o de lá, ou aumente o limite de {limitText} nos Ajustes.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "Editar o limite",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "Dispensar",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "Favoritos",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1907,9 +1935,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "O “..” levou você aos compartilhamentos de {server}. Se preferir que a pasta raiz do compartilhamento pareça uma pasta raiz, desative aqui. Dá para mudar isso quando quiser no menu do compartilhamento, no seletor de volumes.",
+  "fileExplorer.shareParentRow.hint": "O “..” levou você aos compartilhamentos de {server}. Não quer o “..” aqui? Desative abaixo ou, quando quiser, no menu do compartilhamento, no seletor de volumes.",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "Desativar neste compartilhamento",
   "@fileExplorer.shareParentRow.turnOffForShare": {
@@ -2249,7 +2277,7 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {A indexação de disco está desativada nas Configurações, então {name} continua sem índice. Ative-a em “Indexação > Indexação de disco”.} linuxGnome {A indexação de disco está desativada nas Preferências, então {name} continua sem índice. Ative-a em “Indexação > Indexação de disco”.} linuxKde {A indexação de disco está desativada em Configurar Cmdr, então {name} continua sem índice. Ative-a em “Indexação > Indexação de disco”.} other {A indexação de disco está desativada nos Ajustes, então {name} continua sem índice. Ative-a em “Indexação > Indexação de disco”.}}",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {A indexação de unidades está desativada nas Configurações, então {name} continua sem índice. Ative-a em “Indexação > Indexação de unidades”.} linuxGnome {A indexação de disco está desativada nas Preferências, então {name} continua sem índice. Ative-a em “Indexação > Indexação de disco”.} linuxKde {A indexação de disco está desativada em Configurar Cmdr, então {name} continua sem índice. Ative-a em “Indexação > Indexação de disco”.} other {A indexação de disco está desativada nos Ajustes, então {name} continua sem índice. Ative-a em “Indexação > Indexação de disco”.}}",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
     "sourceHash": "e91977e"
   },
@@ -2257,11 +2285,11 @@
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
     "sourceHash": "99f19f9"
   },
-  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "{platform, select, windows {A indexação de disco está desativada nas Configurações, então nenhum disco é indexado no momento.} linuxGnome {A indexação de disco está desativada nas Preferências, então nenhum disco é indexado no momento.} linuxKde {A indexação de disco está desativada em Configurar Cmdr, então nenhum disco é indexado no momento.} other {A indexação de disco está desativada nos Ajustes, então nenhum disco é indexado no momento.}}",
+  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "{platform, select, windows {A indexação de unidades está desativada nas Configurações, então nenhuma unidade é indexada no momento.} linuxGnome {A indexação de disco está desativada nas Preferências, então nenhum disco é indexado no momento.} linuxKde {A indexação de disco está desativada em Configurar Cmdr, então nenhum disco é indexado no momento.} other {A indexação de disco está desativada nos Ajustes, então nenhum disco é indexado no momento.}}",
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
     "sourceHash": "76cf912"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "{platform, select, windows {A indexação de disco está desativada nas Configurações. Ative-a em “Indexação > Indexação de disco”, e este disco continua de onde parou.} linuxGnome {A indexação de disco está desativada nas Preferências. Ative-a em “Indexação > Indexação de disco”, e este disco continua de onde parou.} linuxKde {A indexação de disco está desativada em Configurar Cmdr. Ative-a em “Indexação > Indexação de disco”, e este disco continua de onde parou.} other {A indexação de disco está desativada nos Ajustes. Ative-a em “Indexação > Indexação de disco”, e este disco continua de onde parou.}}",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "{platform, select, windows {A indexação de unidades está desativada nas Configurações. Ative-a em “Indexação > Indexação de unidades”, e esta unidade continua de onde parou.} linuxGnome {A indexação de disco está desativada nas Preferências. Ative-a em “Indexação > Indexação de disco”, e este disco continua de onde parou.} linuxKde {A indexação de disco está desativada em Configurar Cmdr. Ative-a em “Indexação > Indexação de disco”, e este disco continua de onde parou.} other {A indexação de disco está desativada nos Ajustes. Ative-a em “Indexação > Indexação de disco”, e este disco continua de onde parou.}}",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
     "sourceHash": "90d82ab"
   },

@@ -30,6 +30,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use super::super::faulty_volume::forward_volume_methods;
+use super::super::stream_pipe::stream_pipe_file;
 use super::super::transfer_error::PathedVolumeError;
 use super::test_support::make_state;
 use super::*;
@@ -177,7 +178,7 @@ async fn pipe(
         dest_volume,
         &crate::testing::app_path_of(Path::new(to)),
         state,
-        &|_, _| ControlFlow::Continue(()),
+        &|_| ControlFlow::Continue(()),
         WriteStaging::Stage,
     )
     .await
@@ -339,7 +340,7 @@ async fn a_cancelled_server_side_copy_leaves_no_destination_behind() {
         &as_volume,
         &crate::testing::app_path_of(Path::new("big copy.bin")),
         &state,
-        &|_, _| ControlFlow::Break(()),
+        &|_| ControlFlow::Break(()),
         WriteStaging::Stage,
     )
     .await;

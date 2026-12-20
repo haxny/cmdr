@@ -22,7 +22,7 @@ vi.mock('@tauri-apps/plugin-store', () => ({
   ),
 }))
 
-import FunctionKeyBar from '#lib/file-explorer/pane/FunctionKeyBar.svelte'
+import FunctionKeyBar from '#lib/file-explorer/pane/chrome/FunctionKeyBar.svelte'
 import type { CommandId } from '#lib/commands/index.js'
 import {
   isCommandLineFocused,

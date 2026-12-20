@@ -1,9 +1,9 @@
 // "Go to path" (⌘G) commands: resolving typed input against a pane's base dir,
 // and the persisted recent-paths list the dialog renders.
 
-import { commands, type CommandLineHistoryEntry, type RecentPathEntry } from '#lib/ipc/bindings.js'
-
+import { commands } from '#lib/ipc/bindings.js'
 import { fromUserInput } from '#lib/path/grammar.js'
+import { forwardIpc } from './ipc-types'
 
 /**
  * Resolves a typed input against the focused pane's `baseDir`. Serves the live
@@ -17,38 +17,26 @@ export function resolveGoToPath(input: string, baseDir: string) {
 }
 
 /** Reads the persisted recent-path entries (newest first). */
-export function getRecentPaths(): Promise<RecentPathEntry[]> {
-  return commands.getRecentPaths()
-}
+export const getRecentPaths = forwardIpc(() => commands.getRecentPaths)
 
 /**
  * Adds a recent-path entry. Dedupes by resolved path, moves the match to the
  * top, and trims to the fixed cap. Passthrough: the caller checks the typed
  * `Result` before refreshing its mirror.
  */
-export function addRecentPath(entry: RecentPathEntry) {
-  return commands.addRecentPath(entry)
-}
+export const addRecentPath = forwardIpc(() => commands.addRecentPath)
 
 /** Removes a recent-path entry by id. No-op when the id isn't present. */
-export function removeRecentPath(id: string) {
-  return commands.removeRecentPath(id)
-}
+export const removeRecentPath = forwardIpc(() => commands.removeRecentPath)
 
 /**
  * Folder names completing `input` for the command line's `cd` Tab. Entries come back as
  * `input`'s directory part + the on-disk name + `/`. Passthrough: the caller checks the typed `Result`.
  */
-export function completeGoToPath(input: string, baseDir: string) {
-  return commands.completeGoToPath(input, baseDir)
-}
+export const completeGoToPath = forwardIpc(() => commands.completeGoToPath)
 
 /** Reads the command line's persisted history (newest first). */
-export function getCommandLineHistory(): Promise<CommandLineHistoryEntry[]> {
-  return commands.getCommandLineHistory()
-}
+export const getCommandLineHistory = forwardIpc(() => commands.getCommandLineHistory)
 
 /** Adds a command-line entry. Dedupes by text, moves the match to the top, caps at 50. */
-export function addCommandLineHistory(entry: CommandLineHistoryEntry) {
-  return commands.addCommandLineHistory(entry)
-}
+export const addCommandLineHistory = forwardIpc(() => commands.addCommandLineHistory)

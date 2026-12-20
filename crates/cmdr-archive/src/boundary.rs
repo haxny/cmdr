@@ -24,12 +24,13 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, NativeRefusal, PathArithmetic, RelativeAppPathBuf};
+use cmdr_fs::archive_format::Compression;
 
 use super::read::{ArchiveFormat, TarCodec, format_for_name, format_for_path};
 
 /// Longest header prefix any format's magic check needs. A plain `.tar`'s ustar
 /// magic sits at offset 257, so one 512-byte tar block covers every format
-/// (zip/gzip/bzip2/xz/zstd/7z/rar magics all live at offset 0).
+/// (every other magic lives at offset 0, and brotli, which has none, decodes it).
 pub(crate) const ARCHIVE_MAGIC_PREFIX_LEN: usize = 512;
 
 // The extension predicate and the extension-only split live in
@@ -40,6 +41,11 @@ pub(crate) const ARCHIVE_MAGIC_PREFIX_LEN: usize = 512;
 // `cmdr_fs::archive_format` everywhere.
 pub use cmdr_fs::archive_format::has_supported_archive_extension;
 use cmdr_fs::archive_format::{archive_boundary_candidate, archive_boundary_candidate_at, archive_name_text};
+
+/// The RAR 5 signature (technote § "RAR 5.0 signature").
+pub(crate) const RAR5_SIGNATURE: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00];
+/// The RAR 4 (1.5–4.x) signature.
+pub(crate) const RAR4_SIGNATURE: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00];
 
 /// Whether `header` (a file's first bytes, ideally [`ARCHIVE_MAGIC_PREFIX_LEN`]
 /// long) carries the magic signature for `format`. Short slices simply fail to
@@ -55,17 +61,23 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
         // (A pre-POSIX v7 tar has none at all — those are accepted by extension +
         // a successful parse rather than magic, but modern tars are ustar/GNU/pax.)
         ArchiveFormat::Tar(TarCodec::Plain) => matches!(header.get(257..262), Some(b"ustar")),
-        ArchiveFormat::Tar(TarCodec::Gzip) => header.starts_with(&[0x1f, 0x8b]),
-        ArchiveFormat::Tar(TarCodec::Bzip2) => header.starts_with(b"BZh"),
-        ArchiveFormat::Tar(TarCodec::Xz) => header.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0x00]),
-        ArchiveFormat::Tar(TarCodec::Zstd) => header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]),
+        // A compressed tar is confirmed as its outer stream, the same check a
+        // single file with that compression takes (a `.taz`: either of its two).
+        ArchiveFormat::Tar(codec) => codec
+            .compressions()
+            .iter()
+            .any(|compression| bytes_match_compression_magic(*compression, header)),
         ArchiveFormat::SevenZ => header.starts_with(&[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]),
-        // RAR4 is `Rar!\x1a\x07\x00`, RAR5 is `Rar!\x1a\x07\x01\x00`. Plain `Rar!`
-        // alone is not enough: the rest of the marker must match.
-        ArchiveFormat::Rar => {
-            header.starts_with(&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])
-                || header.starts_with(&[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00])
-        }
+        // A member header's method id (`-lh5-`) at offset 2, with its level's
+        // size field plausible. A self-extracting `.exe` LZH isn't routed.
+        ArchiveFormat::Lha => super::read::starts_an_lha_header(header),
+        // `MSCF`, the zero field after it, and major version 1. A
+        // self-extracting `.exe` cabinet isn't routed.
+        ArchiveFormat::Cab => super::read::starts_a_cab_header(header),
+        ArchiveFormat::Compressed(compression) => bytes_match_compression_magic(compression, header),
+        // RAR 5 (`Rar!\x1a\x07\x01\x00`) or RAR 4 (`Rar!\x1a\x07\x00`). RAR 1.4's
+        // `RE~^` is deliberately absent: nothing here reads it.
+        ArchiveFormat::Rar => header.starts_with(RAR5_SIGNATURE) || header.starts_with(RAR4_SIGNATURE),
         // A data-box message is a BER CMS `signedData` container, which opens with a
         // SEQUENCE and the `signedData` OID in any length form (`cmdr_zfo` owns it).
         ArchiveFormat::Zfo => cmdr_zfo::looks_like_zfo(header),
@@ -73,6 +85,65 @@ pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) ->
         // only the cheap first check. A local file is then confirmed by its tables
         // (`file_matches_archive_magic`), and a remote one by the parse itself.
         ArchiveFormat::DatovkaDb => cmdr_datovka_db::looks_like_sqlite(header),
+    }
+}
+
+/// Whether `header` starts a `compression` stream: the signature at offset 0, or
+/// for brotli, which has none, a prefix that decodes. Also what picks a `.taz`'s
+/// decoder (`read::format::open_tar_decoder`), so the two can't disagree.
+pub(crate) fn bytes_match_compression_magic(compression: Compression, header: &[u8]) -> bool {
+    match compression {
+        Compression::Gzip => header.starts_with(&[0x1f, 0x8b]),
+        Compression::Bzip2 => header.starts_with(b"BZh"),
+        Compression::Xz => header.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0x00]),
+        Compression::Zstd => header.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]),
+        // The LZ4 FRAME format; the legacy `lz4 -l` format isn't decoded.
+        Compression::Lz4 => header.starts_with(&[0x04, 0x22, 0x4d, 0x18]),
+        Compression::Lzw => header.starts_with(&[0x1f, 0x9d]),
+        Compression::Brotli => brotli_prefix_decodes(header),
+    }
+}
+
+/// How much output the brotli confirm decodes before it calls the prefix good: a
+/// few hundred header bytes can expand a long way, and the first 64 KiB of valid
+/// output is proof enough.
+const BROTLI_CONFIRM_OUTPUT: usize = 64 * 1024;
+
+/// The brotli "magic": a brotli stream has no signature, so the confirm decodes
+/// `header` and accepts it unless the decoder rejects the bytes as invalid. A
+/// prefix that just runs out is fine (the rest of the file follows it); an empty
+/// one names nothing. A random file mislabeled `.br` almost always fails within
+/// its first few bytes (a bad window size or Huffman code).
+fn brotli_prefix_decodes(header: &[u8]) -> bool {
+    use brotli_decompressor::{BrotliDecompressStream, BrotliResult, BrotliState, StandardAlloc};
+    if header.is_empty() {
+        return false;
+    }
+    let mut state = BrotliState::new(
+        StandardAlloc::default(),
+        StandardAlloc::default(),
+        StandardAlloc::default(),
+    );
+    let mut output = vec![0u8; 4096];
+    let (mut avail_in, mut input_offset, mut total_out) = (header.len(), 0usize, 0usize);
+    loop {
+        let (mut avail_out, mut output_offset) = (output.len(), 0usize);
+        let result = BrotliDecompressStream(
+            &mut avail_in,
+            &mut input_offset,
+            header,
+            &mut avail_out,
+            &mut output_offset,
+            &mut output,
+            &mut total_out,
+            &mut state,
+        );
+        match result {
+            BrotliResult::ResultFailure => return false,
+            BrotliResult::NeedsMoreInput | BrotliResult::ResultSuccess => return true,
+            BrotliResult::NeedsMoreOutput if total_out >= BROTLI_CONFIRM_OUTPUT => return true,
+            BrotliResult::NeedsMoreOutput => {}
+        }
     }
 }
 

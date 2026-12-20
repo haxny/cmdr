@@ -265,7 +265,7 @@ Caveats for the picker:
 ## Error mapping
 
 Provider transport errors are classified by HTTP status once, upstream, in `crate::ai` (`ai_error_for_status`:
-401/403 → auth, 413 → request too large, 429 → rate-limited, or `ModelNotInPlan` when its request-limit header is zero, 503/529 → `Overloaded` with its `Retry-After`). `Overloaded` is the one transient kind the runtime retries (`../chat/DETAILS.md` § A busy provider); `genai_impl/tests/overloaded.rs` pins a real 503 through genai's Gemini adapter. `RequestTooLarge` is the plan-too-small case and `ModelNotInPlan` the plan-without-this-model case (§ Tests); the rail words both with the provider's name and the wake loop treats both as settled, like a spent quota. `genai_impl` maps that `AiError` to the seam's `AgentLlmError` variant-to-variant
+401/403 → auth, 404 → not found, 413 → request too large, 429 → rate-limited, or `ModelNotInPlan` when its request-limit header is zero, 503/529 → `Overloaded` with its `Retry-After`, any other 4xx but 408 → `BadRequest`, the rest → `ServerError`). The seam keeps a 404 (`ModelNotFound`) and a rejected request (`BadRequest`) apart from the catch-all `Provider` (5xx, network, unreadable or empty answers): the rail words all three alike, but the wake loop backs off on the first two as settled (`../wake/DETAILS.md` § Three) and analytics counts them apart (#1090). `Overloaded` is the one transient kind the runtime retries (`../chat/DETAILS.md` § A busy provider); `genai_impl/tests/overloaded.rs` pins a real 503 through genai's Gemini adapter. `RequestTooLarge` is the plan-too-small case and `ModelNotInPlan` the plan-without-this-model case (§ Tests); the rail words both with the provider's name and the wake loop treats both as settled, like a spent quota. `genai_impl` maps that `AiError` to the seam's `AgentLlmError` variant-to-variant
 (`impl From<AiError>`), so there is no message-string matching anywhere. `AiError::Managed` stays typed as
 `AgentLlmError::Managed(refusal)` (the runtime's `ManagedByOrganization`), never a `Provider` string
 (`../../ai/DETAILS.md` § Managed policy). `AgentLlmError::NoKey` /
@@ -275,6 +275,12 @@ endpoint that answered with a web page or plain text. A stream that ends having 
 ends with that check's answer (`map_stream`'s `silent_check`, raced against Stop by the same `take_until`); the
 mechanism and its limits are canonical in `../../ai/DETAILS.md` (the `client.rs` entry), the gateway shapes pinned in
 `genai_impl/tests/gateway_shapes.rs`.
+
+A stream error goes through `map_genai_error` with the backend's credentials (`map_stream`'s `scrub`, from
+`AiBackend::scrub()`), so a provider text that echoes the key or a custom header value reaches the rail and the log
+scrubbed, and `map_stream_event` logs that scrubbed error itself, since genai's own line for it is dropped
+(`../../ai/DETAILS.md` § Custom headers). `gateway_shapes.rs` also pins that the gateway's headers ride the chat POST
+and the silent-stream check, beside one adapter `Authorization`.
 
 ## `ToolId` and the gate
 

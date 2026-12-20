@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * PLACEHOLDER / TAG PARITY check (i18n maintenance): ERROR class.
  *
@@ -18,7 +17,9 @@
  *    placeholder; plural-CATEGORY coverage is a separate check.)
  *  - Raw keys (`errors.*`): these bypass ICU (`getMessage()` raw lookup), so
  *    compare the `{token}` brace sets (`rawTokens`) instead: the raw-pipeline
- *    analogue of placeholder parity.
+ *    analogue of placeholder parity. A raw `{name, plural, …}` block
+ *    (`src/lib/intl/raw-plural.ts`) must stay a block on the same count: its
+ *    caller passes a number, so a bare `{count}` would render literally.
  *
  * A platform block (`{platform, select, …}`) is compared BRANCH BY BRANCH
  * (`pairPlatformBranches`), each locale branch against the source's same branch:
@@ -32,12 +33,11 @@
  * through the chain, no crash); the coverage check owns missing keys. Here we
  * only inspect keys the locale actually defines.
  *
- * Run: `pnpm i18n:check-parity` (desktop) or `node scripts/i18n-check-parity.ts`.
- * Pass `--messages-root <dir>` to point at a fixture (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
-import { parseMessage, isRawKey, pairPlatformBranches, rawTokens } from './i18n-catalog-lib.ts'
-import { EXIT_ERROR, runLocaleCheck } from './i18n-locale-check-lib.ts'
+import { parseMessage, isRawKey, pairPlatformBranches, rawPluralCategories, rawTokens } from './i18n-catalog-lib.ts'
+import { runLocaleCheck } from './i18n-locale-check-lib.ts'
 
 /**
  * Renders a set as a stable, comma-joined string for a finding detail, or `(none)`.
@@ -76,8 +76,17 @@ function branchParityDetail(key: string, englishValue: string, localeValue: stri
     const loc = rawTokens(localeValue)
     const missing = difference(en, loc)
     const extra = difference(loc, en)
-    if (missing.length === 0 && extra.length === 0) return null
-    return `token mismatch: expected {${fmtSet(en)}}, got {${fmtSet(loc)}}`
+    const enPlurals = new Set(rawPluralCategories(englishValue).keys())
+    const locPlurals = new Set(rawPluralCategories(localeValue).keys())
+    const parts: string[] = []
+    if (missing.length > 0 || extra.length > 0)
+      parts.push(`token mismatch: expected {${fmtSet(en)}}, got {${fmtSet(loc)}}`)
+    // The caller passes a plural's count as a number for `getMessage()` to resolve, never as a `{token}` string, so a
+    // bare `{count}` where the source has a block renders literally (and a block the source lacks never resolves).
+    if (difference(enPlurals, locPlurals).length > 0 || difference(locPlurals, enPlurals).length > 0) {
+      parts.push(`plural blocks expected on {${fmtSet(enPlurals)}}, got on {${fmtSet(locPlurals)}}`)
+    }
+    return parts.length === 0 ? null : parts.join('; ')
   }
 
   const en = parseMessage(englishValue)
@@ -136,16 +145,4 @@ export function runParityCheck(opts: RunParityCheckOptions = {}): number {
       }
     },
   })
-}
-
-// Run as a CLI (not when imported by tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--messages-root')
-  const messagesRoot = rootFlag !== -1 ? process.argv[rootFlag + 1] : undefined
-  try {
-    process.exit(runParityCheck({ messagesRoot }))
-  } catch (err) {
-    console.error(`Couldn't run the parity check: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(EXIT_ERROR)
-  }
 }

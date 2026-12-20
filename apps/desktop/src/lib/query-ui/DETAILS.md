@@ -55,10 +55,12 @@ optional consumer-owned snippets bracketing the results table, each owning its o
 above it (a caveat about the answer, or a wait worth naming — Search's coverage note and its index-load hint) and
 `resultsExtra` below it (a second result kind — Search's "text in images" OCR grid). Other consumers omit both.
 
-`resultsNotice` is rendered with a `ResultsNoticeContext`, which today carries one field: `hasSearched`. It exists so a
-consumer's strip can stand down when the results area already speaks for the same thing. Search's index-load hint reads
+`resultsNotice` is rendered with a `ResultsNoticeContext`, which carries what only QueryDialog holds. `hasSearched` lets
+a consumer's strip stand down when the results area already speaks for the same thing: Search's index-load hint reads
 it, because `QueryResults` renders its own "loading drive index" state off `!isIndexReady && hasSearched`, and a second
-voice over it would say the same wait twice. Anything a notice can derive from its own state stays out of this type.
+voice over it would say the same wait twice. `rerun` is the ⏎ button's run, for a notice whose action changes a filter
+(Search's "Show them" under matches hidden in boring folders): changing the filter alone would leave the answer that
+prompted the click on screen. Anything a notice can derive from its own state stays out of this type.
 
 ### The controller split
 
@@ -169,8 +171,8 @@ the Count-only switch on the right. `QueryBar` is `display: contents`, so its tw
 `.query-bar` survives only as the selector hook the E2E suite and the dialog tests address the field and the run button
 through. The single `auto` right column is shared by both rows, which is what makes the pairs line up, and the run
 button stretches to fill it. With no Count-only switch (Selection), the chips span both columns instead of leaving a
-hole: four mode cells don't fit a narrowed left column at the dialog's minimum width (`min(720px, 60vw)` against a 950px
-window).
+hole: four mode cells don't fit a narrowed left column at the dialog's minimum width (`min(720px, 60vw)`, 420 px in the
+700 px minimum window).
 
 The Count-only switch is a QueryDialog-level sibling of `ModeChips`, not a `ModeChips` or `FilterChips` child: it
 changes what the search RETURNS rather than what it matches, and `ModeChips` is a pure `ToggleGroup` wrapper. It's the
@@ -480,7 +482,7 @@ builds on live in `#lib/ui/`. Only the layout facts that none of those carry liv
   key on them. The Path header insets by `--spacing-xxs`, matching the horizontal padding on `PathPills`' first pill, so
   the two left edges line up on TEXT rather than on box edges.
 
-Component tests (`*.svelte.test.ts`) colocate with what they pin; `codegraph_files` lists them. The tier-3 a11y audits
+Component tests (`*.svelte.test.ts`) colocate with what they pin; a directory listing shows them. The tier-3 a11y audits
 are directory-level, because `svelte-tests` charges per test FILE (`docs/testing.md` § "What a test actually costs"):
 `presentational.a11y.test.ts` covers the five components that mock nothing, and `dialog.a11y.test.ts` covers
 `QueryDialog` + `QueryResults`, whose `#lib/tauri-commands` / `#lib/settings` / `#lib/icon-cache` stubs would otherwise

@@ -3,7 +3,7 @@
     "de": [
       {
         "source": "File",
-        "reason": "Two senses: the menu-bar File menu (`menu.bar.file`) is Apple's name `Ablage` (Finder's own German menu bar), while the Tell me about this card's item kind (`aboutThis.what.file`) is the noun `Datei` (ruling `file`). A file kind can't read `Ablage`, which means a filing tray."
+        "reason": "Two senses: the menu-bar File menu (`menu.bar.file`) is Apple's name `Ablage` (Finder's own German menu bar), while the Tell me about this card's item kind (`aboutThis.what.file`) is the noun `Datei` (ruling `file`). A file kind can't read `Ablage`, which means a filing tray. Accepted (#739): Apple localizes the menu name, so the split stays."
       },
       {
         "source": "Browse",
@@ -120,6 +120,10 @@
         "reason": "`Modifié` is the date column and filter; `Modifiés` is the shortcuts filter, agreeing with the plural shortcuts you changed."
       },
       {
+        "source": "Drive indexing",
+        "reason": "Windows takes the fr `drive` ruling's Windows form, so the per-OS Settings label and section use it there. `onboarding.stepOptional.indexing.title` is a plain value every OS reads, so it keeps the macOS `Indexation du disque` until the source gives it a `windows` branch (queued in the fr run's feedback)."
+      },
+      {
         "source": "Rolling back",
         "reason": "The progress dialog title keeps its ellipsis (the dots say progress); the operation-log status cell has none, so it spells out `en cours`, parallel to `En cours` for running."
       },
@@ -201,7 +205,7 @@
     "nl": [
       {
         "source": "File",
-        "reason": "Two senses: the menu-bar File menu (`menu.bar.file`) is Apple's name `Archief` (Finder's own Dutch menu bar), while the Tell me about this card's item kind (`aboutThis.what.file`) is the noun `Bestand` (ruling `file`). A file kind can't read `Archief`, which means an archive."
+        "reason": "Two senses: the menu-bar File menu (`menu.bar.file`) is Apple's name `Archief` (Finder's own Dutch menu bar), while the Tell me about this card's item kind (`aboutThis.what.file`) is the noun `Bestand` (ruling `file`). A file kind can't read `Archief`, which means an archive. Accepted (#739): Apple localizes the menu name, so the split stays."
       },
       {
         "source": "Added",
@@ -310,6 +314,10 @@
     ],
     "pt": [
       {
+        "source": "Drive indexing",
+        "reason": "Per-OS drive word, not drift: the Settings label and section (`settings.indexing.enabled.label`, `settings.section.driveIndexing`) have a `windows` branch, which takes Windows' `unidade` (ruling `drive`, its windows form: `Indexação de unidades`), while the onboarding step title (`onboarding.stepOptional.indexing.title`) is a plain value every OS reads, so it keeps the Finder base `disco` (`Indexação de disco`). The Windows pointers that quote the label (`fileExplorer.navigation.driveIndex.*IndexingOff*`, `search.coverage.toast.indexingOff`) quote `Indexação de unidades` byte for byte."
+      },
+      {
         "source": "Stopped",
         "reason": "Two states: `Parado` is a local AI server that isn't running (`ai.local.statusStopped`), `Interrompido` is an AI take the person cut off mid-sentence, its text kept (`aboutThis.verdict.stopped`), agreeing with `comentário`. A cut-off text reads `interrompido`, never `parado`."
       },
@@ -357,7 +365,7 @@
       },
       {
         "source": "File",
-        "reason": "Two senses: the menu-bar File menu (`menu.bar.file`) is Apple's name `Arkiv` (Finder's own Swedish menu bar), while the Tell me about this card's item kind (`aboutThis.what.file`) is the noun `Fil` (ruling `file`). A file kind can't read `Arkiv`, which is also the sv word for an archive."
+        "reason": "Two senses: the menu-bar File menu (`menu.bar.file`) is Apple's name `Arkiv` (Finder's own Swedish menu bar), while the Tell me about this card's item kind (`aboutThis.what.file`) is the noun `Fil` (ruling `file`). A file kind can't read `Arkiv`, which is also the sv word for an archive. Accepted (#739): Apple localizes the menu name, so the split stays."
       },
       {
         "source": "Copied",
@@ -508,10 +516,6 @@
       {
         "source": "Added",
         "reason": "Two senses of one English word. `fileExplorer.columns.added` is a date column header, so it takes Finder's date label `加入日期` (LocalizableMerged N169.38, zh-TW and zh-HK alike), parallel with its siblings `製作日期` and `修改日期`. `已加入` is a state: a file git added (`fileExplorer.git.status.added`) and a shortcut the user added (`shortcuts.list.addedTooltip`)."
-      },
-      {
-        "source": "Starting",
-        "reason": "Two different states. `正在啟動⋯` is a service booting up (`ai.local.statusStarting`, the local AI server); `即將開始⋯` is Multi-rename's Rename button while the rename waits for tags to be read and starts on its own (`multiRename.starting`). Nothing is launching there, so `啟動` would misdescribe a queued wait."
       },
       {
         "source": "Start",

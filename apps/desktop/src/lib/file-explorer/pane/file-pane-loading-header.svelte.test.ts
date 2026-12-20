@@ -9,7 +9,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import FilePane from './FilePane.svelte'
-import { LISTING_LOADING_DELAY_MS } from './listing-presentation.svelte'
+import { LISTING_LOADING_DELAY_MS } from './listing/listing-presentation.svelte'
 import { WAIT_REVEAL_AFTER_MS } from '#lib/ui/wait-reveal.js'
 import { waitForUpdates, useMountTarget, type ListenRecorder } from './integration-test-utils'
 import type { FilePaneAPI } from './types'
@@ -58,6 +58,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
     listVolumes: vi.fn().mockResolvedValue({
       data: [{ id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false }],
       timedOut: false,
+      shortcuts: {},
     }),
     resolvePathVolume: vi.fn().mockResolvedValue({
       volume: { id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false },
@@ -120,6 +121,7 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
   getVolumes: vi
     .fn()
     .mockReturnValue([{ id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false }]),
+  getRowShortcuts: () => ({}),
   getVolumesTimedOut: vi.fn().mockReturnValue(false),
   isVolumesRefreshing: vi.fn().mockReturnValue(false),
   isVolumeRetryFailed: vi.fn().mockReturnValue(false),

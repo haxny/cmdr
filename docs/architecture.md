@@ -16,12 +16,13 @@ All under `apps/desktop/src/lib/`.
 - `file-explorer/drag/`: Native drag-and-drop (drag-out, drop-in, pane-to-pane, macOS image swizzle)
 - `file-explorer/rename/`: Inline rename with validation, conflict resolution, extension change, and arrow-key chaining
   across a run of files
-- `file-explorer/selection/`: Space/Shift/Cmd selection, range operations
+- `file-explorer/selection/`: The pane's selection set (`selection-state.svelte.ts`) and its readers, Space/Shift/Cmd
+  selection, range operations
 - `file-explorer/navigation/`: Back/forward history, breadcrumb, path utilities
 - `file-explorer/network/`: the Servers list's words and row actions (a file listing at `smb://` whose rows Rust builds
   in `src-tauri/src/network/servers_listing.rs`: `server-row-words.ts`, `servers-list-actions.ts`), a server's share
-  list (a file listing at `smb://<server>`, the pane's side `pane/share-list-pane.svelte.ts`, its sign-in
-  `share-list-sign-in.ts`, mounting a share `pane/share-mount.svelte.ts`), SMB's side of the sign-in sheet
+  list (a file listing at `smb://<server>`, the pane's side `pane/servers/share-list-pane.svelte.ts`, its sign-in
+  `share-list-sign-in.ts`, mounting a share `pane/connect/share-mount.svelte.ts`), SMB's side of the sign-in sheet
   (`smb-sign-in.ts`), the "Connect directly" upgrade, the per-volume reconnect cycle, and the mDNS discovery store
 - `security-notices/`: the toast that tells the person Cmdr turned an access attempt away (a web page at the MCP server,
   a refused server reply, an update that isn't genuine), one per source, quiet once closed. See
@@ -34,8 +35,9 @@ All under `apps/desktop/src/lib/`.
   stopped, and which server the palette's server commands act on. See `apps/desktop/src/lib/servers/CLAUDE.md`
 - `file-explorer/git/`: Git browser frontend: breadcrumb chip, status columns, reactive `RepoInfo` store, git portal
   icons. Git settings in `settings/sections/GitSection.svelte`
-- `file-explorer/pane/`: Per-pane orchestration: cursor, scroll, dual-pane coordination. Owns the single `navigate.ts`
-  transaction, the persistence subscriber, and the `volume-capabilities.ts` table
+- `file-explorer/pane/`: Per-pane orchestration: cursor, scroll, dual-pane coordination, in one folder per feature
+  (`listing/`, `navigate/` with the single `navigate()` transaction, `volume/` with the `volume-capabilities.ts` table,
+  `dialogs/`, `file-operations/`, …). Map: `apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § File map
 - `file-explorer/tabs/`: Tab bar and per-pane tab state
 - `file-explorer/operations/`: Pane-scoped operation hooks (delete, refresh, swap) wired into the command registry
 - `file-explorer/quick-look/`: Frontend Quick Look (Shift+Space) trigger and keyboard plumbing
@@ -125,7 +127,7 @@ All under `apps/desktop/src/lib/`.
 - `adb/`: Everything the app SHOWS about a phone reached over ADB (`crates/cmdr-adb/` is the wire): the
   `adb://<serial>/path` spelling, a row's device readiness, the words for a dial that stopped, the two settings, and the
   line offering USB debugging on an MTP pane. The pane's side of a dial is a sibling
-  (`file-explorer/pane/device-connect.svelte.ts`). See `apps/desktop/src/lib/adb/CLAUDE.md`
+  (`file-explorer/pane/connect/device-connect.svelte.ts`). See `apps/desktop/src/lib/adb/CLAUDE.md`
 - `onboarding/`: Soft-sheet onboarding wizard: Full Disk Access, AI provider, open-beta analytics disclosure, optional
   settings
 - `nudges/`: The rule every once-per-install offer obeys: the dated ledger of what's been asked, the three-day cooldown
@@ -447,8 +449,8 @@ All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-arc
 `cmdr-collation`, `cmdr-sort`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`, `cmdr-operation-log`,
 `cmdr-operations`, `cmdr-recents`, `cmdr-search`, `cmdr-viewer`, `cmdr-multi-rename`, `cmdr-platform-cfg`, `cmdr-about`,
 `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri` dependency and no reach into the app, and neither do
-`cmdr-listing-wasm` and the two dev CLIs; `index-crate-isolation` enforces that against the `cargo metadata` graph, and
-caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`,
+`cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces that against the `cargo metadata` graph, and caps the
+public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`,
 `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-brief-columns`,
 `cmdr-local`, `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-search`, `cmdr-multi-rename`,
 `cmdr-platform-cfg`, `cmdr-about`, and `cmdr-update-manifest` at the numbers their audits landed on. The vendored fork
@@ -484,10 +486,10 @@ is an ordinary member.
   reporting, the listing cache, sorting, pane row numbers, the quick filter, and the diffs that keep a pane current. One
   handle (`Listings`) that a host builds with explicit seams; Cmdr's host is `listing_host/`. See
   `crates/cmdr-listing/CLAUDE.md`
-- `crates/cmdr-listing-wasm/`: the listing engine's second host, built for the browser (`wasm32-unknown-unknown`,
-  `wasm-bindgen`) over an `InMemoryVolume`, answering the listing commands for the website's `/demo`. No app crate
-  depends on it; `pnpm build:listing-wasm` builds it and `desktop-rust-listing-wasm` keeps it building. See
-  `crates/cmdr-listing-wasm/CLAUDE.md`
+- `crates/cmdr-demo/`: the engines' second host, built for the browser (`wasm32-unknown-unknown`, `wasm-bindgen`) over
+  an `InMemoryVolume`, answering the listing, write, viewer, search, and menu commands for the website's `/demo`. No app
+  crate depends on it; `pnpm build:demo-wasm` builds it and `desktop-rust-demo-wasm` keeps it building. See
+  `crates/cmdr-demo/CLAUDE.md`
 - `crates/cmdr-collation/`: how two filenames rank (`NameCollator`, ICU4X Unicode collation with numeric ordering, and
   the prebuilt `NameKey` a bulk sort compares). Below the listing engine, which re-exports it, so anything that orders
   names sorts the way a pane does without depending on the listing. See `crates/cmdr-collation/CLAUDE.md`
@@ -500,12 +502,12 @@ is an ordinary member.
 - `crates/cmdr-search/`: the drive search's core (⌘F): the query model, the one matcher and exclusion set, ranking, and
   the in-memory arena it scans, a live run's reporting (registry, result stream, terminal report), fed through a narrow
   seam (`SearchRows`, `DirSizeSource`) asked per query, never per row. Hosted by the app (`src-tauri/src/search/`,
-  answering from the drive index) and the browser demo (`cmdr-listing-wasm`'s `search.rs`, through `MemorySource`, which
-  answers from rows in memory, proven identical). See `crates/cmdr-search/CLAUDE.md`
+  answering from the drive index) and the browser demo (`cmdr-demo`'s `search.rs`, through `MemorySource`, which answers
+  from rows in memory, proven identical). See `crates/cmdr-search/CLAUDE.md`
 - `crates/cmdr-multi-rename/`: the Multi-Rename Tool's engine (⌃M): Total Commander's masks, search & replace, the case
   and character steps, presets and history as pure list ops, sessions with their media cache, and apply through the
   write engine, behind one `MultiRenameHost` seam. Hosted by the app (`src-tauri/src/multi_rename/`) and the browser
-  demo (`cmdr-listing-wasm`'s `multi_rename.rs`: no media reads, no Results). See `crates/cmdr-multi-rename/CLAUDE.md`
+  demo (`cmdr-demo`'s `multi_rename.rs`: no media reads, no Results). See `crates/cmdr-multi-rename/CLAUDE.md`
 - `crates/cmdr-recents/`: the rules of a most-recently-used list (newest first, dedupe, cap, unique ids), pure `Vec`
   work every recents list keeps; the app's `src-tauri/src/recents/` persists each one. See
   `crates/cmdr-recents/CLAUDE.md`
@@ -515,7 +517,7 @@ is an ordinary member.
   engine. Its host is the app's `about/`. See `crates/cmdr-about/CLAUDE.md`
 - `crates/cmdr-menu/`: the menu bar as data: both platforms' rows, the item ids and their commands, the enabled-state
   fold, and what a click asks for. The desktop's `menu/` builds native menus from it; the browser demo draws the macOS
-  bar from it through `cmdr-listing-wasm`. See `crates/cmdr-menu/CLAUDE.md`
+  bar from it through `cmdr-demo`. See `crates/cmdr-menu/CLAUDE.md`
 - `crates/cmdr-local/`: the local disk: `LocalPosixVolume` (the `Volume` over a `std::fs` root on macOS and Linux) and
   its Windows sibling `LocalWindowsVolume`, both under `src/platform/` with the alias `LocalVolume` for this OS's one,
   the `std::fs` reader the watcher reads through too, `rename_local_exclusive` (the one no-replace rename), local volume
@@ -561,11 +563,11 @@ is an ordinary member.
   `crates/cmdr-update-trust/CLAUDE.md`
 - `crates/cmdr-update-manifest/`: `latest.json`'s reader and every reader that ever shipped, shared by the updater and
   the release gate binary `cmdr-check-update-manifest`. See `crates/cmdr-update-manifest/CLAUDE.md`
-- `crates/cmdr-archive/`: the archive backend — a `Volume` over a zip / tar / 7z file that physically lives on another
-  volume. Browse + extract for every format, plus temp+rename WRITES for zip, over a decoupled `Volume`-free reading
-  core (central-directory parse, synthetic tree, streaming decompress, Zip Slip defense) and the shared boundary
-  detector its host routes with. The first backend in its own crate, so it's the worked example for the next one. See
-  `crates/cmdr-archive/CLAUDE.md`
+- `crates/cmdr-archive/`: the archive backend — a `Volume` over a zip / tar / 7z / LZH / cab / RAR / single `.gz` (and
+  kin) file that physically lives on another volume. Browse + extract for every format, plus temp+rename WRITES for zip,
+  over a decoupled `Volume`-free reading core (central-directory parse, synthetic tree, streaming decompress, Zip Slip
+  defense) and the shared boundary detector its host routes with. The first backend in its own crate, so it's the worked
+  example for the next one. See `crates/cmdr-archive/CLAUDE.md`
 - `crates/cmdr-sftp/`: everything Cmdr says to an SFTP server. `SftpVolume` over one SSH connection with one SFTP
   channel, on `russh` + `openssh-sftp-client`, plus host-key trust-on-first-use, the four-rung auth ladder, windowed
   read and write paths, and an error policy that puts back the variants SFTP v3 collapses into one catch-all code. The
@@ -596,9 +598,8 @@ is an ordinary member.
   as moves"). The app keeps the place list and the connect wiring (`apps/desktop/src-tauri/src/network/s3_*.rs`), the
   IPC surface (`commands/s3.rs` plus the S3 arm of `commands/servers.rs`), and `s3://` redaction. Cost estimates: the
   price table and estimator in `cost/` (its server copy at `apps/api-server/src/s3-prices/`), wired to the dialogs by
-  `apps/desktop/src-tauri/src/s3_costs/CLAUDE.md`. The plan: `docs/specs/s3-support-plan.md`. Decisions:
-  `crates/cmdr-s3/DETAILS.md`; guardrails: `crates/cmdr-s3/CLAUDE.md`. Its Docker servers:
-  `apps/desktop/test/s3-servers/README.md`.
+  `apps/desktop/src-tauri/src/s3_costs/CLAUDE.md`. Decisions: `crates/cmdr-s3/DETAILS.md`; guardrails:
+  `crates/cmdr-s3/CLAUDE.md`. Its Docker servers: `apps/desktop/test/s3-servers/README.md`.
 - `crates/cmdr-nfs/`: everything Cmdr says to an NFSv3 server (QNAP, Synology, TrueNAS, any Linux `knfsd`), through our
   own user-space client, so a `secure` export opens without root or an OS mount. Our own XDR codec and ONC RPC transport
   (pipelined calls, a reserved source port, the silence ladder), MOUNT and portmap, and an `NfsVolume` per export:
@@ -682,13 +683,14 @@ is an ordinary member.
   watcher event IDs and `sinceWhen` replay, and the panes' per-listing watch every event (lost-history flags anchored
   above the folder included). macOS-only. See `crates/fsevent-stream/CLAUDE.md`
 - `fuzz/` (repo root, outside the workspace): libFuzzer targets for the parsers that read bytes someone else chose (ADB,
-  WebDAV, S3, archives, PDF, image headers), reached through each crate's `fuzzing` feature. Run by `pnpm check fuzz`
-  and the slow CI lane. See `fuzz/CLAUDE.md`
+  WebDAV, S3, archives, PDF, image headers), plus `write_sequences`, generated write-engine sequences judged by the
+  safety oracle (`crates/cmdr-operations/src/fuzzing/CLAUDE.md`), reached through each crate's `fuzzing` feature. Run by
+  `pnpm check fuzz` and the slow CI lane. See `fuzz/CLAUDE.md`
 
 ## Other apps
 
-- `apps/analytics-dashboard/`: Private SvelteKit dashboard on CF Pages. Aggregates Umami, CF Analytics Engine, Paddle,
-  PostHog, GitHub metrics, and carries the `/licenses` ledger view and the `?r=` code editor
+- `apps/analytics-dashboard/`: Private SvelteKit dashboard, a Cloudflare Worker with static assets. Aggregates Umami, CF
+  Analytics Engine, Paddle, PostHog, GitHub metrics, and carries the `/licenses` ledger view and the `?r=` code editor
 - `apps/api-server/`: Cloudflare Worker + Hono, split into four documented areas — `src/licensing/` (Paddle, keys),
   `src/telemetry/` (crash/heartbeat/download/update-check, error reports, feedback), `src/website/` (beta signup, blog
   likes, `?r=` codes), and `src/admin/` (the dashboard's aggregations)
@@ -711,8 +713,8 @@ files), scans them with rayon in parallel, returns results by recency, and drops
 Tauri-free core in `crates/cmdr-search/` (engine, matcher, ranking, arena, the seam, and a live run's reporting), hosted
 by `src-tauri/src/search/` (routing, the SQL-backed `IndexSource`, arena loading and lifecycle, the live walk, history),
 with AI query translation in `cmdr_search::translate` (hosted by `apps/desktop/src-tauri/src/search/ai.rs`). The browser
-demo runs the same core over its in-memory tree (`crates/cmdr-listing-wasm/DETAILS.md` § Search). The dialog is the
-first `query-ui` consumer; "Open in pane" hands off to a frontend-only virtual `search-results` volume (snapshot store,
+demo runs the same core over its in-memory tree (`crates/cmdr-demo/DETAILS.md` § Search). The dialog is the first
+`query-ui` consumer; "Open in pane" hands off to a frontend-only virtual `search-results` volume (snapshot store,
 refcounted). Full detail: `src-tauri/src/search/CLAUDE.md` and `apps/desktop/src/lib/search/CLAUDE.md`.
 
 ## Cross-cutting patterns
@@ -831,11 +833,13 @@ The check runner and E2E testing docs live colocated with their code:
 ### Dependency management
 
 [Renovate](https://docs.renovatebot.com/) (`renovate.json` in repo root) tracks every dependency (npm, Cargo, Go) and
-auto-merges four lanes unattended: website, Cloudflare apps, linters and formatters, and security advisories. The
-desktop and major lanes are dashboard-only (no PR) and land through the weekly, user-level `/weekly-upgrades` pass
-instead, because a lockfile touch always leaves the generated third-party notices stale and minor Rust bumps break
-compilation for real; `guides/update-dependencies.md` has the procedure and the full rationale. For adding deps by hand,
-see [add an npm dependency](guides/add-npm-dependency.md), [add a Rust crate](guides/add-rust-dependency.md), and
+automerges every lane on green CI, merging through its bypass of the approval rule.
+`.github/workflows/renovate-finisher.yml` commits back what a bump leaves stale (the third-party notices, the fuzz lock,
+formatting), so lockfile bumps go green unattended. The self-update path (every Tauri update, and majors of the
+updater's trust chain) waits for dashboard approval; red PRs wait for a human or the weekly, user-level
+`/weekly-upgrades` pass. A weekly lock file maintenance PR refreshes transitive deps (age-gated).
+`guides/update-dependencies.md` has the procedure and the full rationale. For adding deps by hand, see
+[add an npm dependency](guides/add-npm-dependency.md), [add a Rust crate](guides/add-rust-dependency.md), and
 [update dependencies](guides/update-dependencies.md).
 
 ### External services

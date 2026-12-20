@@ -65,8 +65,9 @@ fn write_bundle(dir: &TestDir) -> PathBuf {
 fn use_unsupported_compression_method(bytes: &mut [u8]) {
     const LOCAL_HEADER: &[u8] = b"PK\x03\x04";
     const CENTRAL_HEADER: &[u8] = b"PK\x01\x02";
-    // ZIP method 98 is PPMd, which this reader does not decode.
-    const UNSUPPORTED_METHOD: [u8; 2] = 98u16.to_le_bytes();
+    // ZIP method 97 is WavPack, which the vendored `rc-zip` doesn't decode
+    // (`vendor/rc-zip/CMDR-PATCH.md` lists the methods it does).
+    const UNSUPPORTED_METHOD: [u8; 2] = 97u16.to_le_bytes();
 
     let local = bytes
         .windows(LOCAL_HEADER.len())
@@ -124,7 +125,11 @@ fn names(entries: &[ArchiveEntry]) -> Vec<&str> {
 }
 
 fn entries_in(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).collect()
+    cmdr_fs::dir_read::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect()
 }
 
 // ── The archive itself ────────────────────────────────────────────────────────
@@ -392,18 +397,23 @@ fn a_header_encrypted_7z_is_unreadable_encrypted_and_a_content_encrypted_one_lis
 fn an_unsupported_archive_is_unsupported_and_a_broken_one_is_corrupt() {
     // The archive layer collapses "can't or won't serve this" (an unsupported codec, a
     // non-archive, a tree past its DoS cap) to `NotSupported` and a damaged parse to
-    // `IoError`. Only the second is a damaged file; the model relays the word.
+    // `ArchiveDamaged`. Only the second is a damaged file; the model relays the word.
+    // A faulted byte source (`IoError`) is no verdict on the file.
     let reason = |err| match status_for_volume("/a.7z".into(), err) {
         FileRow::Unreadable { reason, .. } => reason,
         other => panic!("expected an unreadable row, got {other:?}"),
     };
     assert_eq!(reason(VolumeError::NotSupported), UnreadableReason::Unsupported);
     assert_eq!(
+        reason(VolumeError::ArchiveDamaged("bad central directory".into())),
+        UnreadableReason::Corrupt
+    );
+    assert_eq!(
         reason(VolumeError::IoError {
-            message: "bad central directory".into(),
+            message: "the share went away".into(),
             raw_os_error: None,
         }),
-        UnreadableReason::Corrupt
+        UnreadableReason::Io
     );
 }
 

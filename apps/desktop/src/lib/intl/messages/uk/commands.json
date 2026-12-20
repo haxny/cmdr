@@ -972,7 +972,7 @@
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
   },
-  "commands.fileTellMeAbout.label": "Розкажи про це",
+  "commands.fileTellMeAbout.label": "Розкажіть про це",
   "@commands.fileTellMeAbout.label": {
     "sourceHash": "0d5deaf"
   },
@@ -1256,9 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.shareMountBack.label": "Скасувати відкриття спільної папки або повернутися назад",
+  "commands.shareMountBack.label": "Скасувати відкриття спільної папки або повернутися назад до списку",
   "@commands.shareMountBack.label": {
-    "sourceHash": "ae57399"
+    "sourceHash": "ecb026a"
   },
   "commands.volumeSelect.label": "Вибрати том",
   "@commands.volumeSelect.label": {

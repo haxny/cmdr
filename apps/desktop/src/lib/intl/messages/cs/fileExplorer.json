@@ -228,6 +228,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "Připojit přes Servery",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "Otevřít nastavení SMB",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -545,6 +549,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} server, síťové funkce jsou vypnuté} few {{countText} servery, síťové funkce jsou vypnuté} many {{countText} serveru, síťové funkce jsou vypnuté} other {{countText} serverů, síťové funkce jsou vypnuté}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {Síťové funkce jsou vypnuté, takže servery, které chcete vidět, přidejte ručně. Síťové funkce můžete kdykoli zapnout v <settingsLink>Nastavení</settingsLink>.} linuxGnome {Síťové funkce jsou vypnuté, takže servery, které chcete vidět, přidejte ručně. Síťové funkce můžete kdykoli zapnout v <settingsLink>Předvolbách</settingsLink>.} linuxKde {Síťové funkce jsou vypnuté, takže servery, které chcete vidět, přidejte ručně. Síťové funkce můžete kdykoli zapnout v okně <settingsLink>Nastavit Cmdr</settingsLink>.} other {Síťové funkce jsou vypnuté, takže servery, které chcete vidět, přidejte ručně. Síťové funkce můžete kdykoli zapnout v <settingsLink>Nastavení</settingsLink>.}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "Zatím žádné servery. Stiskněte F7 a přidejte nějaký.",
   "@fileExplorer.network.servers.emptyList": {
@@ -1244,6 +1252,10 @@
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
   },
+  "fileExplorer.list.rowArchivePart": "část vícedílného archivu",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
+  },
   "fileExplorer.list.rowModified": "změněno {date}",
   "@fileExplorer.list.rowModified": {
     "sourceHash": "974427b"
@@ -1759,6 +1771,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "Tento soubor je příliš velký ({sizeText}) pro Rychlý náhled (aktuální limit: {limitText}).",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "Soubor nejdřív rozbalte a pak si ho prohlédněte, nebo v Nastavení zvyšte limit {limitText}.",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Soubor nejdřív zkopírujte do složky na tomto Macu a pak si zobrazte jeho náhled, nebo v Nastavení zvyšte limit {limitText}.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "Upravit limit",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "Zavřít",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "Oblíbené",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1928,9 +1960,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "Položka „..“ vás zavedla ke sdíleným složkám na serveru „{server}“. Pokud chcete, aby kořenová složka sdílené složky vypadala jako kořenová složka, vypněte to tady. Změnit to můžete kdykoli v nabídce sdílené složky v přepínači svazků.",
+  "fileExplorer.shareParentRow.hint": "Položka „..“ vás zavedla ke sdíleným složkám na serveru „{server}“. Nechcete ji tu mít? Vypněte ji níže, nebo kdykoli v nabídce sdílené složky v přepínači svazků.",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "Vypnout pro tuto sdílenou složku",
   "@fileExplorer.shareParentRow.turnOffForShare": {

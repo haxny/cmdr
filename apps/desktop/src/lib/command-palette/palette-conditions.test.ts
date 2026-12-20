@@ -10,7 +10,7 @@ vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({
   getFocusedPanePath: () => '/x',
   getFocusedPaneVolumeId: () => 'root',
 }))
-vi.mock('#lib/file-explorer/pane/volume-capabilities.js', () => ({
+vi.mock('#lib/file-explorer/pane/volume/volume-capabilities.js', () => ({
   capabilitiesForPane: () => ({ canShareLinks: state.shares }),
 }))
 vi.mock('#lib/file-operations/delete/trash-undo.js', () => ({ isTrashUndoAvailable: () => state.undo }))

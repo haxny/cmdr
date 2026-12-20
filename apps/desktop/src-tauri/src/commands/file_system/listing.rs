@@ -119,6 +119,10 @@ pub async fn list_directory_start_streaming(
     // a `..` (no pane stands on one) is refused as the sender bug it is.
     let path = crate::commands::wire_path::on_volume(&expanded_path)
         .map_err(|refused| format!("{}: {}", refused.path, refused.why))?;
+    // An original a failed swap left aside in this folder goes back to its name
+    // now, not at the drive's next arrival: the user opened the folder it's
+    // missing from. One lock when nothing waits; the settle runs in the background.
+    crate::operations_host::announce_folder_listed(&volume_id, &path);
     listings().start(ListingRequest {
         id: ListingId::new(listing_id.clone()),
         volume_id,
@@ -367,6 +371,24 @@ pub async fn get_file_beside(
     include_hidden: bool,
 ) -> Result<Option<FileEntry>, ListingLookupError> {
     listings().file_beside(&ListingId::new(listing_id), &name, side, include_hidden)
+}
+
+/// The first part of the multi-volume RAR set the row named `name` is a later
+/// part of (`movie.part2.rar` → `movie.part1.rar`, `backup.r00` → `backup.rar`),
+/// when this listing shows it, else `None`: what Enter on a dimmed later part
+/// opens instead of handing it to the default app. The naming rule and the
+/// lookup are the backend's (`cmdr_listing::VisibleRows::archive_set_first_part`); the
+/// frontend asks only for a name its `isArchiveContinuationName` mirror flags.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_archive_set_first_part(
+    listing_id: String,
+    name: String,
+    include_hidden: bool,
+) -> Result<Option<FileEntry>, ListingLookupError> {
+    listings().with_rows(&ListingId::new(listing_id), include_hidden, |rows| {
+        rows.archive_set_first_part(&name).cloned()
+    })
 }
 
 #[tauri::command]

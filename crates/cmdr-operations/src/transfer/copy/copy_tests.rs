@@ -821,9 +821,14 @@ fn a_paused_copy_stops_landing_scanned_dirs_until_it_resumes() {
     let pass = std::thread::spawn(move || {
         let mut transaction = CopyTransaction::new();
         let mut created_dirs: HashSet<PathBuf> = HashSet::new();
+        let landings = Landings::new(
+            &sources,
+            &destination_for_pass,
+            &crate::types::TransferLeaves::default(),
+        );
         let result = create_scanned_dirs_at_destination(
             &scanned_dirs,
-            &sources,
+            &landings,
             &destination_for_pass,
             &state_for_pass,
             &mut transaction,
@@ -1150,7 +1155,11 @@ fn a_local_copy_skips_a_name_the_destination_refuses() {
     assert!(matches!(result, Ok(FileVerdict::Skipped)), "{result:?}");
     assert_eq!(asked, 1);
     assert!(transaction.created_files().is_empty(), "a skipped file is in no ledger");
-    assert_eq!(fs::read_dir(&dest_dir).unwrap().count(), 0, "nothing landed");
+    assert_eq!(
+        cmdr_fs::dir_read::read_dir(&dest_dir).unwrap().count(),
+        0,
+        "nothing landed"
+    );
     assert!(source.exists());
     transaction.commit();
 }

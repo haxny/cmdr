@@ -424,8 +424,11 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
             });
             return;
         }
-        let at_volume_top = end.listed_path == end.volume_root;
-        // Asked only for the top folder: that's the one folder whose `..` it decides.
+        // The engine's, ❌ never `listed_path == volume_root`: at an archive's root that compare
+        // is true, and the share's `..` would take the person out of the archive to the
+        // server's share list (cmdr-reports#130). Asked only for the top folder: that's the
+        // one folder whose `..` it decides.
+        let at_volume_top = end.at_volume_top;
         let share_parent = at_volume_top
             .then(|| self.effects.share_parent(end.volume_id))
             .flatten();
@@ -449,10 +452,10 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
     /// A failed read: classified into a `listing-error`, with the app bookkeeping
     /// around it.
     fn failed(&self, listing_id: &str, volume_id: &str, path: &AppPath, e: VolumeError) {
-        // A failed `.zip` browse — the archive is damaged, encrypted, an
-        // unsupported format, or a file with an archive extension that isn't
-        // really an archive — collapses to `NotSupported`/`IoError` at the
-        // `ArchiveVolume` layer. Swap in the dedicated "damaged archive" copy
+        // A failed `.zip` browse: damaged data arrives typed (`ArchiveDamaged`),
+        // while an unsupported format, a file with an archive extension that
+        // isn't really an archive, or a faulted read collapses to
+        // `NotSupported`/`IoError` at the `ArchiveVolume` layer. Swap in the dedicated "damaged archive" copy
         // so the pane doesn't show a generic listing error. A valid archive
         // with a missing inner path stays `NotFound` (not an integrity fault),
         // and the archive case skips provider enrichment (no cloud suggestion).
@@ -465,7 +468,9 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
             // even list; the FE renders a password prompt, not an error pane.
             // Skip provider enrichment (no cloud suggestion on a password prompt).
             archive_needs_password_listing_error(container, wrong_attempt)
-        } else if matches!(e, VolumeError::NotSupported | VolumeError::IoError { .. }) && targets_archive_file(path) {
+        } else if matches!(e, VolumeError::ArchiveDamaged(_))
+            || (matches!(e, VolumeError::NotSupported | VolumeError::IoError { .. }) && targets_archive_file(path))
+        {
             archive_unreadable_listing_error()
         } else {
             let mut generic = listing_error_at(&e, path);
@@ -531,6 +536,8 @@ struct Completed<'a> {
     total_count: usize,
     hidden_count: usize,
     volume_root: &'a AppPath,
+    /// The engine's answer: the PANE's volume's top, which a routed container's root never is.
+    at_volume_top: bool,
     stored_path: Option<AppPathBuf>,
     empty_at_volume_root: bool,
     effective_sort_by: SortColumn,
@@ -562,6 +569,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
                 total_count,
                 hidden_count,
                 volume_root,
+                at_volume_top,
                 stored_path,
                 empty_at_volume_root,
                 effective_sort_by,
@@ -575,6 +583,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
                         total_count,
                         hidden_count,
                         volume_root: &volume_root,
+                        at_volume_top,
                         stored_path,
                         empty_at_volume_root,
                         effective_sort_by,

@@ -396,6 +396,22 @@ fn test_map_volume_error_source_changed() {
 }
 
 #[test]
+fn a_write_the_device_never_confirmed_stays_typed_to_the_dialog() {
+    // A device that took every byte and never answered (ERR-K5BBD). As
+    // `ConnectionInterrupted` the dialog would tell the person to try again, which
+    // sends the whole file to the same stuck device.
+    let err = map_volume_error(
+        "/mtp/garmin/Music/route.img",
+        PathRole::Destination,
+        VolumeError::WriteNotConfirmed("no answer after the data phase".into()),
+    );
+    assert!(
+        matches!(&err, WriteOperationError::WriteNotConfirmed { path } if path == "/mtp/garmin/Music/route.img"),
+        "got {err:?}"
+    );
+}
+
+#[test]
 fn test_map_volume_error_invalid_name() {
     // A name the destination can't store (an SMB server answering
     // STATUS_OBJECT_NAME_INVALID) MUST become the typed
@@ -413,6 +429,41 @@ fn test_map_volume_error_invalid_name() {
             WriteOperationError::InvalidName { path, .. } if path == "/Volumes/testshare/export/report:2026.json"
         ),
         "expected a typed InvalidName naming the failing file, got: {err:?}"
+    );
+}
+
+/// A multi-part archive's missing part reaches the copy dialog typed, naming
+/// the part to bring back, ❌ never a generic read error.
+#[test]
+fn a_missing_archive_part_maps_to_its_typed_copy_error() {
+    let err = map_volume_error(
+        "/ctx",
+        PathRole::Source,
+        VolumeError::MissingArchivePart("backup.part2.rar".into()),
+    );
+    assert!(matches!(
+        err,
+        WriteOperationError::ArchiveMissingPart { path, part } if path == "/ctx" && part == "backup.part2.rar"
+    ));
+}
+
+/// An archive entry whose bytes don't decode reaches the copy dialog typed,
+/// naming the entry, ❌ never a generic I/O error with a Retry that can only
+/// decode the same bytes again (cmdr-reports#142).
+#[test]
+fn a_damaged_archive_entry_maps_to_its_typed_copy_error() {
+    let err = map_volume_error(
+        "/ctx/song.flac",
+        PathRole::Source,
+        VolumeError::ArchiveDamaged("Deflate: invalid data".into()),
+    );
+    assert!(
+        matches!(&err, WriteOperationError::ArchiveEntryDamaged { path, .. } if path == "/ctx/song.flac"),
+        "got {err:?}"
+    );
+    assert!(
+        err.is_expected_refusal(),
+        "a damaged archive must not count toward an auto-sent report"
     );
 }
 

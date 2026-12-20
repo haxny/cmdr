@@ -20,7 +20,7 @@ import type { FriendlyErrorMessage } from './friendly-error-message'
 import { esc, expandSystemStrings } from './compose'
 import { getMessage } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import type { LockedContainer, ShareListError } from '#lib/ipc/bindings.js'
+import type { LockedContainer, NfsMountSource, ShareListError } from '#lib/ipc/bindings.js'
 import { shareListListingMessage } from '#lib/file-explorer/network/share-list-error-messages.js'
 
 /**
@@ -104,6 +104,7 @@ export type ListingErrorReason =
   | { reason: 'tccRestricted'; path: string }
   | { reason: 'permissionDenied'; path: string }
   | { reason: 'remotePermissionDenied'; path: string }
+  | { reason: 'nfsMountRefused'; path: string; mountedFrom: NfsMountSource | null }
   | { reason: 'objectStoreRefused'; path: string }
   | { reason: 'phoneRefused' }
   | { reason: 'serverRefused' }
@@ -135,6 +136,8 @@ export type ListingErrorReason =
   | { reason: 'archiveUnreadable' }
   // ── an archive inside another archive, which isn't browsable yet (getcmdr/cmdr#1549) ──
   | { reason: 'nestedArchive'; path: string }
+  // ── a multi-part archive (a RAR set) without one of its later parts ──
+  | { reason: 'missingArchivePart'; part: string }
   // ── a locked container (a header-encrypted archive, a restic repo) needs its password even to list it ──
   | { reason: 'archiveNeedsPassword'; container: LockedContainer; wrongAttempt: boolean }
   // ── empty-root hint ──
@@ -163,5 +166,6 @@ export function getListingErrorMessage(r: ListingErrorReason): FriendlyErrorMess
   if ('osMessage' in r) params.osMessage = esc(r.osMessage)
   if ('server' in r) params.server = esc(r.server)
   if ('target' in r) params.target = esc(r.target)
+  if ('part' in r) params.part = esc(r.part)
   return compose(r.reason, params)
 }

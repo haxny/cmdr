@@ -8,7 +8,9 @@
 //! The event payloads, the error family, the queue row's summary, `KnownSize`,
 //! where a transfer's sources land, and what a stopped write left behind live
 //! one level down in `types/events.rs`, `types/errors.rs`, `types/queue_row.rs`,
-//! `types/known_size.rs`, `types/transfer_leaves.rs`, and `types/leftovers.rs`
+//! `types/known_size.rs`, `types/transfer_leaves.rs`, `types/archive_password.rs`
+//! (a compress's level and redacted password), `types/kept_aside.rs` (an
+//! original left off its name, and why), and `types/leftovers.rs`
 //! (a leaf both events and errors carry, so neither imports the other) and are
 //! re-exported here, so every caller keeps its `types::WriteProgressEvent` /
 //! `types::WriteOperationError` path.
@@ -16,40 +18,23 @@
 use cmdr_operation_log::types::OpKind;
 use serde::{Deserialize, Serialize};
 
+mod archive_password;
 mod errors;
 mod events;
+mod kept_aside;
 mod known_size;
 mod leftovers;
 mod queue_row;
 mod transfer_leaves;
+pub use archive_password::{ArchivePassword, CompressEncryption};
+pub(crate) use archive_password::{CompressFormat, CompressSettings};
 pub use errors::*;
 pub use events::*;
+pub(crate) use kept_aside::*;
 pub use known_size::KnownSize;
 pub(crate) use leftovers::*;
 pub use queue_row::*;
 pub use transfer_leaves::TransferLeaves;
-
-/// One original the operation kept under a new name because its old name was
-/// occupied by the replacement. Shared by failure and cancellation payloads so
-/// every terminal path can tell the user where their bytes are.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct RecoveredOriginal {
-    /// The name the entry had before the replacement took it.
-    pub path: String,
-    /// Where the original's bytes are now. Typed, so nothing has to parse a path
-    /// back out of prose.
-    pub kept_at: String,
-}
-
-impl RecoveredOriginal {
-    pub(crate) fn new(path: &std::path::Path, kept_at: &std::path::Path) -> Self {
-        Self {
-            path: path.display().to_string(),
-            kept_at: kept_at.display().to_string(),
-        }
-    }
-}
 
 // ============================================================================
 // Operation types
@@ -552,6 +537,12 @@ pub struct OperationStatus {
     /// that keeps no in-flight table and has nobody parked on a decision (a local
     /// copy, a delete, a trash).
     pub activity: Option<TransferActivity>,
+    /// The last progress event's `size_estimate`: set while the transfer holds a
+    /// file whose length shows only at its end (a single `.gz`), when
+    /// `bytes_done` / `bytes_total` are its WORK (compressed bytes read) and
+    /// this says what was WRITTEN. A reader shows these sizes, as the progress
+    /// readout does. `None` for every ordinary operation.
+    pub size_estimate: Option<SizeEstimate>,
 }
 
 // ============================================================================
@@ -739,6 +730,9 @@ pub struct ScanPreviewTotals {
     /// Mirrors `ScanPreviewCompleteEvent::name_portability`.
     #[serde(default)]
     pub name_portability: Option<NamePortabilityTally>,
+    /// Mirrors `ScanPreviewCompleteEvent::unknown_length_files`.
+    #[serde(default)]
+    pub unknown_length_files: usize,
 }
 
 /// The names a transfer's scan found that Windows can't use as they are, per

@@ -21,25 +21,20 @@ fn store_key(provider_id: &str) -> String {
 }
 
 /// Error types surfaced over IPC for AI API key operations.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, thiserror::Error)]
 #[serde(rename_all = "snake_case", tag = "type", content = "message")]
 pub enum AiApiKeyError {
+    #[error("AI API key not found: {0}")]
     NotFound(String),
+    #[error("AI API key access denied: {0}")]
     AccessDenied(String),
+    #[error("AI API key error: {0}")]
     Other(String),
+    /// A non-empty key while the provider's custom headers carry `Authorization`: both would claim
+    /// the same header, so neither silently wins. Remove the header, or leave the key empty.
+    #[error("AI API key refused: {0}")]
+    AuthorizationHeaderSet(String),
 }
-
-impl std::fmt::Display for AiApiKeyError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NotFound(msg) => write!(f, "AI API key not found: {msg}"),
-            Self::AccessDenied(msg) => write!(f, "AI API key access denied: {msg}"),
-            Self::Other(msg) => write!(f, "AI API key error: {msg}"),
-        }
-    }
-}
-
-impl std::error::Error for AiApiKeyError {}
 
 impl From<SecretStoreError> for AiApiKeyError {
     fn from(e: SecretStoreError) -> Self {
@@ -55,6 +50,11 @@ impl From<SecretStoreError> for AiApiKeyError {
 /// touching the key value: the *change event* is the actionable signal for postmortem debugging
 /// (when did the key get set? did the save reach the keychain?), the key itself is not.
 pub fn save(provider_id: &str, api_key: &str) -> Result<(), AiApiKeyError> {
+    if !api_key.is_empty() && super::custom_headers::has_authorization(provider_id)? {
+        return Err(AiApiKeyError::AuthorizationHeaderSet(format!(
+            "provider {provider_id} has a custom Authorization header"
+        )));
+    }
     let key = store_key(provider_id);
     let key_len = api_key.len();
     crate::secrets::store().set(&key, api_key.as_bytes())?;
@@ -105,9 +105,9 @@ pub struct AiApiKeyStatus {
     pub fingerprint: String,
 }
 
-/// Truncated SHA-256 of the key, as lowercase hex.
-fn fingerprint(api_key: &str) -> String {
-    let digest = Sha256::digest(api_key.as_bytes());
+/// Truncated SHA-256 of a secret, as lowercase hex. Also fingerprints custom header values.
+pub(crate) fn fingerprint(secret: &[u8]) -> String {
+    let digest = Sha256::digest(secret);
     let mut hex = String::with_capacity(FINGERPRINT_HEX_LEN);
     for byte in digest.iter().take(FINGERPRINT_HEX_LEN / 2) {
         hex.push_str(&format!("{byte:02x}"));
@@ -126,7 +126,7 @@ pub fn status(provider_id: &str) -> Result<AiApiKeyStatus, AiApiKeyError> {
         }),
         Ok(key) => Ok(AiApiKeyStatus {
             is_set: true,
-            fingerprint: fingerprint(&key),
+            fingerprint: fingerprint(key.as_bytes()),
         }),
         Err(AiApiKeyError::NotFound(_)) => Ok(AiApiKeyStatus {
             is_set: false,

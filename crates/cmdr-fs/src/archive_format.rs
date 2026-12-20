@@ -13,8 +13,8 @@
 //! [`archive_boundary_candidate_at`] is its app-path twin, here for the same reason
 //! (the browser demo asks it too).
 //!
-//! Only the naming lives here. The decoders that unwrap a tar's outer
-//! compression are the app's, next to the rest of the archive reading core.
+//! Only the naming lives here. The decoders that unwrap a compressed tar or a
+//! single compressed file are the app's, next to the rest of the archive reading core.
 
 use std::borrow::Cow;
 use std::ffi::OsStr;
@@ -39,8 +39,23 @@ pub enum ArchiveFormat {
     Tar(TarCodec),
     /// A 7z archive (read-only).
     SevenZ,
-    /// A RAR archive, RAR4 or RAR5 (read-only; read through the system libarchive,
-    /// never UnRAR code).
+    /// An LZH / LHA archive (`.lzh`, `.lha`; read-only). Each member's header
+    /// sits right before its data and records the data's length, so the index
+    /// hops header to header and a member reads on its own: random-access, like
+    /// a zip.
+    Lha,
+    /// A Windows cabinet file (`.cab`; read-only). Its files share their FOLDER's
+    /// one compressed stream (MSZIP, LZX, or Quantum carry state across it), so
+    /// reading a file decodes its folder from the start: sequential, like a solid
+    /// 7z.
+    Cab,
+    /// ONE file wrapped in one compression stream (`notes.txt.gz`), shown the way
+    /// 7-Zip and Total Commander show it: a read-only folder holding the single
+    /// decompressed file. Sequential, like a compressed tar.
+    Compressed(Compression),
+    /// A RAR archive, RAR 5 or RAR 4 (read-only, forever: Cmdr has no RAR
+    /// encoder). Which of the two it is lives in the bytes, not the name, so the
+    /// parsed index carries it and this enum doesn't.
     Rar,
     /// A Czech ISDS data-box message file (`.zfo`), read-only: a CMS container around
     /// ISDS XML, presented as a small folder (`cmdr-zfo`). Not an archive a user
@@ -72,11 +87,62 @@ pub enum TarCodec {
     Xz,
     /// `.tar.zst` / `.tzst`.
     Zstd,
+    /// `.tar.lz4` / `.tlz4` (the LZ4 frame format).
+    Lz4,
+    /// `.tar.br` / `.tbr`.
+    Brotli,
+    /// `.tar.Z` / `.tZ` (Unix `compress`).
+    Lzw,
+    /// `.taz`: gzip to libarchive, Unix `compress` to 7-Zip, so the name means
+    /// either. The stream's own magic (`1f 8b` or `1f 9d`) picks, so both open.
+    GzipOrLzw,
+}
+
+impl TarCodec {
+    /// The whole-stream compressions this tar may be wrapped in: none for a plain
+    /// `.tar`, one for most names, and for `.taz` the two its name may mean, which
+    /// the stream's magic tells apart. One decoder set serves both a compressed
+    /// tar and a single compressed file.
+    pub const fn compressions(self) -> &'static [Compression] {
+        match self {
+            TarCodec::Plain => &[],
+            TarCodec::Gzip => &[Compression::Gzip],
+            TarCodec::Bzip2 => &[Compression::Bzip2],
+            TarCodec::Xz => &[Compression::Xz],
+            TarCodec::Zstd => &[Compression::Zstd],
+            TarCodec::Lz4 => &[Compression::Lz4],
+            TarCodec::Brotli => &[Compression::Brotli],
+            TarCodec::Lzw => &[Compression::Lzw],
+            TarCodec::GzipOrLzw => &[Compression::Gzip, Compression::Lzw],
+        }
+    }
+}
+
+/// A whole-stream compression format: what wraps a compressed tar, and what a
+/// single compressed file ([`ArchiveFormat::Compressed`]) is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Compression {
+    /// gzip (`.gz`): deflate in one or more concatenated members.
+    Gzip,
+    /// bzip2 (`.bz2`).
+    Bzip2,
+    /// xz (`.xz`): LZMA2 in one or more concatenated streams.
+    Xz,
+    /// Zstandard (`.zst`).
+    Zstd,
+    /// The LZ4 frame format (`.lz4`).
+    Lz4,
+    /// Brotli (`.br`): a raw stream with no header or signature.
+    Brotli,
+    /// Unix `compress` (`.Z`): LZW.
+    Lzw,
 }
 
 impl ArchiveFormat {
     /// The format as a person (or a model) names it: `zip`, `tar`, `tar.gz`,
-    /// `tar.bz2`, `tar.xz`, `tar.zst`, `7z`, `rar`. The canonical suffix without its dot,
+    /// `tar.bz2`, `tar.xz`, `tar.zst`, `tar.lz4`, `tar.br`, `tar.Z`, `taz`, `7z`, `lzh`, `cab`, and for a
+    /// single compressed file `gz`,
+    /// `bz2`, `xz`, `zst`, `lz4`, `br`, `Z`. The canonical suffix without its dot,
     /// so it round-trips through [`format_for_name`].
     ///
     /// [`Ooxml`](Self::Ooxml) is the one exception, and can't be otherwise: it
@@ -91,7 +157,20 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Bzip2) => "tar.bz2",
             ArchiveFormat::Tar(TarCodec::Xz) => "tar.xz",
             ArchiveFormat::Tar(TarCodec::Zstd) => "tar.zst",
+            ArchiveFormat::Tar(TarCodec::Lz4) => "tar.lz4",
+            ArchiveFormat::Tar(TarCodec::Brotli) => "tar.br",
+            ArchiveFormat::Tar(TarCodec::Lzw) => "tar.Z",
+            ArchiveFormat::Tar(TarCodec::GzipOrLzw) => "taz",
             ArchiveFormat::SevenZ => "7z",
+            ArchiveFormat::Lha => "lzh",
+            ArchiveFormat::Cab => "cab",
+            ArchiveFormat::Compressed(Compression::Gzip) => "gz",
+            ArchiveFormat::Compressed(Compression::Bzip2) => "bz2",
+            ArchiveFormat::Compressed(Compression::Xz) => "xz",
+            ArchiveFormat::Compressed(Compression::Zstd) => "zst",
+            ArchiveFormat::Compressed(Compression::Lz4) => "lz4",
+            ArchiveFormat::Compressed(Compression::Brotli) => "br",
+            ArchiveFormat::Compressed(Compression::Lzw) => "Z",
             ArchiveFormat::Rar => "rar",
             ArchiveFormat::Zfo => "zfo",
             // Not a suffix (`.db` alone is never enough), so it doesn't round-trip
@@ -103,7 +182,8 @@ impl ArchiveFormat {
     /// Whether extracting from this format is inherently SEQUENTIAL: the whole
     /// stream (or a solid block) must be decoded front-to-back, so there's no
     /// cheap random access to an arbitrary entry. A plain `.tar` and a `.zip` are
-    /// random-access; a compressed tar, 7z and rar are sequential.
+    /// random-access, and so is an LZH; a compressed tar, 7z, a cabinet, and a
+    /// single compressed file are sequential.
     ///
     /// Drives the copy planner's one-pass strategy (the O(n²) trap: a per-entry
     /// random read of a sequential archive re-decodes the prefix every time).
@@ -114,7 +194,18 @@ impl ArchiveFormat {
             ArchiveFormat::Tar(TarCodec::Plain) => false,
             ArchiveFormat::Tar(_) => true,
             ArchiveFormat::SevenZ => true,
-            // Solid blocks and RAR's own stream layout: no cheap random access.
+            // Every member's header records where its data ends, so the index
+            // seeks past what it doesn't need and a member decodes on its own.
+            ArchiveFormat::Lha => false,
+            // A cabinet's files share their folder's compressed stream, which
+            // carries the decoder's state from its first block to its last.
+            ArchiveFormat::Cab => true,
+            ArchiveFormat::Compressed(_) => true,
+            // Every RAR, solid or not: the one-pass producer seeks past an
+            // unwanted non-solid member without decoding it, so routing a
+            // non-solid archive through it costs nothing extra, and the solid
+            // flag (per archive, in the bytes) never has to reach this
+            // name-only answer.
             ArchiveFormat::Rar => true,
             // Decoded once into memory: every entry is a random read.
             ArchiveFormat::Zfo => false,
@@ -124,11 +215,21 @@ impl ArchiveFormat {
     }
 
     /// How this format stores entry names, which picks the escape alphabet a path inside
-    /// it takes: 7z writes UTF-16, zip and tar raw bytes (UTF-8 or a legacy code page).
-    /// What an archive volume answers for `Volume::namer`.
+    /// it takes: 7z writes UTF-16, zip and tar raw bytes (UTF-8 or a legacy code page),
+    /// a single compressed file names its one entry from bytes too (the outer name or
+    /// gzip's header), and RAR UTF-8 (RAR 5) or OEM bytes (RAR 4), both decoded to text
+    /// by its parser. What an archive volume answers for `Volume::namer`.
     pub const fn namer(self) -> crate::app_path::Namer {
         match self {
-            ArchiveFormat::Zip | ArchiveFormat::Ooxml | ArchiveFormat::Tar(_) => crate::app_path::Namer::Bytes,
+            ArchiveFormat::Zip
+            | ArchiveFormat::Ooxml
+            | ArchiveFormat::Tar(_)
+            | ArchiveFormat::Lha
+            | ArchiveFormat::Cab
+            | ArchiveFormat::Compressed(_)
+            | ArchiveFormat::Rar
+            | ArchiveFormat::Zfo
+            | ArchiveFormat::DatovkaDb => crate::app_path::Namer::Bytes,
             ArchiveFormat::SevenZ => crate::app_path::Namer::Units,
         }
     }
@@ -138,28 +239,74 @@ impl ArchiveFormat {
 /// archive. Suffix-only, case-insensitive, no I/O.
 ///
 /// Longest suffix wins, so `foo.tar.gz` is a gzip-compressed tar, not a plain
-/// `.tar` (which its `.tar` substring would suggest) nor a bare `.gz`. A bare
-/// `.gz` / `.xz` / `.bz2` / `.zst` (a single compressed file, not a tar) is
-/// deliberately NOT an archive — there's nothing to browse.
+/// `.tar` (which its `.tar` substring would suggest) nor a single compressed
+/// file named `foo.tar`. A bare `.gz` (and every other single-file suffix) is an
+/// [`ArchiveFormat::Compressed`]: a folder holding the one decompressed file.
+///
+/// A later part of a multi-volume RAR (`x.part2.rar`, `x.part03.rar`) is NOT an
+/// archive either: only the set's first part is browsable, and it reads the
+/// others as siblings. `x.part1.rar`, `x.part01.rar`, and a plain `x.rar` are.
+/// The check runs before the suffix table, so reshaping the table can't drop it.
 pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
+    matching_suffix(name).map(|(_, format)| format)
+}
+
+/// What a single compressed file decompresses to by name: `name` minus its
+/// compression suffix (`notes.txt.gz` → `notes.txt`), as `gunzip` names its
+/// output. `None` unless `name` denotes an [`ArchiveFormat::Compressed`].
+pub fn decompressed_name(name: &str) -> Option<&str> {
+    match matching_suffix(name)? {
+        // Every suffix is ASCII, so cutting its byte length off the end lands on
+        // a char boundary.
+        (len, ArchiveFormat::Compressed(_)) => name.get(..name.len() - len),
+        _ => None,
+    }
+}
+
+/// The suffix entry `name` matches, as its byte length and its format.
+/// Case-insensitive, and the suffix must be preceded by a real stem (a
+/// leading-dot dotfile like `.tar` is not an archive), matching
+/// `Path::extension`'s "needs a stem" rule.
+fn matching_suffix(name: &str) -> Option<(usize, ArchiveFormat)> {
     let lower = name.to_ascii_lowercase();
-    // Ordered longest-first so `.tar.gz` matches before `.tar`. Each arm's suffix
-    // must be preceded by a real stem (a leading-dot dotfile like `.tar` is not an
-    // archive), matching `Path::extension`'s "needs a stem" rule.
+    if names_a_later_rar_part(&lower) {
+        return None;
+    }
+    // Ordered longest-first so `.tar.gz` matches before `.tar` or `.gz`. The FE
+    // mirror's test parses this table, so keep its `(".suffix", …)` shape.
     const SUFFIXES: &[(&str, ArchiveFormat)] = &[
         (".tar.gz", ArchiveFormat::Tar(TarCodec::Gzip)),
         (".tar.bz2", ArchiveFormat::Tar(TarCodec::Bzip2)),
         (".tar.xz", ArchiveFormat::Tar(TarCodec::Xz)),
         (".tar.zst", ArchiveFormat::Tar(TarCodec::Zstd)),
+        (".tar.lz4", ArchiveFormat::Tar(TarCodec::Lz4)),
+        (".tar.br", ArchiveFormat::Tar(TarCodec::Brotli)),
+        (".tar.z", ArchiveFormat::Tar(TarCodec::Lzw)),
+        // The short aliases bsdtar (libarchive) or 7-Zip (`.tlz4` and `.tbr`
+        // from the 7-Zip-zstd fork) recognize. `.tz` is libarchive's `.tZ`.
+        // `.taz` is gzip to libarchive and `compress` to 7-Zip, so its magic picks.
         (".tgz", ArchiveFormat::Tar(TarCodec::Gzip)),
         (".tbz2", ArchiveFormat::Tar(TarCodec::Bzip2)),
         (".tbz", ArchiveFormat::Tar(TarCodec::Bzip2)),
         (".txz", ArchiveFormat::Tar(TarCodec::Xz)),
         (".tzst", ArchiveFormat::Tar(TarCodec::Zstd)),
+        (".tlz4", ArchiveFormat::Tar(TarCodec::Lz4)),
+        (".tbr", ArchiveFormat::Tar(TarCodec::Brotli)),
+        (".tz", ArchiveFormat::Tar(TarCodec::Lzw)),
+        (".taz", ArchiveFormat::Tar(TarCodec::GzipOrLzw)),
         (".tar", ArchiveFormat::Tar(TarCodec::Plain)),
         (".zip", ArchiveFormat::Zip),
         (".7z", ArchiveFormat::SevenZ),
+        (".lzh", ArchiveFormat::Lha),
+        (".lha", ArchiveFormat::Lha),
+        (".cab", ArchiveFormat::Cab),
         (".rar", ArchiveFormat::Rar),
+        // Comic book archives: a renamed RAR, 7z, tar, or zip. A `.cbz` is a zip
+        // its owner assembled from images, so it's as writable as one.
+        (".cbr", ArchiveFormat::Rar),
+        (".cb7", ArchiveFormat::SevenZ),
+        (".cbt", ArchiveFormat::Tar(TarCodec::Plain)),
+        (".cbz", ArchiveFormat::Zip),
         (".zfo", ArchiveFormat::Zfo),
         // Zip containers that are a DOCUMENT or an app package, not an archive
         // the user assembled. Browsable (they really are zips), never writable.
@@ -168,13 +315,65 @@ pub fn format_for_name(name: &str) -> Option<ArchiveFormat> {
         (".pptx", ArchiveFormat::Ooxml),
         (".jar", ArchiveFormat::Ooxml),
         (".apk", ArchiveFormat::Ooxml),
+        // A single compressed file: a one-file folder. After every tar alias, so
+        // `.tar.gz` stays a tar. `.z` is `.Z` lowercased (Unix `compress`).
+        (".bz2", ArchiveFormat::Compressed(Compression::Bzip2)),
+        (".zst", ArchiveFormat::Compressed(Compression::Zstd)),
+        (".lz4", ArchiveFormat::Compressed(Compression::Lz4)),
+        (".gz", ArchiveFormat::Compressed(Compression::Gzip)),
+        (".xz", ArchiveFormat::Compressed(Compression::Xz)),
+        (".br", ArchiveFormat::Compressed(Compression::Brotli)),
+        (".z", ArchiveFormat::Compressed(Compression::Lzw)),
     ];
-    for (suffix, format) in SUFFIXES {
-        if lower.ends_with(suffix) && lower.len() > suffix.len() {
-            return Some(*format);
-        }
+    SUFFIXES
+        .iter()
+        .find(|(suffix, _)| lower.ends_with(suffix) && lower.len() > suffix.len())
+        .map(|(suffix, format)| (suffix.len(), *format))
+        // A Datovka database is named by its `___0` marker, not by a suffix of its own.
+        .or_else(|| is_datovka_db_name(&lower).then_some((".db".len(), ArchiveFormat::DatovkaDb)))
+}
+
+/// Whether `name` is a LATER part of a multi-volume RAR set, by name alone:
+/// `<stem>.partN.rar` with N above one (leading zeros don't count), or an
+/// old-style `<stem>.r00`–`<stem>.r99`. Such a part is never a browsable
+/// archive (only the first part opens the set) and a listing shows it dimmed.
+///
+/// ❌ Not `.s00` and beyond: `.s19` / `.s28` / `.s37` are Motorola S-record
+/// firmware files, and a set past `.r99` (over 101 old-style parts) is rare;
+/// those parts still read fine as siblings, they just don't dim. Name-only, so
+/// a lone `notes.part2.rar` that belongs to no set dims too (accepted).
+pub fn is_archive_continuation_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    names_a_later_rar_part(&lower) || names_an_old_style_rar_part(&lower)
+}
+
+/// The name of the FIRST part of the multi-volume RAR set `name` is a later part
+/// of ([`is_archive_continuation_name`]), or `None` when it's no later part:
+/// `<stem>.partN.rar` → `<stem>.part1.rar` with N's zero padding kept
+/// (`.part07.rar` → `.part01.rar`), and `<stem>.rNN` → `<stem>.rar`. Spelled in
+/// the part's own case (`BACKUP.R00` → `BACKUP.RAR`), since a set's parts share
+/// one spelling. Name-only: whether that part is THERE is the caller's lookup.
+pub fn archive_set_first_part_name(name: &str) -> Option<String> {
+    let lower = name.to_ascii_lowercase();
+    // ASCII lowercasing keeps every byte offset, so offsets into `lower` slice `name`.
+    if names_a_later_rar_part(&lower) {
+        let digits_start = lower.rfind(".part")? + ".part".len();
+        let digits_end = lower.len() - ".rar".len();
+        let width = digits_end - digits_start;
+        return Some(format!(
+            "{}{:0>width$}{}",
+            &name[..digits_start],
+            1,
+            &name[digits_end..]
+        ));
     }
-    is_datovka_db_name(&lower).then_some(ArchiveFormat::DatovkaDb)
+    if names_an_old_style_rar_part(&lower) {
+        let dot = lower.rfind('.')?;
+        let r = &name[dot + 1..dot + 2];
+        let rest = if r == "R" { "AR" } else { "ar" };
+        return Some(format!("{}{r}{rest}", &name[..=dot]));
+    }
+    None
 }
 
 /// Whether the lowercase `name` is how Datovka names a message database:
@@ -190,6 +389,35 @@ fn is_datovka_db_name(lower: &str) -> bool {
     };
     let base = stem.split('~').next().unwrap_or(stem);
     base.len() > MARKER.len() && base.ends_with(MARKER)
+}
+
+/// Whether a lowercased `name` is `<stem>.rNN` (two digits).
+fn names_an_old_style_rar_part(lower: &str) -> bool {
+    match lower.rsplit_once('.') {
+        Some((stem, extension)) => {
+            !stem.is_empty()
+                && extension.len() == 3
+                && extension.starts_with('r')
+                && extension[1..].bytes().all(|b| b.is_ascii_digit())
+        }
+        None => false,
+    }
+}
+
+/// Whether a lowercased `name` is `<stem>.partN.rar` with N above one (leading
+/// zeros don't count): a continuation volume of a multi-volume RAR set.
+fn names_a_later_rar_part(lower: &str) -> bool {
+    let Some(stem) = lower.strip_suffix(".rar") else {
+        return false;
+    };
+    let Some((before, digits)) = stem.rsplit_once(".part") else {
+        return false;
+    };
+    if before.is_empty() || digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    let number = digits.trim_start_matches('0');
+    !number.is_empty() && number != "1"
 }
 
 /// The archive format the last component of `path` denotes (see
@@ -323,293 +551,5 @@ pub fn archive_name_text(name: &str) -> Option<Cow<'_, str>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_7z_names_in_utf16_and_a_zip_or_tar_in_bytes() {
-        use crate::app_path::Namer;
-        assert_eq!(ArchiveFormat::SevenZ.namer(), Namer::Units);
-        for format in [
-            ArchiveFormat::Zip,
-            ArchiveFormat::Ooxml,
-            ArchiveFormat::Tar(TarCodec::Gzip),
-        ] {
-            assert_eq!(format.namer(), Namer::Bytes, "{format:?}");
-        }
-    }
-
-    #[test]
-    fn the_typed_split_takes_the_first_archive_name_and_keeps_a_remote_root_spelled_exactly() {
-        let split = |text: &str| {
-            archive_boundary_candidate_at(AppPath::from_normalized(text).expect("canonical"))
-                .map(|(archive, inner)| (archive.into_string(), inner.as_str().to_owned()))
-        };
-        let pair = |archive: &str, inner: &str| Some((archive.to_owned(), inner.to_owned()));
-
-        assert_eq!(split("/x/a.zip/b/c.txt"), pair("/x/a.zip", "b/c.txt"));
-        assert_eq!(split("/x/a.zip"), pair("/x/a.zip", ""));
-        // Leftmost wins: a nested archive is a plain inner entry.
-        assert_eq!(split("/x/a.zip/b.zip/c"), pair("/x/a.zip", "b.zip/c"));
-        assert_eq!(
-            split("sftp://test_user_1@testnas.local:22/srv/a.tar.gz/d"),
-            pair("sftp://test_user_1@testnas.local:22/srv/a.tar.gz", "d")
-        );
-        assert_eq!(split("/x/plain/folder"), None);
-        assert_eq!(split("/x/photo.gz/y"), None);
-        // An authority named like an archive is the first match, as the `std::path`
-        // form reads it, and names no file.
-        assert_eq!(split("sftp://box.zip/srv/a.zip/x"), None);
-        // A name that isn't valid UTF-8 natively is never an archive.
-        assert_eq!(split("/x/caf\u{10FEE9}.zip/y"), None);
-    }
-
-    #[test]
-    fn every_label_round_trips_through_format_for_name() {
-        // `Ooxml` is deliberately absent: it covers five suffixes, so no single
-        // label can round-trip to it, and it answers `zip` (the container it is).
-        // Every format that NAMES itself is here — that's what this pins.
-        for format in [
-            ArchiveFormat::Zip,
-            ArchiveFormat::Tar(TarCodec::Plain),
-            ArchiveFormat::Tar(TarCodec::Gzip),
-            ArchiveFormat::Tar(TarCodec::Bzip2),
-            ArchiveFormat::Tar(TarCodec::Xz),
-            ArchiveFormat::Tar(TarCodec::Zstd),
-            ArchiveFormat::SevenZ,
-            ArchiveFormat::Rar,
-            ArchiveFormat::Zfo,
-        ] {
-            assert_eq!(format_for_name(&format!("a.{}", format.label())), Some(format));
-        }
-    }
-
-    #[test]
-    fn a_datovka_database_is_named_by_its_marker_never_by_db_alone() {
-        for name in [
-            "test_user_2026___0.db",
-            "TEST_USER_inv___0.DB",
-            "test_user_2026___0~20250210-022254.db",
-        ] {
-            assert_eq!(format_for_name(name), Some(ArchiveFormat::DatovkaDb), "{name}");
-            assert!(has_supported_archive_extension(name), "{name}");
-        }
-        for name in [
-            "tag.db",
-            "prefs.db",
-            "records_management.db",
-            "messages.shelf.db",
-            "backup.db",
-            "___0.db",
-            "x___0",
-            "x___0~1.db.bak",
-            "x___01.db",
-            "x__0.db",
-        ] {
-            assert_eq!(format_for_name(name), None, "{name}");
-        }
-        assert!(!ArchiveFormat::DatovkaDb.is_sequential());
-    }
-
-    #[test]
-    fn detects_tar_codecs_by_suffix() {
-        assert_eq!(format_for_name("a.tar"), Some(ArchiveFormat::Tar(TarCodec::Plain)));
-        assert_eq!(format_for_name("a.tar.gz"), Some(ArchiveFormat::Tar(TarCodec::Gzip)));
-        assert_eq!(format_for_name("a.TGZ"), Some(ArchiveFormat::Tar(TarCodec::Gzip)));
-        assert_eq!(format_for_name("a.tar.xz"), Some(ArchiveFormat::Tar(TarCodec::Xz)));
-        assert_eq!(format_for_name("a.txz"), Some(ArchiveFormat::Tar(TarCodec::Xz)));
-        assert_eq!(format_for_name("a.tar.bz2"), Some(ArchiveFormat::Tar(TarCodec::Bzip2)));
-        assert_eq!(format_for_name("a.tbz2"), Some(ArchiveFormat::Tar(TarCodec::Bzip2)));
-        assert_eq!(format_for_name("a.tar.zst"), Some(ArchiveFormat::Tar(TarCodec::Zstd)));
-        assert_eq!(format_for_name("a.tzst"), Some(ArchiveFormat::Tar(TarCodec::Zstd)));
-        assert_eq!(format_for_name("a.zip"), Some(ArchiveFormat::Zip));
-        assert_eq!(format_for_name("a.7z"), Some(ArchiveFormat::SevenZ));
-    }
-
-    #[test]
-    fn tar_gz_wins_over_bare_tar_or_gz() {
-        // The `.tar.gz` suffix is gzip-compressed, not the plain `.tar` its
-        // substring suggests, and a bare `.gz` (not a tar) is not an archive.
-        assert_eq!(
-            format_for_name("backup.tar.gz"),
-            Some(ArchiveFormat::Tar(TarCodec::Gzip))
-        );
-        assert_eq!(format_for_name("photo.gz"), None);
-        assert_eq!(format_for_name("data.xz"), None);
-    }
-
-    #[test]
-    fn extension_check_is_case_insensitive_and_needs_a_real_stem() {
-        assert!(has_supported_archive_extension("foo.zip"));
-        assert!(has_supported_archive_extension("foo.ZIP"));
-        assert!(has_supported_archive_extension("archive.name.zip"));
-        // Not archives:
-        assert!(!has_supported_archive_extension("foo.txt"));
-        // A name that IS the word "zip" with no dot is not an archive.
-        assert!(!has_supported_archive_extension("zip"));
-        // A dotfile with no stem (`.zip`) has no extension.
-        assert!(!has_supported_archive_extension(".zip"));
-        // The archive extension must be the LAST one.
-        assert!(!has_supported_archive_extension("foo.zip.txt"));
-    }
-
-    #[test]
-    fn non_archives_and_dotfiles_are_none() {
-        assert_eq!(format_for_name("notes.txt"), None);
-        assert_eq!(format_for_name("tar"), None);
-        // A dotfile with no stem is not an archive.
-        assert_eq!(format_for_name(".tar"), None);
-        assert_eq!(format_for_name(".zip"), None);
-        assert_eq!(format_for_name(".7z"), None);
-    }
-
-    #[test]
-    fn ooxml_documents_and_app_packages_are_browsable_containers() {
-        for name in ["report.docx", "sheet.xlsx", "deck.pptx", "lib.jar", "app.apk"] {
-            assert_eq!(format_for_name(name), Some(ArchiveFormat::Ooxml), "{name}");
-            assert!(has_supported_archive_extension(name), "{name} should be browsable");
-        }
-        // Case-insensitive, and the "needs a real stem" rule still applies.
-        assert_eq!(format_for_name("REPORT.DOCX"), Some(ArchiveFormat::Ooxml));
-        assert_eq!(format_for_name(".docx"), None);
-        assert_eq!(format_for_name("docx"), None);
-        // A document is a zip container, so it reads like one and says so.
-        assert!(!ArchiveFormat::Ooxml.is_sequential());
-        assert_eq!(ArchiveFormat::Ooxml.label(), "zip");
-    }
-
-    #[test]
-    fn a_document_container_is_a_distinct_format_from_a_plain_zip() {
-        // The distinction the write guard rests on: `ensure_zip_writable` admits
-        // `Zip` and nothing else, so `.docx != Zip` is what makes a Word document
-        // unmutatable by construction rather than by a rule someone remembers.
-        assert_ne!(format_for_name("report.docx"), format_for_name("archive.zip"));
-        assert_eq!(format_for_name("archive.zip"), Some(ArchiveFormat::Zip));
-    }
-
-    #[test]
-    fn sequential_class_is_correct_per_format() {
-        assert!(!ArchiveFormat::Zip.is_sequential());
-        assert!(!ArchiveFormat::Tar(TarCodec::Plain).is_sequential());
-        assert!(ArchiveFormat::Tar(TarCodec::Gzip).is_sequential());
-        assert!(ArchiveFormat::SevenZ.is_sequential());
-        assert!(ArchiveFormat::Rar.is_sequential());
-        assert!(!ArchiveFormat::Zfo.is_sequential());
-    }
-
-    #[test]
-    fn zfo_is_recognized_by_suffix_case_insensitively() {
-        assert_eq!(format_for_name("a.zfo"), Some(ArchiveFormat::Zfo));
-        assert_eq!(format_for_name("DS_12345678.ZFO"), Some(ArchiveFormat::Zfo));
-        assert!(has_supported_archive_extension("message.Zfo"));
-        assert_eq!(format_for_name(".zfo"), None);
-    }
-
-    #[test]
-    fn rar_is_recognized_by_suffix_case_insensitively() {
-        assert_eq!(format_for_name("a.rar"), Some(ArchiveFormat::Rar));
-        assert_eq!(format_for_name("a.RAR"), Some(ArchiveFormat::Rar));
-        assert_eq!(ArchiveFormat::Rar.label(), "rar");
-        assert!(has_supported_archive_extension("backup.Rar"));
-        // A dotfile with no stem, and a split-volume `.r00` suffix, are not archives.
-        assert_eq!(format_for_name(".rar"), None);
-        assert_eq!(format_for_name("a.r00"), None);
-    }
-
-    #[test]
-    fn candidate_splits_at_the_archive_component() {
-        let (zip, inner) = archive_boundary_candidate(Path::new("/a/foo.zip/inner/b.txt")).expect("boundary");
-        assert_eq!(zip, PathBuf::from("/a/foo.zip"));
-        assert_eq!(inner, PathBuf::from("inner/b.txt"));
-    }
-
-    #[test]
-    fn candidate_matches_a_trailing_archive_with_empty_inner() {
-        let (zip, inner) = archive_boundary_candidate(Path::new("/a/foo.zip")).expect("boundary");
-        assert_eq!(zip, PathBuf::from("/a/foo.zip"));
-        assert_eq!(inner, PathBuf::from(""));
-    }
-
-    #[test]
-    fn candidate_keeps_a_remote_volume_prefix_spelled_with_two_slashes() {
-        // A remote volume spells its paths `<scheme>://<authority>/…`, which is
-        // RELATIVE in `Path`'s terms, so a components rebuild collapses the `//`
-        // into `sftp:/…`. That spelling is no longer a path the frontend can do
-        // parent arithmetic on, which is how Backspace inside a remote archive
-        // went dead and `..` landed on the volume root (ERR-J2U6A).
-        //
-        // Asserted on the STRING, never on `PathBuf` equality: `Path`'s `Eq` is a
-        // component compare, so `sftp:/a` and `sftp://a` compare equal and a
-        // `assert_eq!(zip, PathBuf::from(…))` passes on the collapsed spelling.
-        let (zip, inner) = archive_boundary_candidate(Path::new(
-            "sftp://test_user_1@testnas.local:22/srv/data/foo.zip/inner/b.txt",
-        ))
-        .expect("boundary");
-        assert_eq!(
-            zip.to_str().expect("utf-8"),
-            "sftp://test_user_1@testnas.local:22/srv/data/foo.zip"
-        );
-        assert_eq!(inner, PathBuf::from("inner/b.txt"));
-    }
-
-    #[test]
-    fn candidate_is_none_without_an_archive_component() {
-        assert!(archive_boundary_candidate(Path::new("/a/b/c.txt")).is_none());
-        assert!(archive_boundary_candidate(Path::new("/a/b/c")).is_none());
-    }
-
-    #[test]
-    fn candidate_is_case_insensitive_mid_path() {
-        let (zip, inner) = archive_boundary_candidate(Path::new("/a/FOO.ZIP/x")).expect("boundary");
-        assert_eq!(zip, PathBuf::from("/a/FOO.ZIP"));
-        assert_eq!(inner, PathBuf::from("x"));
-    }
-
-    #[test]
-    fn candidate_leftmost_wins_so_nested_archives_are_not_recursed() {
-        // The inner `b.zip` is a plain entry inside `a.zip`, not a second
-        // boundary: the leftmost archive component wins.
-        let (zip, inner) = archive_boundary_candidate(Path::new("/a.zip/b.zip/x")).expect("boundary");
-        assert_eq!(zip, PathBuf::from("/a.zip"));
-        assert_eq!(inner, PathBuf::from("b.zip/x"));
-    }
-
-    #[test]
-    fn a_zfo_inside_a_zfo_is_a_plain_inner_entry_too() {
-        let (outer, inner) = archive_boundary_candidate(Path::new("/m/a.zfo/b.zfo")).expect("boundary");
-        assert_eq!(outer, PathBuf::from("/m/a.zfo"));
-        assert_eq!(inner, PathBuf::from("b.zfo"));
-    }
-
-    #[test]
-    fn candidates_list_every_archive_component_left_to_right_sliced() {
-        let found: Vec<(String, String)> =
-            archive_boundary_candidates(Path::new("sftp://nas/backups.zip/r/Browse snapshots/latest/b.zip/x/"))
-                .map(|(zip, inner)| (zip.to_string_lossy().into_owned(), inner.to_string_lossy().into_owned()))
-                .collect();
-        assert_eq!(
-            found,
-            [
-                (
-                    "sftp://nas/backups.zip".to_string(),
-                    "r/Browse snapshots/latest/b.zip/x/".to_string()
-                ),
-                (
-                    "sftp://nas/backups.zip/r/Browse snapshots/latest/b.zip".to_string(),
-                    "x/".to_string()
-                ),
-            ]
-        );
-        assert_eq!(archive_boundary_candidates(Path::new("")).count(), 0);
-        assert_eq!(archive_boundary_candidates(Path::new("/a/b.txt")).count(), 0);
-    }
-
-    #[test]
-    fn candidate_splits_a_double_extension_at_the_whole_component() {
-        // `.tar.gz` is one path component, so the split includes the full name —
-        // never `foo.tar` with `.gz` as inner.
-        let (zip, inner) = archive_boundary_candidate(Path::new("/a/foo.tar.gz/inner/b.txt")).expect("boundary");
-        assert_eq!(zip, PathBuf::from("/a/foo.tar.gz"));
-        assert_eq!(inner, PathBuf::from("inner/b.txt"));
-    }
-}
+#[path = "archive_format_test.rs"]
+mod tests;

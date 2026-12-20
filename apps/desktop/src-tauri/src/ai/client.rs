@@ -3,8 +3,11 @@
 //! Wraps [`genai`](https://crates.io/crates/genai), which normalizes the wire format across
 //! OpenAI / OpenAI Responses / Anthropic / Gemini / xAI / Groq / DeepSeek / Ollama / etc.
 //!
-//! Two backend constructors:
-//! - [`AiBackend::local`]: forces the OpenAI adapter at `http://127.0.0.1:<port>/v1/`.
+//! Backend constructors:
+//! - [`AiBackend::local_on_demand`] (`client/local.rs`): the managed on-device server. Each request
+//!   leases it first (`on_demand::acquire`), loading the model when it's unloaded, and holds the
+//!   lease until the request or its stream ends, so an idle unload never cuts an answer short.
+//! - [`AiBackend::local`]: forces the OpenAI adapter at a fixed `http://127.0.0.1:<port>/v1/` (tests).
 //! - [`AiBackend::remote`]: BYOK. `base_url` overrides the endpoint; the adapter comes from the
 //!   model name via [`remote_model_iden`] — `claude-*`/`gemini-*` keep their native protocols,
 //!   `gpt-*`/`o*`/`chatgpt-*` use OpenAI (incl. the Responses-API auto-routing), and every other
@@ -15,8 +18,8 @@
 //! about it on a fresh read right before sending (`managed_policy/DETAILS.md`). Remote clients
 //! also refuse to follow a redirect to a host the policy refuses.
 
-use std::fmt::Display;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU16;
 use std::time::{Duration, Instant};
 
 use futures_util::stream::{BoxStream, StreamExt};
@@ -26,6 +29,7 @@ use genai::resolver::{AuthData, Endpoint, ServiceTargetResolver};
 use genai::{Client, ModelIden, ServiceTarget};
 use serde_json::{Value, json};
 
+use super::custom_headers::CloudCredentials;
 use super::llm_log::{self, CallLog, Fidelity, LlmLogContext, RequestInfo, ResponseInfo};
 use crate::managed_policy::AiDestination;
 
@@ -36,6 +40,11 @@ use crate::managed_policy::AiDestination;
 mod routing;
 
 mod classify;
+mod http;
+pub(in crate::ai) use http::policy_guarded_redirects;
+use http::{keyless_authorization_override, local_http_client, policy_guarded_http_client};
+mod local;
+pub(super) use local::held_while_streaming;
 mod silent_stream;
 pub(crate) use classify::map_genai_error;
 #[cfg(test)]
@@ -71,9 +80,17 @@ pub struct AiBackend {
     /// serves. The actual write is still gated on the `logLlmCalls` setting inside
     /// [`crate::ai::llm_log`], so a context alone never forces a write.
     log_ctx: Option<LlmLogContext>,
+    /// The key and custom headers this backend sends, kept to scrub them out of a provider's
+    /// error body ([`AiBackend::scrub`]): a misbehaving gateway may reflect the request's headers.
+    /// Empty for the local server.
+    credentials: Arc<CloudCredentials>,
     /// What a chat stream that ended with nothing at all asks next ([`SilentStreamProbe`]).
     /// `None` for the local server, which Cmdr launched itself.
     silent_stream_probe: Option<Arc<SilentStreamProbe>>,
+    /// Set for the on-device server Cmdr manages ([`AiBackend::local_on_demand`]): the port it
+    /// listens on right now, which each request's [`LocalLease`](crate::ai::on_demand::LocalLease) writes before sending (a server
+    /// loaded again after an idle unload may listen elsewhere). `None` for every other backend.
+    managed_local_port: Option<Arc<AtomicU16>>,
 }
 
 /// Test-only constructors and overrides (`remote_for_tests`, `with_chat_reasoning_replay`, …).
@@ -108,7 +125,9 @@ impl AiBackend {
             replays_chat_reasoning: false,
             top_level_cache_marker: false,
             log_ctx: None,
+            credentials: Arc::default(),
             silent_stream_probe: None,
+            managed_local_port: None,
         }
     }
 
@@ -119,7 +138,7 @@ impl AiBackend {
     ///
     /// ❌ `pub(in crate::ai)` on purpose: a cloud backend built outside `manager::resolve_backend`
     /// would skip the cloud consent gate. Tests elsewhere use `remote_for_tests`.
-    pub(in crate::ai) fn remote(api_key: String, base_url: String, model: String) -> Self {
+    pub(in crate::ai) fn remote(credentials: CloudCredentials, base_url: String, model: String) -> Self {
         let endpoint = remote_endpoint(base_url);
         let endpoint_url = parse_endpoint(&endpoint);
         let host = endpoint_url.host_str();
@@ -127,17 +146,24 @@ impl AiBackend {
         let model = remote_model_iden(&model, host);
         let replays_chat_reasoning = host.is_some_and(replays_chat_reasoning_for_host);
         let destination = AiDestination::Remote(endpoint_url);
+        let resolver = make_resolver(
+            endpoint.clone(),
+            AuthData::from_single(credentials.api_key()),
+            ForceAdapter::None,
+        );
+        let mut builder = Client::builder()
+            .with_reqwest(policy_guarded_http_client(&credentials))
+            .with_service_target_resolver(resolver);
+        if let Some(authorization) = keyless_authorization_override(&credentials) {
+            builder = builder.with_chat_options(ChatOptions::default().with_extra_headers(authorization));
+        }
+        let client = builder.build().expect(GENAI_BUILD_WITH_REQWEST);
+        let credentials = Arc::new(credentials);
         let silent_stream_probe = Some(Arc::new(SilentStreamProbe {
-            base_url: endpoint.clone(),
-            api_key: api_key.clone(),
+            base_url: endpoint,
+            credentials: credentials.clone(),
             destination: destination.clone(),
         }));
-        let resolver = make_resolver(endpoint, AuthData::from_single(api_key), ForceAdapter::None);
-        let client = Client::builder()
-            .with_reqwest(policy_guarded_http_client())
-            .with_service_target_resolver(resolver)
-            .build()
-            .expect(GENAI_BUILD_WITH_REQWEST);
         // The resolver only overrides endpoint + auth; adapter dispatch happens from the model
         // name BEFORE the resolver runs (same reason `local` uses the `openai::` namespace).
         Self {
@@ -147,7 +173,9 @@ impl AiBackend {
             replays_chat_reasoning,
             top_level_cache_marker,
             log_ctx: None,
+            credentials,
             silent_stream_probe,
+            managed_local_port: None,
         }
     }
 
@@ -159,6 +187,18 @@ impl AiBackend {
         matches!(adapter, AdapterKind::OpenAI | AdapterKind::OpenAIResp)
             .then(|| self.silent_stream_probe.clone())
             .flatten()
+    }
+
+    /// What takes this backend's key and custom header values out of an error's provider text,
+    /// owned so a `'static` stream can hold it. Every `genai` error this backend surfaces goes
+    /// through [`map_genai_error`] with it.
+    pub(crate) fn scrub(&self) -> Arc<CloudCredentials> {
+        self.credentials.clone()
+    }
+
+    /// [`map_genai_error`] with this backend's secrets.
+    fn map_error(&self, e: genai::Error) -> AiError {
+        map_genai_error(e, &self.credentials)
     }
 
     /// The backstop behind `resolve_backend`'s own check: asks the policy on a fresh read whether
@@ -203,7 +243,7 @@ impl AiBackend {
             .client
             .resolve_service_target(&self.model)
             .await
-            .map_err(map_genai_error)?;
+            .map_err(|e| self.map_error(e))?;
         Ok(target.model)
     }
 
@@ -222,11 +262,12 @@ impl AiBackend {
         options: &ChatOptions,
     ) -> Result<BoxStream<'static, genai::Result<ChatStreamEvent>>, AiError> {
         self.check_managed_policy().await?;
+        let lease = self.lease_local_server().await?;
         let target = self
             .client
             .resolve_service_target(&self.model)
             .await
-            .map_err(map_genai_error)?;
+            .map_err(|e| self.map_error(e))?;
         let effective_options = adjust_for_model(options, &target);
         // Log the assembled request (system + tools + history + envelope) before dispatch,
         // then tap the returned stream to log the assembled response on `End`.
@@ -235,8 +276,11 @@ impl AiBackend {
             .client
             .exec_chat_stream(&self.model, request, Some(&effective_options))
             .await
-            .map_err(map_genai_error)?;
-        Ok(wrap_stream_with_response_log(res.stream, logged))
+            .map_err(|e| self.map_error(e))?;
+        Ok(held_while_streaming(
+            wrap_stream_with_response_log(res.stream, logged),
+            lease,
+        ))
     }
 
     /// Serializes and records an outgoing request when this backend has a logging context and
@@ -376,28 +420,35 @@ fn clamp_u32(count: i32) -> u32 {
 
 // endregion: --- LLM call logging helpers
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum AiError {
     /// Server is unreachable (DNS / connect refused / no route).
+    #[error("AI server unavailable")]
     Unavailable,
     /// Request timed out (server too slow, or local server unhealthy).
+    #[error("AI request timed out")]
     Timeout,
     /// The provider rejected the API key (HTTP 401 / 403).
+    #[error("AI provider rejected the API key: {0}")]
     AuthFailed(String),
     /// The provider is rate-limiting requests or the account is out of quota (HTTP 429).
+    #[error("AI provider is rate-limiting or out of quota: {0}")]
     RateLimited(String),
     /// The account's plan doesn't include this model: a 429 whose request limit is zero
     /// (`plan_allows_no_requests`), as a free Mistral workspace answers `mistral-small-latest`.
     /// Every call gets it, so waiting changes nothing; picking another model or plan does.
+    #[error("AI provider's plan doesn't include this model: {0}")]
     ModelNotInPlan(String),
     /// The provider won't take a request this big (HTTP 413). On Groq's free tier this is a
     /// tokens-per-minute cap below one Ask Cmdr prompt, so every call gets it and retrying
     /// changes nothing.
+    #[error("AI provider won't take a request this big: {0}")]
     RequestTooLarge(String),
     /// The provider is overloaded right now (HTTP 503, as Gemini answers under "high demand", or
     /// Anthropic's 529 `overloaded_error`). Transient: the key and plan are fine, and the same
     /// request a few seconds later usually goes through. `retry_after` is the response's
     /// `Retry-After`, uncapped (the caller's retry policy caps it).
+    #[error("AI provider is overloaded right now: {detail}")]
     Overloaded {
         detail: String,
         retry_after: Option<Duration>,
@@ -406,41 +457,33 @@ pub enum AiError {
     /// (HTTP 404). The commonest BYOK misconfiguration, and what a decommissioned model id
     /// looks like from our side — the `<provider>-smoke` lanes branch on this variant to
     /// tell a stale pin apart from an outage.
+    #[error("AI provider has no such model or endpoint: {0}")]
     NotFound(String),
     /// Something at the endpoint answered, but not an AI API: a web page or plain text where an
     /// API would answer JSON (`super::endpoint_answer`). The base URL points at a website, a
     /// sign-in page, or a proxy. The string is the technical line (`HTTP 404, text/html`).
+    #[error("the AI endpoint doesn't answer like an AI API: {0}")]
     NotAnAiApi(String),
     /// The call succeeded but the model produced no visible text. Common on reasoning models
     /// when `max_tokens` is fully consumed by reasoning before any answer is emitted.
+    #[error("AI returned no text")]
     EmptyResponse,
-    /// Server returned some other HTTP error or otherwise misbehaved.
+    /// The provider rejected this request as one it won't serve: any 4xx without a variant of its
+    /// own, apart from 408 (Gemini answers an invalid key with a 400; a model without tool support
+    /// answers 400 or 422). Sending the same request again gets the same answer.
+    #[error("AI provider rejected the request: {0}")]
+    BadRequest(String),
+    /// Server returned some other HTTP error (5xx, a 408) or otherwise misbehaved, network
+    /// errors included.
+    #[error("AI server error: {0}")]
     ServerError(String),
     /// Couldn't parse the response body.
+    #[error("AI response parse error: {0}")]
     ParseError(String),
     /// The organization's managed policy refuses this backend's destination, so nothing was
     /// sent. The per-request backstop behind `resolve_backend`'s own check.
+    #[error("AI request refused by the organization's policy ({0:?})")]
     Managed(crate::managed_policy::ManagedAiRefusal),
-}
-
-impl Display for AiError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unavailable => write!(f, "AI server unavailable"),
-            Self::Timeout => write!(f, "AI request timed out"),
-            Self::AuthFailed(msg) => write!(f, "AI provider rejected the API key: {msg}"),
-            Self::RateLimited(msg) => write!(f, "AI provider is rate-limiting or out of quota: {msg}"),
-            Self::ModelNotInPlan(msg) => write!(f, "AI provider's plan doesn't include this model: {msg}"),
-            Self::RequestTooLarge(msg) => write!(f, "AI provider won't take a request this big: {msg}"),
-            Self::Overloaded { detail, .. } => write!(f, "AI provider is overloaded right now: {detail}"),
-            Self::NotFound(msg) => write!(f, "AI provider has no such model or endpoint: {msg}"),
-            Self::NotAnAiApi(msg) => write!(f, "the AI endpoint doesn't answer like an AI API: {msg}"),
-            Self::EmptyResponse => write!(f, "AI returned no text"),
-            Self::ServerError(msg) => write!(f, "AI server error: {msg}"),
-            Self::ParseError(msg) => write!(f, "AI response parse error: {msg}"),
-            Self::Managed(refusal) => write!(f, "AI request refused by the organization's policy ({refusal:?})"),
-        }
-    }
 }
 
 /// Sends a chat completion request to an AI backend.
@@ -456,11 +499,13 @@ pub async fn chat_completion(
     options: &ChatOptions,
 ) -> Result<String, AiError> {
     backend.check_managed_policy().await?;
+    // Held to the end of the call, so the model isn't unloaded mid-answer.
+    let _lease = backend.lease_local_server().await?;
     let target = backend
         .client
         .resolve_service_target(&backend.model)
         .await
-        .map_err(map_genai_error)?;
+        .map_err(|e| backend.map_error(e))?;
 
     let effective_options = adjust_for_model(options, &target);
 
@@ -480,7 +525,7 @@ pub async fn chat_completion(
         .client
         .exec_chat(&backend.model, req, Some(&effective_options))
         .await
-        .map_err(map_genai_error)?;
+        .map_err(|e| backend.map_error(e))?;
 
     if let Some((handle, started)) = logged {
         handle.log_response(
@@ -570,11 +615,12 @@ pub async fn chat_completion_stream(
     options: &ChatOptions,
 ) -> Result<BoxStream<'static, Result<String, AiError>>, AiError> {
     backend.check_managed_policy().await?;
+    let lease = backend.lease_local_server().await?;
     let target = backend
         .client
         .resolve_service_target(&backend.model)
         .await
-        .map_err(map_genai_error)?;
+        .map_err(|e| backend.map_error(e))?;
 
     let effective_options = adjust_for_model(options, &target);
 
@@ -594,22 +640,32 @@ pub async fn chat_completion_stream(
         .client
         .exec_chat_stream(&backend.model, req, Some(&effective_options))
         .await
-        .map_err(map_genai_error)?;
+        .map_err(|e| backend.map_error(e))?;
 
     // Tap the response side (logs the assembled reply on `End`), then map
     // ChatStreamEvent → Option<String>: keep only visible content; drop reasoning,
     // thought-signature, tool-call chunks; pass through errors mapped to AiError.
-    let stream = wrap_stream_with_response_log(res.stream, logged).filter_map(|item| async move {
-        match item {
-            Ok(ChatStreamEvent::Chunk(chunk)) => Some(Ok(chunk.content)),
-            Ok(ChatStreamEvent::Start | ChatStreamEvent::Heartbeat | ChatStreamEvent::End(_)) => None,
-            Ok(ChatStreamEvent::ReasoningChunk(_) | ChatStreamEvent::ThoughtSignatureChunk(_)) => None,
-            Ok(ChatStreamEvent::ToolCallChunk(_)) => None,
-            Err(e) => Some(Err(map_genai_error(e))),
+    let scrub = backend.scrub();
+    let stream = wrap_stream_with_response_log(res.stream, logged).filter_map(move |item| {
+        let scrub = scrub.clone();
+        async move {
+            match item {
+                Ok(ChatStreamEvent::Chunk(chunk)) => Some(Ok(chunk.content)),
+                Ok(ChatStreamEvent::Start | ChatStreamEvent::Heartbeat | ChatStreamEvent::End(_)) => None,
+                Ok(ChatStreamEvent::ReasoningChunk(_) | ChatStreamEvent::ThoughtSignatureChunk(_)) => None,
+                Ok(ChatStreamEvent::ToolCallChunk(_)) => None,
+                Err(e) => {
+                    // genai's own line for this is dropped (`logging::dispatch::never_logged`): it
+                    // carries the raw body. This one is scrubbed of the key and custom header values.
+                    let error = map_genai_error(e, &scrub);
+                    log::warn!("AI chat_completion_stream: the stream ended with an error: {error}");
+                    Some(Err(error))
+                }
+            }
         }
     });
 
-    Ok(stream.boxed())
+    Ok(held_while_streaming(stream, lease))
 }
 
 /// The endpoint [`AiBackend::remote`] hands `genai` for `base_url`. Without a trailing `/` the
@@ -632,53 +688,6 @@ pub(super) fn remote_destination(base_url: &str) -> AiDestination {
 /// either), so it stands in as a hostless URL.
 fn parse_endpoint(endpoint: &str) -> url::Url {
     url::Url::parse(endpoint).unwrap_or_else(|_| url::Url::parse("invalid:").expect("a constant, valid URL"))
-}
-
-/// How many redirects a remote request follows, matching reqwest's default policy.
-const MAX_REDIRECTS: usize = 10;
-
-/// The HTTP client remote backends send through: `genai`'s defaults, plus a redirect policy that
-/// stops at any hop the managed policy refuses. Without it, a 3xx from an allowed host would carry
-/// the request (and its key) to any host.
-fn policy_guarded_http_client() -> reqwest::Client {
-    let builder = cmdr_http::client_builder().redirect(policy_guarded_redirects());
-    genai::WebConfig::default().apply_to_builder(builder).build().expect(
-        "a reqwest client fails to build only when its TLS backend can't start, which genai treats as fatal too",
-    )
-}
-
-/// The HTTP client for the on-device llama-server: `genai`'s defaults on Cmdr's client builder.
-/// ❗ Without it `genai` builds its own reqwest client, which would send `127.0.0.1` through a
-/// system proxy that can't reach it (`crates/cmdr-http/DETAILS.md`).
-fn local_http_client() -> reqwest::Client {
-    genai::WebConfig::default()
-        .apply_to_builder(cmdr_http::client_builder())
-        .build()
-        .expect(
-            "a reqwest client fails to build only when its TLS backend can't start, which genai treats as fatal too",
-        )
-}
-
-/// The redirect policy every HTTP client that talks to an AI endpoint uses (the LLM client above
-/// and the connection probe): it follows a hop only when the managed policy allows its host.
-pub(super) fn policy_guarded_redirects() -> reqwest::redirect::Policy {
-    reqwest::redirect::Policy::custom(follow_allowed_hop)
-}
-
-/// One redirect hop: followed only when the policy allows its destination. Synchronous, so it
-/// reads the cached policy, which the request's own egress check refreshed moments before.
-fn follow_allowed_hop(attempt: reqwest::redirect::Attempt) -> reqwest::redirect::Action {
-    if attempt.previous().len() >= MAX_REDIRECTS {
-        return attempt.error("too many redirects");
-    }
-    let destination = AiDestination::Remote(attempt.url().clone());
-    match crate::managed_policy::current().ai_destination(&destination) {
-        Ok(()) => attempt.follow(),
-        Err(refusal) => {
-            log::info!("AI request: not following a redirect the organization's policy refuses ({refusal:?})");
-            attempt.stop()
-        }
-    }
 }
 
 /// Tells `genai`'s `ServiceTargetResolver` whether to force a specific adapter.
@@ -705,37 +714,6 @@ fn make_resolver(endpoint: String, auth: AuthData, force_adapter: ForceAdapter) 
             model,
         })
     })
-}
-
-/// Checks if the local llama-server is healthy. Pings `/health` directly; `genai`
-/// doesn't expose this, and it's not a chat call anyway.
-pub async fn health_check(port: u16) -> bool {
-    let url = format!("http://127.0.0.1:{port}/health");
-
-    let client = match cmdr_http::client_builder().timeout(Duration::from_secs(2)).build() {
-        Ok(c) => c,
-        Err(e) => {
-            log::debug!("AI health_check: failed to build client: {e}");
-            return false;
-        }
-    };
-
-    match client.get(&url).send().await {
-        Ok(response) => {
-            let status = response.status();
-            if status.is_success() {
-                true
-            } else {
-                let body = response.text().await.unwrap_or_default();
-                log::debug!("AI health_check: HTTP {status}, body: {body}");
-                false
-            }
-        }
-        Err(e) => {
-            log::trace!("AI health_check: connection error (expected during startup): {e}");
-            false
-        }
-    }
 }
 
 #[cfg(test)]

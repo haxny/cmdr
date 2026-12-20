@@ -17,6 +17,7 @@ use super::super::super::host::AnnouncedOnVolume;
 use super::super::super::state::WriteOperationState;
 use super::super::retry;
 use super::super::staged_write::{CutOffLanding, StagedWrite, WriteStaging, announce_app_on};
+use super::super::transfer_driver::FileProgress;
 use super::super::transfer_probe::{TaskPhase, note_task_retry, set_task_phase};
 use super::super::volume_outage::{
     self, LostConnection, OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure,
@@ -24,6 +25,7 @@ use super::super::volume_outage::{
 use super::listed_name::std_of;
 use super::piped_file::PipedFile;
 use super::preflight::SourceFileFacts;
+use super::sequential_batch::SequentialBatch;
 use super::server_side_copy::{ServerSideCopy, try_server_side_copy};
 use super::source_reads::SourceReads;
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError};
@@ -34,6 +36,9 @@ use cmdr_fs::volume::{Volume, VolumeError};
 
 #[path = "stream_pipe_steps.rs"]
 mod steps;
+
+#[path = "stream_pipe_measure.rs"]
+mod measure;
 
 /// Debounce window for the foreground auto-yield: after foreground work drains,
 /// the checkpoint stays parked until the device has been quiet for this long
@@ -141,9 +146,45 @@ pub(super) async fn stream_pipe_file(
     dest_volume: &Arc<dyn Volume>,
     dest_app: &AppPath,
     state: &Arc<WriteOperationState>,
-    on_file_progress: &(dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
+    on_file_progress: &(dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
     staging: WriteStaging,
 ) -> Result<PipedFile, PathedVolumeError> {
+    let piped = PipedSource {
+        volume: source_volume,
+        app: source_app,
+        facts: source_facts,
+        batch: None,
+    };
+    stream_pipe_source(piped, dest_volume, dest_app, state, on_file_progress, staging).await
+}
+
+/// Where one piped file's bytes come from: its volume and path, what the caller
+/// knows of it, and, for a top-level file of a several-file selection out of a
+/// sequential archive, the one pass its first attempt reads from
+/// (`sequential_batch.rs`).
+pub(super) struct PipedSource<'a> {
+    pub(super) volume: &'a Arc<dyn Volume>,
+    pub(super) app: &'a AppPath,
+    pub(super) facts: SourceFileFacts,
+    pub(super) batch: Option<&'a SequentialBatch>,
+}
+
+/// [`stream_pipe_file`] over a [`PipedSource`], so a batched top-level file
+/// takes its first attempt's bytes from the batch's one pass.
+pub(super) async fn stream_pipe_source(
+    source: PipedSource<'_>,
+    dest_volume: &Arc<dyn Volume>,
+    dest_app: &AppPath,
+    state: &Arc<WriteOperationState>,
+    on_file_progress: &(dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
+    staging: WriteStaging,
+) -> Result<PipedFile, PathedVolumeError> {
+    let PipedSource {
+        volume: source_volume,
+        app: source_app,
+        facts: source_facts,
+        batch,
+    } = source;
     // Every volume call addresses the app paths; the text exits (the logs, a
     // failure's path, the claimed-name ledger) read their `std::path`
     // spellings, a borrow for UTF-8.
@@ -180,6 +221,7 @@ pub(super) async fn stream_pipe_file(
         ServerSideCopy::Landed(piped) => {
             // Landed, so a ` (N)` placeholder at the name is filled, not ours to take back.
             state.claimed_names.release_placeholder(dest_path);
+            state.placed.note_app(dest_app);
             return Ok(piped);
         }
         ServerSideCopy::Streams => None,
@@ -201,6 +243,7 @@ pub(super) async fn stream_pipe_file(
         source_path,
         source_app,
         source_facts,
+        batch,
         link_target: None,
         dest_volume,
         dest_path,
@@ -215,6 +258,7 @@ pub(super) async fn stream_pipe_file(
         unanswered_create: None,
         landing_to_resume: None,
         write_to_continue: None,
+        measured: None,
     };
     run.run_to_the_end(fault).await
 }
@@ -244,12 +288,13 @@ pub(super) async fn land_link(
     if state.work_stopped() {
         return Err(volume_outage::cancelled()).at_source(source_path);
     }
-    let no_progress = |_: u64, _: u64| ControlFlow::Continue(());
+    let no_progress = |_: FileProgress| ControlFlow::Continue(());
     let mut run = FileRun {
         source_volume,
         source_path,
         source_app,
         source_facts: SourceFileFacts::default(),
+        batch: None,
         link_target: Some(target),
         dest_volume,
         dest_path,
@@ -264,6 +309,7 @@ pub(super) async fn land_link(
         unanswered_create: None,
         landing_to_resume: None,
         write_to_continue: None,
+        measured: None,
     };
     match run.run_to_the_end(None).await {
         Ok(_) => Ok(()),
@@ -296,6 +342,10 @@ struct FileRun<'a> {
     source_path: &'a Path,
     source_app: &'a AppPath,
     source_facts: SourceFileFacts,
+    /// The one pass this file's first open reads from, when it's one of several
+    /// selected files of a sequential archive (`sequential_batch.rs`). Every
+    /// later open, and a file the batch can't serve, opens the volume as usual.
+    batch: Option<&'a SequentialBatch>,
     /// `Some` when this run lands a symlink holding this target: no source to
     /// open, no bytes to stream.
     link_target: Option<&'a Path>,
@@ -305,7 +355,7 @@ struct FileRun<'a> {
     dest_app: &'a AppPath,
     announced_dest: AnnouncedOnVolume<'a>,
     state: &'a Arc<WriteOperationState>,
-    on_file_progress: &'a (dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
+    on_file_progress: &'a (dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
     /// The staging the caller asked for, until a destination that can't land a
     /// staged write sends the file back to be written at its final name.
     ///
@@ -348,6 +398,11 @@ struct FileRun<'a> {
     /// the last byte its destination confirmed: the next pass does that rather
     /// than run the file again from its first byte (`steps::continue_write`).
     write_to_continue: Option<steps::Continuation>,
+    /// The length a measuring pass counted for a source of unknown length
+    /// (`measure.rs`), kept across this file's attempts so a retry measures
+    /// nothing twice. The copying pass is held to it, so a file that changed
+    /// since fails as a changed source.
+    measured: Option<u64>,
 }
 
 /// A cut-off landing, with what its file's landed tail still needs.
@@ -418,8 +473,18 @@ impl Fault {
 
 impl FileRun<'_> {
     /// Runs the checkpoints until the file is landed or over, starting from
-    /// `fault` when a step before the runner already failed.
-    async fn run_to_the_end(&mut self, mut fault: Option<Fault>) -> Result<PipedFile, PathedVolumeError> {
+    /// `fault` when a step before the runner already failed. A landed file is
+    /// this operation's own from here (`placed_entries.rs`).
+    async fn run_to_the_end(&mut self, fault: Option<Fault>) -> Result<PipedFile, PathedVolumeError> {
+        let ran = self.run_checkpoints(fault).await;
+        if ran.is_ok() {
+            self.state.placed.note_app(self.dest_app);
+        }
+        ran
+    }
+
+    /// [`Self::run_to_the_end`]'s loop.
+    async fn run_checkpoints(&mut self, mut fault: Option<Fault>) -> Result<PipedFile, PathedVolumeError> {
         loop {
             let failed = match fault.take() {
                 Some(fault) => fault,

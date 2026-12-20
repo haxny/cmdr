@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { compareDirectories as runCompareDirectories } from './compare-directories'
+    import { compareDirectories as runCompareDirectories } from '../selection/compare-directories'
     import type { CompareDirectoriesMode, MenuAnchor } from '#lib/tauri-commands/index.js'
-    import { countFoldersInPane } from './folder-size-count'
+    import { countFoldersInPane } from './listing/folder-size-count'
     import { onMount, onDestroy, untrack, type Snippet } from 'svelte'
     import FilePane from './FilePane.svelte'
     import PaneBoundary from './PaneBoundary.svelte'
@@ -15,13 +15,14 @@
         StartRenameOptions,
         VolumeChangePayload,
     } from './types'
-    import PaneResizer from './PaneResizer.svelte'
+    import PaneResizer from './layout/PaneResizer.svelte'
     import LoadingIcon from '#lib/ui/LoadingIcon.svelte'
-    import DialogManager from './DialogManager.svelte'
-    import { openInEditorOrExplain } from './editor-open'
+    import DialogManager from './dialogs/DialogManager.svelte'
+    import { openInEditorOrExplain } from './opening/editor-open'
     import { type ViewMode } from '#lib/app-status-store.js'
     import type { CommandId, McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
     import type { SelectionActionArgs } from '../../../routes/(main)/explorer-api'
+    import type { QuickLookKeyEventPayload } from '../quick-look/quick-look-state.svelte'
     import {
         listen,
         type Location,
@@ -32,8 +33,8 @@
     import type { SortColumn, WriteOperationError, FriendlyError, FileEntry } from '../types'
     import { ensureFontMetricsLoaded } from '#lib/font-metrics/index.js'
     import { determineNavigationPath } from '../navigation/path-navigation'
-    import { createVolumeRootFollow } from './volume-root-follow'
-    import { listedOsVolumeHolding } from './volume-holding'
+    import { createVolumeRootFollow } from './navigate/volume-root-follow'
+    import { listedOsVolumeHolding } from './volume/volume-holding'
     import { createMountScope } from '#lib/utils/mount-scope.js'
 
     import { canGoBack, getCurrentEntry } from '../navigation/navigation-history'
@@ -70,7 +71,7 @@
         type ActiveTabMove,
         type TabMoveDeps,
         type TabMoveRequest,
-    } from './tab-operations'
+    } from '../tabs/tab-operations'
     import { initNetworkDiscovery, cleanupNetworkDiscovery } from '../network/network-store.svelte'
     import { serverRowUnderCursor, type ServerRow } from '../network/server-row-of-entry'
     import { initVolumeStore, getVolumes as getStoreVolumes, cleanupVolumeStore } from '#lib/stores/volume-store.svelte.js'
@@ -80,7 +81,7 @@
     import { smbReconnectManager } from '../network/smb-reconnect-manager.svelte'
     import type { TransferOperationType } from '../types'
     import type { Initiator, ProgressAtStop } from '#lib/tauri-commands/index.js'
-    import { createDialogState } from './dialog-state.svelte'
+    import { createDialogState } from './dialogs/dialog-state.svelte'
     import type {
         AdoptedOperationData,
         ConfirmOptions,
@@ -93,35 +94,37 @@
         TransferCompletePayload,
         CompletionView,
         BrowseUnlockRequest,
-    } from './dialog-props'
+    } from './dialogs/dialog-props'
     import { explorerState } from './explorer-state.svelte'
     import type { PaneAccess } from './pane-access'
-    import type { RenameAsMoveRequest } from './rename-flow.svelte'
-    import { createClipboardOperations } from './clipboard-operations'
-    import { createFileOperationCommands } from './file-operation-commands'
+    import type { RenameAsMoveRequest } from '../rename/rename-flow.svelte'
+    import { createClipboardOperations } from './file-operations/clipboard-operations'
+    import { createFileOperationCommands } from './file-operations/file-operation-commands'
     import { createPaneCommands, type MultiRenameSelection, type TagsTarget } from './pane-commands'
-    import type { SelectedPathsRead } from './selected-paths-read'
-    import type { SelectionAttachmentsRead } from './selection-attachments-read'
-    import { createSortOperations } from './sort-operations'
-    import { createSwapPanes } from './swap-panes'
-    import { createSplitNudger, type SplitDirection } from './pane-split'
-    import { createVolumeSelection, type VolumeSelectOutcome } from './volume-selection'
+    import type { SelectedPathsRead } from '../selection/selected-paths-read'
+    import type { SelectionAttachmentsRead } from '../selection/selection-attachments-read'
+    import { createSortOperations } from './sorting/sort-operations'
+    import { createSwapPanes } from './layout/swap-panes'
+    import { createSplitNudger, type SplitDirection } from './layout/pane-split'
+    import { createVolumeSelection, type VolumeSelectOutcome } from './navigate/volume-selection'
     import type { FavoriteOpenedEvent } from '../navigation/favorites-analytics'
     import { goToRootFolder } from '../navigation/root-folder'
-    import { createEdgeFlowHandlers } from './edge-flow-handlers'
+    import { createEdgeFlowHandlers } from './navigate/edge-flow-handlers'
     import { createPaneMirror } from './pane-mirror'
     import type { SmbHandOff } from '#lib/servers/open-sign-in.js'
-    import { createKeyDispatch } from './key-dispatch'
+    import type { NfsMountSource } from '#lib/ipc/bindings.js'
+    import { connectThroughServers } from '../network/nfs-mount-refusal'
+    import { createKeyDispatch } from './input/key-dispatch'
     import {
         focusActivePane as focusActivePaneOf,
         followFocusedPane as followFocusedPaneOf,
         settleFocusAfterPaneMove,
         type PaneMoveBy,
     } from './active-pane-focus'
-    import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './entry-activation'
+    import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './opening/entry-activation'
     import { registerFocusHome } from '#lib/ui/focus-restore.js'
-    import { isPaneChromeTarget } from './pane-chrome'
-    import { createMcpTabAction } from './mcp-tab-action'
+    import { isPaneChromeTarget } from './chrome/pane-chrome'
+    import { createMcpTabAction } from './mcp/mcp-tab-action'
     import {
         navigate as runNavigate,
         commitPathFromListing,
@@ -130,25 +133,25 @@
         type NavigateDeps,
         type NavigateIntent,
         type NavigateResult,
-    } from './navigate'
-    import type { ReturnPoint } from './return-point'
-    import { capabilitiesForPane } from './volume-capabilities'
-    import { createDragDropController } from './drag-drop-controller.svelte'
+    } from './navigate/navigate'
+    import type { ReturnPoint } from './navigate/return-point'
+    import { capabilitiesForPane } from './volume/volume-capabilities'
+    import { createDragDropController } from '../drag/drag-drop-controller.svelte'
     import { createPaneAccessors } from './pane-accessors.svelte'
     import { moveCursorToTarget } from './move-cursor'
-    import { handleVolumeContextAction } from './volume-context-action'
+    import { handleVolumeContextAction } from './volume/volume-context-action'
     import { initPersistenceSubscriber } from './persistence-subscriber.svelte'
     import { initDebugEmitters } from './debug-emitters.svelte'
-    import { initTabMcpSync } from './tab-mcp-sync.svelte'
-    import { initQuickLookFollow } from './quick-look-follow.svelte'
+    import { initTabMcpSync } from './mcp/tab-mcp-sync.svelte'
+    import { initQuickLookFollow } from '../quick-look/quick-look-follow.svelte'
     import { recalculateWebviewOffset } from '../drag/drag-position'
-    import { createIndexEventHandler } from './index-events'
+    import { createIndexEventHandler } from './listing/index-events'
     import { loadPersistedState } from './initialization'
     import { getDirectorySortMode, getShowHiddenFiles } from '#lib/settings/reactive-settings.svelte.js'
     import { syncRootsOf, type SyncRoots } from '#lib/sync/pane-roots.js'
     import { getSetting, onSettingChange } from '#lib/settings/index.js'
     import { onMenuBarRebuilt, activateWindowMenu, onListingIndexSizesChanged } from '#lib/tauri-commands/index.js'
-    import { resyncSameKindMenu } from './same-kind-target.svelte'
+    import { resyncSameKindMenu } from '../selection/same-kind-target.svelte'
     import { resyncTrashUndoMenu } from '#lib/file-operations/delete/trash-undo.js'
     import { resyncMenuAccelerators } from '#lib/shortcuts/index.js'
     import DragOverlay from '../drag/DragOverlay.svelte'
@@ -790,6 +793,11 @@
         return dialogs.foregroundOperation(operation)
     }
 
+    /** Raises the password prompt for a container no listing asked about ("Open with"). */
+    export function promptUnlock(info: BrowseUnlockRequest): void {
+        dialogs.showUnlockForBrowse(info)
+    }
+
     /** Returns whether any confirmation dialog is currently open. */
     export function isConfirmationDialogOpen(): boolean {
         return fileOps.isConfirmationDialogOpen()
@@ -1108,14 +1116,7 @@
     }
 
     // noinspection JSUnusedGlobalSymbols -- consumed by quick-look-state
-    export function routePanelKey(payload: {
-        key: string
-        code: string
-        shiftKey: boolean
-        metaKey: boolean
-        altKey: boolean
-        ctrlKey: boolean
-    }) {
+    export function routePanelKey(payload: QuickLookKeyEventPayload) {
         paneCommands.routePanelKey(payload)
     }
 
@@ -1264,7 +1265,42 @@
      * list there showed no mount, no share list, and no selection.
      */
     export function openSmbHandOffInFocusedPane(handOff: SmbHandOff): void {
-        paneMirror.openShareList(explorerState.getFocusedPane(), handOff.host, handOff.sharePath ?? undefined)
+        openSmbHandOffIn(explorerState.getFocusedPane(), handOff)
+    }
+
+    function openSmbHandOffIn(pane: 'left' | 'right', handOff: SmbHandOff): void {
+        paneMirror.openShareList(pane, handOff.host, {
+            ...(handOff.sharePath === null ? {} : { mount: handOff.sharePath }),
+            ...(handOff.shareAsTyped === undefined ? {} : { mountAsTyped: handOff.shareAsTyped }),
+        })
+    }
+
+    /**
+     * "Connect through Servers" on `pane`'s NFS server-refusal screen, landing in THAT pane
+     * (the one showing the refusal, which needn't be the focused one): the saved place the
+     * mount comes from, picked the way the switcher picks one, else the Servers list and the
+     * add sheet on the server the mount table named (`nfs-mount-refusal.ts`).
+     */
+    function connectThroughServersIn(pane: 'left' | 'right', server: NfsMountSource | null): void {
+        void connectThroughServers(
+            {
+                openSavedPlace: async (volumeId) =>
+                    (await volumeSelection.selectVolumeById(pane, volumeId)).kind === 'selected',
+                showServersList: () => {
+                    navigateIntent({ pane, to: { selectVolume: { volumeId: 'network', path: 'smb://' } }, source: 'user' })
+                },
+                openPlace: ({ volumeId, root }) => {
+                    navigateIntent({ pane, to: { selectVolume: { volumeId, path: root } }, source: 'user' })
+                },
+                openSmbHandOff: (handOff) => {
+                    openSmbHandOffIn(pane, handOff)
+                },
+                selectAddedServer: (serverId) => {
+                    getPaneRef(pane)?.selectServerRowWhenListed(serverId)
+                },
+            },
+            server,
+        )
     }
 
     /**
@@ -1528,6 +1564,9 @@
                     unreachable={getActiveTab(tabMgr).unreachable}
                     onRetryUnreachable={() => edgeFlow.handleRetryUnreachable(paneId)}
                     onOpenHome={() => edgeFlow.handleOpenHome(paneId)}
+                    onConnectThroughServers={(server: NfsMountSource | null) => {
+                        connectThroughServersIn(paneId, server)
+                    }}
                     canGoBack={canGoBack(getActiveTab(tabMgr).history)}
                     onGoBack={() => {
                         navigateIntent({ pane: paneId, to: { history: 'back' }, source: 'user' })
@@ -1669,7 +1708,7 @@
         flex: 1;
         min-height: 0;
         gap: 0;
-        outline: none;
+        outline: none; /* allowed-focus-ring: the pane cursor is the indicator; DOM focus is on the list, never on a row */
     }
 
     .pane-wrapper {

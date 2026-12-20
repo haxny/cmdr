@@ -29,7 +29,7 @@ pub(crate) use cmdr_local::linux_mounts::{
     device_is_mounted as has_mount_identity, mount_device_at as mount_identity_at,
 };
 pub(crate) use cmdr_local::space::get_volume_space as live_volume_space;
-pub(crate) use fs_type::get_mount_point;
+pub(crate) use fs_type::{get_mount_point, is_network_fs_type, is_smb_fs_type};
 pub(crate) use ids::volume_id_for_mount;
 pub(crate) use mounts::{mount_rows, registrable_mount_roots};
 pub(crate) use smb::{enrich_from_volume_registry, get_smb_mount_info, parse_gvfs_smb_dirname, smb_mounts};
@@ -145,7 +145,6 @@ fn favorite_location(
         device_readiness: None,
         usb_speed: None,
         capabilities: None,
-        favorite_shortcut: favorite.shortcut,
         favorite_target: Some(FavoriteTarget::discovered(favorite.volume, on_disk)),
         root_label: None,
         mount_account: None,
@@ -177,7 +176,6 @@ fn get_main_volume(mounts: &[MountEntry]) -> Option<LocationInfo> {
         device_readiness: None,
         usb_speed: None,
         capabilities: None,
-        favorite_shortcut: None,
         favorite_target: None,
         root_label: None,
         mount_account: None,
@@ -224,7 +222,6 @@ pub fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
         device_readiness: None,
         usb_speed: None,
         capabilities: None,
-        favorite_shortcut: None,
         favorite_target: None,
         root_label: None,
         mount_account: None,

@@ -436,15 +436,20 @@ async fn a_tool_call_streamed_in_fragments_starts_once() {
         tool_chunk("def", wire),
     ]);
 
-    let started: Vec<String> = map_stream(events, origin(AdapterKind::OpenAI, "gpt-4.1-mini"), None)
-        .filter_map(|delta| async move {
-            match delta {
-                Ok(AgentDelta::ToolCallStarted { call_id, .. }) => Some(call_id),
-                _ => None,
-            }
-        })
-        .collect()
-        .await;
+    let started: Vec<String> = map_stream(
+        events,
+        origin(AdapterKind::OpenAI, "gpt-4.1-mini"),
+        None,
+        std::sync::Arc::default(),
+    )
+    .filter_map(|delta| async move {
+        match delta {
+            Ok(AgentDelta::ToolCallStarted { call_id, .. }) => Some(call_id),
+            _ => None,
+        }
+    })
+    .collect()
+    .await;
 
     assert_eq!(started, vec!["abc".to_string(), "def".to_string()]);
 }
@@ -504,7 +509,11 @@ fn ai_error_maps_to_typed_agent_error() {
     ));
     assert!(matches!(
         AgentLlmError::from(AiError::NotFound("no such model".into())),
-        AgentLlmError::Provider(_)
+        AgentLlmError::ModelNotFound(_)
+    ));
+    assert!(matches!(
+        AgentLlmError::from(AiError::BadRequest("tools unsupported".into())),
+        AgentLlmError::BadRequest(_)
     ));
     assert!(matches!(
         AgentLlmError::from(AiError::ServerError("boom".into())),

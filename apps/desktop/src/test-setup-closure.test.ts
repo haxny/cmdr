@@ -5,7 +5,7 @@
  * turns an edit to it into a full-suite run of `pnpm check svelte-tests-related`. When the
  * closure reached `ipc/bindings.ts` and all of `tauri-commands/` (through the logger and the
  * settings store), three related runs in four were the whole suite:
- * `docs/notes/performance/local-check-lanes-2026-11-05.md`.
+ * `docs/notes/local-check-lanes-2026-11-05.md`.
  *
  * The walk follows static imports, side-effect imports, and dynamic `import()`s (Vite's graph
  * sees all three), and skips `import type` (erased before Vite sees it) and packages.
@@ -63,8 +63,9 @@ describe('test-setup.ts import closure', () => {
   it('stays small, so an edit to almost any module selects only its own tests', () => {
     // Today's closure: the setup file, the message runtime and its locale helpers, the path
     // display helpers `t()` runs its result through (`display-path`, `grammar`, and the
-    // escape's leaf `escape.ts`), and the layout shim. Raise this only for a leaf module that
-    // rarely changes.
-    expect(closure.length, closure.join('\n')).toBeLessThanOrEqual(13)
+    // escape's leaf `escape.ts`), the raw-plural reader `getMessage()` runs and the integer
+    // format its `#` writes (`raw-plural.ts`, `number-format.ts`, both leaves), and the layout
+    // shim. Raise this only for a leaf module that rarely changes.
+    expect(closure.length, closure.join('\n')).toBeLessThanOrEqual(15)
   })
 })

@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest'
 import { offersErrorReport, renderListingError } from './listing-error'
 import { getListingErrorMessage, type ListingErrorReason } from './listing-error-messages'
 import { getGitErrorMessage } from './git-error-messages'
+import { isAccessRefusal } from './access-refusal'
 import { getProviderSuggestion } from './provider-error-messages'
 import type { ListingError } from '#lib/ipc/bindings.js'
 
@@ -67,6 +68,20 @@ describe('renderListingError', () => {
     for (const text of [message.title, message.message, message.suggestion]) {
       expect(text).not.toMatch(/macOS|System Settings|Finder|Terminal|[Ee]ject|mount|\{/)
     }
+  })
+
+  // #1651: an NFS server turning this Mac away. No macOS setting can help, so the words
+  // name the server and point at Cmdr's own NFS connection instead.
+  it('words an NFS server refusing this Mac without any macOS privacy advice', () => {
+    const message = getListingErrorMessage({ reason: 'nfsMountRefused', path: '/Volumes/testshare', mountedFrom: null })
+    expect(message.title).toMatch(/^The server refused this (Mac|computer)$/)
+    expect(message.message).toContain('/Volumes/testshare')
+    expect(message.suggestion).toContain('Servers')
+    for (const text of [message.title, message.message, message.suggestion]) {
+      expect(text).not.toMatch(/System Settings|Privacy|Full Disk Access|Files & Folders|\{/)
+    }
+    expect(offersErrorReport('nfsMountRefused')).toBe(false)
+    expect(isAccessRefusal({ reason: 'nfsMountRefused', path: '/Volumes/testshare', mountedFrom: null })).toBe(true)
   })
 
   it('renders the git reason from the git factory', () => {
@@ -157,5 +172,47 @@ describe('an archive inside an archive', () => {
 
   it('offers no error report: it is a known limit (#1549), not a bug', () => {
     expect(offersErrorReport('nestedArchive')).toBe(false)
+  })
+})
+
+describe('a multi-part archive missing a part', () => {
+  it('names the part to bring back', () => {
+    const message = getListingErrorMessage({ reason: 'missingArchivePart', part: 'backup.part2.rar' })
+    expect(message.message).toContain('backup.part2.rar')
+    expect(message.suggestion).toContain('backup.part2.rar')
+  })
+
+  it('escapes the part name, which comes from the file system', () => {
+    const message = getListingErrorMessage({ reason: 'missingArchivePart', part: '*bold*.part2.rar' })
+    expect(message.message).not.toContain('*bold*')
+  })
+
+  it('offers no error report: the set is incomplete, nothing is broken', () => {
+    expect(offersErrorReport('missingArchivePart')).toBe(false)
+  })
+})
+
+describe('an NFS server refusing this Mac', () => {
+  const refusal = (server: { host: string; export: string } | null): ListingError => ({
+    category: 'needs_action',
+    reason: { reason: 'nfsMountRefused', path: '/Volumes/Public/photos', mountedFrom: server },
+    provider: null,
+    actionKind: null,
+    retryHint: true,
+    rawDetail: 'EPERM (os error 1)',
+  })
+
+  it('carries the server the mount table named, typed, for the screen’s way to Servers', () => {
+    const server = { host: 'testnas.local', export: '/share/Public' }
+    expect(renderListingError(refusal(server)).nfsRefusal).toEqual({ server })
+  })
+
+  it('still offers the way to Servers when the mount table named no server', () => {
+    expect(renderListingError(refusal(null)).nfsRefusal).toEqual({ server: null })
+  })
+
+  it('offers it on no other reason', () => {
+    const other: ListingError = { ...refusal(null), reason: { reason: 'remotePermissionDenied', path: '/Volumes/x' } }
+    expect(renderListingError(other).nfsRefusal).toBeUndefined()
   })
 })

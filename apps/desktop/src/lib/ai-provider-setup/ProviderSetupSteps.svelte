@@ -4,6 +4,9 @@
     import Icon from '#lib/ui/Icon.svelte'
     import LinkButton from '#lib/ui/LinkButton.svelte'
     import TextInput from '#lib/ui/TextInput.svelte'
+    import KeyValueList from '#lib/ui/KeyValueList.svelte'
+    import type { KeyValueRow } from '#lib/ui/key-value-list-types'
+    import type { CustomHeaderProblem } from '#lib/ipc/bindings.js'
     import Combobox, { type ComboboxItem } from '#lib/ui/Combobox.svelte'
     import SettingPasswordInput from '#lib/settings/components/SettingPasswordInput.svelte'
     import { openExternalUrl } from '#lib/tauri-commands/index.js'
@@ -20,7 +23,7 @@
      *
      * Which steps appear, and in which order, comes from `buildSetupPlan(preset)`; this file
      * owns only the wording and the controls. Copy branches on a literal message key rather
-     * than one looked up from the plan, so `desktop-i18n-trans-snippet-parity` can still
+     * than one looked up from the plan, so `desktop-i18n-source` can still
      * match every `<tag>` to its snippet.
      *
      * The connection status is NOT rendered here: the two surfaces show it differently (the
@@ -54,6 +57,36 @@
                 : tString('onboarding.cloudSetup.apiKeyPlaceholder.generic'),
     )
 
+    /** Each refusal's sentence, keyed literally so `desktop-i18n-source` sees every key. */
+    function headerProblemText(problem: CustomHeaderProblem): string {
+        switch (problem) {
+            case 'missingName':
+                return tString('onboarding.cloudSetup.headers.problem.missingName')
+            case 'invalidName':
+                return tString('onboarding.cloudSetup.headers.problem.invalidName')
+            case 'missingValue':
+                return tString('onboarding.cloudSetup.headers.problem.missingValue')
+            case 'invalidValue':
+                return tString('onboarding.cloudSetup.headers.problem.invalidValue')
+            case 'reserved':
+                return tString('onboarding.cloudSetup.headers.problem.reserved')
+            case 'duplicate':
+                return tString('onboarding.cloudSetup.headers.problem.duplicate')
+            case 'authorizationWithApiKey':
+                return tString('onboarding.cloudSetup.headers.problem.authorizationWithApiKey')
+        }
+    }
+
+    const headerListRows = $derived<KeyValueRow[]>(
+        controller.headerRows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            value: row.value,
+            valuePlaceholder: row.kept ? tString('onboarding.cloudSetup.headers.savedPlaceholder') : undefined,
+            error: row.problem ? headerProblemText(row.problem) : undefined,
+        })),
+    )
+
     function openUrl(url: string): void {
         if (!url) return
         void openExternalUrl(url).catch((error: unknown) => {
@@ -81,7 +114,7 @@
 <ol class="setup-steps">
     {#each steps as step (step.id)}
         <li class="setup-step" class:done={isDone(step.id)}>
-            <span class="step-marker" aria-hidden="true">
+            <span class="step-marker type-group-heading" aria-hidden="true">
                 {#if isDone(step.id)}
                     <Icon name="check" size={14} />
                 {/if}
@@ -136,7 +169,44 @@
                     />
                     {@const endpointHintKey = step.hintKey}
                     {#if endpointHintKey}
-                        <p class="step-hint">{tString(endpointHintKey)}</p>
+                        <p class="step-hint type-caption">{tString(endpointHintKey)}</p>
+                    {/if}
+                    {#if controller.supportsCustomHeaders}
+                        <div class="custom-headers">
+                            <span class="step-label" id={`${idPrefix}-headers-title`}
+                                >{tString('onboarding.cloudSetup.headers.title')}</span
+                            >
+                            <p class="step-hint type-caption">{tString('onboarding.cloudSetup.headers.hint')}</p>
+                            <div role="group" aria-labelledby={`${idPrefix}-headers-title`}>
+                                <KeyValueList
+                                    idPrefix={`${idPrefix}-headers`}
+                                    rows={headerListRows}
+                                    onchange={(rows: KeyValueRow[]) => {
+                                        controller.handleHeadersChange(rows)
+                                    }}
+                                    newRowId={() => controller.newHeaderRowId()}
+                                    nameLabel={tString('onboarding.cloudSetup.headers.nameLabel')}
+                                    valueLabel={tString('onboarding.cloudSetup.headers.valueLabel')}
+                                    namePlaceholder={tString('onboarding.cloudSetup.headers.namePlaceholder')}
+                                    valuePlaceholder={tString('onboarding.cloudSetup.headers.valuePlaceholder')}
+                                    addLabel={tString('onboarding.cloudSetup.headers.add')}
+                                    removeLabel={(name: string) =>
+                                        name.trim() === ''
+                                            ? tString('onboarding.cloudSetup.headers.removeUnnamed')
+                                            : tString('onboarding.cloudSetup.headers.remove', { name: name.trim() })}
+                                    showValueLabel={tString('settings.control.showValue')}
+                                    hideValueLabel={tString('settings.control.hideValue')}
+                                    secretValues
+                                />
+                            </div>
+                            {#if controller.headersError}
+                                {@const headersError = controller.headersError}
+                                <p class="step-hint type-caption headers-error" role="status">
+                                    {headersError.title}
+                                    {#if headersError.body}{headersError.body}{/if}
+                                </p>
+                            {/if}
+                        </div>
                     {/if}
                 {:else if step.kind === 'apiKey'}
                     <!-- A span, not a label: `SettingPasswordInput` owns its input's id, so a
@@ -172,7 +242,7 @@
                     />
                     {@const modelHintKey = step.hintKey}
                     {#if modelHintKey}
-                        <p class="step-hint">{tString(modelHintKey)}</p>
+                        <p class="step-hint type-caption">{tString(modelHintKey)}</p>
                     {/if}
                 {/if}
             </div>
@@ -207,9 +277,6 @@
         height: 22px;
         border-radius: var(--radius-full);
         background: var(--color-bg-tertiary);
-        color: var(--color-text-tertiary);
-        font-size: var(--font-size-xs);
-        font-weight: 600;
         line-height: var(--font-line-height-flat);
     }
 
@@ -237,18 +304,23 @@
         min-width: 0;
     }
 
-    .step-label {
-        font-size: var(--font-size-md);
-        color: var(--color-text-primary);
-    }
 
     .step-actions {
         display: flex;
     }
 
+    .custom-headers {
+        display: flex;
+        flex-direction: column;
+        gap: var(--spacing-xs);
+        margin-top: var(--spacing-sm);
+    }
+
+    .headers-error {
+        color: var(--color-error-text);
+    }
+
     .step-hint {
         margin: 0;
-        font-size: var(--font-size-sm);
-        color: var(--color-text-secondary);
     }
 </style>

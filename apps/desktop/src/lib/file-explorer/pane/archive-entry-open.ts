@@ -16,7 +16,7 @@ import { addToast } from '#lib/ui/toast/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { FileEntry } from '../types'
-import { announceOpening, OPENING_TOAST_ID } from './opening-toast'
+import { announceOpening, OPENING_TOAST_ID } from './opening/opening-toast'
 import { raiseNotice } from '../open-with-copy-bridge'
 
 const log = getAppLogger('fileExplorer')

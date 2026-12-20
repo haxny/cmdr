@@ -227,6 +227,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "通过“服务器”连接",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "打开 SMB 设置",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -463,7 +467,7 @@
   "@fileExplorer.network.share.signInMessage": {
     "sourceHash": "a07c053"
   },
-  "fileExplorer.network.share.parentRowName": "返回服务器",
+  "fileExplorer.network.share.parentRowName": "返回服务器列表",
   "@fileExplorer.network.share.parentRowName": {
     "sourceHash": "745bf49"
   },
@@ -516,6 +520,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, other {{countText} 台服务器，网络已关闭}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {网络已关闭，手动添加服务器后才能看到它们。你随时可以在 <settingsLink>设置</settingsLink> 中开启网络。} linuxGnome {网络已关闭，手动添加服务器后才能看到它们。你随时可以在 <settingsLink>首选项</settingsLink> 中开启网络。} linuxKde {网络已关闭，手动添加服务器后才能看到它们。你随时可以在 <settingsLink>配置 Cmdr</settingsLink> 中开启网络。} other {网络已关闭，手动添加服务器后才能看到它们。你随时可以在 <settingsLink>设置</settingsLink> 中开启网络。}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "还没有服务器。按 F7 键添加一台。",
   "@fileExplorer.network.servers.emptyList": {
@@ -1053,10 +1061,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "“{fileName}”在一个受密码保护的压缩文件里。请先把它拷贝到一个文件夹（Cmdr 会问你要密码），再用 {appName} 打开。",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "没能把“{fileName}”从压缩文件里取出来，所以无法用 {appName} 打开。这个压缩文件可能已损坏，或者采用了 Cmdr 无法读取的格式。",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1213,6 +1217,10 @@
   "fileExplorer.list.rowKind.archive": "压缩文件",
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
+  },
+  "fileExplorer.list.rowArchivePart": "分卷压缩文件的一部分",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "修改于 {date}",
   "@fileExplorer.list.rowModified": {
@@ -1727,6 +1735,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "这个文件太大（{sizeText}），无法使用快速查看（当前上限：{limitText}）。",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "先把文件解压出来再查看，或者在设置里调高 {limitText} 的上限。",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "先把文件拷贝到这台 Mac 上的文件夹里再预览，或者在设置里调高 {limitText} 的上限。",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "编辑上限",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "关闭",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "个人收藏",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1895,9 +1923,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "“..”把你带到了 {server} 的共享。如果你希望共享的顶层文件夹表现得像个顶层文件夹，可以在这里关闭。之后随时可以在宗卷选择器里这个共享的菜单中更改。",
+  "fileExplorer.shareParentRow.hint": "“..”把你带到了 {server} 的共享。不想在这里看到它？在下面关闭它，或者随时在宗卷选择器里这个共享的菜单中关闭。",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "对这个共享关闭",
   "@fileExplorer.shareParentRow.turnOffForShare": {

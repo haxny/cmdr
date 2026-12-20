@@ -91,6 +91,8 @@ display-only keys, swaps) are the native bar's, so macOS's; the rows themselves 
   the native submenu (`OPEN_WITH_SUBMENU_ID`; `build_pending_open_with_submenu` / `fill_open_with_submenu` are the late
   pair), Windows' the page rows (`page_open_with_submenu`). Each answers the `id → app path` map stashed in
   `MenuState.context.open_with_apps`, so a pick resolves its `open-with:<id>` target without a path in the id.
+  `retry.rs` parks a launch a locked archive held back, and its `retry_open_with` command re-runs it once the main
+  window's password prompt has the password (`../file_viewer/DETAILS.md` § "Open with on a routed file").
 - `page_slots/`: the OS-filled slots of a page-drawn right-click menu, a platform seam: Windows reads and draws "Open
   with", macOS and Linux fill nothing (their menus are native).
 - `share_submenu.rs` (macOS): `build_share_submenu` for the file context menu's `Share` (`SHARE_SUBMENU_ID`), one
@@ -205,7 +207,7 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
 - **Function key bar context menu**: one item (`FUNCTION_KEY_BAR_HIDE_ID`), emitting the payload-less
   `FunctionKeyBarHideRequested` to the main window. Nothing is stashed in `MenuState.context`, because there's no
   right-clicked target to remember: the frontend owns both the setting write and the toast that offers the way back
-  (`src/lib/file-explorer/pane/function-key-bar-hide.ts`)
+  (`src/lib/file-explorer/pane/chrome/function-key-bar-hide.ts`)
 - **Viewer right-click menu**: Copy (enabled from the frontend's `has_selection`) and Select all, on their own
   `VIEWER_CONTEXT_*` ids, emitting `ViewerContextMenuAction` to the focused viewer (the popup focused it). ❗ Not the
   bar's `VIEWER_EDIT_COPY_ID` / `VIEWER_SELECT_ALL_ID`: those defer to the search box, this pair always acts on the file
@@ -421,8 +423,11 @@ each `show_*` wrapper forks in `popContextMenu`, and the window draws and picks 
   pickable ids, so a pick from a menu another right-click replaced (its facts are gone from `MenuState`) runs nothing,
   and neither does a greyed row. A live one runs `handle_menu_pick`, the same handler and the same `contextMenu` road a
   native pick takes, once (the menu closes on its pick).
-- Opening focuses the window the menu went up over, as `focus_for_context_menu` does for a native one: the file-scoped
-  guard in `emit_command` asks whether the main window has focus.
+- **Opening moves no focus**, unlike a native popup's `focus_for_context_menu`: the pick names its window
+  (`PickWindow::Page`), which is what the file-scoped guard in `emit_command` asks. A `set_focus` there bounced focus out
+  and back on a window that didn't have it, and the page's menu closes on a window `blur`, so a blur landing after the
+  draw closed the menu before anyone saw it (#1546: the Linux lane's first right-click after its relaunch, an X session
+  with no window manager, verified with a blur/focus/menu event trace, 2026-12-03).
 
 ### Accelerator sync
 
@@ -554,7 +559,7 @@ build, from data only the frontend has:
   right for every such number.
 
 **The words are rendered in Rust**, by `menu_items::same_kind_menu_label` / `undo_trash_menu_label` from a typed
-`SameKindTarget` / `TrashUndoTarget` (wire-identical to the frontend's `pane/select-same-kind.ts` and
+`SameKindTarget` / `TrashUndoTarget` (wire-identical to the frontend's `selection/select-same-kind.ts` and
 `delete/trash-undo.ts` types, each pinned by a deserialization test). ❌ Never a string the frontend composes: the bar
 speaks the language `crate::intl` resolves, which is not necessarily the webview's. A count arrives preformatted
 (`countText`): number formatting is the frontend's.
@@ -574,7 +579,7 @@ that, and the pass is cheap
 enough to re-run per push (it walks the spec, finds only the Select menu wants glyphs, and re-measures one tab stop).
 
 **The push is debounced 200 ms and skipped when the words wouldn't change**, since holding an arrow key is a burst whose
-only interesting value is the last one. The store behind it (`pane/same-kind-target.svelte.ts`) is the single source
+only interesting value is the last one. The store behind it (`selection/same-kind-target.svelte.ts`) is the single source
 every surface's label comes from: who publishes into it, who pulls versus who is pushed to, and why there may be only
 one publisher are all in `src/lib/file-explorer/pane/DETAILS.md` § Select all of the same kind.
 
@@ -653,7 +658,7 @@ and MCP's `sort`. `sort_checks.rs` holds all of it:
 
 - **One state**: `MenuState.requested_sort` (`Option<RequestedSort>`; `None` is a search pane in its ranked order, and
   checks nothing). Its only writer is the typed `update_sort_menu` command, pushed by the frontend's ONE `$effect` in
-  `apps/desktop/src/lib/file-explorer/pane/sort-menu-sync.svelte.ts`, deduped, so focus, tab switch, pane swap, and every sort path
+  `apps/desktop/src/lib/file-explorer/pane/sorting/sort-menu-sync.svelte.ts`, deduped, so focus, tab switch, pane swap, and every sort path
   reach it through one derivation.
 - **One predicate**: `SortCheck::is_on`, which both the build (seeding the checks from `build_menu`'s `requested_sort`)
   and `sort_check_states` use. The ids come off `MENU_BAR`'s Sort by rows, so a new row can't be missed.
@@ -905,8 +910,10 @@ pair (sync status). On a network share each is a round trip. A sample of the run
 1.0 s in the tag reads, and 0.2 s in "Open with": about 1.3 s per menu, once 10 s, with the whole app frozen meanwhile,
 since `show_file_context_menu` is a sync command and runs on the main thread.
 
-- **Gather** (`context_menu_facts.rs`): `start` submits one job per fact the menu can use (`FactsRequest::kinds`) to its
-  own `framework_pool` instance, so a wedged provider can't starve sync status or the reverse. The command does its
+- **Gather** (`context_menu_facts.rs`, on the engine "Tell me about this" shares, `cmdr_about::gather`, whose
+  `crates/cmdr-about/DETAILS.md` § The gathering engine has the routing rules): `start` submits one job per fact the
+  menu can use (`FactsRequest::kinds`), keyed by its `FactKind`, to its own `framework_pool` instance (`menu_facts`), so
+  a wedged provider can't starve sync status or the reverse. The command does its
   cheap work meanwhile, then `collect` waits until every fact answered or `GRACE` (100 ms from the command's start)
   passed, whichever is first. The job-side routing flips under one lock, so each answer lands in exactly one place:
   the build, or the late route.

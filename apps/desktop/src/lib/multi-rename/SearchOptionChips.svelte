@@ -120,7 +120,7 @@
     }
 
     .name {
-        font-weight: 600;
+        font-weight: var(--font-weight-semibold);
     }
 
     .setup {
@@ -158,6 +158,6 @@
 
     .example .marked {
         color: var(--color-text-primary);
-        font-weight: 600;
+        font-weight: var(--font-weight-semibold);
     }
 </style>

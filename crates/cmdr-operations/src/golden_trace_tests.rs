@@ -1,7 +1,7 @@
 //! The golden traces' native cells: every scenario in `crate::golden` on both
 //! engines, against the fixtures under `crates/cmdr-operations/tests/golden/`.
 //! What a trace holds and why: `golden/mod.rs`. The volume engine's traces also
-//! run on the browser demo's host (`cmdr-listing-wasm`'s `golden_test.rs`).
+//! run on the browser demo's host (`cmdr-demo`'s `golden_test.rs`).
 //!
 //! These exist so a refactor that should change nothing (the clock seam, the
 //! local-disk facade, the browser build) can PROVE it changed nothing: run them
@@ -197,7 +197,7 @@ fn the_embedded_volume_goldens_are_the_blessed_fixtures() {
         let on_disk = std::fs::read_to_string(&path).expect("the fixture reads");
         assert_eq!(embedded, on_disk, "{name}");
     }
-    let on_disk = std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden"))
+    let on_disk = cmdr_fs::dir_read::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden"))
         .expect("the fixture dir")
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .filter(|name| name.starts_with("volume-"))

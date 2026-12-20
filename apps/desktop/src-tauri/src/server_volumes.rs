@@ -238,7 +238,6 @@ pub(crate) fn location_from_place(place: ServerPlace) -> LocationInfo {
         device_readiness: None,
         usb_speed: None,
         capabilities: None,
-        favorite_shortcut: None,
         favorite_target: None,
         root_label: None,
         mount_account: None,
@@ -268,7 +267,7 @@ pub(crate) fn append_server_volumes(volumes: &mut Vec<LocationInfo>) {
     });
 }
 
-/// Folds the saved SMB shares (`docs/specs/saved-smb-shares.md`) into the list.
+/// Folds the saved SMB shares (`network/DETAILS.md` § "Saved SMB shares") into the list.
 ///
 /// - A share that is mounted keeps its mount row, which is the live truth; a
 ///   PINNED one gets `pinned: Some(true)` on it, so the switcher's menu offers
@@ -322,7 +321,6 @@ fn fold_saved_smb_shares(
             device_readiness: None,
             usb_speed: None,
             capabilities: None,
-            favorite_shortcut: None,
             favorite_target: None,
         });
     }

@@ -229,6 +229,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "Verbind via Servers",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "Open instellingen voor SMB",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -523,6 +527,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} server, netwerk staat uit} other {{countText} servers, netwerk staat uit}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {Het netwerk staat uit, dus voeg je servers handmatig toe om ze te zien. Je kunt het netwerk op elk moment aanzetten in <settingsLink>Instellingen</settingsLink>.} linuxGnome {Het netwerk staat uit, dus voeg je servers handmatig toe om ze te zien. Je kunt het netwerk op elk moment aanzetten in <settingsLink>Voorkeuren</settingsLink>.} linuxKde {Het netwerk staat uit, dus voeg je servers handmatig toe om ze te zien. Je kunt het netwerk op elk moment aanzetten in <settingsLink>‘Cmdr configureren’</settingsLink>.} other {Het netwerk staat uit, dus voeg je servers handmatig toe om ze te zien. Je kunt het netwerk op elk moment aanzetten in <settingsLink>Instellingen</settingsLink>.}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "Nog geen servers. Druk op F7 om er een toe te voegen.",
   "@fileExplorer.network.servers.emptyList": {
@@ -1061,10 +1069,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "{fileName} staat in een met een wachtwoord beveiligd archief. Kopieer het bestand eerst naar een map (Cmdr zal dan om het wachtwoord vragen) en open het daarna in {appName}.",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Kon {fileName} niet uit het archief halen om in {appName} te openen. Het archief is mogelijk beschadigd, of het gebruikt een structuur die Cmdr niet kan lezen.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1223,6 +1227,10 @@
   "fileExplorer.list.rowKind.archive": "archief",
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
+  },
+  "fileExplorer.list.rowArchivePart": "deel van een meerdelig archief",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "gewijzigd {date}",
   "@fileExplorer.list.rowModified": {
@@ -1742,6 +1750,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "Dit bestand is te groot ({sizeText}) voor snelle weergave (huidige limiet: {limitText}).",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "Pak het bestand eerst uit om het te bekijken, of verhoog de limiet van {limitText} in Instellingen.",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Kopieer het bestand eerst naar een map op deze Mac om het te bekijken, of verhoog de limiet van {limitText} in Instellingen.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "Wijzig limiet",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "Sluit",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "Favorieten",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1914,9 +1942,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "‘..’ bracht je naar de gedeelde mappen op {server}. Wil je liever dat de hoofdmap van de gedeelde map er als een gewone hoofdmap uitziet, zet ‘..’ dan hier uit. Je kunt dit altijd wijzigen in het menu van de gedeelde map in de volumekiezer.",
+  "fileExplorer.shareParentRow.hint": "‘..’ bracht je naar de gedeelde mappen op {server}. Wil je ‘..’ hier niet? Zet het hieronder uit, of wanneer je wilt in het menu van de gedeelde map in de volumekiezer.",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "Zet voor deze gedeelde map uit",
   "@fileExplorer.shareParentRow.turnOffForShare": {

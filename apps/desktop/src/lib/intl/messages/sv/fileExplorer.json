@@ -229,6 +229,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "Anslut via Servrar",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "Öppna inställningar för SMB",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -519,6 +523,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} server, nätverket är avstängt} other {{countText} servrar, nätverket är avstängt}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {Nätverket är avstängt, så lägg till dina servrar manuellt för att se dem. Du kan slå på nätverket när som helst i <settingsLink>Inställningar</settingsLink>.} linuxGnome {Nätverket är avstängt, så lägg till dina servrar manuellt för att se dem. Du kan slå på nätverket när som helst i <settingsLink>Inställningar</settingsLink>.} linuxKde {Nätverket är avstängt, så lägg till dina servrar manuellt för att se dem. Du kan slå på nätverket när som helst i <settingsLink>”Anpassa Cmdr”</settingsLink>.} other {Nätverket är avstängt, så lägg till dina servrar manuellt för att se dem. Du kan slå på nätverket när som helst i <settingsLink>Inställningar</settingsLink>.}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "Inga servrar än. Tryck på F7 för att lägga till en.",
   "@fileExplorer.network.servers.emptyList": {
@@ -1056,10 +1064,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "{fileName} ligger i ett lösenordsskyddat arkiv. Kopiera filen till en mapp först (Cmdr kommer att fråga efter lösenordet) och öppna den sedan i {appName}.",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Det gick inte att få ut {fileName} ur arkivet för att öppna filen i {appName}. Arkivet kan vara skadat eller använda ett format som Cmdr inte kan läsa.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1217,6 +1221,10 @@
   "fileExplorer.list.rowKind.archive": "arkiv",
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
+  },
+  "fileExplorer.list.rowArchivePart": "del av ett flerdelat arkiv",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "ändrad {date}",
   "@fileExplorer.list.rowModified": {
@@ -1731,6 +1739,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "Den här filen är för stor ({sizeText}) för Överblick (aktuell gräns: {limitText}).",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "Extrahera filen först för att titta på den, eller höj gränsen på {limitText} i Inställningar.",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Kopiera filen till en mapp på den här Macen först för att förhandsvisa den, eller höj gränsen på {limitText} i Inställningar.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "Redigera gränsen",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "Avfärda",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "Favoriter",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1899,9 +1927,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "”..” tog dig till de delade mapparna på {server}. Om du hellre vill att den delade mappens rotmapp ska se ut som en rotmapp, stäng av det här. Du kan ändra det när som helst i den delade mappens meny i volymväljaren.",
+  "fileExplorer.shareParentRow.hint": "”..” tog dig till de delade mapparna på {server}. Vill du inte ha ”..”-raden här? Stäng av den nedan eller när som helst i den delade mappens meny i volymväljaren.",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "Stäng av för den här delade mappen",
   "@fileExplorer.shareParentRow.turnOffForShare": {

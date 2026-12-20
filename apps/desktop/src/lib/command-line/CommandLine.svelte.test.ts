@@ -24,7 +24,7 @@ vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({
   getFocusedPanePath: () => '/Users/me/Projects',
   getFocusedPaneVolumeId: () => 'root',
 }))
-vi.mock('#lib/file-explorer/pane/volume-capabilities.js', () => ({
+vi.mock('#lib/file-explorer/pane/volume/volume-capabilities.js', () => ({
   capabilitiesForPane: () => ({ kind: mocks.volumeKind }),
 }))
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: () => Promise.resolve('/Users/me') }))

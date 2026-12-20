@@ -32,6 +32,7 @@ import { fdaIsMissing } from '#lib/onboarding/fda-status.svelte.js'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import { w, type FriendlyErrorMessage } from './transfer-error-catalog'
 import { volumeGoneMessage } from './transfer-error-volume-gone'
+import { keptAsideSentences } from './kept-aside-sentences'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import { hasCapability } from '#lib/platform/index.js'
@@ -122,6 +123,11 @@ const simpleMessageFactories: Partial<
     message: w('connectionInterrupted.message'),
     suggestion: w('connectionInterrupted.suggestion'),
   }),
+  write_not_confirmed: () => ({
+    title: w('writeNotConfirmed.title'),
+    message: w('writeNotConfirmed.message'),
+    suggestion: w('writeNotConfirmed.suggestion'),
+  }),
   // A server reply refused for its signature (#457). The person also hears about the server in
   // a security notice (`#lib/security-notices`); this is the transfer's own stopped reason.
   reply_signature_refused: () => ({
@@ -201,6 +207,9 @@ export interface ErrorDisplayMeta {
 const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta> = {
   cancelled: { category: 'transient', retryHint: true },
   connection_interrupted: { category: 'transient', retryHint: true },
+  // No Retry: the device took the whole file and sat on it, so the same request
+  // resends it to the same stuck device. The person looks on the device first.
+  write_not_confirmed: { category: 'needs_action', retryHint: false },
   // Only a person's yes in a pane changes the answer, so the same request here can't.
   link_needs_consent: { category: 'needs_action', retryHint: false },
   // Retry: once the server is back, the same transfer picks up where the files
@@ -238,6 +247,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // destination, or leaving the link out.
   links_not_supported: { category: 'needs_action', retryHint: false },
   source_not_found: { category: 'needs_action', retryHint: false },
+  // No Retry: there's nothing left to move, and the identical request meets the same.
+  source_already_at_destination: { category: 'needs_action', retryHint: false },
   // No Retry: the folder is missing, so the identical request can only fail
   // again. The way out is picking another destination or restoring the folder.
   destination_not_found: { category: 'needs_action', retryHint: false },
@@ -323,6 +334,12 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // retries, so this classification is only the fallback if the prompt is
   // bypassed; retryHint stays on so the generic dialog still offers a retry.
   archive_needs_password: { category: 'needs_action', retryHint: true },
+  // A multi-part archive's later part isn't beside the first: once the person
+  // puts it back, running the copy again works.
+  archive_missing_part: { category: 'needs_action', retryHint: true },
+  // No Retry: reading the archive again decodes the same damaged bytes. A fresh
+  // copy of the archive is the fix, which the suggestion spells out.
+  archive_entry_damaged: { category: 'needs_action', retryHint: false },
 }
 
 export function getErrorDisplayMeta(error: WriteOperationError): ErrorDisplayMeta {
@@ -371,7 +388,7 @@ function tooLargeForFilesystemMessage(
   return {
     title: w('filesTooLargeForFilesystem.title.many'),
     message: w('filesTooLargeForFilesystem.message.many', {
-      count: String(error.totalCount),
+      count: error.totalCount,
       maxSize,
     }),
     suggestion: w('filesTooLargeForFilesystem.suggestion'),
@@ -448,7 +465,7 @@ function deletedSoFar(op: TransferOperationType, progress: ProgressAtStop | null
   return [
     w('permissionDenied.deletedSoFar', {
       done: formatInteger(progress.filesDone),
-      total: formatInteger(progress.filesTotal),
+      total: progress.filesTotal,
     }),
   ]
 }
@@ -483,31 +500,26 @@ function destinationNotWritableMessage(
 }
 
 /**
- * Builds the message for a copy that stopped with one of the user's files
- * renamed out of a folder's way.
+ * Builds the message for a copy that stopped with one or more of the user's
+ * originals off their names.
  *
  * Two facts, in that order: their file still exists and here is where, then why
  * the copy stopped. The second half comes from the cause's own message, so a
  * full disk still reads as a full disk instead of being flattened into "the copy
  * stopped". Split out to keep `getUserFriendlyMessage` under the complexity
  * ceiling.
+ * The sentences about the originals come from `kept-aside-sentences.ts`.
  */
 function originalsKeptAsideMessage(
   error: Extract<WriteOperationError, { type: 'originals_kept_aside' }>,
   operationType: TransferOperationType,
 ): FriendlyErrorMessage {
   const cause = getUserFriendlyMessage(error.cause, operationType)
-  const one = error.recovered.length === 1 ? error.recovered[0] : undefined
-  const moved = one
-    ? w('originalsKeptAside.message.one', { path: escapeHtml(one.path), keptAt: escapeHtml(one.keptAt) })
-    : w('originalsKeptAside.message.many', { count: String(error.recovered.length) })
-  const next = one
-    ? w('originalsKeptAside.suggestion.one', { keptAt: escapeHtml(one.keptAt) })
-    : w('originalsKeptAside.suggestion.many')
+  const kept = keptAsideSentences(error.recovered)
   return {
     title: w('originalsKeptAside.title'),
-    message: `${moved} ${cause.message}`,
-    suggestion: `${next} ${cause.suggestion}`,
+    message: `${kept.moved} ${cause.message}`,
+    suggestion: `${kept.next} ${cause.suggestion}`,
   }
 }
 
@@ -560,7 +572,7 @@ export function mayBeAPermissionGrantAway(reason: TrashRefusalKind): boolean {
  * can't drift from the total one.
  */
 export function trashRefusedCountSentence(reason: TrashRefusalKind, itemCount: number): string {
-  return w(`trashRefused.message.${reason}`, { count: formatInteger(itemCount) })
+  return w(`trashRefused.message.${reason}`, { count: itemCount })
 }
 
 /**
@@ -699,8 +711,26 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
     case 'archive_encrypted_entry':
     case 'archive_entry_under_file':
       return archiveEditMessage(error)
+    case 'archive_missing_part':
+      return archiveMissingPartMessage(error.part)
+    case 'archive_entry_damaged':
+      return {
+        title: w('archiveEntryDamaged.title'),
+        message: w('archiveEntryDamaged.message', { path: escapeHtml(error.path) }),
+        suggestion: w('archiveEntryDamaged.suggestion'),
+      }
     default:
       return null
+  }
+}
+
+/** A multi-part archive's missing part, named: bringing that one file back is the fix. */
+function archiveMissingPartMessage(part: string): FriendlyErrorMessage {
+  const params = { part: escapeHtml(part) }
+  return {
+    title: w('archiveMissingPart.title'),
+    message: w('archiveMissingPart.message', params),
+    suggestion: w('archiveMissingPart.suggestion', params),
   }
 }
 
@@ -783,7 +813,7 @@ function keptFilesLine(group: StagedLeftovers): string[] {
   return [
     group.count === 1
       ? w(`newFilesKept.${fate}.one`, { name: escapeHtml(group.exampleName), volumeName })
-      : w(`newFilesKept.${fate}.many`, { count: formatInteger(group.count), volumeName }),
+      : w(`newFilesKept.${fate}.many`, { count: group.count, volumeName }),
   ]
 }
 

@@ -1,7 +1,7 @@
 //! Names a local volume must answer for exactly: a source name that names no child, refused
 //! alone on every OS, then each OS's own hard names. On macOS and Linux, names the app path
 //! spells with an escape (`posix_tests`); on Windows, names NTFS holds that Win32's plain
-//! paths misread (`win32_tests`, `docs/specs/app-path-plan.md` § "The native boundary").
+//! paths misread (`win32_tests`, `crates/cmdr-fs/DETAILS.md` § "App paths", the native boundary).
 
 use crate::test_support::volume_at;
 use cmdr_fs::testing::AppTestDir;
@@ -198,7 +198,7 @@ mod win32_tests {
 
     /// The names in `dir` as the OS lists them, sorted, each with its byte count.
     fn on_disk(dir: &Path) -> Vec<(OsString, u64)> {
-        let mut names: Vec<(OsString, u64)> = std::fs::read_dir(dir)
+        let mut names: Vec<(OsString, u64)> = cmdr_fs::dir_read::read_dir(dir)
             .expect("the folder lists")
             .map(|entry| {
                 let entry = entry.expect("an entry");

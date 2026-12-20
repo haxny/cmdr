@@ -54,6 +54,8 @@ fn rows_still_reading_count_as_reading_and_never_as_problems() {
             reading: 2,
             not_portable: 0,
             not_portable_on_linux: 0,
+            with_extension: 1,
+            losing_extension: 0,
         }
     );
 }

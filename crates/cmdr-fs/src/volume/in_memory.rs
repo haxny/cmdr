@@ -37,6 +37,7 @@ mod keys;
 mod links;
 mod panes;
 mod scan;
+mod server;
 mod subtree_totals;
 #[cfg(test)]
 #[path = "in_memory/subtree_totals_test.rs"]
@@ -205,6 +206,11 @@ pub struct InMemoryVolume {
     /// `false`, where a failed write leaves nothing. Set via
     /// [`Self::with_continuable_writes`].
     continues_writes: bool,
+    /// What [`Volume::supports_unknown_length_writes`] reports: whether a write
+    /// declared [`StreamLength::Unknown`](super::StreamLength::Unknown) runs to
+    /// its stream's end. Default `false`, the trait's conservative answer, which
+    /// refuses one before any I/O. Set via [`Self::with_unknown_length_writes`].
+    takes_unknown_lengths: bool,
     /// What [`Volume::cut_off_write_may_land_late`] reports. Default `false`;
     /// set via [`Self::with_cut_off_writes_landing_late`].
     cut_off_writes_land_late: bool,
@@ -213,6 +219,8 @@ pub struct InMemoryVolume {
     /// with `NotSupported`, so a caller that forgot to ask gets caught. Default
     /// `false`. Set via [`Self::with_renames_by_copy`].
     renames_by_copy: bool,
+    /// The server knobs' answers, all off by default (`in_memory/server.rs`).
+    server: server::ServerAnswers,
     /// What [`Volume::can_hold_links`] reports, and whether
     /// [`Volume::create_symlink`] makes one. Default `false`, a store with no
     /// links. Set via [`Self::with_links`].
@@ -310,8 +318,10 @@ impl InMemoryVolume {
             composes_new_names: false,
             publishes_writes_whole: false,
             continues_writes: false,
+            takes_unknown_lengths: false,
             cut_off_writes_land_late: false,
             renames_by_copy: false,
+            server: server::ServerAnswers::default(),
             holds_links: false,
             refuses_links: false,
             delete_batches: std::sync::Mutex::new(Vec::new()),
@@ -740,6 +750,16 @@ impl InMemoryVolume {
         self
     }
 
+    /// Makes this volume take a write of unknown length, as a disk does: it runs
+    /// to the stream's end, and a full volume refuses the chunk that overfills
+    /// it. What lets an engine test copy a single `.gz` onto this double in one
+    /// decode; without it the double plays a destination that needs the length
+    /// first (MTP, WebDAV).
+    pub fn with_unknown_length_writes(mut self) -> Self {
+        self.takes_unknown_lengths = true;
+        self
+    }
+
     /// Sets configurable BOUNDED space info so get_space_info() works in tests.
     pub fn with_space_info(mut self, total_bytes: u64, available_bytes: u64) -> Self {
         self.space_info = Some(SpaceInfo::bounded(total_bytes, available_bytes));
@@ -872,28 +892,36 @@ impl InMemoryVolume {
         {
             return Err(VolumeError::IsADirectory(shown(&normalized)));
         }
-        Self::insert_file(&mut entries, normalized, data);
+        self.insert_file(&mut entries, normalized, data);
         Ok(())
     }
 
     /// Puts a fresh file holding `data` at `normalized`, dated now, replacing
     /// whatever entry is there. The caller has already decided it may.
-    fn insert_file(entries: &mut HashMap<AppPathBuf, InMemoryEntry>, normalized: AppPathBuf, data: InMemoryContent) {
+    fn insert_file(
+        &self,
+        entries: &mut HashMap<AppPathBuf, InMemoryEntry>,
+        normalized: AppPathBuf,
+        data: InMemoryContent,
+    ) {
         let metadata = FileEntry {
             size: Some(data.len()),
-            modified_at: Some(Self::now_secs()),
-            created_at: Some(Self::now_secs()),
+            modified_at: Some(self.now_secs()),
+            created_at: Some(self.now_secs()),
             permissions: 0o644,
             owner: "testuser".to_string(),
             group: "staff".to_string(),
             ..FileEntry::new(name_of(&normalized), shown(&normalized), false, false)
         };
-        Self::touch_parent_of(entries, &normalized);
+        self.touch_parent_of(entries, &normalized);
         entries.insert(normalized, InMemoryEntry::new(metadata, Some(data)));
     }
 
     /// Gets current timestamp as seconds since Unix epoch.
-    fn now_secs() -> u64 {
+    fn now_secs(&self) -> u64 {
+        if let Some(frozen) = self.server.frozen_clock {
+            return frozen;
+        }
         // `std`'s clock panics on `wasm32-unknown-unknown`; `rt` reads the page's
         // there (`DETAILS.md` § "The browser build").
         crate::rt::wall_now()

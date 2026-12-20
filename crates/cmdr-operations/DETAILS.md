@@ -140,27 +140,29 @@ The full top-level inventory is here:
   `TestOperations`, an engine a test owns, in `engine.rs`; the Criterion bench's door in `bench.rs`; and what test cells
   outside the crate reach beyond the public list), `golden/` (`any(test, feature = "golden")`: the golden-trace
   scenarios, written once against a `World`, their normalizer, and `VOLUME_GOLDENS`, the volume fixtures embedded; run
-  by `golden_trace_tests.rs` on both engines and by `cmdr-listing-wasm`'s `golden_test.rs` on the demo's host, natively
-  and in wasm. Its own feature because `testing` pulls `cmdr-local`, which wasm32 can't build), `write_start.rs` (the
-  same-`root` move, delete, and trash starts, routing to the local disk or the volume engine), `wire_paths.rs` (where a
-  typed start's `AppPathBuf`s cross into the `std::path` bodies behind it, `engine_path`, and the way back for a value a
-  body made itself, `seam_path`, both through the bridge; `seam_child`, a new name under a body's folder joined typed,
-  since `Path::join` on Windows made `/docs` + `photos` the one name `docs\photos` in a POSIX volume's `/`, and which
-  canonicalizes the folder (`/a/./b` + `x` is `/a/b/x`, the listing's spelling; on Windows `C:/Users/x/new`, the row a
-  local listing shows, pinned by `create/tests.rs::a_create_under_a_drive_folder_answers_the_path_the_listing_spells`);
-  plus the guard a trailing `/` or `/.` goes through, because POSIX resolves `x/link/` through the link, so a raw IPC
-  delete of one emptied the link's target and a move or rename took the target. The public starts take app paths their
-  caller read with `from_wire` (which drops it), and `engine_path` trims a bridge value too; pinned per op by
-  `trailing_separator_tests.rs`), `local_start.rs` (the local copy, move, delete, and trash starters and the
-  `start_write_operation` lifecycle they share), `local_disk/` (the host's own disk as the shared code needs it: errnos,
-  a file's device and mode, the no-replace rename, mount and filesystem questions, a volume over a local folder;
-  natively forwards to `cmdr_local` / `libc` / `std::os::unix`, in the browser build the answers of a host with none),
-  `rt.rs` (the clocks, timers, and yields, over `cmdr_fs::rt`; `host/DETAILS.md`), `handle.rs` (building an `Operations`
-  and reaching its parts), `scope.rs` (`OpScope`, what one operation reaches its engine through), `host/` (what the
-  engine needs from the app: the runtime, the volumes, the engine-wide events, and the optional seams, § "The engine's
-  host"), `manager.rs` (registry + lane admission; what the queue window asks in `manager/queue_api.rs`, its request
-  answers in `manager/wire.rs`, reordering the line in `manager/reorder.rs`, and a retained failure's way to start again
-  in `manager/retry.rs`, § "Retained failures"), `state.rs` (`WriteOperationState`, plus `state/settled_guard.rs`: the
+  by `golden_trace_tests.rs` on both engines and by `cmdr-demo`'s `golden_test.rs` on the demo's host, natively and in
+  wasm. Its own feature because `testing` pulls `cmdr-local`, which wasm32 can't build), `fuzzing/`
+  (`feature = "fuzzing"`, which implies `testing` and tokio's paused clock: the generated write-sequences harness,
+  `src/fuzzing/CLAUDE.md`), `write_start.rs` (the same-`root` move, delete, and trash starts, routing to the local disk
+  or the volume engine), `wire_paths.rs` (where a typed start's `AppPathBuf`s cross into the `std::path` bodies behind
+  it, `engine_path`, and the way back for a value a body made itself, `seam_path`, both through the bridge;
+  `seam_child`, a new name under a body's folder joined typed, since `Path::join` on Windows made `/docs` + `photos` the
+  one name `docs\photos` in a POSIX volume's `/`, and which canonicalizes the folder (`/a/./b` + `x` is `/a/b/x`, the
+  listing's spelling; on Windows `C:/Users/x/new`, the row a local listing shows, pinned by
+  `create/tests.rs::a_create_under_a_drive_folder_answers_the_path_the_listing_spells`); plus the guard a trailing `/`
+  or `/.` goes through, because POSIX resolves `x/link/` through the link, so a raw IPC delete of one emptied the link's
+  target and a move or rename took the target. The public starts take app paths their caller read with `from_wire`
+  (which drops it), and `engine_path` trims a bridge value too; pinned per op by `trailing_separator_tests.rs`),
+  `local_start.rs` (the local copy, move, delete, and trash starters and the `start_write_operation` lifecycle they
+  share), `local_disk/` (the host's own disk as the shared code needs it: errnos, a file's device and mode, the
+  no-replace rename, mount and filesystem questions, a volume over a local folder; natively forwards to `cmdr_local` /
+  `libc` / `std::os::unix`, in the browser build the answers of a host with none), `rt.rs` (the clocks, timers, and
+  yields, over `cmdr_fs::rt`; `host/DETAILS.md`), `handle.rs` (building an `Operations` and reaching its parts),
+  `scope.rs` (`OpScope`, what one operation reaches its engine through), `host/` (what the engine needs from the app:
+  the runtime, the volumes, the engine-wide events, and the optional seams, § "The engine's host"), `manager.rs`
+  (registry + lane admission; what the queue window asks in `manager/queue_api.rs`, its request answers in
+  `manager/wire.rs`, reordering the line in `manager/reorder.rs`, and a retained failure's way to start again in
+  `manager/retry.rs`, § "Retained failures"), `state.rs` (`WriteOperationState`, plus `state/settled_guard.rs`: the
   settle guard, `state/registry.rs`: `WriteOperationRegistry` and its walks, and `state/controls.rs`: the by-id cancel /
   abort / pause / resume / conflict-answer entry points, re-exported through `state`, and `state/activity.rs`: the one
   wait classifier, § "Naming a wait"), `outage_slot.rs` (which volume the operation waits on to come back, and how
@@ -234,36 +236,39 @@ The full top-level inventory is here:
   `get_transfer_tree_view` from it, and from `finished_trees.rs` once the operation settled (kept until its dialog
   releases it, or a TTL). Conflicts and overwrite: `conflict.rs` (policy), `conflict_preflight.rs` (the transfer
   dialog's BEFORE-the-write check, § "The pre-flight conflict check"), `unique_name.rs` (the ` (N)` namer),
-  `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`), `conflict_policy_cell.rs` (the policy a
-  running copy or move reports, § "The live policy and the start time a row reports"), `overwrite.rs` (tests in
-  `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in another Unicode spelling, and where a new
-  folder, file, or rename target goes; § "Look-alike names"). Cancellation and durability: `cancellable.rs`,
-  `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's reversal, and the executor the
-  operation-log engine injects. `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the
-  whole operation, which MCP and undo always pass) and hands it to the log's gate and its executor, which normalize it
-  and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
+  `placed_entries.rs` (what the operation placed itself, which no later item of it replaces: `src/transfer/DETAILS.md` §
+  "An item the batch itself placed"), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
+  `conflict_policy_cell.rs` (the policy a running copy or move reports, § "The live policy and the start time a row
+  reports"), `overwrite.rs` (tests in `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in
+  another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). Cancellation and
+  durability: `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's
+  reversal, and the executor the operation-log engine injects. `dispatch_rollback` takes the Operation log tree's
+  `RollbackSelection` (`None` = the whole operation, which MCP and undo always pass) and hands it to the log's gate and
+  its executor, which normalize it and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The
+  selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
-  `WriteOperationError` with the typed payloads its variants carry — both re-exported through `types`), `event_sinks.rs`
-  (the collector sinks and the event builders), `host/` (the seams the app answers, § "The engine's host"),
-  `error_classification.rs`, `transfer_sides.rs` (the two volumes a transfer runs between, the mount-table question, and
-  the one boundary that words a stop; tests in `transfer_sides_tests.rs`), `target_names.rs` (the new NAME a renamed
-  source takes in a move, § "Renames that run as moves"), `mutation_error.rs` (the typed refusal an instant mutation
-  returns), `name_rules.rs` (which names a folder's filesystem takes, and the create and rename check by it, § "Names
-  the destination takes"), `mutation_reply.rs` (its reply within the deadline, and the late settle, § "A slow instant
-  mutation says it is still running"), `validation.rs`, `leaf_validation.rs` (the one check of a transfer's
-  `TransferLeaves`, `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the copy's free-space
-  pre-flight, § "The free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never
-  sits below what's done"). Journaling: `journal.rs` (every row's ends stored as app text through `journal_split.rs`:
-  `journal_split` for a `std::path` end, `journal_split_app` for an end the volume engine joined typed, where a `\` is a
-  name character even on Windows; why in `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root`
-  that undoes is `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a both-local transfer
-  between two volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`, since Windows' `root`
-  is the system drive alone, #1351; a local delete or trash outside `root`'s own root journals under the registered
-  volume holding it, `local_start::one_local_side`, #1433; a finished local op's `items_done` is the larger of the
-  status cache's and its terminal event's count, `local_start::CompletionTally`, since delete and trash move the cache
-  only on a throttled frame), `journal_search.rs`, `journal_landed.rs` (which node each landed item is, and a volume
-  transfer's landed dates, read for its rows; `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the
-  node that landed"). The scratch dir archive edits stage local bytes in: `scratch_dir.rs` (the remote edit itself is
+  `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
+  its `KeptAsideReason` — all re-exported through `types`), `event_sinks.rs` (the collector sinks and the event
+  builders), `host/` (the seams the app answers, § "The engine's host"), `error_classification.rs`, `transfer_sides.rs`
+  (the two volumes a transfer runs between, the mount-table question, and the one boundary that words a stop; tests in
+  `transfer_sides_tests.rs`), `target_names.rs` (the new NAME a renamed source takes in a move, § "Renames that run as
+  moves"), `mutation_error.rs` (the typed refusal an instant mutation returns), `name_rules.rs` (which names a folder's
+  filesystem takes, and the create and rename check by it, § "Names the destination takes"), `mutation_reply.rs` (its
+  reply within the deadline, and the late settle, § "A slow instant mutation says it is still running"),
+  `validation.rs`, `leaf_validation.rs` (the one check of a transfer's `TransferLeaves`, `src/transfer/DETAILS.md` §
+  "Named destinations"), `free_space.rs` (the copy's free-space pre-flight, § "The free-space pre-flight"), `eta.rs` (+
+  `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never sits below what's done"). Journaling: `journal.rs` (every
+  row's ends stored as app text through `journal_split.rs`: `journal_split` for a `std::path` end, `journal_split_app`
+  for an end the volume engine joined typed, where a `\` is a name character even on Windows; why in
+  `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root` that undoes is
+  `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a both-local transfer between two
+  volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`, since Windows' `root` is the
+  system drive alone, #1351; a local delete or trash outside `root`'s own root journals under the registered volume
+  holding it, `local_start::one_local_side`, #1433; a finished local op's `items_done` is the larger of the status
+  cache's and its terminal event's count, `local_start::CompletionTally`, since delete and trash move the cache only on
+  a throttled frame), `journal_search.rs`, `journal_landed.rs` (which node each landed item is, and a volume transfer's
+  landed dates, read for its rows; `crates/cmdr-operation-log/DETAILS.md` § "A landed item must still be the node that
+  landed"). The scratch dir archive edits stage local bytes in: `scratch_dir.rs` (the remote edit itself is
   `archive_edit/remote.rs`). Entry points: `create/` + `create.rs`, `rename/` + `rename.rs`, `create_numbered.rs`
   (paste-as-file's numbered create), `routing.rs` (the one routing every cross-volume transfer takes:
   `start_volume_{copy,move,compress}`, plus `start_rename_by_move`; `routing/retry.rs` is the Retry recipe a copy or
@@ -280,8 +285,10 @@ The full top-level inventory is here:
   conflict, the park-window wait, and the queued-operation fixture). Every backend's cells through this pipeline live
   app-side, in `operations_host/backend_suites/`, because they need the app around the engine
   (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
-  bench's door in: thin wrappers over five entry points, each with a no-op sink and an unregistered state on an engine
-  the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`).
+  bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
+  the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The
+  same door serves `examples/smb_vs_macos_bench/bench.rs`, Cmdr's SMB path against the macOS mount on a live share,
+  whose numbers back every public SMB speed claim (`docs/notes/smb-vs-macos-bench-2026-12-03.md`).
 
 What the mechanisms DO is in the sections below: the registry, lanes, and `run_instant` in § "Operation manager"; the
 zip-edit driver in § "Archive edits"; cancellation, pause, Stop-mode conflicts, safe overwrite, scan-preview caching,
@@ -336,9 +343,11 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   get it from `VolumeError::NotADirectory` (`create_directory_all`, every backend); the local one looks upward for the
   file only after the OS refused (`validation.rs::file_in_the_way`), since `ENOTDIR` and `EEXIST` name only the path
   that was asked about. A destination reached through a link to a folder is a folder to both.
-- **`validation.rs::validate_source_names_are_distinct` refuses a copy or move whose top-level items share a name**,
-  with the typed `WriteOperationError::DuplicateSourceNames` (carrying the name plus both paths, so the dialog can show
-  which two clashed). Two same-named sources both want `<destination>/<name>` and neither engine has an answer: the
+- **`validation.rs::validate_landings_are_distinct` refuses a copy or move two of whose top-level items would land under
+  one name** (each one's `TransferLeaves::leaf_of`: the chosen name, else its own), with the typed
+  `WriteOperationError::DuplicateSourceNames` (carrying the name plus both paths, so the dialog can show which two
+  clashed). Two sources sharing an own name but named apart pass and land apart (`transfer/DETAILS.md` § "Named
+  destinations"). Two landing under one name both want `<destination>/<name>` and neither engine has an answer: the
   cross-FS move stages both under that one name inside `.cmdr-staging-<op>/`, so the second one's children meet the
   first one's staged files instead of an empty slot and resolve as conflicts against a copy the user never put there,
   and the rename phase then hunts for a staged tree the first source already carried away. Byte-exact names only: a
@@ -347,7 +356,18 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   composes new names both want the one composed name; the second one's landing refuses the occupied name with
   `DestinationExists`, never overwrites it.) Runs right after `validate_sources` in both `copy_files_start` and
   `local_move_start`. Pinned by
-  `validation_integration_test.rs::{two_sources_sharing_a_name_are_refused, sources_differing_only_in_case_are_allowed, distinct_source_names_are_allowed}`.
+  `validation_integration_test.rs::{two_sources_landing_under_one_name_are_refused, sources_sharing_a_name_named_apart_are_allowed, sources_differing_only_in_case_are_allowed, distinct_source_names_are_allowed}`.
+- **A source list that names one path twice acts on it once** (`wire_paths::distinct_sources`: first appearance and
+  order kept). An app's drag list can repeat a path (wry hands the pasteboard's list on verbatim; a mail app's drop
+  repeated six of 186 messages, cr#141). Without the collapse, the preview counted each repeat as another item, the
+  conflict check listed its clash twice, and `validate_landings_are_distinct` refused the whole copy as two sources
+  landing on one name. It runs at the TOP of every public start that takes a source list (`start_volume_copy`,
+  `start_volume_move`, `move_files_start`, `delete_files_start`, `trash_files_start` with its positional `item_sizes`,
+  `start_volume_compress`), in `start_scan_preview`, and in `scan_volume_for_conflicts_within` (its name-only items
+  collapse by name: one name meets one existing entry), so the preview, the check, the retry recipe, and the bodies all
+  read one list. Keyed by `engine_path`'s spelling, so `x/` and `x` are one source; ❌ never a `..` or case fold, which
+  can name different items. Different same-named sources still refuse as above. Pinned by `repeated_sources_tests.rs`
+  and `wire_paths.rs`'s cells.
 - **`unique_name.rs::numbered_name(stem, ext, counter)` is the ONE ` (N)` formatter** (`counter 0` = bare, `1..` =
   ` (N)`). `find_unique_name`, `next_available_name`, `create_numbered.rs`, and the volume namer
   (`transfer/volume/naming.rs::find_unique_volume_name`) all go through it, so the numbering paths can't drift.
@@ -372,10 +392,14 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   from, and the counter to try next, walked with `current()` / `advance()`. Built per item KIND, and the kind is not
   cosmetic: `for_file` keeps the extension at the end (`photo.jpg` → `photo (1).jpg`), while `for_directory` numbers the
   whole name, because a directory has none (`my.dir` → `my.dir (1)` rather than `my (1).dir`; likewise `backup.2024` and
-  `v1.2.3`). `create_unique_dir` and the volume namer's `is_directory` branch pick the second, everything else the
-  first. Every search walks the same candidates and differs only in how it TESTS one. `find_unique_name` RESERVES its
-  pick with an `O_CREAT|O_EXCL` placeholder and must keep advancing when it loses that race; `next_available_name` only
-  probes (`path_exists_or_is_symlink`, so a dangling symlink counts as taken) and creates nothing;
+  `v1.2.3`). The ` (N)` arithmetic runs on the native name's own encoded bytes (`OsStr`; the sequence is ASCII, so
+  `split_native_sequence` cuts at a boundary `OsStr::from_encoded_bytes_unchecked` documents as sound), so a Linux
+  `caf\xE9.txt` numbers as `caf\xE9 (1).txt` and `recovered_sibling` keeps the bytes too; ❌ never `to_string_lossy`
+  there (#1316). `AppNameCandidates` / `recovered_sibling_app` still read lossily until escapes go live (10f).
+  `create_unique_dir` and the volume namer's `is_directory` branch pick the second, everything else the first. Every
+  search walks the same candidates and differs only in how it TESTS one. `find_unique_name` RESERVES its pick with an
+  `O_CREAT|O_EXCL` placeholder and must keep advancing when it loses that race; `next_available_name` only probes
+  (`path_exists_or_is_symlink`, so a dangling symlink counts as taken) and creates nothing;
   `transfer/volume/naming.rs::find_unique_volume_name` reserves only when the destination volume is local-FS-backed AND
   the item is a FILE (`local_path().filter(|_| !is_directory)`), and probes otherwise — a directory takes the probe on
   every backend, for a reason `src/transfer/volume/DETAILS.md` states as load-bearing (a placeholder FILE where the copy
@@ -973,6 +997,18 @@ missing metadata), so users running an MTP/SMB copy who picked one of these can 
 conflicts got skipped instead of being puzzled by silence. **The apply-to-all storage saves the _original_ conditional
 variant**, not the reduced one — subsequent conflicts re-run the comparison against their own files.
 
+- **Decision: a stat that FAILS while deciding a conditional fails the item; ❌ it is never "unknown metadata".**
+  Unknown means the side answered without the fact (a backend that doesn't surface `modified_at` or a size) or isn't
+  there (`NotFound`: nothing to compare); both still skip. Any other failure is the item's reported failure, named on
+  its side: the volume engine asks through `through_outages` first (a dropped share is waited out and the stat asked
+  again), then fails the item with the `PathedVolumeError`; the local engine (`conflict.rs::reduce_with_stats`) fails it
+  with the classified `io::Error`. **Why**: reading a failure as unknown skipped a file the person had approved for
+  overwrite, reported only as one more skip among many (#1694, found by the generated-sequences harness as a session
+  blip on one file's stat under `OverwriteOlder`). Pinned by
+  `transfer/volume/conflict_conditional_tests.rs::{a_conditional_whose_source_stat_fails_fails_the_item_instead_of_skipping, a_conditional_whose_destination_stat_fails_fails_on_the_destination}`,
+  `conflict_conditional_tests.rs::a_conditional_whose_source_stat_fails_fails_the_item_instead_of_skipping`, and
+  `fuzzing/judge_tests.rs::a_conditional_overwrite_rides_out_a_blip_on_its_stat`.
+
 **Replacing one kind of entry with another needs a person's consent, per SHAPE.** `Overwrite`, `OverwriteSmaller`, and
 `OverwriteOlder` all say "the entry at the destination is stale, put the source there", which is an answer about two
 FILES. Across types the act is a different one — replacing a folder with a file discards the folder, replacing a file
@@ -1309,9 +1345,9 @@ its refusal from there, errno or not (`WriteOperationError::refused_by`, so NFS'
 folder permissions): `Phone` and `Server`, whose advice can't mention this Mac, and `ObjectStoreAccount`, where the
 key's permissions or a provider that paused the account (a usage cap, a billing hold) answer alike, so its advice names
 both. A mounted SMB, AFP, or NFS share has no scheme, so `WriteOperationError::permission_denied` asks
-`tcc_paths::mounted_share_refused` (`statfs`, with TCC ruled out, the same answer the pane's `RemotePermissionDenied`
-gives): it's `Server` too, whatever the errno, and names no folder, or a refused delete sends someone to Finder's Locked
-box for a file on a NAS. The rest with no errno stays `Unclassified`.
+`tcc_paths::mounted_share_refused` (the mount table, with TCC ruled out, the same answer the pane's
+`RemotePermissionDenied` gives): it's `Server` too, whatever the errno, and names no folder, or a refused delete sends
+someone to Finder's Locked box for a file on a NAS. The rest with no errno stays `Unclassified`.
 
 **Why the folder is PROVED, never inferred.** A `rename(2)` needs write access to both parent folders, a `unlink(2)` to
 the one it removes from, and a `create_dir_all` to the deepest ancestor that exists; no errno says which refused. So
@@ -1389,12 +1425,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 92 root promises, 60 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 93 root promises, 60 `Operations` methods, one public module (`host`), and
 25 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (92), by who needs them:
+Root promises (93), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1425,7 +1461,7 @@ Root promises (92), by who needs them:
   name refuses while the model can still fix the call. The alternative was a second copy of the rules app-side, which is
   how a proposal and the start would come to disagree; the function itself is an associated fn on the already-public
   `TransferLeaves`, so it costs no promise.
-- **The wire vocabulary** (43): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
+- **The wire vocabulary** (44): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
   (`WriteOperationConfig`, `VolumeCopyConfig`, `WriteOperationError`, the `Write*Event` and `ScanPreview*Event`
   payloads, `ConflictResolution`, `LifecycleStatus`, `OperationStatus`, …). The Locked-items question added three (its
   event, `LockedSourcesAnswer`, and `LockedSourcesAnswerOutcome`), the same shape as the sources-gone question's.
@@ -1435,8 +1471,10 @@ Root promises (92), by who needs them:
   (#528). `TransferLeaves` is the type of both transfer configs' `leaves` field: on the wire it's the single
   `destinationName`, and the per-source map only Rust builds (the agent's approval bridge, and the app's SMB and MTP
   filing cells) needs its constructor named. `HomeFolderAction` is `check_home_folder_guard`'s argument (the home-folder
-  guard below). `ipc.rs` registers them; `bindings.ts` is generated from them, so none can go private without the
-  frontend losing a type.
+  guard below). `CompressEncryption` is `compress_files`' own argument, beside its config rather than in it: the config
+  is `Debug` and rides retry recipes, and this carries a password (its `ArchivePassword` has a redacting `Debug` and no
+  `Serialize`, and is reachable only through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts`
+  is generated from them, so none can go private without the frontend losing a type.
 - **`host`** (1): the public module below.
 
 `Operations` methods (60), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
@@ -2233,9 +2271,9 @@ so the progress dialog's one-shot `listOperations()` seed sees `queued` immediat
 unmounts the modal within a frame or two, with a toast and a queue window. That flash is not new, only more frequent;
 fixing it properly means moving dispatch out of the dialog.
 
-**Archive routes await but do not reuse.** `copy_into_plan.rs` plans its changeset with its own `WalkDir` and never
-calls `take_cached_scan_result`, so `preview_id` is threaded through `route_archive_copy_into`, `compress_start`, and
-`route_archive_delete` for the WAIT alone: it restores the serialization the frontend's scan-wait used to provide.
+**Archive routes await but do not reuse.** `copy_into_plan.rs` plans its changeset with its own `dir_read::walk` and
+never calls `take_cached_scan_result`, so `preview_id` is threaded through `route_archive_copy_into`, `compress_start`,
+and `route_archive_delete` for the WAIT alone: it restores the serialization the frontend's scan-wait used to provide.
 Without it, ⌥F5's sampling preview and the planner's walk would run down the same tree at once, which is what costs on
 MTP and SMB. The duplicate walk itself is pre-existing and out of scope; teaching the archive changeset planner to seed
 from a `CachedScanResult` is real work with its own correctness questions.
@@ -2332,10 +2370,10 @@ only by duplicating it.
   `Arc<dyn OperationEventSink>`; the IPC commands build the sink and pass it in, nothing more.
 
 **A route that cannot hold a binding refuses the transfer rather than running it unbound.** The archive-changeset routes
-(copy or move INTO a zip, move OUT of one) plan their work from their own `WalkDir` instead of the per-source engine, so
-they have nowhere to apply an `ExpectedSources`. Dropping one silently would be the exact failure a binding exists to
-prevent, and nothing downstream would ever say so, which is why `route_cannot_hold_a_binding` turns it into an error the
-caller sees. Extract itself is unaffected: it resolves to an `ArchiveVolume` SOURCE and runs through
+(copy or move INTO a zip, move OUT of one) plan their work from their own `dir_read::walk` instead of the per-source
+engine, so they have nowhere to apply an `ExpectedSources`. Dropping one silently would be the exact failure a binding
+exists to prevent, and nothing downstream would ever say so, which is why `route_cannot_hold_a_binding` turns it into an
+error the caller sees. Extract itself is unaffected: it resolves to an `ArchiveVolume` SOURCE and runs through
 `copy_between_volumes`, which is bound.
 
 **Decision: an extract has no operation type of its own.** **Why**: pulling entries out of a `.zip` is a copy whose
@@ -2949,10 +2987,10 @@ asks the index through `OperationIndex`.
 
 ## The browser build
 
-The demo's WASM engine links this crate (`crates/cmdr-listing-wasm`), so it builds for `wasm32-unknown-unknown`:
-`cmdr-local` and tokio's `fs` are host-only dependencies (`Cargo.toml`), the shared code reaches the host's disk only
-through `local_disk/` (the browser answers there are a host with none), and clocks go through `rt.rs`. The local-disk
-engine's trees (the list in `operations-local-disk-boundary.go`) are NOT compiled there: each `mod` line carries
+The demo's WASM engine links this crate (`crates/cmdr-demo`), so it builds for `wasm32-unknown-unknown`: `cmdr-local`
+and tokio's `fs` are host-only dependencies (`Cargo.toml`), the shared code reaches the host's disk only through
+`local_disk/` (the browser answers there are a host with none), and clocks go through `rt.rs`. The local-disk engine's
+trees (the list in `operations-local-disk-boundary.go`) are NOT compiled there: each `mod` line carries
 `#[cfg(not(target_family = "wasm"))]`, so a browser path into them can't be written. What they shared lives outside
 them: the same-`root` move, delete, and trash starts (`write_start.rs`, which hand the local disk's case to
 `local_start.rs` behind one `cfg`), the trash routing's wire answer (`src/delete/trash_routing.rs`), the oracle subtree
@@ -2960,7 +2998,7 @@ scan (`scan_oracle.rs`), an Overwrite's displaced entry and the no-replace renam
 resolution's result (`conflict.rs`), and the mount table (`local_disk::mount_points`, so `mount_boundary.rs` is shared).
 Helpers in shared modules that only the local engine calls go unused there, which `lib.rs` allows on that target. The
 leftover sweep's `block_on` shapes have browser twins (`in_flight_sweep.rs`): no persisted records there, and the
-arrival sweep awaits on the page's loop. The wasm lane (`desktop-rust-listing-wasm`) compiles it as part of the demo's
+arrival sweep awaits on the page's loop. The wasm lane (`desktop-rust-demo-wasm`) compiles it as part of the demo's
 module, which links it. The boundary is enforced: `operations-local-disk-boundary`
 (`scripts/check/checks/operations-local-disk-boundary.go`) fails any `libc`, `cmdr_local`, `objc2`, `xattr`, `trash`,
 `dirs`, or `std::os::unix` in production code outside `local_disk/` and the local-engine trees it lists (test files and
@@ -2979,14 +3017,14 @@ runs the DACL and read-only checks and writes nothing; only a sharing violation 
 
 **Off Unix, POSIX-only test files are `#![cfg(unix)]`** (they drive `LocalPosixVolume`, modes, or errnos), and `lib.rs`
 allows `dead_code` and `unused_imports` in a Windows test build for the fixtures only they use. Un-gating a file is a
-Windows cell gained: do it as `LocalWindowsVolume` grows (windows-port plan, tasks 35 and 36). `walkdir` stays a
-dependency on every target: the archive edits compile in the browser too, and refuse there before any walk.
+Windows cell gained: do it as `LocalWindowsVolume` grows (windows-port plan, tasks 35 and 36). `cmdr_fs::dir_read::walk`
+builds on every target: the archive edits compile in the browser too, and refuse there before any walk.
 
 ## Testing bar
 
 This crate's state machine (`state.rs`) is the spine of the cancel UX. Past investigations found one real production bug
-here ([commit `1de4255d`](../../docs/notes/speed-up-e2e-tests.md), lost-rollback on `Ok(())` arm) plus 30+
-mutation-testing gaps that have since been pinned. New transitions or new cancel paths must:
+here (commit `1de4255d`, lost-rollback on `Ok(())` arm) plus 30+ mutation-testing gaps that have since been pinned. New
+transitions or new cancel paths must:
 
 1. **Drive the state machine through the public interface in tests.** A direct `state.intent().set_for_test(...)`
    bypasses the validation guard and effectively dead-tests it. Pattern to copy:
@@ -2997,6 +3035,12 @@ mutation-testing gaps that have since been pinned. New transitions or new cancel
    for keyboard-shortcut triggers, see `docs/testing.md` § "❌ Synthesized F-key dispatches".
 4. **Run `cargo mutants -p cmdr-operations --file crates/cmdr-operations/src/<file>.rs`** after substantial changes; the
    engine has ~85-90% mutation score per file and shouldn't regress. See `docs/testing.md` § "Process".
+5. **Keep the generated sequences green.** `src/fuzzing/` drives the volume engine through the managed starts with
+   generated programs (two `InMemoryVolume`s playing real backends, zip steps, one interrupt per step at an exact call),
+   judged by the step oracle in `transfer/volume/safety_oracle/`. Its seeds replay on every land (`replay_shard_*`); a
+   change that reorders an I/O walk or mints a new random name needs the seeded determinism cell. It doesn't reach the
+   local-disk engine, real backend bytes, or a process crash. Replaying, shrinking, and adding a seed:
+   `src/fuzzing/DETAILS.md` § "A finding, start to end".
 
 ### Test isolation: an engine of the test's own
 
@@ -3128,11 +3172,13 @@ a rollback's own `rollback_skip_reason`), and `restore_move` refuses the rest de
 
 ## What the sweep does with each kind
 
-The persisted ledger records four shapes of thing, and exactly one of them is disposable. The rules run from two places
-— the engine's ledger claim at launch, and the volume registry's arrival announcement (a registration, or a registered
-volume reconnecting in place) — on the claiming engine's host, and ❗ they must stay ONE set: a leftover on a USB stick
-meets whichever happens first, so rules that drifted apart would make its fate depend on whether the drive was plugged
-in at launch.
+The persisted ledger records four shapes of thing, and exactly one of them is disposable. The rules run from three
+places — the engine's ledger claim at launch, the volume registry's arrival announcement (a registration, or a
+registered volume reconnecting in place), and a pane listing the folder a waiting aside or landing sits in
+(`OperationVolumes::on_folder_listed`, those two kinds only, once per record per session; why a listing may write at
+all: `src/in_flight_listeners.rs`) — on the claiming engine's host, and ❗ they must stay ONE set: a leftover on a USB
+stick meets whichever happens first, so rules that drifted apart would make its fate depend on whether the drive was
+plugged in at launch.
 
 - **A temp** (`.cmdr-tmp-*`) holds bytes on their way in. Nothing else has them, so a leftover is garbage and goes. A
   local one that refuses its `unlink` is cleared (`uchg`, ACL) and retried once (`Surface::remove_temp`): an APFS clone

@@ -62,7 +62,11 @@ Umbrella-level files:
   clash lookup against the listing, re-run on every `directory-diff`). The field runs the check's lifecycle; the dialog
   reads `errorMessage` / `isChecking` and hands a refused create to `showRefusal`, which sets the message AND `refusal`,
   the typed incident the field's "Send error report…" reports. Any re-validation clears both, so the offer never
-  outlives the message it's about.
+  outlives the message it's about. Enter, OK, and the MCP `dialog_confirm` (`CreateSubmission.pressFromTool`) gate on
+  `confirm(name)`, a fresh check of the text they saw that resolves to that text's own `NameVerdict`; the dialogs submit
+  only if the field still holds it: ❗ the shown `errorMessage` can be about an older text (the debounce hasn't fired,
+  or its lookup is still out), so reading it at the press dropped Enter right after fixing a bad name and passed a new
+  clash (#1501, `mkdir/NewFolderDialog.enter-during-check.test.ts`).
 - `create-submission.svelte.ts` + `StillCreatingNotice.svelte`: the same two dialogs' submit, from OK to how the create
   really ended, slow volumes included (§ "Mutation refusals").
 - `cursor-entry.ts`: `getCursorEntry()`, the entry under the pane's cursor through its checked `refreshCursorEntry`
@@ -204,6 +208,18 @@ catalog keys.
   and the percentage until a real total lands — the same answer `hasBytesRow` gives the size axis, and the same one the
   corner chip gives a scanning operation. Both callers gate the whole readout on the phase anyway; this is here so a
   third surface that forgets can't invent "(0%)" over an operation that's moving.
+- **A size estimate shows the bytes WRITTEN, and says it's an estimate.** A transfer holding a file whose length shows
+  only at its end (a single `.gz`) carries `sizeEstimate` on its progress: the bar and the time left then run on the
+  compressed bytes read (`bytesDone` / `bytesTotal`), and the size cell shows `sizeEstimate.bytesWritten` against its
+  `bytesTotal` as "1.2 GB / ~3.4 GB" (the written bytes alone while there's no total yet), with "This is an estimate: we
+  don't know the exact size yet." under the bar until `exact`. The byte rate stays empty: it's the compressed side's, ❌
+  never a speed of the bytes written. The done view ends on `bytesProcessed` alone, since the bar's total was never
+  bytes. Backend: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length".
+- **Before the copy, the Copy dialog's scan floors such a size.** Its scan counts a file of unknown length as nothing,
+  so `ScanPreviewCompleteEvent.unknownLengthFiles` (and the recovery path's `ScanPreviewTotals`) says how many there
+  are, and the size stat reads "at least 1.2 GB", or "size unknown" when nothing else has a size
+  (`fileOperations.transferDialog.scanSizeFloor`), ❌ never a plain "0 bytes". A floor, not the readout's `~`: before
+  any byte is read there's nothing to extrapolate from. Pinned by `TransferDialog.test.ts`.
 - **"N left" starts the time-left line** ("1,312 files left", or items, by the same noun), opposite the ETA. It shows
   only with a real total and while anything is left, and it shares the line the ETA already reserved, so it costs no
   height on either surface.
@@ -249,12 +265,13 @@ skip the one the user is already looking at in full.
   `TransferErrorDialog` is showing. It exists because of ordering, not taste: the progress dialog releases the first
   slot as it unmounts, and the backend's retained failure row only reaches the snapshot after that, so a single slot is
   already empty when the ambient surfaces get their chance to double-report.
-  `pane/dialog-state.svelte.ts::handleTransferError` reads the first slot while the dialog still holds it and claims the
-  second; `handleTransferErrorClose` releases it and calls `dismissFailedOperation(id)`, so a failure the user has read
-  and closed leaves nothing behind in the queue. Full reasoning: `apps/desktop/src/lib/status-corner/DETAILS.md` § "Why
-  the foreground handover needs two slots". The slots themselves are pinned by `foreground-operation.svelte.test.ts`,
-  the handover across them by `../file-explorer/pane/dialog-state.failure-handover.svelte.test.ts` (which simulates the
-  progress dialog's unmount, so a claim made too late fails there).
+  `pane/dialogs/dialog-state.svelte.ts::handleTransferError` reads the first slot while the dialog still holds it and
+  claims the second; `handleTransferErrorClose` releases it and calls `dismissFailedOperation(id)`, so a failure the
+  user has read and closed leaves nothing behind in the queue. Full reasoning:
+  `apps/desktop/src/lib/status-corner/DETAILS.md` § "Why the foreground handover needs two slots". The slots themselves
+  are pinned by `foreground-operation.svelte.test.ts`, the handover across them by
+  `../file-explorer/pane/dialogs/dialog-state.failure-handover.svelte.test.ts` (which simulates the progress dialog's
+  unmount, so a claim made too late fails there).
 
 Decisions:
 
@@ -383,8 +400,8 @@ left while an operation queued".
 - **All gone (`nothing_left`)**: an info toast saying there was nothing left to do and why. The operation already
   completed; ❌ no error tone, nothing is retained as a failure.
 - **It waits for the window to be free**, the late-dialog rule a background job's password prompt follows
-  (`#lib/file-explorer/pane/when-dialogs-clear.svelte.ts`): a queued job is a background job by nature, and a prompt
-  stacked over the dialog the person is typing in steals their keys. Busy means any OTHER soft dialog is open
+  (`#lib/file-explorer/pane/dialogs/when-dialogs-clear.svelte.ts`): a queued job is a background job by nature, and a
+  prompt stacked over the dialog the person is typing in steals their keys. Busy means any OTHER soft dialog is open
   (`isAnySoftDialogOpenBesides('sources-gone')`), so the next question replaces the answered one without a toast. While
   held, a quiet toast says a question is waiting.
 - **Unlike the conflict host it pauses nothing.** Only the asking operation is parked (holding its own lanes), and the
@@ -662,12 +679,12 @@ four listener registrations, then the `startScanPreview` IPC. A quick Escape, an
 unmounts the dialog partway through, and the async function keeps running.
 
 - **Why a prop read then throws.** A Svelte 5 prop without a fallback compiles to a direct `$$props.x` read, which calls
-  the parent's getter every time. `pane/DialogManager.svelte` passes `sourcePaths={deleteDialogProps.sourcePaths}`,
-  `dialog-gallery/DialogGallery.svelte` spreads `{...plan.props}`, and both null that object on close, so the read
-  throws `null is not an object (evaluating 't.deleteDialogProps.sourcePaths')` as an unhandled rejection. Svelte's own
-  "last value once destroyed" fallback only covers props compiled through `$.prop()`, meaning ones with a fallback value
-  or `$bindable` (verified on svelte 5.56.8, `internal/client/reactivity/props.js` plus the compiled output,
-  2026-09-12).
+  the parent's getter every time. `pane/dialogs/DialogManager.svelte` passes
+  `sourcePaths={deleteDialogProps.sourcePaths}`, `dialog-gallery/DialogGallery.svelte` spreads `{...plan.props}`, and
+  both null that object on close, so the read throws
+  `null is not an object (evaluating 't.deleteDialogProps.sourcePaths')` as an unhandled rejection. Svelte's own "last
+  value once destroyed" fallback only covers props compiled through `$.prop()`, meaning ones with a fallback value or
+  `$bindable` (verified on svelte 5.56.8, `internal/client/reactivity/props.js` plus the compiled output, 2026-09-12).
 - **The rule both starts follow.** Read the props the start needs BEFORE the first await. After each await, check the
   plain-`let` `destroyed` flag: a listener that registered after teardown goes straight back, no scan starts, and a
   preview whose id lands after teardown is cancelled right there, since teardown had no id to free. `TransferDialog`'s
@@ -677,8 +694,8 @@ unmounts the dialog partway through, and the async function keeps running.
   destroyed, OR overtaken by a newer start generation. The backend leaves a preview an operation already claimed alone,
   so that cancel can't hurt a confirmed operation. Pinned by `delete/DeleteDialog.early-close.test.ts`,
   `transfer/transfer-scan-state.svelte.test.ts`, and
-  `../file-explorer/pane/dialog-state.transfer-confirm.svelte.test.ts` (a confirm at each point in the transfer dialog's
-  startup, through the real `DialogManager`).
+  `../file-explorer/pane/dialogs/dialog-state.transfer-confirm.svelte.test.ts` (a confirm at each point in the transfer
+  dialog's startup, through the real `DialogManager`).
 - **Why the fix lives in the dialogs, not the parents.** The reads come an IPC round trip after the close, so no
   deferred null can outrun them; both parents null the props object in the same tick as a close, confirms included
   (`handleTransferConfirm` and `handleDeleteConfirm` alike). Keeping the object alive would pin a possibly 50k-path

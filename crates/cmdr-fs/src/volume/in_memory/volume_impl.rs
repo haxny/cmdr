@@ -178,11 +178,17 @@ impl Volume for InMemoryVolume {
                 })
                 .collect();
 
-            // Sort: directories first, then alphabetically
+            // Sort: directories first, then alphabetically, and two names that
+            // differ only in case (`Notes.txt`, `notes.txt`) by their bytes, so
+            // the order never falls back to the map's, which reseeds every run.
             result.sort_by(|a, b| match (a.is_directory, b.is_directory) {
                 (true, false) => std::cmp::Ordering::Less,
                 (false, true) => std::cmp::Ordering::Greater,
-                _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+                _ => a
+                    .name
+                    .to_lowercase()
+                    .cmp(&b.name.to_lowercase())
+                    .then_with(|| a.name.cmp(&b.name)),
             });
 
             Ok(result)
@@ -254,7 +260,7 @@ impl Volume for InMemoryVolume {
             if entries.contains_key(&normalized) {
                 return Err(VolumeError::AlreadyExists(shown(&normalized)));
             }
-            Self::insert_link(&mut entries, normalized, target);
+            self.insert_link(&mut entries, normalized, target);
             Ok(())
         })
     }
@@ -279,7 +285,7 @@ impl Volume for InMemoryVolume {
                     return Err(VolumeError::AlreadyExists(shown(&normalized)));
                 }
 
-                Self::insert_file(&mut entries, normalized, InMemoryContent::bytes(content));
+                self.insert_file(&mut entries, normalized, InMemoryContent::bytes(content));
                 Ok(())
             }
             .await;
@@ -320,15 +326,15 @@ impl Volume for InMemoryVolume {
                 let name = name_of(&normalized);
 
                 let metadata = FileEntry {
-                    modified_at: Some(Self::now_secs()),
-                    created_at: Some(Self::now_secs()),
+                    modified_at: Some(self.now_secs()),
+                    created_at: Some(self.now_secs()),
                     permissions: 0o755,
                     owner: "testuser".to_string(),
                     group: "staff".to_string(),
                     ..FileEntry::new(name, shown(&normalized), true, false)
                 };
 
-                Self::touch_parent_of(&mut entries, &normalized);
+                self.touch_parent_of(&mut entries, &normalized);
                 entries.insert(normalized, InMemoryEntry::new(metadata, None));
 
                 Ok(())
@@ -471,7 +477,7 @@ impl Volume for InMemoryVolume {
                 entries
                     .remove(&normalized)
                     .ok_or_else(|| VolumeError::NotFound(shown(&normalized)))?;
-                Self::touch_parent_of(&mut entries, &normalized);
+                self.touch_parent_of(&mut entries, &normalized);
                 Ok(())
             }
             .await;
@@ -486,17 +492,16 @@ impl Volume for InMemoryVolume {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<RenameWork, VolumeError>> + Send + 'a>> {
-        let _ = path;
-        let work = if self.renames_by_copy {
-            RenameWork::CopyThenDelete
-        } else {
-            RenameWork::OneCall
+        let work = match self.object_store_rename_work(path) {
+            Some(work) => work,
+            None if self.renames_by_copy => Ok(RenameWork::CopyThenDelete),
+            None => Ok(RenameWork::OneCall),
         };
-        Box::pin(async move { Ok(work) })
+        Box::pin(async move { work })
     }
 
     fn renames_can_copy(&self) -> bool {
-        self.renames_by_copy
+        self.renames_by_copy || self.server.object_store_renames
     }
 
     #[allow(
@@ -532,6 +537,9 @@ impl Volume for InMemoryVolume {
                 self.breathe().await;
                 if self.renames_by_copy {
                     return Err(VolumeError::NotSupported);
+                }
+                if let Some(stopped) = self.object_store_rename_stops(from, to, force) {
+                    return Err(stopped);
                 }
                 if let Some(failure) = &self.rename_failure {
                     return Err(failure.clone());
@@ -580,8 +588,8 @@ impl Volume for InMemoryVolume {
                 entry.metadata.name = name_of(&to_normalized);
                 entry.metadata.path = shown(&to_normalized);
 
-                Self::touch_parent_of(&mut entries, &from_normalized);
-                Self::touch_parent_of(&mut entries, &to_normalized);
+                self.touch_parent_of(&mut entries, &from_normalized);
+                self.touch_parent_of(&mut entries, &to_normalized);
                 entries.insert(to_normalized.clone(), entry);
 
                 for (old_key, new_key) in moves {
@@ -668,15 +676,42 @@ impl Volume for InMemoryVolume {
         true
     }
 
+    fn supports_unknown_length_writes(&self) -> bool {
+        self.takes_unknown_lengths
+    }
+
     fn operations_are_local(&self) -> bool {
-        // A `HashMap` behind a lock: no transport, no round trip.
-        true
+        // A `HashMap` behind a lock: no transport, no round trip, unless it
+        // plays one (`with_remote_window`).
+        self.server.remote_window.is_none()
     }
 
     fn max_concurrent_ops(&self) -> usize {
         // No backend bottleneck; return high and let the copy engine's
-        // upper bound (32) clamp to sanity.
-        32
+        // upper bound (32) clamp to sanity, unless it plays a transport.
+        self.server.remote_window.unwrap_or(32)
+    }
+
+    fn supports_atomic_replace_rename(&self) -> bool {
+        self.server.replaces_atomically
+    }
+
+    fn write_is_single_shot<'a>(&'a self, length: StreamLength) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        let single_shot = self.writes_single_shot(length);
+        Box::pin(async move { single_shot })
+    }
+
+    fn supports_copy_within(&self) -> bool {
+        self.server.copies_within
+    }
+
+    fn copy_within<'a>(
+        &'a self,
+        from: &'a AppPath,
+        to: &'a AppPath,
+        on_progress: &'a (dyn Fn(u64, u64) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
+        self.copy_within_impl(from, to, on_progress)
     }
 
     fn open_read_stream<'a>(
@@ -805,9 +840,11 @@ impl Volume for InMemoryVolume {
         mut stream: Box<dyn VolumeReadStream>,
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
-        let Some(size) = length.known() else {
+        // ❗ Refused before anything opens, unless the double plays a backend
+        // that runs a write to its stream's end.
+        if length.known().is_none() && !self.takes_unknown_lengths {
             return Box::pin(async { Err(VolumeError::NotSupported) });
-        };
+        }
         Box::pin(async move {
             let result: Result<StreamWritten, VolumeError> = async {
                 // What it keeps: of the flags only `staged_flags`, the ones a real
@@ -818,7 +855,11 @@ impl Volume for InMemoryVolume {
                 let kept = carried
                     .clone()
                     .restricted_to(MetadataClasses::ALL.without(self.write_refuses));
-                self.check_room_for(size)?;
+                // A known length is checked whole up front; an unknown one as
+                // it grows, the way a disk fills mid-write.
+                if let Some(size) = length.known() {
+                    self.check_room_for(size)?;
+                }
                 let mut data = ContentSink::default();
                 let mut bytes_written = 0u64;
 
@@ -827,17 +868,21 @@ impl Volume for InMemoryVolume {
                         Ok(chunk) => chunk,
                         Err(e) => {
                             // A disk keeps what reached it; the engine carries on from there.
-                            if self.continues_writes {
+                            // A single-shot write lands whole or not at all.
+                            if self.continues_writes && !self.writes_single_shot(length) {
                                 let _ = self.replace_whole(dest, data.finish());
                             }
                             return Err(e);
                         }
                     };
                     bytes_written += chunk.len() as u64;
+                    if length.known().is_none() {
+                        self.check_room_for(bytes_written)?;
+                    }
                     data.push(&chunk);
                     self.breathe().await;
 
-                    if on_progress(StreamWriteProgress::in_order(bytes_written, StreamLength::Known(size)))
+                    if on_progress(StreamWriteProgress::in_order(bytes_written, length))
                         == std::ops::ControlFlow::Break(())
                     {
                         // `Cancelled`, as every real backend answers a stopped stream:

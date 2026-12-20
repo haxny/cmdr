@@ -8,7 +8,10 @@ The app's host for the viewer, whose core is `crates/cmdr-viewer` (read its `CLA
 - `app_host.rs`: the app's one `Viewer` (`app_viewer()`) and its answers to the core's seams. `events.rs`: the Tauri
   events for the core's facts. `mod.rs` re-exports the core.
 - `media_protocol.rs`: the `cmdr-media://` scheme, over the core's `media_serve.rs`. `materialize.rs`: pulling a file
-  the OS can't open into a bounded temp, reused by "Open with" (`open_with_extract.rs`) and by Enter on an archive entry (`commands/file_actions/platform/*.rs`). `markdown_image_fetch.rs`: a
+  the OS can't open into a bounded temp, reused by "Open with" (`open_with_extract.rs`), by Quick Look
+  (`apps/desktop/src-tauri/src/quick_look/platform/macos/preview_target.rs`) and by Enter on an archive entry
+  (`commands/file_actions/platform/*.rs`). `pull_watch.rs`: the stall rule both
+  share. `markdown_image_fetch.rs`: a
   document's pictures. `analytics.rs`: `viewer_opened`; ❌ never a filename or extension.
 
 ## Must-knows

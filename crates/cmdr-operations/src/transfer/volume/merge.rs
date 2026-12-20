@@ -242,11 +242,11 @@ struct Level {
     /// otherwise be re-read and rebuilt for each child's join. The same place.
     join_dir: AppPathBuf,
     entries: Vec<FileEntry>,
-    /// Per entry, whether an earlier entry of this listing has its name. A
-    /// source can list one name twice (two same-named items on a phone or
-    /// camera, a zip holding a path twice), and the second can't take the
-    /// level's answer: the first is landing on that name (`DETAILS.md` § "A
-    /// source listing one name twice").
+    /// Per entry, whether an earlier entry of this listing has its name, in any
+    /// Unicode form. A source can list one name twice (two same-named items on a
+    /// phone or camera, a zip holding a path twice, two form twins), and the
+    /// second can't take the level's answer: the first is landing on that
+    /// name (`DETAILS.md` § "A source listing one name twice").
     repeats: Vec<bool>,
     /// The next entry to walk.
     next: usize,
@@ -414,6 +414,7 @@ impl<'a> Walk<'a, '_> {
                             match dest_volume.create_directory(dest_path_app).await {
                                 Ok(()) => {
                                     created.record_dir(dest_path_app.to_owned());
+                                    state.placed.note_app(dest_path_app);
                                     // Made here, so it is the extract's to quarantine, now rather than
                                     // in a pass a cancel or failure would skip (`extract_quarantine.rs`).
                                     super::extract_quarantine::quarantine_created_folder(
@@ -443,6 +444,7 @@ impl<'a> Walk<'a, '_> {
                                 match dest_volume.create_directory(dest_path_app).await {
                                     Ok(()) => {
                                         created.record_dir(dest_path_app.to_owned());
+                                        state.placed.note_app(dest_path_app);
                                         // Made here, so it is the extract's to quarantine, now rather than
                                         // in a pass a cancel or failure would skip (`extract_quarantine.rs`).
                                         super::extract_quarantine::quarantine_created_folder(
@@ -515,9 +517,15 @@ impl<'a> Walk<'a, '_> {
                 )
             }),
         );
+        // Keyed by the composed spelling: two names that differ only in Unicode
+        // form land on one name wherever the destination composes new names, and
+        // meet as look-alikes everywhere else (#1691).
         let repeats = {
-            let mut seen: HashSet<&str> = HashSet::with_capacity(entries.len());
-            entries.iter().map(|entry| !seen.insert(entry.name.as_str())).collect()
+            let mut seen: HashSet<std::borrow::Cow<'_, str>> = HashSet::with_capacity(entries.len());
+            entries
+                .iter()
+                .map(|entry| !seen.insert(cmdr_fs::name_fold::composed(&entry.name)))
+                .collect()
         };
         Ok(Level {
             join_dir,
@@ -689,6 +697,9 @@ impl<'a> Walk<'a, '_> {
                         source_volume.as_ref(),
                         &child_source,
                         entry.is_symlink,
+                        // The node off the row where the listing names one (SMB,
+                        // NFS): no `reached_node` round trip per folder.
+                        entry.node_id,
                         &at.path,
                         root,
                         root_links,
@@ -869,9 +880,13 @@ impl<'a> Walk<'a, '_> {
             // stream the bytes. Don't stream, count, record, or emit progress here —
             // the data pass owns all of that. The directory structure and conflict
             // prompts still happened above, exactly as a streaming copy would.
-            if let Some(plan) = plan {
+            // A file the listing can't size (a RAR entry of unknown size) can't
+            // ride a one-pass write, which declares each member's length first:
+            // it falls through to the per-file leaf below, the path that handles
+            // an unknown length (and measures it for a destination that needs one).
+            if let Some(plan) = plan.filter(|_| entry.is_symlink || entry.size.is_some()) {
                 plan.record(
-                    into_std(child_source),
+                    child_source,
                     super::sequential_extract::PlannedWrite {
                         dest_path: write_dest,
                         replaces,

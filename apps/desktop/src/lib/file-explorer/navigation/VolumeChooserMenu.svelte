@@ -17,7 +17,7 @@
      */
     import { onDestroy, untrack } from 'svelte'
     import { asset } from '$app/paths'
-    import { getVolumes, getVolumesTimedOut, isVolumesRefreshing, isVolumeRetryFailed, requestVolumeRefresh } from '#lib/stores/volume-store.svelte.js'
+    import { getRowShortcuts, getVolumes, getVolumesTimedOut, isVolumesRefreshing, isVolumeRetryFailed, requestVolumeRefresh } from '#lib/stores/volume-store.svelte.js'
     import { isVolumeBusy, isVolumeEjecting } from '#lib/stores/volume-busy-store.svelte.js'
     import { isRestricted } from '#lib/stores/restricted-paths-store.svelte.js'
     import { getCachedIcon, iconCacheVersion } from '#lib/icon-cache.js'
@@ -51,7 +51,8 @@
     import DetachButton from './DetachButton.svelte'
     import DriveIndexBadge from './DriveIndexBadge.svelte'
     import FavoriteRowLabel from './FavoriteRowLabel.svelte'
-    import FavoriteShortcutField from './FavoriteShortcutField.svelte'
+    import RowShortcutField from './RowShortcutField.svelte'
+    import { createRowLetters } from './row-letters.svelte'
     import { createFavoritesMenu, type FavoritesRow } from './favorites-menu.svelte'
     import ImageIndexDriveBadge from './ImageIndexDriveBadge.svelte'
     import UsbSpeedDot from './UsbSpeedDot.svelte'
@@ -159,6 +160,12 @@
     let shortcutInputRef: HTMLInputElement | undefined = $state()
 
     /**
+     * Every row's letter and its "Set shortcut key…" capture, favorites and volume rows alike: ONE
+     * controller, so a letter moving between a favorite and a drive shows on both rows at once.
+     */
+    const letters = createRowLetters({ getLetters: () => getRowShortcuts(), getInputRef: () => shortcutInputRef })
+
+    /**
      * The favorites section's rows and edits: the ⌃D menu's own controller, so the two can't
      * drift. It numbers nothing here, and a pick reports `surface: 'switcher'`.
      */
@@ -169,7 +176,7 @@
         getPaneCurrentPath: () => currentPath,
         getDirIconFallback: () => dirIconFallback,
         getRenameInputRef: () => renameInputRef,
-        getShortcutInputRef: () => shortcutInputRef,
+        letters,
         go: (target) => { onVolumeChange?.(target) },
         surface: 'switcher',
     })
@@ -232,6 +239,7 @@
             directConnection: directSwitches.valueFor(volume.id),
             autoReconnect: savedPlaces.get(volume.id)?.autoReconnect,
             shareParentRow: shareParentRowFacts(volume.id),
+            canSetShortcut: true,
         })
         return rowMenuItems(volume.id, menu, (entry) => ({ kind: 'row-entry', volume, entry }))
     }
@@ -260,6 +268,9 @@
             // VoiceOver (`MenuItemCheck`).
             check: shouldShowCheckmark(volume, containingVolumeId) ? { kind: 'current' } : undefined,
             disabled: !rowState.openable,
+            // Its picker letter, by volume id: a saved place that isn't connected keeps it, and
+            // pressing it dials the place like a click does.
+            shortcut: letters.menuShortcutOf(volume.id),
             tooltip: rowState.tooltip ?? (restricted ? RESTRICTED_FOLDER_TOOLTIP : ''),
             submenu: rowSubmenu(volume),
             data: { kind: 'volume', volume },
@@ -340,8 +351,9 @@
         onDisclosureChange: ({ sectionId, expanded }) => {
             if (sectionId === FAVORITES_SECTION_ID) setFavoritesExpanded(expanded)
         },
-        // While a favorite's rename or shortcut field is focused, its `<input>` owns every
-        // keystroke: arrows and Home/End must not move the menu cursor.
+        // While a favorite's rename field or any row's shortcut field is focused, its `<input>`
+        // owns every keystroke: arrows and Home/End must not move the menu cursor. (The
+        // favorites controller's answer covers `letters`, which it shares.)
         isEditing: favorites.isEditing,
         onKey: handleKey,
         onOpenChange: (open) => {
@@ -423,6 +435,10 @@
         }
         if (entry.action === 'open') {
             openVolume(volume)
+            return
+        }
+        if (entry.action === 'edit-shortcut') {
+            letters.startEdit(volume.id)
             return
         }
         await runVolumeRowAction({ volume, action: entry.action })
@@ -521,7 +537,11 @@
         {@const favorite = rowFavorite(ctx.item)}
         {@const volume = rowVolume(ctx.item)}
         {#if favorite}
-            <FavoriteShortcutField {favorites} volume={favorite} bind:shortcutInput={shortcutInputRef} />
+            <RowShortcutField {letters} rowId={favorite.id} name={favorite.name} bind:shortcutInput={shortcutInputRef} />
+        {:else if volume && letters.editingRowId === volume.id}
+            <!-- The capture takes the badges' place while it's open: the row is being edited,
+                 not read. -->
+            <RowShortcutField {letters} rowId={volume.id} name={ctx.item.label} bind:shortcutInput={shortcutInputRef} />
         {:else if volume}
             {@const fsLabel = filesystemLabel(volume)}
             <!-- Declared up here because `{@const}` has to be an immediate child of a block;
@@ -533,7 +553,7 @@
             {#if fsLabel}
                 <!-- Filesystem name tag, sitting just right of the volume name. Quiet
                      secondary text so it reads as metadata, not a second title. -->
-                <span class="volume-fs" class:is-saved-place={volume.connectionState === 'saved'}>{fsLabel}</span>
+                <span class="volume-fs type-fine-print" class:is-saved-place={volume.connectionState === 'saved'}>{fsLabel}</span>
             {/if}
             {#if isRestricted(volume.path)}
                 <!-- No tooltip of its own: the whole row already carries this same string, and
@@ -588,7 +608,7 @@
             {@const deviceStatus = deviceRowState(volume.deviceReadiness).status}
             {#if deviceStatus}
                 <!-- Takes the space line's place: a phone in this state has no figure to show. -->
-                <div class="device-status" data-device-status="" aria-hidden="true">{deviceStatus}</div>
+                <div class="device-status type-small-note" data-device-status="" aria-hidden="true">{deviceStatus}</div>
             {:else}
                 <VolumeSpaceLine {volume} {spaceManager} />
             {/if}
@@ -630,8 +650,6 @@
     .device-status {
         /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the same computed icon+gap offset `VolumeSpaceLine` aligns to; 14px/16px are measured widths */
         padding: 0 var(--spacing-md) var(--spacing-xs) calc(14px + var(--spacing-sm) + 16px + var(--spacing-sm));
-        font-size: var(--font-size-xs);
-        color: var(--color-text-secondary);
     }
 
     /*noinspection CssUnusedSymbol*/
@@ -648,8 +666,6 @@
     .volume-fs {
         flex-shrink: 0;
         margin-left: var(--spacing-sm);
-        font-size: var(--font-size-xs);
-        color: var(--color-text-tertiary);
         white-space: nowrap;
     }
 
@@ -687,7 +703,7 @@
     }
 
     .timeout-warning-text {
-        font-size: var(--font-size-xs);
+        font-size: var(--font-size-xs); /* allowed-typography: warning-coloured 10px note, no named style */
         color: var(--color-warning);
         flex: 1;
     }
@@ -698,7 +714,7 @@
         padding: 0 var(--spacing-xs);
         cursor: default;
         color: var(--color-warning-text);
-        font-size: var(--font-size-md);
+        font-size: var(--font-size-md); /* allowed-typography: a button does not inherit the font size, and the main window has no surface default */
         line-height: var(--font-line-height-flat);
         border-radius: var(--radius-sm);
         transition: background-color var(--transition-base);
@@ -706,11 +722,6 @@
 
     .timeout-retry-button:hover {
         background-color: var(--color-bg-tertiary);
-    }
-
-    .timeout-retry-button:focus-visible {
-        outline: 2px solid var(--color-accent);
-        outline-offset: 1px;
     }
 
     .timeout-retry-button:disabled {

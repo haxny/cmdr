@@ -36,6 +36,7 @@ use super::super::transfer_driver::{
     DriverConfig, LeafProgressLedger, PostLoopIntent, TransferContext, TransferFut, TransferOutcome,
     build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
 };
+use super::super::volume_outage::through_outages;
 use super::displaced_destination::DisplacedLedger;
 use super::held_sweeps::HeldSweeps;
 use super::link_carry::LinkCarry;
@@ -120,8 +121,8 @@ pub async fn move_volumes_with_progress(
         .destination_names
         .resolve_on(state.scope().host(), &dest_volume, &std_of(dest_path))
         .await;
-    dest_volume
-        .create_directory_all(dest_path)
+    // A drop here is waited out, as the copy's Phase 0.5 does (`copy.rs`).
+    through_outages(state, &[&dest_volume], || dest_volume.create_directory_all(dest_path))
         .await
         .map_err(|e| WriteFailure::from_volume(dest_path, PathRole::Destination, e))?;
 
@@ -150,6 +151,7 @@ pub async fn move_volumes_with_progress(
     );
     let total_files = preflight.total_files;
     let total_bytes = preflight.total_bytes;
+    let unknown_length_files = preflight.unknown_length_files.clone();
     let known_directory_paths = preflight.known_directory_paths();
     // The driver takes sources in the order given, so this is what makes it
     // start in tree order.
@@ -193,10 +195,7 @@ pub async fn move_volumes_with_progress(
     let mut bulk_skip_files = 0usize;
     let mut bulk_skip_bytes = 0u64;
     for path in &pre_skip_paths {
-        let size = source_hints
-            .get(path)
-            .map(|h| if h.is_directory { 0 } else { h.size })
-            .unwrap_or(0);
+        let size = source_hints.get(path).and_then(|h| h.size).unwrap_or(0);
         bulk_skip_files += 1;
         bulk_skip_bytes += size;
     }
@@ -225,6 +224,7 @@ pub async fn move_volumes_with_progress(
         total_bytes,
         state.progress_interval,
     );
+    leaf_ledger.expect_unknown_length_files(unknown_length_files);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Move,
@@ -493,6 +493,8 @@ pub async fn move_volumes_with_progress(
                         }),
                         locked: Some(&locked),
                         links: None,
+                        // A move's copy phase reads each source the usual way.
+                        batch: None,
                     };
                     // This driver streams the source ITSELF, so from here until
                     // the next iteration nothing else could be stuck: the phase
@@ -720,7 +722,9 @@ pub async fn move_volumes_with_progress(
             displaced.discard_all(&dest_volume).await;
             Vec::new()
         }
-        PostLoopIntent::Cancelled | PostLoopIntent::Failed(_) => displaced.settle_interrupted(&dest_volume).await,
+        PostLoopIntent::Cancelled | PostLoopIntent::Failed(_) => {
+            displaced.settle_interrupted(&dest_volume, state).await
+        }
     };
 
     match outcome.intent {
@@ -859,8 +863,8 @@ mod probe_row_tests;
 #[cfg(test)]
 #[path = "move_progress_tests.rs"]
 mod progress_tests;
-/// A same-volume move whose share drops during its preflight listing waits for
-/// it (cmdr-reports#112).
+/// A same-volume move whose share drops during its preflight listing or under a
+/// rename waits for it (cmdr-reports#112, #131).
 #[cfg(test)]
 #[path = "move_same_outage_tests.rs"]
 mod same_outage_tests;

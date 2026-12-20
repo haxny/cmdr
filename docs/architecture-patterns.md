@@ -12,10 +12,11 @@ via IPC (`getFileRange`). This avoids serializing 50k+ entries. Virtual scrollin
 
 User navigates -> old listing cleaned up -> new listing started -> events stream back -> UI updates.
 
-Every coordinator-level pane navigation goes through one `navigate(intent, deps)` transaction (`pane/navigate.ts`) that
-decides intent, commits pane state through a single `commit()` point, fires persistence through one trigger, and then
-drives the FilePane listing primitive. Listing mechanics (`loadDirectory`, the listeners, `loadGeneration`) stay
-pane-owned. See `pane/CLAUDE.md` § "The `navigate()` transaction" for the intent-arm + token contract.
+Every coordinator-level pane navigation goes through one `navigate(intent, deps)` transaction
+(`pane/navigate/navigate.ts`) that decides intent, commits pane state through a single `commit()` point, fires
+persistence through one trigger, and then drives the FilePane listing primitive. Listing mechanics (`loadDirectory`, the
+listeners, `loadGeneration`) stay pane-owned. See `pane/CLAUDE.md` § "The `navigate()` transaction" for the intent-arm +
+token contract.
 
 **Three navigation types, same cleanup/load sequence:**
 
@@ -157,6 +158,8 @@ zero-permission entries with fallback metadata.
 - **Shortcuts** (`shortcuts.json`): delta-only; only customizations stored, defaults in code
 - **License** (`license.json`): activation state, timestamps
 - **Window state** (`.window-state.json`): main-window size/position, owned by `apps/desktop/src-tauri/src/window_state`
+- **Viewer frame** (`viewer-window-state.json`): the file viewers' shared last size/position, owned by
+  `apps/desktop/src-tauri/src/child_window_state.rs`
 
 Philosophy: status is "where you are" (ephemeral), settings are "how you like it" (preferences).
 

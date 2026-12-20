@@ -438,7 +438,7 @@ impl crate::Operations {
 /// move: the item is now in both places, and the bare refusal ("you don't have permission to
 /// move files here") made a user conclude nothing had happened (cmdr-reports#17). The refusal
 /// rides along as `cause` for its own advice.
-pub(super) fn source_not_removed(refused: &Path, landed_at: &Path, e: VolumeError) -> WriteOperationError {
+pub(crate) fn source_not_removed(refused: &Path, landed_at: &Path, e: VolumeError) -> WriteOperationError {
     let path = refused.display().to_string();
     WriteOperationError::SourceNotRemoved {
         landed_at: landed_at.display().to_string(),
@@ -523,6 +523,18 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             path,
             message: "An archive inside an archive can't be opened yet".into(),
         },
+        // A multi-part archive's later part isn't there: typed, naming the part,
+        // so the dialog says which one to bring back.
+        VolumeError::MissingArchivePart(part) => WriteOperationError::ArchiveMissingPart {
+            path: context_path.to_string(),
+            part,
+        },
+        // Bytes that don't decode: typed, so the dialog says the entry is damaged
+        // and offers no Retry, which could only decode the same bytes again.
+        VolumeError::ArchiveDamaged(message) => WriteOperationError::ArchiveEntryDamaged {
+            path: context_path.to_string(),
+            message,
+        },
         // A backend session that dropped (MTP, SMB), which has no mount table
         // and no captured sides behind it, so the copy stays the
         // volume-agnostic one. A LOCAL drive that leaves is named at the
@@ -565,6 +577,12 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // `DeviceDisconnected`, which tells the user to go re-plug a phone that
         // never left.
         VolumeError::DeviceSessionReset(_) => WriteOperationError::ConnectionInterrupted {
+            path: context_path.to_string(),
+        },
+        // Every byte arrived and the device never confirmed it stored them.
+        // ❌ Never `ConnectionInterrupted`, whose "try again" sends the whole file
+        // to the same stuck device (ERR-K5BBD).
+        VolumeError::WriteNotConfirmed(_) => WriteOperationError::WriteNotConfirmed {
             path: context_path.to_string(),
         },
         // A link's other server is out of reach, so this file's copy stopped and

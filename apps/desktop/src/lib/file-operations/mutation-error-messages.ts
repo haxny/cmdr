@@ -70,10 +70,13 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   connectionTimeout: () => raw('errors.volume.connectionTimeout'),
   // The engine resends these itself; one reaches a person only as the timeout it was.
   pauseOutlasted: () => raw('errors.volume.connectionTimeout'),
+  writeNotConfirmed: () => raw('errors.volume.writeNotConfirmed'),
   cancelled: () => raw('errors.volume.cancelled'),
   isADirectory: (e) => raw('errors.volume.isADirectory', { path: e.data }),
   notADirectory: (e) => raw('errors.volume.notADirectory', { path: e.data }),
   nestedArchive: (e) => raw('errors.volume.nestedArchive', { path: e.data }),
+  missingArchivePart: (e) => raw('errors.volume.missingArchivePart', { part: e.data }),
+  archiveDamaged: () => raw('errors.volume.archiveDamaged'),
   invalidName: () => raw('errors.volume.invalidName'),
   deletePending: () => raw('errors.volume.deletePending'),
   fileInUse: () => raw('errors.volume.fileInUse'),
@@ -175,6 +178,7 @@ function volumeDetail(volume: VolumeError): string | null {
     case 'readOnly':
     case 'connectionTimeout':
     case 'pauseOutlasted':
+    case 'writeNotConfirmed':
     case 'cancelled':
     case 'invalidName':
       return volume.data

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::runner::{RunnerConfig, run_paths};
+use super::runner::{Passes, RunnerConfig, run_paths};
 use super::text::window_from_chunk;
 use super::*;
 use crate::file_viewer::LineChunk;
@@ -519,7 +519,7 @@ async fn rows_come_back_in_request_order_with_a_typed_status_each() {
         crate::test_support::native_app_path(&text).into_string(),
         crate::test_support::native_app_path(&dir).into_string(),
     ];
-    let rows = run_paths(&paths, &RUNNER, real_inspect()).await;
+    let rows = run_paths(&paths, &RUNNER, real_inspect(), Passes::none()).await;
     assert_eq!(rows.len(), 3);
     assert!(matches!(rows[0], Some(FileRow::Missing { .. })));
     assert!(matches!(rows[1], Some(FileRow::Ok(_))));
@@ -536,7 +536,7 @@ async fn an_expired_call_deadline_launches_nothing_and_leaves_every_path_unanswe
         call_timeout: Duration::ZERO,
         ..quick_config()
     };
-    let rows = run_paths(&paths, &cfg, real_inspect()).await;
+    let rows = run_paths(&paths, &cfg, real_inspect(), Passes::none()).await;
     assert!(rows.iter().all(Option::is_none), "{rows:?}");
 
     let InspectResult::Ok {
@@ -564,7 +564,7 @@ async fn a_read_that_ignores_the_cancel_flag_is_abandoned_as_unreachable() {
         FileRow::Missing { path: path.to_string() }
     });
     let paths = vec!["/dead/mount/a.txt".to_string()];
-    let rows = run_paths(&paths, &quick_config(), wedged).await;
+    let rows = run_paths(&paths, &quick_config(), wedged, Passes::none()).await;
     assert!(matches!(&rows[0], Some(FileRow::Unreachable { path }) if path == "/dead/mount/a.txt"));
     drop(release_tx);
 }
@@ -605,7 +605,18 @@ async fn a_read_that_honours_the_cancel_flag_hands_back_its_partial_row() {
         }))
     });
     let paths = vec!["/slow/mount/slow.log".to_string()];
-    let rows = run_paths(&paths, &quick_config(), cooperative).await;
+    // The cooperative window stays quick, so the flag flips at 30 ms as before. The grace
+    // is long (under nextest's cap): it's how long the read's thread may take to be
+    // scheduled and return once the flag flips, and 30 ms is a window a loaded runner
+    // misses, which reads `Unreachable` (CI, 2026-11-27). A read answers the moment it
+    // sees the flag, so the test still ends in about 30 ms; the wedged read above keeps
+    // the short grace that proves abandoning.
+    let patient = RunnerConfig {
+        path_timeout: Duration::from_secs(5) + Duration::from_millis(30),
+        cancel_grace: Duration::from_secs(5),
+        ..quick_config()
+    };
+    let rows = run_paths(&paths, &patient, cooperative, Passes::none()).await;
     let text = text_of(rows[0].as_ref().unwrap());
     assert!(
         text.line_numbers_approximate,

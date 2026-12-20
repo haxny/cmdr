@@ -5,6 +5,7 @@
 
 import { getSetting } from '#lib/settings/settings-store.js'
 import { getEffectiveScale, onDebouncedScaleChange } from '#lib/text-size.svelte.js'
+import { paneFontFamily, paneFontPx } from '#lib/font-metrics/pane-font-size.js'
 import type { FileEntry } from '../types'
 import { colorizeSize, formatNumber, formatSizeTriads } from '../selection/selection-info-utils'
 import { bytesLabel, type TieredSize } from '#lib/units/byte-size.js'
@@ -14,6 +15,7 @@ import type { GitCountKind, GitEntryMeta, ResticSnapshotMeta } from '#lib/ipc/bi
 import { formatUnitList } from '#lib/intl/list-format.js'
 import { wordServerDetails } from '../network/server-row-words'
 import { fileExtension, nameKindOf, nameWithoutExtension, type NameKind } from '#lib/utils/file-extension.js'
+import { isArchiveContinuationName } from '../pane/volume/archive-paths'
 
 /** Layout constants for Full mode */
 export const FULL_LIST_ROW_HEIGHT = 20
@@ -112,13 +114,6 @@ export function wordResticSnapshot(meta: ResticSnapshotMeta): string {
 // Date Column Width Measurement
 // ============================================================================
 
-/**
- * Base font size of the date column at scale 1, in CSS pixels. Mirrors
- * `--font-size-sm` and is multiplied by the current effective text scale
- * before being handed to canvas text measurement.
- */
-const DATE_COLUMN_BASE_FONT_PX = 12
-
 /** Extra padding for the date column width (accounts for rounding and breathing room) at scale 1 */
 const DATE_COLUMN_PADDING = 8
 
@@ -156,8 +151,8 @@ function getMeasureContext(): CanvasRenderingContext2D | null {
   const canvas = document.createElement('canvas')
   measureCanvas = canvas.getContext('2d')
   if (measureCanvas) {
-    const px = Math.max(1, Math.round(DATE_COLUMN_BASE_FONT_PX * scale))
-    measureCanvas.font = `${String(px)}px -apple-system, BlinkMacSystemFont, system-ui, sans-serif`
+    // The date column renders at the pane size (fraction included) in the pane family.
+    measureCanvas.font = `${String(paneFontPx(scale))}px ${paneFontFamily()}`
     measureCanvasScale = scale
   }
   return measureCanvas
@@ -365,8 +360,10 @@ export function pickSizeDisplay(entry: FileEntry, isRestricted = false): SizeDis
  * `--color-text-quiet` tone, shared by `FullList.svelte` and
  * `BriefList.svelte` so the precedence lives in one place.
  *
- * Dims only when `entry.isHidden` is true AND none of the three exclusions
- * hold:
+ * Dims a hidden entry, and a later part of a multi-volume archive (a file
+ * named `x.part2.rar` or `x.r00`, which only its set's first part opens:
+ * `archive-paths.ts::isArchiveContinuationName`, whatever the show-hidden
+ * setting), when none of the three exclusions hold:
  * - `isSelected` / `isUnderCursor`: the row the user is standing on (or has
  *   selected) stays at full strength, never dimmed.
  * - `isRestricted`: a TCC-restricted row already carries its own italic +
@@ -374,10 +371,16 @@ export function pickSizeDisplay(entry: FileEntry, isRestricted = false): SizeDis
  *   restricted wins and the row shows only its restricted styling.
  */
 export function isHiddenRowDimmed(
-  entry: Pick<FileEntry, 'isHidden'>,
+  entry: Pick<FileEntry, 'isHidden' | 'name' | 'isDirectory'>,
   opts: { isRestricted: boolean; isSelected: boolean; isUnderCursor: boolean },
 ): boolean {
-  return entry.isHidden === true && !opts.isRestricted && !opts.isSelected && !opts.isUnderCursor
+  const quiet = entry.isHidden === true || isArchivePartRow(entry)
+  return quiet && !opts.isRestricted && !opts.isSelected && !opts.isUnderCursor
+}
+
+/** Whether a row is a FILE named as a later part of a multi-volume archive. */
+export function isArchivePartRow(entry: Pick<FileEntry, 'name' | 'isDirectory'>): boolean {
+  return !entry.isDirectory && isArchiveContinuationName(entry.name)
 }
 
 // ============================================================================

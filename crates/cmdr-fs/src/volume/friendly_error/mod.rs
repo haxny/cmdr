@@ -107,6 +107,43 @@ pub struct ListingError {
     pub raw_detail: String,
 }
 
+/// Where an OS-mounted NFS share comes from: its server and export, read from the
+/// kernel's mount table (`f_mntfromname`, `host:/export`), ❌ never asked of the
+/// server, which may be the one refusing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NfsMountSource {
+    /// The server's host name or address, as the mount named it (an IPv6 address
+    /// without its brackets).
+    pub host: String,
+    /// The export's path on the server, `/share/Public`.
+    pub export: String,
+}
+
+impl NfsMountSource {
+    /// Reads an NFS mount's `f_mntfromname`: `host:/export`, or `[v6]:/export`.
+    /// `None` for anything else (an automounter map, an empty host or export).
+    ///
+    /// ❗ A bare IPv6 host (`fe80::1:/export`) splits at its FIRST `:/`, which is the
+    /// one before the export: an address's own colons are never followed by `/`.
+    pub fn from_mounted_from(mounted_from: &str) -> Option<Self> {
+        let (host, export) = match mounted_from.strip_prefix('[') {
+            Some(bracketed) => bracketed.split_once("]:")?,
+            None => {
+                let colon = mounted_from.find(":/")?;
+                (&mounted_from[..colon], &mounted_from[colon + 1..])
+            }
+        };
+        if host.is_empty() || !export.starts_with('/') {
+            return None;
+        }
+        Some(Self {
+            host: host.to_string(),
+            export: export.to_string(),
+        })
+    }
+}
+
 /// The semantic reason for a listing/empty-root/git failure. One variant per
 /// currently-distinct message (errnos that share identical copy collapse to one
 /// reason). Variant names AND field names match the TS `ListingErrorReason`
@@ -181,6 +218,12 @@ pub enum ListingErrorReason {
     NestedArchive {
         /// The path the failure was about.
         path: String,
+    },
+    /// `VolumeError::MissingArchivePart`: a multi-part archive (a RAR set)
+    /// can't be listed because one of its later parts isn't beside the first.
+    MissingArchivePart {
+        /// The missing part's file name, what the person has to bring back.
+        part: String,
     },
     /// The path is a directory where a file was needed.
     IsAFolderErrno {
@@ -257,6 +300,19 @@ pub enum ListingErrorReason {
     RemotePermissionDenied {
         /// The path the failure was about.
         path: String,
+    },
+    /// The server of a mounted NFS share refused this Mac: even the share's root
+    /// won't open, so it's the export's rules for this computer (a `secure` export
+    /// turning away an unprivileged port, or a host list without this Mac), ❌ never a
+    /// macOS privacy setting. Cmdr's own NFS client (Servers) reaches a `secure`
+    /// export, so the words point there.
+    NfsMountRefused {
+        /// The path the failure was about.
+        path: String,
+        /// The server and export the share was mounted from, as the kernel's mount
+        /// table names them (`f_mntfromname`), so the error screen can open that
+        /// server in Servers. `None` when the table doesn't spell a `host:/export`.
+        mounted_from: Option<NfsMountSource>,
     },
     /// An object store account (S3) refused a path: its keys may lack the
     /// permission, or the provider may have paused the account (a usage cap, a
@@ -437,6 +493,8 @@ pub enum ListingErrorReason {
     },
 }
 
+#[cfg(test)]
+mod denial_tests;
 #[cfg(test)]
 mod share_list_tests;
 #[cfg(test)]

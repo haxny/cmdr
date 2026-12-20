@@ -229,6 +229,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "Підʼєднатися через «Сервери»",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "Відкрити параметри SMB",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -518,6 +522,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} сервер, роботу з мережею вимкнено} few {{countText} сервери, роботу з мережею вимкнено} many {{countText} серверів, роботу з мережею вимкнено} other {{countText} сервера, роботу з мережею вимкнено}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {Роботу з мережею вимкнено, тож додайте сервери вручну, щоб їх бачити. Увімкнути роботу з мережею можна будь-коли в <settingsLink>Параметрах</settingsLink>.} linuxGnome {Роботу з мережею вимкнено, тож додайте сервери вручну, щоб їх бачити. Увімкнути роботу з мережею можна будь-коли в <settingsLink>Налаштуваннях</settingsLink>.} linuxKde {Роботу з мережею вимкнено, тож додайте сервери вручну, щоб їх бачити. Увімкнути роботу з мережею можна будь-коли у вікні <settingsLink>«Налаштувати Cmdr»</settingsLink>.} other {Роботу з мережею вимкнено, тож додайте сервери вручну, щоб їх бачити. Увімкнути роботу з мережею можна будь-коли в <settingsLink>Параметрах</settingsLink>.}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "Серверів ще немає. Натисніть F7, щоб додати сервер.",
   "@fileExplorer.network.servers.emptyList": {
@@ -1055,10 +1063,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "Файл {fileName} лежить в архіві, захищеному паролем. Спершу скопіюйте його в папку (Cmdr запитає пароль), а тоді відкрийте в програмі {appName}.",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Не вдалося дістати файл {fileName} з архіву, щоб відкрити його в програмі {appName}. Можливо, архів пошкоджено або він має формат, який Cmdr не може прочитати.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1216,6 +1220,10 @@
   "fileExplorer.list.rowKind.archive": "архів",
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
+  },
+  "fileExplorer.list.rowArchivePart": "частина багатотомного архіву",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "змінено {date}",
   "@fileExplorer.list.rowModified": {
@@ -1730,6 +1738,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "Цей файл завеликий ({sizeText}) для Швидкого перегляду (поточний ліміт: {limitText}).",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "Спершу розпакуйте файл, щоб переглянути його, або збільште ліміт у Параметрах (зараз {limitText}).",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Спершу скопіюйте файл у папку на цьому Mac, щоб показати його в перегляді, або збільште ліміт у Параметрах (зараз {limitText}).",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "Змінити ліміт",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "Закрити",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "Улюблені",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1898,9 +1926,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "Через «..» ви перейшли до спільних папок сервера «{server}». Якщо хочете, щоб коренева папка спільної папки поводилася як звичайна коренева папка, вимкніть це тут. Змінити це можна будь-коли в меню спільної папки в перемикачі томів.",
+  "fileExplorer.shareParentRow.hint": "Через «..» ви перейшли до спільних папок сервера «{server}». Не хочете бачити тут «..»? Вимкніть цей рядок нижче або будь-коли в меню спільної папки в перемикачі томів.",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "Вимкнути для цієї спільної папки",
   "@fileExplorer.shareParentRow.turnOffForShare": {

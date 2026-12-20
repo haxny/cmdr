@@ -12,6 +12,8 @@ Directory module split by resource. `resources/mod.rs` is the shared spine: the 
 - `cmdr://dialogs/available`: Static metadata about available dialogs
 - `operations:` (inside `cmdr://state`, also `?include=operations`): every queued, running, or paused write operation (copy/move/delete/trash/compress/archive-edit) with `operationId`, `type`, `status` (`running`/`paused`/`queued`/`failed`), source/dest summary, and — for running/paused ops — progress, current file (both verbatim, § "What renders verbatim"), whole-run average speed, and ETA. **Two-source join** (`resources/operations.rs`): membership + lifecycle status come from the operation manager's registry (`list_operations`, whose `OperationSnapshot` carries no progress by design); progress/speed/ETA come from the separate write-operations status cache (`get_operation_status`), joined by id. A queued op has no status-cache entry, so it renders status-only. A retained `failed` row carries `error:`, the failure's typed variant name (`source_not_found`, `insufficient_space`, `permission_denied`) taken from its own serde tag. The TAG only: the payload's paths already ride the row, and its `message` fields carry raw OS text that would need its own redaction pass. Without it an agent read `status: failed` and had to guess between a vanished source, a full disk, and a permission refusal, which decide completely different next moves.
 
+A transfer holding a file whose length shows only at its end (a single `.gz`) reads as the progress readout does: its status-cache bytes are then its WORK (compressed bytes read), so `progress:` shows `OperationStatus.size_estimate`'s bytes written against `~` the estimated total (or "written so far" before there's one), the percent and `etaSeconds` stay on the work, `speed:` is left out (it would be the compressed bytes'), and `sizeIsEstimate: true` rides the row until the size is exact. Backend: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length". Pinned by `resource_operations_tests.rs::a_size_estimate_reads_as_the_bytes_written_and_says_so`.
+
 A RUNNING row also carries `waitingOn` — `moving`, `paused`, `destination`, `source`, `conflict`, or `unknown` — plus `stillForSeconds` and `inFlight` when those carry a finding (a zero of either is what a healthy transfer or a table-less backend always reports, so rendering them would read as a measurement). It comes from `OperationStatus.activity`, classified live at read time by the ONE classifier the `write-progress` event stream also uses (`crates/cmdr-operations/DETAILS.md` § "Naming a wait"), so a poller and a subscriber can't disagree. This is what separates a slow copy from a wedged mount from a transfer parked on a clash: `status: running` alone reads the same for all three, and `unknown` keeps the wedge shape — nothing moving, nothing explaining it, the only one worth escalating on — from hiding among the waits that DO have a reason. Absent when the backend can't classify itself (a local copy keeps no in-flight table), which reads as "can't tell" and never as a stand-in `moving`.
 
 A running or paused copy, move, or compress also carries `activeFolders:`, which answers "where is it?" past the one `currentFile`: each folder holding a file in flight (`folder:`, its path relative to the selection, or `(top level)`), that folder's own `progress:` (the operation line's shape, so "47/60 files" reads alike), and its `files:` in flight with their bytes. It reads the live transfer tree through the same `transfer_trees().view` the progress dialog uses, asking `TransferTreeViewRequest::following_the_work()` (the window from the topmost active row, `MAX_LIMIT` rows, with `ancestors` naming the folders above it), and walks the rows with a by-depth stack to give each active file its folder path (`active_folders_yaml`, `resources/operations.rs`). Capped at eight files so a parallel SMB copy can't flood a resource read constantly; the rest count into `moreActiveFiles`, a floor (`≥`) when the window stopped before the tree's end. Absent while the tree isn't built (queued, scanning), between files, and for operations that build none (delete, trash, archive edits). Names render VERBATIM, like `pendingConflict:`: a redacted `<dir>/<file>.jpg` can't tell an agent where the work is, and these are relative names of the user's own selection, which `panes:` already lists by name.
@@ -43,26 +45,18 @@ Decision: the user's own paths and names in `cmdr://state` render VERBATIM: pane
 
 ## Gotchas
 
-### `cmdr://state` lists no real volumes on Linux
+### Every platform's `volumes:` reads the one shared listing
 
-**Known gap, unfixed, not intended (#1263).** `resources/volumes.rs::snapshot_volumes` enumerates every discovered location on macOS and
-Windows (`#[cfg(not(target_os = "linux"))]`), through `volume_listing::list_with_timeout` (2 s), then the synthetic
-`Network` root. Linux falls into the `#[cfg(target_os = "linux")]` branch, which pushes ONE hardcoded `root` entry and
-nothing else, plus its own MTP block (the others get device storages from the shared pipeline instead). Windows took
-the Linux branch until 2026-11-18, so an agent saw `root` alone while the switcher listed `C:` and `D:`; its regression
-anchor is `every_drive_the_switcher_lists_is_a_volume_the_agent_sees`. A row's `mountPath` and its path-routed index
-status key off `path_grammar::is_local_path` in the host flavor, so `C:/` and `//server/share/` count as mount points
-the way `/Volumes/X` does.
-
-So an agent reading `cmdr://state` on Linux sees `root` and any connected phone, and no external drives, CIFS or GVFS
-shares, or cloud drives — and no `Network` root, so it can't tell that browsing shares is even possible. Nothing
-reports the gap; the section is present and plausible, just short.
-
-Fixing it means pointing the Linux branch at the same `volume_listing::list_with_timeout` the others already use, and
-giving the Linux arm `crate::volumes::is_smb_fs_type` / `is_network_fs_type` (macOS and Windows answer them today;
-`volumes/platform/mod.rs`), which the `VolumeKind::Smb` classification `kind_for_location` makes needs. (The `connection_state` half is already shared: both twins carry the
-`cmdr_fs::volume::ConnectionState` enum.) Roughly 40 lines plus that move. Found during the volume-command dedupe; deliberately
-left out of that branch because it's an agent-facing behavior change, not duplication.
+`resources/volumes.rs::snapshot_volumes` runs `volume_listing::list_with_timeout` (2 s) on macOS, Windows, and Linux
+alike, then appends the synthetic `Network` root, and ❌ no platform gets a branch of its own. Windows and then Linux
+(#1263) each once listed a hardcoded `root` (plus, on Linux, its own MTP block), so an agent saw no external drive,
+share, or `Servers` row while the switcher listed them all. Anchors: `every_drive_the_switcher_lists_is_a_volume_the_agent_sees`
+(Windows) and `every_volume_the_linux_switcher_lists_is_a_volume_the_agent_sees` (Linux). A row's `mountPath` and its
+path-routed index status key off `path_grammar::is_local_path` in the host flavor, so `C:/` and `//server/share/` count
+as mount points the way `/Volumes/X` does. `kind` asks each arm's `crate::volumes::is_smb_fs_type` /
+`is_network_fs_type` (`volumes/platform/mod.rs`). ❗ A GVFS SMB share's row carries no `fs_type` (GVFS serves every
+share through one FUSE mount, `volumes/platform/linux/network_mounts.rs`), so until it's upgraded to a direct session
+it reads `kind: local`, while the switcher, which also reads the row's `network` category, tints it SMB.
 
 ### View mode affects resource detail
 

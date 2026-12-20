@@ -1477,11 +1477,37 @@ pub trait Volume: Send + Sync {
         false
     }
 
-    /// Opens a ONE-PASS extractor over the subtree at `path`, for a SEQUENTIAL
-    /// source (see [`extraction_is_sequential`](Self::extraction_is_sequential)).
-    /// Decoding the stream once, it yields the subtree's files in archive order so
-    /// the copy engine can materialize them without the O(n²) per-entry prefix
-    /// re-decode.
+    /// How many files a copy of `path` (the file itself, or every file under a
+    /// folder) can't know the length of until a read reaches its end: a single
+    /// `.gz`, whose format records no trustworthy decoded size. Their read
+    /// streams declare [`StreamLength::Unknown`] and answer
+    /// [`VolumeReadStream::stored_progress`].
+    ///
+    /// The copy reads it after its scan: such a file is unknown in every size
+    /// it reports (a conflict's source size, "overwrite smaller"), ❌ never a
+    /// `0`, and its progress says it's an estimate while any is left.
+    ///
+    /// Answered from what the volume already holds (an archive's parsed
+    /// index), ❌ never a walk or a round trip of its own. Default `0`: every
+    /// file the backend lists has an exact size.
+    #[allow(
+        clippy::type_complexity,
+        reason = "async trait method returns a pinned boxed future by design"
+    )]
+    fn unknown_length_files<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = usize> + Send + 'a>> {
+        let _ = path;
+        Box::pin(async { 0 })
+    }
+
+    /// Opens a ONE-PASS extractor over every file at or under `paths` (any mix of
+    /// files and folders), for a SEQUENTIAL source (see
+    /// [`extraction_is_sequential`](Self::extraction_is_sequential)). Decoding the
+    /// stream once, it yields those files in archive order so the copy engine can
+    /// materialize them without the O(n²) per-entry prefix re-decode: a folder's
+    /// subtree, the files a folder copy's plan kept, or several selected files.
+    ///
+    /// Every member it yields has an exact length; a file whose length shows only
+    /// at its end refuses the whole extract, ❌ never skipped (read it alone).
     ///
     /// Default `NotSupported`: only a sequential backend (the archive volume)
     /// implements it, and the copy planner calls it only after
@@ -1492,10 +1518,29 @@ pub trait Volume: Send + Sync {
     )]
     fn open_sequential_extract<'a>(
         &'a self,
-        path: &'a AppPath,
+        paths: &'a [AppPathBuf],
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn SequentialExtract>, VolumeError>> + Send + 'a>> {
-        let _ = path;
+        let _ = paths;
         Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
+    /// `paths` (files) in the order a one-pass extract over them
+    /// ([`open_sequential_extract`](Self::open_sequential_extract)) yields them,
+    /// so a caller that asks for them one by one never asks for a file the
+    /// decode already went by. A path the volume can't place keeps its place
+    /// relative to the other unplaced ones, after every placed one.
+    ///
+    /// Answered from what the volume already holds (an archive's parsed index),
+    /// ❌ never a read of its own. Default: `paths` as given.
+    #[allow(
+        clippy::type_complexity,
+        reason = "async trait method returns a pinned boxed future by design"
+    )]
+    fn sequential_extract_order<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<AppPathBuf>> + Send + 'a>> {
+        Box::pin(async move { paths.to_vec() })
     }
 
     /// Scans a path recursively to get statistics for a copy operation.
@@ -2575,7 +2620,7 @@ pub fn root_anchored(root: &Path, path: &Path) -> PathBuf {
 ///
 /// Where the `std::path` form passes a `..` through for the OS to resolve (off the volume,
 /// past a symlink), this one refuses it, typed: a `..` is the volume's to answer
-/// (`docs/specs/app-path-plan.md` § "Typed and pasted `..`").
+/// (`crates/cmdr-fs/DETAILS.md` § "Typed `..`: the volume answers it").
 ///
 /// # Errors
 ///
@@ -2726,7 +2771,7 @@ pub use patching::{
     PatchSource, patch_created, patch_created_at, patch_deleted, patch_deleted_at, patch_modified_at, patch_mutation,
     patch_mutation_at, patch_renamed, patch_renamed_at,
 };
-pub use read_stream::{SequentialExtract, VolumeRandomReader, VolumeReadStream};
+pub use read_stream::{ExtractStep, SequentialExtract, StoredProgress, VolumeRandomReader, VolumeReadStream};
 pub use remote_paths::{
     RemoteRefuser, ServerPath, adb_app_root, adb_serial_of_path, nfs_app_root, refuser_of_path, s3_app_root,
     server_of_path, sftp_app_root, webdav_app_root, without_s3_key_ids,

@@ -17,7 +17,7 @@
     import { completeGoToPath } from '#lib/tauri-commands/index.js'
     import { paletteConditionHolds } from '#lib/command-palette/palette-conditions.js'
     import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
-    import { capabilitiesForPane, type VolumeKind } from '#lib/file-explorer/pane/volume-capabilities.js'
+    import { capabilitiesForPane, type VolumeKind } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
     import { focusHome } from '#lib/ui/focus-restore.js'
     // eslint-disable-next-line cmdr/no-raw-shortcut-text -- The shell hint's key is a `{shortcut}` param in 13 locales' copy, so a ShortcutChip needs the message re-translated first (docs/guides/i18n-translation.md). Live keys only, with the keyless `shellNoShortcut` sibling, as the rule asks.
     import { getFirstShortcutReactive } from '#lib/shortcuts/reactive-shortcuts.svelte.js'

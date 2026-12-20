@@ -1,7 +1,7 @@
 //! Archive reading core: parse an archive's directory into a synthetic tree, and
 //! stream-decompress individual entries — the read-only foundation the
-//! `ArchiveVolume` backend is built on. Serves zip, tar (+ gzip/xz/bzip2/zstd),
-//! and 7z behind one tree + query surface; only parsing and the per-entry read
+//! `ArchiveVolume` backend is built on. Serves zip, tar (every codec), 7z, LZH,
+//! a cabinet, RAR, and a single compressed file behind one tree + query surface; only parsing and the per-entry read
 //! handle differ per format.
 //!
 //! This module is deliberately decoupled from the `Volume` trait: it deals in
@@ -35,22 +35,22 @@
     reason = "Zip Slip sanitizer surface and the in-memory BytesSource are public API not yet consumed outside this module"
 )]
 
+mod cab;
+mod cab_codec;
+mod cab_header;
 mod cache;
+mod compressed;
+mod damage;
 mod datovka;
-mod entry_store;
 mod error;
 mod extract;
 mod format;
 mod index;
-// RAR reads through the system libarchive, which only macOS ships; elsewhere
-// `rar_unsupported.rs` answers `Unsupported` behind the same surface.
-#[cfg(target_os = "macos")]
-mod libarchive;
+mod lha;
+mod lha_codec;
+mod lha_header;
 mod name;
-#[cfg(target_os = "macos")]
-mod rar;
-#[cfg(not(target_os = "macos"))]
-#[path = "rar_unsupported.rs"]
+mod name_encoding;
 mod rar;
 mod raw;
 mod reader;
@@ -58,7 +58,6 @@ mod sevenz;
 mod sidecars;
 mod source;
 mod tar;
-mod volume_set;
 mod zfo;
 mod zip;
 mod zip_times;
@@ -68,15 +67,38 @@ mod apple_double_index_test;
 #[cfg(test)]
 mod archive_test;
 #[cfg(test)]
+mod gated_source;
+#[cfg(test)]
 mod multiformat_test;
+#[cfg(test)]
+mod sequential_producers_test;
+#[cfg(test)]
+mod stream_position_test;
+#[cfg(test)]
+mod zip_codec_test;
+
+pub(crate) use cab_header::starts_a_cab_header;
+// The RAR header fuzzing body and the cheap KDF's switch, for the crate-root
+// `fuzzing` seam.
+#[cfg(feature = "fuzzing")]
+pub(crate) use rar::fuzz_headers as fuzz_rar_headers;
+#[cfg(feature = "fuzzing")]
+pub(crate) use rar::fuzz_kdf::enable as enable_fuzz_rar_kdf;
+
+// The RAR 5 test writer, for the volume layer's RAR tests.
+#[cfg(any(test, feature = "testing"))]
+pub(crate) use rar::test_builder as rar_test_builder;
+// Damages one RAR member's data, for the host's tests (`test_fixtures`).
+#[cfg(any(test, feature = "testing"))]
+pub(crate) use rar::damage_member as damage_rar_member;
 
 pub use cache::ArchiveIndexCache;
 pub use error::ArchiveError;
-pub use extract::{SubtreeExtractReader, SubtreeMember};
+pub use extract::{ExtractStep, SubtreeExtractReader, SubtreeMember};
 pub use format::{ArchiveFormat, TarCodec, format_for_name, format_for_path};
 pub use index::{ArchiveIndex, ArchiveNode};
+pub(crate) use lha_header::starts_an_lha_header;
 pub use name::{QuarantineReason, SanitizedName, sanitize_entry_name};
 pub use reader::ArchiveEntryReader;
 pub use source::{ArchiveByteSource, BytesSource, DEFAULT_TAIL_CACHE_LEN, LocalFileSource, TailCachedSource};
-pub(crate) use volume_set::{PartWalk, SetPlan, VolumeSetSource, open_local_source};
 pub(crate) use zip::{shown_entry_paths, shown_names_with_header_offsets};

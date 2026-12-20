@@ -56,6 +56,7 @@ export function renderListingError(error: ListingError): FriendlyError {
       error.reason.reason === 'shareListSignIn' || error.reason.reason === 'shareListUnavailable'
         ? error.reason.refusal
         : undefined,
+    nfsRefusal: error.reason.reason === 'nfsMountRefused' ? { server: error.reason.mountedFrom } : undefined,
   }
 }
 
@@ -68,6 +69,8 @@ const REFUSALS: ReadonlySet<ListingErrorReason['reason']> = new Set([
   'phoneRefused',
   'serverRefused',
   'remotePermissionDenied',
+  // An NFS server turning this Mac away: its export's rules, not a bug in Cmdr (#1651).
+  'nfsMountRefused',
   'objectStoreRefused',
   'linkNeedsConsent',
   // Cmdr's own "Always require SMB encryption" turned the share away, as asked.
@@ -80,6 +83,8 @@ const REFUSALS: ReadonlySet<ListingErrorReason['reason']> = new Set([
   'shareListSignIn',
   // Not a refusal but a known limit (getcmdr/cmdr#1549): a report would only say what the screen does.
   'nestedArchive',
+  // A multi-part archive missing a part: the screen names it; a report would add nothing.
+  'missingArchivePart',
 ])
 
 /** Whether the error screen offers "Send error report…". An untyped failure does: it may be a bug. */

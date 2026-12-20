@@ -61,12 +61,18 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
 - **`volume_outage.rs` is the wait for a volume that went away** (§ "Waiting out a volume that went away"), with
   `volume_outage_tests.rs` beside it and `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose
   session a test drops and restores, like the SMB share in `#398` (its arming API there, the `impl Volume` that fires it
-  in `outage_volume_test_support_impl.rs`). The operation-side slot it fills lives one level up, in `../outage_slot.rs`,
-  so the activity classifier can read it without reaching into this layer. `interrupted_landing.rs` holds the proofs a
-  landing or a single-shot write the drop cut off is settled by, and `staged_write_landing_cut_off.rs` the landing's
-  settle itself, `CutOffLanding::{resume, give_up}` (§ "A landing the drop cut off"). `leftover_cleanup.rs` is the
-  background pass that finishes a stopped transfer's cleanup (§ "File writes are staged"), one level above `volume/`
-  because its engine store (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
+  in `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
+  capabilities from its own arming flags and takes the trait default for the rest, so an inner double's knobs vanish
+  under it), and `OutageVolume::forwarding` (`outage_volume_test_support_forwarding.rs`) is transparent (every answer is
+  the inner volume's, through `forward_volume_methods!`' full forward, and only the session is the wrapper's), so an
+  outage composes with any backend an inner double plays; its SMB arming calls panic. Its cells compare one
+  `capability_answers_test_support::Answers` per volume, the same value the fuzzing harness's personality cells read.
+  The operation-side slot it fills lives one level up, in `../outage_slot.rs`, so the activity classifier can read it
+  without reaching into this layer. `interrupted_landing.rs` holds the proofs a landing or a single-shot write the drop
+  cut off is settled by, and `staged_write_landing_cut_off.rs` the landing's settle itself,
+  `CutOffLanding::{resume, give_up}` (§ "A landing the drop cut off"). `leftover_cleanup.rs` is the background pass that
+  finishes a stopped transfer's cleanup (§ "File writes are staged"), one level above `volume/` because its engine store
+  (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
 - **`transfer_probe_ends.rs` is what the probe asks the two volumes**, another `#[path]` child: `TransferEnds` (the
   source and destination, held only for their connections' liveness and the source's received-byte count) and
   `InboundWindow` (the receive rate across the last few ticks, pure and tested on its own).
@@ -635,22 +641,27 @@ only in Rust). The destination argument remains its parent directory. On the wir
     `leaf_validation::landing_clash`, and a caller checking a batch BEFORE its start asks the same one by name alone
     through the public `TransferLeaves::check_landings` (typed `LandingClash`): an AI proposal refuses there, while the
     model can still fix the call, rather than after the user approved. ❌ Never a second copy of the rules.
-  - Two sources sharing an ORIGINAL name still refuse byte-exact on the native engines, in the started operation
-    (`validate_source_names_are_distinct`), map or not: they key their subtree remap on `<destination>/<own name>`, so
-    two such sources can't be told apart there. The volume engines key every landing on the source PATH, so there two
-    such sources named apart land apart. A caller checking ahead asks the public `TransferLeaves::check_own_names`
-    (`LandingClash::SharedOwnName`, folded into the one public clash type rather than a new root promise) with the two
-    volumes: it takes the same fork the facades do (`transfer::volume::native_roots`, both ends on a local path) and the
-    same rule (`validation::first_shared_name`).
+  - Every engine keys each landing on the source PATH (the native ones through `named_destination::Landings`, the volume
+    ones through `leaf_of`), so two sources sharing an ORIGINAL name but named apart land apart on every route (#1380).
+    Two sources that would land under one name still refuse byte-exact on the native engines, in the started operation
+    (`validation::validate_landings_are_distinct`, on each source's `leaf_of`), which is what catches two KEEPING one
+    shared own name, a case the map check above never sees. A caller checking such a batch ahead asks the public
+    `TransferLeaves::check_own_names` (`LandingClash::SharedOwnName`) with the two volumes: it takes the same fork the
+    facades do (`transfer::volume::native_roots`, both ends on a local path) and the same rule
+    (`validation::first_shared_name`), and is only for sources keeping their own names.
 
-Native Copy seeds the shared `named_destination::initial_remap` before its identity check. The per-file loop and
-empty-directory pass use that map, so staging, journal entries, durability, and rollback refer to the requested paths.
-Native same-filesystem Move uses the leaf at its top-level rename and identity guard. A single-item Move inside its own
-folder never reaches these engines from the dialog: the frontend runs it as a rename
+Native Copy builds `named_destination::Landings` (each source → `<destination>/<leaf_of(source)>`) before its identity
+check, and every per-file and per-folder destination is that source's landing plus the path below it, so staging,
+journal entries, durability, and rollback refer to the requested paths. `dir_remap` then carries only the redirects
+decided along the way (a duplicate's ` (N)`, a folder→file Rename), keyed on those landings. ❌ Never key a native
+destination on `<destination>/<own name>`: two same-named sources named apart would share it. Native same-filesystem
+Move uses the leaf at its top-level rename and identity guard. A single-item Move inside its own folder never reaches
+these engines from the dialog: the frontend runs it as a rename
 (`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "Single-item destinations"), so a case-only leaf, which
-identity would drop as already in place, renames on every volume. A native cross-filesystem Move seeds the remap under
-its staging directory and lands that same leaf at the destination; ordinary staging-to-final rebasing therefore journals
-and flushes the named files and directories. Original-source stamps and deletion ledgers continue naming the originals.
+identity would drop as already in place, renames on every volume. A native cross-filesystem Move builds its landings
+under its staging directory and lands that same leaf at the destination; ordinary staging-to-final rebasing therefore
+journals and flushes the named files and directories. Original-source stamps and deletion ledgers continue naming the
+originals.
 
 Both-local volume facades forward the leaves into the native engines, re-keying a per-source map with `rebased` in the
 same step they re-root the sources (`on_local_root`), so a key can't drift from the path the engine walks. Every other
@@ -912,6 +923,57 @@ Refusing fails the item and leaves both copies on disk, which the user can still
 sentence — the frontend words it in ten locales) exactly as its volume branch does. Pinned by
 `move_op/move_race_tests.rs` and
 `rename/tests.rs::{rename_managed_local_conflict_without_force_is_transparent, rename_managed_local_force_overwrites}`.
+
+### An item the batch itself placed
+
+**Decision.** Within one operation, a clash with an entry that operation placed itself (a file or link it landed, a
+folder it created, an item it renamed in, or anything under such a folder) is never settled by replacing it. Rename
+keeps both (the later item takes a ` (N)` name); every other policy, the conditional ones, a latched "… all", and Stop
+skip the later item without a prompt. A skipped item keeps its source, so a move leaves it where it was and counts it in
+`files_skipped`. Copies follow the same rule. One decision function, `../conflict.rs::resolution_onto_own_landing`, runs
+on the effective resolution (policy plus latch) in both resolvers, the local `../conflict.rs::resolve_conflict` and
+`volume/conflict.rs::resolve_volume_conflict`, after self-collision and the dir-vs-dir merge (merging into our own
+folder is fine: its children then clash one by one) and before the Stop arm. What counts as ours is
+`WriteOperationState::placed` (`../placed_entries.rs`).
+
+**Why.** An Overwrite consents to replacing what was at the destination BEFORE the operation, ❌ never an item the same
+batch just put there. Two items of one batch meet at one name when their names differ only in Unicode form (a byte-exact
+share, SFTP server, or phone holds `café` composed and decomposed side by side, and the second takes the first's landing
+as its look-alike, `volume/DETAILS.md` § "Look-alike names and new-name spelling"), or when one name is selected from
+two folders (a search result, an agent's list). A move had already swept the first item's source by then (each source
+goes once its copy is proven, `volume/held_sweeps.rs`; a same-volume or same-FS move renames it away), so replacing its
+landing put its bytes on neither side (#1691, the generated-sequences harness's first finding). No prompt, because the
+dialog would offer an Overwrite the engine can't honor without that loss.
+
+**Why not #591's zip rule.** The zip edit (`../archive_edit/DETAILS.md`, `../archive_edit/copy_into_plan.rs::Planned`)
+plans the whole batch before it writes, so a later item can supersede an earlier one that never reached the zip, and the
+earlier counts as skipped with its source kept. The streaming engines land and sweep as they go: by the time the later
+item arrives, the earlier one may be the only copy left. Keeping the earlier landing and skipping the later item is the
+same outcome seen from the other end (one item at the name, the other kept at its source, one skip reported), and it's
+the only ordering a streaming engine can promise.
+
+**Where an entry becomes ours.** Recorded right after the landing succeeds, never before (a failed landing leaves the
+user's entry the user's):
+
+- Cross-volume: `volume/stream_pipe.rs` (every streamed file and link, `FileRun::run_to_the_end`, plus a server-side
+  copy's landing), `volume/merge.rs` (each folder the walk creates), `volume/sequential_extract.rs` (each extracted
+  member), and `volume/cut_off_rename.rs::rename_riding_out_drops` (every same-volume move rename, top level and
+  rename-merge).
+- Local: `copy/settle.rs` (each copied file), the `copy/` folder creations (`mod.rs`, `single_item.rs`,
+  `scanned_dirs.rs`), and the move's landings (`move_op/mod.rs::move_resolved_into_place`, plus each caller of
+  `rename_onto_free_name`).
+
+❗ A new landing route that doesn't note `state.placed` reopens the loss for that route. Pinned by
+`volume/batch_landing_tests.rs` (cross-volume move and copy, same-volume move: form twins under every policy, one name
+from two folders, twin folders merging, twins onto a share that composes new names, and a user's file in the same batch
+still overwritten), `move_op/batch_landing_tests.rs` (both local move engines and the local copy), and the harness's
+minimal program (`../fuzzing/judge_tests.rs::a_move_of_two_form_twins_under_overwrite_loses_neither`).
+
+The local cross-FS move stages each top-level source at `staging/<leaf>`, and a later source whose leaf an earlier one
+already takes (case- and form-folded) at `staging/.cmdr-apart-<n>/<leaf>` (`named_destination.rs::Landings::apart`), so
+Phase 3 finds every staged copy where its source's landing says and sends the repeat through the final destination's
+conflict step like any clash. ❗ Regression anchor (#1692): staged under one name, the second `x.txt`'s Rename pick
+inside staging (`x (1).txt`) was never where Phase 3 looked, and the move stopped with `SourceNotFound`.
 
 ### Who may commit a `CopyTransaction` bare, and why exactly one caller may
 
@@ -1450,21 +1512,29 @@ known to be in the way. Two shapes, picked by the destination:
   two names at every moment, and a crash anywhere leaves a record the sweep settles: the name empty → the original goes
   back; the name holding exactly the replacement's size → the aside goes; anything else → the aside gets a
   ` (recovered)` name. The temp stays an ordinary `Temp` throughout: the original is never cleared, so the temp is never
-  the only copy, and no landing record is needed. A refused move aside takes one stat (`what_a_refused_delete_left`):
-  still at its name → the spare temp goes and the refusal is reported; gone after all → the landing goes on; can't tell
-  → the aside record waits for the sweep. A refused landing rename puts the original back
-  (`DisplacedDestination::put_back`) and discards the temp; only when the original can't go back either does the temp
-  leave temp space (` (recovered)`, re-recorded as a landing first), the aside kept for the volume's next arrival. An
-  aside the destination won't delete after a landing stays beside the new file, recorded, for the sweep to remove. ❌
-  Never `rename(force)` there: MTP's force rename doesn't delete what's there and can leave a duplicate, and SFTP's
-  (without `posix-rename`) deletes first in a step of its own.
+  the only copy, and no landing record is needed. A refused move aside takes one stat of the name
+  (`after_a_refused_aside`): still at its name → the spare temp goes and the refusal is reported; gone after all → the
+  landing goes on; a stat the transport cut off → the swap is cut off at the move aside (`CutOffAt::SettingAside`), so
+  the caller waits the share out and the resume asks the aside again; can't tell otherwise → the aside record waits for
+  the sweep, and the temp stays listed for the operation's cleanup. **Why** (#1696): a session blip on that stat read as
+  "can't tell" and left the uploaded temp of a zip edit on S3 beside the archive, reported nowhere. A refused landing
+  rename first reads what it left (`what_a_refused_landing_left`): the temp there → not landed; the temp gone, nothing
+  of ours having discarded it → landed; ❗ the temp's stat failing proves nothing either way, so the name answers
+  (exactly our size → landed, since the swap emptied it; empty → not landed; anything else → the temp is held as a
+  landing and the aside stays recorded, both for the sweep, nothing put back and no rescue path claimed). Reading an
+  unanswerable stat as "still there" once put the original back over a landing that had happened and named the gone temp
+  as `NewDataKeptAt` (#591). Not landed puts the original back (`DisplacedDestination::put_back`) and discards the temp;
+  only when the original can't go back either does the temp leave temp space (` (recovered)`, re-recorded as a landing
+  first), the aside kept for the volume's next arrival. An aside the destination won't delete after a landing stays
+  beside the new file, recorded, for the sweep to remove. ❌ Never `rename(force)` there: MTP's force rename doesn't
+  delete what's there and can leave a duplicate, and SFTP's (without `posix-rename`) deletes first in a step of its own.
 
 The flags that wait for the final name go on after the commit, at the original's name, as for any staged write
 (`volume/landed_flags.rs`). Pinned by
 `staged_write.rs::tests::{a_swap_moves_the_original_aside_first_and_never_renames_with_force, a_swap_on_an_atomic_replace_backend_lands_in_one_replacing_rename, a_write_over_an_original_stages_and_is_never_single_shot}`,
-`volume/swap_landing_tests.rs`, at all five write sites by `volume/safe_replace_grid_tests.rs`, through an outage by
-`volume/swap_outage_tests.rs` (both shapes), and a crash after every step of a remote zip edit by
-`archive_edit/remote_tests.rs::a_crash_after_any_step_of_the_swap_loses_no_archive`.
+`volume/swap_landing_tests.rs` (an unstatable temp included), at all five write sites by
+`volume/safe_replace_grid_tests.rs`, through an outage by `volume/swap_outage_tests.rs` (both shapes), and a crash after
+every step of a remote zip edit by `archive_edit/remote_tests.rs::a_crash_after_any_step_of_the_swap_loses_no_archive`.
 
 ❗ **The moment the new bytes take the original's name (or may have), the operation stops being rollbackable**
 (`staged_write_landing.rs::Landing::original_replaced` notes it on the journal, `NotRollbackableReason::Overwrote`): the
@@ -2384,6 +2454,12 @@ again:
   begins with a volume already gone (a Retry while the NAS is still down) waits before its first step rather than
   failing on it. It announces the wait itself (no probe is registered yet). Only a cancel stops the transfer there;
   every other ending carries on, and a volume still gone fails the first step exactly as before.
+- The start-up steps after the gate, through `through_outages`: the destination folder's `create_directory_all` (copy
+  Phase 0.5 and the cross-volume move's Phase 0; a create the drop cut off but the server made reads as found, which
+  only costs the copy its `dest_dir_is_ours` shortcut) and the copy's free-space query (Phase 2). The gate only catches
+  a volume ALREADY gone; one that went between it and these steps failed the copy with `DeviceDisconnected` on the
+  destination folder before its first file (the live flaky-share soak, 2 of 66 runs under load on the M1, 2026-12-04).
+  Pinned by `volume/copy_outage_tests.rs::a_share_that_drops_as_the_copy_*`.
 - The pre-flight scan (`volume/preflight.rs::scan_volume_sources`), INSIDE the backend's own walk: the scan's boundary
   carries `volume/scan_wait.rs::ScanWait` (`ScanBoundary::waiting_out`), and every read the walk sends (a stat, a
   listing, SMB's pipelined top-level stats as one) asks it after a failure, waits with the operation's budget, Cancel,
@@ -2400,6 +2476,13 @@ again:
 - Every rename aside (`volume/displaced_destination.rs::displace_destination`, a cross-type Overwrite's and a fresh
   compress's displaced publish): the rename the transport cut off is settled by one stat of the aside after the wait
   (`volume/DETAILS.md`, the aside bullets).
+- A same-volume move's renames, top-level (`volume/move_same.rs`) and each merged child (`volume/rename_merge.rs`),
+  through `volume/cut_off_rename.rs::rename_riding_out_drops`: a rename the transport cut off waits, then looks at both
+  ends. Source gone and something at the destination is the rename landing (the name was free, and a rename is atomic);
+  anything else runs it again, which a `force = false` rename makes safe. A look the share refuses ends the item with
+  that answer, and a give-up reads as "Lost the connection". A NAS stalling 30 s on a folder rename used to report a
+  move that had landed as `device_disconnected` (ERR-QYM6X, cmdr-reports#131). Pinned by
+  `volume/move_same_outage_tests.rs`.
 - Outside the transfer engine, the archive edits take the same wait and settle: a remote zip edit's pull, upload, and
   swap (a `StageOverOriginal` landing), and a fresh compress's production, upload, validation, and publish
   (`../archive_edit/DETAILS.md` § "Remote edit: the data-safety contract" and § Compress).
@@ -2407,12 +2490,14 @@ again:
   `through_outages`: every run re-lists and re-stamps before it deletes), and each folder's date stamp
   (`volume/folder_metadata.rs`, through `wait_after_shortfall`, since a backend reports a drop under `apply_metadata` as
   a refused class rather than an error). Both: `volume/DETAILS.md`.
+- A same-volume move's other per-item reads, all re-runnable: the destination folder's create, each item's type probes
+  (`volume/preflight.rs::entry_kind_through_outages`: the source's when no hint reached it, the destination name's, a
+  merged folder's "is the source gone?"), and each rename-merge level's listing (`volume/rename_merge.rs::volume_list`).
+  Pinned by `volume/move_same_outage_tests.rs`.
 
-**Not covered, deliberately.** Trash, the local engines, the instant ops (rename, new folder, new file), and a
-same-volume move's per-item steps: its type probes and renames (`volume/move_same.rs`, `volume/rename_merge.rs`: a
-rename the drop cut off can't be told from one the server refused without a settle of its own). Each fails on an outage
-as it always did. A volume delete has its own wait, which re-checks each entry against its walk before deleting again
-(`../delete/DETAILS.md` § "Waiting out a dropped share"), and a compress's planning walk waits per read
+**Not covered, deliberately.** Trash, the local engines, and the instant ops (rename, new folder, new file). Each fails
+on an outage as it always did. A volume delete has its own wait, which re-checks each entry against its walk before
+deleting again (`../delete/DETAILS.md` § "Waiting out a dropped share"), and a compress's planning walk waits per read
 (`../archive_edit/DETAILS.md` § "The driver, op by op", its compress bullet).
 
 **A landing the drop cut off (`interrupted_landing.rs`, `staged_write_landing_cut_off.rs`).** A rename or a delete whose
@@ -2471,13 +2556,28 @@ give-up at the rename onto the cleared name asks the temp first (`give_up_onto_c
 for a swap): gone with a file of our size at the name is landed, still there is rescued, and a share that can't say
 keeps the record. One that ends a swap after its move aside puts the original back when the share answers, and otherwise
 leaves the aside recorded for the volume's next arrival, whose sweep puts it back (or removes it, once the name holds
-the replacement whole); the temp, never the only copy, goes with the abandoned-write cleanup. ❌ Don't loosen any proof
-to "something is at the name": a file claimed by mistake enters the rollback ledger as ours, and an undo deletes it. No
-mtime check: whether a backend keeps the source's mtime, and at what precision, varies, and the temp's fate already
-proves whose file it is. Pinned at all five safe-replace sites by `volume/swap_outage_tests.rs` (a drop before the move
-aside, after it, at the rename after it on either side, the temp removed with the old bytes at the same size, a stale
-error on the move aside, a give-up, and a cancel whose original the arrival sweep puts back), plus a claimed name's
-stale clearing delete there, and a server-side copy's landing in `volume/strategy_server_side_copy_tests.rs`.
+the replacement whole); the temp, never the only copy, goes with the abandoned-write cleanup. ❗ Every original left at
+its aside this way is named by the operation's failure (`WriteOperationError::OriginalsKeptAside` around its cause) or
+its cancel's `recovered`: `DisplacedDestination::keep_for_arrival` notes it on `WriteOperationState::kept_originals`,
+and each terminal takes them (`recovered_name::take_kept_originals`). Without it the name stayed empty and the failure
+said only "lost the connection" (#1697). Each `RecoveredOriginal` carries a typed `KeptAsideReason`, set where it was
+kept, so the dialog picks its copy without reading the cause: `ReplaceInterrupted` for every original left at its aside
+for the sweep (`keep_for_arrival`, and `DisplacedDestination::restore` when the share doesn't answer), whose copy says
+Cmdr puts it back by itself; `FolderTookName` for one kept beside a taken name under ` (recovered)` (the local
+`keep_as_recovered_sibling`, and `restore`'s refused rename), whose copy says to rename it back. Decision/Why: the
+auto-restore claim holds on every route (the Overwrite swap, the zip edit's remote swap, and the MTP-safe publish all
+set aside through `DisplacedDestination`, recorded with a home in the app's ledger), and the sweep never clobbers: a
+name taken meanwhile keeps the original beside it under ` (recovered)`. ❗ One sub-case reads "the connection dropped"
+though the share answered: a name that refuses both the landing and the put-back (`put_the_original_back`, the
+safe-replace grid's `OrigTakesNothing` arm); its auto-restore advice still holds. Pinned by
+`volume/displaced_destination_tests.rs::{an_original_the_dropped_share_kept_at_its_aside_is_named_as_an_interrupted_replace, an_original_whose_name_a_folder_took_is_named_as_folder_took_name}`,
+`swap_outage_tests.rs`, `archive_edit/remote_outage_tests.rs`, and `copy/copy_failure_tests.rs`. ❌ Don't loosen any
+proof to "something is at the name": a file claimed by mistake enters the rollback ledger as ours, and an undo deletes
+it. No mtime check: whether a backend keeps the source's mtime, and at what precision, varies, and the temp's fate
+already proves whose file it is. Pinned at all five safe-replace sites by `volume/swap_outage_tests.rs` (a drop before
+the move aside, after it, at the rename after it on either side, the temp removed with the old bytes at the same size, a
+stale error on the move aside, a give-up, and a cancel whose original the arrival sweep puts back), plus a claimed
+name's stale clearing delete there, and a server-side copy's landing in `volume/strategy_server_side_copy_tests.rs`.
 
 **A single-shot write the drop cut off.** A write with no temp (`WriteMode::CreateNew` at the final name: SMB's compound
 CREATE+WRITE+FLUSH+CLOSE, which on a fresh connection carries any file up to 512 KiB and on a measured fast link up to
@@ -2825,6 +2925,9 @@ leave it recorded as a landing, ❌ never cleaned).
 - Only the concurrent driver drains its window: the serial path and `move_cross.rs` run one source at a time, and a
   directory's own walker already waits out its leaves on an error (`volume/DETAILS.md` § "One window for the whole
   operation").
+- **Naming: it's the failure drain, ❌ never a "wind-down".** That word already means the cancel's drain and the
+  reversal's `WindDown` (`state/wind_down.rs`), so code, logs, and docs keep the two apart (`FailureDrainAbandoned` vs
+  `WindDownAbandoned`).
 
 **The deadline belongs to whoever asked for the stop** (`copy.rs::drain_deadline(aborting)`): 15 s for a cooperative
 cancel or a failure, because a task that hasn't answered yet might still come back with its own cleanup done; 1 s once

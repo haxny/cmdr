@@ -41,6 +41,7 @@ use super::super::super::types::{
 use super::super::super::wire_paths::{engine_path, engine_paths};
 use super::super::dest_name_index::DestNameIndex;
 use super::super::transfer_driver::{LeafProgressLedger, build_pre_skip_set};
+use super::super::volume_outage::through_outages;
 use super::link_carry::LinkCarry;
 use super::preflight::{scan_volume_sources, sources_in_tree_order};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -589,7 +590,7 @@ const MAX_TRANSFER_CONCURRENCY: usize = 32;
 /// source window and the `merge_ctx.rs::FileWindow` every merge walker copies
 /// through. ❌ Don't give the subtree walk a width of its own — the two would
 /// multiply on the same connection.
-pub(super) fn transfer_concurrency(source: &dyn Volume, dest: &dyn Volume) -> usize {
+pub(crate) fn transfer_concurrency(source: &dyn Volume, dest: &dyn Volume) -> usize {
     let binding_cap = |volume: &dyn Volume| (!volume.operations_are_local()).then(|| volume.max_concurrent_ops());
     // Both local (or both remote): the smaller cap is the honest answer. One of
     // each: only the remote side's cap means anything.
@@ -673,15 +674,11 @@ pub async fn copy_volumes_with_progress(
     let journal_volumes = state.journal_volumes.clone();
 
     // Phase 0: Reject copying a directory into its own descendant on the SAME
-    // volume. `copy_directory_streaming` re-lists each subdirectory live, so a
-    // dest inside the source subtree (e.g. copy `/A` into `/A/sub` on one
-    // share/device) would re-discover and re-copy the files it just wrote —
-    // unbounded recursion that grows the tree until the volume fills (or the
-    // streaming copy overflows its own stack). The local-FS copy path already
-    // rejects this via `validate_destination_not_inside_source`; this brings
-    // the volume path to parity. Cross-DEVICE copies can't hit it (different
-    // path spaces), so the guard only fires when source and dest are the same
-    // volume.
+    // volume (e.g. copy `/A` into `/A/sub` on one share/device), failing closed
+    // on a probe that doesn't answer (`preflight::refuse_destination_inside_source`).
+    // The local-FS copy path rejects this via `validate_destination_not_inside_source`.
+    // Cross-DEVICE copies can't hit it (different path spaces), so the guard
+    // only runs when source and dest are the same volume.
     if Arc::ptr_eq(&source_volume, &dest_volume) {
         // Compared as `Path` compares them: a guard refuses at least what it did.
         let dest_std = std_of(dest_path);
@@ -689,17 +686,9 @@ pub async fn copy_volumes_with_progress(
             let source_std = std_of(source);
             // The copied item lands under `dest_path` (e.g. `/A/sub/A` for
             // source `/A` into dest dir `/A/sub`), so an overlap means
-            // `dest_path` is at or below the source directory.
-            // Only a DIRECTORY source can contain the destination; a file source
-            // can't, and a missing source surfaces later as a per-source copy
-            // error, so `Ok(false)` / `Err(_)` fall through without rejecting.
-            if (*dest_std == *source_std || dest_std.starts_with(&source_std))
-                && matches!(dest_volume.is_directory(source).await, Ok(true))
-            {
-                return Err(WriteFailure::synthetic(WriteOperationError::DestinationInsideSource {
-                    source: failed_path_text(source),
-                    destination: failed_path_text(dest_path),
-                }));
+            // `dest_path` is at or below the source.
+            if *dest_std == *source_std || dest_std.starts_with(&source_std) {
+                super::preflight::refuse_destination_inside_source(state, &dest_volume, source, dest_path).await?;
             }
         }
     }
@@ -722,9 +711,9 @@ pub async fn copy_volumes_with_progress(
     // mirrors the local-FS `ensure_destination_dir` so a copy into a
     // not-yet-existing folder just works on every backend. It runs AFTER the
     // dest-inside-source guard above so we never create a folder inside a
-    // source. A merge into an already-existing dest is a no-op create.
-    let dest_dir_creation = dest_volume
-        .create_directory_all(dest_path)
+    // source. A merge into an already-existing dest is a no-op create. A drop
+    // is waited out (`transfer/DETAILS.md` § the start-up steps after the gate).
+    let dest_dir_creation = through_outages(state, &[&dest_volume], || dest_volume.create_directory_all(dest_path))
         .await
         .map_err(|e| WriteFailure::from_volume(dest_path, PathRole::Destination, e))?;
 
@@ -810,7 +799,12 @@ pub async fn copy_volumes_with_progress(
         TreeLanding::under(&std_of(dest_path), &config.leaves),
     );
     let total_files = preflight.total_files;
+    // Every file of unknown length counts as nothing here, so the space check
+    // below asks only for what it can know (`DETAILS.md` § "A source of
+    // unknown length"); such a file that outgrows the room fails as a full disk
+    // mid-write, its temp gone, never a partial at the real name.
     let total_bytes = preflight.total_bytes;
+    let unknown_length_files = preflight.unknown_length_files.clone();
     let known_directory_paths = preflight.known_directory_paths();
     // Both drivers take sources in the order given, so this is what makes them
     // start in tree order.
@@ -823,8 +817,8 @@ pub async fn copy_volumes_with_progress(
     let mut source_hints = preflight.source_hints;
 
     // Phase 2: Check destination space, where the destination can report it,
-    // unless the person chose to copy anyway (`SpaceShortfall`).
-    let dest_space = dest_space_if_known(&*dest_volume, dest_path)
+    // unless the person chose to copy anyway (`SpaceShortfall`). A drop is waited out.
+    let dest_space = through_outages(state, &[&dest_volume], || dest_space_if_known(&*dest_volume, dest_path))
         .await
         .map_err(|e| WriteFailure::from_volume(dest_path, PathRole::Destination, e))?;
     if config.space_shortfall == SpaceShortfall::Refuse
@@ -870,6 +864,7 @@ pub async fn copy_volumes_with_progress(
         total_bytes,
         progress_interval,
     );
+    leaf_ledger.expect_unknown_length_files(unknown_length_files.iter().cloned());
 
     // The concurrency window and the sequential fallback (F7, for 1-2 file
     // batches where spawning tasks isn't worth it, and backends that return 1
@@ -912,7 +907,8 @@ pub async fn copy_volumes_with_progress(
             total_files,
             0,
             total_bytes,
-        ),
+        )
+        .with_size_estimate(leaf_ledger.size_estimate_now()),
     );
     state.scope().status().update(
         operation_id,
@@ -923,6 +919,7 @@ pub async fn copy_volumes_with_progress(
         0,
         total_bytes,
     );
+    leaf_ledger.publish_size_estimate();
 
     // Bulk-skip pre-known conflicts when the user chose Skip upfront. The FE's
     // `scan_for_conflicts` already found these; without this bulk pass, the
@@ -959,10 +956,7 @@ pub async fn copy_volumes_with_progress(
     let mut bulk_skip_files = 0usize;
     let mut bulk_skip_bytes = 0u64;
     for path in &pre_skip_paths {
-        let size = source_hints
-            .get(path)
-            .map(|h| if h.is_directory { 0 } else { h.size })
-            .unwrap_or(0);
+        let size = source_hints.get(path).and_then(|h| h.size).unwrap_or(0);
         bulk_skip_files += 1;
         bulk_skip_bytes += size;
     }
@@ -973,6 +967,7 @@ pub async fn copy_volumes_with_progress(
     // own prelude using `bulk_skip_files` / `bulk_skip_bytes`).
     if use_concurrent_path && bulk_skip_files > 0 {
         let new_files = files_done_atomic.fetch_add(bulk_skip_files, Ordering::Relaxed) + bulk_skip_files;
+        pre_skip_paths.iter().for_each(|path| leaf_ledger.source_ended(path));
         leaf_ledger.credit_finished(bulk_skip_bytes);
         let new_bytes = leaf_ledger.finished_bytes();
         files_skipped_atomic.fetch_add(bulk_skip_files, Ordering::Relaxed);
@@ -1093,6 +1088,7 @@ pub async fn copy_volumes_with_progress(
             file_window,
             total_files,
             total_bytes,
+            unknown_length_files,
             bulk_skip_files,
             bulk_skip_bytes,
             pre_skip_paths: &pre_skip_paths,
@@ -1262,7 +1258,7 @@ pub async fn copy_volumes_with_progress(
         )
         .await;
         // After the reversal, which is what frees the names they come home to.
-        let recovered = displaced.restore_all(&dest_volume).await;
+        let recovered = displaced.restore_all(&dest_volume, state).await;
 
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
@@ -1287,7 +1283,7 @@ pub async fn copy_volumes_with_progress(
         // Stopped or error: keep completed files. A staged write never leaves a
         // partial at a final name (its temp went with the staged-write cleanup
         // above), so there's nothing at the destination's names to clean.
-        let recovered = displaced.settle_interrupted(&dest_volume).await;
+        let recovered = displaced.settle_interrupted(&dest_volume, state).await;
         if let Some(failure) = copy_error.take() {
             // The failure has to say where the user's entries went, and the
             // new files its stop kept: nothing else in the app tells them one

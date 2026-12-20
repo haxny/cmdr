@@ -95,6 +95,11 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   wiring, and `email-path-probe.test.ts` the daily liveness check, with the D1/env fakes in `cron-test-helpers.ts`.
 - **`user-agent.ts`**: `classifyUaFamily` / `resolveUaFamily`, shared by the download write path and the funnel read
   path so neither area imports the other. It judges a UA against the downloaded file's OS.
+- **`log-watch.ts`**: the error report's `logWatch` section (log storms and third-party error counts): `parseLogWatch`
+  re-checks it field by field at intake (names must be code-shaped, else the entry drops), `logWatchColumn` /
+  `readLogWatchColumn` store it on `error_reports.log_watch` (migration `0034`), and `logWatchLines` renders the "Log
+  storms" and "Third-party errors" lines the digest card and the board card share. Code locations and numbers only,
+  never log text.
 - **`client-os.ts`**: `ClientOs` (`macos` / `windows` / `linux`), `parseClientOs` (the lenient read every intake route
   uses for the app's `os` field), and `osOfRow` (a stored row's OS, falling back to its `os_version` for rows from older
   clients). `src/telemetry/DETAILS.md` § The OS field. `client-os-migration.test.ts` holds migration `0033` to the
@@ -122,7 +127,6 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
 | GET     | `/admin/active-users`          | Bearer token  | Aggregated daily active users by version/arch                                                      |
 | GET     | `/admin/update-activity`       | Bearer token  | Per-day distinct update-enabled installs by version (retained aggregate ∪ today's raw)             |
 | GET     | `/admin/crashes`               | Bearer token  | Aggregated crash data by day/crash site/signal                                                     |
-| GET     | `/admin/heartbeat-dau`         | Bearer token  | Per-day DAU (distinct `anal_id`) + app hours (`uptime_seconds`, an hour per legacy beat)           |
 | GET     | `/admin/funnel`                | Bearer token  | Per-UTC-day acquisition funnel for the last N days (downloads, installs, DAU, D7, signups)         |
 | GET     | `/admin/funnel/countries`      | Bearer token  | The funnel window summed per country (downloads, installs, D7 cohort and retained)                 |
 | GET     | `/admin/feature-usage`         | Bearer token  | Per-feature installs + events over 7d/30d/90d vs active installs (`src/admin/` § Feature usage)    |
@@ -330,16 +334,17 @@ country; `0031_install_country_channel_summary.sql`, the heartbeat's `country` /
 `install_summary` table, both `src/admin/DETAILS.md` § Install summary; `0026_feedback_error_report_id.sql`, the logs a
 feedback message came with, § The reports repo; `0025_feedback_answered_at.sql`, when a feedback message stopped owing a
 reply, § Feedback replies; `0023_card_ratings.sql`, the triage comments the rating job has applied or flagged, § Card
-ratings; `0022_report_outbox.sql`, the report outbox: `error_reports`, `error_report_amendments`, `ops_events`, and
-`issue_number` on crashes and feedback, § The reports repo; `0021_license_adjustments.sql` is the refund and chargeback
-record `/webhook/paddle` keeps beside the ledger (`src/licensing/DETAILS.md` § Refunds);
-`0020_heartbeat_uptime_and_events.sql` is `heartbeat.uptime_seconds` and the `analytics_event` table `/heartbeat` relays
-feature events into; `0017_manual_licenses.sql` is the `source` / `organization_name` / `expires_at` / `revoked_at` /
-`note` columns that turn `license_issuance` into the ledger for hand-issued licenses as well as purchases;
-`0016_feedback_notified_at.sql` is the `feedback.notified_at` column the report digest reads, which also stamps the
-pre-existing rows so the first tick doesn't mail the backlog; `0015_crash_app_fate.sql` adds the nullable `app_fate`
-column the crash email ranks rows by; `0014_downloads_daily_unique.sql` is the distinct-downloader rollup the retention
-sweep writes; `0013_minimize_stored_identifiers.sql` adds `downloads.ua_family` and erases the crash-table IP hashes;
+ratings; `0034_error_report_log_watch.sql`, `error_reports.log_watch` (`log-watch.ts`); `0022_report_outbox.sql`, the
+report outbox: `error_reports`, `error_report_amendments`, `ops_events`, and `issue_number` on crashes and feedback, §
+The reports repo; `0021_license_adjustments.sql` is the refund and chargeback record `/webhook/paddle` keeps beside the
+ledger (`src/licensing/DETAILS.md` § Refunds); `0020_heartbeat_uptime_and_events.sql` is `heartbeat.uptime_seconds` and
+the `analytics_event` table `/heartbeat` relays feature events into; `0017_manual_licenses.sql` is the `source` /
+`organization_name` / `expires_at` / `revoked_at` / `note` columns that turn `license_issuance` into the ledger for
+hand-issued licenses as well as purchases; `0016_feedback_notified_at.sql` is the `feedback.notified_at` column the
+report digest reads, which also stamps the pre-existing rows so the first tick doesn't mail the backlog;
+`0015_crash_app_fate.sql` adds the nullable `app_fate` column the crash email ranks rows by;
+`0014_downloads_daily_unique.sql` is the distinct-downloader rollup the retention sweep writes;
+`0013_minimize_stored_identifiers.sql` adds `downloads.ua_family` and erases the crash-table IP hashes;
 `0012_license_issuance.sql` is the fulfillment record; `0011_crash_panic_message.sql` adds the nullable `panic_message`
 column; `0007_feedback.sql` adds the `feedback` table; `0006_crash_diag_email.sql` adds the nullable `diag_id` + `email`
 columns; `0005_heartbeat.sql` adds the `heartbeat` table). Apply with `wrangler d1 migrations apply TELEMETRY_DB` before
@@ -354,16 +359,20 @@ dataset is `DEVICE_COUNTS` for fair-use monitoring. All other state (license cod
 link codes, blog likes) lives in Cloudflare KV. Short codes never expire (perpetual licenses last forever); subscription
 validity is checked live via the Paddle API.
 
-**Data location (#805).** The `eu`-jurisdiction twins exist: D1 `cmdr-telemetry-eu` (empty until its cutover) and R2
-`cmdr-error-reports-eu` (a full copy, with per-date expiry rules so copied bundles still go 90 days after their ORIGINAL
-upload). A jurisdiction can only be set when a resource is created, so a move is a copy plus a binding switch. The
-switch, its preconditions (Workers Paid before the D1 import, met since 2026-11-05: Workers Free's 100,000 rows written
-a day is account-wide, so importing ~300,000 rows would have stopped the production database for the day), the gap
-reconcile, and the rollback: `docs/notes/eu-data-moves-2026-11.md`. The local-only tool it drives:
-`scripts/eu-move/worker.js` (❌ never deployed). The presign host follows `R2_ERROR_REPORTS_JURISDICTION`, which
-`error-report-bucket-config.test.ts` pins to the binding's `jurisdiction`, and the deploy workflow migrates by binding
-(`TELEMETRY_DB`), so neither keeps pointing at the old resource after a switch. KV and Analytics Engine have no
-jurisdiction and stay on the global network.
+**Data location (#805).** D1 `cmdr-telemetry-eu` and R2 `cmdr-error-reports-eu` live in Cloudflare's `eu` jurisdiction,
+so the stored data stays in the EU, as `/trust` and privacy policy §6 promise. KV (license activation codes) and
+Analytics Engine have no jurisdiction and stay on the global network. A jurisdiction can only be set when a resource is
+created, so a move is a copy plus a binding switch. The move from the unlocked `cmdr-telemetry` and `cmdr-error-reports`
+cut over on 2026-11-05; the old pair was deleted on 2026-12-02 after a check that the EU side held every old row and
+object (the rows it lacked were ones the retention and synthetic-heartbeat sweeps had since removed), with a SQL export
+of the old database kept on David's NAS (`backups/cmdr/cmdr-us-d1-backup-2026-12-02.sql`). The R2 copy got one lifecycle
+rule per copied date prefix (`copied-prod-<date>`), so copied bundles still expire 90 days after their ORIGINAL upload;
+rules for passed dates can go after 2027-02-03. For a future move, the runbook (export, import, `sqlite_sequence` bump,
+gap reconcile, rollback) and its local-only copy tool are in git:
+`git show d34c2fa1c3:docs/notes/eu-data-moves-2026-11.md` and `git show d34c2fa1c3:apps/api-server/scripts/eu-move/`.
+The presign host follows `R2_ERROR_REPORTS_JURISDICTION`, which `error-report-bucket-config.test.ts` pins to the
+binding's `jurisdiction`, and the deploy workflow migrates by binding (`TELEMETRY_DB`), so neither keeps pointing at an
+old resource after a switch.
 
 **Workers types:** there's no `@cloudflare/workers-types` dependency. `wrangler types` generates
 `worker-configuration.d.ts` from `wrangler.toml`, and `tsconfig.json` includes it. Two things come out of that file: the
@@ -661,7 +670,9 @@ predate the outbox), and a positive number is the card. Every three-hour tick ru
 - **Why a job THROWS after a failed filing** (having tried the rest): `runCronJob` turns it into the alarm. "Cards
   aren't reaching the board" must never be quiet. A tripped cap is not a failure; the rest wait for tomorrow.
 - **Why `error_reports` holds the note and the reply-to**: the cron can't read them back out of a zip, and a card's
-  personal comment needs them. The retention sweep deletes the row at the bundle's 90 days.
+  personal comment needs them. `log_watch` is there for the same reason: the card body and the digest show the report's
+  log storms and third-party error counts, which are technical (code locations and numbers), so they go in the BODY,
+  unlike the note. The retention sweep deletes the row at the bundle's 90 days.
 
 **What earns a card.** Everything from a `release` build, hand-written and auto-sent alike. An auto-send flood is what
 the daily cap absorbs: 20 cards per source per UTC day (`gh_issue_count:{source}:{date}` keys in `ERROR_REPORT_META`),
@@ -695,8 +706,9 @@ The stamp travels with the comment, so one mechanism serves every promise: an er
 crash's reply-to carry 90 days, a feedback reply-to carries two years. ❗ Each counts from when the person SENT it
 (`expiryAfter(created_at, days)`), never from when the cron filed the card, which can be days later. Feedback's MESSAGE
 is the exception that proves the split, and it lives in the issue body, because the policy keeps feedback text so it can
-be acted on; only the address expires. A crash's technical facts (panic message, macOS exception, top frames) also go in
-the body: the client redacts them and the policy keeps them indefinitely.
+be acted on; only the address expires. A crash's technical facts (panic message, macOS exception, top frames, or the raw
+stack when no OS-named frames came: `src/telemetry/DETAILS.md` § Crash reports) also go in the body: the client redacts
+them and the policy keeps them indefinitely.
 
 **Feedback with logs is ONE card.** A feedback row's `error_report_id` names the logs the sender included, which the app
 uploads as an ordinary error report right after the feedback (`src/telemetry/DETAILS.md` § In-app feedback).
@@ -834,7 +846,7 @@ ever deletes earlier than promised).
 **What it corrects.** A fresh data dir mints a fresh `anal_` install id, so every instance Cmdr's own tooling launches
 (E2E shards, i18n captures, marketing shots) registered as a brand-new user, on every launch. Through the beta that put
 1,786 phantom installs in the table against 303 real ones: installs over-counted 6x, and roughly 24 phantom daily
-actives a day on `/admin/heartbeat-dau`, which is what the analytics dashboard plots. The app-side fix is the real one
+actives a day in the heartbeat DAU the analytics dashboard plots. The app-side fix is the real one
 (`apps/desktop/src-tauri/src/analytics/DETAILS.md` § "Why an isolated instance must never send"); this sweep is what
 makes the STORED history honest, since the Worker can't tell a robot from a person at intake, only across an install's
 history.

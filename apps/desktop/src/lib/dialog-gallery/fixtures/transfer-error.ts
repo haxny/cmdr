@@ -43,6 +43,15 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     operationType: 'copy',
     error: { type: 'source_not_found', path: LONG_PATH },
   },
+  // A Retry of a move whose first attempt landed while the NAS's connection dropped.
+  source_already_at_destination: {
+    operationType: 'move',
+    error: {
+      type: 'source_already_at_destination',
+      path: '/Volumes/Testnas/media/photos/inbox',
+      destination: '/Volumes/Testnas/media/photos/2026/inbox',
+    },
+  },
   destination_not_found: {
     operationType: 'copy',
     // A share subfolder, the shape this actually shows up in: the destination
@@ -275,6 +284,11 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     operationType: 'copy',
     error: { type: 'connection_interrupted', path: 'smb://testnas.local/media/photos/2026' },
   },
+  // A GPS unit took the whole map file and never confirmed it stored it (ERR-K5BBD).
+  write_not_confirmed: {
+    operationType: 'copy',
+    error: { type: 'write_not_confirmed', path: 'mtp://test-device-1/Garmin/Maps/region-2026.img' },
+  },
   link_needs_consent: {
     operationType: 'copy',
     error: {
@@ -428,6 +442,7 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
         {
           path: '/Volumes/archive/documents/reports/2026-annual-report',
           keptAt: '/Volumes/archive/documents/reports/2026-annual-report (recovered)',
+          reason: 'folderTookName',
         },
       ],
     },
@@ -500,6 +515,22 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       path: '/Users/test_user_11/Downloads/test-archive-2019-2025.zip',
       container: 'archive',
       wrongAttempt: false,
+    },
+  },
+  archive_missing_part: {
+    operationType: 'copy',
+    error: {
+      type: 'archive_missing_part',
+      path: '/Users/test_user_11/Downloads/test-backup.part1.rar/spanning.bin',
+      part: 'test-backup.part2.rar',
+    },
+  },
+  archive_entry_damaged: {
+    operationType: 'copy',
+    error: {
+      type: 'archive_entry_damaged',
+      path: '/Users/test_user_11/Downloads/test-album.zip/03 Track.flac',
+      message: 'Deflate: Failed to decompress due to invalid data.',
     },
   },
 }

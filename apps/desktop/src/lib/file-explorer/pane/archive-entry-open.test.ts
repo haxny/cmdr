@@ -29,7 +29,7 @@ vi.mock('#lib/tauri-commands/file-actions.js', () => {
 })
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: toast.addToast }))
 vi.mock('#lib/intl/messages.svelte.js', () => ({ tString: (key: string) => key }))
-vi.mock('./opening-toast', () => ({ announceOpening: announce.announceOpening, OPENING_TOAST_ID: 'opening-file' }))
+vi.mock('./opening/opening-toast', () => ({ announceOpening: announce.announceOpening, OPENING_TOAST_ID: 'opening-file' }))
 vi.mock('../open-with-copy-bridge', () => ({ raiseNotice: notice.raiseNotice }))
 
 import { OpenCopyRefusedFailure } from '#lib/tauri-commands/file-actions.js'

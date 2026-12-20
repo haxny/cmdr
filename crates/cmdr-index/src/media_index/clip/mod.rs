@@ -21,6 +21,10 @@
 //! - `backend` — the encoder seams: `backend::ClipTextEncoder` (query time) and the
 //!   image encoding folded into the Vision backend's combined `analyze_media`, each with a
 //!   deterministic fake so the pipeline is testable with no model/FFI.
+//! - `pins` — the pinned model: its id, the tower pins, each tower's paths, and the hasher;
+//!   the shared vocabulary under `install` and `identity`.
+//! - `identity` — which model a tower on disk is, and the stamp its embeddings carry
+//!   (its OS component from the `platform` seam).
 //! - [`install`] — on-demand model download + SHA-256 verify + zip unpack + the
 //!   install/loaded gate (distinct from the GGUF two-flag gate — media_index Decision 9).
 //!
@@ -32,9 +36,12 @@
 // and no image tower exists), so nothing in a shipped build encodes through here.
 #[cfg(any(test, all(feature = "playwright-e2e", target_os = "linux")))]
 pub(crate) mod backend;
+pub(crate) mod identity;
 pub mod install;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
+pub(crate) mod pins;
+mod platform;
 pub(crate) mod tokenizer;
 // The lazy per-tower load + reclaim rules. macOS is the only platform that loads a tower,
 // but the rules are platform-neutral, so their tests run everywhere.
@@ -63,7 +70,7 @@ pub(crate) fn current_stamp(data_dir: &Path) -> Option<String> {
     if !super::gate::semantic_search_enabled() {
         return None;
     }
-    install::installed_stamp(data_dir)
+    identity::installed_stamp(data_dir)
 }
 
 /// Tokenize `query` and encode it to a CLIP text embedding via the text tower — the
@@ -89,30 +96,21 @@ pub fn encode_text_query(query: &str) -> Result<Vec<f32>, ClipError> {
 /// `analyze_media`, which is itself macOS-only, so off macOS there is neither a tower
 /// to reach nor anything to reach it.
 #[cfg(target_os = "macos")]
-pub(crate) fn encode_image_pixels(pixels: Vec<f32>) -> Result<Vec<f32>, ClipError> {
-    macos::encode_image(pixels)
+pub(crate) fn encode_image_pixels(pixels: Vec<f32>, stamp: &str) -> Result<Vec<f32>, ClipError> {
+    macos::encode_image(pixels, stamp)
 }
 
 /// A typed CLIP failure. Never string-matched for classification:
 /// a caller branches on the variant, not the message.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum ClipError {
     /// The CLIP model isn't installed (or failed to load), so no encoding is possible.
+    #[error("CLIP model is not available")]
     NotAvailable,
     /// The Core ML model load/compile failed.
+    #[error("CLIP model load failed: {0}")]
     Load(String),
     /// A prediction (text or image encode) failed.
+    #[error("CLIP prediction failed: {0}")]
     Predict(String),
 }
-
-impl std::fmt::Display for ClipError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            ClipError::NotAvailable => write!(f, "CLIP model is not available"),
-            ClipError::Load(m) => write!(f, "CLIP model load failed: {m}"),
-            ClipError::Predict(m) => write!(f, "CLIP prediction failed: {m}"),
-        }
-    }
-}
-
-impl std::error::Error for ClipError {}

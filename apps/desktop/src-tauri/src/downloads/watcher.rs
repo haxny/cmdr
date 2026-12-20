@@ -78,24 +78,15 @@ pub struct DownloadDetectedEvent {
 }
 
 /// Errors when starting the watcher.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum WatcherError {
     /// `notify-debouncer-full` couldn't build a debouncer.
+    #[error("Failed to create downloads debouncer: {0}")]
     Debouncer(notify::Error),
     /// `Debouncer::watch` failed to attach to the resolved Downloads dir.
+    #[error("Failed to watch Downloads dir: {0}")]
     Watch(notify::Error),
 }
-
-impl std::fmt::Display for WatcherError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Debouncer(e) => write!(f, "Failed to create downloads debouncer: {e}"),
-            Self::Watch(e) => write!(f, "Failed to watch Downloads dir: {e}"),
-        }
-    }
-}
-
-impl std::error::Error for WatcherError {}
 
 /// Resolve the Downloads directory: `dirs::download_dir()` with a `$HOME/Downloads` fallback.
 ///
@@ -552,10 +543,8 @@ fn build_payload(path: &Path, downloads_root: &Path) -> DownloadDetectedEvent {
 /// found or `root` is missing.
 pub(crate) fn scan_latest(root: &Path) -> Option<PathBuf> {
     let mut best: Option<(PathBuf, SystemTime)> = None;
-    for entry in walkdir::WalkDir::new(root)
+    for entry in cmdr_fs::dir_read::walk(root)
         .max_depth(SCAN_MAX_DEPTH)
-        .follow_links(false)
-        .into_iter()
         .filter_map(Result::ok)
     {
         let path = entry.path();

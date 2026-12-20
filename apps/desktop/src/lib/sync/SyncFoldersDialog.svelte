@@ -16,7 +16,7 @@
     import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
     import { getShowHiddenFiles } from '#lib/settings/reactive-settings.svelte.js'
     import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
-    import { openInEditorOrExplain } from '#lib/file-explorer/pane/editor-open.js'
+    import { openInEditorOrExplain } from '#lib/file-explorer/pane/opening/editor-open.js'
     import { copyToClipboard, quickLookOpen } from '#lib/tauri-commands/index.js'
     import SyncOptionsStrip from './SyncOptionsStrip.svelte'
     import SyncFilterBar from './SyncFilterBar.svelte'

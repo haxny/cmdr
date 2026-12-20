@@ -12,7 +12,7 @@ members = [
   "crates/cmdr-http",
   "crates/cmdr-index",
   "crates/cmdr-listing",
-  "crates/cmdr-listing-wasm",
+  "crates/cmdr-demo",
   "crates/cmdr-local",
   "crates/cmdr-media-meta",
   "crates/cmdr-menu",
@@ -40,15 +40,25 @@ members = [
   "crates/index-query",
   "crates/operation-log-dump",
 ]
-exclude = ["benchmarks/smb", "vendor/notify", "vendor/rc-zip", "vendor/tauri-plugin-store"]
+exclude = [
+  "benchmarks/smb",
+  "vendor/notify",
+  "vendor/rc-zip",
+  "vendor/rfd",
+  "vendor/tauri-plugin-playwright",
+  "vendor/tauri-plugin-store",
+]
 resolver = "2"
+
+[workspace.dependencies]
+thiserror = "2.0.21"
 
 # Third-party crates we patch, each identical to its crates.io release apart from the fix, which
 # its `vendor/<crate>/CMDR-PATCH.md` lists. `desktop-rust-vendor-patch-applied` fails when a bump
 # past the vendored version makes cargo resolve crates.io again.
 [patch.crates-io]
-# Built on `zstd` 0.14, clearing the 0.13 line's RustSec advisories (RUSTSEC-2026-0391,
-# 0395–0406), which no rc-zip release has moved off yet.
+# Decodes zip's zstd entries through the pure-Rust `ruzstd`, so no C libzstd (nor the
+# RUSTSEC-2026-0391 and 0395–0406 its 0.13 line carries) ships with `cmdr-archive`.
 rc-zip = { path = "vendor/rc-zip" }
 # `Store::save` writes a synced temp file and renames it over the store, so a crash mid-save
 # can't leave `settings.json`, `shortcuts.json`, or `license.json` truncated (#461), and it
@@ -58,6 +68,14 @@ tauri-plugin-store = { path = "vendor/tauri-plugin-store" }
 # (a `Flag::Rescan` event, a `Remove` of the root), where 8.2.2 dropped both silently (#1128,
 # #1330). notify 9.0 ships the same fix; drop this with that bump.
 notify = { path = "vendor/notify" }
+# The E2E-only Playwright bridge (`playwright-e2e` feature) on gtk 0.19 / webkit2gtk 3, so it
+# resolves next to Tauri 2.13 (both gtk lines link `gtk-3`). Upstream PR
+# srsholmes/tauri-playwright#17 makes the same change; drop this when a release carries it.
+tauri-plugin-playwright = { path = "vendor/tauri-plugin-playwright" }
+# The file dialogs' Save panel filters by extension when `UTType` is missing (macOS 10.15,
+# where the app weak-links UniformTypeIdentifiers), where 0.18.0 would panic. Drop this
+# when an rfd release carries the fallback (`vendor/rfd/CMDR-PATCH.md`).
+rfd = { path = "vendor/rfd" }
 
 # Optimized builds cross crate boundaries. Cargo's default (`lto = false`,
 # `codegen-units = 16`) inlines only `#[inline]` and generic functions between
@@ -91,8 +109,8 @@ lto = false
 debug-assertions = false
 overflow-checks = false
 
-# The browser demo's listing engine (`crates/cmdr-listing-wasm`, built by
-# `scripts/build-listing-wasm.sh`): every byte is a download, so it trades build
+# The browser demo's engines (`crates/cmdr-demo`, built by
+# `scripts/build-demo-wasm.sh`): every byte is a download, so it trades build
 # time for size. Nothing native builds with it.
 [profile.wasm-release]
 inherits = "release"
@@ -150,6 +168,18 @@ opt-level = 3
 # The generic PBKDF2-over-HMAC is monomorphized in `cocoon`, so it needs the flag too.
 [profile.dev.package.cocoon]
 opt-level = 3
+# RAR 4's key derivation (`cmdr-archive`'s `rar/crypto.rs`): 2^18 SHA-1 rounds per salt, through
+# `sha1`'s raw compression function (RAR 5's rides `sha2`'s, above). Unoptimized, every encrypted
+# RAR 4 fixture the golden tests open cost seconds.
+[profile.dev.package.sha1]
+opt-level = 3
+# The archive decoders and the AES under encrypted RAR/7z/zip entries. Unoptimized, the RAR golden
+# tests (which decode and decrypt every fixture) ran past nextest's cap on the M1 CI runner under load
+# (2026-11-29); like the hashes above, they're leaf crates, so the flag costs little rebuild time.
+[profile.dev.package.compcol]
+opt-level = 3
+[profile.dev.package.aes]
+opt-level = 3
 
 # The scrypt key derivation under restic repo unlocks, likewise: deliberately expensive, and unoptimized
 # about 8 s per unlock, so every test that opens a repo crawled (the `cmdr-restic` suite went 24 s -> 0.6 s;
@@ -186,8 +216,10 @@ unused = { level = "deny", priority = -1 }
 # Redundant path prefixes (`std::path::Path` where `Path` is already imported).
 unused_qualifications = "warn"
 # `cfg(kani)` is set only when `cargo kani` builds the Kani proofs, so every
-# other build skips them (`docs/tooling/testing.md` § "Kani proofs").
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+# other build skips them (`docs/tooling/testing.md` § "Kani proofs"). `cargo fuzz`
+# sets `cfg(fuzzing)`, and the generated-sequences fuzz build adds
+# `cfg(tokio_unstable)` to seed tokio's RNG (`crates/cmdr-operations/src/fuzzing/DETAILS.md`).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)", "cfg(fuzzing)", "cfg(tokio_unstable)"] }
 
 [workspace.lints.clippy]
 # Use the `log::*` macros, so error-report bundles capture the context.

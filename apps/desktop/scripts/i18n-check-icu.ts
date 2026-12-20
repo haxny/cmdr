@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * ICU VALIDITY check (i18n maintenance): ERROR class.
  *
@@ -25,12 +24,13 @@
  * this rule is about a catalog's own syntax, not about how a translation stands
  * against its source, so the base catalog is subject to it as much as any locale.
  *
- * Run: `pnpm i18n:check-icu` (desktop) or `node scripts/i18n-check-icu.ts`.
- * Pass `--messages-root <dir>` to point at a fixture (used by the tests).
+ * Library module invoked by `i18n-check-catalogs.ts` and `i18n-check-locale.ts`.
  */
 
-import { parseMessage, isRawKey } from './i18n-catalog-lib.ts'
-import { EXIT_ERROR, runLocaleCheck } from './i18n-locale-check-lib.ts'
+import { parseMessage, isRawKey, platformBranches } from './i18n-catalog-lib.ts'
+import { isNativeKey } from './gen-native-strings-lib.ts'
+import { hasRawPlural, parseRawPlurals } from '../src/lib/intl/raw-plural.ts'
+import { runLocaleCheck } from './i18n-locale-check-lib.ts'
 import type { LocaleCheckOptions } from './i18n-locale-check-lib.ts'
 
 /**
@@ -44,14 +44,43 @@ export function icuError(key: string, localeValue: string): string | null {
   if (isRawKey(key)) {
     // No ICU engine on this path, so `''` is not an escape, it's two apostrophes
     // on screen (in the real macOS menu bar, for the native families).
-    return localeValue.includes("''")
-      ? "ICU-doubled apostrophe ('') in a raw value: nothing collapses it here, so it renders as two apostrophes; write a single '"
-      : null
+    if (localeValue.includes("''")) {
+      return "ICU-doubled apostrophe ('') in a raw value: nothing collapses it here, so it renders as two apostrophes; write a single '"
+    }
+    return rawPluralError(key, localeValue)
   }
   const r = parseMessage(localeValue)
   if (r.ok) return null
   // Collapse newlines so a multi-line parser message stays on one finding line.
   return `invalid ICU: ${(r.error ?? 'parse failed').replace(/\s+/g, ' ').trim()}`
+}
+
+/** Anything that looks like it means a plural or an ordinal, however it's spaced: what a malformed block starts with. */
+const LOOSE_PLURAL_OPENER = /\{\s*[A-Za-z]\w*\s*,\s*(plural|selectordinal)\s*,/g
+/** A block's canonical opener, as the runtime reads it. */
+const CANONICAL_PLURAL_OPENER = /\{[a-zA-Z][a-zA-Z0-9]*, plural, /g
+
+/**
+ * What's wrong with a raw value's `{name, plural, …}` blocks (`src/lib/intl/raw-plural.ts`), or `null`. Each platform
+ * branch is read on its own, since a plural may sit inside one. A native key (`menu.*` and the rest Rust draws) may
+ * carry none: Rust's `menu_t` has no plural resolver, so the block would render as written.
+ */
+function rawPluralError(key: string, value: string): string | null {
+  for (const { text } of platformBranches(value)) {
+    const loose = text.match(LOOSE_PLURAL_OPENER)?.length ?? 0
+    if (loose === 0) continue
+    if (isNativeKey(key)) {
+      return 'a plural block in a native (Rust-drawn) string: nothing resolves it there, so it renders as written; use a counted-label form'
+    }
+    if (/'[{}<>]/.test(text)) {
+      return "a ' right before a brace in a raw plural: the block reader takes it for ICU quoting and loses the brace; reword or use ’"
+    }
+    const canonical = text.match(CANONICAL_PLURAL_OPENER)?.length ?? 0
+    if (canonical !== loose || !hasRawPlural(text) || parseRawPlurals(text) === null) {
+      return 'malformed raw plural block: write `{count, plural, one {…} other {…}}` in canonical spelling (one space after each comma), with an `other` branch, CLDR category or `=N` selectors only, no repeats, and no plural (or `selectordinal`) inside a branch'
+    }
+  }
+  return null
 }
 
 /**
@@ -75,16 +104,4 @@ export function runIcuCheck(opts: LocaleCheckOptions = {}): number {
       }
     },
   })
-}
-
-// Run as a CLI (not when imported by tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const rootFlag = process.argv.indexOf('--messages-root')
-  const messagesRoot = rootFlag !== -1 ? process.argv[rootFlag + 1] : undefined
-  try {
-    process.exit(runIcuCheck({ messagesRoot }))
-  } catch (err) {
-    console.error(`Couldn't run the message-syntax check: ${err instanceof Error ? err.message : String(err)}`)
-    process.exit(EXIT_ERROR)
-  }
 }

@@ -12,11 +12,11 @@ use crate::test_fixtures::{
 use cmdr_fs::rt::Runtime;
 use cmdr_fs::testing::TestDir;
 
-fn bytes_source(bytes: Vec<u8>) -> Arc<dyn ArchiveByteSource> {
+pub(super) fn bytes_source(bytes: Vec<u8>) -> Arc<dyn ArchiveByteSource> {
     Arc::new(BytesSource::new(bytes))
 }
 
-fn parse(bytes: &[u8]) -> Result<ArchiveIndex, ArchiveError> {
+pub(super) fn parse(bytes: &[u8]) -> Result<ArchiveIndex, ArchiveError> {
     let src = BytesSource::new(bytes.to_vec());
     ArchiveIndex::parse(Arc::new(src), ArchiveFormat::Zip, None)
 }
@@ -25,7 +25,7 @@ fn names(index: &ArchiveIndex, dir_path: &str) -> Vec<String> {
     index.list(dir_path).unwrap().into_iter().map(|n| n.name).collect()
 }
 
-async fn read_all(reader: &mut ArchiveEntryReader) -> Result<(Vec<u8>, Vec<usize>), ArchiveError> {
+pub(super) async fn read_all(reader: &mut ArchiveEntryReader) -> Result<(Vec<u8>, Vec<usize>), ArchiveError> {
     let mut data = Vec::new();
     let mut chunk_sizes = Vec::new();
     while let Some(chunk) = reader.next_chunk().await {
@@ -446,7 +446,7 @@ async fn streams_large_entry_in_bounded_chunks() {
     let src = bytes_source(zip);
 
     let mut reader = index.open_read("big.bin", src, None, &Runtime::current()).unwrap();
-    assert_eq!(reader.total_size(), content.len() as u64);
+    assert_eq!(reader.total_size(), Some(content.len() as u64));
 
     let (data, chunk_sizes) = read_all(&mut reader).await.unwrap();
     assert_eq!(data, content, "decompressed content must match");
@@ -466,26 +466,6 @@ async fn reads_stored_entry_bytes_exactly() {
     let src = bytes_source(zip);
 
     let mut reader = index.open_read("plain.txt", src, None, &Runtime::current()).unwrap();
-    let (data, _) = read_all(&mut reader).await.unwrap();
-    assert_eq!(data, content);
-}
-
-#[tokio::test]
-async fn reads_zstd_compressed_entry() {
-    // Method 93: rc-zip's zstd decoder, the one the vendored rc-zip moved onto
-    // `zstd` 0.14 (`vendor/rc-zip/CMDR-PATCH.md`).
-    let content: Vec<u8> = (0..200_000).map(|i| (i % 251) as u8).collect();
-    let zip = build_zip(&[FixtureFile {
-        method: ::zip::CompressionMethod::Zstd,
-        ..deflated("data.bin", content.clone())
-    }]);
-    let method = u16::from_le_bytes([zip[8], zip[9]]);
-    assert_eq!(method, 93, "the fixture's local header must name zstd");
-    assert!(zip.len() < content.len() / 10, "the entry must actually be compressed");
-    let index = parse(&zip).unwrap();
-    let src = bytes_source(zip);
-
-    let mut reader = index.open_read("data.bin", src, None, &Runtime::current()).unwrap();
     let (data, _) = read_all(&mut reader).await.unwrap();
     assert_eq!(data, content);
 }
@@ -670,4 +650,21 @@ fn cache_reports_a_typed_error_for_a_non_archive_file() {
     let cache = ArchiveIndexCache::new();
     let err = cache.index_for_local(&path, ArchiveFormat::Zip, None).unwrap_err();
     assert!(matches!(err, ArchiveError::NotAnArchive), "got {err:?}");
+}
+
+/// The view an edit replacing a hiding FILE plans against: without that file,
+/// what it hid shows as a folder's contents; with it, the tree hides them.
+#[test]
+fn a_zip_without_a_file_shows_what_the_file_hid() {
+    let bytes = build_zip(&[stored("notes", "the file"), stored("notes/hidden.txt", "hidden")]);
+    let index = parse(&bytes).expect("parses");
+    assert_eq!(index.is_directory("notes"), Some(false));
+    assert!(!index.exists("notes/hidden.txt"));
+
+    let revealed = index
+        .zip_without_files(&BytesSource::new(bytes), &["notes".to_string()])
+        .expect("parses again");
+
+    assert_eq!(revealed.is_directory("notes"), Some(true));
+    assert!(revealed.exists("notes/hidden.txt"));
 }

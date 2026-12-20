@@ -227,6 +227,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "透過「伺服器」連線",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "開啟 SMB 設定",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -516,6 +520,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, other {{countText} 部伺服器，網路功能已停用}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {網路功能已停用，手動加入伺服器後才能看到它們。你隨時可以到<settingsLink>設定</settingsLink>開啟網路功能。} linuxGnome {網路功能已停用，手動加入伺服器後才能看到它們。你隨時可以到<settingsLink>偏好設定</settingsLink>開啟網路功能。} linuxKde {網路功能已停用，手動加入伺服器後才能看到它們。你隨時可以到<settingsLink>設定 Cmdr</settingsLink> 開啟網路功能。} other {網路功能已停用，手動加入伺服器後才能看到它們。你隨時可以到<settingsLink>設定</settingsLink>開啟網路功能。}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "還沒有伺服器。按 F7 就能加入一部伺服器。",
   "@fileExplorer.network.servers.emptyList": {
@@ -1053,10 +1061,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "「{fileName}」在一個有密碼保護的封存檔裡。請先把它複製到一個資料夾（Cmdr 會問你密碼），再用 {appName} 開啟。",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "無法把「{fileName}」從封存檔裡取出來，所以沒辦法用 {appName} 開啟。這個封存檔可能已損壞，或用了 Cmdr 讀不了的格式。",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1213,6 +1217,10 @@
   "fileExplorer.list.rowKind.archive": "封存檔",
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
+  },
+  "fileExplorer.list.rowArchivePart": "分卷封存檔的一部分",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "修改日期 {date}",
   "@fileExplorer.list.rowModified": {
@@ -1727,6 +1735,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "這個檔案太大（{sizeText}），無法使用快速查看（目前上限：{limitText}）。",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "先把檔案解壓縮出來再查看，或到「設定」調高 {limitText} 的上限。",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "先把檔案複製到這部 Mac 上的資料夾再預覽，或到「設定」調高 {limitText} 的上限。",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "編輯上限",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "關閉",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "喜好項目",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1895,9 +1923,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "「..」帶你來到了 {server} 的共享資料夾。如果你希望共享資料夾的最上層資料夾就停在最上層，可以在這裡關閉這個功能。之後也隨時可以從卷宗切換器裡這個共享資料夾的選單更改。",
+  "fileExplorer.shareParentRow.hint": "「..」帶你來到了 {server} 的共享資料夾。不想在這裡看到「..」？在下面關閉它，或隨時到卷宗切換器裡這個共享資料夾的選單關閉。",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "為這個共享資料夾關閉",
   "@fileExplorer.shareParentRow.turnOffForShare": {

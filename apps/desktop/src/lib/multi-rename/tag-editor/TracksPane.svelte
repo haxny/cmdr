@@ -12,7 +12,7 @@
      */
     import { onMount, tick, type Snippet } from 'svelte'
     import { loadTagTrackColumns, saveTagTrackColumns } from '#lib/app-status-store.js'
-    import { classifySelectionKey } from '#lib/file-explorer/pane/selection-keys.js'
+    import { classifySelectionKey } from '#lib/file-explorer/pane/input/selection-keys.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatInteger } from '#lib/intl/number-format.js'

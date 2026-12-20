@@ -71,9 +71,9 @@ import type {
   WriteOperationPhase,
   WriteOperationError,
 } from '#lib/file-explorer/types.js'
-import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialog-props.js'
+import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 import type { ProgressAtStop, WriteCompleteEvent } from '#lib/tauri-commands/index.js'
-import type { OperationRow, ProgressStep, RollbackSupport } from '#lib/ipc/bindings.js'
+import type { OperationRow, ProgressStep, RollbackSupport, SizeEstimate } from '#lib/ipc/bindings.js'
 import { pluralize } from '#lib/utils/pluralize.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -93,7 +93,7 @@ export interface TransferProgressStateConfig extends TransferStartConfig {
    *
    *  The view is otherwise identical. What differs sits with the PARENT, which
    *  has no birth context for an adopted operation and must not run a pane tail
-   *  against it (`../../file-explorer/pane/dialog-state.svelte.ts`). */
+   *  against it (`../../file-explorer/pane/dialogs/dialog-state.svelte.ts`). */
   adoptOperationId?: string
   /** Whether a COMPLETED operation keeps the view open on its done state
    *  ("Keep the progress window open when a file operation finishes"), asked at
@@ -993,6 +993,11 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
      *  what's done and gives no countdown (ERR-BGEKC). */
     get outgrewTotals(): boolean {
       return session()?.progress?.outgrewTotals ?? false
+    },
+    /** Set while a file's length is unknown (a single `.gz`): the bytes
+     *  written beside a bar that runs on the compressed bytes read. */
+    get sizeEstimate(): SizeEstimate | null {
+      return session()?.progress?.sizeEstimate ?? null
     },
     get isCancelling(): boolean {
       return session()?.cancelling ?? false

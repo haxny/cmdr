@@ -229,6 +229,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "Se connecter depuis Serveurs",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "Ouvrir les réglages SMB",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -519,6 +523,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} serveur, réseau désactivé} many {{countText} serveurs, réseau désactivé} other {{countText} serveurs, réseau désactivé}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {Le réseau étant désactivé, ajoutez vos serveurs manuellement pour les voir. Vous pouvez activer le réseau à tout moment dans les <settingsLink>Paramètres</settingsLink>.} linuxGnome {Le réseau étant désactivé, ajoutez vos serveurs manuellement pour les voir. Vous pouvez activer le réseau à tout moment dans les <settingsLink>Préférences</settingsLink>.} linuxKde {Le réseau étant désactivé, ajoutez vos serveurs manuellement pour les voir. Vous pouvez activer le réseau à tout moment dans <settingsLink>« Configurer Cmdr »</settingsLink>.} other {Le réseau étant désactivé, ajoutez vos serveurs manuellement pour les voir. Vous pouvez activer le réseau à tout moment dans les <settingsLink>Réglages</settingsLink>.}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "Aucun serveur pour l’instant. Appuyez sur F7 pour en ajouter un.",
   "@fileExplorer.network.servers.emptyList": {
@@ -1056,10 +1064,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "« {fileName} » se trouve dans une archive protégée par un mot de passe. Copiez d’abord le fichier dans un dossier (Cmdr vous demandera le mot de passe), puis ouvrez-le dans {appName}.",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Impossible d’extraire « {fileName} » de son archive pour l’ouvrir dans {appName}. L’archive est peut-être endommagée ou utilise un format que Cmdr ne sait pas lire.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1220,6 +1224,10 @@
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36",
     "sameAsSourceJustification": "French writes a zip or tar file as « archive » too: the fr ruling for the archive concept in docs/i18n/fr/terms.json is « archive »."
+  },
+  "fileExplorer.list.rowArchivePart": "partie d’une archive en plusieurs parties",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "modifié : {date}",
   "@fileExplorer.list.rowModified": {
@@ -1736,6 +1744,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "Ce fichier est trop volumineux ({sizeText}) pour Coup d’œil (limite actuelle : {limitText}).",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "Extrayez d’abord le fichier pour le consulter, ou augmentez la limite de {limitText} dans les Réglages.",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Copiez d’abord le fichier dans un dossier de ce Mac pour en afficher l’aperçu, ou augmentez la limite de {limitText} dans les Réglages.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "Modifier la limite",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "Ignorer",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "Favoris",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1908,9 +1936,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "« .. » a ouvert la liste des partages du serveur {server}. Si vous préférez que le dossier racine du partage se comporte comme un dossier racine, désactivez « .. » ici. Vous pouvez changer ce choix à tout moment dans le menu du partage, dans le sélecteur de volume.",
+  "fileExplorer.shareParentRow.hint": "« .. » a ouvert la liste des partages du serveur {server}. Vous ne voulez pas de « .. » ici ? Désactivez-le ci-dessous, ou à tout moment dans le menu du partage, dans le sélecteur de volume.",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "Désactiver pour ce partage",
   "@fileExplorer.shareParentRow.turnOffForShare": {
@@ -2250,7 +2278,7 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {L’indexation des lecteurs est désactivée dans les Paramètres, donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation du disque ».} linuxGnome {L’indexation est désactivée dans les Préférences, donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation du disque ».} linuxKde {L’indexation est désactivée dans « Configurer Cmdr », donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation du disque ».} other {L’indexation est désactivée dans les Réglages, donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation du disque ».}}",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {L’indexation des lecteurs est désactivée dans les Paramètres, donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation des lecteurs ».} linuxGnome {L’indexation est désactivée dans les Préférences, donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation du disque ».} linuxKde {L’indexation est désactivée dans « Configurer Cmdr », donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation du disque ».} other {L’indexation est désactivée dans les Réglages, donc Cmdr n’indexe pas {name}. Activez-la dans « Indexation > Indexation du disque ».}}",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
     "sourceHash": "e91977e"
   },
@@ -2262,7 +2290,7 @@
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
     "sourceHash": "76cf912"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "{platform, select, windows {L’indexation est désactivée dans les Paramètres. Activez-la dans « Indexation > Indexation du disque », et ce lecteur reprendra là où il s’était arrêté.} linuxGnome {L’indexation est désactivée dans les Préférences. Activez-la dans « Indexation > Indexation du disque », et ce disque reprendra là où il s’était arrêté.} linuxKde {L’indexation est désactivée dans « Configurer Cmdr ». Activez-la dans « Indexation > Indexation du disque », et ce disque reprendra là où il s’était arrêté.} other {L’indexation est désactivée dans les Réglages. Activez-la dans « Indexation > Indexation du disque », et ce disque reprendra là où il s’était arrêté.}}",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "{platform, select, windows {L’indexation est désactivée dans les Paramètres. Activez-la dans « Indexation > Indexation des lecteurs », et ce lecteur reprendra là où il s’était arrêté.} linuxGnome {L’indexation est désactivée dans les Préférences. Activez-la dans « Indexation > Indexation du disque », et ce disque reprendra là où il s’était arrêté.} linuxKde {L’indexation est désactivée dans « Configurer Cmdr ». Activez-la dans « Indexation > Indexation du disque », et ce disque reprendra là où il s’était arrêté.} other {L’indexation est désactivée dans les Réglages. Activez-la dans « Indexation > Indexation du disque », et ce disque reprendra là où il s’était arrêté.}}",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
     "sourceHash": "90d82ab"
   },

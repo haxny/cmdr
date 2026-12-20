@@ -12,8 +12,8 @@ Reusable components (Ark UI backs the complex ones).
 - `cmdr-menu` menus: `MenuBar`, `ContextMenu`, `MainMenuButton` over `command-menu/` (`menu-layout.ts` picks which);
   `keyboard-cues.ts`. DETAILS § Command menus.
 - The primitives (`Icon`, `Spinner`, `Button`, `ColumnList`, form controls, `Select`, `Combobox`, text fields,
-  `ShortcutChip`, `InfoTip`, `CloseButton`, `CopyButton`, `StatusGlyph` (❌ never focusable), `toast/`) are catalogued
-  in DETAILS § Key files. `ToggleGroup` is segmented, ≠ `RadioGroup`; Tooltip is the sibling `../tooltip/tooltip.ts`.
+  `KeyValueList`, `ShortcutChip`, `InfoTip`, `CloseButton`, `CopyButton`, `StatusGlyph` (❌ never focusable), `toast/`):
+  DETAILS § Key files. `ToggleGroup` is segmented, ≠ `RadioGroup`; Tooltip is the sibling `../tooltip/tooltip.ts`.
 
 ## Must-knows
 
@@ -38,7 +38,7 @@ Reusable components (Ark UI backs the complex ones).
 - **Looks are tokens** (`app-controls*.css`, by `data-look`): `src/DETAILS.md` § Control look tokens.
 - **Dialog scrollers reserve their gutter**, minus `--spacing-scrollbar-width` (#889). DETAILS § Scrollbar gutters.
 - **A button's key is `Button`'s `keyHint`**, ❌ never a chip in its content (`cmdr/key-hint-via-button-prop`).
-- **Don't restyle `.btn-*` colors from a scoped feature component** (`scripts/check-btn-restyle`; one-offs need
+- **Don't restyle `.btn-*` colors from a scoped feature component** (`pnpm check btn-restyle`; one-offs need
   `/* allowed-btn-restyle: <reason> */`). `LinkButton` is the ONLY `cursor: pointer` opt-in.
 - **Per-component traps.** Each has its own section in `DETAILS.md`:
   - `Tooltip`: keep BOTH detached-trigger guards (`destroy()` cancels the timer, `showTooltip` / `positionTooltip` bail

@@ -10,18 +10,20 @@ use cmdr_fs::log_error::{ErrorLogText, ErrorText, write_plain};
 use cmdr_fs::log_private::LogPrivate;
 use rc_zip::error::{Error as RcZipError, FormatError};
 
-/// A failure while parsing or reading a zip archive.
+use super::damage::DamagedStream;
+
+/// A failure while parsing or reading an archive, in any format.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArchiveError {
-    /// The bytes are not a zip archive at all: no end-of-central-directory
-    /// record was found. This is what feeding a RAR/7z/plain file to the zip
-    /// reader produces (magic-byte format detection is the routing layer's job,
-    /// not ours).
+    /// The bytes are not an archive of the format asked for at all: a zip with
+    /// no end-of-central-directory record, a RAR without its signature. This is
+    /// what feeding a 7z or a plain file to the zip reader produces (magic-byte
+    /// format detection is the routing layer's job, not ours).
     NotAnArchive,
 
-    /// The archive is a zip, but its central directory (or an entry header) is
-    /// corrupt or truncated: a real EOCD was found but the structure past it
-    /// didn't parse, or the file ended mid-record.
+    /// The archive is of its format, but its directory or an entry header is
+    /// corrupt or truncated: a zip's EOCD was found but the structure past it
+    /// didn't parse, a RAR header failed its CRC, or the file ended mid-record.
     Corrupt(String),
 
     /// The requested entry is encrypted and no password is available to decrypt
@@ -36,12 +38,6 @@ pub enum ArchiveError {
     /// verifier) and 7z, and late (end-of-stream CRC mismatch) for legacy
     /// ZipCrypto, whose 1-byte open check false-accepts ~1/256 of wrong passwords.
     WrongPassword,
-
-    /// The entry (or a RAR's headers) is encrypted with a cipher this build can
-    /// detect but never decrypt, so no password would help: RAR, whose
-    /// libarchive reader has no decryption at all. Distinct from
-    /// [`Self::Encrypted`] so the volume layer rejects it instead of prompting.
-    EncryptedUnsupported,
 
     /// The archive is a valid zip but uses something we can't handle: a
     /// compression method this build doesn't decode, or an unsupported LZMA
@@ -61,6 +57,12 @@ pub enum ArchiveError {
     /// The requested inner path resolves to a directory, not a readable file.
     IsADirectory(String),
 
+    /// A later part of a multi-volume archive isn't beside the first one: the
+    /// payload is the missing part's file name. A file whose headers start in
+    /// that part would be silently absent from a partial listing, so the whole
+    /// listing (or the read that needed the part) fails with it.
+    MissingVolume(String),
+
     /// The underlying byte source failed (dead mount, read error, permission). A parent
     /// volume's typed error stays typed in the detail, so a log line marks its path.
     Io(ErrorDetail),
@@ -77,13 +79,10 @@ impl ErrorLogText for ArchiveError {
     fn write_log_text(&self, out: &mut ErrorText<'_>) -> std::fmt::Result {
         use std::fmt::Write as _;
         match self {
-            Self::NotAnArchive => out.write_str("not a zip archive"),
+            Self::NotAnArchive => out.write_str("not an archive of the expected format"),
             Self::Corrupt(msg) => write!(out, "corrupt archive: {msg}"),
             Self::Encrypted => out.write_str("archive entry is encrypted"),
             Self::WrongPassword => out.write_str("archive password is incorrect"),
-            Self::EncryptedUnsupported => {
-                out.write_str("archive entry is encrypted with a cipher this reader can't decrypt")
-            }
             Self::Unsupported(msg) => write!(out, "unsupported archive feature: {msg}"),
             Self::TooLarge(msg) => write!(out, "archive is too large to browse: {msg}"),
             Self::NotFound(path) => {
@@ -94,6 +93,10 @@ impl ErrorLogText for ArchiveError {
                 out.write_str("entry is a directory: ")?;
                 out.value(LogPrivate::dir_path(path))
             }
+            Self::MissingVolume(name) => {
+                out.write_str("a part of the archive is missing: ")?;
+                out.value(LogPrivate::file_name(name))
+            }
             Self::Io(detail) => {
                 out.write_str("archive I/O error: ")?;
                 out.error(detail)
@@ -102,6 +105,7 @@ impl ErrorLogText for ArchiveError {
     }
 }
 
+// Manual: `Display` is `write_plain` over the `ErrorLogText` text, which `#[error]` can't express.
 impl std::error::Error for ArchiveError {}
 
 impl From<std::io::Error> for ArchiveError {
@@ -110,11 +114,15 @@ impl From<std::io::Error> for ArchiveError {
         // means a truncated archive, not a live I/O fault, so classify it as
         // Corrupt rather than Io.
         // A decoder refusing a memory limit before allocating (the xz reader's
-        // `new_mem_limit`) says so with `OutOfMemory`.
+        // `new_mem_limit`) says so with `OutOfMemory`. A decoder or the tar
+        // parser refusing bytes its source delivered fine carries the
+        // `DamagedStream` mark, whatever kind its author picked.
         if err.kind() == std::io::ErrorKind::UnexpectedEof {
             Self::Corrupt(err.to_string())
         } else if err.kind() == std::io::ErrorKind::OutOfMemory {
             Self::TooLarge(err.to_string())
+        } else if DamagedStream::marks(&err) {
+            Self::Corrupt(err.to_string())
         } else {
             Self::Io(ErrorDetail::from_io(&err))
         }

@@ -54,6 +54,7 @@ import noArbitrarySleepInE2E from './eslint-plugins/no-arbitrary-sleep-in-e2e.js
 import noRawWaitBudget from './eslint-plugins/no-raw-wait-budget.js'
 import noUnrenderedLogFields from './eslint-plugins/no-unrendered-log-fields.js'
 import noStringifiedLogValues from './eslint-plugins/no-stringified-log-values.js'
+import noUnredactedLogPlaceholder from './eslint-plugins/no-unredacted-log-placeholder.js'
 import webkitFloorDom from './eslint-plugins/webkit-floor-dom.js'
 import noPlatformCopyBranch from './eslint-plugins/no-platform-copy-branch.js'
 import noTrackedFocusInEffect from './eslint-plugins/no-tracked-focus-in-effect.js'
@@ -185,7 +186,7 @@ const projectServiceConfig = noTypecheck ? {} : { projectService: true, tsconfig
 // so EVERY component rebuilds a type checker over the whole program, and half of `tsconfig.json`'s
 // program is tests no component imports. Legacy `project` because `projectService` can't take a
 // tsconfig per block. Measured −40% on the pass, same findings:
-// `docs/notes/performance/local-check-lanes-2026-11-05.md`.
+// `docs/notes/local-check-lanes-2026-11-05.md`.
 const svelteProgramConfig = noTypecheck
   ? {}
   : { project: './tsconfig.lint-svelte.json', tsconfigRootDir: import.meta.dirname }
@@ -224,7 +225,7 @@ export default tseslint.config(
   {
     // Off: it guards enums, and `tsconfig.json`'s `erasableSyntaxOnly` bans them, so it had
     // nothing to check yet cost 62% of the Svelte pass's rule time (~19 s, the pass −17%).
-    // `docs/notes/performance/local-check-lanes-2026-11-05.md`.
+    // `docs/notes/local-check-lanes-2026-11-05.md`.
     files: ['**/*.{ts,tsx,svelte.ts,svelte}'],
     rules: { '@typescript-eslint/no-unsafe-enum-assignment': 'off' },
   },
@@ -402,6 +403,7 @@ export default tseslint.config(
           'no-root-relative-asset': noRootRelativeAsset,
           'no-unrendered-log-fields': noUnrenderedLogFields,
           'no-stringified-log-values': noStringifiedLogValues,
+          'no-unredacted-log-placeholder': noUnredactedLogPlaceholder,
           'webkit-floor-dom': webkitFloorDom,
           'no-platform-copy-branch': noPlatformCopyBranch,
           'no-tracked-focus-in-effect': noTrackedFocusInEffect,
@@ -556,6 +558,10 @@ export default tseslint.config(
       // chain and a TypedFailure's payload, where `String(x)` gives `[object Object]` for
       // a plain object. ERR-VEZUB's dialog crash reached its report as exactly that.
       'cmdr/no-stringified-log-values': 'error',
+      // A path-, name-, host-, or ID-shaped log placeholder must be one the bridge marks
+      // (`src/lib/logging/redactor-placeholders.json`, which the rule reads), or its raw value
+      // reaches error reports. cr#142 shipped the name of the item under the cursor exactly so.
+      'cmdr/no-unredacted-log-placeholder': 'error',
     },
   },
   {

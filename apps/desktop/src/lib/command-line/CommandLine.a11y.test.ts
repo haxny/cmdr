@@ -12,7 +12,7 @@ vi.mock('#lib/file-explorer/pane/focused-pane-reads.js', () => ({
   getFocusedPanePath: () => '/tmp',
   getFocusedPaneVolumeId: () => 'root',
 }))
-vi.mock('#lib/file-explorer/pane/volume-capabilities.js', () => ({ capabilitiesForPane: () => ({ kind: 'local' }) }))
+vi.mock('#lib/file-explorer/pane/volume/volume-capabilities.js', () => ({ capabilitiesForPane: () => ({ kind: 'local' }) }))
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: () => Promise.resolve('/Users/me') }))
 vi.mock('./command-line-history-store', async () => {
   const { createCommandLineHistory } = await import('./command-line-history')

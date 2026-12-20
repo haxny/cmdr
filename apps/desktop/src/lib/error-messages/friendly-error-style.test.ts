@@ -109,6 +109,7 @@ const LISTING_REASONS: ListingErrorReason[] = [
   { reason: 'tccRestricted', path: PATH },
   { reason: 'permissionDenied', path: PATH },
   { reason: 'remotePermissionDenied', path: PATH },
+  { reason: 'nfsMountRefused', path: PATH, mountedFrom: null },
   { reason: 'objectStoreRefused', path: PATH },
   { reason: 'phoneRefused' },
   { reason: 'serverRefused' },
@@ -138,6 +139,7 @@ const LISTING_REASONS: ListingErrorReason[] = [
   { reason: 'isADirectory', path: PATH },
   { reason: 'archiveUnreadable' },
   { reason: 'nestedArchive', path: PATH },
+  { reason: 'missingArchivePart', part: 'backup.part2.rar' },
   { reason: 'archiveNeedsPassword', container: 'archive', wrongAttempt: false },
   { reason: 'emptyRootICloud' },
 ]

@@ -83,13 +83,13 @@
 
     <div id="quit-confirmation-body">
         {#if operations.length > 0}
-            <p class="body">{tString('main.quit.body')}</p>
+            <p class="body type-description">{tString('main.quit.body')}</p>
         {/if}
         {#if tags.writing}
-            <p class="body">{tString('multiRename.tags.quit.writing')}</p>
+            <p class="body type-description">{tString('multiRename.tags.quit.writing')}</p>
         {/if}
         {#if tags.unwritten > 0}
-            <p class="body">
+            <p class="body type-description">
                 {tString('multiRename.tags.quit.unwritten', {
                     count: tags.unwritten,
                     countText: formatInteger(tags.unwritten),
@@ -99,10 +99,10 @@
     </div>
 
     {#if operations.length > 0}
-        <h3 class="operations-heading">{tString('main.quit.operationsHeading')}</h3>
+        <h3 class="operations-heading type-group-heading">{tString('main.quit.operationsHeading')}</h3>
         <ul class="operations" aria-label={tString('queue.list.aria')}>
             {#each operations as operation (operation.operationId)}
-                <li class="operation">
+                <li class="operation type-caption">
                     <span class="type" aria-hidden="true">
                         <Icon name={operationTypeIcon(operation.operationType)} size={14} />
                     </span>
@@ -126,9 +126,9 @@
     <!-- `polite`, not `assertive`: a screen reader shouldn't interrupt the user
          once a second. The label names what the number measures. -->
     {#if countsDown}
-        <p class="countdown" aria-live="polite" aria-label={tString('main.quit.countdownAria')}>{countdown}</p>
+        <p class="countdown type-hint" aria-live="polite" aria-label={tString('main.quit.countdownAria')}>{countdown}</p>
     {:else}
-        <p class="countdown">{tString('multiRename.tags.quit.waits')}</p>
+        <p class="countdown type-hint">{tString('multiRename.tags.quit.waits')}</p>
     {/if}
 
     {#snippet footer()}
@@ -145,8 +145,6 @@
 <style>
     .body {
         margin: 0;
-        font-size: var(--font-size-md);
-        color: var(--color-text-secondary);
         line-height: var(--font-line-height-prose);
     }
 
@@ -156,11 +154,8 @@
 
     .operations-heading {
         margin: var(--spacing-lg) 0 var(--spacing-xs);
-        font-size: var(--font-size-xs);
-        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        color: var(--color-text-tertiary);
     }
 
     /* Capped and scrollable: a batch session can have a dozen operations, and the
@@ -179,8 +174,6 @@
         gap: var(--spacing-xs);
         min-width: 0;
         padding: var(--spacing-xxs) 0;
-        font-size: var(--font-size-sm);
-        color: var(--color-text-secondary);
     }
 
     .type {
@@ -208,8 +201,6 @@
 
     .countdown {
         margin: var(--spacing-lg) 0 0;
-        font-size: var(--font-size-sm);
-        color: var(--color-text-tertiary);
         line-height: var(--font-line-height-prose);
     }
 </style>

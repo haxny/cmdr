@@ -596,7 +596,7 @@
   },
   "onboarding.stepBeta.signup.unreachable": "{platform, select, macos {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this Mac: hit Save again in a minute, or any time from Settings › Updates & privacy.} windows {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this PC: hit Save again in a minute, or any time from Settings › Updates & privacy.} linuxGnome {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this computer: hit Save again in a minute, or any time from Preferences › Updates & privacy.} linuxKde {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this computer: hit Save again in a minute, or any time from Configure Cmdr › Updates & privacy.} other {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this computer: hit Save again in a minute, or any time from Settings › Updates & privacy.}}",
   "@onboarding.stepBeta.signup.unreachable": {
-    "description": "Shown when the signup request never got through (offline, server down). Transparent about what did and didn't happen, and offers two ways on. \"Save\" names the button beside the field, so match onboarding.stepBeta.checklist.emailSave. \"Settings › Updates & privacy\" is a path through the app's own Settings window; translate both names to match how they appear there. Soft, non-alarming tone (avoid the words \"error\" or \"failed\"). The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE."
+    "description": "Shown when the signup request never got through (offline, server down). Transparent about what did and didn't happen, and offers two ways on. \"Save\" names the button beside the field, so match onboarding.stepBeta.checklist.emailSave. \"Settings › Updates & privacy\" is a path through the app's own Settings window; translate both names to match how they appear there. Soft, non-alarming tone (avoid the words \"error\" or \"failed\"). The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch names Cmdr’s settings window: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses."
   },
   "onboarding.stepBeta.emailNote": "{platform, select, macos {Drop your email and I’ll reach out with the occasional question or update.\nThe email address you enter here is stored only on your Mac and it’s never connected to your usage stats, the two are intentionally two separate subsystems.} windows {Drop your email and I’ll reach out with the occasional question or update.\nThe email address you enter here is stored only on your PC and it’s never connected to your usage stats, the two are intentionally two separate subsystems.} other {Drop your email and I’ll reach out with the occasional question or update.\nThe email address you enter here is stored only on your computer and it’s never connected to your usage stats, the two are intentionally two separate subsystems.}}",
   "@onboarding.stepBeta.emailNote": {
@@ -816,6 +816,114 @@
     "screenshot": "onboarding-ai.png",
     "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
   },
+  "onboarding.cloudSetup.headers.title": "Custom headers (optional)",
+  "@onboarding.cloudSetup.headers.title": {
+    "description": "Small heading over the list of custom HTTP headers. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.hint": "For a company gateway that needs more than an API key, like Azure API Management or Cloudflare AI Gateway. Cmdr sends them with every request to this endpoint and keeps the values with your API key, never in its settings file.",
+  "@onboarding.cloudSetup.headers.hint": {
+    "description": "Caption under the custom-headers heading explaining when to use them and where the values are kept (the OS credential store, like the API key). \"Azure API Management\" and \"Cloudflare AI Gateway\" are product names: keep them as-is. \"API key\" follows the glossary. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.nameLabel": "Header name",
+  "@onboarding.cloudSetup.headers.nameLabel": {
+    "description": "Accessible name (read by screen readers) of the text field for one header's name, like \"Ocp-Apim-Subscription-Key\". Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.valueLabel": "Header value",
+  "@onboarding.cloudSetup.headers.valueLabel": {
+    "description": "Accessible name (read by screen readers) of the text field for one header's value, often a secret key. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.namePlaceholder": "Name",
+  "@onboarding.cloudSetup.headers.namePlaceholder": {
+    "description": "Placeholder in the empty header-name field. One short word. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.valuePlaceholder": "Value",
+  "@onboarding.cloudSetup.headers.valuePlaceholder": {
+    "description": "Placeholder in the empty header-value field. One short word. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.savedPlaceholder": "Saved, type to replace",
+  "@onboarding.cloudSetup.headers.savedPlaceholder": {
+    "description": "Placeholder in the header-value field when a value is already saved: Cmdr never shows a saved value again, so the field starts empty. Typing replaces the saved value. Keep it short: it sits inside a narrow text field. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.add": "Add header",
+  "@onboarding.cloudSetup.headers.add": {
+    "description": "VERB (imperative), a small button under the custom-headers list that adds an empty row. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.remove": "Remove {name}",
+  "@onboarding.cloudSetup.headers.remove": {
+    "description": "Accessible name and tooltip of the small × button at the end of a header row; removes that row. {name} is the header's name as the user typed it, like \"Ocp-Apim-Subscription-Key\". Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.removeUnnamed": "Remove this header",
+  "@onboarding.cloudSetup.headers.removeUnnamed": {
+    "description": "Accessible name and tooltip of the small × button at the end of a header row that has no name yet; removes that row. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.saveFailedTitle": "Couldn’t save your custom headers.",
+  "@onboarding.cloudSetup.headers.saveFailedTitle": {
+    "description": "Inline message under the custom-headers list when the OS credential store (the Keychain on macOS, Credential Manager on Windows, the keyring on Linux) refused to save them. A second sentence with what to do follows it. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.problem.missingName": "Add a name for this header.",
+  "@onboarding.cloudSetup.headers.problem.missingName": {
+    "description": "Inline message under a header row that has a value but no name. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.problem.invalidName": "Header names can’t have spaces, colons, or accented letters.",
+  "@onboarding.cloudSetup.headers.problem.invalidName": {
+    "description": "Inline message under a header row whose name isn't a valid HTTP header name. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.problem.missingValue": "Add a value for this header.",
+  "@onboarding.cloudSetup.headers.problem.missingValue": {
+    "description": "Inline message under a header row that has a name but no value. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.problem.invalidValue": "Header values can’t have line breaks.",
+  "@onboarding.cloudSetup.headers.problem.invalidValue": {
+    "description": "Inline message under a header row whose value holds a line break or another character an HTTP header can't carry. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.problem.reserved": "Cmdr sets this header itself, so it can’t go here.",
+  "@onboarding.cloudSetup.headers.problem.reserved": {
+    "description": "Inline message under a header row whose name is one Cmdr's network code sets itself (like Host or Content-Length); sending it would break the request. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.problem.duplicate": "You already added a header with this name.",
+  "@onboarding.cloudSetup.headers.problem.duplicate": {
+    "description": "Inline message under a header row repeating an earlier row's name (header names ignore upper and lower case). Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.headers.problem.authorizationWithApiKey": "Your API key already goes in this header. Remove the key to send your own.",
+  "@onboarding.cloudSetup.headers.problem.authorizationWithApiKey": {
+    "description": "Inline message under an \"Authorization\" header row while an API key is saved: Cmdr sends the API key in the Authorization header, so both can't be set. \"API key\" follows the glossary. Shown under the Endpoint URL field for the Custom (any OpenAI-compatible endpoint) provider, in the onboarding wizard and in Settings > AI > Provider. A custom header is an extra HTTP header (a name and a value) that Cmdr sends with every request to the user's AI endpoint, which company AI gateways need.",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
   "onboarding.cloudSetup.step.pasteKey": "Paste your API key",
   "@onboarding.cloudSetup.step.pasteKey": {
     "description": "Label for the input where the user pastes their provider API key. \"API key\" is a technical credential term.",
@@ -912,13 +1020,13 @@
   },
   "onboarding.cloudSetup.status.notAnAiApi.webPage": "This address answers with a web page, not an AI service. Check the endpoint URL: an OpenAI-compatible one usually ends in /v1.",
   "@onboarding.cloudSetup.status.notAnAiApi.webPage": {
-    "description": "Status when the key check reached the endpoint address the user typed for a custom AI service, but a website answered (a sign-in page or a home page), so it isn't the service's programming interface. A smaller technical line like \"HTTP 200, text/html\" shows underneath. Keep \"URL\", \"OpenAI\", and \"/v1\" verbatim. Avoid the words \"error\" or \"failed\".",
+    "description": "Status when the key check reached the endpoint address the user typed for a custom AI service, but a website answered (a sign-in page or a home page), so it isn't the service's programming interface. A smaller technical line like \"HTTP 200, text/html\" shows underneath. Keep \"OpenAI\" and \"/v1\" verbatim, and \"URL\" too unless your endpoint field’s label words it differently. Avoid the words \"error\" or \"failed\".",
     "screenshot": "onboarding-ai.png",
     "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
   },
   "onboarding.cloudSetup.status.notAnAiApi.other": "This address doesn’t answer like an AI service. Check the endpoint URL: an OpenAI-compatible one usually ends in /v1.",
   "@onboarding.cloudSetup.status.notAnAiApi.other": {
-    "description": "Status when the key check reached the endpoint address the user typed for a custom AI service, but what answered isn't an AI service's programming interface (nothing at that path, plain text, or some other service). A smaller technical line like \"HTTP 404, application/json\" shows underneath. Keep \"URL\", \"OpenAI\", and \"/v1\" verbatim. Avoid the words \"error\" or \"failed\".",
+    "description": "Status when the key check reached the endpoint address the user typed for a custom AI service, but what answered isn't an AI service's programming interface (nothing at that path, plain text, or some other service). A smaller technical line like \"HTTP 404, application/json\" shows underneath. Keep \"OpenAI\" and \"/v1\" verbatim, and \"URL\" too unless your endpoint field’s label words it differently. Avoid the words \"error\" or \"failed\".",
     "screenshot": "onboarding-ai.png",
     "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
   },

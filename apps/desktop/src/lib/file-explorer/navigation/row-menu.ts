@@ -175,6 +175,11 @@ export interface VolumeRowFacts {
    * (`../network/share-parent-row.svelte.ts`).
    */
   shareParentRow: { shown: boolean; serverLabel: string } | undefined
+  /**
+   * The surface shows picker letters and can capture one in the row (the volume switcher), so the
+   * row offers "Set shortcut key…". `false` where no letter shows (the Servers list).
+   */
+  canSetShortcut: boolean
 }
 
 /** A pick a surface hands back: the entry, and the volume it acts on. */
@@ -229,6 +234,14 @@ function serverActions(volume: VolumeInfo, facts: VolumeRowFacts): RowActionEntr
     )
   }
   return entries
+}
+
+/**
+ * "Set shortcut key…": the row's picker letter (`row-letters.svelte.ts`). Keeps the menu up, since
+ * the capture happens in the row. Never greyed: a letter is a stored key nothing can be using.
+ */
+function shortcutAction(): RowActionEntry {
+  return action('edit-shortcut', 'menu.volume.editFavoriteShortcut', 'key', { keepsMenuOpen: true })
 }
 
 /** Pin to switcher, or Unpin. Never greyed: moving a pin breaks nothing. */
@@ -348,10 +361,17 @@ export function volumeRowMenu(volume: VolumeInfo, facts: VolumeRowFacts): RowMen
     const detach = detachAction(volume, { ...facts, shares })
     if (detach) actions.push(detach)
     if (detach && shares) actions.push(ejectAllAction(detach))
-    // A SAVED SMB share is pinnable like a server place (`docs/specs/saved-smb-shares.md`);
+    // A SAVED SMB share is pinnable like a server place (`src-tauri/src/network/DETAILS.md` § "Saved SMB shares");
     // a mount nothing saved (Finder's) has no pin to move.
     if (volume.category === 'network' && volumeScheme(volume.id) === 'smb' && facts.isSaved)
       actions.push(pinAction(volume))
+  }
+  // Before the forgets, so the destructive items stay last.
+  if (facts.canSetShortcut) {
+    const firstForget = actions.findIndex(
+      (entry) => entry.action === 'forget-secret' || entry.action === 'forget-server',
+    )
+    actions.splice(firstForget === -1 ? actions.length : firstForget, 0, shortcutAction())
   }
   return { actions, fixes: rowFixes(volume, facts), settings: rowToggles(facts) }
 }
@@ -366,7 +386,7 @@ export function favoriteRowMenu(): RowMenu {
     ...EMPTY_ROW_MENU,
     actions: [
       action('rename-favorite', 'menu.volume.renameFavorite', 'pencil', { keepsMenuOpen: true }),
-      action('edit-favorite-shortcut', 'menu.volume.editFavoriteShortcut', 'key', { keepsMenuOpen: true }),
+      shortcutAction(),
       action('remove-favorite', 'menu.volume.removeFavorite', 'star-off', { keepsMenuOpen: true }),
     ],
   }

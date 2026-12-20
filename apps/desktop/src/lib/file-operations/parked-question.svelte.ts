@@ -20,7 +20,7 @@
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import type { OperationSnapshot } from '#lib/tauri-commands/index.js'
 import type { getAppLogger } from '#lib/logging/logger.js'
-import { createWhenDialogsClear } from '#lib/file-explorer/pane/when-dialogs-clear.svelte.js'
+import { createWhenDialogsClear } from '#lib/file-explorer/pane/dialogs/when-dialogs-clear.svelte.js'
 import { getMainWindowOperationRows } from './queue/main-window-operations.svelte'
 import { isTerminalStatus, type OperationRow } from './queue/operations-store.svelte'
 
@@ -143,7 +143,7 @@ export function createParkedQuestionHost<E extends ParkedQuestionEvent>(options:
           label,
           operationId,
           how,
-          outcome: String(outcome),
+          outcome,
         })
         drop(operationId)
       } catch (error) {

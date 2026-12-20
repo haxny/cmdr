@@ -15,7 +15,7 @@
 5. The refresh (on the blocking pool) reads the touched rows' `dir_stats` plus the listing's own, keeps the rows whose
    `RowSizes` moved, writes them into the listing cache, and emits `listing-index-sizes-changed` with their readings and,
    when it moved, the listing's own reading (the `..` row). Nothing moved: nothing is sent.
-6. The frontend (`src/lib/file-explorer/pane/index-events.ts` → `FilePane.applyIndexSizes`) writes the readings onto
+6. The frontend (`src/lib/file-explorer/pane/listing/index-events.ts` → `FilePane.applyIndexSizes`) writes the readings onto
    its cached rows and the cursor entry in place, re-reads only the status-bar totals, and pushes the MCP pane state.
 
 A whole-volume batch (`Touched::Whole`) skips the per-row comparison: it runs the full `Listings::refresh_index_sizes`
@@ -78,7 +78,7 @@ runs on; `count/` walks what it can't (SFTP, WebDAV, S3, archives, an excluded f
   walking it there finds nothing, and walking the view would count every snapshot's files. Space on the row is the
   person asking and counts it.
 - **Measuring** (`count/measure.rs`): on a volume with a local path (the Mac's disks, shares mounted under `/Volumes`)
-  our own `walkdir` walk on a blocking thread, bumping the running totals per entry and asking the stop per entry. An
+  our own `dir_read::walk` walk on a blocking thread, bumping the running totals per entry and asking the stop per entry. An
   unreadable subfolder is SKIPPED and counted, and the folder's size becomes a lower bound: `~/Library` gets a number
   instead of nothing. ❌ Not the copy scan there: it reports only when the folder is done, and a copy rightly refuses a
   folder it can't fully read, where a size wants all it can see. Elsewhere `Volume::scan_for_copy_batch_with_boundary`

@@ -31,22 +31,15 @@ pub struct ReportPreviewFile {
 }
 
 /// Why a preview file couldn't be made. `detail` is for the log, never the UI.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type, thiserror::Error)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ReportPreviewError {
     /// The bundle couldn't be built from the logs, or didn't read back as a zip.
+    #[error("couldn't build the bundle: {detail}")]
     BundleUnavailable { detail: String },
     /// The app data dir is unknown, or the file couldn't be written there.
+    #[error("couldn't write the preview: {detail}")]
     NotWritten { detail: String },
-}
-
-impl std::fmt::Display for ReportPreviewError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::BundleUnavailable { detail } => write!(f, "couldn't build the bundle: {detail}"),
-            Self::NotWritten { detail } => write!(f, "couldn't write the preview: {detail}"),
-        }
-    }
 }
 
 /// Records the per-instance dir and clears what an earlier run left in it. Called once at
@@ -122,7 +115,7 @@ pub fn write_preview_file(dir: &Path, id: &str, text: &str) -> std::io::Result<P
 
 /// Removes the preview dir and everything in it. A missing dir is already clear.
 pub fn clear_preview_dir(dir: &Path) {
-    match std::fs::remove_dir_all(dir) {
+    match cmdr_fs::dir_read::remove_dir_all(dir) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => log::warn!(target: "cmdr_lib::error_reporter", "Couldn't clear old report previews: {e}"),
@@ -182,7 +175,7 @@ mod tests {
         assert_eq!(first, second);
         assert_eq!(std::fs::read_to_string(&second).expect("read back"), "second");
         // Only the preview itself: the atomic write's temp is gone.
-        assert_eq!(std::fs::read_dir(&preview_dir).expect("list").count(), 1);
+        assert_eq!(cmdr_fs::dir_read::read_dir(&preview_dir).expect("list").count(), 1);
     }
 
     #[test]

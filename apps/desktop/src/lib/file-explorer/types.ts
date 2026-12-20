@@ -5,6 +5,7 @@ import type {
   FavoriteTarget,
   GitEntryMeta,
   ListingErrorReason,
+  NfsMountSource,
   ResticSnapshotMeta,
   ServerMeta,
   ShareListError,
@@ -211,6 +212,9 @@ export interface FriendlyError {
   /** Set on a server's share list the server refused: what it answered, which the
    *  error screen's Sign in asks about and a `missing_dependency` shows the install of. */
   shareListRefusal?: ShareListError
+  /** Set on an NFS server refusing this Mac's mount: the screen's way to Servers, with the
+   *  server the mount table named (`null` when it named none), typed from Rust. */
+  nfsRefusal?: { server: NfsMountSource | null }
 }
 
 /**
@@ -283,7 +287,7 @@ export type LocationCategory =
  *
  * ❌ Never test this with `!= null` — that used to mean "is this SMB" and no
  * longer answers anything. Use the named predicates in
- * `navigation/connection-state.ts`, and `pane/volume-capabilities.ts` for which
+ * `navigation/connection-state.ts`, and `pane/volume/volume-capabilities.ts` for which
  * KIND of volume this is.
  */
 export type ConnectionState =
@@ -303,7 +307,7 @@ export type ConnectionState =
  *
  * Absent when no backend is registered for the volume (a favorite, or a volume
  * discovery found before registration). Consumers fold it over the per-kind
- * defaults via `pane/volume-capabilities.ts`.
+ * defaults via `pane/volume/volume-capabilities.ts`.
  */
 export interface VolumeBackendCapabilities {
   /** Files and folders can be created, renamed, and deleted here. */
@@ -334,8 +338,6 @@ export interface VolumeInfo {
   path: string
   /** Category of this location */
   category: LocationCategory
-  /** Unmodified A–Z key that opens this favorite while the favorites menu is visible. */
-  favoriteShortcut?: string | null
   /**
    * Present only on a favorite row: which volume it lives on (`volumeId`, `volumeRoot`) and whether a
    * pick can get there (`reach`). Decided by Rust's `favorites/reach.rs`.
@@ -375,7 +377,7 @@ export interface VolumeInfo {
    * How live this volume's session is. Set for every volume a connecting backend
    * serves (SMB, SFTP, WebDAV, S3, ADB) plus a saved-but-unconnected server.
    * ❌ Never an "is this SMB" test: `navigation/connection-state.ts` has the
-   * predicates, `pane/volume-capabilities.ts` has the kind.
+   * predicates, `pane/volume/volume-capabilities.ts` has the kind.
    */
   connectionState?: ConnectionState | null
   /**
@@ -542,4 +544,7 @@ export interface ScanPreviewTotals {
   /** A transfer's names Windows can't use as they are; `null` otherwise. Mirrors
    *  `ScanPreviewCompleteEvent.namePortability`. */
   namePortability?: NamePortabilityTally | null
+  /** Files whose length shows only at their end, which `bytesTotal` counts as
+   *  nothing. Mirrors `ScanPreviewCompleteEvent.unknownLengthFiles`. */
+  unknownLengthFiles?: number
 }

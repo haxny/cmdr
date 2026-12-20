@@ -28,7 +28,7 @@ used, in `../pane/DETAILS.md`. Only the layout facts that none of those carry li
 - **`real-folder-history.ts` answers "where was this pane really", skipping `search-results://` snapshot paths.** One
   backward walk over a history stack, shared by two callers that each need a FOLDER and can't use a snapshot: the Search
   dialog's "current folder" scope (`#lib/search/searchable-folder.ts`) and tab persistence
-  (`../pane/tab-operations.ts`), which must not write a per-session snapshot id to disk. It's generic over the entry
+  (`../tabs/tab-operations.ts`), which must not write a per-session snapshot id to disk. It's generic over the entry
   with a `pathOf` reader, so the persistence side walks whole `HistoryEntry`s and gets the folder's `volumeId` with its
   path, while the scope side walks a bare path list. Why persistence cares: `../pane/DETAILS.md` § "A snapshot never
   comes back".
@@ -40,10 +40,15 @@ used, in `../pane/DETAILS.md`. Only the layout facts that none of those carry li
   `…`, so short ancestors stay whole and a UUID or mangled project dir gives way. Decision/Why: the bar used to rely on
   `text-overflow: ellipsis`, which can't cut into an inline-block `<button>`, so a long segment vanished whole behind a
   trailing `…` until the window fit all of it. A truncated segment renders its short form `aria-hidden` plus its full
-  name `sr-only`, and the current folder's span gets a tooltip with the full name. Past a lone `…` per segment the
-  container clips, so the observer scrolls a keyboard-focused segment into view and resets the scroll on focus out. Each
-  segment's layout floor is `segmentLayoutFloor`: the hit floor minus both overhangs, and zero for the first segment,
-  whose floor is an overlay (`pane/DETAILS.md`, the location-bar bullet, says why).
+  name `sr-only`, and the current folder's span gets a tooltip with the full name. The current folder (the last segment)
+  stays whole when the rest can still fit around it, or when nothing makes the path fit but it fits alone (a deep path
+  in a half-screen window): the ancestors then share what's left, down to lone `…`. Past that the container clips, and
+  it rests scrolled to its END (`restAtEnd`, measured off the last segment's edge since the `sr-only` names inflate
+  `scrollWidth`), so the start clips and `…/…/chrome` shows. The observer scrolls a keyboard-focused segment into view
+  and returns to the end on focus out. `.path` carries no `text-overflow: ellipsis`: WebKit elides the line at the box's
+  unscrolled edge and paints nothing past it, which blanked the scrolled path. Each segment's layout floor is
+  `segmentLayoutFloor`: the hit floor minus both overhangs, and zero for the first segment, whose floor is an overlay
+  (`pane/DETAILS.md`, the location-bar bullet, says why).
 - **`eject-predicate.ts::isVolumeEjectable` is true when the OS says ejectable OR the row has a session to end**
   (`isLiveSession` or `showsDisconnect`), which is what puts SMB shares and dialed places behind the same `⏏` affordance
   as physical media. ❌ Never widen it back to "carries a connection state": `saved` and the two sign-in states would
@@ -94,7 +99,7 @@ fires from two branches: `handleListingComplete` (success) AND the `listing-erro
 0700, etc.) would show the `ErrorPane` while leaving the path absent from history; `Cmd+[` would then visually jump back
 two steps because the current pane state isn't in the stack. The `listing-error` handler with the auto-fallback (path
 deleted → navigate to parent) doesn't push via this callback; it relies on the fallback navigation's own
-`commitPathFromListing` push (the in-place `history: 'push-path'` commit in `pane/navigate.ts`).
+`commitPathFromListing` push (the in-place `history: 'push-path'` commit in `pane/navigate/navigate.ts`).
 
 ### Cursor memory per entry (`history-cursor.ts`)
 
@@ -103,11 +108,11 @@ folder are two history positions, each with its own cursor. Session-only, like t
 selection and pixel scroll stay out.
 
 - **Recording.** The pane reports every cursor move synchronously as a `CursorReading` tagged with the listing on screen
-  (`../pane/history-cursor-sync.svelte.ts`), and `DualPaneExplorer`'s `onCursorReading` writes it into the active tab's
-  current entry through `recordCursor`, which drops a reading from any other listing. That gate is what stops the leak:
-  a history walk moves `currentIndex` at once while the old rows stay up until the new listing lands, and an unguarded
-  write in between would stamp the old listing's index on the destination. The row's path arrives later from the
-  selection-info feed's read, and `recordCursor` takes it only for the index it was read at.
+  (`../pane/navigate/history-cursor-sync.svelte.ts`), and `DualPaneExplorer`'s `onCursorReading` writes it into the
+  active tab's current entry through `recordCursor`, which drops a reading from any other listing. That gate is what
+  stops the leak: a history walk moves `currentIndex` at once while the old rows stay up until the new listing lands,
+  and an unguarded write in between would stamp the old listing's index on the destination. The row's path arrives later
+  from the selection-info feed's read, and `recordCursor` takes it only for the index it was read at.
 - **In place, on purpose.** A reading fires per keystroke; a new history object each time would re-run every reader of
   the tab's history. The cursor isn't part of an entry's identity (`entriesEqual` skips it), and a cloned tab's history
   is a `$state.snapshot` copy, so tabs never share one.
@@ -132,21 +137,21 @@ switching volumes. Runs checks **in parallel** with 500ms frontend timeouts per 
 4. Default: `~` for `DEFAULT_VOLUME_ID`, else `firstLandingOn(volumePath, landingPath)`
 
 `firstLandingOn` is the volume's landing. For a server place that's its start folder (`VolumeInfo.landingPath`, minted
-in Rust by `server_volumes.rs`; `../pane/navigate.ts` hands it over through `getVolumeLandingById`). Everything else
-lands at its root, except a phone: an `adb://<serial>` root becomes `adb://<serial>/sdcard`, where the user's own files
-are. ❗ It is a LANDING rule reached only by arm 4, ❌ never a different volume root: the root is unchanged, one
+in Rust by `server_volumes.rs`; `../pane/navigate/navigate.ts` hands it over through `getVolumeLandingById`). Everything
+else lands at its root, except a phone: an `adb://<serial>` root becomes `adb://<serial>/sdcard`, where the user's own
+files are. ❗ It is a LANDING rule reached only by arm 4, ❌ never a different volume root: the root is unchanged, one
 Backspace away, and shown in the breadcrumb, and a remembered path (arm 3) still wins. Why a phone lands there, and why
 `/data` is never hidden: `#lib/adb/DETAILS.md` § "Where a phone's first navigation lands".
 
 ### Picking a volume itself (`picked-volume-path.ts`)
 
 `pathForPickedVolume(volume)` is where a pane goes when the user picks the volume ITSELF: a switcher row
-(`VolumeBreadcrumb`), a one-place server's Servers row (`../pane/network-row-open.ts`), the palette's and MCP's select
-(`../pane/volume-selection.ts`), and a server row's Open (`DualPaneExplorer`). A pane headed somewhere specific (a
-restored tab, a favorite, go-to-path, history) never comes through it, so it keeps its path.
+(`VolumeBreadcrumb`), a one-place server's Servers row (`../pane/opening/network-row-open.ts`), the palette's and MCP's
+select (`../pane/navigate/volume-selection.ts`), and a server row's Open (`DualPaneExplorer`). A pane headed somewhere
+specific (a restored tab, a favorite, go-to-path, history) never comes through it, so it keeps its path.
 
 - **A `saved` place opens straight on its landing.** The connect is what lands it: nothing is registered, so arms 2 and
-  3 can't be probed, and the pane waits right there while `../pane/place-connect.svelte.ts` dials.
+  3 can't be probed, and the pane waits right there while `../pane/connect/place-connect.svelte.ts` dials.
 - **Everything else opens at its root**, which `determineNavigationPath` reads as "pick for me" and reaches the landing
   as arm 4. ❌ Passing the landing as the target instead reads as arm 1 (a favorite) and skips the other pane and the
   remembered path.
@@ -210,8 +215,8 @@ the same way. The rest pass none on purpose:
   answering; a server's walk then lands on its scheme root, a `saved` row that dials afresh.
 - `deleted-dir-poll.ts` and `listing-diff-sync.svelte.ts` ask about OS paths: the poll covers FSEvents' blind spot, and
   `directory-deleted` comes only from the local notify watcher. The poll only runs on a folder the Mac mounts
-  (`pane/volume-capabilities.ts::paneFolderIsPolledForDeletion`), so a phone or server pane never reaches it. Giving it
-  the id would turn a 2 s local stat into an smb2 round trip for a share the OS mount already answers for.
+  (`pane/volume/volume-capabilities.ts::paneFolderIsPolledForDeletion`), so a phone or server pane never reaches it.
+  Giving it the id would turn a 2 s local stat into an smb2 round trip for a share the OS mount already answers for.
 
 **A probe that couldn't tell is skipped, never landed on.** The walk's answer is where a caller navigates, so only a
 "yes" ends it; a parent that didn't answer would re-fail its listing. The gate for "couldn't tell" sits BEFORE the walk:
@@ -246,8 +251,8 @@ The restore path has a second rule, PATH-shaped rather than state-shaped, in
 `app-status-store.ts::resolvePersistedPath`: a `<scheme>://` path is returned UNPROBED. Launch must not dial a server to
 find out whether it is reachable: four saved servers waking a Mac would be four Keychain reads and four network waits
 nobody asked for. The tab comes back on its subpath, greyed as `saved`, and dials when the user activates it, which is
-what `../pane/place-connect.svelte.ts` watches for. The `volumeId === 'network'` exemptions at that function's call
-sites are the same idea, one fixed volume id at a time. A TAB on an SMB share is also handed back unprobed
+what `../pane/connect/place-connect.svelte.ts` watches for. The `volumeId === 'network'` exemptions at that function's
+call sites are the same idea, one fixed volume id at a time. A TAB on an SMB share is also handed back unprobed
 (`resolveTabPath`): its path is a plain `/Volumes/…` one that an unmounted share leaves missing, so
 `../pane/initialization.ts::restoreShareTab` decides with the saved list in hand, keeping it on an unmounted saved share
 and walking it like a plain folder otherwise.
@@ -265,18 +270,18 @@ All `pathExists` calls are guarded by two timeout layers:
   session stays healthy; under the short bounds a volume switch landed on the share root instead of the remembered
   folder, and a walk-up skipped a live parent. The session's transport tells slow from dead on its own, so a dead one
   answers at once. ❌ Don't widen it to `os_mount`, MTP, or a disk: nothing there can tell, and a wedged kernel mount
-  answers nothing for minutes. Who passes `connectionState`: `pane/navigate.ts`'s correction and `listing-loader.ts`'s
-  deleted-path walk-up. ❌ Not the cancel walk-up in `edge-flow-handlers.ts`: the user just declined to wait on this
-  volume.
+  answers nothing for minutes. Who passes `connectionState`: `pane/navigate/navigate.ts`'s correction and
+  `listing-loader.ts`'s deleted-path walk-up. ❌ Not the cancel walk-up in `edge-flow-handlers.ts`: the user just
+  declined to wait on this volume.
 
-`navigate()`'s volume-switch arm (in `pane/navigate.ts`) uses **optimistic navigation**: `commitVolumeSwitch` commits
-the new volumeId + path + history synchronously (showing the loading spinner), then `scheduleVolumePathCorrection`
-resolves the "best" path in the background via `determineNavigationPath`. Two gates drop a stale correction. A single
-GLOBAL `correctionGen` counter (the caller-owned holder in `NavigateDeps`, shared by both panes) drops it on a later
-volume change on either pane. The pane's own transaction token and position drop it once that pane starts a newer
-navigation or has moved off the switch's target, so a correction never pulls a pane away from where it was sent next:
-MCP `select_volume` followed by `nav_to_path` used to fail with "Superseded by new navigation" when the correction
-landed between them. `select_volume` also waits for the switch's `corrected` before it replies
+`navigate()`'s volume-switch arm (in `pane/navigate/navigate.ts`) uses **optimistic navigation**: `commitVolumeSwitch`
+commits the new volumeId + path + history synchronously (showing the loading spinner), then
+`scheduleVolumePathCorrection` resolves the "best" path in the background via `determineNavigationPath`. Two gates drop
+a stale correction. A single GLOBAL `correctionGen` counter (the caller-owned holder in `NavigateDeps`, shared by both
+panes) drops it on a later volume change on either pane. The pane's own transaction token and position drop it once that
+pane starts a newer navigation or has moved off the switch's target, so a correction never pulls a pane away from where
+it was sent next: MCP `select_volume` followed by `nav_to_path` used to fail with "Superseded by new navigation" when
+the correction landed between them. `select_volume` also waits for the switch's `corrected` before it replies
 (`routes/(main)/mcp-volume-select.ts`), so the correction is decided by the time the agent's next call arrives.
 
 Escape during a load returns the pane to what it last showed, never to a guess from history (`../pane/DETAILS.md` §
@@ -473,7 +478,7 @@ item alongside "Copy path" when the pane's volume is ejectable (`Eject ({name})`
 the share words for a share: `detach_word_for_volume_id` reads the word off the id, while the ITEM stays
 `EJECT_VOLUME_ID` because for ADB that already routes to `DeviceDisconnect`). Its pick comes back over the
 `volume-context-action` Tauri event as the typed `VolumeContextActionKind::Eject`, handled in `DualPaneExplorer.svelte`
-(`../pane/volume-context-action.ts`).
+(`../pane/volume/volume-context-action.ts`).
 
 ### Row actions: the → submenu
 
@@ -570,7 +575,8 @@ through one `detachButton` snippet, and its words, glyph, and three states (ejec
 (`eject-error.ts`, a subclass of the shared `TypedFailure` in `#lib/ipc/typed-failure.ts`) carrying the backend's typed
 `EjectError` intact. Three surfaces word one: the dropdown / header button and the row menu's Eject
 (`detach-volume.ts`), the breadcrumb menu's native pick (`DualPaneExplorer`), and the SMB disconnect
-(`../pane/smb-view-state.svelte.ts`). All three go through `wordEjectRefusal(e)` in `eject-error-messages.ts`, which:
+(`../pane/connect/smb-view-state.svelte.ts`). All three go through `wordEjectRefusal(e)` in `eject-error-messages.ts`,
+which:
 
 - picks the one sentence for the variant from `errors.eject.*` through `getMessage()` (a RAW catalog lookup, never ICU
   `t()`: the `ejectFailedToast` around it interpolates uncontrolled volume names, whose apostrophes and braces collide
@@ -656,13 +662,14 @@ seeing either way. The backend already logs the whole scan at `info`.
 A menu of its own, hanging off the same chip as the volume switcher: `FavoritesMenu.svelte` (the surface and the two
 keys that swap menus) over `favorites-menu.svelte.ts` (the rows, the `0` row's three states, what a pick does, and the
 three edits a favorite takes), with a favorite row's label and shortcut field in `FavoriteRowLabel.svelte` /
-`FavoriteShortcutField.svelte`. The switcher's favorites section reuses all three (§ The switcher's favorites section
-below). Favorites arrive from `volume-store` as `VolumeInfo` with `category: 'favorite'` and `id: 'fav-<favoriteId>'`
-(the backend `favorites/` store is the source of truth; see `src-tauri/src/favorites/CLAUDE.md`). Every mutation goes
-through the typed `commands.*` wrappers in `#lib/tauri-commands/favorites.ts`, each of which re-emits `volumes-changed`,
-so the menu re-renders live with no manual refresh. `stripFavoritePrefix(locationId)` recovers the bare favorite id
-(remove / rename / reorder take the bare id, never the `fav-…` switcher id). The optional `favoriteShortcut` arrives on
-the same volume row.
+`RowShortcutField.svelte` (the letter capture, shared with every switcher row, § Picker letters). The switcher's
+favorites section reuses all three (§ The switcher's favorites section below). Favorites arrive from `volume-store` as
+`VolumeInfo` with `category: 'favorite'` and `id: 'fav-<favoriteId>'` (the backend `favorites/` store is the source of
+truth; see `src-tauri/src/favorites/CLAUDE.md`). Every mutation goes through the typed `commands.*` wrappers in
+`#lib/tauri-commands/favorites.ts`, each of which re-emits `volumes-changed`, so the menu re-renders live with no manual
+refresh. `stripFavoritePrefix(locationId)` recovers the bare favorite id (remove / rename / reorder take the bare id,
+never the `fav-…` switcher id). A favorite's letter comes from the published letter map by its row id (§ Picker
+letters).
 
 **Why ⌃D** (David, 2026-09-16): it's what Total Commander and Double Commander bind for their favorites list ("Directory
 hotlist"), and it was free, so Duplicate keeps ⌘D and the error screen's ⌘D (Technical details) stays untouched. macOS
@@ -670,8 +677,8 @@ reads ⌃D as forward-delete inside a text field; the central typing guard alrea
 word everywhere (UI, command ids, code, events); "bookmark" and "hotlist" are palette keywords only.
 
 **Deliberately not built**: a favorites settings screen (the menu is where favorites get managed), an MCP "open the
-menu" tool (`select_volume` already reaches a favorite by name and the `favorites` tool edits the list), and letters or
-type-to-filter inside the menu.
+menu" tool (`select_volume` already reaches a favorite by name and the `favorites` tool edits the list), and
+type-to-filter inside the menu (a letter opens only the row it's assigned to, § Picker letters).
 
 **Two sections, and the primitive draws the separator between them**: the favorites (`reorderable`, with an `emptyLabel`
 so an emptied list still reads as a real state) and a one-row `add` section. The first nine favorites carry
@@ -680,14 +687,15 @@ and reached by arrow or pointer. The add row carries `'0'`. A favorite can also 
 the right-aligned `shortcut` slot, independent of its positional digit.
 
 **Opening a favorite** is `open-favorite.ts`'s, the one way it happens anywhere (this menu, its letter shortcuts, the
-switcher's favorites section, MCP `select_volume` through `pane/volume-selection.ts`, the Dock tile menu). It reads the
-ROW: Rust's reach pass (`src-tauri/src/favorites/reach.rs`) put `favoriteTarget` on it (`volumeId`, the live
+switcher's favorites section, MCP `select_volume` through `pane/navigate/volume-selection.ts`, the Dock tile menu). It
+reads the ROW: Rust's reach pass (`src-tauri/src/favorites/reach.rs`) put `favoriteTarget` on it (`volumeId`, the live
 `volumeRoot`, the path rebased onto it, and `reach`). ❌ It never asks which volume contains the path: for an unmounted
 share the mount table walks UP and answers the boot disk. Per reach:
 
 - **`ready`, `connects`**: `go({ volumeId, volumePath: volumeRoot, targetPath: path, exact: true })`. For `connects` the
-  pane lands on the saved place and its own connect view (`../pane/place-connect.svelte.ts`, or
-  `../pane/device-connect.svelte.ts` for a phone) dials, shows Cancel, and enters the folder. Nothing favorite-specific.
+  pane lands on the saved place and its own connect view (`../pane/connect/place-connect.svelte.ts`, or
+  `../pane/connect/device-connect.svelte.ts` for a phone) dials, shows Cancel, and enters the folder. Nothing
+  favorite-specific.
 - **`unplugged`, `access_off`, `forgotten`, `not_found`**: the pane STAYS PUT (an id with no row is a volume the app
   says doesn't exist) and one info toast for that pane (`FavoriteRefusalToastContent.svelte`) says why, with one action
   where there is one: Open settings (the MTP or ADB section), Show servers (this pane onto the Servers list), Remove
@@ -712,7 +720,7 @@ folder can't be a favorite because favorites point at folders on disks, shares, 
 (`kindCanBeFavorited` says yes to every pane kind but the Servers list, search results, an archive, and the `.git`
 portal). Both refusals open with the same "this folder" subject, so a reader learns which one they hit without
 re-reading. The reason IS the tooltip — a greyed row that says nothing is a dead end. ❗ Capability first
-(`paneFolderCanBeFavorited`, `pane/volume-capabilities.ts`), THEN the already-a-favorite test: on an archive or
+(`paneFolderCanBeFavorited`, `pane/volume/volume-capabilities.ts`), THEN the already-a-favorite test: on an archive or
 `.git`-portal pane the folder could never be a favorite at all, so "already a favorite" would be answering a question
 that doesn't arise. "Already a favorite" compares the way the store dedupes an add: with a known target on the pane's
 volume, the same path under each one's root (so a share mounted at a moved path still matches), else the paths with
@@ -740,15 +748,11 @@ the `label` snippet (Enter commits, Escape/blur cancels). `handleRenameKeyDown` 
 key: the focused input owns its keystrokes, and the pane's Space-selection / type-to-jump DOM listeners aren't covered
 by the dispatch-level guard, so a leaked Space would select the file under the cursor while the user types. While a
 rename is active the menu's `isEditing()` is true, so the primitive handles nothing at all — not even swallowing — and
-the box keeps every keystroke. The broader guard is one level up: while ANY header menu is open, `pane/key-dispatch.ts`
-swallows the key from the pane behind it, and `+page.svelte`'s `isExplorerOverlayOpen()` reads
-`explorerRef.isHeaderMenuOpen()` to suppress centralized dispatch.
+the box keeps every keystroke. The broader guard is one level up: while ANY header menu is open,
+`pane/input/key-dispatch.ts` swallows the key from the pane behind it, and `+page.svelte`'s `isExplorerOverlayOpen()`
+reads `explorerRef.isHeaderMenuOpen()` to suppress centralized dispatch.
 
-Set shortcut key focuses a read-only inline capture at the right of the row. An unmodified letter assigns it,
-Delete/Backspace clears it, and Escape cancels; the editor stops DOM propagation so typing cannot activate the menu or
-the pane behind it. The menu shows the new letter optimistically until `volumes-changed` catches up and drops the
-override on a rejected save. Assigning an occupied letter transfers it from the former favorite; the override hides that
-old letter during the save.
+Set shortcut key is § Picker letters below, the same on a favorite as on any switcher row.
 
 **Reorder** is pointer-drag within the section AND keyboard (⌥↑ / ⌥↓, since the app is keyboard-first; the row tooltip
 reads `⌥↑ / ⌥↓` on macOS, `Alt+↑ / Alt+↓` elsewhere, built by the pure `favorite-tooltip.ts`, which leads with the PATH
@@ -787,6 +791,35 @@ favorites (the favorites section's row teaches that key with its chip, so it has
 pane's switcher like Tab — ❗ `paneId` decides which is which, so ⌥F2 pressed over the left pane's favorites means the
 right pane's switcher. Both report `trigger: 'command'`.
 
+### Picker letters
+
+Any switcher row can carry an A–Z letter, like drive letters in Total Commander: a favorite, a drive, a cloud drive, the
+Servers row, a saved place, a phone (getcmdr/cmdr#560). Storage, the one-owner rule, the default letters (`C` boot disk,
+`S` Servers, `I` iCloud Drive, a letter per seeded favorite), and their once-only migration are Rust's:
+`src-tauri/src/favorites/DETAILS.md` § Picker letters.
+
+- **Read**: `volume-store`'s `getRowShortcuts()`, the map `volumes-changed` publishes beside the rows, keyed by row id
+  (`fav-<id>` for a favorite, the volume id otherwise, `network` for the synthesized Servers row). A row's `MenuItem`
+  carries it in the primitive's `shortcut` slot, which draws the right-aligned chip, sets `aria-keyshortcuts` (so
+  VoiceOver reads the key with the row), and activates the row on the unmodified key. A pick by letter is an ordinary
+  pick: a saved place that isn't connected dials, exactly as a click would.
+- **Write**: `row-letters.svelte.ts` (`createRowLetters`), ONE per surface, shared by all its rows: the switcher passes
+  its own to its favorites controller, so a letter moving from a favorite to Macintosh HD leaves the favorite and lands
+  on the drive in the same frame. "Set shortcut key…" (`edit-shortcut`, `row-menu.ts`; a volume row gets it through
+  `VolumeRowFacts.canSetShortcut`, which the Servers list leaves off since it shows no letters) opens
+  `RowShortcutField.svelte`, a read-only one-key capture labelled for screen readers with the row's name. A letter
+  assigns, Delete/Backspace clears, Escape cancels, and the field stops DOM propagation so typing can't activate the
+  menu or the pane behind it (`isEditing` covers it). On a volume row the capture takes the badges' place while open.
+- **Optimistic**: a save shows its letter at once and hides it on the old owner, until `volumes-changed` publishes the
+  same; a refused save drops the override with a toast. The save goes to `setFavoriteShortcut` (bare id) or
+  `setVolumeShortcut` by the row id's prefix.
+- **A folded favorites section still answers its letters** (`A`, `D`, `O`, `W`, any the user set), exactly as if it were
+  open: the primitive lets a folded row keep its assigned `shortcut` (a key bound to the row by name) but not its
+  positional digit. Lead decision, 2026-12-04, keyboard-first: the section is folded by default, so otherwise the
+  default favorite letters would do nothing for most people. The fold doesn't move.
+- **A letter pins a server row**, so a lettered server stays listed (and its key dials it) while disconnected; clearing
+  the letter keeps the pin. Rust's, with the why: `src-tauri/src/favorites/DETAILS.md` § Picker letters.
+
 ### The switcher's favorites section
 
 **Decision (David, 2026-10-10): favorites appear IN the switcher**, as a section folded by default whose open state is
@@ -801,15 +834,15 @@ default, so the switcher of someone who never uses favorites stays the drive lis
   `disclosureTrailing` snippet. ❌ No key handler or highlight here: Enter, Space, a click, →, and ← are the
   primitive's.
 - **The rows are the ⌃D menu's own.** `VolumeChooserMenu` builds a second `createFavoritesMenu` with
-  `surface: 'switcher'`, takes its `favoriteItems`, and renders `FavoriteRowLabel` / `FavoriteShortcutField` in its
-  snippets, so the icon, the dimming, the status tooltip, the row actions (`row-menu.ts`'s `favoriteRowMenu`), the
-  inline rename and shortcut fields (and `isEditing`), the optimistic reorder, and the open path (`open-favorite.ts`)
-  can't drift between the two. A pick, or a favorite's row action, goes to `favorites.select`; a pick reports
-  `favorite_opened` with `surface: 'switcher'`. A favorite row is told from a volume row by its `SwitcherRow` kind, and
-  a row action by its volume's `favorite` category.
+  `surface: 'switcher'`, takes its `favoriteItems`, and renders `FavoriteRowLabel` / `RowShortcutField` in its snippets,
+  so the icon, the dimming, the status tooltip, the row actions (`row-menu.ts`'s `favoriteRowMenu`), the inline rename
+  and shortcut fields (and `isEditing`), the optimistic reorder, and the open path (`open-favorite.ts`) can't drift
+  between the two. A pick, or a favorite's row action, goes to `favorites.select`; a pick reports `favorite_opened` with
+  `surface: 'switcher'`. A favorite row is told from a volume row by its `SwitcherRow` kind, and a row action by its
+  volume's `favorite` category.
 - **No digits.** The digit column is all-or-nothing per menu, so numbering the favorites would widen every volume row
-  too, and the digits are ⌃D's thing. An assigned LETTER still works and shows, but only while the section is open: the
-  primitive lets a folded row claim no key, since a hidden row opening on a keystroke would be a surprise.
+  too, and the digits are ⌃D's thing. An assigned LETTER shows while the section is open and works whether it's open or
+  folded (§ Picker letters).
 - **Reorderable** (drag and ⌥↑/⌥↓), because the row tooltip says so wherever a favorite shows.
 - **Empty**: the row stays, with a `0`, and opens on the ⌃D menu's "(Your favorites will show here)". It's where the
   feature gets discovered, and it carries the ⌃D chip, which the "See favorites" row did with no favorites too.
@@ -845,14 +878,14 @@ yellow tooltip branches on `liveWatch`: a phone over ADB, which nothing watches,
 `tooltipStalePhone` instead of the disconnect sentence (`#lib/indexing` DETAILS § "The one-time stale dialog").
 
 - **Eligibility is `isDriveRow(volume)`** (in `drive-index-manager.svelte.ts`): every entry except favorites, mounted
-  disk images (`isDiskImage`), and any volume whose `canBeIndexed` capability says no (`pane/volume-capabilities.ts`):
-  the synthetic `network` / `search-results` rows, and SFTP and WebDAV servers. SMB shares, phones over MTP or ADB, and
-  the local disk DO get a badge. Disk images are a product choice (transient install-style mounts we deliberately never
-  index); the rest is the backend's answer (`BackendKind::can_be_indexed`, plus the mount class for a volume on a mount,
-  so an NFS or FUSE mount says no), with the per-kind default standing in until a volume registers, which is exactly
-  when an undialed phone's row gets clicked. Since this predicate also gates the first-connect prompt and the status
-  fetch, one exclusion covers all three. The badge is gray for any drive without a registered index, so it's safe to
-  query for every eligible row.
+  disk images (`isDiskImage`), and any volume whose `canBeIndexed` capability says no
+  (`pane/volume/volume-capabilities.ts`): the synthetic `network` / `search-results` rows, and SFTP and WebDAV servers.
+  SMB shares, phones over MTP or ADB, and the local disk DO get a badge. Disk images are a product choice (transient
+  install-style mounts we deliberately never index); the rest is the backend's answer (`BackendKind::can_be_indexed`,
+  plus the mount class for a volume on a mount, so an NFS or FUSE mount says no), with the per-kind default standing in
+  until a volume registers, which is exactly when an undialed phone's row gets clicked. Since this predicate also gates
+  the first-connect prompt and the status fetch, one exclusion covers all three. The badge is gray for any drive without
+  a registered index, so it's safe to query for every eligible row.
 - **Eligible isn't startable: `answersNow(volume)` (`connection-state.ts`) gates what can START a walk.** A phone's row
   is listed before anything dials it, with no session state, so only its registration (`capabilities`) says it's
   connected. While it isn't, the badge menu drops "Turn on indexing" and "Rescan now" (`driveIndexMenuActions`'s

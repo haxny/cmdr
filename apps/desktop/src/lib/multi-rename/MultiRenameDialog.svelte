@@ -62,6 +62,7 @@
     import { createFieldHistoryMenu } from './field-history-menu.svelte'
     import { getSetting } from '#lib/settings/index.js'
     import { TagsButton } from './tag-editor/index'
+    import { useInlineSize } from '#lib/utils/inline-size-action.js'
 
     interface Props {
         session: MultiRenameOpened
@@ -76,11 +77,17 @@
     const log = getAppLogger('multiRename')
 
     /**
-     * How narrow a drag can make the sheet: the field grid (six insert chips, about 370 px, beside
-     * two field columns) and a footer with all four buttons still fit; only the summary beside
-     * Presets wraps. Fits the app window's own floor (950 px).
+     * How narrow a drag can make the sheet: below an 800 px sheet the chip groups drop under their
+     * fields (`NARROW_SHEET_PX`), and at this floor the footer's four buttons still fit
+     * while the summary beside Presets wraps. Under the app window's own floor (700 px), so the
+     * sheet never clips there.
      */
-    const MIN_WIDTH_PX = 880
+    const MIN_WIDTH_PX = 600
+
+    /** Under this sheet width the chip groups take their own rows under their fields (`.narrow`). */
+    const NARROW_SHEET_PX = 800
+    let sheetWidth = $state(0)
+    const narrowSheet = $derived(sheetWidth > 0 && sheetWidth < NARROW_SHEET_PX)
 
     // Badge policy: the status comes from the repo-root feature-status.json.
     const badge = getBadgeStatus('multi-rename')
@@ -329,7 +336,7 @@
         <span>{tString('multiRename.title')}</span>{#if badge}<StatusBadge status={badge} />{/if}
     {/snippet}
 
-    <div class="sheet">
+    <div class="sheet" class:narrow={narrowSheet} use:useInlineSize={{ onResize: (px: number) => (sheetWidth = px) }}>
         {#if tagEditorOn}<TagsButton sessionId={session.sessionId} />{/if}
         <div class="controls">
             <!-- The first two rows share one grid, so their edges line up: the masks with the
@@ -346,7 +353,7 @@
                     announce={(message: string) => { announcer?.announce(message) }}
                 />
                 <label class="field">
-                    <span class="label">{tString('multiRename.search')}</span>
+                    <span class="label type-caption">{tString('multiRename.search')}</span>
                     <TextInput
                         bind:inputElement={searchInput}
                         value={tool.spec.search}
@@ -364,7 +371,7 @@
                     </TextInput>
                 </label>
                 <label class="field">
-                    <span class="label">{tString('multiRename.replace')}</span>
+                    <span class="label type-caption">{tString('multiRename.replace')}</span>
                     <TextInput
                         bind:inputElement={replaceInput}
                         value={tool.spec.replace}
@@ -391,7 +398,7 @@
             <div class="options">
                 <span class="option-row">
                     <span class="case-field" bind:this={caseField}>
-                        <span class="label">{tString('multiRename.case')}</span>
+                        <span class="label type-caption">{tString('multiRename.case')}</span>
                         <Select
                             items={caseItems}
                             value={tool.spec.case}
@@ -435,7 +442,7 @@
             >
                 {shownMessage}
             </p>
-            <p class="results-notice" class:after-error={shownMessage !== ''} role="status">
+            <p class="results-notice type-caption" class:after-error={shownMessage !== ''} role="status">
                 {#if showSyntaxNotice}
                     <span class="results-words">{tString('multiRename.syntax.switched')}</span>
                     <LinkButton onclick={() => { tool.undoSyntaxSwitch() }}>
@@ -462,14 +469,14 @@
             {#if !shownMessage && !showSyntaxNotice && !showResultsNotice}
                 {#if readingTags}
                     <!-- Plain text, not a live region: it ticks several times a second. -->
-                    <span class="label preview-label">
+                    <span class="label preview-label type-caption">
                         {tString('multiRename.readingTags', {
                             readText: formatInteger(readingTags.read),
                             totalText: formatInteger(readingTags.total),
                         })}
                     </span>
                 {:else}
-                    <span class="label preview-label" aria-hidden="true">{tString('multiRename.preview')}</span>
+                    <span class="label preview-label type-caption" aria-hidden="true">{tString('multiRename.preview')}</span>
                 {/if}
             {/if}
         </div>
@@ -482,9 +489,17 @@
             onMoveRow={tool.moveCursorRow}
             nameFormat={tool.nameFormat}
         />
+        {#if tool.counts.losingExtension > 0 && !tool.maskInvalid}
+            <!-- Over every ready file, whatever the extension-change setting says: these still rename. -->
+            <p class="preview-note" data-note="extension" role="status">
+                {tString('multiRename.losingExtensionsSummary', {
+                    scope: tool.counts.losingExtension === tool.counts.withExtension ? 'all' : 'some',
+                })}
+            </p>
+        {/if}
         {#if tool.counts.notPortable > 0 && !tool.maskInvalid}
             <!-- Under the list, over every row (not only the ones in view): these still rename. -->
-            <p class="portability-note" role="status">
+            <p class="preview-note" data-note="portability" role="status">
                 {tString('multiRename.notPortableSummary', {
                     count: tool.counts.notPortable,
                     countText: formatInteger(tool.counts.notPortable),
@@ -502,7 +517,7 @@
     {#snippet footerLeading()}
         <div class="footer-leading">
             <PresetsControl bind:this={presetsControl} {tool} />
-            <span class="counts" role="status">
+            <span class="counts type-caption" role="status">
                 {#if tool.maskInvalid}
                     {tString('multiRename.waitingForMask')}
                 {:else}
@@ -578,6 +593,13 @@
         gap: var(--spacing-sm);
         height: 100%;
         min-height: 0;
+        /* In a short window (a half-screen tile at the window's minimum height) the preview keeps
+           a few rows and the sheet scrolls, rather than the list squeezing to nothing. */
+        overflow-y: auto;
+    }
+
+    .sheet > :global(.preview) {
+        min-height: 150px;
     }
 
     /* Three rows across the full width, in the order a rename runs them: the masks, search &
@@ -595,6 +617,18 @@
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
         gap: var(--spacing-lg) var(--spacing-md);
         align-items: end;
+    }
+
+    /* Too narrow for a chip column beside two field columns (the window tiled to half a small
+       screen): each chip group takes its own full-width row under the fields it feeds, the
+       insert chips under the masks, the search options under Search and Replace with. */
+    .narrow .field-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .narrow .field-grid > :global(.placeholders),
+    .narrow .search-options {
+        grid-column: 1 / -1;
     }
 
     /* Each chip group spans the whole chip column like a segmented bar: the same small gap
@@ -625,9 +659,6 @@
         min-width: 0;
     }
 
-    .label {
-        font-size: var(--font-size-sm);
-        color: var(--color-text-secondary);
     }
 
     /* One row of whole-name options, each with its key chip beside it. */
@@ -682,7 +713,7 @@
         white-space: nowrap;
         text-overflow: ellipsis;
         color: var(--color-error-text);
-        font-size: var(--font-size-sm);
+        font-size: var(--font-size-sm); /* allowed-typography: sm in error colour: no named style carries a status colour */
         line-height: var(--font-line-height-normal);
     }
 
@@ -698,8 +729,6 @@
         gap: var(--spacing-sm);
         min-width: 0;
         margin: 0;
-        color: var(--color-text-secondary);
-        font-size: var(--font-size-sm);
         white-space: nowrap;
     }
 
@@ -721,14 +750,9 @@
     }
 
     /* The rows' warning glyph's tone: these still rename, so it's a warning, not an error. */
-    .portability-note {
+    .preview-note {
         margin: 0;
-        font-size: var(--font-size-sm);
+        font-size: var(--font-size-sm); /* allowed-typography: sm in warning colour: no named style carries a status colour */
         color: var(--color-warning-text);
-    }
-
-    .counts {
-        font-size: var(--font-size-sm);
-        color: var(--color-text-secondary);
     }
 </style>

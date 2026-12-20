@@ -463,9 +463,9 @@
   "@ai.local.statusRestarting": {
     "sourceHash": "75d0f14"
   },
-  "ai.local.statusStarting": "Spouštění…",
+  "ai.local.statusStarting": "Načítání modelu…",
   "@ai.local.statusStarting": {
-    "sourceHash": "bbe5fc3"
+    "sourceHash": "aa7ed23"
   },
   "ai.local.statusRunning": "Běží",
   "@ai.local.statusRunning": {
@@ -551,6 +551,42 @@
     "sourceHash": "93e2741",
     "sameAsSourceJustification": "Cmdr is a brand and AI is the Czech abbreviation too (cs termbase ai-feature); only the formatted size follows"
   },
+  "ai.local.statusUnloaded": "Uvolněno kvůli úspoře paměti",
+  "@ai.local.statusUnloaded": {
+    "sourceHash": "b96907a"
+  },
+  "ai.local.statusUnloadedDetail": "načte se při dalším použití",
+  "@ai.local.statusUnloadedDetail": {
+    "sourceHash": "2e330bf"
+  },
+  "ai.local.statusUnloadsIn": "uvolní se za {duration}",
+  "@ai.local.statusUnloadsIn": {
+    "sourceHash": "e010bfc"
+  },
+  "ai.local.statusStoppedDetail": "zůstane vypnutý, dokud ho nespustíte",
+  "@ai.local.statusStoppedDetail": {
+    "sourceHash": "ed3c9b5"
+  },
+  "ai.local.statusFailed": "Nepodařilo se spustit",
+  "@ai.local.statusFailed": {
+    "sourceHash": "4f261ff"
+  },
+  "ai.local.statusFailedDetail": "zkuste to znovu nebo si model stáhněte ještě jednou",
+  "@ai.local.statusFailedDetail": {
+    "sourceHash": "dae6970"
+  },
+  "ai.local.loadNow": "Načíst hned",
+  "@ai.local.loadNow": {
+    "sourceHash": "4774720"
+  },
+  "ai.local.tryAgain": "Zkusit znovu",
+  "@ai.local.tryAgain": {
+    "sourceHash": "d8b8392"
+  },
+  "ai.local.ramLegendCmdrAiWhenLoaded": "Cmdr AI {size} po načtení",
+  "@ai.local.ramLegendCmdrAiWhenLoaded": {
+    "sourceHash": "fc2a1dd"
+  },
   "ai.local.ramLegendProjected": "Odhad navíc",
   "@ai.local.ramLegendProjected": {
     "sourceHash": "e394afa"
@@ -611,9 +647,9 @@
   "@ai.secretError.title": {
     "sourceHash": "4612cfb"
   },
-  "ai.secretError.body": "{platform, select, macos {{op, select, save {Otevřete Klíčenku a zkontrolujte záznam „Cmdr“, nebo ho smažte a zkuste klíč uložit znovu.} other {Otevřete Klíčenku, najděte záznam „Cmdr“ a udělte přístup, nebo záznam smažte a zadejte klíč znovu.}}} windows {{op, select, save {Otevřete Správce přihlašovacích údajů a zkontrolujte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zkuste klíč uložit znovu.} other {Otevřete Správce přihlašovacích údajů a najděte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zadejte klíč znovu.}}} linuxGnome {Odemkněte klíčenku v aplikaci Hesla a klíče a zkuste to znovu.} linuxKde {Odemkněte KWallet v aplikaci KWalletManager a zkuste to znovu.} other {Odemkněte klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkuste to znovu.}}",
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Otevřete Klíčenku a zkontrolujte záznam „Cmdr“, nebo ho smažte a zkuste klíč uložit znovu.} other {Otevřete Klíčenku, najděte záznam „Cmdr“ a udělte přístup, nebo záznam smažte a zadejte klíč znovu.}}} windows {{op, select, save {Otevřete Správce přihlašovacích údajů a zkontrolujte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zkuste klíč uložit znovu.} other {Otevřete Správce přihlašovacích údajů a najděte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zadejte klíč znovu.}}} linuxGnome {Odemkněte klíčenku v aplikaci Hesla a klíče a zkuste to znovu.} linuxKde {Odemkněte úschovnu v aplikaci KWalletManager a zkuste to znovu.} other {Odemkněte systémovou klíčenku a zkuste to znovu.}}",
   "@ai.secretError.body": {
-    "sourceHash": "8a5496f"
+    "sourceHash": "76e742d"
   },
   "ai.secretError.genericTitle": "{op, select, save {Klíč API se nepodařilo uložit.} other {Uložený klíč API se nepodařilo přečíst.}}",
   "@ai.secretError.genericTitle": {
@@ -627,9 +663,17 @@
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeBody": "{platform, select, macos {Otevřete Klíčenku, najděte záznam „Cmdr“ a smažte ho tam.} windows {Otevřete Správce přihlašovacích údajů, v části Přihlašovací údaje systému Windows najděte záznam „Cmdr“ a odstraňte ho tam.} linuxGnome {Odemkněte klíčenku v aplikaci Hesla a klíče a zkuste to znovu.} linuxKde {Odemkněte KWallet v aplikaci KWalletManager a zkuste to znovu.} other {Odemkněte klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkuste to znovu.}}",
+  "ai.secretError.removeBody": "{platform, select, macos {Otevřete Klíčenku, najděte záznam „Cmdr“ a smažte ho tam.} windows {Otevřete Správce přihlašovacích údajů, v části Přihlašovací údaje systému Windows najděte záznam „Cmdr“ a odstraňte ho tam.} linuxGnome {Odemkněte klíčenku v aplikaci Hesla a klíče a zkuste to znovu.} linuxKde {Odemkněte úschovnu v aplikaci KWalletManager a zkuste to znovu.} other {Odemkněte systémovou klíčenku a zkuste to znovu.}}",
   "@ai.secretError.removeBody": {
-    "sourceHash": "ab0d2ec"
+    "sourceHash": "cb3cd40"
+  },
+  "ai.secretError.authorizationHeaderTitle": "Vaše vlastní hlavičky už obsahují přihlašovací údaje tohoto poskytovatele.",
+  "@ai.secretError.authorizationHeaderTitle": {
+    "sourceHash": "e4ee88c"
+  },
+  "ai.secretError.authorizationHeaderBody": "Pokud chcete použít klíč API, odstraňte tuto hlavičku pod polem „Adresa URL koncového bodu“.",
+  "@ai.secretError.authorizationHeaderBody": {
+    "sourceHash": "b8ad02d"
   },
   "ai.managed.aiOff": "Tvoje organizace vypnula AI v Cmdru.",
   "@ai.managed.aiOff": {

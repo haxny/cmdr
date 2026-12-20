@@ -515,6 +515,18 @@
   "@errors.listing.remotePermissionDenied.suggestion": {
     "sourceHash": "8481dce"
   },
+  "errors.listing.nfsMountRefused.title": "{platform, select, macos {Máy chủ đã từ chối máy Mac này} other {Máy chủ đã từ chối máy tính này}}",
+  "@errors.listing.nfsMountRefused.title": {
+    "sourceHash": "3d3daba"
+  },
+  "errors.listing.nfsMountRefused.explanation": "{platform, select, macos {`{path}` nằm trên một mục chia sẻ NFS, và máy chủ của mục chia sẻ này không cho máy Mac này vào. Máy chủ quyết định những máy tính nào được kết nối, nên không có cài đặt nào trên máy Mac này thay đổi được điều đó.} other {`{path}` nằm trên một mục chia sẻ NFS, và máy chủ của mục chia sẻ này không cho máy tính này vào. Máy chủ quyết định những máy tính nào được kết nối, nên không có cài đặt nào trên máy tính này thay đổi được điều đó.}}",
+  "@errors.listing.nfsMountRefused.explanation": {
+    "sourceHash": "81f55cb"
+  },
+  "errors.listing.nfsMountRefused.suggestion": "{platform, select, macos {Bạn có thể thử:\n- Thay vào đó, hãy kết nối qua Cmdr: mở **Máy chủ** rồi kết nối tới máy chủ này từ đó. Kết nối NFS riêng của Cmdr không cần gắn kết và thường vào được ngay cả khi lần gắn kết của máy Mac này bị từ chối\n- Kiểm tra các quy tắc NFS của mục chia sẻ trên máy chủ: nhiều thiết bị NAS chỉ cho vào các kết nối từ cổng đặc quyền, hoặc từ các địa chỉ có trong danh sách của thiết bị. Hãy cho phép máy Mac này ở đó\n- Sau khi máy chủ khởi động lại, hãy kiểm tra lại các quy tắc đó: một số thiết bị NAS viết lại chúng mỗi lần khởi động lại} other {Bạn có thể thử:\n- Thay vào đó, hãy kết nối qua Cmdr: mở **Máy chủ** rồi kết nối tới máy chủ này từ đó. Kết nối NFS riêng của Cmdr không cần gắn kết và thường vào được ngay cả khi lần gắn kết của máy tính này bị từ chối\n- Kiểm tra các quy tắc NFS của mục chia sẻ trên máy chủ: nhiều thiết bị NAS chỉ cho vào các kết nối từ cổng đặc quyền, hoặc từ các địa chỉ có trong danh sách của thiết bị. Hãy cho phép máy tính này ở đó\n- Sau khi máy chủ khởi động lại, hãy kiểm tra lại các quy tắc đó: một số thiết bị NAS viết lại chúng mỗi lần khởi động lại}}",
+  "@errors.listing.nfsMountRefused.suggestion": {
+    "sourceHash": "e6367ae"
+  },
   "errors.listing.phoneRefused.title": "Điện thoại này giữ thư mục này ở chế độ riêng tư",
   "@errors.listing.phoneRefused.title": {
     "sourceHash": "f41a6b7"
@@ -766,6 +778,18 @@
   "errors.listing.nestedArchive.suggestion": "Hãy sao chép tệp nén đó ra khỏi tệp nén này vào một thư mục, rồi mở bản sao.",
   "@errors.listing.nestedArchive.suggestion": {
     "sourceHash": "11d55a6"
+  },
+  "errors.listing.missingArchivePart.title": "Thiếu một phần của tệp nén này",
+  "@errors.listing.missingArchivePart.title": {
+    "sourceHash": "70b37d7"
+  },
+  "errors.listing.missingArchivePart.explanation": "Tệp nén này được chia thành nhiều phần, và **{part}** không nằm cùng thư mục với phần đầu tiên. Cmdr cần đủ mọi phần mới hiển thị được nội dung bên trong.",
+  "@errors.listing.missingArchivePart.explanation": {
+    "sourceHash": "443e830"
+  },
+  "errors.listing.missingArchivePart.suggestion": "Hãy đưa {part} trở lại cạnh các phần khác rồi thử lại.",
+  "@errors.listing.missingArchivePart.suggestion": {
+    "sourceHash": "4aee6a5"
   },
   "errors.listing.archiveNeedsPassword.title": "Tệp nén này cần mật khẩu",
   "@errors.listing.archiveNeedsPassword.title": {
@@ -1197,6 +1221,18 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceAlreadyAtDestination.title": "Đã di chuyển rồi",
+  "@errors.write.sourceAlreadyAtDestination.title": {
+    "sourceHash": "4c7fd36"
+  },
+  "errors.write.sourceAlreadyAtDestination.message": "“{name}” không còn ở thư mục cũ nữa và “{destination}” đã có sẵn. Nhiều khả năng một lần di chuyển trước đó đã hoàn tất, dù lúc ấy Cmdr chưa xác nhận được.",
+  "@errors.write.sourceAlreadyAtDestination.message": {
+    "sourceHash": "522f55f"
+  },
+  "errors.write.sourceAlreadyAtDestination.suggestion": "Hãy mở đích để kiểm tra xem có đúng như bạn mong đợi không. Lần này Cmdr không thay đổi gì cả.",
+  "@errors.write.sourceAlreadyAtDestination.suggestion": {
+    "sourceHash": "17409e6"
+  },
   "errors.write.destinationNotFound.title": "Không tìm thấy thư mục đích",
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
@@ -1361,21 +1397,21 @@
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
   },
-  "errors.write.deviceDisconnected.sided.destination.copy": "{volumeName} bị ngắt kết nối sau khi Cmdr đã sao chép {done} trên {total} tệp tới đó. Các bản gốc của bạn vẫn nguyên vẹn ở chỗ cũ, nên không mất gì cả.",
+  "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, other {{volumeName} bị ngắt kết nối sau khi Cmdr đã sao chép được {done} trên # tệp tới đó. Bản gốc của bạn vẫn nguyên vẹn ở chỗ cũ, nên không mất gì cả.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
-    "sourceHash": "37342c4"
+    "sourceHash": "d2310de"
   },
   "errors.write.deviceDisconnected.sided.destination.move": "{volumeName} bị ngắt kết nối trước khi Cmdr kịp hoàn tất việc di chuyển, nên mọi tệp của bạn vẫn nguyên vẹn trên {counterpart}.",
   "@errors.write.deviceDisconnected.sided.destination.move": {
     "sourceHash": "7da0918"
   },
-  "errors.write.deviceDisconnected.sided.source.copy": "{volumeName} bị ngắt kết nối sau khi Cmdr đã sao chép {done} trên {total} tệp tới {counterpart}. Các tệp còn lại vẫn nguyên vẹn trên ổ đĩa.",
+  "errors.write.deviceDisconnected.sided.source.copy": "{total, plural, other {{volumeName} bị ngắt kết nối sau khi Cmdr đã sao chép được {done} trên # tệp tới {counterpart}. Tệp chưa được sao chép vẫn nằm trên {volumeName}.}}",
   "@errors.write.deviceDisconnected.sided.source.copy": {
-    "sourceHash": "70d4976"
+    "sourceHash": "33d82bb"
   },
-  "errors.write.deviceDisconnected.sided.source.move": "{volumeName} bị ngắt kết nối sau khi Cmdr đã di chuyển {done} trên {total} tệp tới {counterpart}. Các tệp còn lại vẫn nguyên vẹn trên ổ đĩa.",
+  "errors.write.deviceDisconnected.sided.source.move": "{total, plural, other {{volumeName} bị ngắt kết nối sau khi Cmdr đã di chuyển được {done} trên # tệp tới {counterpart}. Tệp chưa được di chuyển vẫn nằm trên {volumeName}.}}",
   "@errors.write.deviceDisconnected.sided.source.move": {
-    "sourceHash": "bf2d6e7"
+    "sourceHash": "d5cb775"
   },
   "errors.write.moveNotConfirmed.title": "Chưa xác nhận được việc di chuyển",
   "@errors.write.moveNotConfirmed.title": {
@@ -1420,6 +1456,18 @@
   "errors.write.connectionInterrupted.suggestion": "Kiểm tra kết nối của bạn rồi thử lại. Nếu đang sao chép tới một vị trí mạng, hãy đảm bảo máy chủ tới được.",
   "@errors.write.connectionInterrupted.suggestion": {
     "sourceHash": "d8d3c79"
+  },
+  "errors.write.writeNotConfirmed.title": "Thiết bị chưa xác nhận đã lưu tệp",
+  "@errors.write.writeNotConfirmed.title": {
+    "sourceHash": "1f35f22"
+  },
+  "errors.write.writeNotConfirmed.message": "Thiết bị đã nhận toàn bộ tệp này nhưng vẫn chưa xác nhận đã lưu tệp, kể cả sau khi chờ rất lâu.",
+  "@errors.write.writeNotConfirmed.message": {
+    "sourceHash": "f07298d"
+  },
+  "errors.write.writeNotConfirmed.suggestion": "Hãy kiểm tra xem tệp có trên thiết bị không. Nếu không có, hãy khởi động lại thiết bị rồi thử lại.",
+  "@errors.write.writeNotConfirmed.suggestion": {
+    "sourceHash": "a75d311"
   },
   "errors.write.serverConnectionLost.title": "Đã mất kết nối tới {volumeName}",
   "@errors.write.serverConnectionLost.title": {
@@ -1657,37 +1705,37 @@
   "@errors.write.trashRefused.title": {
     "sourceHash": "f9058f1"
   },
-  "errors.write.trashRefused.message.notPermitted": "{platform, select, macos {macOS không cho Cmdr động vào {count} trong số các mục bạn đã chọn.} windows {Windows không cho Cmdr động vào {count} trong số các mục bạn đã chọn.} other {Cmdr không được phép động vào {count} trong số các mục bạn đã chọn.}}",
+  "errors.write.trashRefused.message.notPermitted": "{platform, select, macos {{count, plural, other {macOS không cho Cmdr động vào # mục.}}} windows {{count, plural, other {Windows không cho Cmdr động vào # mục.}}} other {{count, plural, other {Cmdr không được phép động vào # mục.}}}}",
   "@errors.write.trashRefused.message.notPermitted": {
-    "sourceHash": "6ea1348"
+    "sourceHash": "9040546"
   },
-  "errors.write.trashRefused.message.locked": "macOS không di chuyển các mục bị khóa, nên {count} trong số các mục bạn đã chọn vẫn nằm nguyên chỗ cũ.",
+  "errors.write.trashRefused.message.locked": "{count, plural, other {macOS không di chuyển các mục bị khóa, nên # mục vẫn nằm nguyên chỗ cũ.}}",
   "@errors.write.trashRefused.message.locked": {
-    "sourceHash": "5733f47"
+    "sourceHash": "df10ebf"
   },
-  "errors.write.trashRefused.message.folderNotWritable": "Cmdr không được phép thay đổi thư mục chứa {count} trong số các mục bạn đã chọn, nên các mục đó vẫn nằm nguyên chỗ cũ.",
+  "errors.write.trashRefused.message.folderNotWritable": "{count, plural, other {# mục vẫn nằm nguyên chỗ cũ vì Cmdr không được phép thay đổi thư mục chứa.}}",
   "@errors.write.trashRefused.message.folderNotWritable": {
-    "sourceHash": "d2f7954"
+    "sourceHash": "3c73124"
   },
-  "errors.write.trashRefused.message.ownedByAnotherUser": "{platform, select, macos {Một tài khoản khác trên máy Mac này sở hữu {count} trong số các mục bạn đã chọn, và thư mục chứa chúng chỉ cho phép chủ sở hữu của từng mục di chuyển mục đó.} windows {Một tài khoản khác trên PC này sở hữu {count} trong số các mục bạn đã chọn, và thư mục chứa chúng chỉ cho phép chủ sở hữu của từng mục di chuyển mục đó.} other {Một tài khoản khác trên máy tính này sở hữu {count} trong số các mục bạn đã chọn, và thư mục chứa chúng chỉ cho phép chủ sở hữu của từng mục di chuyển mục đó.}}",
+  "errors.write.trashRefused.message.ownedByAnotherUser": "{platform, select, macos {{count, plural, other {Một tài khoản khác trên máy Mac này sở hữu # mục, và thư mục chứa chỉ cho phép chủ sở hữu của từng mục di chuyển mục đó.}}} windows {{count, plural, other {Một tài khoản khác trên PC này sở hữu # mục, và thư mục chứa chỉ cho phép chủ sở hữu của từng mục di chuyển mục đó.}}} other {{count, plural, other {Một tài khoản khác trên máy tính này sở hữu # mục, và thư mục chứa chỉ cho phép chủ sở hữu của từng mục di chuyển mục đó.}}}}",
   "@errors.write.trashRefused.message.ownedByAnotherUser": {
-    "sourceHash": "b65d875"
+    "sourceHash": "2ad40cf"
   },
-  "errors.write.trashRefused.message.trashNotWritable": "{platform, select, windows {Thùng rác trên ổ đĩa này không cho Cmdr đặt thứ gì vào, nên {count} trong số các mục bạn đã chọn vẫn nằm nguyên chỗ cũ.} other {Thùng rác trên ổ đĩa này không cho Cmdr đặt thứ gì vào, nên {count} trong số các mục bạn đã chọn vẫn nằm nguyên chỗ cũ.}}",
+  "errors.write.trashRefused.message.trashNotWritable": "{platform, select, windows {{count, plural, other {Thùng rác trên ổ đĩa này không cho Cmdr đặt thứ gì vào, nên # mục vẫn nằm nguyên chỗ cũ.}}} other {{count, plural, other {Thùng rác trên ổ đĩa này không cho Cmdr đặt thứ gì vào, nên # mục vẫn nằm nguyên chỗ cũ.}}}}",
   "@errors.write.trashRefused.message.trashNotWritable": {
-    "sourceHash": "c3d5e1e"
+    "sourceHash": "f312676"
   },
-  "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {macOS không tìm được thùng rác cho {count} trong số các mục bạn đã chọn.} windows {Windows không tìm được Thùng rác cho {count} trong số các mục bạn đã chọn.} other {Cmdr không tìm được thùng rác cho {count} trong số các mục bạn đã chọn.}}",
+  "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {{count, plural, other {macOS không tìm được thùng rác cho # mục.}}} windows {{count, plural, other {Windows không tìm được Thùng rác cho # mục.}}} other {{count, plural, other {Cmdr không tìm được thùng rác cho # mục.}}}}",
   "@errors.write.trashRefused.message.noTrashForVolume": {
-    "sourceHash": "07e7834"
+    "sourceHash": "fe7b856"
   },
-  "errors.write.trashRefused.message.inUse": "Một ứng dụng khác đang mở {count} trong số các mục bạn đã chọn, nên các mục đó vẫn nằm nguyên chỗ cũ.",
+  "errors.write.trashRefused.message.inUse": "{count, plural, other {# mục vẫn nằm nguyên chỗ cũ vì đang được một ứng dụng khác mở.}}",
   "@errors.write.trashRefused.message.inUse": {
-    "sourceHash": "133593e"
+    "sourceHash": "4768e4e"
   },
-  "errors.write.trashRefused.message.other": "{platform, select, macos {macOS không chuyển {count} trong số các mục bạn đã chọn vào thùng rác.} windows {Windows không chuyển {count} trong số các mục bạn đã chọn vào Thùng rác.} other {Cmdr không chuyển được {count} trong số các mục bạn đã chọn vào thùng rác.}}",
+  "errors.write.trashRefused.message.other": "{platform, select, macos {{count, plural, other {macOS không chuyển # mục vào thùng rác.}}} windows {{count, plural, other {Windows không chuyển # mục vào Thùng rác.}}} other {{count, plural, other {Cmdr không chuyển được # mục vào thùng rác.}}}}",
   "@errors.write.trashRefused.message.other": {
-    "sourceHash": "cdd735e"
+    "sourceHash": "993e872"
   },
   "errors.write.trashRefused.suggestion.notPermitted": "{platform, select, macos {Các mục có thể nằm ở nơi mà macOS giữ riêng cho mình. Đôi khi Finder vẫn di chuyển được các mục này, vì Finder có thể hỏi mật khẩu của bạn.} windows {Các mục có thể nằm ở nơi mà Windows giữ riêng cho mình. Đôi khi File Explorer vẫn di chuyển được các mục này, vì File Explorer có thể xin quyền quản trị.} other {Các mục có thể nằm ở nơi chỉ quản trị viên mới thay đổi được. Hãy kiểm tra quyền của thư mục, hoặc hỏi người quản lý máy tính này.}}",
   "@errors.write.trashRefused.suggestion.notPermitted": {
@@ -1705,13 +1753,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Điều này có thể xảy ra khi quyền của thư mục thùng rác thay đổi, ví dụ sau khi chuyển sang một máy Mac mới. Để khắc phục, hãy đặt lại tài khoản người dùng của bạn làm chủ sở hữu thư mục thùng rác, với quyền đọc và ghi. Trên ổ đĩa chính của máy Mac, đó là thư mục ẩn .Trash trong thư mục chính của bạn. Bạn vẫn có thể xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.} windows {Điều này có thể xảy ra khi quyền của Thùng rác thay đổi, ví dụ sau khi chuyển sang một PC mới. Bạn vẫn có thể xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.} other {Điều này có thể xảy ra khi quyền của thư mục thùng rác thay đổi, ví dụ sau khi chuyển sang một máy tính mới. Để khắc phục, hãy đặt lại tài khoản người dùng của bạn làm chủ sở hữu thư mục thùng rác, với quyền đọc và ghi. Bạn vẫn có thể xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Điều này có thể xảy ra khi quyền của thư mục thùng rác thay đổi, ví dụ sau khi chuyển sang một máy Mac mới. Để khắc phục, hãy đặt lại tài khoản người dùng của bạn làm chủ sở hữu thư mục thùng rác, với quyền đọc và ghi. Trên ổ đĩa khởi động, đó là thư mục ẩn .Trash trong thư mục chính của bạn. Bạn vẫn có thể xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.} windows {Điều này có thể xảy ra khi quyền của Thùng rác thay đổi, ví dụ sau khi chuyển sang một PC mới. Bạn vẫn có thể xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.} other {Điều này có thể xảy ra khi quyền của thư mục thùng rác thay đổi, ví dụ sau khi chuyển sang một máy tính mới. Để khắc phục, hãy đặt lại tài khoản người dùng của bạn làm chủ sở hữu thư mục thùng rác, với quyền đọc và ghi. Bạn vẫn có thể xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "d7766ac"
+    "sourceHash": "9928c65"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Điều này có thể xảy ra khi quyền của thư mục thùng rác thay đổi, ví dụ sau khi chuyển sang một máy Mac mới. Để khắc phục, hãy đặt lại tài khoản người dùng của bạn làm chủ sở hữu thư mục thùng rác, với quyền đọc và ghi. Trên ổ đĩa chính của máy Mac, đó là thư mục ẩn .Trash trong thư mục chính của bạn. Bạn vẫn có thể xóa các mục này bằng lệnh Xóa vĩnh viễn.} windows {Điều này có thể xảy ra khi quyền của Thùng rác thay đổi, ví dụ sau khi chuyển sang một PC mới. Bạn vẫn có thể xóa các mục này bằng lệnh Xóa vĩnh viễn.} other {Điều này có thể xảy ra khi quyền của thư mục thùng rác thay đổi, ví dụ sau khi chuyển sang một máy tính mới. Để khắc phục, hãy đặt lại tài khoản người dùng của bạn làm chủ sở hữu thư mục thùng rác, với quyền đọc và ghi. Bạn vẫn có thể xóa các mục này bằng lệnh Xóa vĩnh viễn.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Điều này có thể xảy ra khi quyền của thư mục thùng rác thay đổi, ví dụ sau khi chuyển sang một máy Mac mới. Để khắc phục, hãy đặt lại tài khoản người dùng của bạn làm chủ sở hữu thư mục thùng rác, với quyền đọc và ghi. Trên ổ đĩa khởi động, đó là thư mục ẩn .Trash trong thư mục chính của bạn. Bạn vẫn có thể xóa các mục này bằng lệnh Xóa vĩnh viễn.} windows {Điều này có thể xảy ra khi quyền của Thùng rác thay đổi, ví dụ sau khi chuyển sang một PC mới. Bạn vẫn có thể xóa các mục này bằng lệnh Xóa vĩnh viễn.} other {Điều này có thể xảy ra khi quyền của thư mục thùng rác thay đổi, ví dụ sau khi chuyển sang một máy tính mới. Để khắc phục, hãy đặt lại tài khoản người dùng của bạn làm chủ sở hữu thư mục thùng rác, với quyền đọc và ghi. Bạn vẫn có thể xóa các mục này bằng lệnh Xóa vĩnh viễn.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "5425b4b"
+    "sourceHash": "08df810"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Một số nơi không có Thùng rác riêng, trong đó có các thư mục đám mây và hầu hết ổ đĩa mạng. Bạn vẫn có thể xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.} other {Một số nơi không có thùng rác riêng, trong đó có các thư mục đám mây và hầu hết ổ đĩa mạng. Bạn vẫn có thể xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1785,9 +1833,9 @@
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
   },
-  "errors.write.permissionDenied.deletedSoFar": "Cmdr đã xóa {done} trên {total} tệp trước khi dừng lại.",
+  "errors.write.permissionDenied.deletedSoFar": "{total, plural, other {Cmdr đã xóa {done} trên # tệp trước khi dừng lại.}}",
   "@errors.write.permissionDenied.deletedSoFar": {
-    "sourceHash": "4bee284"
+    "sourceHash": "1c666fe"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Bạn không có quyền chuyển tệp vào Thùng rác ở đây.} other {Bạn không có quyền chuyển tệp vào thùng rác ở đây.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1873,9 +1921,9 @@
   "@errors.write.filesTooLargeForFilesystem.message.one": {
     "sourceHash": "f5c262a"
   },
-  "errors.write.filesTooLargeForFilesystem.message.many": "{count} tệp quá lớn đối với ổ đĩa này, vốn được định dạng FAT32 và không thể chứa các tệp lớn hơn {maxSize}.",
+  "errors.write.filesTooLargeForFilesystem.message.many": "{count, plural, other {# tệp quá lớn đối với ổ đĩa này. Ổ đĩa được định dạng FAT32, vốn không thể chứa các tệp lớn hơn {maxSize}.}}",
   "@errors.write.filesTooLargeForFilesystem.message.many": {
-    "sourceHash": "9720069"
+    "sourceHash": "5932ebc"
   },
   "errors.write.filesTooLargeForFilesystem.suggestion": "Để chứa các tệp lớn cỡ này, hãy dùng một ổ đĩa được định dạng exFAT, vốn không có giới hạn như vậy.",
   "@errors.write.filesTooLargeForFilesystem.suggestion": {
@@ -1969,6 +2017,30 @@
   "@errors.write.fileInUse.suggestion": {
     "sourceHash": "020fa85"
   },
+  "errors.write.archiveMissingPart.title": "Thiếu một phần của tệp nén này",
+  "@errors.write.archiveMissingPart.title": {
+    "sourceHash": "70b37d7"
+  },
+  "errors.write.archiveMissingPart.message": "Tệp nén này được chia thành nhiều phần, và {part} không nằm cùng thư mục với phần đầu tiên, nên Cmdr không đọc được các tệp lưu trong phần đó.",
+  "@errors.write.archiveMissingPart.message": {
+    "sourceHash": "428f144"
+  },
+  "errors.write.archiveMissingPart.suggestion": "Hãy đưa {part} trở lại cạnh các phần khác rồi thử lại.",
+  "@errors.write.archiveMissingPart.suggestion": {
+    "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveEntryDamaged.title": "Một tệp trong tệp nén này bị hỏng",
+  "@errors.write.archiveEntryDamaged.title": {
+    "sourceHash": "f1d2a7e"
+  },
+  "errors.write.archiveEntryDamaged.message": "Cmdr không giải nén được “{path}” vì dữ liệu của tệp này trong tệp nén bị hỏng.",
+  "@errors.write.archiveEntryDamaged.message": {
+    "sourceHash": "e335da8"
+  },
+  "errors.write.archiveEntryDamaged.suggestion": "Thử lại cũng không thay đổi được gì. Hãy lấy một bản mới của tệp nén: tải lại hoặc nhờ người đã gửi cung cấp bản mới. Nguyên nhân thường gặp là lần tải về bị ngắt giữa chừng.",
+  "@errors.write.archiveEntryDamaged.suggestion": {
+    "sourceHash": "3956cfc"
+  },
   "errors.write.sourceInColdStorage.title": "Tệp này đang ở kho lưu trữ lạnh",
   "@errors.write.sourceInColdStorage.title": {
     "sourceHash": "73da082"
@@ -1997,9 +2069,9 @@
   "@errors.write.cantTellIfSameFile.title": {
     "sourceHash": "80f2303"
   },
-  "errors.write.cantTellIfSameFile.message": "Ổ đĩa này không cho biết {path} có phải chính là tệp bạn đang sao chép hay không, chỉ là được truy cập theo một đường khác. Nếu thay thế, bản gốc của bạn có thể đã bị xóa mất, nên Cmdr đã dừng sao chép tại đây và để nguyên tệp đó.",
+  "errors.write.cantTellIfSameFile.message": "{platform, select, windows {Ổ đĩa này không cho biết {path} có phải chính là tệp bạn đang sao chép hay không, chỉ là được truy cập theo một đường khác. Nếu thay thế, bản gốc của bạn có thể đã bị xóa mất, nên Cmdr đã dừng sao chép tại đây và để nguyên tệp đó.} other {Ổ đĩa này không cho biết {path} có phải chính là tệp bạn đang sao chép hay không, chỉ là được truy cập theo một đường khác. Nếu thay thế, bản gốc của bạn có thể đã bị xóa mất, nên Cmdr đã dừng sao chép tại đây và để nguyên tệp đó.}}",
   "@errors.write.cantTellIfSameFile.message": {
-    "sourceHash": "358ef5a"
+    "sourceHash": "4e05279"
   },
   "errors.write.cantTellIfSameFile.suggestion": "Nếu bạn chắc chắn đó là hai tệp khác nhau, hãy xóa tệp ở đích rồi sao chép lại. Hoặc sao chép vào một thư mục khác, hoặc giữ cả hai tệp với tên khác nhau.",
   "@errors.write.cantTellIfSameFile.suggestion": {
@@ -2125,9 +2197,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Hệ thống tệp ở đích không chứa được liên kết mềm, nên Cmdr không sao chép liên kết vào {path}. Ở đó không có gì thay đổi.",
+  "errors.write.linksNotSupported.message": "Hệ thống tệp ở đích không chứa được liên kết mềm, nên Cmdr không đặt liên kết tại {path}. Ở đó không có gì thay đổi.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "bb2d53a"
+    "sourceHash": "7453d01"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Hãy sao chép sang ổ đĩa được định dạng APFS hoặc Mac OS Extended, hoặc bỏ liên kết ra khỏi những gì bạn sao chép.} windows {Cmdr chưa tạo được liên kết trên Windows. Hãy bỏ liên kết ra khỏi những gì bạn sao chép, hoặc sao chép mục mà liên kết trỏ tới.} other {Hãy sao chép sang ổ đĩa dùng hệ thống tệp Linux như ext4, hoặc bỏ liên kết ra khỏi những gì bạn sao chép.}}",
   "@errors.write.linksNotSupported.suggestion": {
@@ -2153,9 +2225,9 @@
   "@errors.write.originalsKeptAside.message.one": {
     "sourceHash": "e3bc267"
   },
-  "errors.write.originalsKeptAside.message.many": "Các thư mục đã lấy tên của {count} tệp của bạn, nên những tệp đó giờ mang tên mới. Không có gì bị bỏ đi cả; phần chi tiết kỹ thuật bên dưới liệt kê từng tệp một.",
+  "errors.write.originalsKeptAside.message.many": "{count, plural, other {Các thư mục đã lấy tên của # tệp của bạn, nên những tệp đó giờ mang tên mới. Không có gì bị bỏ đi cả; phần chi tiết kỹ thuật bên dưới liệt kê từng tệp một.}}",
   "@errors.write.originalsKeptAside.message.many": {
-    "sourceHash": "9430f63"
+    "sourceHash": "f30c3da"
   },
   "errors.write.originalsKeptAside.suggestion.one": "Hãy mở {keptAt} để xem. Khi bạn đã dọn thư mục đi chỗ khác, bạn có thể đổi tên tệp về như cũ.",
   "@errors.write.originalsKeptAside.suggestion.one": {
@@ -2164,6 +2236,22 @@
   "errors.write.originalsKeptAside.suggestion.many": "Phần chi tiết bên dưới cho biết từng tệp đang ở đâu. Khi bạn đã dọn các thư mục đi chỗ khác, bạn có thể đổi tên chúng về như cũ.",
   "@errors.write.originalsKeptAside.suggestion.many": {
     "sourceHash": "2b05c26"
+  },
+  "errors.write.originalsKeptAside.replaceInterrupted.message.one": "Đã mất kết nối trong lúc Cmdr đang thay thế {path}, nên tệp gốc của bạn giờ nằm ở {keptAt}. Không có gì bị bỏ đi cả.",
+  "@errors.write.originalsKeptAside.replaceInterrupted.message.one": {
+    "sourceHash": "e00d11b"
+  },
+  "errors.write.originalsKeptAside.replaceInterrupted.message.many": "{count, plural, other {Đã mất kết nối trong lúc Cmdr đang thay thế # tệp, nên bản gốc giờ mang tên tạm. Không có gì bị bỏ đi cả; phần chi tiết kỹ thuật bên dưới liệt kê từng tệp một.}}",
+  "@errors.write.originalsKeptAside.replaceInterrupted.message.many": {
+    "sourceHash": "af39f2d"
+  },
+  "errors.write.originalsKeptAside.replaceInterrupted.suggestion.one": "Lần tới khi kết nối được với mục chia sẻ, Cmdr sẽ tự đặt bản gốc về chỗ cũ. Để xem ngay bây giờ, hãy mở {keptAt}.",
+  "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.one": {
+    "sourceHash": "7bcb531"
+  },
+  "errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": "Lần tới khi kết nối được với mục chia sẻ, Cmdr sẽ tự đặt các bản gốc về chỗ cũ. Để xem ngay bây giờ, phần chi tiết kỹ thuật bên dưới cho biết từng tệp đang ở đâu.",
+  "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
+    "sourceHash": "0ffe4b0"
   },
   "errors.write.sourceNotRemoved.title": "Bản sao đã tới đích, nhưng bản gốc vẫn ở chỗ cũ",
   "@errors.write.sourceNotRemoved.title": {
@@ -2181,17 +2269,17 @@
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
   },
-  "errors.write.newFilesKept.landing.many": "{count} tệp đã hoàn chỉnh đang chờ trên {volumeName} với tên tạm. Mỗi tệp sẽ được đặt đúng tên vào lần tới Cmdr kết nối với {volumeName}.",
+  "errors.write.newFilesKept.landing.many": "{count, plural, other {# tệp đã hoàn chỉnh đang chờ trên {volumeName} với tên tạm. Mỗi tệp sẽ được đặt đúng tên vào lần tới Cmdr kết nối với {volumeName}.}}",
   "@errors.write.newFilesKept.landing.many": {
-    "sourceHash": "51da3d5"
+    "sourceHash": "c7c06a7"
   },
   "errors.write.newFilesKept.rescued.one": "Cmdr đã lưu một tệp mới đầy đủ trên {volumeName} với tên {name}, vì tệp không lấy được đúng tên. Hãy kiểm tra tệp, rồi đặt cho tệp tên bạn muốn.",
   "@errors.write.newFilesKept.rescued.one": {
     "sourceHash": "4c10d90"
   },
-  "errors.write.newFilesKept.rescued.many": "Cmdr đã lưu {count} tệp mới đầy đủ trên {volumeName} với tên có “(recovered)”, vì các tệp này không lấy được đúng tên. Hãy kiểm tra các tệp, rồi đặt cho chúng tên bạn muốn.",
+  "errors.write.newFilesKept.rescued.many": "{count, plural, other {Cmdr đã lưu # tệp mới đầy đủ trên {volumeName} với tên có “(recovered)”, vì các tệp này không lấy được đúng tên. Hãy kiểm tra các tệp, rồi đặt cho chúng tên bạn muốn.}}",
   "@errors.write.newFilesKept.rescued.many": {
-    "sourceHash": "37f1a4b"
+    "sourceHash": "1200dc7"
   },
   "errors.write.fallback.title.copy": "Không thể sao chép",
   "@errors.write.fallback.title.copy": {
@@ -2325,6 +2413,10 @@
   "@errors.volume.storageFull": {
     "sourceHash": "1fcdb67"
   },
+  "errors.volume.writeNotConfirmed": "Thiết bị đã nhận toàn bộ tệp nhưng chưa xác nhận đã lưu tệp.",
+  "@errors.volume.writeNotConfirmed": {
+    "sourceHash": "98dad32"
+  },
   "errors.volume.connectionTimeout": "Máy chủ hoặc thiết bị đã không phản hồi kịp.",
   "@errors.volume.connectionTimeout": {
     "sourceHash": "82f94eb"
@@ -2336,6 +2428,14 @@
   "errors.volume.isADirectory": "“{path}” là thư mục, không phải tệp.",
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
+  },
+  "errors.volume.missingArchivePart": "Một phần của tệp nén này, “{part}”, không nằm cạnh các phần khác. Hãy đưa phần đó trở lại rồi thử lại.",
+  "@errors.volume.missingArchivePart": {
+    "sourceHash": "7c89541"
+  },
+  "errors.volume.archiveDamaged": "Tệp nén này bị hỏng nên Cmdr không đọc được nội dung bên trong. Hãy thử một bản mới của tệp nén.",
+  "@errors.volume.archiveDamaged": {
+    "sourceHash": "a7de585"
   },
   "errors.volume.nestedArchive": "“{path}” là một tệp nén nằm trong tệp nén khác, và Cmdr chưa mở được loại này.",
   "@errors.volume.nestedArchive": {
@@ -2485,9 +2585,9 @@
   "@errors.eject.unmountRefusedByProcess": {
     "sourceHash": "a1a2c6d"
   },
-  "errors.eject.unmountRefusedByProcesses": "{countText} tiến trình có tên {processes} vẫn đang dùng thứ gì đó ở đó. (Cmdr không có tên ứng dụng, chỉ có tên tiến trình.)",
+  "errors.eject.unmountRefusedByProcesses": "{count, plural, other {# tiến trình có tên {processes} vẫn đang dùng thứ gì đó ở đó. (Cmdr không có tên ứng dụng, chỉ có tên tiến trình.)}}",
   "@errors.eject.unmountRefusedByProcesses": {
-    "sourceHash": "a40d1c0"
+    "sourceHash": "1ca3022"
   },
   "errors.eject.otherProcesses": "các tiến trình khác",
   "@errors.eject.otherProcesses": {
@@ -2548,6 +2648,10 @@
   "errors.mount.permissionDenied": "Bạn đã đăng nhập vào “{server}” với tên “{username}”, nhưng tài khoản đó không mở được “{share}”. Hãy đăng nhập bằng một tài khoản khác.",
   "@errors.mount.permissionDenied": {
     "sourceHash": "05611b7"
+  },
+  "errors.mount.adminShareBlocked": "Theo mặc định, Windows chặn tài khoản cục bộ truy cập các mục chia sẻ quản trị như “{share}”. Hãy đăng nhập bằng tài khoản miền, hoặc cho phép truy cập trên máy tính Windows.",
+  "@errors.mount.adminShareBlocked": {
+    "sourceHash": "dffefac"
   },
   "errors.mount.cancelled": "Việc kết nối tới “{share}” đã dừng trước khi hoàn tất. Hãy thử lại khi bạn sẵn sàng.",
   "@errors.mount.cancelled": {

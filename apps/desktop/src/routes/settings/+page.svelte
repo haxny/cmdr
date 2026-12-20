@@ -14,6 +14,7 @@
     import { initDisplayAccessibility, cleanupDisplayAccessibility } from '#lib/display-accessibility.js'
     import { initTextSize, cleanupTextSize, getEffectiveScale } from '#lib/text-size.svelte.js'
     import { initSystemStrings } from '#lib/system-strings.svelte.js'
+    import { initSettingsWindowLiveState } from '#lib/settings/settings-window-live-state.js'
     import {
         SETTINGS_BASE_MIN_HEIGHT,
         settingsMaxWidth,
@@ -74,6 +75,8 @@
     let unlistenWindowFocus: UnlistenFn | undefined
     let unlistenRectTracking: (() => void) | undefined
     let unsubscribeLanguage: (() => void) | undefined
+    let stopLiveState: (() => void) | undefined
+    let destroyed = false
 
     function safeParseSectionParam(raw: string): string[] | null {
         try {
@@ -104,9 +107,16 @@
      *
      * Reading `getEffectiveScale()` inside `$effect` makes this re-run on
      * every scale change (system Accessibility settle or user slider move).
+     *
+     * ❗ Held while a pointer button is down, and applied on release: a new
+     * min/max makes macOS resize the window, which moves the text-size slider
+     * under the cursor mid-drag and feeds a new value back (#1603).
      */
+    let pointerHeld = $state(false)
+
     $effect(() => {
         const scale = getEffectiveScale()
+        if (pointerHeld) return
         const win = getCurrentWindow()
         const minSize = new LogicalSize(settingsMinWidth(scale), SETTINGS_BASE_MIN_HEIGHT * scale)
         const maxSize = new LogicalSize(settingsMaxWidth(scale), 50_000)
@@ -126,7 +136,8 @@
 
     // Handle search input
     function handleSearch(query: string) {
-        log.debug('Search query changed: {query}', { query })
+        // The length only: typed text can hold anything, a name or a path included.
+        log.debug('Search query changed: length={queryLength}', { queryLength: query.length })
         searchQuery = query
     }
 
@@ -283,6 +294,15 @@
             // Hydrate localized macOS pane labels for the Network and Appearance sections.
             await initSystemStrings()
 
+            // The mounted volumes and image-enrichment progress that Image indexing shows. Not
+            // awaited: listing volumes can wait on network discovery, and nothing else here needs it.
+            void initSettingsWindowLiveState().then((stop) => {
+                if (destroyed) stop()
+                else stopLiveState = stop
+            }).catch((err: unknown) => {
+                log.warn('Volumes and image-indexing progress did not start: {err}', { err })
+            })
+
             // Load last viewed section, but a `?section=...` URL param wins so callers (like
             // the volume picker's "Network (disabled)" entry) can deep-link. The param is a
             // JSON-encoded string array so section names with `/` (like "SMB/Network shares")
@@ -407,6 +427,8 @@
         unlistenWindowFocus?.()
         unlistenRectTracking?.()
         unsubscribeLanguage?.()
+        destroyed = true
+        stopLiveState?.()
         cleanupAccentColor()
         cleanupGlassMaterial()
         cleanupDisplayAccessibility()
@@ -421,7 +443,15 @@
     }
 </script>
 
-<svelte:window on:keydown={handleKeydown} on:focusout={handleFocusOut} on:beforeunload={handleBeforeUnload} />
+<svelte:window
+    onkeydown={handleKeydown}
+    onfocusout={handleFocusOut}
+    onbeforeunload={handleBeforeUnload}
+    onpointerdowncapture={() => (pointerHeld = true)}
+    onpointerup={() => (pointerHeld = false)}
+    onpointercancel={() => (pointerHeld = false)}
+    onblur={() => (pointerHeld = false)}
+/>
 
 <!-- Prevent body from being a tab stop by keeping focus within the settings window -->
 <main class="settings-window" tabindex="-1">
@@ -474,9 +504,8 @@
            `backgroundColor: [0,0,0,0]` + the explicit `setEffects()` call in
            `settings-window.ts`. */
         background: var(--color-bg-settings-primary);
-        color: var(--color-text-primary);
         font-family: var(--font-system) sans-serif;
-        font-size: var(--font-size-sm);
+        font-size: var(--font-size-sm); /* allowed-typography: 12px text keeping the inherited colour; named styles set the colour too */
         /* `clip`, not `hidden`: `hidden` makes this a scroll CONTAINER, so a
            stray absolutely-positioned descendant that overflows the fold (e.g.
            an Ark hidden input, though those are now contained at the control)
@@ -523,7 +552,7 @@
         flex: 1;
         overflow-y: auto;
         padding: var(--spacing-lg);
-        outline: none;
+        outline: none; /* allowed-focus-ring: a tabindex=-1 scroll container for programmatic scrolling, never a keyboard stop */
         /* `mask-image` is set inline via `style:mask-image={contentMaskImage}`
            — the gradient depends on scrollTop, and stylelint's allowed-
            values list rejects calc-with-custom-property forms for mask-image.

@@ -45,6 +45,7 @@
         setScope,
         getExcludeSystemDirs,
         setExcludeSystemDirs,
+        getHiddenInSystemDirs,
         getCountOnly,
         setCountOnly,
         getLastAiPattern,
@@ -53,6 +54,7 @@
     import QueryDialog from '#lib/query-ui/QueryDialog.svelte'
     import ImageSearchResults from './ImageSearchResults.svelte'
     import CoverageNote from './CoverageNote.svelte'
+    import HiddenMatchesNotice from './HiddenMatchesNotice.svelte'
     import IndexLoadHint from './IndexLoadHint.svelte'
     import { translateAi } from './ai-translate'
     import { createSearchLifecycle } from './search-lifecycle.svelte'
@@ -401,7 +403,7 @@
     })
 </script>
 
-{#snippet resultsNotices({ hasSearched }: ResultsNoticeContext)}
+{#snippet resultsNotices({ hasSearched, rerun }: ResultsNoticeContext)}
     <!-- The wait, and then the verdict. `hasSearched` retires the hint the moment
          `QueryResults` starts speaking for the same wait itself, so the dialog never
          says it twice. -->
@@ -415,6 +417,16 @@
         onIndexDrive={coverage.indexDrive}
         onSilenceDrive={coverage.silenceDrive}
         onGrantFullDiskAccess={coverage.grantFullDiskAccess}
+    />
+    <!-- What "Hide boring folders" kept out, and the one click that brings it back:
+         the toggle off, then the same run again. -->
+    <HiddenMatchesNotice
+        count={getHiddenInSystemDirs()}
+        folderListTooltip={lifecycle.systemDirExcludeTooltip}
+        onShow={() => {
+            setExcludeSystemDirs(false)
+            rerun()
+        }}
     />
 {/snippet}
 

@@ -83,6 +83,19 @@ describe('buildErrorReportIssue', () => {
     expect(labels).toEqual(['error-report', 'unprocessed', 'needs-reply'])
   })
 
+  it('lists the log storms and third-party error counts the report carried', () => {
+    const { body } = buildErrorReportIssue({
+      ...errorReport,
+      logWatch: {
+        storms: [{ site: 'mdns_sd::service_daemon:1234', perMinuteAtTrip: 12, suppressedLines: 55, ongoing: false }],
+        thirdPartyErrors: [{ target: 'reqwest', count: 2 }],
+      },
+    })
+    expect(body).toContain('**Log storms**: `mdns_sd::service_daemon:1234` at 12 a minute, 55 lines held back\n')
+    expect(body).toContain('**Third-party errors**: `reqwest` ×2')
+    expect(buildErrorReportIssue(errorReport).body).not.toContain('Log storms')
+  })
+
   it('names an auto-sent report, and one that only earned its card through a later note', () => {
     expect(buildErrorReportIssue({ ...errorReport, kind: 'auto' }).title).toBe(
       'Error report ERR-A2345: auto-sent on 0.46.0 (macOS 15.3.1)',
@@ -212,6 +225,30 @@ describe('buildCrashIssue', () => {
     const { title } = buildCrashIssue({ ...crash, topFunction: 'x'.repeat(300) })
     expect(title).toContain('on 0.52.0')
     expect(title.length).toBeLessThan(160)
+  })
+
+  // CRASH-XVVCA and CRASH-VWZHC (0.62.0, Catalina) stored 17 and 24 raw frames, but the card showed
+  // only the image base, so triage read "no stack frames" and gave up.
+  it('shows the raw stack and how to symbolicate it when no OS-named frames arrived', () => {
+    const { body } = buildCrashIssue({
+      ...crash,
+      arch: 'x86_64',
+      signal: 'SIGSEGV',
+      panicMessage: null,
+      osException: null,
+      osFrames: [],
+      imageBase: '0x105a4d000',
+      backtrace: ['0x00000001085630b3', '0x00007fff72e4a5fd'],
+    })
+    expect(body).toContain('**Raw stack**')
+    expect(body).toContain('0x00007fff72e4a5fd')
+    expect(body).toContain('no OS-named frames')
+    expect(body).toContain('atos -arch x86_64 -o Cmdr.app/Contents/MacOS/Cmdr -l 0x105a4d000')
+  })
+
+  it('leaves the raw stack out when OS-named frames are there', () => {
+    const { body } = buildCrashIssue({ ...crash, backtrace: ['0x00000001085630b3'] })
+    expect(body).not.toContain('**Raw stack**')
   })
 
   it('fences the panic message so it cannot become markup', () => {

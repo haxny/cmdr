@@ -3,8 +3,9 @@
 //! model list the silent-stream check asks) with a gateway's shape.
 //!
 //! Regression anchor `ERR-V6AR3`: a custom endpoint set to a GitHub Enterprise web root ended
-//! every turn as "The reply didn't finish", with nothing in the log to say why. genai reads a 2xx
-//! answer as server-sent events whatever it is, so a page parses as zero events.
+//! every turn as "The reply didn't finish", with nothing in the log to say why. genai reports a
+//! 2xx answer that isn't server-sent events (`StreamResponseNotSse`, `map_genai_error`); the
+//! silent-stream check covers a real stream that ends having said nothing.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -109,7 +110,8 @@ fn only_error(items: Vec<Result<AgentDelta, AgentLlmError>>) -> AgentLlmError {
 }
 
 /// The reporter's shape: the chat POST lands on a sign-in page (a 200, after a redirect), and so
-/// does the model list. The turn ends saying what answered, not "didn't finish".
+/// does the model list. The turn ends saying what answered, not "didn't finish". genai reports
+/// the page itself (`StreamResponseNotSse`), so no model-list ask.
 #[tokio::test]
 async fn a_sign_in_page_at_200_ends_the_turn_as_no_ai_api() {
     let (backend, asked) = gateway(SIGN_IN_PAGE, SIGN_IN_PAGE).await;
@@ -117,11 +119,7 @@ async fn a_sign_in_page_at_200_ends_the_turn_as_no_ai_api() {
     let error = only_error(run(backend, CancellationToken::new()).await);
 
     assert_eq!(error, AgentLlmError::NotAnAiApi("HTTP 200, text/html".into()));
-    assert_eq!(
-        asked.load(Ordering::SeqCst),
-        1,
-        "the silent stream asked the model list once"
-    );
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
 }
 
 /// A website's own "Not Found" page: genai surfaces the 404 itself, and its body says no API
@@ -142,7 +140,8 @@ async fn a_404_page_ends_the_turn_as_no_ai_api() {
 }
 
 /// A gateway that refuses the request with a JSON error body (here, one that won't take tools):
-/// an API answered, so its own sentence reaches the rail as the detail.
+/// an API answered, so its own sentence reaches the rail as the detail. Typed as a rejected
+/// request, which the wake loop backs off on: the next one would be refused the same way.
 #[tokio::test]
 async fn a_json_error_body_carries_the_gateways_sentence() {
     let refused = Shape {
@@ -155,21 +154,20 @@ async fn a_json_error_body_carries_the_gateways_sentence() {
     let error = only_error(run(backend, CancellationToken::new()).await);
 
     match error {
-        AgentLlmError::Provider(detail) => assert!(
+        AgentLlmError::BadRequest(detail) => assert!(
             detail.contains("tools are not supported on this deployment"),
             "the gateway's sentence rides along: {detail}"
         ),
-        other => panic!("expected Provider, got {other:?}"),
+        other => panic!("expected BadRequest, got {other:?}"),
     }
     assert_eq!(asked.load(Ordering::SeqCst), 0);
 }
 
-/// A gateway that ignores `stream: true` and answers one JSON completion. genai reads no events
-/// from it and keeps the body to itself, and the model list answers like an API, so nothing here
-/// can say more than the turn's own "didn't finish". Pinned so a genai change that surfaces the
-/// body shows up here.
+/// A gateway that ignores `stream: true` and answers one JSON completion. genai reports the body
+/// that wasn't a stream (`StreamResponseNotSse`), and since an API answered, the body reaches the
+/// rail as the detail. No model-list ask: the stream already said why.
 #[tokio::test]
-async fn a_json_body_that_isnt_a_stream_ends_with_nothing_to_add() {
+async fn a_json_body_that_isnt_a_stream_carries_the_body() {
     let not_streamed = Shape {
         status: StatusCode::OK,
         content_type: "application/json",
@@ -177,10 +175,16 @@ async fn a_json_body_that_isnt_a_stream_ends_with_nothing_to_add() {
     };
     let (backend, asked) = gateway(not_streamed, MODEL_LIST).await;
 
-    let items = run(backend, CancellationToken::new()).await;
+    let error = only_error(run(backend, CancellationToken::new()).await);
 
-    assert!(items.is_empty(), "no End and no error: {items:?}");
-    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    match error {
+        AgentLlmError::Provider(detail) => assert!(
+            detail.starts_with("HTTP 200 OK: ") && detail.contains("chat.completion"),
+            "the body rides along: {detail}"
+        ),
+        other => panic!("expected Provider, got {other:?}"),
+    }
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
 }
 
 /// A Stop ends the stream and the check with it: nothing more reaches the endpoint.
@@ -194,4 +198,105 @@ async fn a_stopped_turn_never_asks_the_model_list() {
 
     assert!(items.is_empty(), "{items:?}");
     assert_eq!(asked.load(Ordering::SeqCst), 0);
+}
+
+// --- Custom headers (enterprise gateways, #1548) ---
+
+/// Every request the gateway saw: method, path, and headers.
+type Seen = Arc<std::sync::Mutex<Vec<(String, String, axum::http::HeaderMap)>>>;
+
+/// Like [`gateway`], with `credentials`, recording every request's headers.
+async fn recording_gateway(
+    chat: Shape,
+    models: Shape,
+    credentials: crate::ai::custom_headers::CloudCredentials,
+) -> (AiBackend, Seen) {
+    use axum::extract::Request;
+    let seen: Seen = Arc::default();
+    let record = seen.clone();
+    let app = Router::new()
+        .route("/v1/chat/completions", post(move || async move { chat }))
+        .route("/v1/models", get(move || async move { models }))
+        .layer(axum::middleware::from_fn(
+            move |request: Request, next: axum::middleware::Next| {
+                let record = record.clone();
+                async move {
+                    record.lock().expect("test lock").push((
+                        request.method().to_string(),
+                        request.uri().path().to_string(),
+                        request.headers().clone(),
+                    ));
+                    next.run(request).await
+                }
+            },
+        ));
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let port = listener.local_addr().expect("addr").port();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let backend = AiBackend::remote_with_credentials_for_tests(
+        credentials,
+        format!("http://127.0.0.1:{port}/v1/"),
+        "gateway-model".into(),
+    );
+    (backend, seen)
+}
+
+fn header_values(headers: &axum::http::HeaderMap, name: &str) -> Vec<String> {
+    headers
+        .get_all(name)
+        .iter()
+        .map(|v| v.to_str().expect("ascii").to_string())
+        .collect()
+}
+
+/// A stream that ends having said nothing at all, so the silent-stream probe asks the model list.
+const EMPTY_STREAM: Shape = Shape {
+    status: StatusCode::OK,
+    content_type: "text/event-stream",
+    body: "",
+};
+
+/// The chat POST carries the gateway's headers beside the adapter's own `Authorization`, which
+/// goes out once and unchanged. So does the silent-stream probe's `GET /models`.
+#[tokio::test]
+async fn custom_headers_ride_the_chat_post_and_the_silent_stream_probe() {
+    let credentials = crate::ai::custom_headers::CloudCredentials::for_tests(
+        "k",
+        &[("Ocp-Apim-Subscription-Key", "sub-123"), ("X-Route", "eu")],
+    );
+    let (backend, seen) = recording_gateway(EMPTY_STREAM, MODEL_LIST, credentials).await;
+
+    let _ = run(backend, CancellationToken::new()).await;
+
+    let seen = seen.lock().expect("test lock").clone();
+    let chat = seen
+        .iter()
+        .find(|(method, path, _)| method == "POST" && path == "/v1/chat/completions")
+        .expect("the chat POST arrived");
+    assert_eq!(header_values(&chat.2, "ocp-apim-subscription-key"), vec!["sub-123"]);
+    assert_eq!(header_values(&chat.2, "x-route"), vec!["eu"]);
+    assert_eq!(header_values(&chat.2, "authorization"), vec!["Bearer k"]);
+    let probe = seen
+        .iter()
+        .find(|(method, path, _)| method == "GET" && path == "/v1/models")
+        .expect("the silent-stream probe asked the model list");
+    assert_eq!(header_values(&probe.2, "ocp-apim-subscription-key"), vec!["sub-123"]);
+    assert_eq!(header_values(&probe.2, "authorization"), vec!["Bearer k"]);
+}
+
+/// A gateway with a non-Bearer scheme and no API key: its custom `Authorization` is the one and
+/// only `Authorization` the chat POST sends (genai would otherwise send an empty `Bearer `).
+#[tokio::test]
+async fn a_custom_authorization_without_a_key_is_the_only_one_sent() {
+    let credentials = crate::ai::custom_headers::CloudCredentials::for_tests("", &[("Authorization", "Token gw-123")]);
+    let (backend, seen) = recording_gateway(EMPTY_STREAM, MODEL_LIST, credentials).await;
+
+    let _ = run(backend, CancellationToken::new()).await;
+
+    let seen = seen.lock().expect("test lock").clone();
+    let chat = seen
+        .iter()
+        .find(|(method, _, _)| method == "POST")
+        .expect("the chat POST arrived");
+    assert_eq!(header_values(&chat.2, "authorization"), vec!["Token gw-123"]);
 }

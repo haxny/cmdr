@@ -47,7 +47,7 @@
 <div class="masks">
     <div class="field grow">
         <div class="label-row">
-            <span class="label">{tString('multiRename.nameMask')}</span>
+            <span class="label type-caption">{tString('multiRename.nameMask')}</span>
             <ToggleGroup
                 semantics="toggles"
                 value={syntax}
@@ -75,7 +75,7 @@
         </MaskInput>
     </div>
     <label class="field extension">
-        <span class="label">{tString('multiRename.extensionMask')}</span>
+        <span class="label type-caption">{tString('multiRename.extensionMask')}</span>
         <MaskInput
             bind:inputElement={extensionMaskInput}
             value={tool.spec.extensionMask}
@@ -126,10 +126,5 @@
         justify-content: space-between;
         gap: var(--spacing-sm);
         min-width: 0;
-    }
-
-    .label {
-        font-size: var(--font-size-sm);
-        color: var(--color-text-secondary);
     }
 </style>

@@ -116,6 +116,8 @@ impl FakeFrontend {
         WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
             .build()
             .expect("a mock window");
+        // The frontend has mounted, so a question can go up.
+        app.state::<SoftDialogTracker>().register_known(Vec::new());
         app.state::<PaneStateStore>()
             .set_left(pane_holding("/test", &["a.txt"]));
         app.state::<PaneStateStore>()
@@ -767,7 +769,7 @@ fn every_event_a_tool_can_emit_is_watched() {
     let mut pending = vec![root];
     let mut missing = Vec::new();
     while let Some(dir) = pending.pop() {
-        for entry in std::fs::read_dir(&dir).expect("read the tools folder") {
+        for entry in cmdr_fs::dir_read::read_dir(&dir).expect("read the tools folder") {
             let path = entry.expect("an entry").path();
             if path.is_dir() {
                 pending.push(path);

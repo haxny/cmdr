@@ -411,6 +411,7 @@ var realTreeReadingTests = map[string][]string{
 	"TestBindingsRegenAsksCargoTheSameQuestionAsTheOtherLanes": {"apps/desktop/package.json", "Cargo.toml", "apps/desktop/src-tauri/Cargo.toml"},
 	"TestCommittedFrameworkVersionsMatchTheBundleFloor":        {"apps/desktop/src-tauri/tauri.macos.conf.json", "scripts/check/checks/macos-framework-versions.json"},
 	"TestDiskImageLaneMatchesTheDiskImageNextestGroup":         {".config/nextest.toml"},
+	"TestFuzzMaxLenMatchesTheWriteSequencesDecoder":            {"crates/cmdr-operations/src/fuzzing/program.rs"},
 	"TestEveryCheckGetsItsOwnRunnerSources":                    {"scripts/check/checks/registry.go"},
 	"TestGatedCheckFiltersCoverTheirChecks":                    {".github/workflows/ci.yml", "scripts/check/checks"},
 	"TestLaneCheckInputsFlagAMissingCheckInput":                {".github/workflows", "scripts/check/checks"},
@@ -430,6 +431,7 @@ var realTreeReadingTests = map[string][]string{
 	"TestModuleCyclesAllowlistMatchesPinnedVersion":            {"scripts/check/checks/module-cycles-allowlist.json"},
 	"TestModuleCyclesPackagesAreTheLibraryMembers":             {"Cargo.toml", "crates/cmdr-fs/Cargo.toml"},
 	"TestNoFrontendSourceLoadsAgentDocs":                       {"apps/desktop/src", "apps/desktop/test", "apps/desktop/scripts", "apps/desktop/eslint-plugins", "eslint-plugins"},
+	"TestTypographyNamedStylesMatchUtilitiesCSS":               {"apps/desktop/src/app-utilities.css"},
 	"TestRunnerCoreCoversWhatTheExecutorReaches":               {"scripts/check", "scripts/check/checks"},
 	"TestRunnerSourcesReachSharedHelpers":                      {"scripts/check/checks/common.go"},
 	"TestRunnerSourcesStayInTheirLane":                         {"scripts/check/checks/lock-poison.go"},
@@ -463,7 +465,7 @@ var realTreeReadingTests = map[string][]string{
 	"TestEveryWorkspaceMemberIsOwned":                              {"Cargo.toml", "crates/cmdr-fs/Cargo.toml"},
 	"TestRustScopeReadersAreWorkspaceMembers":                      {"Cargo.toml", "crates/cmdr-fs/Cargo.toml"},
 	"TestRustTestScopeOnTheRealWorkspace":                          {"Cargo.toml", "crates/cmdr-webdav/Cargo.toml", "apps/desktop/src-tauri/Cargo.toml"},
-	"TestSiblingToolDirsAreFingerprintedByTheirCheck":              {"scripts/check-a11y-contrast", "scripts/check-css-unused", "scripts/check-btn-restyle"},
+	"TestSiblingToolDirsAreFingerprintedByTheirCheck":              {"scripts/check-a11y-contrast"},
 	"TestVendoredCreditsCoverOnlyFilesTheNoticesCheckFingerprints": {"scripts/check/checks/registry.go", "scripts/check/checks/third-party-vendored.json"},
 }
 

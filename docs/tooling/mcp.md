@@ -92,8 +92,11 @@ stale, because the server takes a fresh ephemeral port every launch and `pnpm de
 edit. `pgrep -fl Cmdr` plus `cat "<data_dir>/mcp.port"` settles it in one step. An HTTP status instead means the request
 landed and was refused, and the message carries the body.
 
-`search` and `ai_search` can hold a reply for their whole `maxWaitSeconds` (up to 120), so the script waits 150 s by
-default; `CMDR_MCP_TIMEOUT` moves it.
+A tool a person confirms first (`quit`, `eject`, `set_setting`, …) holds its reply until they answer in Cmdr's window,
+up to five minutes, and `search` and `ai_search` hold one for their whole `maxWaitSeconds` (up to 120), so the script
+waits 310 s by default and a call ends with Cmdr's typed answer; `CMDR_MCP_TIMEOUT` moves it. A shorter client timeout
+cancels the call and takes the question down. To skip the question on a dev app, launch it in direct mode
+(`apps/desktop/src-tauri/src/tools/DETAILS.md` § Direct mode).
 
 ## Authentication
 
@@ -104,9 +107,15 @@ notifications and GET/SSE return HTTP 403. To get it right on the first try:
 
 - **`./scripts/mcp-call.sh` handles the token for you.** It reads `<data_dir>/mcp.token` (or `CMDR_MCP_TOKEN`) and sends
   `Authorization: Bearer <token>` on every request.
-- **A wired-up external client needs the header at connection time.** Start Cmdr with `CMDR_MCP_TOKEN` exported and add
-  `"headers": { "Authorization": "Bearer ${CMDR_MCP_TOKEN}" }` to the server entry in `.mcp.json`, or configure the
-  equivalent static header in that client. Without it, use `mcp-call.sh`.
+- **The wired-up `cmdr-prod` / `cmdr-dev` tools come from a stdio proxy, not from `.mcp.json`.** On David's machines
+  they're user-scope servers run through `mcp-slim` (infra repo, `laptop/mcp-slim/`), which reads `mcp.port` and
+  `mcp.token` from the data dir for every request. So a Cmdr relaunch (a fresh token, maybe a new port) needs no `/mcp`,
+  and a session started before Cmdr gets the tools once it runs. A worktree build is `cmdr-dev-<slug>`. The repo's
+  `.mcp.json` and `.amp/settings.json` list no Cmdr server on purpose: a project entry would shadow the user one, and a
+  static header goes stale at the next launch. Amp's user settings point at the same proxy.
+- **Any other client needs the header at connection time.** Start Cmdr with `CMDR_MCP_TOKEN` exported and configure
+  `Authorization: Bearer ${CMDR_MCP_TOKEN}` as a static header in that client, which loses the per-launch token. Without
+  it, use `mcp-call.sh`.
 
 Full token model (why a per-launch CSPRNG token, the `CMDR_MCP_TOKEN` override, why rejection is HTTP 200 not 401):
 `apps/desktop/src-tauri/src/mcp/DETAILS.md` § Authentication.

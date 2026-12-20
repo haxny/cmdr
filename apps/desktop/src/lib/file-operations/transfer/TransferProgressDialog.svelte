@@ -8,7 +8,7 @@
         ConflictResolution,
     } from '#lib/file-explorer/types.js'
     import type { OsJunkFiles, OpKind, RollbackSupport, SpaceShortfall } from '#lib/ipc/bindings.js'
-    import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialog-props.js'
+    import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
     import { getSetting } from '#lib/settings/index.js'
     import { isOperationLogRecording } from '#lib/operation-log/recording.js'
     import { createDoneUndo } from './transfer-done-undo.svelte'
@@ -93,6 +93,10 @@
         osJunkFiles?: OsJunkFiles
         /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
         spaceShortfall?: SpaceShortfall
+        /** Compress only: the zip's password, handed to the dispatch. ❌ Never logged or shown. */
+        compressPassword?: string
+        /** Compress only: the 7z's "Encrypt filenames" choice, handed to the dispatch with the password. */
+        compressEncryptFilenames?: boolean
         /** Per-item sizes for trash progress (from scan or drive index, optional) */
         itemSizes?: number[]
         /** Started only: the top-level files and folders among `sourcePaths`, so the
@@ -143,6 +147,8 @@
         preKnownConflicts,
         osJunkFiles,
         spaceShortfall,
+        compressPassword,
+        compressEncryptFilenames,
         itemSizes,
         fileCount,
         folderCount,
@@ -241,6 +247,8 @@
         preKnownConflicts,
         osJunkFiles,
         spaceShortfall,
+        compressPassword,
+        compressEncryptFilenames,
         itemSizes,
         fileCount,
         folderCount,
@@ -713,17 +721,20 @@
              own words. Off the operation's registry row, so an adopted dialog
              says it too and a mid-run "… all" answer changes it. -->
         {#if (isCopy || isMove) && conflictPolicy !== null}
-            <p class="conflict-policy-caption">{conflictPolicyCaption(conflictPolicy)}</p>
+            <p class="conflict-policy-caption type-fine-print">{conflictPolicyCaption(conflictPolicy)}</p>
         {/if}
 
         {#if done !== null}
             <!-- Finished: both bars full whatever the last tick said (the
                  completion's own counts), no rate or time left, then what it
-                 did. -->
+                 did. A transfer whose sizes were an estimate ran its bar on
+                 compressed bytes, so it ends on the bytes it wrote alone. -->
             <div class="progress-section">
                 <TransferProgressReadout
                     bytesDone={done.event.bytesProcessed}
-                    bytesTotal={Math.max(bytesTotal, done.event.bytesProcessed)}
+                    bytesTotal={progress.sizeEstimate
+                        ? done.event.bytesProcessed
+                        : Math.max(bytesTotal, done.event.bytesProcessed)}
                     filesDone={done.event.filesProcessed}
                     filesTotal={Math.max(filesTotal, done.event.filesProcessed)}
                     countKind={progressCountKind(opKind, phase)}
@@ -731,7 +742,7 @@
             </div>
             <TransferDoneSummary event={done.event} elapsedMs={done.elapsedMs} />
             {#if doneUndo.refusal !== null}
-                <p class="undo-refusal" role="status">{tString(doneUndo.refusal)}</p>
+                <p class="undo-refusal type-small" role="status">{tString(doneUndo.refusal)}</p>
             {/if}
         {:else if isScanning}
             <!-- Scanning phase: what's happening, then tallies, throughput, and
@@ -741,7 +752,7 @@
                  is just a second copy of the word. -->
             <!-- The spinner is the claim that the walk is moving, so a paused
                  scan doesn't get one: it is stopped, and the title says so. -->
-            <div class="phase-banner">
+            <div class="phase-banner type-small">
                 {#if !isPaused}
                     <Spinner size="sm" />
                 {/if}
@@ -763,7 +774,7 @@
                 />
             </div>
         {:else if isIndeterminate && archivePhaseText !== null}
-            <div class="phase-banner" role="status">
+            <div class="phase-banner type-small" role="status">
                 {#if !isPaused}
                     <Spinner size="sm" />
                 {/if}
@@ -785,6 +796,7 @@
                     {stall}
                     {waitLine}
                     outgrewTotals={progress.outgrewTotals}
+                    sizeEstimate={progress.sizeEstimate}
                     countKind={progressCountKind(opKind, phase)}
                 />
             </div>
@@ -792,7 +804,7 @@
             <!-- Current file (active phase only; scanning shows it inside scanPhaseBody).
                  The tree names every file at work, so it takes this line's place. -->
             {#if currentFile && treeOperationId === null}
-                <div class="current-file" use:useShortenMiddle={{ text: currentFile, preferBreakAt: '/' }}>
+                <div class="current-file type-hint" use:useShortenMiddle={{ text: currentFile, preferBreakAt: '/' }}>
                 </div>
             {/if}
         {/if}
@@ -893,8 +905,6 @@
        that moves. */
     .conflict-policy-caption {
         margin: var(--spacing-xs) 0 0;
-        font-size: var(--font-size-xs);
-        color: var(--color-text-tertiary);
     }
 
     /* Says what the dialog is busy with while it's something other than the
@@ -906,7 +916,6 @@
         gap: var(--spacing-xs);
         padding: var(--spacing-md) 0;
         color: var(--color-accent-text);
-        font-size: var(--font-size-sm);
     }
 
     /* Gutter around the shared dual-bar readout; the readout owns its own
@@ -918,8 +927,6 @@
     /* Current file */
     .current-file {
         padding: var(--spacing-sm) var(--spacing-md);
-        font-size: var(--font-size-sm);
-        color: var(--color-text-tertiary);
         overflow: hidden;
         white-space: nowrap;
         background: var(--color-bg-tertiary);
@@ -929,7 +936,6 @@
     /* A turned-down Undo: said where the button is, never silently. */
     .undo-refusal {
         margin: 0 0 var(--spacing-md);
-        font-size: var(--font-size-sm);
         color: var(--color-warning-text);
     }
 
@@ -937,7 +943,7 @@
     .smb-native-note {
         margin: 0;
         padding: var(--spacing-xs) var(--spacing-sm);
-        font-size: var(--font-size-xs);
+        font-size: var(--font-size-xs); /* allowed-typography: warning-toned chip: no named style */
         color: var(--color-warning-text);
         background: var(--color-warning-bg);
         border-radius: var(--radius-sm);

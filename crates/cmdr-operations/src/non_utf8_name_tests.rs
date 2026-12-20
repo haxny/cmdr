@@ -19,7 +19,7 @@ use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use std::ffi::{OsStr, OsString};
 use std::fs;
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -71,7 +71,7 @@ fn fixture(with_sibling: bool) -> Fixture {
 
 /// `dir`'s children as raw names with their contents, sorted by name bytes.
 fn contents_of(dir: &Path) -> Vec<(OsString, Vec<u8>)> {
-    let mut children: Vec<_> = fs::read_dir(dir)
+    let mut children: Vec<_> = cmdr_fs::dir_read::read_dir(dir)
         .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()))
         .map(|entry| {
             let entry = entry.expect("a dir entry");
@@ -234,6 +234,35 @@ fn with_the_folder_open_in_a_pane_a_local_delete_reports_success_and_deletes_not
         contents_of(&f.d),
         vec![raw_file(b"raw")],
         "the folder and its child stay"
+    );
+}
+
+// ── A name made from the non-UTF-8 name keeps its bytes ───────────────
+
+/// #1316: a Rename-on-conflict copy of the non-UTF-8 file onto a folder that already
+/// holds it lands as the bytes `caf\xE9 (1).txt`, a name made from the source's own
+/// bytes, where the lossy candidate was `caf\u{FFFD} (1).txt`.
+#[test]
+fn a_rename_on_conflict_copy_of_a_non_utf8_file_numbers_its_own_bytes() {
+    let f = fixture(false);
+    fs::write(f.dst.join(raw()), b"already there").expect("the conflicting file");
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    copy_files_with_progress_inner(
+        &CollectorEventSink::new(),
+        "op-copy-rename-non-utf8",
+        &state,
+        &[f.d.join(raw())],
+        &f.dst,
+        &renaming(),
+    )
+    .expect("the copy");
+    assert_eq!(
+        contents_of(&f.dst),
+        vec![
+            (OsString::from_vec(b"caf\xe9 (1).txt".to_vec()), b"raw".to_vec()),
+            raw_file(b"already there"),
+        ]
     );
 }
 

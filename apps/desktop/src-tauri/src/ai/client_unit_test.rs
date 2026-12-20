@@ -222,6 +222,22 @@ fn ai_error_for_status_classifies_by_code() {
     assert!(matches!(ai_error_for_status(502, "x".into()), AiError::ServerError(_)));
 }
 
+/// Any other 4xx is the provider rejecting THIS request (Gemini answers a bad key with a 400, a
+/// model without tool support answers 400 or 422), so the same request gets the same answer:
+/// the wake loop backs off on it (#1090). A 408 is the one 4xx that says "try again", so it
+/// stays with the server errors.
+#[test]
+fn ai_error_for_status_types_a_rejected_request_apart_from_a_server_error() {
+    for status in [400, 405, 409, 422] {
+        assert!(
+            matches!(ai_error_for_status(status, "x".into()), AiError::BadRequest(_)),
+            "{status}"
+        );
+    }
+    assert!(matches!(ai_error_for_status(408, "x".into()), AiError::ServerError(_)));
+    assert!(matches!(ai_error_for_status(500, "x".into()), AiError::ServerError(_)));
+}
+
 /// An overloaded provider's 503 reaches us on BOTH shapes genai uses, and its `Retry-After`
 /// rides along, so the agent's retry waits as long as the provider asked. Classified from the
 /// status and the header, never from the body's "high demand" wording.
@@ -258,7 +274,7 @@ fn an_overloaded_provider_is_typed_with_its_retry_after() {
         }
     }
 
-    match map_genai_error(stream_503(&[("retry-after", "7")])) {
+    match map_genai_error(stream_503(&[("retry-after", "7")]), &CloudCredentials::default()) {
         AiError::Overloaded { detail, retry_after } => {
             assert_eq!(retry_after, Some(Duration::from_secs(7)));
             assert!(
@@ -269,15 +285,15 @@ fn an_overloaded_provider_is_typed_with_its_retry_after() {
         other => panic!("expected Overloaded, got {other:?}"),
     }
     assert!(matches!(
-        map_genai_error(one_shot_503(&[("retry-after", "3")])),
+        map_genai_error(one_shot_503(&[("retry-after", "3")]), &CloudCredentials::default()),
         AiError::Overloaded { retry_after: Some(d), .. } if d == Duration::from_secs(3)
     ));
     assert!(matches!(
-        map_genai_error(stream_503(&[])),
+        map_genai_error(stream_503(&[]), &CloudCredentials::default()),
         AiError::Overloaded { retry_after: None, .. }
     ));
     assert!(matches!(
-        map_genai_error(stream_503(&[("retry-after", "soon")])),
+        map_genai_error(stream_503(&[("retry-after", "soon")]), &CloudCredentials::default()),
         AiError::Overloaded { retry_after: None, .. }
     ));
 }
@@ -360,26 +376,41 @@ fn a_429_with_a_zero_request_limit_means_the_plan_excludes_the_model() {
 
     // Mistral's own header, on both shapes genai uses.
     let zero = [("x-ratelimit-limit-req-minute", "0")];
-    assert!(matches!(map_genai_error(stream_429(&zero)), AiError::ModelNotInPlan(_)));
     assert!(matches!(
-        map_genai_error(one_shot_429(&zero)),
+        map_genai_error(stream_429(&zero), &CloudCredentials::default()),
+        AiError::ModelNotInPlan(_)
+    ));
+    assert!(matches!(
+        map_genai_error(one_shot_429(&zero), &CloudCredentials::default()),
         AiError::ModelNotInPlan(_)
     ));
     // The OpenAI-style name other providers send means the same at zero.
     assert!(matches!(
-        map_genai_error(one_shot_429(&[("x-ratelimit-limit-requests", "0")])),
+        map_genai_error(
+            one_shot_429(&[("x-ratelimit-limit-requests", "0")]),
+            &CloudCredentials::default()
+        ),
         AiError::ModelNotInPlan(_)
     ));
 
     // A real limit, or no header at all, is an ordinary rate limit or spent quota.
     assert!(matches!(
-        map_genai_error(stream_429(&[("x-ratelimit-limit-req-minute", "60")])),
+        map_genai_error(
+            stream_429(&[("x-ratelimit-limit-req-minute", "60")]),
+            &CloudCredentials::default()
+        ),
         AiError::RateLimited(_)
     ));
-    assert!(matches!(map_genai_error(stream_429(&[])), AiError::RateLimited(_)));
+    assert!(matches!(
+        map_genai_error(stream_429(&[]), &CloudCredentials::default()),
+        AiError::RateLimited(_)
+    ));
     // A zero REMAINING count is a limit used up, not a limit of zero.
     assert!(matches!(
-        map_genai_error(stream_429(&[("x-ratelimit-remaining-req-minute", "0")])),
+        map_genai_error(
+            stream_429(&[("x-ratelimit-remaining-req-minute", "0")]),
+            &CloudCredentials::default()
+        ),
         AiError::RateLimited(_)
     ));
 }
@@ -407,24 +438,30 @@ fn a_streaming_http_error_classifies_by_status_like_any_other() {
     }
 
     assert!(matches!(
-        map_genai_error(stream_error(404, r#"{"error":{"message":"no such model"}}"#)),
+        map_genai_error(
+            stream_error(404, r#"{"error":{"message":"no such model"}}"#),
+            &CloudCredentials::default()
+        ),
         AiError::NotFound(_)
     ));
     assert!(matches!(
-        map_genai_error(stream_error(401, "nope")),
+        map_genai_error(stream_error(401, "nope"), &CloudCredentials::default()),
         AiError::AuthFailed(_)
     ));
     assert!(matches!(
-        map_genai_error(stream_error(429, "slow down")),
+        map_genai_error(stream_error(429, "slow down"), &CloudCredentials::default()),
         AiError::RateLimited(_)
     ));
     assert!(matches!(
-        map_genai_error(stream_error(500, "boom")),
+        map_genai_error(stream_error(500, "boom"), &CloudCredentials::default()),
         AiError::ServerError(_)
     ));
 
     // The provider's own sentence rides along for display, same as the non-streaming path.
-    let AiError::NotFound(detail) = map_genai_error(stream_error(404, r#"{"error":{"message":"gone"}}"#)) else {
+    let AiError::NotFound(detail) = map_genai_error(
+        stream_error(404, r#"{"error":{"message":"gone"}}"#),
+        &CloudCredentials::default(),
+    ) else {
         panic!("404 should classify as NotFound");
     };
     assert_eq!(detail, "HTTP 404 Not Found: gone");

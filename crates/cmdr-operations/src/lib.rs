@@ -133,6 +133,7 @@ mod operation_intent;
 mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
+mod placed_entries;
 // The engine half of "paste clipboard content as a file"; its only caller is macOS.
 #[cfg(target_os = "macos")]
 mod create_numbered;
@@ -255,14 +256,15 @@ pub use routing::resolve_dest_path;
 
 // The wire vocabulary: payloads, configs, and typed outcomes.
 pub use types::{
-    ConflictId, ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult, HomeFolderAction, KnownSize,
-    LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationStatus,
-    ReadOnlySide, RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent,
-    ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanPreviewTotals,
-    ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, VolumeCopyConfig,
-    WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent, WriteConflictResolvedEvent, WriteErrorEvent,
-    WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationStartResult,
-    WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
+    CompressEncryption, ConflictId, ConflictInfo, ConflictResolution, ConflictResolutionOutcome, DryRunResult,
+    HomeFolderAction, KnownSize, LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
+    OperationStatus, ReadOnlySide, RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent,
+    ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult,
+    ScanPreviewTotals, ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity,
+    TransferLeaves, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent,
+    WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError,
+    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
+    WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
 };
 
 // What the app-side test cells reach beyond the list above.
@@ -273,6 +275,11 @@ pub mod testing;
 // them (this crate's cells and the browser demo's wasm test build).
 #[cfg(any(test, feature = "golden"))]
 pub mod golden;
+
+// The generated write-sequences harness the `write_sequences` fuzz target
+// drives (`fuzzing/CLAUDE.md`).
+#[cfg(feature = "fuzzing")]
+pub mod fuzzing;
 
 // ============================================================================
 // Reach for the engine's own modules: siblings and the tests below name these
@@ -296,7 +303,7 @@ use transfer::volume::{move_volumes_with_progress, move_within_same_volume_with_
 #[cfg(test)]
 use validation::{
     ensure_destination_dir, is_same_filesystem, may_be_same_file, validate_destination_not_inside_source,
-    validate_destination_writable, validate_path_length, validate_source_names_are_distinct, validate_sources,
+    validate_destination_writable, validate_landings_are_distinct, validate_path_length, validate_sources,
 };
 
 // ============================================================================
@@ -435,6 +442,8 @@ mod named_leaf_undo_tests;
 mod named_leaves_tests;
 #[cfg(test)]
 mod named_leaves_volume_tests;
+#[cfg(test)]
+mod repeated_sources_tests;
 #[cfg(test)]
 mod trailing_separator_tests;
 // Every write path announces each own write before the syscall that makes it.

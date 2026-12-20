@@ -391,6 +391,24 @@ async fn open_read_stream_decompresses_an_entry_end_to_end() {
     assert_eq!(stream.bytes_read(), content.len() as u64);
 }
 
+/// An entry whose compressed bytes don't decode reaches a copy as a typed
+/// `ArchiveDamaged`, ❌ never a generic `IoError` that offers a Retry and
+/// auto-sends an error report (cmdr-reports#142).
+#[tokio::test]
+async fn a_damaged_entry_reads_as_a_damaged_archive() {
+    let mut bytes = build_zip(&[deflated("song.flac", vec![7u8; 50_000])]);
+    // The local header's name and extra lengths say where the deflate stream
+    // starts. 0xFF opens it with a block of the reserved type, which no decoder takes.
+    let name_len = usize::from(u16::from_le_bytes([bytes[26], bytes[27]]));
+    let extra_len = usize::from(u16::from_le_bytes([bytes[28], bytes[29]]));
+    bytes[30 + name_len + extra_len] = 0xFF;
+    let archive = TestArchive::from_bytes(bytes);
+    let volume = archive.volume();
+
+    let result = read_all(&volume, "song.flac").await;
+    assert!(matches!(result, Err(VolumeError::ArchiveDamaged(_))), "got {result:?}");
+}
+
 #[tokio::test]
 async fn open_read_stream_at_offset_yields_the_tail() {
     let content: Vec<u8> = (0..100_000).map(|i| (i % 97) as u8).collect();
@@ -740,7 +758,7 @@ async fn the_unlock_seam_stores_the_password_unchecked() {
 }
 
 #[tokio::test]
-async fn a_corrupt_archive_lists_as_a_typed_io_error() {
+async fn a_corrupt_archive_lists_as_a_damaged_archive() {
     let mut bytes = build_zip(&[stored("a.txt", "hi")]);
     overstate_record_count(&mut bytes);
     let archive = TestArchive::from_bytes(bytes);
@@ -748,7 +766,7 @@ async fn a_corrupt_archive_lists_as_a_typed_io_error() {
 
     assert!(matches!(
         volume.list_directory(&at(volume.root(), ""), None).await,
-        Err(VolumeError::IoError { .. })
+        Err(VolumeError::ArchiveDamaged(_))
     ));
 }
 
@@ -843,7 +861,7 @@ async fn a_sequential_extract_member_stream_reports_the_member_date() {
     );
 
     let mut extract = volume
-        .open_sequential_extract(&at(volume.root(), "docs"))
+        .open_sequential_extract(&[at(volume.root(), "docs")])
         .await
         .expect("open the extract");
     extract.next_file().await.expect("next_file").expect("the one member");
@@ -1128,193 +1146,4 @@ async fn a_batch_scan_stops_when_it_is_told_to() {
     let volume = archive.volume();
 
     cmdr_fs::volume::conformance::assert_batch_scan_stops_when_told(&volume, Path::new("dir")).await;
-}
-
-#[test]
-fn an_encryption_no_password_can_open_is_rejected_not_prompted() {
-    // RAR's reader can't decrypt at all: prompting would only bring the prompt
-    // back, so it joins the rejection family instead of `NeedsPassword`.
-    assert!(matches!(
-        to_volume_error(ArchiveError::EncryptedUnsupported),
-        VolumeError::NotSupported
-    ));
-    assert!(matches!(
-        to_volume_error(ArchiveError::Encrypted),
-        VolumeError::NeedsPassword {
-            wrong_attempt: false,
-            ..
-        }
-    ));
-}
-
-// ---- RAR: browse + extract like 7z (macOS: the reader is the system libarchive) ----
-
-#[cfg(target_os = "macos")]
-mod rar {
-    use super::*;
-
-    const RAR4_BASIC: &[u8] = include_bytes!("../test-fixtures/rar/test_read_format_rar.rar");
-    const RAR4_ENCRYPTED_DATA: &[u8] = include_bytes!("../test-fixtures/rar/test_read_format_rar_encryption_data.rar");
-    const SET_PART1: &[u8] = include_bytes!("../test-fixtures/rar/test_rar_multivolume_single_file.part1.rar");
-    const SET_PART2: &[u8] = include_bytes!("../test-fixtures/rar/test_rar_multivolume_single_file.part2.rar");
-    const SET_PART3: &[u8] = include_bytes!("../test-fixtures/rar/test_rar_multivolume_single_file.part3.rar");
-    const SET_ENTRY: &str = "LibarchiveAddingTest.html";
-    const SET_ENTRY_SIZE: usize = 20111;
-    /// The tail libarchive's own multivolume test checks for (`test-fixtures/rar/README.md`).
-    const SET_ENTRY_TAIL: &[u8] = b"</P>\n</BODY>\n</HTML>";
-
-    /// Writes the set's `parts` (1-based numbers) into a fresh dir as `set.partN.rar`.
-    fn write_set(parts: &[usize]) -> (TestDir, PathBuf) {
-        let dir = TestDir::new("archive-rar-set");
-        for &n in parts {
-            let bytes = [SET_PART1, SET_PART2, SET_PART3][n - 1];
-            std::fs::write(dir.join(format!("set.part{n}.rar")), bytes).expect("write part");
-        }
-        let root = dir.join("");
-        (dir, root)
-    }
-
-    fn local_rar(path: PathBuf) -> ArchiveVolume {
-        let parent = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
-        ArchiveVolume::new(parent, path, ArchiveFormat::Rar, VolumeHost::detached())
-    }
-
-    fn assert_is_the_set_entry(bytes: &[u8]) {
-        assert_eq!(bytes.len(), SET_ENTRY_SIZE);
-        assert!(
-            bytes.ends_with(SET_ENTRY_TAIL),
-            "tail: {:?}",
-            &bytes[bytes.len() - 40..]
-        );
-    }
-
-    #[tokio::test]
-    async fn rar_folder_copy_streams_a_directory_through_the_one_pass_extract() {
-        let archive = TestArchive::from_bytes(RAR4_BASIC.to_vec());
-        let volume = rar_volume(&archive);
-
-        let mut extract = volume
-            .open_sequential_extract(Path::new("testdir"))
-            .await
-            .expect("open the extract");
-        let file = extract.next_file().await.expect("next_file").expect("one member");
-        assert_eq!(file.source_path, archive.path.join("testdir/test.txt"));
-        assert_eq!(file.size, 20);
-        let bytes = drain(extract.current_stream().as_mut()).await.expect("member bytes");
-        assert_eq!(bytes, b"test text document\r\n");
-        assert!(extract.next_file().await.expect("end").is_none());
-    }
-
-    #[tokio::test]
-    async fn a_local_rar_set_lists_and_reads_from_any_part() {
-        let (_dir, root) = write_set(&[1, 2, 3]);
-        for entered in ["set.part1.rar", "set.part2.rar"] {
-            let volume = local_rar(root.join(entered));
-            let listing = volume.list_directory(Path::new(""), None).await.expect("list");
-            assert_eq!(names(&listing), [SET_ENTRY], "entered {entered}");
-            assert_eq!(listing[0].size, Some(SET_ENTRY_SIZE as u64));
-            let bytes = read_all(&volume, Path::new(SET_ENTRY)).await.expect("read the set");
-            assert_is_the_set_entry(&bytes);
-        }
-    }
-
-    #[tokio::test]
-    async fn a_local_rar_set_missing_a_part_lists_but_does_not_read() {
-        let (_dir, root) = write_set(&[1, 2]);
-        let volume = local_rar(root.join("set.part1.rar"));
-        let listing = volume.list_directory(Path::new(""), None).await.expect("list");
-        assert_eq!(names(&listing), [SET_ENTRY]);
-        let result = tokio::time::timeout(
-            std::time::Duration::from_secs(10),
-            read_all(&volume, Path::new(SET_ENTRY)),
-        )
-        .await
-        .expect("never hangs");
-        assert!(matches!(result, Err(VolumeError::IoError { .. })), "got {result:?}");
-    }
-
-    #[tokio::test]
-    async fn a_remote_plain_rar_opens_when_probing_its_next_part_cannot_be_answered() {
-        let parent = Arc::new(InMemoryVolume::new("remote"));
-        let path = PathBuf::from("/remote/plain.rar");
-        parent.create_file(&path, RAR4_BASIC).await.expect("load the rar");
-        // The speculative `plain.r00` stat gets no answer (a timeout, a denied share).
-        parent.set_stat_failing(Path::new("/remote/plain.r00"));
-        let volume = ArchiveVolume::new(
-            Arc::clone(&parent) as Arc<dyn Volume>,
-            path,
-            ArchiveFormat::Rar,
-            VolumeHost::detached(),
-        );
-        let root = volume
-            .list_directory(Path::new(""), None)
-            .await
-            .expect("the rar still lists");
-        assert!(names(&root).contains(&"test.txt".to_string()));
-    }
-
-    #[tokio::test]
-    async fn a_remote_rar_set_reads_every_part_through_the_parent() {
-        let parent = Arc::new(InMemoryVolume::new("remote"));
-        for (n, bytes) in [SET_PART1, SET_PART2, SET_PART3].into_iter().enumerate() {
-            let path = PathBuf::from(format!("/remote/set.part{}.rar", n + 1));
-            parent.create_file(&path, bytes).await.expect("load part");
-        }
-        let volume = ArchiveVolume::new(
-            Arc::clone(&parent) as Arc<dyn Volume>,
-            PathBuf::from("/remote/set.part1.rar"),
-            ArchiveFormat::Rar,
-            VolumeHost::detached(),
-        );
-        let bytes = read_all(&volume, Path::new(SET_ENTRY)).await.expect("read the set");
-        assert_is_the_set_entry(&bytes);
-    }
-
-    fn rar_volume(archive: &TestArchive) -> ArchiveVolume {
-        let parent = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
-        ArchiveVolume::new(parent, archive.path.clone(), ArchiveFormat::Rar, VolumeHost::detached())
-    }
-
-    #[tokio::test]
-    async fn rar_lists_root_and_copies_a_file_out_with_matching_bytes() {
-        let archive = TestArchive::from_bytes(RAR4_BASIC.to_vec());
-        let volume = rar_volume(&archive);
-
-        let root = volume.list_directory(Path::new(""), None).await.unwrap();
-        let root_names = names(&root);
-        for expected in ["test.txt", "testdir", "testemptydir"] {
-            assert!(
-                root_names.contains(&expected.to_string()),
-                "missing {expected}: {root_names:?}"
-            );
-        }
-
-        let nested = volume.list_directory(Path::new("testdir"), None).await.unwrap();
-        assert_eq!(names(&nested), vec!["test.txt"]);
-
-        let bytes = read_all(&volume, Path::new("test.txt")).await.unwrap();
-        assert_eq!(bytes, b"test text document\r\n");
-        assert_eq!(bytes.len(), 20);
-    }
-
-    #[tokio::test]
-    async fn rar_is_sequential_and_read_only() {
-        let archive = TestArchive::from_bytes(RAR4_BASIC.to_vec());
-        let volume = rar_volume(&archive);
-        assert!(volume.extraction_is_sequential(Path::new("test.txt")));
-    }
-
-    #[tokio::test]
-    async fn rar_with_encrypted_data_is_not_supported_never_a_password_prompt() {
-        let archive = TestArchive::from_bytes(RAR4_ENCRYPTED_DATA.to_vec());
-        let volume = rar_volume(&archive);
-
-        // Listing works (headers are plain); reading the data is refused outright.
-        let _ = volume.list_directory(Path::new(""), None).await;
-        let result = read_all(&volume, Path::new("foo.txt")).await;
-        assert!(
-            matches!(result, Err(VolumeError::NotSupported)),
-            "expected NotSupported, got {result:?}"
-        );
-    }
 }

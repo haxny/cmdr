@@ -163,6 +163,22 @@ pub enum VolumeError {
     /// raises it for a listing that reaches into one of its own archive-named
     /// files.
     NestedArchive(String),
+    /// A later part of a multi-part archive (a RAR set's `name.part2.rar`, or
+    /// `name.r00`) isn't beside the first one, so the archive can't be listed
+    /// whole, or a file stored partly in that part can't be read. Carries the
+    /// missing part's FILE NAME, which is what the person has to bring back.
+    ///
+    /// A fact about the data, ❌ never a transport fault: asking again answers
+    /// the same until someone puts the part back.
+    MissingArchivePart(String),
+    /// The archive itself is damaged: its structure doesn't parse, or an entry's
+    /// compressed bytes don't decode (a truncated download, a bad sector). Carries
+    /// what the decoder said, for the technical-details panel and the log.
+    ///
+    /// A fact about the data, ❌ never an [`IoError`](Self::IoError): that one
+    /// offers a Retry and counts toward an auto-sent error report, and reading
+    /// the same bytes again decodes them the same way (cmdr-reports#142).
+    ArchiveDamaged(ErrorDetail),
     /// The destination can't hold this name, whatever it's asked to do with it.
     ///
     /// Distinct from [`NotFound`](Self::NotFound): the backend never got as far as
@@ -296,6 +312,16 @@ pub enum VolumeError {
     /// [`EncryptionRequired`](Self::EncryptionRequired) is Cmdr's: the same server answers the
     /// same until its settings change, so it's ❌ never retried. SMB-only.
     EncryptionUnavailable(String),
+    /// The destination took every byte of a write, then never confirmed it stored
+    /// them. Carries what the backend reported, for the technical-details panel.
+    ///
+    /// MTP raises it when a device doesn't answer an upload's `SendObject` within
+    /// mtp-rs's wait, which already grows with the file (the bulk timeout plus 1 s
+    /// per 4 MiB): a Garmin GPS unit sat on a 3.6 GB file that way (ERR-K5BBD).
+    /// ❌ Never a transport fault: as `ConnectionTimeout` the copy engine resent the
+    /// whole file, three times, to a device that was stuck. Whether the device kept
+    /// it is unknown, so the person is told to look. MTP-only today.
+    WriteNotConfirmed(ErrorDetail),
     /// Anything the backend couldn't classify further. The classifiers
     /// re-dispatch on its [`os_class`](Self::os_class) when it carries a code.
     IoError {
@@ -365,6 +391,7 @@ impl ErrorLogText for VolumeError {
             Self::IsADirectory(path) => ("Is a directory: ", LogPrivate::dir_path(path)),
             Self::NotADirectory(path) => ("Not a directory: ", LogPrivate::path(path)),
             Self::NestedArchive(path) => ("An archive inside an archive: ", LogPrivate::file_path(path)),
+            Self::MissingArchivePart(name) => ("A part of the archive is missing: ", LogPrivate::file_name(name)),
             Self::DeletePending(path) => ("Delete pending: ", LogPrivate::path(path)),
             Self::FileInUse(path) => ("Open somewhere else: ", LogPrivate::path(path)),
             Self::AmbiguousName(path) => ("More than one stored name matches: ", LogPrivate::path(path)),
@@ -402,8 +429,12 @@ impl ErrorLogText for VolumeError {
             Self::PauseOutlasted(msg) => return detail_line(out, "The server stopped waiting through a pause: ", msg),
             Self::Cancelled(msg) => return detail_line(out, "Cancelled: ", msg),
             Self::InvalidName(msg) => return detail_line(out, "Name not usable at the destination: ", msg),
+            Self::ArchiveDamaged(msg) => return detail_line(out, "Archive damaged: ", msg),
             Self::SignatureInvalid(msg) => return detail_line(out, "Reply refused, its signature didn't hold: ", msg),
             Self::NegotiationInvalid(msg) => return detail_line(out, "Negotiation not confirmed: ", msg),
+            Self::WriteNotConfirmed(msg) => {
+                return detail_line(out, "The destination took the data but never confirmed it: ", msg);
+            }
             Self::IoError { message, .. } => return detail_line(out, "I/O error: ", message),
             Self::NeedsPassword {
                 container,
@@ -438,6 +469,7 @@ fn detail_line(out: &mut ErrorText<'_>, prefix: &str, detail: &ErrorDetail) -> s
     out.error(detail)
 }
 
+// Manual: `Display` is `write_plain` over the `ErrorLogText` text, which `#[error]` can't express.
 impl std::error::Error for VolumeError {}
 
 // Here, not in `child_name.rs`: the module-cycle check files an impl under the type it

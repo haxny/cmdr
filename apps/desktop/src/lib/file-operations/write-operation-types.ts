@@ -14,6 +14,7 @@ import type {
   HomeFolderAction,
   HomeFolderRelation,
   ItemKinds,
+  KeptAsideReason,
   LockedContainer,
   OsJunkFiles,
   MountedVolumeAction,
@@ -111,14 +112,17 @@ export interface OversizedFile {
 }
 
 /**
- * One file a stopped copy kept under a new name, because a folder that was
- * replacing it took its own.
+ * One original a stopped or failed operation left off its name: beside it under
+ * a ` (recovered)` name because a folder took it, or at its `.cmdr-temp-*`
+ * aside because the share dropped mid-replace (`reason` says which).
  */
 export interface RecoveredOriginal {
-  /** The name the file had, which the folder now wears. */
+  /** The name the file had. */
   path: string
   /** Where its bytes are now. */
   keptAt: string
+  /** Why it isn't at its name, which picks the dialog's copy. */
+  reason: KeptAsideReason
 }
 
 /**
@@ -195,6 +199,9 @@ export type PermissionRefusal =
 /** Error types for write operations (discriminated union). */
 export type WriteOperationError =
   | { type: 'source_not_found'; path: string }
+  // A same-volume move whose source is gone while `destination` (the item's would-be
+  // path) already holds an entry: most likely an earlier move that landed unconfirmed.
+  | { type: 'source_already_at_destination'; path: string; destination: string }
   | { type: 'destination_not_found'; path: string }
   // `path` is the FILE in the way, often a level above the folder the user picked.
   | { type: 'destination_not_a_folder'; path: string }
@@ -270,6 +277,9 @@ export type WriteOperationError =
   | { type: 'file_locked'; path: string }
   | { type: 'trash_not_supported'; path: string }
   | { type: 'connection_interrupted'; path: string }
+  // The destination (an MTP device) took every byte and never confirmed it stored the
+  // file, even after a wait that grows with its size. Not resent: the device is stuck.
+  | { type: 'write_not_confirmed'; path: string }
   | { type: 'link_needs_consent'; path: string; server: string; target: string }
   // The connection to a SERVER (SMB, SFTP, WebDAV, S3) ended the operation, as the
   // backend's outage wait saw it: the connection is the cause, `path` (the file it was
@@ -363,3 +373,9 @@ export type WriteOperationError =
   // rejected. The FE intercepts this before the generic error dialog and prompts
   // for a password (then retries via `unlockContainer`).
   | { type: 'archive_needs_password'; path: string; container: LockedContainer; wrongAttempt: boolean }
+  // Reading a source stored partly in a multi-part archive's later part (a RAR
+  // set's `name.part2.rar`) that isn't beside the first; `part` names it.
+  | { type: 'archive_missing_part'; path: string; part: string }
+  // Reading a source out of an archive whose data is damaged (bytes that don't
+  // decode, a structure that doesn't parse). `message` is what the decoder said.
+  | { type: 'archive_entry_damaged'; path: string; message: string }

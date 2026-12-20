@@ -11,7 +11,9 @@ use cmdr_fs::testing::unique_test_id;
 use tokio::sync::Notify;
 
 use super::*;
+use crate::location::miss::MissToken;
 use crate::test_support::{TestDir, wait_until_async};
+use crate::tools::read::listing::gate::{ScanSkips, gate_local};
 
 /// A place the injected privacy rule guards: any path with this component.
 const GUARDED: &str = "Guarded";
@@ -240,7 +242,7 @@ impl Stuck {
     }
 }
 
-type BoxedRead = std::pin::Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, LiveMiss>> + Send>>;
+type BoxedRead = Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, LiveMiss>> + Send>>;
 
 #[tokio::test]
 async fn a_read_past_its_deadline_is_abandoned_and_holds_its_slot_until_it_returns() {
@@ -375,4 +377,27 @@ fn a_trailing_slash_and_a_dot_dot_through_a_link_land_where_the_os_does_today() 
     assert_eq!(gate("x/link/"), Ok(format!("{root}/real/inner")));
     assert_eq!(gate("x/link/../y"), Ok(format!("{root}/real/y")));
     assert_eq!(gate("x/./y"), Ok(format!("{root}/x/y")));
+}
+
+/// A RAR set with a part gone answers that the SET is incomplete, naming the part to bring
+/// back, ❌ never that the volume stopped answering: read as a dropped volume, it would send
+/// the model off to report a disconnect while the share is fine.
+#[test]
+fn a_missing_archive_part_names_the_part_and_is_not_an_unreachable_volume() {
+    let error = VolumeError::MissingArchivePart("test_set.part2.rar".to_string());
+    let miss = volume_miss(&error, None, &answered(), true);
+    assert_eq!(
+        miss,
+        LiveMiss::MissingArchivePart {
+            part: "test_set.part2.rar".to_string()
+        }
+    );
+    let location = Location {
+        volume_id: "root".to_string(),
+        path: "/tmp/test_set.part1.rar".to_string(),
+    };
+    let result = miss.into_result(&location, "Macintosh HD", false);
+    assert_eq!(result.miss, MissToken::NotFound);
+    assert!(result.detail.contains("`test_set.part2.rar`"), "{}", result.detail);
+    assert!(!result.detail.contains("disconnect"), "{}", result.detail);
 }

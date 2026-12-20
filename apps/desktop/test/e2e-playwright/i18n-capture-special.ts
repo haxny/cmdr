@@ -341,7 +341,7 @@ export async function captureOperationChipSurfaces(
       // on the error pipeline having one, and gating on a conditional element
       // buys a 20 s hang instead of a shot.
       await main.waitForSelector('.operation-chip.failed', 20000)
-      await main.waitForSelector('.toast-body .toast-actions button', 20000)
+      await main.waitForSelector('[data-toast="operation-failure"] .toast-actions button', 20000)
       return { page: main, readySelector: '.operation-chip.failed' }
     })
   } catch (err) {
@@ -426,7 +426,7 @@ export async function captureViewerSubsurfaces(
     await v.evaluate(`(function(){
       var el = document.querySelector('.file-content') || document.body;
       el.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'f', ctrlKey: ${String(CTRL_OR_META === 'Control')}, metaKey: ${String(CTRL_OR_META === 'Meta')}, bubbles: true
+        key: 'f', ctrlKey: ${String(CTRL_OR_META === 'Control')}, metaKey: ${String(CTRL_OR_META === 'Meta')}, bubbles: true, cancelable: true
       }));
     })()`)
   })

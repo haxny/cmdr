@@ -79,6 +79,8 @@ impl VolumeError {
             | Self::IsADirectory(_)
             | Self::NotADirectory(_) // a file is in the way until someone moves it
             | Self::NestedArchive(_) // a limit of what Cmdr browses, not of the connection
+            | Self::MissingArchivePart(_) // gone until someone puts the part back
+            | Self::ArchiveDamaged(_) // the same bytes decode the same way
             | Self::InvalidName(_) // the destination can't hold this name
             | Self::DeletePending(_)
             | Self::FileInUse(_) // another handle keeps it out until someone closes it
@@ -92,6 +94,9 @@ impl VolumeError {
             | Self::EncryptionRequired(_) // the same server can't encrypt until it or the setting changes
             | Self::NegotiationInvalid(_) // an unconfirmed negotiation, and a possible sign of tampering
             | Self::EncryptionUnavailable(_) // the share's own requirement, until its settings change
+            // The bytes arrived and the device sat on them: a resend of the whole
+            // file ends the same way (ERR-K5BBD).
+            | Self::WriteNotConfirmed(_)
             | Self::IoError { raw_os_error: None, .. } // nothing to classify on
             | Self::NeedsPassword { .. }
             | Self::FriendlyGit(_) => None,

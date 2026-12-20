@@ -12,7 +12,7 @@ import { waitForUpdates, useMountTarget, type ListenRecorder } from './integrati
 import type { FilePaneAPI } from './types'
 import type { FileEntry, NetworkHost } from '../types'
 import { explorerState } from './explorer-state.svelte'
-import { createInitialTabState } from './tab-operations'
+import { createInitialTabState } from '../tabs/tab-operations'
 import { createTabManager, getActiveTab } from '../tabs/tab-state-manager.svelte'
 import { registerFocusHome } from '#lib/ui/focus-restore.js'
 import { focusActivePane } from './active-pane-focus'
@@ -89,7 +89,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => {
     updateMenuContext: vi.fn().mockResolvedValue(undefined),
     updateServicesSelection: vi.fn().mockResolvedValue(undefined),
     updateSelectSameKindMenu: vi.fn().mockResolvedValue(undefined),
-    listVolumes: vi.fn().mockResolvedValue({ data: [], timedOut: false }),
+    listVolumes: vi.fn().mockResolvedValue({ data: [], timedOut: false, shortcuts: {} }),
     resolvePathVolume: vi.fn().mockResolvedValue({ volume: null, timedOut: false }),
     getDefaultVolumeId: vi.fn().mockResolvedValue('root'),
     getVolumeSpace: vi.fn().mockResolvedValue({ data: null, timedOut: false }),
@@ -152,6 +152,7 @@ vi.mock('#lib/drag-drop', () => ({ startDragTracking: vi.fn() }))
 
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({
   getVolumes: vi.fn().mockReturnValue([]),
+  getRowShortcuts: () => ({}),
   getVolumesTimedOut: vi.fn().mockReturnValue(false),
   isVolumesRefreshing: vi.fn().mockReturnValue(false),
   isVolumeRetryFailed: vi.fn().mockReturnValue(false),

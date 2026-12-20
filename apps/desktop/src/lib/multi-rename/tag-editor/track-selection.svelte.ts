@@ -9,7 +9,7 @@
  * nothing selected the scope is the shown tracks, by path (`shown`), so a tool never reaches a hidden track.
  */
 
-import { createSelectionState } from '#lib/file-explorer/pane/selection-state.svelte.js'
+import { createSelectionState } from '#lib/file-explorer/selection/selection-state.svelte.js'
 
 /* eslint-disable svelte/prefer-svelte-reactivity -- the Sets here are per-call snapshots (a read-only answer, a lookup), never state; the reactive set is `createSelectionState`'s */
 

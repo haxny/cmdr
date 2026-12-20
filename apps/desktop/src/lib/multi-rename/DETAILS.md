@@ -86,6 +86,12 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   worded per the preview's `nameFormat`), and a line under the list counts every such row across the batch
   (`counts.notPortable`, `multiRename.notPortableSummary`; "or Linux" when `counts.notPortableOnLinux`), since the list
   only holds the rows in view.
+- **Files losing their extension**: a quiet line under the list (`data-note="extension"`, the same warning tone and
+  polite `role="status"` as the portability line) says some, or all, renamed files will lose their extensions
+  (`multiRename.losingExtensionsSummary`, `scope` `all` when `counts.losingExtension === counts.withExtension`). It
+  shows whenever `counts.losingExtension > 0`, whatever `fileOperations.allowFileExtensionChanges` says (that setting is
+  the single-file rename's), and isn't dismissible: it goes when the settings stop dropping extensions. The engine
+  counts it (crate `DETAILS.md`), so it covers every row, not only the ones in view.
 - **Problems only**: the "N problems" in the footer's summary (`multiRename.summary`, a `Trans` `<problemsToggle>` tag)
   is a `LinkButton` with `aria-pressed`: pressed, the state lists the problem rows alone, paged by the backend
   (`get_multi_rename_preview_rows` with `PreviewFilter::Problems`, offsets counted among the problems), so a 200k-row
@@ -196,9 +202,13 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   field `min-width` clip `[YMD]`), so both rows start and end on the same edges. Then Letter case, Greek to Latin,
   Remove diacritics, and Normalize Unicode (`WHOLE_NAME_TOGGLES`), each with its dim key chip. Each `Checkbox` sits in a
   wrapper span, since it renders more than one element.
-- **Minimum width** (`MIN_WIDTH_PX`, 880 px, under the app window's 950 px floor): the grid and the footer's four
-  buttons still fit; the footer's buttons sit in `ModalDialog`'s non-shrinking button row, so at the floor with Undo
-  rename showing, the summary beside Presets wraps (to three short lines) rather than a button's label leaving its chip.
+- **Narrow layout**: under an 800 px sheet (`.narrow`, measured by `useInlineSize`: no container queries below Safari
+  16), the chip column can't sit beside two field columns, so the insert chips take their own row under the masks and
+  the search options theirs under Search and Replace with. A short window keeps the preview at least 150 px tall and the
+  sheet scrolls instead.
+- **Minimum width** (`MIN_WIDTH_PX`, 600 px, under the app window's 700 px floor): the narrow grid and the footer's four
+  buttons still fit; the footer's buttons sit in `ModalDialog`'s non-shrinking button row, so at the floor the summary
+  beside Presets wraps rather than a button's label leaving its chip.
 - **Search option chips** (`SearchOptionChips`): Match case `Aa`, First match only `1×`, Include extension `.ext`,
   Regular expression `.*`, Replace whole name `^$` (the regex way to say "the whole string"). Code-editor style find
   toggles: house `Chip`s, `variant="toggle"` (`aria-pressed`, the full name as `aria-label`), mono glyphs, tinted when

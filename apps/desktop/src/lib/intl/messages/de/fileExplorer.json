@@ -229,6 +229,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "Über „Server“ verbinden",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "SMB-Einstellungen öffnen",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -520,6 +524,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} Server, Netzwerk ist deaktiviert} other {{countText} Server, Netzwerk ist deaktiviert}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {Das Netzwerk ist deaktiviert. Damit du deine Server siehst, füge sie manuell hinzu. Du kannst das Netzwerk jederzeit in den <settingsLink>Einstellungen</settingsLink> aktivieren.} linuxGnome {Das Netzwerk ist deaktiviert. Damit du deine Server siehst, füge sie manuell hinzu. Du kannst das Netzwerk jederzeit in den <settingsLink>Einstellungen</settingsLink> aktivieren.} linuxKde {Das Netzwerk ist deaktiviert. Damit du deine Server siehst, füge sie manuell hinzu. Du kannst das Netzwerk jederzeit unter <settingsLink>„Cmdr einrichten“</settingsLink> aktivieren.} other {Das Netzwerk ist deaktiviert. Damit du deine Server siehst, füge sie manuell hinzu. Du kannst das Netzwerk jederzeit in den <settingsLink>Einstellungen</settingsLink> aktivieren.}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "Noch keine Server. Drücke F7, um einen hinzuzufügen.",
   "@fileExplorer.network.servers.emptyList": {
@@ -1058,10 +1066,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "{fileName} liegt in einem passwortgeschützten Archiv. Kopiere die Datei zuerst in einen Ordner (Cmdr wird dich nach dem Passwort fragen) und öffne sie danach in {appName}.",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "{fileName} ließ sich nicht aus dem Archiv holen und deshalb nicht in {appName} öffnen. Vielleicht ist das Archiv beschädigt oder verwendet ein Format, das Cmdr nicht lesen kann.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1220,6 +1224,10 @@
   "fileExplorer.list.rowKind.archive": "Archiv",
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
+  },
+  "fileExplorer.list.rowArchivePart": "Teil eines mehrteiligen Archivs",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "geändert am {date}",
   "@fileExplorer.list.rowModified": {
@@ -1735,6 +1743,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "Diese Datei ist zu groß ({sizeText}) für die Übersicht (aktuelles Limit: {limitText}).",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "Entpacke die Datei zuerst, um sie dir anzusehen, oder erhöhe das Limit von {limitText} in den Einstellungen.",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Kopiere die Datei zuerst in einen Ordner auf diesem Mac, um sie dir in der Vorschau anzusehen, oder erhöhe das Limit von {limitText} in den Einstellungen.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "Limit bearbeiten",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "Schließen",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "Favoriten",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1906,9 +1934,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "„..“ hat dich zu den Freigaben von {server} gebracht. Soll der oberste Ordner der Freigabe lieber wie ein oberster Ordner aussehen, schalte „..“ hier aus. Du kannst das jederzeit im Menü der Freigabe in der Volume-Auswahl ändern.",
+  "fileExplorer.shareParentRow.hint": "„..“ hat dich zu den Freigaben von {server} gebracht. Du willst „..“ hier nicht? Schalte es unten aus oder jederzeit im Menü der Freigabe in der Volume-Auswahl.",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "Für diese Freigabe deaktivieren",
   "@fileExplorer.shareParentRow.turnOffForShare": {

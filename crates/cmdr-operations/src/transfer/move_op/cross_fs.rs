@@ -23,9 +23,9 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{LandedMetadata, apply_landed};
 
 use super::super::copy::{
-    JournalDestUnder, apply_created_dirs_metadata, apply_dir_remap, copy_single_item,
-    create_scanned_dirs_at_destination, dir_dest_path,
+    JournalDestUnder, apply_created_dirs_metadata, copy_single_item, create_scanned_dirs_at_destination,
 };
+use super::super::named_destination::Landings;
 use super::MoveTransaction;
 use super::merge_move_directory;
 use super::move_resolved_into_place;
@@ -145,6 +145,15 @@ pub(super) fn move_with_staging(
     // keeps the user's only copy of those files where it is.
     let _staging_guard = StagingTemp::adopt(staging_dir.clone(), state.liveness_token());
     let staging_record = in_flight_temps::track(state, ItemKind::StagingDir, &staging_dir);
+    // Each source stages under its own staged root, keyed on the source: a later
+    // one whose leaf an earlier one takes gets an apart folder (#1692).
+    let (staged_at, apart_folders) = Landings::apart(sources, &staging_dir, &config.leaves);
+    for folder in &apart_folders {
+        fs::create_dir(folder).map_err(|e| WriteOperationError::IoError {
+            path: folder.display().to_string(),
+            message: format!("Failed to create staging directory: {}", e).into(),
+        })?;
+    }
 
     // Phase 2: Copy files to staging directory (using scan results, same as copy operation)
     let mut transaction = CopyTransaction::new();
@@ -153,14 +162,11 @@ pub(super) fn move_with_staging(
     let mut files_skipped = 0usize;
     let mut apply_to_all_resolution = ApplyToAll::default();
     let mut created_dirs: HashSet<PathBuf> = HashSet::new();
-    let mut dir_remap = super::super::named_destination::initial_remap(sources, &staging_dir, &config.leaves);
+    // Only the redirects decided along the way.
+    let mut dir_remap: HashMap<PathBuf, PathBuf> = HashMap::new();
     // A Locked item the person said to leave stays out of the copy whole, the
     // way a folder→file Skip keeps a subtree out (`copy_single_item`).
-    let mut skipped_subtrees: HashSet<PathBuf> = locked
-        .skipped()
-        .filter_map(|skipped| dir_dest_path(skipped, sources, &staging_dir))
-        .map(|staged| apply_dir_remap(&staged, &dir_remap))
-        .collect();
+    let mut skipped_subtrees: HashSet<PathBuf> = locked.skipped().filter_map(|skipped| staged_at.of(skipped)).collect();
     // Those files, which the walk below counts as done like any other.
     let mut locked_skipped_files = 0usize;
     // Durability bookkeeping. The Phase-2 copy records each file's STAGING dest
@@ -241,14 +247,15 @@ pub(super) fn move_with_staging(
             // The tree tracks this COPY phase; the source sweep after it is a
             // phase of the header, and the rows stay as the copy left them.
             let row = tree.leaf(file_info.tree_node);
+            let write_root = staged_at.folder_of(&file_info.path).unwrap_or(&staging_dir);
             let verdict = copy_single_item(
                 &file_info.path,
-                file_info.dest_path(&staging_dir),
-                &staging_dir,
+                staged_at.file(file_info, &staging_dir),
+                write_root,
                 // Phase 3 renames the staging tree into place, so the journal
                 // records where each file will live, not where it's written.
                 Some(JournalDestUnder {
-                    write_root: &staging_dir,
+                    write_root,
                     final_root: destination,
                 }),
                 file_info.is_symlink,
@@ -342,7 +349,7 @@ pub(super) fn move_with_staging(
     };
     if let Err(e) = create_scanned_dirs_at_destination(
         &staged_dirs,
-        sources,
+        &staged_at,
         &staging_dir,
         state,
         &mut transaction,
@@ -363,8 +370,7 @@ pub(super) fn move_with_staging(
     // flags) joins the deferred set, keyed by staged path like the files'.
     apply_created_dirs_metadata(
         &staged_dirs,
-        sources,
-        &staging_dir,
+        &staged_at,
         state,
         &transaction.created_dirs,
         &dir_remap,
@@ -403,7 +409,10 @@ pub(super) fn move_with_staging(
                     path: source.display().to_string(),
                     message: "Invalid source path".into(),
                 })?;
-            let staged_path = staging_dir.join(leaf);
+            // Where the copy staged it (`Landings::apart`).
+            let staged_path = staged_at
+                .root_of(source)
+                .map_or_else(|| staging_dir.join(leaf), Path::to_path_buf);
             let final_path = destination.join(leaf);
 
             // Kept out of the copy on a Locked skip: nothing was staged to land.
@@ -500,7 +509,7 @@ pub(super) fn move_with_staging(
                         // Skip: discard the staged copy and remember the original
                         // so Phase 4 doesn't delete it (it never landed).
                         if staged_path.is_dir() {
-                            let _ = fs::remove_dir_all(&staged_path);
+                            let _ = cmdr_fs::dir_read::remove_dir_all(&staged_path);
                         } else {
                             let _ = fs::remove_file(&staged_path);
                         }
@@ -525,6 +534,7 @@ pub(super) fn move_with_staging(
                     path: staged_path.display().to_string(),
                     message: format!("Failed to move from staging: {}", e).into(),
                 })?;
+                state.placed.note(&final_path);
             }
         }
         Ok(())
@@ -554,7 +564,9 @@ pub(super) fn move_with_staging(
     // Skip discarded drops the path (nothing of it landed), and otherwise the
     // name carried over from `staging_dir` to `destination`.
     let remap = |p: &Path| -> PathBuf {
-        match p.strip_prefix(&staging_dir) {
+        // An apart folder (`Landings::apart`) stands in for the destination too.
+        let under = apart_folders.iter().find(|f| p.starts_with(f)).unwrap_or(&staging_dir);
+        match p.strip_prefix(under) {
             Ok(rel) => destination.join(rel),
             // Shouldn't happen (every staging dest is under staging_dir), but
             // fall back to the original path rather than dropping it.
@@ -707,6 +719,8 @@ pub(super) fn move_with_staging(
     );
     let delete_result = delete_sources_after_move(events, operation_id, state, sources, files_done, &sweep, &locked);
 
+    // The apart folders Phase 3 emptied go first, or the `remove_dir` below refuses.
+    apart_folders.iter().for_each(|folder| drop(fs::remove_dir(folder)));
     // Phase 5: Remove the staging directory, on EVERY path out of Phase 4. Phase
     // 3 renamed the staged tree away, so this is an empty shell whichever way
     // Phase 4 ended; leaving it behind on a cancel puts a stray

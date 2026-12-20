@@ -117,7 +117,23 @@ fn compress(codec: TarCodec, plain: &[u8]) -> Vec<u8> {
             out
         }
         TarCodec::Zstd => zstd::encode_all(plain, 3).expect("zstd encode"),
+        TarCodec::Lz4 => {
+            let mut enc = lz4rip::frame::FrameEncoder::new(Vec::new());
+            enc.write_all(plain).expect("lz4 write");
+            enc.finish().expect("lz4 finish")
+        }
+        TarCodec::Brotli => compcol_encode(compcol::brotli::Encoder::new(), plain),
+        TarCodec::Lzw => compcol_encode(compcol::lzw::Encoder::new(), plain),
+        // A `.taz` may be either; the CLI fixtures (`tar_codecs_test.rs`) hold
+        // both, so this one writes `compress`.
+        TarCodec::GzipOrLzw => compress(TarCodec::Lzw, plain),
     }
+}
+
+fn compcol_encode(encoder: impl compcol::Encoder, plain: &[u8]) -> Vec<u8> {
+    let mut enc = compcol::io::EncoderWriter::new(Vec::new(), encoder);
+    enc.write_all(plain).expect("compcol write");
+    enc.finish().expect("compcol finish")
 }
 
 /// Parses a tar fixture (in the given codec), returning the index and the byte
@@ -209,6 +225,9 @@ async fn tar_each_codec_round_trips_a_file() {
         TarCodec::Bzip2,
         TarCodec::Xz,
         TarCodec::Zstd,
+        TarCodec::Lz4,
+        TarCodec::Brotli,
+        TarCodec::Lzw,
     ] {
         let (index, src) = parse_tar(
             codec,
@@ -240,6 +259,103 @@ async fn tar_extract_streams_in_bounded_chunks() {
         chunk_sizes.iter().all(|&n| n <= 128 * 1024),
         "chunk bound: {chunk_sizes:?}"
     );
+}
+
+// ---- tar: damaged streams vs. live faults ----------------------------------
+
+const EVERY_TAR_CODEC: [TarCodec; 9] = [
+    TarCodec::Plain,
+    TarCodec::Gzip,
+    TarCodec::Bzip2,
+    TarCodec::Xz,
+    TarCodec::Zstd,
+    TarCodec::Lz4,
+    TarCodec::Brotli,
+    TarCodec::Lzw,
+    TarCodec::GzipOrLzw,
+];
+
+/// Bytes no codec shrinks much, so a cut at half the compressed stream lands
+/// inside `noise.bin`'s data.
+fn noise(len: usize) -> Vec<u8> {
+    let mut state = 0x2545_f491_u32;
+    (0..len)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state as u8
+        })
+        .collect()
+}
+
+/// Parses the tar in `src` and reads every member, returning the first failure.
+async fn browse_and_read_all(codec: TarCodec, src: Arc<dyn ArchiveByteSource>) -> Result<(), ArchiveError> {
+    let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::Tar(codec), None)?;
+    for inner in ["a.txt", "noise.bin", "z.txt"] {
+        read_all(&index, Arc::clone(&src), inner).await?;
+    }
+    Ok(())
+}
+
+fn tar_with_noise(codec: TarCodec) -> Vec<u8> {
+    let noise = noise(200_000);
+    compress(
+        codec,
+        &build_tar(&[
+            TarItem::File("a.txt", b"first"),
+            TarItem::File("noise.bin", &noise),
+            TarItem::File("z.txt", b"last"),
+        ]),
+    )
+}
+
+/// A source whose bytes past `fails_from` can't be read: a live fault, like a
+/// share dropping mid-read.
+struct FaultingSource {
+    bytes: Vec<u8>,
+    fails_from: u64,
+}
+
+impl ArchiveByteSource for FaultingSource {
+    fn size(&self) -> u64 {
+        self.bytes.len() as u64
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> std::io::Result<usize> {
+        if offset + buf.len() as u64 > self.fails_from {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        BytesSource::new(self.bytes.clone()).read_at(offset, buf)
+    }
+}
+
+#[tokio::test]
+async fn a_truncated_tar_in_every_codec_is_corrupt() {
+    // The decoder (or, for a plain tar and `.Z`, the `tar` parser) refuses bytes
+    // the source delivered fine: the data is damaged, not the I/O.
+    for codec in EVERY_TAR_CODEC {
+        let mut bytes = tar_with_noise(codec);
+        bytes.truncate(bytes.len() / 2);
+        let err = browse_and_read_all(codec, Arc::new(BytesSource::new(bytes)))
+            .await
+            .expect_err(&format!("{codec:?}: a truncated tar read without an error"));
+        assert!(matches!(err, ArchiveError::Corrupt(_)), "{codec:?}: got {err:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_source_fault_mid_tar_stays_io_in_every_codec() {
+    // The other half of the seam: a source that fails is a live fault, whatever
+    // the decoder above it makes of the failure.
+    for codec in EVERY_TAR_CODEC {
+        let bytes = tar_with_noise(codec);
+        let fails_from = bytes.len() as u64 / 2;
+        let err = browse_and_read_all(codec, Arc::new(FaultingSource { bytes, fails_from }))
+            .await
+            .expect_err(&format!("{codec:?}: a failing source read without an error"));
+        assert!(matches!(err, ArchiveError::Io(_)), "{codec:?}: got {err:?}");
+    }
 }
 
 // ---- tar: Zip Slip (data-safety) -------------------------------------------
@@ -285,7 +401,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 /// An xz stream whose one block header names an LZMA2 dictionary of
 /// `dict_byte` (the xz property encoding: 40 is 4 GiB - 1), followed by a few
 /// bytes of nothing the decoder should ever reach.
-fn xz_naming_dictionary(dict_byte: u8) -> Vec<u8> {
+pub(super) fn xz_naming_dictionary(dict_byte: u8) -> Vec<u8> {
     let flags = [0x00, 0x01]; // CRC32 check
     let mut out = vec![0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00];
     out.extend(flags);
@@ -421,6 +537,32 @@ async fn one_pass_subtree_extract_skipping_a_member_still_reads_the_rest() {
         reader.next_member().await.expect("next_member").is_none(),
         "subtree is exhausted"
     );
+}
+
+/// Moving past a member mid-read lets it go: a solid 7z decodes its rest
+/// (pulsing) and still serves the next member intact, in both block shapes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_pass_7z_member_let_go_mid_read_still_serves_the_next() {
+    let big: Vec<u8> = (0..2_000_000u32).map(|i| (i % 239) as u8).collect();
+    for bytes in [
+        build_7z_solid(&[("docs/skip.bin", &big), ("docs/keep.txt", b"kept")]),
+        build_7z(&[("docs/skip.bin", &big), ("docs/keep.txt", b"kept")]),
+    ] {
+        let src: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
+        let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::SevenZ, None).expect("parse 7z");
+        let mut reader = index.open_subtree_extract("docs", src, None, &Runtime::current());
+        let first = reader.next_member().await.expect("member").expect("skip.bin");
+        assert_eq!(first.inner_path, "docs/skip.bin");
+        reader.next_chunk().await.expect("one chunk").expect("bytes");
+        let second = reader.next_member().await.expect("member").expect("keep.txt");
+        assert_eq!(second.inner_path, "docs/keep.txt");
+        let mut data = Vec::new();
+        while let Some(chunk) = reader.next_chunk().await.expect("chunk") {
+            data.extend_from_slice(&chunk);
+        }
+        assert_eq!(data, b"kept");
+        assert!(reader.next_member().await.expect("end").is_none());
+    }
 }
 
 #[tokio::test]

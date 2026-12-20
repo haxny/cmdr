@@ -229,6 +229,10 @@
   "@fileExplorer.errorPane.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "fileExplorer.errorPane.connectThroughServers": "Kết nối từ danh sách Máy chủ",
+  "@fileExplorer.errorPane.connectThroughServers": {
+    "sourceHash": "8e96dfa"
+  },
   "fileExplorer.errorPane.openSmbEncryptionSetting": "Mở cài đặt SMB",
   "@fileExplorer.errorPane.openSmbEncryptionSetting": {
     "sourceHash": "f428144"
@@ -519,6 +523,10 @@
   "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, other {{countText} máy chủ, đã tắt kết nối mạng}}",
   "@fileExplorer.network.servers.serverCountDiscoveryOff": {
     "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.networkOffNote": "{platform, select, windows {Kết nối mạng đang tắt, vì vậy hãy tự thêm máy chủ để thấy chúng. Bạn có thể bật kết nối mạng bất cứ lúc nào trong <settingsLink>Cài đặt</settingsLink>.} linuxGnome {Kết nối mạng đang tắt, vì vậy hãy tự thêm máy chủ để thấy chúng. Bạn có thể bật kết nối mạng bất cứ lúc nào trong <settingsLink>Tùy thích</settingsLink>.} linuxKde {Kết nối mạng đang tắt, vì vậy hãy tự thêm máy chủ để thấy chúng. Bạn có thể bật kết nối mạng bất cứ lúc nào trong <settingsLink>Cấu hình Cmdr</settingsLink>.} other {Kết nối mạng đang tắt, vì vậy hãy tự thêm máy chủ để thấy chúng. Bạn có thể bật kết nối mạng bất cứ lúc nào trong <settingsLink>Cài đặt</settingsLink>.}}",
+  "@fileExplorer.network.servers.networkOffNote": {
+    "sourceHash": "4ece119"
   },
   "fileExplorer.network.servers.emptyList": "Chưa có máy chủ nào. Nhấn F7 để thêm.",
   "@fileExplorer.network.servers.emptyList": {
@@ -1057,10 +1065,6 @@
   "@fileExplorer.openWith.copyRefused.notEnoughSpace": {
     "sourceHash": "67ac459"
   },
-  "fileExplorer.openWith.copyRefused.needsPassword": "“{fileName}” nằm trong một tệp nén được bảo vệ bằng mật khẩu. Hãy sao chép tệp vào một thư mục trước (Cmdr sẽ hỏi mật khẩu), rồi mở bằng {appName}.",
-  "@fileExplorer.openWith.copyRefused.needsPassword": {
-    "sourceHash": "882a23f"
-  },
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "Không thể lấy “{fileName}” ra khỏi tệp nén để mở bằng {appName}. Có thể tệp nén bị hỏng hoặc dùng định dạng mà Cmdr không đọc được.",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
@@ -1218,6 +1222,10 @@
   "fileExplorer.list.rowKind.archive": "tệp nén",
   "@fileExplorer.list.rowKind.archive": {
     "sourceHash": "0eb3e36"
+  },
+  "fileExplorer.list.rowArchivePart": "một phần của tệp nén nhiều phần",
+  "@fileExplorer.list.rowArchivePart": {
+    "sourceHash": "db9c31f"
   },
   "fileExplorer.list.rowModified": "đã sửa đổi {date}",
   "@fileExplorer.list.rowModified": {
@@ -1734,6 +1742,26 @@
   "@fileExplorer.quickLookHint.dontShowAgain": {
     "sourceHash": "f6f62e0"
   },
+  "fileExplorer.quickLookTooLarge.message": "Tệp này quá lớn ({sizeText}) để dùng Xem nhanh (giới hạn hiện tại: {limitText}).",
+  "@fileExplorer.quickLookTooLarge.message": {
+    "sourceHash": "82ca6c0"
+  },
+  "fileExplorer.quickLookTooLarge.hint": "Hãy giải nén tệp trước rồi xem, hoặc tăng giới hạn {limitText} trong Cài đặt.",
+  "@fileExplorer.quickLookTooLarge.hint": {
+    "sourceHash": "463d8c9"
+  },
+  "fileExplorer.quickLookTooLarge.hintCopy": "Để xem trước, hãy sao chép tệp vào một thư mục trên máy Mac này, hoặc tăng giới hạn {limitText} trong Cài đặt.",
+  "@fileExplorer.quickLookTooLarge.hintCopy": {
+    "sourceHash": "ee59ecc"
+  },
+  "fileExplorer.quickLookTooLarge.editLimit": "Sửa giới hạn",
+  "@fileExplorer.quickLookTooLarge.editLimit": {
+    "sourceHash": "027d292"
+  },
+  "fileExplorer.quickLookTooLarge.dismiss": "Bỏ qua",
+  "@fileExplorer.quickLookTooLarge.dismiss": {
+    "sourceHash": "48845bf"
+  },
   "fileExplorer.navigation.groupFavorites": "Mục ưa thích",
   "@fileExplorer.navigation.groupFavorites": {
     "sourceHash": "7a1f2a8"
@@ -1902,9 +1930,9 @@
   "@fileExplorer.navigation.showShareParentRowTooltip": {
     "sourceHash": "2282b68"
   },
-  "fileExplorer.shareParentRow.hint": "“..” đã đưa bạn tới các mục chia sẻ của {server}. Nếu bạn muốn thư mục gốc của mục chia sẻ trông như một thư mục gốc, hãy tắt tính năng này tại đây. Bạn có thể đổi lại bất cứ lúc nào trong menu của mục chia sẻ ở bộ chọn ổ đĩa.",
+  "fileExplorer.shareParentRow.hint": "“..” đã đưa bạn tới các mục chia sẻ của {server}. Không muốn thấy “..” ở đây? Hãy tắt bên dưới, hoặc tắt bất cứ lúc nào trong menu của mục chia sẻ ở bộ chọn ổ đĩa.",
   "@fileExplorer.shareParentRow.hint": {
-    "sourceHash": "bdafe17"
+    "sourceHash": "9a36c30"
   },
   "fileExplorer.shareParentRow.turnOffForShare": "Tắt cho mục chia sẻ này",
   "@fileExplorer.shareParentRow.turnOffForShare": {

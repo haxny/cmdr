@@ -17,6 +17,10 @@ import (
 // Pinned, like every other tool install here. `cargo-about`'s binary sits
 // behind the `cli` feature, so the plain `cargo install` silently builds a
 // library and installs nothing.
+// ❗ Held at 0.9.1 (decided 2026-12-02): 0.9.2 keeps every detected license text
+// (EmbarkStudios/cargo-about#312), so it also harvests source files whose top
+// comment is a full license (+33 `src/...` entries in `THIRD-PARTY-NOTICES.md`),
+// tracked upstream as open #316 (and #327). Re-check once #316 closes.
 const cargoAboutVersion = "0.9.1"
 
 // cargoAboutAsset is one host's prebuilt release tarball, plus the sha256 of
@@ -95,6 +99,11 @@ func RunThirdPartyNotices(ctx *CheckContext) (CheckResult, error) {
 	if err != nil {
 		return CheckResult{}, err
 	}
+	// Before anything is written: an unpinned crate would make what gets written
+	// depend on this machine's filesystem order.
+	if ambiguities := findLicenseAmbiguities(rust.crateList(), pinnedCrates()); len(ambiguities) > 0 {
+		return CheckResult{}, licenseAmbiguityError(ambiguities)
+	}
 	npm, err := collectNpmPackages(ctx)
 	if err != nil {
 		return CheckResult{}, err
@@ -115,6 +124,12 @@ func RunThirdPartyNotices(ctx *CheckContext) (CheckResult, error) {
 		len(rust.packages), len(npm), len(vendored), len(rust.texts))
 
 	if ctx.CI && changed {
+		// A duplicate the scan above can't see (a file name outside
+		// `cargoAboutScanGlobs`) still surfaces here, as a `Text from:` line,
+		// and "regenerate and commit" is a dead end for it.
+		if mismatch, ok := findLicenseSourceMismatch(original, generated); ok {
+			return CheckResult{}, licenseSourceMismatchError(mismatch, rust.crates, summary)
+		}
 		// CI only verifies, so this is the one place a reader can see WHAT went stale; without it a
 		// difference that a local run doesn't reproduce (a platform-dependent input) can't be told
 		// apart from a forgotten regeneration.
@@ -144,15 +159,22 @@ func firstDifference(name string, committed, generated []byte) string {
 	}
 	a := strings.Split(string(committed), "\n")
 	b := strings.Split(string(generated), "\n")
-	i := 0
-	for i < len(a) && i < len(b) && a[i] == b[i] {
-		i++
-	}
+	i := firstDifferingLine(a, b)
 	lines := func(s []string) string {
 		return strings.Join(s[min(i, len(s)):min(i+2, len(s))], " ⏎ ")
 	}
 	return fmt.Sprintf("  %s: first difference at line %d\n    committed: %s\n    generated: %s\n",
 		name, i+1, lines(a), lines(b))
+}
+
+// firstDifferingLine is the index of the first line where a and b differ, or
+// the shorter one's length when one is a prefix of the other.
+func firstDifferingLine(a, b []string) int {
+	i := 0
+	for i < len(a) && i < len(b) && a[i] == b[i] {
+		i++
+	}
+	return i
 }
 
 // renderPackagesJSON emits the dialog's data. Indented and newline-terminated
@@ -260,6 +282,16 @@ var licenseClarifications = []crateClarification{
 		},
 	},
 	{
+		crate:   "lz4rip",
+		license: "MIT",
+		// Ships the same MIT text twice: `LICENSE` and `npm/LICENSE` (for its
+		// WebAssembly package). Unpinned, the Mac generated one and the Linux
+		// runner the other (2026-11-28).
+		files: []clarifiedFile{
+			{"LICENSE", "MIT"},
+		},
+	},
+	{
 		crate:   "miniz_oxide",
 		license: "MIT OR Zlib OR Apache-2.0",
 		// `LICENSE` and `LICENSE-MIT.md` are the same text apart from one blank
@@ -290,6 +322,7 @@ var licenseClarifications = []crateClarification{
 var clarificationChecksums = map[string]string{
 	"libmimalloc-sys/LICENSE.txt":               "a08554fab028af3af047e8588d32d019662c1b1bf07959a195a2f75fe340726b",
 	"libmimalloc-sys/c_src/mimalloc/v2/LICENSE": "82ade5d7d9b029044b5fbbc326207fc47c2d44ee4dd71e8a559c36d728217de9",
+	"lz4rip/LICENSE":                            "40474cb45971b0e06fb6d38348f20b3bd6d99352470c8af51cd41636936e1cc1",
 	"miniz_oxide/LICENSE":                       "4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b",
 	"rfd/LICENSE":                               "65fc947f4bac882a2cd104ef73c246b1b037059df9f2b3a58b7f77f0b9e56071",
 	"rfd/src/backend/xdg_desktop_portal/window_identifier/LICENSE": "ae26bc7b1bc91fb8648f6a298decbb1a77090a56c9d04e2c23b8365e5f54acb5",
@@ -345,6 +378,8 @@ func clarificationError(crate string, actual, expected []string) error {
 type rustCollection struct {
 	packages []attributedPackage
 	texts    []licenseText
+	// crates is keyed by "<name> <version>", for the license-ambiguity scan.
+	crates map[string]*crateSources
 }
 
 // --- installing cargo-about ---
@@ -433,6 +468,8 @@ type aboutPackage struct {
 	License    string `json:"license"`
 	Repository string `json:"repository"`
 	Homepage   string `json:"homepage"`
+	// ManifestPath locates the crate's sources for the license-ambiguity scan.
+	ManifestPath string `json:"manifest_path"`
 }
 
 type aboutOutput struct {
@@ -488,7 +525,7 @@ func collectRustCrates(ctx *CheckContext, cargoAboutDir string) (rustCollection,
 		return rustCollection{}, fmt.Errorf("couldn't parse cargo-about output: %w", err)
 	}
 
-	collection := rustCollection{}
+	collection := rustCollection{crates: map[string]*crateSources{}}
 	for _, crate := range parsed.Crates {
 		collection.packages = append(collection.packages, attributedPackage{
 			Name:    crate.Package.Name,
@@ -496,6 +533,11 @@ func collectRustCrates(ctx *CheckContext, cargoAboutDir string) (rustCollection,
 			License: crate.License,
 			URL:     firstNonEmpty(crate.Package.Repository, crate.Package.Homepage),
 		})
+		sources := &crateSources{name: crate.Package.Name, version: crate.Package.Version, expression: crate.License}
+		if crate.Package.ManifestPath != "" {
+			sources.dir = filepath.Dir(crate.Package.ManifestPath)
+		}
+		collection.crates[sources.key()] = sources
 	}
 	sourcesByCrate := map[string][]string{}
 	for _, license := range parsed.Licenses {
@@ -505,6 +547,9 @@ func collectRustCrates(ctx *CheckContext, cargoAboutDir string) (rustCollection,
 			users = append(users, fmt.Sprintf("%s %s", used.Crate.Name, used.Crate.Version))
 			key := used.Crate.Name + " " + used.Crate.Version
 			sourcesByCrate[key] = append(sourcesByCrate[key], source)
+			if crate, ok := collection.crates[key]; ok {
+				crate.texts = append(crate.texts, crateText{id: license.ID, text: license.Text, sourcePath: source})
+			}
 		}
 		sort.Strings(users)
 		collection.texts = append(collection.texts, licenseText{

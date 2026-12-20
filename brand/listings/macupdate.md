@@ -4,13 +4,24 @@ Live: https://cmdr.macupdate.com/ (accepted from the 2026-09-18 v0.46.0 submissi
 through). Submission form: https://member.macupdate.com/content/submit (needs a MacUpdate member account). The same form
 creates and modifies a listing: type `Cmdr` into "Modify an existing listing?" at the top to load this one.
 
-Status: **v0.61.0 submitted 2026-11-14, reviewer pinged the same day** (the fields below are what went in), with the
-screenshots converted from the 2026-10-26 masters; the 2026-11-14 reshoot goes in with the next update. Before it,
-v0.53.0 was submitted 2026-10-15 with the reviewer pinged the same day; the live page showed v0.46.0 then. The v0.47.0,
-v0.49.0, and v0.55.0 updates were prepared but never submitted, and v0.54.0 and v0.56.0–v0.60.0 got none, so the v0.61.0
-Version changes end with highlights from v0.54.0–v0.60.0. The Description changed in three places since v0.53.0, each
-for a feature v0.61.0 graduated out of alpha: NFS joins "More servers", restic backups get a bullet, and the built-in
-chat reads "beta version".
+Status: **screenshots-only update submitted 2026-11-28**, after the v0.62.0 release: the five PNGs converted from the
+2026-11-28 reshoot, the Download URL reset to the dynamic link (the form had loaded the pinned v0.53.0 URL again), and
+the rest of the form left at what v0.61.0 sent. Version number stayed `0.61.0`; v0.62.0 got no Version changes. Loading
+the listing left "Version changes" and "System requirements" empty, so both were refilled from this file before
+submitting; check them every time, or a submit may blank them. The form also loads Price as `59.00`, which went in as
+loaded (the live page shows "$59.00").
+
+**Not yet submitted**: the SMB bullet's speed claim (2026-12-03) now matches the measured note
+`docs/notes/smb-vs-macos-bench-2026-12-03.md` (its stock-config run) and the site's `apps/website/src/lib/smb-speed.ts`;
+the live page still says "up to 100x". Change the number only together with that note.
+
+v0.61.0 went live (checked 2026-11-28): submitted 2026-11-14, reviewer pinged the same day (the fields below are what
+went in), with the screenshots converted from the 2026-10-26 masters. Before it, v0.53.0 was submitted 2026-10-15 with
+the reviewer pinged the same day; the live page showed v0.46.0 then. The v0.47.0, v0.49.0, and v0.55.0 updates were
+prepared but never submitted, and v0.54.0 and v0.56.0–v0.60.0 got none, so the v0.61.0 Version changes end with
+highlights from v0.54.0–v0.60.0. The Description changed in three places since v0.53.0, each for a feature v0.61.0
+graduated out of alpha: NFS joins "More servers", restic backups get a bullet, and the built-in chat reads "beta
+version".
 
 ❗ **A submission sits unreviewed until David pings a MacUpdate reviewer directly.** The v0.46.0 one only went through
 after a ping, and the earlier ones never did. The contact is in the vault's directory blitz plan (MacUpdate entry), so
@@ -104,8 +115,8 @@ A blazing-fast, keyboard-driven two-pane file manager for macOS, with fully opti
     handles iPhones natively.
   </li>
   <li>
-    <strong>SMB:</strong> Full access to network drives over a custom SMB implementation, which is up to 100x faster
-    than the macOS client. Copies within a share happen in-place on the server.
+    <strong>SMB:</strong> Full access to network drives over a custom SMB implementation, which copies small files
+    25–45x faster than macOS does and lists folders faster too. Copies within a share stay on the server.
   </li>
   <li>
     <strong>More servers:</strong> Full support for SFTP, NFS, WebDAV (Nextcloud and others), and S3 servers (AWS, R2,
@@ -258,13 +269,21 @@ macOS 12 Monterey or later, both Apple Silicon and Intel. macOS 10.15 Catalina a
   ```
 
   - Five slots for eight masters, so the dark twins of search, chat, and Settings sit out: the main-view pair already
-    shows both themes. The submitted listing still carries only that pair, from before the rest existed.
+    shows both themes.
   - Re-run the commands for every listing update, since the masters change with each reshoot
     (`docs/guides/screenshots.md`).
 
 ## Comments for the review team
 
-For an update, keep it short:
+For an update, keep it short. The screenshots-only update (2026-11-28):
+
+```
+Hi folks! A small one this time: fresh screenshots of the current UI. I also fixed the Download URL to our dynamic "latest" link (the form still had the old pinned v0.53.0 one). Thanks!
+
+David
+```
+
+The v0.61.0 update (2026-11-14):
 
 ```
 Hi folks! Thanks for listing Cmdr! This is the v0.61.0 update: new version number, version changes (v0.61.0, plus highlights since v0.53.0), a slightly updated description (NFS and restic backups added), and fresh screenshots. Thanks!

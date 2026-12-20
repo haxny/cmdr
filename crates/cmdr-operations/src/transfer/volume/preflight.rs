@@ -44,7 +44,7 @@ use super::folder_metadata::SourceFolderDates;
 use super::link_carry::LinkCarry;
 use super::listed_name::{native_text, on_volume, std_of};
 use super::scan_wait::ScanWait;
-use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, map_failure_after_wait, map_volume_error};
+use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_failure_after_wait};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
     EntryKind, ListingProgress, ScanBoundary, ScanRecorder, ScanStop, ScanStopSignal, Volume, VolumeError,
@@ -68,10 +68,12 @@ use cmdr_fs::volume::{
 #[derive(Clone, Copy, Debug)]
 pub(super) struct SourceHint {
     pub is_directory: bool,
-    /// For top-level files, the file size. For directories this stays `0`
-    /// (the recursive total isn't tracked per-source — it lives in
-    /// `VolumePreflight::total_bytes`).
-    pub size: u64,
+    /// For a top-level file, its size, when the scan knows it exactly. `None`
+    /// for a directory (the recursive total isn't tracked per-source — it lives
+    /// in `VolumePreflight::total_bytes`) and for a file whose length shows only
+    /// at its end (`Volume::unknown_length_files`), so a conflict's source size
+    /// and "overwrite smaller" see an unknown, ❌ never a `0`.
+    pub size: Option<u64>,
     /// The top-level path's own modification date (Unix seconds), from the
     /// stat the scan already did. What a copied top-level FOLDER is dated with
     /// once its contents land (`folder_metadata.rs`); `None` leaves it the
@@ -155,7 +157,7 @@ impl SourceFileFacts {
     /// FILE source, and the dates.
     pub(super) fn from_hint(hint: Option<SourceHint>) -> Self {
         Self {
-            size: hint.and_then(|h| (!h.is_directory).then_some(h.size)),
+            size: hint.and_then(|h| h.size),
             folder_dates: SourceFolderDates {
                 modified_at: hint.and_then(|h| h.modified_at),
                 created_at: hint.and_then(|h| h.created_at),
@@ -175,7 +177,13 @@ impl SourceFileFacts {
 #[derive(Debug)]
 pub(super) struct VolumePreflight {
     pub total_files: usize,
+    /// The scan's byte total, every file of unknown length counted as nothing.
     pub total_bytes: u64,
+    /// Files whose length shows only at their end (`Volume::unknown_length_files`),
+    /// counted per top-level source that holds any: `total_bytes` holds none of
+    /// their bytes, and the transfer's progress is an estimate until each has
+    /// settled or its source ended without it.
+    pub unknown_length_files: Vec<(AppPathBuf, usize)>,
     pub source_hints: HashMap<AppPathBuf, SourceHint>,
     /// The transfer tree the scan recorded (or the cached preview built), for
     /// the caller to install with where its sources land. `None` after a tree
@@ -293,25 +301,22 @@ pub(super) async fn scan_volume_sources(
             .or_else(|| from_per_path(source_paths_std, &cached.per_path, &TreeOrder::active(state.scope().host())));
         let mut source_hints = HashMap::with_capacity(cached.per_path.len());
         for (path, scan) in cached.per_path {
-            let size = if scan.top_level_is_directory {
-                0
-            } else {
-                scan.total_bytes
-            };
             source_hints.insert(
                 on_volume(&path).into_owned(),
                 SourceHint {
                     is_directory: scan.top_level_is_directory,
-                    size,
+                    size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
                     modified_at: scan.top_level_modified_at,
                     created_at: scan.top_level_created_at,
                 },
             );
         }
         note_carried_links(&mut source_hints, links);
+        let unknown_length_files = unsize_unknown_lengths(volume, &mut source_hints).await;
         return Ok(VolumePreflight {
             total_files: cached.file_count,
             total_bytes: cached.total_bytes,
+            unknown_length_files,
             source_hints,
             tree,
         });
@@ -447,16 +452,11 @@ pub(super) async fn scan_volume_sources(
 
     let mut source_hints = HashMap::with_capacity(batch.per_path.len());
     for (source_path, scan) in &batch.per_path {
-        let size = if scan.top_level_is_directory {
-            0
-        } else {
-            scan.total_bytes
-        };
         source_hints.insert(
             source_path.clone(),
             SourceHint {
                 is_directory: scan.top_level_is_directory,
-                size,
+                size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
                 modified_at: scan.top_level_modified_at,
                 created_at: scan.top_level_created_at,
             },
@@ -464,6 +464,7 @@ pub(super) async fn scan_volume_sources(
     }
 
     note_carried_links(&mut source_hints, links);
+    let unknown_length_files = unsize_unknown_lengths(volume, &mut source_hints).await;
 
     log::debug!(
         "scan_volume_sources: scan complete for op={}, files={}, dirs={}, bytes={}",
@@ -476,9 +477,40 @@ pub(super) async fn scan_volume_sources(
     Ok(VolumePreflight {
         total_files,
         total_bytes: batch.aggregate.total_bytes,
+        unknown_length_files,
         source_hints,
         tree,
     })
+}
+
+/// Asks the source which of the scanned files have a length that shows only at
+/// their end (a single `.gz`), answered from what it already holds. A top-level
+/// FILE among them has its hint's size taken back to unknown: the scan counted
+/// it as nothing, which a conflict would show as `0` and "overwrite smaller"
+/// would compare. Returns how many there are per top-level source that holds
+/// any, for the ledger (`LeafProgressLedger::expect_unknown_length_files`).
+async fn unsize_unknown_lengths(
+    volume: &Arc<dyn Volume>,
+    source_hints: &mut HashMap<AppPathBuf, SourceHint>,
+) -> Vec<(AppPathBuf, usize)> {
+    // Asked in path order, ❌ never the map's: a `HashMap` reseeds per map, so
+    // the same copy would ask its source in a different order each run.
+    let mut paths: Vec<AppPathBuf> = source_hints.keys().cloned().collect();
+    paths.sort_unstable();
+    let mut sources = Vec::new();
+    for path in paths {
+        let unknown = volume.unknown_length_files(&path).await;
+        if unknown == 0 {
+            continue;
+        }
+        if let Some(hint) = source_hints.get_mut(&path)
+            && !hint.is_directory
+        {
+            hint.size = None;
+        }
+        sources.push((path, unknown));
+    }
+    sources
 }
 
 /// A carried link's hint: a file to every loop and conflict check, whatever the
@@ -489,7 +521,7 @@ fn note_carried_links(source_hints: &mut HashMap<AppPathBuf, SourceHint>, links:
             on_volume(link).into_owned(),
             SourceHint {
                 is_directory: false,
-                size: 0,
+                size: Some(0),
                 modified_at: None,
                 created_at: None,
             },
@@ -562,7 +594,7 @@ pub(super) async fn top_level_move_hints(
                     path,
                     SourceHint {
                         is_directory: false,
-                        size: scan.total_bytes,
+                        size: Some(scan.total_bytes),
                         modified_at: scan.top_level_modified_at,
                         created_at: scan.top_level_created_at,
                     },
@@ -614,7 +646,7 @@ pub(super) async fn top_level_move_hints(
                 .filter(|entry| !crate::hidden_links::listed_folder_may_be_a_link(volume.as_ref(), entry))
             {
                 let is_directory = super::rename_merge::merges_as_a_directory(entry);
-                let size = if is_directory { 0 } else { entry.size.unwrap_or(0) };
+                let size = if is_directory { None } else { entry.size };
                 source_hints.insert(
                     path.clone(),
                     SourceHint {
@@ -638,18 +670,78 @@ pub(super) async fn top_level_move_hints(
 /// either way ([`TopLevelMoveHints`] holds the why), so the fallback is ❌
 /// never `Volume::is_directory`: some backends follow the link to answer it.
 pub(super) async fn source_merges_as_a_directory(
+    state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
     source: &Path,
     hint: Option<SourceHint>,
 ) -> Result<bool, WriteOperationError> {
     match hint {
         Some(hint) => Ok(hint.is_directory),
-        None => volume
-            .entry_kind(&AppPath::legacy_unchecked(source))
+        None => entry_kind_through_outages(state, volume, &AppPath::legacy_unchecked(source), PathRole::Source)
             .await
             .map(|kind| kind == EntryKind::Directory)
-            .map_err(|e| map_volume_error(&source.display().to_string(), PathRole::Source, e)),
+            .map_err(|failure| WriteFailure::from(failure).error),
     }
+}
+
+/// The same-volume dest-inside-source guard, for a `source` the destination
+/// sits at or under (the caller compares the paths, by prefix as `Path` does:
+/// no `canonicalize`, since these aren't local paths): a FOLDER there is refused
+/// with `DestinationInsideSource`, because the walk re-lists each folder live
+/// and would re-discover what it just wrote until the volume fills.
+///
+/// Fails CLOSED (#1693): the probe rides out a dropped share
+/// ([`through_outages`]), and any answer but "a file" stops the operation. An
+/// error the wait can't cure (a refused stat, a session that stayed down, a
+/// source that's gone) is the operation's own failure, typed and on the source,
+/// so Retry runs the guard again; ❌ never read as "not a folder", which let
+/// `/A` copy into `/A/sub` about 65 levels deep on SMB and never settle on S3.
+/// A missing source refuses too: creating the destination would bring the
+/// source's path into being as a folder, and the walk would copy it into
+/// itself. `Volume::is_directory` follows a link, which only widens the
+/// refusal (a link to a folder that holds the destination is refused as well).
+pub(super) async fn refuse_destination_inside_source(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    source: &AppPath,
+    destination: &AppPath,
+) -> Result<(), WriteFailure> {
+    let is_directory = through_outages(state, &[volume], || async {
+        volume
+            .is_directory(source)
+            .await
+            .map_err(|e| PathedVolumeError::new(PathRole::Source, source, e))
+    })
+    .await
+    .map_err(WriteFailure::from)?;
+    if is_directory {
+        return Err(WriteFailure::synthetic(WriteOperationError::DestinationInsideSource {
+            source: failed_path_text(source),
+            destination: failed_path_text(destination),
+        }));
+    }
+    Ok(())
+}
+
+/// `Volume::entry_kind` of `path` (on `role`'s side), riding out a dropped
+/// share like every read a transfer makes: a stat is safe to run twice, so a
+/// drop under it waits for the share and asks again (`../volume_outage.rs`).
+/// A same-volume move's per-item probes go through here, ❌ never bare: a
+/// busy NAS dropping its session under one failed the whole item as a device
+/// that left.
+pub(super) async fn entry_kind_through_outages(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    path: &AppPath,
+    role: PathRole,
+) -> Result<EntryKind, PathedVolumeError> {
+    through_outages(state, &[volume], || async {
+        volume
+            .entry_kind(path)
+            .await
+            .map_err(|e| PathedVolumeError::new(role, path, e))
+    })
+    .await
 }
 
 /// The start gate: a volume this transfer needs is gone already, so the

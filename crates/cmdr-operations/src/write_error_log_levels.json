@@ -20,6 +20,14 @@
     {
       "level": "warn",
       "error": {
+        "type": "archive_entry_damaged",
+        "path": "/Users/test_user_11/Downloads/test-album.zip/03 Track.flac",
+        "message": "Deflate: Failed to decompress due to invalid data."
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "archive_entry_name_refused",
         "entry": "Reports/..\\notes.txt",
         "reason": "parentTraversal"
@@ -55,6 +63,14 @@
     {
       "level": "warn",
       "error": {
+        "type": "archive_missing_part",
+        "path": "/Users/test_user_11/Downloads/test-backup.part1.rar/spanning.bin",
+        "part": "test-backup.part2.rar"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "cancelled",
         "message": "Cancelled after 1,284 of 12,900 files"
       }
@@ -72,6 +88,13 @@
       "error": {
         "type": "connection_interrupted",
         "path": "smb://testnas.local/media/photos/2026"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "write_not_confirmed",
+        "path": "mtp://test-device-1/Music/route.img"
       }
     },
     {
@@ -326,7 +349,8 @@
         "recovered": [
           {
             "path": "/Volumes/archive/documents/reports/2026-annual-report",
-            "keptAt": "/Volumes/archive/documents/reports/2026-annual-report (recovered)"
+            "keptAt": "/Volumes/archive/documents/reports/2026-annual-report (recovered)",
+            "reason": "folderTookName"
           }
         ]
       }
@@ -446,6 +470,14 @@
       "error": {
         "type": "source_not_found",
         "path": "/Volumes/Testnas/media/photos/2026/07-summer-archive/raw-originals/camera-1/2026-07-14_test-harbor-sunrise-photo-session/DSC09241_edited_final_v3_reallyfinal.arw"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "source_already_at_destination",
+        "path": "/Volumes/Testnas/media/photos/2026/inbox",
+        "destination": "/Volumes/Testnas/media/photos/2026/sorted/inbox"
       }
     },
     {
