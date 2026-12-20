@@ -44,7 +44,7 @@ vi.mock('#lib/settings/index.js', async (importOriginal) => ({
 }))
 
 const writeKind = vi.hoisted(() => ({ stored: 'music' as string | null }))
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   loadTagWriteKind: () => Promise.resolve(writeKind.stored),
   saveTagWriteKind: () => Promise.resolve(),
 }))

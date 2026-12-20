@@ -1409,7 +1409,7 @@
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
   },
-  "errors.write.deviceDisconnected.sided.destination.copy": "Disk {volumeName} se odpojil, když na něj Cmdr kopíroval soubory. Zkopírováno souborů: {done} z {total}. Tvoje původní soubory zůstaly beze změny tam, kde byly, takže se nic neztratilo.",
+  "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, one {Disk {volumeName} se odpojil poté, co na něj Cmdr zkopíroval {done} z # souboru. Tvůj původní soubor zůstal beze změny tam, kde byl, takže se nic neztratilo.} few {Disk {volumeName} se odpojil poté, co na něj Cmdr zkopíroval {done} z # souborů. Tvoje původní soubory zůstaly beze změny tam, kde byly, takže se nic neztratilo.} many {Disk {volumeName} se odpojil poté, co na něj Cmdr zkopíroval {done} z # souboru. Tvoje původní soubory zůstaly beze změny tam, kde byly, takže se nic neztratilo.} other {Disk {volumeName} se odpojil poté, co na něj Cmdr zkopíroval {done} z # souborů. Tvoje původní soubory zůstaly beze změny tam, kde byly, takže se nic neztratilo.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
     "sourceHash": "37342c4"
   },
@@ -1717,7 +1717,7 @@
   "@errors.write.trashRefused.title": {
     "sourceHash": "44e3a2e"
   },
-  "errors.write.trashRefused.message.notPermitted": "{platform, select, macos {Vybrané položky, na které macOS Cmdru nedovolil sáhnout: {count}.} windows {Vybrané položky, na které systém Windows Cmdru nedovolil sáhnout: {count}.} other {Vybrané položky, na které Cmdr nedostal povolení sáhnout: {count}.}}",
+  "errors.write.trashRefused.message.notPermitted": "{platform, select, macos {{count, plural, one {macOS nedovolil Cmdru sáhnout na # položku.} few {macOS nedovolil Cmdru sáhnout na # položky.} many {macOS nedovolil Cmdru sáhnout na # položky.} other {macOS nedovolil Cmdru sáhnout na # položek.}}} windows {{count, plural, one {Systém Windows nedovolil Cmdru sáhnout na # položku.} few {Systém Windows nedovolil Cmdru sáhnout na # položky.} many {Systém Windows nedovolil Cmdru sáhnout na # položky.} other {Systém Windows nedovolil Cmdru sáhnout na # položek.}}} other {{count, plural, one {Cmdr neměl povoleno sáhnout na # položku.} few {Cmdr neměl povoleno sáhnout na # položky.} many {Cmdr neměl povoleno sáhnout na # položky.} other {Cmdr neměl povoleno sáhnout na # položek.}}}}",
   "@errors.write.trashRefused.message.notPermitted": {
     "sourceHash": "57a38d7"
   },
@@ -1737,7 +1737,7 @@
   "@errors.write.trashRefused.message.trashNotWritable": {
     "sourceHash": "f312676"
   },
-  "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {Vybrané položky, pro které macOS nenašel koš: {count}.} windows {Vybrané položky, pro které systém Windows nenašel koš: {count}.} other {Vybrané položky, pro které Cmdr nenašel koš: {count}.}}",
+  "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {{count, plural, one {macOS nenašel koš pro # položku.} few {macOS nenašel koš pro # položky.} many {macOS nenašel koš pro # položky.} other {macOS nenašel koš pro # položek.}}} windows {{count, plural, one {Systém Windows nenašel koš pro # položku.} few {Systém Windows nenašel koš pro # položky.} many {Systém Windows nenašel koš pro # položky.} other {Systém Windows nenašel koš pro # položek.}}} other {{count, plural, one {Cmdr nenašel koš pro # položku.} few {Cmdr nenašel koš pro # položky.} many {Cmdr nenašel koš pro # položky.} other {Cmdr nenašel koš pro # položek.}}}}",
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "702ae17"
   },
@@ -1745,7 +1745,7 @@
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
   },
-  "errors.write.trashRefused.message.other": "{platform, select, macos {Vybrané položky, které macOS odmítl přesunout do koše: {count}.} windows {Vybrané položky, které systém Windows odmítl přesunout do koše: {count}.} other {Vybrané položky, které Cmdr nedokázal přesunout do koše: {count}.}}",
+  "errors.write.trashRefused.message.other": "{platform, select, macos {{count, plural, one {macOS odmítl přesunout # položku do koše.} few {macOS odmítl přesunout # položky do koše.} many {macOS odmítl přesunout # položky do koše.} other {macOS odmítl přesunout # položek do koše.}}} windows {{count, plural, one {Systém Windows odmítl přesunout # položku do koše.} few {Systém Windows odmítl přesunout # položky do koše.} many {Systém Windows odmítl přesunout # položky do koše.} other {Systém Windows odmítl přesunout # položek do koše.}}} other {{count, plural, one {Cmdr nedokázal přesunout # položku do koše.} few {Cmdr nedokázal přesunout # položky do koše.} many {Cmdr nedokázal přesunout # položky do koše.} other {Cmdr nedokázal přesunout # položek do koše.}}}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "6f71e12"
   },
@@ -1953,7 +1953,7 @@
   "@errors.write.filesTooLargeForFilesystem.message.one": {
     "sourceHash": "f5c262a"
   },
-  "errors.write.filesTooLargeForFilesystem.message.many": "Souborů příliš velkých pro tento disk: {count}. Disk je naformátovaný jako FAT32, který neumí uložit soubory větší než {maxSize}.",
+  "errors.write.filesTooLargeForFilesystem.message.many": "{count, plural, one {# soubor je příliš velký pro tento disk, který je naformátovaný jako FAT32 a neumí uložit soubory větší než {maxSize}.} few {# soubory jsou příliš velké pro tento disk, který je naformátovaný jako FAT32 a neumí uložit soubory větší než {maxSize}.} many {# souboru je příliš velké pro tento disk, který je naformátovaný jako FAT32 a neumí uložit soubory větší než {maxSize}.} other {# souborů je příliš velkých pro tento disk, který je naformátovaný jako FAT32 a neumí uložit soubory větší než {maxSize}.}}",
   "@errors.write.filesTooLargeForFilesystem.message.many": {
     "sourceHash": "9720069"
   },
@@ -2293,7 +2293,7 @@
   "@errors.write.originalsKeptAside.message.one": {
     "sourceHash": "e3bc267"
   },
-  "errors.write.originalsKeptAside.message.many": "Složky převzaly názvy tvých souborů, takže tyto soubory mají teď nové názvy. Počet souborů: {count}. Nic se nezahodilo a seznam všech souborů najdeš v technických podrobnostech níže.",
+  "errors.write.originalsKeptAside.message.many": "{count, plural, one {Složka převzala název # z tvých souborů, takže tento soubor má teď nový název. Nic se nezahodilo a v technických podrobnostech níže najdeš, kde je.} few {Složky převzaly názvy # z tvých souborů, takže tyto soubory mají teď nové názvy. Nic se nezahodilo a seznam všech souborů najdeš v technických podrobnostech níže.} many {Složky převzaly názvy # z tvých souborů, takže tyto soubory mají teď nové názvy. Nic se nezahodilo a seznam všech souborů najdeš v technických podrobnostech níže.} other {Složky převzaly názvy # z tvých souborů, takže tyto soubory mají teď nové názvy. Nic se nezahodilo a seznam všech souborů najdeš v technických podrobnostech níže.}}",
   "@errors.write.originalsKeptAside.message.many": {
     "sourceHash": "9430f63"
   },
@@ -2345,7 +2345,7 @@
   "@errors.write.newFilesKept.rescued.one": {
     "sourceHash": "4c10d90"
   },
-  "errors.write.newFilesKept.rescued.many": "Cmdr uložil v umístění {volumeName} úplné nové soubory (počet: {count}) pod názvy s „(recovered)“, protože nemohly dostat vlastní názvy. Zkontroluj je a pak jim dej názvy, jaké chceš.",
+  "errors.write.newFilesKept.rescued.many": "{count, plural, one {Cmdr uložil v umístění {volumeName} # úplný nový soubor pod názvem s „(recovered)“, protože nemohl dostat vlastní název. Zkontroluj ho a pak mu dej název, jaký chceš.} few {Cmdr uložil v umístění {volumeName} # úplné nové soubory pod názvy s „(recovered)“, protože nemohly dostat vlastní názvy. Zkontroluj je a pak jim dej názvy, jaké chceš.} many {Cmdr uložil v umístění {volumeName} # úplného nového souboru pod názvy s „(recovered)“, protože nemohly dostat vlastní názvy. Zkontroluj je a pak jim dej názvy, jaké chceš.} other {Cmdr uložil v umístění {volumeName} # úplných nových souborů pod názvy s „(recovered)“, protože nemohly dostat vlastní názvy. Zkontroluj je a pak jim dej názvy, jaké chceš.}}",
   "@errors.write.newFilesKept.rescued.many": {
     "sourceHash": "37f1a4b"
   },
@@ -2657,7 +2657,7 @@
   "@errors.eject.unmountRefusedByProcess": {
     "sourceHash": "a1a2c6d"
   },
-  "errors.eject.unmountRefusedByProcesses": "Procesy s názvy {processes} (počet: {countText}) tam pořád něco používají. (Cmdr nezná názvy aplikací, jen názvy procesů.)",
+  "errors.eject.unmountRefusedByProcesses": "{count, plural, one {# proces s názvem {processes} tam pořád něco používá. (Cmdr nezná název aplikace, jen název procesu.)} few {# procesy s názvy {processes} tam pořád něco používají. (Cmdr nezná názvy aplikací, jen názvy procesů.)} many {# procesu s názvy {processes} tam pořád něco používá. (Cmdr nezná názvy aplikací, jen názvy procesů.)} other {# procesů s názvy {processes} tam pořád něco používá. (Cmdr nezná názvy aplikací, jen názvy procesů.)}}",
   "@errors.eject.unmountRefusedByProcesses": {
     "sourceHash": "a40d1c0"
   },

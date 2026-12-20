@@ -7,7 +7,7 @@ import { byId, mountInto, typeInto } from './tag-cell.test-helper'
 import { SCOPE, asTags, buttonNamed, fakeRunScoped, fakeTags } from './tag-tools-panel.test-helper'
 
 const store = vi.hoisted(() => ({ saved: [] as unknown[], disk: [] as unknown[] }))
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   TAG_NAME_PATTERNS_MAX: 10,
   loadTagNamePatterns: vi.fn(() => Promise.resolve(store.disk)),
   saveTagNamePatterns: vi.fn((patterns: unknown[]) => {

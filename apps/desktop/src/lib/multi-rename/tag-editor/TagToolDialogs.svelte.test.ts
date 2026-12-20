@@ -14,7 +14,7 @@ import { TAG_FIELDS } from './field-labels'
 import { mountInto } from './tag-cell.test-helper'
 import { SCOPE, asTags, boxNamed, buttonNamed, fakeRunScoped, fakeTags } from './tag-tools-panel.test-helper'
 
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   TAG_NAME_PATTERNS_MAX: 10,
   loadTagNamePatterns: vi.fn(() => Promise.resolve([])),
   saveTagNamePatterns: vi.fn(() => Promise.resolve()),

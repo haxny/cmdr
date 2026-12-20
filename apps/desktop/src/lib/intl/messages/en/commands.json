@@ -670,11 +670,6 @@
     "description": "Command name for jumping to the first item in Full view (the detailed single-column layout). Shown only in the keyboard-shortcuts list (not the palette).",
     "screenshot": "settings-keyboard-shortcuts-page-15.png"
   },
-  "commands.navLastInFull.label": "Jump to last file",
-  "@commands.navLastInFull.label": {
-    "description": "Command name for jumping to the last item in Full view (the detailed single-column layout). Shown only in the keyboard-shortcuts list (not the palette).",
-    "screenshot": "settings-keyboard-shortcuts-page-15.png"
-  },
   "commands.fileRename.label": "Rename",
   "@commands.fileRename.label": {
     "description": "Command name that renames the selected file or folder. Appears in the command palette. A terse control label.",

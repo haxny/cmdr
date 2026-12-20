@@ -432,7 +432,7 @@
     .hint {
         margin: 0;
         padding: var(--spacing-xxs) var(--spacing-md);
-        font-size: var(--font-size-sm);
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
     }
 
     /* The Value header, and "5 of 42 tracks" at its right while a selection narrows the rows. */

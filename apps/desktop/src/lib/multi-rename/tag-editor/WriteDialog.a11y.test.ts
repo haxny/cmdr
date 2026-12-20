@@ -6,7 +6,7 @@ import { asState, fakeState, settle } from './apply-panel.test-helper'
 import { mountInto } from './tag-cell.test-helper'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   loadTagWriteKind: vi.fn(() => Promise.resolve(null)),
   saveTagWriteKind: vi.fn(() => Promise.resolve()),
 }))

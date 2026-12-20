@@ -822,7 +822,7 @@
         align-items: center;
         padding: 0 var(--spacing-md);
         overflow: hidden;
-        font-size: var(--font-size-sm);
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
     }
 
     .notice {

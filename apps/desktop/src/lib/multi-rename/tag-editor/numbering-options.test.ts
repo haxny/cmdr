@@ -10,7 +10,7 @@ import {
 } from './numbering-options'
 
 const stored = vi.hoisted((): { value: unknown } => ({ value: null }))
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   loadTagNumbering: vi.fn(() => Promise.resolve(stored.value)),
   saveTagNumbering: vi.fn((value: unknown) => {
     stored.value = value

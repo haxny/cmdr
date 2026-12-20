@@ -92,7 +92,6 @@ record the outcome in `terms.json` or `decisions.md`).
   longer úložiště málo používaných dat); check it reads as a cloud tier, not a zip
 - `fileExplorer.pane.openLocalNetworkSettings`: Otevřít nastavení {localNetwork} leaves the injected name undeclined (it
   may arrive in English); check it reads acceptably
-- `fileExplorer.network.browser.status.error`: Problém instead of a bare Chyba for the generic host status chip
 - `fileExplorer.errorPane.retryInfo`, `fileExplorer.errorPane.retryInfoWithLast`: Retry #{count} rendered as Zkoušeno
   znovu {count}× (count of retries), poprvé / naposledy {ago}
 
@@ -184,8 +183,9 @@ record the outcome in `terms.json` or `decisions.md`).
 
 - `fileExplorer.renameConflict.yours`, `fileExplorer.renameConflict.existing`: (tvoje verze) / (existující) chosen to
   avoid gender agreement with an unknown file or folder; check the pair reads naturally as card headers
-- `fileExplorer.tabBar.unreachableAriaLabel`: Nedostupný aligned with `fileExplorer.network.browser.status.unreachable`
-  for term consistency, although a tab (záložka) would take Nedostupná; check it reads acceptably on a tab
+- `fileExplorer.tabBar.unreachableAriaLabel`: Nedostupný, as the Servers list used to word an unreachable host (that
+  status chip is gone upstream) for term consistency, although a tab (záložka) would take Nedostupná; check it reads
+  acceptably on a tab
 - `fileExplorer.quickLookHint.configurable`, `fileExplorer.navigation.driveIndex.refusedIndexingOff`,
   `fileExplorer.navigation.driveIndex.menuIndexingOffNote`: Settings paths written as Nastavení > Klávesové zkratky and
   Indexování > Indexování disků before `settings.section.keyboardShortcuts` / `settings.section.indexing` /

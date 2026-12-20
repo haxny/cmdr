@@ -233,7 +233,7 @@ queue.moveEarlier	Alt+↑
 queue.moveLater	Alt+↓
 queue.nextControl	→
 queue.previousControl	←
-queue.close	Escape
+queue.close	Escape, F2
 viewer.toggleWordWrap	W
 viewer.toggleTail	F
 viewer.viewAsMedia	0

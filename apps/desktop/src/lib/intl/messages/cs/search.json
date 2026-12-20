@@ -75,7 +75,7 @@
   "@search.imageResults.empty": {
     "sourceHash": "edb6672"
   },
-  "search.imageResults.networkOff": "Pokud chceš hledat text ve fotkách na tomto síťovém disku, zapni pro něj v Nastavení indexování obrázků.",
+  "search.imageResults.networkOff": "{platform, select, windows {Pokud chceš hledat text ve fotkách na tomto síťovém disku, zapni pro něj v Nastavení indexování obrázků.} linuxGnome {Pokud chceš hledat text ve fotkách na tomto síťovém disku, zapni pro něj v Předvolbách indexování obrázků.} linuxKde {Pokud chceš hledat text ve fotkách na tomto síťovém disku, zapni pro něj v okně Nastavit Cmdr indexování obrázků.} other {Pokud chceš hledat text ve fotkách na tomto síťovém disku, zapni pro něj v Nastavení indexování obrázků.}}",
   "@search.imageResults.networkOff": {
     "sourceHash": "ccf901b"
   },
@@ -227,7 +227,7 @@
   "@search.coverage.toast.started": {
     "sourceHash": "fb6978e"
   },
-  "search.coverage.toast.indexingOff": "Indexování disků je v Nastavení vypnuté, takže se nic neindexuje. Zapni ho v části Indexování > Indexování disků.",
+  "search.coverage.toast.indexingOff": "{platform, select, windows {Indexování disků je v Nastavení vypnuté, takže se nic neindexuje. Zapni ho v části Indexování > Indexování disků.} linuxGnome {Indexování disků je v Předvolbách vypnuté, takže se nic neindexuje. Zapni ho v části Indexování > Indexování disků.} linuxKde {Indexování disků je v okně Nastavit Cmdr vypnuté, takže se nic neindexuje. Zapni ho v části Indexování > Indexování disků.} other {Indexování disků je v Nastavení vypnuté, takže se nic neindexuje. Zapni ho v části Indexování > Indexování disků.}}",
   "@search.coverage.toast.indexingOff": {
     "sourceHash": "abfe24b"
   },

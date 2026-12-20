@@ -404,7 +404,7 @@
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v <settingsLink>Nastavení</settingsLink>.} other {Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v <settingsLink>Nastavení</settingsLink>.}}",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v <settingsLink>Nastavení</settingsLink>.} linuxGnome {Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v <settingsLink>Předvolbách</settingsLink>.} linuxKde {Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v okně <settingsLink>Nastavit Cmdr</settingsLink>.} other {Lišta funkčních kláves je teď skrytá. Kdykoli ji můžeš znovu zapnout v <settingsLink>Nastavení</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
     "sourceHash": "f961d3b"
   },
@@ -508,7 +508,7 @@
   "@fileExplorer.network.browser.noMountedShares": {
     "sourceHash": "913c7e6"
   },
-  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Přihlašovací údaje jsou uložené místně (Správce přihlašovacích údajů není dostupný)} other {Přihlašovací údaje jsou uložené místně (systémový svazek klíčů nebyl nalezen)}}",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Přihlašovací údaje jsou uložené místně (Správce přihlašovacích údajů není dostupný)} linuxKde {Přihlašovací údaje jsou uložené místně (úschovna KDE není dostupná)} other {Přihlašovací údaje jsou uložené místně (systémový svazek klíčů nebyl nalezen)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
     "sourceHash": "18dd24e"
   },
@@ -798,11 +798,11 @@
   "@fileExplorer.edit.notOnThisMacWithoutKey": {
     "sourceHash": "4572115"
   },
-  "fileExplorer.edit.hint": "Otevřeno v aplikaci {app}. Chceš příště jiný editor? Vyber ho v Nastavení.",
+  "fileExplorer.edit.hint": "{platform, select, windows {Otevřeno v aplikaci {app}. Chceš příště jiný editor? Vyber ho v Nastavení.} linuxGnome {Otevřeno v aplikaci {app}. Chceš příště jiný editor? Vyber ho v Předvolbách.} linuxKde {Otevřeno v aplikaci {app}. Chceš příště jiný editor? Vyber ho v okně Nastavit Cmdr.} other {Otevřeno v aplikaci {app}. Chceš příště jiný editor? Vyber ho v Nastavení.}}",
   "@fileExplorer.edit.hint": {
     "sourceHash": "3632f06"
   },
-  "fileExplorer.edit.hintUnnamed": "Otevřeno ve tvém výchozím textovém editoru. Chceš příště jiný? Vyber ho v Nastavení.",
+  "fileExplorer.edit.hintUnnamed": "{platform, select, windows {Otevřeno ve tvém výchozím textovém editoru. Chceš příště jiný? Vyber ho v Nastavení.} linuxGnome {Otevřeno ve tvém výchozím textovém editoru. Chceš příště jiný? Vyber ho v Předvolbách.} linuxKde {Otevřeno ve tvém výchozím textovém editoru. Chceš příště jiný? Vyber ho v okně Nastavit Cmdr.} other {Otevřeno ve tvém výchozím textovém editoru. Chceš příště jiný? Vyber ho v Nastavení.}}",
   "@fileExplorer.edit.hintUnnamed": {
     "sourceHash": "6216471"
   },
@@ -1030,7 +1030,7 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr zálohu {name} zatím zamkl, ale svazek klíčů si uložené heslo ponechal. Pokud ho chceš odstranit natrvalo, smaž ho v Klíčence.} windows {Cmdr zálohu {name} zatím zamkl, ale Správce přihlašovacích údajů si uložené heslo ponechal. Pokud ho chceš odstranit natrvalo, smaž ho ve Správci přihlašovacích údajů.} other {Cmdr zálohu {name} zatím zamkl, ale systémová klíčenka si uložené heslo ponechala. Pokud ho chceš odstranit natrvalo, smaž ho v aplikaci klíčenky.}}",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr zálohu {name} zatím zamkl, ale svazek klíčů si uložené heslo ponechal. Pokud ho chceš odstranit natrvalo, smaž ho v Klíčence.} windows {Cmdr zálohu {name} zatím zamkl, ale Správce přihlašovacích údajů si uložené heslo ponechal. Pokud ho chceš odstranit natrvalo, smaž ho ve Správci přihlašovacích údajů.} linuxGnome {Cmdr zálohu {name} zatím zamkl, ale klíčenka si uložené heslo ponechala. Pokud ho chceš odstranit natrvalo, smaž ho v aplikaci Hesla a klíče.} linuxKde {Cmdr zálohu {name} zatím zamkl, ale úschovna KDE si uložené heslo ponechala. Pokud ho chceš odstranit natrvalo, smaž ho v aplikaci KWalletManager.} other {Cmdr zálohu {name} zatím zamkl, ale systémová klíčenka si uložené heslo ponechala. Pokud ho chceš odstranit natrvalo, smaž ho v aplikaci, která klíčenku spravuje.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
     "sourceHash": "56adfb0"
   },
@@ -2374,7 +2374,7 @@
   "@fileExplorer.navigation.driveIndex.refusedCloudDrive": {
     "sourceHash": "20cfd2f"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "Indexování disků je v Nastavení vypnuté, takže disk {name} zůstává neindexovaný. Zapni ho v části Indexování > Indexování disků.",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {Indexování disků je v Nastavení vypnuté, takže disk {name} zůstává neindexovaný. Zapni ho v části „Indexování > Indexování disků“.} linuxGnome {Indexování disků je v Předvolbách vypnuté, takže disk {name} zůstává neindexovaný. Zapni ho v části „Indexování > Indexování disků“.} linuxKde {Indexování disků je v okně Nastavit Cmdr vypnuté, takže disk {name} zůstává neindexovaný. Zapni ho v části „Indexování > Indexování disků“.} other {Indexování disků je v Nastavení vypnuté, takže disk {name} zůstává neindexovaný. Zapni ho v části „Indexování > Indexování disků“.}}",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
     "sourceHash": "ce0d45c"
   },
@@ -2386,7 +2386,7 @@
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
     "sourceHash": "76cf912"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "Indexování disků je v Nastavení vypnuté. Zapni ho v části Indexování > Indexování disků a tento disk naváže tam, kde skončil.",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "{platform, select, windows {Indexování disků je v Nastavení vypnuté. Zapni ho v části „Indexování > Indexování disků“ a tento disk naváže tam, kde skončil.} linuxGnome {Indexování disků je v Předvolbách vypnuté. Zapni ho v části „Indexování > Indexování disků“ a tento disk naváže tam, kde skončil.} linuxKde {Indexování disků je v okně Nastavit Cmdr vypnuté. Zapni ho v části „Indexování > Indexování disků“ a tento disk naváže tam, kde skončil.} other {Indexování disků je v Nastavení vypnuté. Zapni ho v části „Indexování > Indexování disků“ a tento disk naváže tam, kde skončil.}}",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
     "sourceHash": "e045664"
   },
@@ -2518,7 +2518,7 @@
   "@fileExplorer.quickFilter.intro.escape": {
     "sourceHash": "af749ad"
   },
-  "fileExplorer.quickFilter.intro.jumpNote": "Chceš raději jen přesunout kurzor na odpovídající název a nic neskrývat? Přepni na Skok, tady nebo v Nastavení.",
+  "fileExplorer.quickFilter.intro.jumpNote": "{platform, select, windows {Chceš raději jen přesunout kurzor na odpovídající název a nic neskrývat? Přepni na Skok, tady nebo v Nastavení.} linuxGnome {Chceš raději jen přesunout kurzor na odpovídající název a nic neskrývat? Přepni na Skok, tady nebo v Předvolbách.} linuxKde {Chceš raději jen přesunout kurzor na odpovídající název a nic neskrývat? Přepni na Skok, tady nebo v okně Nastavit Cmdr.} other {Chceš raději jen přesunout kurzor na odpovídající název a nic neskrývat? Přepni na Skok, tady nebo v Nastavení.}}",
   "@fileExplorer.quickFilter.intro.jumpNote": {
     "sourceHash": "ac6d3c8"
   },
@@ -2526,7 +2526,7 @@
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Nastavení} other {Nastavení…}}",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Nastavení} linuxGnome {Předvolby} linuxKde {Nastavit Cmdr…} other {Nastavení…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
     "sourceHash": "7a04083"
   },
@@ -2586,7 +2586,7 @@
   "@fileExplorer.smbLinkConsent.warning": {
     "sourceHash": "295e81e"
   },
-  "fileExplorer.smbLinkConsent.note": "Cmdr si tvoji odpověď pro tyto dva servery zapamatuje. Zapomenout ji můžeš v Nastavení v části Servery.",
+  "fileExplorer.smbLinkConsent.note": "{platform, select, windows {Cmdr si tvoji odpověď pro tyto dva servery zapamatuje. Zapomenout ji můžeš v Nastavení v části Servery.} linuxGnome {Cmdr si tvoji odpověď pro tyto dva servery zapamatuje. Zapomenout ji můžeš v Předvolbách v části Servery.} linuxKde {Cmdr si tvoji odpověď pro tyto dva servery zapamatuje. Zapomenout ji můžeš v okně Nastavit Cmdr v části Servery.} other {Cmdr si tvoji odpověď pro tyto dva servery zapamatuje. Zapomenout ji můžeš v Nastavení v části Servery.}}",
   "@fileExplorer.smbLinkConsent.note": {
     "sourceHash": "3f9615a"
   },

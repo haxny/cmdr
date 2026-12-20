@@ -463,8 +463,8 @@
     .tag-value-keys {
         margin: 0;
         padding: var(--spacing-xxs) var(--spacing-sm);
-        color: var(--color-text-secondary);
-        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         line-height: var(--font-line-height-normal);
         white-space: normal;
     }
@@ -472,8 +472,8 @@
     .tag-value-note {
         margin: var(--spacing-xxs) 0 0;
         padding: 0 var(--spacing-xs);
-        color: var(--color-text-secondary);
-        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         line-height: var(--font-line-height-normal);
         white-space: normal;
     }
@@ -483,8 +483,8 @@
         padding: var(--spacing-xxs) var(--spacing-xs);
         border-radius: var(--radius-sm);
         background: var(--color-bg-secondary);
-        color: var(--color-text-primary);
-        font-size: var(--font-size-sm);
+        color: var(--color-text-primary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         line-height: var(--font-line-height-normal);
         white-space: normal;
     }

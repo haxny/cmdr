@@ -3,7 +3,7 @@
  * anything that isn't a well-formed pattern. Same fake `@tauri-apps/plugin-store` rig as the write-kind test.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { loadTagNamePatterns, parseTagNamePatterns, saveTagNamePatterns } from './app-status-store'
+import { loadTagNamePatterns, parseTagNamePatterns, saveTagNamePatterns } from './app-status-tag-store'
 
 const disk = vi.hoisted(() => new Map<string, unknown>())
 

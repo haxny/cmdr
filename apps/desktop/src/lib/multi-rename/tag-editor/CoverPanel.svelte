@@ -418,13 +418,13 @@
 
     .cover:focus-visible,
     .cover.drop-target {
-        outline: 2px dashed var(--color-accent);
+        outline: 2px dashed var(--color-accent); /* allowed-focus-ring: the dashed outline doubles as the drop-target cue */
         outline-offset: 2px;
     }
 
     h3 {
         margin: 0;
-        font-size: var(--font-size-md);
+        font-size: var(--font-size-md); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
     }
 
     /* Tiles wrap: the pane never scrolls sideways. */
@@ -468,7 +468,7 @@
     }
 
     button.choice:focus-visible {
-        outline: 2px solid var(--color-accent);
+        outline: 2px solid var(--color-accent); /* allowed-focus-ring: an inset ring: the choice buttons sit flush in a clipped row */
         outline-offset: -2px;
     }
 
@@ -490,14 +490,14 @@
     }
 
     .frame.empty {
-        color: var(--color-text-secondary);
-        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
     }
 
     .caption,
     .hint {
-        color: var(--color-text-secondary);
-        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         overflow-wrap: anywhere;
     }
 
@@ -537,7 +537,7 @@
     }
 
     .candidate:focus-visible {
-        outline: 2px solid var(--color-accent);
+        outline: 2px solid var(--color-accent); /* allowed-focus-ring: an inset ring: the candidates sit flush in a clipped row */
         outline-offset: -2px;
     }
 </style>

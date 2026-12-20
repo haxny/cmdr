@@ -3,7 +3,7 @@
   "@stateRecovery.settings.title": {
     "sourceHash": "b5b4b8e"
   },
-  "stateRecovery.settings.body": "Statistiky využití a zprávy o havárii zůstanou vypnuté, dokud je znovu nezapneš v Nastavení > Aktualizace a soukromí.",
+  "stateRecovery.settings.body": "{platform, select, windows {Statistiky využití a zprávy o havárii zůstanou vypnuté, dokud je znovu nezapneš v Nastavení > Aktualizace a soukromí.} linuxGnome {Statistiky využití a zprávy o havárii zůstanou vypnuté, dokud je znovu nezapneš v Předvolbách > Aktualizace a soukromí.} linuxKde {Statistiky využití a zprávy o havárii zůstanou vypnuté, dokud je znovu nezapneš v okně Nastavit Cmdr > Aktualizace a soukromí.} other {Statistiky využití a zprávy o havárii zůstanou vypnuté, dokud je znovu nezapneš v Nastavení > Aktualizace a soukromí.}}",
   "@stateRecovery.settings.body": {
     "sourceHash": "20439e1"
   },
@@ -19,7 +19,7 @@
   "@stateRecovery.license.title": {
     "sourceHash": "64726c1"
   },
-  "stateRecovery.license.body": "Pokud se teď Cmdr ukazuje jako nelicencovaný, zadej znovu licenční klíč v Nastavení > Licence.",
+  "stateRecovery.license.body": "{platform, select, windows {Pokud se teď Cmdr ukazuje jako nelicencovaný, zadej znovu licenční klíč v Nastavení > Licence.} linuxGnome {Pokud se teď Cmdr ukazuje jako nelicencovaný, zadej znovu licenční klíč v Předvolbách > Licence.} linuxKde {Pokud se teď Cmdr ukazuje jako nelicencovaný, zadej znovu licenční klíč v okně Nastavit Cmdr > Licence.} other {Pokud se teď Cmdr ukazuje jako nelicencovaný, zadej znovu licenční klíč v Nastavení > Licence.}}",
   "@stateRecovery.license.body": {
     "sourceHash": "ea51589"
   },
@@ -143,7 +143,7 @@
   "@stateRecovery.keptCopy": {
     "sourceHash": "634e87d"
   },
-  "stateRecovery.showInFinder": "{platform, select, macos {Zobrazit ve Finderu} windows {Zobrazit v Průzkumníku souborů} other {Zobrazit ve správci souborů}}",
+  "stateRecovery.showInFinder": "{platform, select, macos {Zobrazit ve Finderu} windows {Zobrazit v Průzkumníku souborů} linuxGnome {Zobrazit v aplikaci Soubory} linuxKde {Zobrazit v Dolphinu} other {Zobrazit ve správci souborů}}",
   "@stateRecovery.showInFinder": {
     "sourceHash": "c2a9c77"
   },

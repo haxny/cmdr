@@ -61,6 +61,7 @@ windows	Alt+↑	Operation queue window
 windows	Alt+↓	Operation queue window
 windows	→	Operation queue window
 windows	←	Operation queue window
+windows	F2	Operation queue window
 linux	Ctrl+C	text field
 linux	Ctrl+Insert	text field
 linux	Ctrl+←	text field
@@ -103,3 +104,4 @@ linux	Alt+↑	Operation queue window
 linux	Alt+↓	Operation queue window
 linux	→	Operation queue window
 linux	←	Operation queue window
+linux	F2	Operation queue window

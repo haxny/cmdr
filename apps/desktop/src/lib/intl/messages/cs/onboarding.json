@@ -307,7 +307,7 @@
   "@onboarding.stepAi.missingKeyWarning": {
     "sourceHash": "b942278"
   },
-  "onboarding.stepAi.cloudConsentOffNote": "Cloudová AI zůstane vypnutá, dokud ji nepovolíš. Můžeš to udělat později v Nastavení > AI.",
+  "onboarding.stepAi.cloudConsentOffNote": "{platform, select, windows {Cloudová AI zůstane vypnutá, dokud ji nepovolíš. Můžeš to udělat později v Nastavení > AI.} linuxGnome {Cloudová AI zůstane vypnutá, dokud ji nepovolíš. Můžeš to udělat později v Předvolbách > AI.} linuxKde {Cloudová AI zůstane vypnutá, dokud ji nepovolíš. Můžeš to udělat později v okně Nastavit Cmdr > AI.} other {Cloudová AI zůstane vypnutá, dokud ji nepovolíš. Můžeš to udělat později v Nastavení > AI.}}",
   "@onboarding.stepAi.cloudConsentOffNote": {
     "sourceHash": "82d27b6"
   },
@@ -315,7 +315,7 @@
   "@onboarding.stepAi.off.label": {
     "sourceHash": "c2a8322"
   },
-  "onboarding.stepAi.off.help": "Cmdr bez AI plně funguje. Zapnout ji můžeš později v Nastavení.",
+  "onboarding.stepAi.off.help": "{platform, select, windows {Cmdr bez AI plně funguje. Zapnout ji můžeš později v Nastavení.} linuxGnome {Cmdr bez AI plně funguje. Zapnout ji můžeš později v Předvolbách.} linuxKde {Cmdr bez AI plně funguje. Zapnout ji můžeš později v okně Nastavit Cmdr.} other {Cmdr bez AI plně funguje. Zapnout ji můžeš později v Nastavení.}}",
   "@onboarding.stepAi.off.help": {
     "sourceHash": "3f261be"
   },
@@ -323,7 +323,7 @@
   "@onboarding.localDownloadFailed.title": {
     "sourceHash": "9612750"
   },
-  "onboarding.localDownloadFailed.body": "Spusť ho znovu v Nastavení > AI.",
+  "onboarding.localDownloadFailed.body": "{platform, select, windows {Spusť ho znovu v Nastavení > AI.} linuxGnome {Spusť ho znovu v Předvolbách > AI.} linuxKde {Spusť ho znovu v okně Nastavit Cmdr > AI.} other {Spusť ho znovu v Nastavení > AI.}}",
   "@onboarding.localDownloadFailed.body": {
     "sourceHash": "6601872"
   },
@@ -391,11 +391,11 @@
   "@onboarding.stepBeta.analyticsTitle": {
     "sourceHash": "89b309e"
   },
-  "onboarding.stepBeta.analyticsCaption": "Všimni si, že během bety je to ve výchozím stavu ZAPNUTÉ, aby mi lidé data opravdu posílali.\nKdykoli to můžeš změnit v Nastavení.",
+  "onboarding.stepBeta.analyticsCaption": "{platform, select, windows {Všimni si, že během bety je to ve výchozím stavu ZAPNUTÉ, aby mi lidé data opravdu posílali.\nKdykoli to můžeš změnit v Nastavení.} linuxGnome {Všimni si, že během bety je to ve výchozím stavu ZAPNUTÉ, aby mi lidé data opravdu posílali.\nKdykoli to můžeš změnit v Předvolbách.} linuxKde {Všimni si, že během bety je to ve výchozím stavu ZAPNUTÉ, aby mi lidé data opravdu posílali.\nKdykoli to můžeš změnit v okně Nastavit Cmdr.} other {Všimni si, že během bety je to ve výchozím stavu ZAPNUTÉ, aby mi lidé data opravdu posílali.\nKdykoli to můžeš změnit v Nastavení.}}",
   "@onboarding.stepBeta.analyticsCaption": {
     "sourceHash": "06ce4eb"
   },
-  "onboarding.stepBeta.crashReportsNote": "{platform, select, macos {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.} windows {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi Windows a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.} other {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.}}",
+  "onboarding.stepBeta.crashReportsNote": "{platform, select, macos {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.} windows {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi Windows a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.} linuxGnome {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Předvolbách vypnout, kdykoli budeš chtít.} linuxKde {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v okně Nastavit Cmdr vypnout, kdykoli budeš chtít.} other {Zprávy o haváriích jsou taky zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nObojí můžeš v Nastavení vypnout, kdykoli budeš chtít.}}",
   "@onboarding.stepBeta.crashReportsNote": {
     "sourceHash": "9be0be1"
   },
@@ -403,7 +403,7 @@
   "@onboarding.stepBeta.analyticsManaged": {
     "sourceHash": "49484ee"
   },
-  "onboarding.stepBeta.crashReportsNoteAlone": "{platform, select, macos {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.} windows {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi Windows a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.} other {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.}}",
+  "onboarding.stepBeta.crashReportsNoteAlone": "{platform, select, macos {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi macOS a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.} windows {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou verzi Windows a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.} linuxGnome {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Předvolbách vypnout, kdykoli budeš chtít.} linuxKde {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v okně Nastavit Cmdr vypnout, kdykoli budeš chtít.} other {Zprávy o haváriích jsou zapnuté: když Cmdr spadne, odešle verzi aplikace, tvou distribuci a verzi Linuxu a místo, kde se kód zastavil.\nNikdy ne tvoje soubory.\nMůžeš je v Nastavení vypnout, kdykoli budeš chtít.}}",
   "@onboarding.stepBeta.crashReportsNoteAlone": {
     "sourceHash": "5084dd0"
   },
@@ -427,7 +427,7 @@
   "@onboarding.stepBeta.signup.rejected": {
     "sourceHash": "5a1bca7"
   },
-  "onboarding.stepBeta.signup.unreachable": "{platform, select, macos {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto Macu: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.} windows {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto počítači: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.} other {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto počítači: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.}}",
+  "onboarding.stepBeta.signup.unreachable": "{platform, select, macos {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto Macu: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.} windows {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto počítači: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.} linuxGnome {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto počítači: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Předvolbách > Aktualizace a soukromí.} linuxKde {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto počítači: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v okně Nastavit Cmdr > Aktualizace a soukromí.} other {Server pro přihlášení k odběru byl teď nedostupný, takže na seznamu zatím nejsi. Adresa je uložená na tomto počítači: za chvíli znovu klikni na Uložit, nebo to kdykoli zkus v Nastavení > Aktualizace a soukromí.}}",
   "@onboarding.stepBeta.signup.unreachable": {
     "sourceHash": "e4d8f67"
   },
@@ -467,7 +467,7 @@
   "@onboarding.stepOptional.recommendedOn": {
     "sourceHash": "d91a6df"
   },
-  "onboarding.stepOptional.changeAnytime": "Kdykoli to můžeš změnit v Nastavení.",
+  "onboarding.stepOptional.changeAnytime": "{platform, select, windows {Kdykoli to můžeš změnit v Nastavení.} linuxGnome {Kdykoli to můžeš změnit v Předvolbách.} linuxKde {Kdykoli to můžeš změnit v okně Nastavit Cmdr.} other {Kdykoli to můžeš změnit v Nastavení.}}",
   "@onboarding.stepOptional.changeAnytime": {
     "sourceHash": "895d675"
   },

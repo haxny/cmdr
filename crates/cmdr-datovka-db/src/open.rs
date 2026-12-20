@@ -42,6 +42,7 @@ impl std::fmt::Debug for DatovkaDb {
 fn has_content(path: &Path, suffix: &str) -> bool {
     let mut name = path.as_os_str().to_os_string();
     name.push(suffix);
+    // allowed-native-text: the native path of the database plus a sidecar suffix, never app text
     std::fs::metadata(std::path::PathBuf::from(name)).is_ok_and(|m| m.len() > 0)
 }
 

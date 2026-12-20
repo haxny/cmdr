@@ -38,28 +38,3 @@ export function runMenuClaim(commandId: CommandId): boolean {
   if (!run) return false
   return run() !== false
 }
-
-/** The two roads one keypress can arrive by: a dialog's keydown, and a menu item's accelerator. */
-export type KeyRoad = 'keyboard' | 'menu'
-
-/**
- * The two fires of one keypress land milliseconds apart; a person can't press the key and
- * pick the menu item inside this. Same window as the dispatch core's (`dispatch-dedup.ts`).
- */
-const ECHO_WINDOW_MS = 300
-
-/**
- * Tells the second half of a keyboard + menu double fire from a real press: the OTHER
- * road within the window is the echo, while a second press on the same road (a quick
- * double tap, key repeat) always counts. An echo doesn't extend the window. A key that
- * toggles something would undo itself if an echo got through.
- */
-export function createKeyRoadEcho(now: () => number = Date.now): (road: KeyRoad) => boolean {
-  let last: { road: KeyRoad; at: number } | null = null
-  return (road) => {
-    const at = now()
-    if (last !== null && last.road !== road && at - last.at < ECHO_WINDOW_MS) return true
-    last = { road, at }
-    return false
-  }
-}

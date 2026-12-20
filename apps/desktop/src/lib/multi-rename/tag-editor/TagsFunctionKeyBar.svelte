@@ -146,8 +146,8 @@
         background: transparent;
         padding: var(--spacing-sm) 0;
         font-family: var(--font-system) sans-serif;
-        font-size: var(--font-size-sm);
-        color: var(--color-text-primary);
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        color: var(--color-text-primary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         transition: background-color var(--transition-fast);
     }
 
@@ -173,8 +173,8 @@
 
     kbd {
         font-family: var(--font-system) sans-serif;
-        font-size: var(--font-size-xs);
-        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        color: var(--color-text-secondary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         padding: 1px var(--spacing-xs);
         white-space: nowrap;
         flex-shrink: 0;

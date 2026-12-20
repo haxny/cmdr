@@ -223,7 +223,7 @@
   "@main.escapeFullScreenHint.switchLabel": {
     "sourceHash": "f98be5e"
   },
-  "main.escapeFullScreenHint.settingsLine": "Můžeš to změnit i v <settingsLink>Nastavení > Pokročilé</settingsLink>.",
+  "main.escapeFullScreenHint.settingsLine": "{platform, select, windows {Můžeš to změnit i v <settingsLink>Nastavení > Pokročilé</settingsLink>.} linuxGnome {Můžeš to změnit i v <settingsLink>Předvolbách > Pokročilé</settingsLink>.} linuxKde {Můžeš to změnit i v okně <settingsLink>Nastavit Cmdr > Pokročilé</settingsLink>.} other {Můžeš to změnit i v <settingsLink>Nastavení > Pokročilé</settingsLink>.}}",
   "@main.escapeFullScreenHint.settingsLine": {
     "sourceHash": "a7fc48a"
   },

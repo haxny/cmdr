@@ -271,10 +271,6 @@
   "@settings.license.getLicense.keywords": {
     "sourceHash": "5454f6d"
   },
-  "settings.section.synchronizeFolders": "Synchronise folders",
-  "@settings.section.synchronizeFolders": {
-    "sourceHash": "1ff942e"
-  },
   "settings.fileOperations.trashThroughFinder.label": "Ask Finder to delete what a cloud drive won’t let Cmdr move to the Bin",
   "@settings.fileOperations.trashThroughFinder.label": {
     "sourceHash": "1ed9645"

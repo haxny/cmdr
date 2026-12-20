@@ -1,6 +1,6 @@
 /** The Tags window's remembered track-column widths (fork): what a save leaves on disk and what loads back. */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { loadTagTrackColumns, saveTagTrackColumns } from './app-status-store'
+import { loadTagTrackColumns, saveTagTrackColumns } from './app-status-tag-store'
 
 const disk = vi.hoisted(() => new Map<string, unknown>())
 

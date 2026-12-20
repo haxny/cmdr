@@ -509,7 +509,7 @@
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
     "sourceHash": "30496d1"
   },
-  "fileOperations.transferDialog.rememberChoiceHelp": "Příště Cmdr začne s touto volbou a v Nastavení ji můžeš změnit. Pokud přepisuje soubory, nejdřív uvidíš upozornění.",
+  "fileOperations.transferDialog.rememberChoiceHelp": "{platform, select, windows {Příště Cmdr začne s touto volbou a v Nastavení ji můžeš změnit. Pokud přepisuje soubory, nejdřív uvidíš upozornění.} linuxGnome {Příště Cmdr začne s touto volbou a v Předvolbách ji můžeš změnit. Pokud přepisuje soubory, nejdřív uvidíš upozornění.} linuxKde {Příště Cmdr začne s touto volbou a v okně Nastavit Cmdr ji můžeš změnit. Pokud přepisuje soubory, nejdřív uvidíš upozornění.} other {Příště Cmdr začne s touto volbou a v Nastavení ji můžeš změnit. Pokud přepisuje soubory, nejdřív uvidíš upozornění.}}",
   "@fileOperations.transferDialog.rememberChoiceHelp": {
     "sourceHash": "c26d762"
   },
@@ -1021,7 +1021,7 @@
   "@fileOperations.lockedSources.skip": {
     "sourceHash": "2fd312f"
   },
-  "fileOperations.lockedSources.heldToast": "Přesun se tě ptá na zamčené položky. Dotaz uvidíš, jakmile se zavře otevřené dialogové okno.",
+  "fileOperations.lockedSources.heldToast": "{platform, select, windows {Přesun se tě ptá na položky jen pro čtení. Dotaz uvidíš, jakmile se zavře otevřené dialogové okno.} other {Přesun se tě ptá na zamčené položky. Dotaz uvidíš, jakmile se zavře otevřené dialogové okno.}}",
   "@fileOperations.lockedSources.heldToast": {
     "sourceHash": "c76d27a"
   },
@@ -1470,7 +1470,7 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "{platform, select, macos {Pamatovat si ve svazku klíčů} windows {Pamatovat si heslo} other {Pamatovat si v systémové klíčence}}",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Pamatovat si ve svazku klíčů} windows {Zapamatovat si heslo} linuxKde {Pamatovat si v úschovně KDE} other {Pamatovat si v klíčence}}",
   "@fileOperations.resticPassword.remember": {
     "sourceHash": "3fd7384"
   },

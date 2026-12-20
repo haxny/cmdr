@@ -126,6 +126,7 @@ fn row(view: &TagEditorView, field: TagField) -> &super::view::SharedRow {
 #[test]
 fn multiple_row_carries_choices() {
     let files = [("/m/a.mp3", "Book"), ("/m/b.mp3", "Other"), ("/m/c.mp3", "Book")]
+        // allowed-native-text: a test fixture path, native text
         .map(|(path, album)| (Path::new(path), loaded(&[(TagField::Album, album)], None, &[])));
     let tracks: Vec<(&Path, &Entry)> = files.iter().map(|(path, entry)| (*path, entry)).collect();
     let view = build(OPEN, &tracks);
@@ -158,6 +159,7 @@ fn multiple_row_choices_are_capped() {
         .collect();
     let tracks: Vec<(&Path, &Entry)> = entries
         .iter()
+        // allowed-native-text: a test fixture path, native text
         .map(|(path, entry)| (Path::new(path.as_str()), entry))
         .collect();
     let album = row(&build(OPEN, &tracks), TagField::Album).clone();

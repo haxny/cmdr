@@ -28,6 +28,7 @@ pub struct CoverCandidate {
 /// The MIME type a supported image extension suggests. It only picks the candidates; what a
 /// cover is comes from its bytes ([`image_mime`]).
 fn mime_of(name: &str) -> Option<&'static str> {
+    // allowed-native-text: only the extension of a file name is read
     let extension = Path::new(name).extension()?.to_str()?.to_ascii_lowercase();
     match extension.as_str() {
         "jpg" | "jpeg" => Some("image/jpeg"),
@@ -43,6 +44,7 @@ fn mime_of(name: &str) -> Option<&'static str> {
 pub(crate) fn tracks_folder<'a>(dir: &Path, names: impl IntoIterator<Item = &'a String>) -> std::path::PathBuf {
     let mut common: Option<Vec<std::ffi::OsString>> = None;
     for name in names.into_iter().filter(|name| cmdr_tags::format_of(name).is_some()) {
+        // allowed-native-text: a native track path's parent folders
         let parents: Vec<std::ffi::OsString> = Path::new(name)
             .parent()
             .map(|parent| parent.components().map(|c| c.as_os_str().to_os_string()).collect())
@@ -87,6 +89,7 @@ fn is_plain_name(name: &str) -> bool {
     if name.is_empty() || name.contains(['/', '\\', '\0']) {
         return false;
     }
+    // allowed-native-text: a bare file name checked for being one path component, not app text
     let mut components = Path::new(name).components();
     matches!(
         (components.next(), components.next()),

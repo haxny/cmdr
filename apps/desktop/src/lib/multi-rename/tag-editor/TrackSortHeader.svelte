@@ -76,9 +76,9 @@
         border: 0;
         border-radius: var(--radius-sm);
         background-color: transparent;
-        color: var(--color-text-secondary);
+        color: var(--color-text-secondary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         font: inherit;
-        font-size: var(--font-size-sm);
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         text-align: start;
         white-space: nowrap;
         transition:
@@ -93,7 +93,7 @@
 
     .sortable-header.is-active {
         color: var(--color-accent-text);
-        font-weight: 500;
+        font-weight: var(--font-weight-medium);
     }
 
     /* `row-reverse` puts the label at the right edge and the caret to its left. */
@@ -108,6 +108,6 @@
 
     .sort-indicator {
         flex-shrink: 0;
-        font-size: 8px;
+        font-size: 8px; /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
     }
 </style>

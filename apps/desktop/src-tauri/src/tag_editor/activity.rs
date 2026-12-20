@@ -144,6 +144,7 @@ fn log_failures(failed: &[FailedRow]) {
         if *count > FILES_LOGGED_PER_REASON {
             continue;
         }
+        // allowed-native-text: a failed row's path is the native path the writer opened, never app text
         let path = Path::new(&row.path);
         let format = path
             .file_name()

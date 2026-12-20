@@ -9,7 +9,7 @@ import {
   loadTagFieldHistory,
   saveTagFieldHistory,
   type TagFieldHistory,
-} from '#lib/app-status-store.js'
+} from '#lib/app-status-tag-store.js'
 import type { TagField } from '#lib/ipc/bindings.js'
 import { MULTI_SEPARATOR, isMultiValueField } from './shared-field-input'
 

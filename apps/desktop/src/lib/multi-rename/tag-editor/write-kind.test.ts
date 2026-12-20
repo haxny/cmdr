@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { loadWriteKind, saveWriteKind } from './write-kind'
 
 const disk = vi.hoisted(() => ({ kind: null as string | null }))
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   loadTagWriteKind: vi.fn(() => Promise.resolve(disk.kind)),
   saveTagWriteKind: vi.fn((kind: string) => {
     disk.kind = kind

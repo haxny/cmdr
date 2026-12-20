@@ -23,7 +23,7 @@
   "@updates.toast.ready": {
     "sourceHash": "622668e"
   },
-  "updates.toast.readyDetail": "Znovu spusť Cmdr hned teď, nebo novou verzi dostaneš, až ho příště otevřeš.",
+  "updates.toast.readyDetail": "{platform, select, macos {Znovu spusť Cmdr hned teď, nebo novou verzi dostaneš, až ho příště otevřeš.} windows {Cmdr se kvůli instalaci zavře a pak se znovu otevře.} other {Cmdr se kvůli instalaci ukončí a pak se znovu otevře.}}",
   "@updates.toast.readyDetail": {
     "sourceHash": "42ce099"
   },

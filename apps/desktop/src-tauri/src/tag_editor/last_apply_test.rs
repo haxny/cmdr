@@ -10,6 +10,7 @@ use super::session_test::album;
 use crate::multi_rename::session::{close as close_rename, open as open_rename};
 
 fn key(dir: &str) -> FolderKey {
+    // allowed-native-text: a test fixture folder, native text
     FolderKey::new("root", PathBuf::from(dir))
 }
 

@@ -11,7 +11,7 @@ vi.hoisted(() => {
 
 const confirm = vi.hoisted(() => vi.fn())
 vi.mock('#lib/utils/confirm-dialog.js', () => ({ confirmDialog: confirm }))
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   loadTagWriteKind: vi.fn(() => Promise.resolve(null)),
   saveTagWriteKind: vi.fn(() => Promise.resolve()),
 }))

@@ -972,13 +972,17 @@ var surfaceGuardedCrates = []struct {
 		// fills (`Loader`, `FileJob`, `FileReader`, `ProgressEmit`), the
 		// `SessionMedia` calls the MCP tool shares, and the pure engine's tokens,
 		// list ops, and Results file. A wider surface is argued in that DETAILS first.
+		//
+		// 13/18/10/113 → 15/27/12/131 (haxny fork, v0.65 merge): the foobar2000 mask
+		// engine and `transliterate` modules, and the nine handle methods that hold a
+		// session for the Tags window, argued in that section.
 		Name:       "cmdr-multi-rename",
 		HandleType: "MultiRename",
 		Ceilings: surfaceCeilings{
-			RootPromises:   13,
-			HandleMethods:  18,
-			PublicModules:  10,
-			SubsystemItems: 113,
+			RootPromises:   15,
+			HandleMethods:  27,
+			PublicModules:  12,
+			SubsystemItems: 131,
 		},
 	},
 	{

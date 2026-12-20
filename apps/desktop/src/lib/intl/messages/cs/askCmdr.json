@@ -717,11 +717,11 @@
   "@askCmdr.turnStats.stopped": {
     "sourceHash": "0f6ea99"
   },
-  "askCmdr.error.noKey": "Pokud chceš začít chatovat, přidej v Nastavení svůj klíč API.",
+  "askCmdr.error.noKey": "{platform, select, windows {Pokud chceš začít chatovat, přidej v Nastavení svůj klíč API.} linuxGnome {Pokud chceš začít chatovat, přidej v Předvolbách svůj klíč API.} linuxKde {Pokud chceš začít chatovat, přidej v okně Nastavit Cmdr svůj klíč API.} other {Pokud chceš začít chatovat, přidej v Nastavení svůj klíč API.}}",
   "@askCmdr.error.noKey": {
     "sourceHash": "0a78f37"
   },
-  "askCmdr.error.notConfigured": "Ke chatování je potřeba poskytovatel AI. Zapni některého v Nastavení.",
+  "askCmdr.error.notConfigured": "{platform, select, windows {Ke chatování je potřeba poskytovatel AI. Zapni některého v Nastavení.} linuxGnome {Ke chatování je potřeba poskytovatel AI. Zapni některého v Předvolbách.} linuxKde {Ke chatování je potřeba poskytovatel AI. Zapni některého v okně Nastavit Cmdr.} other {Ke chatování je potřeba poskytovatel AI. Zapni některého v Nastavení.}}",
   "@askCmdr.error.notConfigured": {
     "sourceHash": "2d55d2c"
   },
@@ -729,7 +729,7 @@
   "@askCmdr.error.askCmdrOff": {
     "sourceHash": "6599ee1"
   },
-  "askCmdr.error.noCloudConsent": "Cloudová AI je vypnutá. Povol ji v Nastavení > AI.",
+  "askCmdr.error.noCloudConsent": "{platform, select, windows {Cloudová AI je vypnutá. Povol ji v Nastavení > AI.} linuxGnome {Cloudová AI je vypnutá. Povol ji v Předvolbách > AI.} linuxKde {Cloudová AI je vypnutá. Povol ji v okně Nastavit Cmdr > AI.} other {Cloudová AI je vypnutá. Povol ji v Nastavení > AI.}}",
   "@askCmdr.error.noCloudConsent": {
     "sourceHash": "cd2af1d"
   },
@@ -749,7 +749,7 @@
   "@askCmdr.error.timeout": {
     "sourceHash": "22cd775"
   },
-  "askCmdr.error.authFailed": "Poskytovatel tvůj klíč API nepřijal. Zkontroluj ho v Nastavení.",
+  "askCmdr.error.authFailed": "{platform, select, windows {Poskytovatel tvůj klíč API nepřijal. Zkontroluj ho v Nastavení.} linuxGnome {Poskytovatel tvůj klíč API nepřijal. Zkontroluj ho v Předvolbách.} linuxKde {Poskytovatel tvůj klíč API nepřijal. Zkontroluj ho v okně Nastavit Cmdr.} other {Poskytovatel tvůj klíč API nepřijal. Zkontroluj ho v Nastavení.}}",
   "@askCmdr.error.authFailed": {
     "sourceHash": "a2302ca"
   },
@@ -997,23 +997,23 @@
   "@askCmdr.composer.sendNeedsProvider": {
     "sourceHash": "9e6aba3"
   },
-  "askCmdr.providerNotice.off": "Ask Cmdr potřebuje ke chatování poskytovatele AI. Vyber ho v Nastavení.",
+  "askCmdr.providerNotice.off": "{platform, select, windows {Ask Cmdr potřebuje ke chatování poskytovatele AI. Vyber ho v Nastavení.} linuxGnome {Ask Cmdr potřebuje ke chatování poskytovatele AI. Vyber ho v Předvolbách.} linuxKde {Ask Cmdr potřebuje ke chatování poskytovatele AI. Vyber ho v okně Nastavit Cmdr.} other {Ask Cmdr potřebuje ke chatování poskytovatele AI. Vyber ho v Nastavení.}}",
   "@askCmdr.providerNotice.off": {
     "sourceHash": "8696c99"
   },
-  "askCmdr.providerNotice.cloudNeedsKey": "Tvůj poskytovatel cloudové AI potřebuje klíč API, aby Ask Cmdr mohl chatovat. Přidej ho v Nastavení.",
+  "askCmdr.providerNotice.cloudNeedsKey": "{platform, select, windows {Tvůj poskytovatel cloudové AI potřebuje klíč API, aby Ask Cmdr mohl chatovat. Přidej ho v Nastavení.} linuxGnome {Tvůj poskytovatel cloudové AI potřebuje klíč API, aby Ask Cmdr mohl chatovat. Přidej ho v Předvolbách.} linuxKde {Tvůj poskytovatel cloudové AI potřebuje klíč API, aby Ask Cmdr mohl chatovat. Přidej ho v okně Nastavit Cmdr.} other {Tvůj poskytovatel cloudové AI potřebuje klíč API, aby Ask Cmdr mohl chatovat. Přidej ho v Nastavení.}}",
   "@askCmdr.providerNotice.cloudNeedsKey": {
     "sourceHash": "dccf257"
   },
-  "askCmdr.providerNotice.cloudNeedsEndpoint": "Tvůj poskytovatel cloudové AI potřebuje adresu, aby Ask Cmdr mohl chatovat. Přidej ji v Nastavení.",
+  "askCmdr.providerNotice.cloudNeedsEndpoint": "{platform, select, windows {Tvůj poskytovatel cloudové AI potřebuje adresu, aby Ask Cmdr mohl chatovat. Přidej ji v Nastavení.} linuxGnome {Tvůj poskytovatel cloudové AI potřebuje adresu, aby Ask Cmdr mohl chatovat. Přidej ji v Předvolbách.} linuxKde {Tvůj poskytovatel cloudové AI potřebuje adresu, aby Ask Cmdr mohl chatovat. Přidej ji v okně Nastavit Cmdr.} other {Tvůj poskytovatel cloudové AI potřebuje adresu, aby Ask Cmdr mohl chatovat. Přidej ji v Nastavení.}}",
   "@askCmdr.providerNotice.cloudNeedsEndpoint": {
     "sourceHash": "1b1682b"
   },
-  "askCmdr.providerNotice.localNotSetUp": "Místní AI ještě není stažená, takže Ask Cmdr nemůže chatovat. Připrav ji v Nastavení.",
+  "askCmdr.providerNotice.localNotSetUp": "{platform, select, windows {Místní AI ještě není stažená, takže Ask Cmdr nemůže chatovat. Připrav ji v Nastavení.} linuxGnome {Místní AI ještě není stažená, takže Ask Cmdr nemůže chatovat. Připrav ji v Předvolbách.} linuxKde {Místní AI ještě není stažená, takže Ask Cmdr nemůže chatovat. Připrav ji v okně Nastavit Cmdr.} other {Místní AI ještě není stažená, takže Ask Cmdr nemůže chatovat. Připrav ji v Nastavení.}}",
   "@askCmdr.providerNotice.localNotSetUp": {
     "sourceHash": "efaeacd"
   },
-  "askCmdr.providerNotice.localNotRunning": "Místní AI neběží, takže Ask Cmdr nemůže chatovat. Spusť ji v Nastavení.",
+  "askCmdr.providerNotice.localNotRunning": "{platform, select, windows {Místní AI neběží, takže Ask Cmdr nemůže chatovat. Spusť ji v Nastavení.} linuxGnome {Místní AI neběží, takže Ask Cmdr nemůže chatovat. Spusť ji v Předvolbách.} linuxKde {Místní AI neběží, takže Ask Cmdr nemůže chatovat. Spusť ji v okně Nastavit Cmdr.} other {Místní AI neběží, takže Ask Cmdr nemůže chatovat. Spusť ji v Nastavení.}}",
   "@askCmdr.providerNotice.localNotRunning": {
     "sourceHash": "786d469"
   },
@@ -1041,7 +1041,7 @@
   "@askCmdr.gate.cloudOff.title": {
     "sourceHash": "2e56781"
   },
-  "askCmdr.gate.cloudOff.body": "Ask Cmdr komunikuje se službou cloudové AI, kterou máš nastavenou. Nejdřív v Nastavení povol cloudovou AI a můžeš chatovat.",
+  "askCmdr.gate.cloudOff.body": "{platform, select, windows {Ask Cmdr komunikuje se službou cloudové AI, kterou máš nastavenou. Nejdřív v Nastavení povol cloudovou AI a můžeš chatovat.} linuxGnome {Ask Cmdr komunikuje se službou cloudové AI, kterou máš nastavenou. Nejdřív v Předvolbách povol cloudovou AI a můžeš chatovat.} linuxKde {Ask Cmdr komunikuje se službou cloudové AI, kterou máš nastavenou. Nejdřív v okně Nastavit Cmdr povol cloudovou AI a můžeš chatovat.} other {Ask Cmdr komunikuje se službou cloudové AI, kterou máš nastavenou. Nejdřív v Nastavení povol cloudovou AI a můžeš chatovat.}}",
   "@askCmdr.gate.cloudOff.body": {
     "sourceHash": "d3d3252"
   },
@@ -1430,7 +1430,7 @@
   "@askCmdr.wake.needsFullDiskAccess": {
     "sourceHash": "ae245b9"
   },
-  "askCmdr.wake.needsApiKey": "Funkce AI jsou zapnuté, ale aby fungovaly, potřebují poskytovatele. Klikni a přidej ho v Nastavení.",
+  "askCmdr.wake.needsApiKey": "{platform, select, windows {Funkce AI jsou zapnuté, ale aby fungovaly, potřebují poskytovatele. Klikni a přidej ho v Nastavení.} linuxGnome {Funkce AI jsou zapnuté, ale aby fungovaly, potřebují poskytovatele. Klikni a přidej ho v Předvolbách.} linuxKde {Funkce AI jsou zapnuté, ale aby fungovaly, potřebují poskytovatele. Klikni a přidej ho v okně Nastavit Cmdr.} other {Funkce AI jsou zapnuté, ale aby fungovaly, potřebují poskytovatele. Klikni a přidej ho v Nastavení.}}",
   "@askCmdr.wake.needsApiKey": {
     "sourceHash": "0f71f75"
   },

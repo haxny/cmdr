@@ -3,7 +3,7 @@
  * choices in `app-status.json` under `tagNumbering`. What's stored is validated field by field on load, so a
  * hand-edited or older value never breaks the wizard: each bad field falls back to its default.
  */
-import { loadTagNumbering, saveTagNumbering } from '#lib/app-status-store.js'
+import { loadTagNumbering, saveTagNumbering } from '#lib/app-status-tag-store.js'
 import type { DiscOptions, NumberOptions, TagField } from '#lib/ipc/bindings.js'
 import { TAG_FIELDS } from './field-labels'
 

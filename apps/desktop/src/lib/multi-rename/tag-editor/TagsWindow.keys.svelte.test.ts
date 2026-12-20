@@ -65,7 +65,7 @@ const confirmDialog = vi.hoisted(() => vi.fn())
 vi.mock('#lib/tauri-commands/index.js', async (original) => ({ ...(await original<object>()), ...ipc }))
 vi.mock('#lib/child-window-close.js', () => ({ closeSelfWindow }))
 vi.mock('#lib/utils/confirm-dialog.js', () => ({ confirmDialog }))
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   TAG_NAME_PATTERNS_MAX: 10,
   loadTagNamePatterns: vi.fn(() => Promise.resolve([])),
   saveTagNamePatterns: vi.fn(() => Promise.resolve()),

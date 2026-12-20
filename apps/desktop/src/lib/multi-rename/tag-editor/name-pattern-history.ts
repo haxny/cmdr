@@ -1,8 +1,8 @@
 /**
  * The file-name patterns the user last took in the Tags window's From file name panel, newest first, at most ten,
- * remembered across sheets and restarts in `app-status.json` (`app-status-store.ts` validates them on load).
+ * remembered across sheets and restarts in `app-status.json` (`app-status-tag-store.ts` validates them on load).
  */
-import { TAG_NAME_PATTERNS_MAX, loadTagNamePatterns, saveTagNamePatterns } from '#lib/app-status-store.js'
+import { TAG_NAME_PATTERNS_MAX, loadTagNamePatterns, saveTagNamePatterns } from '#lib/app-status-tag-store.js'
 import type { NamePattern } from '#lib/ipc/bindings.js'
 
 /** What the panel opens with when nothing was taken before. */

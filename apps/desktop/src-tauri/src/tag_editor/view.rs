@@ -228,7 +228,7 @@ pub(super) fn build(access: Access, tracks: &[(&Path, &Entry)], scope: Option<&[
             .collect(),
     };
     let shared = shared_view(&in_scope);
-    let dirty = loaded.iter().any(|file| file.changed());
+    let dirty = loaded.iter().any(|file| file.is_changed());
     TagEditorView {
         editable: access.editable,
         read_only_reason: access.reason,
@@ -335,6 +335,7 @@ fn count_bad_dates(tracks: &[(&Path, &Entry)]) -> u32 {
 pub(super) fn file_name_of(dir: &Path, path: &Path) -> String {
     path.strip_prefix(dir)
         .ok()
+        // allowed-native-text: the file name of a native track path
         .or_else(|| path.file_name().map(Path::new))
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
@@ -370,7 +371,7 @@ fn track_row(path: &Path, entry: &Entry) -> TrackRow {
             disc: first_value(&loaded.edited, TagField::Disc),
             title: first_value(&loaded.edited, TagField::Title),
             duration_ms: loaded.duration_ms,
-            changed: loaded.changed(),
+            changed: loaded.is_changed(),
             ..base
         },
     }

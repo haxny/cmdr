@@ -402,7 +402,7 @@ exposes only what the MCP tool shares (`seed`, `adopt_where`, `read_all`, `progr
 the engine alone calls is `pub(crate)`. `start_media_with` and `is_open` are behind the `testing` feature. A new `pub`
 item is argued here first.
 
-**The haxny fork widens it** (ceilings 15 / 27 / 12 / 130, up from 13 / 18 / 10 / 110): two more public modules,
+**The haxny fork widens it** (ceilings 15 / 27 / 12 / 131, up from 13 / 18 / 10 / 113): two more public modules,
 `foobar` (the foobar2000 mask engine, a second `MaskSyntax`) and `transliterate`, with the types their wire shapes name;
 and nine more handle methods for the Tags window's held sessions (`hold`, `hold_with_twin`, `release`, `is_held`,
 `held_twin`, `files_of`, `set_order`, `reopen_files_only`, `insert_new`), plus `on_session_end` on the builder, the hook

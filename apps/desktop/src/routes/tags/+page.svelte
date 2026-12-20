@@ -144,8 +144,8 @@
         width: 100%;
         height: 100vh;
         background: var(--color-bg-primary);
-        color: var(--color-text-primary);
-        font-size: var(--font-size-sm);
+        color: var(--color-text-primary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         overflow: hidden;
         display: flex;
         flex-direction: column;

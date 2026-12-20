@@ -17,7 +17,7 @@ vi.mock('#lib/settings/reactive-settings.svelte.js', async (importOriginal) => (
 }))
 
 const saved = vi.hoisted(() => ({ widths: {} as Record<string, number>, saves: [] as Record<string, number>[] }))
-vi.mock('#lib/app-status-store.js', async (importOriginal) => ({
+vi.mock('#lib/app-status-tag-store.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   loadTagTrackColumns: () => Promise.resolve(saved.widths),
   saveTagTrackColumns: (widths: Record<string, number>) => {

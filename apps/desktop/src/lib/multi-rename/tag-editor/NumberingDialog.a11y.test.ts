@@ -7,7 +7,7 @@ import { mountInto } from './tag-cell.test-helper'
 import { asTags, boxNamed, fakeRunScoped, fakeTags } from './tag-tools-panel.test-helper'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   loadTagNumbering: vi.fn(() => Promise.resolve(null)),
   saveTagNumbering: vi.fn(() => Promise.resolve()),
 }))

@@ -3,7 +3,7 @@
  * fake `@tauri-apps/plugin-store` rig as `app-status-store.progress-dialog.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { loadTagNumbering, saveTagNumbering } from './app-status-store'
+import { loadTagNumbering, saveTagNumbering } from './app-status-tag-store'
 
 const disk = vi.hoisted(() => new Map<string, unknown>())
 

@@ -548,10 +548,6 @@
   "@commands.navFirstInFull.label": {
     "sourceHash": "f0ea135"
   },
-  "commands.navLastInFull.label": "Jump to last file",
-  "@commands.navLastInFull.label": {
-    "sourceHash": "e6d6a52"
-  },
   "commands.fileRename.label": "重命名",
   "@commands.fileRename.label": {
     "sourceHash": "3064d79"

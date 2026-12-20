@@ -35,6 +35,7 @@ pub fn repair_cover_markers(session_id: &str, paths: &[String]) -> Result<Repair
         paths
             .iter()
             .map(|shown_path| {
+                // allowed-native-text: the native path the session showed
                 let path = PathBuf::from(shown_path);
                 session
                     .by_path
@@ -54,6 +55,7 @@ pub fn repair_cover_markers(session_id: &str, paths: &[String]) -> Result<Repair
             }),
         }
     }
+    // allowed-native-text: the native paths of the files the repair wrote
     let repaired: Vec<PathBuf> = report.repaired.iter().map(PathBuf::from).collect();
     reload(&repaired, None);
     reread_media(LOCAL_VOLUME_ID, &repaired);

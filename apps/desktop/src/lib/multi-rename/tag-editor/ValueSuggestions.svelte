@@ -49,7 +49,7 @@
         background: var(--color-bg-primary);
         border-radius: var(--radius-sm);
         box-shadow: var(--shadow-tooltip), 0 0 0 1px var(--color-border-strong);
-        font-size: var(--font-size-sm);
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         line-height: var(--font-line-height-normal);
     }
 

@@ -385,7 +385,7 @@
     h3 {
         margin: 0;
         font-size: inherit;
-        font-weight: 600;
+        font-weight: var(--font-weight-semibold);
     }
 
     ul {

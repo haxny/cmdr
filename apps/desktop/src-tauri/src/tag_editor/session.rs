@@ -114,7 +114,7 @@ pub(super) struct Loaded {
 }
 
 impl Loaded {
-    pub(super) fn changed(&self) -> bool {
+    pub(super) fn is_changed(&self) -> bool {
         self.disk != self.edited
     }
 }
@@ -332,6 +332,7 @@ pub fn set_view_scope(session_id: &str, paths: Option<Vec<String>>) -> Result<Ta
         let known = |paths: Vec<String>| {
             paths
                 .into_iter()
+                // allowed-native-text: the session's tracks are native paths
                 .map(PathBuf::from)
                 .filter(|path| session.by_path.contains_key(path))
         };
@@ -378,6 +379,7 @@ fn scoped(
     let Some(scope) = scope else {
         return Ok((paths, tags));
     };
+    // allowed-native-text: the session's tracks are native paths
     let wanted: HashSet<&Path> = scope.iter().map(Path::new).collect();
     if wanted.iter().any(|path| !session.by_path.contains_key(*path)) {
         return Err(TagEditorError::UnknownTrack);
@@ -476,6 +478,7 @@ fn translate(paths: &[PathBuf], edits: Vec<TagEdit>) -> Result<Vec<Edit>, TagEdi
             TagEdit::Cover { edit } => Ok(Edit::Cover { edit }),
             TagEdit::SetOne { path, field, values } => paths
                 .iter()
+                // allowed-native-text: a session track's native path
                 .position(|candidate| candidate.as_os_str() == Path::new(&path).as_os_str())
                 .map(|row| Edit::SetOne { row, field, values })
                 .ok_or(TagEditorError::UnknownTrack),
@@ -611,7 +614,7 @@ pub(super) fn pending(
             .filter(|path| !skip(path))
             .filter_map(|path| {
                 let loaded = session.by_path.get(path)?.loaded()?;
-                loaded.changed().then(|| Pending {
+                loaded.is_changed().then(|| Pending {
                     path: path.clone(),
                     tags: loaded.edited.clone(),
                     fingerprint: loaded.fingerprint.clone(),
@@ -760,7 +763,7 @@ fn holds_unwritten(session: &TagSession) -> bool {
     session
         .by_path
         .values()
-        .any(|entry| entry.loaded().is_some_and(Loaded::changed))
+        .any(|entry| entry.loaded().is_some_and(Loaded::is_changed))
 }
 
 /// Whether a tag session exists for `session_id`.

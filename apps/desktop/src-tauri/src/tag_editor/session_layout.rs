@@ -27,6 +27,7 @@ pub(super) struct Layout {
 
 /// The OS-path form of a session's folder: the native path where it has one, else its app spelling as a path.
 pub(crate) fn os_dir(dir: &AppPath) -> PathBuf {
+    // allowed-native-text: a remote volume's own path spelling carried as a PathBuf, read back by `AppPathBuf::from_native` as written (see the doc above)
     dir.to_native().unwrap_or_else(|_| PathBuf::from(dir.wire().as_ref()))
 }
 
@@ -37,10 +38,12 @@ pub(super) fn os_path(dir: &AppPath, name: &str) -> PathBuf {
         .ok()
         .and_then(|rel| dir.join_relative(rel).ok())
         .map_or_else(
+            // allowed-native-text: a remote volume's own path spelling carried as a PathBuf, read back by `AppPathBuf::from_native` as written (see the doc above)
             || PathBuf::from(dir.wire().as_ref()).join(name),
             |joined| {
                 joined
                     .to_native()
+                    // allowed-native-text: a remote volume's own path spelling carried as a PathBuf, read back by `AppPathBuf::from_native` as written (see the doc above)
                     .unwrap_or_else(|_| PathBuf::from(joined.wire().as_ref()))
             },
         )

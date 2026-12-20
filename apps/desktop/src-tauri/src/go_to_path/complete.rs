@@ -26,6 +26,7 @@ fn resolve_input_path(input: &str, base_dir: &str) -> PathBuf {
     let joined = if expanded_path.is_absolute() {
         expanded_path.to_path_buf()
     } else {
+        // allowed-native-text: `base_dir` is the native working folder the user's typed path is completed against
         Path::new(base_dir).join(expanded_path)
     };
     let mut out = PathBuf::new();

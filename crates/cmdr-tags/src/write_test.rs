@@ -16,8 +16,8 @@ use lofty::id3::v2::{
 };
 use lofty::mp4::{Atom, AtomData, AtomIdent, DataType, Ilst, Mp4File};
 use lofty::mpeg::MpegFile;
+use lofty::ogg::OggPictureStorage;
 use lofty::ogg::tag::VorbisComments;
-use lofty::ogg::{OggPictureStorage, OpusFile, VorbisFile};
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::tag::items::Timestamp;
 
@@ -92,7 +92,7 @@ pub(crate) fn jpeg(len: usize, byte: u8) -> Cover {
     }
 }
 
-fn parse_options() -> ParseOptions {
+pub(crate) fn parse_options() -> ParseOptions {
     ParseOptions::new().read_properties(false)
 }
 
@@ -1157,45 +1157,4 @@ fn flac_second_icon_would_be_dropped() {
 
     assert_eq!(result, Err(TagError::WouldDrop(strings(&["PICTURE:Icon"]))));
     assert_eq!(fs::read(&path).unwrap(), before);
-}
-
-fn ogg_family_round_trip(path: &Path) {
-    let tags = FileTags {
-        cover: Some(jpeg(80, 0x77)),
-        ..every_field()
-    };
-
-    write(path, &tags, &MUSIC);
-
-    assert_eq!(read(path), tags);
-}
-
-#[test]
-fn ogg_vorbis_round_trip() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = write_ogg_vorbis(dir.path(), "a.ogg", VorbisComments::new(), 30);
-    ogg_family_round_trip(&path);
-    let file = VorbisFile::read_from(&mut File::open(&path).unwrap(), parse_options()).unwrap();
-    assert_eq!(file.vorbis_comments().get_all("ARTIST").collect::<Vec<_>>(), ["A", "B"]);
-    assert_eq!(file.vorbis_comments().pictures().len(), 1);
-}
-
-#[test]
-fn opus_round_trip() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = write_opus(dir.path(), "a.opus", VorbisComments::new(), 30);
-    ogg_family_round_trip(&path);
-    let file = OpusFile::read_from(&mut File::open(&path).unwrap(), parse_options()).unwrap();
-    assert_eq!(
-        file.vorbis_comments().get_all("GENRE").collect::<Vec<_>>(),
-        ["audiokniha", "thriller"]
-    );
-    assert_eq!(file.vorbis_comments().pictures().len(), 1);
-}
-
-#[test]
-fn unsupported_format_is_not_supported() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = write_bytes(dir.path(), "a.wav", vec![0; 10]);
-    assert_eq!(write_tags(&path, &every_field(), &MUSIC), Err(TagError::NotSupported));
 }

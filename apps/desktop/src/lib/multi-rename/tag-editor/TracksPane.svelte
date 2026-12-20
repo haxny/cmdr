@@ -11,7 +11,7 @@
      * alone, by their indices in `tracks`, so the selection, the cursor and the editor keep working on absolute indices.
      */
     import { onMount, tick, type Snippet } from 'svelte'
-    import { loadTagTrackColumns, saveTagTrackColumns } from '#lib/app-status-store.js'
+    import { loadTagTrackColumns, saveTagTrackColumns } from '#lib/app-status-tag-store.js'
     import { classifySelectionKey } from '#lib/file-explorer/pane/input/selection-keys.js'
     import type { MessageKey } from '#lib/intl/keys.gen.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -672,8 +672,8 @@
     }
 
     .play {
-        color: var(--color-text-tertiary);
-        font-size: var(--font-size-xs);
+        color: var(--color-text-tertiary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        font-size: var(--font-size-xs); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         text-align: center;
     }
 

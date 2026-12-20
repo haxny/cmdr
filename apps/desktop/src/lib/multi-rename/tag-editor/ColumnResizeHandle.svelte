@@ -119,6 +119,6 @@
     }
 
     .col-resize:focus-visible {
-        outline: none;
+        outline: none; /* allowed-focus-ring: the handle's accent line (::after, above) is the focus indicator */
     }
 </style>

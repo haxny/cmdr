@@ -8,7 +8,7 @@ import type { TagToolId } from './tag-tools'
 import { asTags, fakeRunScoped, fakeTags } from './tag-tools-panel.test-helper'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   TAG_NAME_PATTERNS_MAX: 10,
   loadTagNamePatterns: vi.fn(() => Promise.resolve([])),
   saveTagNamePatterns: vi.fn(() => Promise.resolve()),

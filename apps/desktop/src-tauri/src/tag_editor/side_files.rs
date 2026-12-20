@@ -340,6 +340,7 @@ pub(super) fn book_folder(dir: &Path, names: &[String]) -> Option<PathBuf> {
         .iter()
         .filter(|name| cmdr_tags::format_of(name).is_some())
         .map(|name| {
+            // allowed-native-text: a bare file name checked for being one path component, not app text
             let mut parts = Path::new(name).components();
             match (parts.next(), parts.next()) {
                 (Some(first), Some(_)) => book_above(dir.join(first)),

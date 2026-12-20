@@ -437,7 +437,7 @@
   "@sync.summary.deletes": {
     "sourceHash": "e2ae18f"
   },
-  "sync.summary.undecided": "Nerozhodnuté: {countText}",
+  "sync.summary.undecided": "{count, plural, one {{countText} nerozhodnuto} few {{countText} nerozhodnuto} many {{countText} nerozhodnuto} other {{countText} nerozhodnuto}}",
   "@sync.summary.undecided": {
     "sourceHash": "6f9b86d"
   },

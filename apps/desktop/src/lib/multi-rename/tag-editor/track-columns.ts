@@ -2,7 +2,7 @@
  * The Tracks pane's columns and their widths. Disc, #, and Length have a fixed width (pixels once dragged); Title and
  * File flex and each is guaranteed a share of the pane (`FLEX_SHARE`), so both stay in view in a narrow window. A drag of
  * the Title / File boundary keeps the two as flex weights (the pixel widths measured when the drag began), so the pair
- * always fills the pane. Pure: the pane measures and persists (`app-status-store.ts`, `tagTrackColumns`).
+ * always fills the pane. Pure: the pane measures and persists (`app-status-tag-store.ts`, `tagTrackColumns`).
  */
 
 export type ColumnKey = 'disc' | 'number' | 'title' | 'length' | 'file'

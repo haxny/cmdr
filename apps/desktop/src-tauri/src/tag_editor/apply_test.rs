@@ -75,6 +75,7 @@ pub(super) fn names(paths: &[String]) -> Vec<String> {
     paths
         .iter()
         .map(|path| {
+            // allowed-native-text: a test fixture path, native text
             Path::new(path)
                 .file_name()
                 .expect("a file path")

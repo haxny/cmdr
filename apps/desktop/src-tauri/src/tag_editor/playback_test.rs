@@ -231,6 +231,7 @@ fn defaults_agree_only_when_every_type_has_the_same_one() {
 fn one_default_app_gets_every_file_in_one_launch_in_track_order() {
     let paths: Vec<PathBuf> = ["/m/03.mp3", "/m/01.mp3", "/m/02.mp3"]
         .iter()
+        // allowed-native-text: test fixture paths, native text
         .map(PathBuf::from)
         .collect();
     let launches = group_by_default_app(&paths, |_| Some(PathBuf::from("/Applications/foobar2000.app")));
@@ -247,6 +248,7 @@ fn one_default_app_gets_every_file_in_one_launch_in_track_order() {
 fn different_default_apps_and_unknown_ones_are_grouped_apart() {
     let paths: Vec<PathBuf> = ["/m/1.mp3", "/m/2.m4b", "/m/3.mp3", "/m/4.xyz"]
         .iter()
+        // allowed-native-text: test fixture paths, native text
         .map(PathBuf::from)
         .collect();
     let launches = group_by_default_app(&paths, |p| match p.extension()?.to_str()? {

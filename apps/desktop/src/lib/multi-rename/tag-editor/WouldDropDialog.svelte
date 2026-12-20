@@ -75,7 +75,7 @@
     }
 
     h3 {
-        font-size: var(--font-size-md);
+        font-size: var(--font-size-md); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
     }
 
     ul {

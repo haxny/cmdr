@@ -548,10 +548,6 @@
   "@commands.navFirstInFull.label": {
     "sourceHash": "f0ea135"
   },
-  "commands.navLastInFull.label": "Jump to last file",
-  "@commands.navLastInFull.label": {
-    "sourceHash": "e6d6a52"
-  },
   "commands.fileRename.label": "Přejmenovat",
   "@commands.fileRename.label": {
     "sourceHash": "3064d79"
@@ -1224,7 +1220,7 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze svazku klíčů a zálohu znovu zamkne} windows {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze Správce přihlašovacích údajů a zálohu znovu zamkne} other {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze systémové klíčenky a zálohu znovu zamkne}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze svazku klíčů a zálohu znovu zamkne} windows {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze Správce přihlašovacích údajů a zálohu znovu zamkne} linuxKde {Odstraní uložené heslo zálohy restic, ve které právě jsi, z úschovny KDE a zálohu znovu zamkne} other {Odstraní uložené heslo zálohy restic, ve které právě jsi, ze systémové klíčenky a zálohu znovu zamkne}}",
   "@commands.resticForgetPassword.description": {
     "sourceHash": "e51ac69"
   },
@@ -1548,7 +1544,7 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "Tato složka se otevřela v tvé terminálové aplikaci. Chceš, aby Cmdr příště otevřel jinou aplikaci? Vyber ji v Nastavení v části Navigace a operace se soubory.",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {Tato složka se otevřela ve tvé terminálové aplikaci. Chceš, aby Cmdr příště otevřel jinou aplikaci? Vyber ji v Nastavení v části Navigace a operace se soubory.} linuxGnome {Tato složka se otevřela ve tvé terminálové aplikaci. Chceš, aby Cmdr příště otevřel jinou aplikaci? Vyber ji v Předvolbách v části Navigace a operace se soubory.} linuxKde {Tato složka se otevřela ve tvé terminálové aplikaci. Chceš, aby Cmdr příště otevřel jinou aplikaci? Vyber ji v okně Nastavit Cmdr v části Navigace a operace se soubory.} other {Tato složka se otevřela ve tvé terminálové aplikaci. Chceš, aby Cmdr příště otevřel jinou aplikaci? Vyber ji v Nastavení v části Navigace a operace se soubory.}}",
   "@commands.handler.openTerminalHere.hint": {
     "sourceHash": "b29b744"
   },
@@ -1564,7 +1560,7 @@
   "@commands.handler.openTerminalHere.appMissing": {
     "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "Tvoje terminálová aplikace už není nainstalovaná, proto se složka otevřela v Terminálu.",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {Tvoje terminálová aplikace už není nainstalovaná, proto Cmdr pro tuto složku vybral jinou.} other {Tvoje terminálová aplikace už není nainstalovaná, proto se složka otevřela v Terminálu.}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
     "sourceHash": "8e40ade"
   },
@@ -1632,7 +1628,7 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "a937e6e"
   },
-  "commands.handler.viewDebugLog.disabled": "Ukládání protokolů je vypnuté. Chceš-li zobrazit ladicí protokol, nastav v Nastavení > Pokročilé limit místa na disku větší než 0 a restartuj Cmdr.",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {Ukládání protokolů je vypnuté. Chceš-li zobrazit ladicí protokol, nastav v Nastavení > Pokročilé limit místa na disku větší než 0 a restartuj Cmdr.} linuxGnome {Ukládání protokolů je vypnuté. Chceš-li zobrazit ladicí protokol, nastav v Předvolbách > Pokročilé limit místa na disku větší než 0 a restartuj Cmdr.} linuxKde {Ukládání protokolů je vypnuté. Chceš-li zobrazit ladicí protokol, nastav v okně Nastavit Cmdr > Pokročilé limit místa na disku větší než 0 a restartuj Cmdr.} other {Ukládání protokolů je vypnuté. Chceš-li zobrazit ladicí protokol, nastav v Nastavení > Pokročilé limit místa na disku větší než 0 a restartuj Cmdr.}}",
   "@commands.handler.viewDebugLog.disabled": {
     "sourceHash": "96f16fc"
   },

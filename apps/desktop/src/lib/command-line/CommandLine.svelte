@@ -394,7 +394,7 @@
         border-top: 1px solid var(--color-border-subtle);
         background: var(--color-bg-secondary);
         font-family: var(--font-system), sans-serif;
-        font-size: calc(var(--font-size-sm) * 0.95);
+        font-size: calc(var(--font-size-sm) * 0.95); /* allowed-typography: the command line's input is sized just under the body size on purpose */
     }
 
     .hint {

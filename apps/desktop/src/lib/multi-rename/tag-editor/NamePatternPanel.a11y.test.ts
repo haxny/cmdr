@@ -7,7 +7,7 @@ import { asTags, fakeRunScoped, fakeTags } from './tag-tools-panel.test-helper'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 
 const store = vi.hoisted(() => ({ disk: [] as unknown[] }))
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   TAG_NAME_PATTERNS_MAX: 10,
   loadTagNamePatterns: vi.fn(() => Promise.resolve(store.disk)),
   saveTagNamePatterns: vi.fn(() => Promise.resolve()),

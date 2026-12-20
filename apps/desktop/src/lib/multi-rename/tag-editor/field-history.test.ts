@@ -3,7 +3,7 @@
  * and the suggestions for the segment being typed.
  */
 import { describe, expect, it } from 'vitest'
-import { parseTagFieldHistory, TAG_FIELD_HISTORY_MAX } from '#lib/app-status-store.js'
+import { parseTagFieldHistory, TAG_FIELD_HISTORY_MAX } from '#lib/app-status-tag-store.js'
 import { fold, suggestionsFor, takeSuggestion, withValues } from './field-history'
 
 describe('withValues', () => {

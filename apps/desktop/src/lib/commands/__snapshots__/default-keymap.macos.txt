@@ -250,7 +250,7 @@ queue.moveEarlier	⌥↑
 queue.moveLater	⌥↓
 queue.nextControl	→
 queue.previousControl	←
-queue.close	Escape
+queue.close	Escape, F2
 viewer.toggleWordWrap	W
 viewer.toggleTail	F
 viewer.viewAsMedia	0

@@ -15,7 +15,7 @@ const store = vi.hoisted(() => ({
     return Promise.resolve()
   }),
 }))
-vi.mock('#lib/app-status-store.js', () => store)
+vi.mock('#lib/app-status-tag-store.js', () => store)
 
 let cleanup: (() => void) | undefined
 afterEach(() => {

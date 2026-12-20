@@ -78,8 +78,8 @@
 
     .filter-count {
         flex-shrink: 0;
-        color: var(--color-text-secondary);
-        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+        font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
         font-variant-numeric: tabular-nums;
     }
 </style>

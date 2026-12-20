@@ -2590,14 +2590,6 @@
   "@settings.multiRename.tagEditor.absSideFiles.keywords": {
     "sourceHash": "806b0cd"
   },
-  "settings.section.synchronizeFolders": "Synchronize folders",
-  "@settings.section.synchronizeFolders": {
-    "sourceHash": "1ff942e"
-  },
-  "settings.summary.synchronizeFolders": "Where replaced and removed files go, time tolerance, and limits on removals.",
-  "@settings.summary.synchronizeFolders": {
-    "sourceHash": "68398f5"
-  },
   "settings.openRules.edit": "Szerkesztés",
   "@settings.openRules.edit": {
     "sourceHash": "464c4ff"

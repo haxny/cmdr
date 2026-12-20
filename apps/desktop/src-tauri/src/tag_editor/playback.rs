@@ -131,6 +131,7 @@ fn match_tracks(session_id: &str, paths: &[String]) -> Result<Vec<(PathBuf, Path
     paths
         .iter()
         .map(|path| {
+            // allowed-native-text: the track's native path, as the session listed it
             let wanted = std::fs::canonicalize(Path::new(path)).map_err(|_| TagEditorError::UnknownTrack)?;
             tracks
                 .iter()

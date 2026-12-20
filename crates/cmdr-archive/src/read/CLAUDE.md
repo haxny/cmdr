@@ -9,9 +9,9 @@ the `Volume` trait, capability flags, and any write path.
 
 ## Module map
 
-- `index.rs`: `ArchiveIndex` (tree + query surface), `ArchiveNode`, the generic `build_index<H>` seam, and `EntryStore`,
-  the per-format dispatcher. `raw.rs`: the parser contract, `RawEntry` + `MAX_TREE_NODES`. Nothing imports back from
-  `index` (DETAILS § Layering).
+- `index.rs`: `ArchiveIndex` (tree and queries), `ArchiveNode`, the generic `build_index<H>` seam, and `EntryStore`, the
+  dispatcher. `raw.rs`: the parser contract, `RawEntry` + `MAX_TREE_NODES`. Nothing imports back from `index` (DETAILS §
+  Layering).
 - `format.rs`: `open_decoder` (every codec), plus a re-export of the naming vocabulary (`ArchiveFormat`,
   `format_for_name`), which lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
@@ -21,9 +21,7 @@ the `Volume` trait, capability flags, and any write path.
 - `reader.rs`: `ArchiveEntryReader`, chunked off-executor decompression. `extract.rs`: `SubtreeExtractReader`, the
   decode-once bulk extract for sequential formats.
 - `sidecars.rs`: each format's AppleDouble sidecars and the xattrs they carry.
-- `rar/CLAUDE.md`: RAR (our sans-IO parser, compcol).
-- `zfo.rs` / `datovka.rs`: the `.zfo` data-box message and the Datovka message database, each a read-only folder over
-  `cmdr-zfo` / `cmdr-datovka-db` (DETAILS § ".zfo", "Datovka database"); `ArchiveByteSource::local_path` lets SQLite open the file.
+- `rar/CLAUDE.md`: RAR. `zfo.rs`, `datovka.rs`: `.zfo` and Datovka database folders.
 - `name.rs`: `sanitize_entry_name`, the Zip Slip defense, Kani-proven (`name/proofs.rs`). `cache.rs`:
   `ArchiveIndexCache`. `error.rs`: `ArchiveError` (+ `damage.rs`).
 
@@ -55,4 +53,4 @@ the `Volume` trait, capability flags, and any write path.
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 
-Depth, rationale, and tests: `DETAILS.md`. Read it before any non-trivial work here.
+Depth and rationale: `DETAILS.md`; read it before non-trivial work.

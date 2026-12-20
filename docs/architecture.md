@@ -132,6 +132,8 @@ All under `apps/desktop/src/lib/`.
   size/date matcher, cloud AI translation
 - `multi-rename/`: the Multi-Rename sheet (⌃M): spec, debounced live preview, presets, Start.
   `apps/desktop/src/lib/multi-rename/CLAUDE.md`
+- `command-line/`: the line under the panes (⌘L, or → in the Full view): parse, run, Tab-complete `cd`, history, the
+  bar. `apps/desktop/src/lib/command-line/CLAUDE.md`
 - `sync/`: the Synchronize folders dialog (⌥⇧F5): options, the treegrid of pairs, per-row actions, the review step,
   presets. `apps/desktop/src/lib/sync/CLAUDE.md`
 - `presets/`: the one Presets control (button, menu, name popover, F2 / ⌘S) that Multi-rename and Synchronize folders
@@ -546,6 +548,12 @@ landed on. The vendored fork is an ordinary member.
   and character steps, presets and history as pure list ops, sessions with their media cache, and apply through the
   write engine, behind one `MultiRenameHost` seam. Hosted by the app (`src-tauri/src/multi_rename/`) and the browser
   demo (`cmdr-demo`'s `multi_rename.rs`: no media reads, no Results). See `crates/cmdr-multi-rename/CLAUDE.md`
+- `crates/cmdr-tags/`: the tag editor's engine (the Tags window): reads and writes the text tags and front cover of
+  audio files, pure file work with no app types. See `crates/cmdr-tags/CLAUDE.md`
+- `crates/cmdr-zfo/`: reads a Czech ISDS data-box message file (`.zfo`) into the entries of a read-only folder; bytes
+  in, entries out. See `crates/cmdr-zfo/CLAUDE.md`
+- `crates/cmdr-datovka-db/`: reads a desktop Datovka message database into the entries of a read-only folder tree, one
+  folder per message (reuses `cmdr-zfo`). See `crates/cmdr-datovka-db/CLAUDE.md`
 - `crates/cmdr-sync/`: Synchronize folders (⌥⇧F5): the shared vocabulary (each side's tree arena, compare options,
   verdicts, modes, plan actions, the pair rows), the pure classification ⇧F2 shares, the plan, its guards, and saved
   profiles, plus the host-only tree walk and byte-for-byte comparison. The run is the write engine's. See

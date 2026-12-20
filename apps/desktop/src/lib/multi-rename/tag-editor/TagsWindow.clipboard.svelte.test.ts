@@ -47,7 +47,7 @@ const ipc = vi.hoisted(() => ({
 vi.mock('#lib/tauri-commands/index.js', async (original) => ({ ...(await original<object>()), ...ipc }))
 vi.mock('#lib/child-window-close.js', () => ({ closeSelfWindow: vi.fn(() => Promise.resolve()) }))
 vi.mock('#lib/utils/confirm-dialog.js', () => ({ confirmDialog: vi.fn() }))
-vi.mock('#lib/app-status-store.js', () => ({
+vi.mock('#lib/app-status-tag-store.js', () => ({
   TAG_NAME_PATTERNS_MAX: 10,
   loadTagNamePatterns: vi.fn(() => Promise.resolve([])),
   saveTagNamePatterns: vi.fn(() => Promise.resolve()),
