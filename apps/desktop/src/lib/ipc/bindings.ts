@@ -27825,6 +27825,18 @@ export type TagError =
         repairable: boolean
       }
     }
+  /**
+   *  The cover to write is of a type the file's format can't hold (an MP4's `covr` takes JPEG, PNG, BMP and GIF
+   *  only, so `image/webp` lands here). Nothing was written. The editor converts WebP itself, so this is the
+   *  writer's safety net.
+   */
+  | {
+      type: 'unsupportedCoverType'
+      data: {
+        // The cover's MIME type, such as `image/webp`.
+        mime: string
+      }
+    }
 
 // A text field the editor manages. The order is the editor's display order.
 export type TagField =
