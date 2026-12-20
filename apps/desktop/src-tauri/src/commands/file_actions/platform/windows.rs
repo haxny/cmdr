@@ -259,10 +259,3 @@ pub(crate) async fn open_in_editor(
         crate::file_system::text_editor::platform::open_in_editor(path, app_choice, ask_about_other_editors).await
     }
 }
-
-/// The archive-entry copy-out isn't built here, so nothing launches.
-pub(crate) async fn open_routed_file(_app: tauri::AppHandle, _path: String) -> Result<(), super::OpenRoutedError> {
-    Err(super::OpenRoutedError::Open(
-        crate::file_system::default_app::OpenPathError::NotOpened { exit_code: None },
-    ))
-}

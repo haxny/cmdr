@@ -197,7 +197,7 @@ pub(super) fn reorder_with(
     let expected: Vec<PathBuf> = new_names
         .iter()
         .filter(|name| format_of(name).is_some())
-        .map(|name| files.dir.join(name))
+        .map(|name| super::session_layout::os_path(&files.dir, name))
         .collect();
     set(session_id, new_names).map_err(|error| match error {
         MultiRenameError::SessionClosed => {
@@ -230,7 +230,10 @@ fn ordered_names(files: &SessionFiles, layout: &Layout, session: &TagSession, so
         .filter(|name| format_of(name).is_some())
         .map(|name| SortItem {
             name,
-            loaded: session.by_path.get(&files.dir.join(name)).and_then(Entry::loaded),
+            loaded: session
+                .by_path
+                .get(&super::session_layout::os_path(&files.dir, name))
+                .and_then(Entry::loaded),
         })
         .collect();
     let mut sorted = sorted_names(&items, sort, &crate::listing_host::listings().collator()).into_iter();

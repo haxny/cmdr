@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use cmdr_fs::app_path::{AppPath, RelativeAppPath};
 use cmdr_tags::format_of;
 
 use super::remote::{Source, remote_writable, source_of};
@@ -24,6 +25,23 @@ pub(super) struct Layout {
     pub(super) tracks: Vec<PathBuf>,
 }
 
+/// The OS-path form of a session's folder: the native path where it has one, else its app spelling as a path.
+pub(crate) fn os_dir(dir: &AppPath) -> PathBuf {
+    dir.to_native().unwrap_or_else(|_| PathBuf::from(dir.as_str()))
+}
+
+/// The OS-path form of the session name `name` inside `dir`: the native path where the folder has one, else the
+/// app spelling as a path (the remote volumes' own paths, which [`AppPathBuf::from_native`] reads back as written).
+pub(super) fn os_path(dir: &AppPath, name: &str) -> PathBuf {
+    RelativeAppPath::new(name)
+        .ok()
+        .and_then(|rel| dir.join_relative(rel).ok())
+        .map_or_else(
+            || PathBuf::from(dir.as_str()).join(name),
+            |joined| joined.to_native().unwrap_or_else(|_| PathBuf::from(joined.as_str())),
+        )
+}
+
 pub(super) fn layout_of(files: &SessionFiles) -> Layout {
     let local = files.volume_id == LOCAL_VOLUME_ID;
     let source = if local {
@@ -37,7 +55,7 @@ pub(super) fn layout_of(files: &SessionFiles) -> Layout {
             .names
             .iter()
             .filter(|name| format_of(name).is_some())
-            .map(|name| files.dir.join(name))
+            .map(|name| os_path(&files.dir, name))
             .collect()
     } else {
         Vec::new()
@@ -59,7 +77,7 @@ pub(super) fn layout_of(files: &SessionFiles) -> Layout {
         source,
         empty,
         volume_id: files.volume_id.clone(),
-        dir: files.dir.clone(),
+        dir: os_dir(&files.dir),
         tracks,
     }
 }

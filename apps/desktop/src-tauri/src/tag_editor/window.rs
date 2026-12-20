@@ -131,7 +131,7 @@ pub(crate) fn hold(session_id: &str) -> Result<TagsSessionInfo, MultiRenameError
         .filter(|name| cmdr_tags::format_of(name).is_some())
         .count();
     // The folder the tracks share, so a book opened from its parent is named after the book.
-    let folder = super::cover::tracks_folder(&files.dir, files.names.iter());
+    let folder = super::cover::tracks_folder(&super::session_layout::os_dir(&files.dir), files.names.iter());
     let folder_name = folder
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())

@@ -3,7 +3,6 @@
 //! in the `cmdr-multi-rename` crate; this file only forwards to them, plus the Tags window's own
 //! way of opening one (`session_tags.rs`).
 
-use std::path::Path;
 use std::sync::Arc;
 
 pub use cmdr_multi_rename::session::*;
@@ -48,7 +47,7 @@ pub(crate) fn move_row(session_id: &str, row: usize, direction: RowMove) -> Resu
     app_multi_rename().move_row(session_id, row, direction)
 }
 
-pub(crate) fn media_over(volume_id: &str, dir: &Path) -> Vec<Arc<SessionMedia>> {
+pub(crate) fn media_over(volume_id: &str, dir: &cmdr_fs::app_path::AppPath) -> Vec<Arc<SessionMedia>> {
     app_multi_rename().media_over(volume_id, dir)
 }
 

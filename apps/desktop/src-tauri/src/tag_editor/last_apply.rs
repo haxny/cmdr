@@ -183,7 +183,7 @@ static LAST: LazyLock<Mutex<LastApplies>> = LazyLock::new(|| Mutex::new(LastAppl
 /// books opened from the same parent folder keep their own last write.
 pub(crate) fn key_of(session_id: &str) -> Result<FolderKey, TagEditorError> {
     let files = files_of(session_id).map_err(|_| TagEditorError::NoSession)?;
-    let dir = super::cover::tracks_folder(&files.dir, files.names.iter());
+    let dir = super::cover::tracks_folder(&super::session_layout::os_dir(&files.dir), files.names.iter());
     Ok(FolderKey::new(files.volume_id, dir))
 }
 

@@ -14,6 +14,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::Deadline;
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_media_meta::{BlockReader, ByteSource, ReadError, VolumeByteSource};
@@ -90,7 +91,8 @@ pub(super) fn stat_on(
     let handle = runtime_handle().ok_or_else(|| ReadError::Io("no runtime".to_string()))?;
     let deadline = Deadline::new(io_budget_for_volume(volume_id, READ_BUDGET));
     let volume = Arc::clone(volume);
-    let path = path.to_path_buf();
+    // The tag editor keeps OS paths; a volume is asked in app paths.
+    let path = AppPathBuf::from_native(path).map_err(|_| ReadError::Io("not a path the volume knows".to_string()))?;
     let entry = handle.block_on(cmdr_fs::deadline::timeout_detached_within(
         &deadline,
         || ReadError::TimedOut,
@@ -135,6 +137,9 @@ pub(super) fn read_entry_on(volume: &Arc<dyn Volume>, volume_id: &str, path: &Pa
     let Some(handle) = runtime_handle() else {
         return Entry::Unreadable(ReadErrorCode::Io);
     };
+    let Ok(app_path) = AppPathBuf::from_native(path) else {
+        return Entry::Unreadable(ReadErrorCode::Io);
+    };
     let (size, modified) = match stat_on(volume, volume_id, path) {
         Ok(stat) => stat,
         Err(error) => return Entry::Unreadable(code_of_refusal(&error, volume)),
@@ -145,7 +150,7 @@ pub(super) fn read_entry_on(volume: &Arc<dyn Volume>, volume_id: &str, path: &Pa
         .unwrap_or_default();
     let source = VolumeByteSource::new(
         Arc::clone(volume),
-        path.to_path_buf(),
+        app_path,
         size,
         handle,
         Deadline::new(io_budget_for_volume(volume_id, READ_BUDGET)),

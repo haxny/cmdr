@@ -73,7 +73,7 @@ fn raw_entry(entry: &ZfoEntry) -> RawEntry {
         name: entry.name.clone(),
         is_dir: false,
         is_symlink: false,
-        size: entry.bytes.len() as u64,
+        size: Some(entry.bytes.len() as u64),
         compressed_size: entry.bytes.len() as u64,
         modified: None,
         encrypted: false,
@@ -105,7 +105,7 @@ impl ZfoStore {
         runtime: &Runtime,
     ) -> Result<ArchiveEntryReader, ArchiveError> {
         let target = inner.to_string();
-        Ok(ArchiveEntryReader::spawn_with(runtime, total, move |tx| {
+        Ok(ArchiveEntryReader::spawn_with(runtime, Some(total), move |tx| {
             let entries = match load(source.as_ref()) {
                 Ok(entries) => entries,
                 Err(err) => return tx.send_err(err),

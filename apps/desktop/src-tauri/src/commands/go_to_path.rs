@@ -10,7 +10,11 @@ use crate::go_to_path::command_line_history::{
 };
 use crate::go_to_path::history::{MAX_RECENTS, RECENT_PATHS, RecentPathEntry};
 use crate::go_to_path::{self, GoToPathResolution};
-use cmdr_fs::deadline::DeadlineError;
+use cmdr_fs::deadline::{DeadlineError, blocking_typed_result_with_timeout};
+use std::time::Duration;
+
+/// How long a Tab completion waits for a directory read before giving up.
+const RESOLVE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Resolves a typed input against the focused pane's `base_dir`. Serves the
 /// live as-you-type warning, the actual jump, and the clipboard-prefill check.

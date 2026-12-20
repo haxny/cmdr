@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::testing::{app_path_of_native, app_path_of_wire};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_media_meta::test_fixtures::mp3_frames;
 use cmdr_tags::{ContentKind, FileTags, TagError, TagField, WriteOptions, read_tags_from, write_tags};
@@ -33,10 +34,10 @@ fn tagged_mp3(title: &str) -> Vec<u8> {
 async fn volume_with(bytes: &[u8]) -> Arc<InMemoryVolume> {
     let volume = Arc::new(InMemoryVolume::new("Share"));
     volume
-        .create_directory_all(Path::new("/share/book"))
+        .create_directory_all(&app_path_of_wire("/share/book"))
         .await
         .expect("dirs");
-    volume.create_file(Path::new(FILE), bytes).await.expect("file");
+    volume.create_file(&app_path_of_wire(FILE), bytes).await.expect("file");
     volume
 }
 
@@ -83,9 +84,9 @@ async fn a_big_file_is_not_fetched_whole() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_volume_that_cant_read_ranges_says_so() {
-    let volume = Arc::new(InMemoryVolume::new("Share").with_read_range_unsupported());
+    let volume = Arc::new(InMemoryVolume::new("Share").with_read_range_failing(VolumeError::NotSupported));
     volume
-        .create_file(Path::new(FILE), &tagged_mp3("x"))
+        .create_file(&app_path_of_wire(FILE), &tagged_mp3("x"))
         .await
         .expect("file");
     let dynamic: Arc<dyn Volume> = volume;
@@ -142,13 +143,13 @@ async fn writes_through_a_staged_copy_and_replaces_atomically() {
     .expect("the write lands");
     assert!(landed.fingerprint.is_some(), "the landed file is stat'ed");
     let bytes = volume
-        .read_range(Path::new(FILE), 0, 10 * 1024 * 1024)
+        .read_range(&app_path_of_wire(FILE), 0, 10 * 1024 * 1024)
         .await
         .expect("reads");
     let on_server = read_tags_from(&mut std::io::Cursor::new(bytes), "01.mp3").expect("parses");
     assert_eq!(on_server.fields.get(&TagField::Title), Some(&vec!["New".to_string()]));
     let listing = volume
-        .list_directory(Path::new("/share/book"), None)
+        .list_directory(&app_path_of_wire("/share/book"), None)
         .await
         .expect("lists");
     let names: Vec<_> = listing.iter().map(|entry| entry.name.clone()).collect();
@@ -168,9 +169,9 @@ async fn a_file_changed_since_the_read_is_never_written() {
         blocking(move || fingerprint_on(&dynamic, ID, Path::new(FILE))).await
     };
     // Someone else rewrites it (a different size).
-    volume.delete(Path::new(FILE)).await.expect("deleted");
+    volume.delete(&app_path_of_wire(FILE)).await.expect("deleted");
     volume
-        .create_file(Path::new(FILE), &tagged_mp3("Someone else's longer title"))
+        .create_file(&app_path_of_wire(FILE), &tagged_mp3("Someone else's longer title"))
         .await
         .expect("rewritten");
     let result = blocking(move || {
@@ -198,10 +199,13 @@ async fn a_refused_replace_leaves_the_original_and_no_temp_name() {
         InMemoryVolume::new("Share").with_rename_failing(VolumeError::DeviceDisconnected("gone".to_string().into())),
     );
     volume
-        .create_directory_all(Path::new("/share/book"))
+        .create_directory_all(&app_path_of_wire("/share/book"))
         .await
         .expect("dirs");
-    volume.create_file(Path::new(FILE), &original).await.expect("file");
+    volume
+        .create_file(&app_path_of_wire(FILE), &original)
+        .await
+        .expect("file");
     let dynamic: Arc<dyn Volume> = volume.clone();
     let recorded = {
         let dynamic = dynamic.clone();
@@ -224,12 +228,12 @@ async fn a_refused_replace_leaves_the_original_and_no_temp_name() {
     .await;
     assert!(matches!(result, Err(RemoteWriteError::Unreachable)), "{result:?}");
     let bytes = volume
-        .read_range(Path::new(FILE), 0, 10 * 1024 * 1024)
+        .read_range(&app_path_of_wire(FILE), 0, 10 * 1024 * 1024)
         .await
         .expect("reads");
     assert_eq!(bytes, original, "the original is untouched");
     let listing = volume
-        .list_directory(Path::new("/share/book"), None)
+        .list_directory(&app_path_of_wire("/share/book"), None)
         .await
         .expect("lists");
     assert_eq!(listing.len(), 1, "the temp upload was removed");
@@ -265,7 +269,7 @@ async fn the_engines_refusal_is_a_typed_error_and_changes_nothing() {
         "{result:?}"
     );
     let bytes = volume
-        .read_range(Path::new(FILE), 0, 10 * 1024 * 1024)
+        .read_range(&app_path_of_wire(FILE), 0, 10 * 1024 * 1024)
         .await
         .expect("reads");
     assert_eq!(bytes, original);
@@ -291,9 +295,12 @@ use crate::multi_rename::session::{close as close_rename, open as open_rename};
 async fn a_session_over_a_remote_volume_lists_and_reads_its_tracks_read_only() {
     let (dir, listing) = folder("tag-remote-session", "tag-remote-share", &[("01.mp3", vec![1])]);
     let volume = Arc::new(InMemoryVolume::new("Share"));
-    volume.create_directory_all(&dir).await.expect("dirs");
     volume
-        .create_file(&dir.join("01.mp3"), &tagged_mp3("Alpha"))
+        .create_directory_all(&app_path_of_native(&dir))
+        .await
+        .expect("dirs");
+    volume
+        .create_file(&app_path_of_native(&dir.join("01.mp3")), &tagged_mp3("Alpha"))
         .await
         .expect("file");
     get_volume_manager().register_if_absent("tag-remote-share", volume);
@@ -367,14 +374,14 @@ async fn write_new(
 
 async fn server_bytes(volume: &Arc<InMemoryVolume>) -> Vec<u8> {
     volume
-        .read_range(Path::new(FILE), 0, 10 * 1024 * 1024)
+        .read_range(&app_path_of_wire(FILE), 0, 10 * 1024 * 1024)
         .await
         .expect("reads")
 }
 
 async fn entries_beside(volume: &Arc<InMemoryVolume>) -> usize {
     volume
-        .list_directory(Path::new("/share/book"), None)
+        .list_directory(&app_path_of_wire("/share/book"), None)
         .await
         .expect("lists")
         .len()
@@ -392,11 +399,11 @@ async fn a_replace_whose_reply_was_lost_but_landed_is_reported_unsure_not_unreac
             .with_rename_landing_then_failing(VolumeError::DeviceDisconnected("reply lost".to_string().into())),
     );
     volume
-        .create_directory_all(Path::new("/share/book"))
+        .create_directory_all(&app_path_of_wire("/share/book"))
         .await
         .expect("dirs");
     volume
-        .create_file(Path::new(FILE), &tagged_mp3("Old"))
+        .create_file(&app_path_of_wire(FILE), &tagged_mp3("Old"))
         .await
         .expect("file");
     dated(&volume);
@@ -436,10 +443,13 @@ async fn a_stalled_download_is_unreachable_and_leaves_the_file_alone() {
     let original = tagged_mp3("Old");
     let volume = Arc::new(InMemoryVolume::new("Share").with_range_read_delay(Duration::from_millis(600)));
     volume
-        .create_directory_all(Path::new("/share/book"))
+        .create_directory_all(&app_path_of_wire("/share/book"))
         .await
         .expect("dirs");
-    volume.create_file(Path::new(FILE), &original).await.expect("file");
+    volume
+        .create_file(&app_path_of_wire(FILE), &original)
+        .await
+        .expect("file");
     dated(&volume);
     let limits = Limits {
         window_budget: Duration::from_millis(50),
@@ -462,9 +472,9 @@ async fn a_file_changed_during_the_download_is_never_overwritten() {
         let during = during.clone();
         let rewritten = rewritten.clone();
         tokio::runtime::Handle::current().block_on(async move {
-            during.delete(Path::new(FILE)).await.expect("deleted");
+            during.delete(&app_path_of_wire(FILE)).await.expect("deleted");
             during
-                .create_file(Path::new(FILE), &rewritten)
+                .create_file(&app_path_of_wire(FILE), &rewritten)
                 .await
                 .expect("rewritten");
         });
@@ -482,10 +492,13 @@ async fn a_failing_upload_leaves_the_original_and_no_temp_name() {
     // Room for the file as it is, none for a second copy beside it.
     let volume = Arc::new(InMemoryVolume::new("Share").with_capacity(original.len() as u64 + 100));
     volume
-        .create_directory_all(Path::new("/share/book"))
+        .create_directory_all(&app_path_of_wire("/share/book"))
         .await
         .expect("dirs");
-    volume.create_file(Path::new(FILE), &original).await.expect("file");
+    volume
+        .create_file(&app_path_of_wire(FILE), &original)
+        .await
+        .expect("file");
     dated(&volume);
     let result = write_new(&volume, Limits::standard(), &NEVER, |_| Ok(())).await;
     assert!(result.is_err(), "{result:?}");
@@ -529,11 +542,11 @@ async fn a_file_with_a_damaged_cover_marker_is_repaired_in_the_staged_copy_and_l
     const M4A: &str = "/share/book/01.m4a";
     let volume = Arc::new(InMemoryVolume::new("Share"));
     volume
-        .create_directory_all(Path::new("/share/book"))
+        .create_directory_all(&app_path_of_wire("/share/book"))
         .await
         .expect("dirs");
     volume
-        .create_file(Path::new(M4A), &super::repair_test::damaged_m4a("Old"))
+        .create_file(&app_path_of_wire(M4A), &super::repair_test::damaged_m4a("Old"))
         .await
         .expect("file");
     let dynamic: Arc<dyn Volume> = volume.clone();
@@ -559,7 +572,7 @@ async fn a_file_with_a_damaged_cover_marker_is_repaired_in_the_staged_copy_and_l
     .expect("the write lands");
     assert!(landed.repaired_cover, "the repair is reported");
     let bytes = volume
-        .read_range(Path::new(M4A), 0, 10 * 1024 * 1024)
+        .read_range(&app_path_of_wire(M4A), 0, 10 * 1024 * 1024)
         .await
         .expect("reads");
     let on_server = read_tags_from(&mut std::io::Cursor::new(bytes), "01.m4a").expect("parses");

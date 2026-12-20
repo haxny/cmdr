@@ -269,7 +269,7 @@ fn raw(name: &str, is_dir: bool, size: u64, modified: Option<i64>) -> RawEntry {
         name: name.to_string(),
         is_dir,
         is_symlink: false,
-        size,
+        size: Some(size),
         compressed_size: size,
         modified,
         encrypted: false,
@@ -395,7 +395,7 @@ impl DatovkaStore {
     ) -> Result<ArchiveEntryReader, ArchiveError> {
         let target = inner.to_string();
         let store = Arc::clone(self);
-        Ok(ArchiveEntryReader::spawn_with(runtime, total, move |tx| {
+        Ok(ArchiveEntryReader::spawn_with(runtime, Some(total), move |tx| {
             let bytes = if let Some(bytes) = store.root_files.get(&target) {
                 bytes.clone()
             } else if let Some((folder, name)) = target.split_once('/')

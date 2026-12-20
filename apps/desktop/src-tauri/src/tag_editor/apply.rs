@@ -443,7 +443,10 @@ pub(super) fn reread_media(volume_id: &str, paths: &[PathBuf]) {
         }
     }
     for (dir, names) in by_dir {
-        for media in media_over(volume_id, dir) {
+        let Ok(app_dir) = cmdr_fs::app_path::AppPathBuf::from_native(dir) else {
+            continue;
+        };
+        for media in media_over(volume_id, &app_dir) {
             media.reread(&names);
         }
     }

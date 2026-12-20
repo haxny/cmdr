@@ -146,7 +146,7 @@ fn text(facts: &MediaFacts, field: MediaField) -> Option<String> {
     match facts.get(field)? {
         MediaValue::Text(text) => Some(text.into_owned()),
         MediaValue::Number(number) => Some(number.to_string()),
-        MediaValue::Date(date) => Some(date.format("%Y-%m-%d").to_string()),
+        MediaValue::Date(date) => Some(date.strftime("%Y-%m-%d").to_string()),
     }
 }
 

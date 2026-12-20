@@ -20,6 +20,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::{Deadline, timeout_detached_within};
 use cmdr_fs::volume::{StreamLength, Volume, VolumeError, VolumeReadStream, WriteMode};
 use cmdr_media_meta::{ByteSource, ReadError, VolumeByteSource};
@@ -229,6 +230,7 @@ fn download(
     if volume_is_down(volume) {
         return Err(RemoteWriteError::Unreachable);
     }
+    let app_path = AppPathBuf::from_native(path).map_err(|_| RemoteWriteError::Volume)?;
     let mut out = std::fs::File::create(to).map_err(|_| RemoteWriteError::ScratchIo)?;
     let mut offset = 0u64;
     while offset < size {
@@ -238,7 +240,7 @@ fn download(
         let want = usize::try_from((size - offset).min(WINDOW as u64)).unwrap_or(WINDOW);
         let source = VolumeByteSource::new(
             Arc::clone(volume),
-            path.to_path_buf(),
+            app_path.clone(),
             size,
             handle.clone(),
             Deadline::new(ctl.limits.window_budget),
@@ -277,9 +279,12 @@ fn upload_over(
         .map_err(|_| RemoteWriteError::ScratchIo)?
         .len();
     let temp = temp_name_beside(path);
+    let (Ok(app_temp), Ok(app_path)) = (AppPathBuf::from_native(&temp), AppPathBuf::from_native(path)) else {
+        return Err(RemoteWriteError::Volume);
+    };
     let uploaded = {
         let volume = Arc::clone(volume);
-        let temp = temp.clone();
+        let temp = app_temp.clone();
         let staged = staged.to_path_buf();
         let cancel_flag = ctl.cancel;
         let cancelled = Arc::new(AtomicBool::new(cancel_flag.load(Ordering::Relaxed)));
@@ -323,7 +328,7 @@ fn upload_over(
     }
     let renamed = {
         let volume = Arc::clone(volume);
-        let (temp, path) = (temp.clone(), path.to_path_buf());
+        let (temp, path) = (app_temp.clone(), app_path.clone());
         handle.block_on(timeout_detached_within(
             &Deadline::new(ctl.limits.call_budget),
             || RemoteWriteError::Unreachable,
@@ -370,7 +375,9 @@ fn temp_name_beside(path: &Path) -> PathBuf {
 /// Best-effort removal of our temp name; the original is untouched either way. A refusal is logged, not hidden.
 fn remove_temp(volume: &Arc<dyn Volume>, temp: &Path, handle: &tokio::runtime::Handle, ctl: &Control<'_>) {
     let volume = Arc::clone(volume);
-    let temp = temp.to_path_buf();
+    let Ok(temp) = AppPathBuf::from_native(temp) else {
+        return;
+    };
     let removed = handle.block_on(timeout_detached_within(
         &Deadline::new(ctl.limits.call_budget),
         || (),

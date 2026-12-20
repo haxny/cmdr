@@ -10,6 +10,7 @@ use serde::Serialize;
 
 use cmdr_collation::NameCollator;
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::{ListingId, ListingLookupError};
 use cmdr_multi_rename::session::MultiRenameOpened;
@@ -38,7 +39,7 @@ pub struct TagsOpened {
 pub(crate) struct TagsPlan {
     listing_id: String,
     volume_id: String,
-    dir: PathBuf,
+    dir: AppPathBuf,
     include_hidden: bool,
     entries: Vec<FileEntry>,
 }
@@ -200,7 +201,7 @@ struct Candidate {
 /// folder is selected.
 fn names_for_tags(
     entries: &[FileEntry],
-    dir: &Path,
+    dir: &AppPath,
     include_hidden: bool,
     reads_disk: impl FnOnce() -> bool,
     collator: &NameCollator,
@@ -210,10 +211,16 @@ fn names_for_tags(
     if has_folder && !reads_disk() {
         return Err(MultiRenameError::FoldersNeedLocalDisk);
     }
-    let real_dir = if has_folder {
-        dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
+    // Only a folder walk or a link lookup reads the disk, and only then must the folder have a native form.
+    let native_dir = if has_folder {
+        dir.to_native().map_err(|_| MultiRenameError::FoldersNeedLocalDisk)?
     } else {
-        dir.to_path_buf()
+        PathBuf::new()
+    };
+    let real_dir = if has_folder {
+        native_dir.canonicalize().unwrap_or_else(|_| native_dir.clone())
+    } else {
+        native_dir.clone()
     };
     let mut candidates: Vec<Candidate> = Vec::with_capacity(entries.len());
     let mut walked = 0usize;
@@ -222,16 +229,24 @@ fn names_for_tags(
         if !entry.is_directory {
             // Only a selection with folders can reach one file twice by different names.
             let real = has_folder
-                .then(|| std::fs::canonicalize(dir.join(&entry.name)).ok())
+                .then(|| {
+                    let native_name = entry.name.to_native().ok()?;
+                    std::fs::canonicalize(native_dir.join(native_name)).ok()
+                })
                 .flatten();
             candidates.push(Candidate {
-                name: entry.name.clone(),
+                name: entry.name.as_str().to_string(),
                 real,
                 is_link: false,
             });
             continue;
         }
-        let (mut found, skipped) = audio_files_under(dir, &real_dir, &entry.name, include_hidden, handshake)?;
+        let Ok(folder) = entry.name.to_native() else {
+            // A folder whose name has no native form can't be walked: its tracks are missing.
+            unreadable += 1;
+            continue;
+        };
+        let (mut found, skipped) = audio_files_under(&native_dir, &real_dir, &folder, include_hidden, handshake)?;
         unreadable += skipped;
         found.sort_by(|a, b| collator.compare(&a.name, &b.name));
         walked += found.len();
@@ -273,7 +288,7 @@ fn names_for_tags(
 fn audio_files_under(
     dir: &Path,
     real_dir: &Path,
-    folder: &str,
+    folder: &std::ffi::OsStr,
     include_hidden: bool,
     handshake: &OpenHandshake,
 ) -> Result<(Vec<Found>, usize), MultiRenameError> {

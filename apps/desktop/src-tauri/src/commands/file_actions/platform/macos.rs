@@ -1,16 +1,6 @@
 //! macOS: Finder reveals, Finder's Get Info window, and the text editor LaunchServices names.
 
 use cmdr_fs::deadline::blocking_typed_result_with_timeout;
-use std::path::{Path, PathBuf};
-
-use cmdr_fs::log_error::LogError;
-use cmdr_fs::log_private::LogPrivate;
-use tauri::AppHandle;
-use tauri_specta::Event as _;
-
-use super::OpenRoutedError;
-use crate::file_system::default_app::{OpenPathError, open_with_default_app};
-use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused, launch_paths};
 use tokio::time::Duration;
 
 use crate::file_system::get_info::GetInfoError;
@@ -93,81 +83,4 @@ pub(crate) async fn open_in_editor(
         },
     )
     .await
-}
-
-// ---- Opening a file inside an archive ----
-//
-// Enter, double-click, and the context menu's Open on a file only a ROUTE serves (an archive entry):
-// pull a fresh read-only copy with the "Open with" machinery (`open_with_extract::launch_paths`: same
-// dir, sweep, reaper and `0o444` copy) and hand that copy to `default_app::open_with_default_app`,
-// which follows Cmdr's open rules (a rule's app, else the system default). The inner path doesn't
-// exist on disk, so the OS open would be a silent no-op. A pull that can't finish launches nothing and
-// answers a typed `OpenWithCopyRefused`; a launch emits `OpenWithCopyLaunched`, so the person hears
-// that what the app saves won't reach the archive.
-
-/// Shown when no app name can be found for the toast (no default handler registered).
-const UNKNOWN_APP_NAME: &str = "macOS";
-
-/// The app's display name a toast names: the app an open rule names for the file, else the
-/// default handler for the file's extension, else [`UNKNOWN_APP_NAME`]. Blocking
-/// (rules file read, LaunchServices lookups).
-fn app_name_for(path: &Path) -> String {
-    use crate::file_system::open_with::read_app_display_name;
-
-    if let Some(name) = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(crate::file_system::open_rules::host::rule_app_name_for)
-    {
-        return name;
-    }
-    path.extension()
-        .and_then(|ext| ext.to_str())
-        .and_then(crate::macos_icons::default_app_path_for_extension)
-        .map_or_else(|| UNKNOWN_APP_NAME.to_string(), |app| read_app_display_name(&app))
-}
-
-/// Opens `path` (a file inside an archive) in its default app. See the section comment above.
-pub(crate) async fn open_routed_file(app: AppHandle, path: String) -> Result<(), OpenRoutedError> {
-    let row = PathBuf::from(&path);
-    let pulled = vec![row.clone()];
-    let pull = tauri::async_runtime::spawn_blocking(move || {
-        let name = app_name_for(&pulled[0]);
-        match launch_paths(&pulled) {
-            Ok(copies) => Ok((copies, name)),
-            Err(refused) => Err((refused, name)),
-        }
-    })
-    .await;
-    let (copies, app_name) = match pull {
-        Ok(Ok(pulled)) => pulled,
-        Ok(Err((refused, app_name))) => {
-            log::warn!(
-                target: "file_actions",
-                "Open: couldn't copy {} out of its archive: {}",
-                LogPrivate::path(&refused.path),
-                LogError(&refused.error)
-            );
-            return Err(OpenRoutedError::CopyRefused(OpenWithCopyRefused::new(
-                &refused, app_name,
-            )));
-        }
-        Err(e) => {
-            log::warn!(target: "file_actions", "Open: the copy task didn't finish: {e}");
-            return Err(OpenRoutedError::Open(OpenPathError::NotOpened { exit_code: None }));
-        }
-    };
-    let Some(copy) = copies.first() else {
-        return Err(OpenRoutedError::Open(OpenPathError::NotOpened { exit_code: None }));
-    };
-    let copy_str = copy.to_string_lossy().into_owned();
-    open_with_default_app(copy_str, None)
-        .await
-        .map_err(OpenRoutedError::Open)?;
-    if let Some(notice) = OpenWithCopyLaunched::new(std::slice::from_ref(&row), &copies, app_name)
-        && let Err(e) = notice.emit(&app)
-    {
-        log::warn!(target: "file_actions", "Open: couldn't tell the main window the app got a copy: {e}");
-    }
-    Ok(())
 }

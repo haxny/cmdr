@@ -860,7 +860,7 @@ fn a_books_tracks_show_their_path_below_the_folder_they_share_and_its_cover_come
     assert!(view.tracks[0].path.ends_with("Book/Disc 1/01.mp3"));
 
     let files = crate::multi_rename::session::files_of(&id).expect("files");
-    let folder = super::cover::tracks_folder(&files.dir, files.names.iter());
+    let folder = super::cover::tracks_folder(&super::session_layout::os_dir(&files.dir), files.names.iter());
     assert_eq!(folder, dir.join("Book"));
     let candidates = super::cover::candidates_in(&folder).expect("lists");
     assert_eq!(

@@ -457,7 +457,10 @@ pub async fn choose_tag_player(app: tauri::AppHandle) -> Result<Option<AppChoice
 fn local_folder(session_id: &str) -> Result<std::path::PathBuf, TagEditorError> {
     let files = files_of(session_id).map_err(|_| TagEditorError::NoSession)?;
     if files.volume_id == LOCAL_VOLUME_ID {
-        Ok(crate::tag_editor::cover::tracks_folder(&files.dir, files.names.iter()))
+        Ok(crate::tag_editor::cover::tracks_folder(
+            &crate::tag_editor::session_layout::os_dir(&files.dir),
+            files.names.iter(),
+        ))
     } else {
         Err(TagEditorError::ReadOnly)
     }

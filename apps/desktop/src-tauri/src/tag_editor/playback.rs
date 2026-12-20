@@ -352,7 +352,9 @@ fn installed_app(bundle_id: &str) -> Option<PathBuf> {
 
 #[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
 fn candidates_of(sample: Vec<PathBuf>) -> Vec<crate::file_system::open_with::AppCandidate> {
-    crate::file_system::open_with::compute_open_with_choices(sample).candidates
+    crate::file_system::open_with::compute_open_with_menu(sample)
+        .choices
+        .candidates
 }
 
 #[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
@@ -367,7 +369,8 @@ fn choice_of_bundle(bundle_id: &str) -> Option<AppChoice> {
 
 #[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
 fn pick_player() -> Option<AppChoice> {
-    let path = crate::file_system::open_with::pick_app_via_open_panel()?;
+    let path =
+        crate::file_system::open_with::pick_app_via_open_panel(crate::file_system::open_with::OpenPanelFor::Files)?;
     let bundle_id = crate::file_system::open_with::read_bundle_identifier(&path)?;
     Some(AppChoice {
         bundle_id,

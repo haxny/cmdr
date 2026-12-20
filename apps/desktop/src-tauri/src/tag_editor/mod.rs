@@ -23,7 +23,7 @@ mod removals;
 pub(crate) mod repair;
 pub(crate) mod replace_presets;
 pub(crate) mod session;
-mod session_layout;
+pub(crate) mod session_layout;
 pub(crate) mod side_files;
 pub(crate) mod sort;
 pub(crate) mod text_tools;

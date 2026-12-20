@@ -82,17 +82,3 @@ pub(super) use imp::get_info;
 
 /// Opens `path` in the text editor `app_choice` names, falling back to the OS's default.
 pub(super) use imp::open_in_editor;
-
-/// Opens a file inside an archive (a row only a route serves) in its default app (or the app an open
-/// rule names), off a read-only copy. Nothing launches where the copy-out isn't built.
-pub(super) use imp::open_routed_file;
-
-/// Why opening a file from inside an archive launched nothing.
-#[derive(Debug, Clone, serde::Serialize, specta::Type)]
-#[serde(tag = "type", content = "detail", rename_all = "camelCase")]
-pub enum OpenRoutedError {
-    /// The copy out of the archive was refused (too big, encrypted, damaged); the frontend words it.
-    CopyRefused(crate::file_viewer::open_with_extract::OpenWithCopyRefused),
-    /// The copy was made, but the open of it failed: the same refusals as `open_path`.
-    Open(crate::file_system::default_app::OpenPathError),
-}

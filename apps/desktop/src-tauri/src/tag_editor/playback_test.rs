@@ -139,6 +139,7 @@ fn candidate(bundle_id: &str, name: &str) -> crate::file_system::open_with::AppC
         display_name: name.to_string(),
         app_path: PathBuf::from(format!("/Applications/{name}.app")),
         icon: None,
+        is_default: false,
     }
 }
 

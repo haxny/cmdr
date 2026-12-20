@@ -53,7 +53,7 @@ pub async fn reveal_in_file_manager(path: String) -> Result<(), RevealError> {
     platform::reveal_in_file_manager(path).await
 }
 
-pub use platform::{OpenRoutedError, RevealError, TrashView};
+pub use platform::{RevealError, TrashView};
 
 /// Opens the trash of `path`'s drive in the OS's own file manager, where that trash is a view
 /// no pane lists (Windows' Recycle Bin, in File Explorer): `NoView` elsewhere and on a drive
@@ -154,19 +154,6 @@ pub async fn open_path(path: String, volume_id: Option<String>) -> Result<(), Op
 #[specta::specta]
 pub async fn open_path_ignoring_rules(path: String, volume_id: Option<String>) -> Result<(), OpenPathError> {
     crate::file_system::default_app::open_with_default_app_ignoring_rules(path, volume_id).await
-}
-
-/// Opens a file inside an archive (a row only a route serves) in its default app.
-///
-/// The inner path doesn't exist on disk, so this pulls a read-only copy first, with the
-/// "Open with" machinery, and opens the copy as `open_path` would (so an open rule's app wins).
-/// A pull that can't finish (too big, an encrypted or damaged archive) launches nothing and answers
-/// `CopyRefused`, which the frontend words as a toast; a failed open answers `Open` with the same
-/// refusals as `open_path`. macOS only; elsewhere nothing launches (`platform/`).
-#[tauri::command]
-#[specta::specta]
-pub async fn open_routed_file(app: AppHandle, path: String) -> Result<(), OpenRoutedError> {
-    platform::open_routed_file(app, path).await
 }
 
 /// E2E: the paths `open_path` recorded (oldest first), so a spec can assert that
